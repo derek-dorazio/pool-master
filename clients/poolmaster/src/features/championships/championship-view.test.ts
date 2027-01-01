@@ -105,17 +105,17 @@ describe('describeContestResult', () => {
       { squadId: 'team-1', squadName: 'Casey Crushers', squadIconKey: 'CAPTAIN_SMILE_FIELD' },
     ] });
 
-    expect(describeContestResult(contest)).toEqual({ badge: null, note: 'Won by Birdie Bandits and Casey Crushers · 12 entries' });
+    expect(describeContestResult(contest, 'en-US')).toEqual({ badge: null, note: 'Won by Birdie Bandits and Casey Crushers · 12 entries' });
   });
 
   it('marks a not-counted contest while still naming its winner, and says why one has no result', () => {
-    expect(describeContestResult(buildContestResult({ count: 'NOT_COUNTED' }))).toEqual({ badge: 'NOT_COUNTED', note: 'Won by Birdie Bandits · 12 entries' });
-    expect(describeContestResult(buildContestResult({ count: 'NO_RESULT', winners: [], rankedEntryCount: 0 })))
+    expect(describeContestResult(buildContestResult({ count: 'NOT_COUNTED' }), 'en-US')).toEqual({ badge: 'NOT_COUNTED', note: 'Won by Birdie Bandits · 12 entries' });
+    expect(describeContestResult(buildContestResult({ count: 'NO_RESULT', winners: [], rankedEntryCount: 0 }), 'en-US'))
       .toEqual({ badge: 'NO_RESULT', note: 'Every event was cancelled, so nobody placed' });
   });
 
   it('marks a squares contest as not in the Championship with its entry count alone, leaving its winners to its own page', () => {
-    expect(describeContestResult(buildContestResult({ count: 'NOT_IN_CHAMPIONSHIP', contestType: 'SQUARES', winners: [] })))
+    expect(describeContestResult(buildContestResult({ count: 'NOT_IN_CHAMPIONSHIP', contestType: 'SQUARES', winners: [] }), 'en-US'))
       .toEqual({ badge: 'NOT_IN_CHAMPIONSHIP', note: '12 entries' });
   });
 });
@@ -131,16 +131,16 @@ describe('All years lines', () => {
   });
 
   it('names the champion or co-champions of a year over, the leaders of the running one, and says when nothing counted', () => {
-    expect(describeHistoryChampions({ year: 2025, isOver: true, champions: [bandits], cups: [] })).toBe('Champion: Birdie Bandits');
-    expect(describeHistoryChampions({ year: 2025, isOver: true, champions: [bandits, crushers], cups: [] })).toBe('Champions: Birdie Bandits and Casey Crushers');
-    expect(describeHistoryChampions({ year: 2026, isOver: false, champions: [bandits, crushers], cups: [] })).toBe('Birdie Bandits and Casey Crushers lead');
-    expect(describeHistoryChampions({ year: 2026, isOver: false, champions: [], cups: [] })).toBe('No championship contest counted');
+    expect(describeHistoryChampions({ year: 2025, isOver: true, champions: [bandits], cups: [] }, 'en-US')).toBe('Champion: Birdie Bandits');
+    expect(describeHistoryChampions({ year: 2025, isOver: true, champions: [bandits, crushers], cups: [] }, 'en-US')).toBe('Champions: Birdie Bandits and Casey Crushers');
+    expect(describeHistoryChampions({ year: 2026, isOver: false, champions: [bandits, crushers], cups: [] }, 'en-US')).toBe('Birdie Bandits and Casey Crushers lead');
+    expect(describeHistoryChampions({ year: 2026, isOver: false, champions: [], cups: [] }, 'en-US')).toBe('No championship contest counted');
   });
 
   it('names a crowned cup\'s winner and an open cup\'s leader, or that nobody leads yet', () => {
-    expect(describeHistoryCup(cup)).toBe('Won by Birdie Bandits');
-    expect(describeHistoryCup({ ...cup, status: 'OPEN' })).toBe('Birdie Bandits leads');
-    expect(describeHistoryCup({ ...cup, status: 'OPEN', winners: [] })).toBe('Nobody leads yet');
+    expect(describeHistoryCup(cup, 'en-US')).toBe('Won by Birdie Bandits');
+    expect(describeHistoryCup({ ...cup, status: 'OPEN' }, 'en-US')).toBe('Birdie Bandits leads');
+    expect(describeHistoryCup({ ...cup, status: 'OPEN', winners: [] }, 'en-US')).toBe('Nobody leads yet');
   });
 
   it('skips a year with no champion and no cup the API shows, and keeps every other year as the API sent it', () => {

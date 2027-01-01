@@ -24,7 +24,7 @@
  *   through the access check (`route-table-gates.ts`).
  * - **A malformed path id is refused before the route runs.** Each path parameter named `id` or
  *   `…Id`, set to a string that is not a UUID with the rest of the request valid, answers 400
- *   FST_ERR_VALIDATION naming that parameter, never a Prisma 500 (#2863). The caller is a root
+ *   FST_ERR_VALIDATION naming that parameter, never a Prisma 400 (#2863). The caller is a root
  *   admin, whom no access gate stops before validation.
  * - **A double submit writes one send's rows.** Every create route (one that documents 201) sent
  *   twice at once writes what one send writes, succeeds once, and refuses the other with a typed
@@ -48,6 +48,7 @@ import { CREATE_BUILDER_OPERATIONS, CREATED_PROVIDER_LEAGUE_CODE_PREFIX, createC
 import { appTables, tableSnapshots } from '../table-snapshots';
 import { deleteTestSportLeagues } from '../../support/test-slots';
 import { LEAGUE_READ_ONLY } from '../../../packages/core-api/src/modules/leagues/league-read-only';
+import { statusOf } from '../../support/api-error-definitions';
 import { isIdPathParameter } from '../../../packages/core-api/src/plugins/id-path-parameters';
 
 // No mocks.
@@ -200,7 +201,7 @@ describe('route table: writes to an inactive league are refused', () => {
     const after = await writeSnapshot();
 
     const exception = exceptionFor(route, check);
-    const expected = exception?.expect ?? { status: LEAGUE_READ_ONLY.statusCode, code: LEAGUE_READ_ONLY.code };
+    const expected = exception?.expect ?? { status: statusOf(LEAGUE_READ_ONLY.code), code: LEAGUE_READ_ONLY.code };
     expectOutcome(exception, { ...refusalOf(response), wrote: !isDeepStrictEqual(after, before) }, { status: expected.status, code: expected.code, bodyKeys: ['error'], wrote: false });
   });
 });

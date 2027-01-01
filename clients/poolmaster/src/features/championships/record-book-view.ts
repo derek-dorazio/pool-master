@@ -1,7 +1,7 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import { RecordType } from '@poolmaster/contract';
 import type { HeldRecordDto, RecordHolderDto, RecordStandDto } from '@/lib/api';
-import { joinNames } from './cup-view';
+import { formatAndList } from '@/features/shared/ui';
 
 /**
  * Each record as the record book names it and counts its value. A `Record` over the enum, so a
@@ -28,12 +28,12 @@ export function describeRecordHolder(holder: RecordHolderDto): string {
 }
 
 /** A record value and its holders: "7 wins · Eagles (2025) and Birdies (2024)". */
-export function describeRecordStand(type: RecordType, stand: RecordStandDto): string {
-  return `${RECORD_WORDING[type].value(stand.value)} · ${joinNames(stand.holders.map(describeRecordHolder))}`;
+export function describeRecordStand(type: RecordType, stand: RecordStandDto, locale: string): string {
+  return `${RECORD_WORDING[type].value(stand.value)} · ${formatAndList(stand.holders.map(describeRecordHolder), locale)}`;
 }
 
 /** A held record's value and when: "4 wins · 2025", "48 entries · Masters Pick 6 (2025)", "9 wins". */
-export function describeHeldRecord(record: HeldRecordDto): string {
+export function describeHeldRecord(record: HeldRecordDto, locale: string): string {
   const value = RECORD_WORDING[record.type].value(record.value);
   const when = record.holdings.flatMap((holding) => {
     if (holding.contestName !== null) {
@@ -41,5 +41,5 @@ export function describeHeldRecord(record: HeldRecordDto): string {
     }
     return holding.year === null ? [] : [String(holding.year)];
   });
-  return when.length ? `${value} · ${joinNames(when)}` : value;
+  return when.length ? `${value} · ${formatAndList(when, locale)}` : value;
 }

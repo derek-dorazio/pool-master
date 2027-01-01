@@ -240,7 +240,7 @@ describe('pool-master-eux.4: Golf leaderboard read API', () => {
       url: `/api/v1/contests/${contest.id}/leaderboard`,
       headers: owner.headers,
     });
-    expect(noRuleResponse.statusCode).toBe(400);
+    expect(noRuleResponse.statusCode).toBe(422);
     expect(noRuleResponse.json<ErrorEnvelope>().error.code).toBe('CONTEST_LEADERBOARD_SCORING_MISMATCH');
   });
 });

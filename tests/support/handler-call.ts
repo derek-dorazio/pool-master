@@ -2,6 +2,7 @@ import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { AuthUser } from '../../packages/core-api/src/plugins/auth-guard';
 import { asFastifyReply, asFastifyRequest, asRouteRequest } from './fastify-doubles';
 import { fakeLogger } from './fake-logger';
+import { errorAnsweringServer } from './api-error-definitions';
 import type { SquadActor } from '../../packages/core-api/src/modules/squads/squad-actor';
 
 /**
@@ -17,6 +18,8 @@ export interface RecordedReply {
 function replyDouble(): { reply: FastifyReply; recorded: RecordedReply } {
   const recorded: RecordedReply = { statusCode: 200, body: undefined, headers: {} };
   const reply: FastifyReply = asFastifyReply({
+    // What `sendError` answers a refusal through, as the app's own instance carries it (#4434).
+    server: errorAnsweringServer,
     get statusCode() {
       return recorded.statusCode;
     },
@@ -59,7 +62,7 @@ export interface StubRequest {
 /** A request with a logger on it, as Fastify gives every request. */
 export function stubRequest(fields: StubRequest = {}): FastifyRequest {
   const log = fakeLogger();
-  return asFastifyRequest({ id: 'req-1', method: 'POST', url: '/api/v1/test', routeOptions: { url: '/api/v1/test' }, ip: '127.0.0.1', headers: {}, ...fields, log, contextLogger: log });
+  return asFastifyRequest({ id: 'req-1', method: 'POST', url: '/api/v1/test', routeOptions: { url: '/api/v1/test' }, ip: '127.0.0.1', headers: {}, ...fields, log, contextLogger: log, server: errorAnsweringServer });
 }
 
 /**

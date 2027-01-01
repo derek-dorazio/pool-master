@@ -73,7 +73,7 @@ const GamePickSideDtoSchema = WeekGameSideDtoSchema.extend({
 
 export const GamePicksSlateDtoSchema = z.object({
   rankedTopN: z.number().int().min(1).describe('The poll rank a game needs a team at or better than to be in the slate.'),
-  setAt: z.iso.datetime().nullable().describe('When the week\'s poll arrived and set the slate, which never moves after. Null while the poll is awaited: no game can be picked yet (422 PREDICTION_SLATE_NOT_SET).'),
+  setAt: z.iso.datetime().nullable().describe('When the week\'s poll arrived and set the slate, which never moves after. Null while the poll is awaited: no game can be picked yet (409 PREDICTION_SLATE_NOT_SET).'),
 }).describe('A ranked pick\'em\'s week (#2165): only the games with a team ranked its top N or better in the week\'s poll are picked, scored and given confidence values.');
 export type GamePicksSlateDto = z.infer<typeof GamePicksSlateDtoSchema>;
 
@@ -153,7 +153,7 @@ export const GamePicksResponseSchema = z.object({
   status: z.enum(ContestEntryStatus).describe('The entry\'s status on this entry slot: DRAFT while picking, SUBMITTED once every game is picked and submitted. Only a submitted week counts.'),
   ownEntry: z.boolean().describe('Whether the caller is on the entry\'s team, and so sees every pick on it.'),
   submitRefusal: z.enum(PicksSubmitRefusal).nullable().describe('Why the caller cannot submit the entry\'s picks for the week now, by the rules submitGamePicks refuses by; null when they can (#4323). The first that applies: PICKS_CLOSED (the picks take no changes: another team\'s entry, a contest that is not picking, an inactive league, an entry that is out, or a week not submitted before its first kickoff; the entry read\'s `editRefusal` says which), ALREADY_SUBMITTED (nothing is left to submit; a second submit is not refused, and saves only a name or tiebreaker it carries), SLATE_NOT_SET (a ranked week awaiting its poll), PICKS_INCOMPLETE, CONFIDENCE_MISSING (a confidence pick with no value), CONFIDENCE_INVALID (every pick has one, but not 1 to `confidenceCount` each once), ONE_PICK_REQUIRED, TEAM_ALREADY_USED. It says nothing of the tiebreaker, which the submit itself can carry: where `tiebreaker` is set and `tiebreakerValue` is null, the submit must send one.'),
-  missedWeek: z.boolean().describe('Whether the caller\'s own entry missed the week (#2633): still in draft when the week\'s first game kicked off, so it takes no picks for the week. False for another team\'s entry. A client shows the missed-week notice only when this is true.'),
+  missedWeek: z.boolean().describe('Whether the caller\'s own entry missed the week (#2633): still in draft when the week locked, so it takes no picks for the week. False for another team\'s entry, in a cancelled week, in a contest picked once for all its rounds, and for a survivor entry that went out in an earlier week. A client shows the missed-week notice only when this is true.'),
   canEdit: z.boolean().describe('Whether the caller can still change their entry\'s picks for the week (#2633): their own entry, in an open or live contest, with a game not yet kicked off; a week left in draft at its first kickoff, a survivor week whose pick has kicked off, and a survivor entry that is out take no changes. A ranked pick\'em\'s week takes changes until its slate\'s last game locks, or its tiebreaker\'s game where it has one (#4137); while its poll is awaited it is open, with nothing to pick yet. A client offers to change picks only when this is true.'),
   pickedCount: z.number().int().describe('How many of the games have a pick. Counted on the caller\'s own entry; on another team\'s, only revealed games are counted.'),
   gameCount: z.number().int(),
@@ -205,6 +205,7 @@ export const SurvivorLeaderboardPickGameDtoSchema = z.object({
   homeAway: z.enum(HomeAway).describe('Where the picked team played: AWAY reads "KC at BUF", HOME "KC v BUF", and NONE, a neutral site, "KC vs BUF".'),
   scheduledDate: z.iso.datetime().nullable().describe('Kickoff, when known.'),
   status: z.enum(MatchStatus).describe('The game\'s status: COMPLETED once its result is in.'),
+  outcome: z.enum(MatchSideOutcome).describe('How the picked team came out of the game, in a settled week too: PENDING until it is decided, then WON or LOST, or TIED when it ended level. In a settled week it agrees with the pick\'s saved result: a win corrected to a loss or a tie since, or the reverse, shows only after a Re-settle; a tie and a loss are saved alike, so a correction between those two shows at once. A client words the result from this, never from the two scores.'),
   teamScore: z.number().int().nullable().describe('The picked team\'s score while its week is open; null before there is one, and once the week has settled, when the week\'s outcome says how it went.'),
   opponentScore: z.number().int().nullable().describe('The opponent\'s score; null as `teamScore` is.'),
 }).describe('The game a survivor pick was on (#1757), from the picked team\'s side.');

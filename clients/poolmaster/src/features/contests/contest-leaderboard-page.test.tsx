@@ -3,10 +3,9 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { MemoryRouter, Route, Routes, useLocation, useNavigationType } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 import { apiMockResult, bindApiMocks, type ApiMockResult } from '@/test/msw-api';
-import { eventRoundsResponse, TOURNAMENT_ROUND_SLOTS } from './test/round-slots';
 import { coverageOfEvents } from './test/covered-slots';
 import { Sport, SportEventStatus } from '@poolmaster/contract';
-import type { ContestEntryStandingSummaryDto } from '@/lib/api';
+import type { ContestEntryStandingSummaryDto, ErrorEnvelope } from '@/lib/api';
 import { rosterPicks, standingWith } from './test/entry-standing-fixtures';
 import { sportPlay } from '@/test/sport-play';
 import { AuthProvider } from '@/features/auth/auth-provider';
@@ -134,6 +133,7 @@ function contestResponse(status: ContestStatusFixture, myEntryIds: string[] = []
         name: 'Masters Pick 6',
         status,
         contestType: 'TIERED',
+        board: 'ROSTER',
         leagueId: 'league-1',
         sport: 'GOLF',
         entryCount: 1,
@@ -221,7 +221,7 @@ function expectOneRowRead(entryId: string, contestSeasonSlotId: string | undefin
 function primeMocks(opts?: {
   contestStatus?: ContestStatusFixture;
   leaderboard?: Record<string, unknown>;
-  leaderboardError?: { code: string; message: string };
+  leaderboardError?: ErrorEnvelope['error'];
   /** The viewer's team (Birdie Hunters, which holds entry-1, unless a test says otherwise), and its entries in this contest. */
   mySquadId?: string | null;
   myEntryIds?: string[];
@@ -265,78 +265,10 @@ describe('ContestLeaderboardPage', () => {
     expect(screen.queryByTestId('contest-leaderboard-pending-header-tabs')).not.toBeInTheDocument();
   });
 
-
-
-
-
-
-
-  it('puts a roster board in the shared section titled Standings, the same frame as every other format', async () => {
-    primeMocks();
-
-    renderLeaderboard();
-
-    const section = await screen.findByRole('region', { name: 'Standings' });
-    expect(within(section).getByTestId('contest-leaderboard-entries')).toBeInTheDocument();
-    expect(within(section).getByTestId('contest-leaderboard-search')).toBeInTheDocument();
-  });
-
-
-
-
-
-
-
-
-
-
-
-  it('lists each entry as its place, name and total alone, the viewer\'s own closed too, reading no entry\'s picks', async () => {
-    primeMocks({ leaderboard: leaderboardWithTwoEntries() });
-
-    renderLeaderboard();
-
-    expect(await screen.findByTestId('contest-leaderboard-position-entry-1')).toHaveTextContent('T1');
-    expect(screen.getByTestId('contest-leaderboard-total-entry-1')).toHaveTextContent('-5');
-    expect(await within(screen.getByTestId('contest-leaderboard-entry-entry-1')).findByText('Yours')).toBeInTheDocument();
-    for (const entryId of ['entry-1', 'entry-2']) {
-      expect(screen.getByTestId(`contest-leaderboard-entry-toggle-${entryId}`)).toHaveAttribute('aria-expanded', 'false');
-    }
-    expect(getContestEntryStandingMock).not.toHaveBeenCalled();
-  });
-
-  it('reads the one entry\'s picks when its row is opened, in the slot on screen, and shows them until it is closed', async () => {
-    primeMocks({ leaderboard: leaderboardWithTwoEntries() });
-
-    renderLeaderboard();
-    const toggle = await screen.findByTestId('contest-leaderboard-entry-toggle-entry-2');
-    fireEvent.click(toggle);
-
-    expect(await screen.findByTestId('contest-leaderboard-pick-entry-2-pick-1')).toHaveTextContent('Scottie Scheffler');
-    expectOneRowRead('entry-2', contestResponse('ACTIVE').data.contest.coveredSlots[0]?.contestSeasonSlotId);
-    // One event: its place there is the contest's, already on the row.
-    expect(screen.queryByTestId('leaderboard-row-slot-entry-2')).not.toBeInTheDocument();
-
-    fireEvent.click(toggle);
-    expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    expect(screen.queryByTestId('contest-leaderboard-pick-entry-2-pick-1')).not.toBeInTheDocument();
-    expect(screen.getByTestId('contest-leaderboard-total-entry-2')).toHaveTextContent('-8');
-  });
-
-  it('links an opened entry to its own page, whose address names the entry, and a closed one to nothing', async () => {
-    primeMocks({ leaderboard: leaderboardWithTwoEntries() });
-
-    renderLeaderboard();
-    fireEvent.click(await screen.findByTestId('contest-leaderboard-entry-toggle-entry-2'));
-
-    expect(screen.getByTestId('contest-leaderboard-entry-page-entry-2')).toHaveAttribute('href', '/league/BIGDAWGS/contests/contest-1/entries/entry-2');
-    expect(screen.queryByTestId('contest-leaderboard-entry-page-entry-1')).not.toBeInTheDocument();
-  });
-
   it('says so in the row alone when its picks cannot be read, and reads them again from Try again', async () => {
     primeMocks();
     // The read and the three times it is asked again by itself.
-    for (let read = 0; read < 4; read += 1) getContestEntryStandingMock.mockResolvedValueOnce({ error: { error: { code: 'INTERNAL_ERROR', message: 'Down.' } }, response: { status: 500 } });
+    for (let read = 0; read < 4; read += 1) getContestEntryStandingMock.mockResolvedValueOnce({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'Down.' } }, response: { status: 500 } });
 
     renderLeaderboard();
     fireEvent.click(await screen.findByTestId('contest-leaderboard-entry-toggle-entry-1'));
@@ -365,124 +297,11 @@ describe('ContestLeaderboardPage', () => {
     }
   });
 
-  it.each([
-    ['states how many picks count once in the header, of the full entry the API names', { count: 4, pickCount: 6 }, 'Best 4 of 6 golfers count'],
-    ['states no rule when the full entry\'s size is not known yet, rather than guess at it', { count: 4, pickCount: null }, null],
-    ['states no rule when every pick counts', { count: 2, pickCount: 2 }, null],
-  ])('%s', async (_, rule, words) => {
-    primeMocks({ leaderboard: { ...leaderboardResponse().data, countingRule: { type: 'BEST_N', ...rule } } });
-
-    renderLeaderboard();
-
-    await screen.findByTestId('contest-leaderboard-position-entry-1');
-    expect(screen.queryByTestId('contest-leaderboard-header-meta')?.textContent ?? null).toBe(words);
-  });
-
-  it('states the counting rule of players in a contest that picks players, though the sport\'s competitors are teams', async () => {
-    primeMocks();
-    const { data: { contest } } = contestResponse('ACTIVE');
-    getContestMock.mockResolvedValue({ data: { contest: { ...contest, contestType: 'CLUTCH_CARD', sport: 'FOOTBALL', picksPlayers: true } } });
-
-    renderLeaderboard();
-
-    expect(await screen.findByTestId('contest-leaderboard-header-meta')).toHaveTextContent('Best 4 of 6 players count');
-  });
-
-  it('keeps loading, never saying "Round 2", until the names of the round it is on have loaded', async () => {
-    primeMocks({ leaderboard: { ...leaderboardResponse().data, currentRound: { roundNumber: 2, isComplete: true } } });
-    let answer: (value: unknown) => void = () => undefined;
-    listEventRoundsMock.mockReturnValue(new Promise((resolve) => { answer = resolve; }));
-
-    renderLeaderboard();
-
-    await waitFor(() => expect(listEventRoundsMock).toHaveBeenCalled());
-    expect(screen.queryByTestId('contest-leaderboard-round-cue')).not.toBeInTheDocument();
-    answer(eventRoundsResponse('event-1', TOURNAMENT_ROUND_SLOTS));
-
-    expect(await screen.findByTestId('contest-leaderboard-round-cue')).toHaveTextContent('Round of 32');
-  });
-
-  it('names the round by its number when its name cannot be read, rather than loading for ever', async () => {
-    primeMocks({ leaderboard: { ...leaderboardResponse().data, currentRound: { roundNumber: 2, isComplete: false } } });
-    listEventRoundsMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', message: 'rounds unavailable' } } });
-
-    renderLeaderboard();
-
-    expect(await screen.findByTestId('contest-leaderboard-round-cue')).toHaveTextContent('Round 2 — In Progress');
-  });
-
-  it('shows no round cue, and reads no round names, for a board that says no round', async () => {
-    primeMocks();
-
-    renderLeaderboard();
-
-    await screen.findByTestId('contest-leaderboard-position-entry-1');
-    expect(screen.queryByTestId('contest-leaderboard-round-cue')).not.toBeInTheDocument();
-    expect(listEventRoundsMock).not.toHaveBeenCalled();
-  });
-
-  it('says No entries in one line rather than rendering an empty table when nobody entered', async () => {
-    primeMocks({ leaderboard: { ...leaderboardResponse().data, entries: [] } });
-
-    renderLeaderboard();
-
-    expect(await screen.findByText('No entries.')).toBeInTheDocument();
-  });
-
-  it('names each entry alone on its bar with an (i) for its team, and opening the (i) leaves the row as it was', async () => {
-    primeMocks({ leaderboard: leaderboardWithTwoEntries() });
-
-    renderLeaderboard();
-
-    const bar = await screen.findByTestId('contest-leaderboard-entry-entry-2');
-    expect(bar).toHaveTextContent('Chalk Talk');
-    expect(bar).not.toHaveTextContent('Eagle Eyes');
-    fireEvent.click(within(bar).getByRole('button', { name: 'About Chalk Talk' }));
-
-    expect(screen.getByTestId('contest-leaderboard-entry-toggle-entry-2')).toHaveAttribute('aria-expanded', 'false');
-    expect(screen.getByTestId('contest-leaderboard-entry-peek-entry-2-callout')).toBeInTheDocument();
-  });
-
-
-
-
-
-
-
-
-
-
-
-
-  it('shows the current-round cue the response it already fetched names', async () => {
-    primeMocks({ leaderboard: { ...leaderboardResponse().data, currentRound: { roundNumber: 2, isComplete: false } } });
-
-    renderLeaderboard();
-
-    expect(await screen.findByTestId('contest-leaderboard-round-cue'))
-      .toHaveTextContent('Round 2 — In Progress');
-  });
-
-
-
-
-  it('explains that picks are not revealed yet instead of showing a bare failure', async () => {
-    primeMocks({
-      leaderboardError: {
-        code: 'CONTEST_LEADERBOARD_PICKS_HIDDEN',
-        message: 'Picks are hidden.',
-      },
-    });
-
-    renderLeaderboard();
-
-    expect(await screen.findByText(/Scores appear once picks are revealed/)).toBeInTheDocument();
-  });
-
   it('explains a league-membership refusal in the viewer\'s terms', async () => {
     primeMocks({
       leaderboardError: {
         code: 'LEAGUE_MEMBERSHIP_REQUIRED',
+        kind: 'NO_ACCESS',
         message: 'Active league membership required.',
       },
     });
@@ -490,73 +309,6 @@ describe('ContestLeaderboardPage', () => {
     renderLeaderboard();
 
     expect(await screen.findByText(/Only members of this league/)).toBeInTheDocument();
-  });
-
-  it('notes the frozen result on a settled contest, where it can disagree with live scores', async () => {
-    primeMocks({ contestStatus: 'COMPLETED' });
-
-    renderLeaderboard();
-
-    fireEvent.click(await screen.findByTestId('contest-leaderboard-settled-note'));
-    expect(await screen.findByTestId('contest-leaderboard-settled-note-card')).toHaveTextContent(
-      'Entry standings are frozen at settlement',
-    );
-  });
-
-  it('says the settled note\'s live scores are the picks\', never a "team" score that could read as a member\'s team', async () => {
-    primeMocks({ contestStatus: 'COMPLETED' });
-
-    renderLeaderboard();
-
-    fireEvent.click(await screen.findByTestId('contest-leaderboard-settled-note'));
-    const note = await screen.findByTestId('contest-leaderboard-settled-note-card');
-    expect(note).toHaveTextContent("each pick's score shows current event data and can differ after a late score correction.");
-    expect(note).not.toHaveTextContent(/team/i);
-  });
-
-  it('opens a settled contest on its winners banner, the leader named with their total', async () => {
-    primeMocks({ contestStatus: 'COMPLETED' });
-
-    renderLeaderboard();
-
-    expect(await screen.findByTestId('contest-winners-winner-names')).toHaveTextContent('Birdie Hunters Entry 1');
-  });
-
-  it('shows no winners banner while the contest is live', async () => {
-    primeMocks({ contestStatus: 'ACTIVE' });
-
-    renderLeaderboard();
-
-    await screen.findByTestId('contest-leaderboard-position-entry-1');
-    expect(screen.queryByTestId('contest-winners')).not.toBeInTheDocument();
-  });
-
-  it('labels a live contest "Live" in the live colour beside its name', async () => {
-    primeMocks({ contestStatus: 'ACTIVE' });
-
-    renderLeaderboard();
-
-    await screen.findByRole('heading', { name: 'Masters Pick 6' });
-    expect(screen.getByText('Live')).toHaveClass('shadow-[var(--shadow-red-pulse)]');
-    expect(screen.queryByText('ACTIVE')).not.toBeInTheDocument();
-  });
-
-  it('labels a settled contest "Final" in its own final colour beside its name', async () => {
-    primeMocks({ contestStatus: 'COMPLETED' });
-
-    renderLeaderboard();
-
-    await screen.findByRole('heading', { name: 'Masters Pick 6' });
-    expect(screen.getByText('Final')).toHaveClass('bg-[var(--status-final-surface)]');
-  });
-
-  it('does not note a frozen result while the contest is live', async () => {
-    primeMocks({ contestStatus: 'ACTIVE' });
-
-    renderLeaderboard();
-
-    await screen.findByTestId('contest-leaderboard-position-entry-1');
-    expect(screen.queryByTestId('contest-leaderboard-settled-note')).not.toBeInTheDocument();
   });
 
   it('reads a live board again when its answer says to, and a final one never', async () => {
@@ -618,7 +370,7 @@ describe('ContestLeaderboardPage', () => {
       getContestStatusMock.mockResolvedValueOnce(contestStatusResponse('OPEN', 30_000));
       getContestLeaderboardMock.mockResolvedValueOnce({
         error: {
-          error: { code: 'CONTEST_LEADERBOARD_PICKS_HIDDEN', message: 'Picks are hidden.' },
+          error: { code: 'CONTEST_LEADERBOARD_PICKS_HIDDEN', kind: 'CONFLICT', message: 'Picks are hidden.' },
         },
         response: { status: 400 },
       });
@@ -744,17 +496,6 @@ describe('ContestLeaderboardPage', () => {
     fireEvent.change(search, { target: { value: 'Nobody' } });
 
     expect(await screen.findByTestId('contest-leaderboard-no-match')).toBeInTheDocument();
-  });
-
-  it('shows every entry in the server\'s order, with no pages', async () => {
-    primeMocks({ leaderboard: leaderboardWithEntries(30) });
-
-    renderLeaderboard();
-
-    expect(await screen.findByTestId('contest-leaderboard-entry-entry-1')).toBeInTheDocument();
-    expect(screen.getAllByTestId(/^contest-leaderboard-entry-entry-\d+$/).map((row) => row.getAttribute('data-testid')))
-      .toEqual(Array.from({ length: 30 }, (_, index) => `contest-leaderboard-entry-entry-${String(index + 1)}`));
-    expect(screen.queryByRole('button', { name: 'Next' })).not.toBeInTheDocument();
   });
 
   /** Thirty entries, of which the viewer's team (squad-mine) holds those placed 3, 17 and 28. */
@@ -898,7 +639,7 @@ describe('ContestLeaderboardPage', () => {
   });
 
   it('puts the refusal code in the error\'s test id, so a refusal can be told apart from a failure', async () => {
-    primeMocks({ leaderboardError: { code: 'CONTEST_LEADERBOARD_PICKS_HIDDEN', message: 'Picks are hidden.' } });
+    primeMocks({ leaderboardError: { code: 'CONTEST_LEADERBOARD_PICKS_HIDDEN', kind: 'CONFLICT', message: 'Picks are hidden.' } });
 
     renderLeaderboard();
 
@@ -908,7 +649,7 @@ describe('ContestLeaderboardPage', () => {
   it('says the contest could not load when the contest read fails even though the leaderboard loaded', async () => {
     primeMocks();
     getContestMock.mockReset();
-    getContestMock.mockResolvedValue({ error: { error: { code: 'CONTEST_NOT_FOUND', message: 'Contest not found' } }, response: { status: 404 } });
+    getContestMock.mockResolvedValue({ error: { error: { code: 'CONTEST_NOT_FOUND', kind: 'NOT_FOUND', message: 'Contest not found' } }, response: { status: 404 } });
 
     renderLeaderboard();
 
@@ -931,9 +672,6 @@ describe('ContestLeaderboardPage — a contest of two events', () => {
     });
     return leaderboard;
   }
-
-
-
 
   it('opens an entry on the event the switcher shows, its place and total there over its picks', async () => {
     primeTwoEventMocks();

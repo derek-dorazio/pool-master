@@ -18,7 +18,7 @@ describe('selection room refusals', () => {
     expect(selectionErrors.contestHasNoEvent('contest-1')).toMatchObject({ code: 'CONTEST_EVENT_REQUIRED', statusCode: 409 });
   });
 
-  it('answers 409 CONTEST_FORMAT_MISMATCH saying a roster contest picks a lineup when game picks are sent to it', () => {
+  it('answers 422 CONTEST_FORMAT_MISMATCH saying a roster contest picks a lineup when game picks are sent to it', () => {
     expect(selectionErrors.contestTakesRosterPicks('contest-1')).toMatchObject({
       message: 'Contest contest-1 is a roster contest; its entries pick a lineup, not the winners of games',
       code: 'CONTEST_FORMAT_MISMATCH',

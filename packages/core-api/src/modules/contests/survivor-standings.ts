@@ -327,13 +327,6 @@ export function survivorRunOf(entry: Pick<ContestEntry, 'id'> & EntrySlotStatuse
   return survivorRun(survivorWeeksOf(entry, weeks, picksByEntry.get(entry.id) ?? new Map<string, SurvivorSeasonPick>(), savedByEntry.get(entry.id) ?? new Map<string, SurvivorSavedWeek>()), lives);
 }
 
-/** Whether an entry is out ahead of a week, by its run: one that went out in an earlier week of the contest picks no later one. */
-export function outAheadOf(contest: Pick<Contest, 'coveredSlots'>, records: Pick<SurvivorRecords, 'weeks'>, { eliminatedAt }: SurvivorRun): (contestSeasonSlotId: string) => boolean {
-  const placeOf = (contestSeasonSlotId: string | undefined) => contest.coveredSlots.findIndex((covered) => covered.contestSeasonSlotId === contestSeasonSlotId);
-  const outAt = eliminatedAt === null ? null : placeOf(records.weeks[eliminatedAt]?.contestSeasonSlotId);
-  return (contestSeasonSlotId) => outAt !== null && outAt < placeOf(contestSeasonSlotId);
-}
-
 /**
  * The season so far: `counted`, every entry that submitted a week, run through the weeks with the contest's
  * `lives` (`survivorLivesOf`, #1754) and ranked: entries still standing first, then more lives

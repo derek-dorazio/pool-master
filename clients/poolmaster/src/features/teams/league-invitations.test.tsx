@@ -364,7 +364,7 @@ describe('Commissioner tools › Invites: waiting on an answer', () => {
   it('shows the reason when a resend fails', async () => {
     listLeagueInvitationsMock.mockResolvedValue({ data: { joinLinkId: null, invitations: [emailInvite()] } });
     resendLeagueInvitationMock.mockResolvedValue({
-      error: { error: { code: 'LEAGUE_INVITATION_NOT_RESENDABLE', message: 'Only an outstanding email invitation can be resent.' } },
+      error: { error: { code: 'LEAGUE_INVITATION_NOT_RESENDABLE', kind: 'CONFLICT', message: 'Only an outstanding email invitation can be resent.' } },
       status: 409,
     });
 
@@ -377,7 +377,7 @@ describe('Commissioner tools › Invites: waiting on an answer', () => {
   it('reloads the list after a failed resend, since the server may already have replaced the invite code', async () => {
     listLeagueInvitationsMock.mockResolvedValue({ data: { joinLinkId: null, invitations: [emailInvite()] } });
     resendLeagueInvitationMock.mockResolvedValue({
-      error: { error: { code: 'LEAGUE_INVITATION_NOT_RESENDABLE', message: 'Only an outstanding email invitation can be resent.' } },
+      error: { error: { code: 'LEAGUE_INVITATION_NOT_RESENDABLE', kind: 'CONFLICT', message: 'Only an outstanding email invitation can be resent.' } },
       status: 409,
     });
 
@@ -393,7 +393,7 @@ describe('Commissioner tools › Invites: waiting on an answer', () => {
       .mockResolvedValueOnce({ data: { joinLinkId: null, invitations: [emailInvite()] } })
       .mockResolvedValue({ data: { joinLinkId: null, invitations: [] } });
     revokeInviteLinkMock.mockResolvedValue({
-      error: { error: { code: 'LEAGUE_INVITATION_NOT_CANCELLABLE', message: 'Only an outstanding invitation can be cancelled.' } },
+      error: { error: { code: 'LEAGUE_INVITATION_NOT_CANCELLABLE', kind: 'CONFLICT', message: 'Only an outstanding invitation can be cancelled.' } },
       status: 409,
     });
 
@@ -474,7 +474,7 @@ describe('Commissioner tools › Invites: waiting on an answer', () => {
   });
 
   it('says the waiting invites could not load, in red with Try again, and reads them again on Try again', async () => {
-    listLeagueInvitationsMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', message: 'Down' } }, status: 500 });
+    listLeagueInvitationsMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'Down' } }, status: 500 });
 
     renderInvitations();
 
@@ -585,7 +585,7 @@ describe('Commissioner tools › Invites: invite people', () => {
 
   it('shows the API\'s refusal of a list it will not take, such as one too long, and keeps the pasted list', async () => {
     sendLeagueInvitationsMock.mockResolvedValue({
-      error: { error: { code: 'VALIDATION_ERROR', message: 'body/emails must NOT have more than 50 items' } },
+      error: { error: { code: 'VALIDATION_ERROR', kind: 'INVALID_REQUEST', message: 'body/emails must NOT have more than 50 items' } },
     });
 
     await sendInviteTo('a@example.com b@example.com');
@@ -614,7 +614,7 @@ describe('Commissioner tools › Invites: invite people', () => {
 
   it('shows the server reason when an invitation cannot be sent and keeps the typed email', async () => {
     sendLeagueInvitationsMock.mockResolvedValue({
-      error: { error: { code: 'LEAGUE_INACTIVE', message: 'This league is inactive and cannot send invitations.' } },
+      error: { error: { code: 'LEAGUE_INACTIVE', kind: 'CONFLICT', message: 'This league is inactive and cannot send invitations.' } },
     });
 
     await sendInviteTo('friend@example.com');
@@ -678,7 +678,7 @@ describe('Commissioner tools › Invites: invite people', () => {
   it('shows the server reason when a join link cannot be created and leaves the field empty', async () => {
     listLeagueInvitationsMock.mockResolvedValue({ data: { joinLinkId: null, invitations: [] } });
     generateInviteLinkMock.mockResolvedValue({
-      error: { error: { code: 'LEAGUE_INACTIVE', message: 'This league is inactive and cannot create invite links.' } },
+      error: { error: { code: 'LEAGUE_INACTIVE', kind: 'CONFLICT', message: 'This league is inactive and cannot create invite links.' } },
     });
 
     renderInvitations();

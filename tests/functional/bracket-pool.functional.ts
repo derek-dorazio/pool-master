@@ -211,7 +211,7 @@ describe('SDK Functional: a bracket pool (#721)', () => {
     // A later pick must name a team the entry picked to get there.
     expectFunctionalError(
       await saveGamePicks({ throwOnError: false, client: bob.client, path: path(entries.bob), body: { picks: [pick(at(2, 1), 16)] } }),
-      { status: 400, code: 'PREDICTION_TEAM_NOT_IN_GAME' },
+      { status: 422, code: 'PREDICTION_TEAM_NOT_IN_GAME' },
     );
     // Picking 16 over 1 in game 1 strands his 1 seed in game 9, the semi-final and the final.
     const upset = expectMatchesSchema(GamePicksResponseSchema, (await saveGamePicks({ client: bob.client, path: path(entries.bob), body: { picks: [pick(at(1, 1), 16)] } })).data);
@@ -225,7 +225,7 @@ describe('SDK Functional: a bracket pool (#721)', () => {
     // A prediction contest's tiebreaker rides with its picks, not the entry update.
     expectFunctionalError(
       await updateContestEntry({ throwOnError: false, client: bob.client, path: { contestId, entryId: entries.bob }, body: { tiebreakerValue: 120 } }),
-      { status: 400, code: 'CONTEST_FORMAT_MISMATCH' },
+      { status: 422, code: 'CONTEST_FORMAT_MISMATCH' },
     );
     await saveGamePicks({ client: bob.client, path: path(entries.bob), body: { picks: [], tiebreakerValue: 120 } });
     expect((await submitGamePicks({ body: {}, client: bob.client, path: path(entries.bob) })).data.status).toBe(ContestEntryStatus.SUBMITTED);
@@ -241,8 +241,8 @@ describe('SDK Functional: a bracket pool (#721)', () => {
     expect(hidden).toMatchObject({ ownEntry: false, pickedCount: 0, tiebreakerValue: null, points: null });
     expect(predictedSeeds(hidden, at(2, 1))).toEqual([null, null]);
     expect(hidden.bracket).toEqual({ currentRoundNumber: 1, champion: null });
-    expectFunctionalError(await getBracketLeaderboard({ throwOnError: false, client: bob.client, path: { contestId } }), { status: 400, code: 'CONTEST_LEADERBOARD_PICKS_HIDDEN' });
-    expectFunctionalError(await getContestLeaderboard({ throwOnError: false, client: bob.client, path: { contestId } }), { status: 400, code: 'CONTEST_LEADERBOARD_PICKS_HIDDEN' });
+    expectFunctionalError(await getBracketLeaderboard({ throwOnError: false, client: bob.client, path: { contestId } }), { status: 409, code: 'CONTEST_LEADERBOARD_PICKS_HIDDEN' });
+    expectFunctionalError(await getContestLeaderboard({ throwOnError: false, client: bob.client, path: { contestId } }), { status: 409, code: 'CONTEST_LEADERBOARD_PICKS_HIDDEN' });
 
     // --- Tip-off: every pick and the tiebreaker lock, and the brackets are revealed ------------
     expect((await setEventSlotsStatus(a, eventId, 'IN_PROGRESS')).data.event.status).toBe('IN_PROGRESS');
@@ -259,7 +259,7 @@ describe('SDK Functional: a bracket pool (#721)', () => {
     expect(revealed).toMatchObject({ pickedCount: 15, tiebreakerValue: 140, points: 0, maxPossiblePoints: 8 * 1 + 4 * 2 + 2 * 4 + 8 });
     expect(predictedSeeds(revealed, at(4, 1))).toEqual([row(2), row(1)]);
     // A bracket has its own leaderboard: the roster one refuses it.
-    expectFunctionalError(await getContestLeaderboard({ throwOnError: false, client: bob.client, path: { contestId } }), { status: 400, code: 'CONTEST_FORMAT_MISMATCH' });
+    expectFunctionalError(await getContestLeaderboard({ throwOnError: false, client: bob.client, path: { contestId } }), { status: 422, code: 'CONTEST_FORMAT_MISMATCH' });
 
     const standings = async () => expectMatchesSchema(bracketLeaderboardSchema, (await getBracketLeaderboard({ client: cara.client, path: { contestId } })).data);
     // Each entry's place, points and most possible points; entries sharing a place have no order between them.

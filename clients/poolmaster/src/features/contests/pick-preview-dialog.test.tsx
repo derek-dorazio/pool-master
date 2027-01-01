@@ -157,7 +157,7 @@ describe('Preview contest entry', () => {
   });
 
   it('says the picks page could not be drawn, with a retry, when the server refuses the preview', async () => {
-    previewRosterPicksMock.mockResolvedValue({ error: { error: { code: 'CONTEST_RULES_INVALID', message: 'Pick at least one golfer per tier.' } }, status: 400 });
+    previewRosterPicksMock.mockResolvedValue({ error: { error: { code: 'CONTEST_RULES_INVALID', kind: 'INVALID_REQUEST', message: 'Pick at least one golfer per tier.' } }, status: 400 });
     renderAction();
 
     openPreview();

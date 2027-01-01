@@ -291,7 +291,7 @@ describe("PickChoice saves its own press", () => {
   });
 
   it("words a refusal with what the press shows when the write's words take it", async () => {
-    const send = vi.fn(() => Promise.reject(new ApiError({ error: { code: "PREDICTION_GAME_STARTED", message: "Started." } }, 409)));
+    const send = vi.fn(() => Promise.reject(new ApiError({ error: { code: "PREDICTION_GAME_STARTED", kind: 'CONFLICT', message: "Started." } }, 409)));
     function Page() {
       const [write] = useState(() => wordedSaveOf(send));
       return (
@@ -807,7 +807,7 @@ describe("a value saved with a pick (usePickSave's sendWhenIdle)", () => {
   });
 
   it("names its pick and words the refusal with what the press shows when it is refused", async () => {
-    const send = vi.fn(() => Promise.reject(new ApiError({ error: { code: "PREDICTION_GAME_STARTED", message: "Started." } }, 409)));
+    const send = vi.fn(() => Promise.reject(new ApiError({ error: { code: "PREDICTION_GAME_STARTED", kind: 'CONFLICT', message: "Started." } }, 409)));
     function WordedValue() {
       const [write] = useState(() => wordedSaveOf(send));
       return <ValueButton save={usePickSave({ write, label: "Chiefs", shown: { match: "match" } })} />;

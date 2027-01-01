@@ -17,12 +17,13 @@ import {
   SectionEmpty,
   SectionRow,
   SectionRows,
+  formatAndList,
+  useDisplayPreferences,
 } from '@/features/shared/ui';
 import { getLogger } from '@/lib/logger';
 import { hasPlanFeature } from '@/features/plans/plan-features';
 import { PlanLockedNotice } from '@/features/plans/plan-locked-notice';
 import { ChampionshipsHeader } from './championships-header';
-import { joinNames } from './cup-view';
 import { RecordBook } from './record-book';
 import {
   describeHistoryChampions,
@@ -40,6 +41,7 @@ import { useHistorySummaryQuery } from './use-championship-query';
  * locked note on a plan without them (#948).
  */
 export function AllYearsPage() {
+  const { locale } = useDisplayPreferences();
   const { leagueCode = '' } = useParams<{ leagueCode: string }>();
   const logger = useMemo(() => getLogger().child({ feature: 'all-years-page' }), []);
   const { league, query: leagueQuery, viewer } = useLeagueContext(leagueCode);
@@ -82,7 +84,7 @@ export function AllYearsPage() {
             {summaryQuery.data.tiles.map((tile) => (
               <div data-testid={`all-years-tile-${tile.tile}`} key={tile.tile}>
                 <MetricTile
-                  helperText={tile.squads.length ? joinNames(tile.squads.map((squad) => squad.squadName)) : displayString('page.championships.allYearsNobodyYet')}
+                  helperText={tile.squads.length ? formatAndList(tile.squads.map((squad) => squad.squadName), locale) : displayString('page.championships.allYearsNobodyYet')}
                   label={enumLabel('SummaryTile', tile.tile)}
                   value={tile.count}
                 />
@@ -100,13 +102,13 @@ export function AllYearsPage() {
                   key={year.year}
                   testId={`all-years-year-${year.year}`}
                   title={historyYearTitle(year)}
-                  trailing={describeHistoryChampions(year)}
+                  trailing={describeHistoryChampions(year, locale)}
                 >
                   {year.cups.length ? (
                     <SectionRows>
                       {year.cups.map((cup) => (
                         <SectionRow
-                          facts={describeHistoryCup(cup)}
+                          facts={describeHistoryCup(cup, locale)}
                           key={cup.cupId}
                           name={cup.name}
                           testId={`all-years-cup-${cup.cupId}`}

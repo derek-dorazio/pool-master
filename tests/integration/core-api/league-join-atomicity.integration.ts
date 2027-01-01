@@ -50,7 +50,7 @@ async function expectNothingJoined(leagueId: string, userId: string, linkId: str
 }
 
 describe('joining a league happens whole or not at all', () => {
-  it('seats one of two people joining at the same moment with the same team name and refuses the other with 400 SQUAD_NAME_TAKEN, never a server error', async () => {
+  it('seats one of two people joining at the same moment with the same team name and refuses the other with 409 SQUAD_NAME_TAKEN, never a server error', async () => {
     const { leagueId, link } = await leagueWithOneUseLink();
     await getPrisma().leagueInvitation.update({ where: { id: link.id }, data: { maxUses: 0 } });
     const [first, second] = await Promise.all([createTestUser({ displayName: 'Same Name One' }), createTestUser({ displayName: 'Same Name Two' })]);
@@ -58,8 +58,8 @@ describe('joining a league happens whole or not at all', () => {
 
     const answers = await Promise.all([joinAs(first.headers), joinAs(second.headers)]);
 
-    expect(answers.map((answer) => answer.statusCode).sort((a, b) => a - b)).toEqual([201, 400]);
-    expect(answers.find((answer) => answer.statusCode === 400)?.json<ErrorEnvelope>().error.code).toBe('SQUAD_NAME_TAKEN');
+    expect(answers.map((answer) => answer.statusCode).sort((a, b) => a - b)).toEqual([201, 409]);
+    expect(answers.find((answer) => answer.statusCode === 409)?.json<ErrorEnvelope>().error.code).toBe('SQUAD_NAME_TAKEN');
     await expect(getPrisma().leagueMembership.count({ where: { leagueId, userId: { in: [first.user.id, second.user.id] } } })).resolves.toBe(1);
     await expect(getPrisma().squad.count({ where: { leagueId, name: 'Twin Picks' } })).resolves.toBe(1);
   });
@@ -126,7 +126,7 @@ describe('joining a league happens whole or not at all', () => {
 
     const refused = await accept(joiner.headers, link.inviteCode, { teamName: takenName });
 
-    expect(refused.statusCode).toBe(400);
+    expect(refused.statusCode).toBe(409);
     expect(refused.json<ErrorEnvelope>().error.code).toBe('SQUAD_NAME_TAKEN');
     await expectNothingJoined(leagueId, joiner.user.id, link.id);
     expect((await accept(joiner.headers, link.inviteCode, { teamName: 'Somebody Else' })).statusCode).toBe(201);

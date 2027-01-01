@@ -91,7 +91,7 @@ describe('formPageSave', () => {
 
   it('shows the server\'s reason for a failed save, and the fallback when it gives none', () => {
     const { result } = renderHook(() => useForm<Values>());
-    const refused = new ApiError({ error: { code: 'LEAGUE_CODE_CONFLICT', message: 'That league name is taken.' } });
+    const refused = new ApiError({ error: { code: 'LEAGUE_CODE_CONFLICT', kind: 'CONFLICT', message: 'That league name is taken.' } });
 
     expect(formPageSave(result.current, save({ error: refused }), { errorFallback: 'We could not save the league.', request: requestOf }).errorMessage)
       .toBe('That league code is already taken.');

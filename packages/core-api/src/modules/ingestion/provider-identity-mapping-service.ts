@@ -74,7 +74,7 @@ export class ProviderIdentityMappingService {
    * findings about the values now mapped, in the caller's unit of work. Answers how many rows of each
    * kind it added, summed over those mappings; a second call answers zeros.
    *
-   * 404 SPORT_LEAGUE_NOT_FOUND; 422 SPORT_LEAGUE_NOT_SYNCED for a league that syncs from no
+   * 404 SPORT_LEAGUE_NOT_FOUND; 409 SPORT_LEAGUE_NOT_SYNCED for a league that syncs from no
    * provider; 422 PROVIDER_NAMES_ITS_OWN_VALUES for a league none of whose syncs reads a provider
    * naming our keys: their values are their own. A refusal writes nothing.
    */

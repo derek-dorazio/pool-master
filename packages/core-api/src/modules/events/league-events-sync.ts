@@ -49,7 +49,7 @@ import {
 } from '@poolmaster/shared/domain';
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../core/clock';
-import type { SportLeagueSeasonRepository, SyncableSportLeagueSeason } from '@poolmaster/shared/db';
+import type { ApiErrorDefinitionReader, SportLeagueSeasonRepository, SyncableSportLeagueSeason } from '@poolmaster/shared/db';
 import { enumLabel } from '@poolmaster/shared/display-strings';
 import { errorMessage } from '../../core/error-message';
 import type { JobRequests } from '../background-jobs/background-job-queue';
@@ -76,13 +76,6 @@ import { tellSettledEventStartJob } from './settled-start-job';
 import type { WeekPollRead, WeekPollSync } from './week-poll-sync';
 import type { SportLeagueSyncReads } from '../sport-catalog/sport-league-sync-reader';
 
-/**
- * The provider's refusals a retry cannot fix: the league is unknown, is not synced from the provider, or is
- * left out of the provider's plan. Anything else, such as the provider being unreachable, is
- * tried again.
- */
-const PERMANENT_SOURCE_ERRORS = new Set(['PROVIDER_NOT_FOUND', 'SPORT_LEAGUE_NOT_FOUND', 'SPORT_LEAGUE_NOT_SYNCED', 'PROVIDER_LEAGUE_REFUSED', 'PROVIDER_LEAGUE_UNKNOWN']);
-
 /** The finding a tournament its name placed nowhere raises, by why (#2011). */
 const UNPLACED_NAME_KIND: Record<ProviderSeasonImport['unplacedNames'][number]['reason'], ProviderSyncFindingKind> = {
   UNMATCHED: ProviderSyncFindingKind.SLOT_NAME_UNMATCHED,
@@ -91,6 +84,8 @@ const UNPLACED_NAME_KIND: Record<ProviderSeasonImport['unplacedNames'][number]['
 };
 
 export interface LeagueEventsSyncOptions {
+  /** Whether a provider read's refusal is tried again: its code's `retryable` (#4434). */
+  errorDefinitions: Pick<ApiErrorDefinitionReader, 'definitionOf'>;
   sportLeagues: Pick<SportLeagueSyncReads, 'findSyncProvidersOf'>;
   seasons: Pick<SportLeagueSeasonRepository, 'findForSync' | 'findSeasonForSync'>;
   seasonSchedule: Pick<ProviderSeasonScheduleReader, 'listSeasonEvents' | 'listLeagueTeams' | 'listRegularSeasonGames' | 'listTimedStarts' | 'readSeasonScheduleState'>;
@@ -150,6 +145,23 @@ export class LeagueEventsSync {
   }
 
   /**
+   * A provider read whose refusal a retry cannot fix fails the job for good (#1819): a code whose
+   * definition is not `retryable` (the league is unknown to the provider, not synced from it, out
+   * of its plan, or its provider is not running). The source error is its cause. Anything else,
+   * such as the provider being unreachable, is thrown as it is and tried again.
+   */
+  private async permanentWhereFinal<T>(read: Promise<T>): Promise<T> {
+    try {
+      return await read;
+    } catch (error) {
+      if (error instanceof ProviderSeasonScheduleError && !this.options.errorDefinitions.definitionOf(error.code).retryable) {
+        throw new PermanentBackgroundJobError(`${error.code}: ${error.message}`, { cause: error });
+      }
+      throw error;
+    }
+  }
+
+  /**
    * The league's events sync of one of its Seasons, as a removed correction of an event's own name
    * or venue brings the feed's value back (#3285): the provider its events sync reads, and the job,
    * null where that provider has no id for the Season, so no run would read it. Null where no
@@ -168,9 +180,9 @@ export class LeagueEventsSync {
 
   /**
    * An admin's Sync now on a league's events (#1819): the league's sync job, checked, for its route
-   * to start (#3152). 404 SPORT_LEAGUE_NOT_FOUND; 422 SPORT_LEAGUE_NOT_SYNCED when no
+   * to start (#3152). 404 SPORT_LEAGUE_NOT_FOUND; 409 SPORT_LEAGUE_NOT_SYNCED when no
    * provider creates the league's events; 404 SPORT_LEAGUE_SEASON_NOT_FOUND for a Season that is not
-   * the league's; 422 SPORT_LEAGUE_SEASON_NOT_MAPPED for one the provider has no id for.
+   * the league's; 409 SPORT_LEAGUE_SEASON_NOT_MAPPED for one the provider has no id for.
    */
   async syncNowJob(input: { sportLeagueId: string; sportLeagueSeasonId?: string }): Promise<BackgroundJobRequest> {
     const sportLeague = await this.options.sportLeagues.findSyncProvidersOf(input.sportLeagueId);
@@ -256,7 +268,7 @@ export class LeagueEventsSync {
       return [{
         name: `season-teams:${season.id}`,
         fetch: async () => {
-          const read = await permanentWhereFinal(this.readSeason(sportLeague, provider, season, season.id === sportLeague.currentSeasonId, seasonRatingWeek));
+          const read = await this.permanentWhereFinal(this.readSeason(sportLeague, provider, season, season.id === sportLeague.currentSeasonId, seasonRatingWeek));
           return async () => { teamsWritten.set(season.id, { read, seasonTeams: await this.writeSeasonTeams(sportLeague.id, provider, season, read) }); };
         },
       }, {
@@ -277,7 +289,7 @@ export class LeagueEventsSync {
       {
         name: 'first-games',
         fetch: async () => {
-          const reads = await permanentWhereFinal(this.options.firstGames.read(sportLeague.id, selected.id));
+          const reads = await this.permanentWhereFinal(this.options.firstGames.read(sportLeague.id, selected.id));
           return async () => { await this.options.firstGames.write(sportLeague.id, reads); };
         },
       },
@@ -285,7 +297,7 @@ export class LeagueEventsSync {
       ...(ratingWeek !== undefined && ratingSeason !== undefined && ratingSeason.providerSeasonId !== null ? [((week: RatingWeekSlot, season: SyncableSportLeagueSeason & { providerSeasonId: string }): JobPart => ({
         name: `rating-week:${week.seasonSlotId}`,
         fetch: async () => {
-          const games = await permanentWhereFinal(this.options.seasonSchedule.listRegularSeasonGames(sportLeague.id, season.providerSeasonId, week.week));
+          const games = await this.permanentWhereFinal(this.options.seasonSchedule.listRegularSeasonGames(sportLeague.id, season.providerSeasonId, week.week));
           return async () => { syncedByPart.set(`rating-week:${week.seasonSlotId}`, await this.syncRatingWeek(sportLeague.id, provider, season, week, games)); };
         },
       }))(ratingWeek, { ...ratingSeason, providerSeasonId: ratingSeason.providerSeasonId })] : []),
@@ -1184,21 +1196,6 @@ interface SeasonRead {
   timedStarts: readonly ProviderTimedStart[];
   /** The Season's weeks waiting for a poll and the provider's answers (#2165). */
   weekPolls: WeekPollRead;
-}
-
-/**
- * A provider read whose refusal a retry cannot fix fails the job for good (#1819): the league is
- * unknown to the provider, not synced from it, or out of its plan. The source error is its cause.
- */
-async function permanentWhereFinal<T>(read: Promise<T>): Promise<T> {
-  try {
-    return await read;
-  } catch (error) {
-    if (error instanceof ProviderSeasonScheduleError && PERMANENT_SOURCE_ERRORS.has(error.code)) {
-      throw new PermanentBackgroundJobError(`${error.code}: ${error.message}`, { cause: error });
-    }
-    throw error;
-  }
 }
 
 /** The provider's own error behind a part's failure: the cause of one made permanent. */

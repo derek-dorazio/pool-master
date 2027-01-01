@@ -23,11 +23,7 @@ type SwitchLook = {
   testId?: string;
 };
 
-export type SwitchProps<TAnswer = never, TRequest = never> = SwitchLook & (
-  | { action: SwitchAction<TAnswer, TRequest>; onCheckedChange?: undefined }
-  /** In transition (#4254): a switch that saves nothing. Its one user, the leaderboard's My entries, becomes a list's `views`; new code gives the switch its `action`. */
-  | { action?: undefined; onCheckedChange: (checked: boolean) => void }
-);
+export type SwitchProps<TAnswer, TRequest> = SwitchLook & { action: SwitchAction<TAnswer, TRequest> };
 
 /**
  * The switch (a toggle): one setting that is on or off and takes effect the moment it is flipped.
@@ -43,23 +39,16 @@ export type SwitchProps<TAnswer = never, TRequest = never> = SwitchLook & (
  * It sits at the end of its `SectionRow` with `layout="setting"`.
  *
  * Do not use it for: a choice saved with a form (`Checkbox`); a filter or a view of what is on
- * the page (a list's `views`); one of several choices (`FilterPicker`); an action, or anything that
+ * the page (a list's `views`, or a grid's `onlyMine`); one of several choices (`FilterPicker`); an action, or anything that
  * should ask first (`Button`, with the question in the write's `asks`); a value the person can
  * see and not change (`StatusBadge`).
  *
  * - Props that matter: `checked` (what the API last said), `label` for a screen reader, and
  *   `action`: an `apiSaveOnPress` write and the request for the value flipped to.
  * - Don't: call `useWrite` beside it, hold the flipped value on the page, or draw its "Saved" or
- *   its refusal. `onCheckedChange`, a switch that saves nothing, is in transition and takes no new
- *   caller.
+ *   its refusal.
  */
-export function Switch<TAnswer = never, TRequest extends WriteRequest = never>(props: SwitchProps<TAnswer, TRequest>) {
-  const { action, checked, label, onCheckedChange, testId } = props;
-  if (action !== undefined) return <SavingSwitch action={action} checked={checked} label={label} testId={testId} />;
-  return <SwitchTrack checked={checked} label={label} onPress={() => onCheckedChange(!checked)} testId={testId} />;
-}
-
-function SavingSwitch<TAnswer, TRequest extends WriteRequest>({ action, checked, label, testId }: SwitchLook & { action: SwitchAction<TAnswer, TRequest> }) {
+export function Switch<TAnswer, TRequest extends WriteRequest>({ action, checked, label, testId }: SwitchProps<TAnswer, TRequest>) {
   const write = useSharedSaveOnPress(action.write);
   const refusalMessage = useRefusalMessage();
   // Where this switch's last flip was going; shown only while it saves.
@@ -93,7 +82,7 @@ function SavingSwitch<TAnswer, TRequest extends WriteRequest>({ action, checked,
 }
 
 /** The track and its knob. Busy or held, it ignores a press by `aria-disabled`, never the native `disabled`, so the keyboard keeps its place on it. */
-function SwitchTrack({ checked, isBusy = false, isHeld = false, label, onPress, testId }: SwitchLook & { isBusy?: boolean; isHeld?: boolean; onPress: () => void }) {
+export function SwitchTrack({ checked, isBusy = false, isHeld = false, label, onPress, testId }: SwitchLook & { isBusy?: boolean; isHeld?: boolean; onPress: () => void }) {
   const isWaiting = isBusy || isHeld;
   return (
     <button

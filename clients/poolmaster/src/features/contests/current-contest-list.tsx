@@ -65,7 +65,7 @@ export function CurrentContestList({
             isHighlighted={contest.id === focusContestId}
             key={contest.id}
             name={contest.name}
-            note={step.kind === 'note' ? <span data-testid={`${testId}-note`}>{step.note}</span> : undefined}
+            note={step.kind === 'note' ? step.note : undefined}
             testId={testId}
             to={buildLeagueContestPath(leagueCode, contest.id)}
           />

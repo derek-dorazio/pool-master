@@ -290,7 +290,7 @@ describe('Activity grid', () => {
 
   it('keeps the retry confirm open with the reason when the job is no longer failed', async () => {
     seed();
-    mocks.retryActivityJob.mockResolvedValue({ error: { error: { code: 'ACTIVITY_JOB_NOT_FAILED', message: 'Background job is not FAILED, so it is not run again.' } } });
+    mocks.retryActivityJob.mockResolvedValue({ error: { error: { code: 'ACTIVITY_JOB_NOT_FAILED', kind: 'CONFLICT', message: 'Background job is not FAILED, so it is not run again.' } } });
     renderWithClient(<RootAdminActivityPage />);
 
     await userEvent.click(await screen.findByTestId(`activity-job-${FAILED_SCORES.id}`));
@@ -318,7 +318,7 @@ describe('Activity grid', () => {
   });
 
   it('says what went wrong, with a way to try again, when Activity cannot be read', async () => {
-    mocks.listActivity.mockResolvedValue({ error: { error: { code: 'INTERNAL', message: 'Down for a moment.' } } });
+    mocks.listActivity.mockResolvedValue({ error: { error: { code: 'INTERNAL', kind: 'INVALID_REQUEST', message: 'Down for a moment.' } } });
     renderWithClient(<RootAdminActivityPage />);
 
     expect(await screen.findByTestId('activity-grid-error')).toBeInTheDocument();
@@ -326,7 +326,7 @@ describe('Activity grid', () => {
 
   it('reads Activity again and shows its jobs when Try again is pressed after a failed read', async () => {
     seed();
-    mocks.listActivity.mockResolvedValueOnce({ error: { error: { code: 'INTERNAL', message: 'Down for a moment.' } } });
+    mocks.listActivity.mockResolvedValueOnce({ error: { error: { code: 'INTERNAL', kind: 'INVALID_REQUEST', message: 'Down for a moment.' } } });
     renderWithClient(<RootAdminActivityPage />);
 
     const error = within(await screen.findByTestId('activity-grid-error'));

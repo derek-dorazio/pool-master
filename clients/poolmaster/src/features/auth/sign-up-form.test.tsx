@@ -138,7 +138,7 @@ describe('SignUpForm', () => {
   });
 
   it('tells the member to wait a minute when this address has signed up too often, and leaves them on the form', async () => {
-    registerUserMock.mockResolvedValue({ error: { error: { code: 'SIGN_UP_RATE_LIMITED', message: 'Rate limited' } }, status: 429 });
+    registerUserMock.mockResolvedValue({ error: { error: { code: 'SIGN_UP_RATE_LIMITED', kind: 'RATE_LIMIT', message: 'Rate limited' } }, status: 429 });
     const { onRegistered } = renderForm();
     fillAccount();
 
@@ -149,7 +149,7 @@ describe('SignUpForm', () => {
   });
 
   it("shows the server's refusal and leaves the member on the form", async () => {
-    registerUserMock.mockResolvedValue({ error: { error: { code: 'ACCOUNT_EMAIL_TAKEN', message: 'Email is already in use.' } } });
+    registerUserMock.mockResolvedValue({ error: { error: { code: 'ACCOUNT_EMAIL_TAKEN', kind: 'CONFLICT', message: 'Email is already in use.' } } });
     const { onRegistered } = renderForm();
     fillAccount();
 
@@ -161,7 +161,7 @@ describe('SignUpForm', () => {
 
   it("words an already-accepted invitation by its display string, telling the person to sign in", async () => {
     registerWithTeamOwnerInvitationMock.mockResolvedValue({
-      error: { error: { code: 'SQUAD_OWNER_INVITATION_ALREADY_ACCEPTED', message: 'accepted' } },
+      error: { error: { code: 'SQUAD_OWNER_INVITATION_ALREADY_ACCEPTED', kind: 'INVALID_LINK', message: 'accepted' } },
     });
     renderForm({ mode: { kind: 'teamInvite', inviteCode: 'TEAM123' } });
     fillAccount({ email: null });

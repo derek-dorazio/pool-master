@@ -19,7 +19,7 @@
  * A random draw closes entries early (#601): once it has dealt, nobody may enter, leave or
  * change an entry, or the deal would no longer be the one every entry was given.
  */
-import { compareByEnumOrder, SlotPicksRefusal, SlotPicksRefusalOrder, ContestStatus, MatchFormat, MatchStatus, SeasonSlotStatus, ContestType, SportEventStatus, hasSportEventStarted, isSportEventStatusFinished, doesContestTakePicks, hasContestBegun, isContestInSetUp, contestRoundCoverage, entryOnlySlotOf, isLocked, entrySlotScope, picksSlotBySlot, PickWindowScope, type ContestRoundCoverage, type SportEventRoundMatchStructure, type Contest, type ContestCoveredSlot, type ContestRules, type ContestRulesInput, type ContestSquaresGame, type SportEventRoundMatchGame, type SportEventSlotDefinition, isLeagueReadOnly } from '@poolmaster/shared/domain';
+import { compareByEnumOrder, SlotPicksRefusal, SlotPicksRefusalOrder, ContestStatus, MatchFormat, MatchStatus, SeasonSlotStatus, ContestType, SportEventStatus, hasSportEventStarted, isSportEventStatusFinished, doesContestTakePicks, hasContestBegun, isContestInSetUp, contestRoundCoverage, entryOnlySlotOf, isLocked, entrySlotScope, picksSlotBySlot, PickWindowScope, type ContestRoundCoverage, type SportEventRoundMatchStructure, type Contest, type ContestCoveredSlot, type ContestRules, type ContestRulesInput, type ContestSquaresGame, type SportEventRoundMatchGame, type SportEventSlotDefinition, isLeagueReadOnly, coveredSlotLock, isSlotMissed } from '@poolmaster/shared/domain';
 import type { GameLock, GameTimes } from '@poolmaster/shared/db';
 
 /**
@@ -122,7 +122,7 @@ export function cutoffLock(
     case ContestCutoffKind.FIRST_COVERED_GAME: {
       const covered = cutoff.coveredSlots.filter((slot) => slot.sportEventId === sportEvent.id);
       if (covered.length === 0) return sportEvent.startDate;
-      const slotLocks = covered.flatMap((slot) => (slot.status === SeasonSlotStatus.CANCELLED || slot.locksAt === null ? [] : [slot.locksAt.getTime()]));
+      const slotLocks = covered.flatMap((slot) => coveredSlotLock(slot)?.getTime() ?? []);
       return slotLocks.length === 0 ? null : new Date(Math.min(...slotLocks));
     }
     case ContestCutoffKind.GAME_START: {
@@ -424,7 +424,7 @@ export function slotPicksRefusal(
   if (!doesContestTakePicks(contest.status)) return SlotPicksRefusal.CONTEST_NOT_PICKING;
   if (contest.drawnAt !== undefined) return SlotPicksRefusal.DRAWN;
   if (entry?.out === true) return SlotPicksRefusal.ENTRY_OUT;
-  if (entry?.submitted === false && hasSportEventStarted(window, now)) return SlotPicksRefusal.NOT_SUBMITTED_IN_TIME;
+  if (entry !== null && isSlotMissed(window, entry, now)) return SlotPicksRefusal.NOT_SUBMITTED_IN_TIME;
   return slotPicksClosed(window, close, now) ?? (entry?.onlyPickLocked === true ? SlotPicksRefusal.PICK_LOCKED : null);
 }
 

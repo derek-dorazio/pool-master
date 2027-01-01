@@ -28,7 +28,7 @@ function readOf(send: () => Promise<{ pools: Pool[] }>, name = "pools") {
 }
 const there = () => Promise.resolve({ pools: POOLS });
 const none = () => Promise.resolve({ pools: [] });
-const failing = () => Promise.reject(new ApiError({ error: { code: "INTERNAL_ERROR", message: "x" } }, 500));
+const failing = () => Promise.reject(new ApiError({ error: { code: "INTERNAL_ERROR", kind: 'INTERNAL', message: "x" } }, 500));
 
 function AddressAndBack() {
   const navigate = useNavigate();
@@ -242,7 +242,7 @@ describe("ListPage", () => {
     });
 
     it("lets the dialog say the row a link names is not there", async () => {
-      getContest.mockResolvedValue({ error: { error: { code: "CONTEST_NOT_FOUND", message: "x" } }, status: 404 });
+      getContest.mockResolvedValue({ error: { error: { code: "CONTEST_NOT_FOUND", kind: 'NOT_FOUND', message: "x" } }, status: 404 });
       inApp(listPage(withDialog), "/pools?grid-row=gone");
 
       expect(await screen.findByTestId("pool-detail-error")).toBeInTheDocument();
@@ -302,7 +302,7 @@ describe("ListPage", () => {
   });
 
   it("takes a named generated read as it is, and says a refused one with no Try again", async () => {
-    listContests.mockResolvedValue({ error: { error: { code: "LEAGUE_MEMBERSHIP_REQUIRED", message: "x" } }, status: 403 });
+    listContests.mockResolvedValue({ error: { error: { code: "LEAGUE_MEMBERSHIP_REQUIRED", kind: 'NO_ACCESS', message: "x" } }, status: 403 });
     inApp(listPage({ read: queryOptions({ ...listCurrentContestsOptions({ path: { id: "league-1" } }), select: (answer) => answer.contests, retry: false }) }));
 
     expect(await screen.findByTestId("pools-error")).toBeInTheDocument();

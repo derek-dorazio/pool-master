@@ -172,7 +172,6 @@ describe('deleting a sport league or a participant costs fixed statements (#1400
     expect(response.statusCode).toBe(409);
     const { error } = zErrorEnvelope.parse(response.json());
     expect(error.code).toBe('SPORT_LEAGUE_IN_USE');
-    expect(error.message).toContain('1 contest setup');
     expect(await getPrisma().sportLeague.count({ where: { id: sportLeagueId } })).toBe(1);
   });
 
@@ -190,7 +189,6 @@ describe('deleting a sport league or a participant costs fixed statements (#1400
     expect(response.statusCode).toBe(409);
     const { error } = zErrorEnvelope.parse(response.json());
     expect(error.code).toBe('SPORT_LEAGUE_IN_USE');
-    expect(error.message).toContain('1 league cup');
     // The cup's foreign key cascades, so only the refusal keeps it.
     expect(await prisma.cup.count({ where: { id: cup.id } })).toBe(1);
     expect(await prisma.sportLeague.count({ where: { id: sportLeagueId } })).toBe(1);

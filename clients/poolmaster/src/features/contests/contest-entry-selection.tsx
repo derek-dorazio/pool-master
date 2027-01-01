@@ -4,7 +4,7 @@ import type { Sport, SportNoun } from "@poolmaster/contract";
 import type { RoomPickRequest } from "./use-selection-state";
 import { LockedPickRow, PickList, PickRow, type PickRowFact, type PickRowPress } from "./pick-row";
 import { selectionParticipantLabel, unavailableParticipantLabel } from "./contest-sport";
-import type { EntryTiebreakerUi } from "./scoring-family-ui/types";
+import type { EntryTiebreakerUi } from "./contest-tiebreaker";
 import type { SelectionPickResponse, SelectionStateResponse } from "@/lib/api";
 import {
   Button,

@@ -591,8 +591,8 @@ describe('ContestService entries — reads', () => {
     const result = await service.listEntries(contest.id, owner.id);
 
     expect(result.entries).toEqual([
-      { id: mine.id, name: mine.name, squadId: mine.squad.id, squadName: mine.squad.name, hasEntered: false },
-      { id: theirs.id, name: theirs.name, squadId: theirs.squad.id, squadName: theirs.squad.name, hasEntered: true },
+      { id: mine.id, name: mine.name, squadId: mine.squad.id, squadName: mine.squad.name, hasEntered: false, currentPick: null },
+      { id: theirs.id, name: theirs.name, squadId: theirs.squad.id, squadName: theirs.squad.name, hasEntered: true, currentPick: null },
     ]);
   });
 
@@ -609,7 +609,7 @@ describe('ContestService entries — reads', () => {
     const result = await service.listEntries(contest.id, owner.id);
     const detail = await service.getEntryDetail(contest.id, theirs.id, owner.id);
 
-    expect(result.entries).toEqual([{ id: theirs.id, name: theirs.name, squadId: theirs.squad.id, squadName: theirs.squad.name, hasEntered: true }]);
+    expect(result.entries).toEqual([{ id: theirs.id, name: theirs.name, squadId: theirs.squad.id, squadName: theirs.squad.name, hasEntered: true, currentPick: null }]);
     expect(detail.entry.participants.map((pick) => pick.sportEventParticipantId)).toEqual(['sep-1']);
   });
 
@@ -622,7 +622,7 @@ describe('ContestService entries — reads', () => {
 
     const result = await service.listEntries(contest.id, commissioner.id);
 
-    expect(result.entries).toEqual([{ id: theirs.id, name: theirs.name, squadId: theirs.squad.id, squadName: theirs.squad.name, hasEntered: true }]);
+    expect(result.entries).toEqual([{ id: theirs.id, name: theirs.name, squadId: theirs.squad.id, squadName: theirs.squad.name, hasEntered: true, currentPick: null }]);
   });
 
   it('hides another squad\'s picks in entry detail while open and shows the owner their own', async () => {
@@ -814,11 +814,13 @@ describe('ContestService entries — the viewer\'s own entries, and who has ente
     world.contests.set(live.id, { ...live, status: ContestStatus.ACTIVE });
     world.contests.set(finished.id, { ...finished, status: ContestStatus.COMPLETED });
 
-    const entries = await service.listMyLeagueEntries(league.id, owner.id);
+    const { entries } = await service.listMyLeagueEntries(league.id, owner.id);
 
     expect(entries.map((entry) => entry.id).sort()).toEqual([mineOpen.id, mineLive.id].sort());
     expect(entries.find((entry) => entry.id === mineOpen.id)).toMatchObject({ contestId: contest.id, name: mineOpen.name });
-    expect(await service.listMyLeagueEntries(league.id, commissioner.id)).toEqual([]);
+    // A viewer with no team in the league has no rows, and nothing to read the list again for (#4401).
+    const none = await service.listMyLeagueEntries(league.id, commissioner.id);
+    expect([none.entries, none.times.checkAgainAt]).toEqual([[], null]);
   });
 
   it('lists the viewer\'s entry in a live contest whose leaderboard cannot be shown, since the list works out no leaderboard (#4166)', async () => {
@@ -829,14 +831,14 @@ describe('ContestService entries — the viewer\'s own entries, and who has ente
     const mine = await service.createEntry(live.id, owner.id);
     world.contests.set(live.id, { ...live, status: ContestStatus.ACTIVE });
 
-    expect((await service.listMyLeagueEntries(league.id, owner.id)).map((entry) => entry.id)).toEqual([mine.id]);
+    expect((await service.listMyLeagueEntries(league.id, owner.id)).entries.map((entry) => entry.id)).toEqual([mine.id]);
   });
 });
 
 describe('ContestService.listMyLeagueEntries — what each of the viewer\'s entry rows answers (#3980)', () => {
   // Each reason both ways (#4445): what the row says, and what the create does with the same facts.
   const rowsAndCreate = async (service: ContestService, leagueId: string, contestId: string, userId: string) => ({
-    rows: (await service.listMyLeagueEntries(leagueId, userId)).map((entry) => entry.addEntryRefusal),
+    rows: (await service.listMyLeagueEntries(leagueId, userId)).entries.map((entry) => entry.addEntryRefusal),
     create: await service.createEntry(contestId, userId).then(() => 'created', (error: unknown) => (error instanceof ContestEntryOperationError ? error.code : error)),
   });
 
@@ -865,7 +867,7 @@ describe('ContestService.listMyLeagueEntries — what each of the viewer\'s entr
     const defaults = world.planConfig;
     world.planConfig = { ...defaults, caps: { ...defaults.caps, [PlanCap.ENTRIES_PER_CONTEST]: { ...defaults.caps[PlanCap.ENTRIES_PER_CONTEST], [league.plan]: 2 } } };
     await service.createEntry(contest.id, owner.id);
-    const withRoom = (await service.listMyLeagueEntries(league.id, owner.id)).map((entry) => entry.addEntryRefusal);
+    const withRoom = (await service.listMyLeagueEntries(league.id, owner.id)).entries.map((entry) => entry.addEntryRefusal);
     await service.createEntry(contest.id, rival.id);
 
     expect(withRoom).toEqual([null]);
@@ -897,7 +899,7 @@ describe('ContestService.listMyLeagueEntries — what each of the viewer\'s entr
     const submitted = await service.createEntry(contest.id, owner.id);
     world.setEntryEventStatus(submitted.id, expectDefined(contest.sportEventIds[0]), 'SUBMITTED', new Date());
 
-    const mine = await service.listMyLeagueEntries(league.id, owner.id);
+    const { entries: mine } = await service.listMyLeagueEntries(league.id, owner.id);
 
     expect(mine.map((entry) => [entry.id, entry.status, entry.openPickSlot])).toEqual([
       [draft.id, ContestEntryStatus.DRAFT, null],
@@ -948,6 +950,8 @@ describe('ContestService.listCurrentContests — the league\'s contest rows (#39
     const withNone = await service.listCurrentContests(league.id, viewer);
 
     expect([withOneOpen, withOneFinished, withNone].map(({ contests, noneInAnyView }) => [contests.length, noneInAnyView])).toEqual([[1, false], [0, false], [0, true]]);
+    // With no contest listed there is no time ahead to read again for (#4401).
+    expect([withOneFinished, withNone].map(({ times }) => times.checkAgainAt)).toEqual([null, null]);
   });
 
   const inDays = (days: number) => new Date(Date.now() + days * 24 * 60 * 60 * 1000);
@@ -1022,6 +1026,54 @@ describe('ContestService.listCurrentContests — the league\'s contest rows (#39
 
     const nameOf = (contestId: string) => expectDefined(rows.find((row) => row.contest.id === contestId), 'row').eventName?.name;
     expect([season, oneWeek, allRounds, fromRound, onward].map((contest) => nameOf(contest.id))).toEqual(['2026-27', 'Week 1', 'The Playoffs', 'The Playoffs', '2026-27']);
+  });
+});
+
+describe('ContestService lists — the one time to read a list again (#4401)', () => {
+  const inDays = (days: number) => new Date(Date.now() + days * 24 * 60 * 60 * 1000);
+
+  it('gives a league\'s contests the soonest close or start its rows show that is still ahead, passing over the live contest\'s that are behind', async () => {
+    const { world, league, commissioner, service } = setup();
+    const events = [-3, 1, 6].map((days) => world.addSportEvent({ startDate: inDays(days) }));
+    const [live, soon] = [ContestStatus.ACTIVE, ContestStatus.OPEN, ContestStatus.OPEN].map((status, index) => world.addContest(league.id, { status, ...world.coverageOfEvents([events[index].id]) }));
+
+    const { contests, times } = await service.listCurrentContests(league.id, { userId: commissioner.id, isRootAdmin: false });
+
+    const shown = contests.flatMap((row) => [row.locksAt, row.startsAt]).filter((time): time is Date => time !== null);
+    const ahead = shown.filter((time) => time > times.answeredAt).map((time) => time.getTime());
+    const rowOf = (contestId: string) => expectDefined(contests.find((row) => row.contest.id === contestId), 'row');
+    expect(expectDefined(rowOf(live.id).startsAt) < times.answeredAt).toBe(true);
+    expect(times.checkAgainAt).toEqual(new Date(Math.min(...ahead)));
+    expect(times.checkAgainAt).toEqual(rowOf(soon.id).locksAt);
+  });
+
+  it('gives a league with no contest current, and one whose only contest is live with its times behind it, no time to read the list again', async () => {
+    const { world, league, commissioner, contest, service } = setup();
+    const viewer = { userId: commissioner.id, isRootAdmin: false };
+    const checkAgainAt = async () => (await service.listCurrentContests(league.id, viewer)).times.checkAgainAt;
+    world.contests.delete(contest.id);
+
+    const whileEmpty = await checkAgainAt();
+    world.addContest(league.id, { status: ContestStatus.ACTIVE, ...world.coverageOfEvents([world.addSportEvent({ startDate: inDays(-3) }).id]) });
+
+    expect([whileEmpty, await checkAgainAt()]).toEqual([null, null]);
+  });
+
+  it('gives the viewer\'s entries the soonest lock or start still ahead of the slots their contests cover, and not that of a contest they have not entered', async () => {
+    const { world, league, owner, rival, contest, service } = setup();
+    const [soonest, sooner] = [world.addSportEvent({ startDate: inDays(0.5) }), world.addSportEvent({ startDate: inDays(1) })];
+    const notEntered = world.addContest(league.id, { status: ContestStatus.OPEN, ...world.coverageOfEvents([soonest.id]) });
+    const entered = world.addContest(league.id, { status: ContestStatus.OPEN, ...world.coverageOfEvents([sooner.id]) });
+    [notEntered, entered].forEach((each) => world.addConfiguration(each.id));
+    await service.createEntry(contest.id, owner.id);
+    await service.createEntry(entered.id, owner.id);
+    await service.createEntry(notEntered.id, rival.id);
+
+    const { times } = await service.listMyLeagueEntries(league.id, owner.id);
+
+    const [slot] = entered.coveredSlots;
+    expect(times.checkAgainAt).toEqual(expectDefined(slot.locksAt ?? slot.startsAt));
+    expect(expectDefined(times.checkAgainAt) > times.answeredAt).toBe(true);
   });
 });
 

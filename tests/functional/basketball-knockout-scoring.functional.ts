@@ -202,7 +202,7 @@ describe('SDK Functional: Basketball knockout scoring', () => {
     const finalGameId = expectDefined(expectDefined((await bracketOf()).find((match) => isAtPlace(match, { roundNumber: 2, matchNumber: 1 }))).games.at(0)).id;
     expectFunctionalError(
       await saveGameSideLine({ throwOnError: false, client: a, path: { eventId, gameId: finalGameId, sideNumber: 1 }, body: sideLineBody({ final: { score: 70 }, note: 'Read from the scoreboard.' }) }),
-      { status: 422, code: 'MATCH_SIDES_NOT_SET' },
+      { status: 409, code: 'MATCH_SIDES_NOT_SET' },
     );
     // Duke beats Texas; Vermont, a 15 seed, beats Houston, a 2.
     await season.play(a, [{ ...gameOf('duke-texas'), final: { homeScore: 82, awayScore: 60 } }, { ...gameOf('houston-vermont'), final: { homeScore: 66, awayScore: 71 } }]);

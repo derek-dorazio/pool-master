@@ -56,13 +56,13 @@ async function runLeague(sport: Sport, name: string): Promise<string> {
 }
 
 describe('Account refusals (#2687)', () => {
-  it('refuses a display language the site does not have with 400 LOCALE_UNKNOWN, keeping the old one', async () => {
+  it('refuses a display language the site does not have with 422 LOCALE_UNKNOWN, keeping the old one', async () => {
     const user = await buildRegisteredUser();
     const before = await getFunctionalPrisma().user.findUniqueOrThrow({ where: { id: user.userId }, select: { locale: true } });
 
     const saved = await updateUserPreferences({ throwOnError: false, client: user.client, path: { userId: user.userId }, body: { locale: 'not a locale!' } });
 
-    expectFunctionalError(saved, { status: 400, code: 'LOCALE_UNKNOWN' });
+    expectFunctionalError(saved, { status: 422, code: 'LOCALE_UNKNOWN' });
     expect(await getFunctionalPrisma().user.findUniqueOrThrow({ where: { id: user.userId }, select: { locale: true } })).toEqual(before);
   });
 });
@@ -173,7 +173,7 @@ describe('Root admin platform refusals (#2687)', () => {
       .toEqual({ playerPlatformTierProfileId: null, syncProviders: [] });
   });
 
-  it('refuses a test slot in a league with no current Season with 422 SPORT_LEAGUE_HAS_NO_SEASON', async () => {
+  it('refuses a test slot in a league with no current Season with 409 SPORT_LEAGUE_HAS_NO_SEASON', async () => {
     const admin = await rootAdmin();
     // A league no Season has been added to has no current one.
     const { id: sportLeagueId } = await insertTestSportLeague(getFunctionalPrisma(), { sport: Sport.GOLF, name: `Seasonless League ${RUN}`, withSeason: false });
@@ -186,7 +186,7 @@ describe('Root admin platform refusals (#2687)', () => {
       body: { slotDefinitionId: randomUUID(), label: 'No Season', start: { at: '2099-03-01T12:00:00.000Z', precision: StartPrecision.DATE_TIME } },
     });
 
-    expectFunctionalError(slot, { status: 422, code: 'SPORT_LEAGUE_HAS_NO_SEASON' });
+    expectFunctionalError(slot, { status: 409, code: 'SPORT_LEAGUE_HAS_NO_SEASON' });
   });
 
   it('refuses deleting an event a contest runs on with 409 EVENT_HAS_CONTESTS, keeping the event', async () => {
@@ -204,7 +204,7 @@ describe('Root admin platform refusals (#2687)', () => {
     expect(await getFunctionalPrisma().sportEvent.count({ where: { id: eventId } })).toBe(1);
   });
 
-  it('refuses a settings save whose body names another group than its path with 400 SETTINGS_KEY_MISMATCH', async () => {
+  it('refuses a settings save whose body names another group than its path with 422 SETTINGS_KEY_MISMATCH', async () => {
     const admin = await rootAdmin();
     const plans = expectDefined((await getSettingsGroup({ client: admin.client, path: { key: 'PLAN_CONFIG' } })).data);
 
@@ -218,16 +218,16 @@ describe('Root admin platform refusals (#2687)', () => {
       body: { key: 'PLAN_CONFIG', value: plans.value, expectedUpdatedAt: plans.updatedAt },
     });
 
-    expectFunctionalError(saved, { status: 400, code: 'SETTINGS_KEY_MISMATCH' });
+    expectFunctionalError(saved, { status: 422, code: 'SETTINGS_KEY_MISMATCH' });
   });
 
-  it('refuses switching a provider\'s webhooks on while its signing secret is not set here with 422 PROVIDER_WEBHOOK_SECRET_MISSING', async () => {
+  it('refuses switching a provider\'s webhooks on while its signing secret is not set here with 409 PROVIDER_WEBHOOK_SECRET_MISSING', async () => {
     const admin = await rootAdmin();
     const provider = await getFunctionalPrisma().provider.findUniqueOrThrow({ where: { code: ProviderCode.BALLDONTLIE }, select: { id: true, webhooksEnabled: true } });
 
     const saved = await updateProviderSettings({ throwOnError: false, client: admin.client, path: { providerId: provider.id }, body: { webhooksEnabled: true } });
 
-    expectFunctionalError(saved, { status: 422, code: 'PROVIDER_WEBHOOK_SECRET_MISSING' });
+    expectFunctionalError(saved, { status: 409, code: 'PROVIDER_WEBHOOK_SECRET_MISSING' });
     expect(await getFunctionalPrisma().provider.findUniqueOrThrow({ where: { id: provider.id }, select: { webhooksEnabled: true } })).toEqual({ webhooksEnabled: provider.webhooksEnabled });
   });
 });

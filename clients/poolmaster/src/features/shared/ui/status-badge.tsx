@@ -63,7 +63,7 @@ export type StatusBadgeProps = Unstyled<HTMLAttributes<HTMLSpanElement>> &
  */
 export function StatusBadge({ tone, ...props }: StatusBadgeProps) {
   return (
-    <span className={cn(statusBadgeVariants({ className: "whitespace-nowrap", tone }))} {...props} />
+    <span className={cn(statusBadgeVariants({ className: "whitespace-nowrap", tone }))} data-tone={tone ?? "neutral"} {...props} />
   );
 }
 
@@ -80,7 +80,7 @@ export function BadgeWithDetail({ detail, testId, tone, words }: {
 }) {
   if (detail === undefined) return <StatusBadge data-testid={testId} tone={tone}>{words}</StatusBadge>;
   return (
-    <span className={cn(statusBadgeVariants({ tone }))} data-testid={testId}>
+    <span className={cn(statusBadgeVariants({ tone }))} data-testid={testId} data-tone={tone ?? "neutral"}>
       {displayString("page.shared.badgeDetail", { words: words.replaceAll(" ", "\u00a0"), detail })}
     </span>
   );
@@ -101,6 +101,7 @@ export function Chip({ asChild = false, tone, ...props }: ChipProps) {
           tone,
         }),
       )}
+      data-tone={tone ?? "neutral"}
       {...props}
     />
   );

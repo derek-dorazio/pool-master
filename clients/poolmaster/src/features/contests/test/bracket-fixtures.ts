@@ -237,6 +237,7 @@ export function bracketStandingFixture(overrides: Partial<ContestEntryStandingDe
     standing: { kind: 'BRACKET', maxPossiblePoints: 20, champion: { sportEventParticipantId: TEAMS.duke.sportEventParticipantId, name: 'Duke', seedNumber: 1, outcome: 'PENDING' } },
     contestSeasonSlotId: 'contest-slot-event-1',
     slotResult: null,
+    slotMissed: false,
     picks: {
       kind: 'BRACKET',
       currentRoundNumber: 1,
@@ -293,6 +294,7 @@ export function bracketEntryFixture(entryId: string, overrides: Partial<ContestE
     id,
     contestId: 'contest-1',
     squad: { id: squadId, name: squadName },
+    currentPick: null,
     name,
     slots: [{ contestSeasonSlotId: 'contest-slot-event-1', status: 'DRAFT' as const, editRefusal: null }],
     shownSlotId: 'contest-slot-event-1',

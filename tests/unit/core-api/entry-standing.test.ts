@@ -5,7 +5,7 @@
  */
 import { expect } from '@jest/globals';
 import {
-  ContestEntryStatus, ContestStatus, ContestType, HomeAway, LeaderboardKind, MatchSideOutcome, MatchStatus, ParticipantStandingStatus, PickOutcome, PodiumPlace, ScoringDefinition, ScoringFamily, SeasonSlotStatus, SportEventStatus, SurvivorWeekOutcome, TemplateCoverageMode,
+  ContestEntryStatus, ContestStatus, ContestType, HomeAway, LeaderboardKind, MatchSideOutcome, MatchStatus, ParticipantStandingStatus, PickOutcome, ScoringDefinition, ScoringFamily, SeasonSlotStatus, SportEventStatus, SurvivorWeekOutcome, TemplateCoverageMode, PodiumPlace,
   type Contest, type ContestCoveredSlot, type ContestEntryRoundMatchPrediction, type ContestScoring, type ContestWithDraw,
 } from '@poolmaster/shared/domain';
 import type { ContestEntrySlotStandingResult, ContestEntryStandingResult, ContestEntryWithSquad, PickedFieldRow, SportEventParticipantView } from '@poolmaster/shared/db';
@@ -460,6 +460,22 @@ describe('a pick\'em week', () => {
     expect(picksOf(await open(contest, saved, { entry: { ...entryOf(contest), slots: [] } })).ids).toEqual([]);
   });
 
+  it('is missed once it locks with nothing submitted: never before its lock, with none yet, when submitted, or when the slot was cancelled (#4381)', async () => {
+    const lockedAt = (locksAt: Date | null, status: SeasonSlotStatus = SeasonSlotStatus.SCHEDULED) => contestOf(ContestType.PICK_EM, [settled, slotNamed('week-3', { status, locksAt })]);
+    /** Whether week 3 is missed by an entry that submitted week 1, with week 3 as given. */
+    const missed = async (weeks: ContestWithDraw, status: ContestEntryStatus) => {
+      const entry = entryOf(weeks);
+      const slots = entry.slots.map((slot) => (slot.contestSeasonSlotId === 'slot-week-3' ? { ...slot, status } : slot));
+      return (await open(weeks, stored(NOW, null), { slot: 1, entry: { ...entry, slots } })).slotMissed;
+    };
+
+    expect(await missed(lockedAt(NOW), ContestEntryStatus.DRAFT)).toBe(true);
+    expect(await missed(lockedAt(new Date(NOW.getTime() + 1)), ContestEntryStatus.DRAFT)).toBe(false);
+    expect(await missed(lockedAt(null), ContestEntryStatus.DRAFT)).toBe(false);
+    expect(await missed(lockedAt(NOW), ContestEntryStatus.SUBMITTED)).toBe(false);
+    expect(await missed(lockedAt(NOW, SeasonSlotStatus.CANCELLED), ContestEntryStatus.DRAFT)).toBe(false);
+  });
+
   describe('of a completed season', () => {
     const completed = contestOf(ContestType.PICK_EM, [settled], { status: ContestStatus.COMPLETED });
 
@@ -479,7 +495,7 @@ describe('a survivor week', () => {
   const settled = slotNamed('week-1', { status: SeasonSlotStatus.COMPLETED, gamesSettled: true });
   const live = slotNamed('week-2', { status: SeasonSlotStatus.IN_PROGRESS });
   const contest = contestOf(ContestType.SURVIVOR, [settled, live]);
-  const game: NonNullable<NonNullable<LiveSurvivorWeek['pick']>['game']> = { opponent: 'Bears', opponentShortName: 'CHI', sideNumber: 2, homeAway: HomeAway.HOME, scheduledDate: null, status: MatchStatus.IN_PROGRESS, teamScore: 14, opponentScore: 3 };
+  const game: NonNullable<NonNullable<LiveSurvivorWeek['pick']>['game']> = { opponent: 'Bears', opponentShortName: 'CHI', sideNumber: 2, homeAway: HomeAway.HOME, scheduledDate: null, status: MatchStatus.IN_PROGRESS, outcome: MatchSideOutcome.PENDING, teamScore: 14, opponentScore: 3 };
   const boards = (pick: LiveSurvivorWeek['pick']) => {
     const row: ContestEntryStandingSummaryDto = { ...SECOND, ...PLACE, totalText: '1', standing: { kind: LeaderboardKind.SURVIVOR, alive: true, eliminatedInSlotId: null, livesLeft: 1, currentWeekPick: null } };
     const detail = new Map([['slot-week-2', new Map([[SECOND.id, { outcome: SurvivorWeekOutcome.PENDING, pick }]])]]);
@@ -513,6 +529,33 @@ describe('a survivor week', () => {
     });
 
     expect(detail.picks).toMatchObject({ outcome: SurvivorWeekOutcome.SURVIVED, pick: { team: 'Name of p-home', game: { opponent: 'Name of p-away' } } });
+  });
+
+  it.each([
+    ['won', PickOutcome.CORRECT, MatchSide.HOME, MatchSideOutcome.WON],
+    ['lost', PickOutcome.BUSTED, MatchSide.AWAY, MatchSideOutcome.LOST],
+    ['tied', PickOutcome.BUSTED, null, MatchSideOutcome.TIED],
+    ['won, and the result was corrected since', PickOutcome.CORRECT, MatchSide.AWAY, MatchSideOutcome.WON],
+    ['lost, and the result was corrected since', PickOutcome.BUSTED, MatchSide.HOME, MatchSideOutcome.LOST],
+  ])('settled, says how the picked team came out of its game as the week settled, with no score to compare: %s', async (_case, result, winnerSide, outcome) => {
+    const played = legacyMatch({ id: 'match-1', homeSportEventParticipantId: 'home', awaySportEventParticipantId: 'away', status: MatchStatus.COMPLETED, winnerSide });
+    const detail = await open(contest, {
+      ...reads('away'), eventGames: { eventShapes: async () => [], matchSchedules: async () => [played] },
+      boards: boards(null), gamePicks: prediction({ result, points: null, sportEventParticipantId: 'home' }),
+    });
+
+    expect(detail.picks).toMatchObject({ pick: { game: { outcome, teamScore: null, opponentScore: null } } });
+  });
+
+  it('is missed in the week an unsubmitted entry went out on, and not in a later one it had no part in (#4381)', async () => {
+    const weeks = ['week-1', 'week-2', 'week-3'].map((id) => slotNamed(id, { status: SeasonSlotStatus.COMPLETED, gamesSettled: true, locksAt: NOW }));
+    const completed = contestOf(ContestType.SURVIVOR, weeks, { status: ContestStatus.COMPLETED });
+    const standings = fakeContestEntryStandingRepo({ findOfEntry: async () => savedStanding(), findSettledSurvivorSeasonOfEntry: async () => ({ weeksSurvived: 1, outContestSeasonSlotId: 'slot-week-2' }) });
+    const entry = entryOf(completed);
+    const slots = entry.slots.map((slot, index) => (index === 0 ? slot : { ...slot, status: ContestEntryStatus.DRAFT }));
+    const missed = await Promise.all([0, 1, 2].map(async (slot) => (await open(completed, { standings }, { slot, entry: { ...entry, slots } })).slotMissed));
+
+    expect(missed).toEqual([false, true, false]);
   });
 
   it('of a completed season, shows the saved place and weeks survived, out only when a week put it out, and refuses a standing with no season saved', async () => {

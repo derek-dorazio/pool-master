@@ -188,7 +188,7 @@ describe('DropdownMenu', () => {
 
     expect(screen.getByTestId('alpha-first')).toHaveAttribute('aria-current', 'true');
     expect(screen.getByTestId('alpha-second')).not.toHaveAttribute('aria-current');
-    expect(screen.getByText('Second')).toHaveClass('text-muted-foreground');
+    expect(screen.getByText('Second')).toHaveAttribute('data-muted', 'true');
     expect(screen.getByText('Second line')).toBeVisible();
   });
 });

@@ -82,7 +82,7 @@ export class RoundCallOffEntry {
   /**
    * Calls the round off as `read` offers it. 404 EVENT_NOT_FOUND; 404 ROUND_NOT_FOUND; 422 ROUND_CALL_OFF_NOT_SUPPORTED
    * for an event whose scoring family has no called-off round; 422 ADMIN_OVERRIDE_NOTE_REQUIRED with
-   * no note; the family owner's refusals (422 ROUND_HOLDS_NO_GAMES, 422
+   * no note; the family owner's refusals (409 ROUND_HOLDS_NO_GAMES, 422
    * MATCH_IN_BRACKET, 422 ROUND_CALL_OFF_NOT_SUPPORTED for a round of series, 409 MATCH_ALREADY_PLAYED); 409
    * ADMIN_OVERRIDE_SAME_AS_FEED for a round already called off; 409 ADMIN_OVERRIDE_REMOVE_TO_RESTORE
    * where a Game's standing correction is the call-off its removal writes. Answers what it reached,

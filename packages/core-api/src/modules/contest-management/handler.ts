@@ -60,9 +60,9 @@ export function createContestManagementHandlers(
     const logger = createRequestContextLogger(request);
     const { sportEventId } = request.query;
     logger.debug({ leagueId: request.params.id, sportEventId }, 'contest management offerings route start');
-    const { offerings, event } = await contestManagementService.listOfferingsOn(request.params.id, sportEventId);
+    const { offerings, event, times } = await contestManagementService.listOfferingsOn(request.params.id, sportEventId);
     logger.info({ leagueId: request.params.id, sportEventId, offeringCount: offerings.length }, 'contest management offerings route completed');
-    return reply.send(toContestOfferingListResponse(offerings, event));
+    return reply.send(toContestOfferingListResponse(offerings, event, times));
   }
 
   async function listOfferingParticipants(
@@ -133,7 +133,7 @@ export function createContestManagementHandlers(
     const parsed = UpdateContestConfigurationRequestSchema.safeParse(request.body);
     if (!parsed.success) {
       logger.warn({ contestId: request.params.contestId }, 'contest management update route refused a rule the published schema cannot carry');
-      return sendValidationIssues(reply, 'FST_ERR_VALIDATION', 'The contest rules break a rule of the request; details name each field.', parsed.error);
+      return sendValidationIssues(reply, 'FST_ERR_VALIDATION', parsed.error);
     }
     try {
       const contest = await contestManagementService.updateContestConfiguration(

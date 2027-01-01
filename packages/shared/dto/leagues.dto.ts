@@ -107,7 +107,7 @@ const UpdateLeagueChampionshipSettingsRequestSchema = z.object({
     .array(PointsProfilePlaceDtoSchema)
     .max(CUSTOM_POINTS_MAX_PLACES)
     .nullable()
-    .describe(`The league's own points for 1st, 2nd ... (places 1, 2, 3 with no gap, each 0 to ${String(CUSTOM_POINTS_MAX)}, never more than the place above, at most ${String(CUSTOM_POINTS_MAX_PLACES)} places), which become a new profile of the league's: a profile is never edited. Null when picking \`platformPointsProfileId\`. Both or neither, or a list breaking these, is 400 CUP_CUSTOM_POINTS_INVALID.`),
+    .describe(`The league's own points for 1st, 2nd ... (places 1, 2, 3 with no gap, each 0 to ${String(CUSTOM_POINTS_MAX)}, never more than the place above, at most ${String(CUSTOM_POINTS_MAX_PLACES)} places), which become a new profile of the league's: a profile is never edited. Null when picking \`platformPointsProfileId\`. Both or neither, or a list breaking these, is 422 CUP_CUSTOM_POINTS_INVALID.`),
   platformChampionshipProfileId: z.uuid().describe('Which finishes the championship counts: a championship profile from the list. An unknown id is 422 CHAMPIONSHIP_PROFILE_NOT_FOUND.'),
   hallOfLameVisible: z.boolean().describe('Whether the record book shows its Hall of Lame rows, for the whole league.'),
 }).describe('Commissioner request payload for the league\'s championship settings: whether the championship and the cups show, the championship\'s name, points profile, which finishes count and whether the Hall of Lame shows, replaced together. A setting the league\'s plan leaves out is sent as it stands. A new points or championship profile rescores the open championship year and every cup not yet crowned; a closed year and a crowned cup keep the profiles they were frozen on.');
@@ -117,7 +117,7 @@ const UpdateLeagueEventEmailSettingsRequestSchema = z.object({
   favoriteSportLeagueIds: z
     .array(z.uuid())
     .max(200)
-    .describe('The league\'s favorite sport leagues (#2709), replaced whole: its commissioners are emailed about favorites only, and [] (no favorites) hears about every sport league. Favorites never restrict what the league can do. A repeated id counts once. 400 SPORT_LEAGUE_NOT_FOUND for an id that is not a sport league.'),
+    .describe('The league\'s favorite sport leagues (#2709), replaced whole: its commissioners are emailed about favorites only, and [] (no favorites) hears about every sport league. Favorites never restrict what the league can do. A repeated id counts once. 404 SPORT_LEAGUE_NOT_FOUND for an id that is not a sport league.'),
   eventEmailDelivery: z.enum(EventEmailDelivery).describe('PER_EVENT for a "Coming up soon" and a "Ready for contests" email about each event; WEEKLY_DIGEST for one Monday email listing the next two weeks\' events instead.'),
 }).describe('Commissioner request payload for the league\'s favorite sports and how its commissioners hear about upcoming events (#851, #2709): which sport leagues, and one email per event or a weekly digest, replaced together.');
 export type UpdateLeagueEventEmailSettingsRequest = z.infer<typeof UpdateLeagueEventEmailSettingsRequestSchema>;
@@ -338,7 +338,7 @@ export const LeagueContextResponseSchema = z.object({
   squadName: z.string().nullable()
     .describe("The name of the squad in squadMembership, or null when squadMembership is null. The league menu names the viewer's team from it."),
   changeRefusal: z.enum(LeagueChangeRefusal).nullable()
-    .describe("Why this league takes no changes now, by the same rule its writes refuse by: 400 LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE, or 400 LEAGUE_INACTIVE from the ones that invite, add or replace someone; null while it takes them. LEAGUE_INACTIVE: the league has been inactivated. A client turns the league's member and commissioner writes off with this reason, and sends a viewer away from an edit page, while it is set. Don't use for: leaving, activating or deleting the league (`canLeave`, `canActivate`, `canDelete`), cancelling an invitation (its own `canRevoke`: an inactive league still cancels them), expanding a contest as a root admin (allowed), or whether the viewer may manage it (`managesLeague`)."),
+    .describe("Why this league takes no changes now, by the same rule its writes refuse by: 409 LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE, or 409 LEAGUE_INACTIVE from the ones that invite, add or replace someone; null while it takes them. LEAGUE_INACTIVE: the league has been inactivated. A client turns the league's member and commissioner writes off with this reason, and sends a viewer away from an edit page, while it is set. Don't use for: leaving, activating or deleting the league (`canLeave`, `canActivate`, `canDelete`), cancelling an invitation (its own `canRevoke`: an inactive league still cancels them), expanding a contest as a root admin (allowed), or whether the viewer may manage it (`managesLeague`)."),
   canLeave: z.boolean()
     .describe("Whether the viewer can leave this league now: they hold an active membership in it and the league takes changes. A client offers Leave league only when this is true. The write still refuses the league's last active commissioner (LEAGUE_LAST_COMMISSIONER_REQUIRED)."),
   canActivate: z.boolean()

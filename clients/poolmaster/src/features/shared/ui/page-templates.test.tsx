@@ -19,7 +19,7 @@ type Work = Pick<PublicInviteJoinPageProps<ReturnType<typeof readOf>>, "actions"
 
 const pending: Send = () => Promise.resolve({ invitation: { league: "Mathworks", isUsed: false } });
 const used: Send = () => Promise.resolve({ invitation: { league: "Mathworks", isUsed: true } });
-const refused = (status: number): Send => () => Promise.reject(new ApiError({ error: { code: "NOT_FOUND", message: "x" } }, status));
+const refused = (status: number): Send => () => Promise.reject(new ApiError({ error: { code: "NOT_FOUND", kind: 'INVALID_REQUEST', message: "x" } }, status));
 
 function renderJoinPage({ send = pending, ...work }: { send?: Send } & Work = {}) {
   const client = new QueryClient();

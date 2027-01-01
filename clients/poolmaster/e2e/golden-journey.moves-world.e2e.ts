@@ -421,7 +421,7 @@ test.describe('the member journey, acts 1-3', () => {
       expect(saved.league.description).toBe(description);
       await expect(page.getByTestId('league-settings-page')).toBeVisible();
       await page.goto(`/league/${run.leagueCode}`);
-      await expect(page.getByTestId('league-home-description')).toHaveText(description);
+      await expect(page.getByTestId('league-home-identity-description')).toHaveText(description);
     });
 
     await test.step('set the championship points table to Top ten', async () => {

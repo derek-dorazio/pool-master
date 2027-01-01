@@ -60,7 +60,7 @@ export const ContestEntryNameSchema = z.string().trim().min(1).max(100);
 
 export const UpdateContestEntryRequestSchema = z.object({
   name: ContestEntryNameSchema.optional().describe('Unique entry name shown anywhere the team entry is listed.'),
-  tiebreakerValue: z.number().int().nullable().optional().describe('The entry\'s tiebreaker guess, saved on a roster contest\'s entry. It can be changed, never cleared, because an entry is submitted with one: null is refused with 400 CONTEST_TIEBREAKER_MISSING where the contest has a tiebreaker (#4323). Refused with 400 CONTEST_FORMAT_MISMATCH on a prediction contest, whose tiebreaker is saved with its game picks (#721).'),
+  tiebreakerValue: z.number().int().nullable().optional().describe('The entry\'s tiebreaker guess, saved on a roster contest\'s entry. It can be changed, never cleared, because an entry is submitted with one: null is refused with 409 CONTEST_TIEBREAKER_MISSING where the contest has a tiebreaker (#4323). Refused with 422 CONTEST_FORMAT_MISMATCH on a prediction contest, whose tiebreaker is saved with its game picks (#721).'),
 }).refine((value) => value.name !== undefined || value.tiebreakerValue !== undefined, {
   error: 'At least one contest entry field must be provided.',
 }).describe('Request payload for updating a contest entry while the contest is still joinable.');
@@ -238,10 +238,21 @@ export const ContestEntrySummaryDtoSchema = summarySchema('ContestEntrySummaryDt
   id: z.string().describe('The entry\'s id.'),
   name: z.string().describe('The entry\'s name, as its team gave it.'),
   squad: namedRef('The team that made the entry.'),
-}, {}, {
+}, {
+  currentPick: {
+    kind: LoadedKind.CHILD_JOIN,
+    from: 'ContestEntryRoundMatchPrediction',
+    why: 'The viewer\'s own row names its team of the week, so the page asks for no entry\'s picks one by one. One read of the viewer\'s own entries\' picks on one slot, and only in a contest whose entries have one pick a slot.',
+    schema: z.object({
+      contestSeasonSlotId: z.uuid().describe('The covered slot the pick is for: the one the contest\'s pages open on, which `ContestDetailDto.currentSlotId` names by its Season slot (`seasonSlotId`).'),
+      team: z.string().describe('The picked team\'s name.'),
+      teamShortName: z.string().nullable().describe('Its short name; null when it has none.'),
+    }).nullable().describe('In a contest whose entries have one pick a slot (survivor), the viewer\'s own entry\'s pick on the slot the contest\'s pages open on (#4380), submitted or still a draft. Null for another team\'s entry, always, revealed or not; with no pick there, or one voided when its game was postponed or moved; and in every other contest. Don\'t use for: how the pick stands, or another team\'s pick (`getContestEntryStanding`).'),
+  },
+}, {
   what: 'A contest entry',
-  holds: 'its id, its name and the team that made it',
-  leavesOut: 'picks, pick count, slot statuses, tiebreaker or spend',
+  holds: 'its id, its name, the team that made it and, on the viewer\'s own where an entry has one pick a slot, that pick',
+  leavesOut: 'other picks, pick count, slot statuses, tiebreaker or spend',
   detail: 'ContestEntryDetailDto',
 });
 export type ContestEntrySummaryDto = z.infer<typeof ContestEntrySummaryDtoSchema>;
@@ -335,6 +346,14 @@ export const ContestStatusResponseSchema = z.object({
 }).describe('A contest\'s status check.');
 export type ContestStatusResponse = z.infer<typeof ContestStatusResponseSchema>;
 
+/** Beside the rows of a list that is read again on a timer (#4401): when it was answered. */
+const ANSWERED_AT = {
+  answeredAt: {
+    why: 'what `checkAgainAt` is counted from',
+    schema: z.iso.datetime().describe('The server\'s time when it answered. A client waits `checkAgainAt` less this from when the answer arrived, so a wrong clock on its device changes nothing.'),
+  },
+} as const;
+
 export const ContestListResponseSchema = listResponse('ContestListResponse', 'contests', ContestSummaryDtoSchema, {
   purpose: 'A league\'s current contests (Set up, Open and Live) for League Home, the Contests page, Manage contests and My team, in the order every screen lists them: OPEN first, then ACTIVE, then DRAFT, each by `locksAt`, soonest first, with no lock yet last. A client keeps this order.',
   detail: 'getContest',
@@ -343,7 +362,17 @@ export const ContestListResponseSchema = listResponse('ContestListResponse', 'co
     { what: 'the viewer\'s own entries, their places and the slot waiting for their picks', use: 'listMyContestEntries' },
     { what: 'how many entries a contest holds, whether it is full, or whether the viewer may enter', use: 'getContest' },
   ],
-}, { noneInAnyView: { from: 'Contest', of: 'the league\'s contests, current or finished', countsUnseen: 'a contest still being set up' } });
+}, {
+  fromRows: {
+    ...ANSWERED_AT,
+    checkAgainAt: {
+      why: 'the soonest `locksAt` or `startsAt` of the rows that is still ahead, so the page never works out from its own clock that a contest has closed or started',
+      schema: z.iso.datetime().nullable().describe('When to read the list again, always after `answeredAt`: the soonest `locksAt` or `startsAt` on its rows still ahead, and no later than 30 seconds on while an open contest is past its lock and has still to go live. One time for the whole list. Null when no row has a time ahead: read no more on a timer.'),
+    },
+  },
+  loadedFromElsewhere: {},
+  noneInAnyView: { from: 'Contest', of: 'the league\'s contests, current or finished', countsUnseen: 'a contest still being set up' },
+});
 export type ContestListResponse = z.infer<typeof ContestListResponseSchema>;
 
 export const ContestEntryResponseSchema = z.object({
@@ -433,6 +462,15 @@ export const MyContestEntryListResponseSchema = listResponse('MyContestEntryList
     { what: 'everyone\'s entries in one contest', use: 'listContestEntries' },
     { what: 'an entry\'s picks', use: 'getContestEntry' },
   ],
+}, {
+  fromRows: {
+    ...ANSWERED_AT,
+    checkAgainAt: {
+      why: 'the soonest lock or start still ahead of a slot the rows\' contests cover, when which slot waits for picks and whether an entry can be added change',
+      schema: z.iso.datetime().nullable().describe('When to read the list again, always after `answeredAt`: the soonest lock or start still ahead of any slot the entered contests cover, and no later than 30 seconds on while an open contest is past its lock and has still to go live, or while an `openPickSlot` is past its first lock and closes with a later game. One time for the whole list. Null when nothing is ahead: read no more on a timer.'),
+    },
+  },
+  loadedFromElsewhere: {},
 });
 export type MyContestEntryListResponse = z.infer<typeof MyContestEntryListResponseSchema>;
 

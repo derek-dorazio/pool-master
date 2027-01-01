@@ -4,6 +4,7 @@
  * Prisma repository, with the players they name. Only the provider
  * is stood in for. No mocks of the database.
  */
+import { apiErrorDefinitions } from '../../support/api-error-definitions';
 import { expect } from '@jest/globals';
 import { zAdminOverrideActionResponse, zAdminOverrideResponse, zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
 import { randomUUID } from 'node:crypto';
@@ -71,6 +72,7 @@ function rosterSync(roster: () => ProviderRosterPlayer[]) {
   const runLedger = new ProviderSyncRunLedger(syncRuns, () => new Date(), undefined, { checkRunOutcome: findings.checkRunOutcome, checkEvent: async () => undefined });
   const jobUnit = integrationJobUnitOfWork(getAppPrisma());
   const sync = new LeagueRosterSync({
+    errorDefinitions: apiErrorDefinitions,
     years: OPEN_CHAMPIONSHIP_YEARS,
     now: () => new Date(),
     sportLeagues: integrationAdapters(getAppPrisma()).sportLeagueSyncs,

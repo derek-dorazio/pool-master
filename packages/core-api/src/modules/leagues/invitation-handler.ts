@@ -13,7 +13,6 @@ import {
 import { sendError } from '../../core/error-handler';
 import type { UserRepository } from '@poolmaster/shared/db';
 import type { AcceptInvitationRequest } from '@poolmaster/shared/dto';
-import { SquadNameTakenError, SquadOperationError } from '../squads/errors';
 import type { LeagueInvitation } from '@poolmaster/shared/domain';
 import {
   mapLeagueInvitationListToDto,
@@ -279,22 +278,8 @@ export function createInvitationHandlers(
         }, 'Rejected league invitation acceptance');
         return sendError(reply, 400, err.code, err.message);
       }
-      if (err instanceof SquadNameTakenError) {
-        // Another team holds the chosen name: nothing was written, the join included (#3131).
-        logger.warn({
-          action: 'leagueInvitationRoute.accept.teamRefused',
-          data: { userId, errorCode: err.code },
-        }, 'Rejected league invitation acceptance for its team choice');
-        return sendError(reply, err.statusCode, err.code, err.message, err.details);
-      }
-      if (err instanceof SquadOperationError && err.code === 'SQUAD_NAME_REQUIRED') {
-        // The chosen team name is blank: nothing was written, the join included (#3131). Any other team refusal is not the joiner's choice and goes on to its own answer.
-        logger.warn({
-          action: 'leagueInvitationRoute.accept.teamRefused',
-          data: { userId, errorCode: err.code },
-        }, 'Rejected league invitation acceptance for its team choice');
-        return sendError(reply, 400, err.code, err.message);
-      }
+      // A refused team choice (a blank name, a name another team holds) wrote nothing, the join
+      // included (#3131): the squads module throws it as a code, which the app's error handler answers.
       throw err;
     }
     // #202 step 3.4 — mapped, not sent raw. This used to `send({ membership })` with the

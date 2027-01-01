@@ -112,7 +112,6 @@
   "own:packages/core-api/src/modules/sport-catalog/sport-league-overview.ts": 1,
   "own:packages/core-api/src/modules/sport-catalog/sport-league-page.ts": 3,
   "own:packages/core-api/src/modules/sport-catalog/sport-league-service.ts": 1,
-  "own:packages/core-api/src/modules/squads/default-squad.ts": 1,
   "own:packages/core-api/src/plugins/serializer-cache.ts": 1,
   "own:packages/core-api/src/plugins/string-transforms.ts": 1,
   "own:packages/shared/domain/budget-pricing.ts": 1,

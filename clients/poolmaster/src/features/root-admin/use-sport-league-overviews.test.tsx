@@ -14,7 +14,7 @@ function wrapper({ children }: { children: ReactNode }) {
 
 describe('the Sports page reads', () => {
   it('fails the overview read when the API refuses it', async () => {
-    listSportLeagueOverviewsMock.mockResolvedValue({ error: { error: { code: 'ROOT_ADMIN_ACCESS_REQUIRED', message: 'Root admins only.' } }, status: 403 });
+    listSportLeagueOverviewsMock.mockResolvedValue({ error: { error: { code: 'ROOT_ADMIN_ACCESS_REQUIRED', kind: 'NO_ACCESS', message: 'Root admins only.' } }, status: 403 });
 
     const { result } = renderHook(() => useSportLeagueOverviewsQuery(), { wrapper });
 
