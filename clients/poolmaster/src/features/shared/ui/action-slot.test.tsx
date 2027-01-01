@@ -166,9 +166,18 @@ describe("an action the API decides carries its name for the browser spec", () =
   });
 
   it("draws the name on the button of an action that is refused now", () => {
-    inApp(<ActionSlot actions={actionOf.goes({ apiAction: "manage", label: "Manage contest", refusal: refusalOf("ContestEntryRefusal", "CONTEST_FULL"), to: "/manage" })} place="header" />);
+    const refusal = refusalOf("ContestEntryRefusal", "CONTEST_FULL");
+    const refused = [
+      actionOf.goes({ apiAction: "manage", label: "Manage contest", refusal, to: "/manage" }),
+      actionOf.opens({ apiAction: "change-event", label: "Change event", opens: () => undefined, refusal }),
+      actionOf.runs({ action: { write: plainWrite(send), request }, apiAction: "add-entry", label: "Add entry", refusal }),
+      actionOf.remove({ action: { write: askingWrite(send), request }, apiAction: "withdraw", refusal }),
+    ];
+    inApp(refused.map((action, index) => <ActionSlot actions={action} key={index} place="header" />));
 
-    expect(screen.getByRole("button", { name: "Manage contest" })).toHaveAttribute("data-action", "manage");
+    const buttons = screen.getAllByRole("button");
+    for (const button of buttons) expect(button).toHaveAttribute("aria-disabled", "true");
+    expect(drawnNames(buttons)).toEqual(["manage", "change-event", "add-entry", "withdraw"]);
   });
 
   it("draws the name on the action's row in the menu", async () => {

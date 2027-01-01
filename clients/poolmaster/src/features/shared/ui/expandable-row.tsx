@@ -1,5 +1,7 @@
 import { ChevronDown } from "lucide-react";
 import { useId, useState, type ReactNode, type Ref } from "react";
+import { hasActions, type ActionData } from "./action-data";
+import { ActionSlot } from "./action-slot";
 import { cn } from "./class-names";
 
 type ExpandableRowLook = "bar" | "card" | "row";
@@ -15,10 +17,16 @@ type ExpandableRowLook = "bar" | "card" | "row";
  * Uncontrolled by default (`defaultOpen`); a page that must keep rows open across reloads of its
  * data passes `isOpen` and `onToggle`.
  *
+ * In a list where only some rows have something to open, a row given no `children` is the same bar
+ * with no chevron: it cannot be pressed and does not tint.
+ *
  * - Props that matter: `summary`, `label`, `defaultOpen`, or `isOpen` with `onToggle` when the
- *   caller owns it. The summary can hold its own button or link, such as a peek.
+ *   caller owns it. The summary can hold its own button or link, such as a peek. `actions` are
+ *   `actionOf` data at the row's end, each a target of its own beside the one that opens the row.
  */
 export function ExpandableRow({
+  about,
+  actions,
   children,
   defaultOpen = false,
   isOpen: controlledIsOpen,
@@ -31,12 +39,12 @@ export function ExpandableRow({
   toggleRef,
   toggleTestId,
 }: {
-  /** The breakdown, shown only while open. */
-  children: ReactNode;
+  /** What the row is, in words ("Big Dawgs"): the "⋯" its actions fold into then says so to a screen reader. */
+  about?: string;
+  /** The row's own actions, as `actionOf` data. */
+  actions?: readonly ActionData[];
   defaultOpen?: boolean;
   isOpen?: boolean;
-  /** The toggle's accessible name: what opens, such as "Picks for Incubus 1". */
-  label: string;
   /**
    * `row` is a plain section row; `bar` is the shaded bar that heads a leaderboard entry; `card`
    * is the roomier head of a card that opens, such as a tier of the picks.
@@ -52,9 +60,18 @@ export function ExpandableRow({
   toggleRef?: Ref<HTMLButtonElement>;
   /** The toggle button's test id; `<testId>-toggle` when left out. */
   toggleTestId?: string;
-}) {
+} & (
+  | {
+    /** The breakdown, shown only while open. */
+    children: ReactNode;
+    /** The toggle's accessible name: what opens, such as "Picks for Incubus 1". */
+    label: string;
+  }
+  | { children?: undefined; label?: undefined }
+)) {
   const [ownIsOpen, setOwnIsOpen] = useState(defaultOpen);
-  const isOpen = controlledIsOpen ?? ownIsOpen;
+  const opens = children !== undefined;
+  const isOpen = opens && (controlledIsOpen ?? ownIsOpen);
   const panelId = useId();
   const toggle = () => {
     if (controlledIsOpen === undefined) {
@@ -67,13 +84,14 @@ export function ExpandableRow({
     <div data-open={isOpen || undefined} data-testid={testId}>
       <div
         className={cn(
-          "relative flex items-center gap-3 px-4 transition hover:bg-row-hover",
+          "relative flex items-center gap-3 px-4",
+          opens ? "transition hover:bg-row-hover" : undefined,
           look === "bar" ? "bg-muted py-3" : look === "card" ? "py-4" : "py-2",
           isOpen ? "border-b border-border" : undefined,
         )}
         data-testid={rowTestId ?? (testId ? `${testId}-row` : undefined)}
       >
-        <button
+        {opens ? <button
           aria-controls={panelId}
           aria-expanded={isOpen}
           aria-label={label}
@@ -82,15 +100,19 @@ export function ExpandableRow({
           onClick={toggle}
           ref={toggleRef}
           type="button"
-        />
+        /> : null}
         {/* Taps on the summary fall through to the toggle; its own buttons and links stay live. */}
         <div className="pointer-events-none relative min-w-0 flex-1 [&_a]:pointer-events-auto [&_button]:pointer-events-auto">
           {summary}
         </div>
-        <ChevronDown
+        {hasActions(actions) ? (
+          // Beside the button that opens the row, never inside it, and above it, so each keeps its own press.
+          <div className="relative flex flex-none items-center gap-2" data-testid={testId ? `${testId}-actions` : undefined}><ActionSlot about={about} actions={actions} place="row" /></div>
+        ) : null}
+        {opens ? <ChevronDown
           aria-hidden
           className={cn("pointer-events-none relative size-4 flex-none text-muted-foreground transition-transform", isOpen ? "rotate-180" : undefined)}
-        />
+        /> : null}
       </div>
       {isOpen ? (
         <div data-testid={testId ? `${testId}-details` : undefined} id={panelId}>

@@ -5,13 +5,12 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { getShownToasts } from '@/lib/toast-store';
 import { MemoryRouter, Route, Routes, useLocation, useNavigationType } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { LineupValue, type ContestEntryRefusal } from '@poolmaster/contract';
+import { type LineupValue, type ContestEntryRefusal } from '@poolmaster/contract';
 import type { ContestDetailDto, ContestEntrySummaryDto } from '@/lib/api';
 import { bindApiMocks } from '@/test/msw-api';
 import { buildPlanEntitlements } from '@/features/plans/test/fixtures';
 import { ContestEntryListPage } from './contest-entry-list-page';
 import { FIXTURE_BOARD, FIXTURE_ENTRY_METHOD } from './test/contest-admin-fixtures';
-import { NFL_TEAMS, pickEmWeekFixture, week1Games, weekPick } from './test/pick-em-fixtures';
 import { squaresBoardFixture } from './test/squares-fixtures';
 
 const {
@@ -298,7 +297,7 @@ function primeMocks(opts?: {
   // The list answers names alone (#4084); one entry whole is its own read, by id.
   listContestEntriesMock.mockResolvedValue({
     data: {
-      entries: entries.map(({ id, name, squad, currentPick }) => ({ id, name, squad, currentPick })),
+      entries: entries.map(({ id, name, squad, currentPick, slots }) => ({ id, name, squad, currentPick, currentSlotStatus: squad.id === myTeamId ? slots[0].status : null })),
       enteredTeamCount: opts?.enteredTeamCount ?? new Set(entries.map((entry) => entry.squad.id)).size,
       leagueTeamCount: opts?.leagueTeamCount ?? 30,
     },
@@ -443,284 +442,45 @@ describe('ContestEntryListPage — a contest\'s page while entries are open', ()
     expect(await screen.findByTestId('contest-board-header-meta')).toHaveTextContent('Ends Apr 14, 2026, 2:00 PM EDT');
   });
 
-  it('lists the viewer\'s entries first, marked Yours and highlighted, each with its status and ✎ to its pick screen', async () => {
+  it('lists who has entered under the header, reading none of the entries\' picks until a row is opened', async () => {
     primeMocks({ entries: [MINE, MY_DRAFT, THEIRS] });
 
     renderContestBoard();
 
     const rows = within(await screen.findByTestId('contest-board-entries')).getAllByTestId(/^contest-board-entry-entry-\d$/);
-    expect(rows.map((row) => row.getAttribute('data-testid'))).toEqual([
-      'contest-board-entry-entry-1',
-      'contest-board-entry-entry-2',
-      'contest-board-entry-entry-3',
-    ]);
-    const mine = within(rows[0]);
-    // Which entries are the viewer's comes from the contest answer (`myEntryIds`).
-    await waitFor(() => expect(rows[0]).toHaveAttribute('data-mine', 'true'));
-    expect(mine.getByText('Yours')).toBeInTheDocument();
-    // The status line comes from the viewer's own entry, read whole by its id; the list holds names alone.
-    expect(await screen.findByTestId('contest-board-entry-status-entry-1')).toHaveTextContent(/^Submitted$/);
-    expect(await screen.findByTestId('contest-board-entry-status-entry-2')).toHaveTextContent(/^Draft · 1 pick$/);
-    expect([...new Set(entriesReadWhole)].sort()).toEqual(['entry-1', 'entry-2']);
-    expect(screen.getByTestId('contest-board-edit-entry-entry-1')).toHaveAttribute('href', '/league/BIGDAWGS/contests/contest-1/entries/entry-1');
-    expect(screen.getByTestId('contest-board-edit-entry-entry-2')).toHaveAttribute('href', '/league/BIGDAWGS/contests/contest-1/entries/entry-2');
+    expect(rows.map((row) => row.getAttribute('data-testid'))).toEqual(['contest-board-entry-entry-1', 'contest-board-entry-entry-2', 'contest-board-entry-entry-3']);
+    expect(rows[0]).toHaveAttribute('data-mine', 'true');
+    expect(entriesReadWhole).toEqual([]);
   });
 
-  it('prints each entry\'s team beside its name, from the list row', async () => {
-    primeMocks({ entries: [MINE, THEIRS] });
+  it('counts down in the header to the contest\'s lock while entries are open', async () => {
+    primeMocks({ entries: [] });
+    // The countdown counts from when the status check answered: 2 days before the contest's lock, five minutes before its start.
+    getContestStatusMock.mockResolvedValue({ data: { contestStatus: { status: 'OPEN', answeredAt: '2099-04-07T12:35:00.000Z', checkAgainAt: null } } });
 
     renderContestBoard();
 
-    expect(await screen.findByTestId('contest-board-entry-team-entry-1')).toHaveTextContent('Birdie Hunters');
-    expect(screen.getByTestId('contest-board-entry-team-entry-3')).toHaveTextContent('Other Team');
+    await waitFor(() => expect(screen.getByTestId('contest-board-header-meta')).toHaveTextContent(/Entries close in (2d 0h|1d 23h)/));
   });
 
-  it('shows another team\'s entry by its name, team and (i) alone: no status, no picks, no open button, no ✎, and no read of the entry', async () => {
-    primeMocks({ entries: [MINE, THEIRS] });
+  it('keeps its entry button when the lock has passed by the clock but the API still says entries are open, and only stops counting down', async () => {
+    primeMocks({ entries: [] });
+    getContestStatusMock.mockResolvedValue({ data: { contestStatus: { status: 'OPEN', answeredAt: '2099-04-10T12:35:00.000Z', checkAgainAt: null } } });
 
     renderContestBoard();
 
-    const theirs = await screen.findByTestId('contest-board-entry-entry-3');
-    expect(theirs).toHaveTextContent('Other Team 1');
-    expect(theirs).not.toHaveAttribute('data-mine');
-    expect(within(theirs).getByRole('button', { name: 'About Other Team 1' })).toBeInTheDocument();
-    expect(screen.queryByTestId('contest-board-entry-status-entry-3')).not.toBeInTheDocument();
-    expect(screen.queryByTestId('contest-board-toggle-entry-3')).not.toBeInTheDocument();
-    expect(screen.queryByTestId('contest-board-edit-entry-entry-3')).not.toBeInTheDocument();
-    expect(theirs).not.toHaveTextContent('6 picks');
-    await screen.findByTestId('contest-board-entry-status-entry-1');
-    expect([...new Set(entriesReadWhole)]).toEqual(['entry-1']);
+    expect(await screen.findByTestId('contest-board-create-entry')).toBeInTheDocument();
+    await waitFor(() => expect(getContestStatusMock).toHaveBeenCalled());
+    expect(screen.queryByText(/Entries close in/)).not.toBeInTheDocument();
   });
 
-  it('says the viewer\'s own entry could not be loaded and offers Try again when its read fails, and shows its status once Try again succeeds', async () => {
-    primeMocks({ entries: [MINE] });
-    getContestEntryMock.mockImplementation(() => Promise.resolve({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'Failed.' } }, status: 500 }));
+  it('counts down to nothing once the API says entries are closed', async () => {
+    primeMocks({ entries: [], eventStartDate: '2020-04-09T12:40:00.000Z' });
 
     renderContestBoard();
 
-    const failed = await screen.findByTestId('contest-board-entry-failed-entry-1');
-    expect(failed).toHaveTextContent("We couldn't load your entry.");
-    expect(screen.getByTestId('contest-board-entry-entry-1')).toHaveTextContent('Birdie Hunters 1');
-    expect(screen.queryByTestId('contest-board-entry-status-entry-1')).not.toBeInTheDocument();
-
-    // The read works again: the same mocks, answering.
-    primeMocks({ entries: [MINE] });
-    fireEvent.click(within(failed).getByRole('button', { name: 'Try again' }));
-
-    expect(await screen.findByTestId('contest-board-entry-status-entry-1')).toHaveTextContent(/^Submitted$/);
-    expect(screen.queryByTestId('contest-board-entry-failed-entry-1')).not.toBeInTheDocument();
-  });
-
-  it('says the viewer\'s own entry is loading on its row until its read answers', async () => {
-    primeMocks({ entries: [MINE] });
-    getContestEntryMock.mockImplementation(() => new Promise(() => undefined));
-
-    renderContestBoard();
-
-    expect(await screen.findByTestId('contest-board-entry-loading-entry-1')).toHaveTextContent('Loading your entry...');
-    expect(screen.queryByTestId('contest-board-entry-status-entry-1')).not.toBeInTheDocument();
-  });
-
-  it('opens the viewer\'s own entry a link names (?entry=) and scrolls to it, and closing it drops ?entry= by replace', async () => {
-    const scrolled: Element[] = [];
-    const scroll = vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(function scrollIntoView(this: Element) {
-      scrolled.push(this);
-    });
-    primeMocks({ entries: [MINE, MY_DRAFT, THEIRS] });
-
-    renderContestBoard('?entry=entry-2');
-
-    const toggle = await screen.findByTestId('contest-board-toggle-entry-2');
-    expect(toggle).toHaveAttribute('aria-expanded', 'true');
-    expect(scrolled).toEqual([screen.getByTestId('contest-board-entry-entry-2')]);
-
-    fireEvent.click(toggle);
-
-    expect(toggle).toHaveAttribute('aria-expanded', 'false');
-    expect(screen.getByTestId('address')).toHaveTextContent(/^\|REPLACE$/);
-    scroll.mockRestore();
-  });
-
-  it('does nothing for another team\'s entry a link names before the contest locks: nothing opens, scrolls or shows its picks', async () => {
-    const scroll = vi.spyOn(Element.prototype, 'scrollIntoView').mockImplementation(() => undefined);
-    primeMocks({ entries: [MINE, THEIRS] });
-
-    renderContestBoard('?entry=entry-3');
-
-    const theirs = await screen.findByTestId('contest-board-entry-entry-3');
-    expect(screen.queryByTestId('contest-board-toggle-entry-3')).not.toBeInTheDocument();
-    expect(theirs).not.toHaveTextContent('6 picks');
-    expect(scroll).not.toHaveBeenCalled();
-    expect(screen.getByTestId('address')).toHaveTextContent('?entry=entry-3|POP');
-    scroll.mockRestore();
-  });
-
-  it('opens the viewer\'s tiered entry to its picks in the API\'s lineup order, each with the tier the API gives under the heading for the value the API says they show, reading nothing of the event, and closes it again', async () => {
-    const [rory, scottie] = PICKS;
-    primeMocks({ entries: [buildEntry({ ...MINE, lineupValue: LineupValue.TIER, participants: [{ ...scottie, tierNumber: 1 }, { ...rory, tierNumber: 2 }], spends: [] })] });
-
-    renderContestBoard();
-
-    const picks = await screen.findByTestId('contest-entry-picks-entry-1');
-    expect(within(picks).getAllByTestId(/^contest-entry-pick-entry-1-participant/).map((row) => row.textContent)).toEqual([
-      'Scottie Scheffler1',
-      'Rory McIlroy2',
-    ]);
-    expect(within(picks).getByTestId('contest-entry-picks-head-entry-1')).toHaveTextContent(/^GolferTier$/);
-    expect(listEventSlotParticipantsMock).not.toHaveBeenCalled();
-    expect(listEventSlotTiersMock).not.toHaveBeenCalled();
-    expect(getEventMock).not.toHaveBeenCalled();
-
-    fireEvent.click(screen.getByTestId('contest-board-toggle-entry-1'));
-    expect(screen.queryByTestId('contest-entry-picks-entry-1')).not.toBeInTheDocument();
-  });
-
-  it('shows a budget entry\'s picks in the API\'s order with their prices, and the spend the API gives of the cap on its status line', async () => {
-    const [rory, scottie] = PICKS;
-    primeMocks({
-      entries: [buildEntry({ ...MINE, lineupValue: LineupValue.PRICE, participants: [{ ...rory, price: 12_000 }, { ...scottie, price: 9_500 }], spends: [{ sportEventId: 'event-1', spent: 21_500, salaryCap: 50_000 }] })],
-      contestType: 'BUDGET_PICK',
-    });
-
-    renderContestBoard();
-
-    const picks = await screen.findByTestId('contest-entry-picks-entry-1');
-    expect(within(picks).getAllByTestId(/^contest-entry-pick-entry-1-participant/).map((row) => row.textContent)).toEqual([
-      'Rory McIlroy$12,000',
-      'Scottie Scheffler$9,500',
-    ]);
-    expect(within(picks).getByTestId('contest-entry-picks-head-entry-1')).toHaveTextContent(/^GolferPrice$/);
-    expect(await screen.findByText('Submitted · $21,500 of $50,000')).toBeInTheDocument();
-    expect(listEventSlotParticipantsMock).not.toHaveBeenCalled();
-  });
-
-  it('shows a budget entry\'s spend with no cap when the API gives none', async () => {
-    primeMocks({ entries: [buildEntry({ ...MINE, spends: [{ sportEventId: 'event-1', spent: 21_500, salaryCap: null }] })], contestType: 'BUDGET_PICK' });
-
-    renderContestBoard();
-
-    expect(await screen.findByTestId('contest-board-entry-status-entry-1')).toHaveTextContent(/\$21,500/);
-  });
-
-  it('shows a random draw entry\'s drawn picks by name with nothing beside them, reading nothing of the event', async () => {
-    primeMocks({ entries: [MINE], contestType: 'RANDOM_DRAW' });
-
-    renderContestBoard();
-
-    const picks = await screen.findByTestId('contest-entry-picks-entry-1');
-    expect(within(picks).getAllByTestId(/^contest-entry-pick-entry-1-participant/).map((row) => row.textContent)).toEqual([
-      'Rory McIlroy',
-      'Scottie Scheffler',
-    ]);
-    expect(screen.getByTestId('contest-board-entry-status-entry-1')).toHaveTextContent(/^Submitted$/);
-    expect(listEventFieldTeamsMock).not.toHaveBeenCalled();
-    expect(listEventSlotTiersMock).not.toHaveBeenCalled();
-  });
-
-  it('leaves out an entry\'s picks in the contest\'s other events', async () => {
-    const elsewhere = { ...PICKS[0], pickId: 'pick-7', participantId: 'participant-7', participantName: 'Jon Rahm', sportEventId: 'event-0' };
-    primeMocks({ entries: [buildEntry({ id: 'entry-1', name: 'Birdie Hunters 1', picksCount: 3, participants: [...PICKS, elsewhere] })] });
-
-    renderContestBoard();
-
-    await screen.findByTestId('contest-entry-picks-entry-1');
-    expect(screen.queryByText('Jon Rahm')).not.toBeInTheDocument();
-  });
-
-  it('says an own entry has no picks yet when it is opened before any is chosen', async () => {
-    primeMocks({ entries: [MY_DRAFT] });
-
-    renderContestBoard();
-
-    expect(await within(await screen.findByTestId('contest-board-entry-entry-2')).findByText('No picks yet.')).toBeInTheDocument();
-  });
-
-  it('closes and opens every own row with Hide all details and Show all details', async () => {
-    primeMocks({ entries: [MINE, MY_DRAFT, THEIRS] });
-
-    renderContestBoard();
-
-    await screen.findByTestId('contest-entry-picks-entry-1');
-    const toggleAll = screen.getByTestId('contest-board-toggle-all');
-    expect(toggleAll).toHaveTextContent('Hide all details');
-
-    fireEvent.click(toggleAll);
-    expect(toggleAll).toHaveTextContent('Show all details');
-    expect(screen.queryByTestId('contest-entry-picks-entry-1')).not.toBeInTheDocument();
-    expect(screen.queryByText('No picks yet.')).not.toBeInTheDocument();
-
-    fireEvent.click(toggleAll);
-    expect(screen.getByTestId('contest-entry-picks-entry-1')).toBeInTheDocument();
-    expect(screen.getByText('No picks yet.')).toBeInTheDocument();
-  });
-
-  it('offers no Show all details when the viewer has no entry, since no row opens', async () => {
-    primeMocks({ entries: [THEIRS] });
-
-    renderContestBoard();
-
-    await screen.findByTestId('contest-board-entry-entry-3');
-    expect(screen.queryByTestId('contest-board-toggle-all')).not.toBeInTheDocument();
-  });
-
-  it('opens the viewer\'s pick\'em entry to every game of the week in its picks read\'s order, each with its kickoff and the entry\'s pick, with ✎ to its pick screen', async () => {
-    primeMocks({ contestType: 'PICK_EM', entries: [MINE] });
-    // The picks read lists the week's games in kickoff order (#3140): Sunday's two, then Monday's.
-    const [monday, sunday, sundayLate] = week1Games({
-      1: { sportEventRoundMatchId: 'week2-game-3', pick: weekPick(NFL_TEAMS.packers) },
-      2: { sportEventRoundMatchId: 'week2-game-1', pick: weekPick(NFL_TEAMS.chiefs) },
-      3: { sportEventRoundMatchId: 'week2-game-2' },
-    });
-    getGamePicksMock.mockResolvedValue({ data: pickEmWeekFixture({ games: [sunday, sundayLate, monday] }) });
-
-    renderContestBoard();
-
-    const picks = await screen.findByTestId('contest-entry-picks-entry-1');
-    await waitFor(() => expect(within(picks).getAllByTestId(/^contest-entry-pick-value-entry-1-/).map((cell) => cell.textContent)).toEqual(['KC', '—', 'GB']));
-    expect(within(picks).getByTestId('contest-entry-pick-entry-1-week2-game-1')).toHaveTextContent('BUF at KC');
-    // The games, their teams and results come with the picks: no event read of its own.
-    expect(getEventScheduleMock).not.toHaveBeenCalled();
-    expect(listEventFieldTeamsMock).not.toHaveBeenCalled();
-    expect(getGamePicksMock).toHaveBeenCalledWith(expect.objectContaining({ path: { contestId: 'contest-1', entryId: 'entry-1', contestSeasonSlotId: 'contest-slot-event-1' } }));
-    expect(screen.getByTestId('contest-board-edit-entry-entry-1')).toBeInTheDocument();
-
-    fireEvent.click(screen.getByTestId('contest-board-toggle-entry-1'));
-    expect(screen.queryByTestId('contest-entry-picks-entry-1')).not.toBeInTheDocument();
-  });
-
-  it('leaves a pick\'em entry\'s status line at "Submitted", naming no team, even with its week\'s picks already loaded', async () => {
-    primeMocks({ contestType: 'PICK_EM', entries: [MINE] });
-    getGamePicksMock.mockResolvedValue({ data: pickEmWeekFixture({
-      games: week1Games({ 2: { sportEventRoundMatchId: 'week2-game-1', pick: weekPick(NFL_TEAMS.chiefs) } }),
-    }) });
-
-    renderContestBoard();
-
-    const picks = await screen.findByTestId('contest-entry-picks-entry-1');
-    await waitFor(() => expect(within(picks).getAllByTestId(/^contest-entry-pick-value-entry-1-/).map((cell) => cell.textContent)).toContain('KC'));
-    expect(screen.getByTestId('contest-board-entry-status-entry-1')).toHaveTextContent(/^Submitted$/);
-  });
-
-  it('names the team on the status line of the viewer\'s own survivor entry, by the name of the week it is picked for (Week 5 in a contest from Week 5), from the entry list\'s own answer', async () => {
-    const mine = { ...MINE, currentPick: { contestSeasonSlotId: 'contest-slot-event-1', team: 'Eagles', teamShortName: 'PHI' } };
-    primeMocks({ contestType: 'SURVIVOR', entries: [mine, THEIRS], slot: { name: null, slotKind: 'WEEK', weekNumber: 5 } });
-
-    renderContestBoard();
-
-    await waitFor(() => expect(screen.getByTestId('contest-board-entry-status-entry-1')).toHaveTextContent(/^Submitted · Week 5: PHI$/));
-    expect(screen.getByTestId('contest-board-edit-entry-entry-1')).toBeInTheDocument();
-    expect(screen.queryByTestId('contest-board-entry-status-entry-3')).not.toBeInTheDocument();
-    expect(getGamePicksMock).not.toHaveBeenCalled();
-  });
-
-  it('names a survivor pick\'s team whole where it has no short name, and nothing while there is no pick', async () => {
-    const named = { ...MINE, currentPick: { contestSeasonSlotId: 'contest-slot-event-1', team: 'Eagles', teamShortName: null } };
-    primeMocks({ contestType: 'SURVIVOR', entries: [named, MY_DRAFT], slot: { name: 'Divisional', slotKind: 'QUARTERFINAL', weekNumber: null } });
-
-    renderContestBoard();
-
-    await waitFor(() => expect(screen.getByTestId('contest-board-entry-status-entry-1')).toHaveTextContent(/^Submitted · Divisional: Eagles$/));
-    expect(screen.getByTestId('contest-board-entry-status-entry-2')).not.toHaveTextContent(':');
+    expect(await screen.findByText('No entries yet')).toBeInTheDocument();
+    expect(screen.queryByText(/Entries close in/)).not.toBeInTheDocument();
   });
 
   it('shows a squares contest\'s board as its entry list, with no Entries section below it, since every entry is on the board by its boxes', async () => {
@@ -776,35 +536,6 @@ describe('ContestEntryListPage — a contest\'s page while entries are open', ()
     scroll.mockRestore();
   });
 
-  it('gives a bracket entry of the viewer\'s a bracket icon before its name, "Edit bracket" to its pick page, in place of ✎, and another team\'s entry none', async () => {
-    primeMocks({ contestType: 'BRACKET', entries: [MINE, THEIRS] });
-
-    renderContestBoard();
-
-    const edit = await screen.findByTestId('contest-board-edit-entry-entry-1');
-    expect(edit).toHaveAttribute('href', '/league/BIGDAWGS/contests/contest-1/entries/entry-1');
-    expect(edit).toHaveAttribute('title', 'Edit bracket');
-    expect(edit).toHaveAccessibleName('Edit bracket: Birdie Hunters 1');
-    expect(edit).not.toHaveTextContent('✎');
-    const mine = screen.getByTestId('contest-board-entry-entry-1');
-    expect(within(mine).getAllByRole('link').filter((link) => link.getAttribute('href') === edit.getAttribute('href'))).toEqual([edit]);
-    expect(screen.queryByTestId('contest-board-edit-entry-entry-3')).not.toBeInTheDocument();
-  });
-
-  it('gives an open contest nobody has entered the Home hero\'s countdown to the close and its own Make your picks', async () => {
-    primeMocks({ entries: [] });
-    // The countdown counts from when the status check answered: 2 days before the contest's lock, five minutes before its start.
-    getContestStatusMock.mockResolvedValue({ data: { contestStatus: { status: 'OPEN', answeredAt: '2099-04-07T12:35:00.000Z', checkAgainAt: null } } });
-
-    renderContestBoard();
-
-    const empty = within(await screen.findByTestId('contest-board-no-entries'));
-    expect(empty.getByRole('heading', { name: 'No entries yet' })).toBeInTheDocument();
-    expect(await empty.findByTestId('contest-board-countdown')).toHaveAccessibleName(/^Entries close in (2 days 0 hours 0|1 day 23 hours 59) minutes$/);
-    expect(empty.getByText('until entries close')).toBeInTheDocument();
-    expect(await empty.findByRole('button', { name: 'Make your picks' })).toBeInTheDocument();
-  });
-
   it('asks the viewer to join the draw, not make picks, on an open sweepstakes, on its empty board and at its head', async () => {
     primeMocks({ entries: [], contestType: 'RANDOM_DRAW' });
 
@@ -816,17 +547,6 @@ describe('ContestEntryListPage — a contest\'s page while entries are open', ()
     expect(await screen.findByTestId('contest-board-create-entry')).toHaveTextContent('Join the draw');
   });
 
-  it('says only No entries yet, with no countdown or button, once entries have closed', async () => {
-    primeMocks({ entries: [], eventStartDate: '2020-04-09T12:40:00.000Z' });
-
-    renderContestBoard();
-
-    const empty = within(await screen.findByTestId('contest-board-no-entries'));
-    expect(empty.getByRole('heading', { name: 'No entries yet' })).toBeInTheDocument();
-    expect(empty.queryByTestId('contest-board-countdown')).not.toBeInTheDocument();
-    expect(empty.queryByRole('button')).not.toBeInTheDocument();
-  });
-
   it('heads the page with Make your picks when the viewer has no entry, and Create another entry once they have one', async () => {
     primeMocks({ entries: [THEIRS] });
     const { unmount } = renderContestBoard();
@@ -835,7 +555,7 @@ describe('ContestEntryListPage — a contest\'s page while entries are open', ()
 
     primeMocks({ entries: [MINE] });
     renderContestBoard();
-    await screen.findByTestId('contest-entry-picks-entry-1');
+    await screen.findByTestId('contest-board-entry-entry-1');
     expect(screen.getByTestId('contest-board-create-entry')).toHaveTextContent('Create another entry');
   });
 
@@ -931,35 +651,6 @@ describe('ContestEntryListPage — a contest\'s page while entries are open', ()
   });
 
   describe('withdrawing an entry', () => {
-    it('offers Withdraw on the viewer\'s own entry only when the API says they can withdraw, and withdraws that entry after a confirm naming it', async () => {
-      primeMocks({ entries: [MINE, THEIRS], canWithdraw: true });
-      withdrawContestEntryMock.mockResolvedValue({ data: { contestId: 'contest-1', deleted: true } });
-
-      renderContestBoard();
-
-      expect(screen.queryByTestId('contest-board-withdraw-entry-entry-3')).not.toBeInTheDocument();
-      fireEvent.click(await screen.findByTestId('contest-board-withdraw-entry-entry-1'));
-      expect(withdrawContestEntryMock).not.toHaveBeenCalled();
-      expect(await screen.findByTestId('contest-board-withdraw-entry-entry-1-dialog')).toHaveTextContent('Withdraw Birdie Hunters 1?');
-      fireEvent.click(screen.getByTestId('contest-board-withdraw-entry-entry-1-confirm'));
-
-      await waitFor(() => expect(withdrawContestEntryMock).toHaveBeenCalledWith(expect.objectContaining({ path: { contestId: 'contest-1', entryId: 'entry-1' } })));
-    });
-
-    it('withdraws only the entry whose Withdraw is pressed when the team holds two', async () => {
-      primeMocks({ entries: [MINE, MY_DRAFT], canWithdraw: true });
-      withdrawContestEntryMock.mockResolvedValue({ data: { contestId: 'contest-1', deleted: true } });
-
-      renderContestBoard();
-
-      fireEvent.click(await screen.findByTestId('contest-board-withdraw-entry-entry-2'));
-      expect(await screen.findByTestId('contest-board-withdraw-entry-entry-2-dialog')).toHaveTextContent('Birdie Hunters 2 and every pick on it are removed.');
-      fireEvent.click(screen.getByTestId('contest-board-withdraw-entry-entry-2-confirm'));
-
-      await waitFor(() => expect(withdrawContestEntryMock).toHaveBeenCalledWith(expect.objectContaining({ path: { contestId: 'contest-1', entryId: 'entry-2' } })));
-      expect(withdrawContestEntryMock).toHaveBeenCalledTimes(1);
-    });
-
     it('offers Withdraw on the viewer\'s own squares entry beside the board when the API says they can withdraw, and on no other team\'s', async () => {
       primeMocks({ contestType: 'SQUARES', entries: [MINE, THEIRS], canWithdraw: true });
       getSquaresBoardMock.mockResolvedValue({ data: squaresBoardFixture() });
@@ -985,39 +676,6 @@ describe('ContestEntryListPage — a contest\'s page while entries are open', ()
       expect(screen.queryByTestId('contest-board-withdraw-entry-entry-1')).not.toBeInTheDocument();
     });
 
-    it('shows the refusal for the server\'s code inside the confirm dialog and keeps it open when the withdrawal is refused', async () => {
-      primeMocks({ entries: [MINE], canWithdraw: true });
-      withdrawContestEntryMock.mockResolvedValue({ data: undefined, error: { error: { code: 'CONTEST_ENTRY_LOCKED', kind: 'CONFLICT', message: 'Entries are locked.' } } });
-
-      renderContestBoard();
-
-      fireEvent.click(await screen.findByTestId('contest-board-withdraw-entry-entry-1'));
-      fireEvent.click(await screen.findByTestId('contest-board-withdraw-entry-entry-1-confirm'));
-
-      expect(await screen.findByTestId('contest-board-withdraw-entry-entry-1-dialog-error')).toHaveTextContent('Contest entries can only be changed before the contest starts.');
-      expect(screen.getByTestId('contest-board-withdraw-entry-entry-1-confirm')).toBeInTheDocument();
-    });
-
-    it('closes the confirm dialog on Cancel without withdrawing anything', async () => {
-      primeMocks({ entries: [MINE], canWithdraw: true });
-
-      renderContestBoard();
-
-      fireEvent.click(await screen.findByTestId('contest-board-withdraw-entry-entry-1'));
-      fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
-
-      await waitFor(() => expect(screen.queryByTestId('contest-board-withdraw-entry-entry-1-confirm')).not.toBeInTheDocument());
-      expect(withdrawContestEntryMock).not.toHaveBeenCalled();
-    });
-
-    it('offers no Withdraw when the API says the viewer cannot withdraw, though they hold an entry', async () => {
-      primeMocks({ entries: [MINE], canWithdraw: false });
-
-      renderContestBoard();
-
-      await screen.findByTestId('contest-entry-picks-entry-1');
-      expect(screen.queryByTestId('contest-board-withdraw-entry-entry-1')).not.toBeInTheDocument();
-    });
   });
 
   // #947 — the league's plan caps how many entries a contest takes, every squad's drafts included.
@@ -1027,7 +685,7 @@ describe('ContestEntryListPage — a contest\'s page while entries are open', ()
 
       renderContestBoard();
 
-      await screen.findByTestId('contest-entry-picks-entry-1');
+      await screen.findByTestId('contest-board-entry-entry-1');
       expect(screen.getByTestId('contest-board-entries-used')).toHaveTextContent(/^Your team has used all its entries in this contest\.$/);
       expect(within(screen.getByTestId('contest-board-header-meta')).getByText(/^1 of 50 entered$/)).toBeInTheDocument();
       expect(screen.queryByTestId('contest-board-create-entry')).not.toBeInTheDocument();

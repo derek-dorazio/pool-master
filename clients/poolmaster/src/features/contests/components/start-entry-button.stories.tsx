@@ -1,5 +1,5 @@
 import type { StoryObj } from '@storybook/react-vite';
-import { Button, LinkButton } from '@/features/shared/ui';
+import { Button, LinkButton, PageHeader } from '@/features/shared/ui';
 import type { GalleryMeta } from '../../../../.storybook/inventory';
 import { StartEntryButton } from './index';
 
@@ -18,10 +18,11 @@ const meta = {
       {
         piece: { StartEntryButton },
         kind: 'composite',
-        job: 'Starts a new entry for the viewer\'s team and opens its pick screen at once. It runs the write itself, and a refusal shows in the app message. `firstEntryAction` names a first entry by whether the contest\'s members choose their own picks.',
+        job: 'Starts a new entry for the viewer\'s team and opens its pick screen at once. It runs the write itself, and a refusal shows in the app message. `firstEntryAction` names a first entry by whether the contest\'s members choose their own picks. `useStartEntry` answers the same press as `actionOf` data.',
         useWhen: 'The API says the viewer may enter a contest, or add another entry to it.',
         notWhen: [
           { when: 'the entry exists and the button opens its picks', use: { LinkButton } },
+          { when: 'the slot takes actions as data, as a page header and an empty list do: give it `useStartEntry`', use: { PageHeader } },
           { when: 'the press writes something else', use: { Button } },
         ],
         builtFrom: [{ Button }],
