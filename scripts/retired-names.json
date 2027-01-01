@@ -917,7 +917,8 @@
     "SlotPricingSchema": "epic #4426: #4427: the slot keeps only its salaryCap",
     "BudgetPricingProfile": "epic #4426: #4427: PricingProfileDefinition",
     "BudgetPricingProfileSchema": "epic #4426: #4427: PricingProfileDefinition",
-    "PRICING_CONFIG_INVALID": "epic #4426: #4427: the definitions, proven by their unit test"
+    "PRICING_CONFIG_INVALID": "epic #4426: #4427: the definitions, proven by their unit test",
+    "COMING_UP_EMAIL_LEAD_DAYS": "epic #4418: #4441: EVENT_COMING_UP definition comingUpDays"
   },
   "ROUND_NAMES_FROM_FINAL": 0,
   "roundLabel": 0,
@@ -1835,5 +1836,6 @@
   "SlotPricingSchema": 0,
   "BudgetPricingProfile": 0,
   "BudgetPricingProfileSchema": 0,
-  "PRICING_CONFIG_INVALID": 0
+  "PRICING_CONFIG_INVALID": 0,
+  "COMING_UP_EMAIL_LEAD_DAYS": 0
 }

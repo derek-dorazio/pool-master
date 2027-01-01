@@ -7,7 +7,7 @@
 import { failFirstOutboxWrite } from '../../support/outbox-failures';
 import type { CurrentSeasonSlot } from '../../../packages/core-api/src/modules/events/season-slot-events-reader';
 import {
-  COMING_UP_EMAIL_LEAD_DAYS, LeagueStatus,
+  LeagueStatus,
   BackgroundJobStatus,
   BackgroundJobType,
   ContestOpening,
@@ -46,7 +46,7 @@ import { passThroughUnitOfWork } from '../../support/unit-of-work';
 import type { WholeSportEvent } from '../../support/sport-event-reads';
 import { backgroundJobTypeDefinitions } from '../../support/background-job-type-definitions';
 import { ofKind } from '../../support/slot-kind-definitions';
-import { emailTemplateDefinitions } from '../../support/email-template-definitions';
+import { emailTemplateDefinitions, emailTemplateOf } from '../../support/email-template-definitions';
 import { TEST_JOB_RUNNER_TUNING, TEST_TUNING } from '../../support/system-config';
 
 /** How many leagues one run of the sweep takes. */
@@ -446,7 +446,7 @@ describe('CommissionerNotices', () => {
     it("starts exactly the lead days the League settings read answers before an event, so the page's number is the one the email goes by", async () => {
       const office = world.addLeague({ name: 'Office League' });
       const casey = person(office.id, 'Casey');
-      event({ name: 'The Masters', status: SportEventStatus.DRAFT, startDate: inDays(COMING_UP_EMAIL_LEAD_DAYS) });
+      event({ name: 'The Masters', status: SportEventStatus.DRAFT, startDate: inDays(emailTemplateOf('EVENT_COMING_UP').comingUpDays) });
       templates = [template({ id: 'pick-6', name: 'Tiered: Pick 6' })];
 
       await notices().queueDue(new Date(NOW.getTime() - 60_000));

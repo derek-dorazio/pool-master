@@ -13,6 +13,7 @@ import { inMemoryLeagueWorld } from '../../support/in-memory-league-world';
 import { sportLeagueReadsOf } from '../../support/sport-league-reads';
 import { createPlanEntitlements } from '../../../packages/core-api/src/modules/plans/wiring';
 import { PLAN_DEFINITION_PORTS } from '../../support/plan-entitlements';
+import { emailTemplateDefinitions } from '../../support/email-template-definitions';
 
 describe('LeagueEventEmailSettingsService', () => {
   const pgaTour = buildSportLeague({ id: '00000000-0000-4000-8000-000000000001', name: 'PGA Tour' });
@@ -35,7 +36,7 @@ describe('LeagueEventEmailSettingsService', () => {
       sportLeagues: sportLeagueReadsOf([pgaTour, nascar]),
       planEntitlements: createPlanEntitlements({ leagues: world.leagues, ...PLAN_DEFINITION_PORTS }, () => PLAN_SETTINGS.defaults({})),
     });
-    const leagueSettings = new LeagueSettingsService({ leagues: world.leagues, memberships: world.memberships, favorites });
+    const leagueSettings = new LeagueSettingsService({ emailTemplateDefinitions, leagues: world.leagues, memberships: world.memberships, favorites });
     return { world, saved, settings, leagueSettings };
   }
 

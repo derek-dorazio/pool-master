@@ -5681,6 +5681,12 @@
       "key": "PRICING_CONFIG_INVALID",
       "now": 0,
       "reason": "retired by #4427"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "COMING_UP_EMAIL_LEAD_DAYS",
+      "now": 0,
+      "reason": "retired by #4441"
     }
   ]
 }
