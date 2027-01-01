@@ -4429,7 +4429,7 @@ model ContestRulesBudgetPick {
   /// Always BUDGET_PICK (database check); with the id, the scoped key to the configuration.
   /// Source: COPY (ContestRulesConfiguration.contestType). Write: ONCE.
   contestType     PrismaContestType @map("contest_type")
-  /// 2 to 12 (database check).
+  /// 3 to 12 (database check).
   /// Source: MIGRATION (template) | ADMIN (contest setups screen) | COPY (the template's, at contest creation) | MEMBER (commissioner, while Set up). Write: UPDATED.
   rosterSize      Int               @map("roster_size")
   /// At least 1 (database check); at most the roster size (service check).

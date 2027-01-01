@@ -19,11 +19,11 @@ describe('budget rules', () => {
     });
   });
 
-  it('refuses a budget roster outside 2 to 12 golfers, or more scores that count than it holds', () => {
+  it('refuses a budget roster outside 3 to 12 golfers, or more scores that count than it holds', () => {
     expect(parseContestRules({ ...valid, rosterSize: '13' }, ContestType.BUDGET_PICK, NO_TIERS, GOLFER).error)
-      .toBe('Golfers per entry must be between 2 and 12.');
-    expect(parseContestRules({ ...valid, rosterSize: '1', countedScores: '1' }, ContestType.BUDGET_PICK, NO_TIERS, GOLFER).error)
-      .toBe('Golfers per entry must be between 2 and 12.');
+      .toBe('Golfers per entry must be between 3 and 12.');
+    expect(parseContestRules({ ...valid, rosterSize: '2', countedScores: '2' }, ContestType.BUDGET_PICK, NO_TIERS, GOLFER).error)
+      .toBe('Golfers per entry must be between 3 and 12.');
     expect(parseContestRules({ ...valid, rosterSize: '3' }, ContestType.BUDGET_PICK, NO_TIERS, GOLFER).error)
       .toBe('Scores that count must be between 1 and the 3 golfers picked.');
   });
@@ -31,8 +31,8 @@ describe('budget rules', () => {
   it("checks the roster against its range in the rules request schema before a setup brings the API's limits", () => {
     const unbounded: ContestRulesBounds = { limits: null, fixedEntryLimit: null, tieredRosterChoices: [] };
     expect(parseContestRules({ ...valid, rosterSize: '12', countedScores: '4' }, ContestType.BUDGET_PICK, unbounded, GOLFER).error).toBeNull();
-    expect(parseContestRules({ ...valid, rosterSize: '13', countedScores: '4' }, ContestType.BUDGET_PICK, unbounded, GOLFER).error).toBe('Golfers per entry must be between 2 and 12.');
-    expect(parseContestRules({ ...valid, rosterSize: '1', countedScores: '1' }, ContestType.BUDGET_PICK, unbounded, GOLFER).error).toBe('Golfers per entry must be between 2 and 12.');
+    expect(parseContestRules({ ...valid, rosterSize: '13', countedScores: '4' }, ContestType.BUDGET_PICK, unbounded, GOLFER).error).toBe('Golfers per entry must be between 3 and 12.');
+    expect(parseContestRules({ ...valid, rosterSize: '2', countedScores: '2' }, ContestType.BUDGET_PICK, unbounded, GOLFER).error).toBe('Golfers per entry must be between 3 and 12.');
   });
 
   it('fills only the preset\'s own format fields, keeping what the other format holds, and the entry count field as it stands when the preset has no limit', () => {

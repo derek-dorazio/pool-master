@@ -31,8 +31,11 @@ import { ContestScoringRequestSchema } from './contest-scoring';
  * In each roster type, the best `countedScores` golfer scores count toward the entry's total.
  */
 
-/** The fewest golfers a budget roster may hold (#4428). */
-export const BUDGET_ROSTER_SIZE_MIN = 2;
+/**
+ * The fewest golfers a budget roster may hold (#4428). With fewer, the best of the field and the
+ * cheapest of it cost more than the budget together (`priceFieldInBands`), so no entry could pick it.
+ */
+export const BUDGET_ROSTER_SIZE_MIN = 3;
 
 /** The most golfers a budget roster may hold. */
 const BUDGET_ROSTER_SIZE_MAX = 12;

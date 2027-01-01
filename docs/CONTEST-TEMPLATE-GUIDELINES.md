@@ -122,7 +122,7 @@ sport leagues, with pilot leagues and contests, before adding more.
 - **Individual fields (golf, tennis): two templates.** One with one pick per tier where every
   pick counts, and one where only the best 4 count.
 - **Racing:** one tiered and one budget, every pick counts.
-- **A budget entry has at least two picks.** Prices are worked out for the contest's number of
+- **A budget entry has at least three picks.** Prices are worked out for the contest's number of
   picks, so the favorites together always cost more than the budget and every entry mixes dear and
   cheap picks (`rules/domain-model-concepts.md` §4, `PricingProfileDefinition`).
 - **Tier and price source:** use seeds where the field has them, the odds where it does not, and

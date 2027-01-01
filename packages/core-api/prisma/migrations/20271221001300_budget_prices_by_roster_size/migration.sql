@@ -37,7 +37,7 @@ DROP TYPE "PrismaAdminOverrideFact_old";
 ALTER TABLE admin_overrides ADD CONSTRAINT admin_overrides_valuation_subject
   CHECK (((fact)::text = 'SLOT_VALUATION_TIER') = (sport_event_slot_participant_valuation_id IS NOT NULL));
 
--- A budget contest has at least 2 picks.
+-- A budget contest has at least 3 picks: with fewer, the best of the field fits in no entry.
 ALTER TABLE contest_rules_budget_picks DROP CONSTRAINT contest_rules_budget_picks_range_check;
 ALTER TABLE contest_rules_budget_picks ADD CONSTRAINT contest_rules_budget_picks_range_check
-  CHECK (roster_size >= 2 AND roster_size <= 12 AND counted_scores >= 1);
+  CHECK (roster_size >= 3 AND roster_size <= 12 AND counted_scores >= 1);

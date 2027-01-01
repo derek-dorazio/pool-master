@@ -112,9 +112,9 @@ describe('SDK Functional: budget contests on prices worked out for their number 
     });
     expect([contest.error, contest.response?.status]).toEqual([undefined, 201]);
     const contestId = expectDefined(contest.data).contest.id;
-    // The fewest picks a budget contest may have, which the setup form reads rather than holds.
+    // The fewest picks the prices can be worked out for, which the setup form reads rather than holds.
     const configuration = await getContestConfiguration({ client: commissioner.client, path: { id: league.id, contestId } });
-    expect(expectDefined(configuration.data).contest.rulesLimits).toMatchObject({ rosterSizeMin: 2 });
+    expect(expectDefined(configuration.data).contest.rulesLimits).toMatchObject({ rosterSizeMin: 3 });
     expect((await openContest({ client: commissioner.client, path: { id: league.id, contestId } })).data.contest.status).toBe(ContestStatus.OPEN);
 
     const roomOf = async (client: Client, entryId: string) => expectMatchesSchema(SelectionStateResponseSchema, (await getSelectionState({ client, path: { contestId }, query: { entryId } })).data);

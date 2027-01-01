@@ -57,8 +57,8 @@ describe('priceFieldInBands — a field already in order, priced for contests of
     expect(failing(({ prices, picks }) => sum(prices.slice(0, picks)) > STANDARD_PRICING.budget)).toEqual([]);
   });
 
-  it('leaves room for one favorite from three picks up: the dearest place with the cheapest others fits the budget', () => {
-    expect(failing(({ prices, picks }) => picks === 2 || sum([prices[0] ?? 0, ...prices.slice(1 - picks)]) <= STANDARD_PRICING.budget)).toEqual([]);
+  it('always leaves room for one favorite: the dearest place with the cheapest others fits the budget', () => {
+    expect(failing(({ prices, picks }) => sum([prices[0] ?? 0, ...prices.slice(1 - picks)]) <= STANDARD_PRICING.budget)).toEqual([]);
   });
 
   it('prices every place at a whole number of rounding steps, at least one step', () => {
