@@ -308,9 +308,9 @@ describe('RootAdminCustomerUsersPage', () => {
     });
 
     it.each([
-      ['Target User', 'Make root admin', true, /Root admins can use every Manage page/, { email: 'target@example.com', firstName: 'Target', lastName: 'User' }],
-      ['Gone Away', 'Remove root admin', false, /signed out everywhere/, { email: 'gone@example.com', firstName: 'Gone', lastName: 'Away' }],
-    ])('on %s, %s asks first, then saves the role with the name and email unchanged', async (name, action, isRootAdmin, sentence, unchanged) => {
+      ['Target User', 'Make root admin', true, /Root admins can use every Manage page/, { email: 'target@example.com', firstName: 'Target', lastName: 'User' }, 'Target User is now a root admin'],
+      ['Gone Away', 'Remove root admin', false, /signed out everywhere/, { email: 'gone@example.com', firstName: 'Gone', lastName: 'Away' }, 'Gone Away is no longer a root admin'],
+    ])('on %s, %s asks first, then saves the role with the name and email unchanged and says so', async (name, action, isRootAdmin, sentence, unchanged, said) => {
       mocks.updateUserProfile.mockResolvedValue({ data: { user: SIGNED_IN_ADMIN } });
       renderPage();
 
@@ -319,6 +319,7 @@ describe('RootAdminCustomerUsersPage', () => {
       expect(mocks.updateUserProfile).not.toHaveBeenCalled();
       await userEvent.click(question.getByRole('button', { name: action }));
 
+      expect(await screen.findByText(said)).toBeInTheDocument();
       await waitFor(() => expect(mocks.updateUserProfile).toHaveBeenCalledWith(expect.objectContaining({ body: { ...unchanged, isRootAdmin } })));
       await waitFor(() => expect(mocks.listCustomerUsers).toHaveBeenCalledTimes(2));
     });
