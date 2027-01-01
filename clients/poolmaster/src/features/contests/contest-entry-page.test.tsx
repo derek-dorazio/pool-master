@@ -4,7 +4,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { type ApiMockAnswer, bindApiMocks } from '@/test/msw-api';
-import { Sport } from '@poolmaster/contract';
+import { PicksSubmitRefusal, Sport } from '@poolmaster/contract';
 import { sportPlay } from '@/test/sport-play';
 import { ContestEntryPage } from './contest-entry-page';
 import { ContestEntryLeagueRedirect } from './contest-entry-league-redirect';
@@ -266,6 +266,7 @@ function buildSelectionState(selectionGroups: SelectionGroup[]) {
     tiebreaker: { kind: 'WINNING_SCORE_TO_PAR', min: -30, max: 10 },
     selectionGroups,
     pickHistories: [],
+    submitRefusal: selectedPicks < totalPicks ? PicksSubmitRefusal.PICKS_INCOMPLETE : null,
     isComplete: selectedPicks >= totalPicks,
   };
 }
@@ -298,7 +299,7 @@ function pickPath(sportEventParticipantId: string): PickPath {
  */
 function pickAnswer(
   pickedIds: string[],
-  overrides: { entryStatus?: 'DRAFT' | 'SUBMITTED'; lineupSummary?: Record<string, unknown> | null } = {},
+  overrides: { entryStatus?: 'DRAFT' | 'SUBMITTED'; lineupSummary?: Record<string, unknown> | null; submitRefusal?: PicksSubmitRefusal | null } = {},
 ) {
   return {
     data: {
@@ -317,6 +318,7 @@ function pickAnswer(
         autoPicked: false,
         pickedAt: `2026-04-15T1${index}:00:00.000Z`,
       })),
+      submitRefusal: overrides.submitRefusal ?? null,
       lineupSummary: overrides.lineupSummary ?? null,
     },
   };
@@ -421,6 +423,7 @@ describe('ContestEntryPage', () => {
           },
         ],
         pickHistories: [],
+        submitRefusal: Array.from(selectedParticipantIdsByTier.values()).every((ids) => ids.length > 0) ? null : PicksSubmitRefusal.PICKS_INCOMPLETE,
         isComplete: Array.from(selectedParticipantIdsByTier.values()).every((ids) => ids.length > 0),
       },
     }));
@@ -689,6 +692,7 @@ describe('ContestEntryPage', () => {
           },
         ],
         pickHistories: [],
+        submitRefusal: PicksSubmitRefusal.PICKS_CLOSED,
         isComplete: true,
       },
     });
@@ -1349,7 +1353,7 @@ describe('ContestEntryPage — selection rules the server enforces', () => {
     it('shows the entry back as Not submitted when unselecting a golfer leaves a submitted lineup short', async () => {
       primeCommonMocks();
       getSelectionStateMock.mockResolvedValue({ data: selectionStateWithStatus('SUBMITTED') });
-      unselectContestPickMock.mockResolvedValue(pickAnswer([], { entryStatus: 'DRAFT' }));
+      unselectContestPickMock.mockResolvedValue(pickAnswer([], { entryStatus: 'DRAFT', submitRefusal: PicksSubmitRefusal.PICKS_INCOMPLETE }));
 
       renderContestEntryPage();
 
@@ -1361,6 +1365,17 @@ describe('ContestEntryPage — selection rules the server enforces', () => {
         expect(screen.getByTestId('contest-entry-status')).toHaveAccessibleName('Entry status: Not submitted'));
       expect(screen.getByTestId('roster-entry-page-header-meta')).toHaveTextContent(/^Not submitted · submit by /);
       expect(screen.getByTestId('contest-entry-finish-status')).toHaveTextContent('Pick a full lineup to submit.');
+    });
+
+    it('keeps Submit off with the server\'s reason though every tier on screen is filled, as the page judges no lineup itself', async () => {
+      primeCommonMocks();
+      getSelectionStateMock.mockResolvedValue({ data: { ...selectionStateWithStatus('DRAFT'), submitRefusal: PicksSubmitRefusal.PICKS_INCOMPLETE } });
+
+      renderContestEntryPage();
+      fireEvent.change(await screen.findByTestId('contest-entry-tiebreaker-select'), { target: { value: '-12' } });
+
+      expect(screen.getByTestId('contest-entry-finish-status')).toHaveTextContent('Pick a full lineup to submit.');
+      expect(screen.getByTestId('contest-entry-submit')).toBeDisabled();
     });
 
     it('stays on the page and shows the server\'s reason when a submit is refused, logged as a rejection', async () => {
@@ -1477,7 +1492,7 @@ describe('ContestEntryPage — a budget entry (#93)', () => {
     expect(screen.queryByTestId('contest-entry-over-budget')).not.toBeInTheDocument();
 
     await act(async () => {
-      deferred.resolve(pickAnswer(['sep-2', 'sep-1'], { lineupSummary: budgetState(['sep-2', 'sep-1']).lineupSummary }));
+      deferred.resolve(pickAnswer(['sep-2', 'sep-1'], { lineupSummary: budgetState(['sep-2', 'sep-1']).lineupSummary, submitRefusal: PicksSubmitRefusal.OVER_BUDGET }));
       await deferred.promise;
     });
     expect(await screen.findByTestId('contest-entry-over-budget')).toBeInTheDocument();

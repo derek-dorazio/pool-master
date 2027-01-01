@@ -70,14 +70,14 @@ describe('pick\'em week helpers', () => {
     expect(weekSubmitRefusalHint(pickEmWeekFixture(), PicksSubmitRefusal.PICKS_INCOMPLETE)).toBe('Pick every game to submit: 3 still to pick.');
   });
 
-  it('says how many picks are still to rank, or that a value is used twice, when the API refuses the confidence values', () => {
+  it('says how many picks are still to rank, or to use each value once, by which of the two the API refuses for', () => {
     const ranked = (confidence: [number | null, number | null, number | null]) => pickEmWeekFixture({ mode: 'CONFIDENCE', games: week1Games({
       1: { pick: weekPick(NFL_TEAMS.packers, { confidence: confidence[0] }) },
       2: { pick: weekPick(NFL_TEAMS.chiefs, { confidence: confidence[1] }) },
       3: { pick: weekPick(NFL_TEAMS.eagles, { confidence: confidence[2] }) },
     }) });
-    expect(weekSubmitRefusalHint(ranked([1, null, null]), PicksSubmitRefusal.CONFIDENCE_INVALID)).toBe('Rank every pick from 1 to 3: 2 still to rank.');
-    expect(weekSubmitRefusalHint(ranked([1, 1, 2]), PicksSubmitRefusal.CONFIDENCE_INVALID)).toBe('Use each value from 1 to 3 once: a value is on more than one pick.');
+    expect(weekSubmitRefusalHint(ranked([1, null, null]), PicksSubmitRefusal.CONFIDENCE_MISSING)).toBe('Rank every pick from 1 to 3: 2 still to rank.');
+    expect(weekSubmitRefusalHint(ranked([1, 1, 2]), PicksSubmitRefusal.CONFIDENCE_INVALID)).toBe('Use each value from 1 to 3 once.');
   });
 
   it('names the range the API answers when a voided game keeps its place, not the count of games left to pick', () => {
@@ -86,7 +86,7 @@ describe('pick\'em week helpers', () => {
       2: { pick: weekPick(NFL_TEAMS.chiefs, { confidence: null }) },
       3: { pick: weekPick(NFL_TEAMS.eagles, { confidence: null }) },
     });
-    expect(weekSubmitRefusalHint(pickEmWeekFixture({ mode: 'CONFIDENCE', games, confidenceCount: 4 }), PicksSubmitRefusal.CONFIDENCE_INVALID))
+    expect(weekSubmitRefusalHint(pickEmWeekFixture({ mode: 'CONFIDENCE', games, confidenceCount: 4 }), PicksSubmitRefusal.CONFIDENCE_MISSING))
       .toBe('Rank every pick from 1 to 4: 2 still to rank.');
   });
 
