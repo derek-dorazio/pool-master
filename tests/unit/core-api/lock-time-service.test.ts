@@ -6,14 +6,14 @@
 import { expect } from '@jest/globals';
 import type { EventLockGame, GameLockWrites, SlotLockWrites } from '@poolmaster/shared/db';
 import type { EventLocks, EventLockSlot } from '../../../packages/core-api/src/modules/events/event-locks-reader';
-import { BackgroundJobType, LockSource, MatchStatus, SeasonSlotStatus, StartPrecision, type BackgroundJobRequest, type LockTime, type StartWithPrecision } from '@poolmaster/shared/domain';
+import { JobStartedAs, BackgroundJobType, LockSource, MatchStatus, SeasonSlotStatus, StartPrecision, type BackgroundJobRequest, type LockTime, type StartWithPrecision } from '@poolmaster/shared/domain';
 import { gameLockOf, LockTimeService } from '../../../packages/core-api/src/modules/events/lock-time-service';
 import { DomainEventType, type ContestLocksMoved, type DomainEvent } from '../../../packages/core-api/src/modules/domain-events/domain-event';
 import { TEST_JOB_START } from '../../support/in-memory-background-jobs';
 import { OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
 
 /** The follow-up job the fake domain events give for CONTEST_LOCKS_MOVED, written with the locks. */
-const MOVED_JOB: BackgroundJobRequest = { type: BackgroundJobType.ACTIVATE_EVENT_CONTESTS, payload: { sportEventId: 'event-1' }, start: TEST_JOB_START };
+const MOVED_JOB: BackgroundJobRequest = { type: BackgroundJobType.ACTIVATE_EVENT_CONTESTS, payload: { sportEventId: 'event-1' }, start: TEST_JOB_START, startedAs: JobStartedAs.FOLLOW_UP };
 
 /** Who the fake notice says a root admin's lock move would tell. */
 const TOLD = { contests: 2, leagues: 1 };

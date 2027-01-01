@@ -12,7 +12,7 @@
 import { expect } from '@jest/globals';
 import type { Prisma } from '@prisma/client';
 import { z } from 'zod';
-import { BackgroundJobStatus, type BackgroundJobType } from '@poolmaster/shared/domain';
+import { JobStartedAs, BackgroundJobStatus, type BackgroundJobType } from '@poolmaster/shared/domain';
 import { TEST_JOB_START } from '../support/in-memory-background-jobs';
 import { asJobUnit, deliverQueuedIntegrationEmail, drainBackgroundJobs, getAppPrisma, getPrisma, integrationAdapters } from './helpers';
 
@@ -132,7 +132,7 @@ export async function expectJobQueuedAgainWritesNothing(
       const copy = await asJobUnit(() => jobs.enqueueReturning({
         type: job.type,
         payload: job.payload,
-        start: TEST_JOB_START,
+        start: TEST_JOB_START, startedAs: JobStartedAs.FOLLOW_UP,
         runAt: new Date(Date.now() - 1_000),
         ...(job.sportEventId !== null && { sportEventId: job.sportEventId }),
         ...(job.sportLeagueId !== null && { sportLeagueId: job.sportLeagueId }),

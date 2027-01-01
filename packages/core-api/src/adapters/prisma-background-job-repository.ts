@@ -491,6 +491,7 @@ function toCreateData(request: BackgroundJobRequest): Prisma.BackgroundJobCreate
     sportLeagueId: request.sportLeagueId ?? null,
     sportEventId: request.sportEventId ?? null,
     trigger: request.start.trigger,
+    startedAs: request.startedAs,
     startedByUserId: 'startedByUserId' in request.start ? request.start.startedByUserId : null,
   };
 }
@@ -518,6 +519,7 @@ function toBackgroundJob(row: BackgroundJobRow, startedBy?: StartedByRow | null)
     result: (row.result ?? undefined) as BackgroundJobResult | undefined,
     itemErrorCount: row.itemErrorCount,
     trigger: row.trigger,
+    startedAs: row.startedAs,
     startedBy: startedBy ?? undefined,
     startedAt: row.startedAt ?? undefined,
     changedCount: row.changedCount ?? undefined,

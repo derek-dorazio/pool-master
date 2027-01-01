@@ -16,6 +16,11 @@ import { JobTrigger, type JobStart } from '@poolmaster/shared/domain';
  * A job queued under none of these has no honest trigger, so queueing it throws
  * (`JobStartMissingError`) rather than guessing one. No caller names a job's start itself.
  *
+ * The start says only the entry point. Why one job was queued (a run of its schedule, a person's
+ * own request for this work, a follow-up to a change) is a second fact, `startedAs`, stated by the
+ * job queue door that builds the request (#4529) and never worked out from the start: a root
+ * admin's result entry and their Sync now share a start and differ in it.
+ *
  * The scope is an instance, not a module's singleton: the composition root makes the one the app
  * uses and hands it only to those four entry points and, as `current`, to the job queue. Nothing
  * else is given it, so a service or adapter cannot open or change the start its jobs record; one

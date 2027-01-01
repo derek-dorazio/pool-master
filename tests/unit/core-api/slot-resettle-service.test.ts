@@ -6,7 +6,7 @@
 import type { ContestSettlementService } from '../../../packages/core-api/src/modules/contests/contest-settlement-service';
 import { expect, jest } from '@jest/globals';
 import type { ContestResettleRepository, EventSlotState, LeagueName, ResettleCandidate } from '@poolmaster/shared/db';
-import { BackgroundJobStatus, BackgroundJobType, ContestStatus, ContestType, MatchStatus, ScoringFamily, SeasonSlotStatus, type BackgroundJobRequest, RESETTLE_GIVE_UP_AFTER_MS } from '@poolmaster/shared/domain';
+import { JobStartedAs, BackgroundJobStatus, BackgroundJobType, ContestStatus, ContestType, MatchStatus, ScoringFamily, SeasonSlotStatus, type BackgroundJobRequest, RESETTLE_GIVE_UP_AFTER_MS } from '@poolmaster/shared/domain';
 import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs';
 import { RunAgainLater } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
 import { SlotResettleService } from '../../../packages/core-api/src/modules/events/slot-resettle-service';
@@ -48,7 +48,7 @@ function setup({ status = SeasonSlotStatus.COMPLETED, candidates = [candidate('c
 } = {}) {
   const slot: EventSlotState = { sportEventId: EVENT, seasonSlotId: SLOT, sportLeagueSeasonId: 'season-1', seasonCompetitionId: 'competition-1', sportLeagueId: 'nfl', status, isTestData: false };
   const jobRows = inMemoryBackgroundJobs();
-  const queue = new BackgroundJobQueue({ now: () => new Date(), jobs: jobRows, currentStart: testCurrentJobStart });
+  const queue = new BackgroundJobQueue({ startedAs: JobStartedAs.FOLLOW_UP, now: () => new Date(), jobs: jobRows, currentStart: testCurrentJobStart });
   const enqueueAll = jest.spyOn(queue, 'enqueueAll');
   const resettles = {
     findCandidates: mockFn<ContestResettleRepository['findCandidates']>(async () => candidates),
@@ -74,6 +74,7 @@ function setup({ status = SeasonSlotStatus.COMPLETED, candidates = [candidate('c
     findings,
     domainEvents: testDomainEvents({ queue }),
     jobs: queue,
+    ownRequestJobs: queue.as(JobStartedAs.OWN_REQUEST),
     now: () => now,
     logger,
   }), viaJobHandler, { preview: viaAdmin(), resettleJob: viaAdmin(), automaticResettleOf: viaAdmin(), queuedResettleOf: viaAdmin() });
@@ -213,7 +214,7 @@ describe('the automatic Re-settle a change to a settled result is followed by', 
 
   it('answers the slot\'s waiting Re-settle and when it is due, a correction\'s or one it joined, and none once that job was claimed', async () => {
     const { service, jobRows } = setup();
-    const queue = new BackgroundJobQueue({ now: () => new Date(), jobs: jobRows, currentStart: testCurrentJobStart });
+    const queue = new BackgroundJobQueue({ startedAs: JobStartedAs.FOLLOW_UP, now: () => new Date(), jobs: jobRows, currentStart: testCurrentJobStart });
     const due = new Date(REQUESTED.getTime() + 30 * 60_000);
     await expect(service.queuedResettleOf(SLOT)).resolves.toBeNull();
 
@@ -374,7 +375,7 @@ describe('a correction\'s automatic Re-settle of a slot', () => {
     await service.resettleSlotContests(correctionPayload);
 
     // A further correction's write, in the feed's sync job, queues its Re-settle.
-    const queue = new BackgroundJobQueue({ now: () => new Date(), jobs: jobRows, currentStart: testCurrentJobStart });
+    const queue = new BackgroundJobQueue({ startedAs: JobStartedAs.FOLLOW_UP, now: () => new Date(), jobs: jobRows, currentStart: testCurrentJobStart });
     await viaJobHandler(() => queue.enqueueAll([resettleSlotContestsJob(queue, { of: ResettleOf.CORRECTION, seasonSlotId: SLOT, sportEventId: EVENT, requestedAt: new Date(LATER.getTime() + 30 * 60_000) })]));
 
     expect(jobRows.rows.filter((row) => row.type === BackgroundJobType.RESETTLE_SLOT_CONTESTS).map((row) => row.payload)).toEqual([

@@ -410,6 +410,7 @@ export type { ContestDeletes } from './contest-delete-ports';
 export type {
   ApiErrorDefinitionReader,
   BackgroundJobTypeDefinitionReader,
+  JobScheduleDefinitionReader,
   ContestTypeDefinitionReader,
   DefinitionOf,
   DefinitionReader,
