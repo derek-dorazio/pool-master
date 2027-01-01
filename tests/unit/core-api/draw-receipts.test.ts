@@ -2,7 +2,7 @@
  * #867, #2853, #4468 — a Sweepstakes draw's receipts job: the draw queues it, and the job queue alone
  * tries it again.
  */
-import { BackgroundJobFinalFailure, BackgroundJobStatus, BackgroundJobType } from '@poolmaster/shared/domain';
+import { JobStartedAs, BackgroundJobFinalFailure, BackgroundJobStatus, BackgroundJobType } from '@poolmaster/shared/domain';
 import { BackgroundJobQueue, BackgroundJobRunner } from '../../../packages/core-api/src/modules/background-jobs';
 import { sweepstakesDrawReceiptsJobHandler } from '../../../packages/core-api/src/modules/selections/draw-receipts-job-handler';
 import type { SelectionService } from '../../../packages/core-api/src/modules/selections/service';
@@ -20,7 +20,7 @@ async function setup(sendDrawReceipts: SelectionService['sendDrawReceipts']) {
   let now = START;
   const clock = () => new Date(now);
   const jobs = inMemoryBackgroundJobs(clock);
-  const queue = new BackgroundJobQueue({ now: clock, jobs, currentStart: testCurrentJobStart });
+  const queue = new BackgroundJobQueue({ startedAs: JobStartedAs.FOLLOW_UP, now: clock, jobs, currentStart: testCurrentJobStart });
   await viaCommissioner()(() => jobs.enqueueAll([queue.request(BackgroundJobType.SWEEPSTAKES_DRAW_RECEIPTS, DRAWN, { dedupeKey: 'receipts:contest-1' })]));
   const runner = new BackgroundJobRunner({
     backgroundJobTypeDefinitions, tuning: TEST_JOB_RUNNER_TUNING, starts: testJobStarts, now: clock, unitOfWork: passThroughUnitOfWork, jobs, logger: fakeLogger(),

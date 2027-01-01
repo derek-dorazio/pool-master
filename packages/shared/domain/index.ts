@@ -58,6 +58,7 @@ export * from './email-delivery';
 export * from './email-subject';
 export * from './background-job-items';
 export * from './background-job-type-definition';
+export * from './job-schedule-definition';
 export * from './background-jobs';
 export * from './provider-remap';
 export * from './providers';

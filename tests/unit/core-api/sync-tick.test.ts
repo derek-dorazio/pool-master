@@ -7,7 +7,7 @@
 import { randomUUID } from 'node:crypto';
 import type { BoxScoreGameView, EventSyncedLeague, LiveEventView, ProviderLeaguePace, SeasonSpanView, SyncedLeagueRef } from '@poolmaster/shared/db';
 import type { SyncDueWorkReads } from '../../../packages/core-api/src/modules/ingestion/sync-due-work-reader';
-import { BackgroundJobType, JobTrigger, MatchStatus, ProviderCode, StartPrecision, ProviderSyncKind, ProviderSyncStart, ProviderWebhookEventSet, type FieldWindowSlot, type SportLeagueSyncProviders, type SportLeagueProviderMapping } from '@poolmaster/shared/domain';
+import { JobSchedule, JobStartedAs, BackgroundJobType, JobTrigger, MatchStatus, ProviderCode, StartPrecision, ProviderSyncKind, ProviderSyncStart, ProviderWebhookEventSet, type FieldWindowSlot, type SportLeagueSyncProviders, type SportLeagueProviderMapping } from '@poolmaster/shared/domain';
 import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs/background-job-queue';
 import { SyncTick, type NotifiedProviderCadence } from '../../../packages/core-api/src/modules/ingestion/sync-tick';
 import { eventSyncJob, EventSyncWait } from '../../../packages/core-api/src/modules/ingestion/event-sync-job-requests';
@@ -20,6 +20,7 @@ import { passThroughUnitOfWork } from '../../support/unit-of-work';
 import { EventSyncOf } from '../../../packages/core-api/src/modules/ingestion/event-sync-job-requests';
 import { runnableSweep } from '../../support/runnable-sweep';
 import { TEST_TUNING } from '../../support/system-config';
+import { scheduleDoorOf } from '../../support/job-schedule-doors';
 
 const NOW = new Date('2026-11-27T18:00:00.000Z');
 const minutes = (count: number) => count * 60_000;
@@ -95,7 +96,7 @@ function tickOf(options: {
 }) {
   let now = NOW;
   const jobs = inMemoryBackgroundJobs(() => now);
-  const queue = new BackgroundJobQueue({ now: () => new Date(), jobs, currentStart: testCurrentJobStart });
+  const queue = new BackgroundJobQueue({ startedAs: JobStartedAs.FOLLOW_UP, now: () => new Date(), jobs, currentStart: testCurrentJobStart });
   const dueWork: SyncDueWorkReads = {
     findSeasonSpans: jest.fn(async ({ leagues }) => options.seasons
       ?? leagues.map((tickLeague) => ({ sportLeagueId: tickLeague.sportLeagueId, startsAt: at(-minutes(60 * 24 * 30)), endsAt: at(minutes(60 * 24 * 30)) }))),
@@ -123,7 +124,7 @@ function tickOf(options: {
     sportLeagues,
     dueWork,
     jobHistory: jobs,
-    jobs: queue,
+    jobs: scheduleDoorOf(queue, JobSchedule.SYNC_TICK),
     registry: registryWith(
       options.running === false ? null : fakeSportDataProvider(),
       ...(options.onLoadProviders ?? []).map((providerCode) => fakeSportDataProvider({ providerCode })),
@@ -449,7 +450,7 @@ describe('SyncTick', () => {
     await tick.tick();
 
     const scores = jobs.rows.find((row) => row.type === BackgroundJobType.SYNC_EVENT_SCORES);
-    expect(scores).toMatchObject({ trigger: JobTrigger.SCHEDULE, payload: { sportEventId: live.sportEventId } });
+    expect(scores).toMatchObject({ trigger: JobTrigger.SCHEDULE, startedAs: JobStartedAs.SCHEDULE_RUN, payload: { sportEventId: live.sportEventId } });
     const [providerKeyed, ownIds] = [jobs.rows.filter((row) => row.type === BackgroundJobType.CHECK_PROVIDER_FINDINGS), jobs.rows.filter((row) => row.type !== BackgroundJobType.CHECK_PROVIDER_FINDINGS)];
     expect(providerKeyed.map((row) => row.payload)).toEqual([{ providerCode: ProviderCode.BALLDONTLIE }]);
     expect(JSON.stringify(ownIds.map((row) => [row.payload, row.dedupeKey]))).not.toContain(ProviderCode.BALLDONTLIE);

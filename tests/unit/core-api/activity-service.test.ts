@@ -1,6 +1,6 @@
 import { expect } from '@jest/globals';
 import type { BackgroundJobRepository } from '@poolmaster/shared/db';
-import { activityAttention, backgroundJobTypesNeedingAdmin, BackgroundJobKind, BackgroundJobStatus, BackgroundJobType, JobTrigger, type BackgroundJob } from '@poolmaster/shared/domain';
+import { JobStartedAs, activityAttention, backgroundJobTypesNeedingAdmin, BackgroundJobKind, BackgroundJobStatus, BackgroundJobType, JobTrigger, type BackgroundJob } from '@poolmaster/shared/domain';
 import { ActivityService } from '../../../packages/core-api/src/modules/activity/activity-service';
 import { buildSportEvent } from '../../factories';
 import { sportEventRowOf } from '../../support/sport-event-reads';
@@ -16,7 +16,7 @@ const NOW = new Date('2026-11-18T12:00:00.000Z');
 const HOUR = 60 * 60_000;
 
 function job(id: string, scope: Pick<BackgroundJob, 'sportLeagueId' | 'sportEventId'> = {}): BackgroundJob {
-  return { id, type: BackgroundJobType.SYNC_LEAGUE_EVENTS, payload: {}, status: BackgroundJobStatus.SUCCEEDED, runAt: NOW, attempts: 1, itemErrorCount: 0, trigger: JobTrigger.SCHEDULE, createdAt: NOW, ...scope };
+  return { id, type: BackgroundJobType.SYNC_LEAGUE_EVENTS, payload: {}, status: BackgroundJobStatus.SUCCEEDED, runAt: NOW, attempts: 1, itemErrorCount: 0, trigger: JobTrigger.SCHEDULE, startedAs: JobStartedAs.SCHEDULE_RUN, createdAt: NOW, ...scope };
 }
 
 function build(jobs: BackgroundJob[] = []) {

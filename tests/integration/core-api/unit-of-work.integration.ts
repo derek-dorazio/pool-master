@@ -9,7 +9,7 @@ import type { AppDatabase } from '../../../packages/core-api/src/core/unit-of-wo
 import type { FastifyInstance } from 'fastify';
 import { buildTestFastify } from '../../support/test-fastify';
 import type { PrismaClient } from '@prisma/client';
-import { BackgroundJobStatus, BackgroundJobType, EmailSuppressionReason, JobErrorType, ProviderCode } from '@poolmaster/shared/domain';
+import { JobSchedule, JobStartedAs, BackgroundJobStatus, BackgroundJobType, EmailSuppressionReason, JobErrorType, ProviderCode } from '@poolmaster/shared/domain';
 import {
   asWriteRoute,
   getPrisma,
@@ -35,6 +35,7 @@ import { callsLogging, fakeLogger, loggedEntries } from '../../support/fake-logg
 import { expectingRefusedWrite } from '../refused-write-collector';
 import { backgroundJobTypeDefinitions } from '../../support/background-job-type-definitions';
 import { JOB_UNIT_OF_WORK, ROUTE_UNIT_OF_WORK, TEST_JOB_RUNNER_TUNING } from '../../support/system-config';
+import { scheduleDoorOf } from '../../support/job-schedule-doors';
 
 /** These apps register no auth guard, so no request has a signed-in actor whose row the unit would hold. */
 const noSignedInActor = { holdActor: (): Promise<boolean> => Promise.reject(new Error('A request in this test had a signed-in actor')) };
@@ -688,10 +689,10 @@ describe('a job that fetches, then writes (#3005)', () => {
 /** The findings check's jobs: the type with no items these tests run in parts. */
 const FINDINGS_CHECK_JOBS = { type: BackgroundJobType.CHECK_PROVIDER_FINDINGS };
 
-/** Queues one findings check, the only one of its type. */
+/** Queues one findings check, the only one of its type, as the sync tick queues it. */
 async function queueFindingsCheck(queue: BackgroundJobQueue): Promise<void> {
   await getPrisma().backgroundJob.deleteMany({ where: FINDINGS_CHECK_JOBS });
-  await unitOfWork(refusing, () => queue.enqueueAll([asTestLaidJob(() => checkProviderFindingsJob(queue, { providerCode: ProviderCode.TEST_DATA }, {}))]), JOB_UNIT_OF_WORK);
+  await unitOfWork(refusing, () => queue.enqueueAll([asTestLaidJob(() => checkProviderFindingsJob(scheduleDoorOf(queue, JobSchedule.SYNC_TICK), { providerCode: ProviderCode.TEST_DATA }, {}))]), JOB_UNIT_OF_WORK);
 }
 
 describe('a job in parts (#3005)', () => {
@@ -851,7 +852,7 @@ describe('unit of work for a job that lost its claim', () => {
     const sportEventId = randomUUID();
     const logger = fakeLogger();
     const jobs = integrationOwners(refusing).jobQueue.backgroundJobs;
-    const queue = new BackgroundJobQueue({ now: () => new Date(), jobs, currentStart: testCurrentJobStart });
+    const queue = new BackgroundJobQueue({ startedAs: JobStartedAs.FOLLOW_UP, now: () => new Date(), jobs, currentStart: testCurrentJobStart });
     const runner = new BackgroundJobRunner({ backgroundJobTypeDefinitions, tuning: TEST_JOB_RUNNER_TUNING, starts: testJobStarts, now: () => new Date(),
       unitOfWork: new PrismaUnitOfWork(refusing, JOB_UNIT_OF_WORK),
       jobs,
