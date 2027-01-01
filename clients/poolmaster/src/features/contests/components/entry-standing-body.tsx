@@ -1,18 +1,16 @@
 import { displayString } from '@poolmaster/contract/display-strings';
-import { formatDollars, LeaderboardKind, SurvivorWeekOutcome, type Sport } from '@poolmaster/contract';
+import { LeaderboardKind, SurvivorWeekOutcome } from '@poolmaster/contract';
 import type { ContestDetailDto, ContestEntryStandingDetailDto } from '@/lib/api';
 import { Text, formatDateTimeDisplay, useDisplayPreferences } from '@/features/shared/ui';
-import { describeBracketTiebreaker, formatPoints } from './bracket-layout';
-import { BracketView } from './bracket-view';
-import { drawBracket } from './bracket-view-model';
-import { contestRosterParticipantNoun, contestScoreUnit } from './contest-sport';
-import { EventScheduleChip } from './event-schedule-chip';
-import { LineupColumnHeads, LineupColumns, LineupPickRow } from './lineup-table';
-import { pickEmBoardGames, pickLabel, reportMissingTeam, teamNameIn, teamNamesOfGames } from './pick-em-board';
-import { PickCell } from './pick-em-pick-cell';
-import { buildEntryLineupView, type EntryLineup } from './scoring-family-ui/entry-lineup';
-import { survivorGameLine, survivorResultLine } from './survivor-board';
-import { useEventRoundNames } from './use-bracket-round-label';
+import { describeBracketTiebreaker, formatPoints } from '../bracket-layout';
+import { BracketView } from '../bracket-view';
+import { drawBracket } from '../bracket-view-model';
+import { contestRosterParticipantNoun, contestScoreUnit } from '../contest-sport';
+import { EventScheduleChip } from '../event-schedule-chip';
+import { pickEmBoardGames, pickLabel, reportMissingTeam, teamNameIn, teamNamesOfGames } from '../pick-em-board';
+import { PickCell } from '../pick-em-pick-cell';
+import { survivorGameLine, survivorResultLine } from '../survivor-board';
+import { LineupTable } from './lineup-table';
 
 type StandingPicks = ContestEntryStandingDetailDto['picks'];
 type PicksOf<Kind extends LeaderboardKind> = Extract<StandingPicks, { kind: Kind }>;
@@ -27,51 +25,6 @@ export interface EntryStandingBodyProps {
 
 function NoPicks({ children }: { children: string }) {
   return <div className="px-4 py-3"><Text as="p" data-testid="entry-standing-no-picks" variant="meta">{children}</Text></div>;
-}
-
-/** A muted line under the picks. */
-function PicksNote({ children, testId }: { children: string; testId: string }) {
-  return <div className="px-4 py-2"><Text as="p" data-testid={testId} size="xs" variant="meta">{children}</Text></div>;
-}
-
-/** A lineup: each pick with its place, score and the columns its event is scored by. */
-function LineupBody({ entryId, eventId, lineup, participant, sport }: { entryId: string; eventId: string; lineup: EntryLineup; participant: string; sport: Sport }) {
-  const displayPreferences = useDisplayPreferences();
-  // A team's games are told by round: only a lineup of teams names one, so no other reads them.
-  const rounds = useEventRoundNames(lineup.picks.some((pick) => pick.knockout !== null) ? eventId : '');
-  const view = buildEntryLineupView(entryId, lineup, sport, {
-    roundName: rounds.nameOfRound,
-    formatStart: (startsAt) => formatDateTimeDisplay(startsAt, displayPreferences),
-  });
-  if (view.rows.length === 0) {
-    return <NoPicks>{displayString('page.contests.boardNoScoredPicks')}</NoPicks>;
-  }
-  // The rounds are named before a team's games show, so none reads "Round N" first (#2200).
-  if (rounds.isLoading) {
-    return null;
-  }
-  const { spend } = lineup;
-  return (
-    <>
-      <LineupColumns testId="entry-standing-lineup">
-        <LineupColumnHeads columns={view.columns} participant={participant} />
-        <div className="divide-y divide-border">
-          {view.rows.map((pick) => <LineupPickRow columns={view.columns} entryId={entryId} key={pick.pickId} pick={pick} />)}
-        </div>
-      </LineupColumns>
-      {spend === null ? null : (
-        <PicksNote testId="entry-standing-spend">
-          {spend.salaryCap === null
-            ? displayString('page.contests.budgetSpent', { spent: formatDollars(spend.spent) })
-            : displayString('page.contests.budgetSpentOfCap', { spent: formatDollars(spend.spent), cap: formatDollars(spend.salaryCap) })}
-        </PicksNote>
-      )}
-      {view.footnote ? <PicksNote testId={view.footnote.testId}>{view.footnote.text}</PicksNote> : null}
-      {view.rows.some((pick) => pick.isDropped) ? (
-        <PicksNote testId="contest-leaderboard-dropped-note">{displayString('page.contests.leaderboardDroppedNote')}</PicksNote>
-      ) : null}
-    </>
-  );
 }
 
 /** The game, the pick (in a confidence pool with its value under it), then what it earned. */
@@ -119,7 +72,9 @@ function PickEmBody({ entryId, slotId, week }: { entryId: string; slotId: string
         })}
       </div>
       {week.tiebreakerValue === null ? null : (
-        <PicksNote testId="entry-standing-tiebreaker">{displayString('page.contests.rosterTiebreaker', { value: week.tiebreakerValue })}</PicksNote>
+        <div className="px-4 py-2">
+          <Text as="p" data-testid="entry-standing-tiebreaker" size="xs" variant="meta">{displayString('page.contests.rosterTiebreaker', { value: week.tiebreakerValue })}</Text>
+        </div>
       )}
     </>
   );
@@ -155,8 +110,11 @@ export function EntryStandingBody({ contest, entry, isMine }: EntryStandingBodyP
   const { sport } = contest;
   switch (picks.kind) {
     case LeaderboardKind.ROSTER: {
+      if (picks.picks.length + picks.picksOutsideField.length === 0) {
+        return <NoPicks>{displayString('page.contests.boardNoScoredPicks')}</NoPicks>;
+      }
       const eventId = contest.coveredSlots.find((slot) => slot.contestSeasonSlotId === contestSeasonSlotId)?.sportEventId ?? '';
-      return <LineupBody entryId={id} eventId={eventId} lineup={picks} participant={contestRosterParticipantNoun(contest).one} sport={sport} />;
+      return <LineupTable entryId={id} eventId={eventId} lineup={picks} participant={contestRosterParticipantNoun(contest).one} sport={sport} />;
     }
     case LeaderboardKind.PICK_EM:
       return <PickEmBody entryId={id} slotId={contestSeasonSlotId} week={picks} />;

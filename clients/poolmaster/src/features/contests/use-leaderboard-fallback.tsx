@@ -6,7 +6,8 @@ import { ApiError, errorCodeMessage } from '@/lib/errors';
 import { getLogger } from '@/lib/logger';
 import { leaderboardRefusalOf } from './contest-leaderboard';
 
-type BoardRead = Pick<UseQueryResult<unknown, unknown>, 'data' | 'error' | 'isError' | 'isLoading' | 'refetch'>;
+/** What a board reads of its query. */
+export type BoardRead<Board = unknown> = Pick<UseQueryResult<Board, unknown>, 'data' | 'error' | 'isError' | 'isLoading'> & { refetch: () => Promise<unknown> };
 
 /**
  * A board's two reads as one for `useLeaderboardFallback` (#3173): the whole board, which heads
@@ -19,7 +20,7 @@ export function bothReads(whole: BoardRead, shown: BoardRead): BoardRead {
     error: whole.error ?? shown.error,
     isError: whole.isError || shown.isError,
     isLoading: whole.isLoading || shown.isLoading,
-    refetch: async () => (await Promise.all([whole.refetch(), shown.refetch()]))[0],
+    refetch: () => Promise.all([whole.refetch(), shown.refetch()]),
   };
 }
 

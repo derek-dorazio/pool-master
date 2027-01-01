@@ -517,9 +517,9 @@ administration area (root admin included), reusing the same shared components.
    entries marked where they fall, and offers a **My entries** switch while the viewer
    has an entry on it: on, the board lists only theirs, each at its real place, with
    search within them, kept in the address as `?mine=1` (`MyEntriesToggle`,
-   in `ScoreboardGrid` and the lineup board alike). The API answers the switch on every board
-   (`mine` on each leaderboard read, #3173); the lineup board is purpose-built UI, not a
-   `DataGrid`, so the API answers its search too (`search`), while a `ScoreboardGrid` board's
+   on every board alike). The API answers the switch on every board
+   (`mine` on each leaderboard read, #3173); a board whose rows open in place (`EntryRows`) is not a
+   `DataGrid`, so the API answers its search too (`search`), while a bracket board's
    search is `DataGrid`'s own; the browser never filters the board's rows otherwise
    (`rules/react-ui-rules.md` §3 *The web never reworks an API answer*). `?entry=<id>` is the
    leaderboard's own state for the entry it has open: the page opens on it (a lineup row expands,
@@ -604,10 +604,11 @@ administration area (root admin included), reusing the same shared components.
    never by a Rename on the contest page. A contest page shows its way to play
    in words in its fact line with a (?) linking to How to Play opened on it,
    never the raw format codes. A contest page under a league that is not
-   the contest's own is replaced with the same page under its own league. A contest leaderboard is built from the leaderboard
-   kit in `features/contests` (`LeaderboardFrame`, `ScoreboardGrid`, the Place,
-   Entry and total columns, and `YourBestNote` for the viewer's best entry) and
-   defines only its own columns and notes; the viewer's own rows, here and in
+   the contest's own is replaced with the same page under its own league. Every ranked contest leaderboard is
+   one piece, `Leaderboard` in `features/contests/components`: the page makes the
+   board's reads and passes them with the contest, the board kind the API sends
+   decides the rows, and the page builds no column or note. A new board kind or
+   scoring family is a change to that piece; the viewer's own rows, here and in
    cup tables and league home, carry the one `MineMarker` ("Yours"). A squad
    standings table (a cup's, a championship's finish matrix) is a
    `SquadStandingsGrid` in `features/championships` that starts from the shared

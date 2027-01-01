@@ -1,7 +1,7 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import { describeSquaresRules } from '@poolmaster/contract';
 import type { ContestDetailDto, SquaresBoardResponse } from '@/lib/api';
-import { LeaderboardFrame } from './leaderboard-kit';
+import { LeaderboardFrame } from './components';
 import { SquaresBoardView } from './squares-board-view';
 import { useSquaresBoardQuery } from './use-squares-board';
 import { useContestLeague } from './use-contest-league';
