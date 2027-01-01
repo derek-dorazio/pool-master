@@ -964,7 +964,7 @@ export class ContestService {
    * closed, drawn, full or in a read-only league offers no entry the create would refuse. Reads only
    * for the contests taking entries, in the same few statements however many: their events, a squares
    * grid's rules and Game, their entry limits, their caps, and, for those with a cap, one grouped
-   * count of the entries they hold.
+   * count of the entries they hold (`countByContests` reads nothing when none has one).
    * Don't use for: a contest's own page, or a viewer with no team (`findEntryRefusal`).
    */
   private async findAddEntryRefusals(contests: readonly ContestWithDraw[], entryCountOf: (contestId: string) => number): Promise<(contestId: string) => ContestEntryRefusal | null> {
@@ -974,8 +974,8 @@ export class ContestService {
       this.deps.configurations.findEntryLimitsByContests(entriesOpen.map((contest) => contest.id)),
       this.findEntryCaps(entriesOpen),
     ]);
-    const capped = entriesOpen.filter((contest) => (caps.get(contest.id) ?? null) !== null).map((contest) => contest.id);
-    const allCounts = capped.length === 0 ? new Map<string, number>() : await this.deps.entries.countByContests(capped);
+    const capped = entriesOpen.filter((contest) => typeof caps.get(contest.id) === 'number').map((contest) => contest.id);
+    const allCounts = await this.deps.entries.countByContests(capped);
     const openIds = new Set(entriesOpen.map((contest) => contest.id));
     return (contestId) => contestEntryRefusal({
       entriesOpen: openIds.has(contestId),
