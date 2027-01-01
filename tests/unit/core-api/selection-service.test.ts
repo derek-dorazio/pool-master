@@ -1,7 +1,7 @@
 import { fakePickSheet, type FakePickSheet, type PickSheetFixtureTier } from '../../support/fake-pick-sheet';
 import { TEST_SCORING } from '../../support/scoring-fixtures';
 import { sportEventSlots } from '../../support/sport-play';
-import { LeagueStatus, ParticipantPickRefusal, PicksSubmitRefusal, ContestEntryStatus, ContestStatus, ContestType, LeagueMembershipStatus, LeagueRole, SeasonSlotStatus, Sport, SportEventStatus, SportEventParticipantStatus, TierSetKind, TemplateCoverageMode, TiebreakerKind } from '@poolmaster/shared/domain';
+import { LeagueStatus, PicksSubmitRefusal, ContestEntryStatus, ContestStatus, ContestType, LeagueMembershipStatus, LeagueRole, SeasonSlotStatus, Sport, SportEventStatus, SportEventParticipantStatus, TierSetKind, TemplateCoverageMode, TiebreakerKind } from '@poolmaster/shared/domain';
 import type {
   Contest,
   ContestConfiguration,
@@ -662,7 +662,7 @@ describe('#324 SelectionService.getSelectionState', () => {
     const view = await service.getSelectionState({ contestId: CONTEST_ID, actorUserId: OWNER_USER_ID });
 
     expect(Object.fromEntries(view.selectionGroups.flatMap((group) => group.participants).map((row) => [row.sportEventParticipantId, row.pickRefusal])))
-      .toEqual({ 'sep-a': ParticipantPickRefusal.WITHDRAWN, 'sep-b': null, 'sep-c': null, 'sep-d': null });
+      .toEqual({ 'sep-a': 'WITHDRAWN', 'sep-b': null, 'sep-c': null, 'sep-d': null });
   });
 
   it('places each pick in the room\'s history in its tier\'s round', async () => {
@@ -1561,7 +1561,7 @@ describe('SelectionService budget rooms (#93): the cap blocks submitting, never 
     const view = await service.getSelectionState({ contestId: CONTEST_ID, actorUserId: OWNER_USER_ID });
 
     expect(view.selectionGroups.flatMap((group) => group.participants).filter((row) => row.pickRefusal !== null).map((row) => [row.sportEventParticipantId, row.pickRefusal]))
-      .toEqual([['sep-d', ParticipantPickRefusal.NO_PRICE]]);
+      .toEqual([['sep-d', 'NO_PRICE']]);
   });
 
   it('sends a submitted entry back to DRAFT when a swap takes its full lineup over the cap', async () => {
