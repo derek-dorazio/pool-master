@@ -24,8 +24,8 @@ export const buttonVariants = cva(
         icon: "border border-border bg-background text-muted-foreground hover:bg-muted/40",
         /** A quiet text action in blue small caps, such as Try again at the end of an error line. */
         link: "font-display text-xs font-bold [color:var(--button-link-text)] hover:underline",
-        /** A count that opens what it counts, such as a standings cell, underlined so it reads apart from a plain figure; `primary` when it is the one open. */
-        count: "tabular-nums text-foreground underline underline-offset-2",
+        /** A count that opens what it counts, such as a standings cell: its figure is an `AccentMark`; `primary` when it is the one open. */
+        count: "tabular-nums underline-offset-2 hover:underline",
         /**
          * One option in a list the person picks from, drawn as a row with its own check box:
          * `isSelected` marks it chosen. Use with `layout="row"`.

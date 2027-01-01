@@ -200,11 +200,17 @@ describe('theme file', () => {
       expect(tooFaint).toEqual([]);
     });
 
-    it.each(['light', 'dark'] as const)('a gold icon reads on the gold tint of its own square in %s mode', (mode) => {
+    it.each([
+      // The yellow of a drawn mark is exempt: an icon or a step's numeral has the same said in words
+      // beside it, and a standings count is yellow by the owner's choice, with its button saying it aloud.
+      ['light', ['--mark-accent']],
+      ['dark', []],
+    ] as const)('in %s mode the only words or marks too pale for a card are %j', (mode, exempt) => {
       const card = colourOf('var(--surface-raised)', mode, '');
-      const square = colourOf('color-mix(in srgb, var(--primary) 10%, transparent)', mode, card);
+      const roles = ['--mark-accent', ...[...lightTokens.keys()].filter((name) => name.startsWith('--text-') && !name.includes('-on-'))];
 
-      expect(contrast(colourOf('var(--text-accent)', mode, square), square)).toBeGreaterThanOrEqual(4.5);
+      expect(roles).toContain('--text-accent');
+      expect(roles.filter((name) => !(contrast(colourOf(`var(${name})`, mode, card), card) >= 4.5))).toEqual(exempt);
     });
 
     it('has no gold fill among the text colours, so a word drawn in it is not a class that exists', async () => {
@@ -213,6 +219,7 @@ describe('theme file', () => {
       expect(textColor['primary']).not.toHaveProperty('DEFAULT');
       expect(textColor['accent']).toHaveProperty('DEFAULT', 'var(--text-accent)');
       expect(await cssFor('text-primary hover:text-primary/50')).toBe('');
+      expect(await cssFor('text-mark-accent')).toBe('');
       expect(await cssFor('text-primary-foreground')).toContain('var(--primary-foreground)');
       for (const fill of ['bg-primary', 'bg-primary/10', 'border-primary', 'accent-primary', 'fill-primary', 'bg-accent/30']) {
         expect(await cssFor(fill)).toMatch(/var\(--(primary|accent)\)/);

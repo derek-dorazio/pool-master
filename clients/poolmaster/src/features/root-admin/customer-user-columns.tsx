@@ -11,7 +11,7 @@ export const customerUserColumns = [
     id: 'name',
     header: 'Name',
     meta: { info: 'The user\'s first and last name.', type: { kind: 'text' } },
-    cell: ({ getValue }) => <Text tone="accent" variant="strong">{getValue()}</Text>,
+    cell: ({ getValue }) => <Text variant="strong">{getValue()}</Text>,
   }),
   columnHelper.accessor('email', {
     header: 'Email',

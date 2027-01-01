@@ -2,6 +2,7 @@ import { Slot } from "@radix-ui/react-slot";
 import type { VariantProps } from "class-variance-authority";
 import type { ComponentProps } from "react";
 import { Link, type LinkProps } from "react-router";
+import { AccentMark } from "./accent-mark";
 import { buttonVariants } from "./button-variants";
 import { placementClassName, type ButtonPlacement } from "./button-placement";
 import { cn } from "./class-names";
@@ -65,7 +66,6 @@ export function Button({
     <Component
       className={cn(buttonVariants({ layout, size, variant }), placementClassName(placement))}
       data-selected={isSelected || undefined}
-      data-underline={variant === "count" ? "always" : undefined}
       data-variant={variant ?? "primary"}
       aria-busy={isBusy || undefined}
       aria-disabled={isBusy || undefined}
@@ -76,7 +76,7 @@ export function Button({
       {...props}
     >
       {/* A slotted child is the one element Slot takes, so it is handed over alone. */}
-      {asChild ? children : <>{isBusy ? <BusySpinner testId="button-busy-spinner" /> : null}{children}</>}
+      {asChild ? children : <>{isBusy ? <BusySpinner testId="button-busy-spinner" /> : null}{variant === "count" ? <AccentMark>{children}</AccentMark> : children}</>}
     </Component>
   );
 }
@@ -103,11 +103,10 @@ export function LinkButton({
         placementClassName(placement),
         isDisabled ? "pointer-events-none opacity-60" : null,
       )}
-      data-underline={variant === "count" ? "always" : undefined}
       data-variant={variant ?? "primary"}
       {...props}
     >
-      {children}
+      {variant === "count" ? <AccentMark>{children}</AccentMark> : children}
     </Link>
   );
 }

@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { AccentMark } from "./accent-mark";
 import { Heading } from "./heading";
 import { TileFrame } from "./tile";
 
@@ -20,7 +21,7 @@ export function StepStrip({ steps, testId }: { steps: readonly StripStep[]; test
         <li className="list-none" key={step.title}>
           <TileFrame className="flex h-full items-center gap-3 overflow-hidden p-1.5 pr-3" padding="none">
             {step.picture ? <span className="w-14 shrink-0 overflow-hidden rounded-md">{step.picture}</span> : null}
-            <span className="font-display text-lg font-bold text-accent">{index + 1}</span>
+            <span className="font-display text-lg font-bold"><AccentMark>{index + 1}</AccentMark></span>
             <div className="min-w-0"><Heading level={3} size="sm" variant="card">{step.title}</Heading></div>
           </TileFrame>
         </li>

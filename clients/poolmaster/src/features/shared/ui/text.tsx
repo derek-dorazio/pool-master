@@ -38,7 +38,7 @@ const textVariants = cva("", {
       danger: "text-destructive",
       /** Something that came true, such as a pick that was right. */
       done: "text-done",
-      /** Gold, in the shade that reads on the surface it is on. Not for words to press: those take the text colour. */
+      /** Gold on a navy surface; on a page or a card, the ordinary text colour. */
       accent: "text-accent",
       /** Text on the header's dark band. */
       onInverse: "text-on-inverse",

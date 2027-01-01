@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { AccentMark } from "./accent-mark";
 import { cn } from "./class-names";
 
 export type IconPaletteOption<Key extends string> = {
@@ -63,10 +64,10 @@ export function IconPalette<Key extends string, Option extends IconPaletteOption
             type="button"
           >
             <div
-              className={cn("flex justify-center", iconTone === "accent" ? "text-accent" : null)}
+              className="flex justify-center"
               data-testid={`${optionTestIdPrefix}-${icon.key}-icon`}
             >
-              {renderOptionIcon(icon)}
+              {iconTone === "accent" ? <AccentMark>{renderOptionIcon(icon)}</AccentMark> : renderOptionIcon(icon)}
             </div>
             <div className="mt-2 break-words text-xs font-medium">{icon.label}</div>
           </button>

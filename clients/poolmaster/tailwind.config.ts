@@ -10,8 +10,8 @@ const themeColor = (token: string) =>
 
 /**
  * The gold: a fill, an edge or a control's mark, never a word's colour. It is registered in those
- * sets alone, so there is no `text-primary` class to write: words in gold are `text-accent`, whose
- * value the theme sets for the surface they are on.
+ * sets alone, so there is no `text-primary` class to write. An accent's words are `text-accent`, gold
+ * only on navy; a drawn mark in the yellow is an `Icon` or an `AccentMark`.
  */
 const goldFill = {
   primary: { DEFAULT: themeColor("primary") },

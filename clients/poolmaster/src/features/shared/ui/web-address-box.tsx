@@ -40,7 +40,6 @@ export function WebAddressBox({ isLive, notLiveHint, testId, url }: WebAddressBo
         <Text
           asChild
           size="base"
-          tone="accent"
           variant="strong"
           weight="bold"
         >

@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { AccentMark } from "./accent-mark";
 import { cn } from "./class-names";
 
 type IconAvatarProps = {
@@ -30,7 +31,7 @@ const sizeClassNames = {
 };
 
 const toneClassNames = {
-  default: "bg-primary/10 text-accent",
+  default: "bg-primary/10",
   inverse: "bg-primary text-primary-foreground",
   muted: "bg-background text-muted-foreground",
 };
@@ -63,7 +64,7 @@ export function IconAvatar({
         selected ? "border-primary" : "border-transparent",
       )}
     >
-      {children}
+      {theme === undefined && tone === "default" ? <AccentMark>{children}</AccentMark> : children}
     </span>
   );
 }

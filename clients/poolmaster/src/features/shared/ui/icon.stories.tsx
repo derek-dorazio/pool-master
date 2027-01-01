@@ -21,6 +21,7 @@ const meta = {
         notWhen: [
           { when: "it is an icon in its rounded square, such as a league's", use: { IconAvatar } },
           { when: "it marks a choice", use: { ChoiceMark } },
+          { when: "it would be the only way a fact is said, above all in the yellow `accent` tone", use: { Text } },
           { when: "it is a trophy", use: { TrophyMark } },
         ],
       },

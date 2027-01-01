@@ -801,12 +801,16 @@ Everything else has one home, and it is never a second copy:
 - Inline styles are reserved for genuinely dynamic values that cannot be
   represented by class names or CSS variables, such as measured positions,
   animation transforms, and third-party widget geometry.
-- **Gold is a fill, an edge, and words on navy** (#4585). The gold fill (`bg-primary`,
-  `border-primary`) is not among the theme's text colours, so `text-primary` is no class. An accent
-  that is not pressed (a numeral, a tagline, an icon) takes the `accent` tone, whose shade the
-  theme sets for the surface: a dark gold on a page or a card, the full gold on navy. Words to
-  press take the text colour and an underline. A piece that paints its own navy ground says so
-  with `data-surface="inverse"`.
+- **Words are gold only on navy** (#4585). On a page or a card, in light and dark mode, words take
+  the text colour, and words that are a link are underlined where nothing else says so. The gold fill (`bg-primary`,
+  `border-primary`) is not among the theme's text colours, so `text-primary` is no class; the
+  `accent` tone of `Text` and `Heading` is gold on navy and the text colour elsewhere. A piece
+  that paints its own navy ground says so with `data-surface="inverse"`.
+- **The full yellow on a light surface is for a drawn mark, never words** (#4585): an icon
+  (`Icon`'s `accent` tone) or a numeral (`AccentMark`, inside the shared layer), always beside
+  words that say the same. It is too pale for the 4.5:1 rule, so it is never the only way a fact is
+  said. The one exception is a standings count that opens what it counts, yellow by the owner's
+  choice, with its button saying the count to a screen reader.
 - New reusable theme tokens belong in the theme/shared UI layer before feature
   code consumes them.
 - The `poolmaster/no-raw-theme-colors` ESLint rule guards raw Tailwind colour-scale
