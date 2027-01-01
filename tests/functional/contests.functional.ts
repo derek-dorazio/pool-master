@@ -1143,7 +1143,7 @@ describe('SDK Functional: Contests and Entries', () => {
   // contract: pre-event-start entries[].participants is omitted for non-owning entries, and the
   // requester's own entries still bundle participants. Post-event-start
   // every entry includes participants[].
-  it('listContestEntries answers each listed entry\'s id, name and team alone, before picks are revealed and after, with no picks on any row', async () => {
+  it('listContestEntries answers each listed entry\'s id, name and team, before picks are revealed and after, and no pick on any row of a contest without one pick a slot', async () => {
     const { commissioner, league } = await buildLeagueWithCommissioner({
       displayName: 'List Visibility Commissioner',
       leagueName: 'List Visibility Functional League',
@@ -1232,7 +1232,8 @@ describe('SDK Functional: Contests and Entries', () => {
     });
     const preEntries = preEventListResponse.data.entries;
     expect(preEntries.map((entry) => entry.id).sort()).toEqual([memberEntryId, commissionerEntryId].sort());
-    expect(rowKeys(preEntries)).toEqual([['id', 'name', 'squad'], ['id', 'name', 'squad']]);
+    expect(rowKeys(preEntries)).toEqual([['currentPick', 'id', 'name', 'squad'], ['currentPick', 'id', 'name', 'squad']]);
+    expect(preEntries.map((entry) => entry.currentPick)).toEqual([null, null]);
 
     // Start the event and move the contest past OPEN, as going live does: picks are revealed,
     // and the list still answers rows alone.
@@ -1245,6 +1246,7 @@ describe('SDK Functional: Contests and Entries', () => {
       client: member.client,
       path: { contestId },
     });
-    expect(rowKeys(postEventListResponse.data.entries)).toEqual([['id', 'name', 'squad'], ['id', 'name', 'squad']]);
+    expect(rowKeys(postEventListResponse.data.entries)).toEqual([['currentPick', 'id', 'name', 'squad'], ['currentPick', 'id', 'name', 'squad']]);
+    expect(postEventListResponse.data.entries.map((entry) => entry.currentPick)).toEqual([null, null]);
   });
 });

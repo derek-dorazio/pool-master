@@ -11,6 +11,7 @@ import {
   ContestStatus,
   ContestType,
   entrySlotScope,
+  isOutBeforeSlot,
   isPredictionContestType,
   isSportEventStatusFinished,
   picksSlotBySlot,
@@ -28,7 +29,7 @@ import { contestPickedGames, getPredictionEngine } from '../selections/predictio
 import type { PredictionEngine } from '../selections/prediction-engines/prediction-engine';
 import { contestCutoff, lockedOnlyPick, PickWindow, slotPicksRefusal, slotPickWindow, slotWindowNeedsMatchups, type EventTiming, type SlotPicksEntry } from './entry-window';
 import { slotsTakingPicks, type SlotsTakingPicksDeps } from './slots-taking-picks';
-import { loadSurvivorRecordsByContests, outAheadOf, survivorRunOf, survivorWeekStarted, type SurvivorRecordsReadDeps } from './survivor-standings';
+import { loadSurvivorRecordsByContests, survivorRunOf, survivorWeekStarted, type SurvivorRecordsReadDeps } from './survivor-standings';
 
 export interface OpenPickSlotsDeps extends SlotsTakingPicksDeps {
   configurations: Pick<ContestConfigurationRepository, 'findRulesByContests' | 'findTiebreakersByContests'>;
@@ -162,13 +163,13 @@ async function survivorStandings(
     const records = recordsOf.get(contest.id);
     if (ofContest?.contestType !== ContestType.SURVIVOR || records === undefined) throw new Error(`Survivor contest ${contest.id} has no survivor rules.`);
     return entries.map((entry) => {
-      const isOutAheadOf = outAheadOf(contest, records, survivorRunOf(entry, records, survivorLivesOf(ofContest)));
+      const { eliminatedInSlotId } = survivorRunOf(entry, records, survivorLivesOf(ofContest));
       const locked = new Set(slots.filter(({ slot, window, coverage }) => {
         const pick = records.picksByEntry.get(entry.id)?.get(slot.contestSeasonSlotId);
         const games = contestPickedGames(engine.contestType, records.weeks.find((week) => week.contestSeasonSlotId === slot.contestSeasonSlotId)?.games ?? [], coverage);
         return lockedOnlyPick(contest, window, games, pick === undefined || pick.void !== null ? [] : [pick], now) !== null;
       }).map(({ slot }) => slot.contestSeasonSlotId));
-      return [entry.id, (contestSeasonSlotId: string) => ({ out: isOutAheadOf(contestSeasonSlotId), onlyPickLocked: locked.has(contestSeasonSlotId) })] as const;
+      return [entry.id, (contestSeasonSlotId: string) => ({ out: isOutBeforeSlot(contest, eliminatedInSlotId, contestSeasonSlotId), onlyPickLocked: locked.has(contestSeasonSlotId) })] as const;
     });
   }));
   return (entryId, contestSeasonSlotId) => standings.get(entryId)?.(contestSeasonSlotId) ?? STILL_IN;

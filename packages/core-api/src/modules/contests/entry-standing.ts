@@ -31,10 +31,12 @@ import {
   contestSetChoice,
   entryOnlySlotOf,
   firstCoveredSlotOfEvent,
+  hasMissedCoveredSlot,
   hasSubmittedSlot,
   isActiveSquadMembership,
   lineupSpent,
   scoreRankOf,
+  settledSideOutcome,
   type ContestCoveredSlot,
   type ContestWithDraw,
   type SportEvent,
@@ -176,9 +178,12 @@ export class ContestEntryStandingService {
     const opened: OpenedRow = { contest, entry, slot, completed: contest.status === ContestStatus.COMPLETED && countedForContest(contest) };
     const { row, shown, settled } = await this.open(kind, opened, viewerUserId);
     // A settled slot's results are saved and no longer move, so nothing asks for them again.
-    const times = boardCheckTimesOf(settled ? ContestStatus.COMPLETED : contest.status, this.deps.now());
+    const now = this.deps.now();
+    const times = boardCheckTimesOf(settled ? ContestStatus.COMPLETED : contest.status, now);
+    const eliminatedInSlotId = row.standing.kind === LeaderboardKind.SURVIVOR ? row.standing.eliminatedInSlotId : null;
+    const slotMissed = hasMissedCoveredSlot(contest, entry, slot, eliminatedInSlotId, now);
     this.deps.logger.info({ contestId, entryId, contestSeasonSlotId, kind, completed: opened.completed }, 'contest entry standing completed');
-    return toContestEntryStandingDetail(entry, contestSeasonSlotId, row, shown, times);
+    return toContestEntryStandingDetail(entry, contestSeasonSlotId, row, { ...shown, slotMissed }, times);
   }
 
   private async open(kind: LeaderboardKind, opened: OpenedRow, viewerUserId: string): Promise<{ row: EntryStandingRow; shown: EntrySlotDetail; settled: boolean }> {
@@ -435,7 +440,11 @@ export class ContestEntryStandingService {
     ]);
     const outcome = slot.gamesSettled ? savedOutcome : liveWeek?.outcome ?? null;
     const picked = (await this.weekPicks(contest, entry, slot, own)).at(0);
-    return shownOf(outcome, picked === undefined ? null : toSurvivorStandingPick(picked.game, picked.scheduledDate, picked.pick.sportEventParticipantId));
+    if (picked === undefined) return shownOf(outcome, null);
+    const { pick, scheduledDate } = picked;
+    const isPicked = (side: PickEmBoardGameRow['sides'][number]) => side.team?.sportEventParticipantId === pick.sportEventParticipantId;
+    const game: PickEmBoardGameRow = { ...picked.game, sides: picked.game.sides.map((side) => (isPicked(side) ? { ...side, outcome: settledSideOutcome(pick.outcome, side.outcome) } : side)) };
+    return shownOf(outcome, toSurvivorStandingPick(game, scheduledDate, pick.sportEventParticipantId));
   }
 
   /** A completed season's saved place, and how many weeks the entry survived. */
