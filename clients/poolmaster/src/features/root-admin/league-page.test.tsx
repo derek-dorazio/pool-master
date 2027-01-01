@@ -412,9 +412,9 @@ describe('League page', () => {
     expect(within(status).getByText('OK')).toBeInTheDocument();
     const facts = await screen.findByTestId('root-admin-league-facts');
     expect(within(facts).getByText('BALLDONTLIE')).toBeInTheDocument();
-    expect(tabLabels()).toEqual(['Events', 'Participants', 'Activity', 'Contest templates', 'Structure']);
-    // The league's bare address opens its Events tab.
+    // The league's bare address opens its Events tab, and the league's views are drawn once it has.
     await waitFor(() => expect(screen.getByTestId('root-admin-league-tab-events')).toHaveAttribute('aria-current', 'page'));
+    expect(tabLabels()).toEqual(['Events', 'Participants', 'Activity', 'Contest templates', 'Structure']);
   });
 
   it('opens the league\'s settings from the header\'s gear, and a failed sync\'s run from its issue chip, each in a dialog over the page', async () => {

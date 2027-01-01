@@ -2,7 +2,7 @@
  * AuthService — business logic for authentication and token management.
  *
  * Handles user registration, login, JWT issuance/refresh, and logout.
- * Passwords are hashed with bcrypt. Refresh tokens are persisted in Postgres.
+ * Passwords are hashed with bcrypt (`password-hash.ts`). Refresh tokens are persisted in Postgres.
  *
  * #202 step 3.4 — user reads and the registration write go through `UserRepository`. This
  * file previously held the FOURTH hand-rolled User shape (`UserProfile`), the fourth copy of
@@ -15,14 +15,14 @@
  */
 
 import type { Clock } from '../../core/clock';
-import bcrypt from 'bcryptjs';
 import { sign, type JwtPayload } from 'jsonwebtoken';
 import { randomUUID } from 'node:crypto';
 import type { FastifyBaseLogger } from 'fastify';
 import type { RefreshTokenRepository, UserCredentials, UserCredentialsRepository, UserRepository } from '@poolmaster/shared/db';
 import { AuthProvider, isKnownLocale, isKnownTimeZone, isSuspendedAccount, type UserStatus, type User } from '@poolmaster/shared/domain';
-import { FIRST_ROOT_ADMIN_ENV, readJwtSecret, type FirstRootAdmin } from '../../core/config';
+import { FIRST_ROOT_ADMIN_ENV, type Credential, type FirstRootAdmin } from '../../core/config';
 import { keepWhateverTheOutcome } from '../../core/unit-of-work';
+import { hashPassword, isPasswordOf } from './password-hash';
 import { hashRefreshToken } from './refresh-token-hash';
 import { takenKeyOf, UniqueKey } from '../../core/unique-key-taken';
 import type { ApiErrorCode } from '@poolmaster/contract';
@@ -48,7 +48,6 @@ export interface TokenPair {
 // Constants
 // ---------------------------------------------------------------------------
 
-const BCRYPT_ROUNDS = 12;
 const ACCESS_TOKEN_EXPIRY = 15 * 60; // 15 minutes in seconds
 const REFRESH_TOKEN_EXPIRY_DAYS = 7;
 /**
@@ -81,18 +80,15 @@ export class AuthError extends Error {
 
 /** Owns sign-up, sign-in, token issue and refresh, and sign-out; no other code issues a token. */
 export class AuthService {
-  private readonly jwtSecret: string;
-
   constructor(
     private readonly users: Pick<UserRepository, 'findById' | 'findActiveRootAdmins' | 'findByIdentifier' | 'create' | 'recordSignIn' | 'lockForSessionChange'>,
     private readonly refreshTokens: Pick<RefreshTokenRepository, 'findByTokenHash' | 'issue' | 'rotate' | 'revokeByTokenHash' | 'revokeSession'>,
     private readonly userCredentials: Pick<UserCredentialsRepository, 'findByUserId'>,
     private readonly now: Clock,
+    /** Signs every access token this service issues. */
+    private readonly jwtSecret: Credential,
     private readonly logger?: FastifyBaseLogger,
-  ) {
-    // pool-master-rop.76.1 — single bootstrap source, throws if unset.
-    this.jwtSecret = readJwtSecret();
-  }
+  ) {}
 
   /**
    * Registers a new user with username/email/password and returns a token pair. The time zone
@@ -125,7 +121,7 @@ export class AuthService {
 
     await this.assertIdentifierAvailability(normalizedUsername, normalizedEmail);
 
-    const passwordHash = await bcrypt.hash(password, BCRYPT_ROUNDS);
+    const passwordHash = await hashPassword(password);
 
     const user = await this.users.create({
       email: normalizedEmail,
@@ -184,7 +180,7 @@ export class AuthService {
       if ((await this.users.findActiveRootAdmins()).length > 0) return false;
       throw new Error(`No root admin exists, and the first root admin's ${held} belongs to another account, which is never changed: set another.`);
     }
-    const passwordHash = await bcrypt.hash(firstRootAdmin.password, BCRYPT_ROUNDS);
+    const passwordHash = await hashPassword(firstRootAdmin.password);
     const user = await this.users.create({
       email,
       username,
@@ -232,7 +228,7 @@ export class AuthService {
     // An inactive account signs in, because reactivating or deleting it needs a session
     // (DOMAIN-OPERATIONS A9). A suspended one is refused, but only after the password check
     // (`startSession`): refusing before it would tell a stranger the account exists.
-    const valid = await bcrypt.compare(password, credentials.passwordHash);
+    const valid = await isPasswordOf(password, credentials.passwordHash);
     if (!valid) {
       this.logger?.warn({
         action: 'authService.login.invalidCredentials',
@@ -430,7 +426,7 @@ export class AuthService {
 
     const accessToken = sign(
       { sub: userId, email, isRootAdmin, sid: sessionId, iat: now, exp: now + ACCESS_TOKEN_EXPIRY } satisfies JwtPayload,
-      this.jwtSecret,
+      this.jwtSecret.reveal(),
     );
 
     const refreshTokenValue = randomUUID();

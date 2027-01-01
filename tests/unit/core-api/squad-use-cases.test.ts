@@ -8,6 +8,7 @@ import {
   type League,
   type Squad,
   type User,
+  SquadChangeRefusal,
   SquadStatus,
 } from '@poolmaster/shared/domain';
 import { SquadNameTakenError, SquadNotFoundError, SquadOperationError } from '../../../packages/core-api/src/modules/squads/errors';
@@ -113,7 +114,7 @@ describe('Team use cases', () => {
       expect(listed.members.map((member) => member.user.id)).toEqual([owner.id]);
     });
 
-    it('reads one team for a league member, counting only its active owners', async () => {
+    it('reads one team for a league member, listing and counting only its active owners, not one who left', async () => {
       const { world, league, owner, ownerSquad, commissioner, service } = leagueWithTwoTeams();
       const former = world.addUser({ firstName: 'Fran', lastName: 'Former' });
       world.addMember({ league, user: former, squadId: ownerSquad.id });
@@ -124,7 +125,27 @@ describe('Team use cases', () => {
 
       expect(squad.name).toBe(ownerSquad.name);
       expect(squad.memberCount).toBe(1);
-      expect(squad.members.map((member) => member.user.id).sort()).toEqual([former.id, owner.id].sort());
+      expect(squad.members.map((member) => member.user.id)).toEqual([owner.id]);
+    });
+
+    it('says why a team takes no changes exactly when an edit of it is refused: null while it is active, SQUAD_INACTIVE once it is not', async () => {
+      const { world, league, commissioner, ownerSquad, service } = leagueWithTwoTeams();
+      const admin = rootAdminActor(world.addUser({ isRootAdmin: true }).id);
+      const refusalNow = async () => {
+        const one = await service.getSquad(league.id, ownerSquad.id, commissioner.id);
+        const listed = expectDefined((await service.listSquads(league.id, commissioner.id)).find((squad) => squad.id === ownerSquad.id));
+        expect(listed.changeRefusal).toBe(one.changeRefusal);
+        return one.changeRefusal;
+      };
+
+      expect(await refusalNow()).toBeNull();
+      await expect(service.updateSquad(league.id, ownerSquad.id, admin, { name: 'Still Playing' })).resolves.toMatchObject({ name: 'Still Playing', changeRefusal: null });
+
+      world.tables.squads.patch(ownerSquad.id, { status: SquadStatus.INACTIVE });
+
+      const refusal = expectDefined(await refusalNow());
+      expect(refusal).toBe(SquadChangeRefusal.SQUAD_INACTIVE);
+      await expect(rejectionCode(service.updateSquad(league.id, ownerSquad.id, admin, { name: 'Gone' }))).resolves.toBe(refusal);
     });
 
     it('reports a team from another league as not found rather than reading it through this league', async () => {
@@ -261,6 +282,15 @@ describe('Team use cases', () => {
       const admin = world.addUser({ isRootAdmin: true });
 
       await expect(rejectionCode(service.updateSquad(league.id, foreignSquad.id, rootAdminActor(admin.id), { name: 'X' }))).resolves.toBe('SQUAD_NOT_FOUND');
+    });
+
+    it('refuses to rename or re-icon a team that is inactive, for a root admin too, and keeps its name', async () => {
+      const { world, league, ownerSquad, service } = leagueWithTwoTeams();
+      const admin = world.addUser({ isRootAdmin: true });
+      world.tables.squads.patch(ownerSquad.id, { status: SquadStatus.INACTIVE });
+
+      await expect(rejectionCode(service.updateSquad(league.id, ownerSquad.id, rootAdminActor(admin.id), { name: 'Back From The Dead' }))).resolves.toBe('SQUAD_INACTIVE');
+      expect(world.tables.squads.get(ownerSquad.id)?.name).toBe(ownerSquad.name);
     });
   });
 

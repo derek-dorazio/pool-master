@@ -27,6 +27,7 @@ import {
   ContestType,
   Sport,
   SurvivorWeekOutcome,
+  GameSidePickRefusal,
 } from '@poolmaster/shared/domain';
 import {
   GamePicksResponseSchema,
@@ -263,7 +264,7 @@ describe('SDK Functional: a survivor season (#719)', () => {
     })).data);
     expect(aliceWeek1).toMatchObject({
       contestType: ContestType.SURVIVOR, mode: null, pickedCount: 1, tiebreakerMatchId: null, submitRefusal: null,
-      survivor: { eliminatedInSlotId: null, usedTeams: [] },
+      survivor: { eliminatedInSlotId: null },
     });
     expect(aliceWeek1.games.flatMap((game) => (game.pick ? [game.sportEventRoundMatchId] : []))).toEqual([week1.gameId(1)]);
     for (const [client, entryId, pick] of [
@@ -307,8 +308,9 @@ describe('SDK Functional: a survivor season (#719)', () => {
 
     // --- Week 2: Duke is used up for Alice, and Bob is out -----------------------------------------
     const aliceWeek2 = expectMatchesSchema(GamePicksResponseSchema, (await getGamePicks({ client: alice.client, path: path(week2, entries.alice) })).data);
-    expect(aliceWeek2.survivor?.usedTeams).toEqual([{ participantId: duke.participantId, contestSeasonSlotId: aliceWeek1.contestSeasonSlotId }]);
-    expect(aliceWeek2.survivor?.slotWeeks.find((week) => week.contestSeasonSlotId === aliceWeek1.contestSeasonSlotId)?.name).toBeDefined();
+    const week1Name = expectDefined(aliceWeek2.survivor?.slotWeeks.find((week) => week.contestSeasonSlotId === aliceWeek1.contestSeasonSlotId)).name;
+    expect(aliceWeek2.games.flatMap((game) => game.sides.flatMap((side) => (side.usedInSlot ? [[side.predictedTeam?.participantId, side.pickRefusal, side.usedInSlot]] : []))))
+      .toEqual([[duke.participantId, GameSidePickRefusal.TEAM_USED, { contestSeasonSlotId: aliceWeek1.contestSeasonSlotId, name: week1Name }]]);
     expectFunctionalError(
       await saveGamePicks({ throwOnError: false, client: alice.client, path: path(week2, entries.alice), body: { picks: [week2.pick(1, 'home')] } }),
       { status: 409, code: 'PREDICTION_TEAM_ALREADY_USED' },

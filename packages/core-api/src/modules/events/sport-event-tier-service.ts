@@ -81,12 +81,12 @@ import {
   isInField,
   itemAt,
   hasSlotLeftToStart,
-  SportEventStatus,
   AdminOverrideCloseReason,
   AdminOverrideFact,
   FactCalculation,
   type AdminFactSource,
   type ContestType,
+  isEventReleased,
 } from '@poolmaster/shared/domain';
 import { notInFieldError, SportEventError } from './errors';
 import { decideAdminEntry, type AdminEntryDecision, type AdminOverrideEntries } from '../admin-overrides/admin-entry';
@@ -356,11 +356,11 @@ export class SportEventTierService {
 
   /**
    * Each event's salary cap (#2050) in the set a contest picks from: the pricing of the slot
-   * `choice` names, the one place a budget contest's cap is read, for its rules sentence, its
-   * settings and its coverage check. It is never copied into a contest's rules, so a cap set again
+   * `choice` names, where a made budget contest's cap is read, for its rules sentence and its
+   * settings. It is never copied into a contest's rules, so a cap set again
    * before the set locks is the one every reader sees. An event whose slot is not priced, or that
    * covers none, is left out. A fixed number of reads however many events.
-   * Don't use for: a room or a pick change, whose set already carries its cap (`roomPickSet`, `getPickSheet`).
+   * Don't use for: contests that choose differently (`salaryCapOfEach`), or a room or a pick change, whose set already carries its cap (`roomPickSet`, `getPickSheet`).
    */
   async salaryCaps(sportEventIds: readonly string[], choice: ContestSetChoice | null): Promise<Map<string, number>> {
     const slots = await this.tierSetSlots(sportEventIds, choice);
@@ -368,6 +368,18 @@ export class SportEventTierService {
       const salaryCap = setSalaryCap(slot);
       return salaryCap === null ? [] : [[sportEventId, salaryCap]];
     }));
+  }
+
+  /**
+   * The salary cap of the set each contest asked about picks from (`setSalaryCap`), in the order
+   * asked, null where it is not priced: what a budget contest's rules are checked against. The
+   * slots' read alone (`EventSetSlotReader.findSetSlotOfEach`), however many asks and however
+   * differently they choose (#4416).
+   * Don't use for: one choice made on several events (`salaryCaps`).
+   */
+  async salaryCapOfEach(asks: readonly ContestSetAsk[]): Promise<Array<number | null>> {
+    const slots = asks.length === 0 ? [] : await this.deps.setSlots.findSetSlotOfEach(asks);
+    return slots.map(setSalaryCap);
   }
 
   /** The one event's slot whose set a contest picks from (`tierSetSlots`), or undefined when it covers none. */
@@ -436,13 +448,9 @@ export class SportEventTierService {
    */
   async contestSets<Ask extends ContestSetAsk>(asks: readonly Ask[]): Promise<Array<ContestSet & { ask: Ask }>> {
     if (asks.length === 0) return [];
-    const slots = await this.deps.setSlots.findSetSlotOfEach(asks);
-    const chosen = asks.map((ask, index) => ({ ask, setKind: ask.setKind, slot: slots.at(index) }));
-    const setKinds = [...new Set(asks.map(({ setKind }) => setKind))];
-    const slotIdsOf = (kind: TierSetKind) => [...new Set(chosen.flatMap(({ setKind, slot }) => (slot === undefined || setKind !== kind ? [] : [slot.id])))];
-    const sets = setKinds.map((setKind) => ({ setKind, slotIds: slotIdsOf(setKind) }));
+    const { chosen, sets } = await this.setsPickedFrom(asks);
     const slotIds = [...new Set(sets.flatMap((set) => set.slotIds))];
-    const sizes = await this.tierSizesOfSets(sets, slotIds.length === 0 ? new Map() : await this.deps.sportEvents.countTiers(slotIds, setKinds));
+    const sizes = await this.tierSizesOfSets(sets, slotIds.length === 0 ? new Map() : await this.deps.sportEvents.countTiers(slotIds, sets.map(({ setKind }) => setKind)));
     return chosen.map(({ ask, setKind, slot }) => ({
       ask,
       tierSizes: slot === undefined ? [] : sizes.get(setKind)?.get(slot.id) ?? [],
@@ -450,25 +458,23 @@ export class SportEventTierService {
     }));
   }
 
-  /**
-   * How many of the field each tier of these slots' sets holds, by slot (#2107), largest first:
-   * what the picks per tier allowed (`tieredRosterChoices`) and the tier count need. One grouped
-   * count of who is placed in the tiers, and one read of the tiers unless the caller has counted
-   * them (`tierCounts`), however many slots; the tiers read is the one a contest's reply makes too,
-   * remembered for the request. A slot with no tiers has an empty list; an empty tier counts 0.
-   */
-  async tierSizesOfSlots(slots: ReadonlyArray<Pick<SportEventTierSlot, 'id'>>, setKind: TierSetKind, tierCounts?: ReadonlyMap<string, number>): Promise<Map<string, number[]>> {
-    const slotIds = slots.map((slot) => slot.id);
-    const counted: ReadonlyMap<string, number> = tierCounts ?? await this.deps.tiers.findBySlots(slotIds, setKind)
-      .then((tiers) => new Map(slotIds.map((slotId) => [slotId, tiers.filter((tier) => tier.sportEventSlotId === slotId).length])));
-    const sizes = await this.tierSizesOfSets([{ setKind, slotIds }], new Map([[setKind, counted]]));
-    return sizes.get(setKind) ?? new Map();
+  /** The slot whose set each contest asked about picks from, and those slots by set kind, each once. */
+  private async setsPickedFrom<Ask extends ContestSetAsk>(asks: readonly Ask[]) {
+    const slots = await this.deps.setSlots.findSetSlotOfEach(asks);
+    const chosen = asks.map((ask, index) => ({ ask, setKind: ask.setKind, slot: slots.at(index) }));
+    const sets = [...new Set(asks.map(({ setKind }) => setKind))].map((kind) => ({
+      setKind: kind,
+      slotIds: [...new Set(chosen.flatMap(({ setKind, slot }) => (slot === undefined || setKind !== kind ? [] : [slot.id])))],
+    }));
+    return { chosen, sets };
   }
 
   /**
-   * `tierSizesOfSlots` for sets of several kinds at once (#2054), with their tiers already counted
-   * (`tierCounts`, by set kind then slot): one grouped count of who is placed, however many slots
-   * and kinds. By set kind, then slot id.
+   * How many of the field each tier of these slots' sets holds (#2107, #2054), largest first: what
+   * the picks per tier allowed (`tieredRosterChoices`) and the tier count need. The caller has
+   * counted the tiers (`tierCounts`, by set kind then slot), so it is one grouped count of who is
+   * placed, however many slots and kinds. By set kind, then slot id. A slot with no tiers has an
+   * empty list; an empty tier counts 0.
    */
   async tierSizesOfSets(
     sets: ReadonlyArray<{ setKind: TierSetKind; slotIds: readonly string[] }>,
@@ -494,11 +500,27 @@ export class SportEventTierService {
     }));
   }
 
-  /** Each event's tier sizes (`tierSizesOfSlots`) in the set `choice` names; an event covering no slot is left out. */
-  async tierSizes(sportEventIds: readonly string[], choice: ContestSetChoice): Promise<Map<string, number[]>> {
-    const slots = await this.tierSetSlots(sportEventIds, choice);
-    const sizes = await this.tierSizesOfSlots([...slots.values()], choice.setKind);
-    return new Map([...slots].map(([sportEventId, slot]) => [sportEventId, sizes.get(slot.id) ?? []]));
+  /**
+   * The tier sizes of the set each contest asked about picks from, largest first, in the order asked:
+   * what its picks per tier are checked against. None where the event has no such set. The slots'
+   * read, the tiers of each kind of set asked about (the read a contest's reply makes too,
+   * remembered for the request) and one count of who is placed, however many asks and however
+   * differently they choose their slots (#4416).
+   * Don't use for: setups whose tiers the reply does not read, or whether a set is priced (`contestSets`).
+   */
+  async tierSizes(asks: readonly ContestSetAsk[]): Promise<number[][]> {
+    if (asks.length === 0) return [];
+    const { chosen, sets } = await this.setsPickedFrom(asks);
+    const tierCounts = new Map(await Promise.all([this.tierCountsOf(TierSetKind.FIELD, sets), this.tierCountsOf(TierSetKind.PLAYER, sets)]));
+    const sizes = await this.tierSizesOfSets(sets, tierCounts);
+    return chosen.map(({ setKind, slot }) => (slot === undefined ? [] : sizes.get(setKind)?.get(slot.id) ?? []));
+  }
+
+  /** How many tiers each of the slots' sets of the kind holds, from the tiers a contest's reply reads too; no read when none is asked about. */
+  private async tierCountsOf(kind: TierSetKind, sets: ReadonlyArray<{ setKind: TierSetKind; slotIds: readonly string[] }>): Promise<[TierSetKind, ReadonlyMap<string, number>]> {
+    const slotIds = sets.find(({ setKind }) => setKind === kind)?.slotIds ?? [];
+    const tiers = slotIds.length === 0 ? [] : await this.deps.tiers.findBySlots(slotIds, kind);
+    return [kind, new Map(slotIds.map((slotId) => [slotId, tiers.filter((tier) => tier.sportEventSlotId === slotId).length]))];
   }
 
   /**
@@ -1023,7 +1045,7 @@ export class SportEventTierService {
     const event = await this.deps.sportEvents.findRowById(sportEventId);
     if (!event) return { outcome: 'SKIPPED', reason: 'NO_EVENT' };
     const now = this.deps.now();
-    if (event.status === SportEventStatus.DRAFT) {
+    if (!isEventReleased(event)) {
       const timing = await this.deps.sportEvents.findSlotStartTiming(event.id);
       if (timing !== null && !hasSlotLeftToStart(timing.slots, { ...event, kindSyncProviders: timing.kindSyncProviders }, timing.timeZone, now)) return { outcome: 'SKIPPED', reason: 'NOTHING_LEFT_TO_START' };
     }

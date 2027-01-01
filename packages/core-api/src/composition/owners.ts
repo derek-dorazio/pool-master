@@ -125,6 +125,7 @@ import { PrismaContestEntryReminderSendRepository } from '../adapters/prisma-con
 import { PrismaContestEntryRepository, PrismaStandingsEmailPositionRepository, type ContestEntryRepositoryDeps } from '../adapters/prisma-contest-entry-repository';
 import { PrismaContestEntrySlotStandingRepository, PrismaContestEntryStandingRepository } from '../adapters/prisma-contest-entry-standing-repository';
 import { PrismaContestExpansionRepository } from '../adapters/prisma-contest-expansion-repository';
+import { contestTypeDefinitions } from './definitions';
 import { PrismaContestFinishRepository } from '../adapters/prisma-contest-finish-repository';
 import { PrismaContestResettleRepository } from '../adapters/prisma-contest-resettle-repository';
 import { PrismaContestYearReader } from '../adapters/prisma-contest-year-reader';
@@ -201,6 +202,7 @@ import { PrismaPickedPlayReader } from '../adapters/prisma-picked-play-reader';
 import { PrismaWeekPollReader } from '../adapters/prisma-week-poll-reader';
 import { PrismaWeekPollWriter } from '../adapters/prisma-week-poll-writer';
 import { RowLocks } from '../adapters/row-locks';
+import type { SystemTuning } from '../core/config';
 import type { LeagueMembershipCache } from '../core/league-membership-cache';
 import type { Prisma } from '@prisma/client';
 import type { OwnedClient, RepositoryClient } from '../core/repository-client';
@@ -313,8 +315,8 @@ function buildEmailOwner(client: ClientFor<'email'>, claims: DueRowClaims) {
  * The job queue owner: the queued jobs the runner claims. Another owner's writer is handed
  * `enqueueAll` alone, which queues a job in the unit of work of the change that caused it.
  */
-function buildJobQueueOwner(client: ClientFor<'jobQueue'>, claims: DueRowClaims) {
-  const backgroundJobs: BackgroundJobRepository = new PrismaBackgroundJobRepository(client, claims);
+function buildJobQueueOwner(client: ClientFor<'jobQueue'>, claims: DueRowClaims, tuning: SystemTuning) {
+  const backgroundJobs: BackgroundJobRepository = new PrismaBackgroundJobRepository(client, claims, { errorMaxChars: tuning.jobs.errorMaxChars });
   return { backgroundJobs };
 }
 
@@ -517,9 +519,9 @@ export interface ContestsOwnerDeps {
 function buildContestsOwner({ contest: client, template, configurationRow }: ContestsClients, { locks, jobQueue, expansions, seasons }: ContestsOwnerDeps) {
   // A contest's writer of rules and scoring rows and a template's are never handed to the same adapter (#4044).
   const configurationRows = new ContestConfigurationRows(configurationRow);
-  const contestSetups: ContestSetupRepository = new PrismaContestSetupRepository(template, new TemplateConfigurationRows(configurationRow));
+  const contestSetups: ContestSetupRepository = new PrismaContestSetupRepository(template, new TemplateConfigurationRows(configurationRow), contestTypeDefinitions);
   const contestConfigurations: ContestConfigurationRepository = new PrismaContestConfigurationRepository(client, configurationRows);
-  const contests: ContestRepository = new PrismaContestRepository(client, { configurationRows, locks, jobQueue, seasons });
+  const contests: ContestRepository = new PrismaContestRepository(client, { configurationRows, locks, jobQueue, seasons, typeDefinitions: contestTypeDefinitions });
   const finalContests: FinalContestReader = new PrismaFinalContestReader(client);
   const contestYears: ContestYearReader = new PrismaContestYearReader(client);
   const cupContestRows: CupContestReader = new PrismaCupContestReader(client);
@@ -538,7 +540,7 @@ function buildContestsOwner({ contest: client, template, configurationRow }: Con
   const contestEntryPicks: ContestEntryPickRepository = new PrismaContestEntryPickRepository(client);
   const contestEntryPickWriter: ContestEntryPickWriter = new PrismaContestEntryPickWriter(client, locks, jobQueue);
   const contestEntryRoundMatchPredictions: ContestEntryRoundMatchPredictionRepository = new PrismaContestEntryRoundMatchPredictionRepository(client, jobQueue);
-  return { contests, contestConfigurations, contestSetups, setTemplates, contestEntries, contestEntryPicks, contestEntryPickWriter, contestEntryRoundMatchPredictions, finalContests, contestYears, cupContestRows, playerPickContests, seatPickVoids, contestDeletes, contestEntryStandings, contestEntrySlotStandings, standingsEmailPositions, contestResettles, squares, sportEventContests, contestEntryReminderSends };
+  return { contests, contestTypeDefinitions, contestConfigurations, contestSetups, setTemplates, contestEntries, contestEntryPicks, contestEntryPickWriter, contestEntryRoundMatchPredictions, finalContests, contestYears, cupContestRows, playerPickContests, seatPickVoids, contestDeletes, contestEntryStandings, contestEntrySlotStandings, standingsEmailPositions, contestResettles, squares, sportEventContests, contestEntryReminderSends };
 }
 
 /** What the sport catalog owner is handed besides its client. */
@@ -579,20 +581,23 @@ function buildSportCatalogOwner(client: ClientFor<'sportCatalog'>, deps: SportCa
 }
 
 /** What the caller hands every owner's builder. */
-export type BuildOwnersDeps = Pick<LeaguesOwnerDeps, 'leagueMembershipCache'>;
+export type BuildOwnersDeps = Pick<LeaguesOwnerDeps, 'leagueMembershipCache'> & {
+  /** The system tuning values, each owner's builder handing its adapters the ones they need. */
+  readonly tuning: SystemTuning;
+};
 
 /**
  * Builds every owner once, in dependency order: an owner is given the already-built owners (or,
  * until they have a builder, their named reads and writes) it asks, so two owners cannot need
  * each other.
  */
-export function buildOwners(fullClient: AppDatabase, { leagueMembershipCache }: BuildOwnersDeps) {
+export function buildOwners(fullClient: AppDatabase, { leagueMembershipCache, tuning }: BuildOwnersDeps) {
   const repositoryClient: RepositoryClient = fullClient;
   // The two that run raw locking statements, which only they may (#3154).
   const locks = new RowLocks(fullClient);
   const claims = new DueRowClaims(fullClient);
   const adminOverrides = buildAdminOverridesOwner(clientFor<'adminOverrides'>(repositoryClient), locks);
-  const jobQueue = buildJobQueueOwner(clientFor<'jobQueue'>(repositoryClient), claims);
+  const jobQueue = buildJobQueueOwner(clientFor<'jobQueue'>(repositoryClient), claims, tuning);
   const participants = buildParticipantsOwner(clientFor<'participants'>(repositoryClient), { locks, jobQueue: jobQueue.backgroundJobs, overrideSyncEffects: adminOverrides.syncEffects });
   const championship = buildChampionshipOwner(clientFor<'championship'>(repositoryClient), { jobQueue: jobQueue.backgroundJobs });
   const cups = buildCupsOwner(clientFor<'cups'>(repositoryClient), locks);

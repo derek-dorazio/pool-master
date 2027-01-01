@@ -21,10 +21,13 @@ are covered by the `sports/` row, not one row each.
 | Concept | Module | Use |
 |---|---|---|
 | Enums and their order (the contract's vocabulary, which the web app imports too) | `packages/contract/enums.ts`, `packages/contract/enum-order.ts` | `compareByEnumOrder`; a status group or any other rule over an enum lives with its owner in this folder, never in the contract |
-| What an event's status says: released, seen by a viewer (a draft is a root admin's alone), started, finished, not over; whether a Season slot has started, or is due to start; when a slot's or an event's play is over by | `sport-event-status.ts` | `isEventReleased`, `isEventVisibleTo`, `isSportEventStatusFinished`, `hasSportEventStarted`, `hasSeasonSlotStarted`, `isSeasonSlotDue`, `seasonSlotDueAt`, `seasonSlotEndsBy`, `hasSeasonSlotEnded`, `sportEventEndsBy`; never a local list of statuses, never a slot's stored `endsAt` or an event's stored `endDate` read as a time |
+| What an event's status says: released, seen by a viewer (a draft is a root admin's alone), started, finished, not over, current (released and not over), standing (released and not called off), and whether a move is its release; whether a Season slot has started, or is due to start; when a slot's or an event's play is over by | `sport-event-status.ts` | `isEventReleased`, `isEventVisibleTo`, `isEventStanding`, `isSportEventRelease`, `CURRENT_SPORT_EVENT_STATUSES`, `isSportEventStatusFinished`, `hasSportEventStarted`, `hasSeasonSlotStarted`, `isSeasonSlotDue`, `seasonSlotDueAt`, `seasonSlotEndsBy`, `hasSeasonSlotEnded`, `sportEventEndsBy`; never a local list of statuses, never a slot's stored `endsAt` or an event's stored `endDate` read as a time |
+| A minute, an hour and a day in milliseconds | `durations.ts` | `MINUTE_MS`, `HOUR_MS`, `DAY_MS`; never declared again, and never a product number beside them: how long a thing lasts is on that thing |
+| How long a text may be when the limit only keeps it storable | `text-lengths.ts` | `CODE_MAX_LENGTH`, `NAME_MAX_LENGTH`, `NOTE_MAX_LENGTH`, read by request schemas; a length that is a rule of its own is on the thing it limits |
 | The day a day-only start or end names, in the sport league's time zone | `lock-time.ts` | `dayOnlyDay`; never the stored 00:00 UTC instant read as a time |
 | Which group of Create contest's event list an event is in: Ready (a setup opens now) or Coming soon (none opens yet, starts within 4 weeks), else not listed | `contest-event-group.ts` | `contestEventGroup`; the 4-week window is its own constant (`COMING_SOON_WITHIN_WEEKS`), which the API sends with the list for its empty message, never a second copy in the web; `isLaterContestEvent` for the next event an empty list names |
 | A Game kickoff's earliest and latest start (a day-only kickoff's whole day) | `game-overdue.ts` | `gameStartSpan`; scores due by `isScheduledGameDueForScores` (`sync-due-work.ts`) |
+| What stops a roster entry's lineup being submitted, which of it is fixed first, and why its picks cannot be submitted now (#4364) | `lineup-issues.ts` | `firstLineupIssue`, `rosterSubmitRefusal`; the issues of a lineup are its selection engine's (`lineupIssues`) |
 | Picking from an in-memory list by position: exactly one, at most one, the item at an index, the two ends by a stated order | `list-picks.ts` | `onlyOne`, `atMostOne`, `soleItem`, `itemAt`, `firstAndLastBy`; never a bare `[0]` or `.at(-1)` (a query that can return one row says so in the query) |
 | Exhaustive switches | `packages/contract/assert-never.ts` | `assertNever` in every `default` |
 | Domain types mirroring the schema | `types.ts`, `sport-catalog-types.ts`, `contest-management-types.ts` | |
@@ -41,7 +44,8 @@ are covered by the `sports/` row, not one row each.
 | Regular-season calendar weeks: Week k's local Monday-to-Monday bounds from the first game | `calendar-weeks.ts` | `calendarWeek`; never a week date stored or computed elsewhere |
 | Matching a provider's games to Season slots | `slot-matching.ts` | `matchProviderSlots`, `placeSlotsByName` |
 | Which provider sessions are played as Rounds | `provider-sessions.ts` | `sessionRounds` |
-| Slot status from its matches, event status from its slots | `slot-status.ts` | `seasonSlotStatusOf`, `sportEventStatusStepsOfSlots` (the statuses an event moves through to follow its slots) |
+| Slot status from its matches, event status from its slots, whether a slot is over or its play has begun | `slot-status.ts` | `isSlotStatusSettled`, `hasSlotPlayBegun`, `seasonSlotStatusOf`, `sportEventStatusStepsOfSlots` (the statuses an event moves through to follow its slots) |
+| Whether a contest counted any of its events, so its result can place anyone | `slot-status.ts` | `countedForContest` (false when every covered slot was called off) |
 | Season competition status from its real slots, Season phase status from its competitions, a competition's champion from its FINAL | `season-competition-status.ts` | `seasonCompetitionStatusOf`, `seasonPhaseStatusOf`, `seasonChampionOf` |
 | Lock times: a slot's or Game's lock from its start and the sports league's lock profile, whether it has passed, and which of two locks stands | `lock-time.ts` | `lockTimeOf`, `isLocked`, `nextLock`, `earliestLock`, `lockStartOf`, `slotToLockNext`; written only by `LockTimeService` |
 | A slot's tiebreaker game | `slot-tiebreaker.ts` | `chooseSlotTiebreakerGame` |
@@ -59,8 +63,9 @@ are covered by the `sports/` row, not one row each.
 | A Match's and Game's status moves (any to any: the feed's value) | `match-status.ts` | `MATCH_STATUS_MOVES`, `MatchStatusMove`, `matchStatusMoveTo`, `matchStatusMoveFrom`; written only by the `match-status.ts` adapter |
 | An account's status moves (any to any) and the status it is created in | `user-status.ts` | `USER_STATUS_MOVES`, `USER_INITIAL_STATUS`, `UserStatusMove`; who may make which move is `userStatusMoveAllowed`; written only by `moveUserStatus` and create in the user repository adapter |
 | A squad's (team's) status moves, and whether a team is active | `squad-status.ts` | `SQUAD_STATUS_MOVES`, `SQUAD_INITIAL_STATUS`, `SquadStatusMove`, `isActiveSquad`; written only in `PrismaSquadRepository`, which takes the team's row lock first (#3024) |
-| A league's status moves, and whether a league is active | `league-status.ts` | `LEAGUE_STATUS_MOVES`, `LEAGUE_INITIAL_STATUS`, `LeagueStatusMove`, `isActiveLeague`; written only in `PrismaLeagueRepository`; the delete reads it behind the league's row lock (#3024) |
-| A league membership's and a squad membership's status moves, and whether each seat is current | `membership-status.ts` | `LEAGUE_MEMBERSHIP_STATUS_MOVES`, `SQUAD_MEMBERSHIP_STATUS_MOVES`, their initial statuses and move types, `isActiveMembership`, `isActiveSquadMembership`; written only in each membership repository adapter |
+| A league's status moves, and whether a league is active, and which changes its status takes | `league-status.ts` | `LEAGUE_STATUS_MOVES`, `LEAGUE_INITIAL_STATUS`, `LeagueStatusMove`, `isActiveLeague`; written only in `PrismaLeagueRepository`; why a league takes no changes is `leagueChangeRefusal` (`isLeagueReadOnly` for a plain yes or no), which its writes and the league-context read both ask (#4382); whether it takes an activation or a permanent delete is `takesActivation` and `takesPermanentDelete`, which those writes refuse by; the delete reads it behind the league's row lock (#3024) |
+| A league membership's and a squad membership's status moves, and whether each seat is current | `membership-status.ts` | `LEAGUE_MEMBERSHIP_STATUS_MOVES`, `SQUAD_MEMBERSHIP_STATUS_MOVES`, their initial statuses and move types, `isActiveMembership`, `isActiveSquadMembership`, whether a seat is an active commissioner's (`isActiveCommissioner`) and whether a team has one (`hasActiveCommissioner`, #4390); written only in each membership repository adapter |
+| Who manages a league, and what the viewer may do to it or to their place in it (#2894, #4382) | `league-viewer.ts` | `managesLeague`, the one rule behind the `COMMISSIONER` route access; `leagueViewerActions` (`canLeave`, `canActivate`, `canDelete`), each by its own write's rule |
 | A league invitation's and a team-owner invitation's stored status moves | `invitation-status.ts` | `LEAGUE_INVITATION_STATUS_MOVES`, `LEAGUE_INVITATION_INITIAL_STATUS`, `SQUAD_OWNER_INVITATION_STATUS_MOVES`; written only in each invitation repository adapter |
 | A championship year's and a cup's status moves and the status each is created in | `championship-year-status.ts` | `CHAMPIONSHIP_YEAR_STATUS_MOVES`, `CHAMPIONSHIP_YEAR_INITIAL_STATUS`, `CUP_STATUS_MOVES`, `CUP_INITIAL_STATUS`; written only in the championship year and cup repository adapters |
 | Whether a championship year takes no change any more (#4017) | `championship-year-status.ts` | `FROZEN_CHAMPIONSHIP_YEAR_STATUSES`: the statuses from `CLOSING` on. Read for an event, a slot or a Season only through `ChampionshipYearRepository.isFrozen` (one place) and `FrozenPlaces` (`packages/core-api/src/modules/championship/frozen-places.ts`, a page of them); a root admin's write asks it through `requireYearOpen` or `AdminOverrideEntries.lockFor`, each feed write step inside its own unit of work |
@@ -82,8 +87,8 @@ are covered by the `sports/` row, not one row each.
 | Where a match is (round and number) | `match-place.ts` | `matchPlaceOf`, `compareMatchPlaces` |
 | A match's sides, winner, scores, home and away | `match-sides.ts` | `winningSide`, `matchScoreOf`, `seriesScoresOf`, `homeAwayOf`; each takes the depth of match it reads (shape, schedule or results, #3964), so a score helper compiles only for `SportEventRoundMatchResults` |
 | A match's completion time and venue from its Games | `match-games.ts` | `matchCompletedAt` |
+| What a match's status says: unplayed, started, decided, still without a result, whether a weekly slot waits for its lock; and voided picks | `match-status.ts` | `isMatchUnplayed`, `isMatchStarted`, `isMatchDecided`, `UNDECIDED_MATCH_STATUSES`, `NO_LOCK_WAIT_MATCH_STATUSES`, `gamePickVoidReasonOf` |
 | The order a match's or a Game's sides are named in, and whether it is at a neutral site | `match-games.ts` | `matchScheduleNaming`, `gameScheduleNaming` |
-| Unplayed match statuses and voided picks | `match-status.ts` | `isMatchUnplayed`, `gamePickVoidReasonOf` |
 | A called-off round (counts for nobody): a field round's FIELD Match, any round by its Matches | `match-status.ts` | `isRoundCalledOff`, `isRoundOfMatchesCalledOff` (#3679) |
 | A Game that is overdue | `game-overdue.ts` | `gameOverdueExpectedEnd` |
 | A start that is missing or late (slot with no start, Game with no kickoff, slot started with no games) | `start-watch.ts` | `slotStartDueAt`, `isNextGameToPlay`, `slotGamesNotPlacedHolds` |
@@ -103,6 +108,7 @@ are covered by the `sports/` row, not one row each.
 | Whether tiered rules fit their tiers (picks per tier, counted scores), and the picks per tier the tiers allow | `tiered-roster.ts` | `tieredRulesProblem`, `tieredRosterChoices` |
 | A contest's tier count and roster size for its rules sentence | `tiered-roster.ts` | `contestTierCounts` |
 | Which contest types pick players | `player-picks.ts` | `picksPlayers`, `PLAYER_PICK_CONTEST_TYPES` |
+| Whether a contest shows its results, can be opened or deleted, and the year whose finished contests list it (#4386) | `contest-status.ts` | `areContestResultsShown`, `CONTEST_RESULTS_SHOWN_IN`, `canOpenContest`, `canDeleteContest`, `contestHistoryYear` |
 | Whether a contest's members choose their picks (a random draw deals them) | `member-picks.ts` | `membersPick` |
 | What makes a team entered in a contest: submitting, holding a box, or joining | `member-picks.ts` | `enteredBy` |
 | Whether an entry was submitted for at least one of its slots | `member-picks.ts` | `hasSubmittedSlot` |
@@ -115,9 +121,9 @@ are covered by the `sports/` row, not one row each.
 | Contest rules per contest type, and their limits | `contest-rules.ts` | `ContestRules`, `survivorLivesOf`, `storedContestRules` (a survivor's defaults, written once on store) |
 | Contest rules in words (app and email alike) | `packages/contract/contest-rules-text.ts` | `formatContestRules`; it words resolved values and holds no default or derivation |
 | Contest scoring settings, score order and ranking | `contest-scoring.ts` | `knockoutRoundPoints`, `isParticipantScoring`, `contestScoringBounds`, `compareScores`, `rankSortedScores` |
-| Which contest formats fit a league and an event | `contest-validity.ts` | `isContestFormatValidForEvent`, `contestFormatForContestType` |
-| What a contest's board is, and how an entry in it is made, by contest type (#4377) | `contest-validity.ts` | `contestBoardForContestType` (the contest reads' `board`, and through `leaderboardKindOf` which leaderboard a contest has), `entryMethodForContestType` (`getContest`'s `entryMethod`) |
-| A template's coverage and the slots a contest covers | `template-coverage.ts` | `resolveCoveredSeasonSlots`, `templateCoverageProblem`, `playsBeforeKnockoutRounds` |
+| What a contest type is: its format, its board and how an entry in it is made (#4419) | `contest-type-definition.ts` (the type); the eight definitions are the list in `static-data/contest-type-definition.ts`, read only through `ContestTypeDefinitionReader` (`packages/shared/db/definition-ports.ts`) | `ContestTypeDefinition`. A contest or a template carries its own as `typeDefinition`, so code holding one reads `contest.typeDefinition.contestFormat`, `.board`, `.entryMethod`; code holding only a contest type asks the reader in its service (`definitionOf`, `allDefinitions`). Never a list or a branch keyed by contest type. See `static-data/README.md` |
+| Which contest formats fit a league and an event, and whether a type is a roster or a prediction type | `contest-validity.ts` | `isContestFormatValidForEvent`; `isRosterContestType`, `isPredictionContestType`, which take the definition and narrow its code |
+| A template's coverage and the slots a contest covers | `template-coverage.ts` | `resolveCoveredSeasonSlots`, `seasonSlotsRoundCoverage` (the rounds of those Season slots), `coveredSlotDefinitionsFrom` (from a template and a start, with no Season slots), `templateCoverageProblem`, `playsBeforeKnockoutRounds` |
 | The one play order of a Season's slots (phase, competition, slot, id) | `play-order.ts` | `compareInPlayOrder` |
 | Where a contest starts: its first covered slot by `playOrder`, and through it the event it starts on | `contest-events.ts` | `startingSlotOf` |
 | A contest's events and an entry's status per slot | `contest-events.ts` | `contestEntrySlotStatus` |
@@ -131,7 +137,7 @@ are covered by the `sports/` row, not one row each.
 | What settlement saves of a pick and an entry: a game pick's settled result, a survivor week's settled outcome and what decided it (#3969), a roster pick counted or dropped at its scored value (#3970) | `settled-results.ts` | `SettledPick`, `settledPickResultOf`, `SurvivorWeekCause`, `SettledRosterPick`, `RosterPickResult`; the settle step (`ContestSettlementService`) is their one writer |
 | Cup and championship points: a finish's points on a points profile, a profile's preview, and whether custom points are a points table | `cup-points.ts` | `pointsOf`, `pointsProfilePreview`, `customPointsProblem`, `rankCupTallies`; an open year's profiles in force are `OpenChampionshipReader.readScoring`'s (#2035) |
 | Whether a year has anything for the All years summary to show: a champion or a shown cup | `championship.ts` | `hasYearToShow` (#4392) |
-| Whether a contest counts in a cup: its setup counts in cups, the cup's definition lists its contest type and covers every slot it covers; whether a cup was crowned in the last week; which contest it counts next; and which cup a sport league's name alone opens | `cup-counting.ts` | `contestCountsInCup`, `isCupRecentlyCrowned` (#2036), `nextContestToCount`, `sportLeagueDefaultCupIds` (#4392); the cups a contest counts in are `CupService.cupsCountingContest` |
+| Whether a contest counts in a cup: its setup counts in cups, the cup's definition lists its contest type and covers every slot it covers; whether a cup was crowned in the last week; which contest it counts next; how long its contests have to go final before it is flagged; and which cup a sport league's name alone opens | `cup-counting.ts` | `contestCountsInCup`, `isCupRecentlyCrowned`, `CUP_CROWNING_GRACE_MS` (#2036), `nextContestToCount`, `sportLeagueDefaultCupIds` (#4392); the cups a contest counts in are `CupService.cupsCountingContest` |
 | A year or a cup that is over: its places, points, champions and names as its close or crowning saved them | `packages/shared/db/closed-history-ports.ts` | `ClosedYearReader`, `CrownedCupReader` (#3971); never recomputed from finishes, contests or profiles. Made into pages only by the readers built on them alone (#4016): `ClosedChampionshipReader`, `ClosedHistoryReader` and `CrownedCupHistory` |
 | A year or a cup still running: its places, points and contests as they stand | `packages/core-api/src/modules/championship/open-championship-reader.ts`, `packages/core-api/src/modules/history/open-history-reader.ts`, `packages/core-api/src/modules/cups/open-cup-reader.ts` | `OpenChampionshipReader`, `OpenHistoryReader`, `OpenCupReader` (#4016); never asked for a closed year or a crowned cup. `ChampionshipService`, `HistoryService` and `CupService` put a page together from the two |
 | A league's final contests with what keys and names their trophy: Season, covered slot definitions, event name and finishes | `packages/core-api/src/modules/championship/trophy-contests.ts` | `TrophyContests` (#3998): joins, by id, `FinalContestReader`, `ChampionshipSeasonReader`, `ChampionshipEventReader` and `ContestFinishRepository`. The open years' trophies and record book and the year's close read this one join; a closed year reads what its close saved |
@@ -159,7 +165,7 @@ are covered by the `sports/` row, not one row each.
 | A contest's entries with the name of the team that made each | `EntriesWithSquads` (`contest-entries/entries-with-squads.ts`) | Joins `ContestEntryRepository` with `SquadRepository.findNames`; one named read per board, list, page and email (#3995). Settlement, which names no team, reads the repository |
 | Which championship years a league's contests hold open | `packages/shared/db/final-contest-ports.ts` | `ContestYearReader` (#3998): the calendar, the current year, the hourly year check and the year's close all ask it |
 | Whether a place is shared (`tied`), on a ranked tally or on any board's rows | `cup-points.ts` | `markSharedPlaces`, over every placed row (`rankTallies` marks through it); screens and emails read `tied`, never a "T" in the display position (#2022) |
-| A row's podium place on any board, who leads or won, a sole leader's margin, and the trophy a final place takes | `podium.ts`, `cup-points.ts` | `podiumPlaceFor` on a finishing place; for cups and championship years `tallyPodiumPlace` (none at 0 points), `withPodium` over a whole ranking, `pointsBehindFirst` and `trophyForPlace`; screens read `podiumPlace` and `leadMargin` off the row (#4392) |
+| A row's podium place on any board, who leads or won, a sole leader's margin, and the trophy a final place takes | `podium.ts`, `cup-points.ts` | `podiumPlaceFor` on a finishing place; `contestPodiumPlace` for an entry on a contest's final board (#4386); for cups and championship years `tallyPodiumPlace` (none at 0 points), `withPodium` over a whole ranking, `pointsBehindFirst` and `trophyForPlace`; screens read `podiumPlace` and `leadMargin` off the row (#4392) |
 | The league championship tally, and which records are the Hall of Lame's | `championship.ts` | `tallyChampionship`, `isHallOfLameRecord`; a squad's saved tally becomes the same row through `championshipTallyOf` |
 | What makes two contests the same recurring contest, and so one perpetual trophy | `perpetual-trophy-key.ts` | `trophyKeyOf`: the setup, and for a one-slot contest its covered slot definitions. Called for an open year and once by the year close, which stores the ids; a closed year reads the stored ids and never calls it (#3971) |
 | How a final contest counted in its championship year | `championship.ts` | `contestResultCountOf` (#3971) |
@@ -185,7 +191,7 @@ are covered by the `sports/` row, not one row each.
 | The product's name | `packages/contract/brand.ts` | `PRODUCT_NAME` |
 | Root admin page shapes (Customers, Sports, League page) | `customers.ts`, `sport-league-overview.ts`, `sport-league-page.ts` | |
 | A person's name (first and last, else username, else email) | `person-name.ts` | `formatPersonName`; the API sends it as `name`, and the web app never formats one |
-| Where a league or team-owner invitation stands (pending, accepted, expired, revoked) | `invitation-state.ts` | `invitationStateOf`; expiry is never stored, and the web app shows the API's answer |
+| Where a league or team-owner invitation stands (pending, accepted, expired, revoked), how long one lasts, and why one cannot be accepted | `invitation-state.ts` | `invitationStateOf`, `INVITE_EXPIRY_DAYS`, `INVITE_LINK_EXPIRY_DAYS_MAX`, `InvitationRefusal`; expiry is never stored, and the web app shows the API's answer |
 
 ## Stored facts and their one writer (core-api)
 
@@ -208,6 +214,7 @@ A fact the database stores is written by one service; every other caller goes th
 | Who a contest on some Season slots covers: how many, and their names (#3453) | `OfferingParticipantsReader` (`contest-management/offering-participants-reader.ts`): `counted` for the number, `namesOf` for the names behind it. Never the event's field size, which a contest starting at a later round does not cover |
 | An event's games as other code asks about them: the field rows seated in them, the teams out before a slot, how many games, which slots have their matchups known, which left their slot, the Games a squares contest can be played on, when a round's last result went in, matchups and schedules by event or slot, named Games' schedules, the match at one place, the provider's id of each Game, a named Game's lock, alone or with its kickoff, which slots still have a game to lock, who is seated in each slot's games, what a week offers a contest picked week by week, and the slot a moved match is played in (#3964, #4064, #4103, #4110) | `EventGamesReader` (`events/event-games-reader.ts`): `seatedFieldRows`, `knockedOutBefore`, `gameCounts`, `slotsWithMatchupsKnown`, `gamesOutOfSlot`, `squaresGameChoices`, `squaresGameSlot`, `nextSquaresLocks`, `roundCompletedAt`, `eventShapes`, `slotShapes`, `gameSchedules`, `slotSchedules`, `matchSchedules`, `scheduledGames`, `shapeAtPlace`, `gameProviderIds`, `providerIdsHeldElsewhere`, `gameLocks`, `gameTimes`, `slotsStillToLock`, `slotParticipants`, `weekGameCounts`, `movedToSlots`. Each reads no more than its question names (the asked rows, the named slots, the named Games, a count) and never a score; a score is asked of `GameResultsReader` (`events/game-results-reader.ts`) |
 | When a contest's entries and picks close, and whether they are open (#2015, #3440) | `contests/entry-window.ts` (`cutoffTiming`, `contestPickWindows`, `slotPickWindow`); the lock of the Game a squares contest closes at is read by `readCutoffLocks` (`contests/cutoff-locks.ts`), by that Game's id, and by nothing else |
+| Why a team takes no changes now (#4384) | `squadChangeRefusal` (`squad-status.ts`), which an edit of the team, a co-owner invitation and an owner's replacement refuse by and every read of a team answers as `changeRefusal`. Never worked out from the team's status elsewhere |
 | Whether a viewer may still change an entry's picks on a slot, and why not (#4110) | `slotPicksRefusal` (`contests/entry-window.ts`), which the roster and game pick saves refuse by and every read answers from: the slot rows of an entry's page (`editRefusal`, `entrySlotRefusals`, `contests/entry-slot-edits.ts`), the game picks read (`canEdit`), the selection room (`acceptsPicks`), the slot each of the viewer's own entries is asked for on Home (`openPickSlot`, `openPickSlots`, `contests/open-pick-slots.ts`) and the contest read (`isPickingOver`). Whether a slot whose games lock one by one still takes a change, a ranked pick'em's by its slate, is `slotsTakingPicks` (`contests/slots-taking-picks.ts`). Never worked out from a lock or a status elsewhere |
 | Which covered slots an entry's page has results for, for one viewer (#4153) | `entryResultSlots` (`contests/entry-slot-edits.ts`), by the reveal rule a lineup's and a bracket's leaderboard refuse by (`areEventPicksRevealed`); the page reads it as `resultSlotIds` and never works it out from a lock or a status |
 | Which team a game pick means: its field row, or a play-in-fed seat picked as the seat (#3843) | `holderOf` (`scoring-families/head-to-head/pick-holder.ts`), the one reader of the pick's two columns; the team that came through a seat, `pickedTeamOf` (`scoring-families/head-to-head/bracket-picks.ts`) |
@@ -232,3 +239,92 @@ A fact the database stores is written by one service; every other caller goes th
 | Contest standings and settlement | `ContestSettlementService` (`contests/contest-settlement-service.ts`) |
 | Cups and the championship | `CupService` (`cups/service.ts`: whether a cup is shown, over or due, `crowningOf`, and what holds a finished cup, `crowningHoldOf`), `contestCountsInCup` (`cup-counting.ts`: whether a contest counts in a cup), `CupCrowningService` (`cups/cup-crowning-service.ts`: crowning), `ChampionshipService` (`championship/service.ts`), `ChampionshipYearCloseService` (`championship/year-close-service.ts`) |
 | What a league's plan allows | `PlanEntitlementsService` (`plans/plan-entitlements-service.ts`) |
+
+## Copy this: a limit, a timing or a set
+
+How a number or a set declared in a service or a request schema moves onto the domain object that
+owns it (`rules/domain-model-conventions-rules.md` §17 *A fixed set of facts is a definition, read
+through a port*, **Prefer a property on what already exists**). No behaviour changes: every value
+keeps its number and every set its members. The finished examples:
+
+| Kind | Example | Was in |
+|---|---|---|
+| Limit | `INVITE_LINK_EXPIRY_DAYS_MAX` in `invitation-state.ts`, read by `GenerateInviteLinkRequestSchema` | a bare `90` in the schema |
+| Timing | `INVITE_EXPIRY_DAYS` in `invitation-state.ts`, `CUP_CROWNING_GRACE_MS` in `cup-counting.ts` | the service that used it |
+| Set | `InvitationRefusal` in `invitation-state.ts` | the service that used it |
+
+**Per file**
+
+1. Sort each value. The first line that fits decides. A ticket's headings are a first sort only:
+   where this step sorts a value differently, this step wins, and the PR lists it.
+   - A bare unit of time (`DAY_MS`, `MS_PER_DAY`, `HOUR_MS`): import `durations.ts`. A week is written
+     `7 * DAY_MS`. A named time that happens to be one day (`GO_LIVE_WAIT_MS`) is not a unit: it
+     keeps its name and goes on down this list.
+   - System tuning (§17, **What is outside the domain model**): leave it when it only protects
+     capacity or security, or sets how the system runs, and the product never states it. That
+     covers retries, timeouts, batch sizes, how often a job runs, request limits per minute, cache
+     lifetimes, and how long the system's own rows are kept (job and sync runs, sent emails, used
+     tokens). A number that decides when an admin or a member is told something, or when something
+     happens to their contest, is not tuning (`CUP_CROWNING_GRACE_MS`): go on down this list.
+   - How long something of a league's or a member's is kept (`ABANDONED_DRAFT_KEPT_DAYS`): a product
+     number of the thing that is kept. Go to step 2.
+   - A technical list or set, about how the code runs and not about the product: a job payload's
+     kinds (`CrownDueCupsOf`), a cache's keys, redacted log keys, HTTP methods. Leave it.
+   - A bound on shape (a side is 1 or 2, a list has at least one item, a number fits the column's
+     integer): leave it. How many a request may carry (50 emails) is a limit, not shape.
+   - A length that only keeps a text storable: a code, a name or a note reads the length of its own
+     kind from `text-lengths.ts` when the number is the same, and keeps its number when it is not (a
+     name of 500 stays 500; it never reads the note's). A length that is a rule of its own, as a
+     password's or a username's is, is a limit.
+   - Anything else is a product number or a set: go to step 2.
+
+   List in the PR every value you leave, with the line that decided it.
+2. Find the thing it belongs to in the table under *Pure rules in this folder*, and open its file.
+3. Add the value there, with a comment that says what it is for and its unit in its name (`_DAYS`,
+   `_MS`, `_MAX`). A value that is one of a list is a field on that list's definition. A set goes by
+   what it holds:
+   - sent by the API: an enum in `packages/contract/enums.ts`;
+   - some of another enum's members: that enum's owner or definition, and a group of statuses
+     waits for the ticket that moves status groups;
+   - its own members: the owner's file, as it is.
+4. Point every backend reader at it: services, request schemas and tests import it from
+   `@poolmaster/shared/domain`. Check the words that state the number (a route description, a doc)
+   still agree with it. The web app cannot import it: a form reads a request's limit off the
+   generated schema with `requestMaxLength`. List a number typed in the web app in the PR, with its
+   file, and leave it.
+5. Update the owner's row in the table under *Pure rules in this folder*.
+
+**Delete**
+
+- The old declaration, in the same PR. No re-export from the old file.
+- Every other backend declaration that answers the same question, in any unit (7 days is also
+  `7 * 24 * 60 * 60` seconds). Two values that only share a number stay two: an invitation's 7 days and
+  a crowned cup's 7 days are different facts.
+- A test that only checked the old declaration.
+
+**Test**
+
+- A limit: the request schema takes the value and refuses one past it. The test writes the numbers
+  (90 and 91), since a test that reads the named value passes whatever it is.
+- A timing: the function that uses it, just inside and just past, with the number written the same way.
+- A set: the existing tests, importing it from its new home.
+- Existing suites pass with only their imports changed. A changed expectation means behaviour
+  changed: stop.
+- Run the search your ticket was made from again. It returns only what you listed as left.
+
+**Stop and ask**
+
+Leave the value where it is, list it in the PR under "For Derek" with its places and numbers, and
+carry on with the rest, when:
+
+- two copies of one value disagree, or the words that state it do (never pick one);
+- no row of the table names its owner, or two could;
+- step 1 does not settle it;
+- the number differs by sport, league or plan, or an admin should be able to change it.
+
+**Never**
+
+- a constants file;
+- a new type for one number;
+- a runtime setting for a value that is fixed today;
+- a rounded or tidied number.

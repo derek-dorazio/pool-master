@@ -159,7 +159,7 @@ describe('squadDetailsOf, over the squads and their seats', () => {
     return getPrisma().squadMembership.create({ data: { squadId, leagueId, userId, status, joinedAt } });
   }
 
-  it('reads every team in the league, active and inactive, oldest first, each with its owners in join order and their users', async () => {
+  it('reads every team in the league, active and inactive, oldest first, each with its active owners in join order and their users, leaving out an owner who left', async () => {
     const { league, commissioner } = await createLeague('Details');
     const other = await createLeague('Other');
     const coOwner = await createTestUser();
@@ -178,7 +178,7 @@ describe('squadDetailsOf, over the squads and their seats', () => {
       [commissioner.id, commissioner.id],
       [coOwner.user.id, coOwner.user.id],
     ]);
-    expect(teams[1]?.members.map(({ membership }) => membership.status)).toEqual([SquadMembershipStatus.INACTIVE]);
+    expect(teams[1]?.members).toEqual([]);
     // The embedded user is the domain User, which never carries the password hash.
     expect(teams[0]?.members[0]?.user).not.toHaveProperty('passwordHash');
     expect(teams[0]?.members[0]?.user.email).toBe(commissioner.email);

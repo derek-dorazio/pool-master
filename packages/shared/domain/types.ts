@@ -52,6 +52,7 @@ import type {
   PredictionVoidReason,
 } from '@poolmaster/contract';
 import type { SettledPick } from './settled-results';
+import type { ContestTypeDefinition } from './contest-type-definition';
 
 // --- Base ---
 
@@ -298,6 +299,12 @@ export interface Contest extends DomainEntity {
   name: string;
   status: ContestStatus;
   contestType: ContestType;
+  /**
+   * What its contest type is (#4419): the type's definition, attached by the adapter that builds
+   * the contest and never stored (the row holds `contestType`). Read a type's fact here
+   * (`contest.typeDefinition.board`), never from a list or a branch keyed by the type.
+   */
+  typeDefinition: ContestTypeDefinition;
   /** The sport of its Season's league, and that sport's URL segment (#2042). */
   sport: Sport;
   sportUrlSegment: string;
@@ -352,14 +359,15 @@ export interface Contest extends DomainEntity {
 }
 
 /**
- * A contest's own columns (#3986): which contest it is, its league, name, type, status and year.
+ * A contest's own columns (#3986): which contest it is, its league, name, type (with what that
+ * type is, `typeDefinition`), status and year.
  * The first of four depths a contest is read at, each holding the one before
  * (`ContestWithCoverage`, `ContestWithDraw`, `ContestWithSport`): a function takes the narrowest it
  * reads, so a deeper read can always be handed to it and a shallower one does not compile.
  * Don't use for: its slots or events (`ContestWithCoverage`).
  */
 export type ContestRow = Pick<Contest,
-  'id' | 'leagueId' | 'name' | 'status' | 'contestType' | 'openedAt' | 'endsAt' | 'sportLeagueSeasonId' | 'championshipYear' | 'createdAt' | 'updatedAt'>;
+  'id' | 'leagueId' | 'name' | 'status' | 'contestType' | 'typeDefinition' | 'openedAt' | 'endsAt' | 'sportLeagueSeasonId' | 'championshipYear' | 'createdAt' | 'updatedAt'>;
 
 /**
  * A contest's own row and the Season slots it covers, in play order (#3986), with the events those
@@ -413,7 +421,7 @@ export type ContestEntryWindow = Pick<Contest, 'id' | 'status' | 'contestType' |
  * (`ContestCoveredSlot`).
  */
 export type ListedContest = Omit<ContestEntryWindow, 'coveredSlots'>
-  & Pick<Contest, 'name' | 'leagueId' | 'championshipYear' | 'sport' | 'sportUrlSegment' | 'seasonName' | 'sportLeagueName' | 'coverageMode'>
+  & Pick<Contest, 'name' | 'leagueId' | 'championshipYear' | 'typeDefinition' | 'sport' | 'sportUrlSegment' | 'seasonName' | 'sportLeagueName' | 'coverageMode'>
   & { coveredSlots: Pick<ContestCoveredSlot, 'seasonSlotId' | 'sportEventId' | 'status' | 'startsAt' | 'locksAt' | 'slotKind' | 'weekNumber' | 'playOrder'>[] };
 
 /** An open contest as the plan usage names it (#3978): its entry window and its name. */

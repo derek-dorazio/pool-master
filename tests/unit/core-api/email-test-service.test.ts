@@ -17,6 +17,7 @@ import {
 } from '../../support/in-memory-email-messages';
 import { buildEmailMessage } from '../../factories';
 import { passThroughUnitOfWork } from '../../support/unit-of-work';
+import { TEST_TUNING } from '../../support/system-config';
 
 const NOW = new Date('2026-10-23T16:20:00.000Z');
 const ADMIN: User = {
@@ -42,7 +43,7 @@ function testService(
   const messages = inMemoryEmailMessages(now);
   const readConfig = () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' });
   const transport: MailDeliveryProvider = { providerName: 'ses', send };
-  const sender = new EmailSender({ messages, transport, readConfig, logger: fakeLogger(), now });
+  const sender = new EmailSender({ messages, transport, readConfig, logger: fakeLogger(), now, tickMs: TEST_TUNING.checkEvery.queueMs });
   const email = new EmailService({
     messages,
     suppressions: inMemoryEmailSuppressions(),

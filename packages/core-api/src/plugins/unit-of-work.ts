@@ -37,7 +37,7 @@ class AnsweredRefusal extends Error {
 
 /**
  * What each write route's handler runs in: the root's route unit of work, which carries its limits
- * (`ROUTE_UNIT_OF_WORK` in the app; a test of the limits builds one with short ones).
+ * (`timeout.requestTransaction` of the system config in the app; a test of the limits builds one with short ones).
  */
 export interface UnitOfWorkRoutesOptions {
   unitOfWork: UnitOfWork;

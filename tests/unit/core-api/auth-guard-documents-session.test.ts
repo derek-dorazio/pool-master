@@ -4,8 +4,7 @@ import { authGuard } from '../../../packages/core-api/src/plugins/auth-guard';
 import '@poolmaster/shared/dto/errors.dto';
 import { schemaComponentsPlugin } from '../../../packages/core-api/src/plugins/schema-components';
 import { buildTestFastify } from '../../support/test-fastify';
-
-process.env.JWT_SECRET = 'poolmaster-dev-secret-change-in-production';
+import { TEST_JWT_CREDENTIAL } from '../../support/system-config';
 
 // #2818, #3161 — the API documents who may call each route: the auth guard writes its roles into
 // the spec, marks each route open without a session as needing none, and gives every other route
@@ -23,7 +22,7 @@ async function buildApp(): Promise<{ app: FastifyInstance; responses: (url: stri
   const routes = new Map<string, RouteOptions>();
   app.addHook('onRoute', (route) => { if (route.method !== 'HEAD') routes.set(route.url, route); });
   await app.register(schemaComponentsPlugin);
-  await app.register(authGuard);
+  await app.register(authGuard, { jwtSecret: TEST_JWT_CREDENTIAL });
   const shared = { 200: { type: 'object' } };
   app.get('/api/v1/private', { ...signedIn, schema: { response: shared } }, async () => ({}));
   app.get('/api/v1/private-too', { ...signedIn, schema: { response: shared } }, async () => ({}));
@@ -155,7 +154,7 @@ describe('auth guard documents the session it requires', () => {
 describe('auth guard refuses to start on a route whose access it cannot enforce', () => {
   async function bootWith(declare: (app: FastifyInstance) => void): Promise<unknown> {
     const app = buildTestFastify();
-    await app.register(authGuard);
+    await app.register(authGuard, { jwtSecret: TEST_JWT_CREDENTIAL });
     try {
       declare(app);
       await app.ready();

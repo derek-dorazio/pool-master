@@ -4,7 +4,7 @@
  * answer adds its own times (`toBoardReadResponse`).
  */
 
-import { LeaderboardKind, markSharedPlaces, type ContestStatus, type CheckTimes } from '@poolmaster/shared/domain';
+import { LeaderboardKind, markSharedPlaces, type ContestStatus, type PodiumPlace, type CheckTimes } from '@poolmaster/shared/domain';
 import type { BracketLeaderboardResponse } from '@poolmaster/shared/dto';
 import type { BracketChampionPick } from '../modules/contests/bracket-standings';
 import { toContestLeaderboardEvent, type ContestLeaderboardEventRow } from './contests.mapper';
@@ -17,6 +17,8 @@ export interface BracketLeaderboardEntryRow {
   squadName: string;
   position: number;
   displayPosition: string;
+  /** Its place on the final board's podium (`contestPodiumPlace`). */
+  podiumPlace: PodiumPlace | null;
   points: number;
   maxPossiblePoints: number;
   /** The entry's pick to win the final; null with no final pick standing. */
@@ -44,13 +46,14 @@ export function toBracketBoard(model: BracketLeaderboardModel): BracketBoard {
     standsLevel: model.standsLevel,
     eventCancelled: model.eventCancelled,
     finalTotalPoints: model.finalTotalPoints,
-    entries: markSharedPlaces(model.entries).map(({ entryId, entryName, squadId, squadName, position, tied, displayPosition, points, maxPossiblePoints, champion }) => ({
+    entries: markSharedPlaces(model.entries).map(({ entryId, entryName, squadId, squadName, position, tied, displayPosition, podiumPlace, points, maxPossiblePoints, champion }) => ({
       id: entryId,
       name: entryName,
       squad: { id: squadId, name: squadName },
       position,
       tied,
       displayPosition,
+      podiumPlace,
       totalText: String(points),
       standing: { kind: LeaderboardKind.BRACKET, maxPossiblePoints, champion: champion ? { ...champion } : null },
     })),

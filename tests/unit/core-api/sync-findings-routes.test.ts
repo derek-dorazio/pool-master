@@ -14,13 +14,12 @@ import { ProviderSyncFindingService } from '../../../packages/core-api/src/modul
 import type { FindingsService } from '../../../packages/core-api/src/modules/ingestion/findings/findings-service';
 import { stubInstance } from '../../support/stub-instance';
 import { buildTestFastify } from '../../support/test-fastify';
+import { TEST_JWT_CREDENTIAL, TEST_JWT_SECRET } from '../../support/system-config';
 
 // The sync findings routes (#1999) over a scripted finding service: what reaches the service,
 // and that a failure the routes do not own goes to the app's error handler. The real service and
 // its refusals are covered against Postgres in sync-findings.integration.ts.
 
-const JWT_SECRET = 'poolmaster-dev-secret-change-in-production';
-process.env.JWT_SECRET = JWT_SECRET;
 const FINDING_ID = '00000000-0000-4000-8000-0000000000f1';
 const LEAGUE_ID = '00000000-0000-4000-8000-0000000000a1';
 
@@ -57,7 +56,7 @@ const changeStatus = jest.fn<ReturnType<ProviderSyncFindingService['changeStatus
 let app: FastifyInstance;
 
 const headers = {
-  authorization: `Bearer ${jwt.sign({ sub: 'root-1', email: 'root-1@example.test', isRootAdmin: true } satisfies jwt.JwtPayload, JWT_SECRET, { expiresIn: '15m' })}`,
+  authorization: `Bearer ${jwt.sign({ sub: 'root-1', email: 'root-1@example.test', isRootAdmin: true } satisfies jwt.JwtPayload, TEST_JWT_SECRET, { expiresIn: '15m' })}`,
 };
 
 beforeEach(async () => {
@@ -66,7 +65,7 @@ beforeEach(async () => {
   countNeedingAction.mockReset();
   app = buildTestFastify();
   app.setErrorHandler(globalErrorHandler);
-  await app.register(authGuard);
+  await app.register(authGuard, { jwtSecret: TEST_JWT_CREDENTIAL });
   await app.register(syncFindingsModule, { syncFindings: stubInstance(ProviderSyncFindingService, { get, changeStatus }), findings: { countNeedingAction }, jobs: { enqueueAll: jest.fn() } });
   await app.ready();
 });

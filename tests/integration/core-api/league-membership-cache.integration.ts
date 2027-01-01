@@ -24,6 +24,7 @@ import {
 } from '../helpers';
 import { recordStatements } from '../statement-log';
 import { emailServiceInto } from '../../support/email-service';
+import { TEST_TUNING } from '../../support/system-config';
 
 /** `call`'s result and how many statements it sent to the league memberships table. */
 async function countMembershipReads<T>(call: () => Promise<T>): Promise<{ count: number; result: T }> {
@@ -58,7 +59,7 @@ async function seedLeague() {
 }
 
 /** The membership repository of a task with the cache given, as index.ts builds one. */
-const membershipsCachedIn = (cache: LeagueMembershipCache) => buildOwners(getAppPrisma(), { leagueMembershipCache: cache }).leagues.leagueMemberships;
+const membershipsCachedIn = (cache: LeagueMembershipCache) => buildOwners(getAppPrisma(), { tuning: TEST_TUNING, leagueMembershipCache: cache }).leagues.leagueMemberships;
 
 /** One API task: its own cache, and its own repositories over the shared database. */
 function task() {

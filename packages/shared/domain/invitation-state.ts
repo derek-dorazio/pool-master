@@ -8,6 +8,24 @@
  */
 import { assertNever, InvitationState, InviteType, type InvitationStatus, type SquadOwnerInvitationStatus } from '@poolmaster/contract';
 
+/** How many days a new or resent invitation stays usable, for both kinds. */
+export const INVITE_EXPIRY_DAYS = 7;
+/** The most days a commissioner may keep a join link usable; a link made without a number never expires. */
+export const INVITE_LINK_EXPIRY_DAYS_MAX = 90;
+
+/**
+ * Why an invitation cannot be accepted. Never sent: each kind of invitation answers its own error
+ * code for it, so it is not in the contract.
+ */
+export const InvitationRefusal = {
+  ACCEPTED: 'ACCEPTED',
+  REVOKED: 'REVOKED',
+  EXPIRED: 'EXPIRED',
+  EXHAUSTED: 'EXHAUSTED',
+  EMAIL_MISMATCH: 'EMAIL_MISMATCH',
+} as const;
+export type InvitationRefusal = (typeof InvitationRefusal)[keyof typeof InvitationRefusal];
+
 /** The stored statuses of both kinds of invitation. */
 type StoredInvitationStatus = InvitationStatus | SquadOwnerInvitationStatus;
 

@@ -10,7 +10,7 @@ import type { ClientFor, TransactionClientFor } from '../composition/model-owner
 import type { Prisma } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
 import type { FieldGameRepository, FieldGameSideKey, FieldGameWrite, FieldResultsApply, FieldResultsWritten, FieldRound, FieldRoundGame, FieldRoundGameInSlot, FieldSideResult, FieldSideResultWritten, FieldStanding, AdminOverrideSyncEffectWriter, BackgroundJobRepository, ProviderSyncFindingRepository } from '@poolmaster/shared/db';
-import { HomeAway, MatchStatus, isMatchDecided, matchStatusMoveFrom, matchStatusMoveTo, atMostOne, isRoundCalledOff, isTestEvent, MatchFormat, firstAndLastBy } from '@poolmaster/shared/domain';
+import { HomeAway, MatchStatus, matchStatusMoveFrom, matchStatusMoveTo, atMostOne, isRoundCalledOff, isTestEvent, MatchFormat, firstAndLastBy, UNDECIDED_MATCH_STATUSES } from '@poolmaster/shared/domain';
 import { createGames, createMatches, createMissingSideResults, updateSideResult, moveGamesWhere, moveGameStatus, moveMatchesWhere, moveMatchStatus } from './match-status';
 import { rewriteStandings } from './prisma-standing-rewrite';
 import { forgettingReads, memoizedRead, ReadMemoKey } from '../core/request-read-memo';
@@ -225,7 +225,7 @@ export class PrismaFieldGameRepository implements FieldGameRepository {
         const unplayed = await tx.sportEventRound.findMany({ where: { sportEventId, NOT: { matches: { some: FIELD_MATCH_WHERE } } }, select: { roundNumber: true } });
         if (unplayed.length > 0) await findOrCreateFieldMatches(tx, sportEventId, unplayed.map(({ roundNumber }) => ({ roundNumber, status: MatchStatus.CANCELLED, completedAt: null, sides: [] })), apply.writtenAt);
         // Only a round still unfinished is cancelled: one decided stands.
-        const cancelUnfinished = matchStatusMoveFrom(MatchStatus.CANCELLED, Object.values(MatchStatus).filter((status) => !isMatchDecided(status)));
+        const cancelUnfinished = matchStatusMoveFrom(MatchStatus.CANCELLED, UNDECIDED_MATCH_STATUSES);
         await moveMatchesWhere(tx, { sportEventId, ...FIELD_MATCH_WHERE }, cancelUnfinished);
         await moveGamesWhere(tx, { sportEventId, match: FIELD_MATCH_WHERE }, cancelUnfinished, apply.writtenAt);
       }

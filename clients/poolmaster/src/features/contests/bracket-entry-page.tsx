@@ -1,12 +1,10 @@
 import { ContestEntryStatus, PicksSubmitRefusal } from '@poolmaster/contract';
 import { enumLabel, displayString } from '@poolmaster/contract/display-strings';
-import type { ContestDetailDto, ContestEntryDetailDto } from '@/lib/api';
+import type { ContestDetailDto, ContestEntryDetailDto, GamePicksResponse } from '@/lib/api';
 import {
   formatDateTimeDisplay,
   useDisplayPreferences,
   PicksSavedLine,
-  ErrorState,
-  LoadingState,
   SectionCard,
   StatStrip,
 } from '@/features/shared/ui';
@@ -18,10 +16,9 @@ import { drawBracket } from './bracket-view-model';
 import { ContestEntryFrame } from './contest-header';
 import { EntryFinishCard } from './entry-finish-card';
 import { entryFinishStatus, entryStatusLine } from './entry-status-line';
-import { useContestLeagueCode } from './use-contest-league';
 import { contestMatchNoun, contestParticipantNoun, contestScoreUnit, gamePickErrorValues } from './contest-sport';
 import { gameEntryFinish } from './game-entry-finish';
-import { bracketLinePick, saveGamePicksWrite, useGamePicks } from './use-game-picks';
+import { bracketLinePick, gamePicksQueryOptions, saveGamePicksWrite, useGamePicks } from './use-game-picks';
 import { TiebreakerNumberField } from './tiebreaker-number-field';
 
 /**
@@ -31,33 +28,53 @@ import { TiebreakerNumberField } from './tiebreaker-number-field';
  * have cleared later picks that no longer follow from it.
  */
 export function BracketEntryPage({ contest, entry }: { contest: ContestDetailDto; entry: ContestEntryDetailDto }) {
-  const entryId = entry.id;
   const displayPreferences = useDisplayPreferences();
   // A bracket covers one event (#721) and is picked once, on the contest's one entry slot (#2016).
   const contestSeasonSlotId = contest.coveredSlots.at(0)?.entrySlotId ?? '';
-
-  const { card, gamePicksQuery, name, tiebreaker } = useGamePicks({ contest, entryId, contestSeasonSlotId });
-  const leagueCode = useContestLeagueCode();
-
-  if (gamePicksQuery.isLoading) {
-    return <LoadingState body={displayString('page.contests.bracketLoading')} />;
-  }
-  if (gamePicksQuery.isError || !gamePicksQuery.data) {
-    return (
-      <ErrorState
-        body={displayString('page.contests.bracketLoadFailed')}
-        onRetry={() => void gamePicksQuery.refetch()}
-        testId="bracket-entry-error"
-      />
-    );
-  }
-
-  const gamePicks = gamePicksQuery.data;
-  const match = contestMatchNoun(contest.sport);
-  const participant = contestParticipantNoun(contest.sport);
   // The bracket closes at the contest's lock, as the API gives it (#3079).
   const closesAt = contest.locksAt ? formatDateTimeDisplay(contest.locksAt, displayPreferences) : displayString('word.opensOnceGameTimeSet');
-  const canPick = gamePicks.games.some((game) => game.canPick);
+
+  return (
+    <ContestEntryFrame
+      contest={contest}
+      entry={entry}
+      failed={displayString('page.contests.bracketLoadFailed')}
+      header={(gamePicks) => {
+        const canPick = canPickAny(gamePicks);
+        return {
+          phaseLabel: canPick ? displayString('page.contests.bracketOpenUntil', { closes: closesAt }) : enumLabel('ContestStatus', contest.status),
+          status: gamePicks.status,
+          statusLine: entryStatusLine({ closes: closesAt, isOpen: canPick, status: gamePicks.status }),
+          title: gamePicks.entryName,
+        };
+      }}
+      loading={displayString('page.contests.bracketLoading')}
+      reads={gamePicksQueryOptions(contest, entry.id, contestSeasonSlotId)}
+      testId="bracket-entry-page"
+    >
+      {(gamePicks) => <BracketPicks closesAt={closesAt} contest={contest} contestSeasonSlotId={contestSeasonSlotId} entryId={entry.id} gamePicks={gamePicks} />}
+    </ContestEntryFrame>
+  );
+}
+
+/** Whether any line of the bracket still takes a pick, which is the API's answer game by game. */
+function canPickAny(gamePicks: GamePicksResponse): boolean {
+  return gamePicks.games.some((game) => game.canPick);
+}
+
+/** The bracket to fill in, how far it is, and the Name and submit card. */
+function BracketPicks({ closesAt, contest, contestSeasonSlotId, entryId, gamePicks }: {
+  /** When the bracket closes, as the page words it. */
+  closesAt: string;
+  contest: ContestDetailDto;
+  contestSeasonSlotId: string;
+  entryId: string;
+  gamePicks: GamePicksResponse;
+}) {
+  const { card, name, tiebreaker } = useGamePicks({ contest, entryId, contestSeasonSlotId, savedName: gamePicks.entryName });
+  const match = contestMatchNoun(contest.sport);
+  const participant = contestParticipantNoun(contest.sport);
+  const canPick = canPickAny(gamePicks);
 
   const errorMessage = (error: Error | null, fallback: string) => (error
     ? extractErrorMessage(error, { context: ['bracketEntry', 'gamePicks'], values: gamePickErrorValues(contest.sport), fallback })
@@ -83,17 +100,7 @@ export function BracketEntryPage({ contest, entry }: { contest: ContestDetailDto
   const nameEditable = contest.entriesOpen;
 
   return (
-    <ContestEntryFrame
-      contest={contest}
-      entry={entry}
-      leagueCode={leagueCode}
-      phaseLabel={canPick ? displayString('page.contests.bracketOpenUntil', { closes: closesAt }) : enumLabel('ContestStatus', contest.status)}
-      status={gamePicks.status}
-      statusLine={entryStatusLine({ closes: closesAt, isOpen: canPick, status: gamePicks.status })}
-      testId="bracket-entry-page"
-      title={gamePicks.entryName}
-    >
-
+    <>
       <StatStrip
         items={[
           { label: displayString('page.contests.entryPicked'), value: displayString('page.contests.entryPickedOf', { picked: gamePicks.pickedCount, total: gamePicks.gameCount }), testId: 'bracket-picked-count' },
@@ -155,6 +162,6 @@ export function BracketEntryPage({ contest, entry }: { contest: ContestDetailDto
           ) : null}
         </EntryFinishCard>
       ) : null}
-    </ContestEntryFrame>
+    </>
   );
 }

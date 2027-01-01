@@ -8,11 +8,16 @@
  * With the viewer context gone the options bag went with it, and so did the member and contest
  * counts (#4106): a league carries no count of a list.
  */
-import type { LeagueDto, LeagueFavoriteSportLeaguesResponse, LeagueSetupGuideDto } from '@poolmaster/shared/dto';
-import type { League } from '@poolmaster/shared/domain';
+import type { LeagueContextResponse, LeagueDto, LeagueEventEmailSettingsResponse, LeagueSettingsResponse, LeagueSetupGuideDto } from '@poolmaster/shared/dto';
+import type { League, LeagueViewerActions } from '@poolmaster/shared/domain';
 import type { PlanEntitlements } from '../modules/plans/plan-entitlements-service';
+import type { LeagueSettings } from '../modules/leagues/league-settings-service';
+import type { LeagueViewerSeats } from '../modules/leagues/league-viewer-seats';
 import type { LeagueSetupGuide } from '../modules/leagues/setup-guide-service';
+import { mapLeagueMembershipToDto } from './leagues-extra.mapper';
 import { toPlanEntitlementsDto } from './plans.mapper';
+import { toSquadMembershipDto } from './squads.mapper';
+import { toMemberUserDto } from './users.mapper';
 
 /** `entitlements` is what the league's plan allows now, from the plan entitlements service (#945). */
 export function toLeagueDto(
@@ -42,6 +47,20 @@ export function toLeagueDto(
   };
 }
 
+/** What the API decided about the viewer in the league, each answered by its owner's function. */
+export type LeagueViewerAnswers = Pick<LeagueContextResponse, 'managesLeague' | 'seesSetupGuide' | 'changeRefusal' | keyof LeagueViewerActions>;
+
+/** The league context: the league, the seats the viewer holds in it (`leagueViewerSeatsOf`) and what they may do there now. */
+export function toLeagueContextResponse(league: LeagueDto, seats: LeagueViewerSeats, answers: LeagueViewerAnswers): LeagueContextResponse {
+  return {
+    league,
+    membership: seats.league && mapLeagueMembershipToDto(seats.league.membership, seats.league.user),
+    squadMembership: seats.squad && toSquadMembershipDto(seats.squad.membership, seats.squad.user),
+    squadName: seats.squad && seats.squad.membership.squadName,
+    ...answers,
+  };
+}
+
 /** A league's setup guide (#2705), as `LeagueSetupGuideService` worked it out. */
 export function toLeagueSetupGuideDto(guide: LeagueSetupGuide): LeagueSetupGuideDto {
   return {
@@ -50,7 +69,12 @@ export function toLeagueSetupGuideDto(guide: LeagueSetupGuide): LeagueSetupGuide
   };
 }
 
-/** A league's favorite sport leagues (#2709), in order, as the service reads them. Create contest's menu is `toCreateContestMenuResponse`. */
-export function toLeagueFavoriteSportLeaguesDto(favoriteSportLeagueIds: readonly string[]): LeagueFavoriteSportLeaguesResponse {
-  return { favoriteSportLeagueIds: [...favoriteSportLeagueIds] };
+/** What the League settings pages show (#4390): the commissioners by name and the favorite sport leagues, each in the order the service reads them. */
+export function toLeagueSettingsResponse({ commissioners, favoriteSportLeagueIds }: LeagueSettings): LeagueSettingsResponse {
+  return { commissioners: commissioners.map(toMemberUserDto), favoriteSportLeagueIds: [...favoriteSportLeagueIds] };
+}
+
+/** What a save of the favorites and the event email settings answers (#4390): the league, and its favorites as saved, in the order the service reads them. */
+export function toLeagueEventEmailSettingsResponse(league: LeagueDto, favoriteSportLeagueIds: readonly string[]): LeagueEventEmailSettingsResponse {
+  return { league, favoriteSportLeagueIds: [...favoriteSportLeagueIds] };
 }

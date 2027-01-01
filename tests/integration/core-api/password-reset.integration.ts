@@ -38,6 +38,7 @@ import {
   type MailDeliveryResult,
 } from '../../../packages/core-api/src/modules/email';
 import { hashRefreshToken } from '../../../packages/core-api/src/modules/auth/refresh-token-hash';
+import { TEST_TUNING } from '../../support/system-config';
 
 const APP_BASE_URL = 'https://app.example.test';
 const MINUTE_MS = 60_000;
@@ -102,7 +103,7 @@ function buildService(options: { now?: () => Date } = {}) {
   const adapters = integrationAdapters();
   const messages = integrationOwners().email.emailMessages;
   const readConfig = () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' });
-  const sender = new EmailSender({ now: () => new Date(), messages, transport: mail, readConfig });
+  const sender = new EmailSender({ now: () => new Date(), messages, transport: mail, readConfig, tickMs: TEST_TUNING.checkEvery.queueMs });
   const service = new DeliveringPasswordResetService({
     users: adapters.users,
     userCredentials: adapters.userCredentials,

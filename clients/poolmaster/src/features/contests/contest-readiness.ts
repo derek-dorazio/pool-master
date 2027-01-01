@@ -1,25 +1,8 @@
 import { ContestOpeningReason } from '@poolmaster/contract';
 import { displayString, enumLabel, sportWord } from '@poolmaster/contract/display-strings';
 import type { ContestManagementDetailDto, SportEventDto } from '@/lib/api';
-import { daysUntil } from '@/features/shared/ui';
-
-const HOUR_MS = 60 * 60_000;
-const DAY_MS = 24 * HOUR_MS;
-
-/** "2d 14h", "5h 20m" or "12m": how long until a moment, for a countdown that needs no seconds. */
-export function formatTimeUntil(target: string, now: Date = new Date()) {
-  const remaining = new Date(target).getTime() - now.getTime();
-  if (remaining <= 0) {
-    return displayString('page.contests.readyClosed');
-  }
-  const days = Math.floor(remaining / DAY_MS);
-  const hours = Math.floor((remaining % DAY_MS) / HOUR_MS);
-  const minutes = Math.floor((remaining % HOUR_MS) / 60_000);
-  if (days > 0) {
-    return displayString('page.contests.readyDaysHours', { days, hours });
-  }
-  return hours > 0 ? displayString('page.contests.readyHoursMinutes', { hours, minutes }) : displayString('page.contests.readyMinutes', { minutes });
-}
+import { daysUntil, type CheckItem } from '@/features/shared/ui';
+import type { AsOf } from '@/lib/timed-read';
 
 /**
  * "in 6 days", "tomorrow", "today": when an event starts, in whole days from now, as contest setup
@@ -34,8 +17,6 @@ export function formatEventStartsIn(startDate: string, now: Date = new Date()) {
   return days === 1 ? displayString('page.contests.readyTomorrow') : displayString('page.contests.readyInDays', { days });
 }
 
-export type ContestReadinessCheck = { id: string; isMet: boolean; label: string };
-
 /** What the readiness checks read of the contest: its lock and what holds Open back, both the API's (#2015, #3079). */
 type ReadinessContest = Pick<ContestManagementDetailDto, 'openBlockedBy'> & { locksAt: string | null | undefined };
 
@@ -49,8 +30,8 @@ type ReadinessContest = Pick<ContestManagementDetailDto, 'openBlockedBy'> & { lo
 export function getContestReadinessChecks(
   event: SportEventDto,
   contest: ReadinessContest,
-  now: Date = new Date(),
-): ContestReadinessCheck[] {
+  asOf: AsOf | null,
+): CheckItem[] {
   const waitsForField = contest.openBlockedBy === ContestOpeningReason.EVENT_NOT_RELEASED || contest.openBlockedBy === ContestOpeningReason.FIELD_NOT_LOADED;
   // The field's size is the API's count of its rows (#2047); the word is the sport's own.
   const golfers = `${String(event.participantCount)} ${sportWord(event.sport, 'participant', { count: event.participantCount })}`;
@@ -62,12 +43,14 @@ export function getContestReadinessChecks(
       isMet: true,
       label: event.tierCount > 0 ? displayString('page.contests.readyFieldInTiers', { field: golfers, tiers }) : golfers,
     }]),
-    {
-      id: 'can-open',
-      isMet: contest.openBlockedBy === null,
-      label: contest.openBlockedBy !== null
-        ? enumLabel('ContestOpeningReason', contest.openBlockedBy)
-        : contest.locksAt ? displayString('page.contests.readyEntriesClose', { when: formatEventStartsIn(contest.locksAt, now) }) : displayString('word.opensOnceGameTimeSet'),
-    },
+    ...canOpenCheck(contest, asOf),
   ];
+}
+
+/** Whether it can open, by the API's `openBlockedBy`: its reason, or when entries close, once the read the days count from has answered. */
+function canOpenCheck({ locksAt, openBlockedBy }: ReadinessContest, asOf: AsOf | null): CheckItem[] {
+  const id = 'can-open';
+  if (openBlockedBy !== null) return [{ id, isMet: false, label: enumLabel('ContestOpeningReason', openBlockedBy) }];
+  if (!locksAt) return [{ id, isMet: true, label: displayString('word.opensOnceGameTimeSet') }];
+  return asOf === null ? [] : [{ id, isMet: true, label: displayString('page.contests.readyEntriesClose'), until: { at: locksAt, asOf } }];
 }

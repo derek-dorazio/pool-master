@@ -42,7 +42,6 @@ export function ProvidersSection() {
       </QueryState>
       {openProvider ? (
         <ProviderDialog
-          checkedAt={new Date(providersQuery.dataUpdatedAt).toISOString()}
           isChecking={providersQuery.isFetching}
           onCheckNow={() => void providersQuery.refetch()}
           onClose={() => setOpenProviderCode(null)}

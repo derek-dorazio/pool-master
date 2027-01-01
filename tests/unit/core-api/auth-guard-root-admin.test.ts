@@ -3,9 +3,7 @@ import { globalErrorHandler } from '../../../packages/core-api/src/core/error-ha
 import { authGuard } from '../../../packages/core-api/src/plugins/auth-guard';
 import { AccessRole } from '../../../packages/core-api/src/plugins/route-access';
 import { buildTestFastify } from '../../support/test-fastify';
-
-const JWT_SECRET = 'poolmaster-dev-secret-change-in-production';
-process.env.JWT_SECRET = JWT_SECRET;
+import { TEST_JWT_CREDENTIAL, TEST_JWT_SECRET } from '../../support/system-config';
 
 // A ROOT_ADMIN-only route (#236, #3161) is decided by the auth guard at `onRequest`, before
 // validation and before its own preHandler, so it reads the token itself. These cases pin both halves:
@@ -13,14 +11,14 @@ process.env.JWT_SECRET = JWT_SECRET;
 // a non-admin is refused with 403 even when the request would fail validation.
 
 function bearer(isRootAdmin: boolean): Record<string, string> {
-  const token = jwt.sign({ sub: 'user-1', email: 'user-1@example.test', isRootAdmin } satisfies jwt.JwtPayload, JWT_SECRET, { expiresIn: '15m' });
+  const token = jwt.sign({ sub: 'user-1', email: 'user-1@example.test', isRootAdmin } satisfies jwt.JwtPayload, TEST_JWT_SECRET, { expiresIn: '15m' });
   return { authorization: `Bearer ${token}`, 'content-type': 'application/json' };
 }
 
 async function buildApp() {
   const app = buildTestFastify();
   app.setErrorHandler(globalErrorHandler);
-  await app.register(authGuard);
+  await app.register(authGuard, { jwtSecret: TEST_JWT_CREDENTIAL });
   app.post('/things/:id', {
     access: { roles: [AccessRole.ROOT_ADMIN] },
     schema: {

@@ -118,21 +118,14 @@ const VoidedGamePickDtoSchema = z.object({
   movedToSlotName: z.string().nullable().describe('What the week its game was moved to is called ("Week 15"), for a GAME_MOVED pick. Null for a postponed game.'),
 }).describe('A pick voided because its game will not be played in this week (#2016). It scores nothing, and in a survivor pool its team is not used.');
 
-export const GamePicksUsedTeamDtoSchema = z.object({
-  participantId: z.uuid().describe('The team, by participant: the same team in every week\'s field.'),
-  contestSeasonSlotId: z.uuid().describe('The week the entry picked it in: a covered slot of `slotWeeks`, named there (#2634).'),
-}).describe('A team a survivor entry has already used (#1757).');
-export type GamePicksUsedTeamDto = z.infer<typeof GamePicksUsedTeamDtoSchema>;
-
 export const GamePicksSurvivorDtoSchema = z.object({
   eliminatedInSlotId: z.uuid().nullable().describe('The week that put the entry out, a covered slot of `slotWeeks`, named there (#2634): a loss, a tie, or a week not submitted by its first kickoff. Null while it is still in. An entry that is out picks no later week.'),
-  usedTeams: z.array(GamePicksUsedTeamDtoSchema).nullable().describe('The teams the entry picked in its other submitted weeks, a lost week\'s included, each with the week it was picked in: it cannot pick them again (until every team is used, where the contest allows). Null on another team\'s entry, as they could show picks not yet revealed.'),
   slotWeeks: z.array(z.object({
     contestSeasonSlotId: z.uuid().describe('The covered slot the week is (#2016).'),
     weekNumber: z.number().int().describe('1 for the contest\'s first week.'),
     name: z.string().describe('What the week is called, as on the survivor leaderboard: its slot\'s label for a playoff round, else the event\'s name.'),
     roundOfEvent: z.boolean().describe('Whether the week is one of several covered slots of its event (a playoff round), as on the survivor leaderboard.'),
-  })).describe('Every week of the season, in play order (#2016, 18.A0): each covered slot with its number and name, as the survivor leaderboard has them, so a used team or the week that put the entry out can be named. This week is the one whose `contestSeasonSlotId` is the response\'s.'),
+  })).describe('Every week of the season, in play order (#2016, 18.A0): each covered slot with its number and name, as the survivor leaderboard has them, so the week that put the entry out can be named. This week is the one whose `contestSeasonSlotId` is the response\'s.'),
 }).describe('A survivor entry\'s season as one week sees it.');
 export type GamePicksSurvivorDto = z.infer<typeof GamePicksSurvivorDtoSchema>;
 
@@ -149,7 +142,7 @@ export const GamePicksResponseSchema = z.object({
   survivor: GamePicksSurvivorDtoSchema.nullable().describe('A survivor pool\'s season for the entry; null in the other pools.'),
   status: z.enum(ContestEntryStatus).describe('The entry\'s status on this entry slot: DRAFT while picking, SUBMITTED once every game is picked and submitted. Only a submitted week counts.'),
   ownEntry: z.boolean().describe('Whether the caller is on the entry\'s team, and so sees every pick on it.'),
-  submitRefusal: z.enum(PicksSubmitRefusal).nullable().describe('Why the caller cannot submit the entry\'s picks for the week now, by the rules submitGamePicks refuses by; null when they can (#4323). The first that applies: PICKS_CLOSED (the picks take no changes: another team\'s entry, a contest that is not picking, an inactive league, an entry that is out, or a week not submitted before its first kickoff; the entry read\'s `editRefusal` says which), ALREADY_SUBMITTED, SLATE_NOT_SET (a ranked week awaiting its poll), PICKS_INCOMPLETE, CONFIDENCE_INVALID, ONE_PICK_REQUIRED, TEAM_ALREADY_USED. It says nothing of the tiebreaker, which the submit itself can carry: where `tiebreaker` is set and `tiebreakerValue` is null, the submit must send one.'),
+  submitRefusal: z.enum(PicksSubmitRefusal).nullable().describe('Why the caller cannot submit the entry\'s picks for the week now, by the rules submitGamePicks refuses by; null when they can (#4323). The first that applies: PICKS_CLOSED (the picks take no changes: another team\'s entry, a contest that is not picking, an inactive league, an entry that is out, or a week not submitted before its first kickoff; the entry read\'s `editRefusal` says which), ALREADY_SUBMITTED (nothing is left to submit; a second submit is not refused, and saves only a name or tiebreaker it carries), SLATE_NOT_SET (a ranked week awaiting its poll), PICKS_INCOMPLETE, CONFIDENCE_MISSING (a confidence pick with no value), CONFIDENCE_INVALID (every pick has one, but not 1 to `confidenceCount` each once), ONE_PICK_REQUIRED, TEAM_ALREADY_USED. It says nothing of the tiebreaker, which the submit itself can carry: where `tiebreaker` is set and `tiebreakerValue` is null, the submit must send one.'),
   missedWeek: z.boolean().describe('Whether the caller\'s own entry missed the week (#2633): still in draft when the week\'s first game kicked off, so it takes no picks for the week. False for another team\'s entry. A client shows the missed-week notice only when this is true.'),
   canEdit: z.boolean().describe('Whether the caller can still change their entry\'s picks for the week (#2633): their own entry, in an open or live contest, with a game not yet kicked off; a week left in draft at its first kickoff, a survivor week whose pick has kicked off, and a survivor entry that is out take no changes. A ranked pick\'em\'s week takes changes until its slate\'s last game locks, or its tiebreaker\'s game where it has one (#4137); while its poll is awaited it is open, with nothing to pick yet. A client offers to change picks only when this is true.'),
   pickedCount: z.number().int().describe('How many of the games have a pick. Counted on the caller\'s own entry; on another team\'s, only revealed games are counted.'),

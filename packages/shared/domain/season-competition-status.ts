@@ -7,8 +7,8 @@
  * or names its champion.
  */
 
-import { MatchSideOutcome, SeasonCompetitionStatus, SeasonSlotStatus } from '@poolmaster/contract';
-import { isSlotStatusSettled } from './slot-status';
+import { MatchSideOutcome, SeasonCompetitionStatus, type SeasonSlotStatus } from '@poolmaster/contract';
+import { isSlotStatusSettled, hasSlotPlayBegun } from './slot-status';
 import type { AnyStatusMove, StatusMove, StatusMoves } from './status-moves';
 
 /**
@@ -40,7 +40,7 @@ export type SeasonCompetitionStatusMove<To extends SeasonCompetitionStatus = Sea
 export function seasonCompetitionStatusOf(realSlotStatuses: readonly SeasonSlotStatus[]): SeasonCompetitionStatus {
   if (realSlotStatuses.length === 0) return SeasonCompetitionStatus.SCHEDULED;
   if (realSlotStatuses.every(isSlotStatusSettled)) return SeasonCompetitionStatus.COMPLETED;
-  return realSlotStatuses.some((status) => status === SeasonSlotStatus.IN_PROGRESS || status === SeasonSlotStatus.COMPLETED)
+  return realSlotStatuses.some(hasSlotPlayBegun)
     ? SeasonCompetitionStatus.IN_PROGRESS
     : SeasonCompetitionStatus.SCHEDULED;
 }

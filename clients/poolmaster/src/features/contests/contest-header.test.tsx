@@ -1,10 +1,11 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { queryOptions, QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { ContestEntryStatus, ContestStatus } from '@poolmaster/contract';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ContestDetailDto } from '@/lib/api';
+import { ApiError } from '@/lib/errors';
 import { bindApiMocks } from '@/test/msw-api';
 import { ContestEntryFrame, ContestPageFrame } from './contest-header';
 
@@ -59,22 +60,18 @@ afterEach(() => {
 
 function renderFrame({
   contestOverrides = {},
-  leagueCode = 'BIGDAWGS',
   title,
   url,
 }: {
   contestOverrides?: Partial<ContestDetailDto>;
-  leagueCode?: string;
   title?: string;
   url?: string;
 } = {}) {
   renderAt(
     <ContestPageFrame
       contest={{ ...contest, ...contestOverrides }}
-      leagueCode={leagueCode}
+      header={title === undefined ? undefined : { title }}
       testId="frame"
-      title={title}
-      headerTestId="frame-header"
     >
       <p>Page body</p>
     </ContestPageFrame>,
@@ -151,39 +148,47 @@ describe('A contest page under the wrong league', () => {
 describe('ContestEntryFrame', () => {
   const entry = { createdAt: '2026-10-20T15:00:00.000Z', updatedAt: '2026-10-29T15:00:00.000Z' };
 
-  function drawEntryFrame(status: ContestEntryStatus = ContestEntryStatus.DRAFT) {
+  /** The frame over a read of the picks, which `answer` answers. */
+  function drawEntryFrame(answer: () => Promise<{ status: ContestEntryStatus }>) {
     renderAt(
-        <ContestEntryFrame
-          contest={contest}
-          entry={entry}
-          leagueCode="BIGDAWGS"
-          phaseLabel="Open until the first game"
-          rules={['Confidence']}
-          status={status}
-          statusLine="Not submitted · submit by Thu 8:15 PM"
-          title="Birdie Hunters 2"
-        >
-          <p>The picks</p>
-        </ContestEntryFrame>,
+      <ContestEntryFrame
+        contest={contest}
+        entry={entry}
+        failed="We couldn't load these picks."
+        header={(picks) => ({
+          phaseLabel: 'Open until the first game',
+          rules: ['Confidence'],
+          status: picks.status,
+          statusLine: 'Not submitted · submit by Thu 8:15 PM',
+          title: 'Birdie Hunters 2',
+        })}
+        loading="Loading the picks..."
+        reads={queryOptions({ queryKey: ['picks'], queryFn: answer })}
+        testId="picks"
+      >
+        {(picks) => <p>The picks are {picks.status}</p>}
+      </ContestEntryFrame>,
       '/league/BIGDAWGS/contests/contest-1/entries/entry-1',
     );
   }
 
-  it('heads an entry page with the entry\'s name, its status icon instead of badges, and where the entry stands in one line under the name', () => {
-    drawEntryFrame();
+  const picksOf = (status: ContestEntryStatus) => () => Promise.resolve({ status });
 
-    expect(screen.getByTestId('contest-entry-header-name')).toHaveTextContent('Birdie Hunters 2');
+  it('heads an entry page with the entry\'s name, its status icon instead of badges, and where the entry stands in one line under the name', async () => {
+    drawEntryFrame(picksOf(ContestEntryStatus.DRAFT));
+
+    expect(await screen.findByTestId('picks-header-name')).toHaveTextContent('Birdie Hunters 2');
     expect(screen.getByTestId('contest-entry-status')).toHaveAccessibleName('Entry status: Not submitted');
     expect(screen.queryByText('Live')).not.toBeInTheDocument();
-    expect(screen.queryByTestId('contest-entry-header-status-slot')).not.toBeInTheDocument();
-    expect(screen.getByTestId('contest-entry-status-line')).toHaveTextContent(/^Not submitted · submit by Thu 8:15 PM$/);
-    expect(screen.getByText('The picks')).toBeInTheDocument();
+    expect(screen.queryByTestId('picks-header-status-slot')).not.toBeInTheDocument();
+    expect(screen.getByTestId('picks-header-meta')).toHaveTextContent(/^Not submitted · submit by Thu 8:15 PM$/);
+    expect(screen.getByText('The picks are DRAFT')).toBeInTheDocument();
   });
 
-  it('leads the status peek with the status and the contest\'s phase, not the entry\'s name again, then the contest\'s rules and the entry\'s dates', () => {
-    drawEntryFrame(ContestEntryStatus.SUBMITTED);
+  it('leads the status peek with the status and the contest\'s phase, not the entry\'s name again, then the contest\'s rules and the entry\'s dates', async () => {
+    drawEntryFrame(picksOf(ContestEntryStatus.SUBMITTED));
 
-    fireEvent.click(screen.getByTestId('contest-entry-status'));
+    fireEvent.click(await screen.findByTestId('contest-entry-status'));
 
     expect(screen.getByTestId('contest-entry-status-callout')).not.toHaveTextContent('Birdie Hunters 2');
 
@@ -192,6 +197,37 @@ describe('ContestEntryFrame', () => {
     expect(screen.getByTestId('contest-entry-status-rules')).toHaveTextContent('Confidence');
     expect(screen.getByTestId('contest-entry-status-created')).toHaveTextContent('2026');
     expect(screen.getByTestId('contest-entry-status-last-updated')).toHaveTextContent('2026');
+  });
+
+  it('holds the header\'s place over the page\'s own loading line until the picks are there', async () => {
+    drawEntryFrame(() => new Promise(() => undefined));
+
+    expect(await screen.findByTestId('picks-loading')).toHaveTextContent('Loading the picks...');
+    expect(screen.getByTestId('picks-header')).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { level: 1 })).not.toBeInTheDocument();
+  });
+
+  it('holds the header\'s place over one failed line when the picks do not load, and draws the page once Try again reads them', async () => {
+    const answer = vi.fn().mockRejectedValueOnce(new Error('unreachable')).mockResolvedValue({ status: ContestEntryStatus.DRAFT });
+    drawEntryFrame(answer);
+
+    const failed = await screen.findByTestId('picks-error');
+    expect(failed).toHaveTextContent("We couldn't load these picks.");
+    expect(screen.getByTestId('picks-header')).toBeInTheDocument();
+
+    fireEvent.click(within(failed).getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByTestId('picks-header-name')).toHaveTextContent('Birdie Hunters 2');
+  });
+
+  it.each([
+    ['are not there', 404, 'PREDICTION_ENTRY_NOT_FOUND', 'picks-not-found'],
+    ['are not this viewer\'s to see', 403, 'FORBIDDEN', 'picks-no-access'],
+  ])('leads back to the contest, with no Try again, when the picks %s', async (_, status, code, testId) => {
+    drawEntryFrame(() => Promise.reject(new ApiError({ error: { code, message: 'Refused' } }, status)));
+
+    const end = await screen.findByTestId(testId);
+    expect(within(end).getByRole('link', { name: 'Back to Masters Pool' })).toHaveAttribute('href', '/league/BIGDAWGS/contests/contest-1');
+    expect(within(end).queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
   });
 });
 

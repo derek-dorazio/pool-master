@@ -90,7 +90,7 @@ function UnavailableButton({ children, placement, reason, ...look }: ButtonLook 
       <BaseButton {...look} aria-describedby={reasonId} aria-disabled="true" disabled={false} isLoading={false} onClick={undefined} type="button">
         {children}
       </BaseButton>
-      <p className="text-xs text-muted-foreground" id={reasonId}>{reason}</p>
+      <p className="text-xs [color:var(--button-reason-text)]" id={reasonId}>{reason}</p>
     </div>
   );
 }

@@ -1392,8 +1392,8 @@ when it answers and roll back together when it throws, so no failure leaves half
   for up to its limit; a lease renewal takes a second. The pool size is in
   `infrastructure/terraform/README.md` *Database Connection Pool*.
 - **Limits.** A write route's transaction may stay open 30 seconds, wait 10 for a connection and
-  wait 5 for any one row lock (`ROUTE_UNIT_OF_WORK`); a job's or sweep's 120, 10 and 30
-  (`JOB_UNIT_OF_WORK`). The lock wait is the unit's first statement, set for its transaction alone
+  wait 5 for any one row lock (`timeout.requestTransaction` in the system config); a job's or sweep's 120, 10 and 30
+  (`timeout.jobTransaction`). The lock wait is the unit's first statement, set for its transaction alone
   (`lock_timeout`, #3071); no other code sets a timeout. Work longer than that splits into batches.
 - **A write that cannot get its lock or its connection in time answers `BUSY_TRY_AGAIN`** (503,
   `Retry-After: 2`; a job's attempt fails and is tried again): today that is a lock read
@@ -1524,6 +1524,48 @@ one, and `systemClock` (by any import name) named outside the composition root o
 anywhere. It covers all of `packages/core-api/src` with no baseline. `new Date(value)` builds a
 date and is not a clock read.
 
+### System tuning and credentials
+
+What this process is told by its environment lives in two places and no third (owner 2026-12-31):
+`SystemConfig` in `packages/core-api/src/core/config.ts`, and the keystore (AWS Secrets Manager).
+
+- **System tuning is a field of `SystemConfig`**: how often, how many at once, how long, how big, how
+  many retries. Its default, its unit (in the key's name) and the range an override may take are in
+  the one schema. `readSystemConfig(env)` reads it once, as the app is composed, and refuses to start
+  on a bad value. The composition root hands each module its part as options: no module reads the
+  environment or declares a tuning constant, and the packages under `packages/` other than
+  `core-api` take the values as arguments.
+- **What counts as tuning.** The test is in `domain-model-conventions-rules.md` §17 *Rules Live In
+  The Model, Not In Code*, under *What is outside the domain model*. A number the product states,
+  or that decides when a person is told something or when something happens to their contest, is a
+  product rule and is not in `SystemConfig`.
+- **Shared profiles, not a number per use.** How often to check for work, how to retry, how long to
+  wait, page and body sizes, request limits, cache lifetimes and kept days are each a small closed
+  set of profiles named for their purpose (`checkEvery.queueMs`, `timeout.jobTransaction`), never
+  for their value. A use is wired to a profile that exists; it never adds a number, or an override,
+  of its own. A new profile goes to an architecture review (`workflow-rules.md` §2 *Architecture
+  review before a cross-cutting change*).
+- **A group of a module's own** holds only a value that no other module can have, such as how many
+  jobs run at once (`jobs.concurrency`). Its comment says why no profile fits, and a new one goes to
+  the same review.
+- **Retry and run again are different** (owner 2026-12-31). A synchronous call is tried again on
+  one of two retry profiles, both over in seconds: `failFast` for a best-effort call and `tryHard`
+  for one that must get through. A rate-limited call waits as long as the other side asks, never the
+  profile's time. Queued work that failed is run again later, on the one `rerun` setting. A module
+  moved onto either gives up its own attempt counter or resend loop in the same PR.
+- **One override rule.** `SYSTEM_CONFIG_` and the value's place in the schema, in capitals:
+  `checkEvery.queueMs` is `SYSTEM_CONFIG_CHECK_EVERY_QUEUE_MS`. A set variable with that prefix that
+  names no value refuses to start. Terraform sets only what truly differs by environment.
+- **A credential comes only from the keystore**, through the ECS task's `secrets` block (locally, the
+  developer's own `.env`), and is read by the same function. It is a `Credential`, which prints as
+  redacted and is opened with `reveal()` only where it is used. It has no default: a missing one
+  refuses to start.
+- **What is neither.** A fixed identifier (a job lock key, a provider's error name) is code beside
+  its owner. A value a root admin changes while the app runs is a platform setting (§6 *Runtime
+  settings live in the database, not in env*).
+- **Tests** build a config through the same reader with overrides passed in
+  (`tests/support/system-config.ts`), never by setting `process.env`.
+
 ### DTOs and routes
 
 **An entity has one Summary and one Detail, or one plain shape, and an edge has one shape: never
@@ -1632,9 +1674,10 @@ How the app *behaves* must be changeable without a Terraform apply or a redeploy
 
 - **Env / Terraform holds secrets and how this deployment is wired:** `DATABASE_URL`,
   `JWT_SECRET`, cloud region and credentials, the mail transport and sender identity, SMTP
-  host/port/credentials, `APP_BASE_URL`, and the sports data provider settings.
-- **A settings group in the database holds behaviour:** on/off switches, intervals, and
-  choices between things the deployment already has.
+  host/port/credentials, `APP_BASE_URL`, and the sports data provider settings. System tuning
+  has its defaults in code and an environment override (§5 *System tuning and credentials*).
+- **A settings group in the database holds behaviour a root admin changes while the app runs:**
+  on/off switches, intervals, and choices between things the deployment already has.
 - **A settings group never holds a secret.** Its payload is served to root-admin screens and
   copied into the change history.
 

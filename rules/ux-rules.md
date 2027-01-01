@@ -236,8 +236,10 @@ Use those conventions as the starting point, but bias toward a consumer app:
 ### Moving around: one bar, three levels (owner 2026-12-30)
 
 The pieces that draw this are in transition; see `architecture-principles.md` §5 row M.
-A page chooses none of it and passes none of it: a new page gets an entry in its mode's
-navigation map, and the app shell draws the bar and rows from the map and the address.
+A page chooses none of it and passes none of it: a new page is one row in the page registry
+(`react-ui-rules.md` §3 *Route Constants Clarification*), its mode's menu names it by key, and
+the app shell draws the bar and rows from the menu and the page on screen. A menu holds no
+page's name and no address; it owns its order, its grouping and its own headings.
 Where §12 still describes a tab strip inside a page, that is what stands until its page moves,
 and nothing new copies it. At phone width a side column of sports and leagues is a grouped
 filter picker (`FilterPicker`).
@@ -420,7 +422,7 @@ administration area (root admin included), reusing the same shared components.
 2. **One league menu.** Member pages share one menu under the app bar (Home,
    Championships, the viewer's own squad by its
    name — **Yours** until they have one — and Members). The app shell draws it
-   from the league's navigation map as the shared `NavigationBar`, and a page
+   from the league's menu as the shared `NavigationBar`, and a page
    with views of its own (Championships) shows them as the bar's attached second
    row, never as tabs in the page (#4309). There is
    no Contests item: Home is the league's one list of current contests (up to
@@ -435,7 +437,7 @@ administration area (root admin included), reusing the same shared components.
    Commissioner tools button at its right end. The league selector stays in the
    app bar. An administration area replaces the league menu with its own frame.
    How the areas and their levels are drawn is §5 *Moving around: one bar, three levels*;
-   all three are drawn that way, by the app shell from one navigation map per mode.
+   all three are drawn that way, by the app shell from one menu per mode.
    Commissioner tools is the bar in its navy mode: the way back to the league
    first, then Settings, Members, Invites and Contests; Settings opens its own
    pages (General, Championships, Event emails, Plan) as the second row, and a
@@ -571,7 +573,7 @@ administration area (root admin included), reusing the same shared components.
 9. **One header per entity's pages.** Pages that show one entity from
    different angles share one header and link `PageTabs` between them,
    not "Back to" and "View" links on each page. A contest's pages share
-   `ContestPageFrame`, the plain `PageHeader` with no card and the contest's
+   `ContestPageFrame`, a `Page` whose title is the contest's name, with the contest's
    status badge in the status slot. It draws no trail: the way back is the
    navigation's second row (#4309), to Home on that contest, scrolled to it and
    tinted (`?focus=`), or to My team's Past contests once it is final, and from
@@ -1076,7 +1078,7 @@ extra text answers:
 | "How does this work?" | `HelpTip` | **?** right after a page title, section title or form label | Mouse hover, or Enter on its button; tap on a phone |
 | "Who or what is this?" | `DetailsPeek` | **i** right after one thing's name (entry, event, golfer, team, contest), or its status glyph; or a value itself, dotted underneath, such as a game's score opening that game's stats; or a board's cell itself, such as a squares box opening its holder | Mouse hover after a short delay, Enter on its button, or a tap |
 | "Show me the breakdown." | `ExpandableRow` | Chevron at the row's right end | Click or tap only; stays open |
-| "You must know this now." | `Notice` | **!** with its tone, right above what it affects | Always visible |
+| "You must know this now." | `Notice` | Its tone's mark (**i** for info, a warning triangle, a cross in a circle for danger, a tick for success), right above what it affects | Always visible |
 
 1. **No inline explainer text.** No sentence in a page, section or form body says
    what the page, section or setting is or how it works. It goes in a `HelpTip`

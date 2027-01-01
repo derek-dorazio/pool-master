@@ -1,8 +1,9 @@
-import { useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query';
+import { queryOptions, useQuery, useQueryClient, type QueryKey } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
 import type { ContestStatus } from '@poolmaster/contract';
 import { getContestOptions, getContestQueryKey, getContestStatusOptions, type ContestDetailDto, type ContestStatusDto } from '@/lib/api';
 import { readsOf } from '@/lib/api-reads';
+import { asOfRead, timedRead } from '@/lib/timed-read';
 import { refreshOnContestStatusChange } from './contest-status';
 
 /** One contest's read: what a write that changes the contest, its entry counts or the viewer's entries makes stale. */
@@ -11,8 +12,8 @@ export function contestReads(contestId: string) {
 }
 
 /** One contest by id (#1161), as the single-contest read returns it. */
-export function useContestQuery(contestId: string) {
-  return useQuery({
+export function contestQueryOptions(contestId: string) {
+  return queryOptions({
     ...getContestOptions({ path: { contestId } }),
     select: (answer) => answer.contest,
     enabled: Boolean(contestId),
@@ -20,20 +21,9 @@ export function useContestQuery(contestId: string) {
   });
 }
 
-/** The longest wait a browser timer keeps: one set for longer fires at once. */
-const LONGEST_TIMER_MS = 2 ** 31 - 1;
-
-/** When an answer was made, and when to ask again. */
-export type CheckTimes = Pick<ContestStatusDto, 'answeredAt' | 'checkAgainAt'>;
-
-/**
- * How long until the API wants to be asked again: its `checkAgainAt`, counted from its own clock
- * (`answeredAt`), so a device whose clock is wrong still waits the right time. False when it wants
- * no more checks. A wait longer than a timer keeps ends early, and the next answer sets the rest.
- */
-export function nextCheckIn(check: CheckTimes | undefined): number | false {
-  if (!check?.checkAgainAt) return false;
-  return Math.min(Date.parse(check.checkAgainAt) - Date.parse(check.answeredAt), LONGEST_TIMER_MS);
+/** One contest by id, for a reader that is not a page's frame. */
+export function useContestQuery(contestId: string) {
+  return useQuery(contestQueryOptions(contestId));
 }
 
 /** What the status check answers of a contest that the contest read answers too: one of these differing is a change. */
@@ -67,16 +57,15 @@ function useContestReadAgain(contestId: string, receivedAt: number, isChanged: (
  */
 function useContestStatusCheck(contestId: string) {
   const check = useQuery({
-    ...getContestStatusOptions({ path: { contestId } }),
+    ...timedRead(getContestStatusOptions({ path: { contestId } }), 'contestStatus'),
     select: (answer) => answer.contestStatus,
     enabled: Boolean(contestId),
     // The next check may be days away, so one that fails is asked again now.
     retry: 3,
-    refetchInterval: (read) => nextCheckIn(read.state.data?.contestStatus),
-    refetchOnWindowFocus: 'always',
   });
   const answer = check.data;
   useContestReadAgain(contestId, check.dataUpdatedAt, (contest) => answer !== undefined && CHECKED_FIELDS.some((field) => (contest[field] ?? null) !== answer[field]));
+  return check;
 }
 
 /**
@@ -111,13 +100,15 @@ export function useContestOnceSettled(contestId: string, standing: { checkAgainA
  * One contest by id, for a page that shows a live read under it: read on load, and again when the
  * status check says it changed (#4095). When the contest's status changes, `dependentReads` names
  * that read, which is then read again at once: its own poll starts at go-live and reads the final
- * standings at settlement.
+ * standings at settlement. They are read again too when the check has nothing left to watch for and
+ * the status is the same: a contest still being set up past its lock. `asOf` is when the check was
+ * last answered, for a time counted down on the page.
  */
 export function useLiveContestQuery(contestId: string, dependentReads: (contest: ContestDetailDto) => readonly QueryKey[]) {
   const queryClient = useQueryClient();
-  const query = useContestQuery(contestId);
-  useContestStatusCheck(contestId);
-  const contest = query.data;
+  const contestQuery = useContestQuery(contestId);
+  const check = useContestStatusCheck(contestId);
+  const contest = contestQuery.data;
   const seenStatus = useRef<ContestStatus | undefined>(undefined);
   useEffect(() => {
     if (!contest) {
@@ -126,5 +117,14 @@ export function useLiveContestQuery(contestId: string, dependentReads: (contest:
     refreshOnContestStatusChange(queryClient, seenStatus.current, contest.status, dependentReads(contest));
     seenStatus.current = contest.status;
   }, [contest, dependentReads, queryClient]);
-  return query;
+  const isWatched = useRef(false);
+  const answer = check.data;
+  useEffect(() => {
+    if (!answer || !contest) return;
+    if (isWatched.current && answer.checkAgainAt === null && answer.status === contest.status) {
+      for (const queryKey of dependentReads(contest)) void queryClient.invalidateQueries({ queryKey });
+    }
+    isWatched.current = answer.checkAgainAt !== null;
+  }, [answer, contest, dependentReads, queryClient]);
+  return { contestQuery, asOf: asOfRead(check) };
 }

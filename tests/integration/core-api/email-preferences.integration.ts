@@ -8,7 +8,7 @@ import {
   EmailUnsubscribeResponseSchema,
   type EmailPreferencesResponse,
 } from '@poolmaster/shared/dto';
-import { readJwtSecret } from '../../../packages/core-api/src/core/config';
+import { Credential } from '../../../packages/core-api/src/core/config';
 import { UnsubscribeTokens } from '../../../packages/core-api/src/modules/email';
 import { expectMatchesSchema } from '../../support/expect-matches-schema';
 import {
@@ -20,6 +20,7 @@ import {
   teardownIntegrationTests,
   integrationOwners,
 } from '../helpers';
+import { TEST_JWT_CREDENTIAL } from '../../support/system-config';
 
 beforeAll(async () => {
   await setupIntegrationTests();
@@ -110,7 +111,7 @@ describe('email preferences on the account', () => {
 });
 
 describe('one-click unsubscribe', () => {
-  const tokens = () => new UnsubscribeTokens(readJwtSecret());
+  const tokens = () => new UnsubscribeTokens(TEST_JWT_CREDENTIAL);
 
   it('turns the category off for the user the link names, without a session, from a mail app\'s one-click form post', async () => {
     const member = await createTestUser();
@@ -142,7 +143,7 @@ describe('one-click unsubscribe', () => {
 
   it('refuses a link this app did not issue with 400 EMAIL_UNSUBSCRIBE_LINK_INVALID and changes nothing', async () => {
     const member = await createTestUser();
-    const forged = new UnsubscribeTokens('not-this-apps-secret').issue({ userId: member.user.id, category: 'RECEIPTS' });
+    const forged = new UnsubscribeTokens(new Credential('not-this-apps-secret')).issue({ userId: member.user.id, category: 'RECEIPTS' });
 
     const response = await getApp().inject({ method: 'POST', url: `/api/v1/email/unsubscribe?token=${encodeURIComponent(forged)}` });
 

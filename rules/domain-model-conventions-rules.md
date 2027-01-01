@@ -1493,6 +1493,11 @@ instead of a database table.
 - **What it covers.** A closed set the product defines, whose members and facts are fixed
   between deployments and changed by PR: a contest type, a scoring family, a plan feature, a
   background job type, a finding kind, a slot kind, a pricing profile.
+- **Prefer a property on what already exists** (owner 2026-12-31). A value that belongs to one
+  thing is a named value on that thing's existing domain object, in its domain file, with no
+  port and no adapter. A value that is one of a list goes on that list's definition as a field.
+  A definition is for a set with members; no new type is made for a lone value, and no new set
+  is made where an existing definition's members already cover it.
 - **The object.** One named domain type per set, `<Thing>Definition`, with a `code` (the enum
   value), a required `description` for agents and root admins (§10 *Full-path names*, **A
   profile or definition row describes itself**) and one typed field per fact. It holds no words
@@ -1566,9 +1571,9 @@ instead of a database table.
   - A runtime setting's default value. It is part of its settings group's definition
     (`architecture-rules.md` §6 *Runtime settings live in the database, not in env*), used
     until a root admin saves the group.
-  - A domain rule's own number, keyed by nothing (a time window). It is named in the one
-    domain file that computes with it, or is a platform setting if it changes without a
-    deployment. A number that differs by member of a set is a field on that set's definition.
+  - A domain rule's own number, keyed by nothing (a time window, a limit). Its home is the
+    object it belongs to (**Prefer a property on what already exists**, above), or a platform
+    setting if the owner asks for it to change without a deployment.
     A fact about one league or season is a column (*Per-league facts*, above).
 - **What is outside the domain model.** This is the whole list (`architecture-principles.md`
   §2). Anything else is in the model.
@@ -1591,9 +1596,23 @@ instead of a database table.
     display strings are; which email is sent, to whom and when is in the model.
   - What a route requires. The route states the permission it needs; the permission rule
     itself is in the model.
+  - System tuning: thread counts, connection pools, batch sizes, timeouts, how often a job
+    looks for work, and resiliency settings such as retries. The domain model is events,
+    participants, matches, contests, entries and trophies, and leagues, squads and members;
+    these values are hosting, scaling and tuning, which is environment specific (owner
+    2026-12-31). **The test:** a number is a rule of the product if the product would state it
+    to a person (How to Play, a plan's terms, an email's promise, a refusal that tells them the
+    limit). It is system tuning if it exists to protect capacity or security and the person is
+    only ever told to try again later. So a limit on requests per minute is tuning, and a send
+    limit per day that the product states is a domain rule's number.
+    A number that decides when an admin or a member is told something, or when something
+    happens to their contest, is also a rule of the product, stated or not (how long a cup
+    waits before it is reported uncrowned).
+    Where these values live: `architecture-rules.md` §5 *System tuning and credentials*.
   - Logging and operations vocabulary: log event names, metric names, alarm thresholds.
   - Deployment configuration: values that differ by environment (an address, a secret, a pool
-    size, a cache lifetime). A number that is the same in every environment and changes what
+    size, a cache lifetime). Where it lives, with system tuning and credentials, is
+    `architecture-rules.md` §5 *System tuning and credentials*. A number that is the same in every environment and changes what
     the product does is a domain rule's number or a platform setting, never an environment
     variable. A schedule a root admin can change is a runtime setting; one that is fixed is
     on its job type's definition.

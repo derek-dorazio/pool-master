@@ -65,6 +65,7 @@ export function Button({
     <Component
       className={cn(buttonVariants({ layout, size, variant }), placementClassName(placement))}
       data-selected={isSelected || undefined}
+      data-variant={variant ?? "primary"}
       aria-busy={isBusy || undefined}
       aria-disabled={isBusy || undefined}
       disabled={disabled}
@@ -101,6 +102,7 @@ export function LinkButton({
         placementClassName(placement),
         isDisabled ? "pointer-events-none opacity-60" : null,
       )}
+      data-variant={variant ?? "primary"}
       {...props}
     >
       {children}

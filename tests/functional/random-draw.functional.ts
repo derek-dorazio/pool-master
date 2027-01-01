@@ -2,12 +2,13 @@ import {
   acceptInvitation,
   enterContest,
   generateInviteLink,
+  getContest,
   getSelectionState,
   runContestDraw,
   selectContestPick,
   unselectContestPick,
 } from '@poolmaster/contract/sdk';
-import { ContestType } from '@poolmaster/shared/domain';
+import { ContestType, PicksSubmitRefusal } from '@poolmaster/shared/domain';
 import { attachContestEvent, buildLeagueWithCommissioner, buildRegisteredUser, seedContestFixture } from './builders';
 import {
   cleanupFunctionalData,
@@ -132,6 +133,18 @@ describe('SDK Functional: Sweepstakes', () => {
       path: { contestId, entryId: fixture.memberEntryId, sportEventParticipantId: memberDealt ?? '' },
     });
     expectFunctionalError(memberUnpick, { status: 409, code: 'SELECTION_DEALT_BY_DRAW' });
+  });
+
+  it('says a sweepstakes\' members do not pick, that an entry is still owed its picks before the draw, and that its dealt picks are closed after it (#4379)', async () => {
+    const { contestId, commissioner, commissionerEntryId } = await seedRandomDrawFixture();
+    const room = async () => (await getSelectionState({ client: commissioner.client, path: { contestId }, query: { entryId: commissionerEntryId } })).data;
+
+    const contest = await getContest({ client: commissioner.client, path: { contestId } });
+    expect(contest.data.contest.membersPick).toBe(false);
+    expect(await room()).toMatchObject({ submitRefusal: PicksSubmitRefusal.PICKS_INCOMPLETE, lineupSummary: null });
+
+    await runContestDraw({ client: commissioner.client, path: { contestId } });
+    expect((await room()).submitRefusal).toBe(PicksSubmitRefusal.PICKS_CLOSED);
   });
 
   it('answers drawOpen true in the room before the draw, and false in the draw\'s answer and the room once drawn', async () => {

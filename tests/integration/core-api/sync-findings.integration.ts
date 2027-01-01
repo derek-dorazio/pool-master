@@ -48,7 +48,6 @@ import { SyncFindingRetention } from '../../../packages/core-api/src/modules/ing
 import { indexCheck } from '../index-check';
 import { SYNC_FINDINGS_READ_WHOLE } from '../../../packages/core-api/src/modules/ingestion/findings/findings-reads-whole';
 import { asJobUnit, asWriteRoute, asWriteRouteCalls, cleanupTestData, createTestUser, eachCallAsWriteRoute, getApp, getAppPrisma, getPrisma, integrationBackgroundJobs, setupIntegrationTests, teardownIntegrationTests, integrationAdapters, integrationOverrideOffers, integrationParticipantService, integrationOwners } from '../helpers';
-import { BACKGROUND_JOB_MAX_ATTEMPTS } from '../../../packages/core-api/src/modules/background-jobs';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { syncLeagueTo, syncSeasonsTo } from '../../support/league-sync';
 import { nameSlotDefinitionFor } from '../../support/sync-slots';
@@ -59,10 +58,11 @@ import { oneEventSlotId, testSlotIdIn } from '../../support/test-slots';
 import { createSlottedEvent, createEventOnSlots } from '../../support/slotted-events';
 import { fakeLogger } from '../../support/fake-logger';
 import { PrismaUnitOfWork } from '../../../packages/core-api/src/adapters/prisma-unit-of-work';
-import { JOB_UNIT_OF_WORK, outsideUnitOfWork } from '../../../packages/core-api/src/core/unit-of-work';
+import { outsideUnitOfWork } from '../../../packages/core-api/src/core/unit-of-work';
 import { syncedBy } from '../../support/selected-mapping';
 import { providerRowsReading } from '../../support/provider-rows-reading';
 import { emptySyncWriteDiagnostics } from '../../../packages/core-api/src/modules/ingestion/core/sync-write-diagnostics';
+import { JOB_UNIT_OF_WORK, TEST_TUNING } from '../../support/system-config';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -1088,7 +1088,7 @@ describe('the failed sync finding (#2092)', () => {
     }));
     // A field sync job every try of which stopped mid-run, its last try's run still IN_PROGRESS: the next claim gives up on it.
     const job = await prisma.backgroundJob.create({
-      data: { type: 'SYNC_EVENT_FIELD', trigger: JobTrigger.SCHEDULE, payload: { of: 'OWN_RUN', sportEventId: event.id }, attempts: BACKGROUND_JOB_MAX_ATTEMPTS, runAt: new Date(Date.now() - 60_000) },
+      data: { type: 'SYNC_EVENT_FIELD', trigger: JobTrigger.SCHEDULE, payload: { of: 'OWN_RUN', sportEventId: event.id }, attempts: TEST_TUNING.rerun.queuedWorkMs.length + 1, runAt: new Date(Date.now() - 60_000) },
     });
     const run = (backgroundJobId: string | null, status: typeof ProviderSyncRunStatus.IN_PROGRESS | typeof ProviderSyncRunStatus.SUBMITTED, kind: 'FIELD' | 'SCORES' = 'FIELD') => asWriteRoute(() => syncRuns.create({
       providerCode: ProviderCode.BALLDONTLIE, kind, trigger: JobTrigger.SCHEDULE, sportLeagueId: league.id, sportEventId: event.id,
@@ -1098,7 +1098,7 @@ describe('the failed sync finding (#2092)', () => {
     // A Sync now's job of the same event, every lease on which lapsed before a try started its run: the run names no job yet, only the job's payload names it.
     const neverStarted = await run(null, ProviderSyncRunStatus.SUBMITTED, 'SCORES');
     const syncNowJob = await prisma.backgroundJob.create({
-      data: { type: 'SYNC_EVENT_SCORES', trigger: JobTrigger.SYSTEM, payload: { of: 'SUBMITTED_RUN', sportEventId: event.id, syncRunId: neverStarted.id }, attempts: BACKGROUND_JOB_MAX_ATTEMPTS, runAt: new Date(Date.now() - 60_000) },
+      data: { type: 'SYNC_EVENT_SCORES', trigger: JobTrigger.SYSTEM, payload: { of: 'SUBMITTED_RUN', sportEventId: event.id, syncRunId: neverStarted.id }, attempts: TEST_TUNING.rerun.queuedWorkMs.length + 1, runAt: new Date(Date.now() - 60_000) },
     });
     const failedFindings = () => prisma.providerSyncFinding.findMany({
       where: { sportLeagueId: league.id, kind: ProviderSyncFindingKind.SYNC_FAILED },

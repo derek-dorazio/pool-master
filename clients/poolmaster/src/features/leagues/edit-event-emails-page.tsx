@@ -34,14 +34,14 @@ import { leagueReads } from './league-cache';
 import { buildLeagueAdminPath } from './league-routing';
 import { useLeagueContext } from './use-league-context';
 import { createContestMenuReads } from '@/features/contests/create-contest/use-create-contest-menu-query';
-import { useLeagueFavoriteSportLeaguesQuery, favoriteSportLeagueReads } from './use-league-favorite-sport-leagues-query';
+import { useLeagueSettingsQuery, leagueSettingsReads } from './use-league-settings-query';
 
 const favoriteSportsWrite = apiWrite(updateLeagueEventEmailSettingsMutation, {
-  // The league (its delivery choice), the favorites read, and Create contest's menu, whose
+  // The league (its delivery choice), the League settings read, and Create contest's menu, whose
   // "Your leagues" group lists them.
   invalidates: (answer, request) => [
     ...leagueReads(answer.league),
-    ...favoriteSportLeagueReads(request.path.id),
+    ...leagueSettingsReads(request.path.id),
     ...createContestMenuReads(request.path.id),
   ],
   saved: () => ({ title: displayString('page.leagues.favoriteSportsSaved'), tone: 'success' }),
@@ -60,7 +60,7 @@ export function EditEventEmailsPage() {
   const { leagueCode = '' } = useParams<{ leagueCode: string }>();
   const { league } = useLeagueContext(leagueCode);
   const sportLeaguesQuery = useSportLeaguesQuery();
-  const favoritesQuery = useLeagueFavoriteSportLeaguesQuery(league?.id ?? '', { enabled: league?.status === LeagueStatus.ACTIVE });
+  const settingsQuery = useLeagueSettingsQuery(league?.id ?? '', { enabled: league?.status === LeagueStatus.ACTIVE });
   const sports = useMemo(() => groupEventEmailSportLeagues(sportLeaguesQuery.data ?? []), [sportLeaguesQuery.data]);
 
   // The guard above this page has already loaded the league context.
@@ -85,12 +85,12 @@ export function EditEventEmailsPage() {
     >
       {() => (
         <QueryState
-          error={extractErrorMessage(favoritesQuery.error, { fallback: displayString('page.leagues.favoriteSportsLoadFailed') })}
+          error={extractErrorMessage(settingsQuery.error, { fallback: displayString('page.leagues.favoriteSportsLoadFailed') })}
           loading={displayString('page.leagues.editEventLoadingSportLeagues')}
-          query={favoritesQuery}
+          query={settingsQuery}
           testId="edit-event-emails-favorites"
         >
-          {(favorites) => <FavoriteSportsForm favoriteSportLeagueIds={favorites.favoriteSportLeagueIds} key={league.id} league={league} sports={sports} />}
+          {(settings) => <FavoriteSportsForm favoriteSportLeagueIds={settings.favoriteSportLeagueIds} key={league.id} league={league} sports={sports} />}
         </QueryState>
       )}
     </QueryState>

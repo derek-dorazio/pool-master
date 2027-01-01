@@ -28,7 +28,7 @@ const meta = {
         piece: { NavigationBar },
         kind: "composite",
         job: "The bar under the app bar and its attached rows: where you are and where you can go, in the league, Commissioner tools and Manage.",
-        useWhen: "Never from a page. The app shell draws it from the navigation map; a new page gets an entry in its mode's map.",
+        useWhen: "Never from a page. The app shell draws it from the mode's menu; a new page gets a row in the page registry, and its mode's menu names it by key.",
         notWhen: [
           { when: "choosing a record", use: { FilterPicker } },
           { when: "showing part of one list", use: { ViewFilter } },

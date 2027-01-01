@@ -1,6 +1,6 @@
 /**
  * EMAIL_CONFIG (#450): whether system email is sent, which templates are on, and who it may go
- * to. Root admins change it on /manage/settings; every core-api task sees a save within the
+ * to. Root admins change it on /manage/notifications; every core-api task sees a save within the
  * settings refresh. Transport and sender address stay in env (`EMAIL_PROVIDER`, `SMTP_*`,
  * `SES_*`), since they describe how the deployment is wired. EmailService reads it on every
  * email it records, and the sender reads the rate, the switches and the allow list on every batch.

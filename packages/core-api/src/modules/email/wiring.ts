@@ -8,7 +8,7 @@ import { systemClock } from '../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
 import type { EmailConfig } from '@poolmaster/shared/dto';
 import type { EmailMessageRepository, EmailOptOutRepository, EmailSuppressionRepository, UserRepository } from '@poolmaster/shared/db';
-import { readAppEnv, readJwtSecret } from '../../core/config';
+import { readAppEnv, type Credential } from '../../core/config';
 import type { PlanEntitlementsService } from '../plans/plan-entitlements-service';
 import { EmailDeliveryEvents } from './email-delivery-events';
 import { EmailMessageRetention } from './email-message-retention';
@@ -56,13 +56,15 @@ export function createEmailOutbox(options: {
    * waking this task's, which never starts. True unless set.
    */
   wakesSender?: boolean;
-  /** How often the sender's timer looks for due email; its default unless set. */
-  senderTickMs?: number;
+  /** How often the sender's timer looks for due email. */
+  senderTickMs: number;
+  /** Signs the links that stop an email. */
+  jwtSecret: Credential;
 }): EmailOutbox {
   const mailConfig = readMailDeliveryConfig(options.env);
   const transport = createMailDeliveryProvider(mailConfig, options.logger);
   const { emailMessages: messages, emailSuppressions: suppressions, emailOptOuts: optOuts, users } = options.ports;
-  const unsubscribeTokens = new UnsubscribeTokens(readJwtSecret());
+  const unsubscribeTokens = new UnsubscribeTokens(options.jwtSecret);
   const sender = new EmailSender({ now: systemClock,
     messages,
     transport,

@@ -1,6 +1,7 @@
-import { MatchFormat, SportEventStatus } from '@poolmaster/contract';
+import { MatchFormat, type SportEventStatus } from '@poolmaster/contract';
 import type { SportEventSlotDefinition } from './contest-management-types';
 import { playsKnockoutRounds } from './template-coverage';
+import { isEventReleased } from './sport-event-status';
 
 /**
  * Whether an event is played as games between two sides (#698, #2008): some slot it covers is
@@ -20,7 +21,7 @@ export function eventPlaysMatches(event: { slotDefinitions: readonly Pick<SportE
  * and the release's consequence (#3300) read.
  */
 export function areEventSeedsLocked(event: { status: SportEventStatus; slotDefinitions: readonly Pick<SportEventSlotDefinition, 'matchFormat'>[] }): boolean {
-  return eventPlaysMatches(event) && event.status !== SportEventStatus.DRAFT;
+  return eventPlaysMatches(event) && isEventReleased(event);
 }
 
 /**

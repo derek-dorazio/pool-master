@@ -305,8 +305,8 @@ test('act 4: the feed reports the race, its official finishing order, which comp
     await adminSignIn(page, readAdminCredentials());
   });
 
-  await test.step('the race\'s old results link opens its Rounds and matches tab, which offers no result entry', async () => {
-    await page.goto(`/manage/sports/auto-racing/events/${state.raceId}/results`);
+  await test.step('the race\'s Rounds and matches page offers no result entry', async () => {
+    await page.goto(`/manage/sports/auto-racing/events/${state.raceId}/rounds`);
     await expect(page.getByTestId('root-admin-event-tab-rounds')).toHaveAttribute('aria-current', 'page');
     await expect(page.getByTestId('root-admin-event-rounds-tab')).toBeVisible();
     // A race's result comes from its feed (#2008): no admin panel enters one.

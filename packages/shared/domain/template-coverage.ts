@@ -205,6 +205,41 @@ export function compareSlotStarts(left: Date | null, right: Date | null): number
 }
 
 /**
+ * The rounds a contest covering these of the Season's slots covers (#4416): their slot definitions,
+ * each once. What its tier set, prices and games are checked by before the contest exists.
+ */
+export function seasonSlotsRoundCoverage(slots: readonly { id: string; slotDefinitionId: string }[], coveredSeasonSlotIds: readonly string[]): ContestRoundCoverage {
+  return { slotDefinitionIds: [...new Set(slots.filter((slot) => coveredSeasonSlotIds.includes(slot.id)).map((slot) => slot.slotDefinitionId))] };
+}
+
+/**
+ * The slot definitions a contest of the template started at `startSlotDefinitionId` covers (#4416),
+ * for a caller holding no Season slots, such as an event page's offer: that one under ONE_SLOT, it
+ * and the listed slots after it under FROM_SLOT, every listed one otherwise. A template's slots
+ * have no dates, so tournaments, each an event of its own, follow in `compareSlotDefinitions`' order.
+ * None when the template does not list the start: no contest of it starts there, which
+ * `resolveCoveredSeasonSlots` refuses too.
+ * Don't use for: a contest being made, whose Season slots decide it (`resolveCoveredSeasonSlots`).
+ */
+export function coveredSlotDefinitionsFrom(
+  template: { coverageMode: TemplateCoverageMode; slots: readonly Pick<ContestTemplateSlot, 'id' | 'slotKind' | 'weekNumber' | 'key'>[] },
+  startSlotDefinitionId: string,
+): string[] {
+  if (!template.slots.some((slot) => slot.id === startSlotDefinitionId)) return [];
+  switch (template.coverageMode) {
+    case TemplateCoverageMode.ONE_SLOT:
+      return [startSlotDefinitionId];
+    case TemplateCoverageMode.FROM_SLOT: {
+      const listed = [...template.slots].sort(compareSlotDefinitions).map((slot) => slot.id);
+      return listed.slice(listed.indexOf(startSlotDefinitionId));
+    }
+    case TemplateCoverageMode.ALL_LISTED:
+    case TemplateCoverageMode.SEASON:
+      return template.slots.map((slot) => slot.id);
+  }
+}
+
+/**
  * The Season slots a new contest covers, in play order (#2014, plan §7): the template's listed
  * slots ∩ the chosen events' Season slots under ONE_SLOT (the one chosen) and ALL_LISTED (all of
  * them); under FROM_SLOT the listed Season slots from the starting slot on, ending with the

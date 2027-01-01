@@ -9,10 +9,11 @@ import { AdminOverrideCloseReason, ProviderCode, SportStat } from '@poolmaster/s
 import type { GamePlayerStatRow } from '@poolmaster/shared/db';
 import { PrismaGamePlayerStatRepository } from '../../../packages/core-api/src/adapters/prisma-game-player-stat-repository';
 import { PrismaAdminOverrideSyncEffectWriter } from '../../../packages/core-api/src/adapters/prisma-admin-override-repository';
-import { JOB_UNIT_OF_WORK, unitOfWork } from '../../../packages/core-api/src/core/unit-of-work';
+import { unitOfWork } from '../../../packages/core-api/src/core/unit-of-work';
 import { asAppClient, asOwnerClient } from '../../support/prisma-double';
 import { rowLocksOver } from '../../support/lock-code';
 import { withUnitOfWork } from '../../support/unit-of-work';
+import { JOB_UNIT_OF_WORK } from '../../support/system-config';
 
 const GAME_ID = 'game-1';
 const AT = new Date('2026-11-29T20:00:00.000Z');

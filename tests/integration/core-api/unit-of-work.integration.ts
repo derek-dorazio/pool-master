@@ -17,18 +17,7 @@ import {
   teardownIntegrationTests,
   integrationOwners,
 } from '../helpers';
-import {
-  afterCommit,
-  inUnitOfWork,
-  logUnitOfWorkFailuresTo,
-  mayFailOnConstraint,
-  JOB_UNIT_OF_WORK,
-  ROUTE_UNIT_OF_WORK,
-  keepWhateverTheOutcome,
-  outsideUnitOfWork,
-  unitOfWork,
-  unitOfWorkClient,
-} from '../../../packages/core-api/src/core/unit-of-work';
+import { afterCommit, inUnitOfWork, logUnitOfWorkFailuresTo, mayFailOnConstraint, keepWhateverTheOutcome, outsideUnitOfWork, unitOfWork, unitOfWorkClient } from '../../../packages/core-api/src/core/unit-of-work';
 import { unitOfWorkRoutes } from '../../../packages/core-api/src/plugins/unit-of-work';
 import { leavingTheProcess } from '../../../packages/core-api/src/core/outbound';
 import { globalErrorHandler, type ErrorLike } from '../../../packages/core-api/src/core/error-handler';
@@ -40,6 +29,7 @@ import { PrismaUnitOfWork } from '../../../packages/core-api/src/adapters/prisma
 import { jobHandlers, testCurrentJobStart, testJobStarts, asTestLaidJob } from '../../support/in-memory-background-jobs';
 import { callsLogging, fakeLogger, loggedEntries } from '../../support/fake-logger';
 import { expectingRefusedWrite } from '../refused-write-collector';
+import { JOB_UNIT_OF_WORK, ROUTE_UNIT_OF_WORK, TEST_JOB_RUNNER_TUNING } from '../../support/system-config';
 
 /** These apps register no auth guard, so no request has a signed-in actor whose row the unit would hold. */
 const noSignedInActor = { holdActor: (): Promise<boolean> => Promise.reject(new Error('A request in this test had a signed-in actor')) };
@@ -51,7 +41,7 @@ const DOMAIN = '@unit-of-work.integration.test';
 let refusing: AppDatabase;
 
 beforeAll(() => {
-  refusing = unitOfWorkClient(getPrisma());
+  refusing = unitOfWorkClient(getPrisma(), ROUTE_UNIT_OF_WORK);
 });
 
 afterEach(async () => {
@@ -779,7 +769,7 @@ describe('unit of work for a job that lost its claim', () => {
     const logger = fakeLogger();
     const jobs = integrationOwners(refusing).jobQueue.backgroundJobs;
     const queue = new BackgroundJobQueue({ now: () => new Date(), jobs, currentStart: testCurrentJobStart });
-    const runner = new BackgroundJobRunner({ starts: testJobStarts, now: () => new Date(),
+    const runner = new BackgroundJobRunner({ tuning: TEST_JOB_RUNNER_TUNING, starts: testJobStarts, now: () => new Date(),
       unitOfWork: new PrismaUnitOfWork(refusing, JOB_UNIT_OF_WORK),
       jobs,
       logger,

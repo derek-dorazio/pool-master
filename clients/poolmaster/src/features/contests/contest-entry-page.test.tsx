@@ -4,7 +4,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { type ApiMockAnswer, bindApiMocks } from '@/test/msw-api';
-import { Sport } from '@poolmaster/contract';
+import { PicksSubmitRefusal, Sport } from '@poolmaster/contract';
 import { sportPlay } from '@/test/sport-play';
 import { ContestEntryPage } from './contest-entry-page';
 import { ContestEntryLeagueRedirect } from './contest-entry-league-redirect';
@@ -174,8 +174,11 @@ function contestFixture(overrides: Record<string, unknown> = {}) {
     leagueId: 'league-1',
     sport,
     name: 'Bohler Masters Tiered',
+    // A tiered contest's, as the API answers for its contest type.
+    membersPick: true,
     status: 'OPEN',
     contestType: 'TIERED',
+    entryMethod: 'LINEUP',
     myEntryIds: ['entry-1'],
     // The API's answer (#2881): an Open, undrawn contest whose start is still ahead takes entries.
     entriesOpen: (overrides['status'] ?? 'OPEN') === 'OPEN' && !overrides['drawnAt'] && Date.now() < new Date(String(events.at(0)?.startDate)).getTime(),
@@ -265,6 +268,7 @@ function buildSelectionState(selectionGroups: SelectionGroup[]) {
     tiebreaker: { kind: 'WINNING_SCORE_TO_PAR', min: -30, max: 10 },
     selectionGroups,
     pickHistories: [],
+    submitRefusal: selectedPicks < totalPicks ? PicksSubmitRefusal.PICKS_INCOMPLETE : null,
     isComplete: selectedPicks >= totalPicks,
   };
 }
@@ -297,7 +301,7 @@ function pickPath(sportEventParticipantId: string): PickPath {
  */
 function pickAnswer(
   pickedIds: string[],
-  overrides: { entryStatus?: 'DRAFT' | 'SUBMITTED'; lineupSummary?: Record<string, unknown> | null } = {},
+  overrides: { entryStatus?: 'DRAFT' | 'SUBMITTED'; lineupSummary?: Record<string, unknown> | null; submitRefusal?: PicksSubmitRefusal | null } = {},
 ) {
   return {
     data: {
@@ -316,6 +320,7 @@ function pickAnswer(
         autoPicked: false,
         pickedAt: `2026-04-15T1${index}:00:00.000Z`,
       })),
+      submitRefusal: overrides.submitRefusal ?? null,
       lineupSummary: overrides.lineupSummary ?? null,
     },
   };
@@ -420,6 +425,7 @@ describe('ContestEntryPage', () => {
           },
         ],
         pickHistories: [],
+        submitRefusal: Array.from(selectedParticipantIdsByTier.values()).every((ids) => ids.length > 0) ? null : PicksSubmitRefusal.PICKS_INCOMPLETE,
         isComplete: Array.from(selectedParticipantIdsByTier.values()).every((ids) => ids.length > 0),
       },
     }));
@@ -534,7 +540,7 @@ describe('ContestEntryPage', () => {
     expect(await screen.findByTestId('contest-entry-submit')).toBeEnabled();
     expect(screen.queryByTestId('contest-entry-tiebreaker-select')).not.toBeInTheDocument();
     expect(screen.queryByTestId('contest-entry-tiebreaker-status')).not.toBeInTheDocument();
-    expect(screen.getByTestId('contest-entry-status-line')).toHaveTextContent(/^Not submitted · submit by /);
+    expect(screen.getByTestId('roster-entry-page-header-meta')).toHaveTextContent(/^Not submitted · submit by /);
     expect(screen.getByTestId('contest-entry-finish-status')).toHaveTextContent(/^Submit by /);
     expect(screen.getByTestId('contest-entry-group-tier-1')).toHaveTextContent('Choose 1 horse from this tier.');
 
@@ -688,6 +694,7 @@ describe('ContestEntryPage', () => {
           },
         ],
         pickHistories: [],
+        submitRefusal: PicksSubmitRefusal.PICKS_CLOSED,
         isComplete: true,
       },
     });
@@ -1074,8 +1081,8 @@ describe('ContestEntryPage — selection rules the server enforces', () => {
     fireEvent.click(await screen.findByTestId('contest-entry-participant-sep-3'));
 
     const tierSummary = screen.getByTestId('contest-entry-group-summary-tier-1');
-    await waitFor(() => expect(tierSummary).toHaveTextContent('Scottie Scheffler'));
-    expect(tierSummary).toHaveTextContent('Jordan Spieth');
+    await waitFor(() => expect(tierSummary).toHaveTextContent('Jordan Spieth'));
+    expect(tierSummary).toHaveTextContent('Scottie Scheffler');
     expect(tierSummary).not.toHaveTextContent('Rory McIlroy');
   });
 
@@ -1277,7 +1284,7 @@ describe('ContestEntryPage — selection rules the server enforces', () => {
       renderContestEntryPage();
 
       expect(await screen.findByTestId('contest-entry-status')).toHaveAccessibleName('Entry status: Not submitted');
-      expect(screen.getByTestId('contest-entry-status-line')).toHaveTextContent(/^Not submitted · submit by /);
+      expect(screen.getByTestId('roster-entry-page-header-meta')).toHaveTextContent(/^Not submitted · submit by /);
       expect(screen.getByTestId('contest-entry-submit')).toHaveTextContent('Submit');
       expect(screen.getByTestId('contest-entry-progress')).toHaveTextContent('Picked1 of 1NextLineup full');
     });
@@ -1328,7 +1335,7 @@ describe('ContestEntryPage — selection rules the server enforces', () => {
 
       renderContestEntryPage();
 
-      expect(await screen.findByTestId('contest-entry-header-name')).toHaveTextContent('Birdie Hunters Entry 1');
+      expect(await screen.findByTestId('roster-entry-page-header-name')).toHaveTextContent('Birdie Hunters Entry 1');
       expect(screen.queryByText('Contest phase')).not.toBeInTheDocument();
 
       const callout = within(await openStatusCallout());
@@ -1348,7 +1355,7 @@ describe('ContestEntryPage — selection rules the server enforces', () => {
     it('shows the entry back as Not submitted when unselecting a golfer leaves a submitted lineup short', async () => {
       primeCommonMocks();
       getSelectionStateMock.mockResolvedValue({ data: selectionStateWithStatus('SUBMITTED') });
-      unselectContestPickMock.mockResolvedValue(pickAnswer([], { entryStatus: 'DRAFT' }));
+      unselectContestPickMock.mockResolvedValue(pickAnswer([], { entryStatus: 'DRAFT', submitRefusal: PicksSubmitRefusal.PICKS_INCOMPLETE }));
 
       renderContestEntryPage();
 
@@ -1358,8 +1365,19 @@ describe('ContestEntryPage — selection rules the server enforces', () => {
 
       await waitFor(() =>
         expect(screen.getByTestId('contest-entry-status')).toHaveAccessibleName('Entry status: Not submitted'));
-      expect(screen.getByTestId('contest-entry-status-line')).toHaveTextContent(/^Not submitted · submit by /);
+      expect(screen.getByTestId('roster-entry-page-header-meta')).toHaveTextContent(/^Not submitted · submit by /);
       expect(screen.getByTestId('contest-entry-finish-status')).toHaveTextContent('Pick a full lineup to submit.');
+    });
+
+    it('keeps Submit off with the server\'s reason though every tier on screen is filled, as the page judges no lineup itself', async () => {
+      primeCommonMocks();
+      getSelectionStateMock.mockResolvedValue({ data: { ...selectionStateWithStatus('DRAFT'), submitRefusal: PicksSubmitRefusal.PICKS_INCOMPLETE } });
+
+      renderContestEntryPage();
+      fireEvent.change(await screen.findByTestId('contest-entry-tiebreaker-select'), { target: { value: '-12' } });
+
+      expect(screen.getByTestId('contest-entry-finish-status')).toHaveTextContent('Pick a full lineup to submit.');
+      expect(screen.getByTestId('contest-entry-submit')).toBeDisabled();
     });
 
     it('stays on the page and shows the server\'s reason when a submit is refused, logged as a rejection', async () => {
@@ -1476,7 +1494,7 @@ describe('ContestEntryPage — a budget entry (#93)', () => {
     expect(screen.queryByTestId('contest-entry-over-budget')).not.toBeInTheDocument();
 
     await act(async () => {
-      deferred.resolve(pickAnswer(['sep-2', 'sep-1'], { lineupSummary: budgetState(['sep-2', 'sep-1']).lineupSummary }));
+      deferred.resolve(pickAnswer(['sep-2', 'sep-1'], { lineupSummary: budgetState(['sep-2', 'sep-1']).lineupSummary, submitRefusal: PicksSubmitRefusal.OVER_BUDGET }));
       await deferred.promise;
     });
     expect(await screen.findByTestId('contest-entry-over-budget')).toBeInTheDocument();
@@ -1630,7 +1648,7 @@ describe('ContestEntryPage — a random-draw entry', () => {
     primeCommonMocks();
     getContestMock.mockResolvedValue({
       data: {
-        contest: contestFixture({ name: 'Masters Sweepstake', contestType: 'RANDOM_DRAW', entriesOpen: true }),
+        contest: contestFixture({ name: 'Masters Sweepstake', contestType: 'RANDOM_DRAW', membersPick: false, entriesOpen: true }),
       },
     });
     getSelectionStateMock.mockResolvedValue({ data: undrawnState() });
@@ -1646,7 +1664,7 @@ describe('ContestEntryPage — a random-draw entry', () => {
     expect(within(card).getByRole('heading', { name: 'Entry name' })).toBeInTheDocument();
     expect(screen.getByTestId('contest-entry-finish-status')).toHaveTextContent('Nothing to submit: the draw picks for you');
     expect(screen.queryByTestId('contest-entry-save')).not.toBeInTheDocument();
-    expect(screen.getByTestId('contest-entry-status-line')).toHaveTextContent('Waiting for the draw');
+    expect(screen.getByTestId('roster-entry-page-header-meta')).toHaveTextContent('Waiting for the draw');
 
     fireEvent.change(screen.getByTestId('contest-entry-name-input'), { target: { value: 'Lucky Draw' } });
     fireEvent.click(screen.getByTestId('contest-entry-save'));
@@ -1764,11 +1782,33 @@ describe('ContestEntryPage — a contest of two events', () => {
 
     renderContestEntryPage();
 
-    expect(await screen.findByTestId('contest-entry-status-line')).toHaveTextContent(/^Not submitted · submit by /);
+    expect(await screen.findByTestId('roster-entry-page-header-meta')).toHaveTextContent(/^Not submitted · submit by /);
     // The entry's name locked with the first event, so the card keeps only Submit, closed until the lineup is full.
     expect(screen.queryByTestId('contest-entry-name-input')).not.toBeInTheDocument();
     expect(screen.getByTestId('contest-entry-finish-status')).toHaveTextContent('Pick a full lineup to submit.');
     expect(screen.getByTestId('contest-entry-submit')).toBeDisabled();
+  });
+
+  it('keeps a name and a tiebreaker typed for the entry when the viewer turns to another event before saving it', async () => {
+    primeTwoEventMocks();
+    renderContestEntryPage();
+    fireEvent.change(await screen.findByTestId('contest-entry-name-input'), { target: { value: 'Eagle Eyes' } });
+    fireEvent.change(screen.getByTestId('contest-entry-tiebreaker-select'), { target: { value: '-12' } });
+
+    fireEvent.change(screen.getByTestId('contest-entry-event-switcher'), { target: { value: 'event-2' } });
+
+    await waitFor(() => expect(screen.getByTestId('contest-entry-event-switcher')).toHaveValue('event-2'));
+    expect(screen.getByTestId('contest-entry-name-input')).toHaveValue('Eagle Eyes');
+    expect(screen.getByTestId('contest-entry-tiebreaker-select')).toHaveValue('-12');
+  });
+
+  it('holds the header\'s place while an entry\'s room loads, in place of a page with no header', async () => {
+    primeCommonMocks();
+    getSelectionStateMock.mockReturnValue(new Promise(() => undefined));
+    renderContestEntryPage();
+
+    expect(await screen.findByTestId('roster-entry-page-loading')).toHaveTextContent('Loading contest entry...');
+    expect(screen.getByTestId('roster-entry-page-header')).toBeInTheDocument();
   });
 
   it('shows no event switcher for a contest of one event', async () => {
@@ -1777,7 +1817,7 @@ describe('ContestEntryPage — a contest of two events', () => {
 
     renderContestEntryPage();
 
-    await screen.findByTestId('contest-entry-header-name');
+    await screen.findByTestId('roster-entry-page-header-name');
     expect(screen.queryByTestId('contest-entry-event-switcher')).not.toBeInTheDocument();
   });
 

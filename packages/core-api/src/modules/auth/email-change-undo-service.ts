@@ -19,7 +19,6 @@
  */
 
 import type { Clock } from '../../core/clock';
-import bcrypt from 'bcryptjs';
 import { randomBytes, randomUUID } from 'node:crypto';
 import type { FastifyBaseLogger } from 'fastify';
 import type {
@@ -35,7 +34,8 @@ import { EMAIL_CHANGE_UNDO_LINK_DAYS } from '@poolmaster/shared/dto';
 import { EmailSubjectKind, EmailMessageStatus, EmailTemplateKey, type User } from '@poolmaster/shared/domain';
 import { emailRecipientOf, type EmailChangedBy, type EmailService } from '../email';
 import { readPerMinuteLimit, SlidingWindowRateLimiter } from '../../core/sliding-window-rate-limiter';
-import { BCRYPT_ROUNDS, hashResetToken } from './password-reset-service';
+import { hashPassword } from './password-hash';
+import { hashResetToken } from './password-reset-service';
 
 /** An account's undo rows older than this are deleted on its next email change. */
 const UNDO_ROW_RETENTION_DAYS = 30;
@@ -168,7 +168,7 @@ export class EmailChangeUndoService {
     if (await this.deps.users.findHolderOtherThan(link.oldEmail, link.userId)) this.rejectTakenAddress(link.userId);
     // Hashed before the writes, as bcrypt is slow. Not a null hash: a reset treats an account
     // without one as passwordless and sends nothing.
-    const unknownPasswordHash = await bcrypt.hash(randomBytes(32).toString('base64url'), BCRYPT_ROUNDS);
+    const unknownPasswordHash = await hashPassword(randomBytes(32).toString('base64url'));
 
     // The claim and the check are one statement, so two clicks at once cannot both win.
     const issuedAt = await this.deps.emailChangeUndoTokens.claim(tokenHash, now);

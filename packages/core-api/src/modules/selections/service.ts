@@ -26,7 +26,6 @@
  * converted, and the attempt landed "a Prisma mock in a logger slot".
  */
 
-import { managesLeague } from '../leagues/league-manager';
 import type { Clock } from '../../core/clock';
 import { randomBytes } from 'node:crypto';
 import type { FastifyBaseLogger } from 'fastify';
@@ -55,6 +54,11 @@ import {
   TierSetKind,
   hasSportEventStarted,
   isEventVisibleTo,
+  isLeagueReadOnly,
+  managesLeague,
+  LineupIssueKind,
+  firstLineupIssue,
+  rosterSubmitRefusal,
 } from '@poolmaster/shared/domain';
 import { RosterPickPool, rosterPickPoolOf } from '@poolmaster/shared/db';
 import type { EntryWithSquadReads } from '../contest-entries';
@@ -96,6 +100,7 @@ import {
   takesPicks,
   withSlotStatus,
   showsPrice,
+  lineupPickOf,
   rosterPicksRefusal,
 } from './selection-checks';
 import {
@@ -109,18 +114,16 @@ import {
 import { getSelectionEngine } from './selection-engines/registry';
 import { dealRandomDraw } from './selection-engines/random-draw';
 import type { EngineRules, SelectionEngine } from './selection-engines/selection-engine';
-import {
-  LineupIssueKind,
-  type LineupPreview,
-  type SelectionContext,
-  type SelectionEntry,
-  type SelectionView,
-  type SelectionGroup,
+import type {
+  LineupPreview,
+  SelectionContext,
+  SelectionEntry,
+  SelectionView,
+  SelectionGroup,
 } from './types';
 import { errorMessage } from '../../core/error-message';
 import type { JobsForWrite } from '../background-jobs/background-job-queue';
 import { DomainEventType, type DomainEvents } from '../domain-events';
-import { isLeagueReadOnly } from '../leagues/league-read-only';
 import type { RoomFieldRow, RosterPicks } from '../contest-entry-picks/roster-picks';
 
 export interface SelectionServiceDeps {
@@ -383,23 +386,21 @@ export class SelectionService {
       jobs: followUps.jobs,
       settle: ({ picks: lineup, status }) => {
         const { issues, pickCount } = lineupIssues(context, engine, lineup, rosterSize);
-        // An incomplete lineup is the first thing to fix, so it is reported ahead of the budget.
-        const tierShort = issues.find((issue) => issue.kind === LineupIssueKind.TIER_SHORT);
-        if (tierShort || issues.some((issue) => issue.kind === LineupIssueKind.ROSTER_SHORT)) {
-          const shortfall = { pickCount, rosterSize, shortTierNames: tierShort?.tierNames ?? [] };
+        const issue = firstLineupIssue(issues);
+        if (issue?.kind === LineupIssueKind.TIER_SHORT || issue?.kind === LineupIssueKind.ROSTER_SHORT) {
+          const shortfall = { pickCount, rosterSize, shortTierNames: issue.kind === LineupIssueKind.TIER_SHORT ? issue.tierNames : [] };
           this.deps.logger?.warn(
             { action: 'selection.submitEntry.incomplete', data: { contestId, entryId, ...shortfall } },
             'Refused to submit an entry with an incomplete lineup',
           );
           throw selectionErrors.lineupIncomplete(entryId, shortfall);
         }
-        const overBudget = issues.find((issue) => issue.kind === LineupIssueKind.OVER_BUDGET);
-        if (overBudget) {
+        if (issue?.kind === LineupIssueKind.OVER_BUDGET) {
           this.deps.logger?.warn(
-            { action: 'selection.submitEntry.overBudget', data: { contestId, entryId, spent: overBudget.spent, salaryCap: overBudget.salaryCap } },
+            { action: 'selection.submitEntry.overBudget', data: { contestId, entryId, spent: issue.spent, salaryCap: issue.salaryCap } },
             'Refused to submit an entry whose picks cost more than the salary cap',
           );
-          throw selectionErrors.overBudget(entryId, overBudget.spent, overBudget.salaryCap);
+          throw selectionErrors.overBudget(entryId, issue.spent, issue.salaryCap);
         }
         // A saved guess is changed, never cleared, so the one read before the lock still stands (#4323).
         const guess = input.tiebreakerValue ?? contestEntrySlotTiebreaker(entry, context.entrySlotId);
@@ -788,7 +789,7 @@ export class SelectionService {
     const contest = await this.deps.contests.findWithDrawById(contestId);
     if (!contest) throw selectionErrors.contestNotFound(contestId);
     if (contest.contestType === ContestType.SQUARES) throw selectionErrors.contestTakesSquares(contestId);
-    if (isPredictionContestType(contest.contestType)) throw selectionErrors.contestTakesGamePicks(contestId);
+    if (isPredictionContestType(contest.typeDefinition)) throw selectionErrors.contestTakesGamePicks(contestId);
     return contest as RosterContest;
   }
 
@@ -940,6 +941,9 @@ export class SelectionService {
     );
     const availableSportEventParticipantIds = buildAvailableParticipantIds(context);
 
+    const submitted = selectedEntry?.status === ContestEntryStatus.SUBMITTED;
+    const own = selectedEntry !== null && actorEntryIds.has(selectedEntry.id);
+
     const isComplete =
       rosterSize > 0 && entries.length > 0
         ? entries.every((entry) => entry.pickCount >= rosterSize)
@@ -968,6 +972,11 @@ export class SelectionService {
       selectedEntryId: resolvedSelectedEntryId,
       askedEntryHidden: input.selectedEntryId ? !canViewSelectedEntry(input.selectedEntryId) : false,
       selectedEntryName: selectedEntry?.name ?? null,
+      submitRefusal: rosterSubmitRefusal({
+        takesChanges: rosterPicksRefusal(contest, context.pickWindow, { own, submitted }, this.now()) === null,
+        submitted,
+        issues: lineupIssues(context, engine, selectedEntryPicks.map(lineupPickOf), rosterSize).issues,
+      }),
       tiebreakerValue: contestEntrySlotTiebreaker(contestEntryById.get(resolvedSelectedEntryId ?? '') ?? { slots: [] }, context.entrySlotId),
       tiebreaker: context.configuration?.tiebreaker ?? null,
       isComplete,

@@ -4,7 +4,7 @@
  * Nothing stores the date; the hourly year check and the root admin screens both read it from here.
  */
 
-const HOUR_MS = 60 * 60 * 1000;
+import { HOUR_MS } from './durations';
 
 /** One Season of the year: its real (non-test) slots, as one grouped read gives them. */
 export interface ChampionshipYearSeasonSlots {

@@ -5,7 +5,7 @@
  */
 import type { Prisma } from '@prisma/client';
 import type { BoxScoreGameView, BoxScoreLeagueRef, CompletedFieldEventRow, CorrectionWindowLeagueRef, GameInPlayRow, GameNotStartedRow, OverdueGameRow, SlotMatchesPlayed, SyncDueEventReader, UndatedGameRow } from '@poolmaster/shared/db';
-import { DAY_MS, DAY_ONLY_BAND_MS, gameKickoffWithPrecisionOf, MatchStatus, overdueStartCutoff, SportEventStatus, StartPrecision } from '@poolmaster/shared/domain';
+import { DAY_MS, DAY_ONLY_BAND_MS, gameKickoffWithPrecisionOf, MatchStatus, overdueStartCutoff, SportEventStatus, StartPrecision, UNDECIDED_MATCH_STATUSES, DECIDED_MATCH_STATUSES } from '@poolmaster/shared/domain';
 import type { ClientFor } from '../composition/model-owners';
 import { slotStartsByWhere } from './event-season-select';
 import { ACTIVELY_COVERED_SLOT, slotReadingBoxScoresWhere } from './prisma-active-contest';
@@ -83,7 +83,7 @@ export class PrismaSyncDueEventReader implements SyncDueEventReader {
     if (sportLeagueIds.length === 0) return [];
     const games = await this.prisma.sportEventRoundMatchGame.findMany({
       where: {
-        status: { in: [MatchStatus.SCHEDULED, MatchStatus.IN_PROGRESS, MatchStatus.POSTPONED] },
+        status: { in: [...UNDECIDED_MATCH_STATUSES] },
         // By its kickoff: Game 1's is its Match's (#2947). A day-only kickoff's stored day is before
         // its day's end in any zone, so this keeps every Game that may be overdue; the domain judges
         // each by its latest start (`gameStartSpan`, #3098).
@@ -156,7 +156,7 @@ export class PrismaSyncDueEventReader implements SyncDueEventReader {
         movedToGameId: null,
         // No kickoff time, read as `gameKickoffOf` reads it: Game 1's is its Match's.
         ...gameKickoffTimeMissingWhere(),
-        match: { status: { notIn: [MatchStatus.COMPLETED, MatchStatus.CANCELLED] } },
+        match: { status: { notIn: [...DECIDED_MATCH_STATUSES] } },
         eventSlot: {
           sportEvent: eventOfSyncedLeagues(sportLeagueIds),
           seasonSlot: { ...slotStartsByWhere(horizonEnd), ...ACTIVELY_COVERED_SLOT },

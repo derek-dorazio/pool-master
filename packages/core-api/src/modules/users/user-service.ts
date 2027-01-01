@@ -19,7 +19,6 @@
  * `UserRepository` deliberately never serves, is read and set through `UserCredentialsRepository`.
  */
 import type { Clock } from '../../core/clock';
-import bcrypt from 'bcryptjs';
 import type { FastifyBaseLogger } from 'fastify';
 import type { LeagueMembershipRepository, PasswordResetTokenRepository, RefreshTokenRepository, SquadMembershipRepository, SquadRepository, UserCredentials, UserCredentialsRepository, UserRepository } from '@poolmaster/shared/db';
 import {
@@ -43,6 +42,7 @@ import type { PasswordChangedNotifier } from '../auth/password-changed-notifier'
 import type { EmailChangeUndoService } from '../auth/email-change-undo-service';
 import type { PasswordResetService } from '../auth/password-reset-service';
 import { EmailChangedBy } from '../email';
+import { hashPassword, isPasswordOf } from '../auth/password-hash';
 import { hashRefreshToken } from '../auth/refresh-token-hash';
 import { hasUserDeleteDependencies, requireRootAdminLeft, type UserDeleteDependencyCounts } from './user-lifecycle';
 import { UserAccess, userAccessRefusal, type UserWriteActor } from './user-access';
@@ -57,8 +57,6 @@ function identifierTakenError(code: 'ACCOUNT_EMAIL_TAKEN' | 'ACCOUNT_USERNAME_TA
     409,
   );
 }
-
-const BCRYPT_ROUNDS = 12;
 
 export type { UserWriteActor } from './user-access';
 
@@ -226,7 +224,7 @@ export class UserService {
       throw new Error(`Account ${targetUserId} has no password hash.`);
     }
 
-    if (!await bcrypt.compare(request.currentPassword, credentials.passwordHash)) {
+    if (!await isPasswordOf(request.currentPassword, credentials.passwordHash)) {
       this.logger?.warn({
         action: 'userService.changePassword.invalidCurrentPassword',
         data: { userId: targetUserId },
@@ -234,7 +232,7 @@ export class UserService {
       throw new UserOperationError('Current password is incorrect.', 'INVALID_CURRENT_PASSWORD', 400);
     }
 
-    const passwordHash = await bcrypt.hash(request.newPassword, BCRYPT_ROUNDS);
+    const passwordHash = await hashPassword(request.newPassword);
     const changedAt = this.now();
 
     await this.userCredentials.setPasswordHash(targetUserId, passwordHash);

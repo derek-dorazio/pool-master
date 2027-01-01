@@ -13,22 +13,16 @@ export {
   type JobsForWrite,
 } from './background-job-queue';
 export {
-  BACKGROUND_JOB_CONCURRENCY,
-  BACKGROUND_JOB_LEASE_MS,
-  BACKGROUND_JOB_MAX_ATTEMPTS,
-  BACKGROUND_JOB_POLL_MS,
-  BACKGROUND_JOB_RETRY_DELAYS_MS,
   BackgroundJobRunner,
   DISCARD_BACKGROUND_JOB,
   PermanentBackgroundJobError,
   QueuesJobs,
   RunAgainLater,
-  readBackgroundJobMaxTasks,
-  readBackgroundJobPollMs,
   type BackgroundJobAnswer,
   type BackgroundJobEnd,
   type BackgroundJobContext,
   type BackgroundJobHandlers,
+  type BackgroundJobRunnerTuning,
 } from './background-job-runner';
-export { BackgroundJobRetention, FINISHED_BACKGROUND_JOBS_KEPT_DAYS } from './background-job-retention';
+export { BackgroundJobRetention } from './background-job-retention';
 export { BACKGROUND_JOB_PAYLOADS, BACKGROUND_JOB_SCOPES, type BackgroundJobPayload } from './background-job-payloads';

@@ -5,7 +5,7 @@
  * reaches the global error handler unchanged.
  */
 import { expect } from '@jest/globals';
-import { LeagueIconKey, LeagueMembershipStatus, LeagueRole, SquadMembershipStatus } from '@poolmaster/shared/domain';
+import { LeagueChangeRefusal, LeagueIconKey, LeagueMembershipStatus, LeagueRole, LeagueStatus, SquadMembershipStatus } from '@poolmaster/shared/domain';
 import { LeaguePlanService } from '../../../packages/core-api/src/modules/plans/league-plan-service';
 import { createLeagueHandlers } from '../../../packages/core-api/src/modules/leagues/handler';
 import { LeagueNotFoundError, LeagueOperationError, LeagueService } from '../../../packages/core-api/src/modules/leagues/service';
@@ -52,11 +52,11 @@ function planService(overrides: Partial<LeaguePlanService> = {}) {
   } satisfies Partial<LeaguePlanService>;
   return Object.assign(defaults, overrides);
 }
-interface Repos { viewer?: boolean; squadEdge?: boolean }
+interface Repos { viewer?: boolean; squadEdge?: boolean; squadStatus?: SquadMembershipStatus }
 function handlersOver(service = leagueService(), plans = planService(), repos: Repos = {}) {
-  const { viewer = true, squadEdge: hasEdge = true } = repos;
+  const { viewer = true, squadEdge: hasEdge = true, squadStatus = SquadMembershipStatus.ACTIVE } = repos;
   const users = fakeUserRepo({ findById: (id: string) => Promise.resolve(viewer ? buildUser({ id }) : null) });
-  const squadMemberships = fakeSquadMembershipRepo({ findByLeagueAndUserWithSquadName: () => Promise.resolve(hasEdge ? squadEdge : null) });
+  const squadMemberships = fakeSquadMembershipRepo({ findByLeagueAndUserWithSquadName: () => Promise.resolve(hasEdge ? { ...squadEdge, status: squadStatus } : null) });
   return createLeagueHandlers(
     stubInstance(LeagueService, service),
     squadMemberships,
@@ -195,6 +195,29 @@ describe.each([
     for (const handlers of [left, never]) {
       expect(await callHandler(handlers[handler], stubRequest({ params, authUser: admin }))).toMatchObject({ statusCode: 200, body: { membership: null } });
     }
+  });
+
+  it('answers a root admin who left the league with neither their ended membership nor their ended team seat (#4383)', async () => {
+    const left = buildMembership({ leagueId: 'league-1', userId: 'admin', status: LeagueMembershipStatus.INACTIVE });
+    const handlers = handlersOver(
+      leagueService({ [method]: () => Promise.resolve({ league, membership: left }) }), planService(), { squadStatus: SquadMembershipStatus.INACTIVE },
+    );
+
+    const reply = await callHandler(handlers[handler], stubRequest({ params, authUser: admin }));
+
+    expect(reply.body).toMatchObject({ membership: null, squadMembership: null, squadName: null, canLeave: false });
+  });
+
+  it.each([
+    ['an active league', LeagueStatus.ACTIVE, { changeRefusal: null, canLeave: true, canActivate: false, canDelete: false }],
+    ['an inactive league', LeagueStatus.INACTIVE, { changeRefusal: LeagueChangeRefusal.LEAGUE_INACTIVE, canLeave: false, canActivate: true, canDelete: true }],
+  ])('answers a commissioner of %s why it takes no changes, and whether they may leave, activate or delete it', async (_label, status, expected) => {
+    const commissioner = buildMembership({ leagueId: 'league-1', userId: 'user-1', role: LeagueRole.COMMISSIONER, status: LeagueMembershipStatus.ACTIVE });
+    const handlers = handlersOver(leagueService({ [method]: () => Promise.resolve({ league: { ...league, status }, membership: commissioner }) }));
+
+    const reply = await callHandler(handlers[handler], stubRequest({ params, authUser: me }));
+
+    expect(reply.body).toMatchObject(expected);
   });
 
   it.each([

@@ -192,6 +192,16 @@ and the fact is raised (`workflow-rules.md` §1 *A slice ticket is a checklist*)
 
 - Use `API_ROUTES` in tests, smoke suites, and MSW handlers.
 - Do not use route constants as the primary runtime path source in React app code if a generated SDK operation exists.
+- **A page's address is written once, on its row in the page registry**
+  (`features/app-shell/navigation/pages`, #4375). The row states the address pattern, who may
+  open the page, its name and, where it has one, its description. The router is built from the
+  rows, `pathTo(key, params)` writes every address, the menus name pages by key, and the shell
+  sets the tab title and description from the row. A new page is one row, its module in
+  `routes/page-modules.tsx` (the compiler asks for it) and its page file. No address is typed
+  anywhere else, no route is added to the router by hand, and no page sets its own tab title.
+  The exception is a page whose built shell carries its own head (the public event pages,
+  `ux-rules.md` §13 *Event Pages*): its row says `head: 'ownedByPage'` and the shell writes
+  nothing over it. What still stands from before is `architecture-principles.md` §5 row P.
 
 ---
 
@@ -668,7 +678,8 @@ Everything else has one home, and it is never a second copy:
 - Decide what a viewer may do from the league context (`viewer.isMember`,
   `managesLeague`, `isRootAdmin`, `mySquadId`) at the page that renders the
   action. `managesLeague` is the API's answer (root admin or active
-  commissioner), as are `seesSetupGuide` and the leagues list's
+  commissioner), as are `seesSetupGuide`, `changeRefusal` (why the league takes
+  no changes now), `canLeave`, `canActivate`, `canDelete` and the leagues list's
   `commissionerLeagueIds`, `offeredLeagueIds` (what the selector lists),
   `runningLeagueIds` and `runsOnlyInactiveLeagues` (#3169); never rebuild them
   from the membership role or the league's status. Do not scatter ad hoc role checks across subcomponents; pass the
@@ -873,6 +884,14 @@ Everything else has one home, and it is never a second copy:
   their time zone, their clock, and English words in their locale's region
   (`englishLocaleFor`). Do not sprinkle raw
   `new Date(...).toLocaleDateString()` or UTC arithmetic through feature pages.
+- **A page holds no clock and no interval.** How far off a time is ("2d 14h", "in 6 days", a
+  countdown) is worded only by `TimeUntil`, and a read is asked again on a timer only by
+  `timedRead` (`src/lib/timed-read.ts`), at the `checkAgainAt` its answer carries. `TimeUntil`
+  counts from when that read was answered (`asOfRead`), so a wrong device clock changes nothing.
+  It draws nothing once the moment has passed and fires nothing: "Closed", "Under way" and the like
+  are worded from a status or fact the API sent. An answer with no `answeredAt` and `checkAgainAt`
+  is an API gap, raised and filled there (`architecture-rules.md` §2 *The server says when to
+  check again*), never a clock on the page.
 - When product behavior depends on an event, league, or user timezone, keep the
   timezone explicit in variable names and tests.
 - Frontend HTTP calls must use generated SDK operations from `@/lib/api`.
@@ -930,11 +949,15 @@ Page shapes that are not a template of their own:
   search), then a `DataGrid`. Views go in the grid's `views`.
 - **A page whose header names what is read** is a `Page` with `reads`. A header that is fixed
   text stays put, and the section that waits takes the read.
+- **An address whose data decides which page it is** (an entry that opens as a bracket, a week's
+  picks or a result) is a `PageByRead`: it waits as `Page` does, then draws only the page chosen.
+- **A contest's pages** stand on `ContestPageFrame`, and a pick page on `ContestEntryFrame`, which
+  takes the picks read itself, so no pick page draws a waiting state.
 - **League pages and administration areas** use `NavigationBar` (drawn by the app shell),
   `PageHeader`, settings tabs, a danger-zone `SectionCard` of `layout="action"` rows, and a form page for a
   full-page edit (`rules/ux-rules.md` §12 *League Pages and Commissioner Tools*).
 - **Public and landing pages** use `NumberedSteps` or `StepStrip`, `FaqList`,
-  `ExpandableTile`, `Countdown`, `StickyActionBar` and the event page kit in
+  `ExpandableTile`, `TimeUntil`, `StickyActionBar` and the event page kit in
   `features/event-pages/components`.
 
 The checks that hold the shared layer, each stated by the rule it enforces and listed here

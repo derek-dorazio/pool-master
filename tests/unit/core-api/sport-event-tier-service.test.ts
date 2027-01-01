@@ -477,9 +477,9 @@ describe('SportEventTierService — assignment', () => {
     await service.autoAssignTiers({ sportEventId: race.id, tierSize: 3 });
     const untiered = store.addSlottedEvent({ status: SportEventStatus.DRAFT });
 
-    const sizes = await service.tierSizes([race.id, untiered.id], contestSetOf(store, race.id, untiered.id));
+    const choice = contestSetOf(store, race.id, untiered.id);
 
-    expect(Object.fromEntries(sizes)).toEqual({ [race.id]: [3, 3, 1, 0], [untiered.id]: [] });
+    expect(await service.tierSizes([{ sportEventId: race.id, ...choice }, { sportEventId: untiered.id, ...choice }])).toEqual([[3, 3, 1, 0], []]);
   });
 
   it('sizes the tiers from tier counts the caller already has, reading no tiers, and answers an unplaced slot\'s tiers as all empty', async () => {
@@ -497,9 +497,9 @@ describe('SportEventTierService — assignment', () => {
     const counted = new SportEventTierService({ years: OPEN_CHAMPIONSHIP_YEARS, ...overrideDepsOf(store).wiring,
       now: () => new Date(), sportEvents: store.sportEventRepo(), tiers, setSlots, valuations: store.valuationRepo(), seasonTeams: store.seasonTeams(), ...UNCONTENDED_EVENT_ROWS, field: store.fieldRepo(), eventGames: store.eventGames(), participants: store.participantRepo(), platformTierProfiles: store.platformTierProfileRepo(), platformPricingProfiles: store.platformPricingProfileRepo(), ratings: store.ratingRepo() });
 
-    const sizes = await counted.tierSizesOfSlots([raceSlot, unplacedSlot], TierSetKind.FIELD, new Map([[raceSlot.id, 3], [unplacedSlot.id, 2]]));
+    const sizes = await counted.tierSizesOfSets([{ setKind: TierSetKind.FIELD, slotIds: [raceSlot.id, unplacedSlot.id] }], new Map([[TierSetKind.FIELD, new Map([[raceSlot.id, 3], [unplacedSlot.id, 2]])]]));
 
-    expect(Object.fromEntries(sizes)).toEqual({ [raceSlot.id]: [3, 2, 0], [unplacedSlot.id]: [0, 0] });
+    expect(Object.fromEntries(sizes.get(TierSetKind.FIELD) ?? [])).toEqual({ [raceSlot.id]: [3, 2, 0], [unplacedSlot.id]: [0, 0] });
     expect(findBySlots).not.toHaveBeenCalled();
   });
 
@@ -1140,7 +1140,7 @@ describe('SportEventTierService — the field changing between assignments', () 
 
     withdrawn.status = SportEventParticipantStatus.WITHDRAWN;
 
-    expect((await service.tierSizes([event.id], contestSetOf(store, event.id))).get(event.id)).toEqual([1, 1]);
+    expect(await service.tierSizes([{ sportEventId: event.id, ...contestSetOf(store, event.id) }])).toEqual([[1, 1]]);
   });
 
   it('lists a tier\'s golfers by their order index, with any that have none last', async () => {
@@ -1403,11 +1403,11 @@ describe('SportEventTierService — a set on each slot a tiered or budget templa
     for (const read of reads) expect(read).not.toHaveBeenCalled();
     const sets = await asking.contestSets(asks);
 
-    const sizes = await service.tierSizes([event.id], { coveredSlotDefinitionIds: ['def-r32'], setKind: TierSetKind.FIELD });
     const caps = await service.salaryCaps([event.id], { coveredSlotDefinitionIds: ['def-r64'], setKind: TierSetKind.FIELD });
     expect(sets.map((set) => set.ask)).toEqual(asks);
     expect(sets.map((set) => set.tierSizes.length)).toEqual([0, 2, 6]);
-    expect(sets.at(1)?.tierSizes).toEqual(sizes.get(event.id));
+    expect(await service.tierSizes(asks)).toEqual(sets.map((set) => set.tierSizes));
+    expect(await service.salaryCapOfEach(asks)).toEqual([null, null, caps.get(event.id) ?? null]);
     expect([sets.at(0)?.isPriced, sets.at(2)?.isPriced]).toEqual([false, caps.has(event.id)]);
     for (const read of reads) expect(read).toHaveBeenCalledTimes(1);
   });

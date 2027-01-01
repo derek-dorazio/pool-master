@@ -7,15 +7,13 @@ import { requestLimitPlugin } from '../../../packages/core-api/src/plugins/reque
 import '@poolmaster/shared/dto/errors.dto';
 import { schemaComponentsPlugin } from '../../../packages/core-api/src/plugins/schema-components';
 import { buildTestFastify } from '../../support/test-fastify';
-
-const JWT_SECRET = 'poolmaster-dev-secret-change-in-production';
-process.env.JWT_SECRET = JWT_SECRET;
+import { TEST_JWT_CREDENTIAL, TEST_JWT_SECRET } from '../../support/system-config';
 
 // The one request limit (#3227): every route gets its role's limit as it is declared, counted per
 // signed-in user for a session role and per address otherwise; a route may only tighten it.
 
 function bearer(userId: string, isRootAdmin = false): Record<string, string> {
-  const token = jwt.sign({ sub: userId, email: `${userId}@example.test`, isRootAdmin } satisfies jwt.JwtPayload, JWT_SECRET, { expiresIn: '15m' });
+  const token = jwt.sign({ sub: userId, email: `${userId}@example.test`, isRootAdmin } satisfies jwt.JwtPayload, TEST_JWT_SECRET, { expiresIn: '15m' });
   return { authorization: `Bearer ${token}` };
 }
 
@@ -30,7 +28,7 @@ async function buildApp(declare?: (app: FastifyInstance) => void): Promise<{ app
   app.addHook('onRoute', (route) => { if (route.method !== 'HEAD') routes.set(route.url, route); });
   app.setErrorHandler(globalErrorHandler);
   await app.register(schemaComponentsPlugin);
-  await app.register(authGuard);
+  await app.register(authGuard, { jwtSecret: TEST_JWT_CREDENTIAL });
   await app.register(requestLimitPlugin);
   const shared = { 200: { type: 'object' }, 401: errorEnvelope };
   app.get('/admin', { access: { roles: [AccessRole.ROOT_ADMIN] }, schema: { description: 'A read.', response: shared } }, async () => ({}));

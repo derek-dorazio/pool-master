@@ -3,10 +3,11 @@
  * which sport leagues it favors, and one email per event or a weekly digest, against the
  * in-memory league world and a stand-in favorites store.
  */
-import { LeagueStatus, EventEmailDelivery, LeaguePlan, PlanFeature } from '@poolmaster/shared/domain';
+import { LeagueMembershipStatus, LeagueRole, LeagueStatus, EventEmailDelivery, LeaguePlan, PlanFeature } from '@poolmaster/shared/domain';
 import type { LeagueFavoriteSportLeagueRepository } from '@poolmaster/shared/db';
 import { buildSportLeague } from '../../factories';
 import { LeagueEventEmailSettingsService } from '../../../packages/core-api/src/modules/leagues/event-email-settings-service';
+import { LeagueSettingsService } from '../../../packages/core-api/src/modules/leagues/league-settings-service';
 import { LeagueNotFoundError } from '../../../packages/core-api/src/modules/leagues/service';
 import { PLAN_SETTINGS } from '../../../packages/core-api/src/modules/plans/plan-settings';
 import { PlanEntitlementsService } from '../../../packages/core-api/src/modules/plans/plan-entitlements-service';
@@ -34,26 +35,39 @@ describe('LeagueEventEmailSettingsService', () => {
       sportLeagues: sportLeagueReadsOf([pgaTour, nascar]),
       planEntitlements: new PlanEntitlementsService({ leagues: world.leagues, readConfig: () => PLAN_SETTINGS.defaults({}) }),
     });
-    return { world, saved, settings };
+    const leagueSettings = new LeagueSettingsService({ memberships: world.memberships, favorites });
+    return { world, saved, settings, leagueSettings };
   }
 
-  it('reads the league\'s favorite sport league ids in the order the store keeps them', async () => {
-    const { world, saved, settings } = setup();
+  it('answers what the settings pages show: the active commissioners earliest joiner first, neither a member nor one who left, and the favorites in the order the store keeps them', async () => {
+    const { world, saved, leagueSettings } = setup();
     const league = world.addLeague();
+    const join = (firstName: string, joinedAt: string, role: LeagueRole = LeagueRole.COMMISSIONER, status: LeagueMembershipStatus = LeagueMembershipStatus.ACTIVE) => {
+      const user = world.addUser({ firstName, lastName: 'Person' });
+      world.tables.memberships.insert({ leagueId: league.id, userId: user.id, role, status, joinedAt: new Date(joinedAt) });
+      return user.id;
+    };
+    const later = join('Later', '2026-03-02T00:00:00Z');
+    const first = join('First', '2026-03-01T00:00:00Z');
+    join('Member', '2026-02-01T00:00:00Z', LeagueRole.MEMBER);
+    join('Left', '2026-01-01T00:00:00Z', LeagueRole.COMMISSIONER, LeagueMembershipStatus.INACTIVE);
     saved.set(league.id, [nascar.id, pgaTour.id]);
 
-    await expect(settings.favoritesOf(league.id)).resolves.toEqual([nascar.id, pgaTour.id]);
+    const settings = await leagueSettings.settingsOf(league.id);
+
+    expect(settings.commissioners.map(({ id, firstName }) => [id, firstName])).toEqual([[first, 'First'], [later, 'Later']]);
+    expect(settings.favoriteSportLeagueIds).toEqual([nascar.id, pgaTour.id]);
   });
 
   it('starts a league with no favorites, one email per event, and replaces its favorites whole, each sport league once, and its delivery', async () => {
     const { world, saved, settings } = setup();
     const league = world.addLeague();
-    expect(await settings.favoritesOf(league.id)).toEqual([]);
     expect(league.eventEmailDelivery).toBe(EventEmailDelivery.PER_EVENT);
 
     const updated = await settings.update(league.id, { favoriteSportLeagueIds: [nascar.id, pgaTour.id, nascar.id], eventEmailDelivery: EventEmailDelivery.WEEKLY_DIGEST });
     expect(saved.get(league.id)).toEqual([nascar.id, pgaTour.id]);
-    expect(updated.eventEmailDelivery).toBe(EventEmailDelivery.WEEKLY_DIGEST);
+    expect(updated.favoriteSportLeagueIds).toEqual([nascar.id, pgaTour.id]);
+    expect(updated.league.eventEmailDelivery).toBe(EventEmailDelivery.WEEKLY_DIGEST);
 
     await settings.update(league.id, { favoriteSportLeagueIds: [], eventEmailDelivery: EventEmailDelivery.PER_EVENT });
     expect(saved.get(league.id)).toEqual([]);
@@ -80,8 +94,8 @@ describe('LeagueEventEmailSettingsService', () => {
 
     expect(saved.get(perEvent.id)).toEqual([pgaTour.id]);
     expect(saved.get(digest.id)).toEqual([nascar.id]);
-    expect(kept.eventEmailDelivery).toBe(EventEmailDelivery.WEEKLY_DIGEST);
-    expect(back.eventEmailDelivery).toBe(EventEmailDelivery.PER_EVENT);
+    expect(kept.league.eventEmailDelivery).toBe(EventEmailDelivery.WEEKLY_DIGEST);
+    expect(back.league.eventEmailDelivery).toBe(EventEmailDelivery.PER_EVENT);
   });
 
   it('refuses an id that is not a sport league with SPORT_LEAGUE_NOT_FOUND, changing nothing', async () => {

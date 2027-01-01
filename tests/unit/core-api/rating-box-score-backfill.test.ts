@@ -18,6 +18,7 @@ import { RatingBoxScoreBackfill } from '../../../packages/core-api/src/modules/p
 import { testJobQueue } from '../../support/domain-events';
 import { endOfAnswer } from '../../support/job-answers';
 import { syncedBy } from '../../support/selected-mapping';
+import { TEST_TUNING } from '../../support/system-config';
 
 const NOW = new Date('2027-01-10T12:00:00.000Z');
 const INTERVAL_MINUTES = 30;
@@ -64,6 +65,7 @@ function backfill(input: {
     boxScores: boxScoresAnswering(async (sportLeagueId, _sportEventId, gameIds) => { asked.push({ sportLeagueId, gameIds: [...gameIds] }); return input.reads ?? read(2); }),
     jobs: queue,
     now: () => NOW,
+    recheckMs: TEST_TUNING.checkEvery.fastMs,
   }), viaJobHandler);
   const context = { renewLease: async () => input.leaseHeld !== false };
   /** The job as the runner ends it: its own next run, when it answers one, is queued. */

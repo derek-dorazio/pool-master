@@ -18,16 +18,17 @@ import { JoinLeagueModal } from "@/features/leagues/join-league-modal";
 import { buildCreateLeagueDestination } from "@/features/leagues/create-league-form";
 import { useLeaguesQuery } from "@/features/leagues/use-leagues-query";
 import { LeagueSelector } from "./league-selector";
+import { FORWARDS, pathTo } from "./navigation/pages";
 import { ShellNavigation } from "./navigation/shell-navigation";
 import { useOpenAtTop } from "./use-open-at-top";
 import { PRODUCT_NAME, PRODUCT_TAGLINE } from "@poolmaster/contract";
 import { StatusBadge, Text, TextLink } from "@/features/shared/ui";
 
 /** The public How to Play page (#803): linked from the signed-out header and from every page's footer. */
-const HOW_TO_PLAY_PATH = "/how-to-play";
+const HOW_TO_PLAY_PATH = pathTo("howToPlay");
 
 /** The public Plans page (#973): linked beside How to Play in the signed-out header and the footer. */
-const PLANS_PATH = "/plans";
+const PLANS_PATH = pathTo("plans");
 
 export function AppShell() {
   useOpenAtTop();
@@ -39,8 +40,9 @@ export function AppShell() {
   const logger = getLogger().child({
     feature: "app-shell",
   });
+  const manageStart = FORWARDS.manage.path;
   const isManageRoute =
-    location.pathname === "/manage" || location.pathname.startsWith("/manage/");
+    location.pathname === manageStart || location.pathname.startsWith(`${manageStart}/`);
   const shouldLoadLeagueShell =
     auth.isAuthenticated && !auth.isRootAdmin && !isManageRoute;
   const { query: leaguesQuery, leagues, commissionerLeagueIds, offeredLeagues } = useLeaguesQuery({
@@ -156,7 +158,7 @@ export function AppShell() {
           <div className="flex min-w-0 flex-1 items-center gap-5 max-lg:contents">
             {/* The brand goes home (#1395): `/` lands a signed-out visitor on the welcome page and
                 a member on their league's home, so every page has a way back there. */}
-            <Link aria-label={displayString('page.appShell.appShellHome')} className="group block min-w-0 space-y-1" data-testid="app-shell-home" to="/">
+            <Link aria-label={displayString('page.appShell.appShellHome')} className="group block min-w-0 space-y-1" data-testid="app-shell-home" to={pathTo("landing")}>
               <span className="hidden sm:inline">
                 <StatusBadge tone="brandTagline">{PRODUCT_TAGLINE}</StatusBadge>
               </span>
@@ -213,7 +215,7 @@ export function AppShell() {
                     );
 
                     await auth.clearSession();
-                    void navigate("/", { replace: true });
+                    void navigate(pathTo("landing"), { replace: true });
                     logger.info(
                       {
                         action: "appShell.logout.completed",
@@ -244,7 +246,7 @@ export function AppShell() {
         </div>
       </header>
 
-      {auth.isAuthenticated ? <ShellNavigation /> : null}
+      <ShellNavigation />
 
       <div className="mx-auto max-w-6xl px-4 py-6 sm:px-6 sm:py-10">
         <main>

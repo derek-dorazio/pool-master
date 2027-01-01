@@ -4,15 +4,13 @@ import { AccessRole, PublicReason } from '../../../packages/core-api/src/plugins
 import { authGuard } from '../../../packages/core-api/src/plugins/auth-guard';
 import { accountInPath } from '../../../packages/core-api/src/modules/users/user-access';
 import { buildTestFastify } from '../../support/test-fastify';
-
-const JWT_SECRET = 'poolmaster-dev-secret-change-in-production';
-process.env.JWT_SECRET = JWT_SECRET;
+import { TEST_JWT_CREDENTIAL, TEST_JWT_SECRET } from '../../support/system-config';
 
 const SELF_ID = '11111111-1111-4111-8111-111111111111';
 const OTHER_ID = '22222222-2222-4222-8222-222222222222';
 
 function bearer(userId: string, isRootAdmin = false): Record<string, string> {
-  return { authorization: `Bearer ${jwt.sign({ sub: userId, email: `${userId}@example.test`, isRootAdmin } satisfies jwt.JwtPayload, JWT_SECRET, { expiresIn: '15m' })}` };
+  return { authorization: `Bearer ${jwt.sign({ sub: userId, email: `${userId}@example.test`, isRootAdmin } satisfies jwt.JwtPayload, TEST_JWT_SECRET, { expiresIn: '15m' })}` };
 }
 
 /** The three ways an account route declares its roles (#2825, #3161), as the users module does. */
@@ -27,7 +25,7 @@ const NAMES = Object.keys(ROUTES) as RouteName[];
 // #2825 — who may reach one user account (A6), declared on each `/users/:userId` route.
 async function buildApp(): Promise<FastifyInstance> {
   const app = buildTestFastify();
-  await app.register(authGuard);
+  await app.register(authGuard, { jwtSecret: TEST_JWT_CREDENTIAL });
   for (const { method, url, roles } of Object.values(ROUTES)) {
     app.route({ method, url, access: { roles, scope: accountInPath }, handler: async () => ({ reached: true }) });
   }
