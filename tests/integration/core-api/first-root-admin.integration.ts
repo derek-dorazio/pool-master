@@ -8,11 +8,11 @@ import { randomUUID } from 'node:crypto';
 import { EventEmitter, once } from 'node:events';
 import { AuthService } from '../../../packages/core-api/src/modules/auth/auth-service';
 import type { UserRepository } from '@poolmaster/shared/db';
-import { readFirstRootAdmin, type FirstRootAdmin } from '../../../packages/core-api/src/core/config';
+import { Credential, type FirstRootAdmin } from '../../../packages/core-api/src/core/config';
 import { systemClock } from '../../../packages/core-api/src/core/clock';
 import { fakeLogger } from '../../support/fake-logger';
 import { asWriteRoute, cleanupTestData, createTestUser, getPrisma, integrationAdapters, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
-import { TEST_JWT_CREDENTIAL, TEST_TUNING } from '../../support/system-config';
+import { TEST_JWT_CREDENTIAL, TEST_PASSWORD_HASH_COST, TEST_TUNING } from '../../support/system-config';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -29,7 +29,7 @@ beforeEach(async () => {
 /** A sign-in only this case uses; the password is long and random so a log line holding it is unmistakable. */
 function signIn(): FirstRootAdmin {
   const stamp = randomUUID().slice(0, 8);
-  return { email: `first-admin-${stamp}@integration.test`, username: `first-admin-${stamp}`, password: `pw-${randomUUID()}` };
+  return { email: `first-admin-${stamp}@integration.test`, username: `first-admin-${stamp}`, password: new Credential(`pw-${randomUUID()}`) };
 }
 
 /** Where in this task's start another task's root admin commits, on its own connection. */
@@ -86,7 +86,7 @@ function usersWithOtherStartAt(at: OtherCommits, other: FirstRootAdmin): UserRep
 function starting(users = integrationAdapters().users) {
   const logger = fakeLogger();
   const adapters = integrationAdapters();
-  const auth = new AuthService(users, adapters.refreshTokens, adapters.userCredentials, systemClock, TEST_JWT_CREDENTIAL, TEST_TUNING.session, logger);
+  const auth = new AuthService(users, adapters.refreshTokens, adapters.userCredentials, systemClock, TEST_JWT_CREDENTIAL, TEST_TUNING.session, TEST_PASSWORD_HASH_COST, logger);
   return { logger, start: (firstRootAdmin: FirstRootAdmin | null) => asWriteRoute(() => auth.makeFirstRootAdmin(firstRootAdmin)) };
 }
 
@@ -102,9 +102,9 @@ describe('the first root admin, made at start (#3293)', () => {
 
     const made = await getPrisma().user.findUniqueOrThrow({ where: { email: admin.email }, select: { id: true, username: true, isRootAdmin: true, status: true, passwordHash: true } });
     expect(made).toMatchObject({ username: admin.username, isRootAdmin: true, status: 'ACTIVE' });
-    await expect(bcrypt.compare(admin.password, made.passwordHash ?? '')).resolves.toBe(true);
+    await expect(bcrypt.compare(admin.password.reveal(), made.passwordHash ?? '')).resolves.toBe(true);
     expect(logger.info).toHaveBeenCalledWith({ action: 'authService.firstRootAdmin.made', data: { userId: made.id } }, 'Made the first root admin');
-    expect(loggedText(logger)).not.toContain(admin.password);
+    expect(loggedText(logger)).not.toContain(admin.password.reveal());
     expect(loggedText(logger)).not.toContain(made.passwordHash);
   });
 
@@ -162,51 +162,10 @@ describe('the first root admin, made at start (#3293)', () => {
 
     const byEmail = starting().start({ ...admin, email: stored.email });
     await expect(byEmail).rejects.toThrow('the first root admin\'s email belongs to another account, which is never changed');
-    await expect(byEmail.catch((error: unknown) => String(error))).resolves.not.toContain(admin.password);
+    await expect(byEmail.catch((error: unknown) => String(error))).resolves.not.toContain(admin.password.reveal());
     await expect(starting().start({ ...admin, username: stored.username })).rejects.toThrow('the first root admin\'s username belongs to another account');
 
     await expect(getPrisma().user.findUniqueOrThrow({ where: { id: member.user.id }, select: { email: true, username: true, isRootAdmin: true, updatedAt: true, passwordHash: true } })).resolves.toEqual(stored);
     await expect(getPrisma().user.count({ where: { isRootAdmin: true } })).resolves.toBe(0);
-  });
-});
-
-describe('the first root admin\'s settings (#3293)', () => {
-  const env = (values: Record<string, string>) => ({ ...values }) as NodeJS.ProcessEnv;
-
-  it('read as none when none of the three is set, and as the sign-in when all three are', () => {
-    expect(readFirstRootAdmin(env({}))).toBeNull();
-    expect(readFirstRootAdmin(env({ FIRST_ROOT_ADMIN_EMAIL: ' a@b.test ', FIRST_ROOT_ADMIN_USERNAME: 'admin', FIRST_ROOT_ADMIN_PASSWORD: 'secret value' })))
-      .toEqual({ email: 'a@b.test', username: 'admin', password: 'secret value' });
-  });
-
-  it.each([
-    ['a password shorter than sign-up allows', { FIRST_ROOT_ADMIN_PASSWORD: 'short7!' }, 'FIRST_ROOT_ADMIN_PASSWORD'],
-    ['a username with a space', { FIRST_ROOT_ADMIN_USERNAME: 'qzx vwj' }, 'FIRST_ROOT_ADMIN_USERNAME'],
-    ['a username shorter than sign-up allows', { FIRST_ROOT_ADMIN_USERNAME: 'qz' }, 'FIRST_ROOT_ADMIN_USERNAME'],
-    ['an email that is not an email', { FIRST_ROOT_ADMIN_EMAIL: 'not-an-email' }, 'FIRST_ROOT_ADMIN_EMAIL'],
-  ])('refuse %s, as sign-up does, naming the setting and never its value', (_case, broken, setting) => {
-    const values = { FIRST_ROOT_ADMIN_EMAIL: 'a@b.test', FIRST_ROOT_ADMIN_USERNAME: 'admin', FIRST_ROOT_ADMIN_PASSWORD: 'secret value', ...broken };
-    const refusal = (() => {
-      try {
-        readFirstRootAdmin(env(values));
-        return null;
-      } catch (error: unknown) {
-        return error;
-      }
-    })();
-    if (!(refusal instanceof Error)) throw new Error('Expected the sign-in to be refused');
-    expect(refusal.message).toContain('breaks the rules every account\'s does');
-    expect(refusal.message).toContain(setting);
-    for (const value of Object.values(broken)) expect(refusal.message).not.toContain(value);
-  });
-
-  it('read the sign-in as sign-up would store it: the email trimmed and lower-cased', () => {
-    expect(readFirstRootAdmin(env({ FIRST_ROOT_ADMIN_EMAIL: ' Admin@B.Test ', FIRST_ROOT_ADMIN_USERNAME: 'admin', FIRST_ROOT_ADMIN_PASSWORD: 'secret value' })))
-      .toEqual({ email: 'admin@b.test', username: 'admin', password: 'secret value' });
-  });
-
-  it('refuse a sign-in set in part, naming the missing settings and no value', () => {
-    expect(() => readFirstRootAdmin(env({ FIRST_ROOT_ADMIN_EMAIL: 'a@b.test', FIRST_ROOT_ADMIN_PASSWORD: 'secret value' })))
-      .toThrow('The first root admin is set only in part: FIRST_ROOT_ADMIN_USERNAME is not set.');
   });
 });

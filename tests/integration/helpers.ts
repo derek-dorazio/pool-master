@@ -87,7 +87,6 @@ import type { FinalBoxScoreWaitTuning } from '../../packages/core-api/src/module
 import { emailServiceInto } from '../support/email-service';
 import { snsSigner, TEST_TOPIC_ARN } from '../support/sns-messages';
 import { ProviderCode, SeasonCompetitionStatus, seasonPhaseStatusOf, type Sport } from '@poolmaster/shared/domain';
-import { TEST_BALLDONTLIE_WEBHOOK_SECRET } from '../support/balldontlie-webhooks';
 import { createContestNotices } from '../../packages/core-api/src/modules/notifications/wiring';
 import { createDueNotificationSweeps, createEntryReceipts, createSlotResettleNotices, DueNotificationKind, type DueNotifications } from '../../packages/core-api/src/modules/notifications';
 import { jobHandlers, testCurrentJobStart, testJobStarts, calledVia, viaJobHandler, viaAdmin, type AsyncTestEntryPoint, viaMemberRequest, viaSweep } from '../support/in-memory-background-jobs';
@@ -150,7 +149,7 @@ import { EventReleaseFactsReader } from '../../packages/core-api/src/modules/eve
 import { OWN_TEAM_SET } from '../../packages/core-api/src/modules/events/event-set-slot-reader';
 import type { CompetitionFormat } from '@poolmaster/shared/domain';
 import type { SystemConfig } from '../../packages/core-api/src/core/config';
-import { JOB_UNIT_OF_WORK, ROUTE_UNIT_OF_WORK, TEST_JOB_RUNNER_TUNING, TEST_TUNING, TEST_JWT_CREDENTIAL, TEST_JWT_SECRET, testSystemConfig, TEST_SIGN_IN_LIMITS, TEST_BOX_SCORE_WAIT, type SystemConfigOverrides } from '../support/system-config';
+import { JOB_UNIT_OF_WORK, ROUTE_UNIT_OF_WORK, TEST_JOB_RUNNER_TUNING, TEST_TUNING, TEST_DATABASE_CREDENTIAL, TEST_JWT_CREDENTIAL, TEST_JWT_SECRET, testSystemConfig, TEST_SIGN_IN_LIMITS, TEST_BOX_SCORE_WAIT, type SystemConfigOverrides } from '../support/system-config';
 
 const JWT_SECRET = TEST_JWT_SECRET;
 const INTEGRATION_TEST_EMAIL_DOMAIN = '@integration.test';
@@ -511,7 +510,7 @@ export function integrationParticipantService(prisma: AppDatabase, domainEvents:
 
 /** The email outbox's ports and unit of work, as index.ts gives them (#3004). */
 export function integrationEmailOutboxDeps(prisma: AppDatabase = getAppPrisma()) {
-  return { ports: integrationAdapters(prisma), unitOfWork: new PrismaUnitOfWork(prisma, ROUTE_UNIT_OF_WORK), senderTickMs: TEST_TUNING.checkEvery.queueMs, jwtSecret: TEST_JWT_CREDENTIAL };
+  return { ports: integrationAdapters(prisma), unitOfWork: new PrismaUnitOfWork(prisma, ROUTE_UNIT_OF_WORK), senderTickMs: TEST_TUNING.checkEvery.queueMs, jwtSecret: TEST_JWT_CREDENTIAL, smtpLogin: null };
 }
 
 /** A league's championship standings (#863), as index.ts builds them. */
@@ -792,7 +791,7 @@ function fedAsTheSyncJobs(prisma: AppDatabase, services: SportEventServices): Sp
  */
 export function integrationProviderSettings(prisma: AppDatabase, registry: ProviderRegistry) {
   const adapters = integrationAdapters(prisma);
-  const webhooks = new ProviderWebhookSwitch(adapters.providerSettings, { [ProviderCode.BALLDONTLIE]: TEST_BALLDONTLIE_WEBHOOK_SECRET });
+  const webhooks = new ProviderWebhookSwitch(adapters.providerSettings, { [ProviderCode.BALLDONTLIE]: systemConfig.credentials.balldontlieWebhookSecret });
   return {
     /** The Provider table's reads, as the services that read rows each time are given them (#3383). */
     rows: adapters.providerSettings,
@@ -941,7 +940,7 @@ export async function requestQueryCount<Result>(call: () => Promise<Result>): Pr
 /**
  * The app as it ships, assembled by the one root function `index.ts` calls (`composeApp`), on
  * `prisma`. Only the edges are the tests' own: the provider registry a test registers its fakes
- * on, the test webhook secret, sign-in limits no suite reaches, a CDN that records its calls, the
+ * on, sign-in limits no suite reaches, a CDN that records its calls, the
  * SNS double, and a job runner that is woken rather than timed and runs `TEST_APP_JOB_TYPES`.
  * Nothing is started: no scheduler, no sender timer, no runner poll.
  */
@@ -961,11 +960,9 @@ async function buildTestApp(prisma: AppDatabase): Promise<FastifyInstance> {
     jobStarts: testJobStarts,
     role: taskRolePlan(readTaskRole(process.env)),
     providerRegistry,
-    // BALLDONTLIE's webhooks are signed with the test secret (#1498).
-    providerWebhookSecrets: { [ProviderCode.BALLDONTLIE]: TEST_BALLDONTLIE_WEBHOOK_SECRET },
     // Every suite signs in and signs up from one address; the limits' refusals have their own tests.
     signInRateLimit: new SignInRateLimit({ ...TEST_SIGN_IN_LIMITS, now, signInsPerAddressPerMinute: 1_000_000, signInsPerIdentifierPerMinute: 1_000_000, signUpsPerAddressPerMinute: 1_000_000 }),
-    jobLock: new PostgresJobLock(process.env.DATABASE_URL, testApp.log),
+    jobLock: new PostgresJobLock(TEST_DATABASE_CREDENTIAL, testApp.log),
     cdn,
     emailEvents: {
       verifier: new SnsMessageVerifier({ now, fetchCertificate: integrationSns.fetchCertificate }),

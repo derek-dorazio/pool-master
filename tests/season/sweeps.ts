@@ -6,6 +6,7 @@
  * so the same lock, and starts the server again; the jobs the sweep queued wait on the job table
  * for the app's runner. Only the championship year check is given a time: the one clock it moves.
  */
+import { Credential } from '../../packages/core-api/src/core/config';
 import { PrismaClient } from '@prisma/client';
 import { endOfAnswer } from '../support/job-answers';
 import { PostgresJobLock } from '../../packages/core-api/src/core/job-lock';
@@ -37,7 +38,7 @@ function requireRan(logger: ReturnType<typeof fakeLogger>, label: string): void 
 
 async function withSweepWiring<T>(work: (wiring: { prisma: PrismaClient; jobLock: PostgresJobLock; jobs: BackgroundJobQueue }) => Promise<T>): Promise<T> {
   const prisma = new PrismaClient({ datasourceUrl: SEASON_DATABASE_URL });
-  const jobLock = new PostgresJobLock(SEASON_DATABASE_URL);
+  const jobLock = new PostgresJobLock(new Credential(SEASON_DATABASE_URL));
   try {
     const adapters = adaptersOver(prisma);
     const jobs = buildBackgroundJobQueue(adapters, { now: () => new Date(), currentStart: () => testJobStarts.current() });

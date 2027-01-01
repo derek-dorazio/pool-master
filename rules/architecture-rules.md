@@ -1557,8 +1557,12 @@ What this process is told by its environment lives in two places and no third (o
   names no value refuses to start. Terraform sets only what truly differs by environment.
 - **A credential comes only from the keystore**, through the ECS task's `secrets` block (locally, the
   developer's own `.env`), and is read by the same function. It is a `Credential`, which prints as
-  redacted and is opened with `reveal()` only where it is used. It has no default: a missing one
-  refuses to start.
+  redacted and is opened with `reveal()` only where it is used. It has no default, and each states in
+  the schema where it is required: a required one that is missing refuses to start, and an optional
+  one is `Credential | null`, never an empty secret. Settings that only work together (the mail
+  server's sign-in, the first root admin) are one group, and a part set group refuses to start.
+- **The AWS keys are the one exception.** The AWS SDK finds its own credentials, which deployed are
+  the task's role. No module reads an `AWS_*` key.
 - **What is neither.** A fixed identifier (a job lock key, a provider's error name) is code beside
   its owner. A value a root admin changes while the app runs is a platform setting (§6 *Runtime
   settings live in the database, not in env*).

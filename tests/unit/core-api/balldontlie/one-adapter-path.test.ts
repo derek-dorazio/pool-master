@@ -1,3 +1,4 @@
+import { Credential } from '../../../../packages/core-api/src/core/config';
 import { jest } from '@jest/globals';
 import { BalldontlieAdapter } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-adapter';
 import { ProviderSeasonNotNamedError } from '../../../../packages/core-api/src/modules/ingestion/core/provider-interface';
@@ -20,7 +21,7 @@ function adapter(): BalldontlieAdapter {
   return new BalldontlieAdapter({
     tuning: TEST_PROVIDER_CALL_TUNING,
     now: () => new Date(),
-    apiKey: 'test-api-key',
+    apiKey: new Credential('test-api-key'),
   });
 }
 

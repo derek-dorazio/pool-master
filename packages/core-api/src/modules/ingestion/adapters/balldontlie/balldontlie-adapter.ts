@@ -36,6 +36,7 @@
  */
 
 import type { Clock } from '../../../../core/clock';
+import type { Credential } from '../../../../core/config';
 import type { FastifyBaseLogger } from 'fastify';
 import { ProviderCode, type ProviderDateSpan, type ProviderEventScope, type ProviderPlace, type ProviderSeasonType, type ProviderLeagueRow, type ProviderLeagueWithProvider, type ProviderTimedStart, type ProviderWeekPoll, type Sport } from '@poolmaster/shared/domain';
 import type { GameScoreUpdate, LiveScoreResult } from '@poolmaster/shared/dto';
@@ -89,7 +90,7 @@ import { vendorEventIdOf } from './vendor-event-id';
 import { BALLDONTLIE_PATHS, isBalldontlieLeagueCode, type BalldontlieLeagueCode } from './balldontlie-endpoints';
 
 export interface BalldontlieAdapterOptions {
-  apiKey: string;
+  apiKey: Credential;
   tuning: ProviderCallTuning;
   /** The clock the client paces by and the readers date their reads by (#3082); for tests, the wait. */
   now: Clock;

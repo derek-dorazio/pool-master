@@ -8,6 +8,7 @@ import { createTransport, type Transporter } from 'nodemailer';
 import type SMTPTransport from 'nodemailer/lib/smtp-transport';
 import type { FastifyBaseLogger } from 'fastify';
 import type { SystemEmailTemplateKey } from './system-email-templates';
+import type { SmtpLogin } from '../../core/config';
 import { errorMessage } from '../../core/error-message';
 import { leavingTheProcess } from '../../core/outbound';
 
@@ -80,16 +81,14 @@ export interface SmtpMailDeliveryConfig {
   host: string;
   port: number;
   secure: boolean;
-  username?: string;
-  password?: string;
+  /** The server's sign-in; null for a server that takes none. */
+  login: SmtpLogin | null;
 }
 
 export interface SesMailDeliveryConfig {
   region: string;
   endpoint?: string;
   configurationSetName?: string;
-  accessKeyId?: string;
-  secretAccessKey?: string;
 }
 
 export interface SesClientLike {
@@ -97,8 +96,8 @@ export interface SesClientLike {
 }
 
 /**
- * The SES client's settings: the account's region and keys, with the time limits above, and one
- * attempt. The SDK would retry its own timeout as transient, sending an email SES had accepted a
+ * The SES client's settings: the account's region, with the time limits above, and one attempt. The
+ * SDK finds its own AWS credentials (the task's role, or the developer's own). The SDK would retry its own timeout as transient, sending an email SES had accepted a
  * second time inside one try; SESv2 SendEmail has no idempotency key, so the sender's retry, after
  * a cut-off, is the only one (#3052).
  */
@@ -106,9 +105,6 @@ function sesClientConfig(ses: SesMailDeliveryConfig): SESv2ClientConfig {
   return {
     region: ses.region,
     endpoint: ses.endpoint,
-    credentials: ses.accessKeyId && ses.secretAccessKey
-      ? { accessKeyId: ses.accessKeyId, secretAccessKey: ses.secretAccessKey }
-      : undefined,
     maxAttempts: 1,
     requestHandler: { connectionTimeout: TRANSPORT_CONNECTION_TIMEOUT_MS, requestTimeout: TRANSPORT_IDLE_TIMEOUT_MS },
   };
@@ -178,9 +174,7 @@ export class SmtpMailDeliveryProvider implements MailDeliveryProvider {
       host: config.smtp.host,
       port: config.smtp.port,
       secure: config.smtp.secure,
-      auth: config.smtp.username && config.smtp.password
-        ? { user: config.smtp.username, pass: config.smtp.password }
-        : undefined,
+      auth: config.smtp.login === null ? undefined : { user: config.smtp.login.username.reveal(), pass: config.smtp.login.password.reveal() },
       // nodemailer takes no abort signal: these keep a send inside the sender's cut-off (#3052).
       connectionTimeout: TRANSPORT_CONNECTION_TIMEOUT_MS,
       greetingTimeout: TRANSPORT_CONNECTION_TIMEOUT_MS,
@@ -291,8 +285,10 @@ export class SesMailDeliveryProvider implements MailDeliveryProvider {
   }
 }
 
+/** Where emails go out and from which address; `smtpLogin` is the system config's, and only SMTP uses it. */
 export function readMailDeliveryConfig(
-  env: NodeJS.ProcessEnv = process.env,
+  env: NodeJS.ProcessEnv,
+  smtpLogin: SmtpLogin | null,
 ): MailDeliveryConfig {
   const provider = parseProviderName(env.EMAIL_PROVIDER ?? 'smtp');
   const fromEmail = provider === 'ses'
@@ -307,8 +303,7 @@ export function readMailDeliveryConfig(
         host: env.SMTP_HOST ?? 'localhost',
         port: parsePort(env.SMTP_PORT, 1025),
         secure: parseBoolean(env.SMTP_SECURE),
-        username: env.SMTP_USERNAME?.trim() || undefined,
-        password: env.SMTP_PASSWORD?.trim() || undefined,
+        login: smtpLogin,
       },
     };
   }
@@ -320,14 +315,12 @@ export function readMailDeliveryConfig(
       region: env.AWS_REGION ?? 'us-east-1',
       endpoint: env.AWS_ENDPOINT?.trim() || undefined,
       configurationSetName: env.SES_CONFIGURATION_SET?.trim() || undefined,
-      accessKeyId: env.AWS_ACCESS_KEY_ID?.trim() || undefined,
-      secretAccessKey: env.AWS_SECRET_ACCESS_KEY?.trim() || undefined,
     },
   };
 }
 
 export function createMailDeliveryProvider(
-  config: MailDeliveryConfig = readMailDeliveryConfig(),
+  config: MailDeliveryConfig,
   logger?: FastifyBaseLogger,
 ): MailDeliveryProvider {
   if (config.provider === 'smtp') {

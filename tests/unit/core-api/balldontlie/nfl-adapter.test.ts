@@ -1,3 +1,4 @@
+import { Credential } from '../../../../packages/core-api/src/core/config';
 import { z } from 'zod';
 import { EventGrouping, ProviderGameState, Sport } from '../../../../packages/shared/domain';
 import { BalldontlieAdapter } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-adapter';
@@ -59,7 +60,7 @@ function setup(routes: Record<string, FakeRoute> = defaultRoutes): { adapter: Ba
   let now = NOW;
   const adapter = new BalldontlieAdapter({
     tuning: TEST_PROVIDER_CALL_TUNING,
-    apiKey: API_KEY,
+    apiKey: new Credential(API_KEY),
     now: () => new Date(now),
     sleep: (ms) => { now += ms; return Promise.resolve(); },
   });
@@ -111,7 +112,7 @@ describe('BalldontlieAdapter (NFL)', () => {
       const harness = setup();
       restore = harness.restore;
       jest.spyOn(Date, 'now').mockReturnValue(Date.UTC(2027, 1, 1));
-      const adapter = new BalldontlieAdapter({ tuning: TEST_PROVIDER_CALL_TUNING, now: () => new Date(), apiKey: API_KEY });
+      const adapter = new BalldontlieAdapter({ tuning: TEST_PROVIDER_CALL_TUNING, now: () => new Date(), apiKey: new Credential(API_KEY) });
 
       await adapter.getUpcomingEvents(Sport.FOOTBALL, undefined, { providerLeague: balldontlieLeague('nfl'), seasonTypes: mappedSeasonTypes('nfl'), providerSeasonId: '2026' });
 

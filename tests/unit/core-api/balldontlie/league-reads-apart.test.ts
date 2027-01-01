@@ -1,3 +1,4 @@
+import { Credential } from '../../../../packages/core-api/src/core/config';
 import type { FastifyBaseLogger } from 'fastify';
 import { z } from 'zod';
 import { Sport, type ProviderEventScope } from '../../../../packages/shared/domain';
@@ -40,7 +41,7 @@ function setup(routes: Record<string, FakeRoute>, logger?: FastifyBaseLogger, le
   let now = NOW;
   const adapter = new BalldontlieAdapter({
     tuning: TEST_PROVIDER_CALL_TUNING,
-    apiKey: API_KEY,
+    apiKey: new Credential(API_KEY),
     now: () => new Date(now),
     sleep: (ms) => { now += ms; return Promise.resolve(); },
     ...(logger && { logger }),

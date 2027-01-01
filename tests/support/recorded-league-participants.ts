@@ -1,3 +1,4 @@
+import { Credential } from '../../packages/core-api/src/core/config';
 import type { Sport } from '@poolmaster/shared/domain';
 import { BalldontlieAdapter } from '../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-adapter';
 import type { ProviderParticipant } from '../../packages/core-api/src/modules/ingestion/core/provider-interface';
@@ -27,7 +28,7 @@ export async function participantsOfRecording(
     const adapter = new BalldontlieAdapter({
       tuning: TEST_PROVIDER_CALL_TUNING,
       now: () => new Date(),
-      apiKey: 'test-api-key',
+      apiKey: new Credential('test-api-key'),
     });
     return await adapter.getLeagueParticipants(league.sport, { providerLeague: balldontlieLeague(league.code, { sport: league.sport, name: league.name }), providerSeasonId: RECORDED_SEASON_ID });
   } finally {

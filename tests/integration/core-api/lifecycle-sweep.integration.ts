@@ -56,13 +56,13 @@ import { makeSeasonCurrent } from '../../support/current-season';
 import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
 import { runnableSweep } from '../../support/runnable-sweep';
 import { PrismaUnitOfWork } from '../../../packages/core-api/src/adapters/prisma-unit-of-work';
-import { JOB_UNIT_OF_WORK } from '../../support/system-config';
+import { JOB_UNIT_OF_WORK, TEST_DATABASE_CREDENTIAL } from '../../support/system-config';
 
 let jobLock: PostgresJobLock;
 
 beforeAll(async () => {
   await setupIntegrationTests();
-  jobLock = new PostgresJobLock(process.env.DATABASE_URL, fakeLogger());
+  jobLock = new PostgresJobLock(TEST_DATABASE_CREDENTIAL, fakeLogger());
 });
 afterAll(async () => {
   await jobLock.close();

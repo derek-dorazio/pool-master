@@ -1,3 +1,4 @@
+import { Credential } from '../../../../packages/core-api/src/core/config';
 import { z } from 'zod';
 import { EventGrouping, GameSideStatus, ProviderCode, Sport } from '../../../../packages/shared/domain';
 import { BalldontlieAdapter } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-adapter';
@@ -65,7 +66,7 @@ function setup(routes: Record<string, FakeRoute> = defaultRoutes): { adapter: Ba
   let now = 0;
   const adapter = new BalldontlieAdapter({
     tuning: TEST_PROVIDER_CALL_TUNING,
-    apiKey: API_KEY,
+    apiKey: new Credential(API_KEY),
     now: () => new Date(now),
     sleep: (ms) => { now += ms; return Promise.resolve(); },
   });

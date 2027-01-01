@@ -10,7 +10,7 @@ import { unitOfWorkClient } from './core/unit-of-work';
 import { FASTIFY_AJV_OPTIONS } from './plugins/string-transforms';
 import { FASTIFY_SCHEMA_CONTROLLER } from './plugins/serializer-cache';
 import { createFastifyLoggerOptions } from './core/logger';
-import { readFirstRootAdmin, readListenPort, readSystemConfig, readTrustProxy } from './core/config';
+import { readListenPort, readSystemConfig, readTrustProxy } from './core/config';
 import { JobStarts } from './core/job-start';
 import { readTaskRole, taskRolePlan } from './core/task-role';
 import { PostgresJobLock } from './core/job-lock';
@@ -22,7 +22,6 @@ import { separateRelationLoads } from './core/relation-load-strategy';
 
 import { signInRateLimitTuning } from './composition/request-limit-tuning';
 import { SignInRateLimit } from './modules/auth/sign-in-rate-limit';
-import { readBalldontlieWebhookSecret } from './modules/ingestion/provider-webhook-routes';
 import { ProviderCode } from '@poolmaster/shared/domain';
 import { buildOwners } from './composition/owners';
 import { backgroundJobRunnerTuning } from './composition/background-job-runner-tuning';
@@ -52,7 +51,7 @@ export interface BuildAppOptions {
 export function buildApp(options: BuildAppOptions = {}) {
   // The one read of the tuning values and credentials (#4468); a bad one stops the start here.
   const config = readSystemConfig(process.env);
-  const { retry, timeout } = config.tuning;
+  const { credentials, tuning: { retry, timeout } } = config;
   const app = Fastify({
     logger: createFastifyLoggerOptions('core-api'),
     trustProxy: readTrustProxy(),
@@ -62,7 +61,7 @@ export function buildApp(options: BuildAppOptions = {}) {
   // Counts each request's queries against its budget (#1244), and loads each relation with its own
   // statement unless a read asks for one joined statement (#2544).
   // Each write route and job runs in one unit of work, and a write outside one throws (#3005).
-  const prisma = unitOfWorkClient(countingQueries(separateRelationLoads(new PrismaClient())), config.tuning.timeout.requestTransaction);
+  const prisma = unitOfWorkClient(countingQueries(separateRelationLoads(new PrismaClient({ datasourceUrl: credentials.databaseUrl.reveal() }))), config.tuning.timeout.requestTransaction);
   // This task's league membership reads, kept for a short TTL (#1355): every membership adapter reads through it.
   const leagueMembershipCache = new LeagueMembershipCache(readLeagueMembershipCacheTtlMs(process.env), systemClock);
   // Every repository, reader and transaction adapter, built once (#3004) by the one owner of its kind of data (#3975): the owner's named readers and writers, and nothing of its adapters.
@@ -71,10 +70,8 @@ export function buildApp(options: BuildAppOptions = {}) {
   // Whether this task serves requests, runs the background work, or both (#1186).
   const role = taskRolePlan(readTaskRole(process.env));
 
-
-  const balldontlieWebhookSecret = readBalldontlieWebhookSecret(process.env);
   const registry = new ProviderRegistry();
-  const jobLock = new PostgresJobLock(process.env.DATABASE_URL, app.log);
+  const jobLock = new PostgresJobLock(credentials.databaseUrl, app.log);
   // The one job start scope (#3152): only the entry points open it, and the job queue reads it.
   const jobStarts = new JobStarts();
   // Every service, job handler, scheduler and route, assembled in one place the tests share (#3004).
@@ -89,9 +86,6 @@ export function buildApp(options: BuildAppOptions = {}) {
     jobStarts,
     role,
     providerRegistry: registry,
-    providerWebhookSecrets: {
-      ...(balldontlieWebhookSecret !== undefined && { [ProviderCode.BALLDONTLIE]: balldontlieWebhookSecret }),
-    },
     // One sign-in and sign-up limit for every route that signs in or creates an account (#2404).
     signInRateLimit: new SignInRateLimit({ now: systemClock, logger: app.log, ...signInRateLimitTuning(config.tuning) }),
     jobLock,
@@ -119,7 +113,7 @@ export function buildApp(options: BuildAppOptions = {}) {
     logger: app.log,
   });
   // Each Provider code's adapter is built here, once, from the code and this task's secrets (#3383): no row is read for it.
-  registerProviderAdapters(registry, owners.ingestion.providerDocuments, { env: process.env, tuning: providerCallTuning(config.tuning) }, app.log, options.buildSportDataProviders, (code) => providerRateLimits.observerFor(code));
+  registerProviderAdapters(registry, owners.ingestion.providerDocuments, { balldontlieApiKey: credentials.balldontlieApiKey, tuning: providerCallTuning(config.tuning) }, app.log, options.buildSportDataProviders, (code) => providerRateLimits.observerFor(code));
   if (role.runsBackgroundWork) backgroundJobs.wakes(backgroundJobRunner);
   const {
     syncTick, eventLifecycleScheduler, squaresAutoDrawScheduler, sweepstakesAutoDrawScheduler,
@@ -146,7 +140,7 @@ export function buildApp(options: BuildAppOptions = {}) {
     // A deployed task does not start while an enabled provider the API calls has no adapter here.
     requireEnabledProvidersBuilt(registry, await owners.ingestion.providerSettings.findEnabled(), process.env, app.log);
     // No task starts on a platform with no root admin unless it is given the first one to make (#3293).
-    await jobUnitOfWork.run(() => authService.makeFirstRootAdmin(readFirstRootAdmin(process.env)));
+    await jobUnitOfWork.run(() => authService.makeFirstRootAdmin(credentials.firstRootAdmin));
     await providerWebhooks.warnFlagsWithoutSecret(app.log);
 
     // An API-only task (#1186) serves requests and leaves everything below to the worker.

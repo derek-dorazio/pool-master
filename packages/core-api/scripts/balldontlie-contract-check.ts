@@ -30,7 +30,7 @@
  */
 
 import { systemClock } from '../src/core/clock';
-import { readSystemTuning } from '../src/core/config';
+import { Credential, readSystemTuning } from '../src/core/config';
 import { providerCallTuning } from '../src/composition/feed-tuning';
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -187,7 +187,7 @@ function feedScope(providerLeague: ProviderLeagueWithProvider, providerSeasonId:
 }
 
 async function checkLiveApi(apiKey: string): Promise<boolean> {
-  const adapter = new BalldontlieAdapter({ apiKey, now: systemClock, tuning: providerCallTuning(readSystemTuning(process.env)) });
+  const adapter = new BalldontlieAdapter({ apiKey: new Credential(apiKey), now: systemClock, tuning: providerCallTuning(readSystemTuning(process.env)) });
   const season = values.season;
   // One events read and one participants read per league, by its code (#2005) and the season named.
   const checks: Array<[string, () => Promise<string>]> = season === undefined ? [] : BALLDONTLIE_CONTRACT_CHECK_LEAGUES.flatMap((league): Array<[string, () => Promise<string>]> => [
@@ -249,7 +249,7 @@ function valueAt(row: unknown, path: string): unknown {
 async function printDistinct(apiKey: string, path: string, query: string | undefined, fields: readonly string[]): Promise<void> {
   const client = new BalldontlieCalls({
     providerCode: ProviderCode.BALLDONTLIE,
-    apiKey,
+    apiKey: new Credential(apiKey),
     payloads: new ProviderPayloadRecorder('balldontlie.contractCheck', systemClock),
     now: systemClock,
     tuning: providerCallTuning(readSystemTuning(process.env)),

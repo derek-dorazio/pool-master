@@ -61,7 +61,7 @@ const providerIds: string[] = [];
 beforeAll(async () => {
   await setupIntegrationTests();
   // The adapters the app's start builds with no secret set: those whose reads return loaded documents.
-  for (const provider of buildProviderAdapters(integrationOwners().ingestion.providerDocuments, { env: {}, tuning: TEST_PROVIDER_CALL_TUNING })) getProviderRegistry().register(provider);
+  for (const provider of buildProviderAdapters(integrationOwners().ingestion.providerDocuments, { balldontlieApiKey: null, tuning: TEST_PROVIDER_CALL_TUNING })) getProviderRegistry().register(provider);
 });
 afterEach(async () => {
   const prisma = getPrisma();

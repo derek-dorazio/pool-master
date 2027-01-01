@@ -133,7 +133,7 @@ Secrets stay out of the database:
 
 | Setting | What it does |
 |---|---|
-| `BALLDONTLIE_API_KEY` | The vendor key, from Secrets Manager. A deployed task with an enabled row and no key fails to start. |
+| `BALLDONTLIE_API_KEY` | The vendor key, from Secrets Manager. A deployed task without it does not start; locally the feed is off. |
 | `BALLDONTLIE_WEBHOOK_SECRET` | The webhook signing secret. While unset the row's webhook switch is refused on the Providers page (422 `PROVIDER_WEBHOOK_SECRET_MISSING`), a switch already on is logged at startup, every delivery is refused (403), and live scores are polled. |
 
 Which providers run is never read from the environment: core-api builds one adapter per enabled

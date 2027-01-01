@@ -18,20 +18,22 @@ export function signInRateLimitTuning({ requestLimits, requestLimiter }: SystemT
   };
 }
 
-export function passwordResetTuning({ requestLimits, requestLimiter, kept }: SystemTuning): Pick<PasswordResetServiceDeps, 'requestsPerMinute' | 'confirmsPerMinute' | 'idleSweepKeys' | 'resetRowKeptDays'> {
+export function passwordResetTuning({ requestLimits, requestLimiter, kept, security }: SystemTuning): Pick<PasswordResetServiceDeps, 'requestsPerMinute' | 'confirmsPerMinute' | 'idleSweepKeys' | 'resetRowKeptDays' | 'passwordHashCost'> {
   return {
     requestsPerMinute: requestLimits[RequestLimitProfile.MAIL_TRIGGER].perMinute,
     confirmsPerMinute: requestLimits[RequestLimitProfile.SENSITIVE].perMinute,
     idleSweepKeys: requestLimiter.idleSweepKeys,
     resetRowKeptDays: kept.operatorRowsDays,
+    passwordHashCost: security.passwordHashCost,
   };
 }
 
-export function emailChangeUndoTuning({ requestLimits, requestLimiter, kept }: SystemTuning): Pick<EmailChangeUndoServiceDeps, 'undosPerMinute' | 'idleSweepKeys' | 'undoRowKeptDays'> {
+export function emailChangeUndoTuning({ requestLimits, requestLimiter, kept, security }: SystemTuning): Pick<EmailChangeUndoServiceDeps, 'undosPerMinute' | 'idleSweepKeys' | 'undoRowKeptDays' | 'passwordHashCost'> {
   return {
     undosPerMinute: requestLimits[RequestLimitProfile.SENSITIVE].perMinute,
     idleSweepKeys: requestLimiter.idleSweepKeys,
     undoRowKeptDays: kept.operatorRowsDays,
+    passwordHashCost: security.passwordHashCost,
   };
 }
 

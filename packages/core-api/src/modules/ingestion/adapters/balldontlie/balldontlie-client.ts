@@ -12,6 +12,7 @@
 import { type ProviderCode, JobErrorType, type ProviderConnection } from '@poolmaster/shared/domain';
 
 import type { Clock } from '../../../../core/clock';
+import type { Credential } from '../../../../core/config';
 import { z } from 'zod';
 import { errorMessage } from '../../../../core/error-message';
 import { leavingTheProcess } from '../../../../core/outbound';
@@ -45,7 +46,7 @@ export type BalldontlieConnection = Pick<ProviderConnection, 'baseUrl' | 'reques
 export interface BalldontlieCallsOptions {
   /** The provider's id (the adapter's `providerId`), naming it on a rate-limit refusal. */
   providerCode: ProviderCode;
-  apiKey: string;
+  apiKey: Credential;
   tuning: ProviderCallTuning;
   payloads: ProviderPayloadRecorder;
   /** The clock the pacing reads (#3082); the wait, injectable so the pacing is testable without real time. */
@@ -142,7 +143,7 @@ export class BalldontlieCalls {
 
 interface BalldontlieClientOptions {
   connection: BalldontlieConnection;
-  apiKey: string;
+  apiKey: Credential;
   payloads: ProviderPayloadRecorder;
   policy: ProviderCallPolicy;
   timeoutMs: number;
@@ -210,7 +211,7 @@ export class BalldontlieClient {
     let response: Response;
     try {
       response = await fetch(`${this.options.connection.baseUrl.replace(/\/$/, '')}${pathAndQuery}`, {
-        headers: { Authorization: this.options.apiKey, Accept: 'application/json' },
+        headers: { Authorization: this.options.apiKey.reveal(), Accept: 'application/json' },
         signal: AbortSignal.timeout(this.options.timeoutMs),
       });
     } catch (error) {

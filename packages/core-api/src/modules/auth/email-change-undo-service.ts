@@ -64,6 +64,8 @@ export interface EmailChangeUndoServiceDeps {
   users: Pick<UserRepository, 'findHolderOtherThan' | 'restoreEmail' | 'editProfile'>;
   userCredentials: Pick<UserCredentialsRepository, 'replacePasswordHash'>;
   emailChangeUndoTokens: EmailChangeUndoTokenRepository;
+  /** The system config's `security.passwordHashCost`. */
+  passwordHashCost: number;
   passwordResetTokens: Pick<PasswordResetTokenRepository, 'cancelOpen'>;
   refreshTokens: Pick<RefreshTokenRepository, 'revokeAllOfUser'>;
   email: Pick<EmailService, 'sendMany'>;
@@ -161,7 +163,7 @@ export class EmailChangeUndoService {
     if (await this.deps.users.findHolderOtherThan(link.oldEmail, link.userId)) this.rejectTakenAddress(link.userId);
     // Hashed before the writes, as bcrypt is slow. Not a null hash: a reset treats an account
     // without one as passwordless and sends nothing.
-    const unknownPasswordHash = await hashPassword(randomBytes(32).toString('base64url'));
+    const unknownPasswordHash = await hashPassword(randomBytes(32).toString('base64url'), this.deps.passwordHashCost);
 
     // The claim and the check are one statement, so two clicks at once cannot both win.
     const issuedAt = await this.deps.emailChangeUndoTokens.claim(tokenHash, now);

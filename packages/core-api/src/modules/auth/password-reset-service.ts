@@ -56,6 +56,8 @@ export interface PasswordResetServiceDeps {
   idleSweepKeys: number;
   /** An account's reset rows older than this are deleted on its next request. */
   resetRowKeptDays: number;
+  /** The system config's `security.passwordHashCost`. */
+  passwordHashCost: number;
 }
 
 /** Owns password recovery: the reset link, its token and setting the new password. */
@@ -191,7 +193,7 @@ export class PasswordResetService {
     // A cheap look before the costly hash, so dead links do not pay for bcrypt. The conditional
     // claim below is still what guards the race.
     if (!await this.deps.passwordResetTokens.isLive(tokenHash, now)) this.rejectDeadLink();
-    const passwordHash = await hashPassword(newPassword);
+    const passwordHash = await hashPassword(newPassword, this.deps.passwordHashCost);
 
     // The claim and the check are one statement, so two clicks at once cannot both win.
     const userId = await this.deps.passwordResetTokens.claim(tokenHash, now);

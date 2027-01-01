@@ -364,7 +364,7 @@ export function buildAccountServices(adapters: ModulePorts, deps: {
   logger?: FastifyBaseLogger;
 }): { authService: AuthService; passwordResetService: PasswordResetService; emailChangeUndoService: EmailChangeUndoService; userService: UserService } {
   const { now, email, appBaseUrl, logger } = deps;
-  const authService = new AuthService(adapters.users, adapters.refreshTokens, adapters.userCredentials, now, deps.jwtSecret, deps.tuning.session, logger);
+  const authService = new AuthService(adapters.users, adapters.refreshTokens, adapters.userCredentials, now, deps.jwtSecret, deps.tuning.session, deps.tuning.security.passwordHashCost, logger);
   const passwordResetService = buildPasswordResetService(adapters, { now, email, appBaseUrl, logger, ...passwordResetTuning(deps.tuning) });
   const emailChangeUndoService = buildEmailChangeUndoService(adapters, { now: deps.undoNow, email, appBaseUrl, logger, ...emailChangeUndoTuning(deps.tuning) });
   const userService = new UserService(
@@ -377,6 +377,7 @@ export function buildAccountServices(adapters: ModulePorts, deps: {
     passwordResetService,
     now,
     { leagueMemberships: adapters.leagueMemberships, squadMemberships: adapters.squadMemberships, squads: adapters.squads },
+    deps.tuning.security.passwordHashCost,
     logger,
   );
   return { authService, passwordResetService, emailChangeUndoService, userService };

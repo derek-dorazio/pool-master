@@ -103,6 +103,8 @@ export class UserService {
     private readonly resetLinks: Pick<PasswordResetService, 'sendResetLink'>,
     private readonly now: Clock,
     private readonly dependents: UserDependents,
+    /** The system config's `security.passwordHashCost`. */
+    private readonly passwordHashCost: number,
     private readonly logger?: FastifyBaseLogger,
   ) {}
 
@@ -232,7 +234,7 @@ export class UserService {
       throw new UserOperationError('Current password is incorrect.', 'INVALID_CURRENT_PASSWORD', 400);
     }
 
-    const passwordHash = await hashPassword(request.newPassword);
+    const passwordHash = await hashPassword(request.newPassword, this.passwordHashCost);
     const changedAt = this.now();
 
     await this.userCredentials.setPasswordHash(targetUserId, passwordHash);

@@ -98,7 +98,8 @@ import { GamePlayerScoreService } from '../modules/player-scores/game-player-sco
 import { RatingBoxScoreBackfill } from '../modules/player-ratings/rating-box-score-backfill';
 import { PlayerRatingService } from '../modules/player-ratings/player-rating-service';
 import { notifiedProviderCadenceOf } from '../modules/ingestion/notified-provider-cadence';
-import { ProviderWebhookSwitch, type ProviderWebhookSecrets } from '../modules/ingestion/provider-webhook-switch';
+import { ProviderCode } from '@poolmaster/shared/domain';
+import { ProviderWebhookSwitch } from '../modules/ingestion/provider-webhook-switch';
 import { providerLookupOf } from '../modules/ingestion/provider-lookup';
 import { IngestionService } from '../modules/ingestion/ingestion-service';
 import { plansModule } from '../modules/plans/routes';
@@ -281,8 +282,6 @@ export interface AppEdges {
   readonly role: TaskRolePlan;
   /** The sport data providers' adapters, registered by the caller once their rows are read. */
   readonly providerRegistry: ProviderRegistry;
-  /** Each provider's webhook signing secret, where one is set. */
-  readonly providerWebhookSecrets: ProviderWebhookSecrets;
   readonly signInRateLimit: SignInRateLimit;
   readonly jobLock: JobLock;
   readonly cdn: CdnInvalidator;
@@ -306,7 +305,7 @@ export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges
 
   // The provider adapters are registered once as the task starts; each piece of work reads the provider rows it needs (#1997, #3383).
   const registry = edges.providerRegistry;
-  const providerWebhooks = new ProviderWebhookSwitch(ports.providerSettings, edges.providerWebhookSecrets);
+  const providerWebhooks = new ProviderWebhookSwitch(ports.providerSettings, { [ProviderCode.BALLDONTLIE]: credentials.balldontlieWebhookSecret });
   const providers = providerLookupOf(ports.providerSettings, registry);
   // Whether this environment allows made-up test data (#3282): read once, as the environment is.
   const testDataAllowed = allowsTestData(readAppEnv(edges.env));
@@ -331,6 +330,7 @@ export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges
     wakesSender: edges.role.runsBackgroundWork,
     senderTickMs: tuning.checkEvery.queueMs,
     jwtSecret: credentials.jwtSecret,
+    smtpLogin: credentials.smtpLogin,
   });
   const appBaseUrl = readApplicationBaseUrl(edges.env);
   // Work a request hands off rather than waits for (#1439): queued here, run by the runner below.

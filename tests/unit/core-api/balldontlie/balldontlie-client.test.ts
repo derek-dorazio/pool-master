@@ -1,3 +1,4 @@
+import { Credential } from '../../../../packages/core-api/src/core/config';
 import { z } from 'zod';
 import { expect } from '@jest/globals';
 import { JobErrorType, ProviderCode } from '@poolmaster/shared/domain';
@@ -61,7 +62,7 @@ function setup(
   const calls = new BalldontlieCalls({
     tuning: TEST_PROVIDER_CALL_TUNING,
     providerCode: ProviderCode.BALLDONTLIE,
-    apiKey: 'test-key',
+    apiKey: new Credential('test-key'),
     payloads,
     now: () => new Date(clock.now()),
     sleep: clock.sleep,
@@ -128,7 +129,7 @@ describe('BalldontlieClient', () => {
     const client = new BalldontlieCalls({
       tuning: TEST_PROVIDER_CALL_TUNING,
       providerCode: ProviderCode.BALLDONTLIE,
-      apiKey: 'k',
+      apiKey: new Credential('k'),
       payloads: harness.payloads,
       now: () => new Date(5_000),
       sleep: (ms) => { waits.push(ms); return Promise.resolve(); },
@@ -407,7 +408,7 @@ describe('BalldontlieClient', () => {
       tuning: TEST_PROVIDER_CALL_TUNING,
       now: () => new Date(),
       providerCode: ProviderCode.BALLDONTLIE,
-      apiKey: 'k',
+      apiKey: new Credential('k'),
       payloads: new ProviderPayloadRecorder('balldontlie.request', () => new Date()),
     }).clientFor({ baseUrl: BASE_URL, requestsPerMinute: 6_000 });
 

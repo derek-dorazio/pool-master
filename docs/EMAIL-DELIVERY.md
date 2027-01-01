@@ -294,8 +294,9 @@ content):
   (reputation metrics and bounce/complaint suppression). Terraform sets it.
 - `SES_EVENTS_TOPIC_ARN` is the SNS topic the configuration set publishes delivery events to; the
   events route accepts messages from it only. Terraform sets it.
-- `AWS_ENDPOINT`, `AWS_ACCESS_KEY_ID`, and `AWS_SECRET_ACCESS_KEY` are supported
-  for LocalStack/dev overrides.
+- `AWS_ENDPOINT` points the client at LocalStack locally.
+- No setting of ours holds an AWS key: the AWS SDK finds its own credentials, which are the task's
+  role when deployed and the developer's own locally.
 
 ## Switching Email Off
 

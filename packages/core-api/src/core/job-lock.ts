@@ -1,7 +1,7 @@
 import { PrismaClient } from '@prisma/client';
 import type { FastifyBaseLogger } from 'fastify';
 import { onlyOne } from '@poolmaster/shared/domain';
-import { RequiredEnvMissingError } from './config';
+import type { Credential } from './config';
 
 /**
  * Every recurring job's lock (#1159): one closed list, so two jobs never share one by accident. The
@@ -54,7 +54,7 @@ export class PostgresJobLock implements JobLock {
   private readonly held = new Set<JobLockKey>();
 
   constructor(
-    private readonly databaseUrl: string | undefined,
+    private readonly databaseUrl: Credential,
     private readonly logger?: FastifyBaseLogger,
   ) {}
 
@@ -96,16 +96,7 @@ export class PostgresJobLock implements JobLock {
   }
 
   private connection(): PrismaClient {
-    if (!this.client) {
-      if (!this.databaseUrl) {
-        throw new RequiredEnvMissingError(
-          'DATABASE_URL',
-          'background jobs take their locks in the database',
-          'Set it to the app database.',
-        );
-      }
-      this.client = new PrismaClient({ datasourceUrl: jobLockConnectionUrl(this.databaseUrl) });
-    }
+    this.client ??= new PrismaClient({ datasourceUrl: jobLockConnectionUrl(this.databaseUrl.reveal()) });
     return this.client;
   }
 }

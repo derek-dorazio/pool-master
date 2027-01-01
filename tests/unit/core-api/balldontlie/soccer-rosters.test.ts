@@ -1,3 +1,4 @@
+import { Credential } from '../../../../packages/core-api/src/core/config';
 import { Sport } from '../../../../packages/shared/domain';
 import { BalldontlieAdapter } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-adapter';
 import { ProviderLeagueRefusedError } from '../../../../packages/core-api/src/modules/ingestion/core/provider-interface';
@@ -23,7 +24,7 @@ function setup(league: string, routes: Record<string, FakeRoute>): { adapter: Ba
   const api = createFakeBalldontlie({ league, apiKey: API_KEY, routes });
   const originalFetch = global.fetch;
   global.fetch = api.fetch;
-  const adapter = new BalldontlieAdapter({ tuning: TEST_PROVIDER_CALL_TUNING, apiKey: API_KEY, now: () => new Date(Date.UTC(2026, 11, 24)), sleep: () => Promise.resolve() });
+  const adapter = new BalldontlieAdapter({ tuning: TEST_PROVIDER_CALL_TUNING, apiKey: new Credential(API_KEY), now: () => new Date(Date.UTC(2026, 11, 24)), sleep: () => Promise.resolve() });
   return {
     adapter,
     api,

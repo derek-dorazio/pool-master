@@ -5,6 +5,7 @@
  * token land together, behind the member's lock, is proven against Postgres
  * (`tests/integration/core-api/refresh-token-rotation.integration.ts`).
  */
+import { Credential } from '../../../packages/core-api/src/core/config';
 import { expect } from '@jest/globals';
 import bcrypt from 'bcryptjs';
 import { type AuthError, AuthService } from '../../../packages/core-api/src/modules/auth/auth-service';
@@ -17,7 +18,7 @@ import { UniqueKey } from '../../../packages/core-api/src/core/unique-key-taken'
 import { takenKeyError } from '../../support/unique-key-taken';
 import { fakeLogger } from '../../support/fake-logger';
 import { expectDefined } from '../../support/expect-defined';
-import { TEST_JWT_CREDENTIAL, TEST_TUNING } from '../../support/system-config';
+import { TEST_JWT_CREDENTIAL, TEST_PASSWORD_HASH_COST, TEST_TUNING } from '../../support/system-config';
 
 function buildUser(overrides: Partial<User> = {}): User {
   return {
@@ -57,7 +58,7 @@ function signedInAs(status: User['status']): UserRepository {
 }
 
 function authServiceOver(users: UserRepository, ports: ReturnType<typeof createPorts> = createPorts(), logger?: FastifyBaseLogger): AuthService {
-  return new AuthService(users, ports.refreshTokens, ports.userCredentials, () => new Date(), TEST_JWT_CREDENTIAL, TEST_TUNING.session, logger);
+  return new AuthService(users, ports.refreshTokens, ports.userCredentials, () => new Date(), TEST_JWT_CREDENTIAL, TEST_TUNING.session, TEST_PASSWORD_HASH_COST, logger);
 }
 
 describe('AuthService', () => {
@@ -185,7 +186,8 @@ describe('AuthService', () => {
   });
 
   describe('the first root admin, made at start', () => {
-    const SECRET = { email: ' Admin@Example.com ', username: ' RootAdmin ', password: 'first-admin-secret-9' };
+    const PASSWORD = 'first-admin-secret-9';
+    const SECRET = { email: ' Admin@Example.com ', username: ' RootAdmin ', password: new Credential(PASSWORD) };
 
     it('makes nothing and reads no secret when a root admin already exists, so a second start never resets a password', async () => {
       const create = jest.fn();
@@ -212,11 +214,11 @@ describe('AuthService', () => {
 
       const [input, credentials] = expectDefined(create.mock.calls[0]);
       expect(input).toMatchObject({ email: 'admin@example.com', username: 'rootadmin', isRootAdmin: true, authProvider: AuthProvider.EMAIL });
-      expect(credentials.passwordHash).not.toBe(SECRET.password);
-      await expect(bcrypt.compare(SECRET.password, credentials.passwordHash)).resolves.toBe(true);
+      expect(credentials.passwordHash).not.toBe(PASSWORD);
+      await expect(bcrypt.compare(PASSWORD, credentials.passwordHash)).resolves.toBe(true);
       const logged = JSON.stringify([...logger.info.mock.calls, ...logger.warn.mock.calls, ...logger.error.mock.calls, ...logger.debug.mock.calls]);
       expect(logged).toContain('admin-1');
-      expect(logged).not.toContain(SECRET.password);
+      expect(logged).not.toContain(PASSWORD);
     });
 
     it.each([
@@ -233,7 +235,7 @@ describe('AuthService', () => {
       const refusal: unknown = await authServiceOver(users).makeFirstRootAdmin(SECRET).catch((error: unknown) => error);
       if (!(refusal instanceof Error)) throw new Error('Expected the start to be refused');
       expect(refusal.message).toContain(`first root admin's ${which} belongs to another account`);
-      expect(refusal.message).not.toContain(SECRET.password);
+      expect(refusal.message).not.toContain(PASSWORD);
       expect(create).not.toHaveBeenCalled();
     });
 

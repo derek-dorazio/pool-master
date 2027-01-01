@@ -1,3 +1,4 @@
+import { Credential } from '../../../packages/core-api/src/core/config';
 import { SESv2Client, SendEmailCommand } from '@aws-sdk/client-sesv2';
 import { NodeHttpHandler } from '@smithy/node-http-handler';
 import { EmailConfigSchema } from '@poolmaster/shared/dto';
@@ -31,7 +32,7 @@ describe('pool-master-7ij mail delivery provider configuration', () => {
       SMTP_HOST: 'mailpit',
       SMTP_PORT: '1025',
       SMTP_FROM: 'noreply@poolmaster.local',
-    });
+    }, null);
 
     expect(config).toEqual({
       provider: 'smtp',
@@ -40,8 +41,7 @@ describe('pool-master-7ij mail delivery provider configuration', () => {
         host: 'mailpit',
         port: 1025,
         secure: false,
-        username: undefined,
-        password: undefined,
+        login: null,
       },
     });
   });
@@ -51,11 +51,9 @@ describe('pool-master-7ij mail delivery provider configuration', () => {
       EMAIL_PROVIDER: 'ses',
       AWS_REGION: 'us-east-2',
       AWS_ENDPOINT: 'http://localhost:4566',
-      AWS_ACCESS_KEY_ID: 'test-key',
-      AWS_SECRET_ACCESS_KEY: 'test-secret',
       SES_FROM_EMAIL: 'noreply@example.com',
       SES_CONFIGURATION_SET: 'poolmaster-qa',
-    });
+    }, null);
 
     expect(config).toEqual({
       provider: 'ses',
@@ -64,18 +62,16 @@ describe('pool-master-7ij mail delivery provider configuration', () => {
         region: 'us-east-2',
         endpoint: 'http://localhost:4566',
         configurationSetName: 'poolmaster-qa',
-        accessKeyId: 'test-key',
-        secretAccessKey: 'test-secret',
       },
     });
   });
 
   it('refuses EMAIL_PROVIDER=disabled, which EMAIL_CONFIG replaced', () => {
-    expect(() => readMailDeliveryConfig({ EMAIL_PROVIDER: 'disabled' })).toThrow(MailDeliveryConfigError);
+    expect(() => readMailDeliveryConfig({ EMAIL_PROVIDER: 'disabled' }, null)).toThrow(MailDeliveryConfigError);
   });
 
   it('rejects unsupported providers', () => {
-    expect(() => readMailDeliveryConfig({ EMAIL_PROVIDER: 'unsupported-provider' })).toThrow(
+    expect(() => readMailDeliveryConfig({ EMAIL_PROVIDER: 'unsupported-provider' }, null)).toThrow(
       MailDeliveryConfigError,
     );
   });
@@ -336,7 +332,7 @@ describe('one-click unsubscribe headers', () => {
 });
 
 describe('SMTP mail delivery provider', () => {
-  const smtp = { provider: 'smtp' as const, fromEmail: 'noreply@poolmaster.local', smtp: { host: 'mailpit', port: 1025, secure: false } };
+  const smtp = { provider: 'smtp' as const, fromEmail: 'noreply@poolmaster.local', smtp: { host: 'mailpit', port: 1025, secure: false, login: null } };
   const message = {
     from: { name: 'Office League', address: 'officeleague@qa.example.com' },
     to: 'member@example.com',
@@ -420,7 +416,7 @@ describe('SMTP mail delivery provider', () => {
   });
 
   it('builds its own SES client with one attempt and connection and request limits inside the send limit, so a timed-out send is never retried inside one try', async () => {
-    const provider = new SesMailDeliveryProvider(readMailDeliveryConfig({ EMAIL_PROVIDER: 'ses', AWS_ACCESS_KEY_ID: 'key', AWS_SECRET_ACCESS_KEY: 'secret' }));
+    const provider = new SesMailDeliveryProvider(readMailDeliveryConfig({ EMAIL_PROVIDER: 'ses' }, null));
     const client = provider['client'];
     if (!(client instanceof SESv2Client)) throw new Error('expected the provider to build its own SES client');
 
@@ -437,7 +433,7 @@ describe('SMTP mail delivery provider', () => {
   });
 
   it('builds its own SMTP transport with connection, greeting and socket limits inside the send limit, since nodemailer takes no abort signal', () => {
-    const provider = new SmtpMailDeliveryProvider(readMailDeliveryConfig({ EMAIL_PROVIDER: 'smtp' }));
+    const provider = new SmtpMailDeliveryProvider(readMailDeliveryConfig({ EMAIL_PROVIDER: 'smtp' }, null));
     const options = provider['transport'].options as SMTPTransport.Options;
 
     for (const limit of [options.connectionTimeout, options.greetingTimeout, options.socketTimeout]) {
@@ -453,20 +449,26 @@ describe('SMTP mail delivery provider', () => {
 });
 
 describe('mail delivery provider from the environment', () => {
-  it('builds the provider the environment names, with credentials only when both halves are set', () => {
-    expect(createMailDeliveryProvider(readMailDeliveryConfig({ EMAIL_PROVIDER: 'smtp', SMTP_USERNAME: 'user', SMTP_PASSWORD: 'secret' })).providerName).toBe('smtp');
-    expect(createMailDeliveryProvider(readMailDeliveryConfig({ EMAIL_PROVIDER: 'smtp' })).providerName).toBe('smtp');
-    expect(createMailDeliveryProvider(readMailDeliveryConfig({ EMAIL_PROVIDER: 'ses', AWS_ACCESS_KEY_ID: 'key', AWS_SECRET_ACCESS_KEY: 'secret' })).providerName).toBe('ses');
-    expect(createMailDeliveryProvider(readMailDeliveryConfig({ EMAIL_PROVIDER: 'ses' })).providerName).toBe('ses');
+  it('builds the provider the environment names', () => {
+    expect(createMailDeliveryProvider(readMailDeliveryConfig({ EMAIL_PROVIDER: 'smtp' }, null)).providerName).toBe('smtp');
+    expect(createMailDeliveryProvider(readMailDeliveryConfig({ EMAIL_PROVIDER: 'ses' }, null)).providerName).toBe('ses');
+  });
+
+  it('signs in to the mail server with the login it is given, and sends with no sign-in when it has none', () => {
+    const login = { username: new Credential('user'), password: new Credential('secret') };
+    const authOf = (given: typeof login | null) => (new SmtpMailDeliveryProvider(readMailDeliveryConfig({ EMAIL_PROVIDER: 'smtp' }, given))['transport'].options as SMTPTransport.Options).auth;
+
+    expect(authOf(login)).toEqual({ user: 'user', pass: 'secret' });
+    expect(authOf(null)).toBeUndefined();
   });
 
   it('defaults to SMTP on localhost:1025, takes the other provider\'s sender when its own is unset, and refuses a port that is not a positive number', () => {
-    expect(readMailDeliveryConfig({})).toMatchObject({ provider: 'smtp', fromEmail: 'noreply@poolmaster.local', smtp: { host: 'localhost', port: 1025, secure: false } });
-    expect(readMailDeliveryConfig({ SES_FROM_EMAIL: 'ses@example.com', SMTP_SECURE: ' TRUE ' })).toMatchObject({ fromEmail: 'ses@example.com', smtp: { secure: true } });
-    expect(readMailDeliveryConfig({ EMAIL_PROVIDER: 'SES', SMTP_FROM: 'smtp@example.com' })).toMatchObject({ provider: 'ses', fromEmail: 'smtp@example.com', ses: { region: 'us-east-1' } });
-    expect(readMailDeliveryConfig({ EMAIL_PROVIDER: 'ses' }).fromEmail).toBe('noreply@poolmaster.local');
-    expect(() => readMailDeliveryConfig({ SMTP_PORT: 'zero' })).toThrow('Invalid SMTP_PORT: zero');
-    expect(() => readMailDeliveryConfig({ SMTP_PORT: '-25' })).toThrow('Invalid SMTP_PORT: -25');
+    expect(readMailDeliveryConfig({}, null)).toMatchObject({ provider: 'smtp', fromEmail: 'noreply@poolmaster.local', smtp: { host: 'localhost', port: 1025, secure: false } });
+    expect(readMailDeliveryConfig({ SES_FROM_EMAIL: 'ses@example.com', SMTP_SECURE: ' TRUE ' }, null)).toMatchObject({ fromEmail: 'ses@example.com', smtp: { secure: true } });
+    expect(readMailDeliveryConfig({ EMAIL_PROVIDER: 'SES', SMTP_FROM: 'smtp@example.com' }, null)).toMatchObject({ provider: 'ses', fromEmail: 'smtp@example.com', ses: { region: 'us-east-1' } });
+    expect(readMailDeliveryConfig({ EMAIL_PROVIDER: 'ses' }, null).fromEmail).toBe('noreply@poolmaster.local');
+    expect(() => readMailDeliveryConfig({ SMTP_PORT: 'zero' }, null)).toThrow('Invalid SMTP_PORT: zero');
+    expect(() => readMailDeliveryConfig({ SMTP_PORT: '-25' }, null)).toThrow('Invalid SMTP_PORT: -25');
   });
 
   it('serves links from the local web app when no base URL is set', () => {

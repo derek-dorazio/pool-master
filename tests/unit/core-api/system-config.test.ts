@@ -1,6 +1,6 @@
 /**
  * The system config the app starts on (#4468): every tuning value with a default, one naming rule
- * for overrides, and every credential required. A process given settings it cannot run on refuses
+ * for overrides, and each credential required where it says so. A process given settings it cannot run on refuses
  * to start, naming each one.
  */
 import { inspect } from 'node:util';
@@ -8,7 +8,9 @@ import { readSystemConfig, SystemConfigError } from '../../../packages/core-api/
 import { backgroundJobRunnerTuning } from '../../../packages/core-api/src/composition/background-job-runner-tuning';
 
 const SECRET = 'a-secret-nobody-should-read';
-const read = (env: Record<string, string> = {}) => readSystemConfig({ JWT_SECRET: SECRET, ...env });
+/** What every start needs, wherever it is. */
+const REQUIRED = { POOLMASTER_ENVIRONMENT: 'development', JWT_SECRET: SECRET, DATABASE_URL: `postgresql://app:${SECRET}@db.example:5432/app` };
+const read = (env: Record<string, string> = {}) => readSystemConfig({ ...REQUIRED, ...env });
 
 /** What the start refuses these settings with. */
 function refusalOf(env: NodeJS.ProcessEnv): string {
@@ -52,47 +54,117 @@ describe('readSystemConfig', () => {
   });
 
   it.each(['0', '21', '2.5', 'two', '-1'])('refuses to start with an override of "%s" where a whole number from 1 to 20 belongs, rather than running the default', (value) => {
-    expect(refusalOf({ JWT_SECRET: SECRET, SYSTEM_CONFIG_JOBS_CONCURRENCY: value })).toContain(`SYSTEM_CONFIG_JOBS_CONCURRENCY must be a whole number from 1 to 20; got "${value}"`);
+    expect(refusalOf({ ...REQUIRED, SYSTEM_CONFIG_JOBS_CONCURRENCY: value })).toContain(`SYSTEM_CONFIG_JOBS_CONCURRENCY must be a whole number from 1 to 20; got "${value}"`);
   });
 
   it('refuses to start when one wait in a list of waits is out of range', () => {
-    expect(refusalOf({ JWT_SECRET: SECRET, SYSTEM_CONFIG_RERUN_QUEUED_WORK_MS: '1000,,2000' })).toContain('SYSTEM_CONFIG_RERUN_QUEUED_WORK_MS must be whole numbers');
+    expect(refusalOf({ ...REQUIRED, SYSTEM_CONFIG_RERUN_QUEUED_WORK_MS: '1000,,2000' })).toContain('SYSTEM_CONFIG_RERUN_QUEUED_WORK_MS must be whole numbers');
   });
 
   it('refuses to start on a misspelled override, which would otherwise run the default in silence', () => {
-    expect(refusalOf({ JWT_SECRET: SECRET, SYSTEM_CONFIG_JOBS_CONCURENCY: '4' })).toContain('SYSTEM_CONFIG_JOBS_CONCURENCY names no system config value');
+    expect(refusalOf({ ...REQUIRED, SYSTEM_CONFIG_JOBS_CONCURENCY: '4' })).toContain('SYSTEM_CONFIG_JOBS_CONCURENCY names no system config value');
   });
 
   it('refuses to start when a job\'s lease could end while its transaction is still open, so no second task runs the job too', () => {
     const lease = 'timeout.leaseMs must be longer than';
 
-    expect(refusalOf({ JWT_SECRET: SECRET, SYSTEM_CONFIG_TIMEOUT_LEASE_MS: '130000' })).toContain(lease);
+    expect(refusalOf({ ...REQUIRED, SYSTEM_CONFIG_TIMEOUT_LEASE_MS: '130000' })).toContain(lease);
     expect(read({ SYSTEM_CONFIG_TIMEOUT_LEASE_MS: '130001' }).tuning.timeout.leaseMs).toBe(130_001);
   });
 
-  it.each([undefined, '', '   '])('refuses to start with the token signing secret set to %p, as a known fallback would sign tokens anyone can forge', (secret) => {
-    expect(refusalOf({ JWT_SECRET: secret })).toContain('JWT_SECRET is required and has no default');
+  it('refuses a password hash cost below 12, which would make a leaked password quicker to guess', () => {
+    expect(read().tuning.security.passwordHashCost).toBe(12);
+    expect(refusalOf({ ...REQUIRED, SYSTEM_CONFIG_SECURITY_PASSWORD_HASH_COST: '11' })).toContain('SYSTEM_CONFIG_SECURITY_PASSWORD_HASH_COST must be a whole number from 12 to 16');
   });
 
   it('names everything wrong with the settings at once, so they are fixed in one go', () => {
-    const refusal = refusalOf({ SYSTEM_CONFIG_JOBS_CONCURRENCY: 'two', SYSTEM_CONFIG_NOTHING: '1' });
+    const refusal = refusalOf({ POOLMASTER_ENVIRONMENT: 'qa', SYSTEM_CONFIG_JOBS_CONCURRENCY: 'two', SYSTEM_CONFIG_NOTHING: '1' });
 
-    expect(refusal).toContain('SYSTEM_CONFIG_JOBS_CONCURRENCY');
-    expect(refusal).toContain('SYSTEM_CONFIG_NOTHING');
-    expect(refusal).toContain('JWT_SECRET');
+    for (const name of ['SYSTEM_CONFIG_JOBS_CONCURRENCY', 'SYSTEM_CONFIG_NOTHING', 'JWT_SECRET', 'DATABASE_URL', 'BALLDONTLIE_API_KEY']) expect(refusal).toContain(name);
+  });
+});
+
+describe('the credentials', () => {
+  it.each(['JWT_SECRET', 'DATABASE_URL'])('refuses to start anywhere without %s, unset or blank, since a fallback would be a secret everyone knows', (name) => {
+    for (const environment of ['development', 'qa']) {
+      for (const value of [undefined, '', '   ']) {
+        expect(refusalOf({ ...REQUIRED, BALLDONTLIE_API_KEY: 'key', POOLMASTER_ENVIRONMENT: environment, [name]: value })).toContain(`${name} is required and has no default`);
+      }
+    }
+  });
+
+  it('refuses to start a deployed task without the feed\'s key, while a local one starts with the feed off', () => {
+    expect(refusalOf({ ...REQUIRED, POOLMASTER_ENVIRONMENT: 'qa' })).toContain('BALLDONTLIE_API_KEY is required and has no default');
+
+    expect(read().credentials.balldontlieApiKey).toBeNull();
+    expect(read({ POOLMASTER_ENVIRONMENT: 'qa', BALLDONTLIE_API_KEY: 'key' }).credentials.balldontlieApiKey?.reveal()).toBe('key');
+  });
+
+  it('starts a deployed task without the webhook secret, which can only be made once the API is running', () => {
+    const deployed = { POOLMASTER_ENVIRONMENT: 'qa', BALLDONTLIE_API_KEY: 'key' };
+
+    expect(read(deployed).credentials.balldontlieWebhookSecret).toBeNull();
+    expect(read({ ...deployed, BALLDONTLIE_WEBHOOK_SECRET: 'whsec' }).credentials.balldontlieWebhookSecret?.reveal()).toBe('whsec');
+  });
+
+  it('answers null, never an empty secret, for an optional credential set to nothing', () => {
+    const { credentials } = read({ BALLDONTLIE_API_KEY: ' ', BALLDONTLIE_WEBHOOK_SECRET: '', SMTP_USERNAME: '', SMTP_PASSWORD: ' ', FIRST_ROOT_ADMIN_EMAIL: '', FIRST_ROOT_ADMIN_USERNAME: '', FIRST_ROOT_ADMIN_PASSWORD: '' });
+
+    expect(credentials).toMatchObject({ balldontlieApiKey: null, balldontlieWebhookSecret: null, smtpLogin: null, firstRootAdmin: null });
+  });
+
+  it('takes the mail server\'s sign-in whole, and refuses to start with half of it, naming the other', () => {
+    const { smtpLogin } = read({ SMTP_USERNAME: 'mailer', SMTP_PASSWORD: SECRET }).credentials;
+
+    expect([smtpLogin?.username.reveal(), smtpLogin?.password.reveal()]).toEqual(['mailer', SECRET]);
+    expect(refusalOf({ ...REQUIRED, SMTP_USERNAME: 'mailer' })).toContain('sign-in is set only in part: SMTP_PASSWORD is not set');
+    expect(refusalOf({ ...REQUIRED, SMTP_PASSWORD: SECRET })).toContain('SMTP_USERNAME is not set');
+  });
+});
+
+describe('the first root admin\'s settings (#3293)', () => {
+  const SIGN_IN = { FIRST_ROOT_ADMIN_EMAIL: ' Admin@B.Test ', FIRST_ROOT_ADMIN_USERNAME: 'admin', FIRST_ROOT_ADMIN_PASSWORD: 'secret value' };
+
+  it('read as sign-up would store them: the email trimmed and lower-cased, the password as typed', () => {
+    const admin = read(SIGN_IN).credentials.firstRootAdmin;
+
+    expect(admin).toMatchObject({ email: 'admin@b.test', username: 'admin' });
+    expect(admin?.password.reveal()).toBe('secret value');
+  });
+
+  it.each(['development', 'qa'])('refuse the start in %s when set in part, naming the missing setting and no value', (environment) => {
+    const refusal = refusalOf({ ...REQUIRED, ...SIGN_IN, POOLMASTER_ENVIRONMENT: environment, FIRST_ROOT_ADMIN_USERNAME: '' });
+
+    expect(refusal).toContain('The first root admin is set only in part: FIRST_ROOT_ADMIN_USERNAME is not set');
+    expect(refusal).not.toContain('secret value');
+  });
+
+  it.each([
+    ['a password shorter than sign-up allows', 'FIRST_ROOT_ADMIN_PASSWORD', 'short7!'],
+    ['a username with a space', 'FIRST_ROOT_ADMIN_USERNAME', 'qzx vwj'],
+    ['a username shorter than sign-up allows', 'FIRST_ROOT_ADMIN_USERNAME', 'qz'],
+    ['an email that is not an email', 'FIRST_ROOT_ADMIN_EMAIL', 'not-an-email'],
+  ])('refuse %s, as sign-up does, naming the setting and never its value', (_case, setting, value) => {
+    const refusal = refusalOf({ ...REQUIRED, ...SIGN_IN, [setting]: value });
+
+    expect(refusal).toContain(`${setting} breaks the rules every account's sign-in does`);
+    expect(refusal).not.toContain(value);
   });
 });
 
 describe('Credential', () => {
   it('answers its secret only when asked to reveal it, prints as redacted in a string and when inspected, and is empty in JSON, as the start-up log writes it', () => {
-    const { credentials } = read();
+    const { credentials } = read({
+      BALLDONTLIE_API_KEY: SECRET, BALLDONTLIE_WEBHOOK_SECRET: SECRET, SMTP_USERNAME: SECRET, SMTP_PASSWORD: SECRET,
+      FIRST_ROOT_ADMIN_EMAIL: 'admin@b.test', FIRST_ROOT_ADMIN_USERNAME: 'admin', FIRST_ROOT_ADMIN_PASSWORD: SECRET,
+    });
 
     expect(credentials.jwtSecret.reveal()).toBe(SECRET);
     for (const printed of [String(credentials.jwtSecret), inspect(credentials, { depth: null, showHidden: true })]) {
       expect(printed).toContain('[REDACTED]');
       expect(printed).not.toContain(SECRET);
     }
-    expect(JSON.stringify(credentials)).toBe('{"jwtSecret":{}}');
+    expect(JSON.stringify(credentials)).not.toContain(SECRET);
   });
 });
 
@@ -108,7 +180,7 @@ describe('readSystemConfig: request limits, body sizes and sessions', () => {
   });
 
   it('refuses to start when a tighter request limit profile allows more than the looser one before it, so a route naming it never loosens its limit', () => {
-    expect(refusalOf({ JWT_SECRET: SECRET, SYSTEM_CONFIG_REQUEST_LIMITS_SENSITIVE_PER_MINUTE: '31' }))
+    expect(refusalOf({ ...REQUIRED, SYSTEM_CONFIG_REQUEST_LIMITS_SENSITIVE_PER_MINUTE: '31' }))
       .toContain('requestLimits must not rise from one profile to the next');
   });
 
@@ -117,12 +189,12 @@ describe('readSystemConfig: request limits, body sizes and sessions', () => {
   });
 
   it('refuses to start with a request limit of nothing', () => {
-    expect(refusalOf({ JWT_SECRET: SECRET, SYSTEM_CONFIG_REQUEST_LIMITS_MAIL_TRIGGER_PER_MINUTE: '0' }))
+    expect(refusalOf({ ...REQUIRED, SYSTEM_CONFIG_REQUEST_LIMITS_MAIL_TRIGGER_PER_MINUTE: '0' }))
       .toContain('SYSTEM_CONFIG_REQUEST_LIMITS_MAIL_TRIGGER_PER_MINUTE must be a whole number from 1 to 10000');
   });
 
   it('refuses to start when rows are kept for fewer days than an email change\'s undo link works, so the link\'s row outlasts it', () => {
-    expect(refusalOf({ JWT_SECRET: SECRET, SYSTEM_CONFIG_KEPT_OPERATOR_ROWS_DAYS: '6' }))
+    expect(refusalOf({ ...REQUIRED, SYSTEM_CONFIG_KEPT_OPERATOR_ROWS_DAYS: '6' }))
       .toContain('kept.operatorRowsDays must be at least 7');
   });
 });

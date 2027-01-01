@@ -1,3 +1,4 @@
+import { TEST_DATABASE_CREDENTIAL } from '../../support/system-config';
 import { PrismaClient } from '@prisma/client';
 import { type JobLockKey, PostgresJobLock } from '../../../packages/core-api/src/core/job-lock';
 import { fakeLogger } from '../../support/fake-logger';
@@ -9,7 +10,7 @@ import { uniqueJobLockKey } from '../../support/job-locks';
 const tasks: PostgresJobLock[] = [];
 
 function serverTask(): PostgresJobLock {
-  const task = new PostgresJobLock(process.env.DATABASE_URL, fakeLogger());
+  const task = new PostgresJobLock(TEST_DATABASE_CREDENTIAL, fakeLogger());
   tasks.push(task);
   return task;
 }
@@ -142,15 +143,5 @@ describe('the background job lock shared by two server tasks', () => {
 
     expect(await tick(second, key)).toBe(false);
     expect(await tick(first, key)).toBe(true);
-  });
-});
-
-describe('PostgresJobLock with no database URL', () => {
-  it('refuses to run a job, naming the missing DATABASE_URL, and never runs the work', async () => {
-    const task = new PostgresJobLock(undefined, fakeLogger());
-    const work = jest.fn(async () => undefined);
-
-    await expect(task.runExclusive(uniqueJobLockKey(), work)).rejects.toThrow('DATABASE_URL');
-    expect(work).not.toHaveBeenCalled();
   });
 });

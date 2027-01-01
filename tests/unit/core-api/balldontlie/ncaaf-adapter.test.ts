@@ -1,3 +1,4 @@
+import { Credential } from '../../../../packages/core-api/src/core/config';
 import { z } from 'zod';
 import { EventGrouping, isWholeSeasonWeek, ProviderGameState, ProviderSeasonType, SlotProviderMatchType, Sport, type ProviderEventScope, type ProviderPlace } from '../../../../packages/shared/domain';
 import { ProviderLeagueRefusedError } from '../../../../packages/core-api/src/modules/ingestion/core/provider-interface';
@@ -47,7 +48,7 @@ function setup(routes: Record<string, FakeRoute> = defaultRoutes, now = NOW): { 
   let clock = now;
   const adapter = new BalldontlieAdapter({
     tuning: TEST_PROVIDER_CALL_TUNING,
-    apiKey: API_KEY,
+    apiKey: new Credential(API_KEY),
     now: () => new Date(clock),
     sleep: (ms) => { clock += ms; return Promise.resolve(); },
   });

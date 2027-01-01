@@ -1,3 +1,4 @@
+import { Credential } from '../../../../packages/core-api/src/core/config';
 import { z } from 'zod';
 import { Sport, SportStat } from '../../../../packages/shared/domain';
 import { BalldontlieAdapter } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-adapter';
@@ -120,7 +121,7 @@ function setup(league: LeagueCase, route: FakeRoute = boxScoreRoute(league)): { 
   const adapter = new BalldontlieAdapter({
     tuning: TEST_PROVIDER_CALL_TUNING,
     now: () => new Date(),
-    apiKey: API_KEY,
+    apiKey: new Credential(API_KEY),
     sleep: () => Promise.resolve(),
   });
   return {

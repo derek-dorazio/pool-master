@@ -222,6 +222,14 @@ const SYSTEM_TUNING = {
      */
     boxScoreOverdueMs: wholeNumber(30 * 60_000, { min: 10_000, max: 24 * 60 * 60_000 }),
   },
+  /** What slows an attacker down. An override may make it slower to attack, never faster. */
+  security: {
+    /**
+     * How costly a password's hash is to make, as a power of two: what slows down guessing passwords
+     * from a leaked table. A hash carries its own cost, so passwords stored under another still sign in.
+     */
+    passwordHashCost: wholeNumber(12, { min: 12, max: 16 }),
+  },
   /** How long rows only operators read are kept. */
   kept: {
     /**
@@ -293,25 +301,104 @@ export class Credential {
   }
 }
 
-/**
- * Each credential and the variable the task definition's `secrets` block fills it from, out of the
- * keystore (AWS Secrets Manager). Locally `.env` sets it. None has a default: a missing one refuses
- * to start, since a known fallback would sign tokens anyone can forge.
- */
-const CREDENTIAL_ENV = {
-  /** Signs access tokens and unsubscribe links. */
-  jwtSecret: 'JWT_SECRET',
-} as const;
+/** A mail server's sign-in. */
+export interface SmtpLogin {
+  readonly username: Credential;
+  readonly password: Credential;
+}
 
-type Credentials = { readonly [Key in keyof typeof CREDENTIAL_ENV]: Credential };
+/** The account the API makes at start when no root admin exists (#3293): its sign-in, never logged. */
+export interface FirstRootAdmin {
+  readonly email: string;
+  readonly username: string;
+  readonly password: Credential;
+}
+
+/** The three settings the first root admin is read from. */
+export const FIRST_ROOT_ADMIN_ENV = {
+  email: 'FIRST_ROOT_ADMIN_EMAIL',
+  username: 'FIRST_ROOT_ADMIN_USERNAME',
+  password: 'FIRST_ROOT_ADMIN_PASSWORD',
+} as const satisfies Record<keyof FirstRootAdmin, string>;
+
+/**
+ * Every credential, each saying where it is required. Deployed, the task definition's `secrets` block
+ * fills them out of the keystore (AWS Secrets Manager); locally `.env` sets them. None has a default.
+ * A required one that is missing refuses to start, and an optional one is null, never an empty secret.
+ *
+ * The AWS keys are not here: the AWS SDK finds its own, and no module reads them.
+ */
+interface Credentials {
+  /** Signs access tokens and unsubscribe links. Required everywhere: a known fallback would sign tokens anyone can forge. */
+  readonly jwtSecret: Credential;
+  /** The database's connection string, its password included. Required everywhere. */
+  readonly databaseUrl: Credential;
+  /** Signs in to BALLDONTLIE. Required when deployed; without it locally that feed is off. */
+  readonly balldontlieApiKey: Credential | null;
+  /**
+   * What BALLDONTLIE signs its webhooks with. Optional everywhere: it exists only once the webhook is
+   * made against a running API, and until then webhooks stay off and a root admin is told if one is switched on.
+   */
+  readonly balldontlieWebhookSecret: Credential | null;
+  /** Both settings or neither; a mail server that takes no sign-in, as the local one, has none. */
+  readonly smtpLogin: SmtpLogin | null;
+  /**
+   * All three settings or none. Whether one is needed is known only from the database, so
+   * `AuthService.makeFirstRootAdmin` refuses to start where no root admin exists and this is null.
+   */
+  readonly firstRootAdmin: FirstRootAdmin | null;
+}
 
 function readCredentials(env: NodeJS.ProcessEnv, problems: string[]): Credentials {
-  const read = (name: string): Credential => {
-    const secret = env[name] ?? '';
-    if (secret.trim() === '') problems.push(`${name} is required and has no default; it comes from the keystore, or from .env locally`);
-    return new Credential(secret);
+  const optional = (name: string): Credential | null => {
+    const secret = env[name]?.trim() ?? '';
+    return secret === '' ? null : new Credential(secret);
   };
-  return { jwtSecret: read(CREDENTIAL_ENV.jwtSecret) };
+  const required = (name: string): Credential => {
+    const credential = optional(name);
+    if (credential === null) problems.push(`${name} is required and has no default; it comes from the keystore, or from .env locally`);
+    return credential ?? new Credential('');
+  };
+  const requiredWhenDeployed = isDeployedEnvironment(readAppEnv(env)) ? required : optional;
+  return {
+    jwtSecret: required('JWT_SECRET'),
+    databaseUrl: required('DATABASE_URL'),
+    balldontlieApiKey: requiredWhenDeployed('BALLDONTLIE_API_KEY'),
+    balldontlieWebhookSecret: optional('BALLDONTLIE_WEBHOOK_SECRET'),
+    smtpLogin: readSmtpLogin(env, problems),
+    firstRootAdmin: readFirstRootAdmin(env, problems),
+  };
+}
+
+/** Settings that are set together or not at all: null when none is; a part set is a mistake, named by setting and never by value. */
+function readTogether<Key extends string>(what: string, names: Readonly<Record<Key, string>>, env: NodeJS.ProcessEnv, problems: string[]): Record<Key, string> | null {
+  const keys = Object.keys(names) as Key[];
+  const values = Object.fromEntries(keys.map((key) => [key, env[names[key]]?.trim() ?? ''])) as Record<Key, string>;
+  const missing = keys.filter((key) => values[key] === '');
+  if (missing.length === 0) return values;
+  if (missing.length < keys.length) problems.push(`${what} is set only in part: ${missing.map((key) => names[key]).join(', ')} is not set`);
+  return null;
+}
+
+function readSmtpLogin(env: NodeJS.ProcessEnv, problems: string[]): SmtpLogin | null {
+  const login = readTogether('The mail server\'s sign-in', { username: 'SMTP_USERNAME', password: 'SMTP_PASSWORD' }, env, problems);
+  return login && { username: new Credential(login.username), password: new Credential(login.password) };
+}
+
+/** The first root admin is one sign-up would take, so each setting passes the rules every account's does. */
+function readFirstRootAdmin(env: NodeJS.ProcessEnv, problems: string[]): FirstRootAdmin | null {
+  const signIn = readTogether('The first root admin', FIRST_ROOT_ADMIN_ENV, env, problems);
+  if (signIn === null) return null;
+  const email = EmailInputSchema.safeParse(signIn.email);
+  const username = UsernameInputSchema.safeParse(signIn.username);
+  const password = NewPasswordInputSchema.safeParse(env[FIRST_ROOT_ADMIN_ENV.password]);
+  // A refusal names the setting and the rule broken, never the value.
+  for (const [name, { error }] of [[FIRST_ROOT_ADMIN_ENV.email, email], [FIRST_ROOT_ADMIN_ENV.username, username], [FIRST_ROOT_ADMIN_ENV.password, password]] as const) {
+    if (error) problems.push(`${name} breaks the rules every account's sign-in does: ${error.issues.map((issue) => issue.message).join('; ')}`);
+  }
+  return email.success && username.success && password.success
+    ? { email: email.data, username: username.data, password: new Credential(password.data) }
+    : null;
 }
 
 // ---------------------------------------------------------------------------
@@ -372,7 +459,7 @@ export function readSystemTuning(env: NodeJS.ProcessEnv): SystemTuning {
 
 /**
  * Reads the system config from `env`: called once, at the composition root. Throws one error naming
- * every value it refuses: what `readTuning` refuses, and a credential that is not set.
+ * every value it refuses: what `readTuning` refuses, and a credential that is missing where it is required.
  */
 export function readSystemConfig(env: NodeJS.ProcessEnv): SystemConfig {
   const problems: string[] = [];
@@ -383,56 +470,10 @@ export function readSystemConfig(env: NodeJS.ProcessEnv): SystemConfig {
 }
 
 // ---------------------------------------------------------------------------
-// The first root admin (#3293)
-// ---------------------------------------------------------------------------
-
-/** The account the API makes at start when no root admin exists: its sign-in, never logged. */
-export interface FirstRootAdmin {
-  readonly email: string;
-  readonly username: string;
-  readonly password: string;
-}
-
-/** The three settings the first root admin is read from; the password is a secret. */
-export const FIRST_ROOT_ADMIN_ENV = {
-  email: 'FIRST_ROOT_ADMIN_EMAIL',
-  username: 'FIRST_ROOT_ADMIN_USERNAME',
-  password: 'FIRST_ROOT_ADMIN_PASSWORD',
-} as const satisfies Record<keyof FirstRootAdmin, string>;
-
-/**
- * The first root admin's sign-in, or null when none of its three settings is set. Some set and
- * others not is a mistake, and refuses: the message names the missing settings, never a value.
- */
-export function readFirstRootAdmin(env: NodeJS.ProcessEnv = process.env): FirstRootAdmin | null {
-  const email = env[FIRST_ROOT_ADMIN_ENV.email]?.trim() ?? '';
-  const username = env[FIRST_ROOT_ADMIN_ENV.username]?.trim() ?? '';
-  const password = env[FIRST_ROOT_ADMIN_ENV.password] ?? '';
-  const missing = Object.entries({ email, username, password }).filter(([, value]) => value.length === 0).map(([key]) => FIRST_ROOT_ADMIN_ENV[key as keyof FirstRootAdmin]);
-  if (missing.length === 3) return null;
-  if (missing.length > 0) throw new Error(`The first root admin is set only in part: ${missing.join(', ')} is not set.`);
-  // The rules sign-up applies to every account, so the first root admin is one sign-up would take.
-  // A refusal names the setting and the rule broken, never the value.
-  const parsed = {
-    email: EmailInputSchema.safeParse(email),
-    username: UsernameInputSchema.safeParse(username),
-    password: NewPasswordInputSchema.safeParse(password),
-  };
-  const broken = (Object.keys(parsed) as (keyof FirstRootAdmin)[]).flatMap((key) => {
-    const result = parsed[key];
-    return result.success ? [] : [`${FIRST_ROOT_ADMIN_ENV[key]} ${result.error.issues.map((issue) => issue.message).join('; ')}`];
-  });
-  if (!parsed.email.success || !parsed.username.success || !parsed.password.success) {
-    throw new Error(`The first root admin's sign-in breaks the rules every account's does: ${broken.join('. ')}.`);
-  }
-  return { email: parsed.email.data, username: parsed.username.data, password: parsed.password.data };
-}
-
-// ---------------------------------------------------------------------------
 // Deployment identity: environment name (the running version is core/version-info.ts)
 // ---------------------------------------------------------------------------
 
-export class RequiredEnvMissingError extends Error {
+class RequiredEnvMissingError extends Error {
   constructor(name: string, purpose: string, suggestion: string) {
     super(
       `${name} environment variable is required — ${purpose}. ${suggestion} `

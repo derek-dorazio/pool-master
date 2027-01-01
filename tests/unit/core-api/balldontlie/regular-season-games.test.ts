@@ -1,3 +1,4 @@
+import { Credential } from '../../../../packages/core-api/src/core/config';
 import { StartPrecision } from '@poolmaster/shared/domain';
 import { expect } from '@jest/globals';
 import { EventGrouping, ProviderGameState, Sport } from '../../../../packages/shared/domain';
@@ -28,7 +29,7 @@ function setup(league: string, routes: Record<string, FakeRoute>): { adapter: Ba
   let clock = Date.UTC(2025, 10, 1);
   const adapter = new BalldontlieAdapter({
     tuning: TEST_PROVIDER_CALL_TUNING,
-    apiKey: API_KEY,
+    apiKey: new Credential(API_KEY),
     now: () => new Date(clock),
     sleep: (ms) => { clock += ms; return Promise.resolve(); },
   });

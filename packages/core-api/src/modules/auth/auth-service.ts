@@ -90,6 +90,8 @@ export class AuthService {
     /** Signs every access token this service issues. */
     private readonly jwtSecret: Credential,
     private readonly sessions: SessionLifetimes,
+    /** The system config's `security.passwordHashCost`. */
+    private readonly passwordHashCost: number,
     private readonly logger?: FastifyBaseLogger,
   ) {}
 
@@ -124,7 +126,7 @@ export class AuthService {
 
     await this.assertIdentifierAvailability(normalizedUsername, normalizedEmail);
 
-    const passwordHash = await hashPassword(password);
+    const passwordHash = await hashPassword(password, this.passwordHashCost);
 
     const user = await this.users.create({
       email: normalizedEmail,
@@ -183,7 +185,7 @@ export class AuthService {
       if ((await this.users.findActiveRootAdmins()).length > 0) return false;
       throw new Error(`No root admin exists, and the first root admin's ${held} belongs to another account, which is never changed: set another.`);
     }
-    const passwordHash = await hashPassword(firstRootAdmin.password);
+    const passwordHash = await hashPassword(firstRootAdmin.password.reveal(), this.passwordHashCost);
     const user = await this.users.create({
       email,
       username,
