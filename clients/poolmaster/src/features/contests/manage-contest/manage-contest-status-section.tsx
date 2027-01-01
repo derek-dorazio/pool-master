@@ -1,27 +1,47 @@
-import { displayString } from '@poolmaster/contract/display-strings';
-import { ContestStatus, sportVocabulary } from '@poolmaster/contract';
+import { displayString, enumLabel } from '@poolmaster/contract/display-strings';
+import { assertNever, ContestStatus, formatParticipantCount, sportVocabulary } from '@poolmaster/contract';
 import type { ContestDetailDto, ContestManagementDetailDto, SportEventDto } from '@/lib/api';
 import type { AsOf } from '@/lib/timed-read';
+import { pathTo } from '@/features/app-shell/navigation/pages';
 import {
-  buildLeagueContestPath,
-} from '@/features/leagues/league-routing';
-import {
+  Button,
   CheckList,
   LinkButton,
   Notice,
+  QueryState,
   Text,
   formatAndList,
   formatDateTimeDisplay,
   formatNumber,
   useDisplayPreferences,
+  type CheckItem,
 } from '@/features/shared/ui';
-import { LifecyclePanel, type LifecycleStat } from './components';
-import { OpenContestAction } from './open-contest-action';
-import { PickPreviewAction } from './pick-preview-dialog';
-import { getContestReadinessChecks } from './contest-readiness';
-import { RunDrawAction } from './run-draw-action';
-import { useContestDrawState } from './use-contest-draw';
+import { LifecyclePanel, type LifecycleStat } from '../components';
+import { runDrawWrite } from '../contest-lifecycle-writes';
+import { OpenContestAction } from '../open-contest-action';
+import { PickPreviewAction } from '../pick-preview-dialog';
+import { useContestDrawState } from '../use-contest-draw';
 
+/**
+ * What must hold before a contest can open to its league: the API's `openBlockedBy` (#2015, #2672),
+ * the same rule the Open action applies, in its own words. Once nothing holds it back, its field's
+ * size and tiers, and when its entries close, once the read the days count from has answered.
+ */
+function readinessChecks(event: SportEventDto, { locksAt, openBlockedBy }: { locksAt: string | null; openBlockedBy: ContestManagementDetailDto['openBlockedBy'] }, asOf: AsOf | null): CheckItem[] {
+  const canOpen = { id: 'can-open', isMet: openBlockedBy === null, testId: 'contest-readiness-can-open' };
+  if (openBlockedBy !== null) return [{ ...canOpen, label: enumLabel('ContestOpeningReason', openBlockedBy) }];
+  // The field's size is the API's count of its rows (#2047); the word is the sport's own.
+  const field = formatParticipantCount(event.participantCount, sportVocabulary(event.sport).participant);
+  const tiers = displayString('page.contests.readyTiers', { count: event.tierCount });
+  return [
+    { id: 'field', isMet: true, label: event.tierCount > 0 ? displayString('page.contests.readyFieldInTiers', { field, tiers }) : field, testId: 'contest-readiness-field' },
+    ...(locksAt === null
+      ? [{ ...canOpen, label: displayString('word.opensOnceGameTimeSet') }]
+      : asOf === null ? [] : [{ ...canOpen, label: displayString('page.contests.readyEntriesClose'), until: { at: locksAt, asOf } }]),
+  ];
+}
+
+/** A contest in Set up: its checks, Open to league and Preview contest entry. */
 function NotOpenCard({
   asOf,
   configuration,
@@ -39,9 +59,6 @@ function NotOpenCard({
   previewRefusal: ContestManagementDetailDto['previewRefusal'];
   tiebreaker: ContestManagementDetailDto['tiebreaker'];
 }) {
-  const checks = getContestReadinessChecks(event, { openBlockedBy, locksAt: contest.locksAt }, asOf);
-  const isReady = checks.every((check) => check.isMet);
-
   return (
     <LifecyclePanel
       actions={(
@@ -64,19 +81,9 @@ function NotOpenCard({
       )}
       help={displayString('page.contests.statusNotOpenHelp', { eventStart: sportVocabulary(event.sport).eventStart })}
       status={contest.status}
-      title={isReady ? displayString('page.contests.statusReady') : displayString('page.contests.statusNotReady')}
+      title={openBlockedBy === null ? displayString('page.contests.statusReady') : displayString('page.contests.statusNotReady')}
     >
-      <CheckList
-        items={checks.map((check) => ({
-          id: check.id,
-          isMet: check.isMet,
-          label: check.label,
-          until: check.until,
-          testId: `contest-readiness-${check.id}`,
-        }))}
-        surface="inverse"
-        testId="contest-readiness-checks"
-      />
+      <CheckList items={readinessChecks(event, { locksAt: contest.locksAt, openBlockedBy }, asOf)} surface="inverse" testId="contest-readiness-checks" />
     </LifecyclePanel>
   );
 }
@@ -148,86 +155,76 @@ function OpenCard({
 
 function ViewInLeagueLink({ contestId, leagueCode }: { contestId: string; leagueCode: string }) {
   return (
-    <LinkButton data-testid="contest-view-in-league" to={buildLeagueContestPath(leagueCode, contestId)} variant="inverse">
+    <LinkButton data-testid="contest-view-in-league" to={pathTo('contest', { leagueCode, contestId })} variant="inverse">
       {displayString('page.contests.statusViewInLeague')}
     </LinkButton>
   );
 }
 
-/**
- * An open random-draw contest: entries waiting for the commissioner's draw, with Run draw, or
- * once it has run, when it ran and that entries are closed.
- */
-function DrawOpenCard({
-  asOf,
-  contest,
-  event,
-  leagueCode,
-  nobodyHasEntered,
-}: {
-  asOf: AsOf | null;
-  contest: ContestDetailDto;
-  event: SportEventDto;
-  leagueCode: string;
-  nobodyHasEntered: boolean;
-}) {
+/** An open random-draw contest once its draw has run: when it ran, and that entries are closed. */
+function DrawnCard({ asOf, contest, leagueCode }: { asOf: AsOf | null; contest: ContestDetailDto & { drawnAt: string }; leagueCode: string }) {
   const displayPreferences = useDisplayPreferences();
-  const drawState = useContestDrawState(contest.id);
-  // The entries the draw deals to, as its own read lists them: none is submitted before it runs.
-  const entryCount = drawState.data?.entries.length;
-  const drawnAt = contest.drawnAt;
-
-  const { participant } = sportVocabulary(event.sport);
-  // The contest's lock is the API's (#3079): entries close, the draw runs and the contest goes live then; none until it is set.
-  const locksAt = contest.locksAt ? formatDateTimeDisplay(contest.locksAt, displayPreferences) : displayString('word.notScheduledYet');
-  const untilClose = untilCloseStat(contest, asOf);
-
-  if (drawnAt) {
-    return (
-      <LifecyclePanel
-        actions={<ViewInLeagueLink contestId={contest.id} leagueCode={leagueCode} />}
-        help={displayString('page.contests.statusDrawnHelp', { participants: participant.many, locksAt })}
-        stats={[
-          { label: displayString('page.contests.statusDrawn'), testId: 'contest-draw-ran', value: formatDateTimeDisplay(drawnAt, displayPreferences) },
-          untilClose,
-        ]}
-        status={contest.status}
-        title={displayString('page.contests.statusDrawHasRun')}
-      />
-    );
-  }
-
   return (
     <LifecyclePanel
-      actions={(
-        <>
-          {/* Whether the draw can run now is the API's (`drawOpen`, #2854): the page works out no rule of its own. */}
-          {drawState.data?.drawOpen && entryCount !== undefined ? (
-            <RunDrawAction
-              contestId={contest.id}
-              entryCount={entryCount}
-              leagueId={contest.leagueId}
-              noun={participant}
-              picksPerEntry={drawState.data.rosterSize}
-            />
-          ) : null}
-          <ViewInLeagueLink contestId={contest.id} leagueCode={leagueCode} />
-        </>
-      )}
-      help={displayString('page.contests.statusDrawHelp', { locksAt, participants: participant.many })}
-      stats={entryCount === undefined
-        ? undefined
-        : [{ label: displayString('page.contests.statusEntries'), testId: 'contest-stat-entries', value: formatNumber(entryCount, displayPreferences.locale) }, untilClose]}
+      actions={<ViewInLeagueLink contestId={contest.id} leagueCode={leagueCode} />}
+      help={displayString('page.contests.statusDrawnHelp', { participants: sportVocabulary(contest.sport).participant.many, locksAt: lockWords(contest, displayPreferences) })}
+      stats={[
+        { label: displayString('page.contests.statusDrawn'), testId: 'contest-draw-ran', value: formatDateTimeDisplay(contest.drawnAt, displayPreferences) },
+        untilCloseStat(contest, asOf),
+      ]}
       status={contest.status}
-      title={entryCount === undefined ? displayString('page.contests.statusMembersCanEnter') : displayString('page.contests.statusWaitingForDraw', { count: entryCount })}
-    >
-      {nobodyHasEntered ? <NobodyHasEnteredNotice locksAt={contest.locksAt} /> : null}
-      {drawState.isError ? (
-        <Notice data-testid="contest-draw-state-error" tone="danger">
-          {displayString('page.contests.statusDrawStateFailed')}
-        </Notice>
-      ) : null}
-    </LifecyclePanel>
+      title={displayString('page.contests.statusDrawHasRun')}
+    />
+  );
+}
+
+/** When entries close, the draw runs and the contest goes live: the contest's own lock, the API's (#3079). */
+function lockWords({ locksAt }: Pick<ContestDetailDto, 'locksAt'>, displayPreferences: ReturnType<typeof useDisplayPreferences>) {
+  return locksAt ? formatDateTimeDisplay(locksAt, displayPreferences) : displayString('word.notScheduledYet');
+}
+
+/**
+ * An open random-draw contest not yet drawn: the entries waiting for the commissioner's draw, as
+ * the draw's own read lists them, and Run draw while the API says it can run (`drawOpen`, #2854).
+ */
+function WaitingForDrawCard({ asOf, contest, leagueCode, nobodyHasEntered }: { asOf: AsOf | null; contest: ContestDetailDto; leagueCode: string; nobodyHasEntered: boolean }) {
+  const displayPreferences = useDisplayPreferences();
+  const drawState = useContestDrawState(contest.id);
+  const { participant } = sportVocabulary(contest.sport);
+  return (
+    <QueryState error={displayString('page.contests.statusDrawStateFailed')} query={drawState} size="tile" testId="contest-draw-state">
+      {({ drawOpen, entries, rosterSize }) => (
+        <LifecyclePanel
+          actions={(
+            <>
+              {drawOpen ? (
+                <Button
+                  action={{
+                    write: runDrawWrite,
+                    request: { path: { contestId: contest.id } },
+                    shown: { entries: displayString('page.contests.drawEntries', { count: entries.length }), picks: formatParticipantCount(rosterSize, participant) },
+                  }}
+                  data-action="run-draw"
+                  data-testid="contest-run-draw"
+                >
+                  {displayString('page.contests.drawRun')}
+                </Button>
+              ) : null}
+              <ViewInLeagueLink contestId={contest.id} leagueCode={leagueCode} />
+            </>
+          )}
+          help={displayString('page.contests.statusDrawHelp', { locksAt: lockWords(contest, displayPreferences), participants: participant.many })}
+          stats={[
+            { label: displayString('page.contests.statusEntries'), testId: 'contest-stat-entries', value: formatNumber(entries.length, displayPreferences.locale) },
+            untilCloseStat(contest, asOf),
+          ]}
+          status={contest.status}
+          title={displayString('page.contests.statusWaitingForDraw', { count: entries.length })}
+        >
+          {nobodyHasEntered ? <NobodyHasEnteredNotice locksAt={contest.locksAt} /> : null}
+        </LifecyclePanel>
+      )}
+    </QueryState>
   );
 }
 
@@ -243,7 +240,7 @@ function PlayedCard({
   return (
     <LifecyclePanel
       actions={(
-        <LinkButton data-testid="contest-status-leaderboard" to={buildLeagueContestPath(leagueCode, contest.id)} variant="inverse">
+        <LinkButton data-testid="contest-status-leaderboard" to={pathTo('contest', { leagueCode, contestId: contest.id })} variant="inverse">
           {isFinal ? displayString('page.contests.statusSeeResults') : displayString('page.contests.statusFullLeaderboard')}
         </LinkButton>
       )}
@@ -259,7 +256,7 @@ function PlayedCard({
  * and then when it ran); once live or final, the way to
  * its leaderboard.
  */
-export function ContestStatusCard({
+export function ManageContestStatusSection({
   asOf,
   configuration,
   contest,
@@ -304,9 +301,13 @@ export function ContestStatusCard({
       );
     case ContestStatus.OPEN:
       // Where members do not pick, as the API says (`membersPick`), the open card is the draw's.
-      return !contest.membersPick
-        ? <DrawOpenCard asOf={asOf} contest={contest} event={event} leagueCode={leagueCode} nobodyHasEntered={nobodyHasEntered} />
-        : (
+      if (!contest.membersPick) {
+        const { drawnAt } = contest;
+        return drawnAt === null
+          ? <WaitingForDrawCard asOf={asOf} contest={contest} leagueCode={leagueCode} nobodyHasEntered={nobodyHasEntered} />
+          : <DrawnCard asOf={asOf} contest={{ ...contest, drawnAt }} leagueCode={leagueCode} />;
+      }
+      return (
           <OpenCard
             asOf={asOf}
             contest={contest}
@@ -315,10 +316,12 @@ export function ContestStatusCard({
             nobodyHasEntered={nobodyHasEntered}
             squadsYetToEnter={squadsYetToEnter}
           />
-        );
+      );
     case ContestStatus.ACTIVE:
       return <PlayedCard contest={contest} isFinal={false} leagueCode={leagueCode} />;
     case ContestStatus.COMPLETED:
       return <PlayedCard contest={contest} isFinal leagueCode={leagueCode} />;
+    default:
+      return assertNever(contest.status, 'contest status');
   }
 }

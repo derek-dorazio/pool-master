@@ -78,7 +78,7 @@ export const PAGE_MODULES: Record<PageKey, () => Promise<LoadedRoute>> = {
   createContest: () => import('@/features/contests/create-contest/create-contest-list-page').then((module) => ({ Component: module.CreateContestListPage })),
   setUpContest: () => import('@/features/contests/create-contest/create-contest-page').then((module) => ({ Component: module.CreateContestPage })),
   contestTypes: () => import('@/features/contest-types/league-contest-types-page').then((module) => ({ Component: module.LeagueContestTypesPage })),
-  manageContest: () => import('@/features/contests/manage-contest-page').then((module) => ({ Component: module.ManageContestPage })),
+  manageContest: () => import('@/features/contests/manage-contest/manage-contest-page').then((module) => ({ Component: module.ManageContestPage })),
   editContest: () => import('@/features/contests/edit-contest-page').then((module) => ({ Component: module.EditContestPage })),
   manageFindings: () => import('@/features/root-admin/root-admin-sync-findings-page').then((module) => ({ Component: module.RootAdminSyncFindingsPage })),
   manageStartingSoon: () => import('@/features/root-admin/root-admin-starting-soon-page').then((module) => ({ Component: module.RootAdminStartingSoonPage })),
