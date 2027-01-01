@@ -8,6 +8,14 @@
  */
 import { DAY_MS } from './durations';
 
+/**
+ * How many weeks from a Season's start a competition's first game is looked for, one provider
+ * request a week. A first game later than this is never found, and the competition's weeks stay
+ * undated with a FIRST_GAME_NOT_FOUND warning. Every calendar-week league's opening night falls
+ * within weeks of the span start its Season migration sets.
+ */
+export const FIRST_GAME_READ_WEEKS = 8;
+
 /** A calendar week: its number, and its instants from local midnight on its Monday (inclusive) to the next Monday's (exclusive). */
 export interface CalendarWeek {
   /**

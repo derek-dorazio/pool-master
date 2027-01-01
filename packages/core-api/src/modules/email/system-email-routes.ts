@@ -1,6 +1,6 @@
 /**
  * The root admin's Notifications page (#1870), mounted at /api/v1/platform/emails:
- *   GET  /                                  — every system email with its sends of the last 30 days
+ *   GET  /                                  — every system email with its sends of the last SENT_WINDOW_DAYS days
  *   GET  /:templateKey/latest-send          — the latest send that still keeps its content
  *   POST /:templateKey/latest-send/send-to-me — a copy of that send to the calling admin
  * An email's On/Off status is changed with the EMAIL_CONFIG settings update.
@@ -12,7 +12,7 @@ import type {
   SystemEmailListResponse,
   SystemEmailResendResponse,
 } from '@poolmaster/shared/dto';
-import { EmailTemplateKey } from '@poolmaster/shared/domain';
+import { EmailTemplateKey, SENT_WINDOW_DAYS } from '@poolmaster/shared/domain';
 // Registers ErrorEnvelope, which this module's error responses $ref (#192).
 import '@poolmaster/shared/dto/errors.dto';
 // Registers the named components this module's routes $ref (#192).
@@ -25,7 +25,7 @@ import type { SystemEmailAdminService } from './system-email-admin-service';
 import type { SystemEmailTemplateKey } from './system-email-templates';
 import { AccessRole } from '../../plugins/route-access';
 
-const NOT_SENT = ' 404 SYSTEM_EMAIL_NOT_SENT when no send of the email in the last 30 days still keeps its content: never sent, '
+const NOT_SENT = ` 404 SYSTEM_EMAIL_NOT_SENT when no send of the email in the last ${String(SENT_WINDOW_DAYS)} days still keeps its content: never sent, `
   + 'content cleared 7 days after sending, or an email that carries a secret (a password reset) and keeps none.';
 
 const TEMPLATE_PARAMS = {
@@ -52,7 +52,7 @@ export function systemEmailModule(fastify: FastifyInstance, opts: SystemEmailMod
     schema: {
       tags,
       summary: 'List the system emails',
-      description: 'Every system email, one per template key, with its plan feature, its On/Off status, how many were sent in the last 30 days, '
+      description: `Every system email, one per template key, with its plan feature, its On/Off status, how many were sent in the last ${String(SENT_WINDOW_DAYS)} days, `
         + 'and when the last send and the newest send a preview can show went. Root admin only.',
       operationId: 'listSystemEmails',
       response: { 200: schemaRef('SystemEmailListResponse'), ...errors(401, 403) },
