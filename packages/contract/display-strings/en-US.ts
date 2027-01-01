@@ -4088,7 +4088,6 @@ export const enUS = {
       championshipLoadingTheYear: "Loading the year's contests...",
       championshipWeCouldnT2: "We couldn't load this year's contests.",
       championshipTapACount: 'Tap a count in the table to see its contests.',
-      standingsGridNone: 'None',
       championshipsLayoutWeCouldnT: "We couldn't load the league's championship years.",
       championshipsLayoutLoadingChampionships: 'Loading championships...',
       cupContestNoContestsIn: 'No contests in this cup yet.',
@@ -4267,8 +4266,6 @@ export const enUS = {
       // Championship and cup lines.
       viewNoneCounted: 'No contest counted in {{year}}.',
       viewNoneCountedYet: 'No contest has counted in {{year}} yet.',
-      viewWonWith: '{{names}} won with {{points}}.',
-      viewShareChampionship: '{{names}} share the championship.',
       viewShareLead: '{{names}} share the lead',
       viewLeadsBy: '{{names}} leads by {{points}}',
       viewLeads: '{{names}} leads',

@@ -50,7 +50,7 @@ function TeamYear({ history }: { history: SquadYearHistoryDto }) {
       {history.championship.lockedBy !== null ? (
         <PlanLockedNotice league={league} feature={history.championship.lockedBy} leagueCode={leagueCode} managesLeague={viewer.managesLeague} />
       ) : (
-        <TeamYearChampionshipSection championship={championship} onPlace={setPlace} place={place} squadId={squadId} />
+        <TeamYearChampionshipSection championship={championship} squadId={squadId} />
       )}
 
       {cups.lockedBy !== null ? (
