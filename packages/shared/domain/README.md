@@ -262,7 +262,7 @@ keeps its number and every set its members. The finished examples:
      keeps its name and goes on down this list.
    - System tuning (§17, **What is outside the domain model**): it only protects capacity or
      security, or sets how the system runs, and the product never states it. Its home is the system
-     config, `SystemConfig` in core-api's `core/config.ts` (`rules/architecture-rules.md` §5 *System
+     config, `SystemConfig` (`packages/core-api/src/core/config.ts`, `rules/architecture-rules.md` §5 *System
      tuning and credentials*), not the domain. That covers retries, timeouts, batch sizes, how often
      a job runs, request limits per minute, cache lifetimes, and how long the system's own rows are
      kept (job and sync runs, sent emails, used tokens). A number that decides when an admin or a
