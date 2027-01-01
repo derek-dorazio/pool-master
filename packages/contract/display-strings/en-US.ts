@@ -3605,7 +3605,6 @@ export const enUS = {
       loadErrorNotFoundBody: 'Check the link, or open one of your leagues from the header selector or your welcome page.',
       loadErrorBody: 'Use the league selector in the header to switch to one of your active leagues, or return to your welcome page.',
       settingsIncludedWith: 'Included with {{plan}}.',
-      settingsNotIncluded: "Not included in your league's plan.",
       settingsNoPreview: 'No preview running',
       leaveLeagueLeft: 'You left {{name}}',
       leaveLeagueInactive: 'You cannot leave while the league is inactive.',
