@@ -117,7 +117,13 @@ const SYSTEM_TUNING = {
       maxWaitMs: wholeNumber(10_000, { min: 100, max: 60_000 }),
       lockTimeoutMs: wholeNumber(30_000, { min: 100, max: 10 * 60_000 }),
     },
-    /** A claim on queued work: past it the work is due again on any task. Longer than a job's transaction and its wait. */
+    /**
+     * How long one send to the mail provider may take, the transport's own time limits taken from
+     * it: a send is cut off here, well inside its email's claim (`leaseMs`), so a hung one never
+     * overlaps the next sender's try (#3052).
+     */
+    mailSendMs: wholeNumber(60_000, { min: 1_000, max: 10 * 60_000 }),
+    /** A claim on queued work: past it the work is due again on any task. Longer than a job's transaction and its wait, and than a mail send. */
     leaseMs: wholeNumber(5 * 60_000, { min: 1_000, max: 60 * 60_000 }),
   },
   /** How much one read or delete takes at once. */
@@ -146,9 +152,31 @@ const SYSTEM_TUNING = {
   kept: {
     /**
      * An event spans about two weeks from release to settlement, so its finished jobs outlast it
-     * (Derek 2026-11-18).
+     * (Derek 2026-11-18). Emails' rows are kept as long, and a row must outlive every "already
+     * told?" check that reads it, or a sweep sends its email again; the longest is the plan
+     * preview's, about 22 days, so 30 is the fewest an override may set.
      */
-    operatorRowsDays: wholeNumber(30, { min: 1, max: 366 }),
+    operatorRowsDays: wholeNumber(30, { min: 30, max: 366 }),
+    /**
+     * How long a sent email's subject and body are kept; the row stays. Nearly every email is about
+     * something happening now or within days, so a week is enough to answer what it said.
+     */
+    emailContentDays: wholeNumber(7, { min: 1, max: 366 }),
+  },
+  /** What only email can have, so no shared profile fits. */
+  email: {
+    /** How soon an email the mail provider throttled is tried again; the try is not counted. */
+    throttledWaitMs: wholeNumber(10_000, { min: 1_000, max: 10 * 60_000 }),
+    /**
+     * How far back each content sweep looks past the kept days: the longest outage of the sweep it
+     * catches up on, not how long content is kept, and it keeps the sweep on the `created_at` index.
+     */
+    contentSweepWindowDays: wholeNumber(7, { min: 1, max: 366 }),
+    /** A delivery notice older than this is refused, so a captured one cannot be replayed later. */
+    noticeMaxAgeMs: wholeNumber(60 * 60_000, { min: 60_000, max: 24 * 60 * 60_000 }),
+    /** A root admin's test email is looked at this often, this many times, for its first try. */
+    testPollMs: wholeNumber(250, { min: 10, max: 5_000 }),
+    testPolls: wholeNumber(32, { min: 1, max: 200 }),
   },
 } as const satisfies TuningGroup;
 
@@ -267,6 +295,10 @@ export function readSystemConfig(env: NodeJS.ProcessEnv): SystemConfig {
   const { leaseMs, jobTransaction } = tuning.timeout;
   if (leaseMs <= jobTransaction.timeoutMs + jobTransaction.maxWaitMs) {
     problems.push('timeout.leaseMs must be longer than timeout.jobTransaction.timeoutMs and its maxWaitMs together');
+  }
+  // A claim that lapsed during a send would hand the email to a second sender while it is going out.
+  if (leaseMs <= tuning.timeout.mailSendMs) {
+    problems.push('timeout.leaseMs must be longer than timeout.mailSendMs');
   }
   const credentials = readCredentials(env, problems);
   if (problems.length > 0) throw new SystemConfigError(problems);

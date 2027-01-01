@@ -12,8 +12,6 @@ import type { EmailSender } from './email-sender';
 import type { EmailService } from './email-service';
 
 /** How long the request waits for the test email's first try, well inside the load balancer's idle timeout. */
-const SETTLE_POLLS = 32;
-const POLL_MS = 250;
 
 export interface EmailTestServiceOptions {
   email: Pick<EmailService, 'send'>;
@@ -27,6 +25,8 @@ export interface EmailTestServiceOptions {
   unitOfWork: UnitOfWork;
   now: Clock;
   sleep?: (ms: number) => Promise<void>;
+  /** How many times, and how often, the email is looked at for its first try. */
+  settle: { polls: number; pollMs: number };
 }
 
 /** Not yet tried: queued with no attempt, or claimed by a sender (this task's or another's). */
@@ -47,7 +47,7 @@ export class EmailTestService {
 
   /**
    * Sends the test email for root admin `requestedByUserId` and returns it once its first try is
-   * done, or as it stands after about eight seconds (SENDING or QUEUED) if no try finished by then.
+   * done, or as it stands once `settle`'s looks are spent (SENDING or QUEUED) if no try finished by then.
    */
   async send(to: string, requestedByUserId: string): Promise<EmailMessage> {
     const requestedAt = this.now();
@@ -63,9 +63,9 @@ export class EmailTestService {
     if (message.status !== EmailMessageStatus.QUEUED) return message;
     this.options.sender?.wake();
     let current = message;
-    for (let poll = 0; poll < SETTLE_POLLS && awaitingFirstTry(current); poll++) {
-      await this.sleep(POLL_MS);
-      // poolmaster-allow-query-in-loop: bounded by SETTLE_POLLS, one test email
+    for (let poll = 0; poll < this.options.settle.polls && awaitingFirstTry(current); poll++) {
+      await this.sleep(this.options.settle.pollMs);
+      // poolmaster-allow-query-in-loop: bounded by settle.polls, one test email
       current = await this.options.messages.findById(message.id) ?? current;
     }
     return current;

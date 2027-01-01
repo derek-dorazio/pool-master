@@ -16,7 +16,7 @@ import {
   inMemoryEmailSuppressions,
   type InMemoryEmailMessages,
 } from './in-memory-email-messages';
-import { TEST_TUNING } from './system-config';
+import { TEST_EMAIL_TUNING } from './system-config';
 
 const pendingDeliveries: Promise<void>[] = [];
 
@@ -46,7 +46,7 @@ export function emailServiceOver(
   messages: InMemoryEmailMessages = inMemoryEmailMessages(),
 ): EmailService {
   const readConfig = () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' });
-  const sender = new EmailSender({ now: () => new Date(), messages, transport, readConfig, tickMs: TEST_TUNING.checkEvery.queueMs });
+  const sender = new EmailSender({ now: () => new Date(), messages, transport, readConfig, tuning: TEST_EMAIL_TUNING.sender });
   return createEmailService({ emailMessages: messages, emailSuppressions: inMemoryEmailSuppressions(), emailOptOuts: inMemoryEmailOptOuts() }, { now: () => new Date(),
     unsubscribe: TEST_UNSUBSCRIBE,
     providerName: transport.providerName,

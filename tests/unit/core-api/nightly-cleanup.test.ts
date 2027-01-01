@@ -6,7 +6,7 @@ import {
   type NightlyCleanupStep,
   type NightlyCleanupStepName,
 } from '../../../packages/core-api/src/core/nightly-cleanup';
-import { EMAIL_MESSAGES_KEPT_DAYS, EmailMessageRetention, PLAN_PREVIEW_REMINDER_DAYS } from '../../../packages/core-api/src/modules/email';
+import { EmailMessageRetention, PLAN_PREVIEW_REMINDER_DAYS } from '../../../packages/core-api/src/modules/email';
 import {
   SyncRunDetailsRetention,
   SyncRunRetention,
@@ -15,7 +15,7 @@ import { ProviderDocumentRetention } from '../../../packages/core-api/src/module
 import { fakeLogger } from '../../support/fake-logger';
 import { heldElsewhere, heldHere } from '../../support/job-locks';
 import { inMemoryEmailMessages } from '../../support/in-memory-email-messages';
-import { TEST_TUNING } from '../../support/system-config';
+import { TEST_TUNING, testSystemConfig } from '../../support/system-config';
 
 const RUN_HOUR = new Date('2026-10-29T08:05:00.000Z');
 const HOUR_MS = 60 * 60_000;
@@ -179,7 +179,7 @@ describe('email retention', () => {
     now = new Date('2026-09-30T00:00:00.000Z');
     await outbox.record({ ...base, subject: 'Kept' });
 
-    const deleted = await new EmailMessageRetention(outbox, TEST_TUNING.size.deleteBatch).purge(new Date('2026-10-29T08:00:00.000Z'));
+    const deleted = await new EmailMessageRetention(outbox, TEST_TUNING.kept.operatorRowsDays, TEST_TUNING.size.deleteBatch).purge(new Date('2026-10-29T08:00:00.000Z'));
 
     expect(deleted).toBe(1);
     expect(outbox.rows.map((row) => row.subject)).toEqual(['Kept']);
@@ -191,7 +191,8 @@ describe('email retention floor', () => {
     // The 30-day reminder's row is read by every daily sweep until the 7-day one is due.
     const [first, second] = PLAN_PREVIEW_REMINDER_DAYS;
 
-    expect(EMAIL_MESSAGES_KEPT_DAYS).toBeGreaterThanOrEqual(first - second);
+    expect(TEST_TUNING.kept.operatorRowsDays).toBeGreaterThanOrEqual(first - second);
+    expect(() => testSystemConfig({ SYSTEM_CONFIG_KEPT_OPERATOR_ROWS_DAYS: String(first - second - 1) })).toThrow('SYSTEM_CONFIG_KEPT_OPERATOR_ROWS_DAYS');
   });
 });
 

@@ -152,7 +152,7 @@ import { EventReleaseFactsReader } from '../../packages/core-api/src/modules/eve
 import { OWN_TEAM_SET } from '../../packages/core-api/src/modules/events/event-set-slot-reader';
 import type { CompetitionFormat } from '@poolmaster/shared/domain';
 import type { SystemConfig } from '../../packages/core-api/src/core/config';
-import { JOB_UNIT_OF_WORK, ROUTE_UNIT_OF_WORK, TEST_JOB_RUNNER_TUNING, TEST_TUNING, TEST_JWT_CREDENTIAL, TEST_JWT_SECRET, testSystemConfig, type SystemConfigOverrides } from '../support/system-config';
+import { JOB_UNIT_OF_WORK, ROUTE_UNIT_OF_WORK, TEST_JOB_RUNNER_TUNING, TEST_TUNING, TEST_JWT_CREDENTIAL, TEST_JWT_SECRET, testSystemConfig, type SystemConfigOverrides, TEST_EMAIL_TUNING } from '../support/system-config';
 
 const JWT_SECRET = TEST_JWT_SECRET;
 const INTEGRATION_TEST_EMAIL_DOMAIN = '@integration.test';
@@ -520,7 +520,7 @@ export function integrationParticipantService(prisma: AppDatabase, domainEvents:
 
 /** The email outbox's ports and unit of work, as index.ts gives them (#3004). */
 export function integrationEmailOutboxDeps(prisma: AppDatabase = getAppPrisma()) {
-  return { ports: integrationAdapters(prisma), unitOfWork: new PrismaUnitOfWork(prisma, ROUTE_UNIT_OF_WORK), senderTickMs: TEST_TUNING.checkEvery.queueMs, deleteBatchSize: TEST_TUNING.size.deleteBatch, jwtSecret: TEST_JWT_CREDENTIAL };
+  return { ports: integrationAdapters(prisma), unitOfWork: new PrismaUnitOfWork(prisma, ROUTE_UNIT_OF_WORK), tuning: TEST_EMAIL_TUNING, jwtSecret: TEST_JWT_CREDENTIAL };
 }
 
 /** A league's championship standings (#863), as index.ts builds them. */
@@ -978,7 +978,7 @@ async function buildTestApp(prisma: AppDatabase): Promise<FastifyInstance> {
     jobLock: new PostgresJobLock(process.env.DATABASE_URL, testApp.log),
     cdn,
     emailEvents: {
-      verifier: new SnsMessageVerifier({ now, fetchCertificate: integrationSns.fetchCertificate }),
+      verifier: new SnsMessageVerifier({ now, maxAgeMs: TEST_TUNING.email.noticeMaxAgeMs, fetchCertificate: integrationSns.fetchCertificate }),
       topicArn: TEST_TOPIC_ARN,
       // The app's own confirmer over a stand-in transport, so a confirmation inside a unit of work is refused (#3005).
       confirmSubscription: (subscribeUrl) => visitSubscribeUrl(subscribeUrl, () => {

@@ -22,6 +22,7 @@ import { requestQueryUsage } from '../plugins/request-query-usage';
 import { globalErrorHandler } from '../core/error-handler';
 import { allowsTestData, readAppEnv, type SystemConfig } from '../core/config';
 import { lockedSweeps } from '../core/locked-sweep';
+import { emailOutboxTuning } from './email-outbox-tuning';
 import { NightlyCleanupScheduler } from '../core/nightly-cleanup';
 import { type LeagueMembershipCache } from '../core/league-membership-cache';
 
@@ -331,8 +332,7 @@ export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges
     env: edges.env,
     logger: app.log,
     wakesSender: edges.role.runsBackgroundWork,
-    senderTickMs: tuning.checkEvery.queueMs,
-    deleteBatchSize: tuning.size.deleteBatch,
+    tuning: emailOutboxTuning(tuning),
     jwtSecret: credentials.jwtSecret,
   });
   const appBaseUrl = readApplicationBaseUrl(edges.env);

@@ -94,7 +94,7 @@ export function buildApp(options: BuildAppOptions = {}) {
     jobLock,
     // Admin saves, and provider syncs that load an event's field, clear the public reads CloudFront keeps (#1181).
     cdn: createCdnInvalidator(process.env, app.log, systemClock),
-    emailEvents: { verifier: new SnsMessageVerifier({ now: systemClock }), topicArn: readSesEventsTopicArn(), confirmSubscription: visitSubscribeUrl },
+    emailEvents: { verifier: new SnsMessageVerifier({ now: systemClock, maxAgeMs: config.tuning.email.noticeMaxAgeMs }), topicArn: readSesEventsTopicArn(), confirmSubscription: visitSubscribeUrl },
     leagueMembershipCache,
   });
   // The task that runs the background work runs the job runner (#1186); a job it queues itself wakes
