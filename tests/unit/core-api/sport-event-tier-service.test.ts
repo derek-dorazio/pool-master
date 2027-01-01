@@ -246,6 +246,21 @@ describe('SportEventTierService — tiers', () => {
       .toEqual(calculated.map(({ sportEventParticipantId, sportEventSlotTierId, price }) => ({ sportEventParticipantId, sportEventSlotTierId, price })));
   });
 
+  it('prices one row again under the salary cap its slot was priced with, not its profile\'s budget, and leaves the cap as it is (#4427)', async () => {
+    const { store, event, service } = setup();
+    addFieldByOdds(store, event.id, 4);
+    await service.autoAssignPrices({ sportEventId: event.id });
+    store.slotSalaryCaps.set(store.tierSetSlotOf(event.id).id, 5_000);
+    const favourite = expectDefined(store.field.find((row) => row.participantId === 'p-01'), 'p-01');
+    const row = expectDefined(store.valuationRows.find((each) => each.sportEventParticipantId === favourite.id));
+    row.price = 1;
+
+    await service.recalculateValuation({ sportEventId: event.id, sportEventParticipantId: favourite.id, seasonSlotId: row.sportEventSlotId, valuationId: row.id }, AdminOverrideFact.SLOT_VALUATION_PRICE, new Date());
+
+    expect(store.tierSetSlotOf(event.id).salaryCap).toBe(5_000);
+    expect(store.valuationRows.find((each) => each.id === row.id)?.price).toBe(1_200);
+  });
+
   it('writes a held value back by hand: a price as it is, a tier with the row last in it, refusing a tier key the slot lacks with 422 UNKNOWN_TIER_KEY (#3287)', async () => {
     const { store, event, service } = setup();
     await store.addTiers(event.id, TWO_TIERS);

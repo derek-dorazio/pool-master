@@ -2234,7 +2234,6 @@ export const enUS = {
     matchupVs: 'vs',
     /** A side of a game whose team is not known yet. */
     sideToBeDecided: 'To be decided',
-    // The price dialog, when no pricing profile is chosen for the values to start from (#2205).
     // A contest's rules in sentences (#845, #1962): what the web app shows and the emails send.
     /** Two sentences of a rules summary, one after the other. */
     rulesSentences: '{{first}} {{second}}',

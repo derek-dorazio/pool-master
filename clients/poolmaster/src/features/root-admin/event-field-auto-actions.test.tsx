@@ -128,8 +128,6 @@ function seed(overrides: { tournament?: Parameters<typeof tournament>[0] } = {})
   listEventSlotTiersMock.mockResolvedValue({
     data: { tiers: [tier(1), tier(2), tier(3)] },
   });
-  // The API's preview (#2107): what it answers for the Standard values on a field of three, and
-  // its refusal of a floor above the top, as the assignment would refuse it.
 }
 
 function renderPage(sportLeague = sportLeagueFixture()) {
@@ -233,6 +231,18 @@ describe('the Field section\'s automatic tiers and prices', () => {
 
     const modal = screen.getByTestId('root-admin-tier-auto-prices-modal');
     expect(await within(modal).findByText('This event has been released, so its tiers and prices are locked.')).toBeInTheDocument();
+  });
+
+  it('closes the price confirmation on Cancel and on Escape without pricing the field', async () => {
+    seed();
+    renderPage();
+
+    for (const dismiss of [() => userEvent.click(within(screen.getByTestId('root-admin-tier-auto-prices-modal')).getByRole('button', { name: 'Cancel' })), () => userEvent.keyboard('{Escape}')]) {
+      await userEvent.click(await screen.findByTestId('root-admin-tier-auto-prices'));
+      await dismiss();
+      await waitFor(() => expect(screen.queryByTestId('root-admin-tier-auto-prices-modal')).not.toBeInTheDocument());
+    }
+    expect(autoAssignEventSlotPricesMock).not.toHaveBeenCalled();
   });
 
   it('offers to replace the prices of an event already priced', async () => {

@@ -128,7 +128,7 @@ To move one golfer to another tier, open its Field row's ⤢, then *Edit*, choos
 *Save corrections*. It goes last in that tier, and its **Set by** reads *Manual*: a manual tier
 stops automatic tiering for the event. *Auto-assign prices*, beside *Auto-assign tiers*,
 prices the field the same way, and a golfer's price is corrected in the same dialog. The ⚙
-dialog's *Priced with* says which values priced it.
+dialog's *Salary cap* shows the budget the prices were worked out from.
 
 ## 6. Release it for contests
 
