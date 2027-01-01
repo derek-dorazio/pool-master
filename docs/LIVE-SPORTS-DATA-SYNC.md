@@ -972,7 +972,7 @@ league's box scores for the Games it is given, by each Game's provider id, and t
   Cup's goals, assists and shots on target. A stat sent as null has no row. PGA TOUR and Formula 1
   have none.
 
-- **Settling on final box scores** (#2670). A contest picking players (`PLAYER_PICK_CONTEST_TYPES`)
+- **Settling on final box scores** (#2670). A contest picking players (`ContestTypeDefinition.picksPlayers`)
   settles only once every final Game of its covered slots has had a box score read begun after
   the Game was final, written and its players scored: the composite score writer stamps
   `SportEventRoundMatchGame.finalBoxScoreAt` once, in the same write as the scores (the box score
@@ -992,7 +992,7 @@ league's box scores for the Games it is given, by each Game's provider id, and t
 
 **Which Games are read, and when** (#2026 part B, `ProviderSyncKind.BOX_SCORES`). The sync tick
 reads box scores only for leagues with an active template of a contest type that picks players
-(`PLAYER_PICK_CONTEST_TYPES`, the Clutch Card today), and in them only the Games in play or final
+(`ContestTypeDefinition.picksPlayers`, the Clutch Card today), and in them only the Games in play or final
 of a slot such a contest covers (`SyncDueWorkReader.findBoxScoreGames`) while it is open or live,
 or settled within its provider league's **stat correction window** (`ProviderLeague.statCorrectionHours`,
 five days to start, edited on the Providers page; a contest's `endsAt` is when it settled). A final

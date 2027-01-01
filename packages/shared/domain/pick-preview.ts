@@ -3,22 +3,11 @@
  * not: the one answer Create contest shows beside a setup, judged on what the preview itself reads
  * (`previewRosterPicks`, `previewGamePicks`), so it never offers a preview that comes back empty.
  */
-import { ContestType, PickPreviewRefusal, type SportEventStatus } from '@poolmaster/contract';
+import { PickPreviewRefusal, type SportEventStatus } from '@poolmaster/contract';
 import { picksByPrice, picksByTier } from './contest-rules';
+import type { ContestTypeDefinition } from './contest-type-definition';
 import { isEventReleased } from './sport-event-status';
 import { tieredRosterChoices } from './tiered-roster';
-
-/** Why a contest type's picks are never previewed, whatever its event holds; null for one whose picks are. */
-const NEVER_PREVIEWED_BY_CONTEST_TYPE = {
-  [ContestType.TIERED]: null,
-  [ContestType.BUDGET_PICK]: null,
-  [ContestType.RANDOM_DRAW]: PickPreviewRefusal.PICKS_DEALT,
-  [ContestType.PICK_EM]: null,
-  [ContestType.BRACKET]: null,
-  [ContestType.SURVIVOR]: null,
-  [ContestType.SQUARES]: PickPreviewRefusal.BOXES_CLAIMED,
-  [ContestType.CLUTCH_CARD]: PickPreviewRefusal.NO_PREVIEW_YET,
-} as const satisfies Readonly<Record<ContestType, PickPreviewRefusal | null>>;
 
 /** What a preview reads of its event. */
 export interface PickPreviewEvent {
@@ -34,8 +23,8 @@ export interface PickPreviewEvent {
 }
 
 /** Whether a preview of this contest type's picks reads the event's own team set (`PickPreviewEvent.ownTeamSet`). */
-export function previewsFromTeamSet(contestType: ContestType): boolean {
-  return NEVER_PREVIEWED_BY_CONTEST_TYPE[contestType] === null && (picksByTier(contestType) || picksByPrice(contestType));
+export function previewsFromTeamSet({ code: contestType, neverPreviewedReason }: Pick<ContestTypeDefinition, 'code' | 'neverPreviewedReason'>): boolean {
+  return neverPreviewedReason === null && (picksByTier(contestType) || picksByPrice(contestType));
 }
 
 /**
@@ -44,9 +33,8 @@ export function previewsFromTeamSet(contestType: ContestType): boolean {
  * or prices it picks from. A game type whose games or spreads are missing is previewed as they stand.
  * Don't use for: whether a contest can be created (`contestOpening`), which asks its covered slots.
  */
-export function pickPreviewRefusal(contestType: ContestType, event: PickPreviewEvent): PickPreviewRefusal | null {
-  const never = NEVER_PREVIEWED_BY_CONTEST_TYPE[contestType];
-  if (never !== null) return never;
+export function pickPreviewRefusal({ code: contestType, neverPreviewedReason }: Pick<ContestTypeDefinition, 'code' | 'neverPreviewedReason'>, event: PickPreviewEvent): PickPreviewRefusal | null {
+  if (neverPreviewedReason !== null) return neverPreviewedReason;
   if (!isEventReleased(event)) return PickPreviewRefusal.EVENT_NOT_RELEASED;
   if (event.participantCount === 0) return PickPreviewRefusal.FIELD_NOT_LOADED;
   if (picksByTier(contestType) && tieredRosterChoices(event.ownTeamSet.tierSizes).length === 0) return PickPreviewRefusal.PICKS_NOT_TIERED;

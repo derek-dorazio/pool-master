@@ -1096,7 +1096,7 @@ definition ordered by start; from a test slot, only the test slots the contest's
 so a contest on QA never covers another test-data load's test slot of the same definition (#2855);
 `SEASON`, every listed slot of the Season, across its competitions and events (a full-tournament
 sweepstake, survivor, pick'em, tiered or budget), made only on the event holding the first of them (422 `SLOT_NOT_COVERABLE` otherwise),
-for the contest types that take it (`allowsSeasonCoverage`: random draw, survivor, pick'em, tiered
+for the contest types that take it (`ContestTypeDefinition.allowsSeasonCoverage`: random draw, survivor, pick'em, tiered
 and budget; 422 `CONTEST_CONFIG_TEMPLATE_SEASON_NOT_ALLOWED` otherwise). A whole-Season survivor
 or pick'em takes each covered slot as a week, whichever competition holds it: a survivor's used
 teams and the week that put an entry out carry across the change of competition. A whole-Season
@@ -1136,7 +1136,7 @@ type or a fact is a code change and there is no write operation.
 
 | Operation | Role | Notes |
 |---|---|---|
-| List | `authenticated` | `listContestTypeDefinitions`, `GET /contest-type-definitions` (#4419): every contest type's definition in the contest types' declared order, each whole: its code, an English description for agents and root admins (not a display string), and its facts as codes (`contestFormat`, `board`, `entryMethod`). No sport league and no words for members. Not the Contest types page's read (`getContestTypesCatalog`, the templates of each sport league grouped by type) nor How to Play's (`getHowToPlayCatalog`); a contest's own type facts come on the contest answer. No screen reads it yet (`noScreen`) |
+| List | `authenticated` | `listContestTypeDefinitions`, `GET /contest-type-definitions` (#4419): every contest type's definition in the contest types' declared order, each whole: its code, an English description for agents and root admins (not a display string), and its facts as codes, yes-or-no values and its rules' limits (what it picks from, how an entry is made and entered, what it may cover). No sport league and no words for members. Not the Contest types page's read (`getContestTypesCatalog`, the templates of each sport league grouped by type) nor How to Play's (`getHowToPlayCatalog`); a contest's own type facts come on the contest answer. The pick preview reads it, as it has a setup's contest type and no contest |
 
 ### EventPage — `event-pages`
 

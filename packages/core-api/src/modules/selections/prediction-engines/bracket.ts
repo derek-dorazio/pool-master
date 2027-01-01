@@ -13,7 +13,6 @@ import { byBracketPlace, PredictionIssueKind, type PredictionEngine, type PickIs
 export const bracketPredictionEngine: PredictionEngine = {
   contestType: ContestType.BRACKET,
   pickWindow: PickWindow.UNTIL_EVENT_START,
-  onePickPerRound: false,
   readsEarlierWeeks: false,
   voidsPicksOfUnplayedGames: false,
   compareGames: byBracketPlace,

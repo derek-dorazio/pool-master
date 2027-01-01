@@ -321,6 +321,11 @@ export const enUS = {
       BRACKET: 'Bracket',
       BOXES: 'Boxes',
     },
+    EnteredBy: {
+      SUBMITTING: 'Submitting an entry',
+      HOLDING_A_BOX: 'Claiming a box',
+      JOINING: 'Joining',
+    },
     GamePickBasis: {
       STRAIGHT_UP: 'Straight up',
       AGAINST_THE_SPREAD: 'Against the spread',

@@ -4,11 +4,11 @@
  */
 
 import type { FastifyBaseLogger } from 'fastify';
-import type { ContestCatalogEntry, ContestSetupRepository, ContestSetupEdit, SlotDefinitionReader } from '@poolmaster/shared/db';
+import type { ContestCatalogEntry, ContestSetupRepository, ContestSetupEdit, ContestTypeDefinitionReader, SlotDefinitionReader } from '@poolmaster/shared/db';
 import type { ClutchCardOfferingReader } from '../sport-catalog/clutch-card-offering-reader';
 import type { ApiErrorCode } from '@poolmaster/contract';
 import type { UpdateContestConfigTemplateRequest, ContestConfigTemplateChoiceDto, ContestConfigTemplateDto } from '@poolmaster/shared/dto';
-import { getSportDefinition, keepingUnsentSettings, contestRulesLimits, contestRulesProblem, isParticipantScoring, isPickEmScoring, offeredTemplates, playerPickLeagueIds, rankedTopNUnavailable, templateCoverageProblem, TemplateCoverageProblem, type ContestConfigTemplate, type ContestRulesRequest, type ContestType, type Sport, storedContestRules, type TemplateChoice } from '@poolmaster/shared/domain';
+import { getSportDefinition, keepingUnsentSettings, type ContestRulesLimits, contestRulesLimits, contestRulesProblem, isParticipantScoring, isPickEmScoring, offeredTemplates, playerPickLeagueIds, rankedTopNUnavailable, templateCoverageProblem, TemplateCoverageProblem, type ContestConfigTemplate, type ContestRulesRequest, type ContestType, type Sport, storedContestRules, type TemplateChoice } from '@poolmaster/shared/domain';
 import { mapContestConfigTemplateDto, mapContestTemplateChoiceDto } from '../../mappers/contest-management.mapper';
 import type { LeaguePollSizes } from '../sport-catalog/league-poll-sizes';
 import { contestRulesProblemRefusal } from '../contest-management/contest-rules-problem';
@@ -204,8 +204,15 @@ export class ContestConfigTemplateService {
     private readonly clutchCardOffering: Pick<ClutchCardOfferingReader, 'findOfferingLeagueIds'>,
     /** How many teams each league's weekly poll ranks (#2165): a ranked pick'em's top N is bounded by it. */
     private readonly pollSizes: Pick<LeaguePollSizes, 'ofLeagues'>,
+    /** Every contest type's definition, for the limits the rules of each are held to (#4419). */
+    private readonly contestTypeDefinitions: Pick<ContestTypeDefinitionReader, 'allDefinitions'>,
     private readonly logger: Pick<FastifyBaseLogger, 'debug' | 'info' | 'warn' | 'error' | 'fatal'> = createNoopLogger(),
   ) {}
+
+  /** The limits of contest rules in a league whose weekly poll ranks `pollRankCount` teams. */
+  private rulesLimitsOf(pollRankCount: number | null): ContestRulesLimits {
+    return contestRulesLimits(this.contestTypeDefinitions.allDefinitions(), pollRankCount);
+  }
 
   /**
    * The contest types pages' one grouping (#3977), from which How to Play's answer and a league's
@@ -244,14 +251,14 @@ export class ContestConfigTemplateService {
   async listChoices(sportLeagueId: string, slotDefinitionIds: readonly string[]): Promise<ContestConfigTemplateChoiceDto[]> {
     const offered = await this.offeredOf(await this.repository.findSetupChoicesCovering(sportLeagueId, slotDefinitionIds), { sportLeagueId, slotDefinitionCount: slotDefinitionIds.length });
     const pollRankCounts = await this.pollSizes.ofLeagues([...new Set(offered.map((template) => template.sportLeagueId))]);
-    return offered.map((template) => mapContestTemplateChoiceDto(template, pollRankCounts.get(template.sportLeagueId) ?? null));
+    return offered.map((template) => mapContestTemplateChoiceDto(template, this.rulesLimitsOf(pollRankCounts.get(template.sportLeagueId) ?? null)));
   }
 
   /** The templates a list read, less those not offered (#2030), each with its league's poll size. */
   private async toDtos(templates: ContestConfigTemplate[], asked: Record<string, unknown>): Promise<ContestConfigTemplateDto[]> {
     const offered = await this.offeredOf(templates, asked);
     const pollRankCounts = await this.pollSizes.ofLeagues([...new Set(offered.map((template) => template.sportLeagueId))]);
-    return offered.map((template) => mapContestConfigTemplateDto(template, pollRankCounts.get(template.sportLeagueId) ?? null));
+    return offered.map((template) => mapContestConfigTemplateDto(template, this.rulesLimitsOf(pollRankCounts.get(template.sportLeagueId) ?? null)));
   }
 
   /** A list read's templates less those not offered: a player-pick one only where a league can score and tier players (#2030). */
@@ -289,11 +296,11 @@ export class ContestConfigTemplateService {
 
     await this.assertCoverageFits(existing, input);
     const pollRankCount = (await this.pollSizes.ofLeagues([existing.sportLeagueId])).get(existing.sportLeagueId) ?? null;
-    if (input.configuration !== undefined && rankedTopNUnavailable(input.configuration, contestRulesLimits(pollRankCount))) {
+    if (input.configuration !== undefined && rankedTopNUnavailable(input.configuration, { rankedTopNMax: pollRankCount })) {
       this.logger.warn({ templateId, pollRankCount }, 'contest template admin update refused for a ranked top N its league cannot take');
       throw new ContestConfigTemplateRankedTopNError(pollRankCount);
     }
-    const rulesProblem = input.configuration === undefined ? null : contestRulesProblem(input.configuration, input.configuration.maxEntriesPerSquad);
+    const rulesProblem = input.configuration === undefined ? null : contestRulesProblem(input.configuration, input.configuration.maxEntriesPerSquad, existing.typeDefinition);
     if (rulesProblem !== null) {
       this.logger.warn({ templateId, problem: rulesProblem.kind }, 'contest template admin update refused for rules no contest could be made from');
       const { code, message } = contestRulesProblemRefusal(rulesProblem);
@@ -339,7 +346,7 @@ export class ContestConfigTemplateService {
       isDefault: updated.isDefault,
       active: updated.active,
     }, 'contest template admin update completed');
-    return mapContestConfigTemplateDto(updated, pollRankCount);
+    return mapContestConfigTemplateDto(updated, this.rulesLimitsOf(pollRankCount));
   }
 
   /**
@@ -358,7 +365,7 @@ export class ContestConfigTemplateService {
     }
     const problem = templateCoverageProblem({
       coverageMode: input.coverageMode ?? existing.coverageMode,
-      contestType: existing.contestType,
+      typeDefinition: existing.typeDefinition,
     }, slots);
     if (problem !== null) {
       this.logger.warn({ templateId: existing.id, problem }, 'contest template admin update refused for slots that do not fit');

@@ -45,7 +45,7 @@ async function enter(contest: ContestWithDraw, squadId: string, options: { submi
   }
 }
 
-const turnout = (contest: Pick<ContestWithDraw, 'id' | 'leagueId' | 'contestType'>) => new SquadsYetToEnterReader(integrationAdapters()).ofContest(contest);
+const turnout = (contest: Pick<ContestWithDraw, 'id' | 'leagueId' | 'typeDefinition'>) => new SquadsYetToEnterReader(integrationAdapters()).ofContest(contest);
 const yetToEnter = async (contest: Parameters<typeof turnout>[0]) => (await turnout(contest)).squadsYetToEnter;
 
 describe('ContestRepository.findSquadsHoldingEntries with SquadRepository.findActiveNames', () => {

@@ -22,7 +22,7 @@ import type {
   SportConfig,
   User,
 } from '@poolmaster/shared/domain/types';
-import { withTypeDefinition } from '../support/contest-type-definitions';
+import { contestTypeDefinitions, typeDefinitionOf, withTypeDefinition } from '../support/contest-type-definitions';
 import type { EventSyncedLeague, OpenCupContest, ProviderLeaguePace, SportEventParticipantView } from '@poolmaster/shared/db';
 import type { BracketBoard } from '../../packages/core-api/src/mappers/bracket-leaderboard.mapper';
 import type { PickEmBoard } from '../../packages/core-api/src/mappers/pick-em-leaderboard.mapper';
@@ -535,7 +535,7 @@ export function buildContestManagementDetailDto(overrides: Partial<ContestManage
     name: 'Masters Pool 2026',
     status: ContestStatus.DRAFT,
     configuration: { id: `config-${id}`, contestId: id, maxEntriesPerSquad: 1, contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4, scoring: { scoringDefinition: 'STROKES_TO_PAR_TOTAL', settings: { unplayedRoundToPar: 8 } } },
-    rulesLimits: contestRulesLimits(null),
+    rulesLimits: contestRulesLimits(contestTypeDefinitions.allDefinitions(), null),
     fixedEntryLimit: null,
     scoringBounds: contestScoringBounds(),
     byeCountsAsWin: true,
@@ -574,7 +574,7 @@ export function buildContestConfigTemplateDto(overrides: Partial<ContestConfigTe
     isDefault: true,
     active: true,
     configuration: { maxEntriesPerSquad: 1, contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4, scoring: { scoringDefinition: 'STROKES_TO_PAR_TOTAL', settings: { unplayedRoundToPar: 8 } } },
-    rulesLimits: contestRulesLimits(null),
+    rulesLimits: contestRulesLimits(contestTypeDefinitions.allDefinitions(), null),
     fixedEntryLimit: null,
     scoringBounds: contestScoringBounds(),
     byeCountsAsWin: true,
@@ -665,6 +665,7 @@ export function buildContestOffering(overrides: Partial<LeagueContestOffering> =
   return {
     templateId: 'template-1',
     contestType: ContestType.TIERED,
+    typeDefinition: typeDefinitionOf(overrides.contestType ?? ContestType.TIERED),
     sportLeagueId: 'sport-league-1',
     sportLeagueSeasonId: 'season-2026',
     sportEventId: 'event-1',

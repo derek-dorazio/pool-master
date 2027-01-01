@@ -1,9 +1,8 @@
 import type { ContestConfigTemplateDto, ContestEventListResponse, CreateContestMenuResponse, ContestOfferingDto, ContestOfferingListResponse, ContestOfferingParticipantListResponse, ContestStartDto, ContestTemplateConfigurationDto, ContestConfigTemplateChoiceDto, ContestTypesCatalogResponse, EffectiveTierDto, HowToPlayCatalogResponse } from '@poolmaster/shared/dto';
 import {
   byeCountsAsWin,
-  contestRulesLimits,
-  fixedEntryLimitOf,
   contestScoringBounds,
+  type ContestRulesLimits,
   ContestType,
   ContestEventGroupOrder,
   explicitOrderValues,
@@ -72,18 +71,18 @@ export function withScoringOfType(rules: ContestRules, scoring: ContestScoring, 
   }
 }
 
-/** A template as the API answers it; `pollRankCount` is its league's weekly poll size (#2165), null with no poll. */
+/** A template as the API answers it; `rulesLimits` are its league's (`contestRulesLimits`). */
 export function mapContestConfigTemplateDto(
   template: ContestConfigTemplate,
-  pollRankCount: number | null,
+  rulesLimits: ContestRulesLimits,
 ): ContestConfigTemplateDto {
-  return { ...mapContestTemplateChoiceDto(template, pollRankCount), slots: template.slots.map((slot) => ({ ...slot })) };
+  return { ...mapContestTemplateChoiceDto(template, rulesLimits), slots: template.slots.map((slot) => ({ ...slot })) };
 }
 
 /** A template as Create contest's choices send it (#3977): everything a whole template has but its slots. */
 export function mapContestTemplateChoiceDto(
   template: TemplateChoice,
-  pollRankCount: number | null,
+  rulesLimits: ContestRulesLimits,
 ): ContestConfigTemplateChoiceDto {
   return {
     id: template.id,
@@ -98,8 +97,8 @@ export function mapContestTemplateChoiceDto(
     isDefault: template.isDefault,
     active: template.active,
     configuration: { ...withScoringOfType(template.rules, template.scoring, `Contest template ${template.id}`), maxEntriesPerSquad: template.maxEntriesPerSquad },
-    rulesLimits: contestRulesLimits(pollRankCount),
-    fixedEntryLimit: fixedEntryLimitOf(template.contestType),
+    rulesLimits,
+    fixedEntryLimit: template.typeDefinition.fixedEntryLimit,
     scoringBounds: contestScoringBounds(),
     byeCountsAsWin: byeCountsAsWin(template.typeDefinition),
     tiebreaker: template.tiebreaker,

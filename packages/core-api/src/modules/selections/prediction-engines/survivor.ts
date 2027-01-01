@@ -19,7 +19,6 @@ import { byKickoffThenPlace, PredictionIssueKind, type PredictionEngine, type Pi
 export const survivorPredictionEngine: PredictionEngine = {
   contestType: ContestType.SURVIVOR,
   pickWindow: PickWindow.UNTIL_MATCH_START,
-  onePickPerRound: true,
   readsEarlierWeeks: true,
   voidsPicksOfUnplayedGames: true,
   compareGames: byKickoffThenPlace,

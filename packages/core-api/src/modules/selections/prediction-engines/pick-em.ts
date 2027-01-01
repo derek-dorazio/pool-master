@@ -33,7 +33,6 @@ function pickEmScoring(configuration: ContestRules | undefined, scoring: Contest
 export const pickEmPredictionEngine: PredictionEngine = {
   contestType: ContestType.PICK_EM,
   pickWindow: PickWindow.UNTIL_MATCH_START,
-  onePickPerRound: false,
   readsEarlierWeeks: false,
   voidsPicksOfUnplayedGames: true,
   compareGames: byKickoffThenPlace,

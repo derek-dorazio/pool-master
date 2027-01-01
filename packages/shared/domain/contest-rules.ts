@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { PickEmMode, ContestEntryRefusal, ContestType } from '@poolmaster/contract';
 import { ContestScoringRequestSchema } from './contest-scoring';
+import type { ContestTypeDefinition, ContestTypeRulesLimits } from './contest-type-definition';
 
 /**
  * A contest's rules (#93): one shape per contest type, told apart by `contestType`, which
@@ -31,8 +32,17 @@ import { ContestScoringRequestSchema } from './contest-scoring';
  * In each roster type, the best `countedScores` golfer scores count toward the entry's total.
  */
 
-/** The most golfers a budget roster may hold. */
-const BUDGET_ROSTER_SIZE_MAX = 12;
+/*
+ * Each contest type's limits on its own rules, stated once here: the schemas below check them, and
+ * the type's definition carries them (`ContestTypeDefinition.rulesLimits`), which is where anything
+ * that shows or sends a limit reads it.
+ */
+
+/** A budget contest's rules limits. */
+export const BUDGET_RULES_LIMITS = {
+  /** The most field members a roster may hold. */
+  rosterSizeMax: 12,
+} as const satisfies Partial<ContestTypeRulesLimits>;
 
 const countedScoresSchema = z.number().int().min(1)
   .describe('How many golfer scores count toward the entry total, best first. At most the roster size.');
@@ -47,7 +57,7 @@ export type TieredContestRules = z.infer<typeof TieredContestRulesSchema>;
 
 export const BudgetContestRulesSchema = z.object({
   contestType: z.literal(ContestType.BUDGET_PICK),
-  rosterSize: z.number().int().min(1).max(BUDGET_ROSTER_SIZE_MAX)
+  rosterSize: z.number().int().min(1).max(BUDGET_RULES_LIMITS.rosterSizeMax)
     .describe('How many golfers an entry picks, from anywhere in the field.'),
   countedScores: countedScoresSchema,
 }).describe("Budget rules: pick a roster of golfers whose prices fit under the event's salary cap.");
@@ -62,12 +72,15 @@ export const ClutchCardContestRulesSchema = z.object({
 }).describe("Clutch Card rules (#2030): pick the same number of players from every tier of the event's player tier set; each scores their box-score stats in every covered game.");
 export type ClutchCardContestRules = z.infer<typeof ClutchCardContestRulesSchema>;
 
-/** The most field members a draw deals one entry: the budget roster's ceiling. */
-const RANDOM_DRAW_PICKS_PER_ENTRY_MAX = BUDGET_ROSTER_SIZE_MAX;
+/** A random draw's rules limits. */
+export const RANDOM_DRAW_RULES_LIMITS = {
+  /** The most field members a draw deals one entry: the budget roster's ceiling. */
+  picksPerEntryMax: BUDGET_RULES_LIMITS.rosterSizeMax,
+} as const satisfies Partial<ContestTypeRulesLimits>;
 
 export const RandomDrawContestRulesSchema = z.object({
   contestType: z.literal(ContestType.RANDOM_DRAW),
-  picksPerEntry: z.number().int().min(1).max(RANDOM_DRAW_PICKS_PER_ENTRY_MAX)
+  picksPerEntry: z.number().int().min(1).max(RANDOM_DRAW_RULES_LIMITS.picksPerEntryMax)
     .describe('How many members of the field the draw deals each entry.'),
   countedScores: countedScoresSchema,
 }).describe("Random-draw rules: the commissioner's draw deals every entry the same number of the field at random.");
@@ -108,12 +121,16 @@ export const BracketContestRulesSchema = z.object({
 }).describe('Bracket rules: pick the winner of every game of one knockout event, from the first round to the final, before its first game.');
 export type BracketContestRules = z.infer<typeof BracketContestRulesSchema>;
 
-/** A survivor entry's lives (#1754): one by default, two at most, so an entry can lose once and stay in. */
+/** A survivor entry's lives when its rules name none (#1754). */
 const SURVIVOR_LIVES_DEFAULT = 1;
-export const SURVIVOR_LIVES_MAX = 2;
+/** A survivor's rules limits. */
+export const SURVIVOR_RULES_LIMITS = {
+  /** The most lives an entry may have (#1754): two, so an entry can lose once and stay in. */
+  livesMax: 2,
+} as const satisfies Partial<ContestTypeRulesLimits>;
 
 const SURVIVOR_RULES_DESCRIPTION = 'Survivor rules: pick one team to win each week, each team once (a cycle, when teams can be picked again). A loss, a tie or a week left unsubmitted costs a life, and the entry is out when its last life is gone; the last entries standing win.';
-const survivorLives = z.number().int().min(1).max(SURVIVOR_LIVES_MAX);
+const survivorLives = z.number().int().min(1).max(SURVIVOR_RULES_LIMITS.livesMax);
 
 /**
  * A survivor's rules as a commissioner sends them: `lives` and `reuseTeamsOnceAllUsed` may be left
@@ -142,30 +159,23 @@ export const SurvivorContestRulesSchema = z.object({
 export type SurvivorContestRules = z.infer<typeof SurvivorContestRulesSchema>;
 
 
-/** The most boxes one squares entry may hold: the whole grid. */
+/** How many rows, and how many columns, a squares grid has: one for each last digit of a score. */
 export const SQUARES_GRID_SIZE = 10;
-export const SQUARES_PER_ENTRY_MAX = SQUARES_GRID_SIZE * SQUARES_GRID_SIZE;
+/** A squares contest's rules limits. */
+export const SQUARES_RULES_LIMITS = {
+  /** The most boxes one entry may hold: the whole grid. */
+  maxSquaresPerEntryMax: SQUARES_GRID_SIZE * SQUARES_GRID_SIZE,
+} as const satisfies Partial<ContestTypeRulesLimits>;
 
 export const SquaresContestRulesSchema = z.object({
   contestType: z.literal(ContestType.SQUARES),
-  maxSquaresPerEntry: z.number().int().min(1).max(SQUARES_PER_ENTRY_MAX)
+  maxSquaresPerEntry: z.number().int().min(1).max(SQUARES_RULES_LIMITS.maxSquaresPerEntryMax)
     .describe('How many boxes one entry may claim. A squares contest takes one entry per squad, so this is the cap per squad. It can change until the digits are drawn; lowering it takes no box away.'),
 }).describe('Squares rules: claim boxes of a 10x10 grid on one game; the digits are drawn along each side, and the box at each scoring moment\'s last digits wins it.');
 export type SquaresContestRules = z.infer<typeof SquaresContestRulesSchema>;
 
-/**
- * The bounds of the rules a commissioner sets (#2107), as the API hands them to the
- * rules form so it holds none of its own. A rule's starting value is its template's (#3162). Read from the same constants the rules schemas check.
- */
-const CONTEST_RULES_LIMITS = {
-  rosterSizeMax: BUDGET_ROSTER_SIZE_MAX,
-  picksPerEntryMax: RANDOM_DRAW_PICKS_PER_ENTRY_MAX,
-  maxSquaresPerEntryMax: SQUARES_PER_ENTRY_MAX,
-  livesMax: SURVIVOR_LIVES_MAX,
-} as const;
-
-/** The rules' bounds, with the ones a league's feed sets (#2165). */
-interface ContestRulesLimits {
+/** The rules' bounds (#2107) as the API hands them to the rules form, so it holds none of its own, with the one a league's feed sets (#2165). A rule's starting value is its template's (#3162). */
+export interface ContestRulesLimits {
   rosterSizeMax: number;
   picksPerEntryMax: number;
   maxSquaresPerEntryMax: number;
@@ -174,9 +184,20 @@ interface ContestRulesLimits {
   rankedTopNMax: number | null;
 }
 
-/** The bounds of the rules on a league whose weekly poll ranks `pollRankCount` teams; null for one with no poll (#2165). */
-export function contestRulesLimits(pollRankCount: number | null): ContestRulesLimits {
-  return { ...CONTEST_RULES_LIMITS, rankedTopNMax: pollRankCount };
+/**
+ * The bounds of every contest type's rules, from every type's definition (`allDefinitions()`), on a
+ * league whose weekly poll ranks `pollRankCount` teams; null for one with no poll (#2165). Each is
+ * the most any contest type allows that rule.
+ */
+export function contestRulesLimits(definitions: readonly Pick<ContestTypeDefinition, 'rulesLimits'>[], pollRankCount: number | null): ContestRulesLimits {
+  const most = (limit: keyof ContestTypeRulesLimits) => Math.max(...definitions.flatMap(({ rulesLimits }) => rulesLimits[limit] ?? []));
+  return {
+    rosterSizeMax: most('rosterSizeMax'),
+    picksPerEntryMax: most('picksPerEntryMax'),
+    maxSquaresPerEntryMax: most('maxSquaresPerEntryMax'),
+    livesMax: most('livesMax'),
+    rankedTopNMax: pollRankCount,
+  };
 }
 
 /** Whether `rules` set a top N the league cannot take (#2165): it sends no poll, or ranks fewer teams. */
@@ -294,11 +315,11 @@ export type ContestRulesProblem =
   | { kind: 'DRAW_COUNTS_MORE_THAN_IT_DEALS'; countedScores: number; picksPerEntry: number }
   | { kind: 'BUDGET_COUNTS_MORE_THAN_ITS_ROSTER'; countedScores: number; rosterSize: number };
 
-/** The first problem with `rules` and their entries-per-team limit (null is unlimited), or null. */
-export function contestRulesProblem(rules: ContestRulesInput, maxEntriesPerSquad: number | null): ContestRulesProblem | null {
+/** The first problem with `rules` and their entries-per-team limit (null is unlimited), or null. `typeDefinition` is what the rules' contest type is. */
+export function contestRulesProblem(rules: ContestRulesInput, maxEntriesPerSquad: number | null, typeDefinition: Pick<ContestTypeDefinition, 'fixedEntryLimit'>): ContestRulesProblem | null {
+  const { fixedEntryLimit } = typeDefinition;
   // A contest type that fixes its entry limit takes that limit and no other (#2629): the API
   // refuses a wrong one rather than storing what it was not sent.
-  const fixedEntryLimit = fixedEntryLimitOf(rules.contestType);
   if (fixedEntryLimit !== null && maxEntriesPerSquad !== fixedEntryLimit) {
     return { kind: 'ENTRY_LIMIT_NOT_FIXED', fixedEntryLimit };
   }
@@ -309,15 +330,6 @@ export function contestRulesProblem(rules: ContestRulesInput, maxEntriesPerSquad
     return { kind: 'BUDGET_COUNTS_MORE_THAN_ITS_ROSTER', countedScores: rules.countedScores, rosterSize: rules.rosterSize };
   }
   return null;
-}
-
-/**
- * The entries-per-team limit a contest type fixes, or null where the commissioner sets it (#2629).
- * A squares entry is the team's boxes on one board (#711), so a second entry would double a
- * team's boxes: a squares contest takes one entry per team.
- */
-export function fixedEntryLimitOf(contestType: ContestType): number | null {
-  return contestType === ContestType.SQUARES ? 1 : null;
 }
 
 export const MaxEntriesPerSquadSchema = z.number().int().min(1).nullable()

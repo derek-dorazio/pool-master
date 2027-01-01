@@ -22,6 +22,7 @@ import {
   fakeContestConfigurationRepo,
   fakeRosterPicks,
 } from '../../support/repo-fakes';
+import { typeDefinitionOf } from '../../support/contest-type-definitions';
 
 /** A golf contest's scoring: the to-par total, 8 for an unplayed round. */
 const GOLF_SCORING: ContestScoringSettings = { scoringDefinition: 'STROKES_TO_PAR_TOTAL', settings: { unplayedRoundToPar: 8 } };
@@ -206,9 +207,9 @@ describe('composite total scoring', () => {
     const leaderboardPlayers = jest.fn().mockResolvedValue([playerRow]);
     const deps = { eventField: { leaderboardPlayers, leaderboardField: async () => [fieldRow] } };
 
-    await expect(loadLeaderboardField(deps, { contestType: ContestType.CLUTCH_CARD, coveredSlots }, 'event-1')).resolves.toEqual([playerRow]);
+    await expect(loadLeaderboardField(deps, { typeDefinition: typeDefinitionOf(ContestType.CLUTCH_CARD), coveredSlots }, 'event-1')).resolves.toEqual([playerRow]);
     expect(leaderboardPlayers).toHaveBeenCalledWith('event-1', ['wild-card-2027', 'divisional-2027']);
-    await expect(loadLeaderboardField(deps, { contestType: ContestType.TIERED, coveredSlots }, 'event-1')).resolves.toEqual([fieldRow]);
+    await expect(loadLeaderboardField(deps, { typeDefinition: typeDefinitionOf(ContestType.TIERED), coveredSlots }, 'event-1')).resolves.toEqual([fieldRow]);
   });
 
   it('scores a player-pick contest from the event\'s player rows and any other contest from its field, with no tier or price read', async () => {
@@ -216,8 +217,8 @@ describe('composite total scoring', () => {
     const fieldRow = buildSportEventParticipantView({ entry: { id: 'field-row' } });
     const deps = { eventField: { scoringPlayers: async () => [playerRow], scoringField: async () => [fieldRow] } };
 
-    await expect(loadScoringField(deps, { contestType: ContestType.CLUTCH_CARD }, 'event-1')).resolves.toEqual([playerRow]);
-    await expect(loadScoringField(deps, { contestType: ContestType.TIERED }, 'event-1')).resolves.toEqual([fieldRow]);
+    await expect(loadScoringField(deps, { typeDefinition: typeDefinitionOf(ContestType.CLUTCH_CARD) }, 'event-1')).resolves.toEqual([playerRow]);
+    await expect(loadScoringField(deps, { typeDefinition: typeDefinitionOf(ContestType.TIERED) }, 'event-1')).resolves.toEqual([fieldRow]);
   });
 });
 

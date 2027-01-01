@@ -72,7 +72,7 @@ import {
   type ReleaseCheckKey,
   type SportEvent,
   SportEventStatus,
-  type ContestType,
+  type ContestTypeDefinition,
   type SportEventShownTierSlot,
   type SportEventTierSlot,
   tierSetSlotOf,
@@ -178,7 +178,7 @@ export interface SportEventSummary {
   /** The Season slots it covers (#2004), in play order; empty for an event with none yet. */
   slots: SportLeagueSeasonSlot[];
   /** The contest types its sport league's active templates offer, in the league's order (#2020). */
-  offeredContestTypes: ContestType[];
+  offeredContestTypes: ContestTypeDefinition[];
   /** Null unless the read asked for them: see `SportEventAdminCounts`. */
   adminCounts: SportEventAdminCounts | null;
   /**

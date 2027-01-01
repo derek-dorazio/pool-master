@@ -5507,6 +5507,42 @@
       "key": "takesPermanentDelete",
       "now": 0,
       "reason": "retired by #4404"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "NEEDS_GAME_BY_CONTEST_TYPE",
+      "now": 0,
+      "reason": "retired by #4419"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "NEVER_PREVIEWED_BY_CONTEST_TYPE",
+      "now": 0,
+      "reason": "retired by #4419"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "PLAYER_PICK_CONTEST_TYPES",
+      "now": 0,
+      "reason": "retired by #4419"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "SET_READING_CONTEST_TYPES",
+      "now": 0,
+      "reason": "retired by #4419"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "tierSetKindOf",
+      "now": 0,
+      "reason": "retired by #4419"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "fixedEntryLimitOf",
+      "now": 0,
+      "reason": "retired by #4419"
     }
   ]
 }

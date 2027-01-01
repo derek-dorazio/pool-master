@@ -2,11 +2,12 @@
  * Whether a contest setup's picks can be previewed on its event before the contest exists, and why
  * not: what a contest type never previews, then what the event still waits for.
  */
-import { ContestType, needsGameChosen, pickPreviewRefusal, PickPreviewRefusal, previewsFromTeamSet, SportEventStatus, type PickPreviewEvent } from '@poolmaster/shared/domain';
+import { ContestType, pickPreviewRefusal, PickPreviewRefusal, previewsFromTeamSet, SportEventStatus, type PickPreviewEvent } from '@poolmaster/shared/domain';
+import { typeDefinitionOf } from '../../support/contest-type-definitions';
 
 const EVERY_TYPE = Object.values(ContestType);
 const READY: PickPreviewEvent = { status: SportEventStatus.SCHEDULED, participantCount: 8, ownTeamSet: { tierSizes: [4, 4], isPriced: true } };
-const refusals = (event: PickPreviewEvent) => Object.fromEntries(EVERY_TYPE.map((contestType) => [contestType, pickPreviewRefusal(contestType, event)]));
+const refusals = (event: PickPreviewEvent) => Object.fromEntries(EVERY_TYPE.map((contestType) => [contestType, pickPreviewRefusal(typeDefinitionOf(contestType), event)]));
 const NEVER = {
   [ContestType.RANDOM_DRAW]: PickPreviewRefusal.PICKS_DEALT,
   [ContestType.SQUARES]: PickPreviewRefusal.BOXES_CLAIMED,
@@ -35,12 +36,6 @@ describe('pickPreviewRefusal', () => {
   });
 
   it('reads the event\'s own team set for a tiered and a budget preview only', () => {
-    expect(EVERY_TYPE.filter(previewsFromTeamSet)).toEqual([ContestType.TIERED, ContestType.BUDGET_PICK]);
-  });
-});
-
-describe('needsGameChosen', () => {
-  it('asks the commissioner for a game for squares alone', () => {
-    expect(EVERY_TYPE.filter(needsGameChosen)).toEqual([ContestType.SQUARES]);
+    expect(EVERY_TYPE.filter((contestType) => previewsFromTeamSet(typeDefinitionOf(contestType)))).toEqual([ContestType.TIERED, ContestType.BUDGET_PICK]);
   });
 });

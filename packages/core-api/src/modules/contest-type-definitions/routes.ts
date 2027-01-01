@@ -26,7 +26,6 @@ export function contestTypeDefinitionsModule(fastify: FastifyInstance, opts: Con
 
   routes.get('/', {
     access: { roles: [AccessRole.SIGNED_IN] },
-    noScreen: { decision: '#4419', why: 'It is how an agent or a root admin reads what each contest type is, through the API; a contest page reads its own contest\'s board, format and entry method from the contest.' },
     schema: {
       tags: ['Contest Type Definitions'],
       summary: 'List what each contest type is',

@@ -3,7 +3,7 @@ import { SportEventParticipantStatus } from '@poolmaster/contract';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ComponentProps } from 'react';
 import { MemoryRouter } from 'react-router';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { GamePickPreviewResponse, RosterPickPreviewResponse } from '@/lib/api';
 import { bindApiMocks } from '@/test/msw-api';
 import { PickPreviewAction } from './pick-preview-dialog';
@@ -12,12 +12,14 @@ import { weekSlot } from './test/round-slots';
 
 const {
   createContestMock,
+  listContestTypeDefinitionsMock,
   previewGamePicksMock,
   previewRosterPicksMock,
   saveGamePicksMock,
   selectContestPickMock,
 } = vi.hoisted(() => ({
   createContestMock: vi.fn(),
+  listContestTypeDefinitionsMock: vi.fn(),
   previewGamePicksMock: vi.fn(),
   previewRosterPicksMock: vi.fn(),
   saveGamePicksMock: vi.fn(),
@@ -26,6 +28,7 @@ const {
 
 bindApiMocks({
   createContest: createContestMock,
+  listContestTypeDefinitions: listContestTypeDefinitionsMock,
   previewGamePicks: previewGamePicksMock,
   previewRosterPicks: previewRosterPicksMock,
   saveGamePicks: saveGamePicksMock,
@@ -133,8 +136,16 @@ function renderAction(overrides: Partial<ActionProps> = {}) {
 const openPreview = () => fireEvent.click(screen.getByRole('button', { name: 'Preview contest entry' }));
 
 describe('Preview contest entry', () => {
+  // What the API says of each contest type a game preview is drawn for: its entry's kind, and whether it picks once a round.
+  beforeEach(() => {
+    listContestTypeDefinitionsMock.mockResolvedValue({ data: { contestTypeDefinitions: [
+      { code: 'PICK_EM', entryMethod: 'GAME_PICKS', onePickPerRound: false },
+      { code: 'BRACKET', entryMethod: 'BRACKET', onePickPerRound: false },
+      { code: 'SURVIVOR', entryMethod: 'GAME_PICKS', onePickPerRound: true },
+    ] } });
+  });
   afterEach(() => {
-    for (const mock of [createContestMock, previewGamePicksMock, previewRosterPicksMock, saveGamePicksMock, selectContestPickMock]) {
+    for (const mock of [createContestMock, listContestTypeDefinitionsMock, previewGamePicksMock, previewRosterPicksMock, saveGamePicksMock, selectContestPickMock]) {
       mock.mockReset();
     }
   });
@@ -275,6 +286,20 @@ describe('Preview contest entry', () => {
 
     const set = await screen.findByRole('radiogroup', { name: 'Pick a winner' });
     expect(within(set).getByTestId('pick-em-game-1-1-team-sep-bills')).toBeInTheDocument();
+  });
+
+  it('says the preview could not be drawn, with a way to try again, when what the contest type is cannot be read', async () => {
+    previewGamePicksMock.mockResolvedValue({ data: gamesPreview() });
+    listContestTypeDefinitionsMock.mockResolvedValue({ data: { contestTypeDefinitions: [] } });
+    renderAction({
+      configuration: { maxEntriesPerSquad: null, contestType: 'PICK_EM', mode: 'STRAIGHT_UP', rankedTopN: null },
+      event: nflEvent,
+      participant: team,
+    });
+    openPreview();
+
+    expect(await screen.findByTestId('pick-preview-error')).toBeInTheDocument();
+    expect(screen.queryByTestId('pick-em-game-1-1-team-sep-bills')).not.toBeInTheDocument();
   });
 
   it('keeps the button off, with the API\'s reason behind a (?), while the picks cannot be previewed', () => {

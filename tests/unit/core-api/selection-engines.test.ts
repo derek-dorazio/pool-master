@@ -1,5 +1,5 @@
 import { TEST_SCORING } from '../../support/scoring-fixtures';
-import { LineupIssueKind, ContestType, TemplateCoverageMode, isRosterContestType, membersPick, SportEventParticipantStatus } from '@poolmaster/shared/domain';
+import { LineupIssueKind, ContestType, TemplateCoverageMode, isRosterContestType, SportEventParticipantStatus } from '@poolmaster/shared/domain';
 import type { ContestConfiguration } from '@poolmaster/shared/domain';
 import { budgetPickSelectionEngine } from '../../../packages/core-api/src/modules/selections/selection-engines/budget-pick';
 import { randomDrawSelectionEngine } from '../../../packages/core-api/src/modules/selections/selection-engines/random-draw';
@@ -15,7 +15,7 @@ import {
   tieredSelectionEngine,
 } from '../../../packages/core-api/src/modules/selections/selection-engines/tiered';
 import type { SelectionTierConfig, SelectionParticipant } from '../../../packages/core-api/src/modules/selections/types';
-import { contestTypeDefinitions } from '../../support/contest-type-definitions';
+import { contestTypeDefinitions, typeDefinitionOf } from '../../support/contest-type-definitions';
 
 // The selection engines (#198), called directly. Each is pure: these tests hand it a request
 // and read back the outcome, with no service, port or database. Exclusivity is not here
@@ -83,11 +83,11 @@ describe('selection engine registry', () => {
     expect(getSelectionEngine(ContestType.BUDGET_PICK)).toBe(budgetPickSelectionEngine);
   });
 
-  it('has a roster type\'s engine refuse picks as dealt by the draw exactly when membersPick says its members pick nothing, so the two cannot drift', () => {
+  it('has a roster type\'s engine refuse picks as dealt by the draw exactly when its definition says its members pick nothing, so the two cannot drift', () => {
     const rosterTypes = contestTypeDefinitions.allDefinitions().filter(isRosterContestType).map((definition) => definition.code);
     const dealtByDraw = rosterTypes.map((contestType) => getSelectionEngine(contestType).refuseUnselect()?.code === SelectionRejectCode.DEALT_BY_DRAW);
 
-    expect(dealtByDraw).toEqual(rosterTypes.map((contestType) => !membersPick(contestType)));
+    expect(dealtByDraw).toEqual(rosterTypes.map((contestType) => !typeDefinitionOf(contestType).membersPick));
     expect(dealtByDraw).toContain(true);
   });
 });

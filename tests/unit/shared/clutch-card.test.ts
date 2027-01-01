@@ -1,5 +1,6 @@
 import { expect } from '@jest/globals';
 import { CLUTCH_CARD_STATS_SYNC, ContestType, ProviderSyncKind, changeTakesClutchCardAway, offeredTemplates, offersClutchCard, playerPickLeagueIds } from '@poolmaster/shared/domain';
+import { withTypeDefinition } from '../../support/contest-type-definitions';
 
 // Which leagues offer the Clutch Card (#2030, #3878), and which templates the create flow and the
 // template list offer for it.
@@ -94,7 +95,7 @@ describe('changeTakesClutchCardAway, by the providers its syncs read (#3536, #38
 });
 
 describe('offeredTemplates', () => {
-  const template = (contestType: ContestType, sportLeagueId: string) => ({ contestType, sportLeagueId });
+  const template = (contestType: ContestType, sportLeagueId: string) => withTypeDefinition({ contestType, sportLeagueId });
 
   it('asks only about the leagues of templates that pick players, each once', () => {
     expect(playerPickLeagueIds([template(ContestType.CLUTCH_CARD, 'nfl'), template(ContestType.CLUTCH_CARD, 'nfl'), template(ContestType.TIERED, 'pga')])).toEqual(['nfl']);

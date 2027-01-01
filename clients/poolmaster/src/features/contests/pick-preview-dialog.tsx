@@ -1,5 +1,5 @@
 import { eventNameLabel, displayString } from '@poolmaster/contract/display-strings';
-import { PickEmMode, type PickPreviewRefusal, type Sport, type SportNoun } from '@poolmaster/contract';
+import { ContestEntryMethod, PickEmMode, type PickPreviewRefusal, type Sport, type SportNoun } from '@poolmaster/contract';
 import type { ContestScoringDto,
   ContestTiebreakerDto,
   GamePickPreviewRequest,
@@ -7,6 +7,7 @@ import type { ContestScoringDto,
   SportEventDto } from '@/lib/api';
 import { useRef, useState } from 'react';
 import { extractErrorMessage } from '@/lib/errors';
+import { useContestTypeDefinitionQuery } from './use-contest-type-definition-query';
 import { useGamePickPreviewQuery, useRosterPickPreviewQuery } from './use-pick-preview-query';
 import { Button, ErrorState, HelpTip, LoadingState, Notice, ReadOnlyDetailModal, StatStrip } from '@/features/shared/ui';
 import { TiebreakerNumberField } from './tiebreaker-number-field';
@@ -14,7 +15,7 @@ import { parseTiebreakerGuess } from './contest-tiebreaker';
 import { BracketView } from './bracket-view';
 import { drawBracket } from './bracket-view-model';
 import { getNextIncompleteGroupId, rosterProgressItems } from './contest-entry-helpers';
-import type { ContestRulesDraft, GamePreviewScreen } from './contest-rules/rules-module';
+import type { ContestRulesDraft } from './contest-rules/rules-module';
 import { contestScoreUnit } from './contest-sport';
 import { PickEmGames } from './pick-em-games';
 import {
@@ -107,21 +108,20 @@ function RosterPickPreview({
 /**
  * A pick'em, bracket or survivor setup's pick screen: the entry pages' games or bracket board,
  * with the commissioner's trial picks on it. Each tap asks the server again, so a bracket's later
- * games follow its earlier picks and a confidence value swaps as an entry's does.
+ * games follow its earlier picks and a confidence value swaps as an entry's does. Which of them it
+ * is, and whether the games take one pick among them all, its contest type's definition says.
  */
 function GamePickPreview({
   event,
   leagueId,
   pickBasis,
   rules,
-  screen,
   tiebreaker: setupTiebreaker,
 }: {
   event: PickPreviewEvent;
   leagueId: string;
   pickBasis: GamePickPreviewRequest['pickBasis'];
   rules: GamePickPreviewRequest['rules'];
-  screen: GamePreviewScreen;
   tiebreaker: ContestTiebreakerDto | null;
 }) {
   const [trial, setTrial] = useState<GamePickTrial>({ picks: [] });
@@ -129,6 +129,11 @@ function GamePickPreview({
   const [tiebreakerValue, setTiebreakerValue] = useState<number | null>(null);
   const request: GamePickPreviewRequest = { sportEventId: event.id, rules, ...trial, ...(pickBasis === undefined ? {} : { pickBasis }) };
   const previewQuery = useGamePickPreviewQuery(leagueId, request);
+  const typeDefinitionQuery = useContestTypeDefinitionQuery(rules.contestType);
+  const typeDefinition = typeDefinitionQuery.data;
+  if (!typeDefinition) {
+    return <PreviewPending query={typeDefinitionQuery} />;
+  }
   const preview = previewQuery.data;
   if (!preview) {
     return <PreviewPending query={previewQuery} />;
@@ -139,7 +144,7 @@ function GamePickPreview({
   const error = previewQuery.isError
     ? <Notice tone="danger">{extractErrorMessage(previewQuery.error, { fallback: previewError() })}</Notice>
     : null;
-  if (screen === 'bracket') {
+  if (typeDefinition.entryMethod === ContestEntryMethod.BRACKET) {
     return (
       <div className="space-y-4">
         {error}
@@ -156,7 +161,7 @@ function GamePickPreview({
       {error}
       <PickEmGames
         gamePicks={week}
-        isOneSet={screen === 'onePick'}
+        isOneSet={typeDefinition.onePickPerRound}
         pressOf={(game, team) => ({
           trial: { choose: () => setTrial(trialAfter(week, teamPick(game, team))), isHeld: isBusy },
           number: week.mode === PickEmMode.CONFIDENCE ? {
@@ -255,7 +260,7 @@ export function PickPreviewAction({
                   sportEventId={event.id}
                 />
               ) : (
-                <GamePickPreview event={event} leagueId={leagueId} pickBasis={previewRules.pickBasis} rules={previewRules.rules} screen={previewRules.screen} tiebreaker={tiebreaker} />
+                <GamePickPreview event={event} leagueId={leagueId} pickBasis={previewRules.pickBasis} rules={previewRules.rules} tiebreaker={tiebreaker} />
               )}
             </div>
           )}

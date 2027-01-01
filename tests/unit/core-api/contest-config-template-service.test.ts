@@ -16,7 +16,7 @@ import {
 } from '../../../packages/core-api/src/modules/contest-config-templates/service';
 import { PICK_EM_SCORING, SQUARES_SCORING, TEST_SCORING } from '../../support/scoring-fixtures';
 import { leaguePollSizesOf } from '../../support/week-polls';
-import { withTypeDefinition } from '../../support/contest-type-definitions';
+import { contestTypeDefinitions, withTypeDefinition } from '../../support/contest-type-definitions';
 
 /** A slot definition of the PGA TOUR's regular season: a tournament of its own. */
 function slot(overrides: Partial<ContestTemplateSlot> & { id: string }): ContestTemplateSlot {
@@ -34,7 +34,7 @@ const LEAGUE_SPORTS: Readonly<Record<string, Sport>> = { 'nfl-league': Sport.FOO
 function catalogEntryOf(row: ContestConfigTemplate): ContestCatalogEntry {
   const sport = LEAGUE_SPORTS[row.sportLeagueId] ?? Sport.GOLF;
   return {
-    id: row.id, templateKey: row.templateKey, name: row.name, description: row.description, contestType: row.contestType,
+    id: row.id, templateKey: row.templateKey, name: row.name, description: row.description, contestType: row.contestType, typeDefinition: row.typeDefinition,
     sportLeagueId: row.sportLeagueId, sportLeagueName: row.sportLeagueId.toUpperCase(), sportLeagueUrlSegment: row.sportLeagueId,
     sport, sportUrlSegment: sport.toLowerCase(),
   };
@@ -117,7 +117,7 @@ function templateStore(rows: ContestConfigTemplate[], definitions: Record<string
     findOfSportLeague: async (sportLeagueId, ids) => (definitions[sportLeagueId] ?? []).filter((definition) => ids.includes(definition.id)),
   }, {
     findOfferingLeagueIds: async (ids) => new Set(ids.filter((id) => clutchCardLeagueIds === undefined || clutchCardLeagueIds.includes(id))),
-  }, leaguePollSizesOf(pollRankCounts)) };
+  }, leaguePollSizesOf(pollRankCounts), contestTypeDefinitions) };
 }
 
 describe('ContestConfigTemplateService.listChoices', () => {

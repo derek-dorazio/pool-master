@@ -27,7 +27,7 @@ import {
 import type { ContestOpeningSetup } from '../../../packages/core-api/src/modules/contest-management/contest-opening';
 import { EventPageNotFoundError, EventPageService, type EventPageServiceDeps } from '../../../packages/core-api/src/modules/event-pages/service';
 import { NO_POLL_SIZES } from '../../support/week-polls';
-import { withTypeDefinition } from '../../support/contest-type-definitions';
+import { contestTypeDefinitions, withTypeDefinition } from '../../support/contest-type-definitions';
 
 const STAMP = new Date('2026-10-01T00:00:00.000Z');
 const DEFAULT_CLOSES_AT = new Date('2027-01-09T18:00:00.000Z');
@@ -133,7 +133,7 @@ function build(options: {
   };
   const asked: Array<{ sportEventId: string; setup: ContestOpeningSetup }> = [];
   const reads = { slots: 0, openings: 0, offering: 0, profiles: 0 };
-  const service = new EventPageService({ now: () => new Date(),
+  const service = new EventPageService({ contestTypeDefinitions, now: () => new Date(),
     pages: repo,
     sportEvents,
     clutchCardOffering: {

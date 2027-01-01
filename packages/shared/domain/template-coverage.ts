@@ -5,6 +5,7 @@
  * Every rule here reads slot facts (competition, phase kind, slot kind, match format), never a name.
  */
 import { MatchFormat, ContestType, SlotKind, TemplateCoverageMode } from '@poolmaster/contract';
+import type { ContestTypeDefinition } from './contest-type-definition';
 import type { ContestTemplateSlot } from './contest-management-types';
 import type { Contest } from './types';
 import { knockoutRoundPoints, type KnockoutRoundPointsSettings } from './contest-scoring';
@@ -19,7 +20,7 @@ export const TemplateCoverageProblem = {
    * coverage that crosses them (#2971): every listed slot of a Season, in play order.
    */
   SPANS_COMPETITIONS: 'SPANS_COMPETITIONS',
-  /** SEASON coverage on a contest type that does not allow it (`allowsSeasonCoverage`, #2971). */
+  /** SEASON coverage on a contest type that does not allow it (`ContestTypeDefinition.allowsSeasonCoverage`, #2971). */
   SEASON_NOT_ALLOWED: 'SEASON_NOT_ALLOWED',
   /** ALL_LISTED covers one event: a TOURNAMENT slot (an event of its own) is listed alone. */
   ALL_LISTED_SPANS_EVENTS: 'ALL_LISTED_SPANS_EVENTS',
@@ -59,33 +60,6 @@ export function playsBeforeKnockoutRounds(slotKind: SlotKind): boolean {
 }
 
 /**
- * Whether a contest type may cover a whole Season (`SEASON` coverage, #2971): every listed slot of
- * its Season, across competitions, in play order. A fact about our own contest types, stated once
- * for each, so a new type must say. A random draw deals the Season's teams before the first
- * covered slot, and each scores slot by slot until it is out. Survivor and pick'em take each
- * covered slot as a week, whichever competition holds it: a survivor picks one team a week, each
- * team once, and stays out once out; a pick'em sums every covered slot's games. A tiered or budget
- * roster (#3075) is picked once, from the set of the first covered slot, which must value exactly
- * the Season's teams (`seasonPoolOf`), and its teams score the same way. A bracket, squares and a
- * Clutch Card each need one event's bracket, game or player set.
- */
-const ALLOWS_SEASON_COVERAGE_BY_CONTEST_TYPE = {
-  [ContestType.TIERED]: true,
-  [ContestType.BUDGET_PICK]: true,
-  [ContestType.RANDOM_DRAW]: true,
-  [ContestType.PICK_EM]: true,
-  [ContestType.BRACKET]: false,
-  [ContestType.SURVIVOR]: true,
-  [ContestType.SQUARES]: false,
-  [ContestType.CLUTCH_CARD]: false,
-} as const satisfies Readonly<Record<ContestType, boolean>>;
-
-/** Whether a template of this contest type may take `SEASON` coverage. */
-function allowsSeasonCoverage(contestType: ContestType): boolean {
-  return ALLOWS_SEASON_COVERAGE_BY_CONTEST_TYPE[contestType];
-}
-
-/**
  * The first problem with a template's listed slots, or null when they are fine. SEASON is for the
  * contest types that allow it. ALL_LISTED and
  * FROM_SLOT list slots of one competition (a ONE_SLOT contest covers one slot, so never crosses,
@@ -94,10 +68,10 @@ function allowsSeasonCoverage(contestType: ContestType): boolean {
  * Knockout round points give every covered round its value (#2018), so any slots fit them.
  */
 export function templateCoverageProblem(
-  template: { coverageMode: TemplateCoverageMode; contestType: ContestType },
+  template: { coverageMode: TemplateCoverageMode; typeDefinition: Pick<ContestTypeDefinition, 'code' | 'allowsSeasonCoverage'> },
   slots: readonly Pick<ContestTemplateSlot, 'sportLeagueCompetitionId' | 'slotKind' | 'matchFormat'>[],
 ): TemplateCoverageProblem | null {
-  if (template.coverageMode === TemplateCoverageMode.SEASON && !allowsSeasonCoverage(template.contestType)) {
+  if (template.coverageMode === TemplateCoverageMode.SEASON && !template.typeDefinition.allowsSeasonCoverage) {
     return TemplateCoverageProblem.SEASON_NOT_ALLOWED;
   }
   const oneCompetition = template.coverageMode === TemplateCoverageMode.ALL_LISTED || template.coverageMode === TemplateCoverageMode.FROM_SLOT;
@@ -110,7 +84,7 @@ export function templateCoverageProblem(
       return TemplateCoverageProblem.ALL_LISTED_SPANS_EVENTS;
     }
   }
-  if (template.contestType === ContestType.BRACKET && !slots.every(isBracketSlot)) {
+  if (template.typeDefinition.code === ContestType.BRACKET && !slots.every(isBracketSlot)) {
     return TemplateCoverageProblem.BRACKET_OUTSIDE_KNOCKOUT;
   }
   return null;

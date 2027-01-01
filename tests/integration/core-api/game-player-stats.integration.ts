@@ -470,7 +470,7 @@ describe('a Game\'s box score', () => {
   });
 });
 
-/** A contest picking players (`PLAYER_PICK_CONTEST_TYPES`) on the week's event, in its own league. */
+/** A contest picking players (`ContestTypeDefinition.picksPlayers`) on the week's event, in its own league. */
 async function playerPickContestOnWeek(sportEventId: string, status: ContestStatus) {
   const prisma = getPrisma();
   const { sportLeagueId } = await prisma.sportEvent.findUniqueOrThrow({ where: { id: sportEventId }, select: { sportLeagueId: true } });

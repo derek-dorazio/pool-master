@@ -69,7 +69,6 @@ import {
   contestRoundCoverage,
   isActiveAccount,
   isMatchDecided,
-  enteredBy,
   EnteredBy,
   hasEntered,
   isPredictionContestType,
@@ -77,7 +76,6 @@ import {
   picksByTier,
   isSportEventStatusFinished,
   contestSetChoice,
-  tierSetKindOf,
   ContestFormat,
   ContestStatus,
   ContestType,
@@ -91,7 +89,6 @@ import {
   entrySlotIdsOf,
   eventOfCoveredSlot,
   firstCoveredSlotOfEvent,
-  picksSlotBySlot,
   SeasonSlotStatus,
   SportEventStatus,
   SurvivorWeekOutcome,
@@ -647,8 +644,8 @@ export class ContestService {
    * contest of another contest type, which picks from no set.
    */
   async findTierSetSeasonSlots(contest: ContestWithCoverage): Promise<Map<string, string>> {
-    if (tierSetKindOf(contest.contestType) === null) return new Map();
-    const slots = await this.deps.tiers.tierSetSlots(contest.sportEventIds, contestSetChoice(contest.contestType, contestRoundCoverage(contest).slotDefinitionIds));
+    if (contest.typeDefinition.tierSetKind === null) return new Map();
+    const slots = await this.deps.tiers.tierSetSlots(contest.sportEventIds, contestSetChoice(contest.typeDefinition, contestRoundCoverage(contest).slotDefinitionIds));
     return new Map([...slots].map(([sportEventId, slot]) => [sportEventId, slot.seasonSlotId]));
   }
 
@@ -661,7 +658,7 @@ export class ContestService {
     const sportEventIds = [...new Set(picks.map((pick) => pick.sportEventId))];
     return lineupValueShown(contest.contestType) === null || sportEventIds.length === 0
       ? new Map<string, EventPickValues>()
-      : this.deps.tiers.pickValuesForSportEvents(sportEventIds, contestSetChoice(contest.contestType, contestRoundCoverage(contest).slotDefinitionIds));
+      : this.deps.tiers.pickValuesForSportEvents(sportEventIds, contestSetChoice(contest.typeDefinition, contestRoundCoverage(contest).slotDefinitionIds));
   }
 
   /** The contest's events, in its sequence order. */
@@ -783,14 +780,14 @@ export class ContestService {
     const first = startingSlotOf(contest);
     const cutoff = (await this.findCutoffs([contest])).get(contest.id) ?? contestCutoff(undefined, contest);
     const locks = await readCutoffLocks(this.deps.eventGames, [cutoff]);
-    const matchupsKnown = await this.findMatchupsKnown(picksSlotBySlot(contest)
+    const matchupsKnown = await this.findMatchupsKnown(contest.typeDefinition.picksSlotBySlot
       ? this.slotsNeedingMatchups(contest, cutoff, contest.coveredSlots, eventsById, locks, now, PickWindowScope.SLOT)
       : this.slotsNeedingMatchups(contest, cutoff, first === undefined ? [] : [first], eventsById, locks, now, PickWindowScope.CONTEST));
     const windowOf = (slot: ContestCoveredSlot, scope: PickWindowScope) => {
       const sportEvent = slot.sportEventId === null ? undefined : eventsById.get(slot.sportEventId);
       return slotPickWindow(contest, cutoff, slot, sportEvent, matchupsKnown, locks, now, scope);
     };
-    const contestWindow = picksSlotBySlot(contest) || first === undefined ? null : windowOf(first, PickWindowScope.CONTEST);
+    const contestWindow = contest.typeDefinition.picksSlotBySlot || first === undefined ? null : windowOf(first, PickWindowScope.CONTEST);
     const pickWindows = new Map(contest.coveredSlots.map((slot) => [slot.contestSeasonSlotId, contestWindow ?? windowOf(slot, PickWindowScope.SLOT)] as const));
     return { pickWindows, isPickingOver: isContestPickingOver(contest, await this.findLockedSlots(contest, pickWindows, eventsById, now)) };
   }
@@ -899,11 +896,11 @@ export class ContestService {
 
   /**
    * The entries the contest's page lists to a viewer's squad, and whether each has entered, by
-   * what enters a contest of its type (`enteredBy`): another squad's entry is listed once it has
+   * what enters a contest of its type (`ContestTypeDefinition.enteredBy`): another squad's entry is listed once it has
    * entered, so a draft shows only to its own squad (#1739).
    */
   private async findListedEntries(contest: ContestRow, viewerSquadId: string | null): Promise<ListedContestEntryRow[]> {
-    switch (enteredBy(contest.contestType)) {
+    switch (contest.typeDefinition.enteredBy) {
       case EnteredBy.SUBMITTING:
         return this.deps.entriesWithSquads.findSummariesListedTo(contest.id, viewerSquadId);
       case EnteredBy.HOLDING_A_BOX:
@@ -937,7 +934,7 @@ export class ContestService {
     }
     const contests = await this.deps.contests.findCurrentEnteredBySquad(squadId);
     const rows = await this.deps.entries.findBySquadAndContests(squadId, contests.map((contest) => contest.id));
-    const weekly = contests.filter((contest) => contest.status === ContestStatus.ACTIVE && picksSlotBySlot(contest));
+    const weekly = contests.filter((contest) => contest.status === ContestStatus.ACTIVE && contest.typeDefinition.picksSlotBySlot);
     const entryCountOf = (contestId: string) => rows.filter((row) => row.contestId === contestId).length;
     const [eventsById, addEntryRefusalOf] = await Promise.all([
       weekly.length === 0 ? new Map<string, SportEvent>() : this.findEventsForContests(weekly),
@@ -1077,7 +1074,7 @@ export class ContestService {
   /** Whether the entry has entered (`hasEntered`); only a squares contest asks whether it holds a box. */
   private async hasEntryEntered(contest: ContestWithDraw, entry: ContestEntry): Promise<boolean> {
     const holdsABox = contest.contestType === ContestType.SQUARES && await this.deps.entries.holdsABox(entry.id);
-    return hasEntered(contest.contestType, { slots: entry.slots, holdsABox });
+    return hasEntered(contest.typeDefinition, { slots: entry.slots, holdsABox });
   }
 
   /**
@@ -1405,7 +1402,7 @@ export class ContestService {
   /** How many tiers the set the contest picks an event's lineups from has (#4159, #4176), live or settled, asked without its field; 0 for a contest that picks by no tier. */
   private async pickedTierCount(contest: ContestWithDraw, sportEventId: string): Promise<number> {
     return picksByTier(contest.contestType)
-      ? this.deps.tiers.countTiersOfSet(sportEventId, contestSetChoice(contest.contestType, contestRoundCoverage(contest).slotDefinitionIds))
+      ? this.deps.tiers.countTiersOfSet(sportEventId, contestSetChoice(contest.typeDefinition, contestRoundCoverage(contest).slotDefinitionIds))
       : 0;
   }
 
@@ -2660,7 +2657,7 @@ function withContestSlotOrder<Entry extends ContestEntry>(
 }
 
 /** The event of the one slot a roster contest's entry has a row for, which its tiebreaker is guessed for; null when no event plays it yet. */
-function entryOnlyEventOf(contest: Pick<Contest, 'contestType' | 'coveredSlots'>): string | null {
+function entryOnlyEventOf(contest: Pick<Contest, 'typeDefinition' | 'coveredSlots'>): string | null {
   const slotId = entryOnlySlotOf(contest);
   return slotId === null ? null : eventOfCoveredSlot(contest, slotId);
 }

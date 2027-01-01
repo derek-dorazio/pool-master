@@ -884,7 +884,7 @@ export class PredictionService {
     if (input.tiebreakerValue !== undefined) this.assertTiebreakerTaken(context, input.tiebreakerValue);
 
     const gamesById = new Map(context.games.map((game) => [game.id, game]));
-    if (context.engine.onePickPerRound) {
+    if (context.contest.typeDefinition.onePickPerRound) {
       const perRound = new Map<number, number>();
       for (const pick of input.picks) {
         const round = gamesById.get(pick.sportEventRoundMatchId)?.roundNumber ?? 0;
@@ -1355,8 +1355,8 @@ export class PredictionService {
   }
 
   /** The week's one pick once its game has locked; null while it can change, and in a pool that picks every game. */
-  private lockedOnlyPick({ engine, contest, window, weekGames, predictions, now }: PickWindowWeek): WeekPrediction | null {
-    return engine.onePickPerRound ? lockedOnlyPick(contest, window, weekGames, predictions, now) : null;
+  private lockedOnlyPick({ contest, window, weekGames, predictions, now }: PickWindowWeek): WeekPrediction | null {
+    return contest.typeDefinition.onePickPerRound ? lockedOnlyPick(contest, window, weekGames, predictions, now) : null;
   }
 
   /**
@@ -1431,7 +1431,7 @@ export class PredictionService {
     const entry = this.entryOfContest(await this.deps.entries.findById(input.entryId), input);
     const [shown, ownEntry] = await Promise.all([this.shownWeekOf(week, entry), this.ownsEntry(entry, input.actorUserId)]);
     // A squares contest has no game picks, so no entry here enters by a box.
-    if (!ownEntry && !hasEntered(week.contest.contestType, { slots: entry.slots, holdsABox: false })) throw selectionErrors.entryNotFound(entry.id, input.contestId);
+    if (!ownEntry && !hasEntered(week.contest.typeDefinition, { slots: entry.slots, holdsABox: false })) throw selectionErrors.entryNotFound(entry.id, input.contestId);
     return { ...shown, entry, ownEntry };
   }
 

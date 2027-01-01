@@ -57,7 +57,6 @@ import {
   ContestType,
   isEntrySubmittedOn,
   getTieredRosterSize,
-  picksSlotBySlot,
   type ContestWithCoverage,
   type ContestWithDraw,
   type ContestCoveredSlot,
@@ -71,7 +70,6 @@ import {
   hasSportEventStarted,
   contestSetChoice,
   currentCoveredSlot,
-  enteredBy,
   EnteredBy,
   entryOnlySlotOf,
   EmailSubjectKind,
@@ -238,7 +236,7 @@ export interface ManualReminder {
  * wait between two sends is counted on one slot. Null for a contest covering no slot.
  */
 export function manualReminderSlotOf(contest: ContestWithCoverage, now: Date): string | null {
-  return picksSlotBySlot(contest) ? currentCoveredSlot(contest.coveredSlots, now)?.contestSeasonSlotId ?? null : entryOnlySlotOf(contest);
+  return contest.typeDefinition.picksSlotBySlot ? currentCoveredSlot(contest.coveredSlots, now)?.contestSeasonSlotId ?? null : entryOnlySlotOf(contest);
 }
 
 /** One contest's check, the CONTEST_ENTRY_REMINDERS job's handler (#2848). The sweep is `EntryRemindersSweep`. */
@@ -411,7 +409,7 @@ export class EntryReminders {
     const due = [...opened, ...countdowns];
     // A contest picked slot by slot is looked at again as each slot's picks close, when the next
     // slot's opened notice can fall due.
-    const ahead = open.flatMap(({ closesAt }) => [...reminderHours.map((hours) => closesAt.getTime() - hours * HOUR_MS), ...(picksSlotBySlot(contest) ? [closesAt.getTime()] : [])]
+    const ahead = open.flatMap(({ closesAt }) => [...reminderHours.map((hours) => closesAt.getTime() - hours * HOUR_MS), ...(contest.typeDefinition.picksSlotBySlot ? [closesAt.getTime()] : [])]
       .filter((at) => at > now.getTime()));
     return { due, next: ahead.length === 0 ? null : new Date(Math.min(...ahead)) };
   }
@@ -491,7 +489,7 @@ export class EntryReminders {
     const ownersOf = (entry: EntryToRemind): string[] => ownersBySquad.get(entry.squadId) ?? [];
 
     // Who has entered is the rule the entered count and "Yet to enter" go by (#4151).
-    switch (enteredBy(due.contest.contestType)) {
+    switch (due.contest.typeDefinition.enteredBy) {
       case EnteredBy.JOINING: {
         if (!due.entriesOpen) return [];
         const joined = new Set(entries.flatMap(ownersOf));
@@ -581,7 +579,7 @@ export class EntryReminders {
         // A tiered roster is a pick per tier of the set it picks from (#2044, #2030).
         of = rules.contestType === ContestType.BUDGET_PICK
           ? rules.rosterSize
-          : getTieredRosterSize(await deps.tiers.countTiersOfSet(sportEvent.id, contestSetChoice(rules.contestType, due.coverage.slotDefinitionIds)), rules.picksPerTier);
+          : getTieredRosterSize(await deps.tiers.countTiersOfSet(sportEvent.id, contestSetChoice(due.contest.typeDefinition, due.coverage.slotDefinitionIds)), rules.picksPerTier);
         break;
       }
       case ContestType.PICK_EM:

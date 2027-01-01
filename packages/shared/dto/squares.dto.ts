@@ -5,7 +5,7 @@
  * board, and the API computes every score it shows.
  */
 import { z } from 'zod';
-import { ContestStatus, SQUARES_GRID_SIZE, SQUARES_PER_ENTRY_MAX } from '@poolmaster/shared/domain';
+import { ContestStatus, SQUARES_GRID_SIZE, SQUARES_RULES_LIMITS } from '@poolmaster/shared/domain';
 import { SlotPeriodsDtoSchema, SportEventRoundMatchGameDtoSchema } from './bracket.dto';
 import { registerSchema } from './schema-registry';
 
@@ -84,7 +84,7 @@ export type SquaresEntryDto = z.infer<typeof SquaresEntryDtoSchema>;
 export const SquaresBoardResponseSchema = z.object({
   contestId: z.uuid(),
   contestStatus: z.enum(ContestStatus),
-  maxSquaresPerEntry: z.number().int().min(1).max(SQUARES_PER_ENTRY_MAX).describe('How many boxes one entry may claim.'),
+  maxSquaresPerEntry: z.number().int().min(1).max(SQUARES_RULES_LIMITS.maxSquaresPerEntryMax).describe('How many boxes one entry may claim.'),
   gridSize: z.number().int().min(1).describe('How many rows the grid has, and how many columns: one for each last digit. A client draws the grid from it.'),
   periods: SlotPeriodsDtoSchema.describe('The periods the game is played in, its slot\'s (four quarters, or two halves in men\'s college basketball): a scoring moment ends each period, the last being the final score.'),
   scoringMoments: z.array(z.object({
