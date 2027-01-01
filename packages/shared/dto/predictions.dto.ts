@@ -118,21 +118,14 @@ const VoidedGamePickDtoSchema = z.object({
   movedToSlotName: z.string().nullable().describe('What the week its game was moved to is called ("Week 15"), for a GAME_MOVED pick. Null for a postponed game.'),
 }).describe('A pick voided because its game will not be played in this week (#2016). It scores nothing, and in a survivor pool its team is not used.');
 
-export const GamePicksUsedTeamDtoSchema = z.object({
-  participantId: z.uuid().describe('The team, by participant: the same team in every week\'s field.'),
-  contestSeasonSlotId: z.uuid().describe('The week the entry picked it in: a covered slot of `slotWeeks`, named there (#2634).'),
-}).describe('A team a survivor entry has already used (#1757).');
-export type GamePicksUsedTeamDto = z.infer<typeof GamePicksUsedTeamDtoSchema>;
-
 export const GamePicksSurvivorDtoSchema = z.object({
   eliminatedInSlotId: z.uuid().nullable().describe('The week that put the entry out, a covered slot of `slotWeeks`, named there (#2634): a loss, a tie, or a week not submitted by its first kickoff. Null while it is still in. An entry that is out picks no later week.'),
-  usedTeams: z.array(GamePicksUsedTeamDtoSchema).nullable().describe('The teams the entry picked in its other submitted weeks, a lost week\'s included, each with the week it was picked in: it cannot pick them again (until every team is used, where the contest allows). Null on another team\'s entry, as they could show picks not yet revealed.'),
   slotWeeks: z.array(z.object({
     contestSeasonSlotId: z.uuid().describe('The covered slot the week is (#2016).'),
     weekNumber: z.number().int().describe('1 for the contest\'s first week.'),
     name: z.string().describe('What the week is called, as on the survivor leaderboard: its slot\'s label for a playoff round, else the event\'s name.'),
     roundOfEvent: z.boolean().describe('Whether the week is one of several covered slots of its event (a playoff round), as on the survivor leaderboard.'),
-  })).describe('Every week of the season, in play order (#2016, 18.A0): each covered slot with its number and name, as the survivor leaderboard has them, so a used team or the week that put the entry out can be named. This week is the one whose `contestSeasonSlotId` is the response\'s.'),
+  })).describe('Every week of the season, in play order (#2016, 18.A0): each covered slot with its number and name, as the survivor leaderboard has them, so the week that put the entry out can be named. This week is the one whose `contestSeasonSlotId` is the response\'s.'),
 }).describe('A survivor entry\'s season as one week sees it.');
 export type GamePicksSurvivorDto = z.infer<typeof GamePicksSurvivorDtoSchema>;
 

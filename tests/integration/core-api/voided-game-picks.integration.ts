@@ -33,7 +33,9 @@ import {
   ProviderSyncFindingKind,
   ProviderSyncFindingSeverity,
   ProviderSyncFindingStatus,
-  ProviderSyncKind } from '@poolmaster/shared/domain';
+  ProviderSyncKind,
+  GameSidePickRefusal,
+} from '@poolmaster/shared/domain';
 import { zProviderSyncFindingCountsResponse } from '@poolmaster/contract/sdk/schemas';
 import { sideLineBody } from '../../support/match-requests';
 import type { AdminOverrideResponse, CallOffEventRoundResponse, EnterGameStatusResponse, GameScoreUpdate, RoundCallOffResponse } from '@poolmaster/shared/dto';
@@ -232,7 +234,11 @@ describe('picks on a game the provider postpones or moves are voided (#2016)', (
     const { picksOf, viewOf } = await enteredContest(ContestType.SURVIVOR, [week1, week2]);
     const service = integrationPredictionService(getAppPrisma(), { logger: fakeLogger(), domainEvents: testDomainEvents() });
     const pickedTeam = week1.participantOf(rowSideTeam(moved, HOME_SIDE));
-    expect((await service.getGamePicks(viewOf(week2))).survivor?.usedTeams?.map((used) => used.participantId)).toEqual([pickedTeam]);
+    // The team plays in week 2 too, so week 2's side says whether it has been used.
+    await getPrisma().sportEventParticipant.update({ where: { id: expectDefined(rowSideTeam(expectDefined(week2.games[1]), HOME_SIDE)) }, data: { participantId: pickedTeam } });
+    const usedInWeek2 = async () => (await service.getGamePicks(viewOf(week2))).games
+      .flatMap((game) => game.sides.flatMap((side) => (side.pickRefusal === GameSidePickRefusal.TEAM_USED ? [side.predictedTeam?.participantId] : [])));
+    expect(await usedInWeek2()).toEqual([pickedTeam]);
 
     // The provider now lists week 1's game in week 2, between week 2's first game's teams.
     const into = expectDefined(week2.games[0]);
@@ -243,7 +249,7 @@ describe('picks on a game the provider postpones or moves are voided (#2016)', (
 
     expect(await runVoidJobs()).toEqual([{ sportEventId: week1.event.id }]);
     expect(await picksOf(moved)).toEqual([{ voidedAt: expect.any(Date), voidReason: PredictionVoidReason.GAME_MOVED }]);
-    expect((await service.getGamePicks(viewOf(week2))).survivor?.usedTeams).toEqual([]);
+    expect(await usedInWeek2()).toEqual([]);
     // The voided pick names the week its game now plays in, as every screen names that slot.
     const week2Slot = expectDefined((await integrationOwners().events.sportEventRoundMatches.findResultsBySportEvent(week2.event.id)).at(0)).slot;
     expect((await service.getGamePicks(viewOf(week1))).voidedPicks).toEqual([
