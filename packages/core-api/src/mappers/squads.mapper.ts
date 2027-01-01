@@ -40,7 +40,7 @@ export function toSquadDetailsDto(squad: SquadDetails): SquadDto {
     name: squad.name,
     iconKey: squad.iconKey,
     status: squad.status,
-    memberCount: squad.members.length,
+    memberCount: squad.memberCount,
     hasCommissioner: squad.hasCommissioner,
     changeRefusal: squad.changeRefusal,
     createdAt: squad.createdAt.toISOString(),

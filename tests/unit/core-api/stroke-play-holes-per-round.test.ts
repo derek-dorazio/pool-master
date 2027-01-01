@@ -1,9 +1,10 @@
 import { MatchFormat, PeriodUnit, SlotKind, SportEventStatus } from '@poolmaster/shared/domain';
 import { buildUnplayedRoundContext, holesPerRound } from '../../../packages/core-api/src/modules/scoring-families/stroke-play/unplayed-rounds';
+import { ofKind } from '../../support/slot-kind-definitions';
 
 // A stroke-play round's holes are the period count of the slot its rounds are played in (#2047).
 function slot(id: string, count: number | null) {
-  return { id, slotKind: SlotKind.TOURNAMENT, canEndTied: false, periods: count === null ? null : { unit: PeriodUnit.HOLE, count }, matchFormat: MatchFormat.FIELD };
+  return { id, ...ofKind(SlotKind.TOURNAMENT), canEndTied: false, periods: count === null ? null : { unit: PeriodUnit.HOLE, count }, matchFormat: MatchFormat.FIELD };
 }
 
 describe('holesPerRound', () => {

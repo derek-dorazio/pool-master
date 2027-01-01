@@ -7,7 +7,7 @@
 import { failFirstOutboxWrite } from '../../support/outbox-failures';
 import type { CurrentSeasonSlot } from '../../../packages/core-api/src/modules/events/season-slot-events-reader';
 import {
-  COMING_UP_EMAIL_LEAD_DAYS, LeagueStatus,
+  LeagueStatus,
   BackgroundJobStatus,
   BackgroundJobType,
   ContestOpening,
@@ -45,6 +45,8 @@ import { InMemoryContestWorld } from '../../support/in-memory-contest-world';
 import { passThroughUnitOfWork } from '../../support/unit-of-work';
 import type { WholeSportEvent } from '../../support/sport-event-reads';
 import { backgroundJobTypeDefinitions } from '../../support/background-job-type-definitions';
+import { ofKind } from '../../support/slot-kind-definitions';
+import { emailTemplateDefinitions, emailTemplateOf } from '../../support/email-template-definitions';
 import { TEST_JOB_RUNNER_TUNING, TEST_TUNING } from '../../support/system-config';
 import { typeDefinitionOf } from '../../support/contest-type-definitions';
 
@@ -118,7 +120,7 @@ describe('CommissionerNotices', () => {
   function notices(overrides: Partial<CommissionerNoticeDeps> = {}, wrapEmail: (email: EmailService) => CommissionerNoticeDeps['email'] = (email) => email) {
     const config = EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' });
     const logger = fakeLogger();
-    const email = new EmailService({ now: () => new Date(),
+    const email = new EmailService({ emailTemplateDefinitions, now: () => new Date(),
       messages: outbox,
       providerName: 'smtp',
       readConfig: () => config,
@@ -133,6 +135,7 @@ describe('CommissionerNotices', () => {
     const jobs = new BackgroundJobQueue({ now: () => new Date(), jobs: jobRows, currentStart: testCurrentJobStart });
     const events = world.sportEventRepo();
     const deps: CommissionerNoticeDeps = {
+      emailTemplateDefinitions,
       jobs,
       sportEvents: { ...events, findNoticeEvents: (ids) => { noticeEventReads += 1; return events.findNoticeEvents(ids); } },
       contests: world.contestRepo(),
@@ -316,7 +319,7 @@ describe('CommissionerNotices', () => {
   /** An event in its own tournament slot, a definition per name: last year's edition of a name shares it (#2010). */
   function event(overrides: Partial<WholeSportEvent> & { startDate: Date }): WholeSportEvent {
     return world.addSportEvent({
-      slotDefinitions: [{ id: slotOf(overrides.name ?? 'Open'), slotKind: SlotKind.TOURNAMENT, canEndTied: false, periods: null, matchFormat: MatchFormat.FIELD }],
+      slotDefinitions: [{ id: slotOf(overrides.name ?? 'Open'), ...ofKind(SlotKind.TOURNAMENT), canEndTied: false, periods: null, matchFormat: MatchFormat.FIELD }],
       sportLeagueId: 'pga-tour',
       sportLeagueSeasonId: 'season-2026',
       championshipYear: 2026,
@@ -332,7 +335,7 @@ describe('CommissionerNotices', () => {
       name,
       sport: Sport.FOOTBALL,
       roundCount: 1,
-      slotDefinitions: [{ id: slotOf(name), slotKind: SlotKind.WEEK, canEndTied: false, periods: null, matchFormat: MatchFormat.HEAD_TO_HEAD }],
+      slotDefinitions: [{ id: slotOf(name), ...ofKind(SlotKind.WEEK), canEndTied: false, periods: null, matchFormat: MatchFormat.HEAD_TO_HEAD }],
       sportLeagueId: 'nfl',
       sportLeagueSeasonId: 'season-2026',
       championshipYear: 2026,
@@ -445,7 +448,7 @@ describe('CommissionerNotices', () => {
     it("starts exactly the lead days the League settings read answers before an event, so the page's number is the one the email goes by", async () => {
       const office = world.addLeague({ name: 'Office League' });
       const casey = person(office.id, 'Casey');
-      event({ name: 'The Masters', status: SportEventStatus.DRAFT, startDate: inDays(COMING_UP_EMAIL_LEAD_DAYS) });
+      event({ name: 'The Masters', status: SportEventStatus.DRAFT, startDate: inDays(emailTemplateOf('EVENT_COMING_UP').comingUpDays) });
       templates = [template({ id: 'pick-6', name: 'Tiered: Pick 6' })];
 
       await notices().queueDue(new Date(NOW.getTime() - 60_000));
@@ -809,8 +812,8 @@ describe('CommissionerNotices', () => {
      * championships in 5 days and the Super Bowl in 6. Two default setups list both slots.
      */
     function playoffs(setups: Array<Partial<ContestConfigTemplate> & { id: string; name: string }>) {
-      const conference = { id: 'definition-conference', slotKind: SlotKind.SEMIFINAL, canEndTied: false, periods: null, matchFormat: MatchFormat.HEAD_TO_HEAD };
-      const superBowl = { id: 'definition-super-bowl', slotKind: SlotKind.FINAL, canEndTied: false, periods: null, matchFormat: MatchFormat.HEAD_TO_HEAD };
+      const conference = { id: 'definition-conference', ...ofKind(SlotKind.SEMIFINAL), canEndTied: false, periods: null, matchFormat: MatchFormat.HEAD_TO_HEAD };
+      const superBowl = { id: 'definition-super-bowl', ...ofKind(SlotKind.FINAL), canEndTied: false, periods: null, matchFormat: MatchFormat.HEAD_TO_HEAD };
       slotNames.set(conference.id, 'Conference Championships');
       slotNames.set(superBowl.id, 'Super Bowl');
       const postseason = event({

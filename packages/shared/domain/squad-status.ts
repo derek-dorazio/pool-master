@@ -34,3 +34,27 @@ export function isActiveSquad(squad: { status: SquadStatus }): boolean {
 export function squadChangeRefusal(squad: { status: SquadStatus }): SquadChangeRefusal | null {
   return isActiveSquad(squad) ? null : SquadChangeRefusal.SQUAD_INACTIVE;
 }
+
+/**
+ * What ending a seat does to a team its last owner leaves: INACTIVATE_TEAM, or KEEP_TEAM when the
+ * team is being handed on to a new owner and stays active with none until they accept.
+ */
+export type WhenLastOwnerLeaves = 'INACTIVATE_TEAM' | 'KEEP_TEAM';
+
+/**
+ * What seating an owner does to an inactive team: ACTIVATE (the team goes with its owner, so an
+ * owner coming back brings it back), or REFUSE with SQUAD_INACTIVE, writing nothing (an invitation
+ * onto a team a commissioner has ended).
+ */
+export type IfTeamInactive = 'ACTIVATE' | 'REFUSE';
+
+/** In what capacity a person acts on a team. Never sent: a route's gate works it out for its write. */
+export const SquadActorRole = {
+  /** A root admin (access rule A10). */
+  ROOT_ADMIN: 'ROOT_ADMIN',
+  /** An active commissioner of the team's league, acting for a member (A7). */
+  COMMISSIONER: 'COMMISSIONER',
+  /** An active owner of the team, an active member of its league. */
+  OWNER: 'OWNER',
+} as const;
+export type SquadActorRole = (typeof SquadActorRole)[keyof typeof SquadActorRole];

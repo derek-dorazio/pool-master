@@ -24,7 +24,7 @@ import { copiedTemplateScoringConfigurationId, newTemplateScoringConfigurationId
 import { createMatchRow } from '../../support/match-rows';
 import { COVERING_TEMPLATE_KEY } from '../../support/sync-slots';
 import { insertTestSportLeague } from '../../support/test-sport-league';
-import { priceTierSetIn, standardPricingIn } from '../../support/budget-pricing';
+import { priceTierSetIn } from '../../support/budget-pricing';
 import {
   buildCreateLeaguePayload,
   cleanupTestData,
@@ -268,7 +268,6 @@ describe('Contest create and open over many events (#3738)', () => {
           sport: Sport.RUNNING, contestType: ContestType.BUDGET_PICK, coverageMode: TemplateCoverageMode.ALL_LISTED,
           seededTemplate: { templateKey: 'wmm-women-budget-top-10' },
         });
-        const pricing = await standardPricingIn(prisma);
         const sportEventIds: string[] = [];
         for (let week = 1; week <= weeks; week += 1) {
           // A race on a test slot a week apart, four runners on its field, so each race alone fills a roster.
@@ -282,7 +281,7 @@ describe('Contest create and open over many events (#3738)', () => {
           await prisma.sportEventParticipant.createMany({ data: runners.map((runner) => ({ sportEventId: eventId, participantId: runner.id })) });
           const { sportEventSlotId } = await prisma.sportEventRound.findUniqueOrThrow({ where: { sportEventId_roundNumber: { sportEventId: eventId, roundNumber: 1 } }, select: { sportEventSlotId: true } });
           // Every runner priced under the Standard cap.
-          await priceTierSetIn(prisma, sportEventSlotId, pricing);
+          await priceTierSetIn(prisma, sportEventSlotId);
           const field = await prisma.sportEventParticipant.findMany({ where: { sportEventId: eventId }, select: { id: true } });
           await prisma.sportEventSlotParticipantValuation.createMany({ data: field.map((row) => ({ sportEventId: eventId, sportEventSlotId, sportEventParticipantId: row.id, price: 1_000 })) });
           sportEventIds.push(eventId);

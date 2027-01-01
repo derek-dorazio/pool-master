@@ -14,7 +14,6 @@ import { cleanupFunctionalData, disconnectFunctionalPrisma, expectFunctionalErro
 import { RACE_DRIVERS, loadedRaces, releaseRace } from './loaded-race';
 import { deleteTestDataLeagues, headToHeadSeason, loadedEventId, testDataCalendar, testDataLeague, weekOfGames } from '../support/test-data-league';
 import { unmappedSlotFor } from '../support/sync-slots';
-import { standardPricingFor } from './standard-pricing';
 import { tierSetSlotPath } from './tier-set-slot';
 import { unlinkContestsFromSportEvents } from '../support/contest-event-links';
 import { entrySlotPath } from '../support/entry-slots';
@@ -65,7 +64,7 @@ async function releaseGameEvent(client: Client, eventId: string): Promise<void> 
   const slotPath = await tierSetSlotPath(client, eventId);
   expect((await replaceEventSlotTiers({ throwOnError: false, client, path: slotPath, body: { tiers: [1, 2].map((n) => ({ tierKey: `tier-${String(n)}`, tierNumber: n })) } })).response?.status).toBe(200);
   expect((await autoAssignEventSlotTiers({ throwOnError: false, client, path: slotPath, body: { tierSize: 1 } })).response?.status).toBe(200);
-  expect((await autoAssignEventSlotPrices({ throwOnError: false, client, path: slotPath, body: await standardPricingFor(client) })).response?.status).toBe(200);
+  expect((await autoAssignEventSlotPrices({ throwOnError: false, client, path: slotPath })).response?.status).toBe(200);
   await releaseEvent({ client, path: { eventId } });
   expect((await getEvent({ client, path: { eventId } })).data.event.status).toBe(SportEventStatus.SCHEDULED);
 }

@@ -308,9 +308,8 @@ describe('picksFromSeasonPool (#3075)', () => {
 
 describe('setSalaryCap', () => {
   it('answers the cap a priced set is priced against, and null for a set not priced and for an event with no such set', () => {
-    const pricing = { platformPricingProfileId: 'pricing-golf', salaryCap: 50_000, unit: 100, topSharePercent: 24, floorSharePercent: 12, steepness: 1 };
-    expect(setSalaryCap({ pricing })).toBe(50_000);
-    expect(setSalaryCap({ pricing: null })).toBeNull();
+    expect(setSalaryCap({ salaryCap: 50_000 })).toBe(50_000);
+    expect(setSalaryCap({ salaryCap: null })).toBeNull();
     expect(setSalaryCap(undefined)).toBeNull();
   });
 });

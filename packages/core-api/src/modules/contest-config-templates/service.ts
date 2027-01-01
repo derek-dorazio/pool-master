@@ -4,7 +4,7 @@
  */
 
 import type { FastifyBaseLogger } from 'fastify';
-import type { ContestCatalogEntry, ContestSetupRepository, ContestSetupEdit, ContestTypeDefinitionReader, SlotDefinitionReader } from '@poolmaster/shared/db';
+import type { ContestCatalogEntry, ContestSetupRepository, ContestSetupEdit, ContestTypeDefinitionReader, SlotDefinitionReader, SlotKindDefinitionReader } from '@poolmaster/shared/db';
 import type { ClutchCardOfferingReader } from '../sport-catalog/clutch-card-offering-reader';
 import type { ApiErrorCode } from '@poolmaster/contract';
 import type { UpdateContestConfigTemplateRequest, ContestConfigTemplateChoiceDto, ContestConfigTemplateDto } from '@poolmaster/shared/dto';
@@ -206,6 +206,8 @@ export class ContestConfigTemplateService {
     private readonly pollSizes: Pick<LeaguePollSizes, 'ofLeagues'>,
     /** Every contest type's definition, for the limits the rules of each are held to (#4419). */
     private readonly contestTypeDefinitions: Pick<ContestTypeDefinitionReader, 'allDefinitions'>,
+    /** What each listed slot's kind is, which the coverage check reads (#4515). */
+    private readonly slotKinds: Pick<SlotKindDefinitionReader, 'definitionOf'>,
     private readonly logger: Pick<FastifyBaseLogger, 'debug' | 'info' | 'warn' | 'error' | 'fatal'> = createNoopLogger(),
   ) {}
 
@@ -366,7 +368,7 @@ export class ContestConfigTemplateService {
     const problem = templateCoverageProblem({
       coverageMode: input.coverageMode ?? existing.coverageMode,
       typeDefinition: existing.typeDefinition,
-    }, slots);
+    }, slots.map((slot) => ({ ...slot, kindDefinition: this.slotKinds.definitionOf(slot.slotKind) })));
     if (problem !== null) {
       this.logger.warn({ templateId: existing.id, problem }, 'contest template admin update refused for slots that do not fit');
       const { code, message } = COVERAGE_PROBLEM_ERRORS[problem];

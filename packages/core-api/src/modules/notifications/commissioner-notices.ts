@@ -1,8 +1,8 @@
 /**
  * The clock-driven emails that help a commissioner set up contests (#845): "Coming up soon" (C1)
- * `COMING_UP_EMAIL_LEAD_DAYS` before an event starts, "Ready for contests" (C2) once it is released and starts
- * within 7 days, and "Your contest isn't open yet" (C4) when a contest is still a draft 48 hours
- * before its picks close.
+ * `comingUpDays` before an event starts, "Ready for contests" (C2) once it is released and starts
+ * within `readyDays`, and "Your contest isn't open yet" (C4) when a contest is still a draft
+ * `hoursBeforeClose` before its picks close: each a fact of its email's `EmailTemplateDefinition`.
  *
  * C1 and C2 are about a set of Season slots (#2020): the slots the default setups' offerings cover
  * (`NoticeOfferingsReader`, built and checked by the steps Create contest's offerings are, #3955),
@@ -18,7 +18,7 @@
  * A league whose commissioners chose the weekly digest (#851) gets neither C1 nor C2. Instead its
  * commissioners get one email on Monday, every league's at the same hour in US Eastern time
  * (EMAIL_CONFIG.weeklyDigestHour, 3am by default, so it is waiting in the morning), listing the
- * slot sets of the next two weeks the league would have heard about, by week, with whether the
+ * slot sets of the digest's `windowDays` the league would have heard about, by week, with whether the
  * league has a contest on each. A week with nothing coming up sends nothing.
  *
  * Its sweep (`CommissionerNoticesSweep`, on a `DueNotificationsScheduler`) works out the leagues due
@@ -52,6 +52,7 @@ import {
   emailDay,
   emailSlotSet,
   onlyOne,
+  DAY_MS,
 } from '@poolmaster/shared/domain';
 import type { EventPageService } from '../event-pages/service';
 import {
@@ -76,7 +77,6 @@ import type { JobRequests } from '../background-jobs/background-job-queue';
 import { CommissionerNoticeOf, commissionerNoticeJob, noticesPageRequests, type CommissionerNoticeJobPayload, type CommissionerNoticesPageJobPayload } from './commissioner-notices-job';
 import {
   CommissionerNoticesDue,
-  DIGEST_WEEK_MS,
   hearsAbout,
   isOpen,
   leagueIdsBySlotSet,
@@ -246,7 +246,7 @@ export class CommissionerNotices {
     const contestLeagues = leagueIdsBySlotSet(await this.due.contestsOn(run, upcomingEventIds));
     const sportEvents = await this.eventsOf(upcoming);
     const pages = await this.deps.eventPages.pagesByEvent(upcomingEventIds);
-    const nextWeekFrom = now.getTime() + DIGEST_WEEK_MS;
+    const nextWeekFrom = now.getTime() + this.deps.emailTemplateDefinitions.definitionOf('EVENT_WEEKLY_DIGEST').weekDays * DAY_MS;
     try {
       const listed = upcoming.flatMap((set): WeeklyDigestEvent[] => {
           const sportEvent = sportEvents.get(set.sportEventId);

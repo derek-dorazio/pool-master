@@ -18,8 +18,6 @@ import {
   SquadStatus,
 } from '@poolmaster/shared/domain';
 import {
-  InvitationInvalidError,
-  InvitationNotFoundError,
   InvitationService,
 } from '../../../packages/core-api/src/modules/leagues/invitation-service';
 import type {
@@ -32,6 +30,7 @@ import { expectDefined } from '../../support/expect-defined';
 import { deliverQueuedEmail, emailServiceOver } from '../../support/email-service';
 import { inMemoryEmailMessages, type InMemoryEmailMessages } from '../../support/in-memory-email-messages';
 import { buildContest } from '../../factories';
+import { emailTemplateDefinitions } from '../../support/email-template-definitions';
 
 /**
  * League invitation use cases — invite by email, invite link, revoke, preview, accept — against
@@ -91,7 +90,7 @@ function setup(options: {
     squadMemberships: world.squadMemberships,
     ...(options.appBaseUrl ? { appBaseUrl: options.appBaseUrl } : {}),
   }), viaMemberRequest);
-  const notices = new MemberJoinedNotices({
+  const notices = new MemberJoinedNotices({ emailTemplateDefinitions,
     memberships: world.memberships,
     leagues: world.leagues,
     squadMemberships: world.squadMemberships,
@@ -365,7 +364,7 @@ describe('InvitationService — revoking', () => {
     const invitation = seedInvitation(world, otherLeague, commissioner);
     const ownLeague = world.addLeague();
 
-    await expect(service.revokeInviteLink(ownLeague.id, invitation.inviteCode)).rejects.toBeInstanceOf(InvitationNotFoundError);
+    await expect(service.revokeInviteLink(ownLeague.id, invitation.inviteCode)).rejects.toMatchObject({ code: 'LEAGUE_INVITATION_NOT_FOUND' });
     expect(world.tables.leagueInvitations.get(invitation.id)?.status).toBe(InvitationStatus.PENDING);
   });
 
@@ -451,13 +450,12 @@ describe('InvitationService — accepting', () => {
 
     const attempt = service.acceptInvitation(invitation.inviteCode, world.addUser().id);
 
-    await expect(attempt).rejects.toBeInstanceOf(InvitationInvalidError);
     await expect(attempt).rejects.toMatchObject({ code: 'LEAGUE_INVITATION_ALREADY_ACCEPTED' });
   });
 
-  it('refuses an unknown invite code with InvitationNotFoundError', async () => {
+  it('refuses an unknown invite code with LEAGUE_INVITATION_NOT_FOUND', async () => {
     const { world, service } = setup();
-    await expect(service.acceptInvitation('nope', world.addUser().id)).rejects.toBeInstanceOf(InvitationNotFoundError);
+    await expect(service.acceptInvitation('nope', world.addUser().id)).rejects.toMatchObject({ code: 'LEAGUE_INVITATION_NOT_FOUND' });
   });
 
   it('refuses an invitation whose league no longer exists with LEAGUE_NOT_FOUND and creates no membership', async () => {
@@ -697,7 +695,7 @@ describe('InvitationService — preview', () => {
     const invitation = seedInvitation(world, doomed, commissioner);
     world.tables.leagues.remove(doomed.id);
 
-    await expect(service.getInvitationPreview('nope')).rejects.toBeInstanceOf(InvitationNotFoundError);
+    await expect(service.getInvitationPreview('nope')).rejects.toMatchObject({ code: 'LEAGUE_INVITATION_NOT_FOUND' });
     await expect(service.getInvitationPreview(invitation.inviteCode)).rejects.toMatchObject({ code: 'LEAGUE_NOT_FOUND' });
   });
 });

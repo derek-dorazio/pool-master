@@ -14,7 +14,7 @@
 
 import type { Clock } from '../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
-import type { ContestConfigurationRepository, ContestEntryRepository, ContestRepository, EntryOfSquad, LeagueRepository, SquadMembershipRepository, UserRepository, SportEventNotice, SportEventRepository } from '@poolmaster/shared/db';
+import type { ContestConfigurationRepository, ContestEntryRepository, ContestRepository, EmailTemplateDefinitionReader, EntryOfSquad, LeagueRepository, SquadMembershipRepository, UserRepository, SportEventNotice, SportEventRepository } from '@poolmaster/shared/db';
 import type { EventGamesReads } from '../events/event-games-reader';
 import {
   EmailSubjectKind,
@@ -72,6 +72,8 @@ import { leaderCount } from './live-standings';
 import { errorMessage } from '../../core/error-message';
 
 export interface ContestNoticeDeps extends ContestSummaryDeps {
+  /** How many places the results email shows (#4441). */
+  emailTemplateDefinitions: Pick<EmailTemplateDefinitionReader, 'definitionOf'>;
   sportEvents: Pick<SportEventRepository, 'findContestEvents' | 'findRowById' | 'findRowsByIds' | 'findNames'>;
   /** How many games an event has, for the email that says how it plays, and the lock of the Game a squares contest closes at. */
   eventGames: Pick<EventGamesReads, 'gameCounts' | 'gameLocks'>;
@@ -319,7 +321,7 @@ export class ContestNotices implements ContestOpenedNotice, SportEventChangedNot
     for (const owner of owners) {
       squadsByOwner.set(owner.userId, (squadsByOwner.get(owner.userId) ?? new Set<string>()).add(owner.squadId));
     }
-    const leaders = leaderCount(final.entries);
+    const leaders = leaderCount(final.entries, this.deps.emailTemplateDefinitions.definitionOf('CONTEST_RESULTS'));
     const entryUrlOf = (entryId: string): string => buildEntryUrl(this.deps.appBaseUrl, league.leagueCode, contest.id, entryId);
     const winners = final.entries.filter((entry) => entry.position === 1);
     return this.queueEach('CONTEST_RESULTS', members, (user) => {

@@ -1,11 +1,12 @@
 import { ProviderSeasonType, SeasonSlotStatus, SlotKind, SlotProviderMatchType, pollRanksToStore, slotTakesPoll, weekPollPlan, weeksMissingPoll, type ProviderPlace, type WeekPollAsk } from '@poolmaster/shared/domain';
+import { kindDefinitionOf } from '../../support/slot-kind-definitions';
 
 const weekPlace = (week: number): ProviderPlace => ({ matchType: SlotProviderMatchType.SEASON_PLACE, seasonType: ProviderSeasonType.WHOLE_SEASON, place: week });
 
 function week(seasonSlotId: string, overrides: Partial<Parameters<typeof weekPollPlan>[0][number]> = {}): Parameters<typeof weekPollPlan>[0][number] {
   return {
     seasonSlotId,
-    slotKind: SlotKind.WEEK,
+    kindDefinition: kindDefinitionOf(SlotKind.WEEK),
     status: SeasonSlotStatus.SCHEDULED,
     sportEventId: `event-${seasonSlotId}`,
     datedByGames: true,
@@ -28,7 +29,7 @@ describe('which weeks the events sync asks a poll for', () => {
   });
 
   it('asks for no slot that is not a week, such as a bowl slot', () => {
-    expect(weekPollPlan([week('bowls', { slotKind: SlotKind.TOURNAMENT })], new Set(), 25, new Set())).toEqual({ ask: [], notWaitingSeasonSlotIds: [] });
+    expect(weekPollPlan([week('bowls', { kindDefinition: kindDefinitionOf(SlotKind.TOURNAMENT) })], new Set(), 25, new Set())).toEqual({ ask: [], notWaitingSeasonSlotIds: [] });
   });
 
   it('no longer asks for a week that holds a stored poll, which is not waiting', () => {
@@ -67,9 +68,9 @@ describe('which weeks the events sync asks a poll for', () => {
   });
 
   it('takes a poll for a week of a league whose provider league ranks one, and for nothing else', () => {
-    expect(slotTakesPoll(SlotKind.WEEK, 25)).toBe(true);
-    expect(slotTakesPoll(SlotKind.WEEK, null)).toBe(false);
-    expect(slotTakesPoll(SlotKind.TOURNAMENT, 25)).toBe(false);
+    expect(slotTakesPoll(kindDefinitionOf(SlotKind.WEEK), 25)).toBe(true);
+    expect(slotTakesPoll(kindDefinitionOf(SlotKind.WEEK), null)).toBe(false);
+    expect(slotTakesPoll(kindDefinitionOf(SlotKind.TOURNAMENT), 25)).toBe(false);
   });
 });
 

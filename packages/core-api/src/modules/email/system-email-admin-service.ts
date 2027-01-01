@@ -9,18 +9,20 @@
 import type { Clock } from '../../core/clock';
 import type { ApiErrorCode } from '@poolmaster/contract';
 import type { EmailConfig } from '@poolmaster/shared/dto';
-import type { EmailMessageRepository, SentEmailContent, UserRepository } from '@poolmaster/shared/db';
+import type { EmailMessageRepository, EmailTemplateDefinitionReader, SentEmailContent, UserRepository } from '@poolmaster/shared/db';
 import {
   EmailTemplateKey,
   EmailTemplateStatus,
   type EmailMessage,
+  type EmailTemplateDefinition,
   type LeaguePlan,
   type PlanFeature,
 } from '@poolmaster/shared/domain';
 import type { PlanEntitlementsService } from '../plans/plan-entitlements-service';
+import { hasSettingsSwitch } from './email-settings';
 import { emailRecipientOf, type EmailService } from './email-service';
 import { withoutMemberLinks } from './member-link-redaction';
-import { EMAIL_TEMPLATES, hasSettingsSwitch, type SystemEmailTemplateKey } from './system-email-templates';
+import type { SystemEmailTemplateKey } from './system-email-templates';
 
 /** How far back the sent counts and the latest send look: as long as the outbox keeps a row. */
 export const SENT_WINDOW_DAYS = 30;
@@ -64,6 +66,8 @@ export class SystemEmailRequesterNotFoundError extends Error {
 }
 
 export interface SystemEmailAdminServiceOptions {
+  /** What each system email is (#4441). */
+  emailTemplateDefinitions: Pick<EmailTemplateDefinitionReader, 'definitionOf'>;
   messages: Pick<EmailMessageRepository, 'summarizeSentSince' | 'findLatestSentWithContent'>;
   users: Pick<UserRepository, 'findById'>;
   email: Pick<EmailService, 'sendCopy'>;
@@ -86,13 +90,14 @@ export class SystemEmailAdminService {
     const sends = new Map((await this.options.messages.summarizeSentSince(this.windowStart()))
       .map((summary) => [summary.templateKey, summary]));
     return Object.values(EmailTemplateKey).map((templateKey) => {
-      const { planFeature } = EMAIL_TEMPLATES[templateKey];
+      const template = this.options.emailTemplateDefinitions.definitionOf(templateKey);
+      const { planFeature } = template;
       const sent = sends.get(templateKey);
       return {
         templateKey,
         planFeature,
         planStartsAt: planFeature === null ? null : this.options.planEntitlements.featureStartsAt(planFeature),
-        status: statusOf(config, templateKey),
+        status: statusOf(config, template),
         sentCount: sent?.sentCount ?? 0,
         lastSentAt: sent?.lastSentAt,
         previewSentAt: sent?.previewSentAt,
@@ -129,7 +134,7 @@ export class SystemEmailAdminService {
 }
 
 /** ON or OFF by the email's own switch, or ALWAYS_ON when it has none. */
-function statusOf(config: EmailConfig, templateKey: SystemEmailTemplateKey): EmailTemplateStatus {
-  if (!hasSettingsSwitch(templateKey)) return EmailTemplateStatus.ALWAYS_ON;
-  return config.templates[templateKey] ? EmailTemplateStatus.ON : EmailTemplateStatus.OFF;
+function statusOf(config: EmailConfig, template: EmailTemplateDefinition): EmailTemplateStatus {
+  if (!hasSettingsSwitch(template)) return EmailTemplateStatus.ALWAYS_ON;
+  return config.templates[template.code] ? EmailTemplateStatus.ON : EmailTemplateStatus.OFF;
 }

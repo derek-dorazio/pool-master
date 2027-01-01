@@ -649,6 +649,21 @@ describe('CupService (#841)', () => {
     });
   });
 
+  describe('the year of a crowned cup, which its plan gate reads', () => {
+    it('names the year once the cup is crowned, and none while it is open or when it is not there', async () => {
+      const { cups, service, contest, ensure, crown } = build();
+      await ensure(KEY);
+      contest('masters', [['eagles', 1]]);
+      const cupId = cups.cups[0]?.id ?? '';
+
+      expect(await service.crownedYearOf(cupId)).toBeNull();
+      await crown(cupId);
+
+      expect(await service.crownedYearOf(cupId)).toBe(2026);
+      expect(await service.crownedYearOf('gone')).toBeNull();
+    });
+  });
+
   describe('what the cup pages read', () => {
     it('shows a cup once one of its contests has counted, not while its only contest is live or had no result', async () => {
       const { cups, service, contest, ensure } = build();

@@ -293,7 +293,7 @@ function primeMocks(opts?: {
   listEventFieldTeamsMock.mockResolvedValue({ data: { teams: [] } });
   listEventSlotParticipantsMock.mockResolvedValue({ data: { participants: [] } });
   listEventSlotTiersMock.mockResolvedValue({ data: { tiers: [] } });
-  getEventMock.mockResolvedValue({ data: { event: { id: 'event-1', name: 'The Masters', pricing: null } } });
+  getEventMock.mockResolvedValue({ data: { event: { id: 'event-1', name: 'The Masters', salaryCap: null } } });
 
   // The list answers names alone (#4084); one entry whole is its own read, by id.
   listContestEntriesMock.mockResolvedValue({

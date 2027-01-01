@@ -1,5 +1,5 @@
 import { expectDefined } from '../../support/expect-defined';
-import { ContestType, LeaguePhase, SeasonSlotStatus, SeriesFormat, SlotKind, SlotPairing, StartPrecision, PlatformTierProfileLastTier, SportEventStatus, TemplateCoverageMode, TierProfileType, TierSetKind, TierSpread, type TierProfileLayout, type SetTemplateListing, type SlotPricing, type SportLeagueSeasonSlot } from '@poolmaster/shared/domain';
+import { ContestType, LeaguePhase, SeasonSlotStatus, SeriesFormat, SlotKind, SlotPairing, StartPrecision, PlatformTierProfileLastTier, SportEventStatus, TemplateCoverageMode, TierProfileType, TierSetKind, TierSpread, type TierProfileLayout, type SetTemplateListing, type SportLeagueSeasonSlot } from '@poolmaster/shared/domain';
 import type { SetChoiceSeasonSlot, SportEventSetSlot } from '@poolmaster/shared/db';
 import { EventSetSlotReader } from '../../../packages/core-api/src/modules/events/event-set-slot-reader';
 import { typeDefinitionOf } from '../../support/contest-type-definitions';
@@ -24,12 +24,12 @@ function seasonSlot(id: string, week: number): SetChoiceSeasonSlot {
 const SEASON_SLOTS = new Map([['season-1', seasonSlot('season-1', 1)], ['season-2', seasonSlot('season-2', 2)]]);
 
 function setSlot(id: string, seasonSlotId: string, over: Partial<SportEventSetSlot> = {}): SportEventSetSlot {
-  return { id, sportEventId: 'event-1', seasonSlotId, eventStatus: SportEventStatus.DRAFT, tierSettings: null, pricing: null, ...over };
+  return { id, sportEventId: 'event-1', seasonSlotId, eventStatus: SportEventStatus.DRAFT, tierSettings: null, salaryCap: null, ...over };
 }
 
 const TIERED: SetTemplateListing = { templateId: 'tiered', coverageMode: TemplateCoverageMode.ONE_SLOT, typeDefinition: typeDefinitionOf(ContestType.TIERED) };
 const CARD_WEEK_1: SetTemplateListing = { templateId: 'card', coverageMode: TemplateCoverageMode.ONE_SLOT, typeDefinition: typeDefinitionOf(ContestType.CLUTCH_CARD) };
-const PRICING: SlotPricing = { platformPricingProfileId: 'pricing', salaryCap: 50_000, unit: 100, topSharePercent: 24, floorSharePercent: 12, steepness: 4 };
+const SALARY_CAP = 50_000;
 const PROFILE: TierProfileLayout = { id: 'profile', type: TierProfileType.EQUAL_GROUPS, tierCount: 6, tierSize: 10, lastTier: PlatformTierProfileLastTier.ALL_REMAINING, lastTierMax: null };
 
 /** A Season slot whole, as an event's summary holds it. */
@@ -51,22 +51,22 @@ function setup(slots: SportEventSetSlot[], seasonSlots = SEASON_SLOTS, listingsO
 }
 
 describe('EventSetSlotReader', () => {
-  it('answers an event\'s slots in play order, each holding the sets the templates that list its definition give it, with its pricing', async () => {
-    const { reader } = setup([setSlot('slot-2', 'season-2', { pricing: PRICING }), setSlot('slot-1', 'season-1')]);
+  it('answers an event\'s slots in play order, each holding the sets the templates that list its definition give it, with its salary cap', async () => {
+    const { reader } = setup([setSlot('slot-2', 'season-2', { salaryCap: SALARY_CAP }), setSlot('slot-1', 'season-1')]);
 
     const held = { seasonSlotStatus: SeasonSlotStatus.SCHEDULED, locksAt: LOCK, tierSettings: null };
     expect((await reader.findTierSlots(['event-1'])).get('event-1')).toEqual([
-      { id: 'slot-1', sportEventId: 'event-1', seasonSlotId: 'season-1', slotDefinitionId: 'definition-1', holdsTierSet: false, isTierSetSlot: false, holdsPlayerSet: true, pricing: null, ...held },
-      { id: 'slot-2', sportEventId: 'event-1', seasonSlotId: 'season-2', slotDefinitionId: 'definition-2', holdsTierSet: true, isTierSetSlot: true, holdsPlayerSet: false, pricing: PRICING, ...held },
+      { id: 'slot-1', sportEventId: 'event-1', seasonSlotId: 'season-1', slotDefinitionId: 'definition-1', holdsTierSet: false, isTierSetSlot: false, holdsPlayerSet: true, salaryCap: null, ...held },
+      { id: 'slot-2', sportEventId: 'event-1', seasonSlotId: 'season-2', slotDefinitionId: 'definition-2', holdsTierSet: true, isTierSetSlot: true, holdsPlayerSet: false, salaryCap: SALARY_CAP, ...held },
     ]);
   });
 
-  it('answers a release its event\'s slots on the Season slots it is handed, with each pricing and lock, asking for no Season slot and no layout', async () => {
-    const { reader, findSetChoiceSlots, findLayoutsByIds } = setup([setSlot('slot-1', 'season-1'), setSlot('slot-2', 'season-2', { pricing: PRICING, tierSettings: { platformTierProfileId: 'profile', tierSize: 4, spread: TierSpread.FIXED_SIZE } })]);
+  it('answers a release its event\'s slots on the Season slots it is handed, with each salary cap and lock, asking for no Season slot and no layout', async () => {
+    const { reader, findSetChoiceSlots, findLayoutsByIds } = setup([setSlot('slot-1', 'season-1'), setSlot('slot-2', 'season-2', { salaryCap: SALARY_CAP, tierSettings: { platformTierProfileId: 'profile', tierSize: 4, spread: TierSpread.FIXED_SIZE } })]);
 
     const slots = await reader.findReleaseTierSlots('event-1', [shownSeasonSlot('season-1'), shownSeasonSlot('season-2')]);
 
-    expect(slots.map((slot) => [slot.id, slot.isTierSetSlot, slot.pricing, slot.locksAt])).toEqual([['slot-1', false, null, LOCK], ['slot-2', true, PRICING, LOCK]]);
+    expect(slots.map((slot) => [slot.id, slot.isTierSetSlot, slot.salaryCap, slot.locksAt])).toEqual([['slot-1', false, null, LOCK], ['slot-2', true, SALARY_CAP, LOCK]]);
     expect([findSetChoiceSlots.mock.calls, findLayoutsByIds.mock.calls]).toEqual([[], []]);
   });
 
@@ -111,11 +111,11 @@ describe('EventSetSlotReader', () => {
   });
 
   it('names the one slot of an event as a contest\'s team set, asking neither its Season slot nor its templates, and leaves out an event with none', async () => {
-    const { reader, findSetSlots, findSetChoiceSlots, findListings } = setup([setSlot('slot-1', 'season-1', { pricing: PRICING })]);
+    const { reader, findSetSlots, findSetChoiceSlots, findListings } = setup([setSlot('slot-1', 'season-1', { salaryCap: SALARY_CAP })]);
 
     const chosen = await reader.findContestSetSlots(['event-1', 'slotless'], { coveredSlotDefinitionIds: ['definition-1'], setKind: TierSetKind.FIELD });
 
-    expect([...chosen]).toEqual([['event-1', { id: 'slot-1', sportEventId: 'event-1', seasonSlotId: 'season-1', pricing: PRICING }]]);
+    expect([...chosen]).toEqual([['event-1', { id: 'slot-1', sportEventId: 'event-1', seasonSlotId: 'season-1', salaryCap: SALARY_CAP }]]);
     expect(findSetSlots).toHaveBeenCalledTimes(1);
     expect([findSetChoiceSlots.mock.calls.flat(2), findListings.mock.calls.flat(2)]).toEqual([[], []]);
   });

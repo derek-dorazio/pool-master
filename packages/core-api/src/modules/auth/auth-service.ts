@@ -19,13 +19,12 @@ import { sign, type JwtPayload } from 'jsonwebtoken';
 import { randomUUID } from 'node:crypto';
 import type { FastifyBaseLogger } from 'fastify';
 import type { RefreshTokenRepository, UserCredentials, UserCredentialsRepository, UserRepository } from '@poolmaster/shared/db';
-import { AuthProvider, isKnownLocale, isKnownTimeZone, isSuspendedAccount, type UserStatus, type User } from '@poolmaster/shared/domain';
+import { AuthProvider, isKnownLocale, isKnownTimeZone, isSuspendedAccount, type UserStatus, type User, CodedError } from '@poolmaster/shared/domain';
 import { FIRST_ROOT_ADMIN_ENV, type Credential, type FirstRootAdmin } from '../../core/config';
 import { keepWhateverTheOutcome } from '../../core/unit-of-work';
 import { hashPassword, isPasswordOf } from './password-hash';
 import { hashRefreshToken } from './refresh-token-hash';
 import { takenKeyOf, UniqueKey } from '../../core/unique-key-taken';
-import type { ApiErrorCode } from '@poolmaster/contract';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -62,21 +61,6 @@ export interface SessionLifetimes {
 const FIRST_ROOT_ADMIN_NAME = { firstName: 'Root', lastName: 'Admin' } as const;
 
 // ---------------------------------------------------------------------------
-// Errors
-// ---------------------------------------------------------------------------
-
-export class AuthError extends Error {
-  constructor(
-    message: string,
-    public readonly code: ApiErrorCode,
-    public readonly statusCode: number = 401,
-  ) {
-    super(message);
-    this.name = 'AuthError';
-  }
-}
-
-// ---------------------------------------------------------------------------
 // Service
 // ---------------------------------------------------------------------------
 
@@ -111,10 +95,10 @@ export class AuthService {
     const normalizedUsername = normalizeUsername(username);
     const normalizedEmail = normalizeEmail(email);
     if (preferences.timezone !== undefined && !isKnownTimeZone(preferences.timezone)) {
-      throw new AuthError(`Unknown time zone: ${preferences.timezone}.`, 'TIME_ZONE_UNKNOWN', 400);
+      throw new CodedError('TIME_ZONE_UNKNOWN', `Unknown time zone: ${preferences.timezone}.`);
     }
     if (preferences.locale !== undefined && !isKnownLocale(preferences.locale)) {
-      throw new AuthError(`Unknown locale: ${preferences.locale}.`, 'LOCALE_UNKNOWN', 400);
+      throw new CodedError('LOCALE_UNKNOWN', `Unknown locale: ${preferences.locale}.`);
     }
     this.logger?.debug({
       action: 'authService.register.start',
@@ -228,7 +212,7 @@ export class AuthService {
           identifierType,
         },
       }, 'Rejected login for missing or passwordless user');
-      throw new AuthError('Invalid username, email, or password', 'INVALID_CREDENTIALS');
+      throw new CodedError('INVALID_CREDENTIALS', 'Invalid username, email, or password');
     }
     // An inactive account signs in, because reactivating or deleting it needs a session
     // (DOMAIN-OPERATIONS A9). A suspended one is refused, but only after the password check
@@ -242,7 +226,7 @@ export class AuthService {
           identifierType,
         },
       }, 'Rejected login for invalid password');
-      throw new AuthError('Invalid username, email, or password', 'INVALID_CREDENTIALS');
+      throw new CodedError('INVALID_CREDENTIALS', 'Invalid username, email, or password');
     }
 
     const tokens = await this.startSession(user);
@@ -283,14 +267,14 @@ export class AuthService {
           data: { userId, sessionId, revokedCount },
         }, 'Ended a session because a rotated refresh token was used again');
       });
-      throw new AuthError('Invalid or expired refresh token', 'INVALID_REFRESH_TOKEN');
+      throw new CodedError('INVALID_REFRESH_TOKEN', 'Invalid or expired refresh token');
     }
 
     if (!stored || stored.revokedAt || stored.expiresAt < now) {
       this.logger?.warn({
         action: 'authService.refresh.invalidToken',
       }, 'Rejected refresh for invalid or expired token');
-      throw new AuthError('Invalid or expired refresh token', 'INVALID_REFRESH_TOKEN');
+      throw new CodedError('INVALID_REFRESH_TOKEN', 'Invalid or expired refresh token');
     }
     // An inactive account keeps its session, for the same reason it may sign in (A9). A suspended
     // one does not (#2415): suspending revokes its sessions, and this refuses any it missed.
@@ -301,7 +285,7 @@ export class AuthService {
         action: 'authService.refresh.accountGone',
         data: { userId: stored.userId },
       }, 'Rejected refresh for a deleted account');
-      throw new AuthError('Invalid or expired refresh token', 'INVALID_REFRESH_TOKEN');
+      throw new CodedError('INVALID_REFRESH_TOKEN', 'Invalid or expired refresh token');
     }
     this.refuseSuspended(user, 'authService.refresh.suspended');
 
@@ -319,7 +303,7 @@ export class AuthService {
           sessionId: stored.sessionId,
         },
       }, 'Rejected refresh for a token another refresh already rotated');
-      throw new AuthError('Invalid or expired refresh token', 'INVALID_REFRESH_TOKEN');
+      throw new CodedError('INVALID_REFRESH_TOKEN', 'Invalid or expired refresh token');
     }
     const tokens = await this.issueTokens(
       user.id,
@@ -369,7 +353,7 @@ export class AuthService {
         action: 'authService.issueSession.notFound',
         data: { userId },
       }, 'Cannot issue session for missing user');
-      throw new AuthError('User not found', 'USER_NOT_FOUND', 404);
+      throw new CodedError('USER_NOT_FOUND', 'User not found');
     }
     // Its one caller has just made the account active again. An inactive account may sign in
     // anyway (access rule A9), and `startSession` refuses a suspended one.
@@ -410,7 +394,7 @@ export class AuthService {
   private refuseSuspended(user: { id: string; status: UserStatus }, action: string): void {
     if (!isSuspendedAccount(user)) return;
     this.logger?.warn({ action, data: { userId: user.id } }, 'Refused a session for a suspended account');
-    throw new AuthError('This account is suspended.', 'ACCOUNT_SUSPENDED', 403);
+    throw new CodedError('ACCOUNT_SUSPENDED', 'This account is suspended.');
   }
 
   private async issueTokens(
@@ -506,13 +490,13 @@ export class AuthService {
 }
 
 /** The refusal of a sign-up whose email address an account already holds. */
-function emailTakenError(): AuthError {
-  return new AuthError('Email is already in use', 'ACCOUNT_EMAIL_TAKEN', 409);
+function emailTakenError(): CodedError {
+  return new CodedError('ACCOUNT_EMAIL_TAKEN', 'Email is already in use');
 }
 
 /** The refusal of a sign-up whose username an account already holds. */
-function usernameTakenError(): AuthError {
-  return new AuthError('Username is already in use', 'ACCOUNT_USERNAME_TAKEN', 409);
+function usernameTakenError(): CodedError {
+  return new CodedError('ACCOUNT_USERNAME_TAKEN', 'Username is already in use');
 }
 
 // ---------------------------------------------------------------------------

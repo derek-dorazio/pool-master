@@ -37,7 +37,6 @@ import {
   matchIsNeutralSite,
   isRoundlessPostseason,
   matchParticipantIds,
-  playsKnockoutRounds,
   samePlace,
   type ProviderDateSpan,
   type ProviderCode,
@@ -704,7 +703,7 @@ export class ProviderGameSlateService {
       const round = stored.filter((match) => match.roundNumber === roundNumber);
       let matchNumber = Math.max(...round.map((match) => match.matchNumber));
       // A knockout round names a team once (#2241); a round of games names it as often as it plays (#3265).
-      const ofGames = rounds.some((each) => each.roundNumber === roundNumber && !playsKnockoutRounds(each.slot.slotKind));
+      const ofGames = rounds.some((each) => each.roundNumber === roundNumber && !each.slot.kindDefinition.playsKnockoutRounds);
       const playing = new Set(ofGames ? [] : round.flatMap(matchParticipantIds));
       return slate
         .filter((match) => match.roundNumber === roundNumber && matchOf(match) === undefined && !ambiguous.has(match)

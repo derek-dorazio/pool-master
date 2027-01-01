@@ -23,7 +23,6 @@ import {
 } from '../helpers';
 import { expectDefined } from '../../support/expect-defined';
 import { deliverQueuedEmail, emailServiceOver, TEST_UNSUBSCRIBE, TEST_PLAN_ENTITLEMENTS } from '../../support/email-service';
-import { PASSWORD_RESET_LINK_MINUTES } from '@poolmaster/shared/dto';
 import { PasswordResetLinkOutcome, type User } from '@poolmaster/shared/domain';
 import {
   PasswordResetService,
@@ -38,6 +37,7 @@ import {
   type MailDeliveryResult,
 } from '../../../packages/core-api/src/modules/email';
 import { hashRefreshToken } from '../../../packages/core-api/src/modules/auth/refresh-token-hash';
+import { emailTemplateDefinitions, emailTemplateOf } from '../../support/email-template-definitions';
 import { TEST_EMAIL_TUNING, TEST_PASSWORD_RESET_TUNING } from '../../support/system-config';
 
 const APP_BASE_URL = 'https://app.example.test';
@@ -103,14 +103,14 @@ function buildService(options: { now?: () => Date } = {}) {
   const adapters = integrationAdapters();
   const messages = integrationOwners().email.emailMessages;
   const readConfig = () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' });
-  const sender = new EmailSender({ now: () => new Date(), messages, transport: mail, readConfig, tuning: TEST_EMAIL_TUNING.sender });
-  const service = new DeliveringPasswordResetService({
+  const sender = new EmailSender({ emailTemplateDefinitions, now: () => new Date(), messages, transport: mail, readConfig, tuning: TEST_EMAIL_TUNING.sender });
+  const service = new DeliveringPasswordResetService({ emailTemplateDefinitions,
     ...TEST_PASSWORD_RESET_TUNING,
     users: adapters.users,
     userCredentials: adapters.userCredentials,
     passwordResetTokens: adapters.passwordResetTokens,
     refreshTokens: adapters.refreshTokens,
-    email: new EmailService({ now: () => new Date(),
+    email: new EmailService({ emailTemplateDefinitions, now: () => new Date(),
       messages,
       suppressions: integrationOwners().email.emailSuppressions,
       optOuts: integrationOwners().email.emailOptOuts,
@@ -155,7 +155,7 @@ describe('password reset request (#847)', () => {
     const row = expectDefined(rows[0]);
     expect(row.tokenHash).toBe(hashResetToken(token));
     expect(row.tokenHash).not.toContain(token);
-    expect(row.expiresAt.getTime()).toBe(issuedAt.getTime() + PASSWORD_RESET_LINK_MINUTES * MINUTE_MS);
+    expect(row.expiresAt.getTime()).toBe(issuedAt.getTime() + emailTemplateOf('PASSWORD_RESET').linkMinutes * MINUTE_MS);
   });
 
   it('keeps no copy of the reset link in the outbox once the email is sent', async () => {
@@ -216,7 +216,7 @@ describe('password reset request (#847)', () => {
 
     const [first, second] = mail.to(user.email).map(tokenFrom);
     await expect(service.confirmReset(expectDefined(first), 'NewPass-1234'))
-      .rejects.toMatchObject({ code: 'PASSWORD_RESET_LINK_INVALID', statusCode: 400 });
+      .rejects.toMatchObject({ code: 'PASSWORD_RESET_LINK_INVALID' });
     await expect(service.confirmReset(expectDefined(second), 'NewPass-1234')).resolves.toBeUndefined();
   });
 
@@ -290,7 +290,7 @@ describe('password reset confirm (#847)', () => {
     await service.confirmReset(token, 'NewPass-1234');
 
     await expect(service.confirmReset(token, 'Other-Pass-99'))
-      .rejects.toMatchObject({ code: 'PASSWORD_RESET_LINK_INVALID', statusCode: 400 });
+      .rejects.toMatchObject({ code: 'PASSWORD_RESET_LINK_INVALID' });
   });
 
   it('lets exactly one of two simultaneous clicks on the same link set a password', async () => {
@@ -317,7 +317,7 @@ describe('password reset confirm (#847)', () => {
     await service.requestReset(user.email);
     const token = tokenFrom(expectDefined(mail.to(user.email)[0]));
 
-    now = new Date(now.getTime() + PASSWORD_RESET_LINK_MINUTES * MINUTE_MS);
+    now = new Date(now.getTime() + emailTemplateOf('PASSWORD_RESET').linkMinutes * MINUTE_MS);
 
     await expect(service.confirmReset(token, 'NewPass-1234'))
       .rejects.toMatchObject({ code: 'PASSWORD_RESET_LINK_INVALID' });
@@ -327,7 +327,7 @@ describe('password reset confirm (#847)', () => {
     const { service } = buildService();
 
     await expect(service.confirmReset('not-a-real-token', 'NewPass-1234'))
-      .rejects.toMatchObject({ code: 'PASSWORD_RESET_LINK_INVALID', statusCode: 400 });
+      .rejects.toMatchObject({ code: 'PASSWORD_RESET_LINK_INVALID' });
   });
 });
 

@@ -50,7 +50,7 @@ import { ADMIN_OVERRIDE_FACT_POLICIES, type AdminOverridePolicy, type AdminOverr
 import { isReplacedFill, type AdminOverrideOffers, type OverrideOfferInput } from './admin-override-offers';
 import type { AdminOverridePlaces, PlacedAdminOverride } from './admin-override-places';
 import { eachFactRead } from './each-fact-read';
-import { ChampionshipYearClosedError } from '../championship/year-open';
+import { yearClosedRefusal } from '../championship/year-open';
 import { lockScopeOfFacts } from './scope-locks';
 import { valueRemovalWrites } from './admin-entry';
 
@@ -666,7 +666,7 @@ export class AdminOverrideActions {
     // A closed year offers none of the row's changes, so it is the reason, not a row changed since the read.
     const definition = this.deps.actionDefinitions.definitionOf<AdminOverrideAction>(action);
     if (definition.changesOverrideValue && views.some((view) => view.yearClosed)) {
-      throw new ChampionshipYearClosedError(`${row.subject} ${row.subjectId}`);
+      throw yearClosedRefusal(`${row.subject} ${row.subjectId}`);
     }
     const named = new Set(adminOverrideIds);
     const offering = views.filter((view) => view.consequences.some((each) => each.action === action));
@@ -868,7 +868,7 @@ function offeredIn<Action extends AdminOverrideAction>(view: AdminOverrideView, 
   const { override, value, consequences, yearClosed } = view;
   const consequence = consequences.find((each): each is Extract<AdminOverrideConsequence, { action: Action }> => each.action === action);
   if (consequence === undefined && yearClosed && definition.changesOverrideValue) {
-    throw new ChampionshipYearClosedError(`admin override ${override.id}`);
+    throw yearClosedRefusal(`admin override ${override.id}`);
   }
   if (consequence === undefined) throw notOffered(override, action);
   return { override, value, consequence };

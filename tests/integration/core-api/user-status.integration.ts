@@ -138,7 +138,7 @@ describe('a member\'s own move that read the account before a root admin suspend
     const service = serviceReadingBefore(member.user.id, () => setStatus(admin.headers, member.user.id, 'SUSPENDED'));
 
     await expect(asWriteRoute(() => service.enableUser({ userId: member.user.id, isRootAdmin: false }, member.user.id)))
-      .rejects.toMatchObject({ code: 'ACCOUNT_STATUS_CHANGED', statusCode: 409 });
+      .rejects.toMatchObject({ code: 'ACCOUNT_STATUS_CHANGED' });
 
     expect((await getPrisma().user.findUniqueOrThrow({ where: { id: member.user.id } })).status).toBe('SUSPENDED');
   });
@@ -149,7 +149,7 @@ describe('a member\'s own move that read the account before a root admin suspend
     const service = serviceReadingBefore(member.user.id, () => setStatus(admin.headers, member.user.id, 'SUSPENDED'));
 
     await expect(asWriteRoute(() => service.disableUser({ userId: member.user.id, isRootAdmin: false }, member.user.id)))
-      .rejects.toMatchObject({ code: 'ACCOUNT_STATUS_CHANGED', statusCode: 409 });
+      .rejects.toMatchObject({ code: 'ACCOUNT_STATUS_CHANGED' });
 
     expect((await getPrisma().user.findUniqueOrThrow({ where: { id: member.user.id } })).status).toBe('SUSPENDED');
   });
@@ -163,7 +163,7 @@ describe('an account delete that read the account before it came back to Active'
     const service = serviceReadingBefore(member.user.id, () => setStatus(admin.headers, member.user.id, 'ACTIVE'));
 
     await expect(asWriteRoute(() => service.deleteUser({ userId: member.user.id, isRootAdmin: false }, member.user.id, member.user.email)))
-      .rejects.toMatchObject({ code: 'ACCOUNT_STATUS_CHANGED', statusCode: 409 });
+      .rejects.toMatchObject({ code: 'ACCOUNT_STATUS_CHANGED' });
 
     await expect(getPrisma().user.findUnique({ where: { id: member.user.id }, select: { status: true } })).resolves.toEqual({ status: 'ACTIVE' });
   });

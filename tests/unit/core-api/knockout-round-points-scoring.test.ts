@@ -25,7 +25,7 @@ import type { FieldScoringEvent } from '../../../packages/core-api/src/modules/s
 import type { SportEventParticipantView } from '@poolmaster/shared/db';
 import { InMemorySportEvents } from '../../support/in-memory-sport-events';
 import { bracketRoundSlots, roundSlot, weekRoundSlot } from '../../support/round-slots';
-import { slotKindDefinitions } from '../../support/slot-kind-definitions';
+import { ofKind, slotKindDefinitions } from '../../support/slot-kind-definitions';
 
 // Knockout round points (#699): what each team scores from the bracket's results under a
 // contest's points per win, round multiplier and upset bonus per seed, and when a team is left unscored.
@@ -821,7 +821,7 @@ describe('knockout round points — a seated knockout whose field holds teams wi
   });
 
   it('says no team without a row is out of a seated event whose rows hold no knockout game yet, however their week games are drawn', () => {
-    const weekGamesOnly = withMatches(knockoutField(true), (matches) => matches.map((match) => ({ ...match, slot: { ...match.slot, slotKind: SlotKind.WEEK } })));
+    const weekGamesOnly = withMatches(knockoutField(true), (matches) => matches.map((match) => ({ ...match, slot: { ...match.slot, ...ofKind(SlotKind.WEEK) } })));
 
     expect(standingWithNoRow(weekGamesOnly, { status: SportEventStatus.SCHEDULED })).toBe('IN');
     expect(standingWithNoRow(withMatches(knockoutField(true), () => []), { status: SportEventStatus.SCHEDULED })).toBe('IN');

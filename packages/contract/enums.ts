@@ -3929,19 +3929,17 @@ export const EmailAudienceOrder = explicitOrder<EmailAudience>({
   [EmailAudience.ROOT_ADMINS]: 4,
 });
 
-/**
- * The emails EMAIL_CONFIG has a switch for. Account emails (the password reset and the
- * password-changed and email-changed notices) have none: switching one off would silently break
- * password recovery or hide a takeover. Nor does the test email: it tests the setup as it stands. They all still
- * obey the overall switch.
- */
-export type SwitchableEmailTemplateKey = Exclude<
-  EmailTemplateKey,
-  | typeof EmailTemplateKey.PASSWORD_RESET
-  | typeof EmailTemplateKey.PASSWORD_CHANGED
-  | typeof EmailTemplateKey.EMAIL_CHANGED
-  | typeof EmailTemplateKey.EMAIL_TEST
->;
+/** Whom a system email is about: one league, whose address it comes from, or the app itself. */
+export const EmailTemplateScope = {
+  LEAGUE: 'LEAGUE',
+  PLATFORM: 'PLATFORM',
+} as const;
+export type EmailTemplateScope = (typeof EmailTemplateScope)[keyof typeof EmailTemplateScope];
+/** A league's emails first, then the app's own. */
+export const EmailTemplateScopeOrder = explicitOrder<EmailTemplateScope>({
+  [EmailTemplateScope.LEAGUE]: 0,
+  [EmailTemplateScope.PLATFORM]: 1,
+});
 
 /** Where one email in the outbox stands. */
 export const EmailMessageStatus = {
@@ -4843,6 +4841,24 @@ export type TierSpread = (typeof TierSpread)[keyof typeof TierSpread];
 export const TierSpreadOrder = explicitOrder<TierSpread>({
   [TierSpread.FIXED_SIZE]: 0,
   [TierSpread.EVEN]: 1,
+});
+
+/**
+ * How an event's field is priced for budget contests (#4427): the pricing profiles, each sport
+ * league naming one. What a profile is (its budget, what it orders a field by, its curve) is its
+ * `PricingProfileDefinition`, fixed in code; here is only its code.
+ */
+export const PricingProfile = {
+  /** Ordered by odds first. The default, for a field with no seeds. */
+  STANDARD: 'STANDARD',
+  /** Ordered by seed first, for a seeded playoff field. */
+  STANDARD_BY_SEED: 'STANDARD_BY_SEED',
+} as const;
+export type PricingProfile = (typeof PricingProfile)[keyof typeof PricingProfile];
+/** The default first, as a league's settings offer them. */
+export const PricingProfileOrder = explicitOrder<PricingProfile>({
+  [PricingProfile.STANDARD]: 0,
+  [PricingProfile.STANDARD_BY_SEED]: 1,
 });
 
 /** What a tier profile's last tier takes (#1844). */

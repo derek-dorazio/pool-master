@@ -1,11 +1,12 @@
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type { ListCupsQuery } from '@poolmaster/shared/dto';
-import { sendError } from '../../core/error-handler';
 import { toCupDto, toCupProjectionDto, toCupSquadPointsDto } from '../../mappers/cups.mapper';
-import { CupNotFoundError } from './cup-views';
-import { CupCrownedError, CupSquadNotFoundError, type CupService } from './service';
+import type { CupService } from './service';
 
-/** The cup route handlers; each calls `CupService`. */
+/**
+ * The cup route handlers; each calls `CupService`. A refusal it throws (`CodedError`) is not
+ * caught here: the app's error handler answers it.
+ */
 export function createCupHandlers(service: CupService) {
   return { listCups, getCupSquadPoints, getCupProjection };
 
@@ -19,35 +20,15 @@ export function createCupHandlers(service: CupService) {
 
   async function getCupSquadPoints(
     request: FastifyRequest<{ Params: { id: string; cupId: string; squadId: string } }>,
-    reply: FastifyReply,
   ) {
-    try {
-      const points = await service.getSquadPoints(request.params.id, request.params.cupId, request.params.squadId);
-      return { squadPoints: toCupSquadPointsDto(points) };
-    } catch (error) {
-      return sendCupError(reply, error);
-    }
+    const points = await service.getSquadPoints(request.params.id, request.params.cupId, request.params.squadId);
+    return { squadPoints: toCupSquadPointsDto(points) };
   }
 
   async function getCupProjection(
     request: FastifyRequest<{ Params: { id: string; cupId: string } }>,
-    reply: FastifyReply,
   ) {
-    try {
-      const projection = await service.getProjection(request.params.id, request.params.cupId);
-      return { projection: toCupProjectionDto(projection) };
-    } catch (error) {
-      return sendCupError(reply, error);
-    }
+    const projection = await service.getProjection(request.params.id, request.params.cupId);
+    return { projection: toCupProjectionDto(projection) };
   }
-}
-
-async function sendCupError(reply: FastifyReply, error: unknown): Promise<void> {
-  if (error instanceof CupNotFoundError || error instanceof CupSquadNotFoundError) {
-    return sendError(reply, 404, error.code, error.message);
-  }
-  if (error instanceof CupCrownedError) {
-    return sendError(reply, 409, error.code, error.message);
-  }
-  throw error;
 }

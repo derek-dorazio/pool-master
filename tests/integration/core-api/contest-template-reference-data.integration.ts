@@ -36,6 +36,7 @@ import {
   teardownIntegrationTests,
 } from '../helpers';
 import { contestTypeDefinitions, typeDefinitionOf } from '../../support/contest-type-definitions';
+import { pricingProfileDefinitions } from '../../support/budget-pricing';
 
 /** The contest types a roster contest is picked by, read from the one rule that says so. */
 const ROSTER_CONTEST_TYPES = contestTypeDefinitions.allDefinitions().filter(isRosterContestType).map((definition) => definition.code);
@@ -52,6 +53,7 @@ import { roundSlot } from '../../support/round-slots';
 import { legacyMatch, MatchSide } from '../../support/match-sides';
 import { newTemplateScoringConfigurationId } from '../../support/scoring-configuration';
 import { copiedTemplateRulesConfigurationId, newTemplateRulesConfigurationId, testRules, type TemplateRules } from '../../support/rules-configuration';
+import { kindDefinitionOf } from '../../support/slot-kind-definitions';
 
 /** A seeded league's knockout slot definitions, in play order: each one's name (null for its kind's word), kind and pairing (#2006). */
 /** A league's postseason knockout rounds: its conference tournaments (a POSTSEASON_CONFERENCE phase) are read elsewhere. */
@@ -1226,14 +1228,14 @@ describe('Every seeded contest template, whatever its sport', () => {
       select: {
         name: true,
         platformTierProfile: { select: { code: true, sources: { orderBy: { orderIndex: 'asc' }, take: 1, select: { basis: true } } } },
-        platformPricingProfile: { select: { code: true, sources: { orderBy: { orderIndex: 'asc' }, take: 1, select: { basis: true } } } },
+        pricingProfile: true,
       },
     });
 
-    const disagreeing = leagues.flatMap(({ name, platformTierProfile: tiers, platformPricingProfile: prices }) => {
+    const disagreeing = leagues.flatMap(({ name, platformTierProfile: tiers, pricingProfile }) => {
       const tierFirst = tiers.sources.at(0)?.basis;
-      const priceFirst = prices.sources.at(0)?.basis;
-      return tierFirst !== undefined && tierFirst === priceFirst ? [] : [`${name}: ${tiers.code} starts with ${tierFirst ?? 'nothing'}, ${prices.code} with ${priceFirst ?? 'nothing'}`];
+      const priceFirst = pricingProfileDefinitions.definitionOf(pricingProfile).sources.at(0);
+      return tierFirst !== undefined && tierFirst === priceFirst ? [] : [`${name}: ${tiers.code} starts with ${tierFirst ?? 'nothing'}, ${pricingProfile} with ${priceFirst ?? 'nothing'}`];
     });
 
     expect(leagues.length).toBeGreaterThan(30);
@@ -1479,7 +1481,7 @@ describe('Seeded template coverage (#2010)', () => {
     const leagues = new Map((await getPrisma().sportLeague.findMany({ select: { id: true, isActive: true } })).map((league) => [league.id, league.isActive]));
     const all = await everyTemplate();
     const problems = all.flatMap((template) => {
-      const problem = templateCoverageProblem(template, template.slots);
+      const problem = templateCoverageProblem(template, template.slots.map((slot) => ({ ...slot, kindDefinition: kindDefinitionOf(slot.slotKind) })));
       return problem === null ? [] : [`${template.templateKey}: ${problem}`];
     });
 
@@ -1691,11 +1693,11 @@ describe('Seeded knockout templates follow the template review (#2164)', () => {
   it('points each playoff at its agreed tier and pricing profiles: seed ranges where seeded, equal groups by odds where not', async () => {
     const leagues = await getPrisma().sportLeague.findMany({
       where: { urlSegment: { in: ['nfl', 'ncaamf', 'nba', 'nhl', 'mlb', 'mls', 'ncaamb', 'ncaawb', 'ncaamh', 'world-cup', 'womens-world-cup', 'euro', 'copa-america', 'ucl'] } },
-      select: { urlSegment: true, platformTierProfile: { select: { code: true } }, platformPricingProfile: { select: { code: true } } },
+      select: { urlSegment: true, platformTierProfile: { select: { code: true } }, pricingProfile: true },
       orderBy: { urlSegment: 'asc' },
     });
 
-    expect(leagues.map((league) => [league.urlSegment, league.platformTierProfile.code, league.platformPricingProfile.code])).toEqual([
+    expect(leagues.map((league) => [league.urlSegment, league.platformTierProfile.code, league.pricingProfile])).toEqual([
       ['copa-america', 'TIERS_4_OF_4_BY_ODDS', 'STANDARD'],
       ['euro', 'TIERS_4_OF_4_BY_ODDS', 'STANDARD'],
       ['mlb', 'SEEDS_2_4_REST', 'STANDARD_BY_SEED'],

@@ -3,7 +3,7 @@ import { tieredChoices } from '@/test/rules-bounds';
 import type {
   SportEventOverviewDto,
   SportLeagueParticipantDto,
-  PlatformPricingProfileDto,
+  PricingProfileDefinitionDto,
   EventReleaseConsequenceDto,
   ReleaseCheckDto,
   SettingsGroup,
@@ -24,8 +24,6 @@ import { QueryClient } from '@tanstack/react-query';
 import { EventNameSetBy, SlotKind, TierSetKind } from '@poolmaster/contract';
 import { roundSlot } from '@/features/contests/test/round-slots';
 
-/** The Standard pricing profile's id, which `sportLeagueFixture` names. */
-export const STANDARD_PLATFORM_PRICING_PROFILE_ID = '00000000-0000-4000-8000-0000000000b2';
 
 /**
  * #236 — fixtures for the golf admin tests, typed by the generated DTOs the screens read.
@@ -45,13 +43,11 @@ type TierSetDto = SportEventDto['tierSets'][number];
 
 /** One slot's tier set as the event read lists it (#2044): the tier-set slot of the fixture's slot by default. */
 export function tierSetFixture(overrides: Partial<TierSetDto> = {}): TierSetDto {
-  return { seasonSlotId: 'slot-1', setKind: TierSetKind.FIELD, isTierSetSlot: true, tiersLocked: false, tierCount: 6, pricing: null, tierLayout: null, tieredRosterChoices: null, ...overrides };
+  return { seasonSlotId: 'slot-1', setKind: TierSetKind.FIELD, isTierSetSlot: true, tiersLocked: false, tierCount: 6, salaryCap: null, tierLayout: null, tieredRosterChoices: null, ...overrides };
 }
 
 export function sportEventFixture(overrides: Partial<SportEventDto> = {}): SportEventDto {
-  const pricing: SportEventDto['pricing'] = overrides.pricing === undefined
-    ? { platformPricingProfileId: STANDARD_PLATFORM_PRICING_PROFILE_ID, salaryCap: 50000, unit: 100, topSharePercent: 24, floorSharePercent: 12, steepness: 4 }
-    : overrides.pricing;
+  const salaryCap = overrides.salaryCap === undefined ? 50000 : overrides.salaryCap;
   return {
     id: 'event-1',
     providerMappings: [],
@@ -67,7 +63,7 @@ export function sportEventFixture(overrides: Partial<SportEventDto> = {}): Sport
     endDate: '2026-05-10T22:00:00.000Z',
     roundCount: 4,
     participantCount: 0,
-    pricing,
+    salaryCap,
     tierLayout: null,
     readinessStatus: 'NOT_RELEASED',
     contestEligible: false,
@@ -78,7 +74,7 @@ export function sportEventFixture(overrides: Partial<SportEventDto> = {}): Sport
     ],
     tiersLocked: false,
     // The event's one slot holds its tier set, locked with the event's own tiers.
-    tierSets: [tierSetFixture({ tiersLocked: overrides.tiersLocked ?? false, tierCount: overrides.tierCount ?? 6, pricing })],
+    tierSets: [tierSetFixture({ tiersLocked: overrides.tiersLocked ?? false, tierCount: overrides.tierCount ?? 6, salaryCap })],
     sportLeagueSeasonId: 'season-2026',
     slotDefinitionIds: [],
     championshipYear: 2026,
@@ -310,12 +306,12 @@ export const GOLF_SPORT_FIXTURE: SportDto = {
   updatedAt: '2026-01-01T00:00:00.000Z',
 };
 
-/** The platform's two pricing profiles as the migration made them (#1844), by name. */
-export function platformPricingProfilesFixture(): PlatformPricingProfileDto[] {
-  const stamps = { sportLeagueCount: 1, createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z' };
+/** The two pricing profiles (#4427), the default first, as `listPricingProfiles` answers them. */
+export function pricingProfilesFixture(): PricingProfileDefinitionDto[] {
+  const curve = { budget: 50000, unit: 100, topSharePercent: 24, floorSharePercent: 12, steepness: 4 };
   return [
-    { id: '00000000-0000-4000-8000-0000000000b1', code: 'SMALL', name: 'Small', description: 'Budget prices under a $5,000 cap, in steps of $10.', sources: ['ODDS', 'SEED', 'RANKING'], salaryCap: 5000, unit: 10, topSharePercent: 24, floorSharePercent: 12, steepness: 4, ...stamps, sportLeagueCount: 0 },
-    { id: STANDARD_PLATFORM_PRICING_PROFILE_ID, code: 'STANDARD', name: 'Standard', description: 'Budget prices under a $50,000 cap, in steps of $100.', sources: ['ODDS', 'SEED', 'RANKING'], salaryCap: 50000, unit: 100, topSharePercent: 24, floorSharePercent: 12, steepness: 4, ...stamps },
+    { code: 'STANDARD', description: 'The default, ordered by odds first.', sources: ['ODDS', 'SEED', 'RANKING'], ...curve },
+    { code: 'STANDARD_BY_SEED', description: 'Ordered by seed first.', sources: ['SEED', 'ODDS', 'RANKING'], ...curve },
   ];
 }
 
@@ -397,7 +393,7 @@ export function sportLeagueFixture(overrides: Partial<SportLeagueDto> = {}): Spo
     autoReleaseDaysBeforeStart: 7,
     autoReleaseDaysRange: { min: 1, max: 30 },
     platformTierProfileId: '00000000-0000-4000-8000-0000000000a1',
-    platformPricingProfileId: STANDARD_PLATFORM_PRICING_PROFILE_ID,
+    pricingProfile: 'STANDARD',
     platformLockProfileId: 'lock-profile-standard',
     platformScoringProfileId: null,
     platformRatingProfileId: null,

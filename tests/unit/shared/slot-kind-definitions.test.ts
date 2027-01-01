@@ -1,12 +1,12 @@
 /**
- * The slot kind definitions (#4424): which kinds a bracket chains and which play the third-place
- * rule, read through the reader the app builds.
+ * The slot kind definitions (#4424): which kinds a bracket chains, which play the third-place
+ * rule, which play knockout rounds and which take a weekly poll, read through the reader the app builds.
  */
 import { describe, expect, it } from '@jest/globals';
 import { SlotKind, SlotKindOrder } from '@poolmaster/shared/domain';
 import { slotKindDefinitions } from '../../support/slot-kind-definitions';
 
-const kindsWith = (fact: 'isChainRound' | 'playedByLosers' | 'sendsLosersOn') =>
+const kindsWith = (fact: 'isChainRound' | 'playedByLosers' | 'sendsLosersOn' | 'playsKnockoutRounds' | 'playsBeforeKnockoutRounds' | 'takesPoll' | 'isWholeEvent') =>
   slotKindDefinitions.allDefinitions().filter((definition) => definition[fact]).map((definition) => definition.code);
 
 describe('slot kind definitions', () => {
@@ -23,5 +23,22 @@ describe('slot kind definitions', () => {
   it('sends the semifinals\' losers, and only theirs, to the third-place match', () => {
     expect(kindsWith('sendsLosersOn')).toEqual([SlotKind.SEMIFINAL]);
     expect(kindsWith('playedByLosers')).toEqual([SlotKind.THIRD_PLACE]);
+  });
+
+  it('plays knockout rounds in every kind but a week (a group matchday) and the third-place play-off, a tennis Slam\'s TOURNAMENT slot included', () => {
+    const without = slotKindDefinitions.allDefinitions().filter((definition) => !definition.playsKnockoutRounds).map((definition) => definition.code);
+    expect(without.sort()).toEqual([SlotKind.THIRD_PLACE, SlotKind.WEEK]);
+  });
+
+  it('counts only a week as played before the knockout rounds, so a win in the third-place play-off scores as neither', () => {
+    expect(kindsWith('playsBeforeKnockoutRounds')).toEqual([SlotKind.WEEK]);
+  });
+
+  it('takes a weekly poll for a week alone, so no bowl or playoff round waits on one', () => {
+    expect(kindsWith('takesPoll')).toEqual([SlotKind.WEEK]);
+  });
+
+  it('makes only a whole tournament an event of its own, so a template never lists one beside another slot of the same event', () => {
+    expect(kindsWith('isWholeEvent')).toEqual([SlotKind.TOURNAMENT]);
   });
 });

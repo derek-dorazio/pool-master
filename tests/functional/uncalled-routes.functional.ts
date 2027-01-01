@@ -1,4 +1,4 @@
-import { autoAssignEventSlotPrices, autoAssignEventSlotTiers, getEvent, getProviderSyncRun, previewEventSlotPrices, previewGamePicks, previewRosterPicks, refreshEventParticipants, releaseEvent, replaceEventSlotTiers, updateEvent, type Client } from '@poolmaster/contract/sdk';
+import { autoAssignEventSlotPrices, autoAssignEventSlotTiers, getEvent, getProviderSyncRun, previewGamePicks, previewRosterPicks, refreshEventParticipants, releaseEvent, replaceEventSlotTiers, updateEvent, type Client } from '@poolmaster/contract/sdk';
 import { ContestType, Sport } from '@poolmaster/shared/domain';
 import { awaitJobsIdle } from '@poolmaster/test-data-documents';
 import { GamePickPreviewResponseSchema, ProviderManualSyncSubmissionResponseSchema, RosterPickPreviewResponseSchema } from '@poolmaster/shared/dto';
@@ -11,7 +11,6 @@ import { unmappedSlotFor } from '../support/sync-slots';
 import { deleteTestDataLeagues, headToHeadSeason, loadedEventId, testDataCalendar, testDataLeague, weekOfGames } from '../support/test-data-league';
 import { loadedRaces, releaseRace } from './loaded-race';
 import { tierSetSlotPath } from './tier-set-slot';
-import { standardPricingFor } from './standard-pricing';
 import { loadedGolfTournament } from './loaded-golf';
 
 // Routes no API test called (#2687), each called once through the generated SDK with its answer
@@ -87,7 +86,7 @@ describe('A commissioner\'s pick screen previews (#2687)', () => {
     const slotPath = await tierSetSlotPath(admin.client, eventId);
     expect((await replaceEventSlotTiers({ throwOnError: false, client: admin.client, path: slotPath, body: { tiers: [1, 2].map((n) => ({ tierKey: `tier-${String(n)}`, tierNumber: n })) } })).response?.status).toBe(200);
     expect((await autoAssignEventSlotTiers({ throwOnError: false, client: admin.client, path: slotPath, body: { tierSize: 1 } })).response?.status).toBe(200);
-    expect((await autoAssignEventSlotPrices({ throwOnError: false, client: admin.client, path: slotPath, body: await standardPricingFor(admin.client) })).response?.status).toBe(200);
+    expect((await autoAssignEventSlotPrices({ throwOnError: false, client: admin.client, path: slotPath })).response?.status).toBe(200);
     await releaseEvent({ client: admin.client, path: { eventId } });
     expect((await getEvent({ client: admin.client, path: { eventId } })).data.event.status).toBe('SCHEDULED');
     const match = await db.sportEventRoundMatch.findFirstOrThrow({ where: { sportEventId: eventId }, select: { id: true, sides: { where: { sideNumber: 1 }, select: { sportEventParticipantId: true } } } });
@@ -106,21 +105,6 @@ describe('A commissioner\'s pick screen previews (#2687)', () => {
 });
 
 describe('A root admin\'s event and schedule tools (#2687)', () => {
-  it('previews a released race\'s prices under the Standard profile, writing no price', async () => {
-    const admin = await rootAdmin();
-    const eventId = await pricedRace(admin.client);
-    const path = await tierSetSlotPath(admin.client, eventId);
-    const pricing = await standardPricingFor(admin.client);
-    const values = { salaryCap: pricing.salaryCap, unit: pricing.unit, topSharePercent: pricing.topSharePercent, floorSharePercent: pricing.floorSharePercent, steepness: pricing.steepness };
-    const valuationsBefore = await getFunctionalPrisma().sportEventSlotParticipantValuation.findMany({ where: { sportEventParticipant: { sportEventId: eventId } }, select: { id: true, price: true }, orderBy: { id: 'asc' } });
-
-    const preview = await previewEventSlotPrices({ client: admin.client, path, query: values });
-
-    const prices = expectDefined(preview.data);
-    expect(prices.activeParticipantCount).toBe(6);
-    expect(expectDefined(prices.bestPrice)).toBeGreaterThan(expectDefined(prices.worstPrice));
-    expect(await getFunctionalPrisma().sportEventSlotParticipantValuation.findMany({ where: { sportEventParticipant: { sportEventId: eventId } }, select: { id: true, price: true }, orderBy: { id: 'asc' } })).toEqual(valuationsBefore);
-  });
 
   // The route's refusal of an event no provider reads (409 EVENT_NOT_LINKED) is held by the
   // service's unit tests and the root admin contract verification. Every event arrives from a

@@ -24,7 +24,7 @@
  * A random draw deals its picks, so only members not in it yet are told, while it takes entries.
  * A squares contest's members claim boxes, so only members without a box are told, until the
  * game starts or the numbers are drawn, and nobody once the grid is full. Nothing is sent
- * within 6 hours of the contest opening, when the "New contest open" email has just gone out.
+ * within its `quietHoursAfterOpened` of the contest opening, when the "New contest open" email has just gone out.
  *
  * A commissioner can also send one by hand while the contest takes entries (#4109): the same email
  * to the same people, for the slot whose entries close next, whatever the hours left and however
@@ -48,6 +48,7 @@ import {
   type SportEventRepository,
   type SquadMembershipRepository,
   type UserRepository,
+  type EmailTemplateDefinitionReader,
 } from '@poolmaster/shared/db';
 import type { EmailConfig } from '@poolmaster/shared/dto';
 import {
@@ -75,6 +76,9 @@ import {
   EmailSubjectKind,
   soleItem,
   PickWindowScope,
+  HOUR_MS,
+  MINUTE_MS,
+  type EmailTemplateDefinitionOf,
 } from '@poolmaster/shared/domain';
 import {
   areContestEntriesOpen,
@@ -106,36 +110,26 @@ import { activeLeagueMembers } from './league-members';
 import { errorMessage } from '../../core/error-message';
 import { DISCARD_BACKGROUND_JOB, type BackgroundJobAnswer } from '../background-jobs/background-job-outcome';
 
-/**
- * How late a reminder may still go after its time. The scheduler sweeps every 5 minutes, and a
- * deploy can pause it; past this, the reminder's moment is gone. A contest opened after one of
- * its reminder times so never sends that reminder: the next one, if any, covers it.
- */
-const ENTRY_REMINDER_GRACE_MS = 60 * 60_000;
-
-const HOUR_MS = 60 * 60_000;
-
-/**
- * No reminder lands this soon after the "New contest open" email (D1): a contest opened the day
- * before its picks close has just told everyone, and a reminder hours later is noise.
- */
-const AFTER_OPENED_QUIET_MS = 6 * HOUR_MS;
+type EntryReminderTemplate = EmailTemplateDefinitionOf<'CONTEST_ENTRY_REMINDER'>;
 
 /**
  * The reminder due now for picks closing at `closesAt`, as its offset in hours, or null. When
  * several reminder times have passed, only the latest counts: a sweep never sends the 48-hour
- * reminder after the 24-hour one's time. A reminder more than the grace period late is not sent.
+ * reminder after the 24-hour one's time. A reminder more than the email's grace minutes late is not
+ * sent, so a contest opened after one of its reminder times never sends that reminder: the next
+ * one, if any, covers it.
  */
-export function dueReminderHours(closesAt: Date, reminderHours: readonly number[], now: Date): number | null {
+export function dueReminderHours(template: EntryReminderTemplate, closesAt: Date, reminderHours: readonly number[], now: Date): number | null {
   if (now >= closesAt) return null;
   const passed = reminderHours.filter((hours) => closesAt.getTime() - hours * HOUR_MS <= now.getTime());
   if (passed.length === 0) return null;
   const latest = Math.min(...passed);
   const lateBy = now.getTime() - (closesAt.getTime() - latest * HOUR_MS);
-  return lateBy <= ENTRY_REMINDER_GRACE_MS ? latest : null;
+  return lateBy <= template.graceMinutes * MINUTE_MS ? latest : null;
 }
 
 export interface EntryReminderDeps {
+  emailTemplateDefinitions: Pick<EmailTemplateDefinitionReader, 'definitionOf'>;
   contests: Pick<ContestRepository, 'findReminderCheckDue' | 'scheduleReminderCheck' | 'findWithDrawById'>;
   /** The manual send a job emails (#4109). */
   sends: Pick<ContestEntryReminderSendRepository, 'findById'>;
@@ -241,7 +235,12 @@ export function manualReminderSlotOf(contest: ContestWithCoverage, now: Date): s
 
 /** One contest's check, the CONTEST_ENTRY_REMINDERS job's handler (#2848). The sweep is `EntryRemindersSweep`. */
 export class EntryReminders {
-  constructor(private readonly deps: EntryReminderDeps) {}
+  /** How late a reminder may still go, and how long after the contest opens none does (#4441). */
+  private readonly template: EntryReminderTemplate;
+
+  constructor(private readonly deps: EntryReminderDeps) {
+    this.template = deps.emailTemplateDefinitions.definitionOf('CONTEST_ENTRY_REMINDER');
+  }
 
   /**
    * One contest's check, the CONTEST_ENTRY_REMINDERS job (#2848): queues the contest's reminders
@@ -255,7 +254,7 @@ export class EntryReminders {
     if (reminderHours.length === 0) return DISCARD_BACKGROUND_JOB;
     const contest = await this.deps.contests.findReminderCheckDue(contestId, now);
     if (contest === null) return DISCARD_BACKGROUND_JOB;
-    const at = checkAgainAt(contest, now);
+    const at = checkAgainAt(this.template, contest, now);
     if (at !== undefined) {
       await this.deps.contests.scheduleReminderCheck({ contestId, at }, now);
       return DISCARD_BACKGROUND_JOB;
@@ -386,7 +385,7 @@ export class EntryReminders {
     const { rules, pool, cutoff, windows, open, entriesOpen } = await this.openWindowsOf(deps, contest, contestEvents, now);
     const eventsById = new Map(contestEvents.map((sportEvent) => [sportEvent.id, sportEvent]));
     const countdowns = open.flatMap(({ sportEvent, entrySlotId, contestSeasonSlotId, coverage, closesAt }) => {
-      const hours = dueReminderHours(closesAt, reminderHours, now);
+      const hours = dueReminderHours(this.template, closesAt, reminderHours, now);
       return hours === null ? [] : [{ contest, rules, coverage, pool, sportEvent, entrySlotId, contestSeasonSlotId, closesAt, hours, openedSlotName: null, contestEntryReminderSendId: null, entriesOpen, now }];
     });
     // The opened notice comes before the countdown: once a slot's first reminder is due, the
@@ -611,13 +610,13 @@ export class EntryReminders {
 /**
  * When to look at the contest again instead of now, or undefined to look now (#1170): never
  * (null) for a contest no longer taking picks or a random draw already dealt, which has nothing
- * to pick, and the end of the quiet hours for one opened less than 6 hours ago.
+ * to pick, and the end of the email's quiet hours for one that has only just opened.
  */
-function checkAgainAt(contest: ContestWithDraw, now: Date): Date | null | undefined {
+function checkAgainAt(template: EntryReminderTemplate, contest: ContestWithDraw, now: Date): Date | null | undefined {
   if (!doesContestTakePicks(contest.status)) return null;
   if (contest.drawnAt !== undefined) return null;
   if (contest.openedAt === undefined) return undefined;
-  const quietUntil = contest.openedAt.getTime() + AFTER_OPENED_QUIET_MS;
+  const quietUntil = contest.openedAt.getTime() + template.quietHoursAfterOpened * HOUR_MS;
   return now.getTime() < quietUntil ? new Date(quietUntil) : undefined;
 }
 

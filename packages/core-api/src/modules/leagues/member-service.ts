@@ -10,14 +10,13 @@ import type {
   SquadRepository,
 } from '@poolmaster/shared/db';
 import type { LeagueMembership, LeagueRole as LeagueRoleType } from '@poolmaster/shared/domain';
-import { isActiveMembership, LeagueRole } from '@poolmaster/shared/domain';
+import { CodedError, isActiveMembership, LeagueRole } from '@poolmaster/shared/domain';
 import {
   inactivateLeagueMemberUnit,
   requireCommissionerLeft,
 } from './member-lifecycle';
 import { revokePendingOwnerInvitations } from '../squads/owner-membership';
 import { takesRoleChange } from './league-manager';
-import type { ApiErrorCode } from '@poolmaster/contract';
 
 export interface ChangeRoleInput {
   leagueId: string;
@@ -72,7 +71,7 @@ export class MemberService {
           targetUserId: input.targetUserId,
         },
       }, 'Cannot change role for missing league member');
-      throw new MemberNotFoundError(input.targetUserId, input.leagueId);
+      throw new CodedError('LEAGUE_MEMBER_NOT_FOUND', `Member ${input.targetUserId} not found in league ${input.leagueId}`);
     }
     // The seat's own flags decide (#3134): the screen offers only what this write takes.
     if (!takesRoleChange(membership, input.newRole)) {
@@ -88,8 +87,8 @@ export class MemberService {
         },
       }, inactive ? 'Cannot change role for inactive league member' : 'League member already has that role');
       throw inactive
-        ? new MemberOperationError('Cannot change the role of an inactive league member', 'LEAGUE_MEMBER_INACTIVE')
-        : new MemberOperationError('The member already has that role', 'LEAGUE_MEMBER_ROLE_UNCHANGED');
+        ? new CodedError('LEAGUE_MEMBER_INACTIVE', 'Cannot change the role of an inactive league member')
+        : new CodedError('LEAGUE_MEMBER_ROLE_UNCHANGED', 'The member already has that role');
     }
     // Read before the lock, which is safe: a stale read can only add a check the lock then
     // settles, and a promotion never needs one.
@@ -110,7 +109,7 @@ export class MemberService {
         action: 'leagueMember.changeRole.inactive',
         data: { leagueId: input.leagueId, targetUserId: input.targetUserId, newRole: input.newRole, reason: 'inactivated_meanwhile' },
       }, 'Cannot change role for a league member who left meanwhile');
-      throw new MemberOperationError('Cannot change the role of an inactive league member', 'LEAGUE_MEMBER_INACTIVE');
+      throw new CodedError('LEAGUE_MEMBER_INACTIVE', 'Cannot change the role of an inactive league member');
     }
     this.logger?.info({
       action: 'leagueMember.changeRole.success',
@@ -135,14 +134,14 @@ export class MemberService {
         action: 'leagueMember.remove.notFound',
         data: { leagueId, userId },
       }, 'Cannot remove missing league member');
-      throw new MemberNotFoundError(userId, leagueId);
+      throw new CodedError('LEAGUE_MEMBER_NOT_FOUND', `Member ${userId} not found in league ${leagueId}`);
     }
     if (!isActiveMembership(membership)) {
       this.logger?.warn({
         action: 'leagueMember.remove.alreadyInactive',
         data: { leagueId, userId, status: membership.status },
       }, 'Cannot remove inactive league member');
-      throw new MemberOperationError('Member is already inactive', 'LEAGUE_MEMBER_ALREADY_INACTIVE');
+      throw new CodedError('LEAGUE_MEMBER_ALREADY_INACTIVE', 'Member is already inactive');
     }
     // The membership, the seat, the team and its invitations end together, in the request's one unit of work.
     if (membership.role === LeagueRole.COMMISSIONER) {
@@ -174,26 +173,5 @@ export class MemberService {
       action: 'leagueMember.remove.success',
       data: { leagueId, userId },
     }, 'Removed league member');
-  }
-}
-
-class MemberNotFoundError extends Error {
-  readonly code: ApiErrorCode = 'LEAGUE_MEMBER_NOT_FOUND';
-  readonly statusCode = 404;
-
-  constructor(userId: string, leagueId: string) {
-    super(`Member ${userId} not found in league ${leagueId}`);
-    this.name = 'MemberNotFoundError';
-  }
-}
-
-class MemberOperationError extends Error {
-  code: ApiErrorCode;
-  readonly statusCode = 400;
-
-  constructor(reason: string, code: ApiErrorCode) {
-    super(reason);
-    this.name = 'MemberOperationError';
-    this.code = code;
   }
 }

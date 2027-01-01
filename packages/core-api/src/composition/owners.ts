@@ -50,7 +50,6 @@ import type {
   LeagueSetupGuideRepository,
   PasswordResetTokenRepository,
   PlatformLockProfileRepository,
-  PlatformPricingProfileRepository,
   PlatformRatingProfileRepository,
   PlayerRatingRepository,
   PlatformRuntimeConfigRepository,
@@ -131,6 +130,8 @@ import {
   leaguePaymentKindDefinitions,
   leaguePlanDefinitions,
   planFeatureDefinitions,
+  emailTemplateDefinitions,
+  pricingProfileDefinitions,
   scoringFamilyDefinitions,
   slotKindDefinitions,
   syncFindingActionDefinitions,
@@ -168,7 +169,7 @@ import { PrismaPlatformRatingProfileRepository } from '../adapters/prisma-platfo
 import { PrismaPlatformRuntimeConfigRepository } from '../adapters/prisma-platform-runtime-config-repository';
 import { PrismaPlatformScoringProfileRepository } from '../adapters/prisma-platform-scoring-profile-repository';
 import { PrismaChampionshipProfileRepository, PrismaPointsProfileRepository } from '../adapters/prisma-points-profile-repositories';
-import { PrismaPlatformPricingProfileRepository, PrismaPlatformTierProfileRepository } from '../adapters/prisma-profile-repositories';
+import { PrismaPlatformTierProfileRepository } from '../adapters/prisma-profile-repositories';
 import { PrismaPlayerPickContestReader } from '../adapters/prisma-player-pick-contest-reader';
 import { PrismaProviderDefinitionMappingRepository } from '../adapters/prisma-provider-definition-mapping-repository';
 import { PrismaProviderDocumentRepository } from '../adapters/prisma-provider-document-repository';
@@ -272,7 +273,7 @@ function buildEventsOwner(client: ClientFor<'events'>, deps: EventsOwnerDeps) {
   const sportEventRoundMatchGames: SportEventRoundMatchGameRepository = new PrismaSportEventRoundMatchGameRepository(client, deps);
   const slotResultsBatch: SlotResultsBatchRepository = new PrismaSlotResultsBatchRepository(client, deps);
   const sportEvents: SportEventRepository = new PrismaSportEventRepository(client, deps);
-  const sportEventRounds: SportEventRoundRepository = new PrismaSportEventRoundRepository(client);
+  const sportEventRounds: SportEventRoundRepository = new PrismaSportEventRoundRepository(client, deps);
   const sportEventParticipants: SportEventParticipantRepository = new PrismaSportEventParticipantRepository(client, deps);
   const fieldGames: FieldGameRepository = new PrismaFieldGameRepository(client, deps);
   return { pickedPlays, sportEvents, sportEventRoundMatches, sportEventRoundMatchGames, slotResultsBatch, sportEventRounds, sportEventParticipants, fieldGames, weekPolls, weekPollWriter, eventNames: deps.eventNames, championshipEvents, slotPlays, startWatchGames, syncDueEvents, remapEvents, sportLeagueEvents, slotPlayWriter, sportEventSlotTiers, sportEventSlotParticipantValuations, playerTierSets, slotTiebreakers, gamePlayerStats };
@@ -289,19 +290,19 @@ function buildPlayerScoresOwner(client: ClientFor<'playerScores'>) {
 }
 
 /**
- * The profiles owner: the platform's tier, pricing, points, championship, lock, rating and scoring
+ * The profiles owner: the platform's tier, points, championship, lock, rating and scoring
  * profiles. A row that names a profile is its own owner's, so how many leagues or event slots name
- * one is asked of the sport catalog and the events.
+ * one is asked of the sport catalog and the events. Pricing profiles are fixed in code (#4427): the
+ * definition reader is handed on beside the others.
  */
 function buildProfilesOwner(client: ClientFor<'profiles'>) {
   const platformTierProfiles: PlatformTierProfileRepository = new PrismaPlatformTierProfileRepository(client);
-  const platformPricingProfiles: PlatformPricingProfileRepository = new PrismaPlatformPricingProfileRepository(client);
   const platformScoringProfiles: PlatformScoringProfileRepository = new PrismaPlatformScoringProfileRepository(client);
   const platformRatingProfiles: PlatformRatingProfileRepository = new PrismaPlatformRatingProfileRepository(client);
   const platformLockProfiles: PlatformLockProfileRepository = new PrismaPlatformLockProfileRepository(client);
   const pointsProfiles: PointsProfileRepository = new PrismaPointsProfileRepository(client);
   const championshipProfiles: ChampionshipProfileRepository = new PrismaChampionshipProfileRepository(client);
-  return { platformTierProfiles, platformPricingProfiles, platformScoringProfiles, platformRatingProfiles, platformLockProfiles, pointsProfiles, championshipProfiles };
+  return { platformTierProfiles, pricingProfileDefinitions, platformScoringProfiles, platformRatingProfiles, platformLockProfiles, pointsProfiles, championshipProfiles };
 }
 
 /**
@@ -313,12 +314,12 @@ function buildEventPagesOwner(client: ClientFor<'eventPages'>) {
   return { eventPages };
 }
 
-/** The email owner: each system email with what it was about, and who is not emailed. */
+/** The email owner: what each system email is (#4441), each one sent with what it was about, and who is not emailed. */
 function buildEmailOwner(client: ClientFor<'email'>, claims: DueRowClaims) {
   const emailMessages: EmailMessageRepository = new PrismaEmailMessageRepository(client, claims);
   const emailOptOuts: EmailOptOutRepository = new PrismaEmailOptOutRepository(client);
   const emailSuppressions: EmailSuppressionRepository = new PrismaEmailSuppressionRepository(client);
-  return { emailMessages, emailOptOuts, emailSuppressions };
+  return { emailMessages, emailOptOuts, emailSuppressions, emailTemplateDefinitions };
 }
 
 /**
@@ -574,7 +575,7 @@ export interface SportCatalogOwnerDeps {
  * Season competition's status and which leagues have what a Clutch Card reads (#3994). What an event
  * has played in a slot, a team's name and what a provider sends are their owners'.
  */
-function buildSportCatalogOwner(client: ClientFor<'sportCatalog'>, deps: SportCatalogOwnerDeps) {
+function buildSportCatalogOwner(client: ClientFor<'sportCatalog'>, deps: Omit<SportCatalogOwnerDeps, 'slotKinds'>) {
   const championshipSeasons: ChampionshipSeasonReader = new PrismaChampionshipSeasonReader(client);
   const sports: SportRepository = new PrismaSportRepository(client);
   const slotDefinitions: SlotDefinitionReader = new PrismaSlotDefinitionReader(client);
@@ -583,7 +584,7 @@ function buildSportCatalogOwner(client: ClientFor<'sportCatalog'>, deps: SportCa
   const bracketSeats: BracketSeatRepository = new PrismaBracketSeatRepository(client, deps.jobQueue, slotKindDefinitions);
   const clutchCardLeagues: ClutchCardLeagueRepository = new PrismaClutchCardLeagueRepository(client, deps.locks);
   const sportLeagues: SportLeagueRepository = new PrismaSportLeagueRepository(client, deps);
-  const sportLeagueSeasons: SportLeagueSeasonRepository = new PrismaSportLeagueSeasonRepository(client, deps);
+  const sportLeagueSeasons: SportLeagueSeasonRepository = new PrismaSportLeagueSeasonRepository(client, { ...deps, slotKinds: slotKindDefinitions });
   const syncDueCatalog: SyncDueCatalogReader = new PrismaSyncDueCatalogReader(client);
   const remapCatalog: RemapCatalogRepository = new PrismaRemapCatalogRepository(client);
   const sportLeagueStructure: SportLeagueStructureReader = new PrismaSportLeagueStructureReader(client);
@@ -636,6 +637,7 @@ export function buildOwners(fullClient: AppDatabase, { leagueMembershipCache, tu
     eventNames,
     findings: ingestion.providerSyncFindings,
     seasons: sportCatalog.eventSeasons,
+    slotKinds: sportCatalog.slotKindDefinitions,
     slotPlacements: ingestion.providerDefinitionMappings,
     participantMappings: participants.participantProviderMappings,
     setTemplates: contests.setTemplates,

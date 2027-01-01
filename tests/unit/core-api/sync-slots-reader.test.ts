@@ -1,6 +1,7 @@
 import { SyncSlotsReader } from '../../../packages/core-api/src/modules/events/sync-slots-reader';
 import type { SlotPlacement, SyncSlotRow, TestSyncSlotRow } from '@poolmaster/shared/db';
 import { EventGrouping, MatchFormat, ProviderSeasonType, seasonPlace, SeasonSlotStatus, SlotKind, SlotWindowStatus, vendorPlace } from '@poolmaster/shared/domain';
+import { kindDefinitionOf } from '../../support/slot-kind-definitions';
 
 const WINDOW = { startsAt: new Date('2026-12-13T10:00:00.000Z'), endsAt: new Date('2027-01-26T12:00:00.000Z'), status: SlotWindowStatus.CONFIRMED };
 const WEEK = { weekNumber: 1, startsAt: new Date('2026-10-19T04:00:00.000Z'), endsAt: new Date('2026-10-26T04:00:00.000Z') };
@@ -20,7 +21,7 @@ function build(rows: SyncSlotRow[], placements: Record<string, SlotPlacement> = 
       findSyncSlotRows: jest.fn(async () => rows),
       findTestSyncSlotRows: jest.fn(async () => rows.map((each) => testRow(each.seasonSlotId))),
       findTimedStartSlotRows: jest.fn(async () => rows.map(({ slotDefinitionId, status, startsAt, startsAtPrecision, linkedCode }) => ({ slotDefinitionId, status, startsAt, startsAtPrecision, linkedCode }))),
-      findWeekPollSlotRows: jest.fn(async () => rows.flatMap(({ seasonSlotId, slotDefinitionId, slotKind, status, startsAt }) => [{ seasonSlotId, slotDefinitionId, slotKind, status, startsAt, testSlot: false }, { seasonSlotId: `test-${seasonSlotId}`, slotDefinitionId, slotKind, status, startsAt, testSlot: true }])),
+      findWeekPollSlotRows: jest.fn(async () => rows.flatMap(({ seasonSlotId, slotDefinitionId, slotKind, status, startsAt }) => [{ seasonSlotId, slotDefinitionId, kindDefinition: kindDefinitionOf(slotKind), status, startsAt, testSlot: false }, { seasonSlotId: `test-${seasonSlotId}`, slotDefinitionId, kindDefinition: kindDefinitionOf(slotKind), status, startsAt, testSlot: true }])),
     },
     slotPlays: { findSlotsDatedByGames: jest.fn(async (_ids: readonly string[]) => new Map([['first', { sportEventId: 'event-1', datedByGames: true }]])) },
     definitionMappings: { findSlotPlacements: jest.fn(async () => new Map(Object.entries(placements).map(([id, placement]) => [`definition-${id}`, placement] as const))) },
@@ -105,7 +106,7 @@ describe('SyncSlotsReader.findTimedStartSlots', () => {
 
 describe('SyncSlotsReader.findWeekPollSlots', () => {
   it('gives each week slot the event on it and the place the provider names it by, a test slot its own id as its place, asking nothing of its setups or its teams (#2165, #3290)', async () => {
-    const week = { slotKind: SlotKind.WEEK, status: SeasonSlotStatus.SCHEDULED, startsAt: null };
+    const week = { kindDefinition: kindDefinitionOf(SlotKind.WEEK), status: SeasonSlotStatus.SCHEDULED, startsAt: null };
     const free = { sportEventId: null, datedByGames: false };
     const place = seasonPlace(ProviderSeasonType.WHOLE_SEASON, 1);
     const { deps, reader } = build([row('first'), row('unnamed')], { first: placed({ place }) });

@@ -1,42 +1,17 @@
-import type { SlotPricing } from '@poolmaster/shared/domain';
-import type { PrismaClient } from '@prisma/client';
-import { IN_MEMORY_PLATFORM_PRICING_PROFILE_ID } from './in-memory-sport-events';
-
 /**
- * The "Standard" pricing profile's values as an event slot stores them once priced (#2044):
- * $50,000 cap, $100 unit, under `platformPricingProfileId`, the Standard profile's id where it is
- * stored. The migration that made pricing profiles (#1844) creates it from the old settings'
- * defaults.
+ * Budget prices for tests (#4427): the pricing profiles the app's composition root serves, so no
+ * test writes a definition by hand (`packages/shared/domain/static-data/README.md`).
  */
-export function standardSlotPricing(platformPricingProfileId: string): SlotPricing {
-  return { platformPricingProfileId, salaryCap: 50_000, unit: 100, topSharePercent: 24, floorSharePercent: 12, steepness: 4 };
-}
+import type { PrismaClient } from '@prisma/client';
+import { PricingProfile } from '@poolmaster/shared/domain';
+import { pricingProfileDefinitions } from '../../packages/core-api/src/composition/definitions';
 
-/** The Standard pricing profile's code, which its migration gives it. */
-export const STANDARD_PLATFORM_PRICING_PROFILE_CODE = 'STANDARD';
+export { pricingProfileDefinitions };
 
-/** The Standard pricing profile's values, read from the database, for a test below the API. */
-export async function standardPricingIn(prisma: Pick<PrismaClient, 'platformPricingProfile'>): Promise<SlotPricing> {
-  const { id } = await prisma.platformPricingProfile.findUniqueOrThrow({ where: { code: STANDARD_PLATFORM_PRICING_PROFILE_CODE }, select: { id: true } });
-  return standardSlotPricing(id);
-}
+/** The profile a test league is priced by unless it names another. */
+export const STANDARD_PRICING = pricingProfileDefinitions.definitionOf(PricingProfile.STANDARD);
 
-/** The in-memory store's Standard pricing profile's values (`IN_MEMORY_PLATFORM_PRICING_PROFILE_ID`), for a unit test. */
-export function inMemoryStandardPricing(): SlotPricing {
-  return standardSlotPricing(IN_MEMORY_PLATFORM_PRICING_PROFILE_ID);
-}
-
-/** Stores these values on an event slot as its set's pricing, below the API, as pricing it would. */
-export async function priceTierSetIn(prisma: Pick<PrismaClient, 'sportEventSlot'>, sportEventSlotId: string, pricing: SlotPricing): Promise<void> {
-  await prisma.sportEventSlot.update({
-    where: { id: sportEventSlotId },
-    data: {
-      platformPricingProfileId: pricing.platformPricingProfileId,
-      salaryCap: pricing.salaryCap,
-      pricingUnit: pricing.unit,
-      topSharePercent: pricing.topSharePercent,
-      floorSharePercent: pricing.floorSharePercent,
-      steepness: pricing.steepness,
-    },
-  });
+/** Stores this salary cap on an event slot as its set's, below the API, as pricing it would. */
+export async function priceTierSetIn(prisma: Pick<PrismaClient, 'sportEventSlot'>, sportEventSlotId: string, salaryCap: number = STANDARD_PRICING.budget): Promise<void> {
+  await prisma.sportEventSlot.update({ where: { id: sportEventSlotId }, data: { salaryCap } });
 }
