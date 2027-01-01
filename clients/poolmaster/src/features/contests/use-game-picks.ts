@@ -23,7 +23,7 @@ import { buildLeagueContestPath } from '@/features/leagues/league-routing';
 import { contestEntryReads, contestEntryWriteReads } from './use-contest-entries';
 import { useContestLeagueCode } from './use-contest-league';
 import { gamePickErrorValues } from './contest-sport';
-import type { BracketGame, BracketTeam } from './bracket-layout';
+import type { BracketTeam } from './components';
 import type { GameSidePress } from './game-card';
 import { confidenceOptions, teamPick, type PickEmGame, type PickEmTeam } from './pick-em-week';
 import { useEntryName } from './use-entry-name';
@@ -107,7 +107,7 @@ export type GamePickAction = PickAction<SaveGamePicksResponse, Parameters<typeof
 export function bracketLinePick(
   contest: Pick<ContestDetailDto, 'id' | 'sport'>,
   entry: { entryId: string; contestSeasonSlotId: string },
-  game: Pick<BracketGame, 'sportEventRoundMatchId'>,
+  game: Pick<PickEmGame, 'sportEventRoundMatchId'>,
   team: BracketTeam,
 ): GamePickAction {
   return {

@@ -438,7 +438,7 @@ describe('Bracket contest entry page', () => {
     });
     primeMocks({
       contest: bracketContestFixture({ status: 'ACTIVE' }),
-      gamePicks: gamePicksFixture({ games: marked, status: 'SUBMITTED', tiebreakerValue: 141, points: 1, maxPossiblePoints: 9 }),
+      gamePicks: gamePicksFixture({ games: marked, bracket: { currentRoundNumber: 1, champion: { team: TEAMS.duke, fedSeat: null, isOut: false } }, status: 'SUBMITTED', tiebreakerValue: 141, points: 1, maxPossiblePoints: 9 }),
     });
     renderBracketEntry();
 

@@ -248,8 +248,15 @@ describe('Preview contest entry', () => {
     expect(saveGamePicksMock).not.toHaveBeenCalled();
   });
 
-  it('draws a bracket setup on the bracket board from its starting round', async () => {
-    previewGamePicksMock.mockResolvedValue({ data: gamesPreview({ mode: null, againstTheSpread: false }) });
+  it('draws a bracket setup on the bracket board from its starting round, with the champion the answer names for the trial picks', async () => {
+    previewGamePicksMock.mockResolvedValue({
+      data: gamesPreview({
+        mode: null,
+        againstTheSpread: false,
+        bracket: { currentRoundNumber: 1, champion: { team: bills, fedSeat: null, isOut: false } },
+        games: gamesPreview().games.map((game) => ({ ...game, isFinal: true })),
+      }),
+    });
     renderAction({
       configuration: { maxEntriesPerSquad: null, contestType: 'BRACKET' },
       contestName: 'Playoff Bracket',
@@ -259,6 +266,7 @@ describe('Preview contest entry', () => {
     openPreview();
 
     expect(await screen.findByTestId('bracket-board')).toBeInTheDocument();
+    expect(screen.getByTestId('bracket-champion-name')).toHaveTextContent('Bills');
     expect(previewGamePicksMock).toHaveBeenCalledWith(expect.objectContaining({
       body: expect.objectContaining({ rules: { contestType: 'BRACKET' } }) as unknown,
     }));

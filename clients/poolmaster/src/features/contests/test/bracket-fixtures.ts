@@ -104,6 +104,16 @@ export function gamePick(picked: Team, overrides: Partial<NonNullable<Game['pick
   };
 }
 
+/** A bracket's games and what the API says of them together: the round it is on and the champion picked. */
+export interface BracketFacts extends NonNullable<GamePicksResponse['bracket']> {
+  games: Game[];
+}
+
+/** Games before the bracket starts, with no champion picked. */
+export function beforeStart(games: Game[]): BracketFacts {
+  return { games, currentRoundNumber: 1, champion: null };
+}
+
 /** The empty bracket: every first-round game offers its two teams, every later side waits. */
 export function emptyBracketGames(): Game[] {
   return [

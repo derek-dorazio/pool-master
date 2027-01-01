@@ -3,6 +3,7 @@ import { enumLabel, displayString } from '@poolmaster/contract/display-strings';
 import type { ContestDetailDto, ContestEntryDetailDto, GamePicksResponse } from '@/lib/api';
 import {
   formatDateTimeDisplay,
+  formatScoredPoints,
   useDisplayPreferences,
   PicksSavedLine,
   SectionCard,
@@ -10,9 +11,7 @@ import {
 } from '@/features/shared/ui';
 import { buildHowToPlayFormatPath } from '@/features/event-pages/event-page-paths';
 import { extractErrorMessage } from '@/lib/errors';
-import { describeBracketTiebreaker, formatEntryScore } from './bracket-layout';
-import { BracketView } from './bracket-view';
-import { drawBracket } from './bracket-view-model';
+import { BracketView } from './components';
 import { ContestEntryFrame } from './contest-header';
 import { EntryFinishCard } from './entry-finish-card';
 import { entryFinishStatus, entryStatusLine } from './entry-status-line';
@@ -104,8 +103,8 @@ function BracketPicks({ closesAt, contest, contestSeasonSlotId, entryId, gamePic
       <StatStrip
         items={[
           { label: displayString('page.contests.entryPicked'), value: displayString('page.contests.entryPickedOf', { picked: gamePicks.pickedCount, total: gamePicks.gameCount }), testId: 'bracket-picked-count' },
-          { label: displayString('page.contests.entryPoints'), value: formatEntryScore(gamePicks.points), testId: 'bracket-points' },
-          { label: displayString('page.contests.entryMax'), value: formatEntryScore(gamePicks.maxPossiblePoints), testId: 'bracket-max-possible' },
+          { label: displayString('page.contests.entryPoints'), value: formatScoredPoints(gamePicks.points), testId: 'bracket-points' },
+          { label: displayString('page.contests.entryMax'), value: formatScoredPoints(gamePicks.maxPossiblePoints), testId: 'bracket-max-possible' },
         ]}
         testId="bracket-progress"
       />
@@ -121,10 +120,12 @@ function BracketPicks({ closesAt, contest, contestSeasonSlotId, entryId, gamePic
         trailing={canPick ? <PicksSavedLine testId="bracket-picks-saved" write={saveGamePicksWrite} /> : undefined}
       >
         <BracketView
-          drawing={drawBracket(gamePicks.games)}
+          champion={gamePicks.bracket?.champion ?? null}
+          currentRoundNumber={gamePicks.bracket?.currentRoundNumber ?? null}
+          games={gamePicks.games}
           isOwnEntry
           mode={canPick ? { kind: 'pick', pressOf: (game, team) => ({ pick: bracketLinePick(contest, { entryId, contestSeasonSlotId }, game, team) }) } : undefined}
-          tiebreaker={canPick ? undefined : describeBracketTiebreaker(gamePicks.tiebreakerValue, scoreUnit)}
+          tiebreaker={canPick ? undefined : { value: gamePicks.tiebreakerValue, unit: scoreUnit }}
         />
       </SectionCard>
 

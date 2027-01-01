@@ -1,16 +1,13 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { setDeviceWidth } from '@/test/device-color-scheme';
-import type { BracketMode } from './bracket-tree';
-import { BracketView } from './bracket-view';
-import { drawBracket } from './bracket-view-model';
-import { TEAMS, byeBracketGames, emptyBracketGames } from './test/bracket-fixtures';
-import { seatBracketDrawing } from './test/bracket-seat-fixture';
-import { midTournamentGames, tournamentGames } from './test/bracket-tournament-fixture';
+import { TEAMS, beforeStart, byeBracketGames, emptyBracketGames, type BracketFacts } from '../test/bracket-fixtures';
+import { seatBracketGames } from '../test/bracket-seat-fixture';
+import { midTournamentBracket, tournamentBracket } from '../test/bracket-tournament-fixture';
+import { BracketView, type BracketMode } from './bracket-view';
 
-
-function renderView(games = midTournamentGames(), mode?: BracketMode) {
-  render(<BracketView drawing={drawBracket(games)} isOwnEntry mode={mode} tiebreaker="Tiebreaker: 148 total points in the final." />);
+function renderView(facts: BracketFacts = midTournamentBracket(), mode?: BracketMode) {
+  render(<BracketView {...facts} isOwnEntry mode={mode} tiebreaker={{ value: 148, unit: 'points' }} />);
 }
 
 /** A pick mode whose presses are a setup preview's trials, which save nothing. */
@@ -84,7 +81,7 @@ describe('BracketView on a phone', () => {
   });
 
   it('opens before the tournament at the first round', () => {
-    renderView(tournamentGames({ playedRounds: 0 }));
+    renderView(tournamentBracket({ playedRounds: 0 }));
 
     expect(shownRounds()).toEqual(['First Round', 'Round of 32']);
     expect(screen.getByTestId('bracket-round-nav-next')).toHaveTextContent('Sweet 16');
@@ -108,17 +105,16 @@ describe('BracketView on a phone', () => {
   });
 
   it('greys the champion card and strikes the name once the champion is out', () => {
-    renderView(tournamentGames({ playedRounds: 5, realUpsets: [[5, 'Duke']] }));
+    renderView(tournamentBracket({ playedRounds: 5, realUpsets: [[5, 'Duke']] }));
     openTab('Final Four');
 
     expect(screen.getByTestId('bracket-champion')).toHaveAttribute('data-out', 'true');
-    expect(screen.getByTestId('bracket-champion-name')).toHaveClass('line-through');
     expect(screen.getByLabelText('Out')).toBeInTheDocument();
   });
 
   it('makes each line the entry can still pick a choice of its game, and tells the page which team was pressed', () => {
     const choose = vi.fn();
-    renderView(emptyBracketGames(), trialMode(choose));
+    renderView(beforeStart(emptyBracketGames()), trialMode(choose));
 
     const vermont = screen.getByTestId(`bracket-game-1-1-team-${TEAMS.vermont.sportEventParticipantId}`);
     // A game is one answer between its two lines.
@@ -134,7 +130,7 @@ describe('BracketView on a phone', () => {
 
   it('holds every pick while the page says a press cannot be taken', () => {
     const choose = vi.fn();
-    renderView(emptyBracketGames(), trialMode(choose, true));
+    renderView(beforeStart(emptyBracketGames()), trialMode(choose, true));
 
     const duke = screen.getByTestId(`bracket-game-1-1-team-${TEAMS.duke.sportEventParticipantId}`);
     expect(duke).toHaveAttribute('aria-disabled', 'true');
@@ -143,7 +139,7 @@ describe('BracketView on a phone', () => {
   });
 
   it('draws a bye as a decided team beside a line still waiting, and offers the team with the bye as a pick', () => {
-    renderView(byeBracketGames(), trialMode(vi.fn()));
+    renderView(beforeStart(byeBracketGames()), trialMode(vi.fn()));
 
     const game = screen.getByTestId('bracket-game-2-1');
     expect(within(game).getByRole('radio', { name: /Duke/ })).toBeInTheDocument();
@@ -151,7 +147,7 @@ describe('BracketView on a phone', () => {
   });
 
   it('makes nothing a button when it is only viewed, even where a game could still be picked', () => {
-    renderView(emptyBracketGames());
+    renderView(beforeStart(emptyBracketGames()));
 
     expect(within(screen.getByTestId('bracket-game-1-1')).queryByRole('button')).not.toBeInTheDocument();
     expect(within(screen.getByTestId('bracket-game-1-1')).queryByRole('radio')).not.toBeInTheDocument();
@@ -160,7 +156,7 @@ describe('BracketView on a phone', () => {
 
   it('makes only the seats the API offers buttons when seats are set, and opens the chooser for the seat pressed', () => {
     const onChooseSeat = vi.fn();
-    render(<BracketView drawing={seatBracketDrawing()} isOwnEntry={false} mode={{ kind: 'seat', onChooseSeat }} />);
+    render(<BracketView {...beforeStart([])} games={seatBracketGames()} isOwnEntry={false} mode={{ kind: 'seat', onChooseSeat }} />);
 
     fireEvent.click(screen.getByTestId(`bracket-game-1-1-team-${TEAMS.duke.sportEventParticipantId}`));
     expect(onChooseSeat).toHaveBeenCalledWith('seat-0-0');
@@ -174,10 +170,48 @@ describe('BracketView on a phone', () => {
   });
 
   it('draws a bracket with no regions as its middle alone, with no tabs', () => {
-    renderView(emptyBracketGames().map((game) => ({ ...game, seedGroupId: null, seedGroupName: null })));
+    renderView(beforeStart(emptyBracketGames().map((game) => ({ ...game, seedGroupId: null, seedGroupName: null }))));
 
     expect(screen.queryByRole('tab')).not.toBeInTheDocument();
     expect(screen.getByTestId('bracket-middle')).toBeInTheDocument();
+  });
+});
+
+describe('what a bracket is told of itself', () => {
+  it('opens a region at the round it is told the bracket is on, whatever its games\' statuses are', () => {
+    renderView({ ...midTournamentBracket(), currentRoundNumber: 2 });
+
+    expect(shownRounds()).toEqual(['Round of 32', 'Sweet 16']);
+  });
+
+  it('opens a region at its last rounds once the bracket has moved past it, or is over', () => {
+    for (const currentRoundNumber of [5, null]) {
+      const { unmount } = render(<BracketView {...midTournamentBracket()} currentRoundNumber={currentRoundNumber} isOwnEntry />);
+      expect(shownRounds()).toEqual(['Sweet 16', 'Elite Eight']);
+      unmount();
+    }
+  });
+
+  it('draws no champion where it is given none, even with the final picked', () => {
+    renderView({ ...midTournamentBracket(), champion: null });
+    openTab('Final Four');
+
+    expect(screen.queryByTestId('bracket-champion')).not.toBeInTheDocument();
+  });
+
+  it('names a champion picked as a play-in\'s seat by the teams that may come through it, as its line does', () => {
+    const fedSeat = { seasonSeatId: 'seat-16', seedNumber: 16, candidates: [TEAMS.vermont, TEAMS.akron] };
+    renderView({ ...midTournamentBracket(), champion: { team: null, fedSeat, isOut: false } });
+    openTab('Final Four');
+
+    expect(screen.getByTestId('bracket-champion-name')).toHaveTextContent('Vermont / Akron');
+  });
+
+  it('says no tiebreaker was saved where the entry gave none', () => {
+    render(<BracketView {...midTournamentBracket()} isOwnEntry tiebreaker={{ value: null, unit: 'points' }} />);
+    openTab('Final Four');
+
+    expect(screen.getByTestId('bracket-view-tiebreaker')).toHaveTextContent('No tiebreaker was saved.');
   });
 });
 

@@ -119,6 +119,8 @@ describe('An entry\'s page once its picks have closed', () => {
     expect(await screen.findByTestId('entry-result-place')).toHaveTextContent('T2');
     expect(screen.getByText('Yours')).toBeInTheDocument();
     expect(screen.getByTestId('entry-result-champion')).toHaveAttribute('data-mark', 'wrong');
+    fireEvent.mouseDown(screen.getByRole('tab', { name: 'National Championship' }));
+    expect(screen.getByTestId('bracket-champion')).toHaveAttribute('data-out', 'true');
   });
 
   it('shows a dash for a place, points and champion the entry does not have yet', async () => {
