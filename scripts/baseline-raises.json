@@ -5519,6 +5519,30 @@
       "key": "AT_ONCE_PER_DAY",
       "now": 0,
       "reason": "retired by #4441"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "NOT_OPEN_MS",
+      "now": 0,
+      "reason": "retired by #4441"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "JUST_CREATED_MS",
+      "now": 0,
+      "reason": "retired by #4441"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "DIGEST_WINDOW_MS",
+      "now": 0,
+      "reason": "retired by #4441"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "AFTER_OPENED_QUIET_MS",
+      "now": 0,
+      "reason": "retired by #4441"
     }
   ]
 }

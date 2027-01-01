@@ -1,8 +1,8 @@
 /**
  * The clock-driven emails that help a commissioner set up contests (#845): "Coming up soon" (C1)
- * about 10 days before an event starts, "Ready for contests" (C2) once it is released and starts
- * within 7 days, and "Your contest isn't open yet" (C4) when a contest is still a draft 48 hours
- * before its picks close.
+ * `comingUpDays` before an event starts, "Ready for contests" (C2) once it is released and starts
+ * within `readyDays`, and "Your contest isn't open yet" (C4) when a contest is still a draft
+ * `hoursBeforeClose` before its picks close: each a fact of its email's `EmailTemplateDefinition`.
  *
  * C1 and C2 are about a set of Season slots (#2020): the slots the default setups' offerings cover
  * (`NoticeOfferingsReader`, built and checked by the steps Create contest's offerings are, #3955),
@@ -18,7 +18,7 @@
  * A league whose commissioners chose the weekly digest (#851) gets neither C1 nor C2. Instead its
  * commissioners get one email on Monday, every league's at the same hour in US Eastern time
  * (EMAIL_CONFIG.weeklyDigestHour, 3am by default, so it is waiting in the morning), listing the
- * slot sets of the next two weeks the league would have heard about, by week, with whether the
+ * slot sets of the digest's `windowDays` the league would have heard about, by week, with whether the
  * league has a contest on each. A week with nothing coming up sends nothing.
  *
  * Its sweep (`CommissionerNoticesSweep`, on a `DueNotificationsScheduler`) works out the leagues due

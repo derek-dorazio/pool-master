@@ -94,10 +94,10 @@ export class MemberJoinedNotices {
 
   /**
    * The LEAGUE_MEMBER_JOINED_EMAIL job (#3446): tells the league's commissioners of the joiner's
-   * join at once, if it is one of the day's first three and nobody was told of it yet. The join
+   * join at once, if it is one of the day's first `atOncePerDay` and nobody was told of it yet. The join
    * queued the job in its own transaction, so the member has joined; a failure throws, failing this
    * job alone, and the runner tries it again. A league no longer active, a joiner who left again,
-   * a join past the day's first three or one told already leaves no row.
+   * a join past those or one told already leaves no row.
    */
   async tellJoined(leagueId: string, userId: string): Promise<BackgroundJobAnswer> {
     const league = await this.deps.leagues.findById(leagueId);

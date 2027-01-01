@@ -526,7 +526,7 @@ export interface ContestSetupTile {
   url: string;
 }
 
-/** C1: a slot set (#2020) starts in about 10 days, for a commissioner to plan a contest on it. */
+/** C1: a slot set (#2020) starts in `comingUpDays` or less, for a commissioner to plan a contest on it. */
 export interface EventComingUpEmailData {
   userName: string;
   leagueName: string;
@@ -541,7 +541,7 @@ export interface EventComingUpEmailData {
   contestsUrl: string;
 }
 
-/** C2: a default setup can open on a slot set (#2020) starting within 7 days, and the league has no contest on that set. */
+/** C2: a default setup can open on a slot set (#2020) starting within `readyDays`, and the league has no contest on that set. */
 export interface EventReadyForContestsEmailData {
   userName: string;
   leagueName: string;
@@ -559,7 +559,7 @@ export interface EventReadyForContestsEmailData {
 }
 
 /**
- * When a "New member joined" email goes (#903 B6): at once for each of the first three people to
+ * When a "New member joined" email goes (#903 B6): at once for each of the first `atOncePerDay` people to
  * join on a day (US Eastern), and the rest of a busy day together the next day.
  */
 export const MemberJoinedTiming = {
@@ -642,7 +642,7 @@ export interface EventWeeklyDigestEmailData {
   contestsUrl: string;
 }
 
-/** C4: a contest is still a draft 48 hours before its picks close. */
+/** C4: a contest is still a draft `hoursBeforeClose` before its picks close. */
 export interface ContestNotOpenEmailData {
   userName: string;
   leagueName: string;
@@ -652,7 +652,7 @@ export interface ContestNotOpenEmailData {
   contestAdminUrl: string;
 }
 
-/** G1: an event's next slot to start is within 7 days and it is still a draft, so no league can build a contest on it. */
+/** G1: an event's next slot to start is within `daysBefore` and it is still a draft, so no league can build a contest on it. */
 export interface EventStillDraftEmailData {
   firstName: string;
   eventName: string;

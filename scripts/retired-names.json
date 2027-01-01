@@ -890,7 +890,11 @@
     "STANDINGS_GRACE_MS": "epic #4418: #4441: graceMinutes on the CONTEST_STANDINGS EmailTemplateDefinition",
     "STANDINGS_LEADERS": "epic #4418: #4441: leadersShown on the CONTEST_STANDINGS and CONTEST_RESULTS EmailTemplateDefinition",
     "BRACKET_RECEIPT_ROUNDS": "epic #4418: #4441: bracketRoundsShown on the CONTEST_ENTRY_COMPLETED EmailTemplateDefinition",
-    "AT_ONCE_PER_DAY": "epic #4418: #4441: atOncePerDay on the LEAGUE_MEMBER_JOINED EmailTemplateDefinition"
+    "AT_ONCE_PER_DAY": "epic #4418: #4441: atOncePerDay on the LEAGUE_MEMBER_JOINED EmailTemplateDefinition",
+    "NOT_OPEN_MS": "epic #4418: #4441: hoursBeforeClose on the CONTEST_NOT_OPEN EmailTemplateDefinition",
+    "JUST_CREATED_MS": "epic #4418: #4441: quietHoursAfterCreated on the CONTEST_NOT_OPEN EmailTemplateDefinition",
+    "DIGEST_WINDOW_MS": "epic #4418: #4441: windowDays on the EVENT_WEEKLY_DIGEST EmailTemplateDefinition",
+    "AFTER_OPENED_QUIET_MS": "epic #4418: #4441: quietHoursAfterOpened on the CONTEST_ENTRY_REMINDER EmailTemplateDefinition"
   },
   "ROUND_NAMES_FROM_FINAL": 0,
   "roundLabel": 0,
@@ -1781,5 +1785,9 @@
   "STANDINGS_GRACE_MS": 0,
   "STANDINGS_LEADERS": 0,
   "BRACKET_RECEIPT_ROUNDS": 0,
-  "AT_ONCE_PER_DAY": 0
+  "AT_ONCE_PER_DAY": 0,
+  "NOT_OPEN_MS": 0,
+  "JUST_CREATED_MS": 0,
+  "DIGEST_WINDOW_MS": 0,
+  "AFTER_OPENED_QUIET_MS": 0
 }

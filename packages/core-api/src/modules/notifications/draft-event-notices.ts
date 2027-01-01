@@ -1,7 +1,7 @@
 /**
  * "Event still in draft" (#845, catalog row G1): a draft is invisible to commissioners, so no
  * league can build a contest on it. Once its next slot to start (`nextSlotToStart`, #2049) is
- * within 7 days, every active root admin is told what it still needs before release, once a day
+ * within the email's `daysBefore`, every active root admin is told what it still needs before release, once a day
  * until it is released or has no slot left to start: a late release still serves the slots ahead.
  *
  * Its sweep (`DraftEventNoticesSweep`, on a `DueNotificationsScheduler`) runs every five minutes,

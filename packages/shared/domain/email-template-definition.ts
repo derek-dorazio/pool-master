@@ -21,7 +21,8 @@ interface EmailTemplateFacts<Code extends EmailTemplateKey> {
    */
   readonly settingsSwitch: boolean;
   /**
-   * Whether the outbox keeps the email's subject and bodies once it is sent (for 7 days). False
+   * Whether the outbox keeps the email's subject and bodies once it is sent, for as
+   * long as the outbox keeps any email's. False
    * for an email that carries a secret, such as a password reset link: the outbox clears it the
    * moment the email is sent or given up on.
    */

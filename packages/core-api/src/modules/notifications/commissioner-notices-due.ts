@@ -449,7 +449,7 @@ export class CommissionerNoticesDue {
   }
 
   /**
-   * C4, for every draft contest whose picks close within 48 hours and whose league is active and
+   * C4, for every draft contest whose picks close within its email's `hoursBeforeClose` and whose league is active and
    * not told yet: every league's for the sweep, the job's own for a job. The contests' rules,
    * games, told checks and leagues are each read once for the run, not once per contest (#1336).
    */

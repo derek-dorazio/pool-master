@@ -24,7 +24,7 @@
  * A random draw deals its picks, so only members not in it yet are told, while it takes entries.
  * A squares contest's members claim boxes, so only members without a box are told, until the
  * game starts or the numbers are drawn, and nobody once the grid is full. Nothing is sent
- * within 6 hours of the contest opening, when the "New contest open" email has just gone out.
+ * within its `quietHoursAfterOpened` of the contest opening, when the "New contest open" email has just gone out.
  *
  * A commissioner can also send one by hand while the contest takes entries (#4109): the same email
  * to the same people, for the slot whose entries close next, whatever the hours left and however
