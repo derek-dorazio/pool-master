@@ -396,9 +396,10 @@ type MoveRequest = { path: { id: string }; body: { startId: string; gameId?: str
 
 describe("FormDialog that reads what it offers when it opens", () => {
   /** A dialog behind a button, over a read the test answers, in an app the test can read again. */
-  function renderMove({ isHeld = false, read, send = vi.fn((_request: MoveRequest) => Promise.resolve({ team: { id: "team-1" } })) }: { isHeld?: boolean; read: () => Promise<Starts>; send?: (request: MoveRequest) => Promise<Answer> }) {
+  function renderMove({ asks, isHeld = false, read, send = vi.fn((_request: MoveRequest) => Promise.resolve({ team: { id: "team-1" } })) }: { asks?: { title: (request: MoveRequest) => string; confirmLabel: string }; isHeld?: boolean; read: () => Promise<Starts>; send?: (request: MoveRequest) => Promise<Answer> }) {
     const options = queryOptions({ queryKey: ["starts"], queryFn: read, retry: false });
-    const write = apiWrite(() => ({ mutationFn: send }), { invalidates: () => [], log });
+    const plain = { invalidates: () => [], log };
+    const write = asks ? apiWrite(() => ({ mutationFn: send }), { ...plain, asks }) : apiWrite(() => ({ mutationFn: send }), plain);
     const client = new QueryClient();
     function Move() {
       const [open, setOpen] = useState(false);
@@ -518,6 +519,20 @@ describe("FormDialog that reads what it offers when it opens", () => {
     expect(await theSelect()).toHaveValue("week-1");
   });
 
+  it("says the second opening's read failed, offering none of the choices it read before", async () => {
+    const read = vi.fn<() => Promise<Starts>>().mockResolvedValueOnce(STARTS).mockRejectedValueOnce(new Error("offline"));
+    renderMove({ read });
+    openIt();
+    await screen.findByRole("combobox");
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+
+    openIt();
+
+    expect(await screen.findByText("We couldn't load the weeks.")).toBeInTheDocument();
+    expect(screen.queryByRole("combobox")).not.toBeInTheDocument();
+  });
+
   it("asks before discarding a change on Escape, as a dialog without a read does", async () => {
     renderMove({ read: () => Promise.resolve(STARTS) });
     openIt();
@@ -535,6 +550,25 @@ describe("FormDialog that reads what it offers when it opens", () => {
     expect(await theSelect()).toBeDisabled();
     expect(screen.getByTestId("move-dialog")).toContainElement(screen.getByTestId("move-message"));
     expect(screen.getByTestId("move-message")).toHaveFocus();
+  });
+
+  it("asks a write's question about the value chosen from the read, and sends it only once confirmed", async () => {
+    const { send } = renderMove({
+      asks: { title: ({ body }) => `Start with ${body.startId}?`, confirmLabel: "Yes, move it" },
+      read: () => Promise.resolve(STARTS),
+    });
+    openIt();
+    const box = await screen.findByRole("combobox");
+    const other = STARTS.starts.find(({ isCurrent }) => !isCurrent)?.id ?? "";
+    fireEvent.change(box, { target: { value: other } });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    expect(await screen.findByText(`Start with ${other}?`)).toBeInTheDocument();
+    expect(send).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Yes, move it" }));
+
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
   });
 
   it("takes functions of the data only together with `reads`", () => {

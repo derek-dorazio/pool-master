@@ -14,7 +14,7 @@ import { FormChecks, FormChoice, FormEmails, LockedValue, type CheckOption, type
 import { issueWords } from "./form-issue-words";
 import { IconPalette, type IconPaletteOption } from "./icon-palette";
 import { ExpandableRow } from "./expandable-row";
-import { ConfirmDialog } from "./modal-templates";
+import { AskedQuestion, ConfirmDialog } from "./modal-templates";
 import { Notice } from "./notice";
 import type { StatedRefusal } from "./refusal";
 import { Text } from "./text";
@@ -278,7 +278,11 @@ export type FormOf<Schema extends FormSchema, TAnswer, TRequest> = {
   fields: (field: FormFieldBuilder<FormValues<Schema>>) => readonly FormFieldEntry[];
   /** What the form starts from. Read once, when the form opens: a background refresh never overwrites what is being typed. */
   values: FormStart<Schema>;
-  /** The write's definition. One form, one write. */
+  /**
+   * The write's definition. One form, one write. One that `asks` is asked once the form's own
+   * checks have passed, and saves when confirmed: the form reads that from the definition, and a
+   * screen neither asks for it nor can leave it out.
+   */
   write: ApiWrite<TAnswer, TRequest> & { savesOnPress?: never };
   /** The checked values as the write's request. */
   request: (values: z.output<Schema>) => TRequest;
@@ -427,8 +431,8 @@ function resolverOf<Schema extends FormSchema>(schema: Schema, fields: readonly 
         errors[key] = { type: EMAILS_NOT_VALID, message: displayString('page.shared.formEmailsNotValid', { addresses: notValid.join(", ") }), types: { [EMAILS_NOT_VALID]: notValid } };
         continue;
       }
-      // A yes the API requires and has not got is missing, as an empty text is.
-      const isMissing = sent[key] === undefined || sent[key] === null || (field?.kind === "yesNo" && sent[key] === false);
+      // An empty box the API refuses is missing whatever its shortest length, as is a yes it requires and has not got.
+      const isMissing = sent[key] === undefined || sent[key] === null || sent[key] === "" || (field?.kind === "yesNo" && sent[key] === false);
       errors[key] = { type: issue.code, message: issueWords(issue, label, isMissing) };
     }
     // The API's check on a field is said first; the form's own only where the API had none.
@@ -480,8 +484,8 @@ export type FormEngine<Schema extends FormSchema> = {
   fields: ReactNode;
   /** Why the last save was refused, at the top of the form. A frame places this once, above the fields. */
   message: ReactNode;
-  /** The question asked before changes are discarded. A frame places this once. */
-  discardQuestion: ReactNode;
+  /** What the form may ask: before changes are discarded, and the question its write asks. A frame places this once. */
+  questions: ReactNode;
   isBusy: boolean;
   /** Whether the button is on: always on a form that creates or submits, after a change on one that edits. */
   canSave: boolean;
@@ -559,6 +563,8 @@ export function useFormEngine<Schema extends FormSchema, TAnswer, TRequest exten
   // The writes the form's write waits with (`writesThatWait`): a write in no group waits only with its own runs.
   const group = useWaitingGroupOf(write);
   const actionLabel = creates ?? submits;
+  // The question the write asks, while it is open: the checked request, and the name typed back where it wants one.
+  const [asked, setAsked] = useState<{ request: TRequest; typed: string } | null>(null);
   const [isAskingToDiscard, setIsAskingToDiscard] = useState(false);
   // A check failed on a value no field shows: said at the top, since no field can say it.
   const [hasUnshownCheck, setHasUnshownCheck] = useState(false);
@@ -634,13 +640,26 @@ export function useFormEngine<Schema extends FormSchema, TAnswer, TRequest exten
     const about = refusedKey(error);
     return about !== undefined && showsItsOwnCheck(fieldsNow.current, about) ? about : undefined;
   };
-  const checkAndSave = form.handleSubmit(async (checked) => {
-    const outcome = await save.run(request(checked));
+  // Where the keyboard goes after a question: moved once the question, which holds it, has gone.
+  const onceAnswered = useRef<(() => void) | null>(null);
+  useEffect(() => {
+    if (asked !== null) return;
+    onceAnswered.current?.();
+    onceAnswered.current = null;
+  }, [asked]);
+  const afterQuestion = (moveKeyboard: () => void) => {
+    if (write.asks === undefined) moveKeyboard();
+    else onceAnswered.current = moveKeyboard;
+  };
+  const send = async (checkedRequest: TRequest) => {
+    const outcome = await save.run(checkedRequest);
+    // Answered either way, the question goes: a refusal is said on the form, where it can be put right.
+    setAsked(null);
     if (!outcome.saved) {
       refusedAt.current = group.latestRunNow();
       const about = fieldRefused(outcome.error);
-      if (about === undefined) showMessage();
-      else focusWhenLive.current = about;
+      if (about !== undefined) focusWhenLive.current = about;
+      else afterQuestion(showMessage);
       return;
     }
     // What was saved is what the form now starts from, so a form that stays on its page waits for
@@ -655,6 +674,21 @@ export function useFormEngine<Schema extends FormSchema, TAnswer, TRequest exten
     form.reset(kept as FormValues<Schema>);
     onSaved();
     then?.(outcome.answer);
+  };
+  const confirm = (confirmed: TRequest) => {
+    if (isSending.current) return;
+    isSending.current = true;
+    void send(confirmed).finally(() => {
+      isSending.current = false;
+    });
+  };
+  const checkAndSave = form.handleSubmit(async (checked) => {
+    if (write.asks === undefined) {
+      await send(request(checked));
+      return;
+    }
+    clearRefusal();
+    setAsked({ request: request(checked), typed: "" });
   }, (failed) => {
     const unshown = Object.keys(failed).filter((key) => !showsItsOwnCheck(fields, key));
     const firstWrong = fields.find((field) => field.key in failed && showsItsOwnCheck(fields, field.key));
@@ -673,6 +707,7 @@ export function useFormEngine<Schema extends FormSchema, TAnswer, TRequest exten
 
   const leave = () => {
     if (save.isPending) return;
+    setAsked(null);
     if (form.formState.isDirty) {
       setIsAskingToDiscard(true);
       return;
@@ -689,7 +724,7 @@ export function useFormEngine<Schema extends FormSchema, TAnswer, TRequest exten
     isBusy: save.isPending,
     isHeld: group.isWaitedOn && !save.isPending,
     leave,
-    holdKeyboard,
+    holdKeyboard: () => afterQuestion(holdKeyboard),
     focusFirstField,
     submit,
     message: (
@@ -863,7 +898,23 @@ export function useFormEngine<Schema extends FormSchema, TAnswer, TRequest exten
         })}
       </fieldset>
     ),
-    discardQuestion: (
+    questions: (
+      <>
+      {write.asks === undefined || asked === null ? null : (
+        <AskedQuestion
+          asks={write.asks}
+          isOpen
+          isPending={save.isPending}
+          onClose={() => setAsked(null)}
+          onConfirm={confirm}
+          onType={(typed) => setAsked({ ...asked, typed })}
+          refusal={null}
+          request={asked.request}
+          shown={undefined}
+          testId={`${testId}-question`}
+          typed={asked.typed}
+        />
+      )}
       <ConfirmDialog
         cancelLabel={displayString('page.shared.formKeepEditing')}
         confirmLabel={displayString('page.shared.formDiscard')}
@@ -886,6 +937,7 @@ export function useFormEngine<Schema extends FormSchema, TAnswer, TRequest exten
         title={displayString('page.shared.formDiscardTitle')}
         tone="danger"
       />
+      </>
     ),
   };
 }

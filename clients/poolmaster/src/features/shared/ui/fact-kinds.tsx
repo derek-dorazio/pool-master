@@ -3,7 +3,7 @@ import { displayString, type SharedEnums } from "@poolmaster/contract/display-st
 import type { AnchorHTMLAttributes, ComponentProps, ReactNode } from "react";
 import { Link } from "react-router";
 import { cn, PHONE_REACH } from "./class-names";
-import { formatGridDate, type DateDisplayFormat } from "./date-time-format";
+import { formatGridDate, formatMonthYearDisplay, type DateDisplayFormat } from "./date-time-format";
 import { DateDisplay } from "./date-time";
 import { DetailsPeek, type DetailsPeekProps } from "./details-peek";
 import { useDisplayPreferences } from "./display-preferences";
@@ -12,6 +12,7 @@ import type { TonedEnum } from "./enum-tones";
 import { HelpTip, type WordsHelp } from "./help-tip";
 import { MineMarker } from "./mine-marker";
 import { TeamLine, type TeamLineMark } from "./team-line";
+import { NOTHING_YET } from "./format";
 import { Text } from "./text";
 
 /** A range of dates: either end may be blank, leaving that side open. */
@@ -28,6 +29,9 @@ export type FactHelp = WordsHelp & Pick<ComponentProps<typeof HelpTip>, "learnMo
 
 /** How a date is written: its month as a word (the default) or a number, and the words for no date. */
 type DateWriting = { format?: DateDisplayFormat; blank?: string };
+
+/** How much of a labelled date is written: its day and time, or its month and year alone ("Jan 2027"). */
+type DateShows = "dayAndTime" | "month";
 
 /** The line under a text or a name, as a fact of its own: never words and a date a page has joined. */
 export type DetailFact = Exclude<Fact, { kind: "name" }>;
@@ -63,8 +67,8 @@ export type Fact =
   /** Yes or No, and nothing while unknown. */
   | { kind: "boolean"; value: boolean | null }
   | ({ kind: "date" | "datetime"; value: Date | string | null } & DateWriting)
-  /** An instant with the words that say what it is, read as one phrase: "Entries close Apr 9, 8:35 AM". The words follow a status the API sent, never a comparison of times. */
-  | { kind: "labelledDate"; label: string; value: string }
+  /** An instant with the words that say what it is, read as one phrase: "Entries close Apr 9, 8:35 AM". The words follow a status the API sent, never a comparison of times. `shows: "month"` is for a date whose day does not matter to the reader, such as how long someone has been a member. */
+  | { kind: "labelledDate"; label: string; value: string; shows?: DateShows }
   | ({ kind: "dateRange"; value: DateRangeValue | null } & DateWriting)
   /** An enum the API sent, as its `EnumBadge`; nothing while it has none. */
   | { kind: "status"; enumName: TonedEnum; value: SharedEnums[TonedEnum] | null }
@@ -75,9 +79,6 @@ export type Fact =
 
 /** An enum the API sent, for a slot that takes only a status. */
 export type StatusFact = Extract<Fact, { kind: "status" }>;
-
-/** Stands for a figure the API has not sent yet, such as an entry's place before anything is scored, or a team not picked. */
-const NOTHING_YET = "—";
 
 /** The mark each outcome of a picked team draws; a push counts for neither side, so it has none. */
 const OUTCOME_MARK: Record<PickOutcome, TeamLineMark> = {
@@ -128,7 +129,12 @@ export function AlignedFactValue({ align, fact, isOneLine = false, linkProps, te
         </span>
       ) : fact.text;
     case "labelledDate":
-      return <>{fact.label} <DateDisplay tone="inherit" value={fact.value} /></>;
+      return (
+        <>
+          {fact.label}{" "}
+          {fact.shows === "month" ? formatMonthYearDisplay(fact.value, preferences) : <DateDisplay tone="inherit" value={fact.value} />}
+        </>
+      );
     case "boolean":
       return fact.value === null ? null : displayString(fact.value ? "page.shared.factYes" : "page.shared.factNo");
     case "date":
