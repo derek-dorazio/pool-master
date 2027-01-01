@@ -3,7 +3,7 @@
  * that moved the contest no longer hands over, and asks the notices for the same emails.
  */
 import type { ContestEntryStandingResult, ContestEntryWithSquad, GameLock, SlotTiebreakerRuleRow, SportEventNotice } from '@poolmaster/shared/db';
-import { BackgroundJobSubjectKind, BackgroundJobType, ContestEventChangeKind, ContestStatus, ContestType, MatchStatus, PickWindowScope, SportEventStatus, type ContestRules } from '@poolmaster/shared/domain';
+import { JobStartedAs, BackgroundJobSubjectKind, BackgroundJobType, ContestEventChangeKind, ContestStatus, ContestType, MatchStatus, PickWindowScope, SportEventStatus, type ContestRules } from '@poolmaster/shared/domain';
 import {
   ContestEmailJobs,
   contestEventChangedEmailsJob,
@@ -179,7 +179,7 @@ describe('ContestEmailJobs', () => {
 
 describe('contest email job requests', () => {
   // The job builders are the unit here: what started their jobs is an input the queue is given.
-  const queue = new BackgroundJobQueue({ now: () => new Date(), jobs: inMemoryBackgroundJobs(), currentStart: () => TEST_JOB_START });
+  const queue = new BackgroundJobQueue({ startedAs: JobStartedAs.FOLLOW_UP, now: () => new Date(), jobs: inMemoryBackgroundJobs(), currentStart: () => TEST_JOB_START });
 
   it('keys each job by its type and contest, so a second move before it runs queues nothing more', () => {
     expect(contestStartedEmailsJob(queue, 'contest-1', 'sport-event-1')).toEqual({
@@ -187,7 +187,7 @@ describe('contest email job requests', () => {
       payload: { contestId: 'contest-1', sportEventId: 'sport-event-1' },
       sportEventId: 'sport-event-1',
       runAt: undefined,
-      start: TEST_JOB_START,
+      start: TEST_JOB_START, startedAs: JobStartedAs.FOLLOW_UP,
       dedupeKey: 'CONTEST_STARTED_EMAILS:contest-1',
       subject: { kind: BackgroundJobSubjectKind.CONTEST, id: 'contest-1' },
     });
@@ -195,7 +195,7 @@ describe('contest email job requests', () => {
       type: BackgroundJobType.CONTEST_SETTLED_EMAILS,
       payload: { contestId: 'contest-1' },
       runAt: undefined,
-      start: TEST_JOB_START,
+      start: TEST_JOB_START, startedAs: JobStartedAs.FOLLOW_UP,
       dedupeKey: 'CONTEST_SETTLED_EMAILS:contest-1',
       subject: { kind: BackgroundJobSubjectKind.CONTEST, id: 'contest-1' },
     });
@@ -305,14 +305,14 @@ describe('contest email job requests', () => {
     });
 
     it('builds a job of ids only, keyed by the contest, the event and the kind of change, so two moves before it runs are one job (#3039)', () => {
-      const queue = new BackgroundJobQueue({ now: () => new Date(), jobs: inMemoryBackgroundJobs(), currentStart: () => TEST_JOB_START });
+      const queue = new BackgroundJobQueue({ startedAs: JobStartedAs.FOLLOW_UP, now: () => new Date(), jobs: inMemoryBackgroundJobs(), currentStart: () => TEST_JOB_START });
 
       expect(contestEventChangedEmailsJob(queue, 'contest-1', 'sport-event-1', { kind: 'CANCELLED' })).toEqual({
         type: BackgroundJobType.CONTEST_EVENT_CHANGED_EMAILS,
         payload: { contestId: 'contest-1', sportEventId: 'sport-event-1', change: { kind: 'CANCELLED' } },
         sportEventId: 'sport-event-1',
         runAt: undefined,
-        start: TEST_JOB_START,
+        start: TEST_JOB_START, startedAs: JobStartedAs.FOLLOW_UP,
         dedupeKey: 'CONTEST_EVENT_CHANGED_EMAILS:contest-1:sport-event-1:cancelled',
       });
       expect(contestEventChangedEmailsJob(queue, 'contest-1', 'sport-event-1', { kind: 'RESCHEDULED' }).dedupeKey)
@@ -320,7 +320,7 @@ describe('contest email job requests', () => {
     });
 
     it('parses a job queued in the old shape, with the starts it copied, to ids only (#3039)', () => {
-      const queue = new BackgroundJobQueue({ now: () => new Date(), jobs: inMemoryBackgroundJobs(), currentStart: () => TEST_JOB_START });
+      const queue = new BackgroundJobQueue({ startedAs: JobStartedAs.FOLLOW_UP, now: () => new Date(), jobs: inMemoryBackgroundJobs(), currentStart: () => TEST_JOB_START });
       const old = { contestId: 'contest-1', sportEventId: 'sport-event-1', change: { kind: 'RESCHEDULED', startsAt: '2026-04-16T11:40:00.000Z', previousStart: '2026-04-09T11:40:00.000Z' } };
 
       expect(queue.request(BackgroundJobType.CONTEST_EVENT_CHANGED_EMAILS, old as BackgroundJobPayload<typeof BackgroundJobType.CONTEST_EVENT_CHANGED_EMAILS>, { dedupeKey: null }).payload)

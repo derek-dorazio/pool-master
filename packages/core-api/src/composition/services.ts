@@ -37,6 +37,7 @@ import { ProviderDocumentService } from '../modules/ingestion/provider-document-
 import { ProviderDocumentScopes } from '../modules/ingestion/provider-document-scope';
 import { ProviderSettingsService, type ProviderSettingsServiceDeps } from '../modules/ingestion/provider-settings-service';
 import { BackgroundJobQueue } from '../modules/background-jobs';
+import type { JobStartedOffSchedule } from '../modules/background-jobs/background-job-queue';
 import { SportEventTierService, type SportEventTierServiceDeps } from '../modules/events/sport-event-tier-service';
 import { OverrideFindings } from '../modules/ingestion/findings/override-findings';
 import { PredictionService, type PredictionServiceDeps } from '../modules/selections/prediction-service';
@@ -486,8 +487,8 @@ export function buildProviderDocumentService(adapters: ModulePorts, deps: Omit<C
 }
 
 /** The one way to queue a background job, over the job table. */
-export function buildBackgroundJobQueue(adapters: ModulePorts, deps: Omit<ConstructorParameters<typeof BackgroundJobQueue>[0], 'jobs'>): BackgroundJobQueue {
-  return new BackgroundJobQueue({ ...deps, jobs: adapters.backgroundJobs });
+export function buildBackgroundJobQueue<StartedAs extends JobStartedOffSchedule>(adapters: ModulePorts, deps: Omit<ConstructorParameters<typeof BackgroundJobQueue<StartedAs>>[0], 'jobs'>): BackgroundJobQueue<StartedAs> {
+  return new BackgroundJobQueue<StartedAs>({ ...deps, jobs: adapters.backgroundJobs });
 }
 
 /** The one insert path for roster picks and draws. */

@@ -32,7 +32,7 @@ import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../core/clock';
 import type { BackgroundJobRepository, ContestResettleRepository, LeagueRepository, ResettleCandidate, ResettleCandidateFilter, SlotPlayReader, SlotStatusRepository, EventSlotState, SportEventRepository, ContestTypeDefinitionReader } from '@poolmaster/shared/db';
 import { CodedError, ContestStatus, isSlotChangedAfterCompleted, SeasonSlotStatus, type BackgroundJobOutcome, type AutomaticResettle, type BackgroundJobRequest, type QueuedResettle, type SlotResettleConsequence, type SlotResettleRefusal, RESETTLE_GIVE_UP_AFTER_MS, type ContestTypeDefinition } from '@poolmaster/shared/domain';
-import type { JobRequests } from '../background-jobs/background-job-queue';
+import type { JobRequests, OwnRequestJobs } from '../background-jobs/background-job-queue';
 import { QueuesJobs, RunAgainLater, type BackgroundJobAnswer } from '../background-jobs/background-job-outcome';
 import type { BackgroundJobContext } from '../background-jobs/background-job-runner';
 import { yearClosedRefusal, type ChampionshipYearFrozenRead } from '../championship/year-open';
@@ -74,6 +74,8 @@ export interface SlotResettleServiceDeps {
   domainEvents: Pick<DomainEvents, 'collect'>;
   /** Builds the Re-settle's job, which the root admin's route starts (#3152); the job's own fan-out is its answer. */
   jobs: JobRequests;
+  /** The door for work a person asked for by name (#4529): a failed one is theirs to press again. */
+  ownRequestJobs: OwnRequestJobs;
   now: Clock;
   /** How long its jobs wait between looks at a slot or its contests: they settle in minutes. */
   recheckMs: number;
@@ -163,7 +165,7 @@ export class SlotResettleService {
       data: { sportEventId, seasonSlotId, contests: consequence.resettles.contests },
     }, 'A root admin re-settled a Season slot');
     // The Re-settle is its job; the request writes nothing else (18.B).
-    return { consequence, job: resettleSlotContestsJob(this.deps.jobs, { of: ResettleOf.ROOT_ADMIN, seasonSlotId, sportEventId, requestedAt: this.now() }) };
+    return { consequence, job: resettleSlotContestsJob(this.deps.ownRequestJobs, { of: ResettleOf.ROOT_ADMIN, seasonSlotId, sportEventId, requestedAt: this.now() }) };
   }
 
   /**

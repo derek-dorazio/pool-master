@@ -17,6 +17,8 @@ with a deployment, by PR:
 - how each pricing profile prices a field (`pricing-profile-definition.ts`);
 - what a background job type is about, and whether its failure for good needs a root admin
   (`background-job-type-definition.ts`);
+- which job types a schedule (the sync tick, a timed sweep) queues, so a type its schedule runs
+  again can name it (`job-schedule-definition.ts`);
 - what results a scoring family stores, and whether its feed states places
   (`scoring-family-definition.ts`);
 - what actions a sync finding kind offers and which groups of kinds it is in
