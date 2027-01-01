@@ -82,8 +82,6 @@ export interface NotifiedProviderPace {
 /** Each provider sending notifications, by its code, with its own pace from its row. */
 export type NotifiedProviderCadence = ReadonlyMap<ProviderCode, NotifiedProviderPace>;
 
-/** One hour, for the stat correction window's hours. */
-
 export interface SyncTickOptions {
   sportLeagues: Pick<SportLeagueSyncReads, 'findEventSynced'>;
   dueWork: SyncDueWorkReads;

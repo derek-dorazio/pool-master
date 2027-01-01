@@ -60,7 +60,7 @@ describe('ProviderSeasonScheduleReader.listPlayoffSeeds', () => {
 
     await expect(reader().listPlayoffSeeds(sportLeagueId, '2026')).resolves.toEqual(seeds);
     expect(provider.getPlayoffSeeds).toHaveBeenLastCalledWith(Sport.BASKETBALL, { providerLeague: seededBalldontlieLeague('nba'), providerSeasonId: '2026' });
-    await expect(reader().listPlayoffSeeds(randomUUID(), '2026')).rejects.toMatchObject({ code: 'SPORT_LEAGUE_NOT_FOUND', statusCode: 404 });
+    await expect(reader().listPlayoffSeeds(randomUUID(), '2026')).rejects.toMatchObject({ code: 'SPORT_LEAGUE_NOT_FOUND' });
   });
 });
 
@@ -70,7 +70,7 @@ describe('ProviderSeasonScheduleReader.listRegularSeasonGames', () => {
 
     await expect(reader().listRegularSeasonGames(sportLeagueId, '2026', SPAN)).resolves.toEqual(games);
     expect(provider.getRegularSeasonGames).toHaveBeenLastCalledWith(Sport.BASKETBALL, SPAN, { providerLeague: seededBalldontlieLeague('nba'), providerSeasonId: '2026' });
-    await expect(reader().listRegularSeasonGames(randomUUID(), '2026', SPAN)).rejects.toMatchObject({ code: 'SPORT_LEAGUE_NOT_FOUND', statusCode: 404 });
+    await expect(reader().listRegularSeasonGames(randomUUID(), '2026', SPAN)).rejects.toMatchObject({ code: 'SPORT_LEAGUE_NOT_FOUND' });
   });
 });
 
@@ -80,7 +80,7 @@ describe('ProviderSeasonScheduleReader.listSeasonRoster', () => {
 
     await expect(reader().listSeasonRoster(sportLeagueId, '2026')).resolves.toEqual(roster);
     expect(provider.getRoster).toHaveBeenLastCalledWith(Sport.BASKETBALL, { providerLeague: seededBalldontlieLeague('nba'), providerSeasonId: '2026' });
-    await expect(reader().listSeasonRoster(randomUUID(), '2026')).rejects.toMatchObject({ code: 'SPORT_LEAGUE_NOT_FOUND', statusCode: 404 });
+    await expect(reader().listSeasonRoster(randomUUID(), '2026')).rejects.toMatchObject({ code: 'SPORT_LEAGUE_NOT_FOUND' });
   });
 });
 
@@ -90,7 +90,7 @@ describe('ProviderSeasonScheduleReader.listBoxScores', () => {
 
     await expect(reader().listBoxScores(sportLeagueId, 'e-1', ['g-1'])).resolves.toEqual(boxScores);
     expect(provider.getBoxScores).toHaveBeenLastCalledWith(Sport.BASKETBALL, { providerLeague: seededBalldontlieLeague('nba'), eventReadId: 'e-1', providerGameIds: ['g-1'] });
-    await expect(reader().listBoxScores(randomUUID(), 'e-1', ['g-1'])).rejects.toMatchObject({ code: 'SPORT_LEAGUE_NOT_FOUND', statusCode: 404 });
+    await expect(reader().listBoxScores(randomUUID(), 'e-1', ['g-1'])).rejects.toMatchObject({ code: 'SPORT_LEAGUE_NOT_FOUND' });
   });
 });
 

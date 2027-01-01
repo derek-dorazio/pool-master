@@ -3,6 +3,7 @@
  * severity, its status and what an admin can do about it. A finding always names its sport
  * league; its event, Provider and the provider's own value are there when its kind has them.
  */
+import { MINUTE_MS } from './durations';
 import { type AdminOverrideFact, ProviderSyncFindingAction, type ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, ProviderSyncFindingReason, SlotProviderMatchType, type CupName, type EventNameFields, type ProviderSyncKind, type SeriesFormat, type SlotKind, type Sport } from '@poolmaster/contract';
 import type { BackgroundJobStarter } from './background-jobs';
 import type { IdentityMappedValueKind, OverdueGameFindingKind, ProviderSyncFindingKindDefinition, ProviderSyncFindingOwnSubject } from './provider-sync-finding-kind-definition';
@@ -238,4 +239,4 @@ export function isOverdueGameFindingKind(kindDefinition: ProviderSyncFindingKind
 }
 
 /** How long a Provider rate limits every call before its leagues get a WARNING: when a root admin is told, so a product rule and not system tuning. */
-export const PROVIDER_RATE_LIMITED_WARNING_AFTER_MS = 15 * 60_000;
+export const PROVIDER_RATE_LIMITED_WARNING_AFTER_MS = 15 * MINUTE_MS;

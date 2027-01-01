@@ -265,7 +265,7 @@ export class AppSettingsService {
           expectedUpdatedAt: current.updatedAt,
         });
       } catch (error) {
-        if (!((error instanceof CodedError && error.code === 'SETTINGS_CONFLICT')) || attempt >= 2) {
+        if (!(error instanceof CodedError && error.code === 'SETTINGS_CONFLICT') || attempt >= 2) {
           throw error;
         }
       }

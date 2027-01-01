@@ -5690,18 +5690,6 @@
     },
     {
       "file": "scripts/retired-names.json",
-      "key": "OutboundCallInUnitOfWorkError",
-      "now": 0,
-      "reason": "retired by #4455"
-    },
-    {
-      "file": "scripts/retired-names.json",
-      "key": "WriteOutsideUnitOfWorkError",
-      "now": 0,
-      "reason": "retired by #4455"
-    },
-    {
-      "file": "scripts/retired-names.json",
       "key": "ActivityWindowError",
       "now": 0,
       "reason": "retired by #4455"

@@ -225,7 +225,7 @@ describe('IngestionService.getSyncRun', () => {
     expect(runs.findById).toHaveBeenCalledWith('run-1');
   });
 
-  it('refuses a run that does not exist with ProviderSyncRunNotFoundError', async () => {
+  it('refuses a run that does not exist with SYNC_RUN_NOT_FOUND', async () => {
     const runs = syncRuns();
 
     await expect(service({ registry: registryWith(null), syncRuns: runs }).getSyncRun('missing'))
@@ -241,7 +241,7 @@ describe('IngestionService.syncSportEvent refusals', () => {
   });
   const sportEvents = () => fakeSportEventRepo({ findSyncDetail: jest.fn().mockResolvedValue(event) });
 
-  it('refuses with SportProviderNotFoundError an event whose provider is not running here, naming it, and records no run', async () => {
+  it('refuses with SPORT_PROVIDER_NOT_FOUND an event whose provider is not running here, naming it, and records no run', async () => {
     const runs = syncRuns();
 
     await expect(service({ registry: registryWith(null), syncRuns: runs, sportEvents: sportEvents() }).syncSportEvent(EVENT_ID, ['SCORES'], 'admin', 'a@x.test'))
@@ -249,7 +249,7 @@ describe('IngestionService.syncSportEvent refusals', () => {
     expect(runs.createWithJob).not.toHaveBeenCalled();
   });
 
-  it('refuses with SportProviderNotFoundError an event linked to a provider that is not registered, even when another provider is running', async () => {
+  it('refuses with SPORT_PROVIDER_NOT_FOUND an event linked to a provider that is not registered, even when another provider is running', async () => {
     const runs = syncRuns();
 
     await expect(service({ registry: registryWith(fakeSportDataProvider({ providerCode: ProviderCode.BALLDONTLIE })), syncRuns: runs, sportEvents: sportEvents() })

@@ -43,8 +43,6 @@ import type { ProviderWebhookSwitch } from './provider-webhook-switch';
 import { ChampionshipYearClosedError, type ChampionshipYearFrozenRead } from '../championship/year-open';
 import type { SportLeagueSyncReads } from '../sport-catalog/sport-league-sync-reader';
 
-/** The window the provider list counts rate-limited jobs over (#1881). */
-
 // ---------------------------------------------------------------------------
 // Types
 // ---------------------------------------------------------------------------

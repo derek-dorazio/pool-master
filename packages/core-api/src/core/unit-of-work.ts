@@ -2,7 +2,6 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { Prisma, type PrismaClient } from '@prisma/client';
 import { outsideQueryUsage } from './request-query-usage';
 import { readMemoMark } from './request-read-memo';
-import { CodedError } from '@poolmaster/shared/domain';
 
 /**
  * One unit of work: every write a request or a job makes commits together or not at all (#3005,
@@ -282,6 +281,16 @@ function isBusy(error: unknown, started: boolean): boolean {
   return error.code === 'P2010' && typeof meta === 'object' && meta !== null && Reflect.get(meta, 'code') === LOCK_NOT_AVAILABLE;
 }
 
+/** A programming error, so its own class and never a `CodedError`, which a catch may read as a refused rule. */
+class WriteOutsideUnitOfWorkError extends Error {
+  readonly code = 'WRITE_OUTSIDE_UNIT_OF_WORK';
+
+  constructor(readonly model: string, readonly operation: string) {
+    super('A write ran outside a unit of work. Writes run only inside a write route, a job, or unitOfWork(): see rules/architecture-rules.md §5.');
+    this.name = 'WriteOutsideUnitOfWorkError';
+  }
+}
+
 /**
  * Refuses a write made with no unit of work open: reports it, then throws (#3697). The report goes
  * to the one sink (`logUnitOfWorkFailuresTo`) before the throw, in every environment, so a caller
@@ -290,7 +299,7 @@ function isBusy(error: unknown, started: boolean): boolean {
  * integration harness fails the test during which it fired.
  */
 function refuseWrite(model: string, operation: string): never {
-  const refused = new CodedError('WRITE_OUTSIDE_UNIT_OF_WORK', `A write ran outside a unit of work (${model}.${operation}). Writes run only inside a write route, a job, or unitOfWork(): see rules/architecture-rules.md §5.`);
+  const refused = new WriteOutsideUnitOfWorkError(model, operation);
   failureLog.error({ action: 'unitOfWork.writeOutside', err: refused }, 'A write was refused because no unit of work was open');
   throw refused;
 }
