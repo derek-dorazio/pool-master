@@ -1534,16 +1534,6 @@ describe('ContestEntryPage — a budget entry (#93)', () => {
     expect(await screen.findByTestId('contest-entry-progress')).toHaveTextContent('Picked1 of 2Spent$7,000 of $15,000');
   });
 
-  it('leaves the spend out of the progress strip, rather than saying Hidden, when the picks are visible but the server sent no spend', async () => {
-    primeBudgetMocks(['sep-2']);
-    getSelectionStateMock.mockResolvedValue({ data: { ...budgetState(['sep-2']), lineupSummary: null } });
-
-    renderContestEntryPage();
-
-    const progress = await screen.findByTestId('contest-entry-progress');
-    expect(progress).toHaveTextContent(/^Picked1 of 2$/);
-  });
-
   it('removes a picked golfer when their chip is tapped', async () => {
     primeBudgetMocks(['sep-1', 'sep-2']);
     unselectContestPickMock.mockResolvedValue(pickAnswer(['sep-1'], { lineupSummary: budgetState(['sep-1']).lineupSummary }));

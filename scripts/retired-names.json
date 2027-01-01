@@ -1668,7 +1668,7 @@
   "PREDICTION_TIEBREAKER_MISSING": 0,
   "canSubmit": 0,
   "submitBlockedReason": 0,
-  "contestBoardOf": 3,
+  "contestBoardOf": 0,
   "formatTimeUntil": 0,
   "formatEventStartsIn": 5,
   "formatStartsIn": 4,

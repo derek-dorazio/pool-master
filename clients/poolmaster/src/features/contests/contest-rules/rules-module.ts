@@ -18,8 +18,8 @@ import { requestNumberRange } from '@/features/shared/ui';
  * are a union with one variant per contest type, and `contestType` is its tag. Everything the web
  * does with one variant (its inputs, its reading into the request, its pick preview, its words)
  * is in that variant's own file in this folder, and `contest-type-table.ts` points at it. The
- * rules form, the rules fields, the pick preview and the members sentence ask the table. Other
- * files still name a contest type until #4376's last PR, which then holds the rule by lint.
+ * rules form, the rules fields, the pick preview and the members sentence ask the table. No other
+ * web file names a contest type: `no-restricted-imports` holds it (rules/react-ui-rules.md §5).
  *
  * Adding a contest type is one file here and one row in the table, and today also: a field of
  * its own in `ContestRulesValues`, `CONTEST_RULES_FORM_SHAPE` and `EMPTY_CONTEST_RULES` below and
@@ -189,10 +189,13 @@ export type RulesInputsProps = RulesContext & {
   values: ContestRulesValues;
 };
 
+/** Which screen a game setup's picks are made on: a list with a pick on each game, a list with one pick among them, or a bracket. */
+export type GamePreviewScreen = 'eachGame' | 'onePick' | 'bracket';
+
 /** The setup's rules as a pick preview reads them: a roster setup's, or a game setup's. */
 export type PreviewRules =
   | { kind: 'roster'; rules: RosterPickPreviewRequest['rules'] }
-  | { kind: 'games'; rules: GamePickPreviewRequest['rules']; pickBasis: GamePickPreviewRequest['pickBasis'] };
+  | { kind: 'games'; screen: GamePreviewScreen; rules: GamePickPreviewRequest['rules']; pickBasis: GamePickPreviewRequest['pickBasis'] };
 
 /**
  * Everything the web does with one variant of the contest rules. The table gives the module for a

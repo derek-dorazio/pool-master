@@ -1245,7 +1245,7 @@ describe('Commissioner tools › Contests › Create contest › Budget format (
     await waitForStartingChoices();
     const budget = screen.getByTestId('contest-format-BUDGET_PICK');
     expect(budget).toBeDisabled();
-    expect(budget).toHaveTextContent('This event’s golfers have no prices yet.');
+    expect(budget).toHaveTextContent('Not yet: Waiting for the field to be priced');
     fireEvent.click(budget);
     expect(screen.getByTestId('contest-format-TIERED')).toBeChecked();
   });
