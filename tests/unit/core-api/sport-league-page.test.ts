@@ -530,7 +530,7 @@ describe('SportLeaguePageService', () => {
     await expect(found.listSyncs('mlb')).resolves.toMatchObject({ provider: { name: 'BALLDONTLIE', providerLeagueId: 'provider-league-1' }, syncs: [{ kind: ProviderSyncKind.EVENTS }, { kind: ProviderSyncKind.FIELD }, { kind: ProviderSyncKind.SCORES }] });
     await expect(found.listEvents('mlb')).resolves.toHaveLength(1);
     await expect(found.getStructure('mlb')).resolves.toEqual({ phases: [] });
-    await expect(found.listSeasons('mlb')).resolves.toEqual({ seasons: [], events: new Map(), openFindingsBySlot: new Map() });
+    await expect(found.listSeasons('mlb')).resolves.toEqual({ seasons: [], events: new Map(), openFindingsBySlot: new Map(), slotStatusMoves: new Map() });
     await expect(found.getEventOverview('e1')).resolves.toMatchObject({ syncs: [{ kind: ProviderSyncKind.FIELD }, { kind: ProviderSyncKind.SCORES }] });
   });
 });

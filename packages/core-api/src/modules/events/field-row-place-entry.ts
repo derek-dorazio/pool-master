@@ -11,12 +11,11 @@
  */
 import type { FastifyBaseLogger } from 'fastify';
 import type { AdminOverrideRepository, FieldGameRepository, FieldStanding, ScoringFamilyDefinitionReader, SportEventParticipantRepository, SportEventRepository } from '@poolmaster/shared/db';
-import { AdminOverrideFact, scoreRankOf } from '@poolmaster/shared/domain';
+import { CodedError, AdminOverrideFact, scoreRankOf, AdminEntryRefusal } from '@poolmaster/shared/domain';
 import type { Clock } from '../../core/clock';
-import { AdminEntryRefusal, decideAdminEntry, refusalError, type AdminOverrideEntries } from '../admin-overrides/admin-entry';
+import { decideAdminEntry, refusalError, type AdminOverrideEntries } from '../admin-overrides/admin-entry';
 import { ADMIN_OVERRIDE_FACT_POLICIES, type FieldRowPlace } from '../admin-overrides/fact-policies';
 import { fieldRowPlaceOf, type StrokePlayResultService } from '../scoring-families/stroke-play/stroke-play-result-service';
-import { SportEventError } from './errors';
 import type { ChampionshipYearFrozenRead } from '../championship/year-open';
 
 const PLACE = ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.FIELD_ROW_PLACE];
@@ -80,13 +79,13 @@ export class FieldRowPlaceEntry {
    */
   async enter(sportEventId: string, sportEventParticipantId: string, entered: FieldRowPlaceEntered, admin: { userId: string; note: string }): Promise<{ place: FieldRowPlace; adminOverrideId: string }> {
     if (!(await this.placeIsFed(sportEventId, sportEventParticipantId))) {
-      throw new SportEventError(`Sport event ${sportEventId}'s places are worked out from its results: correct the result instead.`, 'EVENT_PLACE_WORKED_OUT', 422);
+      throw new CodedError('EVENT_PLACE_WORKED_OUT', `Sport event ${sportEventId}'s places are worked out from its results: correct the result instead.`);
     }
     // The event's lock first, before the place is read (#3501): the score sync's write waits for the entry, or the entry for it.
     const lock = await this.deps.entries.lockFor([AdminOverrideFact.FIELD_ROW_PLACE], { sportEventId });
     const standing = await this.standingOf(sportEventParticipantId);
     if (standing === null) {
-      throw new SportEventError(`Field row ${sportEventParticipantId} has no standing yet: a place comes with its first result.`, 'EVENT_PLACE_NO_STANDING', 409);
+      throw new CodedError('EVENT_PLACE_NO_STANDING', `Field row ${sportEventParticipantId} has no standing yet: a place comes with its first result.`);
     }
     const { position, displayPosition } = scoreRankOf(entered.position, entered.tied);
     const place: FieldRowPlace = { position, displayPosition };
@@ -94,8 +93,8 @@ export class FieldRowPlaceEntry {
     const decision = decideAdminEntry(PLACE, await this.deps.overrides.standingOverride(subject), fieldRowPlaceOf(standing), place, null);
     if (decision.refused !== null) {
       throw refusalError(decision.refused, {
-        [AdminEntryRefusal.SAME_VALUE]: () => new SportEventError('The row already holds that place: send only a place that changes.', 'ADMIN_OVERRIDE_SAME_AS_FEED', 409),
-        [AdminEntryRefusal.REMOVE_TO_RESTORE]: () => new SportEventError('The place entered is the feed\'s the standing correction holds out: remove the correction instead.', 'ADMIN_OVERRIDE_REMOVE_TO_RESTORE', 409),
+        [AdminEntryRefusal.SAME_VALUE]: () => new CodedError('ADMIN_OVERRIDE_SAME_AS_FEED', 'The row already holds that place: send only a place that changes.'),
+        [AdminEntryRefusal.REMOVE_TO_RESTORE]: () => new CodedError('ADMIN_OVERRIDE_REMOVE_TO_RESTORE', 'The place entered is the feed\'s the standing correction holds out: remove the correction instead.'),
         // A place may always be corrected.
         [AdminEntryRefusal.FEED_STATES_IT]: () => new Error('A field row\'s place was refused as fed in full, which a correctable fact never is.'),
       });
@@ -115,7 +114,7 @@ export class FieldRowPlaceEntry {
       this.deps.sportEvents.findScoringFamily(sportEventId),
     ]);
     if (row === null || row.sportEventId !== sportEventId || event === null) {
-      throw new SportEventError(`Field row ${sportEventParticipantId} is not on sport event ${sportEventId}'s field.`, 'EVENT_PARTICIPANT_NOT_FOUND', 404);
+      throw new CodedError('EVENT_PARTICIPANT_NOT_FOUND', `Field row ${sportEventParticipantId} is not on sport event ${sportEventId}'s field.`);
     }
     return this.deps.scoringFamilyDefinitions.definitionOf(event.scoringFamily).feedStatesPlace;
   }

@@ -10,12 +10,11 @@ import type { FastifyBaseLogger } from 'fastify';
 import type { PlatformRuntimeConfigRepository, UserRepository } from '@poolmaster/shared/db';
 import type { PlatformRuntimeConfigChange } from '@poolmaster/shared/domain';
 import { SETTINGS_HISTORY_LIMIT } from '@poolmaster/shared/dto/settings.dto';
-import { formatPersonName, itemAt } from '@poolmaster/shared/domain';
+import { CodedError, formatPersonName, itemAt } from '@poolmaster/shared/domain';
 import type { AppSettingsService, SettingsState } from './app-settings-service';
 import type { SettingsGroup } from './settings-group';
 import type { DomainEvents } from '../domain-events/domain-events';
 import type { JobsForWrite } from '../background-jobs/background-job-queue';
-import type { ApiErrorCode } from '@poolmaster/contract';
 
 export interface SettingsActorView {
   id: string;
@@ -31,26 +30,6 @@ export interface SettingsGroupView {
 export interface SettingsChangeView {
   change: PlatformRuntimeConfigChange;
   changedBy: SettingsActorView | null;
-}
-
-export class SettingsGroupNotFoundError extends Error {
-  readonly statusCode = 404;
-  readonly code: ApiErrorCode = 'SETTINGS_GROUP_NOT_FOUND';
-
-  constructor(key: string) {
-    super(`There is no settings group ${key}.`);
-    this.name = 'SettingsGroupNotFoundError';
-  }
-}
-
-export class SettingsKeyMismatchError extends Error {
-  readonly statusCode = 400;
-  readonly code: ApiErrorCode = 'SETTINGS_KEY_MISMATCH';
-
-  constructor(pathKey: string, bodyKey: string) {
-    super(`The request body is for ${bodyKey} but the path names ${pathKey}.`);
-    this.name = 'SettingsKeyMismatchError';
-  }
 }
 
 export interface PlatformSettingsServiceDeps {
@@ -98,7 +77,7 @@ export class PlatformSettingsService {
   ): Promise<SettingsGroupView> {
     const group = this.group(key);
     if (request.key !== key) {
-      throw new SettingsKeyMismatchError(key, request.key);
+      throw new CodedError('SETTINGS_KEY_MISMATCH', `The request body is for ${request.key} but the path names ${key}.`);
     }
     this.deps.logger?.debug({
       action: 'adminSettings.save.start',
@@ -152,7 +131,7 @@ export class PlatformSettingsService {
   private group(key: string): SettingsGroup<unknown> {
     const group = this.deps.settings.findGroup(key);
     if (!group) {
-      throw new SettingsGroupNotFoundError(key);
+      throw new CodedError('SETTINGS_GROUP_NOT_FOUND', `There is no settings group ${key}.`);
     }
     return group;
   }

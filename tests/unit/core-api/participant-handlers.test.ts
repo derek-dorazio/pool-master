@@ -4,12 +4,11 @@
  * handler does not own reaches the global error handler unchanged.
  */
 import { expect } from '@jest/globals';
-import { ParticipantStatus, ParticipantType, type NamedParticipantProviderMapping } from '@poolmaster/shared/domain';
+import { CodedError, ParticipantStatus, ParticipantType, type NamedParticipantProviderMapping } from '@poolmaster/shared/domain';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
 import { createParticipantHandlers } from '../../../packages/core-api/src/modules/participants/handler';
-import { ParticipantNotFoundError, ParticipantService } from '../../../packages/core-api/src/modules/participants/service';
+import { ParticipantService } from '../../../packages/core-api/src/modules/participants/service';
 import { authUser, callHandler, stubRequest } from '../../support/handler-call';
-import { ParticipantFactEntryError } from '../../../packages/core-api/src/modules/participants/participant-fact-entries';
 import { buildParticipant } from '../../factories';
 import { stubInstance } from '../../support/stub-instance';
 
@@ -44,10 +43,9 @@ describe('participant provider mappings', () => {
     const handlers = handlersOver(service());
 
     const found = await callHandler(handlers.listProviderMappings, stubRequest({ params: { id: 'p1' } }));
-    const missing = await callHandler(handlers.listProviderMappings, stubRequest({ params: { id: 'nope' } }));
-
+    
     expect(found.body).toMatchObject({ providerMappings: [{ providerId: PROVIDER_ROW_ID, providerName: 'BALLDONTLIE', externalId: 'x1' }] });
-    expect(missing).toMatchObject({ statusCode: 404, body: { error: { code: 'PARTICIPANT_NOT_FOUND' } } });
+    await expect(callHandler(handlers.listProviderMappings, stubRequest({ params: { id: 'nope' } }))).rejects.toMatchObject({ code: 'PARTICIPANT_NOT_FOUND' });
   });
 
   it('lists the feed ids a provider has mapped among one sport league\'s participants, for the test data loader to match players by', async () => {
@@ -66,10 +64,9 @@ describe('participant detail, update and delete', () => {
     const handlers = handlersOver(service());
 
     const found = await callHandler(handlers.getParticipant, stubRequest({ params: { id: 'p1' } }));
-    const missing = await callHandler(handlers.getParticipant, stubRequest({ params: { id: 'nope' } }));
-
+    
     expect(found.body).toMatchObject({ participant: { id: 'p1' } });
-    expect(missing).toMatchObject({ statusCode: 404, body: { error: { code: 'PARTICIPANT_NOT_FOUND' } } });
+    await expect(callHandler(handlers.getParticipant, stubRequest({ params: { id: 'nope' } }))).rejects.toMatchObject({ code: 'PARTICIPANT_NOT_FOUND' });
   });
 
   it('passes a failure reading a participant on to the global error handler', async () => {
@@ -81,22 +78,22 @@ describe('participant detail, update and delete', () => {
   it('updates a participant, and answers a missing one with 404 PARTICIPANT_NOT_FOUND', async () => {
     const request = () => stubRequest({ params: { id: 'p1' }, body: { name: 'Scottie' }, authUser: authUser() });
     const updated = await callHandler(handlersOver(service()).updateParticipant, request());
-    const missing = await callHandler(handlersOver(service({ update: () => Promise.reject(new ParticipantNotFoundError('p1')) })).updateParticipant, request());
+    const missing = callHandler(handlersOver(service({ update: () => Promise.reject(new CodedError('PARTICIPANT_NOT_FOUND', 'Participant not found: p1')) })).updateParticipant, request());
 
     expect(updated.body).toMatchObject({ participant: { id: 'p1' } });
-    expect(missing).toMatchObject({ statusCode: 404, body: { error: { code: 'PARTICIPANT_NOT_FOUND' } } });
+    await expect(missing).rejects.toMatchObject({ code: 'PARTICIPANT_NOT_FOUND' });
   });
 
-  it('updates a participant with the root admin\'s note passed apart from the edit, and answers a refused correction with its own status and code (#3285)', async () => {
+  it('updates a participant with the root admin\'s note passed apart from the edit, and answers a refused correction with its own code (#3285)', async () => {
     const update = jest.fn((..._args: unknown[]) => Promise.resolve(buildParticipant({ id: 'p1' })));
     await callHandler(handlersOver(service({ update })).updateParticipant, stubRequest({ params: { id: 'p1' }, body: { nationality: 'DEN', note: 'Official bio says Denmark.' }, authUser: authUser('admin-1') }));
-    const refused = await callHandler(
-      handlersOver(service({ update: () => Promise.reject(new ParticipantFactEntryError('needs a note', 'ADMIN_OVERRIDE_NOTE_REQUIRED', 422)) })).updateParticipant,
+    const refused = callHandler(
+      handlersOver(service({ update: () => Promise.reject(new CodedError('ADMIN_OVERRIDE_NOTE_REQUIRED', 'needs a note')) })).updateParticipant,
       stubRequest({ params: { id: 'p1' }, body: { nationality: 'DEN' }, authUser: authUser('admin-1') }),
     );
 
     expect(update).toHaveBeenCalledWith('p1', { nationality: 'DEN' }, { userId: 'admin-1', note: 'Official bio says Denmark.' });
-    expect(refused).toMatchObject({ statusCode: 422, body: { error: { code: 'ADMIN_OVERRIDE_NOTE_REQUIRED' } } });
+    await expect(refused).rejects.toMatchObject({ code: 'ADMIN_OVERRIDE_NOTE_REQUIRED' });
   });
 
   it('passes any other failure updating a participant on to the global error handler', async () => {

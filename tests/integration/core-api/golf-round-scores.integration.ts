@@ -333,7 +333,7 @@ describe('Golf round scores — bounded by the event\'s scheduled rounds', () =>
     const service = calledVia(createStrokePlayResultService(integrationAdapters(), integrationSyncFindings(), integrationEventDerivations()), viaRootAdminWriteRoute, { persistRoundUpdatesForSportEvent: viaScoreSyncUnit });
 
     await expect(enterRounds(service, event.id, 2, [row(rory.participant.id)]))
-      .rejects.toMatchObject({ code: 'ROUND_BEYOND_SCHEDULE', statusCode: 422 });
+      .rejects.toMatchObject({ code: 'ROUND_BEYOND_SCHEDULE' });
     expect(await getPrisma().sportEventRound.count({ where: { sportEventId: event.id, roundNumber: 2 } })).toBe(0);
   });
 
@@ -342,7 +342,7 @@ describe('Golf round scores — bounded by the event\'s scheduled rounds', () =>
     const service = calledVia(createStrokePlayResultService(integrationAdapters(), integrationSyncFindings(), integrationEventDerivations()), viaRootAdminWriteRoute, { persistRoundUpdatesForSportEvent: viaScoreSyncUnit });
 
     await expect(service.updateRoundScore(event.id, 1, rory.sep.id, { thru: 9 }, ADMIN_SOURCE))
-      .rejects.toMatchObject({ code: 'ROUND_VALUES_REQUIRED', statusCode: 422 });
+      .rejects.toMatchObject({ code: 'ROUND_VALUES_REQUIRED' });
     expect(await roundCount(rory.sep.id)).toBe(0);
     expect(await getPrisma().sportEventParticipantStanding.count({ where: { sportEventParticipantId: rory.sep.id } })).toBe(0);
   });

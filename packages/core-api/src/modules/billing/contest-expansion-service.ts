@@ -10,7 +10,7 @@ import type { FastifyBaseLogger } from 'fastify';
 import type { ContestEntryRepository, ContestExpansionRepository, ContestRepository, LeagueRepository } from '@poolmaster/shared/db';
 import { CodedError, ContestStatus, LeaguePaymentKind, LeagueStatus, type ContestRow, type ContestWithDraw, isLeagueReadOnly } from '@poolmaster/shared/domain';
 import type { BillingConfig, ContestExpansionResponse } from '@poolmaster/shared/dto';
-import { ContestNotFoundError, type ContestService } from '../contests/service';
+import { type ContestService } from '../contests/service';
 import { contestEntriesCap, type PlanEntitlementsService } from '../plans/plan-entitlements-service';
 import type { ContestExpandedNotices } from '../notifications/contest-expanded-notices';
 import { contestExpansionOffers } from './contest-expansion-offers';
@@ -117,7 +117,7 @@ export class ContestExpansionService {
     });
     if (result.status === 'leagueGone') {
       this.deps.logger.warn({ action: 'contestExpansion.leagueGone', data: { leagueId: contest.leagueId, contestId: contest.id } }, 'The league was deleted before the expansion took its lock');
-      throw new ContestNotFoundError(contest.id);
+      throw new CodedError('CONTEST_NOT_FOUND', `Contest not found: ${contest.id}`);
     }
     // An inactivation committed between the check above and the expansion's lock (#3571).
     if (result.status === 'leagueNotIn') this.refuseInactive(contest.leagueId, contest.id);
@@ -154,7 +154,7 @@ export class ContestExpansionService {
     const contest = await this.deps.contests.findWithDrawById(contestId);
     if (!contest || contest.leagueId !== leagueId) {
       this.deps.logger.warn({ action: 'contestExpansion.contestNotFound', data: { leagueId, contestId } }, 'No such contest in the league');
-      throw new ContestNotFoundError(contestId);
+      throw new CodedError('CONTEST_NOT_FOUND', `Contest not found: ${contestId}`);
     }
     return contest;
   }

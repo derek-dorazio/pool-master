@@ -9,7 +9,7 @@ import { AWAY_SIDE, HOME_SIDE, pickSideOf, withHomeAway, homeAwayOf } from '../.
 import { expect } from '@jest/globals';
 import type { ContestEntryRoundMatchPredictionWrite } from '@poolmaster/shared/db';
 import {
-  PicksSubmitRefusal,
+  CodedError, PicksSubmitRefusal,
   BackgroundJobType,
   ContestEntryStatus,
   ContestStatus,
@@ -33,7 +33,6 @@ import { GameResultsReader } from '../../../packages/core-api/src/modules/events
 import { ContestService } from '../../../packages/core-api/src/modules/contests/service';
 import { PredictionService, type GamePicksView } from '../../../packages/core-api/src/modules/selections/prediction-service';
 import type { SubmittedWeek } from '../../../packages/core-api/src/modules/notifications';
-import { SelectionError } from '../../../packages/core-api/src/modules/selections/selection-errors';
 import { expectDefined } from '../../support/expect-defined';
 import { InMemoryContestWorld } from '../../support/in-memory-contest-world';
 import { InMemoryGamePicks } from '../../support/in-memory-game-picks';
@@ -178,10 +177,10 @@ function setup(options: { mode?: PickEmMode; contestStatus?: ContestStatus; cont
   };
 }
 
-async function expectRefused(promise: Promise<unknown>, code: string, statusCode: number): Promise<void> {
+async function expectRefused(promise: Promise<unknown>, code: string): Promise<void> {
   const error = await promise.then(() => undefined, (caught: unknown) => caught);
-  expect(error).toBeInstanceOf(SelectionError);
-  expect(error).toMatchObject({ code, statusCode });
+  expect(error).toBeInstanceOf(CodedError);
+  expect(error).toMatchObject({ code });
 }
 
 /** Saves a full, valid confidence week for Alice, with its tiebreaker, and submits it. */
@@ -220,16 +219,14 @@ describe('PredictionService.saveGamePicks — what a save is refused for', () =>
     const context = setup();
     await expectRefused(
       context.service.saveGamePicks({ ...context.input, actorUserId: undefined, picks: [context.pick(context.games.sunday, 1)] }),
-      'AUTH_SESSION_REQUIRED', 401,
-    );
+      'AUTH_SESSION_REQUIRED');
   });
 
   it('refuses another team\'s member saving the entry\'s picks with 403 ENTRY_ACCESS_DENIED', async () => {
     const context = setup();
     await expectRefused(
       context.service.saveGamePicks({ ...context.input, actorUserId: context.bob.id, picks: [context.pick(context.games.sunday, 1)] }),
-      'ENTRY_ACCESS_DENIED', 403,
-    );
+      'ENTRY_ACCESS_DENIED');
     expect(context.storedPicks()).toEqual([]);
   });
 
@@ -237,24 +234,21 @@ describe('PredictionService.saveGamePicks — what a save is refused for', () =>
     const context = setup({ contestType: ContestType.TIERED });
     await expectRefused(
       context.service.saveGamePicks({ ...context.input, picks: [context.pick(context.games.sunday, 1)] }),
-      'CONTEST_FORMAT_MISMATCH', 409,
-    );
+      'CONTEST_FORMAT_MISMATCH');
   });
 
   it('refuses a slot the contest\'s entries do not pick on with 404 CONTEST_SLOT_NOT_IN_CONTEST', async () => {
     const context = setup();
     await expectRefused(
       context.service.saveGamePicks({ ...context.input, contestSeasonSlotId: 'contest-slot-not-covered', picks: [context.pick(context.games.otherWeekGame, 1)] }),
-      'CONTEST_SLOT_NOT_IN_CONTEST', 404,
-    );
+      'CONTEST_SLOT_NOT_IN_CONTEST');
   });
 
   it('refuses an entry of another contest with 404 CONTEST_ENTRY_NOT_FOUND', async () => {
     const context = setup();
     await expectRefused(
       context.service.saveGamePicks({ ...context.input, entryId: 'entry-elsewhere', picks: [context.pick(context.games.sunday, 1)] }),
-      'CONTEST_ENTRY_NOT_FOUND', 404,
-    );
+      'CONTEST_ENTRY_NOT_FOUND');
   });
 
   it.each([ContestStatus.DRAFT, ContestStatus.COMPLETED])(
@@ -263,8 +257,7 @@ describe('PredictionService.saveGamePicks — what a save is refused for', () =>
       const context = setup({ contestStatus: status });
       await expectRefused(
         context.service.saveGamePicks({ ...context.input, picks: [context.pick(context.games.sunday, 1)] }),
-        'CONTEST_ENTRY_LOCKED', 409,
-      );
+        'CONTEST_ENTRY_LOCKED');
     },
   );
 
@@ -272,12 +265,10 @@ describe('PredictionService.saveGamePicks — what a save is refused for', () =>
     const context = setup();
     await expectRefused(
       context.service.saveGamePicks({ ...context.input, picks: [context.pick(context.games.otherWeekGame, 1)] }),
-      'PREDICTION_GAME_NOT_FOUND', 404,
-    );
+      'PREDICTION_GAME_NOT_FOUND');
     await expectRefused(
       context.service.saveGamePicks({ ...context.input, picks: [context.pick(context.games.cancelled, 1)] }),
-      'PREDICTION_GAME_NOT_FOUND', 404,
-    );
+      'PREDICTION_GAME_NOT_FOUND');
   });
 
   it('refuses a game that has kicked off with 409 PREDICTION_GAME_STARTED, before checking the team picked', async () => {
@@ -291,8 +282,7 @@ describe('PredictionService.saveGamePicks — what a save is refused for', () =>
         ...context.input,
         picks: [{ sportEventRoundMatchId: context.games.thursday.id, sportEventParticipantId: 'field-not-playing', fedSeasonSeatId: null, confidence: 3 }],
       }),
-      'PREDICTION_GAME_STARTED', 409,
-    );
+      'PREDICTION_GAME_STARTED');
   });
 
   it('refuses a team not playing in the game with 422 PREDICTION_TEAM_NOT_IN_GAME, before checking its confidence', async () => {
@@ -302,16 +292,14 @@ describe('PredictionService.saveGamePicks — what a save is refused for', () =>
         ...context.input,
         picks: [{ sportEventRoundMatchId: context.games.sunday.id, sportEventParticipantId: homeAwayOf(context.games.thursday).homeSportEventParticipantId ?? '', fedSeasonSeatId: null, confidence: 99 }],
       }),
-      'PREDICTION_TEAM_NOT_IN_GAME', 400,
-    );
+      'PREDICTION_TEAM_NOT_IN_GAME');
   });
 
   it.each([0, 4])('refuses confidence %p in a three-game confidence week, a cancelled game not counted, with 422 PREDICTION_CONFIDENCE_INVALID', async (confidence) => {
     const context = setup();
     await expectRefused(
       context.service.saveGamePicks({ ...context.input, picks: [context.pick(context.games.sunday, confidence)] }),
-      'PREDICTION_CONFIDENCE_INVALID', 409,
-    );
+      'PREDICTION_CONFIDENCE_INVALID');
   });
 
   it('saves a pick\'em week\'s tiebreaker on the entry\'s row for the week, naming the week\'s last game by kickoff as its game', async () => {
@@ -334,16 +322,14 @@ describe('PredictionService.saveGamePicks — what a save is refused for', () =>
     const context = setup({ mode: PickEmMode.STRAIGHT_UP });
     await expectRefused(
       context.service.saveGamePicks({ ...context.input, picks: [context.pick(context.games.sunday, 1)] }),
-      'PREDICTION_CONFIDENCE_INVALID', 409,
-    );
+      'PREDICTION_CONFIDENCE_INVALID');
   });
 
   it('saves none of a batch when one of its picks is refused', async () => {
     const context = setup();
     await expectRefused(
       context.service.saveGamePicks({ ...context.input, picks: [context.pick(context.games.thursday, 1), context.pick(context.games.sunday, 7)] }),
-      'PREDICTION_CONFIDENCE_INVALID', 409,
-    );
+      'PREDICTION_CONFIDENCE_INVALID');
     expect(context.storedPicks()).toEqual([]);
   });
 
@@ -421,7 +407,7 @@ describe('PredictionService.saveGamePicks — what a save is refused for', () =>
     await submitFullWeek(locked);
     locked.setNow(at(3));
     // Thursday holds 3 and has kicked off, so Sunday cannot take it from that pick.
-    await expectRefused(locked.service.saveGamePicks({ ...locked.input, picks: [locked.pick(locked.games.sunday, 3)] }), 'PREDICTION_CONFIDENCE_INVALID', 409);
+    await expectRefused(locked.service.saveGamePicks({ ...locked.input, picks: [locked.pick(locked.games.sunday, 3)] }), 'PREDICTION_CONFIDENCE_INVALID');
   });
 
   it('takes a save that gives two picks the same confidence value in a draft week, which cannot be submitted until they differ', async () => {
@@ -468,7 +454,7 @@ describe('PredictionService.submitGamePicks — submitting the week', () => {
   it('asks for no receipt when a submit is refused, or when an already submitted week is submitted again', async () => {
     const context = setup();
     await context.service.saveGamePicks({ ...context.input, picks: [context.pick(context.games.thursday, 3)] });
-    await expectRefused(context.service.submitGamePicks(context.input), 'PREDICTION_WEEK_INCOMPLETE', 409);
+    await expectRefused(context.service.submitGamePicks(context.input), 'PREDICTION_WEEK_INCOMPLETE');
     expect(context.receipts).toHaveLength(0);
 
     await submitFullWeek(context);
@@ -488,7 +474,7 @@ describe('PredictionService.submitGamePicks — submitting the week', () => {
     const context = setup();
     await context.service.saveGamePicks({ ...context.input, picks: [context.pick(context.games.thursday, 3), context.pick(context.games.sunday, 2)] });
 
-    await expectRefused(context.service.submitGamePicks(context.input), 'PREDICTION_WEEK_INCOMPLETE', 409);
+    await expectRefused(context.service.submitGamePicks(context.input), 'PREDICTION_WEEK_INCOMPLETE');
     expect(context.weekStatus()).toBe(ContestEntryStatus.DRAFT);
   });
 
@@ -500,7 +486,7 @@ describe('PredictionService.submitGamePicks — submitting the week', () => {
     });
     expect(view.submitRefusal).toBe(PicksSubmitRefusal.CONFIDENCE_INVALID);
 
-    await expectRefused(context.service.submitGamePicks(context.input), 'PREDICTION_CONFIDENCE_INVALID', 409);
+    await expectRefused(context.service.submitGamePicks(context.input), 'PREDICTION_CONFIDENCE_INVALID');
     expect(context.weekStatus()).toBe(ContestEntryStatus.DRAFT);
   });
 
@@ -512,7 +498,7 @@ describe('PredictionService.submitGamePicks — submitting the week', () => {
     });
     expect(view.submitRefusal).toBe(PicksSubmitRefusal.CONFIDENCE_MISSING);
 
-    await expectRefused(context.service.submitGamePicks(context.input), 'PREDICTION_CONFIDENCE_INVALID', 409);
+    await expectRefused(context.service.submitGamePicks(context.input), 'PREDICTION_CONFIDENCE_INVALID');
   });
 
   it('submits a straight-up week whose picks carry no values', async () => {
@@ -536,7 +522,7 @@ describe('PredictionService.submitGamePicks — submitting the week', () => {
 
     // The picks are complete, which is all `submitRefusal` says: the submit itself can carry the tiebreaker (#4313).
     expect((await context.service.getGamePicks(context.input)).submitRefusal).toBeNull();
-    await expectRefused(context.service.submitGamePicks(context.input), 'CONTEST_TIEBREAKER_MISSING', 409);
+    await expectRefused(context.service.submitGamePicks(context.input), 'CONTEST_TIEBREAKER_MISSING');
     expect(context.weekStatus()).toBe(ContestEntryStatus.DRAFT);
   });
 
@@ -555,9 +541,7 @@ describe('PredictionService.submitGamePicks — submitting the week', () => {
     const context = setup();
     await expectRefused(
       context.service.saveGamePicks({ ...context.input, picks: [context.pick(context.games.sunday, 1)], tiebreakerValue }),
-      'CONTEST_TIEBREAKER_OUT_OF_RANGE',
-      422,
-    );
+      'CONTEST_TIEBREAKER_OUT_OF_RANGE');
     expect((await context.service.getGamePicks(context.input)).tiebreakerValue).toBeNull();
   });
 
@@ -565,9 +549,7 @@ describe('PredictionService.submitGamePicks — submitting the week', () => {
     const context = setup({ tiebreaker: null });
     await expectRefused(
       context.service.saveGamePicks({ ...context.input, picks: [context.pick(context.games.sunday, 1)], tiebreakerValue: 40 }),
-      'CONTEST_TIEBREAKER_NOT_TAKEN',
-      409,
-    );
+      'CONTEST_TIEBREAKER_NOT_TAKEN');
   });
 
   it('changes nothing when a submitted week is submitted again, keeping its first submittedAt', async () => {
@@ -589,13 +571,13 @@ describe('PredictionService.submitGamePicks — submitting the week', () => {
     context.setNow(at(2));
     context.setContestStatus(ContestStatus.ACTIVE);
 
-    await expectRefused(context.service.submitGamePicks(context.input), 'CONTEST_ENTRY_LOCKED', 409);
+    await expectRefused(context.service.submitGamePicks(context.input), 'CONTEST_ENTRY_LOCKED');
     expect(context.weekStatus()).toBe(ContestEntryStatus.DRAFT);
   });
 
   it('refuses another team\'s member submitting the entry with 403 ENTRY_ACCESS_DENIED', async () => {
     const context = setup();
-    await expectRefused(context.service.submitGamePicks({ ...context.input, actorUserId: context.bob.id }), 'ENTRY_ACCESS_DENIED', 403);
+    await expectRefused(context.service.submitGamePicks({ ...context.input, actorUserId: context.bob.id }), 'ENTRY_ACCESS_DENIED');
   });
 });
 
@@ -876,7 +858,7 @@ describe('PredictionService — what follows a week that moves status, from the 
   it('writes no job and wakes nothing when a week is submitted, sent back to draft or saved, since a read computes the contest\'s board (#3114)', async () => {
     const context = setup();
     await context.service.saveGamePicks({ ...context.input, picks: [context.pick(context.games.thursday, 3)] });
-    await expectRefused(context.service.submitGamePicks(context.input), 'PREDICTION_WEEK_INCOMPLETE', 409);
+    await expectRefused(context.service.submitGamePicks(context.input), 'PREDICTION_WEEK_INCOMPLETE');
     await submitFullWeek(context);
     await context.service.submitGamePicks(context.input);
     await context.service.saveGamePicks({ ...context.input, picks: [context.pick(context.games.sunday, null)] });
@@ -1002,8 +984,7 @@ describe('PredictionService — after the week\'s first kickoff', () => {
     const context = await kickedOff();
     await expectRefused(
       context.service.saveGamePicks({ ...context.input, picks: [context.pick(context.games.sunday, 1)] }),
-      'PREDICTION_CONFIDENCE_INVALID', 409,
-    );
+      'PREDICTION_CONFIDENCE_INVALID');
     expect(context.weekStatus()).toBe(ContestEntryStatus.SUBMITTED);
     expect(context.storedPicks()).toContainEqual(['game-2', homeAwayOf(context.games.sunday).homeSportEventParticipantId, 2]);
   });
@@ -1015,8 +996,7 @@ describe('PredictionService — after the week\'s first kickoff', () => {
 
     await expectRefused(
       context.service.saveGamePicks({ ...context.input, picks: [context.pick(context.games.sunday, 2, 'away')] }),
-      'PREDICTION_WEEK_INCOMPLETE', 409,
-    );
+      'PREDICTION_WEEK_INCOMPLETE');
     expect(context.weekStatus()).toBe(ContestEntryStatus.SUBMITTED);
   });
 
@@ -1026,14 +1006,14 @@ describe('PredictionService — after the week\'s first kickoff', () => {
     expect(changed).toMatchObject({ tiebreakerValue: 47, status: ContestEntryStatus.SUBMITTED });
 
     context.setNow(at(51));
-    await expectRefused(context.service.saveGamePicks({ ...context.input, picks: [], tiebreakerValue: 30 }), 'CONTEST_ENTRY_LOCKED', 409);
+    await expectRefused(context.service.saveGamePicks({ ...context.input, picks: [], tiebreakerValue: 30 }), 'CONTEST_ENTRY_LOCKED');
     expect((await context.service.getGamePicks(context.input)).tiebreakerValue).toBe(47);
   });
 
   it('reopens the tiebreaker once the slot\'s tiebreaker game is replaced by one still to start, keeping the guess, and locks it again at the new game\'s lock', async () => {
     const context = await kickedOff();
     context.setNow(at(51));
-    await expectRefused(context.service.saveGamePicks({ ...context.input, picks: [], tiebreakerValue: 30 }), 'CONTEST_ENTRY_LOCKED', 409);
+    await expectRefused(context.service.saveGamePicks({ ...context.input, picks: [], tiebreakerValue: 30 }), 'CONTEST_ENTRY_LOCKED');
 
     // Sunday's game is moved out of the week, and the rule replaces it with Monday's, locking at its kickoff.
     const { monday } = context.games;
@@ -1045,12 +1025,12 @@ describe('PredictionService — after the week\'s first kickoff', () => {
     expect(await context.service.getGamePicks(context.input)).toMatchObject({ tiebreakerMatchId: monday.id, tiebreakerValue: 41 });
     await expect(context.service.saveGamePicks({ ...context.input, picks: [], tiebreakerValue: 30 })).resolves.toMatchObject({ tiebreakerValue: 30 });
     context.setNow(at(81));
-    await expectRefused(context.service.saveGamePicks({ ...context.input, picks: [], tiebreakerValue: 35 }), 'CONTEST_ENTRY_LOCKED', 409);
+    await expectRefused(context.service.saveGamePicks({ ...context.input, picks: [], tiebreakerValue: 35 }), 'CONTEST_ENTRY_LOCKED');
   });
 
   it('refuses taking the tiebreaker away from a submitted week after the first kickoff with 409 CONTEST_TIEBREAKER_MISSING', async () => {
     const context = await kickedOff();
-    await expectRefused(context.service.saveGamePicks({ ...context.input, picks: [], tiebreakerValue: null }), 'CONTEST_TIEBREAKER_MISSING', 409);
+    await expectRefused(context.service.saveGamePicks({ ...context.input, picks: [], tiebreakerValue: null }), 'CONTEST_TIEBREAKER_MISSING');
     expect(context.weekStatus()).toBe(ContestEntryStatus.SUBMITTED);
   });
 
@@ -1062,8 +1042,7 @@ describe('PredictionService — after the week\'s first kickoff', () => {
 
     await expectRefused(
       context.service.saveGamePicks({ ...context.input, picks: [context.pick(context.games.monday, 2)] }),
-      'CONTEST_ENTRY_LOCKED', 409,
-    );
+      'CONTEST_ENTRY_LOCKED');
   });
 });
 
@@ -1380,8 +1359,7 @@ describe('PredictionService — a ranked pick\'em\'s slate (#2165)', () => {
     const context = rankedWeek();
     await expectRefused(
       context.service.saveGamePicks({ ...context.input, picks: [context.pick(context.games.sunday, 1)] }),
-      'PREDICTION_GAME_NOT_IN_SLATE', 422,
-    );
+      'PREDICTION_GAME_NOT_IN_SLATE');
     expect(context.storedPicks()).toEqual([]);
   });
 
@@ -1389,8 +1367,7 @@ describe('PredictionService — a ranked pick\'em\'s slate (#2165)', () => {
     const context = rankedWeek();
     await expectRefused(
       context.service.saveGamePicks({ ...context.input, picks: [context.pick(context.games.thursday, 3)] }),
-      'PREDICTION_CONFIDENCE_INVALID', 409,
-    );
+      'PREDICTION_CONFIDENCE_INVALID');
   });
 
   it('submits a week once every slate game is picked, with the tiebreaker on the week\'s latest game even though it is outside the slate', async () => {
@@ -1413,9 +1390,8 @@ describe('PredictionService — a ranked pick\'em\'s slate (#2165)', () => {
     expect(view.games.every((game) => !game.inSlate && !game.canPick)).toBe(true);
     await expectRefused(
       context.service.saveGamePicks({ ...context.input, picks: [context.pick(context.games.thursday, 1)] }),
-      'PREDICTION_SLATE_NOT_SET', 422,
-    );
-    await expectRefused(context.service.submitGamePicks(context.input), 'PREDICTION_SLATE_NOT_SET', 422);
+      'PREDICTION_SLATE_NOT_SET');
+    await expectRefused(context.service.submitGamePicks(context.input), 'PREDICTION_SLATE_NOT_SET');
   });
 
   it('answers a contest with no top N with no slate and every game in it, as before', async () => {

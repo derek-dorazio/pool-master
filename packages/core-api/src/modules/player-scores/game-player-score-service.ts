@@ -52,14 +52,6 @@ export interface GamePlayerScoreCounts {
   rowsWritten: number;
 }
 
-/** A scoring of the same Games wrote first twice running: the job fails and its retry scores again. */
-class GamePlayerScoreConflictError extends Error {
-  constructor(sportEventRoundMatchGameIds: readonly string[]) {
-    super(`Another scoring of Games ${sportEventRoundMatchGameIds.join(', ')} wrote first twice`);
-    this.name = 'GamePlayerScoreConflictError';
-  }
-}
-
 /** The Games to score, and of them those whose first box score read since their final this is (#2670). */
 export interface ScoreGamesInput {
   sportLeagueId: string;
@@ -84,7 +76,7 @@ export class GamePlayerScoreService {
     if (first !== null) return first;
     const second = await this.scoreOnce(input);
     if (second !== null) return second;
-    throw new GamePlayerScoreConflictError(input.sportEventRoundMatchGameIds);
+    throw new Error(`Another scoring of Games ${input.sportEventRoundMatchGameIds.join(', ')} wrote first twice`);
   }
 
   /**

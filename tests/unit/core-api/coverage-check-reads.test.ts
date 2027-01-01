@@ -1,10 +1,10 @@
 import { expect } from '@jest/globals';
-import { ContestType, ParticipantType, ScoringFamily, Sport, SportEventStatus, TierSetKind, type SportEventRoundMatchStructure } from '@poolmaster/shared/domain';
+import { ContestType, ParticipantType, ScoringFamily, Sport, SportEventStatus, TierSetKind, type SportEventRoundMatchStructure, ContestCutoffKind } from '@poolmaster/shared/domain';
 import { batchedCoverageReads, type CoverageCheckReads } from '../../../packages/core-api/src/modules/contest-management/coverage-check-reads';
 import type { ContestCreateSportEventState } from '../../../packages/core-api/src/modules/contest-management/service';
 import type { ContestSetAsk } from '../../../packages/core-api/src/modules/events/event-set-slot-reader';
 import type { SeasonPoolRequest } from '../../../packages/core-api/src/modules/events/sport-event-tier-service';
-import { ContestCutoffKind, type ContestCutoff } from '../../../packages/core-api/src/modules/contests/entry-window';
+import { type ContestCutoff } from '../../../packages/core-api/src/modules/contests/entry-window';
 import type { EventGames } from '../../../packages/core-api/src/modules/contest-management/event-games';
 import { bracketMatches } from '../../support/bracket-fixtures';
 

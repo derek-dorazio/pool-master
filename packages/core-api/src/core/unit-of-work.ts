@@ -11,7 +11,7 @@ import { readMemoMark } from './request-read-memo';
  * are built once with the app's client; that client is `unitOfWorkClient(...)`, which hands each
  * model call to the transaction of the unit of work that is open, so no service passes a
  * transaction around. Outside a unit of work reads go to the plain client, and a write throws
- * `WriteOutsideUnitOfWorkError`: a GET that writes, or a timer that forgot its unit of work, is a
+ * WRITE_OUTSIDE_UNIT_OF_WORK: a GET that writes, or a timer that forgot its unit of work, is a
  * programming error and fails loudly instead of committing half of something.
  *
  * Nothing that leaves the process runs inside a unit of work: a CDN purge or a job runner kick is
@@ -281,14 +281,8 @@ function isBusy(error: unknown, started: boolean): boolean {
   return error.code === 'P2010' && typeof meta === 'object' && meta !== null && Reflect.get(meta, 'code') === LOCK_NOT_AVAILABLE;
 }
 
-/**
- * A write made with no unit of work open: a GET that writes, or work that forgot to open one
- * (#3005). A programming error, so a 500. Its code is listed, so the answer names it and the route
- * table asserts no read ever answers it; `model` and `operation` (the Prisma model, or `$raw` for a
- * raw statement, and the method) go to the request's log with the route, and stay out of the answer.
- */
+/** A programming error, so its own class and never a `CodedError`, which a catch may read as a refused rule. */
 class WriteOutsideUnitOfWorkError extends Error {
-  readonly statusCode = 500;
   readonly code = 'WRITE_OUTSIDE_UNIT_OF_WORK';
 
   constructor(readonly model: string, readonly operation: string) {

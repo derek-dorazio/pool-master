@@ -6,11 +6,10 @@
  *
  * Don't use for: the pick screen, which also says what may still be picked (`PredictionService`).
  */
-import type { MatchSideOutcome, PickOutcome, SportEventRoundMatchStructure } from '@poolmaster/shared/domain';
+import { PickHolderKind, type MatchSideOutcome, type PickOutcome, type SportEventRoundMatchStructure } from '@poolmaster/shared/domain';
 import { finalRoundsOfMatches } from '@poolmaster/shared/domain';
 import type { BracketTeam } from '@poolmaster/shared/db';
 import { pickedTeamOf, predictedOn, resolveBracketPicks, type BracketPick } from '../scoring-families/head-to-head/bracket-picks';
-import { PickHolderKind } from '../scoring-families/head-to-head/pick-holder';
 import type { BracketGames } from './bracket-standings';
 
 /** A bracket pick and how it stands. */

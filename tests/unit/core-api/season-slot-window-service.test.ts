@@ -76,14 +76,14 @@ describe('SeasonSlotWindowService', () => {
   it('refuses a window on a slot its provider does not place by date window with 409 and writes nothing', async () => {
     const { service, writes } = serviceOver(targetOf({ seasonSlotId: 'bowl', slotDefinitionId: 'bowl-definition' }));
 
-    await expect(service.setWindow('bowl', WINDOW, 'admin')).rejects.toMatchObject({ code: 'SEASON_SLOT_TAKES_NO_WINDOW', statusCode: 409 });
+    await expect(service.setWindow('bowl', WINDOW, 'admin')).rejects.toMatchObject({ code: 'SEASON_SLOT_TAKES_NO_WINDOW' });
     expect(writes).toEqual([]);
   });
 
   it('refuses a window on a slot of a league with no events sync with 409, since no provider places its games', async () => {
     const { service, writes } = serviceOver(targetOf({ eventsMappingId: null }));
 
-    await expect(service.setWindow('first-round', WINDOW, 'admin')).rejects.toMatchObject({ code: 'SEASON_SLOT_TAKES_NO_WINDOW', statusCode: 409 });
+    await expect(service.setWindow('first-round', WINDOW, 'admin')).rejects.toMatchObject({ code: 'SEASON_SLOT_TAKES_NO_WINDOW' });
     expect(writes).toEqual([]);
   });
 
@@ -99,15 +99,15 @@ describe('SeasonSlotWindowService', () => {
   it('refuses a window that ends at or before its start with 422 before reading the slot', async () => {
     const { service, writes } = serviceOver(null);
 
-    await expect(service.setWindow('first-round', { ...WINDOW, endsAt: WINDOW.startsAt }, 'admin')).rejects.toMatchObject({ code: 'SEASON_SLOT_WINDOW_INVALID', statusCode: 422 });
-    await expect(service.setWindow('first-round', { ...WINDOW, endsAt: new Date('2027-12-17T00:00:00Z') }, 'admin')).rejects.toMatchObject({ code: 'SEASON_SLOT_WINDOW_INVALID', statusCode: 422 });
+    await expect(service.setWindow('first-round', { ...WINDOW, endsAt: WINDOW.startsAt }, 'admin')).rejects.toMatchObject({ code: 'SEASON_SLOT_WINDOW_INVALID' });
+    await expect(service.setWindow('first-round', { ...WINDOW, endsAt: new Date('2027-12-17T00:00:00Z') }, 'admin')).rejects.toMatchObject({ code: 'SEASON_SLOT_WINDOW_INVALID' });
     expect(writes).toEqual([]);
   });
 
   it('answers 404 for an unknown slot', async () => {
     const { service } = serviceOver(null);
 
-    await expect(service.setWindow('missing', WINDOW, 'admin')).rejects.toMatchObject({ code: 'SEASON_SLOT_NOT_FOUND', statusCode: 404 });
+    await expect(service.setWindow('missing', WINDOW, 'admin')).rejects.toMatchObject({ code: 'SEASON_SLOT_NOT_FOUND' });
   });
 
   it('refuses a window overlapping another window of the competition with 422, and accepts one that ends as the next starts', async () => {
@@ -115,7 +115,7 @@ describe('SeasonSlotWindowService', () => {
     const { service, writes } = serviceOver(targetOf({ otherWindows: [quarterfinal] }));
 
     await expect(service.setWindow('first-round', { ...WINDOW, endsAt: new Date('2027-12-31T00:00:00Z') }, 'admin'))
-      .rejects.toMatchObject({ code: 'SEASON_SLOT_WINDOW_OVERLAPS', statusCode: 422, message: expect.stringContaining('QUARTERFINAL') });
+      .rejects.toMatchObject({ code: 'SEASON_SLOT_WINDOW_OVERLAPS', message: expect.stringContaining('QUARTERFINAL') });
     expect(writes).toEqual([]);
 
     // The window's end is exclusive, so one ending as the next begins holds no game of both.
@@ -126,7 +126,7 @@ describe('SeasonSlotWindowService', () => {
   it('refuses a window on a completed slot with 409, since the sync would re-place its played games', async () => {
     const { service, writes } = serviceOver(targetOf({ status: SeasonSlotStatus.COMPLETED }));
 
-    await expect(service.setWindow('first-round', WINDOW, 'admin')).rejects.toMatchObject({ code: 'SEASON_SLOT_WINDOW_LOCKED', statusCode: 409 });
+    await expect(service.setWindow('first-round', WINDOW, 'admin')).rejects.toMatchObject({ code: 'SEASON_SLOT_WINDOW_LOCKED' });
     expect(writes).toEqual([]);
   });
 });

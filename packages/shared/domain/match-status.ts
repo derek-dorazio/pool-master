@@ -66,6 +66,11 @@ export function isMatchDecided(status: MatchStatus): boolean {
   return DECIDED_MATCH_STATUSES.includes(status);
 }
 
+/** Whether a Match or Game has its result. A cancelled one is not final: it was decided without one (`isMatchDecided`). */
+export function isMatchFinal(status: MatchStatus): boolean {
+  return status === MatchStatus.COMPLETED;
+}
+
 /** Statuses of a Match or Game still without its result: to be played, postponed or under way. A live status is written only over one of these. */
 export const UNDECIDED_MATCH_STATUSES: readonly MatchStatus[] = Object.values(MatchStatus)
   .filter((status) => !isMatchDecided(status));
@@ -154,3 +159,10 @@ export function matchStatusMoveFrom<To extends MatchStatus>(to: To, from: readon
   const move = matchStatusMoveTo(to);
   return { ...move, from: move.from.filter((status) => from.includes(status)) };
 }
+
+/**
+ * Why a final's result cannot change its match (#3833), the checks the feed's batch and the
+ * admin's single entry share (`resultRefusal`): its teams are not both known, its scores cannot be
+ * saved, or a next match its winner or loser plays has a result or scores.
+ */
+export type ResultRefusalCode = 'MATCH_SIDES_NOT_SET' | 'MATCH_RESULT_INVALID' | 'SPORT_EVENT_ROUND_MATCH_RESULT_LOCKED';

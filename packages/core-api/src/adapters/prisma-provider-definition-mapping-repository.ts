@@ -5,10 +5,9 @@
  */
 import { Prisma, PrismaSlotProviderMatchType } from '@prisma/client';
 import type { ConferenceCodeRows, LeaguePositionCode, LeagueSlotValue, ProviderDefinitionMappingCounts, ProviderDefinitionMappingRepository, ProviderDefinitionMappingRows, ProviderDefinitionValues, RosterPositionCode, SeedGroupValueRow, SlotPlacement } from '@poolmaster/shared/db';
-import { PositionProviderCodeMeaning, ProviderSyncKind, SlotProviderMatchType, type ProviderCode, type ProviderPlace, type ProviderSeasonType, type SlotNamePattern } from '@poolmaster/shared/domain';
-import { PLACE_MATCH_TYPES, placeOfMappingRow, readMappedSeasonTypes, SLOT_PROVIDER_PLACE_SELECT } from './prisma-slot-provider-place';
+import { PositionProviderCodeMeaning, ProviderSyncKind, SlotProviderMatchType, type ProviderCode, type ProviderPlace, type ProviderSeasonType, type SlotNamePattern, CONFIRMED_GAMES_MATCH_TYPES, PLACE_MATCH_TYPES, placesByConfirmedGames, placesByWindow, WINDOW_PLACED_MATCH_TYPES } from '@poolmaster/shared/domain';
+import { placeOfMappingRow, readMappedSeasonTypes, SLOT_PROVIDER_PLACE_SELECT } from './prisma-slot-provider-place';
 import { NAMES_POSITION_WHERE, ROSTER_SYNC_RUNS_WHERE } from './prisma-sync-kinds-run';
-import { CONFIRMED_GAMES_MATCH_TYPES, placesByConfirmedGames, placesByWindow, WINDOW_PLACED_MATCH_TYPES } from './slot-placement';
 import type { ClientFor } from '../composition/model-owners';
 import { mayFailOnConstraint } from '../core/unit-of-work';
 

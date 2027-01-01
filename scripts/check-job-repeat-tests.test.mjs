@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { hasRunTwiceTest, readJobTypes, untestedJobTypes } from './check-job-repeat-tests.mjs';
+import { hasRunTwiceTest, readJobTypes, readTypesCommittingMoreThanOnce, typesWithoutStoppedHalfwayTest, untestedJobTypes } from './check-job-repeat-tests.mjs';
 
 describe('readJobTypes', () => {
   it('reads every BackgroundJobType value', () => {
@@ -28,5 +28,32 @@ describe('hasRunTwiceTest', () => {
 describe('untestedJobTypes', () => {
   it('fails every job type with no run-twice test, with no list of types allowed to wait', () => {
     assert.deepEqual(untestedJobTypes({ types: ['A_JOB', 'B_JOB'], titlePaths: ['A_JOB > [run-twice] x'] }), ['B_JOB']);
+  });
+});
+
+describe('readTypesCommittingMoreThanOnce', () => {
+  const entry = (type, fact) => `  [BackgroundJobType.${type}]: {\n    code: BackgroundJobType.${type},\n${fact}  },\n`;
+
+  it('reads the types whose definition says one try commits more than once, and no other', () => {
+    const text = `export const X = {\n${entry('A_JOB', '    commitsMoreThanOnce: true,\n')}${entry('B_JOB', '    commitsMoreThanOnce: false,\n')}};\n`;
+    assert.deepEqual(readTypesCommittingMoreThanOnce(text), ['A_JOB']);
+  });
+
+  it('refuses a definition that does not state the fact as a literal, so none passes unread', () => {
+    const text = `export const X = {\n${entry('A_JOB', '')}};\n`;
+    assert.throws(() => readTypesCommittingMoreThanOnce(text), /A_JOB's definition does not state commitsMoreThanOnce/);
+  });
+
+  it('refuses a file it finds no definition in', () => {
+    assert.throws(() => readTypesCommittingMoreThanOnce('export const X = {};\n'), /No job type definitions found/);
+  });
+});
+
+describe('typesWithoutStoppedHalfwayTest', () => {
+  it('fails a type that commits more than once with no stopped-halfway test, a run-twice test of it not counting', () => {
+    assert.deepEqual(
+      typesWithoutStoppedHalfwayTest({ types: ['A_JOB', 'B_JOB'], titlePaths: ['A_JOB > [stopped-halfway] x', 'B_JOB > [run-twice] y'] }),
+      ['B_JOB'],
+    );
   });
 });

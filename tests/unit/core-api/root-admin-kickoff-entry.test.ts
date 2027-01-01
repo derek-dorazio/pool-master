@@ -2,12 +2,26 @@ import { calledVia, viaAdmin } from '../../support/in-memory-background-jobs';
 import { EventWrite } from '../../../packages/core-api/src/modules/events/event-derivations';
 import { recordingDerivations } from '../../support/event-derivations';
 import { jest } from '@jest/globals';
-import { AdminOverrideFact, AdminOverrideKind, ProviderSyncKind, AdminOverrideLockScope, gameNumbered, StartPrecision, type AdminOverrideScope, type AdminOverrideStoredValue, type AdminOverrideKey, type BackgroundJobRequest, type FactSource, type SportEventRoundMatchResults, type StandingAdminOverride } from '@poolmaster/shared/domain';
+import {
+  CodedError,
+  AdminOverrideFact,
+  AdminOverrideKind,
+  ProviderSyncKind,
+  AdminOverrideLockScope,
+  gameNumbered,
+  StartPrecision,
+  type AdminOverrideScope,
+  type AdminOverrideStoredValue,
+  type AdminOverrideKey,
+  type BackgroundJobRequest,
+  type FactSource,
+  type SportEventRoundMatchResults,
+  type StandingAdminOverride,
+} from '@poolmaster/shared/domain';
 import type { SportEventRoundMatchGameSync } from '@poolmaster/shared/db';
 import { AdminOverrideEntries } from '../../../packages/core-api/src/modules/admin-overrides/admin-entry';
 import { RootAdminKickoffEntry } from '../../../packages/core-api/src/modules/events/root-admin-kickoff-entry';
 import type { SportEventBracketService } from '../../../packages/core-api/src/modules/events/sport-event-bracket-service';
-import { SportEventError } from '../../../packages/core-api/src/modules/events/errors';
 import { eightTeamBracket } from '../../support/bracket-fixtures';
 import { testDomainEvents } from '../../support/domain-events';
 import { gameReadersOver, inMemoryMatchReads, scheduleOf } from '../../support/in-memory-match-reads';
@@ -112,7 +126,7 @@ describe('RootAdminKickoffEntry', () => {
   it('refuses a Game of another event with 404 GAME_KICKOFF_GAME_NOT_FOUND, writing nothing', async () => {
     const { kickoffEntry, updateMatch, opened, gameOneId } = entry();
 
-    await expect(kickoffEntry.enter('event-other', gameOneId, KICKOFF, ADMIN)).rejects.toMatchObject({ code: 'GAME_KICKOFF_GAME_NOT_FOUND', statusCode: 404 });
+    await expect(kickoffEntry.enter('event-other', gameOneId, KICKOFF, ADMIN)).rejects.toMatchObject({ code: 'GAME_KICKOFF_GAME_NOT_FOUND' });
 
     expect([updateMatch.mock.calls.length, opened.length]).toEqual([0, 0]);
   });
@@ -122,7 +136,7 @@ describe('RootAdminKickoffEntry', () => {
     const fed = entry({ gameOne: { scheduledDate: new Date('2027-01-12T03:00:00.000Z'), scheduledDatePrecision: StartPrecision.DATE_TIME } });
 
     await overDay.kickoffEntry.enter(EVENT_ID, overDay.gameOneId, KICKOFF, ADMIN);
-    await expect(fed.kickoffEntry.enter(EVENT_ID, fed.gameOneId, KICKOFF, ADMIN)).rejects.toMatchObject({ code: 'GAME_KICKOFF_FED', statusCode: 409 });
+    await expect(fed.kickoffEntry.enter(EVENT_ID, fed.gameOneId, KICKOFF, ADMIN)).rejects.toMatchObject({ code: 'GAME_KICKOFF_FED' });
 
     expect([overDay.updateMatch.mock.calls.length, overDay.opened.map((each) => each.kind), fed.updateMatch.mock.calls.length, fed.opened]).toEqual([1, [AdminOverrideKind.FILL], 0, []]);
   });
@@ -143,8 +157,8 @@ describe('RootAdminKickoffEntry', () => {
     const fed = entry({ gameOne: timed });
     const own = entry({ gameOne: timed, standing: true });
 
-    await expect(fed.kickoffEntry.enter(EVENT_ID, fed.gameOneId, KICKOFF, ADMIN)).rejects.toMatchObject({ code: 'ADMIN_OVERRIDE_SAME_AS_FEED', statusCode: 409 });
-    await expect(own.kickoffEntry.enter(EVENT_ID, own.gameOneId, KICKOFF, ADMIN)).rejects.toMatchObject({ code: 'ADMIN_OVERRIDE_SAME_AS_FEED', statusCode: 409 });
+    await expect(fed.kickoffEntry.enter(EVENT_ID, fed.gameOneId, KICKOFF, ADMIN)).rejects.toMatchObject({ code: 'ADMIN_OVERRIDE_SAME_AS_FEED' });
+    await expect(own.kickoffEntry.enter(EVENT_ID, own.gameOneId, KICKOFF, ADMIN)).rejects.toMatchObject({ code: 'ADMIN_OVERRIDE_SAME_AS_FEED' });
 
     expect([fed, own].flatMap(({ updateMatch, opened, closed }) => [updateMatch.mock.calls.length, opened.length, closed.length])).toEqual([0, 0, 0, 0, 0, 0]);
   });
@@ -161,9 +175,9 @@ describe('RootAdminKickoffEntry', () => {
     const missing = entry({ isTest: null });
     const synced = entry();
 
-    await expect(missing.kickoffEntry.enter(EVENT_ID, missing.gameOneId, KICKOFF, ADMIN)).rejects.toMatchObject({ code: 'EVENT_NOT_FOUND', statusCode: 404 });
-    await expect(synced.kickoffEntry.enter(EVENT_ID, 'no-such-game', KICKOFF, ADMIN)).rejects.toBeInstanceOf(SportEventError);
-    await expect(synced.kickoffEntry.enter(EVENT_ID, 'no-such-game', KICKOFF, ADMIN)).rejects.toMatchObject({ code: 'GAME_KICKOFF_GAME_NOT_FOUND', statusCode: 404 });
+    await expect(missing.kickoffEntry.enter(EVENT_ID, missing.gameOneId, KICKOFF, ADMIN)).rejects.toMatchObject({ code: 'EVENT_NOT_FOUND' });
+    await expect(synced.kickoffEntry.enter(EVENT_ID, 'no-such-game', KICKOFF, ADMIN)).rejects.toBeInstanceOf(CodedError);
+    await expect(synced.kickoffEntry.enter(EVENT_ID, 'no-such-game', KICKOFF, ADMIN)).rejects.toMatchObject({ code: 'GAME_KICKOFF_GAME_NOT_FOUND' });
 
     expect([missing, synced].flatMap(({ updateMatch, applySync, opened }) => [updateMatch.mock.calls.length, applySync.mock.calls.length, opened.length])).toEqual([0, 0, 0, 0, 0, 0]);
   });

@@ -227,10 +227,16 @@ function slotCounts(eventIds: readonly string[] = [], openFindingsBySlot: Readon
   };
 }
 
+/** The Season mapped as the list answers it: every slot has its decided status moves, none here. */
+function toSeasonDto(detail: Parameters<typeof mapSportLeagueSeasonToDto>[0], counts: Omit<Parameters<typeof mapSportLeagueSeasonToDto>[1], 'slotStatusMoves'>) {
+  const slots = detail.phases.flatMap((phase) => phase.competitions).flatMap((each) => each.slots);
+  return mapSportLeagueSeasonToDto(detail, { ...counts, slotStatusMoves: new Map(slots.map((each) => [each.id, []])) });
+}
+
 describe('mapSportLeagueSeasonToDto', () => {
   it('sends dates as ISO strings, an undated slot\'s dates as null, and every field the contract declares', () => {
     const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
-    const dto = mapSportLeagueSeasonToDto(season(id(1), 2026, {
+    const dto = toSeasonDto(season(id(1), 2026, {
       isCurrent: true,
       providerMappings: [{ id: id(2), sportLeagueProviderMappingId: id(3), providerId: id(4), providerName: 'BALLDONTLIE', providerLeagueId: id(20), providerLeagueCode: 'nfl', providerSeasonId: '2026' }],
       phases: [phaseOf(id(5), LeaguePhase.REGULAR, [], [competition(LeaguePhase.REGULAR, [
@@ -272,14 +278,14 @@ describe('the slots that still need dates (#2012, #1924)', () => {
         ], 1, id(10))])],
     });
 
-    const open = mapSportLeagueSeasonToDto(playoff(true), slotCounts());
+    const open = toSeasonDto(playoff(true), slotCounts());
     expect(SportLeagueSeasonListResponseSchema.parse({ seasons: [open] })).toEqual({ seasons: [open] });
     expect(open.slotsNeedingDates).toBe(2);
     expect(open.phases[0].competitions[0].slotsNeedingDates).toBe(2);
     expect(open.phases[0].competitions[0].slots.map((each) => [each.key, each.needsDates])).toEqual([['ROUND_OF_16', true], ['QUARTERFINAL', false], ['FINAL', true]]);
     expect(open.phases[0].competitions[0].slots[0].window).toEqual({ startsAt: '2026-12-30T10:00:00.000Z', endsAt: '2027-01-02T12:00:00.000Z', status: SlotWindowStatus.TENTATIVE });
 
-    const ended = mapSportLeagueSeasonToDto(playoff(false), slotCounts());
+    const ended = toSeasonDto(playoff(false), slotCounts());
     expect(ended.slotsNeedingDates).toBe(0);
     expect(ended.phases[0].competitions[0].slots.some((each) => each.needsDates)).toBe(false);
   });
@@ -289,7 +295,7 @@ describe('the slots that still need dates, across competitions', () => {
   it('counts each competition\'s needing slots on that competition and sums every competition\'s on the Season', () => {
     const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
     const needing = (key: string, n: number) => ({ ...slot(key, { placedByWindow: true }), id: id(n), slotDefinitionId: id(n + 50) });
-    const dto = mapSportLeagueSeasonToDto(season(id(1), 2026, {
+    const dto = toSeasonDto(season(id(1), 2026, {
       readBySync: true,
       phases: [phaseOf(id(2), LeaguePhase.POSTSEASON, [], [
         competition('BOWLS', [needing('ROSE', 3)], 1, id(4)),
@@ -353,8 +359,8 @@ describe('mapSportLeagueSeasonToDto: the event covering each slot (#3409)', () =
         id: 'final', name: { name: 'The Final', weekName: null }, status: SportEventStatus.DRAFT, autoReleaseOutcome: AutoReleaseCheckOutcome.HELD, contestCount: 3, openFindingCount: 2,
       }]]),
       openFindingsBySlot: new Map([['slot-semi', 1]]),
-    };
-    const dto = mapSportLeagueSeasonToDto(season('s', 2026, {
+      };
+    const dto = toSeasonDto(season('s', 2026, {
       isCurrent: true,
       phases: [phaseOf('p', LeaguePhase.POSTSEASON, [slot('semi', { sportEventId: 'final' }), slot('last', { sportEventId: 'final' }), slot('free')])],
     }), counts);
@@ -365,7 +371,7 @@ describe('mapSportLeagueSeasonToDto: the event covering each slot (#3409)', () =
   });
 
   it('sends a slot whose covering event was deleted between the list\'s reads as free: no event and no event id', () => {
-    const dto = mapSportLeagueSeasonToDto(season('s', 2026, { isCurrent: true, phases: [phaseOf('p', LeaguePhase.REGULAR, [slot('w1', { isTestData: true, label: 'QA', sportEventId: 'gone' })])] }), slotCounts());
+    const dto = toSeasonDto(season('s', 2026, { isCurrent: true, phases: [phaseOf('p', LeaguePhase.REGULAR, [slot('w1', { isTestData: true, label: 'QA', sportEventId: 'gone' })])] }), slotCounts());
 
     const [only] = dto.phases.flatMap((phase) => phase.competitions).flatMap((each) => each.slots);
     expect(only).toMatchObject({ sportEventId: null, event: null });

@@ -17,9 +17,9 @@ import type {
   SportLeagueParticipant,
   SportLeagueParticipantProviderMapping,
 } from '@poolmaster/shared/domain';
-import type { ApiErrorCode } from '@poolmaster/contract';
 import { DomainEventType, type DomainEvents } from '../domain-events';
 import type { ParticipantFactAdmin, ParticipantFactEntries } from './participant-fact-entries';
+import { CodedError } from '@poolmaster/shared/domain';
 
 // --- Input DTOs ---
 
@@ -93,7 +93,7 @@ export class ParticipantService {
         },
         'Participant update target not found',
       );
-      throw new ParticipantNotFoundError(id);
+      throw new CodedError('PARTICIPANT_NOT_FOUND', `Participant not found: ${id}`);
     }
 
     try {
@@ -139,7 +139,7 @@ export class ParticipantService {
    */
   async delete(id: string): Promise<void> {
     if (!(await this.deps.participants.lockForDelete(id))) {
-      throw new ParticipantNotFoundError(id);
+      throw new CodedError('PARTICIPANT_NOT_FOUND', `Participant not found: ${id}`);
     }
     const fieldEntries = await this.deps.fields.countByParticipant(id);
     if (fieldEntries > 0) {
@@ -147,7 +147,7 @@ export class ParticipantService {
         { action: 'participants.delete.inUse', data: { participantId: id, fieldEntries } },
         'Refused to delete a participant who is on an event field',
       );
-      throw new ParticipantInUseError(id, fieldEntries);
+      throw new CodedError('PARTICIPANT_IN_USE', `Participant ${id} is on ${fieldEntries} event ${fieldEntries === 1 ? 'field' : 'fields'}, so they cannot be deleted.`);
     }
     // The overrides first, as a named step (#3285): their keys refuse the delete otherwise.
     await this.deps.adminOverrides.deleteOfParticipant(id);
@@ -197,7 +197,7 @@ export class ParticipantService {
   ): Promise<NamedParticipantProviderMapping> {
     const participant = await this.deps.participants.findById(participantId);
     if (!participant) {
-      throw new ParticipantNotFoundError(participantId);
+      throw new CodedError('PARTICIPANT_NOT_FOUND', `Participant not found: ${participantId}`);
     }
     const provider = await this.deps.providers.findById(providerId);
     if (provider === null) throw this.providerNotFound(participantId, providerId);
@@ -225,12 +225,12 @@ export class ParticipantService {
     return namedMapping(mapping, provider.name);
   }
 
-  private providerNotFound(participantId: string, providerId: string): ProviderNotFoundError {
+  private providerNotFound(participantId: string, providerId: string): CodedError {
     this.deps.logger?.warn(
       { action: 'participants.service.bindProviderMapping.providerNotFound', data: { participantId, providerId } },
       'Refused to bind a provider identity of an unknown provider',
     );
-    return new ProviderNotFoundError(providerId);
+    return new CodedError('PROVIDER_NOT_FOUND', `Provider not found: ${providerId}`);
   }
 }
 
@@ -238,34 +238,4 @@ export class ParticipantService {
 function namedMapping(mapping: SportLeagueParticipantProviderMapping, providerName: string | undefined): NamedParticipantProviderMapping {
   if (providerName === undefined) throw new Error(`Provider ${mapping.providerId} of participant mapping ${mapping.id} has no row.`);
   return { ...mapping, providerName };
-}
-
-export class ParticipantNotFoundError extends Error {
-  readonly code: ApiErrorCode = 'PARTICIPANT_NOT_FOUND';
-  readonly statusCode = 404;
-
-  constructor(participantId: string) {
-    super(`Participant not found: ${participantId}`);
-    this.name = 'ParticipantNotFoundError';
-  }
-}
-
-class ProviderNotFoundError extends Error {
-  readonly code: ApiErrorCode = 'PROVIDER_NOT_FOUND';
-  readonly statusCode = 404;
-
-  constructor(providerId: string) {
-    super(`Provider not found: ${providerId}`);
-    this.name = 'ProviderNotFoundError';
-  }
-}
-
-export class ParticipantInUseError extends Error {
-  readonly code: ApiErrorCode = 'PARTICIPANT_IN_USE';
-  readonly statusCode = 409;
-
-  constructor(participantId: string, fieldEntries: number) {
-    super(`Participant ${participantId} is on ${fieldEntries} event ${fieldEntries === 1 ? 'field' : 'fields'}, so they cannot be deleted.`);
-    this.name = 'ParticipantInUseError';
-  }
 }

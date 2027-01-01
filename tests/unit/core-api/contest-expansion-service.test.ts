@@ -114,7 +114,7 @@ describe('ContestExpansionService', () => {
   it('refuses with CONTEST_NOT_FOUND, telling no one, when the league\'s delete took the league\'s lock first and took the contest with it', async () => {
     const { service, league, contest, writes, told } = setup({ leagueDeletedFirst: true });
 
-    await expect(service.expand(league.id, contest.id, 100, 'commissioner-1')).rejects.toMatchObject({ code: 'CONTEST_NOT_FOUND', statusCode: 404 });
+    await expect(service.expand(league.id, contest.id, 100, 'commissioner-1')).rejects.toMatchObject({ code: 'CONTEST_NOT_FOUND' });
     expect(writes).toEqual([]);
     expect(told).toEqual([]);
   });
@@ -137,7 +137,7 @@ describe('ContestExpansionService', () => {
   it('refuses a contest from another league with CONTEST_NOT_FOUND', async () => {
     const { service, contest } = setup();
 
-    await expect(service.getExpansion('another-league', contest.id)).rejects.toMatchObject({ code: 'CONTEST_NOT_FOUND', statusCode: 404 });
+    await expect(service.getExpansion('another-league', contest.id)).rejects.toMatchObject({ code: 'CONTEST_NOT_FOUND' });
   });
 
   it('gives a root admin\'s expansion of any size above the cap, even after entries close, as a $0 grant with the reason, told as a grant', async () => {

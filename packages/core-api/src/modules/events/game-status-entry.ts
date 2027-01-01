@@ -11,13 +11,12 @@
  */
 import type { FastifyBaseLogger } from 'fastify';
 import type { AdminOverrideRepository, ContestRepository, SportEventRepository } from '@poolmaster/shared/db';
-import { UNFINISHED_CONTEST_STATUSES, ADMIN_ENTERED_GAME_STATUSES, AdminEntryReach, AdminOverrideFact, atMostOne, MATCH_INITIAL_STATUS, type MatchStatus, type NamedScheduledGame, type SportEventRoundMatchSchedule } from '@poolmaster/shared/domain';
+import { UNFINISHED_CONTEST_STATUSES, ADMIN_ENTERED_GAME_STATUSES, AdminEntryReach, AdminOverrideFact, atMostOne, MATCH_INITIAL_STATUS, type MatchStatus, type NamedScheduledGame, type SportEventRoundMatchSchedule, CodedError, AdminEntryRefusal } from '@poolmaster/shared/domain';
 import type { Clock } from '../../core/clock';
-import { AdminEntryRefusal, decideAdminEntry, refusalError, type AdminOverrideEntries } from '../admin-overrides/admin-entry';
+import { decideAdminEntry, refusalError, type AdminOverrideEntries } from '../admin-overrides/admin-entry';
 import type { AdminEntryConsequences, GameCancelledEntryConsequence } from '../admin-overrides/admin-entry-consequence';
 import { ADMIN_OVERRIDE_FACT_POLICIES } from '../admin-overrides/fact-policies';
 import type { MatchResultService } from '../scoring-families/head-to-head/match-result-service';
-import { SportEventError } from './errors';
 import { handFactSourceOf } from './admin-entry-source';
 import type { EventGamesReads } from './event-games-reader';
 
@@ -52,7 +51,7 @@ export class GameStatusEntry {
    */
   async enter(sportEventId: string, gameId: string, status: MatchStatus, admin: { userId: string; note: string | null }): Promise<{ match: SportEventRoundMatchSchedule; entry: GameCancelledEntryConsequence }> {
     if (!ADMIN_ENTERED_GAME_STATUSES.includes(status)) {
-      throw new SportEventError(`A root admin enters a game's status only to call it off: ${status} follows from its scores or the feed.`, 'GAME_STATUS_INVALID', 422);
+      throw new CodedError('GAME_STATUS_INVALID', `A root admin enters a game's status only to call it off: ${status} follows from its scores or the feed.`);
     }
     const source = await handFactSourceOf(this.deps.sportEvents, sportEventId, admin, 'A status a root admin enters needs a note saying why.');
     // The event's lock first, before the status is read (#3501): the score sync's write waits for the entry, or the entry for it.
@@ -63,8 +62,8 @@ export class GameStatusEntry {
     const decision = decideAdminEntry(GAME_STATUS, await this.deps.overrides.standingOverride(subject), match.status, status, MATCH_INITIAL_STATUS);
     if (decision.refused !== null) {
       throw refusalError(decision.refused, {
-        [AdminEntryRefusal.SAME_VALUE]: () => new SportEventError(`Game ${gameId} is already ${status}.`, 'ADMIN_OVERRIDE_SAME_AS_FEED', 409),
-        [AdminEntryRefusal.REMOVE_TO_RESTORE]: () => new SportEventError(`Game ${gameId}'s status entered is the one removing its standing correction writes: remove the correction instead.`, 'ADMIN_OVERRIDE_REMOVE_TO_RESTORE', 409),
+        [AdminEntryRefusal.SAME_VALUE]: () => new CodedError('ADMIN_OVERRIDE_SAME_AS_FEED', `Game ${gameId} is already ${status}.`),
+        [AdminEntryRefusal.REMOVE_TO_RESTORE]: () => new CodedError('ADMIN_OVERRIDE_REMOVE_TO_RESTORE', `Game ${gameId}'s status entered is the one removing its standing correction writes: remove the correction instead.`),
         // A Game's status may always be corrected.
         [AdminEntryRefusal.FEED_STATES_IT]: () => new Error(`Game ${gameId}'s status was refused as fed in full, which a correctable fact never is.`),
       });
@@ -84,7 +83,7 @@ export class GameStatusEntry {
   /** The Game named, read under its event's lock, with its match (404 BRACKET_MATCH_NOT_FOUND for one that is not the event's). */
   private async requireGame(sportEventId: string, gameId: string): Promise<NamedScheduledGame> {
     const found = atMostOne(await this.deps.eventGames.scheduledGames([gameId]), `Game ${gameId}`);
-    if (found === undefined || found.match.sportEventId !== sportEventId) throw new SportEventError(`Sport event ${sportEventId} has no Game ${gameId}.`, 'BRACKET_MATCH_NOT_FOUND', 404);
+    if (found === undefined || found.match.sportEventId !== sportEventId) throw new CodedError('BRACKET_MATCH_NOT_FOUND', `Sport event ${sportEventId} has no Game ${gameId}.`);
     return found;
   }
 

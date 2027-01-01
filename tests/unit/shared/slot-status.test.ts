@@ -1,4 +1,4 @@
-import { adminSlotStatusMoves, hasSlotPlayBegun, isSlotChangedAfterCompleted, isSlotPlayComplete, isSlotPlayedNotSettled, sportEventStatusStepsOfSlots, MatchStatus, ScoringFamily, SeasonSlotStatus, SportEventStatus, seasonSlotStatusOf } from '@poolmaster/shared/domain';
+import { adminSlotStatusMoves, isMatchFinal, offeredSlotStatusMoves, hasSlotPlayBegun, isSlotChangedAfterCompleted, isSlotPlayComplete, isSlotPlayedNotSettled, sportEventStatusStepsOfSlots, MatchStatus, ScoringFamily, SeasonSlotStatus, SportEventStatus, seasonSlotStatusOf } from '@poolmaster/shared/domain';
 
 const facts = (matchStatuses: MatchStatus[], overrides: { current?: SeasonSlotStatus; feedFinal?: boolean } = {}) => ({
   current: overrides.current ?? SeasonSlotStatus.SCHEDULED,
@@ -170,5 +170,23 @@ describe('isSlotPlayedNotSettled (#3301)', () => {
   it('holds for a stroke-play slot only on the feed\'s final, whatever its rounds say', () => {
     expect(isSlotPlayedNotSettled(ScoringFamily.STROKE_PLAY, facts([MatchStatus.COMPLETED], { current: SeasonSlotStatus.IN_PROGRESS }))).toBe(false);
     expect(isSlotPlayedNotSettled(ScoringFamily.STROKE_PLAY, facts([MatchStatus.COMPLETED], { current: SeasonSlotStatus.IN_PROGRESS, feedFinal: true }))).toBe(true);
+  });
+});
+
+describe('offeredSlotStatusMoves', () => {
+  it('offers the moves of a slot an event plays while its championship year takes changes', () => {
+    const offered = offeredSlotStatusMoves(SeasonSlotStatus.SCHEDULED, { yearClosed: false });
+    expect(offered.length).toBeGreaterThan(0);
+    expect(offered).toEqual(adminSlotStatusMoves(SeasonSlotStatus.SCHEDULED, { playedByEvent: true }));
+  });
+
+  it('offers no move once the championship year takes no change', () => {
+    expect(offeredSlotStatusMoves(SeasonSlotStatus.SCHEDULED, { yearClosed: true })).toEqual([]);
+  });
+});
+
+describe('isMatchFinal', () => {
+  it('is final only once the result is in, so a cancelled Match is not final', () => {
+    expect(Object.values(MatchStatus).filter(isMatchFinal)).toEqual([MatchStatus.COMPLETED]);
   });
 });

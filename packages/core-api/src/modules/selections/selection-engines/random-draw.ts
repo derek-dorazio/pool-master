@@ -9,14 +9,8 @@
  */
 
 import { createHash } from 'node:crypto';
-import { ContestType, itemAt } from '@poolmaster/shared/domain';
-import {
-  completenessIssues,
-  SelectionOutcomeKind,
-  SelectionRejectCode,
-  type EngineRules,
-  type SelectionEngine,
-} from './selection-engine';
+import { ContestType, itemAt, SelectionRejectCode } from '@poolmaster/shared/domain';
+import { completenessIssues, SelectionOutcomeKind, type EngineRules, type SelectionEngine } from './selection-engine';
 
 /** How many members of the field the draw deals each entry; 0 without random-draw rules. */
 function picksPerEntryOf(configuration: EngineRules): number {

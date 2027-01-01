@@ -21,7 +21,7 @@
  */
 
 import {
-  type ProviderCode,
+  CodedError, type ProviderCode,
   AdminOverrideFact,
   type StandingAdminOverride,
   compareScores,
@@ -42,10 +42,10 @@ import {
   type FactSource,
   unheldFactsWriteOf,
   isMatchStarted,
+  AutoWriteDecision,
 } from '@poolmaster/shared/domain';
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../../core/clock';
-import type { ApiErrorCode } from '@poolmaster/contract';
 import type { GolfRoundUpdate } from '@poolmaster/shared/dto';
 import { EventWrite, type EventChange, type EventDerivations } from '../../events/event-derivations';
 import type {
@@ -68,21 +68,10 @@ import type { SyncWriteDetailRow, SyncWriteDiagnostics } from '../../ingestion/c
 import { emptySyncWriteDiagnostics, mergeSyncWriteDiagnostics, OVERRIDE_DISPOSITIONS, summarizeSyncWriteRows } from '../../ingestion/core/sync-write-diagnostics';
 import type { SettledSlotCorrections, SettledSlotsAsked } from '../settled-slot-corrections';
 import { ADMIN_OVERRIDE_FACT_POLICIES, type FieldRowPlace, type StrokePlayRound } from '../../admin-overrides/fact-policies';
-import { AutoWriteDecision, decideAutoWrite, type AdminOverrideFlagRaise } from '../../admin-overrides/decide-auto-write';
+import { decideAutoWrite, type AdminOverrideFlagRaise } from '../../admin-overrides/decide-auto-write';
 import { standingOverridesToWrite } from '../../admin-overrides/scope-locks';
 import { DomainEventType, type ResultChange } from '../../domain-events';
 import type { RoundCallOffPlan } from '../round-call-off';
-
-export class StrokePlayResultError extends Error {
-  constructor(
-    message: string,
-    readonly code: ApiErrorCode,
-    readonly statusCode: number,
-  ) {
-    super(message);
-    this.name = 'StrokePlayResultError';
-  }
-}
 
 export interface GolfRoundPersistenceResult {
   updatesReturned: number;
@@ -565,7 +554,7 @@ export class StrokePlayResultService {
     await this.deps.eventRows.lockForWrite([sportEventId]);
     const [standing] = await this.deps.fieldGames.findStandingsOfRows([sportEventParticipantId]);
     if (standing === undefined) {
-      throw new StrokePlayResultError(`Field row ${sportEventParticipantId} of sport event ${sportEventId} has no standing yet.`, 'EVENT_PLACE_NO_STANDING', 409);
+      throw new CodedError('EVENT_PLACE_NO_STANDING', `Field row ${sportEventParticipantId} of sport event ${sportEventId} has no standing yet.`);
     }
     await this.deps.fieldGames.applyResults(sportEventId, {
       games: [],
@@ -601,11 +590,7 @@ export class StrokePlayResultService {
     await this.requireGolfScoredEvent(sportEventId);
     const entry = await this.deps.field.findById(sportEventParticipantId);
     if (!entry || entry.sportEventId !== sportEventId) {
-      throw new StrokePlayResultError(
-        `Field row ${sportEventParticipantId} is not on sport event ${sportEventId}.`,
-        'EVENT_PARTICIPANT_NOT_FOUND',
-        404,
-      );
+      throw new CodedError('EVENT_PARTICIPANT_NOT_FOUND', `Field row ${sportEventParticipantId} is not on sport event ${sportEventId}.`);
     }
     const round = read?.round.roundNumber === roundNumber ? read.round : await this.requireRound(sportEventId, roundNumber);
     // The event's results, not this round alone: the write below totals the event from the same remembered read.
@@ -615,11 +600,7 @@ export class StrokePlayResultService {
     const strokes = patch.strokes ?? before?.strokes ?? undefined;
     const scoreToPar = patch.scoreToPar ?? before?.scoreToPar;
     if (strokes === undefined || scoreToPar === undefined) {
-      throw new StrokePlayResultError(
-        `Golfer ${sportEventParticipantId} has no round ${roundNumber} on sport event ${sportEventId}; creating it needs both strokes and scoreToPar.`,
-        'ROUND_VALUES_REQUIRED',
-        422,
-      );
+      throw new CodedError('ROUND_VALUES_REQUIRED', `Golfer ${sportEventParticipantId} has no round ${roundNumber} on sport event ${sportEventId}; creating it needs both strokes and scoreToPar.`);
     }
     const thru = patch.thru !== undefined ? patch.thru : before?.thru ?? null;
     requireThruWithinRound(round, patch.thru ?? null);
@@ -651,7 +632,7 @@ export class StrokePlayResultService {
   async correctRound(sportEventId: string, at: { gameId: string; sideNumber: number }, round: StrokePlayRound | null, source: FactSource, when: Date): Promise<void> {
     const [result] = await this.deps.fieldGames.findSideResults([at]);
     if (result === undefined) {
-      throw new StrokePlayResultError(`FIELD Game ${at.gameId} of sport event ${sportEventId} has no side ${String(at.sideNumber)}.`, 'EVENT_PARTICIPANT_NOT_FOUND', 404);
+      throw new CodedError('EVENT_PARTICIPANT_NOT_FOUND', `FIELD Game ${at.gameId} of sport event ${sportEventId} has no side ${String(at.sideNumber)}.`);
     }
     const eventRound = await this.requireRound(sportEventId, result.roundNumber);
     requireThruWithinRound(eventRound, round?.thru ?? null);
@@ -700,7 +681,7 @@ export class StrokePlayResultService {
     const plan = await this.roundToCallOff(sportEventId, roundNumber);
     if (plan.games === null) {
       this.deps.logger?.warn({ sportEventId, roundNumber, code: plan.refusal.code }, 'Refused to call off a round');
-      throw new StrokePlayResultError(plan.refusal.message, plan.refusal.code, plan.refusal.status);
+      throw new CodedError(plan.refusal.code, plan.refusal.message);
     }
     await this.writeRoundStatus(sportEventId, roundNumber, MatchStatus.CANCELLED, source, at);
     const game = await this.deps.fieldGames.findRoundGame(sportEventId, roundNumber);
@@ -716,7 +697,7 @@ export class StrokePlayResultService {
    */
   async writeGameStatus(sportEventId: string, gameId: string, status: MatchStatus, source: FactSource, at: Date): Promise<void> {
     const game = await this.deps.fieldGames.findRoundGameById(sportEventId, gameId);
-    if (game === null) throw new StrokePlayResultError(`Sport event ${sportEventId} has no round of FIELD Game ${gameId}.`, 'BRACKET_MATCH_NOT_FOUND', 404);
+    if (game === null) throw new CodedError('BRACKET_MATCH_NOT_FOUND', `Sport event ${sportEventId} has no round of FIELD Game ${gameId}.`);
     await this.writeRoundStatus(sportEventId, game.roundNumber, status, source, at);
   }
 
@@ -744,11 +725,7 @@ export class StrokePlayResultService {
     if (event && !this.deps.scoringFamilyDefinitions.definitionOf(event.scoringFamily).storesGolfRoundScores) {
       const sport = await this.deps.events.findSport(sportEventId);
       this.deps.logger?.warn({ sportEventId, sport }, 'Refused golf round scores for an event whose scoring family does not keep them');
-      throw new StrokePlayResultError(
-        `Sport event ${sportEventId} is a ${String(sport)} event, whose scoring family does not keep golf round scores.`,
-        'EVENT_SCORING_FAMILY_MISMATCH',
-        422,
-      );
+      throw new CodedError('EVENT_SCORING_FAMILY_MISMATCH', `Sport event ${sportEventId} is a ${String(sport)} event, whose scoring family does not keep golf round scores.`);
     }
   }
 }
@@ -930,7 +907,7 @@ function sameStanding(before: FieldStanding, after: FieldStandingWrite): boolean
 function requireThruWithinRound(round: SportEventRound, thru: number | null): void {
   const holes = round.slot.periods?.count;
   if (thru !== null && holes !== undefined && thru > holes) {
-    throw new StrokePlayResultError(`Round ${round.roundNumber} has ${holes} holes, so ${thru} holes cannot be completed.`, 'ROUND_THRU_BEYOND_HOLES', 422);
+    throw new CodedError('ROUND_THRU_BEYOND_HOLES', `Round ${round.roundNumber} has ${holes} holes, so ${thru} holes cannot be completed.`);
   }
 }
 
@@ -953,8 +930,8 @@ const NO_OVERRIDES_MET: OverridesMet = { heldOut: new Set(), effects: [], flags:
 const GAME_STATUS = ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.GAME_STATUS];
 
 /** A root admin's entry or call-off names a round the event does not have. */
-function roundBeyondSchedule(sportEventId: string, roundNumber: number): StrokePlayResultError {
-  return new StrokePlayResultError(`Sport event ${sportEventId} has no round ${String(roundNumber)}.`, 'ROUND_BEYOND_SCHEDULE', 422);
+function roundBeyondSchedule(sportEventId: string, roundNumber: number): CodedError {
+  return new CodedError('ROUND_BEYOND_SCHEDULE', `Sport event ${sportEventId} has no round ${String(roundNumber)}.`);
 }
 
 /** What a feed write did to the overrides of its rounds' statuses (#3700): the rounds it leaves as the admin entered them, with the rest. */

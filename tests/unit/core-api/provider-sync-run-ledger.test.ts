@@ -1,7 +1,7 @@
 import { expect } from '@jest/globals';
 import { executeFeedRun } from '../../support/fetch-then-write';
 import { SCHEDULED_SCORES_RUN } from '../../support/sync-run-fixtures';
-import { BackgroundJobType, JobTrigger, ProviderCode, Sport, SYNC_RUN_COMPLETE, SYNC_RUN_DEFER, SYNC_RUN_FAIL, SYNC_RUN_START, SyncWriteDisposition, SyncWriteSubject, type ProviderSyncRun } from '@poolmaster/shared/domain';
+import { BackgroundJobType, ItemsEnd, JobErrorType, JobTrigger, ProviderCode, Sport, SYNC_RUN_COMPLETE, SYNC_RUN_COMPLETE_WITH_ITEM_ERRORS, SYNC_RUN_DEFER, SYNC_RUN_FAIL, SYNC_RUN_START, SyncWriteDisposition, SyncWriteSubject, type ProviderSyncRun } from '@poolmaster/shared/domain';
 import { emptySyncWriteDiagnostics } from '../../../packages/core-api/src/modules/ingestion/core/sync-write-diagnostics';
 import { ProviderSyncRunLedger } from '../../../packages/core-api/src/modules/ingestion/persistence/provider-sync-run-ledger';
 import { SyncOrchestrator } from '../../../packages/core-api/src/modules/ingestion/core/sync-orchestrator';
@@ -686,5 +686,94 @@ describe('ProviderSyncRunLedger fails the runs an interrupted job left in progre
 
     expect(await ledger.failInterruptedRunsOfJob('job-1')).toBe(0);
     expect(syncRuns.failInterrupted).not.toHaveBeenCalled();
+  });
+});
+
+describe('ProviderSyncRunLedger ends a run whose items failed by the one rule (#4476)', () => {
+  const STARTED_AT = new Date('2026-12-06T12:00:00.000Z');
+  const linked = { sportLeagueId: 'nfl' };
+  const failedSeason = (id: string) => ({ name: 'season', subjectId: id, errorType: JobErrorType.OTHER, error: `Season ${id} could not be written` });
+  function setup(moved = true) {
+    const move = mockFn<ProviderSyncRunRepository['move']>(async () => moved);
+    const findings = { checkEvent: jest.fn(async (_check: unknown) => undefined), checkRunOutcome: jest.fn(async (_run: unknown, _outcome: unknown) => undefined) };
+    const logger = fakeLogger();
+    const ledger = new ProviderSyncRunLedger({ ...inMemorySyncRuns(), move }, () => new Date('2026-12-06T12:00:05.000Z'), logger, findings);
+    return { move, findings, logger, ledger };
+  }
+  const write = (done: number, failed: ReturnType<typeof failedSeason>[]) => ({
+    stats: { seasons: done + failed.length },
+    writeDiagnostics: emptySyncWriteDiagnostics(),
+    details: { seasons: ['2026'] },
+    items: { done, failed },
+    cause: new Error('Season s-2 could not be written'),
+  });
+
+  it('ends a run some of whose items failed COMPLETED_WITH_ITEM_ERRORS, keeping what it wrote, the count of failed items and each of them in its details, and answers that end', async () => {
+    const { move, findings, logger, ledger } = setup();
+    const run = createSyncRun(linked);
+
+    await expect(ledger.endRunWithItemErrors(run, STARTED_AT, write(2, [failedSeason('s-2')]))).resolves.toBe(ItemsEnd.COMPLETED_WITH_ITEM_ERRORS);
+
+    expect(move).toHaveBeenCalledTimes(1);
+    expect(move).toHaveBeenCalledWith(run.id, expect.objectContaining({
+      move: SYNC_RUN_COMPLETE_WITH_ITEM_ERRORS,
+      startedAt: STARTED_AT,
+      completedAt: new Date('2026-12-06T12:00:05.000Z'),
+      outcomeCode: null,
+      errorMessage: null,
+      changedCount: 0,
+      errorCount: 1,
+      stats: expect.objectContaining({ seasons: 3 }),
+      details: expect.objectContaining({
+        seasons: ['2026'],
+        itemErrors: { count: 1, items: [failedSeason('s-2')] },
+      }),
+    }));
+    expect(findings.checkRunOutcome).toHaveBeenCalledTimes(1);
+    expect(findings.checkRunOutcome).toHaveBeenCalledWith(run, 'COMPLETED_WITH_ITEM_ERRORS');
+    expect(logger.warn).toHaveBeenCalledWith({ action: 'ingestion.syncRun.completedWithItemErrors', data: { syncRunId: run.id, providerId: run.providerId, kind: run.kind, itemErrorCount: 1 } }, expect.any(String));
+  });
+
+  it('ends a run not one item of which was done FAILED, of the cause it is given, with every failed item counted and kept', async () => {
+    const { move, findings, ledger } = setup();
+    const run = createSyncRun(linked);
+
+    await expect(ledger.endRunWithItemErrors(run, STARTED_AT, { ...write(0, [failedSeason('s-1'), failedSeason('s-2')]), errorCode: 'PROVIDER_LEAGUE_REFUSED' })).resolves.toBe(ItemsEnd.FAILED);
+
+    expect(move).toHaveBeenCalledTimes(1);
+    expect(move).toHaveBeenCalledWith(run.id, expect.objectContaining({
+      move: SYNC_RUN_FAIL,
+      startedAt: STARTED_AT,
+      errorMessage: 'Season s-2 could not be written',
+      errorCount: 2,
+      details: expect.objectContaining({
+        seasons: ['2026'],
+        itemErrors: { count: 2, items: [failedSeason('s-1'), failedSeason('s-2')] },
+        failurePayload: { error: expect.objectContaining({ code: 'PROVIDER_LEAGUE_REFUSED' }) },
+      }),
+    }));
+    expect(findings.checkRunOutcome).toHaveBeenCalledWith(run, 'FAILED');
+  });
+
+  it('ends a run none of whose items failed COMPLETED, with no error count and no item errors in its details', async () => {
+    const { move, findings, ledger } = setup();
+    const run = createSyncRun(linked);
+
+    await expect(ledger.endRunWithItemErrors(run, STARTED_AT, write(3, []))).resolves.toBe(ItemsEnd.COMPLETED);
+
+    expect(move).toHaveBeenCalledTimes(1);
+    const [, written] = move.mock.calls[0];
+    expect(written).toMatchObject({ move: SYNC_RUN_COMPLETE, errorCount: 0 });
+    expect(written.details).not.toHaveProperty('itemErrors');
+    expect(findings.checkRunOutcome).toHaveBeenCalledWith(run, 'COMPLETED');
+  });
+
+  it('checks no finding and logs no end for a run another writer ended first', async () => {
+    const { findings, logger, ledger } = setup(false);
+
+    await expect(ledger.endRunWithItemErrors(createSyncRun(linked), STARTED_AT, write(2, [failedSeason('s-2')]))).resolves.toBe(ItemsEnd.COMPLETED_WITH_ITEM_ERRORS);
+
+    expect(findings.checkRunOutcome).not.toHaveBeenCalled();
+    expect(logger.warn).not.toHaveBeenCalledWith(expect.objectContaining({ action: 'ingestion.syncRun.completedWithItemErrors' }), expect.any(String));
   });
 });

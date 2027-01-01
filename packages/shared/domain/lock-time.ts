@@ -277,3 +277,24 @@ export function slotToLockNext<Slot extends { status: SeasonSlotStatus; locksAt:
       : slot
   ), null);
 }
+
+/**
+ * Where a contest's window on an event closes (#721): at the first Game of the slots it covers on
+ * that event (#2013), as for every contest, or at one Game's kickoff, for a squares contest on that
+ * Game (#711). Entries, picks and the tiebreaker close, picks are revealed and the contest goes live
+ * at this point.
+ */
+export const ContestCutoffKind = {
+  FIRST_COVERED_GAME: 'FIRST_COVERED_GAME',
+  GAME_START: 'GAME_START',
+} as const;
+export type ContestCutoffKind = (typeof ContestCutoffKind)[keyof typeof ContestCutoffKind];
+/**
+ * When an engine's picks close, and are revealed (#716): at its event's start (every roster pick,
+ * and a bracket filled in before it starts), or at each game's own kickoff (weekly pick'em).
+ */
+export const PickWindow = {
+  UNTIL_EVENT_START: 'UNTIL_EVENT_START',
+  UNTIL_MATCH_START: 'UNTIL_MATCH_START',
+} as const;
+export type PickWindow = (typeof PickWindow)[keyof typeof PickWindow];
