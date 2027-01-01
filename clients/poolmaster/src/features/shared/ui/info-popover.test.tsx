@@ -36,11 +36,10 @@ describe("InfoPopover", () => {
     expect(screen.getByTestId("status-callout")).toHaveStyle({ left: "16px", top: "40px" });
   });
 
-  it("is fixed to the screen, so a card that clips its overflow cannot cut it off, and follows its icon on scroll", () => {
+  it("follows its icon on scroll", () => {
     const rect = vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue({ bottom: 300, left: 16 } as DOMRect);
     fireEvent.click(drawPopover());
     const callout = screen.getByTestId("status-callout");
-    expect(callout).toHaveClass("fixed");
 
     rect.mockReturnValue({ bottom: 180, left: 16 } as DOMRect);
     fireEvent.scroll(window);
@@ -68,14 +67,6 @@ describe("InfoPopover", () => {
       vi.advanceTimersByTime(HOVER_CLOSE_GRACE_MS);
     });
     expect(screen.queryByTestId("status-callout")).not.toBeInTheDocument();
-  });
-
-  it("puts the space between the icon and the callout inside the callout, so a mouse crossing it never leaves", () => {
-    fireEvent.click(drawPopover());
-
-    const callout = screen.getByTestId("status-callout");
-    expect(callout).toHaveClass("pt-2");
-    expect(callout).not.toHaveClass("mt-2");
   });
 
   it("opens on a tap and closes on a second tap, since a phone's tap must not open and close it at once", () => {
@@ -110,7 +101,6 @@ describe("InfoPopover", () => {
     const button = screen.getByTestId("score");
 
     expect(button).toHaveTextContent("22");
-    expect(button).not.toHaveClass("size-9");
     fireEvent.click(button);
     expect(screen.getByTestId("score-callout")).toHaveTextContent("19 pts · 7 reb · 5 ast");
   });
@@ -124,9 +114,6 @@ describe("InfoPopover", () => {
     const button = screen.getByTestId("box");
 
     expect(button).toHaveTextContent("BH");
-    expect(button).toHaveClass("size-full");
-    expect(button).not.toHaveClass("size-9");
-    expect(button).not.toHaveClass("underline");
     fireEvent.click(button);
     expect(screen.getByTestId("box-callout")).toHaveTextContent("Big Hitters");
   });

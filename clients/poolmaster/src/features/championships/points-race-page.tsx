@@ -7,10 +7,10 @@ import { hasErrorCode } from '@/lib/errors';
 import { buildLeagueCupSquadPath, buildLeaguePointsRaceIndexPath, buildLeaguePointsRacePath, buildLeagueTrophyCasePath } from '@/features/leagues/league-routing';
 import { Button, Chip, ErrorState, formatCupPoints, formatDateDisplay, formatDateTimeDisplay, formatPlace, LoadingState, MetricGrid, MetricTile, SectionCard, SectionEmpty, Text, useDisplayPreferences } from '@/features/shared/ui';
 import { hasPlanFeature } from '@/features/plans/plan-features';
-import { PlanLockedNotice } from '@/features/plans/plan-locked-notice';
+import { PlanLockedNotice } from '@/features/plans/components';
 import { buildPodium } from './championship-view';
 import { CupContestList } from './cup-contest-list';
-import { CupRaceChart } from './cup-race-chart';
+import { CupRaceChart } from './components';
 import { CupStandingsGrid } from './cup-standings-grid';
 import {
   buildRaceSeries,
@@ -139,7 +139,7 @@ export function PointsRacePage() {
   };
 
   if (!isInPlan) {
-    return <PlanLockedNotice feature={PlanFeature.CUP_STANDINGS} managesLeague={viewer.managesLeague} leagueCode={leagueCode} />;
+    return <PlanLockedNotice league={league} feature={PlanFeature.CUP_STANDINGS} managesLeague={viewer.managesLeague} leagueCode={leagueCode} />;
   }
   if (cupsQuery.isLoading) {
     return <LoadingState body={displayString('page.championships.pointsRaceLoadingThePoints')} />;

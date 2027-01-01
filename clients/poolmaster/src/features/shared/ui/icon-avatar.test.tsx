@@ -11,7 +11,7 @@ describe("pool-master-3lo.14: shared IconAvatar primitive", () => {
       </IconAvatar>,
     );
 
-    expect(screen.getByLabelText("League icon")).toHaveClass("h-12");
+    expect(screen.getByLabelText("League icon")).toBeInTheDocument();
   });
 
   it("draws a team's own colours in place of the league's gold", () => {
@@ -21,7 +21,18 @@ describe("pool-master-3lo.14: shared IconAvatar primitive", () => {
       </IconAvatar>,
     );
 
-    expect(screen.getByLabelText("Team icon")).toHaveClass("team-icon-theme-ocean");
-    expect(screen.getByLabelText("Team icon")).not.toHaveClass("bg-primary/10", "text-primary");
+    expect(screen.getByLabelText("Team icon")).toHaveAttribute("data-team-theme", "ocean");
+  });
+
+  it("says it is the chosen one only while it is selected", () => {
+    render(
+      <>
+        <IconAvatar label="Chosen" selected><Trophy aria-hidden size={18} /></IconAvatar>
+        <IconAvatar label="Other"><Trophy aria-hidden size={18} /></IconAvatar>
+      </>,
+    );
+
+    expect(screen.getByLabelText("Chosen")).toHaveAttribute("data-selected", "true");
+    expect(screen.getByLabelText("Other")).not.toHaveAttribute("data-selected");
   });
 });

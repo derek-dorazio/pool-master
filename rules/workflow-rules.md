@@ -229,9 +229,12 @@ ticket that adds, changes, moves or retires a fact:
   entry goes when the epic closes (*When an epic closes*). This file is a countdown of work an
   open ticket owns, not an exception list: every entry names its ticket, only counts down and
   is deleted at the epic's close, so it stands under `architecture-principles.md` principle 8.
-  A new change may declare two things in `baseline-raises.json` and nothing else: a retired
-  name, and a new sport's one definition export in `scripts/sport-registry-frozen.json` (the
-  `add-sport` skill). Neither excuses a finding.
+  A new change may declare three things in `baseline-raises.json` and nothing else: a retired
+  name, a new sport's one definition export in `scripts/sport-registry-frozen.json` (the
+  `add-sport` skill), and a moved file's entry under its new path, at the same count or lower,
+  with the old path's entry removed. The move and the entry are in the same PR, and the old path
+  no longer exists; a file split in a move may spread its count over the new files, but the sum
+  may not grow. None excuses a finding.
 - **Re-map owners after every split.** When a ticket is split or merged, one pass checks that
   each plan line and each reader hit has exactly one owning ticket. A line that was carried
   "by slices 7 and 8" is carried by neither.

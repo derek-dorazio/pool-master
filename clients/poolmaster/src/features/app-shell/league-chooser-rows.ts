@@ -19,11 +19,14 @@ type LeagueChooserFacts = {
   createLeague: LinkProps['to'];
 };
 
-/** What a row says under a league's name for its status: nothing for an active one. */
-const QUIET_NOTE: Record<LeagueStatus, string | null> = {
-  ACTIVE: null,
-  INACTIVE: displayString('page.appShell.leagueSelectorNotCurrentlyActive'),
-};
+/** What a row says under a league's name for its status: nothing for an active one. Read when a chooser is built, so the words are the language's of that moment. */
+function quietNoteOf(status: LeagueStatus): string | null {
+  const notes: Record<LeagueStatus, string | null> = {
+    ACTIVE: null,
+    INACTIVE: displayString('page.appShell.leagueSelectorNotCurrentlyActive'),
+  };
+  return notes[status];
+}
 
 /** The app bar's league chooser as data: each league a link to its home, then the two ways into another league. */
 export function leagueChooserOf({ activeLeagueCode, commissionerLeagueIds, leagues, offeredLeagues, joinLeague, createLeague }: LeagueChooserFacts): LeagueChooserProps {
@@ -36,7 +39,7 @@ export function leagueChooserOf({ activeLeagueCode, commissionerLeagueIds, leagu
       to: pathTo('leagueHome', { leagueCode: league.leagueCode }),
       isCurrent: league.leagueCode === activeLeagueCode,
       isCommissioner: commissionerLeagueIds.has(league.id),
-      quietNote: QUIET_NOTE[league.status],
+      quietNote: quietNoteOf(league.status),
       iconKey: league.iconKey,
     })),
     join: actionOf.goes({ label: displayString('page.appShell.leagueSelectorJoinLeague'), to: joinLeague }),
