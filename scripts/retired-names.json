@@ -997,7 +997,11 @@
     "ContestExpansionError": "epic #4437: #4449: CodedError with its code's ApiErrorDefinition",
     "PlanFeatureNotIncludedError": "epic #4437: #4449: CodedError with its code's ApiErrorDefinition",
     "FLAG_CROWNED_CUP_CORRECTION": "epic #4476: #4542: a cup's own CROWN_DUE_CUPS run",
-    "flagCrownedCupCorrection": "epic #4476: #4542: a cup's own CROWN_DUE_CUPS run"
+    "flagCrownedCupCorrection": "epic #4476: #4542: a cup's own CROWN_DUE_CUPS run",
+    "EmailUnsubscribeLinkInvalidError": "epic #4437: #4456: CodedError with its code's ApiErrorDefinition",
+    "SystemEmailNotSentError": "epic #4437: #4456: CodedError with its code's ApiErrorDefinition",
+    "SystemEmailRequesterNotFoundError": "epic #4437: #4456: CodedError with its code's ApiErrorDefinition",
+    "EntryReminderSendError": "epic #4437: #4456: CodedError with its code's ApiErrorDefinition"
   },
   "ROUND_NAMES_FROM_FINAL": 0,
   "roundLabel": 0,
@@ -1995,5 +1999,9 @@
   "ContestExpansionError": 0,
   "PlanFeatureNotIncludedError": 0,
   "FLAG_CROWNED_CUP_CORRECTION": 0,
-  "flagCrownedCupCorrection": 0
+  "flagCrownedCupCorrection": 0,
+  "EmailUnsubscribeLinkInvalidError": 0,
+  "SystemEmailNotSentError": 0,
+  "SystemEmailRequesterNotFoundError": 0,
+  "EntryReminderSendError": 0
 }

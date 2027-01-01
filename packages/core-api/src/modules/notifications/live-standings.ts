@@ -84,6 +84,7 @@ import {
   isSlotStatusSettled,
   MINUTE_MS,
   type EmailTemplateDefinitionOf,
+  StandingsMomentKind,
 } from '@poolmaster/shared/domain';
 import type { ContestLeaderboardEntryRow, ContestLeaderboardModel } from '../../mappers/contests.mapper';
 import type { ContestService } from '../contests/service';
@@ -91,7 +92,6 @@ import { contestWeeksOf, type ContestWeek } from '../contests/contest-weeks';
 import { contestEventWindow } from '../contests/entry-window';
 import {
   emailRecipientOf,
-  StandingsMomentKind,
   buildContestUrl,
   buildEmailEventHeader,
   buildEntryUrl,

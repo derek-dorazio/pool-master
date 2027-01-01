@@ -41,10 +41,10 @@ import {
   itemAt,
   PickHolderKind,
   type EmailTemplateDefinitionOf,
+  EntryReceiptKind,
 } from '@poolmaster/shared/domain';
 import {
   emailRecipientOf,
-  EntryReceiptKind,
   buildEmailEventHeader,
   buildEntryUrl,
   type ContestEntryCompletedEmailData,

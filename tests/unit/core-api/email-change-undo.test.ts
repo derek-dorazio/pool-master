@@ -5,8 +5,15 @@
  */
 import { createSessionCookies } from '../../../packages/core-api/src/core/session-cookies';
 import type { FastifyReply, FastifyRequest } from 'fastify';
-import { EmailMessageStatus, EmailSkipReason, EmailSubjectKind, type EmailSubject, type EmailTemplateKey } from '@poolmaster/shared/domain';
-import { EmailChangedBy, renderSystemEmailTemplate, type EmailChangedEmailData, type EmailSendInput } from '../../../packages/core-api/src/modules/email';
+import {
+  EmailMessageStatus,
+  EmailSkipReason,
+  EmailSubjectKind,
+  type EmailSubject,
+  type EmailTemplateKey,
+  EmailChangedBy,
+} from '@poolmaster/shared/domain';
+import { renderSystemEmailTemplate, type EmailChangedEmailData, type EmailSendInput } from '../../../packages/core-api/src/modules/email';
 import { EmailChangeUndoService } from '../../../packages/core-api/src/modules/auth/email-change-undo-service';
 import { AuthService } from '../../../packages/core-api/src/modules/auth/auth-service';
 import { SignInRateLimit } from '../../../packages/core-api/src/modules/auth/sign-in-rate-limit';
