@@ -80,6 +80,7 @@ function gamesPreview(overrides: Partial<GamePickPreviewResponse> = {}, pickedTe
     confidenceCount: null,
     confidenceValues: [],
     tiebreakerMatchId: 'match-1',
+    bracket: null,
     games: [{
       sportEventRoundMatchId: 'match-1',
       matchNumber: 1,

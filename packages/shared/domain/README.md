@@ -85,7 +85,7 @@ are covered by the `sports/` row, not one row each.
 | An event's shown name: its stored name, else a week event's league and week number (#2314) | `event-name.ts` | `eventNameOf` on every read (adapters call it through `eventNamesOf`); `eventNameSourceOf` for who sets an event's own name (the feed, its competition, its slot definition or, for a test event, the admin, #3285), read by the events sync, the event read's `nameSetBy` and the name's correction; its types (`EventName`, `EventNameFields`, `EventWeekName`) are the contract's (`packages/contract/event-name.ts`); screens and emails word it with `eventNameLabel` from the display strings, never their own "Week" string |
 | Whether a root admin owns an event's facts because no feed can state them: an event made by hand that no provider feeds by the facts' kinds (#3290, #3870) | `hand-entry.ts` | `ownedByAdmin(state, kinds)`, the one answer, over `HandEntryState` (`testEvent`, `fedKinds`) that `SportEventRepository.findHandEntryState` reads in one statement; read by who names an event (`eventNameSourceOf`, so its name, venue and location are the admin's own) and who starts a test slot (`isSlotDatedByHand`). A root admin's entry of any fed fact is an override on every event and asks nothing here |
 | A seed group's name to show (a region's name this Season) | `bracket-seats.ts` | `seedGroupNameOf`; the Season's name, else the group's; read, never copied onto a match |
-| A bracket's final rounds | `bracket-final.ts` | `finalRoundNumbers` |
+| A bracket's final and its final rounds, and whether the champion picked is out | `bracket-final.ts` | `bracketFinal`, `finalRoundNumbers`, `isChampionPickOut` |
 | Where a match is (round and number) | `match-place.ts` | `matchPlaceOf`, `compareMatchPlaces` |
 | A match's sides, winner, scores, home and away | `match-sides.ts` | `winningSide`, `matchScoreOf`, `seriesScoresOf`, `homeAwayOf`; each takes the depth of match it reads (shape, schedule or results, #3964), so a score helper compiles only for `SportEventRoundMatchResults` |
 | A match's completion time and venue from its Games | `match-games.ts` | `matchCompletedAt` |
@@ -97,6 +97,7 @@ are covered by the `sports/` row, not one row each.
 | Where a start on Upcoming starts stands, and what a root admin can do about it | `start-watch.ts` | `startWatchStateOf`, `slotStartWatchActionsOf`, `gameStartWatchActionsOf`, `startWatchWindowOf` |
 | A participant's current round | `latest-participant-round.ts` | `latestParticipantRound` |
 | An event's opening round (lowest round among its games) | `opening-round.ts` | `openingRoundNumber` |
+| The round a set of games is on (lowest with a game still to be decided, #4389) | `opening-round.ts` | `currentRoundNumber` |
 | Each round's progress | `round-progress.ts` | `roundProgressOf` |
 | The order a field is tiered or priced in | `field-ordering.ts` | `orderField` |
 | The fewest teams a team playoff's tier holds | `playoff-tiers.ts` | `findThinPlayoffTier`: a layout over a postseason's full field, from its definition seats |

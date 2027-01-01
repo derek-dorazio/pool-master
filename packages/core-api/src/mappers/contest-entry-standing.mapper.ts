@@ -214,7 +214,7 @@ export function toEntryBracketGame({ match, isFinal, sides, pick }: BracketSheet
     seedGroupId: match.seedGroupId,
     seedGroupName: match.seedGroupName,
     status: match.status,
-    sides: sides.map(({ sideNumber, team, predictedTeam, predictedFedSeat }) => ({ sideNumber, team: teamDto(team), predictedTeam: teamDto(predictedTeam), predictedFedSeat })),
+    sides: sides.map(({ sideNumber, outcome, team, predictedTeam, predictedFedSeat }) => ({ sideNumber, outcome, team: teamDto(team), predictedTeam: teamDto(predictedTeam), predictedFedSeat })),
     pick: pick === null ? null : { sportEventParticipantId: pick.sportEventParticipantId, fedSeasonSeatId: pick.fedSeasonSeatId, outcome: pick.outcome, points: pick.points },
   };
 }

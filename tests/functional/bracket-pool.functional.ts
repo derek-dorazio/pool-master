@@ -240,6 +240,7 @@ describe('SDK Functional: a bracket pool (#721)', () => {
     const hidden = expectMatchesSchema(GamePicksResponseSchema, (await getGamePicks({ client: bob.client, path: path(entries.alice) })).data);
     expect(hidden).toMatchObject({ ownEntry: false, pickedCount: 0, tiebreakerValue: null, points: null });
     expect(predictedSeeds(hidden, at(2, 1))).toEqual([null, null]);
+    expect(hidden.bracket).toEqual({ currentRoundNumber: 1, champion: null });
     expectFunctionalError(await getBracketLeaderboard({ throwOnError: false, client: bob.client, path: { contestId } }), { status: 400, code: 'CONTEST_LEADERBOARD_PICKS_HIDDEN' });
     expectFunctionalError(await getContestLeaderboard({ throwOnError: false, client: bob.client, path: { contestId } }), { status: 400, code: 'CONTEST_LEADERBOARD_PICKS_HIDDEN' });
 
@@ -307,6 +308,9 @@ describe('SDK Functional: a bracket pool (#721)', () => {
     expect(outcomeOf(at(1, 3))).toMatchObject({ outcome: PickOutcome.BUSTED, points: 0 });
     expect(outcomeOf(at(3, 1))).toMatchObject({ outcome: PickOutcome.BUSTED, points: 0 });
     expect(outcomeOf(at(4, 1))).toMatchObject({ outcome: PickOutcome.PENDING, points: null });
+    // Round 1 is over, so both screens are on round 2, and Cara's 2 seed can still win it all (#4389).
+    expect(caraView.bracket).toMatchObject({ currentRoundNumber: 2, champion: { team: { seedNumber: 2 }, fedSeat: null, isOut: false } });
+    expect(caraLive.picks).toMatchObject({ kind: LeaderboardKind.BRACKET, currentRoundNumber: 2 });
 
     // Round 2 and the semi-finals: chalk.
     await win([at(2, 1), 1], [at(2, 2), 4], [at(2, 3), 3], [at(2, 4), 2]);

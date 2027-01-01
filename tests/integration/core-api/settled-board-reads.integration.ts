@@ -553,10 +553,18 @@ describe('a settled entry\'s opened leaderboard row reads no other entry\'s rows
     await playGames(event.id, [first.id, second.id, final.id]);
     await settle(seasonSlotIds);
 
-    const row = await expectCorrectionMovesNothing(async () => withoutAnsweredAt(await openedRow(2, 1)), event.id, final);
+    // Which side won each game is the game's own result (#4389), as the event's status is: a correction moves it, and never what settlement saved.
+    const winners: (string | undefined)[] = [];
+    const row = await expectCorrectionMovesNothing(async () => {
+      const opened = withoutAnsweredAt(await openedRow(2, 1));
+      if (opened.picks.kind !== 'BRACKET') throw new Error('expected a bracket');
+      winners.push(opened.picks.games.at(-1)?.sides.find((side) => side.outcome === 'WON')?.team?.sportEventParticipantId);
+      return { ...opened, picks: { ...opened.picks, games: opened.picks.games.map((game) => ({ ...game, sides: game.sides.map(({ outcome: _outcome, ...side }) => side) })) } };
+    }, event.id, final);
 
+    expect(new Set(winners).size).toBe(2);
+    expect(winners).not.toContain(undefined);
     expect([row.displayPosition, row.podiumPlace, row.standing]).toMatchObject(['2', 'SECOND', { kind: 'BRACKET', maxPossiblePoints: Number(row.totalText), champion: { outcome: 'BUSTED' } }]);
-    if (row.picks.kind !== 'BRACKET') throw new Error('expected a bracket');
     expect(row.picks.games.map((game) => game.pick?.outcome)).toEqual(['CORRECT', 'CORRECT', 'BUSTED']);
     await expectOneEntryRead((await recordStatements(() => openedRow(1, 1))).statements, 1);
   });

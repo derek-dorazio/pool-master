@@ -73,7 +73,10 @@ import {
   survivorLivesOf,
   type SurvivorContestRules,
   type SurvivorWeekOutcome,
+  bracketFinal,
+  currentRoundNumber,
   hasSportEventStarted,
+  isChampionPickOut,
   isEventVisibleTo,
   type ContestTiebreaker,
   tiebreakerGuessIssue,
@@ -259,6 +262,31 @@ export function pickedSideOf<Side extends Pick<GamePickSide, 'predictedTeam' | '
     : sides.find((side) => side.predictedFedSeat === null && side.predictedTeam?.sportEventParticipantId === holder.participantId);
 }
 
+/** What a bracket's games say together (#4389), for its pick screen and its preview. */
+export interface GamePicksBracketView {
+  /** The round the bracket is on (`currentRoundNumber`); null once every game is decided. */
+  currentRoundNumber: number | null;
+  /** The side of the final the entry picks, and whether that pick can no longer come true; null with no pick shown on it. */
+  champion: { team: GamePickTeam | null; fedSeat: GamePickFedSeat | null; isOut: boolean } | null;
+}
+
+/**
+ * The round a bracket is on and the champion picked, off its games as the screen shows them, so a
+ * hidden pick names no champion and one whose bracket has not locked is not called out. Null for a
+ * pool that is no bracket. It reads nothing.
+ */
+function bracketViewOf(contestType: PredictionContestType, games: readonly (Pick<GamePickGame, 'match' | 'sides'> & { pick: PickTeamColumns | null; pickScore?: ScoredBracketPick | null })[]): GamePicksBracketView | null {
+  if (contestType !== ContestType.BRACKET) return null;
+  const matches = games.map(({ match }) => match);
+  const finalId = bracketFinal(matches)?.id;
+  const final = games.find(({ match }) => match.id === finalId);
+  const champion = final?.pick ? pickedSideOf(final.sides, final.pick) : undefined;
+  return {
+    currentRoundNumber: currentRoundNumber(matches),
+    champion: champion === undefined ? null : { team: champion.predictedTeam, fedSeat: champion.predictedFedSeat, isOut: isChampionPickOut({ outcome: final?.pickScore?.outcome ?? null }) },
+  };
+}
+
 export interface GamePickGame {
   match: SportEventRoundMatchSchedule;
   /** The game's scheduled time, else its event's start. */
@@ -311,6 +339,8 @@ export interface GamePicksView {
   slate: GamePicksSlate | null;
   /** A survivor entry's season (#719); null in the other pools. */
   survivor: GamePicksSurvivorView | null;
+  /** The round a bracket is on and the champion picked (#4389); null in the other pools. */
+  bracket: GamePicksBracketView | null;
   status: ContestEntryStatus;
   submittedAt: Date | null;
   /** When the entry's picks for the event close as a whole: its first covered Game's start; null while that slot is not scheduled yet (#2013). */
@@ -414,6 +444,7 @@ export interface GamesPreview {
   /** The confidence values a pick may carry, largest first; empty where picks carry none (#2629). */
   confidenceValues: number[];
   tiebreakerMatchId: string | null;
+  bracket: GamePicksBracketView | null;
   games: GamePreview[];
 }
 
@@ -1753,6 +1784,7 @@ export class PredictionService {
         eliminatedInSlotId: this.eliminatedInSlotShown(context.season),
         slotWeeks: [...context.season.slotWeeks],
       },
+      bracket: bracketViewOf(context.contestType, viewGames),
       status,
       submittedAt: entry.slots.find((slot) => slot.contestSeasonSlotId === context.entrySlotId)?.submittedAt ?? null,
       picksCloseAt: window.startDate,
@@ -1838,6 +1870,11 @@ export class PredictionService {
       reseedByes: setup.reseedByes,
     });
     const pickByMatchId = new Map(resolved.kept.map((pick) => [pick.sportEventRoundMatchId, pick]));
+    // In the order the pick screen lists them (#3140), as an entry's week is.
+    const previewed = weekGames.map((match): GamePreview => ({
+      ...gameRow(setup, OPENED_CONTEST, teams, match, resolved.sides.get(match.id), { takesChanges: true, season: null }, now),
+      pick: pickByMatchId.get(match.id) ?? null,
+    })).sort(engine.compareGames);
 
     return {
       sportEventId: sportEvent.id,
@@ -1850,11 +1887,8 @@ export class PredictionService {
       confidenceCount: setup.mode === PickEmMode.CONFIDENCE ? setup.confidenceRange.games.length : null,
       confidenceValues,
       tiebreakerMatchId: setup.tiebreakerGame?.id ?? null,
-      // In the order the pick screen lists them (#3140), as an entry's week is.
-      games: weekGames.map((match) => ({
-        ...gameRow(setup, OPENED_CONTEST, teams, match, resolved.sides.get(match.id), { takesChanges: true, season: null }, now),
-        pick: pickByMatchId.get(match.id) ?? null,
-      })).sort(engine.compareGames),
+      bracket: bracketViewOf(setup.contestType, previewed),
+      games: previewed,
     };
   }
 

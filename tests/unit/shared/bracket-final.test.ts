@@ -4,7 +4,8 @@
  * the last of the event's own rounds. Never the last round its games reach.
  */
 import { expect } from '@jest/globals';
-import { finalRoundNumbers, SlotKind, type FinalCandidate } from '@poolmaster/shared/domain';
+import { bracketFinal, finalRoundNumbers, isChampionPickOut, PickOutcome, SlotKind, type FinalCandidate } from '@poolmaster/shared/domain';
+import { slotOfRound } from '../../support/round-slots';
 
 function game(roundNumber: number, seasonSlotId: string, slotKind: SlotKind, advances: boolean): FinalCandidate {
   return { roundNumber, slot: { seasonSlotId, slotKind }, advances };
@@ -46,5 +47,28 @@ describe('finalRoundNumbers', () => {
     expect(finalRoundNumbers(placedThroughRound3, null)).toEqual(new Set());
     // A one-round slate (bowl games) has no final of its own.
     expect(finalRoundNumbers([draw(1), draw(1)], 1)).toEqual(new Set());
+  });
+});
+
+describe('bracketFinal', () => {
+  const match = (id: string, roundNumber: number, slotKind: SlotKind, advancesToMatchId: string | null) => ({
+    id, roundNumber, slot: { ...slotOfRound(roundNumber), seasonSlotId: slotKind, slotKind }, advancesToMatchId,
+  });
+  const semis = [match('sf-1', 1, SlotKind.SEMIFINAL, 'final'), match('sf-2', 1, SlotKind.SEMIFINAL, 'final')];
+
+  it('answers the one game of the final\'s round, not the third-place game after it', () => {
+    expect(bracketFinal([...semis, match('final', 2, SlotKind.FINAL, null), match('third', 3, SlotKind.THIRD_PLACE, null)])?.id).toBe('final');
+  });
+
+  it('answers none while the final is not on the schedule', () => {
+    expect(bracketFinal(semis)).toBeNull();
+  });
+});
+
+describe('isChampionPickOut', () => {
+  it.each<[PickOutcome | null, boolean]>([
+    [PickOutcome.BUSTED, true], [PickOutcome.PENDING, false], [PickOutcome.CORRECT, false], [null, false],
+  ])('for a pick of the final whose outcome is %s answers %s: out only once it can no longer come true', (outcome, out) => {
+    expect(isChampionPickOut({ outcome })).toBe(out);
   });
 });
