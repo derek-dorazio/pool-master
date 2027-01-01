@@ -300,6 +300,15 @@ describe('Bracket contest entry page', () => {
     expect(screen.getByTestId('bracket-finish-status')).toHaveTextContent('Pick every game to submit: 7 still to pick.');
   });
 
+  it('says the API\'s own reason under the name when Submit is off for a reason other than unpicked games', async () => {
+    primeMocks({ gamePicks: gamePicksFixture({ games: filledBracketGames(), tiebreakerValue: 141, submitRefusal: 'PICKS_CLOSED' }) });
+    renderBracketEntry();
+
+    await screen.findByTestId('bracket-submit');
+    expect(screen.getByTestId('bracket-submit')).toBeDisabled();
+    expect(screen.getByTestId('bracket-finish-status')).toHaveTextContent('These picks can’t be submitted any more.');
+  });
+
   it('sends a typed tiebreaker and name in the one submit, and returns to the contest\'s page', async () => {
     const filled = filledBracketGames();
     primeMocks({ gamePicks: gamePicksFixture({ games: filled, submitRefusal: null }) });
