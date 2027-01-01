@@ -337,6 +337,15 @@ export default tseslint.config(
     },
   },
   {
+    // #4373 — the same pattern for web tests and test support, which the block above leaves out.
+    // Production source and stories take it there.
+    files: ['clients/poolmaster/src/**/*.{test,spec}.{ts,tsx}', 'clients/poolmaster/src/test/**/*.{ts,tsx}'],
+    ignores: ['clients/poolmaster/src/features/shared/ui/**'],
+    rules: {
+      'no-restricted-imports': ['error', { patterns: [...WEB_CONTRACT_ONLY, SHARED_UI_BY_ITS_INDEX] }],
+    },
+  },
+  {
     // #2039 — the mock contest feed is test infrastructure: production source never imports it.
     // Functional and integration tests register their fake provider through buildApp's provider
     // factory (tests/support/mock-contest-feed-provider.ts).
