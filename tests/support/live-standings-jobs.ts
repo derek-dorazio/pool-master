@@ -1,4 +1,4 @@
-import { BackgroundJobType, type BackgroundJobRequest, type JobStart } from '@poolmaster/shared/domain';
+import { BackgroundJobType, JobStartedAs, type BackgroundJobRequest, type JobStart } from '@poolmaster/shared/domain';
 
 /** The live standings job a write of an event's results, or a decided game, carries (#2849), for one event. */
 export function eventLiveStandingsJob(sportEventId: string, start: JobStart): BackgroundJobRequest {
@@ -8,6 +8,7 @@ export function eventLiveStandingsJob(sportEventId: string, start: JobStart): Ba
     sportEventId,
     dedupeKey: `${BackgroundJobType.SPORT_EVENT_LIVE_STANDINGS}:${sportEventId}`,
     start,
+    startedAs: JobStartedAs.FOLLOW_UP,
   };
 }
 
@@ -22,5 +23,6 @@ export function contestLiveStandingsJob(contestId: string, start: JobStart): Bac
     payload: { contestId },
     dedupeKey: `${BackgroundJobType.CONTEST_LIVE_STANDINGS}:${contestId}`,
     start,
+    startedAs: JobStartedAs.FOLLOW_UP,
   };
 }
