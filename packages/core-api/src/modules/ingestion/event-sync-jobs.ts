@@ -10,8 +10,9 @@
  * holds a provider's id and no job parses one. The Provider row it reads is the job's own column (#2040).
  *
  * Each job fetches, then writes (#3005): the provider's answer is read with no unit of work open,
- * then what it writes and the run's record commit in one, or none do. A failed read is the run's
- * outcome and ends the job; a failed write fails the run and the job, to be tried again.
+ * then what it writes and the run's record commit in one, or none do. A failed read and a
+ * failed write each fail the run and the job alike, so the two records never disagree (#4494); what
+ * runs the job again is its type's `rerunBy`, and a Sync now, whose run is not run again, is its admin's.
  */
 
 import { type ProviderCode,
@@ -57,7 +58,7 @@ type EventFeedRead = {
 } & ({ runsNow?: undefined } | { runsNow(): Promise<boolean>; skipped: string });
 
 const NOTHING_CHANGED: BackgroundJobOutcome = { changedCount: 0 };
-/** The write of a fetch that found nothing to do, or whose read failed: its run is already marked. */
+/** The write of a fetch that found nothing to do: no run of its own to start, or a Sync now's run already taken. */
 const NOTHING_TO_WRITE: JobWrite = () => Promise.resolve(NOTHING_CHANGED);
 
 /** The handlers of the event field and scores sync jobs; every trigger queues these same jobs. */
@@ -108,9 +109,9 @@ export class EventSyncJobs {
   /**
    * One event feed's fetch, the same for each kind: the run started, the provider read, and the
    * write answered for the job's unit of work. A read the provider failed marks the run FAILED at
-   * once and writes nothing; the job ends there, as the next scheduled sync reads again. A write
-   * that fails rolls back, fails the run and fails the job: for good on a Sync now, whose run is
-   * not run again, and to be tried again otherwise.
+   * once, writes nothing and fails the job of the provider's error; a write that fails rolls back,
+   * then does the same. A Sync now's job fails for good, as its run is not run again; any other
+   * fails as its type's `rerunBy` says.
    */
   private async fetchFeed(kind: EventSyncKind, payload: EventSyncJobPayload, context: Pick<BackgroundJobContext, 'jobId' | 'attempt' | 'trigger'>, feed: EventFeedRead): Promise<JobWrite> {
     const { event, feedRef, feedScope, scope } = await this.eventAtItsProvider(kind, payload.sportEventId);
@@ -123,7 +124,7 @@ export class EventSyncJobs {
       const syncRun = (await this.deps.syncRuns.findManyByIds([payload.syncRunId])).at(0);
       if (syncRun?.status === ProviderSyncRunStatus.IN_PROGRESS && context.attempt > 1) {
         await this.deps.runMarks.failInterrupted(syncRun);
-        return NOTHING_TO_WRITE;
+        throw new PermanentBackgroundJobError(`Sync run ${syncRun.id}'s ${kind} sync was interrupted before it finished`);
       }
       if (syncRun?.status !== ProviderSyncRunStatus.SUBMITTED) {
         this.deps.logger?.info({ ...log, syncRunId: payload.syncRunId, status: syncRun?.status ?? null }, 'Skipped a Sync now run that is no longer submitted');
@@ -147,17 +148,13 @@ export class EventSyncJobs {
       fetched = await feed.read(scope, event, feedScope);
     } catch (error) {
       // The provider turned the read away for now (league model 1c): the run goes back to SUBMITTED
-      // for the job's next try (#2617). Any other failure is on the run, FAILED; a Sync now's job
-      // ends there, as its run will not be run again, and a job's own run is tried again.
+      // for the job's next try (#2617). Any other failure is on the run, FAILED, and on the job.
       await marked.fail(error);
-      if (payload.of !== EventSyncOf.SUBMITTED_RUN || jobDeferredUntilOf(error) !== null) throw error;
-      this.deps.logger?.error({ ...log, syncRunId: marked.run.id, error }, 'A Sync now feed failed; its run is marked FAILED');
-      return NOTHING_TO_WRITE;
+      throw jobDeferredUntilOf(error) === null ? this.failureOf(payload, `Sync run ${marked.run.id}'s ${kind} read failed`, error) : error;
     }
     if ('failed' in fetched) {
       await marked.failedReading(fetched.failed);
-      this.deps.logger?.error({ ...log, syncRunId: marked.run.id }, 'An event feed read failed; its run is marked FAILED');
-      return NOTHING_TO_WRITE;
+      throw this.failureOf(payload, `Sync run ${marked.run.id}'s ${kind} read failed`, fetched.error);
     }
     const { write } = fetched;
     return async () => {
@@ -168,11 +165,14 @@ export class EventSyncJobs {
       } catch (error) {
         // Marked once the job's unit of work has rolled back: the run was started before it, and still stands.
         await marked.fail(error);
-        // A Sync now's run is not run again once FAILED, so its job ends here; a job's own run is tried again.
-        if (payload.of === EventSyncOf.SUBMITTED_RUN) throw new PermanentBackgroundJobError(`Sync run ${marked.run.id}'s ${kind} write failed`, { cause: error });
-        throw error;
+        throw this.failureOf(payload, `Sync run ${marked.run.id}'s ${kind} write failed`, error);
       }
     };
+  }
+
+  /** What a job whose run FAILED fails of: the error itself, or for good on a Sync now, whose run is not run again once FAILED. */
+  private failureOf(payload: EventSyncJobPayload, what: string, error: unknown): unknown {
+    return payload.of === EventSyncOf.SUBMITTED_RUN ? new PermanentBackgroundJobError(what, { cause: error }) : error;
   }
 
   /** The event as its `kind`'s provider reads it: its own id there, or its Season's provider id and its slots' codes (#2338, #3288). */

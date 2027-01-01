@@ -27,6 +27,7 @@ import { BackgroundJobQueue, BackgroundJobRunner } from '../../../packages/core-
 import { PermanentBackgroundJobError } from '../../../packages/core-api/src/modules/background-jobs/background-job-runner';
 import { memoizedRead, ReadMemoKey, runWithReadMemo } from '../../../packages/core-api/src/core/request-read-memo';
 import type { EventSyncRequest, IngestionJobRecord } from '../../../packages/core-api/src/modules/ingestion/core/event-feed-sync';
+import { ProviderLeagueUnknownError } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import { ProviderRateLimitedError } from '../../../packages/core-api/src/modules/ingestion/core/provider-call-policy';
 import { EventSyncJobs } from '../../../packages/core-api/src/modules/ingestion/event-sync-jobs';
 import { submittedSyncRunIdsOf } from '../../../packages/core-api/src/modules/ingestion/event-sync-job-requests';
@@ -76,6 +77,9 @@ const COMPLETED_FEED: IngestionJobRecord = {
   recordsProcessed: 0, errors: 0, errorLog: [], warnings: [], writeDiagnostics: emptySyncWriteDiagnostics(),
 };
 
+/** What the provider's read failed of, where the scripted feed answers a FAILED record. */
+const READ_ERROR = new ProviderLeagueUnknownError('BALLDONTLIE', 'nfl');
+
 /** The jobs, the Sync now that submits them, and the runner, as the app wires them. */
 function setup(options: {
   runEventSync?: jest.Mock;
@@ -111,11 +115,11 @@ function setup(options: {
     feeds: {
       fetchEventScores: async (sport, providerCode, eventId, sportEventId, scope) => {
         const [job] = await scoresFeed({ sport, providerCode, eventId, sportEventId, scope });
-        return job.status === IngestionJobStatus.FAILED ? { failed: job } : { write: options.scoresWrite ?? (() => Promise.resolve(job)) };
+        return job.status === IngestionJobStatus.FAILED ? { failed: job, error: READ_ERROR } : { write: options.scoresWrite ?? (() => Promise.resolve(job)) };
       },
       fetchEventField: async (sport, providerCode, eventId, sportEventId, scope) => {
         const [job] = await fieldFeed({ sport, providerCode, eventId, sportEventId, scope, kinds: [ProviderSyncKind.FIELD] });
-        return job.status === IngestionJobStatus.FAILED ? { failed: job } : { write: options.fieldWrite ?? (() => Promise.resolve(job)) };
+        return job.status === IngestionJobStatus.FAILED ? { failed: job, error: READ_ERROR } : { write: options.fieldWrite ?? (() => Promise.resolve(job)) };
       },
     },
     syncRuns: runs,
@@ -191,7 +195,7 @@ describe('a Sync now\'s event sync jobs (#1441)', () => {
     expect(runs.rows.map((run) => run.status)).toEqual([ProviderSyncRunStatus.COMPLETED, ProviderSyncRunStatus.COMPLETED]);
   });
 
-  it('records a failed feed on its run and finishes the job, and the other kind\'s job still runs its feed', async () => {
+  it('records a failed feed on its run and fails its job for good, and the other kind\'s job still runs its feed', async () => {
     // The two jobs run side by side, so the feed is scripted by kind, not by which asks first: the field's read names its kind.
     const runEventSync = jest.fn((request: { kinds?: unknown }) => (request.kinds === undefined ? Promise.resolve([COMPLETED_FEED]) : Promise.reject(new Error('field feed exploded'))));
     const { runs, ingestion, runner } = setup({ runEventSync });
@@ -203,7 +207,11 @@ describe('a Sync now\'s event sync jobs (#1441)', () => {
       [ProviderSyncKind.FIELD, ProviderSyncRunStatus.FAILED],
       [ProviderSyncKind.SCORES, ProviderSyncRunStatus.COMPLETED],
     ]);
-    expect(runs.jobs.rows.map((job) => job.status)).toEqual([BackgroundJobStatus.SUCCEEDED, BackgroundJobStatus.SUCCEEDED]);
+    // One answer on both records (#4494): the job of the run that failed reads Failed, and nothing queues it again.
+    expect(runs.jobs.rows.map((job) => [job.type, job.status, job.attempts])).toEqual([
+      [BackgroundJobType.SYNC_EVENT_FIELD, BackgroundJobStatus.FAILED, 1],
+      [BackgroundJobType.SYNC_EVENT_SCORES, BackgroundJobStatus.SUCCEEDED, 1],
+    ]);
   });
 
   it('puts its run back to SUBMITTED with no failed-sync finding when the provider turns it away, queues the job again without counting the try, and the next try runs that run to completion', async () => {
@@ -221,11 +229,12 @@ describe('a Sync now\'s event sync jobs (#1441)', () => {
     expect(runs.jobs.rows).toEqual([expect.objectContaining({ status: BackgroundJobStatus.SUCCEEDED, attempts: 1 })]);
   });
 
-  it('on a retry, marks its run an earlier try left IN_PROGRESS FAILED as interrupted and runs no feed (#1445)', async () => {
+  it('on a retry, marks its run an earlier try left IN_PROGRESS FAILED as interrupted, runs no feed and fails the job for good (#1445, #4494)', async () => {
     const { runs, runEventSync, eventSyncJobs } = setup();
     const started = await storedRun(runs, ProviderSyncRunStatus.IN_PROGRESS);
 
-    await fetchThenWrite(eventSyncJobs.fetchScores({ of: EventSyncOf.SUBMITTED_RUN, sportEventId: EVENT_ID, syncRunId: started.id }, { ...firstTry, attempt: 2 }));
+    await expect(fetchThenWrite(eventSyncJobs.fetchScores({ of: EventSyncOf.SUBMITTED_RUN, sportEventId: EVENT_ID, syncRunId: started.id }, { ...firstTry, attempt: 2 })))
+      .rejects.toBeInstanceOf(PermanentBackgroundJobError);
 
     expect(runEventSync).not.toHaveBeenCalled();
     const interrupted = runs.rows.find((run) => run.id === started.id);
@@ -271,7 +280,7 @@ describe('a Sync now\'s event sync jobs (#1441)', () => {
     await expect(fetchThenWrite(eventSyncJobs.fetchScores(payload, firstTry))).rejects.toThrow(`The outcome of sync run ${failing.id} could not be recorded`);
     expect(runs.rows.find((run) => run.id === failing.id)?.status).toBe(ProviderSyncRunStatus.IN_PROGRESS);
 
-    await fetchThenWrite(eventSyncJobs.fetchScores(payload, { ...firstTry, attempt: 2 }));
+    await expect(fetchThenWrite(eventSyncJobs.fetchScores(payload, { ...firstTry, attempt: 2 }))).rejects.toBeInstanceOf(PermanentBackgroundJobError);
 
     expect(runs.rows.find((run) => run.id === failing.id)?.status).toBe(ProviderSyncRunStatus.FAILED);
     expect(runEventSync).toHaveBeenCalledTimes(1);
@@ -402,13 +411,24 @@ describe.each([
   const scheduled = { jobId: 'job-20', attempt: 1, trigger: JobTrigger.SCHEDULE };
   const own = { of: EventSyncOf.OWN_RUN, sportEventId: EVENT_ID } as const;
 
-  it('finishes the job with nothing written and its run FAILED when the provider\'s read fails', async () => {
+  it('fails the job, of the provider\'s own error, and its run when the provider\'s read fails (#4494)', async () => {
     const { runs, eventSyncJobs, checkRunOutcome } = setup({ runEventSync: jest.fn().mockResolvedValue([FAILED_FEED]) });
 
-    await expect(fetchThenWrite(fetchOf(eventSyncJobs)(own, scheduled))).resolves.toEqual({ changedCount: 0 });
+    await expect(fetchThenWrite(fetchOf(eventSyncJobs)(own, scheduled))).rejects.toBe(READ_ERROR);
 
     expect(runs.rows).toEqual([expect.objectContaining({ status: ProviderSyncRunStatus.FAILED, backgroundJobId: 'job-20' })]);
     expect(checkRunOutcome.mock.calls.map(([, status]) => status)).toEqual([ProviderSyncRunStatus.FAILED]);
+  });
+
+  it('fails a Sync now\'s job for good when the provider\'s read fails, keeping the provider\'s error as its cause (#4494)', async () => {
+    const { runs, eventSyncJobs } = setup({ runEventSync: jest.fn().mockResolvedValue([FAILED_FEED]) });
+    const submitted = await storedRun(runs, ProviderSyncRunStatus.SUBMITTED, kind);
+
+    const failure: unknown = await fetchThenWrite(fetchOf(eventSyncJobs)({ of: EventSyncOf.SUBMITTED_RUN, sportEventId: EVENT_ID, syncRunId: submitted.id }, firstTry)).catch((error: unknown) => error);
+
+    expect(failure).toBeInstanceOf(PermanentBackgroundJobError);
+    expect(failure).toHaveProperty('cause', READ_ERROR);
+    expect(runs.rows.map((run) => run.status)).toEqual([ProviderSyncRunStatus.FAILED]);
   });
 
   it('fails the job and leaves its run FAILED when the write throws, so the next try writes it', async () => {
@@ -430,14 +450,14 @@ describe.each([
     expect(runs.rows.map((run) => run.status)).toEqual([ProviderSyncRunStatus.FAILED]);
   });
 
-  it('fails the job with its run FAILED when the read throws for a job\'s own run, and ends a Sync now\'s job there', async () => {
+  it('fails the job with its run FAILED when the read throws for a job\'s own run, and a Sync now\'s job for good', async () => {
     const exploded = new Error('the feed exploded');
     const ownRun = setup({ runEventSync: jest.fn().mockRejectedValue(exploded) });
     const syncNow = setup({ runEventSync: jest.fn().mockRejectedValue(exploded) });
     const submitted = await storedRun(syncNow.runs, ProviderSyncRunStatus.SUBMITTED, kind);
 
     await expect(fetchOf(ownRun.eventSyncJobs)(own, scheduled)).rejects.toBe(exploded);
-    await expect(fetchThenWrite(fetchOf(syncNow.eventSyncJobs)({ of: EventSyncOf.SUBMITTED_RUN, sportEventId: EVENT_ID, syncRunId: submitted.id }, firstTry))).resolves.toEqual({ changedCount: 0 });
+    await expect(fetchThenWrite(fetchOf(syncNow.eventSyncJobs)({ of: EventSyncOf.SUBMITTED_RUN, sportEventId: EVENT_ID, syncRunId: submitted.id }, firstTry))).rejects.toBeInstanceOf(PermanentBackgroundJobError);
 
     expect(ownRun.runs.rows.map((run) => run.status)).toEqual([ProviderSyncRunStatus.FAILED]);
     expect(syncNow.runs.rows.map((run) => run.status)).toEqual([ProviderSyncRunStatus.FAILED]);
@@ -471,13 +491,13 @@ describe.each([
     expect(runEventSync).toHaveBeenCalledTimes(1);
   });
 
-  it('runs no feed for a Sync now run a retry finds IN_PROGRESS, marking it interrupted, nor for one a first try finds already started or gone', async () => {
+  it('runs no feed for a Sync now run a retry finds IN_PROGRESS, marking it interrupted and failing the job, nor for one a first try finds already started or gone', async () => {
     const { runs, runEventSync, eventSyncJobs } = setup();
     const interrupted = await storedRun(runs, ProviderSyncRunStatus.IN_PROGRESS, kind);
     const started = await storedRun(runs, ProviderSyncRunStatus.IN_PROGRESS, kind);
     const submittedRun = (syncRunId: string) => ({ of: EventSyncOf.SUBMITTED_RUN, sportEventId: EVENT_ID, syncRunId }) as const;
 
-    await fetchThenWrite(fetchOf(eventSyncJobs)(submittedRun(interrupted.id), { ...firstTry, attempt: 2 }));
+    await expect(fetchThenWrite(fetchOf(eventSyncJobs)(submittedRun(interrupted.id), { ...firstTry, attempt: 2 }))).rejects.toBeInstanceOf(PermanentBackgroundJobError);
     await fetchThenWrite(fetchOf(eventSyncJobs)(submittedRun(started.id), firstTry));
     await fetchThenWrite(fetchOf(eventSyncJobs)(submittedRun('00000000-0000-4000-8000-000000000009'), firstTry));
 

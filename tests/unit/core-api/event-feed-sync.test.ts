@@ -263,6 +263,18 @@ describe('EventFeedSync', () => {
       );
     });
 
+    it('answers the provider\'s own error beside the FAILED record, so the job that read it fails of that error (#4494)', async () => {
+      const refused = new Error('API timeout');
+      const provider = fakeSportDataProvider({ getLiveScores: jest.fn().mockRejectedValue(refused), getEventDetails: jest.fn().mockRejectedValue(refused) });
+      const sync = new EventFeedSync(createMockRegistry(provider), mockCallbacks, () => new Date());
+
+      const scores = await sync.fetchEventScores('GOLF', ProviderCode.BALLDONTLIE, 'evt-1', 'sport-event-evt-1', OWN_ID_SCOPE);
+      const field = await sync.fetchEventField('GOLF', ProviderCode.BALLDONTLIE, 'evt-1', 'sport-event-evt-1', OWN_ID_SCOPE);
+
+      expect(scores).toEqual({ failed: expect.objectContaining({ status: 'FAILED' }), error: refused });
+      expect(field).toEqual({ failed: expect.objectContaining({ status: 'FAILED' }), error: refused });
+    });
+
     it('logs a failed ingestion job with its job type, provider, sport and error message', async () => {
       const provider = fakeSportDataProvider({
         getLiveScores: jest.fn().mockRejectedValue(new Error('API timeout')),
