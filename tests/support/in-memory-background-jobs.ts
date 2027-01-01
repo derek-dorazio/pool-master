@@ -51,6 +51,7 @@ export function inMemoryBackgroundJobs(now: () => Date = () => new Date()): InMe
       dedupeKey: request.dedupeKey,
       ...(request.subject !== undefined && { subject: request.subject }),
       trigger: request.start.trigger,
+      startedAs: request.startedAs,
       ...('startedByUserId' in request.start && { startedByUserId: request.start.startedByUserId }),
       ...(request.sportLeagueId !== undefined && { sportLeagueId: request.sportLeagueId }),
       ...(request.sportEventId !== undefined && { sportEventId: request.sportEventId }),

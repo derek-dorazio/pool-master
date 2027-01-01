@@ -1,4 +1,5 @@
-import type { BackgroundJobFinalFailure, BackgroundJobItemKind, BackgroundJobKind, BackgroundJobRerunBy, BackgroundJobType } from '@poolmaster/contract';
+import type { BackgroundJobFinalFailure, BackgroundJobItemKind, BackgroundJobKind, BackgroundJobRerunBy, BackgroundJobType, JobSchedule } from '@poolmaster/contract';
+import type { JobScheduleQueueing } from './job-schedule-definition';
 // Type only: the list's value is the static adapter's to load (`static-data/README.md`).
 import type { BACKGROUND_JOB_TYPE_DEFINITIONS } from './static-data/background-job-type-definition';
 
@@ -60,6 +61,14 @@ export interface BackgroundJobTypeDefinition {
    */
   readonly rerunBy: BackgroundJobRerunBy;
   /**
+   * Every schedule that runs a failed job of the type again (#4529): at least one exactly when
+   * `rerunBy` is SCHEDULE, none otherwise. Each can only be a schedule whose definition lists this
+   * type among the job types it queues (`BackgroundJobTypeDefinitionOf`), so a type cannot claim a
+   * schedule that does not queue it, and a schedule that stops queueing it breaks this entry. It
+   * names all of them: a second schedule that queues the type is added here too.
+   */
+  readonly schedules: readonly JobSchedule[];
+  /**
    * Whether a job of the type can be run again at any time, after a try that stopped halfway too,
    * and end with the same result without doing finished work twice (#4476; held by its `[run-twice]`
    * test). Every type is, so the type is the literal `true` and a type that is not safe does not
@@ -90,3 +99,13 @@ export type BackgroundJobTypeCommittingMoreThanOnce = {
 export type BackgroundJobTypeNeedingAdmin = {
   [Type in BackgroundJobType]: (typeof BACKGROUND_JOB_TYPE_DEFINITIONS)[Type]['finalFailure'] extends typeof BackgroundJobFinalFailure.NEEDS_ADMIN ? Type : never
 }[BackgroundJobType];
+
+/**
+ * What the list's entry for one job type must be (#4529): its own code, and schedules only where
+ * a schedule runs a failed job again, each of which must be one that queues this type. The list is checked
+ * against this per entry, so the compiler refuses a schedule that does not list the type.
+ */
+export type BackgroundJobTypeDefinitionOf<Type extends BackgroundJobType> = BackgroundJobTypeDefinition & { readonly code: Type } & (
+  | { readonly rerunBy: typeof BackgroundJobRerunBy.SCHEDULE; readonly schedules: readonly [JobScheduleQueueing<Type>, ...JobScheduleQueueing<Type>[]] }
+  | { readonly rerunBy: typeof BackgroundJobRerunBy.QUEUE | typeof BackgroundJobRerunBy.STARTER; readonly schedules: readonly [] }
+);

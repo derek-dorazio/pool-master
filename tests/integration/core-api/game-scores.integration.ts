@@ -8,7 +8,7 @@ import { automaticResettlesDueNow } from '../../support/automatic-resettle';
 import { testDomainEvents } from '../../support/domain-events';
 import { randomUUID } from 'node:crypto';
 import { resultsVersionsSince } from '../results-version';
-import { AdminOverrideRemoval, BackgroundJobStatus, BackgroundJobType, ContestStatus, SportEventStatus, HomeAway, JobTrigger, MatchStatus, PeriodKind, PeriodUnit, ProviderCode, ProviderGameState, ProviderSyncFindingAction, ProviderSyncFindingKind, ProviderSyncFindingReason, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, ProviderSyncKind, ProviderSyncRunStatus, SeasonSlotStatus, ContestType, Sport, StartPrecision, SportStat } from '@poolmaster/shared/domain';
+import { JobStartedAs, AdminOverrideRemoval, BackgroundJobStatus, BackgroundJobType, ContestStatus, SportEventStatus, HomeAway, JobTrigger, MatchStatus, PeriodKind, PeriodUnit, ProviderCode, ProviderGameState, ProviderSyncFindingAction, ProviderSyncFindingKind, ProviderSyncFindingReason, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, ProviderSyncKind, ProviderSyncRunStatus, SeasonSlotStatus, ContestType, Sport, StartPrecision, SportStat } from '@poolmaster/shared/domain';
 import type { SportDataProvider } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import { ProviderRateLimitedError } from '../../../packages/core-api/src/modules/ingestion/core/provider-call-policy';
 import { INGESTION_SCHEDULE_SETTINGS } from '../../../packages/core-api/src/modules/platform/ingestion-config-service';
@@ -255,7 +255,7 @@ async function publish(externalId: string, games: GameScoreUpdate[], scope?: { s
 
 /** A scores job queued by the system for the event, as the scores sweep queues one. */
 function queuedScoresJob(sportEventId: string) {
-  return asJobUnit(() => withTestJobStart({ trigger: JobTrigger.SYSTEM }, () => enqueueOneReturning(new BackgroundJobQueue({ now: () => new Date(), jobs: integrationOwners().jobQueue.backgroundJobs, currentStart: testCurrentJobStart }), BackgroundJobType.SYNC_EVENT_SCORES, { of: EventSyncOf.OWN_RUN, sportEventId }, { dedupeKey: null })));
+  return asJobUnit(() => withTestJobStart({ trigger: JobTrigger.SYSTEM }, () => enqueueOneReturning(new BackgroundJobQueue({ startedAs: JobStartedAs.FOLLOW_UP, now: () => new Date(), jobs: integrationOwners().jobQueue.backgroundJobs, currentStart: testCurrentJobStart }), BackgroundJobType.SYNC_EVENT_SCORES, { of: EventSyncOf.OWN_RUN, sportEventId }, { dedupeKey: null })));
 }
 
 /** A provider's live scores written as the app writes them, for the event a scores job is about. */
@@ -1796,7 +1796,7 @@ describe('period scores from the feed (#2476)', () => {
       const gameOne = await prisma.sportEventRoundMatchGame.findFirstOrThrow({ where: { sportEventId: event.id, gameNumber: 1, match: { matchNumber: 1 } }, select: { id: true } });
       await prisma.sportEventRoundMatchGameProviderMapping.create({ data: { sportEventRoundMatchGameId: gameOne.id, sportLeagueId, sportLeagueProviderMappingId: mapping.id, externalId: 'g1-second' } });
       // The re-map onto the second provider has run: test set-up, as the switch's preview waits on one.
-      await prisma.backgroundJob.create({ data: { type: BackgroundJobType.REMAP_PROVIDER, status: BackgroundJobStatus.SUCCEEDED, sportLeagueId, payload: { sportLeagueId, sportLeagueProviderMappingId: mapping.id }, runAt: new Date(), completedAt: new Date(), trigger: JobTrigger.ADMIN } });
+      await prisma.backgroundJob.create({ data: { type: BackgroundJobType.REMAP_PROVIDER, status: BackgroundJobStatus.SUCCEEDED, sportLeagueId, payload: { sportLeagueId, sportLeagueProviderMappingId: mapping.id }, runAt: new Date(), completedAt: new Date(), trigger: JobTrigger.ADMIN, startedAs: 'FOLLOW_UP' } });
 
       const switched = await getApp().inject({ method: 'PUT', url: `/api/v1/sport-leagues/${sportLeagueId}/sync-providers`, headers: admin.headers, payload: { providerLeagueId } });
       const oldWarning = await prisma.providerSyncFinding.findFirstOrThrow({ where: { sportLeagueId, kind: ProviderSyncFindingKind.UNMAPPED_PARTICIPANT, providerValue: 'unknown-team' }, select: { status: true } });

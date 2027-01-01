@@ -1,5 +1,5 @@
 import type { PrismaClient } from '@prisma/client';
-import { JobTrigger, type BackgroundJobRequest, type JobErrorType } from '@poolmaster/shared/domain';
+import { JobStartedAs, JobTrigger, type BackgroundJobRequest, type JobErrorType } from '@poolmaster/shared/domain';
 import { BackgroundJobQueue, type JobRequests } from '../../packages/core-api/src/modules/background-jobs/background-job-queue';
 import { adaptersOver, seedUnit } from './adapters-over';
 
@@ -40,5 +40,5 @@ export async function succeededJob(prisma: PrismaClient, request: Omit<Backgroun
  * its payload checked, its scope and its dedupe key, started by the system. It queues nothing.
  */
 export function systemJobRequests(prisma: PrismaClient): JobRequests {
-  return new BackgroundJobQueue({ jobs: adaptersOver(prisma).backgroundJobs, currentStart: () => ({ trigger: JobTrigger.SYSTEM }), now: () => new Date() });
+  return new BackgroundJobQueue({ startedAs: JobStartedAs.FOLLOW_UP, jobs: adaptersOver(prisma).backgroundJobs, currentStart: () => ({ trigger: JobTrigger.SYSTEM }), now: () => new Date() });
 }

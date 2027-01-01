@@ -9,14 +9,14 @@
  * its due reads and the job starter only (architecture-rules §4).
  */
 
-import type { JobRequests, JobStarter } from '../background-jobs/background-job-queue';
+import type { ScheduleRunJobs } from '../background-jobs/background-job-queue';
 import type { DueNotifications } from './due-notifications-scheduler';
 import { CommissionerNoticesDue, type CommissionerNoticesDueDeps } from './commissioner-notices-due';
 import { noticesPageRequests } from './commissioner-notices-job';
 
 export interface CommissionerNoticesSweepDeps extends CommissionerNoticesDueDeps {
   /** The sweep's timer starts each league's notices (#3152). */
-  jobs: JobRequests & Pick<JobStarter, 'enqueueAll'>;
+  jobs: ScheduleRunJobs;
 }
 
 export class CommissionerNoticesSweep implements DueNotifications {
