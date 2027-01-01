@@ -383,6 +383,23 @@ describe('Squares board', () => {
     }
   });
 
+  it('takes the board away when the API refuses a later read of it', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      primeMocks();
+      getSquaresBoardMock.mockResolvedValue({ data: { ...squaresBoardFixture(), answeredAt: '2020-03-01T12:00:00.000Z', checkAgainAt: '2020-03-01T12:01:00.000Z' } });
+      renderPage('/league/BIGDAWGS/contests/contest-1/leaderboard');
+      await screen.findByTestId('squares-grid');
+
+      getSquaresBoardMock.mockResolvedValue({ error: { error: { code: 'FORBIDDEN', kind: 'FORBIDDEN', message: 'Not a member.' } }, response: new Response(null, { status: 403 }) });
+      await act(() => vi.advanceTimersByTimeAsync(61_000));
+      expect(await screen.findByTestId('squares-board-error')).toBeInTheDocument();
+      expect(screen.queryByTestId('squares-grid')).not.toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('tells a viewer with no entry to enter first, and lets no empty box be tapped', async () => {
     primeMocks({ contest: squaresContestFixture({ myEntryIds: [] }) });
     renderPage('/league/BIGDAWGS/contests/contest-1/leaderboard');

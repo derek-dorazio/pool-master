@@ -2,7 +2,7 @@ import { displayString } from '@poolmaster/contract/display-strings';
 import type { UseQueryResult } from '@tanstack/react-query';
 import { useEffect, type ReactElement } from 'react';
 import { ErrorState, LoadingState } from '@/features/shared/ui';
-import { ApiError, errorCodeMessage } from '@/lib/errors';
+import { ApiError, errorCodeMessage, isRefusal } from '@/lib/errors';
 import { getLogger } from '@/lib/logger';
 import { leaderboardRefusalOf } from './contest-leaderboard';
 
@@ -46,8 +46,8 @@ export function useLeaderboardFallback(
   if (query.isLoading) {
     return <LoadingState body={displayString('page.contests.boardLoading')} />;
   }
-  // A later read that fails keeps the board already here.
-  if (query.data === undefined) {
+  // A later read that goes wrong keeps the board already here; one the API refuses takes it away.
+  if (query.data === undefined || isRefusal(error)) {
     // A refusal (picks hidden, not a member) will not change on a second read, so it offers no Try again.
     const refusal = leaderboardRefusalOf(error);
     return (

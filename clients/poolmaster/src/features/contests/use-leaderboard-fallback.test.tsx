@@ -48,6 +48,12 @@ describe('useLeaderboardFallback', () => {
     expect(fallbackFor({ ...settled, data: { entries: [] }, error: new Error('boom'), isError: true })).toBeNull();
   });
 
+  it('takes the board away when a later read is refused, so picks hidden again are not left on screen', () => {
+    fallbackFor({ ...settled, data: { entries: [] }, error: new ApiError({ error: { code: 'CONTEST_LEADERBOARD_PICKS_HIDDEN', kind: 'CONFLICT', message: 'Picks are hidden.' } }, 409), isError: true });
+
+    expect(screen.getByTestId('contest-leaderboard-error-CONTEST_LEADERBOARD_PICKS_HIDDEN')).toBeInTheDocument();
+  });
+
   it('steps aside once the board is there', () => {
     expect(fallbackFor({ ...settled, data: { entries: [] } })).toBeNull();
   });
