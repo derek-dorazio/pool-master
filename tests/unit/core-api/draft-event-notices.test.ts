@@ -54,7 +54,7 @@ describe('DraftEventNotices', () => {
 
   /** Both parts' dependencies: the job's handler takes the sender and readiness, the sweep the job starter. */
   function noticeDeps(): DraftEventNoticeDeps & DraftEventNoticesSweepDeps {
-    const config = EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' });
+    const config = EMAIL_SETTINGS.defaults('prod');
     const users = (): User[] => [...world.users.values()];
     return {
       emailTemplateDefinitions,

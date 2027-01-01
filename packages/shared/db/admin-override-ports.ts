@@ -112,7 +112,7 @@ export interface AdminOverrideRepository {
    */
   standingOverridesOn(subject: AdminOverrideSubject, subjectIds: readonly string[]): Promise<StandingAdminOverride[]>;
   /**
-   * The standing overrides of the tiers and prices of these field rows of one event, in every
+   * The standing overrides of the tiers of these field rows of one event, in every
    * slot's set (#3287): what a writer asks, beside `standingOverridesOn` the rows themselves, before
    * it removes field rows. One read however many rows, by the valuations' (event, field row) index.
    */
@@ -226,8 +226,8 @@ export interface AdminOverrideRepository {
    */
   deleteOfSportEvent(sportEventId: string): Promise<void>;
   /**
-   * Removes every override of field rows about to be deleted (#3499, #3287), of their tiers and
-   * prices, and of the matches that go with them. Their keys refuse the delete otherwise. In the
+   * Removes every override of field rows about to be deleted (#3499, #3287), of their
+   * tiers, and of the matches that go with them. Their keys refuse the delete otherwise. In the
    * caller's unit of work, before the rows go; one statement a kind, none for a kind with no ids.
    * Called by: the events owner's deletes of field rows.
    * Don't use for: a whole event (`deleteOfSportEvent`).
@@ -242,7 +242,7 @@ export interface AdminOverrideRepository {
    */
   deleteOfDroppedMatches(overrideIds: readonly string[]): Promise<void>;
   /**
-   * The standing overrides of these tier set valuations: a tier or a price a root admin set by hand
+   * The standing overrides of these tier set valuations: a tier a root admin set by hand
    * (#3287). One read; none for no ids.
    * Returns: each override's id and fact by its valuation's id, a valuation with none left out.
    * Called by: the events owner's field reads, for each row's hand values.
@@ -259,7 +259,7 @@ export interface AdminOverrideOfValuation {
 
 /** The field rows being deleted, and the matches deleted with them. */
 export interface AdminOverrideFieldRowDelete {
-  /** The rows' events: their tiers and prices are found by event and row. */
+  /** The rows' events: their valuations are found by event and row. */
   sportEventIds: readonly string[];
   sportEventParticipantIds: readonly string[];
   sportEventRoundMatchIds: readonly string[];

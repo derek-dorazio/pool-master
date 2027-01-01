@@ -59,7 +59,7 @@ afterAll(async () => {
  */
 function contestEmailJobs() {
   const logger = fakeLogger();
-  const { email } = createEmailOutbox({ ...integrationEmailOutboxDeps(), readConfig: integrationEmailConfig, planEntitlements: integrationPlanEntitlements(), env: process.env, logger, wakesSender: false });
+  const { email } = createEmailOutbox({ ...integrationEmailOutboxDeps(), readConfig: integrationEmailConfig, planEntitlements: integrationPlanEntitlements(), logger, wakesSender: false });
   const notices = createContestNotices(integrationAdapters(), { tiers: integrationTiers(), email, jobs: integrationBackgroundJobs().queue, appBaseUrl: 'https://app.example.test', logger });
   return createContestEmailJobs(integrationAdapters(), { notices, logger, readEmailConfig: () => ({ rescheduleNoticeGapHours: 24 }) });
 }
@@ -131,7 +131,7 @@ describe('the final results email', () => {
 /** The live standings emails as app.ts wires them, over the outbox and the app's one contest service. */
 function liveStandings() {
   const logger = fakeLogger();
-  const { email } = createEmailOutbox({ ...integrationEmailOutboxDeps(), readConfig: integrationEmailConfig, planEntitlements: integrationPlanEntitlements(), env: process.env, logger, wakesSender: false });
+  const { email } = createEmailOutbox({ ...integrationEmailOutboxDeps(), readConfig: integrationEmailConfig, planEntitlements: integrationPlanEntitlements(), logger, wakesSender: false });
   return createLiveStandings(integrationAdapters(), {
     email, jobs: integrationBackgroundJobs().queue, readConfig: integrationEmailConfig, appBaseUrl: 'https://app.example.test', logger,
     planEntitlements: integrationPlanEntitlements(), leaderboards: integrationContestService(),
@@ -166,7 +166,7 @@ describe('the live standings email', () => {
 function yearReviews() {
   const logger = fakeLogger();
   const adapters = integrationAdapters();
-  const { email } = createEmailOutbox({ ...integrationEmailOutboxDeps(), readConfig: integrationEmailConfig, planEntitlements: integrationPlanEntitlements(), env: process.env, logger, wakesSender: false });
+  const { email } = createEmailOutbox({ ...integrationEmailOutboxDeps(), readConfig: integrationEmailConfig, planEntitlements: integrationPlanEntitlements(), logger, wakesSender: false });
   const championship = integrationChampionship();
   const cups = buildCupService(adapters, { now: () => new Date(), liveContests: integrationContestService(), logger });
   const history = buildHistoryService(adapters, { championship, cups, now: () => new Date(), logger });

@@ -79,7 +79,7 @@ function entryReceipt(userId: string | undefined, league = LEAGUE): EmailSendInp
 }
 
 function emailConfig(overrides: Partial<EmailConfig> = {}): EmailConfig {
-  return { ...EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' }), ...overrides };
+  return { ...EMAIL_SETTINGS.defaults('prod'), ...overrides };
 }
 
 function service(options: {
@@ -543,7 +543,7 @@ describe('email service: categories a member turned off', () => {
 describe('email service: the league\'s plan', () => {
   /** PLAN_CONFIG's defaults with the entry receipt starting at Pro, so a Free league lacks it. */
   function receiptFromPro(): PlanConfig {
-    const defaults = PLAN_SETTINGS.defaults({});
+    const defaults = PLAN_SETTINGS.defaults('test');
     return { ...defaults, features: { ...defaults.features, [PlanFeature.EMAIL_CONTEST_ENTRY_COMPLETED]: LeaguePlan.PRO } };
   }
 
@@ -584,7 +584,7 @@ describe('email service: the league\'s plan', () => {
     const free = { ...LEAGUE, plan: LeaguePlan.FREE };
 
     const before = await email.send('CONTEST_ENTRY_COMPLETED', entryReceipt('user-1', free));
-    config = PLAN_SETTINGS.defaults({});
+    config = PLAN_SETTINGS.defaults('test');
     const after = await email.send('CONTEST_ENTRY_COMPLETED', { ...entryReceipt('user-1', free), about: { kind: EmailSubjectKind.ENTRY_SUBMISSION, entryId: 'entry-1', sportEventId: 'event-1', submittedAt: new Date(NOW.getTime() + 1) } });
 
     expect(before.status).toBe('SKIPPED');

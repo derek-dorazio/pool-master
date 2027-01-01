@@ -16,6 +16,7 @@ import {
   findThinPlayoffTier,
   getTieredRosterSize,
   placeByLayout,
+  priceFieldInBands,
   tierCountOf,
   TierProfileType,
   templateCoverageProblem,
@@ -1449,6 +1450,43 @@ describe('Every seeded sport league\'s default templates and their names (#802)'
       return found;
     });
 
+    expect(problems).toEqual([]);
+  });
+});
+
+/** The field sizes each sport league's committed sets state, smallest first, by URL segment: its events' full fields as last season played them. */
+function committedFieldSizes(): Map<string, number[]> {
+  const sizes = new Map<string, Set<number>>();
+  for (const { manifest, documents } of setFoldersAt(COMMITTED_SETS, '.').map((folder) => readCommittedSet(folder))) {
+    for (const { document } of documents) {
+      if (document.kind !== 'FIELD') continue;
+      const ofLeague = sizes.get(manifest.sportLeagueUrlSegment) ?? new Set<number>();
+      sizes.set(manifest.sportLeagueUrlSegment, ofLeague.add(document.event.participants.length));
+    }
+  }
+  return new Map([...sizes].map(([league, found]) => [league, [...found].sort((left, right) => left - right)]));
+}
+
+describe('Every seeded budget setup\'s prices (#4428)', () => {
+  it('prices the best roster over the budget and the cheapest under it, on every full field its sport league played last season', async () => {
+    const fieldSizes = committedFieldSizes();
+    const leagues = new Map((await getPrisma().sportLeague.findMany({ select: { id: true, urlSegment: true, pricingProfile: true } })).map((league) => [league.id, league]));
+    const checked: string[] = [];
+    const problems: string[] = [];
+    for (const { templateKey, sportLeagueId, rules } of await everySeededTemplate()) {
+      if (rules.contestType !== ContestType.BUDGET_PICK) continue;
+      const league = expectDefined(leagues.get(sportLeagueId));
+      const profile = pricingProfileDefinitions.definitionOf(league.pricingProfile);
+      for (const size of expectDefined(fieldSizes.get(league.urlSegment), league.urlSegment)) {
+        checked.push(templateKey);
+        const prices = priceFieldInBands(profile, Array.from({ length: size }, (_, place) => place), rules.rosterSize).map((row) => row.price);
+        const total = (roster: readonly number[]) => roster.reduce((sum, price) => sum + price, 0);
+        const [best, cheapest] = [total(prices.slice(0, rules.rosterSize)), total(prices.slice(-rules.rosterSize))];
+        if (best <= profile.budget || cheapest >= profile.budget) problems.push(`${templateKey}: a field of ${String(size)} prices its best ${String(rules.rosterSize)} at ${String(best)} and its cheapest at ${String(cheapest)}`);
+      }
+    }
+
+    expect(new Set(checked).size).toBeGreaterThan(20);
     expect(problems).toEqual([]);
   });
 });

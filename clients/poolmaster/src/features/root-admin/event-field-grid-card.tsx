@@ -9,7 +9,7 @@ import { EventParticipantDialog } from './event-participant-dialog';
 
 /**
  * The Event page's Field section (#1890): every field row, withdrawn ones too, read-only, with
- * its tier, price, who set them and when the feed last listed it. ⤢ opens the participant to
+ * its tier, who set it and when the feed last listed it. ⤢ opens the participant to
  * withdraw it or correct it.
  */
 export function EventFieldGridCard({
@@ -18,7 +18,7 @@ export function EventFieldGridCard({
   field,
   isSynced,
   overview,
-  tierAndPriceEditable,
+  tierEditable,
   tiers,
 }: {
   /** The section's own actions, such as automatic tiers and prices, beside its title. */
@@ -27,8 +27,8 @@ export function EventFieldGridCard({
   field: readonly EventFieldEntry[];
   isSynced: boolean;
   overview: SportEventOverviewDto | undefined;
-  /** Whether a row's tier and price may be set by hand: only in the event's tier-set slot's set while it is open (#2044). */
-  tierAndPriceEditable: boolean;
+  /** Whether a row's tier may be set by hand: only in the event's tier-set slot's set while it is open (#2044). */
+  tierEditable: boolean;
   tiers: readonly SportEventTierDto[];
 }) {
   const [openRowId, setOpenRowId] = useState<string | null>(null);
@@ -66,7 +66,7 @@ export function EventFieldGridCard({
           key={openRow.id}
           onClose={() => setOpenRowId(null)}
           row={openRow}
-          tierAndPriceEditable={tierAndPriceEditable}
+          tierEditable={tierEditable}
           tiers={tiers}
         />
       )}

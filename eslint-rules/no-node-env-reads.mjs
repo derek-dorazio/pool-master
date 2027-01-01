@@ -3,8 +3,8 @@
  *
  * `NODE_ENV` belongs to Node and third-party libraries. It holds `development` | `test` |
  * `production`, and Terraform sets it to `production` in every deployment. Which environment
- * this is -- qa, staging, prod -- is `POOLMASTER_ENVIRONMENT`, read through `readAppEnv()` in
- * core/config.ts. `service-rules.md` §1 *Which Environment This Is* states the split.
+ * this is -- qa, staging, prod -- is `POOLMASTER_ENVIRONMENT`, which the system config
+ * (core/config.ts) reads and hands on as `deployment.environment`. `service-rules.md` §1 *Which Environment This Is* states the split.
  *
  * The rule exists because the two drifted once already: `session-cookies.ts` tested
  * `NODE_ENV === 'production'` while Terraform put `qa` in it, so session cookies shipped
@@ -28,7 +28,7 @@ export default {
   meta: {
     type: 'problem',
     docs: {
-      description: 'Backend code reads POOLMASTER_ENVIRONMENT through readAppEnv(), never NODE_ENV.',
+      description: 'Backend code is handed its environment as the system config\'s deployment.environment, and never reads NODE_ENV.',
     },
     schema: [],
     messages: {

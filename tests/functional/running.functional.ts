@@ -25,7 +25,7 @@ import {
   getFunctionalPrisma,
 } from './setup';
 import { expectDefined } from '../support/expect-defined';
-import { tierSetSlotPath } from './tier-set-slot';
+import { pricesInOrder, tierSetSlotPath } from './tier-set-slot';
 import { committedEventLeague, deleteTestDataLeagues, loadedEventId, sendCommittedSet } from '../support/test-data-league';
 import { scoreOfText } from '../support/score-text';
 
@@ -89,15 +89,15 @@ describe('SDK Functional: Running World Marathon Majors Top 10 points', () => {
     const rowOf = (runner: string) => expectDefined(field.find((row) => row.participant.name === runner), runner);
     const fieldRowOf = (runner: string) => rowOf(runner).id;
     const tierOf = (runner: string) => expectDefined(rowOf(runner).valuation?.sportEventTierId);
-    const priceOf = (runner: string) => expectDefined(rowOf(runner).valuation?.price);
     // No odds anywhere, yet every runner has a tier and a price, so the race released.
     expect(field.map((row) => row.oddsToWin)).toEqual(RUNNERS.map(() => null));
     // A running race has the sport's four tiers: one runner in each of the first three by
     // ranking, the last tier taking the rest.
     expect(new Set(RUNNERS.map(tierOf)).size).toBe(4);
     expect(tierOf('Tebello Ramakongoana')).toBe(tierOf('Gilbert Kibet'));
-    // Priced by ranking: the best ranked costs the most.
-    const prices = RUNNERS.map(priceOf);
+    expect(field.map((row) => row.valuation?.priceAssignedSource)).toEqual(RUNNERS.map(() => 'AUTO_RANKING'));
+    // Priced by ranking, for a contest of three picks: the best ranked costs the most.
+    const prices = await pricesInOrder(eventId, 3, RUNNERS.map(fieldRowOf));
     expect([...prices].sort((left, right) => right - left)).toEqual(prices);
     expect(prices[0]).toBeGreaterThan(prices[9]);
 

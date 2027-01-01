@@ -24,6 +24,7 @@ const ContestTypeDefinitionDtoSchema = oneShapeSchema('ContestTypeDefinitionDto'
   needsGameChosen: z.boolean().describe('Whether a contest of the type is played on one game its commissioner chooses as they create it: true for squares.'),
   fixedEntryLimit: z.number().int().nullable().describe('The entries-per-team limit the type fixes; null where the commissioner sets it.'),
   neverPreviewedReason: z.enum(PickPreviewRefusal).nullable().describe('Why a setup of the type never has a pick preview, whatever its event holds; null for a type whose picks can be previewed. Whether one can be previewed now is the setup\'s own `previewRefusal`.'),
+  rosterSizeMin: z.number().int().nullable().describe('The rules limit: the fewest field members a roster may hold; null for a type with no such limit.'),
   rosterSizeMax: z.number().int().nullable().describe('The rules limit: the most field members a roster may hold; null for a type with no roster size rule.'),
   picksPerEntryMax: z.number().int().nullable().describe('The rules limit: the most field members a draw deals one entry; null for a type with no such rule.'),
   maxSquaresPerEntryMax: z.number().int().nullable().describe('The rules limit: the most boxes one entry may hold; null for a type with no such rule.'),

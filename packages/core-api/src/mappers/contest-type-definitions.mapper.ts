@@ -28,6 +28,7 @@ function toContestTypeDefinitionDto(definition: ContestTypeDefinition): ContestT
     needsGameChosen: definition.needsGameChosen,
     fixedEntryLimit: definition.fixedEntryLimit,
     neverPreviewedReason: definition.neverPreviewedReason,
+    rosterSizeMin: definition.rulesLimits.rosterSizeMin,
     rosterSizeMax: definition.rulesLimits.rosterSizeMax,
     picksPerEntryMax: definition.rulesLimits.picksPerEntryMax,
     maxSquaresPerEntryMax: definition.rulesLimits.maxSquaresPerEntryMax,

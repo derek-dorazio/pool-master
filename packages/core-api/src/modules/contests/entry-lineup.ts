@@ -1,5 +1,5 @@
-import { ContestType, LineupValue, lineupSpent, type Contest } from '@poolmaster/shared/domain';
-import type { ContestEntryPickWithParticipant } from '@poolmaster/shared/db';
+import { ContestType, LineupValue, lineupSpent, pricedRosterSizeOf, type Contest } from '@poolmaster/shared/domain';
+import type { ContestConfigurationRepository, ContestEntryPickWithParticipant } from '@poolmaster/shared/db';
 import type { ContestEntryParticipantRow, ContestEntrySpendRow } from '../../mappers/contests.mapper';
 import type { EventPickValues } from '../events/sport-event-tier-service';
 
@@ -29,6 +29,14 @@ export function lineupValueShown(contestType: ContestType): LineupValue | null {
     case ContestType.SURVIVOR:
       return null;
   }
+}
+
+/**
+ * The number of picks a contest's shown prices are for (#4428), read from its rules; null, and no
+ * read, for a contest whose picks show no price.
+ */
+export async function shownPriceRosterSize(configurations: Pick<ContestConfigurationRepository, 'findRulesByContest'>, contest: Pick<Contest, 'id' | 'contestType'>): Promise<number | null> {
+  return lineupValueShown(contest.contestType) === LineupValue.PRICE ? pricedRosterSizeOf(await configurations.findRulesByContest(contest.id)) : null;
 }
 
 /** A pick's tier or price as its contest type shows it (`lineupValueShown`), from the event's values: one of the two, or neither. */

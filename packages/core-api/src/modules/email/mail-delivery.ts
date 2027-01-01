@@ -8,11 +8,11 @@ import { createTransport, type Transporter } from 'nodemailer';
 import type SMTPTransport from 'nodemailer/lib/smtp-transport';
 import type { FastifyBaseLogger } from 'fastify';
 import type { SystemEmailTemplateKey } from './system-email-templates';
-import type { SmtpLogin } from '../../core/config';
+import type { MailTransport, SmtpLogin } from '../../core/config';
 import { errorMessage } from '../../core/error-message';
 import { leavingTheProcess } from '../../core/outbound';
 
-export type MailDeliveryProviderName = 'smtp' | 'ses';
+export type MailDeliveryProviderName = MailTransport['provider'];
 
 /** A sender: a display name and an address at the environment's sending domain. */
 export interface MailAddress {
@@ -282,41 +282,15 @@ export class SesMailDeliveryProvider implements MailDeliveryProvider {
   }
 }
 
-/** Where emails go out and from which address; `smtpLogin` is the system config's, and only SMTP uses it. */
-export function readMailDeliveryConfig(
-  sendLimitMs: number,
-  env: NodeJS.ProcessEnv,
-  smtpLogin: SmtpLogin | null,
-): MailDeliveryConfig {
-  const provider = parseProviderName(env.EMAIL_PROVIDER ?? 'smtp');
-  const fromEmail = provider === 'ses'
-    ? env.SES_FROM_EMAIL ?? env.SMTP_FROM ?? 'noreply@poolmaster.local'
-    : env.SMTP_FROM ?? env.SES_FROM_EMAIL ?? 'noreply@poolmaster.local';
-
-  if (provider === 'smtp') {
-    return {
-      provider,
-      fromEmail,
-      sendLimitMs,
-      smtp: {
-        host: env.SMTP_HOST ?? 'localhost',
-        port: parsePort(env.SMTP_PORT, 1025),
-        secure: parseBoolean(env.SMTP_SECURE),
-        login: smtpLogin,
-      },
-    };
+/** The transport this deployment names, with the send limit; only SMTP signs in with `smtpLogin`. */
+export function mailDeliveryConfig(transport: MailTransport, sendLimitMs: number, smtpLogin: SmtpLogin | null): MailDeliveryConfig {
+  const { fromEmail } = transport;
+  if (transport.provider === 'smtp') {
+    const { provider, host, port, secure } = transport;
+    return { provider, fromEmail, sendLimitMs, smtp: { host, port, secure, login: smtpLogin } };
   }
-
-  return {
-    provider,
-    fromEmail,
-    sendLimitMs,
-    ses: {
-      region: env.AWS_REGION ?? 'us-east-1',
-      endpoint: env.AWS_ENDPOINT?.trim() || undefined,
-      configurationSetName: env.SES_CONFIGURATION_SET?.trim() || undefined,
-    },
-  };
+  const { provider, region, endpoint, configurationSetName } = transport;
+  return { provider, fromEmail, sendLimitMs, ses: { region, endpoint, configurationSetName } };
 }
 
 export function createMailDeliveryProvider(
@@ -327,34 +301,6 @@ export function createMailDeliveryProvider(
     return new SmtpMailDeliveryProvider(config, undefined, logger);
   }
   return new SesMailDeliveryProvider(config, undefined, logger);
-}
-
-export function readApplicationBaseUrl(env: NodeJS.ProcessEnv = process.env): string {
-  return (env.APP_BASE_URL ?? 'http://localhost:5173').replace(/\/+$/, '');
-}
-
-/** The SNS topic SES delivery events arrive on; unset or blank, no topic is accepted. */
-export function readSesEventsTopicArn(env: NodeJS.ProcessEnv = process.env): string | undefined {
-  return env.SES_EVENTS_TOPIC_ARN?.trim() || undefined;
-}
-
-function parseProviderName(value: string): MailDeliveryProviderName {
-  const provider = value.trim().toLowerCase();
-  if (provider === 'smtp' || provider === 'ses') return provider;
-  throw new MailDeliveryConfigError(`Unsupported EMAIL_PROVIDER: ${value}`);
-}
-
-function parsePort(value: string | undefined, fallback: number): number {
-  if (!value) return fallback;
-  const parsed = Number.parseInt(value, 10);
-  if (Number.isNaN(parsed) || parsed <= 0) {
-    throw new MailDeliveryConfigError(`Invalid SMTP_PORT: ${value}`);
-  }
-  return parsed;
-}
-
-function parseBoolean(value: string | undefined): boolean {
-  return value?.trim().toLowerCase() === 'true';
 }
 
 /**

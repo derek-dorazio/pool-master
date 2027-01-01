@@ -65,7 +65,7 @@ export async function restoreTemplateRules(prisma: Prisma.TransactionClient, tem
 /** The smallest valid rules of each contest type, for a template or configuration whose rules a test does not read. */
 const TEST_RULES: { [Type in ContestType]: Extract<ContestRules, { contestType: Type }> } = {
   [ContestType.TIERED]: { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 1 },
-  [ContestType.BUDGET_PICK]: { contestType: ContestType.BUDGET_PICK, rosterSize: 1, countedScores: 1 },
+  [ContestType.BUDGET_PICK]: { contestType: ContestType.BUDGET_PICK, rosterSize: 3, countedScores: 3 },
   [ContestType.RANDOM_DRAW]: { contestType: ContestType.RANDOM_DRAW, picksPerEntry: 1, countedScores: 1 },
   [ContestType.CLUTCH_CARD]: { contestType: ContestType.CLUTCH_CARD, picksPerTier: 1, countedScores: 1 },
   [ContestType.PICK_EM]: { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, rankedTopN: null },

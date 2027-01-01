@@ -109,6 +109,5 @@ function fieldValuationReport(outcome: FieldValuationOutcome): FieldValuationRep
   }
   if (prices.result === 'MADE') stats[`pricesMadeFrom${prices.basis}`] = prices.pricedCount;
   if (prices.result === 'UNCHANGED') stats['pricesUnchanged'] = prices.pricedCount;
-  if (prices.heldByHand > 0) stats['pricesHeldByHand'] = prices.heldByHand;
   return { stats, warnings };
 }
