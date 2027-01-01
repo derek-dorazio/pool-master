@@ -966,7 +966,7 @@ test('act 6: completing the event settles the contest and freezes its standing a
     // Completing the tournament's slot finished its Season and its contest is final, so that year
     // may already be closed and Championships open on the next: read the contest's year itself.
     await page.goto(`/league/${run.leagueCode}/championships/${state.championshipYear}`);
-    await expect(page.getByTestId('championship')).toBeVisible();
+    await expect(page.getByTestId('championship-summary')).toBeVisible();
     await expect(page.getByTestId('championship-progress')).toHaveText(/^[1-9]\d* contests? final$/);
     await expect(page.getByTestId('championship-standings')).toBeVisible();
   });

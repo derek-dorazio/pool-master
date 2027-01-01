@@ -27,7 +27,7 @@ export const LEAGUE_PAGES = {
   teamAllTime: { path: `${LEAGUE}/history/teams/:teamId`, guard: 'member', title: 'page.pageNames.teamAllTime' },
   // Championships with no year named, which opens the league's current year.
   leagueChampionships: { path: `${LEAGUE}/championships`, guard: 'member', title: 'page.pageNames.leagueChampionships' },
-  championship: { path: YEAR, guard: 'member', frame: 'championshipYear', title: 'page.pageNames.championship' },
+  championship: { path: YEAR, guard: 'member', title: 'page.pageNames.championship' },
   trophyCase: { path: `${YEAR}/trophies`, guard: 'member', frame: 'championshipYear', title: 'page.pageNames.trophyCase' },
   // The year's Teams view, which opens the viewer's own team.
   championshipTeams: { path: `${YEAR}/teams`, guard: 'member', frame: 'championshipYear', title: 'page.pageNames.championshipTeams' },

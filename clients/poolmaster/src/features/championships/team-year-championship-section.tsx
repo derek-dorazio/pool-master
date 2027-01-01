@@ -1,6 +1,6 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import type { SquadYearHistoryDto } from '@/lib/api';
-import { buildLeagueChampionshipsPath } from '@/features/leagues/league-routing';
+import { buildLeagueChampionshipsPath, buildLeagueTeamYearPath } from '@/features/leagues/league-routing';
 import { MetricGrid, MetricTile, SectionBody, SectionCard, SectionEmpty, SectionRow, SectionRows, useDisplayPreferences } from '@/features/shared/ui';
 import { ChampionshipStandingsGrid } from './championship-standings-grid';
 import { describeMovement } from './cup-view';
@@ -8,10 +8,8 @@ import { SQUAD_MEDAL_TILES, describeSquadChampionship } from './squad-year-view'
 import { useChampionshipsRoute } from './use-championships-route';
 
 /** A team's championship place in one year (#4122), with its medal counts and its finish matrix row, whose counts pick a place. */
-export function TeamYearChampionshipSection({ championship, onPlace, place, squadId }: {
+export function TeamYearChampionshipSection({ championship, squadId }: {
   championship: SquadYearHistoryDto['championship']['place'];
-  onPlace: (place: number | null) => void;
-  place: number | null;
   squadId: string;
 }) {
   const { leagueCode, viewer, year } = useChampionshipsRoute();
@@ -43,9 +41,8 @@ export function TeamYearChampionshipSection({ championship, onPlace, place, squa
             </MetricGrid>
 
             <ChampionshipStandingsGrid
-              filter={{ squadId, place }}
+              contestsPath={(_squadId, place) => buildLeagueTeamYearPath(leagueCode, year, squadId, place)}
               focusSquadId={viewer.mySquadId}
-              onFilter={(next) => onPlace(next.place)}
               places={championship.standing.finishes.length}
               rows={[championship.standing]}
               searchable={false}

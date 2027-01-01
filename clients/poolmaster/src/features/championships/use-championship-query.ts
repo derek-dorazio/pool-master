@@ -60,17 +60,22 @@ export function championshipReads(leagueId: string) {
   ];
 }
 
+/** The calendar below as a read a `Page` waits on. */
+export function championshipCalendarQueryOptions(leagueId: string) {
+  return queryOptions({
+    ...getChampionshipCalendarOptions({ path: { id: leagueId } }),
+    enabled: Boolean(leagueId),
+    retry: false,
+  });
+}
+
 /**
  * The league's championship calendar (#2021): its years open and closed, the year it is in now and
  * what holds each open year open. A screen that only names the current year reads
  * `useCurrentChampionshipYear`; either way a year comes from the API, never the clock.
  */
 export function useChampionshipCalendarQuery(leagueId: string) {
-  return useQuery({
-    ...getChampionshipCalendarOptions({ path: { id: leagueId } }),
-    enabled: Boolean(leagueId),
-    retry: false,
-  });
+  return useQuery(championshipCalendarQueryOptions(leagueId));
 }
 
 /** The championship year the league is in now (#3979), for a screen that shows no calendar; null until it answers, and for a league with none. */
@@ -105,25 +110,24 @@ export function useChampionshipQuery(leagueId: string, year: number) {
 }
 
 /** Every contest that went final in a championship year (#837), newest first. */
-export function useYearContestsQuery(leagueId: string, year: number, enabled = true) {
-  return useQuery({
+export function yearContestsQueryOptions(leagueId: string, year: number) {
+  return queryOptions({
     ...listYearContestsOptions({ path: { id: leagueId }, query: { year } }),
     select: (answer) => answer.contests,
-    enabled: enabled && Boolean(leagueId),
     retry: false,
   });
 }
 
 /**
  * One squad's counted contests of a championship year, newest first, each with its finish: a row of
- * the finish matrix, or with a place one cell of it. Asks for nothing until a squad is chosen.
+ * the finish matrix, or with a place one cell of it.
  */
-export function useSquadCountedContestsQuery(leagueId: string, year: number, squadId: string | null, place: number | null) {
-  return useQuery({
-    ...readWhenKnown(listSquadCountedContestsOptions, leagueId && squadId !== null ? {
+export function squadCountedContestsQueryOptions(leagueId: string, year: number, { place, squadId }: { place: number | null; squadId: string }) {
+  return queryOptions({
+    ...listSquadCountedContestsOptions({
       path: { id: leagueId, squadId },
       query: { year, ...(place === null ? {} : { place }) },
-    } : null),
+    }),
     select: (answer) => answer.contests,
     retry: false,
   });

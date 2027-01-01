@@ -1,19 +1,20 @@
 import { displayString } from '@poolmaster/contract/display-strings';
+import { useQuery } from '@tanstack/react-query';
 import type { ContestResultSummaryDto, SquadYearHistoryDto } from '@/lib/api';
 import { Button, ErrorState, LoadingState, SectionCard } from '@/features/shared/ui';
 import { ChampionshipContestList } from './championship-contest-list';
 import { describeContestResultFilter } from './championship-view';
 import { useChampionshipsRoute } from './use-championships-route';
-import { useSquadCountedContestsQuery } from './use-championship-query';
+import { squadCountedContestsQueryOptions } from './use-championship-query';
 
 /** A team's contests of one year (#4122), all of them from the page's own read, or the ones it finished in the place picked. */
 export function TeamYearContestsSection({ history, onPlace, place }: { history: SquadYearHistoryDto; onPlace: (place: number | null) => void; place: number | null }) {
   const { leagueId, year } = useChampionshipsRoute();
-  const { contests, squadId } = history;
+  const { contests } = history;
   return (
     <SectionCard
       headingLevel={3}
-      title={describeContestResultFilter({ squadId, place }, history.squadName, year)}
+      title={describeContestResultFilter({ squadName: history.squadName, place }, year)}
       titleTestId="team-year-contests-heading"
       trailing={place === null ? null : (
         <Button data-testid="team-year-contests-clear" onClick={() => onPlace(null)} size="sm" type="button" variant="subtle">
@@ -30,7 +31,7 @@ export function TeamYearContestsSection({ history, onPlace, place }: { history: 
 
 /** The contests the team finished in one place: one cell of its finish matrix row, read when it is picked. */
 function TeamYearPlaceContests({ history, leagueId, place }: { history: SquadYearHistoryDto; leagueId: string; place: number }) {
-  const contestsQuery = useSquadCountedContestsQuery(leagueId, history.year, history.squadId, place);
+  const contestsQuery = useQuery(squadCountedContestsQueryOptions(leagueId, history.year, { place, squadId: history.squadId }));
   if (contestsQuery.isError) {
     return <ErrorState body={displayString('page.championships.yearWeCouldnT2')} onRetry={() => void contestsQuery.refetch()} size="inline" testId="team-year-contests-error" />;
   }
