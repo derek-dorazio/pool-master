@@ -43,7 +43,7 @@ type LinkTileProps = {
  */
 export function LinkTile({ children, emphasis = "normal", label, padding = "md", testId, to }: LinkTileProps) {
   return (
-    <Link aria-label={label} className={cn(linkTileVariants({ emphasis, padding }))} data-testid={testId} title={label} to={to}>
+    <Link aria-label={label} className={cn(linkTileVariants({ emphasis, padding }))} data-emphasis={emphasis === "featured" ? emphasis : undefined} data-testid={testId} title={label} to={to}>
       {children}
     </Link>
   );

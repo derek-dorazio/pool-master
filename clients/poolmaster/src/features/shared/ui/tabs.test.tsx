@@ -18,8 +18,8 @@ describe("pool-master-3lo.13: shared Tabs and SegmentedControl primitives", () =
       />,
     );
 
-    expect(screen.getByRole("radio", { name: "Active" })).toHaveClass("bg-selected", "text-on-inverse");
-    expect(screen.getByRole("radio", { name: "History" })).not.toHaveClass("bg-selected");
+    expect(screen.getByRole("radio", { name: "Active" })).toBeChecked();
+    expect(screen.getByRole("radio", { name: "History" })).not.toBeChecked();
   });
 
   it("rule: renders segmented controls with radio semantics", () => {

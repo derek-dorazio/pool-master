@@ -3,6 +3,7 @@ import { Text } from "./text";
 import { DateDisplay } from "./date-time";
 import { Eyebrow } from "./eyebrow";
 import { Heading } from "./heading";
+import { MetricGrid } from "./metric-grid";
 import { TextLink } from "./text-link";
 import type { GalleryMeta } from "../../../../.storybook/inventory";
 
@@ -16,9 +17,10 @@ const meta = {
         piece: { Text },
         kind: "primitive",
         job: "Every piece of text that is not a title or the line over one: body, meta, caption, label, value, strong and numeral.",
-        useWhen: "Any words or figures on screen.",
+        useWhen: "Any words or figures on screen. The one big figure a card leads with, such as a price, is `size=\"headline\"` in the `display` variant.",
         notWhen: [
           { when: "it is a title", use: { Heading } },
+          { when: "it is one of a page's headline numbers, over its label", use: { MetricGrid } },
           { when: "it is the line over a title", use: { Eyebrow } },
           { when: "it is a date or time", use: { DateDisplay } },
           { when: "the words themselves open a page", use: { TextLink } },
@@ -56,6 +58,11 @@ export const Tones: Story = {
       <Text as="p" tone="primary">Primary</Text>
     </div>
   ),
+};
+
+/** The one figure a card leads with: a plan's price. */
+export const HeadlineFigure: Story = {
+  args: { children: "$20", size: "headline", tone: "default", variant: "display" },
 };
 
 /** A tile's line that must fit two lines two-across on a phone: small there, `sm` from the small breakpoint. */

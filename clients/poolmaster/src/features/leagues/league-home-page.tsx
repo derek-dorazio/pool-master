@@ -20,8 +20,7 @@ import { MoreContestsCard } from './league-home-cards';
 import { ContestHeroes } from './league-home-heroes';
 import { useLeagueContext } from './use-league-context';
 import { OpensSoonCard } from '@/features/event-pages/opens-soon-card';
-import { LeagueSetupGuideCard } from './league-setup-guide-card';
-import { useLeagueSetupGuideQuery } from './use-league-setup-guide';
+import { LeagueSetupGuideCard, useLeagueSetupGuideQuery } from './components';
 
 /**
  * League Home: the league's identity once, then its contests (#1763): up to three hero tiles for

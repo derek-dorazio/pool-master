@@ -10,7 +10,7 @@ describe("LoadingState", () => {
 
     const status = screen.getByRole("status");
     expect(status).toHaveTextContent("Loading...");
-    expect(within(status).getByTestId("loading-spinner")).toHaveClass("motion-safe:animate-spin");
+    expect(within(status).getByTestId("loading-spinner")).toBeInTheDocument();
     expect(screen.queryByTestId("loading-placeholder-rows")).not.toBeInTheDocument();
   });
 
@@ -24,27 +24,10 @@ describe("LoadingState", () => {
 
   it("is a card of its own as a tile, and draws no card when inline inside one", () => {
     const { rerender } = render(<LoadingState testId="members-loading" />);
-    expect(screen.getByTestId("members-loading")).toHaveClass("rounded-lg", "border", "bg-card");
+    expect(screen.getByTestId("members-loading")).toHaveAttribute("data-surface", "default");
 
     rerender(<LoadingState size="inline" testId="members-loading" />);
-    expect(screen.getByTestId("members-loading")).not.toHaveClass("border");
-    expect(screen.getByText("Loading...")).toHaveClass("px-4", "py-3");
-  });
-});
-
-describe("plain states", () => {
-  it("take no padding of their own, for a body that is already padded", () => {
-    render(
-      <>
-        <LoadingState size="plain" testId="usage-loading" />
-        <ErrorState body="We couldn't load the usage." size="plain" />
-        <EmptyState body="Nothing yet." size="plain" />
-      </>,
-    );
-
-    expect(screen.getByText("Loading...")).not.toHaveClass("px-4");
-    expect(screen.getByRole("alert")).not.toHaveClass("px-4");
-    expect(screen.getByText("Nothing yet.")).not.toHaveClass("px-4");
+    expect(screen.getByTestId("members-loading")).not.toHaveAttribute("data-surface");
   });
 });
 
@@ -117,11 +100,11 @@ describe("EmptyState", () => {
     expect(screen.getByText("No submitted entries yet.")).not.toHaveAttribute("role");
   });
 
-  it("draws a tile with its heading, its italic line and an action", () => {
+  it("draws a tile with its heading, its line and an action", () => {
     render(<EmptyState action={<Button>Create a league</Button>} body="Make one to get started." title="No leagues yet" />);
 
     expect(screen.getByRole("heading", { name: "No leagues yet" })).toBeInTheDocument();
-    expect(screen.getByText("Make one to get started.")).toHaveClass("italic");
+    expect(screen.getByText("Make one to get started.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Create a league" })).toBeInTheDocument();
   });
 

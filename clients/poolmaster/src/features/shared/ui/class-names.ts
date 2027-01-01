@@ -1,9 +1,12 @@
 import { clsx, type ClassValue } from "clsx";
 import { extendTailwindMerge } from "tailwind-merge";
 
-/** Knows the theme's own letter spacing names, so `tracking-normal` replaces `tracking-eyebrow`. */
+/**
+ * Knows the theme's own names: a letter spacing, so `tracking-normal` replaces `tracking-eyebrow`,
+ * and the headline size, which a text colour beside it would otherwise replace.
+ */
 const twMerge = extendTailwindMerge({
-  extend: { classGroups: { tracking: [{ tracking: ["eyebrow", "label", "button"] }] } },
+  extend: { classGroups: { "font-size": [{ text: ["headline"] }], tracking: [{ tracking: ["eyebrow", "label", "button"] }] } },
 });
 
 /**

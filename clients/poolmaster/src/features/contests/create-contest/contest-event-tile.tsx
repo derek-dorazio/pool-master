@@ -3,7 +3,7 @@ import { formatContestTypeName } from '@poolmaster/contract';
 import { displayString, eventNameLabel } from '@poolmaster/contract/display-strings';
 import type { ContestEventDto } from '@/lib/api';
 import type { AsOf } from '@/lib/timed-read';
-import { FormatIllustration } from '@/features/contest-types/illustrations';
+import { FormatIllustration } from '@/features/contest-types/components';
 import { buildLeagueAdminContestPath, buildLeagueAdminContestSetupPath, buildLeagueAdminContestsPath } from '@/features/leagues/league-routing';
 import { Icon, LinkTile, Text, TextLink, Tile, TimeUntil, formatDateDisplay, useDisplayPreferences } from '@/features/shared/ui';
 
@@ -56,7 +56,7 @@ export function ContestEventTile({ asOf, event, isComingSoon, leagueCode, templa
               <li key={type.contestType}>
                 <LinkTile label={label} padding="none" testId={`${testId}-${type.contestType}`} to={contestTypeTarget(leagueCode, event, type, templateId)}>
                   <span className="relative block overflow-hidden rounded-lg">
-                    <FormatIllustration className="h-8 w-12" contestType={type.contestType} />
+                    <FormatIllustration contestType={type.contestType} size="thumbnail" />
                     {running === 0 ? null : (
                       <span className="absolute right-0.5 top-0.5 rounded-full bg-background" data-testid={`${testId}-${type.contestType}-running`}>
                         <Icon icon={CircleCheck} size={12} tone="primary" />

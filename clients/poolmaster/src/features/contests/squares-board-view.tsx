@@ -15,22 +15,19 @@ import {
   ErrorState,
   FormField,
   LoadingState,
-  MineMarker,
   PicksSavedLine,
+  Row,
   SectionCard,
   Select,
   TabbedCard,
   Text,
 } from '@/features/shared/ui';
-import { ApiError, errorCodeMessage, extractErrorMessage } from '@/lib/errors';
+import { ApiError, extractErrorMessage } from '@/lib/errors';
 import { getLogger } from '@/lib/logger';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
-import { formatClaimedCount, formatGridTaken, squaresMomentRows, squaresPeriodNames } from './squares-board-data';
-import { SquaresScoreTable } from './squares-score-table';
-import { SquaresBoard } from './squares-board';
+import { SquaresBoard, SquaresScoreTable, SquaresWinners } from './components';
 import { claimBoxWrite, clearBoxWrite, useSquaresBoardQuery } from './use-squares-board';
 import { useContestLeagueCode } from './use-contest-league';
-import { SquaresWinners } from './squares-winners';
 import { entryWriteReads } from './use-contest-entries';
 import { useLandOnEntry } from './use-linked-entry';
 
@@ -118,15 +115,7 @@ export function SquaresBoardView({
       ?? board.entries.at(0)?.contestEntryId
       ?? null
     : myEntryId;
-  const claimingEntry = board.entries.find((entry) => entry.contestEntryId === claimingEntryId);
   const isOver = board.contestStatus === ContestStatus.COMPLETED || board.game.isFinal;
-  const homeTeam = board.columnTeamName ?? displayString('page.contests.squaresHomeTeam');
-  const awayTeam = board.rowTeamName ?? displayString('page.contests.squaresAwayTeam');
-  // A winning box's entry's team, for the winner's (i) (#1564).
-  const squadIdByEntryId = new Map(board.entries.map((entry) => [entry.contestEntryId, entry.squadId]));
-  const winnerSquadId = (contestEntryId: string | null) => (contestEntryId === null ? undefined : squadIdByEntryId.get(contestEntryId));
-  // Before the draw, a line per entry of the viewer's, and the one a commissioner claims for.
-  const lineEntries = board.entries.filter((entry) => myEntryIds.includes(entry.contestEntryId) || (canManage && entry.contestEntryId === claimingEntryId));
 
   return (
     <div className="space-y-6" data-testid="squares-board">
@@ -139,24 +128,13 @@ export function SquaresBoardView({
               label: displayString('page.contests.squaresScore'),
               value: 'score',
               testId: 'squares-tab-score',
-              content: <SquaresScoreTable rowTeamName={awayTeam} columnTeamName={homeTeam} periodNames={squaresPeriodNames(board.periods)} score={board.scoreLines} />,
+              content: <SquaresScoreTable board={board} />,
             },
             {
               label: displayString('page.contests.squaresWinners'),
               value: 'winners',
               testId: 'squares-tab-winners',
-              content: (
-                <SquaresWinners
-                  rowTeamName={awayTeam}
-                  columnTeamName={homeTeam}
-                  digits={board.digits}
-                  leagueCode={leagueCode}
-                  leagueId={contest.leagueId}
-                  moments={squaresMomentRows(board)}
-                  myEntryIds={myEntryIds}
-                  squadIdOf={winnerSquadId}
-                />
-              ),
+              content: <SquaresWinners board={board} leagueCode={leagueCode} leagueId={contest.leagueId} myEntryIds={myEntryIds} />,
             },
           ]}
           testId="squares-tabs"
@@ -187,8 +165,8 @@ export function SquaresBoardView({
           <Text as="p" data-testid="squares-claim-help" variant="meta">{displayString('page.contests.squaresEnterToClaim')}</Text>
         ) : null}
 
-        <div className="flex flex-wrap items-end gap-x-4 gap-y-2">
-          {canManage && board.claimsOpen && board.entries.length > 0 ? (
+        {canManage && board.claimsOpen && board.entries.length > 0 ? (
+          <Row>
             <FormField label={displayString('page.contests.squaresClaimFor')}>
               <Select
                 data-testid="squares-claim-for"
@@ -200,39 +178,21 @@ export function SquaresBoardView({
                 ))}
               </Select>
             </FormField>
-          ) : null}
-          <Text data-testid="squares-grid-taken" variant="meta">{formatGridTaken(board.boxes.length, board.gridSize)}</Text>
-        </div>
-
-        {board.claimsOpen && lineEntries.length > 0 ? (
-          <ul className="space-y-1" data-testid="squares-entry-lines">
-            {lineEntries.map((entry) => (
-              <li className="flex flex-wrap items-center gap-x-2" data-testid={`squares-entry-line-${entry.contestEntryId}`} key={entry.contestEntryId}>
-                <Text variant="strong" weight="semibold">{entry.entryName}</Text>
-                {myEntryIds.includes(entry.contestEntryId) ? <MineMarker /> : null}
-                <Text data-testid={`squares-entry-line-${entry.contestEntryId}-count`} variant="meta">
-                  {formatClaimedCount(entry.boxCount, board.maxSquaresPerEntry)}
-                </Text>
-              </li>
-            ))}
-          </ul>
-        ) : null}
-
-        {board.claimsOpen && claimingEntry !== undefined && claimingEntry.claimRefusal !== null ? (
-          <Text as="p" data-testid="squares-claim-refusal" variant="meta">{errorCodeMessage(claimingEntry.claimRefusal)}</Text>
+          </Row>
         ) : null}
 
         <SquaresBoard
           board={board}
-          claim={claimingEntry?.claimRefusal === null ? {
+          claim={claimingEntryId === null ? undefined : {
+            entryId: claimingEntryId,
             write: claimBoxWrite,
-            request: (rowIndex, columnIndex) => ({ path: { contestId, rowIndex, columnIndex }, body: { contestEntryId: claimingEntry.contestEntryId } }),
-          } : undefined}
-          clear={board.claimsOpen ? {
+            request: (rowIndex, columnIndex) => ({ path: { contestId, rowIndex, columnIndex }, body: { contestEntryId: claimingEntryId } }),
+          }}
+          clear={{
             boxes: canManage ? 'any' : 'own',
             write: clearBoxWrite,
             request: (rowIndex, columnIndex) => ({ path: { contestId, rowIndex, columnIndex } }),
-          } : undefined}
+          }}
           linkedEntryId={shownLinkedEntryId}
           myEntryIds={myEntryIds}
         />

@@ -5239,6 +5239,18 @@
       "reason": "retired by #4419"
     },
     {
+      "file": "scripts/text-style-baseline.json",
+      "key": "clients/poolmaster/src/features/contest-types/components/illustrations.tsx",
+      "now": 5,
+      "reason": "#4482: contest-types/illustrations.tsx moved here; the same 5, all the display face on words inside a drawing"
+    },
+    {
+      "file": "scripts/titled-tile-baseline.json",
+      "key": "clients/poolmaster/src/features/plans/components/plan-cards.tsx",
+      "now": 1,
+      "reason": "#4480: plans/plan-cards.tsx moved here; the same 1, a plan card is a tile with its plan as the title"
+    },
+    {
       "file": "scripts/retired-names.json",
       "key": "inferStatusCode",
       "now": 0,

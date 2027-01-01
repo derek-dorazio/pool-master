@@ -41,6 +41,7 @@ export function TextLink({ children, size = "inherit", testId, to, truncate = fa
           PHONE_REACH,
         )}
         data-testid={testId}
+        data-underline={underline}
         title={truncate ? children : undefined}
         to={to}
       >

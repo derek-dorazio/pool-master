@@ -9,26 +9,26 @@ describe('Icon', () => {
 
     const icon = screen.getByTestId('award');
     expect(icon).toHaveAttribute('aria-hidden', 'true');
-    expect(icon).not.toHaveClass('text-foreground', 'text-muted-foreground', 'text-primary');
+    expect(icon).not.toHaveAttribute('data-tone');
     expect(icon).toHaveAttribute('width', '16');
   });
 
   it.each([
-    ['muted', 'text-muted-foreground'],
-    ['primary', 'text-primary'],
-    ['danger', 'text-destructive'],
-    ['default', 'text-foreground'],
-    ['done', 'text-done'],
-  ] as const)('colours the icon in the %s tone', (tone, className) => {
+    ['muted'],
+    ['primary'],
+    ['danger'],
+    ['default'],
+    ['done'],
+  ] as const)('says the %s tone it was given', (tone) => {
     render(<Icon data-testid="award" icon={Award} tone={tone} />);
 
-    expect(screen.getByTestId('award')).toHaveClass(className);
+    expect(screen.getByTestId('award')).toHaveAttribute('data-tone', tone);
   });
 
-  it('sits inline before the words that follow it, with a small gap', () => {
-    render(<Icon data-testid="award" icon={Award} inline />);
+  it('says no tone when told to take the colour of the text around it', () => {
+    render(<Icon data-testid="award" icon={Award} tone="inherit" />);
 
-    expect(screen.getByTestId('award')).toHaveClass('inline', 'mr-2');
+    expect(screen.getByTestId('award')).not.toHaveAttribute('data-tone');
   });
 
   it('lets a page set no class or style on an icon', () => {

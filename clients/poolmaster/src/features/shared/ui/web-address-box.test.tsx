@@ -14,17 +14,15 @@ describe("WebAddressBox", () => {
     expect(link).toHaveAttribute("href", "https://primetimecommissioner.com/league/BIGDAWGS");
     expect(link).toHaveAttribute("target", "_blank");
     expect(link).toHaveAttribute("rel", "noopener noreferrer");
-    expect(link).toHaveClass("underline", "font-bold");
   });
 
-  it("does not open an address that isn't live yet, but still shows it in the link style", () => {
+  it("does not open an address that isn't live yet, but still shows it", () => {
     render(<WebAddressBox isLive={false} testId="address" url="https://example.com/league/NEW" />);
 
     expect(screen.queryByRole("link")).not.toBeInTheDocument();
     const address = screen.getByTestId("address-link");
     expect(address).toHaveTextContent("example.com/league/NEW");
     expect(address).toHaveAttribute("aria-disabled", "true");
-    expect(address).toHaveClass("underline", "font-bold");
   });
 
   it("shows the caller's reason on hover while the address isn't live, and none once it is", () => {

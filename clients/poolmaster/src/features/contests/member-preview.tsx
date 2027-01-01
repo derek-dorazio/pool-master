@@ -1,6 +1,6 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import type { ContestType } from '@poolmaster/contract';
-import { FormatIllustration } from '@/features/contest-types/illustrations';
+import { FormatIllustration } from '@/features/contest-types/components';
 import { SectionCard, SectionRow, SectionRows } from '@/features/shared/ui';
 
 /**
@@ -35,7 +35,7 @@ export function MemberPreview({
           name={shownName}
           note={rules}
           testId="contest-members-will-see-row"
-          picture={<FormatIllustration className="h-full w-full" contestType={contestType} testId="contest-members-will-see-picture" />}
+          picture={<FormatIllustration contestType={contestType} size="frame" testId="contest-members-will-see-picture" />}
         />
       </SectionRows>
     </SectionCard>

@@ -1,0 +1,161 @@
+import { displayString } from '@poolmaster/contract/display-strings';
+import { ChoiceList, FilterPicker, type ChoiceListItem } from '@/features/shared/ui';
+import { sportLeagueChoiceObject, sportLeagueChoiceSearch, type FilterableSport, type PinnedLeagueGroup, type SportLeagueChoice } from './sport-league-choice';
+
+interface SportLeagueChooserProps {
+  choice: Pick<SportLeagueChoice<FilterableSport>, 'sport' | 'league'>;
+  onPick?: () => void;
+  /** Which screen this one is for: the list down a computer's side, or a phone's picker. */
+  shownOn: 'computer' | 'phone';
+  /** Whether it offers "All sports" first: not where a page always shows one league (Create contest's event list). */
+  withAllSports?: boolean;
+  /** A group listed first, above every sport (Create contest's "Your leagues"); left out for none. */
+  pinned?: PinnedLeagueGroup;
+  sports: readonly FilterableSport[];
+  testId: string;
+}
+
+type ChooserListProps = Omit<SportLeagueChooserProps, 'shownOn'>;
+
+/** With every sport shown, how many of a sport's leagues the column lists before "+ N more", which opens the sport and so every league. Layout only. */
+const LINES_PER_SPORT = 4;
+
+/**
+ * The column's lines: every sport, then each sport with its count of contest types. The chosen sport opens to its
+ * leagues (#1701); with every sport shown, each sport lists its first leagues and "+ N more".
+ */
+function sportLeagueColumnItems(
+  sports: readonly FilterableSport[],
+  choice: Pick<SportLeagueChoice<FilterableSport>, 'sport' | 'league'>,
+  testId: string,
+  onPick?: () => void,
+  withAllSports = true,
+): ChoiceListItem[] {
+  const all: ChoiceListItem = { isChosen: choice.sport === null, label: displayString('page.contestTypes.allSports'), onClick: onPick, testId: `${testId}-all`, to: '?', tone: 'heading' };
+  return [...(withAllSports ? [all] : []), ...sports.flatMap(({ sport, urlSegment, name, leagues, count, mark }) => {
+    const isOpen = choice.sport?.sport === sport;
+    const heading: ChoiceListItem = {
+      count,
+      isChosen: isOpen && choice.league === null,
+      label: name,
+      mark: mark?.name,
+      onClick: onPick,
+      testId: `${testId}-${urlSegment}`,
+      to: sportLeagueChoiceSearch(urlSegment),
+      tone: 'heading',
+    };
+    if (choice.sport !== null && !isOpen) {
+      return [heading];
+    }
+    const lines = leagues.map((league): ChoiceListItem => ({
+      depth: 1,
+      isChosen: isOpen && choice.league?.urlSegment === league.urlSegment,
+      label: league.name,
+      mark: league.mark?.name,
+      onClick: onPick,
+      testId: `${testId}-${urlSegment}-${league.urlSegment}`,
+      to: sportLeagueChoiceSearch(urlSegment, league.urlSegment),
+    }));
+    if (isOpen || lines.length <= LINES_PER_SPORT) {
+      return [heading, ...lines];
+    }
+    const shown = lines.slice(0, LINES_PER_SPORT);
+    const more = lines.length - shown.length;
+    const moreLine: ChoiceListItem = { depth: 1, isChosen: false, label: displayString('page.contestTypes.howToPlayMore', { more }), onClick: onPick, testId: `${testId}-${urlSegment}-more`, to: sportLeagueChoiceSearch(urlSegment), tone: 'muted' };
+    return [heading, ...shown, moreLine];
+  })];
+}
+
+/** The pinned group's lines, as given: its heading, then each league, linked to its sport and league. */
+function pinnedItems(pinned: PinnedLeagueGroup | undefined, choice: Pick<SportLeagueChoice<FilterableSport>, 'sport' | 'league'>, testId: string, onPick?: () => void): ChoiceListItem[] {
+  if (pinned === undefined || pinned.leagues.length === 0) {
+    return [];
+  }
+  return [
+    { isChosen: false, label: pinned.title, testId: `${testId}-pinned`, to: sportLeagueChoiceSearch(pinned.leagues[0].sportUrlSegment, pinned.leagues[0].urlSegment), tone: 'muted' },
+    ...pinned.leagues.map((league): ChoiceListItem => ({
+      depth: 1,
+      isChosen: choice.sport?.urlSegment === league.sportUrlSegment && choice.league?.urlSegment === league.urlSegment,
+      label: league.name,
+      mark: league.mark?.name,
+      onClick: onPick,
+      testId: `${testId}-pinned-${league.sportUrlSegment}-${league.urlSegment}`,
+      to: sportLeagueChoiceSearch(league.sportUrlSegment, league.urlSegment),
+    })),
+  ];
+}
+
+/**
+ * Every sport and league down the side of a computer screen (#1701), beside what it narrows and
+ * kept in view as the page scrolls, after a pinned group when the page gives one.
+ */
+function ComputerColumn({ choice, onPick, pinned, sports, testId, withAllSports = true }: ChooserListProps) {
+  return (
+    <div className="sticky top-4 max-md:hidden">
+      <ChoiceList aria-label={displayString('page.contestTypes.sportLeagueSportsAndLeagues')} items={[...pinnedItems(pinned, choice, testId, onPick), ...sportLeagueColumnItems(sports, choice, testId, onPick, withAllSports)]} testId={testId} />
+    </div>
+  );
+}
+
+/**
+ * Every sport and league on a phone, as one grouped picker in place of the computer's column: a
+ * pinned group first ("Your leagues"), then each sport's leagues under its name, after a line for
+ * the whole sport where the page can show one. Choosing goes to the choice's link, as a line of
+ * the column does.
+ */
+function PhonePicker({ choice, onPick, pinned, sports, testId, withAllSports = true }: ChooserListProps) {
+  const isShown = (sportUrlSegment: string, leagueUrlSegment: string) =>
+    choice.sport?.urlSegment === sportUrlSegment && choice.league?.urlSegment === leagueUrlSegment;
+  return (
+    <div className="md:hidden">
+      <FilterPicker
+        label={displayString('page.contestTypes.sportLeaguePickerLabel')}
+        onPick={onPick}
+        options={[
+          ...(withAllSports ? [{ isChosen: choice.sport === null, label: displayString('page.contestTypes.allSports'), to: '?' }] : []),
+          ...(pinned === undefined || pinned.leagues.length === 0 ? [] : [{
+            label: pinned.title,
+            options: pinned.leagues.map((league) => ({
+              isChosen: isShown(league.sportUrlSegment, league.urlSegment),
+              label: league.name,
+              mark: league.mark?.short,
+              to: sportLeagueChoiceSearch(league.sportUrlSegment, league.urlSegment),
+            })),
+          }]),
+          ...sports.map((sport) => ({
+            label: sport.name,
+            options: [
+              ...(withAllSports ? [{
+                isChosen: choice.sport?.urlSegment === sport.urlSegment && choice.league === null,
+                label: displayString('page.contestTypes.allOfSport', { sport: sportLeagueChoiceObject({ sport, league: null }) ?? '' }),
+                to: sportLeagueChoiceSearch(sport.urlSegment),
+              }] : []),
+              ...sport.leagues.map((league) => ({
+                isChosen: isShown(sport.urlSegment, league.urlSegment),
+                label: league.name,
+                mark: league.mark?.short,
+                to: sportLeagueChoiceSearch(sport.urlSegment, league.urlSegment),
+              })),
+            ],
+          })),
+        ]}
+        testId={testId}
+      />
+    </div>
+  );
+}
+
+/**
+ * The one sport league chooser, on any page: every sport and its leagues, as the page's API answer
+ * gives them. Choosing one goes to the choice's link, so the choice is kept in the address and the
+ * page reads it back with `useSportLeagueChoice`.
+ *
+ * - Props that matter: `shownOn`. The chooser has one form for each screen, in a different place
+ *   on the page, so a page places it twice: `computer` is an indented list down the side that
+ *   stays in view, `phone` one grouped picker above what it narrows. Each hides itself on the
+ *   other screen. `pinned` is a short group listed first ("Your leagues"); `withAllSports={false}`
+ *   is for a page that always shows one league.
+ */
+export function SportLeagueChooser({ shownOn, ...list }: SportLeagueChooserProps) {
+  return shownOn === 'phone' ? <PhonePicker {...list} /> : <ComputerColumn {...list} />;
+}

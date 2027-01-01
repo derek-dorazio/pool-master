@@ -13,7 +13,7 @@ import {
   useDisplayPreferences,
 } from '@/features/shared/ui';
 import { hasPlanFeature } from '@/features/plans/plan-features';
-import { PlanLockedNotice } from '@/features/plans/plan-locked-notice';
+import { PlanLockedNotice } from '@/features/plans/components';
 import { hasErrorCode } from '@/lib/errors';
 import { ContestRow } from '@/features/contests/contest-row';
 import { useChampionshipsRoute } from './use-championships-route';
@@ -31,7 +31,7 @@ export function CupSquadPointsPage() {
   const pointsQuery = useCupSquadPointsQuery(isInPlan ? leagueId : '', cupId, squadId);
 
   if (!isInPlan) {
-    return <PlanLockedNotice feature={PlanFeature.CUP_STANDINGS} managesLeague={viewer.managesLeague} leagueCode={leagueCode} />;
+    return <PlanLockedNotice league={league} feature={PlanFeature.CUP_STANDINGS} managesLeague={viewer.managesLeague} leagueCode={leagueCode} />;
   }
   if (pointsQuery.isLoading) {
     return <LoadingState body={displayString('page.championships.cupSquadLoadingCupPoints')} />;

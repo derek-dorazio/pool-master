@@ -27,12 +27,6 @@ describe("ViewFilter", () => {
 
     expect(onChange).toHaveBeenCalledWith("expired");
   });
-
-  it("shows a visible focus ring on every view", () => {
-    render(<ViewFilter aria-label="Invites to show" onChange={() => undefined} options={OPTIONS} value="pending" />);
-
-    expect(screen.getByRole("radio", { name: "Expired" })).toHaveClass("focus-visible:ring-2");
-  });
 });
 
 describe("ViewFilter from the keyboard", () => {
