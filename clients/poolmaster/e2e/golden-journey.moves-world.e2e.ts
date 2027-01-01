@@ -367,7 +367,7 @@ test.describe('the member journey, acts 1-3', () => {
       // The contest is this run's own and seconds old: zero entries is a fact about it, not
       // about anything else in the database. The new league is on its Premium gift, whose cap of
       // 100 entries per contest the board shows beside the count.
-      await expect(page.getByTestId('contest-board-header-meta')).toHaveText(/\b0 of 100 entered$/);
+      await expect(page.getByTestId('contest-board-header-meta').getByText('0 of 100 entered', { exact: true })).toBeVisible();
       await page.goto(`/league/${run.leagueCode}`);
       await expect(page.getByTestId('league-home')).toBeVisible();
       // Open for entries, it is a hero; were three others ahead of it, a More contests row.
