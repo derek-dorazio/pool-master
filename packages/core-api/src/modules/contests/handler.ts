@@ -124,7 +124,7 @@ export function createContestHandlers(contestService: ContestService, entryRemin
     const userId = request.authUser?.userId as string;
     logger.debug({ leagueId: request.params.id, userId }, 'my contest entries route start');
     const mine = await contestService.listMyLeagueEntries(request.params.id, userId);
-    logger.info({ leagueId: request.params.id, userId, entryCount: mine.length }, 'my contest entries route completed');
+    logger.info({ leagueId: request.params.id, userId, entryCount: mine.entries.length }, 'my contest entries route completed');
     return toMyContestEntryListResponse(mine);
   }
 

@@ -244,6 +244,7 @@ describe('CommissionerNotices', () => {
           suggestedName: `${label} ${offered.name}`,
           startsAt: first.slot.startsAt,
           endsAt: first.slot.endsAt,
+          closesAt: first.slot.locksAt,
           opening: released ? ContestOpening.OPEN : ContestOpening.NOT_YET,
           openingReason: released ? null : ContestOpeningReason.EVENT_NOT_RELEASED,
         }];

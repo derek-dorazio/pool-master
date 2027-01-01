@@ -37,7 +37,7 @@ const contest = buildContest({ id: 'contest-1', leagueId: 'league-1', sportEvent
 const masters = buildSportEvent({ id: 'event-1', name: 'The Masters', startDate: AT, status: SportEventStatus.SCHEDULED });
 const entry = buildContestEntryDto({ id: 'entry-1', contestId: 'contest-1', name: 'Mine' });
 /** The entry as the contest's entry list answers it. */
-const listed = { id: entry.id, name: entry.name, squad: entry.squad };
+const listed = { id: entry.id, name: entry.name, squad: entry.squad, currentPick: entry.currentPick };
 /** The entry as the viewer's own entries read it. */
 const mine: MyLeagueEntry = {
   id: entry.id, contestId: entry.contestId, name: entry.name, status: ContestEntryStatus.SUBMITTED,
@@ -79,16 +79,19 @@ function contestDetail(overrides: Partial<ContestDetail> = {}): ContestDetail {
   };
 }
 
+/** When a list was answered and when to read it again, as the service gives them beside its rows (#4401). */
+const LIST_TIMES = { answeredAt: new Date('2026-04-01T12:00:00.000Z'), checkAgainAt: CONTEST_LOCK };
+
 function contestService(overrides: Partial<ContestService> = {}) {
   const defaults = {
-    listCurrentContests: jest.fn((..._args: unknown[]) => Promise.resolve({ contests: [{ contest, locksAt: CONTEST_LOCK, startsAt: CONTEST_START, eventName: MASTERS_NAME, entriesOpen: true, canOpen: false, canDelete: false }], noneInAnyView: false })),
+    listCurrentContests: jest.fn((..._args: unknown[]) => Promise.resolve({ contests: [{ contest, locksAt: CONTEST_LOCK, startsAt: CONTEST_START, eventName: MASTERS_NAME, entriesOpen: true, canOpen: false, canDelete: false }], noneInAnyView: false, times: LIST_TIMES })),
     getContestDetail: jest.fn((..._args: unknown[]) => Promise.resolve<ContestDetail | null>(contestDetail())),
     getCreatedContestDetail: jest.fn((..._args: unknown[]) => Promise.resolve<ContestDetail | null>(contestDetail())),
-    listMyLeagueEntries: jest.fn((..._args: unknown[]) => Promise.resolve([mine])),
+    listMyLeagueEntries: jest.fn((..._args: unknown[]) => Promise.resolve({ entries: [mine], times: LIST_TIMES })),
     getContestStatus: jest.fn((..._args: unknown[]) => Promise.resolve({
       contestId: 'contest-1', status: ContestStatus.OPEN, locksAt: CONTEST_LOCK, startsAt: CONTEST_START, drawnAt: null, updatedAt: CONTEST_START, answeredAt: CONTEST_LOCK, checkAgainAt: null,
     })),
-    listEntries: jest.fn((..._args: unknown[]) => Promise.resolve({ entries: [{ id: entry.id, name: entry.name, squadId: entry.squad.id, squadName: entry.squad.name }], enteredTeamCount: 1, leagueTeamCount: 4 })),
+    listEntries: jest.fn((..._args: unknown[]) => Promise.resolve({ entries: [{ id: entry.id, name: entry.name, squadId: entry.squad.id, squadName: entry.squad.name, currentPick: entry.currentPick }], enteredTeamCount: 1, leagueTeamCount: 4 })),
     getEntryDetail: jest.fn((..._args: unknown[]) => Promise.resolve({ entry })),
     getLeaderboard: jest.fn((..._args: unknown[]) => Promise.resolve({ ...read(buildContestLeaderboard()), times: { answeredAt: CONTEST_START, checkAgainAt: null } })),
     getBracketLeaderboard: jest.fn((..._args: unknown[]) => Promise.resolve({ ...read(buildBracketLeaderboard()), times: { answeredAt: CONTEST_START, checkAgainAt: null } })),
@@ -124,7 +127,7 @@ describe('contest read handlers', () => {
   it('lists a league\'s current contests for the reader as the service orders them: each row its own facts, its close and start and whether it takes entries, and nothing of its events, slots, counts or the viewer', async () => {
     const later = buildContest({ id: 'contest-2', leagueId: 'league-1', status: ContestStatus.ACTIVE });
     const fake = contestService({
-      listCurrentContests: jest.fn((..._args: unknown[]) => Promise.resolve({ noneInAnyView: false, contests: [
+      listCurrentContests: jest.fn((..._args: unknown[]) => Promise.resolve({ noneInAnyView: false, times: LIST_TIMES, contests: [
         { contest, locksAt: CONTEST_LOCK, startsAt: CONTEST_START, eventName: MASTERS_NAME, entriesOpen: true, canOpen: false, canDelete: false },
         { contest: later, locksAt: null, startsAt: null, eventName: null, entriesOpen: false, canOpen: false, canDelete: false },
       ] })),
@@ -133,7 +136,8 @@ describe('contest read handlers', () => {
     const reply = await callHandler(handlersOver(fake).listCurrentContests, stubRequest({ params: { id: 'league-1' }, authUser: me }));
 
     expect(fake.listCurrentContests).toHaveBeenCalledWith('league-1', { userId: 'user-1', isRootAdmin: false });
-    const { contests } = ContestListResponseSchema.parse(reply.body);
+    const { contests, ...besideRows } = ContestListResponseSchema.parse(reply.body);
+    expect(besideRows).toEqual({ noneInAnyView: false, answeredAt: LIST_TIMES.answeredAt.toISOString(), checkAgainAt: LIST_TIMES.checkAgainAt.toISOString() });
     expect(contests.map((row) => [row.id, row.locksAt, row.startsAt, row.entriesOpen])).toEqual([
       ['contest-1', CONTEST_LOCK.toISOString(), CONTEST_START.toISOString(), true],
       ['contest-2', null, null, false],
@@ -155,7 +159,7 @@ describe('contest read handlers', () => {
     expect(answer.body).toEqual({ entries: [{
       id: 'entry-1', name: 'Mine', contestId: 'contest-1', status: 'SUBMITTED',
       openPickSlot: { contestSeasonSlotId: 'open-week', weekNumber: 4, status: 'DRAFT' }, canAddEntry: false,
-    }] });
+    }], answeredAt: LIST_TIMES.answeredAt.toISOString(), checkAgainAt: LIST_TIMES.checkAgainAt.toISOString() });
   });
 
   it('answers a contest whole for the reader: its row, its events each with the slot whose set it picks from, its entry cap, each covered slot\'s pick window, and what this viewer may do', async () => {

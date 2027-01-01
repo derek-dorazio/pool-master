@@ -454,6 +454,10 @@ Rules:
   with several lists is a screen's answer, not a list route.
 - **A value beside the list is declared** in `listResponse`'s `members`, as worked out from the
   rows (`fromRows`) or loaded from elsewhere (`architecture-rules.md` §2, as above).
+- **When to read a list again is one time beside it** (`answeredAt`, `checkAgainAt`, declared in
+  `fromRows`): the soonest moment a row changes, from what the read has loaded, never a field per
+  row or an added statement. A publicly cached answer's check-again time comes from the public
+  cache's function (`publicCheckAgainAt`), not from the service's change moment alone.
 - **A `total` is an aggregate like any other**, declared and approved as that section says, or
   gone. The number of rows sent is never sent beside them: the page has the list
   (`architecture-rules.md` §5 *Every data call says what it is for*).

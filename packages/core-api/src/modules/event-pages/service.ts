@@ -277,15 +277,6 @@ async function placeOffer(
 }
 
 /**
- * The soonest cutoff among the pages' offers: until then each page shows as it does now, so no
- * copy of it may be kept past it (#1181). Null when no page has an offer.
- */
-export function eventPagesChangeAt(views: readonly EventPageView[]): Date | null {
-  const cutoffs = views.flatMap((view) => view.offers.flatMap((offer) => (offer.closesAt === null ? [] : [offer.closesAt.getTime()])));
-  return cutoffs.length === 0 ? null : new Date(Math.min(...cutoffs));
-}
-
-/**
  * The pages whose primary offer shows a slot coming (with `contestType`, any offer of it), soonest
  * first; an offer whose slot has no date yet sorts after every dated one (#2623).
  */

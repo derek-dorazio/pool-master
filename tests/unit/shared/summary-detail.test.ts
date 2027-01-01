@@ -197,6 +197,18 @@ describe('listResponse', () => {
     );
   });
 
+  it('gives one list both a value worked out from its rows and whether any view holds one, and says both in the route\'s description', () => {
+    const Both = listResponse('BothProbeListResponse', 'probes', ProbeSummary, LIST_DOC, {
+      fromRows: { soonest: { why: 'the page waits for it', schema: z.string().nullable() } },
+      loadedFromElsewhere: {},
+      noneInAnyView: { from: 'Squad', of: 'the bench\'s probes' },
+    });
+
+    expect(Both.parse({ probes: [], soonest: null, noneInAnyView: true })).toEqual({ probes: [], soonest: null, noneInAnyView: true });
+    expect(listResponseRef(Both)[LIST_ROUTE_DESCRIPTION]).toContain('soonest');
+    expect(listResponseRef(Both)[LIST_ROUTE_DESCRIPTION]).toContain('`noneInAnyView` says whether');
+  });
+
   it('says in both descriptions that noneInAnyView counts rows some viewers are not shown, for a list that has them', () => {
     const Viewed = listResponse('UnseenProbeListResponse', 'probes', ProbeSummary, LIST_DOC, { noneInAnyView: { from: 'Squad', of: 'the bench\'s probes', countsUnseen: 'a hidden probe' } });
     const warning = 'It counts a hidden probe for every viewer, also one whose list leaves it out, so never use it to tell such a viewer that there is nothing here yet.';
