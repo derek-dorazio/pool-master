@@ -1,6 +1,6 @@
-import type { LeagueFavoriteSportLeagueRepository, LeagueMembershipRepository, LeagueRepository, NamedPerson } from '@poolmaster/shared/db';
-import { COMING_UP_EMAIL_LEAD_DAYS, leagueDeleteRefusal, type LeagueDeleteRefusal } from '@poolmaster/shared/domain';
-import { LeagueNotFoundError } from './service';
+import type { EmailTemplateDefinitionReader, LeagueFavoriteSportLeagueRepository, LeagueMembershipRepository, LeagueRepository, NamedPerson } from '@poolmaster/shared/db';
+import { leagueDeleteRefusal, type LeagueDeleteRefusal } from '@poolmaster/shared/domain';
+import { leagueNotFoundError } from './service';
 
 /** What the League settings pages show a commissioner beyond the league itself. */
 export interface LeagueSettings {
@@ -15,6 +15,8 @@ export interface LeagueSettings {
 }
 
 export interface LeagueSettingsServiceDeps {
+  /** How many days ahead the "Coming up soon" email goes (#4441). */
+  emailTemplateDefinitions: Pick<EmailTemplateDefinitionReader, 'definitionOf'>;
   leagues: Pick<LeagueRepository, 'findById'>;
   memberships: Pick<LeagueMembershipRepository, 'findCommissionerNames'>;
   favorites: Pick<LeagueFavoriteSportLeagueRepository, 'findByLeague'>;
@@ -36,7 +38,7 @@ export class LeagueSettingsService {
       this.deps.memberships.findCommissionerNames(leagueId),
       this.deps.favorites.findByLeague(leagueId),
     ]);
-    if (!league) throw new LeagueNotFoundError(leagueId);
-    return { commissioners, favoriteSportLeagueIds, comingUpEmailLeadDays: COMING_UP_EMAIL_LEAD_DAYS, deleteRefusal: leagueDeleteRefusal(league) };
+    if (!league) throw leagueNotFoundError(leagueId);
+    return { commissioners, favoriteSportLeagueIds, comingUpEmailLeadDays: this.deps.emailTemplateDefinitions.definitionOf('EVENT_COMING_UP').comingUpDays, deleteRefusal: leagueDeleteRefusal(league) };
   }
 }

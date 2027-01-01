@@ -25,6 +25,14 @@ export interface ChampionshipYearProfiles {
   championship: ChampionshipProfile;
 }
 
+/** A last place needs at least this many squads in the contest, so a two-squad contest's 2nd is not "last" (the record book). */
+export const LAST_PLACE_MIN_SQUADS = 3;
+
+/** Whether the squad placed in the championship year: every active squad has a row, with nothing played until it places. */
+export function isPlacedInChampionship(standing: { played: number }): boolean {
+  return standing.played > 0;
+}
+
 /**
  * A championship year's counted finishes, each with the points it earns (#2035): every finish, or
  * only those of contests that count in a cup (`cupContestIds`, the API's one answer), scored on the

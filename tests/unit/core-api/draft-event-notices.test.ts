@@ -20,6 +20,7 @@ import { passThroughUnitOfWork } from '../../support/unit-of-work';
 import type { WholeSportEvent } from '../../support/sport-event-reads';
 import { backgroundJobTypeDefinitions } from '../../support/background-job-type-definitions';
 import { TEST_JOB_RUNNER_TUNING } from '../../support/system-config';
+import { emailTemplateDefinitions } from '../../support/email-template-definitions';
 
 const NOW = new Date('2026-04-02T12:00:00.000Z');
 const HOUR = 60 * 60 * 1000;
@@ -56,6 +57,7 @@ describe('DraftEventNotices', () => {
     const config = EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' });
     const users = (): User[] => [...world.users.values()];
     return {
+      emailTemplateDefinitions,
       sportEvents: world.sportEventRepo(),
       releaseReadiness: {
         releaseBlockersOf: async (sportEventId) => {
@@ -66,7 +68,7 @@ describe('DraftEventNotices', () => {
       users: {
         findActiveRootAdmins: async () => users().filter((user) => user.status === 'ACTIVE' && user.isRootAdmin === true),
       },
-      email: new EmailService({ now: () => new Date(),
+      email: new EmailService({ emailTemplateDefinitions, now: () => new Date(),
         messages: outbox,
         providerName: 'smtp',
         readConfig: () => config,

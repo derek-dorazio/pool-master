@@ -8,9 +8,9 @@
 import type { Clock } from '../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
 import type { LeagueFeatureSwitches, LeagueFeatureSwitchRepository, LeagueRepository } from '@poolmaster/shared/db';
-import { PlanFeature, type League, isLeagueReadOnly } from '@poolmaster/shared/domain';
+import { CodedError, PlanFeature, type League, isLeagueReadOnly } from '@poolmaster/shared/domain';
 import { planFeatureNotIncludedError } from '../plans/plan-feature-error';
-import { LeagueNotFoundError, LeagueOperationError } from './service';
+import { leagueNotFoundError } from './service';
 
 export interface LeagueFeatureSwitchServiceDeps {
   leagues: Pick<LeagueRepository, 'findById'>;
@@ -34,10 +34,10 @@ export class LeagueFeatureSwitchService {
    */
   async update(leagueId: string, switches: LeagueFeatureSwitches, planFeatures: ReadonlySet<PlanFeature>): Promise<League> {
     const league = await this.deps.leagues.findById(leagueId);
-    if (!league) throw new LeagueNotFoundError(leagueId);
+    if (!league) throw leagueNotFoundError(leagueId);
     if (isLeagueReadOnly(league)) {
       this.deps.logger?.warn({ action: 'league.featureSwitches.inactive', data: { leagueId } }, 'Refused a switch change on an inactive league');
-      throw new LeagueOperationError('Inactive leagues are read-only outside lifecycle actions', 'LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE');
+      throw new CodedError('LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE', 'Inactive leagues are read-only outside lifecycle actions');
     }
     const lockedChange = switches.championshipSwitch !== league.championshipSwitch && !planFeatures.has(PlanFeature.CHAMPIONSHIP)
       ? PlanFeature.CHAMPIONSHIP
@@ -48,7 +48,7 @@ export class LeagueFeatureSwitchService {
     }
     await this.deps.switches.save(leagueId, { championshipSwitch: switches.championshipSwitch, cupsSwitch: switches.cupsSwitch }, this.now());
     const updated = await this.deps.leagues.findById(leagueId);
-    if (!updated) throw new LeagueNotFoundError(leagueId);
+    if (!updated) throw leagueNotFoundError(leagueId);
     this.deps.logger?.info({ action: 'league.featureSwitches.saved', data: { leagueId, championshipSwitch: switches.championshipSwitch, cupsSwitch: switches.cupsSwitch } }, 'Saved the league championship and cups switches');
     return updated;
   }

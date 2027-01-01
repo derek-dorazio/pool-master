@@ -52,7 +52,6 @@ import {
   type HomeAway,
   matchSpread,
   finalRoundNumbers,
-  playsKnockoutRounds,
   type SportEventRoundMatchGame,
   type ProviderCode,
   SlotPairing,
@@ -218,8 +217,8 @@ export function roundTakesMoreGames(
   eventStatus: SportEventStatus,
 ): boolean {
   const draftRoundOfGames = !isEventReleased({ status: eventStatus })
-    && rounds.some((round) => round.roundNumber === roundNumber && !playsKnockoutRounds(round.slot.slotKind));
-  if (!draftRoundOfGames && !rounds.some((round) => playsKnockoutRounds(round.slot.slotKind))) return false;
+    && rounds.some((round) => round.roundNumber === roundNumber && !round.slot.kindDefinition.playsKnockoutRounds);
+  if (!draftRoundOfGames && !rounds.some((round) => round.slot.kindDefinition.playsKnockoutRounds)) return false;
   const round = stored.filter((match) => match.roundNumber === roundNumber);
   const ids = new Set(round.map((match) => match.id));
   const fed = stored.some((match) => (match.advancesToMatchId !== null && ids.has(match.advancesToMatchId))
@@ -875,7 +874,7 @@ function finalRoundsOfInput(matches: readonly BracketMatchInput[], rounds: reado
 
 /** The event's rounds of games (#2241, #3265): those played in a slot that plays no knockout round. */
 function roundsOfGames(rounds: ReadonlyArray<Pick<SportEventRound, 'roundNumber' | 'slot'>>): ReadonlySet<number> {
-  return new Set(rounds.filter((round) => !playsKnockoutRounds(round.slot.slotKind)).map((round) => round.roundNumber));
+  return new Set(rounds.filter((round) => !round.slot.kindDefinition.playsKnockoutRounds).map((round) => round.roundNumber));
 }
 
 /** Whether a bracket reseeds: its rounds' slots are paired by reseeding rather than fixed links (#2006). */

@@ -5,9 +5,6 @@
  * resolve the actor from the authenticated request, resolve the subject from `:userId` (where
  * `me` means the caller), and map the result. The authority rule lives in the service, not
  * here, so the two callers cannot drift apart again.
- *
- * `UserOperationError` carries the wire contract — a stable `code` and `statusCode` — so there
- * is one error arm rather than one `instanceof` per failure.
  */
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type {
@@ -53,10 +50,7 @@ export function createUserHandlers(
     deleteUser,
   };
 
-  /**
-   * One error arm for every user operation. `UserOperationError` and `AuthError` both carry
-   * `code` and `statusCode`; anything else is a bug and propagates to the error handler.
-   */
+  /** The session check every user operation shares; a refusal thrown by `work` is answered by the error handler. */
   async function run(
     request: FastifyRequest,
     reply: FastifyReply,

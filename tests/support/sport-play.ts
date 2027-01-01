@@ -1,5 +1,6 @@
 import { LEAGUE_PLAY_BY_SCORING_FAMILY } from './league-play';
 import { MatchFormat, ParticipantType, ScoringFamily, SlotKind, Sport, type SportEventSlotDefinition, type SportLeaguePlay } from '@poolmaster/shared/domain';
+import { ofKind } from './slot-kind-definitions';
 
 /**
  * Who competes in a sport's leagues and how they are scored, as the migrations seed them (#2001).
@@ -33,6 +34,6 @@ export function sportPlay(sport: Sport): SportLeaguePlay {
 export function sportEventSlots(sport: Sport): SportEventSlotDefinition[] {
   const [matchFormat] = LEAGUE_PLAY_BY_SCORING_FAMILY[SPORT_PLAY[sport].scoringFamily].matchFormats;
   return [matchFormat === MatchFormat.FIELD
-    ? { id: 'test-field-slot-definition', slotKind: SlotKind.TOURNAMENT, canEndTied: true, periods: null, matchFormat }
-    : { id: 'test-match-slot-definition', slotKind: SlotKind.FINAL, canEndTied: true, periods: null, matchFormat }];
+    ? { id: 'test-field-slot-definition', ...ofKind(SlotKind.TOURNAMENT), canEndTied: true, periods: null, matchFormat }
+    : { id: 'test-match-slot-definition', ...ofKind(SlotKind.FINAL), canEndTied: true, periods: null, matchFormat }];
 }

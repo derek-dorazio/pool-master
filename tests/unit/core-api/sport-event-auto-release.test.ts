@@ -26,7 +26,7 @@ import { SportEventAutoReleaseScheduler } from '../../../packages/core-api/src/m
 import { SportEventBracketService } from '../../../packages/core-api/src/modules/events/sport-event-bracket-service';
 import { SportEventRoundService } from '../../../packages/core-api/src/modules/events/sport-event-round-service';
 import { SportEventTierService } from '../../../packages/core-api/src/modules/events/sport-event-tier-service';
-import { inMemoryStandardPricing } from '../../support/budget-pricing';
+import { pricingProfileDefinitions, STANDARD_PRICING } from '../../support/budget-pricing';
 import { inMemoryBackgroundJobs, testCurrentJobStart, calledVia, viaSweep, viaAdmin, viaJobHandler } from '../../support/in-memory-background-jobs';
 import { eventOwnFacts, slotDatesOver, InMemorySportEvents, NO_BRACKET_SEATS, UNCONTENDED_EVENT_ROWS, NO_HELD_MATCHES, UTC_BRACKET_LOCK_RULE, NO_PICKS_ON_EVENT } from '../../support/in-memory-sport-events';
 import { fakeContestConfigurationRepo, fakeContestRepo } from '../../support/repo-fakes';
@@ -72,7 +72,7 @@ function setup() {
     playedSessions: { ofMapping: unexercised('PlayedSessionsReader.ofMapping') },
     slotNamePatterns: store.slotNamePatternRepo(),
     rounds: new SportEventRoundService({ years: OPEN_CHAMPIONSHIP_YEARS, rounds: store.roundRepo() }),
-    tiers: new SportEventTierService({ years: OPEN_CHAMPIONSHIP_YEARS, ...overrideDepsOf(store).wiring, sportEvents, tiers: store.tierRepo(), setSlots: store.setSlots(), valuations: store.valuationRepo(), seasonTeams: store.seasonTeams(), ...UNCONTENDED_EVENT_ROWS, field: store.fieldRepo(), eventGames: store.eventGames(), participants: store.participantRepo(), platformTierProfiles: store.platformTierProfileRepo(), platformPricingProfiles: store.platformPricingProfileRepo(), ratings: store.ratingRepo(), now: () => new Date() }),
+    tiers: new SportEventTierService({ years: OPEN_CHAMPIONSHIP_YEARS, ...overrideDepsOf(store).wiring, sportEvents, tiers: store.tierRepo(), setSlots: store.setSlots(), valuations: store.valuationRepo(), seasonTeams: store.seasonTeams(), ...UNCONTENDED_EVENT_ROWS, field: store.fieldRepo(), eventGames: store.eventGames(), participants: store.participantRepo(), platformTierProfiles: store.platformTierProfileRepo(), sportLeagues: store.sportLeagueRepo(), pricingProfileDefinitions, ratings: store.ratingRepo(), now: () => new Date() }),
     bracket: new SportEventBracketService({ years: OPEN_CHAMPIONSHIP_YEARS, derivations: recordingDerivations(), now: () => new Date(), ...NO_BRACKET_SEATS, ...UNCONTENDED_EVENT_ROWS, ...NO_HELD_MATCHES, ...UTC_BRACKET_LOCK_RULE, domainEvents: testDomainEvents(),
       sportEvents,
       rounds: store.roundRepo(),
@@ -123,7 +123,7 @@ async function readySyncedDraft(store: InMemorySportEvents, sportLeagueId: strin
   await store.valuationRepo().assignTiers(store.tierSetSlotOf(event.id), entries.map((entry, index) => ({ sportEventParticipantId: entry.id, sportEventSlotTierId: tierId, tierOrderIndex: index + 1, source: 'MANUAL' })));
   await store.valuationRepo().assignSlotPrices({ write: CALCULATED_PRICES,
     slot: store.tierSetSlotOf(event.id),
-    pricing: inMemoryStandardPricing(),
+    salaryCap: STANDARD_PRICING.budget,
     assignments: entries.map((entry) => ({ sportEventParticipantId: entry.id, price: 6000, source: 'AUTO_RANKING' })),
   });
   return event;

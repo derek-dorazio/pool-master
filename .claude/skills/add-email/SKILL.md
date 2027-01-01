@@ -1,14 +1,14 @@
 ---
 name: add-email
-description: Adding or redesigning a system email — the template key and its registry entry, the data type and renderer built from the shared pieces, the notification category, settings switch and plan feature, the code that queues it, the tests, and a preview in a real inbox. Use when someone wants the app to send a new email or change how one looks or reads.
+description: Adding or redesigning a system email — the template key and its definition, the data type and renderer built from the shared pieces, the notification category, settings switch and plan feature, the code that queues it, the tests, and a preview in a real inbox. Use when someone wants the app to send a new email or change how one looks or reads.
 user-invocable: true
 allowed-tools: [Read, Grep, Glob, Edit, Write, Bash]
 ---
 
 # Adding an email
 
-A system email is a typed renderer, not a stored template: one key, one entry in the
-`EMAIL_TEMPLATES` registry in `system-email-templates.ts`, one data type, one renderer, and the
+A system email is a typed renderer, not a stored template: one key, one
+`EmailTemplateDefinition` holding every fact about it, one data type, one renderer, and the
 notification code that decides who gets it and when. What it looks like and may say is
 `rules/ux-rules.md` §14 *System Email*; read it first. How email is queued, sent, switched off
 and previewed is `docs/EMAIL-DELIVERY.md`.
@@ -40,21 +40,26 @@ applies; it is an additive enum change):
 2. A new plan feature, if Step 1 chose one, goes in `PlanFeature` in the Emails group, with its
    label in the web app's plan labels and its value per plan in `plan-settings.ts`.
 
-## Step 3 — the template
+## Step 3 — the definition and the template
 
-In `system-email-templates.ts`:
+The email's facts are its entry in `packages/shared/domain/static-data/email-template-definition.ts`
+(`rules/domain-model-conventions-rules.md` §17 *A fixed set of facts is a definition, read through
+a port*): what it is, its category, plan feature or null, whether `EMAIL_CONFIG` has a switch for
+it, `keepsContent` (false when the email carries a secret such as a reset link), `sendWithinMs` (a
+limit only when a late email is useless), and its scope (a league email or the app's own). A
+comment says why when the choice is not obvious. A number only this email has (how many days ahead
+it goes, how many rows it shows, how long its link works) is a required field of its own, added to
+`EmailTemplateOwnFacts` in `packages/shared/domain/email-template-definition.ts`; the notice reads
+it from the reader, and no notice declares it as a constant.
+
+Then, in `system-email-templates.ts`:
 
 1. A data interface: everything the email shows, already decided by the caller. Dates as
    `Date`, links as finished URLs, the event as `EmailEventHeader` (built by
    `buildEmailEventHeader`) and a format as `EmailContestFormat`. No optional field the
    renderer then has to guess around.
-2. Its line in the data-by-key map and in `EmailTemplateScopeByKey` (a league email or an
-   account one).
-3. The registry entry: category, plan feature or null, whether `EMAIL_CONFIG` has a switch for
-   it, `keepsContent` (false when the email carries a secret such as a reset link), and
-   `sendWithinMs` (a limit only when a late email is useless). A comment says why when the
-   choice is not obvious.
-4. The renderer, through `buildMessage`: pass `leagueName` whenever it comes from a league,
+2. Its line in the data-by-key map and in `EMAIL_RENDERERS`.
+3. The renderer, through `buildMessage`: pass `leagueName` whenever it comes from a league,
    the header option §14 item 2 calls for (`eventHeader`, `eventStrip` or `trophy`),
    `notAffiliatedWith` when it names a sport league, and exactly one `button`. Use the shared
    pieces (tiles, contest card, place callout, standings table, stats, countdown); a piece the
@@ -85,8 +90,9 @@ Patterns*). Wire new dependencies in the module's `wiring.ts`.
 
 - `tests/unit/core-api/system-email-templates.test.ts`: the subject, the key lines of the plain
   text, the header and the button link, the empty and plural cases, and anything §14 forbids
-  (a venue, a time in an email sent days ahead). The registry tests there list every key's
-  category and plan feature; add the new one to both.
+  (a venue, a time in an email sent days ahead).
+- `tests/unit/shared/email-template-definitions.test.ts` lists every email's category and plan
+  feature; add the new one to both. Any test that needs a fact reads it with `emailTemplateOf`.
 - The notice's unit test, over the in-memory world: who gets it, who does not, that it goes
   once, and the skip.
 - An integration test on the Prisma adapters when the notice reads repositories in a new way

@@ -144,7 +144,7 @@ export function flatKeys(module) {
   for (const [sport, roles] of Object.entries(module.sport ?? {})) {
     for (const [role, entry] of Object.entries(roles ?? {})) add(`sport.${sport}.${role}`, entry);
   }
-  for (const section of ['tierProfile', 'pricingProfile']) {
+  for (const section of ['tierProfile']) {
     for (const [code, entry] of Object.entries(module[section] ?? {})) {
       add(`${section}.${code}.name`, entry?.name);
       add(`${section}.${code}.description`, entry?.description);
@@ -224,7 +224,7 @@ export function flatEntries(module) {
   for (const [sport, roles] of Object.entries(module.sport ?? {})) {
     for (const [role, entry] of Object.entries(roles ?? {})) add(`sport.${sport}.${role}`, entry);
   }
-  for (const section of ['tierProfile', 'pricingProfile']) {
+  for (const section of ['tierProfile']) {
     for (const [code, entry] of Object.entries(module[section] ?? {})) {
       add(`${section}.${code}.name`, entry?.name);
       add(`${section}.${code}.description`, entry?.description);

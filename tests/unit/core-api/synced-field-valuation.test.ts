@@ -1,13 +1,13 @@
 import type { SportEventRow } from '@poolmaster/shared/db';
 import { overrideDepsOf } from '../../support/tier-overrides';
-import { AdminOverrideFact, AdminOverrideKind, SportEventStatus, TierSpread, type BudgetPricingProfile, ProviderCode } from '@poolmaster/shared/domain';
+import { AdminOverrideFact, AdminOverrideKind, SportEventStatus, TierSpread, PricingProfile, ProviderCode } from '@poolmaster/shared/domain';
 import { DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
 import { calledVia, viaAdmin, viaJobHandler } from '../../support/in-memory-background-jobs';
 
 import { SportEventTierService } from '../../../packages/core-api/src/modules/events/sport-event-tier-service';
 import { SyncedFieldValuationService, type FieldValuationOutcome } from '../../../packages/core-api/src/modules/events/synced-field-valuation';
-import { IN_MEMORY_PLATFORM_PRICING_PROFILE_ID, IN_MEMORY_PLATFORM_TIER_PROFILE_ID, InMemorySportEvents, UNCONTENDED_EVENT_ROWS } from '../../support/in-memory-sport-events';
-import { inMemoryStandardPricing } from '../../support/budget-pricing';
+import { IN_MEMORY_PLATFORM_TIER_PROFILE_ID, InMemorySportEvents, UNCONTENDED_EVENT_ROWS } from '../../support/in-memory-sport-events';
+import { pricingProfileDefinitions, STANDARD_PRICING } from '../../support/budget-pricing';
 import { expectDefined } from '../../support/expect-defined';
 import { OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
 
@@ -27,10 +27,10 @@ function tierDefinitions(count: number) {
   return Array.from({ length: count }, (_, index) => ({ tierKey: `tier-${index + 1}`, tierNumber: index + 1 }));
 }
 
-/** A synced draft of `fieldSize` with `tierCount` tiers, in a league naming Standard pricing or `pricing`. */
-async function setup(options: { status?: SportEventStatus; fieldSize?: number; tierCount?: number; pricing?: BudgetPricingProfile } = {}) {
+/** A synced draft of `fieldSize` with `tierCount` tiers, in a league naming the default pricing profile or `pricingProfile`. */
+async function setup(options: { status?: SportEventStatus; fieldSize?: number; tierCount?: number; pricingProfile?: PricingProfile } = {}) {
   const store = new InMemorySportEvents();
-  const league = options.pricing && store.addLeagueWithPlatformPricingProfile(options.pricing);
+  const league = options.pricingProfile && Object.assign(store.addSportLeague('sport-1', 'Own Pricing League'), { pricingProfile: options.pricingProfile });
   // Its one slot starts in a month: a draft with a slot left to start is valued (#3278).
   const event = store.addSlottedEvent({ status: options.status ?? SportEventStatus.DRAFT, startDate: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000), providerRef: SYNCED, ...(league && { sportLeagueId: league.id }) });
   await store.addTiers(event.id, tierDefinitions(options.tierCount ?? 2));
@@ -49,7 +49,7 @@ async function setup(options: { status?: SportEventStatus; fieldSize?: number; t
     field: store.fieldRepo(), eventGames: store.eventGames(),
     participants: store.participantRepo(),
     platformTierProfiles: store.platformTierProfileRepo(),
-    platformPricingProfiles: store.platformPricingProfileRepo(),
+    sportLeagues: store.sportLeagueRepo(), pricingProfileDefinitions,
     ratings: store.ratingRepo(),
   });
   const findings = { checkEvent: jest.fn(async (_check: unknown) => undefined) };
@@ -73,13 +73,13 @@ describe('SyncedFieldValuationService — a field sync makes tiers and prices on
       outcome: 'VALUED',
       sportEventId: event.id,
       tiers: { result: 'MADE', basis: 'ODDS', tierCount: 2, heldByHand: 0 },
-      prices: { result: 'MADE', basis: 'ODDS', pricedCount: 4, platformPricingProfileId: IN_MEMORY_PLATFORM_PRICING_PROFILE_ID, heldByHand: 0 },
+      prices: { result: 'MADE', basis: 'ODDS', pricedCount: 4, pricingProfile: PricingProfile.STANDARD, heldByHand: 0 },
     });
     expect(['p-01', 'p-02', 'p-03', 'p-04'].map((id) => tierOf(store, id))).toEqual(['tier-1', 'tier-1', 'tier-2', 'tier-2']);
     expect(store.valuationRows.every((row) => row.tierAssignedSource === 'AUTO_ODDS' && row.priceAssignedSource === 'AUTO_ODDS')).toBe(true);
     const prices = store.valuationRows.map((row) => row.price as number);
     expect(prices).toEqual([...prices].sort((left, right) => right - left));
-    expect(store.tierSetSlotOf(event.id).pricing).toEqual(inMemoryStandardPricing());
+    expect(store.tierSetSlotOf(event.id).salaryCap).toBe(STANDARD_PRICING.budget);
   });
 
   it('re-makes the tiers when a later sync moves the odds, so the new favourite leads tier 1', async () => {
@@ -110,7 +110,7 @@ describe('SyncedFieldValuationService — a field sync makes tiers and prices on
       field: store.fieldRepo(), eventGames: store.eventGames(),
       participants: store.participantRepo(),
       platformTierProfiles: store.platformTierProfileRepo(),
-      platformPricingProfiles: store.platformPricingProfileRepo(),
+      sportLeagues: store.sportLeagueRepo(), pricingProfileDefinitions,
       ratings: store.ratingRepo(),
     });
 
@@ -121,16 +121,17 @@ describe('SyncedFieldValuationService — a field sync makes tiers and prices on
     expect(assignEventPrices).not.toHaveBeenCalled();
   });
 
-  it('prices a never-priced field with the pricing profile its own sport league names, not the first profile there is', async () => {
-    const values = { salaryCap: 5000, unit: 10, topSharePercent: 24, floorSharePercent: 12, steepness: 4 };
-    const { store, event, valuation } = await setup({ pricing: { name: 'Small', ...values } });
-    const profileId = expectDefined(store.sportLeagues.find((league) => league.id === event.sportLeagueId)?.platformPricingProfileId, 'the league names a pricing profile');
+  it('prices a field by the pricing profile its own sport league names: by seed, though every participant has odds, in a league that names the profile reading seeds first', async () => {
+    const { store, event, valuation } = await setup({ pricingProfile: PricingProfile.STANDARD_BY_SEED });
+    // The longest odds hold the best seed.
+    store.field.forEach((row, index) => Object.assign(row, { seedNumber: store.field.length - index }));
 
     const outcome = await valuation.value(event.id);
 
-    expect(outcome).toMatchObject({ prices: { result: 'MADE', platformPricingProfileId: profileId } });
-    expect(store.tierSetSlotOf(event.id).pricing).toEqual({ platformPricingProfileId: profileId, ...values });
-    expect(store.valuationRows.every((row) => (row.price as number) <= 5000 && (row.price as number) % 10 === 0)).toBe(true);
+    expect(outcome).toMatchObject({ prices: { result: 'MADE', basis: 'SEED', pricingProfile: PricingProfile.STANDARD_BY_SEED } });
+    expect(store.tierSetSlotOf(event.id).salaryCap).toBe(STANDARD_PRICING.budget);
+    const priceOf = (participantId: string) => store.valuationRows.find((row) => row.sportEventParticipantId === store.field.find((each) => each.participantId === participantId)?.id)?.price;
+    expect([priceOf('p-04'), priceOf('p-01')]).toEqual([12_000, 6_000]);
   });
 
   it('re-tiers a field whose recorded spread is not the one placement uses, so the layout records how the field was really filled', async () => {
@@ -156,17 +157,18 @@ describe('SyncedFieldValuationService — a field sync makes tiers and prices on
     });
   });
 
-  it('prices a re-sync with the values the event was last priced with, not the default profile', async () => {
-    const { store, event, tiers, valuation } = await setup();
-    // The admin priced the event by hand with Standard's profile but a smaller cap and rounding.
-    const handPriced = { ...inMemoryStandardPricing(), salaryCap: 5000, unit: 10 };
-    await tiers.autoAssignPrices({ sportEventId: event.id, pricing: handPriced });
+  it('prices a draft again on its next sync once its sport league names another pricing profile, and leaves the prices alone on the sync after that', async () => {
+    const { store, event, valuation, league } = await setup({ pricingProfile: PricingProfile.STANDARD });
+    store.field.forEach((row, index) => Object.assign(row, { seedNumber: store.field.length - index }));
+    await valuation.value(event.id);
+    const byOdds = store.valuationRows.map((row) => row.price);
+    Object.assign(expectDefined(league || undefined), { pricingProfile: PricingProfile.STANDARD_BY_SEED });
 
     const outcome = await valuation.value(event.id);
 
-    expect(outcome).toMatchObject({ prices: { platformPricingProfileId: IN_MEMORY_PLATFORM_PRICING_PROFILE_ID, pricedCount: 4 } });
-    expect(store.tierSetSlotOf(event.id).pricing).toEqual(handPriced);
-    expect(Math.max(...store.valuationRows.map((row) => row.price as number))).toBeLessThanOrEqual(5000);
+    expect(outcome).toMatchObject({ prices: { result: 'MADE', basis: 'SEED', pricedCount: 4 } });
+    expect(store.valuationRows.map((row) => row.price)).toEqual([...byOdds].reverse());
+    await expect(valuation.value(event.id)).resolves.toMatchObject({ prices: { result: 'UNCHANGED' } });
   });
 });
 
@@ -255,12 +257,11 @@ describe('SyncedFieldValuationService — what a field sync leaves alone', () =>
     expect(await valuation.value(event.id)).toMatchObject({ tiers: { result: 'NO_TIERS' }, prices: { result: 'MADE' } });
   });
 
-  it('throws a bad pricing profile\'s failure, writing no tier or price, so the job runner tries the job again rather than reporting it done', async () => {
+  it('throws when the event\'s league names no profiles, a broken reference, writing no tier or price, so the job runner tries the job again rather than reporting it done', async () => {
     const { store, event, valuation } = await setup();
-    Object.assign(expectDefined(store.platformPricingProfiles[0]), { floorSharePercent: 90 });
+    Object.assign(event, { sportLeagueId: 'no-such-league' });
 
-    await expect(valuation.run({ sportEventId: event.id, provider: PROVIDER_ROW })).rejects.toThrow('share');
-    // The pricing values are checked first, so a bad profile leaves the tiers unmade too.
+    await expect(valuation.run({ sportEventId: event.id, provider: PROVIDER_ROW })).rejects.toThrow('no-such-league');
     expect(store.valuationRows).toEqual([]);
   });
 });
@@ -337,19 +338,19 @@ describe('SyncedFieldValuationService.run — what the job\'s result shows of ea
       outcome: 'VALUED',
       sportEventId: 'e',
       tiers: { result: 'MADE', basis: 'ODDS', tierCount: 6, heldByHand: 0 },
-      prices: { result: 'MADE', basis: 'RANKING', pricedCount: 64, platformPricingProfileId: IN_MEMORY_PLATFORM_PRICING_PROFILE_ID, heldByHand: 0 },
+      prices: { result: 'MADE', basis: 'RANKING', pricedCount: 64, pricingProfile: PricingProfile.STANDARD, heldByHand: 0 },
     })).resolves.toEqual({ changedCount: 70, result: { stats: { tiersMadeFromODDS: 6, pricesMadeFromRANKING: 64 }, warnings: [] } });
   });
 
   it('reports the unchanged side beside the side it made, and the rows held by hand on each', async () => {
-    await expect(runOf({ outcome: 'VALUED', sportEventId: 'e', tiers: { result: 'UNCHANGED', basis: 'SEED', tierCount: 4, heldByHand: 0 }, prices: { result: 'MADE', basis: 'SEED', pricedCount: 9, platformPricingProfileId: IN_MEMORY_PLATFORM_PRICING_PROFILE_ID, heldByHand: 0 } }))
+    await expect(runOf({ outcome: 'VALUED', sportEventId: 'e', tiers: { result: 'UNCHANGED', basis: 'SEED', tierCount: 4, heldByHand: 0 }, prices: { result: 'MADE', basis: 'SEED', pricedCount: 9, pricingProfile: PricingProfile.STANDARD, heldByHand: 0 } }))
       .resolves.toEqual({ changedCount: 9, result: { stats: { tiersUnchanged: 4, pricesMadeFromSEED: 9 }, warnings: [] } });
-    await expect(runOf({ outcome: 'VALUED', sportEventId: 'e', tiers: { result: 'MADE', basis: 'RANKING', tierCount: 3, heldByHand: 2 }, prices: { result: 'UNCHANGED', basis: 'RANKING', pricedCount: 9, platformPricingProfileId: IN_MEMORY_PLATFORM_PRICING_PROFILE_ID, heldByHand: 1 } }))
+    await expect(runOf({ outcome: 'VALUED', sportEventId: 'e', tiers: { result: 'MADE', basis: 'RANKING', tierCount: 3, heldByHand: 2 }, prices: { result: 'UNCHANGED', basis: 'RANKING', pricedCount: 9, pricingProfile: PricingProfile.STANDARD, heldByHand: 1 } }))
       .resolves.toEqual({ changedCount: 3, result: { stats: { tiersMadeFromRANKING: 3, tiersHeldByHand: 2, pricesUnchanged: 9, pricesHeldByHand: 1 }, warnings: [] } });
   });
 
   it.each([
-    [{ outcome: 'VALUED' as const, sportEventId: 'e', tiers: { result: 'UNCHANGED' as const, basis: 'SEED' as const, tierCount: 4, heldByHand: 0 }, prices: { result: 'UNCHANGED' as const, basis: 'RANKING' as const, pricedCount: 9, platformPricingProfileId: IN_MEMORY_PLATFORM_PRICING_PROFILE_ID, heldByHand: 0 } }],
+    [{ outcome: 'VALUED' as const, sportEventId: 'e', tiers: { result: 'UNCHANGED' as const, basis: 'SEED' as const, tierCount: 4, heldByHand: 0 }, prices: { result: 'UNCHANGED' as const, basis: 'RANKING' as const, pricedCount: 9, pricingProfile: PricingProfile.STANDARD, heldByHand: 0 } }],
     [{ outcome: 'SKIPPED' as const, reason: 'LOCKED' as const }],
     [{ outcome: 'SKIPPED' as const, reason: 'NO_EVENT' as const }],
   ])('leaves no Activity row for %j, which changed nothing and warns of nothing', async (outcome) => {
@@ -365,7 +366,7 @@ describe('SyncedFieldValuationService.run — what the job\'s result shows of ea
 
   it('reports an event with no tiers as a warning on the run', async () => {
     await expect(runOf({
-      outcome: 'VALUED', sportEventId: 'e', tiers: { result: 'NO_TIERS' }, prices: { result: 'MADE', basis: 'SEED', pricedCount: 3, platformPricingProfileId: IN_MEMORY_PLATFORM_PRICING_PROFILE_ID, heldByHand: 0 },
+      outcome: 'VALUED', sportEventId: 'e', tiers: { result: 'NO_TIERS' }, prices: { result: 'MADE', basis: 'SEED', pricedCount: 3, pricingProfile: PricingProfile.STANDARD, heldByHand: 0 },
     })).resolves.toMatchObject({ result: { warnings: [expect.objectContaining({ code: 'EVENT_HAS_NO_TIERS' })] } });
   });
 });

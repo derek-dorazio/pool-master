@@ -17,7 +17,7 @@ import type {
   ValuationTierKeyAndPrice,
   ValuedSlot,
 } from '@poolmaster/shared/db';
-import type { CalculatedFactsWrite, SlotPricing, SlotTierSettings, SportEventSlotParticipantValuation, TierSetKind } from '@poolmaster/shared/domain';
+import type { CalculatedFactsWrite, SlotTierSettings, SportEventSlotParticipantValuation, TierSetKind } from '@poolmaster/shared/domain';
 import type { ClientFor } from '../composition/model-owners';
 import { forgettingReads, ReadMemoKey } from '../core/request-read-memo';
 import { FIELD_SET } from './field-tier-set';
@@ -28,10 +28,6 @@ export class PrismaSportEventSlotParticipantValuationRepository implements Sport
     private readonly prisma: ClientFor<'events'>,
     private readonly overrides: AdminOverrideSyncEffectWriter,
   ) {}
-
-  async countSlotsNamingPricingProfile(platformPricingProfileId: string): Promise<number> {
-    return this.prisma.sportEventSlot.count({ where: { platformPricingProfileId } });
-  }
 
   async findBySlot(sportEventSlotId: string, setKind: TierSetKind): Promise<SportEventSlotParticipantValuation[]> {
     return this.findBySlots([sportEventSlotId], setKind);
@@ -144,11 +140,10 @@ export class PrismaSportEventSlotParticipantValuationRepository implements Sport
 
   async assignSlotPrices(input: {
     slot: ValuedSlot;
-    pricing: SlotPricing;
+    salaryCap: number;
     assignments: readonly PriceAssignment[];
     write: CalculatedFactsWrite;
   }): Promise<void> {
-    const { pricing } = input;
     await forgettingReads(ReadMemoKey.sportEvent, () => this.prisma.$transaction(async (tx) => {
       await rewriteValuations(tx, input.assignments.map((assignment) => ({
         ...valuedRow(input.slot, assignment.sportEventParticipantId),
@@ -158,14 +153,7 @@ export class PrismaSportEventSlotParticipantValuationRepository implements Sport
       await this.overrides.applySyncEffects(input.write.overrideEffects, input.write.at);
       await tx.sportEventSlot.update({
         where: { id: input.slot.id },
-        data: {
-          platformPricingProfileId: pricing.platformPricingProfileId,
-          salaryCap: pricing.salaryCap,
-          pricingUnit: pricing.unit,
-          topSharePercent: pricing.topSharePercent,
-          floorSharePercent: pricing.floorSharePercent,
-          steepness: pricing.steepness,
-        },
+        data: { salaryCap: input.salaryCap },
       });
     }));
   }

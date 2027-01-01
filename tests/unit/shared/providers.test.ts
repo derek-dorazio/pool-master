@@ -1,5 +1,6 @@
 import { eventFeedRef, eventProviderNameOf, feedEventIdOf, eventSyncKindsOf, eventTakesAdminResults, eventTakesScores, MatchFormat, SlotKind, SportEventStatus, isProviderSyncedEvent, ProviderCode, ProviderSyncKind, ProviderHealthStatus, providerHealthOfRuns } from '@poolmaster/shared/domain';
 import { reg } from '../../support/provider-places';
+import { ofKind } from '../../support/slot-kind-definitions';
 
 describe('where a synced event is read at its provider (#2004, #2338, #3288)', () => {
   const balldontlie = { providerCode: ProviderCode.BALLDONTLIE, providerName: 'BALLDONTLIE', externalId: '1133' };
@@ -66,7 +67,7 @@ describe('the id a sync asks its provider by (#2338)', () => {
 describe('the sync kinds a root admin can run on an event now (#2234)', () => {
   const now = new Date('2026-12-02T12:00:00.000Z');
   const endedAgo = (hours: number) => new Date(now.getTime() - hours * 3_600_000);
-  const knockout = [{ slotKind: SlotKind.SEMIFINAL, matchFormat: MatchFormat.HEAD_TO_HEAD }];
+  const knockout = [{ ...ofKind(SlotKind.SEMIFINAL), matchFormat: MatchFormat.HEAD_TO_HEAD }];
   const bothKinds = [{ syncKind: ProviderSyncKind.FIELD }, { syncKind: ProviderSyncKind.SCORES }];
   const synced = { syncProviderCode: ProviderCode.BALLDONTLIE, kindSyncProviders: bothKinds, syncCorrectionHours: 72, endsBy: endedAgo(1), slotDefinitions: knockout, holdsUndecidedGame: false };
 
@@ -113,17 +114,17 @@ describe('the sync kinds a root admin can run on an event now (#2234)', () => {
   });
 
   it('a synced draft week of games runs its scores sync as well as its field (#3278), so a root admin can read a rating week\'s finals', () => {
-    expect(eventSyncKindsOf({ ...synced, status: SportEventStatus.DRAFT, slotDefinitions: [{ slotKind: SlotKind.WEEK, matchFormat: MatchFormat.HEAD_TO_HEAD }] }, now)).toEqual(['FIELD', 'SCORES']);
+    expect(eventSyncKindsOf({ ...synced, status: SportEventStatus.DRAFT, slotDefinitions: [{ ...ofKind(SlotKind.WEEK), matchFormat: MatchFormat.HEAD_TO_HEAD }] }, now)).toEqual(['FIELD', 'SCORES']);
   });
 });
 
 describe('whether an event takes its feed\'s scores (#3278)', () => {
   const now = new Date('2026-12-02T12:00:00.000Z');
-  const week = { slotKind: SlotKind.WEEK, matchFormat: MatchFormat.HEAD_TO_HEAD };
+  const week = { ...ofKind(SlotKind.WEEK), matchFormat: MatchFormat.HEAD_TO_HEAD };
   const groupMatchday = week;
-  const round = { slotKind: SlotKind.QUARTERFINAL, matchFormat: MatchFormat.HEAD_TO_HEAD };
-  const golfRound = { slotKind: SlotKind.TOURNAMENT, matchFormat: MatchFormat.FIELD };
-  const draft = (slotDefinitions: ReadonlyArray<{ slotKind: SlotKind; matchFormat: MatchFormat }>) => eventTakesScores({ status: SportEventStatus.DRAFT, slotDefinitions, holdsUndecidedGame: false }, now);
+  const round = { ...ofKind(SlotKind.QUARTERFINAL), matchFormat: MatchFormat.HEAD_TO_HEAD };
+  const golfRound = { ...ofKind(SlotKind.TOURNAMENT), matchFormat: MatchFormat.FIELD };
+  const draft = (slotDefinitions: Parameters<typeof eventTakesScores>[0]['slotDefinitions']) => eventTakesScores({ status: SportEventStatus.DRAFT, slotDefinitions, holdsUndecidedGame: false }, now);
 
   it('takes them on a draft of one week of games, whose pairings are the feed\'s own games', () => {
     expect(draft([week])).toBe(true);
@@ -164,8 +165,8 @@ describe('providerHealthOfRuns', () => {
 });
 
 describe('whether a root admin may enter a result on an event (#3798)', () => {
-  const knockout = [{ slotKind: SlotKind.SEMIFINAL, matchFormat: MatchFormat.HEAD_TO_HEAD }];
-  const roundsOfGames = [{ slotKind: SlotKind.WEEK, matchFormat: MatchFormat.HEAD_TO_HEAD }];
+  const knockout = [{ ...ofKind(SlotKind.SEMIFINAL), matchFormat: MatchFormat.HEAD_TO_HEAD }];
+  const roundsOfGames = [{ ...ofKind(SlotKind.WEEK), matchFormat: MatchFormat.HEAD_TO_HEAD }];
 
   it.each([
     [SportEventStatus.SCHEDULED, true],

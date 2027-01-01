@@ -6,7 +6,6 @@
 import type { LeagueSetupFacts, LeagueSetupGuideRepository } from '@poolmaster/shared/db';
 import { LeagueStatus, LeagueSetupStep, LeagueSetupStepDoneBy } from '@poolmaster/shared/domain';
 import { LeagueSetupGuideService } from '../../../packages/core-api/src/modules/leagues/setup-guide-service';
-import { LeagueNotFoundError } from '../../../packages/core-api/src/modules/leagues/service';
 
 const NEW_LEAGUE: LeagueSetupFacts = {
   status: LeagueStatus.ACTIVE,
@@ -123,7 +122,7 @@ describe('LeagueSetupGuideService', () => {
 
   it('answers a missing league as not found', async () => {
     const { service } = setup(null);
-    await expect(service.read('league-1')).rejects.toBeInstanceOf(LeagueNotFoundError);
-    await expect(service.dismiss('league-1')).rejects.toBeInstanceOf(LeagueNotFoundError);
+    await expect(service.read('league-1')).rejects.toMatchObject({ code: 'LEAGUE_NOT_FOUND' });
+    await expect(service.dismiss('league-1')).rejects.toMatchObject({ code: 'LEAGUE_NOT_FOUND' });
   });
 });

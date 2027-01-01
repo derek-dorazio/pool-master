@@ -1,16 +1,14 @@
 import { displayString } from '@poolmaster/contract/display-strings';
-import { LeaderboardKind, SurvivorWeekOutcome } from '@poolmaster/contract';
+import { LeaderboardKind, PickOutcome, SurvivorWeekOutcome } from '@poolmaster/contract';
 import type { ContestDetailDto, ContestEntryStandingDetailDto } from '@/lib/api';
-import { Text, formatDateTimeDisplay, useDisplayPreferences } from '@/features/shared/ui';
-import { describeBracketTiebreaker, formatPoints } from '../bracket-layout';
-import { BracketView } from '../bracket-view';
-import { drawBracket } from '../bracket-view-model';
+import { Text, formatDateTimeDisplay, formatScoredPoints, useDisplayPreferences } from '@/features/shared/ui';
 import { contestRosterParticipantNoun, contestScoreUnit } from '../contest-sport';
 import { EventScheduleChip } from '../event-schedule-chip';
 import { teamLabel, teamNamesByFieldRow, teamsOnGames } from '@/lib/game-names';
 import { pickEmBoardGames, pickLabel, reportMissingTeam, teamNameIn } from '../pick-em-board';
 import { PickCell } from '../pick-em-pick-cell';
 import { survivorGameLine, survivorResultLine } from '../survivor-board';
+import { BracketView } from './bracket-view';
 import { LineupTable } from './lineup-table';
 
 type StandingPicks = ContestEntryStandingDetailDto['picks'];
@@ -19,7 +17,7 @@ type PicksOf<Kind extends LeaderboardKind> = Extract<StandingPicks, { kind: Kind
 /** An entry's picks in the slot shown and how they are doing, as `getContestEntryStanding` answers them. */
 export interface EntryStandingBodyProps {
   contest: Pick<ContestDetailDto, 'coveredSlots' | 'picksPlayers' | 'sport'>;
-  entry: Pick<ContestEntryStandingDetailDto, 'id' | 'contestSeasonSlotId' | 'picks'>;
+  entry: Pick<ContestEntryStandingDetailDto, 'id' | 'contestSeasonSlotId' | 'picks' | 'standing'>;
   /** Whether the entry is the viewer's own team's: its bracket marks the picks as theirs. */
   isMine: boolean;
 }
@@ -67,7 +65,7 @@ function PickEmBody({ entryId, slotId, week }: { entryId: string; slotId: string
                   <Text as="div" data-testid={`${testId}-confidence`} variant="caption">{displayString('page.contests.gamesConfidenceValue', { n: pick.confidence })}</Text>
                 )}
               </div>
-              <Text align="right" data-testid={`${testId}-points`}>{pick.points === null ? '—' : formatPoints(pick.points)}</Text>
+              <Text align="right" data-testid={`${testId}-points`}>{formatScoredPoints(pick.points)}</Text>
             </div>
           );
         })}
@@ -107,7 +105,7 @@ function SurvivorBody({ isMine, week }: { isMine: boolean; week: PicksOf<typeof 
  * nothing of a leaderboard.
  */
 export function EntryStandingBody({ contest, entry, isMine }: EntryStandingBodyProps) {
-  const { contestSeasonSlotId, id, picks } = entry;
+  const { contestSeasonSlotId, id, picks, standing } = entry;
   const { sport } = contest;
   switch (picks.kind) {
     case LeaderboardKind.ROSTER: {
@@ -121,15 +119,19 @@ export function EntryStandingBody({ contest, entry, isMine }: EntryStandingBodyP
       return <PickEmBody entryId={id} slotId={contestSeasonSlotId} week={picks} />;
     case LeaderboardKind.SURVIVOR:
       return <SurvivorBody isMine={isMine} week={picks} />;
-    case LeaderboardKind.BRACKET:
+    case LeaderboardKind.BRACKET: {
+      const champion = standing.kind === LeaderboardKind.BRACKET ? standing.champion : null;
       return (
         <div className="p-4">
           <BracketView
-            drawing={drawBracket(picks.games)}
+            champion={champion && { team: champion, fedSeat: null, isOut: champion.outcome === PickOutcome.BUSTED }}
+            currentRoundNumber={picks.currentRoundNumber}
+            games={picks.games}
             isOwnEntry={isMine}
-            tiebreaker={describeBracketTiebreaker(picks.tiebreakerValue, contestScoreUnit(sport))}
+            tiebreaker={{ value: picks.tiebreakerValue, unit: contestScoreUnit(sport) }}
           />
         </div>
       );
+    }
   }
 }

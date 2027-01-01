@@ -1,5 +1,6 @@
 import { SeasonSlotStatus, SlotWindowStatus } from '@poolmaster/shared/domain';
 import { type SeasonSlotRow, toRoundSlot, toSeasonSlot } from '../../../packages/core-api/src/adapters/season-slot-select';
+import { slotKindDefinitions } from '../../support/slot-kind-definitions';
 
 const STARTS = new Date('2027-01-10T18:00:00.000Z');
 const ENDS = new Date('2027-01-11T04:00:00.000Z');
@@ -43,7 +44,7 @@ describe('a Season slot row read from the database', () => {
   });
 
   it('gives a round its slot with the definition\'s game rules, and no tiebreaker match until one is chosen', () => {
-    expect(toRoundSlot({ seasonSlot: { ...row(), sportLeagueSeasonCompetitionId: 'season-competition-1' }, tiebreakerGame: null })).toMatchObject({ seasonSlotId: 'season-slot-1', canEndTied: false, squaresEligible: true, tiebreakerMatchId: null });
-    expect(toRoundSlot({ seasonSlot: { ...row(), sportLeagueSeasonCompetitionId: 'season-competition-1' }, tiebreakerGame: { sportEventRoundMatchId: 'match-9' } }).tiebreakerMatchId).toBe('match-9');
+    expect(toRoundSlot({ seasonSlot: { ...row(), sportLeagueSeasonCompetitionId: 'season-competition-1' }, tiebreakerGame: null }, slotKindDefinitions)).toMatchObject({ seasonSlotId: 'season-slot-1', canEndTied: false, squaresEligible: true, tiebreakerMatchId: null });
+    expect(toRoundSlot({ seasonSlot: { ...row(), sportLeagueSeasonCompetitionId: 'season-competition-1' }, tiebreakerGame: { sportEventRoundMatchId: 'match-9' } }, slotKindDefinitions).tiebreakerMatchId).toBe('match-9');
   });
 });

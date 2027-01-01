@@ -25,6 +25,8 @@ export interface SquadMemberDetails {
 /** A squad with its active owners (#1165): what a team page and the team list show. */
 export interface SquadDetails extends Squad {
   members: SquadMemberDetails[];
+  /** How many active owners the team has: its `members`. */
+  memberCount: number;
   /** Whether an owner is an active commissioner of the league (`hasActiveCommissioner`, #4390). */
   hasCommissioner: boolean;
   /** Why the team takes no changes now, or null while it takes them (`squadChangeRefusal`, #4384). */
@@ -52,6 +54,7 @@ export async function squadDetailsOf(leagueId: string, squads: readonly SquadWit
     ...squad,
     hasCommissioner: hasActiveCommissioner(seats.map((seat) => membershipByUser.get(seat.userId))),
     changeRefusal: squadChangeRefusal(squad),
+    memberCount: seats.length,
     members: seats.map((membership) => {
       const user = usersById.get(membership.userId);
       // A seat keeps its account: an account any seat names is not deleted.

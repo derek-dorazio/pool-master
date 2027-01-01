@@ -1,4 +1,5 @@
 import { eventNameLabel, enumLabel, profileWords, tierLabel } from '@poolmaster/contract/display-strings';
+import { formatDollars } from '@poolmaster/contract';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
@@ -25,13 +26,12 @@ import {
 import { extractErrorMessage } from '@/lib/errors';
 import { getLogger } from '@/lib/logger';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
-import { describeBudgetPricing } from './budget-pricing-format';
 import { EventTiersDialog } from './event-tiers-dialog';
 import { formatSportEventStatus } from './sport-admin-utils';
 import { useDetailEditDialog } from './use-detail-edit-dialog';
 import { eventWriteKeys, fieldWriteKeys, useSportEventSlotTiersQuery } from './use-sport-event';
 import { editsEventName, settingsRequestBody, settingsSavable, settingsSaveCorrects, settingsSchema, valuesOf, type SettingsValues } from './event-settings-form';
-import { usePlatformPricingProfilesQuery, usePlatformTierProfilesQuery } from './use-profiles';
+import { usePlatformTierProfilesQuery } from './use-profiles';
 
 const logger = getLogger().child({ feature: 'root-admin-event-settings' });
 
@@ -54,7 +54,6 @@ export function EventSettingsDialog({
 }) {
   const preferences = useDisplayPreferences();
   const platformTierProfilesQuery = usePlatformTierProfilesQuery();
-  const platformPricingProfilesQuery = usePlatformPricingProfilesQuery();
   const [autoToggleOpen, setAutoToggleOpen] = useState(false);
   const [tiersOpen, setTiersOpen] = useState(false);
   // The tiers it edits are the tier-set slot's (#2044), released with the event; a later slot's are edited on the Field tab.
@@ -95,18 +94,8 @@ export function EventSettingsDialog({
   // poolmaster-allow-list-lookup: profiles are platform reference data, a handful of rows
   const platformTierProfile = platformTierProfilesQuery.data?.find((profile) => profile.id === sportLeague?.platformTierProfileId);
   const platformTierProfileName = platformTierProfile ? profileWords('tierProfile', platformTierProfile).name : '…';
-  // poolmaster-allow-list-lookup: profiles are platform reference data, a handful of rows
-  const platformPricingProfile = platformPricingProfilesQuery.data?.find((profile) => profile.id === sportLeague?.platformPricingProfileId);
-  const platformPricingProfileName = platformPricingProfile ? profileWords('pricingProfile', platformPricingProfile).name : '…';
   const tierOrder = overview === undefined ? '…' : overview.tierOrderBasis === null ? 'No active field' : enumLabel('FieldOrderBasis', overview.tierOrderBasis);
   const testId = 'root-admin-event-settings-dialog';
-
-  /** The profile the event was priced from, by its words (#2205). */
-  const pricedFromName = (profileId: string): string => {
-    // poolmaster-allow-list-lookup: profiles are platform reference data, a handful of rows
-    const profile = platformPricingProfilesQuery.data?.find((candidate) => candidate.id === profileId);
-    return profile ? profileWords('pricingProfile', profile).name : '…';
-  };
 
   const facts: Fact[] = [
     { id: 'league', label: 'Sport league', value: sportLeague?.name ?? '…', testId: `${testId}-league` },
@@ -129,12 +118,12 @@ export function EventSettingsDialog({
       value: tiersQuery.data === undefined ? '…' : tiersQuery.data.length === 0 ? 'None' : [...tiersQuery.data].sort((a, b) => a.tierNumber - b.tierNumber).map((tier) => tierLabel(tier.tierNumber)).join(' · '),
       testId: `${testId}-tiers`,
     },
-    { id: 'platformPricingProfile', label: 'Pricing profile', value: platformPricingProfileName, testId: `${testId}-pricing-profile` },
+    { id: 'pricingProfile', label: 'Pricing profile', value: sportLeague === undefined ? '…' : enumLabel('PricingProfile', sportLeague.pricingProfile), testId: `${testId}-pricing-profile` },
     {
-      id: 'pricedWith',
-      label: 'Priced with',
-      value: event.pricing === null ? 'Not priced yet' : `${pricedFromName(event.pricing.platformPricingProfileId)}: ${describeBudgetPricing(event.pricing)}`,
-      testId: `${testId}-priced-with`,
+      id: 'salaryCap',
+      label: 'Salary cap',
+      value: event.salaryCap === null ? 'Not priced yet' : formatDollars(event.salaryCap),
+      testId: `${testId}-salary-cap`,
     },
     {
       id: 'tierOrder',

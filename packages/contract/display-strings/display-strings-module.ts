@@ -66,6 +66,7 @@ export type SharedEnums = {
   PeriodKind: Enums.PeriodKind;
   SportLeagueNoun: Enums.SportLeagueNoun;
   GameSideStatus: Enums.GameSideStatus;
+  PricingProfile: Enums.PricingProfile;
   ContestType: Enums.ContestType;
   TiebreakerKind: Enums.TiebreakerKind;
   ScoringDefinition: Enums.ScoringDefinition;
@@ -220,6 +221,7 @@ export type SharedEnums = {
   TierProfileType: Enums.TierProfileType;
   ChampionshipTile: Enums.ChampionshipTile;
   PasswordResetLinkOutcome: Enums.PasswordResetLinkOutcome;
+  EmailTemplateScope: Enums.EmailTemplateScope;
 };
 
 /** The name of a shared enum: `'ContestStatus'`. */
@@ -255,7 +257,7 @@ export type ErrorContextDisplayStrings = {
  * (`sport.GOLF.participant_one`), and a role a sport leaves out reads the generic word; every sport
  * has its own `blurb` and `sceneLabel`. Proper
  * names (teams, players, tournaments, named slots) are model columns and never go in a module.
- * `tierProfile` and `pricingProfile` hold what commissioners and members read about a platform
+ * `tierProfile` holds what commissioners and members read about a platform
  * profile, keyed by the profile's code (`tierProfile.SEEDS_2_5_REST.name`, #2194): a profile is
  * a model row, so its codes are data, and a reference-data test holds every seeded code to an
  * entry here. A code with no entry (a profile a root admin added on screen) reads the row's name.
@@ -268,7 +270,6 @@ export type DisplayStringsModule = {
   readonly word: { readonly [key: string]: DisplayEntry } & { readonly [K in SportWordEntryKey<GenericSportWordRole>]: DisplayEntry };
   readonly sport: { readonly [S in Sport]: { readonly [K in SportWordEntryKey]?: DisplayEntry } & { readonly [K in OwnSportWordRole]: DisplayEntry } };
   readonly tierProfile: ProfileDisplayStrings;
-  readonly pricingProfile: ProfileDisplayStrings;
   /** A scoring profile (#2027) also carries its (?) text: how the composite is worked out. */
   readonly scoringProfile: ProfileDisplayStrings;
   /** A rating profile (#2028). */
@@ -306,4 +307,4 @@ export type ProfileDisplayStrings = { readonly [code: string]: ProfileDisplayEnt
 export type ProfileDisplayEntry = { readonly name: string; readonly description: string; readonly help?: string };
 
 /** The module sections keyed by a platform profile's code. */
-export type ProfileDisplaySection = 'tierProfile' | 'pricingProfile' | 'scoringProfile' | 'ratingProfile' | 'pointsProfile' | 'championshipProfile';
+export type ProfileDisplaySection = 'tierProfile' | 'scoringProfile' | 'ratingProfile' | 'pointsProfile' | 'championshipProfile';

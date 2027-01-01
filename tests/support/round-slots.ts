@@ -5,6 +5,7 @@
  */
 import { createHash } from 'node:crypto';
 import { CompetitionFieldSource, LeaguePhase, MatchFormat, SeriesFormat, SlotKind, SlotPairing, chooseSlotTiebreakerGame, type SportEventRoundMatchResults, type SportEventRoundSlot } from '@poolmaster/shared/domain';
+import { ofKind } from './slot-kind-definitions';
 
 /** A Season slot id for a name, the same each run: a UUID, as the wire's slot id is. */
 function slotIdOf(name: string): string {
@@ -19,7 +20,7 @@ export function roundSlot(slotKind: SlotKind, overrides: Partial<SportEventRound
     // Each Season slot plays a definition of its own, unless the test names one.
     slotDefinitionId: slotIdOf(`definition-${seasonSlotId}`),
     name: null,
-    slotKind,
+    ...ofKind(slotKind),
     weekNumber: null,
     seriesGames: 1,
     seriesFormat: SeriesFormat.SINGLE_GAME,

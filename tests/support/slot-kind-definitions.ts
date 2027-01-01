@@ -11,3 +11,8 @@ export { slotKindDefinitions };
 export function kindDefinitionOf(kind: SlotKind): SlotKindDefinition {
   return slotKindDefinitions.definitionOf(kind);
 }
+
+/** A slot's kind with its definition, as the adapters attach it (#4515): what a slot built by hand states of its kind. */
+export function ofKind<Kind extends SlotKind>(slotKind: Kind): { slotKind: Kind; kindDefinition: SlotKindDefinition } {
+  return { slotKind, kindDefinition: kindDefinitionOf(slotKind) };
+}

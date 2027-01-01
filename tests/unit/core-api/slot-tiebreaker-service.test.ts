@@ -10,6 +10,7 @@ import { fakeLogger } from '../../support/fake-logger';
 import { expectDefined } from '../../support/expect-defined';
 import { testEventResults } from '../../support/event-results';
 import { OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
+import { kindDefinitionOf } from '../../support/slot-kind-definitions';
 
 // An event slot's tiebreaker game (#2048) over an in-memory slot store: the rule's runs, a root
 // admin's choice and its refusals, and the view the Slots tab reads. Real Postgres is in
@@ -35,7 +36,7 @@ function slot(overrides: Partial<SlotTiebreakerState> = {}): SlotTiebreakerState
     sportEventSlotId: 'event-slot-1',
     seasonSlotId: 'season-slot-1',
     sportLeagueId: 'league-1',
-    slotKind: SlotKind.WEEK,
+    kindDefinition: kindDefinitionOf(SlotKind.WEEK),
     pollStatus: SlotPollStatus.NOT_POLLED,
     tiebreakerGameId: null,
     chosen: null,
@@ -58,7 +59,7 @@ function setup(slots: SlotTiebreakerState[], changedSinceRead: readonly string[]
   const saved: { writes: readonly SavedWrite[]; jobs: readonly BackgroundJobRequest[] }[] = [];
   const reads: Array<{ sportEventSlotId: string; read: unknown }> = [];
   const statedSlot = (sportEventSlotId: string) => expectDefined(slots.find((slot) => slot.sportEventSlotId === sportEventSlotId), 'slot');
-  const lockFactsOf = ({ locksAt, slotKind, sportLeagueId }: SlotTiebreakerState) => ({ locksAt, slotKind, sportLeagueId });
+  const lockFactsOf = ({ locksAt, kindDefinition, sportLeagueId }: SlotTiebreakerState) => ({ locksAt, kindDefinition, sportLeagueId });
   /** The slots each run asked the polls of: only those the rule chooses a game for. */
   const pollsAsked: string[][] = [];
   /** The slots each run asked the lock of: only those whose own game does not settle it. */

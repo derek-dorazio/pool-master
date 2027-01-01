@@ -5,15 +5,6 @@
 import type { CrownedCup, OpenCupContest } from '@poolmaster/shared/db';
 import type { ContestType, Cup, CupContestCount, CupStatus, CupTrophy, EventNameFields, PodiumStanding, Squad, SquadContestFinish } from '@poolmaster/shared/domain';
 
-export class CupNotFoundError extends Error {
-  readonly code = 'CUP_NOT_FOUND';
-
-  constructor(message: string) {
-    super(message);
-    this.name = 'CupNotFoundError';
-  }
-}
-
 /** What names, links and states a cup, open or crowned: a crowned one's name is the one its crowning copied. */
 export interface CupIdentityView extends CrownedCup {
   status: CupStatus;

@@ -12,6 +12,7 @@ import type { FastifyBaseLogger } from 'fastify';
 import type { ChampionshipProfileRepository, ContestFinishRepository, FinalContestReader, LeagueRepository, PointsProfileRepository, SquadRepository } from '@poolmaster/shared/db';
 import {
   type ChampionshipProfile,
+  CodedError,
   type Contest,
   ContestStatus,
   ContestType,
@@ -23,7 +24,7 @@ import {
   squadContestFinishes,
 } from '@poolmaster/shared/domain';
 import type { CupContests } from '../cups/cup-contests';
-import { ChampionshipLeagueNotFoundError, type ChampionshipYearSummaryView, type ChampionshipYearView, type SquadChampionshipYearPlaceView, type SquadChampionshipYearView, squadPlaceInYear } from './championship-views';
+import { type ChampionshipYearSummaryView, type ChampionshipYearView, type SquadChampionshipYearPlaceView, type SquadChampionshipYearView, squadPlaceInYear } from './championship-views';
 import type { ClosedChampionshipReader, ClosedSquadYears, ClosedYearSummaries } from './closed-championship-reader';
 import { type OpenChampionshipReader, openYearLeaders, type OpenYears, openYearsStandings, playedYearsOf } from './open-championship-reader';
 
@@ -166,7 +167,7 @@ export class ChampionshipService {
     const league = await this.deps.leagues.findById(leagueId);
     if (league === null) {
       this.deps.logger?.warn({ action: 'championship.year.leagueNotFound', data: { leagueId, year } }, 'Championship asked for a league that does not exist');
-      throw new ChampionshipLeagueNotFoundError(`League ${leagueId} was not found.`);
+      throw new CodedError('LEAGUE_NOT_FOUND', `League ${leagueId} was not found.`);
     }
     return league;
   }
