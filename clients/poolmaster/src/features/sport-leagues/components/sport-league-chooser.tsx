@@ -166,7 +166,8 @@ export function SportLeagueChooser({ children, lead, testId, ...list }: SportLea
   return (
     <div className="md:grid md:grid-cols-[200px_minmax(0,1fr)] md:items-start md:gap-6">
       <ComputerColumn {...list} testId={`${testId}-column`} />
-      <div className="min-w-0 space-y-6">
+      {/* A gap, not margins, so the picker a computer hides leaves no space over the content. */}
+      <div className="flex min-w-0 flex-col gap-6">
         {lead}
         <PhonePicker {...list} testId={`${testId}-picker`} />
         {children}

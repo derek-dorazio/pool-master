@@ -7,7 +7,7 @@ import { ExpandableTile } from "./expandable-tile";
 
 const ICONS = { itemPx: 24, items: [{ key: "golf", node: <i>golf icon</i> }], label: "Played on Golf" };
 
-function Harness({ action = "none", hasIcons = false }: { action?: "link" | "none" | "opens"; hasIcons?: boolean }) {
+function Harness({ action = "none", hasChoice = true, hasIcons = false }: { action?: "link" | "none" | "opens"; hasChoice?: boolean; hasIcons?: boolean }) {
   const [isOpen, setIsOpen] = useState(false);
   const spokenName = "Choose a league to create a Squares contest";
   return (
@@ -18,7 +18,7 @@ function Harness({ action = "none", hasIcons = false }: { action?: "link" | "non
         opens: actionOf.create({ label: "+ Create", spokenName, opens: () => setIsOpen(true), isOpen }),
       }[action]}
       anchor="squares"
-      choice={<><a href="/big-dawgs">Big Dawgs</a><a href="/sunday-crew">Sunday Crew</a></>}
+      choice={hasChoice ? <><a href="/big-dawgs">Big Dawgs</a><a href="/sunday-crew">Sunday Crew</a></> : undefined}
       face={{ picture: <i>a grid</i>, title: "Squares", line: "Claim boxes on one game.", icons: hasIcons ? ICONS : undefined }}
       isOpen={isOpen}
       onToggle={() => setIsOpen((open) => !open)}
@@ -96,6 +96,24 @@ describe("ExpandableTile", () => {
 
     expect(screen.getByTestId("format-toggle")).toHaveFocus();
   });
+
+  it("puts the keyboard on its own face when an action opened it and it has no choice to go to", () => {
+    showAt("/", <Harness action="opens" hasChoice={false} />);
+
+    fireEvent.click(screen.getByRole("button", { name: "Choose a league to create a Squares contest" }));
+
+    expect(screen.getByTestId("format-toggle")).toHaveFocus();
+  });
+
+  it("leaves the keyboard on the face when the face opens it after an action that did not", () => {
+    showAt("/", <Harness action="link" />);
+
+    fireEvent.click(screen.getByRole("link", { name: "+ Create" }));
+    screen.getByTestId("format-toggle").focus();
+    fireEvent.click(screen.getByTestId("format-toggle"));
+
+    expect(screen.getByTestId("format-toggle")).toHaveFocus();
+  });
 });
 
 describe("ExpandableTile and the address", () => {
@@ -118,6 +136,14 @@ describe("ExpandableTile and the address", () => {
 
     expect(scroll).not.toHaveBeenCalled();
     expect(screen.getByTestId("format-toggle")).not.toHaveFocus();
+  });
+
+  it("takes the keyboard without a scroll of its own, so the page moves once", () => {
+    const focus = vi.spyOn(HTMLElement.prototype, "focus");
+
+    showAt("/how-to-play#squares");
+
+    expect(focus).toHaveBeenCalledExactlyOnceWith({ preventScroll: true });
   });
 
   it("jumps rather than glides for someone who asked for less motion", () => {
