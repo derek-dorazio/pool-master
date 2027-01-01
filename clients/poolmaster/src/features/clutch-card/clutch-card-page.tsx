@@ -22,8 +22,9 @@ import { ClutchCardWhySection } from './clutch-card-why-section';
 export function ClutchCardPage() {
   const logger = useMemo(() => getLogger().child({ feature: 'clutch-card-page' }), []);
   const pagesQuery = useUpcomingEventPagesQuery(null, ContestType.CLUTCH_CARD);
-  const entries = calendarEntries(pagesQuery.data ?? []);
-  const cardTypes = clutchCardTypes(pagesQuery.data ?? []);
+  const pages = pagesQuery.data?.eventPages ?? [];
+  const entries = calendarEntries(pages);
+  const cardTypes = clutchCardTypes(pages);
   const hero = useRef<HTMLDivElement>(null);
   // The calendar is soonest first, so its first entry is the next card to start.
   const next = entries.at(0);

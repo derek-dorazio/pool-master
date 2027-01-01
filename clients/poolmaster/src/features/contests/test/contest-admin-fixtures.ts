@@ -20,6 +20,7 @@ import type {
   SelectionStateResponse,
   SportEventDto,
 } from '@/lib/api';
+import type { CheckTimes } from '@/lib/timed-read';
 
 /** The set each contest type picks from, as the API's opening rows say it (#2054). */
 export const FIXTURE_TIER_SET_KIND: Record<ContestType, TierSetKind | null> = {
@@ -427,7 +428,7 @@ export async function offeringsServedFrom(
     /** The offerings read's options, `{ query: { sportEventId } }`: the one event served. */
     asked: unknown;
   },
-): Promise<{ data: { offerings: ContestOfferingDto[]; event: ContestOfferingEventDto } }> {
+): Promise<{ data: { offerings: ContestOfferingDto[]; event: ContestOfferingEventDto } & CheckTimes }> {
   const sportEventId = (asked as { query: { sportEventId: string } }).query.sportEventId;
   const event = await servedEvent({ eventSource, sports, sportEventId });
   const offerings: ContestOfferingDto[] = [];
@@ -441,8 +442,11 @@ export async function offeringsServedFrom(
       offerings.push(offeringFixture(event, template, opening.opening));
     }
   }
-  return { data: { offerings, event: offeringEventFixture(sportEventId, event) } };
+  return { data: { ...OFFERINGS_ANSWERED, offerings, event: offeringEventFixture(sportEventId, event) } };
 }
+
+/** When an offerings answer was made, before any event the fixtures serve, with nothing ahead to ask again for. */
+export const OFFERINGS_ANSWERED: CheckTimes = { answeredAt: '2026-04-01T12:00:00.000Z', checkAgainAt: null };
 
 /**
  * The event as the offerings read names it (#3960): the served event's name, sport, start and year,

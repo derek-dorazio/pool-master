@@ -1,6 +1,6 @@
 import { coverageOfEvents } from '@/features/contests/test/covered-slots';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { PlanFeature, Sport, LeagueStatus } from '@poolmaster/contract';
@@ -161,6 +161,7 @@ function liveLeaderboard(contestId: string, entries: ReturnType<typeof standing>
 
 function primeMocks({
   contests = [] as ReturnType<typeof contest>[],
+  checkAgainAt = null,
   entriesByContest = {},
   cups = [] as CupDto[],
   eventStarts = {},
@@ -173,6 +174,7 @@ function primeMocks({
   finals = [],
   setupGuide = { isShown: false, steps: [] },
 }: {
+  checkAgainAt?: string | null;
   /** The league's setup guide as the API answers it to a commissioner (#2705). */
   setupGuide?: LeagueSetupGuideDto;
   description?: string | null;
@@ -201,6 +203,8 @@ function primeMocks({
   )));
   // The contest list carries each contest's first start, its event's, and its lock (#3079): the start unless given.
   listCurrentContestsMock.mockResolvedValue(apiSuccess({
+    answeredAt: NOW.toISOString(),
+    checkAgainAt,
     contests: contests.map((listed) => {
       const sportEvents = listed.sportEvents.map((sportEvent) => ({
         ...sportEvent,
@@ -313,6 +317,23 @@ describe('League Home', () => {
 
     const hero = within(await screen.findByTestId('league-home-hero-sooner'));
     expect(hero.getByRole('timer')).toHaveAccessibleName('Entries close in 2 days 2 hours 6 minutes');
+  });
+
+  it('reads the contests again when the API says to, so a hero whose entries closed shows as the API now has it, and keeps the page if that read fails', async () => {
+    vi.useFakeTimers({ now: NOW, shouldAdvanceTime: true });
+    primeMocks({ contests: [contest('sooner', 'RBC Heritage Tiers', 'OPEN')], checkAgainAt: new Date(NOW.getTime() + 60_000).toISOString() });
+    renderLeagueHome();
+    expect(await screen.findByText('Open for entries · Tiered')).toBeInTheDocument();
+
+    primeMocks({ contests: [contest('sooner', 'RBC Heritage Tiers', 'ACTIVE')], checkAgainAt: new Date(NOW.getTime() + 60_000).toISOString() });
+    await act(() => vi.advanceTimersByTimeAsync(61_000));
+    expect(await screen.findByTestId('league-home-hero-sooner-leaderboard')).toBeInTheDocument();
+
+    listCurrentContestsMock.mockClear();
+    listCurrentContestsMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', message: 'Boom' } } });
+    await act(() => vi.advanceTimersByTimeAsync(90_000));
+    expect(listCurrentContestsMock).toHaveBeenCalled();
+    expect(screen.getByTestId('league-home-hero-sooner-leaderboard')).toBeInTheDocument();
   });
 
   it('offers Edit picks and Add entry on an open hero once the team is in with entries left, saying which entry is in', async () => {

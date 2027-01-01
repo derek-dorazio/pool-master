@@ -6,6 +6,7 @@ import { displayString, enumLabel } from '@poolmaster/contract/display-strings';
 import { listContestEventsOptions, type CreateContestMenuLeagueDto, type CreateContestMenuResponse } from '@/lib/api';
 import { readWhenKnown } from '@/lib/api-reads';
 import { getLogger } from '@/lib/logger';
+import { asOfRead, timedRead } from '@/lib/timed-read';
 import { SportLeaguePicker } from '@/features/contest-types/sport-league-picker';
 import { useSportLeagueChoice, type FilterableSport, type SportLeagueMark } from '@/features/contest-types/sport-league-choice';
 import { SportLeagueColumn } from '@/features/contest-types/sport-league-column';
@@ -88,10 +89,7 @@ export function CreateContestListPage() {
   const shownChoice = { sport: shownSport, league: shownLeague };
 
   // An older link naming an event goes straight to its Set up, so it reads no list.
-  const eventsQuery = useQuery({
-    ...readWhenKnown(listContestEventsOptions, league && shownLeague && linkedEventId === null ? { path: { id: league.id, sportLeagueId: shownLeague.sportLeagueId } } : null),
-    retry: false,
-  });
+  const eventsQuery = useQuery(timedRead(readWhenKnown(listContestEventsOptions, league && shownLeague && linkedEventId === null ? { path: { id: league.id, sportLeagueId: shownLeague.sportLeagueId } } : null)));
 
   useEffect(() => {
     if (eventsQuery.isError) {
@@ -164,7 +162,7 @@ export function CreateContestListPage() {
                         <Heading level={3} variant="eyebrow">{enumLabel('ContestEventGroup', group.group)}</Heading>
                         <div className="grid gap-2">
                           {group.events.map((event) => (
-                            <ContestEventTile event={event} isComingSoon={group.group === ContestEventGroup.COMING_SOON} key={event.sportEventId} leagueCode={league.leagueCode} templateId={templateId} />
+                            <ContestEventTile asOf={asOfRead(eventsQuery)} event={event} isComingSoon={group.group === ContestEventGroup.COMING_SOON} key={event.sportEventId} leagueCode={league.leagueCode} templateId={templateId} />
                           ))}
                         </div>
                       </div>

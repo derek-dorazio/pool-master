@@ -10,6 +10,7 @@ import {
   type MyContestEntrySummaryDto,
 } from '@/lib/api';
 import { readsOf } from '@/lib/api-reads';
+import { timedRead } from '@/lib/timed-read';
 import { contestReads } from './use-contest-query';
 import type { MyEntriesState } from './my-contest-entry';
 
@@ -84,14 +85,14 @@ export type MyContestEntries = {
 /**
  * The viewer's team's entries across the league's open and live contests, each with the slot
  * waiting for its picks, in one read however many there are (#1197, #3317). The server answers
- * for the viewer's own team, never another's.
+ * for the viewer's own team, never another's. Read again when the API says to, as a slot locks or
+ * starts.
  */
 export function myContestEntriesQueryOptions(leagueId: string) {
   return queryOptions({
-    ...listMyContestEntriesOptions({ path: { id: leagueId } }),
+    ...timedRead(listMyContestEntriesOptions({ path: { id: leagueId } })),
     select: (answer) => answer.entries,
     enabled: Boolean(leagueId),
-    retry: false,
   });
 }
 

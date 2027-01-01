@@ -50,7 +50,7 @@ bindApiMocks({
 });
 
 function renderManageContestsPage() {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, retryDelay: 0 } } });
 
   return render(
     <QueryClientProvider client={queryClient}>

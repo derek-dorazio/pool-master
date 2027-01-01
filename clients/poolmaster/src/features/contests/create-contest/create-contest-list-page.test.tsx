@@ -116,7 +116,7 @@ function Destination() {
 const leaguePicker = () => screen.getByTestId('create-contest-league-picker');
 
 function renderListPage(path = '/league/BIGDAWGS/admin/contests/new') {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, retryDelay: 0 } } });
   return render(
     <QueryClientProvider client={queryClient}>
       <MemoryRouter initialEntries={[path]}>
@@ -146,7 +146,7 @@ describe('Commissioner tools › Contests › Create contest › the event list'
     const ready = await screen.findByTestId('create-contest-group-READY');
     const comingSoon = screen.getByTestId('create-contest-group-COMING_SOON');
     expect(ready).toHaveTextContent(enumLabel('ContestEventGroup', 'READY'));
-    expect(within(ready).getByTestId(`create-contest-event-${MASTERS}`)).toHaveTextContent('Masters Tournament');
+    expect(within(ready).getByTestId(`create-contest-event-${MASTERS}`)).toHaveTextContent(/Masters Tournament.*4\/9\/2099 · In \d+ weeks/);
     expect(within(comingSoon).getByTestId(`create-contest-event-${HERITAGE}`)).toHaveTextContent('RBC Heritage');
     expect(ready.compareDocumentPosition(comingSoon) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(leaguesRead()).toEqual([PGA]);
@@ -310,7 +310,7 @@ describe('Commissioner tools › Contests › Create contest › the event list'
   });
 
   it('marks a contest type the league already runs on the event and links it to that contest, or to the Contests list when it runs more than one', async () => {
-    listContestEventsMock.mockResolvedValue({ data: { groups: [{ group: 'READY', events: [eventFixture({ contestTypes: [
+    listContestEventsMock.mockResolvedValue({ data: { ...NOTHING_AHEAD, groups: [{ group: 'READY', events: [eventFixture({ contestTypes: [
       { contestType: ContestType.TIERED, runningContestIds: ['contest-1'] },
       { contestType: ContestType.BUDGET_PICK, runningContestIds: ['contest-2', 'contest-3'] },
       { contestType: ContestType.RANDOM_DRAW, runningContestIds: [] },

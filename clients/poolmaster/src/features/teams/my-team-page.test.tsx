@@ -86,7 +86,7 @@ bindApiMocks({
 });
 
 function renderTeamRoutes(path = '/league/BIGDAWGS/team') {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, retryDelay: 0 } } });
   const view = render(
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
@@ -425,11 +425,12 @@ describe('My team › Your entries', () => {
   it('reads the team\'s entries again, not the contests that did load, on Try again after the entries fail', async () => {
     primeTeam();
     listCurrentContestsMock.mockResolvedValue(apiSuccess({ contests: [open] }));
-    listMyContestEntriesMock.mockResolvedValueOnce({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'Down' } }, status: 500 });
-    listMyContestEntriesMock.mockResolvedValue(apiSuccess(myContestEntriesData([buildContestEntry({ id: 'entry-open', contestId: 'contest-open', name: 'Sharks 1' })])));
+    listMyContestEntriesMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'Down' } }, status: 500 });
 
     renderTeamRoutes();
-    fireEvent.click(within(await screen.findByTestId('my-team-your-entries-error')).getByRole('button'));
+    const failed = await screen.findByTestId('my-team-your-entries-error');
+    listMyContestEntriesMock.mockResolvedValue(apiSuccess(myContestEntriesData([buildContestEntry({ id: 'entry-open', contestId: 'contest-open', name: 'Sharks 1' })])));
+    fireEvent.click(within(failed).getByRole('button'));
 
     expect(await screen.findByTestId('my-team-entry-entry-open')).toBeInTheDocument();
     expect(listCurrentContestsMock).toHaveBeenCalledTimes(1);

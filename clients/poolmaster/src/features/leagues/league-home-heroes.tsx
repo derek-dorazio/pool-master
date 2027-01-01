@@ -2,6 +2,7 @@ import { displayString } from '@poolmaster/contract/display-strings';
 import { contestBoardOf } from '@/features/contests/contest-board';
 import { ContestStatus, formatContestTypeName } from '@poolmaster/contract';
 import type { ContestSummaryDto } from '@/lib/api';
+import type { AsOf } from '@/lib/timed-read';
 import { describeContestNextStep, describeOpenSlotPicks } from '@/features/contests/my-contest-entry';
 import { firstEntryAction } from '@/features/contests/start-entry-action';
 import { StartEntryButton } from '@/features/contests/start-entry-button';
@@ -13,12 +14,12 @@ import {
   useSurvivorLeaderboardQuery,
 } from '@/features/contests/use-contest-leaderboard';
 import {
-  Countdown,
   HeroTile,
   LinkButton,
   QueryState,
   Text,
   Tile,
+  TimeUntil,
   formatDateTimeDisplay,
   formatNumber,
   useDisplayPreferences,
@@ -37,14 +38,16 @@ import { buildLeagueContestPath } from './league-routing';
  * opens the contest page.
  */
 export function ContestHeroes({
+  asOf,
   contests,
   focusContestId,
   hasTeam,
   leagueCode,
   myEntries,
   mySquadId,
-  now,
 }: {
+  /** When the contests were answered, which a countdown counts from. */
+  asOf: AsOf | null;
   /** The heroes, in order, one to three. */
   contests: readonly ContestSummaryDto[];
   focusContestId: string | null;
@@ -52,7 +55,6 @@ export function ContestHeroes({
   leagueCode: string;
   myEntries: MyContestEntries;
   mySquadId: string | null;
-  now: Date;
 }) {
   return (
     <div className={`grid items-stretch gap-4 ${HERO_COLUMNS[contests.length] ?? HERO_COLUMNS[3]}`} data-testid="league-home-heroes">
@@ -73,7 +75,7 @@ export function ContestHeroes({
           key={contest.id}
           leagueCode={leagueCode}
           myEntries={myEntries}
-          now={now}
+          asOf={asOf}
         />
       ))}
     </div>
@@ -205,19 +207,19 @@ function HeroStandingRow({ row, testId }: { row: StandingRow; testId: string }) 
  * View contest, and a muted note: how many have entered, or which of the viewer's entries is in.
  */
 function OpenHero({
+  asOf,
   contest,
   hasTeam,
   isHighlighted,
   leagueCode,
   myEntries,
-  now,
 }: {
+  asOf: AsOf | null;
   contest: ContestSummaryDto;
   hasTeam: boolean;
   isHighlighted: boolean;
   leagueCode: string;
   myEntries: MyContestEntries;
-  now: Date;
 }) {
   const displayPreferences = useDisplayPreferences();
   const testId = `league-home-hero-${contest.id}`;
@@ -271,7 +273,7 @@ function OpenHero({
           <Text data-testid={`${testId}-closes`} tone="onInverseMuted">
             {displayString('page.leagues.homeHeroesEntriesClose', { when: formatDateTimeDisplay(closesAt, displayPreferences) })}
           </Text>
-          <Countdown label={displayString('page.leagues.homeHeroesEntriesCloseIn')} now={now} testId={`${testId}-countdown`} tone="inverseAccent" until={closesAt} />
+          <TimeUntil asOf={asOf} form="boxes" label={displayString('page.leagues.homeHeroesEntriesCloseIn')} testId={`${testId}-countdown`} tone="inverseAccent" until={closesAt} />
         </>
       ) : (
         <Text data-testid={`${testId}-closes`} tone="onInverseMuted">{displayString('word.opensOnceGameTimeSet')}</Text>

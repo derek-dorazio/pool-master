@@ -10,9 +10,9 @@ import {
   ErrorState,
   PageHeader,
   LoadingState,
-  useMinuteClock,
 } from '@/features/shared/ui';
 import { getLogger } from '@/lib/logger';
+import { asOfRead } from '@/lib/timed-read';
 import { useLeagueContextGuard } from './league-context-guard';
 import { splitHomeContests } from './league-home';
 import { useRecentlyFinalContests } from './use-recently-final-contests';
@@ -35,7 +35,6 @@ import { useLeagueSetupGuideQuery } from './use-league-setup-guide';
 export function LeagueHomePage() {
   const { leagueCode = '' } = useParams<{ leagueCode: string }>();
   const logger = useMemo(() => getLogger().child({ feature: 'league-home-page' }), []);
-  const now = useMinuteClock();
   const [searchParams] = useSearchParams();
 
   const { query: leagueQuery, league, viewer } = useLeagueContext(leagueCode);
@@ -64,7 +63,7 @@ export function LeagueHomePage() {
   }
 
   const showDrafts = viewer.managesLeague;
-  const { heroes, more } = splitHomeContests(contestsQuery.data ?? [], { showDrafts });
+  const { heroes, more } = splitHomeContests(contestsQuery.data?.contests ?? [], { showDrafts });
   const focusContestId = searchParams.get('focus');
   const hasTeam = viewer.mySquadId !== null;
 
@@ -86,20 +85,20 @@ export function LeagueHomePage() {
 
       {contestsQuery.isLoading ? (
         <LoadingState rows={3} body={displayString('page.leagues.homeLoadingContests')} />
-      ) : contestsQuery.isError ? (
+      ) : contestsQuery.isLoadingError ? (
         <ErrorState body={displayString('page.leagues.homeWeCouldnT')} onRetry={() => void contestsQuery.refetch()} />
       ) : (
         <div className="space-y-5">
           {setupGuideShown ? <LeagueSetupGuideCard leagueCode={leagueCode} leagueId={leagueId} /> : null}
           {heroes.length ? (
             <ContestHeroes
+              asOf={asOfRead(contestsQuery)}
               contests={heroes}
               focusContestId={focusContestId}
               hasTeam={hasTeam}
               leagueCode={leagueCode}
               myEntries={myEntries}
               mySquadId={viewer.mySquadId}
-              now={now}
             />
           ) : null}
           {/* The guide replaces the empty contests line while it shows; with contests, both show. */}

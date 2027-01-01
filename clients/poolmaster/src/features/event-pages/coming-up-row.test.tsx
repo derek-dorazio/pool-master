@@ -4,12 +4,14 @@ import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { bindApiMocks } from '@/test/msw-api';
 import { ComingUpRow } from './coming-up-row';
-import { formatStartsIn } from './event-page-copy';
 import { championshipWeekendFixture } from './event-page-test-fixtures';
 
 const { listEventPagesMock } = vi.hoisted(() => ({ listEventPagesMock: vi.fn() }));
 
 bindApiMocks({ listEventPages: listEventPagesMock });
+
+/** When the list was answered, and no more to ask. */
+const ANSWERED = { answeredAt: '2027-01-01T12:00:00.000Z', checkAgainAt: null };
 
 function renderRow(sport?: 'FOOTBALL') {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -34,7 +36,7 @@ describe('Coming up row', () => {
       path: '/play/football/nfl/super-bowl',
       offers: [{ ...championshipWeekendFixture().offers[0], nextSlot: { seasonSlotId: 'season-slot-sb', sportEventId: 'sb', name: 'Super Bowl', weekName: null, championshipYear: 2027, startDate: '2027-02-07T23:30:00.000Z', endDate: null, hasStarted: false } }],
     });
-    listEventPagesMock.mockResolvedValue({ data: { eventPages: [championshipWeekendFixture(), superBowl] } });
+    listEventPagesMock.mockResolvedValue({ data: { ...ANSWERED, eventPages: [championshipWeekendFixture(), superBowl] } });
     renderRow('FOOTBALL');
 
     const row = await screen.findByTestId('coming-up');
@@ -47,7 +49,7 @@ describe('Coming up row', () => {
 
   it('shows every sport\'s next three pages, asking for the upcoming pages of every sport', async () => {
     const pages = ['one', 'two', 'three', 'four'].map((slug) => championshipWeekendFixture({ id: `page-${slug}`, urlSegment: slug, path: `/play/football/nfl/${slug}` }));
-    listEventPagesMock.mockResolvedValue({ data: { eventPages: pages } });
+    listEventPagesMock.mockResolvedValue({ data: { ...ANSWERED, eventPages: pages } });
     renderRow();
 
     const row = await screen.findByTestId('coming-up');
@@ -60,31 +62,27 @@ describe('Coming up row', () => {
   });
 
   it('leaves out a page between seasons, and shows nothing when no page has a slot coming', async () => {
-    listEventPagesMock.mockResolvedValue({ data: { eventPages: [championshipWeekendFixture({ offers: [] })] } });
+    listEventPagesMock.mockResolvedValue({ data: { ...ANSWERED, eventPages: [championshipWeekendFixture({ offers: [] })] } });
     renderRow();
 
     await vi.waitFor(() => expect(listEventPagesMock).toHaveBeenCalled());
     expect(screen.queryByTestId('coming-up')).not.toBeInTheDocument();
   });
-});
 
-describe('formatStartsIn', () => {
-  const NOW = new Date('2027-01-01T12:00:00.000Z');
+  const pageStarting = (nextSlot: { startDate: string | null; hasStarted: boolean }) => {
+    const [offer] = championshipWeekendFixture().offers;
+    return championshipWeekendFixture({ offers: [{ ...offer, nextSlot: { ...offer.nextSlot, ...nextSlot } }] });
+  };
 
-  const coming = (startDate: string | null) => ({ startDate, hasStarted: false });
+  it.each([
+    ['its date and how far off it is', { startDate: '2027-01-06T18:00:00.000Z', hasStarted: false }, '1/6/2027 · In 5 days'],
+    ['under way once the API says the slot has started, whatever its date', { startDate: '2027-01-22T18:00:00.000Z', hasStarted: true }, 'Under way'],
+    ['its date alone once that has come and the API does not say it has started', { startDate: '2026-12-31T18:00:00.000Z', hasStarted: false }, '12/31/2026'],
+    ['that the date is to be set while the slot has none', { startDate: null, hasStarted: false }, 'Date to be set'],
+  ])('says %s', async (_what, nextSlot, words) => {
+    listEventPagesMock.mockResolvedValue({ data: { ...ANSWERED, eventPages: [pageStarting(nextSlot)] } });
+    renderRow();
 
-  it('says how far off the next slot starts: tomorrow, in days under two weeks, else in weeks', () => {
-    expect(formatStartsIn(coming('2027-01-02T12:00:00.000Z'), NOW)).toBe('Tomorrow');
-    expect(formatStartsIn(coming('2027-01-06T12:00:00.000Z'), NOW)).toBe('In 5 days');
-    expect(formatStartsIn(coming('2027-01-22T12:00:00.000Z'), NOW)).toBe('In 3 weeks');
-  });
-
-  it('says under way only when the API says the slot has started, never from its date alone', () => {
-    expect(formatStartsIn({ startDate: '2027-01-22T12:00:00.000Z', hasStarted: true }, NOW)).toBe('Under way');
-    expect(formatStartsIn(coming('2026-12-31T12:00:00.000Z'), NOW)).toBe('Soon');
-  });
-
-  it('says the date is to be set while the slot has no date, never falling back to its event\'s start', () => {
-    expect(formatStartsIn(coming(null), NOW)).toBe('Date to be set');
+    expect(await screen.findByRole('link')).toHaveAccessibleName(new RegExp(`^${words} Championship Weekend`));
   });
 });

@@ -14,7 +14,8 @@ import { CreateContestPage } from './create-contest-page';
 import { eventRoundsResponse, roundSlot, TOURNAMENT_ROUND_SLOTS } from '../test/round-slots';
 import { homeAwayMatchFixture, type HomeAwayMatchFixture } from '../test/match-fixtures';
 import type { SportEventRoundSlotDto } from '@/lib/api';
-import { WEEK_SLOT_ID, eventServedFrom, offeringEventFixture, offeringFixture, offeringsServedFrom, openingsUnderWay, sportSlotId, templateSlotFixture } from '../test/contest-admin-fixtures';
+import { WEEK_SLOT_ID, eventServedFrom, offeringEventFixture,
+  OFFERINGS_ANSWERED, offeringFixture, offeringsServedFrom, openingsUnderWay, sportSlotId, templateSlotFixture } from '../test/contest-admin-fixtures';
 
 /** Every sport the API offers, as the sport league list's `sports` answers them. */
 const EVERY_SPORT = Object.values(Sport);
@@ -655,6 +656,7 @@ describe('Commissioner tools › Contests › Create contest', () => {
     listContestConfigTemplatesMock.mockReturnValue(new Promise((resolve) => { releaseTemplates = resolve; }));
     const [event] = (singleEvent() as { data: { events: Array<{ id: string; name: string; weekName: null; startDate: string }> } }).data.events;
     listContestOfferingsMock.mockResolvedValue({ data: {
+      ...OFFERINGS_ANSWERED,
       offerings: [offeringFixture(event, { id: '44444444-4444-4444-8444-444444444444', contestType: 'TIERED', sportLeagueId: 'GOLF-league' })],
       event: offeringEventFixture(event.id, undefined, { name: event.name }),
     } });
@@ -1072,6 +1074,7 @@ describe('Commissioner tools › Contests › Create contest', () => {
     getEventMock.mockResolvedValue({ error: { error: { code: 'SPORT_EVENT_NOT_FOUND', kind: 'NOT_FOUND', message: 'Event not found.' } }, status: 404 });
     const draft = { id: 'draft-1', name: 'The Open Championship', weekName: null, startDate: '2099-07-16T06:00:00.000Z' };
     listContestOfferingsMock.mockResolvedValue({ data: {
+      ...OFFERINGS_ANSWERED,
       offerings: [{ ...offeringFixture(draft, { id: '44444444-4444-4444-8444-444444444444', contestType: 'TIERED', sportLeagueId: 'GOLF-league' }), opening: 'NOT_YET', openingReason: 'EVENT_NOT_RELEASED' }],
       event: offeringEventFixture(draft.id, undefined, { name: draft.name, startDate: draft.startDate }),
     } });
@@ -1848,6 +1851,7 @@ describe('Commissioner tools › Contests › Create contest › Squares format'
     const squares = { id: NFL_SQUARES_TEMPLATE.id, contestType: 'SQUARES', sportLeagueId: NFL_SQUARES_TEMPLATE.sportLeagueId } as const;
     // The playoffs' squares setup can start at either slot still open; every other event is served as usual.
     listContestOfferingsMock.mockResolvedValue({ data: {
+      ...OFFERINGS_ANSWERED,
       offerings: [
         { ...offeringFixture(playoffs, squares), startingSlotId: 'slot-conference', seasonSlotIds: ['slot-conference'], label: 'Conference Championship', suggestedName: 'Conference Championship Squares', participantCount: 4 },
         { ...offeringFixture(playoffs, squares), startingSlotId: 'slot-super-bowl', seasonSlotIds: ['slot-super-bowl'], label: 'Super Bowl', suggestedName: 'Super Bowl Squares' },
@@ -1880,6 +1884,7 @@ describe('Commissioner tools › Contests › Create contest › Squares format'
     const playoffs = { id: 'nfl-playoffs', name: 'NFL Playoffs', weekName: null, startDate: '2099-01-10T18:00:00.000Z' };
     const squares = { id: NFL_SQUARES_TEMPLATE.id, contestType: 'SQUARES', sportLeagueId: NFL_SQUARES_TEMPLATE.sportLeagueId } as const;
     listContestOfferingsMock.mockResolvedValue({ data: {
+      ...OFFERINGS_ANSWERED,
       offerings: [
         { ...offeringFixture(playoffs, squares), startingSlotId: 'slot-conference', seasonSlotIds: ['slot-conference'], label: 'Conference Championship', suggestedName: 'Conference Championship Squares' },
         { ...offeringFixture(playoffs, squares), startingSlotId: 'slot-super-bowl', seasonSlotIds: ['slot-super-bowl'], label: 'Super Bowl', suggestedName: 'Super Bowl Squares' },
