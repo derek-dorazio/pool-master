@@ -1,77 +1,49 @@
-import { enumLabel } from '@poolmaster/contract/display-strings';
-import { formatContestTypeName } from '@poolmaster/contract';
-import { useForm } from 'react-hook-form';
-import { DetailEditModal, FormField, Select, showToast, type Fact } from '@/features/shared/ui';
-import { updateContestConfigTemplate, type ContestConfigTemplateDto } from '@/lib/api';
-import { getLogger } from '@/lib/logger';
-import { useInvalidatingMutation } from '@/lib/mutation-hooks';
+import { displayString } from '@poolmaster/contract/display-strings';
+import { zUpdateContestConfigTemplateRequest } from '@poolmaster/contract/sdk/schemas';
+import { useQuery } from '@tanstack/react-query';
 import { contestTemplateReads } from '@/features/contests/contest-template-reads';
-import { useDetailEditDialog } from './use-detail-edit-dialog';
-import { templateCoversLabel } from './league-contest-template-covers';
-import { contestTemplateUpdateBody, contestTemplateValuesOf, type TemplateValues } from './league-contest-template-form';
+import { FormDialog } from '@/features/shared/ui';
+import { listContestConfigTemplatesOptions, updateContestConfigTemplateMutation } from '@/lib/api';
+import { apiWrite } from '@/lib/api-writes';
 
-const logger = getLogger().child({ feature: 'root-admin-league-page' });
+const saveTemplateWrite = apiWrite(updateContestConfigTemplateMutation, {
+  invalidates: () => contestTemplateReads(),
+  refused: { fallback: displayString('page.rootAdmin.leagueTemplateNotSaved') },
+  log: { feature: 'root-admin-league-page', action: 'leaguePage.contestTemplate.save' },
+});
+
+const templateSchema = zUpdateContestConfigTemplateRequest.pick({ active: true, isDefault: true }).required();
 
 /**
- * A contest template on the League page's Contest templates grid (⤢): all of it to read, then
- * Edit for its Status and Default only (rules/ux-rules.md §12 item 14). Templates are seeded by
- * migration, so nothing else changes here.
+ * Switches one contest template on or off, or makes it the default. Templates are seeded by
+ * migration, so nothing else changes here; all the rest of it is in the list.
  */
-export function LeagueContestTemplateDialog({ onClose, template }: { onClose: () => void; template: ContestConfigTemplateDto }) {
-  const current = contestTemplateValuesOf(template);
-  const form = useForm<TemplateValues>({ defaultValues: current });
-  const dialog = useDetailEditDialog(form, current, onClose);
-
-  const saveMutation = useInvalidatingMutation({
-    mutationFn: async (values: TemplateValues) => {
-      const response = await updateContestConfigTemplate({ path: { templateId: template.id }, body: contestTemplateUpdateBody(current, values) });
-      return response.data.template;
-    },
-    invalidates: contestTemplateReads(),
-    onSuccess: () => {
-      showToast({ title: `Saved ${template.name}`, tone: 'success' });
-      dialog.saved();
-    },
-    onError: (error) => {
-      logger.warn({ action: 'leaguePage.contestTemplate.failed', data: { templateId: template.id }, err: error }, 'Contest template update was refused');
-    },
+export function LeagueContestTemplateDialog({ onClose, sportLeagueId, templateId }: { onClose: () => void; sportLeagueId: string; templateId: string }) {
+  const { data: template } = useQuery({
+    ...listContestConfigTemplatesOptions({ query: { sportLeagueId } }),
+    select: ({ templates }) => templates.find(({ id }) => id === templateId),
   });
-
-  const facts: Fact[] = [
-    { id: 'description', label: 'Description', value: template.description },
-    { id: 'contestType', label: 'Contest type', value: enumLabel('ContestFormat', template.contestFormat) },
-    { id: 'contestType', label: 'Contest type', value: formatContestTypeName(template.contestType) },
-    { id: 'covers', label: 'Covers', value: templateCoversLabel(template), testId: 'root-admin-league-contest-template-covers' },
-    { id: 'default', label: 'Default', value: template.isDefault ? 'Yes' : 'No', testId: 'root-admin-league-contest-template-default' },
-    { id: 'status', label: 'Status', value: template.active ? 'On' : 'Off', testId: 'root-admin-league-contest-template-status' },
-    { id: 'key', label: 'Key', value: template.templateKey },
-  ];
-
+  if (template === undefined) return null;
   return (
-    <DetailEditModal
-      editLabel="Change status and default"
-      {...dialog.modalProps(saveMutation)}
-      canSave={form.formState.isDirty}
-      errorFallback="We could not save this contest template."
-      facts={facts}
-      saveLabel="Save contest template"
+    <FormDialog
+      fields={(field) => [
+        field.yesNo('active', { label: displayString('page.rootAdmin.leagueTemplateActive') }),
+        field.yesNo('isDefault', { label: displayString('page.rootAdmin.leagueTemplateMakeDefault') }),
+      ]}
+      onClose={onClose}
+      open
+      request={({ active, isDefault }) => ({
+        path: { templateId: template.id },
+        body: {
+          ...(active !== template.active && { active }),
+          ...(isDefault !== template.isDefault && { isDefault }),
+        },
+      })}
+      schema={templateSchema}
       testId="root-admin-league-contest-template"
-      title={dialog.mode === 'view' ? template.name : `${template.name} · Edit`}
-    >
-      <div className="grid gap-4">
-        <FormField label="Status">
-          <Select data-testid="root-admin-league-contest-template-status-input" {...form.register('active')}>
-            <option value="on">On</option>
-            <option value="off">Off</option>
-          </Select>
-        </FormField>
-        <FormField label="Default">
-          <Select data-testid="root-admin-league-contest-template-default-input" {...form.register('isDefault')}>
-            <option value="yes">Yes</option>
-            <option value="no">No</option>
-          </Select>
-        </FormField>
-      </div>
-    </DetailEditModal>
+      title={template.name}
+      values={{ active: template.active, isDefault: template.isDefault }}
+      write={saveTemplateWrite}
+    />
   );
 }

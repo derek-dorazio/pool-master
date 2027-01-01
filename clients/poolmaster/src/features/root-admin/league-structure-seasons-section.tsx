@@ -51,7 +51,7 @@ function NeedsDatesBadge({ count }: { count: number }) {
 }
 
 /**
- * The Structure tab's Seasons section (#2003): the league's Seasons, latest first, added by
+ * The Season tab's Seasons section (#2003): the league's Seasons, latest first, added by
  * migration or the Add next Season form, with the league's time zone above them; ⤢ opens one to
  * read, and to enter its id at another provider league that has none (#2596).
  */
@@ -211,7 +211,7 @@ function seasonSlotColumns(seasons: readonly SportLeagueSeasonDto[]) {
 }
 
 /**
- * The Structure tab's Season slots section (#2003): every Season's slots in play order, opening on
+ * The Season tab's Season slots section (#2003): every Season's slots in play order, opening on
  * the current Season's. A slot's dates come from its games once the sync matches them; a slot placed
  * by date window shows its window, and a badge while the API says it needs dates (#1924). A slot
  * its provider places by confirmed games (a bowl or a conference title game) has its games
