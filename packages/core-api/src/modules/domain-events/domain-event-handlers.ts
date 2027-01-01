@@ -39,7 +39,7 @@ import { recheckAllRemindersHandler, recheckRemindersOnGameDecidedHandler, reche
 import { sendSweepstakesDrawReceiptsHandler } from '../selections/draw-receipts-job';
 import { reopenVoidedEntryWeeksHandler, voidUnplayedGamePicksHandler } from '../selections/void-game-picks-job';
 import { tellLiveStandingsOnGameDecidedHandler, tellLiveStandingsOnResultsChangedHandler, tellLiveStandingsOnStandingsFrozenHandler } from '../notifications/live-standings-job-requests';
-import { crownContestCupsHandler, crownSeasonCupsHandler, crownSlotCupsHandler, flagCrownedCupCorrectionHandler } from '../cups/cup-crowning-job-requests';
+import { checkCorrectedContestCupsHandler, crownContestCupsHandler, crownSeasonCupsHandler, crownSlotCupsHandler } from '../cups/cup-crowning-job-requests';
 import { scoreUnscoredRatingGamesHandler } from '../player-scores/score-game-players-job';
 import { backfillRatingBoxScoresHandler } from '../player-ratings/rating-box-score-backfill-job';
 import { buildPlayerTierSetsOnRatingsHandler, buildPlayerTierSetsOnReleaseHandler } from '../events/player-tier-sets-job';
@@ -123,7 +123,7 @@ export const DOMAIN_EVENT_HANDLERS = {
   // crowned cup that counts it stays as crowned and raises a finding (#2036). A settle's frozen
   // standings tell its live contests (#1973, #2849, #3113); boards read them through their key (#3114).
   [DomainEventType.CONTEST_EVENT_STANDINGS_FROZEN]: [tellLiveStandingsOnStandingsFrozenHandler],
-  [DomainEventType.CONTEST_RESULTS_CORRECTED]: [tellCommissionersResultsCorrectedHandler, flagCrownedCupCorrectionHandler],
+  [DomainEventType.CONTEST_RESULTS_CORRECTED]: [tellCommissionersResultsCorrectedHandler, checkCorrectedContestCupsHandler],
   // A correction to a settled slot re-settles it by itself a quiet window later (#3060).
   [DomainEventType.SETTLED_SLOT_CORRECTED]: [resettleCorrectedSlotHandler],
   // A sport league's new lock profile works out again the locks of its events still ahead (#3080).

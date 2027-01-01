@@ -35,7 +35,7 @@ import { BackfillRatingBoxScoresJobPayloadSchema } from '../player-ratings/ratin
 import { BuildPlayerTierSetsJobPayloadSchema } from '../events/player-tier-sets-job';
 import { CloseLeagueChampionshipYearJobPayloadSchema } from '../championship/year-close-job-requests';
 import { YearInReviewEmailsJobPayloadSchema } from '../history/year-review-job-requests';
-import { CrownDueCupsJobPayloadSchema, CrownDueCupsOf, FlagCrownedCupCorrectionJobPayloadSchema } from '../cups/cup-crowning-job-requests';
+import { CrownDueCupsJobPayloadSchema, CrownDueCupsOf } from '../cups/cup-crowning-job-requests';
 import { RemapProviderJobPayloadSchema } from '../ingestion/remap/provider-remap-job-requests';
 import { DrawSquaresBoardJobPayloadSchema } from '../selections/squares-draw-job';
 import { ContestEntryRemindersJobPayloadSchema, SendContestEntryReminderJobPayloadSchema } from '../notifications/entry-reminder-job';
@@ -87,7 +87,6 @@ export const BACKGROUND_JOB_PAYLOADS = {
   [BackgroundJobType.BACKFILL_RATING_BOX_SCORES]: BackfillRatingBoxScoresJobPayloadSchema,
   [BackgroundJobType.BUILD_PLAYER_TIER_SETS]: BuildPlayerTierSetsJobPayloadSchema,
   [BackgroundJobType.CROWN_DUE_CUPS]: CrownDueCupsJobPayloadSchema,
-  [BackgroundJobType.FLAG_CROWNED_CUP_CORRECTION]: FlagCrownedCupCorrectionJobPayloadSchema,
   [BackgroundJobType.REMAP_PROVIDER]: RemapProviderJobPayloadSchema,
   [BackgroundJobType.DRAW_SQUARES_BOARD]: DrawSquaresBoardJobPayloadSchema,
   [BackgroundJobType.DRAW_SWEEPSTAKES]: DrawSweepstakesJobPayloadSchema,
@@ -173,7 +172,6 @@ export const BACKGROUND_JOB_SCOPES: {
   [BackgroundJobType.BUILD_PLAYER_TIER_SETS]: ({ sportLeagueId }) => ({ sportLeagueId }),
   // A contest's cups are one league's; a slot's reach every league with a cup on its Season.
   [BackgroundJobType.CROWN_DUE_CUPS]: (payload) => (payload.of === CrownDueCupsOf.CONTEST ? {} : { sportLeagueId: payload.sportLeagueId }),
-  [BackgroundJobType.FLAG_CROWNED_CUP_CORRECTION]: () => ({}),
   [BackgroundJobType.REMAP_PROVIDER]: ({ sportLeagueId }) => ({ sportLeagueId }),
   // The sweep reads only the board's contest, so the job names no event.
   [BackgroundJobType.DRAW_SQUARES_BOARD]: () => ({}),
@@ -304,7 +302,6 @@ const BACKGROUND_JOB_SUBJECTS: {
     }
   } },
   // Each flags one Re-settle's correction.
-  [BackgroundJobType.FLAG_CROWNED_CUP_CORRECTION]: nothing,
   // A re-map onto one mapping from another: no one subject.
   [BackgroundJobType.REMAP_PROVIDER]: nothing,
   [BackgroundJobType.DRAW_SQUARES_BOARD]: null,

@@ -56,7 +56,7 @@ export const ProviderSyncFindingDtoSchema = z.object({
     championshipYear: z.number().int().describe('The championship year of the cup\'s Season.'),
     nameKind: z.enum(CupName).describe('Which name the cup goes by, as the cup screens word it.'),
     properName: z.string().nullable().describe('A NAMED cup\'s own name; null for every other name kind.'),
-  }).nullable().describe('Our own cup it is about: a crowned cup whose contest a Re-settle corrected, or a cup waiting on a contest that never went final; null for every other kind.'),
+  }).nullable().describe('Our own cup it is about: a crowned cup whose contest was corrected since, or a cup waiting on a contest that never went final; null for every other kind.'),
   adminOverride: z.object({
     id: z.uuid().describe('The override (AdminOverrideDto.id): what its actions are taken on.'),
     fact: z.enum(AdminOverrideFact).describe('Which fact the override is of.'),

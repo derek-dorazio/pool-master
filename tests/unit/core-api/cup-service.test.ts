@@ -940,6 +940,71 @@ describe('CupService (#841)', () => {
     });
   });
 
+  describe('contestsCrowningDifferently (#4542)', () => {
+    /** The Season Cup crowned on the Masters (Eagles, then Birdies) and a contest nobody placed in; `correct` settles one of them again on new places. */
+    async function crownedCup() {
+      const built = build();
+      const { cups, service, contest, ensure, crown } = built;
+      await ensure(KEY);
+      contest('masters', [['eagles', 1], ['birdies', 2]]);
+      contest('washout', []);
+      await crown(cups.cups[0].id);
+      const correct = (contestId: string, places: Array<[squadId: string, position: number]>) => {
+        cups.rankedEntries.splice(0, cups.rankedEntries.length, ...cups.rankedEntries.filter((entry) => entry.contestId !== contestId), ...places.map(([squadId, position]) => ({ contestId, squadId, position })));
+        cups.settle(contestId);
+      };
+      return { ...built, correct, differing: () => service.contestsCrowningDifferently(cups.cups[0]) };
+    }
+
+    it('names no contest while every result is the one its crowning saved, settled again on the same places or not', async () => {
+      const { correct, differing } = await crownedCup();
+      await expect(differing()).resolves.toEqual([]);
+
+      correct('masters', [['birdies', 2], ['eagles', 1]]);
+
+      await expect(differing()).resolves.toEqual([]);
+    });
+
+    it.each<[string, string, Array<[string, number]>]>([
+      ['two squads changed places', 'masters', [['birdies', 1], ['eagles', 2]]],
+      ['a place became shared', 'masters', [['eagles', 1], ['birdies', 1]]],
+      ['a squad no longer placed', 'masters', [['eagles', 1]]],
+      ['somebody placed in a contest that had no result', 'washout', [['bogeys', 1]]],
+    ])('names only the contest whose results moved when %s, and none once they are put back', async (_change, contestId, places) => {
+      const { cups, correct, differing } = await crownedCup();
+      const before = cups.rankedEntries.filter((entry) => entry.contestId === contestId).map((entry): [string, number] => [entry.squadId, entry.position]);
+
+      correct(contestId, places);
+      await expect(differing()).resolves.toEqual([contestId]);
+
+      correct(contestId, before);
+      await expect(differing()).resolves.toEqual([]);
+    });
+
+    it('names a contest the cup counts that went final after it crowned', async () => {
+      const { contest, differing } = await crownedCup();
+
+      contest('late', [['bogeys', 1]]);
+
+      await expect(differing()).resolves.toEqual(['late']);
+    });
+
+    it('names none when only the league\'s points changed since, since it scores on the profile the cup was crowned on', async () => {
+      const { cups, differing } = await crownedCup();
+      cups.addLeague(LEAGUE, TOP_TEN_PROFILE);
+
+      await expect(differing()).resolves.toEqual([]);
+    });
+
+    it('names none for an open cup', async () => {
+      const { cups, service, contest, ensure } = build();
+      await ensure(KEY);
+      contest('masters', [['eagles', 1]]);
+
+      await expect(service.contestsCrowningDifferently(cups.cups[0])).resolves.toEqual([]);
+    });
+  });
+
   describe('crowningHoldOf', () => {
     const slot = { sportLeagueId: PGA, championshipYear: 2026, lastDay: null, event: null };
 

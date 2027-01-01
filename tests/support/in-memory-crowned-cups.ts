@@ -9,6 +9,7 @@ import type {
   CrownedCupContestRecord,
   CrownedCupReader,
   CrownedCupRecord,
+  CrownedCupResults,
   CrownedCupSquadPoints,
   CrownedCupSquadRow,
   CrownedCupStandings,
@@ -22,6 +23,7 @@ interface InMemoryCrownedCup {
   leagueId: string;
   cup: CrownedCup;
   crownedAt: Date;
+  pointsProfileId: string;
   standings: CrownedCupStanding[];
   contests: Array<Omit<CrownedCupContestRecord, 'contestId'> & { id: string; contestId: string | null }>;
 }
@@ -81,6 +83,15 @@ export class InMemoryCrownedCups implements CrownedCupReader {
 
   async findYearOf(cupId: string): Promise<number | null> {
     return this.records.find((record) => record.cup.id === cupId)?.cup.championshipYear ?? null;
+  }
+
+  async findCrowningResults(cupId: string): Promise<CrownedCupResults | null> {
+    const record = this.records.find((candidate) => candidate.cup.id === cupId);
+    if (record === undefined) return null;
+    return {
+      pointsProfileId: record.pointsProfileId,
+      contests: record.contests.flatMap(({ contestId, rankedEntryCount, finishes }) => (contestId === null ? [] : [{ contestId, rankedEntryCount, finishes }])),
+    };
   }
 
   /** The league's crowned cups that hold a contest, by id. */

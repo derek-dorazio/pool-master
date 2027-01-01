@@ -10,7 +10,7 @@
  * guesses, the slot moves and the Re-settle go through the routes.
  */
 import { expect } from '@jest/globals';
-import { ContestEntryStatus, ContestStatus, ContestType, CupStatus, LeaguePlan, ProviderSyncFindingKind, ProviderSyncFindingStatus, SeasonSlotStatus, TiebreakerKind } from '@poolmaster/shared/domain';
+import { ContestEntryStatus, ContestStatus, ContestType, CupStatus, LeaguePlan, pointsOf, ProviderSyncFindingKind, ProviderSyncFindingStatus, SeasonSlotStatus, TiebreakerKind } from '@poolmaster/shared/domain';
 import { STANDARD_PROFILE } from '../../support/points-profiles';
 import { COVERING_TEMPLATE_KEY } from '../../support/sync-slots';
 import { contestOnEvents, contestTemplateId, entrySlotsCreate } from '../../support/contest-rows';
@@ -266,7 +266,7 @@ describe('a root admin re-settles a golf contest whose result changed (#2682, 18
     await expect(prisma.cup.findUniqueOrThrow({ where: { id: cup.id }, select: { status: true } })).resolves.toEqual({ status: CupStatus.OPEN });
   });
 
-  it('leaves a crowned cup that counts the contest as crowned, and raises one CUP_CHANGED_AFTER_CROWNING warning for the cup and slot', async () => {
+  it('leaves a crowned cup that counts the contest as crowned, and raises one CUP_CHANGED_AFTER_CROWNING warning for the cup', async () => {
     const golf = await golfContest({ countsInCups: true });
     await golf.moveSlot(SeasonSlotStatus.IN_PROGRESS);
     await golf.scoreField([-10, -4, -2, 1]);
@@ -277,9 +277,16 @@ describe('a root admin re-settles a golf contest whose result changed (#2682, 18
     const cups = eachCallAsWriteRoute(integrationOwners().cups.cups, ['ensure']);
     const cup = await cups.ensure({ leagueId: golf.contest.leagueId, sportLeagueId, sportLeagueSeasonId: golf.contest.sportLeagueSeasonId, cupDefinitionId: await ensureSeasonCupDefinition(sportLeagueId, prisma) });
     const winner = expectDefined(golf.entries[0]).squad.id;
+    // The places it settled on, which a crowning saves with the cup.
+    const finishes = await prisma.contestSquadFinish.findMany({ where: { contestId: golf.contest.id }, select: { squadId: true, place: true, tiedCount: true, rankedEntryCount: true } });
+    expect(finishes.map((finish) => finish.place).sort((left, right) => left - right)).toEqual([1, 1, 3]);
+    const crownedContest = {
+      contestId: golf.contest.id, contestName: golf.contest.name, contestType: ContestType.TIERED, firstEventStartsAt: new Date(), endedAt: new Date(),
+      rankedEntryCount: expectDefined(finishes[0]).rankedEntryCount, finishes: finishes.map((finish) => ({ squadId: finish.squadId, place: finish.place, tiedCount: finish.tiedCount, points: pointsOf(STANDARD_PROFILE, finish) })),
+    };
     await cups.crown(cup.id, {
-      crownedAt: new Date(), pointsProfileId: STANDARD_PROFILE.id, championshipYear: golf.contest.championshipYear, sportLeagueName: FIXTURE_TOUR_NAME, contests: [],
-      standings: [{ cupId: cup.id, squadId: winner, position: 1, displayPosition: '1', points: 10, wins: 1, podiums: 1, contestsCounted: 1, trophy: null }],
+      crownedAt: new Date(), pointsProfileId: STANDARD_PROFILE.id, championshipYear: golf.contest.championshipYear, sportLeagueName: FIXTURE_TOUR_NAME, contests: [crownedContest],
+      standings: golf.entries.map(({ squad }) => ({ cupId: cup.id, squadId: squad.id, position: squad.id === winner ? 1 : 2, displayPosition: squad.id === winner ? '1' : '2', points: 10, wins: 1, podiums: 1, contestsCounted: 1, trophy: null })),
     });
     const crownedStandings = () => prisma.cupStanding.findMany({ where: { cupId: cup.id }, select: { squadId: true, position: true, points: true } });
     const before = await crownedStandings();
@@ -291,7 +298,7 @@ describe('a root admin re-settles a golf contest whose result changed (#2682, 18
     await expect(prisma.cup.findUniqueOrThrow({ where: { id: cup.id }, select: { status: true } })).resolves.toEqual({ status: CupStatus.CROWNED });
     await expect(prisma.providerSyncFinding.findMany({
       where: { kind: ProviderSyncFindingKind.CUP_CHANGED_AFTER_CROWNING, cupId: cup.id },
-      select: { seasonSlotId: true, status: true },
-    })).resolves.toEqual([{ seasonSlotId: golf.seasonSlotId, status: ProviderSyncFindingStatus.OPEN }]);
+      select: { status: true },
+    })).resolves.toEqual([{ status: ProviderSyncFindingStatus.OPEN }]);
   });
 });

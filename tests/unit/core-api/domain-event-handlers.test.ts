@@ -219,7 +219,7 @@ describe('DOMAIN_EVENT_HANDLERS, the one map of what follows each change', () =>
       ],
       CONTEST_RESULTS_CORRECTED: [
         'tell-commissioners-results-corrected',
-        'flag-crowned-cup-correction',
+        'check-corrected-contest-cups',
       ],
       SETTLED_SLOT_CORRECTED: [
         'resettle-corrected-slot',
@@ -1013,7 +1013,7 @@ describe('The generated domain event table in docs/BACKGROUND-JOBS.md', () => {
       '| `PLAYER_RATINGS_WRITTEN` | `build-player-tier-sets-on-ratings` | `BUILD_PLAYER_TIER_SETS` |',
       '| `CONTEST_EVENT_STANDINGS_FROZEN` | `tell-live-standings-for-frozen-standings` | `SPORT_EVENT_LIVE_STANDINGS` |',
       '| `CONTEST_RESULTS_CORRECTED` | `tell-commissioners-results-corrected` | `CONTEST_RESULTS_CORRECTED_EMAILS` |',
-      '| `CONTEST_RESULTS_CORRECTED` | `flag-crowned-cup-correction` | `FLAG_CROWNED_CUP_CORRECTION` |',
+      '| `CONTEST_RESULTS_CORRECTED` | `check-corrected-contest-cups` | `CROWN_DUE_CUPS` |',
       '| `SETTLED_SLOT_CORRECTED` | `resettle-corrected-slot` | `RESETTLE_SLOT_CONTESTS` |',
       '| `SPORT_LEAGUE_LOCK_PROFILE_CHANGED` | `refresh-lock-profile-locks` | `REFRESH_EVENT_LOCKS` |',
       '| `SPORT_LEAGUE_SEASON_CREATED` | `sync-created-season` | `SYNC_LEAGUE_EVENTS` |',
@@ -1181,13 +1181,13 @@ describe('recheck-all-reminders', () => {
 describe('what follows a Re-settle (18.B)', () => {
   const context = () => ({ queue: watchedQueue(), sportEventChanged: NOBODY_TOLD });
 
-  it('tells a re-settled contest\'s commissioners and checks its crowned cups once per contest job that re-settled it', async () => {
+  it('tells a re-settled contest\'s commissioners and queues one run over the cups that count it, whose payload says nothing of the correction', async () => {
     const event = { type: DomainEventType.CONTEST_RESULTS_CORRECTED, contestId: 'contest-1', seasonSlotId: 'slot-1', resettleJobId: 'job-1' } as const;
     const jobs = await Promise.all(DOMAIN_EVENT_HANDLERS.CONTEST_RESULTS_CORRECTED.map(async (handler) => handler.jobs(event, context())));
 
     expect(jobs.flat().map((job) => [job.type, job.payload, job.dedupeKey])).toEqual([
       [BackgroundJobType.CONTEST_RESULTS_CORRECTED_EMAILS, { contestId: 'contest-1', seasonSlotId: 'slot-1', resettleJobId: 'job-1' }, `${BackgroundJobType.CONTEST_RESULTS_CORRECTED_EMAILS}:job-1`],
-      [BackgroundJobType.FLAG_CROWNED_CUP_CORRECTION, { contestId: 'contest-1', seasonSlotId: 'slot-1' }, `${BackgroundJobType.FLAG_CROWNED_CUP_CORRECTION}:job-1:contest-1`],
+      [BackgroundJobType.CROWN_DUE_CUPS, { of: 'CONTEST', contestId: 'contest-1' }, 'CROWN_DUE_CUPS:CONTEST:contest-1'],
     ]);
   });
 });

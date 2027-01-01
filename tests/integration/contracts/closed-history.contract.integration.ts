@@ -593,5 +593,23 @@ describeRepositoryContract<CrownedCupsWorld>(
         expect(await w.crownedCups.findYearOf(randomUUID())).toBeNull();
       });
     });
+
+    describe('CrownedCupReader.findCrowningResults', () => {
+      it('answers the points profile the cup was crowned on and each contest\'s results as saved, one nobody placed in with none, no other cup\'s, and null for an open cup', async () => {
+        const w = world();
+        const { ann, bo, cy, cups } = await crownedLeague(w);
+        const results = await w.crownedCups.findCrowningResults(cups.last);
+        const shown = results?.contests.map((row) => JSON.stringify([row.rankedEntryCount, [...row.finishes].sort((left, right) => left.place - right.place).map(({ squadId, place, tiedCount, points }) => [squadId, place, tiedCount, points])])).sort();
+        expect(shown).toEqual([
+          [0, []],
+          [1, [[cy, 9, 1, 0]]],
+          [2, [[ann, 1, 1, 900], [cy, 3, 1, 300]]],
+          [2, [[bo, 1, 1, 900], [cy, 2, 1, 400]]],
+        ].map((row) => JSON.stringify(row)).sort());
+        expect(new Set(results?.contests.map((row) => row.contestId)).size).toBe(4);
+        expect(results?.pointsProfileId).toEqual(expect.any(String));
+        expect(await w.crownedCups.findCrowningResults(cups.current)).toBeNull();
+      });
+    });
   },
 );

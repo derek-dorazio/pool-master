@@ -398,7 +398,7 @@ describe('a finding kind\'s own-row subject columns', () => {
       [ProviderSyncFindingKind.ROSTER_TEAM_NOT_IN_SEASON]: 'participantId',
       [ProviderSyncFindingKind.TIEBREAKER_GAME_REPLACED]: 'seasonSlotId',
       [ProviderSyncFindingKind.SLOT_CHANGED_AFTER_COMPLETED]: 'seasonSlotId',
-      [ProviderSyncFindingKind.CUP_CHANGED_AFTER_CROWNING]: 'seasonSlotId+cupId',
+      [ProviderSyncFindingKind.CUP_CHANGED_AFTER_CROWNING]: 'cupId',
       [ProviderSyncFindingKind.CUP_WAITING_ON_CONTEST]: 'cupId',
       [ProviderSyncFindingKind.STATS_CHANGED_AFTER_SETTLEMENT]: 'seasonSlotId',
       [ProviderSyncFindingKind.RESULT_CHANGED_AFTER_SETTLEMENT]: 'seasonSlotId',

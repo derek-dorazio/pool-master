@@ -1106,7 +1106,6 @@ export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges
     CHECK_CHAMPIONSHIP_YEAR: (payload) => championshipYearCheck.checkJobYear(payload),
     YEAR_IN_REVIEW_EMAILS: (payload) => yearReviews.sendJobYear(payload),
     CROWN_DUE_CUPS: (payload) => cupCrowning.crownDueCups(payload),
-    FLAG_CROWNED_CUP_CORRECTION: (payload) => cupCrowning.flagCrownedCupCorrection(payload),
     REMAP_PROVIDER: { parts: (payload) => providerRemap.parts(payload) },
     DRAW_SQUARES_BOARD: drawSquaresBoardJobHandler(squaresAutoDraws, app.log.child({ module: 'squares.autoDraw' })),
     CONTEST_ENTRY_REMINDERS: contestEntryRemindersJobHandler(entryReminders, now),

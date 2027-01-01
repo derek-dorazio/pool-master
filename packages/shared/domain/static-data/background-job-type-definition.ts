@@ -417,19 +417,7 @@ export const BACKGROUND_JOB_TYPE_DEFINITIONS = {
   },
   [BackgroundJobType.CROWN_DUE_CUPS]: {
     code: BackgroundJobType.CROWN_DUE_CUPS,
-    description: 'Crowns the open cups a finished slot or a final contest touches, once every slot each covers is finished and every contest it counts is final.',
-    kind: BackgroundJobKind.CHAMPIONSHIP,
-    recordsSyncRuns: false,
-    // Follow-up work queued once by the write that needs it.
-    finalFailure: BackgroundJobFinalFailure.NEEDS_ADMIN,
-    items: BackgroundJobItemKind.NONE,
-    rerunBy: BackgroundJobRerunBy.QUEUE,
-    safeToRerun: true,
-    commitsMoreThanOnce: false,
-  },
-  [BackgroundJobType.FLAG_CROWNED_CUP_CORRECTION]: {
-    code: BackgroundJobType.FLAG_CROWNED_CUP_CORRECTION,
-    description: 'Raises a finding when a root admin\'s Re-settle corrected a contest that counts in a crowned cup.',
+    description: 'Crowns a cup once every slot it covers is finished and every contest it counts is final, and raises a finding for a crowned cup whose contest was corrected since; a contest, slot or Season run queues one run per cup it reaches.',
     kind: BackgroundJobKind.CHAMPIONSHIP,
     recordsSyncRuns: false,
     // Follow-up work queued once by the write that needs it.

@@ -6119,6 +6119,18 @@
       "key": "PlanFeatureNotIncludedError",
       "now": 0,
       "reason": "retired by #4449"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "FLAG_CROWNED_CUP_CORRECTION",
+      "now": 0,
+      "reason": "retired by #4542"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "flagCrownedCupCorrection",
+      "now": 0,
+      "reason": "retired by #4542"
     }
   ]
 }

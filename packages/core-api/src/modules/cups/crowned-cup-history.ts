@@ -5,12 +5,12 @@
  * record*). Only the squads' names are read as they are now, and the caller hands them in.
  */
 import type { Clock } from '../../core/clock';
-import type { CrownedCup, CrownedCupReader, CrownedCupRecord, CrownedCupSquadRow, CrownedCupStandings } from '@poolmaster/shared/db';
+import type { CrownedCup, CrownedCupReader, CrownedCupRecord, CrownedCupResults, CrownedCupSquadRow, CrownedCupStandings } from '@poolmaster/shared/db';
 import { CupContestCount, CupStatus, isCupRecentlyCrowned, markSharedPlaces, type Squad, withPodium } from '@poolmaster/shared/domain';
 import { byName, type CrownedCupStandingsView, type CupChampionsView, type CupContestView, type CupIdentityView, type CupPlaceView, type CupSquadPointsView, type CupStandingView, type CupView, type SquadCupView } from './cup-views';
 
 export interface CrownedCupHistoryDeps {
-  crownedCups: Pick<CrownedCupReader, 'findCupsOfYear' | 'findStandingsOfYear' | 'findChampions' | 'findSquadCupsOfYear' | 'findSquadCups' | 'findSquadPoints' | 'findYearOf'>;
+  crownedCups: Pick<CrownedCupReader, 'findCupsOfYear' | 'findStandingsOfYear' | 'findChampions' | 'findSquadCupsOfYear' | 'findSquadCups' | 'findSquadPoints' | 'findYearOf' | 'findCrowningResults'>;
   /** Only decides whether a cup was crowned in the last few days (`isCupRecentlyCrowned`). */
   now: Clock;
 }
@@ -21,6 +21,11 @@ export class CrownedCupHistory {
   /** The championship year of a crowned cup. */
   async yearOf(cupId: string): Promise<number | null> {
     return this.deps.crownedCups.findYearOf(cupId);
+  }
+
+  /** What a crowned cup's standings were worked out from, as its crowning saved it (`CupService.contestsCrowningDifferently`); null for an open cup. */
+  async readCrowningResults(cupId: string): Promise<CrownedCupResults | null> {
+    return this.deps.crownedCups.findCrowningResults(cupId);
   }
 
   /**

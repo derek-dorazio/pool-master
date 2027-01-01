@@ -1496,11 +1496,11 @@ and every contest it counts is final. A Season whose schedule is stated complete
 `CROWN_DUE_CUPS:SEASON:<seasonId>`), which queues one cup run per open all-slots cup of the Season,
 as a slot's run does: the statement may come after the last slot finished. A
 contest going `COMPLETED` and a real slot reaching a settled status each queue `CROWN_DUE_CUPS`
-(`CupCrowningService.crownDueCups`). A contest's run crowns each due open cup the contest counts,
-guarded on `OPEN` so it lands once. A slot's run reaches every office league's open cups covering
-the slot, so it crowns none itself: it queues one `CROWN_DUE_CUPS` run per cup (dedupe key
-`CROWN_DUE_CUPS:CUP:<cupId>`) in one insert, and each crowns its own cup, so one league's cup
-waiting or failing never holds another's (#2915). A cup with nobody placed still crowns,
+(`CupCrowningService.crownDueCups`). Neither run crowns a cup itself: a contest's reaches every cup
+that counts it and a slot's every office league's open cups covering it, and each queues one
+`CROWN_DUE_CUPS` run per cup (dedupe key `CROWN_DUE_CUPS:CUP:<cupId>`) in one insert. Each of those
+crowns its own cup, guarded on `OPEN` so it lands once, so one cup waiting or failing never holds
+another (#2915, #4542). A cup with nobody placed still crowns,
 with zero standings. The crowning writes the cup's whole record with the move (#3971): its
 `cup_standings`, one `cup_contests` row per final contest it counted (named as it read then), and
 one `cup_standing_contests` row per squad placed in each (place and points under the cup's
@@ -1509,10 +1509,14 @@ its sports league's name, its name kind and proper name), so a crowned cup's pag
 Season, sports league or cup definition: they are read through `CrownedCupReader` alone, and an open
 cup's through `CupRepository`. A listed contest that has since been deleted keeps its saved name and
 result and has no `contestId` to open. The crowning write carries `CUP_CROWNED`'s follow-up, `CLOSE_LEAGUE_CHAMPIONSHIP_YEAR`:
-a championship year closes only once every cup of the year has crowned. A root admin's Re-settle of a
-contest a crowned cup counts (`CONTEST_RESULTS_CORRECTED`) queues `FLAG_CROWNED_CUP_CORRECTION`, which
-raises a `CUP_CHANGED_AFTER_CROWNING` finding naming the re-settled slot and the cup; the crowned
-standings stay. A cup whose covered slots have all finished but whose counted contest never goes
+a championship year closes only once every cup of the year has crowned. A correction to
+a contest (`CONTEST_RESULTS_CORRECTED`) queues the contest's run again. A crowned cup's own run
+compares the contests its crowning saved with the ones crowning it now would save
+(`CupService.contestsCrowningDifferently`: entries ranked, and each squad's place, tie and points on
+the points profile the cup was crowned on), worked out by the crowning's own function. While any
+differ it raises one `CUP_CHANGED_AFTER_CROWNING` finding naming the cup; the crowned standings stay.
+A correction that changes none of those raises nothing, and a later one that puts the results back
+resolves the finding. Which contests differ is not stored. A cup whose covered slots have all finished but whose counted contest never goes
 final would hold its year open unseen: the cup's own crowning job waits until two days after the last
 covered slot ends (`CUP_CROWNING_GRACE_MS`, `cup-counting.ts`) and then raises `CUP_WAITING_ON_CONTEST` naming the cup,
 which resolves when the cup crowns. A finding about a cup names it by `cupId`, a typed subject column.

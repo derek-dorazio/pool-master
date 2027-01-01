@@ -611,9 +611,8 @@ describe('Finishing an event (#1355, #1448, 18.A)', () => {
       // The slot's settle job, and the one settle job it queued for its one contest (18.A).
       { type: 'SETTLE_SLOT_CONTESTS', status: 'SUCCEEDED' },
       { type: 'SETTLE_CONTEST', status: 'SUCCEEDED' },
-      // The completed slot and the contest gone final each look for a cup due to crown (#2036). No
-      // open cup covers the slot, so its run queues no cup's run and leaves no row (#2915).
-      { type: 'CROWN_DUE_CUPS', status: 'SUCCEEDED' },
+      // The completed slot and the contest gone final each look for the cups they reach (#2036).
+      // There are none, so neither run queues a cup's run nor leaves a row (#2915, #4542).
       // This app's drain runs no CDN clear either, so the event pages' clear waits.
       { type: 'CLEAR_EVENT_PAGES', status: 'QUEUED' },
     ]);

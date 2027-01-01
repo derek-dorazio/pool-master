@@ -1,7 +1,7 @@
 /**
  * A league's open cups, worked out on read from their contests' settled finishes on the league's
  * points profile as it stands (#2036), and what crowning a due one writes.
- * Don't use for: a crowned cup, which is read from what its crowning saved (`CrownedCupHistory`).
+ * Don't use for: what a crowned cup shows, which is read from what its crowning saved (`CrownedCupHistory`).
  */
 import type { ChampionshipEventReader, ChampionshipSeasonReader, ContestFinishRepository, CountableCupContest, CrownedCupContestRecord, CupCrowningRecord, CupRepository, CupSeason, CupSeasonSlot, LeagueRepository, OpenCupContest, PointsProfileRepository, SeasonIdentity, SlotEventName } from '@poolmaster/shared/db';
 import {
@@ -20,7 +20,6 @@ import {
   isSeasonScheduleComplete,
   isSlotStatusSettled,
   nextContestToCount,
-  type League,
   PodiumPlace,
   pointsOf,
   type PointsProfile,
@@ -120,7 +119,7 @@ export class OpenCupReader {
       this.deps.seasons.findCupSeasons(seasonIds),
       this.deps.pointsProfiles.findByIds([league.platformPointsProfileId]),
     ]);
-    const profile = profileOf(profiles, league);
+    const profile = requireProfile(profiles, league.platformPointsProfileId);
     const byContest = groupByContest(finishes);
     const squadById = new Map(leagueSquads.map((squad) => [squad.id, squad]));
     const rows = listed.map((row) => ({ ...row, covered: coveredSlots(row, seasons) }));
@@ -280,21 +279,19 @@ export class OpenCupReader {
         contestsCounted: row.contestsCounted,
         trophy: trophyForPlace(row.position, row.points),
       }));
-    // Every contest the cup counts is final here, so each is in the record, in the order they went
-    // final; one nobody placed in has no finishes.
-    const contests = [...season.settled.values()]
-      .sort(inFinalOrder)
-      .map(({ contest, finishes }): CrownedCupContestRecord => ({
-        contestId: contest.id,
-        contestName: contest.name,
-        contestType: contest.contestType,
-        firstEventStartsAt: contest.firstEventStartsAt,
-        endedAt: contest.completedAt,
-        rankedEntryCount: finishes.at(0)?.rankedEntryCount ?? 0,
-        finishes: finishes.map((finish) => ({ squadId: finish.squadId, place: finish.place, tiedCount: finish.tiedCount, points: pointsOf(season.profile, finish) })),
-      }));
     const { championshipYear, sportLeagueName } = requireSeason(cup, identities);
-    return { pointsProfileId: season.profile.id, championshipYear, sportLeagueName, standings, contests };
+    return { pointsProfileId: season.profile.id, championshipYear, sportLeagueName, standings, contests: crownedContestsOf(season) };
+  }
+
+  /**
+   * The contests crowning a cup would save now, scored on the points profile given: what a crowned
+   * cup's job compares with the ones its crowning saved (#4542), on the profile it was crowned on,
+   * so a league that changed its points since is no correction. Built as `crowningOf` builds them.
+   * Don't use for: anything a crowned cup shows (`CrownedCupHistory`).
+   */
+  async crownedContestsNow(cup: Cup, pointsProfileId: string): Promise<CrownedCupContestRecord[]> {
+    const { contests } = await this.listedCup(cup, this.deps.contests.findListed(cup.leagueId, [cup.sportLeagueSeasonId]));
+    return crownedContestsOf(await this.loadSeasonOn(pointsProfileId, contests));
   }
 
   /**
@@ -348,12 +345,35 @@ export class OpenCupReader {
     if (league === null) {
       throw new CodedError('CUP_NOT_FOUND', `Cup ${cup.id}'s league no longer exists.`);
     }
+    return this.loadSeasonOn(league.platformPointsProfileId, contests);
+  }
+
+  /** The contests given and the final ones that count, scored on the points profile given. */
+  private async loadSeasonOn<Contest extends CountableCupContest>(pointsProfileId: string, contests: Contest[]): Promise<CupStandingsSeason<Contest>> {
     const [finishes, profiles] = await Promise.all([
       this.deps.finishes.findOfContests(finalContestIds(contests)),
-      this.deps.pointsProfiles.findByIds([league.platformPointsProfileId]),
+      this.deps.pointsProfiles.findByIds([pointsProfileId]),
     ]);
-    return seasonOf(profileOf(profiles, league), contests, groupByContest(finishes));
+    return seasonOf(requireProfile(profiles, pointsProfileId), contests, groupByContest(finishes));
   }
+}
+
+/**
+ * What a crowning saves of each final contest its cup counts, in the order they went final, with
+ * each squad's points in it; one nobody placed in has no finishes.
+ */
+function crownedContestsOf({ profile, settled }: CupStandingsSeason<OpenCupContest>): CrownedCupContestRecord[] {
+  return [...settled.values()]
+    .sort(inFinalOrder)
+    .map(({ contest, finishes }): CrownedCupContestRecord => ({
+      contestId: contest.id,
+      contestName: contest.name,
+      contestType: contest.contestType,
+      firstEventStartsAt: contest.firstEventStartsAt,
+      endedAt: contest.completedAt,
+      rankedEntryCount: finishes.at(0)?.rankedEntryCount ?? 0,
+      finishes: finishes.map((finish) => ({ squadId: finish.squadId, place: finish.place, tiedCount: finish.tiedCount, points: pointsOf(profile, finish) })),
+    }));
 }
 
 function seasonIdsOf(cups: readonly Cup[]): string[] {
@@ -448,10 +468,10 @@ function finalContestIds(contests: readonly CountableCupContest[]): string[] {
   return contests.filter((contest) => contest.status === ContestStatus.COMPLETED).map((contest) => contest.id);
 }
 
-/** The points profile an open cup scores on, the league's: never deleted while a league names it, so a missing one is a broken row. */
-function profileOf(profiles: readonly PointsProfile[], league: Pick<League, 'id' | 'platformPointsProfileId'>): PointsProfile {
-  const profile = profiles.find((each) => each.id === league.platformPointsProfileId);
-  if (profile === undefined) throw new Error(`Points profile ${league.platformPointsProfileId} of league ${league.id} was not found.`);
+/** A points profile among those read: never deleted while a league or a crowned cup names it, so a missing one is a broken row. */
+function requireProfile(profiles: readonly PointsProfile[], pointsProfileId: string): PointsProfile {
+  const profile = profiles.find((each) => each.id === pointsProfileId);
+  if (profile === undefined) throw new Error(`Points profile ${pointsProfileId} was not found.`);
   return profile;
 }
 

@@ -1273,7 +1273,6 @@ export const enUS = {
       BACKFILL_RATING_BOX_SCORES: 'Box scores for player ratings',
       BUILD_PLAYER_TIER_SETS: 'Player tiers',
       CROWN_DUE_CUPS: 'Cup crowning',
-      FLAG_CROWNED_CUP_CORRECTION: 'Crowned cup correction check',
       REMAP_PROVIDER: 'Provider re-mapping',
       DRAW_SQUARES_BOARD: 'Squares draw',
       DRAW_SWEEPSTAKES: 'Sweepstakes draw',
