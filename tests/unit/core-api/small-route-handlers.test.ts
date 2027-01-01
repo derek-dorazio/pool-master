@@ -379,6 +379,7 @@ describe('selection handlers', () => {
     againstTheSpread: false,
     slate: null,
     survivor: null,
+    bracket: null,
     status: ContestEntryStatus.DRAFT,
     submittedAt: null,
     picksCloseAt: null,

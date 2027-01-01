@@ -143,6 +143,7 @@ export function pickEmWeekFixture(overrides: Partial<GamePicksResponse> = {}): G
     againstTheSpread: false,
     slate: null,
     survivor: null,
+    bracket: null,
     voidedPicks: [],
     status: 'DRAFT',
     ownEntry: true,

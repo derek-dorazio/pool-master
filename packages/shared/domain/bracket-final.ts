@@ -1,5 +1,6 @@
 import type { SportEventRoundMatchStructure } from './sport-catalog-types';
-import { SlotKind } from '@poolmaster/contract';
+import { PickOutcome, SlotKind } from '@poolmaster/contract';
+import { soleItem } from './list-picks';
 
 /** What finding an event's final reads of each of its games: its slot and where its winner goes. */
 export interface FinalCandidate {
@@ -37,4 +38,20 @@ export function finalRoundsOfMatches(
   eventRoundCount: number | null,
 ): Set<number> {
   return finalRoundNumbers(matches.map((match) => ({ roundNumber: match.roundNumber, slot: match.slot, advances: match.advancesToMatchId !== null })), eventRoundCount);
+}
+
+/** The bracket's final, its one game of the final's round (#2006); null while that round has not one game. */
+export function bracketFinal<Match extends Pick<SportEventRoundMatchStructure, 'roundNumber' | 'slot' | 'advancesToMatchId'>>(bracket: readonly Match[]): Match | null {
+  // A bracket contest's: its final is where its links end (#3722).
+  const finalRounds = finalRoundsOfMatches(bracket, null);
+  return soleItem(bracket.filter((match) => finalRounds.has(match.roundNumber))) ?? null;
+}
+
+/**
+ * Whether the champion an entry picked can no longer win the bracket (#4389): its pick of the final
+ * is busted, which it is from the day its team loses, not only once the final is played. False for a
+ * pick that shows no outcome yet (its bracket has not locked, or a preview).
+ */
+export function isChampionPickOut(finalPick: { outcome: PickOutcome | null }): boolean {
+  return finalPick.outcome === PickOutcome.BUSTED;
 }
