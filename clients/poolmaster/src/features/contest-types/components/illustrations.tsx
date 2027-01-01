@@ -47,7 +47,6 @@ function pill(x: number, y: number, width: number, fill: string, key?: string | 
   return <rect fill={fill} height="12" key={key} rx="6" width={width} x={x} y={y} />;
 }
 
-/** Each sport's scene. A `Record` over the sports, so a new sport needs its picture (#878). */
 /** A drawing for every sport: the type asks for one for each, so a new sport cannot go without. */
 const SPORT_SCENES: Record<Sport, Scene> = {
   GOLF: {
@@ -421,12 +420,12 @@ const STEP_SCENES: Record<StepPicture, Scene> = {
 };
 
 /** A scene's svg: announced by `label` when given, otherwise hidden beside its name. */
-function Illustration({ scene, className, label, testId }: { scene: Scene; className?: string; label?: string; testId?: string }) {
+function Illustration({ scene, className, label, testId }: { scene: Scene; className: string; label?: string; testId?: string }) {
   return (
     <svg
       aria-hidden={label === undefined || undefined}
       aria-label={label}
-      className={`block ${className ?? ''}`}
+      className={`block ${className}`}
       data-testid={testId}
       preserveAspectRatio="xMidYMid slice"
       role={label === undefined ? undefined : 'img'}
@@ -438,17 +437,33 @@ function Illustration({ scene, className, label, testId }: { scene: Scene; class
   );
 }
 
-/** A sport's picture; `decorative` when the sport's name sits beside it. */
-export function SportIllustration({ sport, className, decorative = false }: { sport: Sport; className?: string; decorative?: boolean }) {
-  return <Illustration className={className} label={decorative ? undefined : sportWord(sport, 'sceneLabel')} scene={SPORT_SCENES[sport]} />;
+/** A sport's picture as the small round mark that stands for the sport; `decorative` when the sport's name sits beside it. */
+export function SportIllustration({ sport, decorative = false }: { sport: Sport; decorative?: boolean }) {
+  return <Illustration className="shrink-0 rounded-full h-5 w-5" label={decorative ? undefined : sportWord(sport, 'sceneLabel')} scene={SPORT_SCENES[sport]} />;
 }
 
-/** A way to play's picture, always beside its name. */
-export function FormatIllustration({ contestType, className, testId }: { contestType: ContestType; className?: string; testId?: string }) {
-  return <Illustration className={className} scene={FORMAT_SCENES[contestType]} testId={testId} />;
+/** The places a way to play's picture is drawn, each with its own size. */
+const FORMAT_SIZES = {
+  /** Its own size, for a drawing made into a file. */
+  natural: '',
+  /** Fills the frame it is given, such as a `SectionRow`'s `picture`. */
+  frame: 'h-full w-full',
+  /** A small thumbnail in a line of them. */
+  thumbnail: 'h-8 w-12',
+  /** Across the top of a tile, as wide as the tile. */
+  tile: 'aspect-[16/10] w-full rounded-xl',
+  /** The same on an opened tile, which is wider, so it stops growing. */
+  openTile: 'aspect-[16/10] w-full rounded-xl max-h-48',
+  /** Beside a page's opening words on a computer; a phone leaves it out. */
+  besideIntro: 'hidden w-56 md:block',
+} as const;
+
+/** A way to play's picture, always beside its name. It owns its sizes: pick the place with `size`. */
+export function FormatIllustration({ contestType, size = 'natural', testId }: { contestType: ContestType; size?: keyof typeof FORMAT_SIZES; testId?: string }) {
+  return <Illustration className={FORMAT_SIZES[size]} scene={FORMAT_SCENES[contestType]} testId={testId} />;
 }
 
-/** A how-it-works step's picture, always beside the step's title. */
-export function StepIllustration({ step, className }: { step: StepPicture; className?: string }) {
-  return <Illustration className={className} scene={STEP_SCENES[step]} />;
+/** A how-it-works step's picture, always beside the step's title, as wide as its step. */
+export function StepIllustration({ step }: { step: StepPicture }) {
+  return <Illustration className="aspect-[16/10] w-full" scene={STEP_SCENES[step]} />;
 }

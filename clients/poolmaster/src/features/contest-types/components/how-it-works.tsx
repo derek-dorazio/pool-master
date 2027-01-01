@@ -11,13 +11,16 @@ function howItWorks(): readonly { picture: StepPicture; title: string }[] {
   ];
 }
 
-/** The three steps as How to Play's slim strip (#1701). */
-export function HowItWorksStrip({ className, testId }: { className?: string; testId: string }) {
+/**
+ * The three steps as How to Play's slim strip (#1701). It leads the page on a computer and follows
+ * the ways to play on a phone, so a page places it once for each and `shownOn` says which this is.
+ */
+export function HowItWorksStrip({ shownOn, testId }: { shownOn: 'computer' | 'phone'; testId: string }) {
   return (
-    <div className={className}>
+    <div className={shownOn === 'phone' ? 'md:hidden' : 'max-md:hidden'}>
       <StepStrip
         steps={howItWorks().map(({ picture, title }) => ({
-          picture: <StepIllustration className="aspect-[16/10] w-full" step={picture} />,
+          picture: <StepIllustration step={picture} />,
           title,
         }))}
         testId={testId}
@@ -32,7 +35,7 @@ export function HowItWorksSteps({ testId }: { testId: string }) {
     <NumberedSteps
       density="compact"
       steps={howItWorks().map(({ picture, title }) => ({
-        picture: <StepIllustration className="aspect-[16/10] w-full" step={picture} />,
+        picture: <StepIllustration step={picture} />,
         title,
       }))}
       testId={testId}

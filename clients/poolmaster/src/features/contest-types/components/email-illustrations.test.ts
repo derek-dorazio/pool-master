@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { emailIllustrations } from './email-illustrations';
 
 // The files committed under `public/email/`, by the path email links to.
-const committed = new Set(Object.keys(import.meta.glob('../../../public/email/**/*.{jpg,png,md}')).map((file) => file.replace('../../../public', '')));
-const drawn = Object.values(import.meta.glob<Record<string, string>>('../../../public/email/drawn.json', { eager: true, import: 'default' }))[0] ?? {};
+const committed = new Set(Object.keys(import.meta.glob('../../../../public/email/**/*.{jpg,png,md}')).map((file) => file.replace('../../../../public', '')));
+const drawn = Object.values(import.meta.glob<Record<string, string>>('../../../../public/email/drawn.json', { eager: true, import: 'default' }))[0] ?? {};
 
 const photoNote = (path: string) => path.replace(/\.jpg$/, '.source.md');
 /** The script's SHA-256 of a picture's source, in hex. */
