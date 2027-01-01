@@ -10,7 +10,7 @@ import {
   submitContestEntry,
   unselectContestPick,
 } from '@poolmaster/contract/sdk';
-import { ContestType } from '@poolmaster/shared/domain';
+import { ContestType, PicksSubmitRefusal } from '@poolmaster/shared/domain';
 import { attachContestEvent, buildLeagueWithCommissioner, buildRegisteredUser, seedContestFixture, contestTemplateFor } from './builders';
 import {
   cleanupFunctionalData,
@@ -393,6 +393,11 @@ describe('SDK Functional: Roster Selection', () => {
       openSlots: 0,
       cheapestFill: 0,
     });
+    // The pick's answer and the room say beforehand what the submit then does (#4364).
+    const refusal = expectSubmitted ? null : PicksSubmitRefusal.OVER_BUDGET;
+    expect(fullRoom.data.submitRefusal).toBe(refusal);
+    const room = expectDefined((await getSelectionState({ client: fixture.commissioner.client, path: { contestId: fixture.contestId }, query: { entryId: fixture.commissionerEntryId } })).data);
+    expect(room.submitRefusal).toBe(refusal);
 
     const submitted = await submitContestEntry({
       body: {},

@@ -6,14 +6,10 @@ import { useForm } from 'react-hook-form';
 import { useSearchParams } from 'react-router';
 import { ContestFormat, ContestOpening, ContestType, sportVocabulary } from '@poolmaster/contract';
 import { getEventOptions, listContestConfigTemplateChoicesOptions, type ContestConfigTemplateChoiceDto, type ContestConfigTemplateChoiceListResponse, type ContestOfferingDto, type LeagueDto, type SportEventResponse } from '@/lib/api';
-import {
-  EMPTY_CONTEST_RULES,
-  defaultCountedScoresFor,
-  parseContestRules,
-  tieredRosterSizeFor,
-  toContestRulesValues,
-  type ContestRulesBounds,
-} from '../contest-rules-form';
+import { tieredRosterSizeFor } from '../contest-rules/by-tier-rules';
+import { EMPTY_CONTEST_RULES, type ContestRulesBounds } from '../contest-rules/rules-module';
+import { parseContestRules, toContestRulesValues } from '../contest-rules-form';
+import { contestRulesOf } from '../contest-type-table';
 import {
   EMPTY_SCORING_SETTINGS_VALUES,
   scoringSettingsUiFor,
@@ -26,7 +22,6 @@ import {
   type CreateContestFormValues,
   createContestFormSchema,
   defaultPresetOf,
-  isCreatableContestType,
   pickSetOf,
 } from './create-contest-helpers';
 
@@ -88,12 +83,9 @@ export function useCreateContestForm(league: Pick<LeagueDto, 'id' | 'planEntitle
   const offeredEvent = offeringsQuery.data?.event ?? null;
   const sport = offeredEvent?.sport ?? null;
   const nextSlotName = offeredEvent?.nextSlotName ?? null;
-  const creatableOfferings = useMemo(
-    () => (offeringsQuery.data?.offerings ?? []).filter((offering) => isCreatableContestType(offering.contestType)),
-    [offeringsQuery.data],
-  );
+  const offerings = useMemo(() => offeringsQuery.data?.offerings ?? [], [offeringsQuery.data]);
   // Only offerings that can open now are offered; the rest say what they wait for.
-  const eventOfferings = useMemo(() => creatableOfferings.filter((offering) => offering.opening === ContestOpening.OPEN), [creatableOfferings]);
+  const eventOfferings = useMemo(() => offerings.filter((offering) => offering.opening === ContestOpening.OPEN), [offerings]);
   // The event's full read (its sport league, slots, tiers, prices and games), which a format's
   // presets and rules need: read only once a format can open on it, so the event is released. An
   // event not released yet is read by the root admin alone (getEvent), and its formats only wait.
@@ -106,19 +98,19 @@ export function useCreateContestForm(league: Pick<LeagueDto, 'id' | 'planEntitle
   const selectedEvent = eventQuery.data ?? null;
   // The formats that can open on the event, in the offerings' order.
   const offeredContestTypes = useMemo(
-    () => [...new Set(eventOfferings.map((offering) => offering.contestType))].filter(isCreatableContestType),
+    () => [...new Set(eventOfferings.map((offering) => offering.contestType))],
     [eventOfferings],
   );
   // The formats offered on it with no open setup yet, each with what its first offering waits for.
   const waitingFormats = useMemo((): WaitingFormat[] => {
     const waiting = new Map<CreatableContestType, ContestOfferingDto['openingReason']>();
-    for (const offering of creatableOfferings) {
-      if (isCreatableContestType(offering.contestType) && !offeredContestTypes.includes(offering.contestType) && !waiting.has(offering.contestType)) {
+    for (const offering of offerings) {
+      if (!offeredContestTypes.includes(offering.contestType) && !waiting.has(offering.contestType)) {
         waiting.set(offering.contestType, offering.openingReason);
       }
     }
     return [...waiting.entries()].map(([waitingType, openingReason]) => ({ contestType: waitingType, openingReason }));
-  }, [creatableOfferings, offeredContestTypes]);
+  }, [offerings, offeredContestTypes]);
   // The league's contest of each format already running on the event, when the API names one (#3460).
   const runningContestIds = useMemo(() => {
     const running = new Map<ContestType, string>();
@@ -293,7 +285,7 @@ export function useCreateContestForm(league: Pick<LeagueDto, 'id' | 'planEntitle
     requestSettled.current = true;
     const templateOffering = requestedTemplateId === null ? undefined : eventOfferings.find((offering) => offering.templateId === requestedTemplateId);
     const format = templateOffering?.contestType ?? offeredContestTypes.find((offered) => offered === requestedFormat);
-    if (format === undefined || !isCreatableContestType(format)) {
+    if (format === undefined) {
       return;
     }
     setIsFormatChosen(true);
@@ -326,21 +318,14 @@ export function useCreateContestForm(league: Pick<LeagueDto, 'id' | 'planEntitle
     setFormValues({ selectedTemplateId: preset?.id ?? '', ...(preset ? presetValues(preset) : {}) });
   }, [form, presetValues, presetsFor, selectedTemplateId, setFormValues, offeredTemplates]);
 
-  // A tiered contest's "Scores that count" starts at the default for the chosen event's tiers. A
-  // preset whose picks per tier the form still holds keeps its own count over the formula.
+  // A rule that follows the event rather than the commissioner (a tiered contest's "Scores that
+  // count" starts at the default for the chosen event's tiers) is set when the event's bounds or
+  // the preset's rules arrive, as the contest type's rules module says.
   useEffect(() => {
-    if (form.getValues('contestType') !== ContestType.TIERED) {
-      return;
-    }
-    const picksPerTier = form.getValues('picksPerTier');
     const preset = presets.find((template) => template.id === form.getValues('selectedTemplateId'));
-    if (preset?.configuration.contestType === ContestType.TIERED
-      && String(preset.configuration.picksPerTier) === picksPerTier) {
-      return;
-    }
-    const countedScores = defaultCountedScoresFor(picksPerTier, rulesBounds.tieredRosterChoices);
-    if (countedScores !== null) {
-      setFormValues({ countedScores });
+    const next = contestRulesOf(form.getValues('contestType')).followEvent?.(form.getValues(), preset?.configuration ?? null, rulesBounds) ?? null;
+    if (next !== null) {
+      setFormValues(next);
     }
   }, [form, presets, rulesBounds, setFormValues]);
 

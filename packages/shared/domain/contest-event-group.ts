@@ -3,7 +3,7 @@
  * else compares an event's dates for the list.
  */
 import { ContestEventGroup, ContestOpening } from '@poolmaster/contract';
-import { DAY_MS } from './lock-time';
+import { DAY_MS } from './durations';
 
 /**
  * How soon an event that cannot take a contest yet must start to be listed as Coming soon (owner,

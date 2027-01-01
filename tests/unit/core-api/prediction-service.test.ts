@@ -492,10 +492,11 @@ describe('PredictionService.submitGamePicks — submitting the week', () => {
 
   it('refuses a week whose confidence values repeat with 409 PREDICTION_CONFIDENCE_INVALID', async () => {
     const context = setup();
-    await context.service.saveGamePicks({
+    const view = await context.service.saveGamePicks({
       ...context.input,
       picks: [context.pick(context.games.thursday, 3), context.pick(context.games.sunday, 3), context.pick(context.games.monday, 1)],
     });
+    expect(view.submitRefusal).toBe(PicksSubmitRefusal.CONFIDENCE_INVALID);
 
     await expectRefused(context.service.submitGamePicks(context.input), 'PREDICTION_CONFIDENCE_INVALID', 409);
     expect(context.weekStatus()).toBe(ContestEntryStatus.DRAFT);
@@ -503,10 +504,11 @@ describe('PredictionService.submitGamePicks — submitting the week', () => {
 
   it('refuses a confidence week with a pick still carrying no value with 409 PREDICTION_CONFIDENCE_INVALID', async () => {
     const context = setup();
-    await context.service.saveGamePicks({
+    const view = await context.service.saveGamePicks({
       ...context.input,
       picks: [context.pick(context.games.thursday, 3), context.pick(context.games.sunday, null), context.pick(context.games.monday, 1)],
     });
+    expect(view.submitRefusal).toBe(PicksSubmitRefusal.CONFIDENCE_MISSING);
 
     await expectRefused(context.service.submitGamePicks(context.input), 'PREDICTION_CONFIDENCE_INVALID', 409);
   });
@@ -685,7 +687,7 @@ describe('PredictionService — a submitted week before the first kickoff', () =
     const view = await context.service.saveGamePicks({ ...context.input, picks: [context.pick(context.games.sunday, null)] });
     expect(view.status).toBe(ContestEntryStatus.DRAFT);
     expect(view.submittedAt).toBeNull();
-    expect(view.submitRefusal).toBe(PicksSubmitRefusal.CONFIDENCE_INVALID);
+    expect(view.submitRefusal).toBe(PicksSubmitRefusal.CONFIDENCE_MISSING);
   });
 
   it('answers that the save returned the week to draft only for the save that did, not for a draft week\'s save or a submitted week\'s valid change', async () => {

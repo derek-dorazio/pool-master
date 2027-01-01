@@ -217,9 +217,11 @@ export const enUS = {
       ALREADY_SUBMITTED: 'These picks are submitted.',
       SLATE_NOT_SET: 'This week’s games are set once its poll is out.',
       PICKS_INCOMPLETE: 'Pick every game before you submit.',
+      CONFIDENCE_MISSING: 'Give every pick a confidence value before you submit.',
       CONFIDENCE_INVALID: 'Give each pick a different confidence value before you submit.',
       ONE_PICK_REQUIRED: 'Make your one pick before you submit.',
       TEAM_ALREADY_USED: 'Your pick was used in another week or round. Pick another before you submit.',
+      OVER_BUDGET: 'Your picks cost more than the salary cap. Remove one before you submit.',
     },
     GameSidePickRefusal: {
       TEAM_WITHDRAWN: 'Withdrawn',
@@ -4759,7 +4761,7 @@ export const enUS = {
       // A pick'em week's lines.
       weekTiebreakerLabel: 'Tiebreaker · total {{unit}}, {{matchup}}',
       weekRankEvery: 'Rank every pick from 1 to {{total}}: {{missing}} still to rank.',
-      weekUseOnce: 'Use each value from 1 to {{total}} once: a value is on more than one pick.',
+      weekUseOnce: 'Use each value from 1 to {{total}} once.',
       weekPickOne: 'Pick one team to submit.',
       weekPickEvery: 'Pick every game to submit: {{n}} still to pick.',
       previewSweepstake: 'Members pick nothing in a sweepstakes: the draw deals each entry its {{participants}}.',
@@ -4852,7 +4854,6 @@ export const enUS = {
       finishColumn: 'Finish',
       finishProvisional: 'The finishing places shown are provisional: points count once the {{round}} result is official.',
       lineupOverBudget: 'Your picks cost {{spent}}, over the {{cap}} salary cap. Remove one to get under it, then submit.',
-      lineupDrawNothing: 'Picks in this contest are dealt by the commissioner’s draw, so there is nothing to submit.',
       helperPicked: 'Picked',
       helperOf: '{{n}} of {{total}}',
       helperSpent: 'Spent',

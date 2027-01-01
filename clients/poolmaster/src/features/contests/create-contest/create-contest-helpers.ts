@@ -1,68 +1,24 @@
 import { formText } from '@/features/shared/ui';
 import { displayString } from '@poolmaster/contract/display-strings';
-import type { LucideIcon } from 'lucide-react';
 import { z } from 'zod';
 import type { ContestConfigTemplateDto, SportEventDto, CreateContestRequest } from '@/lib/api';
-import { ContestType, type SportNoun, TierSetKind } from '@poolmaster/contract';
-import { hasWebEntryScreen, type WebEnterableContestType } from '../contest-entry-screens';
-import { CONTEST_RULES_FORM_SHAPE } from '../contest-rules-form';
+import { ContestType, TierSetKind } from '@poolmaster/contract';
+import { CONTEST_RULES_FORM_SHAPE } from '../contest-rules/rules-module';
 import { SCORING_SETTINGS_FORM_SHAPE } from '../contest-scoring-settings';
-import { CONTEST_TYPE_ICONS } from '../contest-type-icons';
+import { contestTypeRow } from '../contest-type-table';
+
+/** The contest types Create contest can make: the create request's own. */
+export type CreatableContestType = CreateContestRequest['contestType'];
 
 /**
- * The ways of picking Create contest can offer: the ones the create contract accepts whose
- * entries have a screen to pick on here.
- */
-export type CreatableContestType = Extract<CreateContestRequest['contestType'], WebEnterableContestType>;
-
-/**
- * The ways of picking Create contest offers, one card each, with its own rules fields. A `Record`
- * over the creatable types, so a type that gains an entry screen must gain a card. Each card says
- * what it means in the sport's words.
- */
-export const FORMAT_CHOICES: Record<CreatableContestType, { describe: (participant: SportNoun) => string; icon: LucideIcon }> = {
-  [ContestType.TIERED]: {
-    icon: CONTEST_TYPE_ICONS.TIERED,
-    describe: ({ many }) => displayString('page.contests.formatTiered', { participants: many }),
-  },
-  [ContestType.BUDGET_PICK]: {
-    icon: CONTEST_TYPE_ICONS.BUDGET_PICK,
-    describe: ({ one }) => displayString('page.contests.formatBudget', { participant: one }),
-  },
-  [ContestType.RANDOM_DRAW]: {
-    icon: CONTEST_TYPE_ICONS.RANDOM_DRAW,
-    describe: ({ many }) => displayString('page.contests.formatDraw', { participants: many }),
-  },
-  [ContestType.PICK_EM]: {
-    icon: CONTEST_TYPE_ICONS.PICK_EM,
-    describe: () => displayString('page.contests.formatPickEm'),
-  },
-  [ContestType.BRACKET]: {
-    icon: CONTEST_TYPE_ICONS.BRACKET,
-    describe: () => displayString('page.contests.formatBracket'),
-  },
-  [ContestType.SURVIVOR]: {
-    icon: CONTEST_TYPE_ICONS.SURVIVOR,
-    describe: () => displayString('page.contests.formatSurvivor'),
-  },
-  [ContestType.CLUTCH_CARD]: {
-    icon: CONTEST_TYPE_ICONS.CLUTCH_CARD,
-    describe: () => displayString('page.contests.formatClutchCard'),
-  },
-  [ContestType.SQUARES]: {
-    icon: CONTEST_TYPE_ICONS.SQUARES,
-    describe: () => displayString('page.contests.formatSquares'),
-  },
-};
-
-/**
- * The formats a sport's contests may use, in the order the API lists its offered contest types
- * (#2020): those whose entries have a screen to pick on here.
+ * The formats a sport's contests may use, one card each, in the order the API lists its offered
+ * contest types (#2020): each with its icon and what it means, from the contest type table.
  */
 export function formatChoicesFor(contestTypes: readonly ContestType[]) {
-  return contestTypes
-    .filter(hasWebEntryScreen)
-    .map((contestType) => ({ contestType, ...FORMAT_CHOICES[contestType] }));
+  return contestTypes.map((contestType) => {
+    const { describe, icon } = contestTypeRow(contestType);
+    return { contestType, describe, icon };
+  });
 }
 
 /**
@@ -80,21 +36,12 @@ export function pickSetOf(event: SportEventDto, contestType: ContestType, starti
   return { tierCount: set?.tierCount ?? 0, tieredRosterChoices: set?.tieredRosterChoices ?? [] };
 }
 
-export const creatableContestTypes = Object.values(ContestType).filter(hasWebEntryScreen) as [
-  CreatableContestType,
-  ...CreatableContestType[],
-];
-
-export function isCreatableContestType(contestType: ContestType): contestType is CreatableContestType {
-  return creatableContestTypes.some((creatable) => creatable === contestType);
-}
-
 export const createContestFormSchema = z.object({
   ...CONTEST_RULES_FORM_SHAPE,
   ...SCORING_SETTINGS_FORM_SHAPE,
   contestName: formText().min(1, { error: () => displayString('page.contests.createNameRequired') }),
   selectedTemplateId: z.string(),
-  contestType: z.enum(creatableContestTypes),
+  contestType: z.enum(ContestType),
   sportEventId: z.string().min(1, { error: () => displayString('page.contests.createChooseEvent') }),
   /** The game a squares contest is played on (#711); empty for every other format. */
   sportEventRoundMatchGameId: z.string(),

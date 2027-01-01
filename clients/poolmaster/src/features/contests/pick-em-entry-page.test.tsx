@@ -474,7 +474,7 @@ describe('Pick\'em contest entry page', () => {
   });
 
   it('ranks a confidence pool\'s picks on the team picked, sending only the pick and its new value, and shows both picks as the server swapped them', async () => {
-    const ranked = (packers: number, chiefs: number) => pickEmWeekFixture({ mode: 'CONFIDENCE', submitRefusal: 'CONFIDENCE_INVALID', games: week1Games({
+    const ranked = (packers: number, chiefs: number) => pickEmWeekFixture({ mode: 'CONFIDENCE', submitRefusal: 'CONFIDENCE_MISSING', games: week1Games({
       1: { pick: weekPick(NFL_TEAMS.packers, { confidence: packers }) },
       2: { pick: weekPick(NFL_TEAMS.chiefs, { confidence: chiefs }) },
       3: { pick: weekPick(NFL_TEAMS.eagles, { confidence: null }) },
