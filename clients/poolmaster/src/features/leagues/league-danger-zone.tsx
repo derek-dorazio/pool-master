@@ -9,17 +9,19 @@ import { CUSTOMER_LEAGUES_PATH } from '@/features/root-admin/manage-navigation';
 import {
   Button,
   DeleteButton,
+  refusalOf,
   SectionCard,
   SectionRow,
   SectionRows,
 } from '@/features/shared/ui';
 import { leagueReads } from './league-cache';
+import { leagueSettingsQueryOptions, leagueSettingsReads } from './use-league-settings-query';
 import { leagueListAfterLeagueGone, leagueListReads } from './use-leagues-query';
 import { customerLeagueReads } from '@/features/root-admin/use-customers-query';
 
 const inactivateLeagueWrite = apiWrite(inactivateLeagueMutation, {
   // Customers › Leagues shows each league's status.
-  invalidates: (answer) => [...leagueReads(answer.league), ...customerLeagueReads()],
+  invalidates: (answer) => [...leagueReads(answer.league), ...leagueSettingsReads(answer.league.id), ...customerLeagueReads()],
   saved: (answer) => ({ title: displayString('page.leagues.dangerZoneInactivated', { name: answer.league.name }), tone: 'success' }),
   refused: { fallback: displayString('page.leagues.dangerZoneInactivateFailed') },
   // It stops the league for every member, so it asks first.
@@ -33,7 +35,7 @@ const inactivateLeagueWrite = apiWrite(inactivateLeagueMutation, {
 });
 
 const activateLeagueWrite = apiWrite(activateLeagueMutation, {
-  invalidates: (answer) => [...leagueReads(answer.league), ...customerLeagueReads()],
+  invalidates: (answer) => [...leagueReads(answer.league), ...leagueSettingsReads(answer.league.id), ...customerLeagueReads()],
   saved: (answer) => ({ title: displayString('page.leagues.dangerZoneActivated', { name: answer.league.name }), tone: 'success' }),
   refused: { fallback: displayString('page.leagues.dangerZoneActivateFailed') },
   log: { feature: 'league-danger-zone', action: 'league.activate' },
@@ -59,8 +61,8 @@ const deleteLeagueWrite = apiWrite(deleteLeagueMutation, {
 });
 
 /**
- * The league's lifecycle: inactivate (or activate again) and delete. Delete is open only to an
- * inactive league and asks for the end of its web address (the league code) typed back.
+ * The league's lifecycle: inactivate (or activate again) and delete. Delete is held with the
+ * settings read's `deleteRefusal`, and asks for the end of the league's web address (its code) typed back.
  */
 export function LeagueDangerZone({ league }: { league: LeagueDto }) {
   const auth = useAuth();
@@ -75,11 +77,13 @@ export function LeagueDangerZone({ league }: { league: LeagueDto }) {
   };
 
   return (
-      <SectionCard
-        help={displayString('page.leagues.dangerZoneActionsThatStop')}
-        testId="league-danger-zone"
-        tone="danger"
-      >
+    <SectionCard
+      help={displayString('page.leagues.dangerZoneActionsThatStop')}
+      reads={leagueSettingsQueryOptions(league.id)}
+      testId="league-danger-zone"
+      tone="danger"
+    >
+      {({ deleteRefusal }) => (
         <SectionRows>
           {isInactive ? (
             <SectionRow
@@ -126,13 +130,14 @@ export function LeagueDangerZone({ league }: { league: LeagueDto }) {
                 data-testid="league-delete"
                 label={displayString('page.leagues.dangerZoneDeleteLeague')}
                 size="sm"
-                unavailable={isInactive ? undefined : displayString('page.leagues.dangerZoneDeleteInactivateFirst')}
+                refusal={refusalOf('LeagueDeleteRefusal', deleteRefusal)}
               />
             )}
             facts={displayString('page.leagues.dangerZoneDeleteFacts')}
             name="Delete league"
           />
         </SectionRows>
-      </SectionCard>
+      )}
+    </SectionCard>
   );
 }

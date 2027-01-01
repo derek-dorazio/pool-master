@@ -391,7 +391,7 @@ describe('Squares board', () => {
       renderPage('/league/BIGDAWGS/contests/contest-1/leaderboard');
       await screen.findByTestId('squares-grid');
 
-      getSquaresBoardMock.mockResolvedValue({ error: { error: { code: 'FORBIDDEN', kind: 'FORBIDDEN', message: 'Not a member.' } }, response: new Response(null, { status: 403 }) });
+      getSquaresBoardMock.mockResolvedValue({ error: { error: { code: 'FORBIDDEN', kind: 'NO_ACCESS', message: 'Not a member.' } }, response: new Response(null, { status: 403 }) });
       await act(() => vi.advanceTimersByTimeAsync(61_000));
       expect(await screen.findByTestId('squares-board-error')).toBeInTheDocument();
       expect(screen.queryByTestId('squares-grid')).not.toBeInTheDocument();

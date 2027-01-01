@@ -42,6 +42,7 @@ function toSelectionParticipantDto(
     orderIndex: participant.orderIndex ?? null,
     isAvailable: participant.isAvailable,
     isSelected: participant.isSelected,
+    pickRefusal: participant.pickRefusal,
   };
 }
 

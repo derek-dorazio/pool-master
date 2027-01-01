@@ -204,6 +204,9 @@ export const enUS = {
     LeagueChangeRefusal: {
       LEAGUE_INACTIVE: 'This league is inactive, so it takes no changes until a commissioner activates it again.',
     },
+    LeagueDeleteRefusal: {
+      LEAGUE_ACTIVE: 'Inactivate the league first.',
+    },
     SquadChangeRefusal: {
       SQUAD_INACTIVE: 'This team is inactive, so it takes no changes until an owner joins it again.',
     },
@@ -231,7 +234,14 @@ export const enUS = {
     },
     GameSidePickRefusal: {
       TEAM_WITHDRAWN: 'Withdrawn',
-      TEAM_USED: 'Used',
+      TEAM_USED: 'Used · {{where}}',
+    },
+    ParticipantPickRefusal: {
+      // A sport with its own word for being out reads that (`refusalWords`).
+      WITHDRAWN: 'Withdrawn',
+      ELIMINATED: 'Eliminated',
+      DISQUALIFIED: 'Disqualified',
+      NO_PRICE: 'No price',
     },
     ContestEntryRefusal: {
       ENTRIES_CLOSED: 'Entries are closed.',
@@ -1350,9 +1360,9 @@ export const enUS = {
       CONTEST_ENTRY_REMINDER_SEND: 'Entry reminder sent by a commissioner',
     },
     EntryReminderBlock: {
-      ENTRIES_CLOSED: 'Entries are closed',
-      NOT_IN_PLAN: 'Not in plan',
-      SENT_RECENTLY: 'Sent recently',
+      ENTRIES_CLOSED: 'Entries are closed, so there is nobody to remind.',
+      NOT_IN_PLAN: 'Your league’s plan doesn’t include entry reminders.',
+      SENT_RECENTLY: 'Reminder sent. You can send another from {{when}}.',
     },
     EmailSkipReason: {
       EMAIL_DISABLED: 'Email off',
@@ -3587,7 +3597,6 @@ export const enUS = {
       dangerZoneDeleted: '{{name}} deleted',
       dangerZoneInactivateFacts: 'Stops new entries and changes. Members can still see standings and history. You can activate it again later.',
       dangerZoneDeleteFacts: 'Permanently removes the league and all its history.',
-      dangerZoneDeleteInactivateFirst: 'Inactivate the league first.',
       dangerZoneInactivateFailed: 'We could not inactivate this league.',
       dangerZoneDeleteFailed: 'We could not delete this league.',
       homeHeroesStandingRow: '{{position}} · {{name}}',
@@ -3901,7 +3910,6 @@ export const enUS = {
       ownersReplace: 'Replace',
       ownersCancel: 'Cancel',
       myTeamThisPageIs: 'This page is unavailable',
-      myTeamThisLeagueIs: "This league is inactive, so you can't create a team in it.",
       myTeamOnlyLeagueMembers: 'Only league members have a team here.',
       myTeamYouArenT: "You aren't playing in this league",
       pastContestsLoadingYourPast: 'Loading your past contests...',
@@ -4291,7 +4299,6 @@ export const enUS = {
       budgetCheapestLeft_other: 'The cheapest {{participants}} left for your {{count}} places cost {{amount}}, more than you have left.',
       budgetAddParticipant: 'Add {{participant}}',
       budgetPicked: 'Picked',
-      budgetNoPrice: 'No price',
       budgetRosterFull: 'Roster full',
       budgetYourPicksCount: 'Your {{participants}} ({{picked}}/{{total}})',
       budgetRemoveName: 'Remove {{name}}',
@@ -4363,7 +4370,6 @@ export const enUS = {
       manageEventTiers: 'Tiers · {{event}}',
       manageTiers: 'Tiers',
       manageDeleteContest: 'Delete contest',
-      manageDeleteInactiveLeague: 'The league is inactive, so this contest can’t be deleted.',
       manageDeleteFacts: 'Removes this contest for good. Possible only until you open it to the league.',
       // A contest page: its entries.
       listSubmitted: 'Submitted',
@@ -4398,7 +4404,6 @@ export const enUS = {
       sendReminderDone_one: 'Reminder on its way to {{count}} person.',
       sendReminderDone_other: 'Reminder on its way to {{count}} people.',
       sendReminderFailed: 'We couldn’t send the reminder. Please try again.',
-      sendReminderAgainFrom: 'Reminder sent. You can send another from',
       listFull: 'This contest is full · it takes {{cap}} entries',
       listExpandContest: 'Expand contest',
       listEntries: 'Entries',
@@ -4761,7 +4766,6 @@ export const enUS = {
       peekNone: 'None',
       peekTeamPage: 'Team page',
       peekTeamSubtitle: 'Team · {{owners}}',
-      optionUsed: 'Used · {{where}}',
       optionPicked: 'Picked',
       pickRowLocked: 'Locked',
       pickRowRank: 'Rank',

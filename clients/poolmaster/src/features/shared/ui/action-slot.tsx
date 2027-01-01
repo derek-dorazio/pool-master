@@ -44,7 +44,7 @@ type ActionSlotProps = {
  * a page used to decide: the size, from the place; the order, the main action last and a
  * destructive one first, never the main one; and the fold. Up to two actions are drawn as their standard buttons. More than two keep the main one
  * as a button and fold the rest into the "⋯" menu, and so does a row's second action on a
- * phone. A folded action is the same action: it asks, runs, says why it is unavailable and
+ * phone. A folded action is the same action: it asks, runs, says why it is refused and
  * reports as its button would.
  *
  * Internal to shared UI: a page gives a slot its `actionOf` data and never draws this itself.

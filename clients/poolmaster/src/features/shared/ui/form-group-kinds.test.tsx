@@ -7,6 +7,7 @@ import { apiWrite } from "@/lib/api-writes";
 import { dismissAllToasts } from "@/lib/toast-store";
 import { FormDialog } from "./form-dialog";
 import { Toaster } from "./toaster";
+import { refusalOf } from "./refusal";
 
 /** Stands in for a generated request schema: every limit below is the API's, read by the form. */
 const zSetUpRequest = z.object({
@@ -23,9 +24,9 @@ type Answer = { id: string };
 const COVERS = [
   { value: "WEEK", label: "One week", description: "Every game of one week." },
   { value: "SEASON", label: "Whole season", description: "Every week, one board." },
-  { value: "PLAYOFFS", label: "Playoffs", unavailable: "The playoffs have started." },
+  { value: "PLAYOFFS", label: "Playoffs", refusal: refusalOf("ContestEntryRefusal", "ENTRIES_CLOSED") },
 ] as const;
-const PICK_STYLES = [{ value: "STRAIGHT", label: "Straight up" }, { value: "SPREAD", label: "Against the spread", unavailable: "This league has no point spreads." }] as const;
+const PICK_STYLES = [{ value: "STRAIGHT", label: "Straight up" }, { value: "SPREAD", label: "Against the spread", refusal: refusalOf("ContestEntryRefusal", "CONTEST_FULL") }] as const;
 const REMINDERS = [{ value: "OPENS", label: "When picks open" }, { value: "CLOSES", label: "Before picks close" }, { value: "RESULTS", label: "When results are in", locked: "Results emails always go out." }] as const;
 const SCORINGS = [{ value: "STANDARD", label: "Standard" }, { value: "CONFIDENCE", label: "Confidence points" }] as const;
 const log = { feature: "form-group-kinds-test", action: "contest.setUp" };
@@ -78,12 +79,12 @@ describe("the form's group kinds", () => {
     expect(send.mock.calls[0]?.[0].body).toEqual({ covers: "SEASON", pickStyle: "STRAIGHT", reminders: ["CLOSES", "RESULTS"], invites: ["ann@example.com"], timeZone: "America/Chicago", scoring: "CONFIDENCE" });
   });
 
-  it("keeps a choice the API says is unavailable on show, off, with the API's reason", () => {
+  it("keeps a choice the API refuses on show, held, with the API's reason", () => {
     show({ send: sends() });
-    expect(screen.getByTestId("setup-covers-PLAYOFFS")).toBeDisabled();
-    expect(screen.getByTestId("setup-covers-PLAYOFFS-unavailable")).toHaveTextContent("The playoffs have started.");
-    expect(screen.getByTestId("setup-pickStyle-SPREAD")).toBeDisabled();
-    expect(screen.getByTestId("setup-pickStyle-SPREAD-unavailable")).toHaveTextContent("Against the spread This league has no point spreads.");
+    expect(screen.getByTestId("setup-covers-PLAYOFFS")).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByTestId("setup-covers-PLAYOFFS-refused")).toHaveTextContent("Entries are closed.");
+    expect(screen.getByTestId("setup-pickStyle-SPREAD")).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByTestId("setup-pickStyle-SPREAD-refused")).toHaveTextContent("Against the spread This contest is full.");
     expect(screen.getByTestId("picture-WEEK")).toBeInTheDocument();
   });
 

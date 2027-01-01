@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { MemoryRouter, Route, Routes, useLocation, useNavigate, type InitialEntry, Outlet } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
-import { PlanFeature, LeagueStatus } from '@poolmaster/contract';
+import { LeagueDeleteRefusal, LeagueStatus, PlanFeature } from '@poolmaster/contract';
 import { bindApiMocks } from '@/test/msw-api';
 import { AuthProvider } from '@/features/auth/auth-provider';
 import { Toaster } from '@/features/shared/ui';
@@ -157,7 +157,7 @@ function primeMocks({
   favorites?: { favoriteSportLeagueIds?: string[] };
   profiles?: ReturnType<typeof buildChampionshipProfiles>;
 } = {}) {
-  getLeagueSettingsMock.mockResolvedValue(apiSuccess({ commissioners: [buildMemberUser()], favoriteSportLeagueIds: [], ...favorites }));
+  getLeagueSettingsMock.mockResolvedValue(apiSuccess({ commissioners: [buildMemberUser()], favoriteSportLeagueIds: [], deleteRefusal: isActive ? LeagueDeleteRefusal.LEAGUE_ACTIVE : null, ...favorites }));
   getCurrentChampionshipYearMock.mockResolvedValue(apiSuccess({ currentYear: 2026 }));
   listChampionshipProfilesMock.mockResolvedValue(apiSuccess(profiles));
   getCurrentUserMock.mockResolvedValue(apiSuccess({ user: buildCurrentUser({ isRootAdmin }) }));
@@ -290,6 +290,7 @@ describe('League settings', () => {
     getLeagueSettingsMock.mockResolvedValue(apiSuccess({
       commissioners: [buildMemberUser({ id: 'user-3', name: 'Avery Teamless' }), buildMemberUser({ id: 'user-1', name: 'Casey Commissioner' })],
       favoriteSportLeagueIds: [],
+      deleteRefusal: LeagueDeleteRefusal.LEAGUE_ACTIVE,
     }));
 
     renderCommissionerTools();
@@ -360,7 +361,7 @@ describe('League settings', () => {
     expect(screen.getByTestId('league-settings-edit')).toHaveAttribute('aria-disabled', 'true');
     expect(screen.getByTestId('league-settings-championships-edit')).toHaveAttribute('aria-disabled', 'true');
     expect(screen.queryByRole('button', { name: 'Inactivate league' })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Activate league' })).toBeEnabled();
+    expect(await screen.findByRole('button', { name: 'Activate league' })).toBeEnabled();
   });
 
   it('activates an inactive league straight away', async () => {

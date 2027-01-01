@@ -23,10 +23,10 @@ export const PHONE_TAP_TARGET = "max-sm:inline-flex max-sm:min-h-11 max-sm:items
 export const PHONE_REACH = "max-sm:-my-3.5 max-sm:py-3.5";
 
 /**
- * For a line of buttons centred on each other: where one is unavailable, with its reason under it,
+ * For a line of buttons centred on each other: where one is refused, with its reason under it,
  * they stand on their top edge instead, so the reason never pushes its neighbour down.
  */
-export const TOP_EDGE_WHEN_UNAVAILABLE = "has-[[aria-disabled=true]+p]:items-start";
+export const TOP_EDGE_WHEN_REFUSED = "has-[[aria-disabled=true]+p]:items-start";
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));

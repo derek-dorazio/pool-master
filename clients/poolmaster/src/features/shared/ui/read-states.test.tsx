@@ -3,6 +3,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/lib/errors";
 import { QueryState } from "./read-states";
+import { refusedByTheApi } from "@/test/refused-by-the-api";
 
 describe("QueryState", () => {
   const renderRows = (rows: string[]) => <ul>{rows.map((row) => <li key={row}>{row}</li>)}</ul>;
@@ -91,10 +92,10 @@ describe("QueryState", () => {
   });
 
   it.each([
-    { status: 404, words: "We can't find this." },
-    { status: 403, words: "You don't have access to this." },
-  ])("says so with no Try again when the API answers $status, since reading again cannot help", ({ status, words }) => {
-    const error = new ApiError({ error: { code: "NOT_FOUND", kind: 'INVALID_REQUEST', message: "x" } }, status);
+    { kind: "NOT_FOUND", words: "We can't find this." },
+    { kind: "NO_ACCESS", words: "You don't have access to this." },
+  ] as const)("says so with no Try again when the API answers $kind, since reading again cannot help", ({ kind, words }) => {
+    const error = refusedByTheApi(kind);
     render(<QueryState query={{ data: undefined, isError: true, error, refetch }} testId="standings">{renderRows}</QueryState>);
 
     expect(screen.getByTestId("standings-error")).toHaveTextContent(words);
@@ -128,8 +129,8 @@ describe("QueryState", () => {
     expect(screen.getByTestId("team-error")).toHaveTextContent("Too many requests. Wait a minute and try again.");
   });
 
-  it.each([408, 429])("keeps Try again when the API answers %s, with the code's own words, since the next try may work", (status) => {
-    const error = new ApiError({ error: { code: "RATE_LIMITED", kind: 'RATE_LIMIT', message: "x" } }, status);
+  it.each(["RATE_LIMIT", "BUSY"] as const)("keeps Try again when the API answers %s, with the code's own words, since the next try may work", (kind) => {
+    const error = refusedByTheApi(kind, "RATE_LIMITED");
     render(<QueryState error="We couldn't load this team." query={{ data: undefined, isError: true, error, refetch }} testId="team">{renderRows}</QueryState>);
 
     expect(screen.getByTestId("team-error")).toHaveTextContent("Too many requests. Wait a minute and try again.");
@@ -145,7 +146,7 @@ describe("QueryState", () => {
   });
 
   it("keeps the screen's sentence for a refusal this build has no words for, still with no Try again", () => {
-    const error = new ApiError("<html>", 409);
+    const error = refusedByTheApi();
     render(<QueryState error="We couldn't load this contest." query={{ data: undefined, isError: true, error, refetch }} testId="contest">{renderRows}</QueryState>);
 
     expect(screen.getByTestId("contest-error")).toHaveTextContent("We couldn't load this contest.");

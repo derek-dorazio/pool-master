@@ -653,6 +653,18 @@ describe('#324 SelectionService.getSelectionState', () => {
     expect(view.selectionGroups[0].participants.find((row) => row.sportEventParticipantId === 'sep-a')?.isAvailable).toBe(false);
   });
 
+  it('answers why each row cannot be picked, and nothing for one that can or that the entry holds, withdrawn or not', async () => {
+    const { service } = setup({
+      field: [fieldRow('sep-a', 'p-a', false), fieldRow('sep-b', 'p-b', false), fieldRow('sep-c', 'p-c'), fieldRow('sep-d', 'p-d')],
+      picks: [pick('pick-b', 'p-b', 'sep-b')],
+    });
+
+    const view = await service.getSelectionState({ contestId: CONTEST_ID, actorUserId: OWNER_USER_ID });
+
+    expect(Object.fromEntries(view.selectionGroups.flatMap((group) => group.participants).map((row) => [row.sportEventParticipantId, row.pickRefusal])))
+      .toEqual({ 'sep-a': 'WITHDRAWN', 'sep-b': null, 'sep-c': null, 'sep-d': null });
+  });
+
   it('places each pick in the room\'s history in its tier\'s round', async () => {
     const { service } = setup({
       picks: [
@@ -1535,6 +1547,21 @@ describe('SelectionService budget rooms (#93): the cap blocks submitting, never 
       statusCode: 400,
     });
     expect(addPick).not.toHaveBeenCalled();
+  });
+
+  it('answers NO_PRICE on a budget room\'s row with no price, the reason its pick is refused by', async () => {
+    const { service } = setup({
+      ...BUDGET,
+      valuations: VALUATIONS.map((valuation) =>
+        (valuation as { sportEventParticipantId: string }).sportEventParticipantId === 'sep-d'
+          ? { ...(valuation as object), price: null }
+          : valuation),
+    });
+
+    const view = await service.getSelectionState({ contestId: CONTEST_ID, actorUserId: OWNER_USER_ID });
+
+    expect(view.selectionGroups.flatMap((group) => group.participants).filter((row) => row.pickRefusal !== null).map((row) => [row.sportEventParticipantId, row.pickRefusal]))
+      .toEqual([['sep-d', 'NO_PRICE']]);
   });
 
   it('sends a submitted entry back to DRAFT when a swap takes its full lineup over the cap', async () => {

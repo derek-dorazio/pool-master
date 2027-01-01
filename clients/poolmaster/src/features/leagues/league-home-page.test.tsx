@@ -69,7 +69,7 @@ function ChampionshipSettingsDestination() {
 }
 
 function renderLeagueHome(initialEntry = '/league/BIGDAWGS') {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, retryDelay: 0 } } });
   return render(
     <QueryClientProvider client={queryClient}>
       <AuthProvider>

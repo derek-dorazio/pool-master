@@ -38,7 +38,7 @@ const golfEvent = { id: 'event-golf', name: 'The Masters', weekName: null, sport
 const nflEvent = { id: 'event-nfl', name: null, weekName: { league: 'NFL', weekNumber: 12 }, sport: 'FOOTBALL' } as const;
 
 function golferRow(id: string, name: string, selected: readonly string[]) {
-  return { sportEventParticipantId: id, participantId: `p-${id}`, participantName: name, status: SportEventParticipantStatus.ACTIVE, seedNumber: null, isAvailable: true, isSelected: selected.includes(id) };
+  return { sportEventParticipantId: id, participantId: `p-${id}`, participantName: name, status: SportEventParticipantStatus.ACTIVE, seedNumber: null, isAvailable: true, pickRefusal: null, isSelected: selected.includes(id) };
 }
 
 /** The Masters' first two tiers, one pick from each, with `selected` the trial picks the server answers with. */

@@ -1,13 +1,14 @@
 import type { StoryObj } from "@storybook/react-vite";
 import { apiWrite, askedConsequence, writesThatWait } from "@/lib/api-writes";
-import { ApiError } from "@/lib/errors";
 import { Button } from "./action-button";
 import { LinkButton } from "./button";
 import { FormDialog } from "./form-dialog";
 import { FormPage } from "./form-page";
 import { RowActionsMenu } from "./row-actions-menu";
 import { Switch } from "./switch";
+import { refusalOf } from "./refusal";
 import type { GalleryMeta } from "../../../../.storybook/inventory";
+import { refusedByTheApi } from "@/test/refused-by-the-api";
 
 type Request = { path: { entryId: string } };
 type Answer = { entry: { id: string } };
@@ -16,7 +17,7 @@ const request: Request = { path: { entryId: "entry-1" } };
 const log = { feature: "gallery", action: "gallery.press" };
 const after = (milliseconds: number, lands: boolean) => () => ({
   mutationFn: () => new Promise<Answer>((resolve, reject) => {
-    setTimeout(() => (lands ? resolve({ entry: { id: "entry-1" } }) : reject(new ApiError({}, 409))), milliseconds);
+    setTimeout(() => (lands ? resolve({ entry: { id: "entry-1" } }) : reject(refusedByTheApi())), milliseconds);
   }),
 });
 
@@ -157,9 +158,9 @@ export const AsksForATypedName: Story = {
   ),
 };
 
-/** Cannot be pressed now, and says why in a line the person reads. */
-export const Unavailable: Story = {
-  render: () => <Button unavailable="Entries closed at 1:00 PM.">Start entry</Button>,
+/** The API rules the action out now: it is held, with the API's reason in a line the person reads. */
+export const RuledOut: Story = {
+  render: () => <Button refusal={refusalOf("ContestEntryRefusal", "ENTRIES_CLOSED")}>Start entry</Button>,
 };
 
 /**

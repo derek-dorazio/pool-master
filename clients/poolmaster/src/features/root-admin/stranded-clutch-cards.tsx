@@ -1,7 +1,7 @@
 import { errorDetailsOf } from '@poolmaster/contract/error-details';
 import { Text } from '@/features/shared/ui';
 import type { ClutchCardsRunningDetails } from '@/lib/api';
-import { refusalOf } from '@/lib/errors';
+import { errorAnswerOf } from '@/lib/errors';
 
 /**
  * The Clutch Cards a change would strand (#3536, #3557), as list items: each by name, with its
@@ -22,7 +22,7 @@ export function StrandedClutchCardItems({ showSportLeague = false, stranded }: {
 
 /** The Clutch Cards a refusal names in its details, from whichever of the three refusals carries them. */
 function strandedOf(error: unknown): ClutchCardsRunningDetails | undefined {
-  const refusal = refusalOf(error);
+  const refusal = errorAnswerOf(error);
   return errorDetailsOf('SPORT_LEAGUE_CLUTCH_CARD_RUNNING', refusal)
     ?? errorDetailsOf('PROVIDER_CLUTCH_CARD_RUNNING', refusal)
     ?? errorDetailsOf('PROVIDER_SWITCH_NOT_READY', refusal);

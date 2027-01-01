@@ -5,7 +5,7 @@ import type { CreateContestRequest } from '@/lib/api';
 import { sportVocabulary } from '@poolmaster/contract';
 import { createContest } from '@/lib/api';
 import { refusalOfferOf } from '@poolmaster/contract/error-details';
-import { ApiError, extractErrorMessage, hasErrorCode, refusalOf } from '@/lib/errors';
+import { ApiError, extractErrorMessage, hasErrorCode, errorAnswerOf } from '@/lib/errors';
 import { getLogger } from '@/lib/logger';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { asOfRead } from '@/lib/timed-read';
@@ -257,7 +257,7 @@ export function CreateContestPage() {
       )}
       preview={(
         <>
-          {planRefused ? <PlanRefusalNotice league={league} offer={refusalOfferOf(refusalOf(createMutation.error))} /> : null}
+          {planRefused ? <PlanRefusalNotice league={league} offer={refusalOfferOf(errorAnswerOf(createMutation.error))} /> : null}
           {contestType !== null && draft.memberRules !== null ? (
             <MemberPreview eventName={eventNameLabel(event)} name={values.contestName} rules={draft.memberRules} contestType={contestType} />
           ) : null}

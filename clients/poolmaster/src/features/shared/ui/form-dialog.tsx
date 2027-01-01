@@ -2,7 +2,9 @@ import { displayString } from '@poolmaster/contract/display-strings';
 import type { WriteRequest } from "@/lib/api-writes";
 import { DialogActions } from "./dialog-actions";
 import { useFormEngine, type FormOf, type FormSchema } from "./form";
+import { RefusableFields } from "./form-refusal";
 import { Modal } from "./modal-templates";
+import type { StatedRefusal } from "./refusal";
 
 type FormDialogFrame = {
   open: boolean;
@@ -12,6 +14,8 @@ type FormDialogFrame = {
   /** Only when the dialog needs one line on what it changes. */
   description?: string;
   size?: "sm" | "md" | "lg" | "xl";
+  /** Why the API says the form cannot be saved now. The dialog says so above the fields, which are held, and the button is off. */
+  refusal?: StatedRefusal | null;
 };
 
 export type FormDialogProps<Schema extends FormSchema, TAnswer, TRequest extends WriteRequest> = FormDialogFrame & FormOf<Schema, TAnswer, TRequest>;
@@ -45,7 +49,7 @@ export type FormDialogProps<Schema extends FormSchema, TAnswer, TRequest extends
  *     bound an API read gave.
  *   - `select`: one of a list, as a drop-down.
  *   - `choice`: one of a few, all on show: segments, or `look: "cards"`. An option may be
- *     `unavailable` with the API's reason.
+ *     refused, with the API's `refusal`.
  *   - `checks`: any number of a list, a tick each. An option may be `locked` with the API's
  *     reason.
  *   - `yesNo`: one yes or no saved with the form, as a checkbox. Not when it takes effect at once:
@@ -79,8 +83,13 @@ export function FormDialog<Schema extends FormSchema, TAnswer, TRequest extends 
   return props.open ? <OpenFormDialog {...props} /> : null;
 }
 
-function OpenFormDialog<Schema extends FormSchema, TAnswer, TRequest extends WriteRequest>({ description, onClose, size = "md", title, ...formOf }: FormDialogProps<Schema, TAnswer, TRequest>) {
+function OpenFormDialog<Schema extends FormSchema, TAnswer, TRequest extends WriteRequest>({ description, onClose, refusal = null, size = "md", title, ...formOf }: FormDialogProps<Schema, TAnswer, TRequest>) {
   const engine = useFormEngine(formOf, { onLeft: onClose, onSaved: onClose });
+  const reasonId = `${formOf.testId}-save-reason`;
+  // A submit from Enter in a field passes the button, so the refusal is asked here too.
+  const submit = () => {
+    if (refusal === null) engine.submit();
+  };
   return (
     <>
       <Modal
@@ -90,11 +99,12 @@ function OpenFormDialog<Schema extends FormSchema, TAnswer, TRequest extends Wri
             actionLabel={engine.actionLabel ?? displayString('page.shared.buttonSave')}
             actionTestId={`${formOf.testId}-save`}
             cancelLabel={displayString('page.shared.buttonCancel')}
-            isActionDisabled={!engine.canSave}
-            isActionHeld={engine.isHeld}
-            offBecause={engine.canSave ? undefined : displayString('page.shared.formNothingChanged')}
+            describedBy={refusal === null ? undefined : reasonId}
+            isActionDisabled={refusal === null && !engine.canSave}
+            isActionHeld={engine.isHeld || refusal !== null}
+            offBecause={refusal !== null || engine.canSave ? undefined : displayString('page.shared.formNothingChanged')}
             isPending={engine.isBusy}
-            onAction={engine.submit}
+            onAction={submit}
             onCancel={engine.leave}
             submitsForm
           />
@@ -104,14 +114,15 @@ function OpenFormDialog<Schema extends FormSchema, TAnswer, TRequest extends Wri
         onOpenChange={(isOpen) => {
           if (!isOpen) engine.leave();
         }}
-        onSubmit={engine.submit}
+        onSubmit={submit}
         open
         size={size}
         testId={`${formOf.testId}-dialog`}
         title={title}
       >
-        {engine.message}
-        {engine.fields}
+        <RefusableFields message={engine.message} reasonId={reasonId} refusal={refusal} staysLive={formOf.submits !== undefined} testId={formOf.testId}>
+          {engine.fields}
+        </RefusableFields>
       </Modal>
       {engine.discardQuestion}
     </>

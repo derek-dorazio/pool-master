@@ -1,7 +1,7 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import { Fragment, type ReactNode } from "react";
 import { Link } from "react-router";
-import { cn, PHONE_TAP_TARGET, TOP_EDGE_WHEN_UNAVAILABLE } from "./class-names";
+import { cn, PHONE_TAP_TARGET, TOP_EDGE_WHEN_REFUSED } from "./class-names";
 import { FactValue, type Fact, type StatusFact } from "./fact-kinds";
 import { Heading } from "./heading";
 import { IconAvatar } from "./icon-avatar";
@@ -162,7 +162,7 @@ export function PageHeader({
           </div>
         ) : null}
         {hasActions(actions) ? (
-          <div className={cn("flex flex-wrap items-center gap-2", TOP_EDGE_WHEN_UNAVAILABLE)} data-testid={testId ? `${testId}-actions` : undefined}>
+          <div className={cn("flex flex-wrap items-center gap-2", TOP_EDGE_WHEN_REFUSED)} data-testid={testId ? `${testId}-actions` : undefined}>
             <ActionSlot about={title} actions={actions} place="header" testId={testId ? `${testId}-actions` : undefined} />
           </div>
         ) : null}

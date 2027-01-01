@@ -212,8 +212,9 @@ Use those conventions as the starting point, but bias toward a consumer app:
   - disabled action explanation
 - Do not rely on disabled controls alone to communicate inactive state.
 - Do not rely on color alone to communicate active/inactive state.
-- When controls are disabled, provide nearby explanatory text so the page does
-  not feel broken.
+- A control a state rules out is drawn held with the API's reason in view beside it, never
+  hidden and never in the page's own words (`react-ui-rules.md` §5 *A Page Is Made Of Shared
+  Pieces; A Gap Is Raised, Never Built In Place*).
 
 ## 5. Menus, Selectors, And Navigation
 

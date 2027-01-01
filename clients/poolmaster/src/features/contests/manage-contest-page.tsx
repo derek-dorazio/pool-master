@@ -31,6 +31,7 @@ import {
   Text,
   Icon,
   InlinePair,
+  refusalOf,
 } from '@/features/shared/ui';
 import { eventOfFirstSlot, eventOfSlot } from './contest-events';
 import { squaresBoxLimitRulesOf } from './contest-rules/squares';
@@ -98,7 +99,7 @@ export function ManageContestPage() {
   const navigate = useNavigate();
   const { leagueCode = '', contestId = '' } = useParams<{ leagueCode: string; contestId: string }>();
   // `CommissionerRouteGuard` has loaded the league and admitted the viewer before this renders.
-  const { league, viewer } = useLeagueContext(leagueCode);
+  const { changeRefusal, league, viewer } = useLeagueContext(leagueCode);
   const leagueId = league?.id ?? '';
   // Checked again when the API says to, so the status card's next step changes at the contest's lock on an open page.
   const { contestQuery, asOf } = useLiveContestQuery(contestId, () => managedContestReads(contestId));
@@ -339,7 +340,7 @@ export function ManageContestPage() {
                   }}
                   data-testid="contest-delete"
                   label={displayString('page.contests.manageDeleteContest')}
-                  unavailable={league.status === LeagueStatus.ACTIVE ? undefined : displayString('page.contests.manageDeleteInactiveLeague')}
+                  refusal={refusalOf('LeagueChangeRefusal', changeRefusal)}
                 />
               )}
               facts={displayString('page.contests.manageDeleteFacts')}

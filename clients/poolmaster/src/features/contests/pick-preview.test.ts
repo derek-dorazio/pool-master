@@ -26,6 +26,7 @@ function group(groupId: string, ids: string[], selected: string[], picksFromGrou
       status: SportEventParticipantStatus.ACTIVE,
       seedNumber: null,
       isAvailable: true,
+      pickRefusal: null,
       isSelected: selected.includes(id),
     })),
   };

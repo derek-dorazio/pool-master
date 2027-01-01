@@ -91,7 +91,7 @@ describe('League favorite sport leagues (#2709)', () => {
     expect((await prisma.league.findUniqueOrThrow({ where: { id: league.id }, select: { eventEmailDelivery: true } })).eventEmailDelivery).toBe(EventEmailDelivery.WEEKLY_DIGEST);
   });
 
-  it('GET the League settings: three statements beyond the access check, the same for 2 commissioners and 2 favorites as for 20 of each', async () => {
+  it('GET the League settings: four statements beyond the access check, the same for 2 commissioners and 2 favorites as for 20 of each', async () => {
     await expectConstantQueries({
       route: 'GET /api/v1/leagues/{id}/settings',
       seed: seedSettings,
@@ -101,8 +101,8 @@ describe('League favorite sport leagues (#2709)', () => {
 
     const { commissioner, league } = await seedSettings(2);
     const { statements } = await recordStatements(() => get(`/api/v1/leagues/${league.id}/settings`, commissioner));
-    // The access check, the commissioners' seats, their accounts and the favorites.
-    expect(statements).toHaveLength(4);
+    // The access check, the league, the commissioners' seats, their accounts and the favorites.
+    expect(statements).toHaveLength(5);
   });
 });
 

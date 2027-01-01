@@ -167,7 +167,7 @@ describe('The Event page\'s Matches grid', () => {
 
   it('says the matches could not load when the bracket read fails', async () => {
     seed();
-    getEventScheduleMock.mockResolvedValue({ error: { error: { code: 'INTERNAL', kind: 'INVALID_REQUEST', message: 'Down for a moment.' } }, status: 500 });
+    getEventScheduleMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'Down for a moment.' } }, status: 500 });
     renderPage();
 
     expect(await screen.findByTestId('root-admin-event-matches-state-error')).toBeInTheDocument();
@@ -247,7 +247,7 @@ describe('The Event page\'s Matches grid', () => {
 
   it('says a score could not load, keeps the rest of the match, and reads it again on Try again', async () => {
     seed();
-    getGameResultMock.mockResolvedValueOnce({ error: { error: { code: 'INTERNAL', kind: 'INVALID_REQUEST', message: 'Down for a moment.' } }, status: 500 });
+    getGameResultMock.mockResolvedValueOnce({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'Down for a moment.' } }, status: 500 });
     renderPage();
 
     const dialog = await openMatch(1, 1);

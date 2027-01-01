@@ -8,6 +8,7 @@ import {
   generateInviteLink,
   getInvitationPreview,
   getLeagueByCode,
+  getLeagueSettings,
   getLeague,
   getLeagueSquad,
   inactivateLeague,
@@ -1008,9 +1009,10 @@ describe('SDK Functional: Leagues', () => {
     const readAs = async (user: typeof member) => {
       const { data } = await getLeagueByCode({ client: user.client, path: { leagueCode } });
       expectMatchesSchema(LeagueContextResponseSchema, data);
-      const { changeRefusal, canLeave, canActivate, canDelete } = data;
-      return { changeRefusal, canLeave, canActivate, canDelete };
+      const { changeRefusal, canLeave, canActivate } = data;
+      return { changeRefusal, canLeave, canActivate };
     };
+    const deleteRefusal = async () => (await getLeagueSettings({ client: commissioner.client, path: { id: leagueId } })).data.deleteRefusal;
     // A write behind the read-only gate, whose own rule both statuses leave alone: the member's role.
     const setRole = (role: 'COMMISSIONER' | 'MEMBER') => changeMemberRole({
       throwOnError: false, client: commissioner.client, path: { id: leagueId, userId: member.userId }, body: { role },
@@ -1025,8 +1027,8 @@ describe('SDK Functional: Leagues', () => {
 
     // Active: it takes changes and may be left; it is neither activated nor deleted. Its last
     // commissioner is refused leaving by the write alone, as the contract says.
-    expect(await readAs(commissioner)).toEqual({ changeRefusal: null, canLeave: true, canActivate: false, canDelete: false });
-    expect(await readAs(member)).toEqual({ changeRefusal: null, canLeave: true, canActivate: false, canDelete: false });
+    expect(await readAs(commissioner)).toEqual({ changeRefusal: null, canLeave: true, canActivate: false });
+    expect(await readAs(member)).toEqual({ changeRefusal: null, canLeave: true, canActivate: false });
     expect((await setRole('COMMISSIONER')).response?.status).toBe(200);
     expect((await setRole('MEMBER')).response?.status).toBe(200);
     expect((await invite()).response?.status).toBe(201);
@@ -1034,11 +1036,13 @@ describe('SDK Functional: Leagues', () => {
     expectFunctionalError(await leaveLeague({ throwOnError: false, client: commissioner.client, path: { id: leagueId } }), { status: 409, code: 'LEAGUE_LAST_COMMISSIONER_REQUIRED' });
     expectFunctionalError(await activateLeague({ throwOnError: false, client: commissioner.client, path: { id: leagueId } }), { status: 409, code: 'LEAGUE_ALREADY_ACTIVE' });
     expectFunctionalError(await deleteLeague({ throwOnError: false, client: commissioner.client, path: { id: leagueId }, body: { leagueCode } }), { status: 409, code: 'LEAGUE_DELETE_REQUIRES_INACTIVE' });
+    expect(await deleteRefusal()).toBe('LEAGUE_ACTIVE');
 
     // Inactive: every change is refused, leaving included, and its commissioner may activate or delete it.
     await inactivateLeague({ client: commissioner.client, path: { id: leagueId } });
-    expect(await readAs(commissioner)).toEqual({ changeRefusal: 'LEAGUE_INACTIVE', canLeave: false, canActivate: true, canDelete: true });
-    expect(await readAs(member)).toEqual({ changeRefusal: 'LEAGUE_INACTIVE', canLeave: false, canActivate: false, canDelete: false });
+    expect(await readAs(commissioner)).toEqual({ changeRefusal: 'LEAGUE_INACTIVE', canLeave: false, canActivate: true });
+    expect(await readAs(member)).toEqual({ changeRefusal: 'LEAGUE_INACTIVE', canLeave: false, canActivate: false });
+    expect(await deleteRefusal()).toBeNull();
     expectFunctionalError(await setRole('COMMISSIONER'), { status: 409, code: 'LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE' });
     expectFunctionalError(await invite(), { status: 409, code: 'LEAGUE_INACTIVE' });
     expectFunctionalError(await inviteOwner(), { status: 409, code: 'LEAGUE_INACTIVE' });

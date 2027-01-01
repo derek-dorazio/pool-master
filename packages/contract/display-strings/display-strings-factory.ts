@@ -9,6 +9,7 @@
 import { createInstance, type i18n } from 'i18next';
 import type { CupName, Sport } from '../enums';
 import type { ApiErrorCode } from '../api-error-codes';
+import type { RefusalEnumName } from '../refusals';
 import type {
   DisplayEntry,
   DisplayStringsModule,
@@ -104,10 +105,28 @@ export type EnumLabelOptions = { readonly form?: DisplayForm; readonly locale?: 
  * reads "Cut" in golf, and `WITHDRAWN` reads "Scratched" for a horse. A sport with no word for the
  * role, and a lookup that names no sport, read the enum's own label.
  */
-const ENUM_SPORT_WORDS: { readonly [E in SharedEnumName]?: { readonly [V in SharedEnums[E]]?: GenericSportWordRole } } = {
+const ENUM_SPORT_WORDS = {
   SportEventParticipantStatus: { ELIMINATED: 'eliminated', WITHDRAWN: 'withdrawn' },
+  ParticipantPickRefusal: { ELIMINATED: 'eliminated', WITHDRAWN: 'withdrawn' },
   KnockoutStanding: { WITHDRAWN: 'withdrawn' },
-};
+} as const satisfies EnumSportWords;
+type EnumSportWords = { readonly [E in SharedEnumName]?: { readonly [V in SharedEnums[E]]?: GenericSportWordRole } };
+
+/** The placeholders in the words of a refusal: `'where'` for "Used · {{where}}". */
+type RefusalPlaceholders<E extends RefusalEnumName> = Placeholders<EntryText<(typeof enUS)['enum'][E][keyof (typeof enUS)['enum'][E]]>>;
+
+/**
+ * What a refusal's words need beyond the refusal itself, each a fact the API answered with it:
+ * what its words name ("Used · Week 11"), null where the refusal at hand names nothing, and the
+ * sport where a sport can have its own word for it. Nothing for most.
+ */
+export type RefusalFacts<E extends RefusalEnumName> = { readonly [P in RefusalPlaceholders<E>]: string | null }
+  & (E extends keyof typeof ENUM_SPORT_WORDS ? { readonly sport: Sport | null } : unknown);
+
+/** `refusalWords`'s arguments after the refusal: its facts required exactly when its words take any. */
+export type RefusalWordsArgs<E extends RefusalEnumName> = keyof RefusalFacts<E> extends never
+  ? [facts?: undefined, locale?: string | null]
+  : [facts: RefusalFacts<E>, locale?: string | null];
 
 /**
  * Whose words to read: a sport, a sport league definition, or null for the generic words (a
@@ -180,6 +199,7 @@ export type DisplayStrings = {
   readonly moduleLocaleFor: (locale?: string | null) => string;
   readonly displayString: <K extends DisplayStringKey>(key: K, ...args: DisplayStringArgs<K>) => string;
   readonly enumLabel: <E extends SharedEnumName>(enumName: E, code: SharedEnums[E], options?: EnumLabelOptions) => string;
+  readonly refusalWords: <E extends RefusalEnumName>(enumName: E, code: SharedEnums[E], ...args: RefusalWordsArgs<E>) => string;
   readonly enumLine: <E extends EnumWithLines>(enumName: E, code: SharedEnums[E], locale?: string | null) => string;
   /** Whether a key has words in the reader's language or the source language's. */
   readonly hasDisplayString: (key: string, locale?: string | null) => boolean;
@@ -267,7 +287,8 @@ export function createDisplayStrings(modules: Readonly<Record<string, DisplayStr
   /** The key an enum value reads: its sport's own word where the value takes one and the sport has it, else its label. */
   const enumLabelKey = <E extends SharedEnumName>(enumName: E, code: SharedEnums[E], options?: EnumLabelOptions): string => {
     const label = `enum.${enumName}.${code}`;
-    const role = ENUM_SPORT_WORDS[enumName]?.[code];
+    const words: EnumSportWords = ENUM_SPORT_WORDS;
+    const role = words[enumName]?.[code];
     if (role === undefined || !options?.sport) return label;
     const own = `sport.${options.sport}.${role}`;
     return holds(moduleLocaleFor(options.locale), own) || holds(SOURCE_LOCALE, own) ? own : label;
@@ -277,6 +298,11 @@ export function createDisplayStrings(modules: Readonly<Record<string, DisplayStr
     moduleLocaleFor,
     displayString: (key, ...[values, locale, options]) => lookup(key, values as DisplayStringValues | undefined, locale, options?.form),
     enumLabel: (enumName, code, options) => lookup(enumLabelKey(enumName, code, options), undefined, options?.locale, options?.form),
+    refusalWords: (enumName, code, ...[facts, locale]) => {
+      const { sport, ...values }: { sport?: Sport | null; [name: string]: string | null | undefined } = { ...facts };
+      const named = Object.fromEntries(Object.entries(values).map(([name, value]) => [name, value ?? '']));
+      return lookup(enumLabelKey(enumName, code, { locale, sport }), named, locale, undefined);
+    },
     enumLine: (enumName, code, locale) => lookup(`enumLine.${enumName}.${code}`, undefined, locale, undefined),
     hasDisplayString: (key, locale) => instance.exists(key, { lng: moduleLocaleFor(locale) }),
     sportWord,

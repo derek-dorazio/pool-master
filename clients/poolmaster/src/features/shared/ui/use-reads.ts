@@ -1,5 +1,5 @@
 import { useQueries, type QueryKey, type UseQueryOptions } from "@tanstack/react-query";
-import type { ApiErrorCode } from "@poolmaster/contract";
+import { ApiErrorKind, type ApiErrorCode } from "@poolmaster/contract";
 import { isRefusal, notNowCodeOf, refusalCodeOf } from "@/lib/errors";
 import { refetchFailed } from "./refetch-failed";
 
@@ -24,10 +24,10 @@ export type ReadsData<TReads extends Reads> = TReads extends Read
   : { [TName in keyof TReads]: DataOfRead<TReads[TName]> };
 
 /**
- * Why a read failed, by the API's answer: the thing is not there (404), it is not this viewer's to
- * see (403), it was refused for another reason (`isRefusal`), or something went wrong, which
+ * Why a read failed, by the API's answer: the thing is not there, it is not this viewer's to
+ * see, it was refused for another reason (`isRefusal`), or something went wrong, which
  * reading again may put right. The one place a read's
- * status is judged; a screen never reads a status or a refusal's code.
+ * `kind` is judged; a screen never reads a kind, a status or a refusal's code.
  */
 export type ReadFailure =
   /** `read` is the read's place among the reads given; `code` is the API's reason. */
@@ -40,8 +40,8 @@ export type ReadFailure =
 function failureOf(queries: readonly QueryLike<unknown>[]): ReadFailure {
   for (const [read, { error, isError }] of queries.entries()) {
     if (!isError || !isRefusal(error)) continue;
-    if (error.status === 404) return { kind: "notFound", read, code: refusalCodeOf(error) };
-    if (error.status === 403) return { kind: "noAccess", read, code: refusalCodeOf(error) };
+    if (error.kind === ApiErrorKind.NOT_FOUND) return { kind: "notFound", read, code: refusalCodeOf(error) };
+    if (error.kind === ApiErrorKind.NO_ACCESS) return { kind: "noAccess", read, code: refusalCodeOf(error) };
     return { kind: "refused", code: refusalCodeOf(error) };
   }
   return { kind: "wentWrong", code: queries.filter(({ isError }) => isError).map(({ error }) => notNowCodeOf(error)).find((code) => code !== undefined) };
