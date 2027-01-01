@@ -3,7 +3,7 @@ import { ADMIN_SOURCE } from '../../support/fed-facts';
 import { calledVia, viaAdmin, viaJobHandler } from '../../support/in-memory-background-jobs';
 import { PeriodUnit, Sport, ProviderCode } from '@poolmaster/shared/domain';
 import { StrokePlayResultService } from '../../../packages/core-api/src/modules/scoring-families/stroke-play/stroke-play-result-service';
-import { eventStoresGolfRoundScores } from '../../../packages/core-api/src/modules/scoring-families/golf-round-scores';
+import { scoringFamilyDefinitions } from '../../support/scoring-family-definitions';
 import { InMemorySportEvents } from '../../support/in-memory-sport-events';
 import { callsLogging, fakeLogger } from '../../support/fake-logger';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
@@ -46,7 +46,7 @@ async function setup() {
     field: store.fieldRepo(),
     mappings: store.mappingRepo(),
     fieldGames: store.fieldGameRepo(),
-    storesGolfRoundScores: eventStoresGolfRoundScores,
+    scoringFamilyDefinitions,
     logger,
   }), viaAdmin(), { persistRoundUpdatesForSportEvent: viaJobHandler });
   return { store, service, event, sport, anaEntry, benEntry, caraEntry, logger };

@@ -6,6 +6,7 @@
 
 import { unexercised } from './unexercised';
 import type { BackgroundJobClaim, BackgroundJobRepository } from '@poolmaster/shared/db';
+import { backgroundJobTypeDefinitions } from './background-job-type-definitions';
 import { BackgroundJobStatus, BackgroundJobType, canCloseBackgroundJob, canRetryBackgroundJob, JobTrigger, providerSyncJobTypes, type BackgroundJob, type BackgroundJobRequest, type JobStart } from '@poolmaster/shared/domain';
 import { JobStartMissingError, JobStarts, WEBHOOK_START } from '../../packages/core-api/src/core/job-start';
 import type { BackgroundJobHandlers } from '../../packages/core-api/src/modules/background-jobs';
@@ -63,7 +64,7 @@ export function inMemoryBackgroundJobs(now: () => Date = () => new Date()): InMe
     claimLimits,
     enqueueAll: (requests) => Promise.resolve(requests.filter((request) => enqueueOne(request)).length),
     enqueueReturning: (request) => Promise.resolve({ ...enqueueReturningOne(request).job }),
-    hasDueProviderSync: (at) => Promise.resolve(rows.some((row) => row.status === BackgroundJobStatus.QUEUED && row.runAt <= at && providerSyncJobTypes().includes(row.type))),
+    hasDueProviderSync: (at) => Promise.resolve(rows.some((row) => row.status === BackgroundJobStatus.QUEUED && row.runAt <= at && providerSyncJobTypes(backgroundJobTypeDefinitions.allDefinitions()).includes(row.type))),
     hasActiveJob: ({ type, sportEventId, now: at }) => Promise.resolve(rows.some((row) => row.type === type && row.sportEventId === sportEventId
       && (row.status === BackgroundJobStatus.RUNNING || (row.status === BackgroundJobStatus.QUEUED && row.runAt <= at)))),
     queuedRunAtOf: (dedupeKeys) => Promise.resolve(new Map(rows.flatMap((row) => (row.dedupeKey !== undefined && dedupeKeys.includes(row.dedupeKey) ? [[row.dedupeKey, row.runAt] as const] : [])))),

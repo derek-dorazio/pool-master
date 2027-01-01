@@ -2,8 +2,8 @@
  * Plan mappers (#945): a plan's entitlements → the DTO the app reads them from.
  */
 import type { LeaguePlanUsageResponse, PlanChangeDto, PlanEntitlementsDto, PlanFeatureGroupDto } from '@poolmaster/shared/dto';
-import { compareByEnumOrder, explicitOrderValues, PLAN_FEATURE_GROUP, PlanFeature, PlanFeatureGroupOrder, PlanFeatureOrder } from '@poolmaster/shared/domain';
-import type { PlanEntitlements } from '../modules/plans/plan-entitlements-service';
+import { PlanFeature } from '@poolmaster/shared/domain';
+import type { PlanEntitlements, PlanFeatureGroupCounts } from '../modules/plans/plan-entitlements-service';
 import { capUsage, fullestOpenContest, plansBelowUse, upgradeTo, type LeaguePlanUsage, type PlanChangePreview } from '../modules/plans/plan-change-preview';
 
 export function toPlanEntitlementsDto(entitlements: PlanEntitlements): PlanEntitlementsDto {
@@ -13,27 +13,13 @@ export function toPlanEntitlementsDto(entitlements: PlanEntitlements): PlanEntit
     features: Object.values(PlanFeature).filter((feature) => entitlements.features.has(feature)),
     switchedOff: Object.values(PlanFeature).filter((feature) => entitlements.switchedOff.has(feature)),
     commissionerSelectable: entitlements.commissionerSelectable,
+    favoriteSportEmailFeatures: [...entitlements.favoriteSportEmailFeatures],
   };
 }
 
-/**
- * Each feature group with its features (#2110), from `PLAN_FEATURE_GROUP`: groups in
- * `PlanFeatureGroupOrder`, each group's features in `PlanFeatureOrder`; a group with none is left out.
- * Each says how many of its features each of `plans` has, in the order given.
- */
-export function toPlanFeatureGroupDtos(plans: readonly PlanEntitlements[]): PlanFeatureGroupDto[] {
-  const byFeatureOrder = compareByEnumOrder(PlanFeatureOrder);
-  return explicitOrderValues(PlanFeatureGroupOrder)
-    .map((group) => ({
-      group,
-      features: Object.values(PlanFeature).filter((feature) => PLAN_FEATURE_GROUP[feature] === group).sort(byFeatureOrder),
-    }))
-    .filter((entry) => entry.features.length > 0)
-    .map((entry) => ({
-      ...entry,
-      featureCount: entry.features.length,
-      planCounts: plans.map((plan) => ({ plan: plan.plan, includedCount: entry.features.filter((feature) => plan.features.has(feature)).length })),
-    }));
+/** The feature groups the Plans page lists (#2110), each with its total: "4 of 11". */
+export function toPlanFeatureGroupDtos(groups: readonly PlanFeatureGroupCounts[]): PlanFeatureGroupDto[] {
+  return groups.map((entry) => ({ ...entry, featureCount: entry.features.length }));
 }
 
 /** What a league uses of its caps now, which of `plans` (every plan, lowest first) that is over, and what moving to each other plan would do (#972, #3134). */

@@ -24,8 +24,9 @@ import type {
   SportEventRoundMatchGameRepository,
   SportLeagueParticipantProviderMappingRepository,
   SportLeagueSeasonRepository,
+  ProviderSyncFindingKindDefinitionReader,
 } from '@poolmaster/shared/db';
-import { IDENTITY_MAPPED_VALUE_KINDS, ProviderSyncFindingKind, SlotProviderMatchType, type IdentityMappedValueKind, providerRowOf, type ProviderRowRef } from '@poolmaster/shared/domain';
+import { isIdentityMappedValueKind, ProviderSyncFindingKind, SlotProviderMatchType, type IdentityMappedValueKind, providerRowOf, type ProviderRowRef } from '@poolmaster/shared/domain';
 import type { ProviderSyncFindingService } from './findings/provider-sync-finding-service';
 import type { SportLeagueSyncReads } from '../sport-catalog/sport-league-sync-reader';
 
@@ -61,6 +62,8 @@ export interface ProviderIdentityMappingServiceDeps {
   games: Pick<SportEventRoundMatchGameRepository, 'findIdsOfSportLeague' | 'addMissingProviderIds'>;
   participants: Pick<SportLeagueParticipantProviderMappingRepository, 'findWithoutIdAtProviders' | 'addMissingProviderIds'>;
   findings: Pick<ProviderSyncFindingService, 'resolveValuesOfProviders' | 'resolveCompetitionValuesOfProviders'>;
+  /** What each finding kind is (#4423): which ones say a value has no mapping row. */
+  kindDefinitions: Pick<ProviderSyncFindingKindDefinitionReader, 'allDefinitions'>;
   logger?: FastifyBaseLogger;
 }
 
@@ -154,7 +157,7 @@ export class ProviderIdentityMappingService {
       [ProviderSyncFindingKind.POSITION_UNMAPPED]: league.positions.map((position) => position.code),
     };
     let resolved = 0;
-    for (const kind of IDENTITY_MAPPED_VALUE_KINDS) {
+    for (const { code: kind } of this.deps.kindDefinitions.allDefinitions().filter(isIdentityMappedValueKind)) {
       if (kind === ProviderSyncFindingKind.SEED_GROUP_UNMAPPED) {
         const competitionValues = league.seedGroups.map((group) => ({ sportLeagueCompetitionId: group.sportLeagueCompetitionId, providerValue: group.code }));
         if (competitionValues.length > 0) resolved += await this.deps.findings.resolveCompetitionValuesOfProviders(providers, { kind, sportLeagueId, competitionValues });

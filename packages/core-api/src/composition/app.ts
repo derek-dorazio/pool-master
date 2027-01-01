@@ -376,6 +376,7 @@ export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges
   const activity = new ActivityService({ now: now,
     finishedJobsKeptDays: tuning.kept.operatorRowsDays,
     jobs: ports.backgroundJobs,
+    backgroundJobTypeDefinitions: ports.backgroundJobTypeDefinitions,
     syncRuns: ports.providerSyncRuns,
     sportEvents: owners.events.sportEvents,
     sportLeagues: owners.sportCatalog.sportLeagues,
@@ -648,7 +649,7 @@ export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges
       new ProviderDocumentRetention(ports.providerDocuments),
       new SyncFindingRetention(ports.providerSyncFindings),
       new AbandonedDraftRetention(ports.contests, app.log),
-      new BackgroundJobRetention(ports.backgroundJobs, tuning.kept.operatorRowsDays),
+      new BackgroundJobRetention(ports.backgroundJobs, ports.backgroundJobTypeDefinitions, tuning.kept.operatorRowsDays),
       new CurrentSeasonRecompute(owners.sportCatalog.sportLeagueSeasons, app.log),
     ],
     jobLock,
@@ -668,7 +669,7 @@ export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges
   // The league and team services still take the client for their own Prisma calls, which #3004's
   // B4 moves behind ports.
   const { authService, passwordResetService, emailChangeUndoService, userService } = buildAccountServices(ports, { now, undoNow: now, email, appBaseUrl, jwtSecret: credentials.jwtSecret, logger: app.log });
-  const paymentHistoryService = new PaymentHistoryService({ payments: ports.leaguePayments, contests: ports.contests, users: ports.users, leagues: ports.leagues, logger: app.log });
+  const paymentHistoryService = new PaymentHistoryService({ paymentKinds: ports.leaguePaymentKindDefinitions, payments: ports.leaguePayments, contests: ports.contests, users: ports.users, leagues: ports.leagues, logger: app.log });
   const leagueService = new LeagueService({ now: now, membershipCache: leagueMembershipCache,
     leagues: ports.leagues,
     memberships: ports.leagueMemberships,
@@ -991,6 +992,7 @@ export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges
     documents: ports.providerDocuments,
     failedJobs: ports.backgroundJobs,
     findings: syncFindings,
+    kindDefinitions: owners.ingestion.syncFindingKindDefinitions,
   });
   // An event's field and scores syncs, whoever queued them: the tick, a webhook or Sync now.
   const eventSyncJobs = buildEventSyncJobs(ports, {
@@ -1040,6 +1042,7 @@ export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges
     games: ports.sportEventRoundMatchGames,
     participants: ports.participantProviderMappings,
     findings: syncFindings,
+    kindDefinitions: owners.ingestion.syncFindingKindDefinitions,
     logger: app.log,
   });
   // A provider switch's re-map (#2032), queued by a root admin before the switch.
@@ -1266,7 +1269,7 @@ export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges
     sportLeagueService: sportEventServices.sportLeagues,
     sportLeagueOverviewService: new SportLeagueOverviewService({ now: now, reader: ports.sportLeagueOverviews, findings }),
     sportLeaguePageService,
-    sportLeagueSetupChecksService: new SportLeagueSetupChecksService({ sportLeagues: ports.sportLeagueSyncs, seasons: ports.sportLeaguePages, findings: ports.providerSyncFindings, schedule: ingestionConfigService, now }),
+    sportLeagueSetupChecksService: new SportLeagueSetupChecksService({ sportLeagues: ports.sportLeagueSyncs, seasons: ports.sportLeaguePages, findings: ports.providerSyncFindings, kindDefinitions: owners.ingestion.syncFindingKindDefinitions, schedule: ingestionConfigService, now }),
     seasonAdminService: new SeasonAdminService({ now: now, providers: owners.ingestion.providerSettings, seasons: owners.sportCatalog.sportLeagueSeasons, domainEvents, logger: app.log }),
     seasonScheduleStateService: seasonScheduleStates,
     adminSlotStatusService: adminSlotStatuses,
@@ -1310,6 +1313,7 @@ export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges
       facts: storedFactAccesses(createAdminOverrideFactAccesses({ eventGames: createEventGamesReader(ports), gameResults: createGameResultsReader(ports), slots: owners.sportCatalog.slotStatuses, contests: ports.contests, games: ports.sportEventRoundMatchGames, bracket: sportEventServices.bracket, results: sportEventServices.matchResults, gameStatusOwners: sportEventServices.roundCallOffOwners, domainEvents, derivations: eventDerivations, fieldRows: owners.events.sportEventParticipants, field: sportEventServices.field, fieldGames: owners.events.fieldGames, strokePlay: sportEventServices.strokePlayResults, raceResults: sportEventServices.raceResults, seasonSlotStarts: sportEventServices.seasonSlotStarts, weekPollFills: sportEventServices.weekPollFills, polls: owners.events.weekPolls, rankedContests: ports.contests, now, seasons: owners.sportCatalog.sportLeagueSeasons, seasonSchedule: seasonScheduleStates, participants: owners.participants.participants, participantFacts: participantFactEntries, sportLeagues: ports.sportLeagueSyncs, valuations: owners.events.sportEventSlotParticipantValuations, tiering: sportEventServices.tiers, events: owners.events.sportEvents, eventFacts: sportEventServices.eventFacts, leagueEventsSync, jobs: backgroundJobs, boxScoreStats: sportEventServices.boxScoreStatEntries, boxScores: ports.gamePlayerStats })),
       findings: syncFindings,
       offers: adminOverrideOffers,
+      actionDefinitions: owners.ingestion.syncFindingActionDefinitions,
       sync: ingestionService,
       events: owners.events.sportEvents,
       resettles: slotResettles,
@@ -1321,7 +1325,7 @@ export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges
   app.register(activityModule, { prefix: '/api/v1/activity', activity, jobs: backgroundJobs });
   app.register(customersModule, {
     prefix: '/api/v1/customers',
-    customers: new CustomerService({ now: now, leagues: ports.leagues, memberships: ports.leagueMemberships, contests: ports.contests, users: ports.users, logger: app.log }),
+    customers: new CustomerService({ now: now, planEntitlements, leagues: ports.leagues, memberships: ports.leagueMemberships, contests: ports.contests, users: ports.users, logger: app.log }),
   });
   app.register(clientLogsModule, { prefix: '/api/v1/client-logs', clientLogService: new ClientLogService({ logger: app.log, now: now }) });
   app.register(providerWebhooksModule, {

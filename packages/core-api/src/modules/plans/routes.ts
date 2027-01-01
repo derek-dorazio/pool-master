@@ -12,7 +12,6 @@ import { schemaRef } from '@poolmaster/shared/dto/schema-registry';
 import '@poolmaster/shared/dto';
 import { schemaComponentsPlugin } from '../../plugins/schema-components';
 import { toPlanEntitlementsDto, toPlanFeatureGroupDtos } from '../../mappers/plans.mapper';
-import { PREMIUM_PREVIEW_PERIOD_MONTHS, PREVIEW_PLAN } from './league-plan-service';
 import type { PlanEntitlementsService } from './plan-entitlements-service';
 import { AccessRole, PublicReason } from '../../plugins/route-access';
 
@@ -51,12 +50,13 @@ export function plansModule(fastify: FastifyInstance, opts: PlansModuleOptions):
       const logger = request.contextLogger;
       logger.debug({ action: 'plansRoute.list.enter' }, 'Listing league plans');
       const billing = opts.readBillingConfig();
+      const gift = opts.planEntitlements.signupGift();
       const plans = LEAGUE_PLANS.map((plan) => opts.planEntitlements.forPlan(plan));
       return {
         plans: plans.map(toPlanEntitlementsDto),
-        featureGroups: toPlanFeatureGroupDtos(plans),
-        previewPeriodMonths: PREMIUM_PREVIEW_PERIOD_MONTHS,
-        previewPlan: PREVIEW_PLAN,
+        featureGroups: toPlanFeatureGroupDtos(opts.planEntitlements.featureGroups(plans)),
+        previewPeriodMonths: gift.months,
+        previewPlan: gift.plan,
         paymentsEnabled: billing.paymentsEnabled,
         expansionPrices: billing.expansionPrices,
       };

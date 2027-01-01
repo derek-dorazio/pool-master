@@ -72,7 +72,7 @@
  */
 
 import type { Clock } from '../../../core/clock';
-import type { BackgroundJobRepository, CompletedFieldEventView, CoveredSlotAwaitingSettleView, CoveredSlotWithoutGamesView, CoveredSlotWithoutStartView, GameNotStartedView, LiveEventView, OverdueGameView, ProviderDocumentRepository, UndatedGameView } from '@poolmaster/shared/db';
+import type { BackgroundJobRepository, CompletedFieldEventView, CoveredSlotAwaitingSettleView, CoveredSlotWithoutGamesView, CoveredSlotWithoutStartView, GameNotStartedView, LiveEventView, OverdueGameView, ProviderDocumentRepository, ProviderSyncFindingKindDefinitionReader, UndatedGameView } from '@poolmaster/shared/db';
 import type { SyncDueWorkReads } from '../sync-due-work-reader';
 import {
   BackgroundJobSubjectKind,
@@ -84,6 +84,7 @@ import {
   gameOverdueExpectedEnd,
   gamePostponedWaitStart,
   isNextGameToPlay,
+  isOverdueGameFindingKind,
   isNextSeasonNeeded,
   isSlotPlayedNotSettled,
   isQuietFor,
@@ -97,6 +98,7 @@ import {
   slotStartDueAt,
   START_GRACE_MS,
   startWatchHorizonEnd,
+  type OverdueGameFindingKind,
   type ProviderSyncKind,
   providerRowOf,
   type ProviderRowRef,
@@ -120,6 +122,8 @@ export interface ProviderFindingsCheckOptions {
   /** The open failed jobs, as Findings reads them (#3309): a slot whose settle failed for good is that failure's (#3546). */
   failedJobs: Pick<BackgroundJobRepository, 'findSubjectsWithOpenFailure'>;
   findings: Pick<ProviderSyncFindingService, 'raiseOfProviderCounted' | 'resolveGameFindingsNoLongerHeld' | 'resolveSlotFindingsNoLongerHeld' | 'resolveLeagueFindingsNoLongerHeld' | 'resolveSeasonFindingsNoLongerHeld' | 'resolveLoadOverdueNoLongerHeld' | 'resolveEventRoundsNotScoredNoLongerHeld'>;
+  /** What each finding kind is (#4423): which ones the overdue games check raises. */
+  kindDefinitions: Pick<ProviderSyncFindingKindDefinitionReader, 'allDefinitions'>;
   now: Clock;
 }
 
@@ -130,12 +134,6 @@ interface CheckedLeague extends SyncedLeagueMapping {
   /** How long one of its Games usually takes from its scheduled start (`typicalGameMinutes`). */
   typicalGameMinutes: number;
 }
-
-/** The two findings the overdue check raises on a Game. */
-type OverdueFindingKind = typeof ProviderSyncFindingKind.GAME_OVERDUE | typeof ProviderSyncFindingKind.GAME_POSTPONED_NO_DATE;
-
-/** The two findings raised on a Game by the overdue check, in the order they resolve. */
-const GAME_FINDING_KINDS: readonly OverdueFindingKind[] = [ProviderSyncFindingKind.GAME_OVERDUE, ProviderSyncFindingKind.GAME_POSTPONED_NO_DATE];
 
 /** What one run raised and resolved, for the job's row on Activity. */
 interface CheckCounts {
@@ -298,7 +296,7 @@ export class ProviderFindingsCheck {
       providerValueName: null,
     })));
     let resolved = 0;
-    for (const kind of GAME_FINDING_KINDS) {
+    for (const { code: kind } of this.options.kindDefinitions.allDefinitions().filter(isOverdueGameFindingKind)) {
       resolved += await this.options.findings.resolveGameFindingsNoLongerHeld(kind, provider, heldGameIds[kind]);
     }
     return { opened, resolved };
@@ -553,7 +551,7 @@ function isQuietEvent(event: LiveEventView, league: CheckedLeague | undefined, n
  * expected end, judged by its league's typical length; postponed with no new
  * date from its scheduled start.
  */
-function gameFindingOf(game: OverdueGameView, typicalGameMinutes: number, now: Date): { kind: OverdueFindingKind; since: Date; waitMs: number } | null {
+function gameFindingOf(game: OverdueGameView, typicalGameMinutes: number, now: Date): { kind: OverdueGameFindingKind; since: Date; waitMs: number } | null {
   const postponedSince = gamePostponedWaitStart(game, now);
   if (postponedSince !== null) return { kind: ProviderSyncFindingKind.GAME_POSTPONED_NO_DATE, since: postponedSince, waitMs: POSTPONED_NO_DATE_AFTER_MS };
   const expectedEnd = gameOverdueExpectedEnd(game, typicalGameMinutes, now);
@@ -562,8 +560,8 @@ function gameFindingOf(game: OverdueGameView, typicalGameMinutes: number, now: D
 
 /** The provider's Games holding a Game finding (each kind's findings to keep open, by the Game's id at the provider), and those to raise: a whole wait of its kind has passed. */
 function gameFindingsOf(leagues: readonly CheckedLeague[], games: readonly OverdueGameView[], now: Date) {
-  const heldGameIds: Record<OverdueFindingKind, string[]> = { [ProviderSyncFindingKind.GAME_OVERDUE]: [], [ProviderSyncFindingKind.GAME_POSTPONED_NO_DATE]: [] };
-  const raises: Array<{ kind: OverdueFindingKind; sportLeagueId: string; sportEventId: string; providerValue: string }> = [];
+  const heldGameIds: Record<OverdueGameFindingKind, string[]> = { [ProviderSyncFindingKind.GAME_OVERDUE]: [], [ProviderSyncFindingKind.GAME_POSTPONED_NO_DATE]: [] };
+  const raises: Array<{ kind: OverdueGameFindingKind; sportLeagueId: string; sportEventId: string; providerValue: string }> = [];
   const leaguesById = new Map(leagues.map((league) => [league.sportLeagueId, league]));
   for (const game of games) {
     const league = leaguesById.get(game.sportLeagueId);

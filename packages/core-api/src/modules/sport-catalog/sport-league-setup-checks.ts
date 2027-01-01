@@ -5,12 +5,12 @@
  * switched on and by the open findings of its home after; this service only gathers the facts, in a
  * fixed number of reads either way.
  */
-import type { ProviderSyncFindingRepository } from '@poolmaster/shared/db';
+import type { ProviderSyncFindingKindDefinitionReader, ProviderSyncFindingRepository } from '@poolmaster/shared/db';
 import {
   ACTION_NEEDED_SYNC_FINDING_SEVERITIES,
   hasSwitchOnProvider,
   ProviderSyncKind,
-  setupCheckFindingKinds,
+  isSetupCheckFindingKind,
   sportLeagueSetupChecksOf,
   syncProviderOf,
   type SetupCheckSeason,
@@ -29,6 +29,8 @@ export interface SportLeagueSetupChecksServiceDeps {
   seasons: Pick<SportLeaguePageReads, 'readSeasons'>;
   /** Its open findings needing action of the checks' homes: read only once it is switched on. */
   findings: Pick<ProviderSyncFindingRepository, 'findOpenOfLeagueKinds'>;
+  /** What each finding kind is (#4423): which ones are a setup check. */
+  kindDefinitions: Pick<ProviderSyncFindingKindDefinitionReader, 'allDefinitions'>;
   /** The platform's next-Season lead, the one setting the NEXT_SEASON check and its finding read. */
   schedule: Pick<IngestionConfigService, 'getConfig'>;
   now: Clock;
@@ -43,7 +45,7 @@ export class SportLeagueSetupChecksService {
     if (sportLeague === null) return null;
     const [seasons, openFindings, config] = await Promise.all([
       sportLeague.isActive ? [] : this.deps.seasons.readSeasons(sportLeagueId),
-      sportLeague.isActive ? this.deps.findings.findOpenOfLeagueKinds(sportLeagueId, setupCheckFindingKinds(), ACTION_NEEDED_SYNC_FINDING_SEVERITIES) : [],
+      sportLeague.isActive ? this.deps.findings.findOpenOfLeagueKinds(sportLeagueId, this.deps.kindDefinitions.allDefinitions().filter(isSetupCheckFindingKind).map((definition) => definition.code), ACTION_NEEDED_SYNC_FINDING_SEVERITIES) : [],
       this.deps.schedule.getConfig(),
     ]);
     return sportLeagueSetupChecksOf({

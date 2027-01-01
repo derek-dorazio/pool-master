@@ -102,6 +102,7 @@ export function buildApp(options: BuildAppOptions = {}) {
   const backgroundJobRunner = new BackgroundJobRunner({ now: systemClock,
     starts: jobStarts,
     jobs: owners.jobQueue.backgroundJobs,
+    backgroundJobTypeDefinitions: owners.jobQueue.backgroundJobTypeDefinitions,
     unitOfWork: jobUnitOfWork,
     // A job given up after its leases kept lapsing fails the sync runs it left in progress (#1828).
     abandonedRuns: { failRunsOfJob: (job) => providerSyncRunLedger.failAbandonedRunsOfJob(job.id, submittedSyncRunIdsOf(job)) },

@@ -7,6 +7,7 @@
 import { expect } from '@jest/globals';
 import { bracketFromSeats, SlotKind } from '@poolmaster/shared/domain';
 import { cleanupTestData, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { kindDefinitionOf } from '../../support/slot-kind-definitions';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -54,7 +55,7 @@ describe.each(TOURNAMENTS)('the NCAA %s tournament\'s round-of-64 seats (migrati
   it('reads as a bracket from the round of 64 to the final with no shape problem, Region 1\'s winner meeting Region 2\'s in the first national semifinal and Region 3\'s meeting Region 4\'s in the second', async () => {
     const { slots, codeOf } = await postseasonOf(sportLeagueId);
     const { matches, problems } = bracketFromSeats(
-      slots.map((slot) => ({ slotId: slot.id, slotKind: slot.slotKind, pairing: slot.pairing })),
+      slots.map((slot) => ({ slotId: slot.id, kindDefinition: kindDefinitionOf(slot.slotKind), pairing: slot.pairing })),
       slots.flatMap((slot) => slot.bracketSeats.map(({ id, ...seat }) => ({ ...seat, seatId: id, slotId: slot.id, participantId: null, teamSetAt: null }))),
     );
     expect(problems).toEqual([]);

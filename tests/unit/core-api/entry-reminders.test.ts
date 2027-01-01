@@ -37,6 +37,7 @@ import { slotOfRound } from '../../support/round-slots';
 import { expectDefined } from '../../support/expect-defined';
 import { ContestEntryRemindersJobPayloadSchema } from '../../../packages/core-api/src/modules/notifications/entry-reminder-job';
 import { passThroughUnitOfWork } from '../../support/unit-of-work';
+import { backgroundJobTypeDefinitions } from '../../support/background-job-type-definitions';
 import { TEST_JOB_RUNNER_TUNING } from '../../support/system-config';
 
 const HOUR = 60 * 60_000;
@@ -190,7 +191,7 @@ describe('EntryRemindersSweep.queueDue and EntryReminders.remindContest', () => 
       readConfig: () => sweepConfig,
       jobs: new BackgroundJobQueue({ now: () => new Date(), jobs: jobRows, currentStart: testCurrentJobStart }),
     }), viaSweep).queueDue(now);
-    await new BackgroundJobRunner({ tuning: TEST_JOB_RUNNER_TUNING, starts: testJobStarts, now: () => new Date(),
+    await new BackgroundJobRunner({ backgroundJobTypeDefinitions, tuning: TEST_JOB_RUNNER_TUNING, starts: testJobStarts, now: () => new Date(),
       unitOfWork: passThroughUnitOfWork,
       jobs: jobRows,
       handlers: jobHandlers({ CONTEST_ENTRY_REMINDERS: contestEntryRemindersJobHandler(service, () => now) }),

@@ -12,13 +12,14 @@ import type { Clock } from '../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
 import type { ContestRepository, LeagueMembershipRepository, LeagueRepository, LeagueUser, UserRepository } from '@poolmaster/shared/db';
 import type { CustomerCommissioner, CustomerLeague, CustomerUser, CustomerUserLeague, League, User } from '@poolmaster/shared/domain';
-import { leagueGiftEndsAt } from '../plans/league-plan-service';
+import type { PlanEntitlementsService } from '../plans/plan-entitlements-service';
 
 export interface CustomerServiceDeps {
   leagues: Pick<LeagueRepository, 'findAllForCustomers'>;
   memberships: Pick<LeagueMembershipRepository, 'findCommissionersOfLeagues' | 'countActiveByLeagues' | 'findLeaguesOfActiveMembers'>;
   contests: Pick<ContestRepository, 'countActiveByLeagues'>;
   users: Pick<UserRepository, 'findAllForCustomers' | 'findByIds'>;
+  planEntitlements: Pick<PlanEntitlementsService, 'giftEndsAt'>;
   logger?: FastifyBaseLogger;
   now: Clock;
 }
@@ -35,6 +36,8 @@ export interface CustomerLeagueFacts {
   memberCounts: ReadonlyMap<string, number>;
   /** Open and live contests per league id; a league with none is absent. */
   activeContestCounts: ReadonlyMap<string, number>;
+  /** When each league's gifted plan ends while it runs, else null. */
+  giftEndsAt: ReadonlyMap<string, Date | null>;
 }
 
 /** Reads the root admin's Customers grids, whole; it writes nothing. */
@@ -51,7 +54,9 @@ export class CustomerService {
       this.deps.contests.countActiveByLeagues(leagueIds),
     ]);
     const users = await this.deps.users.findByIds([...new Set(commissioners.map((commissioner) => commissioner.userId))]);
-    const rows = customerLeagues({ leagues, commissioners, users, memberCounts, activeContestCounts }, this.deps.now());
+    const now = this.deps.now();
+    const giftEndsAt = new Map(leagues.map((league) => [league.id, this.deps.planEntitlements.giftEndsAt(league, now)]));
+    const rows = customerLeagues({ leagues, commissioners, users, memberCounts, activeContestCounts, giftEndsAt });
     this.deps.logger?.info({ action: 'customers.leagues.success', data: { leagueCount: rows.length } }, 'Listed every league for Customers');
     return rows;
   }
@@ -70,7 +75,7 @@ export class CustomerService {
 }
 
 /** The Leagues grid's rows, in the leagues' order. */
-export function customerLeagues(facts: CustomerLeagueFacts, now: Date): CustomerLeague[] {
+export function customerLeagues(facts: CustomerLeagueFacts): CustomerLeague[] {
   const commissionersByLeague = commissionersOf(facts);
   return facts.leagues.map((league) => ({
     id: league.id,
@@ -81,7 +86,7 @@ export function customerLeagues(facts: CustomerLeagueFacts, now: Date): Customer
     commissioners: commissionersByLeague.get(league.id) ?? [],
     memberCount: facts.memberCounts.get(league.id) ?? 0,
     activeContestCount: facts.activeContestCounts.get(league.id) ?? 0,
-    giftEndsAt: leagueGiftEndsAt(league, now),
+    giftEndsAt: facts.giftEndsAt.get(league.id) ?? null,
     createdAt: league.createdAt,
   }));
 }
