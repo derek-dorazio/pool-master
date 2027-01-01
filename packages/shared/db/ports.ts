@@ -1427,12 +1427,12 @@ export interface ContestRepository {
   findStatusSourceById(id: string): Promise<ContestStatusSource | null>;
   /**
    * The teams holding an entry in the contest, by squad id, each with whether one of its entries has
-   * entered (#3437): entered is what `enteredBy` says of the contest's type, the rule the entry list
+   * entered (#3437): entered is what its type says (`ContestTypeDefinition.enteredBy`), the rule the entry list
    * counts entered teams by (#4151). Two reads, however many entries; empty for a contest that is gone.
    * Called by: `SquadsYetToEnterReader`, which names the teams still to enter.
    * Don't use for: the entries themselves (`ContestEntryRepository.findListedTo`).
    */
-  findSquadsHoldingEntries(contest: Pick<ContestRow, 'id' | 'contestType'>): Promise<ReadonlyMap<string, { hasEntered: boolean }>>;
+  findSquadsHoldingEntries(contest: Pick<ContestRow, 'id' | 'typeDefinition'>): Promise<ReadonlyMap<string, { hasEntered: boolean }>>;
   /**
    * `findRowById` for several contests in one read, missing ones left out (#1315, #3986): for the
    * payment history, which names the contest each expansion was for.

@@ -890,7 +890,7 @@ export class SportLeagueService {
         sportDisplayOrder: sportRow.displayOrder,
         participantCount: participantCounts.get(sportLeague.id) ?? 0,
         sportEventCount: eventCounts.get(sportLeague.id) ?? 0,
-        contestTypes: offered.get(sportLeague.id) ?? [],
+        contestTypes: (offered.get(sportLeague.id) ?? []).map((definition) => definition.code),
       };
     });
   }

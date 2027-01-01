@@ -98,6 +98,7 @@ import { sportRowKeys } from './sport-rows';
 import { OPEN_CHAMPIONSHIP_YEARS } from './open-championship-years';
 import type { EventReleaseFactsReads } from '../../packages/core-api/src/modules/events/event-release-facts-reader';
 import { ofKind, slotKindDefinitions } from './slot-kind-definitions';
+import { typeDefinitionOf } from './contest-type-definitions';
 
 const T0 = new Date('2026-01-01T00:00:00.000Z');
 
@@ -758,7 +759,7 @@ export class InMemorySportEvents {
       seasonSlot,
       templates: this.tierSetTemplates
         .filter((template) => template.slotDefinitionIds.includes(seasonSlot.slotDefinitionId))
-        .map(({ templateId, coverageMode }) => ({ templateId, coverageMode, contestType: ContestType.TIERED })),
+        .map(({ templateId, coverageMode }) => ({ templateId, coverageMode, typeDefinition: typeDefinitionOf(ContestType.TIERED) })),
       // Built when tiered or priced from a profile (#2226), as the slot's columns record it.
       storesSet: this.slotTierSettings.has(seasonSlot.id) || this.slotSalaryCaps.has(seasonSlot.id),
     }));

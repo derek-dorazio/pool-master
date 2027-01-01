@@ -10,6 +10,6 @@ export const bracketRules: ContestRulesModule<typeof ContestType.BRACKET> = {
   inputs: () => <Text as="p" data-testid="contest-bracket-rules" variant="meta">{describeBracketRules()}</Text>,
   parse: (values) => withEntryLimit(values, { contestType: ContestType.BRACKET }),
   toValues: () => ({}),
-  preview: (_configuration, pickBasis) => ({ kind: 'games', screen: 'bracket', rules: { contestType: ContestType.BRACKET }, pickBasis }),
+  preview: (_configuration, pickBasis) => ({ kind: 'games', rules: { contestType: ContestType.BRACKET }, pickBasis }),
   words: (configuration) => configuration,
 };

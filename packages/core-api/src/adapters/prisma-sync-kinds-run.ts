@@ -1,5 +1,6 @@
 import type { Prisma } from '@prisma/client';
-import { PLAYER_PICK_CONTEST_TYPES, PositionProviderCodeMeaning, ProviderSyncKind } from '@poolmaster/shared/domain';
+import type { ContestTypeDefinitionReader } from '@poolmaster/shared/db';
+import { playerPickContestTypes, PositionProviderCodeMeaning, ProviderSyncKind } from '@poolmaster/shared/domain';
 
 /**
  * Which of a league's optional syncs run, as rows (#2025, #2026, #3478): the one statement of each
@@ -18,7 +19,9 @@ export const ROSTER_SYNC_RUNS_WHERE = {
 } as const satisfies Prisma.SportLeaguePositionProviderMappingWhereInput;
 
 /** The box score sync runs where the league offers a contest picking players (#2026). */
-export const BOX_SCORES_SYNC_RUNS_WHERE = {
-  contestType: { in: [...PLAYER_PICK_CONTEST_TYPES] },
-  active: true,
-} as const satisfies Prisma.ContestConfigTemplateWhereInput;
+export function boxScoresSyncRunsWhere(typeDefinitions: Pick<ContestTypeDefinitionReader, 'allDefinitions'>) {
+  return {
+    contestType: { in: playerPickContestTypes(typeDefinitions.allDefinitions()) },
+    active: true,
+  } satisfies Prisma.ContestConfigTemplateWhereInput;
+}

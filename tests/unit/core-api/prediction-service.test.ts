@@ -20,6 +20,7 @@ import {
   PickOutcome,
   PredictionVoidReason,
   SlotKind,
+  ContestEntryMethod,
   ContestType,
   contestEntrySlotStatus,
   type ContestEntry,
@@ -46,6 +47,7 @@ import { PickEmRulesMissingError } from '../../../packages/core-api/src/modules/
 import { testEventResults } from '../../support/event-results';
 import { UNCONTENDED_EVENT_ROWS } from '../../support/in-memory-sport-events';
 import { ofKind } from '../../support/slot-kind-definitions';
+import { contestTypeDefinitions } from '../../support/contest-type-definitions';
 
 const HOUR = 60 * 60 * 1000;
 /** The test's clock starts two hours before the week's first kickoff. */
@@ -112,6 +114,7 @@ function setup(options: { mode?: PickEmMode; contestStatus?: ContestStatus; cont
   // A void's results step (#3113): the event's new results version, with its board rebuild.
   const eventResults = testEventResults(testDomainEvents({ queue: jobQueue }));
   const service = calledVia(new PredictionService({ entryDetails: new ContestService(world.contestServiceDeps()), eventResults, ...UNCONTENDED_EVENT_ROWS,
+    contestTypeDefinitions,
     seats: NO_BRACKET_SEATS,
     polls: weekPollsOf(polls),
     contests: world.contestRepo(),
@@ -1267,12 +1270,26 @@ describe('PredictionService.previewGames on a pick\'em setup, before it is saved
     });
 
     expect(preview.mode).toBe(PickEmMode.CONFIDENCE);
+    expect([preview.entryMethod, preview.onePickPerRound]).toEqual([ContestEntryMethod.GAME_PICKS, false]);
     expect(preview.gameCount).toBe(3);
     expect(preview.confidenceValues).toEqual([3, 2, 1]);
     expect(preview.games.map((row) => row.match.matchNumber)).toEqual([1, 3, 2]);
     expect(preview.pickedCount).toBe(2);
     expect(preview.games[0].pick).toMatchObject({ sportEventParticipantId: homeAwayOf(context.games.thursday).homeSportEventParticipantId, fedSeasonSeatId: null, confidence: 3 });
     expect(context.storedPicks()).toEqual([]);
+  });
+
+  it('says a survivor setup picks on a week\'s games, one pick a week, so the screen draws them as one choice', async () => {
+    const context = setup();
+
+    const preview = await context.service.previewGames({
+      viewer: { isRootAdmin: false },
+      sportEventId: context.sportEvent.id,
+      rules: { contestType: ContestType.SURVIVOR, lives: 1, reuseTeamsOnceAllUsed: false },
+      picks: [],
+    });
+
+    expect([preview.contestType, preview.entryMethod, preview.onePickPerRound]).toEqual([ContestType.SURVIVOR, ContestEntryMethod.GAME_PICKS, true]);
   });
 
   it('takes the pick just tapped on the trial picks as a save would: a change of team keeps its confidence value, a first pick takes the highest value free, and a value another pick holds is exchanged', async () => {

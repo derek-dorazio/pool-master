@@ -39,11 +39,9 @@ import {
   type SportEvent,
   entryOnlySlotOf,
   firstCoveredSlotOfEvent,
-  picksSlotBySlot,
   isMatchDecided,
   isSlotCounted,
   isSlotStatusSettled,
-  PLAYER_PICK_CONTEST_TYPES,
   rankTallies,
   CONTEST_SETTLES_FROM,
   CONTEST_STATUS_MOVES,
@@ -607,7 +605,7 @@ export class ContestSettlementService {
     if (finishedEventIds.length === 0 && !run.allFinished) return NOTHING_SETTLED;
     // A contest picking players settles on its Games' final box scores (#2670), never on what the
     // last in-play read caught. A Re-settle corrects a settled contest from its stats as they stand.
-    if (PLAYER_PICK_CONTEST_TYPES.includes(contest.contestType) && run.resettled === null) {
+    if (contest.typeDefinition.picksPlayers && run.resettled === null) {
       const counted = contest.coveredSlots.filter((slot) => isSlotCounted(slot.status)).map((slot) => slot.seasonSlotId);
       const waiting = await this.deps.finalBoxScores.waitingOn(counted);
       if (waiting !== null) {
@@ -1008,7 +1006,7 @@ function resolveContestStandingAsOf(
  * an event's standings are kept (#2971). In a contest of one event that is its one entry slot.
  */
 function frozenSlotOf(contest: ContestWithCoverage, slot: Pick<ContestCoveredSlot, 'contestSeasonSlotId' | 'sportEventId'>): string {
-  if (picksSlotBySlot(contest) || slot.sportEventId === null) return slot.contestSeasonSlotId;
+  if (contest.typeDefinition.picksSlotBySlot || slot.sportEventId === null) return slot.contestSeasonSlotId;
   return firstCoveredSlotOfEvent(contest, slot.sportEventId) ?? slot.contestSeasonSlotId;
 }
 
