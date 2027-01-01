@@ -3956,7 +3956,7 @@ export const BackgroundJobType = {
   RESETTLE_SLOT_CONTESTS: 'RESETTLE_SLOT_CONTESTS',
   /** Settles one contest again on the Season slot a root admin re-settled, and tells its commissioners (18.B). */
   RESETTLE_CONTEST: 'RESETTLE_CONTEST',
-  /** Resolves a re-settled slot's findings once every contest covering it has been settled again, checking again every 10 minutes until then (18.B). */
+  /** Resolves a re-settled slot's findings once every contest covering it has been settled again, checking again at the regular check until then (18.B). */
   CLOSE_RESETTLED_SLOT_FINDINGS: 'CLOSE_RESETTLED_SLOT_FINDINGS',
   /** Queues "Results corrected" to the commissioners of one contest a Re-settle changed (18.B). */
   CONTEST_RESULTS_CORRECTED_EMAILS: 'CONTEST_RESULTS_CORRECTED_EMAILS',

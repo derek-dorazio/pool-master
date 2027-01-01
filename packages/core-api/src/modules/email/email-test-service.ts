@@ -11,8 +11,6 @@ import { NO_EMAIL_SUBJECT, EmailMessageStatus, EmailTemplateKey, type EmailMessa
 import type { EmailSender } from './email-sender';
 import type { EmailService } from './email-service';
 
-/** How long the request waits for the test email's first try, well inside the load balancer's idle timeout. */
-
 export interface EmailTestServiceOptions {
   email: Pick<EmailService, 'send'>;
   /** This task's sender; absent on an API-only task, whose emails a worker's sender polls for. */

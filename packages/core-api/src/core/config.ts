@@ -206,7 +206,9 @@ const SYSTEM_TUNING = {
   cache: {
     /**
      * What a task keeps of a read people poll: a public read, a contest's status check and a
-     * caller's ACTIVE league membership (#1181, #4095, #1438).
+     * caller's ACTIVE league membership (#1181, #4095, #1438). It is also how long a removed
+     * member keeps their access on another task: 30 seconds is the accepted window, so raising it
+     * widens that window.
      */
     liveMs: wholeNumber(30_000, { min: 0, max: 10 * 60_000 }),
     /** The kept leaderboards (#3089, #3114). */
@@ -218,10 +220,10 @@ const SYSTEM_TUNING = {
     },
     /** The public reads CloudFront and browsers may keep (#1181). */
     public: {
-      /** At CloudFront. */
+      /** At CloudFront, which keeps these paths an hour at most (`max_ttl` in infrastructure/terraform/cloudfront.tf): a larger value has no effect there. */
       sharedMs: wholeNumber(60 * 60_000, { min: 0, max: 24 * 60 * 60_000 }),
       /** In the browser. */
-      browserMs: wholeNumber(5 * 60_000, { min: 0, max: 60 * 60_000 }),
+      browserMs: wholeNumber(5 * 60_000, { min: 1_000, max: 60 * 60_000 }),
       /**
        * How long past `sharedMs` a copy is still served while CloudFront fetches the next: the
        * header's `stale-while-revalidate`, part of the one public header and so of this group.
@@ -321,10 +323,13 @@ const SYSTEM_TUNING = {
      */
     contentSweepWindowDays: wholeNumber(7, { min: 1, max: 366 }),
     /** A delivery notice older than this is refused, so a captured one cannot be replayed later. */
-    noticeMaxAgeMs: wholeNumber(60 * 60_000, { min: 60_000, max: 24 * 60 * 60_000 }),
-    /** A root admin's test email is looked at this often, this many times, for its first try. */
-    testPollMs: wholeNumber(250, { min: 10, max: 5_000 }),
-    testPolls: wholeNumber(32, { min: 1, max: 200 }),
+    noticeMaxAgeMs: wholeNumber(60 * 60_000, { min: 60_000, max: 60 * 60_000 }),
+    /**
+     * A root admin's test email is looked at this often, this many times, for its first try. The
+     * request waits for it, so the two stay well inside the load balancer's idle timeout.
+     */
+    testPollMs: wholeNumber(250, { min: 10, max: 500 }),
+    testPolls: wholeNumber(32, { min: 1, max: 100 }),
   },
 } as const satisfies TuningGroup;
 

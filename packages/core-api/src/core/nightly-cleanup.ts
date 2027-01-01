@@ -117,7 +117,8 @@ export class NightlyCleanupScheduler {
   /**
    * Runs the cleanup when the run hour has come, it has not run on this task today, and this task
    * holds the lock. A task that starts after the run hour waits for the next night: the
-   * retention periods are months long, so a missed night only delays a day's deletes.
+   * retention periods are months long, so a missed night only delays a day's deletes and current-Season
+   * moves.
    */
   async tick(): Promise<void> {
     const now = this.now();

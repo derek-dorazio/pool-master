@@ -58,7 +58,7 @@ Every email is a row in `email_messages` (#844 slice 3), one per recipient:
   only while the email is still `SENDING` on the attempt its claim took (#3021): a slow sender
   whose claim lapsed and was taken again writes nothing over the newer claim's outcome, and logs
   `email.sender.claimLost`, so a late retry can never put a sent email back in the queue.
-  One transport send is cut off after a minute (`TRANSPORT_SEND_LIMIT_MS`, #3052), well inside
+  One transport send is cut off after a minute (`timeout.mailSendMs`, #3052), well inside
   the claim: the sender aborts the request and the try takes the retry path under its own claim.
   The claim is five times that minute, so a hung call never outlives its claim and overlaps the
   next claim's try of the same email. The SES client makes one attempt, with a connection time
