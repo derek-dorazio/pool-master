@@ -37,7 +37,7 @@ export function PickEmLeaderboard({ contest }: { contest: ContestDetailDto }) {
       testId={TEST_ID}
       wholeQuery={wholeQuery}
       wordsOf={(board) => ({
-        summary: <span data-testid={`${TEST_ID}-mode`}>{formatPickEmRulesName(board)}</span>,
+        rules: formatPickEmRulesName(board),
         notes: (isUnderWay) => (isUnderWay ? null : <p data-testid={`${TEST_ID}-not-started`}>{displayString('page.contests.lbPickEmNotStarted')}</p>),
         noteOf: picksNote,
         finalScoreOf: (totalText) => totalText,

@@ -4964,6 +4964,7 @@ export const enUS = {
       standingNoPicksShown: 'No picks to show here yet.',
       standingNotSubmitted: 'This entry was not submitted, so it has no results.',
       standingPick: 'Pick',
+      entryBackToContest: 'Back to {{contest}}',
       standingBackToBoard: 'Back to the leaderboard',
       lbPlace: 'Place',
       lbEntry: 'Entry',

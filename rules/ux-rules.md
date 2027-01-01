@@ -573,7 +573,7 @@ administration area (root admin included), reusing the same shared components.
 9. **One header per entity's pages.** Pages that show one entity from
    different angles share one header and link `PageTabs` between them,
    not "Back to" and "View" links on each page. A contest's pages share
-   `ContestPageFrame`, the plain `PageHeader` with no card and the contest's
+   `ContestPageFrame`, a `Page` whose title is the contest's name, with the contest's
    status badge in the status slot. It draws no trail: the way back is the
    navigation's second row (#4309), to Home on that contest, scrolled to it and
    tinted (`?focus=`), or to My team's Past contests once it is final, and from

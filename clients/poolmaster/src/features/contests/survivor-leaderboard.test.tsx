@@ -209,7 +209,7 @@ describe('Survivor contest leaderboard', () => {
     primeMocks(survivorLeaderboardFixture({ rules: { contestType: 'SURVIVOR', lives: 2, reuseTeamsOnceAllUsed: false } }));
     renderLeaderboard();
 
-    const rules = await screen.findByTestId('survivor-leaderboard-rules');
+    const rules = await screen.findByTestId('contest-leaderboard-header-meta');
     expect(rules).toHaveTextContent('Pick one team to win each week, and never the same team twice. A loss, a tie or a week not submitted before entries close costs a life. You can lose once and stay in; a second loss puts you out.');
     expect(rules).not.toHaveTextContent('puts the entry out');
   });
@@ -218,6 +218,6 @@ describe('Survivor contest leaderboard', () => {
     primeMocks(survivorLeaderboardFixture({ rules: { contestType: 'SURVIVOR', lives: 1, reuseTeamsOnceAllUsed: true } }));
     renderLeaderboard();
 
-    expect(await screen.findByTestId('survivor-leaderboard-rules')).toHaveTextContent('Pick one team to win each week, and never the same team twice until every team has been picked. A loss, a tie or a week not submitted before entries close puts the entry out; the last entries standing win.');
+    expect(await screen.findByTestId('contest-leaderboard-header-meta')).toHaveTextContent('Pick one team to win each week, and never the same team twice until every team has been picked. A loss, a tie or a week not submitted before entries close puts the entry out; the last entries standing win.');
   });
 });

@@ -1,22 +1,19 @@
 import { displayString, enumLabel } from '@poolmaster/contract/display-strings';
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Navigate, useParams } from 'react-router';
-import { ContestFormat, ContestType, SlotKind, SportEventStatus } from '@poolmaster/contract';
-import { buildLeagueContestEntryLinkPath, buildLeagueContestPath } from '@/features/leagues/league-routing';
+import { assertNever, ContestEntryMethod, SlotKind, SportEventStatus } from '@poolmaster/contract';
+import { buildLeagueContestEntryLinkPath, buildLeagueContestPath, buildLeaguePath } from '@/features/leagues/league-routing';
 import type { ContestDetailDto, ContestEntryDetailDto } from '@/lib/api';
-import { BackButton, ErrorState, LoadingState } from '@/features/shared/ui';
-import { extractErrorMessage, hasErrorCode } from '@/lib/errors';
+import { PageByRead } from '@/features/shared/ui';
 import { BracketEntryPage } from './bracket-entry-page';
 import { ContestEventSwitcher, ContestSlotSwitcher } from './contest-event-switcher';
 import { entrySlotStatus, eventOfSlot, type ContestCoveredSlot } from './contest-events';
-import { ContestPagePending } from './contest-page-pending';
 import { EntryResultPage } from './entry-result-page';
 import { PickEmEntryPage } from './pick-em-entry-page';
 import { RosterContestEntryPage } from './roster-contest-entry-page';
-import { contestEntryReads, useContestEntryQuery } from './use-contest-entries';
+import { contestEntryQueryOptions, contestEntryReads } from './use-contest-entries';
 import { leaderboardReads } from './use-contest-leaderboard';
-import { useContestLeagueCode } from './use-contest-league';
-import { useLiveContestQuery } from './use-contest-query';
+import { contestQueryOptions, useLiveContestQuery } from './use-contest-query';
 
 /**
  * An entry's one page (#4105), at one address in every state. For the slot shown, a viewer the API
@@ -31,33 +28,34 @@ export function ContestEntryPage() {
   const { contestId = '', entryId = '', leagueCode = '' } = useParams<{ contestId: string; entryId: string; leagueCode: string }>();
   // At go-live and at the end both what can still be picked and the results change.
   const { contestQuery } = useLiveContestQuery(contestId, () => [...contestEntryReads(contestId), ...leaderboardReads(contestId)]);
-  const contest = contestQuery.data;
-  const isSquares = contest?.contestType === ContestType.SQUARES;
-  const entryQuery = useContestEntryQuery(contestId, entryId, !isSquares);
-  const entry = entryQuery.data?.entry;
+  const liveContest = contestQuery.data;
+  // Before the entry is read: a withdrawn squares entry is not there to read, and its link still lands on the board.
+  if (liveContest?.entryMethod === ContestEntryMethod.BOXES) return <EntryOnBoard />;
 
-  if (isSquares) return <Navigate replace to={buildLeagueContestEntryLinkPath(leagueCode, contestId, entryId)} />;
-  if (contest && entry) {
-    // Keyed by the entry, so opening another entry starts from that entry's own slot, name and tiebreaker.
-    return <EntryOnSlot contest={contest} entry={entry} key={entryId} />;
-  }
-  if (contestQuery.isError) return <ContestPagePending error={contestQuery.error} onRetry={() => void contestQuery.refetch()} />;
-  if (entryQuery.isError) return <EntryNotRead contestId={contestId} error={entryQuery.error} onRetry={() => void entryQuery.refetch()} />;
-  return <LoadingState body={displayString('page.contests.entryLoading')} />;
+  return (
+    <PageByRead
+      failed={displayString('page.contests.rosterLoadFailed')}
+      loading={displayString('page.contests.entryLoading')}
+      reads={{ contest: contestQueryOptions(contestId), entry: contestEntryQueryOptions(contestId, entryId) }}
+      testId="contest-entry"
+      wayBack={{
+        contest: {
+          back: { label: displayString('page.contests.pendingBackToLeague'), to: buildLeaguePath(leagueCode) },
+          notFound: { title: displayString('page.shared.stateNotFound'), body: displayString('page.contests.pendingNotFound') },
+        },
+        entry: { back: { label: liveContest ? displayString('page.contests.entryBackToContest', { contest: liveContest.name }) : displayString('page.contests.standingBackToBoard'), to: buildLeagueContestPath(leagueCode, contestId) } },
+      }}
+    >
+      {/* Keyed by the entry, so opening another entry starts from that entry's own slot, name and tiebreaker. */}
+      {({ contest, entry: { entry } }) => <EntryOnSlot contest={contest} entry={entry} key={entryId} />}
+    </PageByRead>
+  );
 }
 
-/** Why the entry has no page: reading again cannot find one the contest does not have. */
-function EntryNotRead({ contestId, error, onRetry }: { contestId: string; error: unknown; onRetry: () => void }) {
-  const leagueCode = useContestLeagueCode();
-  const isMissing = hasErrorCode(error, 'CONTEST_ENTRY_NOT_FOUND');
-  return (
-    <ErrorState
-      action={isMissing ? <BackButton label={displayString('page.contests.standingBackToBoard')} to={buildLeagueContestPath(leagueCode, contestId)} /> : undefined}
-      body={extractErrorMessage(error, { fallback: displayString('page.contests.rosterLoadFailed') })}
-      onRetry={isMissing ? null : onRetry}
-      testId="contest-entry-error"
-    />
-  );
+/** An entry of boxes, opened on the contest's own page. */
+function EntryOnBoard() {
+  const { contestId = '', entryId = '', leagueCode = '' } = useParams<{ contestId: string; entryId: string; leagueCode: string }>();
+  return <Navigate replace to={buildLeagueContestEntryLinkPath(leagueCode, contestId, entryId)} />;
 }
 
 /** The entry on one of its slots: the one the API opens it on until the viewer turns to another. */
@@ -70,26 +68,27 @@ function EntryOnSlot({ contest, entry }: { contest: ContestDetailDto; entry: Con
   const editRefusal = slotRow?.editRefusal ?? null;
   const canEdit = slotRow !== undefined && editRefusal === null;
 
-  if (contest.contestType === ContestType.PICK_EM || contest.contestType === ContestType.SURVIVOR) {
-    const switcher = <WeekSwitcher contest={contest} entry={entry} onChange={setRequestedSlotId} slot={slot} />;
-    return canEdit && slot !== null
-      ? <PickEmEntryPage contest={contest} entry={entry} key={slot.contestSeasonSlotId} slot={slot} switcher={switcher} />
-      : <EntryResultPage contest={contest} editRefusal={editRefusal} entry={entry} slot={slot} switcher={switcher} />;
+  const result = (switcher: ReactNode) => <EntryResultPage contest={contest} editRefusal={editRefusal} entry={entry} slot={slot} switcher={switcher} />;
+
+  // How an entry is made is the API's answer (#4377), never worked out from the contest type.
+  switch (contest.entryMethod) {
+    case ContestEntryMethod.GAME_PICKS: {
+      const switcher = <WeekSwitcher contest={contest} entry={entry} onChange={setRequestedSlotId} slot={slot} />;
+      return canEdit && slot !== null
+        ? <PickEmEntryPage contest={contest} entry={entry} key={slot.contestSeasonSlotId} slot={slot} switcher={switcher} />
+        : result(switcher);
+    }
+    case ContestEntryMethod.BRACKET:
+      return canEdit ? <BracketEntryPage contest={contest} entry={entry} /> : result(null);
+    case ContestEntryMethod.LINEUP:
+      return canEdit
+        ? <RosterContestEntryPage contest={contest} entry={entry} />
+        : result(<PlayedEventSwitcher contest={contest} onChange={setRequestedSlotId} slot={slot} />);
+    case ContestEntryMethod.BOXES:
+      return <EntryOnBoard />;
+    default:
+      return assertNever(contest.entryMethod, 'entry method');
   }
-  if (canEdit) {
-    return contest.contestType === ContestType.BRACKET
-      ? <BracketEntryPage contest={contest} entry={entry} />
-      : <RosterContestEntryPage contest={contest} entry={entry} />;
-  }
-  return (
-    <EntryResultPage
-      contest={contest}
-      editRefusal={editRefusal}
-      entry={entry}
-      slot={slot}
-      switcher={contest.contestFormat === ContestFormat.ROSTER ? <PlayedEventSwitcher contest={contest} onChange={setRequestedSlotId} slot={slot} /> : null}
-    />
-  );
 }
 
 /** The weeks (or a playoff's rounds, #785) of a contest picked week by week: each covered slot an event plays, with the entry's status in it. */

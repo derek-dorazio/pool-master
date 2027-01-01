@@ -13,11 +13,9 @@ import { formatPlanLimit } from '@/features/plans/plan-labels';
 import { getLogger } from '@/lib/logger';
 import {
   Button,
-  DateDisplay,
   EmptyState,
   ErrorState,
   ExpandableRow,
-  HelpTip,
   LinkButton,
   LoadingState,
   MineMarker,
@@ -349,52 +347,42 @@ export function ContestEntryListPage() {
     ? listedCount
     : displayString('page.contests.listCountOfCap', { entered: listedCount, cap: formatPlanLimit(entryCap, locale) });
 
+  const contestTypeName = formatContestTypeName(contest.contestType);
+
   return (
     <ContestPageFrame
-      actions={isSetUp && canManage ? (
-        <LinkButton data-action="manage" data-testid="contest-board-manage" size="sm" to={buildLeagueAdminContestPath(leagueCode, contest.id)}>
-          {displayString('page.contests.listManageContest')}
-        </LinkButton>
-      ) : canCreateEntry ? (
-        <StartEntryButton
-          action={hasMine ? 'add-entry' : firstEntryAction(contest.membersPick)}
-          contest={contest}
-          label={hasMine ? displayString('page.contests.listCreateAnotherEntry') : contest.membersPick ? displayString('page.contests.listMakeYourPicks') : displayString('page.contests.listJoinTheDraw')}
-          leagueCode={leagueCode}
-          testId="contest-board-create-entry"
-        />
-      ) : null}
       contest={contest}
-      headerTestId="contest-page-header"
-      leagueCode={leagueCode}
-      summary={(
-        <>
-          <span className="inline-flex items-center" data-testid="contest-page-summary">
-            {formatContestTypeName(contest.contestType)}
-            <HelpTip
-              label={displayString('page.contests.listHowFormatWorks', { format: formatContestTypeName(contest.contestType) })}
-              learnMore={{ label: displayString('page.contests.listHowToPlay'), to: buildHowToPlayFormatPath(contest.sportUrlSegment, contest.contestType) }}
-              testId="contest-how-to-play"
-            >
-              {displayString('page.contests.listHowFormatPlayed', { format: formatContestTypeName(contest.contestType) })}
-            </HelpTip>
-          </span>
-          {schedule ? (
-            <span data-testid="contest-page-schedule">
-              <span data-testid="contest-page-starts">
-                {displayString('page.contests.listStarts')} <DateDisplay tone="inherit" value={schedule.startsAt} />
-              </span>
-              {schedule.endsAt ? (
-                <span data-testid="contest-page-ends">
-                  {' · '}{displayString('page.contests.listEnds')} <DateDisplay tone="inherit" value={schedule.endsAt} />
-                </span>
-              ) : null}
-            </span>
-          ) : null}
-          {/* The list's own rows, counted once it is here. Nobody can enter a contest being set up, so it has no count to give. */}
-          {isSetUp || !entryList ? null : <span data-testid="contest-board-total-count">{displayString('page.contests.listEnteredCount', { entered: countFigure })}</span>}
-        </>
-      )}
+      header={{
+        actions: isSetUp && canManage ? (
+          <LinkButton data-action="manage" data-testid="contest-board-manage" size="sm" to={buildLeagueAdminContestPath(leagueCode, contest.id)}>
+            {displayString('page.contests.listManageContest')}
+          </LinkButton>
+        ) : canCreateEntry ? (
+          <StartEntryButton
+            action={hasMine ? 'add-entry' : firstEntryAction(contest.membersPick)}
+            contest={contest}
+            label={hasMine ? displayString('page.contests.listCreateAnotherEntry') : contest.membersPick ? displayString('page.contests.listMakeYourPicks') : displayString('page.contests.listJoinTheDraw')}
+            leagueCode={leagueCode}
+            testId="contest-board-create-entry"
+          />
+        ) : null,
+        facts: [
+          {
+            kind: 'text',
+            text: contestTypeName,
+            help: {
+              label: displayString('page.contests.listHowFormatWorks', { format: contestTypeName }),
+              learnMore: { label: displayString('page.contests.listHowToPlay'), to: buildHowToPlayFormatPath(contest.sportUrlSegment, contest.contestType) },
+              testId: 'contest-how-to-play',
+              text: displayString('page.contests.listHowFormatPlayed', { format: contestTypeName }),
+            },
+          },
+          ...(schedule ? [{ kind: 'labelledDate' as const, label: displayString('page.contests.listStarts'), value: schedule.startsAt }] : []),
+          ...(schedule?.endsAt ? [{ kind: 'labelledDate' as const, label: displayString('page.contests.listEnds'), value: schedule.endsAt }] : []),
+          // The list's own rows, counted once it is here. Nobody can enter a contest being set up, so it has no count to give.
+          ...(isSetUp || !entryList ? [] : [{ kind: 'text' as const, text: displayString('page.contests.listEnteredCount', { entered: countFigure }) }]),
+        ],
+      }}
       testId="contest-board"
     >
       {isSetUp ? (

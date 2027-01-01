@@ -112,7 +112,7 @@ describe('Pick\'em contest leaderboard', () => {
     for (const entryId of ['entry-1', 'entry-2']) {
       expect(screen.getByTestId(`contest-leaderboard-entry-toggle-${entryId}`)).toHaveAttribute('aria-expanded', 'false');
     }
-    expect(screen.getByTestId('pick-em-leaderboard-mode')).toHaveTextContent('Straight up');
+    expect(screen.getByTestId('contest-leaderboard-header-meta')).toHaveTextContent('Straight up');
     expect(getContestEntryStandingMock).not.toHaveBeenCalled();
     // Neither the lineup board nor the viewer's own pick sheet is this page's to read.
     expect(getContestLeaderboardMock).not.toHaveBeenCalled();
