@@ -270,6 +270,20 @@ describe('Commissioner tools › Contests › one contest', () => {
     expect(previewRosterPicksMock).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['the contest in Set up', '/league/BIGDAWGS/admin/contests/contest-1'],
+    ['Edit contest', '/league/BIGDAWGS/admin/contests/contest-1/edit'],
+  ])('keeps Preview contest entry off on %s with the reason the API gives, though its rules are ready to preview', async (_page, path) => {
+    primeMocks({ managedContest: buildManagedContest({ previewRefusal: 'PICKS_NOT_TIERED' }) });
+
+    renderAt(path);
+
+    expect(await screen.findByRole('button', { name: 'Preview contest entry' })).toBeDisabled();
+    fireEvent.click(screen.getByTestId('pick-preview-unavailable'));
+    expect(await screen.findByTestId('pick-preview-unavailable-callout')).toHaveTextContent('You can preview the picks once every tier is filled.');
+    expect(previewRosterPicksMock).not.toHaveBeenCalled();
+  });
+
   it('lists the event\'s tiers in the order the API sends them, Tier 1 on top, each with its golfer count', async () => {
     primeMocks({
       managedContest: buildManagedContest({ sportEvents: [{ sportEventId: 'event-1', effectiveTiers: [buildTier(1, 8), buildTier(2, 1), buildTier(3, 14)], tieredRosterChoices: tieredChoices(3, 1) }] }),
