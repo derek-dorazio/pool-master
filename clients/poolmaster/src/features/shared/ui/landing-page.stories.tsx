@@ -4,7 +4,6 @@ import { queryOptions } from "@tanstack/react-query";
 import { FormatIllustration } from "@/features/contest-types/components";
 import footballPhoto from "../../../../public/email/sports/football.jpg";
 import { refusedByTheApi } from "@/test/refused-by-the-api";
-import { Breadcrumbs } from "./page-header";
 import type { GalleryMeta } from "../../../../.storybook/inventory";
 import { actionOf } from "./action-of";
 import { LandingPage, type LandingHero } from "./landing-page";
@@ -29,7 +28,7 @@ const meta = {
           { when: "the page is inside the app", use: { Page } },
           { when: "someone arrives from an invite link and is asked to join", use: { PublicInviteJoinPage } },
         ],
-        builtFrom: [{ PanelCard }, { Breadcrumbs }, { Chip }, { MainActionTwice }, { StatusPage }],
+        builtFrom: [{ PanelCard }, { Chip }, { MainActionTwice }, { StatusPage }],
       },
     ],
   },
