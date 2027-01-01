@@ -4,7 +4,6 @@ import { Link, MemoryRouter, Route, Routes, useNavigate } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 import {
   DropdownMenu,
-  DropdownMenuCheck,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuItemText,
@@ -19,9 +18,8 @@ function TestMenu({ name, onPick = () => undefined }: { name: string; onPick?: (
       <DropdownMenuTrigger shape="pill" testId={`${name}-trigger`}>{name}</DropdownMenuTrigger>
       <DropdownMenuContent testId={`${name}-menu`} width="md">
         <DropdownMenuLabel>Choices</DropdownMenuLabel>
-        <DropdownMenuItem data-testid={`${name}-first`} isSelected onSelect={() => onPick('first')}>
+        <DropdownMenuItem data-testid={`${name}-first`} onSelect={() => onPick('first')}>
           <DropdownMenuItemText detail="Second line" name="First" />
-          <DropdownMenuCheck />
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem data-testid={`${name}-second`} onSelect={() => onPick('second')}>
@@ -182,12 +180,10 @@ describe('DropdownMenu', () => {
     expect(screen.getByTestId('beta-menu')).toBeVisible();
   });
 
-  it('marks the selected item and mutes a muted name', async () => {
+  it('mutes a muted name and shows a row\'s second line', async () => {
     const { user } = renderMenus();
     await user.click(screen.getByTestId('alpha-trigger'));
 
-    expect(screen.getByTestId('alpha-first')).toHaveAttribute('aria-current', 'true');
-    expect(screen.getByTestId('alpha-second')).not.toHaveAttribute('aria-current');
     expect(screen.getByText('Second')).toHaveClass('text-muted-foreground');
     expect(screen.getByText('Second line')).toBeVisible();
   });

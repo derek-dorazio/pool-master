@@ -145,7 +145,7 @@ const MOCK_CONTEST_FEED_IMPORTS = {
  * (epic #4368), with every finding fixed; no single file is ever listed. When the list is all of
  * `features/**` except `shared/ui`, the list goes and the block names `features/**`.
  */
-const CLOSED_PAGE_FOLDERS = [];
+const CLOSED_PAGE_FOLDERS = ['clients/poolmaster/src/features/app-shell'];
 
 export default tseslint.config(
   js.configs.recommended,

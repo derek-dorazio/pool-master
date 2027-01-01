@@ -1,5 +1,4 @@
 import * as RadixMenu from "@radix-ui/react-dropdown-menu";
-import { Check } from "lucide-react";
 import { useState, type ComponentPropsWithoutRef, type ReactNode } from "react";
 import { useLocation } from "react-router";
 import { cn, type Unstyled } from "./class-names";
@@ -24,8 +23,7 @@ type DropdownMenuProps = {
  * stays usable, and opening a second menu closes the first.
  *
  * - Props that matter: built from its parts: `DropdownMenuTrigger`, `DropdownMenuContent`,
- *   `DropdownMenuItem` rows (`isSelected` for the current one), `DropdownMenuLabel`,
- *   `DropdownMenuSeparator`. The trigger's `shape` is `pill`; `box` is the league chooser's alone.
+ *   `DropdownMenuItem` rows, `DropdownMenuLabel` and `DropdownMenuSeparator`. The trigger's `shape` is `pill`.
  */
 export function DropdownMenu({ children, closes = 0 }: DropdownMenuProps) {
   const { pathname } = useLocation();
@@ -54,19 +52,15 @@ export function DropdownMenu({ children, closes = 0 }: DropdownMenuProps) {
   );
 }
 
-/** Each opens a menu from the shell's navy bar. */
+/** Opens a menu from the shell's navy bar. */
 const TRIGGER_SHAPE = {
   pill: "flex flex-none items-center gap-1.5 rounded-pill p-1 text-on-inverse transition hover:bg-on-inverse-subtle data-[state=open]:bg-on-inverse-subtle",
-  box: "flex h-12 w-full min-w-0 items-center gap-2.5 rounded-md border border-inverse-border bg-on-inverse-subtle px-3.5 text-left text-on-inverse transition hover:bg-on-inverse-hover data-[state=open]:bg-on-inverse-hover",
 } as const;
 
 type DropdownMenuTriggerProps = {
   "aria-label"?: string;
   children: ReactNode;
-  /**
-   * `pill` round the account's initials; `box` is the league chooser's, and goes when the chooser
-   * becomes a piece of its own (#4397), so use it for nothing else.
-   */
+  /** `pill` round the account's initials. */
   shape: keyof typeof TRIGGER_SHAPE;
   testId?: string;
 };
@@ -96,8 +90,6 @@ export function DropdownMenuTriggerSlot({ children }: { children: ReactNode }) {
 const contentWidthClassNames = {
   /** The account menu. */
   md: "w-64",
-  /** The league menu: room for a longer league name before it ends in an ellipsis. */
-  lg: "w-72",
 };
 
 type DropdownMenuContentProps = {
@@ -130,7 +122,7 @@ export function DropdownMenuContent({ align = "start", children, testId, width }
   );
 }
 
-/** A small heading over a group of items, such as "Your leagues". */
+/** A small heading over a group of items. */
 export function DropdownMenuLabel({ children }: { children: ReactNode }) {
   return (
     <RadixMenu.Label className="px-2.5 pb-1.5 pt-2 font-display text-xs font-bold uppercase tracking-label text-label">
@@ -144,34 +136,24 @@ export function DropdownMenuSeparator() {
   return <RadixMenu.Separator className="mx-0.5 my-1 h-px bg-border" />;
 }
 
-type DropdownMenuItemProps = Unstyled<ComponentPropsWithoutRef<typeof RadixMenu.Item>> & {
-  /** The entry that is current, such as the league being viewed: tinted, edged and checked. */
-  isSelected?: boolean;
-};
+type DropdownMenuItemProps = Unstyled<ComponentPropsWithoutRef<typeof RadixMenu.Item>>;
 
 /**
  * One flat row, at least 44px tall, that tints when the pointer or keyboard is on it. Choosing it
  * runs `onSelect` and closes the menu. With `aria-disabled` it is drawn off and stays where the
  * keyboard is; its owner ignores the choice. For a link, pass `asChild` and the link as the child.
  */
-export function DropdownMenuItem({ children, isSelected = false, ...props }: DropdownMenuItemProps) {
+export function DropdownMenuItem({ children, ...props }: DropdownMenuItemProps) {
   return (
     <RadixMenu.Item
       className={cn(
         "flex min-h-11 min-w-0 cursor-pointer select-none items-center gap-2.5 rounded-md px-2.5 py-2 text-sm text-foreground outline-none transition-colors data-[highlighted]:bg-muted aria-disabled:cursor-not-allowed aria-disabled:opacity-60 aria-disabled:data-[highlighted]:bg-transparent",
-        isSelected && "bg-muted shadow-[inset_3px_0_0_var(--surface-selected)]",
       )}
-      aria-current={isSelected ? "true" : undefined}
       {...props}
     >
       {children}
     </RadixMenu.Item>
   );
-}
-
-/** The check at the right end of the current item. */
-export function DropdownMenuCheck() {
-  return <Check aria-hidden="true" data-testid="dropdown-menu-check" className="ml-auto h-4 w-4 flex-none text-selected" strokeWidth={3} />;
 }
 
 type DropdownMenuItemTextProps = {

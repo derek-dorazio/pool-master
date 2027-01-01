@@ -12,6 +12,7 @@ import {
   SectionBody,
   SectionCard,
   SectionRow,
+  LeagueIcon,
   SectionRows,
   SectionStack,
   Text,
@@ -31,7 +32,6 @@ import {
   hasWeeklyDigest,
 } from './event-emails-view';
 import { LeagueDangerZone } from './league-danger-zone';
-import { LeagueIcon } from './league-icon';
 import { formatPlanLimit } from '@/features/plans/plan-labels';
 import {
   buildLeagueAdminChampionshipsEditPath,
