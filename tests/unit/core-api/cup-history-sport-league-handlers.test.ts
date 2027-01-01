@@ -392,10 +392,9 @@ describe('sport league handlers', () => {
 
   it('answers a sport league\'s settings, and one that does not exist with 404 SPORT_LEAGUE_NOT_FOUND', async () => {
     const found = await callHandler(handlers.getSportLeagueSettings, stubRequest({ params }));
-    const missing = await callHandler(handlers.getSportLeagueSettings, stubRequest({ params: { sportLeagueId: 'nope' } }));
 
     expect(found.body).toMatchObject({ sportLeague: { id: 'sl1' } });
-    expect(missing).toMatchObject({ statusCode: 404, body: { error: { code: 'SPORT_LEAGUE_NOT_FOUND' } } });
+    await expect(callHandler(handlers.getSportLeagueSettings, stubRequest({ params: { sportLeagueId: 'nope' } }))).rejects.toMatchObject({ code: 'SPORT_LEAGUE_NOT_FOUND' });
   });
 
   it('creates a test slot with 201, its dates read from the request\'s strings and an omitted end as none, and deletes one with 204', async () => {
@@ -449,8 +448,6 @@ describe('sport league handlers', () => {
   it('answers a sport league\'s structure and its Seasons with their current flag, and either read of one that does not exist with 404 SPORT_LEAGUE_NOT_FOUND', async () => {
     const structure = await callHandler(handlers.getStructure, stubRequest({ params }));
     const seasons = await callHandler(handlers.listSeasons, stubRequest({ params }));
-    const missingStructure = await callHandler(handlers.getStructure, stubRequest({ params: { sportLeagueId: 'nope' } }));
-    const missingSeasons = await callHandler(handlers.listSeasons, stubRequest({ params: { sportLeagueId: 'nope' } }));
 
     expect(structure.body).toEqual({ phases: [] });
     expect(seasons.body).toEqual({
@@ -459,9 +456,8 @@ describe('sport league handlers', () => {
         isCurrent: true, providerMappings: [], phases: [], slotsNeedingDates: 0, scheduleState: null,
       }],
     });
-    for (const missing of [missingStructure, missingSeasons]) {
-      expect(missing.statusCode).toBe(404);
-      expect(missing.body).toMatchObject({ error: { code: 'SPORT_LEAGUE_NOT_FOUND' } });
+    for (const read of [handlers.getStructure, handlers.listSeasons]) {
+      await expect(callHandler(read, stubRequest({ params: { sportLeagueId: 'nope' } }))).rejects.toMatchObject({ code: 'SPORT_LEAGUE_NOT_FOUND' });
     }
   });
 
@@ -489,7 +485,7 @@ describe('sport league handlers', () => {
       }],
     });
     for (const read of [handlers.listSyncs, handlers.listEventOverviews, handlers.listParticipantOverviews, handlers.getStructure, handlers.listPositions, handlers.listConferences]) {
-      expect(await callHandler(read, stubRequest(missing))).toMatchObject({ statusCode: 404, body: { error: { code: 'SPORT_LEAGUE_NOT_FOUND' } } });
+      await expect(callHandler(read, stubRequest(missing))).rejects.toMatchObject({ code: 'SPORT_LEAGUE_NOT_FOUND' });
     }
   });
 

@@ -296,7 +296,7 @@ describe('RaceResultService — the feed\'s race sessions (#2045)', () => {
     const before = store.fieldSideRows.map((side) => ({ ...side }));
 
     await expect(service.correctResult(event.id, { gameId: expectDefined(first).gameId, sideNumber: 99 }, { status: GameSideStatus.FINISHED, position: 1 }, { kind: 'ADMIN', userId: 'admin-1', note: 'No such runner.' }, NOW))
-      .rejects.toMatchObject({ code: 'EVENT_PARTICIPANT_NOT_FOUND', statusCode: 404 });
+      .rejects.toMatchObject({ code: 'EVENT_PARTICIPANT_NOT_FOUND' });
     expect(store.fieldSideRows).toEqual(before);
   });
 
@@ -304,7 +304,7 @@ describe('RaceResultService — the feed\'s race sessions (#2045)', () => {
     const { store, service, event } = await setup(Sport.GOLF);
 
     await expect(service.correctResult(event.id, { gameId: 'any-game', sideNumber: 1 }, { status: GameSideStatus.FINISHED, position: 1 }, { kind: 'ADMIN', userId: 'admin-1', note: 'Not a race.' }, NOW))
-      .rejects.toMatchObject({ code: 'EVENT_SCORING_FAMILY_MISMATCH', statusCode: 422 });
+      .rejects.toMatchObject({ code: 'EVENT_SCORING_FAMILY_MISMATCH' });
     expect(store.fieldSideRows).toEqual([]);
   });
 

@@ -280,14 +280,14 @@ describe('MatchResultService past its correction window: the feed\'s result refu
     const cancelled = await setup({ status: SportEventStatus.CANCELLED });
     const completed = await setup({ status: SportEventStatus.COMPLETED });
 
-    await expect(cancelled.service.recordResult(cancelled.event.id, { roundNumber: 1, matchNumber: 1 }, homeWins)).rejects.toMatchObject({ code: 'SPORT_EVENT_TAKES_NO_SCORES', statusCode: 409 });
-    await expect(completed.service.recordResult(completed.event.id, { roundNumber: 1, matchNumber: 1 }, homeWins)).rejects.toMatchObject({ code: 'SPORT_EVENT_TAKES_NO_SCORES', statusCode: 409 });
+    await expect(cancelled.service.recordResult(cancelled.event.id, { roundNumber: 1, matchNumber: 1 }, homeWins)).rejects.toMatchObject({ code: 'SPORT_EVENT_TAKES_NO_SCORES' });
+    await expect(completed.service.recordResult(completed.event.id, { roundNumber: 1, matchNumber: 1 }, homeWins)).rejects.toMatchObject({ code: 'SPORT_EVENT_TAKES_NO_SCORES' });
   });
 
   it('refuses (409 SPORT_EVENT_TAKES_NO_SCORES) a root admin\'s side line on a cancelled event (#3798)', async () => {
     const { service, event } = await setup({ sport: Sport.FOOTBALL, status: SportEventStatus.CANCELLED });
 
-    await expect(service.saveSideLine(event.id, { roundNumber: 1, matchNumber: 1 }, MatchSide.HOME, { periods: [7] })).rejects.toMatchObject({ code: 'SPORT_EVENT_TAKES_NO_SCORES', statusCode: 409 });
+    await expect(service.saveSideLine(event.id, { roundNumber: 1, matchNumber: 1 }, MatchSide.HOME, { periods: [7] })).rejects.toMatchObject({ code: 'SPORT_EVENT_TAKES_NO_SCORES' });
   });
 
   it('takes a root admin\'s side line on an event completed past its correction window, which bounds only the feed (#3798)', async () => {
@@ -560,7 +560,7 @@ describe('MatchResultService.recordResult', () => {
     await service.recordResult(event.id, { roundNumber: 2, matchNumber: 1 }, homeWins);
 
     await expect(service.recordResult(event.id, { roundNumber: 1, matchNumber: 1 }, awayWins))
-      .rejects.toMatchObject({ code: 'SPORT_EVENT_ROUND_MATCH_RESULT_LOCKED', statusCode: 409 });
+      .rejects.toMatchObject({ code: 'SPORT_EVENT_ROUND_MATCH_RESULT_LOCKED' });
     const bracket = await service.recordResult(event.id, { roundNumber: 1, matchNumber: 1 }, { winnerSide: MatchSide.HOME, homeScore: 81, awayScore: 70 });
     expect(bracket.find((match) => isAtPlace(match, { roundNumber: 1, matchNumber: 1 }))?.homeScore).toBe(81);
   });
@@ -573,7 +573,7 @@ describe('MatchResultService.recordResult', () => {
   ])('refuses (422 MATCH_RESULT_INVALID) %s and saves nothing', async (_label, input) => {
     const { service, event, store } = await setup();
 
-    await expect(service.recordResult(event.id, { roundNumber: 1, matchNumber: 1 }, input)).rejects.toMatchObject({ code: 'MATCH_RESULT_INVALID', statusCode: 422 });
+    await expect(service.recordResult(event.id, { roundNumber: 1, matchNumber: 1 }, input)).rejects.toMatchObject({ code: 'MATCH_RESULT_INVALID' });
     expect(store.matchRows.every((match) => match.status === MatchStatus.SCHEDULED)).toBe(true);
     expect(store.standingRows).toEqual([]);
   });
@@ -593,19 +593,19 @@ describe('MatchResultService.recordResult', () => {
   it('refuses (409 MATCH_SIDES_NOT_SET) a match still waiting for a team', async () => {
     const { service, event } = await setup();
 
-    await expect(service.recordResult(event.id, { roundNumber: 2, matchNumber: 1 }, homeWins)).rejects.toMatchObject({ code: 'MATCH_SIDES_NOT_SET', statusCode: 422 });
+    await expect(service.recordResult(event.id, { roundNumber: 2, matchNumber: 1 }, homeWins)).rejects.toMatchObject({ code: 'MATCH_SIDES_NOT_SET' });
   });
 
   it('refuses (404 BRACKET_MATCH_NOT_FOUND) a match number the bracket does not have', async () => {
     const { service, event } = await setup();
 
-    await expect(service.recordResult(event.id, { roundNumber: 1, matchNumber: 9 }, homeWins)).rejects.toMatchObject({ code: 'BRACKET_MATCH_NOT_FOUND', statusCode: 404 });
+    await expect(service.recordResult(event.id, { roundNumber: 1, matchNumber: 9 }, homeWins)).rejects.toMatchObject({ code: 'BRACKET_MATCH_NOT_FOUND' });
   });
 
   it('refuses (409 SPORT_EVENT_NOT_RELEASED) a draft bracket, whose pairings can still change', async () => {
     const { service, event } = await setup({ status: SportEventStatus.DRAFT });
 
-    await expect(service.recordResult(event.id, { roundNumber: 1, matchNumber: 1 }, homeWins)).rejects.toMatchObject({ code: 'SPORT_EVENT_NOT_RELEASED', statusCode: 409 });
+    await expect(service.recordResult(event.id, { roundNumber: 1, matchNumber: 1 }, homeWins)).rejects.toMatchObject({ code: 'SPORT_EVENT_NOT_RELEASED' });
   });
 
   it('writes the feed\'s result on a draft week of games, whose pairings are the feed\'s own games (#3278)', async () => {
@@ -621,8 +621,8 @@ describe('MatchResultService.recordResult', () => {
   it('refuses (422 SPORT_EVENT_NOT_BRACKET) an event whose sport is not played as a bracket, and 404 EVENT_NOT_FOUND an unknown event', async () => {
     const { service, event } = await setup({ sport: Sport.GOLF });
 
-    await expect(service.recordResult(event.id, { roundNumber: 1, matchNumber: 1 }, homeWins)).rejects.toMatchObject({ code: 'SPORT_EVENT_NOT_BRACKET', statusCode: 422 });
-    await expect(service.recordResult('no-such-event', { roundNumber: 1, matchNumber: 1 }, homeWins)).rejects.toMatchObject({ code: 'EVENT_NOT_FOUND', statusCode: 404 });
+    await expect(service.recordResult(event.id, { roundNumber: 1, matchNumber: 1 }, homeWins)).rejects.toMatchObject({ code: 'SPORT_EVENT_NOT_BRACKET' });
+    await expect(service.recordResult('no-such-event', { roundNumber: 1, matchNumber: 1 }, homeWins)).rejects.toMatchObject({ code: 'EVENT_NOT_FOUND' });
   });
 
 });
@@ -640,7 +640,7 @@ describe('MatchResultService once the next game has quarter scores', () => {
   it('refuses (409 SPORT_EVENT_ROUND_MATCH_RESULT_LOCKED) a new winner for a game whose winner is playing a game with quarter scores', async () => {
     const { service, event } = await scoredFinal();
 
-    await expect(service.recordResult(event.id, { roundNumber: 1, matchNumber: 1 }, awayWins)).rejects.toMatchObject({ code: 'SPORT_EVENT_ROUND_MATCH_RESULT_LOCKED', statusCode: 409 });
+    await expect(service.recordResult(event.id, { roundNumber: 1, matchNumber: 1 }, awayWins)).rejects.toMatchObject({ code: 'SPORT_EVENT_ROUND_MATCH_RESULT_LOCKED' });
   });
 
 });
@@ -713,7 +713,7 @@ describe('MatchResultService on a series, whose Games no squares contest is play
     const applyResult = jest.spyOn(matches, 'applyResults');
     const service = new HomeAwayResults({ domainEvents: testDomainEvents(), sportEvents: store.sportEventRepo(), matches, now: () => AS_OF });
 
-    await expect(service.enterGameStatus(event.id, { roundNumber: 1, matchNumber: 1 })).rejects.toMatchObject({ code: 'GAME_STATUS_INVALID', statusCode: 422 });
+    await expect(service.enterGameStatus(event.id, { roundNumber: 1, matchNumber: 1 })).rejects.toMatchObject({ code: 'GAME_STATUS_INVALID' });
 
     expect(applyResult).not.toHaveBeenCalled();
   });
@@ -735,7 +735,7 @@ describe('MatchResultService shoot-outs (#791)', () => {
     const { service, event } = await setup({ sport: Sport.SOCCER });
 
     await expect(service.recordResult(event.id, { roundNumber: 1, matchNumber: 1 }, { winnerSide: MatchSide.AWAY, homeScore: 1, awayScore: 1 }))
-      .rejects.toMatchObject({ code: 'MATCH_RESULT_INVALID', statusCode: 422 });
+      .rejects.toMatchObject({ code: 'MATCH_RESULT_INVALID' });
   });
 
   it('refuses (422 MATCH_RESULT_INVALID) shoot-out scores on a game its slot lets end level, and saves nothing', async () => {
@@ -744,7 +744,7 @@ describe('MatchResultService shoot-outs (#791)', () => {
     for (const match of store.matchRows) match.slot = { ...match.slot, canEndTied: true };
 
     await expect(service.recordResult(event.id, { roundNumber: 1, matchNumber: 1 }, { winnerSide: MatchSide.HOME, homeScore: 70, awayScore: 70, homeShootoutScore: 4, awayShootoutScore: 3 }))
-      .rejects.toMatchObject({ code: 'MATCH_RESULT_INVALID', statusCode: 422 });
+      .rejects.toMatchObject({ code: 'MATCH_RESULT_INVALID' });
     expect(store.matchRows.every((match) => match.status === MatchStatus.SCHEDULED)).toBe(true);
   });
 
@@ -844,7 +844,7 @@ describe('MatchResultService matches that ended early (#704)', () => {
     const { service, event, store } = await setup();
 
     await expect(service.recordResult(event.id, { roundNumber: 1, matchNumber: 1 }, { winnerSide: MatchSide.HOME, homeScore: 1, awayScore: 0, ending: MatchEnding.WALKOVER }))
-      .rejects.toMatchObject({ code: 'MATCH_RESULT_INVALID', statusCode: 422 });
+      .rejects.toMatchObject({ code: 'MATCH_RESULT_INVALID' });
     expect(store.matchRows.every((match) => match.status === MatchStatus.SCHEDULED)).toBe(true);
   });
 
@@ -853,7 +853,7 @@ describe('MatchResultService matches that ended early (#704)', () => {
     await service.saveSideLine(event.id, { roundNumber: 1, matchNumber: 1 }, MatchSide.HOME, { periods: [7] });
 
     await expect(service.recordResult(event.id, { roundNumber: 1, matchNumber: 1 }, { winnerSide: MatchSide.HOME, homeScore: null, awayScore: null, ending: MatchEnding.WALKOVER }))
-      .rejects.toMatchObject({ code: 'MATCH_RESULT_INVALID', statusCode: 422 });
+      .rejects.toMatchObject({ code: 'MATCH_RESULT_INVALID' });
   });
 
   it('refuses (422 MATCH_PERIOD_INVALID) a side\'s periods for a game that was a walkover', async () => {
@@ -861,7 +861,7 @@ describe('MatchResultService matches that ended early (#704)', () => {
     await service.recordResult(event.id, { roundNumber: 1, matchNumber: 1 }, { winnerSide: MatchSide.HOME, homeScore: null, awayScore: null, ending: MatchEnding.WALKOVER });
 
     await expect(service.saveSideLine(event.id, { roundNumber: 1, matchNumber: 1 }, MatchSide.HOME, { periods: [7] }))
-      .rejects.toMatchObject({ code: 'MATCH_PERIOD_INVALID', statusCode: 422 });
+      .rejects.toMatchObject({ code: 'MATCH_PERIOD_INVALID' });
   });
 });
 
@@ -940,28 +940,28 @@ describe('MatchResultService.enterGameStatus', () => {
     const { service, event } = await week();
     await service.recordResult(event.id, { roundNumber: 1, matchNumber: 1 }, homeWins);
 
-    await expect(service.enterGameStatus(event.id, { roundNumber: 1, matchNumber: 1 })).rejects.toMatchObject({ code: 'MATCH_ALREADY_PLAYED', statusCode: 409 });
+    await expect(service.enterGameStatus(event.id, { roundNumber: 1, matchNumber: 1 })).rejects.toMatchObject({ code: 'MATCH_ALREADY_PLAYED' });
   });
 
   it('refuses (422 MATCH_IN_BRACKET) a bracket game, which sends its winner on or takes a team from an earlier game', async () => {
     const { service, event } = await setup();
 
-    await expect(service.enterGameStatus(event.id, { roundNumber: 1, matchNumber: 1 })).rejects.toMatchObject({ code: 'MATCH_IN_BRACKET', statusCode: 422 });
-    await expect(service.enterGameStatus(event.id, { roundNumber: 2, matchNumber: 1 })).rejects.toMatchObject({ code: 'MATCH_IN_BRACKET', statusCode: 422 });
+    await expect(service.enterGameStatus(event.id, { roundNumber: 1, matchNumber: 1 })).rejects.toMatchObject({ code: 'MATCH_IN_BRACKET' });
+    await expect(service.enterGameStatus(event.id, { roundNumber: 2, matchNumber: 1 })).rejects.toMatchObject({ code: 'MATCH_IN_BRACKET' });
   });
 
   it('refuses (409 SPORT_EVENT_NOT_RELEASED) a game of a draft week, whose games are still edited freely', async () => {
     const { service, event } = await week();
     event.status = SportEventStatus.DRAFT;
 
-    await expect(service.enterGameStatus(event.id, { roundNumber: 1, matchNumber: 1 })).rejects.toMatchObject({ code: 'SPORT_EVENT_NOT_RELEASED', statusCode: 409 });
+    await expect(service.enterGameStatus(event.id, { roundNumber: 1, matchNumber: 1 })).rejects.toMatchObject({ code: 'SPORT_EVENT_NOT_RELEASED' });
   });
 
   it('refuses (422 GAME_STATUS_INVALID) a played status, and a scheduled one on a game that is not cancelled: an admin only calls a game off or puts it back', async () => {
     const { service, event } = await week();
 
     for (const status of [MatchStatus.IN_PROGRESS, MatchStatus.COMPLETED, MatchStatus.POSTPONED]) {
-      await expect(service.enterGameStatus(event.id, { roundNumber: 1, matchNumber: 1 }, status)).rejects.toMatchObject({ code: 'GAME_STATUS_INVALID', statusCode: 422 });
+      await expect(service.enterGameStatus(event.id, { roundNumber: 1, matchNumber: 1 }, status)).rejects.toMatchObject({ code: 'GAME_STATUS_INVALID' });
     }
   });
 
@@ -982,7 +982,7 @@ describe('MatchResultService.enterGameStatus', () => {
     const { store, event } = await week();
     const results = resultService({ ...NO_SETTLED_SLOTS, games: NO_GAME_SCORE_WRITES, sportEvents: store.sportEventRepo(), matches: store.matchRepo(), domainEvents: gameSettlement().domainEvents, now: () => AS_OF });
 
-    await expect(results.writeGameStatus(event.id, 'no-such-game', MatchStatus.CANCELLED)).rejects.toMatchObject({ code: 'BRACKET_MATCH_NOT_FOUND', statusCode: 404 });
+    await expect(results.writeGameStatus(event.id, 'no-such-game', MatchStatus.CANCELLED)).rejects.toMatchObject({ code: 'BRACKET_MATCH_NOT_FOUND' });
     expect((await store.matchRepo().findResultsBySportEvent(event.id)).map((match) => match.status)).toEqual([MatchStatus.SCHEDULED, MatchStatus.SCHEDULED]);
   });
 
@@ -1000,7 +1000,7 @@ describe('MatchResultService.enterGameStatus', () => {
     await service.enterGameStatus(event.id, { roundNumber: 1, matchNumber: 1 });
     event.status = SportEventStatus.CANCELLED;
 
-    await expect(service.enterGameStatus(event.id, { roundNumber: 1, matchNumber: 2 })).rejects.toMatchObject({ code: 'SPORT_EVENT_TAKES_NO_SCORES', statusCode: 409 });
+    await expect(service.enterGameStatus(event.id, { roundNumber: 1, matchNumber: 2 })).rejects.toMatchObject({ code: 'SPORT_EVENT_TAKES_NO_SCORES' });
     const games = await service.writeGameStatus(event.id, { roundNumber: 1, matchNumber: 1 }, MatchStatus.SCHEDULED);
 
     expect(games.map((game) => [game.matchNumber, game.status])).toEqual([[1, MatchStatus.SCHEDULED], [2, MatchStatus.SCHEDULED]]);
@@ -1073,9 +1073,9 @@ describe('MatchResultService.recordResults, a batch of the feed\'s finals', () =
     const loser = expectDefined(semi.sides.find((side) => side.outcome !== MatchSideOutcome.WON), 'loser');
     const flip = () => service.saveSideFinal(event.id, game.id, loser.sideNumber, { score: 99, shootoutScore: null }, ADMIN_SOURCE);
 
-    await expect(flip()).rejects.toMatchObject({ code: 'SPORT_EVENT_ROUND_MATCH_RESULT_LOCKED', statusCode: 409 });
+    await expect(flip()).rejects.toMatchObject({ code: 'SPORT_EVENT_ROUND_MATCH_RESULT_LOCKED' });
     event.status = SportEventStatus.DRAFT;
-    await expect(flip()).rejects.toMatchObject({ code: 'SPORT_EVENT_NOT_RELEASED', statusCode: 409 });
+    await expect(flip()).rejects.toMatchObject({ code: 'SPORT_EVENT_NOT_RELEASED' });
     expect(expectDefined(store.matchRows.find((match) => isAtPlace(match, SEMI_ONE))).sides.find((side) => side.sideNumber === loser.sideNumber)?.outcome).toBe(loser.outcome);
   });
 
@@ -1084,7 +1084,7 @@ describe('MatchResultService.recordResults, a batch of the feed\'s finals', () =
 
     const { recorded } = await service.recordResults(event.id, [final({ roundNumber: 9, matchNumber: 1 }, homeWins), final(SEMI_TWO, homeWins)]);
 
-    expect(recorded.map((each) => (each.outcome === 'REFUSED' ? [each.refusal.code, each.refusal.statusCode] : each.outcome))).toEqual([['BRACKET_MATCH_NOT_FOUND', 404], 'WRITTEN']);
+    expect(recorded.map((each) => (each.outcome === 'REFUSED' ? each.refusal.code : each.outcome))).toEqual(['BRACKET_MATCH_NOT_FOUND', 'WRITTEN']);
     expect(store.matchRows.find((match) => isAtPlace(match, SEMI_TWO))?.status).toBe(MatchStatus.COMPLETED);
   });
 
@@ -1217,7 +1217,7 @@ describe('MatchResultService.writeFedGameStatuses', () => {
     expect(back.after.find((game) => isAtPlace(game, { roundNumber: 1, matchNumber: 1 }))?.status).toBe(MatchStatus.IN_PROGRESS);
     expect([back.wrote, back.decided]).toEqual([[EventWrite.MATCH_STATUS_MOVED, EventWrite.GAME_DECIDED, EventWrite.GAMES_CANCELLED], false]);
     await service.writeFedGameStatus(event.id, { roundNumber: 1, matchNumber: 1 }, MatchStatus.CANCELLED);
-    await expect(service.writeGameStatus(event.id, { roundNumber: 1, matchNumber: 1 }, MatchStatus.IN_PROGRESS)).rejects.toMatchObject({ code: 'GAME_STATUS_INVALID', statusCode: 422 });
+    await expect(service.writeGameStatus(event.id, { roundNumber: 1, matchNumber: 1 }, MatchStatus.IN_PROGRESS)).rejects.toMatchObject({ code: 'GAME_STATUS_INVALID' });
   });
 
   it('answers each move of a batch on its own, a refused one leaving the others written, and refuses every move of a draft week', async () => {
@@ -1249,7 +1249,7 @@ describe('MatchResultService.writeFedGameStatuses', () => {
   it('refuses (422 MATCH_IN_BRACKET) a bracket game the feed calls off, as it refuses a root admin\'s cancel', async () => {
     const { service, event } = await setup();
 
-    await expect(service.writeFedGameStatus(event.id, { roundNumber: 1, matchNumber: 1 }, MatchStatus.CANCELLED)).rejects.toMatchObject({ code: 'MATCH_IN_BRACKET', statusCode: 422 });
+    await expect(service.writeFedGameStatus(event.id, { roundNumber: 1, matchNumber: 1 }, MatchStatus.CANCELLED)).rejects.toMatchObject({ code: 'MATCH_IN_BRACKET' });
   });
 });
 
@@ -1274,7 +1274,7 @@ describe('MatchResultService calling off a round (#3700)', () => {
     event.status = SportEventStatus.COMPLETED;
 
     expect((await service.roundToCallOff(event.id, 1)).refusal).toBeNull();
-    await expect(service.callOffRound(event.id, 1)).rejects.toMatchObject({ code: 'SPORT_EVENT_TAKES_NO_SCORES', statusCode: 409 });
+    await expect(service.callOffRound(event.id, 1)).rejects.toMatchObject({ code: 'SPORT_EVENT_TAKES_NO_SCORES' });
   });
 
   it('refuses a round that holds no games with 409 ROUND_HOLDS_NO_GAMES, and one with a game played with 409 MATCH_ALREADY_PLAYED, each read before the write and thrown by it', async () => {
@@ -1283,7 +1283,7 @@ describe('MatchResultService calling off a round (#3700)', () => {
 
     expect((await service.roundToCallOff(event.id, 2)).refusal?.code).toBe('ROUND_HOLDS_NO_GAMES');
     expect((await service.roundToCallOff(event.id, 1)).refusal).toMatchObject({ code: 'MATCH_ALREADY_PLAYED', status: 409 });
-    await expect(service.callOffRound(event.id, 1)).rejects.toMatchObject({ code: 'MATCH_ALREADY_PLAYED', statusCode: 409 });
+    await expect(service.callOffRound(event.id, 1)).rejects.toMatchObject({ code: 'MATCH_ALREADY_PLAYED' });
   });
 
   it('refuses a knockout round, whose winners go on, with 422 MATCH_IN_BRACKET, and a round of series with 422 ROUND_CALL_OFF_NOT_SUPPORTED, whose call-off is not supported yet', async () => {
@@ -1293,7 +1293,7 @@ describe('MatchResultService calling off a round (#3700)', () => {
 
     expect((await bracket.service.roundToCallOff(bracket.event.id, 1)).refusal?.code).toBe('MATCH_IN_BRACKET');
     expect((await series.service.roundToCallOff(series.event.id, 1)).refusal).toMatchObject({ code: 'ROUND_CALL_OFF_NOT_SUPPORTED', status: 422 });
-    await expect(series.service.callOffRound(series.event.id, 1)).rejects.toMatchObject({ code: 'ROUND_CALL_OFF_NOT_SUPPORTED', statusCode: 422 });
+    await expect(series.service.callOffRound(series.event.id, 1)).rejects.toMatchObject({ code: 'ROUND_CALL_OFF_NOT_SUPPORTED' });
   });
 });
 
@@ -1428,31 +1428,31 @@ describe('MatchResultService.saveSideLine', () => {
     const { service, event, store } = await week();
 
     await expect(service.saveSideLine(event.id, { roundNumber: 1, matchNumber: 1 }, MatchSide.HOME, { periods: [7], final: { score: 7 } }))
-      .rejects.toMatchObject({ code: 'GAME_NOT_UNDER_WAY', statusCode: 409 });
+      .rejects.toMatchObject({ code: 'GAME_NOT_UNDER_WAY' });
     expect(store.matchRows.map(homeAwayOf).find((match) => isAtPlace(match, { roundNumber: 1, matchNumber: 1 }))?.periodScores).toEqual([]);
   });
 
   it('refuses (422 MATCH_PERIOD_INVALID) a period of regulation past the slot\'s count, in quarters and in halves, and takes the last one', async () => {
     const football = await week();
     await expect(football.service.saveSideLine(football.event.id, { roundNumber: 1, matchNumber: 1 }, MatchSide.HOME, { periods: [7, 0, 0, 0, 3] }))
-      .rejects.toMatchObject({ code: 'MATCH_PERIOD_INVALID', statusCode: 422 });
+      .rejects.toMatchObject({ code: 'MATCH_PERIOD_INVALID' });
     await football.service.saveSideLine(football.event.id, { roundNumber: 1, matchNumber: 1 }, MatchSide.HOME, { periods: [7, 0, 0, 3] });
 
     const college = await setup({ periods: { unit: PeriodUnit.HALF, count: 2 } });
     await college.service.saveSideLine(college.event.id, { roundNumber: 1, matchNumber: 1 }, MatchSide.HOME, { periods: [40, 30] });
     await expect(college.service.saveSideLine(college.event.id, { roundNumber: 1, matchNumber: 1 }, MatchSide.HOME, { periods: [40, 30, 2] }))
-      .rejects.toMatchObject({ code: 'MATCH_PERIOD_INVALID', statusCode: 422 });
+      .rejects.toMatchObject({ code: 'MATCH_PERIOD_INVALID' });
   });
 
   it('refuses (409 MATCH_CANCELLED) a cancelled game, and (409 SPORT_EVENT_NOT_RELEASED) a game of a draft week', async () => {
     const { service, event } = await week();
     await service.enterGameStatus(event.id, { roundNumber: 1, matchNumber: 2 });
     await expect(service.saveSideLine(event.id, { roundNumber: 1, matchNumber: 2 }, MatchSide.HOME, { periods: [7] }))
-      .rejects.toMatchObject({ code: 'MATCH_CANCELLED', statusCode: 409 });
+      .rejects.toMatchObject({ code: 'MATCH_CANCELLED' });
 
     event.status = SportEventStatus.DRAFT;
     await expect(service.saveSideLine(event.id, { roundNumber: 1, matchNumber: 1 }, MatchSide.HOME, { periods: [7] }))
-      .rejects.toMatchObject({ code: 'SPORT_EVENT_NOT_RELEASED', statusCode: 409 });
+      .rejects.toMatchObject({ code: 'SPORT_EVENT_NOT_RELEASED' });
   });
 });
 
@@ -1462,7 +1462,7 @@ describe('MatchResultService results — a cancelled game', () => {
     await service.enterGameStatus(event.id, { roundNumber: 1, matchNumber: 2 });
 
     await expect(service.saveSideLine(event.id, { roundNumber: 1, matchNumber: 2 }, MatchSide.HOME, { final: { score: 24 } }))
-      .rejects.toMatchObject({ code: 'MATCH_CANCELLED', statusCode: 409 });
+      .rejects.toMatchObject({ code: 'MATCH_CANCELLED' });
     const games = await service.enterGameStatus(event.id, { roundNumber: 1, matchNumber: 2 });
     expect(games.find((game) => isAtPlace(game, { roundNumber: 1, matchNumber: 2 }))?.status).toBe(MatchStatus.CANCELLED);
   });
@@ -1484,14 +1484,14 @@ describe('MatchResultService.saveSideLine — refusals and clock', () => {
     const { service, event } = await setup({ periods: null });
 
     await expect(service.saveSideLine(event.id, { roundNumber: 1, matchNumber: 1 }, MatchSide.HOME, { periods: [1] }))
-      .rejects.toMatchObject({ code: 'MATCH_PERIOD_INVALID', statusCode: 422, message: 'Round 1 match 1\'s periods cannot be saved: its game keeps no score by period.' });
+      .rejects.toMatchObject({ code: 'MATCH_PERIOD_INVALID', message: 'Round 1 match 1\'s periods cannot be saved: its game keeps no score by period.' });
   });
 
   it('refuses (409 MATCH_SIDES_NOT_SET) a side\'s line for a game still waiting for a team, and saves nothing', async () => {
     const { service, event, store } = await setup();
 
     await expect(service.saveSideLine(event.id, { roundNumber: 2, matchNumber: 1 }, MatchSide.HOME, { periods: [20] }))
-      .rejects.toMatchObject({ code: 'MATCH_SIDES_NOT_SET', statusCode: 422 });
+      .rejects.toMatchObject({ code: 'MATCH_SIDES_NOT_SET' });
     expect(store.matchRows.map(homeAwayOf).find((match) => isAtPlace(match, { roundNumber: 2, matchNumber: 1 }))?.periodScores).toEqual([]);
   });
 
@@ -1563,7 +1563,7 @@ describe('MatchResultService on a week of games that form no bracket', () => {
   ])('refuses (422 MATCH_RESULT_INVALID) a tie %s and saves nothing', async (_label, input) => {
     const { service, event, store } = await week();
 
-    await expect(service.recordResult(event.id, { roundNumber: 1, matchNumber: 1 }, input)).rejects.toMatchObject({ code: 'MATCH_RESULT_INVALID', statusCode: 422 });
+    await expect(service.recordResult(event.id, { roundNumber: 1, matchNumber: 1 }, input)).rejects.toMatchObject({ code: 'MATCH_RESULT_INVALID' });
     expect(store.matchRows.every((match) => match.status === MatchStatus.SCHEDULED)).toBe(true);
   });
 
@@ -1735,7 +1735,7 @@ describe('MatchResultService on a reseeded bracket', () => {
     placeTeam(matchOf(3), MatchSide.AWAY, six.id);
     await service.recordResult(event.id, placeOf(3), homeWins);
 
-    await expect(service.recordResult(event.id, placeOf(1), homeWins)).rejects.toMatchObject({ code: 'SPORT_EVENT_ROUND_MATCH_RESULT_LOCKED', statusCode: 409 });
+    await expect(service.recordResult(event.id, placeOf(1), homeWins)).rejects.toMatchObject({ code: 'SPORT_EVENT_ROUND_MATCH_RESULT_LOCKED' });
   });
 
   it('refuses (409 SPORT_EVENT_ROUND_MATCH_RESULT_LOCKED) a new first-round winner once its next-round game is played, even when the final\'s row is stored first', async () => {
@@ -1745,7 +1745,7 @@ describe('MatchResultService on a reseeded bracket', () => {
     await service.recordResult(event.id, placeOf(5), awayWins);
     expect(homeAwayOf(matchOf(1)).homeSportEventParticipantId).toBe(six.id);
 
-    await expect(service.recordResult(event.id, placeOf(3), homeWins)).rejects.toMatchObject({ code: 'SPORT_EVENT_ROUND_MATCH_RESULT_LOCKED', statusCode: 409 });
+    await expect(service.recordResult(event.id, placeOf(3), homeWins)).rejects.toMatchObject({ code: 'SPORT_EVENT_ROUND_MATCH_RESULT_LOCKED' });
     expect([homeAwayOf(matchOf(5)).awaySportEventParticipantId, homeAwayOf(matchOf(1)).homeSportEventParticipantId]).toEqual([six.id, six.id]);
   });
 
@@ -1948,7 +1948,7 @@ describe('MatchResultService one side\'s whole set of period scores (#3281)', ()
     const { event, service, game, saveGamePeriodScores } = await weekWithSettledSlots();
     event.slotDefinitions = event.slotDefinitions.map((definition) => ({ ...definition, matchFormat: MatchFormat.FIELD }));
 
-    await expect(service.saveSideLine(event.id, game.id, 1, { periodScores: QUARTER_ONE }, ADMIN_SOURCE)).rejects.toMatchObject({ code: 'SPORT_EVENT_NOT_BRACKET', statusCode: 422 });
+    await expect(service.saveSideLine(event.id, game.id, 1, { periodScores: QUARTER_ONE }, ADMIN_SOURCE)).rejects.toMatchObject({ code: 'SPORT_EVENT_NOT_BRACKET' });
     expect(saveGamePeriodScores).not.toHaveBeenCalled();
   });
 
@@ -1990,7 +1990,7 @@ describe('MatchResultService one side\'s whole set of period scores (#3281)', ()
   it('refuses a Game of another event with 404 BRACKET_MATCH_NOT_FOUND, for its line, its final and its periods, writing nothing', async () => {
     const { store, service, game, saveGamePeriodScores } = await weekWithSettledSlots();
     const other = store.addEvent({ sport: Sport.FOOTBALL, status: SportEventStatus.IN_PROGRESS });
-    const refused = { code: 'BRACKET_MATCH_NOT_FOUND', statusCode: 404 };
+    const refused = { code: 'BRACKET_MATCH_NOT_FOUND' };
 
     await expect(service.saveSidePeriodScores(other.id, game.id, 1, QUARTER_ONE, ADMIN_SOURCE)).rejects.toMatchObject(refused);
     await expect(service.saveSideFinal(other.id, game.id, 1, { score: 7, shootoutScore: null }, ADMIN_SOURCE)).rejects.toMatchObject(refused);
@@ -2001,7 +2001,7 @@ describe('MatchResultService one side\'s whole set of period scores (#3281)', ()
   it('refuses a Game the event does not hold with 404 BRACKET_MATCH_NOT_FOUND, writing nothing', async () => {
     const { event, service, saveGamePeriodScores } = await weekWithSettledSlots();
 
-    await expect(service.saveSidePeriodScores(event.id, 'no-such-game', 1, QUARTER_ONE, ADMIN_SOURCE)).rejects.toMatchObject({ code: 'BRACKET_MATCH_NOT_FOUND', statusCode: 404 });
+    await expect(service.saveSidePeriodScores(event.id, 'no-such-game', 1, QUARTER_ONE, ADMIN_SOURCE)).rejects.toMatchObject({ code: 'BRACKET_MATCH_NOT_FOUND' });
     expect(saveGamePeriodScores).not.toHaveBeenCalled();
   });
 
@@ -2036,7 +2036,7 @@ describe('MatchResultService one side\'s whole set of period scores (#3281)', ()
   it('refuses periods its Game does not keep with 422 MATCH_PERIOD_INVALID, writing nothing: a shoot-out among them, a period sent twice, a slot with no periods, or a walkover (#3284)', async () => {
     const { store, event, service, match, game, saveGamePeriodScores } = await weekWithSettledSlots();
     const line = (periodScores: GamePeriodScore[]) => service.saveSideLine(event.id, game.id, 1, { periodScores }, ADMIN_SOURCE);
-    const refused = { code: 'MATCH_PERIOD_INVALID', statusCode: 422 };
+    const refused = { code: 'MATCH_PERIOD_INVALID' };
 
     await expect(line([{ kind: PeriodKind.SHOOTOUT, periodNumber: 1, score: 4 }])).rejects.toMatchObject(refused);
     await expect(line([...QUARTER_ONE, ...QUARTER_ONE])).rejects.toMatchObject(refused);
@@ -2122,8 +2122,8 @@ describe('MatchResultService one side\'s whole set of period scores (#3281)', ()
       // 4-1 with side 2's win in Game 2: turning it gives side 1 a fifth win.
       const tooMany = await series([1, 3, 4, 5], MatchStatus.COMPLETED, 1, 5);
 
-      await expect(reopened.service.saveSideFinal(reopened.event.id, 'series-game-4', 1, { score: 70, shootoutScore: null }, ADMIN_SOURCE)).rejects.toMatchObject({ code: 'SERIES_RESULT_REOPENS', statusCode: 409 });
-      await expect(tooMany.service.saveSideFinal(tooMany.event.id, 'series-game-2', 1, { score: 95, shootoutScore: null }, ADMIN_SOURCE)).rejects.toMatchObject({ code: 'MATCH_RESULT_INVALID', statusCode: 422 });
+      await expect(reopened.service.saveSideFinal(reopened.event.id, 'series-game-4', 1, { score: 70, shootoutScore: null }, ADMIN_SOURCE)).rejects.toMatchObject({ code: 'SERIES_RESULT_REOPENS' });
+      await expect(tooMany.service.saveSideFinal(tooMany.event.id, 'series-game-2', 1, { score: 95, shootoutScore: null }, ADMIN_SOURCE)).rejects.toMatchObject({ code: 'MATCH_RESULT_INVALID' });
       expect([reopened.written, reopened.applyResult.mock.calls.length, tooMany.written, tooMany.applyResult.mock.calls.length]).toEqual([[], 0, [], 0]);
     });
 
@@ -2139,8 +2139,8 @@ describe('MatchResultService one side\'s whole set of period scores (#3281)', ()
   it('refuses a side\'s line for a Game the event does not hold, or a side its match does not have, with 404 BRACKET_MATCH_NOT_FOUND, writing nothing (#3284)', async () => {
     const { event, service, game, saveGamePeriodScores } = await weekWithSettledSlots();
 
-    await expect(service.saveSideLine(event.id, 'no-such-game', 1, { periodScores: QUARTER_ONE }, ADMIN_SOURCE)).rejects.toMatchObject({ code: 'BRACKET_MATCH_NOT_FOUND', statusCode: 404 });
-    await expect(service.saveSideLine(event.id, game.id, 3, { periodScores: QUARTER_ONE }, ADMIN_SOURCE)).rejects.toMatchObject({ code: 'BRACKET_MATCH_NOT_FOUND', statusCode: 404 });
+    await expect(service.saveSideLine(event.id, 'no-such-game', 1, { periodScores: QUARTER_ONE }, ADMIN_SOURCE)).rejects.toMatchObject({ code: 'BRACKET_MATCH_NOT_FOUND' });
+    await expect(service.saveSideLine(event.id, game.id, 3, { periodScores: QUARTER_ONE }, ADMIN_SOURCE)).rejects.toMatchObject({ code: 'BRACKET_MATCH_NOT_FOUND' });
     expect(saveGamePeriodScores).not.toHaveBeenCalled();
   });
 });

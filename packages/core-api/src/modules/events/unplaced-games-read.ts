@@ -7,10 +7,9 @@
  */
 
 import type { SportLeagueParticipantProviderMappingRepository, SportLeagueParticipantRepository, SportEventParticipantRepository, SportEventRepository } from '@poolmaster/shared/db';
-import { eventFeedRef, feedEventIdOf, ProviderSyncKind, type ProviderCode, type UnplacedProviderGameReason } from '@poolmaster/shared/domain';
+import { CodedError, eventFeedRef, feedEventIdOf, ProviderSyncKind, type ProviderCode, type UnplacedProviderGameReason } from '@poolmaster/shared/domain';
 import type { ProviderRegistry } from '../ingestion/core/provider-registry';
 import { feedOfEvent } from '../ingestion/persistence/ingestion-persistence';
-import { SportEventError } from './errors';
 import type { ProviderGameSlateService } from './provider-game-slate';
 import { asScheduleError } from './provider-season-schedule-reader';
 
@@ -51,15 +50,15 @@ export class UnplacedGamesRead {
    */
   async unplacedGames(sportEventId: string): Promise<UnplacedGame[]> {
     const event = await this.deps.sportEvents.findBracketSyncTarget(sportEventId);
-    if (event === null) throw new SportEventError(`Sport event ${sportEventId} not found`, 'SPORT_EVENT_NOT_FOUND', 404);
+    if (event === null) throw new CodedError('SPORT_EVENT_NOT_FOUND', `Sport event ${sportEventId} not found`);
     const feedRef = eventFeedRef(event, ProviderSyncKind.FIELD);
     const feedScope = feedRef === undefined ? null : await this.deps.sportEvents.findFeedScope(event.id, feedRef.providerCode, ProviderSyncKind.FIELD);
     const providerEventId = feedRef === undefined ? null : feedEventIdOf(feedRef, feedScope);
     if (feedRef === undefined || providerEventId === null) {
-      throw new SportEventError(`Sport event ${event.id}'s field is synced by no provider it has an id at`, 'SPORT_LEAGUE_NOT_SYNCED', 422);
+      throw new CodedError('SPORT_LEAGUE_NOT_SYNCED', `Sport event ${event.id}'s field is synced by no provider it has an id at`);
     }
     const provider = this.deps.registry.forEvent(feedScope);
-    if (provider === null) throw new SportEventError(`Sport event ${event.id}'s provider ${feedRef.providerCode} does not run here`, 'PROVIDER_NOT_RUNNING', 422);
+    if (provider === null) throw new CodedError('PROVIDER_NOT_RUNNING', `Sport event ${event.id}'s provider ${feedRef.providerCode} does not run here`);
     // Read before anything of ours: nothing leaves the process inside a unit of work (#3005), and this read opens none.
     const detail = await provider.getEventDetails(providerEventId, feedScope).catch(asScheduleError);
     const target = detail === null ? null : await this.deps.sportEvents.findFieldSyncTarget(event.id, feedRef.providerCode);

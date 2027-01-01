@@ -14,7 +14,7 @@ import { ChampionshipService } from '../../../packages/core-api/src/modules/cham
 import { createContestConfigTemplateHandlers } from '../../../packages/core-api/src/modules/contest-config-templates/handler';
 import { ContestConfigTemplateService, type ContestTypeCatalogSport } from '../../../packages/core-api/src/modules/contest-config-templates/service';
 import { createEventPageHandlers } from '../../../packages/core-api/src/modules/event-pages/handler';
-import { EventPageNotFoundError, EventPageService, type EventPageReadView, type EventPageView } from '../../../packages/core-api/src/modules/event-pages/service';
+import { EventPageService, type EventPageReadView, type EventPageView } from '../../../packages/core-api/src/modules/event-pages/service';
 import { createLeagueEventEmailSettingsHandlers } from '../../../packages/core-api/src/modules/leagues/event-email-settings-handler';
 import { LeagueEventEmailSettingsService } from '../../../packages/core-api/src/modules/leagues/event-email-settings-service';
 import { LeagueSettingsService } from '../../../packages/core-api/src/modules/leagues/league-settings-service';
@@ -270,11 +270,9 @@ describe('event page handler errors', () => {
   );
 
   it('answers an address with no page with 404 EVENT_PAGE_NOT_FOUND', async () => {
-    const handlers = handlersWith(() => Promise.reject(new EventPageNotFoundError('No page')));
+    const handlers = handlersWith(() => Promise.reject(new CodedError('EVENT_PAGE_NOT_FOUND', 'No page')));
 
-    const reply = await callHandler(handlers.getEventPage, stubRequest({ params: { sport: Sport.GOLF, pageSlug: 'nope' } }));
-
-    expect(reply).toMatchObject({ statusCode: 404, body: { error: { code: 'EVENT_PAGE_NOT_FOUND' } } });
+    await expect(callHandler(handlers.getEventPage, stubRequest({ params: { sport: Sport.GOLF, pageSlug: 'nope' } }))).rejects.toMatchObject({ code: 'EVENT_PAGE_NOT_FOUND' });
   });
 
   it('passes an unexpected failure reading a page on to the global error handler', async () => {
@@ -448,7 +446,7 @@ describe('selection handlers', () => {
 
     for (const pick of [{ sportEventRoundMatchId: game }, { sportEventRoundMatchId: game, sportEventParticipantId: id, fedSeasonSeatId: id }]) {
       await expect(callHandler(handlers.saveGamePicks, stubRequest({ params: entryEvent, body: { picks: [pick] }, authUser: authUser() })))
-        .rejects.toMatchObject({ code: 'FST_ERR_VALIDATION', });
+        .rejects.toMatchObject({ code: 'FST_ERR_VALIDATION' });
     }
     expect(predictions.saveGamePicks.mock.calls.length).toBe(callsBefore);
   });

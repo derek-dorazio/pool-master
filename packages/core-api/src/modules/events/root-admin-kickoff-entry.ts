@@ -11,12 +11,11 @@
  */
 import type { FastifyBaseLogger } from 'fastify';
 import type { AdminOverrideRepository, SportEventRepository } from '@poolmaster/shared/db';
-import { AdminOverrideFact, atMostOne, gameKickoffWithPrecisionOf, StartPrecision, type FactSource, type SportEventRoundMatchSchedule } from '@poolmaster/shared/domain';
+import { CodedError, AdminOverrideFact, atMostOne, gameKickoffWithPrecisionOf, StartPrecision, type FactSource, type SportEventRoundMatchSchedule } from '@poolmaster/shared/domain';
 import type { Clock } from '../../core/clock';
 import { AdminEntryRefusal, decideAdminEntry, refusalError, type AdminOverrideEntries } from '../admin-overrides/admin-entry';
 import { ADMIN_OVERRIDE_FACT_POLICIES } from '../admin-overrides/fact-policies';
 import { writeAdminGameKickoff, type GameKickoffWriterDeps } from './game-kickoff-writer';
-import { SportEventError } from './errors';
 import { handEntryStateOf } from './admin-entry-source';
 import type { EventGamesReads } from './event-games-reader';
 
@@ -47,16 +46,16 @@ export class RootAdminKickoffEntry {
     // The event's lock first, before the kickoff is read (#3501): the field sync's write waits for the entry, or the entry for it.
     const lock = await this.deps.entries.lockFor([AdminOverrideFact.GAME_KICKOFF], { sportEventId });
     const found = atMostOne(await this.deps.eventGames.scheduledGames([gameId]), `Game ${gameId}`);
-    if (found === undefined || found.match.sportEventId !== sportEventId) throw new SportEventError(`Sport event ${sportEventId} has no Game ${gameId}.`, 'GAME_KICKOFF_GAME_NOT_FOUND', 404);
+    if (found === undefined || found.match.sportEventId !== sportEventId) throw new CodedError('GAME_KICKOFF_GAME_NOT_FOUND', `Sport event ${sportEventId} has no Game ${gameId}.`);
     const { match, game } = found;
     const subject = { fact: AdminOverrideFact.GAME_KICKOFF, subjectId: gameId } as const;
     const entered = { at: kickoff, precision: StartPrecision.DATE_TIME };
     const decision = decideAdminEntry(KICKOFF, await this.deps.overrides.standingOverride(subject), gameKickoffWithPrecisionOf(game, match), entered, null);
     if (decision.refused !== null) {
       throw refusalError(decision.refused, {
-        [AdminEntryRefusal.FEED_STATES_IT]: () => new SportEventError(`Game ${gameId}'s kickoff came from its feed with its time.`, 'GAME_KICKOFF_FED', 409),
-        [AdminEntryRefusal.SAME_VALUE]: () => new SportEventError(`Game ${gameId} already kicks off then.`, 'ADMIN_OVERRIDE_SAME_AS_FEED', 409),
-        [AdminEntryRefusal.REMOVE_TO_RESTORE]: () => new SportEventError(`Game ${gameId}'s kickoff entered is the one removing its standing entry writes: remove the entry instead.`, 'ADMIN_OVERRIDE_REMOVE_TO_RESTORE', 409),
+        [AdminEntryRefusal.FEED_STATES_IT]: () => new CodedError('GAME_KICKOFF_FED', `Game ${gameId}'s kickoff came from its feed with its time.`),
+        [AdminEntryRefusal.SAME_VALUE]: () => new CodedError('ADMIN_OVERRIDE_SAME_AS_FEED', `Game ${gameId} already kicks off then.`),
+        [AdminEntryRefusal.REMOVE_TO_RESTORE]: () => new CodedError('ADMIN_OVERRIDE_REMOVE_TO_RESTORE', `Game ${gameId}'s kickoff entered is the one removing its standing entry writes: remove the entry instead.`),
       });
     }
 

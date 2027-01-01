@@ -1051,7 +1051,7 @@ describe('EventLifecycleService on an unknown event', () => {
         toStatus: SportEventStatus.IN_PROGRESS,
         actor: { type: 'SYSTEM' },
       }),
-    ).rejects.toMatchObject({ name: 'EventLifecycleError', code: 'SPORT_EVENT_NOT_FOUND', statusCode: 404 });
+    ).rejects.toMatchObject({ code: 'SPORT_EVENT_NOT_FOUND' });
     expect(storedEvent().status).toBe(SportEventStatus.SCHEDULED);
   });
 });
@@ -1112,7 +1112,7 @@ describe('EventLifecycleService when another caller changes the status first (#1
       toStatus: SportEventStatus.SCHEDULED,
       actor: { type: 'ROOT_ADMIN' },
       release: { autoReleaseCheck: null },
-    })).rejects.toMatchObject({ code: 'SPORT_EVENT_NOT_FOUND', statusCode: 404 });
+    })).rejects.toMatchObject({ code: 'SPORT_EVENT_NOT_FOUND' });
     expect(jobs.queued).not.toHaveBeenCalled();
   });
 

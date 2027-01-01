@@ -25,7 +25,7 @@ import {
   eventPagesChangeAt,
 } from '@poolmaster/shared/domain';
 import type { ContestOpeningSetup } from '../../../packages/core-api/src/modules/contest-management/contest-opening';
-import { EventPageNotFoundError, EventPageService, type EventPageServiceDeps } from '../../../packages/core-api/src/modules/event-pages/service';
+import { EventPageService, type EventPageServiceDeps } from '../../../packages/core-api/src/modules/event-pages/service';
 import { NO_POLL_SIZES } from '../../support/week-polls';
 import { withTypeDefinition } from '../../support/contest-type-definitions';
 
@@ -354,14 +354,14 @@ describe('EventPageService', () => {
   it('refuses an address no page has with EventPageNotFoundError', async () => {
     const { service } = build({});
 
-    await expect(service.getPage({ sportUrlSegment: 'football', sportLeagueUrlSegment: 'nfl', urlSegment: 'super-bowl' })).rejects.toBeInstanceOf(EventPageNotFoundError);
-    await expect(service.getPage({ sportUrlSegment: 'basketball', sportLeagueUrlSegment: 'nfl', urlSegment: 'championship-weekend' })).rejects.toBeInstanceOf(EventPageNotFoundError);
+    await expect(service.getPage({ sportUrlSegment: 'football', sportLeagueUrlSegment: 'nfl', urlSegment: 'super-bowl' })).rejects.toMatchObject({ code: 'EVENT_PAGE_NOT_FOUND' });
+    await expect(service.getPage({ sportUrlSegment: 'basketball', sportLeagueUrlSegment: 'nfl', urlSegment: 'championship-weekend' })).rejects.toMatchObject({ code: 'EVENT_PAGE_NOT_FOUND' });
   });
 
   it('refuses an address naming another league than the page\'s with EventPageNotFoundError', async () => {
     const { service } = build({});
 
-    await expect(service.getPage({ sportUrlSegment: 'football', sportLeagueUrlSegment: 'ncaaf', urlSegment: 'championship-weekend' })).rejects.toBeInstanceOf(EventPageNotFoundError);
+    await expect(service.getPage({ sportUrlSegment: 'football', sportLeagueUrlSegment: 'ncaaf', urlSegment: 'championship-weekend' })).rejects.toMatchObject({ code: 'EVENT_PAGE_NOT_FOUND' });
   });
 
   it('finds a page by its sport and page segments alone, the address before the league was in it, answering its own league', async () => {

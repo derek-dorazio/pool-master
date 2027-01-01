@@ -116,13 +116,13 @@ describe('SeasonSlotGamesService', () => {
   });
 
   it('answers 404 SEASON_SLOT_NOT_FOUND for a slot that does not exist', async () => {
-    await expect(serviceOver(null).service.slotGames('gone')).rejects.toMatchObject({ code: 'SEASON_SLOT_NOT_FOUND', statusCode: 404 });
+    await expect(serviceOver(null).service.slotGames('gone')).rejects.toMatchObject({ code: 'SEASON_SLOT_NOT_FOUND' });
   });
 
   it('answers 409 SPORT_LEAGUE_SEASON_NOT_MAPPED when the provider has no id for the Season', async () => {
     const { service } = serviceOver(choicesOf({ provider: { sportLeagueProviderMappingId: 'mapping', providerSeasonId: null } }));
 
-    await expect(service.slotGames('titles')).rejects.toMatchObject({ code: 'SPORT_LEAGUE_SEASON_NOT_MAPPED', statusCode: 422 });
+    await expect(service.slotGames('titles')).rejects.toMatchObject({ code: 'SPORT_LEAGUE_SEASON_NOT_MAPPED' });
   });
 
   it('confirms the listed games once each, moving one confirmed elsewhere here and taking the slot\'s others off', async () => {
@@ -145,21 +145,21 @@ describe('SeasonSlotGamesService', () => {
   it('answers 503 BUSY_TRY_AGAIN, writing nothing, when the slot\'s provider Season changed while its feed was read', async () => {
     const { service, writes } = serviceOver(choicesOf(), [], choicesOf({ provider: { sportLeagueProviderMappingId: 'mapping', providerSeasonId: '2028' } }));
 
-    await expect(service.setSlotGames('titles', ['sec-title'], 'admin')).rejects.toMatchObject({ code: 'BUSY_TRY_AGAIN', statusCode: 503 });
+    await expect(service.setSlotGames('titles', ['sec-title'], 'admin')).rejects.toMatchObject({ code: 'BUSY_TRY_AGAIN' });
     expect(writes).toEqual([]);
   });
 
   it('refuses with 409 SPORT_EVENT_GAMES_LOCKED, writing nothing, once the event playing the slot is released', async () => {
     const { service, writes } = serviceOver(choicesOf(), [], undefined, { event: { id: 'event', sportLeagueSeasonId: 'season', isDraft: false } });
 
-    await expect(service.setSlotGames('titles', ['sec-title'], 'admin')).rejects.toMatchObject({ code: 'SPORT_EVENT_GAMES_LOCKED', statusCode: 409 });
+    await expect(service.setSlotGames('titles', ['sec-title'], 'admin')).rejects.toMatchObject({ code: 'SPORT_EVENT_GAMES_LOCKED' });
     expect(writes).toEqual([]);
   });
 
   it('refuses with 409 SPORT_EVENT_GAMES_LOCKED, writing nothing, a listed game confirmed on another slot whose event is released', async () => {
     const { service, writes } = serviceOver(choicesOf(), [], undefined, { releasedSlotIds: ['bowls'] });
 
-    await expect(service.setSlotGames('titles', ['sec-title', 'army-navy'], 'admin')).rejects.toMatchObject({ code: 'SPORT_EVENT_GAMES_LOCKED', statusCode: 409 });
+    await expect(service.setSlotGames('titles', ['sec-title', 'army-navy'], 'admin')).rejects.toMatchObject({ code: 'SPORT_EVENT_GAMES_LOCKED' });
     expect(writes).toEqual([]);
   });
 
@@ -174,13 +174,13 @@ describe('SeasonSlotGamesService', () => {
   it('refuses with 422 SEASON_SLOT_TAKES_NO_CONFIRMED_GAMES a slot with no provider mapping', async () => {
     const { service } = serviceOver(choicesOf({ provider: null }));
 
-    await expect(service.setSlotGames('titles', [], 'admin')).rejects.toMatchObject({ code: 'SEASON_SLOT_TAKES_NO_CONFIRMED_GAMES', statusCode: 409 });
+    await expect(service.setSlotGames('titles', [], 'admin')).rejects.toMatchObject({ code: 'SEASON_SLOT_TAKES_NO_CONFIRMED_GAMES' });
   });
 
   it('refuses with 422 SEASON_SLOT_GAME_NOT_IN_FEED a coded game or an unknown id, writing nothing', async () => {
     const { service, writes } = serviceOver(choicesOf());
 
-    await expect(service.setSlotGames('titles', ['week-1'], 'admin')).rejects.toMatchObject({ code: 'SEASON_SLOT_GAME_NOT_IN_FEED', statusCode: 422 });
+    await expect(service.setSlotGames('titles', ['week-1'], 'admin')).rejects.toMatchObject({ code: 'SEASON_SLOT_GAME_NOT_IN_FEED' });
     expect(writes).toEqual([]);
   });
 });

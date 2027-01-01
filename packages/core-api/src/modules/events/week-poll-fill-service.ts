@@ -19,7 +19,7 @@
 import type { FastifyBaseLogger } from 'fastify';
 import type { AdminOverrideRepository, ContestRepository, SeasonSlotStartFacts, SlotPlayReader, SportLeagueParticipantRepository, SportLeagueSeasonRepository, WeekPollReader, WeekPollWriter, SportEventContestReader, SportEventRepository } from '@poolmaster/shared/db';
 import {
-  AdminOverrideFact,
+  CodedError, AdminOverrideFact,
   ProviderSyncFindingKind,
   SeasonSlotStatus,
   type AdminOverrideSeasonSlotLocation,
@@ -31,7 +31,6 @@ import { AdminOverrideError } from '../admin-overrides/admin-override-actions';
 import { ADMIN_OVERRIDE_FACT_POLICIES, weekPollInOrder, type WeekPollRank } from '../admin-overrides/fact-policies';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
 import type { LeaguePollSizes } from '../sport-catalog/league-poll-sizes';
-import { SportEventError } from './errors';
 import { EventWrite, type EventDerivations } from './event-derivations';
 import { requireYearOpen, type ChampionshipYearFrozenRead } from '../championship/year-open';
 
@@ -85,20 +84,20 @@ export interface WeekPollFillServiceDeps {
 }
 
 /** A refusal of a poll's own shape, before anything is read: a team twice, or a rank outside the poll. */
-function weekPollShapeRefusal(ranks: readonly WeekPollRank[], pollRankCount: number): SportEventError | null {
+function weekPollShapeRefusal(ranks: readonly WeekPollRank[], pollRankCount: number): CodedError | null {
   const teams = new Set(ranks.map((rank) => rank.participantId));
-  if (teams.size !== ranks.length) return new SportEventError('The poll ranks a team twice.', 'WEEK_POLL_TEAM_TWICE', 400);
+  if (teams.size !== ranks.length) return new CodedError('WEEK_POLL_TEAM_TWICE', 'The poll ranks a team twice.');
   if (ranks.some((rank) => rank.rank < 1 || rank.rank > pollRankCount)) {
-    return new SportEventError(`The poll ranks teams 1 to ${pollRankCount}.`, 'WEEK_POLL_RANK_OUT_OF_RANGE', 400);
+    return new CodedError('WEEK_POLL_RANK_OUT_OF_RANGE', `The poll ranks teams 1 to ${pollRankCount}.`);
   }
   // Teams the poll ties share a rank, so a whole poll ranks at least as many teams as it has ranks.
-  if (ranks.length < pollRankCount) return new SportEventError(`The poll ranks ${pollRankCount} teams; ${ranks.length} were given.`, 'WEEK_POLL_INCOMPLETE', 400);
+  if (ranks.length < pollRankCount) return new CodedError('WEEK_POLL_INCOMPLETE', `The poll ranks ${pollRankCount} teams; ${ranks.length} were given.`);
   // A tie skips the ranks its teams take up, as a published poll ranks them (1, 2, 2, 4): each team's
   // rank is one more than the teams ranked ahead of it, unless it shares the rank of the team before it.
   let before: number | null = null;
   for (const [index, { rank }] of weekPollInOrder(ranks).entries()) {
     if (rank !== before && rank !== index + 1) {
-      return new SportEventError(`The poll's rank ${rank} follows ${index} teams, so it should be ${index + 1} or a tie.`, 'WEEK_POLL_INCOMPLETE', 400);
+      return new CodedError('WEEK_POLL_INCOMPLETE', `The poll's rank ${rank} follows ${index} teams, so it should be ${index + 1} or a tie.`);
     }
     before = rank;
   }
@@ -139,7 +138,7 @@ export class WeekPollFillService {
     const at = this.deps.now();
     const standing = await this.deps.overrides.standingOverride({ fact: AdminOverrideFact.WEEK_POLL, subjectId: seasonSlotId });
     const decision = decideAdminEntry(WEEK_POLL, standing, null, entered, null);
-    if (decision.refused !== null) throw new SportEventError(`Season slot ${seasonSlotId} already holds a poll.`, 'WEEK_POLL_STORED', 409);
+    if (decision.refused !== null) throw new CodedError('WEEK_POLL_STORED', `Season slot ${seasonSlotId} already holds a poll.`);
     await this.writePoll(week, entered, at);
     const override = await this.deps.entries.record(lock, { fact: AdminOverrideFact.WEEK_POLL, subjectId: seasonSlotId }, decision, source, at);
     await this.deps.findings.resolveOfSeasonSlot({ kind: ProviderSyncFindingKind.POLL_MISSING, seasonSlotId });
@@ -198,7 +197,7 @@ export class WeekPollFillService {
     const ofLeague = await this.deps.participants.findIdsInLeague(week.sportLeagueId, ranks.map((rank) => rank.participantId));
     const outside = ranks.filter((rank) => !ofLeague.has(rank.participantId));
     if (outside.length > 0) {
-      throw new SportEventError(`${outside.length} of the poll's teams are not the league's: ${outside.map((rank) => rank.participantId).join(', ')}.`, 'WEEK_POLL_TEAM_NOT_IN_LEAGUE', 422);
+      throw new CodedError('WEEK_POLL_TEAM_NOT_IN_LEAGUE', `${outside.length} of the poll's teams are not the league's: ${outside.map((rank) => rank.participantId).join(', ')}.`);
     }
     return { week, pollRankCount, entered: weekPollInOrder(ranks) };
   }
@@ -207,10 +206,10 @@ export class WeekPollFillService {
   private async weekOf(seasonSlotId: string): Promise<{ week: PollWeek; pollRankCount: number }> {
     const slot = await this.require(seasonSlotId);
     const pollRankCount = await this.deps.pollSizes.ofSeason(slot.sportLeagueSeasonId);
-    if (pollRankCount === null) throw new SportEventError(`Season slot ${seasonSlotId}'s league takes no weekly poll from its feed.`, 'WEEK_POLL_NOT_SENT', 422);
-    if (slot.status !== SeasonSlotStatus.SCHEDULED) throw new SportEventError(`Season slot ${seasonSlotId} is under way, finished or cancelled.`, 'WEEK_POLL_NOT_SCHEDULED', 409);
+    if (pollRankCount === null) throw new CodedError('WEEK_POLL_NOT_SENT', `Season slot ${seasonSlotId}'s league takes no weekly poll from its feed.`);
+    if (slot.status !== SeasonSlotStatus.SCHEDULED) throw new CodedError('WEEK_POLL_NOT_SCHEDULED', `Season slot ${seasonSlotId} is under way, finished or cancelled.`);
     const stored = await this.deps.polls.findWeekPolls([seasonSlotId]);
-    if (stored.has(seasonSlotId)) throw new SportEventError(`Season slot ${seasonSlotId} already holds a poll.`, 'WEEK_POLL_STORED', 409);
+    if (stored.has(seasonSlotId)) throw new CodedError('WEEK_POLL_STORED', `Season slot ${seasonSlotId} already holds a poll.`);
     return { week: { ...slot, sportEventId: await this.deps.slotPlays.findEventIdOnSlot(seasonSlotId) }, pollRankCount };
   }
 
@@ -231,7 +230,7 @@ export class WeekPollFillService {
 
   private async require(seasonSlotId: string): Promise<SeasonSlotStartFacts> {
     const slot = (await this.deps.seasons.findSlotStartFacts([seasonSlotId])).at(0);
-    if (slot === undefined) throw new SportEventError(`Season slot ${seasonSlotId} was not found.`, 'SEASON_SLOT_NOT_FOUND', 404);
+    if (slot === undefined) throw new CodedError('SEASON_SLOT_NOT_FOUND', `Season slot ${seasonSlotId} was not found.`);
     return slot;
   }
 }

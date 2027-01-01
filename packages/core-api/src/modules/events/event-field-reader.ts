@@ -5,9 +5,8 @@
  */
 
 import type { BracketTeam, FieldReadEvent, PickedFieldRow, RoundProgressRow, ScoringFieldRow, SportEventParticipantRepository, SportEventParticipantView, SportEventRepository, SportEventMatchFormats } from '@poolmaster/shared/db';
-import { eventPlaysField } from '@poolmaster/shared/domain';
+import { CodedError, eventPlaysField } from '@poolmaster/shared/domain';
 import { BatchedRead, batchedByKey } from '../../core/batched-read';
-import { SportEventError } from './errors';
 import { OWN_TEAM_SET, type EventSetSlotReads } from './event-set-slot-reader';
 
 /** The event as a field read takes it (#2227): whether it plays FIELD is read from its slot definitions. */
@@ -181,6 +180,6 @@ export class EventFieldReader implements LeaderboardFieldReads, PickedRowReads {
   }
 }
 
-function eventNotFound(sportEventId: string): SportEventError {
-  return new SportEventError(`Sport event ${sportEventId} was not found.`, 'EVENT_NOT_FOUND', 404);
+function eventNotFound(sportEventId: string): CodedError {
+  return new CodedError('EVENT_NOT_FOUND', `Sport event ${sportEventId} was not found.`);
 }

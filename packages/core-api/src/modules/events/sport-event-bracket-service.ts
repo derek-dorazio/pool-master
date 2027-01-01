@@ -38,7 +38,7 @@ import type {
   SportEventPlay,
 } from '@poolmaster/shared/db';
 import {
-  eventPlaysMatches,
+  CodedError, eventPlaysMatches,
   type FactSource,
   type StartWithPrecision,
   eventSportDefinition,
@@ -77,7 +77,6 @@ import {
 } from '@poolmaster/shared/domain';
 import { roundLabels } from '@poolmaster/shared/display-strings';
 import type { EventGamesReads } from './event-games-reader';
-import { SportEventError } from './errors';
 import { combineJobsForWrite, NO_JOBS_FOR_WRITE, type JobsForWrite } from '../background-jobs/background-job-queue';
 import type { EventDerivations } from './event-derivations';
 import type { GameResultsReads } from './game-results-reader';
@@ -303,7 +302,7 @@ export class SportEventBracketService {
   async getGameResult(sportEventId: string, gameId: string): Promise<SportEventRoundMatchGame> {
     await this.requireBracketEvent(sportEventId);
     const found = await this.deps.gameResults.eventGameResult(sportEventId, gameId);
-    if (found === null) throw new SportEventError(`Sport event ${sportEventId} has no Game ${gameId}.`, 'BRACKET_MATCH_NOT_FOUND', 404);
+    if (found === null) throw new CodedError('BRACKET_MATCH_NOT_FOUND', `Sport event ${sportEventId} has no Game ${gameId}.`);
     return found;
   }
 
@@ -349,7 +348,7 @@ export class SportEventBracketService {
     });
     if (problems.length > 0) {
       this.deps.logger?.warn({ sportEventId, matches: matches.length, problems }, 'Refused a bracket with problems');
-      throw new SportEventError(`The bracket cannot be loaded: ${problems.join('; ')}.`, 'BRACKET_INVALID', 422);
+      throw new CodedError('BRACKET_INVALID', `The bracket cannot be loaded: ${problems.join('; ')}.`);
     }
 
     // Only a draft's bracket is reloaded (`assertPairingsEditable`), so a held match it no longer names may go.
@@ -453,7 +452,7 @@ export class SportEventBracketService {
     });
     if (problems.length > 0) {
       this.deps.logger?.warn({ sportEventId, matches: matches.length, problems }, 'Refused new rounds with problems');
-      throw new SportEventError(`The rounds cannot be added: ${problems.join('; ')}.`, 'BRACKET_INVALID', 422);
+      throw new CodedError('BRACKET_INVALID', `The rounds cannot be added: ${problems.join('; ')}.`);
     }
     // New matches only: every one takes a new id.
     const lockRule = await this.deps.lockRules.findRule(event.sportLeagueId);
@@ -547,7 +546,7 @@ export class SportEventBracketService {
     const event = await this.requireBracketEvent(sportEventId);
     const match = await this.deps.eventGames.shapeAtPlace(sportEventId, place);
     if (match === null) {
-      throw new SportEventError(`Sport event ${sportEventId} has no ${describeMatchPlace(place)}.`, 'BRACKET_MATCH_NOT_FOUND', 404);
+      throw new CodedError('BRACKET_MATCH_NOT_FOUND', `Sport event ${sportEventId} has no ${describeMatchPlace(place)}.`);
     }
     if (spread === matchSpread(match)) return this.deps.eventGames.matchSchedule(match.id);
     if (isEventReleased(event)) {
@@ -683,7 +682,7 @@ export class SportEventBracketService {
     const { matchups, problems } = proposeRoundMatchups(bracket, roundNumber, seedOf, byes);
     if (problems.length > 0) {
       this.deps.logger?.warn({ sportEventId, roundNumber, problems }, 'Could not propose a reseeded round');
-      throw new SportEventError(`Round ${roundNumber} cannot be reseeded: ${problems.join('; ')}.`, 'BRACKET_INVALID', 422);
+      throw new CodedError('BRACKET_INVALID', `Round ${roundNumber} cannot be reseeded: ${problems.join('; ')}.`);
     }
     return matchups;
   }
@@ -702,7 +701,7 @@ export class SportEventBracketService {
     const problems = findRoundMatchupProblems(bracket, roundNumber, matchups, seedOf, byes);
     if (problems.length > 0) {
       this.deps.logger?.warn({ sportEventId, roundNumber, problems }, 'Refused a reseeded round with problems');
-      throw new SportEventError(`Round ${roundNumber} cannot be set: ${problems.join('; ')}.`, 'BRACKET_INVALID', 422);
+      throw new CodedError('BRACKET_INVALID', `Round ${roundNumber} cannot be set: ${problems.join('; ')}.`);
     }
     // A reseeded round's matchups are numbered within the round.
     const idByNumber = new Map(bracket.filter((match) => match.roundNumber === roundNumber).map((match) => [match.matchNumber, match.id]));
@@ -721,7 +720,7 @@ export class SportEventBracketService {
     const round = await this.reseededRound(sportEventId, roundNumber);
     if (round.blocker !== null) {
       this.deps.logger?.warn({ sportEventId, roundNumber, code: round.blocker.code }, 'Refused to place a reseeded round');
-      throw new SportEventError(`Round ${roundNumber} cannot be placed: ${round.blocker.reason}.`, round.blocker.code, 409);
+      throw new CodedError(round.blocker.code, `Round ${roundNumber} cannot be placed: ${round.blocker.reason}.`);
     }
     return round;
   }
@@ -730,10 +729,10 @@ export class SportEventBracketService {
   private async reseededRound(sportEventId: string, roundNumber: number): Promise<ReseededRound> {
     const event = await this.requireBracketEvent(sportEventId);
     if (!(await this.reseeds(event))) {
-      throw new SportEventError(`Sport event ${sportEventId}'s bracket does not reseed: each winner's next match is fixed by its link.`, 'BRACKET_NOT_RESEEDED', 422);
+      throw new CodedError('BRACKET_NOT_RESEEDED', `Sport event ${sportEventId}'s bracket does not reseed: each winner's next match is fixed by its link.`);
     }
     if (!isEventReleased(event)) {
-      throw new SportEventError(`Sport event ${sportEventId} is not released yet: set its pairings with the bracket.`, 'SPORT_EVENT_NOT_RELEASED', 409);
+      throw new CodedError('SPORT_EVENT_NOT_RELEASED', `Sport event ${sportEventId} is not released yet: set its pairings with the bracket.`);
     }
     const [bracket, field, holdsPeriodScore] = await Promise.all([
       this.deps.eventGames.eventShapes([sportEventId]),
@@ -741,7 +740,7 @@ export class SportEventBracketService {
       this.deps.gameResults.roundHoldsPeriodScore(sportEventId, roundNumber),
     ]);
     if (!reseededRounds(bracket).has(roundNumber)) {
-      throw new SportEventError(`Round ${roundNumber} of sport event ${sportEventId} is not reseeded: its teams come from the links of the round before.`, 'BRACKET_NOT_RESEEDED', 422);
+      throw new CodedError('BRACKET_NOT_RESEEDED', `Round ${roundNumber} of sport event ${sportEventId} is not reseeded: its teams come from the links of the round before.`);
     }
     return { bracket, blocker: roundPlacementBlocker(bracket, roundNumber, holdsPeriodScore), seedOf: new Map(field.map((entry) => [entry.id, entry.seedNumber ?? null])), byes: await this.reseedByes(bracket, field) };
   }
@@ -765,11 +764,7 @@ export class SportEventBracketService {
   private assertSpreadKept(event: SportEventPlay, match: SportEventRoundMatchStructure, spread: number | null | undefined): void {
     if (spread === null) {
       this.deps.logger?.warn({ sportEventId: event.id, ...matchPlaceOf(match) }, 'Refused clearing a released game\'s spread');
-      throw new SportEventError(
-        `${describeMatchPlace(match, { sentenceStart: true })} has been released, so its spread can be changed but not cleared.`,
-        'MATCH_SPREAD_REQUIRED',
-        422,
-      );
+      throw new CodedError('MATCH_SPREAD_REQUIRED', `${describeMatchPlace(match, { sentenceStart: true })} has been released, so its spread can be changed but not cleared.`);
     }
   }
 
@@ -780,11 +775,7 @@ export class SportEventBracketService {
   private async assertSpreadUnpicked(event: SportEventPlay, match: SportEventRoundMatchStructure): Promise<void> {
     if (await this.deps.predictions.hasAnyOnMatch(match.id)) {
       this.deps.logger?.warn({ sportEventId: event.id, ...matchPlaceOf(match) }, 'Refused a spread change on a game that has picks');
-      throw new SportEventError(
-        `${describeMatchPlace(match, { sentenceStart: true })} already has picks, so its spread can no longer change.`,
-        'MATCH_SPREAD_LOCKED',
-        409,
-      );
+      throw new CodedError('MATCH_SPREAD_LOCKED', `${describeMatchPlace(match, { sentenceStart: true })} already has picks, so its spread can no longer change.`);
     }
   }
 
@@ -792,11 +783,7 @@ export class SportEventBracketService {
   private assertPairingsEditable(event: SportEventPlay): void {
     if (isEventReleased(event)) {
       this.deps.logger?.warn({ sportEventId: event.id, status: event.status }, 'Refused a bracket change on a released sport event');
-      throw new SportEventError(
-        `Sport event ${event.id} has been released for contests, so its bracket's pairings are locked.`,
-        'SPORT_EVENT_BRACKET_LOCKED',
-        409,
-      );
+      throw new CodedError('SPORT_EVENT_BRACKET_LOCKED', `Sport event ${event.id} has been released for contests, so its bracket's pairings are locked.`);
     }
   }
 
@@ -839,17 +826,13 @@ export class SportEventBracketService {
   private async requireBracketEvent(sportEventId: string): Promise<SportEventPlay> {
     const event = await this.deps.sportEvents.findPlay(sportEventId);
     if (!event) {
-      throw new SportEventError(`Sport event ${sportEventId} was not found.`, 'EVENT_NOT_FOUND', 404);
+      throw new CodedError('EVENT_NOT_FOUND', `Sport event ${sportEventId} was not found.`);
     }
     if (!eventPlaysMatches(event)) {
       const sport = await this.deps.sportEvents.findSport(sportEventId);
-      if (sport === null) throw new SportEventError(`Sport event ${sportEventId} was not found.`, 'EVENT_NOT_FOUND', 404);
+      if (sport === null) throw new CodedError('EVENT_NOT_FOUND', `Sport event ${sportEventId} was not found.`);
       this.deps.logger?.warn({ sportEventId, sport }, 'Refused a bracket operation on an event that plays no bracket');
-      throw new SportEventError(
-        `A ${getSportDefinition(sport).name.toLowerCase()} event is not played as a bracket.`,
-        'SPORT_EVENT_NOT_BRACKET',
-        422,
-      );
+      throw new CodedError('SPORT_EVENT_NOT_BRACKET', `A ${getSportDefinition(sport).name.toLowerCase()} event is not played as a bracket.`);
     }
     return event;
   }

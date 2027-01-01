@@ -40,7 +40,7 @@ import type {
   SportEventContestReader,
 } from '@poolmaster/shared/db';
 import {
-  AdminOverrideFact,
+  CodedError, AdminOverrideFact,
   type ProviderCode,
   type AutoReleaseCheck,
   AutoReleaseCheckOutcome,
@@ -112,7 +112,6 @@ import {
   type SportEventSyncDetail,
   type SportEventWithRoundCount,
 } from '@poolmaster/shared/domain';
-import { SportEventError } from './errors';
 import { eventFactEntryOffersOf, type EventFactAdmin, type EventFactEntries } from './event-fact-entries';
 import type { PlayedSessionsReads } from '../sport-catalog/played-sessions-reader';
 import type { SeasonSlotDatesService, SeasonSlotDatesWrite } from './season-slot-dates-service';
@@ -1152,7 +1151,7 @@ export class SportEventService {
       } catch (error) {
         // One event's update a domain rule refuses is rolled back alone and must not hold back the
         // rest; the next sweep tries it again. Any other failure fails the sync (#3069).
-        if (!(error instanceof SportEventError)) throw error;
+        if (!(error instanceof CodedError)) throw error;
         this.deps.logger?.error(
           { sportLeagueId: input.sportLeagueId, sportEventId: event.id, externalId, changed, error: error instanceof Error ? error.message : String(error) },
           'Could not keep a synced event current with its provider',
@@ -1365,11 +1364,7 @@ export class SportEventService {
     const event = await this.requireSummaryEvent(sportEventId, { released: false });
     if (isEventReleased(event)) {
       this.deps.logger?.warn({ sportEventId, status: event.status }, 'Refused to release a sport event that is not a draft');
-      throw new SportEventError(
-        `Sport event ${sportEventId} has already been released.`,
-        'SPORT_EVENT_NOT_DRAFT',
-        409,
-      );
+      throw new CodedError('SPORT_EVENT_NOT_DRAFT', `Sport event ${sportEventId} has already been released.`);
     }
     // The checks only the automatic release waits for, and warnings, leave the root admin's judgement alone.
     const subject = await this.releaseSubjectOf(event);
@@ -1381,11 +1376,7 @@ export class SportEventService {
         { sportEventId, failedChecks: failed.map((check) => ({ key: check.key, value: check.value })) },
         'Refused to release a sport event that is not ready',
       );
-      throw new SportEventError(
-        `Sport event ${sportEventId} is not ready to release: ${this.describeFailed(event, failed).join('; ')}.`,
-        'SPORT_EVENT_NOT_READY',
-        422,
-      );
+      throw new CodedError('SPORT_EVENT_NOT_READY', `Sport event ${sportEventId} is not ready to release: ${this.describeFailed(event, failed).join('; ')}.`);
     }
     // The admin's judgement replaces the automatic one: no stored hold outlives the release, which
     // clears it with the status. A release moves the status and then its event follows its slots in
@@ -1504,11 +1495,7 @@ export class SportEventService {
     await this.requireEvent(sportEventId);
     const contests = await this.deps.eventContests.countAllOnEvent(sportEventId);
     if (contests > 0) {
-      throw new SportEventError(
-        `Sport event ${sportEventId} has ${contests} contest(s) and cannot be deleted.`,
-        'EVENT_HAS_CONTESTS',
-        409,
-      );
+      throw new CodedError('EVENT_HAS_CONTESTS', `Sport event ${sportEventId} has ${contests} contest(s) and cannot be deleted.`);
     }
     const deleted = await this.deps.domainEvents.collect({ type: DomainEventType.SPORT_EVENT_DELETED, sportEventId });
     await this.deps.sportEvents.delete(sportEventId, deleted.jobs);
@@ -1753,7 +1740,7 @@ export class SportEventService {
   /** What the league's new events start with; 404 SPORT_LEAGUE_NOT_FOUND. */
   private async requireEventDefaults(sportLeagueId: string): Promise<SportLeagueEventDefaults> {
     const defaults = await this.deps.sportLeagues.findEventDefaults(sportLeagueId);
-    if (defaults === null) throw new SportEventError(`Sport league ${sportLeagueId} was not found.`, 'SPORT_LEAGUE_NOT_FOUND', 404);
+    if (defaults === null) throw new CodedError('SPORT_LEAGUE_NOT_FOUND', `Sport league ${sportLeagueId} was not found.`);
     return defaults;
   }
 
@@ -2029,8 +2016,8 @@ function sameCheckKeys(left: readonly ReleaseCheckKey[], right: readonly Release
   return left.length === right.length && left.every((key) => right.includes(key));
 }
 
-function eventNotFound(sportEventId: string): SportEventError {
-  return new SportEventError(`Sport event ${sportEventId} was not found.`, 'EVENT_NOT_FOUND', 404);
+function eventNotFound(sportEventId: string): CodedError {
+  return new CodedError('EVENT_NOT_FOUND', `Sport event ${sportEventId} was not found.`);
 }
 
 /** Whether an edit sends any value other than the event's own (#3113): an edit that sends them all as they were changes nothing. */

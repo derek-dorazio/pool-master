@@ -10,20 +10,8 @@
 import type { SportLeagueFeedSource, ProviderDefinitionMappingRepository, SportLeagueSeasonRepository } from '@poolmaster/shared/db';
 import { LeagueProviderNotResolvedError, ProviderRegistry, type LeagueProviderSource } from '../ingestion/core/provider-registry';
 import { ProviderLeagueRefusedError, ProviderLeagueUnknownError, type ProviderRegularSeasonGame, type ProviderSeasonGame, type ProviderParticipant, type ProviderPlayerGameStats, type ProviderPlayoffSeed, type ProviderRosterPlayer, type SportDataProvider } from '../ingestion/core/provider-interface';
-import type { ApiErrorCode } from '@poolmaster/contract';
-import { ParticipantType, ProviderSyncKind, type StartWithPrecision, type CompetitionFormat, type ProviderCode, type ProviderDateSpan, type ProviderEventIdKind, type ProviderSession, type ProviderSlotPlay, type ProviderPlace, type ProviderTimedStart, type ProviderWeekPoll, type SeasonScheduleState, type Sport, type SportLeagueFeedMapping } from '@poolmaster/shared/domain';
+import { CodedError, ParticipantType, ProviderSyncKind, type StartWithPrecision, type CompetitionFormat, type ProviderCode, type ProviderDateSpan, type ProviderEventIdKind, type ProviderSession, type ProviderSlotPlay, type ProviderPlace, type ProviderTimedStart, type ProviderWeekPoll, type SeasonScheduleState, type Sport, type SportLeagueFeedMapping } from '@poolmaster/shared/domain';
 import type { SportLeagueSyncReads } from '../sport-catalog/sport-league-sync-reader';
-
-export class ProviderSeasonScheduleError extends Error {
-  constructor(
-    message: string,
-    readonly code: ApiErrorCode,
-    readonly statusCode: number,
-  ) {
-    super(message);
-    this.name = 'ProviderSeasonScheduleError';
-  }
-}
 
 /** A provider event's own name, venue, location and dates, and the places its games are in, as a Season's slate lists it. */
 export interface ProviderEventDetailSummary {
@@ -225,7 +213,7 @@ export class ProviderSeasonScheduleReader {
   private async feedSourceOf(sportLeagueId: string): Promise<SportLeagueFeedSource> {
     const sportLeague = await this.ports.syncs.findFeedSource(sportLeagueId);
     if (sportLeague === null) {
-      throw new ProviderSeasonScheduleError(`Sport league ${sportLeagueId} was not found.`, 'SPORT_LEAGUE_NOT_FOUND', 404);
+      throw new CodedError('SPORT_LEAGUE_NOT_FOUND', `Sport league ${sportLeagueId} was not found.`);
     }
     return sportLeague;
   }
@@ -246,7 +234,7 @@ function asReaderError<T>(resolve: () => T): T {
   try {
     return resolve();
   } catch (error) {
-    if (error instanceof LeagueProviderNotResolvedError) throw new ProviderSeasonScheduleError(error.message, error.code, error.statusCode);
+    if (error instanceof LeagueProviderNotResolvedError) throw new CodedError(error.code, error.message);
     throw error;
   }
 }
@@ -255,11 +243,11 @@ function asReaderError<T>(resolve: () => T): T {
 export function asScheduleError(error: unknown): never {
   // #1797 — the provider's plan leaves this league out: say so, not "something went wrong".
   if (error instanceof ProviderLeagueRefusedError) {
-    throw new ProviderSeasonScheduleError(error.message, 'PROVIDER_LEAGUE_REFUSED', 422);
+    throw new CodedError('PROVIDER_LEAGUE_REFUSED', error.message);
   }
   // #2005 — the mapping names a league the provider does not read: nothing was read.
   if (error instanceof ProviderLeagueUnknownError) {
-    throw new ProviderSeasonScheduleError(error.message, 'PROVIDER_LEAGUE_UNKNOWN', 422);
+    throw new CodedError('PROVIDER_LEAGUE_UNKNOWN', error.message);
   }
   throw error;
 }

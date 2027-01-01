@@ -43,7 +43,7 @@ import type {
 import type { FieldRatingsReads } from './field-ratings-reader';
 import type { EventGamesReads } from './event-games-reader';
 import {
-  findBudgetPricingProblem,
+  CodedError, findBudgetPricingProblem,
   priceOnBudgetCurve,
   type BudgetPricingValues,
   tierSetSlotOf,
@@ -88,7 +88,7 @@ import {
   type ContestType,
   isEventReleased,
 } from '@poolmaster/shared/domain';
-import { notInFieldError, SportEventError } from './errors';
+import { notInFieldError } from './errors';
 import { decideAdminEntry, type AdminEntryDecision, type AdminOverrideEntries } from '../admin-overrides/admin-entry';
 import { ADMIN_OVERRIDE_FACT_POLICIES } from '../admin-overrides/fact-policies';
 import { standingOverridesToWrite } from '../admin-overrides/scope-locks';
@@ -194,24 +194,16 @@ export type SyncedFieldValuation =
  */
 export function assertTierSetEditable(event: SportEventRow, slot: Pick<SportEventTierSlot, 'isTierSetSlot' | 'locksAt'>, now: Date): void {
   if (!isTierSetEditable(event, slot, now)) {
-    throw new SportEventError(
-      slot.isTierSetSlot
+    throw new CodedError('SPORT_EVENT_TIERS_LOCKED', slot.isTierSetSlot
         ? `Sport event ${event.id} has been released for contests, so its tiers and prices are locked.`
-        : `Sport event ${event.id}'s slot has locked, so its tiers and prices are fixed.`,
-      'SPORT_EVENT_TIERS_LOCKED',
-      409,
-    );
+        : `Sport event ${event.id}'s slot has locked, so its tiers and prices are fixed.`);
   }
 }
 
 /** 409 SPORT_EVENT_HAS_NO_SLOT: an event covering no Season slot has no set to tier or price. */
 export function requireTierSetSlot(sportEventId: string, slot: SportEventTierSlot | undefined): SportEventTierSlot {
   if (slot === undefined) {
-    throw new SportEventError(
-      `Sport event ${sportEventId} covers no Season slot, so it has no tiers or prices to set.`,
-      'SPORT_EVENT_HAS_NO_SLOT',
-      409,
-    );
+    throw new CodedError('SPORT_EVENT_HAS_NO_SLOT', `Sport event ${sportEventId} covers no Season slot, so it has no tiers or prices to set.`);
   }
   return slot;
 }
@@ -543,7 +535,7 @@ export class SportEventTierService {
       this.deps.setSlots.findTierSlots(sportEventIds),
     ]);
     if (!profile) {
-      throw new SportEventError(`Tier profile ${sportLeague.platformTierProfileId} of sport league ${sportLeague.id} was not found.`, 'PLATFORM_TIER_PROFILE_NOT_FOUND', 404);
+      throw new CodedError('PLATFORM_TIER_PROFILE_NOT_FOUND', `Tier profile ${sportLeague.platformTierProfileId} of sport league ${sportLeague.id} was not found.`);
     }
     const tierCount = tierCountOf(profile);
     const tiers = Array.from({ length: tierCount }, (_, index) => ({ tierKey: `tier-${index + 1}`, tierNumber: index + 1 }));
@@ -750,11 +742,7 @@ export class SportEventTierService {
     const { event, slot, standing } = await this.requireEditableSetWithOverrides(input.sportEventId, input.seasonSlotId);
     const profile = await this.requirePlatformTierProfile(event);
     if (input.tierSize !== undefined && profile.type === TierProfileType.RANGES) {
-      throw new SportEventError(
-        `Sport event ${event.id}'s league lays its tiers out by ranges, which have no tier size.`,
-        'TIER_SIZE_NOT_FOR_RANGES',
-        422,
-      );
+      throw new CodedError('TIER_SIZE_NOT_FOR_RANGES', `Sport event ${event.id}'s league lays its tiers out by ranges, which have no tier size.`);
     }
     const field = await this.deps.field.findBySportEvent(event.id);
     if (await this.placeFieldInTiers(event, slot, field, standing, { unordered: 'REFUSE', tierSize: input.tierSize, profile })) await this.fieldVersions.record([slot.sportEventId]);
@@ -889,16 +877,12 @@ export class SportEventTierService {
     const tierIdByKey = new Map(tiers.map((tier) => [tier.tierKey, tier.id]));
     const unknownKeys = [...new Set(input.assignments.map((assignment) => assignment.tierKey))].filter((key) => !tierIdByKey.has(key));
     if (unknownKeys.length > 0) {
-      throw new SportEventError(`Unknown tier key(s): ${unknownKeys.join(', ')}.`, 'UNKNOWN_TIER_KEY', 422);
+      throw new CodedError('UNKNOWN_TIER_KEY', `Unknown tier key(s): ${unknownKeys.join(', ')}.`);
     }
     const onField = new Set(field.map((entry) => entry.id));
     const notOnField = input.assignments.map((assignment) => assignment.sportEventParticipantId).filter((id) => !onField.has(id));
     if (notOnField.length > 0) {
-      throw new SportEventError(
-        `Not on sport event ${input.sportEventId}'s field: ${notOnField.map((id) => id).join(', ')}.`,
-        'EVENT_PARTICIPANT_NOT_FOUND',
-        404,
-      );
+      throw new CodedError('EVENT_PARTICIPANT_NOT_FOUND', `Not on sport event ${input.sportEventId}'s field: ${notOnField.map((id) => id).join(', ')}.`);
     }
     const keyOf = new Map(tiers.map((tier) => [tier.id, tier.tierKey]));
     const storedKeyOf = new Map(valuations.map((valuation) => [valuation.sportEventParticipantId, valuation.sportEventSlotTierId === null ? null : keyOf.get(valuation.sportEventSlotTierId) ?? null]));
@@ -966,7 +950,7 @@ export class SportEventTierService {
     const { slot } = await this.requireSet(sportEventId, input.seasonSlotId);
     const problem = findBudgetPricingProblem(pricing);
     if (problem) {
-      throw new SportEventError(problem, 'PRICING_CONFIG_INVALID', 422);
+      throw new CodedError('PRICING_CONFIG_INVALID', problem);
     }
     const [field, knockedOut] = await Promise.all([this.deps.field.findBySportEvent(sportEventId), this.knockedOutEntering(sportEventId, slot)]);
     const fieldSize = this.activeField(field, knockedOut).length;
@@ -988,10 +972,10 @@ export class SportEventTierService {
     const { event, slot, standing } = await this.requireEditableSetWithOverrides(sportEventId, input.seasonSlotId);
     const problem = findBudgetPricingProblem(pricing);
     if (problem) {
-      throw new SportEventError(problem, 'PRICING_CONFIG_INVALID', 422);
+      throw new CodedError('PRICING_CONFIG_INVALID', problem);
     }
     if (!(await this.deps.platformPricingProfiles.exists(pricing.platformPricingProfileId))) {
-      throw new SportEventError(`Pricing profile ${pricing.platformPricingProfileId} was not found.`, 'PLATFORM_PRICING_PROFILE_NOT_FOUND', 404);
+      throw new CodedError('PLATFORM_PRICING_PROFILE_NOT_FOUND', `Pricing profile ${pricing.platformPricingProfileId} was not found.`);
     }
     const [{ sources }, knockedOut] = await Promise.all([this.requirePlatformPricingProfile(event), this.knockedOutEntering(sportEventId, slot)]);
     const field = await this.deps.field.findBySportEvent(sportEventId);
@@ -1079,7 +1063,7 @@ export class SportEventTierService {
     // Checked before anything is written, so a bad profile never leaves tiers made and prices not.
     const problem = findBudgetPricingProblem(pricing);
     if (problem) {
-      throw new SportEventError(problem, 'PRICING_CONFIG_INVALID', 422);
+      throw new CodedError('PRICING_CONFIG_INVALID', problem);
     }
     // Tiers follow the tier profile's sources and prices the pricing profile's. Both start with
     // the same source (a league's two profiles must), so the two orders agree on who is best.
@@ -1206,7 +1190,7 @@ export class SportEventTierService {
       return;
     }
     const [tier] = await this.deps.tiers.findByKeys(slot.id, TierSetKind.FIELD, [String(value)]);
-    if (tier === undefined) throw new SportEventError(`Tier ${String(value)} is not one of the slot's tiers.`, 'UNKNOWN_TIER_KEY', 422);
+    if (tier === undefined) throw new CodedError('UNKNOWN_TIER_KEY', `Tier ${String(value)} is not one of the slot's tiers.`);
     const last = (await this.deps.valuations.findLastPlaces([tier.id], [where.sportEventParticipantId])).get(tier.id) ?? 0;
     await this.deps.valuations.assignTiers(slot, [{ sportEventParticipantId: where.sportEventParticipantId, sportEventSlotTierId: tier.id, tierOrderIndex: last + 1 }]);
     await this.fieldVersions.record([slot.sportEventId]);
@@ -1286,14 +1270,14 @@ export class SportEventTierService {
   /** The event's sport league's tier profile; every league names one, so a missing one is a broken reference. */
   private async requirePlatformTierProfile(event: Pick<SportEvent, 'sportLeagueId'>): Promise<PlatformTierProfile> {
     const profile = await this.deps.platformTierProfiles.findBySportLeague(event.sportLeagueId);
-    if (!profile) throw new SportEventError(`Sport league ${event.sportLeagueId} was not found.`, 'SPORT_LEAGUE_NOT_FOUND', 404);
+    if (!profile) throw new CodedError('SPORT_LEAGUE_NOT_FOUND', `Sport league ${event.sportLeagueId} was not found.`);
     return profile;
   }
 
   /** The event's sport league's pricing profile; every league names one. */
   private async requirePlatformPricingProfile(event: Pick<SportEvent, 'sportLeagueId'>): Promise<PlatformPricingProfile> {
     const profile = await this.deps.platformPricingProfiles.findBySportLeague(event.sportLeagueId);
-    if (!profile) throw new SportEventError(`Sport league ${event.sportLeagueId} was not found.`, 'SPORT_LEAGUE_NOT_FOUND', 404);
+    if (!profile) throw new CodedError('SPORT_LEAGUE_NOT_FOUND', `Sport league ${event.sportLeagueId} was not found.`);
     return profile;
   }
 
@@ -1337,18 +1321,14 @@ export class SportEventTierService {
   private async requireSet(sportEventId: string, seasonSlotId?: string): Promise<{ event: SportEventRow; slot: SportEventTierSlot }> {
     const event = await this.deps.sportEvents.findRowById(sportEventId);
     if (!event) {
-      throw new SportEventError(`Sport event ${sportEventId} was not found.`, 'EVENT_NOT_FOUND', 404);
+      throw new CodedError('EVENT_NOT_FOUND', `Sport event ${sportEventId} was not found.`);
     }
     const slots = (await this.deps.setSlots.findTierSlots([sportEventId])).get(sportEventId) ?? [];
     const named = seasonSlotId === undefined ? tierSetSlotOf(slots) : slots.find((candidate) => candidate.seasonSlotId === seasonSlotId);
     if (named === undefined && seasonSlotId !== undefined) throw notPlayedInSlot(sportEventId, seasonSlotId);
     const slot = requireTierSetSlot(sportEventId, named);
     if (!slot.holdsTierSet) {
-      throw new SportEventError(
-        `No tiered or budget template of sport event ${sportEventId}'s league lists Season slot ${slot.seasonSlotId}, so it holds no tier set.`,
-        'SLOT_HOLDS_NO_TIER_SET',
-        409,
-      );
+      throw new CodedError('SLOT_HOLDS_NO_TIER_SET', `No tiered or budget template of sport event ${sportEventId}'s league lists Season slot ${slot.seasonSlotId}, so it holds no tier set.`);
     }
     return { event, slot };
   }
@@ -1405,11 +1385,7 @@ interface FieldOrder {
 /** The field's order for an auto-assign button: 409 FIELD_HAS_NO_ORDER when no participant has any of the profile's sources (#2040). */
 function requireFieldOrder(order: FieldOrder | 'NO_ORDER', sportEventId: string): FieldOrder {
   if (order === 'NO_ORDER') {
-    throw new SportEventError(
-      `Sport event ${sportEventId}'s field has none of the values its profile orders by, so it cannot be tiered or priced automatically.`,
-      'FIELD_HAS_NO_ORDER',
-      409,
-    );
+    throw new CodedError('FIELD_HAS_NO_ORDER', `Sport event ${sportEventId}'s field has none of the values its profile orders by, so it cannot be tiered or priced automatically.`);
   }
   return order;
 }
@@ -1521,6 +1497,6 @@ function setTiers(slot: Pick<SportEventTierSlot, 'sportEventId' | 'seasonSlotId'
 }
 
 /** 404 SPORT_EVENT_SLOT_NOT_FOUND: the event is not played in the Season slot named. */
-function notPlayedInSlot(sportEventId: string, seasonSlotId: string): SportEventError {
-  return new SportEventError(`Sport event ${sportEventId} is not played in Season slot ${seasonSlotId}.`, 'SPORT_EVENT_SLOT_NOT_FOUND', 404);
+function notPlayedInSlot(sportEventId: string, seasonSlotId: string): CodedError {
+  return new CodedError('SPORT_EVENT_SLOT_NOT_FOUND', `Sport event ${sportEventId} is not played in Season slot ${seasonSlotId}.`);
 }

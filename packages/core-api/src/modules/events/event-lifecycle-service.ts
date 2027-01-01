@@ -27,7 +27,7 @@ import type {
 import type { EventGamesReads } from './event-games-reader';
 import type { AutoReleaseCheck, BackgroundJobOutcome, BackgroundJobRequest, ContestWithDraw, ContestRow, SportEvent, ContestCutoffKind } from '@poolmaster/shared/domain';
 import {
-  BackgroundJobType,
+  CodedError, BackgroundJobType,
   CONTEST_GOES_LIVE_FROM,
   CONTEST_STATUS_MOVES,
   ContestStatus,
@@ -56,7 +56,6 @@ import type { JobRequests } from '../background-jobs/background-job-queue';
 import { PermanentBackgroundJobError } from '../background-jobs/background-job-runner';
 import { settleGameContestJob, type SettleGameContestJobPayload, type SettleGameContestsJobPayload } from '../contests/settle-game-job-requests';
 import type { JobsForWrite } from '../background-jobs';
-import type { ApiErrorCode } from '@poolmaster/contract';
 import { DomainEventType, type DomainEvents } from '../domain-events';
 import { activateEventContestsJob, CONTEST_STATUSES_AT_CUTOFF, type EventContestsJobPayload } from './event-contests-job-requests';
 import { DISCARD_BACKGROUND_JOB, QueuesJobs, RunAgainLater, type BackgroundJobAnswer } from '../background-jobs/background-job-outcome';
@@ -122,17 +121,6 @@ export interface SportEventStatusTransitionResult {
   toStatus: SportEventStatus;
 }
 
-export class EventLifecycleError extends Error {
-  constructor(
-    message: string,
-    readonly code: ApiErrorCode,
-    readonly statusCode: number,
-  ) {
-    super(message);
-    this.name = 'EventLifecycleError';
-  }
-}
-
 /**
  * The contest side of an event transition (#247): which contests start. Before #247 this was a
  * raw PrismaClient; contests are slice 3's cluster and now have ports. Each contest moves through
@@ -189,7 +177,7 @@ export class EventLifecycleService {
   ): Promise<SportEventStatusTransitionResult> {
     const before = input.held?.id === input.sportEventId ? input.held : await this.sportEvents.findRowById(input.sportEventId);
     if (!before) {
-      throw new EventLifecycleError(`Sport event ${input.sportEventId} not found`, 'SPORT_EVENT_NOT_FOUND', 404);
+      throw new CodedError('SPORT_EVENT_NOT_FOUND', `Sport event ${input.sportEventId} not found`);
     }
     const fromStatus = before.status;
     if (input.fromStatus !== undefined && input.fromStatus !== fromStatus) {
@@ -239,7 +227,7 @@ export class EventLifecycleService {
       if (!current) {
         // Deleted between this change's read and its write, as a root admin may delete a draft.
         this.logger?.info({ sportEventId: input.sportEventId, fromStatus, toStatus: input.toStatus }, 'Skipped a sport event status change because the event was deleted');
-        throw new EventLifecycleError(`Sport event ${input.sportEventId} not found`, 'SPORT_EVENT_NOT_FOUND', 404);
+        throw new CodedError('SPORT_EVENT_NOT_FOUND', `Sport event ${input.sportEventId} not found`);
       }
       this.logger?.info(
         { sportEventId: input.sportEventId, fromStatus, status: current.status, toStatus: input.toStatus, actor: input.actor.type },

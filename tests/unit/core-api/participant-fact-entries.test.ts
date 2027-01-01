@@ -1,6 +1,6 @@
 import { jest } from '@jest/globals';
 import {
-  AdminOverrideCloseReason,
+  CodedError, AdminOverrideCloseReason,
   AdminOverrideFact,
   AdminOverrideKind,
   AdminOverrideLockScope,
@@ -10,7 +10,7 @@ import {
 } from '@poolmaster/shared/domain';
 import type { AdminOverrideEntry, ParticipantFactsWrite } from '@poolmaster/shared/db';
 import { AdminOverrideEntries } from '../../../packages/core-api/src/modules/admin-overrides/admin-entry';
-import { ParticipantFactEntries, ParticipantFactEntryError } from '../../../packages/core-api/src/modules/participants/participant-fact-entries';
+import { ParticipantFactEntries } from '../../../packages/core-api/src/modules/participants/participant-fact-entries';
 import { buildParticipant } from '../../factories';
 import { factAt, standingOverrideOn } from '../../support/standing-overrides';
 import { OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
@@ -87,7 +87,7 @@ describe('a root admin\'s entry of a participant\'s own facts', () => {
     await service.enter('participant-1', { nationality: 'DEN', status: ParticipantStatus.SUSPENDED }, ADMIN, ALONE);
     const refused = service.enter('participant-1', { name: FED.name, nationality: 'DEN' }, ADMIN, ALONE);
 
-    await expect(refused).rejects.toMatchObject({ code: 'ADMIN_OVERRIDE_SAME_AS_FEED', statusCode: 409 });
+    await expect(refused).rejects.toMatchObject({ code: 'ADMIN_OVERRIDE_SAME_AS_FEED' });
     expect(opened.map(({ subject }) => subject.fact)).toEqual([AdminOverrideFact.PARTICIPANT_STATUS]);
     expect(writeFacts.mock.calls.map(([write]) => write.values)).toEqual([{ status: ParticipantStatus.SUSPENDED }]);
   });
@@ -107,9 +107,9 @@ describe('a root admin\'s entry of a participant\'s own facts', () => {
     await service.enter('participant-1', {}, ADMIN, ALONE);
     const noNote = service.enter('participant-1', { nationality: 'SWE' }, { userId: 'admin-1', note: null }, ALONE);
 
-    await expect(noNote).rejects.toBeInstanceOf(ParticipantFactEntryError);
-    await expect(service.enter('participant-1', { nationality: 'SWE' }, { userId: 'admin-1', note: null }, ALONE)).rejects.toMatchObject({ code: 'ADMIN_OVERRIDE_NOTE_REQUIRED', statusCode: 422 });
-    await expect(missing.service.enter('participant-gone', { nationality: 'SWE' }, ADMIN, ALONE)).rejects.toMatchObject({ code: 'PARTICIPANT_NOT_FOUND', statusCode: 404 });
+    await expect(noNote).rejects.toBeInstanceOf(CodedError);
+    await expect(service.enter('participant-1', { nationality: 'SWE' }, { userId: 'admin-1', note: null }, ALONE)).rejects.toMatchObject({ code: 'ADMIN_OVERRIDE_NOTE_REQUIRED' });
+    await expect(missing.service.enter('participant-gone', { nationality: 'SWE' }, ADMIN, ALONE)).rejects.toMatchObject({ code: 'PARTICIPANT_NOT_FOUND' });
     expect(locked).toHaveLength(2);
     expect(writeFacts).not.toHaveBeenCalled();
   });

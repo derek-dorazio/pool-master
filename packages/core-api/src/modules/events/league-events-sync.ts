@@ -22,7 +22,7 @@
  */
 
 import {
-  providerRowOf,
+  CodedError, providerRowOf,
   type ProviderCode,
   type ProviderRowRef,
   ProviderSyncFindingKind,
@@ -46,6 +46,7 @@ import {
   type ProviderPlace,
   type ProviderTimedStart,
   type SeasonScheduleState,
+  isCodedError,
 } from '@poolmaster/shared/domain';
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../core/clock';
@@ -54,8 +55,7 @@ import { enumLabel } from '@poolmaster/shared/display-strings';
 import { errorMessage } from '../../core/error-message';
 import type { JobRequests } from '../background-jobs/background-job-queue';
 import { PermanentBackgroundJobError, QueuesJobs, type BackgroundJobAnswer, type BackgroundJobContext, type FailedJobPart, type JobPart, type JobParts } from '../background-jobs/background-job-runner';
-import { ProviderSeasonScheduleError, type ProviderSeasonScheduleReader } from './provider-season-schedule-reader';
-import { SportEventError } from './errors';
+import { type ProviderSeasonScheduleReader } from './provider-season-schedule-reader';
 import { SyncLeagueEventsOf, syncLeagueEventsJob, type SyncLeagueEventsJobPayload } from './league-events-sync-job';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
 import { eventSyncJob, EventSyncOf } from '../ingestion/event-sync-job-requests';
@@ -154,7 +154,7 @@ export class LeagueEventsSync {
     try {
       return await read;
     } catch (error) {
-      if (error instanceof ProviderSeasonScheduleError && !this.options.errorDefinitions.definitionOf(error.code).retryable) {
+      if (error instanceof CodedError && !this.options.errorDefinitions.definitionOf(error.code).retryable) {
         throw new PermanentBackgroundJobError(`${error.code}: ${error.message}`, { cause: error });
       }
       throw error;
@@ -187,19 +187,19 @@ export class LeagueEventsSync {
   async syncNowJob(input: { sportLeagueId: string; sportLeagueSeasonId?: string }): Promise<BackgroundJobRequest> {
     const sportLeague = await this.options.sportLeagues.findSyncProvidersOf(input.sportLeagueId);
     if (!sportLeague) {
-      throw new SportEventError(`Sport league ${input.sportLeagueId} was not found.`, 'SPORT_LEAGUE_NOT_FOUND', 404);
+      throw new CodedError('SPORT_LEAGUE_NOT_FOUND', `Sport league ${input.sportLeagueId} was not found.`);
     }
     const eventsMapping = syncProviderOf(sportLeague, ProviderSyncKind.EVENTS);
     if (eventsMapping === null) {
-      throw new SportEventError(`No provider syncs ${sportLeague.name}'s events.`, 'SPORT_LEAGUE_NOT_SYNCED', 422);
+      throw new CodedError('SPORT_LEAGUE_NOT_SYNCED', `No provider syncs ${sportLeague.name}'s events.`);
     }
     if (input.sportLeagueSeasonId !== undefined) {
       const season = await this.options.seasons.findSeasonForSync({ sportLeagueId: sportLeague.id, sportLeagueSeasonId: input.sportLeagueSeasonId }, eventsMapping.id);
       if (season === null) {
-        throw new SportEventError(`Season ${input.sportLeagueSeasonId} is not one of ${sportLeague.name}'s.`, 'SPORT_LEAGUE_SEASON_NOT_FOUND', 404);
+        throw new CodedError('SPORT_LEAGUE_SEASON_NOT_FOUND', `Season ${input.sportLeagueSeasonId} is not one of ${sportLeague.name}'s.`);
       }
       if (season.providerSeasonId === null) {
-        throw new SportEventError(`${eventsMapping.providerName} has no id for ${sportLeague.name}'s ${season.name} Season.`, 'SPORT_LEAGUE_SEASON_NOT_MAPPED', 422);
+        throw new CodedError('SPORT_LEAGUE_SEASON_NOT_MAPPED', `${eventsMapping.providerName} has no id for ${sportLeague.name}'s ${season.name} Season.`);
       }
     }
     // Its start is the request's: ADMIN, with the root admin who asked.
@@ -325,13 +325,13 @@ export class LeagueEventsSync {
     await this.options.runLedger.failRun(marked.run, marked.startedAt, first, {
       stats: { ...countsOf(synced), ...syncWriteStats(writtenOf(synced)) },
       details: { seasons: synced.map(seasonDetails), failedParts: failed.map(({ name }) => name) },
-      ...(first instanceof ProviderSeasonScheduleError && { errorCode: first.code }),
+      ...(isCodedError(first) && { errorCode: first.code }),
     });
     this.options.logger?.error({
       action: 'events.leagueSync.failed',
       data: { sportLeagueId: sportLeague.id, sportLeague: sportLeague.name, providerCode: selected.providerCode, syncRunId: marked.run.id, failedParts: failed.map(({ name }) => name), error: errorMessage(first) },
     }, 'A sport league\'s events sync failed');
-    if (errors.some((error) => error instanceof ProviderSeasonScheduleError && error.code === 'PROVIDER_LEAGUE_UNKNOWN')) {
+    if (errors.some((error) => error instanceof CodedError && error.code === 'PROVIDER_LEAGUE_UNKNOWN')) {
       await this.raiseProviderLeagueUnknown(sportLeague, providerRowOf(selected), selected);
     }
     return { changedCount: 0, result: { syncRunId: marked.run.id, failedParts: failed.map(({ name }) => name) } };

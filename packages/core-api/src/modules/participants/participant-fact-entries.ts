@@ -7,8 +7,7 @@
  * write over the feed, and it is the one writer of these facts the override actions write through.
  */
 import type { AdminOverrideRepository, ParticipantFactValues, SportLeagueParticipantProviderMappingRepository, SportLeagueParticipantRepository } from '@poolmaster/shared/db';
-import { AdminOverrideFact, ParticipantAddedBy, participantAddedByOf, unheldFactsWriteOf, type FactSource, type SportLeagueParticipant, type ParticipantStatus } from '@poolmaster/shared/domain';
-import type { ApiErrorCode } from '@poolmaster/contract';
+import { CodedError, AdminOverrideFact, ParticipantAddedBy, participantAddedByOf, unheldFactsWriteOf, type FactSource, type SportLeagueParticipant, type ParticipantStatus } from '@poolmaster/shared/domain';
 import { AdminEntryRefusal, decideAdminEntry, editChangesNothing, refusalError, type AdminEditBeside, type AdminEntryDecision, type AdminOverrideEntries } from '../admin-overrides/admin-entry';
 import { ADMIN_OVERRIDE_FACT_POLICIES, type AdminOverrideFactValues, type ParticipantName } from '../admin-overrides/fact-policies';
 import type { Clock } from '../../core/clock';
@@ -64,7 +63,7 @@ export class ParticipantFactEntries {
     if (Object.values(entry).every((value) => value === undefined)) return;
     const lock = await this.deps.entries.lockFor([AdminOverrideFact.PARTICIPANT_NAME, AdminOverrideFact.PARTICIPANT_NATIONALITY, AdminOverrideFact.PARTICIPANT_STATUS], { participantId });
     const participant = await this.deps.participants.findById(participantId);
-    if (participant === null) throw new ParticipantFactEntryError(`Participant not found: ${participantId}`, 'PARTICIPANT_NOT_FOUND', 404);
+    if (participant === null) throw new CodedError('PARTICIPANT_NOT_FOUND', `Participant not found: ${participantId}`);
     const sent = enteredOf(participant, entry);
     if (sent.length === 0) return;
     if (participantAddedByOf(await this.deps.mappings.hasMapping(participantId)) === ParticipantAddedBy.ADMIN) {
@@ -76,9 +75,9 @@ export class ParticipantFactEntries {
     }
     // A fact sent as held is left out: it needs no note, and only an edit that changes nothing at all is refused.
     const changed = sent.filter((each) => !sameAsHeld(each));
-    if (editChangesNothing(changed.length, beside)) throw new ParticipantFactEntryError(`Participant ${participantId} already holds every value sent.`, 'ADMIN_OVERRIDE_SAME_AS_FEED', 409);
+    if (editChangesNothing(changed.length, beside)) throw new CodedError('ADMIN_OVERRIDE_SAME_AS_FEED', `Participant ${participantId} already holds every value sent.`);
     if (changed.length === 0) return;
-    if (admin.note === null) throw new ParticipantFactEntryError('A correction of a participant\'s name, nationality or status needs a note saying why.', 'ADMIN_OVERRIDE_NOTE_REQUIRED', 422);
+    if (admin.note === null) throw new CodedError('ADMIN_OVERRIDE_NOTE_REQUIRED', 'A correction of a participant\'s name, nationality or status needs a note saying why.');
     const source = { kind: 'ADMIN', userId: admin.userId, note: admin.note } as const;
     const standing = await this.deps.overrides.standingOverridesOf(changed.map(({ fact }) => ({ fact, subjectId: participantId })));
     const decided = changed.map((each) => ({ each, decision: decide(each, standing.find((override) => override.fact === each.fact) ?? null) }));
@@ -87,7 +86,7 @@ export class ParticipantFactEntries {
       throw refusalError(decision.refused, {
         // A fact sent as held was left out above.
         [AdminEntryRefusal.SAME_VALUE]: () => new Error(`Participant ${participantId}'s ${each.fact} was refused as held after the held facts were left out.`),
-        [AdminEntryRefusal.REMOVE_TO_RESTORE]: () => new ParticipantFactEntryError(`The ${each.fact} entered is the feed's value the standing correction holds out: remove the correction instead.`, 'ADMIN_OVERRIDE_REMOVE_TO_RESTORE', 409),
+        [AdminEntryRefusal.REMOVE_TO_RESTORE]: () => new CodedError('ADMIN_OVERRIDE_REMOVE_TO_RESTORE', `The ${each.fact} entered is the feed's value the standing correction holds out: remove the correction instead.`),
         // A participant's facts may always be corrected.
         [AdminEntryRefusal.FEED_STATES_IT]: () => new Error(`Participant ${participantId}'s ${each.fact} was refused as fed in full, which a correctable fact never is.`),
       });
@@ -148,14 +147,6 @@ function columnsOf(each: Entered): ParticipantFactValues {
     case AdminOverrideFact.PARTICIPANT_NAME: return { name: each.entered.name, firstName: each.entered.firstName, lastName: each.entered.lastName };
     case AdminOverrideFact.PARTICIPANT_NATIONALITY: return { nationality: each.entered };
     case AdminOverrideFact.PARTICIPANT_STATUS: return { status: each.entered };
-  }
-}
-
-/** Why an entry of a participant's facts is refused. */
-export class ParticipantFactEntryError extends Error {
-  constructor(message: string, readonly code: ApiErrorCode, readonly statusCode: number) {
-    super(message);
-    this.name = 'ParticipantFactEntryError';
   }
 }
 

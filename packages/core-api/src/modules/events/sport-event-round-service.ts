@@ -10,8 +10,7 @@
 
 import type { FastifyBaseLogger } from 'fastify';
 import type { SportEventRoundCreate, SportEventRoundRepository, SportEventRoundSchedule } from '@poolmaster/shared/db';
-import { MatchFormat, NO_ROUND_RESULTS, type SportEventStatus, roundProgressOf, type RoundProgress, type SportEventRound, soleItem, hasSportEventStarted } from '@poolmaster/shared/domain';
-import { SportEventError } from './errors';
+import { CodedError, MatchFormat, NO_ROUND_RESULTS, type SportEventStatus, roundProgressOf, type RoundProgress, type SportEventRound, soleItem, hasSportEventStarted } from '@poolmaster/shared/domain';
 import { requireYearOpen, type ChampionshipYearFrozenRead } from '../championship/year-open';
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
@@ -152,11 +151,7 @@ export class SportEventRoundService {
     const existing = new Set((await this.deps.rounds.findBySportEvent(sportEventId)).map((round) => round.roundNumber));
     const unknown = schedule.find((round) => !existing.has(round.roundNumber));
     if (unknown) {
-      throw new SportEventError(
-        `Sport event ${sportEventId} has no round ${unknown.roundNumber}.`,
-        'ROUND_NOT_FOUND',
-        404,
-      );
+      throw new CodedError('ROUND_NOT_FOUND', `Sport event ${sportEventId} has no round ${unknown.roundNumber}.`);
     }
     await this.deps.rounds.reschedule(sportEventId, schedule);
     this.deps.logger?.info(

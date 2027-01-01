@@ -23,7 +23,7 @@ import type { SeasonSlotStartTarget, SlotStartTargetsReads } from './slot-start-
 import type { FastifyBaseLogger } from 'fastify';
 import type { AdminOverrideRepository, SlotPlayReader, SlotStartFillEffect, SportLeagueSeasonRepository, SyncedSlotsWritten, SportEventContestReader, SportEventRepository } from '@poolmaster/shared/db';
 import {
-  AdminOverrideFact,
+  CodedError, AdminOverrideFact,
   playKeepingFilledStart,
   slotStartEntryRefusalOf,
   SlotStartEntryRefusal,
@@ -38,7 +38,6 @@ import type { Clock } from '../../core/clock';
 import { AdminEntryRefusal, decideAdminEntry, type AdminEntryDecision, type AdminOverrideEntries } from '../admin-overrides/admin-entry';
 import { AutoWriteDecision, decideAutoWrite, type AdminOverrideFlagRaise } from '../admin-overrides/decide-auto-write';
 import { ADMIN_OVERRIDE_FACT_POLICIES } from '../admin-overrides/fact-policies';
-import { SportEventError } from './errors';
 import type { EventDerivations } from './event-derivations';
 import { DomainEventType, type DomainEvents } from '../domain-events';
 import type { EventLocksReads } from './event-locks-reader';
@@ -90,14 +89,14 @@ export interface SeasonSlotStartServiceDeps {
   logger?: FastifyBaseLogger;
 }
 
-const noSuchSlot = (id: string) => new SportEventError(`Season slot ${id} was not found.`, 'SEASON_SLOT_NOT_FOUND', 404);
+const noSuchSlot = (id: string) => new CodedError('SEASON_SLOT_NOT_FOUND', `Season slot ${id} was not found.`);
 
 /** The error each refusal of the one offer rule answers with. */
-const REFUSALS: { readonly [Refusal in SlotStartEntryRefusal]: (seasonSlotId: string) => SportEventError } = {
-  [SlotStartEntryRefusal.TEST_SLOT]: (id) => new SportEventError(`Season slot ${id} is a test slot: its dates are set with it.`, 'SEASON_SLOT_START_TEST_SLOT', 409),
-  [SlotStartEntryRefusal.GAMES_PLACED]: (id) => new SportEventError(`Season slot ${id} has a Game placed: its start follows its Games, so enter the Game's kickoff.`, 'SEASON_SLOT_START_GAMES_PLACED', 409),
-  [SlotStartEntryRefusal.NOT_SCHEDULED]: (id) => new SportEventError(`Season slot ${id} is under way, finished or cancelled.`, 'SEASON_SLOT_START_NOT_SCHEDULED', 409),
-  [SlotStartEntryRefusal.FED]: (id) => new SportEventError(`Season slot ${id}'s start came from its feed with its time.`, 'SEASON_SLOT_START_FED', 409),
+const REFUSALS: { readonly [Refusal in SlotStartEntryRefusal]: (seasonSlotId: string) => CodedError } = {
+  [SlotStartEntryRefusal.TEST_SLOT]: (id) => new CodedError('SEASON_SLOT_START_TEST_SLOT', `Season slot ${id} is a test slot: its dates are set with it.`),
+  [SlotStartEntryRefusal.GAMES_PLACED]: (id) => new CodedError('SEASON_SLOT_START_GAMES_PLACED', `Season slot ${id} has a Game placed: its start follows its Games, so enter the Game's kickoff.`),
+  [SlotStartEntryRefusal.NOT_SCHEDULED]: (id) => new CodedError('SEASON_SLOT_START_NOT_SCHEDULED', `Season slot ${id} is under way, finished or cancelled.`),
+  [SlotStartEntryRefusal.FED]: (id) => new CodedError('SEASON_SLOT_START_FED', `Season slot ${id}'s start came from its feed with its time.`),
 };
 
 export class SeasonSlotStartService {
@@ -172,7 +171,7 @@ export class SeasonSlotStartService {
     const entered = { at: startsAt, precision: StartPrecision.DATE_TIME };
     const decision = decideAdminEntry(SLOT_START, standing, target.start, entered, null);
     if (decision.refused === AdminEntryRefusal.FEED_STATES_IT) throw REFUSALS[SlotStartEntryRefusal.FED](seasonSlotId);
-    if (decision.refused !== null) throw new SportEventError(`Season slot ${seasonSlotId} already starts then.`, 'ADMIN_OVERRIDE_SAME_AS_FEED', 409);
+    if (decision.refused !== null) throw new CodedError('ADMIN_OVERRIDE_SAME_AS_FEED', `Season slot ${seasonSlotId} already starts then.`);
     return { target, entered, decision };
   }
 

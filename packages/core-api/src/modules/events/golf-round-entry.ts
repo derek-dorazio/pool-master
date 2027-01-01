@@ -10,14 +10,13 @@
  */
 import type { FastifyBaseLogger } from 'fastify';
 import type { AdminOverrideRepository, FieldGameRepository, SportEventRepository, SportEventRoundRepository } from '@poolmaster/shared/db';
-import { adminOverrideKeyOf, AdminOverrideFact } from '@poolmaster/shared/domain';
+import { CodedError, adminOverrideKeyOf, AdminOverrideFact } from '@poolmaster/shared/domain';
 import type { Clock } from '../../core/clock';
 import { AdminEntryRefusal, decideAdminEntry, refusalError, type AdminOverrideEntries } from '../admin-overrides/admin-entry';
 import type { AdminEntryConsequences, SettledResultEntryConsequence } from '../admin-overrides/admin-entry-consequence';
 import { ADMIN_OVERRIDE_FACT_POLICIES, type StrokePlayRound } from '../admin-overrides/fact-policies';
 import type { GolfRoundScorePatch, StrokePlayResultService } from '../scoring-families/stroke-play/stroke-play-result-service';
 import { handFactSourceOf } from './admin-entry-source';
-import { SportEventError } from './errors';
 
 const STROKE_PLAY_ROUND = ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.STROKE_PLAY_ROUND];
 
@@ -57,7 +56,7 @@ export class GolfRoundEntry {
     // A golfer's cut and finish time are not part of STROKE_PLAY_ROUND: no override would hold
     // them, so the next sync would write over them unseen (§17). Only the feed writes them here.
     if (patch.missedCut !== undefined || patch.completedAt !== undefined) {
-      throw new SportEventError('A golfer\'s cut and finish time come from the feed: send only strokes, to par, holes thru and status.', 'ROUND_VALUE_FEED_ONLY', 422);
+      throw new CodedError('ROUND_VALUE_FEED_ONLY', 'A golfer\'s cut and finish time come from the feed: send only strokes, to par, holes thru and status.');
     }
 
     // The event's lock first, before the round is read (#3501): the score sync's write waits for the entry, or the entry for it.
@@ -72,7 +71,7 @@ export class GolfRoundEntry {
     const strokes = patch.strokes ?? stored?.strokes;
     const scoreToPar = patch.scoreToPar ?? stored?.scoreToPar;
     if (strokes === undefined || scoreToPar === undefined) {
-      throw new SportEventError(`Golfer ${sportEventParticipantId} has no round ${String(roundNumber)} on sport event ${sportEventId}; entering it needs both strokes and scoreToPar.`, 'ROUND_VALUES_REQUIRED', 422);
+      throw new CodedError('ROUND_VALUES_REQUIRED', `Golfer ${sportEventParticipantId} has no round ${String(roundNumber)} on sport event ${sportEventId}; entering it needs both strokes and scoreToPar.`);
     }
     const entered: StrokePlayRound = {
       strokes,
@@ -85,8 +84,8 @@ export class GolfRoundEntry {
     const decision = decideAdminEntry(STROKE_PLAY_ROUND, standing, stored, entered, null);
     if (decision.refused !== null) {
       throw refusalError(decision.refused, {
-        [AdminEntryRefusal.SAME_VALUE]: () => new SportEventError('The golfer already holds that round: send only a round that changes.', 'ADMIN_OVERRIDE_SAME_AS_FEED', 409),
-        [AdminEntryRefusal.REMOVE_TO_RESTORE]: () => new SportEventError('The round entered is the feed\'s the standing correction holds out: remove the correction instead.', 'ADMIN_OVERRIDE_REMOVE_TO_RESTORE', 409),
+        [AdminEntryRefusal.SAME_VALUE]: () => new CodedError('ADMIN_OVERRIDE_SAME_AS_FEED', 'The golfer already holds that round: send only a round that changes.'),
+        [AdminEntryRefusal.REMOVE_TO_RESTORE]: () => new CodedError('ADMIN_OVERRIDE_REMOVE_TO_RESTORE', 'The round entered is the feed\'s the standing correction holds out: remove the correction instead.'),
         // A golfer's round may always be corrected.
         [AdminEntryRefusal.FEED_STATES_IT]: () => new Error('The golfer\'s round was refused as fed in full, which a correctable fact never is.'),
       });

@@ -14,7 +14,7 @@ import type {
 } from '@poolmaster/shared/db';
 import type { ApiErrorCode } from '@poolmaster/contract';
 import {
-  ProviderSyncFindingKind,
+  CodedError, ProviderSyncFindingKind,
   ProviderSyncKind,
   compareMatchPlaces,
   eventPlaysMatches,
@@ -55,9 +55,9 @@ import {
   SyncWriteSubject,
   gameKickoffWithPrecisionOf, UnplacedProviderGameReason,
   isEventReleased,
+  isCodedError,
 } from '@poolmaster/shared/domain';
 import { DomainEventType } from '../domain-events/domain-event';
-import { isSportEventError, SportEventError } from './errors';
 import type { DomainEvents } from '../domain-events/domain-events';
 import type { ProviderGameTeams, ProviderScheduledGame } from '../ingestion/core/provider-interface';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
@@ -410,7 +410,7 @@ export class ProviderGameSlateService {
       }));
       return { outcome, rows: [...gameChangeRows(input.providerCode, before, after), ...kickoffs.rows], placement: { eventRounds, fieldRows, stored: after } };
     } catch (error) {
-      if (!isSportEventError(error)) throw error;
+      if (!isCodedError(error)) throw error;
       return { outcome: { outcome: 'REFUSED', sportEventId: event.id, code: error.code, message: error.message }, rows: [], placement: null };
     }
   }
@@ -1030,11 +1030,7 @@ function roundInSlotsOf(game: ProviderScheduledGame, slots: readonly string[], s
       case 'ROUND_NOT_STATED':
         return 'ROUND_NOT_STATED';
       case 'NOT_IN_SLOT':
-        throw new SportEventError(
-          `Provider game ${game.games.map(({ providerGameId }) => providerGameId).join(', ')} states round ${String(game.roundInPlace)} of its place, whose slot plays ${String(answer.roundsInSlot)} of the event's rounds.`,
-          'GAME_ROUND_NOT_IN_SLOT',
-          422,
-        );
+        throw new CodedError('GAME_ROUND_NOT_IN_SLOT', `Provider game ${game.games.map(({ providerGameId }) => providerGameId).join(', ')} states round ${String(game.roundInPlace)} of its place, whose slot plays ${String(answer.roundsInSlot)} of the event's rounds.`);
     }
   }
   return undefined;

@@ -51,6 +51,8 @@ import { BoxScoreStatEntry } from '../../../packages/core-api/src/modules/events
 import { FieldRowPlaceEntry } from '../../../packages/core-api/src/modules/events/field-row-place-entry';
 import { stubInstance } from '../../support/stub-instance';
 import type { WholeSportEvent } from '../../support/sport-event-reads';
+import { statusOf } from '../../support/api-error-definitions';
+import type { ApiErrorCode } from '@poolmaster/contract';
 
 const AT = new Date('2026-04-09T12:00:00.000Z');
 /** What entering a slot's start does, as the entry service answers it (#3498). */
@@ -395,7 +397,8 @@ describe('field refresh from the provider', () => {
     ingestion.syncSportEvent.mockRejectedValueOnce(error);
 
     await expect(callHandler(handlers.refreshEventParticipants, stubRequest({ params })))
-      .rejects.toMatchObject({ statusCode: status, code });
+      .rejects.toMatchObject({ code });
+    expect(statusOf(code as ApiErrorCode)).toBe(status);
     expect(ingestion.syncSportEvent).toHaveBeenCalledWith(EVENT_ID, ['FIELD'], '', '');
   });
 
@@ -449,7 +452,7 @@ describe('the event overview', () => {
     eventOverviews.getEventOverview.mockResolvedValueOnce(null);
 
     await expect(callHandler(handlers.getEventOverview, stubRequest({ params, authUser: admin })))
-      .rejects.toMatchObject({ code: 'EVENT_NOT_FOUND', statusCode: 404 });
+      .rejects.toMatchObject({ code: 'EVENT_NOT_FOUND' });
   });
 
   it('answers with the event\'s player rows, each with its team, position and tier in the named slot\'s player set, mapped to the contract', async () => {
@@ -466,7 +469,7 @@ describe('the event overview', () => {
     eventOverviews.listEventPlayerField.mockResolvedValueOnce(null);
 
     await expect(callHandler(handlers.listEventPlayerField, stubRequest({ params, query: {}, authUser: admin })))
-      .rejects.toMatchObject({ code: 'EVENT_NOT_FOUND', statusCode: 404 });
+      .rejects.toMatchObject({ code: 'EVENT_NOT_FOUND' });
   });
 });
 

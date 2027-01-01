@@ -14,12 +14,12 @@
  */
 import type { FastifyBaseLogger } from 'fastify';
 import type { AdminOverrideRepository, FieldGameRepository, FieldSideResult, SportEventRepository } from '@poolmaster/shared/db';
-import { adminOverrideKeyOf, AdminOverrideFact, GameSideStatus } from '@poolmaster/shared/domain';
+import { CodedError, adminOverrideKeyOf, AdminOverrideFact, GameSideStatus } from '@poolmaster/shared/domain';
 import type { Clock } from '../../core/clock';
 import { AdminEntryRefusal, decideAdminEntry, refusalError, type AdminOverrideEntries } from '../admin-overrides/admin-entry';
 import type { AdminEntryConsequences, SettledResultEntryConsequence } from '../admin-overrides/admin-entry-consequence';
 import { ADMIN_OVERRIDE_FACT_POLICIES, type RaceResult } from '../admin-overrides/fact-policies';
-import { raceResultOfSide, RaceResultError, type RaceResultService } from '../scoring-families/finish-position/race-result-service';
+import { raceResultOfSide, type RaceResultService } from '../scoring-families/finish-position/race-result-service';
 import { handFactSourceOf } from './admin-entry-source';
 
 const RACE_RESULT = ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.RACE_RESULT];
@@ -57,7 +57,7 @@ export class RaceResultEntry {
     // A result only goes on an event whose scoring family keeps race results: refused before anything is read for it.
     await this.deps.results.requireRaceScoredEvent(sportEventId);
     if (entered.status !== GameSideStatus.FINISHED && entered.position !== null) {
-      throw new RaceResultError('Only a runner that finished has a place: send a null position for any other status.', 'RACE_RESULT_ROWS_INVALID', 422);
+      throw new CodedError('RACE_RESULT_ROWS_INVALID', 'Only a runner that finished has a place: send a null position for any other status.');
     }
     // The event's lock first, before the result is read (#3501): the score sync's write waits for the entry, or the entry for it.
     const lock = await this.deps.entries.lockFor([AdminOverrideFact.RACE_RESULT], { sportEventId });
@@ -67,8 +67,8 @@ export class RaceResultEntry {
     const decision = decideAdminEntry(RACE_RESULT, standing, raceResultOfSide(side), entered, null);
     if (decision.refused !== null) {
       throw refusalError(decision.refused, {
-        [AdminEntryRefusal.SAME_VALUE]: () => new RaceResultError('The runner already holds that result: send only a result that changes.', 'ADMIN_OVERRIDE_SAME_AS_FEED', 409),
-        [AdminEntryRefusal.REMOVE_TO_RESTORE]: () => new RaceResultError('The result entered is the feed\'s the standing correction holds out: remove the correction instead.', 'ADMIN_OVERRIDE_REMOVE_TO_RESTORE', 409),
+        [AdminEntryRefusal.SAME_VALUE]: () => new CodedError('ADMIN_OVERRIDE_SAME_AS_FEED', 'The runner already holds that result: send only a result that changes.'),
+        [AdminEntryRefusal.REMOVE_TO_RESTORE]: () => new CodedError('ADMIN_OVERRIDE_REMOVE_TO_RESTORE', 'The result entered is the feed\'s the standing correction holds out: remove the correction instead.'),
         // A runner's result may always be corrected.
         [AdminEntryRefusal.FEED_STATES_IT]: () => new Error('The runner\'s result was refused as fed in full, which a correctable fact never is.'),
       });
@@ -90,7 +90,7 @@ export class RaceResultEntry {
     // The event's results, not this side alone: the result's write ranks the event from the same remembered read.
     const side = (await this.deps.fieldGames.findResults(sportEventId)).find((each) => each.roundNumber === roundNumber && each.sportEventParticipantId === sportEventParticipantId);
     if (side === undefined) {
-      throw new RaceResultError(`Runner ${sportEventParticipantId} has no result in round ${String(roundNumber)} of sport event ${sportEventId}: the feed lists every runner of a session it sends.`, 'EVENT_PARTICIPANT_NOT_FOUND', 404);
+      throw new CodedError('EVENT_PARTICIPANT_NOT_FOUND', `Runner ${sportEventParticipantId} has no result in round ${String(roundNumber)} of sport event ${sportEventId}: the feed lists every runner of a session it sends.`);
     }
     return side;
   }
