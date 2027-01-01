@@ -20,7 +20,7 @@ export const PAGE_MODULES: Record<PageKey, () => Promise<LoadedRoute>> = {
   // The landing page is needed on first paint, so it is not split off.
   landing: () => Promise.resolve({ Component: AuthHomePage }),
   howToPlay: () => import('@/features/contest-types/how-to-play-page').then((module) => ({ Component: module.HowToPlayPage })),
-  plans: () => import('@/features/plans/public-plans-page').then((module) => ({ Component: module.PublicPlansPage })),
+  plans: () => import('@/features/plans/public-plans/public-plans-page').then((module) => ({ Component: module.PublicPlansPage })),
   clutchCard: () => import('@/features/clutch-card/clutch-card-page').then((module) => ({ Component: module.ClutchCardPage })),
   eventPage: () => import('@/features/event-pages/event-page').then((module) => ({ Component: module.EventPage })),
   eventPageOldAddress: () => import('@/features/event-pages/event-page').then((module) => ({ Component: module.EventPageAtSportAddress })),
