@@ -350,6 +350,22 @@ describe('AuthService', () => {
       });
     });
 
+    it.each([
+      ['no account matches', null],
+      ['the account has no password', buildUser()],
+    ])('makes one password check at the cost passwords are stored at when %s, so the answer takes as long as a wrong password\'s', async (_case, found) => {
+      const compare = jest.spyOn(bcrypt, 'compare');
+      const service = authServiceOver(fakeUserRepo({ findByIdentifier: jest.fn().mockResolvedValue(found) }), createPorts(null));
+
+      await expect(service.login('someone', 'Password123!')).rejects.toMatchObject({ code: 'INVALID_CREDENTIALS' });
+
+      expect(compare.mock.calls).toHaveLength(1);
+      const [password, hash] = expectDefined(compare.mock.calls[0]);
+      expect(password).toBe('Password123!');
+      expect(bcrypt.getRounds(hash)).toBe(TEST_PASSWORD_HASH_COST);
+      compare.mockRestore();
+    });
+
     it('rejects a passwordless account without revealing that it exists', async () => {
       const users = fakeUserRepo({ findByIdentifier: jest.fn().mockResolvedValue(buildUser()) });
       const service = authServiceOver(users, createPorts(null));
