@@ -155,7 +155,9 @@ describe('requirePlanFeatures', () => {
   it('leaves a league that does not exist, LEAGUE_NOT_FOUND, to the global error handler', async () => {
     const { service } = entitlementsFor(LeaguePlan.PLATINUM);
 
-    await expect(run(requirePlanFeatures(service, [PlanFeature.CHAMPIONSHIP]), { params: { id: 'missing-league' } })).rejects.toMatchObject({ code: 'LEAGUE_NOT_FOUND' });
+    const { refused } = await run(requirePlanFeatures(service, [PlanFeature.CHAMPIONSHIP]), { params: { id: 'missing-league' } });
+
+    expect(refused).toMatchObject({ code: 'LEAGUE_NOT_FOUND' });
   });
 
   it('fails as a fault (a 500) without reading a plan when mounted on a route that names no league', async () => {

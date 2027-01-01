@@ -46,7 +46,6 @@
   "own:packages/core-api/src/mappers/system-emails.mapper.ts": 1,
   "own:packages/core-api/src/modules/activity/activity-service.ts": 2,
   "own:packages/core-api/src/modules/background-jobs/background-job-queue.ts": 1,
-  "own:packages/core-api/src/modules/billing/contest-expansion-service.ts": 1,
   "own:packages/core-api/src/modules/client-logs/service.ts": 2,
   "own:packages/core-api/src/modules/contest-entry-picks/service.ts": 2,
   "own:packages/core-api/src/modules/contests/abandoned-draft-retention.ts": 1,
