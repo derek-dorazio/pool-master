@@ -59,5 +59,12 @@ describe('squares board helpers', () => {
   it('names each period of the score table by its short name, first to last', () => {
     expect(squaresPeriodNames({ unit: 'QUARTER', count: 4 })).toEqual(['Q1', 'Q2', 'Q3', 'Q4']);
     expect(squaresPeriodNames({ unit: 'HALF', count: 2 })).toEqual(['H1', 'H2']);
+    expect(squaresPeriodNames({ unit: 'PERIOD', count: 3 })).toEqual(['P1', 'P2', 'P3']);
+  });
+
+  it('names an inning or a hole by the display strings\' short form, for a game scored by either', () => {
+    for (const [unit, key] of [['INNING', 'word.inningNumber'], ['HOLE', 'word.holeNumber']] as const) {
+      expect(squaresPeriodNames({ unit, count: 2 })).toEqual([1, 2].map((n) => displayString(key, { n }, undefined, { form: 'short' })));
+    }
   });
 });
