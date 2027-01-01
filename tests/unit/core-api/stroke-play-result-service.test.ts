@@ -3,11 +3,10 @@ import { NO_STANDING_OVERRIDES, factAt, standingOverrideOn } from '../../support
 import { ADMIN_SOURCE as ROOT_ADMIN, ADMIN_SOURCE } from '../../support/fed-facts';
 import { calledVia, viaAdmin, viaJobHandler, adminStart } from '../../support/in-memory-background-jobs';
 import { EventWrite } from '../../../packages/core-api/src/modules/events/event-derivations';
-import { sportPlay } from '../../support/sport-play';
 import { AdminOverrideFact, AdminOverrideKind, MatchStatus, PeriodUnit, Sport, ProviderCode, type StandingAdminOverride } from '@poolmaster/shared/domain';
 import { AutoWriteFlag } from '../../../packages/core-api/src/modules/admin-overrides/decide-auto-write';
 import { StrokePlayResultService, type GolfRoundScorePatch, type StrokePlayResultServiceDeps } from '../../../packages/core-api/src/modules/scoring-families/stroke-play/stroke-play-result-service';
-import { eventStoresGolfRoundScores } from '../../../packages/core-api/src/modules/scoring-families/golf-round-scores';
+import { scoringFamilyDefinitions } from '../../support/scoring-family-definitions';
 import { InMemorySportEvents } from '../../support/in-memory-sport-events';
 import { fakeLogger } from '../../support/fake-logger';
 import { eventLiveStandingsJob } from '../../support/live-standings-jobs';
@@ -53,7 +52,7 @@ function setup({ rounds = 4, holes, ...eventOverrides }: { rounds?: number; hole
     field: store.fieldRepo(),
     mappings: store.mappingRepo(),
     fieldGames,
-    storesGolfRoundScores: eventStoresGolfRoundScores,
+    scoringFamilyDefinitions,
     ...UNCONTENDED_EVENT_ROWS,
     now: now ?? (() => new Date()),
   }), viaAdmin(), { persistRoundUpdatesForSportEvent: viaJobHandler });
@@ -79,12 +78,7 @@ async function enterRound(store: InMemorySportEvents, service: Pick<StrokePlayRe
 }
 
 describe('StrokePlayResultService — events of another scoring family', () => {
-  it('takes golf round scores for a golf event, whose stroke-play family keeps them', () => {
-    expect(eventStoresGolfRoundScores(sportPlay(Sport.GOLF))).toBe(true);
-  });
-
   it('refuses a golfer\'s round for a horse racing event with 422 EVENT_SCORING_FAMILY_MISMATCH, writing no golf round', async () => {
-    expect(eventStoresGolfRoundScores(sportPlay(Sport.HORSE_RACING))).toBe(false);
     const { store, service, event, anaEntry } = setup({ sport: Sport.HORSE_RACING });
     const mismatch = { code: 'EVENT_SCORING_FAMILY_MISMATCH', statusCode: 422 };
 
@@ -346,7 +340,7 @@ describe('StrokePlayResultService — provider sync', () => {
       field: store.fieldRepo(),
       mappings: store.mappingRepo(),
       fieldGames,
-      storesGolfRoundScores: eventStoresGolfRoundScores,
+      scoringFamilyDefinitions,
       logger,
     }), viaAdmin(), { persistRoundUpdatesForSportEvent: viaJobHandler });
     return { store, service, event, anaEntry, benEntry, logger, fieldGames, derivations, sport };
@@ -1053,7 +1047,7 @@ describe('StrokePlayResultService — leaderboard rebuild (#1466)', () => {
       field: store.fieldRepo(),
       mappings: store.mappingRepo(),
       fieldGames: { ...fieldGames, applyResults: () => Promise.reject(new Error('results write failed')) },
-      storesGolfRoundScores: eventStoresGolfRoundScores,
+      scoringFamilyDefinitions,
       ...UNCONTENDED_EVENT_ROWS,
     }), viaAdmin(), { persistRoundUpdatesForSportEvent: viaJobHandler });
 
@@ -1070,7 +1064,7 @@ describe('StrokePlayResultService — a round changed after its slot settled (18
     const service = calledVia(new StrokePlayResultService({ overrides: NO_STANDING_OVERRIDES, derivations: recordingDerivations(),
       now: () => new Date(),
       events: store.sportEventRepo(), rounds: store.roundRepo(), field: store.fieldRepo(), mappings: store.mappingRepo(),
-      fieldGames, storesGolfRoundScores: eventStoresGolfRoundScores, ...UNCONTENDED_EVENT_ROWS,
+      fieldGames, scoringFamilyDefinitions, ...UNCONTENDED_EVENT_ROWS,
       settledSlots: { raiseIfSettled: (_sportEventId, seasonSlotIds) => { named.push([...seasonSlotIds]); return Promise.resolve(); } },
     }), viaAdmin(), { persistRoundUpdatesForSportEvent: viaJobHandler });
     const round1Slot = expectDefined((await store.roundRepo().findBySportEvent(event.id)).find((round) => round.roundNumber === 1), 'round 1').slot.seasonSlotId;
@@ -1087,7 +1081,7 @@ describe('StrokePlayResultService — a round changed after its slot settled (18
     const service = calledVia(new StrokePlayResultService({ overrides: NO_STANDING_OVERRIDES, derivations: recordingDerivations(),
       now: () => new Date(),
       events: store.sportEventRepo(), rounds: store.roundRepo(), field: store.fieldRepo(), mappings: store.mappingRepo(),
-      fieldGames, storesGolfRoundScores: eventStoresGolfRoundScores, ...UNCONTENDED_EVENT_ROWS,
+      fieldGames, scoringFamilyDefinitions, ...UNCONTENDED_EVENT_ROWS,
       settledSlots: { raiseIfSettled: () => Promise.reject(new Error('findings write failed')) },
     }), viaAdmin(), { persistRoundUpdatesForSportEvent: viaJobHandler });
 

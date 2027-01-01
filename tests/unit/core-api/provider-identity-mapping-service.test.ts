@@ -3,6 +3,7 @@ import { ParticipantType, ProviderSyncFindingKind, SlotProviderMatchType, type P
 import { ProviderIdentityMappingService } from '../../../packages/core-api/src/modules/ingestion/provider-identity-mapping-service';
 import { balldontlieTestProvider, poolmasterTestProvider } from '../../support/balldontlie-provider-rows';
 import { fakeLogger } from '../../support/fake-logger';
+import { syncFindingKindDefinitions } from '../../support/sync-finding-definitions';
 
 const LEAGUE_ID = 'league-1';
 const MAPPING_ID = 'mapping-1';
@@ -52,6 +53,7 @@ function setup({ league = () => definitions() }: { league?: () => LeagueMappingD
   const resolveCompetitionValuesOfProviders = jest.fn((_providers: readonly ProviderRowRef[], input: { kind: ProviderSyncFindingKind; sportLeagueId: string; competitionValues: readonly { sportLeagueCompetitionId: string; providerValue: string }[] }) => Promise.resolve(input.competitionValues.length));
   const logger = fakeLogger();
   const service = new ProviderIdentityMappingService({
+    kindDefinitions: syncFindingKindDefinitions,
     mappings: { addMissing },
     sportLeagues: { findMappingDefinitions: () => Promise.resolve(league()) },
     seasons: { addMissingProviderIds: addSeasonIds },

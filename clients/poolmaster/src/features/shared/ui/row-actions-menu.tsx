@@ -87,6 +87,9 @@ export function RowActionsMenu({ actions, label, testId }: RowActionsMenuProps) 
                     return;
                   }
                   if ("onSelect" in menu) {
+                    // What the row opens (a dialog of the page's) remembers where the keyboard was, to hand it
+                    // back when it closes. This row is gone by then, so the keyboard goes to the "⋯" first.
+                    triggerRef.current?.focus();
                     menu.onSelect();
                     return;
                   }

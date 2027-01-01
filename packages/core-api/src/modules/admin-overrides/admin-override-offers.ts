@@ -10,7 +10,7 @@
 import type { SlotStartTargetsReads } from '../events/slot-start-targets-reader';
 import type { UpcomingStartsReader } from '../ingestion/upcoming-starts-reader';
 import type { FrozenPlaces } from '../championship/frozen-places';
-import type { AdminOverrideRepository, EventSlotState, StartFindingGameView } from '@poolmaster/shared/db';
+import type { AdminOverrideRepository, EventSlotState, ProviderSyncFindingActionDefinitionReader, StartFindingGameView } from '@poolmaster/shared/db';
 import {
   adminOverrideKeyOf,
   AdminOverrideCloseReason,
@@ -77,6 +77,8 @@ export interface AdminOverrideOffersDeps {
   facts: StoredFactReadsByFact;
   /** Which of the overrides' events and Seasons are in a championship year that takes no change any more (#4017). */
   years: Pick<FrozenPlaces, 'findFrozenPlaces'>;
+  /** What each action changes (#4423): which ones a closed championship year takes out. */
+  actionDefinitions: Pick<ProviderSyncFindingActionDefinitionReader, 'definitionOf'>;
 }
 
 /** The Game a start finding's kickoff entry fills (#3497), while it can be filled now. */
@@ -111,21 +113,11 @@ export interface FindingOffer {
 }
 
 /** A finding as its offer reads it. */
-export type FindingOfferInput = Pick<ProviderSyncFinding, 'id' | 'kind' | 'status' | 'provider' | 'reason' | 'adminOverride' | 'providerValue'> & {
+export type FindingOfferInput = Pick<ProviderSyncFinding, 'id' | 'kind' | 'kindDefinition' | 'status' | 'provider' | 'reason' | 'adminOverride' | 'providerValue'> & {
   sportLeague: Pick<ProviderSyncFinding['sportLeague'], 'id'>;
   sportEvent: Pick<NonNullable<ProviderSyncFinding['sportEvent']>, 'id'> | null;
   seasonSlot: Pick<NonNullable<ProviderSyncFinding['seasonSlot']>, 'id'> | null;
 };
-
-/** The actions that change the override's value: refused in a championship year that takes no change any more (#4017). */
-export const VALUE_CHANGING_ACTIONS: ReadonlySet<AdminOverrideAction> = new Set([ProviderSyncFindingAction.REMOVE_OVERRIDE, ProviderSyncFindingAction.PUT_VALUE_BACK]);
-
-/**
- * The finding actions that change an event, a slot or its results, beside an override's own (#4017):
- * none is offered on a finding of a championship year that takes no change any more, as the write
- * behind each refuses it.
- */
-const FINDING_CHANGES: ReadonlySet<ProviderSyncFindingAction> = new Set([ProviderSyncFindingAction.RESETTLE, ProviderSyncFindingAction.COMPLETE_SLOT, ProviderSyncFindingAction.ENTER_KICKOFF, ProviderSyncFindingAction.ENTER_SLOT_START]);
 
 /** Whether a closed override is a fill the feed replaced, which offers Put back or Acknowledge while its finding is open. */
 export function isReplacedFill(override: AdminOverrideRecord): override is AdminOverrideRecord & { closedValue: AdminOverrideStoredValue } {
@@ -156,7 +148,7 @@ export class AdminOverrideOffers {
     const isStanding = (override: AdminOverrideRecord) => standing.some((each) => each.fact === override.fact && each.subjectId === override.subjectId);
     const offered = rows.map(({ override, value, fillReplacedOpen, settledSlot }) => ({ override, settledSlot, actions: this.actionsOf(override, value, fillReplacedOpen, isStanding) }));
     // The settled slot of each override offering a change of its value, one fact at a time.
-    const changing = offered.filter(({ actions }) => actions.some((action) => VALUE_CHANGING_ACTIONS.has(action)));
+    const changing = offered.filter(({ actions }) => actions.some((action) => this.deps.actionDefinitions.definitionOf(action).changesOverrideValue));
     const settled = new Map<string, EventSlotState | null>();
     for (const { override, settledSlot } of changing) if (settledSlot !== undefined) settled.set(override.id, await settledSlot());
     const asked = changing.flatMap(({ override, settledSlot }) => (settledSlot === undefined ? [override] : []));
@@ -172,7 +164,7 @@ export class AdminOverrideOffers {
       const settledSlot = settled.get(override.id) ?? null;
       const yearClosed = isYearClosed(override);
       const open = ended.get(override.id) === true ? actions.filter((action) => action !== ProviderSyncFindingAction.REMOVE_OVERRIDE) : actions;
-      return [override.id, { actions: yearClosed ? open.filter((action) => !VALUE_CHANGING_ACTIONS.has(action)) : open, yearClosed, settledSlot }];
+      return [override.id, { actions: yearClosed ? open.filter((action) => !this.deps.actionDefinitions.definitionOf(action).changesOverrideValue) : open, yearClosed, settledSlot }];
     }));
   }
 
@@ -207,7 +199,7 @@ export class AdminOverrideOffers {
    * only what the override offers now (`offeredOf`), among the actions of its kind; a start finding
    * offers its kickoff entry only while the Game it names can be filled (`kickoffGamesOf`); every
    * other finding its kind's actions (`providerSyncFindingActions`); and none offers a change of an
-   * event or slot whose championship year takes no change any more (`FINDING_CHANGES`, #4017). A
+   * event or slot whose championship year takes no change any more (`changesEventOrSlot`, #4017). A
    * fixed number of reads for a whole page: the championship years in two, the overrides in one, their facts' values in one per fact asked, the standing
    * overrides in one, and the start findings' Games in a few.
    */
@@ -220,7 +212,7 @@ export class AdminOverrideOffers {
       const kickoffGame = kickoffGames.get(finding.id) ?? null;
       const slotStart = slotStarts.get(finding.id) ?? null;
       const actions = (overrideActions.get(finding.id) ?? providerSyncFindingActions(finding))
-        .filter((action) => !FINDING_CHANGES.has(action) || !isYearClosed(finding))
+        .filter((action) => !this.deps.actionDefinitions.definitionOf(action).changesEventOrSlot || !isYearClosed(finding))
         .filter((action) => action !== ProviderSyncFindingAction.ENTER_KICKOFF || kickoffGame !== null)
         .filter((action) => action !== ProviderSyncFindingAction.ENTER_SLOT_START || slotStart !== null);
       return [finding.id, {
@@ -233,7 +225,7 @@ export class AdminOverrideOffers {
 
   /** Whether the event or slot each finding offering a change of one is about is in a championship year that takes no change any more (#4017), read together. */
   private async findingYearClosedOf(findings: readonly FindingOfferInput[]): Promise<(finding: FindingOfferInput) => boolean> {
-    const changing = findings.filter((finding) => providerSyncFindingActions(finding).some((action) => FINDING_CHANGES.has(action)));
+    const changing = findings.filter((finding) => providerSyncFindingActions(finding).some((action) => this.deps.actionDefinitions.definitionOf(action).changesEventOrSlot));
     if (changing.length === 0) return () => false;
     const frozen = await this.deps.years.findFrozenPlaces({
       sportEventIds: [...new Set(changing.flatMap(({ sportEvent }) => (sportEvent === null ? [] : [sportEvent.id])))],

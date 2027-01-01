@@ -3,7 +3,7 @@
  */
 
 import type { BackgroundJob as BackgroundJobRow, Prisma, User } from '@prisma/client';
-import type { BackgroundJobClaim, BackgroundJobClose, BackgroundJobPageCursor, BackgroundJobRepository, BackgroundJobRequeue, BackgroundJobScopeCount } from '@poolmaster/shared/db';
+import type { BackgroundJobClaim, BackgroundJobClose, BackgroundJobPageCursor, BackgroundJobRepository, BackgroundJobRequeue, BackgroundJobScopeCount, BackgroundJobTypeDefinitionReader } from '@poolmaster/shared/db';
 import {
   BACKGROUND_JOB_INITIAL_STATUS,
   BackgroundJobStatus,
@@ -46,6 +46,8 @@ export class PrismaBackgroundJobRepository implements BackgroundJobRepository {
     private readonly claims: DueRowClaims,
     /** The stored error is cut to `errorMaxChars`: a stack or a provider body can be long. */
     private readonly limits: { readonly errorMaxChars: number },
+    /** Which job types are provider syncs (#4422). */
+    private readonly typeDefinitions: Pick<BackgroundJobTypeDefinitionReader, 'allDefinitions'>,
   ) {}
 
   async enqueueAll(requests: readonly BackgroundJobRequest[]): Promise<number> {
@@ -57,7 +59,7 @@ export class PrismaBackgroundJobRepository implements BackgroundJobRepository {
 
   async hasDueProviderSync(now: Date): Promise<boolean> {
     const due = await this.prisma.backgroundJob.findFirst({
-      where: { status: BackgroundJobStatus.QUEUED, runAt: { lte: now }, type: { in: providerSyncJobTypes() } },
+      where: { status: BackgroundJobStatus.QUEUED, runAt: { lte: now }, type: { in: providerSyncJobTypes(this.typeDefinitions.allDefinitions()) } },
       select: { id: true },
     });
     return due !== null;

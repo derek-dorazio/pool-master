@@ -11,6 +11,7 @@ import {
   SectionBody,
   SectionCard,
   SectionRow,
+  LeagueIcon,
   rowValueOf,
   SectionRows,
   SectionStack,
@@ -23,14 +24,12 @@ import { ExtendLeagueGift } from '@/features/plans/extend-league-gift';
 import { useAuth } from '@/features/auth/auth-context';
 import {
   EVENT_EMAIL_DELIVERY_COPY,
-  EVENT_EMAIL_FEATURES,
   describeFavoriteSportLeagues,
   describeFavoriteSportsSection,
   hasEventEmails,
   hasWeeklyDigest,
 } from './event-emails-view';
 import { LeagueDangerZone } from './league-danger-zone';
-import { LeagueIcon } from './league-icon';
 import { formatPlanLimit } from '@/features/plans/plan-labels';
 import {
   buildLeagueAdminChampionshipsEditPath,
@@ -230,7 +229,7 @@ export function LeagueSettingsPage() {
 
       {hasEventEmails(league) ? null : (
         <LockedSection plansTo={buildLeagueAdminPlanPath(league.leagueCode)} testId="league-settings-event-email-plans" title={displayString('page.leagues.editEventEventEmails')}>
-          <IncludedWithPlan features={EVENT_EMAIL_FEATURES} />
+          <IncludedWithPlan features={league.planEntitlements.favoriteSportEmailFeatures} />
         </LockedSection>
       )}
 

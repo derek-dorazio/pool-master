@@ -17,6 +17,7 @@ import { inMemoryBackgroundJobs, jobHandlers, TEST_JOB_START, type InMemoryBackg
 import { passThroughUnitOfWork } from '../../support/unit-of-work';
 import { EventSyncOf } from '../../../packages/core-api/src/modules/ingestion/event-sync-job-requests';
 import { enqueueOne } from '../../support/enqueue-one';
+import { backgroundJobTypeDefinitions } from '../../support/background-job-type-definitions';
 import { TEST_JOB_RUNNER_TUNING } from '../../support/system-config';
 
 const START = new Date('2026-11-07T12:00:00.000Z').getTime();
@@ -53,7 +54,7 @@ function setup(options: {
   const handler = jest.fn(options.handler ?? (() => Promise.resolve({ changedCount: 0 })));
   const handlers: BackgroundJobHandlers = jobHandlers({ SYNC_EVENT_FIELD: handler });
   const failRunsOfJob = jest.fn(options.failRunsOfJob ?? (() => Promise.resolve(1)));
-  const runner = new BackgroundJobRunner({ tuning: { ...TEST_JOB_RUNNER_TUNING, ...(options.concurrency !== undefined && { concurrency: options.concurrency }) }, starts: testJobStarts,
+  const runner = new BackgroundJobRunner({ backgroundJobTypeDefinitions, tuning: { ...TEST_JOB_RUNNER_TUNING, ...(options.concurrency !== undefined && { concurrency: options.concurrency }) }, starts: testJobStarts,
     unitOfWork: passThroughUnitOfWork,
     jobs,
     handlers,
@@ -95,7 +96,7 @@ describe('background job runner (#1440)', () => {
       steps.push(`fetch ${payload.sportEventId} try ${String(context.attempt)}`);
       return Promise.resolve(() => { steps.push('write'); return Promise.resolve({ changedCount: 3 }); });
     });
-    const runner = new BackgroundJobRunner({ tuning: TEST_JOB_RUNNER_TUNING, starts: testJobStarts, unitOfWork: passThroughUnitOfWork, jobs, handlers: jobHandlers({ SYNC_EVENT_FIELD: { fetch } }), abandonedRuns: { failRunsOfJob: () => Promise.resolve(0) }, now: time.now, sleep: () => Promise.resolve() });
+    const runner = new BackgroundJobRunner({ backgroundJobTypeDefinitions, tuning: TEST_JOB_RUNNER_TUNING, starts: testJobStarts, unitOfWork: passThroughUnitOfWork, jobs, handlers: jobHandlers({ SYNC_EVENT_FIELD: { fetch } }), abandonedRuns: { failRunsOfJob: () => Promise.resolve(0) }, now: time.now, sleep: () => Promise.resolve() });
     await enqueueOne(new BackgroundJobQueue({ now: () => new Date(), jobs, currentStart: () => TEST_JOB_START }), BackgroundJobType.SYNC_EVENT_FIELD, syncPayload());
 
     await runner.drain();
@@ -107,7 +108,7 @@ describe('background job runner (#1440)', () => {
   it('queues a fetch-then-write job again when its fetch throws, without running a write', async () => {
     const time = clock();
     const jobs = inMemoryBackgroundJobs(time.now);
-    const runner = new BackgroundJobRunner({ tuning: TEST_JOB_RUNNER_TUNING, starts: testJobStarts, unitOfWork: passThroughUnitOfWork, jobs, handlers: jobHandlers({ SYNC_EVENT_FIELD: { fetch: () => Promise.reject(new Error('the provider is down')) } }), abandonedRuns: { failRunsOfJob: () => Promise.resolve(0) }, now: time.now, sleep: () => Promise.resolve() });
+    const runner = new BackgroundJobRunner({ backgroundJobTypeDefinitions, tuning: TEST_JOB_RUNNER_TUNING, starts: testJobStarts, unitOfWork: passThroughUnitOfWork, jobs, handlers: jobHandlers({ SYNC_EVENT_FIELD: { fetch: () => Promise.reject(new Error('the provider is down')) } }), abandonedRuns: { failRunsOfJob: () => Promise.resolve(0) }, now: time.now, sleep: () => Promise.resolve() });
     await enqueueOne(new BackgroundJobQueue({ now: () => new Date(), jobs, currentStart: () => TEST_JOB_START }), BackgroundJobType.SYNC_EVENT_FIELD, syncPayload());
 
     await runner.drain();
@@ -127,7 +128,7 @@ describe('background job runner (#1440)', () => {
       ],
       close: () => { steps.push('close'); return Promise.resolve({ changedCount: 0 }); },
     });
-    const runner = new BackgroundJobRunner({ tuning: TEST_JOB_RUNNER_TUNING, starts: testJobStarts, unitOfWork: passThroughUnitOfWork, jobs, handlers: jobHandlers({ SYNC_EVENT_FIELD: { parts } }), abandonedRuns: { failRunsOfJob: () => Promise.resolve(0) }, now: time.now, logger });
+    const runner = new BackgroundJobRunner({ backgroundJobTypeDefinitions, tuning: TEST_JOB_RUNNER_TUNING, starts: testJobStarts, unitOfWork: passThroughUnitOfWork, jobs, handlers: jobHandlers({ SYNC_EVENT_FIELD: { parts } }), abandonedRuns: { failRunsOfJob: () => Promise.resolve(0) }, now: time.now, logger });
     await enqueueOne(new BackgroundJobQueue({ now: () => new Date(), jobs, currentStart: () => TEST_JOB_START }), BackgroundJobType.SYNC_EVENT_FIELD, syncPayload());
 
     await runner.drain();

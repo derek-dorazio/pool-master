@@ -3,12 +3,9 @@ import { EventEmailDelivery, PlanFeature, type Sport } from '@poolmaster/contrac
 import type { LeagueDto, SportLeagueDto } from '@/lib/api';
 import { hasPlanFeature } from '@/features/plans/plan-features';
 
-/** The emails the league's choice of sport leagues decides (#851): "Coming up soon" and "Ready for contests". */
-export const EVENT_EMAIL_FEATURES = [PlanFeature.EMAIL_EVENT_COMING_UP, PlanFeature.EMAIL_EVENT_READY_FOR_CONTESTS] as const;
-
 /** Whether the league's plan sends either upcoming-event email, so choosing sport leagues means something. */
 export function hasEventEmails(league: Pick<LeagueDto, 'planEntitlements'>): boolean {
-  return EVENT_EMAIL_FEATURES.some((feature) => hasPlanFeature(league, feature));
+  return league.planEntitlements.favoriteSportEmailFeatures.some((feature) => hasPlanFeature(league, feature));
 }
 
 /** Whether the plan offers the weekly digest: it replaces "Coming up soon", so it starts on that email's plan. */

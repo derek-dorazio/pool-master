@@ -119,7 +119,7 @@ export interface ProviderSyncFindingRepository {
    */
   findFailedSyncs(): Promise<SportLeagueFailedSync[]>;
   /**
-   * Every OPEN start finding (`START_FINDING_KINDS`, #3065) with what it is about, by id. One read.
+   * Every OPEN start finding (`isStartFinding`, #3065) with what it is about, by id. One read.
    * Called by: `UpcomingStartsReader`.
    * Don't use for: the Findings page's rows (`findPage`), or one league's (`findOpenOfLeagueKinds`).
    */

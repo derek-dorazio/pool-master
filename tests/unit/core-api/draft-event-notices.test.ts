@@ -18,6 +18,7 @@ import { failFirstOutboxWrite } from '../../support/outbox-failures';
 import { InMemoryContestWorld } from '../../support/in-memory-contest-world';
 import { passThroughUnitOfWork } from '../../support/unit-of-work';
 import type { WholeSportEvent } from '../../support/sport-event-reads';
+import { backgroundJobTypeDefinitions } from '../../support/background-job-type-definitions';
 import { TEST_JOB_RUNNER_TUNING } from '../../support/system-config';
 
 const NOW = new Date('2026-04-02T12:00:00.000Z');
@@ -84,7 +85,7 @@ describe('DraftEventNotices', () => {
 
   /** Runs every job queued, each at `now`, as the app's runner would. */
   async function runJobs(service: DraftEventNotices, now: Date): Promise<void> {
-    await new BackgroundJobRunner({ tuning: TEST_JOB_RUNNER_TUNING, starts: testJobStarts, now: () => new Date(),
+    await new BackgroundJobRunner({ backgroundJobTypeDefinitions, tuning: TEST_JOB_RUNNER_TUNING, starts: testJobStarts, now: () => new Date(),
       unitOfWork: passThroughUnitOfWork,
       jobs: jobRows,
       handlers: jobHandlers({ SPORT_EVENT_STILL_DRAFT_EMAILS: sportEventStillDraftEmailsJobHandler(service, () => now) }),

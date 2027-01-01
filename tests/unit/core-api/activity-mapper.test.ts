@@ -2,6 +2,7 @@
  * Unit tests for the Activity mapper: one background job, with the sync runs it ran and the
  * sport league and event it is about, as the Activity read answers it.
  */
+import { backgroundJobTypeDefinitions } from '../../support/background-job-type-definitions';
 import { BackgroundJobKind, BackgroundJobStatus, BackgroundJobType, JobErrorType, JobTrigger, type BackgroundJob } from '@poolmaster/shared/domain';
 import { ActivityJobDtoSchema } from '@poolmaster/shared/dto';
 import { toActivityJobDto } from '../../../packages/core-api/src/mappers/activity.mapper';
@@ -30,7 +31,7 @@ function buildJob(overrides: Partial<BackgroundJob> = {}): BackgroundJob {
 
 /** A job as Activity presents it: about no league or event unless the test says so. */
 function presented(job: BackgroundJob, syncRunIds: string[] = [], scope: Partial<Pick<ActivityJob, 'sportLeague' | 'sportEvent'>> = {}): ActivityJob {
-  return { job, syncRunIds, sportLeague: null, sportEvent: null, canRetry: job.status === BackgroundJobStatus.FAILED, canClose: job.status === BackgroundJobStatus.FAILED, ...scope };
+  return { job, kind: backgroundJobTypeDefinitions.definitionOf(job.type).kind, syncRunIds, sportLeague: null, sportEvent: null, canRetry: job.status === BackgroundJobStatus.FAILED, canClose: job.status === BackgroundJobStatus.FAILED, ...scope };
 }
 
 describe('toActivityJobDto', () => {

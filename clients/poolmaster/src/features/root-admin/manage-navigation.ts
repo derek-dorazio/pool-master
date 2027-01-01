@@ -54,7 +54,6 @@ export function buildManageUserPath(userId: string) {
   return `${CUSTOMER_USERS_PATH}?${new URLSearchParams({ [CUSTOMER_USER_PARAM]: userId }).toString()}`;
 }
 
-export const PLANS_PATH = pathTo('managePlans');
 
 /** The one screen a provider document is loaded on (#3282). */
 export const LOAD_DOCUMENT_PATH = pathTo('manageLoadDocument');
