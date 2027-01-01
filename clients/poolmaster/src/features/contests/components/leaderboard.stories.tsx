@@ -7,7 +7,7 @@ import type { GalleryMeta } from '../../../../.storybook/inventory';
 import { bracketContestFixture, bracketLeaderboardFixture } from '../test/bracket-fixtures';
 import { ContestPageScene } from '../test/contest-page-scene';
 import { pickEmPicks, survivorPicks } from '../test/entry-standing-fixtures';
-import { answeredRead, bothAnswered, compositeLineup, golfLineup, knockoutLineup, raceLineup, rosterContestFixture, rosterLeaderboardFixture } from '../test/leaderboard-fixtures';
+import { answeredRead, bothAnswered, compositeLineup, finalBoard, golfLineup, knockoutLineup, raceLineup, rosterContestFixture, rosterLeaderboardFixture } from '../test/leaderboard-fixtures';
 import { pickEmBoardContestFixture, pickEmLeaderboardFixture, survivorLeaderboardFixture } from '../test/pick-em-fixtures';
 import { EntryRows, Leaderboard, LeaderboardFrame, type LeaderboardRead } from './index';
 
@@ -82,7 +82,7 @@ export const Bracket: Story = {
 };
 
 /** Once the contest is final its winners lead the page, and an (i) beside Final says the standings are frozen. */
-export const Final: Story = { args: { contest: rosterContestFixture({ status: 'COMPLETED' }), picks: golfLineup(), read: lineupRead() } };
+export const Final: Story = { args: { contest: rosterContestFixture({ status: 'COMPLETED' }), picks: golfLineup(), read: lineupRead(finalBoard(rosterLeaderboardFixture())) } };
 
 /** Nobody entered: one line, with nothing to search. */
 export const NoEntries: Story = { args: { contest: rosterContestFixture(), read: lineupRead(rosterLeaderboardFixture({ entries: [] })) } };

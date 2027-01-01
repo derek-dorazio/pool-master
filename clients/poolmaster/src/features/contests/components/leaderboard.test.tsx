@@ -9,7 +9,7 @@ import { ApiError } from '@/lib/errors';
 import { bindApiMocks } from '@/test/msw-api';
 import { bracketContestFixture, bracketLeaderboardFixture, bracketLeagueContextFixture } from '../test/bracket-fixtures';
 import { pickEmPicks, rosterPicks, standingWith, survivorPicks } from '../test/entry-standing-fixtures';
-import { answeredRead, bothAnswered, rosterContestFixture, rosterLeaderboardFixture, rosterRowFixture } from '../test/leaderboard-fixtures';
+import { answeredRead, bothAnswered, finalBoard, rosterContestFixture, rosterLeaderboardFixture, rosterRowFixture } from '../test/leaderboard-fixtures';
 import {
   pickEmBoardContestFixture,
   pickEmLeaderboardFixture,
@@ -181,7 +181,7 @@ describe('Leaderboard of a contest that picks a lineup', () => {
   });
 
   it('opens a final board on its winners, and says each pick\'s score can differ from the frozen standings, never a "team" score', async () => {
-    renderBoard({ ...contest, status: 'COMPLETED' }, readOf());
+    renderBoard({ ...contest, status: 'COMPLETED' }, readOf(finalBoard(board)));
 
     expect(screen.getByTestId('contest-winners-winner-names')).toHaveTextContent('Birdie Hunters');
     fireEvent.click(screen.getByTestId('contest-leaderboard-settled-note'));
@@ -262,7 +262,7 @@ describe('Leaderboard of a pick\'em contest', () => {
   });
 
   it('heads a final board with its winner and their season total', () => {
-    renderBoard({ ...contest, status: 'COMPLETED' }, readOf());
+    renderBoard({ ...contest, status: 'COMPLETED' }, readOf(finalBoard(pickEmLeaderboardFixture())));
 
     expect(screen.getByTestId('contest-winners-winner')).toHaveTextContent('WinnerChalk All The Way3');
   });
@@ -320,7 +320,7 @@ describe('Leaderboard of a survivor contest', () => {
   });
 
   it('heads a final board with its winner and the weeks they survived', () => {
-    renderBoard({ ...contest, status: 'COMPLETED' }, readOf());
+    renderBoard({ ...contest, status: 'COMPLETED' }, readOf(finalBoard(survivorLeaderboardFixture())));
 
     expect(screen.getByTestId('contest-winners')).toHaveTextContent('Morgan’s PicksWeeks survived: 1');
   });

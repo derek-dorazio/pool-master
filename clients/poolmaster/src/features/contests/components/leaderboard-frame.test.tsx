@@ -5,7 +5,7 @@ import { ContestFormat, ContestStatus } from '@poolmaster/contract';
 import { describe, expect, it, vi } from 'vitest';
 import type { ContestEntryStandingSummaryDto } from '@/lib/api';
 import { buildContest } from '../test/contest-admin-fixtures';
-import { rosterRowFixture } from '../test/leaderboard-fixtures';
+import { finalBoard, rosterRowFixture } from '../test/leaderboard-fixtures';
 import { LeaderboardFrame, type FinalStandings } from './leaderboard-frame';
 
 vi.mock('@/features/auth/auth-context', () => ({
@@ -33,7 +33,7 @@ function standing(name: string, position: number | null, totalText: string | nul
 }
 
 const standingsOf = (entries: ContestEntryStandingSummaryDto[]): FinalStandings => ({
-  entries,
+  entries: finalBoard({ entries }).entries,
   isMine: (entry) => entry.squad.id === 'mine',
   scoreOf: (totalText) => `${totalText} pts`,
 });
@@ -135,6 +135,16 @@ describe('LeaderboardFrame', () => {
   it('shows no winners banner while the contest is live, or for a board that names no standings', () => {
     renderFrame({ standings: standingsOf([standing('Big Hitters', 1, '11')]) });
     expect(screen.queryByTestId('contest-winners')).not.toBeInTheDocument();
+  });
+
+  it('names no winner the API gives no podium place, whatever place the entry holds', () => {
+    const { entries } = standingsOf([standing('Big Hitters', 1, '11')]);
+    renderFrame({
+      contest: { ...contest, status: ContestStatus.COMPLETED },
+      standings: { ...standingsOf([]), entries: entries.map((entry) => ({ ...entry, podiumPlace: null })) },
+    });
+
+    expect(screen.queryByText('Big Hitters')).not.toBeInTheDocument();
   });
 
   it('leaves the settled note out when the board says null', () => {

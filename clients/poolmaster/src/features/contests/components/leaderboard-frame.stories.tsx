@@ -3,14 +3,14 @@ import type { StoryObj } from '@storybook/react-vite';
 import { Chip, Page, Text, Tile, WinnersBanner } from '@/features/shared/ui';
 import type { GalleryMeta } from '../../../../.storybook/inventory';
 import { ContestPageScene } from '../test/contest-page-scene';
-import { rosterContestFixture, rosterLeaderboardFixture } from '../test/leaderboard-fixtures';
+import { finalBoard, rosterContestFixture, rosterLeaderboardFixture } from '../test/leaderboard-fixtures';
 import { Leaderboard, LeaderboardFrame } from './index';
 
 function FrameStory(props: ComponentProps<typeof LeaderboardFrame>) {
   return <ContestPageScene contest={props.contest}><LeaderboardFrame {...props} /></ContestPageScene>;
 }
 
-const { entries } = rosterLeaderboardFixture();
+const { entries } = finalBoard(rosterLeaderboardFixture());
 
 const meta = {
   title: 'Contests/LeaderboardFrame',
