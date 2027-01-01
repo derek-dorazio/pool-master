@@ -22,7 +22,7 @@ import {
   TabbedCard,
   Text,
 } from '@/features/shared/ui';
-import { ApiError, extractErrorMessage } from '@/lib/errors';
+import { ApiError, extractErrorMessage, isRefusal } from '@/lib/errors';
 import { getLogger } from '@/lib/logger';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { SquaresBoard, SquaresScoreTable, SquaresWinners } from './components';
@@ -92,7 +92,8 @@ export function SquaresBoardView({
   if (boardQuery.isLoading) {
     return <LoadingState body={displayString('page.contests.squaresLoading')} />;
   }
-  if (boardQuery.isError || !boardQuery.data) {
+  // A later read that goes wrong keeps the board already here; one the API refuses takes it away.
+  if (!boardQuery.data || isRefusal(boardQuery.error)) {
     return (
       <ErrorState
         body={displayString('page.contests.squaresLoadFailed')}

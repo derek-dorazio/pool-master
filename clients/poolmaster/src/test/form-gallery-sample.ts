@@ -1,5 +1,5 @@
 import { apiWrite } from '@/lib/api-writes';
-import { ApiError } from '@/lib/errors';
+import { refusedByTheApi } from '@/test/refused-by-the-api';
 
 /** For the form's gallery stories. The gallery has no API, so these writes answer by a timer. */
 export type GalleryTeamAnswer = { team: { id: string } };
@@ -8,7 +8,7 @@ type Request = { path: { id: string }; body: unknown };
 const log = { feature: 'gallery', action: 'gallery.save' };
 const after = (milliseconds: number, lands: boolean) => () => ({
   mutationFn: () => new Promise<GalleryTeamAnswer>((resolve, reject) => {
-    setTimeout(() => (lands ? resolve({ team: { id: 'team-1' } }) : reject(new ApiError({}, 409))), milliseconds);
+    setTimeout(() => (lands ? resolve({ team: { id: 'team-1' } }) : reject(refusedByTheApi())), milliseconds);
   }),
 });
 

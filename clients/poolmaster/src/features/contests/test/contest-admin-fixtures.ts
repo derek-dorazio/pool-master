@@ -20,6 +20,7 @@ import type {
   SelectionStateResponse,
   SportEventDto,
 } from '@/lib/api';
+import type { CheckTimes } from '@/lib/timed-read';
 
 /** The set each contest type picks from, as the API's opening rows say it (#2054). */
 export const FIXTURE_TIER_SET_KIND: Record<ContestType, TierSetKind | null> = {
@@ -34,7 +35,7 @@ export const FIXTURE_TIER_SET_KIND: Record<ContestType, TierSetKind | null> = {
 };
 
 /** The board each contest type's contest names, as the contest answer says it (#4377). */
-const FIXTURE_BOARD: Record<ContestType, ContestBoard> = {
+export const FIXTURE_BOARD: Record<ContestType, ContestBoard> = {
   [ContestType.TIERED]: ContestBoard.ROSTER,
   [ContestType.BUDGET_PICK]: ContestBoard.ROSTER,
   [ContestType.RANDOM_DRAW]: ContestBoard.ROSTER,
@@ -43,6 +44,18 @@ const FIXTURE_BOARD: Record<ContestType, ContestBoard> = {
   [ContestType.SURVIVOR]: ContestBoard.SURVIVOR,
   [ContestType.SQUARES]: ContestBoard.SQUARES,
   [ContestType.CLUTCH_CARD]: ContestBoard.ROSTER,
+};
+
+/** How each contest type's entries are made, as the contest answer says it (#4377). */
+export const FIXTURE_ENTRY_METHOD: Record<ContestType, ContestEntryMethod> = {
+  [ContestType.TIERED]: ContestEntryMethod.LINEUP,
+  [ContestType.BUDGET_PICK]: ContestEntryMethod.LINEUP,
+  [ContestType.RANDOM_DRAW]: ContestEntryMethod.LINEUP,
+  [ContestType.PICK_EM]: ContestEntryMethod.GAME_PICKS,
+  [ContestType.BRACKET]: ContestEntryMethod.BRACKET,
+  [ContestType.SURVIVOR]: ContestEntryMethod.GAME_PICKS,
+  [ContestType.SQUARES]: ContestEntryMethod.BOXES,
+  [ContestType.CLUTCH_CARD]: ContestEntryMethod.LINEUP,
 };
 
 /** Far enough ahead that "has not started" holds whatever day the suite runs. */
@@ -224,8 +237,7 @@ export function buildContest(overrides: Partial<ContestDetailDto> = {}): Contest
     historyYear: status === 'COMPLETED' ? championshipYear : null,
     membersPick: true,
     board: FIXTURE_BOARD[overrides.contestType ?? ContestType.TIERED],
-    // A tiered contest's, as its contest type below.
-    entryMethod: ContestEntryMethod.LINEUP,
+    entryMethod: FIXTURE_ENTRY_METHOD[overrides.contestType ?? ContestType.TIERED],
     picksPlayers: false,
     startsAt: 'startsAt' in overrides ? overrides.startsAt ?? null : sportEvents.at(0)?.startDate ?? null,
     locksAt: 'locksAt' in overrides ? overrides.locksAt ?? null : fiveMinutesBefore(sportEvents.at(0)?.startDate ?? null),
@@ -307,6 +319,7 @@ export function buildManagedContest(
     byeCountsAsWin: true,
     salaryCap: null,
     openBlockedBy: null,
+    previewRefusal: null,
     squadsYetToEnter: [],
     nobodyHasEntered: false,
     // The API's answer for the fixture's status: a contest's rules change only in Set up.
@@ -370,7 +383,7 @@ export function buildSelectionState(overrides: Partial<SelectionStateResponse> =
 }
 
 type MockRead = ((options: Record<string, unknown>) => unknown) | undefined;
-type ServedEvent = Pick<SportEventDto, 'id' | 'name' | 'weekName' | 'sport' | 'sportLeagueId' | 'slotDefinitionIds' | 'contestOpenings' | 'startDate'> & Partial<Pick<SportEventDto, 'championshipYear' | 'readinessStatus'>> & { endDate?: string | null };
+type ServedEvent = Pick<SportEventDto, 'id' | 'name' | 'weekName' | 'sport' | 'sportLeagueId' | 'slotDefinitionIds' | 'contestOpenings' | 'startDate'> & Partial<Pick<SportEventDto, 'championshipYear' | 'pricing' | 'readinessStatus'>> & { endDate?: string | null };
 type ServedTemplate = Pick<ContestConfigTemplateDto, 'id' | 'contestType' | 'sportLeagueId'>;
 
 /**
@@ -397,9 +410,9 @@ export function offeringFixture(
     opening,
     // A not-yet offering waits for its event's release unless a test says otherwise.
     openingReason: opening === ContestOpening.OPEN ? null : ContestOpeningReason.EVENT_NOT_RELEASED,
-    // Its contest type's one offering, needing no game, with a preview and no tiers stated, unless a test says otherwise.
+    // Its contest type's one offering, needing a game where it is a squares contest's, with a preview and no tiers stated, unless a test says otherwise.
     isDefault: opening === ContestOpening.OPEN,
-    needsGame: false,
+    needsGame: template.contestType === ContestType.SQUARES,
     previewRefusal: null,
     tierSet: null,
     // Nobody counted unless a test says so.
@@ -427,7 +440,7 @@ export async function offeringsServedFrom(
     /** The offerings read's options, `{ query: { sportEventId } }`: the one event served. */
     asked: unknown;
   },
-): Promise<{ data: { offerings: ContestOfferingDto[]; event: ContestOfferingEventDto } }> {
+): Promise<{ data: { offerings: ContestOfferingDto[]; event: ContestOfferingEventDto } & CheckTimes }> {
   const sportEventId = (asked as { query: { sportEventId: string } }).query.sportEventId;
   const event = await servedEvent({ eventSource, sports, sportEventId });
   const offerings: ContestOfferingDto[] = [];
@@ -438,11 +451,17 @@ export async function offeringsServedFrom(
     for (const template of (read?.data?.templates ?? []).filter((each) => (event.sportLeagueId as string | undefined) === undefined || each.sportLeagueId === event.sportLeagueId)) {
       const opening = event.contestOpenings.find((row) => row.contestType === template.contestType);
       if (opening === undefined || opening.opening === ContestOpening.CLOSED) continue;
-      offerings.push(offeringFixture(event, template, opening.opening));
+      // As the API answers it (#4378): a budget contest waits for its event's prices.
+      offerings.push(opening.opening === ContestOpening.OPEN && template.contestType === ContestType.BUDGET_PICK && event.pricing === null
+        ? { ...offeringFixture(event, template, ContestOpening.NOT_YET), openingReason: ContestOpeningReason.FIELD_NOT_PRICED }
+        : offeringFixture(event, template, opening.opening));
     }
   }
-  return { data: { offerings, event: offeringEventFixture(sportEventId, event) } };
+  return { data: { ...OFFERINGS_ANSWERED, offerings, event: offeringEventFixture(sportEventId, event) } };
 }
+
+/** When an offerings answer was made, before any event the fixtures serve, with nothing ahead to ask again for. */
+export const OFFERINGS_ANSWERED: CheckTimes = { answeredAt: '2026-04-01T12:00:00.000Z', checkAgainAt: null };
 
 /**
  * The event as the offerings read names it (#3960): the served event's name, sport, start and year,

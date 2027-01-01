@@ -92,6 +92,7 @@ export const pickEmRules: ContestRulesModule<typeof ContestType.PICK_EM> = {
   }),
   preview: (configuration, pickBasis) => ({
     kind: 'games',
+    screen: 'eachGame',
     rules: { contestType: ContestType.PICK_EM, mode: configuration.mode, rankedTopN: configuration.rankedTopN },
     pickBasis,
   }),

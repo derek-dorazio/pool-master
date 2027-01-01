@@ -1,8 +1,10 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { useSharedSaveOnPress, type ApiSaveOnPress, type WriteRequest } from "@/lib/api-writes";
 import { BusySpinner } from "./button";
 import { cn } from "./class-names";
+import type { StatedRefusal } from "./refusal";
 import { SavedLine } from "./saved-line";
+import { Text } from "./text";
 import { useRefusalMessage } from "./use-refusal-message";
 
 /**
@@ -23,7 +25,7 @@ type SwitchLook = {
   testId?: string;
 };
 
-export type SwitchProps<TAnswer, TRequest> = SwitchLook & { action: SwitchAction<TAnswer, TRequest> };
+export type SwitchProps<TAnswer, TRequest> = SwitchLook & { action: SwitchAction<TAnswer, TRequest>; /** Why the API says it cannot be flipped now: said under the switch, which is off and stays in the tab order. */ refusal?: StatedRefusal | null };
 
 /**
  * The switch (a toggle): one setting that is on or off and takes effect the moment it is flipped.
@@ -34,6 +36,7 @@ export type SwitchProps<TAnswer, TRequest> = SwitchLook & { action: SwitchAction
  * - Saved, it says a quiet "Saved" beside itself, until the next flip in its group.
  * - Refused, it goes back and says its name and why in the app-level message, which stays until dismissed.
  * - Every switch given the same write is held while one of them saves.
+ * - `refusal`: the API says it cannot be flipped now, and the switch says why under itself.
  *
  * Use it for: one on or off setting that applies at once, with no Save (an email notification).
  * It sits at the end of its `SectionRow` with `layout="setting"`.
@@ -48,9 +51,10 @@ export type SwitchProps<TAnswer, TRequest> = SwitchLook & { action: SwitchAction
  * - Don't: call `useWrite` beside it, hold the flipped value on the page, or draw its "Saved" or
  *   its refusal.
  */
-export function Switch<TAnswer, TRequest extends WriteRequest>({ action, checked, label, testId }: SwitchProps<TAnswer, TRequest>) {
+export function Switch<TAnswer, TRequest extends WriteRequest>({ action, checked, label, refusal, testId }: SwitchProps<TAnswer, TRequest>) {
   const write = useSharedSaveOnPress(action.write);
   const refusalMessage = useRefusalMessage();
+  const reasonId = useId();
   // Where this switch's last flip was going; shown only while it saves.
   const [flippedTo, setFlippedTo] = useState<boolean | null>(null);
 
@@ -66,28 +70,37 @@ export function Switch<TAnswer, TRequest extends WriteRequest>({ action, checked
     refusalMessage.show(outcome.refusal, label);
   };
 
-  return (
+  const row = (
     <span className="inline-flex items-center gap-2">
       {!write.isLatest ? null : <SavedLine savedInPlace={write.savedInPlace} testId={testId ? `${testId}-saved` : undefined} />}
       <SwitchTrack
         checked={write.isPending && flippedTo !== null ? flippedTo : checked}
         isBusy={write.isPending}
-        isHeld={write.isHeld}
+        describedBy={refusal ? reasonId : undefined}
+        isHeld={write.isHeld || Boolean(refusal)}
         label={label}
         onPress={() => void flip()}
         testId={testId}
       />
     </span>
   );
+  if (!refusal) return row;
+  return (
+    <span className="inline-flex max-w-56 flex-col items-end gap-1 text-right sm:max-w-80">
+      {row}
+      <Text as="span" id={reasonId} tone="muted" variant="caption">{refusal.words}</Text>
+    </span>
+  );
 }
 
 /** The track and its knob. Busy or held, it ignores a press by `aria-disabled`, never the native `disabled`, so the keyboard keeps its place on it. */
-export function SwitchTrack({ checked, isBusy = false, isHeld = false, label, onPress, testId }: SwitchLook & { isBusy?: boolean; isHeld?: boolean; onPress: () => void }) {
+export function SwitchTrack({ checked, describedBy, isBusy = false, isHeld = false, label, onPress, testId }: SwitchLook & { describedBy?: string; isBusy?: boolean; isHeld?: boolean; onPress: () => void }) {
   const isWaiting = isBusy || isHeld;
   return (
     <button
       aria-busy={isBusy || undefined}
       aria-checked={checked}
+      aria-describedby={describedBy}
       aria-disabled={isWaiting || undefined}
       aria-label={label}
       className={cn(

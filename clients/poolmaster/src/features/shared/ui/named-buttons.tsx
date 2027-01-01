@@ -3,6 +3,7 @@ import type { LinkProps } from "react-router";
 import type { ApiWriteThatAsks, WriteRequest } from "@/lib/api-writes";
 import { Button, type ButtonAction } from "./action-button";
 import { LinkButton, type ButtonPlacement } from "./button";
+import type { StatedRefusal } from "./refusal";
 
 /**
  * The named buttons a page places itself and that open or go somewhere (#4236, #4301): Edit,
@@ -28,8 +29,8 @@ export type NamedButtonProps = Opens & {
   label?: string;
   /** The name a screen reader says, where several of the same button sit in one list ("Edit picks for Big Dawgs 2"). */
   "aria-label"?: string;
-  /** Why it cannot be pressed now, shown in a line under it (`Button`). It then goes nowhere, link or not. */
-  unavailable?: string;
+  /** Why the API says it cannot be pressed now, shown in a line under it (`Button`). It then goes nowhere, link or not. */
+  refusal?: StatedRefusal | null;
   /** `sm` in a section's or a row's corner; the default size elsewhere. */
   size?: "sm" | "md";
   placement?: ButtonPlacement;
@@ -38,10 +39,10 @@ export type NamedButtonProps = Opens & {
 
 type Named = NamedButtonProps & { variant: "primary" | "secondary"; word: string };
 
-/** One drawing for all three, so a link and a press cannot drift apart in look or in what `unavailable` does. */
-function NamedButton({ label, onClick, state, to, unavailable, word, ...look }: Named) {
+/** One drawing for all three, so a link and a press cannot drift apart in look or in what a `refusal` does. */
+function NamedButton({ label, onClick, refusal, state, to, word, ...look }: Named) {
   const words = label ?? word;
-  if (unavailable !== undefined) return <Button {...look} unavailable={unavailable}>{words}</Button>;
+  if (refusal) return <Button {...look} refusal={refusal}>{words}</Button>;
   if (to !== undefined) return <LinkButton {...look} state={state} to={to}>{words}</LinkButton>;
   return <Button {...look} onClick={onClick}>{words}</Button>;
 }
@@ -92,7 +93,7 @@ export function CreateButton(props: NamedButtonProps) {
   return <NamedButton {...props} variant="primary" word={displayString('page.shared.buttonCreate')} />;
 }
 
-export type DeleteButtonProps<TAnswer, TRequest, TShown> = Pick<NamedButtonProps, "aria-label" | "data-testid" | "label" | "placement" | "size" | "unavailable"> & {
+export type DeleteButtonProps<TAnswer, TRequest, TShown> = Pick<NamedButtonProps, "aria-label" | "data-testid" | "label" | "placement" | "refusal" | "size"> & {
   /** The delete, as `Button` takes a write, and only one whose definition asks first: the type refuses any other. */
   action: ButtonAction<TAnswer, TRequest, TShown> & { write: ApiWriteThatAsks<TAnswer, TRequest, TShown> };
 };
@@ -110,9 +111,9 @@ export type DeleteButtonProps<TAnswer, TRequest, TShown> = Pick<NamedButtonProps
  * something that can be started again (a `danger` `Button` with an asking write, until a page
  * needs `RemoveButton`); the remove icon of a row in a form, which is not saved until the form is.
  */
-export function DeleteButton<TAnswer, TRequest extends WriteRequest, TShown = undefined>({ action, label, unavailable, ...look }: DeleteButtonProps<TAnswer, TRequest, TShown>) {
+export function DeleteButton<TAnswer, TRequest extends WriteRequest, TShown = undefined>({ action, label, refusal, ...look }: DeleteButtonProps<TAnswer, TRequest, TShown>) {
   const words = label ?? displayString('page.shared.buttonDelete');
-  if (unavailable !== undefined) return <Button {...look} unavailable={unavailable} variant="danger">{words}</Button>;
+  if (refusal) return <Button {...look} refusal={refusal} variant="danger">{words}</Button>;
   // `DeleteButtonProps` has held the action to an asking write; `Button` takes the same action.
   const asking: ButtonAction<TAnswer, TRequest, TShown> = action;
   return <Button {...look} action={asking} variant="danger">{words}</Button>;

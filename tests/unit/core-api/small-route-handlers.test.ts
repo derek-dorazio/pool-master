@@ -6,7 +6,7 @@
 import { TEST_TUNING } from '../../support/system-config';
 import { legacyMatch } from '../../support/match-sides';
 import { expect } from '@jest/globals';
-import { ContestEntryStatus, PicksSubmitRefusal, ContestStatus, ContestType, PeriodUnit, SelectionStatus, Sport } from '@poolmaster/shared/domain';
+import { ContestEntryStatus, LeagueDeleteRefusal, PicksSubmitRefusal, ContestStatus, ContestType, PeriodUnit, SelectionStatus, Sport } from '@poolmaster/shared/domain';
 import { ReadCache, type KeptRead } from '../../../packages/core-api/src/core/read-cache';
 import { ChampionshipCalendarService } from '../../../packages/core-api/src/modules/championship/calendar-service';
 import { createChampionshipHandlers } from '../../../packages/core-api/src/modules/championship/handler';
@@ -131,7 +131,7 @@ describe('championship handlers', () => {
 
 describe('league event email settings handler', () => {
   const league = buildLeague({ id: 'league-1' });
-  const handlersWith = (update: LeagueEventEmailSettingsService['update'], settingsOf: LeagueSettingsService['settingsOf'] = () => Promise.resolve({ commissioners: [], favoriteSportLeagueIds: [] })) => createLeagueEventEmailSettingsHandlers(
+  const handlersWith = (update: LeagueEventEmailSettingsService['update'], settingsOf: LeagueSettingsService['settingsOf'] = () => Promise.resolve({ commissioners: [], favoriteSportLeagueIds: [], deleteRefusal: null })) => createLeagueEventEmailSettingsHandlers(
     stubInstance(LeagueSettingsService, { settingsOf }),
     stubInstance(LeagueEventEmailSettingsService, { update }),
     platinumEntitlements(),
@@ -161,19 +161,21 @@ describe('league event email settings handler', () => {
     await expect(callHandler(handlerWith(() => Promise.reject(boom)), request())).rejects.toBe(boom);
   });
 
-  it('answers the settings read with each commissioner\'s id and name only, and the favorites, in the order the service gives', async () => {
+  it('answers the settings read with each commissioner\'s id and name only, the favorites in the order the service gives, and why it cannot be deleted', async () => {
     const settingsOf = jest.fn((_leagueId: string) => Promise.resolve({
       commissioners: [
         { id: 'user-2', firstName: 'Avery', lastName: 'First', username: 'avery', email: 'avery@example.test' },
         { id: 'user-1', firstName: '', lastName: '', username: 'casey', email: 'casey@example.test' },
       ],
       favoriteSportLeagueIds: ['sl-nfl', 'sl-pga'],
+      deleteRefusal: LeagueDeleteRefusal.LEAGUE_ACTIVE,
     }));
     const read = handlersWith(() => Promise.resolve(saved), settingsOf).getLeagueSettings;
 
     expect((await callHandler(read, stubRequest({ params: { id: 'league-1' } }))).body).toEqual({
       commissioners: [{ id: 'user-2', name: 'Avery First' }, { id: 'user-1', name: 'casey' }],
       favoriteSportLeagueIds: ['sl-nfl', 'sl-pga'],
+      deleteRefusal: 'LEAGUE_ACTIVE',
     });
     expect(settingsOf).toHaveBeenCalledWith('league-1');
   });

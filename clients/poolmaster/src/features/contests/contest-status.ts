@@ -1,22 +1,11 @@
 import type { QueryClient, QueryKey } from '@tanstack/react-query';
-import { ContestStatus } from '@poolmaster/contract';
-
-/**
- * How often a page re-reads a live contest's standings. The contest itself is not read on it: the
- * API says when to check that (`useLiveContestQuery`, #4095). The backend's own live-scores sync
- * runs every 30-60s, so polling faster would only re-read the same data.
- */
-export const CONTEST_POLL_INTERVAL_MS = 30_000;
-
-export function shouldPollContestEntries(status: ContestStatus | null | undefined) {
-  return status === ContestStatus.ACTIVE;
-}
+import type { ContestStatus } from '@poolmaster/contract';
 
 /**
  * Call from a contest read with the status it had and the one it just read (#362). When they
  * differ, the reads that depend on it are read again once, straight away: the
- * leaderboard or entries poll keyed on the status would otherwise wait a further interval to
- * start at go-live, and at settlement would stop without ever reading the final standings.
+ * leaderboard or picks would otherwise wait for their own next check to start at go-live, and at
+ * settlement might not read the final standings.
  */
 export function refreshOnContestStatusChange(
   queryClient: QueryClient,

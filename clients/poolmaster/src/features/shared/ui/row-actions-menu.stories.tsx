@@ -5,6 +5,7 @@ import { actionOf } from "./action-of";
 import { RowActionsMenu } from "./row-actions-menu";
 import { Button } from "./action-button";
 import { DropdownMenu } from "./dropdown-menu";
+import { refusalOf } from "./refusal";
 import { ReadOnlyDetailModal } from "./modal-templates";
 import type { GalleryMeta } from "../../../../.storybook/inventory";
 
@@ -73,7 +74,7 @@ export const Default: Story = {};
 export const RowsThatSave: Story = {
   args: {
     actions: [
-      actionOf.opens({ label: "Copy link", opens: () => undefined, unavailable: "This invite has expired, so its link no longer works." }),
+      actionOf.opens({ label: "Copy link", opens: () => undefined, refusal: refusalOf("LeagueChangeRefusal", "LEAGUE_INACTIVE") }),
       actionOf.runs({ action: { write: resends, request }, label: "Resend", testId: "gallery-row-resend" }),
       actionOf.remove({ action: { write: cancelsInvite, request }, label: "Cancel invite", testId: "gallery-row-cancel" }),
     ],

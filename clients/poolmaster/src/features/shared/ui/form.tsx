@@ -15,6 +15,7 @@ import { IconPalette, type IconPaletteOption } from "./icon-palette";
 import { ExpandableRow } from "./expandable-row";
 import { ConfirmDialog } from "./modal-templates";
 import { Notice } from "./notice";
+import type { StatedRefusal } from "./refusal";
 import { Text } from "./text";
 import { timeZoneOptions } from "./time-zone-options";
 import { TimeZoneSelect } from "./time-zone-select";
@@ -98,7 +99,7 @@ type FieldWords = {
   /**
    * The API read says this value cannot change, and this is why, in a display string's words. The
    * field then shows its value as fixed text behind a lock with the reason under it. One field; a
-   * whole form that cannot be saved is the frame's `unavailable`.
+   * whole form that cannot be saved is the frame's `refusal`.
    */
   locked?: string;
   /** Set by the builder from `shownWhen`: not drawn, not checked and not sent. */
@@ -201,7 +202,7 @@ export type FormFieldEntry = TextField | LongTextField | IconField | PasswordFie
  *   form; a setting that applies the moment it is flipped is a `Switch`, not this.
  * - `choice`: one of a few, all on show, where `select` hides them: a row of segments, or with
  *   `look: "cards"` a card each, for options that need a line of description or a picture. An
- *   option the API read says cannot be chosen carries `unavailable`, the reason, and stays visible.
+ *   option the API read says cannot be chosen carries that `refusal` and stays visible.
  * - `checks`: any number of a list, a tick each; the value is the list of ticked values, in the
  *   options' order. An option may carry `locked`, the API's reason its tick cannot change.
  * - `emails`: many email addresses in one box, an item each. Which are valid is the schema's
@@ -225,7 +226,7 @@ export type FormFieldBuilder<Values> = {
   yesNo: (key: YesNoKey<Values>, field: Asked<Values>) => FormFieldEntry;
   longText: (key: TextKey<Values>, field: Asked<Values>) => FormFieldEntry;
   choice: <Key extends StringKey<Values>>(key: Key, field: Asked<Values, Key> & {
-    options: readonly (FormOption<Values[Key] & string> & { description?: string; unavailable?: string })[];
+    options: readonly (FormOption<Values[Key] & string> & { description?: string; refusal?: StatedRefusal | null })[];
     look?: "compact" | "cards";
     /** A picture for each card, on the cards look. */
     drawPicture?: (value: Values[Key] & string) => ReactNode;

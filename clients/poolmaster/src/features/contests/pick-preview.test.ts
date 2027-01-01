@@ -12,8 +12,6 @@ import {
 import { awayAtHomeSides } from './test/game-pick-sides';
 import { weekSlot } from './test/round-slots';
 
-const golfer = { one: 'golfer', many: 'golfers' };
-
 function group(groupId: string, ids: string[], selected: string[], picksFromGroup = 1): SelectionGroup {
   return {
     groupId,
@@ -28,6 +26,7 @@ function group(groupId: string, ids: string[], selected: string[], picksFromGrou
       status: SportEventParticipantStatus.ACTIVE,
       seedNumber: null,
       isAvailable: true,
+      pickRefusal: null,
       isSelected: selected.includes(id),
     })),
   };
@@ -103,17 +102,20 @@ describe('previewRulesFor', () => {
     expect(previewRulesFor({ maxEntriesPerSquad: null, contestType: 'BUDGET_PICK', rosterSize: 6, countedScores: 4 }, null)?.kind).toBe('roster');
     expect(previewRulesFor({ maxEntriesPerSquad: null, contestType: 'PICK_EM', mode: 'CONFIDENCE', rankedTopN: null }, ATS_PICK_EM)).toEqual({
       kind: 'games',
+      screen: 'eachGame',
       rules: { contestType: 'PICK_EM', mode: 'CONFIDENCE', rankedTopN: null },
       pickBasis: 'AGAINST_THE_SPREAD',
     });
     expect(previewRulesFor({ maxEntriesPerSquad: null, contestType: 'PICK_EM', mode: 'STRAIGHT_UP', rankedTopN: null }, STRAIGHT_UP_PICK_EM)).toMatchObject({ pickBasis: 'STRAIGHT_UP' });
     expect(previewRulesFor({ maxEntriesPerSquad: null, contestType: 'BRACKET' }, { scoringDefinition: 'KNOCKOUT_ROUND_POINTS', settings: { pointsPerWin: 1, roundMultiplier: 2, upsetBonusPerSeed: 0 } })).toEqual({
       kind: 'games',
+      screen: 'bracket',
       rules: { contestType: 'BRACKET' },
       pickBasis: undefined,
     });
     expect(previewRulesFor({ maxEntriesPerSquad: null, contestType: 'SURVIVOR', lives: 2, reuseTeamsOnceAllUsed: false }, { scoringDefinition: 'CORRECT_PICK' })).toEqual({
       kind: 'games',
+      screen: 'onePick',
       rules: { contestType: 'SURVIVOR', lives: 2, reuseTeamsOnceAllUsed: false },
       pickBasis: undefined,
     });
@@ -122,6 +124,7 @@ describe('previewRulesFor', () => {
   it('sends no pick basis while the setup has no scoring yet, leaving it to the server', () => {
     expect(previewRulesFor({ maxEntriesPerSquad: null, contestType: 'PICK_EM', mode: 'STRAIGHT_UP', rankedTopN: null }, null)).toEqual({
       kind: 'games',
+      screen: 'eachGame',
       rules: { contestType: 'PICK_EM', mode: 'STRAIGHT_UP', rankedTopN: null },
       pickBasis: undefined,
     });
@@ -134,34 +137,25 @@ describe('previewRulesFor', () => {
 });
 
 describe('pickPreviewUnavailableReason', () => {
-  const ready = { participantCount: 90, pricing: null };
   const reason = (overrides: Partial<Parameters<typeof pickPreviewUnavailableReason>[0]>) => pickPreviewUnavailableReason({
-    event: ready,
-    participant: golfer,
+    hasEvent: true,
+    previewRefusal: null,
     rulesError: null,
-    contestType: 'TIERED',
-    tierCount: 6,
     ...overrides,
   });
 
-  it('lets a setup with a loaded field, readable rules and tiers open the preview', () => {
+  it('lets a setup the API can preview, with readable rules, open the preview', () => {
     expect(reason({})).toBeNull();
   });
 
-  it('turns the preview off for a sweepstakes and squares, saying why', () => {
-    expect(reason({ contestType: 'RANDOM_DRAW' })).toContain('sweepstakes');
-    expect(reason({ contestType: 'SQUARES' })).toContain('no picks page');
+  it('says the API\'s reason where it gives one, before any rule still to finish', () => {
+    expect(reason({ previewRefusal: 'PICKS_DEALT' })).toBe('The draw deals the picks, so there are none to preview.');
+    expect(reason({ previewRefusal: 'FIELD_NOT_PRICED', rulesError: 'Picks per tier must be at least 1.' })).toBe('You can preview the picks once the field is priced.');
   });
 
   it('turns the preview off until an event is chosen and the rules read', () => {
-    expect(reason({ event: null })).toBe('Choose an event to preview its picks page.');
+    expect(reason({ hasEvent: false })).toBe('Choose an event to preview its picks page.');
     expect(reason({ rulesError: 'Picks per tier must be at least 1.' })).toBe('Finish the rules to preview the picks page.');
-  });
-
-  it('turns the preview off while the field is not loaded, the tiers are not set, or a budget field is not priced', () => {
-    expect(reason({ event: { participantCount: 0, pricing: null } })).toBe('This event\'s golfers aren\'t loaded yet, so there is nothing to pick from.');
-    expect(reason({ tierCount: 0 })).toContain('tiers aren\'t set yet');
-    expect(reason({ contestType: 'BUDGET_PICK' })).toBe('This event\'s golfers aren\'t priced yet.');
   });
 });
 
@@ -170,7 +164,6 @@ describe('toPreviewWeek', () => {
     const week = toPreviewWeek(preview({ games: [previewGame(1, { ...previewPickOf(bills) }), previewGame(2)] }), 41, null);
 
     expect(week.ownEntry).toBe(true);
-    expect(week.survivor).toBeNull();
     expect(week.tiebreakerValue).toBe(41);
     expect(week.games[0]?.revealed).toBe(false);
     expect(week.games[0]?.pick).toEqual({ ...previewPickOf(bills), outcome: null, points: null, survivorOutcome: null });
@@ -195,19 +188,20 @@ describe('nextTrialIds', () => {
   it('adds a tapped golfer and drops a held one, in tap order', () => {
     const tier = group('tier-1', ['a', 'b', 'c'], ['a'], 2);
 
-    expect(nextTrialIds({ contestType: 'TIERED' }, tier, 'b', ['x', 'a'])).toEqual(['x', 'a', 'b']);
-    expect(nextTrialIds({ contestType: 'TIERED' }, tier, 'a', ['x', 'a'])).toEqual(['x']);
+    expect(nextTrialIds({ lineupSummary: null }, tier, 'b', ['x', 'a'])).toEqual(['x', 'a', 'b']);
+    expect(nextTrialIds({ lineupSummary: null }, tier, 'a', ['x', 'a'])).toEqual(['x']);
   });
 
   it('swaps the newest pick out of a full tier, as an entry\'s tap does', () => {
     const tier = group('tier-1', ['a', 'b', 'c'], ['a', 'b'], 2);
 
-    expect(nextTrialIds({ contestType: 'TIERED' }, tier, 'c', ['b', 'a'])).toEqual(['b', 'c']);
+    expect(nextTrialIds({ lineupSummary: null }, tier, 'c', ['b', 'a'])).toEqual(['b', 'c']);
   });
 
   it('takes no one new onto a full budget roster', () => {
+    const budgetSummary = { contestType: 'BUDGET_PICK', salaryCap: 100, spent: 80, remaining: 20, isOverBudget: false, openSlots: 0, cheapestFill: null } as const;
     const field = group('field', ['a', 'b', 'c'], ['a', 'b'], 2);
 
-    expect(nextTrialIds({ contestType: 'BUDGET_PICK' }, field, 'c', ['a', 'b'])).toEqual(['a', 'b']);
+    expect(nextTrialIds({ lineupSummary: budgetSummary }, field, 'c', ['a', 'b'])).toEqual(['a', 'b']);
   });
 });

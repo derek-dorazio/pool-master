@@ -1,3 +1,4 @@
+import type { ApiErrorKind } from "@poolmaster/contract";
 import { QueryClient, QueryClientProvider, queryOptions } from "@tanstack/react-query";
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import type { ReactNode } from "react";
@@ -5,6 +6,7 @@ import { MemoryRouter } from "react-router";
 import { describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/lib/errors";
 import { Page, PageByRead } from "./page";
+import { refusedByTheApi } from "@/test/refused-by-the-api";
 
 type Team = { name: string };
 
@@ -15,7 +17,7 @@ function readOf(name: string, send: () => Promise<{ team: Team }>) {
 
 const there = (name: string) => () => Promise.resolve({ team: { name } });
 const waiting = () => new Promise<{ team: Team }>(() => undefined);
-const refused = (status: number) => (): Promise<{ team: Team }> => Promise.reject(new ApiError({ error: { code: "NOT_FOUND", kind: 'INVALID_REQUEST', message: "x" } }, status));
+const refused = (kind: ApiErrorKind) => (): Promise<{ team: Team }> => Promise.reject(refusedByTheApi(kind));
 
 function inApp(children: ReactNode) {
   const client = new QueryClient();
@@ -71,7 +73,7 @@ describe("Page", () => {
   });
 
   it("puts one failed line with Try again under the header's place when the read goes wrong, and the page in when it lands", async () => {
-    const send = vi.fn(refused(500));
+    const send = vi.fn(refused("INTERNAL"));
     inApp(teamPage(send));
 
     expect(await screen.findByTestId("team-error")).toBeInTheDocument();
@@ -84,10 +86,10 @@ describe("Page", () => {
   });
 
   it.each([
-    { status: 404, part: "not-found", title: "We can't find this." },
-    { status: 403, part: "no-access", title: "You don't have access to this." },
-  ])("is a status page with one way on and no Try again when the API answers $status", async ({ status, part, title }) => {
-    inApp(teamPage(refused(status)));
+    { kind: "NOT_FOUND", part: "not-found", title: "We can't find this." },
+    { kind: "NO_ACCESS", part: "no-access", title: "You don't have access to this." },
+  ] as const)("is a status page with one way on and no Try again when the API answers $kind", async ({ kind, part, title }) => {
+    inApp(teamPage(refused(kind)));
 
     expect(await screen.findByTestId(`team-${part}`)).toHaveTextContent(title);
     expect(screen.getByRole("link", { name: "All teams" })).toHaveAttribute("href", "/teams");
@@ -99,7 +101,7 @@ describe("Page", () => {
     inApp(
       <Page
         header={({ team }) => ({ title: team.name })}
-        reads={{ league: readOf("league", there("Big Dawgs")), team: readOf("team", refused(404)) }}
+        reads={{ league: readOf("league", there("Big Dawgs")), team: readOf("team", refused("NOT_FOUND")) }}
         testId="team"
         wayBack={{ league: home, team: { ...allTeams, notFound: { title: "This member isn't in this league", body: "They may have left." } } }}
       >
@@ -115,7 +117,7 @@ describe("Page", () => {
     inApp(
       <Page
         header={(team) => ({ title: team.name })}
-        reads={readOf("team", refused(403))}
+        reads={readOf("team", refused("NO_ACCESS"))}
         testId="team"
         wayBack={{ ...allTeams, notFound: { title: "This member isn't in this league", body: "They may have left." } }}
       >
@@ -189,7 +191,7 @@ describe("PageByRead", () => {
   });
 
   it("says a thing that is not there is not, with its one way back", async () => {
-    inApp(byRead(refused(404)));
+    inApp(byRead(refused("NOT_FOUND")));
 
     const end = await screen.findByTestId("address-not-found");
     expect(within(end).getByRole("link", { name: "All teams" })).toHaveAttribute("href", "/teams");

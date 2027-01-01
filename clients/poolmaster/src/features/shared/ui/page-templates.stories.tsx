@@ -1,7 +1,6 @@
 import type { StoryObj } from "@storybook/react-vite";
 import { queryOptions } from "@tanstack/react-query";
 import { z } from "zod";
-import { ApiError } from "@/lib/errors";
 import { GALLERY_GLYPHS as GLYPHS, GALLERY_ICONS as ICONS, gallerySaves as saves } from "@/test/form-gallery-sample";
 import { actionOf } from "./action-of";
 import { FormPage } from "./form-page";
@@ -12,6 +11,7 @@ import { SectionCard, SectionRow, SectionRows } from "./section-card";
 import { StatusPage } from "./status-page";
 import { StickyActionBar } from "./sticky-action-bar";
 import type { GalleryMeta } from "../../../../.storybook/inventory";
+import { refusedByTheApi } from "@/test/refused-by-the-api";
 
 const meta = {
   title: "Page templates/PublicInviteJoinPage",
@@ -107,11 +107,11 @@ export const WithActions: StoryObj = {
 
 export const Loading: StoryObj = { render: () => <PublicInviteJoinPage {...page("loading", () => new Promise(() => undefined))}>{invitationRows}</PublicInviteJoinPage> };
 export const Failed: StoryObj = {
-  render: () => <PublicInviteJoinPage {...page("failed", () => Promise.reject(new ApiError({ error: { code: "INTERNAL_ERROR", kind: 'INTERNAL', message: "" } }, 500)))}>{invitationRows}</PublicInviteJoinPage>,
+  render: () => <PublicInviteJoinPage {...page("failed", () => Promise.reject(refusedByTheApi("INTERNAL")))}>{invitationRows}</PublicInviteJoinPage>,
 };
 /** A code the API does not know. */
 export const NotFound: StoryObj = {
-  render: () => <PublicInviteJoinPage {...page("not-found", () => Promise.reject(new ApiError({ error: { code: "NOT_FOUND", kind: 'INVALID_REQUEST', message: "" } }, 404)))}>{invitationRows}</PublicInviteJoinPage>,
+  render: () => <PublicInviteJoinPage {...page("not-found", () => Promise.reject(refusedByTheApi("NOT_FOUND")))}>{invitationRows}</PublicInviteJoinPage>,
 };
 /** The invitation is there, but its state says it can't be used. */
 export const Ended: StoryObj = {
