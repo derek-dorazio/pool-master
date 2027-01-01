@@ -6,12 +6,14 @@
  * where Create contest refuses it (#3836 rule A).
  */
 import {
+  ContestEntryMethod,
   ContestOpeningReason,
   ContestType,
   contestPickBasis,
   GamePickBasis,
   type ContestRoundCoverage,
   type ContestScoring,
+  type ContestTypeDefinition,
 } from '@poolmaster/shared/domain';
 
 /** The counts the week-by-week checks read, as the database counts them (`countWeekGamesBySportEvents`, #3956). */
@@ -38,9 +40,13 @@ function gamesCovered(eventGames: EventGames, coverage: ContestRoundCoverage | n
   };
 }
 
-/** Whether a setup's entries pick week by week from the games of each week (survivor, pick'em): what `weeklyGamesWait` asks about. */
-export function picksWeekByWeek(contestType: ContestType): boolean {
-  return contestType === ContestType.SURVIVOR || contestType === ContestType.PICK_EM;
+/**
+ * Whether a setup's entries are picks on the games of each week (survivor, pick'em), so they can be
+ * made only once those games are there: what `weeklyGamesWait` asks about. Not `picksSlotBySlot`: a
+ * type could pick something other than games a slot at a time, and would wait on none.
+ */
+export function picksGamesByWeek({ entryMethod }: Pick<ContestTypeDefinition, 'entryMethod'>): boolean {
+  return entryMethod === ContestEntryMethod.GAME_PICKS;
 }
 
 /** A week-by-week setup's wait on the games of the event it starts on. */

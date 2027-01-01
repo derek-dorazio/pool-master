@@ -16,9 +16,9 @@ export interface ResettleCandidate {
   resettledAt: Date | null;
 }
 
-/** The one type and status a Re-settle's candidates are narrowed to. */
+/** The types and the one status a Re-settle's candidates are narrowed to. */
 export interface ResettleCandidateFilter {
-  contestType: ContestType;
+  contestTypes: readonly ContestType[];
   status: ContestStatus;
 }
 

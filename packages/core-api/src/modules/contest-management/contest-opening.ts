@@ -6,20 +6,21 @@
  * It also says when the cutoff falls, so an event page is never kept past it (#1181).
  */
 import {
+  ContestEntryMethod,
   ContestOpening,
   ContestOpeningReason,
   eventPlaysMatches,
   hasSportEventStarted,
+  LineupValue,
   isRosterContestType,
   slotToLockNext,
-  ContestType,
+  type ContestType,
   ScoringDefinition,
   nonKnockoutWinPoints,
   type ContestRoundCoverage,
   type ContestScoring,
   type ContestTypeDefinition,
   SportEventStatus,
-  picksByPrice,
   TierSetKind,
   type SportLeagueEvent,
   type SportLeagueSeasonSlot,
@@ -29,7 +30,7 @@ import {
 import { evaluateEventOperationalState } from '../events/operational-timing';
 import { cutoffTiming, slotWaitsForFeedingGames, type EventTiming } from '../contests/entry-window';
 import type { ContestCreateSportEventReader, ContestCreateSportEventState } from './service';
-import { picksWeekByWeek, weeklyGamesWait } from './event-games';
+import { picksGamesByWeek, weeklyGamesWait } from './event-games';
 
 /** The setup asked about: how its entries pick, and the Season slot it would start at, when known. */
 export interface ContestOpeningSetup {
@@ -110,11 +111,11 @@ export function slotsWindow(event: EventTiming & { id: string }, slots: readonly
  * window of the slots the contest would cover (`startWindow`, #2639): Derek's rule is that a
  * contest goes by its covered slots' date and status, never the event's, so a bracket on the
  * Round of 64 still opens while the play-in is under way. With no window to hand (an event with no
- * slots), by the event's own start. A knockout under way still opens to squares, which closes at
- * its own game's kickoff (#711). Otherwise a started window is closed, and an event not started
- * waits to be released, then for its field.
+ * slots), by the event's own start. A knockout under way still opens to a type played on one game
+ * (squares), which closes at that game's kickoff (#711). Otherwise a started window is closed, and
+ * an event not started waits to be released, then for its field.
  */
-export function eventOpening(event: EventOpeningState, typeDefinition: Pick<ContestTypeDefinition, 'code' | 'tierSetKind'>, now: Date, startWindow?: EventTiming): EventContestOpening {
+export function eventOpening(event: EventOpeningState, typeDefinition: Pick<ContestTypeDefinition, 'code' | 'tierSetKind' | 'playedOnOneGame'>, now: Date, startWindow?: EventTiming): EventContestOpening {
   const { code: contestType } = typeDefinition;
   const eventReasons = evaluateEventOperationalState({
     status: event.status,
@@ -128,7 +129,7 @@ export function eventOpening(event: EventOpeningState, typeDefinition: Pick<Cont
   const knockoutUnderWay = event.playsMatches
     && event.status === SportEventStatus.IN_PROGRESS
     && eventReasons.every((reason) => reason === 'EVENT_STARTED');
-  if (readinessReasons.length === 0 || (knockoutUnderWay && contestType === ContestType.SQUARES)) {
+  if (readinessReasons.length === 0 || (knockoutUnderWay && typeDefinition.playedOnOneGame)) {
     return { contestType, opening: ContestOpening.OPEN, tierSetKind: typeDefinition.tierSetKind, reason: null };
   }
   if (readinessReasons.includes('EVENT_STARTED')) {
@@ -175,12 +176,12 @@ export async function contestOpening(
     return { opening: ContestOpening.CLOSED, reason: eventRow.reason, closesAt: null };
   }
   // Knockout round points on an event that plays no knockout round never open there (#3836): Create contest refuses them.
-  if (scoresKnockoutRounds(setup.contestType, setup.scoring) && ((await reader.findKnockoutProblems([sportEvent.id])).get(sportEvent.id) ?? null) !== null) {
+  if (scoresKnockoutRounds(setup.typeDefinition, setup.scoring) && ((await reader.findKnockoutProblems([sportEvent.id])).get(sportEvent.id) ?? null) !== null) {
     return CLOSED_NO_REASON;
   }
   let closesAt: Date | null;
-  if (setup.contestType === ContestType.SQUARES) {
-    // A squares contest's cutoff is its own game's lock, on the game the commissioner picks later.
+  if (setup.typeDefinition.playedOnOneGame) {
+    // Its cutoff is its own game's lock, on the game the commissioner picks later.
     const kickoff = await reader.nextSquaresLock(sportEvent, now);
     if (kickoff === null) {
       return { opening: ContestOpening.CLOSED, reason: ContestOpeningReason.NO_GAME_LEFT, closesAt: null };
@@ -195,14 +196,14 @@ export async function contestOpening(
     return { opening: ContestOpening.NOT_YET, reason: eventRow.reason, closesAt };
   }
   // A survivor or pick'em waits for the games of the event it starts on, and a pick'em against the spread for their spreads (#3851), as Create contest refuses it until then.
-  if (picksWeekByWeek(setup.contestType)) {
+  if (picksGamesByWeek(setup.typeDefinition)) {
     const games = (await reader.countEventGames([sportEvent.id])).get(sportEvent.id);
     const wait = games === undefined ? null : weeklyGamesWait(setup, games);
     if (wait !== null) return { opening: ContestOpening.NOT_YET, reason: wait, closesAt };
   }
   // A budget contest waits for its set's prices (#4378), as Create contest refuses it until then; asked
   // before the teams below, which leave a draft that can be set up.
-  if (picksByPrice(setup.contestType)) {
+  if (setup.typeDefinition.picksBy === LineupValue.PRICE) {
     const [priced] = await reader.areSetsPriced([{ sportEventId: sportEvent.id, coveredSlotDefinitionIds: setup.coverage.slotDefinitionIds }]);
     if (priced !== true) return { opening: ContestOpening.NOT_YET, reason: ContestOpeningReason.FIELD_NOT_PRICED, closesAt };
   }
@@ -220,15 +221,15 @@ export async function contestOpening(
     return { opening: ContestOpening.NOT_YET, reason: ContestOpeningReason.PICKS_NOT_TIERED, closesAt };
   }
   const open: ContestOpeningWindow = { opening: ContestOpening.OPEN, reason: null, closesAt };
-  return picksWholeBracket(setup.contestType) ? withBracketProblem(open, setup.contestType, (await reader.findBracketProblems([sportEvent.id])).get(sportEvent.id) ?? null) : open;
+  return picksWholeBracket(setup.typeDefinition) ? withBracketProblem(open, setup.typeDefinition, (await reader.findBracketProblems([sportEvent.id])).get(sportEvent.id) ?? null) : open;
 }
 
 /**
  * Whether a setup's entry picks every game to the final (#721), so Create contest takes it only on
- * an event whose games fill in as a bracket (`findBracketProblem`): a bracket's.
+ * an event whose games fill in as a bracket (`findBracketProblem`): a type entered as a bracket.
  */
-export function picksWholeBracket(contestType: ContestType): boolean {
-  return contestType === ContestType.BRACKET;
+export function picksWholeBracket({ entryMethod }: Pick<ContestTypeDefinition, 'entryMethod'>): boolean {
+  return entryMethod === ContestEntryMethod.BRACKET;
 }
 
 /**
@@ -238,8 +239,8 @@ export function picksWholeBracket(contestType: ContestType): boolean {
  * no win before the knockout rounds; one that does (#2971) has a week's or a matchday's wins to
  * score, so it is asked nothing.
  */
-export function scoresKnockoutRounds(contestType: ContestType, scoring: ContestScoring): boolean {
-  return scoring.scoringDefinition === ScoringDefinition.KNOCKOUT_ROUND_POINTS && !picksWholeBracket(contestType) && nonKnockoutWinPoints(scoring.settings) === null;
+export function scoresKnockoutRounds(typeDefinition: Pick<ContestTypeDefinition, 'entryMethod'>, scoring: ContestScoring): boolean {
+  return scoring.scoringDefinition === ScoringDefinition.KNOCKOUT_ROUND_POINTS && !picksWholeBracket(typeDefinition) && nonKnockoutWinPoints(scoring.settings) === null;
 }
 
 /**
@@ -248,8 +249,8 @@ export function scoresKnockoutRounds(contestType: ContestType, scoring: ContestS
  * since Create contest refuses it; any other opening stands. The one answer the offerings and the
  * event pages give, as Create contest decides it.
  */
-export function withBracketProblem<Row extends { opening: ContestOpening; reason: ContestOpeningReason | null }>(row: Row, contestType: ContestType, problem: string | null): Row {
-  if (row.opening !== ContestOpening.OPEN || !picksWholeBracket(contestType) || problem === null) return row;
+export function withBracketProblem<Row extends { opening: ContestOpening; reason: ContestOpeningReason | null }>(row: Row, typeDefinition: Pick<ContestTypeDefinition, 'entryMethod'>, problem: string | null): Row {
+  if (row.opening !== ContestOpening.OPEN || !picksWholeBracket(typeDefinition) || problem === null) return row;
   return { ...row, opening: ContestOpening.NOT_YET, reason: ContestOpeningReason.BRACKET_NOT_SET };
 }
 

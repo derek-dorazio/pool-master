@@ -6,6 +6,7 @@ import { ContestType, LineupValue } from '@poolmaster/shared/domain';
 import type { ContestEntryPickWithParticipant } from '@poolmaster/shared/db';
 import { entryLineup } from '../../../packages/core-api/src/modules/contests/entry-lineup';
 import type { EventPickValues } from '../../../packages/core-api/src/modules/events/sport-event-tier-service';
+import { typeDefinitionOf } from '../../support/contest-type-definitions';
 
 const PICKED = new Date('2026-04-01T00:00:00.000Z');
 
@@ -33,7 +34,7 @@ function values(byRow: Record<string, { tierNumber?: number; price?: number }>, 
 describe('entryLineup (#3140)', () => {
   it('gives a tiered entry\'s picks their tiers, tier 1 first, a pick in no tier last, a tie by name, and no spends', () => {
     const lineup = entryLineup(
-      { contestType: ContestType.TIERED, sportEventIds: ['event-1'] },
+      { typeDefinition: typeDefinitionOf(ContestType.TIERED), sportEventIds: ['event-1'] },
       [pick('a', 'Zed'), pick('b', 'Amy'), pick('c', 'Bob'), pick('d', 'Cal')],
       new Map([['event-1', values({ 'row-a': { tierNumber: 1, price: 9 }, 'row-b': { tierNumber: 2 }, 'row-c': { tierNumber: 1 } })]]),
     );
@@ -50,7 +51,7 @@ describe('entryLineup (#3140)', () => {
 
   it('gives a budget entry\'s picks their prices, dearest first, an unpriced one last, and its spend in each event it has picks in against that event\'s cap, summed in cents', () => {
     const lineup = entryLineup(
-      { contestType: ContestType.BUDGET_PICK, sportEventIds: ['event-1', 'event-2', 'event-3'] },
+      { typeDefinition: typeDefinitionOf(ContestType.BUDGET_PICK), sportEventIds: ['event-1', 'event-2', 'event-3'] },
       [pick('a', 'Amy', 'event-2'), pick('b', 'Bob'), pick('c', 'Cal'), pick('d', 'Dee'), pick('e', 'Eve', 'event-2')],
       new Map([
         ['event-1', values({ 'row-b': { price: 0.1, tierNumber: 1 }, 'row-c': { price: 0.2 } }, 50_000)],
@@ -74,7 +75,7 @@ describe('entryLineup (#3140)', () => {
 
   it('shows nothing beside a random draw\'s picks, keeping them by name, with no spends', () => {
     const lineup = entryLineup(
-      { contestType: ContestType.RANDOM_DRAW, sportEventIds: ['event-1'] },
+      { typeDefinition: typeDefinitionOf(ContestType.RANDOM_DRAW), sportEventIds: ['event-1'] },
       [pick('b', 'Bob'), pick('a', 'Amy'), pick('c', 'Amy')],
       new Map([['event-1', values({ 'row-a': { tierNumber: 1, price: 5 } })]]),
     );
@@ -86,7 +87,7 @@ describe('entryLineup (#3140)', () => {
 
   it('puts a pick in an event the contest no longer lists after its listed events', () => {
     const lineup = entryLineup(
-      { contestType: ContestType.TIERED, sportEventIds: ['event-1'] },
+      { typeDefinition: typeDefinitionOf(ContestType.TIERED), sportEventIds: ['event-1'] },
       [pick('a', 'Amy', 'event-gone'), pick('b', 'Bob')],
       new Map(),
     );
