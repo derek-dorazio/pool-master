@@ -455,6 +455,12 @@ Apply when the diff adds or changes web app UI. Skip it for a diff with no scree
   4. Does the page show at most one Save?
   5. Are a new or changed shared piece's story, tests and entry in the same PR as the piece,
      and did that PR merge before the page that uses it?
+- **A page works out no status, rule or time** — put every line the diff adds to a page, a hook
+  or a helper, and the whole page when the ticket rebuilds it, to the five-part test in
+  `react-ui-rules.md` §3 *The web never reworks an API answer*. Lint sees only a named enum member
+  being compared, and only in a finished folder, so read for what it cannot see: a `Record` or a
+  `switch` whose result turns something on or off, two variables compared, a list's `includes`, a
+  cast that makes a refusal. A breach is **changes requested**; name the field the API should send.
 - **A finished page group closes its folder** — the last PR of a page group adds its folder to
   `CLOSED_PAGE_FOLDERS` in `eslint.config.js`, with no finding left. Is this the group's last
   PR, and is the folder there? A component the diff adds in a `components/` folder is a real
@@ -547,10 +553,12 @@ Read every added or changed line for these, and report each one found:
     shared constant, rather than read from the API. Blocking whenever the diff adds one; the
     web app owns only display strings and pure layout constants
     (`domain-model-conventions-rules.md` §17 *The web app holds no domain values*).
-    The web contract gates (§1) catch an imported rule, an enum value compared as a string,
+    The web contract gates (§1) catch an imported rule, an enum value spelt as a string,
     a copied DTO and a local enum; they do not see a status set written as a literal array
     (`['OPEN', 'DRAFT'].includes(status)`) or a value passed as a bare string, so the reviewer
-    still reads for those.
+    still reads for those. Passing those gates says only that the value is named, not that the
+    page may compare it: naming the enum member does not make a comparison allowed
+    (`react-ui-rules.md` §3 *The web never reworks an API answer*).
 11. **A reference past its scope or its key** — a Season-scoped table (its name holds
     `Season`) whose foreign key names a thing through the league-wide row (`SportLeagueParticipant`, a
     definition row other than the one it copies, an event row) when the Season has its own

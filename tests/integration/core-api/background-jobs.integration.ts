@@ -40,6 +40,7 @@ import { deleteTestSportLeagues } from '../../support/test-slots';
 import { SyncLeagueEventsOf } from '../../../packages/core-api/src/modules/events/league-events-sync-job';
 import { EventSyncOf } from '../../../packages/core-api/src/modules/ingestion/event-sync-job-requests';
 import { enqueueOne, enqueueOneReturning } from '../../support/enqueue-one';
+import { backgroundJobTypeDefinitions } from '../../support/background-job-type-definitions';
 import { TEST_JOB_RUNNER_TUNING, TEST_TUNING } from '../../support/system-config';
 
 beforeAll(() => setupIntegrationTests());
@@ -79,7 +80,7 @@ describe('background job table (#1440)', () => {
       await asWriteRoute(() => enqueueOne(queue, BackgroundJobType.SYNC_EVENT_FIELD, syncPayload(eventId)));
     }
     const ran: string[] = [];
-    const runner = () => new BackgroundJobRunner({ tuning: TEST_JOB_RUNNER_TUNING, starts: testJobStarts, now: () => new Date(),
+    const runner = () => new BackgroundJobRunner({ backgroundJobTypeDefinitions, tuning: TEST_JOB_RUNNER_TUNING, starts: testJobStarts, now: () => new Date(),
       unitOfWork: integrationJobUnitOfWork(getAppPrisma()),
       jobs: repository(),
       handlers: jobHandlers({
@@ -290,7 +291,7 @@ describe('background job table (#1440)', () => {
       });
     }
 
-    await asWriteRoute(() => expect(new BackgroundJobRetention(repository(), TEST_TUNING.kept.operatorRowsDays).purge(now)).resolves.toBe(3));
+    await asWriteRoute(() => expect(new BackgroundJobRetention(repository(), backgroundJobTypeDefinitions, TEST_TUNING.kept.operatorRowsDays).purge(now)).resolves.toBe(3));
 
     const kept = await getPrisma().backgroundJob.findMany({ select: { payload: true } });
     expect(kept.map((row) => labelOfEvent.get((row.payload as { sportEventId: string }).sportEventId) ?? '').sort((a, b) => a.localeCompare(b)))
@@ -311,7 +312,7 @@ describe('background job table (#1440)', () => {
     const heldEventId = randomUUID();
     const jobs = repository();
     const queue = new BackgroundJobQueue({ now: () => new Date(), jobs, currentStart: testCurrentJobStart });
-    const runner = new BackgroundJobRunner({ tuning: TEST_JOB_RUNNER_TUNING, starts: testJobStarts, now: () => new Date(),
+    const runner = new BackgroundJobRunner({ backgroundJobTypeDefinitions, tuning: TEST_JOB_RUNNER_TUNING, starts: testJobStarts, now: () => new Date(),
       unitOfWork: integrationJobUnitOfWork(getAppPrisma()),
       jobs,
       handlers: jobHandlers({ RELEASE_SPORT_EVENT: releaseSportEventJobHandler({ autoReleaseEvent: async () => expectDefined(attempts.shift()) }) }),

@@ -7,7 +7,7 @@
  * override changes in the same transaction.
  */
 
-import { AdminOverrideCloseReason, AdminOverrideKind, AdminOverrideStatus, type AdminOverrideSyncEffect, type StandingAdminOverride } from '@poolmaster/shared/domain';
+import { AdminOverrideCloseReason, AdminOverrideKind, AdminOverrideStatus, ProviderSyncFindingKind, type AdminOverrideSyncEffect, type OverrideFindingKind, type StandingAdminOverride } from '@poolmaster/shared/domain';
 import { AdminOverridePolicy, type AdminOverrideFactPolicy } from './fact-policies';
 
 /** What the automatic writer does with the incoming value. */
@@ -23,13 +23,13 @@ export const AutoWriteDecision = {
 } as const;
 export type AutoWriteDecision = (typeof AutoWriteDecision)[keyof typeof AutoWriteDecision];
 
-/** What the kept or replaced entry asks of the findings list. */
+/** What the kept or replaced entry asks of the findings list: the finding it raises. */
 export const AutoWriteFlag = {
   /** The feed differs from a correction nobody has ruled on (S6, S7, S10): raise or bump its warning. */
-  FEED_DISAGREES: 'FEED_DISAGREES',
+  FEED_DISAGREES: ProviderSyncFindingKind.FEED_DISAGREES_WITH_OVERRIDE,
   /** The feed's different value replaced a fill (S3): raise its warning. */
-  FILL_REPLACED: 'FILL_REPLACED',
-} as const;
+  FILL_REPLACED: ProviderSyncFindingKind.ADMIN_FILL_REPLACED,
+} as const satisfies Record<string, OverrideFindingKind>;
 export type AutoWriteFlag = (typeof AutoWriteFlag)[keyof typeof AutoWriteFlag];
 
 /** An override the findings list hears about after a write, and why. */

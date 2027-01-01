@@ -1,6 +1,8 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes } from 'react-router';
+import { apiSuccess, buildLeague, buildLeagueMembership, listLeaguesData } from '@/features/leagues/test/fixtures';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { PRODUCT_NAME } from '@poolmaster/contract';
 import { bindApiMocks } from '@/test/msw-api';
@@ -86,34 +88,6 @@ vi.mock('@/features/account/account-menu', () => ({
   ),
 }));
 
-vi.mock('@/features/app-shell/league-selector', () => ({
-  LeagueSelector: ({
-    onCreateLeague,
-    onJoinLeague,
-    onNavigate,
-  }: {
-    onCreateLeague: () => void;
-    onJoinLeague: () => void;
-    onNavigate: (path: string) => void;
-  }) => (
-    <div>
-      <button data-testid="mock-league-selector-create" onClick={onCreateLeague} type="button">
-        Create league
-      </button>
-      <button data-testid="mock-league-selector-join" onClick={onJoinLeague} type="button">
-        Join another league
-      </button>
-      <button
-        data-testid="mock-league-selector-navigate"
-        onClick={() => onNavigate('/league/LEAGUE1')}
-        type="button"
-      >
-        Navigate league
-      </button>
-    </div>
-  ),
-}));
-
 // The navigation has its own tests (navigation/shell-navigation.test.tsx); here it only matters
 // that the shell draws it for a signed-in person, at the address they are on.
 vi.mock('./navigation/shell-navigation', async () => {
@@ -145,6 +119,13 @@ vi.mock('@/features/leagues/create-league-modal', () => ({
     ) : null
   ),
 }));
+
+/** Opens the league chooser and presses one of its rows, as a person does. */
+async function pressInChooser(testId: string) {
+  const user = userEvent.setup();
+  await user.click(await screen.findByTestId('league-selector-toggle'));
+  await user.click(await screen.findByTestId(testId));
+}
 
 function renderAppShell(initialEntries = ['/league/LEAGUE1']) {
   const queryClient = new QueryClient({
@@ -321,7 +302,7 @@ describe('AppShell', () => {
 
     await screen.findByTestId('mock-outlet');
     expect(listLeaguesMock).not.toHaveBeenCalled();
-    expect(screen.queryByTestId('mock-league-selector-create')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('league-selector-toggle')).not.toBeInTheDocument();
   });
 
   it('pool-master-dxd.33 does not load member league shell while a root admin login redirects from root', async () => {
@@ -332,7 +313,7 @@ describe('AppShell', () => {
 
     expect(await screen.findByTestId('mock-account-menu-is-root-admin')).toHaveTextContent('true');
     expect(listLeaguesMock).not.toHaveBeenCalled();
-    expect(screen.queryByTestId('mock-league-selector-create')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('league-selector-toggle')).not.toBeInTheDocument();
   });
 
   it.each([
@@ -451,7 +432,7 @@ describe('AppShell', () => {
 
     renderAppShell();
 
-    fireEvent.click(await screen.findByTestId('mock-league-selector-create'));
+    await pressInChooser('league-selector-create');
     expect(await screen.findByTestId('mock-create-league-modal')).toBeInTheDocument();
     fireEvent.click(screen.getByTestId('mock-create-league-modal-close'));
 
@@ -463,7 +444,7 @@ describe('AppShell', () => {
 
     renderAppShell();
 
-    fireEvent.click(await screen.findByTestId('mock-league-selector-join'));
+    await pressInChooser('league-selector-join');
     expect(await screen.findByRole('dialog', { name: 'Join another league' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
 
@@ -483,22 +464,32 @@ describe('AppShell', () => {
 
     renderAppShell();
 
-    fireEvent.click(await screen.findByTestId('mock-league-selector-create'));
+    await pressInChooser('league-selector-create');
     fireEvent.click(await screen.findByTestId('mock-create-league-modal-created'));
 
     await waitFor(() => expect(screen.getByTestId('mock-shell-navigation')).toHaveTextContent('NEWLEAGUE'));
     expect(screen.queryByTestId('mock-create-league-modal')).not.toBeInTheDocument();
   });
 
-  it('goes to the league a member picks in the league selector', async () => {
-    listLeaguesMock.mockResolvedValue({ data: { leagues: [], memberships: [], commissionerLeagueIds: [], offeredLeagueIds: [], runningLeagueIds: [], runsOnlyInactiveLeagues: false } });
+  it('goes to the league a member picks in the league chooser', async () => {
+    listLeaguesMock.mockResolvedValue(apiSuccess(listLeaguesData([buildLeague({ id: 'league-1', leagueCode: 'LEAGUE1' })], [buildLeagueMembership()])));
 
     renderAppShell(['/league/OTHER']);
 
     expect(await screen.findByTestId('mock-shell-navigation')).toHaveTextContent('OTHER');
-    fireEvent.click(screen.getByTestId('mock-league-selector-navigate'));
+    await pressInChooser('league-selector-option-LEAGUE1');
 
     await waitFor(() => expect(screen.getByTestId('mock-shell-navigation')).toHaveTextContent('LEAGUE1'));
+  });
+
+  it('keeps the address\'s other search params when the chooser opens the create form', async () => {
+    listLeaguesMock.mockResolvedValue({ data: { leagues: [], memberships: [], commissionerLeagueIds: [], offeredLeagueIds: [], runningLeagueIds: [], runsOnlyInactiveLeagues: false } });
+
+    renderAppShell(['/league/LEAGUE1?year=2026']);
+    await userEvent.setup().click(await screen.findByTestId('league-selector-toggle'));
+
+    expect(await screen.findByTestId('league-selector-create')).toHaveAttribute('href', '/league/LEAGUE1?year=2026&createLeague=1');
+    expect(screen.getByTestId('league-selector-join')).toHaveAttribute('href', '/league/LEAGUE1?year=2026&joinLeague=1');
   });
 
   it('labels the account menu "Account" when the signed-in user has no name on record', async () => {

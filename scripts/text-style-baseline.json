@@ -1,7 +1,5 @@
 {
   "clients/poolmaster/src/features/account/account-menu.tsx": 8,
-  "clients/poolmaster/src/features/app-shell/app-shell.tsx": 2,
-  "clients/poolmaster/src/features/app-shell/league-selector.tsx": 3,
   "clients/poolmaster/src/features/billing/contest-expansion-section.tsx": 2,
   "clients/poolmaster/src/features/championships/edit-championship-settings-page.tsx": 1,
   "clients/poolmaster/src/features/contest-types/illustrations.tsx": 5,

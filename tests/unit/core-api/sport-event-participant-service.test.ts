@@ -405,7 +405,7 @@ describe('SportEventParticipantService.followSeats — a seats-fed draft\'s fiel
     expect(result).toEqual({ added: 0, removed: 1, kept: 1 });
     expect(store.field.filter((entry) => entry.sportEventId === event.id).map((entry) => entry.participantId).sort()).toEqual([seated.id, overridden.id].sort());
     expect(overrides.rows.map((row) => row.id)).toEqual([override.id]);
-    expect(raisedFlags).toEqual([{ sportEventId: event.id, flags: [{ overrideId: override.id, flag: 'FEED_DISAGREES' }] }]);
+    expect(raisedFlags).toEqual([{ sportEventId: event.id, flags: [{ overrideId: override.id, flag: 'FEED_DISAGREES_WITH_OVERRIDE' }] }]);
   });
 });
 

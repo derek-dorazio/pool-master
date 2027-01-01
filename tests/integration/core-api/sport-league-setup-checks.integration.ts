@@ -12,7 +12,7 @@ import {
   ProviderSyncFindingSeverity,
   ProviderSyncFindingStatus,
   ProviderSyncKind,
-  setupCheckFindingKinds,
+  isSetupCheckFindingKind,
   Sport,
   SportLeagueSetupAction,
   SportLeagueSetupCheckKey,
@@ -25,6 +25,7 @@ import { syncLeagueTo, syncSeasonsTo } from '../../support/league-sync';
 import { sportRowKeys } from '../../support/sport-rows';
 import { sportPlay } from '../../support/sport-play';
 import { undatedSyncedSlotIdIn } from '../../support/test-slots';
+import { syncFindingKindDefinitions } from '../../support/sync-finding-definitions';
 
 const providerLeagueIds: string[] = [];
 
@@ -183,8 +184,8 @@ describe('PrismaProviderSyncFindingRepository.findOpenOfLeagueKinds', () => {
     await finding(league, ProviderSyncFindingKind.NEXT_SEASON_MISSING, { severity: ProviderSyncFindingSeverity.INFO });
     await finding(other, ProviderSyncFindingKind.SYNC_FAILED);
 
-    expect(await repository().findOpenOfLeagueKinds(league, setupCheckFindingKinds(), ACTION_NEEDED_SYNC_FINDING_SEVERITIES)).toEqual([
-      { kind: ProviderSyncFindingKind.SLOT_DATES_NEEDED, count: 1, firstFindingId: first.id, firstSeasonSlotId: slotId, firstSeenAt: first.firstSeenAt },
+    expect(await repository().findOpenOfLeagueKinds(league, syncFindingKindDefinitions.allDefinitions().filter(isSetupCheckFindingKind).map((definition) => definition.code), ACTION_NEEDED_SYNC_FINDING_SEVERITIES)).toEqual([
+      { kind: ProviderSyncFindingKind.SLOT_DATES_NEEDED, kindDefinition: syncFindingKindDefinitions.definitionOf(ProviderSyncFindingKind.SLOT_DATES_NEEDED), count: 1, firstFindingId: first.id, firstSeasonSlotId: slotId, firstSeenAt: first.firstSeenAt },
     ]);
     expect(await repository().findOpenOfLeagueKinds(league, [], ACTION_NEEDED_SYNC_FINDING_SEVERITIES)).toEqual([]);
   });

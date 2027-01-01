@@ -22,6 +22,7 @@ import { newTemplateRulesConfigurationId, testRules } from '../../support/rules-
 const HAND_ENTRY = { kind: AdminOverrideKind.CORRECTION, enteredAt: new Date('2026-12-01T12:00:00.000Z'), note: 'The league published its seeding.' };
 
 import { holdSportEventLock, holdTransaction, waitsBehind, waitUntilBlockedBy, waitUntilBlockedThrough } from '../contest-lock';
+import { syncFindingActionDefinitions, syncFindingKindDefinitions } from '../../support/sync-finding-definitions';
 
 /** The seeded BALLDONTLIE Provider row the syncs' findings are raised under (#3406), read once the database is set up. */
 let PROVIDER_ROW_ID: string;
@@ -68,6 +69,8 @@ async function syncedEvent(golfers: number, status: SportEventStatus = SportEven
 async function withFindings() {
   const provider = await getPrisma().provider.findUniqueOrThrow({ where: { code: ProviderCode.BALLDONTLIE } });
   const followUps = valuationService(new ProviderSyncFindingService({
+    kindDefinitions: syncFindingKindDefinitions,
+    actionDefinitions: syncFindingActionDefinitions,
     jobs: testJobQueue(),
     domainEvents: testDomainEvents(),
     repository: integrationOwners().ingestion.providerSyncFindings,

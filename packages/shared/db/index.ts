@@ -406,7 +406,21 @@ export type {
   LeagueSyncMapping,
 } from './sport-catalog-ports';
 export type { ContestDeletes } from './contest-delete-ports';
-export type { ApiErrorDefinitionReader, ContestTypeDefinitionReader, DefinitionOf, DefinitionReader, PricingProfileDefinitionReader } from './definition-ports';
+export type {
+  ApiErrorDefinitionReader,
+  BackgroundJobTypeDefinitionReader,
+  ContestTypeDefinitionReader,
+  DefinitionOf,
+  DefinitionReader,
+  LeaguePaymentKindDefinitionReader,
+  LeaguePlanDefinitionReader,
+  PlanFeatureDefinitionReader,
+  PricingProfileDefinitionReader,
+  ProviderSyncFindingActionDefinitionReader,
+  ProviderSyncFindingKindDefinitionReader,
+  ScoringFamilyDefinitionReader,
+  SlotKindDefinitionReader,
+} from './definition-ports';
 export type {
   ContestEntrySquareClaim,
   ContestEntrySquareClaimResult,

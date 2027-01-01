@@ -3,21 +3,16 @@
  * deletes it. Activity lists every job (#1819), and an event spans about two weeks from release
  * to settlement, so every finished job, succeeded, failed or closed, is kept as long as the system
  * config's `kept.operatorRowsDays`. One exception (#3309): a failed job whose failure needs a root admin
- * (`BACKGROUND_JOB_FINAL_FAILURE` NEEDS_ADMIN) is kept while it is open on Findings, however old:
+ * (`BackgroundJobTypeDefinition.finalFailure` NEEDS_ADMIN) is kept while it is open on Findings, however old:
  * it goes once it is past the window and a newer job of its subject has done its work, or once a
  * root admin closed it.
  */
 
-import type { BackgroundJobPageCursor, BackgroundJobRepository } from '@poolmaster/shared/db';
-import { BACKGROUND_JOB_FINAL_FAILURE, BackgroundJobFinalFailure, BackgroundJobStatus, backgroundJobTypesNeedingAdmin, type BackgroundJobType } from '@poolmaster/shared/domain';
+import type { BackgroundJobPageCursor, BackgroundJobRepository, BackgroundJobTypeDefinitionReader } from '@poolmaster/shared/db';
+import { BackgroundJobStatus, backgroundJobTypesNeedingAdmin, backgroundJobTypesReplacedByNextRun } from '@poolmaster/shared/domain';
 import { deleteInBatches, deleteInPages, type NightlyCleanupStep } from '../../core/nightly-cleanup';
 
 const DAY_MS = 24 * 60 * 60_000;
-
-/** The job types whose failure the next run replaces: their failed jobs go by age alone. */
-function typesReplacedByNextRun(): BackgroundJobType[] {
-  return (Object.keys(BACKGROUND_JOB_FINAL_FAILURE) as BackgroundJobType[]).filter((type) => BACKGROUND_JOB_FINAL_FAILURE[type] === BackgroundJobFinalFailure.NEXT_RUN_REPLACES);
-}
 
 /** The nightly step that deletes finished background jobs past their retention. */
 export class BackgroundJobRetention implements NightlyCleanupStep {
@@ -25,6 +20,7 @@ export class BackgroundJobRetention implements NightlyCleanupStep {
 
   constructor(
     private readonly jobs: Pick<BackgroundJobRepository, 'deleteBatchCompletedBefore' | 'deleteBatchFailedOfTypesBefore' | 'deletePageDoneFailedBefore'>,
+    private readonly backgroundJobTypeDefinitions: Pick<BackgroundJobTypeDefinitionReader, 'allDefinitions'>,
     private readonly keptDays: number,
   ) {}
 
@@ -39,9 +35,10 @@ export class BackgroundJobRetention implements NightlyCleanupStep {
       this.jobs.deleteBatchCompletedBefore(BackgroundJobStatus.SUCCEEDED, cutoff, limit));
     const closed = await deleteInBatches((limit) =>
       this.jobs.deleteBatchCompletedBefore(BackgroundJobStatus.CLOSED, cutoff, limit));
-    const replaced = typesReplacedByNextRun();
+    const definitions = this.backgroundJobTypeDefinitions.allDefinitions();
+    const replaced = backgroundJobTypesReplacedByNextRun(definitions);
     const failed = await deleteInBatches((limit) => this.jobs.deleteBatchFailedOfTypesBefore(replaced, cutoff, limit));
-    const needingAdmin = backgroundJobTypesNeedingAdmin();
+    const needingAdmin = backgroundJobTypesNeedingAdmin(definitions);
     const done = await deleteInPages<BackgroundJobPageCursor>((limit, after) => this.jobs.deletePageDoneFailedBefore(needingAdmin, cutoff, limit, after));
     return succeeded + closed + failed + done;
   }

@@ -8,6 +8,7 @@
 import { expect } from '@jest/globals';
 import { bracketFromSeats, PlayInLinkTargetKind, SlotKind, type PlayInLink, type SeatedBracketMatch } from '@poolmaster/shared/domain';
 import { cleanupTestData, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { kindDefinitionOf } from '../../support/slot-kind-definitions';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -70,7 +71,7 @@ async function bracketOf(code: string) {
       : { kind: PlayInLinkTargetKind.SEAT, seatId: link.toDefinitionSeatId },
   })));
   const bracket = bracketFromSeats(
-    slots.map((slot) => ({ slotId: slot.id, slotKind: slot.slotKind, pairing: slot.pairing })),
+    slots.map((slot) => ({ slotId: slot.id, kindDefinition: kindDefinitionOf(slot.slotKind), pairing: slot.pairing })),
     slots.flatMap((slot) => slot.bracketSeats.map(({ id, ...seat }) => ({ ...seat, seatId: id, slotId: slot.id, participantId: null, teamSetAt: null }))),
     links,
   );

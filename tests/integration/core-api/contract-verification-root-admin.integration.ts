@@ -1,3 +1,4 @@
+import { backgroundJobTypeDefinitions } from '../../support/background-job-type-definitions';
 import { apiErrorDefinitions } from '../../support/api-error-definitions';
 import { zEventBracketTeamListResponse, zEventFieldTeamListResponse } from '@poolmaster/contract/sdk/schemas';
 import { SlotTiebreakerService } from '../../../packages/core-api/src/modules/events/slot-tiebreaker-service';
@@ -348,6 +349,7 @@ async function buildIngestionApp(provider: SportDataProvider | null): Promise<Fa
   const activity = new ActivityService({ now: () => new Date(),
     finishedJobsKeptDays: TEST_TUNING.kept.operatorRowsDays,
     jobs: integrationOwners().jobQueue.backgroundJobs,
+    backgroundJobTypeDefinitions,
     syncRuns: integrationOwners().ingestion.providerSyncRuns,
     sportEvents: integrationOwners().events.sportEvents,
     sportLeagues: integrationAdapters(getAppPrisma()).sportLeagues,
