@@ -6,6 +6,7 @@ import { FilterPicker } from "./filter-picker";
 import { LinkTile } from "./link-tile";
 import { SegmentedControl } from "./tabs";
 import type { GalleryMeta } from "../../../../.storybook/inventory";
+import { refusalOf } from "./refusal";
 
 const meta = {
   title: "Forms/ChoiceCard",
@@ -32,6 +33,8 @@ export default meta;
 type Story = StoryObj<typeof meta>;
 
 export const Selected: Story = {};
+/** The API rules the choice out now: the card is held and says why under itself. */
+export const RuledOut: Story = { args: { isSelected: false, refusal: refusalOf("ContestEntryRefusal", "ENTRIES_CLOSED") } };
 export const Disabled: Story = { args: { isDisabled: true, isSelected: false } };
 
 function GroupDemo() {

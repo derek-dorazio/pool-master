@@ -364,7 +364,6 @@ export function bracketLeagueContextFixture(): LeagueContextResponse {
     changeRefusal: null,
     canLeave: true,
     canActivate: false,
-    canDelete: false,
     squadMembership: {
       id: 'squad-membership-1',
       squadId: 'squad-1',

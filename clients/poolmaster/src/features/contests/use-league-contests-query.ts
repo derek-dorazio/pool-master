@@ -8,6 +8,7 @@ import {
   listYearFinishedContestsQueryKey,
 } from '@/lib/api';
 import { readsOf } from '@/lib/api-reads';
+import { timedRead } from '@/lib/timed-read';
 
 /**
  * A league's contest list reads: its current contests, every finished year's and the finished
@@ -23,30 +24,28 @@ export function leagueContestReads(leagueId: string) {
 
 /**
  * A league's current contests (#1161): in setup, open and live. One read and one cache entry for
- * every page. A finished contest is on `leagueFinishedContestsQueryOptions`, one year at a time.
+ * every page, read again when the API says to, as a contest closes or starts. A finished contest is on `leagueFinishedContestsQueryOptions`, one year at a time.
  */
 export function leagueContestsQueryOptions(leagueId: string) {
   return queryOptions({
-    ...listCurrentContestsOptions({ path: { id: leagueId } }),
+    ...timedRead(listCurrentContestsOptions({ path: { id: leagueId } })),
     select: (answer) => answer.contests,
     enabled: Boolean(leagueId),
-    retry: false,
   });
 }
 
 /** The same read as `leagueContestsQueryOptions` for Manage contests' list, with whether the league has no contest at all, finished ones included. */
 export function currentContestRowsQueryOptions(leagueId: string) {
   return queryOptions({
-    ...listCurrentContestsOptions({ path: { id: leagueId } }),
+    ...timedRead(listCurrentContestsOptions({ path: { id: leagueId } })),
     select: ({ contests, noneInAnyView }) => ({ rows: contests, noneInAnyView }),
     enabled: Boolean(leagueId),
-    retry: false,
   });
 }
 
-/** `leagueContestsQueryOptions` for a page that does more than wait on it; a section gives the options to its card. */
+/** The same read whole, for League Home, whose countdowns count from when the list was answered (`asOfRead`). */
 export function useLeagueContestsQuery(leagueId: string) {
-  return useQuery(leagueContestsQueryOptions(leagueId));
+  return useQuery({ ...timedRead(listCurrentContestsOptions({ path: { id: leagueId } })), enabled: Boolean(leagueId) });
 }
 
 /**

@@ -7,6 +7,8 @@ import { ApiError, ApiUnexpectedAnswerError } from "@/lib/errors";
 import { Toaster } from "./toaster";
 import { dismissAllToasts, getShownToasts } from "@/lib/toast-store";
 import { Button } from "./action-button";
+import { refusalOf } from "./refusal";
+import { refusedByTheApi } from "@/test/refused-by-the-api";
 
 type Request = { path: { entryId: string } };
 type Answer = { entry: { id: string } };
@@ -94,7 +96,7 @@ describe("Button given an action runs the write itself", () => {
 
   it("hands the API's answer to `then` once the write has saved, and not when it is refused", async () => {
     const then = vi.fn();
-    const send = vi.fn<(request: Request) => Promise<Answer>>().mockRejectedValueOnce(new ApiError({}, 409)).mockResolvedValueOnce(answer);
+    const send = vi.fn<(request: Request) => Promise<Answer>>().mockRejectedValueOnce(refusedByTheApi()).mockResolvedValueOnce(answer);
     const write = apiWrite(mutationOf(send), { invalidates: () => [], log });
     inApp(<Button action={{ write, request, then }}>Start entry</Button>);
 
@@ -113,7 +115,7 @@ describe("Button given an action runs the write itself", () => {
   };
 
   it("says a refusal in the app-level message, in the definition's sentence when the API's code has no words, and draws nothing under the button", async () => {
-    refusedWith(new ApiError({}, 409), { fallback: "We could not start your entry." });
+    refusedWith(refusedByTheApi(), { fallback: "We could not start your entry." });
 
     expect(await screen.findByTestId("app-toast")).toHaveTextContent("We could not start your entry.");
     expect(screen.getByTestId("app-toast")).not.toHaveTextContent("Try again");
@@ -122,7 +124,7 @@ describe("Button given an action runs the write itself", () => {
   });
 
   it("keeps the refusal showing until the person dismisses it", async () => {
-    refusedWith(new ApiError({}, 409));
+    refusedWith(refusedByTheApi());
 
     expect(await screen.findByTestId("app-toast")).toHaveTextContent("That did not go through.");
     fireEvent.click(screen.getByRole("button", { name: "Dismiss" }));
@@ -131,21 +133,21 @@ describe("Button given an action runs the write itself", () => {
   });
 
   it("says the shared sentence, with no Try again, for a refusal when neither the API's code nor the definition has words", async () => {
-    refusedWith(new ApiError({}, 409));
+    refusedWith(refusedByTheApi());
 
     await waitFor(() => expect(getShownToasts().map((toast) => toast.title)).toEqual(["That did not go through."]));
   });
 
   it("falls back on the shared sentence when a definition's own is empty, so a refusal is never a blank box", async () => {
-    refusedWith(new ApiError({}, 409), { fallback: "" });
+    refusedWith(refusedByTheApi(), { fallback: "" });
 
     await waitFor(() => expect(getShownToasts().map((toast) => toast.title)).toEqual(["That did not go through."]));
   });
 
   it("takes its own last refusal away on the next press, so refused, refused, saved leaves only the confirmation", async () => {
     const send = vi.fn<(request: Request) => Promise<Answer>>()
-      .mockRejectedValueOnce(new ApiError({}, 409))
-      .mockRejectedValueOnce(new ApiError({}, 409))
+      .mockRejectedValueOnce(refusedByTheApi())
+      .mockRejectedValueOnce(refusedByTheApi())
       .mockResolvedValueOnce(answer);
     const write = apiWrite(mutationOf(send), { invalidates: () => [], log });
     inApp(<Button action={{ write, request }} data-testid="start">Start entry</Button>);
@@ -237,7 +239,7 @@ describe("Button given a write that asks first", () => {
   });
 
   it("shows a refusal inside the question, which stays open, and opens clean the next time", async () => {
-    const send = vi.fn((_request: Request) => Promise.reject<Answer>(new ApiError({}, 409)));
+    const send = vi.fn((_request: Request) => Promise.reject<Answer>(refusedByTheApi()));
     inApp(<Button action={{ write: asking(send), request, shown: { entryName: "Big Dawgs 2" } }} data-testid="withdraw">Withdraw</Button>);
 
     fireEvent.click(screen.getByTestId("withdraw"));
@@ -254,26 +256,26 @@ describe("Button given a write that asks first", () => {
   });
 });
 
-describe("Button that is unavailable", () => {
+describe("Button the API refuses", () => {
   it("puts the button and its reason together in one block", () => {
-    inApp(<Button placement={{ atRowEnd: true }} unavailable="Entries closed at 1:00 PM.">Start entry</Button>);
+    inApp(<Button placement={{ atRowEnd: true }} refusal={refusalOf("ContestEntryRefusal", "ENTRIES_CLOSED")}>Start entry</Button>);
 
     // eslint-disable-next-line testing-library/no-node-access -- the pair's wrapper has no role of its own
     const pair = screen.getByRole("button", { name: "Start entry" }).parentElement;
-    expect(pair).toContainElement(screen.getByText("Entries closed at 1:00 PM."));
+    expect(pair).toContainElement(screen.getByText("Entries are closed."));
   });
 
   it("says why under itself, tells a screen reader it is off, and a press does nothing", () => {
     const onClick = vi.fn();
-    inApp(<Button onClick={onClick} unavailable="Entries closed at 1:00 PM.">Start entry</Button>);
+    inApp(<Button onClick={onClick} refusal={refusalOf("ContestEntryRefusal", "ENTRIES_CLOSED")}>Start entry</Button>);
 
     const button = screen.getByRole("button", { name: "Start entry" });
     fireEvent.click(button);
 
     expect(onClick).not.toHaveBeenCalled();
     expect(button).toHaveAttribute("aria-disabled", "true");
-    expect(button).toHaveAccessibleDescription("Entries closed at 1:00 PM.");
-    expect(screen.getByText("Entries closed at 1:00 PM.")).toBeVisible();
+    expect(button).toHaveAccessibleDescription("Entries are closed.");
+    expect(screen.getByText("Entries are closed.")).toBeVisible();
   });
 });
 
@@ -323,7 +325,7 @@ describe("Button whose write waits with a group of writes", () => {
 
   it("takes its own refusal away when a later write of its group starts", async () => {
     const sendPick = vi.fn(() => Promise.resolve(answer));
-    const { savePick, submit } = pickAndSubmit(sendPick, () => Promise.reject(new ApiError({}, 409)));
+    const { savePick, submit } = pickAndSubmit(sendPick, () => Promise.reject(refusedByTheApi()));
     inApp(<><Button action={{ write: savePick, request }}>Pick Chiefs</Button><Button action={{ write: submit, request }}>Submit</Button></>);
 
     fireEvent.click(screen.getByRole("button", { name: "Submit" }));
@@ -335,7 +337,7 @@ describe("Button whose write waits with a group of writes", () => {
   });
 
   it("keeps its refusal while nothing else of its group has run, and a write outside the group leaves it standing", async () => {
-    const { submit } = pickAndSubmit(() => Promise.resolve(answer), () => Promise.reject(new ApiError({}, 409)));
+    const { submit } = pickAndSubmit(() => Promise.resolve(answer), () => Promise.reject(refusedByTheApi()));
     const other = apiWrite(mutationOf(() => Promise.resolve(answer)), { invalidates: () => [], saved: () => ({ title: "Reminder sent", tone: "success" }), log });
     inApp(<><Button action={{ write: other, request }}>Send reminder</Button><Button action={{ write: submit, request }}>Submit</Button></>);
 
@@ -364,7 +366,7 @@ describe("Button whose write waits with a group of writes", () => {
 
 describe("Button whose write words its refusal from the press", () => {
   it("says the definition's sentence filled from what this press showed", async () => {
-    const write = apiWrite<Answer, Request, { team: string }>(mutationOf(() => Promise.reject(new ApiError({}, 409))), {
+    const write = apiWrite<Answer, Request, { team: string }>(mutationOf(() => Promise.reject(refusedByTheApi())), {
       invalidates: () => [],
       refused: (_request, shown) => ({ fallback: `${shown.team} could not be removed.` }),
       log,
@@ -377,7 +379,7 @@ describe("Button whose write words its refusal from the press", () => {
   });
 
   it("says the shared refusal words, and stays on screen, when the definition's refusal function throws", async () => {
-    const write = apiWrite<Answer, Request>(mutationOf(() => Promise.reject(new ApiError({}, 409))), {
+    const write = apiWrite<Answer, Request>(mutationOf(() => Promise.reject(refusedByTheApi())), {
       invalidates: () => [],
       refused: () => {
         throw new Error("no words");

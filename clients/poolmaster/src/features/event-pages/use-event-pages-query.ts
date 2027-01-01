@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import type { ContestType, Sport } from '@poolmaster/contract';
 import { getEventPageAtSportAddressOptions, getEventPageOptions, listEventPagesOptions, type EventPageDto } from '@/lib/api';
 import { readWhenKnown } from '@/lib/api-reads';
+import { timedRead } from '@/lib/timed-read';
 
 /** An event page's address as its web address spells it (#2466): sport, sport league, page. */
 export type EventPageSegments = Pick<EventPageDto, 'sportUrlSegment' | 'sportLeagueUrlSegment' | 'urlSegment'>;
@@ -49,12 +50,9 @@ export function useEventPageAtSportAddressQuery(sportUrlSegment: string | undefi
 /**
  * The active event pages with a slot coming, soonest first (#1202), of one sport or every sport:
  * the Coming up rows. With `contestType`, only that type's offers and
- * the pages with one (#2507): the Clutch Card page.
+ * the pages with one (#2507): the Clutch Card page. Read again when the API says to, as an offer
+ * closes or a slot starts or ends.
  */
 export function useUpcomingEventPagesQuery(sport: Sport | null, contestType: ContestType | null = null) {
-  return useQuery({
-    ...listEventPagesOptions({ query: { ...(sport ? { sport } : {}), ...(contestType ? { contestType } : {}) } }),
-    select: (answer) => answer.eventPages,
-    retry: false,
-  });
+  return useQuery(timedRead(listEventPagesOptions({ query: { ...(sport ? { sport } : {}), ...(contestType ? { contestType } : {}) } })));
 }

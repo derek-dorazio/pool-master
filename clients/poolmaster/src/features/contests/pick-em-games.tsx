@@ -3,7 +3,7 @@ import { PickEmMode, PickOutcome } from '@poolmaster/contract';
 import type { WriteRequest } from '@/lib/api-writes';
 import { Notice, PickChoiceSet, Text } from '@/features/shared/ui';
 import { GameCard, type GameCardOutcome, type GameSide, type GameSidePress } from './game-card';
-import { pickGameName, isSurvivorWeek, teamPollRank, teamSpread, type PickEmGame, type PickEmSide, type PickEmTeam, type PickEmWeek } from './pick-em-week';
+import { pickGameName, teamPollRank, teamSpread, type PickEmGame, type PickEmSide, type PickEmTeam, type PickEmWeek } from './pick-em-week';
 import { gameNameLine, sideTeamLabel } from '@/lib/game-names';
 import { billedPickSides } from '@/lib/match-sides';
 
@@ -11,9 +11,9 @@ import { billedPickSides } from '@/lib/match-sides';
  * How a pick stands, as the API sends it once its game has locked. A survivor pick reads its week
  * as the API decides it (#1992); any other its outcome, a correct one with the points it earned.
  */
-function pickOutcome(gamePicks: PickEmWeek, pick: PickEmGame['pick']): GameCardOutcome | null {
+function pickOutcome(pick: PickEmGame['pick']): GameCardOutcome | null {
   if (pick === null || pick.outcome === null) return null;
-  if (isSurvivorWeek(gamePicks) && pick.survivorOutcome !== null) return { enum: 'SurvivorWeekOutcome', value: pick.survivorOutcome };
+  if (pick.survivorOutcome !== null) return { enum: 'SurvivorWeekOutcome', value: pick.survivorOutcome };
   return { enum: 'PickOutcome', value: pick.outcome, points: pick.outcome === PickOutcome.CORRECT ? pick.points : null };
 }
 
@@ -49,8 +49,10 @@ function savedTiebreaker({ tiebreakerValue }: Pick<PickEmWeek, 'tiebreakerValue'
  * pick, and a team it used in another week can't be tapped. The API says which games take a pick,
  * and marks a locked one against its result.
  */
-export function PickEmGames<TAnswer = never, TRequest extends WriteRequest = never, TShown = undefined>({ gamePicks, pressOf }: {
+export function PickEmGames<TAnswer = never, TRequest extends WriteRequest = never, TShown = undefined>({ gamePicks, isOneSet, pressOf }: {
   gamePicks: PickEmWeek;
+  /** Whether the week takes one team among all its games, as a survivor's does, so the week is the one set; otherwise each game is its own. */
+  isOneSet: boolean;
   /** What a press on a team does: the pick it saves, or a setup preview's trial. */
   pressOf: PressOf<TAnswer, TRequest, TShown>;
 }) {
@@ -59,8 +61,6 @@ export function PickEmGames<TAnswer = never, TRequest extends WriteRequest = nev
   if (games.length === 0) {
     return <Text as="p" data-testid="pick-em-no-games" variant="meta">{displayString('page.contests.gamesNoGames')}</Text>;
   }
-  // A survivor week takes one team among all its games, so the week is the one set; any other game is its own.
-  const isOneSet = isSurvivorWeek(gamePicks);
   const list = (
     <ul className="grid gap-3 lg:grid-cols-2" data-testid="pick-em-games">
       {games.map((game) => {
@@ -74,7 +74,7 @@ export function PickEmGames<TAnswer = never, TRequest extends WriteRequest = nev
             lock={{ isLocked: game.locked, locksAt: game.locksAt }}
             matchup={gameNameLine(game, sideTeamLabel)}
             notInSlate={!game.inSlate && slate !== null && slate.setAt !== null ? { topN: slate.rankedTopN } : null}
-            outcome={pickOutcome(gamePicks, game.pick)}
+            outcome={pickOutcome(game.pick)}
             pickName={game.canPick && !isOneSet ? pickGameName(game) : undefined}
             sides={[first, second].map((side) => gameSide(gamePicks, game, side, pressOf))}
             startsAt={game.kickoff}

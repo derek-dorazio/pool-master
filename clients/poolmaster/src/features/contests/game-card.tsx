@@ -1,4 +1,4 @@
-import { displayString, enumLabel } from '@poolmaster/contract/display-strings';
+import { displayString } from '@poolmaster/contract/display-strings';
 import type { GameSidePickRefusal, MatchStatus, PickOutcome, SurvivorWeekOutcome } from '@poolmaster/contract';
 import { Lock } from 'lucide-react';
 import type { ReactNode } from 'react';
@@ -11,6 +11,7 @@ import {
   LockedChoice,
   PickChoice,
   PickChoiceSet,
+  refusalOf,
   Text,
   useDisplayPreferences,
   type PickAction,
@@ -179,18 +180,12 @@ function GameSideLine<TAnswer, TRequest extends WriteRequest, TShown>({ side, te
       </NumberedLine>
     );
   }
-  const shared = { isChosen, testId: sideTestId, unavailable: sideRefusalWords(side) };
+  const shared = { isChosen, testId: sideTestId, refusal: refusalOf('GameSidePickRefusal', side.pickRefusal ?? null, { where: side.usedIn ?? null }) };
   const name = <SideName side={side} testId={testId} />;
   const numberTestId = `${testId}-confidence`;
   return press.trial === undefined
     ? <PickChoice {...shared} number={press.number && { ...press.number, testId: numberTestId }} pick={press.pick}>{name}</PickChoice>
     : <PickChoice {...shared} number={press.number && { ...press.number, testId: numberTestId }} trial={press.trial}>{name}</PickChoice>;
-}
-
-/** Why the side takes no press, in words: with the week it names, "Used · Week 11". */
-function sideRefusalWords({ pickRefusal, usedIn }: Pick<GameSide, 'pickRefusal' | 'usedIn'>): string | undefined {
-  if (!pickRefusal) return undefined;
-  return usedIn ? displayString('page.contests.optionUsed', { where: usedIn }) : enumLabel('GameSidePickRefusal', pickRefusal);
 }
 
 function NumberedLine({ children, number }: { children: ReactNode; number: ReactNode }) {

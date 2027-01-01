@@ -109,7 +109,7 @@ export type ContestCoveredSlotDto = z.infer<typeof ContestCoveredSlotDtoSchema>;
 
 
 const ContestEntryReminderOfferDtoSchema = z.object({
-  block: z.enum(EntryReminderBlock).nullable().describe('Why no reminder can be sent now, by the rule `sendContestEntryReminder` refuses by; null when one can. ENTRIES_CLOSED: the contest takes no entries. NOT_IN_PLAN: the league\'s plan leaves entry reminders out, so show the button locked. SENT_RECENTLY: one was sent for the slot being entered; the next may go at `availableAgainAt`.'),
+  block: z.enum(EntryReminderBlock).nullable().describe('Why no reminder can be sent now, by the rule `sendContestEntryReminder` refuses by; null when one can. ENTRIES_CLOSED: the contest takes no entries. NOT_IN_PLAN: the league\'s plan leaves entry reminders out, which its plan note says where to change. SENT_RECENTLY: one was sent for the slot being entered; the next may go at `availableAgainAt`.'),
   availableAgainAt: z.iso.datetime().nullable().describe('When the next reminder may be sent, while `block` is SENT_RECENTLY; null otherwise.'),
 }).describe('Whether a commissioner may send the contest\'s entry reminder by hand now (#4109). It does not say whether anyone is left to remind: the send answers that (409 CONTEST_ENTRY_REMINDER_NOBODY_LEFT).');
 export type ContestEntryReminderOfferDto = z.infer<typeof ContestEntryReminderOfferDtoSchema>;

@@ -1,10 +1,10 @@
-import { ContestEntryStatus, ContestType, LeaderboardKind, PickOutcome } from '@poolmaster/contract';
+import { LeaderboardKind, PickOutcome } from '@poolmaster/contract';
 import { displayString } from '@poolmaster/contract/display-strings';
 import type { ContestDetailDto, ContestEntryDetailDto, ContestEntryStandingDetailDto } from '@/lib/api';
 import { buildLeagueContestPath } from '@/features/leagues/league-routing';
 import { BackButton, ErrorState, LoadingState, Notice, SectionCard, StatStrip, TeamLine, formatPlace, type StatStripItem } from '@/features/shared/ui';
 import { errorCodeMessage, extractErrorMessage, hasErrorCode } from '@/lib/errors';
-import { entrySlotStatus, type ContestCoveredSlot } from './contest-events';
+import type { ContestCoveredSlot } from './contest-events';
 import { LEADERBOARD_REFUSAL_CODES } from './contest-leaderboard';
 import { slotResultOf } from './entry-slot-result';
 import { EntryStandingBody } from './components';
@@ -45,15 +45,15 @@ function typeStats({ standing, totalText }: ContestEntryStandingDetailDto): Stat
   }
 }
 
-function EntryStanding({ contest, isMine, isMissedWeek, slot, standing }: {
+function EntryStanding({ contest, isMine, slot, standing }: {
   contest: ContestDetailDto;
   isMine: boolean;
-  /** A pick'em week that closed before the entry submitted it. */
-  isMissedWeek: boolean;
   slot: ContestCoveredSlot;
   standing: ContestEntryStandingDetailDto;
 }) {
   const isBracket = standing.standing.kind === LeaderboardKind.BRACKET;
+  // A pick'em week the API says the entry missed (#4381). A survivor's missed week says so in its own body, as the week that cost it.
+  const isMissedWeek = standing.slotMissed && standing.standing.kind === LeaderboardKind.PICK_EM;
   const slotResult = slotResultOf(contest, slot, standing);
   return (
     <>
@@ -103,6 +103,5 @@ export function EntryResultStandingSection({ contest, entry, isMine, slot }: {
 }) {
   const { data, error, refetch } = useContestEntryStandingQuery({ contestId: contest.id, entryId: entry.id, contestSeasonSlotId: slot.contestSeasonSlotId });
   if (!data) return <StandingPending contestId={contest.id} error={error} onRetry={() => void refetch()} />;
-  const isMissedWeek = contest.contestType === ContestType.PICK_EM && slot.isRevealed && entrySlotStatus(entry, slot) === ContestEntryStatus.DRAFT;
-  return <EntryStanding contest={contest} isMine={isMine} isMissedWeek={isMissedWeek} slot={slot} standing={data} />;
+  return <EntryStanding contest={contest} isMine={isMine} slot={slot} standing={data} />;
 }

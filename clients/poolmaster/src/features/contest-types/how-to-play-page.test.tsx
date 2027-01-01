@@ -172,7 +172,7 @@ async function waysToPlayHeading() {
 describe('How to Play', () => {
   it('zooms in on a chosen sport\'s coming events: a Coming up card per event page, linking to it', async () => {
     listContestConfigTemplatesMock.mockResolvedValue({ data: { templates: GOLF_AND_FOOTBALL } });
-    listEventPagesMock.mockResolvedValue({ data: { eventPages: [championshipWeekendFixture()] } });
+    listEventPagesMock.mockResolvedValue({ data: { answeredAt: '2027-01-01T12:00:00.000Z', checkAgainAt: null, eventPages: [championshipWeekendFixture()] } });
     renderPage('/how-to-play?sport=football');
 
     expect(await screen.findByTestId('how-to-play-coming-up-championship-weekend')).toHaveAttribute('href', '/play/football/nfl/championship-weekend');

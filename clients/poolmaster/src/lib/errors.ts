@@ -1,7 +1,7 @@
 import { zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
 import { displayString, hasDisplayString, type DisplayStringKey, type DisplayStringValues, type ErrorContext } from '@poolmaster/contract/display-strings';
 import { z } from 'zod';
-import { isApiErrorCode, type ApiErrorCode } from '@poolmaster/contract';
+import { ApiErrorKind, isApiErrorCode, type ApiErrorCode } from '@poolmaster/contract';
 import type { ErrorEnvelope } from '@/lib/api';
 
 /**
@@ -96,13 +96,15 @@ export function extractErrorMessage(
 /**
  * An SDK refusal as a real `Error`, made once by the client's error interceptor (`lib/api.ts`),
  * so every rejected SDK call throws one. A payload that is the backend error envelope contributes
- * its code, message and details; anything else (a proxy's HTML page) leaves them unset. The
+ * its code, kind, message and details; anything else (a proxy's HTML page) leaves them unset. The
  * message is for logs: screens show `extractErrorMessage`, which reads the code.
  */
 export class ApiError extends Error {
   readonly code?: string;
+  /** What kind of answer it is, as the API states it: what tells a refusal from a "not now" and a fault. Unset when the answer is not the API's. */
+  readonly kind?: ApiErrorKind;
   readonly details?: unknown;
-  /** The HTTP status the API answered with, where the client knew it: what tells a refusal (4xx) from a server fault (5xx). */
+  /** The HTTP status the API answered with, where the client knew it. For logs: a screen goes by `kind`. */
   readonly status?: number;
 
   constructor(payload: unknown, status?: number) {
@@ -110,26 +112,50 @@ export class ApiError extends Error {
     super(envelope?.message ?? DEFAULT_FALLBACK);
     this.name = 'ApiError';
     this.code = envelope?.code;
+    this.kind = envelope?.kind;
     this.details = envelope?.details;
     this.status = status;
   }
 }
 
-/** Answers that say "not now" rather than "no": the request took too long (408), or came too often (429). */
-const NOT_NOW: readonly number[] = [408, 429];
+/**
+ * What an error's kind asks of the person: `no`, the API refused and would again; `notNow`, the
+ * same request goes through shortly and the code's own words say what to do; `fault`, something
+ * broke and trying again may work. The one place a failed read or write is sorted, by every kind,
+ * so a kind the API adds does not compile until it is placed here. Never a list of codes, and
+ * never a status number (`rules/react-ui-rules.md` §5).
+ */
+function meaningOf(kind: ApiErrorKind): 'no' | 'notNow' | 'fault' {
+  switch (kind) {
+    case ApiErrorKind.NOT_SIGNED_IN:
+    case ApiErrorKind.NO_ACCESS:
+    case ApiErrorKind.NOT_FOUND:
+    case ApiErrorKind.INVALID_LINK:
+    case ApiErrorKind.INVALID_REQUEST:
+    case ApiErrorKind.VALIDATION:
+    case ApiErrorKind.CONFLICT:
+    case ApiErrorKind.PLAN_LIMIT:
+      return 'no';
+    case ApiErrorKind.RATE_LIMIT:
+    case ApiErrorKind.BUSY:
+      return 'notNow';
+    case ApiErrorKind.INTERNAL:
+      return 'fault';
+  }
+}
 
 /**
- * Whether the API answered and said no (4xx), so asking again would get the same answer. False
- * where trying again may work: a fault of its own (5xx), no answer at all, a request that took
- * too long or a rate limit. The one rule for offering Try again, for reads and writes alike.
+ * Whether the API answered and said no, so asking again would get the same answer. False where
+ * trying again may work: a fault of its own, a "not now", no answer at all, or an answer that is
+ * not the API's (a proxy's page). The one rule for offering Try again, for reads and writes alike.
  */
-export function isRefusal(error: unknown): error is ApiError {
-  return error instanceof ApiError && error.status !== undefined && error.status < 500 && !NOT_NOW.includes(error.status);
+export function isRefusal(error: unknown): error is ApiError & { readonly kind: ApiErrorKind } {
+  return error instanceof ApiError && error.kind !== undefined && meaningOf(error.kind) === 'no';
 }
 
 /** The code of a "not now" answer, whose own words say what to do; undefined for any other error. */
 export function notNowCodeOf(error: unknown): ApiErrorCode | undefined {
-  return error instanceof ApiError && error.status !== undefined && NOT_NOW.includes(error.status) ? refusalCodeOf(error) : undefined;
+  return error instanceof ApiError && error.kind !== undefined && meaningOf(error.kind) === 'notNow' ? refusalCodeOf(error) : undefined;
 }
 
 /**
@@ -151,7 +177,7 @@ export class ApiUnexpectedAnswerError extends Error {
  * A refusal as `errorDetailsOf` (`@poolmaster/contract/error-details`) reads it: its code and
  * details, from the SDK's `ApiError` or an error envelope; undefined for anything else (#3557).
  */
-export function refusalOf(error: unknown): { code?: string; details?: unknown } | undefined {
+export function errorAnswerOf(error: unknown): { code?: string; details?: unknown } | undefined {
   if (error instanceof ApiError) return { code: error.code, details: error.details };
   return isErrorEnvelope(error) ? error.error : undefined;
 }

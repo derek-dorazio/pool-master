@@ -6,6 +6,7 @@ import { addressesIn } from "./email-addresses";
 import { cn } from "./class-names";
 import { Checkbox, Input } from "./form-field";
 import { Icon } from "./icon";
+import type { StatedRefusal } from "./refusal";
 import { SegmentedControl } from "./tabs";
 import { Text } from "./text";
 
@@ -23,8 +24,8 @@ export type ChoiceOption = {
   label: string;
   /** One line under the label, on the cards look. */
   description?: string;
-  /** Why it cannot be chosen, as the API gave it. It stays visible and says so. */
-  unavailable?: string;
+  /** Why the API says it cannot be chosen now. It stays visible and says so. */
+  refusal?: StatedRefusal | null;
   picture?: ReactNode;
 };
 
@@ -41,34 +42,22 @@ export function FormChoice({ label, look, onChange, options, testId, value, ...l
     return (
       <div aria-label={label} className="grid gap-2" role="radiogroup" {...link}>
         {options.map((option) => (
-          <div className="space-y-1" key={option.value}>
-            <ChoiceCard isDisabled={option.unavailable !== undefined} isSelected={option.value === value} onSelect={() => onChange(option.value)} testId={`${testId}-${option.value}`}>
-              {option.picture}
-              <ChoiceCardText description={option.description} label={option.label} />
-            </ChoiceCard>
-            {/* Under the card, not in it: a card that is off is dimmed, and the reason has to be read. */}
-            {option.unavailable === undefined ? null : <Text data-testid={`${testId}-${option.value}-unavailable`} tone="muted" variant="caption">{option.unavailable}</Text>}
-          </div>
+          <ChoiceCard isSelected={option.value === value} key={option.value} onSelect={() => onChange(option.value)} refusal={option.refusal} testId={`${testId}-${option.value}`}>
+            {option.picture}
+            <ChoiceCardText description={option.description} label={option.label} />
+          </ChoiceCard>
         ))}
       </div>
     );
   }
-  const unavailable = options.filter((option) => option.unavailable !== undefined);
   return (
-    <div className="space-y-1">
-      <SegmentedControl
-        aria-label={label}
-        onChange={onChange}
-        options={options.map((option) => ({ disabled: option.unavailable !== undefined, label: option.label, testId: `${testId}-${option.value}`, value: option.value }))}
-        value={value}
-        {...link}
-      />
-      {unavailable.map((option) => (
-        <Text data-testid={`${testId}-${option.value}-unavailable`} key={option.value} tone="muted" variant="caption">
-          <Text as="span" size="inherit" tone="inherit" weight="semibold">{option.label}</Text> {option.unavailable}
-        </Text>
-      ))}
-    </div>
+    <SegmentedControl
+      aria-label={label}
+      onChange={onChange}
+      options={options.map((option) => ({ label: option.label, refusal: option.refusal, testId: `${testId}-${option.value}`, value: option.value }))}
+      value={value}
+      {...link}
+    />
   );
 }
 

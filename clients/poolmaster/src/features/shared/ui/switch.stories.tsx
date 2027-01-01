@@ -1,7 +1,6 @@
 import type { StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
 import type { ApiSaveOnPress } from "@/lib/api-writes";
-import { ApiError } from "@/lib/errors";
 import { answerAfter, gallerySaveOnPress } from "@/test/gallery-sends";
 import { SectionCard, SectionRow, SectionRows } from "./section-card";
 import { OnlyMineSwitch } from "./only-mine-switch";
@@ -11,6 +10,8 @@ import { FilterPicker } from "./filter-picker";
 import { FormPage } from "./form-page";
 import { ViewFilter } from "./view-filter";
 import type { GalleryMeta } from "../../../../.storybook/inventory";
+import { refusedByTheApi } from "@/test/refused-by-the-api";
+import { refusalOf, type StatedRefusal } from "./refusal";
 
 type Request = { path: { settingId: string }; body: { enabled: boolean } };
 type Answer = { enabled: boolean };
@@ -19,10 +20,10 @@ type Send = (request: Request) => Promise<Answer>;
 // The gallery has no API: these stand in for a feature's write definitions, and answer by a timer.
 const saveOf = (send: Send) => gallerySaveOnPress(send, { action: "gallery.flip", refused: "We could not save that change." });
 const neverLands = saveOf(() => new Promise<Answer>(() => undefined));
-const isRefused = saveOf(answerAfter(800, () => { throw new ApiError({}, 409); }));
+const isRefused = saveOf(answerAfter(800, () => { throw refusedByTheApi(); }));
 
 /** A row of settings on one write, holding the values a page would read from the API. */
-function Settings({ names, write }: { names: string[]; write?: ApiSaveOnPress<Answer, Request> }) {
+function Settings({ names, refusal, write }: { names: string[]; refusal?: StatedRefusal | null; write?: ApiSaveOnPress<Answer, Request> }) {
   const [off, setOff] = useState<string[]>([]);
   const [saves] = useState(() => write ?? saveOf(answerAfter(1200, ({ body, path }) => {
     setOff((names) => (body.enabled ? names.filter((name) => name !== path.settingId) : [...names, path.settingId]));
@@ -38,6 +39,7 @@ function Settings({ names, write }: { names: string[]; write?: ApiSaveOnPress<An
                 action={{ write: saves, request: (next) => ({ path: { settingId: name }, body: { enabled: next } }) }}
                 checked={!off.includes(name)}
                 label={name}
+                refusal={refusal}
                 testId={name}
               />
             )}
@@ -90,6 +92,9 @@ export const Group: Story = { args: { names: ["Contest updates", "Live standings
 
 /** Flip it to see the busy look held. */
 export const Busy: Story = { args: { names: ["Contest updates", "Live standings"], write: neverLands } };
+
+/** The API rules the setting out now: the switch is held and says why under itself. */
+export const RuledOut: Story = { args: { refusal: refusalOf("LeagueChangeRefusal", "LEAGUE_INACTIVE") } };
 
 /** Flip it: it goes back, and the reason shows in the app-level message until dismissed. */
 export const Refused: Story = { args: { write: isRefused } };

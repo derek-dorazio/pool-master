@@ -8,6 +8,7 @@ import { PageHeader } from "./page-header";
 import { RowActionsMenu } from "./row-actions-menu";
 import { SectionCard, SectionRow, SectionRows } from "./section-card";
 import { Stack } from "./layout";
+import { refusalOf } from "./refusal";
 import type { GalleryMeta } from "../../../../.storybook/inventory";
 
 const view = actionOf.goes({ label: "View contest", to: "/contests/masters-pool" });
@@ -25,7 +26,7 @@ const meta = {
       {
         piece: { ActionSlot },
         kind: "composite",
-        job: "Draws a slot's `actionOf` data for the shared piece that has the slot, and decides what a page used to: the size from the place, the order (the main action is listed first and drawn last; a remove or a delete is never the main one and is drawn first), and the fold. Up to two actions are their standard buttons; more than two keep the main one and fold the rest into the \"⋯\" menu, and so does a section row's second action on a phone. A folded action asks, runs, says why it is unavailable and reports as its button would.",
+        job: "Draws a slot's `actionOf` data for the shared piece that has the slot, and decides what a page used to: the size from the place, the order (the main action is listed first and drawn last; a remove or a delete is never the main one and is drawn first), and the fold. Up to two actions are their standard buttons; more than two keep the main one and fold the rest into the \"⋯\" menu, and so does a section row's second action on a phone. A folded action asks, runs, says why the API refuses it and reports as its button would.",
         useWhen: "You are building or changing a shared piece that has an action slot. A page never draws it: it gives the piece's slot its `actionOf` data.",
         notWhen: [
           { when: "the actions are a list row's quick actions with nothing shown in the row", use: { RowActionsMenu } },
@@ -55,7 +56,7 @@ export const InEachPiece: Story = {
         <SectionRows>
           <SectionRow actions={[view, remove]} facts="2 entries" name="Big Dawgs" />
           <SectionRow actions={[view, edit, remove]} facts="1 entry" name="Fairway Frank" />
-          <SectionRow actions={[actionOf.runs({ label: "Send reminder", action: { write: sampleReminds, request: sampleRequest }, unavailable: "This team has submitted its picks." })]} facts="1 entry" name="Bogey Brigade" />
+          <SectionRow actions={[actionOf.runs({ label: "Send reminder", action: { write: sampleReminds, request: sampleRequest }, refusal: refusalOf("EntryReminderBlock", "ENTRIES_CLOSED", { when: null }) })]} facts="1 entry" name="Bogey Brigade" />
         </SectionRows>
       </SectionCard>
       <EmptyState action={actionOf.create({ label: "Create contest", to: "/contests/new" })} body="Create one to get your league playing." title="No contests yet" />

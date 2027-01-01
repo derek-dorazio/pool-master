@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { describe, expect, it, vi } from "vitest";
 import { SegmentedControl } from "./tabs";
+import { refusalOf } from "./refusal";
 
 describe("pool-master-3lo.13: shared Tabs and SegmentedControl primitives", () => {
   it("marks the chosen segment in the selected-tab blue with white text", () => {
@@ -144,5 +145,46 @@ describe("pool-master-3lo.13: shared Tabs and SegmentedControl primitives", () =
     await userEvent.tab({ shift: true });
 
     expect(screen.getByRole("radio", { name: "History" })).toHaveFocus();
+  });
+});
+
+describe("SegmentedControl with a segment the API refuses", () => {
+  const draw = (onChange: (value: string) => void) => render(
+    <SegmentedControl
+      aria-label="Range"
+      onChange={onChange}
+      options={[
+        { label: "Week", value: "week" },
+        { label: "Season", refusal: refusalOf("ContestEntryRefusal", "ENTRIES_CLOSED"), testId: "range-season", value: "season" },
+        { label: "All", refusal: refusalOf("ContestEntryRefusal", null), value: "all" },
+      ]}
+      value="week"
+    />,
+  );
+
+  it("holds the segment, says the API's reason under the segments with its name, and reports no press on it", async () => {
+    const onChange = vi.fn();
+    draw(onChange);
+
+    const season = screen.getByRole("radio", { name: "Season" });
+    expect(season).toHaveAttribute("aria-disabled", "true");
+    expect(season).toHaveAccessibleDescription("Season Entries are closed.");
+    expect(screen.getByTestId("range-season-refused")).toBeVisible();
+    await userEvent.click(season);
+    expect(onChange).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole("radio", { name: "All" }));
+    expect(onChange).toHaveBeenCalledWith("all");
+  });
+
+  it("lets Tab reach the refused segment, so its reason can be heard, and the arrow keys pass over it", async () => {
+    const onChange = vi.fn();
+    draw(onChange);
+
+    await userEvent.tab();
+    await userEvent.keyboard("{ArrowRight}");
+    expect(onChange).toHaveBeenLastCalledWith("all");
+    screen.getByRole("radio", { name: "Week" }).focus();
+    await userEvent.tab();
+    expect(screen.getByRole("radio", { name: "Season" })).toHaveFocus();
   });
 });

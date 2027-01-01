@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { displayString } from '@poolmaster/contract/display-strings';
-import { ApiError, ApiUnexpectedAnswerError, errorCodeMessage, errorIssuePaths, extractErrorMessage, hasErrorCode, isErrorEnvelope } from './errors';
+import { ApiError, ApiUnexpectedAnswerError, errorCodeMessage, errorIssuePaths, extractErrorMessage, hasErrorCode, isErrorEnvelope, isRefusal, notNowCodeOf } from './errors';
+import { refusedByTheApi } from '@/test/refused-by-the-api';
 
 describe('isErrorEnvelope', () => {
   it('accepts the backend envelope with code, message and optional details', () => {
@@ -136,5 +137,26 @@ describe('errorIssuePaths', () => {
   it('finds no paths on an error without validation issues, so nothing is placed on a field', () => {
     expect(errorIssuePaths(new ApiError({ error: { code: 'SETTINGS_CONFLICT', kind: 'CONFLICT', message: 'conflict' } }))).toEqual([]);
     expect(errorIssuePaths(new Error('network'))).toEqual([]);
+  });
+});
+
+describe('what an error\'s kind asks of the person', () => {
+  it.each([
+    'NOT_SIGNED_IN', 'NO_ACCESS', 'NOT_FOUND', 'INVALID_LINK', 'INVALID_REQUEST', 'VALIDATION', 'CONFLICT', 'PLAN_LIMIT',
+  ] as const)('takes %s as the API saying no, whatever its code, so no screen offers to try again', (kind) => {
+    expect(isRefusal(refusedByTheApi(kind))).toBe(true);
+    expect(notNowCodeOf(refusedByTheApi(kind, 'RATE_LIMITED'))).toBeUndefined();
+  });
+
+  it.each(['RATE_LIMIT', 'BUSY'] as const)('takes %s as "not now", and gives its code for the words that say what to do', (kind) => {
+    expect(isRefusal(refusedByTheApi(kind))).toBe(false);
+    expect(notNowCodeOf(refusedByTheApi(kind, 'RATE_LIMITED'))).toBe('RATE_LIMITED');
+  });
+
+  it('takes the API\'s own fault, an answer that is not the API\'s, and no answer at all as worth trying again', () => {
+    for (const error of [refusedByTheApi('INTERNAL'), new ApiError('<html>Bad gateway</html>', 400), new TypeError('Failed to fetch')]) {
+      expect(isRefusal(error)).toBe(false);
+      expect(notNowCodeOf(error)).toBeUndefined();
+    }
   });
 });

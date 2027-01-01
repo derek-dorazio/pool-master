@@ -902,7 +902,10 @@
     "NOT_OPEN_MS": "epic #4418: #4441: hoursBeforeClose on the CONTEST_NOT_OPEN EmailTemplateDefinition",
     "JUST_CREATED_MS": "epic #4418: #4441: quietHoursAfterCreated on the CONTEST_NOT_OPEN EmailTemplateDefinition",
     "DIGEST_WINDOW_MS": "epic #4418: #4441: windowDays on the EVENT_WEEKLY_DIGEST EmailTemplateDefinition",
-    "AFTER_OPENED_QUIET_MS": "epic #4418: #4441: quietHoursAfterOpened on the CONTEST_ENTRY_REMINDER EmailTemplateDefinition"
+    "AFTER_OPENED_QUIET_MS": "epic #4418: #4441: quietHoursAfterOpened on the CONTEST_ENTRY_REMINDER EmailTemplateDefinition",
+    "unavailable=": "epic #4368: #4404: refusal on the shared pieces, made by refusalOf from an API refusal",
+    "unavailable?:": "epic #4368: #4404: refusal on the shared pieces, made by refusalOf from an API refusal",
+    "takesPermanentDelete": "epic #4368: #4404: leagueDeleteRefusal (shared/domain/league-status.ts)"
   },
   "ROUND_NAMES_FROM_FINAL": 0,
   "roundLabel": 0,
@@ -1723,13 +1726,13 @@
   "PREDICTION_TIEBREAKER_MISSING": 0,
   "canSubmit": 0,
   "submitBlockedReason": 0,
-  "contestBoardOf": 3,
+  "contestBoardOf": 0,
   "formatTimeUntil": 0,
-  "formatEventStartsIn": 5,
-  "formatStartsIn": 4,
-  "useMinuteClock": 4,
-  "CONTEST_POLL_INTERVAL_MS": 5,
-  "shouldPollContestEntries": 5,
+  "formatEventStartsIn": 0,
+  "formatStartsIn": 0,
+  "useMinuteClock": 0,
+  "CONTEST_POLL_INTERVAL_MS": 0,
+  "shouldPollContestEntries": 0,
   "JOBS_KEPT_DAYS": 2,
   "CONTEST_FORMAT_BY_CONTEST_TYPE": 0,
   "contestFormatForContestType": 0,
@@ -1805,5 +1808,8 @@
   "NOT_OPEN_MS": 0,
   "JUST_CREATED_MS": 0,
   "DIGEST_WINDOW_MS": 0,
-  "AFTER_OPENED_QUIET_MS": 0
+  "AFTER_OPENED_QUIET_MS": 0,
+  "unavailable=": 0,
+  "unavailable?:": 0,
+  "takesPermanentDelete": 0
 }

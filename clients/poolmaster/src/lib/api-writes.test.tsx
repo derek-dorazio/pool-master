@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { apiSaveOnPress, apiStep, apiWrite, useWrite } from './api-writes';
 import { ApiError } from './errors';
 import { getShownToasts } from './toast-store';
+import { refusedByTheApi } from '@/test/refused-by-the-api';
 
 const { logged } = vi.hoisted(() => ({ logged: [] as unknown[] }));
 
@@ -310,7 +311,7 @@ describe('useWrite runs one defined write', () => {
   });
 
   it('says to try again when a save is turned away by a rate limit with no words of its own, as a read does, since the next try may work', async () => {
-    const write = apiWrite(generatedMutation(() => Promise.reject(new ApiError({}, 429))), { invalidates: () => [], saved: () => ({ title: 'Team saved' }), log });
+    const write = apiWrite(generatedMutation(() => Promise.reject(refusedByTheApi('RATE_LIMIT'))), { invalidates: () => [], saved: () => ({ title: 'Team saved' }), log });
     const { result } = renderHook(() => useWrite(write), { wrapper: within(newClient()) });
 
     let outcome: Awaited<ReturnType<typeof result.current.run>> | undefined;
@@ -320,7 +321,7 @@ describe('useWrite runs one defined write', () => {
   });
 
   it('words a refusal from the refused run\'s own request and shown words when the definition\'s refusal is a function, in the outcome and on the hook', async () => {
-    const write = apiWrite<TeamAnswer, TeamRequest, { owner: string }>(generatedMutation(() => Promise.reject(new ApiError({}, 409))), {
+    const write = apiWrite<TeamAnswer, TeamRequest, { owner: string }>(generatedMutation(() => Promise.reject(refusedByTheApi())), {
       invalidates: () => [],
       refused: (sent, shown) => ({ fallback: `${shown.owner} could not rename ${sent.path.teamId}.` }),
       log,

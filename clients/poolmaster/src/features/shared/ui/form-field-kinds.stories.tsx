@@ -4,6 +4,7 @@ import { gallerySaves } from "@/test/form-gallery-sample";
 import { FormDialog } from "./form-dialog";
 import { FormChecks, FormChoice, FormEmails, LockedValue } from "./form-field-kinds";
 import { FormPage } from "./form-page";
+import { refusalOf } from "./refusal";
 import type { GalleryMeta } from "../../../../.storybook/inventory";
 
 // Stands in for a generated request schema.
@@ -15,11 +16,11 @@ const zSetUpRequest = z.object({
   timeZone: z.string().min(1),
   scoring: z.enum(["STANDARD", "CONFIDENCE"]),
 });
-// In an app these rows, with what is unavailable or locked and why, come from an API read.
+// In an app these rows, with what is refused or locked and why, come from an API read.
 const COVERS = [
   { value: "WEEK", label: "One week", description: "Every game of one week." },
   { value: "SEASON", label: "Whole season", description: "Every week, one board." },
-  { value: "PLAYOFFS", label: "Playoffs", unavailable: "The playoffs have started." },
+  { value: "PLAYOFFS", label: "Playoffs", refusal: refusalOf("ContestEntryRefusal", "ENTRIES_CLOSED") },
 ] as const;
 const PICK_STYLES = [{ value: "STRAIGHT", label: "Straight up" }, { value: "SPREAD", label: "Against the spread" }] as const;
 const REMINDERS = [{ value: "OPENS", label: "When picks open" }, { value: "CLOSES", label: "Before picks close" }, { value: "RESULTS", label: "When results are in", locked: "Results emails always go out." }] as const;

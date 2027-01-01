@@ -5,7 +5,6 @@ import type { ReactNode } from "react";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { apiWrite } from "@/lib/api-writes";
-import { ApiError } from "@/lib/errors";
 import { dismissAllToasts, getShownToasts } from "@/lib/toast-store";
 import { setDeviceWidth } from "@/test/device-color-scheme";
 import type { ActionData } from "./action-data";
@@ -18,6 +17,8 @@ import { SectionCard, SectionRow, SectionRows } from "./section-card";
 import { EmptyState } from "./state";
 import { StatusPage } from "./status-page";
 import { Toaster } from "./toaster";
+import { refusalOf } from "./refusal";
+import { refusedByTheApi } from "@/test/refused-by-the-api";
 
 type Request = { path: { teamId: string } };
 type Answer = { team: { id: string } };
@@ -121,15 +122,15 @@ describe("each builder draws its standard button", () => {
     const action = { write: askingWrite(send), request };
     inApp(
       <>
-        <ActionSlot actions={actionOf.runs({ label: "Send reminder", action: { write: plainWrite(send), request }, unavailable: "Everyone has submitted." })} place="title" />
-        <ActionSlot actions={actionOf.goes({ label: "View contest", to: "/contest", unavailable: "The contest is not open yet." })} place="title" />
-        <ActionSlot actions={actionOf.opens({ label: "Scoring details", opens, unavailable: "Scoring is not set." })} place="title" />
-        <ActionSlot actions={actionOf.remove({ action, unavailable: "A league keeps one team." })} place="title" />
-        <ActionSlot actions={actionOf.delete({ action, unavailable: "The contest has started." })} place="title" />
+        <ActionSlot actions={actionOf.runs({ label: "Send reminder", action: { write: plainWrite(send), request }, refusal: refusalOf("EntryReminderBlock", "ENTRIES_CLOSED", { when: null }) })} place="title" />
+        <ActionSlot actions={actionOf.goes({ label: "View contest", to: "/contest", refusal: refusalOf("ContestEntryRefusal", "CONTEST_FULL") })} place="title" />
+        <ActionSlot actions={actionOf.opens({ label: "Scoring details", opens, refusal: refusalOf("PickPreviewRefusal", "FIELD_NOT_LOADED") })} place="title" />
+        <ActionSlot actions={actionOf.remove({ action, refusal: refusalOf("SquadChangeRefusal", "SQUAD_INACTIVE") })} place="title" />
+        <ActionSlot actions={actionOf.delete({ action, refusal: refusalOf("ContestEntryRefusal", "ENTRIES_CLOSED") })} place="title" />
       </>,
     );
 
-    for (const [name, reason] of [["Send reminder", "Everyone has submitted."], ["View contest", "The contest is not open yet."], ["Scoring details", "Scoring is not set."], ["Remove", "A league keeps one team."], ["Delete", "The contest has started."]] as const) {
+    for (const [name, reason] of [["Send reminder", "Entries are closed, so there is nobody to remind."], ["View contest", "This contest is full."], ["Scoring details", "You can preview the picks once the field is in."], ["Remove", "This team is inactive, so it takes no changes until an owner joins it again."], ["Delete", "Entries are closed."]] as const) {
       const button = screen.getByRole("button", { name });
       expect(button).toHaveAttribute("aria-disabled", "true");
       expect(button).toHaveAccessibleDescription(reason);
@@ -183,7 +184,7 @@ describe("the slot decides the order and the fold", () => {
   });
 
   it("a folded remove still asks, and shows its refusal inside the question, as its button would", async () => {
-    const send = vi.fn(() => Promise.reject(new ApiError({}, 409)));
+    const send = vi.fn(() => Promise.reject(refusedByTheApi()));
     inApp(<ActionSlot actions={three(send)} place="header" />);
 
     await userEvent.click(screen.getByRole("button", { name: "More actions" }));
@@ -197,7 +198,7 @@ describe("the slot decides the order and the fold", () => {
   });
 
   it("a folded write that asks nothing runs from the menu and reports its refusal in the app-level message", async () => {
-    const send = vi.fn(() => Promise.reject(new ApiError({}, 409)));
+    const send = vi.fn(() => Promise.reject(refusedByTheApi()));
     inApp(<ActionSlot actions={[actionOf.goes({ label: "View team", to: "/team" }), actionOf.edit({ to: "/edit" }), actionOf.runs({ label: "Send reminder", action: { write: plainWrite(send), request } })]} place="header" />);
 
     await userEvent.click(screen.getByRole("button", { name: "More actions" }));
@@ -209,16 +210,16 @@ describe("the slot decides the order and the fold", () => {
 
   it("a folded action that cannot be chosen stays in the menu with its reason, and a press sends nothing", async () => {
     const send = vi.fn(() => Promise.resolve(answer));
-    inApp(<ActionSlot actions={[actionOf.goes({ label: "View team", to: "/team" }), actionOf.goes({ label: "View picks", to: "/picks", unavailable: "Picks are hidden until the lock." }), actionOf.remove({ action: { write: askingWrite(send), request }, unavailable: "A league keeps at least one team." })]} place="header" />);
+    inApp(<ActionSlot actions={[actionOf.goes({ label: "View team", to: "/team" }), actionOf.goes({ label: "View picks", to: "/picks", refusal: refusalOf("SlotPicksRefusal", "NOT_OWN_ENTRY") }), actionOf.remove({ action: { write: askingWrite(send), request }, refusal: refusalOf("SquadChangeRefusal", "SQUAD_INACTIVE") })]} place="header" />);
 
     await userEvent.click(screen.getByRole("button", { name: "More actions" }));
     const remove = screen.getByRole("menuitem", { name: /Remove/ });
     expect(remove).toHaveAttribute("aria-disabled", "true");
-    expect(remove).toHaveTextContent("A league keeps at least one team.");
+    expect(remove).toHaveTextContent("This team is inactive, so it takes no changes until an owner joins it again.");
     const picks = screen.getByRole("menuitem", { name: /View picks/ });
     expect(picks).toHaveAttribute("aria-disabled", "true");
     expect(picks).not.toHaveAttribute("href");
-    expect(picks).toHaveTextContent("Picks are hidden until the lock.");
+    expect(picks).toHaveTextContent("This entry’s picks stay hidden until the event starts.");
     await userEvent.click(remove);
 
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
@@ -243,7 +244,7 @@ describe("a row menu whose actions change while its save is on its way", () => {
 
   it.each([
     ["is replaced by another kind of row", () => actionOf.goes({ label: "View contest", to: "/contest" })],
-    ["becomes unavailable", (send: () => Promise<Answer>) => actionOf.runs({ label: "Open to league", action: { write: plainWrite(send), request }, unavailable: "Already open." })],
+    ["becomes refused", (send: () => Promise<Answer>) => actionOf.runs({ label: "Open to league", action: { write: plainWrite(send), request }, refusal: refusalOf("PicksSubmitRefusal", "ALREADY_SUBMITTED") })],
   ])("leaves the other rows on once the save has landed, when the row that ran it %s", async (_name, after) => {
     const { land, redraw } = changingMenu(after);
     await userEvent.click(screen.getByRole("button", { name: "More actions for Big Dawgs" }));

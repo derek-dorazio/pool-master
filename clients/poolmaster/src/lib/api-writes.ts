@@ -364,8 +364,8 @@ function wordsOf<TRequest, TShown>(by: WriteRefusedBy<TRequest, TShown>, request
 /**
  * A run that did not save, in words. The API's refusal code has words of its own, and they win.
  * Otherwise it is the definition's sentence, or the shared "That did not go through.". "Try
- * again." follows only when trying again can help: the API could not be reached or answered
- * with a fault of its own (5xx). A refusal is never worth a second press. The browser's own
+ * again." follows only when trying again can help: the API could not be reached or its
+ * answer was not a refusal (`isRefusal`, by the error's kind). A refusal is never worth a second press. The browser's own
  * words for a failed request ("Failed to fetch") are never shown.
  */
 function refusalWords<TRequest, TShown>(error: Error, by: WriteRefusedBy<TRequest, TShown>, request: TRequest, shown: TShown): string {

@@ -110,7 +110,7 @@ function JoinActions({ actions, testId }: { actions: readonly ActionData[]; test
   const rest = others.reverse().map((action) => <span className="contents" key={action.label}>{action.button({ isMain: false, size: "md" })}</span>);
   const place = { action: main, barTestId: `${testId}-sticky`, rest, row };
   const { menu } = main;
-  if (main.unavailable === undefined && "useRun" in menu) return <RunningMain {...place} useRun={menu.useRun} />;
+  if (main.refusal === null && "useRun" in menu) return <RunningMain {...place} useRun={menu.useRun} />;
   return <MainInBothPlaces {...place} draw={(copy) => <StillButton action={main} {...copy} />} />;
 }
 
@@ -133,8 +133,8 @@ function MainInBothPlaces({ action, barTestId, draw, rest, row }: MainPlace & { 
 }
 
 /** A main action that goes or opens somewhere, or cannot be pressed now. */
-function StillButton({ action: { label, menu, unavailable }, placement, testId }: Copy & { action: DrawnAction }) {
-  if (unavailable !== undefined) return <Button data-testid={testId} placement={placement} unavailable={unavailable}>{label}</Button>;
+function StillButton({ action: { label, menu, refusal }, placement, testId }: Copy & { action: DrawnAction }) {
+  if (refusal) return <Button data-testid={testId} placement={placement} refusal={refusal}>{label}</Button>;
   if ("to" in menu) return <LinkButton data-testid={testId} placement={placement} state={menu.state} to={menu.to}>{label}</LinkButton>;
   return <Button data-testid={testId} onClick={"onSelect" in menu ? menu.onSelect : undefined} placement={placement}>{label}</Button>;
 }

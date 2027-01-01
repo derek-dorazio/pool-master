@@ -1,21 +1,8 @@
 import { ContestOpeningReason } from '@poolmaster/contract';
 import { displayString, enumLabel, sportWord } from '@poolmaster/contract/display-strings';
 import type { ContestManagementDetailDto, SportEventDto } from '@/lib/api';
-import { daysUntil, type CheckItem } from '@/features/shared/ui';
+import type { CheckItem } from '@/features/shared/ui';
 import type { AsOf } from '@/lib/timed-read';
-
-/**
- * "in 6 days", "tomorrow", "today": when an event starts, in whole days from now, as contest setup
- * says it. Worded apart from an event page's Coming up card on purpose (`formatStartsIn` there): that
- * card also says "Under way" and "Date to be set" and counts in weeks past two.
- */
-export function formatEventStartsIn(startDate: string, now: Date = new Date()) {
-  const days = daysUntil(startDate, now);
-  if (days <= 0) {
-    return displayString('page.contests.readyToday');
-  }
-  return days === 1 ? displayString('page.contests.readyTomorrow') : displayString('page.contests.readyInDays', { days });
-}
 
 /** What the readiness checks read of the contest: its lock and what holds Open back, both the API's (#2015, #3079). */
 type ReadinessContest = Pick<ContestManagementDetailDto, 'openBlockedBy'> & { locksAt: string | null | undefined };
