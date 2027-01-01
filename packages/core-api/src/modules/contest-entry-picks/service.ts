@@ -6,7 +6,7 @@
  * unique index keeps a participant to one pick per entry (#2042).
  */
 
-import { ContestEntryStatus, contestEntryStatusMoveTo } from '@poolmaster/shared/domain';
+import { CodedError, ContestEntryStatus, contestEntryStatusMoveTo } from '@poolmaster/shared/domain';
 import { RosterPickPool, type BracketSeatRepository, type ContestEntryPickWriter, type PickedFieldRowFacts } from '@poolmaster/shared/db';
 import type { BackgroundJobRequest } from '@poolmaster/shared/domain';
 import type { FastifyBaseLogger } from 'fastify';
@@ -20,46 +20,10 @@ import type {
 import type { RosterPicks } from './roster-picks';
 import { forgettingReads, ReadMemoKey } from '../../core/request-read-memo';
 
-export class ContestEntryPickEntryMissingError extends Error {
-  constructor(entryId: string) {
-    super(`ContestEntry ${entryId} not found; cannot create pick.`);
-    this.name = 'ContestEntryPickEntryMissingError';
-  }
-}
 
-export class ContestEntryPickContestMissingError extends Error {
-  constructor(contestId: string) {
-    super(`Contest ${contestId} not found; cannot record its draw.`);
-    this.name = 'ContestEntryPickContestMissingError';
-  }
-}
 
-/**
- * A field-row pick for an entry that holds Season-team picks (#2971): its contest covers a whole
- * Season, where a pick is of a Season team, so an entry never holds both kinds. Nothing was written.
- */
-class ContestEntryPickKindMixedError extends Error {
-  constructor(entryId: string) {
-    super(`ContestEntry ${entryId} holds Season-team picks; it takes no pick of a field row.`);
-    this.name = 'ContestEntryPickKindMixedError';
-  }
-}
 
-/** A second draw of a contest already drawn: the contest's one draw row already exists (#601). */
-export class ContestDrawAlreadyRunError extends Error {
-  constructor(contestId: string) {
-    super(`Contest ${contestId} has already been drawn.`);
-    this.name = 'ContestDrawAlreadyRunError';
-  }
-}
 
-/** The contest's entries are no longer the ones the draw dealt to (#601). Nothing was written. */
-export class ContestDrawEntriesChangedError extends Error {
-  constructor(contestId: string) {
-    super(`Contest ${contestId}'s entries changed while it was being drawn.`);
-    this.name = 'ContestDrawEntriesChangedError';
-  }
-}
 
 /** The one insert path for roster picks and draws; never create a pick row directly. */
 export class ContestEntryPickService {
@@ -90,7 +54,7 @@ export class ContestEntryPickService {
     let picks = locked.picks;
     // An entry's picks are of one kind (#2971): one holding Season teams takes no field row.
     // Refused before the first write.
-    if (write?.add && pool === RosterPickPool.EVENT_FIELD && locked.holdsSeasonTeamPicks) throw new ContestEntryPickKindMixedError(entryId);
+    if (write?.add && pool === RosterPickPool.EVENT_FIELD && locked.holdsSeasonTeamPicks) throw new Error(`ContestEntry ${entryId} holds Season-team picks; it takes no pick of a field row.`);
     if (write?.removePickId) {
       await this.writer.removePick({ pool, pickId: write.removePickId });
       picks = picks.filter((pick) => pick.id !== write.removePickId);
@@ -163,10 +127,10 @@ export class ContestEntryPickService {
       // Entry writes take the same lock, so the entry set read below cannot change before commit (#644).
       await this.writer.lockContest(contestId);
       const currentEntryIds = await this.writer.findDrawEntryIds(contestId);
-      if (currentEntryIds === null) throw new ContestEntryPickContestMissingError(contestId);
+      if (currentEntryIds === null) throw new Error(`Contest ${contestId} not found; cannot record its draw.`);
       const dealtEntryIds = new Set(input.entries.map((entry) => entry.entryId));
       if (currentEntryIds.length !== dealtEntryIds.size || currentEntryIds.some((id) => !dealtEntryIds.has(id))) {
-        throw new ContestDrawEntriesChangedError(contestId);
+        throw new CodedError('CONTEST_DRAW_ENTRIES_CHANGED', `Contest ${contestId}'s entries changed while it was being drawn.`);
       }
 
       const entryCount = input.entries.length;
@@ -186,7 +150,7 @@ export class ContestEntryPickService {
             pickSequence: round * entryCount + entryIndex + 1,
           }))),
       });
-      if (draw === 'alreadyDrawn') throw new ContestDrawAlreadyRunError(contestId);
+      if (draw === 'alreadyDrawn') throw new CodedError('CONTEST_DRAW_ALREADY_RUN', `Contest ${contestId} has already been drawn.`);
 
       // A random draw keeps one row per entry (#2016), so that row is the one submitted. Every
       // entry is submitted, so the follow-ups of those moves are written with the draw (#1969).
@@ -211,7 +175,7 @@ export class ContestEntryPickService {
   ): Promise<LockedEntry> {
     await this.writer.lockEntry(entryId);
     const entry = await this.writer.findEntrySlot(entryId, at.contestSeasonSlotId);
-    if (!entry) throw new ContestEntryPickEntryMissingError(entryId);
+    if (!entry) throw new Error(`ContestEntry ${entryId} not found; cannot create pick.`);
     return {
       entryId,
       contestSeasonSlotId: at.contestSeasonSlotId,

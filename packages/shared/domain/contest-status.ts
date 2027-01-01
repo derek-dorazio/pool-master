@@ -76,3 +76,6 @@ export function canDeleteContest(contest: { status: ContestStatus }): boolean {
 export function contestHistoryYear(contest: { status: ContestStatus; championshipYear: number }): number | null {
   return contest.status === ContestStatus.COMPLETED ? contest.championshipYear : null;
 }
+
+/** How long after its last covered slot started an unopened draft is kept. */
+export const ABANDONED_DRAFT_KEPT_DAYS = 90;

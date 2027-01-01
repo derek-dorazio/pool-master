@@ -25,6 +25,7 @@ import {
   SportEventStatus,
 } from '@poolmaster/shared/domain';
 import { ContestConfigurationRequestSchema } from './contest-management.dto';
+import { NAME_MAX_LENGTH } from '../domain/text-lengths';
 
 // --- Requests ---
 
@@ -39,7 +40,7 @@ export const CONTEST_CONFIGURATION_REQUIRED = 'CONTEST_CONFIGURATION_REQUIRED';
  * reported as CONTEST_CONFIGURATION_REQUIRED.
  */
 export const CreateContestRequestSchema = z.object({
-  name: z.string().min(1).max(100).describe('Contest name shown to commissioners and members.'),
+  name: z.string().min(1).max(NAME_MAX_LENGTH).describe('Contest name shown to commissioners and members.'),
   sportEventIds: z.array(z.uuid()).min(1).describe('The events the contest covers (#713): one for a golf or race contest, several for a majors pool or a season. All from one sport league, each released, with its field loaded and not yet started. The contest keeps them in start-date order, whatever order they are sent in.'),
   contestType: z.enum(ContestType).describe(
     'How an entry picks: the contest types with typed rules. It must match the template\'s contest type when a template is named, and the configuration\'s. It decides the contest\'s format (#2051): PICK_EM, BRACKET and SURVIVOR are PREDICTION, SQUARES is SQUARES, every other type ROSTER, and the format must be one the event\'s tournament format allows: 422 CONTEST_FORMAT_NOT_ALLOWED otherwise.',
@@ -56,7 +57,7 @@ export const CreateContestRequestSchema = z.object({
 export type CreateContestRequest = z.infer<typeof CreateContestRequestSchema>;
 
 /** An entry's name as every request that changes it takes it. */
-export const ContestEntryNameSchema = z.string().trim().min(1).max(100);
+export const ContestEntryNameSchema = z.string().trim().min(1).max(NAME_MAX_LENGTH);
 
 export const UpdateContestEntryRequestSchema = z.object({
   name: ContestEntryNameSchema.optional().describe('Unique entry name shown anywhere the team entry is listed.'),
@@ -305,10 +306,7 @@ const PredictionLeaderboardQuerySchema = z.object({
 }).describe('Optional query parameters for the bracket leaderboard. Entries keep their places on the whole board and come in board order.');
 export type PredictionLeaderboardQuery = z.infer<typeof PredictionLeaderboardQuerySchema>;
 
-/** The longest search text a leaderboard read takes (#3173). */
-const LEADERBOARD_SEARCH_MAX_LENGTH = 100;
-
-const LeaderboardSearchSchema = z.string().max(LEADERBOARD_SEARCH_MAX_LENGTH).optional().describe('At most 100 characters. Answers only the entries whose entry name or team name holds this text, ignoring case and outer spaces (#3173), each at its place on the whole board; within the viewer\'s entries when `mine` is true too. Blank answers every entry.');
+const LeaderboardSearchSchema = z.string().max(NAME_MAX_LENGTH).optional().describe('At most 100 characters. Answers only the entries whose entry name or team name holds this text, ignoring case and outer spaces (#3173), each at its place on the whole board; within the viewer\'s entries when `mine` is true too. Blank answers every entry.');
 
 const WeeklyLeaderboardQuerySchema = z.object({
   mine: LeaderboardMineSchema,

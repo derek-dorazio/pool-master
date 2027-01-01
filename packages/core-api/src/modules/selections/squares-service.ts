@@ -33,7 +33,7 @@ import type {
 } from '@poolmaster/shared/db';
 import type { EntryWithSquadReads } from '../contest-entries';
 import {
-  ContestStatus,
+  CodedError, ContestStatus,
   ContestType,
   SQUARES_GRID_SIZE,
   hasRoomForSquare,
@@ -67,7 +67,7 @@ import {
 import { errorMessage } from '../../core/error-message';
 import { seededShuffle } from './selection-engines/random-draw';
 import type { GameResultsReads } from '../events/game-results-reader';
-import { SelectionError, selectionErrors } from './selection-errors';
+import { selectionErrors } from './selection-errors';
 import type { SquaresDrawnNotice } from '../notifications/entry-receipts';
 
 const SQUARES_BOX_COUNT = SQUARES_GRID_SIZE * SQUARES_GRID_SIZE;
@@ -186,25 +186,17 @@ interface SquaresBoardContext extends SquaresGameContext {
 
 const squaresErrors = {
   notSquares: (contestId: string) =>
-    new SelectionError(`Contest ${contestId} is not a squares contest`, 'CONTEST_FORMAT_MISMATCH', 409),
+    new CodedError('CONTEST_FORMAT_MISMATCH', `Contest ${contestId} is not a squares contest`),
   claimingClosed: () =>
-    new SelectionError(
-      'Boxes can be claimed and cleared only while the contest is open, before the numbers are drawn and before the game kicks off.',
-      'SQUARES_CLAIMING_CLOSED',
-      409,
-    ),
-  boxTaken: () => new SelectionError('Someone has already claimed that box.', 'SQUARES_BOX_TAKEN', 409),
+    new CodedError('SQUARES_CLAIMING_CLOSED', 'Boxes can be claimed and cleared only while the contest is open, before the numbers are drawn and before the game kicks off.'),
+  boxTaken: () => new CodedError('SQUARES_BOX_TAKEN', 'Someone has already claimed that box.'),
   limitReached: (limit: number) =>
-    new SelectionError(`An entry can hold ${limit} ${limit === 1 ? 'box' : 'boxes'} in this contest, and this one has them all.`, 'SQUARES_BOX_LIMIT_REACHED', 409),
-  boxNotClaimed: () => new SelectionError('Nobody holds that box.', 'SQUARES_BOX_NOT_CLAIMED', 404),
-  notYourBox: () => new SelectionError('Only the box\'s holder or the commissioner can do that.', 'ENTRY_ACCESS_DENIED', 403),
-  alreadyDrawn: () => new SelectionError('The numbers have already been drawn.', 'SQUARES_ALREADY_DRAWN', 409),
+    new CodedError('SQUARES_BOX_LIMIT_REACHED', `An entry can hold ${limit} ${limit === 1 ? 'box' : 'boxes'} in this contest, and this one has them all.`),
+  boxNotClaimed: () => new CodedError('SQUARES_BOX_NOT_CLAIMED', 'Nobody holds that box.'),
+  notYourBox: () => new CodedError('ENTRY_ACCESS_DENIED', 'Only the box\'s holder or the commissioner can do that.'),
+  alreadyDrawn: () => new CodedError('SQUARES_ALREADY_DRAWN', 'The numbers have already been drawn.'),
   drawClosed: () =>
-    new SelectionError(
-      'The numbers can be drawn only while the contest is open or live, until the first quarter\'s score is in.',
-      'SQUARES_DRAW_CLOSED',
-      409,
-    ),
+    new CodedError('SQUARES_DRAW_CLOSED', 'The numbers can be drawn only while the contest is open or live, until the first quarter\'s score is in.'),
 };
 
 /** Owns a squares contest: the grid, claiming and clearing a box, and the draw. */

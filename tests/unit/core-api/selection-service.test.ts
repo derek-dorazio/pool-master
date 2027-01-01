@@ -1,7 +1,7 @@
 import { fakePickSheet, type FakePickSheet, type PickSheetFixtureTier } from '../../support/fake-pick-sheet';
 import { TEST_SCORING } from '../../support/scoring-fixtures';
 import { sportEventSlots } from '../../support/sport-play';
-import { LeagueStatus, PicksSubmitRefusal, ContestEntryStatus, ContestStatus, ContestType, LeagueMembershipStatus, LeagueRole, SeasonSlotStatus, Sport, SportEventStatus, SportEventParticipantStatus, TierSetKind, TemplateCoverageMode, TiebreakerKind } from '@poolmaster/shared/domain';
+import { CodedError, LeagueStatus, PicksSubmitRefusal, ContestEntryStatus, ContestStatus, ContestType, LeagueMembershipStatus, LeagueRole, SeasonSlotStatus, Sport, SportEventStatus, SportEventParticipantStatus, TierSetKind, TemplateCoverageMode, TiebreakerKind } from '@poolmaster/shared/domain';
 import type {
   Contest,
   ContestConfiguration,
@@ -23,13 +23,8 @@ import { inMemoryBackgroundJobs, testCurrentJobStart, calledVia, viaCommissioner
 import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/background-jobs';
 import { SelectionService } from '../../../packages/core-api/src/modules/selections/service';
 import { dealRandomDraw } from '../../../packages/core-api/src/modules/selections/selection-engines/random-draw';
-import {
-  ContestDrawAlreadyRunError,
-  ContestDrawEntriesChangedError,
-} from '../../../packages/core-api/src/modules/contest-entry-picks';
 import type { SelectionServiceDeps } from '../../../packages/core-api/src/modules/selections/service';
 import { EntryPickChangeService, type EntryPickChangeServiceDeps } from '../../../packages/core-api/src/modules/selections/entry-pick-change-service';
-import { ContestEntryOperationError, EntryGuessRefusedError, EntryNameTakenError } from '../../../packages/core-api/src/modules/contests/entry-operation-error';
 import { ContestService } from '../../../packages/core-api/src/modules/contests/service';
 import { expectDefined } from '../../support/expect-defined';
 import { SportEventTierService } from '../../../packages/core-api/src/modules/events/sport-event-tier-service';
@@ -50,6 +45,7 @@ import {
 import { stubInstance } from '../../support/stub-instance';
 import { sportEventPlayOf, sportEventRowOf } from '../../support/sport-event-reads';
 import { withTypeDefinition } from '../../support/contest-type-definitions';
+import { statusOf } from '../../support/api-error-definitions';
 
 // #324 — SelectionService over port fakes.
 //
@@ -61,7 +57,7 @@ import { withTypeDefinition } from '../../support/contest-type-definitions';
 // and toggle-off assertions below are not incidental: they are the behaviour that the shape
 // of this service exists to keep expressible.
 //
-// What these tests assert is the returned value, the typed error's code and statusCode, and
+// What these tests assert is the returned value, the typed error's code, and
 // the presence or absence of a pick write — per `rules/architecture-rules.md` §5 *Traps in the
 // service layers*, not which repository method was called with what.
 
@@ -505,7 +501,6 @@ describe('#324 SelectionService.getSelectionState', () => {
 
     await expect(service.getSelectionState({ contestId: CONTEST_ID })).rejects.toMatchObject({
       code: 'CONTEST_NOT_FOUND',
-      statusCode: 404,
       message: `Contest ${CONTEST_ID} was not found`,
     });
   });
@@ -716,7 +711,6 @@ describe('#324 EntryPickChangeService.selectPick and unselectPick — the guards
 
     await expect(pickChanges.selectPick(pickChange())).rejects.toMatchObject({
       code: 'CONTEST_NOT_FOUND',
-      statusCode: 404,
     });
     expect(addPick).not.toHaveBeenCalled();
   });
@@ -726,7 +720,6 @@ describe('#324 EntryPickChangeService.selectPick and unselectPick — the guards
 
     await expect(pickChanges.selectPick(pickChange({ entryId: 'entry-nope' }))).rejects.toMatchObject({
       code: 'CONTEST_ENTRY_NOT_FOUND',
-      statusCode: 404,
       message: `Entry entry-nope was not found for contest ${CONTEST_ID}`,
     });
     expect(addPick).not.toHaveBeenCalled();
@@ -737,7 +730,6 @@ describe('#324 EntryPickChangeService.selectPick and unselectPick — the guards
 
     await expect(pickChanges.selectPick(pickChange({ actorUserId: undefined }))).rejects.toMatchObject({
       code: 'AUTH_SESSION_REQUIRED',
-      statusCode: 401,
     });
     expect(addPick).not.toHaveBeenCalled();
   });
@@ -749,7 +741,6 @@ describe('#324 EntryPickChangeService.selectPick and unselectPick — the guards
       pickChanges.selectPick(pickChange({ actorUserId: 'user-interloper' })),
     ).rejects.toMatchObject({
       code: 'ENTRY_ACCESS_DENIED',
-      statusCode: 403,
       message: 'You can only submit picks for your own contest entry',
     });
     expect(addPick).not.toHaveBeenCalled();
@@ -768,7 +759,7 @@ describe('#324 EntryPickChangeService.selectPick and unselectPick — the guards
     const { pickChanges } = setup();
     await expect(
       pickChanges.selectPick(pickChange({ sportEventParticipantId: 'sep-nope' })),
-    ).rejects.toMatchObject({ code: 'PARTICIPANT_NOT_IN_EVENT', statusCode: 400 });
+    ).rejects.toMatchObject({ code: 'PARTICIPANT_NOT_IN_EVENT', });
 
     const elsewhere = setup();
     elsewhere.fieldRowOf.mockResolvedValue({
@@ -777,7 +768,6 @@ describe('#324 EntryPickChangeService.selectPick and unselectPick — the guards
     });
     await expect(elsewhere.pickChanges.selectPick(pickChange())).rejects.toMatchObject({
       code: 'PARTICIPANT_NOT_IN_EVENT',
-      statusCode: 400,
     });
   });
 
@@ -789,7 +779,6 @@ describe('#324 EntryPickChangeService.selectPick and unselectPick — the guards
 
     await expect(pickChanges.selectPick(pickChange())).rejects.toMatchObject({
       code: 'PARTICIPANT_NOT_SELECTABLE',
-      statusCode: 400,
       message: `SportEventParticipant sep-a is not selectable for contest ${CONTEST_ID}`,
     });
     expect(addPick).not.toHaveBeenCalled();
@@ -802,7 +791,6 @@ describe('#324 EntryPickChangeService.selectPick and unselectPick — the guards
 
     await expect(pickChanges.selectPick(pickChange())).rejects.toMatchObject({
       code: 'PARTICIPANT_UNAVAILABLE',
-      statusCode: 400,
       message: 'SportEventParticipant sep-a is unavailable with status WITHDRAWN',
     });
     expect(addPick).not.toHaveBeenCalled();
@@ -819,7 +807,6 @@ describe('#324 EntryPickChangeService.selectPick and unselectPick — the guards
 
     await expect(pickChanges.selectPick(pickChange())).rejects.toMatchObject({
       code: 'TIER_MISSING',
-      statusCode: 400,
       message: 'SportEventParticipant sep-a is missing a tier assignment',
     });
     expect(addPick).not.toHaveBeenCalled();
@@ -854,7 +841,6 @@ describe('#324 EntryPickChangeService.selectPick and unselectPick — the guards
 
     await expect(pickChanges.unselectPick(pickChange({ actorUserId: 'user-interloper' }))).rejects.toMatchObject({
       code: 'ENTRY_ACCESS_DENIED',
-      statusCode: 403,
     });
     expect(removePick).not.toHaveBeenCalled();
   });
@@ -863,7 +849,7 @@ describe('#324 EntryPickChangeService.selectPick and unselectPick — the guards
     const { pickChanges, removePick, setEvents } = setup({ picks: [pick('pick-a', 'p-a', 'sep-a')] });
     setEvents([eventStarting(new Date('2020-01-01T00:00:00.000Z'))]);
 
-    await expect(pickChanges.unselectPick(pickChange())).rejects.toMatchObject({ code: 'CONTEST_ENTRY_LOCKED', statusCode: 409 });
+    await expect(pickChanges.unselectPick(pickChange())).rejects.toMatchObject({ code: 'CONTEST_ENTRY_LOCKED', });
     expect(removePick).not.toHaveBeenCalled();
   });
 
@@ -877,7 +863,6 @@ describe('#324 EntryPickChangeService.selectPick and unselectPick — the guards
 
     await expect(pickChanges.selectPick(pickChange())).rejects.toMatchObject({
       code: 'ENTRY_COMPLETE',
-      statusCode: 400,
       message: `Entry ${ENTRY_ID} has already submitted all 2 picks`,
     });
     expect(addPick).not.toHaveBeenCalled();
@@ -897,7 +882,6 @@ describe('#324 EntryPickChangeService.selectPick and unselectPick — the guards
     // Tier 2 has two picks to give and the entry holds none from it, but the entry is full.
     await expect(pickChanges.selectPick(pickChange({ sportEventParticipantId: 'sep-d' }))).rejects.toMatchObject({
       code: 'ENTRY_COMPLETE',
-      statusCode: 400,
       message: `Entry ${ENTRY_ID} has already submitted all 4 picks`,
     });
     expect(addPick).not.toHaveBeenCalled();
@@ -980,7 +964,7 @@ describe('#324 EntryPickChangeService.selectPick — placing, replacing, and not
     expect(removePick).toHaveBeenCalledWith('pick-a');
     expect(result.picks).toEqual([]);
     await expect(pickChanges.selectPick(pickChange({ sportEventParticipantId: 'sep-a' })))
-      .rejects.toMatchObject({ code: 'PARTICIPANT_UNAVAILABLE', statusCode: 400 });
+      .rejects.toMatchObject({ code: 'PARTICIPANT_UNAVAILABLE', });
   });
 
   it('answers with only the changed entry\'s picks, its status and summary, never the room or another entry\'s picks', async () => {
@@ -1022,7 +1006,7 @@ describe('#324 EntryPickChangeService.selectPick — placing, replacing, and not
     const { pickChanges, addPick } = setup();
 
     await expect(pickChanges.selectPick(pickChange({ sportEventParticipantId: 'p-a' })))
-      .rejects.toMatchObject({ code: 'PARTICIPANT_NOT_IN_EVENT', statusCode: 400 });
+      .rejects.toMatchObject({ code: 'PARTICIPANT_NOT_IN_EVENT', });
     expect(addPick).not.toHaveBeenCalled();
   });
 });
@@ -1045,7 +1029,7 @@ describe('SelectionService — rooms with missing or partial data', () => {
   it('answers 404 for a DRAFT contest\'s room to an anonymous reader and to a commissioner whose membership is inactive', async () => {
     const draft = { status: ContestStatus.DRAFT };
     await expect(setup({ contest: draft }).service.getSelectionState({ contestId: CONTEST_ID }))
-      .rejects.toMatchObject({ code: 'CONTEST_NOT_FOUND', statusCode: 404 });
+      .rejects.toMatchObject({ code: 'CONTEST_NOT_FOUND', });
 
     const inactiveCommissioner = buildMembership({
       id: 'lm-1', leagueId: LEAGUE_ID, userId: OWNER_USER_ID, role: LeagueRole.COMMISSIONER, status: LeagueMembershipStatus.INACTIVE,
@@ -1053,7 +1037,7 @@ describe('SelectionService — rooms with missing or partial data', () => {
     await expect(setup({ contest: draft, actorMembership: inactiveCommissioner }).service.getSelectionState({
       contestId: CONTEST_ID,
       actorUserId: OWNER_USER_ID,
-    })).rejects.toMatchObject({ code: 'CONTEST_NOT_FOUND', statusCode: 404 });
+    })).rejects.toMatchObject({ code: 'CONTEST_NOT_FOUND', });
   });
 
   it('fails every pick as a fault (a 500) when the tiered configuration carries no picksPerTier, rather than guessing a roster', async () => {
@@ -1070,14 +1054,14 @@ describe('SelectionService — rooms with missing or partial data', () => {
     const { service } = setup();
 
     await expect(service.getSelectionState({ contestId: CONTEST_ID, sportEventId: 'event-elsewhere', actorUserId: OWNER_USER_ID }))
-      .rejects.toMatchObject({ code: 'CONTEST_EVENT_NOT_IN_CONTEST', statusCode: 404 });
+      .rejects.toMatchObject({ code: 'CONTEST_EVENT_NOT_IN_CONTEST', });
   });
 
   it('refuses a pick of a golfer from an event the contest does not cover with 422 PARTICIPANT_NOT_IN_EVENT, placing nothing', async () => {
     const elsewhere = { ...fieldRow('sep-z', 'p-z'), sportEventId: 'event-elsewhere' };
     const { pickChanges, addPick } = setup({ field: [...FIELD, elsewhere] });
 
-    await expect(pickChanges.selectPick(pickChange({ sportEventParticipantId: 'sep-z' }))).rejects.toMatchObject({ code: 'PARTICIPANT_NOT_IN_EVENT', statusCode: 400 });
+    await expect(pickChanges.selectPick(pickChange({ sportEventParticipantId: 'sep-z' }))).rejects.toMatchObject({ code: 'PARTICIPANT_NOT_IN_EVENT', });
     expect(addPick).not.toHaveBeenCalled();
   });
 
@@ -1214,10 +1198,10 @@ describe('SelectionService.submitEntry — an entry counts only once its owner s
   });
 
   it.each([
-    [new EntryNameTakenError('entryName'), 409, { field: 'entryName' }],
-    [new EntryGuessRefusedError('No tiebreaker', 'CONTEST_TIEBREAKER_NOT_TAKEN'), 409, { field: 'tiebreakerValue' }],
-    [new EntryGuessRefusedError('Out of range', 'CONTEST_TIEBREAKER_OUT_OF_RANGE'), 422, { field: 'tiebreakerValue' }],
-    [new ContestEntryOperationError('Locked', 'CONTEST_ENTRY_LOCKED'), 409, undefined],
+    [new CodedError('CONTEST_ENTRY_NAME_DUPLICATE', 'You already have another entry with that name in this contest', { field: 'entryName' }), 409, { field: 'entryName' }],
+    [new CodedError('CONTEST_TIEBREAKER_NOT_TAKEN', 'No tiebreaker', { field: 'tiebreakerValue' }), 409, { field: 'tiebreakerValue' }],
+    [new CodedError('CONTEST_TIEBREAKER_OUT_OF_RANGE', 'Out of range', { field: 'tiebreakerValue' }), 422, { field: 'tiebreakerValue' }],
+    [new CodedError('CONTEST_ENTRY_LOCKED', 'Locked'), 409, undefined],
   ])('refuses the submit with the entry owner\'s own code, words and field (%s), and sends no confirmation, when what it carries is refused', async (refused, statusCode, details) => {
     const sendEntrySubmittedEmails = mockFn<ContestService['sendEntrySubmittedEmails']>(async () => undefined);
     const { service, deps } = setup({ configuration: ONE_PER_TIER, picks: COMPLETE });
@@ -1225,7 +1209,8 @@ describe('SelectionService.submitEntry — an entry counts only once its owner s
     deps.entryDetails = stubInstance(ContestService, { changeEntryDetails: () => Promise.reject(refused) });
 
     await expect(service.submitEntry({ ...submitEntryInput(), entryName: 'Sunday Charge', tiebreakerValue: 9 }))
-      .rejects.toMatchObject({ name: 'SelectionError', message: refused.message, code: refused.code, statusCode, details });
+      .rejects.toBe(refused);
+    expect({ status: statusOf(refused.code), details: refused.details }).toEqual({ status: statusCode, details });
     expect(sendEntrySubmittedEmails).not.toHaveBeenCalled();
   });
 
@@ -1290,7 +1275,6 @@ describe('SelectionService.submitEntry — an entry counts only once its owner s
 
     await expect(service.submitEntry(submitEntryInput())).rejects.toMatchObject({
       code: 'ENTRY_LINEUP_INCOMPLETE',
-      statusCode: 409,
       message: `Entry ${ENTRY_ID} cannot be submitted until every tier is filled: Tier 2 still need picks`,
     });
     expect(writeStatus).not.toHaveBeenCalled();
@@ -1301,7 +1285,6 @@ describe('SelectionService.submitEntry — an entry counts only once its owner s
 
     await expect(service.submitEntry(submitEntryInput())).rejects.toMatchObject({
       code: 'ENTRY_LINEUP_INCOMPLETE',
-      statusCode: 409,
     });
     expect(writeStatus).not.toHaveBeenCalled();
   });
@@ -1332,7 +1315,6 @@ describe('SelectionService.submitEntry — an entry counts only once its owner s
 
       await expect(service.submitEntry(submitEntryInput())).rejects.toMatchObject({
         code: 'CONTEST_TIEBREAKER_MISSING',
-        statusCode: 409,
         details: { field: 'tiebreakerValue' },
       });
       expect(writeStatus).not.toHaveBeenCalled();
@@ -1363,7 +1345,6 @@ describe('SelectionService.submitEntry — an entry counts only once its owner s
 
     await expect(service.submitEntry(submitEntryInput())).rejects.toMatchObject({
       code: 'CONTEST_ENTRY_LOCKED',
-      statusCode: 409,
       message: `Contest ${CONTEST_ID} is COMPLETED; entries can only be submitted while it is open`,
     });
     expect(writeStatus).not.toHaveBeenCalled();
@@ -1375,7 +1356,6 @@ describe('SelectionService.submitEntry — an entry counts only once its owner s
 
     await expect(service.submitEntry(submitEntryInput())).rejects.toMatchObject({
       code: 'CONTEST_ENTRY_LOCKED',
-      statusCode: 409,
       message: `Contest ${CONTEST_ID}'s event has started; entries can no longer be submitted`,
     });
     expect(writeStatus).not.toHaveBeenCalled();
@@ -1397,11 +1377,11 @@ describe('SelectionService.submitEntry — an entry counts only once its owner s
     const { service } = setup({ configuration: ONE_PER_TIER, picks: COMPLETE });
 
     await expect(service.submitEntry(submitEntryInput({ entryId: 'missing', actorUserId: undefined })))
-      .rejects.toMatchObject({ code: 'CONTEST_ENTRY_NOT_FOUND', statusCode: 404 });
+      .rejects.toMatchObject({ code: 'CONTEST_ENTRY_NOT_FOUND', });
     await expect(service.submitEntry(submitEntryInput({ actorUserId: undefined })))
-      .rejects.toMatchObject({ code: 'AUTH_SESSION_REQUIRED', statusCode: 401 });
+      .rejects.toMatchObject({ code: 'AUTH_SESSION_REQUIRED', });
     await expect(service.submitEntry(submitEntryInput({ actorUserId: 'someone-else' })))
-      .rejects.toMatchObject({ code: 'ENTRY_ACCESS_DENIED', statusCode: 403 });
+      .rejects.toMatchObject({ code: 'ENTRY_ACCESS_DENIED', });
   });
 });
 
@@ -1492,7 +1472,6 @@ describe('SelectionService budget rooms (#93): the cap blocks submitting, never 
 
     await expect(service.submitEntry(submitEntryInput)).rejects.toMatchObject({
       code: 'ENTRY_OVER_BUDGET',
-      statusCode: 409,
       message: `Entry ${ENTRY_ID} cannot be submitted while its picks cost $190, over the $150 salary cap`,
     });
     expect(writeStatus).not.toHaveBeenCalled();
@@ -1532,7 +1511,6 @@ describe('SelectionService budget rooms (#93): the cap blocks submitting, never 
 
     await expect(pickChanges.selectPick(pickChange({ sportEventParticipantId: 'sep-d' }))).rejects.toMatchObject({
       code: 'PRICE_MISSING',
-      statusCode: 400,
     });
     expect(addPick).not.toHaveBeenCalled();
   });
@@ -1724,14 +1702,14 @@ describe('SelectionService.runDraw — the random draw deals every entry its pic
   it('refuses a whole-Season draw its Season\'s teams cannot deal with 409 CONTEST_DRAW_FIELD_TOO_SMALL, though the event\'s field could', async () => {
     const season = setup({ ...DRAW, entries: [...DRAW.entries], coverageMode: TemplateCoverageMode.SEASON, seasonTeamIds: ['st-1'] });
 
-    await expect(season.service.runDraw(runDraw)).rejects.toMatchObject({ code: 'CONTEST_DRAW_FIELD_TOO_SMALL', statusCode: 409 });
+    await expect(season.service.runDraw(runDraw)).rejects.toMatchObject({ code: 'CONTEST_DRAW_FIELD_TOO_SMALL', });
     expect(season.recordDraw).not.toHaveBeenCalled();
   });
 
   it('refuses a whole-Season draw of a contest still a draft with 409 CONTEST_DRAW_NOT_OPEN, by the rule every coverage\'s draw has, dealing nothing and reading no Season team', async () => {
     const season = setup({ ...DRAW, entries: [...DRAW.entries], contest: { ...DRAW.contest, status: ContestStatus.DRAFT }, coverageMode: TemplateCoverageMode.SEASON, seasonTeamIds: ['st-1', 'st-2', 'st-3', 'st-4', 'st-5'] });
 
-    await expect(season.service.runDraw(runDraw)).rejects.toMatchObject({ code: 'CONTEST_DRAW_NOT_OPEN', statusCode: 409 });
+    await expect(season.service.runDraw(runDraw)).rejects.toMatchObject({ code: 'CONTEST_DRAW_NOT_OPEN', });
     expect(season.recordDraw).not.toHaveBeenCalled();
     expect(season.deps.seasonTeams.findSeasonTeamIds).not.toHaveBeenCalled();
   });
@@ -1760,7 +1738,7 @@ describe('SelectionService.runDraw — the random draw deals every entry its pic
 
     const tooFew = setup({ ...DRAW, entries: [...DRAW.entries] });
     (tooFew.deps.field.findSeatedTeams as jest.Mock).mockResolvedValue(new Set(['p-a', 'p-c']));
-    await expect(tooFew.service.runDraw(runDraw)).rejects.toMatchObject({ code: 'CONTEST_DRAW_FIELD_TOO_SMALL', statusCode: 409 });
+    await expect(tooFew.service.runDraw(runDraw)).rejects.toMatchObject({ code: 'CONTEST_DRAW_FIELD_TOO_SMALL', });
     expect(tooFew.recordDraw).not.toHaveBeenCalled();
   });
 
@@ -1777,7 +1755,6 @@ describe('SelectionService.runDraw — the random draw deals every entry its pic
 
     await expect(service.runDraw(runDraw)).rejects.toMatchObject({
       code: expected.split(' ')[0],
-      statusCode: 409,
     });
     expect(recordDraw).not.toHaveBeenCalled();
   });
@@ -1786,7 +1763,7 @@ describe('SelectionService.runDraw — the random draw deals every entry its pic
     const { service, recordDraw, setEvents } = setup({ ...DRAW, entries: [...DRAW.entries] });
     setEvents([eventStarting(new Date('2020-01-01T00:00:00.000Z'))]);
 
-    await expect(service.runDraw(runDraw)).rejects.toMatchObject({ code: 'CONTEST_EVENT_ALREADY_STARTED', statusCode: 409 });
+    await expect(service.runDraw(runDraw)).rejects.toMatchObject({ code: 'CONTEST_EVENT_ALREADY_STARTED', });
     expect(recordDraw).not.toHaveBeenCalled();
   });
 
@@ -1829,13 +1806,13 @@ describe('SelectionService.runDraw — the random draw deals every entry its pic
   });
 
   it.each<[Error, string]>([
-    [new ContestDrawAlreadyRunError(CONTEST_ID), 'CONTEST_DRAW_ALREADY_RUN'],
-    [new ContestDrawEntriesChangedError(CONTEST_ID), 'CONTEST_DRAW_ENTRIES_CHANGED'],
+    [new CodedError('CONTEST_DRAW_ALREADY_RUN', 'CONTEST_DRAW_ALREADY_RUN'), 'CONTEST_DRAW_ALREADY_RUN'],
+    [new CodedError('CONTEST_DRAW_ENTRIES_CHANGED', 'CONTEST_DRAW_ENTRIES_CHANGED'), 'CONTEST_DRAW_ENTRIES_CHANGED'],
   ])('answers 409 %s when the write finds the contest drawn or its entries changed meanwhile', async (error, code) => {
     const { service, recordDraw } = setup({ ...DRAW, entries: [...DRAW.entries] });
     recordDraw.mockRejectedValue(error);
 
-    await expect(service.runDraw(runDraw)).rejects.toMatchObject({ code, statusCode: 409 });
+    await expect(service.runDraw(runDraw)).rejects.toMatchObject({ code, });
   });
 
   it('refuses 422 SELECTION_DEALT_BY_DRAW for a pick, before the draw and after it, placing nothing', async () => {
@@ -1843,7 +1820,7 @@ describe('SelectionService.runDraw — the random draw deals every entry its pic
     const after = setup({ ...DRAW, contest: { ...DRAW.contest, drawnAt: DRAWN_AT }, entries: [...DRAW.entries] });
 
     for (const { pickChanges, addPick } of [before, after]) {
-      await expect(pickChanges.selectPick(pickChange())).rejects.toMatchObject({ code: 'SELECTION_DEALT_BY_DRAW', statusCode: 409 });
+      await expect(pickChanges.selectPick(pickChange())).rejects.toMatchObject({ code: 'SELECTION_DEALT_BY_DRAW', });
       expect(addPick).not.toHaveBeenCalled();
     }
   });
@@ -1856,7 +1833,7 @@ describe('SelectionService.runDraw — the random draw deals every entry its pic
       picks: [pick('pick-a', 'p-a', 'sep-a', { lineupSlot: 1 })],
     });
 
-    await expect(pickChanges.unselectPick(pickChange())).rejects.toMatchObject({ code: 'SELECTION_DEALT_BY_DRAW', statusCode: 409 });
+    await expect(pickChanges.unselectPick(pickChange())).rejects.toMatchObject({ code: 'SELECTION_DEALT_BY_DRAW', });
     expect(removePick).not.toHaveBeenCalled();
   });
 
@@ -1864,7 +1841,7 @@ describe('SelectionService.runDraw — the random draw deals every entry its pic
     const { service } = setup({ ...DRAW, contest: { ...DRAW.contest, drawnAt: DRAWN_AT }, entries: [...DRAW.entries] });
 
     await expect(service.submitEntry({ contestId: CONTEST_ID, entryId: ENTRY_ID, contestSeasonSlotId: ENTRY_SLOT_ID, actorUserId: OWNER_USER_ID }))
-      .rejects.toMatchObject({ code: 'SELECTION_DEALT_BY_DRAW', statusCode: 409 });
+      .rejects.toMatchObject({ code: 'SELECTION_DEALT_BY_DRAW', });
   });
 
   it('shows every entry\'s dealt picks to the league once drawn, while the contest is still open', async () => {
@@ -1960,7 +1937,7 @@ describe('SelectionService.drawWhenDue — the automatic draw deals a Sweepstake
 
   it('answers alreadyDrawn when its commissioner\'s draw is recorded first', async () => {
     const { service, recordDraw } = setup({ ...DRAW, entries: [...DRAW.entries], sportEvent: lockedIn(-1) });
-    recordDraw.mockRejectedValue(new ContestDrawAlreadyRunError(CONTEST_ID));
+    recordDraw.mockRejectedValue(new CodedError('CONTEST_DRAW_ALREADY_RUN', 'CONTEST_DRAW_ALREADY_RUN'));
 
     expect(await service.drawWhenDue(CONTEST_ID)).toEqual({ outcome: 'alreadyDrawn' });
   });
@@ -2181,7 +2158,7 @@ describe('SelectionService.previewLineup: a roster setup\'s pick screen before i
     const { service } = previewSetup(null);
 
     await expect(service.previewLineup({ viewer: MEMBER, sportEventId: EVENT_ID, rules: BUDGET_TWO, sportEventParticipantIds: [] }))
-      .rejects.toMatchObject({ code: 'CONTEST_EVENT_NOT_PRICED', statusCode: 409 });
+      .rejects.toMatchObject({ code: 'CONTEST_EVENT_NOT_PRICED', });
   });
 
   it('answers 404 SPORT_EVENT_NOT_FOUND for an unknown event', async () => {
@@ -2189,14 +2166,14 @@ describe('SelectionService.previewLineup: a roster setup\'s pick screen before i
     setEvents([]);
 
     await expect(service.previewLineup({ viewer: MEMBER, sportEventId: 'missing', rules: TIERED_ONE_EACH, sportEventParticipantIds: [] }))
-      .rejects.toMatchObject({ code: 'SPORT_EVENT_NOT_FOUND', statusCode: 404 });
+      .rejects.toMatchObject({ code: 'SPORT_EVENT_NOT_FOUND', });
   });
 
   it('answers 422 PARTICIPANT_NOT_IN_EVENT for a trial pick outside the event\'s field', async () => {
     const { service } = previewSetup();
 
     await expect(service.previewLineup({ viewer: MEMBER, sportEventId: EVENT_ID, rules: TIERED_ONE_EACH, sportEventParticipantIds: ['sep-elsewhere'] }))
-      .rejects.toMatchObject({ code: 'PARTICIPANT_NOT_IN_EVENT', statusCode: 400 });
+      .rejects.toMatchObject({ code: 'PARTICIPANT_NOT_IN_EVENT', });
   });
 
   it('reads no contest and writes no pick, draw or status', async () => {
@@ -2291,7 +2268,7 @@ describe('SelectionService pick window: the contest\'s covered slots, not its ev
     const view = await service.getSelectionState({ contestId: CONTEST_ID, actorUserId: OWNER_USER_ID });
 
     expect(view.acceptsPicks).toBe(false);
-    await expect(pickChanges.selectPick(pickChange())).rejects.toMatchObject({ statusCode: 409 });
+    await expect(pickChanges.selectPick(pickChange())).rejects.toMatchObject({ code: 'CONTEST_ENTRY_LOCKED' });
   });
 
   it('still takes picks on a first covered round the feed calls under way before its posted start (#3010)', async () => {

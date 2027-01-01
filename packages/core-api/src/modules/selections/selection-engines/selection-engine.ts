@@ -16,7 +16,7 @@
  * (#1259), so `evaluate` only ever sees a golfer the entry does not hold.
  */
 
-import { LineupIssueKind, type ContestConfiguration, type LineupIssue, type RosterContestType } from '@poolmaster/shared/domain';
+import { LineupIssueKind, type ContestConfiguration, type LineupIssue, type RosterContestType, type SelectionRejectCode } from '@poolmaster/shared/domain';
 import type { FieldGroup, LineupSummary, PickSheetParticipant, SelectionTierConfig, SelectionParticipant } from '../types';
 
 /** What a selection does to the entry. */
@@ -29,24 +29,6 @@ export const SelectionOutcomeKind = {
   REJECT: 'reject',
 } as const;
 export type SelectionOutcomeKind = (typeof SelectionOutcomeKind)[keyof typeof SelectionOutcomeKind];
-
-/**
- * Why an engine refused a selection. Each value is also the contract code of the error the
- * handler answers with, so the published codes do not change.
- */
-export const SelectionRejectCode = {
-  /** Any selection in a random-draw contest, whose picks only the draw deals (#601). */
-  DEALT_BY_DRAW: 'DEALT_BY_DRAW',
-  /** A budget selection of a participant with no price to spend against the cap (#93). */
-  PRICE_MISSING: 'PRICE_MISSING',
-  /** The roster is full and the selection displaces nothing. */
-  ENTRY_COMPLETE: 'ENTRY_COMPLETE',
-  /** A tiered selection of a participant with no tier. */
-  TIER_MISSING: 'TIER_MISSING',
-  /** A tiered selection of a participant whose tier label matches no configured tier. */
-  TIER_NOT_FOUND: 'TIER_NOT_FOUND',
-} as const;
-export type SelectionRejectCode = (typeof SelectionRejectCode)[keyof typeof SelectionRejectCode];
 
 export type SelectionRejection =
   | { kind: typeof SelectionOutcomeKind.REJECT; code: typeof SelectionRejectCode.DEALT_BY_DRAW }

@@ -25,7 +25,7 @@ import type {
   SportEventRow,
 } from '@poolmaster/shared/db';
 import type { EventGamesReads } from './event-games-reader';
-import type { AutoReleaseCheck, BackgroundJobOutcome, BackgroundJobRequest, ContestWithDraw, ContestRow, SportEvent } from '@poolmaster/shared/domain';
+import type { AutoReleaseCheck, BackgroundJobOutcome, BackgroundJobRequest, ContestWithDraw, ContestRow, SportEvent, ContestCutoffKind } from '@poolmaster/shared/domain';
 import {
   BackgroundJobType,
   CONTEST_GOES_LIVE_FROM,
@@ -47,7 +47,7 @@ import {
   isEventStanding,
   isSportEventRelease,
 } from '@poolmaster/shared/domain';
-import { type ContestCutoffKind, contestCutoff, cutoffTiming, isSlotFieldDecided, slotWaitsForFeedingGames, type EventTiming } from '../contests/entry-window';
+import { contestCutoff, cutoffTiming, isSlotFieldDecided, slotWaitsForFeedingGames, type EventTiming } from '../contests/entry-window';
 import { readCutoffLocks } from '../contests/cutoff-locks';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
 import { ContestLifecycle } from '../contests/contest-lifecycle';

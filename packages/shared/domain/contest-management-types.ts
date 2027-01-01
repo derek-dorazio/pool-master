@@ -369,3 +369,6 @@ export interface ContestTemplateSlot {
   matchFormat: MatchFormat;
 }
 
+
+/** The highest place in its create-flow group a contest template can be sorted to. */
+export const CONTEST_TEMPLATE_SORT_ORDER_MAX = 1000;

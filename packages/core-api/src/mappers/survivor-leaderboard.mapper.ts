@@ -4,8 +4,8 @@
  * each answer adds its own times (`toBoardReadResponse`).
  */
 
-import type { HomeAway, MatchSideOutcome, MatchStatus, SportEventStatus, SurvivorContestRules, SurvivorWeekOutcome, CheckTimes, PodiumPlace } from '@poolmaster/shared/domain';
-import { ContestStatus, LeaderboardKind, markSharedPlaces } from '@poolmaster/shared/domain';
+import type { HomeAway, MatchSideOutcome, MatchStatus, SportEventStatus, SurvivorContestRules, SurvivorWeekOutcome, CheckTimes, PodiumPlace, ContestStatus } from '@poolmaster/shared/domain';
+import { LeaderboardKind, markSharedPlaces } from '@poolmaster/shared/domain';
 import type { SurvivorLeaderboardResponse } from '@poolmaster/shared/dto';
 
 export interface SurvivorLeaderboardWeekRow {
@@ -72,8 +72,10 @@ export interface SurvivorLeaderboardModel {
   rules: SurvivorContestRules;
   /** The week the board opens on: the latest started, else the first (the pick'em board's rule). */
   currentWeekId: string | null;
-  /** The current week has started and is not decided. */
-  currentWeekLive: boolean;
+  /** The current week when it has started and is not decided, else null: the one whose picks each row shows. */
+  liveWeekId: string | null;
+  /** The contest is over, so a row states no lives left. */
+  isFinal: boolean;
   weeks: SurvivorLeaderboardWeekRow[];
   entries: SurvivorLeaderboardEntryRow[];
 }
@@ -88,8 +90,6 @@ function currentWeekPickOf(entry: SurvivorLeaderboardEntryRow, liveWeekId: strin
 }
 
 export function toSurvivorBoard(model: SurvivorLeaderboardModel): SurvivorBoard {
-  const isFinal = model.contestStatus === ContestStatus.COMPLETED;
-  const liveWeekId = model.currentWeekLive ? model.currentWeekId : null;
   return {
     contestId: model.contestId,
     contestStatus: model.contestStatus,
@@ -110,8 +110,8 @@ export function toSurvivorBoard(model: SurvivorLeaderboardModel): SurvivorBoard 
         kind: LeaderboardKind.SURVIVOR,
         alive: entry.alive,
         eliminatedInSlotId: entry.eliminatedInSlotId,
-        livesLeft: isFinal ? null : entry.livesLeft,
-        currentWeekPick: currentWeekPickOf(entry, liveWeekId),
+        livesLeft: model.isFinal ? null : entry.livesLeft,
+        currentWeekPick: currentWeekPickOf(entry, model.liveWeekId),
       },
     })),
   };

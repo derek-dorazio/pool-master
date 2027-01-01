@@ -4,30 +4,7 @@
  * scoring definition. Picks point at event field rows; a field row's score is read once, into a
  * `ParticipantScore`, and every entry joins to it.
  */
-import {
-  compareScores,
-  getTieredRosterSize,
-  PARTICIPANT_SCORING_DEFINITIONS,
-  rankSortedStandings,
-  compareTieOrders,
-  tiebreakerDistance,
-  ContestType,
-  RosterPickResult,
-  ScoringDefinition,
-  isParticipantScoring,
-  type ContestRoundCoverage,
-  type ContestScoring,
-  type ContestScoringSettings,
-  type ContestRules,
-  type ContestTiebreaker,
-  type Contest,
-  type ParticipantScoringDefinition,
-  type ParticipantScoringDefinitionId,
-  type ScoreDirection,
-  type ScoringFamily,
-  type SportStat,
-  itemAt,
-} from '@poolmaster/shared/domain';
+import { compareScores, getTieredRosterSize, PARTICIPANT_SCORING_DEFINITIONS, rankSortedStandings, compareTieOrders, tiebreakerDistance, ContestType, RosterPickResult, ScoringDefinition, isParticipantScoring, type ContestRoundCoverage, type ContestScoring, type ContestScoringSettings, type ContestRules, type ContestTiebreaker, type Contest, type ParticipantScoringDefinition, type ParticipantScoringDefinitionId, type ScoreDirection, type ScoringFamily, type SportStat, itemAt, type ContestScoringResolutionFailure } from '@poolmaster/shared/domain';
 import type { RosterPickPool, SettledSlotPick } from '@poolmaster/shared/db';
 import type {
   ContestEntryStandingRow,
@@ -198,8 +175,6 @@ export type ContestScoringResolution =
     rosterPickPool: RosterPickPool;
   }
   | { ok: false; reason: ContestScoringResolutionFailure };
-
-export type ContestScoringResolutionFailure = 'CONFIGURATION_MISSING' | 'NOT_PARTICIPANT_SCORED';
 
 /**
  * The participant scoring definition a roster contest uses, with the rounds it covers and the

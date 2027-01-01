@@ -39,28 +39,9 @@ import type {
   ContestTypeDefinitionReader,
 } from '@poolmaster/shared/db';
 import type { EntryWithSquadReads } from '../contest-entries';
-import type {
-  Contest,
-  ContestRow,
-  ContestWithCoverage,
-  ContestWithDraw,
-  ContestWithSport,
-  ListedContest,
-  ContestEntryWindow,
-  ContestPickSetup,
-  ContestEntry,
-  LeagueMembership,
-  RankedContestEntry,
-  SportEvent,
-  SportEventRoundMatchResults,
-  SportEventRoundMatchSchedule,
-  SportEventRoundMatchStructure,
-  SquadMembership,
-  ContestCoveredSlot,
-  CheckTimes,
-} from '@poolmaster/shared/domain';
+import { type Contest, type ContestRow, type ContestWithCoverage, type ContestWithDraw, type ContestWithSport, type ListedContest, type ContestEntryWindow, type ContestPickSetup, type ContestEntry, type LeagueMembership, type RankedContestEntry, type SportEvent, type SportEventRoundMatchResults, type SportEventRoundMatchSchedule, type SportEventRoundMatchStructure, type SquadMembership, type ContestCoveredSlot, type CheckTimes, type ContestScoringResolutionFailure, ContestCutoffKind, PickWindow } from '@poolmaster/shared/domain';
 import {
-  SlotPicksRefusal,
+  CodedError, SlotPicksRefusal,
   LeaderboardKind,
   isActiveSquadMembership,
   isActiveMembership,
@@ -122,7 +103,7 @@ import {
   listCheckTimesOf,
   enteredContestCheckFactsOf,
 } from '@poolmaster/shared/domain';
-import { type ApiErrorCode, type EventName } from '@poolmaster/contract';
+import { type EventName } from '@poolmaster/contract';
 import { CONTEST_EVENT_NOT_IN_CONTEST, type ContestEntryDetailDto, type MyContestEntrySummaryDto, type OpenContestUsageDto } from '@poolmaster/shared/dto';
 import { toLiveSurvivorPick } from '../../mappers/contest-entry-standing.mapper';
 import {
@@ -138,7 +119,7 @@ import {
 import { toLineupBoard, toLiveLineups, type LineupBoard } from '../../mappers/lineup-leaderboard.mapper';
 import { toBracketBoard, type BracketBoard, type BracketLeaderboardEntryRow, type BracketLeaderboardModel } from '../../mappers/bracket-leaderboard.mapper';
 import { toPickEmBoard, type PickEmBoard, type PickEmLeaderboardEntryRow, type PickEmLeaderboardModel } from '../../mappers/pick-em-leaderboard.mapper';
-import { ContestEntryOperationError, EntryGuessRefusedError, EntryNameTakenError, type EntryNameField } from './entry-operation-error';
+import { type EntryNameField } from './entry-operation-error';
 import type { BoardDetails, LiveBracket, LivePickEmPick, LivePickEmWeek } from './board-detail';
 import type { ShownBracketPick } from './bracket-sheet';
 import { requireSavedStandings, requireSettledWeeks, savedSurvivorSeasons, toSettledStanding } from './settled-contest-checks';
@@ -165,17 +146,7 @@ import { slotsTakingPicks } from './slots-taking-picks';
 import { getPredictionEngine } from '../selections/prediction-engines/registry';
 import { loadSurvivorSeason, type OpenWeekGamesRead, type SurvivorRecordsReadDeps, type SurvivorSeasonPick } from './survivor-standings';
 import { toSurvivorBoard, type SurvivorBoard, type SurvivorLeaderboardModel, type SurvivorLeaderboardPickGameRow } from '../../mappers/survivor-leaderboard.mapper';
-import {
-  applySettledContestTotals,
-  rankContestTotals,
-  oneSlotPlaces,
-  resolveContestCountingRule,
-  hasUpsetBonus,
-  resolveLineupSize,
-  resolveContestScoringDefinition,
-  type ContestEntryEventScore,
-  type ContestScoringResolutionFailure,
-} from './contest-leaderboard-calculator';
+import { applySettledContestTotals, rankContestTotals, oneSlotPlaces, resolveContestCountingRule, hasUpsetBonus, resolveLineupSize, resolveContestScoringDefinition, type ContestEntryEventScore } from './contest-leaderboard-calculator';
 import {
   loadContestScoringConfiguration,
   loadLeaderboardField,
@@ -188,25 +159,7 @@ import {
   toLeaderboardEntryInput,
   type LeaderboardEntryOf,
 } from './contest-leaderboard-reads';
-import {
-  ContestCutoffKind,
-  areContestEntriesOpen,
-  PickWindow,
-  areEventPicksRevealed,
-  picksRevealOf,
-  areMatchPicksRevealed,
-  contestCutoff,
-  slotWindowNeedsMatchups,
-  cutoffFirstStart,
-  cutoffLock,
-  cutoffTiming,
-  type ContestCutoff,
-  type EventTiming,
-  isContestPickingOver,
-  slotPicksClosed,
-  slotPickWindow,
-  type SlotPickWindow,
-} from './entry-window';
+import { areContestEntriesOpen, areEventPicksRevealed, picksRevealOf, areMatchPicksRevealed, contestCutoff, slotWindowNeedsMatchups, cutoffFirstStart, cutoffLock, cutoffTiming, type ContestCutoff, type EventTiming, isContestPickingOver, slotPicksClosed, slotPickWindow, type SlotPickWindow } from './entry-window';
 import { cutoffGameIds, readCutoffLocks } from './cutoff-locks';
 import { inCurrentContestOrder } from './current-contest-order';
 import type { EventGamesReads, LeaderboardGamesReads } from '../events/event-games-reader';
@@ -370,8 +323,8 @@ export interface KeptBoard<Kind extends LeaderboardKind> {
 export type StoredLeaderboard = { [Kind in LeaderboardKind]: KeptBoard<Kind> }[LeaderboardKind];
 
 /** The refusal of a board for an event, or a slot, the contest does not cover. */
-function eventNotInContest(): ContestOperationError {
-  return new ContestOperationError('That event is not one this contest covers.', CONTEST_EVENT_NOT_IN_CONTEST);
+function eventNotInContest(): CodedError {
+  return new CodedError(CONTEST_EVENT_NOT_IN_CONTEST, 'That event is not one this contest covers.');
 }
 
 /** A contest's board with the ETag that names it (#1436, #3114): the hash of its inputs' key. */
@@ -849,14 +802,11 @@ export class ContestService {
     const contest = await this.deps.contests.findRowById(contestId);
     if (!contest) {
       this.logger.warn({ contestId }, 'contest delete missing contest');
-      throw new ContestNotFoundError(contestId);
+      throw new CodedError('CONTEST_NOT_FOUND', `Contest not found: ${contestId}`);
     }
     if (!canDeleteContest(contest)) {
       this.logger.warn({ contestId, status: contest.status }, 'contest delete invalid status');
-      throw new ContestOperationError(
-        'Contest can only be deleted in DRAFT status',
-        'CONTEST_DELETE_STATUS_INVALID',
-      );
+      throw new CodedError('CONTEST_DELETE_STATUS_INVALID', 'Contest can only be deleted in DRAFT status');
     }
     await this.deps.contests.delete(contestId);
     this.logger.info({ contestId }, 'contest delete completed');
@@ -1017,7 +967,7 @@ export class ContestService {
     const found = await this.deps.entriesWithSquads.findByIdWithSquad(entryId);
     const row = found?.contestId === contestId ? found : null;
     if (!row) {
-      throw new ContestEntryNotFoundError(contestId, entryId);
+      throw new CodedError('CONTEST_ENTRY_NOT_FOUND', `Contest entry not found for contest ${contestId} and squad ${entryId}`);
     }
 
     // pool-master-dxd.13 — non-owning squad members see an entry's picks only in the events
@@ -1033,7 +983,7 @@ export class ContestService {
     const revealedEventIds = nothingToHide ? null : await this.findRevealedEventIds(context.contest, events);
     const isRevealedLineup = isRosterContestType(context.contest.typeDefinition) && revealedEventIds !== null && revealedEventIds.size > 0;
     if (!entered && !isRevealedLineup) {
-      throw new ContestEntryNotFoundError(contestId, entryId);
+      throw new CodedError('CONTEST_ENTRY_NOT_FOUND', `Contest entry not found for contest ${contestId} and squad ${entryId}`);
     }
     const visiblePicks = revealedEventIds === null ? picks : picks.filter((pick) => revealedEventIds.has(pick.sportEventId));
     const guessedEventId = entryOnlyEventOf(context.contest);
@@ -1122,7 +1072,7 @@ export class ContestService {
   /** One board as the cache computes it: the contest read afresh, after the key (#3114). */
   private async computeBoardOf(subject: BoardSubject, settledVersion: string): Promise<ComputedLeaderboard> {
     const contest = await this.deps.contests.findWithDrawById(subject.contestId);
-    if (!contest) throw new ContestNotFoundError(subject.contestId);
+    if (!contest) throw new CodedError('CONTEST_NOT_FOUND', `Contest not found: ${subject.contestId}`);
     const { board, validUntil } = await this.computeStoredLeaderboard(contest, subject.kind, subject.shownSlot, settledVersion);
     return { stored: board, validUntil };
   }
@@ -1180,10 +1130,7 @@ export class ContestService {
     const now = this.now();
     // No event's picks are revealed while the contest takes entries, unless a draw dealt them.
     if (contest.drawnAt === undefined && (contest.status === ContestStatus.DRAFT || contest.status === ContestStatus.OPEN)) {
-      throw new ContestOperationError(
-        'The leaderboard is not available until contest picks are revealed.',
-        'CONTEST_LEADERBOARD_PICKS_HIDDEN',
-      );
+      throw new CodedError('CONTEST_LEADERBOARD_PICKS_HIDDEN', 'The leaderboard is not available until contest picks are revealed.');
     }
     const events = await this.findContestEvents(contest);
     // A contest is created on its events (#2014), and an event with contests cannot be deleted
@@ -1201,20 +1148,14 @@ export class ContestService {
       ? revealed.at(-1)
       : revealed.find((event) => event.id === requestedSportEventId);
     if (!shownEvent) {
-      throw new ContestOperationError(
-        'The leaderboard is not available until contest picks are revealed.',
-        'CONTEST_LEADERBOARD_PICKS_HIDDEN',
-      );
+      throw new CodedError('CONTEST_LEADERBOARD_PICKS_HIDDEN', 'The leaderboard is not available until contest picks are revealed.');
     }
 
     const contestFormat = contest.typeDefinition.contestFormat;
     if (contestFormat !== ContestFormat.ROSTER) {
-      throw new ContestOperationError(
-        contestFormat === ContestFormat.SQUARES
+      throw new CodedError('CONTEST_FORMAT_MISMATCH', contestFormat === ContestFormat.SQUARES
           ? 'A squares contest\'s entries claim boxes, not a lineup: its grid is its leaderboard.'
-          : 'A prediction contest\'s entries pick games, not a lineup: a bracket and a pick\'em pool each have their own leaderboard.',
-        'CONTEST_FORMAT_MISMATCH',
-      );
+          : 'A prediction contest\'s entries pick games, not a lineup: a bracket and a pick\'em pool each have their own leaderboard.');
     }
     const configuration = await loadContestScoringConfiguration(this.deps, contest);
     const countingRule = resolveContestCountingRule(configuration);
@@ -1402,19 +1343,13 @@ export class ContestService {
   async bracketStandingsOf(contest: ContestWithDraw): Promise<{ leaderboard: BracketLeaderboardModel; live: LiveBracket | null }> {
     const contestId = contest.id;
     if (contest.contestType !== ContestType.BRACKET) {
-      throw new ContestOperationError(
-        'Only a bracket contest has a bracket leaderboard.',
-        'CONTEST_FORMAT_MISMATCH',
-      );
+      throw new CodedError('CONTEST_FORMAT_MISMATCH', 'Only a bracket contest has a bracket leaderboard.');
     }
     const now = this.now();
     const event = (await this.findContestEvents(contest)).at(0);
     const window = event ? (await this.findContestWindows(contest, [event])).at(0)?.window : undefined;
     if (!event || !window || !areEventPicksRevealed(contest, window, now)) {
-      throw new ContestOperationError(
-        'The leaderboard is not available until contest picks are revealed.',
-        'CONTEST_LEADERBOARD_PICKS_HIDDEN',
-      );
+      throw new CodedError('CONTEST_LEADERBOARD_PICKS_HIDDEN', 'The leaderboard is not available until contest picks are revealed.');
     }
     const boardOf = (finalTotalPoints: number | null, entries: BracketLeaderboardEntryRow[], standsLevel: boolean, live: LiveBracket | null) => ({
       live,
@@ -1488,7 +1423,7 @@ export class ContestService {
       if (outcome === undefined) return [contestId, []];
       if (outcome.status === 'fulfilled') return [contestId, positionsOn(outcome.value.board.stored.board)];
       const error: unknown = outcome.reason;
-      if (!(error instanceof ContestOperationError)) throw error;
+      if (!(error instanceof CodedError) || error.code === 'CONTEST_NOT_FOUND') throw error;
       if (error.code === 'CONTEST_LEADERBOARD_PICKS_HIDDEN') {
         this.logger.debug({ contestId }, 'live board: picks are not revealed yet, so nothing is ranked');
       } else {
@@ -1519,10 +1454,7 @@ export class ContestService {
   private async pickEmBoardOf(contest: ContestWithDraw, namedWeekIds: ReadonlySet<string>, settledVersion: string | null): Promise<{ leaderboard: PickEmLeaderboardModel; liveWeeks: ReadonlyMap<string, LivePickEmWeek>; validUntil: Date | null }> {
     const contestId = contest.id;
     if (contest.contestType !== ContestType.PICK_EM) {
-      throw new ContestOperationError(
-        'Only a pick\'em contest has a pick\'em leaderboard.',
-        'CONTEST_FORMAT_MISMATCH',
-      );
+      throw new CodedError('CONTEST_FORMAT_MISMATCH', 'Only a pick\'em contest has a pick\'em leaderboard.');
     }
     const scoring = await loadPickEmScoring(this.deps, contestId);
     const now = this.now();
@@ -1715,10 +1647,7 @@ export class ContestService {
   private async survivorBoardOf(contest: ContestWithDraw, namedWeekIds: ReadonlySet<string>, settledVersion: string | null): Promise<{ leaderboard: SurvivorLeaderboardModel; liveWeeks: BoardDetails[typeof LeaderboardKind.SURVIVOR]; validUntil: Date | null }> {
     const contestId = contest.id;
     if (contest.contestType !== ContestType.SURVIVOR) {
-      throw new ContestOperationError(
-        'Only a survivor contest has a survivor leaderboard.',
-        'CONTEST_FORMAT_MISMATCH',
-      );
+      throw new CodedError('CONTEST_FORMAT_MISMATCH', 'Only a survivor contest has a survivor leaderboard.');
     }
     const now = this.now();
     // The contest's own rules: the season is worked out by them and the board carries them (#3162).
@@ -1847,7 +1776,8 @@ export class ContestService {
         && entries.every((entry) => entry.weeks.every(({ outcome }) => outcome === null || outcome === SurvivorWeekOutcome.PENDING)),
       rules,
       currentWeekId: currentWeek?.contestSeasonSlotId ?? null,
-      currentWeekLive: boardCurrentWeekLive(currentWeek, decidedOf),
+      liveWeekId: boardCurrentWeekLive(currentWeek, decidedOf) ? currentWeek?.contestSeasonSlotId ?? null : null,
+      isFinal: contest.status === ContestStatus.COMPLETED,
       weeks: season.weeks.map((week, index) => ({
         contestSeasonSlotId: week.contestSeasonSlotId,
         name: week.name,
@@ -1911,22 +1841,16 @@ export class ContestService {
       // The team renamed another entry to the name this one would take (#3151).
       if (takenKeyOf(error) !== UniqueKey.CONTEST_ENTRY_NAME) throw error;
       this.logger.warn({ contestId, userId, squadId: squad.id }, 'contest entry create default name taken');
-      throw new ContestEntryOperationError(
-        'Another of your entries already has the name a new entry would take. Rename it, then add the entry.',
-        'CONTEST_ENTRY_DEFAULT_NAME_TAKEN',
-      );
+      throw new CodedError('CONTEST_ENTRY_DEFAULT_NAME_TAKEN', 'Another of your entries already has the name a new entry would take. Rename it, then add the entry.');
     });
     // A root admin deleted the team after the checks above, while this entry waited on it (#3532).
     if (result.status === 'squadGone') {
       this.logger.warn({ contestId, userId, squadId: squad.id }, 'contest entry create team deleted');
-      throw new ContestEntryOperationError('Your team was deleted, so it can no longer enter this contest.', 'SQUAD_NOT_FOUND');
+      throw new CodedError('SQUAD_NOT_FOUND', 'Your team was deleted, so it can no longer enter this contest.');
     }
     if (result.status === 'squadLimitReached') {
       this.logger.warn({ contestId, userId, squadId: squad.id, maxEntriesPerSquad: result.entriesPerSquad }, 'contest entry create entry limit reached');
-      throw new ContestEntryOperationError(
-        'You already have the most entries this contest allows',
-        'CONTEST_ENTRY_LIMIT_REACHED',
-      );
+      throw new CodedError('CONTEST_ENTRY_LIMIT_REACHED', 'You already have the most entries this contest allows');
     }
     if (result.status === 'contestFull') {
       this.logger.warn({
@@ -1934,7 +1858,7 @@ export class ContestService {
         userId,
         entriesPerContest: result.entriesPerContest,
       }, 'contest entry create contest full');
-      throw new ContestEntryOperationError('This contest is full', 'CONTEST_FULL');
+      throw new CodedError('CONTEST_FULL', 'This contest is full');
     }
     // The draw closed entries after the window check above: it ran while this entry was on its way in.
     if (result.status === 'contestDrawn') {
@@ -1972,7 +1896,7 @@ export class ContestService {
 
     if (!(await this.deps.entries.isEntryOfSquad(entryId, contestId, squadMembership.squadId))) {
       this.logger.warn({ contestId, entryId, userId, squadId: squadMembership.squadId }, 'contest entry withdraw missing owned entry');
-      throw new ContestEntryNotFoundError(contestId, squadMembership.squadId);
+      throw new CodedError('CONTEST_ENTRY_NOT_FOUND', `Contest entry not found for contest ${contestId} and squad ${squadMembership.squadId}`);
     }
 
     const deleted = await this.deps.entries.delete(entryId);
@@ -2006,7 +1930,7 @@ export class ContestService {
 
     if (!(await this.deps.entries.isEntryOfSquad(entryId, contestId, squadMembership.squadId))) {
       this.logger.warn({ contestId, entryId, userId }, 'contest entry update missing owned entry');
-      throw new ContestEntryNotFoundError(contestId, squadMembership.squadId);
+      throw new CodedError('CONTEST_ENTRY_NOT_FOUND', `Contest entry not found for contest ${contestId} and squad ${squadMembership.squadId}`);
     }
 
     await this.changeEntryDetails(context.contest, entryId, updates, 'name');
@@ -2044,7 +1968,7 @@ export class ContestService {
     return this.deps.entries.edit(entryId, edit).catch((error: unknown) => {
       if (takenKeyOf(error) !== UniqueKey.CONTEST_ENTRY_NAME) throw error;
       this.logger.warn({ contestId, entryId }, 'contest entry details refused a duplicate name');
-      throw new EntryNameTakenError(nameField);
+      throw new CodedError('CONTEST_ENTRY_NAME_DUPLICATE', 'You already have another entry with that name in this contest', { field: nameField });
     });
   }
 
@@ -2059,24 +1983,18 @@ export class ContestService {
     const contestFormat = contest.typeDefinition.contestFormat;
     if (contestFormat !== ContestFormat.ROSTER) {
       this.logger.warn({ contestId, entryId }, 'contest entry details refused a tiebreaker outside a roster contest');
-      throw new ContestEntryOperationError(
-        contestFormat === ContestFormat.SQUARES
+      throw new CodedError('CONTEST_FORMAT_MISMATCH', contestFormat === ContestFormat.SQUARES
           ? 'A squares contest has no tiebreaker: its boxes win by the game\'s score.'
-          : 'A prediction contest\'s tiebreaker is saved with its game picks.',
-        'CONTEST_FORMAT_MISMATCH',
-      );
+          : 'A prediction contest\'s tiebreaker is saved with its game picks.');
     }
     const tiebreaker = await this.deps.configurations.findTiebreakerByContest(contestId);
     const issue = guess === null && tiebreaker !== null ? 'CLEARED' : tiebreakerGuessIssue(tiebreaker, guess);
     if (issue === null) return guess;
     this.logger.warn({ contestId, entryId, issue }, 'contest entry details refused a tiebreaker guess');
-    if (issue === 'CLEARED') throw new EntryGuessRefusedError('A tiebreaker guess can be changed, not cleared.', 'CONTEST_TIEBREAKER_MISSING');
+    if (issue === 'CLEARED') throw new CodedError('CONTEST_TIEBREAKER_MISSING', 'A tiebreaker guess can be changed, not cleared.', { field: 'tiebreakerValue' });
     throw issue === 'NOT_TAKEN'
-      ? new EntryGuessRefusedError('This contest has no tiebreaker to guess.', 'CONTEST_TIEBREAKER_NOT_TAKEN')
-      : new EntryGuessRefusedError(
-        `A tiebreaker guess must be from ${String(tiebreaker?.min)} to ${String(tiebreaker?.max)}.`,
-        'CONTEST_TIEBREAKER_OUT_OF_RANGE',
-      );
+      ? new CodedError('CONTEST_TIEBREAKER_NOT_TAKEN', 'This contest has no tiebreaker to guess.', { field: 'tiebreakerValue' })
+      : new CodedError('CONTEST_TIEBREAKER_OUT_OF_RANGE', `A tiebreaker guess must be from ${String(tiebreaker?.min)} to ${String(tiebreaker?.max)}.`, { field: 'tiebreakerValue' });
   }
 
   /**
@@ -2237,7 +2155,7 @@ export class ContestService {
     const head = await this.deps.contests.findRowById(contestId);
     if (!head) {
       this.logger.warn({ contestId, userId: requesterUserId }, 'contest leaderboard missing contest');
-      throw new ContestNotFoundError(contestId);
+      throw new CodedError('CONTEST_NOT_FOUND', `Contest not found: ${contestId}`);
     }
     return head;
   }
@@ -2245,7 +2163,7 @@ export class ContestService {
   /** The slots a leaderboard's contest covers, read only when an event's board is asked for. */
   private async coverageOfHead(head: ContestRow): Promise<ContestWithCoverage> {
     const contest = await this.deps.contests.findWithCoverageById(head.id);
-    if (!contest) throw new ContestNotFoundError(head.id);
+    if (!contest) throw new CodedError('CONTEST_NOT_FOUND', `Contest not found: ${head.id}`);
     return contest;
   }
 
@@ -2277,7 +2195,7 @@ export class ContestService {
     const contest = await this.deps.contests.findWithDrawById(contestId);
     if (!contest) {
       this.logger.warn({ contestId, userId }, 'contest entry context missing contest');
-      throw new ContestNotFoundError(contestId);
+      throw new CodedError('CONTEST_NOT_FOUND', `Contest not found: ${contestId}`);
     }
     const firstLeagueRow = await this.deps.memberships.findByLeagueAndUser(contest.leagueId, userId);
     const squadRow = firstLeagueRow
@@ -2298,17 +2216,11 @@ export class ContestService {
     if (access === 'act') {
       if (!leagueRow) {
         this.logger.warn({ contestId, userId }, 'contest entry access missing league membership');
-        throw new ContestEntryAccessError(
-          'You must be an active member of this league to change its contest entries',
-          'LEAGUE_MEMBERSHIP_REQUIRED',
-        );
+        throw new CodedError('LEAGUE_MEMBERSHIP_REQUIRED', 'You must be an active member of this league to change its contest entries');
       }
       if (!membership) {
         this.logger.warn({ contestId, userId, status: leagueRow.status }, 'contest entry access inactive league membership');
-        throw new ContestEntryAccessError(
-          'Your membership in this league is inactive',
-          'LEAGUE_MEMBERSHIP_INACTIVE',
-        );
+        throw new CodedError('LEAGUE_MEMBERSHIP_INACTIVE', 'Your membership in this league is inactive');
       }
     }
     return { contest, membership, squadMembership };
@@ -2355,10 +2267,7 @@ export class ContestService {
   private async loadOwnEntryDetail(entryId: string, contest: ContestWithDraw): Promise<ContestEntryDetailDto> {
     const row = await this.deps.entriesWithSquads.findByIdWithSquad(entryId);
     if (!row) {
-      throw new ContestEntryOperationError(
-        `Contest entry not found: ${entryId}`,
-        'CONTEST_ENTRY_NOT_FOUND',
-      );
+      throw new CodedError('CONTEST_ENTRY_NOT_FOUND', `Contest entry not found: ${entryId}`);
     }
 
     const picks = await this.rosterPicksOf(row.id, contest);
@@ -2417,10 +2326,7 @@ export class ContestService {
       sportEventId: firstSportEventId,
       userId,
     }, 'contest entry create rejected because event participant field is not loaded');
-    throw new ContestEntryOperationError(
-      'Contest entries are not available until the event participant field has loaded.',
-      'CONTEST_ENTRY_FIELD_NOT_LOADED',
-    );
+    throw new CodedError('CONTEST_ENTRY_FIELD_NOT_LOADED', 'Contest entries are not available until the event participant field has loaded.');
   }
 
   /** The team an active squad membership holds; its squad id is a foreign key, so a missing team is a broken row. */
@@ -2456,16 +2362,6 @@ function activeSquadMembershipOf(
   return context.squadMembership;
 }
 
-export class ContestNotFoundError extends Error {
-  readonly code: ApiErrorCode = 'CONTEST_NOT_FOUND';
-  readonly statusCode = 404;
-
-  constructor(contestId: string) {
-    super(`Contest not found: ${contestId}`);
-    this.name = 'ContestNotFoundError';
-  }
-}
-
 /**
  * Why a leaderboard cannot be ranked under the contest's scoring: a 400 for a contest scored by a
  * definition this board does not rank. Every contest is written with its configuration (#2014),
@@ -2473,10 +2369,7 @@ export class ContestNotFoundError extends Error {
  */
 export function leaderboardScoringRefusal(contestId: string, reason: ContestScoringResolutionFailure): Error {
   if (reason === 'CONFIGURATION_MISSING') return new Error(`Contest ${contestId} has no configuration.`);
-  return new ContestOperationError(
-    'The leaderboard requires the contest to be scored by a scoring definition this leaderboard ranks.',
-    'CONTEST_LEADERBOARD_SCORING_MISMATCH',
-  );
+  return new CodedError('CONTEST_LEADERBOARD_SCORING_MISMATCH', 'The leaderboard requires the contest to be scored by a scoring definition this leaderboard ranks.');
 }
 
 /**
@@ -2549,45 +2442,8 @@ export interface ContestTimes {
   startsAt: Date | null;
 }
 
-export class ContestOperationError extends Error {
-  code: ApiErrorCode;
-
-  constructor(reason: string, code: ApiErrorCode) {
-    super(reason);
-    this.name = 'ContestOperationError';
-    this.code = code;
-  }
-}
-
-/**
- * The caller is not entitled to act on a contest entry: no active league membership, or no
- * active squad to act for. Routes answer 403, the same status the league pre-checks use.
- */
-export class ContestEntryAccessError extends Error {
-  code: ApiErrorCode;
-
-  constructor(reason: string, code: ApiErrorCode) {
-    super(reason);
-    this.name = 'ContestEntryAccessError';
-    this.code = code;
-  }
-}
-
-export class ContestEntryNotFoundError extends Error {
-  readonly code: ApiErrorCode = 'CONTEST_ENTRY_NOT_FOUND';
-  readonly statusCode = 404;
-
-  constructor(contestId: string, squadId: string) {
-    super(`Contest entry not found for contest ${contestId} and squad ${squadId}`);
-    this.name = 'ContestEntryNotFoundError';
-  }
-}
-
-function entriesLockedError(): ContestEntryOperationError {
-  return new ContestEntryOperationError(
-    'Contest entries can only be changed before the contest starts',
-    'CONTEST_ENTRY_LOCKED',
-  );
+function entriesLockedError(): CodedError {
+  return new CodedError('CONTEST_ENTRY_LOCKED', 'Contest entries can only be changed before the contest starts');
 }
 
 function buildDefaultEntryName(squadName: string, entryNumber: number): string {

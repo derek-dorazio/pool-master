@@ -4,26 +4,8 @@
  * contest's pages open on.
  */
 import { squaresGameOf } from '../../support/match-sides';
-import { LeagueStatus, ContestStatus, MatchFormat, SeasonSlotStatus, ContestType, SportEventStatus, hasSportEventStarted, PickWindowScope, SlotPicksRefusal } from '@poolmaster/shared/domain';
-import {
-  ContestCutoffKind,
-  PickWindow,
-  areContestEntriesOpen,
-  areEventPicksOpen,
-  areEventPicksRevealed, picksRevealOf,
-  areMatchPicksOpen,
-  areMatchPicksRevealed,
-  contestCutoff,
-  cutoffTiming,
-  isContestPickingOver,
-  hasGameToLock,
-  lockedOnlyPick,
-  slotPicksClosed,
-  slotPicksRefusal,
-  slotPicksRefusalOverWindows,
-  slotPickWindow,
-  type EventTiming,
-} from '../../../packages/core-api/src/modules/contests/entry-window';
+import { LeagueStatus, ContestStatus, MatchFormat, SeasonSlotStatus, ContestType, SportEventStatus, hasSportEventStarted, PickWindowScope, SlotPicksRefusal, ContestCutoffKind, PickWindow } from '@poolmaster/shared/domain';
+import { areContestEntriesOpen, areEventPicksOpen, areEventPicksRevealed, picksRevealOf, areMatchPicksOpen, areMatchPicksRevealed, contestCutoff, cutoffTiming, isContestPickingOver, hasGameToLock, lockedOnlyPick, slotPicksClosed, slotPicksRefusal, slotPicksRefusalOverWindows, slotPickWindow, type EventTiming } from '../../../packages/core-api/src/modules/contests/entry-window';
 
 const NOW = new Date('2026-05-10T12:00:00.000Z');
 const HOUR = 60 * 60 * 1000;

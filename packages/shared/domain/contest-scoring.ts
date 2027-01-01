@@ -503,3 +503,5 @@ export function tiebreakerGuessIssue(tiebreaker: ContestTiebreaker | null, guess
   if (tiebreaker === null) return 'NOT_TAKEN';
   return guess < tiebreaker.min || guess > tiebreaker.max ? 'OUT_OF_RANGE' : null;
 }
+
+export type ContestScoringResolutionFailure = 'CONFIGURATION_MISSING' | 'NOT_PARTICIPANT_SCORED';

@@ -24,10 +24,6 @@ import { refreshSlotLockRows } from '../../support/lock-rows';
 import { holdContestLocks, waitUntilBlockedBy } from '../contest-lock';
 import { RosterPickPool } from '@poolmaster/shared/db';
 import { BackgroundJobStatus, BackgroundJobType, ContestEntryStatus, ContestStatus, ParticipantType, ContestType, ProviderSyncFindingKind, SeasonSlotStatus, SportEventStatus, contestEntryStatusMoveTo } from '@poolmaster/shared/domain';
-import {
-  ContestDrawAlreadyRunError,
-  ContestDrawEntriesChangedError,
-} from '../../../packages/core-api/src/modules/contest-entry-picks';
 import { createEmailOutbox, EMAIL_SETTINGS } from '../../../packages/core-api/src/modules/email';
 import { SweepstakesAutoDrawScheduler } from '../../../packages/core-api/src/modules/selections/sweepstakes-auto-draw-scheduler';
 import { drawSweepstakesJobHandler } from '../../../packages/core-api/src/modules/selections/sweepstakes-draw-job-handler';
@@ -200,7 +196,7 @@ describe('ContestEntryPickService.recordDraw', () => {
     await service.recordDraw(drawOf(fixture));
 
     await expect(service.recordDraw({ ...drawOf(fixture), seed: 'second-seed' }))
-      .rejects.toBeInstanceOf(ContestDrawAlreadyRunError);
+      .rejects.toMatchObject({ code: 'CONTEST_DRAW_ALREADY_RUN' });
 
     expect(await prisma.contestEntryPick.count({ where: { entry: { contestId: fixture.contestId } } })).toBe(4);
     expect((await prisma.contestDraw.findUniqueOrThrow({ where: { contestId: fixture.contestId } })).seed).toBe('integration-seed');
@@ -212,7 +208,7 @@ describe('ContestEntryPickService.recordDraw', () => {
     const draw = drawOf(fixture);
 
     await expect(integrationPickWrites().recordDraw({ ...draw, entries: draw.entries.slice(0, 1) }))
-      .rejects.toBeInstanceOf(ContestDrawEntriesChangedError);
+      .rejects.toMatchObject({ code: 'CONTEST_DRAW_ENTRIES_CHANGED' });
 
     expect(await prisma.contestDraw.count({ where: { contestId: fixture.contestId } })).toBe(0);
     expect(await prisma.contestEntryPick.count({ where: { entry: { contestId: fixture.contestId } } })).toBe(0);
@@ -285,7 +281,7 @@ describe('a draw racing an entry write', () => {
     const draw = integrationPickWrites().recordDraw(drawOf(fixture)).then(() => 'recorded', (error: unknown) => error);
     await waitUntilBlockedBy(prisma, holderPid).finally(() => holder.release());
 
-    expect(await draw).toBeInstanceOf(ContestDrawEntriesChangedError);
+    expect(await draw).toMatchObject({ code: 'CONTEST_DRAW_ENTRIES_CHANGED' });
     expect(await prisma.contestDraw.count({ where: { contestId: fixture.contestId } })).toBe(0);
     const entries = await prisma.contestEntrySlot.findMany({ where: { contestId: fixture.contestId } });
     expect(entries.map((entry) => entry.status)).toEqual(['DRAFT', 'DRAFT', 'DRAFT']);
@@ -461,7 +457,7 @@ describe('sweepstakes receipts, queued by the draw for the lifecycle sweep (#117
     const draw = asWriteRoute(() => viaCommissioner(fixture.userId)(() => selections.runDraw({ contestId: fixture.contestId, actorUserId: fixture.userId }))).then(() => 'drawn', (error: unknown) => error);
     await waitUntilBlockedBy(prisma, enteringPid).finally(() => entering.release());
 
-    expect(await draw).toMatchObject({ code: 'CONTEST_DRAW_ENTRIES_CHANGED', statusCode: 409 });
+    expect(await draw).toMatchObject({ code: 'CONTEST_DRAW_ENTRIES_CHANGED' });
     expect(await prisma.contestDraw.count({ where: { contestId: fixture.contestId } })).toBe(0);
     expect(await prisma.contestEntryPick.count({ where: { entry: { contestId: fixture.contestId } } })).toBe(0);
   });

@@ -14,7 +14,7 @@ import { homeAwayOf, MatchSide, withHomeAway } from '../../support/match-sides';
 import { expect, jest } from '@jest/globals';
 import type { WeekPollReader } from '@poolmaster/shared/db';
 import {
-  ContestEntryStatus,
+  CodedError, ContestEntryStatus,
   PredictionVoidReason,
   ContestStatus,
   MatchStatus,
@@ -31,7 +31,7 @@ import {
 } from '@poolmaster/shared/domain';
 import { loadPickEmPolls, loadPickEmScoring, loadPickEmWeekStandings, PickEmRulesMissingError, type PickEmScoring } from '../../../packages/core-api/src/modules/contests/pick-em-standings';
 import { ContestSettlementService } from '../../../packages/core-api/src/modules/contests/contest-settlement-service';
-import { ContestOperationError, ContestService, type ComputedLeaderboard } from '../../../packages/core-api/src/modules/contests/service';
+import { ContestService, type ComputedLeaderboard } from '../../../packages/core-api/src/modules/contests/service';
 import { InMemoryLeaderboardStore } from '../../../packages/core-api/src/modules/contests/leaderboard-cache';
 import { SettledBoardParts } from '../../../packages/core-api/src/modules/contests/settled-board-parts';
 import { LeaderboardKind } from '@poolmaster/contract';
@@ -772,7 +772,7 @@ describe('ContestService.getPickEmLeaderboard', () => {
     context.world.contests.set(context.contest.id, withTypeDefinition({ ...context.contest, contestType: ContestType.BRACKET }));
 
     const error = await context.leaderboard().then(() => undefined, (caught: unknown) => caught);
-    expect(error).toBeInstanceOf(ContestOperationError);
+    expect(error).toBeInstanceOf(CodedError);
     expect(error).toMatchObject({ code: 'CONTEST_FORMAT_MISMATCH' });
   });
 });

@@ -20,39 +20,14 @@ import { NO_POLLS } from '../../support/week-polls';
 import { AWAY_SIDE, HOME_SIDE, homeAwayOf, legacyMatch, MatchSide, type HomeAwayFields, withHomeAway } from '../../support/match-sides';
 import { fakeLogger } from '../../support/fake-logger';
 import { expect, jest } from '@jest/globals';
-import {
-  PicksSubmitRefusal,
-  BackgroundJobType,
-  ContestEntryStatus,
-  GameSidePickRefusal,
-  PredictionVoidReason,
-  ContestStatus,
-  HomeAway,
-  LeaderboardKind,
-  MatchSideOutcome,
-  MatchStatus,
-  ContestType,
-  SeasonSlotStatus,
-  SportEventStatus,
-  SurvivorWeekOutcome,
-  type ContestEntry,
-  type SportEventRoundMatchResults,
-  matchParticipantIds,
-  firstCoveredSlotOfEvent,
-  storedContestRules,
-  PickOutcome,
-  SurvivorWeekCause,
-  SlotPicksRefusal,
-} from '@poolmaster/shared/domain';
+import { CodedError, PicksSubmitRefusal, BackgroundJobType, ContestEntryStatus, GameSidePickRefusal, PredictionVoidReason, ContestStatus, HomeAway, LeaderboardKind, MatchSideOutcome, MatchStatus, ContestType, SeasonSlotStatus, SportEventStatus, SurvivorWeekOutcome, type ContestEntry, type SportEventRoundMatchResults, matchParticipantIds, firstCoveredSlotOfEvent, storedContestRules, PickOutcome, SurvivorWeekCause, SlotPicksRefusal, PredictionIssueKind } from '@poolmaster/shared/domain';
 import { DEFAULT_BOARD } from '../../../packages/core-api/src/modules/contests/leaderboard-kinds';
 import { ContestSettlementService } from '../../../packages/core-api/src/modules/contests/contest-settlement-service';
-import { ContestOperationError, ContestService } from '../../../packages/core-api/src/modules/contests/service';
+import { ContestService } from '../../../packages/core-api/src/modules/contests/service';
 import { entrySlotRefusals } from '../../../packages/core-api/src/modules/contests/entry-slot-edits';
 import { survivorPickResult, survivorRun, survivorTeamsUsedInCycle, type SurvivorSavedWeek, type SurvivorWeek } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/survivor';
-import { PredictionIssueKind } from '../../../packages/core-api/src/modules/selections/prediction-engines/prediction-engine';
 import { survivorPredictionEngine } from '../../../packages/core-api/src/modules/selections/prediction-engines/survivor';
 import { PredictionService } from '../../../packages/core-api/src/modules/selections/prediction-service';
-import { SelectionError } from '../../../packages/core-api/src/modules/selections/selection-errors';
 import { expectDefined } from '../../support/expect-defined';
 import { InMemoryContestWorld } from '../../support/in-memory-contest-world';
 import { InMemoryGamePicks } from '../../support/in-memory-game-picks';
@@ -235,10 +210,10 @@ function setup(rules: { reuseTeamsOnceAllUsed?: boolean; lives?: number } = {}) 
 
 type Context = ReturnType<typeof setup>;
 
-async function expectRefused(promise: Promise<unknown>, code: string, statusCode: number): Promise<void> {
+async function expectRefused(promise: Promise<unknown>, code: string): Promise<void> {
   const error = await promise.then(() => undefined, (caught: unknown) => caught);
-  expect(error).toBeInstanceOf(SelectionError);
-  expect(error).toMatchObject({ code, statusCode });
+  expect(error).toBeInstanceOf(CodedError);
+  expect(error).toMatchObject({ code });
 }
 
 /** Each frozen week's slot with the time its standings were frozen as of, in week order. */
@@ -583,7 +558,7 @@ describe('PredictionService — a survivor week', () => {
       [context.team.Jets, [null, null]],
     ]));
 
-    await expectRefused(context.predictions.saveGamePicks({ ...context.input('Alice'), picks: [context.pickOf(g5, 'Bills')] }), 'PREDICTION_TEAM_ALREADY_USED', 409);
+    await expectRefused(context.predictions.saveGamePicks({ ...context.input('Alice'), picks: [context.pickOf(g5, 'Bills')] }), 'PREDICTION_TEAM_ALREADY_USED');
     expect(context.storedPicks('entry-alice')).not.toContain(g5.id);
   });
 
@@ -633,14 +608,14 @@ describe('PredictionService — a survivor week', () => {
     // The week has only the Bills and Raiders left to show.
     expect(teamsUsed(view)).toEqual([[context.team.Bills, context.slotOf(context.week1.id)]]);
 
-    await expectRefused(context.predictions.saveGamePicks({ ...context.input('Alice'), picks: [context.pickOf(g5, 'Bills')] }), 'PREDICTION_TEAM_ALREADY_USED', 409);
+    await expectRefused(context.predictions.saveGamePicks({ ...context.input('Alice'), picks: [context.pickOf(g5, 'Bills')] }), 'PREDICTION_TEAM_ALREADY_USED');
   });
 
   it('refuses a team already used, even once every team is used, when teams can never be picked again', async () => {
     const context = beforeWeek3({ reuseTeamsOnceAllUsed: false });
     twoTeamLeague(context);
     const { g5 } = context.gamesByNumber;
-    await expectRefused(context.predictions.saveGamePicks({ ...context.input('Alice'), picks: [context.pickOf(g5, 'Bills')] }), 'PREDICTION_TEAM_ALREADY_USED', 409);
+    await expectRefused(context.predictions.saveGamePicks({ ...context.input('Alice'), picks: [context.pickOf(g5, 'Bills')] }), 'PREDICTION_TEAM_ALREADY_USED');
   });
 
   it('replaces the week\'s pick when another team is picked, and submits the week with that one pick', async () => {
@@ -661,11 +636,9 @@ describe('PredictionService — a survivor week', () => {
     const { g5, g6 } = context.gamesByNumber;
     await expectRefused(
       context.predictions.saveGamePicks({ ...context.input('Alice'), picks: [context.pickOf(g5, 'Raiders'), context.pickOf(g6, 'Jets')] }),
-      'PREDICTION_ONE_PICK_REQUIRED',
-      409,
-    );
+      'PREDICTION_ONE_PICK_REQUIRED');
     expect((await context.predictions.getGamePicks(context.input('Alice'))).submitRefusal).toBe(PicksSubmitRefusal.ONE_PICK_REQUIRED);
-    await expectRefused(context.predictions.submitGamePicks(context.input('Alice')), 'PREDICTION_ONE_PICK_REQUIRED', 409);
+    await expectRefused(context.predictions.submitGamePicks(context.input('Alice')), 'PREDICTION_ONE_PICK_REQUIRED');
   });
 
   it('refuses every pick and submit of an entry that is out, tells it the week it went out, and says its week cannot change', async () => {
@@ -676,8 +649,8 @@ describe('PredictionService — a survivor week', () => {
     expect(view.submitRefusal).toBe(PicksSubmitRefusal.PICKS_CLOSED);
     expect(view.canEdit).toBe(false);
 
-    await expectRefused(context.predictions.saveGamePicks({ ...context.input('Bob'), picks: [context.pickOf(g6, 'Jets')] }), 'PREDICTION_ENTRY_ELIMINATED', 409);
-    await expectRefused(context.predictions.submitGamePicks(context.input('Bob')), 'PREDICTION_ENTRY_ELIMINATED', 409);
+    await expectRefused(context.predictions.saveGamePicks({ ...context.input('Bob'), picks: [context.pickOf(g6, 'Jets')] }), 'PREDICTION_ENTRY_ELIMINATED');
+    await expectRefused(context.predictions.submitGamePicks(context.input('Bob')), 'PREDICTION_ENTRY_ELIMINATED');
   });
 
   it.each([{ lives: 1, outIn: 'week1' as const }, { lives: 2, outIn: 'week2' as const }])('refuses a first pick from an entry that let two settled weeks pass, as out in $outIn with $lives life or lives', async ({ lives, outIn }) => {
@@ -686,7 +659,7 @@ describe('PredictionService — a survivor week', () => {
     await context.settlement.settleContest(context.contest.id, { settleAt: later(WEEK_3, -3) });
 
     expect((await context.predictions.getGamePicks(context.input('Eve'))).survivor?.eliminatedInSlotId).toBe(context.slotOf(context[outIn].id));
-    await expectRefused(context.predictions.saveGamePicks({ ...context.input('Eve'), picks: [context.pickOf(context.gamesByNumber.g6, 'Chiefs')] }), 'PREDICTION_ENTRY_ELIMINATED', 409);
+    await expectRefused(context.predictions.saveGamePicks({ ...context.input('Eve'), picks: [context.pickOf(context.gamesByNumber.g6, 'Chiefs')] }), 'PREDICTION_ENTRY_ELIMINATED');
   });
 
   it('refuses to replace a pick whose game has kicked off with a pick on a later game, and says the week cannot change', async () => {
@@ -698,7 +671,7 @@ describe('PredictionService — a survivor week', () => {
     context.setNow(later(WEEK_3, 1));
     expect((await context.predictions.getGamePicks(context.input('Alice'))).canEdit).toBe(false);
 
-    await expectRefused(context.predictions.saveGamePicks({ ...context.input('Alice'), picks: [context.pickOf(g6, 'Jets')] }), 'PREDICTION_GAME_STARTED', 409);
+    await expectRefused(context.predictions.saveGamePicks({ ...context.input('Alice'), picks: [context.pickOf(g6, 'Jets')] }), 'PREDICTION_GAME_STARTED');
     expect(context.storedPicks('entry-alice')).toContain(g5.id);
   });
 
@@ -1005,7 +978,7 @@ describe('ContestService.getSurvivorLeaderboard', () => {
   it('refuses a contest that is not a survivor contest', async () => {
     const context = setup();
     context.world.contests.set(context.contest.id, withTypeDefinition({ ...context.contest, contestType: ContestType.PICK_EM }));
-    await expect(context.standings()).rejects.toBeInstanceOf(ContestOperationError);
+    await expect(context.standings()).rejects.toBeInstanceOf(CodedError);
   });
 
   it('refuses the board of a survivor contest with no stored rules, rather than assume one life for it', async () => {
@@ -1689,7 +1662,7 @@ describe('A survivor contest with two lives', () => {
 
     const view = await context.predictions.getGamePicks(input);
     expect(view.survivor?.eliminatedInSlotId).toBeNull();
-    await expectRefused(context.predictions.saveGamePicks({ ...input, picks: [pickOf(g6, 'Jets')] }), 'PREDICTION_TEAM_ALREADY_USED', 409);
+    await expectRefused(context.predictions.saveGamePicks({ ...input, picks: [pickOf(g6, 'Jets')] }), 'PREDICTION_TEAM_ALREADY_USED');
     await context.predictions.saveGamePicks({ ...input, picks: [pickOf(g5, 'Bills')] });
     await context.predictions.submitGamePicks(input);
     expect(context.storedPicks('entry-bob')).toContain(g5.id);

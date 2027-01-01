@@ -9,17 +9,9 @@
  * spent against the cap. Money is summed in whole cents, never as floats.
  */
 
-import { ContestType, LineupIssueKind, lineupSpentCents, toCents, type LineupIssue } from '@poolmaster/shared/domain';
+import { ContestType, LineupIssueKind, lineupSpentCents, toCents, type LineupIssue, SelectionRejectCode } from '@poolmaster/shared/domain';
 import type { SelectionParticipant } from '../types';
-import {
-  completenessIssues,
-  SelectionOutcomeKind,
-  SelectionRejectCode,
-  type EngineRules,
-  type EntryPick,
-  type LineupPick,
-  type SelectionEngine,
-} from './selection-engine';
+import { completenessIssues, SelectionOutcomeKind, type EngineRules, type EntryPick, type LineupPick, type SelectionEngine } from './selection-engine';
 
 /** The contest's salary cap when it carries budget rules (#2050), else null. */
 function salaryCapOf(configuration: EngineRules, salaryCap: number | null): number | null {

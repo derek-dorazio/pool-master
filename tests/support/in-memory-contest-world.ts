@@ -43,19 +43,7 @@ import type {
   SquadRepository,
   UserRepository,
 } from '@poolmaster/shared/db';
-import type {
-  BackgroundJobRequest,
-  Contest,
-  ContestConfiguration,
-  ContestEntry,
-  League,
-  LeagueMembership,
-  SportLeagueSeasonSlot,
-  Squad,
-  SquadMembership,
-  User,
-  ContestEntryRoundMatchPrediction,
-} from '@poolmaster/shared/domain';
+import { type BackgroundJobRequest, type Contest, type ContestConfiguration, type ContestEntry, type League, type LeagueMembership, type SportLeagueSeasonSlot, type Squad, type SquadMembership, type User, type ContestEntryRoundMatchPrediction, ContestCutoffKind } from '@poolmaster/shared/domain';
 import { sumSlotStandingsByEntry } from './slot-totals';
 import { LeagueStatus,
   entrySlotIdsOf,
@@ -96,7 +84,7 @@ import { CORRECT_PICK_SCORING, DOUBLING_KNOCKOUT_SCORING, PICK_EM_SCORING, SQUAR
 import type { PlanConfig } from '@poolmaster/shared/dto';
 import type { PlanEntitlementsService } from '../../packages/core-api/src/modules/plans/plan-entitlements-service';
 import { PLAN_SETTINGS } from '../../packages/core-api/src/modules/plans/plan-settings';
-import { contestCutoff, ContestCutoffKind, cutoffTiming } from '../../packages/core-api/src/modules/contests/entry-window';
+import { contestCutoff, cutoffTiming } from '../../packages/core-api/src/modules/contests/entry-window';
 import { planEntitlementsOver } from './plan-entitlements';
 import type { RosterPickReads } from '../../packages/core-api/src/modules/contest-entry-picks';
 import { fieldReads } from './field-reads';

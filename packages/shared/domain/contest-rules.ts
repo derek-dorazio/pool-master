@@ -420,3 +420,15 @@ export function squadHasEntryRoom(entryCount: number, maxEntriesPerSquad: number
 export function contestHasEntryRoom(allEntryCount: number, entriesPerContest: number | null): boolean {
   return entriesPerContest === null || allEntryCount < entriesPerContest;
 }
+
+/** Why a contest's coverage (its event and starting slot) cannot change now (#2014). */
+export const CoverageChangeRefusal = {
+  /** Once a contest opens, what it covers is fixed. */
+  NOT_SET_UP: 'NOT_SET_UP',
+  /**
+   * A squares contest covers its game's slot, chosen with its game at create (#711): moving it
+   * would leave that game on an event it no longer covers, so its event stays.
+   */
+  SQUARES: 'SQUARES',
+} as const;
+export type CoverageChangeRefusal = (typeof CoverageChangeRefusal)[keyof typeof CoverageChangeRefusal];
