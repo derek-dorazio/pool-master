@@ -61,7 +61,7 @@ export function createUserHandlers(
     const actor = userActorOf(request);
     if (!actor) {
       logger.warn({ action: `${action}.unauthenticated` }, 'Rejected user operation without a session');
-      return sendError(reply, 401, 'AUTH_SESSION_REQUIRED', 'Authenticated session required');
+      return sendError(reply, 'AUTH_SESSION_REQUIRED');
     }
     return await work(actor);
   }

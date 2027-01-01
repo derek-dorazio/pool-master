@@ -53,7 +53,7 @@ export function emailUnsubscribeModule(fastify: FastifyInstance, opts: EmailUnsu
       return { category };
     } catch (err) {
       if (err instanceof EmailUnsubscribeLinkInvalidError) {
-        return sendError(reply, 400, err.code, err.message);
+        return sendError(reply, err.code);
       }
       throw err;
     }

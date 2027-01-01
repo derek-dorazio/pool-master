@@ -196,14 +196,14 @@ function declaredReadsWhole(routeOptions: RouteOptions, access: RouteAccess): Re
 async function admitRootAdmin(request: FastifyRequest, reply: FastifyReply, jwtSecret: Credential): Promise<void> {
   const accessToken = readRequestAccessToken(request);
   if (!accessToken) {
-    await sendError(reply, 401, 'AUTH_SESSION_REQUIRED', 'Authenticated session required');
+    await sendError(reply, 'AUTH_SESSION_REQUIRED');
     return;
   }
   let user: AuthUser;
   try {
     user = verifyAccessToken(accessToken, jwtSecret);
   } catch {
-    await sendError(reply, 401, 'AUTH_ACCESS_TOKEN_INVALID', 'Invalid or expired access token');
+    await sendError(reply, 'AUTH_ACCESS_TOKEN_INVALID');
     return;
   }
   if (user.isRootAdmin) {
@@ -214,7 +214,7 @@ async function admitRootAdmin(request: FastifyRequest, reply: FastifyReply, jwtS
     { action: 'rootAdmin.route.forbidden', data: { method: request.method, route: request.routeOptions.url } },
     'Rejected a root-admin route from a caller without the claim',
   );
-  await sendError(reply, 403, 'ROOT_ADMIN_ACCESS_REQUIRED', 'Root-admin access is required');
+  await sendError(reply, 'ROOT_ADMIN_ACCESS_REQUIRED');
 }
 
 /** What an unknown path asks for: a session, as before it answers 404 (no route, so no scope). */
@@ -281,7 +281,7 @@ function authGuardPlugin(fastify: FastifyInstance, { jwtSecret }: AuthGuardOptio
     const authHeader = request.headers.authorization;
     const accessToken = readRequestAccessToken(request);
     if (!accessToken) {
-      return sendError(reply, 401, 'AUTH_SESSION_REQUIRED', 'Authenticated session required');
+      return sendError(reply, 'AUTH_SESSION_REQUIRED');
     }
 
     let authUser: ReturnType<typeof verifyAccessToken>;
@@ -290,9 +290,7 @@ function authGuardPlugin(fastify: FastifyInstance, { jwtSecret }: AuthGuardOptio
     } catch {
       return sendError(
         reply,
-        401,
         'AUTH_ACCESS_TOKEN_INVALID',
-        'Invalid or expired access token',
       );
     }
 
@@ -301,7 +299,7 @@ function authGuardPlugin(fastify: FastifyInstance, { jwtSecret }: AuthGuardOptio
       const csrfCookie = readCsrfCookie(request.headers.cookie);
       const csrfHeader = request.headers['x-csrf-token'];
       if (!csrfCookie || csrfHeader !== csrfCookie) {
-        return sendError(reply, 403, 'AUTH_CSRF_INVALID', 'Missing or invalid CSRF token');
+        return sendError(reply, 'AUTH_CSRF_INVALID');
       }
     }
 

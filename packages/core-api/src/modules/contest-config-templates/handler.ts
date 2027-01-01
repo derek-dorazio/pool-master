@@ -95,22 +95,22 @@ export function createContestConfigTemplateHandlers(
       return { template };
     } catch (error) {
       if (error instanceof ContestConfigTemplateNotFoundError) {
-        return sendError(reply, 404, 'CONTEST_CONFIG_TEMPLATE_NOT_FOUND', error.message);
+        return sendError(reply, 'CONTEST_CONFIG_TEMPLATE_NOT_FOUND');
       }
       if (error instanceof ContestConfigTemplateRulesMismatchError) {
-        return sendError(reply, 422, 'CONTEST_CONFIG_TEMPLATE_RULES_MISMATCH', error.message);
+        return sendError(reply, 'CONTEST_CONFIG_TEMPLATE_RULES_MISMATCH');
       }
       if (error instanceof ContestConfigTemplateScoringMismatchError) {
-        return sendError(reply, 422, 'CONTEST_CONFIG_TEMPLATE_SCORING_MISMATCH', error.message);
+        return sendError(reply, 'CONTEST_CONFIG_TEMPLATE_SCORING_MISMATCH');
       }
       if (error instanceof ContestConfigTemplateRankedTopNError) {
-        return sendError(reply, 422, error.code, error.message);
+        return sendError(reply, error.code);
       }
       if (error instanceof ContestConfigTemplateRulesProblemError) {
-        return sendError(reply, 422, error.code, error.message);
+        return sendError(reply, error.code);
       }
       if (error instanceof ContestConfigTemplateCoverageError) {
-        return sendError(reply, 422, error.code, error.message);
+        return sendError(reply, error.code);
       }
 
       throw error;

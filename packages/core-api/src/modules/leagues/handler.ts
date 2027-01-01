@@ -76,7 +76,7 @@ export function createLeagueHandlers(
       logger.warn({
         action: 'leagueRoute.list.unauthenticated',
       }, 'Rejected list leagues request without authenticated session');
-      return sendError(reply, 401, 'AUTH_SESSION_REQUIRED', 'Authenticated session required');
+      return sendError(reply, 'AUTH_SESSION_REQUIRED');
     }
 
     const rows = await leagueService.listLeagues({ userId });
@@ -126,7 +126,7 @@ export function createLeagueHandlers(
       logger.warn({
         action: 'leagueRoute.create.unauthenticated',
       }, 'Rejected create league request without authenticated session');
-      return sendError(reply, 401, 'AUTH_SESSION_REQUIRED', 'Authenticated session required');
+      return sendError(reply, 'AUTH_SESSION_REQUIRED');
     }
     const body = request.body;
     const input: CreateLeagueInput = {
@@ -246,7 +246,7 @@ export function createLeagueHandlers(
         action: `leagueRoute.${action}.unauthenticated`,
         data: logData,
       }, 'Rejected league request without authenticated session');
-      return sendError(reply, 401, 'AUTH_SESSION_REQUIRED', 'Authenticated session required');
+      return sendError(reply, 'AUTH_SESSION_REQUIRED');
     }
 
     const result = await load(userId);
@@ -255,7 +255,7 @@ export function createLeagueHandlers(
         action: `leagueRoute.${action}.notFound`,
         data: logData,
       }, 'League not found');
-      return sendError(reply, 404, 'LEAGUE_NOT_FOUND', 'League not found');
+      return sendError(reply, 'LEAGUE_NOT_FOUND');
     }
 
     // Both routes declare `LEAGUE_MEMBER` access (#458, #2825): the caller is an active
@@ -344,7 +344,7 @@ export function createLeagueHandlers(
     const userId = request.authUser?.userId;
     if (!userId) {
       logger.warn({ action: 'leagueRoute.updatePlan.unauthenticated' }, 'Rejected league plan change without authenticated session');
-      return sendError(reply, 401, 'AUTH_SESSION_REQUIRED', 'Authenticated session required');
+      return sendError(reply, 'AUTH_SESSION_REQUIRED');
     }
     const league = await leaguePlanService.changePlan(request.params.id, request.body.plan, {
       userId,
@@ -373,7 +373,7 @@ export function createLeagueHandlers(
     const userId = request.authUser?.userId;
     if (!userId) {
       logger.warn({ action: 'leagueRoute.extendPlanRenewal.unauthenticated' }, 'Rejected plan renewal extension without authenticated session');
-      return sendError(reply, 401, 'AUTH_SESSION_REQUIRED', 'Authenticated session required');
+      return sendError(reply, 'AUTH_SESSION_REQUIRED');
     }
     const league = await leaguePlanService.extendRenewal(request.params.id, request.body.months, userId);
     return reply.send({ league: leagueDto(league) });
@@ -400,7 +400,7 @@ export function createLeagueHandlers(
     const userId = request.authUser?.userId;
     if (!userId) {
       logger.warn({ action: 'leagueRoute.updateCustomerPlan.unauthenticated' }, 'Rejected root admin league plan save without authenticated session');
-      return sendError(reply, 401, 'AUTH_SESSION_REQUIRED', 'Authenticated session required');
+      return sendError(reply, 'AUTH_SESSION_REQUIRED');
     }
     const id = request.params.id;
     const league = await leaguePlanService.saveAsRootAdmin(id, { plan, extendRenewalMonths }, userId);
@@ -424,7 +424,7 @@ export function createLeagueHandlers(
     const userId = request.authUser?.userId;
     if (!userId) {
       logger.warn({ action: 'leagueRoute.extendRunningPlanRenewals.unauthenticated' }, 'Rejected plan renewal extension without authenticated session');
-      return sendError(reply, 401, 'AUTH_SESSION_REQUIRED', 'Authenticated session required');
+      return sendError(reply, 'AUTH_SESSION_REQUIRED');
     }
     const { extendedCount, renewsAt } = await leaguePlanService.extendRunningRenewals(request.body.months, userId);
     const body: ExtendRunningPlanRenewalsResponse = { extendedCount, renewsAt: renewsAt.toISOString() };

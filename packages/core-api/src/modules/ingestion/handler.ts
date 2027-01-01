@@ -144,7 +144,7 @@ export function createIngestionHandlers(
     } catch (err) {
       if (err instanceof ProviderSyncRunNotFoundError) {
         logger.warn({ syncRunId }, 'Provider sync run not found');
-        return sendError(reply, 404, 'SYNC_RUN_NOT_FOUND', err.message);
+        return sendError(reply, 'SYNC_RUN_NOT_FOUND');
       }
       throw err;
     }

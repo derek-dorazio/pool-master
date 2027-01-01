@@ -57,7 +57,7 @@ export function createEventPageHandlers(service: EventPageService, caches: Event
       return { eventPage: toEventPageDto(page), nextUp: page.nextUp === null ? null : toEventPageDto(page.nextUp) };
     } catch (error) {
       if (error instanceof EventPageNotFoundError) {
-        return sendError(reply, 404, error.code, error.message);
+        return sendError(reply, error.code);
       }
       throw error;
     }

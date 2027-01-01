@@ -19,7 +19,7 @@ import { PlanFeatureNotIncludedError } from './plan-feature-error';
 
 /** Sends 403 PLAN_FEATURE_NOT_INCLUDED with the missing feature in `details`, never naming a plan. */
 function sendPlanFeatureNotIncluded(reply: FastifyReply, error: PlanFeatureNotIncludedError) {
-  return sendError(reply, 403, error.code, error.message, error.details);
+  return sendError(reply, error.code, error.details);
 }
 
 /**
@@ -74,7 +74,7 @@ export function requirePlanFeatures(
         action: 'planFeature.gate.switchedOff',
         data: { leagueId, feature: missing, userId: request.authUser?.userId ?? null },
       }, 'Refused a feature the league\'s commissioners switched off');
-      await sendError(reply, 403, 'LEAGUE_FEATURE_SWITCHED_OFF', 'This league\'s commissioners turned this off.', { feature: missing });
+      await sendError(reply, 'LEAGUE_FEATURE_SWITCHED_OFF', { feature: missing });
       return;
     }
     logger.info({

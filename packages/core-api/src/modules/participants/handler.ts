@@ -30,7 +30,7 @@ export function createParticipantHandlers(participantService: ParticipantService
   ) {
     const participant = await participantService.findById(request.params.id);
     if (!participant) {
-      return sendError(reply, 404, 'PARTICIPANT_NOT_FOUND', `Participant ${request.params.id} was not found.`);
+      return sendError(reply, 'PARTICIPANT_NOT_FOUND');
     }
     const providerMappings = await participantService.getProviderMappings(request.params.id);
     return { providerMappings: providerMappings.map(mapSportLeagueParticipantProviderMappingToDto) };
@@ -88,7 +88,7 @@ export function createParticipantHandlers(participantService: ParticipantService
         },
         'Participant detail target not found',
       );
-      return sendError(reply, 404, 'PARTICIPANT_NOT_FOUND', 'Participant not found');
+      return sendError(reply, 'PARTICIPANT_NOT_FOUND');
     }
 
     logger.info(
@@ -140,7 +140,7 @@ export function createParticipantHandlers(participantService: ParticipantService
     } catch (err) {
       if (err instanceof ParticipantFactEntryError) {
         logger.warn({ action: 'participants.route.update.refused', data: { participantId: request.params.id, code: err.code } }, 'A participant correction was refused');
-        return sendError(reply, err.statusCode, err.code, err.message);
+        return sendError(reply, err.code);
       }
       if (err instanceof ParticipantNotFoundError) {
         logger.warn(
@@ -152,7 +152,7 @@ export function createParticipantHandlers(participantService: ParticipantService
           },
           'Participant update target not found',
         );
-        return sendError(reply, 404, 'PARTICIPANT_NOT_FOUND', err.message);
+        return sendError(reply, 'PARTICIPANT_NOT_FOUND');
       }
       logger.error(
         {

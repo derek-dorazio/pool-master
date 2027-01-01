@@ -70,11 +70,11 @@ export function createGetContestEntryStandingHandler(entryStandings: ContestEntr
       logger.info({ contestId, entryId, contestSeasonSlotId, viewerUserId }, 'contest entry standing route completed');
       return standing;
     } catch (err) {
-      if (err instanceof ContestNotFoundError) return sendError(reply, 404, 'CONTEST_NOT_FOUND', err.message);
-      if (err instanceof ContestEntryNotFoundError) return sendError(reply, 404, 'CONTEST_ENTRY_NOT_FOUND', err.message);
+      if (err instanceof ContestNotFoundError) return sendError(reply, 'CONTEST_NOT_FOUND');
+      if (err instanceof ContestEntryNotFoundError) return sendError(reply, 'CONTEST_ENTRY_NOT_FOUND');
       if (err instanceof ContestOperationError) {
         logger.warn({ contestId, entryId, contestSeasonSlotId, viewerUserId, code: err.code }, 'contest entry standing route rejected');
-        return sendError(reply, err.code === 'CONTEST_SLOT_NOT_IN_CONTEST' ? 404 : 400, err.code, err.message);
+        return sendError(reply, err.code);
       }
       throw err;
     }
@@ -137,7 +137,7 @@ export function createContestHandlers(contestService: ContestService, entryRemin
     const detail = await contestService.getContestDetail(request.params.contestId, readContestViewer(request));
     if (!detail) {
       logger.warn({ contestId: request.params.contestId }, 'contest get route missing contest');
-      return sendError(reply, 404, 'CONTEST_NOT_FOUND', 'Contest not found');
+      return sendError(reply, 'CONTEST_NOT_FOUND');
     }
     logger.info({
       contestId: request.params.contestId,
@@ -157,7 +157,7 @@ export function createContestHandlers(contestService: ContestService, entryRemin
     const check = await contestService.getContestStatus(contestId, readContestViewer(request));
     if (!check) {
       logger.warn({ contestId }, 'contest status route missing contest');
-      return sendError(reply, 404, 'CONTEST_NOT_FOUND', 'Contest not found');
+      return sendError(reply, 'CONTEST_NOT_FOUND');
     }
     logger.info({ contestId, status: check.status }, 'contest status route completed');
     return reply.send(toContestStatusResponse(check));
@@ -181,11 +181,11 @@ export function createContestHandlers(contestService: ContestService, entryRemin
     } catch (err) {
       if (err instanceof ContestNotFoundError) {
         logger.warn({ contestId: request.params.contestId, userId }, 'contest entries list route missing contest');
-        return sendError(reply, 404, 'CONTEST_NOT_FOUND', err.message);
+        return sendError(reply, 'CONTEST_NOT_FOUND');
       }
       if (err instanceof ContestEntryOperationError) {
         logger.warn({ contestId: request.params.contestId, userId, code: err.code }, 'contest entries list route rejected');
-        return sendError(reply, 400, err.code, err.message);
+        return sendError(reply, err.code);
       }
       logger.error({ contestId: request.params.contestId, userId, err }, 'contest entries list route failed');
       throw err;
@@ -216,11 +216,11 @@ export function createContestHandlers(contestService: ContestService, entryRemin
     } catch (err) {
       if (err instanceof ContestNotFoundError || err instanceof ContestEntryNotFoundError) {
         logger.warn({ contestId: request.params.contestId, entryId: request.params.entryId, userId }, 'contest entry detail route missing entry');
-        return sendError(reply, 404, 'CONTEST_ENTRY_NOT_FOUND', err.message);
+        return sendError(reply, 'CONTEST_ENTRY_NOT_FOUND');
       }
       if (err instanceof ContestEntryOperationError) {
         logger.warn({ contestId: request.params.contestId, entryId: request.params.entryId, userId, code: err.code }, 'contest entry detail route rejected');
-        return sendError(reply, 400, err.code, err.message);
+        return sendError(reply, err.code);
       }
       logger.error({ contestId: request.params.contestId, entryId: request.params.entryId, userId, err }, 'contest entry detail route failed');
       throw err;
@@ -245,7 +245,7 @@ export function createContestHandlers(contestService: ContestService, entryRemin
     } catch (err) {
       if (err instanceof ContestNotFoundError) {
         logger.warn({ contestId: request.params.contestId, userId }, 'contest leaderboard route missing contest');
-        return sendError(reply, 404, 'CONTEST_NOT_FOUND', err.message);
+        return sendError(reply, 'CONTEST_NOT_FOUND');
       }
       if (err instanceof ContestOperationError || err instanceof ContestEntryOperationError) {
         logger.warn({
@@ -253,7 +253,7 @@ export function createContestHandlers(contestService: ContestService, entryRemin
           userId,
           code: err.code,
         }, 'contest leaderboard route rejected');
-        return sendError(reply, 400, err.code, err.message);
+        return sendError(reply, err.code);
       }
       logger.error({ contestId: request.params.contestId, userId, err }, 'contest leaderboard route failed');
       throw err;
@@ -280,11 +280,11 @@ export function createContestHandlers(contestService: ContestService, entryRemin
     } catch (err) {
       if (err instanceof ContestNotFoundError) {
         logger.warn({ contestId: request.params.contestId, userId }, 'bracket leaderboard route missing contest');
-        return sendError(reply, 404, 'CONTEST_NOT_FOUND', err.message);
+        return sendError(reply, 'CONTEST_NOT_FOUND');
       }
       if (err instanceof ContestOperationError) {
         logger.warn({ contestId: request.params.contestId, userId, code: err.code }, 'bracket leaderboard route rejected');
-        return sendError(reply, 400, err.code, err.message);
+        return sendError(reply, err.code);
       }
       logger.error({ contestId: request.params.contestId, userId, err }, 'bracket leaderboard route failed');
       throw err;
@@ -306,11 +306,11 @@ export function createContestHandlers(contestService: ContestService, entryRemin
     } catch (err) {
       if (err instanceof ContestNotFoundError) {
         logger.warn({ contestId: request.params.contestId, userId }, 'pick\'em leaderboard route missing contest');
-        return sendError(reply, 404, 'CONTEST_NOT_FOUND', err.message);
+        return sendError(reply, 'CONTEST_NOT_FOUND');
       }
       if (err instanceof ContestOperationError) {
         logger.warn({ contestId: request.params.contestId, userId, code: err.code }, 'pick\'em leaderboard route rejected');
-        return sendError(reply, 400, err.code, err.message);
+        return sendError(reply, err.code);
       }
       logger.error({ contestId: request.params.contestId, userId, err }, 'pick\'em leaderboard route failed');
       throw err;
@@ -332,11 +332,11 @@ export function createContestHandlers(contestService: ContestService, entryRemin
     } catch (err) {
       if (err instanceof ContestNotFoundError) {
         logger.warn({ contestId: request.params.contestId, userId }, 'survivor leaderboard route missing contest');
-        return sendError(reply, 404, 'CONTEST_NOT_FOUND', err.message);
+        return sendError(reply, 'CONTEST_NOT_FOUND');
       }
       if (err instanceof ContestOperationError) {
         logger.warn({ contestId: request.params.contestId, userId, code: err.code }, 'survivor leaderboard route rejected');
-        return sendError(reply, 400, err.code, err.message);
+        return sendError(reply, err.code);
       }
       logger.error({ contestId: request.params.contestId, userId, err }, 'survivor leaderboard route failed');
       throw err;
@@ -364,16 +364,15 @@ export function createContestHandlers(contestService: ContestService, entryRemin
     } catch (err) {
       if (err instanceof ContestNotFoundError || err instanceof ContestEntryNotFoundError) {
         logger.warn({ contestId: request.params.contestId, userId }, 'contest create entry route missing contest');
-        return sendError(reply, 404, 'CONTEST_NOT_FOUND', err.message);
+        return sendError(reply, 'CONTEST_NOT_FOUND');
       }
       if (err instanceof ContestEntryAccessError) {
         logger.warn({ contestId: request.params.contestId, userId, code: err.code }, 'contest create entry route forbidden');
-        return sendError(reply, 403, err.code, err.message);
+        return sendError(reply, err.code);
       }
       if (err instanceof ContestEntryOperationError) {
         logger.warn({ contestId: request.params.contestId, userId, code: err.code }, 'contest create entry route rejected');
-        const statusCode = err.code === 'SQUAD_NOT_FOUND' ? 404 : err.code === 'CONTEST_ENTRY_LIMIT_REACHED' || err.code === 'CONTEST_FULL' ? 409 : 400;
-        return sendError(reply, statusCode, err.code, err.message);
+        return sendError(reply, err.code);
       }
       logger.error({ contestId: request.params.contestId, userId, err }, 'contest create entry route failed');
       throw err;
@@ -398,15 +397,15 @@ export function createContestHandlers(contestService: ContestService, entryRemin
     } catch (err) {
       if (err instanceof ContestNotFoundError || err instanceof ContestEntryNotFoundError) {
         logger.warn({ contestId: request.params.contestId, userId }, 'contest delete entry route missing contest or entry');
-        return sendError(reply, 404, 'CONTEST_ENTRY_NOT_FOUND', err.message);
+        return sendError(reply, 'CONTEST_ENTRY_NOT_FOUND');
       }
       if (err instanceof ContestEntryAccessError) {
         logger.warn({ contestId: request.params.contestId, userId, code: err.code }, 'contest delete entry route forbidden');
-        return sendError(reply, 403, err.code, err.message);
+        return sendError(reply, err.code);
       }
       if (err instanceof ContestEntryOperationError) {
         logger.warn({ contestId: request.params.contestId, userId, code: err.code }, 'contest delete entry route rejected');
-        return sendError(reply, 400, err.code, err.message);
+        return sendError(reply, err.code);
       }
       logger.error({ contestId: request.params.contestId, userId, err }, 'contest delete entry route failed');
       throw err;
@@ -446,23 +445,23 @@ export function createContestHandlers(contestService: ContestService, entryRemin
     } catch (err) {
       if (err instanceof ContestNotFoundError || err instanceof ContestEntryNotFoundError) {
         logger.warn({ contestId: request.params.contestId, entryId: request.params.entryId, userId }, 'contest update entry route missing contest or entry');
-        return sendError(reply, 404, 'CONTEST_ENTRY_NOT_FOUND', err.message);
+        return sendError(reply, 'CONTEST_ENTRY_NOT_FOUND');
       }
       if (err instanceof ContestEntryAccessError) {
         logger.warn({ contestId: request.params.contestId, entryId: request.params.entryId, userId, code: err.code }, 'contest update entry route forbidden');
-        return sendError(reply, 403, err.code, err.message);
+        return sendError(reply, err.code);
       }
       if (err instanceof ContestEntryOperationError) {
         logger.warn({ contestId: request.params.contestId, entryId: request.params.entryId, userId, code: err.code }, 'contest update entry route rejected');
-        return sendError(reply, 400, err.code, err.message);
+        return sendError(reply, err.code);
       }
       if (err instanceof EntryNameTakenError) {
         logger.warn({ contestId: request.params.contestId, entryId: request.params.entryId, userId, code: err.code }, 'contest update entry route refused the name');
-        return sendError(reply, 400, err.code, err.message, err.details);
+        return sendError(reply, err.code, err.details);
       }
       if (err instanceof EntryGuessRefusedError) {
         logger.warn({ contestId: request.params.contestId, entryId: request.params.entryId, userId, code: err.code }, 'contest update entry route refused the tiebreaker');
-        return sendError(reply, err.code === 'CONTEST_TIEBREAKER_OUT_OF_RANGE' ? 422 : 400, err.code, err.message, err.details);
+        return sendError(reply, err.code, err.details);
       }
       logger.error({ contestId: request.params.contestId, entryId: request.params.entryId, userId, err }, 'contest update entry route failed');
       throw err;
@@ -480,11 +479,11 @@ export function createContestHandlers(contestService: ContestService, entryRemin
     } catch (err) {
       if (err instanceof ContestNotFoundError) {
         logger.warn({ contestId: request.params.contestId }, 'contest delete route missing contest');
-        return sendError(reply, 404, 'CONTEST_NOT_FOUND', err.message);
+        return sendError(reply, 'CONTEST_NOT_FOUND');
       }
       if (err instanceof ContestOperationError) {
         logger.warn({ contestId: request.params.contestId, code: err.code }, 'contest delete route rejected');
-        return sendError(reply, 400, err.code, err.message);
+        return sendError(reply, err.code);
       }
       logger.error({ contestId: request.params.contestId, err }, 'contest delete route failed');
       throw err;

@@ -83,7 +83,7 @@ export function buildSportLeagueHandlers(
   slotStatuses: Pick<AdminSlotStatusService, 'unplayedSlotMoves' | 'setUnplayedSlotStatus'>,
   now: Clock,
 ) {
-  const notFound = (reply: FastifyReply, sportLeagueId: string) => sendError(reply, 404, 'SPORT_LEAGUE_NOT_FOUND', `Sport league ${sportLeagueId} was not found.`);
+  const notFound = (reply: FastifyReply) => sendError(reply, 'SPORT_LEAGUE_NOT_FOUND');
   return {
     writeProviderIdentityMappings: async (request: FastifyRequest<SportLeagueParams>, reply: FastifyReply) => {
       const response: ProviderIdentityMappingsResponse = { added: await identityMappings.apply(request.params.sportLeagueId) };
@@ -91,13 +91,13 @@ export function buildSportLeagueHandlers(
     },
     listSyncs: async (request: FastifyRequest<SportLeagueParams>, reply: FastifyReply) => {
       const syncs = await page.listSyncs(request.params.sportLeagueId);
-      if (syncs === null) return notFound(reply, request.params.sportLeagueId);
+      if (syncs === null) return notFound(reply);
       return mapSportLeagueSyncsToResponse(syncs);
     },
 
     listSetupChecks: async (request: FastifyRequest<SportLeagueParams>, reply: FastifyReply) => {
       const checks = await setupChecks.listSetupChecks(request.params.sportLeagueId);
-      if (checks === null) return notFound(reply, request.params.sportLeagueId);
+      if (checks === null) return notFound(reply);
       return mapSportLeagueSetupChecksToResponse(checks);
     },
 
@@ -108,37 +108,37 @@ export function buildSportLeagueHandlers(
 
     listPositions: async (request: FastifyRequest<SportLeagueParams>, reply: FastifyReply) => {
       const positions = await page.listPositions(request.params.sportLeagueId);
-      if (positions === null) return notFound(reply, request.params.sportLeagueId);
+      if (positions === null) return notFound(reply);
       return { positions: positions.map(mapSportLeaguePositionToDto) } satisfies SportLeaguePositionListResponse;
     },
 
     listConferences: async (request: FastifyRequest<SportLeagueParams>, reply: FastifyReply) => {
       const conferences = await page.listConferences(request.params.sportLeagueId);
-      if (conferences === null) return notFound(reply, request.params.sportLeagueId);
+      if (conferences === null) return notFound(reply);
       return { conferences: conferences.map(mapSportLeagueConferenceToDto) } satisfies SportLeagueConferenceListResponse;
     },
 
     listEventOverviews: async (request: FastifyRequest<SportLeagueParams>, reply: FastifyReply) => {
       const events = await page.listEvents(request.params.sportLeagueId);
-      if (events === null) return notFound(reply, request.params.sportLeagueId);
+      if (events === null) return notFound(reply);
       return { events: events.map(mapSportLeagueEventOverviewToDto) } satisfies SportLeagueEventOverviewListResponse;
     },
 
     listParticipantOverviews: async (request: FastifyRequest<SportLeagueParams>, reply: FastifyReply) => {
       const participants = await page.listParticipants(request.params.sportLeagueId);
-      if (participants === null) return notFound(reply, request.params.sportLeagueId);
+      if (participants === null) return notFound(reply);
       return { participants: participants.map(mapSportLeagueParticipantOverviewToDto) } satisfies SportLeagueParticipantOverviewListResponse;
     },
 
     getStructure: async (request: FastifyRequest<SportLeagueParams>, reply: FastifyReply) => {
       const structure = await page.getStructure(request.params.sportLeagueId);
-      if (structure === null) return notFound(reply, request.params.sportLeagueId);
+      if (structure === null) return notFound(reply);
       return mapSportLeagueStructureToDto(structure) satisfies SportLeagueStructureResponse;
     },
 
     listSeasons: async (request: FastifyRequest<SportLeagueParams>, reply: FastifyReply) => {
       const list = await page.listSeasons(request.params.sportLeagueId);
-      if (list === null) return notFound(reply, request.params.sportLeagueId);
+      if (list === null) return notFound(reply);
       return { seasons: list.seasons.map((season) => mapSportLeagueSeasonToDto(season, list)) } satisfies SportLeagueSeasonListResponse;
     },
 
@@ -216,7 +216,7 @@ export function buildSportLeagueHandlers(
     getSportLeagueSettings: async (request: FastifyRequest<SportLeagueParams>, reply: FastifyReply) => {
       const sportLeague = await sportLeagues.getSportLeagueSettings(request.params.sportLeagueId);
       if (!sportLeague) {
-        return sendError(reply, 404, 'SPORT_LEAGUE_NOT_FOUND', `Sport league ${request.params.sportLeagueId} was not found.`);
+        return sendError(reply, 'SPORT_LEAGUE_NOT_FOUND');
       }
       return { sportLeague: toSportLeagueSettingsDto(sportLeague) } satisfies SportLeagueSettingsResponse;
     },

@@ -82,7 +82,7 @@ export function providerWebhooksModule(fastify: FastifyInstance, opts: ProviderW
         action: 'ingestion.balldontlieWebhook.unverified',
         data: { reason: check, deliveryId: singleHeader(request.headers['x-bdl-webhook-id']) ?? null },
       }, 'Refused a BALLDONTLIE webhook delivery without a valid, current signature');
-      await sendError(reply, 403, 'PROVIDER_WEBHOOK_UNVERIFIED', 'This delivery is not signed with the BALLDONTLIE endpoint secret.');
+      await sendError(reply, 'PROVIDER_WEBHOOK_UNVERIFIED');
     },
   };
 

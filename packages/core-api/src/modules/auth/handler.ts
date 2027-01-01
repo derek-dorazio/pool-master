@@ -140,7 +140,7 @@ export function createAuthHandlers(
           tokenSource: 'missing',
         },
       }, 'Auth refresh rejected');
-      return sendError(reply, 401, 'INVALID_REFRESH_TOKEN', 'Missing refresh token');
+      return sendError(reply, 'INVALID_REFRESH_TOKEN');
     }
     const tokens = await authService.refresh(refreshToken);
     logger.info({
