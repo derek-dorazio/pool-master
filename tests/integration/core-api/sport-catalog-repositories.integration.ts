@@ -1579,9 +1579,9 @@ describe('A sport league\'s lock profile: its unfinished events\' locks and the 
     });
     madeProfileIds.push(profile.id);
     const sportEventId = randomUUID();
-    const refreshes = () => getPrisma().backgroundJob.count({ where: { type: BackgroundJobType.REFRESH_EVENT_LOCKS, payload: { path: ['sportEventId'], equals: sportEventId } } });
+    const refreshes = () => getPrisma().backgroundJob.count({ where: { type: BackgroundJobType.REFRESH_EVENT_DERIVATIONS, payload: { path: ['sportEventId'], equals: sportEventId } } });
     const queue = new BackgroundJobQueue({ now: () => new Date(), jobs: integrationAdapters(getAppPrisma()).backgroundJobs, currentStart: testCurrentJobStart });
-    const job = asTestLaidJob(() => queue.request(BackgroundJobType.REFRESH_EVENT_LOCKS, { sportEventId }, { dedupeKey: `${BackgroundJobType.REFRESH_EVENT_LOCKS}:${sportEventId}` }));
+    const job = asTestLaidJob(() => queue.request(BackgroundJobType.REFRESH_EVENT_DERIVATIONS, { sportEventId }, { dedupeKey: `${BackgroundJobType.REFRESH_EVENT_DERIVATIONS}:${sportEventId}` }));
     const sportLeagues = eachCallAsWriteRoute(integrationAdapters(getAppPrisma()).sportLeagues, ['edit']);
 
     await sportLeagues.edit(league.id, { platformLockProfileId: profile.id }, { jobs: [job] });

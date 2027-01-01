@@ -1,14 +1,14 @@
 import { BackgroundJobSubjectKind, BackgroundJobType, type BackgroundJobRequest, type JobStart } from '@poolmaster/shared/domain';
 
-/** The job a bracket write carries to run its slots' tiebreaker rule again (#2048). */
-export function slotTiebreakersRefreshJob(sportEventId: string, start: JobStart): BackgroundJobRequest {
+/** The job a bracket write carries to work out its slots' dates, locks and tiebreaker games again (#4550). */
+export function eventDerivationsRefreshJob(sportEventId: string, start: JobStart): BackgroundJobRequest {
   return {
-    type: BackgroundJobType.REFRESH_SLOT_TIEBREAKERS,
+    type: BackgroundJobType.REFRESH_EVENT_DERIVATIONS,
     payload: { sportEventId },
     sportEventId,
     runAt: undefined,
     start,
-    dedupeKey: `${BackgroundJobType.REFRESH_SLOT_TIEBREAKERS}:${sportEventId}`,
+    dedupeKey: `${BackgroundJobType.REFRESH_EVENT_DERIVATIONS}:${sportEventId}`,
     subject: { kind: BackgroundJobSubjectKind.SPORT_EVENT, id: sportEventId },
   };
 }
@@ -35,32 +35,6 @@ export function remindersRecheckJob(sportEventId: string, start: JobStart): Back
     runAt: undefined,
     start,
     dedupeKey: `${BackgroundJobType.RECHECK_EVENT_REMINDERS}:${sportEventId}`,
-    subject: { kind: BackgroundJobSubjectKind.SPORT_EVENT, id: sportEventId },
-  };
-}
-
-/** The job a bracket write carries to date its Season slots from their Games (#2689). */
-export function slotDatesRefreshJob(sportEventId: string, start: JobStart): BackgroundJobRequest {
-  return {
-    type: BackgroundJobType.REFRESH_SEASON_SLOT_DATES,
-    payload: { sportEventId },
-    sportEventId,
-    runAt: undefined,
-    start,
-    dedupeKey: `${BackgroundJobType.REFRESH_SEASON_SLOT_DATES}:${sportEventId}`,
-    subject: { kind: BackgroundJobSubjectKind.SPORT_EVENT, id: sportEventId },
-  };
-}
-
-/** The job a bracket write carries to work out its slots' and Games' lock times again (#3077). */
-export function eventLocksRefreshJob(sportEventId: string, start: JobStart): BackgroundJobRequest {
-  return {
-    type: BackgroundJobType.REFRESH_EVENT_LOCKS,
-    payload: { sportEventId },
-    sportEventId,
-    runAt: undefined,
-    start,
-    dedupeKey: `${BackgroundJobType.REFRESH_EVENT_LOCKS}:${sportEventId}`,
     subject: { kind: BackgroundJobSubjectKind.SPORT_EVENT, id: sportEventId },
   };
 }

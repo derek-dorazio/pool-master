@@ -271,33 +271,9 @@ export const BACKGROUND_JOB_TYPE_DEFINITIONS = {
     safeToRerun: true,
     commitsMoreThanOnce: false,
   },
-  [BackgroundJobType.REFRESH_SLOT_TIEBREAKERS]: {
-    code: BackgroundJobType.REFRESH_SLOT_TIEBREAKERS,
-    description: 'Runs the tiebreaker game rule for each slot of one event after a write to its games.',
-    kind: BackgroundJobKind.STATUS,
-    recordsSyncRuns: false,
-    // Follow-up work queued once by the write that needs it.
-    finalFailure: BackgroundJobFinalFailure.NEEDS_ADMIN,
-    items: BackgroundJobItemKind.NONE,
-    rerunBy: BackgroundJobRerunBy.QUEUE,
-    safeToRerun: true,
-    commitsMoreThanOnce: false,
-  },
-  [BackgroundJobType.REFRESH_SEASON_SLOT_DATES]: {
-    code: BackgroundJobType.REFRESH_SEASON_SLOT_DATES,
-    description: 'Dates each Season slot of one event from its placed Games\' kickoffs, after a write to its games.',
-    kind: BackgroundJobKind.STATUS,
-    recordsSyncRuns: false,
-    // Follow-up work queued once by the write that needs it.
-    finalFailure: BackgroundJobFinalFailure.NEEDS_ADMIN,
-    items: BackgroundJobItemKind.NONE,
-    rerunBy: BackgroundJobRerunBy.QUEUE,
-    safeToRerun: true,
-    commitsMoreThanOnce: false,
-  },
-  [BackgroundJobType.REFRESH_EVENT_LOCKS]: {
-    code: BackgroundJobType.REFRESH_EVENT_LOCKS,
-    description: 'Works out the lock time of each Season slot and Game of one event that has not locked, after a write to its starts.',
+  [BackgroundJobType.REFRESH_EVENT_DERIVATIONS]: {
+    code: BackgroundJobType.REFRESH_EVENT_DERIVATIONS,
+    description: 'Brings one event\'s slot dates, lock times, tiebreaker games and statuses up to date after a bracket write or its league\'s new lock profile.',
     kind: BackgroundJobKind.STATUS,
     recordsSyncRuns: false,
     // Follow-up work queued once by the write that needs it.

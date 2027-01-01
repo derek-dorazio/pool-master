@@ -77,6 +77,7 @@ import { eventsModule } from '../modules/events/routes';
 import { SeasonSlotDatesService } from '../modules/events/season-slot-dates-service';
 import { SlotTiebreakerService } from '../modules/events/slot-tiebreaker-service';
 import { EventDerivations, EventResults } from '../modules/events/event-derivations';
+import { refreshEventDerivationsJobHandler } from '../modules/events/event-derivations-job';
 import { ChampionshipYearCloseService } from '../modules/championship/year-close-service';
 import { ChampionshipYearSettleScheduler } from '../modules/championship/year-settle-service';
 import { ChampionshipYearCheck } from '../modules/championship/year-check-service';
@@ -1091,9 +1092,7 @@ export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges
     VALUE_SYNCED_FIELD: (payload) => syncedFieldValuation.run(payload),
     ACTIVATE_EVENT_CONTESTS: (payload) => eventLifecycleService.activateEventContests(payload),
     RESOLVE_MAPPED_PARTICIPANT_FINDINGS: resolveMappedParticipantFindingsJobHandler(syncFindings),
-    REFRESH_SLOT_TIEBREAKERS: (payload) => slotTiebreakers.refresh([payload.sportEventId]),
-    REFRESH_SEASON_SLOT_DATES: (payload) => seasonSlotDates.refreshFromGames([payload.sportEventId]),
-    REFRESH_EVENT_LOCKS: (payload) => lockTimes.refreshEventLocks([payload.sportEventId]),
+    REFRESH_EVENT_DERIVATIONS: refreshEventDerivationsJobHandler(eventDerivations),
     RECHECK_EVENT_REMINDERS: recheckEventRemindersJobHandler(ports.contests, now),
     RECHECK_ALL_REMINDERS: recheckAllRemindersJobHandler(ports.contests, now),
     VOID_UNPLAYED_GAME_PICKS: voidUnplayedGamePicksJobHandler(gamePickVoids),

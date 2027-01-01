@@ -410,7 +410,7 @@ export class EventDerivations {
       case 'dates': return this.deps.dates.refreshFromGames(sportEventIds);
       case 'locks': return this.deps.locks.refreshHeldEventLocks(sportEventIds, created);
       // The step's tiebreaker changes are this derivation's results to record (#3113).
-      case 'tiebreakers': return this.deps.tiebreakers.refreshHeld(sportEventIds, { recordsResults: false });
+      case 'tiebreakers': return this.deps.tiebreakers.refreshHeld(sportEventIds);
     }
   }
 

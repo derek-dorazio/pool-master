@@ -42,7 +42,7 @@ export const recheckRemindersOnGamesChangedHandler: DomainEventHandler<typeof Do
 
 /**
  * Locks set or moved (#3078): a contest's next reminder counts down to its lock, so it is worked
- * out again once the lock-time job has written the new lock, never from a start before it has.
+ * out again once the lock-time writer has written the new lock, never from a start before it has.
  */
 export const recheckRemindersOnLocksMovedHandler: DomainEventHandler<typeof DomainEventType.CONTEST_LOCKS_MOVED> = {
   key: 'recheck-event-reminders-for-moved-locks',

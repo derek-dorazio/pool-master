@@ -4,6 +4,7 @@ import { FEED_SOURCE } from '../../support/fed-facts';
 import { randomUUID } from 'node:crypto';
 import { AdminOverrideFact, AdminOverrideLockScope, BackgroundJobType, HomeAway, ProviderSyncFindingKind, Sport, StartPrecision } from '@poolmaster/shared/domain';
 import { timedPrecisionOf } from '../../support/timed-starts';
+import { EventWrite } from '../../../packages/core-api/src/modules/events/event-derivations';
 import { SlotTiebreakerService } from '../../../packages/core-api/src/modules/events/slot-tiebreaker-service';
 import { createSlotTiebreakerReader } from '../../../packages/core-api/src/modules/events/wiring';
 import { testDomainEvents } from '../../support/domain-events';
@@ -14,7 +15,7 @@ import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { createRoundRows, createSportEventRow } from '../../support/sport-event-rows';
 import { sportPlay } from '../../support/sport-play';
 import { sportRowKeys } from '../../support/sport-rows';
-import { integrationOwners, cleanupTestData, getAppPrisma, getPrisma, asJobUnit, asRootAdminRequest, asWriteRoute, integrationAdapters, integrationEventGames, integrationSportEventServices, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, integrationEventResults } from '../helpers';
+import { integrationOwners, cleanupTestData, getAppPrisma, getPrisma, asJobUnit, asRootAdminRequest, asWriteRoute, integrationAdapters, integrationEventGames, integrationSportEventServices, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, integrationEventResults, integrationEventDerivations } from '../helpers';
 import { recordStatements, statementCounts, expectCountsWithin } from '../statement-log';
 import { cancelMatches } from '../../support/match-rows';
 import { holdTransaction, waitUntilBlockedBy } from '../contest-lock';
@@ -84,7 +85,7 @@ function rootAdmin() {
   return getPrisma().user.create({ data: { email: `admin-${id}@integration.test`, username: `admin-${id}`, firstName: 'Root', lastName: 'Admin', isRootAdmin: true } });
 }
 
-/** The tiebreaker service as the app calls it: its refresh is the REFRESH_SLOT_TIEBREAKERS job's. */
+/** The tiebreaker service at `now`, its rule run alone in a job's unit of work. */
 function service(now: Date) {
   return calledVia(new SlotTiebreakerService({ years: integrationAdapters().championshipYears, eventResults: integrationEventResults(),
     slots: createSlotTiebreakerReader(integrationAdapters()), games: integrationOwners().events.slotTiebreakers,
@@ -92,53 +93,56 @@ function service(now: Date) {
     findings: integrationSyncFindings(),
     domainEvents: testDomainEvents(),
     now: () => now,
-  }), { refresh: inRuleJobUnit, chooseTiebreakerGame: inWriteRoute });
+  }), { refreshHeld: inRuleJobUnit, chooseTiebreakerGame: inWriteRoute });
 }
 
-/** The rule's job, in its unit of work as the runner opens it: the save's event lock needs one (#3555). */
+/** The rule's step in a job's unit of work, as the derivation's writer opens one (#3555). */
 const inRuleJobUnit: AsyncTestEntryPoint = (work) => viaJobHandler(() => asJobUnit(work));
 /** A root admin's choice, in its route's unit of work; the caller gives the request. */
 const inWriteRoute: AsyncTestEntryPoint = (work) => asWriteRoute(work);
 /** A root admin's request and its route's unit of work, as the choose route runs it (#3555). */
 const asAdmin = (userId: string): AsyncTestEntryPoint => (work) => viaAdmin(userId)(() => asWriteRoute(work));
 
+/** The rule as a write of the event's games runs it: the whole derivation, its lock and rule steps at `now`, answering the tiebreaker games changed. */
+const derivedAt = async (now: Date, sportEventId: string) => (await integrationEventDerivations(getAppPrisma(), { now: () => now }).afterWrite([sportEventId], [EventWrite.GAMES_CHANGED])).tiebreakers;
+
 async function storedTiebreaker(sportEventSlotId: string): Promise<string | null> {
   return (await getPrisma().sportEventSlot.findUniqueOrThrow({ where: { id: sportEventSlotId }, select: { tiebreakerGameId: true } })).tiebreakerGameId;
 }
 
-describe('SlotTiebreakerService.refresh', () => {
-  it('chooses the week\'s last kickoff, writing it with the jobs that rebuild the boards and tell live contests their standings, and no second run of the rule', async () => {
+describe('SlotTiebreakerService.refreshHeld', () => {
+  it('chooses the week\'s last kickoff, and the derivation writes it with the job that rebuilds the boards and tells live contests their standings, and queues no second derivation', async () => {
     const { event, gameOf, slot } = await week();
 
-    expect(await service(SUNDAY_EARLY).refresh([event.id])).toEqual({ changedCount: 1, replacedCount: 0, changedEventIds: [event.id] });
+    expect(await derivedAt(SUNDAY_EARLY, event.id)).toBe(1);
 
     expect(await storedTiebreaker(slot.id)).toBe(gameOf(2));
     const jobs = await getPrisma().backgroundJob.findMany({ where: { sportEventId: event.id }, select: { type: true } });
     // A changed tiebreaker is a results change: its event's live contests hear their standings (#2849).
-    expect(jobs.map((job) => job.type)).toEqual([BackgroundJobType.SPORT_EVENT_LIVE_STANDINGS]);
+    // The Games' first locks ask for the go-live and the reminder check (#3078).
+    expect(jobs.map((job) => job.type).sort()).toEqual([BackgroundJobType.ACTIVATE_EVENT_CONTESTS, BackgroundJobType.RECHECK_EVENT_REMINDERS, BackgroundJobType.SPORT_EVENT_LIVE_STANDINGS]);
   });
 
   it('moves the event\'s results version once with the rule\'s chosen game, and not when the rule runs again and its game is already chosen (#3113)', async () => {
     const { event } = await week();
     const moved = await resultsVersionsSince([event.id]);
 
-    await service(SUNDAY_EARLY).refresh([event.id]);
+    await derivedAt(SUNDAY_EARLY, event.id);
     await expect(moved()).resolves.toEqual([1]);
-    expect(await service(SUNDAY_EARLY).refresh([event.id])).toEqual({ changedCount: 0, replacedCount: 0, changedEventIds: [] });
+    expect(await derivedAt(SUNDAY_EARLY, event.id)).toBe(0);
     await expect(moved()).resolves.toEqual([1]);
   });
 
   it('reads an event\'s slots and Games in a fixed number of statements, and changes nothing when the rule\'s game is already chosen', async () => {
     const { event } = await week();
-    await service(SUNDAY_EARLY).refresh([event.id]);
+    await service(SUNDAY_EARLY).refreshHeld([event.id]);
 
-    const { result, statements } = await recordStatements(() => service(SUNDAY_EARLY).refresh([event.id]));
+    const { result, statements } = await recordStatements(() => service(SUNDAY_EARLY).refreshHeld([event.id]));
 
     expect(result).toEqual({ changedCount: 0, replacedCount: 0, changedEventIds: [] });
     // Pinned: one read of the slots and one of their Games, each with its relations (a Game's match,
     // its sides' teams and its round; a slot's kind, its league's poll size and its poll, #2165);
-    // no write. A league with no provider selected reads no provider league. Before them, one
-    // statement locks the events' rows (#3555).
+    // no write. A league with no provider selected reads no provider league.
     expectCountsWithin(statementCounts(statements), [
       ['SELECT sport_event_participants', 1],
       ['SELECT sport_event_round_match_games', 1],
@@ -161,13 +165,13 @@ describe('SlotTiebreakerService.refresh', () => {
     const two = await week();
 
     // The changed events in no set order: the writes land in the order their slots were read.
-    const refreshed = await service(SUNDAY_EARLY).refresh([one.event.id, two.event.id]);
+    const refreshed = await service(SUNDAY_EARLY).refreshHeld([one.event.id, two.event.id]);
     expect({ ...refreshed, changedEventIds: [...refreshed.changedEventIds].sort() }).toEqual({ changedCount: 2, replacedCount: 0, changedEventIds: [one.event.id, two.event.id].sort() });
 
     expect(await storedTiebreaker(one.slot.id)).toBe(one.gameOf(2));
     expect(await storedTiebreaker(two.slot.id)).toBe(two.gameOf(2));
-    const single = await recordStatements(() => service(SUNDAY_EARLY).refresh([one.event.id]));
-    const both = await recordStatements(() => service(SUNDAY_EARLY).refresh([one.event.id, two.event.id]));
+    const single = await recordStatements(() => service(SUNDAY_EARLY).refreshHeld([one.event.id]));
+    const both = await recordStatements(() => service(SUNDAY_EARLY).refreshHeld([one.event.id, two.event.id]));
     expect(both.result).toEqual({ changedCount: 0, replacedCount: 0, changedEventIds: [] });
     expect(statementCounts(both.statements)).toEqual(statementCounts(single.statements));
     const slots = await integrationOwners().events.slotTiebreakers.findBySportEvents([one.event.id, two.event.id]);
@@ -180,41 +184,41 @@ describe('SlotTiebreakerService.refresh', () => {
 
   it('moves to the new last kickoff when the schedule changes before the slot locks', async () => {
     const { event, matchIds, gameOf, slot, matches } = await week();
-    await service(SATURDAY).refresh([event.id]);
+    await service(SATURDAY).refreshHeld([event.id]);
 
     await asWriteRoute(() => matches.edit(expectDefined(matchIds[1]), { kickoff: { scheduled: { scheduledDate: new Date('2027-01-12T03:00:00.000Z'), scheduledDatePrecision: StartPrecision.DATE_TIME }, source: FEED_SOURCE } }));
-    await service(SATURDAY).refresh([event.id]);
+    await service(SATURDAY).refreshHeld([event.id]);
 
     expect(await storedTiebreaker(slot.id)).toBe(gameOf(1));
   });
 
   it('keeps the slot\'s game once the slot\'s lock has passed, though that game has not started and the schedule now makes another the last (#3078)', async () => {
     const { event, matchIds, gameOf, slot, matches } = await week();
-    await service(SATURDAY).refresh([event.id]);
+    await service(SATURDAY).refreshHeld([event.id]);
 
     await asWriteRoute(() => matches.edit(expectDefined(matchIds[1]), { kickoff: { scheduled: { scheduledDate: new Date('2027-01-12T03:00:00.000Z'), scheduledDatePrecision: StartPrecision.DATE_TIME }, source: FEED_SOURCE } }));
-    expect(await service(SUNDAY_EARLY).refresh([event.id])).toEqual({ changedCount: 0, replacedCount: 0, changedEventIds: [] });
+    expect(await service(SUNDAY_EARLY).refreshHeld([event.id])).toEqual({ changedCount: 0, replacedCount: 0, changedEventIds: [] });
 
     expect(await storedTiebreaker(slot.id)).toBe(gameOf(2));
   });
 
   it('keeps the chosen game once it has started, whatever the schedule does next', async () => {
     const { event, matchIds, gameOf, slot, matches } = await week();
-    await service(SUNDAY_EARLY).refresh([event.id]);
+    await service(SUNDAY_EARLY).refreshHeld([event.id]);
 
     await asWriteRoute(() => matches.edit(expectDefined(matchIds[1]), { kickoff: { scheduled: { scheduledDate: new Date('2027-01-12T03:00:00.000Z'), scheduledDatePrecision: StartPrecision.DATE_TIME }, source: FEED_SOURCE } }));
-    expect(await service(new Date('2027-01-12T01:30:00.000Z')).refresh([event.id])).toEqual({ changedCount: 0, replacedCount: 0, changedEventIds: [] });
+    expect(await service(new Date('2027-01-12T01:30:00.000Z')).refreshHeld([event.id])).toEqual({ changedCount: 0, replacedCount: 0, changedEventIds: [] });
 
     expect(await storedTiebreaker(slot.id)).toBe(gameOf(2));
   });
 
   it('replaces a cancelled game by the rule\'s next choice and raises a finding, though the game had started', async () => {
     const { event, sportLeague, matchIds, gameOf, slot } = await week();
-    await service(SUNDAY_EARLY).refresh([event.id]);
+    await service(SUNDAY_EARLY).refreshHeld([event.id]);
 
     // The feed calls the game off.
     await cancelMatches(getAppPrisma(), [expectDefined(matchIds[2])]);
-    expect(await service(new Date('2027-01-12T02:00:00.000Z')).refresh([event.id])).toEqual({ changedCount: 1, replacedCount: 1, changedEventIds: [event.id] });
+    expect(await service(new Date('2027-01-12T02:00:00.000Z')).refreshHeld([event.id])).toEqual({ changedCount: 1, replacedCount: 1, changedEventIds: [event.id] });
 
     expect(await storedTiebreaker(slot.id)).toBe(gameOf(1));
     const findings = await getPrisma().providerSyncFinding.findMany({ where: { sportEventId: event.id }, select: { kind: true, sportLeagueId: true, severity: true } });
@@ -224,13 +228,13 @@ describe('SlotTiebreakerService.refresh', () => {
   it('replaces a game a root admin chose once it is moved out of the slot, clearing the choice and leaving every entry\'s guess untouched', async () => {
     const { event, gameOf, slot } = await week();
     const tiebreakers = service(SATURDAY);
-    await tiebreakers.refresh([event.id]);
+    await tiebreakers.refreshHeld([event.id]);
     const admin = await rootAdmin();
     await asAdmin(admin.id)(() => tiebreakers.chooseTiebreakerGame(event.id, slot.sportLeagueSeasonCompetitionSlotId, gameOf(1), admin.id));
 
     // The provider moves the chosen game to another week (#2007): its Game is kept, marked moved.
     await getPrisma().sportEventRoundMatchGame.update({ where: { id: gameOf(1) }, data: { movedToGameId: gameOf(0) } });
-    const { result, statements } = await recordStatements(() => tiebreakers.refresh([event.id]));
+    const { result, statements } = await recordStatements(() => tiebreakers.refreshHeld([event.id]));
     expect(result).toEqual({ changedCount: 1, replacedCount: 1, changedEventIds: [event.id] });
 
     const stored = await getPrisma().sportEventSlot.findUniqueOrThrow({ where: { id: slot.id }, select: { tiebreakerGameId: true, tiebreakerGameChosenAt: true, tiebreakerGameChosenByUserId: true } });
@@ -262,7 +266,7 @@ describe('SlotTiebreakerService.refresh', () => {
       domainEvents: testDomainEvents(),
       now: () => SATURDAY,
     });
-    const result = await viaJobHandler(() => racing.refresh([event.id]));
+    const result = await viaJobHandler(() => racing.refreshHeld([event.id]));
 
     const stored = await getPrisma().sportEventSlot.findUniqueOrThrow({ where: { id: slot.id }, select: { tiebreakerGameId: true, tiebreakerGameChosenByUserId: true } });
     expect(stored).toEqual({ tiebreakerGameId: gameOf(1), tiebreakerGameChosenByUserId: admin.id });
@@ -276,7 +280,7 @@ describe('SlotTiebreakerService.refresh', () => {
     await asAdmin(admin.id)(() => tiebreakers.chooseTiebreakerGame(event.id, slot.sportLeagueSeasonCompetitionSlotId, gameOf(0), admin.id));
 
     await asWriteRoute(() => matches.edit(expectDefined(matchIds[0]), { kickoff: { scheduled: { scheduledDate: new Date('2027-01-10T19:00:00.000Z'), scheduledDatePrecision: StartPrecision.DATE_TIME }, source: FEED_SOURCE } }));
-    expect(await tiebreakers.refresh([event.id])).toEqual({ changedCount: 0, replacedCount: 0, changedEventIds: [] });
+    expect(await tiebreakers.refreshHeld([event.id])).toEqual({ changedCount: 0, replacedCount: 0, changedEventIds: [] });
 
     expect(await storedTiebreaker(slot.id)).toBe(gameOf(0));
   });
@@ -287,10 +291,10 @@ describe('SlotTiebreakerRepository.findTiebreakerGameIds', () => {
     const slots = integrationOwners().events.slotTiebreakers;
     const { event, gameOf, slot } = await week();
     const other = await week();
-    await service(SUNDAY_EARLY).refresh([other.event.id]);
+    await service(SUNDAY_EARLY).refreshHeld([other.event.id]);
     await expect(slots.findTiebreakerGameIds(event.id)).resolves.toEqual([]);
 
-    await service(SUNDAY_EARLY).refresh([event.id]);
+    await service(SUNDAY_EARLY).refreshHeld([event.id]);
 
     await expect(slots.findTiebreakerGameIds(event.id)).resolves.toEqual([{ sportEventSlotId: slot.id, gameId: gameOf(2) }]);
   });
@@ -328,7 +332,7 @@ describe('SlotTiebreakerRepository.saveTiebreakerGames', () => {
 
   it('[admin-write] writes a root admin\'s game, who chose it and when, whatever the slot holds', async () => {
     const { event, gameOf, slot } = await week();
-    await service(SATURDAY).refresh([event.id]);
+    await service(SATURDAY).refreshHeld([event.id]);
     const admin = await rootAdmin();
     const slots = integrationOwners().events.slotTiebreakers;
 
@@ -362,12 +366,12 @@ describe('a slot tiebreaker write and a bracket write of one event', () => {
     const reload = holdEvent(event.id);
     const pid = await reload.ready;
 
-    const refreshed = service(SUNDAY_EARLY).refresh([event.id]);
+    const refreshed = derivedAt(SUNDAY_EARLY, event.id);
     const waited = await waitedFor(pid, refreshed);
     await reload.release();
 
     expect(waited).toBe(true);
-    await expect(refreshed).resolves.toEqual({ changedCount: 1, replacedCount: 0, changedEventIds: [event.id] });
+    await expect(refreshed).resolves.toBe(1);
     expect(await storedTiebreaker(slot.id)).toBe(gameOf(2));
   });
 
@@ -408,13 +412,13 @@ describe('a slot tiebreaker write and a bracket write of one event', () => {
     });
     const pid = await readUnder;
 
-    const refreshed = service(SUNDAY_EARLY).refresh([event.id]);
+    const refreshed = derivedAt(SUNDAY_EARLY, event.id);
     const waited = await waitedFor(pid, refreshed);
     release();
     await step;
 
     expect(waited).toBe(true);
-    await expect(refreshed).resolves.toEqual({ changedCount: 1, replacedCount: 0, changedEventIds: [event.id] });
+    await expect(refreshed).resolves.toBe(1);
     expect(await storedTiebreaker(slot.id)).toBe(gameOf(2));
   });
 
@@ -456,7 +460,7 @@ describe('a slot tiebreaker write and a bracket write of one event', () => {
 
   it('makes a draft\'s bracket reload wait while a tiebreaker write holds the event, then land with the slot still naming the Game the refresh chose, which the reload keeps', async () => {
     const { event, matchIds, slot } = await week('DRAFT');
-    await service(SUNDAY_EARLY).refresh([event.id]);
+    await service(SUNDAY_EARLY).refreshHeld([event.id]);
     // The week's last kickoff, the rule's choice.
     const chosen = expectDefined(await storedTiebreaker(slot.id), 'the refresh\'s choice');
     const write = holdEvent(event.id);

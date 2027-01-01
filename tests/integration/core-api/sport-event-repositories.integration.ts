@@ -342,7 +342,7 @@ describe('SportEventRepository — writes', () => {
     // The sync dates the slot later than the event's computed start (a game moved later).
     const { id: laterSlotId } = await getPrisma().sportLeagueSeasonCompetitionSlot.findFirstOrThrow({ where: slotOfEventWhere(startLater.id), select: { id: true } });
     await dateSyncedSlot(getPrisma(), laterSlotId, { startsAt: new Date('2026-06-08T12:00:00.000Z'), endsAt: new Date('2026-06-08T15:00:00.000Z') });
-    // Its lock follows its start, as the lock-time job the sync's write queues moves it (#3078).
+    // Its lock follows its start, as the lock-time step of the sync's write moves it (#3078).
     await refreshEventLocks([startLater.id]);
 
     const found = await events.findIdsWithContestsAtCutoff(now, [ContestStatus.OPEN, ContestStatus.DRAFT], [ContestStatus.OPEN]);

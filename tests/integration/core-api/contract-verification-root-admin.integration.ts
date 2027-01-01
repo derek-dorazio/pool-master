@@ -1643,14 +1643,14 @@ describe('Contract verification (root admin)', () => {
         expect(res.statusCode).toBe(200);
         return ActivityListResponseSchema.parse(res.json()).jobs;
       };
-      // The sync; each event it created has its locks worked out in the sync's own write, so no lock job is queued (#3117).
+      // The sync; each event it created has its locks worked out in the sync's own write, so no job is queued for them (#3117).
       const syncOf = (read: readonly { type: string; status: string }[]) => read.find((each) => each.type === 'SYNC_LEAGUE_EVENTS');
       let all = await readActivity();
       for (let tries = 0; syncOf(all)?.status !== 'SUCCEEDED' && tries < 50; tries += 1) {
         await new Promise((resolve) => { setTimeout(resolve, 100); });
         all = await readActivity();
       }
-      expect(all.filter((each) => each.type === 'REFRESH_EVENT_LOCKS')).toEqual([]);
+      expect(all.filter((each) => each.type === 'REFRESH_EVENT_DERIVATIONS')).toEqual([]);
       const jobs = all.filter((each) => each.type === 'SYNC_LEAGUE_EVENTS');
       expect(jobs).toHaveLength(1);
       const [job] = jobs;

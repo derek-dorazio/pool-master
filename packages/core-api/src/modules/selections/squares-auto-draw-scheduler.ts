@@ -5,7 +5,7 @@
  * every board that reaches its lock undrawn.
  *
  * Each sweep reads the boards whose Game's stored lock has passed, as the lock stands now, so a
- * moved kickoff needs no rescheduling: the lock-time job moves the lock and the next sweep reads it.
+ * moved kickoff needs no rescheduling: the lock-time writer moves the lock and the next sweep reads it.
  * It draws none itself (#1773): it queues one DRAW_SQUARES_BOARD job per due board, in one insert,
  * so a slate of boards kicking off in the same minute draws in parallel on the job runners, and
  * one slow or failing board holds up no other. Each job draws through `SquaresService.drawWhenDue`,
