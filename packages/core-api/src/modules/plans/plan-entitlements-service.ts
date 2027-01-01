@@ -97,13 +97,12 @@ export class PlanEntitlementsService {
 
   /** Every plan, lowest first, each with its pricing kind and what it adds to the plan below. */
   comparedPlans(): ComparedPlan[] {
-    let below: PlanEntitlements | null = null;
-    return LEAGUE_PLANS.map((plan) => {
-      const entitlements = this.forPlan(plan);
-      const adds = whatPlanAdds(entitlements, below);
-      below = entitlements;
-      return { ...entitlements, pricing: this.deps.planDefinitions.definitionOf(plan).pricing, adds };
-    });
+    const plans = LEAGUE_PLANS.map((plan) => this.forPlan(plan));
+    return plans.map((entitlements, index) => ({
+      ...entitlements,
+      pricing: this.deps.planDefinitions.definitionOf(entitlements.plan).pricing,
+      adds: whatPlanAdds(entitlements, plans[index - 1] ?? null),
+    }));
   }
 
   /** The lowest plan that has `feature` under the current PLAN_CONFIG; every plan above it has it too. */

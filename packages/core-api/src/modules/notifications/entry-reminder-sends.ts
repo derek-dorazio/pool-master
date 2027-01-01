@@ -104,8 +104,10 @@ export class EntryReminderSends {
   /** The one rule of whether a reminder may be sent now; `contestSeasonSlotId` is null while the contest takes no entries. */
   private async offerFor(contest: ContestWithCoverage, contestSeasonSlotId: string | null): Promise<EntryReminderOffer> {
     if (contestSeasonSlotId === null) return { block: EntryReminderBlock.ENTRIES_CLOSED, availableAgainAt: null, unlockedBy: null };
-    const unlockedBy = planUnlocking(await this.deps.planEntitlements.forLeague(contest.leagueId), PlanFeature.EMAIL_CONTEST_ENTRY_REMINDER);
-    if (unlockedBy !== null) return { block: EntryReminderBlock.NOT_IN_PLAN, availableAgainAt: null, unlockedBy };
+    const entitlements = await this.deps.planEntitlements.forLeague(contest.leagueId);
+    if (!entitlements.features.has(PlanFeature.EMAIL_CONTEST_ENTRY_REMINDER)) {
+      return { block: EntryReminderBlock.NOT_IN_PLAN, availableAgainAt: null, unlockedBy: planUnlocking(entitlements, PlanFeature.EMAIL_CONTEST_ENTRY_REMINDER) };
+    }
     const lastSentAt = await this.deps.sends.findNewestSentAt(contest.id, contestSeasonSlotId);
     if (lastSentAt === null) return { block: null, availableAgainAt: null, unlockedBy: null };
     const availableAgainAt = new Date(lastSentAt.getTime() + this.deps.readConfig().manualEntryReminderWaitHours * HOUR_MS);
