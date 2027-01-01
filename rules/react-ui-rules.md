@@ -110,38 +110,6 @@ order, or a named read for the question. This is
 `rules/domain-model-conventions-rules.md` §17 *One computation per fact* across the
 backend/web boundary: a fact the web works out is a second computation of it, which drifts.
 
-**The test: what may stay in the web** (owner, 2026-12-31). Code stays in the web only if its
-result is words, a look or a layout, a small reshaping or a derived figure for display included,
-and it:
-
-1. turns no action, field, link, read or row on or off;
-2. reads no clock, apart from the shared time piece;
-3. picks no "the one" (the current, the next, the winner, the default);
-4. combines no two status values, nor a status with another fact, into a new state;
-5. holds no domain number.
-
-Code that fails any part is a fact the API sends. There is no exception for choosing from a
-single status value: what is chosen has to pass all five.
-
-**The form that makes a breach visible.** A page file writes no `===` or `!==` against a contract
-enum:
-
-- One value to its words or look goes through `EnumBadge`, `enumLabel` or an exhaustive
-  `Record<Enum, …>`. Narrowing a union goes through a `switch` that ends in `assertNever`. Each
-  stops compiling when a value is added.
-- **The form is not permission.** An exhaustive `Record<Status, boolean>` that turns a button on
-  is the same rule in a tidier shape, and fails part 1.
-- In a folder on `CLOSED_PAGE_FOLDERS`, its `components/` included, `poolmaster/no-bare-ui-controls`
-  refuses a comparison with a named enum member, a named member passed to `refusalOf` (a refusal
-  is the value the API sent), and a `refetchInterval`. It cannot see two variables compared, a
-  list's `includes`, or what a `Record` or a `switch` decides, so review reads for those.
-
-**What the page reads instead.** Two answer shapes cover it, and `service-rules.md` §4 *An answer
-says what the viewer may do, and when to ask again* states both: why an action is refused, or
-whether it is offered, is a field of the answer the page already reads; and an answer that changes
-with time says when to read it again. Where neither field is there, the build stops on that point
-and the fact is raised (`workflow-rules.md` §1 *A slice ticket is a checklist*).
-
 - **The one exception: the user sorting and filtering a `DataGrid`.** A screen may load the
   rows the API sent into the shared `DataGrid` (`features/shared/ui/data-grid.tsx`), whose
   column sort, filters and search let the *user* reorder and narrow them. Rows enter the grid
@@ -177,6 +145,39 @@ and the fact is raised (`workflow-rules.md` §1 *A slice ticket is a checklist*)
   endpoint of its own. A list of a thing and one of it by id are the two shapes a resource has
   (`rules/architecture-rules.md` §2 *A list answers summaries; an id answers the detail*).
 - **Review:** `rules/review-triggers.md` §9 item 13 reads every web diff for this.
+
+**The test: what may stay in the web** (owner, 2026-12-31). Code stays in the web only if its
+result is words, a look or a layout, a small reshaping or a derived figure for display included,
+and it:
+
+1. turns no action, field, link, read or row on or off;
+2. reads no clock, apart from the shared time piece;
+3. picks no "the one" (the current, the next, the winner, the default);
+4. combines no two status values, nor a status with another fact, into a new state;
+5. holds no domain number.
+
+Code that fails any part is a fact the API sends. There is no exception for choosing from a
+single status value: what is chosen has to pass all five.
+
+**The form that makes a breach visible.** A page file writes no `===` or `!==` against a contract
+enum:
+
+- One value to its words or look goes through `EnumBadge`, `enumLabel` or an exhaustive
+  `Record<Enum, …>`. Narrowing a union goes through a `switch` that ends in `assertNever`. Each
+  stops compiling when a value is added.
+- **The form is not permission.** An exhaustive `Record<Status, boolean>` that turns a button on
+  is the same rule in a tidier shape, and fails part 1.
+- In a folder on `CLOSED_PAGE_FOLDERS`, the whole folder except its tests and `test/` (fixtures
+  play the API, so stating a status is their job), `poolmaster/no-bare-ui-controls` refuses a
+  comparison with a named enum member, a named member passed to `refusalOf` (a refusal is the
+  value the API sent), and a `refetchInterval`. It cannot see two variables compared, a list's
+  `includes`, or what a `Record` or a `switch` decides, so review reads for those.
+
+**What the page reads instead.** Two answer shapes cover it, and `service-rules.md` §4 *An answer
+says what the viewer may do, and when to ask again* states both: why an action is refused, or
+whether it is offered, is a field of the answer the page already reads; and an answer that changes
+with time says when to read it again. Where neither field is there, the build stops on that point
+and the fact is raised (`workflow-rules.md` §1 *A slice ticket is a checklist*).
 
 ### Low-Level Transport Exceptions
 

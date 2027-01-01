@@ -414,7 +414,8 @@ export default tseslint.config(
   // #4399: the API's answer says every status, rule and time, so the whole folder, its product
   // pieces, hooks and helpers included, works none out.
   ...CLOSED_PAGE_FOLDERS.flatMap((folder) => {
-    const tests = ['**/*.test.{ts,tsx}', '**/*.spec.{ts,tsx}', '**/*.stories.tsx'];
+    // A feature's `test/` holds fixtures that play the API, so stating a status is their job.
+    const tests = ['**/*.test.{ts,tsx}', '**/*.spec.{ts,tsx}', '**/*.stories.tsx', 'clients/poolmaster/src/features/*/test/**'];
     return [
       {
         files: [`${folder}/**/*.{ts,tsx}`],
