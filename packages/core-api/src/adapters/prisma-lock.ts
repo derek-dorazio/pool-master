@@ -13,7 +13,7 @@ export function lockOf(row: { locksAt: Date | null; lockSource: LockTime['lockSo
 }
 
 /** A slot or Game whose stored lock has passed by `now`. One with no lock yet is not locked. */
-export function lockedWhere(now: Date): { locksAt: { lte: Date } } {
+function lockedWhere(now: Date): { locksAt: { lte: Date } } {
   return { locksAt: { lte: now } };
 }
 
@@ -29,6 +29,18 @@ export function notLockedWhere(now: Date): { OR: [{ locksAt: null }, { locksAt: 
  */
 export function slotLockedWhere(now: Date): Prisma.SportLeagueSeasonCompetitionSlotWhereInput {
   return { status: { not: SeasonSlotStatus.CANCELLED }, ...lockedWhere(now) };
+}
+
+/**
+ * A contest whose lock has passed by `now`, as `contestCutoff` works it out: one played on a single
+ * chosen Game locks with that Game (#3078), any other once a slot it covers has locked. It reads
+ * which of the two the contest has, never its type.
+ */
+export function contestLockedWhere(now: Date): { OR: [Prisma.ContestWhereInput, Prisma.ContestWhereInput] } {
+  return { OR: [
+    { squaresGame: { is: { game: lockedWhere(now) } } },
+    { squaresGame: { is: null }, seasonSlots: { some: { seasonSlot: slotLockedWhere(now) } } },
+  ] };
 }
 
 /** A covered Season slot, not cancelled, whose lock falls after `after` and by `by`: one closing a contest within that window. */

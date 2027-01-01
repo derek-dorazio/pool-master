@@ -24,15 +24,10 @@ export const JOB_SCHEDULE_DEFINITIONS = {
     description: "The sync tick: each minute it queues the provider syncs that are due and each provider's findings check.",
     queues: [BackgroundJobType.SYNC_LEAGUE_EVENTS, BackgroundJobType.SYNC_EVENT_FIELD, BackgroundJobType.SYNC_EVENT_SCORES, BackgroundJobType.SYNC_LEAGUE_ROSTER, BackgroundJobType.SYNC_EVENT_BOX_SCORES, BackgroundJobType.CHECK_PROVIDER_FINDINGS],
   },
-  [JobSchedule.SQUARES_AUTO_DRAW]: {
-    code: JobSchedule.SQUARES_AUTO_DRAW,
-    description: 'The squares automatic draw sweep: it queues a draw for every board past its lock and still undrawn.',
-    queues: [BackgroundJobType.DRAW_SQUARES_BOARD],
-  },
-  [JobSchedule.SWEEPSTAKES_AUTO_DRAW]: {
-    code: JobSchedule.SWEEPSTAKES_AUTO_DRAW,
-    description: 'The Sweepstakes automatic draw sweep: it queues a draw for every Sweepstakes past its lock and still undrawn.',
-    queues: [BackgroundJobType.DRAW_SWEEPSTAKES],
+  [JobSchedule.CONTEST_AUTO_DRAW]: {
+    code: JobSchedule.CONTEST_AUTO_DRAW,
+    description: 'The automatic draw sweep: it queues a draw for every contest that has one, past its lock and still undrawn.',
+    queues: [BackgroundJobType.DRAW_CONTEST],
   },
   [JobSchedule.CHAMPIONSHIP_YEAR_CHECK]: {
     code: JobSchedule.CHAMPIONSHIP_YEAR_CHECK,

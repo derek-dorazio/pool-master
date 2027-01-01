@@ -272,12 +272,11 @@ enum PrismaBackgroundJobType {
   CROWN_DUE_CUPS
   FLAG_CROWNED_CUP_CORRECTION
   REMAP_PROVIDER
-  DRAW_SQUARES_BOARD
+  DRAW_CONTEST
   RECHECK_ALL_REMINDERS
   REFRESH_SEASON_SLOT_DATES
   REFRESH_EVENT_LOCKS
   SETTLE_GAME_CONTEST
-  DRAW_SWEEPSTAKES
   CONTEST_ENTRY_REMINDERS
   SEND_CONTEST_ENTRY_REMINDER
   CHECK_PROVIDER_FINDINGS
@@ -6020,7 +6019,7 @@ model SportEventRoundMatchGame {
   @@index([movedToGameId])
   /// The sync tick's Games in play and Games that may be overdue, read every minute (#2013).
   @@index([status, scheduledDate])
-  /// The squares draw sweep's Games whose lock has passed, read every minute (#3078).
+  /// The automatic draw sweep's Games whose lock has passed, read every minute (#3078).
   @@index([locksAt])
   @@map("sport_event_round_match_games")
 }

@@ -102,6 +102,19 @@ export interface ContestTypeDefinition {
    */
   readonly needsGameChosen: boolean;
   /**
+   * Whether a contest of the type has a draw the app runs at the contest's lock when its
+   * commissioner has not (#4560): a squares board's row and column digits (#1760), a Sweepstakes'
+   * deal (#2700). The automatic draw sweep reads only contests of such types, and each has its draw
+   * in `AutomaticDraws`.
+   */
+  readonly hasAutomaticDraw: boolean;
+  /**
+   * Whether a contest of the type is due its draw as soon as it is full, before its lock (#1760):
+   * a squares grid with every box claimed (`isSquaresGridFull`) can take no more, so it draws. A
+   * type without the fact is due only at its lock.
+   */
+  readonly drawsWhenFull: boolean;
+  /**
    * The entries-per-team limit the type fixes, or null where the commissioner sets it (#2629). A
    * squares entry is the team's boxes on one board (#711), so a second entry would double a team's
    * boxes: a squares contest takes one entry per team.
@@ -141,6 +154,8 @@ export type RosterContestType = ContestTypeWith<'contestFormat', typeof ContestF
 export type PredictionContestType = ContestTypeWith<'contestFormat', typeof ContestFormat.PREDICTION>;
 /** The contest types whose contests cover exactly one event. */
 export type OneEventContestType = ContestTypeWith<'coversOneEvent', true>;
+/** The contest types the app draws at their lock. */
+export type AutomaticDrawContestType = ContestTypeWith<'hasAutomaticDraw', true>;
 
 /** The definition of a roster contest type: its `code` picks a selection engine. */
 export type RosterContestTypeDefinition = ContestTypeDefinition & { readonly code: RosterContestType; readonly contestFormat: typeof ContestFormat.ROSTER };
@@ -150,4 +165,9 @@ export type PredictionContestTypeDefinition = ContestTypeDefinition & { readonly
 /** Whether `definition` is a type's whose contests cover exactly one event (`coversOneEvent`), narrowing its `code`. */
 export function isOneEventContestType(definition: ContestTypeDefinition): definition is ContestTypeDefinition & { readonly code: OneEventContestType } {
   return definition.coversOneEvent;
+}
+
+/** Whether `definition` is a type's whose contests the app draws at their lock (`hasAutomaticDraw`), narrowing its `code`. */
+export function hasAutomaticDraw(definition: ContestTypeDefinition): definition is ContestTypeDefinition & { readonly code: AutomaticDrawContestType } {
+  return definition.hasAutomaticDraw;
 }

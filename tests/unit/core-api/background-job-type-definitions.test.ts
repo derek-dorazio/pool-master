@@ -126,8 +126,7 @@ describe('what each job type says of its items and of running it again (#4476)',
       BackgroundJobType.CHECK_PROVIDER_FINDINGS,
       BackgroundJobType.COMMISSIONER_NOTICES_PAGE,
       BackgroundJobType.CONTEST_ENTRY_REMINDERS,
-      BackgroundJobType.DRAW_SQUARES_BOARD,
-      BackgroundJobType.DRAW_SWEEPSTAKES,
+      BackgroundJobType.DRAW_CONTEST,
       BackgroundJobType.LEAGUE_COMMISSIONER_NOTICE,
       BackgroundJobType.LEAGUE_COMMISSIONER_NOTICES,
       BackgroundJobType.LEAGUE_PLAN_PREVIEW_ENDING_EMAILS,
@@ -139,7 +138,7 @@ describe('what each job type says of its items and of running it again (#4476)',
       BackgroundJobType.SYNC_LEAGUE_EVENTS,
       BackgroundJobType.SYNC_LEAGUE_ROSTER,
     ].sort());
-    expect(codes((definition) => definition.rerunBy === BackgroundJobRerunBy.QUEUE)).toHaveLength(DEFINITIONS.length - 17);
+    expect(codes((definition) => definition.rerunBy === BackgroundJobRerunBy.QUEUE)).toHaveLength(DEFINITIONS.length - 16);
   });
 
   it('has a later run replace the final failure of every type its schedule runs again, so none of them waits on Findings for a root admin', () => {
