@@ -153,6 +153,7 @@ export function TableFrame({ "aria-label": label, className, columns = "fit", de
             className,
           )}
           data-first-column={firstColumn}
+          data-scrolled={(stays && isScrolled) || undefined}
           data-testid={testId}
           {...props}
         />
@@ -230,6 +231,7 @@ export function TableRow({ isHighlighted = false, ...props }: TableRowProps) {
         isHighlighted ? "bg-primary/10" : null,
         isHighlighted && firstColumn === "stays" ? FIRST_CELL_HIGHLIGHTED[surface] : null,
       )}
+      data-highlighted={isHighlighted || undefined}
       {...props}
     />
   );
@@ -297,7 +299,7 @@ type CellNote = {
 
 function CellNoteLine({ text, testId, tone }: CellNote) {
   return (
-    <span className={cn("block text-xs font-semibold", tone === "danger" ? "text-destructive" : "text-muted-foreground")} data-testid={testId}>
+    <span className={cn("block text-xs font-semibold", tone === "danger" ? "text-destructive" : "text-muted-foreground")} data-testid={testId} data-tone={tone}>
       {text}
     </span>
   );

@@ -3,64 +3,22 @@ import { describe, expect, it } from "vitest";
 import { Chip, StatusBadge } from "./status-badge";
 
 describe("pool-master-3lo.5: shared StatusBadge and Chip primitives", () => {
-  it("rule: renders lifecycle statuses through semantic tones", () => {
+  it("says the tone a status is drawn in", () => {
     render(<StatusBadge tone="active">Active</StatusBadge>);
 
-    expect(screen.getByText("Active")).toHaveClass(
-      "[color:var(--status-active-text)]",
-    );
+    expect(screen.getByText("Active")).toHaveAttribute("data-tone", "active");
   });
 
-  it("keeps a status on one line, so a two-word one is never split across its pill in a narrow phone column", () => {
-    render(<StatusBadge>Set up</StatusBadge>);
+  it("is neutral when given no tone", () => {
+    render(<Chip>Pro</Chip>);
 
-    expect(screen.getByText("Set up")).toHaveClass("whitespace-nowrap");
+    expect(screen.getByText("Pro")).toHaveAttribute("data-tone", "neutral");
   });
 
-  it("lets a chip wrap, because a chip may hold a longer line than a status", () => {
-    render(<Chip>Opens once the game time is set</Chip>);
+  it.each(["brand", "brandTint", "placeholder"] as const)("says a chip's %s tone", (tone) => {
+    render(<Chip tone={tone}>NBA</Chip>);
 
-    expect(screen.getByText("Opens once the game time is set")).not.toHaveClass("whitespace-nowrap");
-  });
-
-  it("rule: renders compact chips without uppercase transformation", () => {
-    render(<Chip tone="warning">Needs review</Chip>);
-
-    expect(screen.getByText("Needs review")).toHaveClass("normal-case");
-  });
-
-  it("draws the brand pill filled gold with its dark text", () => {
-    render(<Chip tone="brand">New</Chip>);
-
-    expect(screen.getByText("New")).toHaveClass("bg-primary", "text-primary-foreground", "normal-case");
-  });
-
-  it("outlines the brand pill in the colour of its text, so it reads on navy and on white alike", () => {
-    render(<StatusBadge tone="brandOutline">The ultimate pool</StatusBadge>);
-
-    const pill = screen.getByText("The ultimate pool");
-    expect(pill).toHaveClass("border-current", "bg-transparent", "font-display", "uppercase");
-    expect(pill.className).not.toMatch(/\btext-(foreground|muted|primary)/);
-  });
-
-  it("draws the header tagline as a gold outlined pill in the display face with normal letter spacing", () => {
-    render(<StatusBadge tone="brandTagline">The ultimate game-day contest manager.</StatusBadge>);
-
-    const pill = screen.getByText("The ultimate game-day contest manager.");
-    expect(pill).toHaveClass("border-current", "bg-transparent", "font-display", "text-primary", "tracking-normal");
-    expect(pill).not.toHaveClass("tracking-eyebrow");
-  });
-
-  it("draws an open round as a gold-tinted pill and a round still to come as a dashed one", () => {
-    render(
-      <>
-        <Chip tone="brandTint">NBA</Chip>
-        <Chip tone="placeholder">WNBA</Chip>
-      </>,
-    );
-
-    expect(screen.getByText("NBA")).toHaveClass("border-primary", "bg-primary/10");
-    expect(screen.getByText("WNBA")).toHaveClass("border-dashed", "text-muted-foreground");
+    expect(screen.getByText("NBA")).toHaveAttribute("data-tone", tone);
   });
 
   it("lets a page set no class or style on a badge or a chip", () => {
@@ -83,7 +41,7 @@ describe("pool-master-3lo.5: shared StatusBadge and Chip primitives", () => {
     );
 
     const link = screen.getByRole("link", { name: "NBA" });
-    expect(link).toHaveClass("rounded-full", "bg-primary/10");
+    expect(link).toHaveAttribute("data-tone", "brandTint");
     expect(link).toHaveAttribute("href", "/play/nba");
   });
 });

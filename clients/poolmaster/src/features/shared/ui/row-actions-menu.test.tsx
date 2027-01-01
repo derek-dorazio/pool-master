@@ -31,7 +31,7 @@ describe('RowActionsMenu', () => {
 
     await user.click(screen.getByRole('button', { name: 'Actions for Masters Pool' }));
     expect(screen.getByRole('menuitem', { name: 'Delete' })).toBeInTheDocument();
-    expect(screen.getByText('Delete')).toHaveClass('text-destructive');
+    expect(screen.getByText('Delete')).toHaveAttribute('data-tone', 'danger');
 
     await user.click(screen.getByTestId('row-delete'));
     expect(onDelete).toHaveBeenCalledTimes(1);
@@ -44,7 +44,7 @@ describe('RowActionsMenu', () => {
 
     await user.click(screen.getByRole('button', { name: 'Actions for Masters Pool' }));
     expect(screen.getByRole('menuitem', { name: 'View team page' })).toHaveAttribute('href', '/opened');
-    expect(screen.getByText('View team page')).not.toHaveClass('text-destructive');
+    expect(screen.getByText('View team page')).not.toHaveAttribute('data-tone');
 
     await user.click(screen.getByTestId('row-view'));
     expect(await screen.findByText('Opened page')).toBeInTheDocument();

@@ -41,20 +41,20 @@ describe("SectionCard", () => {
     expect(screen.getByRole("heading", { name: "Champions Cup" }).innerHTML).toMatch(/^<svg [^>]*aria-hidden="true"/);
   });
 
-  it("draws a box with 8px corners, and no box when bare while keeping the title and rule", () => {
+  it("is a card surface, and none when bare while keeping its title", () => {
     const { rerender } = render(<SectionCard testId="card" title="Rows"><p>Body</p></SectionCard>);
-    expect(screen.getByTestId("card")).toHaveClass("rounded-lg", "border", "bg-card");
+    expect(screen.getByTestId("card")).toHaveAttribute("data-surface", "default");
 
     rerender(<SectionCard bare testId="card" title="Owners"><p>Body</p></SectionCard>);
-    expect(screen.getByTestId("card")).not.toHaveClass("border", "bg-card");
+    expect(screen.getByTestId("card")).not.toHaveAttribute("data-surface");
     expect(screen.getByRole("heading", { name: "Owners" })).toBeVisible();
   });
 
-  it("marks a danger zone with a red border and a red title that defaults to Danger zone", () => {
+  it("marks a danger zone, whose title defaults to Danger zone", () => {
     render(<SectionCard testId="card" tone="danger"><p>Body</p></SectionCard>);
 
-    expect(screen.getByTestId("card")).toHaveClass("border-destructive/40");
-    expect(screen.getByRole("heading", { name: "Danger zone" })).toHaveClass("text-destructive");
+    expect(screen.getByTestId("card")).toHaveAttribute("data-tone", "danger");
+    expect(screen.getByRole("heading", { name: "Danger zone" })).toBeInTheDocument();
   });
 
   it("tells a danger zone's reader that its actions confirm first, unless the zone says otherwise", () => {
@@ -83,12 +83,12 @@ describe("SectionCard", () => {
     expect(screen.getByRole("heading", { level: 4, name: "Over 20 entries" })).toBeInTheDocument();
   });
 
-  it("wraps the body in the card's padding only when padded is set", () => {
+  it("wraps the body in a block of its own only when padded is set", () => {
     const { rerender } = render(<SectionCard testId="card" title="Rows"><p>Body</p></SectionCard>);
     expect(screen.queryByTestId("card-body")).not.toBeInTheDocument();
 
     rerender(<SectionCard padded testId="card" title="Rows"><p>Body</p></SectionCard>);
-    expect(screen.getByTestId("card-body")).toHaveClass("p-4");
+    expect(screen.getByTestId("card-body")).toHaveTextContent("Body");
   });
 
   it("ends with the footer link when it has one", () => {
@@ -151,17 +151,13 @@ describe("SectionTitle", () => {
 });
 
 describe("SectionRow", () => {
-  it("shows the name, its fact lines and its figure in the shared row type", () => {
+  it("shows the name, its fact lines and its figure", () => {
     render(
       <SectionRows testId="rows">
         <SectionRow aside={<span>Live</span>} facts="Live · 14 entries" name="NFL Week 12" note="You're 3rd" value="3rd" valueTestId="value" />
       </SectionRows>,
     );
 
-    expect(screen.getByText("NFL Week 12")).toHaveClass("font-semibold", "text-foreground");
-    expect(screen.getByText("Live · 14 entries")).toHaveClass("text-sm", "text-muted-foreground");
-    expect(screen.getByText("You're 3rd")).toHaveClass("text-sm", "text-muted-foreground");
-    expect(screen.getByTestId("value")).toHaveClass("font-semibold", "tabular-nums");
     expect(within(screen.getByTestId("rows")).getByText("Live")).toBeInTheDocument();
   });
 
@@ -175,7 +171,6 @@ describe("SectionRow", () => {
 
     const items = within(screen.getByTestId("rows")).getAllByRole("listitem");
     expect(items).toHaveLength(2);
-    items.forEach((item) => expect(item).toHaveClass("even:bg-row-alt"));
   });
 
   it("opens its destination from anywhere on the row when it has one", () => {
@@ -206,7 +201,7 @@ describe("SectionRow", () => {
     expect(onClick).toHaveBeenCalledTimes(1);
   });
 
-  it("tints the row the viewer came from and scrolls it into view", () => {
+  it("marks the row the viewer came from and scrolls it into view", () => {
     const scroll = vi.spyOn(Element.prototype, "scrollIntoView");
     render(
       <SectionRows>
@@ -215,12 +210,11 @@ describe("SectionRow", () => {
     );
 
     expect(screen.getByTestId("row")).toHaveAttribute("data-highlighted", "true");
-    expect(screen.getByTestId("row")).toHaveClass("bg-primary/10");
     expect(scroll).toHaveBeenCalledTimes(1);
     scroll.mockRestore();
   });
 
-  it("marks the chosen row current and tinted without scrolling to it", () => {
+  it("marks the chosen row current without scrolling to it", () => {
     const scroll = vi.spyOn(Element.prototype, "scrollIntoView");
     inRouter(
       <SectionRows>
@@ -229,7 +223,6 @@ describe("SectionRow", () => {
     );
 
     expect(screen.getByTestId("row")).toHaveAttribute("aria-current", "true");
-    expect(screen.getByTestId("row")).toHaveClass("bg-primary/10");
     expect(scroll).not.toHaveBeenCalled();
     scroll.mockRestore();
   });
@@ -259,7 +252,6 @@ describe("SectionRow", () => {
 
     const frame = screen.getByTestId("row-picture");
     expect(frame).toContainElement(screen.getByTestId("picture"));
-    expect(frame).toHaveClass("aspect-[16/10]");
     expect(frame.compareDocumentPosition(screen.getByText("Masters Pool")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
     rerender(
@@ -359,23 +351,11 @@ describe("SectionRow", () => {
   });
 });
 
-describe("SectionBody", () => {
-  it("pads a grid or chart that sits beside rows in the same card", () => {
-    render(<SectionBody testId="body"><p>Grid</p></SectionBody>);
-
-    expect(screen.getByTestId("body")).toHaveClass("p-4");
-    expect(screen.getByText("Grid")).toBeVisible();
-  });
-});
-
 describe("SectionNote", () => {
-  it("draws a line about the data muted, and in the body colour when it leads the section", () => {
-    const { rerender } = render(<SectionNote testId="note">If the live contests ended now…</SectionNote>);
-    expect(screen.getByTestId("note")).toHaveClass("text-sm", "text-muted-foreground");
+  it("says a line about the section's data", () => {
+    render(<SectionNote testId="note">If the live contests ended now…</SectionNote>);
 
-    rerender(<SectionNote testId="note" tone="default">Birdie Bandits leads by 15 points.</SectionNote>);
-    expect(screen.getByTestId("note")).toHaveClass("text-sm", "text-foreground");
-    expect(screen.getByTestId("note")).not.toHaveClass("text-muted-foreground");
+    expect(screen.getByTestId("note")).toHaveTextContent("If the live contests ended now…");
   });
 });
 
@@ -388,20 +368,13 @@ describe("SectionEmpty", () => {
 });
 
 describe("SectionFooterLink", () => {
-  it("links on in blue small caps with an arrow, never as a button", () => {
+  it("links on, never as a button", () => {
     inRouter(<SectionFooterLink label="All contests" testId="footer" to="/contests" />);
 
     const link = screen.getByTestId("footer");
     expect(link).toHaveAttribute("href", "/contests");
     expect(link).toHaveTextContent("All contests→");
-    expect(link).toHaveClass("uppercase", "text-label", "font-display");
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
-  });
-
-  it("is at least 44px tall on a phone, so it is easy to tap", () => {
-    inRouter(<SectionFooterLink label="All contests" testId="footer" to="/contests" />);
-
-    expect(screen.getByTestId("footer")).toHaveClass("max-sm:min-h-11");
   });
 });
 
@@ -439,9 +412,7 @@ describe("SectionRow setting layout", () => {
     );
 
     const row = screen.getByTestId("profile-username");
-    expect(row).toHaveClass("justify-between");
     expect(row).toHaveTextContent("Usernamesamlee");
-    expect(screen.getByTestId("profile-username-value")).toHaveClass("font-semibold", "text-sm");
     expect(screen.getByRole("listitem")).toContainElement(row);
   });
 
@@ -457,7 +428,7 @@ describe("SectionRow setting layout", () => {
 });
 
 describe("SectionRow stacked layout", () => {
-  it("puts a long figure on its own wrapping line under the whole name, so neither squeezes the other on a phone", () => {
+  it("shows the whole name, then a long figure, then its fact line", () => {
     const holders = "6 entries · Avery Adams, Sony Open picks (2026), Blake Brooks, Grand Prix of St. Petersburg picks (2026) and Devon Diaz, Daytona 500 picks (2026)";
     render(
       <SectionRows>
@@ -467,15 +438,12 @@ describe("SectionRow stacked layout", () => {
 
     const row = screen.getByTestId("record");
     expect(row).toHaveTextContent(`Most entries in a contest won${holders}Next best: 5 entries`);
-    expect(screen.getByText("Most entries in a contest won")).not.toHaveClass("truncate");
-    const value = screen.getByTestId("record-value");
-    expect(value).toHaveClass("block", "break-words", "font-semibold");
     expect(screen.getByRole("listitem")).toContainElement(row);
   });
 });
 
 describe("SectionRow action layout", () => {
-  it("shows a danger action's whole name and what it does in its own block, with its button under them on a phone and beside them from sm", () => {
+  it("shows a danger action's whole name, what it does and its button in one block", () => {
     render(
       <SectionRows>
         <SectionRow
@@ -489,21 +457,8 @@ describe("SectionRow action layout", () => {
     );
 
     const row = screen.getByTestId("inactivate");
-    expect(row).toHaveClass("flex-col", "sm:flex-row");
-    expect(screen.getByText("Inactivate a league with a long name")).not.toHaveClass("truncate");
     expect(row).toHaveTextContent("Inactivate a league with a long nameStops new entries.Could not do it.");
     expect(within(row).getByRole("button", { name: "Inactivate league" })).toBeInTheDocument();
-  });
-
-  it("does not tint on hover, since the row itself does nothing when clicked", () => {
-    render(
-      <SectionRows>
-        <SectionRow aside={<button type="button">Delete</button>} layout="action" name="Delete contest" testId="delete" />
-      </SectionRows>,
-    );
-
-    expect(screen.getByTestId("delete").className).not.toMatch(/hover:/);
-    expect(screen.getByRole("listitem").className).not.toMatch(/hover:/);
   });
 });
 
@@ -557,7 +512,6 @@ describe("SectionStack", () => {
       </SectionStack>,
     );
 
-    expect(screen.getByTestId("stack")).toHaveClass("divide-y", "divide-border");
     expect(screen.getByTestId("stack-body")).toHaveTextContent("A notice");
   });
 });

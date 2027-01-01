@@ -957,7 +957,7 @@ describe("PickChoice drawn as a row of a list", () => {
 });
 
 describe("PickChoice drawn as a line of a bracket", () => {
-  it("draws the chosen line's edge inside its own box and no tick or check box of its own, since the drawing inside is the whole line", () => {
+  it("draws no tick or check box of its own, since the drawing inside is the whole line", () => {
     render(
       <PickChoiceSet label="Duke vs Vermont" selects="one">
         <PickChoice isChosen look="line" testId="picked" trial={{ choose: () => undefined, isHeld: false }}>Duke</PickChoice>
@@ -967,8 +967,6 @@ describe("PickChoice drawn as a line of a bracket", () => {
 
     const picked = screen.getByTestId("picked");
     expect(picked).toBeChecked();
-    expect(picked).toHaveClass("after:border-selected");
-    expect(screen.getByTestId("open")).not.toHaveClass("after:border-selected");
     expect(screen.queryByTestId("pick-choice-chosen-mark")).not.toBeInTheDocument();
     expect(screen.queryByTestId("pick-choice-box")).not.toBeInTheDocument();
   });

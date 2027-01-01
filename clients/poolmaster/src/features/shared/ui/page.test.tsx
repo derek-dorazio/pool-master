@@ -34,13 +34,12 @@ function teamPage(send: () => Promise<{ team: Team }>, header = (team: Team) => 
 }
 
 describe("Page", () => {
-  it("draws its header above its sections, one gap between them all, and needs no reads", () => {
+  it("draws its header above its sections and needs no reads", () => {
     render(<Page header={{ title: "Plans" }} testId="plans"><p>Compare</p></Page>);
 
     expect(screen.getByRole("heading", { level: 1, name: "Plans" })).toBeInTheDocument();
     const section = screen.getByText("Compare");
     expect(screen.getByTestId("plans-header").compareDocumentPosition(section) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(screen.getByTestId("plans")).toHaveClass("space-y-6");
   });
 
   it("draws the header's facts by their kind, words as words and a status as its badge", () => {

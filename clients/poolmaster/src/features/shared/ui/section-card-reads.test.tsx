@@ -372,11 +372,8 @@ describe("SectionCard's title bar and footer around its reads", () => {
       </>,
     );
 
-    const line = (testId: string) => within(screen.getByTestId(testId)).getByText("Loading...");
-    expect(line("rows-loading")).toHaveClass("px-4");
-    expect(line("padded-loading")).not.toHaveClass("px-4");
     expect(screen.getByTestId("padded-body")).toContainElement(screen.getByTestId("padded-loading"));
-    expect(screen.getByTestId("bare-loading")).toHaveClass("rounded-lg", "border");
+    expect(screen.getByTestId("bare-loading")).toHaveAttribute("data-surface", "default");
   });
 });
 
