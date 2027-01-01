@@ -2208,8 +2208,9 @@ export const enUS = {
     pickedAway: 'at',
     pickedAtNeutralSite: 'vs',
     /** A game as a schedule names it: "Bills at Chiefs", "Bills vs Chiefs" at a neutral site, "Bills @ Chiefs" where space is short. */
-    matchupAt: 'at',
-    matchupAtShort: '@',
+    gameNameAt: '{{first}} at {{second}}',
+    gameNameAtSymbol: '{{first}} @ {{second}}',
+    gameNameVs: '{{first}} vs {{second}}',
     matchupVs: 'vs',
     /** A side of a game whose team is not known yet. */
     sideToBeDecided: 'To be decided',
@@ -4134,8 +4135,6 @@ export const enUS = {
       cupDown_one: 'Down {{count}} place',
       cupDown_other: 'Down {{count}} places',
       cupProjection: 'The greyed column shows where each team would stand if {{contests}} ended now.',
-      cupJoinTwo: '{{first}} and {{second}}',
-      cupJoinMany: '{{list}} and {{last}}',
       cupWonBy: 'Won by {{names}}',
       cupCountsOnceFinal: 'Counts once it is final',
       cupCrownedOn: 'Crowned {{date}}',

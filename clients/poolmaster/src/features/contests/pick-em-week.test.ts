@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { PicksSubmitRefusal } from '@poolmaster/contract';
 import {
   confidenceOptions,
-  describeMatchup,
+  pickGameName,
   isPlayoffSurvivor,
   teamPick,
   shownSeasonWeek,
@@ -17,23 +17,9 @@ import { awayAtHomeSides, neutralSides } from './test/game-pick-sides';
 const id = (team: { sportEventParticipantId: string }) => team.sportEventParticipantId;
 
 describe('pick\'em week helpers', () => {
-  it('names a game away team first, "at" the home team, or "vs" at a neutral site', () => {
-    const [monday] = week1Games({ 1: {} });
-    expect(describeMatchup(monday)).toBe('Bears at Packers');
-    expect(describeMatchup({ ...monday, sides: neutralSides(NFL_TEAMS.bears, NFL_TEAMS.packers) })).toBe('Bears vs Packers');
-  });
-
-  it('names the away team first whichever side it is on, and side 1 first at a neutral site', () => {
-    const homeOnSideOne = [...awayAtHomeSides(NFL_TEAMS.bears, NFL_TEAMS.packers)].map((side) => ({
-      ...side, sideNumber: side.sideNumber === 1 ? 2 : 1,
-    }));
-    expect(describeMatchup({ sides: homeOnSideOne })).toBe('Bears at Packers');
-    expect(describeMatchup({ sides: neutralSides(NFL_TEAMS.packers, NFL_TEAMS.bears) })).toBe('Packers vs Bears');
-  });
-
-  it('bills the teams the entry\'s own picks put on each side, and "To be decided" for a side with none', () => {
+  it('names a game by the teams the entry\'s own picks put on each side, and "To be decided" for a side with none', () => {
     const sides = neutralSides(null, null, { predictedOne: NFL_TEAMS.bills, predictedTwo: null });
-    expect(describeMatchup({ sides })).toBe('Bills vs To be decided');
+    expect(pickGameName({ isNeutralSite: true, sides })).toBe('Bills vs To be decided');
   });
 
   it('gives the side carrying the spread its own number and the other team the opposite, only against the spread', () => {

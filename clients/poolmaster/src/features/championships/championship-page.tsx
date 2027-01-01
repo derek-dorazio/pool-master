@@ -5,9 +5,8 @@ import { PlanFeature } from '@poolmaster/contract';
 import { enumLabel, displayString } from '@poolmaster/contract/display-strings';
 import { hasPlanFeature } from '@/features/plans/plan-features';
 import { PlanLockedNotice } from '@/features/plans/plan-locked-notice';
-import { Button, ErrorState, Eyebrow, Icon, LoadingState, MetricGrid, MetricTile, SectionCard, SectionNote, useDisplayPreferences } from '@/features/shared/ui';
+import { formatAndList, Button, ErrorState, Eyebrow, Icon, LoadingState, MetricGrid, MetricTile, SectionCard, SectionNote, useDisplayPreferences } from '@/features/shared/ui';
 import { describeYearClose } from './championship-year';
-import { joinNames } from './cup-view';
 import { ChampionshipContestList } from './championship-contest-list';
 import { ChampionshipStandingsGrid } from './championship-standings-grid';
 import {
@@ -89,7 +88,7 @@ export function ChampionshipPage() {
         {championship.tiles.map((tile) => (
           <div data-testid={`championship-tile-${tile.tile}`} key={tile.tile}>
             <MetricTile
-              helperText={tile.squads.length ? joinNames(tile.squads.map((squad) => squad.squadName)) : displayString('page.championships.allYearsNobodyYet')}
+              helperText={tile.squads.length ? formatAndList(tile.squads.map((squad) => squad.squadName), locale) : displayString('page.championships.allYearsNobodyYet')}
               label={enumLabel('ChampionshipTile', tile.tile)}
               value={tile.count}
             />
