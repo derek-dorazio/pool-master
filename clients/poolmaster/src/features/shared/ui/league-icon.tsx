@@ -2,9 +2,9 @@ import type { LeagueIconKey } from '@poolmaster/contract';
 import { getLeagueIconOption, leagueIconSpriteHref } from './league-icon-catalog';
 
 type LeagueIconProps = {
+  /** The league's icon as the API names it; left out, the catalog's first. */
   iconKey?: LeagueIconKey;
   size?: 'sm' | 'md' | 'lg';
-  className?: string;
 };
 
 function sizeClass(size: LeagueIconProps['size']) {
@@ -19,13 +19,19 @@ function sizeClass(size: LeagueIconProps['size']) {
   }
 }
 
-export function LeagueIcon({ iconKey, size = 'md', className = '' }: LeagueIconProps) {
+/**
+ * A league's own picture, looked up in the icon sprite by the key the API sends. It knows nothing
+ * else about a league. Decorative: the league's name is always beside it.
+ *
+ * - Props that matter: `iconKey`, and `size` (`sm` in a menu row, `md` in a line, `lg` in a header).
+ */
+export function LeagueIcon({ iconKey, size = 'md' }: LeagueIconProps) {
   const icon = getLeagueIconOption(iconKey);
 
   return (
     <svg
       aria-hidden="true"
-      className={`${sizeClass(size)} ${className}`.trim()}
+      className={sizeClass(size)}
       fill="none"
       viewBox="0 0 64 64"
     >

@@ -19,6 +19,7 @@ npm run test:coverage --workspace=@poolmaster/poolmaster
 npm run gallery --workspace=@poolmaster/poolmaster        # component gallery on :6006
 npm run gallery:build --workspace=@poolmaster/poolmaster  # static copy in storybook-static/
 npm run gallery:inventory                                 # every shared and product piece as text: job, use when, not when
+npm run pages:inventory                                   # every page as text: registry row, template, components, reads, menus
 ```
 
 ## Component Gallery
@@ -36,6 +37,12 @@ npm run gallery:inventory                                 # every shared and pro
   shared piece has no entry, when a product piece (a component in a feature's `components/`
   folder) has no entry or is missing from the folder's `index.ts`, or when an entry points at a
   piece with none.
+- **The page inventory.** `npm run pages:inventory` prints one entry per page in the page
+  registry: its row (key, address, who may open it, title, description, purpose), then the
+  template, shared components and generated reads and writes it imports, and the menus that
+  name it (add a word to search for). Built by `scripts/print-page-inventory.mjs` from the
+  registry, `routes/page-modules.tsx`, the menus and the component inventory; nothing it
+  prints is committed and no check reads it.
 - Dev only: `src` never imports a story, so the app bundle carries none, and stories are left
   out of coverage.
 - CI builds the gallery in `poolmaster-build`, so a story that no longer fits its component

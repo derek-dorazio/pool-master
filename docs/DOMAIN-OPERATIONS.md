@@ -116,7 +116,8 @@ cached client-side. This is not a new mechanism to build — it exists:
 - every league route is `/league/:leagueCode/…`
 - `resolveDefaultLeagueCode()` (`league-routing.ts`) picks the landing league — the
   `poolmaster_recent_league` cookie if it still matches a membership, else newest
-- `LeagueSelector` navigates to a new league and `rememberRecentLeagueCode()` persists it
+- the league chooser's rows are links to each league's home, and the league page that opens
+  persists it with `rememberRecentLeagueCode()` (`use-league-context.ts`)
 - selecting a league fetches `getLeagueByCode` once, cached under its generated key
   (`getLeagueByCodeQueryKey`)
 - TanStack Query is the state store, deliberately, with no Zustand mirror

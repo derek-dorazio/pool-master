@@ -27,6 +27,11 @@ Read the operation's comment in the generated SDK before using it. `Purpose:` mu
 `Don't use for:` must not be, and `Detail:` names the call for one row. A list row that lacks
 something the design shows is raised with the plan, not filled in by a second call per row.
 
+Then check the answer holds every status, reason, choice and time the page shows or acts on. The
+page works out none of them: `rules/react-ui-rules.md` §3 *The web never reworks an API answer*
+has the five-part test for what may stay in the web. Where a fact is missing, stop on that point
+and raise it, and carry on with what does not depend on it.
+
 ## Before you build any UI
 
 Take the ticket's **Pieces** table and check its four parts: the template, the piece for each
@@ -35,7 +40,9 @@ under *Built first* not merged, the ticket is not ready: stop and say so. Then f
 element's piece in `features/shared/ui` (or the feature folder that owns a product concept). `npm run
 gallery:inventory` prints every shared piece with its job, when to use it and when not
 (`-- <word>` searches, `-- tasks` shows real tasks worked out piece by piece); the comment on
-a component says what its props are and what it does for the page. The page gives each
+a component says what its props are and what it does for the page. For a page that exists,
+`npm run pages:inventory -- <word>` prints what it is made of today: its registry row, then the
+template, shared components, reads and writes it imports and the menus that name it. The page gives each
 piece its reads, writes, data and words, and writes no form, dialog, button row, message,
 state, table or layout of its own (`rules/react-ui-rules.md` §5 *A Page Is Made Of Shared
 Pieces; A Gap Is Raised, Never Built In Place*).
