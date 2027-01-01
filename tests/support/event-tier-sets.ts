@@ -6,9 +6,10 @@
  * no test event.
  */
 import type { PrismaClient } from '@prisma/client';
-import { TierSetKind } from '@poolmaster/shared/domain';
+import { TierSetKind, ValuationSource } from '@poolmaster/shared/domain';
 import { linkTestSlot } from './test-slots';
 import { adaptersOver, seedUnit } from './adapters-over';
+import { samePriceForEverySize, STANDARD_PRICING } from './budget-pricing';
 import { ADMIN_FIELD_FACTS } from './fed-facts';
 
 type Db = Parameters<typeof linkTestSlot>[0] & Pick<PrismaClient, 'sportEvent'>;
@@ -59,7 +60,7 @@ export async function defineTiersByHand(prisma: PrismaClient, slot: TierSetSlot,
   return new Map(rows.map((row) => [row.tierKey, row.id]));
 }
 
-/** One field row valued by hand: placed in a tier (by its key, at its place in the tier's order), priced, or both. */
+/** One field row valued by hand: placed in a tier (by its key, at its place in the tier's order), given a price, or both. */
 export interface ValuationByHand {
   sportEventParticipantId: string;
   tierKey?: string;
@@ -68,25 +69,25 @@ export interface ValuationByHand {
 }
 
 /**
- * Values field rows by hand as a root admin's field grid save does (`updateEventParticipants`: a
- * manual tier move and a manual price), through the production repository, all in one save.
+ * Values field rows through the production repositories: a tier as a root admin's field grid save
+ * places it (`updateEventParticipants`), and a price as the pricing step writes it, the same for
+ * every number of picks (#4428), under the slot's own cap or the Standard profile's.
  */
 export async function valueByHand(prisma: PrismaClient, slot: TierSetSlot, rows: readonly ValuationByHand[]): Promise<void> {
   const tiers = await prisma.sportEventSlotTier.findMany({ where: { sportEventSlotId: slot.id, setKind: TierSetKind.FIELD }, select: { id: true, tierKey: true } });
   const tierIdOf = new Map(tiers.map((tier) => [tier.tierKey, tier.id]));
-  await seedUnit(prisma, async () => adaptersOver(prisma).sportEventParticipants.updateMany({ enterableFacts: ADMIN_FIELD_FACTS, entries: rows.map((row) => {
-    const tierId = row.tierKey === undefined ? undefined : tierIdOf.get(row.tierKey);
-    if (row.tierKey !== undefined && tierId === undefined) throw new Error(`Slot ${slot.id} has no tier ${row.tierKey}.`);
-    return {
-      id: row.sportEventParticipantId,
-      updates: {},
-      valuation: {
-        slot,
-        ...(row.price === undefined ? {} : { price: row.price }),
-        ...(tierId === undefined ? {} : { tier: { sportEventSlotTierId: tierId, tierOrderIndex: row.tierOrderIndex ?? 1 } }),
-      },
-    };
-  }) }));
+  const placed = rows.flatMap(({ sportEventParticipantId: id, tierKey, tierOrderIndex }) => {
+    if (tierKey === undefined) return [];
+    const sportEventSlotTierId = tierIdOf.get(tierKey);
+    if (sportEventSlotTierId === undefined) throw new Error(`Slot ${slot.id} has no tier ${tierKey}.`);
+    return [{ id, updates: {}, valuation: { slot, tier: { sportEventSlotTierId, tierOrderIndex: tierOrderIndex ?? 1 } } }];
+  });
+  const prices = samePriceForEverySize(rows.flatMap(({ sportEventParticipantId, price }) => (price === undefined ? [] : [{ sportEventParticipantId, price }])));
+  const { salaryCap } = await prisma.sportEventSlot.findUniqueOrThrow({ where: { id: slot.id }, select: { salaryCap: true } });
+  await seedUnit(prisma, async () => {
+    if (placed.length > 0) await adaptersOver(prisma).sportEventParticipants.updateMany({ enterableFacts: ADMIN_FIELD_FACTS, entries: placed });
+    if (prices.length > 0) await adaptersOver(prisma).sportEventSlotParticipantValuations.replaceSlotPrices({ slot, salaryCap: salaryCap ?? STANDARD_PRICING.budget, source: ValuationSource.AUTO_ODDS, prices });
+  });
 }
 
 /** Tiers an event's whole field by hand, dealt round `tierCount` tiers in turn, so a contest picking by tier can open on it: it opens once every tier holds a player. */

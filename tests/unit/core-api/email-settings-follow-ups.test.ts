@@ -5,7 +5,7 @@ import { AppEnvironment } from '../../../packages/core-api/src/core/config';
 
 describe('EMAIL_SETTINGS follow-ups', () => {
   const followUps = expectDefined(EMAIL_SETTINGS.followUps);
-  const withHours = (entryReminderHours: number[]) => ({ ...EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: AppEnvironment.TEST }), entryReminderHours });
+  const withHours = (entryReminderHours: number[]) => ({ ...EMAIL_SETTINGS.defaults(AppEnvironment.TEST), entryReminderHours });
 
   it('says the entry reminder hours changed, so every open contest\'s reminders are worked out again', () => {
     expect(followUps.events).toEqual([{ type: DomainEventType.ENTRY_REMINDER_HOURS_CHANGED }]);

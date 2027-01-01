@@ -9,18 +9,12 @@
  * what its members see. It runs after the route's membership gate, which settles who may ask.
  */
 
-import type { FastifyReply, FastifyRequest, preHandlerAsyncHookHandler } from 'fastify';
+import type { FastifyRequest, preHandlerAsyncHookHandler } from 'fastify';
 import type { LeagueChampionshipYearRepository } from '@poolmaster/shared/db';
-import { PlanFeature } from '@poolmaster/shared/domain';
-import { sendError } from '../../core/error-handler';
+import { CodedError, PlanFeature } from '@poolmaster/shared/domain';
 import { leagueFromPath } from '../leagues/permissions';
 import type { PlanEntitlementsService } from './plan-entitlements-service';
-import { PlanFeatureNotIncludedError } from './plan-feature-error';
-
-/** Sends 403 PLAN_FEATURE_NOT_INCLUDED with the missing feature in `details`, never naming a plan. */
-function sendPlanFeatureNotIncluded(reply: FastifyReply, error: PlanFeatureNotIncludedError) {
-  return sendError(reply, error.code, error.details);
-}
+import { planFeatureNotIncludedError } from './plan-feature-error';
 
 /**
  * The championship year a request reads, when it reads one: a closed year (#2021), one the
@@ -74,13 +68,12 @@ export function requirePlanFeatures(
         action: 'planFeature.gate.switchedOff',
         data: { leagueId, feature: missing, userId: request.authUser?.userId ?? null },
       }, 'Refused a feature the league\'s commissioners switched off');
-      await sendError(reply, 'LEAGUE_FEATURE_SWITCHED_OFF', { feature: missing });
-      return;
+      throw new CodedError('LEAGUE_FEATURE_SWITCHED_OFF', 'This league\'s commissioners turned this off.', { feature: missing });
     }
     logger.info({
       action: 'planFeature.gate.denied',
       data: { leagueId, feature: missing, userId: request.authUser?.userId ?? null },
     }, 'Refused a feature the league\'s plan does not include');
-    await sendPlanFeatureNotIncluded(reply, new PlanFeatureNotIncludedError(missing));
+    throw planFeatureNotIncludedError(missing);
   };
 }

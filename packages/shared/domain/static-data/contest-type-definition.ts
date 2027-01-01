@@ -22,7 +22,7 @@ import { BUDGET_RULES_LIMITS, RANDOM_DRAW_RULES_LIMITS, SQUARES_RULES_LIMITS, SU
 import type { ContestTypeDefinition, ContestTypeRulesLimits } from '../contest-type-definition';
 
 /** The limits of a type whose rules have none of their own. Each number is stated once, beside the rules schema that checks it (`contest-rules.ts`). */
-const NO_RULES_LIMITS = { rosterSizeMax: null, picksPerEntryMax: null, maxSquaresPerEntryMax: null, livesMax: null } as const satisfies ContestTypeRulesLimits;
+const NO_RULES_LIMITS = { rosterSizeMin: null, rosterSizeMax: null, picksPerEntryMax: null, maxSquaresPerEntryMax: null, livesMax: null } as const satisfies ContestTypeRulesLimits;
 
 export const CONTEST_TYPE_DEFINITIONS = {
   [ContestType.TIERED]: {

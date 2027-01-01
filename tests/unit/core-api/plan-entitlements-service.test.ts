@@ -9,7 +9,7 @@ import { PLAN_DEFINITION_PORTS } from '../../support/plan-entitlements';
 // The plan entitlements service (#944): a league's plan and PLAN_CONFIG become its caps and features.
 
 function buildService(options: { config?: PlanConfig; plan?: LeaguePlan } = {}) {
-  let config = options.config ?? PLAN_SETTINGS.defaults({});
+  let config = options.config ?? PLAN_SETTINGS.defaults('test');
   const league = buildLeague({ plan: options.plan ?? LeaguePlan.PLATINUM });
   const service = createPlanEntitlements({ leagues: { findById: async (id) => (id === league.id ? league : null) }, ...PLAN_DEFINITION_PORTS }, () => config);
   return { service, league, setConfig: (next: PlanConfig) => { config = next; } };
@@ -63,7 +63,7 @@ describe('PlanEntitlementsService', () => {
 
   it('reads PLAN_CONFIG on every call, so a root admin\'s save applies without a restart', () => {
     const { service, setConfig } = buildService();
-    const defaults = PLAN_SETTINGS.defaults({});
+    const defaults = PLAN_SETTINGS.defaults('test');
 
     setConfig({
       caps: { ...defaults.caps, ENTRIES_PER_CONTEST: { FREE: 30, PRO: 50, PREMIUM: 100, PLATINUM: 500 } },
@@ -77,7 +77,7 @@ describe('PlanEntitlementsService', () => {
 
   it('names the lowest plan a feature starts at, read from PLAN_CONFIG on every call (#1870)', () => {
     const { service, setConfig } = buildService();
-    const defaults = PLAN_SETTINGS.defaults({});
+    const defaults = PLAN_SETTINGS.defaults('test');
 
     expect(service.featureStartsAt(PlanFeature.EMAIL_CONTEST_STANDINGS)).toBe(LeaguePlan.PRO);
     setConfig({ ...defaults, features: { ...defaults.features, EMAIL_CONTEST_STANDINGS: LeaguePlan.PREMIUM } });
@@ -107,7 +107,7 @@ describe('PlanEntitlementsService', () => {
   });
 
   it('names the lowest plan with either favorite-sport email, and none once the plan has one of them', () => {
-    const defaults = PLAN_SETTINGS.defaults({});
+    const defaults = PLAN_SETTINGS.defaults('test');
     const { service } = buildService({ config: { ...defaults, features: { ...defaults.features, EMAIL_EVENT_COMING_UP: LeaguePlan.PLATINUM, EMAIL_EVENT_READY_FOR_CONTESTS: LeaguePlan.PREMIUM } } });
 
     expect(LEAGUE_PLANS.map((plan) => service.forPlan(plan).favoriteSportEmailsUnlockedBy)).toEqual([LeaguePlan.PREMIUM, LeaguePlan.PREMIUM, null, null]);
@@ -128,7 +128,7 @@ describe('PlanEntitlementsService', () => {
   });
 
   it('can rely on every feature having a starting plan: a PLAN_CONFIG missing one is refused before it is stored', () => {
-    const defaults = PLAN_SETTINGS.defaults({});
+    const defaults = PLAN_SETTINGS.defaults('test');
     const trimmed = Object.fromEntries(Object.entries(defaults.features).filter(([feature]) => feature !== PlanFeature.EMAIL_CONTEST_STANDINGS));
 
     expect(PlanConfigSchema.safeParse({ ...defaults, features: trimmed }).success).toBe(false);
@@ -167,7 +167,7 @@ describe('contestEntriesCap (#980)', () => {
   });
 
   it('stays unlimited on a plan the root admin set to no cap, whatever the expansion', () => {
-    const defaults = PLAN_SETTINGS.defaults({});
+    const defaults = PLAN_SETTINGS.defaults('test');
     const { service: unlimited } = buildService({
       config: { ...defaults, caps: { ...defaults.caps, ENTRIES_PER_CONTEST: { ...defaults.caps.ENTRIES_PER_CONTEST, PLATINUM: null } } },
     });

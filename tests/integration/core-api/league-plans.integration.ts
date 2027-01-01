@@ -416,18 +416,18 @@ describe('League plans', () => {
     expect(await getPrisma().leaguePlanRenewalChange.count({ where: { leagueId: league.id } })).toBe(0);
   });
 
-  it('refuses an extension of zero or more than 24 months with 400', async () => {
+  it('takes an extension of 24 months and refuses zero or 25 with 400', async () => {
     const { league } = await createLeague();
     const rootAdmin = await createTestUser({ displayName: 'Gift Root Admin', isRootAdmin: true });
 
-    for (const months of [0, 25]) {
+    for (const [months, status] of [[0, 400], [25, 400], [24, 200]] as const) {
       const res = await getApp().inject({
         method: 'POST',
         url: `${API_ROUTES.leagues.detail(league.id)}/plan-renewal/extend`,
         headers: rootAdmin.headers,
         payload: { months },
       });
-      expect(res.statusCode).toBe(400);
+      expect(res.statusCode).toBe(status);
     }
   });
 

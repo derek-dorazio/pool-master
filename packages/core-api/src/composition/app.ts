@@ -21,7 +21,7 @@ import { requestJobStart } from '../plugins/request-job-start';
 import { requestQueryUsage } from '../plugins/request-query-usage';
 import { answerErrorsWith } from '../core/error-handler';
 import { apiErrorDefinitions } from './definitions';
-import { allowsTestData, readAppEnv, type SystemConfig } from '../core/config';
+import { allowsTestData, type SystemConfig } from '../core/config';
 import { lockedSweeps } from '../core/locked-sweep';
 import { cdnInvalidatorTuning } from './cdn-tuning';
 import { emailOutboxTuning } from './email-outbox-tuning';
@@ -117,6 +117,7 @@ import { clientLogsModule } from '../modules/client-logs/routes';
 import { ClientLogService } from '../modules/client-logs/service';
 import { versionModule } from '../modules/version/routes';
 import { VersionService } from '../modules/version/service';
+import { createSessionCookies } from '../core/session-cookies';
 import { readVersionInfo } from '../core/version-info';
 
 // Draft module
@@ -212,7 +213,6 @@ import { scoringFamilyForEvent } from '../modules/scoring-families';
 import {
   EMAIL_SETTINGS,
   createEmailOutbox,
-  readApplicationBaseUrl,
   } from '../modules/email';
 import { emailEventsModule } from '../modules/email/email-events-routes';
 import { emailUnsubscribeModule } from '../modules/email/email-unsubscribe-routes';
@@ -273,9 +273,7 @@ export interface AppEdges {
   /** The app's client, for the services whose own queries #3004's B4 still has to move behind ports. */
   readonly prisma: AppDatabase;
   readonly now: Clock;
-  /** The settings not yet in the system config; a new one goes in `config`. */
-  readonly env: NodeJS.ProcessEnv;
-  /** Every system tuning value and credential, read once at start; each module is handed its part here (#4468). */
+  /** Every system tuning value, credential and deployment setting, read once at start; each module is handed its part here (#4468). */
   readonly config: SystemConfig;
   /**
    * The app's one job start scope (#1861, #3152): what a queued job records as having started it.
@@ -298,7 +296,8 @@ export interface AppEdges {
 
 export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges) {
   const { prisma, now, leagueMembershipCache } = edges;
-  const { tuning, credentials } = edges.config;
+  const { tuning, credentials, deployment } = edges.config;
+  const { appBaseUrl, environment } = deployment;
   // What a module factory that reads ports by name is handed (#3975).
   const ports = modulePorts(owners);
   // How many teams a league's weekly poll ranks: one reader, joined from two owners' answers (#3975).
@@ -314,13 +313,13 @@ export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges
   const providerWebhooks = new ProviderWebhookSwitch(ports.providerSettings, { [ProviderCode.BALLDONTLIE]: credentials.balldontlieWebhookSecret });
   const providers = providerLookupOf(ports.providerSettings, registry);
   // Whether this environment allows made-up test data (#3282): read once, as the environment is.
-  const testDataAllowed = allowsTestData(readAppEnv(edges.env));
+  const testDataAllowed = allowsTestData(environment);
   // One reader of each provider's season schedule, rosters and box scores (B4c moves its Prisma reads to an adapter).
   const seasonSchedule = new ProviderSeasonScheduleReader({ syncs: ports.sportLeagueSyncs, definitionMappings: owners.ingestion.providerDefinitionMappings, seasons: owners.sportCatalog.sportLeagueSeasons }, registry);
   const appSettings = new AppSettingsService({
     repository: ports.platformRuntimeConfig,
     groups: SETTINGS_GROUPS,
-    env: edges.env,
+    environment,
     logger: app.log,
     refreshIntervalMs: tuning.checkEvery.fastMs,
   });
@@ -332,14 +331,13 @@ export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges
     unitOfWork: routeUnitOfWork,
     readConfig: () => appSettings.get(EMAIL_SETTINGS),
     planEntitlements,
-    env: edges.env,
+    deployment,
     logger: app.log,
     wakesSender: edges.role.runsBackgroundWork,
     tuning: emailOutboxTuning(tuning),
     jwtSecret: credentials.jwtSecret,
     smtpLogin: credentials.smtpLogin,
   });
-  const appBaseUrl = readApplicationBaseUrl(edges.env);
   // Work a request hands off rather than waits for (#1439): queued here, run by the runner below.
   // Each job records what started it: the request, sweep or job's handler under way (#1861).
   // A sync job is keyed to its Provider row from the settings the task holds (#2040).
@@ -791,7 +789,7 @@ export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges
   app.register(requestLimitPlugin, { requestLimits: tuning.requestLimits });
   app.register(healthPlugin);
   // Reads this build's version-info.json: a build without one refuses to start.
-  const versionService = new VersionService(readVersionInfo(), readAppEnv(), process.version);
+  const versionService = new VersionService(readVersionInfo(), environment, process.version);
   app.register(versionModule, { prefix: '/version', operationId: 'getRootVersion', versionService });
   app.register(etagPlugin, { now: now, publicLifetimes: tuning.cache.public });
   answerErrorsWith(app, apiErrorDefinitions);
@@ -801,8 +799,10 @@ export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges
   // =========================================================================
   // One sign-in and sign-up limit for every route that signs in or creates an account (#2404).
   const { signInRateLimit } = edges;
-  app.register(authModule, { prefix: '/api/v1/auth', authService, passwordResetService, emailChangeUndoService, signInRateLimit });
-  app.register(usersModule, { prefix: '/api/v1/users', userService, authService, paymentHistoryService, emailPreferences });
+  // One set of session cookies, for every route that starts, renews or ends a session.
+  const sessionCookies = createSessionCookies(environment);
+  app.register(authModule, { prefix: '/api/v1/auth', authService, passwordResetService, emailChangeUndoService, signInRateLimit, sessionCookies });
+  app.register(usersModule, { prefix: '/api/v1/users', userService, authService, paymentHistoryService, emailPreferences, sessionCookies });
   app.register(versionModule, { prefix: '/api/v1/version', operationId: 'getVersion', versionService });
 
   const ingestionCallbacks: IngestionCallbacks = {
@@ -1184,7 +1184,7 @@ export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges
     squadOwnerInvitations: ports.squadOwnerInvitations,
   });
   app.register(invitationsModule, { prefix: '/api/v1/invitations', invitationService, users: ports.users });
-  app.register(teamInvitationsModule, { prefix: '/api/v1/team-invitations', squadOwnerInvitationService, authService, signInRateLimit });
+  app.register(teamInvitationsModule, { prefix: '/api/v1/team-invitations', squadOwnerInvitationService, authService, signInRateLimit, sessionCookies });
   // The public reads each API task keeps for a TTL (#1181): built here and handed in, as a route file builds nothing (#3244).
   const publicReadTtlMs = tuning.cache.liveMs;
   // Every write here is refused in an inactive league (#2692): the service checks the contest it loads (`assertLeagueWritable`), at no extra query.

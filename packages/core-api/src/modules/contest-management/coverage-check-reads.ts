@@ -8,7 +8,7 @@
  */
 import type { SportEventRoundMatchStructure } from '@poolmaster/shared/domain';
 import { BatchedRead, batchedByIds } from '../../core/batched-read';
-import type { ContestSetAsk } from '../events/event-set-slot-reader';
+import type { ContestPriceAsk, ContestSetAsk } from '../events/event-set-slot-reader';
 import type { SeasonPoolRequest, SportEventTierService } from '../events/sport-event-tier-service';
 import type { LeaguePollSizes } from '../sport-catalog/league-poll-sizes';
 import type { ContestCreateSportEventReader } from './service';
@@ -35,9 +35,9 @@ function batchedMap<Value>(read: (ids: readonly string[]) => Promise<ReadonlyMap
  * A read of the set each ask picks from: one read of every ask, though each start covers other
  * slots and so may pick from another set (#4416), each asker given its own answers in its order.
  */
-function batchedSets<Answer>(read: (asks: readonly ContestSetAsk[]) => Promise<readonly Answer[]>) {
-  const batch = new BatchedRead<ContestSetAsk, Answer>(read);
-  return (asks: readonly ContestSetAsk[]): Promise<Answer[]> => Promise.all(asks.map((ask) => batch.load(ask)));
+function batchedSets<Answer, Ask extends ContestSetAsk = ContestSetAsk>(read: (asks: readonly Ask[]) => Promise<readonly Answer[]>) {
+  const batch = new BatchedRead<Ask, Answer>(read);
+  return (asks: readonly Ask[]): Promise<Answer[]> => Promise.all(asks.map((ask) => batch.load(ask)));
 }
 
 /**
@@ -87,7 +87,7 @@ export function batchedCoverageReads(direct: CoverageCheckReads): CoverageCheckR
       countEventGames: (ids) => gameCounts(ids),
       findKnockoutProblems: (ids) => knockoutProblems(ids),
       findBracketProblems: (ids) => bracketProblems(ids),
-      findActiveFieldPrices: batchedSets((asks) => direct.events.findActiveFieldPrices(asks)),
+      findActiveFieldPrices: batchedSets((asks: readonly ContestPriceAsk[]) => direct.events.findActiveFieldPrices(asks)),
       findEventShapes: (ids) => shapes(ids),
     },
     tiers: {

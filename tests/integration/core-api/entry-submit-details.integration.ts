@@ -55,7 +55,7 @@ const RULES: Record<PredictionType | RosterType, ContestRules> = {
   [ContestType.PICK_EM]: { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, rankedTopN: null },
   [ContestType.SURVIVOR]: storedContestRules({ contestType: ContestType.SURVIVOR }),
   [ContestType.TIERED]: { contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 2 },
-  [ContestType.BUDGET_PICK]: { contestType: ContestType.BUDGET_PICK, rosterSize: 2, countedScores: 2 },
+  [ContestType.BUDGET_PICK]: { contestType: ContestType.BUDGET_PICK, rosterSize: 3, countedScores: 2 },
 };
 
 const SCORING: Record<PredictionType | RosterType, ContestScoring> = {
@@ -104,10 +104,10 @@ async function predictionPicks(contestType: PredictionType) {
   return { event: week.event, picks: [...home, ...champion] };
 }
 
-/** An upcoming golf event whose two golfers are a full lineup, tiered or priced as the contest type picks. */
+/** An upcoming golf event whose golfers are a full lineup: two, one in each tier, or three priced, as the contest type picks. */
 async function rosterField(contestType: RosterType) {
   const prisma = getPrisma();
-  const { event, field } = await seedEventWithField(2);
+  const { event, field } = await seedEventWithField(contestType === ContestType.TIERED ? 2 : 3);
   if (contestType === ContestType.TIERED) {
     await seedTiers(event.id, field, 2);
   } else {

@@ -36,7 +36,7 @@ async function buildService() {
   const settings = new AppSettingsService({ refreshIntervalMs: TEST_TUNING.checkEvery.fastMs,
     repository: runtimeConfigs,
     groups: SETTINGS_GROUPS,
-    env: { POOLMASTER_ENVIRONMENT: 'prod' },
+    environment: 'prod',
     logger: fakeLogger(),
   });
   await settings.load();
@@ -75,7 +75,7 @@ describe('PlatformSettingsService', () => {
   it('answers a group another server task saved a moment ago with that save\'s version, read from the database, so a save made from it is not refused as a conflict', async () => {
     const { runtimeConfigs, service } = await buildService();
     // Another task, on the same database, saves first; this task's cache has not refreshed yet.
-    const other = new AppSettingsService({ refreshIntervalMs: TEST_TUNING.checkEvery.fastMs, repository: runtimeConfigs, groups: SETTINGS_GROUPS, env: { POOLMASTER_ENVIRONMENT: 'prod' }, logger: fakeLogger() });
+    const other = new AppSettingsService({ refreshIntervalMs: TEST_TUNING.checkEvery.fastMs, repository: runtimeConfigs, groups: SETTINGS_GROUPS, environment: 'prod', logger: fakeLogger() });
     await other.load();
     const otherService = calledVia(new PlatformSettingsService({ settings: other, runtimeConfigs, users: fakeUserRepo(), logger: fakeLogger(), domainEvents: testDomainEvents() }), viaAdmin());
     const first = await otherService.get('EMAIL_CONFIG');
@@ -118,7 +118,7 @@ describe('PlatformSettingsService', () => {
 
     await expect(service.save('INGESTION_SCHEDULE_CONFIG', {
       key: 'INGESTION_SCHEDULE_CONFIG',
-      value: { ...INGESTION_SCHEDULE_SETTINGS.defaults({}), EVENTS: { enabled: true, intervals: { IN_SEASON: { intervalMinutes: 360 }, OFFSEASON: {} } } },
+      value: { ...INGESTION_SCHEDULE_SETTINGS.defaults('test'), EVENTS: { enabled: true, intervals: { IN_SEASON: { intervalMinutes: 360 }, OFFSEASON: {} } } },
       expectedUpdatedAt: null,
     }, ADMIN.id)).rejects.toMatchObject({ code: 'SETTINGS_INVALID' });
     expect(runtimeConfigs.rows.size).toBe(0);
@@ -200,7 +200,7 @@ describe('PlatformSettingsService', () => {
 
   it('reads a schedule change saved before the roster sync existed with the roster sync\'s default, leaving the stored change as it was saved', async () => {
     const { runtimeConfigs, service } = await buildService();
-    const { ROSTER, ...beforeRosters } = INGESTION_SCHEDULE_SETTINGS.defaults({});
+    const { ROSTER, ...beforeRosters } = INGESTION_SCHEDULE_SETTINGS.defaults('test');
     runtimeConfigs.history.push({
       id: '5d2a8c1e-3b4f-4a6d-9e7c-1f2a3b4c5d6e',
       configKey: 'INGESTION_SCHEDULE_CONFIG',

@@ -57,7 +57,7 @@ describe('field row mappers', () => {
   };
 
   it('gives a bare field row null ranking, odds, seed, valuation, standing and race, and no rounds', () => {
-    const dto = mapSportEventParticipantToDto({ entry, participant: scottie, valuation: null, handValues: { tierOverrideId: null, priceOverrideId: null }, standing: null, fieldResults: [], affiliatedWithSportLeague: true, holdsSeat: null });
+    const dto = mapSportEventParticipantToDto({ entry, participant: scottie, valuation: null, handValues: { tierOverrideId: null }, standing: null, fieldResults: [], affiliatedWithSportLeague: true, holdsSeat: null });
 
     expect(dto).toMatchObject({
       id: 'sep-1',
@@ -75,17 +75,17 @@ describe('field row mappers', () => {
   });
 
   it('says a field row is in the field while it is ACTIVE and out once withdrawn, eliminated or disqualified, with the answer the pick room gives (#3708)', () => {
-    const inField = (status: SportEventParticipant['status']) => mapSportEventParticipantToDto({ entry: { ...entry, status }, participant: scottie, valuation: null, handValues: { tierOverrideId: null, priceOverrideId: null }, standing: null, fieldResults: [], affiliatedWithSportLeague: true, holdsSeat: null }).inField;
+    const inField = (status: SportEventParticipant['status']) => mapSportEventParticipantToDto({ entry: { ...entry, status }, participant: scottie, valuation: null, handValues: { tierOverrideId: null }, standing: null, fieldResults: [], affiliatedWithSportLeague: true, holdsSeat: null }).inField;
 
     expect((['ACTIVE', 'WITHDRAWN', 'ELIMINATED', 'DISQUALIFIED'] as const).map(inField)).toEqual([true, false, false, false]);
   });
 
-  it('nests a scored row\'s valuation with the overrides holding its tier and price by hand, its standing with golf detail and its current round read off its rounds, each round from its FIELD Game side', () => {
+  it('nests a scored row\'s valuation with the override holding its tier by hand and where its prices came from, its standing with golf detail and its current round read off its rounds, each round from its FIELD Game side', () => {
     const view: FieldRowWithHandValues = {
       entry: { ...entry, status: 'WITHDRAWN', ranking: 1, oddsToWin: 450, seedNumber: 3 },
       participant: scottie,
-      valuation: { id: 'v-1', sportEventSlotId: 'slot-1', sportEventParticipantId: 'sep-1', sportEventSlotTierId: 'tier-a', tierOrderIndex: 0, tierAssignedSource: 'AUTO_ODDS', price: 12000, priceAssignedSource: 'AUTO_ODDS', createdAt: created, updatedAt: updated },
-      handValues: { tierOverrideId: 'override-1', priceOverrideId: null },
+      valuation: { id: 'v-1', sportEventSlotId: 'slot-1', sportEventParticipantId: 'sep-1', sportEventSlotTierId: 'tier-a', tierOrderIndex: 0, tierAssignedSource: 'AUTO_ODDS', priceAssignedSource: 'AUTO_ODDS', createdAt: created, updatedAt: updated },
+      handValues: { tierOverrideId: 'override-1' },
       standing: { id: 's-1', sportEventParticipantId: 'sep-1', position: 1, displayPosition: 'T1', status: 'ACTIVE', asOf: new Date('2026-04-12T20:00:00.000Z'), total: 276, scoreToPar: -12, createdAt: created, updatedAt: updated },
       // Each golf round is the row's side result in that round's FIELD Game (#2008).
       fieldResults: [
@@ -102,7 +102,7 @@ describe('field row mappers', () => {
     const dto = mapSportEventParticipantToDto(view);
 
     expect(dto).toMatchObject({ status: 'WITHDRAWN', ranking: 1, oddsToWin: 450, seedNumber: 3 });
-    expect(dto.valuation).toEqual({ id: 'v-1', sportEventTierId: 'tier-a', tierOrderIndex: 0, tierAssignedSource: 'AUTO_ODDS', tierOverrideId: 'override-1', price: 12000, priceAssignedSource: 'AUTO_ODDS', priceOverrideId: null });
+    expect(dto.valuation).toEqual({ id: 'v-1', sportEventTierId: 'tier-a', tierOrderIndex: 0, tierAssignedSource: 'AUTO_ODDS', tierOverrideId: 'override-1', priceAssignedSource: 'AUTO_ODDS' });
     expect(dto.standing).toEqual({
       id: 's-1',
       position: 1,
@@ -128,7 +128,7 @@ describe('field row mappers', () => {
       entry,
       participant: scottie,
       valuation: null,
-      handValues: { tierOverrideId: null, priceOverrideId: null },
+      handValues: { tierOverrideId: null },
       standing: null,
       fieldResults: [{
         sportEventRoundId: 'er-1',
@@ -150,7 +150,7 @@ describe('field row mappers', () => {
       entry,
       participant: scottie,
       valuation: null,
-      handValues: { tierOverrideId: null, priceOverrideId: null },
+      handValues: { tierOverrideId: null },
       standing: { id: 's-1', sportEventParticipantId: 'sep-1', position: null, displayPosition: null, status: 'ACTIVE', asOf: null, total: null, scoreToPar: null, createdAt: created, updatedAt: updated },
       fieldResults: [],
       affiliatedWithSportLeague: true, holdsSeat: null,

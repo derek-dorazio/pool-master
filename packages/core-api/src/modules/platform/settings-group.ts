@@ -7,11 +7,9 @@
  */
 
 import type { z } from 'zod';
+import type { AppEnvironment } from '../../core/config';
 import type { PublicReadPath } from '../../core/public-cache';
 import type { WriterDomainEvent } from '../domain-events/domain-event';
-
-/** The process environment a group's code defaults may depend on (e.g. which environment this is). */
-export type SettingsEnvironment = Readonly<NodeJS.ProcessEnv>;
 
 export interface SettingsGroup<T> {
   /** The `config_key` the payload is stored under. Never renamed once deployed. */
@@ -20,8 +18,8 @@ export interface SettingsGroup<T> {
   readonly description: string;
   /** Validates a whole payload. Unknown keys are dropped, so a field can be retired freely. */
   readonly schema: z.ZodType<T>;
-  /** The value in use while nothing is stored. Must pass `schema`. */
-  readonly defaults: (env: SettingsEnvironment) => T;
+  /** The value in use while nothing is stored, which may differ by environment. Must pass `schema`. */
+  readonly defaults: (environment: AppEnvironment) => T;
   /**
    * Runs on every core-api task when the value it uses changes after boot: on the task that
    * saved it at once, on the others at their next refresh. Not called for the first load.

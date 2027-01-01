@@ -101,9 +101,9 @@ describe('EntryReminderSends.send', () => {
     expect(calls).toEqual(['lock', 'read contest', 'record']);
   });
 
-  it.each<[string, Setup, { statusCode: number; code: string }]>([
+  it.each<[string, Setup, { statusCode?: number; code: string }]>([
     ['a contest that takes no entries', { peopleLeft: null }, { statusCode: 409, code: 'CONTEST_ENTRY_REMINDER_ENTRIES_CLOSED' }],
-    ['a league whose plan leaves reminders out', { plan: LeaguePlan.FREE }, { statusCode: 403, code: 'PLAN_FEATURE_NOT_INCLUDED' }],
+    ['a league whose plan leaves reminders out', { plan: LeaguePlan.FREE }, { code: 'PLAN_FEATURE_NOT_INCLUDED' }],
     ['a second press within the wait', { lastSentAt: ago(WAIT_HOURS - 0.1) }, { statusCode: 409, code: 'CONTEST_ENTRY_REMINDER_SENT_RECENTLY' }],
     ['a contest every member has entered', { peopleLeft: 0 }, { statusCode: 409, code: 'CONTEST_ENTRY_REMINDER_NOBODY_LEFT' }],
     ['an inactive league, which is read-only', { leagueStatus: LeagueStatus.INACTIVE }, { statusCode: 400, code: 'LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE' }],

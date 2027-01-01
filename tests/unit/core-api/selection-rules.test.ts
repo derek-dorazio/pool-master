@@ -163,8 +163,8 @@ describe('#324 draft rules — buildSelectionTiers and buildValuationLookup', ()
       buildSportEventTierGroup({
         tierNumber: 1,
         participants: [
-          { sportEventParticipantId: 'sep-1', participantId: 'participant-1', tierOrderIndex: 1, price: 10 },
-          { sportEventParticipantId: 'sep-2', participantId: 'participant-2', tierOrderIndex: 2, price: null },
+          { sportEventParticipantId: 'sep-1', participantId: 'participant-1', tierOrderIndex: 1 },
+          { sportEventParticipantId: 'sep-2', participantId: 'participant-2', tierOrderIndex: 2 },
         ],
       }),
     ];

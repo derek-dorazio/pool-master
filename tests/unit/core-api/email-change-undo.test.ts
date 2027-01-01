@@ -3,6 +3,7 @@
  * where its link goes, and the per-address limit on using the link. What the link does is tested
  * against Postgres in `tests/integration/core-api/email-change-undo.integration.ts`.
  */
+import { createSessionCookies } from '../../../packages/core-api/src/core/session-cookies';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { EmailMessageStatus, EmailSkipReason, EmailSubjectKind, type EmailSubject, type EmailTemplateKey } from '@poolmaster/shared/domain';
 import { EmailChangedBy, renderSystemEmailTemplate, type EmailChangedEmailData, type EmailSendInput } from '../../../packages/core-api/src/modules/email';
@@ -96,7 +97,7 @@ describe('undo link rate limit', () => {
 
   it('answers 429 and tries no link once an address has tried too many in a minute', async () => {
     const { service, undo } = undoService();
-    const handlers = createAuthHandlers(stubInstance(AuthService, {}), stubInstance(PasswordResetService, {}), service, new SignInRateLimit({ now: () => new Date(), ...TEST_SIGN_IN_LIMITS }));
+    const handlers = createAuthHandlers(stubInstance(AuthService, {}), stubInstance(PasswordResetService, {}), service, new SignInRateLimit({ now: () => new Date(), ...TEST_SIGN_IN_LIMITS }), createSessionCookies('test'));
 
     await handlers.undoEmailChange(request(), reply());
     await handlers.undoEmailChange(request(), reply());

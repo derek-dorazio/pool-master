@@ -5732,6 +5732,60 @@
     },
     {
       "file": "scripts/retired-names.json",
+      "key": "topSharePercent",
+      "now": 0,
+      "reason": "retired by #4428"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "floorSharePercent",
+      "now": 0,
+      "reason": "retired by #4428"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "steepness",
+      "now": 0,
+      "reason": "retired by #4428"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "BUDGET_STEEPNESS_MAX",
+      "now": 0,
+      "reason": "retired by #4428"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "BudgetPricingValues",
+      "now": 0,
+      "reason": "retired by #4428"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "priceOnBudgetCurve",
+      "now": 0,
+      "reason": "retired by #4428"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "priceFieldOnBudgetCurve",
+      "now": 0,
+      "reason": "retired by #4428"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "SLOT_VALUATION_PRICE",
+      "now": 0,
+      "reason": "retired by #4428"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "pricesHeldByHand",
+      "now": 0,
+      "reason": "retired by #4428"
+    },
+    {
+      "file": "scripts/retired-names.json",
       "key": "ScoringNotOfContestTypeError",
       "now": 0,
       "reason": "retired by #4453"
@@ -6053,6 +6107,18 @@
       "key": "SelectionError",
       "now": 0,
       "reason": "retired by #4453"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "ContestExpansionError",
+      "now": 0,
+      "reason": "retired by #4449"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "PlanFeatureNotIncludedError",
+      "now": 0,
+      "reason": "retired by #4449"
     }
   ]
 }

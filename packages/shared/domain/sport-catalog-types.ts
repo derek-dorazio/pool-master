@@ -314,8 +314,9 @@ export interface SportEventSlotTier extends DomainEntity {
 }
 
 /**
- * A field row's tier placement and price in one event slot's set (#2044). Tier and price are set
- * independently — either may be null — and each records how it was set.
+ * A field row's tier placement in one event slot's set (#2044), and what its prices there were
+ * ordered by: either may be null. The prices themselves are read by a contest's number of picks
+ * (`SportEventSlotParticipantValuationRepository.findSlotPrices`, #4428).
  */
 export interface SportEventSlotParticipantValuation extends DomainEntity {
   sportEventSlotId: string;
@@ -323,7 +324,6 @@ export interface SportEventSlotParticipantValuation extends DomainEntity {
   sportEventSlotTierId: string | null;
   tierOrderIndex: number | null;
   tierAssignedSource: ValuationSource | null;
-  price: number | null;
   priceAssignedSource: ValuationSource | null;
 }
 

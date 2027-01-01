@@ -15,10 +15,8 @@ function toPricingProfileDefinitionDto(definition: PricingProfileDefinition): Pr
     description: definition.description,
     budget: definition.budget,
     sources: [...definition.sources],
-    unit: definition.unit,
-    topSharePercent: definition.topSharePercent,
-    floorSharePercent: definition.floorSharePercent,
-    steepness: definition.steepness,
+    bandWidthGrowth: definition.bandWidthGrowth,
+    bandPriceStep: definition.bandPriceStep,
   };
 }
 

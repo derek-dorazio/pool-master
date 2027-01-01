@@ -37,12 +37,12 @@ Two variables, each with one owner and one set of legal values (#184):
 
 | Variable | Owner | Values | Read by |
 |---|---|---|---|
-| `POOLMASTER_ENVIRONMENT` | us | `development`, `test`, `ci`, `qa`, `staging`, `prod` | our code, only through `readAppEnv()` in `core/config.ts`, which returns the `AppEnvironment` enum |
+| `POOLMASTER_ENVIRONMENT` | us | `development`, `test`, `ci`, `qa`, `staging`, `prod` | the system config (`core/config.ts`), which hands our code `deployment.environment`, an `AppEnvironment` |
 | `NODE_ENV` | Node and third-party libraries | `development`, `test`, `production` | libraries only |
 
 - Every environment-gated behaviour (secure cookies, email defaults,
-  the `env` field on log lines, `/version`) reads `readAppEnv()`. It throws when the
-  variable is unset or names an unknown environment; there is no fallback.
+  the `env` field on log lines, `/version`) is handed `deployment.environment`. The start is
+  refused when the variable is unset or names an unknown environment; there is no fallback.
 - `NODE_ENV` is not ours to repurpose. Terraform sets it to the literal `production` in
   every deployment and sets `POOLMASTER_ENVIRONMENT` to `var.environment`. Backend source
   never reads it; `poolmaster/no-node-env-reads` enforces that with no allowlist.

@@ -21,7 +21,7 @@ export interface EmailEventsModuleOptions {
   deliveryEvents: EmailDeliveryEvents;
   verifier: SnsMessageVerifier;
   /** The SNS topic SES publishes this environment's events to; unset where SES events are off. */
-  topicArn: string | undefined;
+  topicArn: string | null;
   /** Visits the SubscribeURL of a verified subscription confirmation. */
   confirmSubscription: (subscribeUrl: string) => Promise<void>;
 }

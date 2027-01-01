@@ -27,11 +27,11 @@ describe('the pricing profile definitions, read through their reader', () => {
     ]);
   });
 
-  it('gives every profile values its curve can price with: the floor share under the top share, and a cheapest price of at least one rounding step', () => {
-    for (const { budget, unit, topSharePercent, floorSharePercent, steepness } of pricingProfileDefinitions.allDefinitions()) {
-      expect(floorSharePercent).toBeLessThan(topSharePercent);
-      expect((budget * floorSharePercent) / 100).toBeGreaterThanOrEqual(unit);
-      expect(steepness).toBeGreaterThan(0);
+  it('gives every profile values its bands can price with: each band wider than the one above it, and cheaper', () => {
+    for (const { bandWidthGrowth, bandPriceStep } of pricingProfileDefinitions.allDefinitions()) {
+      expect(bandWidthGrowth).toBeGreaterThan(1);
+      expect(bandPriceStep).toBeGreaterThan(0);
+      expect(bandPriceStep).toBeLessThan(1);
     }
   });
 });

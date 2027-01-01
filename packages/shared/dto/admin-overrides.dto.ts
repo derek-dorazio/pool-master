@@ -119,10 +119,6 @@ const AdminOverrideValueDtoSchema = z.discriminatedUnion('fact', [
     tierKey: z.string().describe('The key of the tier the field row is in, in its slot\'s tier set (SportEventTierDto tierKey).'),
   }).describe('A field row\'s tier in one slot\'s tier set.'),
   z.object({
-    fact: z.literal(AdminOverrideFact.SLOT_VALUATION_PRICE),
-    price: z.number().describe('The field row\'s price in one slot\'s tier set.'),
-  }).describe('A field row\'s price in one slot\'s tier set.'),
-  z.object({
     fact: z.literal(AdminOverrideFact.EVENT_NAME),
     name: z.string().describe('The event\'s own name, as its league\'s events sync writes it from the feed.'),
   }).describe('An event\'s own name, where the feed sets it (#3285).'),
@@ -174,9 +170,9 @@ function adminOverrideWhereSchema<Event extends z.ZodRawShape, Season extends z.
     z.object({
       subject: z.literal(AdminOverrideSubject.SLOT_VALUATION),
       ...event,
-      sportEventParticipantId: z.uuid().describe('The field row (SportEventParticipantDto id) whose tier or price it is.'),
+      sportEventParticipantId: z.uuid().describe('The field row (SportEventParticipantDto id) whose tier it is.'),
       seasonSlotId: z.uuid().describe('The Season slot whose tier set the value is in.'),
-    }).describe('A fact of one field row in one slot\'s tier set: its tier or its price.'),
+    }).describe('A fact of one field row in one slot\'s tier set: its tier.'),
     z.object({
       subject: z.literal(AdminOverrideSubject.FIELD_ROW),
       ...event,
@@ -274,7 +270,7 @@ const AdminOverrideRemovalDtoSchema = z.discriminatedUnion('removal', [
   }),
   z.object({
     action: z.literal(ProviderSyncFindingAction.REMOVE_OVERRIDE),
-    removal: z.literal(AdminOverrideRemoval.RECALCULATES).describe('A value a calculation writes (a tier, a price): the calculation runs again for the row in the removal, and its value is written.'),
+    removal: z.literal(AdminOverrideRemoval.RECALCULATES).describe('A value a calculation writes (a tier): the calculation runs again for the row in the removal, and its value is written.'),
     automaticResettle: RemovalResettleDtoSchema.describe('The automatic Re-settle the calculated value is followed by, at once. Null where no contest has settled on the value.'),
   }),
 ]).describe('What removing the override does, by how the feed\'s value comes back.');

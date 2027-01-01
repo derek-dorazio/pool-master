@@ -8,7 +8,7 @@
  * cannot say what it is does not start.
  *
  * Which environment the build runs in is not in the file, since one image runs in many. That
- * is `readAppEnv()` in `./config`.
+ * is `deployment.environment` in the system config (`./config`).
  */
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
