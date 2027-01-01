@@ -10,8 +10,8 @@
  * - `worker`: runs the background work: the job runner, the email sender, the event lifecycle
  *   sweep, nightly cleanup and provider ingestion. It still listens on its port for health
  *   checks, but sits behind no load balancer. Work it runs itself still wakes its sender and
- *   runner, but an email or job an API task queued is found only by polling, so its email
- *   sender polls every second (its job runner polls every BACKGROUND_JOB_POLL_MS).
+ *   runner, but an email or job an API task queued is found only at the next check, which
+ *   the sender and the runner both make at the system config's `checkEvery.queueMs`.
  *
  * The advisory job locks (#1159) stay in every role, so two workers overlapping during a deploy
  * still run each scheduled job once.
@@ -26,17 +26,12 @@ export type TaskRole = (typeof TaskRole)[keyof typeof TaskRole];
 
 const TASK_ROLES: readonly string[] = Object.values(TaskRole);
 
-/** The email sender's poll on a worker, which an API task's queued email never wakes. */
-export const WORKER_EMAIL_SENDER_TICK_MS = 1000;
-
 export interface TaskRolePlan {
   /**
    * Starts the job runner, email sender, lifecycle sweep, clock-driven email sweeps, nightly
    * cleanup and ingestion, and lets a queued email or job wake this task's sender or runner.
    */
   runsBackgroundWork: boolean;
-  /** How often this task's email sender looks for due email; undefined keeps its default. */
-  emailSenderTickMs?: number;
 }
 
 /** The role `CORE_API_ROLE` names; unset means `all`, and anything else stops the task starting. */
@@ -56,10 +51,9 @@ function isTaskRole(value: string): value is TaskRole {
 export function taskRolePlan(role: TaskRole): TaskRolePlan {
   switch (role) {
     case TaskRole.ALL:
+    case TaskRole.WORKER:
       return { runsBackgroundWork: true };
     case TaskRole.API:
       return { runsBackgroundWork: false };
-    case TaskRole.WORKER:
-      return { runsBackgroundWork: true, emailSenderTickMs: WORKER_EMAIL_SENDER_TICK_MS };
   }
 }

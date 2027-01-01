@@ -10,7 +10,7 @@ import { unitOfWorkClient } from './core/unit-of-work';
 import { FASTIFY_AJV_OPTIONS } from './plugins/string-transforms';
 import { FASTIFY_SCHEMA_CONTROLLER } from './plugins/serializer-cache';
 import { createFastifyLoggerOptions } from './core/logger';
-import { readFirstRootAdmin, readListenPort, readTrustProxy } from './core/config';
+import { readFirstRootAdmin, readListenPort, readSystemConfig, readTrustProxy } from './core/config';
 import { JobStarts } from './core/job-start';
 import { readTaskRole, taskRolePlan } from './core/task-role';
 import { PostgresJobLock } from './core/job-lock';
@@ -24,6 +24,7 @@ import { SignInRateLimit } from './modules/auth/sign-in-rate-limit';
 import { readBalldontlieWebhookSecret } from './modules/ingestion/provider-webhook-routes';
 import { ProviderCode } from '@poolmaster/shared/domain';
 import { buildOwners } from './composition/owners';
+import { backgroundJobRunnerTuning } from './composition/background-job-runner-tuning';
 
 import { ProviderRegistry } from './modules/ingestion/core';
 import { submittedSyncRunIdsOf } from './modules/ingestion/event-sync-job-requests';
@@ -33,10 +34,7 @@ import {
   readSesEventsTopicArn,
 } from './modules/email';
 import { visitSubscribeUrl } from './modules/email/email-events-routes';
-import {
-  BackgroundJobRunner,
-  readBackgroundJobPollMs,
-} from './modules/background-jobs';
+import { BackgroundJobRunner } from './modules/background-jobs';
 
 /**
  * Milliseconds since the process started at each step of booting, logged once the server
@@ -50,6 +48,8 @@ export interface BuildAppOptions {
 }
 
 export function buildApp(options: BuildAppOptions = {}) {
+  // The one read of the tuning values and credentials (#4468); a bad one stops the start here.
+  const config = readSystemConfig(process.env);
   const app = Fastify({
     logger: createFastifyLoggerOptions('core-api'),
     trustProxy: readTrustProxy(),
@@ -59,11 +59,11 @@ export function buildApp(options: BuildAppOptions = {}) {
   // Counts each request's queries against its budget (#1244), and loads each relation with its own
   // statement unless a read asks for one joined statement (#2544).
   // Each write route and job runs in one unit of work, and a write outside one throws (#3005).
-  const prisma = unitOfWorkClient(countingQueries(separateRelationLoads(new PrismaClient())));
+  const prisma = unitOfWorkClient(countingQueries(separateRelationLoads(new PrismaClient())), config.tuning.timeout.requestTransaction);
   // This task's league membership reads, kept for a short TTL (#1355): every membership adapter reads through it.
   const leagueMembershipCache = new LeagueMembershipCache(readLeagueMembershipCacheTtlMs(process.env), systemClock);
   // Every repository, reader and transaction adapter, built once (#3004) by the one owner of its kind of data (#3975): the owner's named readers and writers, and nothing of its adapters.
-  const owners = buildOwners(prisma, { leagueMembershipCache });
+  const owners = buildOwners(prisma, { leagueMembershipCache, tuning: config.tuning });
   const isOpenApiExport = process.env.OPENAPI_EXPORT === 'true';
   // Whether this task serves requests, runs the background work, or both (#1186).
   const role = taskRolePlan(readTaskRole(process.env));
@@ -82,6 +82,7 @@ export function buildApp(options: BuildAppOptions = {}) {
     prisma,
     now: systemClock,
     env: process.env,
+    config,
     jobStarts,
     role,
     providerRegistry: registry,
@@ -105,11 +106,11 @@ export function buildApp(options: BuildAppOptions = {}) {
     // A job given up after its leases kept lapsing fails the sync runs it left in progress (#1828).
     abandonedRuns: { failRunsOfJob: (job) => providerSyncRunLedger.failAbandonedRunsOfJob(job.id, submittedSyncRunIdsOf(job)) },
     handlers: jobHandlers,
-    pollMs: readBackgroundJobPollMs(process.env),
+    tuning: backgroundJobRunnerTuning(config.tuning),
     logger: app.log,
   });
   // Each Provider code's adapter is built here, once, from the code and this task's secrets (#3383): no row is read for it.
-  registerProviderAdapters(registry, owners.ingestion.providerDocuments, process.env, app.log, options.buildSportDataProviders, (code) => providerRateLimits.observerFor(code));
+  registerProviderAdapters(registry, owners.ingestion.providerDocuments, { env: process.env, maxTasks: config.tuning.jobs.maxTasks }, app.log, options.buildSportDataProviders, (code) => providerRateLimits.observerFor(code));
   if (role.runsBackgroundWork) backgroundJobs.wakes(backgroundJobRunner);
   const {
     syncTick, eventLifecycleScheduler, squaresAutoDrawScheduler, sweepstakesAutoDrawScheduler,
@@ -124,6 +125,7 @@ export function buildApp(options: BuildAppOptions = {}) {
       return;
     }
     bootPhasesMs.routesCompiled = Math.round(performance.now());
+    app.log.info({ action: 'systemConfig.inForce', tuning: config.tuning }, 'The system tuning values in force');
 
     // Settings load before the server reports ready, so nothing serves the code defaults in
     // place of a stored value; the background refresh then carries other tasks' saves here.

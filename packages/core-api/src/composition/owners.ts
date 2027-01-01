@@ -202,6 +202,7 @@ import { PrismaPickedPlayReader } from '../adapters/prisma-picked-play-reader';
 import { PrismaWeekPollReader } from '../adapters/prisma-week-poll-reader';
 import { PrismaWeekPollWriter } from '../adapters/prisma-week-poll-writer';
 import { RowLocks } from '../adapters/row-locks';
+import type { SystemTuning } from '../core/config';
 import type { LeagueMembershipCache } from '../core/league-membership-cache';
 import type { Prisma } from '@prisma/client';
 import type { OwnedClient, RepositoryClient } from '../core/repository-client';
@@ -314,8 +315,8 @@ function buildEmailOwner(client: ClientFor<'email'>, claims: DueRowClaims) {
  * The job queue owner: the queued jobs the runner claims. Another owner's writer is handed
  * `enqueueAll` alone, which queues a job in the unit of work of the change that caused it.
  */
-function buildJobQueueOwner(client: ClientFor<'jobQueue'>, claims: DueRowClaims) {
-  const backgroundJobs: BackgroundJobRepository = new PrismaBackgroundJobRepository(client, claims);
+function buildJobQueueOwner(client: ClientFor<'jobQueue'>, claims: DueRowClaims, tuning: SystemTuning) {
+  const backgroundJobs: BackgroundJobRepository = new PrismaBackgroundJobRepository(client, claims, { errorMaxChars: tuning.jobs.errorMaxChars });
   return { backgroundJobs };
 }
 
@@ -580,20 +581,23 @@ function buildSportCatalogOwner(client: ClientFor<'sportCatalog'>, deps: SportCa
 }
 
 /** What the caller hands every owner's builder. */
-export type BuildOwnersDeps = Pick<LeaguesOwnerDeps, 'leagueMembershipCache'>;
+export type BuildOwnersDeps = Pick<LeaguesOwnerDeps, 'leagueMembershipCache'> & {
+  /** The system tuning values, each owner's builder handing its adapters the ones they need. */
+  readonly tuning: SystemTuning;
+};
 
 /**
  * Builds every owner once, in dependency order: an owner is given the already-built owners (or,
  * until they have a builder, their named reads and writes) it asks, so two owners cannot need
  * each other.
  */
-export function buildOwners(fullClient: AppDatabase, { leagueMembershipCache }: BuildOwnersDeps) {
+export function buildOwners(fullClient: AppDatabase, { leagueMembershipCache, tuning }: BuildOwnersDeps) {
   const repositoryClient: RepositoryClient = fullClient;
   // The two that run raw locking statements, which only they may (#3154).
   const locks = new RowLocks(fullClient);
   const claims = new DueRowClaims(fullClient);
   const adminOverrides = buildAdminOverridesOwner(clientFor<'adminOverrides'>(repositoryClient), locks);
-  const jobQueue = buildJobQueueOwner(clientFor<'jobQueue'>(repositoryClient), claims);
+  const jobQueue = buildJobQueueOwner(clientFor<'jobQueue'>(repositoryClient), claims, tuning);
   const participants = buildParticipantsOwner(clientFor<'participants'>(repositoryClient), { locks, jobQueue: jobQueue.backgroundJobs, overrideSyncEffects: adminOverrides.syncEffects });
   const championship = buildChampionshipOwner(clientFor<'championship'>(repositoryClient), { jobQueue: jobQueue.backgroundJobs });
   const cups = buildCupsOwner(clientFor<'cups'>(repositoryClient), locks);

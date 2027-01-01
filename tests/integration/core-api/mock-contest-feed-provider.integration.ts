@@ -63,8 +63,8 @@ import { runnableSweep } from '../../support/runnable-sweep';
 import { selectSyncProvider } from '../../support/league-sync';
 import { providerRowsReading } from '../../support/provider-rows-reading';
 import { PrismaUnitOfWork } from '../../../packages/core-api/src/adapters/prisma-unit-of-work';
-import { JOB_UNIT_OF_WORK } from '../../../packages/core-api/src/core/unit-of-work';
 import { scoreOfText } from '../../support/score-text';
+import { JOB_UNIT_OF_WORK, TEST_TUNING } from '../../support/system-config';
 
 /** The seeded BALLDONTLIE Provider row the syncs' findings are raised under (#3406), read once the database is set up. */
 let PROVIDER_ROW_ID: string;
@@ -754,7 +754,7 @@ describe('mock contest feed provider event-first verification', () => {
       // The tick also checks the provider's findings, which are not this test's (#2921).
       CHECK_PROVIDER_FINDINGS: () => Promise.resolve(DISCARD_BACKGROUND_JOB),
     });
-    const syncTick = runnableSweep((sweeps) => new SyncTick({ sweeps,
+    const syncTick = runnableSweep((sweeps) => new SyncTick({ recheckMs: TEST_TUNING.checkEvery.fastMs, sweeps,
       unitOfWork: new PrismaUnitOfWork(getAppPrisma(), JOB_UNIT_OF_WORK),
       sportLeagues: integrationAdapters(getAppPrisma()).sportLeagueSyncs,
       dueWork,

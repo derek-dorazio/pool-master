@@ -34,13 +34,12 @@ import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../core/clock';
 import type { SportEventRepository, UnitOfWork } from '@poolmaster/shared/db';
 import { CONTEST_GOES_LIVE_FROM } from '@poolmaster/shared/domain';
-import type { JobLock } from '../../core/job-lock';
+import { JobLockKey, type JobLock } from '../../core/job-lock';
 import type { Sweep, SweepFactory } from '../../core/locked-sweep';
 import type { JobRequests, JobStarter } from '../background-jobs/background-job-queue';
 import { activateEventContestsJob, CONTEST_STATUSES_AT_CUTOFF } from './event-contests-job-requests';
 
 const SWEEP_INTERVAL_MS = 5 * 60 * 1000;
-const SWEEP_LOCK_KEY = 'event-lifecycle-sweep';
 
 export interface EventLifecycleSchedulerOptions {
   sportEvents: Pick<SportEventRepository, 'findIdsWithContestsAtCutoff'>;
@@ -62,7 +61,7 @@ export class EventLifecycleScheduler {
   constructor(private readonly options: EventLifecycleSchedulerOptions) {
     this.now = options.now;
     this.lockedSweep = options.sweeps({
-      lockKey: SWEEP_LOCK_KEY,
+      lockKey: JobLockKey.EVENT_LIFECYCLE_SWEEP,
       jobLock: options.jobLock,
       unitOfWork: options.unitOfWork,
       intervalMs: SWEEP_INTERVAL_MS,

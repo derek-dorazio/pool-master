@@ -29,7 +29,6 @@ import {
   onlyOne,
 } from '@poolmaster/shared/domain';
 import type { ApiErrorCode } from '@poolmaster/contract';
-import { FINISHED_BACKGROUND_JOBS_KEPT_DAYS } from '../background-jobs/background-job-retention';
 
 const HOUR_MS = 60 * 60_000;
 /** The unnarrowed grid's window: the last day. */
@@ -107,6 +106,8 @@ export class ActivityService {
     syncRuns: Pick<ProviderSyncRunRepository, 'findByBackgroundJobIds'>;
     sportEvents: Pick<SportEventRepository, 'findNames' | 'findRowsByIds' | 'findIdsOfSportLeague'>;
     sportLeagues: Pick<SportLeagueRepository, 'findNames'>;
+    /** How long a finished job is kept: a read narrowed to a league or an event goes back this far. */
+    finishedJobsKeptDays: number;
     now: Clock;
   }) {}
 
@@ -171,7 +172,7 @@ export class ActivityService {
   private async scope(filters: ActivityFilters): Promise<BackgroundJobActivityFilter> {
     const createdTo = filters.to ?? this.deps.now();
     const narrowed = filters.sportLeagueId !== undefined || filters.sportEventId !== undefined;
-    const windowHours = narrowed ? FINISHED_BACKGROUND_JOBS_KEPT_DAYS * 24 : ACTIVITY_DEFAULT_WINDOW_HOURS;
+    const windowHours = narrowed ? this.deps.finishedJobsKeptDays * 24 : ACTIVITY_DEFAULT_WINDOW_HOURS;
     const createdFrom = filters.from ?? new Date(createdTo.getTime() - windowHours * HOUR_MS);
     if (createdFrom > createdTo) throw new ActivityWindowError();
     const { sportLeagueId, sportEventId } = filters;

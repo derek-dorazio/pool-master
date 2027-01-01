@@ -28,7 +28,6 @@ const MAX_ATTEMPTS = RETRY_DELAYS_MS.length + 1;
 const EMAIL_CLAIM_MS = 5 * TRANSPORT_SEND_LIMIT_MS;
 /** A throttled email is tried again this soon, without counting the try. */
 const THROTTLED_DELAY_MS = 10_000;
-const TICK_MS = 15_000;
 const SECOND_MS = 1000;
 /**
  * Subjects and bodies are cleared this long after an email is created; the row stays. Nearly
@@ -56,8 +55,8 @@ export interface EmailSenderOptions {
   logger?: FastifyBaseLogger;
   now: Clock;
   sleep?: (ms: number) => Promise<void>;
-  /** How often the timer looks for due email; 15 seconds unless set (a worker sets 1, #1186). */
-  tickMs?: number;
+  /** How often the timer looks for due email; an email queued on this task is sent at once. */
+  tickMs: number;
 }
 
 export class EmailSender {
@@ -80,7 +79,7 @@ export class EmailSender {
    */
   start(): void {
     if (this.timer) return;
-    this.timer = setInterval(() => { void this.drain(); }, this.options.tickMs ?? TICK_MS);
+    this.timer = setInterval(() => { void this.drain(); }, this.options.tickMs);
     this.timer.unref();
     void this.drain();
     this.options.logger?.info({ action: 'email.sender.start' }, 'Email sender started');

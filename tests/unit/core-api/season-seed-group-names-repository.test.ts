@@ -2,6 +2,7 @@ import { buildOwners } from '../../../packages/core-api/src/composition/owners';
 import { LeagueMembershipCache } from '../../../packages/core-api/src/core/league-membership-cache';
 import { asAppClient } from '../../support/prisma-double';
 import { inUnitOfWorkOver, withUnitOfWork } from '../../support/unit-of-work';
+import { TEST_TUNING } from '../../support/system-config';
 
 // How the Season seed group names write is put together (10h.2f): cleared names in one delete,
 // each named group upserted on its Season key, all in the caller's unit of work. The SQL itself, and the
@@ -17,7 +18,7 @@ function fakePrisma() {
   return { prisma, deleteMany, upsert };
 }
 
-const seatsOver = (prisma: ReturnType<typeof asAppClient>) => buildOwners(prisma, { leagueMembershipCache: new LeagueMembershipCache(0, () => new Date()) }).sportCatalog.bracketSeats;
+const seatsOver = (prisma: ReturnType<typeof asAppClient>) => buildOwners(prisma, { tuning: TEST_TUNING, leagueMembershipCache: new LeagueMembershipCache(0, () => new Date()) }).sportCatalog.bracketSeats;
 
 describe('PrismaBracketSeatRepository.setSeasonSeedGroupNames', () => {
   it('clears every blanked name in one delete and upserts each named group on its Season key, in the caller\'s unit of work', async () => {

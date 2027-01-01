@@ -16,11 +16,11 @@ import { etagPlugin } from '../plugins/etag-support';
 import { requestLoggingContext } from '../plugins/request-logging-context';
 import { requestReadMemo } from '../plugins/request-read-memo';
 import { unitOfWorkRoutes } from '../plugins/unit-of-work';
-import { JOB_UNIT_OF_WORK, ROUTE_UNIT_OF_WORK, logUnitOfWorkFailuresTo, type AppDatabase } from '../core/unit-of-work';
+import { logUnitOfWorkFailuresTo, type AppDatabase } from '../core/unit-of-work';
 import { requestJobStart } from '../plugins/request-job-start';
 import { requestQueryUsage } from '../plugins/request-query-usage';
 import { globalErrorHandler } from '../core/error-handler';
-import { allowsTestData, readAppEnv } from '../core/config';
+import { allowsTestData, readAppEnv, type SystemConfig } from '../core/config';
 import { lockedSweeps } from '../core/locked-sweep';
 import { NightlyCleanupScheduler } from '../core/nightly-cleanup';
 import { type LeagueMembershipCache } from '../core/league-membership-cache';
@@ -268,14 +268,17 @@ export interface AppEdges {
   /** The app's client, for the services whose own queries #3004's B4 still has to move behind ports. */
   readonly prisma: AppDatabase;
   readonly now: Clock;
+  /** The settings not yet in the system config; a new one goes in `config`. */
   readonly env: NodeJS.ProcessEnv;
+  /** Every system tuning value and credential, read once at start; each module is handed its part here (#4468). */
+  readonly config: SystemConfig;
   /**
    * The app's one job start scope (#1861, #3152): what a queued job records as having started it.
    * Only the entry points open it here (the request plugin, the sweeps), the runner beside it,
    * and the job queue reads it; no service is given it.
    */
   readonly jobStarts: JobStarts;
-  /** Whether this task runs the background work, and its email sender's tick. */
+  /** Whether this task runs the background work. */
   readonly role: TaskRolePlan;
   /** The sport data providers' adapters, registered by the caller once their rows are read. */
   readonly providerRegistry: ProviderRegistry;
@@ -292,14 +295,15 @@ export interface AppEdges {
 
 export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges) {
   const { prisma, now, leagueMembershipCache } = edges;
+  const { tuning, credentials } = edges.config;
   // What a module factory that reads ports by name is handed (#3975).
   const ports = modulePorts(owners);
   // How many teams a league's weekly poll ranks: one reader, joined from two owners' answers (#3975).
   const { leaguePollSizes } = ports;
   // Every sweep and job runs its writes in one unit of work (#3005).
-  const jobUnitOfWork = new PrismaUnitOfWork(prisma, JOB_UNIT_OF_WORK);
+  const jobUnitOfWork = new PrismaUnitOfWork(prisma, tuning.timeout.jobTransaction);
   // And every write route's handler runs in one (#3005).
-  const routeUnitOfWork = new PrismaUnitOfWork(prisma, ROUTE_UNIT_OF_WORK);
+  const routeUnitOfWork = new PrismaUnitOfWork(prisma, tuning.timeout.requestTransaction);
 
   // The provider adapters are registered once as the task starts; each piece of work reads the provider rows it needs (#1997, #3383).
   const registry = edges.providerRegistry;
@@ -326,14 +330,15 @@ export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges
     env: edges.env,
     logger: app.log,
     wakesSender: edges.role.runsBackgroundWork,
-    senderTickMs: edges.role.emailSenderTickMs,
+    senderTickMs: tuning.checkEvery.queueMs,
+    jwtSecret: credentials.jwtSecret,
   });
   const appBaseUrl = readApplicationBaseUrl(edges.env);
   // Work a request hands off rather than waits for (#1439): queued here, run by the runner below.
   // Each job records what started it: the request, sweep or job's handler under way (#1861).
   // A sync job is keyed to its Provider row from the settings the task holds (#2040).
   // Every sweep's run opens the job start scope as SCHEDULE (#3152).
-  const sweeps = lockedSweeps(edges.jobStarts);
+  const sweeps = lockedSweeps(edges.jobStarts, { recheckMs: tuning.checkEvery.fastMs });
   const backgroundJobs = buildBackgroundJobQueue(ports, { now, currentStart: () => edges.jobStarts.current() });
   // The app's one tier service (#3004): contests, selections, notices and the event admin read tiers through it.
   const tiers = buildSportEventTierService(ports, {
@@ -368,6 +373,7 @@ export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges
   });
   // Activity's one read of background jobs (#1819), and the failed jobs Findings lists (#3309).
   const activity = new ActivityService({ now: now,
+    finishedJobsKeptDays: tuning.kept.operatorRowsDays,
     jobs: ports.backgroundJobs,
     syncRuns: ports.providerSyncRuns,
     sportEvents: owners.events.sportEvents,
@@ -641,7 +647,7 @@ export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges
       new ProviderDocumentRetention(ports.providerDocuments),
       new SyncFindingRetention(ports.providerSyncFindings),
       new AbandonedDraftRetention(ports.contests, app.log),
-      new BackgroundJobRetention(ports.backgroundJobs),
+      new BackgroundJobRetention(ports.backgroundJobs, tuning.kept.operatorRowsDays),
       new CurrentSeasonRecompute(owners.sportCatalog.sportLeagueSeasons, app.log),
     ],
     jobLock,
@@ -660,7 +666,7 @@ export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges
   // The account, league, team and invitation services their routes receive (#3004), each built once.
   // The league and team services still take the client for their own Prisma calls, which #3004's
   // B4 moves behind ports.
-  const { authService, passwordResetService, emailChangeUndoService, userService } = buildAccountServices(ports, { now, undoNow: now, email, appBaseUrl, logger: app.log });
+  const { authService, passwordResetService, emailChangeUndoService, userService } = buildAccountServices(ports, { now, undoNow: now, email, appBaseUrl, jwtSecret: credentials.jwtSecret, logger: app.log });
   const paymentHistoryService = new PaymentHistoryService({ payments: ports.leaguePayments, contests: ports.contests, users: ports.users, leagues: ports.leagues, logger: app.log });
   const leagueService = new LeagueService({ now: now, membershipCache: leagueMembershipCache,
     leagues: ports.leagues,
@@ -768,7 +774,7 @@ export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges
   // nothing, so modules share one copy and one set of schema compilers (#2555).
   app.register(schemaComponentsPlugin);
   // Before every route, so it documents each one's session as it is declared (#2818).
-  app.register(authGuard);
+  app.register(authGuard, { jwtSecret: credentials.jwtSecret });
   // Right after the guard and before every route, so every route gets its role's limit (#3227).
   app.register(requestLimitPlugin);
   app.register(healthPlugin);
@@ -958,6 +964,7 @@ export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges
   });
   // The one scheduler of provider syncs (#2009): each minute it queues the due syncs as jobs.
   const syncTick = new SyncTick({
+    recheckMs: tuning.checkEvery.fastMs,
     now: now,
     unitOfWork: jobUnitOfWork,
     sportLeagues: ports.sportLeagueSyncs,
@@ -1012,6 +1019,7 @@ export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges
   const playerTierSets = createPlayerTierSetService(ports, { jobs: backgroundJobs, findings: syncFindings, domainEvents }, app.log);
   // The box scores a league's rating windows are missing (#2029), queued by a rating run that finds them.
   const ratingBoxScoreBackfill = new RatingBoxScoreBackfill({ now: now,
+    recheckMs: tuning.checkEvery.fastMs,
     sportLeagues: ports.sportLeagueSyncs,
     ratings: playerRatings,
     dueWork: ports.syncDueWork,

@@ -2,7 +2,8 @@ import type { PrismaClient } from '@prisma/client';
 import { modulePorts } from '../../packages/core-api/src/composition/services';
 import { buildOwners, type Owners } from '../../packages/core-api/src/composition/owners';
 import { LeagueMembershipCache } from '../../packages/core-api/src/core/league-membership-cache';
-import { ROUTE_UNIT_OF_WORK, unitOfWork, unitOfWorkClient, type AppDatabase } from '../../packages/core-api/src/core/unit-of-work';
+import { unitOfWork, unitOfWorkClient, type AppDatabase } from '../../packages/core-api/src/core/unit-of-work';
+import { ROUTE_UNIT_OF_WORK, TEST_TUNING } from './system-config';
 
 const guarded = new WeakMap<PrismaClient, AppDatabase>();
 
@@ -12,7 +13,7 @@ const guarded = new WeakMap<PrismaClient, AppDatabase>();
  * over the same client shares the open unit of work.
  */
 export function appClientOver(prisma: PrismaClient): AppDatabase {
-  const made = guarded.get(prisma) ?? unitOfWorkClient(prisma);
+  const made = guarded.get(prisma) ?? unitOfWorkClient(prisma, ROUTE_UNIT_OF_WORK);
   guarded.set(prisma, made);
   return made;
 }
@@ -31,7 +32,7 @@ export function adaptersOver(prisma: PrismaClient) {
 
 /** Each kind of data that has its one owner (#3975), over `prisma`, built by the composition root's `buildOwners`; a league membership read here is never kept. */
 export function ownersOver(prisma: PrismaClient): Owners {
-  return buildOwners(appClientOver(prisma), { leagueMembershipCache: new LeagueMembershipCache(0, () => new Date()) });
+  return buildOwners(appClientOver(prisma), { tuning: TEST_TUNING, leagueMembershipCache: new LeagueMembershipCache(0, () => new Date()) });
 }
 
 /**
