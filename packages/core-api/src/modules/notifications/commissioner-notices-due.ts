@@ -365,7 +365,7 @@ export class CommissionerNoticesDue {
   }
 
   /**
-   * C1 and C2, for every slot set starting within 10 days, each with the leagues not told of it
+   * C1 and C2, for every slot set starting within the lead days, each with the leagues not told of it
    * yet: every league for the sweep, the job's own for a job.
    */
   async eventNotices(run: DueRun): Promise<EventNoticeDue[]> {

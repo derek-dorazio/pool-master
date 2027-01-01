@@ -58,7 +58,7 @@ export function mapLeagueInvitationToDto(
     expiresAt: invitation.expiresAt?.toISOString() ?? null,
     emailStatus: emailState?.status ?? null,
     emailSkipReason: emailState?.skipReason ?? null,
-    hasEmailProblem: emailState !== null && emailHasProblem(emailState),
+    hasEmailProblem: emailHasProblem(emailState),
     createdAt: invitation.createdAt.toISOString(),
     updatedAt: invitation.updatedAt.toISOString(),
   };

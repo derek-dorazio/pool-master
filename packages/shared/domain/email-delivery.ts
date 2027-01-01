@@ -63,10 +63,11 @@ const STATUS_IS_PROBLEM = {
 /**
  * Whether an email has a problem its sender should act on (#4391), such as by trying another
  * address: it failed, bounced or was marked as spam, or was not sent because the address is on the
- * suppression list. An email a setting, a plan or the recipient's own choice held back has none.
+ * suppression list. An email a setting, a plan or the recipient's own choice held back has none, and
+ * neither has a thing no email was sent for (null), such as a join link.
  */
-export function emailHasProblem({ status, skipReason }: { status: EmailMessageStatus; skipReason?: EmailSkipReason }): boolean {
-  return STATUS_IS_PROBLEM[status] || skipReason === EmailSkipReason.SUPPRESSED;
+export function emailHasProblem(email: { status: EmailMessageStatus; skipReason?: EmailSkipReason } | null): boolean {
+  return email !== null && (STATUS_IS_PROBLEM[email.status] || email.skipReason === EmailSkipReason.SUPPRESSED);
 }
 
 /** Whether a member can turn this email category off. */

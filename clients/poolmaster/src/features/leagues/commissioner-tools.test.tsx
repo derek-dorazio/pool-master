@@ -1804,7 +1804,7 @@ describe('Favorite sports and event emails', () => {
     fireEvent.click(await screen.findByTestId('edit-event-emails-page-help'));
     const help = screen.getByTestId('edit-event-emails-page-help-callout');
     expect(help).toHaveTextContent('commissioners get an email once each of their events is ready for contests');
-    expect(help).not.toHaveTextContent('10 days');
+    expect(help).not.toHaveTextContent('days before');
     view.unmount();
 
     renderCommissionerTools();
