@@ -497,9 +497,9 @@ export class BackgroundJobRunner {
     if (itemsEnd === ItemsEnd.COMPLETED_WITH_ITEM_ERRORS) {
       return await this.options.jobs.markCompletedWithItemErrors(job, this.now(), { ...outcome, result, itemErrorCount }) ? { end, itemErrorCount } : null;
     }
-    const [first] = items.failed;
+    const first = items.failed.slice(0, 1).map((item) => `, the first ${item.name}: ${item.error}`).join('');
     const failure = this.failureMark(job, {
-      error: `Not one item was done: ${itemErrorCount} failed${first === undefined ? '' : `, the first ${first.name}: ${first.error}`}`,
+      error: `Not one item was done: ${itemErrorCount} failed${first}`,
       errorType: errorTypeOfNoItemDone(items.failed),
       // An `InParts` job failed of its first failed part: a provider that turned it away for now defers the job.
       cause: firstPartError,

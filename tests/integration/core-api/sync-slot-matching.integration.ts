@@ -2331,7 +2331,7 @@ describe('The season types a league\'s games are read by follow its slot mapping
 });
 
 describe('The events sync reads only a league its provider reads (#2005)', () => {
-  it('raises one PROVIDER_LEAGUE_UNKNOWN ERROR finding against the Provider row, and the failed run\'s SYNC_FAILED finding, reads nothing and fails the job for good, when the mapping\'s provider league is switched off as the sync runs', async () => {
+  it('raises one PROVIDER_LEAGUE_UNKNOWN ERROR finding against the Provider row, and the failed run\'s SYNC_FAILED finding, reads nothing and answers not one Season done, when the mapping\'s provider league is switched off as the sync runs', async () => {
     const prisma = getPrisma();
     const { league } = await footballLeague([{ place: reg(5) }]);
     // The league's mapping names BALLDONTLIE's NFL league, whose row is switched off while the sync runs: the read finds it off.
@@ -2344,8 +2344,9 @@ describe('The events sync reads only a league its provider reads (#2005)', () =>
       registry.register(new BalldontlieAdapter({ now: () => new Date(), apiKey: 'test-api-key' }));
       const sync = buildSync(integrationSeasonSchedule(getAppPrisma(), registry));
 
-      await expect(runSync(sync, league.id)).rejects.toMatchObject({ name: 'PermanentBackgroundJobError', message: expect.stringContaining('PROVIDER_LEAGUE_UNKNOWN') as unknown });
-      await expect(runSync(sync, league.id)).rejects.toMatchObject({ name: 'PermanentBackgroundJobError' });
+      // Not one Season was done: the answer names each as a failed item, which the runner ends FAILED.
+      await expect(runSync(sync, league.id)).resolves.toMatchObject({ itemErrors: { done: 0, failed: [{ name: 'season', error: expect.stringContaining('reads no enabled league with the code') as unknown }] } });
+      await expect(runSync(sync, league.id)).resolves.toMatchObject({ itemErrors: { done: 0 } });
     } finally {
       global.fetch = originalFetch;
       await restoreLeague();
@@ -2369,7 +2370,7 @@ describe('The events sync reads only a league its provider reads (#2005)', () =>
     registry.register(new BalldontlieAdapter({ now: () => new Date(), apiKey: 'test-api-key' }));
     const restoreLeague = await switchOffMappedProviderLeague(league.id);
     try {
-      await expect(runSync(buildSync(integrationSeasonSchedule(getAppPrisma(), registry)), league.id)).rejects.toMatchObject({ name: 'PermanentBackgroundJobError' });
+      await expect(runSync(buildSync(integrationSeasonSchedule(getAppPrisma(), registry)), league.id)).resolves.toMatchObject({ itemErrors: { done: 0 } });
     } finally {
       await restoreLeague();
     }

@@ -1037,6 +1037,20 @@ describe('background job runner (#1440)', () => {
       expect(only(jobs).changedCount).toBeUndefined();
     });
 
+    it('records no failure, and warns, when another task claimed a job in parts with no items before its failed part could fail it', async () => {
+      const time = clock();
+      const jobs = inMemoryBackgroundJobs(time.now);
+      const logger = fakeLogger();
+      const runner = new BackgroundJobRunner({ backgroundJobTypeDefinitions, tuning: TEST_JOB_RUNNER_TUNING, starts: testJobStarts, unitOfWork: passThroughUnitOfWork, jobs, handlers: jobHandlers({ CHECK_PROVIDER_FINDINGS: { parts: () => Promise.resolve({ parts: [failing('check:a')], close: () => Promise.resolve({ changedCount: 0 }) }) } }), abandonedRuns: { failRunsOfJob: () => Promise.resolve(0) }, now: time.now, logger, sleep: () => Promise.resolve() });
+      await enqueueOne(new BackgroundJobQueue({ now: () => new Date(), jobs, currentStart: () => TEST_JOB_START }), BackgroundJobType.CHECK_PROVIDER_FINDINGS, { providerCode: ProviderCode.BALLDONTLIE });
+      jest.spyOn(jobs, 'markFailed').mockResolvedValueOnce(false);
+
+      await runner.drain();
+
+      expect(only(jobs).status).toBe(BackgroundJobStatus.RUNNING);
+      expect(logger.warn).toHaveBeenCalledWith(expect.objectContaining({ action: 'backgroundJobs.claimLost' }), expect.any(String));
+    });
+
     it('fails a scheduled type at once when its handler throws, with no retry: its next scheduled run is the rerun', async () => {
       const { jobs, logger, run } = partsSetup([], () => Promise.reject(new Error('the provider is down')));
 

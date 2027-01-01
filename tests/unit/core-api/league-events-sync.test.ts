@@ -129,6 +129,8 @@ function build(options: {
   teams?: ProviderParticipant[];
   /** The weeks a short rating window names, newest first; none when omitted. */
   ratingWeeks?: RatingWeekSlot[];
+  /** The read of each calendar-week competition's first game; it reads none unless given. */
+  firstGamesRead?: () => Promise<never[]>;
   /** The regular-season games the provider lists in any week asked for; none when omitted. */
   regularSeasonGames?: ProviderRegularSeasonGame[];
   /** Whether the Season already has team rows; none when omitted. */
@@ -220,7 +222,7 @@ function build(options: {
     sportLeagues,
     seasons,
     seasonSchedule,
-    firstGames: { read: async () => [], write: async () => [] },
+    firstGames: { read: options.firstGamesRead ?? (async () => []), write: async () => [] },
     seasonScheduleStates,
     ratingWindow: { windowSlotsNeeded: async () => options.ratingWeeks ?? [] },
     slotStatuses,
@@ -1620,6 +1622,19 @@ describe('LeagueEventsSync', () => {
       const details = syncRuns.move.mock.calls.at(-1)?.[1].details;
       expect(details).toMatchObject({ itemErrors: { count: 1, items: [failedSeason] }, seasons: [expect.objectContaining({ sportLeagueSeasonId: own.next.id })] });
       expect(details).not.toHaveProperty('failedParts');
+    });
+
+    it('answers a failed part that is no Season as an item of its own, by the part\'s name, with every Season done', async () => {
+      const seasons = new Map<string, SyncableSportLeagueSeason[]>();
+      const pga = syncedLeague(seasons);
+      const { runner, jobs, syncRuns, queueScheduled } = build({ leagues: [pga], seasons, firstGamesRead: () => Promise.reject(new Error('first games unavailable')) });
+
+      await queueScheduled();
+      await runner.drain();
+
+      expect(jobs.rows[0]).toMatchObject({ status: BackgroundJobStatus.COMPLETED_WITH_ITEM_ERRORS, itemErrorCount: 1 });
+      expect(keptItemErrorsIn(jobs.rows[0]?.result)).toEqual({ count: 1, items: [{ name: 'first-games', errorType: JobErrorType.OTHER, error: 'first games unavailable' }] });
+      expect(syncRuns.rows[0]).toMatchObject({ status: ProviderSyncRunStatus.COMPLETED_WITH_ITEM_ERRORS, errorCount: 1 });
     });
 
     it('fails at once, recording no run, for a league gone or no longer synced', async () => {
