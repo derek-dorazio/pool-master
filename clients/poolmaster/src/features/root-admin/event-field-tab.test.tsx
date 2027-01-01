@@ -267,7 +267,7 @@ describe('pool-master-za4 the Event page\'s Field tab', () => {
 
   it('says why there are no status buttons when the moves cannot be read, and offers none', async () => {
     seed();
-    listEventParticipantAdminActionsMock.mockResolvedValue({ error: { error: { code: 'EVENT_PARTICIPANT_NOT_FOUND', message: 'The read failed.' } } });
+    listEventParticipantAdminActionsMock.mockResolvedValue({ error: { error: { code: 'EVENT_PARTICIPANT_NOT_FOUND', kind: 'NOT_FOUND', message: 'The read failed.' } } });
     renderPage();
 
     const row = await screen.findByTestId('root-admin-event-field-row-sep-rory');
@@ -342,7 +342,7 @@ describe('pool-master-za4 the Event page\'s Field tab', () => {
     const row = await screen.findByTestId('root-admin-event-field-row-sep-rory');
     await userEvent.click(within(row).getByRole('button', { name: /Open details/ }));
     await screen.findByTestId('root-admin-event-participant-dialog-status-WITHDRAWN');
-    listEventParticipantAdminActionsMock.mockResolvedValue({ error: { error: { code: 'EVENT_PARTICIPANT_NOT_FOUND', message: 'The read failed.' } } });
+    listEventParticipantAdminActionsMock.mockResolvedValue({ error: { error: { code: 'EVENT_PARTICIPANT_NOT_FOUND', kind: 'NOT_FOUND', message: 'The read failed.' } } });
     await userEvent.click(screen.getByTestId('root-admin-event-participant-dialog-status-WITHDRAWN'));
 
     await waitFor(() => expect(screen.getByTestId('root-admin-event-participant-dialog-status-consequence')).toHaveTextContent('They are not on this event\'s field.'));
@@ -559,7 +559,7 @@ describe('pool-master-za4 the Event page\'s Field tab', () => {
 
   it('keeps the withdrawal confirmation open with the server\'s reason when the withdrawal is refused', async () => {
     seed();
-    setEventParticipantStatusMock.mockResolvedValue({ error: { error: { code: 'EVENT_PARTICIPANT_NOT_FOUND', message: 'The participant is not in this event.' } } });
+    setEventParticipantStatusMock.mockResolvedValue({ error: { error: { code: 'EVENT_PARTICIPANT_NOT_FOUND', kind: 'NOT_FOUND', message: 'The participant is not in this event.' } } });
     renderPage();
 
     const row = await screen.findByTestId('root-admin-event-field-row-sep-rory');
@@ -575,7 +575,7 @@ describe('pool-master-za4 the Event page\'s Field tab', () => {
 
   it('logs a refused correction and keeps the dialog in edit', async () => {
     seed({ tournament: { status: 'DRAFT', tiersLocked: false } });
-    updateEventParticipantsMock.mockResolvedValue({ error: { error: { code: 'SPORT_EVENT_TIERS_LOCKED', message: 'The field is locked.' } } });
+    updateEventParticipantsMock.mockResolvedValue({ error: { error: { code: 'SPORT_EVENT_TIERS_LOCKED', kind: 'CONFLICT', message: 'The field is locked.' } } });
     renderPage();
 
     const row = await screen.findByTestId('root-admin-event-field-row-sep-rory');

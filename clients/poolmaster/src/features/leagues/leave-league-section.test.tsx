@@ -108,7 +108,7 @@ describe('Leave league', () => {
       error: {
         error: {
           code: 'LEAGUE_LAST_COMMISSIONER_REQUIRED',
-          message: 'Appoint another active commissioner before removing or demoting the last commissioner.',
+          kind: 'CONFLICT', message: 'Appoint another active commissioner before removing or demoting the last commissioner.',
         },
       },
     });
@@ -131,7 +131,7 @@ describe('Leave league', () => {
   it('sends the member to the welcome page when the leagues list cannot be read after leaving', async () => {
     leaveLeagueMock.mockResolvedValue(apiSuccess({ success: true }));
     renderLeaveLeague({ leagueListCached: false });
-    listLeaguesMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', message: 'Down' } }, status: 500 });
+    listLeaguesMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'Down' } }, status: 500 });
 
     await confirmLeave();
 

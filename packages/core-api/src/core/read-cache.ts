@@ -89,3 +89,39 @@ export class ReadCache<T> {
     }
   }
 }
+
+/** A read as a task keeps it, with when it was read: what in it changes next is judged from then. */
+export interface KeptRead<T> {
+  readAt: Date;
+  value: T;
+}
+
+/** A read to answer with, and when what it shows next changes; null when nothing in it has a time ahead. */
+export interface CurrentRead<T> {
+  value: T;
+  changeAt: Date | null;
+}
+
+/** What `readCurrent` keeps a value under, and how it is judged and computed. */
+export interface CurrentReadOf<T> {
+  key: string;
+  /** When what `value` shows next changes, judged from when it was read. */
+  changeAtOf: (value: T, readAt: Date) => Date | null;
+  compute: () => Promise<T>;
+}
+
+/**
+ * The value `cache` keeps for `key`, unless what it shows has changed since it was computed (an
+ * offer has closed, an event has started): then it is read afresh, so no task shows a closed
+ * contest as open (#1181), and a page told when to ask again never gets the copy it already has (#4401).
+ */
+export async function readCurrent<T>(cache: ReadCache<KeptRead<T>>, { key, changeAtOf, compute }: CurrentReadOf<T>, now: Date): Promise<CurrentRead<T>> {
+  const read = async (): Promise<CurrentRead<T>> => {
+    const { readAt, value } = await cache.get(key, now, async () => ({ readAt: now, value: await compute() }));
+    return { value, changeAt: changeAtOf(value, readAt) };
+  };
+  const kept = await read();
+  if (kept.changeAt === null || kept.changeAt > now) return kept;
+  cache.forget(key);
+  return read();
+}

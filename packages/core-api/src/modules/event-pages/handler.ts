@@ -1,34 +1,22 @@
 import type { Clock } from '../../core/clock';
 import type { FastifyReply, FastifyRequest } from 'fastify';
-import type { EventPageLookup } from '@poolmaster/shared/domain';
+import { eventPagesChangeAt, type EventPageLookup } from '@poolmaster/shared/domain';
 import type { EventPageListQuery, EventPageListResponse } from '@poolmaster/shared/dto';
 import { sendError } from '../../core/error-handler';
-import { keepPublicUntil } from '../../core/public-cache';
-import type { ReadCache } from '../../core/read-cache';
+import { keepPublicUntil, publicCheckAgainAt } from '../../core/public-cache';
+import { readCurrent, type KeptRead, type ReadCache } from '../../core/read-cache';
+import { toCheckTimes } from '../../mappers/contest-board.mapper';
 import { toEventPageDto } from '../../mappers/event-pages.mapper';
-import { EventPageNotFoundError, eventPagesChangeAt, type EventPageReadView, type EventPageService, type EventPageView } from './service';
+import { EventPageNotFoundError, type EventPageReadView, type EventPageService, type EventPageView } from './service';
 
 /** The public reads this container computed lately (#1181): the lists by sport, the pages by address. */
 export interface EventPageReadCaches {
-  lists: ReadCache<EventPageView[]>;
-  pages: ReadCache<EventPageReadView>;
-}
-
-/**
- * The value `cache` keeps for `key`, unless an offer in it has closed since it was computed: then
- * it is read afresh, so no task shows a closed contest as open (#1181).
- */
-async function current<T>(cache: ReadCache<T>, key: string, views: (value: T) => EventPageView[], compute: () => Promise<T>, clock: Clock): Promise<T> {
-  const now = clock();
-  const kept = await cache.get(key, now, compute);
-  const changeAt = eventPagesChangeAt(views(kept));
-  if (changeAt === null || changeAt > now) return kept;
-  cache.forget(key);
-  return cache.get(key, now, compute);
+  lists: ReadCache<KeptRead<EventPageView[]>>;
+  pages: ReadCache<KeptRead<EventPageReadView>>;
 }
 
 /** The event page route handlers; each calls `EventPageService`. */
-export function createEventPageHandlers(service: EventPageService, caches: EventPageReadCaches, now: Clock) {
+export function createEventPageHandlers(service: EventPageService, caches: EventPageReadCaches, clock: Clock) {
   return { listEventPages, getEventPage, getEventPageAtSportAddress };
 
   async function listEventPages(
@@ -38,9 +26,11 @@ export function createEventPageHandlers(service: EventPageService, caches: Event
     const { sport, contestType } = request.query;
     // Only a cache key: nothing ever parses it back.
     const key = [sport ?? '', contestType ?? ''].join('/');
-    const pages = await current(caches.lists, key, (views) => views, () => service.listUpcomingPages(sport, contestType), now);
-    keepPublicUntil(reply, eventPagesChangeAt(pages));
-    return { eventPages: pages.map(toEventPageDto) };
+    const now = clock();
+    const { value: pages, changeAt } = await readCurrent(caches.lists, { key, changeAtOf: eventPagesChangeAt, compute: () => service.listUpcomingPages(sport, contestType) }, now);
+    // One change moment for both: how long a copy is kept, and when a page asks again.
+    keepPublicUntil(reply, changeAt);
+    return { eventPages: pages.map(toEventPageDto), ...toCheckTimes({ answeredAt: now, checkAgainAt: publicCheckAgainAt(request, changeAt, now) }) };
   }
 
   function getEventPage(
@@ -62,8 +52,8 @@ export function createEventPageHandlers(service: EventPageService, caches: Event
     try {
       // Only a cache key: nothing ever parses it back into segments.
       const key = [lookup.sportUrlSegment, lookup.sportLeagueUrlSegment ?? '', lookup.urlSegment].join('/');
-      const page = await current(caches.pages, key, shownViews, () => service.getPage(lookup), now);
-      keepPublicUntil(reply, eventPagesChangeAt(shownViews(page)));
+      const { value: page, changeAt } = await readCurrent(caches.pages, { key, changeAtOf: (view, readAt) => eventPagesChangeAt(shownViews(view), readAt), compute: () => service.getPage(lookup) }, clock());
+      keepPublicUntil(reply, changeAt);
       return { eventPage: toEventPageDto(page), nextUp: page.nextUp === null ? null : toEventPageDto(page.nextUp) };
     } catch (error) {
       if (error instanceof EventPageNotFoundError) {
@@ -74,7 +64,7 @@ export function createEventPageHandlers(service: EventPageService, caches: Event
   }
 }
 
-/** The pages one page read shows: the page and its next up, whose offers' cutoffs both end it. */
+/** The pages one page read shows: the page and its next up, whose offers' times both end it. */
 function shownViews(read: EventPageReadView): EventPageView[] {
   return read.nextUp === null ? [read] : [read, read.nextUp];
 }

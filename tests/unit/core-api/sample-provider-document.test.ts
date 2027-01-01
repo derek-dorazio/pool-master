@@ -81,7 +81,7 @@ describe('SampleProviderDocumentReader.read', () => {
     await expect(sampleOf(asked(), { league })).rejects.toMatchObject({ statusCode: 422, code: 'PROVIDER_TAKES_NO_DOCUMENTS' });
   });
 
-  it('refuses 422 PROVIDER_DOCUMENT_SCOPE_NOT_NAMED for a Season or an event the provider has no id for yet', async () => {
+  it('refuses 409 PROVIDER_DOCUMENT_SCOPE_NOT_NAMED for a Season or an event the provider has no id for yet', async () => {
     const unnamed = buildSportEvent({ sportLeagueId: LEAGUE.id, syncProviderCode: ProviderCode.POOLMASTER, providerMappings: [] });
 
     await expect(sampleOf(asked({ sportLeagueSeasonId: 'season-2027' }))).rejects.toMatchObject({ statusCode: 422, code: 'PROVIDER_DOCUMENT_SCOPE_NOT_NAMED' });

@@ -278,7 +278,7 @@ describe('useWrite runs one defined write', () => {
     const queryClient = newClient();
     queryClient.setQueryData(teamRead('team-1').queryKey, { team: { id: 'team-1', name: 'shown on screen' } });
     queryClient.setQueryData(teamListKey, ['list']);
-    const refusal = new ApiError({ error: { code: 'LEAGUE_CODE_CONFLICT', message: 'taken' } });
+    const refusal = new ApiError({ error: { code: 'LEAGUE_CODE_CONFLICT', kind: 'CONFLICT', message: 'taken' } });
     const write = apiWrite(generatedMutation(() => Promise.reject(refusal)), {
       invalidates: () => [teamListKey],
       rereadsWhenRefused: (sent) => [teamRead(sent.path.teamId).queryKey],

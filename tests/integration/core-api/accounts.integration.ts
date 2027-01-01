@@ -164,7 +164,7 @@ describe('registration', () => {
 
     expect(created.statusCode).toBe(201);
     expect(created.json<AuthResponse>().user).toMatchObject({ timezone: 'America/Denver', locale: 'en-CA' });
-    expect(unknown.statusCode).toBe(400);
+    expect(unknown.statusCode).toBe(422);
     expect(errorCode(unknown)).toBe('TIME_ZONE_UNKNOWN');
     expect(await getPrisma().user.count({ where: { email: refused.email } })).toBe(0);
   });
@@ -487,7 +487,7 @@ describe('profile, username and preferences', () => {
     expect(stored.locale).toBe('en-GB');
   });
 
-  it('refuses a time zone the server does not know with 400 TIME_ZONE_UNKNOWN and keeps the saved one', async () => {
+  it('refuses a time zone the server does not know with 422 TIME_ZONE_UNKNOWN and keeps the saved one', async () => {
     const session = await signedIn();
     await getApp().inject({
       method: 'PUT',
@@ -503,7 +503,7 @@ describe('profile, username and preferences', () => {
       payload: { timezone: 'Mars/Olympus' },
     });
 
-    expect(response.statusCode).toBe(400);
+    expect(response.statusCode).toBe(422);
     expect(errorCode(response)).toBe('TIME_ZONE_UNKNOWN');
     expect((await getPrisma().user.findUniqueOrThrow({ where: { id: session.userId } })).timezone).toBe('America/Chicago');
   });
@@ -545,7 +545,7 @@ describe('passwords', () => {
     expect((await login(session.identity.email, 'BatteryStaple7')).statusCode).toBe(200);
   });
 
-  it('refuses a wrong current password with 400 INVALID_CURRENT_PASSWORD and leaves the password as it was', async () => {
+  it('refuses a wrong current password with 422 INVALID_CURRENT_PASSWORD and leaves the password as it was', async () => {
     const session = await signedIn();
 
     const wrongCurrent = await getApp().inject({

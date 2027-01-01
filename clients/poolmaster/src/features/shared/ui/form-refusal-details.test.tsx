@@ -14,7 +14,7 @@ type Request = { path: { id: string }; body: z.output<typeof zJoinRequest> };
 const log = { feature: "form-refusal-details-test", action: "team.join" };
 
 /** A refusal as the API sends it: its code, and the details its code publishes. */
-const refusal = (code: string, details: unknown) => new ApiError({ error: { code, message: "Refused.", details } }, 409);
+const refusal = (code: string, details: unknown) => new ApiError({ error: { code, kind: 'CONFLICT', message: "Refused.", details } }, 409);
 
 function Join({ error, drawsName = true, withOffer = true }: { error: ApiError; drawsName?: boolean; withOffer?: boolean }) {
   const [write] = useState(() => apiWrite(() => ({ mutationFn: (_request: Request) => Promise.reject<{ id: string }>(error) }), { invalidates: () => [], refused: { fallback: "We could not add your team." }, log }));

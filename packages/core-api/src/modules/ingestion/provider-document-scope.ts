@@ -84,7 +84,7 @@ export class ProviderDocumentScopes {
   /**
    * The scope a download of the league's sync of this kind is for.
    *
-   * 404 SPORT_LEAGUE_NOT_FOUND; 422 SPORT_LEAGUE_NOT_SYNCED; 422 PROVIDER_DOCUMENT_EVENT_REQUIRED
+   * 404 SPORT_LEAGUE_NOT_FOUND; 409 SPORT_LEAGUE_NOT_SYNCED; 422 PROVIDER_DOCUMENT_EVENT_REQUIRED
    * for an event's kind asked with no event; 404 SPORT_EVENT_NOT_FOUND for an event that is not
    * the league's, SPORT_LEAGUE_SEASON_NOT_FOUND for a Season that is not.
    */

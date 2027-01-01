@@ -67,7 +67,7 @@ describe('ContestPage — one page per contest, its view following the stage', (
   });
 
   it('says a contest it cannot find is not open yet or does not exist, links back to the league, offers no Try again, and drops the loading placeholders', async () => {
-    getContestMock.mockResolvedValue({ error: { error: { code: 'CONTEST_NOT_FOUND', message: 'No contest' } }, status: 404 });
+    getContestMock.mockResolvedValue({ error: { error: { code: 'CONTEST_NOT_FOUND', kind: 'NOT_FOUND', message: 'No contest' } }, status: 404 });
 
     renderAt('/league/BIGDAWGS/contests/contest-1');
 
@@ -78,7 +78,7 @@ describe('ContestPage — one page per contest, its view following the stage', (
   });
 
   it('says the contest could not load, with Try again and no loading placeholders, when its read fails for another reason', async () => {
-    getContestMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', message: 'Boom' } }, status: 500 });
+    getContestMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'Boom' } }, status: 500 });
 
     renderAt('/league/BIGDAWGS/contests/contest-1');
 

@@ -16,7 +16,7 @@ bindApiMocks({ enterContest: enterContestMock });
 const REFUSAL = 'You already have the most entries this contest allows.';
 
 function renderButton() {
-  enterContestMock.mockResolvedValue({ error: { error: { code: 'CONTEST_ENTRY_LIMIT_REACHED', message: REFUSAL } }, status: 409 });
+  enterContestMock.mockResolvedValue({ error: { error: { code: 'CONTEST_ENTRY_LIMIT_REACHED', kind: 'CONFLICT', message: REFUSAL } }, status: 409 });
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <MemoryRouter>

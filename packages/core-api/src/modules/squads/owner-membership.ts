@@ -4,8 +4,7 @@ import type {
   SquadRepository,
 } from '@poolmaster/shared/db';
 import type { FastifyBaseLogger } from 'fastify';
-import { isActiveSquadMembership, SquadStatus, type SquadMembership } from '@poolmaster/shared/domain';
-import type { ApiErrorCode } from '@poolmaster/contract';
+import { CodedError, isActiveSquadMembership, SquadStatus, type SquadMembership } from '@poolmaster/shared/domain';
 
 /**
  * What ending a seat does to a team its last owner leaves: INACTIVATE_TEAM, or KEEP_TEAM when the
@@ -108,21 +107,10 @@ export async function seatOwner(input: SeatOwnerInput): Promise<SquadMembership 
   // Only a seat actually written brings its team back: a guarded move that lost seated nobody.
   if (written.seat !== null && written.squadStatus === SquadStatus.INACTIVE) {
     // Thrown inside the unit of work, so the seat just written rolls back with it.
-    if (input.ifTeamInactive === 'REFUSE') throw new SquadInactiveError();
+    if (input.ifTeamInactive === 'REFUSE') throw new CodedError('SQUAD_INACTIVE', 'This team is inactive, so no owner can be added to it.');
     await input.squadRepo.activate(input.squadId);
   }
   return written.seat;
-}
-
-/** An owner cannot be seated on a team that is inactive. */
-class SquadInactiveError extends Error {
-  readonly code: ApiErrorCode = 'SQUAD_INACTIVE';
-  readonly statusCode = 400;
-
-  constructor() {
-    super('This team is inactive, so no owner can be added to it.');
-    this.name = 'SquadInactiveError';
-  }
 }
 
 /**

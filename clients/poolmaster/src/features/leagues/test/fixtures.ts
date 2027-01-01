@@ -431,7 +431,7 @@ export function getLeagueSquadFrom(squads: SquadDto[]) {
     const squad = squads.find((candidate) => candidate.id === path.squadId);
     return squad
       ? apiSuccess({ squad })
-      : { error: { error: { code: 'SQUAD_NOT_FOUND', message: 'Squad not found' } }, status: 404 };
+      : { error: { error: { code: 'SQUAD_NOT_FOUND', kind: 'NOT_FOUND', message: 'Squad not found' } }, status: 404 };
   };
 }
 

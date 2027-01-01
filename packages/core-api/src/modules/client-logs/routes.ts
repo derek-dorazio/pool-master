@@ -33,7 +33,6 @@ export function clientLogsModule(fastify: FastifyInstance, options: ClientLogsMo
         response: {
           204: { type: 'null' },
           400: schemaRef('ErrorEnvelope'),
-          413: schemaRef('ErrorEnvelope'),
           429: schemaRef('ErrorEnvelope'),
         },
       },

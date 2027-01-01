@@ -69,7 +69,7 @@ describe("pool-master-3ew: shared modal templates", () => {
   it("shows the backend's error message in an alert when the form modal is given an API error", () => {
     render(
       <FormModal
-        error={new ApiError({ error: { code: "ACCOUNT_USERNAME_TAKEN", message: "Username is already taken." } })}
+        error={new ApiError({ error: { code: "ACCOUNT_USERNAME_TAKEN", kind: 'CONFLICT', message: "Username is already taken." } })}
         onCancel={vi.fn()}
         onOpenChange={vi.fn()}
         onSave={vi.fn()}

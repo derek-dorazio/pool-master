@@ -1,4 +1,5 @@
 import { expect } from '@jest/globals';
+import { apiErrorDefinitions } from '../../support/api-error-definitions';
 import { randomUUID } from 'node:crypto';
 import type { RosterIds, RosterPositionCode, RosterWrite, SportLeagueRosterRepository, SyncableSportLeagueSeason } from '@poolmaster/shared/db';
 import { type BackgroundJobOutcome, JobTrigger, PositionProviderCodeMeaning, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncKind, ProviderSyncRunOutcomeCode, ProviderSyncRunStatus, providerRowOf, SyncWriteDisposition, SyncWriteSubject, type ProviderRowRef } from '@poolmaster/shared/domain';
@@ -107,6 +108,7 @@ function build(options: {
   const collectAll = jest.fn(async (..._input: unknown[]) => ({ jobs: [], queued: jest.fn() }));
   const runLedger = new ProviderSyncRunLedger(syncRuns, () => NOW, undefined, { ...findings, checkEvent: jest.fn(async () => undefined) });
   const sync = new LeagueRosterSync({
+    errorDefinitions: apiErrorDefinitions,
     years: options.years ?? OPEN_CHAMPIONSHIP_YEARS,
     sportLeagues: { findSyncProvidersOf: jest.fn(async () => league), findOurKeysProviderIds },
     seasons: { findSeasonForSync: jest.fn(async (at: { sportLeagueSeasonId: string }) => seasons.find((each) => each.id === at.sportLeagueSeasonId) ?? null) },

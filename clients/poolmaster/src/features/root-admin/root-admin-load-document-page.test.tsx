@@ -86,7 +86,7 @@ describe('Load a document page', () => {
 
   it('lists where the API says a refused document is wrong, and keeps the choose step open', async () => {
     mocks.loadProviderDocument.mockResolvedValue({
-      error: { error: { code: 'FST_ERR_VALIDATION', message: 'events.0.end.at: before its start', details: [{ path: ['events', 0, 'end', 'at'], message: 'before its start' }] } },
+      error: { error: { code: 'FST_ERR_VALIDATION', kind: 'INVALID_REQUEST', message: 'events.0.end.at: before its start', details: [{ path: ['events', 0, 'end', 'at'], message: 'before its start' }] } },
       status: 400,
     });
     renderPage();
@@ -100,7 +100,7 @@ describe('Load a document page', () => {
   });
 
   it('shows the words for the API\'s own refusal code when a well-shaped document is refused', async () => {
-    mocks.loadProviderDocument.mockResolvedValue({ error: { error: { code: 'PROVIDER_TAKES_NO_DOCUMENTS', message: 'refused' } }, status: 422 });
+    mocks.loadProviderDocument.mockResolvedValue({ error: { error: { code: 'PROVIDER_TAKES_NO_DOCUMENTS', kind: 'VALIDATION', message: 'refused' } }, status: 422 });
     renderPage();
 
     await userEvent.upload(screen.getByTestId('root-admin-load-document-file'), fileOf(JSON.stringify(DOCUMENT)));
@@ -172,7 +172,7 @@ describe('Load a document page', () => {
   });
 
   it('shows the API\'s refusal and saves no file when nothing was loaded for the sync', async () => {
-    mocks.getNewestProviderDocument.mockResolvedValue({ error: { error: { code: 'PROVIDER_DOCUMENT_NOT_LOADED', message: 'No EVENTS document has been loaded.' } }, status: 404 });
+    mocks.getNewestProviderDocument.mockResolvedValue({ error: { error: { code: 'PROVIDER_DOCUMENT_NOT_LOADED', kind: 'NOT_FOUND', message: 'No EVENTS document has been loaded.' } }, status: 404 });
     const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
     renderPage();
 

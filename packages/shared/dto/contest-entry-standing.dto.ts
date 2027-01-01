@@ -243,11 +243,12 @@ const registerContestEntryStandingDetail = () => detailSchema('ContestEntryStand
     displayPosition: z.string().nullable().describe('The entry\'s place in the shown slot alone, "T2" when shared; null while it has none.'),
     totalText: z.string().nullable().describe('The entry\'s total in the shown slot alone, shown as `totalText` is; null until something there is scored.'),
   }).nullable().describe('In a contest ranked slot by slot (a lineup contest\'s events, a pick\'em contest\'s weeks), the entry\'s place and total in the shown slot; null in a bracket and a survivor contest, and where the entry has no result there. The row\'s own place and total are the contest\'s.'),
+  slotMissed: z.boolean().describe('In a contest picked slot by slot (a pick\'em or survivor), whether the entry missed the shown slot (#4381): the slot locked with nothing submitted for it, so it counts for nothing there and lists no picks. False before its lock, for a submitted or cancelled slot, for one after the slot that put a survivor entry out, and in a contest picked once, where an entry that never submitted has no standing to open.'),
   picks: PicksByTypeDtoSchema,
   answeredAt: z.iso.datetime().describe('The server\'s time when it answered. A client waits `checkAgainAt` less this from when the answer arrived, so a wrong clock on its device changes nothing.'),
   checkAgainAt: z.iso.datetime().nullable().describe('When to read the entry again: 30 seconds on while the contest is live and the shown slot has not settled. Null otherwise: a settled slot\'s results are saved, so nothing is read again on a timer.'),
 }, {
-  adds: 'the entry\'s place, total and scored picks in one covered slot, with the names they show',
+  adds: 'the entry\'s place, total and scored picks in one covered slot, whether it missed the slot, with the names they show',
   returnedBy: ['getContestEntryStanding'],
 });
 export type ContestEntryStandingDetailDto = z.infer<ReturnType<typeof registerContestEntryStandingDetail>>;

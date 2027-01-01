@@ -171,7 +171,7 @@ describe('SDK Functional: contest reads and entry access (#291)', () => {
     // Past the gate, the contest leaderboard refuses a DRAFT contest on its own terms: 400, not 403.
     expectFunctionalError(
       await getContestLeaderboard({ throwOnError: false, client: member.client, path: { contestId } }),
-      { status: 400, code: 'CONTEST_LEADERBOARD_PICKS_HIDDEN' },
+      { status: 409, code: 'CONTEST_LEADERBOARD_PICKS_HIDDEN' },
     );
   });
 

@@ -188,19 +188,19 @@ describe('Event page', () => {
   });
 
   it('says an address from before the league was in it has moved when the API has no page there or refuses the address as one no page could have', async () => {
-    getEventPageAtSportAddressMock.mockResolvedValue({ error: { error: { code: 'EVENT_PAGE_NOT_FOUND', message: 'There is no event page at that address.' } }, status: 404 });
+    getEventPageAtSportAddressMock.mockResolvedValue({ error: { error: { code: 'EVENT_PAGE_NOT_FOUND', kind: 'NOT_FOUND', message: 'There is no event page at that address.' } }, status: 404 });
     const { unmount } = renderPage('/play/football/no-such-page');
     expect(await screen.findByTestId('event-page-moved')).toBeInTheDocument();
     unmount();
 
-    getEventPageAtSportAddressMock.mockResolvedValue({ error: { error: { code: 'FST_ERR_VALIDATION', message: 'params/sportUrlSegment must match pattern' } }, status: 400 });
+    getEventPageAtSportAddressMock.mockResolvedValue({ error: { error: { code: 'FST_ERR_VALIDATION', kind: 'INVALID_REQUEST', message: 'params/sportUrlSegment must match pattern' } }, status: 400 });
     renderPage('/play/American_Football/championship-weekend');
     expect(await screen.findByTestId('event-page-moved')).toBeInTheDocument();
     expect(getEventPageAtSportAddressMock).toHaveBeenCalled();
   });
 
   it('shows the error state with a retry when an address from before the league was in it cannot be read', async () => {
-    getEventPageAtSportAddressMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', message: 'Down.' } }, status: 500 });
+    getEventPageAtSportAddressMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'Down.' } }, status: 500 });
     renderPage('/play/football/championship-weekend');
 
     expect(await screen.findByTestId('event-page-error')).toBeInTheDocument();
@@ -215,19 +215,19 @@ describe('Event page', () => {
   });
 
   it('says an address with no page has moved, whether the API has no page there or refuses the address as one no page could have', async () => {
-    getEventPageMock.mockResolvedValue({ error: { error: { code: 'EVENT_PAGE_NOT_FOUND', message: 'There is no event page at that address.' } }, status: 404 });
+    getEventPageMock.mockResolvedValue({ error: { error: { code: 'EVENT_PAGE_NOT_FOUND', kind: 'NOT_FOUND', message: 'There is no event page at that address.' } }, status: 404 });
     const { unmount } = renderPage('/play/football/nfl/no-such-page');
     expect(await screen.findByTestId('event-page-moved')).toBeInTheDocument();
     unmount();
 
-    getEventPageMock.mockResolvedValue({ error: { error: { code: 'FST_ERR_VALIDATION', message: 'params/sportUrlSegment must match pattern' } }, status: 400 });
+    getEventPageMock.mockResolvedValue({ error: { error: { code: 'FST_ERR_VALIDATION', kind: 'INVALID_REQUEST', message: 'params/sportUrlSegment must match pattern' } }, status: 400 });
     renderPage('/play/American_Football/nfl/championship-weekend');
     expect(await screen.findByTestId('event-page-moved')).toBeInTheDocument();
     expect(getEventPageMock).toHaveBeenCalled();
   });
 
   it('shows an error, not the moved page, when the page cannot load, and Try again reads the page again', async () => {
-    getEventPageMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', message: 'Down.' } }, status: 500 });
+    getEventPageMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'Down.' } }, status: 500 });
     renderPage();
 
     expect(await screen.findByTestId('event-page-error')).toHaveTextContent("We couldn't load this event.");

@@ -14,7 +14,7 @@ function pick(overrides: Partial<SurvivorWeekPick> = {}): SurvivorWeekPick {
 function game(overrides: Partial<Game> = {}): Game {
   return {
     opponent: 'Buffalo Bills', opponentShortName: 'BUF', sideNumber: 2, homeAway: 'HOME',
-    scheduledDate: '2026-11-15T18:00:00.000Z', status: 'COMPLETED', teamScore: 27, opponentScore: 20, ...overrides,
+    scheduledDate: '2026-11-15T18:00:00.000Z', status: 'COMPLETED', outcome: 'WON', teamScore: 27, opponentScore: 20, ...overrides,
   };
 }
 

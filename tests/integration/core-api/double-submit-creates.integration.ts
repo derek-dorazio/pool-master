@@ -82,19 +82,19 @@ describe('a create sent twice at once', () => {
     await expect(getPrisma().leagueMembership.count({ where: { userId: creator.user.id } })).resolves.toBe(1);
   });
 
-  it('createLeagueSquad makes one team and refuses the other request with 400 SQUAD_NAME_TAKEN, the name the first one took, not a 500', async () => {
+  it('createLeagueSquad makes one team and refuses the other request with 409 SQUAD_NAME_TAKEN, the name the first one took, not a 500', async () => {
     const { leagueId } = await leagueWithCommissioner();
     const member = await memberWithoutTeam(leagueId, 'Teamless Member');
     const send = () => getApp().inject({ method: 'POST', url: API_ROUTES.squads.list(leagueId), headers: member.headers, payload: { name: 'Twice Named' } });
 
     const { other } = successAndOther(await Promise.all([send(), send()]), 201);
 
-    expect(refusal(other)).toEqual([400, 'SQUAD_NAME_TAKEN']);
+    expect(refusal(other)).toEqual([409, 'SQUAD_NAME_TAKEN']);
     await expect(getPrisma().squad.count({ where: { leagueId, name: 'Twice Named' } })).resolves.toBe(1);
     await expect(getPrisma().squadMembership.count({ where: { leagueId, userId: member.user.id } })).resolves.toBe(1);
   });
 
-  it('createLeagueSquad sent at once under two names makes one team and refuses the other request with 400 SQUAD_MEMBERSHIP_CONFLICT, one team per member, not a 500', async () => {
+  it('createLeagueSquad sent at once under two names makes one team and refuses the other request with 409 SQUAD_MEMBERSHIP_CONFLICT, one team per member, not a 500', async () => {
     const { leagueId } = await leagueWithCommissioner();
     const member = await memberWithoutTeam(leagueId, 'Defaulted Member');
     // The second request's team name is free, so it loses at the member's one team per league.
@@ -102,7 +102,7 @@ describe('a create sent twice at once', () => {
 
     const { other } = successAndOther(await Promise.all([send('First Name'), send('Second Name')]), 201);
 
-    expect(refusal(other)).toEqual([400, 'SQUAD_MEMBERSHIP_CONFLICT']);
+    expect(refusal(other)).toEqual([409, 'SQUAD_MEMBERSHIP_CONFLICT']);
     await expect(getPrisma().squadMembership.count({ where: { leagueId, userId: member.user.id } })).resolves.toBe(1);
     await expect(getPrisma().squad.count({ where: { leagueId, name: { in: ['First Name', 'Second Name'] } } })).resolves.toBe(1);
   });

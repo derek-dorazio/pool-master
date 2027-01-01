@@ -45,7 +45,7 @@ const STATUS_BY_CODE: Record<ProviderDocumentErrorCode, number> = {
   PROVIDER_DOCUMENT_SHAPE_VERSION: 422,
   PROVIDER_DOCUMENT_IS_THE_SAMPLE: 422,
   PROVIDER_DOCUMENT_SCOPE_UNKNOWN: 422,
-  PROVIDER_DOCUMENT_NOTHING_TO_SYNC: 422,
+  PROVIDER_DOCUMENT_NOTHING_TO_SYNC: 409,
   TEST_DATA_NOT_ALLOWED: 403,
 };
 
@@ -139,7 +139,7 @@ export class ProviderDocumentService {
    * PROVIDER_LEAGUE_DISABLED for a league that is switched off, whose syncs could only fail; 422
    * PROVIDER_DOCUMENT_IS_THE_SAMPLE for a sample sent back with its body unchanged; 422
    * PROVIDER_DOCUMENT_SCOPE_UNKNOWN when nothing synced from the provider league has the id the
-   * document names; 422 PROVIDER_DOCUMENT_NOTHING_TO_SYNC when what has it takes no sync of the
+   * document names; 409 PROVIDER_DOCUMENT_NOTHING_TO_SYNC when what has it takes no sync of the
    * kind now, and for game scores none of whose games a Game of those events holds an id for.
    * Game scores are synced only for the events whose Games the document names (#3288); a game no
    * Game holds is answered in `gamesNotHeld`. 403 TEST_DATA_NOT_ALLOWED for a document of the test data provider in an environment

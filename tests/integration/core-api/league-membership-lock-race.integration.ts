@@ -83,11 +83,11 @@ describe('a league membership never ends while it is being changed for that memb
     return { leagueId, member, left: first === 'LEAVE' ? one : two, promoted: first === 'LEAVE' ? two : one };
   }
 
-  it('refuses with 400 LEAGUE_MEMBER_INACTIVE to promote a member whose leave took the league first, leaving their ended membership a plain member', async () => {
+  it('refuses with 409 LEAGUE_MEMBER_INACTIVE to promote a member whose leave took the league first, leaving their ended membership a plain member', async () => {
     const { leagueId, member, left, promoted } = await leaveAndPromote('Leave Then Promote', 'LEAVE');
 
     expect(left.statusCode).toBe(200);
-    expect(statusAndCode(promoted)).toBe('400 LEAGUE_MEMBER_INACTIVE');
+    expect(statusAndCode(promoted)).toBe('409 LEAGUE_MEMBER_INACTIVE');
     await expect(membershipOf(leagueId, member.user.id)).resolves.toEqual({ status: 'INACTIVE', role: 'MEMBER' });
     await expect(findInvariantViolations(leagueId)).resolves.toEqual([]);
   });

@@ -13,7 +13,7 @@ function wrapper({ children }: { children: ReactNode }) {
   return <QueryClientProvider client={new QueryClient()}>{children}</QueryClientProvider>;
 }
 
-const refusal = { error: { error: { code: 'SPORT_EVENT_NOT_FOUND', message: 'No such event.' } }, status: 404 };
+const refusal = { error: { error: { code: 'SPORT_EVENT_NOT_FOUND', kind: 'NOT_FOUND', message: 'No such event.' } }, status: 404 };
 
 describe('the Event page reads', () => {
   it('fails the overview read when the API refuses it', async () => {

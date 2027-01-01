@@ -73,7 +73,7 @@ describe('useSportEventSlotTiebreakersQuery', () => {
   });
 
   it('fails with the API\'s error when the read answers without slots', async () => {
-    listEventSlotTiebreakersMock.mockResolvedValue({ error: { error: { code: 'EVENT_NOT_FOUND', message: 'No such event.' } } });
+    listEventSlotTiebreakersMock.mockResolvedValue({ error: { error: { code: 'EVENT_NOT_FOUND', kind: 'NOT_FOUND', message: 'No such event.' } } });
     const { result } = renderHook(() => useSportEventSlotTiebreakersQuery('evt-1'), { wrapper: wrapperFor(newClient()) });
 
     await waitFor(() => expect(result.current.isError).toBe(true));

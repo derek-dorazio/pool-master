@@ -178,7 +178,7 @@ describe('poolmaster API client correlation headers', () => {
           JSON.stringify({
             error: {
               code: 'AUTH_SESSION_REQUIRED',
-              message: 'Authenticated session required',
+              kind: 'NOT_SIGNED_IN', message: 'Authenticated session required',
             },
           }),
           {
@@ -238,7 +238,7 @@ describe('poolmaster API client correlation headers', () => {
           JSON.stringify({
             error: {
               code: 'ROOT_ADMIN_SESSION_REQUIRED',
-              message: 'Authenticated root-admin session required',
+              kind: 'INVALID_REQUEST', message: 'Authenticated root-admin session required',
             },
           }),
           {
@@ -309,13 +309,13 @@ describe('poolmaster API client correlation headers', () => {
       if (pathname === '/api/v1/auth/refresh') {
         refreshCalls += 1;
         if (refreshCalls > 1) {
-          return json({ error: { code: 'INVALID_REFRESH_TOKEN', message: 'Invalid or expired refresh token' } }, 401);
+          return json({ error: { code: 'INVALID_REFRESH_TOKEN', kind: 'NOT_SIGNED_IN', message: 'Invalid or expired refresh token' } }, 401);
         }
         sessionValid = true;
         return json({ accessToken: 'access-2', refreshToken: 'refresh-2', csrfToken: 'csrf-2' }, 200);
       }
       if (!sessionValid) {
-        return json({ error: { code: 'AUTH_ACCESS_TOKEN_INVALID', message: 'Invalid or expired access token' } }, 401);
+        return json({ error: { code: 'AUTH_ACCESS_TOKEN_INVALID', kind: 'NOT_SIGNED_IN', message: 'Invalid or expired access token' } }, 401);
       }
       return json({ leagues: [] }, 200);
     }
@@ -337,7 +337,7 @@ describe('poolmaster API client correlation headers', () => {
 
   it('throws the refusal as an ApiError carrying the envelope code, so no call site reads an error field', async () => {
     vi.stubGlobal('fetch', vi.fn<typeof fetch>().mockResolvedValue(
-      new Response(JSON.stringify({ error: { code: 'CONTEST_FULL', message: 'Contest is full' } }), {
+      new Response(JSON.stringify({ error: { code: 'CONTEST_FULL', kind: 'CONFLICT', message: 'Contest is full' } }), {
         status: 400,
         headers: { 'Content-Type': 'application/json' },
       }),
@@ -389,7 +389,7 @@ describe('poolmaster API client correlation headers', () => {
 
   it('does not refresh the session when an auth-lifecycle call such as login is refused with 401', async () => {
     const fetchSpy = vi.fn<typeof fetch>().mockResolvedValue(
-      new Response(JSON.stringify({ error: { code: 'AUTH_SESSION_REQUIRED', message: 'Bad credentials' } }), {
+      new Response(JSON.stringify({ error: { code: 'AUTH_SESSION_REQUIRED', kind: 'NOT_SIGNED_IN', message: 'Bad credentials' } }), {
         status: 401,
         headers: { 'Content-Type': 'application/json' },
       }),
@@ -412,8 +412,8 @@ describe('poolmaster API client correlation headers', () => {
     const json = (body: unknown, status: number) =>
       new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
     const fetchSpy = vi.fn<typeof fetch>()
-      .mockResolvedValueOnce(json({ error: { code: 'AUTH_ACCESS_TOKEN_INVALID', message: 'expired' } }, 401))
-      .mockResolvedValueOnce(json({ error: { code: 'INVALID_REFRESH_TOKEN', message: 'refused' } }, 401));
+      .mockResolvedValueOnce(json({ error: { code: 'AUTH_ACCESS_TOKEN_INVALID', kind: 'NOT_SIGNED_IN', message: 'expired' } }, 401))
+      .mockResolvedValueOnce(json({ error: { code: 'INVALID_REFRESH_TOKEN', kind: 'NOT_SIGNED_IN', message: 'refused' } }, 401));
     vi.stubGlobal('fetch', fetchSpy);
 
     try {

@@ -5,7 +5,7 @@
  * the global error handler unchanged.
  */
 import { expect } from '@jest/globals';
-import { InvitationState } from '@poolmaster/shared/domain';
+import { CodedError, InvitationState } from '@poolmaster/shared/domain';
 import { createInvitationHandlers } from '../../../packages/core-api/src/modules/leagues/invitation-handler';
 import {
   AlreadyLeagueMemberError,
@@ -13,7 +13,6 @@ import {
   InvitationNotFoundError,
   InvitationService,
 } from '../../../packages/core-api/src/modules/leagues/invitation-service';
-import { SquadNameTakenError, SquadOperationError } from '../../../packages/core-api/src/modules/squads/errors';
 import { buildInvitation, buildLeague, buildMembership, buildUser } from '../../factories';
 import { authUser, callHandler, stubRequest } from '../../support/handler-call';
 import { fakeUserRepo } from '../../support/repo-fakes';
@@ -116,24 +115,14 @@ describe('league invitation handlers: success', () => {
     expect(fake.acceptInvitation).toHaveBeenCalledWith('JOIN123', 'user-2', { name: 'Beer Bellies', iconKey: 'TURBO_TURTLE_MIDNIGHT' });
   });
 
-  it('answers an acceptance whose team name is taken with 400 and the request field it is about', async () => {
-    const handlers = handlersOver(service({ acceptInvitation: () => Promise.reject(new SquadNameTakenError('Taken', 'teamName')) }));
+  it.each([
+    ['a team name another team holds', new CodedError('SQUAD_NAME_TAKEN', 'Taken', { field: 'teamName' })],
+    ['a blank team name', new CodedError('SQUAD_NAME_REQUIRED', 'Blank')],
+    ['a member already on a team', new CodedError('SQUAD_MEMBERSHIP_CONFLICT', 'Already on a team')],
+  ])('passes the team refusal of %s on unchanged, for the app\'s error handler to answer from its code', async (_refusal, refused) => {
+    const handlers = handlersOver(service({ acceptInvitation: () => Promise.reject(refused) }));
 
-    expect(await callHandler(handlers.acceptInvitation, requests.acceptInvitation()))
-      .toMatchObject({ statusCode: 400, body: { error: { code: 'SQUAD_NAME_TAKEN', details: { field: 'teamName' } } } });
-  });
-
-  it('answers an acceptance with a blank team name with 400 and the team refusal\'s own code', async () => {
-    const handlers = handlersOver(service({ acceptInvitation: () => Promise.reject(new SquadOperationError('Blank', 'SQUAD_NAME_REQUIRED')) }));
-
-    expect(await callHandler(handlers.acceptInvitation, requests.acceptInvitation())).toMatchObject({ statusCode: 400, body: { error: { code: 'SQUAD_NAME_REQUIRED' } } });
-  });
-
-  it('leaves a team refusal that is not about the chosen name, SQUAD_MEMBERSHIP_CONFLICT, to its own answer rather than a team-name 400', async () => {
-    const conflict = new SquadOperationError('Already on a team', 'SQUAD_MEMBERSHIP_CONFLICT');
-    const handlers = handlersOver(service({ acceptInvitation: () => Promise.reject(conflict) }));
-
-    await expect(callHandler(handlers.acceptInvitation, requests.acceptInvitation())).rejects.toBe(conflict);
+    await expect(callHandler(handlers.acceptInvitation, requests.acceptInvitation())).rejects.toBe(refused);
   });
 
   it('answers an acceptance whose account is gone with 404 USER_NOT_FOUND', async () => {
@@ -162,19 +151,19 @@ describe('league invitation handlers: refusals', () => {
   });
 
   it.each([
-    ['sendInvitations', 400], ['generateInviteLink', 400], ['acceptInvitation', 400], ['getInvitationPreview', 400],
-    ['resendInvitation', 409], ['revokeInviteLink', 409],
-  ] as const)('%s answers an invalid invitation with %i and its own code', async (handler, status) => {
+    ['sendInvitations'], ['generateInviteLink'], ['acceptInvitation'], ['getInvitationPreview'],
+    ['resendInvitation'], ['revokeInviteLink'],
+  ] as const)('%s answers an expired invitation with 400 and its own code', async (handler) => {
     const handlers = handlersOver(service({ [methodOf[handler]]: () => Promise.reject(new InvitationInvalidError('Expired', 'LEAGUE_INVITATION_EXPIRED')) }));
 
-    expect(await callHandler(handlers[handler], requests[handler]())).toMatchObject({ statusCode: status, body: { error: { code: 'LEAGUE_INVITATION_EXPIRED' } } });
+    expect(await callHandler(handlers[handler], requests[handler]())).toMatchObject({ statusCode: 400, body: { error: { code: 'LEAGUE_INVITATION_EXPIRED' } } });
   });
 
-  it('acceptInvitation answers someone already in the league with 400 LEAGUE_ALREADY_MEMBER, offering them the way to it', async () => {
+  it('acceptInvitation answers someone already in the league with 409 LEAGUE_ALREADY_MEMBER, offering them the way to it', async () => {
     const handlers = handlersOver(service({ acceptInvitation: () => Promise.reject(new AlreadyLeagueMemberError()) }));
 
     expect(await callHandler(handlers.acceptInvitation, requests.acceptInvitation())).toMatchObject({
-      statusCode: 400,
+      statusCode: 409,
       body: { error: { code: 'LEAGUE_ALREADY_MEMBER', details: { offers: 'GO_TO_LEAGUE' } } },
     });
   });
