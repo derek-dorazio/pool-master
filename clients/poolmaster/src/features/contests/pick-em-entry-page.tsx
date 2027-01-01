@@ -18,7 +18,7 @@ import { ContestEntryFrame } from './contest-header';
 import { EntryFinishCard } from './entry-finish-card';
 import { entryFinishStatus, entryStatusLine } from './entry-status-line';
 import { contestMatchNoun, contestParticipantNoun, contestScoreUnit, gamePickErrorValues } from './contest-sport';
-import { PickEmGames } from './pick-em-games';
+import { PickEmGames } from './components';
 import {
   isPlayoffSurvivor,
   isSurvivorWeek,
