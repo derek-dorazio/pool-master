@@ -27,6 +27,11 @@ Read the operation's comment in the generated SDK before using it. `Purpose:` mu
 `Don't use for:` must not be, and `Detail:` names the call for one row. A list row that lacks
 something the design shows is raised with the plan, not filled in by a second call per row.
 
+Then check the answer holds every status, reason, choice and time the page shows or acts on. The
+page works out none of them: `rules/react-ui-rules.md` §3 *The web never reworks an API answer*
+has the five-part test for what may stay in the web. Where a fact is missing, stop on that point
+and raise it, and carry on with what does not depend on it.
+
 ## Before you build any UI
 
 Take the ticket's **Pieces** table and check its four parts: the template, the piece for each

@@ -140,8 +140,8 @@ const MOCK_CONTEST_FEED_IMPORTS = {
 };
 
 /**
- * #4374 — page folders whose files draw no raw element at all, such as
- * 'clients/poolmaster/src/features/teams'. A folder is added by the last PR of its page group
+ * #4374, #4399 — page folders whose files draw no raw element at all and work out no status, rule
+ * or time, such as 'clients/poolmaster/src/features/teams'. A folder is added by the last PR of its page group
  * (epic #4368), with every finding fixed; no single file is ever listed. When the list is all of
  * `features/**` except `shared/ui`, the list goes and the block names `features/**`.
  */
@@ -411,12 +411,26 @@ export default tseslint.config(
   },
   // #4374: a finished page folder names components only. Its product pieces draw their own
   // elements, in `components/`, where the gallery build asks each for a story and an entry.
-  ...CLOSED_PAGE_FOLDERS.map((folder) => ({
-    files: [`${folder}/**/*.tsx`],
-    ignores: ['clients/poolmaster/src/features/*/components/**', '**/*.test.tsx', '**/*.spec.tsx', '**/*.stories.tsx'],
-    plugins: { poolmaster },
-    rules: { 'poolmaster/no-bare-ui-controls': ['error', { elements: 'all' }] },
-  })),
+  // #4399: the API's answer says every status, rule and time, so the whole folder, its product
+  // pieces, hooks and helpers included, works none out.
+  ...CLOSED_PAGE_FOLDERS.flatMap((folder) => {
+    // A feature's `test/` holds fixtures that play the API, so stating a status is their job.
+    const tests = ['**/*.test.{ts,tsx}', '**/*.spec.{ts,tsx}', '**/*.stories.tsx', 'clients/poolmaster/src/features/*/test/**'];
+    return [
+      {
+        files: [`${folder}/**/*.{ts,tsx}`],
+        ignores: tests,
+        plugins: { poolmaster },
+        rules: { 'poolmaster/no-bare-ui-controls': ['error', { logic: 'none' }] },
+      },
+      {
+        files: [`${folder}/**/*.tsx`],
+        ignores: ['clients/poolmaster/src/features/*/components/**', ...tests],
+        plugins: { poolmaster },
+        rules: { 'poolmaster/no-bare-ui-controls': ['error', { elements: 'all', logic: 'none' }] },
+      },
+    ];
+  }),
   {
     // #1962: a page shows its sentences through displayString (page.<feature>.* keys). Root admin
     // pages are not localized (Derek, 2026-12-04).
