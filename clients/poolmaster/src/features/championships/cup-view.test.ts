@@ -27,10 +27,10 @@ describe('cup view', () => {
   it('says a counted contest was won by its winners, and why the others have not counted', () => {
     expect(cupContestNote(buildCupContest({
       winners: [{ squadId: 'a', squadName: 'Eagles' }, { squadId: 'b', squadName: 'Birdies' }, { squadId: 'c', squadName: 'Bogeys' }],
-    }))).toBe('Won by Eagles, Birdies and Bogeys');
-    expect(cupContestNote(buildCupContest({ count: 'NO_RESULT' }))).toBe(displayString('page.championships.viewAllCancelled'));
-    expect(cupContestNote(buildCupContest({ count: 'LIVE' }))).toBe(displayString('page.championships.cupCountsOnceFinal'));
-    expect(cupContestNote(buildCupContest({ count: 'OPEN' }))).toBe(displayString('page.championships.cupCountsOnceFinal'));
+    }), 'en-US')).toBe('Won by Eagles, Birdies, and Bogeys');
+    expect(cupContestNote(buildCupContest({ count: 'NO_RESULT' }), 'en-US')).toBe(displayString('page.championships.viewAllCancelled'));
+    expect(cupContestNote(buildCupContest({ count: 'LIVE' }), 'en-US')).toBe(displayString('page.championships.cupCountsOnceFinal'));
+    expect(cupContestNote(buildCupContest({ count: 'OPEN' }), 'en-US')).toBe(displayString('page.championships.cupCountsOnceFinal'));
   });
 
   it('shows the cups the API says are shown, and announces only the ones it says were crowned in the last few days', () => {
@@ -81,15 +81,15 @@ describe('cup view', () => {
       ],
     });
     expect(cupLeaders(shared).map((row) => row.squadName)).toEqual(['Eagles', 'Birdies']);
-    expect(describeCupStanding(shared, { squadId: 'c', isViewer: true })).toBe('Eagles and Birdies share the lead · you are 3rd');
+    expect(describeCupStanding(shared, { squadId: 'c', isViewer: true }, 'en-US')).toBe('Eagles and Birdies share the lead · you are 3rd');
   });
 
   it('sums a cup up as its leader and the focus squad\'s place, by name when the focus is not the viewer', () => {
     const cup = buildRunningCup();
-    expect(describeCupStanding(cup, { squadId: 'team-1', isViewer: true })).toBe('Birdie Bandits leads · you are 2nd');
-    expect(describeCupStanding(cup, { squadId: 'team-3', isViewer: false })).toBe('Birdie Bandits leads · Bogey Men is 3rd');
-    expect(describeCupStanding(cup, { squadId: null, isViewer: true })).toBe('Birdie Bandits leads');
-    expect(describeCupStanding(buildCup(), { squadId: 'team-1', isViewer: true })).toBe('No contest has counted yet');
+    expect(describeCupStanding(cup, { squadId: 'team-1', isViewer: true }, 'en-US')).toBe('Birdie Bandits leads · you are 2nd');
+    expect(describeCupStanding(cup, { squadId: 'team-3', isViewer: false }, 'en-US')).toBe('Birdie Bandits leads · Bogey Men is 3rd');
+    expect(describeCupStanding(cup, { squadId: null, isViewer: true }, 'en-US')).toBe('Birdie Bandits leads');
+    expect(describeCupStanding(buildCup(), { squadId: 'team-1', isViewer: true }, 'en-US')).toBe('No contest has counted yet');
   });
 
   it('says who won a crowned cup and where the focus squad finished', () => {
@@ -102,9 +102,9 @@ describe('cup view', () => {
       ],
     });
 
-    expect(describeCupStanding(cup, { squadId: 'team-1', isViewer: true })).toBe('Birdie Bandits won · you were 2nd');
-    expect(describeCupStanding(cup, { squadId: 'team-3', isViewer: false })).toBe('Birdie Bandits won · Bogey Men was 3rd');
-    expect(describeCupStanding(shared, { squadId: null, isViewer: true })).toBe('Eagles and Birdies share the cup');
+    expect(describeCupStanding(cup, { squadId: 'team-1', isViewer: true }, 'en-US')).toBe('Birdie Bandits won · you were 2nd');
+    expect(describeCupStanding(cup, { squadId: 'team-3', isViewer: false }, 'en-US')).toBe('Birdie Bandits won · Bogey Men was 3rd');
+    expect(describeCupStanding(shared, { squadId: null, isViewer: true }, 'en-US')).toBe('Eagles and Birdies share the cup');
   });
 
   it('picks a live contest as the next to count before an open one that starts sooner', () => {
@@ -133,7 +133,7 @@ describe('cup view', () => {
     expect(describeProjection({
       ...projection,
       contests: [...projection.contests, { contestId: 'contest-5', name: 'Wyndham Budget' }],
-    })).toBe('The greyed column shows where each team would stand if Tour Championship Tiers and Wyndham Budget ended now.');
+    }, 'en-US')).toBe('The greyed column shows where each team would stand if Tour Championship Tiers and Wyndham Budget ended now.');
   });
 
 });

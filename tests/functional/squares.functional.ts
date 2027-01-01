@@ -245,7 +245,7 @@ describe('SDK Functional: Super Bowl squares', () => {
       client: commissioner.client,
       path: { id: league.id },
       body: { name: `Late Squares ${RUN}`, sportEventIds: [event.id], sportEventRoundMatchGameId: superBowlGameId, contestType: ContestType.SQUARES, templateId: preset.id },
-    }), { status: 422, code: 'CONTEST_SQUARES_GAME_STARTED' });
+    }), { status: 409, code: 'CONTEST_SQUARES_GAME_STARTED' });
     const otherPreset = expectDefined(expectDefined((await listContestConfigTemplates({ client: commissioner.client, query: { sportLeagueId } })).data).templates
       .find((template) => template.contestFormat !== ContestFormat.SQUARES), 'a setup of the league other than squares');
     expectFunctionalError(await createContest({
@@ -253,7 +253,7 @@ describe('SDK Functional: Super Bowl squares', () => {
       client: commissioner.client,
       path: { id: league.id },
       body: { name: `Late ${otherPreset.templateKey} ${RUN}`, sportEventIds: [event.id], contestType: otherPreset.contestType, templateId: otherPreset.id },
-    }), { status: 422, code: 'CONTEST_FIRST_GAME_STARTED' });
+    }), { status: 409, code: 'CONTEST_FIRST_GAME_STARTED' });
     const live = expectMatchesSchema(SquaresBoardResponseSchema, (await getSquaresBoard({ client: bob.client, path: { contestId } })).data);
     // The board names its game as the choice did, and says which of its scoring moments is the final one.
     expect([live.game.isNeutralSite, live.game.sideResults.map((side) => side.homeAway)]).toEqual([false, [HomeAway.AWAY, HomeAway.HOME]]);

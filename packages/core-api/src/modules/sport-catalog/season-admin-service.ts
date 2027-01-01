@@ -69,7 +69,7 @@ export class SeasonAdminService {
 
   /**
    * Adds the Season after the league's latest, with its follow-up events sync in the same write.
-   * 404 SPORT_LEAGUE_NOT_FOUND; 422 SPORT_LEAGUE_NOT_SYNCED for a league with no feed,
+   * 404 SPORT_LEAGUE_NOT_FOUND; 409 SPORT_LEAGUE_NOT_SYNCED for a league with no feed,
    * SEASON_DATES_INVALID when it does not end after it starts, SEASON_NOT_AFTER_LATEST when its
    * championship year or start is not after the latest Season's, SEASON_OVERLAPS when it starts
    * before the latest Season ends; 409 PROVIDER_SEASON_ID_TAKEN when

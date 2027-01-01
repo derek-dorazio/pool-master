@@ -219,7 +219,7 @@ describe('League › Contest types', () => {
 
   it('says the contest types could not be loaded when the catalog fails, rather than showing an empty menu', async () => {
     primeMocks('MEMBER');
-    getContestTypesCatalogMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', message: 'boom' } }, response: { status: 500 } });
+    getContestTypesCatalogMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'boom' } }, response: { status: 500 } });
     renderPage();
 
     expect(await screen.findByText("We couldn't load the contest types.")).toBeInTheDocument();

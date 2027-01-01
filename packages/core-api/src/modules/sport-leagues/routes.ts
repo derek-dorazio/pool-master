@@ -143,7 +143,7 @@ export function sportLeaguesModule(fastify: FastifyInstance, opts: SportLeaguesM
       summary: 'Add a test slot to the current Season',
       description: 'A labelled test slot of one of the league\'s slot definitions, in its current Season (QA only, #2004): the sync never reads or writes it, and a test event is loaded onto it as documents of the league\'s push provider, which name the slot by its id (#3290). '
         + 'It copies the definition\'s series format and pairing, and its dates are the test event\'s. '
-        + '404 SPORT_LEAGUE_NOT_FOUND, SLOT_DEFINITION_NOT_FOUND; 422 SPORT_LEAGUE_HAS_NO_SEASON, TEST_SLOT_ENDS_BEFORE_START, SLOT_COMPETITION_NOT_IN_SEASON when the current Season lacks the competition of the definition; 409 TEST_SLOT_LABEL_TAKEN. Root admin only.' + ' ' + YEAR_CLOSED_REFUSAL,
+        + '404 SPORT_LEAGUE_NOT_FOUND, SLOT_DEFINITION_NOT_FOUND; 409 SPORT_LEAGUE_HAS_NO_SEASON, SLOT_COMPETITION_NOT_IN_SEASON when the current Season lacks the competition of the definition, TEST_SLOT_LABEL_TAKEN; 422 TEST_SLOT_ENDS_BEFORE_START. Root admin only.' + ' ' + YEAR_CLOSED_REFUSAL,
       operationId: 'createTestSlot',
       params: SPORT_LEAGUE_PARAMS,
       body: schemaRef('CreateTestSlotRequest'),
@@ -177,10 +177,10 @@ export function sportLeaguesModule(fastify: FastifyInstance, opts: SportLeaguesM
       summary: 'Update a sport league',
       description: 'The current Season is never set here: the daily recompute sets it (#2003). '
         + 'Which provider each sync reads is `selectSyncProviders`\' (#3288). '
-        + '422 SPORT_LEAGUE_NOT_SYNCED when the save turns the league on with no events provider: every active league is provider-synced (#2624). '
+        + '409 SPORT_LEAGUE_NOT_SYNCED when the save turns the league on with no events provider: every active league is provider-synced (#2624). '
         + 'autoReleaseDaysBeforeStart sets how many days before its next slot to start a synced draft event is released on its own once its ready checks pass (#2049), within the league\'s autoReleaseDaysRange, or null for never (#1823). '
         + '422 PROFILE_FIRST_SOURCES_DIFFER when the league\'s tier and pricing profiles, as the update leaves them, start with different sources (#2160). '
-        + '422 PLATFORM_TIER_PROFILE_TIER_TOO_SMALL when platformTierProfileId would leave a tier of a team playoff the league has a tiered contest setup for with too few teams, every place in its field filled (#4367), its `details` a `PlayoffTierTooSmallDetails` naming the tier. '
+        + '409 PLATFORM_TIER_PROFILE_TIER_TOO_SMALL when platformTierProfileId would leave a tier of a team playoff the league has a tiered contest setup for with too few teams, every place in its field filled (#4367), its `details` a `PlayoffTierTooSmallDetails` naming the tier. '
         + '422 PLAYER_TIER_PROFILE_NOT_BY_RATING when playerPlatformTierProfileId names a profile whose first source is not RATING (#2030). '
         + '409 SPORT_LEAGUE_CLUTCH_CARD_RUNNING when clearing the scoring, rating or player tier profile would leave the league no longer offering the Clutch Card while one of its Clutch Cards is not yet finished (#3520), its `details` a `ClutchCardsRunningDetails` naming them (#3557). '
         + '404 PLATFORM_LOCK_PROFILE_NOT_FOUND when platformLockProfileId names no lock profile. Another lock profile works out again, by job, the locks still ahead of the league\'s unfinished events, by the one lock rule; lockProfileChange answers how many events and hand-set locks that moves (#3080). Root admin only.',
@@ -198,7 +198,7 @@ export function sportLeaguesModule(fastify: FastifyInstance, opts: SportLeaguesM
       tags: TAGS,
       summary: 'Choose the provider some of a sport league\'s syncs read',
       description: 'The one writer of which provider league each of a sport league\'s syncs reads (#3288): the syncs named, or every sync the provider league offers the league, read it from now on, mapping the league to it when it is not yet; a null provider league turns them off (turning the events sync off turns every sync off). '
-        + 'Refused as `previewSyncProviderChange` answers for the same change, by the same function: 404 PROVIDER_LEAGUE_NOT_FOUND, 422 PROVIDER_SPORT_MISMATCH, 422 PROVIDER_NOT_FOUND, 422 SYNC_KIND_NOT_OFFERED, 422 SYNC_PROVIDER_EVENTS_REQUIRED, 422 SPORT_LEAGUE_NOT_SYNCED, and 409 PROVIDER_SWITCH_NOT_READY unless the preview is READY, its `details` a `ProviderSwitchNotReadyDetails` with the preview\'s state, blockers and stranded Clutch Cards (#3557) (a sync moving to another provider league waits for the newest re-map onto it to finish and for the league\'s open ERROR findings, #2032; a change of the box scores sync to a provider sending no player stats, or turning it off, waits while a Clutch Card is not yet finished, #3536). '
+        + 'Refused as `previewSyncProviderChange` answers for the same change, by the same function: 404 PROVIDER_LEAGUE_NOT_FOUND, 422 PROVIDER_SPORT_MISMATCH, 409 PROVIDER_NOT_RUNNING, 422 SYNC_KIND_NOT_OFFERED, 409 SYNC_PROVIDER_EVENTS_REQUIRED, 409 SPORT_LEAGUE_NOT_SYNCED, and 409 PROVIDER_SWITCH_NOT_READY unless the preview is READY, its `details` a `ProviderSwitchNotReadyDetails` with the preview\'s state, blockers and stranded Clutch Cards (#3557) (a sync moving to another provider league waits for the newest re-map onto it to finish and for the league\'s open ERROR findings, #2032; a change of the box scores sync to a provider sending no player stats, or turning it off, waits while a Clutch Card is not yet finished, #3536). '
         + 'A provider with a provider league no sync of the league reads any more has its warnings and notices for the league closed (a provider league still read raises its own again on its next sync). Answers which of the league\'s syncs read a provider now. Root admin only.',
       operationId: 'selectSyncProviders',
       params: SPORT_LEAGUE_PARAMS,
@@ -214,11 +214,11 @@ export function sportLeaguesModule(fastify: FastifyInstance, opts: SportLeaguesM
       tags: TAGS,
       summary: 'Preview a change of the provider a sport league\'s syncs read',
       description: 'What `selectSyncProviders` would do with the same change (#3288), from the same function: the syncs it writes and those that switch provider league, which syncs read a provider after it, and its state: READY, CHECKING while the re-map onto the new provider league is queued or running, or BLOCKED with each blocker (a re-map not finished, open ERROR findings, a ranked pick\'em the new poll cannot cover, a Clutch Card not yet finished that would lose its player stats). '
-        + 'Lists the standing admin overrides of facts a switching sync writes, each with what the new provider\'s first sync does to it by its kind (a fill gives way to the first full value; a correction is kept and a differing value held out). Refused as the change is: 404 PROVIDER_LEAGUE_NOT_FOUND, 422 PROVIDER_SPORT_MISMATCH, 422 PROVIDER_NOT_FOUND, 422 SYNC_KIND_NOT_OFFERED, 422 SYNC_PROVIDER_EVENTS_REQUIRED, 422 SPORT_LEAGUE_NOT_SYNCED. Root admin only.',
+        + 'Lists the standing admin overrides of facts a switching sync writes, each with what the new provider\'s first sync does to it by its kind (a fill gives way to the first full value; a correction is kept and a differing value held out). Refused as the change is: 404 PROVIDER_LEAGUE_NOT_FOUND, 422 PROVIDER_SPORT_MISMATCH, 409 PROVIDER_NOT_RUNNING, 422 SYNC_KIND_NOT_OFFERED, 409 SYNC_PROVIDER_EVENTS_REQUIRED, 409 SPORT_LEAGUE_NOT_SYNCED. Root admin only.',
       operationId: 'previewSyncProviderChange',
       params: SPORT_LEAGUE_PARAMS,
       querystring: schemaRef('SyncProviderChangeQuery'),
-      response: { 200: schemaRef('SyncProviderChangeDto'), ...errors(403, 404, 422) },
+      response: { 200: schemaRef('SyncProviderChangeDto'), ...errors(403, 404, 409, 422) },
     },
     handler: handler.previewSyncProviderChange,
   });
@@ -229,7 +229,7 @@ export function sportLeaguesModule(fastify: FastifyInstance, opts: SportLeaguesM
       tags: TAGS,
       summary: 'Delete a sport league',
       description: 'Deletes a sport league nothing uses any more and takes it out of every league\'s favorite sport leagues. '
-        + '409 SPORT_LEAGUE_IN_USE, naming what still uses it, while it has an event in any year, a contest setup, an event page offer, a league\'s cup or a participant: '
+        + '409 SPORT_LEAGUE_IN_USE while it has an event in any year, a contest setup, an event page offer, a league\'s cup or a participant: '
         + 'delete its events first; the others are reference data or league history, and the sport league stays. Root admin only.',
       operationId: 'deleteSportLeague',
       params: SPORT_LEAGUE_PARAMS,
@@ -275,11 +275,11 @@ export function sportLeaguesModule(fastify: FastifyInstance, opts: SportLeaguesM
       tags: TAGS,
       summary: 'List the provider leagues a sport league may sync from',
       description: 'The sport league settings\' provider choices (#2064): every provider league that plays the league\'s sport and that, with its provider, is switched on and running, '
-        + 'each with its provider\'s name, by provider then league name. The same rule as the sync provider write\'s 422 PROVIDER_SPORT_MISMATCH and PROVIDER_NOT_FOUND, so the list never offers one the write refuses. '
+        + 'each with its provider\'s name, by provider then league name. The same rule as the sync provider write\'s 422 PROVIDER_SPORT_MISMATCH and 409 PROVIDER_NOT_RUNNING, so the list never offers one the write refuses. '
         + '404 SPORT_LEAGUE_NOT_FOUND for an unknown sport league. Root admin only.',
       operationId: 'listSyncableProviderLeagues',
       params: SPORT_LEAGUE_PARAMS,
-      response: { 200: schemaRef('SyncableProviderLeagueListResponse'), ...errors(401, 403, 404) },
+      response: { 200: schemaRef('SyncableProviderLeagueListResponse'), ...errors(401, 403, 404, 409, 422) },
     },
     handler: handler.listSyncableProviderLeagues,
   });
@@ -368,7 +368,7 @@ export function sportLeaguesModule(fastify: FastifyInstance, opts: SportLeaguesM
       description: 'Adds the Season after the league\'s latest (#1995), from the facts the admin enters: its name, championship year, dates and its id at the league\'s selected provider. '
         + 'Everything else is copied from the league\'s definitions in one write: its phases, competitions, a slot for every slot definition the selected provider does not place by name, '
         + 'its bracket seats and play-in links. The same write queues the events sync for the new Season, and makes it current when it is already under way. '
-        + '404 SPORT_LEAGUE_NOT_FOUND; 422 SPORT_LEAGUE_NOT_SYNCED for a league with no feed, SEASON_DATES_INVALID when it does not end after it starts, '
+        + '404 SPORT_LEAGUE_NOT_FOUND; 409 SPORT_LEAGUE_NOT_SYNCED for a league with no feed, SEASON_DATES_INVALID when it does not end after it starts, '
         + 'SEASON_NOT_AFTER_LATEST when its championship year or start is not after the latest Season\'s, SEASON_OVERLAPS when it starts before the latest Season ends; 409 PROVIDER_SEASON_ID_TAKEN when another Season has that provider id, '
         + 'SEASON_EXISTS when a Season added meanwhile took its championship year or provider id. Root admin only.',
       operationId: 'createSportLeagueSeason',
@@ -388,10 +388,10 @@ export function sportLeaguesModule(fastify: FastifyInstance, opts: SportLeaguesM
         + 'that has none there, and the id there of each of its events, of each participant that holds none there yet and of each Game. Each row\'s provider value is the definition\'s own key or code, or the event\'s, participant\'s or Game\'s own id, which is how that provider\'s documents name it; an event, participant or Game made later gets its id there as it is made. '
         + 'Run it once the league syncs from such a provider, and again whenever a definition is added: only missing rows are written, so a second call answers zeros. '
         + 'The same write resolves the open SLOT_VALUE_UNMAPPED, CONFERENCE_UNMAPPED and DIVISION_UNMAPPED findings about the values now mapped, and an open SEED_GROUP_UNMAPPED finding only where the competition it names gained a seed group row for its value (a competition with no group of that code keeps its finding); those findings offer this call as WRITE_IDENTITY_MAPPINGS. '
-        + '404 SPORT_LEAGUE_NOT_FOUND; 422 SPORT_LEAGUE_NOT_SYNCED for a league that syncs from no provider, PROVIDER_NAMES_ITS_OWN_VALUES for a league none of whose syncs reads a provider naming our keys. A refusal writes nothing. Root admin only.',
+        + '404 SPORT_LEAGUE_NOT_FOUND; 409 SPORT_LEAGUE_NOT_SYNCED for a league that syncs from no provider, PROVIDER_NAMES_ITS_OWN_VALUES for a league none of whose syncs reads a provider naming our keys. A refusal writes nothing. Root admin only.',
       operationId: 'writeSportLeagueProviderIdentityMappings',
       params: SPORT_LEAGUE_PARAMS,
-      response: { 200: schemaRef('ProviderIdentityMappingsResponse'), ...errors(401, 403, 404, 422) },
+      response: { 200: schemaRef('ProviderIdentityMappingsResponse'), ...errors(401, 403, 404, 409, 422) },
     },
     handler: handler.writeProviderIdentityMappings,
   });

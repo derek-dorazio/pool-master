@@ -43,7 +43,7 @@ afterAll(async () => {
 });
 
 describe('SDK Functional: plan caps (#947)', () => {
-  it('refuses a cap that falls as the plan rises with 400 SETTINGS_INVALID naming the cell, so the Plans page can show it there', async () => {
+  it('refuses a cap that falls as the plan rises with 422 SETTINGS_INVALID naming the cell, so the Plans page can show it there', async () => {
     const admin = await buildRegisteredUser({ displayName: 'Caps Checker' });
     await promoteToRootAdmin(admin);
     const plans = expectDefined((await getSettingsGroup({ client: admin.client, path: { key: 'PLAN_CONFIG' } })).data);
@@ -60,7 +60,7 @@ describe('SDK Functional: plan caps (#947)', () => {
       },
     });
 
-    expect(refused.response?.status).toBe(400);
+    expect(refused.response?.status).toBe(422);
     const error = expectDefined(refused.error).error;
     expect(error.code).toBe('SETTINGS_INVALID');
     expect(error.details).toEqual([expect.objectContaining({ path: ['caps', 'ENTRIES_PER_CONTEST', LeaguePlan.PRO] })]);
@@ -138,7 +138,7 @@ describe('SDK Functional: plan caps (#947)', () => {
       // Start says the women's majors would go over it, and createContest refuses the same.
       expect(await overPlanCap(ridge, womenTemplate)).toBe(true);
       const refused = await create('Ridge Picks', ridge, womenTemplate);
-      expect(refused.response?.status).toBe(409);
+      expect(refused.response?.status).toBe(403);
       expect(refused.error?.error.code).toBe('PLAN_SPORTS_LEAGUE_LIMIT_REACHED');
       // The commissioner is offered the way to a plan with more room (#4312).
       expect(refusalOfferOf(refused.error?.error)).toBe(RefusalOffer.SEE_PLANS);

@@ -81,7 +81,7 @@ export class SeasonSlotGamesService {
   /**
    * A Season slot's games with the Season's feed games it can take, read from the provider now. Not
    * editable once the Season's championship year is closing or settled (#4017).
-   * 404 SEASON_SLOT_NOT_FOUND; 422 SPORT_LEAGUE_SEASON_NOT_MAPPED when the provider has no id for
+   * 404 SEASON_SLOT_NOT_FOUND; 409 SPORT_LEAGUE_SEASON_NOT_MAPPED when the provider has no id for
    * the Season; a provider failure as the events sync's.
    */
   async slotGames(seasonSlotId: string): Promise<SeasonSlotGames> {

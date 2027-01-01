@@ -387,7 +387,7 @@ describe('field refresh from the provider', () => {
   it.each<[string, Error, number, string]>([
     ['an unknown event with 404 EVENT_NOT_FOUND', refusal('EVENT_NOT_FOUND', 404, 'gone'), 404, 'EVENT_NOT_FOUND'],
     ['a test event, which its provider has no id for, with 409 EVENT_NOT_LINKED', refusal('EVENT_NOT_LINKED', 409, 'test event'), 409, 'EVENT_NOT_LINKED'],
-    ['a cancelled event, which no field sync runs on, with 422 EVENT_SYNC_KIND_UNAVAILABLE', refusal('EVENT_SYNC_KIND_UNAVAILABLE', 422, 'cancelled'), 422, 'EVENT_SYNC_KIND_UNAVAILABLE'],
+    ['a cancelled event, which no field sync runs on, with 409 EVENT_SYNC_KIND_UNAVAILABLE', refusal('EVENT_SYNC_KIND_UNAVAILABLE', 409, 'cancelled'), 409, 'EVENT_SYNC_KIND_UNAVAILABLE'],
     ['no provider with 404 SPORT_PROVIDER_NOT_FOUND', refusal('SPORT_PROVIDER_NOT_FOUND', 404), 404, 'SPORT_PROVIDER_NOT_FOUND'],
   ])('answers a field sync refused for %s, with no session read as no actor', async (_label, error, status, code) => {
     const { ingestion, handlers } = fakes();

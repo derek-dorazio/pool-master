@@ -1,5 +1,4 @@
 import { type FastifyInstance } from 'fastify';
-import { globalErrorHandler } from '../../../packages/core-api/src/core/error-handler';
 import { emailUnsubscribeModule } from '../../../packages/core-api/src/modules/email/email-unsubscribe-routes';
 import {
   EmailUnsubscribeLinkInvalidError,
@@ -18,7 +17,6 @@ let app: FastifyInstance;
 beforeEach(async () => {
   unsubscribe.mockReset();
   app = buildTestFastify();
-  app.setErrorHandler(globalErrorHandler);
   await app.register(emailUnsubscribeModule, { preferences: stubInstance(EmailPreferencesService, { unsubscribe }) });
   await app.ready();
 });

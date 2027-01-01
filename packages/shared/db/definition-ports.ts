@@ -20,7 +20,8 @@
  * definition, never this reader.
  */
 
-import type { ContestType, ContestTypeDefinition, PricingProfile, PricingProfileDefinition } from '../domain';
+import type { ApiErrorCode } from '@poolmaster/contract';
+import type { ApiErrorDefinition, ContestType, ContestTypeDefinition, PricingProfile, PricingProfileDefinition } from '../domain';
 
 /**
  * The definition of one member, by its code. Where a set's definition is a union discriminated on
@@ -73,3 +74,14 @@ export type ContestTypeDefinitionReader = DefinitionReader<ContestType, ContestT
  * and the budget they were worked out from (`EventSetSlotReader`, the slot's `salaryCap`).
  */
 export type PricingProfileDefinitionReader = DefinitionReader<PricingProfile, PricingProfileDefinition>;
+
+/**
+ * What each error code is (#4434): its meaning, its kind and whether the same thing can be tried
+ * again. The API's error handler asks it to turn a thrown code into the answer's kind, HTTP
+ * status and message; a sync job asks it whether a provider's refusal is tried again or fails
+ * the job for good (`retryable`).
+ * Don't use for: refusing (throw `CodedError` with the code; nothing is looked up to throw), the
+ * shape of a code's details (`ApiErrorDetailsByCode`), or a code's words on a screen (display
+ * strings).
+ */
+export type ApiErrorDefinitionReader = DefinitionReader<ApiErrorCode, ApiErrorDefinition>;

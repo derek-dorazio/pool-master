@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/lib/errors';
 import { SettingsSaveError } from './settings-save-error';
 
-const conflict = new ApiError({ error: { code: 'SETTINGS_CONFLICT', message: 'Changed by someone else; reload and try again.' } });
+const conflict = new ApiError({ error: { code: 'SETTINGS_CONFLICT', kind: 'CONFLICT', message: 'Changed by someone else; reload and try again.' } });
 
 describe('SettingsSaveError', () => {
   it('shows nothing while the last save has not failed', () => {

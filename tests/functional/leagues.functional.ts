@@ -179,7 +179,7 @@ describe('SDK Functional: Leagues', () => {
     });
 
     expectFunctionalError(rejectedUpdate, {
-      status: 400,
+      status: 409,
       code: 'LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE',
     });
   });
@@ -367,7 +367,7 @@ describe('SDK Functional: Leagues', () => {
       body: { inviteCode, teamName: commissionersTeam.name, teamIconKey: TeamIconKey.TURBO_TURTLE_MIDNIGHT },
     });
 
-    expectFunctionalError(refused, { status: 400, code: 'SQUAD_NAME_TAKEN' });
+    expectFunctionalError(refused, { status: 409, code: 'SQUAD_NAME_TAKEN' });
     const prisma = getFunctionalPrisma();
     await expect(prisma.leagueMembership.count({ where: { leagueId, userId: invitee.userId } })).resolves.toBe(0);
     await expect(prisma.squad.count({ where: { leagueId, createdBy: invitee.userId } })).resolves.toBe(0);
@@ -725,7 +725,7 @@ describe('SDK Functional: Leagues', () => {
     });
 
     expectFunctionalError(demoteSelfResponse, {
-      status: 400,
+      status: 409,
       code: 'LEAGUE_LAST_COMMISSIONER_REQUIRED',
     });
 
@@ -738,7 +738,7 @@ describe('SDK Functional: Leagues', () => {
     });
 
     expectFunctionalError(leaveAsLastCommissionerResponse, {
-      status: 400,
+      status: 409,
       code: 'LEAGUE_LAST_COMMISSIONER_REQUIRED',
     });
 
@@ -924,7 +924,7 @@ describe('SDK Functional: Leagues', () => {
     });
 
     expectFunctionalError(activeDeleteResponse, {
-      status: 400,
+      status: 409,
       code: 'LEAGUE_DELETE_REQUIRES_INACTIVE',
     });
 
@@ -964,7 +964,7 @@ describe('SDK Functional: Leagues', () => {
     });
 
     expectFunctionalError(wrongCodeDeleteResponse, {
-      status: 400,
+      status: 422,
       code: 'LEAGUE_DELETE_CONFIRMATION_MISMATCH',
     });
 
@@ -1031,18 +1031,18 @@ describe('SDK Functional: Leagues', () => {
     expect((await setRole('MEMBER')).response?.status).toBe(200);
     expect((await invite()).response?.status).toBe(201);
     expect((await inviteOwner()).response?.status).toBe(201);
-    expectFunctionalError(await leaveLeague({ throwOnError: false, client: commissioner.client, path: { id: leagueId } }), { status: 400, code: 'LEAGUE_LAST_COMMISSIONER_REQUIRED' });
-    expectFunctionalError(await activateLeague({ throwOnError: false, client: commissioner.client, path: { id: leagueId } }), { status: 400, code: 'LEAGUE_ALREADY_ACTIVE' });
-    expectFunctionalError(await deleteLeague({ throwOnError: false, client: commissioner.client, path: { id: leagueId }, body: { leagueCode } }), { status: 400, code: 'LEAGUE_DELETE_REQUIRES_INACTIVE' });
+    expectFunctionalError(await leaveLeague({ throwOnError: false, client: commissioner.client, path: { id: leagueId } }), { status: 409, code: 'LEAGUE_LAST_COMMISSIONER_REQUIRED' });
+    expectFunctionalError(await activateLeague({ throwOnError: false, client: commissioner.client, path: { id: leagueId } }), { status: 409, code: 'LEAGUE_ALREADY_ACTIVE' });
+    expectFunctionalError(await deleteLeague({ throwOnError: false, client: commissioner.client, path: { id: leagueId }, body: { leagueCode } }), { status: 409, code: 'LEAGUE_DELETE_REQUIRES_INACTIVE' });
 
     // Inactive: every change is refused, leaving included, and its commissioner may activate or delete it.
     await inactivateLeague({ client: commissioner.client, path: { id: leagueId } });
     expect(await readAs(commissioner)).toEqual({ changeRefusal: 'LEAGUE_INACTIVE', canLeave: false, canActivate: true, canDelete: true });
     expect(await readAs(member)).toEqual({ changeRefusal: 'LEAGUE_INACTIVE', canLeave: false, canActivate: false, canDelete: false });
-    expectFunctionalError(await setRole('COMMISSIONER'), { status: 400, code: 'LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE' });
-    expectFunctionalError(await invite(), { status: 400, code: 'LEAGUE_INACTIVE' });
-    expectFunctionalError(await inviteOwner(), { status: 400, code: 'LEAGUE_INACTIVE' });
-    expectFunctionalError(await leave(), { status: 400, code: 'LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE' });
+    expectFunctionalError(await setRole('COMMISSIONER'), { status: 409, code: 'LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE' });
+    expectFunctionalError(await invite(), { status: 409, code: 'LEAGUE_INACTIVE' });
+    expectFunctionalError(await inviteOwner(), { status: 409, code: 'LEAGUE_INACTIVE' });
+    expectFunctionalError(await leave(), { status: 409, code: 'LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE' });
 
     // Activated again it is left, and inactivated again it is deleted, as the reads said.
     expect((await activateLeague({ client: commissioner.client, path: { id: leagueId } })).data.league.status).toBe(LeagueStatus.ACTIVE);

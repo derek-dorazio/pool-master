@@ -66,7 +66,7 @@ describe('createTestSlot', () => {
     expectFunctionalError(await createTestSlot({ throwOnError: false, client, path: { sportLeagueId }, body }), { status: 409, code: 'TEST_SLOT_LABEL_TAKEN' });
   });
 
-  it('refuses a definition whose competition the current Season does not have with 422 SLOT_COMPETITION_NOT_IN_SEASON, not a 500', async () => {
+  it('refuses a definition whose competition the current Season does not have with 409 SLOT_COMPETITION_NOT_IN_SEASON, not a 500', async () => {
     const db = getFunctionalPrisma();
     const phase = await db.sportLeaguePhase.create({ data: { sportLeagueId, phase: 'POSTSEASON', isSynced: true }, select: { id: true } });
     const competition = await db.sportLeagueCompetition.create({ data: { sportLeagueId, sportLeaguePhaseId: phase.id, leaguePhase: 'POSTSEASON', eventGrouping: 'ONE_EVENT', fieldSource: 'FEED', code: 'POSTSEASON', orderIndex: 1 }, select: { id: true } });
@@ -78,7 +78,7 @@ describe('createTestSlot', () => {
       select: { id: true },
     });
     const slot = await createTestSlot({ throwOnError: false, client, path: { sportLeagueId }, body: { slotDefinitionId: definition.id, label: uniqueTestSlotLabel(), start: { at: '2026-06-01T12:00:00.000Z', precision: StartPrecision.DATE_TIME } } });
-    expectFunctionalError(slot, { status: 422, code: 'SLOT_COMPETITION_NOT_IN_SEASON' });
+    expectFunctionalError(slot, { status: 409, code: 'SLOT_COMPETITION_NOT_IN_SEASON' });
     expect(enUS.error.SLOT_COMPETITION_NOT_IN_SEASON).toBeTruthy();
   });
 

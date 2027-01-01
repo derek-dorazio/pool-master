@@ -76,16 +76,14 @@ export type PickIssue = Exclude<PredictionIssue, { kind: typeof PredictionIssueK
 export interface PredictionSeason {
   /** The teams, by participant, the entry picked in the other weeks it submitted, each to the week (its covered slot) it was picked in. */
   usedTeamSlots: ReadonlyMap<string, string>;
-  /** The week's place in the contest (1 for its first week) that put the entry out, compared with `weekNumber`; null while it stands. */
-  eliminatedInWeek: number | null;
+  /** Whether the entry went out in a week before this one, so picks it no more (`isOutBeforeSlot`): a playoff's later rounds (#785) too, each its own covered slot. */
+  isOut: boolean;
   /** The week that put the entry out, by its covered slot, named in `slotWeeks` (#2634); null while it stands. */
   eliminatedInSlotId: string | null;
   /** Each field row of this week's event, by id, to its participant. */
   participantIdOf: ReadonlyMap<string, string>;
   /** The contest's weeks in play order, each named and flagged as the survivor season decides (#2016). */
   slotWeeks: readonly SurvivorSlotWeek[];
-  /** This week's number in the contest: 1 for its first week. */
-  weekNumber: number;
   /**
    * The entry's outcome for this week, as its season decides it (#1992): a lost week is LIFE_LOST
    * while the entry keeps a life, ELIMINATED when it was its last. Null for a week that has not

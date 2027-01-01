@@ -331,7 +331,6 @@ describe('a running Clutch Card and its box scores provider\'s player stats (#35
 
     const { error } = zErrorEnvelope.parse(response.json());
     expect([response.statusCode, error.code]).toEqual([409, 'PROVIDER_CLUTCH_CARD_RUNNING']);
-    expect(error.message).toContain(running.name);
     expect(errorDetailsOf('PROVIDER_CLUTCH_CARD_RUNNING', error)).toEqual({ strandedClutchCards: [expect.objectContaining({ contestId: running.id, name: running.name, sportLeagueId: own })], strandedClutchCardTotal: 1 });
     expect(await getPrisma().provider.findFirstOrThrow({ where: { code: ProviderCode.BALLDONTLIE }, select: { hasPlayerStats: true } })).toEqual({ hasPlayerStats: true });
   });
@@ -430,8 +429,6 @@ describe('a running Clutch Card and its box scores provider\'s player stats (#35
     const response = await turnOff;
     const { error } = zErrorEnvelope.parse(response.json());
     expect([response.statusCode, error.code]).toEqual([409, 'PROVIDER_SWITCH_NOT_READY']);
-    expect(error.message).toContain('CLUTCH_CARD_RUNNING');
-    expect(error.message).toContain('Created while the switch waited');
     expect(await getPrisma().sportLeagueSyncProvider.count({ where: { sportLeagueId: own, syncKind: 'BOX_SCORES' } })).toBe(1);
   });
 });

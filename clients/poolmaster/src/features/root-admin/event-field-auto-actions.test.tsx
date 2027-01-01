@@ -203,7 +203,7 @@ describe('the Field section\'s automatic tiers and prices', () => {
   it('auto-assigns tiers, and keeps the confirmation open with the reason when the server refuses', async () => {
     seed();
     autoAssignEventSlotTiersMock.mockResolvedValue({
-      error: { error: { code: 'SPORT_EVENT_TIERS_LOCKED', message: 'Tiers are locked for this tournament.' } },
+      error: { error: { code: 'SPORT_EVENT_TIERS_LOCKED', kind: 'CONFLICT', message: 'Tiers are locked for this tournament.' } },
       response: { status: 409 },
     });
     renderPage();
@@ -223,7 +223,7 @@ describe('the Field section\'s automatic tiers and prices', () => {
   it('keeps the price dialog open with the reason when the server refuses to price the field', async () => {
     seed();
     autoAssignEventSlotPricesMock.mockResolvedValue({
-      error: { error: { code: 'SPORT_EVENT_TIERS_LOCKED', message: 'Prices are locked for this tournament.' } },
+      error: { error: { code: 'SPORT_EVENT_TIERS_LOCKED', kind: 'CONFLICT', message: 'Prices are locked for this tournament.' } },
       response: { status: 409 },
     });
     renderPage();

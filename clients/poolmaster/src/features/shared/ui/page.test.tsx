@@ -15,7 +15,7 @@ function readOf(name: string, send: () => Promise<{ team: Team }>) {
 
 const there = (name: string) => () => Promise.resolve({ team: { name } });
 const waiting = () => new Promise<{ team: Team }>(() => undefined);
-const refused = (status: number) => (): Promise<{ team: Team }> => Promise.reject(new ApiError({ error: { code: "NOT_FOUND", message: "x" } }, status));
+const refused = (status: number) => (): Promise<{ team: Team }> => Promise.reject(new ApiError({ error: { code: "NOT_FOUND", kind: 'INVALID_REQUEST', message: "x" } }, status));
 
 function inApp(children: ReactNode) {
   const client = new QueryClient();

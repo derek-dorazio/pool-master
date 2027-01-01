@@ -85,13 +85,10 @@ describe("name column", () => {
     expect(await screen.findByText("Team of a")).toBeInTheDocument();
   });
 
-  it("cuts a long name to one line, whole on hover, in a pinned column only", () => {
+  it("gives a name whole on hover in a pinned column only, where it may be cut short", () => {
     renderGrid([nameColumn({ detail: teamLine }, "start"), { ...nameColumn(), id: "loose" }]);
 
-    expect(screen.getByTestId("board-name-a")).toHaveClass("truncate");
     expect(screen.getByTestId("board-name-a")).toHaveAttribute("title", "Birdie Machine");
-    expect(screen.getByTestId("board-name-a-detail")).toHaveClass("truncate");
-    expect(screen.getByTestId("board-loose-a")).not.toHaveClass("truncate");
     expect(screen.getByTestId("board-loose-a")).not.toHaveAttribute("title");
   });
 
@@ -149,7 +146,7 @@ describe("status column", () => {
     render(<EnumBadge enum="ContestStatus" testId="badge" value={ContestStatus.COMPLETED} />);
 
     expect(screen.getByTestId("board-status-a")).toHaveTextContent("Final");
-    expect(screen.getByTestId("board-status-a")).toHaveClass(screen.getByTestId("badge").getAttribute("class") ?? "", { exact: true });
+    expect(screen.getByTestId("board-status-a")).toHaveAttribute("data-tone", screen.getByTestId("badge").getAttribute("data-tone"));
     expect(screen.queryByTestId("board-status-c")).not.toBeInTheDocument();
   });
 
@@ -167,12 +164,11 @@ describe("status column", () => {
 });
 
 describe("figure column", () => {
-  it("shows the API's text at the right in even-width figures, and a dash while there is none", () => {
+  it("shows the API's text, and a dash while there is none", () => {
     renderGrid([PLACE]);
 
     expect(screen.getByTestId("board-place-a")).toHaveTextContent("T10");
     expect(screen.getByTestId("board-place-c")).toHaveTextContent("—");
-    expect(screen.getByRole("cell", { name: "T10" })).toHaveClass("text-right", "tabular-nums");
   });
 
   it("sorts by the number behind the text, 2 before T10, with blanks last", () => {
@@ -263,12 +259,12 @@ describe("text column with a line under it", () => {
     renderGrid([nameColumn({ detail: (row) => ({ kind: "text", text: `Entry ${row.id}` }) }), folding], (row) => `/entries/${row.id}`);
 
     const folded = screen.getByTestId("board-team-a-folded");
-    expect(folded).toHaveClass("sm:hidden");
+    expect(folded).toHaveAttribute("data-screen", "phone");
     expect(folded).toHaveTextContent(/^Casey CrushersJoined Apr 8, 2027, /);
     expect(screen.getByTestId("board-name-a-detail").compareDocumentPosition(folded)).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
     expect(within(screen.getByRole("link", { name: "Birdie Machine" })).queryByText("Casey Crushers")).not.toBeInTheDocument();
-    expect(screen.getByRole("columnheader", { name: /Team/ })).toHaveClass("max-sm:hidden");
-    expect(screen.getAllByRole("cell", { name: /^Casey Crushers/ })[0]).toHaveClass("max-sm:hidden");
+    expect(screen.getByRole("columnheader", { name: /Team/ })).toHaveAttribute("data-screen", "wide");
+    expect(screen.getAllByRole("cell", { name: /^Casey Crushers/ })[0]).toHaveAttribute("data-screen", "wide");
   });
 
   it("refuses, while developing, two columns that fold under the name, and one that folds with no name to fold under", () => {

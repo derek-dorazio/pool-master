@@ -218,7 +218,7 @@ describe('useBracketLeaderboardQuery', () => {
   const renderFailingBoard = () => renderHook(() => useBracketLeaderboardQuery('contest-1'), {
     wrapper: wrapperOver(new QueryClient({ defaultOptions: { queries: { retryDelay: 0 } } })),
   });
-  const failure = (code: string, status: number) => ({ error: { error: { code, message: 'No.' } }, status });
+  const failure = (code: string, status: number) => ({ error: { error: { code, kind: 'CONFLICT', message: 'No.' } }, status });
 
   it('asks again when its first read fails, so a live board does not stay in error', async () => {
     getBracketLeaderboardMock.mockReset().mockResolvedValueOnce(failure('INTERNAL_ERROR', 500)).mockResolvedValue({ data: bracketLeaderboardFixture() });
@@ -229,7 +229,7 @@ describe('useBracketLeaderboardQuery', () => {
   });
 
   it('asks once for a board the API refuses, as the next answer would be the same', async () => {
-    getBracketLeaderboardMock.mockReset().mockResolvedValue(failure('CONTEST_LEADERBOARD_PICKS_HIDDEN', 400));
+    getBracketLeaderboardMock.mockReset().mockResolvedValue(failure('CONTEST_LEADERBOARD_PICKS_HIDDEN', 409));
     const { result } = renderFailingBoard();
 
     await waitFor(() => expect(result.current.isError).toBe(true));

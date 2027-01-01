@@ -41,10 +41,10 @@ function selectionErrorResponses(...statuses: number[]): Record<number, unknown>
 }
 
 /** What saving or submitting a survivor week (#719) answers beyond any game-pick route's refusals. */
-const SURVIVOR_PICK_REFUSALS = 'In a survivor contest (#719): 409 PREDICTION_ONE_PICK_REQUIRED unless the week holds exactly one pick; 409 PREDICTION_TEAM_ALREADY_USED for a team the entry picked in another submitted week; 409 PREDICTION_ENTRY_ELIMINATED once the entry is out. On a playoff bracket (#785) each round is a week: the event is submitted once with its first round\'s one pick, each later round holds at most one pick (a new one replaces the entry\'s pick in that round), no team is picked in two rounds, and an entry out in one round picks no later round.';
+const SURVIVOR_PICK_REFUSALS = 'In a survivor contest (#719): 422 PREDICTION_ONE_PICK_REQUIRED unless the week holds exactly one pick; 409 PREDICTION_TEAM_ALREADY_USED for a team the entry picked in another submitted week; 409 PREDICTION_ENTRY_ELIMINATED once the entry is out. On a playoff bracket (#785) each round is a week: the event is submitted once with its first round\'s one pick, each later round holds at most one pick (a new one replaces the entry\'s pick in that round), no team is picked in two rounds, and an entry out in one round picks no later round.';
 
 /** What every game-pick route answers for a contest, event, entry or game it can't serve (#716). */
-const GAME_PICK_REFUSALS = '404 CONTEST_NOT_FOUND, CONTEST_SLOT_NOT_IN_CONTEST (a slot that is not one of the contest\'s events\' `entrySlotId`, #2016) or CONTEST_ENTRY_NOT_FOUND; 409 CONTEST_FORMAT_MISMATCH for a roster contest, whose entries pick a lineup through the selection room.';
+const GAME_PICK_REFUSALS = '404 CONTEST_NOT_FOUND, CONTEST_SLOT_NOT_IN_CONTEST (a slot that is not one of the contest\'s events\' `entrySlotId`, #2016) or CONTEST_ENTRY_NOT_FOUND; 422 CONTEST_FORMAT_MISMATCH for a roster contest, whose entries pick a lineup through the selection room.';
 
 const selectionPickParams = {
   type: 'object',
@@ -58,9 +58,9 @@ const selectionPickParams = {
 
 /** What both pick changes refuse, and how. */
 /** Who reaches a pick write at all: the gate before the read-only gate and the service's entry check. */
-const LEAGUE_MEMBERS_FIRST = 'Active members of the contest\'s league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise, before an inactive league\'s 400 LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE.';
+const LEAGUE_MEMBERS_FIRST = 'Active members of the contest\'s league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise, before an inactive league\'s 409 LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE.';
 
-const PICK_CHANGE_REFUSALS = `${LEAGUE_MEMBERS_FIRST} Picks are placed, swapped and unselected only while the contest is OPEN or ACTIVE and the pick's event has not started: 409 CONTEST_ENTRY_LOCKED otherwise, and 409 SELECTION_DEALT_BY_DRAW in a random-draw contest, whose picks the draw deals. Only a member of the entry's squad may change its picks: 403 ENTRY_ACCESS_DENIED otherwise. 404 CONTEST_ENTRY_NOT_FOUND for an entry not in the contest; 400 PARTICIPANT_NOT_IN_EVENT or PARTICIPANT_NOT_SELECTABLE for a field row outside the contest's events. In a contest covering a whole Season (#3075) a pick names its team's row in the first covered slot's field and is kept as the Season's team. A change that leaves a SUBMITTED entry's lineup short, or over a budget contest's cap, sends the entry back to DRAFT for that event; it must be submitted again to count. The answer carries only what changed on the entry (#1259): its picks in the event, its status there and, in a budget contest, its lineup summary.`;
+const PICK_CHANGE_REFUSALS = `${LEAGUE_MEMBERS_FIRST} Picks are placed, swapped and unselected only while the contest is OPEN or ACTIVE and the pick's event has not started: 409 CONTEST_ENTRY_LOCKED otherwise, and 422 SELECTION_DEALT_BY_DRAW in a random-draw contest, whose picks the draw deals. Only a member of the entry's squad may change its picks: 403 ENTRY_ACCESS_DENIED otherwise. 404 CONTEST_ENTRY_NOT_FOUND for an entry not in the contest; 422 PARTICIPANT_NOT_IN_EVENT or PARTICIPANT_NOT_SELECTABLE for a field row outside the contest's events. In a contest covering a whole Season (#3075) a pick names its team's row in the first covered slot's field and is kept as the Season's team. A change that leaves a SUBMITTED entry's lineup short, or over a budget contest's cap, sends the entry back to DRAFT for that event; it must be submitted again to count. The answer carries only what changed on the entry (#1259): its picks in the event, its status there and, in a budget contest, its lineup summary.`;
 
 /** An entry slot (#2016): one of the contest's events' `entrySlotId`, the slot its entries pick and submit that event on. */
 const contestEntrySlotParams = {
@@ -90,7 +90,7 @@ const squaresBoxParams = {
 } as const;
 
 /** What every squares route answers for a contest it can't serve (#711). */
-const SQUARES_REFUSALS = '404 CONTEST_NOT_FOUND (a draft is shown only to its commissioners); 409 CONTEST_FORMAT_MISMATCH for a contest that is not squares.';
+const SQUARES_REFUSALS = '404 CONTEST_NOT_FOUND (a draft is shown only to its commissioners); 422 CONTEST_FORMAT_MISMATCH for a contest that is not squares.';
 
 export interface SelectionsModuleOptions extends LeagueScopedModuleOptions {
   selectionService: SelectionService;
@@ -137,12 +137,12 @@ export function selectionsModule(fastify: FastifyInstance, opts: SelectionsModul
       tags: ['Selections'],
       summary: 'Select a pick',
       description:
-        `Selects one field row for the entry, in the event the row belongs to (#713, #1259). Selecting a row the entry already holds changes nothing. In a tiered contest a pick in a full tier replaces the tier's newest pick. In a budget contest a golfer with no price is refused with 400 PRICE_MISSING, a full roster with 400 ENTRY_COMPLETE, and the salary cap never refuses a pick: an entry may go over it while it rearranges. A withdrawn or otherwise unavailable row is refused with 400 PARTICIPANT_UNAVAILABLE. ${PICK_CHANGE_REFUSALS} Don't use for: a prediction contest's game picks (saveGamePicks) or a squares box (claimSquaresBox).`,
+        `Selects one field row for the entry, in the event the row belongs to (#713, #1259). Selecting a row the entry already holds changes nothing. In a tiered contest a pick in a full tier replaces the tier's newest pick. In a budget contest a golfer with no price is refused with 409 PRICE_MISSING, a full roster with 409 ENTRY_COMPLETE, and the salary cap never refuses a pick: an entry may go over it while it rearranges. A withdrawn or otherwise unavailable row is refused with 409 PARTICIPANT_UNAVAILABLE. ${PICK_CHANGE_REFUSALS} Don't use for: a prediction contest's game picks (saveGamePicks) or a squares box (claimSquaresBox).`,
       operationId: 'selectContestPick',
       params: selectionPickParams,
       response: {
         200: schemaRef('SelectionPickResponse'),
-        ...selectionErrorResponses(400, 401, 403, 404, 409),
+        ...selectionErrorResponses(400, 401, 403, 404, 409, 422),
       },
     },
     // League members only, then the read-only gate (#2692), so a caller from another league is told
@@ -162,7 +162,7 @@ export function selectionsModule(fastify: FastifyInstance, opts: SelectionsModul
       params: selectionPickParams,
       response: {
         200: schemaRef('SelectionPickResponse'),
-        ...selectionErrorResponses(400, 401, 403, 404, 409),
+        ...selectionErrorResponses(400, 401, 403, 404, 409, 422),
       },
     },
     // League members only, then the read-only gate (#2692), so a caller from another league is told
@@ -208,7 +208,7 @@ export function selectionsModule(fastify: FastifyInstance, opts: SelectionsModul
       params: contestEntrySlotParams,
       response: {
         200: schemaRef('GamePicksResponse'),
-        ...selectionErrorResponses(400, 401, 403, 404, 409),
+        ...selectionErrorResponses(400, 401, 403, 404, 409, 422),
       },
     },
     access: { roles: [AccessRole.LEAGUE_MEMBER], scope: contestLeague },
@@ -220,7 +220,7 @@ export function selectionsModule(fastify: FastifyInstance, opts: SelectionsModul
       tags: ['Selections'],
       summary: 'Save game picks',
       description:
-        `Saves the caller's picks on one event's games, all or none, and returns the event's games with the entry's picks (#716). A press on a pick (picks, never a name) and the Save of a submitted entry's name and tiebreaker (no picks) are both this one save (#4313): \`entryName\` and \`tiebreakerValue\` omitted mean leave as it is, and a refusal of any part saves nothing. 409 CONTEST_ENTRY_NAME_DUPLICATE for a name another of the team's entries has; 409 CONTEST_ENTRY_LOCKED for a name once the contest's entries have closed. The refusals of the name and the tiebreaker say which property they are about in their \`details\`: EntryNameRefusalDetails (\`entryName\`) and EntryTiebreakerRefusalDetails (\`tiebreakerValue\`). Each pick names a game and the team picked to win (there are no tie picks, #2016), and replaces the entry's pick on that game. In a bracket (#721) a pick must name a team the entry's picks put in the game (picks earlier in the same request count), and a later pick that no longer follows from them is cleared; the request may also set the event's \`tiebreakerValue\`, the total points of its tiebreaker game, a bracket's final or a week's last game (#717; 409 CONTEST_ENTRY_LOCKED once that game's pick has locked; 409 CONTEST_TIEBREAKER_NOT_TAKEN on a contest with no tiebreaker; 422 CONTEST_TIEBREAKER_OUT_OF_RANGE outside the contest's \`tiebreaker\` range). A bracket's every pick locks at the event's start. Only a member of the entry's squad may save: 403 ENTRY_ACCESS_DENIED otherwise. ${LEAGUE_MEMBERS_FIRST} Refused with 409 CONTEST_ENTRY_LOCKED unless the contest is OPEN or ACTIVE, and once the event's first game has started for a week still in draft (it doesn't count); 404 PREDICTION_GAME_NOT_FOUND for a game not in the event; 409 PREDICTION_GAME_STARTED once a game has kicked off; 400 PREDICTION_TEAM_NOT_IN_GAME for a team the game does not offer the entry; in a bracket a side a play-in feeds is picked as its seat, \`fedSeasonSeatId\` (10h.2f.2): 422 PICK_FED_SIDE_BY_SEAT for the team that came through it, 422 PICK_SEAT_NOT_FED for a seat no play-in of the bracket feeds (and for any seat outside a bracket); 409 PREDICTION_CONFIDENCE_INVALID for a confidence value in a straight-up pool, outside 1 to the week's game count, or, after the first kickoff, leaving a submitted week's values repeated. A pick sent with no \`confidence\` keeps its value; the first pick on a game takes the highest value no other pick of the week holds. A pick sent with a value another unlocked pick holds exchanges the two in the same save, so the answer's games show both. Before the first kickoff, a change that leaves a submitted week's confidence values invalid sends it back to DRAFT, and the answer's \`returnedToDraft\` says so. ${SURVIVOR_PICK_REFUSALS} ${GAME_PICK_REFUSALS}`,
+        `Saves the caller's picks on one event's games, all or none, and returns the event's games with the entry's picks (#716). A press on a pick (picks, never a name) and the Save of a submitted entry's name and tiebreaker (no picks) are both this one save (#4313): \`entryName\` and \`tiebreakerValue\` omitted mean leave as it is, and a refusal of any part saves nothing. 409 CONTEST_ENTRY_NAME_DUPLICATE for a name another of the team's entries has; 409 CONTEST_ENTRY_LOCKED for a name once the contest's entries have closed. The refusals of the name and the tiebreaker say which property they are about in their \`details\`: EntryNameRefusalDetails (\`entryName\`) and EntryTiebreakerRefusalDetails (\`tiebreakerValue\`). Each pick names a game and the team picked to win (there are no tie picks, #2016), and replaces the entry's pick on that game. In a bracket (#721) a pick must name a team the entry's picks put in the game (picks earlier in the same request count), and a later pick that no longer follows from them is cleared; the request may also set the event's \`tiebreakerValue\`, the total points of its tiebreaker game, a bracket's final or a week's last game (#717; 409 CONTEST_ENTRY_LOCKED once that game's pick has locked; 409 CONTEST_TIEBREAKER_NOT_TAKEN on a contest with no tiebreaker; 422 CONTEST_TIEBREAKER_OUT_OF_RANGE outside the contest's \`tiebreaker\` range). A bracket's every pick locks at the event's start. Only a member of the entry's squad may save: 403 ENTRY_ACCESS_DENIED otherwise. ${LEAGUE_MEMBERS_FIRST} Refused with 409 CONTEST_ENTRY_LOCKED unless the contest is OPEN or ACTIVE, and once the event's first game has started for a week still in draft (it doesn't count); 404 PREDICTION_GAME_NOT_FOUND for a game not in the event; 409 PREDICTION_GAME_STARTED once a game has kicked off; 422 PREDICTION_TEAM_NOT_IN_GAME for a team the game does not offer the entry; in a bracket a side a play-in feeds is picked as its seat, \`fedSeasonSeatId\` (10h.2f.2): 422 PICK_FED_SIDE_BY_SEAT for the team that came through it, 422 PICK_SEAT_NOT_FED for a seat no play-in of the bracket feeds (and for any seat outside a bracket); 422 PREDICTION_CONFIDENCE_INVALID for a confidence value in a straight-up pool, outside 1 to the week's game count, or, after the first kickoff, leaving a submitted week's values repeated. A pick sent with no \`confidence\` keeps its value; the first pick on a game takes the highest value no other pick of the week holds. A pick sent with a value another unlocked pick holds exchanges the two in the same save, so the answer's games show both. Before the first kickoff, a change that leaves a submitted week's confidence values invalid sends it back to DRAFT, and the answer's \`returnedToDraft\` says so. ${SURVIVOR_PICK_REFUSALS} ${GAME_PICK_REFUSALS}`,
       operationId: 'saveGamePicks',
       params: contestEntrySlotParams,
       body: schemaRef('SaveGamePicksRequest'),
@@ -241,7 +241,7 @@ export function selectionsModule(fastify: FastifyInstance, opts: SelectionsModul
       tags: ['Selections'],
       summary: 'Submit an entry\'s game picks for one event',
       description:
-        `Submits the caller's entry for one event ("submit week 6") and returns the event's games with the entry's picks (#716). Only a submitted event counts. Every game must be picked: 409 PREDICTION_WEEK_INCOMPLETE otherwise. In a confidence pool the values must be 1 to the game count, each used once: 409 PREDICTION_CONFIDENCE_INVALID otherwise. Every event needs its tiebreaker, a bracket's (#721) and a pick'em week's (#717): 409 CONTEST_TIEBREAKER_MISSING otherwise, unless this call sends it. The entry's \`entryName\` and the event's \`tiebreakerValue\` may be sent with the submit: omitted means leave as it is, and the call is all or none, so a refusal of either, or of the submit, saves nothing (#4313). Submitting a submitted event leaves it submitted, and saves a name or tiebreaker sent, as saveGamePicks does. 409 CONTEST_ENTRY_NAME_DUPLICATE for a name another of the team's entries has; 409 CONTEST_ENTRY_LOCKED for a name once the contest's entries have closed, or a tiebreaker once its game's pick has locked; 409 CONTEST_TIEBREAKER_NOT_TAKEN on a contest with no tiebreaker; 422 CONTEST_TIEBREAKER_OUT_OF_RANGE outside its range. The refusals of the name and the tiebreaker say which property they are about in their \`details\`: EntryNameRefusalDetails (\`entryName\`) and EntryTiebreakerRefusalDetails (\`tiebreakerValue\`). Refused with 409 CONTEST_ENTRY_LOCKED unless the contest is OPEN or ACTIVE and the event's first game has not started. Only a member of the entry's team may submit: 403 ENTRY_ACCESS_DENIED otherwise. ${LEAGUE_MEMBERS_FIRST} ${SURVIVOR_PICK_REFUSALS} ${GAME_PICK_REFUSALS}`,
+        `Submits the caller's entry for one event ("submit week 6") and returns the event's games with the entry's picks (#716). Only a submitted event counts. Every game must be picked: 409 PREDICTION_WEEK_INCOMPLETE otherwise. In a confidence pool the values must be 1 to the game count, each used once: 422 PREDICTION_CONFIDENCE_INVALID otherwise. Every event needs its tiebreaker, a bracket's (#721) and a pick'em week's (#717): 409 CONTEST_TIEBREAKER_MISSING otherwise, unless this call sends it. The entry's \`entryName\` and the event's \`tiebreakerValue\` may be sent with the submit: omitted means leave as it is, and the call is all or none, so a refusal of either, or of the submit, saves nothing (#4313). Submitting a submitted event leaves it submitted, and saves a name or tiebreaker sent, as saveGamePicks does. 409 CONTEST_ENTRY_NAME_DUPLICATE for a name another of the team's entries has; 409 CONTEST_ENTRY_LOCKED for a name once the contest's entries have closed, or a tiebreaker once its game's pick has locked; 409 CONTEST_TIEBREAKER_NOT_TAKEN on a contest with no tiebreaker; 422 CONTEST_TIEBREAKER_OUT_OF_RANGE outside its range. The refusals of the name and the tiebreaker say which property they are about in their \`details\`: EntryNameRefusalDetails (\`entryName\`) and EntryTiebreakerRefusalDetails (\`tiebreakerValue\`). Refused with 409 CONTEST_ENTRY_LOCKED unless the contest is OPEN or ACTIVE and the event's first game has not started. Only a member of the entry's team may submit: 403 ENTRY_ACCESS_DENIED otherwise. ${LEAGUE_MEMBERS_FIRST} ${SURVIVOR_PICK_REFUSALS} ${GAME_PICK_REFUSALS}`,
       operationId: 'submitGamePicks',
       params: contestEntrySlotParams,
       body: SUBMIT_BODY,
@@ -262,12 +262,12 @@ export function selectionsModule(fastify: FastifyInstance, opts: SelectionsModul
       tags: ['Selections'],
       summary: 'Run a random draw',
       description:
-        'Runs a random-draw contest\'s draw and returns the refreshed selection state. Commissioner of the contest\'s league only (root admins bypass): 403 otherwise. The draw shuffles the event\'s available field (on a seated event, only the teams its seats hold; for a contest covering a whole Season, the Season\'s teams, #2971) and deals it round-robin, so every entry gets the contest\'s picksPerEntry; field members left over are not dealt. Every entry is submitted, entries close (no entering, leaving or renaming), and every entry\'s picks are visible to the league from then on. Final: there is no undo or redraw. The seed and dealt order are kept so the draw can be replayed. 409 CONTEST_NOT_RANDOM_DRAW for another contest type, CONTEST_DRAW_ALREADY_RUN once drawn, CONTEST_DRAW_NOT_OPEN unless the contest is OPEN, CONTEST_EVENT_ALREADY_STARTED once the contest\'s lock has passed (#3078), CONTEST_DRAW_NO_ENTRIES with no entries, CONTEST_DRAW_FIELD_TOO_SMALL when the available field (on a seated event, its seated teams; for a whole-Season contest, the Season\'s teams) cannot deal every entry its picks, CONTEST_DRAW_ENTRIES_CHANGED when an entry came or went while the draw ran (nothing is dealt; run it again).',
+        'Runs a random-draw contest\'s draw and returns the refreshed selection state. Commissioner of the contest\'s league only (root admins bypass): 403 otherwise. The draw shuffles the event\'s available field (on a seated event, only the teams its seats hold; for a contest covering a whole Season, the Season\'s teams, #2971) and deals it round-robin, so every entry gets the contest\'s picksPerEntry; field members left over are not dealt. Every entry is submitted, entries close (no entering, leaving or renaming), and every entry\'s picks are visible to the league from then on. Final: there is no undo or redraw. The seed and dealt order are kept so the draw can be replayed. 422 CONTEST_NOT_RANDOM_DRAW for another contest type, CONTEST_DRAW_ALREADY_RUN once drawn, CONTEST_DRAW_NOT_OPEN unless the contest is OPEN, CONTEST_EVENT_ALREADY_STARTED once the contest\'s lock has passed (#3078), CONTEST_DRAW_NO_ENTRIES with no entries, CONTEST_DRAW_FIELD_TOO_SMALL when the available field (on a seated event, its seated teams; for a whole-Season contest, the Season\'s teams) cannot deal every entry its picks, CONTEST_DRAW_ENTRIES_CHANGED when an entry came or went while the draw ran (nothing is dealt; run it again).',
       operationId: 'runContestDraw',
       params: contestIdParams,
       response: {
         200: schemaRef('SelectionStateResponse'),
-        ...selectionErrorResponses(400, 401, 403, 404, 409),
+        ...selectionErrorResponses(400, 401, 403, 404, 409, 422),
       },
     },
     access: { roles: [AccessRole.COMMISSIONER], scope: leagueScope(membershipRepo, leagueOfContest(contestRepo)) },
@@ -289,7 +289,7 @@ export function selectionsModule(fastify: FastifyInstance, opts: SelectionsModul
       params: contestIdParams,
       response: {
         200: schemaRef('SquaresBoardResponse'),
-        ...selectionErrorResponses(400, 401, 403, 404, 409),
+        ...selectionErrorResponses(400, 401, 403, 404, 409, 422),
       },
     },
     access: { roles: [AccessRole.LEAGUE_MEMBER], scope: contestLeague },
@@ -307,7 +307,7 @@ export function selectionsModule(fastify: FastifyInstance, opts: SelectionsModul
       body: schemaRef('ClaimSquaresBoxRequest'),
       response: {
         200: schemaRef('SquaresBoardResponse'),
-        ...selectionErrorResponses(400, 401, 403, 404, 409),
+        ...selectionErrorResponses(400, 401, 403, 404, 409, 422),
       },
     },
     access: { roles: [AccessRole.LEAGUE_MEMBER], scope: contestLeague },
@@ -325,7 +325,7 @@ export function selectionsModule(fastify: FastifyInstance, opts: SelectionsModul
       params: squaresBoxParams,
       response: {
         200: schemaRef('SquaresBoardResponse'),
-        ...selectionErrorResponses(400, 401, 403, 404, 409),
+        ...selectionErrorResponses(400, 401, 403, 404, 409, 422),
       },
     },
     access: { roles: [AccessRole.LEAGUE_MEMBER], scope: contestLeague },
@@ -343,7 +343,7 @@ export function selectionsModule(fastify: FastifyInstance, opts: SelectionsModul
       params: contestIdParams,
       response: {
         200: schemaRef('SquaresBoardResponse'),
-        ...selectionErrorResponses(400, 401, 403, 404, 409),
+        ...selectionErrorResponses(400, 401, 403, 404, 409, 422),
       },
     },
     access: { roles: [AccessRole.COMMISSIONER], scope: leagueScope(membershipRepo, leagueOfContest(contestRepo)) },

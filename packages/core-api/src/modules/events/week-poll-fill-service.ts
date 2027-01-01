@@ -126,7 +126,7 @@ export class WeekPollFillService {
    * in one unit of work, the Season's lock taken first; the week's POLL_MISSING resolves and its
    * tiebreaker games follow. 404 SEASON_SLOT_NOT_FOUND; 422 WEEK_POLL_NOT_SENT when the league's
    * feed sends no weekly poll; 409 WEEK_POLL_NOT_SCHEDULED once the week is under way, finished or
-   * cancelled; 409 WEEK_POLL_STORED when the week holds a poll; 400 WEEK_POLL_TEAM_TWICE,
+   * cancelled; 409 WEEK_POLL_STORED when the week holds a poll; 422 WEEK_POLL_TEAM_TWICE,
    * WEEK_POLL_RANK_OUT_OF_RANGE, WEEK_POLL_INCOMPLETE; 422 WEEK_POLL_TEAM_NOT_IN_LEAGUE.
    */
   async enter(seasonSlotId: string, ranks: readonly WeekPollRank[], source: AdminSource): Promise<WeekPollFillEntry> {

@@ -182,7 +182,7 @@ describe('SDK Functional: Full-tournament tiered pool', () => {
     const entryId = expectMatchesSchema(ContestEntryResponseSchema, (await enterContest({ client: c, path: { contestId } })).data).entry.id;
     expectFunctionalError(
       await selectContestPick({ throwOnError: false, client: c, path: { contestId, entryId, sportEventParticipantId: rowOf('Stranger') } }),
-      { status: 400, code: 'TIER_MISSING' },
+      { status: 409, code: 'TIER_MISSING' },
     );
     expect((await selectContestPick({ throwOnError: false, client: c, path: { contestId, entryId, sportEventParticipantId: rowOf('Duke') } })).response?.status).toBe(200);
     const stored = await db.contestEntrySeasonTeamPick.findMany({ where: { entryId }, select: { seasonTeam: { select: { team: { select: { name: true } } } } } });

@@ -1,4 +1,5 @@
 import { expect } from '@jest/globals';
+import { errorAnsweringServer } from '../../support/api-error-definitions';
 import { Writable } from 'node:stream';
 import {
   buildRequestLogBindings,
@@ -101,12 +102,13 @@ describe('core-api logging foundation', () => {
         routeOptions: { url: '/api/v1/leagues/:id' },
         log,
         contextLogger: log,
+        server: errorAnsweringServer,
       });
       const reply = asFastifyReply({
         status: jest.fn().mockReturnThis(),
         send: jest.fn(),
       });
-      // A domain not-found error declares its own code and 404; the handler reads them as given.
+      // A domain not-found error carries its code; the handler answers its kind's status.
       const missingLeagueError = new LeagueNotFoundError('missing');
 
       globalErrorHandler(missingLeagueError, request, reply);
@@ -136,6 +138,7 @@ describe('core-api logging foundation', () => {
         routeOptions: { url: '/api/v1/ingestion/sports/:sport/events/:eventId/sync' },
         contextLogger,
         log: fakeLogger(),
+        server: errorAnsweringServer,
       });
       const reply = asFastifyReply({
         status: jest.fn().mockReturnThis(),

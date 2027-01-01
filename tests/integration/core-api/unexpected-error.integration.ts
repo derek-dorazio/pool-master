@@ -14,6 +14,7 @@ import {
   setupIntegrationTests,
   teardownIntegrationTests,
 } from '../helpers';
+import { messageOf } from '../../support/api-error-definitions';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -40,7 +41,7 @@ describe('an unexpected failure', () => {
     await getPrisma().$executeRawUnsafe('DROP FUNCTION IF EXISTS outage_probe_refuse()');
   });
 
-  it('answers 500 INTERNAL_ERROR with the generic message, not the database\'s, and writes no league', async () => {
+  it('answers 500 INTERNAL_ERROR, kind INTERNAL, with the code\'s fixed message, not the database\'s, and writes no league', async () => {
     const user = await createTestUser({ displayName: 'Outage Probe Commissioner' });
 
     const res = await getApp().inject({
@@ -51,7 +52,7 @@ describe('an unexpected failure', () => {
     });
 
     expect(res.statusCode).toBe(500);
-    expect(zErrorEnvelope.parse(res.json()).error).toEqual({ code: 'INTERNAL_ERROR', message: 'Something went wrong. Please try again.' });
+    expect(zErrorEnvelope.parse(res.json()).error).toEqual({ code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: messageOf('INTERNAL_ERROR') });
     expect(res.body).not.toContain('probe fault');
     expect(await getPrisma().league.count({ where: { name: { startsWith: PROBE } } })).toBe(0);
   });

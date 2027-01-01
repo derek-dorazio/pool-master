@@ -10,6 +10,7 @@ import { randomUUID } from 'node:crypto';
 import { API_ROUTES } from '@poolmaster/shared/api-routes';
 import { Sport } from '@poolmaster/shared/domain';
 import { createContestSettlementService } from '../../../packages/core-api/src/modules/contests/wiring';
+import { statusOf } from '../../support/api-error-definitions';
 import { unitOfWork } from '../../../packages/core-api/src/core/unit-of-work';
 import {
   cleanupTestData,
@@ -109,7 +110,7 @@ describe('A contest\'s settlement and the delete of a team entered in it, at the
     const [settleOutcome, deleteOutcome] = await Promise.allSettled([settled, deletion]);
 
     expect(settleOutcome).toMatchObject({ status: 'fulfilled', value: { completed: true } });
-    expect(deleteOutcome).toMatchObject({ status: 'fulfilled', value: { statusCode: 400 } });
+    expect(deleteOutcome).toMatchObject({ status: 'fulfilled', value: { statusCode: statusOf('SQUAD_DELETE_HAS_RESULTS') } });
     expect(deleteOutcome.status === 'fulfilled' && deleteOutcome.value.json<{ error: { code: string } }>().error.code).toBe('SQUAD_DELETE_HAS_RESULTS');
     await expect(getPrisma().squad.findUnique({ where: { id: team.id }, select: { id: true } })).resolves.not.toBeNull();
     await expect(finishesOf(contest.id)).resolves.toEqual({ [team.id]: 1, [stays.id]: 1 });

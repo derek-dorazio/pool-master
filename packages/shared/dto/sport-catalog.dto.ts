@@ -184,7 +184,7 @@ export const UpdateSportLeagueRequestSchema = z.object({
   name: z.string().min(1).optional(),
   isActive: z.boolean().optional(),
   autoReleaseDaysBeforeStart: AutoReleaseDaysSchema.nullable().optional().describe('Days before an event\'s next slot starts that its automatic release begins, within autoReleaseDaysRange; null turns automatic release off for the sport league.'),
-  platformTierProfileId: z.uuid().optional().describe('Names another tier profile. 404 PLATFORM_TIER_PROFILE_NOT_FOUND for one that does not exist; 422 PLATFORM_TIER_PROFILE_TIER_TOO_SMALL for one that would leave a team playoff\'s tier with too few teams. An event already made keeps its tiers; its next auto-tiering uses the new profile.'),
+  platformTierProfileId: z.uuid().optional().describe('Names another tier profile. 404 PLATFORM_TIER_PROFILE_NOT_FOUND for one that does not exist; 409 PLATFORM_TIER_PROFILE_TIER_TOO_SMALL for one that would leave a team playoff\'s tier with too few teams. An event already made keeps its tiers; its next auto-tiering uses the new profile.'),
   platformScoringProfileId: z.uuid().nullable().optional().describe('Names another scoring profile, or none with null. 404 PLATFORM_SCORING_PROFILE_NOT_FOUND for one that does not exist. 409 SPORT_LEAGUE_CLUTCH_CARD_RUNNING for none while a Clutch Card of the league is not yet finished and the league would no longer offer it. Games scored already keep their scores; the next box score write scores by the new profile.'),
   playerPlatformTierProfileId: z.uuid().nullable().optional().describe('Names another player tier profile, or none with null. 404 PLATFORM_TIER_PROFILE_NOT_FOUND for one that does not exist; 422 PLAYER_TIER_PROFILE_NOT_BY_RATING for one whose first source is not RATING. 409 SPORT_LEAGUE_CLUTCH_CARD_RUNNING for none while a Clutch Card of the league is not yet finished and the league would no longer offer it. A player set built already is kept; the next one is laid out by the new profile.'),
   platformRatingProfileId: z.uuid().nullable().optional().describe('Names another rating profile, or none with null. 404 PLATFORM_RATING_PROFILE_NOT_FOUND for one that does not exist. 409 SPORT_LEAGUE_CLUTCH_CARD_RUNNING for none while a Clutch Card of the league is not yet finished and the league would no longer offer it. Ratings stored already stay until the next rating run, which the next completed slot or a player field build starts.'),
@@ -200,7 +200,7 @@ const SYNC_KINDS_DESCRIPTION = 'The syncs the change is for. Omitted: every sync
 const SyncProvidersRequestSchema = z.object({
   syncKinds: z.array(z.enum(ProviderSyncKind)).min(1).optional().describe(SYNC_KINDS_DESCRIPTION),
   providerLeagueId: z.uuid().nullable().describe('The provider league (a ProviderLeagueDto id) the syncs read from now on, mapped to the sport league when it is not yet; null turns them off and keeps the mapping.'),
-}).describe('A root admin chooses the provider some of a sport league\'s syncs read. 404 PROVIDER_LEAGUE_NOT_FOUND for one that does not exist; 422 PROVIDER_SPORT_MISMATCH for one of another sport; 422 PROVIDER_NOT_FOUND when it or its provider is switched off or not running; 422 SYNC_KIND_NOT_OFFERED for a sync it does not offer the league; 422 SYNC_PROVIDER_EVENTS_REQUIRED for another sync of a league with no events provider; 422 SPORT_LEAGUE_NOT_SYNCED when an active league would lose its events provider; 409 PROVIDER_SWITCH_NOT_READY unless its preview is READY.');
+}).describe('A root admin chooses the provider some of a sport league\'s syncs read. 404 PROVIDER_LEAGUE_NOT_FOUND for one that does not exist; 422 PROVIDER_SPORT_MISMATCH for one of another sport; 409 PROVIDER_NOT_RUNNING when it or its provider is switched off or not running; 422 SYNC_KIND_NOT_OFFERED for a sync it does not offer the league; 409 SYNC_PROVIDER_EVENTS_REQUIRED for another sync of a league with no events provider; 409 SPORT_LEAGUE_NOT_SYNCED when an active league would lose its events provider; 409 PROVIDER_SWITCH_NOT_READY unless its preview is READY.');
 export type SyncProvidersRequest = z.infer<typeof SyncProvidersRequestSchema>;
 
 const SyncProviderChangeQuerySchema = z.object({
@@ -653,11 +653,11 @@ export type WeekPollFillConsequenceDto = z.infer<typeof WeekPollFillConsequenceD
 
 const WeekPollRankDtoSchema = z.object({
   participantId: z.uuid().describe('The ranked team, by our participant id; one of the league\'s (422 WEEK_POLL_TEAM_NOT_IN_LEAGUE otherwise).'),
-  rank: z.number().int().min(1).describe('Its rank, 1 best, no more than the poll ranks (400 WEEK_POLL_RANK_OUT_OF_RANGE); teams the poll ties share a rank.'),
+  rank: z.number().int().min(1).describe('Its rank, 1 best, no more than the poll ranks (422 WEEK_POLL_RANK_OUT_OF_RANGE); teams the poll ties share a rank.'),
 }).describe('One ranked team of a week\'s poll.');
 
 const EnterWeekPollRequestSchema = z.object({
-  ranks: z.array(WeekPollRankDtoSchema).min(1).describe('The week\'s poll as the league published it: at least as many teams as it ranks (400 WEEK_POLL_INCOMPLETE), each once (400 WEEK_POLL_TEAM_TWICE).'),
+  ranks: z.array(WeekPollRankDtoSchema).min(1).describe('The week\'s poll as the league published it: at least as many teams as it ranks (422 WEEK_POLL_INCOMPLETE), each once (422 WEEK_POLL_TEAM_TWICE).'),
   note: z.string().trim().min(1).max(500).describe('Why the admin is entering the poll, such as where it was published.'),
 }).describe('A root admin\'s poll for a week whose feed sent none (#3898).');
 export type EnterWeekPollRequest = z.infer<typeof EnterWeekPollRequestSchema>;
@@ -701,7 +701,7 @@ const CreateTestSlotRequestSchema = z.object({
   label: z.string().trim().min(1).max(64).describe('Tells it apart from the Season\'s other test slots of that definition: 409 TEST_SLOT_LABEL_TAKEN when one already has it.'),
   start: TestSlotMomentSchema.describe('When its test event starts. A root admin\'s form sends DATE_TIME; the test data sender sends what its document states.'),
   end: TestSlotMomentSchema.optional().describe('When its test event ends: 422 TEST_SLOT_ENDS_BEFORE_START when before the start. Omitted, the end is not known.'),
-}).describe('A labelled test slot for the league\'s current Season (QA only): the sync never reads or writes it, and a test event is made on it. 422 SPORT_LEAGUE_HAS_NO_SEASON for a league with no current Season.');
+}).describe('A labelled test slot for the league\'s current Season (QA only): the sync never reads or writes it, and a test event is made on it. 409 SPORT_LEAGUE_HAS_NO_SEASON for a league with no current Season.');
 export type CreateTestSlotRequest = z.infer<typeof CreateTestSlotRequestSchema>;
 
 const CreateSportLeagueSeasonRequestSchema = z.object({

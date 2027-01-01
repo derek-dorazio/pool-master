@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { refetchFailed } from '@/features/shared/ui';
 import { listEventSquaresGamesOptions, type SportEventDto } from '@/lib/api';
 import { readWhenKnown } from '@/lib/api-reads';
-import { teamNamesById } from './squares-board-data';
+import { teamNamesByFieldRow } from '@/lib/game-names';
 import { eventFieldTeamsQueryOptions } from './use-event-games';
 
 
@@ -19,7 +19,7 @@ export function useSquaresGameChoices(event: SportEventDto | null) {
     retry: false,
   });
   const teamsQuery = useQuery(eventFieldTeamsQueryOptions(eventId));
-  const namesById = useMemo(() => (teamsQuery.data ? teamNamesById(teamsQuery.data) : new Map<string, string>()), [teamsQuery.data]);
+  const namesById = useMemo(() => (teamsQuery.data ? teamNamesByFieldRow(teamsQuery.data, (team) => team.name) : new Map<string, string>()), [teamsQuery.data]);
   return {
     games: choicesQuery.data?.games ?? [],
     defaultGameId: choicesQuery.data?.defaultSportEventRoundMatchGameId ?? null,

@@ -476,8 +476,8 @@ describe('SDK Functional: Roster Selection', () => {
 
     const answers = await Promise.all([pickFor(fixture.firstEventParticipantId), pickFor(fixture.secondEventParticipantId)]);
 
-    expect(answers.map((answer) => answer.response?.status).sort((a, b) => (a ?? 0) - (b ?? 0))).toEqual([200, 400]);
-    expectFunctionalError(expectDefined(answers.find((answer) => answer.response?.status === 400), 'the refused selection'), { status: 400, code: 'ENTRY_COMPLETE' });
+    expect(answers.map((answer) => answer.response?.status).sort((a, b) => (a ?? 0) - (b ?? 0))).toEqual([200, 409]);
+    expectFunctionalError(expectDefined(answers.find((answer) => answer.response?.status === 409), 'the refused selection'), { status: 409, code: 'ENTRY_COMPLETE' });
     const rows = await getFunctionalPrisma().contestEntryPick.findMany({ where: { entryId: fixture.commissionerEntryId } });
     expect(rows).toHaveLength(1);
   });

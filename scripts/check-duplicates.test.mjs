@@ -3,7 +3,7 @@ import { describe, it } from 'node:test';
 
 import { clonesFromReport, countByPair, detectorArgs, pairKey } from './check-duplicates.mjs';
 
-const leaderboards = { fileA: 'src/pick-em-leaderboard.tsx', fileB: 'src/survivor-leaderboard.tsx' };
+const pair = { fileA: 'src/first-page.tsx', fileB: 'src/second-page.tsx' };
 
 describe('check-duplicates (#1287)', () => {
   it('names a pair of files the same whichever file the detector lists first', () => {
@@ -11,7 +11,7 @@ describe('check-duplicates (#1287)', () => {
   });
 
   it('counts every copy between the same two files, in either order, as one pair', () => {
-    const counts = countByPair([leaderboards, { fileA: leaderboards.fileB, fileB: leaderboards.fileA }]);
+    const counts = countByPair([pair, { fileA: pair.fileB, fileB: pair.fileA }]);
     assert.deepEqual([...counts.values()], [2]);
   });
 

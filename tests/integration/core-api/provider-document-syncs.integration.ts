@@ -634,7 +634,7 @@ describe('the syncs a loaded provider document starts (#3282)', () => {
     expect(await written()).toEqual(before);
   });
 
-  it('answer no last loaded document where none can be: each refusal with its own code, and a stored document that no longer reads as its kind with 422 PROVIDER_DOCUMENT_UNREADABLE', async () => {
+  it('answer no last loaded document where none can be: each refusal with its own code, and a stored document that no longer reads as its kind with 409 PROVIDER_DOCUMENT_UNREADABLE', async () => {
     const prisma = getPrisma();
     const admin = await createTestUser({ isRootAdmin: true });
     const providerLeague = await documentLeague(admin.headers);
@@ -649,7 +649,7 @@ describe('the syncs a loaded provider document starts (#3282)', () => {
     };
 
     expect(await refusal({ sportLeagueId: randomUUID(), kind: 'EVENTS' })).toEqual([404, 'SPORT_LEAGUE_NOT_FOUND']);
-    expect(await refusal({ sportLeagueId: unsynced.id, kind: 'EVENTS' })).toEqual([422, 'SPORT_LEAGUE_NOT_SYNCED']);
+    expect(await refusal({ sportLeagueId: unsynced.id, kind: 'EVENTS' })).toEqual([409, 'SPORT_LEAGUE_NOT_SYNCED']);
     expect(await refusal({ sportLeagueId: league.sportLeagueId, kind: 'EVENTS' })).toEqual([404, 'PROVIDER_DOCUMENT_NOT_LOADED']);
     expect(await refusal({ sportLeagueId: league.sportLeagueId, kind: 'FIELD' })).toEqual([422, 'PROVIDER_DOCUMENT_EVENT_REQUIRED']);
     expect(await refusal({ sportLeagueId: league.sportLeagueId, kind: 'EVENTS', sportLeagueSeasonId: randomUUID() })).toEqual([404, 'SPORT_LEAGUE_SEASON_NOT_FOUND']);
@@ -659,11 +659,11 @@ describe('the syncs a loaded provider document starts (#3282)', () => {
     await load(documents.events, admin.headers);
     const event = await prisma.sportEvent.findFirstOrThrow({ where: { sportLeagueId: league.sportLeagueId }, select: { id: true } });
     expect(await refusal({ sportLeagueId: league.sportLeagueId, kind: 'FIELD', sportEventId: event.id })).toEqual([404, 'PROVIDER_DOCUMENT_NOT_LOADED']);
-    expect(await refusal({ sportLeagueId: unsynced.id, kind: 'FIELD', sportEventId: event.id })).toEqual([422, 'SPORT_LEAGUE_NOT_SYNCED']);
+    expect(await refusal({ sportLeagueId: unsynced.id, kind: 'FIELD', sportEventId: event.id })).toEqual([409, 'SPORT_LEAGUE_NOT_SYNCED']);
 
     // Stored in a shape version a later release no longer reads.
     await prisma.providerDocument.updateMany({ where: { providerLeagueId: providerLeague.id, syncKind: 'EVENTS' }, data: { shapeVersion: 0 } });
-    expect(await refusal({ sportLeagueId: league.sportLeagueId, kind: 'EVENTS' })).toEqual([422, 'PROVIDER_DOCUMENT_UNREADABLE']);
+    expect(await refusal({ sportLeagueId: league.sportLeagueId, kind: 'EVENTS' })).toEqual([409, 'PROVIDER_DOCUMENT_UNREADABLE']);
 
     const member = await createTestUser();
     const asMember = await getApp().inject({ method: 'GET', url: '/api/v1/ingestion/provider-documents/newest', headers: withoutJsonBodyHeaders(member.headers), query: { sportLeagueId: league.sportLeagueId, kind: 'EVENTS' } });
@@ -790,7 +790,7 @@ describe('the syncs a loaded provider document starts (#3282)', () => {
     expect(seasonAsked.status).toBe(200);
     await prisma.sportLeagueSeasonProviderMapping.deleteMany({ where: { sportLeagueSeasonId: league.sportLeagueSeasonId } });
     const noId = await sample({ sportLeagueId: league.sportLeagueId, kind: 'EVENTS' });
-    expect([noId.status, zErrorEnvelope.parse(noId.body).error.code]).toEqual([422, 'PROVIDER_DOCUMENT_SCOPE_NOT_NAMED']);
+    expect([noId.status, zErrorEnvelope.parse(noId.body).error.code]).toEqual([409, 'PROVIDER_DOCUMENT_SCOPE_NOT_NAMED']);
 
     const member = await createTestUser();
     const asMember = await getApp().inject({ method: 'GET', url: '/api/v1/ingestion/provider-documents/sample', headers: withoutJsonBodyHeaders(member.headers), query: { sportLeagueId: league.sportLeagueId, kind: 'EVENTS' } });
@@ -1332,7 +1332,7 @@ describe('a provider and a provider league written after the app started (#3383)
 });
 
 describe('choosing the provider a sport league\'s syncs read (#3288)', () => {
-  it('previewSyncProviderChange and selectSyncProviders match their DTOs: turning syncs on answers which read a provider, a switch with no finished re-map previews BLOCKED and is refused with 409 PROVIDER_SWITCH_NOT_READY, a sync not offered is refused with 422 SYNC_KIND_NOT_OFFERED, turning an active league\'s syncs off is refused with 422 SPORT_LEAGUE_NOT_SYNCED and once it is off answers none read one, and another sync with no events provider is refused with 422 SYNC_PROVIDER_EVENTS_REQUIRED', async () => {
+  it('previewSyncProviderChange and selectSyncProviders match their DTOs: turning syncs on answers which read a provider, a switch with no finished re-map previews BLOCKED and is refused with 409 PROVIDER_SWITCH_NOT_READY, a sync not offered is refused with 422 SYNC_KIND_NOT_OFFERED, turning an active league\'s syncs off is refused with 409 SPORT_LEAGUE_NOT_SYNCED and once it is off answers none read one, and another sync with no events provider is refused with 409 SYNC_PROVIDER_EVENTS_REQUIRED', async () => {
     const admin = await createTestUser({ isRootAdmin: true });
     const [from, to] = [await documentLeague(admin.headers), await documentLeague(admin.headers)];
     const league = await insertTestSportLeague(getPrisma(), { sport: Sport.GOLF, name: `Choose ${randomUUID()}`, seasonHolds: seasonHolds() });
@@ -1355,10 +1355,10 @@ describe('choosing the provider a sport league\'s syncs read (#3288)', () => {
     expect([previewRes.statusCode, zSyncProviderChangeDto.parse(previewRes.json())]).toEqual([200, expect.objectContaining({ state: 'BLOCKED', switching: fedByProvider, blockers: ['REMAP_NOT_FINISHED'] })]);
     expect([refusedRes.statusCode, zErrorEnvelope.parse(refusedRes.json()).error.code]).toEqual([409, 'PROVIDER_SWITCH_NOT_READY']);
     expect([notOfferedRes.statusCode, zErrorEnvelope.parse(notOfferedRes.json()).error.code]).toEqual([422, 'SYNC_KIND_NOT_OFFERED']);
-    expect([activeOffRes.statusCode, zErrorEnvelope.parse(activeOffRes.json()).error.code]).toEqual([422, 'SPORT_LEAGUE_NOT_SYNCED']);
+    expect([activeOffRes.statusCode, zErrorEnvelope.parse(activeOffRes.json()).error.code]).toEqual([409, 'SPORT_LEAGUE_NOT_SYNCED']);
     expect(leagueOff.statusCode).toBe(200);
     expect([offRes.statusCode, SyncProvidersResponseSchema.parse(offRes.json())]).toEqual([200, { covered: [], uncovered: all }]);
-    expect([scoresRes.statusCode, zErrorEnvelope.parse(scoresRes.json()).error.code]).toEqual([422, 'SYNC_PROVIDER_EVENTS_REQUIRED']);
+    expect([scoresRes.statusCode, zErrorEnvelope.parse(scoresRes.json()).error.code]).toEqual([409, 'SYNC_PROVIDER_EVENTS_REQUIRED']);
   });
 });
 

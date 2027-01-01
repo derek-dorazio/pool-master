@@ -7,7 +7,7 @@
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { PricingProfile } from '@poolmaster/shared/domain';
-import { getAppPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 
 const MIGRATION = path.resolve(__dirname, '../../../packages/core-api/prisma/migrations/20271221000300_pricing_profiles_in_code/migration.sql');
 
@@ -40,7 +40,7 @@ describe('the migration that moves pricing profiles into code', () => {
     let leagues: unknown;
     let slots: unknown;
 
-    await expect(getAppPrisma().$transaction(async (tx) => {
+    await expect(getPrisma().$transaction(async (tx) => {
       for (const statement of [...BEFORE, ...statements()]) await tx.$executeRawUnsafe(statement);
       leagues = await tx.$queryRawUnsafe('SELECT name, pricing_profile::text AS profile FROM sport_leagues ORDER BY name');
       slots = await tx.$queryRawUnsafe('SELECT * FROM sport_event_slots ORDER BY salary_cap');

@@ -331,7 +331,7 @@ export class BracketSeatService {
    * match's advance columns are re-applied in the same transaction. Answers the slot's seats and
    * links. A seat the correction re-points (`seatsRefedBy`) has its standing picks voided with
    * PLAY_IN_LINK_CHANGED in the same transaction, and the event's results version moved (#3113), so its boards show it. 404 as `seasonSlotSeats`; 409 SPORT_EVENT_BRACKET_LOCKED for a released event whose stored
-   * bracket lacks a target match; 422 PLAY_IN_DECIDED for a change to a decided match, and each
+   * bracket lacks a target match; 409 PLAY_IN_DECIDED for a change to a decided match, and each
    * `playInLinkProblem` code. Where an event plays the slot, its empty-seat finding follows: a seat a
    * ready play-in fills no longer holds release. 409 CHAMPIONSHIP_YEAR_CLOSED once its championship year is closing or settled (#4017).
    */

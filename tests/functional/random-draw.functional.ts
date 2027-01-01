@@ -96,7 +96,7 @@ describe('SDK Functional: Sweepstakes', () => {
       client: fixture.member.client,
       path: { contestId, entryId: fixture.memberEntryId, sportEventParticipantId: fixture.fieldIds[0] ?? '' },
     });
-    expectFunctionalError(memberPick, { status: 409, code: 'SELECTION_DEALT_BY_DRAW' });
+    expectFunctionalError(memberPick, { status: 422, code: 'SELECTION_DEALT_BY_DRAW' });
 
     const memberDraw = await runContestDraw({ throwOnError: false, client: fixture.member.client, path: { contestId } });
     expect(memberDraw.response?.status).toBe(403);
@@ -132,7 +132,7 @@ describe('SDK Functional: Sweepstakes', () => {
       client: fixture.member.client,
       path: { contestId, entryId: fixture.memberEntryId, sportEventParticipantId: memberDealt ?? '' },
     });
-    expectFunctionalError(memberUnpick, { status: 409, code: 'SELECTION_DEALT_BY_DRAW' });
+    expectFunctionalError(memberUnpick, { status: 422, code: 'SELECTION_DEALT_BY_DRAW' });
   });
 
   it('says a sweepstakes\' members do not pick, that an entry is still owed its picks before the draw, and that its dealt picks are closed after it (#4379)', async () => {
@@ -170,7 +170,7 @@ describe('SDK Functional: Sweepstakes', () => {
     expectFunctionalError(again, { status: 409, code: 'CONTEST_DRAW_ALREADY_RUN' });
 
     const lateEntry = await enterContest({ throwOnError: false, client: fixture.member.client, path: { contestId } });
-    expectFunctionalError(lateEntry, { status: 400, code: 'CONTEST_ENTRY_LOCKED' });
+    expectFunctionalError(lateEntry, { status: 409, code: 'CONTEST_ENTRY_LOCKED' });
   });
 
   it('refuses a draw the field cannot deal, dealing nothing', async () => {

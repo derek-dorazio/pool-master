@@ -1,3 +1,4 @@
+import { apiErrorDefinitions } from '../../support/api-error-definitions';
 import { inParts } from '../../support/fetch-then-write';
 /**
  * Rating-window events (#2030, slice 26.4) against real Postgres: the events sync reads the week a
@@ -98,6 +99,7 @@ function buildSync(named: RatingWeekSlot, games: ProviderRegularSeasonGame[], sl
   // One ledger marks the run and records its outcome, as the app wires it.
   const runLedger = new ProviderSyncRunLedger(integrationOwners(prisma).ingestion.providerSyncRuns, () => new Date(), undefined, integrationSyncFindings(prisma));
   const sync = new LeagueEventsSync({
+    errorDefinitions: apiErrorDefinitions,
     years: integrationAdapters().championshipYears,
     sportLeagues: integrationAdapters(prisma).sportLeagueSyncs,
     seasons: integrationAdapters(prisma).sportLeagueSeasons,

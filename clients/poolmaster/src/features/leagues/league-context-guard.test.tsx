@@ -67,7 +67,7 @@ describe("pool-master-pjr.9: league context guard", () => {
     render(
       <MemoryRouter>
         <GuardHarness
-          error={new ApiError({ error: { code: "LEAGUE_MEMBERSHIP_REQUIRED", message: "Members only." } })}
+          error={new ApiError({ error: { code: "LEAGUE_MEMBERSHIP_REQUIRED", kind: 'NO_ACCESS', message: "Members only." } })}
           isError
         />
       </MemoryRouter>,
@@ -82,7 +82,7 @@ describe("pool-master-pjr.9: league context guard", () => {
     render(
       <MemoryRouter>
         <GuardHarness
-          error={new ApiError({ error: { code: "LEAGUE_NOT_FOUND", message: "No league." } })}
+          error={new ApiError({ error: { code: "LEAGUE_NOT_FOUND", kind: 'NOT_FOUND', message: "No league." } })}
           isError
         />
       </MemoryRouter>,

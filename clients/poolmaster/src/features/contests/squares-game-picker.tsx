@@ -1,7 +1,7 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import type { SportEventDto } from '@/lib/api';
+import { gameNameLine } from '@/lib/game-names';
 import { ErrorState, FormField, LoadingState, Notice, Select, formatDateTimeDisplay, useDisplayPreferences } from '@/features/shared/ui';
-import { formatSquaresGameTeams } from './squares-board-data';
 import { useEventRoundNames } from './use-bracket-round-label';
 import type { useSquaresGameChoices } from './use-squares-game-choices';
 
@@ -41,7 +41,8 @@ export function SquaresGamePicker({
           <option key={choice.sportEventRoundMatchGameId} value={choice.sportEventRoundMatchGameId}>
             {[
               nameOfRound(choice.roundNumber),
-              formatSquaresGameTeams(choice, choices.namesById),
+              // A side still to be decided has no field row, so no name.
+              gameNameLine(choice, (side) => choices.namesById.get(side.sportEventParticipantId ?? ''), { atSymbol: true }),
               formatDateTimeDisplay(choice.scheduledDate, displayPreferences, displayString('page.contests.squaresKickoffTba')),
             ].join(' · ')}
           </option>

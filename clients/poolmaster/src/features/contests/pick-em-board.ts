@@ -1,6 +1,7 @@
 import { MatchStatus } from '@poolmaster/contract';
 import { displayString } from '@poolmaster/contract/display-strings';
-import type { PickEmBoardGameDto, EventFieldTeamDto } from '@/lib/api';
+import type { PickEmBoardGameDto } from '@/lib/api';
+import { gameNameLine, sideTeamLabel } from '@/lib/game-names';
 import { logger } from '@/lib/logger';
 import { billedPickSides, isTied, opposingSide, winningSide } from '@/lib/match-sides';
 
@@ -10,10 +11,9 @@ import { billedPickSides, isTied, opposingSide, winningSide } from '@/lib/match-
 const SCORE_DASH = '–⁠';
 
 /** A week's game as the API sends it (#3140): the board's current week, with its scores, or a week's pick screen, which has none. */
-type WeekGame = Pick<PickEmBoardGameDto, 'sportEventRoundMatchId' | 'status' | 'kickoff' | 'kickoffScheduled'> & { sides: readonly WeekGameSide[] };
+type WeekGame = Pick<PickEmBoardGameDto, 'sportEventRoundMatchId' | 'status' | 'kickoff' | 'kickoffScheduled' | 'isNeutralSite'> & { sides: readonly WeekGameSide[] };
 type BoardGameSide = PickEmBoardGameDto['sides'][number];
 type WeekGameSide = Omit<BoardGameSide, 'score'> & Partial<Pick<BoardGameSide, 'score'>>;
-type WeekGameTeam = NonNullable<WeekGameSide['team']>;
 
 /** One of the week's games: its id and status (for the shared Postponed chip, #1791) as the API sends them. */
 export interface PickEmBoardGame extends Pick<WeekGame, 'status'> {
@@ -24,24 +24,9 @@ export interface PickEmBoardGame extends Pick<WeekGame, 'status'> {
   progress: string;
 }
 
-/** A team as a game row names it: by its short name where it has one, so a game fits a phone row. */
-export function teamLabel(team: Pick<WeekGameTeam, 'name' | 'shortName'>): string {
-  return team.shortName ?? team.name;
-}
-
 /** A side's team as a game row names it, or that it is still to be decided. */
 function sideLabel(side: WeekGameSide | undefined): string {
-  return side?.team ? teamLabel(side.team) : displayString('word.sideToBeDecided');
-}
-
-/**
- * The line that names a game by its teams, "BUF at KC", or "BUF vs KC" where neither side is home
- * or away (a neutral site): the one the pick screen and the contest page both print (#3459).
- */
-export function matchupLine(game: { sides: readonly WeekGameSide[] }): string {
-  const { first, second, isNeutralSite } = billedPickSides(game);
-  const joiner = isNeutralSite ? displayString('word.matchupVs') : displayString('word.matchupAt');
-  return `${sideLabel(first)} ${joiner} ${sideLabel(second)}`;
+  return (side && sideTeamLabel(side)) ?? displayString('word.sideToBeDecided');
 }
 
 /**
@@ -49,7 +34,7 @@ export function matchupLine(game: { sides: readonly WeekGameSide[] }): string {
  * kickoff), each named by its teams, with its result once played, else when it kicks off.
  */
 export function pickEmBoardGames(games: readonly WeekGame[], formatKickoff: (startsAt: string) => string): PickEmBoardGame[] {
-  return games.map((game) => ({ id: game.sportEventRoundMatchId, matchup: matchupLine(game), progress: gameProgress(game, formatKickoff), status: game.status }));
+  return games.map((game) => ({ id: game.sportEventRoundMatchId, matchup: gameNameLine(game, sideTeamLabel), progress: gameProgress(game, formatKickoff), status: game.status }));
 }
 
 function gameProgress(game: WeekGame, formatKickoff: (startsAt: string) => string): string {
@@ -72,21 +57,11 @@ function gameProgress(game: WeekGame, formatKickoff: (startsAt: string) => strin
   return game.kickoffScheduled ? formatKickoff(game.kickoff) : displayString('page.contests.pickEmBoardTimeToBeSet');
 }
 
-/** The week's teams by field row, as its game rows name them: what a pick, which names a field row, is shown as. */
-export function teamNamesOfGames(games: readonly WeekGame[]): ReadonlyMap<string, string> {
-  return new Map(games.flatMap((game) => game.sides.flatMap((side) => (side.team ? [[side.team.sportEventParticipantId, teamLabel(side.team)] as const] : []))));
-}
-
-/** The field's teams by field row, by short name where a team has one, so a game fits a phone row. */
-export function teamNamesOf(field: readonly EventFieldTeamDto[]): ReadonlyMap<string, string> {
-  return new Map(field.map((row) => [row.id, row.participant.shortName ?? row.participant.name]));
-}
-
 /** What a team the field doesn't hold is called: a gap in the data, not a side to be decided. */
 const UNKNOWN_TEAM = '—';
 
 /**
- * A team's name by its field row, from `teamNamesOf`. A side not yet decided says so; a field row
+ * A team's name by its field row, from `teamNamesByFieldRow`. A side not yet decided says so; a field row
  * the field doesn't hold is a gap in the data, so it shows a dash and is passed to `onMissing`.
  */
 export function teamNameIn(names: ReadonlyMap<string, string>, onMissing?: (fieldRowId: string) => void) {

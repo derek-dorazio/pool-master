@@ -1,4 +1,5 @@
 import {
+  getContestEntryStanding,
   acceptInvitation,
   autoAssignEventSlotPrices,
   autoAssignEventSlotTiers,
@@ -44,6 +45,7 @@ import { expectDefined } from '../support/expect-defined';
 import { openedPickEmBoard } from '../support/opened-weekly-boards';
 import { unlinkContestsFromSportEvents } from '../support/contest-event-links';
 import { expectMatchesSchema } from '../support/expect-matches-schema';
+import { expectEntryStanding } from '../support/registered-schema';
 import { sportRowKeys } from '../support/sport-rows';
 import { dtoSideTeam } from '../support/match-requests';
 import { unmappedSlotFor } from '../support/sync-slots';
@@ -237,7 +239,7 @@ describe('SDK Functional: a pick\'em season (#717)', () => {
     expect((await setEventSlotsStatus(a, week1.eventId, 'IN_PROGRESS')).data.event.status).toBe('IN_PROGRESS');
     expect(await contestStatus()).toBe(ContestStatus.ACTIVE);
     // A pick'em pool has its own leaderboard: the roster one refuses it.
-    expectFunctionalError(await getContestLeaderboard({ throwOnError: false, client: bob.client, path: { contestId } }), { status: 400, code: 'CONTEST_FORMAT_MISMATCH' });
+    expectFunctionalError(await getContestLeaderboard({ throwOnError: false, client: bob.client, path: { contestId } }), { status: 422, code: 'CONTEST_FORMAT_MISMATCH' });
     // The tiebreaker can still change until the tiebreaker game kicks off: Bob moves his to 120.
     const bobRetuned = await saveGamePicks({ throwOnError: false, client: bob.client, path: path(week1, entries.bob), body: { picks: [], tiebreakerValue: 120 } });
     expect([bobRetuned.error, bobRetuned.data?.tiebreakerValue]).toEqual([undefined, 120]);
@@ -312,8 +314,19 @@ describe('SDK Functional: a pick\'em season (#717)', () => {
     expect((await saveGamePicks({
       client: cara.client, path: path(week2, entries.cara), body: { picks: [week2.pick(1, 'home', 4), week2.pick(2, 'home', 3)] },
     })).data.status).toBe(ContestEntryStatus.DRAFT);
+    /** Whether each entry's opened row says it missed week 2. */
+    const missedWeek2 = async () => {
+      const opened: [string, boolean][] = [];
+      for (const entryId of Object.values(entries)) {
+        const { contestSeasonSlotId, ...rowPath } = path(week2, entryId);
+        opened.push([entryId, expectEntryStanding((await getContestEntryStanding({ client: bob.client, path: rowPath, query: { contestSeasonSlotId } })).data).slotMissed]);
+      }
+      return Object.fromEntries(opened);
+    };
+    expect(await missedWeek2()).toEqual({ [entries.alice]: false, [entries.bob]: false, [entries.cara]: false });
 
     expect((await setEventSlotsStatus(a, week2.eventId, 'IN_PROGRESS')).data.event.status).toBe('IN_PROGRESS');
+    expect(await missedWeek2()).toEqual({ [entries.alice]: false, [entries.bob]: false, [entries.cara]: true });
     // Still in draft at the week's first kickoff, Cara's week can no longer change or be submitted.
     expectFunctionalError(
       await saveGamePicks({ throwOnError: false, client: cara.client, path: path(week2, entries.cara), body: { picks: [week2.pick(3, 'home', 2)], tiebreakerValue: 110 } }),

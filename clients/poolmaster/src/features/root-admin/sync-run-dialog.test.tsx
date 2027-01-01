@@ -175,7 +175,7 @@ describe('SyncRunDialog', () => {
   });
 
   it('shows the server\'s reason when a run\'s details cannot be loaded', async () => {
-    getProviderSyncRunMock.mockResolvedValue({ error: { error: { code: 'SYNC_RUN_NOT_FOUND', message: 'No sync run sync-run-1' } } });
+    getProviderSyncRunMock.mockResolvedValue({ error: { error: { code: 'SYNC_RUN_NOT_FOUND', kind: 'NOT_FOUND', message: 'No sync run sync-run-1' } } });
     renderDialog(syncRun());
 
     expect(await screen.findByText('Sync run not found.')).toBeInTheDocument();

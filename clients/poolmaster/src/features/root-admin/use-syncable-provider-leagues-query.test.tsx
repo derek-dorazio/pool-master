@@ -14,7 +14,7 @@ function wrapper({ children }: { children: ReactNode }) {
 
 describe('the syncable provider leagues read', () => {
   it('fails the read when the API refuses it', async () => {
-    listSyncableProviderLeaguesMock.mockResolvedValue({ error: { error: { code: 'SPORT_LEAGUE_NOT_FOUND', message: 'Sport league not found.' } }, status: 404 });
+    listSyncableProviderLeaguesMock.mockResolvedValue({ error: { error: { code: 'SPORT_LEAGUE_NOT_FOUND', kind: 'NOT_FOUND', message: 'Sport league not found.' } }, status: 404 });
 
     const { result } = renderHook(() => useSyncableProviderLeaguesQuery('missing-league'), { wrapper });
 

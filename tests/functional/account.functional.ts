@@ -211,7 +211,7 @@ describe('SDK Functional: Account Lifecycle', () => {
     });
 
     expectFunctionalError(wrongDeleteResponse, {
-      status: 400,
+      status: 422,
       code: 'ACCOUNT_DELETE_CONFIRMATION_MISMATCH',
     });
 

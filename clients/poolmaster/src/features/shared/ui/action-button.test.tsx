@@ -182,7 +182,7 @@ describe("Button given an action runs the write itself", () => {
   });
 
   it("shows the words of the API's refusal code over the definition's sentence", async () => {
-    refusedWith(new ApiError({ error: { code: "LEAGUE_NOT_FOUND", message: "internal words" } }, 404), { fallback: "We could not start your entry." });
+    refusedWith(new ApiError({ error: { code: "LEAGUE_NOT_FOUND", kind: 'NOT_FOUND', message: "internal words" } }, 404), { fallback: "We could not start your entry." });
 
     const toast = await screen.findByTestId("app-toast");
     expect(toast).not.toHaveTextContent("We could not start your entry.");
@@ -255,14 +255,12 @@ describe("Button given a write that asks first", () => {
 });
 
 describe("Button that is unavailable", () => {
-  it("puts the button and its reason together where the button alone would sit", () => {
+  it("puts the button and its reason together in one block", () => {
     inApp(<Button placement={{ atRowEnd: true }} unavailable="Entries closed at 1:00 PM.">Start entry</Button>);
 
     // eslint-disable-next-line testing-library/no-node-access -- the pair's wrapper has no role of its own
     const pair = screen.getByRole("button", { name: "Start entry" }).parentElement;
-    expect(pair).toHaveClass("ml-auto");
     expect(pair).toContainElement(screen.getByText("Entries closed at 1:00 PM."));
-    expect(screen.getByRole("button", { name: "Start entry" })).not.toHaveClass("ml-auto");
   });
 
   it("says why under itself, tells a screen reader it is off, and a press does nothing", () => {

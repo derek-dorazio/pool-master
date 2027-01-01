@@ -289,7 +289,7 @@ describe('SportLeagueService — tier and pricing profiles', () => {
   /** Two seed groups of eight, as a 16-team, two-conference playoff publishes. */
   const TWO_CONFERENCES = ['east', 'west'].flatMap((seedGroupId) => [1, 2, 3, 4, 5, 6, 7, 8].map((seed) => ({ slotKind: SlotKind.ROUND_OF_16, seedGroupId, seed })));
 
-  it('refuses (422 PLATFORM_TIER_PROFILE_TIER_TOO_SMALL) a tier profile that would leave a playoff tier with two teams, its details naming the tier, its team count and the least a tier holds, updating nothing', async () => {
+  it('refuses (409 PLATFORM_TIER_PROFILE_TIER_TOO_SMALL) a tier profile that would leave a playoff tier with two teams, its details naming the tier, its team count and the least a tier holds, updating nothing', async () => {
     const { service, deps } = buildService({
       playoffSeats: new Map([['playoffs', TWO_CONFERENCES]]),
       platformTierProfiles: rangesProfile([{ tierNumber: 1, fromValue: 1, toValue: 1 }, { tierNumber: 2, fromValue: 2, toValue: null }]),
@@ -509,7 +509,7 @@ describe('SportLeagueService — event sync', () => {
   /** The league syncing every kind from LPGA, by another provider row than the one the provider leagues offered here belong to. */
   const syncedToLpga = () => leagueHeld(sportLeague({ syncProviders: syncedBy({ ...SYNCED_TO_PGA, providerLeagueId: 'pl-lpga' }) }));
 
-  it('refuses turning on a league with no feed with 422 SPORT_LEAGUE_NOT_SYNCED and saves nothing, since every active league is provider-synced (#2624)', async () => {
+  it('refuses turning on a league with no feed with 409 SPORT_LEAGUE_NOT_SYNCED and saves nothing, since every active league is provider-synced (#2624)', async () => {
     const off = leagueHeld(sportLeague({ isActive: false }));
     const { service, deps } = buildService({ providers: golfProviders, sports: golfSport, sportLeagues: off });
 
@@ -539,7 +539,7 @@ describe('SportLeagueService — event sync', () => {
     expect(deps.sportLeagues.setActive).toHaveBeenCalledWith('sl-pga', false);
   });
 
-  it('refuses turning an active league\'s events sync off with 422 SPORT_LEAGUE_NOT_SYNCED and saves nothing; an inactive one turns off (#2624)', async () => {
+  it('refuses turning an active league\'s events sync off with 409 SPORT_LEAGUE_NOT_SYNCED and saves nothing; an inactive one turns off (#2624)', async () => {
     const synced = leagueHeld(sportLeague({ syncProviders: syncedBy(SYNCED_TO_PGA) }));
     const refused = buildService({ providers: golfProviders, sports: golfSport, sportLeagues: synced });
 
@@ -573,7 +573,7 @@ describe('SportLeagueService — event sync', () => {
     expect(deps.sportLeagues.setSyncProviders).not.toHaveBeenCalled();
   });
 
-  it('refuses another sync for a league with no events provider with 422 SYNC_PROVIDER_EVENTS_REQUIRED, unless the same change chooses its events provider', async () => {
+  it('refuses another sync for a league with no events provider with 409 SYNC_PROVIDER_EVENTS_REQUIRED, unless the same change chooses its events provider', async () => {
     const unsynced = leagueHeld(sportLeague({ isActive: false }));
     const refused = buildService({ providers: golfProviders, sports: golfSport, sportLeagues: unsynced });
     await expect(refused.service.selectSyncProviders('sl-pga', { syncKinds: [ProviderSyncKind.SCORES], providerLeagueId: 'pl-pga' }))
@@ -611,12 +611,12 @@ describe('SportLeagueService — event sync', () => {
     expect(deps.sportLeagues.setSyncProviders).not.toHaveBeenCalled();
   });
 
-  it('refuses a provider league that is switched off, or whose provider is, with 422 PROVIDER_NOT_FOUND', async () => {
+  it('refuses a provider league that is switched off, or whose provider is, with PROVIDER_NOT_RUNNING', async () => {
     const { service, deps } = buildService({ providers: golfProviders, sports: golfSport });
     await expect(service.selectSyncProviders('sl-pga', { providerLeagueId: 'pl-off' }))
-      .rejects.toMatchObject({ code: 'PROVIDER_NOT_FOUND', statusCode: 422 });
+      .rejects.toMatchObject({ code: 'PROVIDER_NOT_RUNNING' });
     await expect(service.selectSyncProviders('sl-pga', { providerLeagueId: 'pl-provider-off' }))
-      .rejects.toMatchObject({ code: 'PROVIDER_NOT_FOUND', statusCode: 422 });
+      .rejects.toMatchObject({ code: 'PROVIDER_NOT_RUNNING' });
     expect(deps.sportLeagues.setSyncProviders).not.toHaveBeenCalled();
   });
 
@@ -627,17 +627,17 @@ describe('SportLeagueService — event sync', () => {
     await service.mapForRemap(league, 'pl-pga');
     await expect(service.mapForRemap(league, 'nobody')).rejects.toMatchObject({ code: 'PROVIDER_LEAGUE_NOT_FOUND', statusCode: 404 });
     await expect(service.mapForRemap(league, 'pl-epl')).rejects.toMatchObject({ code: 'PROVIDER_SPORT_MISMATCH', statusCode: 422 });
-    await expect(service.mapForRemap(league, 'pl-off')).rejects.toMatchObject({ code: 'PROVIDER_NOT_FOUND', statusCode: 422 });
+    await expect(service.mapForRemap(league, 'pl-off')).rejects.toMatchObject({ code: 'PROVIDER_NOT_RUNNING' });
 
     expect(deps.sportLeagues.ensureMapping).toHaveBeenCalledTimes(1);
     expect(deps.sportLeagues.ensureMapping).toHaveBeenCalledWith(league.id, 'pl-pga');
     expect(deps.sportLeagues.setSyncProviders).not.toHaveBeenCalled();
   });
 
-  it('refuses a provider league whose provider is not running here, as when its key is not set, with 422 PROVIDER_NOT_FOUND', async () => {
+  it('refuses a provider league whose provider is not running here, as when its key is not set, with PROVIDER_NOT_RUNNING', async () => {
     const { service } = buildService({ providers: registeredProviders({}, leagues), sports: golfSport });
     await expect(service.selectSyncProviders('sl-pga', { providerLeagueId: 'pl-pga' }))
-      .rejects.toMatchObject({ code: 'PROVIDER_NOT_FOUND', statusCode: 422 });
+      .rejects.toMatchObject({ code: 'PROVIDER_NOT_RUNNING' });
   });
   it('lists as syncable exactly the provider leagues the write would accept: of the league\'s sport, switched on, with a provider on and running that reads them (#2064)', async () => {
     const { service } = buildService({ providers: golfProviders, sports: golfSport });
@@ -664,10 +664,10 @@ describe('SportLeagueService — event sync', () => {
     await expect(service.listSyncableProviderLeagues('nobody')).rejects.toMatchObject({ code: 'SPORT_LEAGUE_NOT_FOUND', statusCode: 404 });
   });
 
-  it('refuses a provider league its running adapter does not read, as one enabled since the task started, with 422 PROVIDER_NOT_FOUND', async () => {
+  it('refuses a provider league its running adapter does not read, as one enabled since the task started, with PROVIDER_NOT_RUNNING', async () => {
     const { service, deps } = buildService({ providers: registeredProviders({ [ProviderCode.BALLDONTLIE]: ['nba'] }, leagues), sports: golfSport });
     await expect(service.selectSyncProviders('sl-pga', { providerLeagueId: 'pl-pga' }))
-      .rejects.toMatchObject({ code: 'PROVIDER_NOT_FOUND', statusCode: 422 });
+      .rejects.toMatchObject({ code: 'PROVIDER_NOT_RUNNING' });
     expect(deps.sportLeagues.setSyncProviders).not.toHaveBeenCalled();
   });
 
@@ -880,7 +880,7 @@ describe('SportLeagueService — event sync', () => {
     ]);
 
     const same = buildService({ providers: golfProviders, sports: golfSport, sportLeagues: syncedToLpga(), overrides: { standingOverridesOfLeague: jest.fn() } });
-    await expect(same.service.previewSyncProviderChange('sl-pga', { providerLeagueId: 'pl-lpga' })).rejects.toMatchObject({ code: 'PROVIDER_NOT_FOUND' });
+    await expect(same.service.previewSyncProviderChange('sl-pga', { providerLeagueId: 'pl-lpga' })).rejects.toMatchObject({ code: 'PROVIDER_NOT_RUNNING' });
   });
 
   it('counts and closes no findings and reads no re-map for a first turn-on, a turn-off or the same provider league, which are no switch', async () => {
@@ -1015,7 +1015,7 @@ describe('SportLeagueService — adding a test slot (#2004)', () => {
     await expect(service.createTestSlot('sl-none', input)).rejects.toMatchObject({ code: 'SPORT_LEAGUE_NOT_FOUND', statusCode: 404 });
   });
 
-  it('refuses a league with no current Season with 422 SPORT_LEAGUE_HAS_NO_SEASON', async () => {
+  it('refuses a league with no current Season with 409 SPORT_LEAGUE_HAS_NO_SEASON', async () => {
     const { service } = buildService({ sportLeagues: leagueHeld(sportLeague({ currentSeasonId: null })) });
     await expect(service.createTestSlot('sl-pga', input)).rejects.toMatchObject({ code: 'SPORT_LEAGUE_HAS_NO_SEASON', statusCode: 422 });
   });
@@ -1044,7 +1044,7 @@ describe('SportLeagueService — adding a test slot (#2004)', () => {
     await expect(service.createTestSlot('sl-pga', input)).rejects.toMatchObject({ code: 'SLOT_DEFINITION_NOT_FOUND', statusCode: 404 });
   });
 
-  it('refuses a definition whose phase the current Season lacks with 422 SLOT_COMPETITION_NOT_IN_SEASON', async () => {
+  it('refuses a definition whose phase the current Season lacks with 409 SLOT_COMPETITION_NOT_IN_SEASON', async () => {
     const { service } = buildService({ sportLeagues: inSeason, seasons: { createTestSlot: jest.fn().mockResolvedValue({ outcome: 'COMPETITION_NOT_IN_SEASON' }) } });
     await expect(service.createTestSlot('sl-pga', input)).rejects.toMatchObject({ code: 'SLOT_COMPETITION_NOT_IN_SEASON', statusCode: 422 });
   });

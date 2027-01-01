@@ -150,7 +150,7 @@ describe('ProviderDocumentService.load', () => {
     expect(stored[0].write.document).toEqual(wire);
   });
 
-  it('refuses a document for a provider league that is switched off (422 PROVIDER_LEAGUE_DISABLED), storing nothing and reading no target', async () => {
+  it('refuses a document for a provider league that is switched off (409 PROVIDER_LEAGUE_DISABLED), storing nothing and reading no target', async () => {
     const { load, stored, findSeasons } = setup({ providers: [{ ...POOLMASTER, leagues: [{ ...LEAGUE, isEnabled: false }] }] });
 
     await expect(load(eventsDocumentWire())).rejects.toMatchObject({ statusCode: 422, code: 'PROVIDER_LEAGUE_DISABLED', message: expect.stringContaining(LEAGUE.name) as unknown });
@@ -313,8 +313,8 @@ describe('ProviderDocumentService.load', () => {
       ['a league code the provider has none of', {}, eventsDocumentWire({ providerLeagueCode: 'elsewhere' }), 404, 'PROVIDER_LEAGUE_NOT_FOUND', 'PoolMaster has no league with the code "elsewhere".'],
       ['a Season id no syncing league has', {}, eventsDocumentWire(), 422, 'PROVIDER_DOCUMENT_SCOPE_UNKNOWN', 'No league syncing from PoolMaster Harbor Tour has a Season with the provider id "2026". Give the Season that id first.'],
       ['an id no synced event is read by', {}, fieldDocumentWire(), 422, 'PROVIDER_DOCUMENT_SCOPE_UNKNOWN', 'No event synced from PoolMaster Harbor Tour is read by the id "open-1". Load the EVENTS document that states it first.'],
-      ['an event whose status takes no sync of the kind', { events: [syncedEvent({ status: SportEventStatus.CANCELLED })] }, fieldDocumentWire(), 422, 'PROVIDER_DOCUMENT_NOTHING_TO_SYNC', 'No event read by the id "open-1" takes a FIELD sync now.'],
-      ['game scores none of whose games is a Game of the events read by the id', { events: [syncedEvent()] }, scoresDocumentWire({ scores: { category: 'GAME', games: [scoredGame('game-9')] } }), 422, 'PROVIDER_DOCUMENT_NOTHING_TO_SYNC', 'None of the document\'s games is a Game of an event read by the id "2026".'],
+      ['an event whose status takes no sync of the kind', { events: [syncedEvent({ status: SportEventStatus.CANCELLED })] }, fieldDocumentWire(), 409, 'PROVIDER_DOCUMENT_NOTHING_TO_SYNC', 'No event read by the id "open-1" takes a FIELD sync now.'],
+      ['game scores none of whose games is a Game of the events read by the id', { events: [syncedEvent()] }, scoresDocumentWire({ scores: { category: 'GAME', games: [scoredGame('game-9')] } }), 409, 'PROVIDER_DOCUMENT_NOTHING_TO_SYNC', 'None of the document\'s games is a Game of an event read by the id "2026".'],
       ['box score lines naming no synced Game', {}, boxScoresDocumentWire(), 422, 'PROVIDER_DOCUMENT_SCOPE_UNKNOWN', 'No Game synced from PoolMaster Harbor Tour has one of the game ids the document\'s lines name. Load the FIELD document that states the games first.'],
     ];
 

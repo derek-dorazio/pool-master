@@ -273,7 +273,7 @@ describe('a submit that carries the entry\'s name and tiebreaker saves all of it
     const { edit, submit, stored } = await seedCompleteDraft(contestType);
     expect((await submit({ tiebreakerValue: 20 })).statusCode).toBe(200);
 
-    expect(refusal(await edit({ tiebreakerValue: null }))).toEqual([400, 'CONTEST_TIEBREAKER_MISSING', 'tiebreakerValue']);
+    expect(refusal(await edit({ tiebreakerValue: null }))).toEqual([409, 'CONTEST_TIEBREAKER_MISSING', 'tiebreakerValue']);
     expect(await stored()).toEqual({ name: 'First', status: ContestEntryStatus.SUBMITTED, tiebreakerValue: 20 });
   });
 
@@ -314,14 +314,14 @@ describe('a refusal of an entry\'s name or guess names the field as its request 
   it('the entry edit names `name`, never `entryName`, for a taken name, and `tiebreakerValue` for a guess out of range', async () => {
     const { edit } = await seedCompleteDraft(ContestType.TIERED);
 
-    expect(refusal(await edit({ name: 'taken' }))).toEqual([400, 'CONTEST_ENTRY_NAME_DUPLICATE', 'name']);
+    expect(refusal(await edit({ name: 'taken' }))).toEqual([409, 'CONTEST_ENTRY_NAME_DUPLICATE', 'name']);
     expect(refusal(await edit({ tiebreakerValue: OUT_OF_RANGE }))).toEqual([422, 'CONTEST_TIEBREAKER_OUT_OF_RANGE', 'tiebreakerValue']);
   });
 
   it('the entry edit names `tiebreakerValue` for a guess on a contest with no tiebreaker', async () => {
     const { edit } = await seedCompleteDraft(ContestType.TIERED, { tiebreaker: false });
 
-    expect(refusal(await edit({ tiebreakerValue: 41 }))).toEqual([400, 'CONTEST_TIEBREAKER_NOT_TAKEN', 'tiebreakerValue']);
+    expect(refusal(await edit({ tiebreakerValue: 41 }))).toEqual([409, 'CONTEST_TIEBREAKER_NOT_TAKEN', 'tiebreakerValue']);
   });
 
   it('publishes each field named as a property of every request that sends it', () => {

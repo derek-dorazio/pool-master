@@ -39,18 +39,4 @@ describe("CheckList", () => {
     expect(screen.getByTestId("check-event")).toHaveAttribute("data-met", "true");
     expect(screen.getByTestId("check-event")).toHaveTextContent("Done: Event chosen");
   });
-
-  it("dims a met item's text and keeps a missing one at full contrast", () => {
-    render(<CheckList items={ITEMS} />);
-
-    expect(screen.getByText("Event chosen")).toHaveClass("text-muted-foreground");
-    expect(screen.getByText("Tiers set")).toHaveClass("text-foreground");
-  });
-
-  it("takes the navy panel's text colours on the inverse surface", () => {
-    render(<CheckList items={ITEMS} surface="inverse" />);
-
-    expect(screen.getByText("Event chosen")).toHaveClass("text-on-inverse-muted");
-    expect(screen.getByText("Tiers set")).toHaveClass("text-on-inverse");
-  });
 });

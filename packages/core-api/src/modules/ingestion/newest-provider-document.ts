@@ -22,7 +22,7 @@ export class NewestProviderDocumentReader {
    * from, under the scope `ProviderDocumentScopes.resolve` gives (with its refusals).
    *
    * 404 PROVIDER_DOCUMENT_NOT_LOADED when nothing was loaded for the scope, or the event or Season
-   * has no id at its provider; 422 PROVIDER_DOCUMENT_UNREADABLE for a stored document that no
+   * has no id at its provider; 409 PROVIDER_DOCUMENT_UNREADABLE for a stored document that no
    * longer reads as its kind's shape.
    */
   async read(query: ProviderDocumentQuery): Promise<ProviderDocumentWire> {

@@ -304,7 +304,7 @@ function primeMocks(opts?: {
   getContestEntryMock.mockImplementation(({ path }: { path: { entryId: string } }) => {
     entriesReadWhole.push(path.entryId);
     const entry = entries.find((each) => each.id === path.entryId);
-    return Promise.resolve(entry ? { data: { contestId: 'contest-1', entry } } : { error: { error: { code: 'CONTEST_ENTRY_NOT_FOUND', message: 'No such entry.' } }, status: 404 });
+    return Promise.resolve(entry ? { data: { contestId: 'contest-1', entry } } : { error: { error: { code: 'CONTEST_ENTRY_NOT_FOUND', kind: 'NOT_FOUND', message: 'No such entry.' } }, status: 404 });
   });
 
   // #202 (A8) — the league context: the league plus the viewer's own edges in it, once. Which
@@ -491,7 +491,7 @@ describe('ContestEntryListPage — a contest\'s page while entries are open', ()
 
   it('says the viewer\'s own entry could not be loaded and offers Try again when its read fails, and shows its status once Try again succeeds', async () => {
     primeMocks({ entries: [MINE] });
-    getContestEntryMock.mockImplementation(() => Promise.resolve({ error: { error: { code: 'INTERNAL_ERROR', message: 'Failed.' } }, status: 500 }));
+    getContestEntryMock.mockImplementation(() => Promise.resolve({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'Failed.' } }, status: 500 }));
 
     renderContestBoard();
 
@@ -847,7 +847,7 @@ describe('ContestEntryListPage — a contest\'s page while entries are open', ()
   it('shows why a new entry was refused and stays on the page', async () => {
     primeMocks({ entries: [] });
     enterContestMock.mockResolvedValue({
-      error: { error: { code: 'CONTEST_ENTRY_LIMIT_REACHED', message: 'Your team already has the most entries allowed.' } },
+      error: { error: { code: 'CONTEST_ENTRY_LIMIT_REACHED', kind: 'CONFLICT', message: 'Your team already has the most entries allowed.' } },
       status: 409,
     });
 
@@ -979,7 +979,7 @@ describe('ContestEntryListPage — a contest\'s page while entries are open', ()
 
     it('shows the refusal for the server\'s code inside the confirm dialog and keeps it open when the withdrawal is refused', async () => {
       primeMocks({ entries: [MINE], canWithdraw: true });
-      withdrawContestEntryMock.mockResolvedValue({ data: undefined, error: { error: { code: 'CONTEST_ENTRY_LOCKED', message: 'Entries are locked.' } } });
+      withdrawContestEntryMock.mockResolvedValue({ data: undefined, error: { error: { code: 'CONTEST_ENTRY_LOCKED', kind: 'CONFLICT', message: 'Entries are locked.' } } });
 
       renderContestBoard();
 
@@ -1108,7 +1108,7 @@ describe('ContestEntryListPage — a contest\'s page while entries are open', ()
 
     it('gives neither number while the entry list cannot be read, rather than a zero', async () => {
       primeMocks({ entries: [MINE] });
-      listContestEntriesMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', message: 'Boom' } }, status: 500 });
+      listContestEntriesMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'Boom' } }, status: 500 });
 
       renderContestBoard();
 
@@ -1142,7 +1142,7 @@ describe('ContestEntryListPage — a contest\'s page while entries are open', ()
 
     it('keeps the dialog open with why when the API refuses, such as when nobody is left to remind', async () => {
       primeMocks({ entries: [THEIRS], role: 'COMMISSIONER', entryReminder: allowed });
-      sendContestEntryReminderMock.mockResolvedValue({ error: { error: { code: 'CONTEST_ENTRY_REMINDER_NOBODY_LEFT', message: 'Nobody is left to remind' } }, status: 409 });
+      sendContestEntryReminderMock.mockResolvedValue({ error: { error: { code: 'CONTEST_ENTRY_REMINDER_NOBODY_LEFT', kind: 'CONFLICT', message: 'Nobody is left to remind' } }, status: 409 });
       renderContestBoard();
 
       fireEvent.click(await screen.findByTestId('contest-board-send-reminder'));
@@ -1185,7 +1185,7 @@ describe('ContestEntryListPage — a contest\'s page while entries are open', ()
 
   it('shows the load error when the contest cannot be read, and logs it', async () => {
     primeMocks();
-    getContestMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', message: 'Boom' } }, status: 500 });
+    getContestMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'Boom' } }, status: 500 });
 
     renderContestBoard();
 
@@ -1195,7 +1195,7 @@ describe('ContestEntryListPage — a contest\'s page while entries are open', ()
 
   it('shows an entries error, not an empty list, when the entries cannot be read', async () => {
     primeMocks();
-    listContestEntriesMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', message: 'Boom' } }, status: 500 });
+    listContestEntriesMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'Boom' } }, status: 500 });
 
     renderContestBoard();
 

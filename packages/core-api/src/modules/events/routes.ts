@@ -125,7 +125,7 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
       summary: 'Update a sport event',
       description: 'Edits an event\'s details and its automatic lifecycle hold, linked to a provider or not. Its dates are not editable: every event plays Season slots, and its dates are its slots\', which the sync writes (#2004, #2625); a startDate, endDate or tellMembers sent is not part of the request and is ignored. '
         + 'On an event its league\'s sync keeps, a changed name, venue or location is a root admin\'s correction of the feed\'s (#3285, #3710): an AdminOverride on the event records it with the note, and the events sync holds the feed\'s differing value out until it agrees or the override is removed. A venue or location the feed sends none of is a fill, which the feed\'s first one replaces. The name is offered only where the feed sets it (nameSetBy FEED). A name, venue or location sent as the event holds it is left alone and needs no note. A hand-made test event\'s name, venue and location are written as sent; a test event loaded as documents takes corrections as a synced event does (#3290). '
-        + '422 ADMIN_OVERRIDE_NOTE_REQUIRED for a change of a synced event\'s name, venue or location without a note; 409 EVENT_NAME_SET_BY_COMPETITION or EVENT_NAME_SET_BY_SLOT_DEFINITION for a name the model sets; 409 ADMIN_OVERRIDE_REMOVE_TO_CLEAR for a cleared venue or location of a synced event. Root admin only.' + ' ' + YEAR_CLOSED_REFUSAL,
+        + '422 ADMIN_OVERRIDE_NOTE_REQUIRED for a change of a synced event\'s name, venue or location without a note; 422 EVENT_NAME_SET_BY_COMPETITION or EVENT_NAME_SET_BY_SLOT_DEFINITION for a name the model sets; 422 ADMIN_OVERRIDE_REMOVE_TO_CLEAR for a cleared venue or location of a synced event. Root admin only.' + ' ' + YEAR_CLOSED_REFUSAL,
       operationId: 'updateEvent',
       params: EVENT_PARAMS,
       body: schemaRef('UpdateSportEventRequest'),
@@ -161,8 +161,7 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
       response: {
         200: schemaRef('ReleaseEventResponse'),
         ...errors(401, 403, 404),
-        409: { ...schemaRef('ErrorEnvelope'), description: 'SPORT_EVENT_NOT_DRAFT: the event has already been released. CHAMPIONSHIP_YEAR_CLOSED: its championship year is closing or settled.' },
-        422: { ...schemaRef('ErrorEnvelope'), description: 'SPORT_EVENT_NOT_READY: the field is not loaded, an active participant has no tier, a tier has no active participant, prices are not assigned or miss an active participant, a bracket event\'s bracket is incomplete (every side named or fed by an earlier match, nobody withdrawn left in it, and on a seated bracket every active participant in it; a fed draw\'s field is the feed\'s, so a participant that enters a later round may hold no match yet, #3837), or, inside its sport league\'s automatic release window before its next slot to start, a slot that pairs by seed has an active participant with no seed (#2049). The rounds, provider-link and contest-setup ready checks hold only the automatic release (#1823). A late release is allowed: the event serves only its slots still to start.' },
+        409: { ...schemaRef('ErrorEnvelope'), description: 'SPORT_EVENT_NOT_DRAFT: the event has already been released. CHAMPIONSHIP_YEAR_CLOSED: its championship year is closing or settled. SPORT_EVENT_NOT_READY: the field is not loaded, an active participant has no tier, a tier has no active participant, prices are not assigned or miss an active participant, a bracket event\'s bracket is incomplete (every side named or fed by an earlier match, nobody withdrawn left in it, and on a seated bracket every active participant in it; a fed draw\'s field is the feed\'s, so a participant that enters a later round may hold no match yet, #3837), or, inside its sport league\'s automatic release window before its next slot to start, a slot that pairs by seed has an active participant with no seed (#2049). The rounds, provider-link and contest-setup ready checks hold only the automatic release (#1823). A late release is allowed: the event serves only its slots still to start.' },
       },
     },
     handler: handler.releaseEvent,
@@ -301,8 +300,8 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
       summary: 'Update a sport event\'s field',
       description: 'Patches field rows, their manual prices and their moves into another tier, all or none. Root admin only. A row\'s status is not set here: setEventParticipantStatus moves it, one row at a time, and answers what the move does (#3300); a save that sends it is refused with 400. 409 SPORT_EVENT_TIERS_LOCKED when a released event\'s price or tier would change: its tiers and prices are locked. '
         + '409 SPORT_EVENT_SEEDS_LOCKED when a released bracket event\'s seed would change: the upset bonus reads the seeds as they stood at release. '
-        + 'On every event, test events included (#3870), a ranking, seed or odds entered is a root admin\'s fill (#3286): an AdminOverride on the row records it, and the feed\'s first value replaces it. It needs a note (422 ADMIN_OVERRIDE_NOTE_REQUIRED without one); 409 FIELD_ROW_VALUE_FROM_FEED when the feed states the value; 409 ADMIN_OVERRIDE_REMOVE_TO_CLEAR for an empty value (remove the override instead). '
-        + '409 SPORT_EVENT_SEEDS_FROM_SEATS when a seated event\'s seed would change: its seeds come only from its Season bracket seats (10h.2c.5). '
+        + 'On every event, test events included (#3870), a ranking, seed or odds entered is a root admin\'s fill (#3286): an AdminOverride on the row records it, and the feed\'s first value replaces it. It needs a note (422 ADMIN_OVERRIDE_NOTE_REQUIRED without one); 409 FIELD_ROW_VALUE_FROM_FEED when the feed states the value; 422 ADMIN_OVERRIDE_REMOVE_TO_CLEAR for an empty value (remove the override instead). '
+        + '422 SPORT_EVENT_SEEDS_FROM_SEATS when a seated event\'s seed would change: its seeds come only from its Season bracket seats (10h.2c.5). '
         + '409 FIELD_ROW_NOT_IN_FIELD when the save sets a price or moves a tier for a row out of the field (inField false): it keeps the tier and price it held when it left, which picks on it were bought at, and there is nothing to place (#3708). '
         + '422 UNKNOWN_TIER_KEY for a tierKey the event has no tier for.' + ' ' + YEAR_CLOSED_REFUSAL,
       operationId: 'updateEventParticipants',
@@ -318,7 +317,7 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
     schema: {
       tags: TAGS,
       summary: 'Reload a sport event\'s field from its provider',
-      description: 'Queues a provider sync of the field and returns at once; reload the field once the sync runs complete. 409 EVENT_NOT_LINKED when no provider can read the event\'s field: the league\'s field sync was turned off (`selectSyncProviders` with no provider league) while its events stay, or the provider the field sync reads holds no id for the event and its Season none to read it by (an event the provider league it was switched to did not match); 422 EVENT_SYNC_KIND_UNAVAILABLE for a postponed or cancelled event, which no field sync runs on (#2238), or a completed event past its league\'s correction window, whose Season facts a sync must not rewrite (#2357). Root admin only.' + ' ' + YEAR_CLOSED_REFUSAL,
+      description: 'Queues a provider sync of the field and returns at once; reload the field once the sync runs complete. 409 EVENT_NOT_LINKED when no provider can read the event\'s field: the league\'s field sync was turned off (`selectSyncProviders` with no provider league) while its events stay, or the provider the field sync reads holds no id for the event and its Season none to read it by (an event the provider league it was switched to did not match); 409 EVENT_SYNC_KIND_UNAVAILABLE for a postponed or cancelled event, which no field sync runs on (#2238), or a completed event past its league\'s correction window, whose Season facts a sync must not rewrite (#2357). Root admin only.' + ' ' + YEAR_CLOSED_REFUSAL,
       operationId: 'refreshEventParticipants',
       params: EVENT_PARAMS,
       response: { 202: schemaRef('ProviderManualSyncSubmissionResponse'), ...errors(401, 403, 404, 409, 422) },
@@ -744,11 +743,11 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
       tags: TAGS,
       summary: 'Set where a play-in slot\'s matches send their winners and losers',
       description: 'A root admin sets a PLAY_IN Season slot\'s links for its Season (10h.2f.2), replacing them all or none: where each play-in match\'s winner goes (a main-round seat, such as a First Four winner\'s round-of-64 seat, or a side of another play-in match) and where its loser goes (only another play-in match). '
-        + 'Set with the seats from the published bracket. A seat a link fills holds no team of its own (422 BRACKET_SEAT_FED_BY_PLAY_IN on the seat PUT); its team arrives by the link. A link can be corrected until its match has a result: where an event plays the slot and its bracket is stored, each changed match\'s winner and loser columns are rewired in the same transaction. '
+        + 'Set with the seats from the published bracket. A seat a link fills holds no team of its own (409 BRACKET_SEAT_FED_BY_PLAY_IN on the seat PUT); its team arrives by the link. A link can be corrected until its match has a result: where an event plays the slot and its bracket is stored, each changed match\'s winner and loser columns are rewired in the same transaction. '
         + 'Where an event plays the slot, its BRACKET_SEATS_EMPTY finding follows: a main-round seat a play-in fills stops holding release once that play-in\'s teams are all seated. The change and who made it are logged. One statement per link and per match rewired. '
-        + '404 SEASON_SLOT_NOT_FOUND. 409 SPORT_EVENT_BRACKET_LOCKED for a released event whose stored bracket has no match a new link fills. 422 PLAY_IN_DECIDED for a change to a match with a result, PLAY_IN_LINK_SLOT_NOT_PLAY_IN, PLAY_IN_LINK_TARGET_INVALID (not exactly one target, or a loser to a seat), '
-        + 'PLAY_IN_LINK_LISTED_TWICE, PLAY_IN_LINK_MATCH_NOT_IN_SLOT, PLAY_IN_LINK_SEAT_NOT_MAIN_ROUND (not a main-round seat of the Season competition that starts in a match), PLAY_IN_LINK_SEAT_TAKEN (the seat holds a team), '
-        + 'PLAY_IN_LINK_SIDE_NOT_OPEN (a seated side, or the source match\'s own), PLAY_IN_LINK_TARGET_TAKEN (two links fill one place, or another play-in slot\'s link fills the seat), PLAY_IN_LINK_CYCLE. Root admin only.' + ' ' + YEAR_CLOSED_REFUSAL,
+        + '404 SEASON_SLOT_NOT_FOUND. 409 SPORT_EVENT_BRACKET_LOCKED for a released event whose stored bracket has no match a new link fills. 409 PLAY_IN_DECIDED for a change to a match with a result, PLAY_IN_LINK_SEAT_TAKEN (the seat holds a team), PLAY_IN_LINK_SIDE_NOT_OPEN (a seated side, or the source match\'s own). '
+        + '422 PLAY_IN_LINK_SLOT_NOT_PLAY_IN, PLAY_IN_LINK_TARGET_INVALID (not exactly one target, or a loser to a seat), PLAY_IN_LINK_LISTED_TWICE, PLAY_IN_LINK_MATCH_NOT_IN_SLOT, '
+        + 'PLAY_IN_LINK_SEAT_NOT_MAIN_ROUND (not a main-round seat of the Season competition that starts in a match), PLAY_IN_LINK_TARGET_TAKEN (two links fill one place, or another play-in slot\'s link fills the seat), PLAY_IN_LINK_CYCLE. Root admin only.' + ' ' + YEAR_CLOSED_REFUSAL,
       operationId: 'setSeasonSlotPlayInLinks',
       params: {
         type: 'object',
@@ -788,7 +787,7 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
       description: 'A root admin loads one Season slot\'s seats from the playoff seeds the league\'s provider sends (#2182), with one read of the provider, through the same all-or-none write as the PUT, and answers the seats as the PUT does for review. '
         + 'Each seeded team takes the slot\'s seat with its seed in its group; a seat the provider seeds nowhere keeps its team. A seed whose team is not one of the Season\'s, or that fits no seat or more than one, is left for the admin to key in. Corrections go through the PUT. '
         + 'Nothing seeds a seat on its own: the provider is read only here. The change and who made it are logged. '
-        + '404 SEASON_SLOT_NOT_FOUND, or PROVIDER_NOT_FOUND when the league\'s provider is not running here. 409 SPORT_EVENT_BRACKET_LOCKED once the event playing the slot is released. '
+        + '404 SEASON_SLOT_NOT_FOUND. 409 PROVIDER_NOT_RUNNING when the league\'s provider is not running here. 409 SPORT_EVENT_BRACKET_LOCKED once the event playing the slot is released. '
         + '422 PROVIDER_PLAYOFF_SEEDS_NOT_SENT when the league\'s provider sends no seeds (`providerSeeds` NOT_SENT), SPORT_LEAGUE_NOT_SYNCED for a league with no selected provider, SPORT_LEAGUE_SEASON_NOT_MAPPED for a Season the provider has no id for, '
         + 'PROVIDER_LEAGUE_REFUSED when the provider\'s plan refuses the read, PROVIDER_LEAGUE_UNKNOWN when the provider does not read the league. Root admin only.' + ' ' + YEAR_CLOSED_REFUSAL,
       operationId: 'loadSeasonSlotProviderSeeds',
@@ -809,7 +808,7 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
       summary: 'Get a Season slot\'s confirmed games',
       description: 'The games a root admin confirmed on one Season slot (#2349), with every game of the Season\'s feed that names no place of its own (a bowl, a conference title game), read from the provider now: '
         + 'each with its start, its teams, the slot it is confirmed on, and whether this slot\'s window proposes it. A game with no code is placed only by confirmation, never by its date, so these are what a root admin chooses from. '
-        + 'A slot its provider places by code or seat is not `confirmable` and lists no games. 404 SEASON_SLOT_NOT_FOUND; 422 SPORT_LEAGUE_SEASON_NOT_MAPPED when the provider has no id for the Season, '
+        + 'A slot its provider places by code or seat is not `confirmable` and lists no games. 404 SEASON_SLOT_NOT_FOUND; 409 SPORT_LEAGUE_SEASON_NOT_MAPPED when the provider has no id for the Season, '
         + 'and PROVIDER_LEAGUE_REFUSED or PROVIDER_LEAGUE_UNKNOWN as the events sync. Root admin only.',
       operationId: 'getSeasonSlotGames',
       params: {
@@ -817,7 +816,7 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
         required: ['seasonSlotId'],
         properties: { seasonSlotId: uuid },
       },
-      response: { 200: schemaRef('SeasonSlotGamesResponse'), ...errors(401, 403, 404, 422) },
+      response: { 200: schemaRef('SeasonSlotGamesResponse'), ...errors(401, 403, 404, 409, 422) },
     },
     handler: handler.getSeasonSlotGames,
   });
@@ -830,10 +829,10 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
       description: 'The games the event\'s provider lists that no match of its bracket holds (#3737), read from the provider at request time as the field sync reads them, with nothing written: '
         + 'each with its round, its two teams (the provider\'s id, and the name where the team is on the event\'s field) and why it is unplaced. These are what the event\'s GAMES_UNPLACED finding is about; '
         + 'the field sync raises it while this lists any game and resolves it once it lists none. A reseeded round the provider pairs as the reseed does is not listed, as the next field sync places it, and nor is a round still waiting on the round before. '
-        + '404 SPORT_EVENT_NOT_FOUND; 422 SPORT_LEAGUE_NOT_SYNCED for an event no provider syncs the field of; 404 PROVIDER_NOT_FOUND when that provider does not run here; 422 PROVIDER_LEAGUE_REFUSED or PROVIDER_LEAGUE_UNKNOWN as the field sync. Root admin only.',
+        + '404 SPORT_EVENT_NOT_FOUND; 409 SPORT_LEAGUE_NOT_SYNCED for an event no provider syncs the field of; 409 PROVIDER_NOT_RUNNING when that provider does not run here; 422 PROVIDER_LEAGUE_REFUSED or PROVIDER_LEAGUE_UNKNOWN as the field sync. Root admin only.',
       operationId: 'getSportEventUnplacedGames',
       params: EVENT_PARAMS,
-      response: { 200: schemaRef('SportEventUnplacedGamesResponse'), ...errors(401, 403, 404, 422) },
+      response: { 200: schemaRef('SportEventUnplacedGamesResponse'), ...errors(401, 403, 404, 409, 422) },
     },
     handler: handler.getSportEventUnplacedGames,
   });
@@ -847,7 +846,7 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
       summary: 'Confirm a Season slot\'s games',
       description: 'A root admin confirms the games one Season slot holds (#2349), from the published bowl and title-game schedule, by hand or through the skill: the slot keeps exactly `gameIds`, and a listed game confirmed on another slot moves here. '
         + 'The next events sync (or Sync now) places exactly these games and makes or keeps the slot\'s event; its field sync then makes the event\'s Matches from them. The sync never moves a confirmed game: a playoff slot that later seats its teams raises a GAME_PLACEMENT_CONFLICT finding instead. '
-        + 'The change and who made it are logged. 404 and 422 as the read. 409 SEASON_SLOT_TAKES_NO_CONFIRMED_GAMES for a slot its provider places by code or seat, SPORT_EVENT_GAMES_LOCKED once the event playing the slot is released, or when a listed game is confirmed on another slot whose event is released (nothing changes). '
+        + 'The change and who made it are logged. 404 and 422 as the read. 422 SEASON_SLOT_TAKES_NO_CONFIRMED_GAMES for a slot its provider places by code or seat; 409 SPORT_EVENT_GAMES_LOCKED once the event playing the slot is released, or when a listed game is confirmed on another slot whose event is released (nothing changes). '
         + '422 SEASON_SLOT_GAME_NOT_IN_FEED for an id that is not one of the Season\'s feed games with no place of its own. Root admin only.' + ' ' + YEAR_CLOSED_REFUSAL,
       operationId: 'setSeasonSlotGames',
       params: {
@@ -869,7 +868,7 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
       description: 'A root admin sets the date window of one Season slot its league\'s selected provider places by date window (#2149, the Season read\'s `placedByWindow`), from the league\'s published schedule: '
         + 'from (inclusive), to (exclusive), and whether it is the published dates (CONFIRMED) or a best guess (TENTATIVE). The three parts are written together. '
         + 'The next events sync places the slot\'s games by it, and once it is CONFIRMED resolves the slot\'s SLOT_DATES_NEEDED finding; the write runs no sync. '
-        + 'The change and who made it are logged. 404 SEASON_SLOT_NOT_FOUND; 409 SEASON_SLOT_TAKES_NO_WINDOW for a slot not placed by date window, and SEASON_SLOT_WINDOW_LOCKED once the slot has completed; '
+        + 'The change and who made it are logged. 404 SEASON_SLOT_NOT_FOUND; 422 SEASON_SLOT_TAKES_NO_WINDOW for a slot not placed by date window, and 409 SEASON_SLOT_WINDOW_LOCKED once the slot has completed; '
         + '422 SEASON_SLOT_WINDOW_INVALID when it does not end after it starts, and SEASON_SLOT_WINDOW_OVERLAPS when it overlaps the window of another date-window slot of the same Season competition (the sync places a game in the first window holding it). Root admin only.' + ' ' + YEAR_CLOSED_REFUSAL,
       operationId: 'setSeasonSlotWindow',
       params: {
@@ -883,7 +882,7 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
     handler: handler.setSeasonSlotWindow,
   });
 
-  const SLOT_START_REFUSALS = '404 SEASON_SLOT_NOT_FOUND. 409 SEASON_SLOT_START_TEST_SLOT for a test slot, whose dates are set with it; 409 SEASON_SLOT_START_GAMES_PLACED once a Game is placed in it, whose kickoff is entered instead (enterGameKickoff); '
+  const SLOT_START_REFUSALS = '404 SEASON_SLOT_NOT_FOUND. 422 SEASON_SLOT_START_TEST_SLOT for a test slot, whose dates are set with it; 409 SEASON_SLOT_START_GAMES_PLACED once a Game is placed in it, whose kickoff is entered instead (enterGameKickoff); '
     + '409 SEASON_SLOT_START_NOT_SCHEDULED once it is under way, finished or cancelled; 409 SEASON_SLOT_START_FED when its feed sent its start with a time; 409 ADMIN_OVERRIDE_SAME_AS_FEED for the start it already has.';
 
   fastify.get('/season-slots/:seasonSlotId/start', {
@@ -896,7 +895,7 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
       operationId: 'previewSeasonSlotStart',
       params: { type: 'object', required: ['seasonSlotId'], properties: { seasonSlotId: uuid } },
       querystring: { type: 'object', required: ['startsAt'], properties: { startsAt: { type: 'string', format: 'date-time', description: 'The start to preview, a time of day.' } } },
-      response: { 200: schemaRef('SeasonSlotStartConsequenceDto'), ...errors(400, 401, 403, 404, 409) },
+      response: { 200: schemaRef('SeasonSlotStartConsequenceDto'), ...errors(400, 401, 403, 404, 409, 422) },
     },
     handler: handler.previewSeasonSlotStart,
   });
@@ -913,7 +912,7 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
       operationId: 'enterSeasonSlotStart',
       params: { type: 'object', required: ['seasonSlotId'], properties: { seasonSlotId: uuid } },
       body: schemaRef('EnterSeasonSlotStartRequest'),
-      response: { 200: schemaRef('SeasonSlotStartResponse'), ...errors(400, 401, 403, 404, 409) },
+      response: { 200: schemaRef('SeasonSlotStartResponse'), ...errors(400, 401, 403, 404, 409, 422) },
     },
     handler: handler.enterSeasonSlotStart,
   });
@@ -943,7 +942,7 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
       description: 'An admin\'s fill (#3898, #3281) for a week whose feed has sent no poll, for any league whose feed sends a weekly poll: the POLL_MISSING finding\'s way out, with a `note` saying why. '
         + 'The poll is stored through the one poll writer, the week\'s tiebreaker games follow in the same write, its POLL_MISSING finding resolves, and an override on the week records who entered it, when and why. '
         + 'The poll is held once entered: the feed\'s poll that comes later closes the override where it agrees, and where it differs is never written and raises FEED_DISAGREES_WITH_OVERRIDE. Remove clears it only while no ranked contest on the week has locked or been entered. '
-        + `${WEEK_POLL_REFUSALS} 400 WEEK_POLL_TEAM_TWICE, WEEK_POLL_RANK_OUT_OF_RANGE, WEEK_POLL_INCOMPLETE; 422 WEEK_POLL_TEAM_NOT_IN_LEAGUE. Returns the poll and what it did. Root admin only.` + ' ' + YEAR_CLOSED_REFUSAL,
+        + `${WEEK_POLL_REFUSALS} 422 WEEK_POLL_TEAM_TWICE, WEEK_POLL_RANK_OUT_OF_RANGE, WEEK_POLL_INCOMPLETE; 422 WEEK_POLL_TEAM_NOT_IN_LEAGUE. Returns the poll and what it did. Root admin only.` + ' ' + YEAR_CLOSED_REFUSAL,
       operationId: 'enterWeekPoll',
       params: { type: 'object', required: ['seasonSlotId'], properties: { seasonSlotId: uuid } },
       body: schemaRef('EnterWeekPollRequest'),
@@ -1043,7 +1042,7 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
       summary: 'Set or clear a game\'s spread',
       description: 'A game\'s points spread on side 1 (#720, #3673), the one route that writes it, the same on every event (loaded from documents, synced, or built by hand) and in every league. '
         + 'No feed of ours sends a spread, so the value sent is the value: a plain entry, with no override and no note. A pool scored against the spread reads it. '
-        + 'It can change freely until release; after release only while no entry has picked the game (409 MATCH_SPREAD_LOCKED), and never cleared (422 MATCH_SPREAD_REQUIRED). The same spread sent again changes nothing. '
+        + 'It can change freely until release; after release only while no entry has picked the game (409 MATCH_SPREAD_LOCKED), and never cleared (409 MATCH_SPREAD_REQUIRED). The same spread sent again changes nothing. '
         + '400 BAD_REQUEST for a spread that is not a half point between -99.5 and 99.5. 404 EVENT_NOT_FOUND. '
         + `404 BRACKET_MATCH_NOT_FOUND for a round and match number the event lacks. 422 ${BRACKET_NOT_A_BRACKET} Returns the match. Root admin only.` + ' ' + YEAR_CLOSED_REFUSAL,
       operationId: 'setMatchSpread',
@@ -1070,7 +1069,7 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
         + 'opened with the values in one unit of work. The scores sync leaves each value standing, raising FEED_DISAGREES_WITH_OVERRIDE while the feed differs, until the feed agrees or the admin removes the override. '
         + 'A change to a decided Game whose slot has settled raises RESULT_CHANGED_AFTER_SETTLEMENT, as the feed\'s does. '
         + '400 BAD_REQUEST for a line that sends neither value. 404 EVENT_NOT_FOUND. 409 SPORT_EVENT_NOT_RELEASED for a draft that plays a bracket (a draft of rounds of games takes it, as it takes the feed\'s). 409 SPORT_EVENT_TAKES_NO_SCORES for a cancelled event; a completed event takes it past its correction window too, since that window bounds the feed, not a root admin (#3798). 404 BRACKET_MATCH_NOT_FOUND for a Game not in the event, or a side it does not have. '
-        + '422 MATCH_SIDES_NOT_SET while a side waits for its team. 409 MATCH_CANCELLED for a cancelled game. 422 MATCH_PERIOD_INVALID for periods on a game whose slot keeps no score by period, a walkover, '
+        + '409 MATCH_SIDES_NOT_SET while a side waits for its team. 409 MATCH_CANCELLED for a cancelled game. 422 MATCH_PERIOD_INVALID for periods on a game whose slot keeps no score by period, a walkover, '
         + 'a period of regulation past the slot\'s count, or a period sent twice. 409 GAME_NOT_UNDER_WAY for a final on a Game not yet played. 422 MATCH_RESULT_INVALID for a decided single game\'s final its result refuses, or a series Game\'s final that leaves the series more decided games than it can have. '
         + 'A series Game\'s final counts the series again: a series it decides, or whose winner it changes, takes that result in the same write; 409 SERIES_RESULT_REOPENS where a decided series would be left with no winner. '
         + '409 SPORT_EVENT_ROUND_MATCH_RESULT_LOCKED for a final that changes the winner once the next match has a result or a period score. '
@@ -1263,7 +1262,7 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
         + 'On every event, test events included (#3870), it is a correction over the feed, which needs a `note` saying why, with one override on each Game cancelled, opened together in the same unit of work: '
         + 'the scores sync leaves the Games cancelled, raising FEED_DISAGREES_WITH_OVERRIDE while the feed differs, until the feed also calls them off (closing each override) or the admin removes an override, which puts that Game back as the feed holds it. '
         + ROUND_CALL_OFF_ERRORS
-        + '422 ROUND_HOLDS_NO_GAMES for a head-to-head round with no Games, which has nothing to call off. 422 MATCH_IN_BRACKET when a match of the round sends its winner on: a knockout cannot lose a round. 422 ROUND_CALL_OFF_NOT_SUPPORTED for a round of series, whose call-off is not supported yet. 409 MATCH_ALREADY_PLAYED while a game of it is played or under way. '
+        + '409 ROUND_HOLDS_NO_GAMES for a head-to-head round with no Games, which has nothing to call off. 422 MATCH_IN_BRACKET when a match of the round sends its winner on: a knockout cannot lose a round. 422 ROUND_CALL_OFF_NOT_SUPPORTED for a round of series, whose call-off is not supported yet. 409 MATCH_ALREADY_PLAYED while a game of it is played or under way. '
         + '422 ADMIN_OVERRIDE_NOTE_REQUIRED with no note. 409 ADMIN_OVERRIDE_SAME_AS_FEED for a round already called off. 409 ADMIN_OVERRIDE_REMOVE_TO_RESTORE when a Game\'s standing correction is the one its removal calls off. '
         + 'Returns what the call-off reached, counted before it was written, as getEventRoundCallOff offered it. Root admin only.' + ' ' + YEAR_CLOSED_REFUSAL,
       operationId: 'callOffEventRound',

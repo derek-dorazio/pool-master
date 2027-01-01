@@ -120,7 +120,7 @@ describe('SDK Functional: a pick\'em week against the spread (#720)', () => {
       { status: 400, code: 'FST_ERR_VALIDATION' },
     );
     // A released game's spread can change but not be cleared: a pool that took the week checked it once.
-    expectFunctionalError(await setSpread(1, null), { status: 422, code: 'MATCH_SPREAD_REQUIRED' });
+    expectFunctionalError(await setSpread(1, null), { status: 409, code: 'MATCH_SPREAD_REQUIRED' });
     const games = expectMatchesSchema(SportEventScheduleResponseSchema, (await getEventSchedule({ client: a, path: { eventId } })).data).matches;
     const game = (matchNumber: number) => expectDefined(games.find((match) => match.matchNumber === matchNumber), `game ${matchNumber}`);
     const pick = (matchNumber: number, side: Side) => ({
@@ -165,7 +165,7 @@ describe('SDK Functional: a pick\'em week against the spread (#720)', () => {
         },
       },
     }), { status: 422, code: 'CONTEST_SPREAD_NOT_OFFERED' });
-    expectFunctionalError(await createAts(), { status: 422, code: 'CONTEST_EVENT_SPREAD_MISSING' });
+    expectFunctionalError(await createAts(), { status: 409, code: 'CONTEST_EVENT_SPREAD_MISSING' });
     const levelSpread = expectDefined((await setSpread(4, 0)).data).match;
     // Side 1 holds the spread (#2184): a pick'em even game is 0 either way.
     expect([readHomeAway(levelSpread).homeSpread, levelSpread.sides.map((side) => side.spread)]).toEqual([0, [0, null]]);

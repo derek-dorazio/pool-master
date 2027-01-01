@@ -446,7 +446,7 @@ describe('RootAdminSportsPage', () => {
     listPlatformTierProfilesMock.mockResolvedValue({ data: { platformTierProfiles: [] } });
     listPricingProfilesMock.mockResolvedValue({ data: { pricingProfiles: [] } });
     updateSportLeagueMock.mockResolvedValue({
-      error: { error: { code: 'SPORT_LEAGUE_NOT_SYNCED', message: 'MLB would be active with no feed.' } },
+      error: { error: { code: 'SPORT_LEAGUE_NOT_SYNCED', kind: 'CONFLICT', message: 'MLB would be active with no feed.' } },
       response: { status: 422 },
     });
     renderPage();
@@ -468,7 +468,7 @@ describe('RootAdminSportsPage', () => {
     listPlatformTierProfilesMock.mockResolvedValue({ data: { platformTierProfiles: [{ id: PLATFORM_TIER_PROFILE_ID, name: '4 tiers of 4' }, { id: OTHER_PLATFORM_TIER_PROFILE_ID, name: '6 tiers of 5' }] } });
     listPricingProfilesMock.mockResolvedValue({ data: { pricingProfiles: pricingProfilesFixture() } });
     updateSportLeagueMock.mockResolvedValue({
-      error: { error: { code: 'PROFILE_FIRST_SOURCES_DIFFER', message: 'Tier profile 6 tiers of 5 starts with SEED and pricing profile Standard starts with ODDS.' } },
+      error: { error: { code: 'PROFILE_FIRST_SOURCES_DIFFER', kind: 'VALIDATION', message: 'Tier profile 6 tiers of 5 starts with SEED and pricing profile Standard starts with ODDS.' } },
       response: { status: 422 },
     });
     renderPage();
@@ -491,7 +491,7 @@ describe('RootAdminSportsPage', () => {
     listPlatformTierProfilesMock.mockResolvedValue({ data: { platformTierProfiles: [{ id: PLATFORM_TIER_PROFILE_ID, name: '4 tiers of 4' }, { id: OTHER_PLATFORM_TIER_PROFILE_ID, name: '6 tiers of 5' }] } });
     listPricingProfilesMock.mockResolvedValue({ data: { pricingProfiles: pricingProfilesFixture() } });
     updateSportLeagueMock.mockResolvedValue({
-      error: { error: { code: 'PLATFORM_TIER_PROFILE_TIER_TOO_SMALL', message: 'A playoff tier holds at least 4 teams.', details: { tierNumber: 3, teamCount: 2, minTeamCount: 4 } } },
+      error: { error: { code: 'PLATFORM_TIER_PROFILE_TIER_TOO_SMALL', kind: 'CONFLICT', message: 'A playoff tier holds at least 4 teams.', details: { tierNumber: 3, teamCount: 2, minTeamCount: 4 } } },
       response: { status: 422 },
     });
     renderPage();
@@ -509,7 +509,7 @@ describe('RootAdminSportsPage', () => {
 
   it('says so in the settings dialog when the sport league cannot be read', async () => {
     listSportLeagueOverviewsMock.mockResolvedValue({ data: { sportLeagues: overviews() } });
-    getSportLeagueSettingsMock.mockResolvedValue({ error: { error: { code: 'SPORT_LEAGUE_NOT_FOUND', message: 'No such sport league.' } }, response: { status: 404 } });
+    getSportLeagueSettingsMock.mockResolvedValue({ error: { error: { code: 'SPORT_LEAGUE_NOT_FOUND', kind: 'NOT_FOUND', message: 'No such sport league.' } }, response: { status: 404 } });
     renderPage();
 
     await userEvent.click(await screen.findByTestId('root-admin-sports-settings-mlb'));
@@ -526,7 +526,7 @@ describe('RootAdminSportsPage', () => {
   });
 
   it('says so when the sport leagues cannot be read', async () => {
-    listSportLeagueOverviewsMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', message: 'Overview offline' } }, response: { status: 500 } });
+    listSportLeagueOverviewsMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'Overview offline' } }, response: { status: 500 } });
     renderPage();
 
     expect(await screen.findByText('Something went wrong. Please try again.')).toBeInTheDocument();

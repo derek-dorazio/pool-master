@@ -2,13 +2,10 @@ import { PeriodUnit, assertNever } from '@poolmaster/contract';
 import { displayString, type DisplayForm } from '@poolmaster/contract/display-strings';
 import type {
   SlotPeriodsDto,
-  EventFieldTeamDto,
   SquaresBoardResponse,
   SquaresBoxDto,
-  SquaresGameChoicesResponse,
   SquaresWinnerDto,
 } from '@/lib/api';
-import { billedPickSides } from '@/lib/match-sides';
 
 /** The grid's positions, top to bottom and left to right, for a grid of the API's size. */
 export function squaresPositions(gridSize: number): number[] {
@@ -97,23 +94,6 @@ export function squaresMomentRows(board: Pick<SquaresBoardResponse, 'winners' | 
       winner: board.winners.find((winner) => winner.periodNumber === periodNumber) ?? null,
     };
   });
-}
-
-/** A team's name for a game side, or the words for a side still to be decided. */
-function sideName(participantId: string | null, namesById: ReadonlyMap<string, string>) {
-  const undecided = displayString('word.sideToBeDecided');
-  return participantId === null ? undecided : namesById.get(participantId) ?? undecided;
-}
-
-/** "Chiefs @ Eagles", or "vs" at a neutral site: how a game is named in the picker. */
-export function formatSquaresGameTeams(game: Pick<SquaresGameChoicesResponse['games'][number], 'sides'>, namesById: ReadonlyMap<string, string>) {
-  const { first, second, isNeutralSite } = billedPickSides(game);
-  return `${sideName(first?.sportEventParticipantId ?? null, namesById)} ${isNeutralSite ? displayString('word.matchupVs') : displayString('word.matchupAtShort')} ${sideName(second?.sportEventParticipantId ?? null, namesById)}`;
-}
-
-/** The field's team names by field row. */
-export function teamNamesById(field: readonly EventFieldTeamDto[]): ReadonlyMap<string, string> {
-  return new Map(field.map((row) => [row.id, row.participant.name]));
 }
 
 /** Each period's short name, first to last, for the score-by-period table's heads: Q1 to Q4, H1 and H2, or P1 to P3. */

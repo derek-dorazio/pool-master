@@ -824,7 +824,7 @@ family, never by finding guards scattered through the code:
   (`ContestEntryStandingPickDto`: `golf`, `race`, `knockout`; a composite total has `composite`),
   filled by its case in the API's `pickDetailOf` and null on every other family's picks. The web
   reads which family it shows from the block, in `SCORE_BLOCKS`
-  (`clients/poolmaster/src/features/contests/scoring-family-ui/entry-lineup.ts`), a record of every
+  (`clients/poolmaster/src/features/contests/components/scoring-families/entry-lineup.ts`), a record of every
   block the API can send, so a block with no columns there does not compile.
   Manage has no per-family results entry: one set of Manage event, field, tier, participant
   and sport league pages serves every sport under `/manage/sports/:sport/`, and an event's

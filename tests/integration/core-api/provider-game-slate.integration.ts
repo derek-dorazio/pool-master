@@ -1465,14 +1465,14 @@ describe('Provider game slate (#1728)', () => {
       expect(getPlayoffSeeds).not.toHaveBeenCalled();
     });
 
-    it('refuses a load with 422 SPORT_LEAGUE_SEASON_NOT_MAPPED when the provider has no id for the slot\'s Season, reading no provider (#2686)', async () => {
+    it('refuses a load with 409 SPORT_LEAGUE_SEASON_NOT_MAPPED when the provider has no id for the slot\'s Season, reading no provider (#2686)', async () => {
       const { event, semifinal } = await seatedPlayoff(new Set());
       await getPrisma().sportLeagueSeasonProviderMapping.deleteMany({ where: { sportLeagueId: event.sportLeagueId } });
       getPlayoffSeeds.mockClear();
 
       const response = await load(semifinal.id, await createTestUser({ isRootAdmin: true }));
 
-      expect(response.statusCode).toBe(422);
+      expect(response.statusCode).toBe(409);
       expect(response.json()).toMatchObject({ error: { code: 'SPORT_LEAGUE_SEASON_NOT_MAPPED' } });
       expect(getPlayoffSeeds).not.toHaveBeenCalled();
     });

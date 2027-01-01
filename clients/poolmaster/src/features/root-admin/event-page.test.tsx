@@ -195,7 +195,7 @@ function job(overrides: Partial<ActivityJobDto> = {}): ActivityJobDto {
 }
 
 function refusal(code: string, message: string, status = 422) {
-  return { error: { error: { code, message } }, response: { status } };
+  return { error: { error: { code, kind: 'CONFLICT', message } }, response: { status } };
 }
 
 function LocationProbe() {

@@ -10,6 +10,7 @@ import {
   getEventSchedule,
   getGamePicks,
   getContestEntryStanding,
+  listContestEntries,
   getPickEmLeaderboard,
   listEventParticipants,
   openContest,
@@ -32,6 +33,7 @@ import {
 import {
   GamePicksResponseSchema,
   SportEventScheduleResponseSchema,
+  ContestEntryListResponseSchema,
 } from '@poolmaster/shared/dto';
 import { buildLeagueWithCommissioner, buildRegisteredUser, promoteToRootAdmin, contestTemplateFor, setEventSlotsStatus } from './builders';
 import {
@@ -254,7 +256,7 @@ describe('SDK Functional: a survivor season (#719)', () => {
     // --- Week 1: one pick each ---------------------------------------------------------------------
     expectFunctionalError(
       await saveGamePicks({ throwOnError: false, client: alice.client, path: path(week1, entries.alice), body: { picks: [week1.pick(1, 'home'), week1.pick(2, 'home')] } }),
-      { status: 409, code: 'PREDICTION_ONE_PICK_REQUIRED' },
+      { status: 422, code: 'PREDICTION_ONE_PICK_REQUIRED' },
     );
     // Alice picks Houston, then Duke in its place.
     await saveGamePicks({ client: alice.client, path: path(week1, entries.alice), body: { picks: [week1.pick(2, 'home')] } });
@@ -274,8 +276,15 @@ describe('SDK Functional: a survivor season (#719)', () => {
       await saveGamePicks({ client, path: path(week1, entryId), body: { picks: [pick] } });
       expect((await submitGamePicks({ body: {}, client, path: path(week1, entryId) })).data.status).toBe(ContestEntryStatus.SUBMITTED);
     }
+    // Each team's own row of the entry list names its pick of the week the contest is on, and no other team's.
+    const currentPicks = async (client: Client) => Object.fromEntries(
+      expectMatchesSchema(ContestEntryListResponseSchema, (await listContestEntries({ client, path: { contestId } })).data).entries.map(({ id, currentPick }) => [id, currentPick && { ...currentPick, team: TEAMS.find((team) => currentPick.team.includes(team)) }]));
+    const week1SlotId = path(week1, entries.alice).contestSeasonSlotId;
+    expect(await currentPicks(alice.client)).toEqual({ [entries.alice]: { contestSeasonSlotId: week1SlotId, team: 'Duke', teamShortName: null }, [entries.bob]: null, [entries.cara]: null });
+    expect(await currentPicks(bob.client)).toEqual({ [entries.alice]: null, [entries.bob]: { contestSeasonSlotId: week1SlotId, team: 'Vermont', teamShortName: null }, [entries.cara]: null });
+
     // A survivor pool has its own leaderboard: the pick'em one refuses it.
-    expectFunctionalError(await getPickEmLeaderboard({ throwOnError: false, client: bob.client, path: { contestId } }), { status: 400, code: 'CONTEST_FORMAT_MISMATCH' });
+    expectFunctionalError(await getPickEmLeaderboard({ throwOnError: false, client: bob.client, path: { contestId } }), { status: 422, code: 'CONTEST_FORMAT_MISMATCH' });
 
     // --- Week 1 plays: Duke and Houston win, so Bob's Vermont is out ------------------------------
     // The go-live job an earlier write asked for (opening the contest asks for one) can still be
@@ -335,15 +344,21 @@ describe('SDK Functional: a survivor season (#719)', () => {
       [entries.bob]: ['3', false, 1, '0', [SurvivorWeekOutcome.ELIMINATED, null]],
     });
     // Bob's row opened on the week that put him out, and on the one he had no part in.
-    const bobWeek = async (week: { eventId: string }) => {
-      const { contestSeasonSlotId, ...rowPath } = path(week, entries.bob);
+    const openedWeek = async (week: { eventId: string }, entryId: string) => {
+      const { contestSeasonSlotId, ...rowPath } = path(week, entryId);
       return expectEntryStanding((await getContestEntryStanding({ client: cara.client, path: rowPath, query: { contestSeasonSlotId } })).data);
     };
+    const bobWeek = (week: { eventId: string }) => openedWeek(week, entries.bob);
     const { picks: outWeek, ...bobRow } = await bobWeek(week1);
     expect(bobRow).toMatchObject({ displayPosition: '3', totalText: '0', standing: { kind: LeaderboardKind.SURVIVOR, alive: false } });
     expect(outWeek).toMatchObject({ kind: LeaderboardKind.SURVIVOR, outcome: SurvivorWeekOutcome.ELIMINATED });
     expect(outWeek.kind === LeaderboardKind.SURVIVOR && outWeek.pick?.team).toContain('Vermont');
+    expect(outWeek.kind === LeaderboardKind.SURVIVOR && outWeek.pick?.game?.outcome).toBe('LOST');
     expect((await bobWeek(week2)).picks).toEqual({ kind: LeaderboardKind.SURVIVOR, outcome: null, pick: null });
+    // Cara missed week 2; Bob, out before it, had nothing to miss there.
+    const missed = async (entryId: string) => [(await openedWeek(week1, entryId)).slotMissed, (await openedWeek(week2, entryId)).slotMissed];
+    expect(await missed(entries.cara)).toEqual([false, true]);
+    expect(await missed(entries.bob)).toEqual([false, false]);
     const frozenSeason = await db.contestEntryStanding.findMany({ where: { contestId }, orderBy: { position: 'asc' } });
     expect(frozenSeason.map((standing) => [standing.contestEntryId, standing.totalScore, standing.displayPosition])).toEqual([
       [entries.alice, 2, '1'],

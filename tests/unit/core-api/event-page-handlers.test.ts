@@ -5,13 +5,13 @@
  */
 import { TEST_SCORING } from '../../support/scoring-fixtures';
 import { type FastifyInstance } from 'fastify';
-import type { EventPageResponse } from '@poolmaster/shared/dto';
-import { ContestOpening, ContestType, LeaguePhase, MatchFormat, SlotKind, Sport, type ContestTemplateSlot, type EventPage, type EventPageOffer, TemplateCoverageMode } from '@poolmaster/shared/domain';
+import type { EventPageListResponse, EventPageResponse } from '@poolmaster/shared/dto';
+import { ContestOpening, ContestType, Sport, type EventPage, type EventPageOffer, TemplateCoverageMode, LeaguePhase, MatchFormat, SlotKind, type ContestTemplateSlot } from '@poolmaster/shared/domain';
 import type { ContestOpeningWindow } from '../../../packages/core-api/src/modules/contest-management/contest-opening';
 import { createEventPageHandlers } from '../../../packages/core-api/src/modules/event-pages/handler';
 import { EventPageService, type EventPageServiceDeps, type EventPageReadView, type EventPageView } from '../../../packages/core-api/src/modules/event-pages/service';
 import { PUBLIC_CACHE_CONTROL } from '../../../packages/core-api/src/core/public-cache';
-import { ReadCache } from '../../../packages/core-api/src/core/read-cache';
+import { ReadCache, type KeptRead } from '../../../packages/core-api/src/core/read-cache';
 import { etagPlugin } from '../../../packages/core-api/src/plugins/etag-support';
 import { buildTestFastify } from '../../support/test-fastify';
 import { NO_POLL_SIZES } from '../../support/week-polls';
@@ -62,9 +62,9 @@ const sportEvents: EventPageServiceDeps['sportEvents'] = {
 };
 
 /** An app whose offer closes at each of `cutoffs` in turn, one per time the page is computed. */
-async function appClosingAt(cutoffs: Array<() => Date>): Promise<{ app: FastifyInstance; computed: () => number }> {
+async function appClosingAt(cutoffs: Array<() => Date | null>, now: () => Date = () => new Date()): Promise<{ app: FastifyInstance; computed: () => number }> {
   let computed = 0;
-  const service = new EventPageService({ now: () => new Date(),
+  const service = new EventPageService({ now,
     pages,
     sportEvents,
     clutchCardOffering: { findOfferingLeagueIds: () => Promise.resolve(new Set<string>()) },
@@ -77,11 +77,11 @@ async function appClosingAt(cutoffs: Array<() => Date>): Promise<{ app: FastifyI
     },
   });
   const handlers = createEventPageHandlers(service, {
-    lists: new ReadCache<EventPageView[]>(60_000),
-    pages: new ReadCache<EventPageReadView>(60_000),
-  }, () => new Date());
+    lists: new ReadCache<KeptRead<EventPageView[]>>(60_000),
+    pages: new ReadCache<KeptRead<EventPageReadView>>(60_000),
+  }, now);
   const app = buildTestFastify();
-  await app.register(etagPlugin, { now: () => new Date() });
+  await app.register(etagPlugin, { now });
   await app.register((scope) => {
     scope.get('/', handlers.listEventPages);
     scope.get('/:sportUrlSegment/:sportLeagueUrlSegment/:urlSegment', handlers.getEventPage);
@@ -114,7 +114,7 @@ async function appWithNextUp(closes: { page: () => Date; superBowl: () => Date }
       opening: ContestOpening.OPEN, reason: null, closesAt: (sportEventId === 'sb-2027' ? closes.superBowl : closes.page)(),
     }),
   });
-  const handlers = createEventPageHandlers(service, { lists: new ReadCache<EventPageView[]>(60_000), pages: new ReadCache<EventPageReadView>(60_000) }, () => new Date());
+  const handlers = createEventPageHandlers(service, { lists: new ReadCache<KeptRead<EventPageView[]>>(60_000), pages: new ReadCache<KeptRead<EventPageReadView>>(60_000) }, () => new Date());
   const app = buildTestFastify();
   await app.register(etagPlugin, { now: () => new Date() });
   await app.register((scope) => {
@@ -155,7 +155,12 @@ describe('event page routes (#1181)', () => {
   });
 
   it('reads a page afresh, rather than answering from this task\'s copy, once an offer in the copy has closed', async () => {
-    const { app, computed } = await appClosingAt([inSeconds(-5), inSeconds(7200)]);
+    let now = new Date();
+    const closesFirst = new Date(now.getTime() + 20_000);
+    const { app, computed } = await appClosingAt([() => closesFirst, inSeconds(7200)], () => now);
+    await app.inject({ method: 'GET', url: '/api/v1/event-pages/football/nfl/championship-weekend' });
+    // Inside the minute this task keeps a copy, and past the offer's close.
+    now = new Date(now.getTime() + 30_000);
 
     const page = await app.inject({ method: 'GET', url: '/api/v1/event-pages/football/nfl/championship-weekend' });
     const again = await app.inject({ method: 'GET', url: '/api/v1/event-pages/football/nfl/championship-weekend' });
@@ -196,5 +201,55 @@ describe('event page routes (#1181)', () => {
 
     expect(computed()).toBe(2);
     await app.close();
+  });
+
+  describe('the event page list\'s time to be read again (#4401)', () => {
+    const NOW = new Date('2026-12-01T12:00:00.000Z');
+    const secondsOn = (seconds: number) => new Date(NOW.getTime() + seconds * 1000);
+    const listAnswer = async (closesAt: Date | null, headers: Record<string, string> = {}) => {
+      const { app } = await appClosingAt([() => closesAt], () => NOW);
+      const response = await app.inject({ method: 'GET', url: '/api/v1/event-pages', headers });
+      await app.close();
+      const { answeredAt, checkAgainAt } = response.json<EventPageListResponse>();
+      return { answeredAt, checkAgainAt, cacheControl: response.headers['cache-control'] };
+    };
+
+    it.each([
+      ['100 seconds on, inside the browser\'s 5 minutes, the change itself', 100, 100],
+      ['10 minutes on, the browser\'s 5 minutes, since a shared copy may arrive late', 600, 300],
+    ])('is, for a visitor with no session and an offer closing %s, and no shared copy outlives the change', async (_when, closesIn, checksIn) => {
+      expect(await listAnswer(secondsOn(closesIn))).toEqual({
+        answeredAt: NOW.toISOString(),
+        checkAgainAt: secondsOn(checksIn).toISOString(),
+        cacheControl: `public, max-age=${String(Math.min(300, closesIn))}, s-maxage=${String(closesIn)}`,
+      });
+    });
+
+    it('is the change itself for a signed-in reader, whose answer is never a shared copy', async () => {
+      const { answeredAt, checkAgainAt } = await listAnswer(secondsOn(7200), { authorization: 'Bearer any' });
+
+      expect([answeredAt, checkAgainAt]).toEqual([NOW.toISOString(), secondsOn(7200).toISOString()]);
+    });
+
+    it('is none for either reader when no offer has a time ahead', async () => {
+      const answers = [await listAnswer(null), await listAnswer(null, { authorization: 'Bearer any' })];
+
+      expect(answers.map((answer) => answer.checkAgainAt)).toEqual([null, null]);
+    });
+
+    it('is counted from each answer, while the copy this task keeps still changes when it was going to', async () => {
+      let now = NOW;
+      const { app, computed } = await appClosingAt([() => secondsOn(200)], () => now);
+      const checkAgainAt = async () => (await app.inject({ method: 'GET', url: '/api/v1/event-pages' })).json<EventPageListResponse>();
+
+      const first = await checkAgainAt();
+      now = secondsOn(50);
+      const second = await checkAgainAt();
+      await app.close();
+
+      expect(computed()).toBe(1);
+      expect([first.answeredAt, second.answeredAt]).toEqual([NOW.toISOString(), now.toISOString()]);
+      expect([first.checkAgainAt, second.checkAgainAt]).toEqual([secondsOn(200).toISOString(), secondsOn(200).toISOString()]);
+    });
   });
 });

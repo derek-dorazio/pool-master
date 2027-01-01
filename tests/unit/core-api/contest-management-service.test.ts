@@ -115,7 +115,7 @@ import { LEAGUE_READ_ONLY } from '../../../packages/core-api/src/modules/leagues
 import { PLAN_SETTINGS } from '../../../packages/core-api/src/modules/plans/plan-settings';
 import { testDomainEvents } from '../../support/domain-events';
 import { stubInstance } from '../../support/stub-instance';
-import { ReadCache } from '../../../packages/core-api/src/core/read-cache';
+import { ReadCache, type KeptRead } from '../../../packages/core-api/src/core/read-cache';
 import type { ContestEventList } from '../../../packages/core-api/src/modules/contest-management/event-list';
 import { instanceOf, codeOf } from '../../support/narrow';
 import { gamesOnEverySlot } from '../../support/event-games';
@@ -176,7 +176,7 @@ const noClosedYears = { findYearNumbers: jest.fn().mockResolvedValue([]) };
 const leaguesOf = (status: LeagueStatus = LeagueStatus.ACTIVE): ContestManagementServiceDeps['leagues'] => ({ findById: async (id) => buildLeague({ id, status }) });
 
 /** The event lists' cache (#3960): a fresh one per service, so no test reads another's list. */
-const eventLists = (): ContestManagementServiceDeps['eventLists'] => new ReadCache<ContestEventList>(30_000);
+const eventLists = (): ContestManagementServiceDeps['eventLists'] => new ReadCache<KeptRead<ContestEventList>>(30_000);
 
 const CONTEST_MANAGEMENT_TEST_NOW = new Date('2026-04-23T12:00:00.000Z');
 /** What a Platinum league's contests are made and moved under: its 50 sports leagues a year (#947, #986). */
@@ -1320,7 +1320,7 @@ describe('ContestManagementService', () => {
     it.each([
       ['counted scores', { picksPerTier: 1, countedScores: 4 }, [8, 8, 8]],
       ['picks per tier', { picksPerTier: 3, countedScores: 4 }, [8, 2, 8]],
-    ])('refuses to open a draft whose %s stopped fitting once its tiers were filled, with 409 CONTEST_TIER_FIELD_OUT_OF_RANGE, and the manage page says RULES_DO_NOT_FIT_TIERS first (#4337)', async (_case, rules, tierSizes) => {
+    ])('refuses to open a draft whose %s stopped fitting once its tiers were filled, with 422 CONTEST_TIER_FIELD_OUT_OF_RANGE, and the manage page says RULES_DO_NOT_FIT_TIERS first (#4337)', async (_case, rules, tierSizes) => {
       const { service, contestCoreRepo } = buildService({ tierSizes, configuration: { rules: { contestType: ContestType.TIERED, ...rules }, scoring: GOLF_TEMPLATE_SCORING } });
 
       await expect(service.getContest('league-1', 'contest-1')).resolves.toMatchObject({ openBlockedBy: 'RULES_DO_NOT_FIT_TIERS' });
@@ -3507,7 +3507,7 @@ describe('ContestManagementService pick\'em rules (#716)', () => {
     }), null);
   });
 
-  it('refuses a pick\'em contest on an event with no games with 422 CONTEST_EVENT_HAS_NO_GAMES, writing nothing', async () => {
+  it('refuses a pick\'em contest on an event with no games with 409 CONTEST_EVENT_HAS_NO_GAMES, writing nothing', async () => {
     const { contestCoreRepo, service } = pickEmService({ gameCount: 0 });
 
     await expect(service.createContest({ leagueId: 'league-1' }, pickEmRequest()))
@@ -3553,7 +3553,7 @@ describe('ContestManagementService pick\'em rules (#716)', () => {
     expect(configurationWrites).toHaveBeenCalledWith(expect.objectContaining({ scoring: PICK_EM_SCORING }), null);
   });
 
-  it('refuses a pick\'em contest against the spread on a released week with a game lacking a spread with 422 CONTEST_EVENT_SPREAD_MISSING, writing nothing', async () => {
+  it('refuses a pick\'em contest against the spread on a released week with a game lacking a spread with 409 CONTEST_EVENT_SPREAD_MISSING, writing nothing', async () => {
     const { contestCoreRepo, service } = pickEmService({ gameCount: 3, gamesWithoutSpreadCount: 1 });
 
     await expect(service.createContest({ leagueId: 'league-1' }, pickEmRequest({ templateId: PICK_EM_ATS_TEMPLATE_ID, configuration: pickEmRules })))
@@ -3630,7 +3630,7 @@ describe('ContestManagementService pick\'em rules (#716)', () => {
     }), null);
   });
 
-  it('refuses a survivor contest on a week with no games with 422 CONTEST_EVENT_HAS_NO_GAMES, writing nothing', async () => {
+  it('refuses a survivor contest on a week with no games with 409 CONTEST_EVENT_HAS_NO_GAMES, writing nothing', async () => {
     const { contestCoreRepo, service } = pickEmService({ gameCount: 0 });
 
     await expect(service.createContest({ leagueId: 'league-1' }, pickEmRequest({
@@ -3829,7 +3829,7 @@ describe('ContestManagementService — a bracket on a knockout already under way
     return promise.then(() => undefined, (caught: unknown) => caught);
   }
 
-  it('refuses a bracket on the event under way, whose covered slot is no later one still to start, with 422 CONTEST_FIRST_GAME_STARTED, creating nothing', async () => {
+  it('refuses a bracket on the event under way, whose covered slot is no later one still to start, with 409 CONTEST_FIRST_GAME_STARTED, creating nothing', async () => {
     const context = underWay();
 
     expect(await refusal(context.create())).toMatchObject({ code: 'CONTEST_FIRST_GAME_STARTED', statusCode: 422 });
@@ -4133,7 +4133,7 @@ describe('ContestManagementService sports leagues a year (#947)', () => {
     configuration: { maxEntriesPerSquad: 1, contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4 },
   };
 
-  it('asks the repository to create the contest within the plan\'s five sports leagues for its event\'s season, and refuses with 409 PLAN_SPORTS_LEAGUE_LIMIT_REACHED when it has no room, writing no rules or cup', async () => {
+  it('asks the repository to create the contest within the plan\'s five sports leagues for its event\'s season, and refuses with 403 PLAN_SPORTS_LEAGUE_LIMIT_REACHED when it has no room, writing no rules or cup', async () => {
     const { service, contests, cupsAsked } = serviceForFullFreeLeague();
 
     await expect(service.createContest({ leagueId: 'league-1' }, MASTERS_CONTEST))

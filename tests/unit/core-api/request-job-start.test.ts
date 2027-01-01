@@ -1,7 +1,6 @@
 import { type FastifyRequest } from 'fastify';
 import jwt from 'jsonwebtoken';
 import { BackgroundJobType, JobTrigger, LeagueRole } from '@poolmaster/shared/domain';
-import { globalErrorHandler } from '../../../packages/core-api/src/core/error-handler';
 import { JobStartMissingError, JobStarts } from '../../../packages/core-api/src/core/job-start';
 import { AccessRole, PublicReason } from '../../../packages/core-api/src/plugins/route-access';
 import { authGuard } from '../../../packages/core-api/src/plugins/auth-guard';
@@ -41,7 +40,6 @@ async function buildApp(role: LeagueRole = LeagueRole.COMMISSIONER) {
     return { queued: true };
   };
   const app = buildTestFastify();
-  app.setErrorHandler(globalErrorHandler);
   // What a request's handler threw, so a test can tell which failure answered it.
   const errors: Error[] = [];
   app.addHook('onError', async (_request, _reply, error) => { errors.push(error); });

@@ -65,7 +65,7 @@ describe('My account › Email notifications', () => {
   it('puts the switch back and says why when saving a flip fails', async () => {
     primeMyAccount();
     mockApi.updateUserEmailPreference.mockResolvedValue({
-      error: { error: { code: 'INTERNAL_ERROR', message: 'We could not save that right now.' } },
+      error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'We could not save that right now.' } },
     });
 
     renderMyAccount();
@@ -80,7 +80,7 @@ describe('My account › Email notifications', () => {
   it('says the email settings could not load, in red with Try again, and shows the switches once Try again succeeds', async () => {
     primeMyAccount();
     mockApi.getUserEmailPreferences
-      .mockResolvedValueOnce({ error: { error: { code: 'INTERNAL_ERROR', message: 'Email settings are unavailable.' } }, status: 500 })
+      .mockResolvedValueOnce({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'Email settings are unavailable.' } }, status: 500 })
       .mockResolvedValue({ data: buildEmailPreferences() });
 
     renderMyAccount();

@@ -111,7 +111,7 @@ describe('A Season slot opened from the Season slots', () => {
   });
 
   it('shows the API\'s refusal of a window that does not end after it starts, and stays in the form', async () => {
-    setWindowMock.mockImplementation(() => ({ error: { error: { code: 'SEASON_SLOT_WINDOW_INVALID', message: 'A slot\'s window must end after it starts.' } }, response: { status: 422 } }));
+    setWindowMock.mockImplementation(() => ({ error: { error: { code: 'SEASON_SLOT_WINDOW_INVALID', kind: 'VALIDATION', message: 'A slot\'s window must end after it starts.' } }, response: { status: 422 } }));
     renderSection([slot('first')]);
 
     const dialog = await openSlot('first');

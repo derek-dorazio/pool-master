@@ -7,14 +7,18 @@
  *
  * Test builders read the same readers from here, so no test writes a definition by hand.
  */
-import { ContestTypeOrder, PricingProfileOrder } from '@poolmaster/contract';
-import type { ContestTypeDefinitionReader, PricingProfileDefinitionReader } from '@poolmaster/shared/db';
+import { ApiErrorCodeOrder, ContestTypeOrder, PricingProfileOrder } from '@poolmaster/contract';
+import type { ApiErrorDefinitionReader, ContestTypeDefinitionReader, PricingProfileDefinitionReader } from '@poolmaster/shared/db';
+import { API_ERROR_DEFINITIONS } from '@poolmaster/shared/domain/static-data/api-error-definition';
 import { CONTEST_TYPE_DEFINITIONS } from '@poolmaster/shared/domain/static-data/contest-type-definition';
 import { PRICING_PROFILE_DEFINITIONS } from '@poolmaster/shared/domain/static-data/pricing-profile-definition';
 import { staticDefinitionReader } from '../adapters/static-definition-reader';
 
 /** What each contest type is (#4419). */
 export const contestTypeDefinitions: ContestTypeDefinitionReader = staticDefinitionReader(CONTEST_TYPE_DEFINITIONS, ContestTypeOrder);
+
+/** What each error code is (#4434): the error handler's and the sync jobs' one source of a code's kind and whether it is tried again. */
+export const apiErrorDefinitions: ApiErrorDefinitionReader = staticDefinitionReader(API_ERROR_DEFINITIONS, ApiErrorCodeOrder);
 
 /** What each pricing profile is (#4427). */
 export const pricingProfileDefinitions: PricingProfileDefinitionReader = staticDefinitionReader(PRICING_PROFILE_DEFINITIONS, PricingProfileOrder);

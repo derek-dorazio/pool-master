@@ -267,7 +267,7 @@ describe('A root admin adds a league\'s next Season', () => {
     const valid = { name: '2028', championshipYear: 2028, startsAt: '2028-01-01T00:00:00.000Z', endsAt: '2028-12-31T23:59:59.999Z', providerSeasonId: '2028' };
 
     const unsynced = await postSeason(sportLeagueId, admin, valid);
-    expect(unsynced.statusCode).toBe(422);
+    expect(unsynced.statusCode).toBe(409);
     expect(unsynced.json()).toMatchObject({ error: { code: 'SPORT_LEAGUE_NOT_SYNCED' } });
 
     const mappingId = await syncLeagueTo(prisma, sportLeagueId, 'pga');
