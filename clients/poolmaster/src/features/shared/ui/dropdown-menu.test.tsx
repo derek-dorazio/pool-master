@@ -184,7 +184,7 @@ describe('DropdownMenu', () => {
     const { user } = renderMenus();
     await user.click(screen.getByTestId('alpha-trigger'));
 
-    expect(screen.getByText('Second')).toHaveClass('text-muted-foreground');
+    expect(screen.getByText('Second')).toHaveAttribute('data-muted', 'true');
     expect(screen.getByText('Second line')).toBeVisible();
   });
 });

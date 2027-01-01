@@ -1065,12 +1065,12 @@ describe('Commissioner tools › Contests › one contest › Edit', () => {
     expect(screen.getByTestId('edit-contest-event')).toHaveTextContent('The Masters');
     expect(within(screen.getByTestId('contest-members-will-see')).getByText('Masters One-and-Done')).toBeInTheDocument();
     expect(screen.getByTestId('contest-members-will-see-event')).toHaveTextContent('The Masters');
-    const rulesBefore = screen.getByTestId('contest-members-will-see-rules').textContent;
+    const rulesBefore = screen.getByTestId('contest-members-will-see-row-note').textContent;
     fireEvent.change(screen.getByTestId('contest-name'), { target: { value: 'Masters Best Four' } });
     fireEvent.change(screen.getByTestId('contest-tiered-counted-scores'), { target: { value: '3' } });
     fireEvent.click(screen.getByTestId('contest-max-entries-unlimited'));
     expect(within(screen.getByTestId('contest-members-will-see')).getByText('Masters Best Four')).toBeInTheDocument();
-    expect(screen.getByTestId('contest-members-will-see-rules')).not.toHaveTextContent(rulesBefore);
+    expect(screen.getByTestId('contest-members-will-see-row-note')).not.toHaveTextContent(rulesBefore);
     fireEvent.click(screen.getByTestId('edit-contest-save'));
 
     await waitFor(() => expect(updateContestConfigurationMock).toHaveBeenCalledWith(
@@ -1264,7 +1264,7 @@ describe('Commissioner tools › Contests › one pick\'em contest › Edit', ()
     expect(points).toHaveAttribute('min', String(SCORING_BOUNDS.pointsPerWin.min));
     expect(points).toHaveAttribute('max', String(SCORING_BOUNDS.pointsPerWin.max));
     fireEvent.change(points, { target: { value: '3' } });
-    expect(screen.getByTestId('contest-members-will-see-rules')).toHaveTextContent('A correct pick scores 3 points.');
+    expect(screen.getByTestId('contest-members-will-see-row-note')).toHaveTextContent('A correct pick scores 3 points.');
     fireEvent.click(screen.getByTestId('edit-contest-save'));
 
     await waitFor(() => expect(updateContestConfigurationMock).toHaveBeenCalledWith(expect.objectContaining({

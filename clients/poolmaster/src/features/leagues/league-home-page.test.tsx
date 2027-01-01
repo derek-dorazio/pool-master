@@ -256,7 +256,7 @@ describe('League Home', () => {
     renderLeagueHome();
 
     const identity = within(await screen.findByTestId('league-home-identity'));
-    expect(identity.getByTestId('league-home-description')).toHaveTextContent('Saturday golf and Sunday football since 2009.');
+    expect(identity.getByTestId('league-home-identity-description')).toHaveTextContent('Saturday golf and Sunday football since 2009.');
   });
 
   it('shows no description line when the league has none', async () => {
@@ -265,7 +265,7 @@ describe('League Home', () => {
     renderLeagueHome();
 
     await screen.findByTestId('league-home-identity');
-    expect(screen.queryByTestId('league-home-description')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('league-home-identity-description')).not.toBeInTheDocument();
   });
 
   it('asks the viewer to join the draw, not make picks, on an open sweepstakes hero, since its draw deals the picks', async () => {

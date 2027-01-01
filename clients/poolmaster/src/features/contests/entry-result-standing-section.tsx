@@ -7,7 +7,7 @@ import { errorCodeMessage, extractErrorMessage, hasErrorCode } from '@/lib/error
 import { entrySlotStatus, type ContestCoveredSlot } from './contest-events';
 import { LEADERBOARD_REFUSAL_CODES } from './contest-leaderboard';
 import { slotResultOf } from './entry-slot-result';
-import { EntryStandingBody } from './entry-standing-body';
+import { EntryStandingBody } from './components';
 import { useContestEntryStandingQuery } from './use-contest-leaderboard';
 import { useContestLeagueCode } from './use-contest-league';
 

@@ -1,7 +1,7 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import type { CupDto } from '@/lib/api';
-import { Notice } from '@/features/shared/ui';
-import { cupLeaders, joinNames, recentlyCrownedCups } from './cup-view';
+import { useDisplayPreferences, formatAndList, Notice } from '@/features/shared/ui';
+import { cupLeaders, recentlyCrownedCups } from './cup-view';
 
 /**
  * "{team} won the 2026 PGA TOUR Season Cup", for each cup crowned in the last few days, as the API
@@ -9,9 +9,10 @@ import { cupLeaders, joinNames, recentlyCrownedCups } from './cup-view';
  * and the Trophy case. Nothing for a cup nobody won on points.
  */
 export function CrownedCupBanners({ cups }: { cups: CupDto[] }) {
+  const { locale } = useDisplayPreferences();
   const crowned = recentlyCrownedCups(cups).flatMap((cup) => {
     const winners = cupLeaders(cup);
-    return winners.length ? [{ cup, names: joinNames(winners.map((row) => row.squadName)) }] : [];
+    return winners.length ? [{ cup, names: formatAndList(winners.map((row) => row.squadName), locale) }] : [];
   });
   if (!crowned.length) {
     return null;

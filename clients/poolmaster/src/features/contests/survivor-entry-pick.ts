@@ -1,7 +1,7 @@
+import { teamLabel, teamNamesByFieldRow } from '@/lib/game-names';
 import { useQuery } from '@tanstack/react-query';
 import type { ContestDetailDto } from '@/lib/api';
 import type { ContestCoveredSlot } from './contest-events';
-import { teamNamesOf } from './pick-em-board';
 import { isSurvivorWeek, shownSeasonWeek, survivorPickTeam } from './pick-em-week';
 import { eventFieldTeamsQueryOptions } from './use-event-games';
 import { gamePicksQueryOptions } from './use-game-picks';
@@ -30,7 +30,7 @@ export function useSurvivorEntryPick(
   if (!team) {
     return null;
   }
-  const name = (teamsQuery.data ? teamNamesOf(teamsQuery.data) : undefined)?.get(team.sportEventParticipantId) ?? team.name;
+  const name = (teamsQuery.data ? teamNamesByFieldRow(teamsQuery.data, teamLabel) : undefined)?.get(team.sportEventParticipantId) ?? team.name;
   // The week goes by the name the API gives it (#2634): a contest from Week 5 starts at "Week 5".
   const week = shownSeasonWeek(picks);
   return week === null ? name : `${week.name}: ${name}`;

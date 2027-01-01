@@ -3,15 +3,19 @@ import { ChevronRight } from "lucide-react";
 import { useEffect, useId, useRef, type ReactNode, type RefObject } from "react";
 import { Link } from "react-router";
 import { Button } from "./button";
-import { cn, PHONE_TAP_TARGET } from "./class-names";
+import { cn, TOP_EDGE_WHEN_UNAVAILABLE } from "./class-names";
+import { FactValue } from "./fact-kinds";
 import { FilterPicker, type FilterPickerProps } from "./filter-picker";
 import { HeadingFrame } from "./heading";
 import { HelpTip, type WordsHelp } from "./help-tip";
 import { Icon, IconFrame, type WordsIcon } from "./icon";
 import { ReadStates } from "./read-states";
-import { EmptyState, type StateSize } from "./state";
+import { SectionFooterLink } from "./section-footer-link";
+import { EmptyState, PlaceholderBar, type StateSize } from "./state";
 import { useListView, type ListView, type ListViews, type TwoToFour } from "./list-views";
+import { isFact } from "./is-fact";
 import type { RowNoun } from "./row-count-text";
+import type { RowValue } from "./row-value";
 import { Text } from "./text";
 import { useAddressChoice } from "./use-address-choice";
 import { useReads, type Reads, type ReadsData, type ReadsState } from "./use-reads";
@@ -87,7 +91,7 @@ export function SectionTitle({
           </HelpTip>
         ) : null}
       </span>
-      {trailing ? <div className="ml-auto flex flex-wrap items-center gap-2 text-xs text-muted-foreground">{trailing}</div> : null}
+      {trailing ? <div className={cn("ml-auto flex flex-wrap items-center gap-2 text-xs text-muted-foreground", TOP_EDGE_WHEN_UNAVAILABLE)}>{trailing}</div> : null}
     </div>
   );
 }
@@ -392,15 +396,21 @@ interface LinkableSectionRowProps {
   name: string;
   /** A marker beside the name, such as You or Inactive. */
   nameAddon?: ReactNode;
-  /** A second muted line. */
-  note?: ReactNode;
+  /** A second muted line, in words, with the row's test id and `-note`. */
+  note?: string;
   /** A small decorative picture at the row's start, drawn to fill a 16:10 frame. */
   picture?: ReactNode;
   testId?: string;
   to?: string;
-  /** The row's figure: a place, a total, a count. */
-  value?: ReactNode;
   valueTestId?: string;
+}
+
+/** The value as the row draws it, in every layout; null for a row with none. The row keeps its height whichever it is. */
+function drawnValue({ value, valueNone, valueState }: RowValue): ReactNode {
+  if (valueState === "loading") return <span className="inline-flex h-5 items-center align-top"><PlaceholderBar className="w-24" testId="section-row-value-loading" /></span>;
+  const quietWords = valueState === "failed" ? displayString("page.shared.sectionRowValueFailed") : valueNone;
+  if (quietWords !== undefined) return <span className="font-normal text-muted-foreground" data-value-state={valueState ?? "none"}>{quietWords}</span>;
+  return isFact(value) ? <FactValue fact={value} /> : value;
 }
 
 /**
@@ -419,12 +429,12 @@ interface StackedSectionRowProps extends Omit<LinkableSectionRowProps, "actions"
 type RowHelp =
   | { help?: never }
   /** How the row works, behind one (?) after its name. */
-  | { control?: never; help: WordsHelp; to?: never };
+  | { control?: never; help?: WordsHelp; to?: never };
 
 /** A row that leads with a checkbox is that checkbox's label, so its `aside` cannot be an action: a button never sits inside a label. */
 type AsideBesideControl = { control?: undefined } | { aside?: ReactNode };
 
-type SectionRowProps = ((LinkableSectionRowProps & AsideBesideControl) | StackedSectionRowProps) & RowHelp;
+type SectionRowProps = ((LinkableSectionRowProps & AsideBesideControl) | StackedSectionRowProps) & RowHelp & RowValue;
 
 /**
  * One row of a section: a name, up to two muted fact lines, and at the right one figure
@@ -439,7 +449,9 @@ type SectionRowProps = ((LinkableSectionRowProps & AsideBesideControl) | Stacked
  * badge and arrow then stand beside its first line; `isHighlighted`
  * tints the row the viewer came from and scrolls it into view, and `isSelected` tints the one a
  * list has chosen (a year, say) and marks it current. `icon` is one decorative icon before the
- * name, and `help` one (?) after it, on a row that is not itself a link.
+ * name, and `help` one (?) after it, on a row that is not itself a link. The value is words or a
+ * `Fact`; `valueNone` says there is none, and `rowValueOf` gives the value of a read the card does
+ * not wait on: a placeholder bar while it loads and muted words when it failed, with no Try again.
  */
 export function SectionRow({
   actions: givenActions,
@@ -457,9 +469,12 @@ export function SectionRow({
   picture,
   testId,
   to,
-  value,
+  value: givenValue,
+  valueNone,
+  valueState,
   valueTestId,
 }: SectionRowProps) {
+  const value = drawnValue({ value: givenValue, valueNone, valueState } as RowValue);
   const linkRef = useRef<HTMLAnchorElement>(null);
   const rowRef = useRef<HTMLElement>(null);
   const nameId = useId();
@@ -544,7 +559,7 @@ export function SectionRow({
           {nameAddon}
         </span>
         {facts ? <span className="block text-sm text-muted-foreground">{facts}</span> : null}
-        {note ? <span className="block text-sm text-muted-foreground">{note}</span> : null}
+        {note ? <span className="block text-sm text-muted-foreground" data-testid={testId ? `${testId}-note` : undefined}>{note}</span> : null}
       </span>
       {value || aside || (arrow && !actions) ? (
         <span className={cn("flex min-h-6 flex-none items-center gap-2", nameWraps && "self-start")}>
@@ -622,23 +637,4 @@ export function SectionNote({ children, testId, tone = "muted" }: { children: Re
 /** A section with nothing to show: one short muted line in italics, so it never reads as data. */
 export function SectionEmpty({ children, testId }: { children: string; testId?: string }) {
   return <EmptyState body={children} size="inline" testId={testId} />;
-}
-
-/**
- * Where a section leads: a right-aligned link in blue small caps with an arrow, in a ruled
- * footer, so it never reads as a row. Going to another page is always this, never a button.
- */
-export function SectionFooterLink({ label, testId, to }: { label: string; testId: string; to: string }) {
-  return (
-    <div className="flex justify-end border-t border-border px-4 py-2.5">
-      <Link
-        className={cn("inline-flex items-center gap-1.5 font-display text-xs font-bold uppercase tracking-button text-label hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring", PHONE_TAP_TARGET)}
-        data-testid={testId}
-        to={to}
-      >
-        {label}
-        <span aria-hidden="true">→</span>
-      </Link>
-    </div>
-  );
 }

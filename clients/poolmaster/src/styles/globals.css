@@ -255,7 +255,7 @@
     --illustration-muted: #66665f;
   }
 
-  /* What a notice and a secondary button read, which differs with the surface they sit on. A panel
+  /* What a notice, a state line (loading, empty, failed) and a plain or text button read, which differs with the surface they sit on. A panel
      says which it is (`data-surface`, set by `Tile`, `PanelCard`, `HeroTile`, `SectionCard`
      and the states' own card), so
      no page and no piece chooses: a light card inside a navy panel gets these values back. */
@@ -283,6 +283,11 @@
     --button-secondary-border: var(--border);
     --button-secondary-text: var(--foreground);
     --button-reason-text: var(--muted-foreground);
+    --button-link-text: var(--text-label);
+    --state-text: var(--muted-foreground);
+    --state-error-text: var(--destructive);
+    --state-placeholder-surface: var(--surface-row-alt);
+    --state-placeholder-border: var(--border);
   }
 
   /* Dark mode: graphite pages and cards, with navy kept for the header bar, the leaderboard
@@ -368,6 +373,11 @@
     --button-secondary-border: var(--border-on-inverse-strong);
     --button-secondary-text: var(--text-on-inverse);
     --button-reason-text: var(--text-on-inverse-muted);
+    --button-link-text: var(--text-label-on-inverse);
+    --state-text: var(--text-on-inverse-muted);
+    --state-error-text: var(--color-red-200);
+    --state-placeholder-surface: var(--surface-on-inverse-subtle);
+    --state-placeholder-border: var(--border-on-inverse);
   }
 }
 

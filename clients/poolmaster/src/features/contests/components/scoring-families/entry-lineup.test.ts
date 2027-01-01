@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { rosterPicks, standingPick, type RosterPick } from '../test/entry-standing-fixtures';
+import { rosterPicks, standingPick, type RosterPick } from '../../test/entry-standing-fixtures';
 import { buildEntryLineupView, type EntryLineup } from './entry-lineup';
 
 const context = { roundName: (roundNumber: number) => `Round ${String(roundNumber)}`, formatStart: (startsAt: string) => startsAt };

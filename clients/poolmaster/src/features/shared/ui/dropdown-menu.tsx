@@ -177,6 +177,7 @@ export function DropdownMenuItemText({ detail, detailWraps = false, isMuted = fa
           isMuted && "text-muted-foreground",
           tone === "danger" && "text-destructive",
         )}
+        data-muted={isMuted || undefined}
       >
         {name}
       </span>

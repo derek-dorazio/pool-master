@@ -1,3 +1,4 @@
+import { UserStatus } from "@poolmaster/contract";
 import type { StoryObj } from "@storybook/react-vite";
 import { queryOptions } from "@tanstack/react-query";
 import { Award, Eye } from "lucide-react";
@@ -7,13 +8,13 @@ import {
   SectionBody,
   SectionCard,
   SectionEmpty,
-  SectionFooterLink,
   SectionNote,
   SectionRow,
   SectionRows,
   SectionStack,
   SectionTitle,
 } from "./section-card";
+import { SectionFooterLink } from "./section-footer-link";
 import { StatusBadge } from "./status-badge";
 import { Text } from "./text";
 import { DataGrid } from "./data-grid";
@@ -275,6 +276,23 @@ export const RowEnds: Story = {
         <SectionRow actions={<Button size="sm" variant="secondary">Remove</Button>} facts="Only a button" name="Sam Rivera" />
         <SectionRow facts="A long name wraps, and its figure and arrow stay on its first line" name="Up to 100 entries for Rose Bowl Pick'em, given free by the commissioner: thank you for running the test league through a whole season" to="/c/3" value="$0" />
         <SectionRow actions={<Button size="sm" variant="secondary">Remove</Button>} facts="Beside a button" name="Up to 100 entries for Rose Bowl Pick'em, given free by the commissioner: thank you for running the test league through a whole season" to="/c/4" />
+      </SectionRows>
+    ),
+  },
+};
+
+/** A row's value: words, a fact, none in the row's own words, and a read still loading or failed. The rows keep one height. */
+export const RowValues: Story = {
+  args: {
+    title: "Values",
+    children: (
+      <SectionRows>
+        <SectionRow layout="setting" name="Clock" value="24 hour" />
+        <SectionRow layout="setting" name="Status" value={{ kind: "status", enumName: "UserStatus", value: UserStatus.ACTIVE }} />
+        <SectionRow layout="setting" name="Description" valueNone="Not set" />
+        <SectionRow layout="setting" name="Commissioners" valueState="loading" />
+        <SectionRow layout="setting" name="Favorite sports" valueState="failed" />
+        <SectionRow facts="Jan 4" name="League plan" value={{ kind: "figure", text: "$49.00" }} />
       </SectionRows>
     ),
   },
