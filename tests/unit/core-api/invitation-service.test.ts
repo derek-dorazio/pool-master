@@ -931,6 +931,8 @@ describe('InvitationService', () => {
         leagueId: 'league-1',
         inviteCode: 'valid-code',
         status: InvitationStatus.PENDING,
+        // Still open, so the refusal is the membership's and not the invitation's.
+        expiresAt: undefined,
       });
       const membershipRepo = createMockMembershipRepo({
         findByLeagueAndUser: jest.fn().mockResolvedValue(buildMembership({
