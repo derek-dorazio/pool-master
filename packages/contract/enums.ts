@@ -2958,6 +2958,67 @@ export const JobTriggerOrder = explicitOrder<JobTrigger>({
 });
 
 /**
+ * Why one job was queued (#4529): a second fact beside its trigger, which says only the entry point
+ * the work came in through. The door that builds the request states it (the domain event handler
+ * map, a timed sweep, a route's service, a job's handler), never a default, and nothing is taken
+ * from the job that queued it: a schedule's job whose write raises a change queues that change's
+ * work as a follow-up. `whoRerunsFailedJob` reads it with the type's `rerunBy`.
+ */
+export const JobStartedAs = {
+  /** A run of its schedule: the sync tick or a timed sweep queued it, or a job of a sweep's chain did (its next page, its per-league jobs). */
+  SCHEDULE_RUN: 'SCHEDULE_RUN',
+  /** A person's own request for this work, such as a root admin's Sync now: theirs to press again. */
+  OWN_REQUEST: 'OWN_REQUEST',
+  /** A follow-up to a change, which nothing is sure to queue again: a domain event's handler, or a write whose result needs it. */
+  FOLLOW_UP: 'FOLLOW_UP',
+} as const;
+export type JobStartedAs = (typeof JobStartedAs)[keyof typeof JobStartedAs];
+/** The order the values are declared in. */
+export const JobStartedAsOrder = explicitOrder<JobStartedAs>({
+  [JobStartedAs.SCHEDULE_RUN]: 0,
+  [JobStartedAs.OWN_REQUEST]: 1,
+  [JobStartedAs.FOLLOW_UP]: 2,
+});
+
+/**
+ * A schedule that queues jobs on each of its runs (#4529): the sync tick, each timed sweep, and a
+ * waiting contest's look for its final box scores. Each asks again for the same work for as long as
+ * it is still wanted. What each is and which job types it queues is its definition
+ * (`JobScheduleDefinition`). A job type its schedules run again names every one of them
+ * (`BackgroundJobTypeDefinition.schedules`).
+ */
+export const JobSchedule = {
+  SYNC_TICK: 'SYNC_TICK',
+  SQUARES_AUTO_DRAW: 'SQUARES_AUTO_DRAW',
+  SWEEPSTAKES_AUTO_DRAW: 'SWEEPSTAKES_AUTO_DRAW',
+  CHAMPIONSHIP_YEAR_CHECK: 'CHAMPIONSHIP_YEAR_CHECK',
+  EVENT_LIFECYCLE: 'EVENT_LIFECYCLE',
+  SPORT_EVENT_AUTO_RELEASE: 'SPORT_EVENT_AUTO_RELEASE',
+  ENTRY_REMINDERS: 'ENTRY_REMINDERS',
+  DRAFT_EVENT_NOTICES: 'DRAFT_EVENT_NOTICES',
+  PLAN_PREVIEW_NOTICES: 'PLAN_PREVIEW_NOTICES',
+  COMMISSIONER_NOTICES: 'COMMISSIONER_NOTICES',
+  MEMBER_JOINED_NOTICES: 'MEMBER_JOINED_NOTICES',
+  FINAL_BOX_SCORE_WAIT: 'FINAL_BOX_SCORE_WAIT',
+} as const;
+export type JobSchedule = (typeof JobSchedule)[keyof typeof JobSchedule];
+/** The order the values are declared in. */
+export const JobScheduleOrder = explicitOrder<JobSchedule>({
+  [JobSchedule.SYNC_TICK]: 0,
+  [JobSchedule.SQUARES_AUTO_DRAW]: 1,
+  [JobSchedule.SWEEPSTAKES_AUTO_DRAW]: 2,
+  [JobSchedule.CHAMPIONSHIP_YEAR_CHECK]: 3,
+  [JobSchedule.EVENT_LIFECYCLE]: 4,
+  [JobSchedule.SPORT_EVENT_AUTO_RELEASE]: 5,
+  [JobSchedule.ENTRY_REMINDERS]: 6,
+  [JobSchedule.DRAFT_EVENT_NOTICES]: 7,
+  [JobSchedule.PLAN_PREVIEW_NOTICES]: 8,
+  [JobSchedule.COMMISSIONER_NOTICES]: 9,
+  [JobSchedule.MEMBER_JOINED_NOTICES]: 10,
+  [JobSchedule.FINAL_BOX_SCORE_WAIT]: 11,
+});
+
+/**
  * Why a background job did not do its work (#1861), beside its error message. Set with the error
  * of a failed try (and kept while it waits to be retried, or once FAILED), and on a job that
  * finished but was held back, such as a release whose ready checks failed. Null on a job that
@@ -4242,15 +4303,15 @@ export const BackgroundJobItemKindOrder = explicitOrder<BackgroundJobItemKind>({
  */
 export const BackgroundJobRerunBy = {
   /**
-   * Work no schedule is sure to find again: follow-up work queued once, and any type a change can
-   * queue for a subject its schedule's pass does not read. The job runner tries it again after each
-   * wait of the system config's `rerun`.
+   * Work no schedule is sure to find again: follow-up work queued once. The job runner tries it
+   * again after each wait of the system config's `rerun`.
    */
   QUEUE: 'QUEUE',
   /**
-   * Work a schedule starts again anyway (a sync tick, a sweep), whatever queued the job that failed:
-   * its pass picks what is due and not done, never what came due since its last pass. The runner
-   * does not try it again; the next scheduled run is the rerun.
+   * Work a schedule starts again (the sync tick, a sweep), each named in the type's `schedules`. Who runs
+   * one failed job of it again goes by why that job was queued (`JobStartedAs`): a run of the
+   * schedule waits for the next run, a person's own request is theirs, and a follow-up to a change
+   * is the queue's.
    */
   SCHEDULE: 'SCHEDULE',
   /** Work only a person starts: the runner does not try it again; the person sees the failure and decides. */

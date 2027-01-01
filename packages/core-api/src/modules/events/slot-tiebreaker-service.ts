@@ -57,9 +57,10 @@ export interface SlotTiebreakerServiceDeps {
   findings: Pick<ProviderSyncFindingService, 'raise'>;
   domainEvents: Pick<DomainEvents, 'collectAll'>;
   /**
-   * The results step (#3113): a slot's new tiebreaker game is a result its boards read, so each
-   * written event gets a new results version. Held directly, as this service is a step of the
-   * event derivations themselves.
+   * The results step (#3113), for a root admin's choice alone: a slot's new tiebreaker game is a
+   * result its boards read, so the event gets a new results version. After the rule's own writes
+   * the event derivation records it. Held directly, as this service is a step of the event
+   * derivations themselves.
    */
   eventResults: Pick<EventResults, 'record'>;
   now: Clock;
@@ -218,9 +219,8 @@ export class SlotTiebreakerService {
 
   /**
    * Writes the slots' new games in one write, a rule's only where its slot still holds what the
-   * rule read, with the jobs a change to each written event's results carries, and, for each
-   * written `change`, the jobs that tell the guessers of the event's replaced games. Answers the
-   * writes made.
+   * rule read, with, for each written `change`, the jobs that tell the guessers of the event's
+   * replaced games. Records no results version: its caller does. Answers the writes made.
    */
   private async save<W extends SlotTiebreakerWrite & Followed>(writes: readonly W[]): Promise<W[]> {
     if (writes.length === 0) return [];

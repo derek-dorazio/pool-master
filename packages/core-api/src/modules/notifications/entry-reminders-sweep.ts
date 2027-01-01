@@ -10,7 +10,7 @@
 import type { FastifyBaseLogger } from 'fastify';
 import type { ContestRepository } from '@poolmaster/shared/db';
 import type { EmailConfig } from '@poolmaster/shared/dto';
-import type { JobRequests, JobStarter } from '../background-jobs/background-job-queue';
+import type { ScheduleRunJobs } from '../background-jobs/background-job-queue';
 import type { DueNotifications } from './due-notifications-scheduler';
 import { contestEntryRemindersJob } from './entry-reminder-job';
 
@@ -19,7 +19,7 @@ export interface EntryRemindersSweepDeps {
   /** With no reminder hours set, no contest is checked. */
   readConfig: () => Pick<EmailConfig, 'entryReminderHours'>;
   /** The sweep's timer starts each contest's check (#3152). */
-  jobs: JobRequests & Pick<JobStarter, 'enqueueAll'>;
+  jobs: ScheduleRunJobs;
   logger?: FastifyBaseLogger;
 }
 

@@ -85,7 +85,7 @@ import { visitSubscribeUrl } from '../../packages/core-api/src/modules/email/sns
 import type { FinalBoxScoreWaitTuning } from '../../packages/core-api/src/modules/ingestion/stats/final-box-score-wait';
 import { emailServiceInto } from '../support/email-service';
 import { snsSigner, TEST_TOPIC_ARN } from '../support/sns-messages';
-import { ProviderCode, SeasonCompetitionStatus, seasonPhaseStatusOf, type Sport } from '@poolmaster/shared/domain';
+import { JobSchedule, JobStartedAs, ProviderCode, SeasonCompetitionStatus, seasonPhaseStatusOf, type Sport } from '@poolmaster/shared/domain';
 import { createContestNotices } from '../../packages/core-api/src/modules/notifications/wiring';
 import { createDueNotificationSweeps, createEntryReceipts, createSlotResettleNotices, DueNotificationKind, type DueNotifications } from '../../packages/core-api/src/modules/notifications';
 import { jobHandlers, testCurrentJobStart, testJobStarts, calledVia, viaJobHandler, viaAdmin, type AsyncTestEntryPoint, viaMemberRequest, viaSweep } from '../support/in-memory-background-jobs';
@@ -149,6 +149,7 @@ import { OWN_TEAM_SET } from '../../packages/core-api/src/modules/events/event-s
 import type { CompetitionFormat } from '@poolmaster/shared/domain';
 import type { SystemConfig } from '../../packages/core-api/src/core/config';
 import { backgroundJobTypeDefinitions } from '../support/background-job-type-definitions';
+import { scheduleDoorOf } from '../support/job-schedule-doors';
 import { JOB_UNIT_OF_WORK, ROUTE_UNIT_OF_WORK, TEST_JOB_RUNNER_TUNING, TEST_TUNING, TEST_DATABASE_CREDENTIAL, TEST_JWT_CREDENTIAL, TEST_JWT_SECRET, testSystemConfig, TEST_SIGN_IN_LIMITS, TEST_BOX_SCORE_WAIT, TEST_EMAIL_TUNING, type SystemConfigOverrides, type TestMailServer } from '../support/system-config';
 import { unitOfWorkLimits } from '../../packages/core-api/src/composition/unit-of-work-limits';
 
@@ -392,13 +393,13 @@ export function integrationSelectionService(prisma: AppDatabase, wiring: Integra
  * reads and the job starter only, apart from their job handlers.
  */
 export function integrationDueSweeps(prisma: AppDatabase, wiring: {
-  jobs: BackgroundJobQueue;
+  jobs: BackgroundJobQueue<typeof JobStartedAs.FOLLOW_UP>;
   email: Pick<EmailService, 'toldAbout' | 'leaguesToldAbout'>;
   readConfig: () => EmailConfig;
   logger?: FastifyBaseLogger;
 }): Record<DueNotificationKind, DueNotifications> {
   const adapters = integrationAdapters(prisma);
-  const sweeps = createDueNotificationSweeps(adapters, { ...wiring, offerings: integrationNoticeOfferings(prisma), pageSize: TEST_TUNING.size.workPage });
+  const sweeps = createDueNotificationSweeps(adapters, { ...wiring, scheduleJobs: (schedule) => scheduleDoorOf(wiring.jobs, schedule), offerings: integrationNoticeOfferings(prisma), pageSize: TEST_TUNING.size.workPage });
   const of = (kind: DueNotificationKind): DueNotifications => {
     const found = sweeps.find((due) => due.kind === kind);
     if (found === undefined) throw new Error(`No ${kind} sweep was built`);
@@ -523,11 +524,11 @@ export function integrationEventPages(prisma: AppDatabase = getAppPrisma(), adap
 }
 
 export function integrationBackgroundJobs(prisma: AppDatabase = getAppPrisma()): {
-  queue: BackgroundJobQueue;
+  queue: BackgroundJobQueue<typeof JobStartedAs.FOLLOW_UP>;
   runWith: (handlers: Partial<BackgroundJobHandlers>, abandonedRuns?: Pick<ProviderSyncRunLedger, 'failAbandonedRunsOfJob'>) => BackgroundJobRunner;
 } {
   const adapters = integrationAdapters(prisma);
-  const queue = buildBackgroundJobQueue(adapters, { now: () => new Date(), currentStart: testCurrentJobStart });
+  const queue = buildBackgroundJobQueue(adapters, { startedAs: JobStartedAs.FOLLOW_UP, now: () => new Date(), currentStart: testCurrentJobStart });
   return {
     queue,
     // A job given up after its leases kept lapsing fails the sync runs it left in progress (#1828).
@@ -590,6 +591,7 @@ export function integrationSlotResettles(
     findings: integrationSyncFindings(prisma),
     domainEvents,
     jobs,
+    ownRequestJobs: jobs.as(JobStartedAs.OWN_REQUEST),
     notices: createSlotResettleNotices(integrationAdapters(prisma), { email: wiring.email ?? emailServiceInto(), appBaseUrl: systemConfig.deployment.appBaseUrl }),
   });
 }
@@ -812,13 +814,14 @@ export function integrationSyncFindings(
   now?: () => Date,
 ): ProviderSyncFindingService {
   const adapters = integrationAdapters(prisma);
-  const jobs = buildBackgroundJobQueue(adapters, { now: () => new Date(), currentStart: testCurrentJobStart });
+  const jobs = buildBackgroundJobQueue(adapters, { startedAs: JobStartedAs.FOLLOW_UP, now: () => new Date(), currentStart: testCurrentJobStart });
   return buildProviderSyncFindingService(adapters, {
     offers: buildAdminOverrideOffers(adapters, now ?? (() => new Date())),
     now: now ?? (() => new Date()),
     providers,
     participants: buildParticipantService(adapters, { domainEvents: testDomainEvents(), now: () => new Date() }),
     jobs,
+    ownRequestJobs: jobs.as(JobStartedAs.OWN_REQUEST),
     domainEvents: testDomainEvents({ queue: jobs }),
   });
 }
@@ -1660,9 +1663,9 @@ export function ensureSeasonCupDefinition(sportLeagueId: string, prisma: PrismaC
 }
 
 /**
- * What settlement needs beyond its handler map (#2670): the queue its final box score reads go on,
- * and the sync findings, on the integration queue.
+ * What settlement needs beyond its handler map (#2670): the final box score wait's own schedule
+ * door (#4529) onto the integration queue, for the reads it asks for, and the sync findings.
  */
-export function integrationSettlementWiring(prisma: AppDatabase = getAppPrisma()): { jobs: BackgroundJobQueue; findings: ProviderSyncFindingService; boxScoreWait: FinalBoxScoreWaitTuning; championship: ChampionshipService } {
-  return { jobs: integrationBackgroundJobs(prisma).queue, findings: integrationSyncFindings(prisma), boxScoreWait: TEST_BOX_SCORE_WAIT, championship: integrationChampionship(prisma) };
+export function integrationSettlementWiring(prisma: AppDatabase = getAppPrisma()): { jobs: BackgroundJobQueue<typeof JobStartedAs.SCHEDULE_RUN>; findings: ProviderSyncFindingService; boxScoreWait: FinalBoxScoreWaitTuning; championship: ChampionshipService } {
+  return { jobs: scheduleDoorOf(integrationBackgroundJobs(prisma).queue, JobSchedule.FINAL_BOX_SCORE_WAIT), findings: integrationSyncFindings(prisma), boxScoreWait: TEST_BOX_SCORE_WAIT, championship: integrationChampionship(prisma) };
 }

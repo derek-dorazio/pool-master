@@ -22,12 +22,12 @@ import type { Clock } from '../../core/clock';
 import type { ContestRepository, UnitOfWork } from '@poolmaster/shared/db';
 import { JobLockKey, type JobLock } from '../../core/job-lock';
 import type { Sweep, SweepFactory } from '../../core/locked-sweep';
-import type { JobRequests, JobStarter } from '../background-jobs/background-job-queue';
+import type { ScheduleRunJobs } from '../background-jobs/background-job-queue';
 import { drawSweepstakesJob } from './sweepstakes-draw-job';
 
 export interface SweepstakesAutoDrawSchedulerOptions {
   contests: Pick<ContestRepository, 'findSweepstakesDueForDraw'>;
-  jobs: JobRequests & Pick<JobStarter, 'enqueueAll'>;
+  jobs: ScheduleRunJobs;
   /** Keeps the sweep to one server task. */
   /** Makes its sweep: `lockedSweeps` in the app. */
   sweeps: SweepFactory;

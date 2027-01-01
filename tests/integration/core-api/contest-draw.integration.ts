@@ -23,7 +23,7 @@ import { moveEventStart } from '../../support/clock-passes';
 import { refreshSlotLockRows } from '../../support/lock-rows';
 import { holdContestLocks, waitUntilBlockedBy } from '../contest-lock';
 import { RosterPickPool } from '@poolmaster/shared/db';
-import { BackgroundJobStatus, BackgroundJobType, ContestEntryStatus, ContestStatus, ParticipantType, ContestType, ProviderSyncFindingKind, SeasonSlotStatus, SportEventStatus, contestEntryStatusMoveTo } from '@poolmaster/shared/domain';
+import { JobSchedule, BackgroundJobStatus, BackgroundJobType, ContestEntryStatus, ContestStatus, ParticipantType, ContestType, ProviderSyncFindingKind, SeasonSlotStatus, SportEventStatus, contestEntryStatusMoveTo } from '@poolmaster/shared/domain';
 import { createEmailOutbox, EMAIL_SETTINGS } from '../../../packages/core-api/src/modules/email';
 import { SweepstakesAutoDrawScheduler } from '../../../packages/core-api/src/modules/selections/sweepstakes-auto-draw-scheduler';
 import { drawSweepstakesJobHandler } from '../../../packages/core-api/src/modules/selections/sweepstakes-draw-job-handler';
@@ -47,6 +47,7 @@ import { createSlottedEvent } from '../../support/slotted-events';
 import { runnableSweep } from '../../support/runnable-sweep';
 import { drawRecordedOnAnotherConnection } from '../../support/unreachable-states';
 import { TEST_TUNING } from '../../support/system-config';
+import { scheduleDoorOf } from '../../support/job-schedule-doors';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -528,7 +529,7 @@ describe('the automatic Sweepstakes draw at cutoff (#2700)', () => {
   const sweep = () => runnableSweep((sweeps) => new SweepstakesAutoDrawScheduler({ intervalMs: TEST_TUNING.checkEvery.fastMs, sweeps, now: () => new Date(),
     unitOfWork: integrationJobUnitOfWork(getAppPrisma()),
     contests: integrationAdapters().contests,
-    jobs: integrationBackgroundJobs().queue,
+    jobs: scheduleDoorOf(integrationBackgroundJobs().queue, JobSchedule.SWEEPSTAKES_AUTO_DRAW),
     jobLock: { runExclusive: async (_key, work) => { await work(); return true; } },
   }));
   const drawJobsOf = async (contestIds: readonly string[]) => (await getPrisma().backgroundJob.findMany({

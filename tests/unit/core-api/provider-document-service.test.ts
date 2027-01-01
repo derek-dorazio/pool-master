@@ -3,6 +3,7 @@ import type { ApiErrorCode } from '@poolmaster/contract';
 import { statusOf } from '../../support/api-error-definitions';
 import type { GameNamedAtProvider, ProviderDocumentWrite, SportEventReadBy } from '@poolmaster/shared/db';
 import {
+  JobStartedAs,
   BackgroundJobType,
   JobTrigger,
   ProviderCode,
@@ -96,7 +97,7 @@ function setup({
   });
   const stored: { write: ProviderDocumentWrite; jobs: readonly BackgroundJobRequest[] }[] = [];
   const wake = jest.fn();
-  const queue = new BackgroundJobQueue({
+  const queue = new BackgroundJobQueue({ startedAs: JobStartedAs.FOLLOW_UP,
     jobs: { enqueueAll: jest.fn(), enqueueReturning: jest.fn(), requeueFailed: jest.fn() },
     currentStart: testCurrentJobStart,
     now: () => NOW,
@@ -166,7 +167,7 @@ describe('ProviderDocumentService.load', () => {
     // Inside the root admin route's scope, which the job's start comes from (#3152).
     await withTestJobStart({ trigger: JobTrigger.ADMIN, startedByUserId: ADMIN }, () => load(eventsDocumentWire()));
 
-    expect(stored[0].jobs[0]).toMatchObject({ start: { trigger: JobTrigger.ADMIN, startedByUserId: ADMIN } });
+    expect(stored[0].jobs[0]).toMatchObject({ start: { trigger: JobTrigger.ADMIN, startedByUserId: ADMIN }, startedAs: JobStartedAs.FOLLOW_UP });
   });
 
   it('queues one roster sync for a league, however many of its Seasons the provider names by the document\'s id', async () => {

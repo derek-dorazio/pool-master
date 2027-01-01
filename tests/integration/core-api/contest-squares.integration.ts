@@ -12,7 +12,7 @@ import { integrationJobUnitOfWork, asWriteRoute,
   setupIntegrationTests,
   teardownIntegrationTests,
   integrationOwners, integrationAdapters } from '../helpers';
-import { BackgroundJobStatus, BackgroundJobType, ContestStatus, ContestType, StartPrecision } from '@poolmaster/shared/domain';
+import { JobSchedule, BackgroundJobStatus, BackgroundJobType, ContestStatus, ContestType, StartPrecision } from '@poolmaster/shared/domain';
 import { SquaresAutoDrawScheduler } from '../../../packages/core-api/src/modules/selections/squares-auto-draw-scheduler';
 import { holdContestLocks, waitUntilBlockedBy } from '../contest-lock';
 import type { PrismaContestRepository } from '../../../packages/core-api/src/adapters';
@@ -24,6 +24,7 @@ import { expectDefined } from '../../support/expect-defined';
 import { runnableSweep } from '../../support/runnable-sweep';
 import { squaresDrawOnAnotherConnection, squaresDrawWithRepeatedDigits } from '../../support/unreachable-states';
 import { TEST_TUNING } from '../../support/system-config';
+import { scheduleDoorOf } from '../../support/job-schedule-doors';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -463,7 +464,7 @@ describe('the automatic draw sweep queues one job per due board', () => {
   const sweepAt = () => runnableSweep((sweeps) => new SquaresAutoDrawScheduler({ intervalMs: TEST_TUNING.checkEvery.fastMs, sweeps,
     unitOfWork: integrationJobUnitOfWork(getAppPrisma()),
     squares: integrationOwners().contests.squares,
-    jobs: integrationBackgroundJobs().queue,
+    jobs: scheduleDoorOf(integrationBackgroundJobs().queue, JobSchedule.SQUARES_AUTO_DRAW),
     jobLock: { runExclusive: async (_key, work) => { await work(); return true; } },
     now: () => KICKOFF,
   }));

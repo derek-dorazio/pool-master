@@ -11,7 +11,7 @@ import type { EmailTemplateDefinitionReader, LeagueRepository } from '@poolmaste
 import { EmailSubjectKind, type BackgroundJobRequest, itemAt } from '@poolmaster/shared/domain';
 import type { EmailConfig } from '@poolmaster/shared/dto';
 import type { EmailService } from '../email';
-import type { JobRequests, JobStarter } from '../background-jobs/background-job-queue';
+import type { ScheduleRunJobs } from '../background-jobs/background-job-queue';
 import type { DueNotifications } from './due-notifications-scheduler';
 import { easternDayOf } from './overnight-day';
 import { reminderOf, remindersLookTo } from './plan-preview-notices';
@@ -27,7 +27,7 @@ export interface PlanPreviewNoticesSweepDeps {
   /** Reminders go at the overnight hour every scheduled league email uses. */
   readConfig: () => Pick<EmailConfig, 'weeklyDigestHour'>;
   /** The sweep's timer starts each job (#3152). */
-  jobs: JobRequests & Pick<JobStarter, 'enqueueAll'>;
+  jobs: ScheduleRunJobs;
 }
 
 export class PlanPreviewNoticesSweep implements DueNotifications {

@@ -1,6 +1,6 @@
 import { type FastifyRequest } from 'fastify';
 import jwt from 'jsonwebtoken';
-import { BackgroundJobType, JobTrigger, LeagueRole } from '@poolmaster/shared/domain';
+import { JobStartedAs, BackgroundJobType, JobTrigger, LeagueRole } from '@poolmaster/shared/domain';
 import { JobStartMissingError, JobStarts } from '../../../packages/core-api/src/core/job-start';
 import { AccessRole, PublicReason } from '../../../packages/core-api/src/plugins/route-access';
 import { authGuard } from '../../../packages/core-api/src/plugins/auth-guard';
@@ -31,7 +31,7 @@ async function buildApp(role: LeagueRole = LeagueRole.COMMISSIONER) {
   const jobs = inMemoryBackgroundJobs();
   // The app's one scope: the plugin opens it per request and the queue reads it.
   const starts = new JobStarts();
-  const queue = new BackgroundJobQueue({ now: () => new Date(), jobs, currentStart: () => starts.current() });
+  const queue = new BackgroundJobQueue({ startedAs: JobStartedAs.FOLLOW_UP, now: () => new Date(), jobs, currentStart: () => starts.current() });
   const memberships = fakeLeagueMembershipRepo({
     findByLeagueAndUser: jest.fn((leagueId: string, userId: string) => Promise.resolve(buildMembership({ leagueId, userId, role }))),
   });

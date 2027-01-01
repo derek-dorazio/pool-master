@@ -1,4 +1,4 @@
-import { BackgroundJobSubjectKind, BackgroundJobType, type BackgroundJobRequest, type JobStart } from '@poolmaster/shared/domain';
+import { JobStartedAs, BackgroundJobSubjectKind, BackgroundJobType, type BackgroundJobRequest, type JobStart } from '@poolmaster/shared/domain';
 
 /** The job a bracket write carries to work out its slots' dates, locks and tiebreaker games again (#4550). */
 export function eventDerivationsRefreshJob(sportEventId: string, start: JobStart): BackgroundJobRequest {
@@ -8,6 +8,7 @@ export function eventDerivationsRefreshJob(sportEventId: string, start: JobStart
     sportEventId,
     runAt: undefined,
     start,
+    startedAs: JobStartedAs.FOLLOW_UP,
     dedupeKey: `${BackgroundJobType.REFRESH_EVENT_DERIVATIONS}:${sportEventId}`,
     subject: { kind: BackgroundJobSubjectKind.SPORT_EVENT, id: sportEventId },
   };
@@ -21,6 +22,7 @@ export function voidUnplayedGamePicksJob(sportEventId: string, start: JobStart):
     sportEventId,
     runAt: undefined,
     start,
+    startedAs: JobStartedAs.FOLLOW_UP,
     dedupeKey: `${BackgroundJobType.VOID_UNPLAYED_GAME_PICKS}:${sportEventId}`,
     subject: { kind: BackgroundJobSubjectKind.SPORT_EVENT, id: sportEventId },
   };
@@ -34,6 +36,7 @@ export function remindersRecheckJob(sportEventId: string, start: JobStart): Back
     sportEventId,
     runAt: undefined,
     start,
+    startedAs: JobStartedAs.FOLLOW_UP,
     dedupeKey: `${BackgroundJobType.RECHECK_EVENT_REMINDERS}:${sportEventId}`,
     subject: { kind: BackgroundJobSubjectKind.SPORT_EVENT, id: sportEventId },
   };
@@ -47,6 +50,7 @@ export function eventContestsActivationJob(sportEventId: string, start: JobStart
     sportEventId,
     runAt: undefined,
     start,
+    startedAs: JobStartedAs.FOLLOW_UP,
     dedupeKey: `${BackgroundJobType.ACTIVATE_EVENT_CONTESTS}:${sportEventId}`,
     subject: { kind: BackgroundJobSubjectKind.SPORT_EVENT, id: sportEventId },
   };

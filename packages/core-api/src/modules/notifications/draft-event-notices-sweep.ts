@@ -10,7 +10,7 @@
 
 import type { FastifyBaseLogger } from 'fastify';
 import type { EmailService } from '../email';
-import type { JobRequests, JobStarter } from '../background-jobs/background-job-queue';
+import type { ScheduleRunJobs } from '../background-jobs/background-job-queue';
 import type { DueNotifications } from './due-notifications-scheduler';
 import { draftsDue, warningAbout, type DraftsDueDeps } from './draft-event-notices';
 import { sportEventStillDraftEmailsJob } from './draft-event-notices-job';
@@ -18,7 +18,7 @@ import { sportEventStillDraftEmailsJob } from './draft-event-notices-job';
 export interface DraftEventNoticesSweepDeps extends DraftsDueDeps {
   email: Pick<EmailService, 'toldAbout'>;
   /** The sweep's timer starts each draft's warning (#3152). */
-  jobs: JobRequests & Pick<JobStarter, 'enqueueAll'>;
+  jobs: ScheduleRunJobs;
   logger?: FastifyBaseLogger;
 }
 
