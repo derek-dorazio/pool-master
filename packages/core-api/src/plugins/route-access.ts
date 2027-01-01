@@ -88,35 +88,52 @@ export interface DeliveryVerifier {
   verify(request: FastifyRequest, reply: FastifyReply): Promise<void>;
 }
 
-/** Requests one caller may make to one route in a minute (#3227, `request-limit.ts`). */
-export interface RequestLimit {
-  readonly perMinute: number;
+/**
+ * The named request limits, loosest first: the declared order is the order of strictness, and what
+ * "tighter" means (#4468). A profile's requests a minute are the system config's
+ * `requestLimits.<profile>.perMinute`, which refuses to start on numbers that rise along this order.
+ * A route and the API document name a profile; neither holds a number.
+ */
+export enum RequestLimitProfile {
+  /** A provider's signed deliveries, which arrive in bursts. */
+  MACHINE = 'machine',
+  /** Public reads, counted per address, and a root admin's work, data loads included. */
+  OPEN = 'open',
+  /** A signed-in person's own use. */
+  MEMBER = 'member',
+  /** A caller admitted by very little: an invite code, or a browser's logs. */
+  GUARDED = 'guarded',
+  /** Sign-in tries from one address, which an office on a draft night shares. */
+  PER_ADDRESS = 'perAddress',
+  /** A try at a credential or a token, and a root admin's action that queues work. */
+  SENSITIVE = 'sensitive',
+  /** A request that sends an email to an address its caller names. */
+  MAIL_TRIGGER = 'mailTrigger',
 }
 
 /**
- * Requests one caller may make to one route in a minute, by role. Set from measured honest traffic
- * (12-14): a member's busiest page reads each route once or twice and polls a live board every 15
- * seconds; the functional suite, every worker calling from 127.0.0.1, sends about 55 sign-ins and
- * sign-ups a minute per worker; the Load test data run sends about 300 a minute to its busiest
- * root admin route, and its CLI waits out a 429. Each number leaves at least twice the busiest.
+ * The limit of each role (#3227). Set from measured honest traffic (12-14): a member's busiest
+ * page reads each route once or twice and polls a live board every 15 seconds; the Load test data
+ * run sends about 300 a minute to its busiest root admin route, and its CLI waits out a 429. Each
+ * leaves at least twice the busiest.
  */
-export const REQUEST_LIMITS: { readonly [Role in AccessRole]: RequestLimit } = {
-  [AccessRole.PUBLIC]: { perMinute: 600 },
-  [AccessRole.INVITE_HOLDER]: { perMinute: 120 },
-  [AccessRole.WEBHOOK_SIGNED]: { perMinute: 1200 },
-  [AccessRole.SIGNED_IN]: { perMinute: 300 },
-  [AccessRole.LEAGUE_MEMBER]: { perMinute: 300 },
-  [AccessRole.COMMISSIONER]: { perMinute: 300 },
-  [AccessRole.SQUAD_ACTOR]: { perMinute: 300 },
-  [AccessRole.ACCOUNT_OWNER]: { perMinute: 300 },
-  [AccessRole.ROOT_ADMIN]: { perMinute: 600 },
+export const REQUEST_LIMIT_PROFILE: { readonly [Role in AccessRole]: RequestLimitProfile } = {
+  [AccessRole.PUBLIC]: RequestLimitProfile.OPEN,
+  [AccessRole.INVITE_HOLDER]: RequestLimitProfile.GUARDED,
+  [AccessRole.WEBHOOK_SIGNED]: RequestLimitProfile.MACHINE,
+  [AccessRole.SIGNED_IN]: RequestLimitProfile.MEMBER,
+  [AccessRole.LEAGUE_MEMBER]: RequestLimitProfile.MEMBER,
+  [AccessRole.COMMISSIONER]: RequestLimitProfile.MEMBER,
+  [AccessRole.SQUAD_ACTOR]: RequestLimitProfile.MEMBER,
+  [AccessRole.ACCOUNT_OWNER]: RequestLimitProfile.MEMBER,
+  [AccessRole.ROOT_ADMIN]: RequestLimitProfile.OPEN,
 };
 
 /**
  * Who may call a route: the roles, and for a league, team or account role the scope it is checked
  * in. `limit` tightens the route's request limit below its role's (#3227); it can never loosen it.
  */
-export type RouteAccess = RouteRoles & { readonly limit?: RequestLimit };
+export type RouteAccess = RouteRoles & { readonly limit?: RequestLimitProfile };
 
 /**
  * A route kept on purpose although no screen calls it (#3261). The decision lives on the route as

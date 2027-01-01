@@ -25,7 +25,7 @@ beforeAll(async () => {
     // Importing the entry point would otherwise start a listening server.
     POOLMASTER_DISABLE_AUTO_START: 'true',
   });
-  delete process.env.CLIENT_LOGS_RATE_LIMIT_PER_MIN;
+  delete process.env['SYSTEM_CONFIG_REQUEST_LIMITS_GUARDED_PER_MINUTE'];
   setIntegrationFirstRootAdminSignIn('client-logs');
   const { buildApp } = await import('../../../packages/core-api/src/index');
   app = buildApp();

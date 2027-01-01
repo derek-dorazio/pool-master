@@ -26,7 +26,6 @@ declare global {
       // all (default), api or worker: read only through readTaskRole() (#1186).
       CORE_API_ROLE?: string;
       POOLMASTER_DISABLE_AUTO_START?: string;
-      CLIENT_LOGS_RATE_LIMIT_PER_MIN?: string;
       OPENAPI_EXPORT?: string;
       // Where packages/core-api/scripts/export-openapi.ts writes the spec; the contract package's
       // `generate` task and `npm run api:diff` each name the file.

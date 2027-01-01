@@ -152,7 +152,7 @@ import { EventReleaseFactsReader } from '../../packages/core-api/src/modules/eve
 import { OWN_TEAM_SET } from '../../packages/core-api/src/modules/events/event-set-slot-reader';
 import type { CompetitionFormat } from '@poolmaster/shared/domain';
 import type { SystemConfig } from '../../packages/core-api/src/core/config';
-import { JOB_UNIT_OF_WORK, ROUTE_UNIT_OF_WORK, TEST_JOB_RUNNER_TUNING, TEST_TUNING, TEST_JWT_CREDENTIAL, TEST_JWT_SECRET, testSystemConfig, type SystemConfigOverrides } from '../support/system-config';
+import { JOB_UNIT_OF_WORK, ROUTE_UNIT_OF_WORK, TEST_JOB_RUNNER_TUNING, TEST_TUNING, TEST_JWT_CREDENTIAL, TEST_JWT_SECRET, testSystemConfig, TEST_SIGN_IN_LIMITS, type SystemConfigOverrides } from '../support/system-config';
 
 const JWT_SECRET = TEST_JWT_SECRET;
 const INTEGRATION_TEST_EMAIL_DOMAIN = '@integration.test';
@@ -348,7 +348,7 @@ export function integrationAccountServices(prisma: AppDatabase, wiring: Pick<Int
   const now = wiring.now ?? (() => new Date());
   return buildAccountServices(
     { ...adapters, users: wiring.users ?? adapters.users },
-    { now, undoNow: wiring.undoNow ?? now, email: wiring.email, appBaseUrl: wiring.appBaseUrl, jwtSecret: TEST_JWT_CREDENTIAL, ...(wiring.logger && { logger: wiring.logger }) },
+    { now, undoNow: wiring.undoNow ?? now, email: wiring.email, appBaseUrl: wiring.appBaseUrl, jwtSecret: TEST_JWT_CREDENTIAL, tuning: TEST_TUNING, ...(wiring.logger && { logger: wiring.logger }) },
   );
 }
 
@@ -973,7 +973,7 @@ async function buildTestApp(prisma: AppDatabase): Promise<FastifyInstance> {
     // BALLDONTLIE's webhooks are signed with the test secret (#1498).
     providerWebhookSecrets: { [ProviderCode.BALLDONTLIE]: TEST_BALLDONTLIE_WEBHOOK_SECRET },
     // Every suite signs in and signs up from one address; the limits' refusals have their own tests.
-    signInRateLimit: new SignInRateLimit({ now, signInsPerAddressPerMinute: 1_000_000, signInsPerIdentifierPerMinute: 1_000_000, signUpsPerAddressPerMinute: 1_000_000 }),
+    signInRateLimit: new SignInRateLimit({ ...TEST_SIGN_IN_LIMITS, now, signInsPerAddressPerMinute: 1_000_000, signInsPerIdentifierPerMinute: 1_000_000, signUpsPerAddressPerMinute: 1_000_000 }),
     jobLock: new PostgresJobLock(process.env.DATABASE_URL, testApp.log),
     cdn,
     emailEvents: {

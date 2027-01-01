@@ -1031,10 +1031,14 @@ jobs:
       # write the journey just made.
       CONTEST_STATUS_CACHE_TTL_MS: '0'
       # #2404 — every journey signs in and signs up from this one runner, in parallel, so the
-      # per-address and per-account sign-in limits would refuse the later ones.
-      SIGN_IN_PER_ADDRESS_PER_MIN: '10000'
-      SIGN_IN_PER_IDENTIFIER_PER_MIN: '10000'
-      SIGN_UP_PER_ADDRESS_PER_MIN: '10000'
+      # per-address and per-account sign-in limits would refuse the later ones. Their profiles are
+      # raised, and with them every looser one, since no limit may exceed the one before it (#4468).
+      SYSTEM_CONFIG_REQUEST_LIMITS_MACHINE_PER_MINUTE: '10000'
+      SYSTEM_CONFIG_REQUEST_LIMITS_OPEN_PER_MINUTE: '10000'
+      SYSTEM_CONFIG_REQUEST_LIMITS_MEMBER_PER_MINUTE: '10000'
+      SYSTEM_CONFIG_REQUEST_LIMITS_GUARDED_PER_MINUTE: '10000'
+      SYSTEM_CONFIG_REQUEST_LIMITS_PER_ADDRESS_PER_MINUTE: '10000'
+      SYSTEM_CONFIG_REQUEST_LIMITS_SENSITIVE_PER_MINUTE: '10000'
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7

@@ -20,22 +20,12 @@ import { type ApiErrorCode } from '@poolmaster/contract';
 import { PASSWORD_RESET_LINK_MINUTES } from '@poolmaster/shared/dto';
 import { EmailSubjectKind, EmailMessageStatus, EmailTemplateKey, PasswordResetLinkOutcome, type User } from '@poolmaster/shared/domain';
 import { emailRecipientOf, type EmailService } from '../email';
-import { readPerMinuteLimit, SlidingWindowRateLimiter } from '../../core/sliding-window-rate-limiter';
+import { SlidingWindowRateLimiter } from '../../core/sliding-window-rate-limiter';
 import { hashPassword } from './password-hash';
 import { PasswordChangedNotifier } from './password-changed-notifier';
 
 /** Reset emails one account may be sent per hour. Over it the request still answers 202. */
 const RESET_EMAILS_PER_ACCOUNT_PER_HOUR = 3;
-/** An account's reset rows older than this are deleted on its next request. */
-const RESET_ROW_RETENTION_DAYS = 30;
-/**
- * Per client address, per minute, per core-api task. The token's entropy, not this limit, is
- * what stops guessing, so a per-task ceiling (doubled with two tasks) is enough. Override with
- * `PASSWORD_RESET_REQUESTS_PER_MIN` and `PASSWORD_RESET_CONFIRMS_PER_MIN`, remembering they are
- * per process.
- */
-const DEFAULT_REQUESTS_PER_MINUTE = 5;
-const DEFAULT_CONFIRMS_PER_MINUTE = 10;
 const MINUTE_MS = 60_000;
 const HOUR_MS = 60 * MINUTE_MS;
 const DAY_MS = 24 * HOUR_MS;
@@ -60,8 +50,12 @@ export interface PasswordResetServiceDeps {
   appBaseUrl: string;
   logger?: FastifyBaseLogger;
   now: Clock;
-  requestsPerMinute?: number;
-  confirmsPerMinute?: number;
+  /** Link requests and link tries one address may make a minute, per core-api task. */
+  requestsPerMinute: number;
+  confirmsPerMinute: number;
+  idleSweepKeys: number;
+  /** An account's reset rows older than this are deleted on its next request. */
+  resetRowKeptDays: number;
 }
 
 /** Owns password recovery: the reset link, its token and setting the new password. */
@@ -79,18 +73,8 @@ export class PasswordResetService {
       deps.appBaseUrl,
       deps.logger,
     );
-    this.requestLimiter = new SlidingWindowRateLimiter(
-      deps.requestsPerMinute
-        ?? readPerMinuteLimit('PASSWORD_RESET_REQUESTS_PER_MIN', DEFAULT_REQUESTS_PER_MINUTE),
-      MINUTE_MS,
-      this.now,
-    );
-    this.confirmLimiter = new SlidingWindowRateLimiter(
-      deps.confirmsPerMinute
-        ?? readPerMinuteLimit('PASSWORD_RESET_CONFIRMS_PER_MIN', DEFAULT_CONFIRMS_PER_MINUTE),
-      MINUTE_MS,
-      this.now,
-    );
+    this.requestLimiter = new SlidingWindowRateLimiter(deps.requestsPerMinute, MINUTE_MS, this.now, deps.idleSweepKeys);
+    this.confirmLimiter = new SlidingWindowRateLimiter(deps.confirmsPerMinute, MINUTE_MS, this.now, deps.idleSweepKeys);
   }
 
   /** Throws `PASSWORD_RESET_RATE_LIMITED` when this address has asked for too many links. */
@@ -157,7 +141,7 @@ export class PasswordResetService {
 
     const token = randomBytes(32).toString('base64url');
     const resetTokens = this.deps.passwordResetTokens;
-    await resetTokens.deleteIssuedBefore(user.id, new Date(now.getTime() - RESET_ROW_RETENTION_DAYS * DAY_MS));
+    await resetTokens.deleteIssuedBefore(user.id, new Date(now.getTime() - this.deps.resetRowKeptDays * DAY_MS));
     // One live link per account: a new request cancels the earlier ones.
     await resetTokens.cancelOpen(user.id, now);
     const issued = await resetTokens.issue({

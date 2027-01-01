@@ -35,6 +35,8 @@ import { onlyOne } from '@poolmaster/shared/domain';
 import { YEAR_CLOSED_REFUSAL } from '../championship/year-open';
 
 export interface IngestionModuleOptions {
+  /** The largest provider document body accepted. */
+  documentBodyLimitBytes: number;
   ingestionService: IngestionService;
   providerRegistry: ProviderRegistry;
   /** A sport league's events sync (#1819), for its Sync now. */
@@ -58,9 +60,6 @@ export interface IngestionModuleOptions {
   sampleProviderDocuments: Pick<SampleProviderDocumentReader, 'read'>;
 }
 
-
-/** The largest provider document the load route takes: 5 MB, several times a Season's schedule with every game. */
-const PROVIDER_DOCUMENT_BODY_LIMIT_BYTES = 5 * 1024 * 1024;
 
 export function ingestionModule(fastify: FastifyInstance, opts: IngestionModuleOptions): void {
   void fastify.register(schemaComponentsPlugin);
@@ -162,7 +161,7 @@ export function ingestionModule(fastify: FastifyInstance, opts: IngestionModuleO
   fastify.post('/provider-documents', {
     access: { roles: [AccessRole.ROOT_ADMIN] },
     // A Season's schedule with its games is the largest document; a larger body answers 413.
-    bodyLimit: PROVIDER_DOCUMENT_BODY_LIMIT_BYTES,
+    bodyLimit: opts.documentBodyLimitBytes,
     // Not the general pattern: every other route lets its published schema answer 400. This one checks the body in its
     // handler against the document schema, because a document in another shape version must be refused by its own
     // code (422) before its content is read against the current shape.

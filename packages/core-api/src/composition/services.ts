@@ -9,7 +9,7 @@
  */
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../core/clock';
-import type { Credential } from '../core/config';
+import type { Credential, SystemTuning } from '../core/config';
 import type { Owners } from './owners';
 import { LeagueDelete } from '../modules/leagues/league-delete';
 import { AuthService } from '../modules/auth/auth-service';
@@ -87,6 +87,7 @@ import { createAdminOverrideFactReads } from '../modules/events/admin-override-f
 import { createEventGamesReader, createGameResultsReader } from '../modules/events/wiring';
 import { storedFactReads } from '../modules/admin-overrides/admin-override-actions';
 import { CompositeTotalsReader } from '../modules/player-scores/composite-totals-reader';
+import { emailChangeUndoTuning, passwordResetTuning } from './request-limit-tuning';
 
 export function buildSportEventTierService(adapters: ModulePorts, deps: Omit<SportEventTierServiceDeps, 'years' | 'sportEvents' | 'tiers' | 'setSlots' | 'valuations' | 'seasonTeams' | 'eventRows' | 'field' | 'eventGames' | 'participants' | 'ratings' | 'platformTierProfiles' | 'platformPricingProfiles' | 'overrides' | 'entries' | 'overrideFindings'>): SportEventTierService {
   return new SportEventTierService({
@@ -360,12 +361,13 @@ export function buildAccountServices(adapters: ModulePorts, deps: {
   email: EmailService;
   appBaseUrl: string;
   jwtSecret: Credential;
+  tuning: SystemTuning;
   logger?: FastifyBaseLogger;
 }): { authService: AuthService; passwordResetService: PasswordResetService; emailChangeUndoService: EmailChangeUndoService; userService: UserService } {
   const { now, email, appBaseUrl, logger } = deps;
-  const authService = new AuthService(adapters.users, adapters.refreshTokens, adapters.userCredentials, now, deps.jwtSecret, logger);
-  const passwordResetService = buildPasswordResetService(adapters, { now, email, appBaseUrl, logger });
-  const emailChangeUndoService = buildEmailChangeUndoService(adapters, { now: deps.undoNow, email, appBaseUrl, logger });
+  const authService = new AuthService(adapters.users, adapters.refreshTokens, adapters.userCredentials, now, deps.jwtSecret, deps.tuning.session, logger);
+  const passwordResetService = buildPasswordResetService(adapters, { now, email, appBaseUrl, logger, ...passwordResetTuning(deps.tuning) });
+  const emailChangeUndoService = buildEmailChangeUndoService(adapters, { now: deps.undoNow, email, appBaseUrl, logger, ...emailChangeUndoTuning(deps.tuning) });
   const userService = new UserService(
     adapters.users,
     adapters.userCredentials,

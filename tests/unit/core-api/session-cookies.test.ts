@@ -22,6 +22,8 @@ const TOKENS = {
   accessToken: 'access-token-value',
   refreshToken: 'refresh-token-value',
   csrfToken: 'csrf-token-value',
+  accessTokenSeconds: 900,
+  refreshTokenSeconds: 604_800,
 };
 
 const ORIGINAL_ENV = process.env.POOLMASTER_ENVIRONMENT;

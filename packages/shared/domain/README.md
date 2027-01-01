@@ -264,8 +264,10 @@ keeps its number and every set its members. The finished examples:
      capacity or security, or sets how the system runs, and the product never states it. That
      covers retries, timeouts, batch sizes, how often a job runs, request limits per minute, cache
      lifetimes, and how long the system's own rows are kept (job and sync runs, sent emails, used
-     tokens). A number that decides when an admin or a member is told something, or when something
-     happens to their contest, is not tuning (`CUP_CROWNING_GRACE_MS`): go on down this list.
+     tokens). Its home is `SystemConfig`, not the domain: move it as #4468 does (`architecture-rules.md`
+     §5 *System tuning and credentials*). A number that decides when an admin or a member is told
+     something, or when something happens to their contest, is not tuning
+     (`CUP_CROWNING_GRACE_MS`): go on down this list.
    - How long something of a league's or a member's is kept (`ABANDONED_DRAFT_KEPT_DAYS`): a product
      number of the thing that is kept. Go to step 2.
    - A technical list or set, about how the code runs and not about the product: a job payload's

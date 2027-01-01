@@ -197,17 +197,17 @@ async function startDaemon(runId) {
       LEADERBOARD_CACHE_MAX_STALE_MS: process.env.LEADERBOARD_CACHE_MAX_STALE_MS || '0',
       // #4095 — a contest's status check is not kept: the tests read it right after the write that changes it.
       CONTEST_STATUS_CACHE_TTL_MS: process.env.CONTEST_STATUS_CACHE_TTL_MS || '0',
-      // #847 — every suite calls from 127.0.0.1, so the per-address password reset limits
-      // (5 and 10 a minute) would refuse the shared daemon's later suites. Their refusal is
-      // covered in tests/unit/core-api/password-reset.test.ts.
-      PASSWORD_RESET_REQUESTS_PER_MIN: '10000',
-      PASSWORD_RESET_CONFIRMS_PER_MIN: '10000',
-      // #2404 — the same for sign-in and sign-up: every suite signs in and signs up from 127.0.0.1.
-      // Their refusal is covered in tests/unit/core-api/sign-in-rate-limit.test.ts and the auth
-      // route integration test.
-      SIGN_IN_PER_ADDRESS_PER_MIN: '10000',
-      SIGN_IN_PER_IDENTIFIER_PER_MIN: '10000',
-      SIGN_UP_PER_ADDRESS_PER_MIN: '10000',
+      // #847, #2404 — every suite signs in, signs up and asks for password resets from 127.0.0.1, so
+      // the limits on those would refuse the shared daemon's later suites. Their profiles are raised,
+      // and with them every looser one, since no limit may exceed the one before it (#4468). The
+      // refusals are covered in the limit services' unit tests and the request limit integration tests.
+      SYSTEM_CONFIG_REQUEST_LIMITS_MACHINE_PER_MINUTE: '10000',
+      SYSTEM_CONFIG_REQUEST_LIMITS_OPEN_PER_MINUTE: '10000',
+      SYSTEM_CONFIG_REQUEST_LIMITS_MEMBER_PER_MINUTE: '10000',
+      SYSTEM_CONFIG_REQUEST_LIMITS_GUARDED_PER_MINUTE: '10000',
+      SYSTEM_CONFIG_REQUEST_LIMITS_PER_ADDRESS_PER_MINUTE: '10000',
+      SYSTEM_CONFIG_REQUEST_LIMITS_SENSITIVE_PER_MINUTE: '10000',
+      SYSTEM_CONFIG_REQUEST_LIMITS_MAIL_TRIGGER_PER_MINUTE: '10000',
       POOLMASTER_DISABLE_AUTO_START: 'true',
       TS_NODE_PROJECT: tsConfigPath,
     },

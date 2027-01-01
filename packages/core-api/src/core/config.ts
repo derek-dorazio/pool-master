@@ -11,7 +11,9 @@
 
 import { BlockList, isIP } from 'node:net';
 import { inspect } from 'node:util';
+import { EMAIL_CHANGE_UNDO_LINK_DAYS } from '@poolmaster/shared/dto/auth.dto';
 import { EmailInputSchema, NewPasswordInputSchema, UsernameInputSchema } from '@poolmaster/shared/dto/common.dto';
+import { RequestLimitProfile } from '../plugins/route-access';
 
 // ---------------------------------------------------------------------------
 // System tuning
@@ -60,6 +62,11 @@ function wholeNumbers(defaultValue: readonly number[], range: Range): TuningValu
     },
     expects: `whole numbers from ${String(range.min)} to ${String(range.max)}, separated by commas`,
   };
+}
+
+/** A request limit profile's requests a minute, per caller and per core-api task. */
+function perMinute(defaultValue: number): { readonly perMinute: TuningValue<number> } {
+  return { perMinute: wholeNumber(defaultValue, { min: 1, max: 10_000 }) };
 }
 
 /**
@@ -112,6 +119,46 @@ const SYSTEM_TUNING = {
     },
     /** A claim on queued work: past it the work is due again on any task. Longer than a job's transaction and its wait. */
     leaseMs: wholeNumber(5 * 60_000, { min: 1_000, max: 60 * 60_000 }),
+  },
+  /**
+   * The requests one caller may make in a minute, by profile (`plugins/route-access.ts`), loosest
+   * first. Counted in each core-api task and emptied by a deploy, so the real ceiling is the number
+   * times the running tasks.
+   */
+  requestLimits: {
+    [RequestLimitProfile.MACHINE]: perMinute(1_200),
+    [RequestLimitProfile.OPEN]: perMinute(600),
+    [RequestLimitProfile.MEMBER]: perMinute(300),
+    [RequestLimitProfile.GUARDED]: perMinute(60),
+    [RequestLimitProfile.PER_ADDRESS]: perMinute(30),
+    [RequestLimitProfile.SENSITIVE]: perMinute(10),
+    [RequestLimitProfile.MAIL_TRIGGER]: perMinute(5),
+  },
+  /** The largest request body a route that names one accepts; a larger one answers 413. */
+  bodyBytes: {
+    /** A small machine-sent body: a provider's delivery, a browser's log batch. */
+    small: wholeNumber(64 * 1024, { min: 1_024, max: 1024 * 1024 }),
+    /** A loaded document: a Season's schedule with its games is the largest. */
+    document: wholeNumber(5 * 1024 * 1024, { min: 64 * 1024, max: 50 * 1024 * 1024 }),
+  },
+  /** What only the request limiter that counts by name can have. */
+  requestLimiter: {
+    /** Callers held before those with no recent request are dropped, so they do not pile up. */
+    idleSweepKeys: wholeNumber(1_000, { min: 10, max: 1_000_000 }),
+  },
+  /** What only a signed-in session can have. */
+  session: {
+    /** How long an access token, and its cookie, is good for. */
+    accessTokenSeconds: wholeNumber(15 * 60, { min: 60, max: 24 * 60 * 60 }),
+    /** How long a refresh token, and the cookies that live as long, is good for. */
+    refreshTokenDays: wholeNumber(7, { min: 1, max: 90 }),
+    /**
+     * How long after a rotation its old token may come back without ending the session (#1229).
+     * Two tabs share the refresh cookie, and a tab can send the old token before the other's
+     * refresh has set the new one; that is a race, not a stolen token, and it is refused without
+     * ending anything.
+     */
+    rotatedTokenGraceMs: wholeNumber(10_000, { min: 0, max: 60_000 }),
   },
   /** What only the background job runner can have, so no shared profile fits. */
   jobs: {
@@ -253,6 +300,15 @@ export function readSystemConfig(env: NodeJS.ProcessEnv): SystemConfig {
   const { leaseMs, jobTransaction } = tuning.timeout;
   if (leaseMs <= jobTransaction.timeoutMs + jobTransaction.maxWaitMs) {
     problems.push('timeout.leaseMs must be longer than timeout.jobTransaction.timeoutMs and its maxWaitMs together');
+  }
+  // "Tighter" is the declared order of the profiles, so an override may not turn it round.
+  const limits = Object.values(RequestLimitProfile).map((profile) => tuning.requestLimits[profile].perMinute);
+  if (limits.some((limit, index) => limit > (limits[index - 1] ?? limit))) {
+    problems.push(`requestLimits must not rise from one profile to the next, in the order ${Object.values(RequestLimitProfile).join(', ')}`);
+  }
+  // An account's undo rows are deleted by the age of their issue, so they outlast their link.
+  if (tuning.kept.operatorRowsDays < EMAIL_CHANGE_UNDO_LINK_DAYS) {
+    problems.push(`kept.operatorRowsDays must be at least ${String(EMAIL_CHANGE_UNDO_LINK_DAYS)}, the days an email change's undo link works`);
   }
   const credentials = readCredentials(env, problems);
   if (problems.length > 0) throw new SystemConfigError(problems);
