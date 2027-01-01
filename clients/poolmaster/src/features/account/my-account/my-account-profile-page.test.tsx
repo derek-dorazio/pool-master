@@ -32,12 +32,13 @@ describe('My account › Profile', () => {
     expect(save()).toBeEnabled();
   });
 
-  it('leaves the username out of the save when it did not change, and fills the session and the form from the answer', async () => {
+  it('leaves the username out of the save when it did not change, and fills the session and the form from the answer without reading the member again', async () => {
     const updated = buildCurrentUser({ email: 'updated@example.com', firstName: 'Updated' });
     primeMyAccountThenRefetches(updated);
     mockApi.updateUserProfile.mockResolvedValue({ data: { user: updated } });
     const { queryClient } = await openProfile();
 
+    const readsBefore = mockApi.getUser.mock.calls.length;
     type('firstName', 'Updated');
     type('email', 'Updated@Example.com');
     fireEvent.click(save());
@@ -51,6 +52,7 @@ describe('My account › Profile', () => {
     expect(queryClient.getQueryData<AuthSessionEntry>(getUserQueryKey(AUTH_ME_READ))?.user).toMatchObject({ email: 'updated@example.com', firstName: 'Updated' });
     await waitFor(() => expect(box('email')).toHaveValue('updated@example.com'));
     expect(save()).toBeDisabled();
+    expect(mockApi.getUser).toHaveBeenCalledTimes(readsBefore);
   });
 
   it('sends a changed username with the name and email in the one request', async () => {
@@ -94,6 +96,33 @@ describe('My account › Profile', () => {
 
     expect(await screen.findByText("Username can't contain spaces.")).toBeVisible();
     expect(mockApi.updateUserProfile).not.toHaveBeenCalled();
+  });
+
+  it('refuses an emptied username under its box, and sends nothing', async () => {
+    primeMyAccount();
+    await openProfile();
+
+    type('username', '');
+    fireEvent.click(save());
+
+    expect(await screen.findByText('Username must be at least 3 characters.')).toBeVisible();
+    expect(mockApi.updateUserProfile).not.toHaveBeenCalled();
+  });
+
+  it('takes the "We can\'t email you" notice away once a new address is saved that email does reach', async () => {
+    const updated = buildCurrentUser({ email: 'works@example.com' });
+    primeMyAccountThenRefetches(updated);
+    mockApi.updateUserProfile.mockResolvedValue({ data: { user: updated } });
+    mockApi.getUserEmailPreferences.mockImplementation(() => Promise.resolve({
+      data: buildEmailPreferences({ emailSuppression: mockApi.updateUserProfile.mock.calls.length > 0 ? null : 'BOUNCE' }),
+    }));
+    await openProfile();
+    expect(await screen.findByTestId('email-suppression-notice')).toBeVisible();
+
+    type('email', 'works@example.com');
+    fireEvent.click(save());
+
+    await waitFor(() => expect(screen.queryByTestId('email-suppression-notice')).not.toBeInTheDocument());
   });
 });
 

@@ -1,7 +1,7 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import { zUserProfileUpdateRequest } from '@poolmaster/contract/sdk/schemas';
 import { useAuth } from '@/features/auth/auth-context';
-import { AUTH_ME_READ, authMeReads } from '@/features/auth/auth-session-cache';
+import { AUTH_ME_READ } from '@/features/auth/auth-session-cache';
 import { FormPage, Page, useDisplayPreferences } from '@/features/shared/ui';
 import { getUserOptions, updateUserProfileMutation, type UserDto } from '@/lib/api';
 import { apiWrite } from '@/lib/api-writes';
@@ -14,7 +14,7 @@ const saveProfileWrite = apiWrite(updateUserProfileMutation, {
   // The answer is the signed-in member as the API saved them, so the app bar's name follows at once.
   caches: (answer, _request, fill) => [fill(getUserOptions(AUTH_ME_READ), answer)],
   // A new email address is not suppressed, so the "we can't email you" notice may go.
-  invalidates: () => [...authMeReads(), ...ownEmailPreferenceReads()],
+  invalidates: () => ownEmailPreferenceReads(),
   saved: () => ({ title: displayString('page.account.profileProfileSaved'), tone: 'success' }),
   refused: { fallback: displayString('page.account.profileWeCouldNot') },
   log: { feature: 'my-account-profile', action: 'profile.save' },
