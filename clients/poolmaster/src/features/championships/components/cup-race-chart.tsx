@@ -1,6 +1,12 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import { formatCupPoints, Text, useDisplayPreferences } from '@/features/shared/ui';
-import type { RaceSeries } from './cup-view';
+import type { CupStandingRowDto } from '@/lib/api';
+
+/** One squad's line. */
+export type RaceSeries = Pick<CupStandingRowDto, 'squadId' | 'squadName'> & {
+  /** The running total before any contest (0), then after each counted contest. */
+  points: readonly number[];
+};
 
 const WIDTH = 340;
 const HEIGHT = 140;
@@ -10,7 +16,7 @@ const PAD = 10;
 const SERIES_STROKES = ['stroke-chart-1', 'stroke-chart-2', 'stroke-chart-3', 'stroke-chart-4', 'stroke-chart-5'] as const;
 const SERIES_SWATCHES = ['bg-chart-1', 'bg-chart-2', 'bg-chart-3', 'bg-chart-4', 'bg-chart-5'] as const;
 
-function linePoints(points: number[], steps: number, max: number) {
+function linePoints(points: readonly number[], steps: number, max: number) {
   return points
     .map((value, index) => {
       const x = PAD + (index / steps) * (WIDTH - PAD * 2);
@@ -22,10 +28,10 @@ function linePoints(points: number[], steps: number, max: number) {
 }
 
 /**
- * The race so far: the top squads' running totals after each counted contest, from 0. The focus
- * squad's line is drawn heavier. Before any contest has counted there is nothing to draw.
+ * The race so far: the running totals of the squads it is given, after each counted contest, from
+ * 0, in the order given. It chooses no squad and ranks none. The focus squad's line is drawn heavier. Before any contest has counted there is nothing to draw.
  */
-export function CupRaceChart({ focusSquadId, series }: { focusSquadId: string | null; series: RaceSeries[] }) {
+export function CupRaceChart({ focusSquadId, series }: { focusSquadId: string | null; series: readonly RaceSeries[] }) {
   const { locale } = useDisplayPreferences();
   const steps = Math.max(0, ...series.map((line) => line.points.length - 1));
   if (steps === 0) {

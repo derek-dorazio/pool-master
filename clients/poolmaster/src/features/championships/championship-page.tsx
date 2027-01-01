@@ -4,7 +4,7 @@ import { Trophy } from 'lucide-react';
 import { PlanFeature } from '@poolmaster/contract';
 import { enumLabel, displayString } from '@poolmaster/contract/display-strings';
 import { hasPlanFeature } from '@/features/plans/plan-features';
-import { PlanLockedNotice } from '@/features/plans/plan-locked-notice';
+import { PlanLockedNotice } from '@/features/plans/components';
 import { formatAndList, Button, ErrorState, Eyebrow, Icon, LoadingState, MetricGrid, MetricTile, SectionCard, SectionNote, useDisplayPreferences } from '@/features/shared/ui';
 import { describeYearClose } from './championship-year';
 import { ChampionshipContestList } from './championship-contest-list';
@@ -46,7 +46,7 @@ export function ChampionshipPage() {
   }, [setSearchParams]);
 
   if (!isInPlan) {
-    return <PlanLockedNotice feature={PlanFeature.CHAMPIONSHIP} managesLeague={viewer.managesLeague} leagueCode={leagueCode} />;
+    return <PlanLockedNotice league={league} feature={PlanFeature.CHAMPIONSHIP} managesLeague={viewer.managesLeague} leagueCode={leagueCode} />;
   }
   if (championshipQuery.isLoading) {
     return <LoadingState body={displayString('page.championships.championshipLoadingTheChampionship')} />;

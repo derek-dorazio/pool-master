@@ -3,7 +3,7 @@ import { Award } from 'lucide-react';
 import type { SquadPerpetualPlateDto } from '@/lib/api';
 import { useDisplayPreferences, ErrorState, SectionCard, SectionRow, SectionRows } from '@/features/shared/ui';
 import { describePlateWinners, describeWonPlate, perpetualTrophyKey } from './perpetual-trophy-view';
-import { usePerpetualTrophiesQuery } from './use-championship-query';
+import { usePerpetualTrophiesQuery } from '../use-championship-query';
 
 /**
  * Perpetual trophies on the Trophy case (#874, #2024): one per contest setup the league runs Season
