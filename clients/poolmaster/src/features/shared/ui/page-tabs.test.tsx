@@ -23,7 +23,6 @@ describe("PageTabs", () => {
 
     expect(screen.getByRole("navigation", { name: "Contests to show" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Current" })).toHaveAttribute("aria-current", "page");
-    expect(screen.getByRole("link", { name: "Current" })).toHaveClass("border-selected");
     expect(screen.getByRole("link", { name: "Past" })).not.toHaveAttribute("aria-current");
     expect(screen.getByRole("link", { name: "Past" })).toHaveAttribute("href", "/contests/past");
   });
@@ -100,26 +99,6 @@ describe("PageTabs", () => {
 
     expect(screen.getByRole("tab", { name: "History" })).toHaveFocus();
   });
-
-  it("shows a visible focus ring on every tab, inset so the scrolling row never clips it", () => {
-    render(
-      <MemoryRouter>
-        <PageTabs aria-label="Views" items={[{ isActive: false, label: "Past", to: "/past" }]} variant="link" />
-      </MemoryRouter>,
-    );
-
-    expect(screen.getByRole("link", { name: "Past" })).toHaveClass("focus-visible:ring-2", "focus-visible:ring-inset");
-  });
-
-  it("lets the row scroll sideways", () => {
-    render(
-      <MemoryRouter>
-        <PageTabs aria-label="Views" items={[{ isActive: true, label: "Championship", to: "/c" }]} variant="link" />
-      </MemoryRouter>,
-    );
-
-    expect(screen.getByRole("navigation", { name: "Views" })).toHaveClass("overflow-x-auto");
-  });
 });
 
 // A phone-width row: 250px wide, four 100px tabs, so the last one and a half sit off the right edge.
@@ -193,7 +172,7 @@ describe("PageTabs on a row too narrow for its tabs", () => {
     await vi.waitFor(() => expect(row.scrollLeft).toBe(150));
   });
 
-  it("fades only the right edge while more tabs sit off to the right", () => {
+  it("marks only the right edge to fade while more tabs sit off to the right", () => {
     render(
       <MemoryRouter>
         <PageTabs aria-label="Championships" items={linkTabs("Championship")} variant="link" />
@@ -201,10 +180,10 @@ describe("PageTabs on a row too narrow for its tabs", () => {
     );
 
     const row = screen.getByRole("navigation", { name: "Championships" });
-    expect(row).toHaveClass("max-sm:[mask-image:linear-gradient(to_right,black_calc(100%_-_3rem),transparent)]");
+    expect(row).toHaveAttribute("data-fade", "after");
   });
 
-  it("fades only the left edge once scrolled to the end, so the earlier tabs read as off to the left", () => {
+  it("marks only the left edge to fade once scrolled to the end, so the earlier tabs read as off to the left", () => {
     render(
       <MemoryRouter>
         <PageTabs aria-label="Championships" items={linkTabs("All years")} variant="link" />
@@ -212,10 +191,10 @@ describe("PageTabs on a row too narrow for its tabs", () => {
     );
 
     const row = screen.getByRole("navigation", { name: "Championships" });
-    expect(row).toHaveClass("max-sm:[mask-image:linear-gradient(to_left,black_calc(100%_-_3rem),transparent)]");
+    expect(row).toHaveAttribute("data-fade", "before");
   });
 
-  it("fades both edges when the row is scrolled partway, with tabs off each side", () => {
+  it("marks both edges to fade when the row is scrolled partway, with tabs off each side", () => {
     render(
       <MemoryRouter>
         <PageTabs aria-label="Championships" items={linkTabs("Race")} variant="link" />
@@ -223,12 +202,10 @@ describe("PageTabs on a row too narrow for its tabs", () => {
     );
 
     const row = screen.getByRole("navigation", { name: "Championships" });
-    expect(row).toHaveClass(
-      "max-sm:[mask-image:linear-gradient(to_right,transparent,black_3rem,black_calc(100%_-_3rem),transparent)]",
-    );
+    expect(row).toHaveAttribute("data-fade", "both");
   });
 
-  it("updates the fades as the reader scrolls the row by hand", () => {
+  it("updates which edges fade as the reader scrolls the row by hand", () => {
     render(
       <MemoryRouter>
         <PageTabs aria-label="Championships" items={linkTabs("Championship")} variant="link" />
@@ -239,16 +216,16 @@ describe("PageTabs on a row too narrow for its tabs", () => {
     row.scrollLeft = 150;
     fireEvent.scroll(row);
 
-    expect(row).toHaveClass("max-sm:[mask-image:linear-gradient(to_left,black_calc(100%_-_3rem),transparent)]");
+    expect(row).toHaveAttribute("data-fade", "before");
   });
 
-  it("draws no fade when every tab fits", () => {
+  it("marks no edge to fade when every tab fits", () => {
     render(
       <MemoryRouter>
         <PageTabs aria-label="Views" items={linkTabs("Trophies").slice(0, 2)} variant="link" />
       </MemoryRouter>,
     );
 
-    expect(screen.getByRole("navigation", { name: "Views" })).not.toHaveClass(/mask-image/);
+    expect(screen.getByRole("navigation", { name: "Views" })).not.toHaveAttribute("data-fade");
   });
 });

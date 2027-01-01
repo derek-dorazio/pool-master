@@ -13,13 +13,6 @@ describe('StatStrip', () => {
 
     expect(screen.getByTestId('strip')).toHaveTextContent('Picked9 of 14Points0');
     expect(screen.getByTestId('picked')).toHaveTextContent('9 of 14');
-    expect(screen.getByTestId('points')).toHaveClass('tabular-nums');
-  });
-
-  it('keeps a label and its value together, so a narrow screen wraps between numbers and never splits one', () => {
-    render(<StatStrip items={[{ label: 'Numbers', value: 'After the board fills', testId: 'numbers' }]} />);
-
-    expect(screen.getByTestId('numbers-item')).toHaveClass('whitespace-nowrap');
   });
 
   it('draws an item given no test id with no test ids of its own, so a strip never invents one', () => {

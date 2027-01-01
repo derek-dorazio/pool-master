@@ -59,10 +59,10 @@ function TabLabel({ count, countHint, label }: Pick<PageTabBase, "count" | "coun
  *   `useScrollRow`, keeping the selected tab in view.
  */
 export function PageTabs(props: PageTabsProps): ReactNode {
-  const { fadeClassName, ref } = useScrollRow<HTMLDivElement>();
+  const { fade, fadeClassName, ref } = useScrollRow<HTMLDivElement>();
   if (props.variant === "link") {
     return (
-      <nav aria-label={props["aria-label"]} className={cn(ROW_CLASS_NAME, fadeClassName)} ref={ref}>
+      <nav aria-label={props["aria-label"]} className={cn(ROW_CLASS_NAME, fadeClassName)} data-fade={fade} ref={ref}>
         {props.items.map((item) => (
           <Link
             aria-current={item.isActive ? "page" : undefined}
@@ -80,7 +80,7 @@ export function PageTabs(props: PageTabsProps): ReactNode {
   }
 
   return (
-    <TabsPrimitive.List aria-label={props["aria-label"]} className={cn(ROW_CLASS_NAME, fadeClassName)} ref={ref}>
+    <TabsPrimitive.List aria-label={props["aria-label"]} className={cn(ROW_CLASS_NAME, fadeClassName)} data-fade={fade} ref={ref}>
       {props.items.map((item) => (
         <TabsPrimitive.Trigger
           className={cn(TAB_CLASS_NAME, "data-[state=active]:border-selected data-[state=active]:text-foreground")}

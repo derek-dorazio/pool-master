@@ -156,23 +156,25 @@ describe('theme file', () => {
     const NAVY_SELECTOR = '[data-surface="inverse"] {';
     const navyTokens = tokensIn(themeCss.slice(themeCss.indexOf(NAVY_SELECTOR) + NAVY_SELECTOR.length).split('}')[0] ?? '');
 
-    /** White at a strength over a colour, as the browser blends it. */
-    function over(base: string, strength: number): string {
+    /** A colour at a strength over another, as the browser blends it. */
+    function over(base: string, colour: string, strength: number): string {
+      const channel = (hex: string, at: number) => Number.parseInt(hex.slice(at, at + 2), 16);
       return `#${[1, 3, 5]
-        .map((at) => Math.round(Number.parseInt(base.slice(at, at + 2), 16) * (1 - strength) + 255 * strength).toString(16).padStart(2, '0'))
+        .map((at) => Math.round(channel(base, at) * (1 - strength) + channel(colour, at) * strength).toString(16).padStart(2, '0'))
         .join('')}`;
     }
+    const navy = lightTokens.get('--color-navy-600') ?? '';
     // The notice's faint panel, white at 10% over the navy: the lightest ground words stand on there.
-    const panel = over(lightTokens.get('--color-navy-600') ?? '', 0.1);
+    const panel = over(navy, '#ffffff', 0.1);
 
-    /** A token's colour on the panel in one mode, followed through every `var(--…)` to its #rrggbb. */
-    function colourOf(value: string, mode: 'light' | 'dark'): string {
+    /** A value's colour over a ground in one mode, followed through every `var(--…)` and part-strength mix to its #rrggbb. */
+    function colourOf(value: string, mode: 'light' | 'dark', ground = panel): string {
       const reference = /^var\((--[\w-]+)\)$/.exec(value)?.[1];
-      if (!reference) return value;
-      const resolved = colourOf((mode === 'dark' ? darkTokens.get(reference) : undefined) ?? lightTokens.get(reference) ?? '', mode);
-      // White at part strength, as muted words are, drawn over the panel.
-      const strength = Number(/ (\d+)%, transparent\)$/.exec(resolved)?.[1] ?? 100) / 100;
-      return strength === 1 ? resolved : over(panel, strength);
+      if (reference) {
+        return colourOf((mode === 'dark' ? darkTokens.get(reference) : undefined) ?? lightTokens.get(reference) ?? '', mode, ground);
+      }
+      const mix = /^color-mix\(in srgb, (.+) (\d+)%, transparent\)$/.exec(value);
+      return mix ? over(ground, colourOf(mix[1], mode, ground), Number(mix[2]) / 100) : value;
     }
 
     it.each(['light', 'dark'] as const)('a notice and its button read in %s mode: words clear 4.5:1 and each tone\'s mark 3:1', (mode) => {
@@ -190,12 +192,42 @@ describe('theme file', () => {
       expect(words.filter((name) => !(contrast(colourOf(navyTokens.get(name) ?? '', mode), panel) >= 4.5))).toEqual([]);
     });
 
+    it.each([
+      ['light', '--color-navy-600'],
+      ['dark', '--color-navy-600'],
+      ['light', '--color-navy-800'],
+      ['dark', '--color-navy-800'],
+    ] as const)('every badge\'s words clear 4.5:1 in %s mode on %s, the muted ones included', (mode, panelNavy) => {
+      const ground = lightTokens.get(panelNavy) ?? '';
+      /** Each badge's ground, and the words on it. */
+      const badges: Record<string, [surface: string, words: string]> = {
+        ...Object.fromEntries(['active', 'completed', 'danger', 'info', 'neutral', 'warning'].map((tone) => [tone, [`var(--badge-${tone}-surface)`, `--badge-${tone}-text`]])),
+        locked: ['var(--badge-neutral-surface)', '--badge-completed-text'],
+        placeholder: [ground, '--badge-neutral-text'],
+        brandTint: ['color-mix(in srgb, var(--primary) 10%, transparent)', '--badge-active-text'],
+      };
+      const onNavy = (value: string) => navyTokens.get(/^var\((--[\w-]+)\)$/.exec(value)?.[1] ?? '') ?? value;
+      const tooFaint = Object.entries(badges).filter(([, [surface, words]]) => {
+        const fill = colourOf(onNavy(surface), mode, ground);
+        return !(contrast(colourOf(navyTokens.get(words) ?? '', mode, fill), fill) >= 4.5);
+      });
+
+      expect(tooFaint.map(([name]) => name)).toEqual([]);
+    });
+
     it('changes only what a light card inside the panel sets back, so nothing navy is left on it', () => {
       const LIGHT_SELECTOR = '[data-surface="default"] {';
       const setBack = tokensIn(themeCss.slice(themeCss.indexOf(LIGHT_SELECTOR) + LIGHT_SELECTOR.length).split('}')[0] ?? '');
 
       expect([...navyTokens.keys()].sort()).toEqual([...setBack.keys()].sort());
     });
+  });
+
+  it('draws a badge on a light surface in its status\'s own colours', () => {
+    const badgeTokens = [...lightTokens].filter(([name]) => /^--badge-(active|completed|danger|info|neutral|warning)-/.test(name));
+
+    expect(badgeTokens).toHaveLength(18);
+    expect(badgeTokens.filter(([name, value]) => value !== `var(${name.replace('--badge-', '--status-')})`)).toEqual([]);
   });
 
   it('sets leaderboard totals at 18px, a step above the 16px row text, without a colour of their own', () => {

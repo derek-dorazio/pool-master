@@ -8,7 +8,7 @@ import { bindApiMocks } from '@/test/msw-api';
 import { AuthProvider } from '@/features/auth/auth-provider';
 import { Toaster } from '@/features/shared/ui';
 import { getLeagueByCodeQueryKey, listCustomerLeaguesQueryKey, listLeaguesQueryKey, type LeaguePlanUsageResponse, type PlanChangeDto } from '@/lib/api';
-import { setupGuideReads } from './use-league-setup-guide';
+import { setupGuideReads } from './components';
 import { championshipReads } from '@/features/championships/use-championship-query';
 import { cupReads } from '@/features/championships/use-cups-query';
 import { CommissionerRouteGuard, MemberRouteGuard } from '@/routes/route-guards';

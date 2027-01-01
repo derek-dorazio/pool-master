@@ -40,14 +40,14 @@ describe("QueryState", () => {
     expect(screen.getByRole("alert")).toHaveTextContent("That did not load.");
   });
 
-  it("shows the italic empty line when the data holds nothing to show", () => {
+  it("shows the empty line when the data holds nothing to show", () => {
     render(
       <QueryState empty="No submitted entries yet." isEmpty={(rows) => rows.length === 0} query={{ data: [] as string[], isError: false, error: null, refetch }} testId="standings">
         {renderRows}
       </QueryState>,
     );
 
-    expect(screen.getByTestId("standings-empty")).toHaveClass("italic");
+    expect(screen.getByTestId("standings-empty")).toHaveTextContent("No submitted entries yet.");
     expect(screen.queryByRole("list")).not.toBeInTheDocument();
   });
 
@@ -60,7 +60,7 @@ describe("QueryState", () => {
   it("draws its states in a card of their own when asked, for a page-level query", () => {
     render(<QueryState query={{ data: undefined, isError: false, error: null, refetch }} size="tile">{renderRows}</QueryState>);
 
-    expect(screen.getByRole("status")).toHaveClass("rounded-lg", "border");
+    expect(screen.getByRole("status")).toHaveAttribute("data-surface", "default");
   });
 
   it("takes the empty words and the empty test only together, so an empty state never draws blank", () => {

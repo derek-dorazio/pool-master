@@ -2,7 +2,7 @@ import { displayString } from '@poolmaster/contract/display-strings';
 import { EntryReminderBlock, PlanFeature } from '@poolmaster/contract';
 import { useState } from 'react';
 import { sendContestEntryReminder, type ContestDetailDto } from '@/lib/api';
-import { PlanNote } from '@/features/plans/plan-note';
+import { PlanNote } from '@/features/plans/components';
 import { extractErrorMessage } from '@/lib/errors';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { Button, ConfirmDialog, formatDateWords, refusalOf, showToast, useDisplayPreferences } from '@/features/shared/ui';

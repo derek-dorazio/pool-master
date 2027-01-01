@@ -18,8 +18,8 @@ import {
   useDisplayPreferences,
   WebAddressBox,
 } from '@/features/shared/ui';
-import { LeaguePaymentsSection } from '@/features/billing/payment-history-sections';
-import { IncludedWithPlan, PlanNote } from '@/features/plans/plan-note';
+import { LeaguePaymentsSection } from '@/features/billing/components';
+import { IncludedWithPlan, PlanNote } from '@/features/plans/components';
 import { ExtendLeagueGift } from '@/features/plans/extend-league-gift';
 import { useAuth } from '@/features/auth/auth-context';
 import {

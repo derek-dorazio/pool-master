@@ -95,8 +95,8 @@ describe("PublicInviteJoinPage", () => {
 
     await screen.findByTestId("create");
     expect(screen.getAllByRole("link").map((link) => link.textContent)).toEqual(["Sign in", "Create account"]);
-    expect(screen.getByTestId("create")).toHaveClass("bg-primary");
-    expect(screen.getByTestId("sign-in")).not.toHaveClass("bg-primary");
+    expect(screen.getByTestId("create")).toHaveAttribute("data-variant", "primary");
+    expect(screen.getByTestId("sign-in")).not.toHaveAttribute("data-variant", "primary");
 
     scroll(false);
     const bar = within(screen.getByTestId("join-sticky"));

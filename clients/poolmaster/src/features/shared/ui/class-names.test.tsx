@@ -6,3 +6,10 @@ describe('theme letter spacing in class merges', () => {
     expect(cn('tracking-eyebrow', 'tracking-normal')).toBe('tracking-normal');
   });
 });
+
+describe('theme headline size in class merges', () => {
+  it('keeps the headline size beside a text colour, and lets a later size replace it', () => {
+    expect(cn('text-headline', 'text-foreground')).toBe('text-headline text-foreground');
+    expect(cn('text-headline', 'text-sm')).toBe('text-sm');
+  });
+});
