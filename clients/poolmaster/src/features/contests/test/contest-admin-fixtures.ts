@@ -213,7 +213,14 @@ export function buildContest(overrides: Partial<ContestDetailDto> = {}): Contest
   // The API's answer (#2881) for the contest as built, unless given: Open and undrawn. A test of
   // a contest whose start has passed says so with `entriesOpen: false`, as the API would.
   const entriesOpen = overrides.entriesOpen ?? ((overrides.status ?? 'DRAFT') === 'OPEN' && !overrides.drawnAt);
+  const status = overrides.status ?? 'DRAFT';
+  const championshipYear = overrides.championshipYear ?? 2026;
   return withCoverage({
+    // As the API answers them for the contest's status (#4386).
+    canOpen: status === 'DRAFT',
+    canDelete: status === 'DRAFT',
+    resultsShown: status === 'ACTIVE' || status === 'COMPLETED',
+    historyYear: status === 'COMPLETED' ? championshipYear : null,
     membersPick: true,
     board: FIXTURE_BOARD[overrides.contestType ?? ContestType.TIERED],
     // A tiered contest's, as its contest type below.

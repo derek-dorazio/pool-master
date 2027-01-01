@@ -13,14 +13,7 @@ import { BackgroundJobStatus, EmailSuppressionReason } from '@poolmaster/shared/
 import { buildTestFastify } from '../../support/test-fastify';
 import { zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
 import { createTestUser, getPrisma, setupIntegrationTests, teardownIntegrationTests, integrationOwners } from '../helpers';
-import {
-  JOB_UNIT_OF_WORK,
-  logUnitOfWorkFailuresTo,
-  ROUTE_UNIT_OF_WORK,
-  unitOfWork,
-  unitOfWorkClient,
-  type UnitOfWorkLimits,
-} from '../../../packages/core-api/src/core/unit-of-work';
+import { logUnitOfWorkFailuresTo, unitOfWork, unitOfWorkClient, type UnitOfWorkLimits } from '../../../packages/core-api/src/core/unit-of-work';
 import { globalErrorHandler } from '../../../packages/core-api/src/core/error-handler';
 import { unitOfWorkRoutes } from '../../../packages/core-api/src/plugins/unit-of-work';
 import { releaseSportEventJob } from '../../../packages/core-api/src/modules/events/release-sport-event-job';
@@ -30,6 +23,8 @@ import { asTestLaidJob, jobHandlers, testCurrentJobStart, testJobStarts } from '
 import { fakeLogger } from '../../support/fake-logger';
 import { lockedSweeps } from '../../../packages/core-api/src/core/locked-sweep';
 import { rowLocksOver } from '../../support/lock-code';
+import { JOB_UNIT_OF_WORK, ROUTE_UNIT_OF_WORK, TEST_JOB_RUNNER_TUNING, TEST_TUNING } from '../../support/system-config';
+import { uniqueJobLockKey } from '../../support/job-locks';
 
 /** These apps register no auth guard, so no request has a signed-in actor whose row the unit would hold. */
 const noSignedInActor = { holdActor: (): Promise<boolean> => Promise.reject(new Error('A request in this test had a signed-in actor')) };
@@ -44,7 +39,7 @@ const SHORT_ROUTE: UnitOfWorkLimits = { ...ROUTE_UNIT_OF_WORK, lockTimeoutMs: SH
 let refusing: AppDatabase;
 
 beforeAll(() => {
-  refusing = unitOfWorkClient(getPrisma());
+  refusing = unitOfWorkClient(getPrisma(), ROUTE_UNIT_OF_WORK);
 });
 
 afterEach(async () => {
@@ -163,7 +158,7 @@ describe('unit of work lock and connection limits (#3071)', () => {
   it('answers a route that cannot get a pooled connection within its wait with 503 BUSY_TRY_AGAIN', async () => {
     // A pool of one, taken by another unit for the whole request.
     const single = new PrismaClient({ datasourceUrl: `${process.env.DATABASE_URL}${process.env.DATABASE_URL?.includes('?') ? '&' : '?'}connection_limit=1` });
-    const client = unitOfWorkClient(single);
+    const client = unitOfWorkClient(single, ROUTE_UNIT_OF_WORK);
     const app = buildTestFastify();
     app.setErrorHandler(globalErrorHandler);
     await app.register(unitOfWorkRoutes, { unitOfWork: new PrismaUnitOfWork(client, { ...ROUTE_UNIT_OF_WORK, maxWaitMs: 300 }), actors: noSignedInActor });
@@ -218,7 +213,7 @@ describe('unit of work lock and connection limits (#3071)', () => {
     const locks = rowLocksOver(refusing);
     const jobs = integrationOwners(refusing).jobQueue.backgroundJobs;
     const queue = new BackgroundJobQueue({ now: () => new Date(), jobs, currentStart: testCurrentJobStart });
-    const runner = new BackgroundJobRunner({ starts: testJobStarts, now: () => new Date(),
+    const runner = new BackgroundJobRunner({ tuning: TEST_JOB_RUNNER_TUNING, starts: testJobStarts, now: () => new Date(),
       unitOfWork: new PrismaUnitOfWork(refusing, { ...JOB_UNIT_OF_WORK, lockTimeoutMs: SHORT_LOCK_MS }),
       jobs,
       logger: fakeLogger(),
@@ -310,7 +305,7 @@ describe('a unit of work that holds its transaction past the slow threshold (#37
     const sportEventId = randomUUID();
     const jobs = integrationOwners(refusing).jobQueue.backgroundJobs;
     const queue = new BackgroundJobQueue({ now: () => new Date(), jobs, currentStart: testCurrentJobStart });
-    const runner = new BackgroundJobRunner({ starts: testJobStarts, now: () => new Date(),
+    const runner = new BackgroundJobRunner({ tuning: TEST_JOB_RUNNER_TUNING, starts: testJobStarts, now: () => new Date(),
       unitOfWork: new PrismaUnitOfWork(refusing, JOB_UNIT_OF_WORK),
       jobs,
       logger: fakeLogger(),
@@ -339,8 +334,8 @@ describe('a unit of work that holds its transaction past the slow threshold (#37
 
   it('warns of a sweep\'s slow run by the sweep\'s label', async () => {
     const email = addressOf('slow-sweep');
-    const sweep = lockedSweeps(testJobStarts)({
-      lockKey: 'slow-unit-test-sweep',
+    const sweep = lockedSweeps(testJobStarts, { recheckMs: TEST_TUNING.checkEvery.fastMs })({
+      lockKey: uniqueJobLockKey(),
       jobLock: { runExclusive: async (_key, work) => { await work(); return true; } },
       unitOfWork: new PrismaUnitOfWork(refusing, JOB_UNIT_OF_WORK),
       intervalMs: 60_000,

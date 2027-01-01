@@ -45,12 +45,12 @@ import { inParts } from '../../support/fetch-then-write';
 import { whileTableRefuses } from '../refused-writes';
 import { PermanentBackgroundJobError } from '../../../packages/core-api/src/modules/background-jobs/background-job-runner';
 import { PrismaUnitOfWork } from '../../../packages/core-api/src/adapters/prisma-unit-of-work';
-import { JOB_UNIT_OF_WORK } from '../../../packages/core-api/src/core/unit-of-work';
 import { dateSyncedSlot, linkUndatedSyncedSlot } from '../../support/test-slots';
 import { setEventSlotsStatusByHand, setSlotStatusByHand } from '../../support/slot-status-by-hand';
 import { runnableSweep } from '../../support/runnable-sweep';
 import { timedPrecisionOf } from '../../support/timed-starts';
 import { providerRowsReading } from '../../support/provider-rows-reading';
+import { JOB_UNIT_OF_WORK, TEST_TUNING } from '../../support/system-config';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -783,7 +783,7 @@ describe('the Games whose box scores the tick reads (#2026)', () => {
 describe('one sync tick', () => {
   function tick(cadence?: NotifiedProviderCadence) {
     const jobs = integrationOwners().jobQueue.backgroundJobs;
-    return runnableSweep((sweeps) => new SyncTick({ sweeps,
+    return runnableSweep((sweeps) => new SyncTick({ recheckMs: TEST_TUNING.checkEvery.fastMs, sweeps,
       unitOfWork: new PrismaUnitOfWork(getAppPrisma(), JOB_UNIT_OF_WORK),
       sportLeagues: integrationAdapters(getAppPrisma()).sportLeagueSyncs,
       dueWork: integrationAdapters().syncDueWork,
@@ -1051,7 +1051,7 @@ describe('the Games that may be overdue (#2013)', () => {
       now: () => now,
     });
     const jobs = integrationOwners().jobQueue.backgroundJobs;
-    const syncTick = runnableSweep((sweeps) => new SyncTick({ sweeps,
+    const syncTick = runnableSweep((sweeps) => new SyncTick({ recheckMs: TEST_TUNING.checkEvery.fastMs, sweeps,
       unitOfWork: new PrismaUnitOfWork(getAppPrisma(), JOB_UNIT_OF_WORK),
       sportLeagues: integrationAdapters(getAppPrisma()).sportLeagueSyncs,
       dueWork: integrationAdapters().syncDueWork,

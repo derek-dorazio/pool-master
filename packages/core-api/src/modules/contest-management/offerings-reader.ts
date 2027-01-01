@@ -83,20 +83,17 @@ export async function checkedAgainstEvents(deps: OfferingStepDeps, offered: Cont
     knockoutEventIds.length === 0 ? new Map<string, string | null>() : deps.sportEvents.findKnockoutProblems(knockoutEventIds, shapes),
     gamesEventIds.length === 0 ? new Map<string, EventGames>() : deps.sportEvents.countEventGames(gamesEventIds),
   ]);
-  return withPricedSets(deps, await withValuedSeasonPools(deps, offeringsCheckedAgainstEvents(offered, templates, bracketProblems, knockoutProblems, eventGames), templates), templates);
+  return withPricedSets(deps, await withValuedSeasonPools(deps, offeringsCheckedAgainstEvents(offered, templates, bracketProblems, knockoutProblems, eventGames), templates));
 }
 
 /**
  * The offerings with each open budget one waiting (FIELD_NOT_PRICED) while the set its create asks
- * the salary cap of, by its template's listed slots, is not priced (`areSetsPriced`).
+ * the salary cap of, by the slots it covers, is not priced (`areSetsPriced`).
  */
-async function withPricedSets(deps: OfferingStepDeps, offerings: ContestOffering[], templates: readonly OfferedTemplate[]): Promise<ContestOffering[]> {
-  const slotsByTemplate = new Map(templates.map((template) => [template.id, template.slots]));
+async function withPricedSets(deps: OfferingStepDeps, offerings: ContestOffering[]): Promise<ContestOffering[]> {
   const asked = offerings.filter((offering) => offering.opening === ContestOpening.OPEN && picksByPrice(offering.contestType));
   if (asked.length === 0) return offerings;
-  const priced = await deps.sportEvents.areSetsPriced(asked.map(({ sportEventId, templateId }) => ({
-    sportEventId, coveredSlotDefinitionIds: (slotsByTemplate.get(templateId) ?? []).map((slot) => slot.id),
-  })));
+  const priced = await deps.sportEvents.areSetsPriced(asked.map(({ sportEventId, coveredSlotDefinitionIds }) => ({ sportEventId, coveredSlotDefinitionIds })));
   const unpriced = new Set(asked.filter((_offering, index) => priced.at(index) !== true));
   return offerings.map((offering) => (unpriced.has(offering) ? { ...offering, opening: ContestOpening.NOT_YET, openingReason: ContestOpeningReason.FIELD_NOT_PRICED } : offering));
 }
@@ -142,7 +139,7 @@ export class ContestOfferingsReader {
     const seasonSlotIds = new Set(read.seasonSlots.filter((row) => row.sportEventId === event.id).map((row) => row.slot.id));
     const [counted, sets] = await Promise.all([
       this.deps.participants.counted(event, read.offerings, { seasonSlotIds, shapes }),
-      this.deps.sets.contestSets(setUpSetAsks(event.id, read.offerings, read.seasonSlots)),
+      this.deps.sets.contestSets(setUpSetAsks(event.id, read.offerings)),
     ]);
     return { ...read, offerings: setUpOfferingsOf(event, counted, templates, sets) };
   }

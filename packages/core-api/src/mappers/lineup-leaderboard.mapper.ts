@@ -29,13 +29,14 @@ export function toLineupBoard(model: ContestLeaderboardModel): LineupBoard {
     sportEventId: model.sportEventId,
     countingRule: model.countingRule,
     currentRound: model.currentRound,
-    entries: markSharedPlaces(model.entries).map(({ entryId, entryName, squadId, squadName, position, tied, displayPosition, score }) => ({
+    entries: markSharedPlaces(model.entries).map(({ entryId, entryName, squadId, squadName, position, tied, displayPosition, podiumPlace, score }) => ({
       id: entryId,
       name: entryName,
       squad: { id: squadId, name: squadName },
       position,
       tied,
       displayPosition,
+      podiumPlace,
       // A level board's entries read the level score (#2632), though none has a score.
       totalText: model.standsLevel ? formatParticipantScore(model.scoringDefinitionId, 0) : scoreText(model.scoringDefinitionId, score),
       standing: { kind: LeaderboardKind.ROSTER },

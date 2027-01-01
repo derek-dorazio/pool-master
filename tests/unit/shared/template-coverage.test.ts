@@ -16,6 +16,8 @@ import {
   playsKnockoutRounds,
   coveredRoundPoints,
   coversMatchRound,
+  coveredSlotDefinitionsFrom,
+  seasonSlotsRoundCoverage,
   resolveCoveredSeasonSlots,
   ContestCoverageProblem,
   type CoverableSeasonSlot,
@@ -343,5 +345,38 @@ describe('resolveCoveredSeasonSlots: the Season slots a new contest covers (#201
       { coverageMode: TemplateCoverageMode.ALL_LISTED, slotDefinitionIds: listing(week(2)) },
       { sportEventIds: ['test-event'], seasonSlots: [{ ...unscheduled, startsAt: null }, z, y] },
     )).toEqual({ seasonSlotIds: ['y-scheduled', 'z-scheduled', 'a-unscheduled'] });
+  });
+});
+
+describe('coveredSlotDefinitionsFrom: the slots a contest would cover, before it is made (#4416)', () => {
+  const place = { weekNumber: null, slotKind: SlotKind.FINAL };
+  const quarters = { ...place, id: 'definition-quarters', key: 'QUARTERFINAL', slotKind: SlotKind.QUARTERFINAL };
+  const semis = { ...place, id: 'definition-semis', key: 'SEMIFINAL', slotKind: SlotKind.SEMIFINAL };
+  const final = { ...place, id: 'definition-final', key: 'FINAL' };
+  const slots = [final, quarters, semis];
+
+  it('is the start alone under ONE_SLOT, and the start and the listed slots after it, in play order, under FROM_SLOT', () => {
+    expect(coveredSlotDefinitionsFrom({ coverageMode: TemplateCoverageMode.ONE_SLOT, slots }, semis.id)).toEqual([semis.id]);
+    expect(coveredSlotDefinitionsFrom({ coverageMode: TemplateCoverageMode.FROM_SLOT, slots }, semis.id)).toEqual([semis.id, final.id]);
+  });
+
+  it.each([TemplateCoverageMode.ALL_LISTED, TemplateCoverageMode.SEASON])('is every listed slot under %s, whichever is asked about', (coverageMode) => {
+    expect(coveredSlotDefinitionsFrom({ coverageMode, slots }, semis.id).sort()).toEqual([final.id, quarters.id, semis.id].sort());
+  });
+
+  it.each(Object.values(TemplateCoverageMode))('is no slot under %s when the template does not list the start, never another slot in its place', (coverageMode) => {
+    expect(coveredSlotDefinitionsFrom({ coverageMode, slots }, 'definition-round-of-16')).toEqual([]);
+  });
+});
+
+describe('seasonSlotsRoundCoverage: the rounds of the Season slots a contest covers (#4416)', () => {
+  it('holds only the covered slots\' definitions, one definition once though two covered slots play it', () => {
+    const slots = [
+      { id: 'week-1', slotDefinitionId: 'definition-1' },
+      { id: 'week-2', slotDefinitionId: 'definition-2' },
+      { id: 'week-2-again', slotDefinitionId: 'definition-2' },
+    ];
+
+    expect(seasonSlotsRoundCoverage(slots, ['week-2', 'week-2-again'])).toEqual({ slotDefinitionIds: ['definition-2'] });
   });
 });

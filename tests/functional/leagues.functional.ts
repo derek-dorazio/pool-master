@@ -3,6 +3,7 @@ import {
   activateLeague,
   changeMemberRole,
   createLeague,
+  createSquadOwnerInvitation,
   deleteLeague,
   generateInviteLink,
   getInvitationPreview,
@@ -19,13 +20,15 @@ import {
   listLeagueSquads,
   updateLeagueDetails,
 } from '@poolmaster/contract/sdk';
-import { InvitationPreviewResponseSchema, LeagueMembershipResponseSchema } from '@poolmaster/shared/dto';
+import { InvitationPreviewResponseSchema, LeagueContextResponseSchema, LeagueMembershipResponseSchema } from '@poolmaster/shared/dto';
+import { expectDefined } from '../support/expect-defined';
 import { expectMatchesSchema } from '../support/expect-matches-schema';
 import { LeagueStatus, TeamIconKey, SquadStatus } from '@poolmaster/shared/domain';
 import { randomUUID } from 'node:crypto';
 import { buildRegisteredUser, promoteToRootAdmin } from './builders';
 import {
   cleanupFunctionalData,
+  createFunctionalEmail,
   disconnectFunctionalPrisma,
   expectFunctionalError,
   getFunctionalPrisma,
@@ -995,6 +998,59 @@ describe('SDK Functional: Leagues', () => {
     });
   });
 
+  it('says on the league read why the league takes no changes, exactly when a role change, an invite link and a team owner invitation are refused, and whether the viewer can leave, activate or delete it as those writes answer, save that the last commissioner is refused leaving only at the write (#4382)', async () => {
+    const commissioner = await buildRegisteredUser({ displayName: 'Refusal Commissioner' });
+    const member = await buildRegisteredUser({ displayName: 'Refusal Member' });
+    const created = await createLeague({ client: commissioner.client, body: buildCreateLeagueBody('Refusal League') });
+    const { id: leagueId, leagueCode } = created.data.league;
+    const invitation = await generateInviteLink({ client: commissioner.client, path: { id: leagueId }, body: {} });
+    await acceptInvitation({ client: member.client, body: { inviteCode: invitation.data.invitation.inviteCode } });
+    const readAs = async (user: typeof member) => {
+      const { data } = await getLeagueByCode({ client: user.client, path: { leagueCode } });
+      expectMatchesSchema(LeagueContextResponseSchema, data);
+      const { changeRefusal, canLeave, canActivate, canDelete } = data;
+      return { changeRefusal, canLeave, canActivate, canDelete };
+    };
+    // A write behind the read-only gate, whose own rule both statuses leave alone: the member's role.
+    const setRole = (role: 'COMMISSIONER' | 'MEMBER') => changeMemberRole({
+      throwOnError: false, client: commissioner.client, path: { id: leagueId, userId: member.userId }, body: { role },
+    });
+    const leave = () => leaveLeague({ throwOnError: false, client: member.client, path: { id: leagueId } });
+
+    const invite = () => generateInviteLink({ throwOnError: false, client: commissioner.client, path: { id: leagueId }, body: {} });
+    const squadId = expectDefined((await getLeagueByCode({ client: commissioner.client, path: { leagueCode } })).data.squadMembership).squadId;
+    const inviteOwner = () => createSquadOwnerInvitation({
+      throwOnError: false, client: commissioner.client, path: { id: leagueId, squadId }, body: { email: createFunctionalEmail('refusal-owner') },
+    });
+
+    // Active: it takes changes and may be left; it is neither activated nor deleted. Its last
+    // commissioner is refused leaving by the write alone, as the contract says.
+    expect(await readAs(commissioner)).toEqual({ changeRefusal: null, canLeave: true, canActivate: false, canDelete: false });
+    expect(await readAs(member)).toEqual({ changeRefusal: null, canLeave: true, canActivate: false, canDelete: false });
+    expect((await setRole('COMMISSIONER')).response?.status).toBe(200);
+    expect((await setRole('MEMBER')).response?.status).toBe(200);
+    expect((await invite()).response?.status).toBe(201);
+    expect((await inviteOwner()).response?.status).toBe(201);
+    expectFunctionalError(await leaveLeague({ throwOnError: false, client: commissioner.client, path: { id: leagueId } }), { status: 400, code: 'LEAGUE_LAST_COMMISSIONER_REQUIRED' });
+    expectFunctionalError(await activateLeague({ throwOnError: false, client: commissioner.client, path: { id: leagueId } }), { status: 400, code: 'LEAGUE_ALREADY_ACTIVE' });
+    expectFunctionalError(await deleteLeague({ throwOnError: false, client: commissioner.client, path: { id: leagueId }, body: { leagueCode } }), { status: 400, code: 'LEAGUE_DELETE_REQUIRES_INACTIVE' });
+
+    // Inactive: every change is refused, leaving included, and its commissioner may activate or delete it.
+    await inactivateLeague({ client: commissioner.client, path: { id: leagueId } });
+    expect(await readAs(commissioner)).toEqual({ changeRefusal: 'LEAGUE_INACTIVE', canLeave: false, canActivate: true, canDelete: true });
+    expect(await readAs(member)).toEqual({ changeRefusal: 'LEAGUE_INACTIVE', canLeave: false, canActivate: false, canDelete: false });
+    expectFunctionalError(await setRole('COMMISSIONER'), { status: 400, code: 'LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE' });
+    expectFunctionalError(await invite(), { status: 400, code: 'LEAGUE_INACTIVE' });
+    expectFunctionalError(await inviteOwner(), { status: 400, code: 'LEAGUE_INACTIVE' });
+    expectFunctionalError(await leave(), { status: 400, code: 'LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE' });
+
+    // Activated again it is left, and inactivated again it is deleted, as the reads said.
+    expect((await activateLeague({ client: commissioner.client, path: { id: leagueId } })).data.league.status).toBe(LeagueStatus.ACTIVE);
+    expect((await leave()).data).toEqual({ success: true });
+    await inactivateLeague({ client: commissioner.client, path: { id: leagueId } });
+    expect((await deleteLeague({ client: commissioner.client, path: { id: leagueId }, body: { leagueCode } })).data).toEqual({ success: true });
+  });
+
   it('reads league detail by code for active members and rejects outsiders', async () => {
     const commissioner = await buildRegisteredUser({
       displayName: 'League By Code Commissioner',
@@ -1076,7 +1132,7 @@ describe('SDK Functional: Leagues', () => {
     });
   });
 
-  it('tells a removed member their membership is inactive on both league reads, and gives a removed root admin the league with no membership edge', async () => {
+  it('tells a removed member their membership is inactive on both league reads, and gives a removed root admin the league with no membership and no team of theirs', async () => {
     const commissioner = await buildRegisteredUser({ displayName: 'Removing Commissioner' });
     const removed = await buildRegisteredUser({ displayName: 'Removed Member' });
     const removedAdmin = await buildRegisteredUser({ displayName: 'Removed Admin' });
@@ -1105,6 +1161,7 @@ describe('SDK Functional: Leagues', () => {
     const adminView = await getLeagueByCode({ throwOnError: false, client: removedAdmin.client, path: { leagueCode } });
     expect(adminView.response?.status).toBe(200);
     expect(adminView.data?.league.id).toBe(leagueId);
-    expect(adminView.data?.membership).toBeNull();
+    // Neither seat they ended is sent (#4383): a seat on this answer is an active one.
+    expect(adminView.data).toMatchObject({ membership: null, squadMembership: null, squadName: null, managesLeague: true, canLeave: false });
   });
 });

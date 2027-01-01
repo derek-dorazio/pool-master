@@ -23,6 +23,7 @@ import { z } from 'zod';
 import { playedSlotRowStub } from '../../support/round-slots';
 import { expectDefined } from '../../support/expect-defined';
 import { timed } from '../../support/timed-starts';
+import { TEST_TUNING } from '../../support/system-config';
 
 /** The Provider row (`providers.id`) the sync read, as its findings are raised under it (#3406). */
 const PROVIDER_ROW_ID = '0b3c1f9e-6d1a-4c55-9a5e-2f1d8e7c6b40';
@@ -31,7 +32,7 @@ const PROVIDER_ROW_ID = '0b3c1f9e-6d1a-4c55-9a5e-2f1d8e7c6b40';
 /** The persistence over a Prisma double as the app's client, called as a job calls it: in the job's unit of work, open over that client. */
 const persistenceOver = (prisma: object, ...rest: ConstructorParameters<typeof IngestionPersistence> extends [unknown, ...infer Rest] ? Rest : never) => {
   const client = asAppClient(withUnitOfWork(prisma));
-  const ports = modulePorts(buildOwners(client, { leagueMembershipCache: new LeagueMembershipCache(0, () => new Date()) }));
+  const ports = modulePorts(buildOwners(client, { tuning: TEST_TUNING, leagueMembershipCache: new LeagueMembershipCache(0, () => new Date()) }));
   return calledVia(new IngestionPersistence(ports, ...rest), viaJobUnitOfWorkOver(client));
 };
 

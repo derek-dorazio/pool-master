@@ -1,60 +1,262 @@
 /**
- * Runtime config bootstrap.
+ * What this process is told by its environment, read once as it starts (#4468).
  *
- * Per `service-rules.md §1` *Banned Backend Patterns* and the
- * `pool-master-rop.76.1` security defect: secrets must come from a
- * single bootstrap source that throws on missing values. No per-module
- * `process.env.X ?? '<literal>'` fallbacks anywhere in
- * `packages/core-api/src/`.
+ * `SystemConfig` holds every system tuning value (how often, how many, how long the process works)
+ * and every credential. `readSystemConfig(env)` reads it at the composition root, refuses to start
+ * on a bad value, and the root hands each module the part it needs: no module reads the environment
+ * or declares a tuning constant (`rules/architecture-rules.md` §5 *System tuning and credentials*).
  *
- * The deterministic dev signing key
- * (`'poolmaster-dev-secret-change-in-production'`) used to live as the
- * `??`-fallback in three call sites. That string is no longer in any
- * code path that ships to production: dev/test must set the env var
- * explicitly (via `.env`, shell export, or test setup), and production
- * deployments must inject it via secret management (e.g.
- * AWS Secrets Manager → ECS task `secrets` block, K8s Secret mounted
- * as env, etc.). If `JWT_SECRET` is unset at the moment a reader
- * resolves it, `readJwtSecret()` throws — the substrate fails loud
- * rather than silently signing tokens with a known string.
- *
- * Readers call this function at runtime (plugin registration, service
- * construction) so test runners and bootstrap-config loaders can set
- * `process.env.JWT_SECRET` before the first call. Module-scope reads
- * are deliberately avoided.
+ * The readers below it are the settings that have not moved yet, and the environment's name.
  */
 
 import { BlockList, isIP } from 'node:net';
+import { inspect } from 'node:util';
 import { EmailInputSchema, NewPasswordInputSchema, UsernameInputSchema } from '@poolmaster/shared/dto/common.dto';
 
-export class JwtSecretMissingError extends Error {
-  constructor() {
-    super(
-      'JWT_SECRET environment variable is required. Set it via your '
-      + 'shell, .env file, or deployment secret manager (e.g. AWS Secrets '
-      + 'Manager). The previous deterministic dev fallback was removed in '
-      + 'pool-master-rop.76.1 — production must fail loud rather than '
-      + 'silently sign tokens with the published default. See .env.example '
-      + 'for the dev placeholder.',
-    );
-    this.name = 'JwtSecretMissingError';
+// ---------------------------------------------------------------------------
+// System tuning
+// ---------------------------------------------------------------------------
+
+/** One tuning value: its default, and how an override is read. `parse` answers null for a value it refuses. */
+interface TuningValue<Value> {
+  readonly defaultValue: Value;
+  readonly parse: (raw: string) => Value | null;
+  /** What an override must be, for the refusal. */
+  readonly expects: string;
+}
+
+/** Tuning values by key, in groups as deep as they need. */
+interface TuningGroup {
+  readonly [key: string]: TuningValue<unknown> | TuningGroup;
+}
+
+type TuningOf<Group> = {
+  readonly [Key in keyof Group]: Group[Key] extends TuningValue<infer Value> ? Value : TuningOf<Group[Key]>;
+};
+
+interface Range {
+  readonly min: number;
+  readonly max: number;
+}
+
+function wholeNumberIn(raw: string, { min, max }: Range): number | null {
+  if (!/^\d+$/.test(raw)) return null;
+  const value = Number(raw);
+  return value >= min && value <= max ? value : null;
+}
+
+/** A whole number from `min` to `max`. */
+function wholeNumber(defaultValue: number, range: Range): TuningValue<number> {
+  return { defaultValue, parse: (raw) => wholeNumberIn(raw, range), expects: `a whole number from ${String(range.min)} to ${String(range.max)}` };
+}
+
+/** One or more whole numbers, each from `min` to `max`; an override lists them with commas. */
+function wholeNumbers(defaultValue: readonly number[], range: Range): TuningValue<readonly number[]> {
+  return {
+    defaultValue,
+    parse: (raw) => {
+      const values = raw.split(',').map((part) => wholeNumberIn(part.trim(), range));
+      return values.every((value) => value !== null) ? values : null;
+    },
+    expects: `whole numbers from ${String(range.min)} to ${String(range.max)}, separated by commas`,
+  };
+}
+
+/**
+ * Every system tuning value: its default, its unit in its name and the range an override may take.
+ * How often, how long or how many times the process works is a named profile, a closed set per
+ * group: a job, a sender or a client is wired to a profile that exists, and never gets a number of
+ * its own. A profile is named for its purpose, never its value. A value only one module can have goes
+ * in a group named for that module.
+ */
+const SYSTEM_TUNING = {
+  /**
+   * Queued work that failed, such as a background job, is run again later. This is not a retry of a
+   * call: those are over in seconds, and are the two retry profiles that arrive with the first call
+   * that moves here (Derek 2026-12-31).
+   */
+  rerun: {
+    /** The wait after each failed run before the next; once they are spent, the failure is recorded. */
+    queuedWorkMs: wholeNumbers([60_000, 5 * 60_000, 30 * 60_000], { min: 1_000, max: 24 * 60 * 60_000 }),
+  },
+  /** How often a timer looks for work. */
+  checkEvery: {
+    /**
+     * A queue whose own task is woken as work is queued: the check finds retries, lapsed leases and
+     * what another task queued. Ten seconds keeps an idle task's cost low (Derek 2026-11-08, #1446).
+     */
+    queueMs: wholeNumber(10_000, { min: 100, max: 10 * 60_000 }),
+    /** Something a person may notice is late, such as a sync that was just switched back on. */
+    fastMs: wholeNumber(60_000, { min: 1_000, max: 60 * 60_000 }),
+  },
+  /** How long one piece of work may take before it is cut off or given to another task. */
+  timeout: {
+    /**
+     * A write route's transaction: the slowest (a commissioner's bulk invite, a root admin's season
+     * import) finishes well inside it. A route that meets a job's lock gives up after 5 seconds
+     * rather than hanging to its limit (#3071).
+     */
+    requestTransaction: {
+      timeoutMs: wholeNumber(30_000, { min: 1_000, max: 10 * 60_000 }),
+      maxWaitMs: wholeNumber(10_000, { min: 100, max: 60_000 }),
+      lockTimeoutMs: wholeNumber(5_000, { min: 100, max: 60_000 }),
+    },
+    /**
+     * A job's or sweep's transaction: a job that writes a whole season or field in one. It waits
+     * longer for a lock than a route does: a try that gives up is made again, and nobody watches it.
+     */
+    jobTransaction: {
+      timeoutMs: wholeNumber(120_000, { min: 1_000, max: 60 * 60_000 }),
+      maxWaitMs: wholeNumber(10_000, { min: 100, max: 60_000 }),
+      lockTimeoutMs: wholeNumber(30_000, { min: 100, max: 10 * 60_000 }),
+    },
+    /** A claim on queued work: past it the work is due again on any task. Longer than a job's transaction and its wait. */
+    leaseMs: wholeNumber(5 * 60_000, { min: 1_000, max: 60 * 60_000 }),
+  },
+  /** What only the background job runner can have, so no shared profile fits. */
+  jobs: {
+    /** Jobs a task runs at once: few, so a burst of jobs never takes the pool that serves requests. */
+    concurrency: wholeNumber(2, { min: 1, max: 20 }),
+    /**
+     * The most tasks that run the background work at once (league model slice 1c). Each paces its
+     * provider calls to an even share of a provider's rate limit, so this is at least the most a
+     * deploy or scale-out runs together.
+     */
+    maxTasks: wholeNumber(1, { min: 1, max: 100 }),
+    /** How long a stopping task waits for its jobs in flight; a lapsed lease re-runs the rest. */
+    shutdownGraceMs: wholeNumber(10_000, { min: 0, max: 2 * 60_000 }),
+    /** A failed job keeps this much of its error's text. */
+    errorMaxChars: wholeNumber(2_000, { min: 100, max: 20_000 }),
+  },
+  /** How long rows only operators read are kept. */
+  kept: {
+    /**
+     * An event spans about two weeks from release to settlement, so its finished jobs outlast it
+     * (Derek 2026-11-18).
+     */
+    operatorRowsDays: wholeNumber(30, { min: 1, max: 366 }),
+  },
+} as const satisfies TuningGroup;
+
+/** What every override's name starts with. A set variable that starts with it and names no value refuses to start. */
+const TUNING_ENV_PREFIX = 'SYSTEM_CONFIG_';
+
+/** The environment variable that overrides a value: its key path in capitals, so `checkEvery.queueMs` is `SYSTEM_CONFIG_CHECK_EVERY_QUEUE_MS`. */
+function tuningEnvName(path: readonly string[]): string {
+  return TUNING_ENV_PREFIX + path.map((key) => key.replace(/[A-Z]/g, (letter) => `_${letter}`).toUpperCase()).join('_');
+}
+
+function isTuningValue(entry: TuningValue<unknown> | TuningGroup): entry is TuningValue<unknown> {
+  return typeof entry.parse === 'function';
+}
+
+/** Every value of a group, each override read; adds what it refuses to `problems` and the names it knows to `known`. */
+function readTuningGroup(group: TuningGroup, path: readonly string[], env: NodeJS.ProcessEnv, found: { problems: string[]; known: Set<string> }): Record<string, unknown> {
+  return Object.fromEntries(Object.entries(group).map(([key, entry]) => {
+    const here = [...path, key];
+    if (!isTuningValue(entry)) return [key, readTuningGroup(entry, here, env, found)];
+    const name = tuningEnvName(here);
+    found.known.add(name);
+    const raw = env[name]?.trim() ?? '';
+    // Set to nothing is not set: `.env.example` lists names with no value.
+    if (raw === '') return [key, entry.defaultValue];
+    const value = entry.parse(raw);
+    if (value === null) found.problems.push(`${name} must be ${entry.expects}; got "${raw}"`);
+    return [key, value];
+  }));
+}
+
+// ---------------------------------------------------------------------------
+// Credentials
+// ---------------------------------------------------------------------------
+
+/**
+ * A secret this process was given. It prints as redacted wherever it is inspected or joined into a
+ * string, and is an empty object in JSON, since the secret is a private field; only `reveal`, called where the secret is used, answers it.
+ */
+export class Credential {
+  readonly #secret: string;
+
+  constructor(secret: string) {
+    this.#secret = secret;
+  }
+
+  /** The secret itself, for the call that signs, signs in or connects with it. */
+  reveal(): string {
+    return this.#secret;
+  }
+
+  toString(): string {
+    return '[REDACTED]';
+  }
+
+  [inspect.custom](): string {
+    return this.toString();
   }
 }
 
 /**
- * Resolve `JWT_SECRET` from `process.env` and throw if unset.
- *
- * Called once per reader at runtime — there is no caching at the
- * module level on purpose, so tests that override the env between
- * cases see fresh values and so importing this module never has a
- * side-effect on the env state.
+ * Each credential and the variable the task definition's `secrets` block fills it from, out of the
+ * keystore (AWS Secrets Manager). Locally `.env` sets it. None has a default: a missing one refuses
+ * to start, since a known fallback would sign tokens anyone can forge.
  */
-export function readJwtSecret(): string {
-  const secret = process.env.JWT_SECRET;
-  if (!secret || secret.trim().length === 0) {
-    throw new JwtSecretMissingError();
+const CREDENTIAL_ENV = {
+  /** Signs access tokens and unsubscribe links. */
+  jwtSecret: 'JWT_SECRET',
+} as const;
+
+type Credentials = { readonly [Key in keyof typeof CREDENTIAL_ENV]: Credential };
+
+function readCredentials(env: NodeJS.ProcessEnv, problems: string[]): Credentials {
+  const read = (name: string): Credential => {
+    const secret = env[name] ?? '';
+    if (secret.trim() === '') problems.push(`${name} is required and has no default; it comes from the keystore, or from .env locally`);
+    return new Credential(secret);
+  };
+  return { jwtSecret: read(CREDENTIAL_ENV.jwtSecret) };
+}
+
+// ---------------------------------------------------------------------------
+// The one read
+// ---------------------------------------------------------------------------
+
+/** Every system tuning value in force. Holds no credential, so it is logged whole as the process starts. */
+export type SystemTuning = TuningOf<typeof SYSTEM_TUNING>;
+
+export interface SystemConfig {
+  readonly tuning: SystemTuning;
+  readonly credentials: Credentials;
+}
+
+/** The process was started with settings it cannot run on. The message names each one. */
+export class SystemConfigError extends Error {
+  constructor(problems: readonly string[]) {
+    super(`The system config refuses to start: ${problems.join('. ')}.`);
+    this.name = 'SystemConfigError';
   }
-  return secret;
+}
+
+/**
+ * Reads the system config from `env`: called once, at the composition root. Throws one error naming
+ * every value it refuses: a tuning value out of its range, a `SYSTEM_CONFIG_` variable that names no
+ * value (a typo would otherwise run the default in silence), a credential that is not set.
+ */
+export function readSystemConfig(env: NodeJS.ProcessEnv): SystemConfig {
+  const problems: string[] = [];
+  const known = new Set<string>();
+  const tuning = readTuningGroup(SYSTEM_TUNING, [], env, { problems, known }) as SystemTuning;
+  for (const name of Object.keys(env)) {
+    if (name.startsWith(TUNING_ENV_PREFIX) && !known.has(name)) problems.push(`${name} names no system config value`);
+  }
+  // Checks between two values go here: a range on one cannot see the other.
+  // A lease that ends while its job's transaction is still open hands the job to a second task mid-run.
+  const { leaseMs, jobTransaction } = tuning.timeout;
+  if (leaseMs <= jobTransaction.timeoutMs + jobTransaction.maxWaitMs) {
+    problems.push('timeout.leaseMs must be longer than timeout.jobTransaction.timeoutMs and its maxWaitMs together');
+  }
+  const credentials = readCredentials(env, problems);
+  if (problems.length > 0) throw new SystemConfigError(problems);
+  return { tuning, credentials };
 }
 
 // ---------------------------------------------------------------------------

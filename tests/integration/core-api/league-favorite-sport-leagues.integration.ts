@@ -4,12 +4,13 @@
  * for 2 favorites as for 20, and the commissioner notices read every league's favorites in one go.
  */
 import { randomUUID } from 'crypto';
-import { LeagueFavoriteSportLeaguesResponseSchema } from '@poolmaster/shared/dto';
-import { cleanupTestData, eachCallAsWriteRoute, getPrisma, integrationAdapters, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { LeagueSettingsResponseSchema } from '@poolmaster/shared/dto';
+import { cleanupTestData, createTestUser, eachCallAsWriteRoute, getPrisma, integrationAdapters, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { get, okBody, seedLeagueWithTeams } from '../list-route-seeds';
 import { expectConstantQueries } from '../query-scaling';
+import { recordStatements } from '../statement-log';
 import { insertTestSportLeague } from '../../support/test-sport-league';
-import { EventEmailDelivery, Sport } from '@poolmaster/shared/domain';
+import { EventEmailDelivery, LeagueMembershipStatus, LeagueRole, Sport } from '@poolmaster/shared/domain';
 
 // No mocks.
 
@@ -30,6 +31,17 @@ async function seedFavorites(count: number) {
   return seeded;
 }
 
+/** A league with `count` favorites and `count` commissioners, the one who reads included. */
+async function seedSettings(count: number) {
+  const prisma = getPrisma();
+  const seeded = await seedFavorites(count);
+  for (let index = 1; index < count; index += 1) {
+    const { user } = await createTestUser({ displayName: `Co Commissioner ${randomUUID().slice(0, 8)}` });
+    await prisma.leagueMembership.create({ data: { leagueId: seeded.league.id, userId: user.id, role: LeagueRole.COMMISSIONER, status: LeagueMembershipStatus.ACTIVE } });
+  }
+  return seeded;
+}
+
 describe('League favorite sport leagues (#2709)', () => {
   it('lists a league\'s favorites by sport then name', async () => {
     const prisma = getPrisma();
@@ -41,7 +53,7 @@ describe('League favorite sport leagues (#2709)', () => {
     const [footballOrder, golfOrder] = await Promise.all([Sport.FOOTBALL, Sport.GOLF].map(async (sport) => (await prisma.sport.findUniqueOrThrow({ where: { sport } })).displayOrder));
     const sportsInOrder = footballOrder < golfOrder ? [football.id, golfA.id, golfB.id] : [golfA.id, golfB.id, football.id];
 
-    const read = okBody(await get(`/api/v1/leagues/${league.id}/favorite-sport-leagues`, commissioner), LeagueFavoriteSportLeaguesResponseSchema);
+    const read = okBody(await get(`/api/v1/leagues/${league.id}/settings`, commissioner), LeagueSettingsResponseSchema);
 
     expect(read.favoriteSportLeagueIds).toEqual(sportsInOrder);
   });
@@ -79,13 +91,18 @@ describe('League favorite sport leagues (#2709)', () => {
     expect((await prisma.league.findUniqueOrThrow({ where: { id: league.id }, select: { eventEmailDelivery: true } })).eventEmailDelivery).toBe(EventEmailDelivery.WEEKLY_DIGEST);
   });
 
-  it('GET a league\'s favorite sport leagues: the same statements for 2 favorites as for 20', async () => {
+  it('GET the League settings: three statements beyond the access check, the same for 2 commissioners and 2 favorites as for 20 of each', async () => {
     await expectConstantQueries({
-      route: 'GET /api/v1/leagues/{id}/favorite-sport-leagues',
-      seed: seedFavorites,
-      call: ({ commissioner, league }) => get(`/api/v1/leagues/${league.id}/favorite-sport-leagues`, commissioner),
-      rowsShown: (response) => okBody(response, LeagueFavoriteSportLeaguesResponseSchema).favoriteSportLeagueIds.length,
+      route: 'GET /api/v1/leagues/{id}/settings',
+      seed: seedSettings,
+      call: ({ commissioner, league }) => get(`/api/v1/leagues/${league.id}/settings`, commissioner),
+      rowsShown: (response) => okBody(response, LeagueSettingsResponseSchema).commissioners.length,
     });
+
+    const { commissioner, league } = await seedSettings(2);
+    const { statements } = await recordStatements(() => get(`/api/v1/leagues/${league.id}/settings`, commissioner));
+    // The access check, the commissioners' seats, their accounts and the favorites.
+    expect(statements).toHaveLength(4);
   });
 });
 

@@ -6,7 +6,6 @@
  */
 
 import type { EventBracketSeatsReads } from '../events/event-bracket-seats-reader';
-import { managesLeague } from '../leagues/league-manager';
 import type { Clock } from '../../core/clock';
 import { tierLabel } from '@poolmaster/shared/display-strings';
 import type { FastifyBaseLogger } from 'fastify';
@@ -37,6 +36,7 @@ import type {
   ContestExpansionRepository,
   FieldGameRepository,
   WeekPollReader,
+  ContestTypeDefinitionReader,
 } from '@poolmaster/shared/db';
 import type { EntryWithSquadReads } from '../contest-entries';
 import type {
@@ -79,7 +79,6 @@ import {
   contestSetChoice,
   tierSetKindOf,
   ContestFormat,
-  contestFormatForContestType,
   ContestStatus,
   ContestType,
   TemplateCoverageMode,
@@ -112,6 +111,12 @@ import {
   startingSlotOf,
   PickWindowScope,
   eventNameOf,
+  managesLeague,
+  areContestResultsShown,
+  canDeleteContest,
+  canOpenContest,
+  contestPodiumPlace,
+  countedForContest,
   boardCheckTimesOf,
   soonestAfter,
 } from '@poolmaster/shared/domain';
@@ -134,7 +139,7 @@ import { toPickEmBoard, type PickEmBoard, type PickEmLeaderboardEntryRow, type P
 import { ContestEntryOperationError, EntryGuessRefusedError, EntryNameTakenError, type EntryNameField } from './entry-operation-error';
 import type { BoardDetails, LiveBracket, LivePickEmPick, LivePickEmWeek } from './board-detail';
 import type { ShownBracketPick } from './bracket-sheet';
-import { countedForContest, requireSavedStandings, requireSettledWeeks, savedSurvivorSeasons, toSettledStanding } from './settled-contest-checks';
+import { requireSavedStandings, requireSettledWeeks, savedSurvivorSeasons, toSettledStanding } from './settled-contest-checks';
 import { BracketScoringUnavailableError, loadBracketStandings, loadSettledBracket, type BracketEntryStanding, type BracketStandings } from './bracket-standings';
 import {
   DEFAULT_BOARD,
@@ -280,6 +285,8 @@ function createNoopLogger(): LifecycleLogger {
  * checked at run time; every repository here is required.
  */
 export interface ContestServiceDeps {
+  /** What a contest type is, for a caller's contests that come with their type alone (`livePositionsOfMany`, #4419). */
+  contestTypeDefinitions: Pick<ContestTypeDefinitionReader, 'definitionOf'>;
   contests: Pick<ContestRepository, 'delete' | 'hasAnyInLeague' | 'findCurrentByLeague' | 'findCurrentEnteredBySquad' | 'findLeaderboardInputVersions' | 'findOpenWindowsByLeague' | 'findRowById' | 'findStatusSourceById' | 'findWithCoverageById' | 'findWithDrawById' | 'findWithDrawByIds' | 'findWithSportById'>;
   configurations: Pick<ContestConfigurationRepository, 'findBracketScoringByContest' | 'findBracketScoringByContests' | 'findEntryLimitByContest' | 'findEntryLimitsByContests' | 'findRosterScoringByContest' | 'findRosterScoringByContests' | 'findRulesByContest' | 'findRulesByContests' | 'findScoringSetupByContest' | 'findScoringSetupByContests' | 'findTiebreakerByContest' | 'findTiebreakersByContests'>;
   entries: Pick<ContestEntryRepository, 'countAllOfContest' | 'countByContests' | 'create' | 'delete' | 'edit' | 'holdsABox' | 'isEntryOfSquad' | 'findBySquadAndContests' | 'findIdsByContestAndSquad'>;
@@ -522,10 +529,13 @@ export class ContestService {
       eventName: contestEventName(contest, eventsById),
       pickWindows: picking.pickWindows,
       isPickingOver: picking.isPickingOver,
+      resultsShown: areContestResultsShown(contest),
       myEntryIds,
       entriesPerContest,
       isFull: !contestHasEntryRoom(allEntryCount, entriesPerContest),
       entriesOpen,
+      canOpen: canOpenContest(contest),
+      canDelete: canDeleteContest(contest),
       entryRefusal,
       canWithdraw: ownEntriesOpen,
       canManage,
@@ -579,6 +589,8 @@ export class ContestService {
         ...contestTimesOf(contest, cutoff, eventsById, gameTimes),
         eventName: contestEventName(contest, eventsById),
         entriesOpen: areContestEntriesOpen(contest, eventWindows(ofContest, cutoff, gameTimes).map(({ window }) => window), now),
+        canOpen: canOpenContest(contest),
+        canDelete: canDeleteContest(contest),
       };
     });
     const timesById = new Map(listed.map((each) => [each.contest.id, each]));
@@ -785,7 +797,7 @@ export class ContestService {
     eventsById: ReadonlyMap<string, SportEvent>,
     now: Date,
   ): Promise<{ allLocked: boolean }[]> {
-    const gameByGame = isPredictionContestType(contest.contestType) && getPredictionEngine(contest.contestType).pickWindow === PickWindow.UNTIL_MATCH_START;
+    const gameByGame = isPredictionContestType(contest.typeDefinition) && getPredictionEngine(contest.typeDefinition.code).pickWindow === PickWindow.UNTIL_MATCH_START;
     const slots = contest.coveredSlots.map((slot) => ({
       slot,
       sportEvent: slot.sportEventId === null ? undefined : eventsById.get(slot.sportEventId),
@@ -834,7 +846,7 @@ export class ContestService {
       this.logger.warn({ contestId }, 'contest delete missing contest');
       throw new ContestNotFoundError(contestId);
     }
-    if (contest.status !== ContestStatus.DRAFT) {
+    if (!canDeleteContest(contest)) {
       this.logger.warn({ contestId, status: contest.status }, 'contest delete invalid status');
       throw new ContestOperationError(
         'Contest can only be deleted in DRAFT status',
@@ -1008,7 +1020,7 @@ export class ContestService {
     const entered = isOwner || await this.hasEntryEntered(context.contest, row);
     const nothingToHide = isOwner || (entered && picks.length === 0 && ordered.tiebreakerValue === null);
     const revealedEventIds = nothingToHide ? null : await this.findRevealedEventIds(context.contest, events);
-    const isRevealedLineup = isRosterContestType(context.contest.contestType) && revealedEventIds !== null && revealedEventIds.size > 0;
+    const isRevealedLineup = isRosterContestType(context.contest.typeDefinition) && revealedEventIds !== null && revealedEventIds.size > 0;
     if (!entered && !isRevealedLineup) {
       throw new ContestEntryNotFoundError(contestId, entryId);
     }
@@ -1184,7 +1196,7 @@ export class ContestService {
       );
     }
 
-    const contestFormat = contestFormatForContestType(contest.contestType);
+    const contestFormat = contest.typeDefinition.contestFormat;
     if (contestFormat !== ContestFormat.ROSTER) {
       throw new ContestOperationError(
         contestFormat === ContestFormat.SQUARES
@@ -1309,6 +1321,7 @@ export class ContestService {
         score: total.score,
         position: standsLevel ? levelPlace.position : total.position,
         displayPosition: standsLevel ? levelPlace.displayPosition : total.displayPosition,
+        podiumPlace: contestPodiumPlace(contest, total.position),
         tiebreakerValue: total.entry.tiebreakerValue,
         scoredPickCount: shownRow?.scoredPickCount ?? 0,
         picks: shownRow?.picks ?? [],
@@ -1414,6 +1427,7 @@ export class ContestService {
       squadName: entry.squadName,
       position,
       displayPosition,
+      podiumPlace: contestPodiumPlace(contest, position),
       champion,
     });
     if (contest.status === ContestStatus.COMPLETED) {
@@ -1452,7 +1466,8 @@ export class ContestService {
    */
   async livePositionsOfMany(contests: readonly Pick<Contest, 'id' | 'contestType'>[]): Promise<Map<string, RankedContestEntry[]>> {
     const subjects = contests.flatMap((contest): BoardSubject[] => {
-      const kind = leaderboardKindOf(contest);
+      // A cup's contests come with their type alone, so what the type is is asked here.
+      const kind = leaderboardKindOf({ typeDefinition: this.deps.contestTypeDefinitions.definitionOf(contest.contestType) });
       return kind === null ? [] : [{ contestId: contest.id, kind, shownSlot: DEFAULT_BOARD }];
     });
     const outcomes = await this.leaderboards.getMany(subjects);
@@ -1634,6 +1649,7 @@ export class ContestService {
         // Unranked until the entry has a started week.
         position: total?.position ?? null,
         displayPosition: total?.displayPosition ?? null,
+        podiumPlace: contestPodiumPlace(contest, total?.position ?? null),
         totalPoints: total?.score ?? 0,
         correctPickCount: (settledCorrect.get(entry.id) ?? 0) + ownWeeks.filter((week) => !severalWeeks || week.live).reduce((sum, week) => sum + (week.correctPickCount ?? 0), 0),
         winningInPlayPickCount: !gameInPlay ? null : [...liveWeeks.values()].reduce((sum, { picksByEntry }) => sum + (picksByEntry.get(entry.id) ?? []).filter((pick) => pick.winningNow).length, 0),
@@ -1791,6 +1807,7 @@ export class ContestService {
         livesLeft: run.livesLeft,
         position,
         displayPosition,
+        podiumPlace: contestPodiumPlace(contest, position),
         weeks: season.weeks.map(({ contestSeasonSlotId }, index) => {
           const pick = shownPick(entry, contestSeasonSlotId, picks.get(contestSeasonSlotId));
           const team = pick === undefined ? undefined : participantById.get(pick.participantId);
@@ -2027,7 +2044,7 @@ export class ContestService {
   private async rosterGuessTaken(contest: ContestWithDraw, entryId: string, guess: number | null): Promise<number | null> {
     const contestId = contest.id;
     // A bracket's tiebreaker rides with its picks, where its status is kept (#721).
-    const contestFormat = contestFormatForContestType(contest.contestType);
+    const contestFormat = contest.typeDefinition.contestFormat;
     if (contestFormat !== ContestFormat.ROSTER) {
       this.logger.warn({ contestId, entryId }, 'contest entry details refused a tiebreaker outside a roster contest');
       throw new ContestEntryOperationError(
@@ -2346,7 +2363,7 @@ export class ContestService {
    * Don't use for: an entry's game picks, which its pick screen reads.
    */
   private async rosterPicksOf(entryId: string, contest: ContestWithDraw): Promise<ContestEntryPickWithParticipant[]> {
-    return isRosterContestType(contest.contestType) ? this.deps.picks.findByEntriesWithParticipant([entryId], contest.sportEventIds) : [];
+    return isRosterContestType(contest.typeDefinition) ? this.deps.picks.findByEntriesWithParticipant([entryId], contest.sportEventIds) : [];
   }
 
   /**
@@ -2590,7 +2607,7 @@ function buildEntryTierSelections(
  */
 function withContestSlotOrder<Entry extends ContestEntry>(
   entry: Entry,
-  contest: Pick<Contest, 'contestType'> & { coveredSlots: Pick<ContestCoveredSlot, 'contestSeasonSlotId' | 'playOrder'>[] },
+  contest: Pick<Contest, 'contestType' | 'typeDefinition'> & { coveredSlots: Pick<ContestCoveredSlot, 'contestSeasonSlotId' | 'playOrder'>[] },
 ): Entry & { tiebreakerValue: number | null } {
   const slotIds = contest.coveredSlots.map((slot) => slot.contestSeasonSlotId);
   const order = (contestSeasonSlotId: string) => {
@@ -2600,7 +2617,7 @@ function withContestSlotOrder<Entry extends ContestEntry>(
   return {
     ...entry,
     slots: [...entry.slots].sort((left, right) => order(left.contestSeasonSlotId) - order(right.contestSeasonSlotId)),
-    tiebreakerValue: contestFormatForContestType(contest.contestType) === ContestFormat.ROSTER
+    tiebreakerValue: contest.typeDefinition.contestFormat === ContestFormat.ROSTER
       ? contestEntrySlotTiebreaker(entry, entryOnlySlotOf(contest))
       : null,
   };
@@ -2684,6 +2701,10 @@ export interface CurrentContest extends ContestTimes {
   eventName: EventName | null;
   /** Whether it takes entries now (`areContestEntriesOpen`). */
   entriesOpen: boolean;
+  /** Whether it is at the stage it is opened from (`canOpenContest`). */
+  canOpen: boolean;
+  /** Whether it can be deleted (`canDeleteContest`). */
+  canDelete: boolean;
 }
 
 /** What a contest's entries come to for its detail: its cap, every entry's count, and the viewer's squad's own. */
@@ -2707,10 +2728,14 @@ export interface ContestDetail {
   /** Each covered slot's pick window, by `contestSeasonSlotId` (#2016). */
   pickWindows: ReadonlyMap<string, SlotPickWindow>;
   isPickingOver: boolean;
+  /** Whether it shows its results rather than who has entered (`areContestResultsShown`). */
+  resultsShown: boolean;
   myEntryIds: string[];
   entriesPerContest: number | null;
   isFull: boolean;
   entriesOpen: boolean;
+  canOpen: boolean;
+  canDelete: boolean;
   /** Why the viewer cannot start an entry now; null when they can. */
   entryRefusal: ContestEntryRefusal | null;
   canWithdraw: boolean;

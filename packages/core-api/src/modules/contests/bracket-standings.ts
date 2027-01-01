@@ -17,7 +17,7 @@ import type {
   SportLeagueParticipantRepository,
 } from '@poolmaster/shared/db';
 import type { EntryWithSquadReads } from '../contest-entries';
-import { MatchStatus, PickOutcome, atMostOne, contestRoundCoverage, ScoringDefinition, SportEventStatus, contestEntrySlotTiebreaker, entryOnlySlotOf, scoreRankOf, tiebreakerActual, type Contest, type ContestEntry, type ContestEntryRoundMatchPrediction, type SportEvent, type SportEventRoundMatchStructure } from '@poolmaster/shared/domain';
+import { MatchStatus, PickOutcome, atMostOne, contestRoundCoverage, countedForContest, ScoringDefinition, SportEventStatus, contestEntrySlotTiebreaker, entryOnlySlotOf, scoreRankOf, tiebreakerActual, type Contest, type ContestEntry, type ContestEntryRoundMatchPrediction, type SportEvent, type SportEventRoundMatchStructure } from '@poolmaster/shared/domain';
 import type { EventBracketSeatsReads } from '../events/event-bracket-seats-reader';
 import {
   bracketFinal,
@@ -41,7 +41,7 @@ import type { ReseedBye } from '../events/bracket-reseed';
 import { reseedByesOf } from '../events/seeded-bracket';
 import { resolveParticipantScoring, type ContestScoringResolutionFailure } from './contest-leaderboard-calculator';
 import type { ContestLeaderboardReadDeps } from './contest-leaderboard-reads';
-import { countedForContest, requireSavedStandings } from './settled-contest-checks';
+import { requireSavedStandings } from './settled-contest-checks';
 
 export interface BracketStandingsReadDeps extends ContestLeaderboardReadDeps {
   predictions: Pick<ContestEntryRoundMatchPredictionRepository, 'findByEntriesAndEvent'>;

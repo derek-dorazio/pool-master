@@ -5033,6 +5033,114 @@
       "key": "contestBoardOf",
       "now": 3,
       "reason": "retired by #4377"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "CONTEST_FORMAT_BY_CONTEST_TYPE",
+      "now": 0,
+      "reason": "retired by #4419"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "contestFormatForContestType",
+      "now": 0,
+      "reason": "retired by #4419"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "BOARD_BY_CONTEST_TYPE",
+      "now": 0,
+      "reason": "retired by #4419"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "contestBoardForContestType",
+      "now": 0,
+      "reason": "retired by #4419"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "ENTRY_METHOD_BY_CONTEST_TYPE",
+      "now": 0,
+      "reason": "retired by #4419"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "entryMethodForContestType",
+      "now": 0,
+      "reason": "retired by #4419"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "MEMBERS_PICK_BY_CONTEST_TYPE",
+      "now": 3,
+      "reason": "retired by #4419"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "ENTERED_BY_CONTEST_TYPE",
+      "now": 2,
+      "reason": "retired by #4419"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "PICKS_PLAYERS_BY_CONTEST_TYPE",
+      "now": 4,
+      "reason": "retired by #4419"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "TIER_SET_KIND_BY_CONTEST_TYPE",
+      "now": 5,
+      "reason": "retired by #4419"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "ALLOWS_SEASON_COVERAGE_BY_CONTEST_TYPE",
+      "now": 2,
+      "reason": "retired by #4419"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "MAX_EVENTS_BY_CONTEST_TYPE",
+      "now": 3,
+      "reason": "retired by #4419"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "ENTRY_SLOT_ROWS_BY_CONTEST_TYPE",
+      "now": 4,
+      "reason": "retired by #4419"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "BUDGET_ROSTER_SIZE_MAX",
+      "now": 4,
+      "reason": "retired by #4419"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "RANDOM_DRAW_PICKS_PER_ENTRY_MAX",
+      "now": 3,
+      "reason": "retired by #4419"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "SQUARES_PER_ENTRY_MAX",
+      "now": 5,
+      "reason": "retired by #4419"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "SURVIVOR_LIVES_MAX",
+      "now": 5,
+      "reason": "retired by #4419"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "CONTEST_RULES_LIMITS",
+      "now": 2,
+      "reason": "retired by #4419"
     }
   ]
 }

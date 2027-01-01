@@ -17,6 +17,7 @@ import { UniqueKey } from '../../../packages/core-api/src/core/unique-key-taken'
 import { takenKeyError } from '../../support/unique-key-taken';
 import { fakeLogger } from '../../support/fake-logger';
 import { expectDefined } from '../../support/expect-defined';
+import { TEST_JWT_CREDENTIAL } from '../../support/system-config';
 
 function buildUser(overrides: Partial<User> = {}): User {
   return {
@@ -56,18 +57,11 @@ function signedInAs(status: User['status']): UserRepository {
 }
 
 function authServiceOver(users: UserRepository, ports: ReturnType<typeof createPorts> = createPorts(), logger?: FastifyBaseLogger): AuthService {
-  return new AuthService(users, ports.refreshTokens, ports.userCredentials, () => new Date(), logger);
+  return new AuthService(users, ports.refreshTokens, ports.userCredentials, () => new Date(), TEST_JWT_CREDENTIAL, logger);
 }
 
 describe('AuthService', () => {
-  const originalJwtSecret = process.env.JWT_SECRET;
-
-  beforeEach(() => {
-    process.env.JWT_SECRET = 'unit-test-secret';
-  });
-
   afterEach(() => {
-    process.env.JWT_SECRET = originalJwtSecret;
     jest.restoreAllMocks();
   });
 

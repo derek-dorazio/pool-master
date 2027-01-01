@@ -47,6 +47,7 @@ import type {
   ListedContest,
   OpenContestWindow,
   RunningContestShape,
+  PersonNameFacts,
 } from '../domain';
 
 import type { ParticipantRanking, SportLeaguePageParticipant, ShownProviderId } from './sport-catalog-ports';
@@ -603,6 +604,14 @@ export interface LeagueMembershipRepository {
    */
   findCommissionersOfLeagues(leagueIds: readonly string[]): Promise<LeagueUser[]>;
   /**
+   * What one league's ACTIVE commissioners are called, earliest joiner first, for League settings
+   * (#4390), in two statements however many there are.
+   * Returns: each one's user id and the parts of their account a person is named from.
+   * Don't use for: whether the league keeps a commissioner (`findCommissioners`), or whom an email
+   * goes to (`UserRepository.findActiveCommissioners`).
+   */
+  findCommissionerNames(leagueId: string): Promise<NamedPerson[]>;
+  /**
    * The leagues each of the listed users is an ACTIVE member of, by league name, for the root
    * admin's Customers grid of users.
    * Returns: one row for each membership: the user's id, and its league's id, code and name.
@@ -655,7 +664,7 @@ export interface LeagueMembershipRepository {
 }
 
 /**
- * A squad with its seats (#1165): every membership, any status, in join order. Who sits in them,
+ * A squad with its active seats (#1165), in join order; one that ended is left out (#4390). Who sits in them,
  * and the role each holds in the league, are the users' and the leagues' owners'
  * (`squadDetailsOf`, `modules/squads/squad-details.ts`).
  */
@@ -667,6 +676,11 @@ export interface SquadWithSeats extends Squad {
 export interface MemberLeague {
   userId: string;
   league: CustomerUserLeague;
+}
+
+/** A person by id, with what `formatPersonName` names them from and nothing else of their account. */
+export interface NamedPerson extends PersonNameFacts {
+  id: string;
 }
 
 /** A person in a league. */
@@ -736,15 +750,15 @@ export interface SquadRepository {
    */
   findNameWithOwners(id: string): Promise<SquadNameWithOwners | null>;
   /**
-   * One squad with every seat on it, for the squad's page.
-   * Returns: the squad's own columns and its seats, any status, in join order.
+   * One squad with its active seats, for the squad's page.
+   * Returns: the squad's own columns and its active seats, in join order.
    * Don't use for: a check on the squad alone, its league or name (`findById`), or the Teams page
    * (`findAllWithSeatsOfLeague`).
    */
   findWithSeatsById(id: string): Promise<SquadWithSeats | null>;
   /**
-   * Every squad in the league, active and inactive, oldest first, each with every seat on it.
-   * Returns: each squad's own columns and its seats, any status, in join order.
+   * Every squad in the league, active and inactive, oldest first, each with its active seats.
+   * Returns: each squad's own columns and its active seats, in join order.
    * Don't use for: the squads alone, without seats (`findAllOfLeague`), or one squad's page
    * (`findWithSeatsById`).
    */

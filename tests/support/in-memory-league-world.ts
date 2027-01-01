@@ -335,6 +335,11 @@ export function inMemoryLeagueWorld(): InMemoryLeagueWorld {
     findCommissioners: async (leagueId) =>
       memberships.where((row) => row.leagueId === leagueId && row.role === LeagueRole.COMMISSIONER && isActiveMembership(row))
         .sort((a, b) => a.joinedAt.getTime() - b.joinedAt.getTime()),
+    findCommissionerNames: async (leagueId) =>
+      memberships.where((row) => row.leagueId === leagueId && row.role === LeagueRole.COMMISSIONER && isActiveMembership(row))
+        .sort((a, b) => a.joinedAt.getTime() - b.joinedAt.getTime())
+        .flatMap(({ userId }) => users.where((row) => row.id === userId))
+        .map(({ id, firstName, lastName, username, email }) => ({ id, firstName, lastName, username, email })),
     findByUser: async (userId) =>
       memberships.where((row) => row.userId === userId && isActiveMembership(row))
         .sort((a, b) => b.joinedAt.getTime() - a.joinedAt.getTime()),
@@ -373,7 +378,7 @@ export function inMemoryLeagueWorld(): InMemoryLeagueWorld {
 
   const withSeats = (squad: Squad): SquadWithSeats => ({
     ...squad,
-    seats: squadMemberships.where((row) => row.squadId === squad.id).sort((left, right) => left.joinedAt.getTime() - right.joinedAt.getTime()),
+    seats: squadMemberships.where((row) => row.squadId === squad.id && isActiveSquadMembership(row)).sort((left, right) => left.joinedAt.getTime() - right.joinedAt.getTime()),
   });
 
   // The adapter's citext name column: a name in another case is the same name (#3183).
@@ -387,7 +392,7 @@ export function inMemoryLeagueWorld(): InMemoryLeagueWorld {
     findActiveNames: unexercised('SquadRepository.findActiveNames'),
     findNameWithOwners: async (id) => {
       const squad = squads.get(id);
-      return squad ? { name: squad.name, owners: withSeats(squad).seats.filter(isActiveSquadMembership) } : null;
+      return squad ? { name: squad.name, owners: withSeats(squad).seats } : null;
     },
     findWithSeatsById: async (id) => {
       const squad = squads.get(id);

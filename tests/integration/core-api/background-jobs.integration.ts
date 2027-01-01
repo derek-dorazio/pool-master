@@ -21,7 +21,6 @@ import { integrationJobUnitOfWork, asWriteRouteCalls,
 } from '../helpers';
 import { expectSameStatementCount } from '../query-scaling';
 import {
-  BACKGROUND_JOB_ERROR_MAX_LENGTH,
 } from '../../../packages/core-api/src/adapters/prisma-background-job-repository';
 import { jobHandlers, TEST_JOB_START, testCurrentJobStart, testJobStarts, asTestLaidJob, viaSweep } from '../../support/in-memory-background-jobs';
 import { expectDefined } from '../../support/expect-defined';
@@ -41,6 +40,7 @@ import { deleteTestSportLeagues } from '../../support/test-slots';
 import { SyncLeagueEventsOf } from '../../../packages/core-api/src/modules/events/league-events-sync-job';
 import { EventSyncOf } from '../../../packages/core-api/src/modules/ingestion/event-sync-job-requests';
 import { enqueueOne, enqueueOneReturning } from '../../support/enqueue-one';
+import { TEST_JOB_RUNNER_TUNING, TEST_TUNING } from '../../support/system-config';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(() => teardownIntegrationTests());
@@ -79,7 +79,7 @@ describe('background job table (#1440)', () => {
       await asWriteRoute(() => enqueueOne(queue, BackgroundJobType.SYNC_EVENT_FIELD, syncPayload(eventId)));
     }
     const ran: string[] = [];
-    const runner = () => new BackgroundJobRunner({ starts: testJobStarts, now: () => new Date(),
+    const runner = () => new BackgroundJobRunner({ tuning: TEST_JOB_RUNNER_TUNING, starts: testJobStarts, now: () => new Date(),
       unitOfWork: integrationJobUnitOfWork(getAppPrisma()),
       jobs: repository(),
       handlers: jobHandlers({
@@ -227,7 +227,7 @@ describe('background job table (#1440)', () => {
     await jobs.enqueueAll([{ type: BackgroundJobType.SYNC_EVENT_FIELD, payload: syncPayload('fail'), start: TEST_JOB_START }]);
     const now = soonAfterQueued();
     const [retried, failed] = await jobs.claimDue({ now, limit: 2, leaseUntil: new Date(now.getTime() + 5 * MINUTE) });
-    const longError = 'x'.repeat(BACKGROUND_JOB_ERROR_MAX_LENGTH + 50);
+    const longError = 'x'.repeat(TEST_TUNING.jobs.errorMaxChars + 50);
 
     await jobs.markRetry(retried, { runAt: new Date(now.getTime() + MINUTE), error: 'provider timed out', errorType: JobErrorType.TIMEOUT });
     await jobs.markFailed(failed, { error: longError, errorType: JobErrorType.PROVIDER_ERROR, completedAt: now });
@@ -236,7 +236,7 @@ describe('background job table (#1440)', () => {
     const failedRow = await getPrisma().backgroundJob.findUniqueOrThrow({ where: { id: failed.id } });
     expect(retriedRow).toMatchObject({ status: BackgroundJobStatus.QUEUED, runAt: new Date(now.getTime() + MINUTE), leaseUntil: null, lastError: 'provider timed out', errorType: JobErrorType.TIMEOUT, changedCount: null });
     expect(failedRow).toMatchObject({ status: BackgroundJobStatus.FAILED, completedAt: now, leaseUntil: null, errorType: JobErrorType.PROVIDER_ERROR, changedCount: null });
-    expect(failedRow.lastError).toHaveLength(BACKGROUND_JOB_ERROR_MAX_LENGTH);
+    expect(failedRow.lastError).toHaveLength(TEST_TUNING.jobs.errorMaxChars);
   });
 
   it('counts the jobs whose latest try hit an error type since a time, failed or waiting to retry, grouped by scope, leaving out older, succeeded and other-error jobs (#1881)', async () => {
@@ -290,7 +290,7 @@ describe('background job table (#1440)', () => {
       });
     }
 
-    await asWriteRoute(() => expect(new BackgroundJobRetention(repository()).purge(now)).resolves.toBe(3));
+    await asWriteRoute(() => expect(new BackgroundJobRetention(repository(), TEST_TUNING.kept.operatorRowsDays).purge(now)).resolves.toBe(3));
 
     const kept = await getPrisma().backgroundJob.findMany({ select: { payload: true } });
     expect(kept.map((row) => labelOfEvent.get((row.payload as { sportEventId: string }).sportEventId) ?? '').sort((a, b) => a.localeCompare(b)))
@@ -311,7 +311,7 @@ describe('background job table (#1440)', () => {
     const heldEventId = randomUUID();
     const jobs = repository();
     const queue = new BackgroundJobQueue({ now: () => new Date(), jobs, currentStart: testCurrentJobStart });
-    const runner = new BackgroundJobRunner({ starts: testJobStarts, now: () => new Date(),
+    const runner = new BackgroundJobRunner({ tuning: TEST_JOB_RUNNER_TUNING, starts: testJobStarts, now: () => new Date(),
       unitOfWork: integrationJobUnitOfWork(getAppPrisma()),
       jobs,
       handlers: jobHandlers({ RELEASE_SPORT_EVENT: releaseSportEventJobHandler({ autoReleaseEvent: async () => expectDefined(attempts.shift()) }) }),

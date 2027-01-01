@@ -30,7 +30,6 @@ import {
   type MatchPlace,
   MatchPlaceMap,
   matchPlaceOf,
-  SportEventStatus,
   type SportEventRound,
   type SportEventRoundMatchSchedule,
   type SportEventRoundMatchScheduledGame,
@@ -54,7 +53,9 @@ import {
   soleItem,
   SyncWriteDisposition,
   SyncWriteSubject,
-  gameKickoffWithPrecisionOf, UnplacedProviderGameReason } from '@poolmaster/shared/domain';
+  gameKickoffWithPrecisionOf, UnplacedProviderGameReason,
+  isEventReleased,
+} from '@poolmaster/shared/domain';
 import { DomainEventType } from '../domain-events/domain-event';
 import { isSportEventError, SportEventError } from './errors';
 import type { DomainEvents } from '../domain-events/domain-events';
@@ -388,7 +389,7 @@ export class ProviderGameSlateService {
     // A draft's seats are read, and the field and the empty-seat finding follow them, before the
     // slate's unit: they stand whatever the load does, as a bracket the seats cannot load yet is
     // refused (BRACKET_INVALID) and rolls the load back.
-    const seeded = event.status === SportEventStatus.DRAFT ? await this.deps.seats.seatedBracket(event, eventRounds.neutralRounds) : null;
+    const seeded = isEventReleased(event) ? null : await this.deps.seats.seatedBracket(event, eventRounds.neutralRounds);
     // The sync's one read of the event's games, under the event's lock; each step is handed them.
     const before = await this.heldGames(event.id, ownInput);
     // The slate's writes and what they move commit with the field sync (#3111, #3061); a refusal
@@ -542,7 +543,7 @@ export class ProviderGameSlateService {
     if (skipReason(event) !== null) return [];
     const [rounds, seatsFed] = await Promise.all([this.eventRounds(event.id, input), this.deps.seats.isSeatsFed(event.id)]);
     const eventRounds: EventRounds = { ...rounds, seatsFed };
-    if (event.status === SportEventStatus.DRAFT) return gamesWithNoRoundStated(input.games, eventRounds);
+    if (!isEventReleased(event)) return gamesWithNoRoundStated(input.games, eventRounds);
     const paired = input.games.filter((game): game is PairedScheduledGame => game.teams !== null);
     const fieldRows = await this.fieldRows(event, { providerCode: input.providerCode, games: paired }, seatsFed);
     if (fieldRows === null) return gamesWithNoRoundStated(input.games, eventRounds);
@@ -552,7 +553,7 @@ export class ProviderGameSlateService {
   /** `unplacedGames`' answer from what the games are placed by, already read: a sync's, as its writes left the event. */
   private async unplacedIn(event: BracketSyncTarget, listed: ProviderGameSlateInput['games'], { eventRounds, fieldRows, stored: held }: Placement): Promise<UnplacedProviderGame[]> {
     const notStated = gamesWithNoRoundStated(listed, eventRounds);
-    if (event.status === SportEventStatus.DRAFT) return notStated;
+    if (!isEventReleased(event)) return notStated;
     const stored = held.matches;
     const games = eventRounds.seatsFed ? seatedGamesOf(fieldRows.onField, stored, fieldRows.rowOf) : fieldRows.onField;
     const { matches: slate } = slateOf(games, fieldRows.rowOf, eventRounds, stored);

@@ -6,11 +6,12 @@
  */
 import { lockedSweeps, type Sweep, type SweepFactory } from '../../packages/core-api/src/core/locked-sweep';
 import { calledVia, testJobStarts, viaSweep } from './in-memory-background-jobs';
+import { TEST_TUNING } from './system-config';
 
 export function runnableSweep<Scheduler extends object>(make: (sweeps: SweepFactory) => Scheduler): Scheduler & { runSweep(): Promise<void> } {
   let made: Sweep | undefined;
   const scheduler = make((options, work) => {
-    made = lockedSweeps(testJobStarts)(options, work);
+    made = lockedSweeps(testJobStarts, { recheckMs: TEST_TUNING.checkEvery.fastMs })(options, work);
     return made;
   });
   // A test that calls the scheduler's own method stands for its sweep, so it runs in a sweep's scope (#3414).

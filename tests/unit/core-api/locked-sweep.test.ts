@@ -4,6 +4,7 @@
  * each clock-driven email kind (#845) run on one.
  */
 import { lockedSweeps, type LockedSweepOptions } from '../../../packages/core-api/src/core/locked-sweep';
+import { JobLockKey } from '../../../packages/core-api/src/core/job-lock';
 import { memoizedRead, ReadMemoKey } from '../../../packages/core-api/src/core/request-read-memo';
 import { JobStarts } from '../../../packages/core-api/src/core/job-start';
 import { JobTrigger, type JobStart } from '@poolmaster/shared/domain';
@@ -11,6 +12,7 @@ import { fakeLogger } from '../../support/fake-logger';
 import { heldElsewhere, heldHere } from '../../support/job-locks';
 import { asPrismaClient } from '../../support/prisma-double';
 import { passThroughUnitOfWork } from '../../support/unit-of-work';
+import { TEST_TUNING } from '../../support/system-config';
 
 const INTERVAL_MS = 60 * 1000;
 
@@ -18,9 +20,9 @@ const INTERVAL_MS = 60 * 1000;
 const starts = new JobStarts();
 
 function lockedSweep(work: () => Promise<void>, options: Partial<LockedSweepOptions> = {}) {
-  return lockedSweeps(starts)({
+  return lockedSweeps(starts, { recheckMs: TEST_TUNING.checkEvery.fastMs })({
     unitOfWork: passThroughUnitOfWork,
-    lockKey: 'test-sweep',
+    lockKey: JobLockKey.NIGHTLY_CLEANUP,
     jobLock: heldHere(),
     intervalMs: INTERVAL_MS,
     label: 'test sweep',
@@ -46,7 +48,7 @@ describe('LockedSweep', () => {
     await lockedSweep(work, { jobLock }).run();
 
     expect(work).toHaveBeenCalledTimes(1);
-    expect(keys).toEqual(['test-sweep']);
+    expect(keys).toEqual([JobLockKey.NIGHTLY_CLEANUP]);
   });
 
   it('does no work, and logs at debug, when another server task holds the lock', async () => {
@@ -56,7 +58,7 @@ describe('LockedSweep', () => {
     await lockedSweep(work, { jobLock: heldElsewhere(), logger }).run();
 
     expect(work).not.toHaveBeenCalled();
-    expect(logger.debug).toHaveBeenCalledWith({ action: 'lockedSweep.heldElsewhere', data: { lockKey: 'test-sweep' } }, expect.any(String));
+    expect(logger.debug).toHaveBeenCalledWith({ action: 'lockedSweep.heldElsewhere', data: { lockKey: JobLockKey.NIGHTLY_CLEANUP } }, expect.any(String));
   });
 
   it('skips a run that comes due while the last one is still running, and runs again after it ends', async () => {
@@ -70,7 +72,7 @@ describe('LockedSweep', () => {
     await sweep.run();
 
     expect(work).toHaveBeenCalledTimes(1);
-    expect(logger.warn).toHaveBeenCalledWith({ action: 'lockedSweep.overlap', data: { lockKey: 'test-sweep' } }, 'Skipped the test sweep because the previous one is still running');
+    expect(logger.warn).toHaveBeenCalledWith({ action: 'lockedSweep.overlap', data: { lockKey: JobLockKey.NIGHTLY_CLEANUP } }, 'Skipped the test sweep because the previous one is still running');
     finishFirst();
     await first;
     await sweep.run();
@@ -85,7 +87,7 @@ describe('LockedSweep', () => {
     await expect(sweep.run()).resolves.toBeUndefined();
     await sweep.run();
 
-    expect(logger.error).toHaveBeenCalledWith({ action: 'lockedSweep.failed', data: { lockKey: 'test-sweep', error: 'db down' } }, 'The test sweep failed');
+    expect(logger.error).toHaveBeenCalledWith({ action: 'lockedSweep.failed', data: { lockKey: JobLockKey.NIGHTLY_CLEANUP, error: 'db down' } }, 'The test sweep failed');
     expect(work).toHaveBeenCalledTimes(2);
   });
 
@@ -94,7 +96,7 @@ describe('LockedSweep', () => {
 
     await lockedSweep(jest.fn<Promise<void>, []>().mockRejectedValue('db down'), { logger }).run();
 
-    expect(logger.error).toHaveBeenCalledWith({ action: 'lockedSweep.failed', data: { lockKey: 'test-sweep', error: 'db down' } }, expect.any(String));
+    expect(logger.error).toHaveBeenCalledWith({ action: 'lockedSweep.failed', data: { lockKey: JobLockKey.NIGHTLY_CLEANUP, error: 'db down' } }, expect.any(String));
   });
 
   it('gives each run its own read memo, so a read the run repeats is made once per run', async () => {
@@ -227,7 +229,7 @@ describe('LockedSweep', () => {
 
         expect(work).toHaveBeenCalledTimes(2);
         expect(logger.error).toHaveBeenCalledWith(
-          { action: 'lockedSweep.intervalReadFailed', data: { lockKey: 'test-sweep', error: 'settings unreadable' } },
+          { action: 'lockedSweep.intervalReadFailed', data: { lockKey: JobLockKey.NIGHTLY_CLEANUP, error: 'settings unreadable' } },
           expect.any(String),
         );
         sweep.stop();

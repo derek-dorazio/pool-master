@@ -24,7 +24,7 @@ import {
   LiveScoreResultSchema,
   type LiveScoreResult,
 } from '@poolmaster/shared/dto';
-import { providerRowOf, type ProviderCode, JobErrorType, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingReason, SyncWriteDisposition, SyncWriteSubject, eventTakesScores, SportEventStatus } from '@poolmaster/shared/domain';
+import { providerRowOf, type ProviderCode, JobErrorType, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingReason, SyncWriteDisposition, SyncWriteSubject, eventTakesScores, SportEventStatus, isEventStanding } from '@poolmaster/shared/domain';
 import type { LiveScoreTargetRead } from '@poolmaster/shared/db';
 import type { SyncWriteDiagnostics } from './sync-write-diagnostics';
 import { emptySyncWriteDiagnostics, summarizeSyncWriteRows } from './sync-write-diagnostics';
@@ -369,7 +369,7 @@ async function raiseUnwrittenResults(
   result: LiveScoreResult,
   reason: typeof ProviderSyncFindingReason.RESULTS_DIFFER_FROM_STORED | typeof ProviderSyncFindingReason.CHAMPIONSHIP_YEAR_CLOSED,
 ): Promise<void> {
-  if (sportEvent.status === SportEventStatus.DRAFT || sportEvent.status === SportEventStatus.CANCELLED) return;
+  if (!isEventStanding(sportEvent)) return;
   const writer = deps.scoringFamilyForEvent({ sport: sportEvent.sport, scoringFamily: sportEvent.scoringFamily }).liveScores;
   const differs = writer === null ? null : differsFor(writer, deps, { id: sportEvent.id, fieldSource: sportEvent.fieldSource }, result);
   if (differs === null) return;

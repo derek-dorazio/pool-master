@@ -65,10 +65,13 @@ function contestDetail(overrides: Partial<ContestDetail> = {}): ContestDetail {
     times: { locksAt: CONTEST_LOCK, startsAt: CONTEST_START },
     pickWindows: new Map([[expectDefined(contest.coveredSlots.at(0)).contestSeasonSlotId, { closesAt: CONTEST_START, isOpen: true, isRevealed: false, hasClosed: false }]]),
     isPickingOver: false,
+    resultsShown: false,
     myEntryIds: ['entry-1'],
     entriesPerContest: 50,
     isFull: false,
     entriesOpen: true,
+    canOpen: false,
+    canDelete: false,
     entryRefusal: null,
     canWithdraw: true,
     canManage: false,
@@ -78,7 +81,7 @@ function contestDetail(overrides: Partial<ContestDetail> = {}): ContestDetail {
 
 function contestService(overrides: Partial<ContestService> = {}) {
   const defaults = {
-    listCurrentContests: jest.fn((..._args: unknown[]) => Promise.resolve({ contests: [{ contest, locksAt: CONTEST_LOCK, startsAt: CONTEST_START, eventName: MASTERS_NAME, entriesOpen: true }], noneInAnyView: false })),
+    listCurrentContests: jest.fn((..._args: unknown[]) => Promise.resolve({ contests: [{ contest, locksAt: CONTEST_LOCK, startsAt: CONTEST_START, eventName: MASTERS_NAME, entriesOpen: true, canOpen: false, canDelete: false }], noneInAnyView: false })),
     getContestDetail: jest.fn((..._args: unknown[]) => Promise.resolve<ContestDetail | null>(contestDetail())),
     getCreatedContestDetail: jest.fn((..._args: unknown[]) => Promise.resolve<ContestDetail | null>(contestDetail())),
     listMyLeagueEntries: jest.fn((..._args: unknown[]) => Promise.resolve([mine])),
@@ -122,8 +125,8 @@ describe('contest read handlers', () => {
     const later = buildContest({ id: 'contest-2', leagueId: 'league-1', status: ContestStatus.ACTIVE });
     const fake = contestService({
       listCurrentContests: jest.fn((..._args: unknown[]) => Promise.resolve({ noneInAnyView: false, contests: [
-        { contest, locksAt: CONTEST_LOCK, startsAt: CONTEST_START, eventName: MASTERS_NAME, entriesOpen: true },
-        { contest: later, locksAt: null, startsAt: null, eventName: null, entriesOpen: false },
+        { contest, locksAt: CONTEST_LOCK, startsAt: CONTEST_START, eventName: MASTERS_NAME, entriesOpen: true, canOpen: false, canDelete: false },
+        { contest: later, locksAt: null, startsAt: null, eventName: null, entriesOpen: false, canOpen: false, canDelete: false },
       ] })),
     });
 
@@ -137,7 +140,7 @@ describe('contest read handlers', () => {
     ]);
     // A contest list row carries no covered slots, events, counts or viewer answers (#3980).
     expect(Object.keys(expectDefined(contests.at(0))).sort()).toEqual([
-      'board', 'championshipYear', 'contestFormat', 'contestType', 'drawnAt', 'entriesOpen', 'eventName', 'id', 'leagueId', 'locksAt', 'membersPick', 'name', 'sport', 'sportUrlSegment', 'startsAt', 'status',
+      'board', 'canDelete', 'canOpen', 'championshipYear', 'contestFormat', 'contestType', 'drawnAt', 'entriesOpen', 'eventName', 'id', 'leagueId', 'locksAt', 'membersPick', 'name', 'sport', 'sportUrlSegment', 'startsAt', 'status',
     ]);
     expect(fake.getContestDetail).not.toHaveBeenCalled();
   });

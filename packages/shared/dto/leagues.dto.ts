@@ -10,6 +10,7 @@ import {
   EventEmailDelivery,
   InvitationState,
   InviteType,
+  LeagueChangeRefusal,
   LeagueFeatureSwitch,
   LeagueIconKey,
   LeagueMembershipStatus,
@@ -112,7 +113,7 @@ const UpdateLeagueChampionshipSettingsRequestSchema = z.object({
 }).describe('Commissioner request payload for the league\'s championship settings: whether the championship and the cups show, the championship\'s name, points profile, which finishes count and whether the Hall of Lame shows, replaced together. A setting the league\'s plan leaves out is sent as it stands. A new points or championship profile rescores the open championship year and every cup not yet crowned; a closed year and a crowned cup keep the profiles they were frozen on.');
 export type UpdateLeagueChampionshipSettingsRequest = z.infer<typeof UpdateLeagueChampionshipSettingsRequestSchema>;
 
-export const UpdateLeagueEventEmailSettingsRequestSchema = z.object({
+const UpdateLeagueEventEmailSettingsRequestSchema = z.object({
   favoriteSportLeagueIds: z
     .array(z.uuid())
     .max(200)
@@ -121,10 +122,12 @@ export const UpdateLeagueEventEmailSettingsRequestSchema = z.object({
 }).describe('Commissioner request payload for the league\'s favorite sports and how its commissioners hear about upcoming events (#851, #2709): which sport leagues, and one email per event or a weekly digest, replaced together.');
 export type UpdateLeagueEventEmailSettingsRequest = z.infer<typeof UpdateLeagueEventEmailSettingsRequestSchema>;
 
-export const LeagueFavoriteSportLeaguesResponseSchema = z.object({
+export const LeagueSettingsResponseSchema = z.object({
+  commissioners: z.array(MemberUserDtoSchema).describe('The league\'s active commissioners, each by id and name, in the order they joined, first first; a client shows them in this order (#4390).'),
   favoriteSportLeagueIds: z.array(z.uuid()).describe('The league\'s favorite sport leagues (#2709), in the platform\'s sport league order (its sport\'s place, then name). Empty: no favorites, and the commissioners hear about every sport league.'),
-}).describe('A league\'s favorite sport leagues (#2709), for its settings and the favorites form. Favorites never restrict anything. Don\'t use for Create contest\'s menu: getCreateContestMenu gives its favorites with its used leagues.');
-export type LeagueFavoriteSportLeaguesResponse = z.infer<typeof LeagueFavoriteSportLeaguesResponseSchema>;
+}).describe('What the League settings pages show a commissioner beyond the league itself: who the commissioners are and the league\'s favorite sport leagues (#2709), which never restrict anything.');
+export type LeagueSettingsResponse = z.infer<typeof LeagueSettingsResponseSchema>;
+export type LeagueEventEmailSettingsResponse = z.infer<typeof LeagueEventEmailSettingsResponseSchema>;
 
 export const SendLeagueInvitationsRequestSchema = z.object({
   emails: z.array(EmailInputSchema).min(1).max(50).describe('Email recipients to invite into the league.'),
@@ -296,36 +299,50 @@ export const LeagueResponseSchema = z.object({
 }).describe('Single-league response.');
 export type LeagueResponse = z.infer<typeof LeagueResponseSchema>;
 
+export const LeagueEventEmailSettingsResponseSchema = LeagueResponseSchema.extend({
+  favoriteSportLeagueIds: LeagueSettingsResponseSchema.shape.favoriteSportLeagueIds,
+}).describe('The league as its event email settings save leaves it, with the favorites as saved: every value the favorites form holds.');
+
 /**
  * The league-context call (#202 step 3.4, access rule A8).
  *
  * This is the ONE response that carries the viewer's relationship to a league, and it carries
  * it as the canonical edges rather than as flags: the viewer's `LeagueMembership` in this
- * league, and their `SquadMembership` in it. The client fetches this once on league selection
+ * league, and their `SquadMembership` in it, each only while it is active. The client fetches this once on league selection
  * and holds it for the session, so every league-scoped response after it — squads, members,
  * contests, entries — carries none.
  *
- * `null` for either edge means the viewer has none. A root admin reading a league they do not
- * belong to is the case that produces a null membership.
+ * `null` for either edge means the viewer holds none now. A root admin reading a league they do not
+ * belong to, or have left, is the case that produces a null membership.
  *
- * Two answers ride beside the edges: `managesLeague` (#2943), whether the viewer may run the
+ * Answers ride beside the edges: `managesLeague` (#2943), whether the viewer may run the
  * league's commissioner tools, by the rule the commissioner routes enforce; and
  * `seesSetupGuide` (#2962), whether they hold an active commissioner membership of their own,
- * which the setup guide follows. A client reads both rather than working them out from the
- * membership role and the user.
+ * which the setup guide follows; `changeRefusal` (#4382), why the league takes no changes now;
+ * and `canLeave`, `canActivate` and `canDelete` (#4382), each answered by its own write's rule. A
+ * client reads them rather than working them out from the league's status, the membership role and
+ * the user.
  */
 export const LeagueContextResponseSchema = z.object({
   league: LeagueDtoSchema,
   membership: LeagueMembershipDtoSchema.nullable()
-    .describe("The viewer's membership in this league, or null when they have none."),
+    .describe("The viewer's active membership in this league, or null when they hold none, one that has ended included. It is never an INACTIVE one, so a membership here says the viewer is an active member; compare no status."),
   squadMembership: SquadMembershipDtoSchema.nullable()
-    .describe("The viewer's squad membership within this league, or null when they hold none."),
+    .describe("The viewer's active squad membership within this league, or null when they hold none, one that has ended included. It is never an INACTIVE one, so `squadMembership.squadId` is the viewer's own team; compare no status."),
   seesSetupGuide: z.boolean()
     .describe("Whether the viewer is shown the league's setup guide: they hold an active COMMISSIONER membership of their own. A root admin who manages the league without one is not. A client reads the setup guide only when this is true."),
   managesLeague: z.boolean()
     .describe("Whether the viewer may manage this league, by the rule the commissioner routes enforce: a root admin, or an active member whose role is COMMISSIONER. A client offers commissioner tools from this and works out no rule of its own."),
   squadName: z.string().nullable()
     .describe("The name of the squad in squadMembership, or null when squadMembership is null. The league menu names the viewer's team from it."),
+  changeRefusal: z.enum(LeagueChangeRefusal).nullable()
+    .describe("Why this league takes no changes now, by the same rule its writes refuse by: 400 LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE, or 400 LEAGUE_INACTIVE from the ones that invite, add or replace someone; null while it takes them. LEAGUE_INACTIVE: the league has been inactivated. A client turns the league's member and commissioner writes off with this reason, and sends a viewer away from an edit page, while it is set. Don't use for: leaving, activating or deleting the league (`canLeave`, `canActivate`, `canDelete`), cancelling an invitation (its own `canRevoke`: an inactive league still cancels them), expanding a contest as a root admin (allowed), or whether the viewer may manage it (`managesLeague`)."),
+  canLeave: z.boolean()
+    .describe("Whether the viewer can leave this league now: they hold an active membership in it and the league takes changes. A client offers Leave league only when this is true. The write still refuses the league's last active commissioner (LEAGUE_LAST_COMMISSIONER_REQUIRED)."),
+  canActivate: z.boolean()
+    .describe("Whether the viewer can activate this league now: they manage it and it is inactive. A client offers Activate league when this is true."),
+  canDelete: z.boolean()
+    .describe("Whether the viewer can permanently delete this league now: they manage it and it is inactive, since a league is inactivated first. A client offers Delete league only when this is true; the write also asks for the league code typed back."),
 }).describe("A league together with the viewer's own membership edges in it. Fetched once per league; nothing else repeats this context.");
 export type LeagueContextResponse = z.infer<typeof LeagueContextResponseSchema>;
 
@@ -418,7 +435,8 @@ registerSchema('DeleteLeagueRequest', DeleteLeagueRequestSchema);
 registerSchema('UpdateLeagueDetailsRequest', UpdateLeagueDetailsRequestSchema);
 registerSchema('UpdateLeagueChampionshipSettingsRequest', UpdateLeagueChampionshipSettingsRequestSchema);
 registerSchema('UpdateLeagueEventEmailSettingsRequest', UpdateLeagueEventEmailSettingsRequestSchema);
-registerSchema('LeagueFavoriteSportLeaguesResponse', LeagueFavoriteSportLeaguesResponseSchema);
+registerSchema('LeagueSettingsResponse', LeagueSettingsResponseSchema);
+registerSchema('LeagueEventEmailSettingsResponse', LeagueEventEmailSettingsResponseSchema);
 registerSchema('SendLeagueInvitationsRequest', SendLeagueInvitationsRequestSchema);
 registerSchema('GenerateInviteLinkRequest', GenerateInviteLinkRequestSchema);
 registerSchema('ChangeLeagueMemberRoleRequest', ChangeLeagueMemberRoleRequestSchema);
