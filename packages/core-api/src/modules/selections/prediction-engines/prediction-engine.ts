@@ -42,7 +42,9 @@ export function byKickoffThenPlace(left: PickScreenGameOrder, right: PickScreenG
 export const PredictionIssueKind = {
   /** A game of the week has no pick. */
   WEEK_INCOMPLETE: 'WEEK_INCOMPLETE',
-  /** A confidence pool's values are not 1 to the week's game count, each used once. */
+  /** A confidence pool's pick holds no value. */
+  CONFIDENCE_MISSING: 'CONFIDENCE_MISSING',
+  /** A confidence pool's picks all hold a value, but not 1 to the week's game count, each used once. */
   CONFIDENCE_INVALID: 'CONFIDENCE_INVALID',
   /** No guess of the tiebreaker game's total points: a bracket's final (#721), a week's last game (#717). */
   TIEBREAKER_MISSING: 'TIEBREAKER_MISSING',
@@ -57,6 +59,7 @@ export type PredictionIssueKind = (typeof PredictionIssueKind)[keyof typeof Pred
 
 export type PredictionIssue =
   | { kind: typeof PredictionIssueKind.WEEK_INCOMPLETE; pickedCount: number; gameCount: number }
+  | { kind: typeof PredictionIssueKind.CONFIDENCE_MISSING }
   | { kind: typeof PredictionIssueKind.CONFIDENCE_INVALID }
   | { kind: typeof PredictionIssueKind.TIEBREAKER_MISSING }
   | { kind: typeof PredictionIssueKind.ONE_PICK_REQUIRED; pickedCount: number }

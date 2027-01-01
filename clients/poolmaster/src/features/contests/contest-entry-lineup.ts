@@ -1,5 +1,5 @@
-import { displayString } from '@poolmaster/contract/display-strings';
-import { ContestType, formatDollars } from '@poolmaster/contract';
+import { displayString, enumLabel } from '@poolmaster/contract/display-strings';
+import { ContestType, PicksSubmitRefusal, formatDollars } from '@poolmaster/contract';
 import type { SelectionPickResponse, SelectionStateResponse } from '@/lib/api';
 import type { SelectionGroup } from './contest-entry-selection';
 
@@ -7,8 +7,8 @@ type SelectionState = SelectionStateResponse;
 
 /**
  * What differs between ways of picking on the entry page, mirroring the server's selection
- * engines: how a tap changes the lineup before the server answers, and what beyond a full lineup
- * keeps Submit disabled. The page shell (header, tiebreaker, Submit) is shared.
+ * engines: how a tap changes the lineup before the server answers. The page shell (header,
+ * tiebreaker, Submit) is shared.
  */
 type LineupRules = {
   /**
@@ -16,8 +16,6 @@ type LineupRules = {
    * unselected, anyone else selected.
    */
   applySelection: (selectionState: SelectionState, participantId: string, entryId: string) => SelectionState;
-  /** Why a full lineup still cannot be submitted, in the words the page shows, or null. */
-  submitBlockedReason: (selectionState: SelectionState) => string | null;
 };
 
 /** A tiered group's picks after a tap, for a setup preview's trial picks: unselect a held golfer, swap the newest on a full tier. */
@@ -113,6 +111,7 @@ export function mergePickChange(selectionState: SelectionState, change: Selectio
   return {
     ...merged,
     selectionGroups,
+    submitRefusal: change.submitRefusal,
     lineupSummary: change.lineupSummary,
   };
 }
@@ -124,14 +123,13 @@ export function mergePickChange(selectionState: SelectionState, change: Selectio
  */
 const TIERED_LINEUP_RULES: LineupRules = {
   applySelection: (selectionState) => selectionState,
-  submitBlockedReason: () => null,
 };
 
 /** The contest types the roster selection room serves, as its answer types them (#3370). */
 type RosterContestType = SelectionStateResponse['contestType'];
 
 /**
- * Each roster type's lineup rules: how a tap changes the lineup and what holds a submit. Keyed by
+ * Each roster type's lineup rules: how a tap changes the lineup. Keyed by
  * every type the roster room's answer can name, so a new roster type fails to compile until it has
  * lineup rules (#3370).
  */
@@ -142,19 +140,24 @@ export const LINEUP_RULES: Record<RosterContestType, LineupRules> = {
     // (`mergePickChange`): the web never adds prices up itself (#3162).
     applySelection: (selectionState, participantId) => withGroupSelection(selectionState, participantId, (group) =>
       getNextBudgetSelectedParticipantIds(group, participantId)),
-    submitBlockedReason: ({ lineupSummary }) => lineupSummary?.isOverBudget
-      ? displayString('page.contests.lineupOverBudget', { spent: formatDollars(lineupSummary.spent), cap: formatDollars(lineupSummary.salaryCap) })
-      : null,
   },
   // Nobody picks in a random draw: the commissioner's draw deals every entry's golfers and
   // submits the entry, so a tap changes nothing and there is never anything to submit by hand.
   [ContestType.RANDOM_DRAW]: {
     applySelection: (selectionState) => selectionState,
-    submitBlockedReason: () => displayString('page.contests.lineupDrawNothing'),
   },
   // A Clutch Card picks one player per tier (#2030); it has no entry screen until that slice.
   [ContestType.CLUTCH_CARD]: TIERED_LINEUP_RULES,
 };
+
+/** The words for the API's reason the viewed lineup cannot be submitted, naming what an over-budget one costs. */
+export function lineupSubmitRefusalHint({ lineupSummary }: Pick<SelectionState, 'lineupSummary'>, refusal: PicksSubmitRefusal): string {
+  if (refusal === PicksSubmitRefusal.PICKS_INCOMPLETE) return displayString('page.contests.rosterPickFullLineup');
+  if (refusal === PicksSubmitRefusal.OVER_BUDGET && lineupSummary) {
+    return displayString('page.contests.lineupOverBudget', { spent: formatDollars(lineupSummary.spent), cap: formatDollars(lineupSummary.salaryCap) });
+  }
+  return enumLabel('PicksSubmitRefusal', refusal);
+}
 
 /** The lineup rules for the roster room's contest type, as its answer names it. */
 export function lineupRulesFor(contestType: RosterContestType): LineupRules {

@@ -107,6 +107,7 @@ export function toSelectionStateResponse(view: SelectionView): SelectionStateRes
     selectedEntryId: view.selectedEntryId,
     askedEntryHidden: view.askedEntryHidden,
     selectedEntryName: view.selectedEntryName,
+    submitRefusal: view.submitRefusal,
     tiebreakerValue: view.tiebreakerValue,
     tiebreaker: view.tiebreaker,
     selectionGroups: view.selectionGroups.map(toSelectionGroupDto),
@@ -124,6 +125,7 @@ export function toSelectionPickResponse(result: SelectionPickResult): SelectionP
     sportEventId: result.sportEventId,
     entryStatus: result.entryStatus,
     returnedToDraft: result.returnedToDraft,
+    submitRefusal: result.submitRefusal,
     picks: result.picks.map(toPickHistoryDto),
     lineupSummary: result.lineupSummary,
   };

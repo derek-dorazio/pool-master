@@ -3,7 +3,7 @@
  */
 import { z } from 'zod';
 import { registerSchema } from './schema-registry';
-import { ContestEntryStatus, SelectionStatus, ContestType, SportEventParticipantStatus } from '@poolmaster/contract';
+import { ContestEntryStatus, PicksSubmitRefusal, SelectionStatus, ContestType, SportEventParticipantStatus } from '@poolmaster/contract';
 import { RosterContestTypes } from '../domain/contest-validity';
 import { ContestTiebreakerDtoSchema } from './contest-tiebreaker.dto';
 import { ContestEntryNameSchema } from './contests.dto';
@@ -114,11 +114,12 @@ export const SelectionStateResponseSchema = z.object({
   selectedEntryId: z.string().nullable().optional(),
   askedEntryHidden: z.boolean().describe('Whether the entry asked for (`entryId`) is one whose picks the viewer may not see in this event (#3133): another team\'s, while the event\'s picks are still hidden, or no entry of the contest. The room then answers the viewer\'s own entry (`selectedEntryId`) instead. False when no entry is asked for. A client shows the asked entry\'s picks as hidden on this answer alone, never by comparing `selectedEntryId` with the entry it asked for.'),
   selectedEntryName: z.string().nullable().optional(),
+  submitRefusal: z.enum(PicksSubmitRefusal).nullable().describe('Why the caller cannot submit the viewed entry\'s picks now, by the rules submitContestEntry refuses by; null when they can (#4364). The first that applies: PICKS_CLOSED (the picks take no changes: another team\'s entry, no entry viewed, a contest that is not picking, an inactive league, a dealt draw, or a passed lock), ALREADY_SUBMITTED (nothing is left to submit; a second submit is not refused, and saves only a name or tiebreaker it carries), PICKS_INCOMPLETE (a roster place or a tier still owed a pick, or a draw that has not dealt yet), OVER_BUDGET. It says nothing of the tiebreaker, which the submit itself can carry: where `tiebreaker` is set and `tiebreakerValue` is null, the submit must send one.'),
   tiebreakerValue: z.number().nullable().optional(),
   tiebreaker: ContestTiebreakerDtoSchema.nullable().describe('The contest\'s tiebreaker (#368): what the viewed entry guesses and the range a save takes; null when the contest has none, and its entries guess nothing.'),
   selectionGroups: z.array(SelectionGroupDtoSchema).optional(),
   isComplete: z.boolean().describe('Whether every entry in `entries` holds a full roster; false when it lists none.'),
-  lineupSummary: SelectionBudgetLineupSummaryDtoSchema.nullable().optional().describe('The viewed entry\'s lineup summary, tagged by contest type: only budget contests carry one today. Null when there is no viewed entry or the type has none.'),
+  lineupSummary: SelectionBudgetLineupSummaryDtoSchema.nullable().optional().describe('The viewed entry\'s lineup summary: its spend against the cap. Null when there is no viewed entry, and for every contest with no budget (a tiered contest or a draw), so a client shows a budget line when this is set and never asks for the contest type.'),
 }).describe('Selection-state response.');
 export type SelectionStateResponse = z.infer<typeof SelectionStateResponseSchema>;
 
@@ -128,6 +129,7 @@ export const SelectionPickResponseSchema = z.object({
   sportEventId: z.string().describe('The contest event the pick is in: the event of the field row it names (#713).'),
   entryStatus: z.enum(ContestEntryStatus).describe('The entry\'s status in the event after the change: a change that leaves a submitted lineup short, or over a budget contest\'s cap, sends it back to DRAFT.'),
   returnedToDraft: z.boolean().describe('Whether this change sent the entry\'s submitted lineup back to DRAFT. The server decides it where it makes the change; a client tells the member from this, and never compares the status before and after.'),
+  submitRefusal: z.enum(PicksSubmitRefusal).nullable().describe('Why the entry\'s picks cannot be submitted after the change, as the room\'s own `submitRefusal` answers it; null when they can (#4364).'),
   picks: z.array(PickHistoryDtoSchema).describe('Every one of the entry\'s picks in the event after the change, oldest first: the room replaces the entry\'s picks with these, which also puts right a full-tier swap it guessed differently.'),
   lineupSummary: SelectionBudgetLineupSummaryDtoSchema.nullable().describe('The entry\'s lineup summary after the change: only budget contests carry one, null otherwise.'),
 }).describe('What one pick change left on the entry (#1259): only what changed, for the room to merge into what it shows. Never the whole room.');

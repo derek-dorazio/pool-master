@@ -85,6 +85,8 @@ import {
   rankedSlate,
   type SeasonSlotPoll,
   MatchStatus,
+  picksCheckTimesOf,
+  type CheckTimes,
 } from '@poolmaster/shared/domain';
 import { slotLabel } from '@poolmaster/shared/display-strings';
 import { gamePickTeamOf, teamByFieldRow, weekGameKickoff, weekGameSidesOf, type GamePickTeam, type WeekGameSide } from './week-games';
@@ -263,7 +265,9 @@ export interface GamePickGame {
   kickoff: Date;
   /** Whether `kickoff` is the game's own scheduled time (#3140). */
   kickoffScheduled: boolean;
-  /** The game's sides, side 1 first. */
+  /** Neither side is at home (`matchScheduleNaming`). */
+  isNeutralSite: boolean;
+  /** The game's sides, in the order a schedule names them (`matchScheduleNaming`). */
   sides: GamePickSide[];
   /** When the game's pick locks (#3079), by the rule `locked` applies (`matchPickLocksAt`); null while it has none. */
   locksAt: Date | null;
@@ -346,6 +350,8 @@ export interface GamePicksView {
    * with the team picked and why; they count for nothing. Its own team's only: empty to anyone else.
    */
   voidedPicks: VoidedGamePickView[];
+  /** When the week was read, and when to read it again (#4400). */
+  times: CheckTimes;
 }
 
 /** A ranked pick'em's week (#2165): its top N, and when the poll set its slate. */
@@ -446,6 +452,7 @@ function weekMatchIdsOf({ coverage }: Pick<EntrySlotScope, 'coverage'>, matches:
 /** Why a submit is refused, by what stops the picks passing (#4323): an entry that is out has its week closed to it. */
 const SUBMIT_REFUSAL_OF_ISSUE: Record<PickIssue['kind'], PicksSubmitRefusal> = {
   [PredictionIssueKind.WEEK_INCOMPLETE]: PicksSubmitRefusal.PICKS_INCOMPLETE,
+  [PredictionIssueKind.CONFIDENCE_MISSING]: PicksSubmitRefusal.CONFIDENCE_MISSING,
   [PredictionIssueKind.CONFIDENCE_INVALID]: PicksSubmitRefusal.CONFIDENCE_INVALID,
   [PredictionIssueKind.ONE_PICK_REQUIRED]: PicksSubmitRefusal.ONE_PICK_REQUIRED,
   [PredictionIssueKind.TEAM_ALREADY_USED]: PicksSubmitRefusal.TEAM_ALREADY_USED,
@@ -784,10 +791,12 @@ function gameRow(
   const locked = !areMatchPicksOpen(setup.engine.pickWindow, contest, setup.window, match, now);
   const inSlate = setup.games.some((game) => game.id === match.id);
   const canPick = picking.takesChanges && !locked && inSlate;
+  const { isNeutralSite, sides: weekSides } = weekGameSidesOf(match)(teams.byField);
   return {
     match,
     ...weekGameKickoff(match, setup.sportEvent.startDate),
-    sides: weekGameSidesOf(match)(teams.byField).map((side) => {
+    isNeutralSite,
+    sides: weekSides.map((side) => {
       const predicted = predictedOn(shownSides, side.sideNumber);
       const fedSeat = predicted?.kind === PickHolderKind.FED_SEAT ? setup.fedSeats.find((seat) => seat.seasonSeatId === predicted.seasonSeatId) : undefined;
       const matchSide = match.sides.find((each) => each.sideNumber === side.sideNumber);
@@ -1174,6 +1183,7 @@ export class PredictionService {
     switch (issue.kind) {
       case PredictionIssueKind.WEEK_INCOMPLETE:
         return selectionErrors.weekIncomplete(context.entry.id, issue.pickedCount, issue.gameCount);
+      case PredictionIssueKind.CONFIDENCE_MISSING:
       case PredictionIssueKind.CONFIDENCE_INVALID:
         return selectionErrors.confidenceInvalid(
           `Entry ${context.entry.id}'s confidence values must be 1 to ${String(context.confidenceGames.length)}, each used once, a value a voided pick keeps included`,
@@ -1760,6 +1770,13 @@ export class PredictionService {
       maxPossiblePoints: everyPickShown ? score?.maxPossiblePoints ?? null : null,
       games: viewGames,
       voidedPicks: await this.voidedPicksView(context, teams),
+      times: picksCheckTimesOf({
+        contestStatus: contest.status,
+        closesAt: window.startDate,
+        settled: context.settled,
+        othersChangeIt: false,
+        shownTimes: viewGames.flatMap((game) => [game.locksAt, game.kickoff]),
+      }, now),
     };
   }
 

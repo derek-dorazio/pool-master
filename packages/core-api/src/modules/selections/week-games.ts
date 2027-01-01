@@ -6,9 +6,11 @@
 import {
   MatchStatus,
   matchHomeAwayOf,
+  matchScheduleNaming,
   matchScoreOf,
   type HomeAway,
   type MatchSideOutcome,
+  type ScheduleNaming,
   type SportLeagueParticipant,
   type SportEventParticipant,
   type SportEventRoundMatchResults,
@@ -67,27 +69,36 @@ export interface ScoredWeekGameSide extends WeekGameSide {
   score: number | null;
 }
 
-/** A game's sides given its teams (`teamByFieldRow`, null for a side still to be decided). */
-type WeekGameSidesByTeam<Side extends WeekGameSide> = (teamOf: (fieldRowId: string | null) => GamePickTeam | null) => Side[];
+/** A game's sides given its teams (`teamByFieldRow`, null for a side still to be decided), as a schedule names them (`matchScheduleNaming`). */
+type WeekGameSidesByTeam<Side extends WeekGameSide> = (teamOf: (fieldRowId: string | null) => GamePickTeam | null) => ScheduleNaming<Side>;
 
-/** A game's sides, side 1 then side 2, as the pick screen shows them: no score (#4064). */
+/** A game's sides in schedule order, as the pick screen shows them: no score (#4064). */
 export function weekGameSidesOf(match: Pick<SportEventRoundMatchSchedule, 'sides' | 'games'>): WeekGameSidesByTeam<WeekGameSide> {
-  return (teamOf) => [...match.sides].sort((left, right) => left.sideNumber - right.sideNumber).map((side) => ({
-    sideNumber: side.sideNumber,
-    homeAway: matchHomeAwayOf(match, side.sideNumber),
-    team: teamOf(side.sportEventParticipantId),
-    outcome: side.outcome,
-  }));
+  const { isNeutralSite, sides } = matchScheduleNaming(match);
+  return (teamOf) => ({
+    isNeutralSite,
+    sides: sides.map((side) => ({
+      sideNumber: side.sideNumber,
+      homeAway: matchHomeAwayOf(match, side.sideNumber),
+      team: teamOf(side.sportEventParticipantId),
+      outcome: side.outcome,
+    })),
+  });
+}
+
+/** A game's sides, each with its score. */
+function withScores({ isNeutralSite, sides }: ScheduleNaming<WeekGameSide>, scoreOf: (side: WeekGameSide) => number | null): ScheduleNaming<ScoredWeekGameSide> {
+  return { isNeutralSite, sides: sides.map((side) => ({ ...side, score: scoreOf(side) })) };
 }
 
 /** A settled week's sides on the pick'em board (#4052): their score is not read, so none is shown. */
 export function settledWeekGameSidesOf(match: Pick<SportEventRoundMatchSchedule, 'sides' | 'games'>): WeekGameSidesByTeam<ScoredWeekGameSide> {
-  return (teamOf) => weekGameSidesOf(match)(teamOf).map((side) => ({ ...side, score: null }));
+  return (teamOf) => withScores(weekGameSidesOf(match)(teamOf), () => null);
 }
 
-/** A live week's sides on the pick'em board, side 1 then side 2, each with its score. */
+/** A live week's sides on the pick'em board in schedule order, each with its score. */
 export function scoredWeekGameSidesOf(match: Pick<SportEventRoundMatchResults, 'sides' | 'games' | 'slot'>): WeekGameSidesByTeam<ScoredWeekGameSide> {
-  return (teamOf) => weekGameSidesOf(match)(teamOf).map((side) => ({ ...side, score: matchScoreOf(match, side.sideNumber) }));
+  return (teamOf) => withScores(weekGameSidesOf(match)(teamOf), (side) => matchScoreOf(match, side.sideNumber));
 }
 
 /**

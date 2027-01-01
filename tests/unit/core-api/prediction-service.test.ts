@@ -492,10 +492,11 @@ describe('PredictionService.submitGamePicks — submitting the week', () => {
 
   it('refuses a week whose confidence values repeat with 409 PREDICTION_CONFIDENCE_INVALID', async () => {
     const context = setup();
-    await context.service.saveGamePicks({
+    const view = await context.service.saveGamePicks({
       ...context.input,
       picks: [context.pick(context.games.thursday, 3), context.pick(context.games.sunday, 3), context.pick(context.games.monday, 1)],
     });
+    expect(view.submitRefusal).toBe(PicksSubmitRefusal.CONFIDENCE_INVALID);
 
     await expectRefused(context.service.submitGamePicks(context.input), 'PREDICTION_CONFIDENCE_INVALID', 409);
     expect(context.weekStatus()).toBe(ContestEntryStatus.DRAFT);
@@ -503,10 +504,11 @@ describe('PredictionService.submitGamePicks — submitting the week', () => {
 
   it('refuses a confidence week with a pick still carrying no value with 409 PREDICTION_CONFIDENCE_INVALID', async () => {
     const context = setup();
-    await context.service.saveGamePicks({
+    const view = await context.service.saveGamePicks({
       ...context.input,
       picks: [context.pick(context.games.thursday, 3), context.pick(context.games.sunday, null), context.pick(context.games.monday, 1)],
     });
+    expect(view.submitRefusal).toBe(PicksSubmitRefusal.CONFIDENCE_MISSING);
 
     await expectRefused(context.service.submitGamePicks(context.input), 'PREDICTION_CONFIDENCE_INVALID', 409);
   });
@@ -606,6 +608,62 @@ describe('PredictionService.getGamePicks — when each pick locks', () => {
   });
 });
 
+describe('PredictionService — when a week\'s answer is read again (#4400)', () => {
+  /** The answer's `checkAgainAt`, checked against its rule: never after a time the answer shows as still to come. */
+  const againAt = (view: GamePicksView): Date | null => {
+    const { answeredAt, checkAgainAt } = view.times;
+    const ahead = [view.picksCloseAt, ...view.games.flatMap((game) => [game.locksAt, game.kickoff])].filter((time) => time !== null && time > answeredAt);
+    for (const time of ahead) expect(expectDefined(checkAgainAt ?? undefined).getTime()).toBeLessThanOrEqual(expectDefined(time ?? undefined).getTime());
+    return checkAgainAt;
+  };
+  const halfAMinuteAfter = (when: Date) => new Date(when.getTime() + 30_000);
+
+  it('is the week\'s first lock while the contest is open and its games are ahead, on the read, a save and a submit alike', async () => {
+    const context = setup();
+    const { service, input, pick, games } = context;
+
+    const answers = [
+      await service.getGamePicks(input),
+      await service.saveGamePicks({ ...input, picks: [pick(games.thursday, 3), pick(games.sunday, 2), pick(games.monday, 1)], tiebreakerValue: 41 }),
+      await service.submitGamePicks(input),
+    ];
+
+    expect(answers.map((view) => view.times.answeredAt)).toEqual([NOW, NOW, NOW]);
+    expect(answers.map(againAt)).toEqual([at(2), at(2), at(2)]);
+  });
+
+  it('is 30 seconds on from the lock until the contest goes live, through its games and between them, and the next lock when that comes sooner', async () => {
+    const context = setup();
+    await submitFullWeek(context);
+    const readAt = async (when: Date) => {
+      context.setNow(when);
+      return againAt(await context.service.getGamePicks(context.input));
+    };
+
+    expect(await readAt(at(2))).toEqual(halfAMinuteAfter(at(2)));
+    context.setContestStatus(ContestStatus.ACTIVE);
+    expect(await readAt(at(3))).toEqual(halfAMinuteAfter(at(3)));
+    context.week.putMatches([withHomeAway(context.games.thursday, { status: MatchStatus.COMPLETED, winnerSide: 'HOME', homeScore: 24, awayScore: 17 })]);
+    expect(await readAt(at(20))).toEqual(halfAMinuteAfter(at(20)));
+    const justBeforeSunday = new Date(at(50).getTime() - 10_000);
+    expect(await readAt(justBeforeSunday)).toEqual(at(50));
+  });
+
+  it('is still 30 seconds on once the last game is over, and null once the week has settled, though its contest is still live', async () => {
+    const context = setup();
+    await submitFullWeek(context);
+    context.setContestStatus(ContestStatus.ACTIVE);
+    context.setNow(at(60));
+    context.week.putMatches([context.games.thursday, context.games.sunday, context.games.monday]
+      .map((game) => withHomeAway(game, { status: MatchStatus.COMPLETED, winnerSide: 'HOME', homeScore: 24, awayScore: 17 })));
+    expect(againAt(await context.service.getGamePicks(context.input))).toEqual(halfAMinuteAfter(at(60)));
+
+    await context.world.slotStandingRepo().saveSettledSlots(context.contest.id, [{ contestSeasonSlotId: context.entrySlotId, tiebreakerActual: null, countedGameCount: 3 }]);
+
+    expect(againAt(await context.service.getGamePicks(context.input))).toBeNull();
+  });
+});
+
 describe('PredictionService — a submitted week before the first kickoff', () => {
   it('logs a return to draft once the write that makes it has committed, and not for a write that fails', async () => {
     const context = setup();
@@ -629,7 +687,7 @@ describe('PredictionService — a submitted week before the first kickoff', () =
     const view = await context.service.saveGamePicks({ ...context.input, picks: [context.pick(context.games.sunday, null)] });
     expect(view.status).toBe(ContestEntryStatus.DRAFT);
     expect(view.submittedAt).toBeNull();
-    expect(view.submitRefusal).toBe(PicksSubmitRefusal.CONFIDENCE_INVALID);
+    expect(view.submitRefusal).toBe(PicksSubmitRefusal.CONFIDENCE_MISSING);
   });
 
   it('answers that the save returned the week to draft only for the save that did, not for a draft week\'s save or a submitted week\'s valid change', async () => {

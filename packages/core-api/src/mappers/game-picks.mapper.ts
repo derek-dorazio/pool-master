@@ -4,7 +4,7 @@
  */
 
 import type { ContestEntryRoundMatchPredictionWrite } from '@poolmaster/shared/db';
-import { finalRoundsOfMatches, matchIsNeutralSite } from '@poolmaster/shared/domain';
+import { finalRoundsOfMatches } from '@poolmaster/shared/domain';
 import {
   type GamePickGameDto,
   type GamePickPreviewGameDto,
@@ -16,6 +16,7 @@ import {
   type SaveGamePicksResponse,
 } from '@poolmaster/shared/dto';
 import { pickedSideOf, type GamePickGame, type GamePicksSlate, type GamePicksView, type GamePickChange, type GamePreview, type GamesPreview, type SavedGamePicksView } from '../modules/selections/prediction-service';
+import { toCheckTimes } from './contest-board.mapper';
 import { mapRoundSlotToDto } from './sport-event-matches.mapper';
 
 /** A ranked pick'em's slate (#2165), its set time as an ISO string. */
@@ -35,7 +36,7 @@ function toGamePickGameDto(game: GamePickGame, finalRounds: ReadonlySet<number>)
     kickoffScheduled: game.kickoffScheduled,
     locksAt: game.locksAt?.toISOString() ?? null,
     status: match.status,
-    isNeutralSite: matchIsNeutralSite(match),
+    isNeutralSite: game.isNeutralSite,
     seedGroupId: match.seedGroupId,
     seedGroupName: match.seedGroupName,
     sides: game.sides,
@@ -88,6 +89,7 @@ export function toGamePicksResponse(view: GamePicksView): GamePicksResponse {
     maxPossiblePoints: view.maxPossiblePoints,
     games: view.games.map((game) => toGamePickGameDto(game, finalRounds)),
     voidedPicks: view.voidedPicks,
+    ...toCheckTimes(view.times),
   };
 }
 
@@ -123,7 +125,7 @@ function toGamePickPreviewGameDto(game: GamePreview, finalRounds: ReadonlySet<nu
     kickoffScheduled: game.kickoffScheduled,
     locksAt: game.locksAt?.toISOString() ?? null,
     status: match.status,
-    isNeutralSite: matchIsNeutralSite(match),
+    isNeutralSite: game.isNeutralSite,
     seedGroupId: match.seedGroupId,
     seedGroupName: match.seedGroupName,
     sides: game.sides,

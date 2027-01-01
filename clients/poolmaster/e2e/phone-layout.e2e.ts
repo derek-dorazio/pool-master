@@ -209,14 +209,14 @@ test('an invited member joins a league on a phone from the bar at the bottom of 
       await phone.goto(joinUrl);
       await phone.getByTestId('invite-create-account').click();
       await registerFreshUser(phone, member);
-      await expect(phone.getByTestId('join-league-page')).toBeVisible();
-      await expect(phone.getByTestId('invite-accept')).not.toBeInViewport();
-      await expect(phone.getByTestId('invite-accept-sticky')).toBeInViewport({ ratio: 1 });
+      await expect(phone.getByTestId('join-league-team-form')).toBeVisible();
+      await expect(phone.getByTestId('join-league-team-save')).not.toBeInViewport();
+      await expect(phone.getByTestId('join-league-team-save-sticky')).toBeInViewport({ ratio: 1 });
       expect(await phone.evaluate(() => window.scrollY)).toBe(0);
     });
 
     await test.step('tapping it joins the league and opens its home', async () => {
-      await phone.getByTestId('invite-accept-sticky').tap();
+      await phone.getByTestId('join-league-team-save-sticky').tap();
       await expect(phone.getByTestId('league-home')).toBeVisible();
     });
   } finally {
