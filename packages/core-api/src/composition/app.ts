@@ -23,6 +23,9 @@ import { answerErrorsWith } from '../core/error-handler';
 import { apiErrorDefinitions } from './definitions';
 import { allowsTestData, readAppEnv, type SystemConfig } from '../core/config';
 import { lockedSweeps } from '../core/locked-sweep';
+import { cdnInvalidatorTuning } from './cdn-tuning';
+import { emailOutboxTuning } from './email-outbox-tuning';
+import { unitOfWorkLimits } from './unit-of-work-limits';
 import { NightlyCleanupScheduler } from '../core/nightly-cleanup';
 import { type LeagueMembershipCache } from '../core/league-membership-cache';
 
@@ -61,7 +64,6 @@ import { SquadService } from '../modules/squads/service';
 import { SquadOwnerInvitationService } from '../modules/squads/owner-invitation-service';
 import { YearReviewService } from '../modules/history/year-review-service';
 import { contestManagementModule } from '../modules/contest-management/routes';
-import { readPublicReadCacheTtlMs } from '../core/public-cache';
 import { ReadCache, type KeptRead } from '../core/read-cache';
 import type { ContestConfigTemplateChoiceDto, ContestConfigTemplateDto, LiveScoreResult } from '@poolmaster/shared/dto';
 import type { SportLeagueListResponse, SportListResponse } from '@poolmaster/shared/dto/sport-catalog.dto';
@@ -165,7 +167,7 @@ import {
   createLiveStandings,
   createMemberJoinedNotices,
   createPlanPreviewNotices,
-  staggeredDueNotificationsSchedulers,
+  dueNotificationsSchedulersOf,
 } from '../modules/notifications';
 import { SyncRunDetailsRetention, SyncRunRetention } from '../modules/ingestion/persistence/sync-run-retention';
 import { ProviderDocumentRetention } from '../modules/ingestion/persistence/provider-document-retention';
@@ -299,10 +301,11 @@ export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges
   const ports = modulePorts(owners);
   // How many teams a league's weekly poll ranks: one reader, joined from two owners' answers (#3975).
   const { leaguePollSizes } = ports;
+  const limits = unitOfWorkLimits(tuning);
   // Every sweep and job runs its writes in one unit of work (#3005).
-  const jobUnitOfWork = new PrismaUnitOfWork(prisma, tuning.timeout.jobTransaction);
+  const jobUnitOfWork = new PrismaUnitOfWork(prisma, limits.job);
   // And every write route's handler runs in one (#3005).
-  const routeUnitOfWork = new PrismaUnitOfWork(prisma, tuning.timeout.requestTransaction);
+  const routeUnitOfWork = new PrismaUnitOfWork(prisma, limits.request);
 
   // The provider adapters are registered once as the task starts; each piece of work reads the provider rows it needs (#1997, #3383).
   const registry = edges.providerRegistry;
@@ -317,6 +320,7 @@ export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges
     groups: SETTINGS_GROUPS,
     env: edges.env,
     logger: app.log,
+    refreshIntervalMs: tuning.checkEvery.fastMs,
   });
   // The one reader of PLAN_CONFIG: what each league's plan allows (#944).
   const planEntitlements = createPlanEntitlements(ports, () => appSettings.get(PLAN_SETTINGS));
@@ -329,7 +333,7 @@ export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges
     env: edges.env,
     logger: app.log,
     wakesSender: edges.role.runsBackgroundWork,
-    senderTickMs: tuning.checkEvery.queueMs,
+    tuning: emailOutboxTuning(tuning),
     jwtSecret: credentials.jwtSecret,
     smtpLogin: credentials.smtpLogin,
   });
@@ -349,7 +353,7 @@ export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges
   // A contest going live or completing queues its league's email as a job (#1387).
   const contestEmailJobs = createContestEmailJobs(ports, { notices: contestNotices, logger: app.log, readEmailConfig: () => appSettings.get(EMAIL_SETTINGS) });
   // The one contest service (#3004): the contest routes, entry receipts, cups and the leaderboards.
-  const contestService = createContestService(ports, app.log, { planEntitlements, tiers, email, appBaseUrl });
+  const contestService = createContestService(ports, app.log, { planEntitlements, tiers, email, appBaseUrl, cache: tuning.cache });
   // What follows each change (#1946): built once, with every dependency its handlers need.
   const domainEvents = new DomainEvents({
     queue: backgroundJobs,
@@ -447,6 +451,7 @@ export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges
     jobs: backgroundJobs,
     findings: syncFindings,
     goLiveJobs: backgroundJobs,
+    goLiveRecheckMs: tuning.checkEvery.fastMs,
   });
   // Season competition and phase status, and the champion (#2158): the slots' status bubbles on up.
   const seasonCompetitionStatuses = buildSeasonCompetitionStatusService(ports, {
@@ -495,6 +500,7 @@ export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges
   });
   // A root admin's Re-settle of a slot (18.B): its route and its two jobs, through the one settlement.
   const slotResettles = buildSlotResettleService(ports, {
+    recheckMs: tuning.checkEvery.regularMs,
     now,
     settlement: contestSettlement,
     findings: syncFindings,
@@ -556,6 +562,7 @@ export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges
     jobs: backgroundJobs,
     jobLock,
     sweeps,
+    intervalMs: tuning.checkEvery.regularMs,
     logger: app.log,
   });
   // A squares board nobody has drawn draws its numbers five minutes before kickoff (#1760), in a job of its own (#1773).
@@ -573,6 +580,7 @@ export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges
     jobs: backgroundJobs,
     jobLock,
     sweeps,
+    intervalMs: tuning.checkEvery.fastMs,
     logger: app.log,
   });
   // A Sweepstakes nobody has drawn is dealt at its lock, or as soon after as it can be (#2700, #3107), in a job of its own.
@@ -604,6 +612,7 @@ export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges
     jobs: backgroundJobs,
     jobLock,
     sweeps,
+    intervalMs: tuning.checkEvery.fastMs,
     logger: app.log,
   });
   // The emails that come due on the clock (#845), each kind on a timer and lock of its own so a
@@ -628,27 +637,28 @@ export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges
   const planPreviewNotices = createPlanPreviewNotices(ports, { email, readConfig: () => appSettings.get(EMAIL_SETTINGS), appBaseUrl, logger: app.log, planEntitlements });
   // Each league's commissioner notices are a job (#2850).
   const offeringsReader = createNoticeOfferingsReader(ports);
-  const commissionerNotices = createCommissionerNotices(ports, { email, jobs: backgroundJobs, readConfig: () => appSettings.get(EMAIL_SETTINGS), appBaseUrl, logger: app.log, eventPages: eventPageService, offerings: offeringsReader });
+  const commissionerNotices = createCommissionerNotices(ports, { email, jobs: backgroundJobs, readConfig: () => appSettings.get(EMAIL_SETTINGS), appBaseUrl, logger: app.log, eventPages: eventPageService, offerings: offeringsReader, pageSize: tuning.size.workPage });
   // Live standings have no sweep: a results write queues its event's job, which queues each live contest's (#2849).
   const liveStandings = createLiveStandings(ports, { email, jobs: backgroundJobs, readConfig: () => appSettings.get(EMAIL_SETTINGS), appBaseUrl, logger: app.log, planEntitlements, leaderboards: contestService });
   // Each draft event's warning runs as its own job (#2917).
   const draftEventNotices = createDraftEventNotices(ports, { email, appBaseUrl, logger: app.log, releaseReadiness: sportEventServices.sportEvents });
-  const dueNotificationsSchedulers = staggeredDueNotificationsSchedulers([
-    ...createDueNotificationSweeps(ports, { email, jobs: backgroundJobs, readConfig: () => appSettings.get(EMAIL_SETTINGS), offerings: offeringsReader, logger: app.log }),
-  ], { jobLock, sweeps, logger: app.log, unitOfWork: jobUnitOfWork, now: now });
+  const dueNotificationsSchedulers = dueNotificationsSchedulersOf([
+    ...createDueNotificationSweeps(ports, { email, jobs: backgroundJobs, readConfig: () => appSettings.get(EMAIL_SETTINGS), offerings: offeringsReader, logger: app.log, pageSize: tuning.size.workPage }),
+  ], { jobLock, sweeps, logger: app.log, unitOfWork: jobUnitOfWork, now: now, intervalMs: tuning.checkEvery.regularMs });
   // #1175: tables that grow without end are trimmed to their retention periods once a night.
   const nightlyCleanupScheduler = new NightlyCleanupScheduler({
     steps: [
-      new RefreshTokenRetention(ports.refreshTokens, tuning.kept.operatorRowsDays),
+      new RefreshTokenRetention(ports.refreshTokens, tuning.kept.operatorRowsDays, tuning.size.deleteBatch),
       emailRetention,
-      new SyncRunDetailsRetention(ports.providerSyncRuns, tuning.kept.operatorRowsDays),
-      new SyncRunRetention(ports.providerSyncRuns, tuning.kept.syncRunMonths),
-      new ProviderDocumentRetention(ports.providerDocuments, tuning.kept.operatorRowsDays),
-      new SyncFindingRetention(ports.providerSyncFindings, tuning.kept.resolvedFindingsDays),
-      new AbandonedDraftRetention(ports.contests, app.log),
-      new BackgroundJobRetention(ports.backgroundJobs, ports.backgroundJobTypeDefinitions, tuning.kept.operatorRowsDays),
+      new SyncRunDetailsRetention(ports.providerSyncRuns, tuning.kept.operatorRowsDays, tuning.size.deleteBatch),
+      new SyncRunRetention(ports.providerSyncRuns, tuning.kept.syncRunMonths, tuning.size.deleteBatch),
+      new ProviderDocumentRetention(ports.providerDocuments, tuning.kept.operatorRowsDays, tuning.size.deleteBatch),
+      new SyncFindingRetention(ports.providerSyncFindings, tuning.kept.resolvedFindingsDays, tuning.size.deleteBatch),
+      new AbandonedDraftRetention(ports.contests, tuning.size.deleteBatch, app.log),
+      new BackgroundJobRetention(ports.backgroundJobs, ports.backgroundJobTypeDefinitions, tuning.kept.operatorRowsDays, tuning.size.deleteBatch),
       new CurrentSeasonRecompute(owners.sportCatalog.sportLeagueSeasons, app.log),
     ],
+    tickMs: tuning.checkEvery.housekeepingMs,
     jobLock,
     logger: app.log,
     now: now,
@@ -780,7 +790,7 @@ export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges
   // Reads this build's version-info.json: a build without one refuses to start.
   const versionService = new VersionService(readVersionInfo(), readAppEnv(), process.version);
   app.register(versionModule, { prefix: '/version', operationId: 'getRootVersion', versionService });
-  app.register(etagPlugin, { now: now });
+  app.register(etagPlugin, { now: now, publicLifetimes: tuning.cache.public });
   answerErrorsWith(app, apiErrorDefinitions);
 
   // =========================================================================
@@ -837,6 +847,7 @@ export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges
     jobs: backgroundJobs,
     jobLock,
     sweeps,
+    intervalMs: tuning.checkEvery.housekeepingMs,
     logger: app.log,
   });
   // Each championship year settles once past its settle date (#2666): the hourly check queues one
@@ -849,6 +860,7 @@ export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges
     jobs: backgroundJobs,
     jobLock,
     sweeps,
+    intervalMs: tuning.checkEvery.housekeepingMs,
     logger: app.log,
   });
   const championshipYearCheck = new ChampionshipYearCheck({
@@ -1101,7 +1113,7 @@ export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges
     MOVE_ENDED_PLANS_TO_FREE: moveEndedPlansToFreeJobHandler(leaguePlanService, now),
     // A change an event page shows clears the pages at the CDN, awaited, so a failed clear is tried again (#3884),
     // and again once every task's own copy has run out, as the job's next run (audit E1).
-    CLEAR_EVENT_PAGES: clearEventPagesJobHandler(cdn, backgroundJobs, now),
+    CLEAR_EVENT_PAGES: clearEventPagesJobHandler(cdn, backgroundJobs, now, cdnInvalidatorTuning(tuning).settleMs),
     RAISE_PARTICIPANT_EVENT_VERSIONS: raiseParticipantEventVersionsJobHandler({ sportEvents: owners.events.sportEvents, eventRows: owners.events.sportEvents }),
     LEAGUE_MEMBER_JOINED_EMAILS: memberJoinedNextDayJobHandler(memberJoined),
     LEAGUE_MEMBER_JOINED_EMAIL: memberJoinedAtOnceJobHandler(memberJoined),
@@ -1171,7 +1183,7 @@ export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges
   app.register(invitationsModule, { prefix: '/api/v1/invitations', invitationService, users: ports.users });
   app.register(teamInvitationsModule, { prefix: '/api/v1/team-invitations', squadOwnerInvitationService, authService, signInRateLimit });
   // The public reads each API task keeps for a TTL (#1181): built here and handed in, as a route file builds nothing (#3244).
-  const publicReadTtlMs = readPublicReadCacheTtlMs(edges.env);
+  const publicReadTtlMs = tuning.cache.liveMs;
   // Every write here is refused in an inactive league (#2692): the service checks the contest it loads (`assertLeagueWritable`), at no extra query.
   const contestManagementService = createContestManagementService(ports, app.log, planEntitlements, {
     domainEvents,
@@ -1281,7 +1293,7 @@ export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges
   app.register(platformPointsProfilesModule, { prefix: '/api/v1/points-profiles', platformChampionshipSettingsProfiles: profiles.platformChampionshipSettingsProfiles });
   app.register(championshipYearsAdminModule, { prefix: '/api/v1/championship-years', championshipYearsAdmin: new ChampionshipYearAdminService({ now: now, years: ports.championshipYears, settleSeasons: ports.settleSeasons, contestYears: ports.contestYears, leagues: ports.leagues }) });
   app.register(platformChampionshipProfilesModule, { prefix: '/api/v1/championship-profiles', platformChampionshipSettingsProfiles: profiles.platformChampionshipSettingsProfiles });
-  app.register(eventPagesModule, { prefix: '/api/v1/event-pages', eventPageService, eventPageReadCaches: { lists: new ReadCache<KeptRead<EventPageView[]>>(publicReadTtlMs), pages: new ReadCache<KeptRead<EventPageReadView>>(publicReadTtlMs) } });
+  app.register(eventPagesModule, { prefix: '/api/v1/event-pages', eventPageService, publicBrowserMs: tuning.cache.public.browserMs, eventPageReadCaches: { lists: new ReadCache<KeptRead<EventPageView[]>>(publicReadTtlMs), pages: new ReadCache<KeptRead<EventPageReadView>>(publicReadTtlMs) } });
   app.register(participantsModule, { prefix: '/api/v1/participants', participantService });
   app.register(platformModule, { prefix: '/api/v1/platform', ingestionConfigService, platformSettingsService, cdn });
   app.register(emailTestModule, { prefix: '/api/v1/platform/email', emailTest });

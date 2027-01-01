@@ -45,8 +45,8 @@ describe('refresh-token retention (#1175)', () => {
     }
 
     // The nightly cleanup runs the step, each batch committing alone, as it does every night.
-    await new NightlyCleanupScheduler({
-      steps: [new RefreshTokenRetention(integrationAdapters().refreshTokens, TEST_TUNING.kept.operatorRowsDays)],
+    await new NightlyCleanupScheduler({ tickMs: TEST_TUNING.checkEvery.housekeepingMs,
+      steps: [new RefreshTokenRetention(integrationAdapters().refreshTokens, TEST_TUNING.kept.operatorRowsDays, TEST_TUNING.size.deleteBatch)],
       jobLock: { runExclusive: async (_key, work) => { await work(); return true; } },
       now: () => NOW,
     }).run(NOW);

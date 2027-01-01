@@ -41,7 +41,7 @@ const CleanupSummarySchema = z.object({ deleted: z.record(z.string(), z.number()
  */
 async function purgedByNightlyCleanup(step: NightlyCleanupStep): Promise<number> {
   const logger = fakeLogger();
-  await new NightlyCleanupScheduler({ steps: [step], jobLock: heldHere(), logger, now: () => NOW }).run(NOW);
+  await new NightlyCleanupScheduler({ tickMs: TEST_TUNING.checkEvery.housekeepingMs, steps: [step], jobLock: heldHere(), logger, now: () => NOW }).run(NOW);
   const summary = loggedEntries(logger.info).find((entry) => entry.action === 'nightlyCleanup.completed');
   const { deleted, failed } = CleanupSummarySchema.parse(summary?.data);
   expect(failed).toEqual([]);
@@ -84,7 +84,7 @@ describe('sync-run details retention (#1174)', () => {
     await seedRun('submitted-36-days-ago', daysAgo(36));
     await seedRun('submitted-29-days-ago', daysAgo(29));
 
-    const cleared = await purgedByNightlyCleanup(new SyncRunDetailsRetention(integrationOwners().ingestion.providerSyncRuns, TEST_TUNING.kept.operatorRowsDays));
+    const cleared = await purgedByNightlyCleanup(new SyncRunDetailsRetention(integrationOwners().ingestion.providerSyncRuns, TEST_TUNING.kept.operatorRowsDays, TEST_TUNING.size.deleteBatch));
 
     expect(cleared).toBe(2);
     expect(await detailsByLabel()).toEqual({
@@ -97,7 +97,7 @@ describe('sync-run details retention (#1174)', () => {
   it('still clears runs long past 30 days, so a missed night or a backfilled run is not left holding details', async () => {
     await seedRun('submitted-60-days-ago', daysAgo(60));
 
-    const cleared = await purgedByNightlyCleanup(new SyncRunDetailsRetention(integrationOwners().ingestion.providerSyncRuns, TEST_TUNING.kept.operatorRowsDays));
+    const cleared = await purgedByNightlyCleanup(new SyncRunDetailsRetention(integrationOwners().ingestion.providerSyncRuns, TEST_TUNING.kept.operatorRowsDays, TEST_TUNING.size.deleteBatch));
 
     expect(cleared).toBe(1);
     expect(await detailsByLabel()).toEqual({
@@ -110,8 +110,8 @@ describe('sync-run details retention (#1174)', () => {
     await seedRun('still-holding-details', daysAgo(32));
 
     const repo = integrationOwners().ingestion.providerSyncRuns;
-    await expect(purgedByNightlyCleanup(new SyncRunDetailsRetention(repo, TEST_TUNING.kept.operatorRowsDays))).resolves.toBe(1);
-    await expect(purgedByNightlyCleanup(new SyncRunDetailsRetention(repo, TEST_TUNING.kept.operatorRowsDays))).resolves.toBe(0);
+    await expect(purgedByNightlyCleanup(new SyncRunDetailsRetention(repo, TEST_TUNING.kept.operatorRowsDays, TEST_TUNING.size.deleteBatch))).resolves.toBe(1);
+    await expect(purgedByNightlyCleanup(new SyncRunDetailsRetention(repo, TEST_TUNING.kept.operatorRowsDays, TEST_TUNING.size.deleteBatch))).resolves.toBe(0);
   });
 
   it('clears in bounded batches until a batch comes back short', async () => {
@@ -133,7 +133,7 @@ describe('sync-run retention (#1174)', () => {
     await seedRun('submitted-a-year-and-a-day-ago', new Date('2025-10-28T08:00:00.000Z'), null);
     await seedRun('submitted-11-months-ago', new Date('2025-11-29T08:00:00.000Z'), null);
 
-    const deleted = await purgedByNightlyCleanup(new SyncRunRetention(integrationOwners().ingestion.providerSyncRuns, TEST_TUNING.kept.syncRunMonths));
+    const deleted = await purgedByNightlyCleanup(new SyncRunRetention(integrationOwners().ingestion.providerSyncRuns, TEST_TUNING.kept.syncRunMonths, TEST_TUNING.size.deleteBatch));
 
     expect(deleted).toBe(2);
     expect(Object.keys(await detailsByLabel())).toEqual(['submitted-11-months-ago']);

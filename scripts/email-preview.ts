@@ -16,7 +16,6 @@ import { DEFAULT_DISPLAY_TIME_ZONE, EmailCategory } from '@poolmaster/shared/dom
 import {
   EMAIL_TEMPLATES,
   SmtpMailDeliveryProvider,
-  TRANSPORT_SEND_LIMIT_MS,
   createMailDeliveryProvider,
   readMailDeliveryConfig,
   renderSystemEmailTemplate,
@@ -25,6 +24,7 @@ import {
 } from '../packages/core-api/src/modules/email';
 import { readMailSignIn } from '../packages/core-api/src/core/config';
 import { EMAIL_TEMPLATE_FIXTURES } from '../tests/support/email-template-fixtures';
+import { TEST_TUNING } from '../tests/support/system-config';
 
 const OUTPUT_DIR = path.resolve('tmp/email-preview');
 const CATEGORIES = Object.values(EmailCategory);
@@ -57,7 +57,7 @@ function parseTo(value: string | undefined): string | undefined {
 
 function previewTarget(options: { send: boolean; to: string | undefined }): PreviewTarget | undefined {
   if (options.to) {
-    const config = readMailDeliveryConfig(process.env, readMailSignIn(process.env));
+    const config = readMailDeliveryConfig(TEST_TUNING.timeout.mailSendMs, process.env, readMailSignIn(process.env));
     return {
       transport: createMailDeliveryProvider(config),
       fromAddress: config.fromEmail,
@@ -70,6 +70,7 @@ function previewTarget(options: { send: boolean; to: string | undefined }): Prev
     transport: new SmtpMailDeliveryProvider({
       provider: 'smtp',
       fromEmail: 'noreply@poolmaster.local',
+      sendLimitMs: TEST_TUNING.timeout.mailSendMs,
       smtp: { host: 'localhost', port: 1025, secure: false, login: null },
     }),
     fromAddress: 'noreply@poolmaster.local',
@@ -105,7 +106,7 @@ async function main(): Promise<void> {
       text: message.text,
       html: message.html,
       metadata: { templateKey },
-    }, AbortSignal.timeout(TRANSPORT_SEND_LIMIT_MS));
+    }, AbortSignal.timeout(TEST_TUNING.timeout.mailSendMs));
     console.log(`${templateKey}: ${message.subject}`);
   }
   console.log(`Wrote ${String(templateKeys.length)} emails to ${OUTPUT_DIR}${target ? ` and sent each to ${target.label}` : ''}`);

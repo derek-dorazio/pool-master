@@ -20,10 +20,6 @@ import type { SettleSeasons } from './settle-seasons';
 import type { JobRequests, JobStarter } from '../background-jobs/background-job-queue';
 import { checkChampionshipYearJob } from './year-check-job-requests';
 
-const CHECK_INTERVAL_MS = 60 * 60 * 1000;
-/** Off the minute the other sweeps start on, so they don't all reach the database together. */
-const FIRST_CHECK_AFTER_MS = 71 * 1000;
-
 export interface ChampionshipYearSettleSchedulerOptions {
   years: Pick<ChampionshipYearRepository, 'findUnsettledYears'>;
   settleSeasons: Pick<SettleSeasons, 'readSettleSeasons'>;
@@ -36,6 +32,8 @@ export interface ChampionshipYearSettleSchedulerOptions {
   unitOfWork: UnitOfWork;
   logger?: FastifyBaseLogger;
   now: Clock;
+  /** How often the sweep runs. */
+  intervalMs: number;
 }
 
 export class ChampionshipYearSettleScheduler {
@@ -48,8 +46,7 @@ export class ChampionshipYearSettleScheduler {
       lockKey: JobLockKey.CHAMPIONSHIP_YEAR_SETTLE,
       jobLock: options.jobLock,
       unitOfWork: options.unitOfWork,
-      intervalMs: CHECK_INTERVAL_MS,
-      firstRunAfterMs: FIRST_CHECK_AFTER_MS,
+      intervalMs: options.intervalMs,
       label: 'championship year check',
       logger: options.logger,
     }, async () => {

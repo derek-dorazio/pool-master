@@ -62,7 +62,7 @@ async function keptLabels(): Promise<string[]> {
 }
 
 const repository = () => integrationOwners().ingestion.providerDocuments;
-const purge = () => asWriteRoute(() => new ProviderDocumentRetention(repository(), TEST_TUNING.kept.operatorRowsDays).purge(NOW));
+const purge = () => asWriteRoute(() => new ProviderDocumentRetention(repository(), TEST_TUNING.kept.operatorRowsDays, TEST_TUNING.size.deleteBatch).purge(NOW));
 const SEASON: Scope = { syncKind: ProviderSyncKind.EVENTS, providerSeasonId: '2026' };
 const ROUND: Scope = { syncKind: ProviderSyncKind.SCORES, eventReadId: 'round-1' };
 

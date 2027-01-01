@@ -13,7 +13,11 @@ import { addCalendarMonths } from '../../../core/calendar';
 export class SyncRunDetailsRetention implements NightlyCleanupStep {
   readonly name = 'syncRunDetails';
 
-  constructor(private readonly syncRuns: Pick<ProviderSyncRunRepository, 'clearDetailsBatchSubmittedBefore'>, private readonly keptDays: number) {}
+  constructor(
+    private readonly syncRuns: Pick<ProviderSyncRunRepository, 'clearDetailsBatchSubmittedBefore'>,
+    private readonly keptDays: number,
+    private readonly batchSize: number,
+  ) {}
 
   /**
    * Clears the detailed diagnostics of runs submitted more than `keptDays` before
@@ -21,7 +25,7 @@ export class SyncRunDetailsRetention implements NightlyCleanupStep {
    */
   purge(now: Date): Promise<number> {
     const before = new Date(now.getTime() - this.keptDays * DAY_MS);
-    return deleteInBatches((limit) => this.syncRuns.clearDetailsBatchSubmittedBefore(before, limit));
+    return deleteInBatches((limit) => this.syncRuns.clearDetailsBatchSubmittedBefore(before, limit), this.batchSize);
   }
 }
 
@@ -29,7 +33,11 @@ export class SyncRunDetailsRetention implements NightlyCleanupStep {
 export class SyncRunRetention implements NightlyCleanupStep {
   readonly name = 'syncRuns';
 
-  constructor(private readonly syncRuns: Pick<ProviderSyncRunRepository, 'deleteBatchSubmittedBefore'>, private readonly keptMonths: number) {}
+  constructor(
+    private readonly syncRuns: Pick<ProviderSyncRunRepository, 'deleteBatchSubmittedBefore'>,
+    private readonly keptMonths: number,
+    private readonly batchSize: number,
+  ) {}
 
   /**
    * Deletes the runs submitted more than `keptMonths` before `now`, for the nightly
@@ -38,6 +46,6 @@ export class SyncRunRetention implements NightlyCleanupStep {
   purge(now: Date): Promise<number> {
     // Held at the month's end, never rolled into the next month (Mar 31 less a month is Feb 28).
     const before = addCalendarMonths(now, -this.keptMonths);
-    return deleteInBatches((limit) => this.syncRuns.deleteBatchSubmittedBefore(before, limit));
+    return deleteInBatches((limit) => this.syncRuns.deleteBatchSubmittedBefore(before, limit), this.batchSize);
   }
 }

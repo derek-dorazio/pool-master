@@ -3,6 +3,7 @@
  * itself, has a read memo per run (#1200) and survives a failure. The event lifecycle sweep and
  * each clock-driven email kind (#845) run on one.
  */
+import { firstRunAfterMsOf } from '../../../packages/core-api/src/core/first-run-offset';
 import { lockedSweeps, type LockedSweepOptions } from '../../../packages/core-api/src/core/locked-sweep';
 import { JobLockKey } from '../../../packages/core-api/src/core/job-lock';
 import { memoizedRead, ReadMemoKey } from '../../../packages/core-api/src/core/request-read-memo';
@@ -15,6 +16,8 @@ import { passThroughUnitOfWork } from '../../support/unit-of-work';
 import { TEST_TUNING } from '../../support/system-config';
 
 const INTERVAL_MS = 60 * 1000;
+/** When the sweeps under test first run: what their lock key gives. */
+const FIRST_MS = firstRunAfterMsOf(JobLockKey.NIGHTLY_CLEANUP, TEST_TUNING.checkEvery.fastMs);
 
 /** The scope the sweeps under test open, as the app's composition root hands it to `lockedSweeps`. */
 const starts = new JobStarts();
@@ -117,12 +120,12 @@ describe('LockedSweep', () => {
     beforeEach(() => jest.useFakeTimers());
     afterEach(() => jest.useRealTimers());
 
-    it('first runs a full interval after starting, then once per interval, and no more once stopped', async () => {
+    it('first runs at the time its lock key gives, then once per interval, and no more once stopped', async () => {
       const work = jest.fn(async () => undefined);
       const sweep = lockedSweep(work);
 
       sweep.start();
-      await jest.advanceTimersByTimeAsync(INTERVAL_MS - 1);
+      await jest.advanceTimersByTimeAsync(FIRST_MS - 1);
       expect(work).not.toHaveBeenCalled();
       await jest.advanceTimersByTimeAsync(1);
       expect(work).toHaveBeenCalledTimes(1);
@@ -134,19 +137,12 @@ describe('LockedSweep', () => {
       expect(work).toHaveBeenCalledTimes(2);
     });
 
-    it('first runs after the given delay when staggered, then once per interval from there', async () => {
-      const work = jest.fn(async () => undefined);
-      const sweep = lockedSweep(work, { firstRunAfterMs: INTERVAL_MS + 15_000 });
+    it('spreads the first runs of different locks, each the same after every start', () => {
+      const firsts = () => Object.values(JobLockKey).map((lockKey) => firstRunAfterMsOf(lockKey, TEST_TUNING.checkEvery.fastMs));
 
-      sweep.start();
-      await jest.advanceTimersByTimeAsync(INTERVAL_MS);
-      expect(work).not.toHaveBeenCalled();
-      await jest.advanceTimersByTimeAsync(15_000);
-      expect(work).toHaveBeenCalledTimes(1);
-      await jest.advanceTimersByTimeAsync(INTERVAL_MS);
-
-      expect(work).toHaveBeenCalledTimes(2);
-      sweep.stop();
+      expect(new Set(firsts()).size).toBe(Object.values(JobLockKey).length);
+      expect(firsts()).toEqual(firsts());
+      expect(Math.max(...firsts())).toBeLessThan(TEST_TUNING.checkEvery.fastMs);
     });
 
     it('never runs when stopped before its first run comes', async () => {
@@ -166,7 +162,7 @@ describe('LockedSweep', () => {
 
       sweep.start();
       sweep.start();
-      await jest.advanceTimersByTimeAsync(2 * INTERVAL_MS);
+      await jest.advanceTimersByTimeAsync(FIRST_MS + INTERVAL_MS);
 
       expect(work).toHaveBeenCalledTimes(2);
       sweep.stop();
@@ -178,20 +174,20 @@ describe('LockedSweep', () => {
 
       sweep.stop();
       sweep.start();
-      await jest.advanceTimersByTimeAsync(INTERVAL_MS);
+      await jest.advanceTimersByTimeAsync(FIRST_MS);
 
       expect(work).toHaveBeenCalledTimes(1);
       sweep.stop();
     });
 
     describe('with an interval read after each run', () => {
-      it('first runs after the given delay, then waits the interval it reads after each run, so a changed setting applies from the next run', async () => {
+      it('first runs at the time its lock key gives, then waits the interval it reads after each run, so a changed setting applies from the next run', async () => {
         const work = jest.fn(async () => undefined);
         let intervalMs = 30 * INTERVAL_MS;
-        const sweep = lockedSweep(work, { intervalMs: () => Promise.resolve(intervalMs), firstRunAfterMs: INTERVAL_MS });
+        const sweep = lockedSweep(work, { intervalMs: () => Promise.resolve(intervalMs) });
 
         sweep.start();
-        await jest.advanceTimersByTimeAsync(INTERVAL_MS);
+        await jest.advanceTimersByTimeAsync(FIRST_MS);
         expect(work).toHaveBeenCalledTimes(1);
         intervalMs = 5 * INTERVAL_MS;
         await jest.advanceTimersByTimeAsync(30 * INTERVAL_MS - 1);
@@ -206,25 +202,14 @@ describe('LockedSweep', () => {
         expect(work).toHaveBeenCalledTimes(3);
       });
 
-      it('first runs a minute after starting when no first delay is given', async () => {
-        const work = jest.fn(async () => undefined);
-        const sweep = lockedSweep(work, { intervalMs: () => Promise.resolve(60 * INTERVAL_MS) });
-
-        sweep.start();
-        await jest.advanceTimersByTimeAsync(60_000);
-
-        expect(work).toHaveBeenCalledTimes(1);
-        sweep.stop();
-      });
-
       it('logs an interval it cannot read and tries again a minute later, rather than stopping', async () => {
         const work = jest.fn(async () => undefined);
         const logger = fakeLogger();
         const readInterval = jest.fn<Promise<number>, []>().mockRejectedValueOnce(new Error('settings unreadable')).mockResolvedValue(60 * INTERVAL_MS);
-        const sweep = lockedSweep(work, { intervalMs: readInterval, firstRunAfterMs: INTERVAL_MS, logger });
+        const sweep = lockedSweep(work, { intervalMs: readInterval, logger });
 
         sweep.start();
-        await jest.advanceTimersByTimeAsync(INTERVAL_MS);
+        await jest.advanceTimersByTimeAsync(FIRST_MS);
         await jest.advanceTimersByTimeAsync(60_000);
 
         expect(work).toHaveBeenCalledTimes(2);
@@ -240,17 +225,17 @@ describe('LockedSweep', () => {
         const work = jest.fn<Promise<void>, []>()
           .mockImplementationOnce(() => new Promise<void>((resolve) => { finishRun = resolve; }))
           .mockResolvedValue(undefined);
-        const sweep = lockedSweep(work, { intervalMs: () => Promise.resolve(INTERVAL_MS), firstRunAfterMs: INTERVAL_MS });
+        const sweep = lockedSweep(work, { intervalMs: () => Promise.resolve(INTERVAL_MS) });
 
         sweep.start();
-        await jest.advanceTimersByTimeAsync(INTERVAL_MS);
+        await jest.advanceTimersByTimeAsync(FIRST_MS);
         sweep.stop();
         finishRun();
         await jest.advanceTimersByTimeAsync(10 * INTERVAL_MS);
         expect(work).toHaveBeenCalledTimes(1);
 
         sweep.start();
-        await jest.advanceTimersByTimeAsync(2 * INTERVAL_MS);
+        await jest.advanceTimersByTimeAsync(FIRST_MS + INTERVAL_MS);
         expect(work).toHaveBeenCalledTimes(3);
         sweep.stop();
       });

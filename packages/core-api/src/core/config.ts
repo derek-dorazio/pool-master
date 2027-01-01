@@ -11,7 +11,6 @@
 
 import { BlockList, isIP } from 'node:net';
 import { inspect } from 'node:util';
-import { EMAIL_CHANGE_UNDO_LINK_DAYS } from '@poolmaster/shared/dto/auth.dto';
 import { EmailInputSchema, NewPasswordInputSchema, UsernameInputSchema } from '@poolmaster/shared/dto/common.dto';
 import { RequestLimitProfile } from '../plugins/route-access';
 
@@ -105,6 +104,13 @@ const SYSTEM_TUNING = {
     queueMs: wholeNumber(10_000, { min: 100, max: 10 * 60_000 }),
     /** Something a person may notice is late, such as a sync that was just switched back on. */
     fastMs: wholeNumber(60_000, { min: 1_000, max: 60 * 60_000 }),
+    /** Work that follows the clock, where a few minutes late is fine: contests going live, clock-driven emails. */
+    regularMs: wholeNumber(5 * 60_000, { min: 1_000, max: 24 * 60 * 60_000 }),
+    /**
+     * Upkeep whose own times are days long: releasing events, settling championship years, the
+     * nightly cleanup. At most an hour, since the cleanup runs in one hour of the day.
+     */
+    housekeepingMs: wholeNumber(60 * 60_000, { min: 1_000, max: 60 * 60_000 }),
   },
   /** How long one piece of work may take before it is cut off or given to another task. */
   timeout: {
@@ -132,7 +138,13 @@ const SYSTEM_TUNING = {
       maxWaitMs: wholeNumber(10_000, { min: 100, max: 60_000 }),
       lockTimeoutMs: wholeNumber(30_000, { min: 100, max: 10 * 60_000 }),
     },
-    /** A claim on queued work: past it the work is due again on any task. Longer than a job's transaction and its wait. */
+    /**
+     * How long one send to the mail provider may take, the transport's own time limits taken from
+     * it: a send is cut off here, well inside its email's claim (`leaseMs`), so a hung one never
+     * overlaps the next sender's try (#3052).
+     */
+    mailSendMs: wholeNumber(60_000, { min: 1_000, max: 10 * 60_000 }),
+    /** A claim on queued work: past it the work is due again on any task. Longer than a job's transaction and its wait, and than a mail send. */
     leaseMs: wholeNumber(5 * 60_000, { min: 1_000, max: 60 * 60_000 }),
   },
   /**
@@ -177,6 +189,45 @@ const SYSTEM_TUNING = {
      * ending anything.
      */
     rotatedTokenGraceMs: wholeNumber(10_000, { min: 0, max: 60_000 }),
+  },
+  /** How much one read or delete takes at once. */
+  size: {
+    /** Rows a job reads at a time when it works through every league. */
+    workPage: wholeNumber(200, { min: 1, max: 5_000 }),
+    /** Rows each cleanup delete takes at most, so no single statement holds its locks for long. */
+    deleteBatch: wholeNumber(1_000, { min: 1, max: 10_000 }),
+  },
+  /** What only the database client can have, so no shared profile fits. */
+  database: {
+    /** A unit of work that holds its transaction this long is logged, whether a route's, a job's or a sweep's. */
+    slowTransactionMs: wholeNumber(3_000, { min: 100, max: 10 * 60_000 }),
+  },
+  /** How long an answer may be kept and served again. 0 keeps nothing, as the functional API lane runs. */
+  cache: {
+    /**
+     * What a task keeps of a read people poll: a public read, a contest's status check and a
+     * caller's ACTIVE league membership (#1181, #4095, #1438).
+     */
+    liveMs: wholeNumber(30_000, { min: 0, max: 10 * 60_000 }),
+    /** The kept leaderboards (#3089, #3114). */
+    board: {
+      /** How long after it was last current a board is still sent while its successor computes. */
+      staleMs: wholeNumber(60_000, { min: 0, max: 10 * 60_000 }),
+      /** How many boards a task keeps; the least recently read goes first. */
+      maxBoards: wholeNumber(2_000, { min: 0, max: 100_000 }),
+    },
+    /** The public reads CloudFront and browsers may keep (#1181). */
+    public: {
+      /** At CloudFront. */
+      sharedMs: wholeNumber(60 * 60_000, { min: 0, max: 24 * 60 * 60_000 }),
+      /** In the browser. */
+      browserMs: wholeNumber(5 * 60_000, { min: 0, max: 60 * 60_000 }),
+      /**
+       * How long past `sharedMs` a copy is still served while CloudFront fetches the next: the
+       * header's `stale-while-revalidate`, part of the one public header and so of this group.
+       */
+      staleMs: wholeNumber(60_000, { min: 0, max: 10 * 60_000 }),
+    },
   },
   /** What only the background job runner can have, so no shared profile fits. */
   jobs: {
@@ -234,13 +285,46 @@ const SYSTEM_TUNING = {
   kept: {
     /**
      * Finished jobs, a sync run's details and a loaded document a newer one replaced. An event spans
-     * about two weeks from release to settlement, so they outlast it (Derek 2026-11-18).
+     * about two weeks from release to settlement, so they outlast it (Derek 2026-11-18). Emails' rows
+     * are kept as long, and a row must outlive every "already told?" check that reads it, or a sweep
+     * sends its email again; the longest is the plan preview's, about 22 days, so 30 is the fewest an
+     * override may set. An email change's undo row outlives its link by the same floor.
      */
-    operatorRowsDays: wholeNumber(30, { min: 1, max: 366 }),
+    operatorRowsDays: wholeNumber(30, { min: 30, max: 366 }),
     /** A resolved sync finding, from when it was resolved. Open and waived ones are kept for good. */
     resolvedFindingsDays: wholeNumber(90, { min: 1, max: 3_660 }),
     /** A sync run's summary: a full year, so a season can be compared with the one before. */
     syncRunMonths: wholeNumber(12, { min: 1, max: 120 }),
+    /**
+     * How long a sent email's subject and body are kept; the row stays. Nearly every email is about
+     * something happening now or within days, so a week is enough to answer what it said.
+     */
+    emailContentDays: wholeNumber(7, { min: 1, max: 366 }),
+  },
+  /**
+   * What only the CDN invalidator can have: saves close together share one invalidation, since
+   * CloudFront takes only 15 wildcard invalidations at a time.
+   */
+  cdn: {
+    /** How long with no further save before the gathered paths are sent. */
+    gatherMs: wholeNumber(5_000, { min: 0, max: 60_000 }),
+    /** The longest a save waits while others keep arriving, as in a data load. */
+    maxGatherMs: wholeNumber(60_000, { min: 0, max: 10 * 60_000 }),
+  },
+  /** What only email can have, so no shared profile fits. */
+  email: {
+    /** How soon an email the mail provider throttled is tried again; the try is not counted. */
+    throttledWaitMs: wholeNumber(10_000, { min: 1_000, max: 10 * 60_000 }),
+    /**
+     * How far back each content sweep looks past the kept days: the longest outage of the sweep it
+     * catches up on, not how long content is kept, and it keeps the sweep on the `created_at` index.
+     */
+    contentSweepWindowDays: wholeNumber(7, { min: 1, max: 366 }),
+    /** A delivery notice older than this is refused, so a captured one cannot be replayed later. */
+    noticeMaxAgeMs: wholeNumber(60 * 60_000, { min: 60_000, max: 24 * 60 * 60_000 }),
+    /** A root admin's test email is looked at this often, this many times, for its first try. */
+    testPollMs: wholeNumber(250, { min: 10, max: 5_000 }),
+    testPolls: wholeNumber(32, { min: 1, max: 200 }),
   },
 } as const satisfies TuningGroup;
 
@@ -445,14 +529,14 @@ function readTuning(env: NodeJS.ProcessEnv, problems: string[]): SystemTuning {
   if (leaseMs <= jobTransaction.timeoutMs + jobTransaction.maxWaitMs) {
     problems.push('timeout.leaseMs must be longer than timeout.jobTransaction.timeoutMs and its maxWaitMs together');
   }
+  // A claim that lapsed during a send would hand the email to a second sender while it is going out.
+  if (leaseMs <= tuning.timeout.mailSendMs) {
+    problems.push('timeout.leaseMs must be longer than timeout.mailSendMs');
+  }
   // "Tighter" is the declared order of the profiles, so an override may not turn it round.
   const limits = Object.values(RequestLimitProfile).map((profile) => tuning.requestLimits[profile].perMinute);
   if (limits.some((limit, index) => limit > (limits[index - 1] ?? limit))) {
     problems.push(`requestLimits must not rise from one profile to the next, in the order ${Object.values(RequestLimitProfile).join(', ')}`);
-  }
-  // An account's undo rows are deleted by the age of their issue, so they outlast their link.
-  if (tuning.kept.operatorRowsDays < EMAIL_CHANGE_UNDO_LINK_DAYS) {
-    problems.push(`kept.operatorRowsDays must be at least ${String(EMAIL_CHANGE_UNDO_LINK_DAYS)}, the days an email change's undo link works`);
   }
   return tuning;
 }

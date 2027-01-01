@@ -28,14 +28,6 @@ function commissionerNoticesJob(jobs: JobRequests, leagueId: string): Background
   });
 }
 
-/**
- * The most leagues one sweep page reads, active or not (#2825): each page is one unit and one job,
- * and its C1, C2 and digest reads are a fixed handful of statements over at most this many leagues,
- * so a sweep's unit never grows with the number of leagues. 200 keeps each page's told reads small
- * while a platform of a few thousand leagues needs only a few pages.
- */
-export const COMMISSIONER_NOTICES_PAGE_SIZE = 200;
-
 export const CommissionerNoticesPageJobPayloadSchema = z.object({
   /** When the sweep that began the chain ran: every page decides what is due at that moment, never a later one. */
   at: z.iso.datetime(),

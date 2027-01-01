@@ -4,6 +4,7 @@
  * to start, naming each one.
  */
 import { inspect } from 'node:util';
+import { EMAIL_CHANGE_UNDO_LINK_DAYS } from '@poolmaster/shared/dto';
 import { readSystemConfig, SystemConfigError } from '../../../packages/core-api/src/core/config';
 import { backgroundJobRunnerTuning } from '../../../packages/core-api/src/composition/background-job-runner-tuning';
 
@@ -47,6 +48,13 @@ describe('readSystemConfig', () => {
     expect(tuning.checkEvery).toEqual({ ...read().tuning.checkEvery, queueMs: 500 });
     expect(tuning.rerun.queuedWorkMs).toEqual([1000, 2000]);
     expect(tuning.timeout).toEqual(read().tuning.timeout);
+  });
+
+  it('takes 0 for each cache lifetime and bound, so a lane that reads right after a write keeps nothing', () => {
+    const { tuning } = read({ SYSTEM_CONFIG_CACHE_LIVE_MS: '0', SYSTEM_CONFIG_CACHE_BOARD_STALE_MS: '0', SYSTEM_CONFIG_CACHE_BOARD_MAX_BOARDS: '0' });
+
+    expect(tuning.cache).toMatchObject({ liveMs: 0, board: { staleMs: 0, maxBoards: 0 } });
+    expect(read().tuning.cache).toMatchObject({ liveMs: 30_000, board: { staleMs: 60_000, maxBoards: 2_000 } });
   });
 
   it('keeps the default for a variable set to nothing, as .env.example lists them', () => {
@@ -194,7 +202,8 @@ describe('readSystemConfig: request limits, body sizes and sessions', () => {
   });
 
   it('refuses to start when rows are kept for fewer days than an email change\'s undo link works, so the link\'s row outlasts it', () => {
-    expect(refusalOf({ ...REQUIRED, SYSTEM_CONFIG_KEPT_OPERATOR_ROWS_DAYS: '6' }))
-      .toContain('kept.operatorRowsDays must be at least 7');
+    expect(refusalOf({ ...REQUIRED, SYSTEM_CONFIG_KEPT_OPERATOR_ROWS_DAYS: String(EMAIL_CHANGE_UNDO_LINK_DAYS - 1) }))
+      .toContain('SYSTEM_CONFIG_KEPT_OPERATOR_ROWS_DAYS must be a whole number from ');
+    expect(read().tuning.kept.operatorRowsDays).toBeGreaterThanOrEqual(EMAIL_CHANGE_UNDO_LINK_DAYS);
   });
 });

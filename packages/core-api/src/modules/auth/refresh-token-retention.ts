@@ -19,11 +19,12 @@ export class RefreshTokenRetention implements NightlyCleanupStep {
     private readonly refreshTokens: Pick<RefreshTokenRepository, 'deleteBatchExpiredBefore'>,
     /** How long an expired refresh token is kept, for tracing a session's history. */
     private readonly keptDays: number,
+    private readonly batchSize: number,
   ) {}
 
   /** Deletes the refresh tokens that expired more than `keptDays` before `now`, for the nightly cleanup; answers how many. */
   purge(now: Date): Promise<number> {
     const cutoff = new Date(now.getTime() - this.keptDays * DAY_MS);
-    return deleteInBatches((limit) => this.refreshTokens.deleteBatchExpiredBefore(cutoff, limit));
+    return deleteInBatches((limit) => this.refreshTokens.deleteBatchExpiredBefore(cutoff, limit), this.batchSize);
   }
 }

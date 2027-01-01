@@ -3,6 +3,7 @@ import { AppSettingsService } from '../../../packages/core-api/src/modules/platf
 import { PLAN_SETTINGS } from '../../../packages/core-api/src/modules/plans/plan-settings';
 import { fakeLogger } from '../../support/fake-logger';
 import { inMemoryRuntimeConfigs } from '../../support/in-memory-runtime-configs';
+import { TEST_TUNING } from '../../support/system-config';
 
 // The Plans settings group (#944): its starting values (the plan matrix, #986), and what a save is
 // refused for beyond the JSON shape.
@@ -41,7 +42,7 @@ describe('PLAN_SETTINGS', () => {
       },
       features: { ...defaults.features, RECORD_BOOK: LeaguePlan.PLATINUM },
     });
-    const settings = new AppSettingsService({ repository: runtimeConfigs, groups: [PLAN_SETTINGS], env: {}, logger: fakeLogger() });
+    const settings = new AppSettingsService({ refreshIntervalMs: TEST_TUNING.checkEvery.fastMs, repository: runtimeConfigs, groups: [PLAN_SETTINGS], env: {}, logger: fakeLogger() });
 
     await settings.load();
 

@@ -1,4 +1,5 @@
-import { ReadCache, readCacheTtlMs } from '../../../packages/core-api/src/core/read-cache';
+import { ReadCache } from '../../../packages/core-api/src/core/read-cache';
+import { TEST_TUNING } from '../../support/system-config';
 
 // What a kept read answers (#1163, #3114): within its TTL,
 // and what forgetting it does: a write this container made drops the key, or every key, at once,
@@ -9,7 +10,7 @@ const at = (ms: number) => new Date(T0.getTime() + ms);
 
 describe('ReadCache.forget', () => {
   it('drops a kept value at once, so the next read within the TTL computes afresh and keeps that', async () => {
-    const cache = new ReadCache<string>();
+    const cache = new ReadCache<string>(TEST_TUNING.cache.liveMs);
     await cache.get('event-1', at(0), async () => 'before the write');
 
     cache.forget('event-1');
@@ -19,7 +20,7 @@ describe('ReadCache.forget', () => {
   });
 
   it('stops handing out a computation still in flight from before the write', async () => {
-    const cache = new ReadCache<string>();
+    const cache = new ReadCache<string>(TEST_TUNING.cache.liveMs);
     let finish: (value: string) => void = () => undefined;
     const before = cache.get('event-1', at(0), () => new Promise<string>((resolve) => { finish = resolve; }));
 
@@ -33,7 +34,7 @@ describe('ReadCache.forget', () => {
   });
 
   it('leaves every other key alone', async () => {
-    const cache = new ReadCache<string>();
+    const cache = new ReadCache<string>(TEST_TUNING.cache.liveMs);
     await cache.get('event-1', at(0), async () => 'event 1');
     await cache.get('event-2', at(0), async () => 'event 2');
 
@@ -43,18 +44,9 @@ describe('ReadCache.forget', () => {
   });
 });
 
-describe('readCacheTtlMs', () => {
-  it('reads the variable it is named, 30 seconds when unset, and names it when refusing a value', () => {
-    expect(readCacheTtlMs({ LEAGUE_MEMBERSHIP_CACHE_TTL_MS: '0' }, 'LEAGUE_MEMBERSHIP_CACHE_TTL_MS')).toBe(0);
-    expect(readCacheTtlMs({ PUBLIC_READ_CACHE_TTL_MS: '0' }, 'LEAGUE_MEMBERSHIP_CACHE_TTL_MS')).toBe(30_000);
-    expect(() => readCacheTtlMs({ LEAGUE_MEMBERSHIP_CACHE_TTL_MS: '-5' }, 'LEAGUE_MEMBERSHIP_CACHE_TTL_MS'))
-      .toThrow('LEAGUE_MEMBERSHIP_CACHE_TTL_MS must be a whole number of milliseconds, 0 or more; got "-5"');
-  });
-});
-
 describe('ReadCache.clear', () => {
   it('drops every kept value at once, for a write that reaches every key', async () => {
-    const cache = new ReadCache<string>();
+    const cache = new ReadCache<string>(TEST_TUNING.cache.liveMs);
     await cache.get('event-1', at(0), async () => 'event 1');
     await cache.get('event-2', at(0), async () => 'event 2');
 

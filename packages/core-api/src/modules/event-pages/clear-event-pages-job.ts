@@ -13,10 +13,10 @@
  * CDN's answer: a refused or lost clear throws, and the runner tries it again. A clear run twice
  * clears the pages twice and changes nothing else.
  *
- * It clears in two rounds (audit E1). Each API task keeps its own copy of a page's reads for
- * `PUBLIC_READ_CACHE_TTL_MS`, so a visitor's refill after the first round can be served from a copy
+ * It clears in two rounds (audit E1). Each API task keeps its own copy of a page's reads for a
+ * while (`cache.liveMs`), so a visitor's refill after the first round can be served from a copy
  * made before the change, and the CDN would keep that for the hour. So the first round's run answers
- * the settled round as its own next run, queued `CDN_INVALIDATION_SETTLE_MS` later with the first
+ * the settled round as its own next run, queued `settleMs` later with the first
  * round's outcome: no job worker waits out the settle. The settled round has no dedupe key, so a
  * later first round always gets a settled round of its own after it, and a settled round queues
  * nothing more.
@@ -24,7 +24,7 @@
 
 import { z } from 'zod';
 import { BackgroundJobType, type BackgroundJobRequest } from '@poolmaster/shared/domain';
-import { CDN_INVALIDATION_SETTLE_MS, type CdnInvalidator } from '../../core/cdn-invalidator';
+import type { CdnInvalidator } from '../../core/cdn-invalidator';
 import type { Clock } from '../../core/clock';
 import { PublicReadPath } from '../../core/public-cache';
 import { QueuesJobs } from '../background-jobs/background-job-outcome';
@@ -103,13 +103,14 @@ export function clearEventPagesJobHandler(
   cdn: Pick<CdnInvalidator, 'invalidateNow'>,
   jobs: JobRequests,
   now: Clock,
+  settleMs: number,
 ): FetchThenWrite<ClearEventPagesJobPayload> {
   return {
     fetch: async ({ round }) => {
       await cdn.invalidateNow([PublicReadPath.EVENT_PAGES]);
       if (round === 'SETTLED') return () => Promise.resolve({ changedCount: 1 });
       const settled = jobs.request(BackgroundJobType.CLEAR_EVENT_PAGES, { round: 'SETTLED' }, {
-        runAt: new Date(now().getTime() + CDN_INVALIDATION_SETTLE_MS),
+        runAt: new Date(now().getTime() + settleMs),
         dedupeKey: null,
       });
       return () => Promise.resolve(new QueuesJobs([settled], () => ({ changedCount: 1 })));

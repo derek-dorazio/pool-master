@@ -12,7 +12,11 @@ import { deleteInBatches, type NightlyCleanupStep } from '../../../core/nightly-
 export class SyncFindingRetention implements NightlyCleanupStep {
   readonly name = 'syncFindings';
 
-  constructor(private readonly findings: Pick<ProviderSyncFindingRepository, 'deleteResolvedBatchBefore'>, private readonly keptDays: number) {}
+  constructor(
+    private readonly findings: Pick<ProviderSyncFindingRepository, 'deleteResolvedBatchBefore'>,
+    private readonly keptDays: number,
+    private readonly batchSize: number,
+  ) {}
 
   /**
    * Deletes the findings resolved more than `keptDays` before `now`, for
@@ -20,6 +24,6 @@ export class SyncFindingRetention implements NightlyCleanupStep {
    */
   purge(now: Date): Promise<number> {
     const before = new Date(now.getTime() - this.keptDays * DAY_MS);
-    return deleteInBatches((limit) => this.findings.deleteResolvedBatchBefore(before, limit));
+    return deleteInBatches((limit) => this.findings.deleteResolvedBatchBefore(before, limit), this.batchSize);
   }
 }

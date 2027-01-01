@@ -15,8 +15,9 @@ import { JobStarts } from './core/job-start';
 import { readTaskRole, taskRolePlan } from './core/task-role';
 import { PostgresJobLock } from './core/job-lock';
 import { createCdnInvalidator } from './core/cdn-invalidator';
+import { cdnInvalidatorTuning } from './composition/cdn-tuning';
 import { systemClock } from './core/clock';
-import { LeagueMembershipCache, readLeagueMembershipCacheTtlMs } from './core/league-membership-cache';
+import { LeagueMembershipCache } from './core/league-membership-cache';
 import { countingQueries } from './core/request-query-usage';
 import { separateRelationLoads } from './core/relation-load-strategy';
 
@@ -26,6 +27,7 @@ import { ProviderCode } from '@poolmaster/shared/domain';
 import { buildOwners } from './composition/owners';
 import { backgroundJobRunnerTuning } from './composition/background-job-runner-tuning';
 import { providerCallTuning } from './composition/feed-tuning';
+import { unitOfWorkLimits } from './composition/unit-of-work-limits';
 
 import { ProviderRegistry } from './modules/ingestion/core';
 import { submittedSyncRunIdsOf } from './modules/ingestion/event-sync-job-requests';
@@ -61,9 +63,9 @@ export function buildApp(options: BuildAppOptions = {}) {
   // Counts each request's queries against its budget (#1244), and loads each relation with its own
   // statement unless a read asks for one joined statement (#2544).
   // Each write route and job runs in one unit of work, and a write outside one throws (#3005).
-  const prisma = unitOfWorkClient(countingQueries(separateRelationLoads(new PrismaClient({ datasourceUrl: credentials.databaseUrl.reveal() }))), config.tuning.timeout.requestTransaction);
+  const prisma = unitOfWorkClient(countingQueries(separateRelationLoads(new PrismaClient({ datasourceUrl: credentials.databaseUrl.reveal() }))), unitOfWorkLimits(config.tuning).request);
   // This task's league membership reads, kept for a short TTL (#1355): every membership adapter reads through it.
-  const leagueMembershipCache = new LeagueMembershipCache(readLeagueMembershipCacheTtlMs(process.env), systemClock);
+  const leagueMembershipCache = new LeagueMembershipCache(config.tuning.cache.liveMs, systemClock);
   // Every repository, reader and transaction adapter, built once (#3004) by the one owner of its kind of data (#3975): the owner's named readers and writers, and nothing of its adapters.
   const owners = buildOwners(prisma, { leagueMembershipCache, tuning: config.tuning });
   const isOpenApiExport = process.env.OPENAPI_EXPORT === 'true';
@@ -90,10 +92,10 @@ export function buildApp(options: BuildAppOptions = {}) {
     signInRateLimit: new SignInRateLimit({ now: systemClock, logger: app.log, ...signInRateLimitTuning(config.tuning) }),
     jobLock,
     // Admin saves, and provider syncs that load an event's field, clear the public reads CloudFront keeps (#1181).
-    cdn: createCdnInvalidator(process.env, app.log, systemClock),
+    cdn: createCdnInvalidator(process.env, app.log, systemClock, cdnInvalidatorTuning(config.tuning)),
     emailEvents: {
       // A message whose certificate could not be fetched is refused, and SNS delivers it again.
-      verifier: new SnsMessageVerifier({ now: systemClock, fetchCertificate: (url) => fetchSnsCertificate(url, { retryWaitsMs: retry.failFastMs, timeoutMs: timeout.outboundCallMs }) }),
+      verifier: new SnsMessageVerifier({ now: systemClock, maxAgeMs: config.tuning.email.noticeMaxAgeMs, fetchCertificate: (url) => fetchSnsCertificate(url, { retryWaitsMs: retry.failFastMs, timeoutMs: timeout.outboundCallMs }) }),
       topicArn: readSesEventsTopicArn(),
       // SNS confirms a subscription a few times only, and with none confirmed no delivery report ever arrives.
       confirmSubscription: (url) => visitSubscribeUrl(url, { retryWaitsMs: retry.tryHardMs, timeoutMs: timeout.outboundCallMs }),

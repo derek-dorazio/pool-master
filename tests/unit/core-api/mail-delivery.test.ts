@@ -15,19 +15,21 @@ import {
   readMailDeliveryConfig,
   readSesEventsTopicArn,
 } from '../../../packages/core-api/src/modules/email';
-import { TRANSPORT_SEND_LIMIT_MS } from '../../../packages/core-api/src/modules/email/mail-delivery';
 import { fakeLogger } from '../../support/fake-logger';
 import { insideUnitOfWork } from '../../support/unit-of-work';
 import nodemailer from 'nodemailer';
 import type SMTPTransport from 'nodemailer/lib/smtp-transport';
 import type Mail from 'nodemailer/lib/mailer';
+import { TEST_TUNING } from '../../support/system-config';
+
+const SEND_LIMIT_MS = TEST_TUNING.timeout.mailSendMs;
 
 /** A send the sender never cuts off. */
 const NOT_CUT_OFF = new AbortController().signal;
 
 describe('pool-master-7ij mail delivery provider configuration', () => {
   it('selects SMTP for local Mailpit-friendly delivery', () => {
-    const config = readMailDeliveryConfig({
+    const config = readMailDeliveryConfig(SEND_LIMIT_MS, {
       EMAIL_PROVIDER: 'smtp',
       SMTP_HOST: 'mailpit',
       SMTP_PORT: '1025',
@@ -36,7 +38,7 @@ describe('pool-master-7ij mail delivery provider configuration', () => {
 
     expect(config).toEqual({
       provider: 'smtp',
-      fromEmail: 'noreply@poolmaster.local',
+      fromEmail: 'noreply@poolmaster.local', sendLimitMs: SEND_LIMIT_MS,
       smtp: {
         host: 'mailpit',
         port: 1025,
@@ -47,7 +49,7 @@ describe('pool-master-7ij mail delivery provider configuration', () => {
   });
 
   it('selects SES for deployed delivery with AWS endpoint overrides when present', () => {
-    const config = readMailDeliveryConfig({
+    const config = readMailDeliveryConfig(SEND_LIMIT_MS, {
       EMAIL_PROVIDER: 'ses',
       AWS_REGION: 'us-east-2',
       AWS_ENDPOINT: 'http://localhost:4566',
@@ -57,7 +59,7 @@ describe('pool-master-7ij mail delivery provider configuration', () => {
 
     expect(config).toEqual({
       provider: 'ses',
-      fromEmail: 'noreply@example.com',
+      fromEmail: 'noreply@example.com', sendLimitMs: SEND_LIMIT_MS,
       ses: {
         region: 'us-east-2',
         endpoint: 'http://localhost:4566',
@@ -67,11 +69,11 @@ describe('pool-master-7ij mail delivery provider configuration', () => {
   });
 
   it('refuses EMAIL_PROVIDER=disabled, which EMAIL_CONFIG replaced', () => {
-    expect(() => readMailDeliveryConfig({ EMAIL_PROVIDER: 'disabled' }, null)).toThrow(MailDeliveryConfigError);
+    expect(() => readMailDeliveryConfig(SEND_LIMIT_MS, { EMAIL_PROVIDER: 'disabled' }, null)).toThrow(MailDeliveryConfigError);
   });
 
   it('rejects unsupported providers', () => {
-    expect(() => readMailDeliveryConfig({ EMAIL_PROVIDER: 'unsupported-provider' }, null)).toThrow(
+    expect(() => readMailDeliveryConfig(SEND_LIMIT_MS, { EMAIL_PROVIDER: 'unsupported-provider' }, null)).toThrow(
       MailDeliveryConfigError,
     );
   });
@@ -96,7 +98,7 @@ describe('pool-master-7ij SES mail delivery provider', () => {
     const provider = new SesMailDeliveryProvider(
       {
         provider: 'ses',
-        fromEmail: 'noreply@example.com',
+        fromEmail: 'noreply@example.com', sendLimitMs: SEND_LIMIT_MS,
         ses: {
           region: 'us-east-2',
           configurationSetName: 'poolmaster-qa',
@@ -145,7 +147,7 @@ describe('pool-master-7ij SES mail delivery provider', () => {
   ])('reports an SES %s as %p, so only sending too fast is retried without counting the try', async (name, expected) => {
     const refusal = Object.assign(new Error('SES refused'), { name });
     const provider = new SesMailDeliveryProvider(
-      { provider: 'ses', fromEmail: 'noreply@example.com', ses: { region: 'us-east-2' } },
+      { provider: 'ses', fromEmail: 'noreply@example.com', sendLimitMs: SEND_LIMIT_MS, ses: { region: 'us-east-2' } },
       { send: () => Promise.reject(refusal) },
     );
 
@@ -170,7 +172,7 @@ describe('the SES client\'s abort', () => {
   it('hands SES the sender\'s abort signal, so a send the sender cuts off stops its request', async () => {
     const signals: AbortSignal[] = [];
     const provider = new SesMailDeliveryProvider(
-      { provider: 'ses', fromEmail: 'noreply@example.com', ses: { region: 'us-east-2' } },
+      { provider: 'ses', fromEmail: 'noreply@example.com', sendLimitMs: SEND_LIMIT_MS, ses: { region: 'us-east-2' } },
       { send: (_command, options) => { signals.push(options.abortSignal); return Promise.resolve({ MessageId: 'ses-1', $metadata: {} }); } },
     );
     const cutOff = new AbortController();
@@ -286,7 +288,7 @@ describe('EMAIL_CONFIG allowed recipients', () => {
 describe('one-click unsubscribe headers', () => {
   function sesProvider(sentCommands: SendEmailCommand[]) {
     return new SesMailDeliveryProvider(
-      { provider: 'ses', fromEmail: 'noreply@example.com', ses: { region: 'us-east-2' } },
+      { provider: 'ses', fromEmail: 'noreply@example.com', sendLimitMs: SEND_LIMIT_MS, ses: { region: 'us-east-2' } },
       {
         send: (command: SendEmailCommand) => {
           sentCommands.push(command);
@@ -332,7 +334,7 @@ describe('one-click unsubscribe headers', () => {
 });
 
 describe('SMTP mail delivery provider', () => {
-  const smtp = { provider: 'smtp' as const, fromEmail: 'noreply@poolmaster.local', smtp: { host: 'mailpit', port: 1025, secure: false, login: null } };
+  const smtp = { provider: 'smtp' as const, fromEmail: 'noreply@poolmaster.local', sendLimitMs: SEND_LIMIT_MS, smtp: { host: 'mailpit', port: 1025, secure: false, login: null } };
   const message = {
     from: { name: 'Office League', address: 'officeleague@qa.example.com' },
     to: 'member@example.com',
@@ -387,7 +389,7 @@ describe('SMTP mail delivery provider', () => {
 
   it('refuses an SES send inside a unit of work before the client is touched (#3005)', async () => {
     const send = jest.fn(() => Promise.resolve({ MessageId: 'ses-message-1', $metadata: {} }));
-    const provider = new SesMailDeliveryProvider({ provider: 'ses', fromEmail: 'noreply@example.com', ses: { region: 'us-east-2' } }, { send });
+    const provider = new SesMailDeliveryProvider({ provider: 'ses', fromEmail: 'noreply@example.com', sendLimitMs: SEND_LIMIT_MS, ses: { region: 'us-east-2' } }, { send });
 
     await expect(insideUnitOfWork(() => provider.send(message, NOT_CUT_OFF))).rejects.toMatchObject({ code: 'OUTBOUND_CALL_IN_UNIT_OF_WORK', what: 'ses.sendEmail' });
     expect(send).not.toHaveBeenCalled();
@@ -416,7 +418,7 @@ describe('SMTP mail delivery provider', () => {
   });
 
   it('builds its own SES client with one attempt and connection and request limits inside the send limit, so a timed-out send is never retried inside one try', async () => {
-    const provider = new SesMailDeliveryProvider(readMailDeliveryConfig({ EMAIL_PROVIDER: 'ses' }, null));
+    const provider = new SesMailDeliveryProvider(readMailDeliveryConfig(SEND_LIMIT_MS, { EMAIL_PROVIDER: 'ses' }, null));
     const client = provider['client'];
     if (!(client instanceof SESv2Client)) throw new Error('expected the provider to build its own SES client');
 
@@ -427,48 +429,48 @@ describe('SMTP mail delivery provider', () => {
     if (!(handler instanceof NodeHttpHandler)) throw new Error('expected the SES client to use the Node request handler');
     const limits = handler.httpHandlerConfigs();
     expect(limits.connectionTimeout).toBeGreaterThan(0);
-    expect(limits.connectionTimeout).toBeLessThan(TRANSPORT_SEND_LIMIT_MS);
+    expect(limits.connectionTimeout).toBeLessThan(SEND_LIMIT_MS);
     expect(limits.requestTimeout).toBeGreaterThan(0);
-    expect(limits.requestTimeout).toBeLessThan(TRANSPORT_SEND_LIMIT_MS);
+    expect(limits.requestTimeout).toBeLessThan(SEND_LIMIT_MS);
   });
 
   it('builds its own SMTP transport with connection, greeting and socket limits inside the send limit, since nodemailer takes no abort signal', () => {
-    const provider = new SmtpMailDeliveryProvider(readMailDeliveryConfig({ EMAIL_PROVIDER: 'smtp' }, null));
+    const provider = new SmtpMailDeliveryProvider(readMailDeliveryConfig(SEND_LIMIT_MS, { EMAIL_PROVIDER: 'smtp' }, null));
     const options = provider['transport'].options as SMTPTransport.Options;
 
     for (const limit of [options.connectionTimeout, options.greetingTimeout, options.socketTimeout]) {
       expect(limit).toBeGreaterThan(0);
-      expect(limit).toBeLessThan(TRANSPORT_SEND_LIMIT_MS);
+      expect(limit).toBeLessThan(SEND_LIMIT_MS);
     }
   });
 
   it('refuses a provider built without its own settings', () => {
-    expect(() => new SmtpMailDeliveryProvider({ provider: 'smtp', fromEmail: 'noreply@poolmaster.local' })).toThrow(MailDeliveryConfigError);
-    expect(() => new SesMailDeliveryProvider({ provider: 'ses', fromEmail: 'noreply@poolmaster.local' })).toThrow(MailDeliveryConfigError);
+    expect(() => new SmtpMailDeliveryProvider({ provider: 'smtp', fromEmail: 'noreply@poolmaster.local', sendLimitMs: SEND_LIMIT_MS })).toThrow(MailDeliveryConfigError);
+    expect(() => new SesMailDeliveryProvider({ provider: 'ses', fromEmail: 'noreply@poolmaster.local', sendLimitMs: SEND_LIMIT_MS })).toThrow(MailDeliveryConfigError);
   });
 });
 
 describe('mail delivery provider from the environment', () => {
   it('builds the provider the environment names', () => {
-    expect(createMailDeliveryProvider(readMailDeliveryConfig({ EMAIL_PROVIDER: 'smtp' }, null)).providerName).toBe('smtp');
-    expect(createMailDeliveryProvider(readMailDeliveryConfig({ EMAIL_PROVIDER: 'ses' }, null)).providerName).toBe('ses');
+    expect(createMailDeliveryProvider(readMailDeliveryConfig(SEND_LIMIT_MS, { EMAIL_PROVIDER: 'smtp' }, null)).providerName).toBe('smtp');
+    expect(createMailDeliveryProvider(readMailDeliveryConfig(SEND_LIMIT_MS, { EMAIL_PROVIDER: 'ses' }, null)).providerName).toBe('ses');
   });
 
   it('signs in to the mail server with the login it is given, and sends with no sign-in when it has none', () => {
     const login = { username: new Credential('user'), password: new Credential('secret') };
-    const authOf = (given: typeof login | null) => (new SmtpMailDeliveryProvider(readMailDeliveryConfig({ EMAIL_PROVIDER: 'smtp' }, given))['transport'].options as SMTPTransport.Options).auth;
+    const authOf = (given: typeof login | null) => (new SmtpMailDeliveryProvider(readMailDeliveryConfig(SEND_LIMIT_MS, { EMAIL_PROVIDER: 'smtp' }, given))['transport'].options as SMTPTransport.Options).auth;
 
     expect(authOf(login)).toEqual({ user: 'user', pass: 'secret' });
     expect(authOf(null)).toBeUndefined();
   });
 
   it('defaults to SMTP on localhost:1025, takes the other provider\'s sender when its own is unset, and refuses a port that is not a positive number', () => {
-    expect(readMailDeliveryConfig({}, null)).toMatchObject({ provider: 'smtp', fromEmail: 'noreply@poolmaster.local', smtp: { host: 'localhost', port: 1025, secure: false } });
-    expect(readMailDeliveryConfig({ SES_FROM_EMAIL: 'ses@example.com', SMTP_SECURE: ' TRUE ' }, null)).toMatchObject({ fromEmail: 'ses@example.com', smtp: { secure: true } });
-    expect(readMailDeliveryConfig({ EMAIL_PROVIDER: 'SES', SMTP_FROM: 'smtp@example.com' }, null)).toMatchObject({ provider: 'ses', fromEmail: 'smtp@example.com', ses: { region: 'us-east-1' } });
-    expect(readMailDeliveryConfig({ EMAIL_PROVIDER: 'ses' }, null).fromEmail).toBe('noreply@poolmaster.local');
-    expect(() => readMailDeliveryConfig({ SMTP_PORT: 'zero' }, null)).toThrow('Invalid SMTP_PORT: zero');
-    expect(() => readMailDeliveryConfig({ SMTP_PORT: '-25' }, null)).toThrow('Invalid SMTP_PORT: -25');
+    expect(readMailDeliveryConfig(SEND_LIMIT_MS, {}, null)).toMatchObject({ provider: 'smtp', fromEmail: 'noreply@poolmaster.local', sendLimitMs: SEND_LIMIT_MS, smtp: { host: 'localhost', port: 1025, secure: false } });
+    expect(readMailDeliveryConfig(SEND_LIMIT_MS, { SES_FROM_EMAIL: 'ses@example.com', SMTP_SECURE: ' TRUE ' }, null)).toMatchObject({ fromEmail: 'ses@example.com', sendLimitMs: SEND_LIMIT_MS, smtp: { secure: true } });
+    expect(readMailDeliveryConfig(SEND_LIMIT_MS, { EMAIL_PROVIDER: 'SES', SMTP_FROM: 'smtp@example.com' }, null)).toMatchObject({ provider: 'ses', fromEmail: 'smtp@example.com', sendLimitMs: SEND_LIMIT_MS, ses: { region: 'us-east-1' } });
+    expect(readMailDeliveryConfig(SEND_LIMIT_MS, { EMAIL_PROVIDER: 'ses' }, null).fromEmail).toBe('noreply@poolmaster.local');
+    expect(() => readMailDeliveryConfig(SEND_LIMIT_MS, { SMTP_PORT: 'zero' }, null)).toThrow('Invalid SMTP_PORT: zero');
+    expect(() => readMailDeliveryConfig(SEND_LIMIT_MS, { SMTP_PORT: '-25' }, null)).toThrow('Invalid SMTP_PORT: -25');
   });
 
   it('serves links from the local web app when no base URL is set', () => {

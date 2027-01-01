@@ -3,6 +3,9 @@ import { finalBoxScoreWaitTuning, providerCallTuning } from '../../packages/core
 import { TEST_BALLDONTLIE_WEBHOOK_SECRET } from './balldontlie-webhooks';
 import { backgroundJobRunnerTuning } from '../../packages/core-api/src/composition/background-job-runner-tuning';
 import { clientLogTuning, emailChangeUndoTuning, passwordResetTuning, signInRateLimitTuning } from '../../packages/core-api/src/composition/request-limit-tuning';
+import { unitOfWorkLimits } from '../../packages/core-api/src/composition/unit-of-work-limits';
+import { emailOutboxTuning } from '../../packages/core-api/src/composition/email-outbox-tuning';
+import { cdnInvalidatorTuning } from '../../packages/core-api/src/composition/cdn-tuning';
 
 /** The secret the suites sign their own access tokens with. */
 export const TEST_JWT_SECRET = 'poolmaster-dev-secret-change-in-production';
@@ -45,9 +48,14 @@ export const TEST_PASSWORD_HASH_COST = TEST_TUNING.security.passwordHashCost;
 /** The job runner's tuning, as the composition root hands it. */
 export const TEST_JOB_RUNNER_TUNING = backgroundJobRunnerTuning(TEST_TUNING);
 
+/** The CDN invalidator's tuning, as the composition root hands it. */
+export const TEST_CDN_TUNING = cdnInvalidatorTuning(TEST_TUNING);
+
+/** The email outbox's tuning, as the composition root hands it. */
+export const TEST_EMAIL_TUNING = emailOutboxTuning(TEST_TUNING);
+
 /** A write route's transaction limits and a job's, as the composition root hands them. */
-export const ROUTE_UNIT_OF_WORK = TEST_TUNING.timeout.requestTransaction;
-export const JOB_UNIT_OF_WORK = TEST_TUNING.timeout.jobTransaction;
+export const { request: ROUTE_UNIT_OF_WORK, job: JOB_UNIT_OF_WORK } = unitOfWorkLimits(TEST_TUNING);
 
 /** A provider client's tuning, and the wait on a final box score, as the composition root hands them. */
 export const TEST_PROVIDER_CALL_TUNING = providerCallTuning(TEST_TUNING);

@@ -44,21 +44,14 @@ export interface MailDeliveryResult {
 }
 
 /**
- * How long one transport send may take, every retry of the transport's own included (#3052). The
- * sender cuts a send off here and aborts it through `signal`, and it is well inside the sender's
- * claim on the email (`EMAIL_CLAIM_MS`), so a hung send never outlives its claim and overlaps the
- * next sender's try of the same email.
- */
-export const TRANSPORT_SEND_LIMIT_MS = 60_000;
-
-/**
  * The transports' own time limits, from the send limit (#3052; the AWS SDK and nodemailer set none
  * that short by default). A connection that does not open in a twelfth of it, or a request quiet
  * for three quarters of it, fails the try, which the sender's retry tries again later. Only a
  * near-hung call is cut off.
  */
-const TRANSPORT_CONNECTION_TIMEOUT_MS = TRANSPORT_SEND_LIMIT_MS / 12;
-const TRANSPORT_IDLE_TIMEOUT_MS = (TRANSPORT_SEND_LIMIT_MS * 3) / 4;
+function transportLimits(sendLimitMs: number): { connectionMs: number; idleMs: number } {
+  return { connectionMs: sendLimitMs / 12, idleMs: (sendLimitMs * 3) / 4 };
+}
 
 export interface MailDeliveryProvider {
   readonly providerName: MailDeliveryProviderName;
@@ -73,6 +66,8 @@ export interface MailDeliveryConfig {
   provider: MailDeliveryProviderName;
   /** The environment's `noreply@` address; its domain is the sending domain. */
   fromEmail: string;
+  /** How long one send may take; the transport's own time limits are taken from it. */
+  sendLimitMs: number;
   smtp?: SmtpMailDeliveryConfig;
   ses?: SesMailDeliveryConfig;
 }
@@ -101,12 +96,13 @@ export interface SesClientLike {
  * second time inside one try; SESv2 SendEmail has no idempotency key, so the sender's retry, after
  * a cut-off, is the only one (#3052).
  */
-function sesClientConfig(ses: SesMailDeliveryConfig): SESv2ClientConfig {
+function sesClientConfig(ses: SesMailDeliveryConfig, sendLimitMs: number): SESv2ClientConfig {
+  const { connectionMs, idleMs } = transportLimits(sendLimitMs);
   return {
     region: ses.region,
     endpoint: ses.endpoint,
     maxAttempts: 1,
-    requestHandler: { connectionTimeout: TRANSPORT_CONNECTION_TIMEOUT_MS, requestTimeout: TRANSPORT_IDLE_TIMEOUT_MS },
+    requestHandler: { connectionTimeout: connectionMs, requestTimeout: idleMs },
   };
 }
 
@@ -170,15 +166,16 @@ export class SmtpMailDeliveryProvider implements MailDeliveryProvider {
     if (!config.smtp) {
       throw new MailDeliveryConfigError('SMTP mail provider requires smtp configuration.');
     }
+    const { connectionMs, idleMs } = transportLimits(config.sendLimitMs);
     this.transport = transport ?? createTransport({
       host: config.smtp.host,
       port: config.smtp.port,
       secure: config.smtp.secure,
       auth: config.smtp.login === null ? undefined : { user: config.smtp.login.username.reveal(), pass: config.smtp.login.password.reveal() },
       // nodemailer takes no abort signal: these keep a send inside the sender's cut-off (#3052).
-      connectionTimeout: TRANSPORT_CONNECTION_TIMEOUT_MS,
-      greetingTimeout: TRANSPORT_CONNECTION_TIMEOUT_MS,
-      socketTimeout: TRANSPORT_IDLE_TIMEOUT_MS,
+      connectionTimeout: connectionMs,
+      greetingTimeout: connectionMs,
+      socketTimeout: idleMs,
     });
   }
 
@@ -234,7 +231,7 @@ export class SesMailDeliveryProvider implements MailDeliveryProvider {
     if (!config.ses) {
       throw new MailDeliveryConfigError('SES mail provider requires ses configuration.');
     }
-    this.client = client ?? new SESv2Client(sesClientConfig(config.ses));
+    this.client = client ?? new SESv2Client(sesClientConfig(config.ses, config.sendLimitMs));
   }
 
   /** Leaves the process: refused inside a unit of work (#3005), before the client is touched. */
@@ -287,6 +284,7 @@ export class SesMailDeliveryProvider implements MailDeliveryProvider {
 
 /** Where emails go out and from which address; `smtpLogin` is the system config's, and only SMTP uses it. */
 export function readMailDeliveryConfig(
+  sendLimitMs: number,
   env: NodeJS.ProcessEnv,
   smtpLogin: SmtpLogin | null,
 ): MailDeliveryConfig {
@@ -299,6 +297,7 @@ export function readMailDeliveryConfig(
     return {
       provider,
       fromEmail,
+      sendLimitMs,
       smtp: {
         host: env.SMTP_HOST ?? 'localhost',
         port: parsePort(env.SMTP_PORT, 1025),
@@ -311,6 +310,7 @@ export function readMailDeliveryConfig(
   return {
     provider,
     fromEmail,
+    sendLimitMs,
     ses: {
       region: env.AWS_REGION ?? 'us-east-1',
       endpoint: env.AWS_ENDPOINT?.trim() || undefined,

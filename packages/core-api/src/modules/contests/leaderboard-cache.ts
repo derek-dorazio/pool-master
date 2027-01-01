@@ -42,37 +42,11 @@
 import { createHash } from 'node:crypto';
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../core/clock';
-import { readMillisecondsSetting } from '../../core/read-cache';
 import { REQUEST_QUERY_BUDGET, countingQueriesOf } from '../../core/request-query-usage';
 import { outsideReadMemo, runWithReadMemo } from '../../core/request-read-memo';
 import { outsideRequest } from '../../core/request-scope';
 import { inUnitOfWork } from '../../core/unit-of-work';
 import type { LeaderboardKind } from '@poolmaster/shared/domain';
-
-/** How long ago a kept board may last have been current and still be sent while its successor computes. */
-const LEADERBOARD_CACHE_MAX_STALE_MS = 60_000;
-
-/** How many boards a task keeps; the least recently read goes first. */
-const LEADERBOARD_CACHE_MAX_BOARDS = 2_000;
-
-/** The max stale age from `LEADERBOARD_CACHE_MAX_STALE_MS`, in milliseconds, else 60 seconds. 0 never sends a late board. */
-export function readLeaderboardCacheMaxStaleMs(env: NodeJS.ProcessEnv): number {
-  return readMillisecondsSetting(env, 'LEADERBOARD_CACHE_MAX_STALE_MS', LEADERBOARD_CACHE_MAX_STALE_MS);
-}
-
-/**
- * The bound from `LEADERBOARD_CACHE_MAX_BOARDS`, else 2,000. 0 keeps nothing, so every read
- * computes. Anything but a whole number of 0 or more refuses to start rather than guess.
- */
-export function readLeaderboardCacheMaxBoards(env: NodeJS.ProcessEnv): number {
-  const raw = env['LEADERBOARD_CACHE_MAX_BOARDS'];
-  if (raw === undefined || raw === '') return LEADERBOARD_CACHE_MAX_BOARDS;
-  const boards = Number(raw);
-  if (!Number.isInteger(boards) || boards < 0) {
-    throw new Error(`LEADERBOARD_CACHE_MAX_BOARDS must be a whole number of boards, 0 or more; got "${raw}"`);
-  }
-  return boards;
-}
 
 /** Which board: one is kept per contest and shown slot (`null`: the board a read naming no event gets). */
 export interface BoardSubject {

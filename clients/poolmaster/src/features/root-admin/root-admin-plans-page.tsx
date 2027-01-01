@@ -40,7 +40,7 @@ export function RootAdminPlansPage() {
             What each league plan allows, from Free up to Platinum. A higher plan always allows at
             least as much as the one below it, and Platinum has every feature. Commissioners
             can&apos;t pick Platinum yet: they see it as coming soon. A saved change reaches every
-            server within 30 seconds.
+            server within a minute.
           </>
         )}
         helpLabel="About plans"

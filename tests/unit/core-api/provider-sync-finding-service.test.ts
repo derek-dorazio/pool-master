@@ -1316,7 +1316,7 @@ describe('sync finding retention', () => {
     const batches = [500, 3];
     const retention = calledVia(new SyncFindingRetention({
       deleteResolvedBatchBefore: async (before) => { befores.push(before); return batches.shift() ?? 0; },
-    }, TEST_TUNING.kept.resolvedFindingsDays), viaSweep);
+    }, TEST_TUNING.kept.resolvedFindingsDays, TEST_TUNING.size.deleteBatch), viaSweep);
 
     const deleted = await retention.purge(NOW);
 

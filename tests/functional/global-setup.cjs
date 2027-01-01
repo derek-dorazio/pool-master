@@ -189,14 +189,13 @@ async function startDaemon(runId) {
       NODE_V8_COVERAGE: functionalServerV8CoverageDir,
       OPENAPI_EXPORT: 'false',
       // #1181, #3769 — set here, on the server the suites call, so a file run by jest directly gets them too.
-      // The public reads (event pages, sport leagues, templates, sports) are not kept: the
-      // tests read an event page right after the event write that changes it.
-      PUBLIC_READ_CACHE_TTL_MS: process.env.PUBLIC_READ_CACHE_TTL_MS || '0',
+      // The public reads (event pages, sport leagues, templates, sports), a contest's status check
+      // (#4095) and a league membership are not kept: the tests read right after the write that
+      // changes them.
+      SYSTEM_CONFIG_CACHE_LIVE_MS: process.env.SYSTEM_CONFIG_CACHE_LIVE_MS || '0',
       // #3114 — a board whose results moved is computed before it answers: the tests read a board
       // right after the write that changes it, so no earlier board is served while it computes.
-      LEADERBOARD_CACHE_MAX_STALE_MS: process.env.LEADERBOARD_CACHE_MAX_STALE_MS || '0',
-      // #4095 — a contest's status check is not kept: the tests read it right after the write that changes it.
-      CONTEST_STATUS_CACHE_TTL_MS: process.env.CONTEST_STATUS_CACHE_TTL_MS || '0',
+      SYSTEM_CONFIG_CACHE_BOARD_STALE_MS: process.env.SYSTEM_CONFIG_CACHE_BOARD_STALE_MS || '0',
       // #847, #2404 — every suite signs in, signs up and asks for password resets from 127.0.0.1, so
       // the limits on those would refuse the shared daemon's later suites. Their profiles are raised,
       // and with them every looser one, since no limit may exceed the one before it (#4468). The

@@ -301,7 +301,7 @@ content):
 ## Switching Email Off
 
 Whether email is sent is the `EMAIL_CONFIG` app setting, which a root admin changes on the
-⚙ Email settings on the Notifications page (`/manage/notifications`); every core-api task picks a save up within 30 seconds. It
+⚙ Email settings on the Notifications page (`/manage/notifications`); every core-api task picks a save up within a minute. It
 holds:
 
 - `enabled`: whether any system email is sent. It defaults to off when `POOLMASTER_ENVIRONMENT=qa`
@@ -365,8 +365,8 @@ so the page says what happened: sent, being sent (another task claimed it), not 
 the provider's error (an address SES won't take in the sandbox, for example). It checks the
 setup, not the templates; the **Send email previews** workflow is for those.
 
-Each core-api task re-reads the settings every 30 seconds, so a test pressed right after saving
-can still run on the old settings on another task; the skip reason shows it. Wait half a minute
+Each core-api task re-reads the settings every minute, so a test pressed right after saving
+can still run on the old settings on another task; the skip reason shows it. Wait a minute
 after a save, or press again.
 
 ## Previewing and Resending From Admin
@@ -567,8 +567,9 @@ then (it already finished, #3112).
 Entry reminders ("Picks close soon", #845) are the first email sent on the clock rather than
 on an action. Each kind of clock-driven email sweeps every 5 minutes on a timer and job lock of
 its own (`DueNotificationsScheduler`), apart from the lifecycle sweep, so a slow kind never holds
-up another or a contest going live. The kinds' sweeps fall 30 seconds apart within each interval,
-after the lifecycle sweep's, so they don't all reach the database at once. The reminders' sweep queues the reminder whose time has come, at the `entryReminderHours` offsets before
+up another or a contest going live. Each sweep's first run falls
+within the first minute after start, at an offset taken from its job lock, so they don't all reach
+the database at once. The reminders' sweep queues the reminder whose time has come, at the `entryReminderHours` offsets before
 each event's cutoff (the contest's lock, or a squares Game's lock, #3078). Everyone gets a reminder at the same moment, one email per person however many
 squads they own. Only the latest reminder whose time has passed is sent, and none more than an
 hour late, so a contest opened after a reminder's time skips it, and none within 6 hours of the
