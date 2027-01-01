@@ -8,7 +8,7 @@ import { calledVia, viaJobHandler } from '../../support/in-memory-background-job
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import { ContestEntryStatus, ContestStatus, PickEmMode, ContestType, SportEventStatus, SeasonSlotStatus } from '@poolmaster/shared/domain';
-import { recheckEventRemindersJobHandler } from '../../../packages/core-api/src/modules/notifications/recheck-reminders-job';
+import { recheckRemindersJobHandler, RecheckRemindersOf } from '../../../packages/core-api/src/modules/notifications/recheck-reminders-job';
 import { expectDefined } from '../../support/expect-defined';
 import { passSlotKickoffs } from '../../support/clock-passes';
 import { recordStatements, statementCounts, statementTarget, StatementVerb, statementsOn } from '../statement-log';
@@ -475,7 +475,7 @@ describe('event lifecycle sweep through the app client (#1303)', () => {
     await sweep();
     await expect(reminders()).resolves.toEqual([]);
 
-    await asJobUnit(() => recheckEventRemindersJobHandler(integrationAdapters().contests, () => now)({ sportEventId: weekTwo.event.id }));
+    await asJobUnit(() => recheckRemindersJobHandler(integrationAdapters().contests, () => now)({ of: RecheckRemindersOf.EVENT, sportEventId: weekTwo.event.id }));
     await sweep();
     await sweep();
 

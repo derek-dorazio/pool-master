@@ -204,7 +204,7 @@ import { planPreviewEndingJobHandler } from '../modules/notifications/plan-previ
 import { memberJoinedAtOnceJobHandler, memberJoinedNextDayJobHandler } from '../modules/notifications/member-joined-job-handler';
 import { joinWelcomeJobHandler } from '../modules/leagues/join-welcome-job';
 import { commissionerNoticeJobHandler, commissionerNoticesJobHandler, commissionerNoticesPageJobHandler } from '../modules/notifications/commissioner-notices-job-handler';
-import { recheckAllRemindersJobHandler, recheckEventRemindersJobHandler } from '../modules/notifications/recheck-reminders-job';
+import { recheckRemindersJobHandler } from '../modules/notifications/recheck-reminders-job';
 import { EntryReminderSends } from '../modules/notifications/entry-reminder-sends';
 import { contestEntryRemindersJobHandler, sendContestEntryReminderJobHandler } from '../modules/notifications/entry-reminders-job-handler';
 import { contestLiveStandingsJobHandler, contestStandingsMomentJobHandler, sportEventLiveStandingsJobHandler } from '../modules/notifications/live-standings-job-handler';
@@ -1094,8 +1094,7 @@ export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges
     REFRESH_SLOT_TIEBREAKERS: (payload) => slotTiebreakers.refresh([payload.sportEventId]),
     REFRESH_SEASON_SLOT_DATES: (payload) => seasonSlotDates.refreshFromGames([payload.sportEventId]),
     REFRESH_EVENT_LOCKS: (payload) => lockTimes.refreshEventLocks([payload.sportEventId]),
-    RECHECK_EVENT_REMINDERS: recheckEventRemindersJobHandler(ports.contests, now),
-    RECHECK_ALL_REMINDERS: recheckAllRemindersJobHandler(ports.contests, now),
+    RECHECK_REMINDERS: recheckRemindersJobHandler(ports.contests, now),
     VOID_UNPLAYED_GAME_PICKS: voidUnplayedGamePicksJobHandler(gamePickVoids),
     REOPEN_VOIDED_ENTRY_WEEKS: reopenVoidedEntryWeeksJobHandler(gamePickVoids),
     TELL_SETTLED_EVENT_START: (payload) => sportEventServices.sportEvents.tellSettledStart(payload.sportEventId),

@@ -29,12 +29,12 @@ export function voidUnplayedGamePicksJob(sportEventId: string, start: JobStart):
 /** The job a write of an event's games, or a decided game, carries to look again at its contests' entry reminders (18.C). */
 export function remindersRecheckJob(sportEventId: string, start: JobStart): BackgroundJobRequest {
   return {
-    type: BackgroundJobType.RECHECK_EVENT_REMINDERS,
-    payload: { sportEventId },
+    type: BackgroundJobType.RECHECK_REMINDERS,
+    payload: { of: 'EVENT', sportEventId },
     sportEventId,
     runAt: undefined,
     start,
-    dedupeKey: `${BackgroundJobType.RECHECK_EVENT_REMINDERS}:${sportEventId}`,
+    dedupeKey: `${BackgroundJobType.RECHECK_REMINDERS}:${sportEventId}`,
     subject: { kind: BackgroundJobSubjectKind.SPORT_EVENT, id: sportEventId },
   };
 }
