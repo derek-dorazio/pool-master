@@ -320,6 +320,11 @@ function sameState(left: GridUrlState, right: GridUrlState): boolean {
   return encodeGridState(left) === encodeGridState(right);
 }
 
+/** The screens a column is left on, as a cell says it: a column that folds under the name stands alone on a wide screen only. */
+function screenOf(screen: keyof typeof SCREEN_CELL | undefined): "wide" | "phone" | undefined {
+  return screen === "foldsUnderName" ? "wide" : screen;
+}
+
 /** What a header tells a screen reader about its column's sort. */
 const ARIA_SORT: Record<string, "ascending" | "descending" | undefined> = { asc: "ascending", desc: "descending" };
 
@@ -712,6 +717,8 @@ function DataGridBody<TData>({
                             column.columnDef.meta?.pinned === "start" && [PINNED_START_CELL, pinnedHeaderSurface],
                             screenCellClass(column.columnDef.meta?.screen),
                           )}
+                          data-pinned={column.columnDef.meta?.pinned}
+                          data-screen={screenOf(column.columnDef.meta?.screen)}
                           key={header.id}
                         >
                           {header.isPlaceholder ? null : (
@@ -746,7 +753,7 @@ function DataGridBody<TData>({
                       );
                     })}
                     {hasEndColumn ? (
-                      <th className={cn(PINNED_END_CELL, "w-px px-2 py-3", pinnedHeaderSurface)} key="row-actions">
+                      <th className={cn(PINNED_END_CELL, "w-px px-2 py-3", pinnedHeaderSurface)} data-pinned="end" key="row-actions">
                         <span className="sr-only">{rowActions ? displayString('page.shared.dataGridActions') : displayString('page.shared.dataGridOpen')}</span>
                       </th>
                     ) : null}
@@ -783,6 +790,8 @@ function DataGridBody<TData>({
                                 cell.column.columnDef.meta?.pinned === "start" && [PINNED_START_CELL, PINNED_BODY_SURFACE],
                                 screenCellClass(cell.column.columnDef.meta?.screen),
                               )}
+                              data-pinned={cell.column.columnDef.meta?.pinned}
+                              data-screen={screenOf(cell.column.columnDef.meta?.screen)}
                               key={cell.id}
                             >
                               <DataGridCell
@@ -798,6 +807,7 @@ function DataGridBody<TData>({
                                 PINNED_END_CELL,
                                 "w-px bg-card px-2 py-3 group-hover:[background-image:linear-gradient(var(--table-row-hover-surface),var(--table-row-hover-surface))]",
                               )}
+                              data-pinned="end"
                               data-testid="data-grid-row-actions"
                             >
                               <span className="inline-flex items-center justify-end gap-1">
@@ -839,12 +849,14 @@ function DataGridBody<TData>({
                                   screenCellClass(column.columnDef.meta?.screen),
                                 )}
                                 colSpan={colSpan}
+                                data-pinned={column.columnDef.meta?.pinned}
+                                data-screen={screenOf(column.columnDef.meta?.screen)}
                                 key={column.id}
                               >
                                 {detail.span?.fromColumnId === column.id ? detail.span.content : detail.cells[column.id]}
                               </td>
                             ))}
-                            {hasEndColumn ? <td className={cn(PINNED_END_CELL, "bg-card")} /> : null}
+                            {hasEndColumn ? <td className={cn(PINNED_END_CELL, "bg-card")} data-pinned="end" /> : null}
                           </tr>
                         ))}
                       </Fragment>

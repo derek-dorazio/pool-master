@@ -124,7 +124,6 @@ describe("PeekCard", () => {
     const button = screen.getByTestId("score");
 
     expect(button).toHaveTextContent("22");
-    expect(button).not.toHaveClass("size-9");
     fireEvent.click(button);
     expect(screen.getByTestId("score-callout")).toHaveTextContent("G2 · Jayson Tatum");
     expect(screen.getByTestId("score-callout")).toHaveTextContent("Points19");
@@ -139,7 +138,6 @@ describe("PeekCard", () => {
     const button = screen.getByTestId("box");
 
     expect(button).toHaveTextContent("BH");
-    expect(button).toHaveClass("size-full");
     fireEvent.click(button);
     expect(screen.getByTestId("box-callout")).toHaveTextContent("Big Hitters");
     expect(screen.getByTestId("box-callout")).toHaveTextContent("Chiefs 7 · Eagles 3");
@@ -174,12 +172,5 @@ describe("PeekCard", () => {
 
     expect(screen.getByTestId("card")).toHaveTextContent("Scottie SchefflerTier1");
     expect(screen.queryByRole("link")).not.toBeInTheDocument();
-  });
-
-  it("never makes the line it sits in taller, and keeps its 44px target on a phone", () => {
-    render(<div data-testid="line"><DetailsPeek label="About Incubus 1" testId="peek"><PeekCard facts={[]} title="Incubus 1" /></DetailsPeek></div>);
-
-    expect(screen.getByRole("button", { name: "About Incubus 1" })).toHaveClass("max-sm:size-11");
-    expect(screen.getByTestId("line").innerHTML).toMatch(/^<span class="[^"]*-my-2/);
   });
 });

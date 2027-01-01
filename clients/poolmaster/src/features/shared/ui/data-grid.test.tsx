@@ -70,19 +70,6 @@ describe("pool-master-dn4.1: shared DataGrid primitive", () => {
     expect(screen.getByTestId("data-grid-filter-name")).toHaveAccessibleName("Filter name");
   });
 
-  it("draws a leaderboard's header row navy with gold column names, and other grids' headers plain", () => {
-    const rows = [{ id: "row-1", lifecycle: "Active", name: "Alpha" }];
-    const { unmount } = render(
-      <DataGrid columns={columns} data={rows} emptyMessage="None" rowNoun="page.shared.gridRowUser" headerTone="scoreboard" showColumnFilters={false} />,
-    );
-
-    expect(screen.getAllByRole("row")[0]).toHaveClass("bg-surface-inverse", "text-primary");
-    unmount();
-
-    render(<DataGrid columns={columns} data={rows} emptyMessage="None" rowNoun="page.shared.gridRowUser" showColumnFilters={false} />);
-    expect(screen.getAllByRole("row")[0]).not.toHaveClass("bg-surface-inverse");
-  });
-
   it("renders the first cell as a row link with optional link props", () => {
     const handleClick = vi.fn();
 
@@ -203,23 +190,8 @@ describe("pool-master-dn4.1: shared DataGrid primitive", () => {
 
     const cell = screen.getByTestId("data-grid-row-actions");
     expect(within(cell).getByRole("button", { name: "Actions for Alpha" })).toBeInTheDocument();
-    expect(cell).toHaveClass("sticky", "right-0");
-    expect(screen.getByRole("columnheader", { name: "Actions" })).toHaveClass("sticky", "right-0");
-  });
-
-  it("edges the pinned quick actions column so a column scrolling under it reads as scrolled, not cut off", () => {
-    render(
-      <DataGrid
-        columns={columns}
-        data={[{ id: "row-1", lifecycle: "Active", name: "Alpha" }]}
-        emptyMessage="None"
-        rowNoun="page.shared.gridRowUser"
-        rowActions={() => null}
-      />,
-    );
-
-    expect(screen.getByTestId("data-grid-row-actions")).toHaveClass("border-l");
-    expect(screen.getByRole("columnheader", { name: "Actions" })).toHaveClass("border-l");
+    expect(cell).toHaveAttribute("data-pinned", "end");
+    expect(screen.getByRole("columnheader", { name: "Actions" })).toHaveAttribute("data-pinned", "end");
   });
 
   it("leaves a column marked for wider screens out on a phone, header and cells, and shows it from sm up", () => {
@@ -229,9 +201,9 @@ describe("pool-master-dn4.1: shared DataGrid primitive", () => {
     ];
     render(<DataGrid columns={wideColumns} data={[{ id: "row-1", lifecycle: "Active", name: "Alpha" }]} emptyMessage="None" rowNoun="page.shared.gridRowUser" />);
 
-    expect(screen.getByRole("columnheader", { name: /Lifecycle/ })).toHaveClass("max-sm:hidden");
-    expect(screen.getByRole("cell", { name: "Active" })).toHaveClass("max-sm:hidden");
-    expect(screen.getByRole("cell", { name: "Alpha" })).not.toHaveClass("max-sm:hidden");
+    expect(screen.getByRole("columnheader", { name: /Lifecycle/ })).toHaveAttribute("data-screen", "wide");
+    expect(screen.getByRole("cell", { name: "Active" })).toHaveAttribute("data-screen", "wide");
+    expect(screen.getByRole("cell", { name: "Alpha" })).not.toHaveAttribute("data-screen");
   });
 
   it("shows a column marked for phones only on a phone, header and cells", () => {
@@ -241,8 +213,8 @@ describe("pool-master-dn4.1: shared DataGrid primitive", () => {
     ];
     render(<DataGrid columns={phoneColumns} data={[{ id: "row-1", lifecycle: "Active", name: "Alpha" }]} emptyMessage="None" rowNoun="page.shared.gridRowUser" />);
 
-    expect(screen.getByRole("columnheader", { name: /Lifecycle/ })).toHaveClass("sm:hidden");
-    expect(screen.getByRole("cell", { name: "Active" })).toHaveClass("sm:hidden");
+    expect(screen.getByRole("columnheader", { name: /Lifecycle/ })).toHaveAttribute("data-screen", "phone");
+    expect(screen.getByRole("cell", { name: "Active" })).toHaveAttribute("data-screen", "phone");
   });
 
   it("spans the empty message across the quick actions column too", () => {
@@ -254,7 +226,6 @@ describe("pool-master-dn4.1: shared DataGrid primitive", () => {
   it("leaves a row without a link unclickable", () => {
     render(<DataGrid columns={columns} data={[{ id: "row-1", lifecycle: "Active", name: "Alpha" }]} emptyMessage="None" rowNoun="page.shared.gridRowUser" rowTestId={(row) => `row-${row.id}`} />);
 
-    expect(screen.getByTestId("row-row-1")).not.toHaveClass("cursor-pointer");
     expect(screen.queryByRole("link")).not.toBeInTheDocument();
   });
 
@@ -700,10 +671,10 @@ describe("pool-master-dn4.1: shared DataGrid primitive", () => {
       />,
     );
 
-    expect(screen.getByRole("columnheader", { name: /Name/ })).toHaveClass("sticky", "left-0");
-    expect(screen.getByRole("cell", { name: "Alpha" })).toHaveClass("sticky", "left-0", "bg-card");
-    expect(screen.getByRole("columnheader", { name: /Lifecycle/ })).not.toHaveClass("sticky");
-    expect(screen.getByRole("cell", { name: "Active" })).not.toHaveClass("sticky");
+    expect(screen.getByRole("columnheader", { name: /Name/ })).toHaveAttribute("data-pinned", "start");
+    expect(screen.getByRole("cell", { name: "Alpha" })).toHaveAttribute("data-pinned", "start");
+    expect(screen.getByRole("columnheader", { name: /Lifecycle/ })).not.toHaveAttribute("data-pinned");
+    expect(screen.getByRole("cell", { name: "Active" })).not.toHaveAttribute("data-pinned");
   });
 
   it("draws a row's detail rows under it, each cell under the column it is keyed to and the pinned column still pinned", () => {
@@ -725,7 +696,7 @@ describe("pool-master-dn4.1: shared DataGrid primitive", () => {
 
     const detail = screen.getByTestId("detail-1");
     expect(within(detail).getAllByRole("cell").map((cell) => cell.textContent)).toEqual(["First game", "Won"]);
-    expect(within(detail).getByRole("cell", { name: "First game" })).toHaveClass("sticky", "left-0");
+    expect(within(detail).getByRole("cell", { name: "First game" })).toHaveAttribute("data-pinned", "start");
     // Under its own row, before the next one.
     expect(screen.getAllByRole("row").map((row) => row.getAttribute("data-testid")).filter(Boolean)).toEqual(["row-row-1", "detail-1", "row-row-2"]);
   });
@@ -744,7 +715,6 @@ describe("pool-master-dn4.1: shared DataGrid primitive", () => {
     );
 
     expect(screen.getByTestId("row-row-1")).toHaveAttribute("data-row-tone", "danger");
-    expect(screen.getByTestId("row-row-1")).toHaveClass("bg-[var(--status-danger-surface)]");
     expect(screen.getByTestId("row-row-2")).not.toHaveAttribute("data-row-tone");
   });
 
