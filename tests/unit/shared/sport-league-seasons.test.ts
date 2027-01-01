@@ -224,6 +224,7 @@ function slotCounts(eventIds: readonly string[] = [], openFindingsBySlot: Readon
   return {
     events: new Map(eventIds.map((id) => [id, { id, name: { name: `Event ${id}`, weekName: null }, status: SportEventStatus.SCHEDULED, autoReleaseOutcome: null, contestCount: 0, openFindingCount: 0 }])),
     openFindingsBySlot,
+    slotStatusMoves: new Map<string, readonly []>(),
   };
 }
 
@@ -353,6 +354,7 @@ describe('mapSportLeagueSeasonToDto: the event covering each slot (#3409)', () =
         id: 'final', name: { name: 'The Final', weekName: null }, status: SportEventStatus.DRAFT, autoReleaseOutcome: AutoReleaseCheckOutcome.HELD, contestCount: 3, openFindingCount: 2,
       }]]),
       openFindingsBySlot: new Map([['slot-semi', 1]]),
+      slotStatusMoves: new Map<string, readonly []>(),
     };
     const dto = mapSportLeagueSeasonToDto(season('s', 2026, {
       isCurrent: true,

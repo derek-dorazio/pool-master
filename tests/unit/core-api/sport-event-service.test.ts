@@ -1789,7 +1789,6 @@ describe('event read handlers count admin numbers for a root admin only (#1198)'
     const context = setup();
     const listSchedule = mockFn<SportEventBracketService['listSchedule']>(async () => []);
     const handlers = createEventHandlers({
-      now: () => new Date(),
       services: {
         sportEvents: context.service,
         eventFacts: stubInstance(EventFactEntries, {}),

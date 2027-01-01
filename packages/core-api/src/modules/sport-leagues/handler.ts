@@ -223,12 +223,12 @@ export function buildSportLeagueHandlers(
 
     createTestSlot: async (request: FastifyRequest<SportLeagueParams & { Body: CreateTestSlotRequest }>, reply: FastifyReply) => {
       const { start, end, ...input } = request.body;
-      const slot = await sportLeagues.createTestSlot(request.params.sportLeagueId, {
+      const { slot, allowedStatusMoves } = await sportLeagues.createTestSlot(request.params.sportLeagueId, {
         ...input,
         start: { at: new Date(start.at), precision: start.precision },
         end: end === undefined ? null : { at: new Date(end.at), precision: end.precision },
       });
-      return reply.status(201).send({ slot: mapSportLeagueSeasonSlotToDto(slot) } satisfies SportLeagueSeasonSlotResponse);
+      return reply.status(201).send({ slot: mapSportLeagueSeasonSlotToDto(slot, allowedStatusMoves) } satisfies SportLeagueSeasonSlotResponse);
     },
 
     deleteTestSlot: async (request: FastifyRequest<{ Params: { sportLeagueId: string; seasonSlotId: string } }>, reply: FastifyReply) => {

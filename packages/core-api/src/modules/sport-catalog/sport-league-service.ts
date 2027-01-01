@@ -71,6 +71,8 @@ import {
   CLUTCH_CARD_SYNCS,
   type LockProfileChangeConsequence,
   type StartWithPrecision,
+  offeredSlotStatusMoves,
+  type AdminSlotStatusTarget,
 } from '@poolmaster/shared/domain';
 import { DomainEventType, type DomainEvents } from '../domain-events';
 import type { JobsForWrite } from '../background-jobs/background-job-queue';
@@ -316,7 +318,7 @@ export class SportLeagueService {
   async createTestSlot(
     sportLeagueId: string,
     input: { slotDefinitionId: string; label: string; start: StartWithPrecision; end: StartWithPrecision | null },
-  ): Promise<SportLeagueSeasonSlot> {
+  ): Promise<{ slot: SportLeagueSeasonSlot; allowedStatusMoves: readonly AdminSlotStatusTarget[] }> {
     if (!this.deps.allowsTestData) {
       this.deps.logger?.warn({ action: 'sportLeagues.testSlotRefused', sportLeagueId }, 'Refused to make a test slot where test data is not allowed');
       throw new CodedError('TEST_DATA_NOT_ALLOWED', 'This environment allows no test data, so no test slot can be made here.');
@@ -343,7 +345,7 @@ export class SportLeagueService {
     }
     const { slot } = created;
     this.deps.logger?.info({ sportLeagueId, sportLeagueSeasonId: sportLeague.currentSeasonId, seasonSlotId: slot.id, label: input.label }, 'Created test slot');
-    return slot;
+    return { slot, allowedStatusMoves: offeredSlotStatusMoves(slot.status, { yearClosed: false }) };
   }
 
   /**

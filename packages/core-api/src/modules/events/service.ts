@@ -112,6 +112,7 @@ import {
   type SportEventSyncDetail,
   type SportEventWithRoundCount,
 } from '@poolmaster/shared/domain';
+import { eventViewOf, type SportEventView } from './event-standing';
 import { eventFactEntryOffersOf, type EventFactAdmin, type EventFactEntries } from './event-fact-entries';
 import type { PlayedSessionsReads } from '../sport-catalog/played-sessions-reader';
 import type { SeasonSlotDatesService, SeasonSlotDatesWrite } from './season-slot-dates-service';
@@ -217,7 +218,7 @@ export interface SportEventReleaseResult {
 }
 
 /** A new event's summary, built from what was written: its sync detail is not read for it. */
-type CreatedEventSummary = Omit<SportEventAdminSummary, 'sync'>;
+type CreatedEventSummary = Omit<SportEventSummary & { adminCounts: SportEventAdminCounts }, 'sync'>;
 
 /** Who an event's tier-set slot's set leaves out, and its empty tiers. */
 type TierSetGaps = Omit<SportEventAdminCounts, 'contestCount'>;
@@ -229,7 +230,7 @@ type ReleaseSubject = Pick<SportEventSummary, 'event' | 'sync' | 'slots' | 'part
 };
 
 /** An event summary with the root admin's counts filled in. */
-export type SportEventAdminSummary = SportEventSummary & { adminCounts: SportEventAdminCounts };
+export type SportEventAdminSummary = SportEventView & { adminCounts: SportEventAdminCounts };
 
 /** A test event (#2004): made by hand on a free test slot of its league's current Season. */
 export interface CreateSportEventInput {
@@ -1595,7 +1596,7 @@ export class SportEventService {
   }
 
   /** A released event with the counts a reader of it needs: a DRAFT is not found, as only a root admin sees drafts (#431). */
-  async requireReleasedSummary(sportEventId: string): Promise<SportEventSummary> {
+  async requireReleasedSummary(sportEventId: string): Promise<SportEventView> {
     return onlyOne(await this.summarize([await this.requireSummaryEvent(sportEventId, { released: true })]), 'event summary');
   }
 
@@ -1604,20 +1605,20 @@ export class SportEventService {
    * reads (#431). Its release and its facts' entries are not offered once its championship year is
    * closing or settled (#4017).
    */
-  async requireAdminSummaryWithReleaseChecks(sportEventId: string): Promise<SportEventSummary> {
+  async requireAdminSummaryWithReleaseChecks(sportEventId: string): Promise<SportEventView> {
     const [summary, nameSource, yearClosed] = await Promise.all([
       this.requireAdminSummary(sportEventId),
       this.deps.eventFacts.nameSourceOf(sportEventId),
       this.deps.years.isFrozen({ sportEventId }),
     ]);
     const checked = await this.withReleaseChecks(summary);
-    return {
+    return eventViewOf({
       ...checked,
       ...(yearClosed && { releaseConsequence: null }),
       yearClosed,
       nameSetBy: nameSource?.setBy ?? null,
       factEntries: nameSource === null ? null : eventFactEntryOffersOf(nameSource, { yearClosed }),
-    };
+    }, this.now());
   }
 
   /** The event with a root admin's counts: what every admin action answers with. */
@@ -1752,7 +1753,7 @@ export class SportEventService {
    * The counts every reader of an event needs, its slots and its slots' tier sets (#2044): a fixed
    * number of reads for the whole list.
    */
-  private async summarize(events: SportEventWithRoundCount[]): Promise<SportEventSummary[]> {
+  private async summarize(events: SportEventWithRoundCount[]): Promise<SportEventView[]> {
     const ids = events.map((event) => event.id);
     const [syncDetails, participants, { slots, holdingSlots }, offered] = await Promise.all([
       this.deps.sportEvents.findSyncDetails(ids).then((details) => new Map(details.map((detail) => [detail.id, detail]))),
@@ -1777,13 +1778,14 @@ export class SportEventService {
     ], counts);
     const tierSizes = sizes.get(TierSetKind.FIELD) ?? new Map<string, number[]>();
     const playerTierSizes = sizes.get(TierSetKind.PLAYER) ?? new Map<string, number[]>();
+    const now = this.now();
     return events.flatMap((event) => {
       const sync = syncDetails.get(event.id);
       // An event deleted between the two reads is gone from the list.
       if (sync === undefined) return [];
       const holding = holdingSlots.get(event.id) ?? { field: [], player: [] };
       const tierSetSlot = tierSetSlots.get(event.id) ?? null;
-      return [{
+      return [eventViewOf({
         event,
         sync,
         participantCount: participants.get(event.id) ?? 0,
@@ -1797,7 +1799,7 @@ export class SportEventService {
         slots: slots.get(event.id) ?? [],
         offeredContestTypes: offered.get(event.sportLeagueId) ?? [],
         adminCounts: null,
-      }];
+      }, now)];
     });
   }
 

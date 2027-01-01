@@ -42,6 +42,7 @@ import {
   type SportLeagueSyncProvider,
   type SportLeagueSyncs,
   isEventReleased,
+  offeredSlotStatusMoves,
 } from '@poolmaster/shared/domain';
 import { documentCoversOneEvent } from '@poolmaster/shared/dto';
 import { failedRunItemsOf, issuesOf, syncHealthOf, syncKindsRun, syncOffReasonOf } from './sport-league-overview';
@@ -162,6 +163,9 @@ export class SportLeaguePageService {
         openFindingCount: findings.bySportEvent.get(event.id) ?? 0,
       }])),
       openFindingsBySlot: findings.bySeasonSlot,
+      // A listed Season's slots are offered their moves whatever its year: a move is refused there.
+      slotStatusMoves: new Map(seasons.flatMap((season) => season.phases.flatMap((phase) => phase.competitions.flatMap((competition) => competition.slots)))
+        .map((slot) => [slot.id, offeredSlotStatusMoves(slot.status, { yearClosed: false })])),
     };
   }
 

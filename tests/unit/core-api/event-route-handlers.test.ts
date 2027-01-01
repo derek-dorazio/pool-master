@@ -23,7 +23,7 @@ import { authUser, callHandler, stubRequest } from '../../support/handler-call';
 import { weekRoundSlot } from '../../support/round-slots';
 import { refusal } from '../../support/refusal';
 import { EventFactEntries } from '../../../packages/core-api/src/modules/events/event-fact-entries';
-import { SportEventService, type SportEventAdminSummary, type SportEventSummary } from '../../../packages/core-api/src/modules/events/service';
+import { SportEventService, type SportEventAdminSummary } from '../../../packages/core-api/src/modules/events/service';
 import type { SportEventRoundView } from '../../../packages/core-api/src/modules/events/sport-event-round-service';
 import type { FieldRowWithHandValues } from '@poolmaster/shared/db';
 import { buildParticipant, eventSyncedBy } from '../../factories';
@@ -53,6 +53,7 @@ import { stubInstance } from '../../support/stub-instance';
 import type { WholeSportEvent } from '../../support/sport-event-reads';
 import { statusOf } from '../../support/api-error-definitions';
 import type { ApiErrorCode } from '@poolmaster/contract';
+import { eventViewOf } from '../../../packages/core-api/src/modules/events/event-standing';
 
 const AT = new Date('2026-04-09T12:00:00.000Z');
 /** What entering a slot's start does, as the entry service answers it (#3498). */
@@ -118,7 +119,7 @@ function sportEvent(overrides: Partial<WholeSportEvent> = {}): WholeSportEvent {
     ...overrides,
   };
 }
-const summary: SportEventSummary = { event: sportEvent(), sync: sportEvent(), participantCount: 88, tierCount: 0, tierSizes: [], tierSetSlot: null, tierSets: [], adminCounts: null, slots: [], offeredContestTypes: [] };
+const summary = eventViewOf({ event: sportEvent(), sync: sportEvent(), participantCount: 88, tierCount: 0, tierSizes: [], tierSetSlot: null, tierSets: [], adminCounts: null, slots: [], offeredContestTypes: [] }, new Date());
 /** The summary an admin read or write answers with: the same event with the root admin's counts. */
 const adminSummary: SportEventAdminSummary = { ...summary, adminCounts: { untieredParticipantCount: 0, unpricedParticipantCount: 0, emptyTierNumbers: [], contestCount: 0 } };
 const fieldRow: FieldRowWithHandValues = {
@@ -281,7 +282,6 @@ function fakes() {
     seats: stubInstance(BracketSeatService, services.seats),
   };
   const handlers = createEventHandlers({
-    now: () => new Date(),
     services: typedServices,
     ingestion: stubInstance(IngestionService, ingestion),
     eventOverviews,

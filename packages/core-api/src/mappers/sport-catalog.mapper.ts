@@ -6,7 +6,7 @@
 import {
   AUTO_RELEASE_DAYS_RANGE,
   SportLeagueIssueType,
-  adminSlotStatusMoves,
+  type AdminSlotStatusTarget,
   assertNever,
   getSportDefinition,
   type SlotWindow,
@@ -399,7 +399,7 @@ export function mapSportLeagueStructureToDto(structure: SportLeagueStructure): S
  * One Season with its provider ids, phases, competitions and slots (#2003, #2153), in the order the
  * domain gave them; each slot's covering event and findings count from the Season list's `counts` (#3409).
  */
-export function mapSportLeagueSeasonToDto(season: SportLeagueSeasonDetail, counts: Pick<SportLeagueSeasonList, 'events' | 'openFindingsBySlot'>): SportLeagueSeasonDto {
+export function mapSportLeagueSeasonToDto(season: SportLeagueSeasonDetail, counts: Pick<SportLeagueSeasonList, 'events' | 'openFindingsBySlot' | 'slotStatusMoves'>): SportLeagueSeasonDto {
   const phases = season.phases.map((phase) => {
     const competitions = phase.competitions.map((competition) => {
       const slots = competition.slots.map((read) => {
@@ -407,7 +407,7 @@ export function mapSportLeagueSeasonToDto(season: SportLeagueSeasonDetail, count
         const event = coveringEvent(counts.events, read.sportEventId);
         const slot = { ...read, sportEventId: event?.id ?? null };
         return {
-        ...mapSportLeagueSeasonSlotToDto(slot),
+        ...mapSportLeagueSeasonSlotToDto(slot, counts.slotStatusMoves.get(slot.id) ?? []),
         sportEventId: slot.sportEventId,
         placedByWindow: slot.placedByWindow,
         placedByConfirmedGames: slot.placedByConfirmedGames,
@@ -469,7 +469,7 @@ export function mapSeasonScheduleCompleteEntryToDto(entry: SeasonScheduleComplet
  * two don't pass it and list the moves by status alone: no screen offers a move from them, and a slot
  * no event plays is offered its own by `listSeasonSlotStatusMoves`, which reads the year.
  */
-export function mapSportLeagueSeasonSlotToDto(slot: SportLeagueSeasonSlot, { yearClosed }: { yearClosed?: boolean } = {}): SportLeagueSeasonSlotDto {
+export function mapSportLeagueSeasonSlotToDto(slot: SportLeagueSeasonSlot, allowedStatusMoves: readonly AdminSlotStatusTarget[]): SportLeagueSeasonSlotDto {
   return {
     id: slot.id,
     slotDefinitionId: slot.slotDefinitionId,
@@ -481,7 +481,7 @@ export function mapSportLeagueSeasonSlotToDto(slot: SportLeagueSeasonSlot, { yea
     endsAt: slot.endsAt?.toISOString() ?? null,
     status: slot.status,
     statusSetAt: slot.statusSetAt?.toISOString() ?? null,
-    allowedStatusMoves: yearClosed === true ? [] : [...adminSlotStatusMoves(slot.status, { playedByEvent: true })],
+    allowedStatusMoves: [...allowedStatusMoves],
     seriesFormat: slot.seriesFormat,
     seriesGames: slot.seriesGames,
     pairing: slot.pairing,

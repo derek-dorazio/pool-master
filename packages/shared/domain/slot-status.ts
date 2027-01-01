@@ -239,3 +239,11 @@ export function sportEventStatusStepsOfSlots(current: SportEventStatus, slotStat
     ? [SportEventStatus.IN_PROGRESS, SportEventStatus.COMPLETED]
     : [];
 }
+
+/**
+ * The status moves a read offers a root admin on a slot an event plays: none once its championship
+ * year takes no change any more (#4017).
+ */
+export function offeredSlotStatusMoves(status: SeasonSlotStatus, { yearClosed }: { yearClosed: boolean }): readonly AdminSlotStatusTarget[] {
+  return yearClosed ? [] : adminSlotStatusMoves(status, { playedByEvent: true });
+}

@@ -1004,7 +1004,7 @@ describe('SportLeagueService — adding a test slot (#2004)', () => {
   it('adds the slot to the league\'s current Season and answers it', async () => {
     const createTestSlot = jest.fn().mockResolvedValue({ outcome: 'CREATED', slot });
     const { service } = buildService({ sportLeagues: inSeason, seasons: { createTestSlot } });
-    await expect(service.createTestSlot('sl-pga', input)).resolves.toBe(slot);
+    await expect(service.createTestSlot('sl-pga', input)).resolves.toMatchObject({ slot });
     expect(createTestSlot).toHaveBeenCalledWith({ ...input, sportLeagueId: 'sl-pga', sportLeagueSeasonId: 'season-2026' });
   });
 
