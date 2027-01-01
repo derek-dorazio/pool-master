@@ -21,6 +21,7 @@ import '@poolmaster/shared/dto/email-preferences.dto';
 import '@poolmaster/shared/dto/billing.dto';
 // Registers ErrorEnvelope and SuccessResponse, which this module's routes $ref (#192).
 import '@poolmaster/shared/dto';
+import type { SessionCookies } from '../../core/session-cookies';
 import { createUserHandlers } from './handler';
 import type { UserService } from './user-service';
 import type { PaymentHistoryService } from '../billing/payment-history-service';
@@ -35,6 +36,8 @@ export interface UsersModuleOptions {
   authService: AuthService;
   paymentHistoryService: PaymentHistoryService;
   emailPreferences: EmailPreferencesService;
+  /** The session cookies of this environment. */
+  sessionCookies: SessionCookies;
 }
 
 /**
@@ -65,7 +68,7 @@ function withUserErrorResponses(
 export function usersModule(fastify: FastifyInstance, opts: UsersModuleOptions): void {
   void fastify.register(schemaComponentsPlugin);
 
-  const handlers = createUserHandlers(opts.userService, opts.authService, opts.emailPreferences, opts.paymentHistoryService);
+  const handlers = createUserHandlers(opts.userService, opts.authService, opts.emailPreferences, opts.paymentHistoryService, opts.sessionCookies);
 
   fastify.get('/:userId', {
     access: { roles: [AccessRole.ACCOUNT_OWNER, AccessRole.ROOT_ADMIN], scope: accountInPath },

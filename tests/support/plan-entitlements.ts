@@ -17,7 +17,7 @@ export const PLAN_DEFINITION_PORTS = { leaguePlanDefinitions, planFeatureDefinit
  * shipped defaults unless the test sets its own (#947).
  */
 export function planEntitlementsOver(leagues: Pick<LeagueRepository, 'findById'>, config?: () => PlanConfig): PlanEntitlementsService {
-  const defaults = PLAN_SETTINGS.defaults({});
+  const defaults = PLAN_SETTINGS.defaults('test');
   return createPlanEntitlements({ leagues, ...PLAN_DEFINITION_PORTS }, config ?? (() => defaults));
 }
 
@@ -31,7 +31,7 @@ export function platinumEntitlements(): PlanEntitlementsService {
  * caps and selectability, with the feature set the test is about, nothing switched off and the rest locked until Platinum.
  */
 export function entitlementsWith(features: readonly PlanFeature[]): PlanEntitlements {
-  return { ...resolvePlanEntitlements(LeaguePlan.PLATINUM, PLAN_SETTINGS.defaults({}), {
+  return { ...resolvePlanEntitlements(LeaguePlan.PLATINUM, PLAN_SETTINGS.defaults('test'), {
     plan: leaguePlanDefinitions.definitionOf(LeaguePlan.PLATINUM),
     features: planFeatureDefinitions.allDefinitions(),
   }), features: new Set(features), switchedOff: new Set(), lockedFeatures: Object.values(PlanFeature).filter((feature) => !features.includes(feature)).map((feature) => ({ feature, unlockedBy: LeaguePlan.PLATINUM })) };

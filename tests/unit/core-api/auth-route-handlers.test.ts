@@ -4,6 +4,7 @@
  * from, the status each refusal is sent with, and that an error the handler does not own reaches
  * the global error handler unchanged.
  */
+import { createSessionCookies } from '../../../packages/core-api/src/core/session-cookies';
 import { expect } from '@jest/globals';
 import { AuthService } from '../../../packages/core-api/src/modules/auth/auth-service';
 import { SignInRateLimit } from '../../../packages/core-api/src/modules/auth/sign-in-rate-limit';
@@ -50,6 +51,7 @@ const handlersOver = (a = auth(), r = resets(), u = undos()) => createAuthHandle
   stubInstance(PasswordResetService, r),
   stubInstance(EmailChangeUndoService, u),
   new SignInRateLimit({ now: () => new Date(), ...TEST_SIGN_IN_LIMITS }),
+  createSessionCookies('test'),
 );
 const registration = { username: 'ada', email: 'Ada@Example.test', password: 'pw', firstName: 'Ada', lastName: 'L', timezone: 'UTC' };
 const sessionCookies = expect.arrayContaining([expect.stringContaining('poolmaster_refresh=r')]) as unknown;

@@ -101,14 +101,14 @@ describe('CLOSE_RESETTLED_SLOT_FINDINGS job', () => {
 
 describe('SETTLE_CONTEST job, settling a week long after it finished', () => {
   /** The live standings over `email`, each job's handler in its job's scope (#3414). */
-  function liveStandingsOver(email: EmailService, readConfig = () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' })) {
+  function liveStandingsOver(email: EmailService, readConfig = () => EMAIL_SETTINGS.defaults('prod')) {
     return calledVia(createLiveStandings(integrationAdapters(), { leaderboards: integrationContestService(),
       email,
       jobs: integrationBackgroundJobs().queue,
       readConfig,
       appBaseUrl: 'https://app.example.test',
       logger: fakeLogger(),
-      planEntitlements: createPlanEntitlements({ leagues: integrationAdapters().leagues, ...PLAN_DEFINITION_PORTS }, () => PLAN_SETTINGS.defaults({})),
+      planEntitlements: createPlanEntitlements({ leagues: integrationAdapters().leagues, ...PLAN_DEFINITION_PORTS }, () => PLAN_SETTINGS.defaults('test')),
     }), viaJobHandler);
   }
 
@@ -119,7 +119,7 @@ describe('SETTLE_CONTEST job, settling a week long after it finished', () => {
     const finishedAt = new Date(Date.now() - 2 * 60 * 60_000);
     const season = await seasonPlayed(finishedAt);
     const send = mockFn<MailDeliveryProvider['send']>(async () => ({ provider: 'smtp', messageId: 'mail' }));
-    const readConfig = () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' });
+    const readConfig = () => EMAIL_SETTINGS.defaults('prod');
     const standings = liveStandingsOver(emailServiceOver({ providerName: 'smtp', send }), readConfig);
     /** The contest's check at `at`, then each standings job it queued, as the runner would run them (#3069). */
     const tellDue = async (at: Date) => {
@@ -152,9 +152,9 @@ describe('SETTLE_CONTEST job, settling a week long after it finished', () => {
   it('sends a contest\'s standings in a job apart from its check: a refused email write fails that job, keeps nothing told, and the next check queues it again (#3069)', async () => {
     const prisma = getPrisma();
     const season = await seasonPlayed(new Date(Date.now() - 2 * 60 * 60_000));
-    const readConfig = () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' });
+    const readConfig = () => EMAIL_SETTINGS.defaults('prod');
     // The email tables, so the refused write is a real one.
-    const { email } = createEmailOutbox({ ...integrationEmailOutboxDeps(), readConfig, planEntitlements: integrationPlanEntitlements(), env: process.env, logger: fakeLogger(), wakesSender: false });
+    const { email } = createEmailOutbox({ ...integrationEmailOutboxDeps(), readConfig, planEntitlements: integrationPlanEntitlements(), logger: fakeLogger(), wakesSender: false });
     const standings = liveStandingsOver(email, readConfig);
     await season.completeWeek(season.week1);
     const afterBuffer = new Date(Date.now() + (readConfig().standingsBufferMinutes + 1) * 60_000);
