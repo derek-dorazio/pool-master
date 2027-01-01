@@ -397,6 +397,31 @@ definition of done.
   its own task's memory, keyed by its inputs' versions (#3114), and a deploy starts each task
   with none kept.
 
+### An answer says what the viewer may do, and when to ask again
+
+A page works out no status, rule or time (`react-ui-rules.md` §3 *The web never reworks an API
+answer*), so the answer it reads states them. Two shapes, and no new route for either:
+
+1. **What the viewer may do.** One value per rule, on the answer the page already reads:
+   - `<action>Refusal`, a nullable enum, where the page shows the control and says why it is
+     held: null when the write would succeed, otherwise the reason (`editRefusal`,
+     `entryRefusal`, `claimRefusal`, `pickRefusal`, `adjustRefusal`, `openBlockedBy`).
+   - `can<Action>`, a boolean, where the control is simply not drawn.
+   - It comes from the domain function the write itself refuses by, never from a second check
+     beside it, and a test holds the two together both ways: the write is refused when the field
+     says so, and succeeds when it does not.
+   - **One rule, one value.** Actions refused by the same rule share one refusal; only an action
+     with a rule of its own has a field of its own.
+   - A "the one" or a combined state the page shows (the current round, the next contest, a slot
+     missed) is a named fact on the same answer, for the same reason.
+2. **When to ask again.** An answer that changes with time carries `answeredAt` and
+   `checkAgainAt`, by `architecture-rules.md` §2 *The server says when to check again*. A list
+   carries one `checkAgainAt`, the soonest moment any of its rows changes, worked out from the
+   rows the read already loaded, with no further statement.
+
+A `/status` route exists only where the page's own answer is too heavy to read again on a timer.
+`getContestStatus` is the one there is.
+
 ### A root admin action answers its consequence before it is taken
 
 A root admin action that changes state for others says what it will do, from the API, before
