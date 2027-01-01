@@ -146,6 +146,39 @@ backend/web boundary: a fact the web works out is a second computation of it, wh
   (`rules/architecture-rules.md` §2 *A list answers summaries; an id answers the detail*).
 - **Review:** `rules/review-triggers.md` §9 item 13 reads every web diff for this.
 
+**The test: what may stay in the web** (owner, 2026-12-31). Code stays in the web only if its
+result is words, a look or a layout, a small reshaping or a derived figure for display included,
+and it:
+
+1. turns no action, field, link, read or row on or off;
+2. reads no clock, apart from the shared time piece;
+3. picks no "the one" (the current, the next, the winner, the default);
+4. combines no two status values, nor a status with another fact, into a new state;
+5. holds no domain number.
+
+Code that fails any part is a fact the API sends. There is no exception for choosing from a
+single status value: what is chosen has to pass all five.
+
+**The form that makes a breach visible.** A page file writes no `===` or `!==` against a contract
+enum:
+
+- One value to its words or look goes through `EnumBadge`, `enumLabel` or an exhaustive
+  `Record<Enum, …>`. Narrowing a union goes through a `switch` that ends in `assertNever`. Each
+  stops compiling when a value is added.
+- **The form is not permission.** An exhaustive `Record<Status, boolean>` that turns a button on
+  is the same rule in a tidier shape, and fails part 1.
+- In a folder on `CLOSED_PAGE_FOLDERS`, the whole folder except its tests and `test/` (fixtures
+  play the API, so stating a status is their job), `poolmaster/no-bare-ui-controls` refuses a
+  comparison with a named enum member, a named member passed to `refusalOf` (a refusal is the
+  value the API sent), and a `refetchInterval`. It cannot see two variables compared, a list's
+  `includes`, or what a `Record` or a `switch` decides, so review reads for those.
+
+**What the page reads instead.** Two answer shapes cover it, and `service-rules.md` §4 *An answer
+says what the viewer may do, and when to ask again* states both: why an action is refused, or
+whether it is offered, is a field of the answer the page already reads; and an answer that changes
+with time says when to read it again. Where neither field is there, the build stops on that point
+and the fact is raised (`workflow-rules.md` §1 *A slice ticket is a checklist*).
+
 ### Low-Level Transport Exceptions
 
 - Observability or browser-lifecycle transports may use `sendBeacon` or
@@ -912,6 +945,15 @@ one kind, `-- <word>` to search, `-- tasks` for real tasks worked out piece by p
 gallery's first page is the same table. A plan's or a ticket's component table starts from
 that output. Nothing built from the entries is committed.
 
+`npm run pages:inventory` is the same for pages (`-- <word>` to search): one entry per row of
+the page registry (§3 *Route Constants Clarification*), with the page's key, address, who may
+open it, title, description and purpose from its row, then the template, the shared components
+and the generated reads and writes it imports, and the menus that name it. Those last lines are
+found by following imports from the page's module through the page's own feature folder, so
+nothing in them is typed by hand, and a read is listed when a file the page reaches imports it.
+It is a printer: nothing it prints is committed and no check reads it. A page's plan states the
+same lines for the page as it should be, and this output is what it is compared against.
+
 The shared layer has three levels:
 
 1. **Primitives** own one control or visual pattern, such as `Button`, `Tile` or `Heading`.
@@ -964,7 +1006,7 @@ only as an index:
 | `rules:check:duplicates` | a new near-identical block in the web app |
 | `poolmaster/no-hand-written-query-states` | a hand-drawn loading, error or empty line |
 | `poolmaster/no-inline-display-format` | `toLocaleString`, display `toFixed` or `new Intl.*Format` |
-| `poolmaster/no-bare-ui-controls` | a bare `<button>`, `<input>`, `<textarea>` or `<table>`; in a folder on `CLOSED_PAGE_FOLDERS`, any raw element outside `components/` |
+| `poolmaster/no-bare-ui-controls` | a bare `<button>`, `<input>`, `<textarea>` or `<table>`; in a folder on `CLOSED_PAGE_FOLDERS`, any raw element outside `components/`, and anywhere in it a comparison with a contract enum member, one passed to `refusalOf`, or a `refetchInterval` (§3 *The web never reworks an API answer*) |
 | `poolmaster/no-ad-hoc-more-info` | `InfoPopover` or a hand-built tooltip instead of the four more-info pieces |
 | `poolmaster/no-raw-theme-colors` | a raw colour-scale class or a literal colour |
 | `poolmaster/no-arbitrary-type-sizes` | a hand-typed `tracking-[…]` or `text-[…px]` |

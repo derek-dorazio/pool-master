@@ -94,6 +94,9 @@ export { requestMaxItems, requestMaxLength, requestMinLength, requestNumberRange
 export { HandWiredFormPage, FormPageRefusal } from "./hand-wired-form-page";
 export { IconAvatar, type IconAvatarTheme } from "./icon-avatar";
 export { IconPalette } from "./icon-palette";
+export { LeagueChooser, type LeagueChooserProps } from "./league-chooser";
+export { LeagueIcon } from "./league-icon";
+export { leagueIconOptions } from "./league-icon-catalog";
 export { CountPeek } from "./count-peek";
 export { DetailsPeek, PeekCard, type PeekFact } from "./details-peek";
 export { DETAILS_PEEK_HOVER_DELAY_MS } from "./popover-timing";
@@ -125,9 +128,9 @@ export {
   Tabs,
   TabsContent,
 } from "./tabs";
+export { AppFrame, type AppFrameLink } from "./app-frame";
 export {
   DropdownMenu,
-  DropdownMenuCheck,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuItemText,

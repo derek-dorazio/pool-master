@@ -3357,6 +3357,8 @@ export const enUS = {
       leagueSelectorSelectLeague: 'Select league',
       leagueSelectorYourLeagues: 'Your leagues',
       leagueSelectorJoinLeague: 'Join another league',
+      leagueSelectorCreateLeague: 'Create league',
+      appFrameSkipToContent: 'Skip to content',
       leagueSelectorNotCurrentlyActive: 'Not currently active',
       notFoundSignIn: 'Sign in',
       notFoundGoToMy: 'Go to my leagues',

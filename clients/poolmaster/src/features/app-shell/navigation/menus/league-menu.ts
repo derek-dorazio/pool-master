@@ -1,4 +1,3 @@
-import { ContestStatus } from '@poolmaster/contract';
 import { pastContestsSearch } from '@/features/leagues/league-routing';
 import { getContestOptions } from '@/lib/api';
 import { recordWithRead, routeParam, type Menu, type MenuItem, type Params } from './menu';
@@ -53,9 +52,10 @@ export const LEAGUE_MENU: Menu = {
           return read.failed ? { page: 'leagueHome' } : null;
         }
         const { contest } = read.answer;
-        if (contest.status !== ContestStatus.COMPLETED) return { page: 'leagueHome', search: new URLSearchParams({ focus: contest.id }).toString() };
+        // Which list holds the contest is the API's answer (`historyYear`, #4386): null while it is among the league's running contests.
+        if (contest.historyYear === null) return { page: 'leagueHome', search: new URLSearchParams({ focus: contest.id }).toString() };
         // Past contests are listed by championship year, however late the contest went final.
-        return { page: 'leagueMyTeam', search: pastContestsSearch({ focusContestId: contest.id, year: contest.championshipYear }) };
+        return { page: 'leagueMyTeam', search: pastContestsSearch({ focusContestId: contest.id, year: contest.historyYear }) };
       },
       name: (answer) => answer.contest.name,
     }),
