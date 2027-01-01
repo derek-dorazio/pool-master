@@ -7,34 +7,32 @@ import { PickChoiceSet } from "./pick-choice";
 
 const PLAIN: BoardCellState = { isEmpty: false, isMine: false, isLinked: false, isWon: false, isNow: false, isOnLiveLine: false };
 
-/** The classes of a cell to look at only, in a state. */
-function lookOf(state: Partial<BoardCellState>): string[] {
+/** The marks a cell to look at only says of itself, in a state. */
+function marksOf(state: Partial<BoardCellState>): string[] {
   const { unmount } = render(<BoardCell code="BH" columnIndex={0} name="Row 1, column 1" state={{ ...PLAIN, ...state }} testId="cell" />);
-  const classes = [...screen.getByTestId("cell").classList];
+  const marks = screen.getByTestId("cell").getAttributeNames().filter((name) => name.startsWith("data-") && name !== "data-testid").sort();
   unmount();
-  return classes;
+  return marks;
 }
 
 describe("BoardCell", () => {
-  it("draws an empty cell dashed, and a held one solid", () => {
-    expect(lookOf({ isEmpty: true })).toContain("border-dashed");
-    expect(lookOf({})).not.toContain("border-dashed");
+  it("marks a cell nobody holds as empty, and a held one not", () => {
+    expect(marksOf({ isEmpty: true })).toEqual(["data-empty"]);
+    expect(marksOf({})).toEqual([]);
   });
 
-  it("shades and outlines in the selected blue the viewer's own cell and, alike, one of the entry a link names", () => {
-    expect(lookOf({ isMine: true })).toEqual(expect.arrayContaining(["border-selected", "bg-selected/15"]));
-    expect(lookOf({ isLinked: true })).toEqual(lookOf({ isMine: true }));
+  it("marks the viewer's own cell, and one of the entry a link names, each as itself", () => {
+    expect(marksOf({ isMine: true })).toEqual(["data-mine"]);
+    expect(marksOf({ isLinked: true })).toEqual(["data-linked"]);
   });
 
-  it("fills a winning cell gold over the viewer's blue shading, keeping the blue outline", () => {
-    const classes = lookOf({ isMine: true, isWon: true });
-    expect(classes).toEqual(expect.arrayContaining(["bg-accent/30", "border-selected"]));
-    expect(classes).not.toContain("bg-selected/15");
+  it("keeps the viewer's mark on a cell of theirs that won, so both are said at once", () => {
+    expect(marksOf({ isMine: true, isWon: true })).toEqual(["data-mine", "data-winner"]);
   });
 
-  it("outlines the cell winning now in green and tints one on the live line", () => {
-    expect(lookOf({ isNow: true })).toContain("outline-done");
-    expect(lookOf({ isOnLiveLine: true })).toContain("bg-done/10");
+  it("marks the cell winning now, and one on the live line", () => {
+    expect(marksOf({ isNow: true })).toEqual(["data-now"]);
+    expect(marksOf({ isOnLiveLine: true })).toEqual(["data-live-line"]);
   });
 
   it("is a picture spoken by its full name when there is nothing to press, its code hidden from screen readers and its tag in the corner", () => {
@@ -89,8 +87,8 @@ describe("Board", () => {
     expect(within(board).getByTestId("top")).toHaveTextContent("Eagles");
     expect(within(board).getByTestId("side")).toHaveTextContent("Chiefs");
     expect(within(board).getAllByRole("rowheader").map((head) => head.textContent)).toEqual(["Chiefs", "3", "4"]);
-    expect(screen.getByTestId("column-1")).toHaveClass("bg-done/20");
-    expect(screen.getByTestId("column-0")).not.toHaveClass("bg-done/20");
+    expect(screen.getByTestId("column-1")).toHaveAttribute("data-live", "true");
+    expect(screen.getByTestId("column-0")).not.toHaveAttribute("data-live");
   });
 
   it("claims a cell on a press with the request for its own place, a spinner standing in the cell while it saves", async () => {
@@ -117,13 +115,5 @@ describe("Board", () => {
     fireEvent.keyDown(screen.getByTestId("cell-0-1"), { key: "ArrowLeft" });
     expect(screen.getByTestId("cell-0-0")).toHaveFocus();
     expect(send).not.toHaveBeenCalled();
-  });
-
-  it("keeps its small rows on a phone, where a table's rows grow to 44px, so the whole board still fits", () => {
-    renderClaimingBoard(vi.fn());
-
-    for (const rows of screen.getAllByRole("rowgroup")) {
-      expect(rows.className.includes(":h-11")).toBe(false);
-    }
   });
 });

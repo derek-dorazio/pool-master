@@ -1718,7 +1718,7 @@ describe('Commissioner tools › Contests › Create contest › Squares format'
       ? Promise.resolve({ data: { templates: [NFL_SQUARES_TEMPLATE] } })
       : golfTemplates?.(options) ?? Promise.resolve({ data: { templates: [] } })));
     // The API's squares Game choices (#2050), the Super Bowl's first and the default; a played game is not one.
-    const choice = (match: ReturnType<typeof game>) => ({ sportEventRoundMatchGameId: `${match.id}-g1`, gameNumber: 1, scheduledDate: match.scheduledDate, roundNumber: match.roundNumber,
+    const choice = (match: ReturnType<typeof game>) => ({ sportEventRoundMatchGameId: `${match.id}-g1`, gameNumber: 1, scheduledDate: match.scheduledDate, roundNumber: match.roundNumber, isNeutralSite: match.isNeutralSite,
       sides: match.sides.map(({ sideNumber, sportEventParticipantId }) => ({ sideNumber, sportEventParticipantId, homeAway: match.games[0]?.sides.find((side) => side.sideNumber === sideNumber)?.homeAway ?? 'NONE' })) });
     listEventSquaresGamesMock.mockResolvedValue({
       data: {

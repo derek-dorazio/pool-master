@@ -1,6 +1,6 @@
+import { ContestStatus } from "@poolmaster/contract";
 import type { StoryObj } from "@storybook/react-vite";
 import { Button } from "./button";
-import { Eyebrow } from "./eyebrow";
 import { HeroTile } from "./hero-tile";
 import { Text } from "./text";
 import { LinkTile } from "./link-tile";
@@ -15,7 +15,7 @@ const meta = {
     actions: <Button size="sm">Make your picks</Button>,
     children: <Text tone="onInverseMuted">Entries close Apr 10, 2026, 8:00 AM</Text>,
     edge: "open",
-    eyebrow: <Eyebrow tone="inverse">Open for entries · Tiered</Eyebrow>,
+    eyebrow: "Open for entries · Tiered",
     testId: "hero",
     title: "NBA Finals Stars",
     to: "/",
@@ -46,7 +46,7 @@ export const Live: Story = {
     actions: <Button size="sm">Leaderboard</Button>,
     children: <Text tone="onInverseMuted">{"You're 3rd of 14"}</Text>,
     edge: "live",
-    eyebrow: <Eyebrow tone="inverse">Live · 2 of 5 games played</Eyebrow>,
+    eyebrow: { kind: "status", enumName: "ContestStatus", value: ContestStatus.ACTIVE },
     title: "Week 12 Pick'em",
   },
 };

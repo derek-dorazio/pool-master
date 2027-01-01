@@ -3,7 +3,7 @@ import { render, screen, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import type { ContestEntryStandingDetailDto } from '@/lib/api';
 import { EntryStandingBody } from './entry-standing-body';
-import { rosterPicks, pickEmPicks, standingPick, standingWith, survivorPicks } from './test/entry-standing-fixtures';
+import { rosterPicks, pickEmPicks, standingPick, standingWith, survivorPicks } from '../test/entry-standing-fixtures';
 
 const CONTEST = { coveredSlots: [], picksPlayers: false, sport: 'GOLF' as const };
 

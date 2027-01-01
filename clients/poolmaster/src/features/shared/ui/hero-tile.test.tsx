@@ -1,3 +1,5 @@
+import { ContestStatus } from "@poolmaster/contract";
+import { enumLabel } from "@poolmaster/contract/display-strings";
 import { render, screen, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -7,7 +9,7 @@ import { HeroTile } from "./hero-tile";
 function drawHero(props: Partial<Parameters<typeof HeroTile>[0]> = {}) {
   render(
     <MemoryRouter>
-      <HeroTile edge="open" eyebrow={<span>Open for entries</span>} testId="hero" title="NBA Finals Stars" to="/contests/c1" {...props} />
+      <HeroTile edge="open" eyebrow="Open for entries" testId="hero" title="NBA Finals Stars" to="/contests/c1" {...props} />
     </MemoryRouter>,
   );
 }
@@ -24,6 +26,12 @@ describe("HeroTile", () => {
     expect(within(hero).getByRole("heading", { level: 2, name: "NBA Finals Stars" })).toBeVisible();
     expect(within(hero).getByRole("link", { name: "NBA Finals Stars" })).toHaveAttribute("href", "/contests/c1");
     expect(within(hero).getByText("Open for entries")).toBeVisible();
+  });
+
+  it("draws a status over the title as its badge", () => {
+    drawHero({ eyebrow: { kind: "status", enumName: "ContestStatus", value: ContestStatus.ACTIVE } });
+
+    expect(screen.getByTestId("hero-status")).toHaveTextContent(enumLabel("ContestStatus", ContestStatus.ACTIVE));
   });
 
   it("keeps its buttons outside the link, on their own row, and drops the row when it has none", () => {

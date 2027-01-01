@@ -1,8 +1,7 @@
 import { PicksSubmitRefusal, ContestType, formatSpread } from '@poolmaster/contract';
 import type { GamePicksResponse, SaveGamePicksRequest } from '@/lib/api';
 import { displayString, enumLabel } from '@poolmaster/contract/display-strings';
-import { billedPickSides } from '@/lib/match-sides';
-import { teamLabel } from './pick-em-board';
+import { gameNameLine, teamLabel } from '@/lib/game-names';
 
 /**
  * A pick'em week as its screen reads it (#718): which games the entry can still pick, what is
@@ -32,22 +31,9 @@ export type PickEmWeek = Pick<
 > & { games: PickEmGame[] };
 type GamePickWrite = SaveGamePicksRequest['picks'][number];
 
-/**
- * The game's two teams the entry picks between, as a schedule lists them: the side playing away
- * first ("Bills at Chiefs"), or side 1 first at a neutral site.
- */
-function gameTeams(game: Pick<PickEmGame, 'sides'>): [PickEmTeam | null, PickEmTeam | null] {
-  const { first, second } = billedPickSides(game);
-  return [first?.predictedTeam ?? null, second?.predictedTeam ?? null];
-}
-
-/** "Bills at Chiefs", or "Bills vs Chiefs" where neither side is home or away (a neutral site). */
-export function describeMatchup(game: Pick<PickEmGame, 'sides'>): string {
-  const { isNeutralSite } = billedPickSides(game);
-  const [first, second] = gameTeams(game);
-  const undecided = displayString('word.sideToBeDecided');
-  const joiner = isNeutralSite ? displayString('word.matchupVs') : displayString('word.matchupAt');
-  return `${first?.name ?? undecided} ${joiner} ${second?.name ?? undecided}`;
+/** The game named by the teams the entry picks between: what its own picks put on each side. */
+export function pickGameName(game: Pick<PickEmGame, 'sides' | 'isNeutralSite'>): string {
+  return gameNameLine(game, (side) => side.predictedTeam?.name);
 }
 
 /**
@@ -84,7 +70,7 @@ export function teamPollRank(game: Pick<PickEmGame, 'sides'>, team: PickEmTeam):
 export function tiebreakerLabel(gamePicks: Pick<PickEmWeek, 'games' | 'tiebreakerMatchId' | 'tiebreaker'>, scoreUnit: string): string | null {
   // A contest with no tiebreaker asks for no guess (#2018).
   const game = gamePicks.tiebreaker === null ? null : tiebreakerGame(gamePicks);
-  return game ? displayString('page.contests.weekTiebreakerLabel', { unit: scoreUnit, matchup: describeMatchup(game) }) : null;
+  return game ? displayString('page.contests.weekTiebreakerLabel', { unit: scoreUnit, matchup: pickGameName(game) }) : null;
 }
 
 /** The game whose total points the week's tiebreaker guesses, or null while the week has none. */
@@ -110,7 +96,7 @@ export function survivorPickTeam(gamePicks: Pick<GamePicksResponse, 'games'>): P
 
 /** The team the game's pick names, or null with none shown. */
 function pickedTeam(game: Pick<PickEmGame, 'pick' | 'sides'>): PickEmTeam | null {
-  return gameTeams(game).find((team) => team !== null && team.sportEventParticipantId === game.pick?.sportEventParticipantId) ?? null;
+  return game.sides.map((side) => side.predictedTeam).find((team) => team !== null && team.sportEventParticipantId === game.pick?.sportEventParticipantId) ?? null;
 }
 
 /** The pick a press on a team saves. It names no confidence value: the API keeps the one the game's pick holds. */

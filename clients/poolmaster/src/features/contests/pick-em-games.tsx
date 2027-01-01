@@ -3,8 +3,8 @@ import { PickEmMode, PickOutcome } from '@poolmaster/contract';
 import type { WriteRequest } from '@/lib/api-writes';
 import { Notice, PickChoiceSet, Text } from '@/features/shared/ui';
 import { GameCard, type GameCardOutcome, type GameSide, type GameSidePress } from './game-card';
-import { matchupLine } from './pick-em-board';
-import { describeMatchup, isSurvivorWeek, teamPollRank, teamSpread, type PickEmGame, type PickEmSide, type PickEmTeam, type PickEmWeek } from './pick-em-week';
+import { pickGameName, isSurvivorWeek, teamPollRank, teamSpread, type PickEmGame, type PickEmSide, type PickEmTeam, type PickEmWeek } from './pick-em-week';
+import { gameNameLine, sideTeamLabel } from '@/lib/game-names';
 import { billedPickSides } from '@/lib/match-sides';
 
 /**
@@ -72,10 +72,10 @@ export function PickEmGames<TAnswer = never, TRequest extends WriteRequest = nev
             isTiebreakerGame={isTiebreakerGame}
             key={game.sportEventRoundMatchId}
             lock={{ isLocked: game.locked, locksAt: game.locksAt }}
-            matchup={matchupLine(game)}
+            matchup={gameNameLine(game, sideTeamLabel)}
             notInSlate={!game.inSlate && slate !== null && slate.setAt !== null ? { topN: slate.rankedTopN } : null}
             outcome={pickOutcome(gamePicks, game.pick)}
-            pickName={game.canPick && !isOneSet ? describeMatchup(game) : undefined}
+            pickName={game.canPick && !isOneSet ? pickGameName(game) : undefined}
             sides={[first, second].map((side) => gameSide(gamePicks, game, side, pressOf))}
             startsAt={game.kickoff}
             status={game.status}
