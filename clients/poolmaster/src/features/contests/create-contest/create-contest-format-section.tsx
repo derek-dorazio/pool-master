@@ -5,7 +5,8 @@ import type { ContestConfigTemplateDto, ContestOfferingDto } from '@/lib/api';
 import { buildLeagueAdminContestPath } from '@/features/leagues/league-routing';
 import { ChoiceCard, ChoiceCardText, CountPeek, FormSection, Row, Stack, Text, TextLink, formatDateDisplay, useDisplayPreferences } from '@/features/shared/ui';
 import { offeringParticipantsQueryOptions } from '../contest-offering-participants-query';
-import { FORMAT_CHOICES, formatChoicesFor, type CreatableContestType } from './create-contest-helpers';
+import { contestTypeRow } from '../contest-type-table';
+import { formatChoicesFor, type CreatableContestType } from './create-contest-helpers';
 import type { WaitingFormat } from './use-create-contest-form';
 
 type CoveredOffering = Pick<ContestOfferingDto, 'endsAt' | 'label' | 'participantCount' | 'seasonSlotIds' | 'sportEventId' | 'startingSlotId' | 'startsAt'>;
@@ -180,11 +181,12 @@ export function CreateContestFormatSection({
           );
         })}
         {waitingFormats.map((waiting) => {
+          const row = contestTypeRow(waiting.contestType);
           return (
             <ChoiceCard isDisabled isSelected={false} key={waiting.contestType} onSelect={() => undefined} testId={`contest-format-${waiting.contestType}`}>
               <ChoiceCardText
-                description={waiting.openingReason === null ? FORMAT_CHOICES[waiting.contestType].describe(participant) : displayString('page.contests.createSetupNotYet', { reason: enumLabel('ContestOpeningReason', waiting.openingReason) })}
-                icon={FORMAT_CHOICES[waiting.contestType].icon}
+                description={waiting.openingReason === null ? row.describe(participant) : displayString('page.contests.createSetupNotYet', { reason: enumLabel('ContestOpeningReason', waiting.openingReason) })}
+                icon={row.icon}
                   label={formatContestTypeName(waiting.contestType)}
               />
             </ChoiceCard>

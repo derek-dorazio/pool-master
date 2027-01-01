@@ -220,7 +220,7 @@ describe('Commissioner tools › Contests › one contest', () => {
 
   it('keeps Preview contest entry off, with why behind a (?), for a set-up random draw, which has no picks page', async () => {
     primeMocks({
-      contest: buildContest({ contestType: ContestType.RANDOM_DRAW }),
+      contest: buildContest({ contestType: ContestType.RANDOM_DRAW, membersPick: false }),
       managedContest: buildManagedContest({
         configuration: {
           id: 'config-contest-1',
@@ -642,7 +642,7 @@ describe('Commissioner tools › Contests › one random-draw contest', () => {
 
   function primeDrawMocks(drawnAt: string | null = null, drawOpen = true, nobodyHasEntered = false) {
     primeMocks({
-      contest: buildContest({ name: 'Masters Sweepstake', contestType: ContestType.RANDOM_DRAW, status: 'OPEN', drawnAt }),
+      contest: buildContest({ name: 'Masters Sweepstake', contestType: ContestType.RANDOM_DRAW, membersPick: false, status: 'OPEN', drawnAt }),
       managedContest: buildManagedContest({
         status: 'OPEN',
         nobodyHasEntered,
@@ -712,7 +712,7 @@ describe('Commissioner tools › Contests › one random-draw contest', () => {
     expect(runContestDrawMock).not.toHaveBeenCalled();
 
     getContestMock.mockResolvedValue(apiSuccess({ contest: buildContest({
-      name: 'Masters Sweepstake', contestType: ContestType.RANDOM_DRAW, status: 'OPEN', drawnAt: DRAWN_AT,
+      name: 'Masters Sweepstake', contestType: ContestType.RANDOM_DRAW, membersPick: false, status: 'OPEN', drawnAt: DRAWN_AT,
     }) }));
     fireEvent.click(dialog.getByTestId('contest-run-draw-confirm'));
 

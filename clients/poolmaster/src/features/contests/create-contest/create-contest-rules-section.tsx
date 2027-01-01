@@ -3,7 +3,7 @@ import { type Sport, sportVocabulary } from '@poolmaster/contract';
 import type { ReactElement } from 'react';
 import { FormSection, InlineError, LoadingState } from '@/features/shared/ui';
 import { ContestRulesFields } from '../contest-rules-fields';
-import type { ContestRulesBounds } from '../contest-rules-form';
+import type { ContestRulesBounds } from '../contest-rules/rules-module';
 import type { ContestScoringBoundsDto } from '@/lib/api';
 import type { ScoringSettingsFieldsProps } from '../contest-scoring-settings';
 import type { CreateContestFormValues } from './create-contest-helpers';

@@ -3,7 +3,7 @@ import { PickEmMode, ContestType, Sport, sportVocabulary } from '@poolmaster/con
 import { describe, expect, it, vi } from 'vitest';
 import { ContestRulesFields } from './contest-rules-fields';
 import { RULES_LIMITS, tieredChoices } from '@/test/rules-bounds';
-import { type ContestRulesBounds } from './contest-rules-form';
+import type { ContestRulesBounds } from './contest-rules/rules-module';
 import { SETUP_RULES_VALUES } from './test/contest-rules-values';
 
 /** The API's bounds for an event with no tiers yet, and for six tiers of five. */
@@ -118,6 +118,14 @@ describe('contest rules fields for a survivor contest', () => {
 
     rerender(<ContestRulesFields {...props} values={{ ...SETUP_RULES_VALUES, survivorLives: 2 }} />);
     expect(screen.getByTestId('contest-survivor-rules')).toHaveTextContent('You can lose once and stay in; a second loss puts you out.');
+  });
+
+  it('offers no Lives choice before a setup brings the API\'s limits, holding no number of lives of its own', () => {
+    const unbounded: ContestRulesBounds = { limits: null, fixedEntryLimit: null, tieredRosterChoices: [] };
+    render(<ContestRulesFields bounds={unbounded} contestType={ContestType.SURVIVOR} onChange={vi.fn()} participant={TEAM} salaryCap={null} tierCount={0} values={SETUP_RULES_VALUES} />);
+
+    expect(screen.getByTestId('contest-survivor-rules')).toBeInTheDocument();
+    expect(screen.queryByTestId('contest-survivor-lives-1')).not.toBeInTheDocument();
   });
 });
 

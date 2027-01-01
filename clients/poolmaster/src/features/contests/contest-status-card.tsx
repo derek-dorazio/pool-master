@@ -1,5 +1,5 @@
 import { displayString } from '@poolmaster/contract/display-strings';
-import { ContestStatus, ContestType, sportVocabulary } from '@poolmaster/contract';
+import { ContestStatus, sportVocabulary } from '@poolmaster/contract';
 import type { ContestDetailDto, ContestManagementDetailDto, SportEventDto } from '@/lib/api';
 import {
   buildLeagueContestPath,
@@ -285,7 +285,8 @@ export function ContestStatusCard({
         />
       );
     case ContestStatus.OPEN:
-      return contest.contestType === ContestType.RANDOM_DRAW
+      // Where members do not pick, as the API says (`membersPick`), the open card is the draw's.
+      return !contest.membersPick
         ? <DrawOpenCard contest={contest} event={event} leagueCode={leagueCode} nobodyHasEntered={nobodyHasEntered} />
         : (
           <OpenCard
