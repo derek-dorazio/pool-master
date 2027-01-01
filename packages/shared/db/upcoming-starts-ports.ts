@@ -6,7 +6,7 @@
 
 import type { EventName, HomeAway, StartFindingGame, MatchStatus, ProviderSyncFindingKind, ProviderSyncFindingStatus, SeasonSlotStatus, SlotKind, Sport, SportEventStatus, StartPrecision, LockTime } from '../domain';
 
-/** An open start finding (`START_FINDING_KINDS`) a row holds. */
+/** An open start finding (`isStartFinding`) a row holds. */
 export interface UpcomingStartFindingView {
   id: string;
   kind: ProviderSyncFindingKind;

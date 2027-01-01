@@ -1,4 +1,4 @@
-import { BRAND_COLORS, EmailCategory, EmailTemplateKey, PLAN_FEATURE_GROUP, PlanFeature, PlanFeatureGroup } from '@poolmaster/shared/domain';
+import { BRAND_COLORS, EmailCategory, EmailTemplateKey, PlanFeature, PlanFeatureGroup } from '@poolmaster/shared/domain';
 import {
   EMAIL_SETTINGS,
   ContestResultsKind,
@@ -14,6 +14,7 @@ import { displayString, enumLabel } from '@poolmaster/shared/display-strings';
 import { ContestEventChangeKind,
   PickWindowScope, CupTrophy, DigestEventState } from '@poolmaster/shared/domain';
 import { EMAIL_TEMPLATE_FIXTURES } from '../../support/email-template-fixtures';
+import { planFeatureDefinitions } from '../../support/plan-entitlements';
 
 const UTC = { timeZone: 'UTC' };
 
@@ -1092,7 +1093,7 @@ describe('the email template registry', () => {
   });
 
   it('sends every email plan feature from one template, the weekly digest sharing "Coming up soon"\'s, so no email feature on the Plans page switches nothing', () => {
-    const emailFeatures = Object.values(PlanFeature).filter((feature) => PLAN_FEATURE_GROUP[feature] === PlanFeatureGroup.EMAILS);
+    const emailFeatures = Object.values(PlanFeature).filter((feature) => planFeatureDefinitions.definitionOf(feature).group === PlanFeatureGroup.EMAILS);
     const sentBy = Object.entries(EMAIL_TEMPLATES)
       .filter(([key]) => key !== 'EVENT_WEEKLY_DIGEST')
       .map(([, template]) => template.planFeature)

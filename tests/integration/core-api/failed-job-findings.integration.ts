@@ -5,6 +5,7 @@
  * close is the job status owner's move, the count includes the open ones, and retention keeps an
  * open one however old. No mocks.
  */
+import { backgroundJobTypeDefinitions } from '../../support/background-job-type-definitions';
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import {
@@ -196,7 +197,7 @@ describe('BackgroundJobRepository.findOpenFailedOfTypes and failed job retention
     await succeededJob(getAppPrisma(), rating(done), daysAgo(1));
     await failedJob(getAppPrisma(), fieldSync(), JobErrorType.BAD_DATA);
 
-    expect((await repository().findOpenFailedOfTypes(backgroundJobTypesNeedingAdmin())).map((job) => job.id)).toEqual([newer, older]);
+    expect((await repository().findOpenFailedOfTypes(backgroundJobTypesNeedingAdmin(backgroundJobTypeDefinitions.allDefinitions()))).map((job) => job.id)).toEqual([newer, older]);
     expect(await repository().findOpenFailedOfTypes([])).toEqual([]);
   });
 
@@ -238,7 +239,7 @@ describe('BackgroundJobRepository.findOpenFailedOfTypes and failed job retention
     await succeededJob(getAppPrisma(), rating(done), daysAgo(1));
     await failedJob(getAppPrisma(), fieldSync(), JobErrorType.BAD_DATA);
 
-    expect(await repository().countOpenFailedOfTypesByScope(backgroundJobTypesNeedingAdmin())).toEqual([{ sportLeagueId: counted, sportEventId: null, count: 2 }]);
+    expect(await repository().countOpenFailedOfTypesByScope(backgroundJobTypesNeedingAdmin(backgroundJobTypeDefinitions.allDefinitions()))).toEqual([{ sportLeagueId: counted, sportEventId: null, count: 2 }]);
     expect(await repository().countOpenFailedOfTypesByScope([])).toEqual([]);
   });
 
@@ -251,8 +252,8 @@ describe('BackgroundJobRepository.findOpenFailedOfTypes and failed job retention
     await succeededJob(getAppPrisma(), rating(recent), daysAgo(1));
     const otherTypeId = await failedJob(getAppPrisma(), fieldSync(), JobErrorType.BAD_DATA, daysAgo(60));
 
-    const page = await repository().deletePageDoneFailedBefore(backgroundJobTypesNeedingAdmin(), daysAgo(30), 1, null);
-    const rest = await asWriteRoute(() => repository().deletePageDoneFailedBefore(backgroundJobTypesNeedingAdmin(), daysAgo(30), 1, page.next));
+    const page = await repository().deletePageDoneFailedBefore(backgroundJobTypesNeedingAdmin(backgroundJobTypeDefinitions.allDefinitions()), daysAgo(30), 1, null);
+    const rest = await asWriteRoute(() => repository().deletePageDoneFailedBefore(backgroundJobTypesNeedingAdmin(backgroundJobTypeDefinitions.allDefinitions()), daysAgo(30), 1, page.next));
 
     const kept = (await getPrisma().backgroundJob.findMany({ where: { status: BackgroundJobStatus.FAILED }, select: { id: true } })).map((row) => row.id);
     expect([page.deleted + rest.deleted, kept.sort()]).toEqual([1, [openId, recentId, otherTypeId].sort()]);
@@ -267,8 +268,8 @@ describe('BackgroundJobRepository.findOpenFailedOfTypes and failed job retention
     await succeededJob(getAppPrisma(), rating(league), daysAgo(59));
 
     expect(await repository().deletePageDoneFailedBefore([], daysAgo(30), 10, null)).toEqual({ deleted: 0, next: null });
-    expect(await repository().deletePageDoneFailedBefore(backgroundJobTypesNeedingAdmin(), daysAgo(90), 10, null)).toEqual({ deleted: 0, next: null });
-    expect(await asWriteRoute(() => repository().deletePageDoneFailedBefore(backgroundJobTypesNeedingAdmin(), daysAgo(30), 10, null))).toEqual({ deleted: 1, next: null });
+    expect(await repository().deletePageDoneFailedBefore(backgroundJobTypesNeedingAdmin(backgroundJobTypeDefinitions.allDefinitions()), daysAgo(90), 10, null)).toEqual({ deleted: 0, next: null });
+    expect(await asWriteRoute(() => repository().deletePageDoneFailedBefore(backgroundJobTypesNeedingAdmin(backgroundJobTypeDefinitions.allDefinitions()), daysAgo(30), 10, null))).toEqual({ deleted: 1, next: null });
     const kept = (await getPrisma().backgroundJob.findMany({ where: { status: BackgroundJobStatus.FAILED }, select: { id: true } })).map((row) => row.id);
     expect([kept.includes(nothingReplaces), kept.includes(doneId)]).toEqual([true, false]);
   });

@@ -18,6 +18,7 @@ import type { RemapProviderMapping } from '@poolmaster/shared/db';
 import { asAppClient, asOwnerClient } from '../../support/prisma-double';
 import { balldontlieLeague } from '../../support/balldontlie-provider-rows';
 import { feedMappingOf } from '../../support/selected-mapping';
+import { backgroundJobTypeDefinitions } from '../../support/background-job-type-definitions';
 import { TEST_TUNING } from '../../support/system-config';
 
 function mapping(id: string, providerRowId: string): RemapProviderMapping {
@@ -45,7 +46,7 @@ function remapRowsOver(double: RemapTables, reads: Partial<ProviderRemapRowsDeps
     definitionMappings: new PrismaProviderDefinitionMappingRepository(asOwnerClient<'ingestion'>(double)),
     providers: { findLeaguesToCall: jest.fn().mockResolvedValue(new Map()) },
     overrides: new PrismaAdminOverrideRepository(asOwnerClient<'adminOverrides'>(double), { sportEvent: jest.fn(), sportLeagueSeason: jest.fn(), participantsForOverrides: jest.fn() }),
-    jobs: new PrismaBackgroundJobRepository(asOwnerClient<'jobQueue'>(double), new DueRowClaims(asAppClient({})), TEST_TUNING.jobs),
+    jobs: new PrismaBackgroundJobRepository(asOwnerClient<'jobQueue'>(double), new DueRowClaims(asAppClient({})), TEST_TUNING.jobs, backgroundJobTypeDefinitions),
     ...reads,
   });
 }

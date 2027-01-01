@@ -9,6 +9,7 @@ export function buildPlanEntitlements(overrides: Partial<PlanEntitlementsDto> = 
     features: Object.values(PlanFeature),
     switchedOff: [],
     commissionerSelectable: false,
+    favoriteSportEmailFeatures: [PlanFeature.EMAIL_EVENT_COMING_UP, PlanFeature.EMAIL_EVENT_READY_FOR_CONTESTS],
     ...overrides,
   };
 }

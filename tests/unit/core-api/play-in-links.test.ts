@@ -25,6 +25,7 @@ import {
   playInLinkProblem,
   type PlayInLinkInput,
 } from '../../../packages/core-api/src/modules/events/play-in-links';
+import { kindDefinitionOf } from '../../support/slot-kind-definitions';
 
 const PI = 'play-in';
 const R1 = 'first-round';
@@ -151,8 +152,8 @@ describe('changedPlayInMatches', () => {
 describe('playInAdvancesOf', () => {
   const eventSeats: EventBracketSeats = {
     rounds: [
-      { roundNumber: 1, seasonSlotId: PI, slotKind: SlotKind.PLAY_IN, pairing: SlotPairing.FIXED },
-      { roundNumber: 2, seasonSlotId: R1, slotKind: SlotKind.ROUND_OF_64, pairing: SlotPairing.FIXED },
+      { roundNumber: 1, seasonSlotId: PI, kindDefinition: kindDefinitionOf(SlotKind.PLAY_IN), pairing: SlotPairing.FIXED },
+      { roundNumber: 2, seasonSlotId: R1, kindDefinition: kindDefinitionOf(SlotKind.ROUND_OF_64), pairing: SlotPairing.FIXED },
     ],
     seats: SEATS,
     seedGroups: [],

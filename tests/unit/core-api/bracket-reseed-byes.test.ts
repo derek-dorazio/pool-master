@@ -27,6 +27,7 @@ import {
 import { PickHolderKind, type PickHolder } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/pick-holder';
 import { legacyMatch, MatchSide, withHomeAway } from '../../support/match-sides';
 import { bracketRoundSlots } from '../../support/round-slots';
+import { kindDefinitionOf } from '../../support/slot-kind-definitions';
 
 // #2749: a reseeded bracket whose byes wait out the first round on match-less seats, read as the
 // seats and the match seed group rows make it (never hand-set groups). The NFL's shape first, then
@@ -39,7 +40,7 @@ const SLOT_KINDS = [SlotKind.ROUND_OF_16, SlotKind.QUARTERFINAL, SlotKind.SEMIFI
 
 /** Four knockout slots, every one paired by reseeding, as the NFL's reference data has them. */
 function reseededSlots(count = 4): BracketSlot[] {
-  return SLOT_KINDS.slice(SLOT_KINDS.length - count).map((slotKind) => ({ slotId: `slot-${slotKind}`, slotKind, pairing: SlotPairing.RESEEDED }));
+  return SLOT_KINDS.slice(SLOT_KINDS.length - count).map((slotKind) => ({ slotId: `slot-${slotKind}`, kindDefinition: kindDefinitionOf(slotKind), pairing: SlotPairing.RESEEDED }));
 }
 
 function seat(slotId: string, group: string, seed: number, matchNumber: number | null, startingSideNumber: number | null): BracketSeat {
@@ -91,7 +92,7 @@ function storedBracket(slots: readonly BracketSlot[], seats: readonly BracketSea
 /** The byes the event reads from its seats, each team's field row its own id. */
 function byesOf(slots: readonly BracketSlot[], seats: readonly BracketSeat[]): ReseedBye[] {
   const data: Pick<EventBracketSeats, 'rounds' | 'seats'> = {
-    rounds: slots.map((slot, index) => ({ roundNumber: index + 1, seasonSlotId: slot.slotId, slotKind: slot.slotKind, pairing: slot.pairing })),
+    rounds: slots.map((slot, index) => ({ roundNumber: index + 1, seasonSlotId: slot.slotId, kindDefinition: slot.kindDefinition, pairing: slot.pairing })),
     seats: [...seats],
   };
   return reseedByesOf(data, seats.flatMap((each) => (each.participantId === null ? [] : [{ id: each.participantId, participantId: each.participantId }])));

@@ -9,6 +9,7 @@
  * `indexCheck.readingWholeAs`, with its route's own declaration: the index check plans it, excuses
  * that table only, and fails the test if the read stops reading it whole.
  */
+import { integrationPlanEntitlements } from '../plan-entitlements';
 import { randomUUID } from 'node:crypto';
 import { ContestStatus, LeagueMembershipStatus, LeagueRole } from '@poolmaster/shared/domain';
 import { CustomerService } from '../../../packages/core-api/src/modules/customers/customer-service';
@@ -27,7 +28,7 @@ afterAll(async () => {
 /** The Customers service over the test database, as the composition root builds it. */
 function customers(): CustomerService {
   const { leagues, leagueMemberships, contests, users } = integrationAdapters();
-  return new CustomerService({ leagues, memberships: leagueMemberships, contests, users, now: () => new Date() });
+  return new CustomerService({ planEntitlements: integrationPlanEntitlements(), leagues, memberships: leagueMemberships, contests, users, now: () => new Date() });
 }
 
 /** A league whose name sorts by `name`, with an active and a removed commissioner, a member and a removed member. */

@@ -11,7 +11,6 @@ import {
 import * as systemEmailTemplates from '../../../packages/core-api/src/modules/email/system-email-templates';
 import { fakeLogger } from '../../support/fake-logger';
 import { TEST_PLAN_ENTITLEMENTS, TEST_UNSUBSCRIBE } from '../../support/email-service';
-import { PlanEntitlementsService } from '../../../packages/core-api/src/modules/plans/plan-entitlements-service';
 import { PLAN_SETTINGS } from '../../../packages/core-api/src/modules/plans/plan-settings';
 import {
   inMemoryEmailMessages,
@@ -21,6 +20,8 @@ import {
   type InMemoryEmailOptOuts,
   type InMemoryEmailSuppressions,
 } from '../../support/in-memory-email-messages';
+import { createPlanEntitlements } from '../../../packages/core-api/src/modules/plans/wiring';
+import { PLAN_DEFINITION_PORTS } from '../../support/plan-entitlements';
 
 const LEAGUE: EmailLeague = { id: 'league-1', name: 'Office League', leagueCode: 'OFFICE24', plan: LeaguePlan.PLATINUM };
 const NOW = new Date('2026-10-22T12:00:00.000Z');
@@ -84,7 +85,7 @@ function service(options: {
   onQueued?: () => void;
 } = {}) {
   const planEntitlements = options.readPlanConfig
-    ? new PlanEntitlementsService({ leagues: { findById: () => Promise.resolve(null) }, readConfig: options.readPlanConfig })
+    ? createPlanEntitlements({ leagues: { findById: () => Promise.resolve(null) }, ...PLAN_DEFINITION_PORTS }, options.readPlanConfig)
     : TEST_PLAN_ENTITLEMENTS;
   return new EmailService({
     messages: options.outbox ?? inMemoryEmailMessages(),
