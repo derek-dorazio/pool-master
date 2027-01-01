@@ -1,4 +1,16 @@
-import type { CupTrophy, EmailTemplateKey, Medals } from '@poolmaster/shared/domain';
+import {
+  type CupTrophy,
+  type EmailTemplateKey,
+  type Medals,
+  ContestResultsKind,
+  EmailChangedBy,
+  EntryReceiptKind,
+  EntryReminderKind,
+  MemberJoinedTiming,
+  StandingsMomentKind,
+  DAY_MS,
+  HOUR_MS
+} from '@poolmaster/shared/domain';
 import { displayString, enumLabel } from '@poolmaster/shared/display-strings';
 import { ContestEventChangeKind, PickWindowScope, DEFAULT_DISPLAY_LOCALE, DigestEventState, BRAND_COLORS, PRODUCT_NAME, colorWithAlpha, PRODUCT_TAGLINE, formatDollars, onlyOne, soleItem } from '@poolmaster/shared/domain';
 
@@ -60,23 +72,6 @@ export interface ContestEntryCompletedTierSelection {
   tierName: string;
   participantNames: string[];
 }
-
-/** What an entry receipt shows (#867): each entry type lists its own content. */
-export const EntryReceiptKind = {
-  /** A roster: its picks by tier, and in a budget contest what they cost against the cap. */
-  LINEUP: 'LINEUP',
-  /** A pick'em week: every game's pick. */
-  GAME_PICKS: 'GAME_PICKS',
-  /** A bracket: its picks for the last rounds, champion first. */
-  BRACKET: 'BRACKET',
-  /** A survivor week: the one team picked. */
-  SURVIVOR: 'SURVIVOR',
-  /** A sweepstakes contest's entry once the draw deals it its picks: nothing to submit or change. */
-  QUICK_PICK: 'QUICK_PICK',
-  /** A squares entry's boxes once the numbers are drawn, each with its two numbers. */
-  SQUARES: 'SQUARES',
-} as const;
-export type EntryReceiptKind = (typeof EntryReceiptKind)[keyof typeof EntryReceiptKind];
 
 export interface LineupReceipt {
   kind: typeof EntryReceiptKind.LINEUP;
@@ -201,19 +196,6 @@ export interface ContestOpenedEmailData {
   contestUrl: string;
 }
 
-/** Why a reminder goes to its reader (#845, catalog row D2), which decides what it asks of them. */
-export const EntryReminderKind = {
-  /** No entry for the event yet, in a contest whose members pick. */
-  NOT_ENTERED: 'NOT_ENTERED',
-  /** An entry saved for the event but not submitted. */
-  DRAFT: 'DRAFT',
-  /** Not in a random draw yet: the draw deals the picks, so joining is all there is to do. */
-  NOT_JOINED: 'NOT_JOINED',
-  /** No box claimed on a squares grid yet. */
-  NO_BOX: 'NO_BOX',
-} as const;
-export type EntryReminderKind = (typeof EntryReminderKind)[keyof typeof EntryReminderKind];
-
 /** How far along a draft is: "4 of 6 picked". */
 export interface DraftProgress {
   made: number;
@@ -241,10 +223,11 @@ export interface ContestEntryReminderEmailData {
   /** When the event's picks, the draw's entries or the grid's boxes close. */
   closesAt: Date;
   /**
-   * How long before closesAt this reminder goes (one of EMAIL_CONFIG.entryReminderHours). One
-   * sent less than a day ahead gives the closing time; one sent further ahead, the date only.
+   * How long before closesAt this reminder goes (one of EMAIL_CONFIG.entryReminderHours).
    */
   hoursBefore: number;
+  /** The definition's: one sent less than this ahead gives the closing time; further ahead, the date only. */
+  closingTimeGivenWithinHours: number;
   /**
    * The covered slot whose picks just opened, by name ("Week 15"), when this is its window-opened
    * notice (18.C): it says the picks are open and when they close, to the minute. Null for a countdown.
@@ -255,21 +238,6 @@ export interface ContestEntryReminderEmailData {
   standing: EntryReminderStanding;
   contestUrl: string;
 }
-
-/** What a live standings email reports on (#877), which decides its subject and opening line. */
-export const StandingsMomentKind = {
-  /** A stroke-play round finished, and more rounds remain (catalog row E2). */
-  ROUND: 'ROUND',
-  /** Events of a season contest settled, and more events remain (E6). */
-  EVENT: 'EVENT',
-  /** Pick'em weeks settled, and more weeks remain (E3). */
-  PICK_EM_WEEK: 'PICK_EM_WEEK',
-  /** Survivor weeks settled, and more weeks remain (E3, with E5 for the reader's entries that went out). */
-  SURVIVOR_WEEK: 'SURVIVOR_WEEK',
-  /** Every game of a bracket round has a result, and more rounds remain (E4). */
-  BRACKET_ROUND: 'BRACKET_ROUND',
-} as const;
-export type StandingsMomentKind = (typeof StandingsMomentKind)[keyof typeof StandingsMomentKind];
 
 /** The event after the one that just finished, in a season contest. */
 export interface StandingsNextEvent {
@@ -402,15 +370,6 @@ export interface ContestStandingsEmailData {
   /** Where the reader makes next week's picks, when they have picks to make. */
   picksUrl?: string;
 }
-
-/** How a contest ended, which decides what its final results email says (#845 F1, F2). */
-export const ContestResultsKind = {
-  /** It settled with places: winners, the final top 10 and the reader's entries (F1, with F3). */
-  SCORED: 'SCORED',
-  /** It ended with no scores: nothing it covered was played (F2). */
-  NO_SCORES: 'NO_SCORES',
-} as const;
-export type ContestResultsKind = (typeof ContestResultsKind)[keyof typeof ContestResultsKind];
 
 export type ContestResultsOutcome =
   | {
@@ -558,16 +517,6 @@ export interface EventReadyForContestsEmailData {
   contestTypesUrl: string;
 }
 
-/**
- * When a "New member joined" email goes (#903 B6): at once for each of the first `atOncePerDay` people to
- * join on a day (US Eastern), and the rest of a busy day together the next day.
- */
-export const MemberJoinedTiming = {
-  AT_ONCE: 'AT_ONCE',
-  NEXT_DAY: 'NEXT_DAY',
-} as const;
-export type MemberJoinedTiming = (typeof MemberJoinedTiming)[keyof typeof MemberJoinedTiming];
-
 /** One person in a "New member joined" email. */
 export interface JoinedMember {
   name: string;
@@ -711,13 +660,6 @@ export interface PasswordChangedEmailData {
   changedAt: Date;
   forgotPasswordUrl: string;
 }
-
-/** Who changed an account's email address, for the email-changed email (#903 A5). */
-export const EmailChangedBy = {
-  ACCOUNT_OWNER: 'ACCOUNT_OWNER',
-  ROOT_ADMIN: 'ROOT_ADMIN',
-} as const;
-export type EmailChangedBy = (typeof EmailChangedBy)[keyof typeof EmailChangedBy];
 
 /** Sent to the account's old address, which is no longer the account's. */
 export interface EmailChangedEmailData {
@@ -1528,16 +1470,13 @@ function entryReminderWording(data: ContestEntryReminderEmailData, language: str
   }
 }
 
-/**
- * Emails sent less than this long before a moment give its time; ones sent further ahead give
- * only its date (Derek, #1039).
- */
-const SAME_DAY_HOURS = 24;
+/** The hours in a day, which a countdown of a day or more counts in. */
+const HOURS_PER_DAY = DAY_MS / HOUR_MS;
 
 /** How long a reminder's countdown says is left: "3 hours", "1 day", "2 days". */
 function timeLeft(hoursBefore: number, language: string | undefined): string {
-  if (hoursBefore < SAME_DAY_HOURS) return displayString('email.contestEntryReminder.hoursLeft', { count: hoursBefore }, language);
-  return displayString('email.contestEntryReminder.daysLeft', { count: Math.round(hoursBefore / SAME_DAY_HOURS) }, language);
+  if (hoursBefore < HOURS_PER_DAY) return displayString('email.contestEntryReminder.hoursLeft', { count: hoursBefore }, language);
+  return displayString('email.contestEntryReminder.daysLeft', { count: Math.round(hoursBefore / HOURS_PER_DAY) }, language);
 }
 
 function renderContestEntryReminderEmail(
@@ -1546,7 +1485,7 @@ function renderContestEntryReminderEmail(
 ): SystemEmailMessage {
   const { language } = context;
   // The opened notice gives the closing time to the minute however far ahead it is.
-  const closesLine = data.hoursBefore < SAME_DAY_HOURS || data.openedSlotName !== null
+  const closesLine = data.hoursBefore < data.closingTimeGivenWithinHours || data.openedSlotName !== null
     ? formatInstant(data.closesAt, context)
     : formatDay(data.closesAt, context);
   const wording = entryReminderWording(data, language);
@@ -2044,7 +1983,6 @@ function renderContestEventChangedEmail(
     textLines: [greeting(data.userName, language), '', ...sentences, '', `${view}: ${data.contestUrl}`],
   });
 }
-
 
 function renderContestResultsCorrectedEmail(
   data: ContestResultsCorrectedEmailData,
