@@ -84,6 +84,27 @@ describe("each builder draws its standard button", () => {
     expect(opens.details).toHaveBeenCalledTimes(1);
   });
 
+  it("speaks a create's own name over the words on it, as a button and as a folded row", async () => {
+    const create = (type: string) => actionOf.create({ label: "+ Create", spokenName: `Create a ${type} contest`, to: `/new/${type}` });
+    inApp(<ActionSlot actions={[create("Survivor"), create("Squares"), create("Bracket")]} place="tile" testId="tile" />);
+
+    expect(screen.getByRole("link", { name: "Create a Survivor contest" })).toHaveTextContent("+ Create");
+    await userEvent.click(screen.getByTestId("tile-more"));
+    expect(screen.getByRole("menuitem", { name: "Create a Squares contest" })).toHaveAttribute("href", "/new/Squares");
+  });
+
+  it.each([true, false])("says whether the part of the page it opens is open (%s), and nothing of the kind for a dialog", (isOpen) => {
+    inApp(
+      <>
+        <ActionSlot actions={actionOf.create({ label: "Create in place", opens: () => undefined, isOpen })} place="title" />
+        <ActionSlot actions={actionOf.create({ label: "Create in a dialog", opens: () => undefined })} place="title" />
+      </>,
+    );
+
+    expect(screen.getByRole("button", { name: "Create in place" })).toHaveAttribute("aria-expanded", String(isOpen));
+    expect(screen.getByRole("button", { name: "Create in a dialog" })).not.toHaveAttribute("aria-expanded");
+  });
+
   it("runs a write on the press and says how it went, as a Button given the same action does", async () => {
     const send = vi.fn(() => Promise.resolve(answer));
     inApp(<ActionSlot actions={actionOf.runs({ label: "Send reminder", action: { write: plainWrite(send), request } })} place="title" />);

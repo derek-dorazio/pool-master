@@ -1,21 +1,25 @@
+import type { ReactNode } from 'react';
 import { displayString } from '@poolmaster/contract/display-strings';
 import { ChoiceList, FilterPicker, type ChoiceListItem } from '@/features/shared/ui';
 import { sportLeagueChoiceObject, sportLeagueChoiceSearch, type FilterableSport, type PinnedLeagueGroup, type SportLeagueChoice } from './sport-league-choice';
 
 interface SportLeagueChooserProps {
+  /** What the choice narrows: beside the list on a computer, under the picker on a phone. */
+  children: ReactNode;
   choice: Pick<SportLeagueChoice<FilterableSport>, 'sport' | 'league'>;
+  /** A line or two about the whole page's list, above the phone's picker and at the top of the content on a computer. */
+  lead?: ReactNode;
   onPick?: () => void;
-  /** Which screen this one is for: the list down a computer's side, or a phone's picker. */
-  shownOn: 'computer' | 'phone';
   /** Whether it offers "All sports" first: not where a page always shows one league (Create contest's event list). */
   withAllSports?: boolean;
   /** A group listed first, above every sport (Create contest's "Your leagues"); left out for none. */
   pinned?: PinnedLeagueGroup;
   sports: readonly FilterableSport[];
+  /** The side list is `<testId>-column`, the phone's picker `<testId>-picker`. */
   testId: string;
 }
 
-type ChooserListProps = Omit<SportLeagueChooserProps, 'shownOn'>;
+type ChooserListProps = Omit<SportLeagueChooserProps, 'children' | 'lead'>;
 
 /** With every sport shown, how many of a sport's leagues the column lists before "+ N more", which opens the sport and so every league. Layout only. */
 const LINES_PER_SPORT = 4;
@@ -147,15 +151,26 @@ function PhonePicker({ choice, onPick, pinned, sports, testId, withAllSports = t
 
 /**
  * The one sport league chooser, on any page: every sport and its leagues, as the page's API answer
- * gives them. Choosing one goes to the choice's link, so the choice is kept in the address and the
- * page reads it back with `useSportLeagueChoice`.
+ * gives them, placed with what the choice narrows (`children`). On a computer it is an indented
+ * list down the side that stays in view; on a phone, one grouped picker above the content. Choosing
+ * one goes to the choice's link, so the choice is kept in the address and the page reads it back
+ * with `useSportLeagueChoice`.
  *
- * - Props that matter: `shownOn`. The chooser has one form for each screen, in a different place
- *   on the page, so a page places it twice: `computer` is an indented list down the side that
- *   stays in view, `phone` one grouped picker above what it narrows. Each hides itself on the
- *   other screen. `pinned` is a short group listed first ("Your leagues"); `withAllSports={false}`
- *   is for a page that always shows one league.
+ * - Don't: lay out a column beside it. It places itself, so every page that offers the choice has
+ *   the same two columns.
+ * - Props that matter: `children`; `lead`, for a line that stands above the phone's picker;
+ *   `pinned`, a short group listed first ("Your leagues"); `withAllSports={false}` for a page that
+ *   always shows one league.
  */
-export function SportLeagueChooser({ shownOn, ...list }: SportLeagueChooserProps) {
-  return shownOn === 'phone' ? <PhonePicker {...list} /> : <ComputerColumn {...list} />;
+export function SportLeagueChooser({ children, lead, testId, ...list }: SportLeagueChooserProps) {
+  return (
+    <div className="md:grid md:grid-cols-[200px_minmax(0,1fr)] md:items-start md:gap-6">
+      <ComputerColumn {...list} testId={`${testId}-column`} />
+      <div className="min-w-0 space-y-6">
+        {lead}
+        <PhonePicker {...list} testId={`${testId}-picker`} />
+        {children}
+      </div>
+    </div>
+  );
 }
