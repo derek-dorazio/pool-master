@@ -34,6 +34,7 @@ import {
   canRevokeInvitation,
   InviteType,
   LeagueRole,
+  RefusalOffer,
   itemAt,
   isLeagueReadOnly,
 } from '@poolmaster/shared/domain';
@@ -52,7 +53,7 @@ import {
   type EmailSendInput,
   type EmailService,
 } from '../email';
-import type { ApiErrorCode } from '@poolmaster/contract';
+import type { ApiErrorCode, ApiErrorDetails, PlainErrorCode } from '@poolmaster/contract';
 import { DomainEventType, type DomainEvents } from '../domain-events';
 import { DISCARD_BACKGROUND_JOB, type BackgroundJobAnswer } from '../background-jobs/background-job-outcome';
 import {
@@ -574,10 +575,7 @@ export class InvitationService {
         action: 'leagueInvitation.accept.alreadyMember',
         data: { userId, invitationId: invitation.id, leagueId: invitation.leagueId },
       }, 'Cannot accept invitation for existing active member');
-      throw new InvitationInvalidError(
-        'You are already a member of this league',
-        'LEAGUE_ALREADY_MEMBER',
-      );
+      alreadyMemberError();
     }
     // Only a one-person emailed invite records who accepted it; a shared link keeps no acceptor (#2411).
     const acceptance = invitation.inviteType === InviteType.EMAIL ? { acceptedBy: userId, acceptedAt: now } : null;
@@ -755,18 +753,29 @@ export class InvitationNotFoundError extends Error {
 }
 
 export class InvitationInvalidError extends Error {
-  code: ApiErrorCode;
+  readonly code: PlainErrorCode;
 
-  constructor(reason: string, code: ApiErrorCode) {
+  constructor(reason: string, code: PlainErrorCode) {
     super(reason);
     this.name = 'InvitationInvalidError';
     this.code = code;
   }
 }
 
-/** A former member's membership that was ACTIVE by the time of the write: they are a member already. */
+/** The person joining is in the league already, so the refusal offers them the way to it (#4242). */
+export class AlreadyLeagueMemberError extends Error {
+  readonly code = 'LEAGUE_ALREADY_MEMBER';
+  readonly details: ApiErrorDetails<'LEAGUE_ALREADY_MEMBER'> = { offers: RefusalOffer.GO_TO_LEAGUE };
+
+  constructor() {
+    super('You are already a member of this league');
+    this.name = 'AlreadyLeagueMemberError';
+  }
+}
+
+/** They are a member already, at the read behind the lock or by the time a former member's rejoin is written. */
 function alreadyMemberError(): never {
-  throw new InvitationInvalidError('You are already a member of this league', 'LEAGUE_ALREADY_MEMBER');
+  throw new AlreadyLeagueMemberError();
 }
 
 /** Resend refused: the invitation is no longer an outstanding email invitation. */

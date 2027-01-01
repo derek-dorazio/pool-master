@@ -80,13 +80,14 @@ describe('League invitation refusals (#2687)', () => {
     expect(await getFunctionalPrisma().leagueMembership.count({ where: { leagueId: league.id, userId: someoneElse.userId } })).toBe(0);
   });
 
-  it('refuses a current member accepting a second invite link with 400 LEAGUE_ALREADY_MEMBER', async () => {
+  it('refuses a current member accepting a second invite link with 400 LEAGUE_ALREADY_MEMBER, offering them the way to their league', async () => {
     const { league, commissioner, member } = await leagueWithMember();
     const link = await generateInviteLink({ client: commissioner.client, path: { id: league.id }, body: {} });
 
     const accepted = await acceptInvitation({ throwOnError: false, client: member.client, body: { inviteCode: link.data.invitation.inviteCode } });
 
     expectFunctionalError(accepted, { status: 400, code: 'LEAGUE_ALREADY_MEMBER' });
+    expect(accepted.error?.error.details).toEqual({ offers: 'GO_TO_LEAGUE' });
   });
 
   it('refuses an invite link to an inactive league with 400 LEAGUE_INACTIVE, and an owner invitation there too', async () => {

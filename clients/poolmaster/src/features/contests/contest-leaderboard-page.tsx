@@ -147,6 +147,7 @@ export function ContestLeaderboardPage() {
       contest={contest}
       isUnscored={board.standsLevel}
       finalRows={board.entries.map((entry) => ({
+        entryId: entry.id,
         entryName: entry.name,
         isMine: isMySquadsEntry(mySquadId)(toBoardRow(entry)),
         position: entry.position,

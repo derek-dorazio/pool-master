@@ -8,6 +8,7 @@ import { expect } from '@jest/globals';
 import { InvitationState } from '@poolmaster/shared/domain';
 import { createInvitationHandlers } from '../../../packages/core-api/src/modules/leagues/invitation-handler';
 import {
+  AlreadyLeagueMemberError,
   InvitationInvalidError,
   InvitationNotFoundError,
   InvitationService,
@@ -167,6 +168,15 @@ describe('league invitation handlers: refusals', () => {
     const handlers = handlersOver(service({ [methodOf[handler]]: () => Promise.reject(new InvitationInvalidError('Expired', 'LEAGUE_INVITATION_EXPIRED')) }));
 
     expect(await callHandler(handlers[handler], requests[handler]())).toMatchObject({ statusCode: status, body: { error: { code: 'LEAGUE_INVITATION_EXPIRED' } } });
+  });
+
+  it('acceptInvitation answers someone already in the league with 400 LEAGUE_ALREADY_MEMBER, offering them the way to it', async () => {
+    const handlers = handlersOver(service({ acceptInvitation: () => Promise.reject(new AlreadyLeagueMemberError()) }));
+
+    expect(await callHandler(handlers.acceptInvitation, requests.acceptInvitation())).toMatchObject({
+      statusCode: 400,
+      body: { error: { code: 'LEAGUE_ALREADY_MEMBER', details: { offers: 'GO_TO_LEAGUE' } } },
+    });
   });
 
   it.each(Object.keys(methodOf) as Array<keyof typeof methodOf>)('%s passes an unexpected failure on to the global error handler', async (handler) => {

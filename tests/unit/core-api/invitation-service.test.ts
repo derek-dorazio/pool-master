@@ -1153,7 +1153,7 @@ describe('InvitationService', () => {
       );
     });
 
-    it('throws InvitationInvalidError when user is already a member', async () => {
+    it('refuses someone already in the league with LEAGUE_ALREADY_MEMBER, offering them the way to it', async () => {
       const invitation = buildInvitation({
         status: InvitationStatus.PENDING,
         expiresAt: new Date('2099-01-01'),
@@ -1174,9 +1174,10 @@ describe('InvitationService', () => {
         contests: NO_CONTESTS,
         domainEvents: testDomainEvents(),
       })), viaMemberRequest);
-      await expect(service.acceptInvitation('code', 'user-1')).rejects.toThrow(
-        InvitationInvalidError,
-      );
+      await expect(service.acceptInvitation('code', 'user-1')).rejects.toMatchObject({
+        code: 'LEAGUE_ALREADY_MEMBER',
+        details: { offers: 'GO_TO_LEAGUE' },
+      });
     });
 
     it('throws InvitationInvalidError when max uses exceeded', async () => {
