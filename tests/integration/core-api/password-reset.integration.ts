@@ -102,7 +102,7 @@ function buildService(options: { now?: () => Date } = {}) {
   const mail = new RecordingMailDelivery();
   const adapters = integrationAdapters();
   const messages = integrationOwners().email.emailMessages;
-  const readConfig = () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' });
+  const readConfig = () => EMAIL_SETTINGS.defaults('prod');
   const sender = new EmailSender({ now: () => new Date(), messages, transport: mail, readConfig, tuning: TEST_EMAIL_TUNING.sender });
   const service = new DeliveringPasswordResetService({
     ...TEST_PASSWORD_RESET_TUNING,

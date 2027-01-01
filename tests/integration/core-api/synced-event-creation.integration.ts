@@ -156,7 +156,7 @@ function buildScheduler(feed: { shiftDays: number; name?: string; venue?: string
     jobHistory: integrationOwners(prisma).jobQueue.backgroundJobs,
     jobs: backgroundJobs.queue,
     registry: registryWith(fakeSportDataProvider()),
-    schedule: { getConfig: () => Promise.resolve(INGESTION_SCHEDULE_SETTINGS.defaults({})) },
+    schedule: { getConfig: () => Promise.resolve(INGESTION_SCHEDULE_SETTINGS.defaults('test')) },
     notifiedProviderCadence: () => Promise.resolve(new Map()),
     jobLock: heldHere(),
     // A tick a day after the last, so each league's events sync is due again even off season,
@@ -470,7 +470,7 @@ describe('Synced event creation', () => {
     // The app's change email notices, over a queue no runner works, so the email job stays waiting.
     const appPrisma = getAppPrisma();
     const { queue } = integrationBackgroundJobs(appPrisma);
-    const { email } = createEmailOutbox({ ...integrationEmailOutboxDeps(appPrisma), readConfig: () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' }), planEntitlements: integrationPlanEntitlements(appPrisma), env: process.env, logger: fakeLogger() });
+    const { email } = createEmailOutbox({ ...integrationEmailOutboxDeps(appPrisma), readConfig: () => EMAIL_SETTINGS.defaults('prod'), planEntitlements: integrationPlanEntitlements(appPrisma), logger: fakeLogger() });
     const notices = createContestNotices(integrationAdapters(appPrisma), { tiers: integrationTiers(), email, jobs: queue, appBaseUrl: 'https://app.example.test', logger: fakeLogger() });
     const { sportEvents } = createSportEventServices(
       integrationAdapters(appPrisma), undefined, integrationTiers(appPrisma),

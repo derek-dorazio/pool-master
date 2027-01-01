@@ -225,11 +225,10 @@ describe('CloudFrontInvalidator.invalidateNow, the event pages\' clear job\'s aw
 
 describe('createCdnInvalidator', () => {
   it('invalidates no CDN when CLOUDFRONT_DISTRIBUTION_ID is unset or blank, as on a local run', () => {
-    expect(createCdnInvalidator({}, fakeLogger(), () => new Date(), TEST_CDN_TUNING)).toBeInstanceOf(NoCdnInvalidator);
-    expect(createCdnInvalidator({ CLOUDFRONT_DISTRIBUTION_ID: ' ' }, fakeLogger(), () => new Date(), TEST_CDN_TUNING)).toBeInstanceOf(NoCdnInvalidator);
+    expect(createCdnInvalidator(null, fakeLogger(), () => new Date(), TEST_CDN_TUNING)).toBeInstanceOf(NoCdnInvalidator);
   });
 
   it('invalidates CloudFront when CLOUDFRONT_DISTRIBUTION_ID names the distribution', () => {
-    expect(createCdnInvalidator({ CLOUDFRONT_DISTRIBUTION_ID: 'E2EXAMPLE' }, fakeLogger(), () => new Date(), TEST_CDN_TUNING)).toBeInstanceOf(CloudFrontInvalidator);
+    expect(createCdnInvalidator('E2EXAMPLE', fakeLogger(), () => new Date(), TEST_CDN_TUNING)).toBeInstanceOf(CloudFrontInvalidator);
   });
 });

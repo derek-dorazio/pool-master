@@ -127,9 +127,9 @@ function lifecycleSweep(now: Date, { wakesSender }: { wakesSender?: false } = {}
   const prisma = getAppPrisma();
   const logger = fakeLogger();
   const planEntitlements = integrationPlanEntitlements(prisma);
-  const readConfig = () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' });
+  const readConfig = () => EMAIL_SETTINGS.defaults('prod');
   const appBaseUrl = 'https://app.example.test';
-  const { email } = createEmailOutbox({ ...integrationEmailOutboxDeps(prisma), readConfig, planEntitlements, env: process.env, logger, wakesSender });
+  const { email } = createEmailOutbox({ ...integrationEmailOutboxDeps(prisma), readConfig, planEntitlements, logger, wakesSender });
   const jobs = integrationBackgroundJobs(prisma);
   const contestNotices = createContestNotices(integrationAdapters(prisma), { tiers: integrationTiers(), email, jobs: jobs.queue, appBaseUrl, logger });
   const contestEmailJobs = createContestEmailJobs(integrationAdapters(prisma), { readEmailConfig: () => ({ rescheduleNoticeGapHours: 24 }), notices: contestNotices, logger });
@@ -341,8 +341,8 @@ describe('event lifecycle sweep through the app client (#1303)', () => {
     const monday = nextMonday();
     await seedEveryKindDue(monday);
     const prisma = getAppPrisma();
-    const readConfig = () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' });
-    const { email } = createEmailOutbox({ ...integrationEmailOutboxDeps(prisma), readConfig, planEntitlements: integrationPlanEntitlements(prisma), env: process.env, logger: fakeLogger(), wakesSender: false });
+    const readConfig = () => EMAIL_SETTINGS.defaults('prod');
+    const { email } = createEmailOutbox({ ...integrationEmailOutboxDeps(prisma), readConfig, planEntitlements: integrationPlanEntitlements(prisma), logger: fakeLogger(), wakesSender: false });
     // A queue with no runner, so only the sweeps' own statements are recorded.
     const sweeps = integrationDueSweeps(prisma, { jobs: integrationBackgroundJobs(prisma).queue, email, readConfig, logger: fakeLogger() });
     const queuedSince = new Date();
@@ -540,9 +540,9 @@ describe('draft event notices, a job per draft (#2917)', () => {
     // A queue with no runner, so only the sweep's own statements are recorded. The sweep never asks what a draft still needs.
     // The sweep is built from its due reads and the job starter only (#3415), so it cannot ask what a draft still needs.
     const draftEventNotices = integrationDueSweeps(getAppPrisma(), {
-      email: createEmailOutbox({ ...integrationEmailOutboxDeps(getAppPrisma()), readConfig: () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' }), planEntitlements: integrationPlanEntitlements(getAppPrisma()), env: process.env, logger: fakeLogger() }).email,
+      email: createEmailOutbox({ ...integrationEmailOutboxDeps(getAppPrisma()), readConfig: () => EMAIL_SETTINGS.defaults('prod'), planEntitlements: integrationPlanEntitlements(getAppPrisma()), logger: fakeLogger() }).email,
       jobs: integrationBackgroundJobs(getAppPrisma()).queue,
-      readConfig: () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' }),
+      readConfig: () => EMAIL_SETTINGS.defaults('prod'),
       logger: fakeLogger(),
     }).DRAFT_EVENT_NOTICES;
     const queuedForOurs = async (ours: readonly string[]) => (await getPrisma().backgroundJob.findMany({ where: { type: 'SPORT_EVENT_STILL_DRAFT_EMAILS' }, select: { payload: true } }))
@@ -586,8 +586,8 @@ describe('commissioner notices, a page of leagues at a time (#2825)', () => {
     const comingUp = await seedEventWithField(2, { startsInDays: 8.5, ownSportLeague: true });
     await offerDefaultSetup(comingUp.event);
     const prisma = getAppPrisma();
-    const readConfig = () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' });
-    const { email } = createEmailOutbox({ ...integrationEmailOutboxDeps(prisma), readConfig, planEntitlements: integrationPlanEntitlements(prisma), env: process.env, logger: fakeLogger(), wakesSender: false });
+    const readConfig = () => EMAIL_SETTINGS.defaults('prod');
+    const { email } = createEmailOutbox({ ...integrationEmailOutboxDeps(prisma), readConfig, planEntitlements: integrationPlanEntitlements(prisma), logger: fakeLogger(), wakesSender: false });
     // Called as its job handler calls it, so the jobs it asks for know what started them.
     const notices = calledVia(createCommissionerNotices(integrationAdapters(prisma), { pageSize: TEST_TUNING.size.workPage,
       offerings: integrationNoticeOfferings(), email, jobs: integrationBackgroundJobs(prisma).queue, readConfig, appBaseUrl: 'https://app.example.test', logger: fakeLogger(), eventPages: integrationEventPages(prisma),
@@ -606,8 +606,8 @@ describe('commissioner notices, a page of leagues at a time (#2825)', () => {
 
   it('finds the slot sets due C1 in the same statements for 2 sport leagues with a default setup coming up as for 20 (#3955)', async () => {
     const prisma = getAppPrisma();
-    const readConfig = () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' });
-    const { email } = createEmailOutbox({ ...integrationEmailOutboxDeps(prisma), readConfig, planEntitlements: integrationPlanEntitlements(prisma), env: process.env, logger: fakeLogger(), wakesSender: false });
+    const readConfig = () => EMAIL_SETTINGS.defaults('prod');
+    const { email } = createEmailOutbox({ ...integrationEmailOutboxDeps(prisma), readConfig, planEntitlements: integrationPlanEntitlements(prisma), logger: fakeLogger(), wakesSender: false });
     const adapters = integrationAdapters(prisma);
     const due = new CommissionerNoticesDue({
       sportEvents: adapters.sportEvents,
@@ -641,8 +641,8 @@ describe('commissioner notices, a page of leagues at a time (#2825)', () => {
     const later = await seedEventWithField(2, { startsInDays: 40, ownSportLeague: true });
     await offerDefaultSetup(later.event);
     const prisma = getAppPrisma();
-    const readConfig = () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' });
-    const { email } = createEmailOutbox({ ...integrationEmailOutboxDeps(prisma), readConfig, planEntitlements: integrationPlanEntitlements(prisma), env: process.env, logger: fakeLogger(), wakesSender: false });
+    const readConfig = () => EMAIL_SETTINGS.defaults('prod');
+    const { email } = createEmailOutbox({ ...integrationEmailOutboxDeps(prisma), readConfig, planEntitlements: integrationPlanEntitlements(prisma), logger: fakeLogger(), wakesSender: false });
     const jobs = integrationBackgroundJobs(prisma);
     const sweeps = integrationDueSweeps(prisma, { jobs: jobs.queue, email, readConfig, logger: fakeLogger() });
     const queuedSince = new Date();

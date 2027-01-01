@@ -9,11 +9,7 @@ import { type PasswordResetService } from './password-reset-service';
 import { type EmailChangeUndoService } from './email-change-undo-service';
 import type { SignInRateLimit } from './sign-in-rate-limit';
 import { PASSWORD_RESET_LINK_MINUTES, type EmailChangeUndoRequest, type PasswordResetConfirmRequest, type PasswordResetRequest } from '@poolmaster/shared/dto';
-import {
-  createClearedSessionCookieHeaders,
-  createSessionCookieHeaders,
-  readRefreshCookie,
-} from '../../core/session-cookies';
+import { readRefreshCookie, type SessionCookies } from '../../core/session-cookies';
 // #206 — these five sends used to pass service results straight to reply.send, so the
 // response DTO was enforced only by Fastify's serializer stripping undeclared fields.
 // That is how `sessionId` reached three response bodies without a compile error. Going
@@ -30,6 +26,7 @@ export function createAuthHandlers(
   passwordResetService: PasswordResetService,
   emailChangeUndoService: EmailChangeUndoService,
   signInRateLimit: SignInRateLimit,
+  sessionCookies: SessionCookies,
 ) {
   return {
     register: handleRegister,
@@ -76,7 +73,7 @@ export function createAuthHandlers(
         statusCode: 201,
       },
     }, 'Auth registration response ready');
-    reply.header('Set-Cookie', createSessionCookieHeaders(result.tokens));
+    reply.header('Set-Cookie', sessionCookies.issue(result.tokens));
     return reply.status(201).send(toAuthResponse(result.user, result.tokens));
   }
 
@@ -112,7 +109,7 @@ export function createAuthHandlers(
         statusCode: 200,
       },
     }, 'Auth login response ready');
-    reply.header('Set-Cookie', createSessionCookieHeaders(result.tokens));
+    reply.header('Set-Cookie', sessionCookies.issue(result.tokens));
     return reply.send(toAuthResponse(result.user, result.tokens));
   }
 
@@ -155,7 +152,7 @@ export function createAuthHandlers(
         statusCode: 200,
       },
     }, 'Auth refresh response ready');
-    reply.header('Set-Cookie', createSessionCookieHeaders(tokens));
+    reply.header('Set-Cookie', sessionCookies.issue(tokens));
     return reply.send(toTokenRefreshResponse(tokens));
   }
 
@@ -195,7 +192,7 @@ export function createAuthHandlers(
         statusCode: 200,
       },
     }, 'Auth logout response ready');
-    reply.header('Set-Cookie', createClearedSessionCookieHeaders());
+    reply.header('Set-Cookie', sessionCookies.clear());
     return reply.send({ success: true });
   }
 

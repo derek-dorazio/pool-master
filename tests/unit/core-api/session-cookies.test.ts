@@ -12,11 +12,11 @@
  */
 
 import {
-  createSessionCookieHeaders,
-  createClearedSessionCookieHeaders,
+  createSessionCookies,
   parseCookies,
   readAccessCookie,
 } from '../../../packages/core-api/src/core/session-cookies';
+import type { AppEnvironment } from '../../../packages/core-api/src/core/config';
 
 const TOKENS = {
   accessToken: 'access-token-value',
@@ -26,21 +26,12 @@ const TOKENS = {
   refreshTokenSeconds: 604_800,
 };
 
-const ORIGINAL_ENV = process.env.POOLMASTER_ENVIRONMENT;
-
-afterEach(() => {
-  process.env.POOLMASTER_ENVIRONMENT = ORIGINAL_ENV;
-});
-
-function headersFor(environment: string): string[] {
-  process.env.POOLMASTER_ENVIRONMENT = environment;
-  return createSessionCookieHeaders(TOKENS);
-}
+const headersFor = (environment: AppEnvironment) => createSessionCookies(environment).issue(TOKENS);
 
 describe('#182: session cookie Secure attribute', () => {
   // The value Terraform sets today. variables.tf defaults var.environment to "qa"
   // and the only live environment is QA, so this is the case that was broken.
-  it.each(['ci', 'qa', 'staging', 'prod'])(
+  it.each(['ci', 'qa', 'staging', 'prod'] as const)(
     'rule: sets Secure on all three session cookies in %s',
     (environment) => {
       const headers = headersFor(environment);
@@ -51,24 +42,7 @@ describe('#182: session cookie Secure attribute', () => {
     },
   );
 
-  it('rule: an unrecognised environment name refuses to build cookies rather than guess', () => {
-    // Adding a deployment target must not silently reintroduce #182.
-    expect(() => headersFor('some-new-environment')).toThrow(/not a known environment/);
-  });
-
-  it('rule: sets Secure in prod even though NODE_ENV is "production", the value Terraform sets', () => {
-    const originalNodeEnv = process.env.NODE_ENV;
-    process.env.NODE_ENV = 'production';
-    try {
-      for (const header of headersFor('prod')) {
-        expect(header).toContain('Secure');
-      }
-    } finally {
-      process.env.NODE_ENV = originalNodeEnv;
-    }
-  });
-
-  it.each(['development', 'test'])(
+  it.each(['development', 'test'] as const)(
     'rule: omits Secure in %s, so local HTTP development still works',
     (environment) => {
       for (const header of headersFor(environment)) {
@@ -77,15 +51,8 @@ describe('#182: session cookie Secure attribute', () => {
     },
   );
 
-  it('rule: environment matching is case-insensitive', () => {
-    for (const header of headersFor('Development')) {
-      expect(header).not.toContain('Secure');
-    }
-  });
-
   it('rule: cleared cookies carry Secure in a deployed environment too', () => {
-    process.env.POOLMASTER_ENVIRONMENT = 'qa';
-    for (const header of createClearedSessionCookieHeaders()) {
+    for (const header of createSessionCookies('qa').clear()) {
       expect(header).toContain('Secure');
     }
   });

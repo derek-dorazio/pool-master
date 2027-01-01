@@ -102,7 +102,7 @@ function setup(options: {
   });
   const checkRunOutcome = jest.fn(async (_run: unknown, _status: ProviderSyncRunStatus) => undefined);
   const ledger = new ProviderSyncRunLedger(runs, () => new Date(), undefined, { checkRunOutcome, checkEvent: async () => undefined });
-  const defaults = INGESTION_SCHEDULE_SETTINGS.defaults({});
+  const defaults = INGESTION_SCHEDULE_SETTINGS.defaults('test');
   const eventSyncJobs = new EventSyncJobs({
     now: () => new Date(),
     sportEvents,

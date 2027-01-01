@@ -35,7 +35,7 @@ export interface TaskRolePlan {
 }
 
 /** The role `CORE_API_ROLE` names; unset means `all`, and anything else stops the task starting. */
-export function readTaskRole(env: { readonly CORE_API_ROLE?: string } = process.env): TaskRole {
+export function readTaskRole(env: { readonly CORE_API_ROLE?: string }): TaskRole {
   const raw = env.CORE_API_ROLE?.trim();
   if (!raw) return TaskRole.ALL;
   if (!isTaskRole(raw)) {

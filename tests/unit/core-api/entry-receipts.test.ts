@@ -143,7 +143,7 @@ describe('EntryReceipts', () => {
     squadMemberships: world.squadMembershipRepo(),
     users: world.userRepo(),
   }): EntryReceipts {
-    const config = EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' });
+    const config = EMAIL_SETTINGS.defaults('prod');
     const email = new EmailService({ now: () => new Date(),
       messages: outbox,
       providerName: 'smtp',

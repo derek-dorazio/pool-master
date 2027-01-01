@@ -5,7 +5,7 @@
  *
  * - `-- --send` also sends each one to local Mailpit (http://localhost:8025) through SMTP.
  * - `-- --to you@example.com` sends each one to that address through the mail provider the
- *   environment configures (`EMAIL_PROVIDER`, `SES_*`, `AWS_*`; see readMailDeliveryConfig).
+ *   environment configures (`EMAIL_PROVIDER`, `SES_*`, `AWS_*`; see readMailSettings).
  *   The "Send email previews" workflow uses it to send through QA's SES.
  * - `-- --category RESULTS` keeps only that category's emails.
  */
@@ -17,12 +17,12 @@ import {
   EMAIL_TEMPLATES,
   SmtpMailDeliveryProvider,
   createMailDeliveryProvider,
-  readMailDeliveryConfig,
+  mailDeliveryConfig,
   renderSystemEmailTemplate,
   type MailDeliveryProvider,
   type SystemEmailTemplateKey,
 } from '../packages/core-api/src/modules/email';
-import { readMailSignIn } from '../packages/core-api/src/core/config';
+import { readMailSettings } from '../packages/core-api/src/core/config';
 import { EMAIL_TEMPLATE_FIXTURES } from '../tests/support/email-template-fixtures';
 import { TEST_TUNING } from '../tests/support/system-config';
 
@@ -57,7 +57,8 @@ function parseTo(value: string | undefined): string | undefined {
 
 function previewTarget(options: { send: boolean; to: string | undefined }): PreviewTarget | undefined {
   if (options.to) {
-    const config = readMailDeliveryConfig(TEST_TUNING.timeout.mailSendMs, process.env, readMailSignIn(process.env));
+    const { transport, smtpLogin } = readMailSettings(process.env);
+    const config = mailDeliveryConfig(transport, TEST_TUNING.timeout.mailSendMs, smtpLogin);
     return {
       transport: createMailDeliveryProvider(config),
       fromAddress: config.fromEmail,

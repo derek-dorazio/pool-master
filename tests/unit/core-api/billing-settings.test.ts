@@ -7,7 +7,7 @@ import { TEST_TUNING } from '../../support/system-config';
 
 // The Payments settings group and the offers worked out from it (#987, the #931 plan §3, §4).
 
-const defaults = BILLING_SETTINGS.defaults({});
+const defaults = BILLING_SETTINGS.defaults('test');
 
 describe('BILLING_SETTINGS', () => {
   it('starts with payments off, every plan\'s subscription at $0, and Derek\'s price list for each plan, in cents', () => {
@@ -65,7 +65,7 @@ describe('BILLING_SETTINGS', () => {
     const runtimeConfigs = inMemoryRuntimeConfigs();
     const savedLists = { ...defaults.expansionPrices, PRO: [{ entriesPerContest: 75, priceCents: 1200 }] };
     runtimeConfigs.put('BILLING_CONFIG', { paymentsEnabled: false, expansionPrices: savedLists });
-    const settings = new AppSettingsService({ refreshIntervalMs: TEST_TUNING.checkEvery.fastMs, repository: runtimeConfigs, groups: [BILLING_SETTINGS], env: {}, logger: fakeLogger() });
+    const settings = new AppSettingsService({ refreshIntervalMs: TEST_TUNING.checkEvery.fastMs, repository: runtimeConfigs, groups: [BILLING_SETTINGS], environment: 'test', logger: fakeLogger() });
 
     await settings.load();
 
@@ -77,7 +77,7 @@ describe('BILLING_SETTINGS', () => {
   it('loads a row that has prices for some plans only, filling the missing plans with $0', async () => {
     const runtimeConfigs = inMemoryRuntimeConfigs();
     runtimeConfigs.put('BILLING_CONFIG', { ...defaults, planPrices: { PRO: { yearlyCents: 9900, monthlyCents: 999 } } });
-    const settings = new AppSettingsService({ refreshIntervalMs: TEST_TUNING.checkEvery.fastMs, repository: runtimeConfigs, groups: [BILLING_SETTINGS], env: {}, logger: fakeLogger() });
+    const settings = new AppSettingsService({ refreshIntervalMs: TEST_TUNING.checkEvery.fastMs, repository: runtimeConfigs, groups: [BILLING_SETTINGS], environment: 'test', logger: fakeLogger() });
 
     await settings.load();
 

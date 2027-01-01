@@ -43,12 +43,10 @@ let backgroundDone: Promise<void>;
 const emailSender = new EmailSender({ now: () => new Date(), tuning: TEST_EMAIL_TUNING.sender,
   messages: integrationOwners(unitOfWorkClient(prisma, ROUTE_UNIT_OF_WORK)).email.emailMessages,
   transport: { providerName: 'smtp', send: () => Promise.resolve({ provider: 'smtp' }) },
-  readConfig: () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' }),
+  readConfig: () => EMAIL_SETTINGS.defaults('prod'),
 });
 
 beforeAll(async () => {
-  // Required by the logger with no fallback (core/config.ts); setupIntegrationTests sets it the same way.
-  process.env.POOLMASTER_ENVIRONMENT ??= 'test';
   lines = [];
   const stream = new Writable({
     write(chunk: Buffer, _encoding, done) {
@@ -56,7 +54,7 @@ beforeAll(async () => {
       done();
     },
   });
-  app = buildTestFastify({ logger: { ...createFastifyLoggerOptions('core-api'), level: 'info', stream } });
+  app = buildTestFastify({ logger: { ...createFastifyLoggerOptions('core-api', { environment: 'test', logLevel: 'info' }), stream } });
   await app.register(requestReadMemo);
   await app.register(requestQueryUsage);
   app.addHook('onResponse', (request, _reply, done) => {

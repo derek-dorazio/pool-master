@@ -8,7 +8,7 @@ import { systemClock } from '../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
 import type { EmailConfig } from '@poolmaster/shared/dto';
 import type { EmailMessageRepository, EmailOptOutRepository, EmailSuppressionRepository, UserRepository } from '@poolmaster/shared/db';
-import { readAppEnv, type Credential, type SmtpLogin } from '../../core/config';
+import type { Credential, Deployment, SmtpLogin } from '../../core/config';
 import type { PlanEntitlementsService } from '../plans/plan-entitlements-service';
 import { EmailDeliveryEvents } from './email-delivery-events';
 import { EmailMessageRetention } from './email-message-retention';
@@ -17,7 +17,7 @@ import { EmailSender, type EmailSenderTuning } from './email-sender';
 import { createEmailService, type EmailService } from './email-service';
 import { EmailTestService, type EmailTestServiceOptions } from './email-test-service';
 import { SystemEmailAdminService } from './system-email-admin-service';
-import { createMailDeliveryProvider, readApplicationBaseUrl, readMailDeliveryConfig } from './mail-delivery';
+import { createMailDeliveryProvider, mailDeliveryConfig } from './mail-delivery';
 import { UnsubscribeTokens } from './unsubscribe-tokens';
 
 export interface EmailOutbox {
@@ -58,7 +58,8 @@ export function createEmailOutbox(options: {
   unitOfWork: EmailTestServiceOptions['unitOfWork'];
   readConfig: () => EmailConfig;
   planEntitlements: Pick<PlanEntitlementsService, 'forPlan' | 'featureStartsAt'>;
-  env?: NodeJS.ProcessEnv;
+  /** Where this runs: how mail goes out, and the address its links open. */
+  deployment: Pick<Deployment, 'environment' | 'appBaseUrl' | 'mail'>;
   logger?: FastifyBaseLogger;
   /**
    * False on an API-only task (#1186): a queued email waits for the worker's sender rather than
@@ -71,7 +72,8 @@ export function createEmailOutbox(options: {
   /** The mail server's sign-in, used where the emails go out by SMTP; null for one that takes none. */
   smtpLogin: SmtpLogin | null;
 }): EmailOutbox {
-  const mailConfig = readMailDeliveryConfig(options.tuning.sender.sendLimitMs, options.env ?? process.env, options.smtpLogin);
+  const { deployment } = options;
+  const mailConfig = mailDeliveryConfig(deployment.mail, options.tuning.sender.sendLimitMs, options.smtpLogin);
   const transport = createMailDeliveryProvider(mailConfig, options.logger);
   const { emailMessages: messages, emailSuppressions: suppressions, emailOptOuts: optOuts, users } = options.ports;
   const unsubscribeTokens = new UnsubscribeTokens(options.jwtSecret);
@@ -84,7 +86,7 @@ export function createEmailOutbox(options: {
   });
   const wakesSender = options.wakesSender ?? true;
   const email = createEmailService(options.ports, { now: systemClock,
-    unsubscribe: { tokens: unsubscribeTokens, appBaseUrl: readApplicationBaseUrl(options.env) },
+    unsubscribe: { tokens: unsubscribeTokens, appBaseUrl: deployment.appBaseUrl },
     providerName: transport.providerName,
     readConfig: options.readConfig,
     planEntitlements: options.planEntitlements,
@@ -105,7 +107,7 @@ export function createEmailOutbox(options: {
     sender: wakesSender ? sender : undefined,
     messages,
     users,
-    environment: readAppEnv(options.env ?? process.env),
+    environment: deployment.environment,
     settle: options.tuning.test,
     unitOfWork: options.unitOfWork,
   });

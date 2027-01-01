@@ -114,7 +114,7 @@ describe('CommissionerNotices', () => {
    * each due league's notices as a LEAGUE_COMMISSIONER_NOTICES job, then runs every job queued.
    */
   function notices(overrides: Partial<CommissionerNoticeDeps> = {}, wrapEmail: (email: EmailService) => CommissionerNoticeDeps['email'] = (email) => email) {
-    const config = EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' });
+    const config = EMAIL_SETTINGS.defaults('prod');
     const logger = fakeLogger();
     const email = new EmailService({ now: () => new Date(),
       messages: outbox,

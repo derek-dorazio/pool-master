@@ -9,7 +9,7 @@
 import { EmailConfigSchema } from '@poolmaster/shared/dto';
 import type { EmailConfig } from '@poolmaster/shared/dto';
 import { EmailSkipReason } from '@poolmaster/shared/domain';
-import { AppEnvironment, readAppEnv } from '../../core/config';
+import { AppEnvironment } from '../../core/config';
 import { defineSettingsGroup } from '../platform/settings-group';
 import type { MailDeliveryProviderName } from './mail-delivery';
 import { hasSettingsSwitch, type SystemEmailTemplateKey } from './system-email-templates';
@@ -21,8 +21,8 @@ export const EMAIL_SETTINGS = defineSettingsGroup<EmailConfig>({
   description: 'Whether system email is sent, which emails, and who it may go to.',
   schema: EmailConfigSchema,
   // QA sends nothing until a root admin turns it on, normally with an allow list; everywhere else must send.
-  defaults: (env) => ({
-    enabled: readAppEnv(env) !== AppEnvironment.QA,
+  defaults: (environment) => ({
+    enabled: environment !== AppEnvironment.QA,
     allowedRecipients: [],
     sendRatePerSecond: 10,
     entryReminderHours: [48, 24, 3],

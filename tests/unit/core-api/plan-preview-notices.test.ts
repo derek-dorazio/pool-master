@@ -47,7 +47,7 @@ describe('PlanPreviewNotices', () => {
 
   function notices(overrides: { findPlansEndingFails?: boolean; hasEndedFails?: boolean; commissionerReadFails?: boolean } = {}) {
     const logger = fakeLogger();
-    const planEntitlements = createPlanEntitlements({ leagues: world.leagues, ...PLAN_DEFINITION_PORTS }, () => PLAN_SETTINGS.defaults({}));
+    const planEntitlements = createPlanEntitlements({ leagues: world.leagues, ...PLAN_DEFINITION_PORTS }, () => PLAN_SETTINGS.defaults('test'));
     const jobRows = inMemoryBackgroundJobs();
     const leagues = {
       ...world.leagues,
@@ -55,7 +55,7 @@ describe('PlanPreviewNotices', () => {
       ...(overrides.hasEndedFails ? { hasEndedPlans: async () => { throw new Error('ended read failed'); } } : {}),
     };
     const email = emailServiceInto(outbox);
-    const readConfig = () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' });
+    const readConfig = () => EMAIL_SETTINGS.defaults('prod');
     const service = new PlanPreviewNotices({
       leagues,
       planEntitlements,

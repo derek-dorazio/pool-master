@@ -37,7 +37,7 @@ const ADMIN: User = {
 };
 
 function emailConfig(overrides: Partial<EmailConfig> = {}): EmailConfig {
-  return { ...EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' }), ...overrides };
+  return { ...EMAIL_SETTINGS.defaults('prod'), ...overrides };
 }
 
 /** Puts one email in the outbox as the sender leaves it: sent at `sentAt`, content kept unless cleared. */
@@ -90,7 +90,7 @@ function adminService(options: {
     messages: outbox,
     users: { findById: (id) => Promise.resolve(users.find((user) => user.id === id) ?? null) },
     email,
-    planEntitlements: createPlanEntitlements({ leagues: { findById: () => Promise.resolve(null) }, ...PLAN_DEFINITION_PORTS }, options.readPlanConfig ?? (() => PLAN_SETTINGS.defaults({}))),
+    planEntitlements: createPlanEntitlements({ leagues: { findById: () => Promise.resolve(null) }, ...PLAN_DEFINITION_PORTS }, options.readPlanConfig ?? (() => PLAN_SETTINGS.defaults('test'))),
     readConfig,
     now: () => NOW,
   });
@@ -142,7 +142,7 @@ describe('system email admin service: the emails list', () => {
   });
 
   it('names each email\'s plan feature and the plan it starts at under the current plan settings, and null for an email every league gets', async () => {
-    const defaults = PLAN_SETTINGS.defaults({});
+    const defaults = PLAN_SETTINGS.defaults('test');
     const readPlanConfig = () => ({ ...defaults, features: { ...defaults.features, EMAIL_CONTEST_STANDINGS: LeaguePlan.PREMIUM } });
 
     const emails = await adminService({ readPlanConfig }).list();

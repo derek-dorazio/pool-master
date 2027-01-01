@@ -1107,7 +1107,7 @@ describe('the email template registry', () => {
       .filter(([, template]) => template.settingsSwitch)
       .map(([key]) => key);
 
-    expect(switchable.sort()).toEqual(Object.keys(EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' }).templates).sort());
+    expect(switchable.sort()).toEqual(Object.keys(EMAIL_SETTINGS.defaults('prod').templates).sort());
   });
 
   it('renders every template\'s preview example with a subject, a plain-text twin, the branded HTML shell and the unread-replies footer', () => {

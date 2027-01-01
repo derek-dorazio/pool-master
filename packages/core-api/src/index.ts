@@ -10,9 +10,9 @@ import { unitOfWorkClient } from './core/unit-of-work';
 import { FASTIFY_AJV_OPTIONS } from './plugins/string-transforms';
 import { FASTIFY_SCHEMA_CONTROLLER } from './plugins/serializer-cache';
 import { createFastifyLoggerOptions } from './core/logger';
-import { readListenPort, readSystemConfig, readTrustProxy } from './core/config';
+import { readListenPort, readSystemConfig } from './core/config';
 import { JobStarts } from './core/job-start';
-import { readTaskRole, taskRolePlan } from './core/task-role';
+import { taskRolePlan } from './core/task-role';
 import { PostgresJobLock } from './core/job-lock';
 import { createCdnInvalidator } from './core/cdn-invalidator';
 import { cdnInvalidatorTuning } from './composition/cdn-tuning';
@@ -32,10 +32,7 @@ import { unitOfWorkLimits } from './composition/unit-of-work-limits';
 import { ProviderRegistry } from './modules/ingestion/core';
 import { submittedSyncRunIdsOf } from './modules/ingestion/event-sync-job-requests';
 import { registerProviderAdapters, requireEnabledProvidersBuilt, requireNoTestDataProvider, type SportDataProviderFactory } from './modules/ingestion/core/provider-wiring';
-import {
-  SnsMessageVerifier,
-  readSesEventsTopicArn,
-} from './modules/email';
+import { SnsMessageVerifier } from './modules/email';
 import { fetchSnsCertificate, visitSubscribeUrl } from './modules/email/sns-requests';
 import { BackgroundJobRunner } from './modules/background-jobs';
 
@@ -51,12 +48,12 @@ export interface BuildAppOptions {
 }
 
 export function buildApp(options: BuildAppOptions = {}) {
-  // The one read of the tuning values and credentials (#4468); a bad one stops the start here.
+  // The one read of the tuning values, credentials and deployment settings (#4468); a bad one stops the start here.
   const config = readSystemConfig(process.env);
-  const { credentials, tuning: { retry, timeout } } = config;
+  const { credentials, deployment, tuning: { retry, timeout } } = config;
   const app = Fastify({
-    logger: createFastifyLoggerOptions('core-api'),
-    trustProxy: readTrustProxy(),
+    logger: createFastifyLoggerOptions('core-api', deployment),
+    trustProxy: deployment.trustProxy,
     ajv: FASTIFY_AJV_OPTIONS,
     schemaController: FASTIFY_SCHEMA_CONTROLLER,
   });
@@ -70,7 +67,7 @@ export function buildApp(options: BuildAppOptions = {}) {
   const owners = buildOwners(prisma, { leagueMembershipCache, tuning: config.tuning });
   const isOpenApiExport = process.env.OPENAPI_EXPORT === 'true';
   // Whether this task serves requests, runs the background work, or both (#1186).
-  const role = taskRolePlan(readTaskRole(process.env));
+  const role = taskRolePlan(deployment.role);
 
   const registry = new ProviderRegistry();
   const jobLock = new PostgresJobLock(credentials.databaseUrl, app.log);
@@ -83,7 +80,6 @@ export function buildApp(options: BuildAppOptions = {}) {
   } = composeApp(app, owners, {
     prisma,
     now: systemClock,
-    env: process.env,
     config,
     jobStarts,
     role,
@@ -92,11 +88,11 @@ export function buildApp(options: BuildAppOptions = {}) {
     signInRateLimit: new SignInRateLimit({ now: systemClock, logger: app.log, ...signInRateLimitTuning(config.tuning) }),
     jobLock,
     // Admin saves, and provider syncs that load an event's field, clear the public reads CloudFront keeps (#1181).
-    cdn: createCdnInvalidator(process.env, app.log, systemClock, cdnInvalidatorTuning(config.tuning)),
+    cdn: createCdnInvalidator(deployment.cloudFrontDistributionId, app.log, systemClock, cdnInvalidatorTuning(config.tuning)),
     emailEvents: {
       // A message whose certificate could not be fetched is refused, and SNS delivers it again.
       verifier: new SnsMessageVerifier({ now: systemClock, maxAgeMs: config.tuning.email.noticeMaxAgeMs, fetchCertificate: (url) => fetchSnsCertificate(url, { retryWaitsMs: retry.failFastMs, timeoutMs: timeout.outboundCallMs }) }),
-      topicArn: readSesEventsTopicArn(),
+      topicArn: deployment.sesEventsTopicArn,
       // SNS confirms a subscription a few times only, and with none confirmed no delivery report ever arrives.
       confirmSubscription: (url) => visitSubscribeUrl(url, { retryWaitsMs: retry.tryHardMs, timeoutMs: timeout.outboundCallMs }),
     },
@@ -139,9 +135,9 @@ export function buildApp(options: BuildAppOptions = {}) {
     appSettings.start();
     bootPhasesMs.settingsLoaded = Math.round(performance.now());
     // No task starts where a test data provider row exists and the environment allows no test data (#3282).
-    requireNoTestDataProvider(await owners.ingestion.providerSettings.findRowByCode(ProviderCode.TEST_DATA), process.env, app.log);
+    requireNoTestDataProvider(await owners.ingestion.providerSettings.findRowByCode(ProviderCode.TEST_DATA), deployment.environment, app.log);
     // A deployed task does not start while an enabled provider the API calls has no adapter here.
-    requireEnabledProvidersBuilt(registry, await owners.ingestion.providerSettings.findEnabled(), process.env, app.log);
+    requireEnabledProvidersBuilt(registry, await owners.ingestion.providerSettings.findEnabled(), deployment.environment, app.log);
     // No task starts on a platform with no root admin unless it is given the first one to make (#3293).
     await jobUnitOfWork.run(() => authService.makeFirstRootAdmin(credentials.firstRootAdmin));
     await providerWebhooks.warnFlagsWithoutSecret(app.log);
@@ -223,7 +219,7 @@ export function buildApp(options: BuildAppOptions = {}) {
 async function start(): Promise<void> {
   const app = buildApp();
   bootPhasesMs.appBuilt = Math.round(performance.now());
-  const port = readListenPort();
+  const port = readListenPort(process.env);
 
   try {
     await app.listen({ port, host: '0.0.0.0' });

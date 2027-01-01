@@ -5,7 +5,7 @@
  */
 import { inspect } from 'node:util';
 import { EMAIL_CHANGE_UNDO_LINK_DAYS } from '@poolmaster/shared/dto';
-import { readSystemConfig, SystemConfigError } from '../../../packages/core-api/src/core/config';
+import { readMailSettings, readSystemConfig, SystemConfigError } from '../../../packages/core-api/src/core/config';
 import { backgroundJobRunnerTuning } from '../../../packages/core-api/src/composition/background-job-runner-tuning';
 
 const SECRET = 'a-secret-nobody-should-read';
@@ -127,6 +127,59 @@ describe('the credentials', () => {
     expect([smtpLogin?.username.reveal(), smtpLogin?.password.reveal()]).toEqual(['mailer', SECRET]);
     expect(refusalOf({ ...REQUIRED, SMTP_USERNAME: 'mailer' })).toContain('sign-in is set only in part: SMTP_PASSWORD is not set');
     expect(refusalOf({ ...REQUIRED, SMTP_PASSWORD: SECRET })).toContain('SMTP_USERNAME is not set');
+  });
+});
+
+describe('the deployment', () => {
+  it('runs every role, logs from info up, mails through localhost:1025, links to the local web app and has no CDN, topic or trusted proxy, when only its environment is named', () => {
+    expect(read().deployment).toEqual({
+      environment: 'development',
+      logLevel: 'info',
+      role: 'all',
+      appBaseUrl: 'http://localhost:5173',
+      trustProxy: false,
+      mail: { provider: 'smtp', fromEmail: 'noreply@poolmaster.local', host: 'localhost', port: 1025, secure: false },
+      sesEventsTopicArn: null,
+      cloudFrontDistributionId: null,
+    });
+  });
+
+  it('takes what the environment sets, trimmed, and keeps the default for a setting left blank', () => {
+    const topic = 'arn:aws:sns:us-east-1:123456789012:ses-events';
+    const { deployment } = read({ LOG_LEVEL: 'warn', CORE_API_ROLE: 'worker', SES_EVENTS_TOPIC_ARN: ` ${topic} `, CLOUDFRONT_DISTRIBUTION_ID: 'E2EXAMPLE' });
+
+    expect(deployment).toMatchObject({ logLevel: 'warn', role: 'worker', sesEventsTopicArn: topic, cloudFrontDistributionId: 'E2EXAMPLE' });
+    expect(read({ LOG_LEVEL: ' ', APP_BASE_URL: '', SES_EVENTS_TOPIC_ARN: '  ', CLOUDFRONT_DISTRIBUTION_ID: ' ' }).deployment).toEqual(read().deployment);
+  });
+
+  it('drops the slashes at the end of the web app\'s address, so a link built on it never holds two', () => {
+    expect(read({ APP_BASE_URL: 'https://qa.example.com///' }).deployment.appBaseUrl).toBe('https://qa.example.com');
+  });
+
+  it('mails through SES with its region, endpoint and configuration set when SES is the provider, in any letter case', () => {
+    const { mail } = read({ EMAIL_PROVIDER: 'SES', AWS_REGION: 'us-east-2', AWS_ENDPOINT: 'http://localhost:4566', SES_FROM_EMAIL: 'noreply@example.com', SES_CONFIGURATION_SET: 'poolmaster-qa' }).deployment;
+
+    expect(mail).toEqual({ provider: 'ses', fromEmail: 'noreply@example.com', region: 'us-east-2', endpoint: 'http://localhost:4566', configurationSetName: 'poolmaster-qa' });
+    expect(read({ EMAIL_PROVIDER: 'ses' }).deployment.mail).toMatchObject({ fromEmail: 'noreply@poolmaster.local', region: 'us-east-1' });
+  });
+
+  it('mails through the SMTP server it names, and takes the other provider\'s sender when its own is unset', () => {
+    expect(read({ SMTP_HOST: 'mailpit', SMTP_PORT: '2525', SMTP_SECURE: ' TRUE ', SMTP_FROM: 'noreply@example.com' }).deployment.mail)
+      .toEqual({ provider: 'smtp', fromEmail: 'noreply@example.com', host: 'mailpit', port: 2525, secure: true });
+    expect(read({ SES_FROM_EMAIL: 'ses@example.com' }).deployment.mail.fromEmail).toBe('ses@example.com');
+    expect(read({ EMAIL_PROVIDER: 'ses', SMTP_FROM: 'smtp@example.com' }).deployment.mail.fromEmail).toBe('smtp@example.com');
+  });
+
+  it.each([['EMAIL_PROVIDER', 'disabled'], ['SMTP_PORT', 'zero'], ['SMTP_PORT', '-25'], ['SMTP_PORT', '70000']])('refuses to start with %s set to %s, naming it', (name, value) => {
+    expect(refusalOf({ ...REQUIRED, [name]: value })).toContain(name);
+    expect(() => readMailSettings({ [name]: value })).toThrow(name);
+  });
+
+  it('hands a script that only sends mail the same transport and sign-in, without the app\'s other credentials', () => {
+    const { transport, smtpLogin } = readMailSettings({ SMTP_HOST: 'mailpit', SMTP_USERNAME: 'mailer', SMTP_PASSWORD: SECRET });
+
+    expect(transport).toMatchObject({ provider: 'smtp', host: 'mailpit' });
+    expect(smtpLogin?.username.reveal()).toBe('mailer');
   });
 });
 

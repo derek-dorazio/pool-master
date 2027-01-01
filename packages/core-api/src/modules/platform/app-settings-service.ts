@@ -12,7 +12,8 @@
 import type { FastifyBaseLogger } from 'fastify';
 import type { PlatformRuntimeConfigRepository } from '@poolmaster/shared/db';
 import type { PlatformRuntimeConfig } from '@poolmaster/shared/domain';
-import type { SettingsEnvironment, SettingsGroup } from './settings-group';
+import type { AppEnvironment } from '../../core/config';
+import type { SettingsGroup } from './settings-group';
 import type { JobsForWrite } from '../background-jobs/background-job-queue';
 import type { ApiErrorCode } from '@poolmaster/contract';
 import { afterCommit } from '../../core/unit-of-work';
@@ -67,7 +68,8 @@ export class SettingsValidationError extends Error {
 export interface AppSettingsServiceOptions {
   repository: Pick<PlatformRuntimeConfigRepository, 'findAll' | 'save'>;
   groups: readonly SettingsGroup<unknown>[];
-  env: SettingsEnvironment;
+  /** Which environment this is: a group's defaults may depend on it. */
+  environment: AppEnvironment;
   logger?: FastifyBaseLogger;
   /** How often another task's save is read in. */
   refreshIntervalMs: number;
@@ -106,7 +108,7 @@ export class AppSettingsService {
       if (this.entries.has(group.key)) {
         throw new Error(`Settings group ${group.key} is declared twice`);
       }
-      const defaults = group.schema.parse(group.defaults(options.env));
+      const defaults = group.schema.parse(group.defaults(options.environment));
       this.entries.set(group.key, {
         group,
         state: { value: defaults, defaults, source: 'defaults', updatedAt: null, updatedById: null },

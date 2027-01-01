@@ -50,7 +50,7 @@ function coreApiTask(): AppSettingsService {
   return new AppSettingsService({ refreshIntervalMs: TEST_TUNING.checkEvery.fastMs,
     repository: integrationOwners().platform.platformRuntimeConfig,
     groups: SETTINGS_GROUPS,
-    env: process.env,
+    environment: 'test',
   });
 }
 

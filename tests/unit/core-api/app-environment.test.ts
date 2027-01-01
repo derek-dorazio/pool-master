@@ -7,41 +7,35 @@
  * deployment actually sets, so a comparison that is silently false shows up here.
  */
 
-import { allowsTestData, AppEnvironment, readAppEnv, readListenPort } from '../../../packages/core-api/src/core/config';
+import { allowsTestData, AppEnvironment, readListenPort, readSystemConfig } from '../../../packages/core-api/src/core/config';
 
-describe('readAppEnv', () => {
+/** The environment a start on these settings runs as; the credentials are there, so only the name can refuse it. */
+const environmentOf = (env: NodeJS.ProcessEnv): AppEnvironment =>
+  readSystemConfig({ JWT_SECRET: 'a-secret', DATABASE_URL: 'postgresql://no-database.test/none', BALLDONTLIE_API_KEY: 'key', ...env }).deployment.environment;
+
+describe('the environment a start runs as', () => {
   it.each(Object.values(AppEnvironment))('returns %s when POOLMASTER_ENVIRONMENT names it', (value) => {
-    expect(readAppEnv({ POOLMASTER_ENVIRONMENT: value })).toBe(value);
+    expect(environmentOf({ POOLMASTER_ENVIRONMENT: value })).toBe(value);
   });
 
   it('accepts surrounding whitespace and any letter case, so a hand-typed value still resolves', () => {
-    expect(readAppEnv({ POOLMASTER_ENVIRONMENT: ' QA ' })).toBe(AppEnvironment.QA);
+    expect(environmentOf({ POOLMASTER_ENVIRONMENT: ' QA ' })).toBe(AppEnvironment.QA);
   });
 
   it('throws when POOLMASTER_ENVIRONMENT is unset, rather than borrowing NODE_ENV', () => {
     const deployedNodeEnvOnly: NodeJS.ProcessEnv = { NODE_ENV: 'production' };
-    expect(() => readAppEnv(deployedNodeEnvOnly)).toThrow(/POOLMASTER_ENVIRONMENT/);
+    expect(() => environmentOf(deployedNodeEnvOnly)).toThrow(/POOLMASTER_ENVIRONMENT/);
   });
 
   it('throws on "production", the NODE_ENV spelling, so the deployed name stays "prod"', () => {
-    expect(() => readAppEnv({ POOLMASTER_ENVIRONMENT: 'production' })).toThrow(
+    expect(() => environmentOf({ POOLMASTER_ENVIRONMENT: 'production' })).toThrow(
       /POOLMASTER_ENVIRONMENT "production" is not a known environment/,
     );
   });
 
   it('ignores the retired ENVIRONMENT variable entirely', () => {
     const env: NodeJS.ProcessEnv = { ENVIRONMENT: 'prod', POOLMASTER_ENVIRONMENT: 'development' };
-    expect(readAppEnv(env)).toBe(AppEnvironment.DEVELOPMENT);
-  });
-
-  it('reads process.env when no environment object is passed', () => {
-    const original = process.env.POOLMASTER_ENVIRONMENT;
-    process.env.POOLMASTER_ENVIRONMENT = 'staging';
-    try {
-      expect(readAppEnv()).toBe(AppEnvironment.STAGING);
-    } finally {
-      process.env.POOLMASTER_ENVIRONMENT = original;
-    }
+    expect(environmentOf(env)).toBe(AppEnvironment.DEVELOPMENT);
   });
 });
 
@@ -55,7 +49,7 @@ describe('allowsTestData', () => {
   it('is never asked for a deployment that names no environment: reading the environment throws first, so nothing falls back to one that allows it', () => {
     const deployedWithoutName: NodeJS.ProcessEnv = { NODE_ENV: 'production' };
 
-    expect(() => allowsTestData(readAppEnv(deployedWithoutName))).toThrow(/POOLMASTER_ENVIRONMENT/);
+    expect(() => allowsTestData(environmentOf(deployedWithoutName))).toThrow(/POOLMASTER_ENVIRONMENT/);
   });
 });
 

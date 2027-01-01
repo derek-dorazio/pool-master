@@ -37,7 +37,7 @@ const APP = buildTestFastify();
 
 function entitlementsFor(plan: LeaguePlan, switches: Partial<Pick<ReturnType<typeof buildLeague>, 'championshipSwitch' | 'cupsSwitch'>> = {}) {
   const league = buildLeague({ plan, ...switches });
-  const service = createPlanEntitlements({ leagues: { findById: (id) => Promise.resolve(id === league.id ? league : null) }, ...PLAN_DEFINITION_PORTS }, () => PLAN_SETTINGS.defaults({}));
+  const service = createPlanEntitlements({ leagues: { findById: (id) => Promise.resolve(id === league.id ? league : null) }, ...PLAN_DEFINITION_PORTS }, () => PLAN_SETTINGS.defaults('test'));
   return { league, service };
 }
 
@@ -118,7 +118,7 @@ describe('requirePlanFeatures', () => {
   it('asks for PAST_YEARS when the request reads a closed year, and not for a year still open after the calendar turned (#2021)', async () => {
     // Premium with PAST_YEARS moved up to Platinum: the championship, but only open years.
     const league = buildLeague({ plan: LeaguePlan.PREMIUM });
-    const defaults = PLAN_SETTINGS.defaults({});
+    const defaults = PLAN_SETTINGS.defaults('test');
     const service = createPlanEntitlements({ leagues: { findById: () => Promise.resolve(league) }, ...PLAN_DEFINITION_PORTS }, () => ({ ...defaults, features: { ...defaults.features, [PlanFeature.PAST_YEARS]: LeaguePlan.PLATINUM } }));
     const closedYears = { isClosed: jest.fn(({ championshipYear }: { championshipYear: number }) => Promise.resolve(championshipYear === 2024)) };
     const hook = requirePlanFeatures(service, [PlanFeature.CHAMPIONSHIP], {
@@ -137,7 +137,7 @@ describe('requirePlanFeatures', () => {
 
   it('reads the year from the record a path names before gating, and asks for no year when the record names none (#961)', async () => {
     const league = buildLeague({ plan: LeaguePlan.PREMIUM });
-    const defaults = PLAN_SETTINGS.defaults({});
+    const defaults = PLAN_SETTINGS.defaults('test');
     const service = createPlanEntitlements({ leagues: { findById: () => Promise.resolve(league) }, ...PLAN_DEFINITION_PORTS }, () => ({ ...defaults, features: { ...defaults.features, [PlanFeature.PAST_YEARS]: LeaguePlan.PLATINUM } }));
     const closedYears = { isClosed: jest.fn(() => Promise.resolve(true)) };
     const cupYears: Partial<Record<string, number>> = { 'cup-2024': 2024 };

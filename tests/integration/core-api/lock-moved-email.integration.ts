@@ -40,7 +40,7 @@ beforeEach(() => cleanupTestData());
 function app() {
   const prisma = getAppPrisma();
   const logger = fakeLogger();
-  const { email, sender } = createEmailOutbox({ ...integrationEmailOutboxDeps(prisma), readConfig: () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' }), planEntitlements: integrationPlanEntitlements(prisma), env: process.env, logger });
+  const { email, sender } = createEmailOutbox({ ...integrationEmailOutboxDeps(prisma), readConfig: () => EMAIL_SETTINGS.defaults('prod'), planEntitlements: integrationPlanEntitlements(prisma), logger });
   const jobs = integrationBackgroundJobs(prisma);
   const notices = createContestNotices(integrationAdapters(prisma), { tiers: integrationTiers(), email, jobs: jobs.queue, appBaseUrl: 'https://app.example.test', logger });
   const domainEvents = new DomainEvents({ queue: jobs.queue, sportEventChanged: notices });

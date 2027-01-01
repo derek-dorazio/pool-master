@@ -60,7 +60,7 @@ describe('MemberJoinedNotices', () => {
     const sweepPart = calledVia(new MemberJoinedNoticesSweep({
       memberships: world.memberships,
       email: emailServiceInto(outbox),
-      readConfig: () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' }),
+      readConfig: () => EMAIL_SETTINGS.defaults('prod'),
       jobs: new BackgroundJobQueue({ now: () => new Date(), jobs: jobRows, currentStart: testCurrentJobStart }),
     }), viaSweep);
     /**

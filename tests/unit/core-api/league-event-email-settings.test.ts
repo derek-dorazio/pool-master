@@ -34,7 +34,7 @@ describe('LeagueEventEmailSettingsService', () => {
       leagues: world.leagues,
       favorites,
       sportLeagues: sportLeagueReadsOf([pgaTour, nascar]),
-      planEntitlements: createPlanEntitlements({ leagues: world.leagues, ...PLAN_DEFINITION_PORTS }, () => PLAN_SETTINGS.defaults({})),
+      planEntitlements: createPlanEntitlements({ leagues: world.leagues, ...PLAN_DEFINITION_PORTS }, () => PLAN_SETTINGS.defaults('test')),
     });
     const leagueSettings = new LeagueSettingsService({ leagues: world.leagues, memberships: world.memberships, favorites });
     return { world, saved, settings, leagueSettings };

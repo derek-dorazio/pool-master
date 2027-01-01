@@ -9,6 +9,7 @@ import {
   INGESTION_SCHEDULE_SETTINGS,
   IngestionConfigService,
 } from '../../../packages/core-api/src/modules/platform/ingestion-config-service';
+import type { AppEnvironment } from '../../../packages/core-api/src/core/config';
 import { defineSettingsGroup } from '../../../packages/core-api/src/modules/platform/settings-group';
 import type { SettingsGroup } from '../../../packages/core-api/src/modules/platform/settings-group';
 import { SETTINGS_GROUPS } from '../../../packages/core-api/src/modules/platform/settings-groups';
@@ -30,7 +31,7 @@ function sampleGroup(onChange?: (next: Sample, previous: Sample) => void): Setti
     title: 'Sample',
     description: 'A group for exercising the settings service.',
     schema: SampleSchema,
-    defaults: (env) => ({ enabled: env.POOLMASTER_ENVIRONMENT !== 'qa', limit: 5, label: null }),
+    defaults: (environment) => ({ enabled: environment !== 'qa', limit: 5, label: null }),
     onChange,
   });
 }
@@ -38,10 +39,10 @@ function sampleGroup(onChange?: (next: Sample, previous: Sample) => void): Setti
 function settingsFor(
   repository: InMemoryRuntimeConfigs,
   groups: readonly SettingsGroup<unknown>[],
-  env: Record<string, string> = { POOLMASTER_ENVIRONMENT: 'prod' },
+  environment: AppEnvironment = 'prod',
   logger = fakeLogger(),
 ) {
-  return new AppSettingsService({ refreshIntervalMs: TEST_TUNING.checkEvery.fastMs, repository, groups, env, logger });
+  return new AppSettingsService({ refreshIntervalMs: TEST_TUNING.checkEvery.fastMs, repository, groups, environment, logger });
 }
 
 const asGroups = (...groups: SettingsGroup<Sample>[]): SettingsGroup<unknown>[] => groups;
@@ -62,7 +63,7 @@ describe('AppSettingsService', () => {
 
   it('computes defaults from the environment, so the same group can default differently on QA', async () => {
     const group = sampleGroup();
-    const settings = settingsFor(inMemoryRuntimeConfigs(), asGroups(group), { POOLMASTER_ENVIRONMENT: 'qa' });
+    const settings = settingsFor(inMemoryRuntimeConfigs(), asGroups(group), 'qa');
 
     await settings.load();
 
@@ -253,7 +254,7 @@ describe('AppSettingsService', () => {
     });
     const repository = inMemoryRuntimeConfigs();
     repository.put('NESTED_CONFIG', { feed: { enabled: false } });
-    const settings = new AppSettingsService({ refreshIntervalMs: TEST_TUNING.checkEvery.fastMs, repository, groups: [group], env: {}, logger: fakeLogger() });
+    const settings = new AppSettingsService({ refreshIntervalMs: TEST_TUNING.checkEvery.fastMs, repository, groups: [group], environment: 'test', logger: fakeLogger() });
 
     await settings.load();
 
@@ -368,8 +369,8 @@ describe('AppSettingsService', () => {
   });
 
   it('every registered group has defaults its own schema accepts', () => {
-    for (const env of [{ POOLMASTER_ENVIRONMENT: 'qa' }, { POOLMASTER_ENVIRONMENT: 'prod' }]) {
-      expect(() => settingsFor(inMemoryRuntimeConfigs(), SETTINGS_GROUPS, env)).not.toThrow();
+    for (const environment of ['qa', 'prod'] as const) {
+      expect(() => settingsFor(inMemoryRuntimeConfigs(), SETTINGS_GROUPS, environment)).not.toThrow();
     }
   });
 });

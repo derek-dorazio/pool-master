@@ -232,9 +232,9 @@ describe('SEND_CONTEST_ENTRY_REMINDER job', () => {
     const sends = integrationOwners().contests.contestEntryReminderSends;
     const id = randomUUID();
     await asWriteRoute(() => sends.record({ id, contestId, contestSeasonSlotId: expectDefined(entrySlotIdsOf(contest)[0]), sentAt: new Date(), sentByUserId: commissioner.user.id }, []));
-    const readConfig = () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' });
+    const readConfig = () => EMAIL_SETTINGS.defaults('prod');
     const logger = fakeLogger();
-    const { email } = createEmailOutbox({ ...integrationEmailOutboxDeps(prisma), readConfig, planEntitlements: integrationPlanEntitlements(getPrisma()), env: process.env, logger, wakesSender: false });
+    const { email } = createEmailOutbox({ ...integrationEmailOutboxDeps(prisma), readConfig, planEntitlements: integrationPlanEntitlements(getPrisma()), logger, wakesSender: false });
     const job = sendContestEntryReminderJobHandler(createEntryReminders(integrationAdapters(), { tiers: integrationTiers(), sends, email, readConfig, appBaseUrl: 'https://app.example.test', logger }), () => new Date());
 
     await expect(asWriteRoute(async () => job({ contestEntryReminderSendId: id }))).resolves.toMatchObject({ changedCount: 2 });

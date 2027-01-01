@@ -15,6 +15,7 @@ import type { FastifyInstance } from 'fastify';
 import type { AuthService } from './auth-service';
 import type { PasswordResetService } from './password-reset-service';
 import type { EmailChangeUndoService } from './email-change-undo-service';
+import type { SessionCookies } from '../../core/session-cookies';
 import { createAuthHandlers } from './handler';
 import type { SignInRateLimitModuleOptions } from './sign-in-rate-limit';
 // Registers ErrorEnvelope and SuccessResponse, which this module's routes $ref (#192).
@@ -29,12 +30,14 @@ export interface AuthModuleOptions extends SignInRateLimitModuleOptions {
   authService: AuthService;
   passwordResetService: PasswordResetService;
   emailChangeUndoService: EmailChangeUndoService;
+  /** The session cookies of this environment. */
+  sessionCookies: SessionCookies;
 }
 
 export function authModule(fastify: FastifyInstance, opts: AuthModuleOptions): void {
   void fastify.register(schemaComponentsPlugin);
 
-  const handlers = createAuthHandlers(opts.authService, opts.passwordResetService, opts.emailChangeUndoService, opts.signInRateLimit);
+  const handlers = createAuthHandlers(opts.authService, opts.passwordResetService, opts.emailChangeUndoService, opts.signInRateLimit, opts.sessionCookies);
 
   // --- Registration ---
   fastify.post('/register', {

@@ -11,11 +11,14 @@ import { createRegisterAndAcceptOwnerInvitationHandler, createSquadOwnerInvitati
 import type { SquadOwnerInvitationService } from '../squads/owner-invitation-service';
 import type { AuthService } from '../auth/auth-service';
 import type { SignInRateLimitModuleOptions } from '../auth/sign-in-rate-limit';
+import type { SessionCookies } from '../../core/session-cookies';
 import { AccessRole } from '../../plugins/route-access';
 
 export interface TeamInvitationsModuleOptions extends SignInRateLimitModuleOptions {
   squadOwnerInvitationService: SquadOwnerInvitationService;
   authService: AuthService;
+  /** The session cookies of this environment. */
+  sessionCookies: SessionCookies;
 }
 
 export function teamInvitationsModule(fastify: FastifyInstance, opts: TeamInvitationsModuleOptions): void {
@@ -27,7 +30,7 @@ export function teamInvitationsModule(fastify: FastifyInstance, opts: TeamInvita
   // that builds its handler, with the auth service and the process's one sign-up limit.
   const registerAndAcceptInvitation = createRegisterAndAcceptOwnerInvitationHandler(
     service,
-    { authService: opts.authService, signInRateLimit: opts.signInRateLimit },
+    { authService: opts.authService, signInRateLimit: opts.signInRateLimit, sessionCookies: opts.sessionCookies },
   );
 
   fastify.get('/:inviteCode', {
