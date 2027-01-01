@@ -55,7 +55,7 @@ function FoldedCell<TData>({ gridTestId, nameCell }: { gridTestId: string; nameC
   if (folded === undefined) return null;
   const testId = `${gridTestId}-${folded.column.id}-${folded.row.id}-folded`;
   return (
-    <div className="mt-0.5 sm:hidden" data-testid={testId}>
+    <div className="mt-0.5 sm:hidden" data-screen="phone" data-testid={testId}>
       <Text as="div" variant="caption"><CellContent cell={folded} testId={`${testId}-value`} /></Text>
     </div>
   );
