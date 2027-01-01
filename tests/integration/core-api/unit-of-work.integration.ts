@@ -4,11 +4,12 @@
  * the commit.
  */
 import { randomUUID } from 'node:crypto';
+import { keptItemErrorsIn } from '../../support/kept-item-errors';
 import type { AppDatabase } from '../../../packages/core-api/src/core/unit-of-work';
 import type { FastifyInstance } from 'fastify';
 import { buildTestFastify } from '../../support/test-fastify';
 import type { PrismaClient } from '@prisma/client';
-import { BackgroundJobStatus, BackgroundJobType, EmailSuppressionReason } from '@poolmaster/shared/domain';
+import { BackgroundJobStatus, BackgroundJobType, EmailSuppressionReason, JobErrorType, ProviderCode } from '@poolmaster/shared/domain';
 import {
   asWriteRoute,
   getPrisma,
@@ -24,7 +25,9 @@ import { globalErrorHandler, type ErrorLike } from '../../../packages/core-api/s
 import { ReadCache } from '../../../packages/core-api/src/core/read-cache';
 import { memoizedRead, runWithReadMemo } from '../../../packages/core-api/src/core/request-read-memo';
 import { releaseSportEventJob } from '../../../packages/core-api/src/modules/events/release-sport-event-job';
-import { BackgroundJobQueue, BackgroundJobRunner, DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/background-jobs';
+import { BackgroundJobQueue, BackgroundJobRunner, DISCARD_BACKGROUND_JOB, QueuesJobs } from '../../../packages/core-api/src/modules/background-jobs';
+import { checkProviderFindingsJob } from '../../../packages/core-api/src/modules/ingestion/findings/provider-findings-job';
+import { SyncLeagueEventsOf, syncLeagueEventsJob } from '../../../packages/core-api/src/modules/events/league-events-sync-job';
 import { PrismaUnitOfWork } from '../../../packages/core-api/src/adapters/prisma-unit-of-work';
 import { jobHandlers, testCurrentJobStart, testJobStarts, asTestLaidJob } from '../../support/in-memory-background-jobs';
 import { callsLogging, fakeLogger, loggedEntries } from '../../support/fake-logger';
@@ -681,14 +684,22 @@ describe('a job that fetches, then writes (#3005)', () => {
   });
 });
 
+/** The findings check's jobs: the type with no items these tests run in parts. */
+const FINDINGS_CHECK_JOBS = { type: BackgroundJobType.CHECK_PROVIDER_FINDINGS };
+
+/** Queues one findings check, the only one of its type. */
+async function queueFindingsCheck(queue: BackgroundJobQueue): Promise<void> {
+  await getPrisma().backgroundJob.deleteMany({ where: FINDINGS_CHECK_JOBS });
+  await unitOfWork(refusing, () => queue.enqueueAll([asTestLaidJob(() => checkProviderFindingsJob(queue, { providerCode: ProviderCode.TEST_DATA }, {}))]), JOB_UNIT_OF_WORK);
+}
+
 describe('a job in parts (#3005)', () => {
   it('runs each part\'s fetch with no unit of work open and its write in a unit of its own, and commits the closing write with the job\'s outcome', async () => {
     const [first, second, closing] = ['part-one', 'part-two', 'parts-close'].map(addressOf);
-    const sportEventId = randomUUID();
     const seen: string[] = [];
     const { queue, runWith } = integrationBackgroundJobs(refusing);
     const runner = runWith({
-      RELEASE_SPORT_EVENT: {
+      CHECK_PROVIDER_FINDINGS: {
         parts: async () => ({
           parts: [
             {
@@ -720,22 +731,21 @@ describe('a job in parts (#3005)', () => {
       },
     });
 
-    await unitOfWork(refusing, () => queue.enqueueAll([asTestLaidJob(() => releaseSportEventJob(queue, sportEventId))]), JOB_UNIT_OF_WORK);
+    await queueFindingsCheck(queue);
     await runner.drain();
 
     expect(seen).toEqual(['one fetch in unit: false', 'one write in unit: true', 'one committed before two: true', 'close in unit: true, failed: 0']);
     expect([await suppressed(first), await suppressed(second), await suppressed(closing)]).toEqual([true, true, true]);
-    await expect(getPrisma().backgroundJob.findMany({ where: { sportEventId }, select: { status: true, changedCount: true } })).resolves.toEqual([{ status: BackgroundJobStatus.SUCCEEDED, changedCount: 2 }]);
-    await getPrisma().backgroundJob.deleteMany({ where: { sportEventId } });
+    await expect(getPrisma().backgroundJob.findMany({ where: FINDINGS_CHECK_JOBS, select: { status: true, changedCount: true } })).resolves.toEqual([{ status: BackgroundJobStatus.SUCCEEDED, changedCount: 2 }]);
+    await getPrisma().backgroundJob.deleteMany({ where: FINDINGS_CHECK_JOBS });
   });
 
-  it('undoes a failed part alone, still runs the parts after it, keeps the closing write naming it, and fails the job with that part\'s error', async () => {
+  it('undoes a failed part alone, still runs the parts after it, keeps the closing write naming it, and fails a job whose type has no items with that part\'s error', async () => {
     const [before, failing, after, closing] = ['before-failed', 'failed-part', 'after-failed', 'failed-close'].map(addressOf);
-    const sportEventId = randomUUID();
     let told: string[] = [];
     const { queue, runWith } = integrationBackgroundJobs(refusing);
     const runner = runWith({
-      RELEASE_SPORT_EVENT: {
+      CHECK_PROVIDER_FINDINGS: {
         parts: async () => ({
           parts: [
             { name: 'before', write: async () => { await suppress(refusing, before); } },
@@ -752,14 +762,84 @@ describe('a job in parts (#3005)', () => {
       },
     });
 
-    await unitOfWork(refusing, () => queue.enqueueAll([asTestLaidJob(() => releaseSportEventJob(queue, sportEventId))]), JOB_UNIT_OF_WORK);
+    await queueFindingsCheck(queue);
     await runner.drain();
 
     expect(told).toEqual(['failing', 'fetch fails']);
     expect([await suppressed(before), await suppressed(failing), await suppressed(after), await suppressed(closing)]).toEqual([true, false, true, true]);
-    await expect(getPrisma().backgroundJob.findMany({ where: { sportEventId }, select: { status: true, lastError: true } }))
-      .resolves.toEqual([{ status: BackgroundJobStatus.QUEUED, lastError: expect.stringContaining('this part fails after writing') as unknown }]);
-    await getPrisma().backgroundJob.deleteMany({ where: { sportEventId } });
+    await expect(getPrisma().backgroundJob.findMany({ where: FINDINGS_CHECK_JOBS, select: { status: true, lastError: true } }))
+      .resolves.toEqual([{ status: BackgroundJobStatus.FAILED, lastError: expect.stringContaining('this part fails after writing') as unknown }]);
+    await getPrisma().backgroundJob.deleteMany({ where: FINDINGS_CHECK_JOBS });
+  });
+
+  it('ends a job whose type has items completed with item errors when one part failed: the other parts, the closing write, the jobs it queues and the failed item are all saved, and it is not queued again', async () => {
+    const [before, failing, after, closing] = ['items-before', 'items-failed', 'items-after', 'items-close'].map(addressOf);
+    const sportLeagueId = randomUUID();
+    const followUpEventId = randomUUID();
+    const { queue, runWith } = integrationBackgroundJobs(refusing);
+    const runner = runWith({
+      SYNC_LEAGUE_EVENTS: {
+        parts: async () => ({
+          parts: [
+            { name: 'before', write: async () => { await suppress(refusing, before); } },
+            { name: 'failing', write: async () => { await suppress(refusing, failing); throw new Error('this Season cannot be written'); } },
+            { name: 'after', write: async () => { await suppress(refusing, after); } },
+          ],
+          close: async (failed) => {
+            await suppress(refusing, closing);
+            return new QueuesJobs([releaseSportEventJob(queue, followUpEventId)], () => ({
+              changedCount: 2,
+              result: { syncRunId: 'run-1' },
+              itemErrors: { done: 2, failed: failed.map((part) => ({ name: part.name, subjectId: sportLeagueId, errorType: JobErrorType.OTHER, error: String(part.error) })) },
+            }));
+          },
+        }),
+      },
+      RELEASE_SPORT_EVENT: async () => ({ changedCount: 0 }),
+    });
+
+    await unitOfWork(refusing, () => queue.enqueueAll([asTestLaidJob(() => syncLeagueEventsJob(queue, { of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId }, {}))]), JOB_UNIT_OF_WORK);
+    await runner.drain();
+
+    expect([await suppressed(before), await suppressed(failing), await suppressed(after), await suppressed(closing)]).toEqual([true, false, true, true]);
+    const job = await getPrisma().backgroundJob.findFirstOrThrow({ where: { type: BackgroundJobType.SYNC_LEAGUE_EVENTS, sportLeagueId } });
+    expect(job).toMatchObject({ status: BackgroundJobStatus.COMPLETED_WITH_ITEM_ERRORS, attempts: 1, itemErrorCount: 1, changedCount: 2, lastError: null, errorType: null });
+    expect(job.completedAt).not.toBeNull();
+    expect(job.result).toMatchObject({ syncRunId: 'run-1' });
+    expect(keptItemErrorsIn(job.result)).toEqual({ count: 1, items: [{ name: 'failing', subjectId: sportLeagueId, errorType: JobErrorType.OTHER, error: 'Error: this Season cannot be written' }] });
+    // The job it queued ran, and nothing queued the sync again.
+    await expect(getPrisma().backgroundJob.findMany({ where: { sportEventId: followUpEventId }, select: { status: true } })).resolves.toEqual([{ status: BackgroundJobStatus.SUCCEEDED }]);
+    await expect(getPrisma().backgroundJob.count({ where: { type: BackgroundJobType.SYNC_LEAGUE_EVENTS, sportLeagueId } })).resolves.toBe(1);
+    await getPrisma().backgroundJob.deleteMany({ where: { OR: [{ sportLeagueId }, { sportEventId: followUpEventId }] } });
+  });
+
+  it('fails a job whose type has items when not one part could be written, keeping the closing write, the failed items and their count, and queueing none of its jobs', async () => {
+    const closing = addressOf('no-item-close');
+    const sportLeagueId = randomUUID();
+    const { queue, runWith } = integrationBackgroundJobs(refusing);
+    const runner = runWith({
+      SYNC_LEAGUE_EVENTS: {
+        parts: async () => ({
+          parts: [
+            { name: 'one', write: () => Promise.reject(new Error('Season one cannot be written')) },
+            { name: 'two', fetch: () => Promise.reject(new Error('Season two cannot be read')) },
+          ],
+          close: async (failed) => {
+            await suppress(refusing, closing);
+            return { changedCount: 0, itemErrors: { done: 0, failed: failed.map((part) => ({ name: part.name, errorType: JobErrorType.OTHER, error: String(part.error) })) } };
+          },
+        }),
+      },
+    });
+
+    await unitOfWork(refusing, () => queue.enqueueAll([asTestLaidJob(() => syncLeagueEventsJob(queue, { of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId }, {}))]), JOB_UNIT_OF_WORK);
+    await runner.drain();
+
+    expect(await suppressed(closing)).toBe(true);
+    const job = await getPrisma().backgroundJob.findFirstOrThrow({ where: { type: BackgroundJobType.SYNC_LEAGUE_EVENTS, sportLeagueId } });
+    expect(job).toMatchObject({ status: BackgroundJobStatus.FAILED, attempts: 1, itemErrorCount: 2, errorType: JobErrorType.NO_ITEM_DONE, lastError: 'Not one item was done: 2 failed, the first one: Error: Season one cannot be written' });
+    expect(keptItemErrorsIn(job.result)?.items.map((item) => item.name)).toEqual(['one', 'two']);
+    await getPrisma().backgroundJob.deleteMany({ where: { sportLeagueId } });
   });
 });
 

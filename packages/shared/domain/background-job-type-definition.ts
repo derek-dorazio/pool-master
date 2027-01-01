@@ -1,4 +1,4 @@
-import type { BackgroundJobFinalFailure, BackgroundJobKind, BackgroundJobType } from '@poolmaster/contract';
+import type { BackgroundJobFinalFailure, BackgroundJobItemKind, BackgroundJobKind, BackgroundJobRerunBy, BackgroundJobType } from '@poolmaster/contract';
 // Type only: the list's value is the static adapter's to load (`static-data/README.md`).
 import type { BACKGROUND_JOB_TYPE_DEFINITIONS } from './static-data/background-job-type-definition';
 
@@ -41,7 +41,47 @@ export interface BackgroundJobTypeDefinition {
    * here alone.
    */
   readonly finalFailure: BackgroundJobFinalFailure;
+  /**
+   * What the type's items are (#4476): the separate things one job of it does, each done or failed
+   * on its own. NONE for a job that does one thing. A type with items answers the failed ones as
+   * item errors and ends COMPLETED_WITH_ITEM_ERRORS when some were done; a type that says NONE
+   * cannot: its handler's outcome type, taken from here (`BackgroundJobTypeWithItems`), has no
+   * `itemErrors`, so answering them does not compile.
+   */
+  readonly items: BackgroundJobItemKind;
+  /**
+   * Who runs a job of the type again after it FAILED (#4476): the queue, its schedule, or the person
+   * who started it. The job runner reads it (`whoRerunsFailedJob`) and tries a failed job again only
+   * for QUEUE. Not whether a second run is safe, which is `safeToRerun`. A job that ended
+   * COMPLETED_WITH_ITEM_ERRORS is not run again by itself, whatever this says.
+   */
+  readonly rerunBy: BackgroundJobRerunBy;
+  /**
+   * Whether a job of the type can be run again at any time, after a try that stopped halfway too,
+   * and end with the same result without doing finished work twice (#4476; held by its `[run-twice]`
+   * test). Every type is, so the type is the literal `true` and a type that is not safe does not
+   * compile. The first type that is not widens this, builds the runner's path for it (never run
+   * again by the queue, a schedule or a lapsed lease; only by a root admin from a confirm), and
+   * comes to architecture review with its reason.
+   */
+  readonly safeToRerun: true;
+  /**
+   * Whether one try of the type commits more than once (an `InParts` job: each part its own unit of
+   * work), so a try can stop with some of its work saved. Such a type needs a `[stopped-halfway]`
+   * test (`rules/testing-rules.md` §8A), which `rules:check:job-repeat-tests` reads from here.
+   */
+  readonly commitsMoreThanOnce: boolean;
 }
+
+/** The job types whose definition names items, read from the list's type: only these handlers may answer item errors. */
+export type BackgroundJobTypeWithItems = {
+  [Type in BackgroundJobType]: (typeof BACKGROUND_JOB_TYPE_DEFINITIONS)[Type]['items'] extends typeof BackgroundJobItemKind.NONE ? never : Type
+}[BackgroundJobType];
+
+/** The job types whose definition says one try commits more than once, read from the list's type: the types an `InParts` handler may run. */
+export type BackgroundJobTypeCommittingMoreThanOnce = {
+  [Type in BackgroundJobType]: (typeof BACKGROUND_JOB_TYPE_DEFINITIONS)[Type]['commitsMoreThanOnce'] extends true ? Type : never
+}[BackgroundJobType];
 
 /** The job types whose definition says a failure for good needs a root admin, read from the list's type: no second list. */
 export type BackgroundJobTypeNeedingAdmin = {

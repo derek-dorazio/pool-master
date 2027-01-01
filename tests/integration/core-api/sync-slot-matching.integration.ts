@@ -1,4 +1,5 @@
 import { apiErrorDefinitions } from '../../support/api-error-definitions';
+import { keptItemErrorsIn } from '../../support/kept-item-errors';
 import { fetchThenWrite } from '../../support/fetch-then-write';
 import { calledVia } from '../../support/in-memory-background-jobs';
 import { EventWrite } from '../../../packages/core-api/src/modules/events/event-derivations';
@@ -7,17 +8,19 @@ import { randomUUID } from 'node:crypto';
 import { holdContestLocks, waitsBehind } from '../contest-lock';
 import { linkUndatedSyncedSlot, testSlotIdIn, undatedSyncedSlotIdIn } from '../../support/test-slots';
 import { createEventOnSlots } from '../../support/slotted-events';
-import { BackgroundJobType, EventGrouping, ProviderCode, ProviderEventIdKind, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, SeasonCompetitionStatus, SeasonSlotStatus, Sport, SportEventStatus, ProviderSeasonType, samePlace, seasonPlace, SlotProviderMatchType, type ProviderPlace, StartPrecision } from '@poolmaster/shared/domain';
+import { BackgroundJobStatus, BackgroundJobType, EventGrouping, JobErrorType, ProviderCode, ProviderEventIdKind, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, SeasonCompetitionStatus, SeasonSlotStatus, Sport, SportEventStatus, ProviderSeasonType, samePlace, seasonPlace, SlotProviderMatchType, type ProviderPlace, StartPrecision } from '@poolmaster/shared/domain';
 import { LeagueEventsSync } from '../../../packages/core-api/src/modules/events/league-events-sync';
 import { type ProviderSeasonScheduleReader, type ProviderEventDetailSummary } from '../../../packages/core-api/src/modules/events/provider-season-schedule-reader';
 import { BalldontlieAdapter } from '../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-adapter';
 import { ProviderRegistry } from '../../../packages/core-api/src/modules/ingestion/core/provider-registry';
 import { BALLDONTLIE_TEST_PROVIDER_ID, balldontlieLeague } from '../../support/balldontlie-provider-rows';
 import { asJobUnit, asRootAdminRequest, asWriteRoute, cleanupTestData, createTestUser, eachCallAsWriteRoute, endJobAnswer, getApp, getAppPrisma, getPrisma, getProviderRegistry, integrationAdapters, integrationBackgroundJobs, integrationEventDerivations, integrationEventDetailWrite, integrationEventSyncJobs, integrationSportEventServices, integrationSyncFindings, integrationSeasonCompetitionStatuses, integrationSeasonTeams, setupIntegrationTests, teardownIntegrationTests, viaJobUnit, providerRowIdOf, viaFieldSyncUnit, integrationJobUnitOfWork, withoutJsonBodyHeaders, integrationOwners, integrationSeasonSchedule, integrationSeasonSlotDates } from '../helpers';
-import { inParts } from '../../support/fetch-then-write';
+import { inPartsStoppedAfter, inPartsWithItems } from '../../support/fetch-then-write';
 import { whileTableRefuses } from '../refused-writes';
 import { sportLeagueRowDefaults } from '../../support/league-profiles';
 import { syncLeagueTo, syncSeasonsTo } from '../../support/league-sync';
+import { viaSweep } from '../../support/in-memory-background-jobs';
+import { syncLeagueEventsJob } from '../../../packages/core-api/src/modules/events/league-events-sync-job';
 import { sportRowKeys } from '../../support/sport-rows';
 import { sportPlay } from '../../support/sport-play';
 import { calendarWeekSlotFor, nameSlotDefinitionFor, syncSlotsFor, type TestSlotWindow } from '../../support/sync-slots';
@@ -158,7 +161,7 @@ function buildSync(slate: { events: SlateEvent[] } | Pick<ProviderSeasonSchedule
 }
 
 const runSync = (sync: LeagueEventsSync, sportLeagueId: string) =>
-  endJobAnswer(() => inParts(sync.parts({ of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId }, { jobId: randomUUID(), attempt: 1, renewLease: async () => true, trigger: JobTrigger.SCHEDULE }), integrationJobUnitOfWork(getAppPrisma())));
+  endJobAnswer(() => inPartsWithItems(sync.parts({ of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId }, { jobId: randomUUID(), attempt: 1, renewLease: async () => true, trigger: JobTrigger.SCHEDULE }), integrationJobUnitOfWork(getAppPrisma())));
 
 /**
  * A football league whose regular season makes an event per week (#2182), with a WEEK slot for each
@@ -2552,7 +2555,7 @@ describe('the sync jobs run twice over the same feed', () => {
       const { league } = await weekLeague([reg(5), reg(6)]);
       const sync = buildSync({ events: [weekFive(), slateEvent('nfl-2027-week-6', 'NFL Week 6', [play(reg(6), '2027-10-14T00:15:00Z', '2027-10-19T00:15:00Z')])] });
       const jobId = randomUUID();
-      const run = (attempt: number) => endJobAnswer(() => inParts(sync.parts({ of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId: league.id }, { jobId, attempt, renewLease: async () => true, trigger: JobTrigger.SCHEDULE }), integrationJobUnitOfWork(getAppPrisma())));
+      const run = (attempt: number) => endJobAnswer(() => inPartsWithItems(sync.parts({ of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId: league.id }, { jobId, attempt, renewLease: async () => true, trigger: JobTrigger.SCHEDULE }), integrationJobUnitOfWork(getAppPrisma())));
 
       await run(1);
       expect((await eventsWithSlots(league.id)).map((event) => event.startDate)).toEqual([new Date('2027-10-07T00:15:00Z'), new Date('2027-10-14T00:15:00Z')]);
@@ -2560,23 +2563,107 @@ describe('the sync jobs run twice over the same feed', () => {
       await expectSecondRunWritesNothing(() => run(2), { addsOnly: SYNC_RUN_PER_TRY });
     });
 
-    it('undoes all of a Season\'s events unit when its last write fails: no event it imported stays, its run is FAILED naming the part, and the job fails for a retry (#3005)', async () => {
-      const { league } = await weekLeague([reg(5), reg(6)]);
+    it('undoes all of a Season\'s events unit when its last write fails: no event it imported stays, and with not one Season done its run is FAILED naming the Season as its failed item and the job answers the same', async () => {
+      const { league, seasonId } = await weekLeague([reg(5), reg(6)]);
       const weekSix = slateEvent('nfl-2027-week-6', 'NFL Week 6', [play(reg(6), '2027-10-14T00:15:00Z', '2027-10-19T00:15:00Z')]);
-      const run = (sync: LeagueEventsSync) => inParts(sync.parts({ of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId: league.id }, { jobId: randomUUID(), attempt: 1, renewLease: async () => true, trigger: JobTrigger.SCHEDULE }), integrationJobUnitOfWork(getAppPrisma()));
+      const run = (sync: LeagueEventsSync) => inPartsWithItems(sync.parts({ of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId: league.id }, { jobId: randomUUID(), attempt: 1, renewLease: async () => true, trigger: JobTrigger.SCHEDULE }), integrationJobUnitOfWork(getAppPrisma()));
       await endJobAnswer(() => run(buildSync({ events: [weekFive()] })));
       const before = await eventsWithSlots(league.id);
 
       // The Season's progress on its run is the last write of its events unit, after its import.
-      await expect(whileTableRefuses(getPrisma(), 'provider_sync_runs', 'UPDATE', () => run(buildSync({ events: [weekFive(), weekSix] })), "OLD.status = 'IN_PROGRESS' AND NEW.status = 'IN_PROGRESS'"))
-        .rejects.toThrow('test refuses UPDATE on provider_sync_runs');
+      const answer = await whileTableRefuses(getPrisma(), 'provider_sync_runs', 'UPDATE', () => run(buildSync({ events: [weekFive(), weekSix] })), "OLD.status = 'IN_PROGRESS' AND NEW.status = 'IN_PROGRESS'");
 
+      expect(answer).toMatchObject({ itemErrors: { done: 0, failed: [{ name: 'season', subjectId: seasonId, error: expect.stringContaining('test refuses UPDATE on provider_sync_runs') as unknown }] } });
       expect(await eventsWithSlots(league.id)).toEqual(before);
       // Both runs start at the test's one instant: the first COMPLETED, the second FAILED.
-      const runs = await getPrisma().providerSyncRun.findMany({ where: { sportLeagueId: league.id, kind: ProviderSyncKind.EVENTS }, select: { status: true, detailsJson: true } });
+      const runs = await getPrisma().providerSyncRun.findMany({ where: { sportLeagueId: league.id, kind: ProviderSyncKind.EVENTS }, select: { status: true, errorCount: true, detailsJson: true } });
       expect(runs.map((row) => row.status).sort()).toEqual([ProviderSyncRunStatus.COMPLETED, ProviderSyncRunStatus.FAILED]);
       const failed = expectDefined(runs.find((row) => row.status === ProviderSyncRunStatus.FAILED));
-      expect(failed.detailsJson).toMatchObject({ failedParts: [expect.stringMatching(/^season:/)] });
+      expect(failed.errorCount).toBe(1);
+      expect(keptItemErrorsIn(failed.detailsJson)).toMatchObject({ count: 1, items: [{ name: 'season', subjectId: seasonId }] });
+    });
+
+    it('[stopped-halfway] a try stopped after any number of its parts committed leaves nothing a clean run cannot finish: the next run makes each event once, and a run after that writes nothing', async () => {
+      const slate = { events: [weekFive(), slateEvent('nfl-2027-week-6', 'NFL Week 6', [play(reg(6), '2027-10-14T00:15:00Z', '2027-10-19T00:15:00Z')])] };
+      const context = (jobId: string, attempt: number) => ({ jobId, attempt, renewLease: async () => true, trigger: JobTrigger.SCHEDULE });
+      const partsOf = (sportLeagueId: string, jobId: string, attempt: number) => buildSync(slate).parts({ of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId }, context(jobId, attempt));
+      const { partCount } = await inPartsStoppedAfter(partsOf((await weekLeague([reg(5), reg(6)])).league.id, randomUUID(), 1), 0);
+      expect(partCount).toBeGreaterThan(2);
+
+      for (let committed = 1; committed <= partCount; committed += 1) {
+        const { league } = await weekLeague([reg(5), reg(6)]);
+        const jobId = randomUUID();
+        const unit = integrationJobUnitOfWork(getAppPrisma());
+        // The task stops: these parts are saved, and the rest and the closing write never run.
+        await inPartsStoppedAfter(partsOf(league.id, jobId, 1), committed, unit);
+        const clean = (attempt: number) => endJobAnswer(() => inPartsWithItems(partsOf(league.id, jobId, attempt), unit));
+
+        await clean(2);
+
+        expect({ committed, starts: (await eventsWithSlots(league.id)).map((event) => event.startDate) }).toEqual({ committed, starts: [new Date('2027-10-07T00:15:00Z'), new Date('2027-10-14T00:15:00Z')] });
+        // The stopped try's run was left in progress; the next try ends it interrupted and completes its own.
+        const runs = await getPrisma().providerSyncRun.findMany({ where: { sportLeagueId: league.id, kind: ProviderSyncKind.EVENTS }, select: { status: true } });
+        expect(runs.map((row) => row.status).sort()).toEqual([ProviderSyncRunStatus.COMPLETED, ProviderSyncRunStatus.FAILED]);
+        await expectSecondRunWritesNothing(() => clean(3), { addsOnly: SYNC_RUN_PER_TRY });
+      }
+    });
+
+    describe('through the job runner, with one Season the provider cannot read', () => {
+      /** A league with two Seasons to sync, and a sync whose provider fails the reads of the Seasons named. */
+      async function twoSeasonLeague(failingProviderSeasonIds: readonly string[]) {
+        const { league, seasonId, sportLeagueProviderMappingId } = await weekLeague([reg(5)]);
+        const [nextSeasonId] = await syncSeasonsTo(getPrisma(), league.id, sportLeagueProviderMappingId, [2028]);
+        // The first Season stays the current one: the sync reads it and the later one.
+        await getPrisma().sportLeague.update({ where: { id: league.id }, data: { currentSeasonId: seasonId } });
+        const sync = buildSync({
+          listSeasonEvents: async (_sportLeagueId, providerSeasonId) => {
+            if (failingProviderSeasonIds.includes(providerSeasonId)) throw new Error(`The provider did not answer for Season ${providerSeasonId}`);
+            return providerSeasonId === '2027' ? [weekFive()] : [];
+          },
+          listLeagueTeams: async () => [], listRegularSeasonGames: async () => [], listTimedStarts: async () => [], readSeasonScheduleState: async () => null,
+        });
+        const { queue, runWith } = integrationBackgroundJobs(getAppPrisma());
+        const runner = runWith({ SYNC_LEAGUE_EVENTS: { parts: (payload, jobContext) => sync.parts(payload, jobContext) } });
+        const runJob = async () => {
+          await asJobUnit(() => queue.enqueueAll([viaSweep(() => syncLeagueEventsJob(queue, { of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId: league.id }, {}))]));
+          await runner.drain();
+          const jobs = await getPrisma().backgroundJob.findMany({ where: { type: BackgroundJobType.SYNC_LEAGUE_EVENTS, sportLeagueId: league.id } });
+          const runs = await getPrisma().providerSyncRun.findMany({ where: { sportLeagueId: league.id, kind: ProviderSyncKind.EVENTS } });
+          return { job: expectDefined(jobs[0]), jobCount: jobs.length, run: expectDefined(runs[0]), runCount: runs.length };
+        };
+        return { league, seasonId, nextSeasonId: expectDefined(nextSeasonId), runJob };
+      }
+
+      it('ends the job and its run completed with item errors: the other Season\'s events are saved, the failed Season is named once on both, and nothing queues the job again', async () => {
+        const { league, nextSeasonId, runJob } = await twoSeasonLeague(['2028']);
+
+        const { job, jobCount, run, runCount } = await runJob();
+
+        const failedSeason = { name: 'season', subjectId: nextSeasonId, errorType: JobErrorType.OTHER, error: 'The provider did not answer for Season 2028' };
+        expect((await eventsWithSlots(league.id)).map((event) => event.startDate)).toEqual([new Date('2027-10-07T00:15:00Z')]);
+        expect({ jobCount, runCount }).toEqual({ jobCount: 1, runCount: 1 });
+        expect(job).toMatchObject({ status: BackgroundJobStatus.COMPLETED_WITH_ITEM_ERRORS, attempts: 1, itemErrorCount: 1, lastError: null, errorType: null });
+        expect(job.completedAt).not.toBeNull();
+        expect(keptItemErrorsIn(job.result)).toEqual({ count: 1, items: [failedSeason] });
+        expect(run).toMatchObject({ status: ProviderSyncRunStatus.COMPLETED_WITH_ITEM_ERRORS, errorCount: 1, errorMessage: null, backgroundJobId: job.id });
+        expect(run.completedAt).not.toBeNull();
+        expect(keptItemErrorsIn(run.detailsJson)).toEqual({ count: 1, items: [failedSeason] });
+        await getPrisma().backgroundJob.deleteMany({ where: { sportLeagueId: league.id } });
+      });
+
+      it('fails the job and its run when the provider answers for not one Season, keeping each failed Season and their count, and leaves it to the schedule to run again', async () => {
+        const { league, seasonId, nextSeasonId, runJob } = await twoSeasonLeague(['2027', '2028']);
+
+        const { job, jobCount, run } = await runJob();
+
+        expect(await eventsWithSlots(league.id)).toEqual([]);
+        expect(jobCount).toBe(1);
+        expect(job).toMatchObject({ status: BackgroundJobStatus.FAILED, attempts: 1, itemErrorCount: 2, errorType: JobErrorType.NO_ITEM_DONE });
+        expect(keptItemErrorsIn(job.result)?.items.map((item) => item.subjectId)).toEqual([seasonId, nextSeasonId]);
+        expect(run).toMatchObject({ status: ProviderSyncRunStatus.FAILED, errorCount: 2, errorMessage: 'The provider did not answer for Season 2027' });
+        expect(keptItemErrorsIn(run.detailsJson)?.count).toBe(2);
+        await getPrisma().backgroundJob.deleteMany({ where: { sportLeagueId: league.id } });
+      });
     });
   });
 

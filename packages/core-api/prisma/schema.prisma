@@ -305,6 +305,7 @@ enum PrismaBackgroundJobStatus {
   QUEUED
   RUNNING
   SUCCEEDED
+  COMPLETED_WITH_ITEM_ERRORS
   FAILED
   CLOSED
 }
@@ -775,6 +776,7 @@ enum PrismaProviderSyncRunStatus {
   SUBMITTED
   IN_PROGRESS
   COMPLETED
+  COMPLETED_WITH_ITEM_ERRORS
   FAILED
   CANCELLED
 }
@@ -1033,6 +1035,7 @@ enum PrismaJobErrorType {
   PROVIDER_ERROR
   BAD_DATA
   CHECK_FAILED
+  NO_ITEM_DONE
   OTHER
 }
 
@@ -8268,7 +8271,9 @@ model ProviderSyncRun {
   /// The rows it created or updated; null until it completes, or when it counted none.
   /// Source: SYSTEM (the sync run). Write: UPDATED.
   changedCount    Int?                              @map("changed_count")
-  /// The errors it hit; a FAILED run has at least one.
+  /// The errors it hit (#4476): on a COMPLETED_WITH_ITEM_ERRORS run, how many of its items were not
+  /// done; on a FAILED run at least one (the run's own error, or every item it took). 0 on a
+  /// COMPLETED run. A figure beside the status, never the deciding fact.
   /// Source: SYSTEM (the sync run). Write: UPDATED.
   errorCount      Int                               @default(0) @map("error_count")
   /// The run's detailed diagnostics: the changed rows, the job record and the raw provider
@@ -8685,7 +8690,10 @@ model BackgroundJob {
   /// A sport event id with no foreign key, so a job outlives its event.
   /// Source: COMPUTED (`BACKGROUND_JOB_SCOPES`, from the payload). Write: ONCE.
   sportEventId    String?                         @map("sport_event_id") @db.Uuid
-  /// What a SUCCEEDED job's handler reported it did (#1819), shown on Activity; null when it reported nothing.
+  /// What a finished job's handler reported it did (#1819), shown on Activity; null when it reported
+  /// nothing. On a job with item errors it holds them under `itemErrors` (#4476), written and read
+  /// through one typed codec (`backgroundJobItemErrorsOf`): audit data read one job at a time, which
+  /// nothing filters or counts inside.
   /// Source: SYSTEM (the job's handler). Write: ONCE.
   result          Json?
   /// What started it (#1861); jobs from before #1861 read SYSTEM.
@@ -8697,9 +8705,15 @@ model BackgroundJob {
   /// When its latest try started (#1861); null until first claimed.
   /// Source: SYSTEM (the job runner). Write: UPDATED.
   startedAt       DateTime?                       @map("started_at") @db.Timestamptz
-  /// How many rows a SUCCEEDED job created or changed (#1861); null until it succeeds.
+  /// How many rows a finished job created or changed (#1861); null until it finishes.
   /// Source: SYSTEM (the job's handler). Write: ONCE.
   changedCount    Int?                            @map("changed_count")
+  /// How many of the job's items were not done on its latest try (#4476): 0 unless it ended
+  /// COMPLETED_WITH_ITEM_ERRORS, or FAILED because not one item was done. A figure beside the
+  /// status, never the deciding fact: nothing reads it to work out how the job ended. The items
+  /// themselves, each with why, are on `result` (`itemErrors`, capped; this count carries the rest).
+  /// Source: SYSTEM (the job runner, from the handler's answer). Write: UPDATED.
+  itemErrorCount  Int                             @default(0) @map("item_error_count")
   /// Why it did not do its work (#1861): with a failed try's error, or a hold on a finished job.
   /// Source: SYSTEM (the job runner). Write: UPDATED.
   errorType       PrismaJobErrorType?             @map("error_type")

@@ -388,6 +388,7 @@ export const enUS = {
       SUBMITTED: 'waiting',
       IN_PROGRESS: 'running',
       COMPLETED: 'done',
+      COMPLETED_WITH_ITEM_ERRORS: 'done with item errors',
       FAILED: 'failed',
       CANCELLED: 'cancelled',
     },
@@ -785,6 +786,7 @@ export const enUS = {
       PROVIDER_ERROR: 'Provider error',
       BAD_DATA: 'Bad data',
       CHECK_FAILED: 'Check failed',
+      NO_ITEM_DONE: 'No item done',
       OTHER: 'Other',
     },
     IngestionJobStatus: {
@@ -1291,12 +1293,22 @@ export const enUS = {
       QUEUED: 'Queued',
       RUNNING: 'Running',
       SUCCEEDED: 'Done',
+      COMPLETED_WITH_ITEM_ERRORS: 'Done with item errors',
       FAILED: 'Failed',
       CLOSED: 'Closed',
     },
     BackgroundJobFinalFailure: {
       NEEDS_ADMIN: 'Needs a root admin',
       NEXT_RUN_REPLACES: 'The next run replaces it',
+    },
+    BackgroundJobItemKind: {
+      NONE: 'No items',
+      PART: 'Parts',
+    },
+    BackgroundJobRerunBy: {
+      QUEUE: 'The queue',
+      SCHEDULE: 'Its schedule',
+      STARTER: 'The person who started it',
     },
     BackgroundJobSubjectKind: {
       CONTEST: 'Contest',

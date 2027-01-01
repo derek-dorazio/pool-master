@@ -20,12 +20,12 @@ function repository(): { [Method in keyof Retained]: jest.Mock<Retained[Method]>
 }
 
 describe('background job retention (#1440, #3309)', () => {
-  it('deletes succeeded and closed jobs 30 days after they finished, failed jobs whose next run replaces them by age, and a failure that needs a root admin only once it is past the window and since done', async () => {
+  it('deletes succeeded, completed with item errors and closed jobs 30 days after they finished, failed jobs whose next run replaces them by age, and a failure that needs a root admin only once it is past the window and since done', async () => {
     const jobs = repository();
 
-    await expect(new BackgroundJobRetention(jobs, backgroundJobTypeDefinitions, TEST_TUNING.kept.operatorRowsDays).purge(NOW)).resolves.toBe(3 + 1 + 2 + 4);
+    await expect(new BackgroundJobRetention(jobs, backgroundJobTypeDefinitions, TEST_TUNING.kept.operatorRowsDays).purge(NOW)).resolves.toBe(3 + 1 + 1 + 2 + 4);
 
-    expect(jobs.deleteBatchCompletedBefore.mock.calls.map(([status, cutoff]) => [status, cutoff])).toEqual([[BackgroundJobStatus.SUCCEEDED, CUTOFF], [BackgroundJobStatus.CLOSED, CUTOFF]]);
+    expect(jobs.deleteBatchCompletedBefore.mock.calls.map(([status, cutoff]) => [status, cutoff])).toEqual([[BackgroundJobStatus.SUCCEEDED, CUTOFF], [BackgroundJobStatus.COMPLETED_WITH_ITEM_ERRORS, CUTOFF], [BackgroundJobStatus.CLOSED, CUTOFF]]);
     const definitions = backgroundJobTypeDefinitions.allDefinitions();
     expect(jobs.deleteBatchFailedOfTypesBefore.mock.calls.map(([types, cutoff]) => [types, cutoff])).toEqual([[backgroundJobTypesReplacedByNextRun(definitions), CUTOFF]]);
     expect(jobs.deletePageDoneFailedBefore.mock.calls.map(([types, cutoff, , after]) => [types, cutoff, after])).toEqual([[backgroundJobTypesNeedingAdmin(definitions), CUTOFF, null]]);

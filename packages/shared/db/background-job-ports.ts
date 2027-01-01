@@ -7,6 +7,7 @@ import type {
   BackgroundJobActivityFilter,
   BackgroundJobAttention,
   BackgroundJobOutcome,
+  BackgroundJobResult,
   BackgroundJobRequest,
   BackgroundJobStatus,
   BackgroundJobSubjectKind,
@@ -100,6 +101,12 @@ export interface BackgroundJobRepository {
    */
   markSucceeded(claim: BackgroundJobClaim, completedAt: Date, outcome: BackgroundJobOutcome): Promise<boolean>;
   /**
+   * COMPLETED_WITH_ITEM_ERRORS at `completedAt` (#4476): the handler finished, some of its items
+   * were done and `itemErrorCount` were not, each kept on its result. Called only by the job runner,
+   * when `endOfItems` says so: nothing else decides this end. Otherwise as `markSucceeded`.
+   */
+  markCompletedWithItemErrors(claim: BackgroundJobClaim, completedAt: Date, outcome: BackgroundJobOutcome & { result: BackgroundJobResult; itemErrorCount: number }): Promise<boolean>;
+  /**
    * Holds a long try's claim until `leaseUntil` (#1819), so no other task claims the job while
    * it is still working; false when the claim is no longer this try's.
    */
@@ -122,8 +129,11 @@ export interface BackgroundJobRepository {
    * in Activity, such as a release check that held an event for the same reason as before.
    */
   deleteClaimed(claim: BackgroundJobClaim): Promise<boolean>;
-  /** FAILED for good at `completedAt`, with its error and its type (#1861). */
-  markFailed(claim: BackgroundJobClaim, failed: { error: string; errorType: JobErrorType; completedAt: Date }): Promise<boolean>;
+  /**
+   * FAILED at `completedAt`, with its error and its type (#1861). A job that failed because not one
+   * of its items was done (#4476) keeps them on its result, with how many.
+   */
+  markFailed(claim: BackgroundJobClaim, failed: { error: string; errorType: JobErrorType; completedAt: Date; result?: BackgroundJobResult; itemErrorCount?: number }): Promise<boolean>;
   /**
    * A root admin's retry of a FAILED job (#2432): back to QUEUED, due at `now`, with its attempts
    * reset and its lease and finish time cleared. Its payload, trigger and starter are untouched,
@@ -176,12 +186,12 @@ export interface BackgroundJobRepository {
    */
   countOpenFailedOfTypesByScope(types: readonly BackgroundJobType[]): Promise<BackgroundJobScopeCount[]>;
   /**
-   * Deletes up to `limit` jobs in `status` (SUCCEEDED or CLOSED) completed before `cutoff`;
+   * Deletes up to `limit` jobs in `status` (SUCCEEDED, COMPLETED_WITH_ITEM_ERRORS or CLOSED) completed before `cutoff`;
    * returns how many. One batch per call.
    * Due: retention: a finished job completed before the kept window is deleted.
    */
   deleteBatchCompletedBefore(
-    status: typeof BackgroundJobStatus.SUCCEEDED | typeof BackgroundJobStatus.CLOSED,
+    status: typeof BackgroundJobStatus.SUCCEEDED | typeof BackgroundJobStatus.COMPLETED_WITH_ITEM_ERRORS | typeof BackgroundJobStatus.CLOSED,
     cutoff: Date,
     limit: number,
   ): Promise<number>;

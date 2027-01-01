@@ -145,7 +145,7 @@ function buildScheduler(feed: { shiftDays: number; name?: string; venue?: string
     // The tick also syncs the field of the events it created; that sync is not this test's.
     SYNC_EVENT_FIELD: () => Promise.resolve({ changedCount: 0 }),
     // And it checks the provider's findings, which are not this test's either (#2921).
-    CHECK_PROVIDER_FINDINGS: () => Promise.resolve(DISCARD_BACKGROUND_JOB),
+    CHECK_PROVIDER_FINDINGS: { parts: () => Promise.resolve({ parts: [], close: () => Promise.resolve(DISCARD_BACKGROUND_JOB) }) },
     // A change an event page shows clears the pages, as the app's handler runs it (#3884).
     CLEAR_EVENT_PAGES: clearEventPagesJobHandler(cdn, backgroundJobs.queue, clock),
   });

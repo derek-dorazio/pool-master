@@ -20,7 +20,7 @@
  * (`packages/core-api/src/composition/definitions.ts`); everything else asks the reader, and may
  * `import type` this file to derive a compile-time type from the list with `typeof`.
  */
-import { BackgroundJobFinalFailure, BackgroundJobKind, BackgroundJobType } from '@poolmaster/contract';
+import { BackgroundJobFinalFailure, BackgroundJobItemKind, BackgroundJobKind, BackgroundJobRerunBy, BackgroundJobType } from '@poolmaster/contract';
 import type { BackgroundJobTypeDefinition } from '../background-job-type-definition';
 
 export const BACKGROUND_JOB_TYPE_DEFINITIONS = {
@@ -31,6 +31,10 @@ export const BACKGROUND_JOB_TYPE_DEFINITIONS = {
     recordsSyncRuns: true,
     // The sync tick queues the sync again, and a failed sync is its own SYNC_FAILED finding.
     finalFailure: BackgroundJobFinalFailure.NEXT_RUN_REPLACES,
+    items: BackgroundJobItemKind.NONE,
+    rerunBy: BackgroundJobRerunBy.SCHEDULE,
+    safeToRerun: true,
+    commitsMoreThanOnce: false,
   },
   [BackgroundJobType.SYNC_EVENT_SCORES]: {
     code: BackgroundJobType.SYNC_EVENT_SCORES,
@@ -39,6 +43,10 @@ export const BACKGROUND_JOB_TYPE_DEFINITIONS = {
     recordsSyncRuns: true,
     // The sync tick queues the sync again, and a failed sync is its own SYNC_FAILED finding.
     finalFailure: BackgroundJobFinalFailure.NEXT_RUN_REPLACES,
+    items: BackgroundJobItemKind.NONE,
+    rerunBy: BackgroundJobRerunBy.SCHEDULE,
+    safeToRerun: true,
+    commitsMoreThanOnce: false,
   },
   [BackgroundJobType.SYNC_LEAGUE_EVENTS]: {
     code: BackgroundJobType.SYNC_LEAGUE_EVENTS,
@@ -47,6 +55,10 @@ export const BACKGROUND_JOB_TYPE_DEFINITIONS = {
     recordsSyncRuns: true,
     // The sync tick queues the sync again, and a failed sync is its own SYNC_FAILED finding.
     finalFailure: BackgroundJobFinalFailure.NEXT_RUN_REPLACES,
+    items: BackgroundJobItemKind.PART,
+    rerunBy: BackgroundJobRerunBy.SCHEDULE,
+    safeToRerun: true,
+    commitsMoreThanOnce: true,
   },
   [BackgroundJobType.SYNC_LEAGUE_ROSTER]: {
     code: BackgroundJobType.SYNC_LEAGUE_ROSTER,
@@ -55,6 +67,10 @@ export const BACKGROUND_JOB_TYPE_DEFINITIONS = {
     recordsSyncRuns: true,
     // The sync tick queues the sync again, and a failed sync is its own SYNC_FAILED finding.
     finalFailure: BackgroundJobFinalFailure.NEXT_RUN_REPLACES,
+    items: BackgroundJobItemKind.NONE,
+    rerunBy: BackgroundJobRerunBy.SCHEDULE,
+    safeToRerun: true,
+    commitsMoreThanOnce: false,
   },
   [BackgroundJobType.SYNC_EVENT_BOX_SCORES]: {
     code: BackgroundJobType.SYNC_EVENT_BOX_SCORES,
@@ -63,6 +79,10 @@ export const BACKGROUND_JOB_TYPE_DEFINITIONS = {
     recordsSyncRuns: true,
     // The sync tick queues the sync again, and a failed sync is its own SYNC_FAILED finding.
     finalFailure: BackgroundJobFinalFailure.NEXT_RUN_REPLACES,
+    items: BackgroundJobItemKind.NONE,
+    rerunBy: BackgroundJobRerunBy.SCHEDULE,
+    safeToRerun: true,
+    commitsMoreThanOnce: false,
   },
   [BackgroundJobType.CONTEST_STARTED_EMAILS]: {
     code: BackgroundJobType.CONTEST_STARTED_EMAILS,
@@ -71,6 +91,10 @@ export const BACKGROUND_JOB_TYPE_DEFINITIONS = {
     recordsSyncRuns: false,
     // Queued once, by the change it tells of.
     finalFailure: BackgroundJobFinalFailure.NEEDS_ADMIN,
+    items: BackgroundJobItemKind.NONE,
+    rerunBy: BackgroundJobRerunBy.QUEUE,
+    safeToRerun: true,
+    commitsMoreThanOnce: false,
   },
   [BackgroundJobType.CONTEST_SETTLED_EMAILS]: {
     code: BackgroundJobType.CONTEST_SETTLED_EMAILS,
@@ -79,6 +103,10 @@ export const BACKGROUND_JOB_TYPE_DEFINITIONS = {
     recordsSyncRuns: false,
     // Queued once, by the change it tells of.
     finalFailure: BackgroundJobFinalFailure.NEEDS_ADMIN,
+    items: BackgroundJobItemKind.NONE,
+    rerunBy: BackgroundJobRerunBy.QUEUE,
+    safeToRerun: true,
+    commitsMoreThanOnce: false,
   },
   [BackgroundJobType.CONTEST_EVENT_CHANGED_EMAILS]: {
     code: BackgroundJobType.CONTEST_EVENT_CHANGED_EMAILS,
@@ -87,6 +115,10 @@ export const BACKGROUND_JOB_TYPE_DEFINITIONS = {
     recordsSyncRuns: false,
     // Queued once, by the change it tells of.
     finalFailure: BackgroundJobFinalFailure.NEEDS_ADMIN,
+    items: BackgroundJobItemKind.NONE,
+    rerunBy: BackgroundJobRerunBy.QUEUE,
+    safeToRerun: true,
+    commitsMoreThanOnce: false,
   },
   [BackgroundJobType.SETTLE_SLOT_CONTESTS]: {
     code: BackgroundJobType.SETTLE_SLOT_CONTESTS,
@@ -95,6 +127,10 @@ export const BACKGROUND_JOB_TYPE_DEFINITIONS = {
     recordsSyncRuns: false,
     // A settle is queued once, by the slot or game it settles.
     finalFailure: BackgroundJobFinalFailure.NEEDS_ADMIN,
+    items: BackgroundJobItemKind.NONE,
+    rerunBy: BackgroundJobRerunBy.QUEUE,
+    safeToRerun: true,
+    commitsMoreThanOnce: false,
   },
   [BackgroundJobType.SETTLE_CONTEST]: {
     code: BackgroundJobType.SETTLE_CONTEST,
@@ -103,6 +139,10 @@ export const BACKGROUND_JOB_TYPE_DEFINITIONS = {
     recordsSyncRuns: false,
     // A settle is queued once, by the slot or game it settles.
     finalFailure: BackgroundJobFinalFailure.NEEDS_ADMIN,
+    items: BackgroundJobItemKind.NONE,
+    rerunBy: BackgroundJobRerunBy.QUEUE,
+    safeToRerun: true,
+    commitsMoreThanOnce: false,
   },
   [BackgroundJobType.RESETTLE_SLOT_CONTESTS]: {
     code: BackgroundJobType.RESETTLE_SLOT_CONTESTS,
@@ -111,6 +151,10 @@ export const BACKGROUND_JOB_TYPE_DEFINITIONS = {
     recordsSyncRuns: false,
     // Queued once, by the Re-settle it belongs to.
     finalFailure: BackgroundJobFinalFailure.NEEDS_ADMIN,
+    items: BackgroundJobItemKind.NONE,
+    rerunBy: BackgroundJobRerunBy.QUEUE,
+    safeToRerun: true,
+    commitsMoreThanOnce: false,
   },
   [BackgroundJobType.RESETTLE_CONTEST]: {
     code: BackgroundJobType.RESETTLE_CONTEST,
@@ -119,6 +163,10 @@ export const BACKGROUND_JOB_TYPE_DEFINITIONS = {
     recordsSyncRuns: false,
     // Queued once, by the Re-settle it belongs to.
     finalFailure: BackgroundJobFinalFailure.NEEDS_ADMIN,
+    items: BackgroundJobItemKind.NONE,
+    rerunBy: BackgroundJobRerunBy.QUEUE,
+    safeToRerun: true,
+    commitsMoreThanOnce: false,
   },
   [BackgroundJobType.CLOSE_RESETTLED_SLOT_FINDINGS]: {
     code: BackgroundJobType.CLOSE_RESETTLED_SLOT_FINDINGS,
@@ -127,6 +175,10 @@ export const BACKGROUND_JOB_TYPE_DEFINITIONS = {
     recordsSyncRuns: false,
     // Queued once, by the Re-settle it belongs to.
     finalFailure: BackgroundJobFinalFailure.NEEDS_ADMIN,
+    items: BackgroundJobItemKind.NONE,
+    rerunBy: BackgroundJobRerunBy.QUEUE,
+    safeToRerun: true,
+    commitsMoreThanOnce: false,
   },
   [BackgroundJobType.CONTEST_RESULTS_CORRECTED_EMAILS]: {
     code: BackgroundJobType.CONTEST_RESULTS_CORRECTED_EMAILS,
@@ -135,6 +187,10 @@ export const BACKGROUND_JOB_TYPE_DEFINITIONS = {
     recordsSyncRuns: false,
     // Queued once, by the Re-settle it tells of.
     finalFailure: BackgroundJobFinalFailure.NEEDS_ADMIN,
+    items: BackgroundJobItemKind.NONE,
+    rerunBy: BackgroundJobRerunBy.QUEUE,
+    safeToRerun: true,
+    commitsMoreThanOnce: false,
   },
   [BackgroundJobType.SETTLE_GAME_CONTESTS]: {
     code: BackgroundJobType.SETTLE_GAME_CONTESTS,
@@ -143,6 +199,10 @@ export const BACKGROUND_JOB_TYPE_DEFINITIONS = {
     recordsSyncRuns: false,
     // A settle is queued once, by the slot or game it settles.
     finalFailure: BackgroundJobFinalFailure.NEEDS_ADMIN,
+    items: BackgroundJobItemKind.NONE,
+    rerunBy: BackgroundJobRerunBy.QUEUE,
+    safeToRerun: true,
+    commitsMoreThanOnce: false,
   },
   [BackgroundJobType.SETTLE_GAME_CONTEST]: {
     code: BackgroundJobType.SETTLE_GAME_CONTEST,
@@ -151,6 +211,10 @@ export const BACKGROUND_JOB_TYPE_DEFINITIONS = {
     recordsSyncRuns: false,
     // A settle is queued once, by the slot or game it settles.
     finalFailure: BackgroundJobFinalFailure.NEEDS_ADMIN,
+    items: BackgroundJobItemKind.NONE,
+    rerunBy: BackgroundJobRerunBy.QUEUE,
+    safeToRerun: true,
+    commitsMoreThanOnce: false,
   },
   [BackgroundJobType.RELEASE_SPORT_EVENT]: {
     code: BackgroundJobType.RELEASE_SPORT_EVENT,
@@ -159,6 +223,10 @@ export const BACKGROUND_JOB_TYPE_DEFINITIONS = {
     recordsSyncRuns: false,
     // Follow-up work queued once by the write that needs it.
     finalFailure: BackgroundJobFinalFailure.NEEDS_ADMIN,
+    items: BackgroundJobItemKind.NONE,
+    rerunBy: BackgroundJobRerunBy.QUEUE,
+    safeToRerun: true,
+    commitsMoreThanOnce: false,
   },
   [BackgroundJobType.VALUE_SYNCED_FIELD]: {
     code: BackgroundJobType.VALUE_SYNCED_FIELD,
@@ -167,6 +235,10 @@ export const BACKGROUND_JOB_TYPE_DEFINITIONS = {
     recordsSyncRuns: false,
     // Follow-up work queued once by the write that needs it.
     finalFailure: BackgroundJobFinalFailure.NEEDS_ADMIN,
+    items: BackgroundJobItemKind.NONE,
+    rerunBy: BackgroundJobRerunBy.QUEUE,
+    safeToRerun: true,
+    commitsMoreThanOnce: false,
   },
   [BackgroundJobType.ACTIVATE_EVENT_CONTESTS]: {
     code: BackgroundJobType.ACTIVATE_EVENT_CONTESTS,
@@ -175,6 +247,10 @@ export const BACKGROUND_JOB_TYPE_DEFINITIONS = {
     recordsSyncRuns: false,
     // Follow-up work queued once by the write that needs it.
     finalFailure: BackgroundJobFinalFailure.NEEDS_ADMIN,
+    items: BackgroundJobItemKind.NONE,
+    rerunBy: BackgroundJobRerunBy.QUEUE,
+    safeToRerun: true,
+    commitsMoreThanOnce: false,
   },
   [BackgroundJobType.RESOLVE_MAPPED_PARTICIPANT_FINDINGS]: {
     code: BackgroundJobType.RESOLVE_MAPPED_PARTICIPANT_FINDINGS,
@@ -184,6 +260,10 @@ export const BACKGROUND_JOB_TYPE_DEFINITIONS = {
     // No other run resolves an unmapped-participant finding once its participant is mapped: only this
     // job does.
     finalFailure: BackgroundJobFinalFailure.NEEDS_ADMIN,
+    items: BackgroundJobItemKind.NONE,
+    rerunBy: BackgroundJobRerunBy.QUEUE,
+    safeToRerun: true,
+    commitsMoreThanOnce: false,
   },
   [BackgroundJobType.REFRESH_SLOT_TIEBREAKERS]: {
     code: BackgroundJobType.REFRESH_SLOT_TIEBREAKERS,
@@ -192,6 +272,10 @@ export const BACKGROUND_JOB_TYPE_DEFINITIONS = {
     recordsSyncRuns: false,
     // Follow-up work queued once by the write that needs it.
     finalFailure: BackgroundJobFinalFailure.NEEDS_ADMIN,
+    items: BackgroundJobItemKind.NONE,
+    rerunBy: BackgroundJobRerunBy.QUEUE,
+    safeToRerun: true,
+    commitsMoreThanOnce: false,
   },
   [BackgroundJobType.REFRESH_SEASON_SLOT_DATES]: {
     code: BackgroundJobType.REFRESH_SEASON_SLOT_DATES,
@@ -200,6 +284,10 @@ export const BACKGROUND_JOB_TYPE_DEFINITIONS = {
     recordsSyncRuns: false,
     // Follow-up work queued once by the write that needs it.
     finalFailure: BackgroundJobFinalFailure.NEEDS_ADMIN,
+    items: BackgroundJobItemKind.NONE,
+    rerunBy: BackgroundJobRerunBy.QUEUE,
+    safeToRerun: true,
+    commitsMoreThanOnce: false,
   },
   [BackgroundJobType.REFRESH_EVENT_LOCKS]: {
     code: BackgroundJobType.REFRESH_EVENT_LOCKS,
@@ -208,6 +296,10 @@ export const BACKGROUND_JOB_TYPE_DEFINITIONS = {
     recordsSyncRuns: false,
     // Follow-up work queued once by the write that needs it.
     finalFailure: BackgroundJobFinalFailure.NEEDS_ADMIN,
+    items: BackgroundJobItemKind.NONE,
+    rerunBy: BackgroundJobRerunBy.QUEUE,
+    safeToRerun: true,
+    commitsMoreThanOnce: false,
   },
   [BackgroundJobType.RECHECK_EVENT_REMINDERS]: {
     code: BackgroundJobType.RECHECK_EVENT_REMINDERS,
@@ -216,6 +308,10 @@ export const BACKGROUND_JOB_TYPE_DEFINITIONS = {
     recordsSyncRuns: false,
     // Follow-up work queued once by the write that needs it.
     finalFailure: BackgroundJobFinalFailure.NEEDS_ADMIN,
+    items: BackgroundJobItemKind.NONE,
+    rerunBy: BackgroundJobRerunBy.QUEUE,
+    safeToRerun: true,
+    commitsMoreThanOnce: false,
   },
   [BackgroundJobType.RECHECK_ALL_REMINDERS]: {
     code: BackgroundJobType.RECHECK_ALL_REMINDERS,
@@ -224,6 +320,10 @@ export const BACKGROUND_JOB_TYPE_DEFINITIONS = {
     recordsSyncRuns: false,
     // Queued once, by the change to the reminder hours.
     finalFailure: BackgroundJobFinalFailure.NEEDS_ADMIN,
+    items: BackgroundJobItemKind.NONE,
+    rerunBy: BackgroundJobRerunBy.QUEUE,
+    safeToRerun: true,
+    commitsMoreThanOnce: false,
   },
   [BackgroundJobType.CLOSE_LEAGUE_CHAMPIONSHIP_YEAR]: {
     code: BackgroundJobType.CLOSE_LEAGUE_CHAMPIONSHIP_YEAR,
@@ -232,6 +332,10 @@ export const BACKGROUND_JOB_TYPE_DEFINITIONS = {
     recordsSyncRuns: false,
     // Queued once, by the year's check.
     finalFailure: BackgroundJobFinalFailure.NEEDS_ADMIN,
+    items: BackgroundJobItemKind.NONE,
+    rerunBy: BackgroundJobRerunBy.QUEUE,
+    safeToRerun: true,
+    commitsMoreThanOnce: false,
   },
   [BackgroundJobType.YEAR_IN_REVIEW_EMAILS]: {
     code: BackgroundJobType.YEAR_IN_REVIEW_EMAILS,
@@ -240,6 +344,10 @@ export const BACKGROUND_JOB_TYPE_DEFINITIONS = {
     recordsSyncRuns: false,
     // Queued once, by the change it tells of.
     finalFailure: BackgroundJobFinalFailure.NEEDS_ADMIN,
+    items: BackgroundJobItemKind.NONE,
+    rerunBy: BackgroundJobRerunBy.QUEUE,
+    safeToRerun: true,
+    commitsMoreThanOnce: false,
   },
   [BackgroundJobType.VOID_UNPLAYED_GAME_PICKS]: {
     code: BackgroundJobType.VOID_UNPLAYED_GAME_PICKS,
@@ -248,6 +356,10 @@ export const BACKGROUND_JOB_TYPE_DEFINITIONS = {
     recordsSyncRuns: false,
     // Follow-up work queued once by the write that needs it.
     finalFailure: BackgroundJobFinalFailure.NEEDS_ADMIN,
+    items: BackgroundJobItemKind.NONE,
+    rerunBy: BackgroundJobRerunBy.QUEUE,
+    safeToRerun: true,
+    commitsMoreThanOnce: false,
   },
   [BackgroundJobType.SCORE_GAME_PLAYERS]: {
     code: BackgroundJobType.SCORE_GAME_PLAYERS,
@@ -256,6 +368,10 @@ export const BACKGROUND_JOB_TYPE_DEFINITIONS = {
     recordsSyncRuns: false,
     // Follow-up work queued once by the write that needs it.
     finalFailure: BackgroundJobFinalFailure.NEEDS_ADMIN,
+    items: BackgroundJobItemKind.NONE,
+    rerunBy: BackgroundJobRerunBy.QUEUE,
+    safeToRerun: true,
+    commitsMoreThanOnce: false,
   },
   [BackgroundJobType.RATE_LEAGUE_PLAYERS]: {
     code: BackgroundJobType.RATE_LEAGUE_PLAYERS,
@@ -264,6 +380,10 @@ export const BACKGROUND_JOB_TYPE_DEFINITIONS = {
     recordsSyncRuns: false,
     // Follow-up work queued once by the write that needs it.
     finalFailure: BackgroundJobFinalFailure.NEEDS_ADMIN,
+    items: BackgroundJobItemKind.NONE,
+    rerunBy: BackgroundJobRerunBy.QUEUE,
+    safeToRerun: true,
+    commitsMoreThanOnce: false,
   },
   [BackgroundJobType.BACKFILL_RATING_BOX_SCORES]: {
     code: BackgroundJobType.BACKFILL_RATING_BOX_SCORES,
@@ -272,6 +392,10 @@ export const BACKGROUND_JOB_TYPE_DEFINITIONS = {
     recordsSyncRuns: false,
     // Follow-up work queued once by the write that needs it.
     finalFailure: BackgroundJobFinalFailure.NEEDS_ADMIN,
+    items: BackgroundJobItemKind.NONE,
+    rerunBy: BackgroundJobRerunBy.QUEUE,
+    safeToRerun: true,
+    commitsMoreThanOnce: false,
   },
   [BackgroundJobType.BUILD_PLAYER_TIER_SETS]: {
     code: BackgroundJobType.BUILD_PLAYER_TIER_SETS,
@@ -280,6 +404,10 @@ export const BACKGROUND_JOB_TYPE_DEFINITIONS = {
     recordsSyncRuns: false,
     // Follow-up work queued once by the write that needs it.
     finalFailure: BackgroundJobFinalFailure.NEEDS_ADMIN,
+    items: BackgroundJobItemKind.NONE,
+    rerunBy: BackgroundJobRerunBy.QUEUE,
+    safeToRerun: true,
+    commitsMoreThanOnce: false,
   },
   [BackgroundJobType.CROWN_DUE_CUPS]: {
     code: BackgroundJobType.CROWN_DUE_CUPS,
@@ -288,6 +416,10 @@ export const BACKGROUND_JOB_TYPE_DEFINITIONS = {
     recordsSyncRuns: false,
     // Follow-up work queued once by the write that needs it.
     finalFailure: BackgroundJobFinalFailure.NEEDS_ADMIN,
+    items: BackgroundJobItemKind.NONE,
+    rerunBy: BackgroundJobRerunBy.QUEUE,
+    safeToRerun: true,
+    commitsMoreThanOnce: false,
   },
   [BackgroundJobType.FLAG_CROWNED_CUP_CORRECTION]: {
     code: BackgroundJobType.FLAG_CROWNED_CUP_CORRECTION,
@@ -296,6 +428,10 @@ export const BACKGROUND_JOB_TYPE_DEFINITIONS = {
     recordsSyncRuns: false,
     // Follow-up work queued once by the write that needs it.
     finalFailure: BackgroundJobFinalFailure.NEEDS_ADMIN,
+    items: BackgroundJobItemKind.NONE,
+    rerunBy: BackgroundJobRerunBy.QUEUE,
+    safeToRerun: true,
+    commitsMoreThanOnce: false,
   },
   [BackgroundJobType.REMAP_PROVIDER]: {
     code: BackgroundJobType.REMAP_PROVIDER,
@@ -304,6 +440,10 @@ export const BACKGROUND_JOB_TYPE_DEFINITIONS = {
     recordsSyncRuns: false,
     // Queued once, by a root admin.
     finalFailure: BackgroundJobFinalFailure.NEEDS_ADMIN,
+    items: BackgroundJobItemKind.NONE,
+    rerunBy: BackgroundJobRerunBy.STARTER,
+    safeToRerun: true,
+    commitsMoreThanOnce: true,
   },
   [BackgroundJobType.DRAW_SQUARES_BOARD]: {
     code: BackgroundJobType.DRAW_SQUARES_BOARD,
@@ -312,6 +452,10 @@ export const BACKGROUND_JOB_TYPE_DEFINITIONS = {
     recordsSyncRuns: false,
     // A sweep queues it again while its work is still owed.
     finalFailure: BackgroundJobFinalFailure.NEXT_RUN_REPLACES,
+    items: BackgroundJobItemKind.NONE,
+    rerunBy: BackgroundJobRerunBy.SCHEDULE,
+    safeToRerun: true,
+    commitsMoreThanOnce: false,
   },
   [BackgroundJobType.DRAW_SWEEPSTAKES]: {
     code: BackgroundJobType.DRAW_SWEEPSTAKES,
@@ -320,6 +464,10 @@ export const BACKGROUND_JOB_TYPE_DEFINITIONS = {
     recordsSyncRuns: false,
     // A sweep queues it again while its work is still owed.
     finalFailure: BackgroundJobFinalFailure.NEXT_RUN_REPLACES,
+    items: BackgroundJobItemKind.NONE,
+    rerunBy: BackgroundJobRerunBy.SCHEDULE,
+    safeToRerun: true,
+    commitsMoreThanOnce: false,
   },
   [BackgroundJobType.CONTEST_ENTRY_REMINDERS]: {
     code: BackgroundJobType.CONTEST_ENTRY_REMINDERS,
@@ -328,6 +476,10 @@ export const BACKGROUND_JOB_TYPE_DEFINITIONS = {
     recordsSyncRuns: false,
     // A sweep queues it again while its work is still owed.
     finalFailure: BackgroundJobFinalFailure.NEXT_RUN_REPLACES,
+    items: BackgroundJobItemKind.NONE,
+    rerunBy: BackgroundJobRerunBy.SCHEDULE,
+    safeToRerun: true,
+    commitsMoreThanOnce: false,
   },
   [BackgroundJobType.SEND_CONTEST_ENTRY_REMINDER]: {
     code: BackgroundJobType.SEND_CONTEST_ENTRY_REMINDER,
@@ -336,6 +488,10 @@ export const BACKGROUND_JOB_TYPE_DEFINITIONS = {
     recordsSyncRuns: false,
     // Queued once, by the commissioner's press.
     finalFailure: BackgroundJobFinalFailure.NEEDS_ADMIN,
+    items: BackgroundJobItemKind.NONE,
+    rerunBy: BackgroundJobRerunBy.QUEUE,
+    safeToRerun: true,
+    commitsMoreThanOnce: false,
   },
   [BackgroundJobType.CHECK_PROVIDER_FINDINGS]: {
     code: BackgroundJobType.CHECK_PROVIDER_FINDINGS,
@@ -344,6 +500,10 @@ export const BACKGROUND_JOB_TYPE_DEFINITIONS = {
     recordsSyncRuns: false,
     // The sync tick queues it again.
     finalFailure: BackgroundJobFinalFailure.NEXT_RUN_REPLACES,
+    items: BackgroundJobItemKind.NONE,
+    rerunBy: BackgroundJobRerunBy.SCHEDULE,
+    safeToRerun: true,
+    commitsMoreThanOnce: true,
   },
   [BackgroundJobType.SWEEPSTAKES_DRAW_RECEIPTS]: {
     code: BackgroundJobType.SWEEPSTAKES_DRAW_RECEIPTS,
@@ -352,6 +512,10 @@ export const BACKGROUND_JOB_TYPE_DEFINITIONS = {
     recordsSyncRuns: false,
     // A sweep queues it again while its work is still owed.
     finalFailure: BackgroundJobFinalFailure.NEXT_RUN_REPLACES,
+    items: BackgroundJobItemKind.NONE,
+    rerunBy: BackgroundJobRerunBy.SCHEDULE,
+    safeToRerun: true,
+    commitsMoreThanOnce: false,
   },
   [BackgroundJobType.REOPEN_VOIDED_ENTRY_WEEKS]: {
     code: BackgroundJobType.REOPEN_VOIDED_ENTRY_WEEKS,
@@ -360,6 +524,10 @@ export const BACKGROUND_JOB_TYPE_DEFINITIONS = {
     recordsSyncRuns: false,
     // Queued once, by the void or the sync that needs it.
     finalFailure: BackgroundJobFinalFailure.NEEDS_ADMIN,
+    items: BackgroundJobItemKind.NONE,
+    rerunBy: BackgroundJobRerunBy.QUEUE,
+    safeToRerun: true,
+    commitsMoreThanOnce: false,
   },
   [BackgroundJobType.TELL_SETTLED_EVENT_START]: {
     code: BackgroundJobType.TELL_SETTLED_EVENT_START,
@@ -368,6 +536,10 @@ export const BACKGROUND_JOB_TYPE_DEFINITIONS = {
     recordsSyncRuns: false,
     // Queued once, by the void or the sync that needs it.
     finalFailure: BackgroundJobFinalFailure.NEEDS_ADMIN,
+    items: BackgroundJobItemKind.NONE,
+    rerunBy: BackgroundJobRerunBy.QUEUE,
+    safeToRerun: true,
+    commitsMoreThanOnce: false,
   },
   [BackgroundJobType.CHECK_CHAMPIONSHIP_YEAR]: {
     code: BackgroundJobType.CHECK_CHAMPIONSHIP_YEAR,
@@ -376,6 +548,10 @@ export const BACKGROUND_JOB_TYPE_DEFINITIONS = {
     recordsSyncRuns: false,
     // A sweep queues it again while its work is still owed.
     finalFailure: BackgroundJobFinalFailure.NEXT_RUN_REPLACES,
+    items: BackgroundJobItemKind.NONE,
+    rerunBy: BackgroundJobRerunBy.SCHEDULE,
+    safeToRerun: true,
+    commitsMoreThanOnce: false,
   },
   [BackgroundJobType.LEAGUE_PLAN_PREVIEW_ENDING_EMAILS]: {
     code: BackgroundJobType.LEAGUE_PLAN_PREVIEW_ENDING_EMAILS,
@@ -385,6 +561,10 @@ export const BACKGROUND_JOB_TYPE_DEFINITIONS = {
     // The PLAN_PREVIEW_NOTICES sweep reads every league due a reminder and not yet told, so
     // it queues the league again while the reminder is still due.
     finalFailure: BackgroundJobFinalFailure.NEXT_RUN_REPLACES,
+    items: BackgroundJobItemKind.NONE,
+    rerunBy: BackgroundJobRerunBy.SCHEDULE,
+    safeToRerun: true,
+    commitsMoreThanOnce: false,
   },
   [BackgroundJobType.LEAGUE_MEMBER_JOINED_EMAILS]: {
     code: BackgroundJobType.LEAGUE_MEMBER_JOINED_EMAILS,
@@ -394,6 +574,10 @@ export const BACKGROUND_JOB_TYPE_DEFINITIONS = {
     // The MEMBER_JOINED_NOTICES sweep queues only yesterday's joins, so once the day has passed no
     // later run covers a day whose email failed for good.
     finalFailure: BackgroundJobFinalFailure.NEEDS_ADMIN,
+    items: BackgroundJobItemKind.NONE,
+    rerunBy: BackgroundJobRerunBy.QUEUE,
+    safeToRerun: true,
+    commitsMoreThanOnce: false,
   },
   [BackgroundJobType.LEAGUE_MEMBER_JOINED_EMAIL]: {
     code: BackgroundJobType.LEAGUE_MEMBER_JOINED_EMAIL,
@@ -403,6 +587,10 @@ export const BACKGROUND_JOB_TYPE_DEFINITIONS = {
     // The MEMBER_JOINED_NOTICES sweep's next-day email lists every join of the day not told at once, so
     // a join whose at-once email failed for good is told the next morning.
     finalFailure: BackgroundJobFinalFailure.NEXT_RUN_REPLACES,
+    items: BackgroundJobItemKind.NONE,
+    rerunBy: BackgroundJobRerunBy.QUEUE,
+    safeToRerun: true,
+    commitsMoreThanOnce: false,
   },
   [BackgroundJobType.LEAGUE_JOIN_SUCCESS_EMAIL]: {
     code: BackgroundJobType.LEAGUE_JOIN_SUCCESS_EMAIL,
@@ -411,6 +599,10 @@ export const BACKGROUND_JOB_TYPE_DEFINITIONS = {
     recordsSyncRuns: false,
     // Queued once, by the join: no later run looks for a joiner who was never welcomed.
     finalFailure: BackgroundJobFinalFailure.NEEDS_ADMIN,
+    items: BackgroundJobItemKind.NONE,
+    rerunBy: BackgroundJobRerunBy.QUEUE,
+    safeToRerun: true,
+    commitsMoreThanOnce: false,
   },
   [BackgroundJobType.LEAGUE_COMMISSIONER_NOTICES]: {
     code: BackgroundJobType.LEAGUE_COMMISSIONER_NOTICES,
@@ -420,6 +612,10 @@ export const BACKGROUND_JOB_TYPE_DEFINITIONS = {
     // The COMMISSIONER_NOTICES sweep works every league's due notices out again, untold
     // ones included, so it queues the league and its notice again while the notice is due.
     finalFailure: BackgroundJobFinalFailure.NEXT_RUN_REPLACES,
+    items: BackgroundJobItemKind.NONE,
+    rerunBy: BackgroundJobRerunBy.SCHEDULE,
+    safeToRerun: true,
+    commitsMoreThanOnce: false,
   },
   [BackgroundJobType.LEAGUE_COMMISSIONER_NOTICE]: {
     code: BackgroundJobType.LEAGUE_COMMISSIONER_NOTICE,
@@ -429,6 +625,10 @@ export const BACKGROUND_JOB_TYPE_DEFINITIONS = {
     // The COMMISSIONER_NOTICES sweep works every league's due notices out again, untold
     // ones included, so it queues the league and its notice again while the notice is due.
     finalFailure: BackgroundJobFinalFailure.NEXT_RUN_REPLACES,
+    items: BackgroundJobItemKind.NONE,
+    rerunBy: BackgroundJobRerunBy.SCHEDULE,
+    safeToRerun: true,
+    commitsMoreThanOnce: false,
   },
   [BackgroundJobType.COMMISSIONER_NOTICES_PAGE]: {
     code: BackgroundJobType.COMMISSIONER_NOTICES_PAGE,
@@ -437,6 +637,10 @@ export const BACKGROUND_JOB_TYPE_DEFINITIONS = {
     recordsSyncRuns: false,
     // The next sweep starts its pages again from the first.
     finalFailure: BackgroundJobFinalFailure.NEXT_RUN_REPLACES,
+    items: BackgroundJobItemKind.NONE,
+    rerunBy: BackgroundJobRerunBy.SCHEDULE,
+    safeToRerun: true,
+    commitsMoreThanOnce: false,
   },
   [BackgroundJobType.SPORT_EVENT_LIVE_STANDINGS]: {
     code: BackgroundJobType.SPORT_EVENT_LIVE_STANDINGS,
@@ -445,6 +649,10 @@ export const BACKGROUND_JOB_TYPE_DEFINITIONS = {
     recordsSyncRuns: false,
     // Live standings: the next results write tells the newer standings.
     finalFailure: BackgroundJobFinalFailure.NEXT_RUN_REPLACES,
+    items: BackgroundJobItemKind.NONE,
+    rerunBy: BackgroundJobRerunBy.QUEUE,
+    safeToRerun: true,
+    commitsMoreThanOnce: false,
   },
   [BackgroundJobType.CONTEST_LIVE_STANDINGS]: {
     code: BackgroundJobType.CONTEST_LIVE_STANDINGS,
@@ -453,6 +661,10 @@ export const BACKGROUND_JOB_TYPE_DEFINITIONS = {
     recordsSyncRuns: false,
     // Live standings: the next results write tells the newer standings.
     finalFailure: BackgroundJobFinalFailure.NEXT_RUN_REPLACES,
+    items: BackgroundJobItemKind.NONE,
+    rerunBy: BackgroundJobRerunBy.QUEUE,
+    safeToRerun: true,
+    commitsMoreThanOnce: false,
   },
   [BackgroundJobType.CONTEST_STANDINGS_MOMENT]: {
     code: BackgroundJobType.CONTEST_STANDINGS_MOMENT,
@@ -461,6 +673,10 @@ export const BACKGROUND_JOB_TYPE_DEFINITIONS = {
     recordsSyncRuns: false,
     // Live standings: the next results write tells the newer standings.
     finalFailure: BackgroundJobFinalFailure.NEXT_RUN_REPLACES,
+    items: BackgroundJobItemKind.NONE,
+    rerunBy: BackgroundJobRerunBy.QUEUE,
+    safeToRerun: true,
+    commitsMoreThanOnce: false,
   },
   [BackgroundJobType.SPORT_EVENT_STILL_DRAFT_EMAILS]: {
     code: BackgroundJobType.SPORT_EVENT_STILL_DRAFT_EMAILS,
@@ -470,6 +686,10 @@ export const BACKGROUND_JOB_TYPE_DEFINITIONS = {
     // The draft event notices sweep queues every draft due its warning and not told today,
     // so it queues the event again that day, and the next day's warning tells the same draft.
     finalFailure: BackgroundJobFinalFailure.NEXT_RUN_REPLACES,
+    items: BackgroundJobItemKind.NONE,
+    rerunBy: BackgroundJobRerunBy.SCHEDULE,
+    safeToRerun: true,
+    commitsMoreThanOnce: false,
   },
   [BackgroundJobType.MOVE_ENDED_PLANS_TO_FREE]: {
     code: BackgroundJobType.MOVE_ENDED_PLANS_TO_FREE,
@@ -478,6 +698,10 @@ export const BACKGROUND_JOB_TYPE_DEFINITIONS = {
     recordsSyncRuns: false,
     // The preview notices sweep queues it again while any league's preview has ended.
     finalFailure: BackgroundJobFinalFailure.NEXT_RUN_REPLACES,
+    items: BackgroundJobItemKind.NONE,
+    rerunBy: BackgroundJobRerunBy.SCHEDULE,
+    safeToRerun: true,
+    commitsMoreThanOnce: false,
   },
   [BackgroundJobType.CLEAR_EVENT_PAGES]: {
     code: BackgroundJobType.CLEAR_EVENT_PAGES,
@@ -487,6 +711,10 @@ export const BACKGROUND_JOB_TYPE_DEFINITIONS = {
     // A clear that fails for good leaves the pages' copies until they age out, within the hour
     // `PUBLIC_CACHE_CONTROL` gives them, or the next change's clear goes first (#3884).
     finalFailure: BackgroundJobFinalFailure.NEXT_RUN_REPLACES,
+    items: BackgroundJobItemKind.NONE,
+    rerunBy: BackgroundJobRerunBy.QUEUE,
+    safeToRerun: true,
+    commitsMoreThanOnce: false,
   },
   [BackgroundJobType.RAISE_PARTICIPANT_EVENT_VERSIONS]: {
     code: BackgroundJobType.RAISE_PARTICIPANT_EVENT_VERSIONS,
@@ -496,5 +724,9 @@ export const BACKGROUND_JOB_TYPE_DEFINITIONS = {
     // No later run raises the same events: a job failed for good leaves the boards showing the old name
     // until another of their inputs moves, so a root admin runs it again (#3910).
     finalFailure: BackgroundJobFinalFailure.NEEDS_ADMIN,
+    items: BackgroundJobItemKind.NONE,
+    rerunBy: BackgroundJobRerunBy.QUEUE,
+    safeToRerun: true,
+    commitsMoreThanOnce: false,
   },
 } as const satisfies Record<BackgroundJobType, BackgroundJobTypeDefinition>;
