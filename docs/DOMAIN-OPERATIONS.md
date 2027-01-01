@@ -1491,7 +1491,7 @@ contest a crowned cup counts (`CONTEST_RESULTS_CORRECTED`) queues `FLAG_CROWNED_
 raises a `CUP_CHANGED_AFTER_CROWNING` finding naming the re-settled slot and the cup; the crowned
 standings stay. A cup whose covered slots have all finished but whose counted contest never goes
 final would hold its year open unseen: the cup's own crowning job waits until two days after the last
-covered slot ends (`CUP_CROWNING_GRACE_MS`) and then raises `CUP_WAITING_ON_CONTEST` naming the cup,
+covered slot ends (`CUP_CROWNING_GRACE_MS`, `cup-counting.ts`) and then raises `CUP_WAITING_ON_CONTEST` naming the cup,
 which resolves when the cup crowns. A finding about a cup names it by `cupId`, a typed subject column.
 
 | Operation | Role | Notes |

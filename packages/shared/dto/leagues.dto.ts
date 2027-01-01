@@ -3,7 +3,7 @@
  */
 import { z } from 'zod';
 import { registerSchema } from './schema-registry';
-import { CUSTOM_POINTS_MAX, CUSTOM_POINTS_MAX_PLACES } from '../domain/cup-points';
+import { CUSTOM_POINTS_MAX, CUSTOM_POINTS_MAX_PLACES, INVITE_LINK_EXPIRY_DAYS_MAX, NOTE_MAX_LENGTH } from '@poolmaster/shared/domain';
 import {
   EmailMessageStatus,
   EmailSkipReason,
@@ -131,12 +131,12 @@ export type LeagueEventEmailSettingsResponse = z.infer<typeof LeagueEventEmailSe
 
 export const SendLeagueInvitationsRequestSchema = z.object({
   emails: z.array(EmailInputSchema).min(1).max(50).describe('Email recipients to invite into the league.'),
-  message: z.string().max(500).optional().describe('Optional commissioner note included with the invitation email.'),
+  message: z.string().max(NOTE_MAX_LENGTH).optional().describe('Optional commissioner note included with the invitation email.'),
 }).describe('Commissioner request payload for sending direct email invites.');
 export type SendLeagueInvitationsRequest = z.infer<typeof SendLeagueInvitationsRequestSchema>;
 
 export const GenerateInviteLinkRequestSchema = z.object({
-  expiresInDays: z.number().int().min(1).max(90).optional().describe('Optional invite-link lifetime in days.'),
+  expiresInDays: z.number().int().min(1).max(INVITE_LINK_EXPIRY_DAYS_MAX).optional().describe('Optional invite-link lifetime in days.'),
   maxUses: z.number().int().min(0).optional().describe('Optional maximum number of accepted joins. Zero means unlimited use.'),
 }).describe('Commissioner request payload for creating a shareable invite link.');
 export type GenerateInviteLinkRequest = z.infer<typeof GenerateInviteLinkRequestSchema>;

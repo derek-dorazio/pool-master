@@ -5,6 +5,7 @@
  * each definition of a synced phase (TOURNAMENT slots are added when the first tournament
  * matches); a slot's dates come from its Games once the sync matches them.
  */
+import { DAY_MS } from './durations';
 import { compareSlotDefinitions } from './sport-league-structure';
 import { latestStart, type StartWithPrecision } from './slot-matching';
 import { compareByEnumOrder, LeaguePhaseOrder, SlotKind, SlotWindowStatus, SyncSeasonState, type AutoReleaseCheckOutcome, type EventName, type LeaguePhase, type SportEventStatus, type SeasonCompetitionStatus, SeasonScheduleState, type SeasonSlotStatus, type SeriesFormat, type SlotPairing, type StartPrecision } from '@poolmaster/contract';
@@ -166,8 +167,6 @@ export function currentSeasonOf(seasons: readonly CurrentSeasonCandidate[], now:
   const last = byStart.filter((season) => season.endsAt < now).at(-1);
   return (last ?? next)?.id ?? null;
 }
-
-const DAY_MS = 24 * 60 * 60 * 1000;
 
 /**
  * Whether a league is in season for its syncs (#2009): IN_SEASON from `leadDays` before one of its

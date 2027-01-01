@@ -5,8 +5,10 @@
  */
 import { z } from 'zod';
 import {
+  CODE_MAX_LENGTH,
   IngestionJobStatus,
   JobTrigger,
+  NAME_MAX_LENGTH,
   PROVIDER_LEAGUE_MINUTES_RANGE,
   PROVIDER_LOAD_GAP_MINUTES_RANGE,
   PROVIDER_STAT_CORRECTION_HOURS_RANGE,
@@ -141,8 +143,8 @@ export const UpdateProviderLeagueRequestSchema = z.object({
 export type UpdateProviderLeagueRequest = z.infer<typeof UpdateProviderLeagueRequestSchema>;
 
 const CreateProviderLeagueRequestSchema = z.object({
-  code: z.string().trim().min(1).max(50).describe('The provider\'s own code for the league, unique among the provider\'s leagues. A loaded document names the league by it.'),
-  name: z.string().trim().min(1).max(100).describe('The provider\'s own name for the league.'),
+  code: z.string().trim().min(1).max(CODE_MAX_LENGTH).describe('The provider\'s own code for the league, unique among the provider\'s leagues. A loaded document names the league by it.'),
+  name: z.string().trim().min(1).max(NAME_MAX_LENGTH).describe('The provider\'s own name for the league.'),
   sport: z.enum(Sport).describe('The sport the league plays.'),
   quietAfterMinutes: LeagueMinutesSchema,
   typicalGameMinutes: LeagueMinutesSchema,

@@ -1,4 +1,5 @@
 import { type ProviderCode, ProviderHealthStatus, ProviderSyncKind, SportEventStatus, type EventGrouping, type ProviderSeasonType } from '@poolmaster/contract';
+import { HOUR_MS } from './durations';
 import type { ProviderPlace } from './slot-matching';
 import type { CalendarWeek } from './calendar-weeks';
 import type { SportEventSlotDefinition } from './contest-management-types';
@@ -207,8 +208,6 @@ export function eventSyncKindsOf(event: {
     ? eventTakesScores(event, now)
     : FIELD_SYNC_STATUSES.includes(event.status) && (event.status !== SportEventStatus.COMPLETED || withinCorrectionWindow(event, now))));
 }
-
-const HOUR_MS = 60 * 60_000;
 
 /**
  * Whether a completed event is still within its provider's correction window at `now` (#2357),
