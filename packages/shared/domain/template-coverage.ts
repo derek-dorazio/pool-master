@@ -4,8 +4,9 @@
  * event's or Season's slots, as the mode allows (resolved when a contest copies its slots, #2014).
  * Every rule here reads slot facts (competition, phase kind, slot kind, match format), never a name.
  */
-import { MatchFormat, ContestType, SlotKind, TemplateCoverageMode } from '@poolmaster/contract';
+import { MatchFormat, ContestType, TemplateCoverageMode } from '@poolmaster/contract';
 import type { ContestTemplateSlot } from './contest-management-types';
+import type { SlotKindDefinition } from './slot-kind-definition';
 import type { Contest } from './types';
 import { knockoutRoundPoints, type KnockoutRoundPointsSettings } from './contest-scoring';
 import { compareSlotDefinitions, compareSlotPlaces } from './sport-league-structure';
@@ -28,34 +29,18 @@ export const TemplateCoverageProblem = {
 } as const;
 export type TemplateCoverageProblem = (typeof TemplateCoverageProblem)[keyof typeof TemplateCoverageProblem];
 
+/** A slot a template lists, as its coverage check reads it: its competition, match format and what its kind is. */
+export interface CoverageSlot extends Pick<ContestTemplateSlot, 'sportLeagueCompetitionId' | 'matchFormat'> {
+  readonly kindDefinition: SlotKindDefinition;
+}
+
 /**
  * Whether a bracket may list this slot: a knockout, played head to head and not a week of a
  * season's games (Derek 2026-11-25). A playoff round and a tennis Slam alike, whatever the phase:
  * one side always advances, so a bracket never meets a tie.
  */
-function isBracketSlot(slot: Pick<ContestTemplateSlot, 'slotKind' | 'matchFormat'>): boolean {
-  return slot.matchFormat === MatchFormat.HEAD_TO_HEAD && slot.slotKind !== SlotKind.WEEK;
-}
-
-/**
- * Whether a slot of this kind plays knockout rounds (#2241): rounds a loss ends a team's run in,
- * which knockout round points score. A WEEK slot is a week of games or a tournament's group
- * matchday, where a team plays on after a loss; the third-place play-off is a match beside the
- * bracket, no round of it. Every other kind is a knockout round, and a TOURNAMENT slot (a tennis
- * Slam) holds an event's whole knockout.
- */
-export function playsKnockoutRounds(slotKind: SlotKind): boolean {
-  return slotKind !== SlotKind.WEEK && slotKind !== SlotKind.THIRD_PLACE;
-}
-
-/**
- * Whether a slot of this kind is played before any knockout round (#2971): a WEEK slot, a week of
- * a season's games or a tournament's group matchday. What a contest's points for a win before the
- * knockout rounds score (`nonKnockoutWinPoints`). The third-place play-off is neither this nor a
- * knockout round, and scores nothing.
- */
-export function playsBeforeKnockoutRounds(slotKind: SlotKind): boolean {
-  return slotKind === SlotKind.WEEK;
+function isBracketSlot(slot: Pick<CoverageSlot, 'kindDefinition' | 'matchFormat'>): boolean {
+  return slot.matchFormat === MatchFormat.HEAD_TO_HEAD && !slot.kindDefinition.playsBeforeKnockoutRounds;
 }
 
 /**
@@ -95,7 +80,7 @@ function allowsSeasonCoverage(contestType: ContestType): boolean {
  */
 export function templateCoverageProblem(
   template: { coverageMode: TemplateCoverageMode; contestType: ContestType },
-  slots: readonly Pick<ContestTemplateSlot, 'sportLeagueCompetitionId' | 'slotKind' | 'matchFormat'>[],
+  slots: readonly CoverageSlot[],
 ): TemplateCoverageProblem | null {
   if (template.coverageMode === TemplateCoverageMode.SEASON && !allowsSeasonCoverage(template.contestType)) {
     return TemplateCoverageProblem.SEASON_NOT_ALLOWED;
@@ -105,8 +90,7 @@ export function templateCoverageProblem(
     return TemplateCoverageProblem.SPANS_COMPETITIONS;
   }
   if (template.coverageMode === TemplateCoverageMode.ALL_LISTED) {
-    const tournaments = slots.filter((slot) => slot.slotKind === SlotKind.TOURNAMENT).length;
-    if (tournaments > 0 && slots.length > 1) {
+    if (slots.length > 1 && slots.some((slot) => slot.kindDefinition.isWholeEvent)) {
       return TemplateCoverageProblem.ALL_LISTED_SPANS_EVENTS;
     }
   }
@@ -131,7 +115,7 @@ export interface ContestRoundCoverage {
   slotDefinitionIds: readonly string[];
 }
 
-type CoverableMatch = { roundNumber: number; slot: { slotDefinitionId: string; slotKind: SlotKind } };
+type CoverableMatch = { roundNumber: number; slot: { slotDefinitionId: string; kindDefinition: SlotKindDefinition } };
 
 /** Whether a contest covers a match's round: its slot's definition is one the contest's template lists. */
 export function coversMatchRound(coverage: ContestRoundCoverage, match: Pick<CoverableMatch, 'slot'>): boolean {
@@ -143,12 +127,12 @@ export function coversMatchRound(coverage: ContestRoundCoverage, match: Pick<Cov
  * rounds knockout round points give a value each. Since #2184 an event's play-in is its first
  * round, and a bracket or knockout template leaves it out, so the NCAA tournament's covered rounds
  * start at round 2, the round of 64. A group matchday or a third-place play-off is no knockout
- * round (`playsKnockoutRounds`, #2241), so a sweepstake covering a soccer tournament's group stage
+ * round (`SlotKindDefinition.playsKnockoutRounds`, #2241), so a sweepstake covering a soccer tournament's group stage
  * still numbers its knockout rounds from the first knockout round.
  */
 export function coveredRoundNumbers(coverage: ContestRoundCoverage, matches: readonly CoverableMatch[]): number[] {
   return [...new Set(matches
-    .filter((match) => playsKnockoutRounds(match.slot.slotKind) && coversMatchRound(coverage, match))
+    .filter((match) => match.slot.kindDefinition.playsKnockoutRounds && coversMatchRound(coverage, match))
     .map((match) => match.roundNumber))]
     .sort((left, right) => left - right);
 }

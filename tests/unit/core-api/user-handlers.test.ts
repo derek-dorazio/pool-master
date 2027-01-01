@@ -5,11 +5,10 @@
  */
 import { createSessionCookies } from '../../../packages/core-api/src/core/session-cookies';
 import { expect } from '@jest/globals';
-import { OptionalEmailCategory } from '@poolmaster/shared/domain';
-import { AuthError, AuthService } from '../../../packages/core-api/src/modules/auth/auth-service';
+import { OptionalEmailCategory, CodedError } from '@poolmaster/shared/domain';
+import { AuthService } from '../../../packages/core-api/src/modules/auth/auth-service';
 import { EmailPreferencesService } from '../../../packages/core-api/src/modules/email/email-preferences-service';
 import { createUserHandlers } from '../../../packages/core-api/src/modules/users/handler';
-import { UserOperationError } from '../../../packages/core-api/src/modules/users/user-errors';
 import { UserService } from '../../../packages/core-api/src/modules/users/user-service';
 import { buildUser } from '../../factories';
 import { authUser, callHandler, stubRequest } from '../../support/handler-call';
@@ -73,14 +72,11 @@ describe('user handlers: the actor and the subject', () => {
     expect(mine.body).toMatchObject({ user: { id: 'user-1' } });
   });
 
-  it.each<[string, Error, number, string]>([
-    ['a user error', new UserOperationError('Not yours', 'ROOT_ADMIN_ACCESS_REQUIRED', 403), 403, 'ROOT_ADMIN_ACCESS_REQUIRED'],
-    ['an auth error', new AuthError('Wrong password', 'INVALID_CREDENTIALS'), 401, 'INVALID_CREDENTIALS'],
-  ])('answers %s with its own status and code', async (_label, error, status, code) => {
-    const handlers = handlersOver(userService({ readUser: () => Promise.reject(error) }));
+  it('passes a refusal from the user service on to the error handler as thrown', async () => {
+    const refused = new CodedError('ROOT_ADMIN_ACCESS_REQUIRED', 'Not yours');
+    const handlers = handlersOver(userService({ readUser: () => Promise.reject(refused) }));
 
-    await expect(callHandler(handlers.readUser, stubRequest({ params: { userId: 'me' }, authUser: me })))
-      .rejects.toMatchObject({ statusCode: status, code });
+    await expect(callHandler(handlers.readUser, stubRequest({ params: { userId: 'me' }, authUser: me }))).rejects.toBe(refused);
   });
 
   it('passes an unexpected failure on to the global error handler', async () => {

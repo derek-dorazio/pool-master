@@ -11,8 +11,7 @@ import { useGamePickPreviewQuery, useRosterPickPreviewQuery } from './use-pick-p
 import { Button, ErrorState, HelpTip, LoadingState, Notice, ReadOnlyDetailModal, StatStrip } from '@/features/shared/ui';
 import { TiebreakerNumberField } from './tiebreaker-number-field';
 import { parseTiebreakerGuess } from './contest-tiebreaker';
-import { BracketView } from './bracket-view';
-import { drawBracket } from './bracket-view-model';
+import { BracketView } from './components';
 import { getNextIncompleteGroupId, rosterProgressItems } from './contest-entry-helpers';
 import type { ContestRulesDraft, GamePreviewScreen } from './contest-rules/rules-module';
 import { contestScoreUnit } from './contest-sport';
@@ -144,7 +143,9 @@ function GamePickPreview({
       <div className="space-y-4">
         {error}
         <BracketView
-          drawing={drawBracket(week.games)}
+          champion={preview.bracket?.champion ?? null}
+          currentRoundNumber={preview.bracket?.currentRoundNumber ?? null}
+          games={week.games}
           isOwnEntry
           mode={{ kind: 'pick', pressOf: (game, line) => ({ trial: { choose: () => setTrial(trialAfter(week, { sportEventRoundMatchId: game.sportEventRoundMatchId, ...line.write })), isHeld: isBusy } }) }}
         />

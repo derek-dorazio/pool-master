@@ -1,5 +1,6 @@
 import { ContestStatus } from '@poolmaster/contract';
 import { fromsInto, type AnyStatusMove, type StatusMove, type StatusMoves } from './status-moves';
+import { DAY_MS } from './durations';
 
 /**
  * A contest's declared status moves (#3160), keyed by the status it is in. Its commissioner opens
@@ -45,14 +46,25 @@ export const ACTIVE_LEAGUE_CONTEST_STATUSES: readonly ContestStatus[] = [
 export const UNFINISHED_CONTEST_STATUSES: readonly ContestStatus[] = [ContestStatus.DRAFT, ...ACTIVE_LEAGUE_CONTEST_STATUSES];
 
 /**
- * The statuses in which a contest shows its results: live or final. Its page is then its board, and
+ * The statuses of a contest that has begun: Live or final. Its picks are revealed slot by slot and
+ * it has a leaderboard.
+ */
+const BEGUN_CONTEST_STATUSES: readonly ContestStatus[] = [ContestStatus.ACTIVE, ContestStatus.COMPLETED];
+
+/** Whether a contest has begun, by its status: Live or final (`BEGUN_CONTEST_STATUSES`). */
+export function hasContestBegun(contest: { status: ContestStatus }): boolean {
+  return BEGUN_CONTEST_STATUSES.includes(contest.status);
+}
+
+/**
+ * The statuses in which a contest shows its results: once it has begun, live or final. Its page is then its board, and
  * a board shows its event's field. A drawn contest still Open is not one: its page lists who entered.
  */
-export const CONTEST_RESULTS_SHOWN_IN = [ContestStatus.ACTIVE, ContestStatus.COMPLETED] as const satisfies readonly ContestStatus[];
+export const CONTEST_RESULTS_SHOWN_IN = BEGUN_CONTEST_STATUSES;
 
 /** Whether a contest shows its results rather than who has entered (#4386). */
 export function areContestResultsShown(contest: { status: ContestStatus }): boolean {
-  return CONTEST_RESULTS_SHOWN_IN.some((status) => status === contest.status);
+  return CONTEST_RESULTS_SHOWN_IN.includes(contest.status);
 }
 
 /**
@@ -69,10 +81,59 @@ export function canOpenContest(contest: { status: ContestStatus }): boolean {
  * rule `deleteContest` refuses by, and what a contest's answer says as `canDelete`.
  */
 export function canDeleteContest(contest: { status: ContestStatus }): boolean {
-  return contest.status === ContestStatus.DRAFT;
+  return isContestInSetUp(contest);
 }
 
 /** The championship year whose finished contests list this one (#4386): the year it counts toward, once it is final; null until then. */
 export function contestHistoryYear(contest: { status: ContestStatus; championshipYear: number }): number | null {
   return contest.status === ContestStatus.COMPLETED ? contest.championshipYear : null;
+}
+
+/** How long after its last covered slot started an unopened draft is kept. */
+export const ABANDONED_DRAFT_KEPT_DAYS = 90;
+
+/** How long after its slot or Game finished a settle job waits for its contests to go live before it gives up (#2927). */
+export const GO_LIVE_WAIT_MS = DAY_MS;
+/** How many days a contest stays on League Home's More contests once it is final (#1763), before only My team lists it. */
+export const RECENTLY_FINAL_DAYS = 3;
+
+/** How many of a team's newest past contests My team shows before All (#1763). */
+export const LATEST_PAST_CONTESTS = 3;
+
+/**
+ * Whether a contest's status takes picks: Open, or Live while a later slot is still to lock.
+ * Don't use for: whether a slot's picks can change now, which its lock and its league decide too
+ * (`slotPicksRefusal`), or whether the contest takes new entries (`areContestEntriesOpen`).
+ */
+export function doesContestTakePicks(status: ContestStatus): boolean {
+  return ACTIVE_LEAGUE_CONTEST_STATUSES.includes(status);
+}
+
+/** The statuses of a contest that has not begun: Set up or Open. Its first cutoff takes an open one live and reports a draft that can no longer open. */
+export const NOT_BEGUN_CONTEST_STATUSES: readonly ContestStatus[] = [ContestStatus.OPEN, ContestStatus.DRAFT];
+
+/**
+ * Whether a contest is still in Set up (#117): its commissioner can change its rules and what it
+ * covers, open it, or delete it. Once it opens, members enter against its setup, so it is fixed.
+ */
+export function isContestInSetUp(contest: { status: ContestStatus }): boolean {
+  return contest.status === ContestStatus.DRAFT;
+}
+
+/**
+ * Whether every member of its league can see a contest (#117): any past Set up. One in Set up is
+ * shown only to those who manage the league (`managesLeague`), and to anyone else it does not
+ * exist. The one rule for every read that names a contest.
+ */
+export function isContestVisibleToMembers(contest: { status: ContestStatus }): boolean {
+  return !isContestInSetUp(contest);
+}
+
+/**
+ * Whether a contest's board stands level (#1768): it is Live and nothing has been scored for any of
+ * its entries yet, so every entry holds 1st together. A final board with nothing scored crowns
+ * nobody, so it does not. `hasScored` says what counts as scored on that board.
+ */
+export function doesBoardStandLevel<Row>(contest: { status: ContestStatus }, rows: readonly Row[], hasScored: (row: Row) => boolean): boolean {
+  return contest.status === ContestStatus.ACTIVE && rows.length > 0 && !rows.some(hasScored);
 }

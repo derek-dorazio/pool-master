@@ -128,6 +128,15 @@ export function contestEntrySlotStatus(
   return entry.slots.find((slot) => slot.contestSeasonSlotId === contestSeasonSlotId)?.status ?? ContestEntryStatus.DRAFT;
 }
 
+/**
+ * Whether the entry is submitted for one covered slot of its contest, so it plays that slot and is
+ * ranked on it.
+ * Don't use for: whether it has entered the contest at all (`hasEntered`).
+ */
+export function isEntrySubmittedOn(entry: EntrySlotStatuses, contestSeasonSlotId: string | null): boolean {
+  return contestEntrySlotStatus(entry, contestSeasonSlotId) === ContestEntryStatus.SUBMITTED;
+}
+
 /** The entry's tiebreaker guess, kept on its row for one covered slot (#717, #2016); null until given. */
 export function contestEntrySlotTiebreaker(
   entry: Pick<ContestEntry, 'slots'>,

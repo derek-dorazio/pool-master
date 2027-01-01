@@ -470,7 +470,7 @@ describe('a ranked pick\'em\'s picks against its week\'s stored poll (#2685)', (
   it('refuses every pick with 409 PREDICTION_SLATE_NOT_SET while the week\'s poll is awaited, and saves none', async () => {
     const pool = await rankedPool();
 
-    await expect(pool.pick(0, 0)).rejects.toMatchObject({ code: 'PREDICTION_SLATE_NOT_SET', statusCode: 422 });
+    await expect(pool.pick(0, 0)).rejects.toMatchObject({ code: 'PREDICTION_SLATE_NOT_SET' });
     expect(await pool.savedPicks()).toBe(0);
   });
 
@@ -480,7 +480,7 @@ describe('a ranked pick\'em\'s picks against its week\'s stored poll (#2685)', (
     await pool.storePoll([[0, 5]]);
 
     await expect(pool.pick(0, 0)).resolves.toBeDefined();
-    await expect(pool.pick(1, 2)).rejects.toMatchObject({ code: 'PREDICTION_GAME_NOT_IN_SLATE', statusCode: 422 });
+    await expect(pool.pick(1, 2)).rejects.toMatchObject({ code: 'PREDICTION_GAME_NOT_IN_SLATE' });
     expect(await pool.savedPicks()).toBe(1);
   });
 });

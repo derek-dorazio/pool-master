@@ -6,9 +6,9 @@
  * example's, plainly example values; a load of it unchanged is refused
  * (`refuseTheSample` in `provider-document-service.ts`).
  */
-import { ProviderSyncKind, syncsOnSchedule } from '@poolmaster/shared/domain';
+import { CodedError, ProviderSyncKind, syncsOnSchedule } from '@poolmaster/shared/domain';
 import { documentCoversOneEvent, providerDocumentExampleOf, type ProviderDocumentWire } from '@poolmaster/shared/dto';
-import { ProviderDocumentReadError, type ProviderDocumentQuery, type ProviderDocumentScopes } from './provider-document-scope';
+import { type ProviderDocumentQuery, type ProviderDocumentScopes } from './provider-document-scope';
 
 export interface SampleProviderDocumentReaderDeps {
   scopes: Pick<ProviderDocumentScopes, 'resolve'>;
@@ -28,10 +28,10 @@ export class SampleProviderDocumentReader {
   async read(query: ProviderDocumentQuery): Promise<ProviderDocumentWire> {
     const { league, mapping, scope } = await this.deps.scopes.resolve(query);
     if (syncsOnSchedule(mapping.providerSyncStart)) {
-      throw new ProviderDocumentReadError(`${league.name} syncs its ${query.kind} from ${mapping.providerName}, which is read over the network and takes no loaded documents.`, 'PROVIDER_TAKES_NO_DOCUMENTS');
+      throw new CodedError('PROVIDER_TAKES_NO_DOCUMENTS', `${league.name} syncs its ${query.kind} from ${mapping.providerName}, which is read over the network and takes no loaded documents.`);
     }
     if (scope === null) {
-      throw new ProviderDocumentReadError(`${mapping.providerName} has no id for this ${documentCoversOneEvent(query.kind) ? 'event' : 'Season'} of ${league.name} yet, so no document can name it. Give it its provider id first.`, 'PROVIDER_DOCUMENT_SCOPE_NOT_NAMED');
+      throw new CodedError('PROVIDER_DOCUMENT_SCOPE_NOT_NAMED', `${mapping.providerName} has no id for this ${documentCoversOneEvent(query.kind) ? 'event' : 'Season'} of ${league.name} yet, so no document can name it. Give it its provider id first.`);
     }
     const header = { providerCode: mapping.providerCode, providerLeagueCode: mapping.providerLeagueCode };
     switch (scope.syncKind) {

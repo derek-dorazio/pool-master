@@ -20,6 +20,7 @@ import type { ContestRules } from './contest-rules';
 import type { ContestTypeDefinition } from './contest-type-definition';
 import type { ContestScoring } from './contest-scoring';
 import type { DomainEntity } from './types';
+import type { SlotKindDefinition } from './slot-kind-definition';
 import type { SlotPeriods } from './slot-periods';
 
 /** The provider one sync kind of an event's sport league reads, by its code (#3288). */
@@ -152,7 +153,7 @@ export interface SportEventSyncDetail extends Pick<SportEvent, 'id' | 'sport' | 
    */
   holdsUndecidedGame: boolean;
   /** Each slot's kind and match format: whether a draft takes the feed's scores (#3278). */
-  slotDefinitions: ReadonlyArray<Pick<SportEventSlotDefinition, 'slotKind' | 'matchFormat'>>;
+  slotDefinitions: ReadonlyArray<Pick<SportEventSlotDefinition, 'kindDefinition' | 'matchFormat'>>;
   /**
    * The latest automatic release check (#1847): when the release job last judged the event, and
    * whether it released or held it. Unset until the first check, and after a release by hand.
@@ -341,6 +342,8 @@ export type TemplateChoice = Omit<ContestConfigTemplate, 'slots'>;
 export interface SportEventSlotDefinition {
   id: string;
   slotKind: SlotKind;
+  /** What the slot's kind is, attached by the adapter (#4515). */
+  kindDefinition: SlotKindDefinition;
   /** Whether the slot's games can finish level (#2043); where not, a shoot-out may decide one (#2046). */
   canEndTied: boolean;
   /** What its games are played in (#2047): four quarters, eighteen holes; null for a race or tennis match. */
@@ -369,3 +372,6 @@ export interface ContestTemplateSlot {
   matchFormat: MatchFormat;
 }
 
+
+/** The highest place in its create-flow group a contest template can be sorted to. */
+export const CONTEST_TEMPLATE_SORT_ORDER_MAX = 1000;

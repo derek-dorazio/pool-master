@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { NOTE_MAX_LENGTH } from '../domain/text-lengths';
 import { registerSchema } from './schema-registry';
 import {
   ProviderCode,
@@ -8,7 +9,6 @@ import {
   ContestOpening,
   ContestOpeningReason,
   ContestStatus,
-  SlotPricingSchema,
   SlotTierLayoutSchema,
   SportEventParticipantStatus,
   ParticipantType,
@@ -134,7 +134,7 @@ const SportEventTierSetDtoSchema = z.object({
   isTierSetSlot: z.boolean().describe('Whether this is the event\'s tier-set slot, the first holding a set: the one a contest starting at the first slot the event lists picks from, locked when the event is released. Always false on a PLAYER set.'),
   tiersLocked: z.boolean().describe('Whether its tiers and prices are locked: the tier-set slot\'s at release, another slot\'s once it starts, and every set\'s, on a root admin\'s read of the one event, once its championship year is closing or settled. A write on a locked set is refused with 409 SPORT_EVENT_TIERS_LOCKED. Always true on a PLAYER set, which is built from the players\' ratings and never edited by hand.'),
   tierCount: z.number().int().describe('Tiers in the set.'),
-  pricing: SlotPricingSchema.nullable().describe('The values the set was last priced with, or null until it is priced.'),
+  salaryCap: z.number().int().nullable().describe('Whole dollars: the budget the set\'s prices were last worked out from, and the cap of a budget contest picking from it. Null until it is priced.'),
   tierLayout: SlotTierLayoutSchema.nullable().describe('The tier layout the set was last auto-tiered with, or null until it first is.'),
   tieredRosterChoices: z.array(TieredRosterChoiceDtoSchema).nullable().describe('On a PLAYER set, the picks per tier a Clutch Card starting at this slot may take (#2054): 1 up to its smallest tier\'s size, each with its roster and default scores that count; empty while the set is not built. Null on a FIELD set, whose choices are the event\'s tieredRosterChoices.'),
 }).describe('A slot\'s tier set (#2044), its team set or its player set (#2054).');
@@ -153,7 +153,7 @@ export const SportEventDtoSchema = z.object({
   endDate: DateTimeSchema.nullable().describe('Scheduled or actual end time when known; null otherwise.'),
   roundCount: z.number().int().describe('How many rounds the event has (#2008): the count of its rounds (SportEventRoundDto), read on each request and never stored. A bracket has a round in each slot, so its count is its FINAL slot\'s round. 0 until the sync, or a test event, gives it any.'),
   participantCount: z.number().int().describe('The event\'s field size: the teams or players on its field, counted on each read. 0 until the field loads.'),
-  pricing: SlotPricingSchema.nullable().describe('The values the event\'s first slot\'s set was last priced with for budget contests (#2044), or null until it is priced. Locked at release; its salaryCap is the cap of every budget contest on the event.'),
+  salaryCap: z.number().int().nullable().describe('Whole dollars: the budget the prices of the event\'s first slot\'s set were last worked out from (#2044), and the cap of every budget contest picking from that set. Null until it is priced. Locked at release.'),
   tierLayout: SlotTierLayoutSchema.nullable().describe('The tier layout the event\'s first slot\'s set was last auto-tiered with (#2044): its tier profile\'s, with any tier size an admin sent instead. Null until the set is first auto-tiered. Hand placements do not change it.'),
   readinessStatus: EventReadinessStatusDtoSchema.describe('Contest-setup readiness right now.'),
   contestEligible: z.boolean().describe('Whether a contest can be created on the event right now: it is released, its field is loaded, and it has not started.'),
@@ -314,26 +314,9 @@ export const ReplaceSportEventTierAssignmentsRequestSchema = z.object({
     tierKey: z.string(),
     tierOrderIndex: z.number().int(),
   })).min(1).describe('The full desired placement, applied all or none.'),
-  note: z.string().trim().min(1).max(500).nullable().describe('Why the admin is placing participants by hand (#3287). Required when the save moves a participant to another tier, on every event, test events included (#3870): each move is then a hand placement the tiering calculation holds to until the override is removed (422 ADMIN_OVERRIDE_NOTE_REQUIRED without one). Null for a save that only reorders within tiers.'),
+  note: z.string().trim().min(1).max(NOTE_MAX_LENGTH).nullable().describe('Why the admin is placing participants by hand (#3287). Required when the save moves a participant to another tier, on every event, test events included (#3870): each move is then a hand placement the tiering calculation holds to until the override is removed (422 ADMIN_OVERRIDE_NOTE_REQUIRED without one). Null for a save that only reorders within tiers.'),
 }).describe('The drag-and-drop tier save.');
 export type ReplaceSportEventTierAssignmentsRequest = z.infer<typeof ReplaceSportEventTierAssignmentsRequestSchema>;
-
-const AutoAssignSportEventPricesRequestSchema = SlotPricingSchema.describe(
-  'Prices the active field on the budget curve with these values, best seed first and golfers with no seed last, and records them on the slot as its pricing (#2044). The values usually come from a Budget pricing profile, possibly changed; platformPricingProfileId names that profile (404 PLATFORM_PRICING_PROFILE_NOT_FOUND for none).',
-);
-export type AutoAssignSportEventPricesRequest = z.infer<typeof AutoAssignSportEventPricesRequestSchema>;
-
-const SportEventPricePreviewQuerySchema = SlotPricingSchema.omit({ platformPricingProfileId: true }).describe(
-  'Pricing values to preview on a slot\'s active field before assigning them (#2107): the same five values autoAssignEventSlotPrices takes, without the profile they started from.',
-);
-export type SportEventPricePreviewQuery = z.infer<typeof SportEventPricePreviewQuerySchema>;
-
-const SportEventPricePreviewResponseSchema = z.object({
-  activeParticipantCount: z.number().int().describe('The participants the slot\'s prices would go to: its active field, less anyone knocked out in an earlier slot.'),
-  bestPrice: z.number().int().nullable().describe('Whole dollars: the first participant\'s price on the curve; null with no active participant.'),
-  worstPrice: z.number().int().nullable().describe('Whole dollars: the last participant\'s price on the curve; null with no active participant.'),
-}).describe('What pricing a slot\'s active field with the values sent would charge its best and worst participant (#2107). Nothing is written.');
-export type SportEventPricePreviewResponse = z.infer<typeof SportEventPricePreviewResponseSchema>;
 
 // --- SportEventParticipant — the Participant↔SportEvent edge ----------------------
 
@@ -459,13 +442,13 @@ export const UpdateSportEventParticipantsRequestSchema = z.object({
     price: z.number().nullable().optional().describe('A price set by hand (#3287): held against the pricing calculation by a root admin override until it is removed. Null is refused: an entered price is cleared by removing its override (422 ADMIN_OVERRIDE_REMOVE_TO_CLEAR).'),
     tierKey: z.string().min(1).optional().describe('Moves the participant last into this tier by hand, in the same save (#3287): held against the tiering calculation by a root admin override until it is removed. Only before release; 422 UNKNOWN_TIER_KEY for a key the event has no tier for.'),
   })).min(1).describe('Field rows to patch, all or none. Omitted fields are left alone; an entered value is cleared by removing its override, on every event (#3870).'),
-  note: z.string().trim().min(1).max(500).nullable().describe('Why the admin is entering the values. Required on every event, test events included (#3870), when the save changes a ranking, seed or odds (each then a fill the feed\'s first value replaces, #3286), or a price or tier (each then held by hand against the calculation, #3287).'),
+  note: z.string().trim().min(1).max(NOTE_MAX_LENGTH).nullable().describe('Why the admin is entering the values. Required on every event, test events included (#3870), when the save changes a ranking, seed or odds (each then a fill the feed\'s first value replaces, #3286), or a price or tier (each then held by hand against the calculation, #3287).'),
 }).describe('One save of the field grid.');
 export type UpdateSportEventParticipantsRequest = z.infer<typeof UpdateSportEventParticipantsRequestSchema>;
 
 const SetFieldRowStatusRequestSchema = z.object({
   toStatus: SportEventParticipantStatusDtoSchema.describe('The status to move the row to: one of the moves listEventParticipantAdminActions offers.'),
-  note: z.string().trim().min(1).max(500).nullable().describe('Why the admin is moving it. Required on every event, test events included (#3870), where the move is a correction that holds the feed\'s differing status out until it agrees or the override is removed (#3286).'),
+  note: z.string().trim().min(1).max(NOTE_MAX_LENGTH).nullable().describe('Why the admin is moving it. Required on every event, test events included (#3870), where the move is a correction that holds the feed\'s differing status out until it agrees or the override is removed (#3286).'),
 }).describe('A root admin moves one field row\'s status by hand (#3300).');
 export type SetFieldRowStatusRequest = z.infer<typeof SetFieldRowStatusRequestSchema>;
 
@@ -485,7 +468,7 @@ export type FieldRowPlaceResponse = z.infer<typeof FieldRowPlaceResponseSchema>;
 const EnterFieldRowPlaceRequestSchema = z.object({
   position: z.number().int().min(1).describe('The row\'s place in its event: 1 is best.'),
   tied: z.boolean().describe('Whether another row shares the place: it is then shown "T3".'),
-  note: z.string().trim().min(1).max(500).describe('Why the admin is entering the place. The place stands over the feed\'s until the feed states the same place or the override is removed.'),
+  note: z.string().trim().min(1).max(NOTE_MAX_LENGTH).describe('Why the admin is entering the place. The place stands over the feed\'s until the feed states the same place or the override is removed.'),
 }).describe('A root admin\'s place for one field row, where the event\'s place is fed (#3284).');
 export type EnterFieldRowPlaceRequest = z.infer<typeof EnterFieldRowPlaceRequestSchema>;
 
@@ -529,13 +512,9 @@ registerSchema('SportEventTierListResponse', SportEventTierListResponseSchema);
 registerSchema('ReplaceSportEventTiersRequest', ReplaceSportEventTiersRequestSchema);
 registerSchema('AutoAssignSportEventTiersRequest', AutoAssignSportEventTiersRequestSchema);
 registerSchema('ReplaceSportEventTierAssignmentsRequest', ReplaceSportEventTierAssignmentsRequestSchema);
-registerSchema('SlotPricing', SlotPricingSchema);
 registerSchema('SlotTierLayout', SlotTierLayoutSchema);
-registerSchema('AutoAssignSportEventPricesRequest', AutoAssignSportEventPricesRequestSchema);
-registerSchema('SportEventPricePreviewQuery', SportEventPricePreviewQuerySchema);
 registerSchema('SportEventTiersReplacePreviewQuery', SportEventTiersReplacePreviewQuerySchema);
 registerSchema('SportEventTiersReplacePreviewResponse', SportEventTiersReplacePreviewResponseSchema);
-registerSchema('SportEventPricePreviewResponse', SportEventPricePreviewResponseSchema);
 registerSchema('SportEventParticipantValuationDto', SportEventParticipantValuationDtoSchema);
 registerSchema('SportEventParticipantStandingDto', SportEventParticipantStandingDtoSchema);
 registerSchema('SportEventParticipantRoundDto', SportEventParticipantRoundDtoSchema);

@@ -116,7 +116,7 @@ describe('POST /leagues/:id/contest-management/contests/:contestId/entry-reminde
     await enter(contestId, drafting.squadId, false);
     await enter(contestId, entered.squadId, true);
     await getPrisma().emailOptOut.create({ data: { userId: optedOut.userId, category: EmailCategory.CONTEST_UPDATES } });
-    await expect(offerOn(contestId, commissioner.headers)).resolves.toEqual({ block: null, availableAgainAt: null });
+    await expect(offerOn(contestId, commissioner.headers)).resolves.toEqual({ block: null, availableAgainAt: null, unlockedBy: null });
 
     const pressed = await runningEveryBackgroundJob(() => press(leagueId, contestId, commissioner.headers));
 
@@ -135,7 +135,7 @@ describe('POST /leagues/:id/contest-management/contests/:contestId/entry-reminde
     expect(emails.map((email) => email.recipientUserId)).not.toContain(entered.userId);
     expect(emails.every((email) => email.subjectEntryReminderSends[0]?.contestEntryReminderSendId === sent.id)).toBe(true);
 
-    await expect(offerOn(contestId, commissioner.headers)).resolves.toEqual({ block: 'SENT_RECENTLY', availableAgainAt: new Date(expectDefined(row).sentAt.getTime() + 24 * HOUR).toISOString() });
+    await expect(offerOn(contestId, commissioner.headers)).resolves.toEqual({ block: 'SENT_RECENTLY', availableAgainAt: new Date(expectDefined(row).sentAt.getTime() + 24 * HOUR).toISOString(), unlockedBy: null });
     await expect(offerOn(contestId, absent.headers)).resolves.toBeNull();
   });
 

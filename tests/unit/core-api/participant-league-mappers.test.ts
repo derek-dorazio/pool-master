@@ -190,6 +190,7 @@ describe('league membership and invitation mappers', () => {
       expiresAt: null,
       emailStatus: null,
       emailSkipReason: null,
+      hasEmailProblem: false,
       createdAt: '2026-01-01T00:00:00.000Z',
     });
   });
@@ -212,6 +213,22 @@ describe('league membership and invitation mappers', () => {
       emailStatus: 'SKIPPED',
       emailSkipReason: 'OPTED_OUT',
     });
+  });
+
+  it.each([
+    [EmailMessageStatus.SENT, undefined, false],
+    [EmailMessageStatus.DELIVERED, undefined, false],
+    [EmailMessageStatus.QUEUED, undefined, false],
+    [EmailMessageStatus.BOUNCED, undefined, true],
+    [EmailMessageStatus.COMPLAINED, undefined, true],
+    [EmailMessageStatus.FAILED, undefined, true],
+    [EmailMessageStatus.SKIPPED, EmailSkipReason.SUPPRESSED, true],
+    [EmailMessageStatus.SKIPPED, EmailSkipReason.OPTED_OUT, false],
+    [EmailMessageStatus.SKIPPED, EmailSkipReason.EMAIL_DISABLED, false],
+  ])('says whether an invitation whose email is %s (skip reason %s) has an email problem: %s (#4391)', (status, skipReason, hasEmailProblem) => {
+    const invitation: LeagueInvitation = { ...joinLink, email: 'sam@example.test', inviteType: InviteType.EMAIL };
+
+    expect(mapLeagueInvitationToDto(invitation, { status, skipReason }, new Date()).hasEmailProblem).toBe(hasEmailProblem);
   });
 
   it('lists the invitations as read with each state and what it allows as of the read, and passes the join link the service named', () => {

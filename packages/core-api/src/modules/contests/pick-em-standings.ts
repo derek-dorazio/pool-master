@@ -8,11 +8,10 @@
 import type { ContestConfigurationRepository, ContestEntrySeasonPrediction, WeekPollReader } from '@poolmaster/shared/db';
 import {
   type ContestEntry,
-  ContestEntryStatus,
   ContestType,
   MatchStatus,
   isPickEmScoring,
-  contestEntrySlotStatus,
+  isEntrySubmittedOn,
   contestEntrySlotTiebreaker,
   tiebreakerActual,
   standingPicks,
@@ -156,7 +155,7 @@ export async function loadPickEmWeekStandings<Entry extends ContestEntry>(
   { slot, sportEventId, scoring, entries: contestEntries, polls }: PickEmWeekToRank<Entry>,
 ): Promise<PickEmWeekStandings<Entry>> {
   const entrySlotId = slot.contestSeasonSlotId;
-  const entries = contestEntries.filter((entry) => contestEntrySlotStatus(entry, entrySlotId) === ContestEntryStatus.SUBMITTED);
+  const entries = contestEntries.filter((entry) => isEntrySubmittedOn(entry, entrySlotId));
   const [matches, slotPicks] = await Promise.all([
     deps.gameResults.slotResults(sportEventId, slot.seasonSlotId),
     deps.gamePicks.findInSeasonSlots(entries.map((entry) => entry.id), [slot.seasonSlotId]),

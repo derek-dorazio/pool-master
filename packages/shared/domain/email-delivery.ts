@@ -1,4 +1,4 @@
-import { EmailMessageStatus, OptionalEmailCategory, type EmailCategory } from '@poolmaster/contract';
+import { EmailMessageStatus, EmailSkipReason, OptionalEmailCategory, type EmailCategory } from '@poolmaster/contract';
 import type { AnyStatusMove, FromsInto, StatusMove, StatusMoves } from './status-moves';
 
 /**
@@ -45,8 +45,50 @@ export const DELIVERY_OUTCOME_FROM = {
 } as const satisfies { readonly [To in DeliveryOutcomeStatus]: readonly FromsInto<typeof EMAIL_MESSAGE_STATUS_MOVES, To>[] };
 
 
+/**
+ * Whether an email in each status did not reach the person for a reason its sender should act on:
+ * it failed, bounced or was marked as spam. A skipped email is decided by why it was skipped.
+ */
+const STATUS_IS_PROBLEM = {
+  [EmailMessageStatus.QUEUED]: false,
+  [EmailMessageStatus.SENDING]: false,
+  [EmailMessageStatus.SENT]: false,
+  [EmailMessageStatus.DELIVERED]: false,
+  [EmailMessageStatus.FAILED]: true,
+  [EmailMessageStatus.SKIPPED]: false,
+  [EmailMessageStatus.BOUNCED]: true,
+  [EmailMessageStatus.COMPLAINED]: true,
+} as const satisfies Record<EmailMessageStatus, boolean>;
+
+/**
+ * Whether an email has a problem its sender should act on (#4391), such as by trying another
+ * address: it failed, bounced or was marked as spam, or was not sent because the address is on the
+ * suppression list. An email a setting, a plan or the recipient's own choice held back has none, and
+ * neither has a thing no email was sent for (null), such as a join link.
+ */
+export function emailHasProblem(email: { status: EmailMessageStatus; skipReason?: EmailSkipReason } | null): boolean {
+  return email !== null && (STATUS_IS_PROBLEM[email.status] || email.skipReason === EmailSkipReason.SUPPRESSED);
+}
 
 /** Whether a member can turn this email category off. */
 export function isOptionalEmailCategory(category: EmailCategory): category is OptionalEmailCategory {
   return Object.values<EmailCategory>(OptionalEmailCategory).includes(category);
 }
+
+/** The most addresses or domains the limit on who is sent email may name (#450). */
+export const EMAIL_ALLOWED_RECIPIENTS_MAX = 100;
+
+/** The furthest ahead of a contest's picks closing an entry reminder may go (#845). */
+export const ENTRY_REMINDER_HOURS_MAX = 168;
+
+/** The most entry reminders a contest's picks closing may send (#845). */
+export const ENTRY_REMINDERS_MAX = 5;
+
+/** The longest a commissioner may be made to wait between two entry reminders sent by hand (#4109). */
+export const MANUAL_ENTRY_REMINDER_WAIT_HOURS_MAX = 168;
+
+/** The longest after a round, week or event finishes that its standings email may wait (#877). */
+export const STANDINGS_BUFFER_MINUTES_MAX = 240;
+
+/** The longest after members are told an event's start moved that a feed's next move may stay untold (#1735). */
+export const RESCHEDULE_NOTICE_GAP_HOURS_MAX = 168;

@@ -17,6 +17,7 @@ import {
 } from '@poolmaster/shared/domain';
 import { SeasonCompetitionStatusService } from '../../../packages/core-api/src/modules/events/season-competition-status-service';
 import { insideUnitOfWork } from '../../support/unit-of-work';
+import { ofKind } from '../../support/slot-kind-definitions';
 
 const decidedFinal = (winner: string, seasonSlotId = 'final') => ({
   seasonSlotId,
@@ -208,7 +209,7 @@ describe('SeasonCompetitionStatusService.refreshCompetition', () => {
 
 /** An event as its writer read it, playing one slot of the given kind. */
 function eventPlaying(id: string, slotKind: SlotKind): Pick<SportEvent, 'id' | 'slotDefinitions'> {
-  return { id, slotDefinitions: [{ id: `${id}-slot`, slotKind, canEndTied: false, periods: null, matchFormat: MatchFormat.HEAD_TO_HEAD }] };
+  return { id, slotDefinitions: [{ id: `${id}-slot`, ...ofKind(slotKind), canEndTied: false, periods: null, matchFormat: MatchFormat.HEAD_TO_HEAD }] };
 }
 
 describe('SeasonCompetitionStatusService.refreshCompetition and refreshOfEvents', () => {

@@ -47,6 +47,7 @@ import { createSlottedEvent } from '../../support/slotted-events';
 import { fakeSportDataProvider } from '../../support/fake-sport-data-provider';
 import { selectSyncProvider } from '../../support/league-sync';
 import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
+import { kindDefinitionOf } from '../../support/slot-kind-definitions';
 
 /** The seeded BALLDONTLIE Provider row the syncs' findings are raised under (#3406), read once the database is set up. */
 let PROVIDER_ROW_ID: string;
@@ -332,7 +333,7 @@ describe('Golf round scores — bounded by the event\'s scheduled rounds', () =>
     const service = calledVia(createStrokePlayResultService(integrationAdapters(), integrationSyncFindings(), integrationEventDerivations()), viaRootAdminWriteRoute, { persistRoundUpdatesForSportEvent: viaScoreSyncUnit });
 
     await expect(enterRounds(service, event.id, 2, [row(rory.participant.id)]))
-      .rejects.toMatchObject({ code: 'ROUND_BEYOND_SCHEDULE', statusCode: 422 });
+      .rejects.toMatchObject({ code: 'ROUND_BEYOND_SCHEDULE' });
     expect(await getPrisma().sportEventRound.count({ where: { sportEventId: event.id, roundNumber: 2 } })).toBe(0);
   });
 
@@ -341,7 +342,7 @@ describe('Golf round scores — bounded by the event\'s scheduled rounds', () =>
     const service = calledVia(createStrokePlayResultService(integrationAdapters(), integrationSyncFindings(), integrationEventDerivations()), viaRootAdminWriteRoute, { persistRoundUpdatesForSportEvent: viaScoreSyncUnit });
 
     await expect(service.updateRoundScore(event.id, 1, rory.sep.id, { thru: 9 }, ADMIN_SOURCE))
-      .rejects.toMatchObject({ code: 'ROUND_VALUES_REQUIRED', statusCode: 422 });
+      .rejects.toMatchObject({ code: 'ROUND_VALUES_REQUIRED' });
     expect(await roundCount(rory.sep.id)).toBe(0);
     expect(await getPrisma().sportEventParticipantStanding.count({ where: { sportEventParticipantId: rory.sep.id } })).toBe(0);
   });
@@ -1061,7 +1062,7 @@ describe('SportEventRepository', () => {
         sport: Sport.GOLF,
         scoringFamily: ScoringFamily.STROKE_PLAY,
         fieldSource: CompetitionFieldSource.FEED,
-        slotDefinitions: [{ slotKind: SlotKind.TOURNAMENT, matchFormat: MatchFormat.FIELD }],
+        slotDefinitions: [{ kindDefinition: kindDefinitionOf(SlotKind.TOURNAMENT), matchFormat: MatchFormat.FIELD }],
         holdsUndecidedGame: false,
       });
       // The relations are joined (#3786): the slots' kinds and the undecided Games' count add no statement.

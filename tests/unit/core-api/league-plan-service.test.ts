@@ -1,7 +1,6 @@
 import { LeagueStatus, LeaguePlan, LeaguePlanChangeReason } from '@poolmaster/shared/domain';
 import { LeaguePlanService, type LeaguePlanServiceDeps } from '../../../packages/core-api/src/modules/plans/league-plan-service';
 import { PLAN_SETTINGS } from '../../../packages/core-api/src/modules/plans/plan-settings';
-import { LeagueNotFoundError, LeagueOperationError } from '../../../packages/core-api/src/modules/leagues/service';
 import { inMemoryLeagueWorld } from '../../support/in-memory-league-world';
 import { createPlanEntitlements } from '../../../packages/core-api/src/modules/plans/wiring';
 import { PLAN_DEFINITION_PORTS } from '../../support/plan-entitlements';
@@ -52,7 +51,7 @@ describe('LeaguePlanService.saveAsRootAdmin: one Customers › Leagues save (#31
     const league = world.addLeague({ plan: LeaguePlan.PRO });
 
     await expect(service.saveAsRootAdmin(league.id, {}, rootAdmin.userId)).resolves.toMatchObject({ id: league.id, plan: LeaguePlan.PRO });
-    await expect(service.saveAsRootAdmin('missing', {}, rootAdmin.userId)).rejects.toBeInstanceOf(LeagueNotFoundError);
+    await expect(service.saveAsRootAdmin('missing', {}, rootAdmin.userId)).rejects.toMatchObject({ code: 'LEAGUE_NOT_FOUND' });
   });
 
   it('lets a root admin pick a plan commissioners cannot pick yet', async () => {
@@ -119,7 +118,7 @@ describe('LeaguePlanService', () => {
 
     const attempt = service.changePlan(league.id, LeaguePlan.FREE, commissioner);
 
-    await expect(attempt).rejects.toMatchObject({ code: 'LEAGUE_PLAN_CHANGED', statusCode: 409 });
+    await expect(attempt).rejects.toMatchObject({ code: 'LEAGUE_PLAN_CHANGED' });
     expect((await world.leagues.findById(league.id))?.plan).toBe(LeaguePlan.PRO);
     expect(world.planChanges.map((change) => change.toPlan)).toEqual([LeaguePlan.PRO]);
   });
@@ -128,7 +127,7 @@ describe('LeaguePlanService', () => {
     const { service, commissioner } = setup();
 
     await expect(service.changePlan('missing-league', LeaguePlan.FREE, commissioner))
-      .rejects.toBeInstanceOf(LeagueNotFoundError);
+      .rejects.toMatchObject({ code: 'LEAGUE_NOT_FOUND' });
   });
 
   it('rejects a plan change for an inactive league, which is read-only, and logs nothing', async () => {
@@ -137,7 +136,6 @@ describe('LeaguePlanService', () => {
 
     const attempt = service.changePlan(league.id, LeaguePlan.FREE, commissioner);
 
-    await expect(attempt).rejects.toBeInstanceOf(LeagueOperationError);
     await expect(attempt).rejects.toMatchObject({ code: 'LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE' });
     expect(world.planChanges).toEqual([]);
     expect((await world.leagues.findById(league.id))?.plan).toBe(LeaguePlan.PLATINUM);
@@ -149,7 +147,7 @@ describe('LeaguePlanService', () => {
 
     const attempt = service.changePlan(league.id, LeaguePlan.PLATINUM, commissioner);
 
-    await expect(attempt).rejects.toMatchObject({ code: 'LEAGUE_PLAN_NOT_AVAILABLE', statusCode: 400 });
+    await expect(attempt).rejects.toMatchObject({ code: 'LEAGUE_PLAN_NOT_AVAILABLE' });
     expect((await world.leagues.findById(league.id))?.plan).toBe(LeaguePlan.PREMIUM);
     expect(world.planChanges).toEqual([]);
   });
@@ -205,7 +203,7 @@ describe('LeaguePlanService', () => {
   it('refuses to extend the gift of a league that does not exist', async () => {
     const { service, rootAdmin } = setup();
 
-    await expect(service.extendRenewal('missing-league', 3, rootAdmin.userId)).rejects.toBeInstanceOf(LeagueNotFoundError);
+    await expect(service.extendRenewal('missing-league', 3, rootAdmin.userId)).rejects.toMatchObject({ code: 'LEAGUE_NOT_FOUND' });
   });
 
   it('extends every gift that still runs and ends sooner, leaving ended gifts, later ones and leagues moved off the gift plan alone', async () => {

@@ -21,14 +21,17 @@ import {
   PlanFeature,
   PlanFeatureGroupOrder,
   PlanFeatureOrder,
+  whatPlanAdds,
   type League,
   type LeaguePlan,
   type LeaguePlanDefinition,
+  type LeaguePlanPricing,
+  type PlanAdditions,
   type PlanFeatureDefinition,
   type PlanFeatureGroup,
 } from '@poolmaster/shared/domain';
 import type { PlanConfig } from '@poolmaster/shared/dto';
-import { LeagueNotFoundError } from '../leagues/service';
+import { leagueNotFoundError } from '../leagues/service';
 
 /** What a league on one plan may do. */
 export interface PlanEntitlements {
@@ -44,8 +47,25 @@ export interface PlanEntitlements {
   switchedOff: ReadonlySet<PlanFeature>;
   /** Whether a commissioner may move their league to it; a root admin may set any plan. */
   commissionerSelectable: boolean;
-  /** Every feature that emails about the events of the league's favorite sports (#851), in the plan or not. */
-  favoriteSportEmailFeatures: readonly PlanFeature[];
+  /** Every feature the plan leaves out, each with the lowest plan that has it (#4510), in `PlanFeature` order. */
+  lockedFeatures: readonly LockedPlanFeature[];
+  /**
+   * The lowest plan with an email about the events of the league's favorite sports (#851), or null
+   * when this plan already has one.
+   */
+  favoriteSportEmailsUnlockedBy: LeaguePlan | null;
+}
+
+/** A feature a plan leaves out, and the lowest plan that has it. */
+export interface LockedPlanFeature {
+  feature: PlanFeature;
+  unlockedBy: LeaguePlan;
+}
+
+/** One plan as the plan list compares it (#4510): what it allows, what kind of price it has and what it adds. */
+export interface ComparedPlan extends PlanEntitlements {
+  pricing: LeaguePlanPricing;
+  adds: PlanAdditions;
 }
 
 /** One group the Plans page lists features under, with how many of its features each plan has. */
@@ -73,6 +93,16 @@ export class PlanEntitlementsService {
       plan: this.deps.planDefinitions.definitionOf(plan),
       features: this.deps.featureDefinitions.allDefinitions(),
     });
+  }
+
+  /** Every plan, lowest first, each with its pricing kind and what it adds to the plan below. */
+  comparedPlans(): ComparedPlan[] {
+    const plans = LEAGUE_PLANS.map((plan) => this.forPlan(plan));
+    return plans.map((entitlements, index) => ({
+      ...entitlements,
+      pricing: this.deps.planDefinitions.definitionOf(entitlements.plan).pricing,
+      adds: whatPlanAdds(entitlements, plans[index - 1] ?? null),
+    }));
   }
 
   /** The lowest plan that has `feature` under the current PLAN_CONFIG; every plan above it has it too. */
@@ -128,7 +158,7 @@ export class PlanEntitlementsService {
   async forLeague(leagueId: string): Promise<PlanEntitlements> {
     const league = await this.deps.leagues.findById(leagueId);
     if (!league) {
-      throw new LeagueNotFoundError(leagueId);
+      throw leagueNotFoundError(leagueId);
     }
     return this.forLeagueRow(league);
   }
@@ -145,17 +175,32 @@ export function resolvePlanEntitlements(
     ENTRIES_PER_CONTEST: config.caps.ENTRIES_PER_CONTEST[plan],
     SPORTS_LEAGUES_PER_YEAR: config.caps.SPORTS_LEAGUES_PER_YEAR[plan],
   } satisfies Record<PlanCap, number | null>;
-  const features = new Set(
-    Object.values(PlanFeature).filter((feature) => LEAGUE_PLANS.indexOf(config.features[feature]) <= rank),
-  );
+  const startsAbove = (feature: PlanFeature) => LEAGUE_PLANS.indexOf(config.features[feature]) > rank;
+  const features = new Set(Object.values(PlanFeature).filter((feature) => !startsAbove(feature)));
   return {
     plan,
     caps,
     features,
     switchedOff: new Set(),
     commissionerSelectable: definitions.plan.commissionerSelectable,
-    favoriteSportEmailFeatures: definitions.features.filter((feature) => feature.sentForFavoriteSports).map(({ code }) => code),
+    lockedFeatures: Object.values(PlanFeature).filter(startsAbove).map((feature) => ({ feature, unlockedBy: config.features[feature] })),
+    favoriteSportEmailsUnlockedBy: lowestPlanWithFavoriteSportEmail(features, config, definitions.features),
   };
+}
+
+/** The lowest plan any favorite-sport email starts at, or null when `inPlan` already has one. */
+function lowestPlanWithFavoriteSportEmail(inPlan: ReadonlySet<PlanFeature>, config: PlanConfig, definitions: readonly PlanFeatureDefinition[]): LeaguePlan | null {
+  const emails = definitions.filter((feature) => feature.sentForFavoriteSports).map(({ code }) => code);
+  if (emails.some((feature) => inPlan.has(feature))) return null;
+  return LEAGUE_PLANS.find((plan) => emails.some((feature) => config.features[feature] === plan)) ?? null;
+}
+
+/**
+ * The lowest plan with `feature`, for a league whose plan leaves it out, or null when its plan has it,
+ * on or switched off: the one plan a locked feature's "Included with Pro." names (#4510).
+ */
+export function planUnlocking(entitlements: Pick<PlanEntitlements, 'lockedFeatures'>, feature: PlanFeature): LeaguePlan | null {
+  return entitlements.lockedFeatures.find((locked) => locked.feature === feature)?.unlockedBy ?? null;
 }
 
 /**

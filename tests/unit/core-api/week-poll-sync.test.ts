@@ -1,11 +1,12 @@
-import { EventGrouping, MatchFormat, ProviderCode, StartPrecision, ProviderSeasonType, ProviderSyncFindingKind, ProviderSyncFindingReason, SeasonSlotStatus, SlotKind, SlotProviderMatchType, type ProviderPlace, type ProviderWeekPoll, samePlace, type SyncSeasonSlot } from '@poolmaster/shared/domain';
+import { EventGrouping, MatchFormat, ProviderCode, StartPrecision, ProviderSeasonType, ProviderSyncFindingKind, ProviderSyncFindingReason, SeasonSlotStatus, SlotKind, SlotProviderMatchType, type ProviderPlace, type ProviderWeekPoll, samePlace, type SyncSeasonSlot, AutoWriteFlag } from '@poolmaster/shared/domain';
 import type { ParticipantAtProvider } from '@poolmaster/shared/db';
+import type { WeekPollSlot } from '../../../packages/core-api/src/modules/events/sync-slots-reader';
 import { WeekPollSync } from '../../../packages/core-api/src/modules/events/week-poll-sync';
 import { EventWrite } from '../../../packages/core-api/src/modules/events/event-derivations';
 import { AdminOverrideFact, AdminOverrideKind, type StandingAdminOverride } from '@poolmaster/shared/domain';
-import { AutoWriteFlag } from '../../../packages/core-api/src/modules/admin-overrides/decide-auto-write';
 import { factAt, standingOverrideOn } from '../../support/standing-overrides';
 import { seasonPollSizeOf } from '../../support/week-polls';
+import { ofKind } from '../../support/slot-kind-definitions';
 
 /** The sync's options, as its constructor takes them. */
 type WeekPollSyncOptions = ConstructorParameters<typeof WeekPollSync>[0];
@@ -22,9 +23,9 @@ const LATE = new Date('2026-10-03T04:00:00Z');
 
 
 /** Week 6's Season slot as the sync's slot read gives it: scheduled, its event made and its Games placed. */
-function slot(overrides: Partial<SyncSeasonSlot> = {}): SyncSeasonSlot {
+function slot(overrides: Partial<SyncSeasonSlot> = {}): SyncSeasonSlot & WeekPollSlot {
   return {
-    seasonSlotId: 'week-6', status: SeasonSlotStatus.SCHEDULED, matchFormat: MatchFormat.HEAD_TO_HEAD, slotDefinitionId: 'def-6', key: 'WEEK_6', slotKind: SlotKind.WEEK, slotName: null,
+    seasonSlotId: 'week-6', status: SeasonSlotStatus.SCHEDULED, matchFormat: MatchFormat.HEAD_TO_HEAD, slotDefinitionId: 'def-6', key: 'WEEK_6', ...ofKind(SlotKind.WEEK), slotName: null,
     providerPlace: WEEK_6, linkedCode: null, coveredByTemplate: true, placedByWindow: false, sportEventId: 'event-6', eventGrouping: EventGrouping.EVENT_PER_SLOT,
     competitionGrouping: EventGrouping.EVENT_PER_SLOT, testSlot: false, seasonCompetitionId: 'competition-regular', competitionName: null, restOfPhase: false,
     startsAt: new Date('2026-10-03T16:00:00Z'), startsAtPrecision: StartPrecision.DATE_TIME, endsAt: new Date('2026-10-04T04:00:00Z'), endsAtPrecision: StartPrecision.DATE_TIME,
@@ -38,7 +39,7 @@ function mapping(externalId: string): ParticipantAtProvider {
 }
 
 /** A sync over the slots, polls stored, feed answers and team mappings given, recording what it writes. */
-function syncOver(input: { slots?: SyncSeasonSlot[]; polled?: string[]; answers?: ProviderWeekPoll[] | Error; mapped?: string[]; pollRankCount?: number | null; now?: Date; fills?: Array<{ override: StandingAdminOverride; ranks: Array<{ participantId: string; rank: number }> }> }) {
+function syncOver(input: { slots?: WeekPollSlot[]; polled?: string[]; answers?: ProviderWeekPoll[] | Error; mapped?: string[]; pollRankCount?: number | null; now?: Date; fills?: Array<{ override: StandingAdminOverride; ranks: Array<{ participantId: string; rank: number }> }> }) {
   const written: Array<{ seasonSlotId: string; ranks: readonly { participantId: string; rank: number }[] }> = [];
   const fills = input.fills ?? [];
   const polled = new Set([...(input.polled ?? []), ...fills.map(({ override }) => override.subjectId)]);

@@ -5,15 +5,11 @@
  */
 
 import { PrismaSlotProviderMatchType, type PrismaProviderSeasonType } from '@prisma/client';
-import { WINDOW_PLACED_MATCH_TYPES } from './slot-placement';
-import { compareByEnumOrder, ProviderSeasonTypeOrder, seasonPlace, vendorPlace, type ProviderDateSpan, type ProviderPlace, type ProviderSeasonType } from '@poolmaster/shared/domain';
+import { compareByEnumOrder, ProviderSeasonTypeOrder, seasonPlace, vendorPlace, type ProviderDateSpan, type ProviderPlace, type ProviderSeasonType, WINDOW_PLACED_MATCH_TYPES } from '@poolmaster/shared/domain';
 import type { ClientFor } from '../composition/model-owners';
 
 /** The columns of a slot provider mapping row that name its place. */
 export const SLOT_PROVIDER_PLACE_SELECT = { matchType: true, providerValue: true, providerSeasonType: true, providerPlace: true } as const;
-
-/** The match types whose rows name a place. */
-export const PLACE_MATCH_TYPES: readonly PrismaSlotProviderMatchType[] = [PrismaSlotProviderMatchType.SEASON_PLACE, PrismaSlotProviderMatchType.PROVIDER_CODE];
 
 export interface SlotProviderPlaceRow {
   matchType: PrismaSlotProviderMatchType;

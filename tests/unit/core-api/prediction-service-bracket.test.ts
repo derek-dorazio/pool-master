@@ -11,7 +11,7 @@ import { NO_POLLS } from '../../support/week-polls';
 import { AWAY_SIDE, HOME_SIDE, MatchSide, pickSideOf, predictedHomeAndAway, withHomeAway } from '../../support/match-sides';
 import { expect } from '@jest/globals';
 import {
-  PicksSubmitRefusal,
+  CodedError, PicksSubmitRefusal,
   ContestEntryStatus,
   ContestStatus,
   GameSidePickRefusal,
@@ -29,7 +29,6 @@ import {
 } from '@poolmaster/shared/domain';
 import { ContestService } from '../../../packages/core-api/src/modules/contests/service';
 import { PredictionService, type GamePickGame, type GamePicksView } from '../../../packages/core-api/src/modules/selections/prediction-service';
-import { SelectionError } from '../../../packages/core-api/src/modules/selections/selection-errors';
 import type { EventBracketSeats } from '../../../packages/core-api/src/modules/events/event-bracket-seats-reader';
 import {
   EIGHT_SEEDS,
@@ -155,10 +154,10 @@ function seasonSlotsFromRound(world: InMemoryContestWorld, sportEventId: string,
     .filter((seasonSlotId) => laterDefinitions.has(expectDefined(world.seasonSlots.get(seasonSlotId)).slotDefinitionId));
 }
 
-async function expectRefused(promise: Promise<unknown>, code: string, statusCode: number): Promise<SelectionError> {
+async function expectRefused(promise: Promise<unknown>, code: string): Promise<CodedError> {
   const error = await promise.then(() => undefined, (caught: unknown) => caught);
-  if (!(error instanceof SelectionError)) throw new Error(`expected a SelectionError ${code}, got ${String(error)}`);
-  expect(error).toMatchObject({ code, statusCode });
+  if (!(error instanceof CodedError)) throw new Error(`expected a CodedError ${code}, got ${String(error)}`);
+  expect(error).toMatchObject({ code });
   return error;
 }
 
@@ -228,8 +227,7 @@ describe('PredictionService on a bracket — filling it in', () => {
     const context = setup();
     await expectRefused(
       context.service.saveGamePicks({ ...context.input, picks: [{ ...bracketPick(1, 'T1'), confidence: null }, { ...bracketPick(5, 'T8'), confidence: null }] }),
-      'PREDICTION_TEAM_NOT_IN_GAME', 400,
-    );
+      'PREDICTION_TEAM_NOT_IN_GAME');
     expect(context.storedPicks()).toEqual([]);
   });
 
@@ -237,8 +235,7 @@ describe('PredictionService on a bracket — filling it in', () => {
     const context = setup();
     await expectRefused(
       context.service.saveGamePicks({ ...context.input, picks: [{ ...bracketPick(1, 'T1'), confidence: 1 }] }),
-      'PREDICTION_CONFIDENCE_INVALID', 409,
-    );
+      'PREDICTION_CONFIDENCE_INVALID');
   });
 
   it('clears the picks of the two later rounds that followed from a changed first-round pick, in the same save', async () => {
@@ -315,7 +312,7 @@ describe('PredictionService on a bracket — the tiebreaker and submitting', () 
     const context = setup();
     await context.service.saveGamePicks({ ...context.input, picks: CHALK });
 
-    await expectRefused(context.service.submitGamePicks(context.input), 'CONTEST_TIEBREAKER_MISSING', 409);
+    await expectRefused(context.service.submitGamePicks(context.input), 'CONTEST_TIEBREAKER_MISSING');
     expect(context.status()).toBe(ContestEntryStatus.DRAFT);
   });
 
@@ -323,7 +320,7 @@ describe('PredictionService on a bracket — the tiebreaker and submitting', () 
     const context = setup();
     await context.service.saveGamePicks({ ...context.input, picks: CHALK.slice(0, 6) });
 
-    await expectRefused(context.service.submitGamePicks(context.input), 'PREDICTION_WEEK_INCOMPLETE', 409);
+    await expectRefused(context.service.submitGamePicks(context.input), 'PREDICTION_WEEK_INCOMPLETE');
   });
 
   it('submits a bracket with every game picked and a tiebreaker, which it reports it can until then', async () => {
@@ -364,7 +361,7 @@ describe('PredictionService on a bracket — the tiebreaker and submitting', () 
     await context.service.submitGamePicks(context.input);
     context.goLive();
 
-    const error = await expectRefused(context.service.saveGamePicks({ ...context.input, picks: [], tiebreakerValue: 150 }), 'CONTEST_ENTRY_LOCKED', 409);
+    const error = await expectRefused(context.service.saveGamePicks({ ...context.input, picks: [], tiebreakerValue: 150 }), 'CONTEST_ENTRY_LOCKED');
     expect(error.message).toMatch(/tiebreaker/);
     expect(context.tiebreaker()).toBe(140);
   });
@@ -377,8 +374,7 @@ describe('PredictionService on a bracket — the tiebreaker and submitting', () 
 
     await expectRefused(
       context.service.saveGamePicks({ ...context.input, picks: [{ ...bracketPick(7, 'T2'), confidence: null }] }),
-      'PREDICTION_GAME_STARTED', 409,
-    );
+      'PREDICTION_GAME_STARTED');
   });
 });
 
@@ -430,6 +426,56 @@ describe('PredictionService on a bracket — what each viewer sees, and the scor
     expect(game(view, 7).pickScore).toEqual({ outcome: PickOutcome.PENDING, points: null });
     // 1 + 2 + 1 so far, and T1 can still win game 5 (2) and the final (4).
     expect(view).toMatchObject({ points: 4, maxPossiblePoints: 10 });
+  });
+});
+
+describe('PredictionService on a bracket — the round it is on and the champion picked (#4389)', () => {
+  const FIRST_ROUND: ReadonlyMap<number, GameResult> = new Map([1, 2, 3, 4].map((matchNumber) => [matchNumber, { winner: MatchSide.HOME }]));
+
+  /** Alice's chalk bracket, T1 to win it all, submitted, the games then played as given. */
+  async function played(results: ReadonlyMap<number, GameResult>) {
+    const context = setup();
+    await context.service.saveGamePicks({ ...context.input, picks: CHALK, tiebreakerValue: 140 });
+    await context.service.submitGamePicks(context.input);
+    context.goLive();
+    context.playGames(results);
+    return { context, bracket: (await context.service.getGamePicks(context.input)).bracket };
+  }
+
+  it('names no champion until the final is picked, on the first round before any game', async () => {
+    const context = setup();
+    await context.service.saveGamePicks({ ...context.input, picks: CHALK.slice(0, 6) });
+
+    expect((await context.service.getGamePicks(context.input)).bracket).toEqual({ currentRoundNumber: 1, champion: null });
+  });
+
+  it('names the team picked to win the final, still in while it can, with the round moving on once every game of the one before is over', async () => {
+    const { bracket } = await played(FIRST_ROUND);
+
+    expect(bracket).toMatchObject({ currentRoundNumber: 2, champion: { team: { sportEventParticipantId: 'T1', seedNumber: 1 }, fedSeat: null, isOut: false } });
+  });
+
+  it('says the champion is out as soon as the team loses, before the final is played', async () => {
+    const { bracket } = await played(new Map([[1, { winner: MatchSide.AWAY }]]));
+
+    expect(bracket).toMatchObject({ currentRoundNumber: 1, champion: { team: { sportEventParticipantId: 'T1' }, isOut: true } });
+  });
+
+  it('is on no round once the final is played, and the champion that won it is not out', async () => {
+    const { bracket } = await played(new Map([...FIRST_ROUND, [5, { winner: MatchSide.HOME }], [6, { winner: MatchSide.HOME }], [7, { winner: MatchSide.HOME }]]));
+
+    expect(bracket).toMatchObject({ currentRoundNumber: null, champion: { team: { sportEventParticipantId: 'T1' }, isOut: false } });
+  });
+
+  it('tells another team the round and no champion until the bracket is revealed', async () => {
+    const context = setup();
+    await context.service.saveGamePicks({ ...context.input, picks: CHALK, tiebreakerValue: 140 });
+    await context.service.submitGamePicks(context.input);
+    const asBob = { ...context.input, actorUserId: context.bob.id };
+
+    expect((await context.service.getGamePicks(asBob)).bracket).toEqual({ currentRoundNumber: 1, champion: null });
+    context.goLive();
+    expect((await context.service.getGamePicks(asBob)).bracket?.champion?.team?.sportEventParticipantId).toBe('T1');
   });
 });
 
@@ -489,8 +535,7 @@ describe('PredictionService on a bracket — a team withdrawn after the draw (#7
 
     await expectRefused(
       context.service.saveGamePicks({ ...context.input, picks: [{ ...bracketPick(1, 'T1'), confidence: null }] }),
-      'PREDICTION_TEAM_NOT_IN_GAME', 400,
-    );
+      'PREDICTION_TEAM_NOT_IN_GAME');
     await context.service.saveGamePicks({ ...context.input, picks: [{ ...bracketPick(1, 'LL'), confidence: null }] });
 
     expect(context.storedPicks()).toEqual([['m1', 'LL']]);
@@ -552,15 +597,13 @@ describe('PredictionService.previewGames on a bracket setup, before it is saved'
 
     await expectRefused(
       context.service.previewGames({ viewer: { isRootAdmin: false }, sportEventId: eventId(context), rules: BRACKET_RULES, picks: [{ ...bracketPick(99, 'T1'), confidence: null }] }),
-      'PREDICTION_GAME_NOT_FOUND',
-      404,
-    );
+      'PREDICTION_GAME_NOT_FOUND');
   });
 
   it('answers 404 SPORT_EVENT_NOT_FOUND for an unknown event', async () => {
     const context = setup();
 
-    await expectRefused(context.service.previewGames({ viewer: { isRootAdmin: false }, sportEventId: 'no-such-event', rules: BRACKET_RULES, picks: [] }), 'SPORT_EVENT_NOT_FOUND', 404);
+    await expectRefused(context.service.previewGames({ viewer: { isRootAdmin: false }, sportEventId: 'no-such-event', rules: BRACKET_RULES, picks: [] }), 'SPORT_EVENT_NOT_FOUND');
   });
 });
 
@@ -596,18 +639,25 @@ describe('PredictionService on a bracket with a side a play-in feeds (10h.2f.2)'
     expect(game(view, 5).pick).toMatchObject({ fedSeasonSeatId: 'seat-8' });
   });
 
+  it('names a play-in-fed seat picked to win it all as the champion, by its seat (#4389)', async () => {
+    const context = setup({ seats: fedEightSeat });
+    const view = await context.service.saveGamePicks({ ...context.input, picks: [seatPick(1), ...CHALK.slice(1, 4), seatPick(5), expectDefined(CHALK[5]), seatPick(7)] });
+
+    expect(view.bracket?.champion).toMatchObject({ fedSeat: { seasonSeatId: 'seat-8', seedNumber: 8 }, isOut: false });
+  });
+
   it('refuses the team that came through a fed seat, picked as a team, with 422 PICK_FED_SIDE_BY_SEAT', async () => {
     const context = setup({ seats: fedEightSeat });
-    await expectRefused(context.service.saveGamePicks({ ...context.input, picks: [{ ...bracketPick(1, 'T8'), confidence: null }] }), 'PICK_FED_SIDE_BY_SEAT', 422);
+    await expectRefused(context.service.saveGamePicks({ ...context.input, picks: [{ ...bracketPick(1, 'T8'), confidence: null }] }), 'PICK_FED_SIDE_BY_SEAT');
     expect(context.storedPicks()).toEqual([]);
   });
 
   it('refuses a seat no play-in of the bracket feeds with 422 PICK_SEAT_NOT_FED, and any seat on a bracket with no play-in', async () => {
     const fed = setup({ seats: fedEightSeat });
-    await expectRefused(fed.service.saveGamePicks({ ...fed.input, picks: [{ ...seatPick(1), fedSeasonSeatId: 'seat-1' }] }), 'PICK_SEAT_NOT_FED', 422);
+    await expectRefused(fed.service.saveGamePicks({ ...fed.input, picks: [{ ...seatPick(1), fedSeasonSeatId: 'seat-1' }] }), 'PICK_SEAT_NOT_FED');
 
     const unfed = setup();
-    await expectRefused(unfed.service.saveGamePicks({ ...unfed.input, picks: [seatPick(1)] }), 'PICK_SEAT_NOT_FED', 422);
+    await expectRefused(unfed.service.saveGamePicks({ ...unfed.input, picks: [seatPick(1)] }), 'PICK_SEAT_NOT_FED');
   });
 
   it('refuses with 422 PICK_SEAT_NOT_FED a seat another event\'s play-in feeds, as a pick is held to its own event\'s fed seats', async () => {
@@ -620,7 +670,7 @@ describe('PredictionService on a bracket with a side a play-in feeds (10h.2f.2)'
     };
     const context = setup({ seats: fedEightSeat, otherEventSeats });
 
-    await expectRefused(context.service.saveGamePicks({ ...context.input, picks: [{ ...seatPick(1), fedSeasonSeatId: 'other-seat-8' }] }), 'PICK_SEAT_NOT_FED', 422);
+    await expectRefused(context.service.saveGamePicks({ ...context.input, picks: [{ ...seatPick(1), fedSeasonSeatId: 'other-seat-8' }] }), 'PICK_SEAT_NOT_FED');
     expect(context.storedPicks()).toEqual([]);
   });
 });

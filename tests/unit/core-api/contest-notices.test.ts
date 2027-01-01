@@ -35,6 +35,7 @@ import { gameReadersOver, inMemoryMatchReads, noGames } from '../../support/in-m
 import { InMemoryContestWorld } from '../../support/in-memory-contest-world';
 import { ContestEventChangedEmailsJobPayloadSchema } from '../../../packages/core-api/src/modules/notifications/contest-email-job-requests';
 import type { WholeSportEvent } from '../../support/sport-event-reads';
+import { emailTemplateDefinitions } from '../../support/email-template-definitions';
 
 const STARTS_AT = new Date('2026-04-09T11:40:00.000Z');
 /** A start an event moved from, before `STARTS_AT`. */
@@ -46,7 +47,7 @@ describe('ContestNotices', () => {
   let outbox: InMemoryEmailMessages;
   let matches: SportEventRoundMatchResults[];
   let tierCount: number;
-  /** The cap of every event's covered slot, as the tier service reads it from the slot's pricing. */
+  /** The cap of every event's covered slot, as the tier service reads it from the slot. */
   let salaryCap: number | null;
   let final: ContestFinalStandings;
   let logger: ReturnType<typeof fakeLogger>;
@@ -77,7 +78,7 @@ describe('ContestNotices', () => {
 
   function notices(overrides: Partial<ContestNoticeDeps> = {}): ContestNotices {
     const config = EMAIL_SETTINGS.defaults('prod');
-    const email = new EmailService({ now: () => new Date(),
+    const email = new EmailService({ emailTemplateDefinitions, now: () => new Date(),
       messages: outbox,
       providerName: 'smtp',
       readConfig: () => config,
@@ -89,7 +90,7 @@ describe('ContestNotices', () => {
       logger,
     });
     // An event change the feed sync job writes builds these notices (#3414).
-    return calledVia(new ContestNotices({
+    return calledVia(new ContestNotices({ emailTemplateDefinitions,
       contests: world.contestRepo(),
       configurations: world.configurationRepo(),
       sportEvents: {
@@ -251,7 +252,7 @@ describe('ContestNotices', () => {
     });
 
     it.each([
-      ['its covered slot\'s salary cap, read from the slot\'s pricing', 50_000, 'Pick 6 golfers whose prices fit under the $50,000 salary cap.'],
+      ['its covered slot\'s salary cap, read from the slot', 50_000, 'Pick 6 golfers whose prices fit under the $50,000 salary cap.'],
       ['no amount while its slot is not priced', null, 'Pick 6 golfers whose prices fit under the salary cap.'],
     ])('states a budget contest\'s rules with %s, never a cap on its rules', async (_case, cap, rules) => {
       salaryCap = cap;

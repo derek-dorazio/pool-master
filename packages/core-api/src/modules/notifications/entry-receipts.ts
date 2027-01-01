@@ -20,6 +20,7 @@ import type {
   SportEventRepository,
   SquadMembershipRepository,
   UserRepository,
+  EmailTemplateDefinitionReader,
 } from '@poolmaster/shared/db';
 import {
   EmailSubjectKind,
@@ -38,6 +39,8 @@ import {
   matchSpread,
   sideOfParticipant,
   itemAt,
+  PickHolderKind,
+  type EmailTemplateDefinitionOf,
 } from '@poolmaster/shared/domain';
 import {
   emailRecipientOf,
@@ -52,14 +55,11 @@ import {
   type GamePickLine,
 } from '../email';
 import { pickedSideOf, type GamePickGame, type GamePickTeam, type GamePicksView } from '../selections/prediction-service';
-import { holderOf, PickHolderKind } from '../scoring-families/head-to-head/pick-holder';
+import { holderOf } from '../scoring-families/head-to-head/pick-holder';
 import type { SquaresBoard } from '../selections/squares-service';
 import { errorMessage } from '../../core/error-message';
 
 const TEMPLATE_KEY = 'CONTEST_ENTRY_COMPLETED';
-
-/** How many of a bracket's rounds its receipt lists, the final first: the final, the semifinals and the quarterfinals. */
-const BRACKET_RECEIPT_ROUNDS = 3;
 
 /**
  * A receipt is sent from what its caller already loaded (#1201): the contest and its entries are
@@ -67,6 +67,8 @@ const BRACKET_RECEIPT_ROUNDS = 3;
  * squares draw's event, which no board reads (#3981).
  */
 export interface EntryReceiptDeps {
+  /** How many of a bracket's rounds its receipt lists (#4441). */
+  emailTemplateDefinitions: Pick<EmailTemplateDefinitionReader, 'definitionOf'>;
   leagues: Pick<LeagueRepository, 'findById'>;
   squadMemberships: Pick<SquadMembershipRepository, 'findBySquads'>;
   users: Pick<UserRepository, 'findByIds'>;
@@ -276,7 +278,7 @@ export class EntryReceipts implements GamePicksReceiptNotice, SquaresDrawnNotice
         return {
           kind: EntryReceiptKind.BRACKET,
           eventName: eventNameLabel(sportEvent),
-          rounds: bracketRounds(picked),
+          rounds: bracketRounds(picked, this.deps.emailTemplateDefinitions.definitionOf(TEMPLATE_KEY)),
           // A bracket's picks lock together, at the event's start.
           changeUntil: view.picksCloseAt,
         };
@@ -294,10 +296,10 @@ export class EntryReceipts implements GamePicksReceiptNotice, SquaresDrawnNotice
 }
 
 /** The bracket's picks for its last rounds, the final first, each round named by the slot it is played in. */
-function bracketRounds(picked: GamePickGame[]): Array<{ name: string; picks: string[] }> {
+function bracketRounds(picked: GamePickGame[], { bracketRoundsShown }: EmailTemplateDefinitionOf<typeof TEMPLATE_KEY>): Array<{ name: string; picks: string[] }> {
   const roundNumbers = [...new Set(picked.map((game) => game.match.roundNumber))].sort((left, right) => right - left);
   const roundName = roundLabels(picked.map((game) => game.match));
-  return roundNumbers.slice(0, BRACKET_RECEIPT_ROUNDS).map((roundNumber) => ({
+  return roundNumbers.slice(0, bracketRoundsShown).map((roundNumber) => ({
     name: roundName(roundNumber),
     picks: picked
       .filter((game) => game.match.roundNumber === roundNumber)

@@ -8,14 +8,7 @@ import { legacyMatch, squaresGameOf } from '../../support/match-sides';
 import { slotOfRound } from '../../support/round-slots';
 import type { ContestEntryCreateLimits } from '@poolmaster/shared/db';
 import * as SharedDomainEnums from '@poolmaster/contract';
-import {
-  ContestService,
-  ContestNotFoundError,
-
-  type ContestServiceDeps,
-  type ComputedLeaderboard,
-  type EntrySubmittedReceiptInput,
-} from '../../../packages/core-api/src/modules/contests/service';
+import { ContestService, type ContestServiceDeps, type ComputedLeaderboard, type EntrySubmittedReceiptInput } from '../../../packages/core-api/src/modules/contests/service';
 import type { ParticipantValuationView } from '../../../packages/core-api/src/modules/events/sport-event-tier-service';
 import type {
   ContestConfigurationRepository,
@@ -89,6 +82,7 @@ import { z } from 'zod';
 import { sportEventRowOf } from '../../support/sport-event-reads';
 import { scoreOfText } from '../../support/score-text';
 import { contestTypeDefinitions } from '../../support/contest-type-definitions';
+import { ofKind } from '../../support/slot-kind-definitions';
 
 function createMockContestRepo(overrides: Partial<ContestRepository> = {}): ContestRepository {
   return fakeContestRepo({
@@ -698,7 +692,7 @@ describe('ContestService', () => {
       ];
       const eventOf = (id: string, startDate: Date, definitionId: string, status: SharedDomainEnums.SportEventStatus) => buildSportEvent({
         id, sport: Sport.FOOTBALL, status, startDate,
-        slotDefinitions: [{ id: definitionId, slotKind: SlotKind.WEEK, canEndTied: true, periods: null, matchFormat: SharedDomainEnums.MatchFormat.HEAD_TO_HEAD }],
+        slotDefinitions: [{ id: definitionId, ...ofKind(SlotKind.WEEK), canEndTied: true, periods: null, matchFormat: SharedDomainEnums.MatchFormat.HEAD_TO_HEAD }],
       });
       const eventsById = new Map([
         ['event-14', eventOf('event-14', week14Lock, 'def-14', SharedDomainEnums.SportEventStatus.COMPLETED)],
@@ -724,7 +718,7 @@ describe('ContestService', () => {
       }));
       const playoffs = buildSportEvent({
         id: 'playoffs', sport: Sport.FOOTBALL, status: SharedDomainEnums.SportEventStatus.SCHEDULED, startDate: firstKickoff,
-        slotDefinitions: definitions.map((id) => ({ id, slotKind: SlotKind.FINAL, canEndTied: false, periods: null, matchFormat: SharedDomainEnums.MatchFormat.HEAD_TO_HEAD })),
+        slotDefinitions: definitions.map((id) => ({ id, ...ofKind(SlotKind.FINAL), canEndTied: false, periods: null, matchFormat: SharedDomainEnums.MatchFormat.HEAD_TO_HEAD })),
       });
       const bracket = buildContest({ id: 'bracket', contestType: ContestType.BRACKET, status: ContestStatus.OPEN, sportEventIds: ['playoffs'], coveredSlots: rounds });
       // Only the first round's matchups are known; the second round's are never asked about.
@@ -752,7 +746,7 @@ describe('ContestService', () => {
       const slot = buildCoveredSlot({ seasonSlotId: 'final', slotDefinitionId: 'def-final', sportEventId: 'title-game', startsAt: lock });
       const titleGame = buildSportEvent({
         id: 'title-game', sport: Sport.FOOTBALL, status: SharedDomainEnums.SportEventStatus.SCHEDULED, startDate: new Date('2027-02-01T00:00:00.000Z'),
-        slotDefinitions: [{ id: 'def-final', slotKind: SlotKind.FINAL, canEndTied: false, periods: null, matchFormat: SharedDomainEnums.MatchFormat.HEAD_TO_HEAD }],
+        slotDefinitions: [{ id: 'def-final', ...ofKind(SlotKind.FINAL), canEndTied: false, periods: null, matchFormat: SharedDomainEnums.MatchFormat.HEAD_TO_HEAD }],
       });
       const squares = buildContest({ id: 'squares', contestType: ContestType.SQUARES, status: ContestStatus.OPEN, sportEventIds: ['title-game'], coveredSlots: [slot], squaresGame: squaresGameOf('final-1') });
       const gameLocks = jest.fn().mockResolvedValue([{ id: 'final-1-g1', sportEventId: 'title-game', locksAt: lock }]);
@@ -778,7 +772,7 @@ describe('ContestService', () => {
       ];
       const masters = buildSportEvent({
         id: 'masters', status: SharedDomainEnums.SportEventStatus.SCHEDULED, startDate: firstStart,
-        slotDefinitions: ['def-r1', 'def-r2'].map((id) => ({ id, slotKind: SlotKind.TOURNAMENT, canEndTied: true, periods: null, matchFormat: SharedDomainEnums.MatchFormat.FIELD })),
+        slotDefinitions: ['def-r1', 'def-r2'].map((id) => ({ id, ...ofKind(SlotKind.TOURNAMENT), canEndTied: true, periods: null, matchFormat: SharedDomainEnums.MatchFormat.FIELD })),
       });
       const service = buildService({ eventGames: stubInstance(EventGamesReader, { slotsWithMatchupsKnown: jest.fn().mockResolvedValue(new Set()), gameLocks: jest.fn() }), now: () => new Date(firstStart.getTime() - 60_000) });
 
@@ -2207,7 +2201,6 @@ describe('ContestService', () => {
       });
 
       await expect(service.createEntry('contest-1', 'user-1')).rejects.toMatchObject({
-        name: 'ContestEntryAccessError',
         code: 'LEAGUE_MEMBERSHIP_INACTIVE',
       });
       expect(entries.create).not.toHaveBeenCalled();
@@ -2222,7 +2215,6 @@ describe('ContestService', () => {
       const service = serviceFor({ league: inactiveLeague, squad: inactiveSquad, entries });
 
       await expect(act(service)).rejects.toMatchObject({
-        name: 'ContestEntryAccessError',
         code: 'LEAGUE_MEMBERSHIP_INACTIVE',
       });
       expect(entries.edit).not.toHaveBeenCalled();
@@ -2234,7 +2226,7 @@ describe('ContestService', () => {
       const service = serviceFor({ league: null, squad: null });
 
       await expect(service.updateEntry('contest-1', 'entry-1', 'user-1', { name: 'Renamed' }))
-        .rejects.toMatchObject({ name: 'ContestEntryAccessError', code: 'LEAGUE_MEMBERSHIP_REQUIRED' });
+        .rejects.toMatchObject({ code: 'LEAGUE_MEMBERSHIP_REQUIRED' });
     });
 
     it('fails as a fault (a 500), changing no entry, for an active league member whose team membership has ended', async () => {
@@ -2291,19 +2283,19 @@ describe('ContestService.getLeaderboard — refusals and the settled read', () =
       .rejects.toMatchObject({ code: 'CONTEST_LEADERBOARD_PICKS_HIDDEN' });
   });
 
-  it('answers a leaderboard for a contest that does not exist with ContestNotFoundError', async () => {
+  it('answers a leaderboard for a contest that does not exist with CONTEST_NOT_FOUND', async () => {
     const service = buildService({ contests: createMockContestRepo({ findWithSportById: jest.fn().mockResolvedValue(null) }), memberships: member() });
 
-    await expect(service.getLeaderboard('contest-1', 'user-1')).rejects.toThrow(ContestNotFoundError);
+    await expect(service.getLeaderboard('contest-1', 'user-1')).rejects.toMatchObject({ code: 'CONTEST_NOT_FOUND' });
   });
 
-  it('answers ContestNotFoundError when the contest is deleted between reading its row and reading it whole to build the board', async () => {
+  it('answers CONTEST_NOT_FOUND when the contest is deleted between reading its row and reading it whole to build the board', async () => {
     const contests = contestRepoFor();
     contests.findRowById = jest.fn().mockResolvedValue({ id: 'contest-1', leagueId: 'league-1', updatedAt: new Date() });
     contests.findWithDrawById = jest.fn().mockResolvedValue(null);
     const service = buildService({ contests, memberships: member() });
 
-    await expect(service.getLeaderboard('contest-1', 'user-1')).rejects.toThrow(ContestNotFoundError);
+    await expect(service.getLeaderboard('contest-1', 'user-1')).rejects.toMatchObject({ code: 'CONTEST_NOT_FOUND' });
   });
 
   it('fails as a fault (a 500) for a contest that covers no sport event', async () => {

@@ -131,14 +131,14 @@ describe('ParticipantService delete (#1400)', () => {
   it('refuses with 409 PARTICIPANT_IN_USE when the locked count finds them on an event field, deleting nothing', async () => {
     const { service, steps } = deleting({ fieldEntries: 2 });
 
-    await expect(service.delete('participant-1')).rejects.toMatchObject({ code: 'PARTICIPANT_IN_USE', statusCode: 409 });
+    await expect(service.delete('participant-1')).rejects.toMatchObject({ code: 'PARTICIPANT_IN_USE' });
     expect(steps).toEqual(['lock', 'count fields']);
   });
 
   it('answers 404 PARTICIPANT_NOT_FOUND for an unknown participant, deleting nothing', async () => {
     const { service, steps } = deleting({ exists: false });
 
-    await expect(service.delete('participant-9')).rejects.toMatchObject({ code: 'PARTICIPANT_NOT_FOUND', statusCode: 404 });
+    await expect(service.delete('participant-9')).rejects.toMatchObject({ code: 'PARTICIPANT_NOT_FOUND' });
     expect(steps).toEqual(['lock']);
   });
 });

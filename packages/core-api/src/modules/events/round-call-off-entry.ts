@@ -15,20 +15,16 @@
  */
 import type { FastifyBaseLogger } from 'fastify';
 import type { AdminOverrideRepository, ContestRepository, SportEventRepository, SportEventRoundRepository } from '@poolmaster/shared/db';
-import { AdminEntryReach, AdminOverrideFact, ContestStatus, MATCH_INITIAL_STATUS, MatchStatus, type RoundCallOffRefusalCode } from '@poolmaster/shared/domain';
+import { UNFINISHED_CONTEST_STATUSES, AdminEntryReach, AdminOverrideFact, MATCH_INITIAL_STATUS, MatchStatus, type RoundCallOffRefusalCode, CodedError, AdminEntryRefusal } from '@poolmaster/shared/domain';
 import type { Clock } from '../../core/clock';
-import { AdminEntryRefusal, decideAdminEntry, type AdminEntryDecision, type AdminOverrideEntries } from '../admin-overrides/admin-entry';
+import { decideAdminEntry, type AdminEntryDecision, type AdminOverrideEntries } from '../admin-overrides/admin-entry';
 import type { RoundCalledOffEntryConsequence } from '../admin-overrides/admin-entry-consequence';
 import { ADMIN_OVERRIDE_FACT_POLICIES } from '../admin-overrides/fact-policies';
 import type { RoundCallOffGame, RoundCallOffOwner, RoundCallOffOwners, RoundCallOffRefusal } from '../scoring-families/round-call-off';
-import { SportEventError } from './errors';
 import { handFactSourceOf } from './admin-entry-source';
 import type { ChampionshipYearFrozenRead } from '../championship/year-open';
 
 const GAME_STATUS = ADMIN_OVERRIDE_FACT_POLICIES[AdminOverrideFact.GAME_STATUS];
-
-/** Contests on the event that a call-off still moves: every status but COMPLETED. */
-const UNENDED_CONTEST_STATUSES = [ContestStatus.DRAFT, ContestStatus.OPEN, ContestStatus.ACTIVE] as const;
 
 /** What the event's round would be called off as, read before any write: the screen offers the call-off only where `refusal` is null. */
 export interface RoundCallOffRead {
@@ -119,8 +115,8 @@ export class RoundCallOffEntry {
   /** The event's family's owner; null where the family declares none. 404 EVENT_NOT_FOUND; 404 ROUND_NOT_FOUND for a round the event does not have. */
   private async ownerOf(sportEventId: string, roundNumber: number): Promise<RoundCallOffOwner | null> {
     const [event, roundId] = await Promise.all([this.deps.sportEvents.findScoringFamily(sportEventId), this.deps.rounds.findIdByNumber(sportEventId, roundNumber)]);
-    if (event === null) throw new SportEventError(`Sport event ${sportEventId} was not found.`, 'EVENT_NOT_FOUND', 404);
-    if (roundId === null) throw new SportEventError(`Sport event ${sportEventId} has no round ${String(roundNumber)}.`, 'ROUND_NOT_FOUND', 404);
+    if (event === null) throw new CodedError('EVENT_NOT_FOUND', `Sport event ${sportEventId} was not found.`);
+    if (roundId === null) throw new CodedError('ROUND_NOT_FOUND', `Sport event ${sportEventId} has no round ${String(roundNumber)}.`);
     return this.deps.owners[event.scoringFamily];
   }
 
@@ -145,7 +141,7 @@ export class RoundCallOffEntry {
   }
 
   private async consequenceOf(sportEventId: string, gameCount: number): Promise<RoundCalledOffEntryConsequence> {
-    return { reach: AdminEntryReach.ROUND_CALLED_OFF, gameCount, contests: await this.deps.contests.countOnEvent(sportEventId, UNENDED_CONTEST_STATUSES) };
+    return { reach: AdminEntryReach.ROUND_CALLED_OFF, gameCount, contests: await this.deps.contests.countOnEvent(sportEventId, UNFINISHED_CONTEST_STATUSES) };
   }
 
   private async readOf(sportEventId: string, roundNumber: number, refusal: RoundCallOffRefusalCode | null, gameCount: number): Promise<RoundCallOffRead> {
@@ -171,6 +167,6 @@ function firstRefusal(decisions: readonly GameDecision[]): RoundCallOffRefusal |
   }
 }
 
-function refusedWith(refusal: RoundCallOffRefusal): SportEventError {
-  return new SportEventError(refusal.message, refusal.code, refusal.status);
+function refusedWith(refusal: RoundCallOffRefusal): CodedError {
+  return new CodedError(refusal.code, refusal.message);
 }

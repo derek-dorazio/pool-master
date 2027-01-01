@@ -15,10 +15,9 @@ import { addCalendarYears } from '../../core/calendar';
 import { randomUUID } from 'node:crypto';
 import type { FastifyBaseLogger } from 'fastify';
 import type { NextSeasonFacts, ProviderSettingsRepository, SportLeagueSeasonRepository } from '@poolmaster/shared/db';
-import { currentSeasonOf } from '@poolmaster/shared/domain';
+import { CodedError, currentSeasonOf } from '@poolmaster/shared/domain';
 import type { DomainEvents } from '../domain-events/domain-events';
 import { DomainEventType } from '../domain-events/domain-event';
-import { SportCatalogError } from './errors';
 
 export interface SeasonAdminServiceDeps {
   /** What starts the syncs of the provider the league's events come from (#3393). */
@@ -79,33 +78,25 @@ export class SeasonAdminService {
     const facts = await this.requireFacts(sportLeagueId);
     const { eventsMapping } = facts;
     if (eventsMapping === null) {
-      throw new SportCatalogError(`${facts.sportLeagueName} has no feed, so it takes no Season.`, 'SPORT_LEAGUE_NOT_SYNCED', 422);
+      throw new CodedError('SPORT_LEAGUE_NOT_SYNCED', `${facts.sportLeagueName} has no feed, so it takes no Season.`);
     }
     if (input.endsAt.getTime() <= input.startsAt.getTime()) {
-      throw new SportCatalogError('A Season must end after it starts.', 'SEASON_DATES_INVALID', 422);
+      throw new CodedError('SEASON_DATES_INVALID', 'A Season must end after it starts.');
     }
     // A Season is added at the end only: the championship year and the start order Seasons alike,
     // so no later Season's slots or contests are ever re-ordered under it.
     const [latest] = facts.seasons;
     if (latest !== undefined && (input.championshipYear <= latest.championshipYear || input.startsAt.getTime() <= latest.startsAt.getTime())) {
-      throw new SportCatalogError(
-        `The next Season must come after ${latest.name}: a later championship year than ${latest.championshipYear} and a later start.`,
-        'SEASON_NOT_AFTER_LATEST',
-        422,
-      );
+      throw new CodedError('SEASON_NOT_AFTER_LATEST', `The next Season must come after ${latest.name}: a later championship year than ${latest.championshipYear} and a later start.`);
     }
     // Nor may it start before the latest has ended: two Seasons under way at once would leave the
     // league's current Season (and so the team list its events sync reads) to the earlier of them.
     if (latest !== undefined && input.startsAt.getTime() <= latest.endsAt.getTime()) {
-      throw new SportCatalogError(
-        `The next Season must start after ${latest.name} ends on ${latest.endsAt.toISOString()}.`,
-        'SEASON_OVERLAPS',
-        422,
-      );
+      throw new CodedError('SEASON_OVERLAPS', `The next Season must start after ${latest.name} ends on ${latest.endsAt.toISOString()}.`);
     }
     const holder = facts.seasons.find((season) => season.providerSeasonId === input.providerSeasonId);
     if (holder !== undefined) {
-      throw new SportCatalogError(`${holder.name} already has provider season id ${input.providerSeasonId}.`, 'PROVIDER_SEASON_ID_TAKEN', 409);
+      throw new CodedError('PROVIDER_SEASON_ID_TAKEN', `${holder.name} already has provider season id ${input.providerSeasonId}.`);
     }
 
     const sportLeagueSeasonId = randomUUID();
@@ -123,7 +114,7 @@ export class SeasonAdminService {
       createdAt: this.deps.now(),
     }, followUps.jobs);
     if (outcome === 'CONFLICT') {
-      throw new SportCatalogError(`A Season of ${facts.sportLeagueName} with that championship year or provider id was added meanwhile.`, 'SEASON_EXISTS', 409);
+      throw new CodedError('SEASON_EXISTS', `A Season of ${facts.sportLeagueName} with that championship year or provider id was added meanwhile.`);
     }
     followUps.queued();
     this.deps.logger?.info(
@@ -149,23 +140,23 @@ export class SeasonAdminService {
     userId: string,
   ): Promise<string> {
     const facts = await this.deps.seasons.findSeasonProviderIdFacts({ sportLeagueId, sportLeagueSeasonId, ...input });
-    if (facts === null) throw new SportCatalogError(`Sport league ${sportLeagueId} was not found.`, 'SPORT_LEAGUE_NOT_FOUND', 404);
+    if (facts === null) throw new CodedError('SPORT_LEAGUE_NOT_FOUND', `Sport league ${sportLeagueId} was not found.`);
     if (facts.seasonName === null) {
-      throw new SportCatalogError(`${facts.sportLeagueName} has no Season ${sportLeagueSeasonId}.`, 'SPORT_LEAGUE_SEASON_NOT_FOUND', 404);
+      throw new CodedError('SPORT_LEAGUE_SEASON_NOT_FOUND', `${facts.sportLeagueName} has no Season ${sportLeagueSeasonId}.`);
     }
     const mappingId = facts.sportLeagueProviderMappingId;
     if (mappingId === null) {
-      throw new SportCatalogError(`${facts.sportLeagueName} is not mapped to provider league ${input.providerLeagueId}.`, 'PROVIDER_LEAGUE_NOT_FOUND', 404);
+      throw new CodedError('PROVIDER_LEAGUE_NOT_FOUND', `${facts.sportLeagueName} is not mapped to provider league ${input.providerLeagueId}.`);
     }
     if (facts.providerSeasonIdThere !== null) {
-      throw new SportCatalogError(`${facts.seasonName} already has id ${facts.providerSeasonIdThere} at that provider league.`, 'PROVIDER_SEASON_ID_SET', 409);
+      throw new CodedError('PROVIDER_SEASON_ID_SET', `${facts.seasonName} already has id ${facts.providerSeasonIdThere} at that provider league.`);
     }
     if (facts.holderName !== null) {
-      throw new SportCatalogError(`${facts.holderName} already has provider season id ${input.providerSeasonId} there.`, 'PROVIDER_SEASON_ID_TAKEN', 409);
+      throw new CodedError('PROVIDER_SEASON_ID_TAKEN', `${facts.holderName} already has provider season id ${input.providerSeasonId} there.`);
     }
     const added = await this.deps.seasons.addSeasonProviderId({ sportLeagueId, sportLeagueSeasonId, sportLeagueProviderMappingId: mappingId, providerSeasonId: input.providerSeasonId });
     if (added.outcome === 'CONFLICT') {
-      throw new SportCatalogError(`An id for ${facts.seasonName}, or id ${input.providerSeasonId} for another Season, was added there meanwhile.`, 'PROVIDER_SEASON_ID_SET', 409);
+      throw new CodedError('PROVIDER_SEASON_ID_SET', `An id for ${facts.seasonName}, or id ${input.providerSeasonId} for another Season, was added there meanwhile.`);
     }
     this.deps.logger?.info(
       { action: 'sportLeagues.season.providerIdAdded', sportLeagueId, sportLeagueSeasonId, sportLeagueProviderMappingId: mappingId, userId, providerSeasonId: input.providerSeasonId },
@@ -176,7 +167,7 @@ export class SeasonAdminService {
 
   private async requireFacts(sportLeagueId: string): Promise<NextSeasonFacts> {
     const facts = await this.deps.seasons.findNextSeasonFacts(sportLeagueId);
-    if (facts === null) throw new SportCatalogError(`Sport league ${sportLeagueId} was not found.`, 'SPORT_LEAGUE_NOT_FOUND', 404);
+    if (facts === null) throw new CodedError('SPORT_LEAGUE_NOT_FOUND', `Sport league ${sportLeagueId} was not found.`);
     return facts;
   }
 

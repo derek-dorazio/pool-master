@@ -22,6 +22,7 @@ import { testSlotDefinitionId, testSlotIdIn } from '../../support/test-slots';
 import { createSlottedEvent } from '../../support/slotted-events';
 import { putBackCurrentSeasons } from '../../support/current-season';
 import { restoreSeededSlotWindow } from '../../support/teardown-writes';
+import { kindDefinitionOf } from '../../support/slot-kind-definitions';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -350,7 +351,7 @@ describe('PrismaSportLeagueSeasonRepository test slots (#2004)', () => {
       const week = await prisma.sportLeagueSeasonCompetitionSlot.findFirstOrThrow({ where: { eventSlot: { sportEventId: event.id } }, select: { id: true, sportLeagueCompetitionSlotId: true } });
       const testSlot = await prisma.sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({ where: { id: testSlotId }, select: { sportLeagueCompetitionSlotId: true } });
       for (const [index, id] of [week.sportLeagueCompetitionSlotId, testSlot.sportLeagueCompetitionSlotId].entries()) await prisma.sportLeagueCompetitionSlot.update({ where: { id }, data: { slotKind: SlotKind.WEEK, weekNumber: 90 + index, squaresEligible: false } });
-      const weekRow = { slotKind: SlotKind.WEEK, status: SeasonSlotStatus.SCHEDULED, startsAt: STARTS };
+      const weekRow = { kindDefinition: kindDefinitionOf(SlotKind.WEEK), status: SeasonSlotStatus.SCHEDULED, startsAt: STARTS };
       const real = { seasonSlotId: week.id, slotDefinitionId: week.sportLeagueCompetitionSlotId, ...weekRow, testSlot: false };
 
       const polled = await recordStatements(() => seasonRepository().findWeekPollSlotRows(s2026, documentsMappingId));

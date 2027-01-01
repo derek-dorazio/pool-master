@@ -14,7 +14,7 @@ import type {
   SportEventParticipantView,
 } from '@poolmaster/shared/db';
 import { rosterPickPoolOf } from '@poolmaster/shared/db';
-import { itemAt, ContestEntryStatus, PLAYER_PICK_CONTEST_TYPES, ScoringDefinition, contestEntrySlotStatus, eventPlaysField, contestEntrySlotTiebreaker, contestRoundCoverage, tiebreakerActual, winningScoreToPar, type Contest, type ContestEntry, type ContestRoundCoverage, type ContestScoringSettings, type ContestTiebreaker, type ScoreDirection, type SportEvent, type SportEventRoundMatchStructure } from '@poolmaster/shared/domain';
+import { itemAt, PLAYER_PICK_CONTEST_TYPES, ScoringDefinition, isEntrySubmittedOn, eventPlaysField, contestEntrySlotTiebreaker, contestRoundCoverage, tiebreakerActual, winningScoreToPar, type Contest, type ContestEntry, type ContestRoundCoverage, type ContestScoringSettings, type ContestTiebreaker, type ScoreDirection, type SportEvent, type SportEventRoundMatchStructure } from '@poolmaster/shared/domain';
 import type { LeaderboardFieldReads, PickedRowReads, SettlementFieldReads } from '../events/event-field-reader';
 import type { EventGamesReads } from '../events/event-games-reader';
 import {
@@ -324,6 +324,6 @@ export function submittedLeaderboardEntries<Entry extends ContestEntry>(
 ): LeaderboardEntryOf<Entry>[] {
   const eventPicks = picks.get(event.sportEventId);
   return entries
-    .filter((entry) => contestEntrySlotStatus(entry, event.entrySlotId) === ContestEntryStatus.SUBMITTED)
+    .filter((entry) => isEntrySubmittedOn(entry, event.entrySlotId))
     .map((entry) => toLeaderboardEntryInput(entry, eventPicks?.get(entry.id) ?? [], event.entrySlotId));
 }

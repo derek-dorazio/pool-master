@@ -6,11 +6,10 @@
  *
  * Don't use for: the pick screen, which also says what may still be picked (`PredictionService`).
  */
-import type { PickOutcome, SportEventRoundMatchStructure } from '@poolmaster/shared/domain';
+import { PickHolderKind, type MatchSideOutcome, type PickOutcome, type SportEventRoundMatchStructure } from '@poolmaster/shared/domain';
 import { finalRoundsOfMatches } from '@poolmaster/shared/domain';
 import type { BracketTeam } from '@poolmaster/shared/db';
 import { pickedTeamOf, predictedOn, resolveBracketPicks, type BracketPick } from '../scoring-families/head-to-head/bracket-picks';
-import { PickHolderKind } from '../scoring-families/head-to-head/pick-holder';
 import type { BracketGames } from './bracket-standings';
 
 /** A bracket pick and how it stands. */
@@ -23,6 +22,8 @@ export interface ShownBracketPick extends BracketPick {
 /** One side of a game: who is really on it, and who the entry's picks put there. */
 export interface BracketSheetSide {
   sideNumber: number;
+  /** How the side came out of the game: the side that WON names the team that beat a wrong pick. */
+  outcome: MatchSideOutcome;
   team: BracketTeam | null;
   predictedTeam: BracketTeam | null;
   /** The play-in-fed seat the picks put there, with the teams that may come through it; null on every other side. */
@@ -51,11 +52,12 @@ export function bracketSheetOf(bracket: BracketGames, picks: readonly ShownBrack
     .map((match) => ({
       match,
       isFinal: finalRounds.has(match.roundNumber),
-      sides: [...match.sides].sort((left, right) => left.sideNumber - right.sideNumber).map(({ sideNumber, sportEventParticipantId }) => {
+      sides: [...match.sides].sort((left, right) => left.sideNumber - right.sideNumber).map(({ sideNumber, outcome, sportEventParticipantId }) => {
         const predicted = predictedOn(sides.get(match.id), sideNumber);
         const fedSeat = predicted?.kind === PickHolderKind.FED_SEAT ? fedSeats.find((seat) => seat.seasonSeatId === predicted.seasonSeatId) : undefined;
         return {
           sideNumber,
+          outcome,
           team: teamOf(sportEventParticipantId),
           // A fed seat's team is the one that came through it, once its play-in is final (10h.2f.2).
           predictedTeam: predicted === null ? null : teamOf(pickedTeamOf(predicted, matches, fedSeats)),

@@ -5,7 +5,7 @@
  * built for it. The games and teams endpoints name no paid tier in the vendor's document.
  */
 
-import { ProviderSeasonType, SlotProviderMatchType, type ProviderPlace, type ProviderWeekPoll, type Sport } from '@poolmaster/shared/domain';
+import { ProviderSeasonType, SlotProviderMatchType, type ProviderPlace, type ProviderWeekPoll, type Sport, DAY_MS } from '@poolmaster/shared/domain';
 import type { LiveScoreResult } from '@poolmaster/shared/dto';
 import type { ProviderParticipant, ProviderRosterPlayer, SportEvent, SportEventDetail } from '../../core/provider-interface';
 import type { BalldontlieClient } from './balldontlie-client';
@@ -21,7 +21,6 @@ import {
   toNcaafWeekGames,
 } from './ncaaf-mapping';
 
-const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
 /** A `format: date` query value: the UTC calendar date. */
 const calendarDate = (moment: Date) => moment.toISOString().slice(0, 10);
@@ -118,7 +117,7 @@ export class NcaafReader {
    */
   async liveScores(): Promise<LiveScoreResult> {
     const now = this.now();
-    const dates = [now - MS_PER_DAY, now, now + MS_PER_DAY].map((moment) => calendarDate(new Date(moment)));
+    const dates = [now - DAY_MS, now, now + DAY_MS].map((moment) => calendarDate(new Date(moment)));
     const games = await this.client.getAllPages(this.paths.games, { 'dates[]': dates }, ncaafGameListSchema);
     return { category: 'GAME', games: toCfpGameScoreUpdates(games, this.paths.games) };
   }

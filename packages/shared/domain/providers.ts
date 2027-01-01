@@ -1,4 +1,4 @@
-import { type ProviderCode, ProviderHealthStatus, ProviderSyncKind, SportEventStatus, type EventGrouping, type ProviderSeasonType } from '@poolmaster/contract';
+import { type ProviderCode, ProviderGameState, ProviderHealthStatus, ProviderSyncKind, SportEventStatus, type EventGrouping, type ProviderSeasonType } from '@poolmaster/contract';
 import { HOUR_MS } from './durations';
 import type { ProviderPlace } from './slot-matching';
 import type { CalendarWeek } from './calendar-weeks';
@@ -155,7 +155,7 @@ const FIELD_SYNC_STATUSES: readonly SportEventStatus[] = [...PRE_PLAY_FIELD_SYNC
  */
 export function eventTakesScores(event: {
   status: SportEventStatus;
-  slotDefinitions: readonly Pick<SportEventSlotDefinition, 'matchFormat' | 'slotKind'>[];
+  slotDefinitions: readonly Pick<SportEventSlotDefinition, 'matchFormat' | 'kindDefinition'>[];
   /** When it is over by (`sportEventEndsBy`): a day-only end counts to the end of its local day. */
   endsBy?: Date;
   syncCorrectionHours?: number;
@@ -177,7 +177,7 @@ export function eventTakesScores(event: {
  */
 export function eventTakesAdminResults(event: {
   status: SportEventStatus;
-  slotDefinitions: readonly Pick<SportEventSlotDefinition, 'matchFormat' | 'slotKind'>[];
+  slotDefinitions: readonly Pick<SportEventSlotDefinition, 'matchFormat' | 'kindDefinition'>[];
 }): boolean {
   if (event.status === SportEventStatus.DRAFT) return eventPlaysOnlyRoundsOfGames(event);
   return event.status !== SportEventStatus.CANCELLED;
@@ -195,7 +195,7 @@ export function eventTakesAdminResults(event: {
  */
 export function eventSyncKindsOf(event: {
   status: SportEventStatus;
-  slotDefinitions: readonly Pick<SportEventSlotDefinition, 'matchFormat' | 'slotKind'>[];
+  slotDefinitions: readonly Pick<SportEventSlotDefinition, 'matchFormat' | 'kindDefinition'>[];
   /** When it is over by (`sportEventEndsBy`): a day-only end counts to the end of its local day. */
   endsBy?: Date;
   /** The provider each kind it takes is synced from: a test event only the kinds loaded as documents (#3290). */
@@ -273,3 +273,14 @@ export function providerHealthOfRuns(counts: Pick<ProviderSyncRunCounts, 'finish
     : counts.failed === counts.finished ? ProviderHealthStatus.DOWN : ProviderHealthStatus.DEGRADED;
   return { status, errorRate };
 }
+
+/** The states of a provider's game that carry a score. */
+export const SCORED_STATES: ReadonlySet<ProviderGameState> = new Set([ProviderGameState.FINAL, ProviderGameState.IN_PROGRESS]);
+
+/**
+ * The syncs that send a sport league's participants (#3285): an event's field, a Season's teams
+ * with its events, and the roster's players. Each writes a participant's name, nationality and
+ * status as its feed states them, under the participants' own row locks, as nothing else is
+ * common to the three.
+ */
+export const PARTICIPANT_SYNC_KINDS = [ProviderSyncKind.FIELD, ProviderSyncKind.EVENTS, ProviderSyncKind.ROSTER] as const;

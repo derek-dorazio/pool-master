@@ -11,10 +11,7 @@
 import type { FastifyBaseLogger } from 'fastify';
 import type { ContestRepository } from '@poolmaster/shared/db';
 import { deleteInBatches, type NightlyCleanupStep } from '../../core/nightly-cleanup';
-
-/** How long after its last covered slot started an unopened draft is kept. */
-export const ABANDONED_DRAFT_KEPT_DAYS = 90;
-const DAY_MS = 24 * 60 * 60_000;
+import { DAY_MS, ABANDONED_DRAFT_KEPT_DAYS } from '@poolmaster/shared/domain';
 
 export class AbandonedDraftRetention implements NightlyCleanupStep {
   readonly name = 'abandonedDraftContests';

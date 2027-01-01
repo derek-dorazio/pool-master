@@ -6,16 +6,16 @@ import { AdminEntryReach } from '@poolmaster/shared/domain';
  */
 import { fakeLogger } from '../../support/fake-logger';
 import { expect } from '@jest/globals';
-import { AdminOverrideFact, AdminOverrideSubject, CupName, CupStatus, ContestType, PlanFeature, ProviderCode, ProviderSyncKind, SeasonScheduleState, SeasonSlotStatus, SeriesFormat, SlotKind, SlotPairing, Sport, type SportLeagueSeasonSlot, StartPrecision } from '@poolmaster/shared/domain';
+import { AdminOverrideFact, AdminOverrideSubject, CodedError, CupName, CupStatus, ContestType, PlanFeature, ProviderCode, ProviderSyncKind, SeasonScheduleState, SeasonSlotStatus, SeriesFormat, SlotKind, SlotPairing, Sport, type SportLeagueSeasonSlot, StartPrecision } from '@poolmaster/shared/domain';
 import { SyncProviderChangeBlocker, SyncProviderChangeState, SyncSwitchNewProviderValue, SyncSwitchOverrideOutcome } from '@poolmaster/contract';
 import type { SportLeagueListResponse } from '@poolmaster/shared/dto/sport-catalog.dto';
 import { ReadCache } from '../../../packages/core-api/src/core/read-cache';
 import { createCupHandlers } from '../../../packages/core-api/src/modules/cups/handler';
-import { CupNotFoundError, type CupProjectionView, type SeasonCupView } from '../../../packages/core-api/src/modules/cups/cup-views';
-import { CupCrownedError, CupService, CupSquadNotFoundError } from '../../../packages/core-api/src/modules/cups/service';
+import { type CupProjectionView, type SeasonCupView } from '../../../packages/core-api/src/modules/cups/cup-views';
+import { CupService } from '../../../packages/core-api/src/modules/cups/service';
 import { createHistoryHandlers } from '../../../packages/core-api/src/modules/history/handler';
 import type { RecurringSportLeagueView, SquadAllTimeHistoryView, SquadYearHistoryView } from '../../../packages/core-api/src/modules/history/history-views';
-import { HistorySquadNotFoundError, HistoryService } from '../../../packages/core-api/src/modules/history/service';
+import { HistoryService } from '../../../packages/core-api/src/modules/history/service';
 import { SportLeagueService, type SportLeagueSummary } from '../../../packages/core-api/src/modules/sport-catalog/sport-league-service';
 import { SportLeagueOverviewService } from '../../../packages/core-api/src/modules/sport-catalog/sport-league-overview';
 import { SportLeaguePageService } from '../../../packages/core-api/src/modules/sport-catalog/sport-league-page';
@@ -77,15 +77,13 @@ describe('cup handlers', () => {
   });
 
   it.each([
-    ['a missing cup with 404', 'getCupProjection', 'getProjection', new CupNotFoundError('No cup'), 404],
-    ['a missing squad with 404', 'getCupSquadPoints', 'getSquadPoints', new CupSquadNotFoundError('No squad'), 404],
-    ['a projection of a crowned cup with 409', 'getCupProjection', 'getProjection', new CupCrownedError('Crowned'), 409],
-  ] as const)('answers %s and the error\'s own code', async (_label, handler, method, error, status) => {
-    const failing = createCupHandlers(stubInstance(CupService, { [method]: () => Promise.reject(error) }));
+    ['a cup that is not there', 'getCupProjection', 'getProjection', new CodedError('CUP_NOT_FOUND', 'No cup')],
+    ['a squad that is not there', 'getCupSquadPoints', 'getSquadPoints', new CodedError('SQUAD_NOT_FOUND', 'No squad')],
+    ['a projection of a crowned cup', 'getCupProjection', 'getProjection', new CodedError('CUP_CROWNED', 'Crowned')],
+  ] as const)('passes the refusal of %s on to the error handler', async (_label, handler, method, refused) => {
+    const failing = createCupHandlers(stubInstance(CupService, { [method]: () => Promise.reject(refused) }));
 
-    const reply = await callHandler(failing[handler], stubRequest({ params: { ...cupParams, squadId: 's1' }, query: {} }));
-
-    expect(reply).toMatchObject({ statusCode: status, body: { error: { code: error.code } } });
+    await expect(callHandler(failing[handler], stubRequest({ params: { ...cupParams, squadId: 's1' }, query: {} }))).rejects.toBe(refused);
   });
 
   it('passes an unexpected cup failure on to the global error handler', async () => {
@@ -198,13 +196,11 @@ describe('history handlers', () => {
     ['listSquadEnteredContests', 'listSquadEnteredContests'],
     ['getSquadLatestContests', 'listSquadLatestContests'],
     ['listRecentlyFinalContests', 'listRecentlyFinal'],
-  ] as const)('%s answers a squad that is not in the league with 404 SQUAD_NOT_FOUND and passes anything else on', async (handler, method) => {
-    const notFound = createHistoryHandlers(stubInstance(HistoryService, { [method]: () => Promise.reject(new HistorySquadNotFoundError('No squad')) }), plan([]));
-    const broken = createHistoryHandlers(stubInstance(HistoryService, { [method]: () => Promise.reject(boom) }), plan([]));
-    const request = () => stubRequest({ params: { id: 'league-1', squadId: 's1' }, query: { year: 2026 } });
+  ] as const)('%s passes the refusal of a squad that is not in the league on to the error handler', async (handler, method) => {
+    const refused = new CodedError('SQUAD_NOT_FOUND', 'No squad');
+    const notFound = createHistoryHandlers(stubInstance(HistoryService, { [method]: () => Promise.reject(refused) }), plan([]));
 
-    expect(await callHandler(notFound[handler], request())).toMatchObject({ statusCode: 404, body: { error: { code: 'SQUAD_NOT_FOUND' } } });
-    await expect(callHandler(broken[handler], request())).rejects.toBe(boom);
+    await expect(callHandler(notFound[handler], stubRequest({ params: { id: 'league-1', squadId: 's1' }, query: { year: 2026 } }))).rejects.toBe(refused);
   });
 
   it('lists the years the league has finished contests in, newest first', async () => {
@@ -269,7 +265,7 @@ describe('sport league handlers', () => {
     deleteSportLeague: jest.fn((..._args: unknown[]) => Promise.resolve()),
     listParticipants: jest.fn((..._args: unknown[]) => Promise.resolve([participant])),
     updateRankings: jest.fn((..._args: unknown[]) => Promise.resolve([participant])),
-    createTestSlot: jest.fn((..._args: unknown[]) => Promise.resolve(testSlot)),
+    createTestSlot: jest.fn((..._args: unknown[]) => Promise.resolve({ slot: testSlot, allowedStatusMoves: [] })),
     deleteTestSlot: jest.fn((..._args: unknown[]) => Promise.resolve()),
     selectSyncProviders: jest.fn((..._args: unknown[]) => Promise.resolve({ covered: [ProviderSyncKind.EVENTS], uncovered: [ProviderSyncKind.FIELD] })),
     previewSyncProviderChange: jest.fn((..._args: unknown[]) => Promise.resolve({
@@ -392,10 +388,9 @@ describe('sport league handlers', () => {
 
   it('answers a sport league\'s settings, and one that does not exist with 404 SPORT_LEAGUE_NOT_FOUND', async () => {
     const found = await callHandler(handlers.getSportLeagueSettings, stubRequest({ params }));
-    const missing = await callHandler(handlers.getSportLeagueSettings, stubRequest({ params: { sportLeagueId: 'nope' } }));
 
     expect(found.body).toMatchObject({ sportLeague: { id: 'sl1' } });
-    expect(missing).toMatchObject({ statusCode: 404, body: { error: { code: 'SPORT_LEAGUE_NOT_FOUND' } } });
+    await expect(callHandler(handlers.getSportLeagueSettings, stubRequest({ params: { sportLeagueId: 'nope' } }))).rejects.toMatchObject({ code: 'SPORT_LEAGUE_NOT_FOUND' });
   });
 
   it('creates a test slot with 201, its dates read from the request\'s strings and an omitted end as none, and deletes one with 204', async () => {
@@ -449,8 +444,6 @@ describe('sport league handlers', () => {
   it('answers a sport league\'s structure and its Seasons with their current flag, and either read of one that does not exist with 404 SPORT_LEAGUE_NOT_FOUND', async () => {
     const structure = await callHandler(handlers.getStructure, stubRequest({ params }));
     const seasons = await callHandler(handlers.listSeasons, stubRequest({ params }));
-    const missingStructure = await callHandler(handlers.getStructure, stubRequest({ params: { sportLeagueId: 'nope' } }));
-    const missingSeasons = await callHandler(handlers.listSeasons, stubRequest({ params: { sportLeagueId: 'nope' } }));
 
     expect(structure.body).toEqual({ phases: [] });
     expect(seasons.body).toEqual({
@@ -459,9 +452,8 @@ describe('sport league handlers', () => {
         isCurrent: true, providerMappings: [], phases: [], slotsNeedingDates: 0, scheduleState: null,
       }],
     });
-    for (const missing of [missingStructure, missingSeasons]) {
-      expect(missing.statusCode).toBe(404);
-      expect(missing.body).toMatchObject({ error: { code: 'SPORT_LEAGUE_NOT_FOUND' } });
+    for (const read of [handlers.getStructure, handlers.listSeasons]) {
+      await expect(callHandler(read, stubRequest({ params: { sportLeagueId: 'nope' } }))).rejects.toMatchObject({ code: 'SPORT_LEAGUE_NOT_FOUND' });
     }
   });
 
@@ -489,7 +481,7 @@ describe('sport league handlers', () => {
       }],
     });
     for (const read of [handlers.listSyncs, handlers.listEventOverviews, handlers.listParticipantOverviews, handlers.getStructure, handlers.listPositions, handlers.listConferences]) {
-      expect(await callHandler(read, stubRequest(missing))).toMatchObject({ statusCode: 404, body: { error: { code: 'SPORT_LEAGUE_NOT_FOUND' } } });
+      await expect(callHandler(read, stubRequest(missing))).rejects.toMatchObject({ code: 'SPORT_LEAGUE_NOT_FOUND' });
     }
   });
 

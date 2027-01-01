@@ -21,7 +21,6 @@ import { unmappedRoundSlotsFor, unmappedSlotFor } from '../support/sync-slots';
 import { deleteTestDataLeagues, headToHeadSeason, loadedEventId, testDataCalendar, testDataLeague, weekOfGames, type TestDataLeague } from '../support/test-data-league';
 import { buildLeagueWithCommissioner, buildRegisteredUser, contestTemplateFor, promoteToRootAdmin } from './builders';
 import { cleanupFunctionalData, disconnectFunctionalPrisma, expectFunctionalError, getFunctionalPrisma } from './setup';
-import { standardPricingFor } from './standard-pricing';
 import { tierSetSlotPath } from './tier-set-slot';
 
 // A whole-Season tiered contest picks from the Season's teams (#3075): a league makes one only
@@ -120,7 +119,7 @@ async function seasonPool(label: string, openerTeams: readonly string[], unplace
     expect((await updateEvent({ throwOnError: false, client: a, path: { eventId: each }, body: { autoLifecycleEnabled: false } })).response?.status).toBe(200);
     const slotPath = await tierSetSlotPath(a, each);
     expect((await autoAssignEventSlotTiers({ throwOnError: false, client: a, path: slotPath, body: {} })).response?.status).toBe(200);
-    expect((await autoAssignEventSlotPrices({ throwOnError: false, client: a, path: slotPath, body: await standardPricingFor(a) })).response?.status).toBe(200);
+    expect((await autoAssignEventSlotPrices({ throwOnError: false, client: a, path: slotPath })).response?.status).toBe(200);
     const released = await releaseEvent({ throwOnError: false, client: a, path: { eventId: each } });
     expect([released.error, released.response?.status]).toEqual([undefined, 200]);
   }

@@ -14,7 +14,7 @@
 
 import type { FastifyBaseLogger } from 'fastify';
 import type { LeagueRepository, SquadMembershipRepository, UserRepository } from '@poolmaster/shared/db';
-import { EmailSubjectKind, PlanFeature, medalsOf, trophyForPlace, formatPersonName } from '@poolmaster/shared/domain';
+import { EmailSubjectKind, isPlacedInChampionship, isPlacedInCup, PlanFeature, medalsOf, trophyForPlace, formatPersonName } from '@poolmaster/shared/domain';
 import { championshipName } from '../../mappers/championship.mapper';
 import { cupName } from '../../mappers/cups.mapper';
 import {
@@ -105,9 +105,9 @@ export class YearReviewService {
  */
 function yearInReviewData(squadYear: SquadYearView, features: ReadonlySet<PlanFeature>): Omit<YearInReviewEmailData, 'userName' | 'leagueName' | 'squadYearUrl'> | null {
   const { championship, year } = squadYear;
-  const placed = championship !== null && championship.standing.played > 0 ? championship : null;
+  const placed = championship !== null && isPlacedInChampionship(championship.standing) ? championship : null;
   const cups = squadYear.cups
-    .filter((cup) => cup.standing.contestsCounted > 0)
+    .filter((cup) => isPlacedInCup(cup.standing))
     .map((cup): YearInReviewPlace => ({
       name: cupName(cup.cup),
       place: formatStandingPlace(cup.standing),

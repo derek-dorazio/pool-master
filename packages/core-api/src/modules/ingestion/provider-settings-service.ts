@@ -3,11 +3,10 @@
  * rows (#3383): every task reads them for each sync, so a save takes effect at the next one.
  */
 import type { FastifyBaseLogger } from 'fastify';
-import type { ErrorDetailsArgs } from '@poolmaster/contract';
 import type { ProviderSettingsRepository, SportRepository } from '@poolmaster/shared/db';
 import type { ClutchCardOfferingReader } from '../sport-catalog/clutch-card-offering-reader';
 import {
-  changeTakesClutchCardAway,
+  CodedError, changeTakesClutchCardAway,
   CLUTCH_CARD_STATS_SYNC,
   syncProviderOf,
   isConnectedProvider,
@@ -32,31 +31,6 @@ export type ProviderSettingsErrorCode =
   | 'PROVIDER_TAKES_NO_DOCUMENTS'
   | 'PROVIDER_WEBHOOK_SECRET_MISSING'
   | 'TEST_DATA_NOT_ALLOWED';
-
-const STATUS_BY_CODE: Record<ProviderSettingsErrorCode, number> = {
-  PROVIDER_NOT_FOUND: 404,
-  PROVIDER_LEAGUE_NOT_FOUND: 404,
-  PROVIDER_LEAGUES_NOT_ADDABLE: 422,
-  PROVIDER_LEAGUE_CODE_TAKEN: 409,
-  PROVIDER_CLUTCH_CARD_RUNNING: 409,
-  PROVIDER_NOT_CALLED: 422,
-  PROVIDER_TAKES_NO_DOCUMENTS: 422,
-  PROVIDER_WEBHOOK_SECRET_MISSING: 422,
-  TEST_DATA_NOT_ALLOWED: 403,
-};
-
-/** A refusal of a provider's settings, with its code's typed details where it carries them (#3557). */
-class ProviderSettingsError<C extends ProviderSettingsErrorCode = ProviderSettingsErrorCode> extends Error {
-  readonly statusCode: number;
-  readonly details: ErrorDetailsArgs<C>[0];
-
-  constructor(message: string, readonly code: C, ...details: ErrorDetailsArgs<C>) {
-    super(message);
-    this.name = 'ProviderSettingsError';
-    this.statusCode = STATUS_BY_CODE[code];
-    this.details = details[0];
-  }
-}
 
 export interface ProviderSettingsServiceDeps {
   repository: Pick<ProviderSettingsRepository, 'findById' | 'edit' | 'updateLeague' | 'createLeague' | 'createIfMissing'>;
@@ -91,20 +65,14 @@ export class ProviderSettingsService {
       const current = await this.deps.repository.findById(providerId);
       if (current === null) throw notFound(providerId);
       if (!isConnectedProvider(current)) {
-        throw new ProviderSettingsError(
-          `${current.name} is not called over the network, so it has no connection to change and takes no webhooks.`,
-          'PROVIDER_NOT_CALLED',
-        );
+        throw new CodedError('PROVIDER_NOT_CALLED', `${current.name} is not called over the network, so it has no connection to change and takes no webhooks.`);
       }
       if (updates.webhooksEnabled === true && !this.deps.webhooks.isSecretSet(current.code)) {
         this.deps.logger?.warn(
           { action: 'ingestion.providerSettings.webhookSecretMissing', providerId, providerCode: current.code },
           'Refused to switch a provider\'s webhooks on while its signing secret is not set',
         );
-        throw new ProviderSettingsError(
-          `${current.name}'s webhook signing secret is not set in this environment, so its webhooks cannot be switched on.`,
-          'PROVIDER_WEBHOOK_SECRET_MISSING',
-        );
+        throw new CodedError('PROVIDER_WEBHOOK_SECRET_MISSING', `${current.name}'s webhook signing secret is not set in this environment, so its webhooks cannot be switched on.`);
       }
     }
     const saved = await this.deps.repository.edit(providerId, updates);
@@ -137,11 +105,7 @@ export class ProviderSettingsService {
       'Refused to turn a provider\'s player stats off while a Clutch Card reading them runs',
     );
     const more = contests.total - contests.contests.length;
-    throw new ProviderSettingsError(
-      `The provider's player stats cannot be turned off while these Clutch Cards need them: ${contests.contests.map((contest) => `${contest.name} (${contest.sportLeagueName})`).join(', ')}${more > 0 ? ` and ${String(more)} more` : ''}.`,
-      'PROVIDER_CLUTCH_CARD_RUNNING',
-      toStrandedClutchCards(contests),
-    );
+    throw new CodedError('PROVIDER_CLUTCH_CARD_RUNNING', `The provider's player stats cannot be turned off while these Clutch Cards need them: ${contests.contests.map((contest) => `${contest.name} (${contest.sportLeagueName})`).join(', ')}${more > 0 ? ` and ${String(more)} more` : ''}.`, toStrandedClutchCards(contests));
   }
 
   /**
@@ -153,7 +117,7 @@ export class ProviderSettingsService {
   async createTestDataProvider(): Promise<{ providerId: string }> {
     if (!this.deps.allowsTestData) {
       this.deps.logger?.warn({ action: 'ingestion.providerSettings.testDataRefused', providerCode: TEST_DATA_PROVIDER.code }, 'Refused to make the test data provider where test data is not allowed');
-      throw new ProviderSettingsError('This environment allows no test data, so it has no test data provider.', 'TEST_DATA_NOT_ALLOWED');
+      throw new CodedError('TEST_DATA_NOT_ALLOWED', 'This environment allows no test data, so it has no test data provider.');
     }
     const provider = await this.deps.repository.createIfMissing(TEST_DATA_PROVIDER);
     this.deps.logger?.info({ action: 'ingestion.providerSettings.testDataProviderMade', providerId: provider.id, providerCode: provider.code }, 'The test data provider has its row');
@@ -170,13 +134,13 @@ export class ProviderSettingsService {
     const provider = await this.deps.repository.findById(providerId);
     if (provider === null) throw notFound(providerId);
     if (isConnectedProvider(provider)) {
-      throw new ProviderSettingsError(`${provider.name}'s leagues are the ones its feed reads, so none can be added.`, 'PROVIDER_LEAGUES_NOT_ADDABLE');
+      throw new CodedError('PROVIDER_LEAGUES_NOT_ADDABLE', `${provider.name}'s leagues are the ones its feed reads, so none can be added.`);
     }
     const { sport, ...settings } = league;
     const { id: sportId } = await requireSport(this.deps.sports, sport);
     const saved = await this.deps.repository.createLeague(providerId, { ...settings, sportId });
     if (saved === 'CODE_TAKEN') {
-      throw new ProviderSettingsError(`${provider.name} already has a league with the code "${league.code}".`, 'PROVIDER_LEAGUE_CODE_TAKEN');
+      throw new CodedError('PROVIDER_LEAGUE_CODE_TAKEN', `${provider.name} already has a league with the code "${league.code}".`);
     }
     this.deps.logger?.info(
       { action: 'ingestion.providerSettings.leagueCreated', providerId, providerLeagueId: saved.id, providerLeagueCode: saved.code },
@@ -194,12 +158,12 @@ export class ProviderSettingsService {
     if (updates.loadExpectations !== undefined && updates.loadExpectations.length > 0) {
       const provider = await this.deps.repository.findById(providerId);
       if (provider !== null && isConnectedProvider(provider)) {
-        throw new ProviderSettingsError(`${provider.name} is read over the network, so nothing is loaded for its leagues and they take no expected gap between loads.`, 'PROVIDER_TAKES_NO_DOCUMENTS');
+        throw new CodedError('PROVIDER_TAKES_NO_DOCUMENTS', `${provider.name} is read over the network, so nothing is loaded for its leagues and they take no expected gap between loads.`);
       }
     }
     const saved = await this.deps.repository.updateLeague(providerId, leagueId, updates);
     if (saved === null) {
-      throw new ProviderSettingsError(`Provider ${providerId} has no league ${leagueId}.`, 'PROVIDER_LEAGUE_NOT_FOUND');
+      throw new CodedError('PROVIDER_LEAGUE_NOT_FOUND', `Provider ${providerId} has no league ${leagueId}.`);
     }
     this.deps.logger?.info(
       { action: 'ingestion.providerSettings.leagueUpdated', providerId, providerLeagueId: leagueId, providerLeagueCode: saved.code, fields: Object.keys(updates) },
@@ -209,6 +173,6 @@ export class ProviderSettingsService {
   }
 }
 
-function notFound(providerId: string): ProviderSettingsError {
-  return new ProviderSettingsError(`Provider ${providerId} was not found.`, 'PROVIDER_NOT_FOUND');
+function notFound(providerId: string): CodedError {
+  return new CodedError('PROVIDER_NOT_FOUND', `Provider ${providerId} was not found.`);
 }

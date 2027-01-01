@@ -23,7 +23,7 @@ import { authUser, callHandler, stubRequest } from '../../support/handler-call';
 import { weekRoundSlot } from '../../support/round-slots';
 import { refusal } from '../../support/refusal';
 import { EventFactEntries } from '../../../packages/core-api/src/modules/events/event-fact-entries';
-import { SportEventService, type SportEventAdminSummary, type SportEventSummary } from '../../../packages/core-api/src/modules/events/service';
+import { SportEventService, type SportEventAdminSummary } from '../../../packages/core-api/src/modules/events/service';
 import type { SportEventRoundView } from '../../../packages/core-api/src/modules/events/sport-event-round-service';
 import type { FieldRowWithHandValues } from '@poolmaster/shared/db';
 import { buildParticipant, eventSyncedBy } from '../../factories';
@@ -51,6 +51,9 @@ import { BoxScoreStatEntry } from '../../../packages/core-api/src/modules/events
 import { FieldRowPlaceEntry } from '../../../packages/core-api/src/modules/events/field-row-place-entry';
 import { stubInstance } from '../../support/stub-instance';
 import type { WholeSportEvent } from '../../support/sport-event-reads';
+import { statusOf } from '../../support/api-error-definitions';
+import type { ApiErrorCode } from '@poolmaster/contract';
+import { eventViewOf } from '../../../packages/core-api/src/modules/events/event-standing';
 
 const AT = new Date('2026-04-09T12:00:00.000Z');
 /** What entering a slot's start does, as the entry service answers it (#3498). */
@@ -116,7 +119,7 @@ function sportEvent(overrides: Partial<WholeSportEvent> = {}): WholeSportEvent {
     ...overrides,
   };
 }
-const summary: SportEventSummary = { event: sportEvent(), sync: sportEvent(), participantCount: 88, tierCount: 0, tierSizes: [], tierSetSlot: null, tierSets: [], adminCounts: null, slots: [], offeredContestTypes: [] };
+const summary = eventViewOf({ event: sportEvent(), sync: sportEvent(), participantCount: 88, tierCount: 0, tierSizes: [], tierSetSlot: null, tierSets: [], adminCounts: null, slots: [], offeredContestTypes: [] }, new Date());
 /** The summary an admin read or write answers with: the same event with the root admin's counts. */
 const adminSummary: SportEventAdminSummary = { ...summary, adminCounts: { untieredParticipantCount: 0, unpricedParticipantCount: 0, emptyTierNumbers: [], contestCount: 0 } };
 const fieldRow: FieldRowWithHandValues = {
@@ -206,7 +209,6 @@ function fakes() {
       autoAssignTiers: fn(undefined),
       replaceTierAssignments: fn(undefined),
       autoAssignPrices: fn(undefined),
-      previewPrices: fn({ activeParticipantCount: 3, bestPrice: 12000, worstPrice: 6000 }),
       replaceTiersConsequence: fn([{ sportEventParticipantId: 'sep-1', tierKey: 'tier-3' }]),
     },
     strokePlayResults: { updateRoundScore: fn({ sideResultId: null }) },
@@ -279,7 +281,6 @@ function fakes() {
     seats: stubInstance(BracketSeatService, services.seats),
   };
   const handlers = createEventHandlers({
-    now: () => new Date(),
     services: typedServices,
     ingestion: stubInstance(IngestionService, ingestion),
     eventOverviews,
@@ -395,7 +396,8 @@ describe('field refresh from the provider', () => {
     ingestion.syncSportEvent.mockRejectedValueOnce(error);
 
     await expect(callHandler(handlers.refreshEventParticipants, stubRequest({ params })))
-      .rejects.toMatchObject({ statusCode: status, code });
+      .rejects.toMatchObject({ code });
+    expect(statusOf(code as ApiErrorCode)).toBe(status);
     expect(ingestion.syncSportEvent).toHaveBeenCalledWith(EVENT_ID, ['FIELD'], '', '');
   });
 
@@ -449,7 +451,7 @@ describe('the event overview', () => {
     eventOverviews.getEventOverview.mockResolvedValueOnce(null);
 
     await expect(callHandler(handlers.getEventOverview, stubRequest({ params, authUser: admin })))
-      .rejects.toMatchObject({ code: 'EVENT_NOT_FOUND', statusCode: 404 });
+      .rejects.toMatchObject({ code: 'EVENT_NOT_FOUND' });
   });
 
   it('answers with the event\'s player rows, each with its team, position and tier in the named slot\'s player set, mapped to the contract', async () => {
@@ -466,7 +468,7 @@ describe('the event overview', () => {
     eventOverviews.listEventPlayerField.mockResolvedValueOnce(null);
 
     await expect(callHandler(handlers.listEventPlayerField, stubRequest({ params, query: {}, authUser: admin })))
-      .rejects.toMatchObject({ code: 'EVENT_NOT_FOUND', statusCode: 404 });
+      .rejects.toMatchObject({ code: 'EVENT_NOT_FOUND' });
   });
 });
 
@@ -533,7 +535,7 @@ describe('rounds, field and tiers', () => {
       [handlers.listEventSlotParticipants, undefined],
       [handlers.autoAssignEventSlotTiers, { tierSize: 3 }],
       [handlers.replaceEventSlotTierAssignments, { note: 'From the league', assignments: [] }],
-      [handlers.autoAssignEventSlotPrices, { salaryCap: 50000 }],
+      [handlers.autoAssignEventSlotPrices, undefined],
     ] as const) {
       expect((await callHandler(handler, stubRequest({ params: slotParams, body, authUser: admin }))).body).toMatchObject({ participants: [{ id: 'sep-1' }] });
     }
@@ -543,7 +545,7 @@ describe('rounds, field and tiers', () => {
     expect(services.tiers.replaceTiers).toHaveBeenCalledWith({ sportEventId: EVENT_ID, seasonSlotId: 'season-slot-r32', tiers: [], admin: { userId: admin.userId } });
     expect(services.tiers.autoAssignTiers).toHaveBeenCalledWith({ sportEventId: EVENT_ID, seasonSlotId: 'season-slot-r32', tierSize: 3 });
     expect(services.tiers.replaceTierAssignments).toHaveBeenCalledWith({ sportEventId: EVENT_ID, seasonSlotId: 'season-slot-r32', assignments: [], admin: { userId: admin.userId, note: 'From the league' } });
-    expect(services.tiers.autoAssignPrices).toHaveBeenCalledWith({ sportEventId: EVENT_ID, seasonSlotId: 'season-slot-r32', pricing: { salaryCap: 50000 } });
+    expect(services.tiers.autoAssignPrices).toHaveBeenCalledWith({ sportEventId: EVENT_ID, seasonSlotId: 'season-slot-r32' });
     expect(services.field.slotField).toHaveBeenLastCalledWith(EVENT_ID, 'season-slot-r32');
   });
 
@@ -555,16 +557,6 @@ describe('rounds, field and tiers', () => {
 
     expect(previewed.body).toEqual({ droppedHandPlacements: [{ sportEventParticipantId: 'sep-1', tierKey: 'tier-3' }] });
     expect(services.tiers.replaceTiersConsequence).toHaveBeenCalledWith({ sportEventId: EVENT_ID, seasonSlotId: 'season-slot-r32', tierKeys: ['tier-1', 'tier-2'] });
-  });
-
-  it('answers a slot\'s price preview with what the service prices, from the values in the query (#2107)', async () => {
-    const { services, handlers } = fakes();
-    const query = { salaryCap: 50000, unit: 100, topSharePercent: 24, floorSharePercent: 12, steepness: 4 };
-
-    const previewed = await callHandler(handlers.previewEventSlotPrices, stubRequest({ params: { eventId: EVENT_ID, seasonSlotId: 'season-slot-r32' }, query }));
-
-    expect(previewed.body).toEqual({ activeParticipantCount: 3, bestPrice: 12000, worstPrice: 6000 });
-    expect(services.tiers.previewPrices).toHaveBeenCalledWith({ sportEventId: EVENT_ID, seasonSlotId: 'season-slot-r32', pricing: query });
   });
 });
 

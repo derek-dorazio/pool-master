@@ -1,5 +1,5 @@
 import { apiErrorDefinitions } from '../../support/api-error-definitions';
-import { inParts } from '../../support/fetch-then-write';
+import { inPartsWithItems } from '../../support/fetch-then-write';
 /**
  * Rating-window events (#2030, slice 26.4) against real Postgres: the events sync reads the week a
  * short rating window names, of the current or the previous Season, and the import makes that
@@ -129,7 +129,7 @@ function buildSync(named: RatingWeekSlot, games: ProviderRegularSeasonGame[], sl
 }
 
 const runSync = (sync: LeagueEventsSync, sportLeagueId: string) =>
-  endJobAnswer(() => inParts(sync.parts({ of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId }, { jobId: randomUUID(), attempt: 1, renewLease: async () => true, trigger: JobTrigger.SCHEDULE }), integrationJobUnitOfWork(getAppPrisma())));
+  endJobAnswer(() => inPartsWithItems(sync.parts({ of: SyncLeagueEventsOf.ALL_SEASONS, sportLeagueId }, { jobId: randomUUID(), attempt: 1, renewLease: async () => true, trigger: JobTrigger.SCHEDULE }), integrationJobUnitOfWork(getAppPrisma())));
 
 /** The event on a Season slot, with its slot's dates. */
 async function eventOnSlot(seasonSlotId: string) {

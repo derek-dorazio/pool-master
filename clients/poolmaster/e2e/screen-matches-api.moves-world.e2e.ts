@@ -248,7 +248,7 @@ function describeReads({ contest, listed, myEntries, managed, squares, room }: V
     entryRefusal: contest?.entryRefusal ?? null,
     entryReminderBlock: contest?.entryReminder?.block,
     listedEntriesOpen: listed?.entriesOpen ?? null,
-    myEntryRows: myEntries.map((entry) => ({ canAddEntry: entry.canAddEntry, openPickSlot: entry.openPickSlot?.contestSeasonSlotId ?? null })),
+    myEntryRows: myEntries.map((entry) => ({ addEntryRefusal: entry.addEntryRefusal, openPickSlot: entry.openPickSlot?.contestSeasonSlotId ?? null })),
     drawnAt: contest?.drawnAt ?? null,
     openBlockedBy: managed?.openBlockedBy,
     canChangeCoverage: managed?.canChangeCoverage,

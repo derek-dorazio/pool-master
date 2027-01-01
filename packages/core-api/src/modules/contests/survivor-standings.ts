@@ -16,9 +16,8 @@ import type {
   SportEventRepository,
 } from '@poolmaster/shared/db';
 import {
-  ContestEntryStatus,
   SeasonSlotStatus,
-  contestEntrySlotStatus,
+  isEntrySubmittedOn,
   entrySlotOfCoveredSlot,
   type Contest,
   type ContestEntry,
@@ -203,7 +202,7 @@ export function survivorWeeksOf(
       sportEventId: event.id,
       started,
       cancelled,
-      submitted: contestEntrySlotStatus(entry, entrySlotId) === ContestEntryStatus.SUBMITTED,
+      submitted: isEntrySubmittedOn(entry, entrySlotId),
       settled,
       saved: settled ? saved.get(contestSeasonSlotId) ?? null : null,
       games,

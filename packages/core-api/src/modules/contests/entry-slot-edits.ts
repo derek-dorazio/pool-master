@@ -5,8 +5,7 @@
  */
 import {
   compareByEnumOrder,
-  ContestEntryStatus,
-  contestEntrySlotStatus,
+  isEntrySubmittedOn,
   ContestStatus,
   ContestType,
   currentCoveredSlot,
@@ -24,11 +23,21 @@ import {
   type ContestWithDraw,
   type SportEvent,
   type SportEventRoundMatchSchedule,
+  PickWindow,
 } from '@poolmaster/shared/domain';
 import type { ContestConfigurationRepository } from '@poolmaster/shared/db';
 import { readEventsOnce } from '../events/event-reads';
 import { contestPickedGames, getPredictionEngine } from '../selections/prediction-engines/registry';
-import { areEventPicksRevealed, contestCutoff, cutoffTiming, lockedOnlyPick, PickWindow, slotPicksRefusalOverWindows, type EventTiming, type SlotPicksClose, type SlotPicksEntry } from './entry-window';
+import {
+  areEventPicksRevealed,
+  contestCutoff,
+  cutoffTiming,
+  lockedOnlyPick,
+  slotPicksRefusalOverWindows,
+  type EventTiming,
+  type SlotPicksClose,
+  type SlotPicksEntry,
+} from './entry-window';
 import { slotsTakingPicks, type SlotsTakingPicksDeps } from './slots-taking-picks';
 import { loadSurvivorRecords, survivorRunOf, type SurvivorRecordsReadDeps } from './survivor-standings';
 
@@ -72,7 +81,7 @@ export async function entrySlotRefusals(
   if (!own) return everySlot(SlotPicksRefusal.NOT_OWN_ENTRY);
   if (contest.contestType === ContestType.SQUARES) return everySlot(SlotPicksRefusal.CONTEST_NOT_PICKING);
   const refusalOf = (contestSeasonSlotId: string, windows: readonly EventTiming[], close: SlotPicksClose, standing: Pick<SlotPicksEntry, 'out' | 'onlyPickLocked'>) => (
-    slotPicksRefusalOverWindows(contest, windows, close, { own, submitted: contestEntrySlotStatus(entry, contestSeasonSlotId) === ContestEntryStatus.SUBMITTED, ...standing }, now));
+    slotPicksRefusalOverWindows(contest, windows, close, { own, submitted: isEntrySubmittedOn(entry, contestSeasonSlotId), ...standing }, now));
 
   const engine = isPredictionContestType(contest.typeDefinition) ? getPredictionEngine(contest.typeDefinition.code) : null;
   if (engine?.pickWindow !== PickWindow.UNTIL_MATCH_START) {

@@ -752,7 +752,7 @@ describe('mock contest feed provider event-first verification', () => {
     const runner = backgroundJobs.runWith({
       SYNC_EVENT_FIELD: { fetch: (payload, context) => eventSyncJobs.fetchField(payload, context) },
       // The tick also checks the provider's findings, which are not this test's (#2921).
-      CHECK_PROVIDER_FINDINGS: () => Promise.resolve(DISCARD_BACKGROUND_JOB),
+      CHECK_PROVIDER_FINDINGS: { parts: () => Promise.resolve({ parts: [], close: () => Promise.resolve(DISCARD_BACKGROUND_JOB) }) },
     });
     const syncTick = runnableSweep((sweeps) => new SyncTick({ recheckMs: TEST_TUNING.checkEvery.fastMs, sweeps,
       unitOfWork: new PrismaUnitOfWork(getAppPrisma(), JOB_UNIT_OF_WORK),

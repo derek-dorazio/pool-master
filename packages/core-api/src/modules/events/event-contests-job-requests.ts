@@ -5,7 +5,7 @@
  */
 
 import { z } from 'zod';
-import { BackgroundJobType, CONTEST_GOES_LIVE_FROM, ContestStatus, type BackgroundJobRequest } from '@poolmaster/shared/domain';
+import { BackgroundJobType, ContestStatus, type BackgroundJobRequest } from '@poolmaster/shared/domain';
 import type { JobRequests } from '../background-jobs/background-job-queue';
 import type { DomainEventType } from '../domain-events/domain-event';
 import type { DomainEventHandler } from '../domain-events/domain-event-handler';
@@ -14,12 +14,6 @@ export const EventContestsJobPayloadSchema = z.object({
   sportEventId: z.string().min(1),
 });
 export type EventContestsJobPayload = z.infer<typeof EventContestsJobPayloadSchema>;
-
-/**
- * The contests the go-live job reads at a cutoff: those that go live, and drafts that may never
- * open (#2015). The lifecycle sweep queues the job only for an event one of these covers (#2913).
- */
-export const CONTEST_STATUSES_AT_CUTOFF: readonly ContestStatus[] = [...CONTEST_GOES_LIVE_FROM, ContestStatus.DRAFT];
 
 /**
  * One job per event waiting for its first try: a second start of the event before it runs queues

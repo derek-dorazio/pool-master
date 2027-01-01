@@ -8,7 +8,12 @@ import { type ProviderCode,
   type JobTrigger,
   type BackgroundJobRequest,
   type ProviderSyncRun,
+  ItemsEnd,
+  endOfItems,
+  keptItemErrors,
+  type BackgroundJobItemsAnswer,
   SYNC_RUN_COMPLETE,
+  SYNC_RUN_COMPLETE_WITH_ITEM_ERRORS,
   SYNC_RUN_DEFER,
   SYNC_RUN_FAIL,
   SYNC_RUN_PROGRESS,
@@ -64,6 +69,23 @@ export interface RunFailure {
   stats?: Record<string, number>;
   details?: Record<string, unknown>;
   errorCode?: string;
+  /** How many errors the run hit: its items, when it failed because not one was done (#4476). One when omitted: the run's own error. */
+  errorCount?: number;
+}
+
+/**
+ * A run some of whose items failed (#4476): what it wrote, its items (how many were done, and each
+ * that was not), and the error its first failed item failed of, which is what the run failed of
+ * when not one item was done.
+ */
+export interface SyncWriteWithItemErrors {
+  stats: Record<string, number>;
+  writeDiagnostics: SyncWriteDiagnostics;
+  details?: Record<string, unknown>;
+  items: BackgroundJobItemsAnswer;
+  cause: unknown;
+  /** The failure's own code where it has one, kept on a run that ends FAILED. */
+  errorCode?: string;
 }
 
 /**
@@ -92,7 +114,8 @@ export class ProviderSyncRunLedger {
   /**
    * `findings` takes each completed run's check of its event (#1999): a field with no
    * participants, or a scores sync with no updates; and every run's outcome (#2092): a FAILED
-   * run opens its SYNC_FAILED finding, a COMPLETED one resolves it.
+   * run opens its SYNC_FAILED finding, a COMPLETED one resolves it, and one that completed with
+   * item errors opens it too until item errors have a finding of their own (#4494).
    */
   constructor(
     private readonly syncRuns: Pick<ProviderSyncRunRepository, 'create' | 'createWithJob' | 'failInterrupted' | 'findByBackgroundJobIds' | 'findInProgressOfJob' | 'findManyByIds' | 'findSubmittedOfJob' | 'move'>,
@@ -160,6 +183,50 @@ export class ProviderSyncRunLedger {
   }
 
   /**
+   * A run that finished with items failed (#4476), ended by the one rule (`endOfItems`), which the
+   * job runner applies to the run's job too. Some done and some failed is COMPLETED_WITH_ITEM_ERRORS:
+   * what it wrote is kept, `errorCount` is how many items failed, and the failed items are in its
+   * details (capped; the count carries the rest). Not one done is FAILED, as `failRun` fails a run,
+   * of the first failed item's error. Answers the end, so the run's job reports the same one.
+   */
+  async endRunWithItemErrors(run: ProviderSyncRunOfJob, startedAt: Date, write: SyncWriteWithItemErrors): Promise<ItemsEnd> {
+    const { stats, writeDiagnostics, details, items } = write;
+    const end = endOfItems({ done: items.done, failed: items.failed.length });
+    if (end === ItemsEnd.COMPLETED) {
+      await this.completeRun(run, startedAt, { outcomeCode: null, stats, writeDiagnostics, details });
+      return end;
+    }
+    const kept = { ...details, ...keptItemErrors(items.failed) };
+    if (end === ItemsEnd.FAILED) {
+      await this.failRun(run, startedAt, write.cause, {
+        stats: { ...stats, ...syncWriteStats(writeDiagnostics) },
+        details: kept,
+        errorCount: items.failed.length,
+        ...(write.errorCode !== undefined && { errorCode: write.errorCode }),
+      });
+      return end;
+    }
+    const moved = await this.moveRun(run, {
+      move: SYNC_RUN_COMPLETE_WITH_ITEM_ERRORS,
+      startedAt,
+      completedAt: this.now(),
+      outcomeCode: null,
+      errorMessage: null,
+      stats: { ...stats, ...syncWriteStats(writeDiagnostics) },
+      changedCount: syncChangedRows(writeDiagnostics),
+      errorCount: items.failed.length,
+      details: { ...kept, writeDiagnostics: keepChangedRows(writeDiagnostics) },
+    });
+    if (!moved) return end;
+    this.logger?.warn(
+      { action: 'ingestion.syncRun.completedWithItemErrors', data: { syncRunId: run.id, providerId: run.providerId, kind: run.kind, itemErrorCount: items.failed.length } },
+      'A sync run completed with item errors',
+    );
+    await this.findings?.checkRunOutcome(run, ProviderSyncRunStatus.COMPLETED_WITH_ITEM_ERRORS);
+    return end;
+  }
+
+  /**
    * Moves a run by its declared move, guarded by the statuses the move starts from (#3160).
    * Answers false, and logs it, when another writer moved the run first: the caller then skips
    * what follows the move, as the job runner does for a lost claim.
@@ -201,7 +268,7 @@ export class ProviderSyncRunLedger {
         errorMessage: errorMessageOf(error),
         stats: failure.stats ?? run.stats,
         changedCount: null,
-        errorCount: 1,
+        errorCount: failure.errorCount ?? 1,
         details: {
           ...failure.details,
           failurePayload: { error: { ...toJsonSafeErrorPayload(error), ...(failure.errorCode !== undefined && { code: failure.errorCode }) } },

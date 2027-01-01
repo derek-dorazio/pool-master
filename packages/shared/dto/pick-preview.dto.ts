@@ -13,10 +13,9 @@ import {
 } from '../domain/contest-rules';
 import { GamePickBasis, PickEmMode, ContestType } from '@poolmaster/contract';
 import { SelectionBudgetLineupSummaryDtoSchema, SelectionGroupDtoSchema } from './selections.dto';
-import { GamePickDtoSchema, GamePickGameDtoSchema, GamePickWriteSchema, GamePicksSlateDtoSchema } from './predictions.dto';
+import { GamePickDtoSchema, GamePickGameDtoSchema, GamePicksBracketDtoSchema, GamePickWriteSchema, GamePicksSlateDtoSchema } from './predictions.dto';
+import { PICK_PREVIEW_PICKS_MAX } from '../domain/pick-preview';
 
-/** The most trial picks one preview read takes: a budget roster's ceiling is well under it. */
-export const PICK_PREVIEW_PICKS_MAX = 200;
 
 // --- Roster setups: tiered and budget ---
 
@@ -89,6 +88,7 @@ export const GamePickPreviewResponseSchema = z.object({
   gameCount: z.number().int(),
   confidenceCount: z.number().int().nullable().describe('A confidence setup\'s values run 1 to this (#2674): the week\'s covered games, a postponed one included. Null outside a confidence pool.'),
   confidenceValues: z.array(z.number().int().min(1)).describe('The confidence values a pick may carry, largest first (#2629): 1 to `confidenceCount` in a confidence pool, each used once. Empty where picks carry none. A client offers these and holds no range of its own.'),
+  bracket: GamePicksBracketDtoSchema.nullable().describe('The round a bracket is on and the champion the trial picks make (#4389), never out in a preview, whose picks show no outcome; null in the other pools.'),
   tiebreakerMatchId: z.uuid().nullable().describe('The game an entry\'s tiebreaker would guess the total points of: a bracket\'s final, a pick\'em week\'s last game. Null where there is none.'),
   games: z.array(GamePickPreviewGameDtoSchema).describe('The games an entry would pick, in the order its pick screen lists them (#3140): a bracket by round then match, a pick\'em or survivor week by kickoff, then round and match. A client keeps this order. Cancelled games are left out.'),
 }).describe('A game setup\'s pick screen as members would see it, with the trial picks on it. Nothing is saved.');

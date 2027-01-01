@@ -22,6 +22,7 @@ import type { EmailChangeUndoRequest } from '@poolmaster/shared/dto';
 import { mockFn } from '../../support/mock-fn';
 import { buildUser } from '../../factories';
 import { expectDefined } from '../../support/expect-defined';
+import { emailTemplateDefinitions } from '../../support/email-template-definitions';
 import { TEST_SIGN_IN_LIMITS, TEST_EMAIL_CHANGE_UNDO_TUNING } from '../../support/system-config';
 
 const DATA: EmailChangedEmailData = {
@@ -71,7 +72,7 @@ describe('EMAIL_CHANGED email', () => {
 describe('undo link rate limit', () => {
   function undoService() {
     const undo = jest.fn(() => Promise.resolve());
-    const service = new EmailChangeUndoService({ ...TEST_EMAIL_CHANGE_UNDO_TUNING, now: () => new Date(),
+    const service = new EmailChangeUndoService({ emailTemplateDefinitions, ...TEST_EMAIL_CHANGE_UNDO_TUNING, now: () => new Date(),
       users: fakeUserRepo(),
       userCredentials: fakeUserCredentialsRepo(),
       emailChangeUndoTokens: fakeEmailChangeUndoTokenRepo(),
@@ -102,7 +103,7 @@ describe('undo link rate limit', () => {
     await handlers.undoEmailChange(request(), reply());
 
     await expect(handlers.undoEmailChange(request(), reply())).rejects.toMatchObject({
-      statusCode: 429, code: 'EMAIL_CHANGE_UNDO_RATE_LIMITED', message: 'Too many tries. Wait a minute and try again.',
+      code: 'EMAIL_CHANGE_UNDO_RATE_LIMITED', message: 'Too many tries. Wait a minute and try again.',
     });
     expect(undo).toHaveBeenCalledTimes(2);
   });
@@ -110,7 +111,7 @@ describe('undo link rate limit', () => {
 
 describe('undo race for the old address', () => {
   it('answers EMAIL_CHANGE_UNDO_ADDRESS_TAKEN, not a server error, when another account takes the address between the check and the write', async () => {
-    const service = new EmailChangeUndoService({ ...TEST_EMAIL_CHANGE_UNDO_TUNING, now: () => new Date(),
+    const service = new EmailChangeUndoService({ emailTemplateDefinitions, ...TEST_EMAIL_CHANGE_UNDO_TUNING, now: () => new Date(),
       // Nobody holds the address when it is checked; another account takes it before the write,
       // which the repository answers as not restored.
       users: fakeUserRepo({ restoreEmail: jest.fn().mockResolvedValue(false) }),
@@ -125,7 +126,7 @@ describe('undo race for the old address', () => {
       appBaseUrl: 'https://app.example.test',
     });
 
-    await expect(service.undo('abc')).rejects.toMatchObject({ code: 'EMAIL_CHANGE_UNDO_ADDRESS_TAKEN', statusCode: 409 });
+    await expect(service.undo('abc')).rejects.toMatchObject({ code: 'EMAIL_CHANGE_UNDO_ADDRESS_TAKEN' });
   });
 });
 
@@ -168,7 +169,7 @@ describe('changing an account\'s email address', () => {
       return repos.emails.recordMany(inputs.map((input) => emailRecord(templateKey, input.to.email, input.about, status)));
     }
     const logger = fakeLogger();
-    const service = new EmailChangeUndoService({ ...TEST_EMAIL_CHANGE_UNDO_TUNING, now: () => new Date(),
+    const service = new EmailChangeUndoService({ emailTemplateDefinitions, ...TEST_EMAIL_CHANGE_UNDO_TUNING, now: () => new Date(),
       users: fakeUserRepo({ editProfile: repos.users.editProfile }),
       userCredentials: fakeUserCredentialsRepo(),
       emailChangeUndoTokens: fakeEmailChangeUndoTokenRepo({ issue: repos.undoTokens.issue }),
@@ -234,7 +235,7 @@ describe('using an undo link', () => {
       revokeAllOfUser: jest.fn(async () => 2),
     };
     const logger = fakeLogger();
-    const service = new EmailChangeUndoService({ ...TEST_EMAIL_CHANGE_UNDO_TUNING, now: () => new Date(),
+    const service = new EmailChangeUndoService({ emailTemplateDefinitions, ...TEST_EMAIL_CHANGE_UNDO_TUNING, now: () => new Date(),
       users: fakeUserRepo({ findHolderOtherThan: jest.fn(async () => (options.holder ? buildUser({ id: 'someone-else' }) : null)), restoreEmail: ports.restoreEmail }),
       userCredentials: fakeUserCredentialsRepo({ replacePasswordHash: ports.replacePasswordHash }),
       emailChangeUndoTokens: fakeEmailChangeUndoTokenRepo({
@@ -268,15 +269,15 @@ describe('using an undo link', () => {
     const dead = undoing({ found: null });
     const raced = undoing({ claimed: 0 });
 
-    await expect(dead.service.undo('abc')).rejects.toMatchObject({ code: 'EMAIL_CHANGE_UNDO_LINK_INVALID', statusCode: 400 });
-    await expect(raced.service.undo('abc')).rejects.toMatchObject({ code: 'EMAIL_CHANGE_UNDO_LINK_INVALID', statusCode: 400 });
+    await expect(dead.service.undo('abc')).rejects.toMatchObject({ code: 'EMAIL_CHANGE_UNDO_LINK_INVALID' });
+    await expect(raced.service.undo('abc')).rejects.toMatchObject({ code: 'EMAIL_CHANGE_UNDO_LINK_INVALID' });
     expect(raced.ports.restoreEmail).not.toHaveBeenCalled();
   });
 
   it('answers EMAIL_CHANGE_UNDO_ADDRESS_TAKEN when another account holds the old address, before writing anything', async () => {
     const { service, ports } = undoing({ holder: true });
 
-    await expect(service.undo('abc')).rejects.toMatchObject({ code: 'EMAIL_CHANGE_UNDO_ADDRESS_TAKEN', statusCode: 409 });
+    await expect(service.undo('abc')).rejects.toMatchObject({ code: 'EMAIL_CHANGE_UNDO_ADDRESS_TAKEN' });
     expect(ports.claim).not.toHaveBeenCalled();
   });
 

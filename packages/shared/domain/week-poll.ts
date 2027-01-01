@@ -4,8 +4,9 @@
  * are stored. The adapters only answer; every "should we ask" decision is here, in the sync core.
  * A poll is written once, whole, and fixes the week's ranked slate for good (`rankedSlate`).
  */
-import { SeasonSlotStatus, SlotKind } from '@poolmaster/contract';
+import { SeasonSlotStatus } from '@poolmaster/contract';
 import { isPollOverdue } from './ranked-slate';
+import type { SlotKindDefinition } from './slot-kind-definition';
 import type { ProviderPlace, SyncSeasonSlot } from './slot-matching';
 
 /**
@@ -13,16 +14,8 @@ import type { ProviderPlace, SyncSeasonSlot } from './slot-matching';
  * teams (`ProviderLeague.pollRankCount`). The one rule, read by the sync's ask and the tiebreaker
  * game's wait alike.
  */
-export function slotTakesPoll(slotKind: SlotKind, pollRankCount: number | null): boolean {
-  return kindTakesPoll(slotKind) && pollRankCount !== null;
-}
-
-/**
- * Whether slots of this kind take a poll in a league whose feed sends one: the half of
- * `slotTakesPoll` a slot answers alone, so a caller asks for no other slot's league's poll size.
- */
-export function kindTakesPoll(slotKind: SlotKind): boolean {
-  return slotKind === SlotKind.WEEK;
+export function slotTakesPoll(kindDefinition: SlotKindDefinition, pollRankCount: number | null): boolean {
+  return kindDefinition.takesPoll && pollRankCount !== null;
 }
 
 /** A week the sync asks its provider for a poll: its Season slot, its event and the place the provider names it by. */
@@ -62,7 +55,7 @@ export interface WeekPollPlan {
  * it has started or been cancelled.
  */
 export function weekPollPlan(
-  slots: ReadonlyArray<Pick<SyncSeasonSlot, 'seasonSlotId' | 'slotKind' | 'status' | 'sportEventId' | 'datedByGames' | 'providerPlace' | 'startsAt'>>,
+  slots: ReadonlyArray<Pick<SyncSeasonSlot, 'seasonSlotId' | 'status' | 'sportEventId' | 'datedByGames' | 'providerPlace' | 'startsAt'> & { kindDefinition: SlotKindDefinition }>,
   polledSeasonSlotIds: ReadonlySet<string>,
   pollRankCount: number | null,
   filledSeasonSlotIds: ReadonlySet<string>,
@@ -71,7 +64,7 @@ export function weekPollPlan(
   const notWaiting = new Set<string>();
   const asked = new Set<string>();
   for (const slot of slots) {
-    if (!slotTakesPoll(slot.slotKind, pollRankCount)) continue;
+    if (!slotTakesPoll(slot.kindDefinition, pollRankCount)) continue;
     const filled = filledSeasonSlotIds.has(slot.seasonSlotId);
     if (slot.status !== SeasonSlotStatus.SCHEDULED || (polledSeasonSlotIds.has(slot.seasonSlotId) && !filled)) {
       notWaiting.add(slot.seasonSlotId);
@@ -118,3 +111,6 @@ export function pollRanksToStore(ranks: readonly FedPollRank[], pollRankCount: n
 export type ProviderWeekPoll =
   | { place: ProviderPlace; published: true; ranks: FedPollRank[] }
   | { place: ProviderPlace; published: false };
+
+/** The most teams a league's weekly poll may be said to rank (#2165). */
+export const POLL_RANK_COUNT_MAX = 100;

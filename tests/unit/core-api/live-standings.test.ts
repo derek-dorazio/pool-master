@@ -60,6 +60,7 @@ import { contestTypeDefinitions } from '../../support/contest-type-definitions';
 import { backgroundJobTypeDefinitions } from '../../support/background-job-type-definitions';
 import { scoringFamilyDefinitions } from '../../support/scoring-family-definitions';
 import { TEST_JOB_RUNNER_TUNING } from '../../support/system-config';
+import { emailTemplateDefinitions } from '../../support/email-template-definitions';
 
 /** The covered slot an event's standings are kept on in the contest (#2016): the event's first. */
 function slotOf(world: InMemoryContestWorld, contestId: string, sportEventId: string): string {
@@ -279,7 +280,7 @@ describe('LiveStandings.tellContest, the CONTEST_LIVE_STANDINGS job', () => {
   }
 
   function liveStandings(config: ReturnType<typeof EMAIL_SETTINGS.defaults>): LiveStandings {
-    const email = new EmailService({ now: () => new Date(),
+    const email = new EmailService({ emailTemplateDefinitions, now: () => new Date(),
       messages: outbox,
       providerName: 'smtp',
       readConfig: () => config,
@@ -291,7 +292,7 @@ describe('LiveStandings.tellContest, the CONTEST_LIVE_STANDINGS job', () => {
       logger,
     });
     // Each job's handler runs in the job's own scope, as the runner runs it (#3414).
-    return calledVia(new LiveStandings({
+    return calledVia(new LiveStandings({ emailTemplateDefinitions,
       contests: world.contestRepo(),
       contestTypeDefinitions,
       scoringFamilyDefinitions,
@@ -975,7 +976,8 @@ describe('LiveStandings.tellContest, the CONTEST_LIVE_STANDINGS job', () => {
       rules: { contestType: ContestType.SURVIVOR, lives: 1, reuseTeamsOnceAllUsed: true },
       standsLevel: false,
       currentWeekId: weekIds.length === 0 ? null : slotOf(world, contestId, expectDefined(weekIds[0])),
-      currentWeekLive: false,
+      liveWeekId: null,
+      isFinal: false,
       weeks: weekIds.map((sportEventId, index) => ({
         contestSeasonSlotId: slotOf(world, contestId, sportEventId),
         name: `Week ${String(index + 1)}`,

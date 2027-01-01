@@ -2,21 +2,6 @@ import { displayString } from '@poolmaster/contract/display-strings';
 import { PlanCap, PlanFeatureGroup } from '@poolmaster/contract';
 import { formatNumber } from '@/features/shared/ui';
 
-/** The "In every plan" row the lowest plan's card also names among its highlights. */
-export function everyContestTypeLabel(): string {
-  return displayString('page.plans.everyContestType');
-}
-
-/** What every plan includes (#971): the comparison table's "In every plan" rows. Not plan settings. */
-export function everyPlanIncludes(): readonly { key: string; label: string; description: string; value: string | true }[] {
-  return [
-    { key: 'members', label: displayString('page.plans.everyPlanMembersLabel'), description: displayString('page.plans.everyPlanMembersDescription'), value: displayString('page.plans.unlimited') },
-    { key: 'contest-types', label: everyContestTypeLabel(), description: displayString('page.plans.everyPlanContestTypesDescription'), value: true },
-    { key: 'leaderboards', label: displayString('page.plans.everyPlanLeaderboardsLabel'), description: displayString('page.plans.everyPlanLeaderboardsDescription'), value: true },
-    { key: 'results', label: displayString('page.plans.everyPlanResultsLabel'), description: displayString('page.plans.everyPlanResultsDescription'), value: true },
-  ];
-}
-
 /** A cap as a plan card's highlight (#971): "Up to 50 entries per contest", "3 sports leagues a year". */
 export function formatPlanCapHighlight(cap: PlanCap, limit: number | null, locale: string): string {
   switch (cap) {

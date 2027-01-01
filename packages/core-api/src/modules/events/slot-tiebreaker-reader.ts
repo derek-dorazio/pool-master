@@ -8,7 +8,7 @@
  * (`SlotTiebreakerRepository`).
  */
 import type { SlotTiebreakerChoiceRow, SlotTiebreakerRepository, SlotTiebreakerRuleGame, SlotTiebreakerRuleRow, SportLeagueSeasonRepository, WeekPollReader } from '@poolmaster/shared/db';
-import { SlotPollStatus, kindTakesPoll, slotTakesPoll, type SlotKind } from '@poolmaster/shared/domain';
+import { SlotPollStatus, slotTakesPoll, type SlotKindDefinition } from '@poolmaster/shared/domain';
 import type { LeaguePollSizes } from '../sport-catalog/league-poll-sizes';
 
 /** One slot of an event with its tiebreaker game and every Game played in it, as a root admin's choice reads it. */
@@ -29,7 +29,7 @@ export interface SlotTiebreakerGame extends SlotTiebreakerRuleGame {
 /** One slot of an event as the rule reads it, with its lock, its kind and its league. */
 export interface SlotTiebreakerRuleSlot extends SlotTiebreakerChoice {
   sportLeagueId: string;
-  slotKind: SlotKind;
+  kindDefinition: SlotKindDefinition;
   games: SlotTiebreakerRuleGame[];
 }
 
@@ -84,8 +84,8 @@ export class SlotTiebreakerReader {
   async withLocks(rows: readonly SlotTiebreakerRuleRow[]): Promise<SlotTiebreakerRuleSlot[]> {
     const factsOf = await this.deps.seasons.findSlotLockKinds(rows.map((row) => row.seasonSlotId));
     return rows.map((row) => {
-      const { lockTime, slotKind, sportLeagueId } = stated(factsOf, row.seasonSlotId);
-      return { ...row, locksAt: lockTime, slotKind, sportLeagueId };
+      const { lockTime, kindDefinition, sportLeagueId } = stated(factsOf, row.seasonSlotId);
+      return { ...row, locksAt: lockTime, kindDefinition, sportLeagueId };
     });
   }
 
@@ -96,8 +96,8 @@ export class SlotTiebreakerReader {
    * Don't use for: whether the rule runs for a slot at all, which no poll decides (`withLocks`).
    */
   async withPolls(slots: readonly SlotTiebreakerRuleSlot[]): Promise<SlotTiebreakerState[]> {
-    const sizes = await this.pollSizesOf([...new Set(slots.filter((slot) => kindTakesPoll(slot.slotKind)).map((slot) => slot.sportLeagueId))]);
-    const polled = new Set(slots.filter((slot) => slotTakesPoll(slot.slotKind, sizes.get(slot.sportLeagueId) ?? null)).map((slot) => slot.seasonSlotId));
+    const sizes = await this.pollSizesOf([...new Set(slots.filter((slot) => slot.kindDefinition.takesPoll).map((slot) => slot.sportLeagueId))]);
+    const polled = new Set(slots.filter((slot) => slotTakesPoll(slot.kindDefinition, sizes.get(slot.sportLeagueId) ?? null)).map((slot) => slot.seasonSlotId));
     const polls = await this.deps.weekPolls.findWeekPolls([...polled]);
     return slots.map((slot) => {
       const poll = polls.get(slot.seasonSlotId);

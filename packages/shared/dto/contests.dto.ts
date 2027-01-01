@@ -10,6 +10,7 @@ import {
   ContestEntryMethod,
   ContestEntryStatus,
   EntryReminderBlock,
+  LeaguePlan,
   ContestStatus,
   ContestFormat,
   ContestEntryRefusal,
@@ -25,6 +26,7 @@ import {
   SportEventStatus,
 } from '@poolmaster/shared/domain';
 import { ContestConfigurationRequestSchema } from './contest-management.dto';
+import { NAME_MAX_LENGTH } from '../domain/text-lengths';
 
 // --- Requests ---
 
@@ -39,7 +41,7 @@ export const CONTEST_CONFIGURATION_REQUIRED = 'CONTEST_CONFIGURATION_REQUIRED';
  * reported as CONTEST_CONFIGURATION_REQUIRED.
  */
 export const CreateContestRequestSchema = z.object({
-  name: z.string().min(1).max(100).describe('Contest name shown to commissioners and members.'),
+  name: z.string().min(1).max(NAME_MAX_LENGTH).describe('Contest name shown to commissioners and members.'),
   sportEventIds: z.array(z.uuid()).min(1).describe('The events the contest covers (#713): one for a golf or race contest, several for a majors pool or a season. All from one sport league, each released, with its field loaded and not yet started. The contest keeps them in start-date order, whatever order they are sent in.'),
   contestType: z.enum(ContestType).describe(
     'How an entry picks: the contest types with typed rules. It must match the template\'s contest type when a template is named, and the configuration\'s. It decides the contest\'s format (#2051): PICK_EM, BRACKET and SURVIVOR are PREDICTION, SQUARES is SQUARES, every other type ROSTER, and the format must be one the event\'s tournament format allows: 422 CONTEST_FORMAT_NOT_ALLOWED otherwise.',
@@ -56,7 +58,7 @@ export const CreateContestRequestSchema = z.object({
 export type CreateContestRequest = z.infer<typeof CreateContestRequestSchema>;
 
 /** An entry's name as every request that changes it takes it. */
-export const ContestEntryNameSchema = z.string().trim().min(1).max(100);
+export const ContestEntryNameSchema = z.string().trim().min(1).max(NAME_MAX_LENGTH);
 
 export const UpdateContestEntryRequestSchema = z.object({
   name: ContestEntryNameSchema.optional().describe('Unique entry name shown anywhere the team entry is listed.'),
@@ -111,6 +113,7 @@ export type ContestCoveredSlotDto = z.infer<typeof ContestCoveredSlotDtoSchema>;
 const ContestEntryReminderOfferDtoSchema = z.object({
   block: z.enum(EntryReminderBlock).nullable().describe('Why no reminder can be sent now, by the rule `sendContestEntryReminder` refuses by; null when one can. ENTRIES_CLOSED: the contest takes no entries. NOT_IN_PLAN: the league\'s plan leaves entry reminders out, which its plan note says where to change. SENT_RECENTLY: one was sent for the slot being entered; the next may go at `availableAgainAt`.'),
   availableAgainAt: z.iso.datetime().nullable().describe('When the next reminder may be sent, while `block` is SENT_RECENTLY; null otherwise.'),
+  unlockedBy: z.enum(LeaguePlan).nullable().describe('The lowest plan with entry reminders (#4510), while `block` is NOT_IN_PLAN; null otherwise.'),
 }).describe('Whether a commissioner may send the contest\'s entry reminder by hand now (#4109). It does not say whether anyone is left to remind: the send answers that (409 CONTEST_ENTRY_REMINDER_NOBODY_LEFT).');
 export type ContestEntryReminderOfferDto = z.infer<typeof ContestEntryReminderOfferDtoSchema>;
 
@@ -305,10 +308,7 @@ const PredictionLeaderboardQuerySchema = z.object({
 }).describe('Optional query parameters for the bracket leaderboard. Entries keep their places on the whole board and come in board order.');
 export type PredictionLeaderboardQuery = z.infer<typeof PredictionLeaderboardQuerySchema>;
 
-/** The longest search text a leaderboard read takes (#3173). */
-const LEADERBOARD_SEARCH_MAX_LENGTH = 100;
-
-const LeaderboardSearchSchema = z.string().max(LEADERBOARD_SEARCH_MAX_LENGTH).optional().describe('At most 100 characters. Answers only the entries whose entry name or team name holds this text, ignoring case and outer spaces (#3173), each at its place on the whole board; within the viewer\'s entries when `mine` is true too. Blank answers every entry.');
+const LeaderboardSearchSchema = z.string().max(NAME_MAX_LENGTH).optional().describe('At most 100 characters. Answers only the entries whose entry name or team name holds this text, ignoring case and outer spaces (#3173), each at its place on the whole board; within the viewer\'s entries when `mine` is true too. Blank answers every entry.');
 
 const WeeklyLeaderboardQuerySchema = z.object({
   mine: LeaderboardMineSchema,
@@ -440,15 +440,15 @@ export const MyContestEntrySummaryDtoSchema = summarySchema('MyContestEntrySumma
     why: 'The one thing a member comes to Home to learn in a running contest: which week waits for their picks. Read for the viewer\'s entered live contests only, never for every listed contest.',
     schema: MyOpenPickSlotDtoSchema.nullable().describe('In a live contest picked slot by slot (a pick\'em or survivor), the first covered slot whose picks this entry can change now (#2641, #4148), by the same rule the pick saves refuse by, of those whose matchups are known. A week whose games lock one by one is named after its first lock too, while a later game still takes a change, for an entry submitted for it by then; the team\'s two entries in one contest can so name different weeks, or one none. Null in any other contest, while no slot takes picks, and for an entry that is out, which picks no later week: out as the save has it, from the entry\'s own picks and their games, as soon as a deciding game ends (#4166). Don\'t use for: why a slot takes no picks (`ContestEntryDetailSlotDto.editRefusal` on the entry\'s own read).'),
   },
-  canAddEntry: {
+  addEntryRefusal: {
     kind: LoadedKind.CHILD_JOIN,
     from: 'ContestConfiguration',
-    why: 'A row of a contest the team is in offers "Add entry" only while the team has entries left. One read of the entry limits of the open contests the team has entered.',
-    schema: z.boolean().describe('Whether the team holds fewer entries in the contest than it gives one team, by the rule the entry create applies; the same on each of the team\'s rows in one contest, and false once the contest is not OPEN. It does not weigh whether the contest is full or its entries have closed: the contest\'s row says whether entries are open, and `getContest` gives the refusal.'),
+    why: 'A row of a contest the team is in offers "Add entry" only while entries are open and the team has entries left, and a page may not work that out from two answers. For the contests taking entries, in a fixed number of statements: their events\' locks and their entry limits.',
+    schema: z.enum(ContestEntryRefusal).nullable().describe('Why the team may not add another entry to the contest now, by the rule the entry create refuses by (#4445), but for whether the contest is full; null when neither reason holds. The first that applies: ENTRIES_CLOSED, the contest takes no entries (it is not Open, is drawn, has started, or its league is read-only); TEAM_ENTRIES_USED, the team holds as many entries as the contest gives one team. Never CONTEST_FULL, which this list does not weigh: `entryRefusal` on `getContest` gives it, and the create refuses it. Never NO_TEAM: the row is a team\'s own. The same on each of the team\'s rows in one contest. Don\'t use for: a contest the team has not entered, which has no row here (`entriesOpen` on the contest\'s row, then `entryRefusal` on `getContest`).'),
   },
 }, {
   what: 'One of the viewer\'s own entries in a current contest',
-  holds: 'its id and name, its contest, whether its picks are in, and the slot waiting for its picks',
+  holds: 'its id and name, its contest, whether its picks are in, the slot waiting for its picks, and why the team cannot add another entry to the contest',
   leavesOut: 'picks, pick count, per-slot statuses, tiebreaker or spend',
   detail: 'ContestEntryDetailDto',
 });

@@ -5,7 +5,7 @@
  * error handler unchanged.
  */
 import { expect } from '@jest/globals';
-import { ContestEntryStatus, ContestStatus, ContestType, EntryReminderBlock, LeaguePlan, ScoringDefinition, SportEventStatus } from '@poolmaster/shared/domain';
+import { CodedError, ContestEntryStatus, ContestStatus, ContestType, EntryReminderBlock, LeaguePlan, ScoringDefinition, SportEventStatus } from '@poolmaster/shared/domain';
 import { ContestListResponseSchema, LeaguePlanUsageResponseSchema } from '@poolmaster/shared/dto';
 import { ContestManagementService } from '../../../packages/core-api/src/modules/contest-management/service';
 import {
@@ -13,16 +13,7 @@ import {
   createCreateContestHandler,
   createGetLeaguePlanUsageHandler,
 } from '../../../packages/core-api/src/modules/contests/handler';
-import {
-  ContestEntryAccessError,
-  ContestEntryNotFoundError,
-  ContestNotFoundError,
-  ContestOperationError,
-  ContestService,
-  type ContestDetail,
-  type MyLeagueEntry,
-} from '../../../packages/core-api/src/modules/contests/service';
-import { ContestEntryOperationError } from '../../../packages/core-api/src/modules/contests/entry-operation-error';
+import { ContestService, type ContestDetail, type MyLeagueEntry } from '../../../packages/core-api/src/modules/contests/service';
 import type { EntryReminderOffer } from '../../../packages/core-api/src/modules/notifications/entry-reminder-sends';
 import { buildBracketLeaderboard, buildContest, buildLeague, buildContestEntryDto, buildContestLeaderboard, buildCoveredSlot, buildPickEmLeaderboard, buildSportEvent, buildSurvivorLeaderboard } from '../../factories';
 import { expectDefined } from '../../support/expect-defined';
@@ -30,6 +21,7 @@ import { planEntitlementsOver } from '../../support/plan-entitlements';
 import { authUser, callHandler, stubRequest } from '../../support/handler-call';
 import { refusal } from '../../support/refusal';
 import { stubInstance } from '../../support/stub-instance';
+import { statusOf } from '../../support/api-error-definitions';
 
 const AT = new Date('2026-04-10T12:00:00.000Z');
 const boom = new Error('database down');
@@ -41,7 +33,7 @@ const listed = { id: entry.id, name: entry.name, squad: entry.squad, currentPick
 /** The entry as the viewer's own entries read it. */
 const mine: MyLeagueEntry = {
   id: entry.id, contestId: entry.contestId, name: entry.name, status: ContestEntryStatus.SUBMITTED,
-  openPickSlot: { contestSeasonSlotId: 'open-week', weekNumber: 4, status: ContestEntryStatus.DRAFT }, canAddEntry: false,
+  openPickSlot: { contestSeasonSlotId: 'open-week', weekNumber: 4, status: ContestEntryStatus.DRAFT }, addEntryRefusal: 'TEAM_ENTRIES_USED',
 };
 const me = authUser('user-1');
 const etag = '"lb-board-key-hash"';
@@ -113,7 +105,7 @@ function managementService(overrides: Partial<ContestManagementService> = {}) {
   };
 }
 /** The commissioner's reminder offer: allowed, unless a test says otherwise. */
-const reminderOffers = (offer: EntryReminderOffer = { block: null, availableAgainAt: null }) => ({ offerOf: jest.fn((..._args: unknown[]) => Promise.resolve(offer)) });
+const reminderOffers = (offer: EntryReminderOffer = { block: null, availableAgainAt: null, unlockedBy: null }) => ({ offerOf: jest.fn((..._args: unknown[]) => Promise.resolve(offer)) });
 const handlersOver = (fake = contestService(), offers = reminderOffers()) => createContestHandlers(asContests(fake), offers);
 const asContests = (fake: ReturnType<typeof contestService>) => stubInstance(ContestService, fake);
 const asManagement = (fake: ReturnType<typeof managementService>) => stubInstance(ContestManagementService, fake);
@@ -158,7 +150,7 @@ describe('contest read handlers', () => {
     expect(fake.listMyLeagueEntries).toHaveBeenCalledWith('league-1', 'user-1');
     expect(answer.body).toEqual({ entries: [{
       id: 'entry-1', name: 'Mine', contestId: 'contest-1', status: 'SUBMITTED',
-      openPickSlot: { contestSeasonSlotId: 'open-week', weekNumber: 4, status: 'DRAFT' }, canAddEntry: false,
+      openPickSlot: { contestSeasonSlotId: 'open-week', weekNumber: 4, status: 'DRAFT' }, addEntryRefusal: 'TEAM_ENTRIES_USED',
     }], answeredAt: LIST_TIMES.answeredAt.toISOString(), checkAgainAt: LIST_TIMES.checkAgainAt.toISOString() });
   });
 
@@ -191,7 +183,7 @@ describe('contest read handlers', () => {
   });
 
   it('offers a commissioner the entry reminder with when it is available again, and reads and says nothing about it to a member', async () => {
-    const offers = reminderOffers({ block: EntryReminderBlock.SENT_RECENTLY, availableAgainAt: AT });
+    const offers = reminderOffers({ block: EntryReminderBlock.SENT_RECENTLY, availableAgainAt: AT, unlockedBy: null });
     const request = () => stubRequest({ params: contestParams, authUser: me });
 
     const commissioner = await callHandler(handlersOver(contestService({ getContestDetail: () => Promise.resolve(contestDetail({ canManage: true })) }), offers).getContest, request());
@@ -222,15 +214,11 @@ describe('contest read handlers', () => {
   });
 
   it('answers the status check of a contest the viewer may not see with 404 CONTEST_NOT_FOUND', async () => {
-    const reply = await callHandler(handlersOver(contestService({ getContestStatus: () => Promise.resolve(null) })).getContestStatus, stubRequest({ params: contestParams, authUser: me }));
-
-    expect(reply).toMatchObject({ statusCode: 404, body: { error: { code: 'CONTEST_NOT_FOUND' } } });
+    await expect(callHandler(handlersOver(contestService({ getContestStatus: () => Promise.resolve(null) })).getContestStatus, stubRequest({ params: contestParams, authUser: me }))).rejects.toMatchObject({ code: 'CONTEST_NOT_FOUND' });
   });
 
   it('answers a missing contest with 404 CONTEST_NOT_FOUND', async () => {
-    const reply = await callHandler(handlersOver(contestService({ getContestDetail: () => Promise.resolve(null) })).getContest, stubRequest({ params: contestParams, authUser: me }));
-
-    expect(reply).toMatchObject({ statusCode: 404, body: { error: { code: 'CONTEST_NOT_FOUND' } } });
+    await expect(callHandler(handlersOver(contestService({ getContestDetail: () => Promise.resolve(null) })).getContest, stubRequest({ params: contestParams, authUser: me }))).rejects.toMatchObject({ code: 'CONTEST_NOT_FOUND' });
   });
 
   it('lists a contest\'s entries as the one list of rows with how many of the league\'s teams have entered, and answers one entry whole', async () => {
@@ -269,8 +257,8 @@ describe.each([
     const request = () => stubRequest({ params: contestParams, query: {}, authUser: me });
     const over = (error: Error) => handlersOver(contestService({ [method]: () => Promise.reject(error) }))[handler];
 
-    expect(await callHandler(over(new ContestNotFoundError('contest-1')), request())).toMatchObject({ statusCode: 404, body: { error: { code: 'CONTEST_NOT_FOUND' } } });
-    expect(await callHandler(over(new ContestOperationError('Not yet', 'CONTEST_LEADERBOARD_PICKS_HIDDEN')), request())).toMatchObject({ statusCode: 409, body: { error: { code: 'CONTEST_LEADERBOARD_PICKS_HIDDEN' } } });
+    await expect(callHandler(over(new CodedError('CONTEST_NOT_FOUND', 'Contest not found: contest-1')), request())).rejects.toMatchObject({ code: 'CONTEST_NOT_FOUND' });
+    await expect(callHandler(over(new CodedError('CONTEST_LEADERBOARD_PICKS_HIDDEN', 'Not yet')), request())).rejects.toMatchObject({ code: 'CONTEST_LEADERBOARD_PICKS_HIDDEN' });
     await expect(callHandler(over(boom), request())).rejects.toBe(boom);
   });
 });
@@ -287,10 +275,10 @@ describe('contest leaderboard event filter', () => {
   });
 
   it('answers a refused entry read on the leaderboard with 409 and its code', async () => {
-    const handlers = handlersOver(contestService({ getLeaderboard: () => Promise.reject(new ContestEntryOperationError('Hidden', 'CONTEST_ENTRY_LOCKED')) }));
+    const handlers = handlersOver(contestService({ getLeaderboard: () => Promise.reject(new CodedError('CONTEST_ENTRY_LOCKED', 'Hidden')) }));
 
-    expect(await callHandler(handlers.getLeaderboard, stubRequest({ params: contestParams, query: {}, authUser: me })))
-      .toMatchObject({ statusCode: 409, body: { error: { code: 'CONTEST_ENTRY_LOCKED' } } });
+    await expect(callHandler(handlers.getLeaderboard, stubRequest({ params: contestParams, query: {}, authUser: me })))
+      .rejects.toMatchObject({ code: 'CONTEST_ENTRY_LOCKED' });
   });
 });
 
@@ -302,10 +290,10 @@ const entryHandlers = {
   updateEntry: { method: 'updateEntry', request: () => stubRequest({ params: entryParams, body: { name: 'Renamed' }, authUser: me }) },
 } as const;
 type EntryHandler = keyof typeof entryHandlers;
-const notFound = new ContestNotFoundError('contest-1');
-const entryNotFound = new ContestEntryNotFoundError('contest-1', 'squad-1');
-const denied = new ContestEntryAccessError('Not your squad', 'SQUAD_OWNER_REQUIRED');
-const refused = new ContestEntryOperationError('Locked', 'CONTEST_ENTRY_LOCKED');
+const notFound = new CodedError('CONTEST_NOT_FOUND', 'Contest not found: contest-1');
+const entryNotFound = new CodedError('CONTEST_ENTRY_NOT_FOUND', 'Contest entry not found for contest contest-1 and squad squad-1');
+const denied = new CodedError('SQUAD_OWNER_REQUIRED', 'Not your squad');
+const refused = new CodedError('CONTEST_ENTRY_LOCKED', 'Locked');
 
 describe('contest entry handlers', () => {
   it('creates the caller\'s entry with 201, withdraws the entry it names, and renames it', async () => {
@@ -326,29 +314,30 @@ describe('contest entry handlers', () => {
   it.each([
     ['listEntries', notFound, 404, 'CONTEST_NOT_FOUND'],
     ['listEntries', refused, 409, 'CONTEST_ENTRY_LOCKED'],
-    ['getEntry', notFound, 404, 'CONTEST_ENTRY_NOT_FOUND'],
+    ['getEntry', notFound, 404, 'CONTEST_NOT_FOUND'],
     ['getEntry', entryNotFound, 404, 'CONTEST_ENTRY_NOT_FOUND'],
     ['getEntry', refused, 409, 'CONTEST_ENTRY_LOCKED'],
     ['createMyEntry', notFound, 404, 'CONTEST_NOT_FOUND'],
-    ['createMyEntry', entryNotFound, 404, 'CONTEST_NOT_FOUND'],
+    ['createMyEntry', entryNotFound, 404, 'CONTEST_ENTRY_NOT_FOUND'],
     ['createMyEntry', denied, 403, 'SQUAD_OWNER_REQUIRED'],
     ['createMyEntry', refused, 409, 'CONTEST_ENTRY_LOCKED'],
-    ['createMyEntry', new ContestEntryOperationError('No more', 'CONTEST_ENTRY_LIMIT_REACHED'), 409, 'CONTEST_ENTRY_LIMIT_REACHED'],
-    ['createMyEntry', new ContestEntryOperationError('Full', 'CONTEST_FULL'), 409, 'CONTEST_FULL'],
-    ['createMyEntry', new ContestEntryOperationError('Gone', 'SQUAD_NOT_FOUND'), 404, 'SQUAD_NOT_FOUND'],
-    ['withdrawEntry', notFound, 404, 'CONTEST_ENTRY_NOT_FOUND'],
+    ['createMyEntry', new CodedError('CONTEST_ENTRY_LIMIT_REACHED', 'No more'), 409, 'CONTEST_ENTRY_LIMIT_REACHED'],
+    ['createMyEntry', new CodedError('CONTEST_FULL', 'Full'), 409, 'CONTEST_FULL'],
+    ['createMyEntry', new CodedError('SQUAD_NOT_FOUND', 'Gone'), 404, 'SQUAD_NOT_FOUND'],
+    ['withdrawEntry', notFound, 404, 'CONTEST_NOT_FOUND'],
     ['withdrawEntry', entryNotFound, 404, 'CONTEST_ENTRY_NOT_FOUND'],
     ['withdrawEntry', denied, 403, 'SQUAD_OWNER_REQUIRED'],
     ['withdrawEntry', refused, 409, 'CONTEST_ENTRY_LOCKED'],
-    ['updateEntry', notFound, 404, 'CONTEST_ENTRY_NOT_FOUND'],
+    ['updateEntry', notFound, 404, 'CONTEST_NOT_FOUND'],
     ['updateEntry', entryNotFound, 404, 'CONTEST_ENTRY_NOT_FOUND'],
     ['updateEntry', denied, 403, 'SQUAD_OWNER_REQUIRED'],
     ['updateEntry', refused, 409, 'CONTEST_ENTRY_LOCKED'],
-  ] as Array<[EntryHandler, Error, number, string]>)('%s answers %p with %i and code %s', async (handler, error, status, code) => {
+  ] as Array<[EntryHandler, CodedError, number, string]>)('%s answers %p with %i and code %s', async (handler, error, status, code) => {
     const { method, request } = entryHandlers[handler];
     const handlers = handlersOver(contestService({ [method]: () => Promise.reject(error) }));
 
-    expect(await callHandler(handlers[handler], request())).toMatchObject({ statusCode: status, body: { error: { code } } });
+    await expect(callHandler(handlers[handler], request())).rejects.toBe(error);
+    expect([statusOf(error.code), error.code]).toEqual([status, code]);
   });
 
   it.each(Object.keys(entryHandlers) as EntryHandler[])('%s passes an unexpected failure on to the global error handler', async (handler) => {
@@ -379,9 +368,8 @@ describe('contest delete handler', () => {
     const request = () => stubRequest({ params: contestParams });
     const over = (error: Error) => handlersOver(contestService({ deleteContest: () => Promise.reject(error) })).deleteContest;
 
-    expect(await callHandler(over(notFound), request())).toMatchObject({ statusCode: 404, body: { error: { code: 'CONTEST_NOT_FOUND' } } });
-    expect(await callHandler(over(new ContestOperationError('Started', 'CONTEST_DELETE_STATUS_INVALID')), request()))
-      .toMatchObject({ statusCode: 409, body: { error: { code: 'CONTEST_DELETE_STATUS_INVALID' } } });
+    await expect(callHandler(over(notFound), request())).rejects.toMatchObject({ code: 'CONTEST_NOT_FOUND' });
+    await expect(callHandler(over(new CodedError('CONTEST_DELETE_STATUS_INVALID', 'Started')), request())).rejects.toMatchObject({ code: 'CONTEST_DELETE_STATUS_INVALID' });
     await expect(callHandler(over(boom), request())).rejects.toBe(boom);
   });
 });
@@ -448,13 +436,13 @@ describe('contest create handler', () => {
     const management = managementService({ createContest: () => Promise.reject(refusal('CONTEST_CONFIGURATION_LOCKED', 409, 'Locked')) });
 
     await expect(callHandler(createOver(contestService(), management), stubRequest({ params: { id: 'league-1' }, body: valid })))
-      .rejects.toMatchObject({ statusCode: 409, code: 'CONTEST_CONFIGURATION_LOCKED' });
+      .rejects.toMatchObject({ code: 'CONTEST_CONFIGURATION_LOCKED' });
   });
 
   it('passes a created contest that cannot be read back, and any unexpected failure, on to the global error handler', async () => {
     const request = () => stubRequest({ params: { id: 'league-1' }, body: valid });
 
-    await expect(callHandler(createOver(contestService({ getCreatedContestDetail: () => Promise.resolve(null) })), request())).rejects.toBeInstanceOf(ContestNotFoundError);
+    await expect(callHandler(createOver(contestService({ getCreatedContestDetail: () => Promise.resolve(null) })), request())).rejects.toMatchObject({ code: 'CONTEST_NOT_FOUND' });
     await expect(callHandler(createOver(contestService(), managementService({ createContest: () => Promise.reject(boom) })), request())).rejects.toBe(boom);
   });
 });

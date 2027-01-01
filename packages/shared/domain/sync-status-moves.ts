@@ -7,17 +7,32 @@ import type { AnyStatusMove, StatusMove, StatusMoves } from './status-moves';
 
 /**
  * A sync run's moves. A run is SUBMITTED for a job, or created IN_PROGRESS by the job that runs it;
- * a try starts it IN_PROGRESS and records its counts as it goes; the try ends it COMPLETED or
+ * a try starts it IN_PROGRESS and records its counts as it goes; the try ends it COMPLETED,
+ * COMPLETED_WITH_ITEM_ERRORS (#4476: it finished, some of its items were done and some were not) or
  * FAILED, or puts it back SUBMITTED when the provider turned it away for now. The interrupted-run
- * sweep fails a run still SUBMITTED or IN_PROGRESS. COMPLETED, FAILED and CANCELLED are final.
+ * sweep fails a run still SUBMITTED or IN_PROGRESS. COMPLETED, COMPLETED_WITH_ITEM_ERRORS, FAILED
+ * and CANCELLED are final.
  */
 export const PROVIDER_SYNC_RUN_STATUS_MOVES = {
   [ProviderSyncRunStatus.SUBMITTED]: [ProviderSyncRunStatus.IN_PROGRESS, ProviderSyncRunStatus.FAILED],
-  [ProviderSyncRunStatus.IN_PROGRESS]: [ProviderSyncRunStatus.IN_PROGRESS, ProviderSyncRunStatus.SUBMITTED, ProviderSyncRunStatus.COMPLETED, ProviderSyncRunStatus.FAILED],
+  [ProviderSyncRunStatus.IN_PROGRESS]: [ProviderSyncRunStatus.IN_PROGRESS, ProviderSyncRunStatus.SUBMITTED, ProviderSyncRunStatus.COMPLETED, ProviderSyncRunStatus.COMPLETED_WITH_ITEM_ERRORS, ProviderSyncRunStatus.FAILED],
   [ProviderSyncRunStatus.COMPLETED]: [],
+  [ProviderSyncRunStatus.COMPLETED_WITH_ITEM_ERRORS]: [],
   [ProviderSyncRunStatus.FAILED]: [],
   [ProviderSyncRunStatus.CANCELLED]: [],
 } as const satisfies StatusMoves<ProviderSyncRunStatus>;
+
+/**
+ * The ends of a run that finished its work and kept what it wrote: COMPLETED, and
+ * COMPLETED_WITH_ITEM_ERRORS (#4476), which wrote the items it did. What a reader of "the run
+ * finished and may have changed rows" asks for; a FAILED run kept no write set.
+ */
+export const SYNC_RUN_FINISHED_STATUSES = [ProviderSyncRunStatus.COMPLETED, ProviderSyncRunStatus.COMPLETED_WITH_ITEM_ERRORS] as const;
+
+/** Whether the run finished its work and kept what it wrote (`SYNC_RUN_FINISHED_STATUSES`). */
+export function syncRunFinished(status: ProviderSyncRunStatus): boolean {
+  return (SYNC_RUN_FINISHED_STATUSES as readonly ProviderSyncRunStatus[]).includes(status);
+}
 
 /** The statuses a run is created in: SUBMITTED for a job to run, IN_PROGRESS by the job that runs it. */
 export const SYNC_RUN_CREATED_IN = [ProviderSyncRunStatus.SUBMITTED, ProviderSyncRunStatus.IN_PROGRESS] as const;
@@ -41,6 +56,11 @@ export const SYNC_RUN_PROGRESS: ProviderSyncRunStatusMove<typeof ProviderSyncRun
 export const SYNC_RUN_COMPLETE: ProviderSyncRunStatusMove<typeof ProviderSyncRunStatus.COMPLETED> = {
   from: [ProviderSyncRunStatus.IN_PROGRESS],
   to: ProviderSyncRunStatus.COMPLETED,
+};
+/** A try that finished with some of its items done and some not (#4476): the ledger's move when `endOfItems` says so. */
+export const SYNC_RUN_COMPLETE_WITH_ITEM_ERRORS: ProviderSyncRunStatusMove<typeof ProviderSyncRunStatus.COMPLETED_WITH_ITEM_ERRORS> = {
+  from: [ProviderSyncRunStatus.IN_PROGRESS],
+  to: ProviderSyncRunStatus.COMPLETED_WITH_ITEM_ERRORS,
 };
 /** A try that failed, or an unfinished run the sweep fails as interrupted. */
 export const SYNC_RUN_FAIL: ProviderSyncRunStatusMove<typeof ProviderSyncRunStatus.FAILED> = {

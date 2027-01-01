@@ -18,7 +18,7 @@ import type { ContestService, KeptBoard } from '../../../packages/core-api/src/m
 import {
   buildBracketLeaderboard, buildContest, buildContestConfiguration, buildContestLeaderboard, buildCoveredSlot, buildParticipant, buildPickEmLeaderboard, buildSportEvent, buildSportEventParticipant, buildSportEventParticipantView, buildSurvivorLeaderboard,
 } from '../../factories';
-import { EIGHT_SEEDS, eightTeamBracket } from '../../support/bracket-fixtures';
+import { EIGHT_SEEDS, eightTeamBracket, withResults } from '../../support/bracket-fixtures';
 import { expectDefined } from '../../support/expect-defined';
 import { fakeLogger } from '../../support/fake-logger';
 import { golfRound, golfStanding } from '../../support/golf-rounds';
@@ -139,11 +139,11 @@ describe('what an opened row refuses', () => {
   const contest = contestOf(ContestType.PICK_EM, [slotNamed('week-1')]);
 
   it('refuses a contest that is not there, a squares contest, an entry of another contest and one with no row on the board', async () => {
-    await expect(open({ ...contest, id: 'another' }, {})).rejects.toMatchObject({ name: 'ContestNotFoundError' });
+    await expect(open({ ...contest, id: 'another' }, {})).rejects.toMatchObject({ code: 'CONTEST_NOT_FOUND' });
     await expect(open(contestOf(ContestType.SQUARES, [slotNamed('game')]), {})).rejects.toMatchObject({ code: 'CONTEST_FORMAT_MISMATCH' });
-    await expect(open(contest, {}, { entry: { ...entryOf(contest), contestId: 'another' } })).rejects.toMatchObject({ name: 'ContestEntryNotFoundError' });
-    await expect(open(contest, {}, { entry: null })).rejects.toMatchObject({ name: 'ContestEntryNotFoundError' });
-    await expect(open(contest, { boards: keptBoards({ PICK_EM: { board: buildPickEmLeaderboard(), detail: new Map() } }).boards })).rejects.toMatchObject({ name: 'ContestEntryNotFoundError' });
+    await expect(open(contest, {}, { entry: { ...entryOf(contest), contestId: 'another' } })).rejects.toMatchObject({ code: 'CONTEST_ENTRY_NOT_FOUND' });
+    await expect(open(contest, {}, { entry: null })).rejects.toMatchObject({ code: 'CONTEST_ENTRY_NOT_FOUND' });
+    await expect(open(contest, { boards: keptBoards({ PICK_EM: { board: buildPickEmLeaderboard(), detail: new Map() } }).boards })).rejects.toMatchObject({ code: 'CONTEST_ENTRY_NOT_FOUND' });
   });
 
   it('refuses a slot no event plays yet, whose picks there are none of', async () => {
@@ -380,7 +380,20 @@ describe('a bracket', () => {
 
     expect(detail).toMatchObject({ position: 1, tied: false, displayPosition: '1', podiumPlace: PodiumPlace.FIRST, totalText: '7', standing: { maxPossiblePoints: 7, champion: { name: 'Name of T1', seedNumber: 1, outcome: PickOutcome.CORRECT } } });
     if (detail.picks.kind !== LeaderboardKind.BRACKET) throw new Error('expected a bracket');
+    // No game of it is decided here, so it is on its first round, each side still pending (#4389).
+    expect(detail.picks.currentRoundNumber).toBe(1);
+    expect(detail.picks.games[0]?.sides.map((side) => side.outcome)).toEqual([MatchSideOutcome.PENDING, MatchSideOutcome.PENDING]);
     expect(detail.picks.games.slice(0, 3).map((game) => game.pick && [game.pick.sportEventParticipantId, game.pick.outcome, game.pick.points])).toEqual([['T1', PickOutcome.CORRECT, 1], ['T4', PickOutcome.PENDING, null], null]);
+  });
+
+  it('names the round it is on and the side that won each game, so a wrong pick can name the team that beat it (#4389)', async () => {
+    const playedMatches = withResults(matches, new Map([1, 2, 3, 4].map((matchNumber) => [matchNumber, { winner: matchNumber === 1 ? MatchSide.AWAY : MatchSide.HOME }])));
+    const live: LiveBracket = { bracket: { games: playedMatches, matches: playedMatches, teams, seedOf: EIGHT_SEEDS, withdrawn: new Set<string>(), fedSeats: [], reseedByes: [] }, picksByEntry: new Map() };
+    const { picks } = await open(contestOf(ContestType.BRACKET, [bracketSlot]), { boards: keptBoards({ BRACKET: { board: buildBracketLeaderboard({ entries: [boardRow] }), detail: live } }).boards });
+    if (picks.kind !== LeaderboardKind.BRACKET) throw new Error('expected a bracket');
+
+    expect(picks.currentRoundNumber).toBe(2);
+    expect(picks.games[0]?.sides.find((side) => side.outcome === MatchSideOutcome.WON)?.team?.sportEventParticipantId).toBe('T8');
   });
 
   it('cancelled, takes its place off the board, which keeps no live picks, and lists its stored ones', async () => {
@@ -472,7 +485,7 @@ describe('a pick\'em week', () => {
     });
 
     it('has no row for an entry that never submitted, and refuses a week result with no contest standing beside it', async () => {
-      await expect(open(completed, {}, { entry: entryOf(completed, ContestEntryStatus.DRAFT) })).rejects.toMatchObject({ name: 'ContestEntryNotFoundError' });
+      await expect(open(completed, {}, { entry: entryOf(completed, ContestEntryStatus.DRAFT) })).rejects.toMatchObject({ code: 'CONTEST_ENTRY_NOT_FOUND' });
       await expect(open(completed, { slotStandings: fakeContestEntrySlotStandingRepo({ findOfEntryInSlot: async () => savedSlotStanding('slot-week-1') }) })).rejects.toThrow('saved no standing');
     });
   });

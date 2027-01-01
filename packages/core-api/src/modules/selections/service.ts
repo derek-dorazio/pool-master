@@ -30,10 +30,10 @@ import type { Clock } from '../../core/clock';
 import { randomBytes } from 'node:crypto';
 import type { FastifyBaseLogger } from 'fastify';
 import {
-  ContestEntryStatus,
+  CodedError, ContestEntryStatus,
   ContestStatus,
   ContestType,
-  contestEntrySlotStatus,
+  contestEntrySlotStatus, doesContestTakePicks, isContestVisibleToMembers, isEntrySubmittedOn,
   contestEntrySlotTiebreaker,
   hasEntered,
   entryOnlySlotOf,
@@ -79,14 +79,12 @@ import type {
   SquadRepository,
 } from '@poolmaster/shared/db';
 import {
-  ContestDrawAlreadyRunError,
-  ContestDrawEntriesChangedError,
   type ContestEntryPickService,
 } from '../contest-entry-picks';
 import type { ContestService, EntrySubmittedReceiptInput } from '../contests/service';
 import { areEventPicksOpen, areEventPicksRevealed, contestEventWindow } from '../contests/entry-window';
 import type { PickSet, SportEventTierService } from '../events/sport-event-tier-service';
-import { selectionErrors, type SelectionError } from './selection-errors';
+import { selectionErrors } from './selection-errors';
 import { saveEntryDetails, type EntryDetailsOwner } from './entry-details-save';
 import {
   buildAvailableParticipantIds,
@@ -96,7 +94,6 @@ import {
   openFieldOf,
   roomEventIdOf,
   selectionTiersOf,
-  takesPicks,
   withSlotStatus,
   showsPrice,
   lineupPickOf,
@@ -309,7 +306,7 @@ export class SelectionService {
     const context = await this.loadRoom(input.contestId, input.sportEventId);
 
     if (
-      context.contest.status === ContestStatus.DRAFT
+      !isContestVisibleToMembers(context.contest)
       && !(await this.canSeeDraftContest(context.contest.leagueId, input))
     ) {
       this.deps.logger?.warn(
@@ -356,14 +353,14 @@ export class SelectionService {
 
     const engine = getSelectionEngine(context.contestType);
 
-    if (rosterPicksRefusal(context.contest, context.pickWindow, { own: ownsEntry, submitted: contestEntrySlotStatus(entry, context.entrySlotId) === ContestEntryStatus.SUBMITTED }, this.now()) !== null) {
+    if (rosterPicksRefusal(context.contest, context.pickWindow, { own: ownsEntry, submitted: isEntrySubmittedOn(entry, context.entrySlotId) }, this.now()) !== null) {
       this.deps.logger?.warn(
         { action: 'selection.submitEntry.locked', data: { contestId, entryId, status: context.contest.status } },
         'Refused to submit an entry on a contest that no longer takes picks',
       );
       throw context.contest.drawnAt
         ? selectionErrors.dealtByDraw(contestId)
-        : takesPicks(context.contest.status)
+        : doesContestTakePicks(context.contest.status)
           ? selectionErrors.submitLockedByEventStart(contestId)
           : selectionErrors.submitLocked(contestId, context.contest.status);
     }
@@ -594,8 +591,8 @@ export class SelectionService {
         jobs: followUps.jobs,
       }));
     } catch (error) {
-      if (error instanceof ContestDrawAlreadyRunError) return { outcome: 'alreadyDrawn' };
-      if (error instanceof ContestDrawEntriesChangedError) throw selectionErrors.drawEntriesChanged(contestId);
+      if (error instanceof CodedError && error.code === 'CONTEST_DRAW_ALREADY_RUN') return { outcome: 'alreadyDrawn' };
+      if (error instanceof CodedError && error.code === 'CONTEST_DRAW_ENTRIES_CHANGED') throw selectionErrors.drawEntriesChanged(contestId);
       throw error;
     }
     followUps.queued();
@@ -1141,7 +1138,7 @@ function withEntry(context: SelectionContext, updated: ContestEntry): SelectionC
  * before its event's start, and have at least one entry. Whether the field can deal every entry
  * is the deal's own refusal, found only when the draw runs.
  */
-function randomDrawRefusal(context: Pick<DrawContext, 'contest' | 'acceptsPicks' | 'entries'>): SelectionError | null {
+function randomDrawRefusal(context: Pick<DrawContext, 'contest' | 'acceptsPicks' | 'entries'>): CodedError | null {
   const { contest } = context;
   if (contest.contestType !== ContestType.RANDOM_DRAW) return selectionErrors.notRandomDraw(contest.id, contest.contestType);
   if (contest.drawnAt) return selectionErrors.drawAlreadyRun(contest.id);

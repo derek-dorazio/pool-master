@@ -18,6 +18,7 @@ import {
 } from '../../support/in-memory-email-messages';
 import { createPlanEntitlements } from '../../../packages/core-api/src/modules/plans/wiring';
 import { PLAN_DEFINITION_PORTS } from '../../support/plan-entitlements';
+import { emailTemplateDefinitions } from '../../support/email-template-definitions';
 
 const NOW = new Date('2026-11-18T12:00:00.000Z');
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -73,7 +74,7 @@ function adminService(options: {
 } = {}) {
   const outbox = options.outbox ?? inMemoryEmailMessages(() => NOW);
   const readConfig = options.readConfig ?? (() => emailConfig());
-  const email = new EmailService({
+  const email = new EmailService({ emailTemplateDefinitions,
     messages: outbox,
     suppressions: inMemoryEmailSuppressions(),
     optOuts: inMemoryEmailOptOuts(),
@@ -86,7 +87,7 @@ function adminService(options: {
     now: () => NOW,
   });
   const users = options.users ?? [ADMIN];
-  return new SystemEmailAdminService({
+  return new SystemEmailAdminService({ emailTemplateDefinitions,
     messages: outbox,
     users: { findById: (id) => Promise.resolve(users.find((user) => user.id === id) ?? null) },
     email,

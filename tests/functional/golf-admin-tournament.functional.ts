@@ -1,5 +1,4 @@
 import { StartPrecision } from '@poolmaster/shared/domain';
-import { randomUUID } from 'node:crypto';
 import {
   autoAssignEventSlotPrices,
   autoAssignEventSlotTiers,
@@ -26,8 +25,7 @@ import {
   getFunctionalPrisma,
 } from './setup';
 import { expectDefined } from '../support/expect-defined';
-import { standardPricingFor } from './standard-pricing';
-import { standardSlotPricing } from '../support/budget-pricing';
+import { STANDARD_PRICING } from '../support/budget-pricing';
 import { sportRowKeys } from '../support/sport-rows';
 import { Sport } from '@poolmaster/shared/domain';
 import { expectMatchesSchema } from '../support/expect-matches-schema';
@@ -201,7 +199,7 @@ describe('SDK Functional: Golf tournament admin (pool-master-z3l, plans/124 §8;
 
     // --- Auto-assign prices; tier placement must be untouched ------------------
     const tierKeyBySep = new Map(expectDefined(autoTiers.data).participants.map((e) => [e.id, tierKeyById.get(e.valuation?.sportEventTierId ?? '')]));
-    const prices = await autoAssignEventSlotPrices({ throwOnError: false, client: c, path: await tierSetSlotPath(c, eventId), body: await standardPricingFor(c) });
+    const prices = await autoAssignEventSlotPrices({ throwOnError: false, client: c, path: await tierSetSlotPath(c, eventId) });
     expect(prices.response?.status).toBe(200);
     let pricedCount = 0;
     expectDefined(prices.data).participants.forEach((e) => {
@@ -217,7 +215,7 @@ describe('SDK Functional: Golf tournament admin (pool-master-z3l, plans/124 §8;
     });
     expect(pricedCount).toBe(expectDefined(prices.data).participants.filter((e) => e.inField).length);
     const pricedEvent = await getEvent({ client: c, path: { eventId } });
-    expect(expectDefined(pricedEvent.data).event.pricing).toMatchObject(await standardPricingFor(c));
+    expect(expectDefined(pricedEvent.data).event.salaryCap).toBe(STANDARD_PRICING.budget);
 
     // --- "Drag" one golfer to another tier via the assignments PUT --------------
     const placed = expectDefined(prices.data).participants.filter((e) => e.valuation?.sportEventTierId);
@@ -334,7 +332,7 @@ describe('SDK Functional: Golf tournament admin (pool-master-z3l, plans/124 §8;
     expectFunctionalError(await updateSportLeague({ throwOnError: false, client: c, path: { sportLeagueId: 'x' }, body: { name: 'x' } }), deny);
     expectFunctionalError(await resettleEventSlot({ throwOnError: false, client: c, path: { eventId: 'x', seasonSlotId: 'x' } }), deny);
     expectFunctionalError(await autoAssignEventSlotTiers({ throwOnError: false, client: c, path: { eventId: 'x', seasonSlotId: 'x' }, body: {} }), deny);
-    expectFunctionalError(await autoAssignEventSlotPrices({ throwOnError: false, client: c, path: { eventId: 'x', seasonSlotId: 'x' }, body: standardSlotPricing(randomUUID()) }), deny);
+    expectFunctionalError(await autoAssignEventSlotPrices({ throwOnError: false, client: c, path: { eventId: 'x', seasonSlotId: 'x' } }), deny);
     expectFunctionalError(await replaceEventSlotTierAssignments({ throwOnError: false, client: c, path: { eventId: 'x', seasonSlotId: 'x' }, body: { note: null, assignments: [] } }), deny);
     expectFunctionalError(await updateEventParticipantGolfRoundScore({ throwOnError: false, client: c, path: { eventId: 'x', roundNumber: 1, sportEventParticipantId: 'x' }, body: { strokes: 70, note: null } }), deny);
     expectFunctionalError(await createTestSlot({

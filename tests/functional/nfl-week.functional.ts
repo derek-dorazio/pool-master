@@ -26,7 +26,6 @@ import {
 } from './setup';
 import { expectDefined } from '../support/expect-defined';
 import { unlinkContestsFromSportEvents } from '../support/contest-event-links';
-import { standardPricingFor } from './standard-pricing';
 import { expectMatchesSchema } from '../support/expect-matches-schema';
 import { sportRowKeys } from '../support/sport-rows';
 import { withHomeAwayRead } from '../support/match-requests';
@@ -128,7 +127,7 @@ describe('SDK Functional: an NFL regular-season week (#715)', () => {
     expect((await updateEvent({ throwOnError: false, client: a, path: { eventId }, body: { autoLifecycleEnabled: false } })).response?.status).toBe(200);
     // Release asks every event for its roster setup too: tiers and prices.
     expect((await autoAssignEventSlotTiers({ throwOnError: false, client: a, path: await tierSetSlotPath(a, eventId), body: {} })).response?.status).toBe(200);
-    expect((await autoAssignEventSlotPrices({ throwOnError: false, client: a, path: await tierSetSlotPath(a, eventId), body: await standardPricingFor(a) })).response?.status).toBe(200);
+    expect((await autoAssignEventSlotPrices({ throwOnError: false, client: a, path: await tierSetSlotPath(a, eventId) })).response?.status).toBe(200);
     expect((await listEventParticipants({ client: a, path: { eventId } })).data.participants).toHaveLength(TEAMS.length);
 
     const bracketOf = async () => expectMatchesSchema(SportEventScheduleResponseSchema, (await getEventSchedule({ client: a, path: { eventId } })).data).matches;
@@ -213,7 +212,7 @@ describe('SDK Functional: an NFL regular-season week (#715)', () => {
     const eventId = await loadedEventId(a, weekLeague, week.externalId);
     expect((await updateEvent({ throwOnError: false, client: a, path: { eventId }, body: { autoLifecycleEnabled: false } })).response?.status).toBe(200);
     expect((await autoAssignEventSlotTiers({ throwOnError: false, client: a, path: await tierSetSlotPath(a, eventId), body: {} })).response?.status).toBe(200);
-    expect((await autoAssignEventSlotPrices({ throwOnError: false, client: a, path: await tierSetSlotPath(a, eventId), body: await standardPricingFor(a) })).response?.status).toBe(200);
+    expect((await autoAssignEventSlotPrices({ throwOnError: false, client: a, path: await tierSetSlotPath(a, eventId) })).response?.status).toBe(200);
     expect((await releaseEvent({ throwOnError: false, client: a, path: { eventId } })).error).toBeUndefined();
     const games = expectMatchesSchema(SportEventScheduleResponseSchema, (await getEventSchedule({ client: a, path: { eventId } })).data).matches;
 
@@ -239,7 +238,7 @@ describe('SDK Functional: an NFL regular-season week (#715)', () => {
     const eventId = await loadedEventId(a, league, 'nfl-2025-week-1');
     created.sportEventIds.add(eventId);
     await autoAssignEventSlotTiers({ client: a, path: await tierSetSlotPath(a, eventId), body: {} });
-    await autoAssignEventSlotPrices({ client: a, path: await tierSetSlotPath(a, eventId), body: await standardPricingFor(a) });
+    await autoAssignEventSlotPrices({ client: a, path: await tierSetSlotPath(a, eventId) });
     expect((await releaseEvent({ throwOnError: false, client: a, path: { eventId } })).error).toBeUndefined();
     const games = expectMatchesSchema(SportEventScheduleResponseSchema, (await getEventSchedule({ client: a, path: { eventId } })).data).matches;
     expect(games).toHaveLength(16);
@@ -272,7 +271,7 @@ describe('SDK Functional: an NFL regular-season week (#715)', () => {
     created.sportEventIds.add(eventId);
     await updateEvent({ client: a, path: { eventId }, body: { autoLifecycleEnabled: false } });
     await autoAssignEventSlotTiers({ client: a, path: await tierSetSlotPath(a, eventId), body: {} });
-    await autoAssignEventSlotPrices({ client: a, path: await tierSetSlotPath(a, eventId), body: await standardPricingFor(a) });
+    await autoAssignEventSlotPrices({ client: a, path: await tierSetSlotPath(a, eventId) });
     await releaseEvent({ client: a, path: { eventId } });
     await sendCommittedSet(a, set, 'AFTER_PLAY');
 

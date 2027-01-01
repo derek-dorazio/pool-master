@@ -10,7 +10,26 @@ import { AdminSlotStatusService } from '../../../packages/core-api/src/modules/e
 import { SlotResettleService } from '../../../packages/core-api/src/modules/events/slot-resettle-service';
 import { expect, jest } from '@jest/globals';
 import { testDomainEvents } from '../../support/domain-events';
-import { BackgroundJobType, CompetitionFormat, EventGrouping, MatchFormat, SeasonSlotStatus, SlotKind, SlotWindowStatus, Sport, SportEventStatus, type SportLeague, HomeAway, SportEventParticipantStatus, ProviderEventIdKind, ProviderCode, StartPrecision, MatchStatus, ScoringFamily } from '@poolmaster/shared/domain';
+import {
+  CodedError,
+  BackgroundJobType,
+  CompetitionFormat,
+  EventGrouping,
+  MatchFormat,
+  SeasonSlotStatus,
+  SlotKind,
+  SlotWindowStatus,
+  Sport,
+  SportEventStatus,
+  type SportLeague,
+  HomeAway,
+  SportEventParticipantStatus,
+  ProviderEventIdKind,
+  ProviderCode,
+  StartPrecision,
+  MatchStatus,
+  ScoringFamily,
+} from '@poolmaster/shared/domain';
 import { legacyMatch } from '../../support/match-sides';
 import type { ContestRepository } from '@poolmaster/shared/db';
 import { EventLifecycleService } from '../../../packages/core-api/src/modules/events/event-lifecycle-service';
@@ -48,7 +67,7 @@ import { SportLeagueService } from '../../../packages/core-api/src/modules/sport
 import { asFastifyRequest } from '../../support/fastify-doubles';
 import { stubInstance } from '../../support/stub-instance';
 import { eventOwnFacts, slotDatesOver, IN_MEMORY_SEASON_ID, InMemorySportEvents, NO_BRACKET_SEATS, UNCONTENDED_EVENT_ROWS, NO_HELD_MATCHES, UTC_BRACKET_LOCK_RULE, NO_PICKS_ON_EVENT } from '../../support/in-memory-sport-events';
-import { inMemoryStandardPricing } from '../../support/budget-pricing';
+import { pricingProfileDefinitions, STANDARD_PRICING } from '../../support/budget-pricing';
 import {
   fakeContestConfigurationRepo,
   fakeContestRepo,
@@ -63,7 +82,6 @@ import { NO_SETTLE_JOBS } from '../../support/event-settlement';
 import { moveEventStatus } from '../../support/sport-event-status';
 import { post, reg, vendor } from '../../support/provider-places';
 import { passThroughUnitOfWork } from '../../support/unit-of-work';
-import { SportEventError } from '../../../packages/core-api/src/modules/events/errors';
 import type { ProviderPlace, StartWithPrecision } from '@poolmaster/shared/domain';
 import { feedWrite } from '../../support/feed-bracket-load';
 import { OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
@@ -126,7 +144,7 @@ function setup(sportName: Sport = Sport.GOLF, sportEventChanged?: SportEventChan
     playedSessions: { ofMapping: unexercised('PlayedSessionsReader.ofMapping') },
     slotNamePatterns: store.slotNamePatternRepo(),
     rounds: new SportEventRoundService({ years: OPEN_CHAMPIONSHIP_YEARS, rounds: store.roundRepo() }),
-    tiers: new SportEventTierService({ years: OPEN_CHAMPIONSHIP_YEARS, ...overrideDepsOf(store).wiring, sportEvents, tiers: store.tierRepo(), setSlots: store.setSlots(), valuations: store.valuationRepo(), seasonTeams: store.seasonTeams(), ...UNCONTENDED_EVENT_ROWS, field: store.fieldRepo(), eventGames: store.eventGames(), participants: store.participantRepo(), platformTierProfiles: store.platformTierProfileRepo(), platformPricingProfiles: store.platformPricingProfileRepo(), ratings: store.ratingRepo(), now: () => new Date() }),
+    tiers: new SportEventTierService({ years: OPEN_CHAMPIONSHIP_YEARS, ...overrideDepsOf(store).wiring, sportEvents, tiers: store.tierRepo(), setSlots: store.setSlots(), valuations: store.valuationRepo(), seasonTeams: store.seasonTeams(), ...UNCONTENDED_EVENT_ROWS, field: store.fieldRepo(), eventGames: store.eventGames(), participants: store.participantRepo(), platformTierProfiles: store.platformTierProfileRepo(), sportLeagues: store.sportLeagueRepo(), pricingProfileDefinitions, ratings: store.ratingRepo(), now: () => new Date() }),
     bracket: new SportEventBracketService({ years: OPEN_CHAMPIONSHIP_YEARS, derivations, now: () => new Date(), ...NO_BRACKET_SEATS, ...UNCONTENDED_EVENT_ROWS, ...NO_HELD_MATCHES, ...UTC_BRACKET_LOCK_RULE, domainEvents: testDomainEvents(),
       sportEvents,
       rounds: store.roundRepo(),
@@ -1349,7 +1367,7 @@ describe('SportEventService.keepProviderEventsCurrent (#1727)', () => {
     const [failing, kept] = created.map(({ event }) => event.id);
     const realWrite = sportEvents.writeFacts.bind(sportEvents);
     jest.spyOn(sportEvents, 'writeFacts').mockImplementation(async (write) => {
-      if (write.sportEventId === failing) throw new SportEventError('round shift refused', 'ROUND_BEYOND_SCHEDULE', 422);
+      if (write.sportEventId === failing) throw new CodedError('ROUND_BEYOND_SCHEDULE', 'round shift refused');
       return realWrite(write);
     });
 
@@ -1425,7 +1443,7 @@ describe('SportEventService.releaseEvent (#431)', () => {
     if (priced !== null) {
       await store.valuationRepo().assignSlotPrices({ write: CALCULATED_PRICES,
         slot: store.tierSetSlotOf(event.id),
-        pricing: inMemoryStandardPricing(),
+        salaryCap: STANDARD_PRICING.budget,
         assignments: entries.slice(0, priced).map((entry) => ({ sportEventParticipantId: entry.id, price: 6000, source: 'AUTO_RANKING' })),
       });
     }
@@ -1451,7 +1469,7 @@ describe('SportEventService.releaseEvent (#431)', () => {
     const unready = await draftWithField(store, 3, 2);
 
     expect((await service.requireAdminSummaryWithReleaseChecks(unready.id)).releaseConsequence).toBeNull();
-    await expect(service.releaseEvent(unready.id)).rejects.toMatchObject({ code: 'SPORT_EVENT_NOT_READY', statusCode: 422 });
+    await expect(service.releaseEvent(unready.id)).rejects.toMatchObject({ code: 'SPORT_EVENT_NOT_READY' });
 
     const fresh = setup();
     const ready = await draftWithField(fresh.store, 3, 3);
@@ -1465,7 +1483,6 @@ describe('SportEventService.releaseEvent (#431)', () => {
 
     await expect(service.releaseEvent(event.id)).rejects.toMatchObject({
       code: 'SPORT_EVENT_NOT_READY',
-      statusCode: 422,
       message: expect.stringContaining('its bracket is not loaded'),
     });
     expect(store.events[0].status).toBe(SportEventStatus.DRAFT);
@@ -1502,7 +1519,7 @@ describe('SportEventService.releaseEvent (#431)', () => {
     const { store, service } = setup();
     const event = await draftWithField(store, 0, 0);
 
-    await expect(service.releaseEvent(event.id)).rejects.toMatchObject({ code: 'SPORT_EVENT_NOT_READY', statusCode: 422 });
+    await expect(service.releaseEvent(event.id)).rejects.toMatchObject({ code: 'SPORT_EVENT_NOT_READY' });
     expect(store.events[0].status).toBe(SportEventStatus.DRAFT);
   });
 
@@ -1523,7 +1540,6 @@ describe('SportEventService.releaseEvent (#431)', () => {
 
     await expect(service.releaseEvent(event.id)).rejects.toMatchObject({
       code: 'SPORT_EVENT_NOT_READY',
-      statusCode: 422,
       message: expect.stringContaining('Tier 2 has no drivers'),
     });
     expect(store.events[0].status).toBe(SportEventStatus.DRAFT);
@@ -1578,8 +1594,8 @@ describe('SportEventService.releaseEvent (#431)', () => {
     const { store, service } = setup();
     const event = await draftWithField(store, 3, 3, { status: SportEventStatus.SCHEDULED });
 
-    await expect(service.releaseEvent(event.id)).rejects.toMatchObject({ code: 'SPORT_EVENT_NOT_DRAFT', statusCode: 409 });
-    await expect(service.releaseEvent('missing')).rejects.toMatchObject({ code: 'EVENT_NOT_FOUND', statusCode: 404 });
+    await expect(service.releaseEvent(event.id)).rejects.toMatchObject({ code: 'SPORT_EVENT_NOT_DRAFT' });
+    await expect(service.releaseEvent('missing')).rejects.toMatchObject({ code: 'EVENT_NOT_FOUND' });
   });
 });
 
@@ -1606,8 +1622,8 @@ describe('SportEventService — read, update, delete', () => {
     const countTiers = jest.spyOn(sportEvents, 'countTiers');
 
     await expect(service.requireEvent(draft.id)).resolves.toBeUndefined();
-    await expect(service.requireReleasedEvent(draft.id)).rejects.toMatchObject({ code: 'EVENT_NOT_FOUND', statusCode: 404 });
-    await expect(service.requireEvent('missing')).rejects.toMatchObject({ code: 'EVENT_NOT_FOUND', statusCode: 404 });
+    await expect(service.requireReleasedEvent(draft.id)).rejects.toMatchObject({ code: 'EVENT_NOT_FOUND' });
+    await expect(service.requireEvent('missing')).rejects.toMatchObject({ code: 'EVENT_NOT_FOUND' });
     expect(countParticipants).not.toHaveBeenCalled();
     expect(countTiers).not.toHaveBeenCalled();
   });
@@ -1625,10 +1641,10 @@ describe('SportEventService — read, update, delete', () => {
     const { store, service } = setup();
     const event = store.addEvent({ venue: 'Old Course' });
 
-    await expect(service.updateEvent(event.id, { venue: 'New Course' }, { userId: 'admin-1', note: null })).rejects.toMatchObject({ code: 'ADMIN_OVERRIDE_NOTE_REQUIRED', statusCode: 422 });
-    await expect(service.updateEvent(event.id, { venue: null }, ADMIN_EDIT)).rejects.toMatchObject({ code: 'ADMIN_OVERRIDE_REMOVE_TO_CLEAR', statusCode: 409 });
+    await expect(service.updateEvent(event.id, { venue: 'New Course' }, { userId: 'admin-1', note: null })).rejects.toMatchObject({ code: 'ADMIN_OVERRIDE_NOTE_REQUIRED' });
+    await expect(service.updateEvent(event.id, { venue: null }, ADMIN_EDIT)).rejects.toMatchObject({ code: 'ADMIN_OVERRIDE_REMOVE_TO_CLEAR' });
     // A location the feed states is corrected as its venue is, with a note (#3710).
-    await expect(service.updateEvent(event.id, { location: 'Fife' }, { userId: 'admin-1', note: null })).rejects.toMatchObject({ code: 'ADMIN_OVERRIDE_NOTE_REQUIRED', statusCode: 422 });
+    await expect(service.updateEvent(event.id, { location: 'Fife' }, { userId: 'admin-1', note: null })).rejects.toMatchObject({ code: 'ADMIN_OVERRIDE_NOTE_REQUIRED' });
     // A name or venue sent as it stands is no change, and needs no note.
     await expect(service.updateEvent(event.id, { venue: 'Old Course', autoLifecycleEnabled: false }, { userId: 'admin-1', note: null })).resolves.toMatchObject({ event: { venue: 'Old Course', autoLifecycleEnabled: false } });
   });
@@ -1650,7 +1666,7 @@ describe('SportEventService — read, update, delete', () => {
     const linked = store.addEvent({ providerRef: { providerCode: FEED, externalId: 'pga-2026-linked' } });
 
     await expect(service.updateEvent(linked.id, { name: 'Renamed Open' }, ADMIN_EDIT)).resolves.toMatchObject({ event: { name: 'Renamed Open' } });
-    await expect(service.updateEvent('missing', { name: 'x' }, ADMIN_EDIT)).rejects.toMatchObject({ code: 'EVENT_NOT_FOUND', statusCode: 404 });
+    await expect(service.updateEvent('missing', { name: 'x' }, ADMIN_EDIT)).rejects.toMatchObject({ code: 'EVENT_NOT_FOUND' });
   });
 
   it('deletes an event with no contests with the event pages\' clear, since an offer may name its slot, and refuses one with contests with 409 EVENT_HAS_CONTESTS, queuing nothing', async () => {
@@ -1663,8 +1679,8 @@ describe('SportEventService — read, update, delete', () => {
     const queued = store.backgroundJobs.map((job) => job.type);
 
     expect(store.events.map((event) => event.id)).toEqual([busy.id]);
-    await expect(service.deleteEvent(busy.id)).rejects.toMatchObject({ code: 'EVENT_HAS_CONTESTS', statusCode: 409 });
-    await expect(service.deleteEvent('missing')).rejects.toMatchObject({ code: 'EVENT_NOT_FOUND', statusCode: 404 });
+    await expect(service.deleteEvent(busy.id)).rejects.toMatchObject({ code: 'EVENT_HAS_CONTESTS' });
+    await expect(service.deleteEvent('missing')).rejects.toMatchObject({ code: 'EVENT_NOT_FOUND' });
     expect([queued, store.backgroundJobs.map((job) => job.type)]).toEqual([[BackgroundJobType.CLEAR_EVENT_PAGES], [BackgroundJobType.CLEAR_EVENT_PAGES]]);
   });
 });
@@ -1794,7 +1810,6 @@ describe('event read handlers count admin numbers for a root admin only (#1198)'
     const context = setup();
     const listSchedule = mockFn<SportEventBracketService['listSchedule']>(async () => []);
     const handlers = createEventHandlers({
-      now: () => new Date(),
       services: {
         sportEvents: context.service,
         eventFacts: stubInstance(EventFactEntries, {}),
@@ -1853,7 +1868,7 @@ describe('event read handlers count admin numbers for a root admin only (#1198)'
     const countParticipants = jest.spyOn(sportEvents, 'countParticipants');
 
     await expect(handlers.getEventSchedule(asFastifyRequest<GetEventRequest>({ params: { eventId: draft.id }, authUser: MEMBER })))
-      .rejects.toMatchObject({ code: 'EVENT_NOT_FOUND', statusCode: 404 });
+      .rejects.toMatchObject({ code: 'EVENT_NOT_FOUND' });
     await expect(handlers.getEventSchedule(asFastifyRequest<GetEventRequest>({ params: { eventId: draft.id }, authUser: ROOT_ADMIN })))
       .resolves.toEqual({ matches: [] });
     expect(listSchedule).toHaveBeenCalledTimes(1);

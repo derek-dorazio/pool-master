@@ -1,7 +1,6 @@
 import { jest } from '@jest/globals';
 import type { LeagueName, SportEventContestReader, SportEventContestRow } from '@poolmaster/shared/db';
-import { ContestStatus } from '@poolmaster/shared/domain';
-import { SportEventError } from '../../../packages/core-api/src/modules/events/errors';
+import { CodedError, ContestStatus } from '@poolmaster/shared/domain';
 import { SportEventContestService } from '../../../packages/core-api/src/modules/events/sport-event-contest-service';
 
 // The contests on one event (#1889): the event must exist, and then its contests are read,
@@ -35,7 +34,7 @@ describe('SportEventContestService.listContests', () => {
   });
 
   it('refuses an unknown event before reading any contest', async () => {
-    const missing = new SportEventError('Sport event x was not found.', 'EVENT_NOT_FOUND', 404);
+    const missing = new CodedError('EVENT_NOT_FOUND', 'Sport event x was not found.');
     const { service, findContests } = setup(async () => {
       throw missing;
     });

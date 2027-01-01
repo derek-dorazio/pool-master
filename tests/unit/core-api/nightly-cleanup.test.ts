@@ -6,12 +6,14 @@ import {
   type NightlyCleanupStep,
   type NightlyCleanupStepName,
 } from '../../../packages/core-api/src/core/nightly-cleanup';
-import { EmailMessageRetention, PLAN_PREVIEW_REMINDER_DAYS } from '../../../packages/core-api/src/modules/email';
+import { EmailMessageRetention } from '../../../packages/core-api/src/modules/email';
 import {
   SyncRunDetailsRetention,
   SyncRunRetention,
 } from '../../../packages/core-api/src/modules/ingestion/persistence/sync-run-retention';
 import { ProviderDocumentRetention } from '../../../packages/core-api/src/modules/ingestion/persistence/provider-document-retention';
+import { emailTemplateOf } from '../../support/email-template-definitions';
+import { expectDefined } from '../../support/expect-defined';
 import { fakeLogger } from '../../support/fake-logger';
 import { heldElsewhere, heldHere } from '../../support/job-locks';
 import { inMemoryEmailMessages } from '../../support/in-memory-email-messages';
@@ -189,10 +191,10 @@ describe('email retention', () => {
 describe('email retention floor', () => {
   it('keeps outbox rows at least as long as the plan preview\'s first reminder is checked for, so no league is reminded twice', () => {
     // The 30-day reminder's row is read by every daily sweep until the 7-day one is due.
-    const [first, second] = PLAN_PREVIEW_REMINDER_DAYS;
+    const [first, second] = emailTemplateOf('LEAGUE_PLAN_PREVIEW_ENDING').reminderDaysBefore;
 
-    expect(TEST_TUNING.kept.operatorRowsDays).toBeGreaterThanOrEqual(first - second);
-    expect(() => testSystemConfig({ SYSTEM_CONFIG_KEPT_OPERATOR_ROWS_DAYS: String(first - second - 1) })).toThrow('SYSTEM_CONFIG_KEPT_OPERATOR_ROWS_DAYS');
+    expect(TEST_TUNING.kept.operatorRowsDays).toBeGreaterThanOrEqual(expectDefined(first) - expectDefined(second));
+    expect(() => testSystemConfig({ SYSTEM_CONFIG_KEPT_OPERATOR_ROWS_DAYS: String(expectDefined(first) - expectDefined(second) - 1) })).toThrow('SYSTEM_CONFIG_KEPT_OPERATOR_ROWS_DAYS');
   });
 });
 

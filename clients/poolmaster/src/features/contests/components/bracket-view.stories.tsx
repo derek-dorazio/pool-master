@@ -1,27 +1,25 @@
 import type { StoryObj } from '@storybook/react-vite';
 import { DataGrid, PickChoice, TeamLine } from '@/features/shared/ui';
-import type { GalleryMeta } from '../../../.storybook/inventory';
-import { BracketView } from './bracket-view';
-import { drawBracket } from './bracket-view-model';
-import { byeBracketGames, emptyBracketGames, filledBracketGames } from './test/bracket-fixtures';
-import { seatBracketDrawing } from './test/bracket-seat-fixture';
-import { midTournamentGames, tournamentGames } from './test/bracket-tournament-fixture';
-
+import type { GalleryMeta } from '../../../../.storybook/inventory';
+import { TEAMS, beforeStart, byeBracketGames, emptyBracketGames, filledBracketGames } from '../test/bracket-fixtures';
+import { seatBracketGames } from '../test/bracket-seat-fixture';
+import { midTournamentBracket, tournamentBracket } from '../test/bracket-tournament-fixture';
+import { BracketView } from './index';
 
 const meta = {
   title: 'Contests/BracketView',
   component: BracketView,
   args: {
-    drawing: drawBracket(midTournamentGames()),
+    ...midTournamentBracket(),
     isOwnEntry: true,
-    tiebreaker: 'Tiebreaker: 148 total points in the final.',
+    tiebreaker: { value: 148, unit: 'points' },
   },
   parameters: {
     inventory: [
       {
         piece: { BracketView },
         kind: 'composite',
-        job: 'The one drawing of a knockout bracket, for every size the API sends: the whole bracket on a wide screen, one region at a time on a phone. Its mode says what its lines do. View: nothing is a button. Pick: each line the API still takes a pick of is a pick choice that saves on the press. Seat: each line whose seat the API offers is a button that opens the page\'s chooser for that seat, and a seat nobody holds reads "Empty seat"; until the root admin seeds screen is built, only this gallery feeds seat mode.',
+        job: 'The one drawing of a knockout bracket, for every size the API sends. A page hands it the games, the round the bracket is on and the champion picked, and it arranges them: the whole bracket on a wide screen, one region at a time on a phone. Its mode says what its lines do. View: nothing is a button. Pick: each line the API still takes a pick of is a pick choice that saves on the press. Seat: each line whose seat the API offers is a button that opens the page\'s chooser for that seat, and a seat nobody holds reads "Empty seat"; until the root admin seeds screen is built, only this gallery feeds seat mode.',
         useWhen: 'Showing, picking or seating a single-elimination knockout the API sends as rounds of games: a bracket entry, a leaderboard\'s bracket, a setup preview, a root admin\'s seeds.',
         notWhen: [
           { when: 'the games are a list with no tree, such as a week of pick\'em', use: { PickChoice } },
@@ -45,13 +43,16 @@ export const MidTournament: Story = {};
 
 /** Before the first game: every pick still to play, nothing marked. */
 export const BeforeTipOff: Story = {
-  args: { drawing: drawBracket(tournamentGames({ playedRounds: 0 })), tiebreaker: undefined },
+  args: { ...tournamentBracket({ playedRounds: 0 }), tiebreaker: undefined },
 };
 
 /** The champion went out: the trophy greys and the name is struck through. */
 export const ChampionOut: Story = {
-  args: { drawing: drawBracket(tournamentGames({ playedRounds: 5, realUpsets: [[5, 'Duke']] })) },
+  args: tournamentBracket({ playedRounds: 5, realUpsets: [[5, 'Duke']] }),
 };
+
+/** Another member's bracket: its champion is not called the viewer's. */
+export const SomeoneElses: Story = { args: { isOwnEntry: false } };
 
 /**
  * Pick mode: an empty bracket, each first-round team a choice of its game and later lines
@@ -59,7 +60,7 @@ export const ChampionOut: Story = {
  */
 export const Picking: Story = {
   args: {
-    drawing: drawBracket(emptyBracketGames()),
+    ...beforeStart(emptyBracketGames()),
     mode: { kind: 'pick', pressOf: () => ({ trial: { choose: () => undefined, isHeld: false } }) },
     tiebreaker: undefined,
   },
@@ -68,7 +69,8 @@ export const Picking: Story = {
 /** Pick mode with every game picked: each pick's line has the chosen edge all the way round, in the first column too. */
 export const Picked: Story = {
   args: {
-    drawing: drawBracket(filledBracketGames()),
+    ...beforeStart(filledBracketGames()),
+    champion: { team: TEAMS.duke, fedSeat: null, isOut: false },
     mode: { kind: 'pick', pressOf: () => ({ trial: { choose: () => undefined, isHeld: false } }) },
     tiebreaker: undefined,
   },
@@ -77,7 +79,7 @@ export const Picked: Story = {
 /** Byes: each region's top seed sits out the first round, so its second-round game shows it beside a line still waiting. */
 export const Byes: Story = {
   args: {
-    drawing: drawBracket(byeBracketGames()),
+    ...beforeStart(byeBracketGames()),
     mode: { kind: 'pick', pressOf: () => ({ trial: { choose: () => undefined, isHeld: false } }) },
     tiebreaker: undefined,
   },
@@ -86,7 +88,8 @@ export const Byes: Story = {
 /** Seat mode: the seats the API offers are buttons that open the page's chooser, one of them still empty; every other line is plain. */
 export const Seats: Story = {
   args: {
-    drawing: seatBracketDrawing(),
+    ...beforeStart([]),
+    games: seatBracketGames(),
     isOwnEntry: false,
     mode: { kind: 'seat', onChooseSeat: () => undefined },
     tiebreaker: undefined,

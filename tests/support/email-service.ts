@@ -18,6 +18,7 @@ import {
 } from './in-memory-email-messages';
 import { TEST_EMAIL_TUNING } from './system-config';
 import { PLAN_DEFINITION_PORTS } from './plan-entitlements';
+import { emailTemplateDefinitions } from './email-template-definitions';
 
 const pendingDeliveries: Promise<void>[] = [];
 
@@ -47,8 +48,8 @@ export function emailServiceOver(
   messages: InMemoryEmailMessages = inMemoryEmailMessages(),
 ): EmailService {
   const readConfig = () => EMAIL_SETTINGS.defaults('prod');
-  const sender = new EmailSender({ now: () => new Date(), messages, transport, readConfig, tuning: TEST_EMAIL_TUNING.sender });
-  return createEmailService({ emailMessages: messages, emailSuppressions: inMemoryEmailSuppressions(), emailOptOuts: inMemoryEmailOptOuts() }, { now: () => new Date(),
+  const sender = new EmailSender({ emailTemplateDefinitions, now: () => new Date(), messages, transport, readConfig, tuning: TEST_EMAIL_TUNING.sender });
+  return createEmailService({ emailTemplateDefinitions, emailMessages: messages, emailSuppressions: inMemoryEmailSuppressions(), emailOptOuts: inMemoryEmailOptOuts() }, { now: () => new Date(),
     unsubscribe: TEST_UNSUBSCRIBE,
     providerName: transport.providerName,
     readConfig,
@@ -71,7 +72,7 @@ export async function deliverQueuedEmail(): Promise<void> {
  */
 export function emailServiceInto(messages: InMemoryEmailMessages = inMemoryEmailMessages()): EmailService {
   const config = EMAIL_SETTINGS.defaults('prod');
-  return createEmailService({ emailMessages: messages, emailSuppressions: inMemoryEmailSuppressions(), emailOptOuts: inMemoryEmailOptOuts() }, { now: () => new Date(),
+  return createEmailService({ emailTemplateDefinitions, emailMessages: messages, emailSuppressions: inMemoryEmailSuppressions(), emailOptOuts: inMemoryEmailOptOuts() }, { now: () => new Date(),
     unsubscribe: TEST_UNSUBSCRIBE,
     providerName: 'smtp',
     readConfig: () => config,

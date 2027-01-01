@@ -25,8 +25,7 @@ import {
   SyncWriteDisposition,
   SyncWriteSubject,
   type StandingAdminOverride,
-  isEventReleased,
-} from '@poolmaster/shared/domain';
+  isEventReleased, FIELD_ROW_FACTS } from '@poolmaster/shared/domain';
 import { EventResults, type EventResultsDeps } from '../../events/event-derivations';
 import type {
   SportEventDetail,
@@ -40,7 +39,6 @@ import type { ProviderSyncFindingService } from '../findings/provider-sync-findi
 import { seasonTeamIdsOfGames, writeSeasonTeams, type SeasonTeamPorts, type SeasonTeamWrite } from './season-teams';
 import { writePlayerFieldRows, type PlayerFieldRowPorts } from './player-field-rows';
 import { FieldRowOverrides, type FedFieldRowValues } from './field-row-overrides';
-import { FIELD_ROW_FACTS } from '../../events/field-row-facts';
 import type { AdminOverrideFlagRaise } from '../../admin-overrides/decide-auto-write';
 import { standingOverridesToWrite } from '../../admin-overrides/scope-locks';
 import { ParticipantOverrides, participantFactsToWrite, type FedParticipantFacts } from '../../participants/participant-fact-overrides';

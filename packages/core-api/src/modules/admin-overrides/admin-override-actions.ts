@@ -10,9 +10,8 @@
 
 import type { FastifyBaseLogger } from 'fastify';
 import type { AdminOverrideRepository, ListedStandingAdminOverride, EventSlotState, ProviderSyncFindingActionDefinitionReader, SportEventRepository, SubjectAdminOverride } from '@poolmaster/shared/db';
-import type { ApiErrorCode } from '@poolmaster/contract';
 import {
-  AdminOverrideCloseReason,
+  CodedError, AdminOverrideCloseReason,
   adminOverrideFactsOfSubject,
   adminOverrideSubjectRefOf,
   adminOverrideKeyOf,
@@ -41,25 +40,19 @@ import {
   type ProviderCode,
   type QueuedResettle,
   type SportEventSyncDetail,
+  type AdminOverridePolicy,
 } from '@poolmaster/shared/domain';
 import type { Clock } from '../../core/clock';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
 import type { IngestionService } from '../ingestion/ingestion-service';
 import type { SlotResettleService } from '../events/slot-resettle-service';
-import { ADMIN_OVERRIDE_FACT_POLICIES, type AdminOverridePolicy, type AdminOverrideFactPolicy, type AdminOverrideFactValues } from './fact-policies';
+import { ADMIN_OVERRIDE_FACT_POLICIES, type AdminOverrideFactPolicy, type AdminOverrideFactValues } from './fact-policies';
 import { isReplacedFill, type AdminOverrideOffers, type OverrideOfferInput } from './admin-override-offers';
 import type { AdminOverridePlaces, PlacedAdminOverride } from './admin-override-places';
 import { eachFactRead } from './each-fact-read';
-import { ChampionshipYearClosedError } from '../championship/year-open';
+import { yearClosedRefusal } from '../championship/year-open';
 import { lockScopeOfFacts } from './scope-locks';
 import { valueRemovalWrites } from './admin-entry';
-
-export class AdminOverrideError extends Error {
-  constructor(message: string, readonly code: ApiErrorCode, readonly statusCode: number) {
-    super(message);
-    this.name = 'AdminOverrideError';
-  }
-}
 
 type AdminSource = Extract<FactSource, { kind: 'ADMIN' }>;
 
@@ -638,7 +631,7 @@ export class AdminOverrideActions {
 
   private async require(overrideId: string): Promise<AdminOverrideRecord> {
     const override = await this.deps.overrides.find(overrideId);
-    if (override === null) throw new AdminOverrideError(`Admin override ${overrideId} was not found.`, 'ADMIN_OVERRIDE_NOT_FOUND', 404);
+    if (override === null) throw new CodedError('ADMIN_OVERRIDE_NOT_FOUND', `Admin override ${overrideId} was not found.`);
     return override;
   }
 
@@ -666,12 +659,12 @@ export class AdminOverrideActions {
     // A closed year offers none of the row's changes, so it is the reason, not a row changed since the read.
     const definition = this.deps.actionDefinitions.definitionOf<AdminOverrideAction>(action);
     if (definition.changesOverrideValue && views.some((view) => view.yearClosed)) {
-      throw new ChampionshipYearClosedError(`${row.subject} ${row.subjectId}`);
+      throw yearClosedRefusal(`${row.subject} ${row.subjectId}`);
     }
     const named = new Set(adminOverrideIds);
     const offering = views.filter((view) => view.consequences.some((each) => each.action === action));
     if (offering.length !== named.size || offering.some((view) => !named.has(view.override.id))) {
-      throw new AdminOverrideError(`The overrides of ${row.subject} ${row.subjectId} that offer ${action} are no longer the ones named: read the row again.`, 'ADMIN_OVERRIDE_ROW_CHANGED', 409);
+      throw new CodedError('ADMIN_OVERRIDE_ROW_CHANGED', `The overrides of ${row.subject} ${row.subjectId} that offer ${action} are no longer the ones named: read the row again.`);
     }
     return offering.map((view) => offeredIn(view, definition, action));
   }
@@ -686,7 +679,7 @@ export class AdminOverrideActions {
   private async requireRow(row: AdminOverrideSubjectRef): Promise<[SubjectAdminOverride, ...SubjectAdminOverride[]]> {
     const listed = adminOverrideFactsOfSubject(row.subject).length === 0 ? [] : await this.deps.overrides.subjectOverrides(row);
     const [first, ...rest] = listed;
-    if (first === undefined) throw new AdminOverrideError(`No override of ${row.subject} ${row.subjectId} offers anything.`, 'ADMIN_OVERRIDE_ROW_NOT_FOUND', 404);
+    if (first === undefined) throw new CodedError('ADMIN_OVERRIDE_ROW_NOT_FOUND', `No override of ${row.subject} ${row.subjectId} offers anything.`);
     return [first, ...rest];
   }
 
@@ -843,8 +836,8 @@ function recalculationOf<Fact extends AdminOverrideFact>(fact: StoredFactAccess<
   return fact.afterRemoval;
 }
 
-function notOffered(override: AdminOverrideRecord, action: AdminOverrideAction): AdminOverrideError {
-  return new AdminOverrideError(`Admin override ${override.id} does not offer ${action} now.`, 'ADMIN_OVERRIDE_ACTION_NOT_OFFERED', 409);
+function notOffered(override: AdminOverrideRecord, action: AdminOverrideAction): CodedError {
+  return new CodedError('ADMIN_OVERRIDE_ACTION_NOT_OFFERED', `Admin override ${override.id} does not offer ${action} now.`);
 }
 
 /** The event whose sync brings a removed correction's feed value back: only an event's fact is synced back, so any other place is a mistake. */
@@ -868,7 +861,7 @@ function offeredIn<Action extends AdminOverrideAction>(view: AdminOverrideView, 
   const { override, value, consequences, yearClosed } = view;
   const consequence = consequences.find((each): each is Extract<AdminOverrideConsequence, { action: Action }> => each.action === action);
   if (consequence === undefined && yearClosed && definition.changesOverrideValue) {
-    throw new ChampionshipYearClosedError(`admin override ${override.id}`);
+    throw yearClosedRefusal(`admin override ${override.id}`);
   }
   if (consequence === undefined) throw notOffered(override, action);
   return { override, value, consequence };

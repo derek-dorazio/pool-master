@@ -13,6 +13,7 @@ import type {
   SportLeagueParticipantProviderMappingRepository,
   SportLeagueSeasonRepository,
   TestSyncSlotRow,
+  WeekPollSlotRow,
 } from '@poolmaster/shared/db';
 import { EventGrouping, vendorPlace, type SyncSeasonSlot } from '@poolmaster/shared/domain';
 
@@ -23,7 +24,7 @@ export type SyncSlotsReads = Pick<SyncSlotsReader, 'findSyncSlots' | 'findTestSy
 export type TimedStartSlot = Pick<SyncSeasonSlot, 'status' | 'startsAt' | 'startsAtPrecision' | 'linkedCode' | 'providerPlace'>;
 
 /** A slot a sync may ask its provider a weekly poll for (`weekPollPlan`). */
-export type WeekPollSlot = Pick<SyncSeasonSlot, 'seasonSlotId' | 'slotKind' | 'status' | 'startsAt' | 'providerPlace' | 'sportEventId' | 'datedByGames'>;
+export type WeekPollSlot = Pick<SyncSeasonSlot, 'seasonSlotId' | 'status' | 'startsAt' | 'providerPlace' | 'sportEventId' | 'datedByGames'> & Pick<WeekPollSlotRow, 'kindDefinition'>;
 
 export interface SyncSlotsReaderDeps {
   seasons: Pick<SportLeagueSeasonRepository, 'findSyncSlotRows' | 'findTestSyncSlotRows' | 'findTimedStartSlotRows' | 'findWeekPollSlotRows'>;

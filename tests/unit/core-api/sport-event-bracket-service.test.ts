@@ -23,7 +23,7 @@ import { RecordingDomainEvents } from '../../support/recording-domain-events';
 import { recordingDerivations } from '../../support/event-derivations';
 import { testEventResults } from '../../support/event-results';
 import { OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
-import { slotKindDefinitions } from '../../support/slot-kind-definitions';
+import { ofKind, slotKindDefinitions } from '../../support/slot-kind-definitions';
 
 // A bracket's rules against an in-memory store: what loading refuses, what a match edit may
 // change before and after release, what release still needs, and the First Four's play-in places.
@@ -134,12 +134,12 @@ describe('SportEventBracketService.loadBracket', () => {
     const context = setup();
     // Both rounds in the event's one TOURNAMENT slot, as a Slam's seven are.
     const [slam] = context.store.addRoundSlots(context.event.id, [{ slotKind: SlotKind.TOURNAMENT }]);
-    for (const round of context.store.roundRows) round.slot = { ...round.slot, seasonSlotId: expectDefined(slam, 'the Slam slot'), slotKind: SlotKind.TOURNAMENT };
+    for (const round of context.store.roundRows) round.slot = { ...round.slot, seasonSlotId: expectDefined(slam, 'the Slam slot'), ...ofKind(SlotKind.TOURNAMENT) };
 
     await loadBracketOver(context.service, context.store.eventGames(), context.event.id, feedLoad(onSides(bracketOf(context))));
     expect(context.store.matchRows).toHaveLength(3);
     const twoEnds = bracketOf(context).map((match) => (match.matchNumber === 2 ? { ...match, advancesTo: null } : match));
-    await expect(loadBracketOver(context.service, context.store.eventGames(), context.event.id, feedLoad(onSides(twoEnds)))).rejects.toMatchObject({ statusCode: 422 });
+    await expect(loadBracketOver(context.service, context.store.eventGames(), context.event.id, feedLoad(onSides(twoEnds)))).rejects.toMatchObject({ code: 'BRACKET_INVALID' });
   });
 
   it('sets each side\'s team at the time its seat says, else at the load, and an empty side at none (10h.2d)', async () => {
@@ -174,7 +174,7 @@ describe('SportEventBracketService.loadBracket', () => {
     const [first, second, final] = bracketOf(context);
 
     await expect(loadBracketOver(context.service, context.store.eventGames(), context.event.id, feedLoad(onSides([first, { ...second, matchNumber: 1 }, final]))))
-      .rejects.toMatchObject({ code: 'BRACKET_INVALID', statusCode: 422 });
+      .rejects.toMatchObject({ code: 'BRACKET_INVALID' });
     expect(context.store.matchRows).toHaveLength(3);
   });
 
@@ -182,14 +182,14 @@ describe('SportEventBracketService.loadBracket', () => {
     const context = setup({ status: SportEventStatus.SCHEDULED });
 
     await expect(loadBracketOver(context.service, context.store.eventGames(), context.event.id, feedLoad(onSides(bracketOf(context)))))
-      .rejects.toMatchObject({ code: 'SPORT_EVENT_BRACKET_LOCKED', statusCode: 409 });
+      .rejects.toMatchObject({ code: 'SPORT_EVENT_BRACKET_LOCKED' });
   });
 
   it('refuses (422 SPORT_EVENT_NOT_BRACKET) an event whose sport is not played as a bracket', async () => {
     const context = setup({ sport: Sport.GOLF });
 
     await expect(loadBracketOver(context.service, context.store.eventGames(), context.event.id, feedLoad(onSides(bracketOf(context)))))
-      .rejects.toMatchObject({ code: 'SPORT_EVENT_NOT_BRACKET', statusCode: 422 });
+      .rejects.toMatchObject({ code: 'SPORT_EVENT_NOT_BRACKET' });
     await expect(context.service.listSchedule(context.event.id))
       .rejects.toMatchObject({ code: 'SPORT_EVENT_NOT_BRACKET' });
   });
@@ -197,7 +197,7 @@ describe('SportEventBracketService.loadBracket', () => {
   it('refuses (404 EVENT_NOT_FOUND) an event that does not exist', async () => {
     const { service } = setup();
 
-    await expect(service.listSchedule('no-such-event')).rejects.toMatchObject({ code: 'EVENT_NOT_FOUND', statusCode: 404 });
+    await expect(service.listSchedule('no-such-event')).rejects.toMatchObject({ code: 'EVENT_NOT_FOUND' });
   });
 
   it('answers one Game\'s result by its id, and refuses (404 BRACKET_MATCH_NOT_FOUND) a Game that is not the event\'s', async () => {
@@ -210,8 +210,8 @@ describe('SportEventBracketService.loadBracket', () => {
     const found = await context.service.getGameResult(context.event.id, gameId);
 
     expect([found.id, found.gameNumber]).toEqual([gameId, 1]);
-    await expect(context.service.getGameResult(context.event.id, 'no-such-game')).rejects.toMatchObject({ code: 'BRACKET_MATCH_NOT_FOUND', statusCode: 404 });
-    await expect(context.service.getGameResult(other.id, gameId)).rejects.toMatchObject({ code: 'BRACKET_MATCH_NOT_FOUND', statusCode: 404 });
+    await expect(context.service.getGameResult(context.event.id, 'no-such-game')).rejects.toMatchObject({ code: 'BRACKET_MATCH_NOT_FOUND' });
+    await expect(context.service.getGameResult(other.id, gameId)).rejects.toMatchObject({ code: 'BRACKET_MATCH_NOT_FOUND' });
   });
 });
 
@@ -388,7 +388,7 @@ describe('SportEventBracketService.updateMatch', () => {
     context.store.events[0].status = SportEventStatus.SCHEDULED;
 
     await expect(context.service.setSpread(context.event.id, { roundNumber: 1, matchNumber: 1 }, sideOneSpread(null)))
-      .rejects.toMatchObject({ code: 'MATCH_SPREAD_REQUIRED', statusCode: 422 });
+      .rejects.toMatchObject({ code: 'MATCH_SPREAD_REQUIRED' });
     expect(homeAwayOf(expectDefined(context.store.matchRows.find((row) => isAtPlace(row, { roundNumber: 1, matchNumber: 1 })))).homeSpread).toBe(-3);
   });
 
@@ -399,7 +399,7 @@ describe('SportEventBracketService.updateMatch', () => {
     context.store.events[0].status = SportEventStatus.SCHEDULED;
 
     await expect(context.service.setSpread(context.event.id, { roundNumber: 1, matchNumber: 1 }, sideOneSpread(-4)))
-      .rejects.toMatchObject({ code: 'MATCH_SPREAD_LOCKED', statusCode: 409 });
+      .rejects.toMatchObject({ code: 'MATCH_SPREAD_LOCKED' });
     const tipOff = new Date('2027-03-18T19:10:00.000Z');
     await context.service.updateMatch(storedMatch(context, { roundNumber: 1, matchNumber: 1 }), { kickoff: { scheduled: { at: tipOff, precision: StartPrecision.DATE_TIME }, source: ADMIN_SOURCE } });
     const moved = storedMatch(context, { roundNumber: 1, matchNumber: 1 });
@@ -443,7 +443,7 @@ describe('SportEventBracketService.updateMatch', () => {
     await loadBracketOver(context.service, context.store.eventGames(), context.event.id, feedLoad(onSides(bracketOf(context))));
 
     await expect(context.service.setSpread(context.event.id, { roundNumber: 1, matchNumber: 9 }, -3))
-      .rejects.toMatchObject({ code: 'BRACKET_MATCH_NOT_FOUND', statusCode: 404 });
+      .rejects.toMatchObject({ code: 'BRACKET_MATCH_NOT_FOUND' });
   });
 
   it('keeps a game\'s spread when the same spread is sent again on a picked, released game', async () => {
@@ -669,29 +669,29 @@ describe('SportEventBracketService round matchups (reseeded bracket)', () => {
     const context = await reseededSetup({ reseeds: false });
     finishRound(context, 1);
 
-    await expect(context.service.proposeRoundMatchups(context.event.id, 2)).rejects.toMatchObject({ code: 'BRACKET_NOT_RESEEDED', statusCode: 422 });
+    await expect(context.service.proposeRoundMatchups(context.event.id, 2)).rejects.toMatchObject({ code: 'BRACKET_NOT_RESEEDED' });
     await expect(context.service.setRoundMatchups(context.event.id, 2, []))
-      .rejects.toMatchObject({ code: 'BRACKET_NOT_RESEEDED', statusCode: 422 });
+      .rejects.toMatchObject({ code: 'BRACKET_NOT_RESEEDED' });
   });
 
   it('refuses (409 SPORT_EVENT_NOT_RELEASED) a draft event, whose pairings are set through the bracket itself', async () => {
     const context = await reseededSetup({ release: false });
 
-    await expect(context.service.proposeRoundMatchups(context.event.id, 2)).rejects.toMatchObject({ code: 'SPORT_EVENT_NOT_RELEASED', statusCode: 409 });
+    await expect(context.service.proposeRoundMatchups(context.event.id, 2)).rejects.toMatchObject({ code: 'SPORT_EVENT_NOT_RELEASED' });
     await expect(context.service.setRoundMatchups(context.event.id, 2, []))
-      .rejects.toMatchObject({ code: 'SPORT_EVENT_NOT_RELEASED', statusCode: 409 });
+      .rejects.toMatchObject({ code: 'SPORT_EVENT_NOT_RELEASED' });
   });
 
   it('refuses (422 BRACKET_NOT_RESEEDED) the first round, which no round before feeds, though its own slot reseeds the round after it', async () => {
     const context = await reseededSetup();
 
-    await expect(context.service.proposeRoundMatchups(context.event.id, 1)).rejects.toMatchObject({ code: 'BRACKET_NOT_RESEEDED', statusCode: 422 });
+    await expect(context.service.proposeRoundMatchups(context.event.id, 1)).rejects.toMatchObject({ code: 'BRACKET_NOT_RESEEDED' });
   });
 
   it('refuses (409 BRACKET_ROUND_NOT_FINISHED) while a match of the round before has no result', async () => {
     const context = await reseededSetup();
 
-    await expect(context.service.proposeRoundMatchups(context.event.id, 2)).rejects.toMatchObject({ code: 'BRACKET_ROUND_NOT_FINISHED', statusCode: 409 });
+    await expect(context.service.proposeRoundMatchups(context.event.id, 2)).rejects.toMatchObject({ code: 'BRACKET_ROUND_NOT_FINISHED' });
   });
 
   it('proposes a round open for placing to the feed\'s placement, and answers none while the round before waits on a result or once a quarter score says the round has started', async () => {
@@ -720,7 +720,7 @@ describe('SportEventBracketService round matchups (reseeded bracket)', () => {
     });
     finishRound(context, 1);
 
-    await expect(context.service.proposeRoundMatchups(context.event.id, 2)).rejects.toMatchObject({ code: 'BRACKET_INVALID', statusCode: 422 });
+    await expect(context.service.proposeRoundMatchups(context.event.id, 2)).rejects.toMatchObject({ code: 'BRACKET_INVALID' });
   });
 
   it('refuses (422 BRACKET_INVALID) setting a team that is not left in the round, and leaves the round unplaced', async () => {
@@ -729,7 +729,7 @@ describe('SportEventBracketService round matchups (reseeded bracket)', () => {
 
     await expect(context.service.setRoundMatchups(context.event.id, 2, [
       { matchNumber: 1, sides: [{ sideNumber: 1, sportEventParticipantId: context.vermont.id }, { sideNumber: 2, sportEventParticipantId: context.duke.id }] },
-    ])).rejects.toMatchObject({ code: 'BRACKET_INVALID', statusCode: 422 });
+    ])).rejects.toMatchObject({ code: 'BRACKET_INVALID' });
     expect(homeAwayOf(expectDefined(context.store.matchRows.find((match) => isAtPlace(match, { roundNumber: 2, matchNumber: 1 }))))).toMatchObject({
       homeSportEventParticipantId: null,
       awaySportEventParticipantId: null,
@@ -808,7 +808,7 @@ describe('SportEventBracketService.addRoundMatches (#2241)', () => {
     await addRoundMatchesOver(context.service, context.store.eventGames(), context.event.id, feedLoad([game(1, context.duke.id, context.vermont.id)]));
 
     await expect(addRoundMatchesOver(context.service, context.store.eventGames(), context.event.id, feedLoad([game(1, context.houston.id, context.texas.id)])))
-      .rejects.toMatchObject({ code: 'BRACKET_INVALID', statusCode: 422, message: expect.stringContaining('already holds a match') });
+      .rejects.toMatchObject({ code: 'BRACKET_INVALID', message: expect.stringContaining('already holds a match') });
     await expect(addRoundMatchesOver(context.service, context.store.eventGames(), context.event.id, feedLoad([game(2, context.duke.id, context.texas.id)])))
       .rejects.toMatchObject({ code: 'BRACKET_INVALID', message: expect.stringContaining('names a team that already plays in round 1') });
     await expect(addRoundMatchesOver(context.service, context.store.eventGames(), context.event.id, feedLoad([game(2, context.houston.id, context.texas.id, { roundNumber: 2, matchNumber: 1, side: MatchSide.HOME })])))

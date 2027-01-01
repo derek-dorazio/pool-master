@@ -12,6 +12,13 @@ import type {
   SportEventStatusMoveWrite,
 } from '@poolmaster/shared/db';
 import {
+  BACKGROUND_JOB_STATUS_MOVES,
+  BackgroundJobStatus,
+  PROVIDER_SYNC_RUN_STATUS_MOVES,
+  ProviderSyncRunStatus,
+  SYNC_RUN_COMPLETE_WITH_ITEM_ERRORS,
+  SYNC_RUN_FINISHED_STATUSES,
+  syncRunFinished,
   CONTEST_ENTRY_INITIAL_STATUS,
   CONTEST_ENTRY_STATUS_MOVES,
   CONTEST_GOES_LIVE_FROM,
@@ -209,5 +216,27 @@ describe('the event, slot, competition and Match status tables (#3160, E3)', () 
     // @ts-expect-error A competition's status moves by a declared move, never a bare status.
     accepts<SeasonCompetitionMove['status']>({ to: SeasonCompetitionStatus.COMPLETED, from: SeasonCompetitionStatus.IN_PROGRESS });
     expect(true).toBe(true);
+  });
+});
+
+describe('the third end of a job and of a sync run (#4476)', () => {
+  it('lets only a running job end completed with item errors, and keeps that end final: no retry, requeue or close leaves it', () => {
+    const into = Object.entries(BACKGROUND_JOB_STATUS_MOVES).filter(([, to]) => (to as readonly string[]).includes(BackgroundJobStatus.COMPLETED_WITH_ITEM_ERRORS)).map(([from]) => from);
+
+    expect(into).toEqual([BackgroundJobStatus.RUNNING]);
+    expect(BACKGROUND_JOB_STATUS_MOVES[BackgroundJobStatus.COMPLETED_WITH_ITEM_ERRORS]).toEqual([]);
+  });
+
+  it('lets only an in-progress sync run end completed with item errors, by the ledger\'s one move, and keeps that end final', () => {
+    const into = Object.entries(PROVIDER_SYNC_RUN_STATUS_MOVES).filter(([, to]) => (to as readonly string[]).includes(ProviderSyncRunStatus.COMPLETED_WITH_ITEM_ERRORS)).map(([from]) => from);
+
+    expect(into).toEqual([ProviderSyncRunStatus.IN_PROGRESS]);
+    expect(SYNC_RUN_COMPLETE_WITH_ITEM_ERRORS).toEqual({ from: [ProviderSyncRunStatus.IN_PROGRESS], to: ProviderSyncRunStatus.COMPLETED_WITH_ITEM_ERRORS });
+    expect(PROVIDER_SYNC_RUN_STATUS_MOVES[ProviderSyncRunStatus.COMPLETED_WITH_ITEM_ERRORS]).toEqual([]);
+  });
+
+  it('calls a run finished, with what it wrote kept, when it completed or completed with item errors, and never a failed or unfinished one', () => {
+    expect(Object.values(ProviderSyncRunStatus).filter(syncRunFinished)).toEqual([ProviderSyncRunStatus.COMPLETED, ProviderSyncRunStatus.COMPLETED_WITH_ITEM_ERRORS]);
+    expect(SYNC_RUN_FINISHED_STATUSES).toEqual([ProviderSyncRunStatus.COMPLETED, ProviderSyncRunStatus.COMPLETED_WITH_ITEM_ERRORS]);
   });
 });

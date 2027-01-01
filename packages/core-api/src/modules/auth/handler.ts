@@ -8,7 +8,7 @@ import type { AuthService } from './auth-service';
 import { type PasswordResetService } from './password-reset-service';
 import { type EmailChangeUndoService } from './email-change-undo-service';
 import type { SignInRateLimit } from './sign-in-rate-limit';
-import { PASSWORD_RESET_LINK_MINUTES, type EmailChangeUndoRequest, type PasswordResetConfirmRequest, type PasswordResetRequest } from '@poolmaster/shared/dto';
+import type { EmailChangeUndoRequest, PasswordResetConfirmRequest, PasswordResetRequest } from '@poolmaster/shared/dto';
 import { readRefreshCookie, type SessionCookies } from '../../core/session-cookies';
 // #206 — these five sends used to pass service results straight to reply.send, so the
 // response DTO was enforced only by Fastify's serializer stripping undeclared fields.
@@ -211,7 +211,7 @@ export function createAuthHandlers(
       action: 'auth.passwordReset.request',
       data: { identifierType: inferIdentifierType(request.body.identifier) },
     }, 'Handling password reset request');
-    void reply.status(202).send(toPasswordResetRequestedResponse(PASSWORD_RESET_LINK_MINUTES));
+    void reply.status(202).send(toPasswordResetRequestedResponse(passwordResetService.linkMinutes));
     await passwordResetService.requestReset(request.body.identifier);
     return reply;
   }

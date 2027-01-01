@@ -25,6 +25,7 @@ import {
   Sport,
   SyncWriteDisposition,
   SyncWriteSubject,
+  POLL_RANK_COUNT_MAX,
 } from '@poolmaster/shared/domain';
 import { DateTimeSchema, EventSyncKindSchema, JsonObjectSchema } from './common.dto';
 import { registerSchema } from './schema-registry';
@@ -149,7 +150,7 @@ const CreateProviderLeagueRequestSchema = z.object({
   quietAfterMinutes: LeagueMinutesSchema,
   typicalGameMinutes: LeagueMinutesSchema,
   statCorrectionHours: StatCorrectionHoursSchema,
-  pollRankCount: z.number().int().min(1).max(100).optional().describe('How many teams the league\'s weekly poll ranks, for a league whose documents state weekly polls (#2165): the real league\'s own count (college football\'s AP Top 25: 25). Left out: the league sends no poll. Set once, when the league is added.'),
+  pollRankCount: z.number().int().min(1).max(POLL_RANK_COUNT_MAX).optional().describe('How many teams the league\'s weekly poll ranks, for a league whose documents state weekly polls (#2165): the real league\'s own count (college football\'s AP Top 25: 25). Left out: the league sends no poll. Set once, when the league is added.'),
 }).describe('A league to add to a provider whose reads return loaded documents (#3282). It starts enabled, with no webhook events.');
 export type CreateProviderLeagueRequest = z.infer<typeof CreateProviderLeagueRequestSchema>;
 

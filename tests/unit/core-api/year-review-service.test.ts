@@ -27,6 +27,7 @@ import { InMemoryContestWorld } from '../../support/in-memory-contest-world';
 import { inMemoryEmailMessages, inMemoryEmailOptOuts, inMemoryEmailSuppressions, type InMemoryEmailMessages } from '../../support/in-memory-email-messages';
 import { createPlanEntitlements } from '../../../packages/core-api/src/modules/plans/wiring';
 import { PLAN_DEFINITION_PORTS } from '../../support/plan-entitlements';
+import { emailTemplateDefinitions } from '../../support/email-template-definitions';
 
 /** The row's own squad, which the email reads from the squad year, not the row. */
 const ROW_SQUAD = { id: 'row-squad', name: 'Row squad' } as Squad;
@@ -71,7 +72,7 @@ describe('YearReviewService', () => {
       planEntitlements: createPlanEntitlements({ leagues: world.leagueRepo(), ...PLAN_DEFINITION_PORTS }, () => PLAN_SETTINGS.defaults('test')),
       squadMemberships: world.squadMembershipRepo(),
       users: world.userRepo(),
-      email: email ?? new EmailService({ now: () => new Date(),
+      email: email ?? new EmailService({ emailTemplateDefinitions, now: () => new Date(),
         messages: outbox,
         providerName: 'smtp',
         readConfig: () => EMAIL_SETTINGS.defaults('prod'),

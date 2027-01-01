@@ -24,6 +24,7 @@ export * from './plan-feature-definition';
 export * from './league-plan-definition';
 export * from './league-payment-kind-definition';
 export * from './api-error-definition';
+export * from './email-template-definition';
 export * from './contest-validity';
 export * from './tiered-roster';
 export * from './current-covered-slot';
@@ -54,6 +55,7 @@ export * from './sport-event-contests';
 export * from './contest-already-running';
 export * from './email-delivery';
 export * from './email-subject';
+export * from './background-job-items';
 export * from './background-job-type-definition';
 export * from './background-jobs';
 export * from './provider-remap';
@@ -70,6 +72,7 @@ export * from './latest-participant-round';
 export * from './bracket-final';
 export * from './slot-tiebreaker';
 export * from './slot-status';
+export * from './account-sign-in';
 export * from './admin-consequence';
 export * from './admin-fact-entry-offer';
 export * from './season-competition-status';
@@ -161,6 +164,7 @@ export type {
   TiebreakerGuessIssue,
   ScoreUnit,
   StrokesToParTotalSettings,
+  ContestScoringResolutionFailure,
 } from './contest-scoring';
 export type {
   ContestConfigTemplate,

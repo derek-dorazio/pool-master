@@ -567,7 +567,7 @@ describe('SDK Functional: Contests and Entries', () => {
     const myEntriesWithEntry = await listMyContestEntries({ client: commissioner.client, path: { id: league.id } });
     expect(myEntriesWithEntry.data.entries).toEqual([{
       id: enterResponse.data.entry.id, name: enterResponse.data.entry.name, contestId: enterResponse.data.contestId,
-      status: 'DRAFT', openPickSlot: null, canAddEntry: false,
+      status: 'DRAFT', openPickSlot: null, addEntryRefusal: 'TEAM_ENTRIES_USED',
     }]);
 
     // The league's contest list counts no entries and says nothing of this viewer (#3980): the row

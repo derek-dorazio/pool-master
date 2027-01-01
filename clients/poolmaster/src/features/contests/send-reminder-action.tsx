@@ -1,5 +1,4 @@
 import { displayString } from '@poolmaster/contract/display-strings';
-import { EntryReminderBlock, PlanFeature } from '@poolmaster/contract';
 import { useState } from 'react';
 import { sendContestEntryReminder, type ContestDetailDto } from '@/lib/api';
 import { PlanNote } from '@/features/plans/components';
@@ -48,9 +47,9 @@ export function SendReminderAction({ contest, leagueCode, offer }: {
       >
         {displayString('page.contests.sendReminder')}
       </Button>
-      {offer.block === EntryReminderBlock.NOT_IN_PLAN ? (
-        <PlanNote features={[PlanFeature.EMAIL_CONTEST_ENTRY_REMINDER]} leagueCode={leagueCode} testId="contest-board-send-reminder-plan" />
-      ) : null}
+      {offer.unlockedBy === null ? null : (
+        <PlanNote leagueCode={leagueCode} plan={offer.unlockedBy} testId="contest-board-send-reminder-plan" />
+      )}
       <ConfirmDialog
         confirmLabel={displayString('page.contests.sendReminder')}
         confirmTestId="contest-board-send-reminder-confirm"

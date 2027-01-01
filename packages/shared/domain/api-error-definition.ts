@@ -70,3 +70,8 @@ export class CodedError<Code extends ApiErrorCode = ApiErrorCode> extends Error 
     this.details = details[0];
   }
 }
+
+/** Whether a caught value is a refusal with a code; `instanceof` alone narrows its code to `any`. */
+export function isCodedError(error: unknown): error is CodedError {
+  return error instanceof CodedError;
+}

@@ -1,9 +1,6 @@
 import { expect } from '@jest/globals';
 import { ProviderCode, ProviderSeasonType, SeasonScheduleState, StartPrecision, seasonPlace, type ProviderDateSpan, type ProviderWeekPoll } from '@poolmaster/shared/domain';
-import {
-  ProviderSeasonScheduleError,
-  ProviderSeasonScheduleReader,
-} from '../../../packages/core-api/src/modules/events/provider-season-schedule-reader';
+import { ProviderSeasonScheduleReader } from '../../../packages/core-api/src/modules/events/provider-season-schedule-reader';
 import { ProviderLeagueRefusedError, ProviderLeagueUnknownError, type SportDataProvider } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import { fakeSportDataProvider, registryWith } from '../../support/fake-sport-data-provider';
 import type { ProviderDefinitionMappingRepository, SportLeagueFeedSource, SportLeagueSeasonRepository } from '@poolmaster/shared/db';
@@ -141,7 +138,6 @@ describe('ProviderSeasonScheduleReader.listSeasonEvents', () => {
 
     await expect(service.listSeasonEvents('pga', '2027')).rejects.toMatchObject({
       code: 'PROVIDER_LEAGUE_REFUSED',
-      statusCode: 422,
       message: expect.stringContaining('BALLDONTLIE refused NFL') as unknown,
     });
   });
@@ -153,7 +149,6 @@ describe('ProviderSeasonScheduleReader.listSeasonEvents', () => {
 
     await expect(service.listSeasonEvents('pga', '2027')).rejects.toMatchObject({
       code: 'PROVIDER_LEAGUE_UNKNOWN',
-      statusCode: 422,
       message: expect.stringContaining('"pga"') as unknown,
     });
   });
@@ -172,7 +167,7 @@ describe('ProviderSeasonScheduleReader.listSeasonEvents', () => {
     const prisma = prismaOf(leagueRow(null));
 
     await expect(new ProviderSeasonScheduleReader(prisma, registryWith(provider)).listSeasonEvents('pga', '2027'))
-      .rejects.toMatchObject({ code: 'SPORT_LEAGUE_NOT_SYNCED', statusCode: 422 });
+      .rejects.toMatchObject({ code: 'SPORT_LEAGUE_NOT_SYNCED' });
     expect(provider.getUpcomingEvents).not.toHaveBeenCalled();
   });
 
@@ -219,16 +214,6 @@ describe('ProviderSeasonScheduleReader.listSeasonEvents', () => {
   });
 });
 
-describe('ProviderSeasonScheduleError', () => {
-  it('pool-master-753 carries message/code/statusCode', () => {
-    const error = new ProviderSeasonScheduleError('boom', 'PROVIDER_NOT_FOUND', 422);
-    expect(error.message).toBe('boom');
-    expect(error.code).toBe('PROVIDER_NOT_FOUND');
-    expect(error.statusCode).toBe(422);
-    expect(error.name).toBe('ProviderSeasonScheduleError');
-  });
-});
-
 describe('ProviderSeasonScheduleReader.listSeasonRoster', () => {
   const nflLeague = leagueRow('nfl', { name: 'NFL', sport: 'FOOTBALL' });
   const prisma = () => (prismaOf(nflLeague));
@@ -255,9 +240,9 @@ describe('ProviderSeasonScheduleReader.listSeasonRoster', () => {
     const missing = prismaOf(null);
 
     await expect(new ProviderSeasonScheduleReader(prisma(), registryWith(refused)).listSeasonRoster('nfl', '2026'))
-      .rejects.toMatchObject({ code: 'PROVIDER_LEAGUE_REFUSED', statusCode: 422 });
+      .rejects.toMatchObject({ code: 'PROVIDER_LEAGUE_REFUSED' });
     await expect(new ProviderSeasonScheduleReader(missing, registryWith(refused)).listSeasonRoster('nope', '2026'))
-      .rejects.toMatchObject({ code: 'SPORT_LEAGUE_NOT_FOUND', statusCode: 404 });
+      .rejects.toMatchObject({ code: 'SPORT_LEAGUE_NOT_FOUND' });
   });
 });
 
@@ -287,7 +272,7 @@ describe('ProviderSeasonScheduleReader.listTimedStarts (#2781)', () => {
     const refused = buildProvider({ providerCode: SYNCED_PROVIDER, getTimedStarts: jest.fn().mockRejectedValue(new ProviderLeagueRefusedError('BALLDONTLIE', 'PGA TOUR', 401)) });
 
     await expect(new ProviderSeasonScheduleReader(pga(), registryWith(refused)).listTimedStarts('pga', SYNCED_PROVIDER, '2027', ['40']))
-      .rejects.toMatchObject({ code: 'PROVIDER_LEAGUE_REFUSED', statusCode: 422 });
+      .rejects.toMatchObject({ code: 'PROVIDER_LEAGUE_REFUSED' });
   });
 });
 
@@ -318,7 +303,7 @@ describe('ProviderSeasonScheduleReader.listWeekPolls (#2165)', () => {
     const refused = buildProvider({ providerCode: SYNCED_PROVIDER, getWeekPolls: jest.fn().mockRejectedValue(new ProviderLeagueRefusedError('BALLDONTLIE', 'NCAA Football', 401)) });
 
     await expect(new ProviderSeasonScheduleReader(ncaaf(), registryWith(refused)).listWeekPolls('ncaaf', SYNCED_PROVIDER, '2027', [WEEK_6]))
-      .rejects.toMatchObject({ code: 'PROVIDER_LEAGUE_REFUSED', statusCode: 422 });
+      .rejects.toMatchObject({ code: 'PROVIDER_LEAGUE_REFUSED' });
   });
 });
 
@@ -348,9 +333,9 @@ describe('ProviderSeasonScheduleReader.listLeagueTeams', () => {
     const refused = buildProvider({ providerCode: SYNCED_PROVIDER, getLeagueParticipants: jest.fn().mockRejectedValue(new ProviderLeagueRefusedError('BALLDONTLIE', 'NFL', 401)) });
 
     await expect(new ProviderSeasonScheduleReader(prisma(), registryWith(refused)).listLeagueTeams('nfl', '2026'))
-      .rejects.toMatchObject({ code: 'PROVIDER_LEAGUE_REFUSED', statusCode: 422 });
+      .rejects.toMatchObject({ code: 'PROVIDER_LEAGUE_REFUSED' });
     await expect(new ProviderSeasonScheduleReader(prisma(null), registryWith(refused)).listLeagueTeams('nope', '2026'))
-      .rejects.toMatchObject({ code: 'SPORT_LEAGUE_NOT_FOUND', statusCode: 404 });
+      .rejects.toMatchObject({ code: 'SPORT_LEAGUE_NOT_FOUND' });
   });
 });
 
@@ -371,9 +356,9 @@ describe('ProviderSeasonScheduleReader.listPlayoffSeeds', () => {
     await expect(new ProviderSeasonScheduleReader(prisma(), registryWith(buildProvider({ providerCode: SYNCED_PROVIDER, getPlayoffSeeds: undefined }))).listPlayoffSeeds('nfl', '2026')).resolves.toEqual([]);
     const refused = buildProvider({ providerCode: SYNCED_PROVIDER, getPlayoffSeeds: jest.fn().mockRejectedValue(new ProviderLeagueRefusedError('BALLDONTLIE', 'NFL', 401)) });
     await expect(new ProviderSeasonScheduleReader(prisma(), registryWith(refused)).listPlayoffSeeds('nfl', '2026'))
-      .rejects.toMatchObject({ code: 'PROVIDER_LEAGUE_REFUSED', statusCode: 422 });
+      .rejects.toMatchObject({ code: 'PROVIDER_LEAGUE_REFUSED' });
     await expect(new ProviderSeasonScheduleReader(prisma(null), registryWith(refused)).listPlayoffSeeds('nope', '2026'))
-      .rejects.toMatchObject({ code: 'SPORT_LEAGUE_NOT_FOUND', statusCode: 404 });
+      .rejects.toMatchObject({ code: 'SPORT_LEAGUE_NOT_FOUND' });
   });
 });
 
@@ -394,7 +379,7 @@ describe('ProviderSeasonScheduleReader.readSeasonScheduleState (#2644)', () => {
 
     await expect(new ProviderSeasonScheduleReader(pga(), registryWith(silent)).readSeasonScheduleState('pga', '2027')).resolves.toBeNull();
     await expect(new ProviderSeasonScheduleReader(pga(), registryWith(refused)).readSeasonScheduleState('pga', '2027'))
-      .rejects.toMatchObject({ code: 'PROVIDER_LEAGUE_REFUSED', statusCode: 422 });
+      .rejects.toMatchObject({ code: 'PROVIDER_LEAGUE_REFUSED' });
   });
 });
 
@@ -424,9 +409,9 @@ describe('ProviderSeasonScheduleReader.listBoxScores', () => {
     const missing = prismaOf(null);
 
     await expect(new ProviderSeasonScheduleReader(prisma(), registryWith(refused)).listBoxScores('nfl', '2026', ['7001']))
-      .rejects.toMatchObject({ code: 'PROVIDER_LEAGUE_REFUSED', statusCode: 422 });
+      .rejects.toMatchObject({ code: 'PROVIDER_LEAGUE_REFUSED' });
     await expect(new ProviderSeasonScheduleReader(missing, registryWith(refused)).listBoxScores('nope', '2026', ['7001']))
-      .rejects.toMatchObject({ code: 'SPORT_LEAGUE_NOT_FOUND', statusCode: 404 });
+      .rejects.toMatchObject({ code: 'SPORT_LEAGUE_NOT_FOUND' });
   });
 });
 
@@ -459,7 +444,7 @@ describe('ProviderSeasonScheduleReader at a provider league the league will swit
     const refusal = () => jest.fn().mockRejectedValue(new ProviderLeagueRefusedError('BALLDONTLIE', 'NCAAF', 401));
     const provider = buildProvider({ providerCode: SYNCED_PROVIDER, getSeasonGames: refusal(), getRoster: refusal() });
 
-    await expect(reader(provider).listSeasonGamesAt(league, mapping, '2026')).rejects.toMatchObject({ code: 'PROVIDER_LEAGUE_REFUSED', statusCode: 422 });
-    await expect(reader(provider).listSeasonRosterAt(league, mapping, '2026')).rejects.toMatchObject({ code: 'PROVIDER_LEAGUE_REFUSED', statusCode: 422 });
+    await expect(reader(provider).listSeasonGamesAt(league, mapping, '2026')).rejects.toMatchObject({ code: 'PROVIDER_LEAGUE_REFUSED' });
+    await expect(reader(provider).listSeasonRosterAt(league, mapping, '2026')).rejects.toMatchObject({ code: 'PROVIDER_LEAGUE_REFUSED' });
   });
 });

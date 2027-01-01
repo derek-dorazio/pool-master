@@ -14,7 +14,7 @@ import type {
 } from '@poolmaster/shared/db';
 import type { ApiErrorCode } from '@poolmaster/contract';
 import {
-  ProviderSyncFindingKind,
+  CodedError, ProviderSyncFindingKind,
   ProviderSyncKind,
   compareMatchPlaces,
   eventPlaysMatches,
@@ -37,7 +37,6 @@ import {
   matchIsNeutralSite,
   isRoundlessPostseason,
   matchParticipantIds,
-  playsKnockoutRounds,
   samePlace,
   type ProviderDateSpan,
   type ProviderCode,
@@ -55,13 +54,14 @@ import {
   SyncWriteSubject,
   gameKickoffWithPrecisionOf, UnplacedProviderGameReason,
   isEventReleased,
+  isCodedError,
+  AutoWriteDecision,
 } from '@poolmaster/shared/domain';
 import { DomainEventType } from '../domain-events/domain-event';
-import { isSportEventError, SportEventError } from './errors';
 import type { DomainEvents } from '../domain-events/domain-events';
 import type { ProviderGameTeams, ProviderScheduledGame } from '../ingestion/core/provider-interface';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
-import { AutoWriteDecision, decideAutoWrite, type AdminOverrideFlagRaise } from '../admin-overrides/decide-auto-write';
+import { decideAutoWrite, type AdminOverrideFlagRaise } from '../admin-overrides/decide-auto-write';
 import { ADMIN_OVERRIDE_FACT_POLICIES } from '../admin-overrides/fact-policies';
 import { OVERRIDE_DISPOSITIONS, summarizeSyncWriteRows, type SyncWriteDetailRow, type SyncWriteDiagnostics } from '../ingestion/core/sync-write-diagnostics';
 import type { Clock } from '../../core/clock';
@@ -410,7 +410,7 @@ export class ProviderGameSlateService {
       }));
       return { outcome, rows: [...gameChangeRows(input.providerCode, before, after), ...kickoffs.rows], placement: { eventRounds, fieldRows, stored: after } };
     } catch (error) {
-      if (!isSportEventError(error)) throw error;
+      if (!isCodedError(error)) throw error;
       return { outcome: { outcome: 'REFUSED', sportEventId: event.id, code: error.code, message: error.message }, rows: [], placement: null };
     }
   }
@@ -704,7 +704,7 @@ export class ProviderGameSlateService {
       const round = stored.filter((match) => match.roundNumber === roundNumber);
       let matchNumber = Math.max(...round.map((match) => match.matchNumber));
       // A knockout round names a team once (#2241); a round of games names it as often as it plays (#3265).
-      const ofGames = rounds.some((each) => each.roundNumber === roundNumber && !playsKnockoutRounds(each.slot.slotKind));
+      const ofGames = rounds.some((each) => each.roundNumber === roundNumber && !each.slot.kindDefinition.playsKnockoutRounds);
       const playing = new Set(ofGames ? [] : round.flatMap(matchParticipantIds));
       return slate
         .filter((match) => match.roundNumber === roundNumber && matchOf(match) === undefined && !ambiguous.has(match)
@@ -1030,11 +1030,7 @@ function roundInSlotsOf(game: ProviderScheduledGame, slots: readonly string[], s
       case 'ROUND_NOT_STATED':
         return 'ROUND_NOT_STATED';
       case 'NOT_IN_SLOT':
-        throw new SportEventError(
-          `Provider game ${game.games.map(({ providerGameId }) => providerGameId).join(', ')} states round ${String(game.roundInPlace)} of its place, whose slot plays ${String(answer.roundsInSlot)} of the event's rounds.`,
-          'GAME_ROUND_NOT_IN_SLOT',
-          422,
-        );
+        throw new CodedError('GAME_ROUND_NOT_IN_SLOT', `Provider game ${game.games.map(({ providerGameId }) => providerGameId).join(', ')} states round ${String(game.roundInPlace)} of its place, whose slot plays ${String(answer.roundsInSlot)} of the event's rounds.`);
     }
   }
   return undefined;

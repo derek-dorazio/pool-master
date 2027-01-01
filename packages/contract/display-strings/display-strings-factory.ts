@@ -214,7 +214,7 @@ export type CupNameIdentity = { readonly nameKind: CupName; readonly properName:
 /** A cup's words on screen: its name ("Majors Cup"), its one line, and its (?) text where it has one. */
 export type CupWords = { readonly name: string; readonly description: string; readonly help: string | null };
 
-const PROFILE_SECTIONS: readonly ProfileDisplaySection[] = ['tierProfile', 'pricingProfile', 'scoringProfile', 'ratingProfile', 'pointsProfile', 'championshipProfile'];
+const PROFILE_SECTIONS: readonly ProfileDisplaySection[] = ['tierProfile', 'scoringProfile', 'ratingProfile', 'pointsProfile', 'championshipProfile'];
 
 /** What a profile lookup needs from the row: its code, and the root admin's name to fall back to. */
 export type ProfileIdentity = { readonly code: string; readonly name: string };

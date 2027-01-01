@@ -18,8 +18,8 @@ import type { Clock } from '../../core/clock';
 import { addCalendarMonths } from '../../core/calendar';
 import type { FastifyBaseLogger } from 'fastify';
 import type { LeagueRepository } from '@poolmaster/shared/db';
-import { type LeaguePlan, type League, isLeagueReadOnly } from '@poolmaster/shared/domain';
-import { LeagueNotFoundError, LeagueOperationError } from '../leagues/service';
+import { CodedError, type LeaguePlan, type League, isLeagueReadOnly } from '@poolmaster/shared/domain';
+import { leagueNotFoundError } from '../leagues/service';
 import type { PlanEntitlementsService } from './plan-entitlements-service';
 import { mayPickPlan } from './plan-change-preview';
 
@@ -50,14 +50,11 @@ export class LeaguePlanService {
     const league = await leagues.findById(leagueId);
     if (!league) {
       logger?.warn({ action: 'leaguePlan.change.notFound', data: { leagueId } }, 'Cannot change the plan of a missing league');
-      throw new LeagueNotFoundError(leagueId);
+      throw leagueNotFoundError(leagueId);
     }
     if (isLeagueReadOnly(league)) {
       logger?.warn({ action: 'leaguePlan.change.readOnlyInactive', data: { leagueId } }, 'Rejected plan change for inactive league');
-      throw new LeagueOperationError(
-        'Inactive leagues are read-only outside lifecycle actions',
-        'LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE',
-      );
+      throw new CodedError('LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE', 'Inactive leagues are read-only outside lifecycle actions');
     }
     if (league.plan === plan) {
       logger?.debug({ action: 'leaguePlan.change.unchanged', data: { leagueId, plan } }, 'League is already on that plan');
@@ -65,16 +62,12 @@ export class LeaguePlanService {
     }
     if (!mayPickPlan(actor, this.deps.planEntitlements.forPlan(plan))) {
       logger?.warn({ action: 'leaguePlan.change.notSelectable', data: { leagueId, plan } }, 'Rejected a plan commissioners cannot pick yet');
-      throw new LeagueOperationError('That plan is not available yet.', 'LEAGUE_PLAN_NOT_AVAILABLE');
+      throw new CodedError('LEAGUE_PLAN_NOT_AVAILABLE', 'That plan is not available yet.');
     }
     const updated = await leagues.changePlan(leagueId, { fromPlan: league.plan, toPlan: plan, changedById: actor.userId });
     if (!updated) {
       logger?.warn({ action: 'leaguePlan.change.conflict', data: { leagueId, fromPlan: league.plan, toPlan: plan } }, 'League plan changed during the change');
-      throw new LeagueOperationError(
-        'The plan was just changed by someone else. Reload to see it, then try again.',
-        'LEAGUE_PLAN_CHANGED',
-        409,
-      );
+      throw new CodedError('LEAGUE_PLAN_CHANGED', 'The plan was just changed by someone else. Reload to see it, then try again.');
     }
     logger?.info({
       action: 'leaguePlan.change.success',
@@ -93,7 +86,7 @@ export class LeaguePlanService {
     if (save.extendRenewalMonths !== undefined) league = await this.extendRenewal(leagueId, save.extendRenewalMonths, userId);
     if (league !== null) return league;
     const unchanged = await this.deps.leagues.findById(leagueId);
-    if (!unchanged) throw new LeagueNotFoundError(leagueId);
+    if (!unchanged) throw leagueNotFoundError(leagueId);
     return unchanged;
   }
 
@@ -109,7 +102,7 @@ export class LeaguePlanService {
     const updated = await leagues.extendPlanRenewal(leagueId, { renewsAt, changedById, giftPlan: this.deps.planEntitlements.signupGift().plan });
     if (!updated) {
       logger?.warn({ action: 'leaguePlan.extend.notFound', data: { leagueId } }, 'Cannot extend the plan of a missing league');
-      throw new LeagueNotFoundError(leagueId);
+      throw leagueNotFoundError(leagueId);
     }
     logger?.info({
       action: 'leaguePlan.extend.success',

@@ -8,11 +8,10 @@
 
 import { EmailConfigSchema } from '@poolmaster/shared/dto';
 import type { EmailConfig } from '@poolmaster/shared/dto';
-import { EmailSkipReason } from '@poolmaster/shared/domain';
+import { EmailSkipReason, type EmailTemplateDefinition, type EmailTemplateDefinitionOf, type SwitchableEmailTemplateKey } from '@poolmaster/shared/domain';
 import { AppEnvironment } from '../../core/config';
 import { defineSettingsGroup } from '../platform/settings-group';
 import type { MailDeliveryProviderName } from './mail-delivery';
-import { hasSettingsSwitch, type SystemEmailTemplateKey } from './system-email-templates';
 import { DomainEventType } from '../domain-events/domain-event';
 
 export const EMAIL_SETTINGS = defineSettingsGroup<EmailConfig>({
@@ -68,14 +67,19 @@ function sameHours(left: readonly number[], right: readonly number[]): boolean {
   return new Set(left).size === rightHours.size && left.every((hour) => rightHours.has(hour));
 }
 
+/** Whether EMAIL_CONFIG has a switch for the email, as its definition says. */
+export function hasSettingsSwitch(template: EmailTemplateDefinition): template is EmailTemplateDefinitionOf<SwitchableEmailTemplateKey> {
+  return template.settingsSwitch;
+}
+
 /**
- * Why EMAIL_CONFIG stops an email of `templateKey` now: all email switched off, or this email's
+ * Why EMAIL_CONFIG stops an email of `template` now: all email switched off, or this email's
  * own switch off. Asked when an email is recorded and again just before it is sent (#1503), so a
  * switch turned off while email waits in the outbox stops it too.
  */
-export function emailSwitchedOffReason(config: EmailConfig, templateKey: SystemEmailTemplateKey): EmailSkipReason | undefined {
+export function emailSwitchedOffReason(config: EmailConfig, template: EmailTemplateDefinition): EmailSkipReason | undefined {
   if (!config.enabled) return EmailSkipReason.EMAIL_DISABLED;
-  if (hasSettingsSwitch(templateKey) && !config.templates[templateKey]) return EmailSkipReason.TEMPLATE_DISABLED;
+  if (hasSettingsSwitch(template) && !config.templates[template.code]) return EmailSkipReason.TEMPLATE_DISABLED;
   return undefined;
 }
 

@@ -4,9 +4,9 @@
  * to start, naming each one.
  */
 import { inspect } from 'node:util';
-import { EMAIL_CHANGE_UNDO_LINK_DAYS } from '@poolmaster/shared/dto';
 import { readMailSettings, readSystemConfig, SystemConfigError } from '../../../packages/core-api/src/core/config';
 import { backgroundJobRunnerTuning } from '../../../packages/core-api/src/composition/background-job-runner-tuning';
+import { emailTemplateOf } from '../../support/email-template-definitions';
 
 const SECRET = 'a-secret-nobody-should-read';
 /** What every start needs, wherever it is. */
@@ -255,8 +255,8 @@ describe('readSystemConfig: request limits, body sizes and sessions', () => {
   });
 
   it('refuses to start when rows are kept for fewer days than an email change\'s undo link works, so the link\'s row outlasts it', () => {
-    expect(refusalOf({ ...REQUIRED, SYSTEM_CONFIG_KEPT_OPERATOR_ROWS_DAYS: String(EMAIL_CHANGE_UNDO_LINK_DAYS - 1) }))
+    expect(refusalOf({ ...REQUIRED, SYSTEM_CONFIG_KEPT_OPERATOR_ROWS_DAYS: String(emailTemplateOf('EMAIL_CHANGED').undoLinkDays - 1) }))
       .toContain('SYSTEM_CONFIG_KEPT_OPERATOR_ROWS_DAYS must be a whole number from ');
-    expect(read().tuning.kept.operatorRowsDays).toBeGreaterThanOrEqual(EMAIL_CHANGE_UNDO_LINK_DAYS);
+    expect(read().tuning.kept.operatorRowsDays).toBeGreaterThanOrEqual(emailTemplateOf('EMAIL_CHANGED').undoLinkDays);
   });
 });

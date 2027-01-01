@@ -6,6 +6,18 @@
 
 import { HOUR_MS } from './durations';
 
+/**
+ * What one championship year's check found and did (#2666). Never sent: it is the check job's own
+ * answer, so it is not in the contract.
+ */
+export const YearCheckOutcome = {
+  NOT_DUE: 'NOT_DUE',
+  WAITING_ON_CONTESTS: 'WAITING_ON_CONTESTS',
+  CLOSING_LEAGUES: 'CLOSING_LEAGUES',
+  SETTLED: 'SETTLED',
+} as const;
+export type YearCheckOutcome = (typeof YearCheckOutcome)[keyof typeof YearCheckOutcome];
+
 /** One Season of the year: its real (non-test) slots, as one grouped read gives them. */
 export interface ChampionshipYearSeasonSlots {
   /** Its real slots. */

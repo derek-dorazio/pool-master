@@ -2,8 +2,6 @@ import { expect } from '@jest/globals';
 import { API_ERROR_CODES, ApiErrorKind, type ApiErrorCode } from '@poolmaster/contract';
 import { CodedError, PlanFeature } from '@poolmaster/shared/domain';
 import { globalErrorHandler, HTTP_STATUS_BY_KIND, type ErrorLike } from '../../../packages/core-api/src/core/error-handler';
-import { LeagueCodeReservedError } from '../../../packages/core-api/src/modules/leagues/service';
-import { SportCatalogError } from '../../../packages/core-api/src/modules/sport-catalog/errors';
 import { PlanFeatureNotIncludedError } from '../../../packages/core-api/src/modules/plans/plan-feature-error';
 import type { ErrorEnvelope } from '@poolmaster/shared/dto';
 import { apiErrorDefinitions, errorAnsweringServer, messageOf } from '../../support/api-error-definitions';
@@ -150,7 +148,7 @@ describe('typed error details (#3557)', () => {
     const validation = [{ instancePath: '/name', message: 'must be string' }];
     const invalid = thrown('body/name must be string', { code: 'FST_ERR_VALIDATION', statusCode: 400, validation });
 
-    expect(answer(new LeagueCodeReservedError('ADMIN')).envelope.error).toMatchObject({ code: 'LEAGUE_CODE_RESERVED', details: { field: 'leagueCode' } });
+    expect(answer(new CodedError('LEAGUE_CODE_RESERVED', 'Reserved', { field: 'leagueCode' })).envelope.error).toMatchObject({ code: 'LEAGUE_CODE_RESERVED', details: { field: 'leagueCode' } });
     expect(answer(invalid)).toMatchObject({ statusCode: 400, envelope: { error: { code: 'FST_ERR_VALIDATION', kind: ApiErrorKind.INVALID_REQUEST, details: validation } } });
   });
 
@@ -168,7 +166,7 @@ describe('typed error details (#3557)', () => {
     // @ts-expect-error SPORT_LEAGUE_NOT_FOUND carries no details.
     const extra = new CodedError('SPORT_LEAGUE_NOT_FOUND', 'missing', stranded);
     // @ts-expect-error PROVIDER_SWITCH_NOT_READY's details are its state, blockers and Clutch Cards, not these alone.
-    const wrong = new SportCatalogError('not ready', 'PROVIDER_SWITCH_NOT_READY', 409, stranded);
+    const wrong = new CodedError('PROVIDER_SWITCH_NOT_READY', 'not ready', stranded);
 
     expect([missing.details, extra.details, wrong.details]).toEqual([undefined, stranded, stranded]);
   });

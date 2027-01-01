@@ -48,6 +48,7 @@ import type {
   SlotKindDefinitionReader,
 } from '@poolmaster/shared/db';
 import {
+  CodedError,
   ProviderSyncKind,
   MatchEnding,
   type EnterableFactsWrite,
@@ -89,7 +90,6 @@ import {
   type SportEventRoundMatchStructure,
   hasPeriodScores,
   sidesSetAt,
-  playsKnockoutRounds,
   itemAt,
   unheldFactsWriteOf,
   type HandFactSource,
@@ -99,10 +99,11 @@ import {
   isMatchDecided,
   isMatchStarted,
   isEventReleased,
+  isCodedError,
   type SlotKindDefinition,
+  type ResultRefusalCode,
 } from '@poolmaster/shared/domain';
 import type { ApiErrorCode } from '@poolmaster/contract';
-import { isSportEventError, SportEventError } from '../../events/errors';
 import { seriesStandingOf } from './series-standing';
 import type { JobsForWrite } from '../../background-jobs/background-job-queue';
 import { DomainEventType, type DomainEvents, type MatchesPlaceable, type WriterDomainEvent, type ResultChange as EventResultChange } from '../../domain-events';
@@ -159,13 +160,6 @@ interface MatchResultRecord<Facts extends EnterableFactsWrite = FedFactsWrite> {
 }
 
 /**
- * Why a final's result cannot change its match (#3833), the checks the feed's batch and the
- * admin's single entry share (`resultRefusal`): its teams are not both known, its scores cannot be
- * saved, or a next match its winner or loser plays has a result or scores.
- */
-export type ResultRefusalCode = 'MATCH_SIDES_NOT_SET' | 'MATCH_RESULT_INVALID' | 'SPORT_EVENT_ROUND_MATCH_RESULT_LOCKED';
-
-/**
  * Every code the feed's batch answers a final refused with (#3833): no match at its place, the
  * event takes no feed scores now (`takesScoresRefusal`), or a result refusal. A new refusal of the
  * batch does not compile until its type says so, so every reader of a refused final (the scores
@@ -174,7 +168,7 @@ export type ResultRefusalCode = 'MATCH_SIDES_NOT_SET' | 'MATCH_RESULT_INVALID' |
 export type FedFinalRefusalCode = ResultRefusalCode | 'BRACKET_MATCH_NOT_FOUND' | 'SPORT_EVENT_NOT_RELEASED' | 'SPORT_EVENT_TAKES_NO_SCORES';
 
 /** What a batch did with one of its finals, in order: written, skipped (its `resultOn` named none), or refused with the error the admin's single entry throws. */
-export type MatchResultRecorded<Code extends ApiErrorCode = FedFinalRefusalCode> = { outcome: 'WRITTEN' } | { outcome: 'SKIPPED' } | { outcome: 'REFUSED'; refusal: SportEventError<Code> };
+export type MatchResultRecorded<Code extends ApiErrorCode = FedFinalRefusalCode> = { outcome: 'WRITTEN' } | { outcome: 'SKIPPED' } | { outcome: 'REFUSED'; refusal: CodedError<Code> };
 
 /** A batch of finals written: the bracket as it stands after them, and each final's answer in order. */
 interface RecordedResults {
@@ -233,7 +227,7 @@ export interface FedGameStatusMove {
 /** What the status owner did with one move the feed states, the move as the caller asked it: written, with what it raised, or refused. */
 export type FedGameStatusOutcome<Move extends FedGameStatusMove = FedGameStatusMove> = Move & (
   | { written: { after: SportEventRoundMatchResults[]; wrote: EventWrite[]; decided: boolean } }
-  | { refused: SportEventError }
+  | { refused: CodedError }
 );
 
 /**
@@ -463,7 +457,7 @@ export class MatchResultService {
     await this.lockEvent(sportEventId);
     // The publisher hands finals only for an event it read as playing matches: anything else is a caller's bug, thrown (#3833).
     const event = this.playsMatches(await this.deps.sportEvents.findBracketSyncTarget(sportEventId), sportEventId);
-    if (event instanceof SportEventError) throw event;
+    if (event instanceof CodedError) throw event;
     // An event that takes no scores now refuses each final its match would take, by the same fold,
     // so each final is still read off its match (a final the match already holds is no refusal).
     const takesNone = this.takesScoresRefusal(event);
@@ -478,9 +472,9 @@ export class MatchResultService {
   }
 
   /** The event, when it plays matches and `accepts` takes it; else the refusal thrown, as the admin's entry answers it. */
-  private requireAccepted(event: BracketSyncTarget | null, sportEventId: string, accepts: (event: BracketSyncTarget) => SportEventError | null): BracketSyncTarget {
+  private requireAccepted(event: BracketSyncTarget | null, sportEventId: string, accepts: (event: BracketSyncTarget) => CodedError | null): BracketSyncTarget {
     const played = this.playsMatches(event, sportEventId);
-    if (played instanceof SportEventError) throw played;
+    if (played instanceof CodedError) throw played;
     const refused = accepts(played);
     if (refused !== null) throw refused;
     return played;
@@ -497,7 +491,7 @@ export class MatchResultService {
     sportEvent: BracketSyncTarget,
     bracket: SportEventRoundMatchResults[],
     finals: readonly MatchResultRecord<EnterableFactsWrite>[],
-    refuse: (match: SportEventRoundMatchResults) => SportEventError<Refused> | null,
+    refuse: (match: SportEventRoundMatchResults) => CodedError<Refused> | null,
   ): Promise<{ after: SportEventRoundMatchResults[]; recorded: MatchResultRecorded<Refused | ResultRefusalCode | 'BRACKET_MATCH_NOT_FOUND'>[]; decided: EventResultChange[]; wrote: EventWrite[] }> {
     const sportEventId = sportEvent.id;
     const now = this.deps.now();
@@ -593,28 +587,24 @@ export class MatchResultService {
    * Why a result cannot be written on `match` of `bracket` as it stands: 409 MATCH_SIDES_NOT_SET,
    * 422 MATCH_RESULT_INVALID or 409 SPORT_EVENT_ROUND_MATCH_RESULT_LOCKED; null when it can.
    */
-  private resultRefusal(sportEventId: string, bracket: SportEventRoundMatchResults[], match: SportEventRoundMatchResults, place: MatchPlace, input: MatchResultInput): SportEventError<ResultRefusalCode> | null {
+  private resultRefusal(sportEventId: string, bracket: SportEventRoundMatchResults[], match: SportEventRoundMatchResults, place: MatchPlace, input: MatchResultInput): CodedError<ResultRefusalCode> | null {
     if (match.sides.some((side) => side.sportEventParticipantId === null)) {
       this.deps.logger?.warn({ sportEventId, ...place }, 'Refused a result for a match whose teams are not both known');
-      return new SportEventError(
-        `${describeMatchPlace(place, { sentenceStart: true })} does not have both teams yet: enter the results of the matches that feed it first.`,
-        'MATCH_SIDES_NOT_SET',
-        422,
-      );
+      return new CodedError('MATCH_SIDES_NOT_SET', `${describeMatchPlace(place, { sentenceStart: true })} does not have both teams yet: enter the results of the matches that feed it first.`);
     }
     const ending = input.ending ?? MatchEnding.PLAYED;
     const scoreProblem = describeScoreProblem(input, {
       // A match is a bracket's where it plays a knockout round of an event whose games form one: a
-      // tournament's group matchday plays none (`playsKnockoutRounds`, #2241), so its games end level
+      // tournament's group matchday plays none (`SlotKindDefinition.playsKnockoutRounds`, #2241), so its games end level
       // where their slot lets them.
-      inBracket: playsKnockoutRounds(match.slot.slotKind) && !formsNoBracket(bracket, linksOn),
+      inBracket: match.slot.kindDefinition.playsKnockoutRounds && !formsNoBracket(bracket, linksOn),
       // A slot's canEndTied is its games'. A match of more Games never ends level as a whole: a
       // best-of series has a winner, and a tie level on goals goes to its last leg's shoot-out (#3839).
       canEndTied: match.slot.seriesGames === 1 && match.slot.canEndTied,
     }) ?? describeWalkoverPeriods(match, ending);
     if (scoreProblem) {
       this.deps.logger?.warn({ sportEventId, ...place, scoreProblem }, 'Refused a match result with invalid scores');
-      return new SportEventError(`${describeMatchPlace(place, { sentenceStart: true })}'s result cannot be saved: ${scoreProblem}.`, 'MATCH_RESULT_INVALID', 422);
+      return new CodedError('MATCH_RESULT_INVALID', `${describeMatchPlace(place, { sentenceStart: true })}'s result cannot be saved: ${scoreProblem}.`);
     }
     const winnerChanges = match.status !== MatchStatus.COMPLETED || winnerSideNumberOf(match) !== input.winnerSideNumber;
     return winnerChanges ? this.nextMatchLocked(sportEventId, bracket, match) : null;
@@ -669,7 +659,7 @@ export class MatchResultService {
     try {
       event = await this.requireReleasedBracketEvent(sportEventId);
     } catch (error) {
-      if (!(error instanceof SportEventError)) throw error;
+      if (!(error instanceof CodedError)) throw error;
       return moves.map((move) => ({ ...move, refused: error }));
     }
     const outcomes: FedGameStatusOutcome<Move>[] = [];
@@ -679,7 +669,7 @@ export class MatchResultService {
         const { after, moved } = await this.moveGameStatus(event, move.gameId, move.status, FEED_WRITTEN_GAME_STATUSES, facts);
         outcomes.push({ ...move, written: { after, wrote: moved === null ? [] : resultWrote(moved.from, move.status), decided: moved?.cancels ?? false } });
       } catch (error) {
-        if (!isSportEventError(error)) throw error;
+        if (!isCodedError(error)) throw error;
         outcomes.push({ ...move, refused: error });
       }
     }
@@ -720,7 +710,7 @@ export class MatchResultService {
     const refusal = roundCallOffRefusal(roundNumber, round);
     if (refusal !== null) {
       this.deps.logger?.warn({ sportEventId, roundNumber, code: refusal.code }, 'Refused to call off a round');
-      throw new SportEventError(refusal.message, refusal.code, refusal.status);
+      throw new CodedError(refusal.code, refusal.message);
     }
     const open = round.filter((match) => match.status !== MatchStatus.CANCELLED);
     const now = this.deps.now();
@@ -764,36 +754,24 @@ export class MatchResultService {
     const place = matchPlaceOf(match);
     if (match.slot.seriesGames !== 1 || !writable.includes(status)) {
       this.deps.logger?.warn({ sportEventId, ...place, status }, 'Refused a Game status written by hand');
-      throw new SportEventError(
-        match.slot.seriesGames === 1
+      throw new CodedError('GAME_STATUS_INVALID', match.slot.seriesGames === 1
           ? `${describeMatchPlace(place, { sentenceStart: true })} is put ${status} by its scores, never by hand.`
-          : `${describeMatchPlace(place, { sentenceStart: true })} is a series, whose Games take their status from the score sync.`,
-        'GAME_STATUS_INVALID',
-        422,
-      );
+          : `${describeMatchPlace(place, { sentenceStart: true })} is a series, whose Games take their status from the score sync.`);
     }
     if (match.status === status) return { after: bracket, moved: null };
     const cancels = status === MatchStatus.CANCELLED;
     if (!cancels && match.status !== MatchStatus.CANCELLED) {
       this.deps.logger?.warn({ sportEventId, ...place, status }, 'Refused a scheduled status for a game that is not cancelled');
-      throw new SportEventError(`${describeMatchPlace(place, { sentenceStart: true })} is not cancelled: its status follows the score sync.`, 'GAME_STATUS_INVALID', 422);
+      throw new CodedError('GAME_STATUS_INVALID', `${describeMatchPlace(place, { sentenceStart: true })} is not cancelled: its status follows the score sync.`);
     }
     if (match.status === MatchStatus.COMPLETED) {
       this.deps.logger?.warn({ sportEventId, ...place }, 'Refused to cancel a game that has a result');
-      throw new SportEventError(
-        `${describeMatchPlace(place, { sentenceStart: true })} has a result: clear it before cancelling the game.`,
-        'MATCH_ALREADY_PLAYED',
-        409,
-      );
+      throw new CodedError('MATCH_ALREADY_PLAYED', `${describeMatchPlace(place, { sentenceStart: true })} has a result: clear it before cancelling the game.`);
     }
     // A reseeded bracket links no games, but its games still span several rounds.
     if (cancels && !formsNoBracket(bracket, linksOn)) {
       this.deps.logger?.warn({ sportEventId, ...place }, 'Refused to cancel a bracket game');
-      throw new SportEventError(
-        `${describeMatchPlace(place, { sentenceStart: true })} is part of a bracket, which cannot lose a game: change its time instead.`,
-        'MATCH_IN_BRACKET',
-        422,
-      );
+      throw new CodedError('MATCH_IN_BRACKET', `${describeMatchPlace(place, { sentenceStart: true })} is part of a bracket, which cannot lose a game: change its time instead.`);
     }
     // A single game's one Game takes the match's status, with no score (#2019). Its number is the
     // model's own fact for a single game: SeriesFormat SINGLE_GAME holds exactly Game 1, and only a
@@ -836,26 +814,26 @@ export class MatchResultService {
     const { match, game } = await this.requireGameResult(sportEventId, gameId);
     const place = matchPlaceOf(match);
     if (!match.sides.some((side) => side.sideNumber === sideNumber)) {
-      throw new SportEventError(`${describeMatchPlace(place, { sentenceStart: true })} has no side ${String(sideNumber)}.`, 'BRACKET_MATCH_NOT_FOUND', 404);
+      throw new CodedError('BRACKET_MATCH_NOT_FOUND', `${describeMatchPlace(place, { sentenceStart: true })} has no side ${String(sideNumber)}.`);
     }
     if (match.sides.some((side) => side.sportEventParticipantId === null)) {
       this.deps.logger?.warn({ sportEventId, ...place }, 'Refused a side\'s line for a game whose teams are not both known');
-      throw new SportEventError(`${describeMatchPlace(place, { sentenceStart: true })} does not have both teams yet, so it has no score.`, 'MATCH_SIDES_NOT_SET', 422);
+      throw new CodedError('MATCH_SIDES_NOT_SET', `${describeMatchPlace(place, { sentenceStart: true })} does not have both teams yet, so it has no score.`);
     }
     if (match.status === MatchStatus.CANCELLED || game.status === MatchStatus.CANCELLED) {
       this.deps.logger?.warn({ sportEventId, ...place }, 'Refused a side\'s line for a cancelled game');
-      throw new SportEventError(`${describeMatchPlace(place, { sentenceStart: true })} was cancelled, so it has no score.`, 'MATCH_CANCELLED', 409);
+      throw new CodedError('MATCH_CANCELLED', `${describeMatchPlace(place, { sentenceStart: true })} was cancelled, so it has no score.`);
     }
     if (line.periodScores !== undefined) {
       const problem = describeSideLinePeriodsProblem(match, line.periodScores);
       if (problem !== null) {
         this.deps.logger?.warn({ sportEventId, ...place, problem }, 'Refused a side\'s periods that its game does not keep');
-        throw new SportEventError(`${describeMatchPlace(place, { sentenceStart: true })}'s periods cannot be saved: ${problem}.`, 'MATCH_PERIOD_INVALID', 422);
+        throw new CodedError('MATCH_PERIOD_INVALID', `${describeMatchPlace(place, { sentenceStart: true })}'s periods cannot be saved: ${problem}.`);
       }
     }
     if (line.final !== undefined && !isMatchStarted(game.status)) {
       this.deps.logger?.warn({ sportEventId, ...place, gameStatus: game.status }, 'Refused a final score for a Game not yet played');
-      throw new SportEventError(`${describeMatchPlace(place, { sentenceStart: true })} has not been played, so it has no score yet.`, 'GAME_NOT_UNDER_WAY', 409);
+      throw new CodedError('GAME_NOT_UNDER_WAY', `${describeMatchPlace(place, { sentenceStart: true })} has not been played, so it has no score yet.`);
     }
     // The periods first: a lower final is then read against the periods it comes with.
     if (line.periodScores !== undefined) await this.saveSidePeriodScores(sportEventId, gameId, sideNumber, line.periodScores, source);
@@ -925,12 +903,12 @@ export class MatchResultService {
     const count = seriesStandingOf(match, match.games.map((each) => seriesGameStateOf(each.id === game.id ? corrected : each)));
     if (count === null) {
       this.deps.logger?.warn({ sportEventId, ...place, gameId: game.id }, 'Refused a side\'s final that leaves its series with more decided games than it can have');
-      throw new SportEventError(`${describeMatchPlace(place, { sentenceStart: true })}'s result cannot be saved: the series would have more decided games than it can have.`, 'MATCH_RESULT_INVALID', 422);
+      throw new CodedError('MATCH_RESULT_INVALID', `${describeMatchPlace(place, { sentenceStart: true })}'s result cannot be saved: the series would have more decided games than it can have.`);
     }
     if (count.winnerSideNumber === null) {
       if (match.status !== MatchStatus.COMPLETED) return null;
       this.deps.logger?.warn({ sportEventId, ...place, gameId: game.id }, 'Refused a side\'s final that leaves a decided series with no winner');
-      throw new SportEventError(`${describeMatchPlace(place, { sentenceStart: true })} is decided, and this score would leave it with no winner. A decided series is not reopened.`, 'SERIES_RESULT_REOPENS', 409);
+      throw new CodedError('SERIES_RESULT_REOPENS', `${describeMatchPlace(place, { sentenceStart: true })} is decided, and this score would leave it with no winner. A decided series is not reopened.`);
     }
     // A series' wins are counted from its Games, so a decided series that keeps its winner holds its result already (`holdsResult`).
     if (match.status === MatchStatus.COMPLETED && winnerSideNumberOf(match) === count.winnerSideNumber) return null;
@@ -963,7 +941,7 @@ export class MatchResultService {
   /** The one Game with its results, its match as its shape; 404 BRACKET_MATCH_NOT_FOUND for one that is not the event's. */
   private async requireGameResult(sportEventId: string, gameId: string): Promise<GameResult> {
     const found = atMostOne(await this.deps.matches.findResultsByGameIds([gameId]), `Game ${gameId}`);
-    if (found === undefined || found.match.sportEventId !== sportEventId) throw new SportEventError(`Sport event ${sportEventId} has no Game ${gameId}.`, 'BRACKET_MATCH_NOT_FOUND', 404);
+    if (found === undefined || found.match.sportEventId !== sportEventId) throw new CodedError('BRACKET_MATCH_NOT_FOUND', `Sport event ${sportEventId} has no Game ${gameId}.`);
     return found;
   }
 
@@ -980,7 +958,7 @@ export class MatchResultService {
       const game = match.games.find((each) => each.id === gameId);
       if (game !== undefined) return { match, game };
     }
-    throw new SportEventError(`Sport event ${sportEventId} has no Game ${gameId}.`, 'BRACKET_MATCH_NOT_FOUND', 404);
+    throw new CodedError('BRACKET_MATCH_NOT_FOUND', `Sport event ${sportEventId} has no Game ${gameId}.`);
   }
 
   /**
@@ -1058,7 +1036,7 @@ export class MatchResultService {
   }
 
   /** 409 SPORT_EVENT_ROUND_MATCH_RESULT_LOCKED when the match's winner or loser already plays a next match with a result or scores; null when its result can change. */
-  private nextMatchLocked(sportEventId: string, bracket: SportEventRoundMatchResults[], match: SportEventRoundMatchResults): SportEventError<'SPORT_EVENT_ROUND_MATCH_RESULT_LOCKED'> | null {
+  private nextMatchLocked(sportEventId: string, bracket: SportEventRoundMatchResults[], match: SportEventRoundMatchResults): CodedError<'SPORT_EVENT_ROUND_MATCH_RESULT_LOCKED'> | null {
     const winnersNext = bracket.find((candidate) => candidate.id === match.advancesToMatchId) ?? placementOf(bracket, match)?.match;
     // A semifinal's loser plays on in the third-place match (#2353), under the same lock.
     const losersNext = bracket.find((candidate) => candidate.id === match.loserAdvancesToMatchId);
@@ -1067,13 +1045,9 @@ export class MatchResultService {
     const next = [winnersNext, losersNext].find((candidate) => candidate !== undefined && (candidate.status === MatchStatus.COMPLETED || hasPeriodScores(candidate)));
     if (next) {
       this.deps.logger?.warn({ sportEventId, match: matchPlaceOf(match), next: matchPlaceOf(next) }, 'Refused a match result change after the next match was decided or scored');
-      return new SportEventError(
-        next.status === MatchStatus.COMPLETED
+      return new CodedError('SPORT_EVENT_ROUND_MATCH_RESULT_LOCKED', next.status === MatchStatus.COMPLETED
           ? `${describeMatchPlace(match, { sentenceStart: true })}'s ${next === losersNext ? 'loser' : 'winner'} already played the ${describeMatchPlace(next)}, which has a result: clear its result first.`
-          : `${describeMatchPlace(match, { sentenceStart: true })}'s ${next === losersNext ? 'loser' : 'winner'} is playing the ${describeMatchPlace(next)}, which has scores entered: clear them first.`,
-        'SPORT_EVENT_ROUND_MATCH_RESULT_LOCKED',
-        409,
-      );
+          : `${describeMatchPlace(match, { sentenceStart: true })}'s ${next === losersNext ? 'loser' : 'winner'} is playing the ${describeMatchPlace(next)}, which has scores entered: clear them first.`);
     }
     return null;
   }
@@ -1092,21 +1066,17 @@ export class MatchResultService {
   }
 
   /** The event, when it plays matches; else 404 EVENT_NOT_FOUND for no event, 422 SPORT_EVENT_NOT_BRACKET for one that plays none. */
-  private playsMatches(event: BracketSyncTarget | null, sportEventId: string): BracketSyncTarget | SportEventError {
-    if (!event) return new SportEventError(`Sport event ${sportEventId} was not found.`, 'EVENT_NOT_FOUND', 404);
+  private playsMatches(event: BracketSyncTarget | null, sportEventId: string): BracketSyncTarget | CodedError {
+    if (!event) return new CodedError('EVENT_NOT_FOUND', `Sport event ${sportEventId} was not found.`);
     if (!eventPlaysMatches(event)) {
       this.deps.logger?.warn({ sportEventId, sport: event.sport }, 'Refused a match result for an event that plays no bracket');
-      return new SportEventError(
-        `A ${getSportDefinition(event.sport).name.toLowerCase()} event is not played as a bracket.`,
-        'SPORT_EVENT_NOT_BRACKET',
-        422,
-      );
+      return new CodedError('SPORT_EVENT_NOT_BRACKET', `A ${getSportDefinition(event.sport).name.toLowerCase()} event is not played as a bracket.`);
     }
     return event;
   }
 
   /** 409 SPORT_EVENT_NOT_RELEASED for a draft: its bracket can still change. */
-  private releasedRefusal(event: BracketSyncTarget): SportEventError<'SPORT_EVENT_NOT_RELEASED'> | null {
+  private releasedRefusal(event: BracketSyncTarget): CodedError<'SPORT_EVENT_NOT_RELEASED'> | null {
     return isEventReleased(event) ? null : this.unreleased(event);
   }
 
@@ -1126,7 +1096,7 @@ export class MatchResultService {
     if (eventTakesAdminResults(event)) return;
     if (!isEventReleased(event)) throw this.unreleased(event);
     this.deps.logger?.warn({ sportEventId: event.id, status: event.status }, 'Refused an admin result for a cancelled event');
-    throw new SportEventError(`Sport event ${event.id} was cancelled, so it takes no results.`, 'SPORT_EVENT_TAKES_NO_SCORES', 409);
+    throw new CodedError('SPORT_EVENT_TAKES_NO_SCORES', `Sport event ${event.id} was cancelled, so it takes no results.`);
   }
 
   /**
@@ -1136,26 +1106,22 @@ export class MatchResultService {
    * released event that takes none now (completed past its correction window, or called off)
    * answers 409 SPORT_EVENT_TAKES_NO_SCORES.
    */
-  private takesScoresRefusal(event: BracketSyncTarget): SportEventError<'SPORT_EVENT_NOT_RELEASED' | 'SPORT_EVENT_TAKES_NO_SCORES'> | null {
+  private takesScoresRefusal(event: BracketSyncTarget): CodedError<'SPORT_EVENT_NOT_RELEASED' | 'SPORT_EVENT_TAKES_NO_SCORES'> | null {
     if (eventTakesScores(event, this.deps.now())) return null;
     if (!isEventReleased(event)) return this.unreleased(event);
     this.deps.logger?.warn({ sportEventId: event.id, status: event.status }, 'Refused a feed result for an event that takes no scores now');
-    return new SportEventError(`Sport event ${event.id} takes no more scores: it is cancelled, or past its correction window.`, 'SPORT_EVENT_TAKES_NO_SCORES', 409);
+    return new CodedError('SPORT_EVENT_TAKES_NO_SCORES', `Sport event ${event.id} takes no more scores: it is cancelled, or past its correction window.`);
   }
 
-  private unreleased(event: BracketSyncTarget): SportEventError<'SPORT_EVENT_NOT_RELEASED'> {
+  private unreleased(event: BracketSyncTarget): CodedError<'SPORT_EVENT_NOT_RELEASED'> {
     this.deps.logger?.warn({ sportEventId: event.id }, 'Refused a match result for an event that is not released');
-    return new SportEventError(
-      `Sport event ${event.id} is not released yet: its bracket can still change, so it takes no results.`,
-      'SPORT_EVENT_NOT_RELEASED',
-      409,
-    );
+    return new CodedError('SPORT_EVENT_NOT_RELEASED', `Sport event ${event.id} is not released yet: its bracket can still change, so it takes no results.`);
   }
 }
 
 /** 404 BRACKET_MATCH_NOT_FOUND. */
-function matchNotFound(sportEventId: string, place: MatchPlace): SportEventError<'BRACKET_MATCH_NOT_FOUND'> {
-  return new SportEventError(`Sport event ${sportEventId} has no ${describeMatchPlace(place)}.`, 'BRACKET_MATCH_NOT_FOUND', 404);
+function matchNotFound(sportEventId: string, place: MatchPlace): CodedError<'BRACKET_MATCH_NOT_FOUND'> {
+  return new CodedError('BRACKET_MATCH_NOT_FOUND', `Sport event ${sportEventId} has no ${describeMatchPlace(place)}.`);
 }
 
 /** The bracket with `result` written on its match and `fills` on the later matches' sides. */

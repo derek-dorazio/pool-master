@@ -8,11 +8,11 @@
 
 import type { FastifyBaseLogger } from 'fastify';
 import type { LeagueFavoriteSportLeagueRepository, LeagueRepository, SportLeagueRepository } from '@poolmaster/shared/db';
-import { EventEmailDelivery, PlanFeature, type League, isLeagueReadOnly } from '@poolmaster/shared/domain';
+import { CodedError, EventEmailDelivery, PlanFeature, type League, isLeagueReadOnly } from '@poolmaster/shared/domain';
 import type { UpdateLeagueEventEmailSettingsRequest } from '@poolmaster/shared/dto';
 import type { PlanEntitlementsService } from '../plans/plan-entitlements-service';
 import { PlanFeatureNotIncludedError } from '../plans/plan-feature-error';
-import { LeagueNotFoundError, LeagueOperationError } from './service';
+import { leagueNotFoundError } from './service';
 
 export interface LeagueEventEmailSettingsServiceDeps {
   leagues: Pick<LeagueRepository, 'findById'>;
@@ -40,12 +40,9 @@ export class LeagueEventEmailSettingsService {
    */
   async update(leagueId: string, updates: UpdateLeagueEventEmailSettingsRequest): Promise<SavedEventEmailSettings> {
     const league = await this.deps.leagues.findById(leagueId);
-    if (!league) throw new LeagueNotFoundError(leagueId);
+    if (!league) throw leagueNotFoundError(leagueId);
     if (isLeagueReadOnly(league)) {
-      throw new LeagueOperationError(
-        'Inactive leagues are read-only outside lifecycle actions',
-        'LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE',
-      );
+      throw new CodedError('LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE', 'Inactive leagues are read-only outside lifecycle actions');
     }
     if (
       updates.eventEmailDelivery === EventEmailDelivery.WEEKLY_DIGEST
@@ -66,11 +63,11 @@ export class LeagueEventEmailSettingsService {
         action: 'league.updateEventEmailSettings.unknownSportLeague',
         data: { leagueId, unknown },
       }, 'Rejected event email settings naming an unknown sport league');
-      throw new LeagueOperationError(`Not a sport league: ${unknown.join(', ')}`, 'SPORT_LEAGUE_NOT_FOUND');
+      throw new CodedError('SPORT_LEAGUE_NOT_FOUND', `Not a sport league: ${unknown.join(', ')}`);
     }
     await this.deps.favorites.saveEventEmailSettings(leagueId, { favoriteSportLeagueIds: favorites, eventEmailDelivery: updates.eventEmailDelivery });
     const updated = await this.deps.leagues.findById(leagueId);
-    if (!updated) throw new LeagueNotFoundError(leagueId);
+    if (!updated) throw leagueNotFoundError(leagueId);
     this.deps.logger?.info({
       action: 'league.updateEventEmailSettings.success',
       data: { leagueId, favoriteCount: favorites.length, eventEmailDelivery: updates.eventEmailDelivery },

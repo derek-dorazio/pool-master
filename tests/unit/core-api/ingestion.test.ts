@@ -4,7 +4,7 @@
  * Tests the core ingestion classes with mocked providers.
  */
 
-import { LeagueProviderNotResolvedError, ProviderRegistry } from '../../../packages/core-api/src/modules/ingestion/core/provider-registry';
+import { ProviderRegistry } from '../../../packages/core-api/src/modules/ingestion/core/provider-registry';
 import { readThenWritten } from '../../support/fetch-then-write';
 import { EventFeedSync } from '../../../packages/core-api/src/modules/ingestion/core/event-feed-sync';
 import type { IngestionCallbacks } from '../../../packages/core-api/src/modules/ingestion/core/event-feed-sync';
@@ -12,7 +12,7 @@ import { emptySyncWriteDiagnostics } from '../../../packages/core-api/src/module
 import type {
   SportDataProvider,
 } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
-import { ProviderCode, ProviderSyncKind } from '@poolmaster/shared/domain';
+import { CodedError, ProviderCode, ProviderSyncKind } from '@poolmaster/shared/domain';
 import { balldontlieLeague } from '../../support/balldontlie-provider-rows';
 import { feedScope } from '../../support/balldontlie-feed-scope';
 import type { LiveScoreResult } from '@poolmaster/shared/dto';
@@ -129,8 +129,8 @@ describe('ProviderRegistry', () => {
       return undefined;
     })();
 
-    expect(refusal).toBeInstanceOf(LeagueProviderNotResolvedError);
-    expect(refusal).toMatchObject({ code: 'SPORT_LEAGUE_NOT_SYNCED', statusCode: 422 });
+    expect(refusal).toBeInstanceOf(CodedError);
+    expect(refusal).toMatchObject({ code: 'SPORT_LEAGUE_NOT_SYNCED'});
   });
 
   it('refuses a kind the league has no provider for (422), though another kind of it is synced', () => {
@@ -138,7 +138,7 @@ describe('ProviderRegistry', () => {
     const eventsOnly = { name: 'NBA', syncProviders: leagueSyncedFrom('NBA', ProviderCode.BALLDONTLIE).syncProviders.filter((row) => row.syncKind === ProviderSyncKind.EVENTS) };
 
     expect(registry.forLeague(eventsOnly, ProviderSyncKind.EVENTS).mapping.providerCode).toBe(ProviderCode.BALLDONTLIE);
-    expect(thrownBy(() => registry.forLeague(eventsOnly, ProviderSyncKind.ROSTER))).toMatchObject({ code: 'SPORT_LEAGUE_NOT_SYNCED', statusCode: 422 });
+    expect(thrownBy(() => registry.forLeague(eventsOnly, ProviderSyncKind.ROSTER))).toMatchObject({ code: 'SPORT_LEAGUE_NOT_SYNCED'});
   });
 
   it('refuses a league whose selected provider has no adapter built here (409 PROVIDER_NOT_RUNNING)', () => {

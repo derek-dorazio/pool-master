@@ -98,7 +98,7 @@ describe('PlatformSettingsService', () => {
   it('refuses an unknown group key with a 404 and stores nothing', async () => {
     const { runtimeConfigs, service } = await buildService();
 
-    await expect(service.get('NOT_A_GROUP')).rejects.toMatchObject({ statusCode: 404, code: 'SETTINGS_GROUP_NOT_FOUND' });
+    await expect(service.get('NOT_A_GROUP')).rejects.toMatchObject({ code: 'SETTINGS_GROUP_NOT_FOUND' });
     expect(runtimeConfigs.rows.size).toBe(0);
   });
 
@@ -109,7 +109,7 @@ describe('PlatformSettingsService', () => {
       key: 'EMAIL_CONFIG',
       value: {},
       expectedUpdatedAt: null,
-    }, ADMIN.id)).rejects.toMatchObject({ statusCode: 400, code: 'SETTINGS_KEY_MISMATCH' });
+    }, ADMIN.id)).rejects.toMatchObject({ code: 'SETTINGS_KEY_MISMATCH' });
     expect(runtimeConfigs.rows.size).toBe(0);
   });
 
@@ -120,7 +120,7 @@ describe('PlatformSettingsService', () => {
       key: 'INGESTION_SCHEDULE_CONFIG',
       value: { ...INGESTION_SCHEDULE_SETTINGS.defaults('test'), EVENTS: { enabled: true, intervals: { IN_SEASON: { intervalMinutes: 360 }, OFFSEASON: {} } } },
       expectedUpdatedAt: null,
-    }, ADMIN.id)).rejects.toMatchObject({ statusCode: 400, code: 'SETTINGS_INVALID' });
+    }, ADMIN.id)).rejects.toMatchObject({ code: 'SETTINGS_INVALID' });
     expect(runtimeConfigs.rows.size).toBe(0);
   });
 

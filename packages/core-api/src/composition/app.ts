@@ -71,6 +71,8 @@ import type { EventPageReadView, EventPageView } from '../modules/event-pages/se
 import { contestConfigTemplatesModule } from '../modules/contest-config-templates/routes';
 import { contestTypeDefinitionsModule } from '../modules/contest-type-definitions/routes';
 import { ContestTypeDefinitionService } from '../modules/contest-type-definitions/service';
+import { pricingProfilesModule } from '../modules/pricing-profiles/routes';
+import { PricingProfileDefinitionService } from '../modules/pricing-profiles/service';
 import { eventsModule } from '../modules/events/routes';
 import { SeasonSlotDatesService } from '../modules/events/season-slot-dates-service';
 import { SlotTiebreakerService } from '../modules/events/slot-tiebreaker-service';
@@ -84,7 +86,7 @@ import { createEventPageService } from '../modules/event-pages/wiring';
 import { ChampionshipCalendarService } from '../modules/championship/calendar-service';
 import { sportsModule } from '../modules/sports/routes';
 import { sportLeaguesModule } from '../modules/sport-leagues/routes';
-import { platformChampionshipProfilesModule, platformPointsProfilesModule, platformLockProfilesModule, platformPricingProfilesModule, platformRatingProfilesModule, platformScoringProfilesModule, platformTierProfilesModule } from '../modules/profiles/routes';
+import { platformChampionshipProfilesModule, platformPointsProfilesModule, platformLockProfilesModule, platformRatingProfilesModule, platformScoringProfilesModule, platformTierProfilesModule } from '../modules/profiles/routes';
 import { createProfileServices } from '../modules/profiles/wiring';
 import { eventPagesModule } from '../modules/event-pages/routes';
 import { participantsModule } from '../modules/participants/routes';
@@ -708,7 +710,7 @@ export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges
   });
   const memberDirectoryService = new MemberDirectoryService(ports.leagueMemberships, ports.users);
   const leaguePlanService = new LeaguePlanService({ now: now, leagues: ports.leagues, planEntitlements, logger: app.log });
-  const leagueSettingsService = new LeagueSettingsService({ leagues: ports.leagues, memberships: ports.leagueMemberships, favorites: ports.leagueFavoriteSportLeagues });
+  const leagueSettingsService = new LeagueSettingsService({ emailTemplateDefinitions: ports.emailTemplateDefinitions, leagues: ports.leagues, memberships: ports.leagueMemberships, favorites: ports.leagueFavoriteSportLeagues });
   const leagueEventEmailSettingsService = new LeagueEventEmailSettingsService({
     leagues: ports.leagues,
     favorites: ports.leagueFavoriteSportLeagues,
@@ -1224,7 +1226,7 @@ export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges
     leagueMemberships: ports.leagueMemberships,
   });
   // A closed championship year needs PAST_YEARS on the routes that read one (#2021).
-  app.register(cupsModule, { prefix: '/api/v1/leagues/:id/cups', planEntitlements, closedYears: ports.leagueChampionshipYears, cupService, cups: ports.cups, crownedCups: ports.crownedCups, leagueMemberships: ports.leagueMemberships });
+  app.register(cupsModule, { prefix: '/api/v1/leagues/:id/cups', planEntitlements, closedYears: ports.leagueChampionshipYears, cupService, leagueMemberships: ports.leagueMemberships });
   app.register(championshipModule, {
     prefix: '/api/v1/leagues/:id/championship',
     planEntitlements,
@@ -1241,7 +1243,7 @@ export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges
     prefix: '/api/v1/contest-config-templates',
     cdn,
     contestConfigTemplateReadCaches: { lists: new ReadCache<ContestConfigTemplateDto[]>(publicReadTtlMs), choices: new ReadCache<ContestConfigTemplateChoiceDto[]>(publicReadTtlMs), catalog: contestTypesCatalogCache },
-    contestConfigTemplateService: new ContestConfigTemplateService(ports.contestSetups, ports.slotDefinitions, ports.clutchCardOfferings, leaguePollSizes, app.log),
+    contestConfigTemplateService: new ContestConfigTemplateService(ports.contestSetups, ports.slotDefinitions, ports.clutchCardOfferings, leaguePollSizes, owners.sportCatalog.slotKindDefinitions, app.log),
   });
   // A sport league's public page (#1007): the events admin's overviews and the sport league routes.
   const sportLeaguePageService = buildSportLeaguePageService(ports, { now, webhooks: providerWebhooks, findings: syncFindings, logger: app.log });
@@ -1286,7 +1288,7 @@ export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges
   });
   const profiles = createProfileServices(ports, app.log);
   app.register(platformTierProfilesModule, { prefix: '/api/v1/tier-profiles', platformTierProfiles: profiles.platformTierProfiles });
-  app.register(platformPricingProfilesModule, { prefix: '/api/v1/pricing-profiles', platformPricingProfiles: profiles.platformPricingProfiles });
+  app.register(pricingProfilesModule, { prefix: '/api/v1/pricing-profiles', pricingProfileDefinitionService: new PricingProfileDefinitionService(ports.pricingProfileDefinitions) });
   app.register(platformScoringProfilesModule, { prefix: '/api/v1/scoring-profiles', platformScoringProfiles: profiles.platformScoringProfiles });
   app.register(platformRatingProfilesModule, { prefix: '/api/v1/rating-profiles', platformRatingProfiles: profiles.platformRatingProfiles });
   app.register(platformLockProfilesModule, { prefix: '/api/v1/lock-profiles', platformLockProfiles: profiles.platformLockProfiles });

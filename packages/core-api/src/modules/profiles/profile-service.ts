@@ -1,33 +1,20 @@
 /**
  * ProfileService (#1844): the root admin's list, read, create and delete of one profile kind,
- * tier or pricing. A profile is defined once for the platform and each sport league names one of
+ * tier. A profile is defined once for the platform and each sport league names one of
  * each kind; nothing is set per sport. A profile is a definition row (#2364): a league selects
  * one by id, and nothing changes a profile once made, above all its code, which migrations and
  * display strings find it by. A profile any league or event names can't be deleted.
  */
 
 import type { FastifyBaseLogger } from 'fastify';
-import type { PlatformPricingProfileWrite, PlatformTierProfileWrite, ProfileRepository, ProfileTaken } from '@poolmaster/shared/db';
+import type { PlatformTierProfileWrite, ProfileRepository, ProfileTaken } from '@poolmaster/shared/db';
 import {
-  type FieldOrderBasis,
-  findBudgetPricingProblem,
+  CodedError, type FieldOrderBasis,
   findTierLayoutProblem,
-  type PlatformPricingProfile,
   type PlatformTierProfile,
 } from '@poolmaster/shared/domain';
 import type { ApiErrorCode } from '@poolmaster/contract';
 import { withSportLeagueCounts, type ProfileUse } from './profile-use';
-
-export class ProfileError extends Error {
-  constructor(
-    message: string,
-    readonly code: ApiErrorCode,
-    readonly statusCode: number,
-  ) {
-    super(message);
-    this.name = 'ProfileError';
-  }
-}
 
 /** What differs between the two kinds: their words, their error codes and their values' check. */
 export interface ProfileKind<TWrite> {
@@ -44,12 +31,6 @@ export const PLATFORM_TIER_PROFILE_KIND: ProfileKind<PlatformTierProfileWrite> =
   findProblem: findTierLayoutProblem,
 };
 
-export const PLATFORM_PRICING_PROFILE_KIND: ProfileKind<PlatformPricingProfileWrite> = {
-  label: 'Pricing profile',
-  codes: { notFound: 'PLATFORM_PRICING_PROFILE_NOT_FOUND', codeTaken: 'PLATFORM_PRICING_PROFILE_CODE_TAKEN', nameTaken: 'PLATFORM_PRICING_PROFILE_NAME_TAKEN', inUse: 'PLATFORM_PRICING_PROFILE_IN_USE', invalid: 'PLATFORM_PRICING_PROFILE_INVALID' },
-  findProblem: findBudgetPricingProblem,
-};
-
 export interface ProfileServiceDeps<TProfile, TWrite> {
   profiles: ProfileRepository<TProfile, TWrite>;
   kind: ProfileKind<TWrite>;
@@ -61,7 +42,7 @@ export interface ProfileServiceDeps<TProfile, TWrite> {
 }
 
 /**
- * The root admin's operations on one profile kind (tier or pricing); a profile in use cannot be
+ * The root admin's operations on one profile kind; a profile in use cannot be
  * deleted.
  */
 export class ProfileService<TProfile extends { id: string; code: string; name: string }, TWrite extends { code: string; name: string; sources: readonly FieldOrderBasis[] }> {
@@ -90,32 +71,27 @@ export class ProfileService<TProfile extends { id: string; code: string; name: s
       const [sportLeagues, eventSlots] = await Promise.all([this.deps.countSportLeagues([id]), this.deps.countEventSlots(id)]);
       const used = (sportLeagues.get(id) ?? 0) + eventSlots;
       this.deps.logger?.warn({ profileId: id, useCount: used, kind: this.deps.kind.label }, 'Refused to delete a profile a sport league or tier set names');
-      throw new ProfileError(
-        `${this.deps.kind.label} ${id} is named by ${used} sport league${used === 1 ? '' : 's'} or event tier set${used === 1 ? '' : 's'}, so it cannot be deleted.`,
-        this.deps.kind.codes.inUse,
-        409,
-      );
+      throw new CodedError(this.deps.kind.codes.inUse, `${this.deps.kind.label} ${id} is named by ${used} sport league${used === 1 ? '' : 's'} or event tier set${used === 1 ? '' : 's'}, so it cannot be deleted.`);
     }
     this.deps.logger?.info({ profileId: id, kind: this.deps.kind.label }, 'Deleted profile');
   }
 
   private assertValid(input: TWrite): void {
     const problem = this.deps.kind.findProblem(input);
-    if (problem) throw new ProfileError(problem, this.deps.kind.codes.invalid, 422);
+    if (problem) throw new CodedError(this.deps.kind.codes.invalid, problem);
   }
 
   /** The code's and the name's unique indexes decide, so two writes racing for one get 409, not a 500. */
-  private taken(taken: ProfileTaken, input: TWrite): ProfileError {
+  private taken(taken: ProfileTaken, input: TWrite): CodedError {
     const kind = this.deps.kind.label.toLowerCase();
     return taken === 'codeTaken'
-      ? new ProfileError(`Another ${kind} already has the code "${input.code}".`, this.deps.kind.codes.codeTaken, 409)
-      : new ProfileError(`Another ${kind} is already named "${input.name}".`, this.deps.kind.codes.nameTaken, 409);
+      ? new CodedError(this.deps.kind.codes.codeTaken, `Another ${kind} already has the code "${input.code}".`)
+      : new CodedError(this.deps.kind.codes.nameTaken, `Another ${kind} is already named "${input.name}".`);
   }
 
-  private notFound(id: string): ProfileError {
-    return new ProfileError(`${this.deps.kind.label} ${id} was not found.`, this.deps.kind.codes.notFound, 404);
+  private notFound(id: string): CodedError {
+    return new CodedError(this.deps.kind.codes.notFound, `${this.deps.kind.label} ${id} was not found.`);
   }
 }
 
 export type PlatformTierProfileService = ProfileService<PlatformTierProfile, PlatformTierProfileWrite>;
-export type PlatformPricingProfileService = ProfileService<PlatformPricingProfile, PlatformPricingProfileWrite>;

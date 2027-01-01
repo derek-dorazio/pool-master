@@ -140,7 +140,7 @@ import { SlotTiebreakerService } from '../../packages/core-api/src/modules/event
 import { NO_SETTLE_JOBS } from '../support/event-settlement';
 import { bareTestFastify } from '../support/test-fastify';
 import { endOfAnswer } from '../support/job-answers';
-import type { BackgroundJobAnswer, BackgroundJobEnd } from '../../packages/core-api/src/modules/background-jobs/background-job-outcome';
+import type { AnyBackgroundJobOutcome, BackgroundJobAnswer, BackgroundJobEnd } from '../../packages/core-api/src/modules/background-jobs/background-job-outcome';
 import { releaseSeasonChampions, reopenEveryChampionshipYear } from '../support/teardown-writes';
 import { deleteMatchesAndOverrides } from '../support/override-held-deletes';
 import { setFirstRootAdminSignIn } from '../support/first-root-admin-sign-in';
@@ -565,7 +565,7 @@ export function integrationEventLifecycle(prisma: AppDatabase = getAppPrisma(), 
  * under the job handler's start, the jobs it answers are written to the job table, and its end is
  * told how many were. For a test that calls a handler directly rather than through the runner.
  */
-export async function endJobAnswer(run: () => Promise<BackgroundJobAnswer>): Promise<BackgroundJobEnd> {
+export async function endJobAnswer<Outcome extends AnyBackgroundJobOutcome>(run: () => Promise<BackgroundJobAnswer<Outcome>>): Promise<BackgroundJobEnd<Outcome>> {
   const jobs = integrationAdapters().backgroundJobs;
   // The run opens its own units, as its handler does under the runner (a job in parts commits each
   // part alone, and a failed run keeps what its named units wrote); the jobs it answers are queued in one.

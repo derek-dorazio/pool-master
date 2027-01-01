@@ -18,7 +18,7 @@
  */
 import type { PlayedSessionsReads } from '../../sport-catalog/played-sessions-reader';
 import {
-  type ProviderCode,
+  CodedError, type ProviderCode,
   AdminOverrideFact,
   type AdminOverrideSyncEffect,
   type EnterableFactsWrite,
@@ -33,6 +33,7 @@ import {
   NO_PLAYED_SESSIONS,
   type PlayedSessions,
   SyncWriteSubject,
+  AutoWriteDecision,
 } from '@poolmaster/shared/domain';
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../../core/clock';
@@ -50,14 +51,13 @@ import type {
   SportEventRoundRepository,
   SportLeagueParticipantProviderMappingRepository,
 } from '@poolmaster/shared/db';
-import type { ApiErrorCode } from '@poolmaster/contract';
 import type { RaceSessionUpdate } from '@poolmaster/shared/dto';
 import { displayPlace, standingStatusForResult } from './race-order';
 import type { SettledSlotCorrections, SettledSlotsAsked } from '../settled-slot-corrections';
 import { DomainEventType } from '../../domain-events';
 import { emptySyncWriteDiagnostics, mergeSyncWriteDiagnostics, OVERRIDE_DISPOSITIONS, summarizeSyncWriteRows, type SyncWriteDiagnostics, type SyncWriteDetailRow } from '../../ingestion/core/sync-write-diagnostics';
 import { ADMIN_OVERRIDE_FACT_POLICIES, type RaceResult as RaceResultFact } from '../../admin-overrides/fact-policies';
-import { AutoWriteDecision, decideAutoWrite, type AdminOverrideFlagRaise } from '../../admin-overrides/decide-auto-write';
+import { decideAutoWrite, type AdminOverrideFlagRaise } from '../../admin-overrides/decide-auto-write';
 import { standingOverridesToWrite } from '../../admin-overrides/scope-locks';
 
 /** What a feed write of race results did, for the sync run (#2045). */
@@ -74,17 +74,6 @@ export interface RaceSessionPersistenceResult {
   overrideFlags: readonly AdminOverrideFlagRaise[];
   /** The overrides of runners' results the write closed: the publisher resolves each one's open finding. */
   closedOverrideIds: readonly string[];
-}
-
-export class RaceResultError extends Error {
-  constructor(
-    message: string,
-    readonly code: ApiErrorCode,
-    readonly statusCode: number,
-  ) {
-    super(message);
-    this.name = 'RaceResultError';
-  }
 }
 
 export interface RaceResultServiceDeps {
@@ -307,7 +296,7 @@ export class RaceResultService {
     const stored = await this.deps.fieldGames.findResults(sportEventId);
     const side = stored.find((each) => each.gameId === at.gameId && each.sideNumber === at.sideNumber);
     if (side === undefined) {
-      throw new RaceResultError(`FIELD Game ${at.gameId} of sport event ${sportEventId} has no side ${String(at.sideNumber)}.`, 'EVENT_PARTICIPANT_NOT_FOUND', 404);
+      throw new CodedError('EVENT_PARTICIPANT_NOT_FOUND', `FIELD Game ${at.gameId} of sport event ${sportEventId} has no side ${String(at.sideNumber)}.`);
     }
     const write: FieldSideWrite = {
       sportEventParticipantId: side.sportEventParticipantId,
@@ -373,11 +362,7 @@ export class RaceResultService {
     if (event && !this.deps.scoringFamilyDefinitions.definitionOf(event.scoringFamily).storesRaceResults) {
       const sport = await this.deps.events.findSport(sportEventId);
       this.deps.logger?.warn({ sportEventId, sport }, 'Refused a race result for an event whose scoring family does not keep them');
-      throw new RaceResultError(
-        `Sport event ${sportEventId} is a ${String(sport)} event, whose scoring family does not keep race results.`,
-        'EVENT_SCORING_FAMILY_MISMATCH',
-        422,
-      );
+      throw new CodedError('EVENT_SCORING_FAMILY_MISMATCH', `Sport event ${sportEventId} is a ${String(sport)} event, whose scoring family does not keep race results.`);
     }
   }
 }

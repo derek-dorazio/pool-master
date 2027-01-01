@@ -1,7 +1,6 @@
-import type { CupTrophy, EmailTemplateKey, Medals, SwitchableEmailTemplateKey } from '@poolmaster/shared/domain';
-import { EMAIL_CHANGE_UNDO_LINK_DAYS, PASSWORD_RESET_LINK_MINUTES } from '@poolmaster/shared/dto';
+import type { CupTrophy, EmailTemplateKey, Medals } from '@poolmaster/shared/domain';
 import { displayString, enumLabel } from '@poolmaster/shared/display-strings';
-import { ContestEventChangeKind, PickWindowScope, DEFAULT_DISPLAY_LOCALE, DigestEventState, EmailCategory, BRAND_COLORS, PRODUCT_NAME, colorWithAlpha, PRODUCT_TAGLINE, PlanFeature, formatDollars, onlyOne, soleItem } from '@poolmaster/shared/domain';
+import { ContestEventChangeKind, PickWindowScope, DEFAULT_DISPLAY_LOCALE, DigestEventState, BRAND_COLORS, PRODUCT_NAME, colorWithAlpha, PRODUCT_TAGLINE, formatDollars, onlyOne, soleItem } from '@poolmaster/shared/domain';
 
 export type SystemEmailTemplateKey = EmailTemplateKey;
 
@@ -527,7 +526,7 @@ export interface ContestSetupTile {
   url: string;
 }
 
-/** C1: a slot set (#2020) starts in about 10 days, for a commissioner to plan a contest on it. */
+/** C1: a slot set (#2020) starts in `comingUpDays` or less, for a commissioner to plan a contest on it. */
 export interface EventComingUpEmailData {
   userName: string;
   leagueName: string;
@@ -542,7 +541,7 @@ export interface EventComingUpEmailData {
   contestsUrl: string;
 }
 
-/** C2: a default setup can open on a slot set (#2020) starting within 7 days, and the league has no contest on that set. */
+/** C2: a default setup can open on a slot set (#2020) starting within `readyDays`, and the league has no contest on that set. */
 export interface EventReadyForContestsEmailData {
   userName: string;
   leagueName: string;
@@ -560,7 +559,7 @@ export interface EventReadyForContestsEmailData {
 }
 
 /**
- * When a "New member joined" email goes (#903 B6): at once for each of the first three people to
+ * When a "New member joined" email goes (#903 B6): at once for each of the first `atOncePerDay` people to
  * join on a day (US Eastern), and the rest of a busy day together the next day.
  */
 export const MemberJoinedTiming = {
@@ -601,10 +600,6 @@ export interface ContestExpandedEmailData {
   /** The contest's Manage contest page. */
   contestUrl: string;
 }
-
-/** How many days before a league's Premium preview period ends its commissioners are reminded (#986). */
-export const PLAN_PREVIEW_REMINDER_DAYS = [30, 7, 1] as const;
-export type PlanPreviewReminderDays = (typeof PLAN_PREVIEW_REMINDER_DAYS)[number];
 
 /** #986: the league's Premium preview period ends soon, for its commissioners. */
 export interface LeaguePlanPreviewEndingEmailData {
@@ -647,7 +642,7 @@ export interface EventWeeklyDigestEmailData {
   contestsUrl: string;
 }
 
-/** C4: a contest is still a draft 48 hours before its picks close. */
+/** C4: a contest is still a draft `hoursBeforeClose` before its picks close. */
 export interface ContestNotOpenEmailData {
   userName: string;
   leagueName: string;
@@ -657,7 +652,7 @@ export interface ContestNotOpenEmailData {
   contestAdminUrl: string;
 }
 
-/** G1: an event's next slot to start is within 7 days and it is still a draft, so no league can build a contest on it. */
+/** G1: an event's next slot to start is within `daysBefore` and it is still a draft, so no league can build a contest on it. */
 export interface EventStillDraftEmailData {
   firstName: string;
   eventName: string;
@@ -843,77 +838,8 @@ type TemplateRenderer<Key extends SystemEmailTemplateKey> = (
   context: EmailRenderContext,
 ) => SystemEmailMessage;
 
-export interface EmailTemplateDefinition<Key extends SystemEmailTemplateKey> {
-  /** Decides whether a member can turn the email off, and which unsubscribe link it carries. */
-  category: EmailCategory;
-  /**
-   * The plan feature that sends it (#944), so a league whose plan lacks it gets none; null for
-   * an email every league always gets (account, security and membership, root admin notices).
-   */
-  planFeature: PlanFeature | null;
-  /**
-   * Whether EMAIL_CONFIG has a switch for this email, under its key. An email without one (an
-   * account email such as a password reset) follows only the overall switch.
-   */
-  settingsSwitch: boolean;
-  /**
-   * Whether the outbox keeps the email's subject and bodies once it is sent (for 7 days). False
-   * for an email that carries a secret, such as a password reset link: the outbox clears it the
-   * moment the email is sent or given up on.
-   */
-  keepsContent: boolean;
-  /**
-   * How long after it is queued the email may still go out, or null for no limit. Past it the
-   * outbox gives up instead of sending or retrying: a password reset is useless once its link
-   * has expired. An email with a limit is also claimed ahead of the rest.
-   */
-  sendWithinMs: number | null;
-  render: TemplateRenderer<Key>;
-}
-
-/**
- * Whom each email is about. A LEAGUE email comes from that league's address and must be sent
- * with the league; a PLATFORM email (account and root admin email) comes from the app. A type,
- * not a registry field: EmailService.send requires `league` exactly for the LEAGUE ones, and a
- * key missing here doesn't compile.
- */
-export const EmailTemplateScope = {
-  LEAGUE: 'LEAGUE',
-  PLATFORM: 'PLATFORM',
-} as const;
-export type EmailTemplateScope = (typeof EmailTemplateScope)[keyof typeof EmailTemplateScope];
-
-export interface EmailTemplateScopeByKey {
-  LEAGUE_MEMBER_INVITE: typeof EmailTemplateScope.LEAGUE;
-  LEAGUE_JOIN_SUCCESS: typeof EmailTemplateScope.LEAGUE;
-  SQUAD_OWNER_INVITE: typeof EmailTemplateScope.LEAGUE;
-  SQUAD_OWNER_ADDED: typeof EmailTemplateScope.LEAGUE;
-  CONTEST_ENTRY_COMPLETED: typeof EmailTemplateScope.LEAGUE;
-  CONTEST_STARTED_SUMMARY: typeof EmailTemplateScope.LEAGUE;
-  CONTEST_ENTRY_REMINDER: typeof EmailTemplateScope.LEAGUE;
-  CONTEST_OPENED: typeof EmailTemplateScope.LEAGUE;
-  CONTEST_STANDINGS: typeof EmailTemplateScope.LEAGUE;
-  CONTEST_RESULTS: typeof EmailTemplateScope.LEAGUE;
-  CONTEST_EVENT_CHANGED: typeof EmailTemplateScope.LEAGUE;
-  EVENT_COMING_UP: typeof EmailTemplateScope.LEAGUE;
-  EVENT_READY_FOR_CONTESTS: typeof EmailTemplateScope.LEAGUE;
-  CONTEST_NOT_OPEN: typeof EmailTemplateScope.LEAGUE;
-  EVENT_STILL_DRAFT: typeof EmailTemplateScope.PLATFORM;
-  SLOT_RESETTLED_AUTOMATICALLY: typeof EmailTemplateScope.PLATFORM;
-  PASSWORD_RESET: typeof EmailTemplateScope.PLATFORM;
-  PASSWORD_CHANGED: typeof EmailTemplateScope.PLATFORM;
-  EMAIL_CHANGED: typeof EmailTemplateScope.PLATFORM;
-  EMAIL_TEST: typeof EmailTemplateScope.PLATFORM;
-  YEAR_IN_REVIEW: typeof EmailTemplateScope.LEAGUE;
-  EVENT_WEEKLY_DIGEST: typeof EmailTemplateScope.LEAGUE;
-  LEAGUE_MEMBER_JOINED: typeof EmailTemplateScope.LEAGUE;
-  CONTEST_EXPANDED: typeof EmailTemplateScope.LEAGUE;
-  LEAGUE_PLAN_PREVIEW_ENDING: typeof EmailTemplateScope.LEAGUE;
-  CONTEST_RESULTS_CORRECTED: typeof EmailTemplateScope.LEAGUE;
-}
-
-type EmailTemplateRegistry = {
-  [Key in SystemEmailTemplateKey]: EmailTemplateDefinition<Key>;
+type EmailRendererRegistry = {
+  [Key in SystemEmailTemplateKey]: TemplateRenderer<Key>;
 };
 
 /** The email's width; the event picture is drawn at twice it. */
@@ -953,11 +879,6 @@ const EMAIL_THEME = {
   onInverseMuted: colorWithAlpha(BRAND_COLORS.onInverse, 0.7),
 } as const;
 
-/** Whether EMAIL_CONFIG has a switch for `templateKey`, as the registry says. */
-export function hasSettingsSwitch(templateKey: SystemEmailTemplateKey): templateKey is SwitchableEmailTemplateKey {
-  return EMAIL_TEMPLATES[templateKey].settingsSwitch;
-}
-
 /** The app's sender name, for email that is not about one league. */
 export const PLATFORM_SENDER_NAME = PRODUCT_NAME;
 
@@ -966,231 +887,41 @@ export function renderSystemEmailTemplate<Key extends SystemEmailTemplateKey>(
   data: SystemEmailTemplateDataByKey[Key],
   context: EmailRenderContext,
 ): SystemEmailMessage {
-  const renderer = EMAIL_TEMPLATES[templateKey].render;
-  return renderer(data, context);
+  return EMAIL_RENDERERS[templateKey](data, context);
 }
 
 /**
- * Every system email: its category and its renderer. Adding a key to
+ * How each system email is drawn: its renderer, by its code. The one registry of that behaviour;
+ * every fact about an email is on its `EmailTemplateDefinition` (#4441). Adding a key to
  * EmailTemplateKey without an entry here is a compile error.
  */
-export const EMAIL_TEMPLATES: EmailTemplateRegistry = {
-  LEAGUE_MEMBER_INVITE: {
-    category: EmailCategory.MEMBERSHIP,
-    planFeature: null,
-    settingsSwitch: true,
-    keepsContent: true,
-    sendWithinMs: null,
-    render: renderLeagueMemberInviteEmail,
-  },
-  LEAGUE_JOIN_SUCCESS: {
-    category: EmailCategory.MEMBERSHIP,
-    planFeature: null,
-    settingsSwitch: true,
-    keepsContent: true,
-    sendWithinMs: null,
-    render: renderLeagueJoinSuccessEmail,
-  },
-  SQUAD_OWNER_INVITE: {
-    category: EmailCategory.MEMBERSHIP,
-    planFeature: null,
-    settingsSwitch: true,
-    keepsContent: true,
-    sendWithinMs: null,
-    render: renderSquadOwnerInviteEmail,
-  },
-  SQUAD_OWNER_ADDED: {
-    category: EmailCategory.MEMBERSHIP,
-    planFeature: null,
-    settingsSwitch: true,
-    keepsContent: true,
-    sendWithinMs: null,
-    render: renderSquadOwnerAddedEmail,
-  },
-  CONTEST_ENTRY_COMPLETED: {
-    category: EmailCategory.RECEIPTS,
-    planFeature: PlanFeature.EMAIL_CONTEST_ENTRY_COMPLETED,
-    settingsSwitch: true,
-    keepsContent: true,
-    sendWithinMs: null,
-    render: renderContestEntryCompletedEmail,
-  },
-  CONTEST_STARTED_SUMMARY: {
-    category: EmailCategory.LIVE_STANDINGS,
-    planFeature: PlanFeature.EMAIL_CONTEST_STARTED_SUMMARY,
-    settingsSwitch: true,
-    keepsContent: true,
-    sendWithinMs: null,
-    render: renderContestStartedSummaryEmail,
-  },
-  CONTEST_ENTRY_REMINDER: {
-    category: EmailCategory.CONTEST_UPDATES,
-    planFeature: PlanFeature.EMAIL_CONTEST_ENTRY_REMINDER,
-    settingsSwitch: true,
-    keepsContent: true,
-    sendWithinMs: null,
-    render: renderContestEntryReminderEmail,
-  },
-  CONTEST_OPENED: {
-    category: EmailCategory.CONTEST_UPDATES,
-    planFeature: PlanFeature.EMAIL_CONTEST_OPENED,
-    settingsSwitch: true,
-    keepsContent: true,
-    sendWithinMs: null,
-    render: renderContestOpenedEmail,
-  },
-  CONTEST_STANDINGS: {
-    category: EmailCategory.LIVE_STANDINGS,
-    planFeature: PlanFeature.EMAIL_CONTEST_STANDINGS,
-    settingsSwitch: true,
-    keepsContent: true,
-    sendWithinMs: null,
-    render: renderContestStandingsEmail,
-  },
-  CONTEST_RESULTS: {
-    category: EmailCategory.RESULTS,
-    planFeature: PlanFeature.EMAIL_CONTEST_RESULTS,
-    settingsSwitch: true,
-    keepsContent: true,
-    sendWithinMs: null,
-    render: renderContestResultsEmail,
-  },
-  CONTEST_EVENT_CHANGED: {
-    category: EmailCategory.CONTEST_UPDATES,
-    planFeature: PlanFeature.EMAIL_CONTEST_EVENT_CHANGED,
-    settingsSwitch: true,
-    keepsContent: true,
-    sendWithinMs: null,
-    render: renderContestEventChangedEmail,
-  },
-  EVENT_COMING_UP: {
-    category: EmailCategory.COMMISSIONER_UPDATES,
-    planFeature: PlanFeature.EMAIL_EVENT_COMING_UP,
-    settingsSwitch: true,
-    keepsContent: true,
-    sendWithinMs: null,
-    render: renderEventComingUpEmail,
-  },
-  EVENT_READY_FOR_CONTESTS: {
-    category: EmailCategory.COMMISSIONER_UPDATES,
-    planFeature: PlanFeature.EMAIL_EVENT_READY_FOR_CONTESTS,
-    settingsSwitch: true,
-    keepsContent: true,
-    sendWithinMs: null,
-    render: renderEventReadyForContestsEmail,
-  },
-  CONTEST_NOT_OPEN: {
-    category: EmailCategory.COMMISSIONER_UPDATES,
-    planFeature: PlanFeature.EMAIL_CONTEST_NOT_OPEN,
-    settingsSwitch: true,
-    keepsContent: true,
-    sendWithinMs: null,
-    render: renderContestNotOpenEmail,
-  },
-  EVENT_STILL_DRAFT: {
-    category: EmailCategory.ROOT_ADMIN,
-    planFeature: null,
-    settingsSwitch: true,
-    keepsContent: true,
-    sendWithinMs: null,
-    render: renderEventStillDraftEmail,
-  },
-  SLOT_RESETTLED_AUTOMATICALLY: {
-    category: EmailCategory.ROOT_ADMIN,
-    planFeature: null,
-    settingsSwitch: true,
-    keepsContent: true,
-    sendWithinMs: null,
-    render: renderSlotResettledAutomaticallyEmail,
-  },
-  PASSWORD_RESET: {
-    category: EmailCategory.ACCOUNT,
-    planFeature: null,
-    settingsSwitch: false,
-    keepsContent: false,
-    // A reset email is never sent after its link is dead.
-    sendWithinMs: PASSWORD_RESET_LINK_MINUTES * 60_000,
-    render: renderPasswordResetEmail,
-  },
-  PASSWORD_CHANGED: {
-    category: EmailCategory.ACCOUNT,
-    planFeature: null,
-    settingsSwitch: false,
-    keepsContent: true,
-    sendWithinMs: null,
-    render: renderPasswordChangedEmail,
-  },
-  EMAIL_CHANGED: {
-    category: EmailCategory.ACCOUNT,
-    planFeature: null,
-    settingsSwitch: false,
-    // The email carries the undo link, so the outbox keeps no copy of it, and never sends it
-    // after the link is dead.
-    keepsContent: false,
-    sendWithinMs: EMAIL_CHANGE_UNDO_LINK_DAYS * 24 * 60 * 60_000,
-    render: renderEmailChangedEmail,
-  },
-  EMAIL_TEST: {
-    category: EmailCategory.ROOT_ADMIN,
-    planFeature: null,
-    settingsSwitch: false,
-    keepsContent: true,
-    sendWithinMs: null,
-    render: renderEmailTestEmail,
-  },
-  YEAR_IN_REVIEW: {
-    category: EmailCategory.RESULTS,
-    planFeature: PlanFeature.EMAIL_YEAR_IN_REVIEW,
-    settingsSwitch: true,
-    keepsContent: true,
-    sendWithinMs: null,
-    render: renderYearInReviewEmail,
-  },
-  EVENT_WEEKLY_DIGEST: {
-    category: EmailCategory.COMMISSIONER_UPDATES,
-    // It replaces "Coming up soon" for a league that chose it, so it starts on the same plan.
-    planFeature: PlanFeature.EMAIL_EVENT_COMING_UP,
-    settingsSwitch: true,
-    keepsContent: true,
-    sendWithinMs: null,
-    render: renderEventWeeklyDigestEmail,
-  },
-  LEAGUE_MEMBER_JOINED: {
-    category: EmailCategory.COMMISSIONER_UPDATES,
-    planFeature: PlanFeature.EMAIL_LEAGUE_MEMBER_JOINED,
-    settingsSwitch: true,
-    keepsContent: true,
-    sendWithinMs: null,
-    render: renderLeagueMemberJoinedEmail,
-  },
-  CONTEST_EXPANDED: {
-    // About the league's account, so always sent (the #931 plan §8).
-    category: EmailCategory.ACCOUNT,
-    planFeature: null,
-    settingsSwitch: true,
-    keepsContent: true,
-    sendWithinMs: null,
-    render: renderContestExpandedEmail,
-  },
-  LEAGUE_PLAN_PREVIEW_ENDING: {
-    // The only warning before the league moves to Free (no grace period), so it can't be turned off.
-    category: EmailCategory.ACCOUNT,
-    planFeature: null,
-    settingsSwitch: true,
-    keepsContent: true,
-    sendWithinMs: null,
-    render: renderLeaguePlanPreviewEndingEmail,
-  },
-
-  CONTEST_RESULTS_CORRECTED: {
-    // Every league's commissioners hear of a correction to their settled results: no plan leaves it out.
-    category: EmailCategory.COMMISSIONER_UPDATES,
-    planFeature: null,
-    settingsSwitch: true,
-    keepsContent: true,
-    sendWithinMs: null,
-    render: renderContestResultsCorrectedEmail,
-  },
+const EMAIL_RENDERERS: EmailRendererRegistry = {
+  LEAGUE_MEMBER_INVITE: renderLeagueMemberInviteEmail,
+  LEAGUE_JOIN_SUCCESS: renderLeagueJoinSuccessEmail,
+  SQUAD_OWNER_INVITE: renderSquadOwnerInviteEmail,
+  SQUAD_OWNER_ADDED: renderSquadOwnerAddedEmail,
+  CONTEST_ENTRY_COMPLETED: renderContestEntryCompletedEmail,
+  CONTEST_STARTED_SUMMARY: renderContestStartedSummaryEmail,
+  CONTEST_ENTRY_REMINDER: renderContestEntryReminderEmail,
+  CONTEST_OPENED: renderContestOpenedEmail,
+  CONTEST_STANDINGS: renderContestStandingsEmail,
+  CONTEST_RESULTS: renderContestResultsEmail,
+  CONTEST_EVENT_CHANGED: renderContestEventChangedEmail,
+  EVENT_COMING_UP: renderEventComingUpEmail,
+  EVENT_READY_FOR_CONTESTS: renderEventReadyForContestsEmail,
+  CONTEST_NOT_OPEN: renderContestNotOpenEmail,
+  EVENT_STILL_DRAFT: renderEventStillDraftEmail,
+  SLOT_RESETTLED_AUTOMATICALLY: renderSlotResettledAutomaticallyEmail,
+  PASSWORD_RESET: renderPasswordResetEmail,
+  PASSWORD_CHANGED: renderPasswordChangedEmail,
+  EMAIL_CHANGED: renderEmailChangedEmail,
+  EMAIL_TEST: renderEmailTestEmail,
+  YEAR_IN_REVIEW: renderYearInReviewEmail,
+  EVENT_WEEKLY_DIGEST: renderEventWeeklyDigestEmail,
+  LEAGUE_MEMBER_JOINED: renderLeagueMemberJoinedEmail,
+  CONTEST_EXPANDED: renderContestExpandedEmail,
+  LEAGUE_PLAN_PREVIEW_ENDING: renderLeaguePlanPreviewEndingEmail,
+  CONTEST_RESULTS_CORRECTED: renderContestResultsCorrectedEmail,
 };
 
 function renderLeagueMemberInviteEmail(

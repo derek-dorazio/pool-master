@@ -11,6 +11,19 @@ import {
   type PlanCap,
   type PlanFeature,
   type SwitchableEmailTemplateKey,
+  EMAIL_ALLOWED_RECIPIENTS_MAX,
+  ENTRY_REMINDER_HOURS_MAX,
+  EXPANSION_BANDS_MAX,
+  EXPANSION_ENTRIES_MAX,
+  EXPANSION_PRICE_CENTS_MAX,
+  MANUAL_ENTRY_REMINDER_WAIT_HOURS_MAX,
+  NEXT_SEASON_LEAD_DAYS_MAX,
+  PLAN_CAP_LIMIT_MAX,
+  RESCHEDULE_NOTICE_GAP_HOURS_MAX,
+  SEASON_LEAD_DAYS_MAX,
+  STANDINGS_BUFFER_MINUTES_MAX,
+  SUBSCRIPTION_CENTS_MAX,
+  ENTRY_REMINDERS_MAX,
 } from '@poolmaster/shared/domain';
 
 
@@ -61,11 +74,11 @@ export type IngestionAlwaysOnSchedulePolicy = z.infer<typeof IngestionAlwaysOnSc
  * season from `startsAt` minus this lead until the Season ends (`syncSeasonStateOf`). Capped so a
  * typo cannot keep every league in season all year.
  */
-const SeasonLeadDaysSchema = z.number().int().min(0).max(60).describe(
+const SeasonLeadDaysSchema = z.number().int().min(0).max(SEASON_LEAD_DAYS_MAX).describe(
   'How many days before a Season starts its league counts as in season, so the opening slot\'s field (odds, spreads) syncs at the in-season interval before the first game. 0 to 60.',
 );
 
-const NextSeasonLeadDaysSchema = z.number().int().min(1).max(365).describe(
+const NextSeasonLeadDaysSchema = z.number().int().min(1).max(NEXT_SEASON_LEAD_DAYS_MAX).describe(
   'How many days before a sport league\'s current Season ends, with no Season after it, the NEXT_SEASON_MISSING finding asks for the next one (#3303). One value for every league, fed or pushed. 1 to 365.',
 );
 
@@ -167,26 +180,26 @@ const EmailRecipientPatternSchema = z.string().trim().toLowerCase().max(254).reg
  */
 export const EmailConfigSchema = z.object({
   enabled: z.boolean().describe('Whether any system email is sent. Off: every email is skipped and logged.'),
-  allowedRecipients: z.array(EmailRecipientPatternSchema).max(100).describe(
+  allowedRecipients: z.array(EmailRecipientPatternSchema).max(EMAIL_ALLOWED_RECIPIENTS_MAX).describe(
     'When not empty, the only addresses email is sent to (addresses or @domain); every other '
     + 'recipient is skipped and logged. Empty: no limit.',
   ),
   sendRatePerSecond: z.number().int().min(1).max(100).describe(
     'The most emails each API server task sends a second. SES accounts start at 14 a second in all.',
   ),
-  entryReminderHours: z.array(z.number().int().min(1).max(168)).min(1).max(5).describe(
+  entryReminderHours: z.array(z.number().int().min(1).max(ENTRY_REMINDER_HOURS_MAX)).min(1).max(ENTRY_REMINDERS_MAX).describe(
     'How many hours before a contest\'s picks close each entry reminder goes, to members with '
     + 'nothing submitted (#845). Everyone gets each reminder at the same moment.',
   ),
-  manualEntryReminderWaitHours: z.number().int().min(1).max(168).describe(
+  manualEntryReminderWaitHours: z.number().int().min(1).max(MANUAL_ENTRY_REMINDER_WAIT_HOURS_MAX).describe(
     'How many hours after a commissioner sends a contest\'s entry reminder by hand they can send '
     + 'the next one for the same slot (#4109).',
   ),
-  standingsBufferMinutes: z.number().int().min(0).max(240).describe(
+  standingsBufferMinutes: z.number().int().min(0).max(STANDINGS_BUFFER_MINUTES_MAX).describe(
     'How many minutes after a round, week or event finishes its live standings email goes (#877), '
     + 'so a late score correction lands first.',
   ),
-  rescheduleNoticeGapHours: z.number().int().min(1).max(168).describe(
+  rescheduleNoticeGapHours: z.number().int().min(1).max(RESCHEDULE_NOTICE_GAP_HOURS_MAX).describe(
     'How many hours after members are told an event\'s start moved before a feed\'s next move of '
     + 'it tells them again (#1735). A move inside the gap is still written, and reopens contests, '
     + 'but sends no second email; it raises an "Event start keeps moving" finding instead. An '
@@ -227,7 +240,7 @@ export const EmailConfigSchema = z.object({
 export type EmailConfig = z.infer<typeof EmailConfigSchema>;
 
 /** A plan's limit on one cap: a whole number, or null for unlimited. */
-const PlanCapLimitSchema = z.number().int().min(1).max(100_000).nullable().describe(
+const PlanCapLimitSchema = z.number().int().min(1).max(PLAN_CAP_LIMIT_MAX).nullable().describe(
   'The most this plan allows, or null for unlimited.',
 );
 
@@ -285,17 +298,17 @@ export type PlanConfig = z.infer<typeof PlanConfigSchema>;
 
 /** One band of a plan's expansion price list (#980): a contest expanded to it takes up to that many entries. */
 const ExpansionPriceSchema = z.object({
-  entriesPerContest: z.number().int().min(1).max(100_000).describe('The band: the most entries an expanded contest takes.'),
-  priceCents: z.number().int().min(0).max(1_000_000).describe('What expanding a contest to this band costs, in US cents.'),
+  entriesPerContest: z.number().int().min(1).max(EXPANSION_ENTRIES_MAX).describe('The band: the most entries an expanded contest takes.'),
+  priceCents: z.number().int().min(0).max(EXPANSION_PRICE_CENTS_MAX).describe('What expanding a contest to this band costs, in US cents.'),
 }).describe('One expansion band and its price.');
 export type ExpansionPrice = z.infer<typeof ExpansionPriceSchema>;
 
-const ExpansionPriceListSchema = z.array(ExpansionPriceSchema).max(10).describe(
+const ExpansionPriceListSchema = z.array(ExpansionPriceSchema).max(EXPANSION_BANDS_MAX).describe(
   'The plan\'s bands, smallest first; each band and each price above the one before. '
   + 'A band at or below the plan\'s included entries (PLAN_CONFIG\'s ENTRIES_PER_CONTEST cap) is never offered.',
 );
 
-const subscriptionCents = z.number().int().min(0).max(1_000_000);
+const subscriptionCents = z.number().int().min(0).max(SUBSCRIPTION_CENTS_MAX);
 
 /** One plan's subscription price (#1885): set by a root admin on the Pricing page, charged by nothing yet. */
 const PlanPriceSchema = z.object({

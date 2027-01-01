@@ -421,7 +421,7 @@ Seeded by migration on `sport_leagues`:
 |---|---|
 | `selected_provider_mapping_id` | Makes the league synced: its mapping to one provider league (#1997). The sync keeps the provider's events whose provider league code is that league's, never matching a name. |
 | `round_series_lengths` | Best-of lengths per round for series playoffs (NBA/NHL `[7,7,7,7]`, WNBA `[3,5,7]`, MLB `[3,5,7,7]`). Empty means single games. |
-| `platform_tier_profile_id`, `platform_pricing_profile_id` | The profiles the field's tiers and prices come from (§3). |
+| `platform_tier_profile_id`, `pricing_profile` | The profiles the field's tiers and prices come from (§3). |
 | `auto_release_days_before_start` | The auto-release window (default 7, `null` never). |
 | `time_zone` | The IANA zone its calendar weeks break in (#2003). |
 
@@ -805,7 +805,7 @@ ids where the provider serves them, so the sync matches them as its own
 While the event is a draft, the field is tiered and priced with no typing
 (`SyncedFieldValuationService`): one field order (odds, then seed, then rank, whichever every
 participant has, then name to break ties), the event's tiers from its league's tier profile, and prices from
-the event's last pricing or the league's pricing profile. A tier placed or a price typed by hand
+the pricing profile its league names (#4427). A tier placed or a price typed by hand
 is an admin override on that row (#3287): the run keeps that row's tier or price and places or
 prices the rest of the field around it (`tiersHeldByHand`, `pricesHeldByHand` count them).
 Removing the override calculates the row again.
@@ -826,7 +826,7 @@ In each field load's unit of work, after the field, `ProviderGameSlateService.sy
 two teams. The run reads the event's stored games once, as their schedule and never a score
 (`EventGamesReader.gameSchedules`, #4035), and again only after a step that wrote them. Nothing
 loads while a team is missing from the field. A load a domain rule refuses (a
-`SportEventError`, such as `BRACKET_INVALID`) undoes only its own writes and raises a
+`CodedError`, such as `BRACKET_INVALID`) undoes only its own writes and raises a
 `GAMES_NOT_SYNCED` finding on the event in the same commit as the field (resolved once a later
 load is not refused). The sync's run keeps the refusal as a `GAMES_NOT_SYNCED` warning whose
 `reasonCode` is the refusal's `ApiErrorCode` (#3433; its `message` is audit text only), with the

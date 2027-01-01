@@ -5,7 +5,7 @@ import { seasonReads } from '@/features/contests/use-sport-league-seasons';
 import { sportLeagueAdminReads } from './use-sport-league-page';
 import { syncFindingReads } from './sync-finding-reads';
 import { sportLeagueSettingsReads } from './use-sport-league-settings';
-import { pricingProfileReads, tierProfileReads } from './use-profiles';
+import { tierProfileReads } from './use-profiles';
 
 const logger = getLogger().child({ feature: 'root-admin-sport-league' });
 
@@ -13,7 +13,7 @@ const logger = getLogger().child({ feature: 'root-admin-sport-league' });
  * What a write to one sport league makes stale: the sport's league lists, that league's
  * settings and its Seasons (a new current year moves
  * the next Season proposed), the list of every sport league the Profiles dialogs read, and each
- * profile's "Used by" count, which a league naming another profile changes (#1849), and the findings,
+ * tier profile's "Used by" count, which a league naming another one changes (#1849), and the findings,
  * some of which resolve when a league leaves a provider.
  */
 export function sportLeagueWriteReads(sportLeagueId: string) {
@@ -22,7 +22,6 @@ export function sportLeagueWriteReads(sportLeagueId: string) {
     ...seasonReads(sportLeagueId),
     ...sportLeagueAdminReads(sportLeagueId),
     ...tierProfileReads(),
-    ...pricingProfileReads(),
     ...syncFindingReads(),
   ];
 }

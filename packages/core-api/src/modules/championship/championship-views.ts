@@ -4,15 +4,6 @@
  */
 import { type ChampionshipTally, type ChampionshipTile, championshipTiles, type Medals, pointsBehindFirst, type PodiumStanding, type Ranked, type Squad } from '@poolmaster/shared/domain';
 
-export class ChampionshipLeagueNotFoundError extends Error {
-  readonly code = 'LEAGUE_NOT_FOUND';
-
-  constructor(message: string) {
-    super(message);
-    this.name = 'ChampionshipLeagueNotFoundError';
-  }
-}
-
 /** One squad's place in a championship year. */
 export interface ChampionshipStandingView {
   squad: Squad;

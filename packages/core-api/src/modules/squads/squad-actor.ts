@@ -5,16 +5,7 @@
  * than checking roles again; a service keeps only its business rules.
  */
 
-/** How the actor came to manage the team. */
-export const SquadActorRole = {
-  /** A root admin (access rule A10). */
-  ROOT_ADMIN: 'ROOT_ADMIN',
-  /** An active commissioner of the team's league, acting for a member (A7). */
-  COMMISSIONER: 'COMMISSIONER',
-  /** An active owner of the team, an active member of its league. */
-  OWNER: 'OWNER',
-} as const;
-export type SquadActorRole = (typeof SquadActorRole)[keyof typeof SquadActorRole];
+import type { SquadActorRole } from '@poolmaster/shared/domain';
 
 export type SquadActor =
   | { role: typeof SquadActorRole.ROOT_ADMIN; userId: string }

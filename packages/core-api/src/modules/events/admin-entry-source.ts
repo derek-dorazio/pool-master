@@ -7,12 +7,12 @@
  */
 import type { SportEventHandEntryState, SportEventRepository } from '@poolmaster/shared/db';
 import type { AdminFactSource } from '@poolmaster/shared/domain';
-import { SportEventError } from './errors';
+import { CodedError } from '@poolmaster/shared/domain';
 
 /** The event's hand-entry state; 404 EVENT_NOT_FOUND for no such event. */
 export async function handEntryStateOf(sportEvents: Pick<SportEventRepository, 'findHandEntryState'>, sportEventId: string): Promise<SportEventHandEntryState> {
   const state = await sportEvents.findHandEntryState(sportEventId);
-  if (state === null) throw new SportEventError(`Sport event ${sportEventId} was not found.`, 'EVENT_NOT_FOUND', 404);
+  if (state === null) throw new CodedError('EVENT_NOT_FOUND', `Sport event ${sportEventId} was not found.`);
   return state;
 }
 
@@ -36,6 +36,6 @@ export async function handFactSourceOf(
 ): Promise<AdminFactSource> {
   await handEntryStateOf(sportEvents, sportEventId);
   // HAND_ENTRY_NOTE_REQUIRED states this refusal for the offers.
-  if (admin.note === null) throw new SportEventError(noNoteMessage, 'ADMIN_OVERRIDE_NOTE_REQUIRED', 422);
+  if (admin.note === null) throw new CodedError('ADMIN_OVERRIDE_NOTE_REQUIRED', noNoteMessage);
   return { kind: 'ADMIN', userId: admin.userId, note: admin.note };
 }
