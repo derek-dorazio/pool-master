@@ -29,7 +29,7 @@ import {
   compareSeasonSlots,
 } from '@poolmaster/shared/domain';
 import { displayString, testSlotName } from '@poolmaster/shared/display-strings';
-import { picksWeekByWeek, weeklyGamesWait, type EventGames } from './event-games';
+import { picksGamesByWeek, weeklyGamesWait, type EventGames } from './event-games';
 import { eventOpening, picksWholeBracket, scoresKnockoutRounds, slotsWindow, withBracketProblem, type EventOpeningState } from './contest-opening';
 
 /** A Season slot of a league's current Season, as offerings read it. */
@@ -99,11 +99,11 @@ export interface OfferingTierSet {
 export interface SetUpOffering extends CountedOffering {
   /** Whether Set up starts from it when its contest type is chosen: one open offering per contest type. */
   isDefault: boolean;
-  /** Whether a contest of it is created on a game the commissioner chooses (`ContestTypeDefinition.needsGameChosen`). */
+  /** Whether a contest of it is created on a game the commissioner chooses (`ContestTypeDefinition.playedOnOneGame`). */
   needsGame: boolean;
   /** Why its picks cannot be previewed (`pickPreviewRefusal`); null when they can. */
   previewRefusal: PickPreviewRefusal | null;
-  /** The tiers its entry picks from; null for a contest type that does not pick by tier (`picksByTier`). */
+  /** The tiers its entry picks from; null for a contest type that does not pick by tier (`ContestTypeDefinition.picksBy`). */
   tierSet: OfferingTierSet | null;
 }
 
@@ -309,7 +309,7 @@ export interface OfferingEventChecks {
   bracketEventIds: string[];
   /** Events of offerings scored by knockout rounds (`scoresKnockoutRounds`). */
   knockoutEventIds: string[];
-  /** Events of open offerings picked week by week (`picksWeekByWeek`), whose games `weeklyGamesWait` asks about (#3851). */
+  /** Events of open offerings picked week by week (`picksGamesByWeek`), whose games `weeklyGamesWait` asks about (#3851). */
   gamesEventIds: string[];
 }
 
@@ -318,12 +318,12 @@ export function offeringEventChecks(offerings: readonly ContestOffering[], templ
   const scoringOf = new Map(templates.map((template) => [template.id, template.scoring]));
   const eventsWhere = (asks: (offering: ContestOffering) => boolean) => [...new Set(offerings.filter(asks).map((offering) => offering.sportEventId))];
   return {
-    bracketEventIds: eventsWhere((offering) => offering.opening === ContestOpening.OPEN && picksWholeBracket(offering.contestType)),
+    bracketEventIds: eventsWhere((offering) => offering.opening === ContestOpening.OPEN && picksWholeBracket(offering.typeDefinition)),
     knockoutEventIds: eventsWhere((offering) => {
       const scoring = scoringOf.get(offering.templateId);
-      return scoring !== undefined && scoresKnockoutRounds(offering.contestType, scoring);
+      return scoring !== undefined && scoresKnockoutRounds(offering.typeDefinition, scoring);
     }),
-    gamesEventIds: eventsWhere((offering) => offering.opening === ContestOpening.OPEN && picksWeekByWeek(offering.contestType)),
+    gamesEventIds: eventsWhere((offering) => offering.opening === ContestOpening.OPEN && picksGamesByWeek(offering.typeDefinition)),
   };
 }
 
@@ -346,10 +346,10 @@ export function offeringsCheckedAgainstEvents(
   const templateOf = new Map(templates.map((template) => [template.id, template]));
   return offerings.flatMap((offering) => {
     const template = templateOf.get(offering.templateId);
-    if (template !== undefined && scoresKnockoutRounds(offering.contestType, template.scoring) && (knockoutProblems.get(offering.sportEventId) ?? null) !== null) return [];
+    if (template !== undefined && scoresKnockoutRounds(offering.typeDefinition, template.scoring) && (knockoutProblems.get(offering.sportEventId) ?? null) !== null) return [];
     const { opening, reason } = withBracketProblem(
       { opening: offering.opening, reason: offering.openingReason },
-      offering.contestType,
+      offering.typeDefinition,
       bracketProblems.get(offering.sportEventId) ?? null,
     );
     const games = eventGames.get(offering.sportEventId);

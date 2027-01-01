@@ -1,4 +1,4 @@
-import type { BackgroundJobRequest, ChampionshipYearStatus, ChampionshipProfile, ClosedYearFinishOutcome, ContestResultCount, ContestSquadFinish, ContestType, EventNameFields, PlatformPointsProfile, PointsProfile, PointsProfilePlace, TemplateCoverageMode } from '../domain';
+import type { BackgroundJobRequest, ChampionshipYearStatus, ChampionshipProfile, ClosedYearFinishOutcome, ContestResultCount, ContestSquadFinish, ContestType, EventNameFields, PlatformPointsProfile, PointsProfile, PointsProfilePlace, TemplateCoverageMode, ContestTypeDefinition } from '../domain';
 import type { TrophySlotDefinition } from './championship-season-ports';
 import type { ProfileDeletion } from './sport-catalog-ports';
 
@@ -123,6 +123,8 @@ export interface YearCloseContest {
   id: string;
   name: string;
   contestType: ContestType;
+  /** What its contest type is. */
+  typeDefinition: ContestTypeDefinition;
   /** The setup it was made from; null for a contest made from none, which earns no trophy. */
   template: { id: string; name: string; coverageMode: TemplateCoverageMode } | null;
   /** The definitions of the Season slots it covers, each once, in play order. */

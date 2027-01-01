@@ -25,9 +25,9 @@ function resettleCandidatesWhere(slot: SeasonSlotOfSeason, contests: Prisma.Cont
 /** The every-started case: every contest past DRAFT, which never settled. */
 const EVERY_STARTED_CONTEST: Prisma.ContestWhereInput = { status: { not: ContestStatus.DRAFT } };
 
-/** The one-type-status case: only the contests of the named type in the named status. */
-function oneTypeStatusWhere(only: ResettleCandidateFilter): Prisma.ContestWhereInput {
-  return { contestType: only.contestType, status: only.status };
+/** The narrowed case: only the contests of the named types in the named status. */
+function typesInStatusWhere(only: ResettleCandidateFilter): Prisma.ContestWhereInput {
+  return { contestType: { in: [...only.contestTypes] }, status: only.status };
 }
 
 export class PrismaContestResettleRepository implements ContestResettleRepository {
@@ -35,7 +35,7 @@ export class PrismaContestResettleRepository implements ContestResettleRepositor
 
   async findCandidates(slot: SeasonSlotOfSeason, only?: ResettleCandidateFilter): Promise<ResettleCandidate[]> {
     const contests = await this.prisma.contest.findMany({
-      where: resettleCandidatesWhere(slot, only === undefined ? EVERY_STARTED_CONTEST : oneTypeStatusWhere(only)),
+      where: resettleCandidatesWhere(slot, only === undefined ? EVERY_STARTED_CONTEST : typesInStatusWhere(only)),
       select: { id: true, name: true, leagueId: true, resettledAt: true },
       orderBy: { id: 'asc' },
     });
@@ -46,7 +46,7 @@ export class PrismaContestResettleRepository implements ContestResettleRepositor
     // One row per league holding one of them, with how many it holds.
     const byLeague = await this.prisma.contest.groupBy({
       by: ['leagueId'],
-      where: resettleCandidatesWhere(slot, only === undefined ? EVERY_STARTED_CONTEST : oneTypeStatusWhere(only)),
+      where: resettleCandidatesWhere(slot, only === undefined ? EVERY_STARTED_CONTEST : typesInStatusWhere(only)),
       _count: { _all: true },
     });
     return { contests: byLeague.reduce((sum, league) => sum + league._count._all, 0), leagues: byLeague.length };

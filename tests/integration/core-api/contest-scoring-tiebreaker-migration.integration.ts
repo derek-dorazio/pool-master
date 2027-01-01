@@ -14,6 +14,7 @@ import { newScoringConfigurationId } from '../../support/scoring-configuration';
 import { TEST_SCORING } from '../../support/scoring-fixtures';
 import { testRules } from '../../support/rules-configuration';
 import { typeDefinitionOf } from '../../support/contest-type-definitions';
+import { scoringFamilyDefinitions } from '../../support/scoring-family-definitions';
 
 beforeAll(async () => {
   await setupIntegrationTests();
@@ -55,7 +56,7 @@ describe('the contest tiebreaker migration', () => {
     expect(mismatched).toEqual([]);
     // Every seeded kind is one its contests' ranking reads, so creating a contest never refuses it.
     expect(templates.filter((template) => template.scoringConfiguration.tiebreaker !== null
-      && !tiebreakerKindIsRead(template.scoringConfiguration.tiebreaker.kind, typeDefinitionOf(template.contestType), template.sportLeague.scoringFamily))).toEqual([]);
+      && !tiebreakerKindIsRead(template.scoringConfiguration.tiebreaker.kind, typeDefinitionOf(template.contestType), scoringFamilyDefinitions.definitionOf(template.sportLeague.scoringFamily)))).toEqual([]);
   });
 
   it('refuses a tiebreaker whose lowest guess is above its highest', async () => {
