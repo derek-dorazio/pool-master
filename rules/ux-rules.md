@@ -516,8 +516,8 @@ administration area (root admin included), reusing the same shared components.
    what it is for, such as one event or one league, never by a page. A contest leaderboard stays sorted by place, with the viewer's
    entries marked where they fall, and offers a **My entries** switch while the viewer
    has an entry on it: on, the board lists only theirs, each at its real place, with
-   search within them, kept in the address as `?mine=1` (`MyEntriesToggle`,
-   in `ScoreboardGrid` and the lineup board alike). The API answers the switch on every board
+   search within them, kept in the address as `?mine=1` (a grid's `onlyMine`
+   and `OnlyMineSwitch` on the lineup board). The API answers the switch on every board
    (`mine` on each leaderboard read, #3173); the lineup board is purpose-built UI, not a
    `DataGrid`, so the API answers its search too (`search`), while a `ScoreboardGrid` board's
    search is `DataGrid`'s own; the browser never filters the board's rows otherwise
