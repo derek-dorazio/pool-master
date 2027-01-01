@@ -984,7 +984,9 @@
     "RateLimitedError": "epic #4437: #4455: CodedError with its code's ApiErrorDefinition",
     "SportEventError": "epic #4437: #4454: CodedError with its code's ApiErrorDefinition",
     "SportCatalogError": "epic #4437: #4454: CodedError with its code's ApiErrorDefinition",
-    "SelectionError": "epic #4437: #4453: CodedError with its code's ApiErrorDefinition"
+    "SelectionError": "epic #4437: #4453: CodedError with its code's ApiErrorDefinition",
+    "ContestExpansionError": "epic #4437: #4449: CodedError with its code's ApiErrorDefinition",
+    "PlanFeatureNotIncludedError": "epic #4437: #4449: CodedError with its code's ApiErrorDefinition"
   },
   "ROUND_NAMES_FROM_FINAL": 0,
   "roundLabel": 0,
@@ -1969,5 +1971,7 @@
   "RateLimitedError": 0,
   "SportEventError": 0,
   "SportCatalogError": 0,
-  "SelectionError": 0
+  "SelectionError": 0,
+  "ContestExpansionError": 0,
+  "PlanFeatureNotIncludedError": 0
 }
