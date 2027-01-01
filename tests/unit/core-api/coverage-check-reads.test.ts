@@ -2,6 +2,7 @@ import { expect } from '@jest/globals';
 import { ContestType, ParticipantType, ScoringFamily, Sport, SportEventStatus, TierSetKind, type SportEventRoundMatchStructure } from '@poolmaster/shared/domain';
 import { batchedCoverageReads, type CoverageCheckReads } from '../../../packages/core-api/src/modules/contest-management/coverage-check-reads';
 import type { ContestCreateSportEventState } from '../../../packages/core-api/src/modules/contest-management/service';
+import type { ContestSetAsk } from '../../../packages/core-api/src/modules/events/event-set-slot-reader';
 import type { SeasonPoolRequest } from '../../../packages/core-api/src/modules/events/sport-event-tier-service';
 import { ContestCutoffKind, type ContestCutoff } from '../../../packages/core-api/src/modules/contests/entry-window';
 import type { EventGames } from '../../../packages/core-api/src/modules/contest-management/event-games';
@@ -9,7 +10,7 @@ import { bracketMatches } from '../../support/bracket-fixtures';
 
 // What the batched coverage reads promise (#3960): the checks of every start Change event lists,
 // run side by side, are answered from one read of each kind, each check given only what it asked
-// for; asks under different options are read apart; the window check reads as it always does.
+// for, whichever sets the starts pick from (#4416); the window check reads as it always does.
 
 /** A map of each asked id to a value naming it, and the asks it was read for. */
 function recordingMap<Value>(value: (id: string) => Value) {
@@ -17,6 +18,16 @@ function recordingMap<Value>(value: (id: string) => Value) {
   const read = async (ids: readonly string[], options?: unknown) => {
     calls.push({ ids: [...ids], options });
     return new Map(ids.flatMap((id): Array<[string, Value]> => (id === 'event-missing' ? [] : [[id, value(id)]])));
+  };
+  return { read, calls };
+}
+
+/** Each asked set's answer, naming its event and the slots it was asked by, and the asks of each read. */
+function recordingSets<Value>(value: (ask: ContestSetAsk) => Value) {
+  const calls: ContestSetAsk[][] = [];
+  const read = async (asks: readonly ContestSetAsk[]) => {
+    calls.push([...asks]);
+    return asks.map(value);
   };
   return { read, calls };
 }
@@ -33,9 +44,9 @@ function direct() {
   const games = recordingMap((id): EventGames => ({ bySlotDefinition: new Map(), undecidedOpeningRound: id.length }));
   const knockout = recordingMap((id): string | null => `knockout of ${id}`);
   const bracket = recordingMap((id): string | null => `bracket of ${id}`);
-  const prices = recordingMap((id) => [id.length]);
-  const tierSizes = recordingMap((id) => [id.length]);
-  const caps = recordingMap((id) => id.length * 100);
+  const prices = recordingSets((ask) => [ask.coveredSlotDefinitionIds.length, 9_000]);
+  const tierSizes = recordingSets((ask) => [ask.coveredSlotDefinitionIds.length]);
+  const caps = recordingSets((ask) => ask.coveredSlotDefinitionIds.length * 100);
   const polls = recordingMap((id) => id.length);
   const pools: SeasonPoolRequest[][] = [];
   const shapeReads: string[][] = [];
@@ -65,7 +76,7 @@ function direct() {
     },
     tiers: {
       tierSizes: tierSizes.read,
-      salaryCaps: caps.read,
+      salaryCapOfEach: caps.read,
       seasonPoolValues: async <Request extends SeasonPoolRequest>(requests: readonly Request[]) => {
         pools.push([...requests]);
         return requests.map((request) => ({ valued: request.sportEventId !== 'event-unvalued', unvaluedParticipantIds: [], outsideSeasonParticipantIds: [], request }));
@@ -86,7 +97,6 @@ describe('batchedCoverageReads', () => {
       games: await batched.events.countEventGames(ids),
       knockout: await batched.events.findKnockoutProblems(ids),
       bracket: await batched.events.findBracketProblems(ids),
-      prices: await batched.events.findActiveFieldPrices(ids),
       polls: await batched.pollSizes.ofLeagues(ids),
     });
     const [first, second] = await Promise.all([asked(['event-a']), asked(['event-b', 'event-missing'])]);
@@ -96,9 +106,8 @@ describe('batchedCoverageReads', () => {
     expect([...first.knockout.keys()]).toEqual(['event-a']);
     expect([...second.bracket.entries()]).toEqual([['event-b', 'bracket of event-b']]);
     expect([...second.games.keys()]).toEqual(['event-b']);
-    expect([...first.prices.values()]).toEqual([[7]]);
     expect([...second.polls.keys()]).toEqual(['event-b']);
-    for (const read of [recorded.games, recorded.knockout, recorded.bracket, recorded.prices, recorded.polls]) {
+    for (const read of [recorded.games, recorded.knockout, recorded.bracket, recorded.polls]) {
       expect(read.calls.map((call) => call.ids)).toEqual([['event-a', 'event-b', 'event-missing']]);
     }
     expect(recorded.events.ids).toHaveLength(1);
@@ -123,23 +132,22 @@ describe('batchedCoverageReads', () => {
     expect(recorded.games.calls.map((call) => call.options)).toEqual([undefined]);
   });
 
-  it('reads tiers and caps once for asks under equal options, and apart for asks under other options', async () => {
+  it('reads the tiers, caps and prices of every start in one read each though the starts pick from different sets, each asker given its own set\'s answer (#4416)', async () => {
     const recorded = direct();
     const batched = batchedCoverageReads(recorded.reads);
-    const wholeRun = { coveredSlotDefinitionIds: ['round-1', 'round-2'], setKind: TierSetKind.FIELD };
-    const lastRound = { coveredSlotDefinitionIds: ['round-2'], setKind: TierSetKind.FIELD };
+    const wholeRun = { sportEventId: 'event-a', coveredSlotDefinitionIds: ['round-1', 'round-2'], setKind: TierSetKind.FIELD };
+    const lastRound = { sportEventId: 'event-a', coveredSlotDefinitionIds: ['round-2'], setKind: TierSetKind.FIELD };
 
-    const [a, b, c] = await Promise.all([
-      batched.tiers.salaryCaps(['event-a'], wholeRun),
-      batched.tiers.salaryCaps(['event-b'], { ...wholeRun }),
-      batched.tiers.salaryCaps(['event-c'], lastRound),
-      batched.tiers.tierSizes(['event-a'], wholeRun),
-      batched.tiers.tierSizes(['event-b'], wholeRun),
-    ]);
+    const askedBy = async (ask: ContestSetAsk) => ({
+      caps: await batched.tiers.salaryCapOfEach([ask]),
+      sizes: await batched.tiers.tierSizes([ask]),
+      prices: await batched.events.findActiveFieldPrices([ask]),
+    });
+    const [whole, last] = await Promise.all([askedBy(wholeRun), askedBy(lastRound)]);
 
-    expect([a, b, c].map((caps) => [...caps.keys()])).toEqual([['event-a'], ['event-b'], ['event-c']]);
-    expect(recorded.caps.calls).toEqual([{ ids: ['event-a', 'event-b'], options: wholeRun }, { ids: ['event-c'], options: lastRound }]);
-    expect(recorded.tierSizes.calls).toEqual([{ ids: ['event-a', 'event-b'], options: wholeRun }]);
+    expect(whole).toEqual({ caps: [200], sizes: [[2]], prices: [[2, 9_000]] });
+    expect(last).toEqual({ caps: [100], sizes: [[1]], prices: [[1, 9_000]] });
+    for (const read of [recorded.caps, recorded.tierSizes, recorded.prices]) expect(read.calls).toEqual([[wholeRun, lastRound]]);
   });
 
   it('values every Season pool asked side by side in one read, each answer carrying the request it answers', async () => {

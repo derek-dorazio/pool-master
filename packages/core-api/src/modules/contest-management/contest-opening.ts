@@ -38,7 +38,7 @@ export interface ContestOpeningSetup {
   typeDefinition: ContestTypeDefinition;
   /** How a contest of the setup scores (its template's): knockout round points alone ask for a knockout round (`scoresKnockoutRounds`). */
   scoring: ContestScoring;
-  /** What a contest of the setup covers (its template's slots, #2014): a pick'em counts the games of these rounds (`weeklyGamesWait`). */
+  /** What a contest of the setup covers (the slots from its start on, #4416): a pick'em counts the games of these rounds (`weeklyGamesWait`). */
   coverage: ContestRoundCoverage;
   /** The Season slot a contest of the setup would start at (an event page's next slot), with its definition; omitted, its event's own. */
   startSlot?: { seasonSlotId: string; slotDefinitionId: string };

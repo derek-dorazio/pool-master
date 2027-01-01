@@ -668,6 +668,7 @@ export function buildContestOffering(overrides: Partial<LeagueContestOffering> =
     sportEventId: 'event-1',
     startingSlotId: 'season-slot-1',
     seasonSlotIds: ['season-slot-1'],
+    coveredSlotDefinitionIds: ['slot-definition-1'],
     label: 'The Masters',
     suggestedName: 'The Masters Tiered',
     startsAt: null,

@@ -380,7 +380,7 @@ describe('an offering on the wire', () => {
 
   it('sends its dates as ISO strings, the league\'s contest running it and those of other presets, and every other fact as it was computed, why it is not open yet among them, which Set up shows (#3960)', () => {
     const waiting = { ...offering, opening: ContestOpening.NOT_YET, openingReason: ContestOpeningReason.BRACKET_NOT_SET };
-    const dto = toContestOfferingDto({ ...waiting, seasonSlotIds: [...offering.seasonSlotIds], sameFormatRunning });
+    const dto = toContestOfferingDto({ ...waiting, seasonSlotIds: [...offering.seasonSlotIds], coveredSlotDefinitionIds: ['week-1', 'week-2'], sameFormatRunning });
     expect(dto).toEqual({
       ...waiting,
       sameFormatRunning,
@@ -390,7 +390,7 @@ describe('an offering on the wire', () => {
   });
 
   it('sends null dates while its slots have no games yet', () => {
-    const dto = toContestOfferingDto({ ...offering, seasonSlotIds: [...offering.seasonSlotIds], sameFormatRunning: [], startsAt: null, endsAt: null });
+    const dto = toContestOfferingDto({ ...offering, seasonSlotIds: [...offering.seasonSlotIds], coveredSlotDefinitionIds: ['week-1', 'week-2'], sameFormatRunning: [], startsAt: null, endsAt: null });
     expect([dto.startsAt, dto.endsAt]).toEqual([null, null]);
   });
 });
@@ -562,7 +562,7 @@ describe('ContestOfferingsReader', () => {
     );
   });
 
-  it('keeps an open budget offering waiting for its prices, asking by every slot its template lists, as Create contest asks, and leaves the tiered one open', async () => {
+  it('keeps an open budget offering waiting for its prices, asking by the slot it covers and not the other its template lists, as Create contest asks (#4416), and leaves the tiered one open', async () => {
     const templates = [
       template('budget', ContestType.BUDGET_PICK, TemplateCoverageMode.ONE_SLOT, [WEEK_1, WEEK_2]),
       template('tiered', ContestType.TIERED, TemplateCoverageMode.ONE_SLOT, [WEEK_1, WEEK_2]),
@@ -574,7 +574,7 @@ describe('ContestOfferingsReader', () => {
 
     const waiting = await openingsOf(true);
     expect(waiting.openings).toEqual([['budget', 'NOT_YET', 'FIELD_NOT_PRICED'], ['tiered', 'OPEN', null]]);
-    expect(waiting.deps.sportEvents.areSetsPriced.mock.calls).toEqual([[[{ sportEventId: 'event-1', coveredSlotDefinitionIds: ['week-1', 'week-2'] }]]]);
+    expect(waiting.deps.sportEvents.areSetsPriced.mock.calls).toEqual([[[{ sportEventId: 'event-1', coveredSlotDefinitionIds: ['week-1'] }]]]);
     expect((await openingsOf(false)).openings).toEqual([['budget', 'OPEN', null], ['tiered', 'OPEN', null]]);
   });
 

@@ -6,7 +6,7 @@
 import { TEST_SCORING } from '../../support/scoring-fixtures';
 import { type FastifyInstance } from 'fastify';
 import type { EventPageResponse } from '@poolmaster/shared/dto';
-import { ContestOpening, ContestType, Sport, type EventPage, type EventPageOffer, TemplateCoverageMode } from '@poolmaster/shared/domain';
+import { ContestOpening, ContestType, LeaguePhase, MatchFormat, SlotKind, Sport, type ContestTemplateSlot, type EventPage, type EventPageOffer, TemplateCoverageMode } from '@poolmaster/shared/domain';
 import type { ContestOpeningWindow } from '../../../packages/core-api/src/modules/contest-management/contest-opening';
 import { createEventPageHandlers } from '../../../packages/core-api/src/modules/event-pages/handler';
 import { EventPageService, type EventPageServiceDeps, type EventPageReadView, type EventPageView } from '../../../packages/core-api/src/modules/event-pages/service';
@@ -19,6 +19,11 @@ import { withTypeDefinition } from '../../support/contest-type-definitions';
 
 const STAMP = new Date('2026-10-01T00:00:00.000Z');
 const PAGE: EventPage = { id: 'page-cw', sport: Sport.FOOTBALL, sportUrlSegment: 'football', sportLeagueUrlSegment: 'nfl', urlSegment: 'championship-weekend', displayOrder: 20, isActive: true, redirectTo: null, sportLeagueId: 'cw', sportLeagueName: 'Championship Weekend', sportLeagueCompetitionSlotId: 'conference-championships' };
+/** A slot definition a setup lists. */
+function listedSlot(id: string): ContestTemplateSlot {
+  return { id: id, key: id, name: null, slotKind: SlotKind.SEMIFINAL, weekNumber: null, sportLeagueCompetitionId: 'postseason', competitionCode: 'POSTSEASON', competitionOrderIndex: 1, phase: LeaguePhase.POSTSEASON, matchFormat: MatchFormat.HEAD_TO_HEAD };
+}
+
 const OFFER: EventPageOffer = {
   id: 'tiered',
   eventPageId: PAGE.id,
@@ -27,7 +32,7 @@ const OFFER: EventPageOffer = {
     coverageMode: TemplateCoverageMode.ONE_SLOT,
     tiebreaker: null,
     scoring: TEST_SCORING,
-    slots: [],
+    slots: [listedSlot(PAGE.sportLeagueCompetitionSlotId)],
     sportLeagueId: 'cw',
     contestType: ContestType.TIERED,
     templateKey: 'cw-tiered',
@@ -99,7 +104,7 @@ async function appWithNextUp(closes: { page: () => Date; superBowl: () => Date }
       findByUrlSegments: () => Promise.resolve(PAGE),
       findActive: () => Promise.resolve([PAGE, superBowl]),
       findActiveOfEvents: () => Promise.resolve([PAGE, superBowl]),
-      findOffers: () => Promise.resolve([OFFER, { ...OFFER, id: 'sb-tiered', eventPageId: superBowl.id }]),
+      findOffers: () => Promise.resolve([OFFER, { ...OFFER, id: 'sb-tiered', eventPageId: superBowl.id, template: { ...OFFER.template, slots: [listedSlot(superBowl.sportLeagueCompetitionSlotId)] } }]),
     },
     sportEvents: { findSlotsNotOver: (definitionIds) => Promise.resolve(definitionIds.map((definitionId) => [slot(definitionId)])) },
     clutchCardOffering: { findOfferingLeagueIds: () => Promise.resolve(new Set<string>()) },

@@ -15,6 +15,10 @@ import {
   SportStat,
   TemplateCoverageMode,
   type ContestConfigTemplate,
+  LeaguePhase,
+  MatchFormat,
+  SlotKind,
+  type ContestTemplateSlot,
   type EventPage,
   type EventPageNextSlot,
   type EventPageOffer,
@@ -27,14 +31,20 @@ import { withTypeDefinition } from '../../support/contest-type-definitions';
 const STAMP = new Date('2026-10-01T00:00:00.000Z');
 const DEFAULT_CLOSES_AT = new Date('2027-01-09T18:00:00.000Z');
 
-function template(id: string, rules: ContestConfigTemplate['rules']): ContestConfigTemplate {
+/** A slot definition a template lists. */
+function listedSlot(id: string): ContestTemplateSlot {
+  return { id, key: id, name: null, slotKind: SlotKind.SEMIFINAL, weekNumber: null, sportLeagueCompetitionId: 'postseason', competitionCode: 'POSTSEASON', competitionOrderIndex: 1, phase: LeaguePhase.POSTSEASON, matchFormat: MatchFormat.HEAD_TO_HEAD };
+}
+
+/** A setup listing the page's slot, unless a case names others. */
+function template(id: string, rules: ContestConfigTemplate['rules'], slotDefinitionIds: readonly string[] = ['conference-championships']): ContestConfigTemplate {
   return withTypeDefinition({
     id,
     sportLeagueId: 'nfl',
     coverageMode: TemplateCoverageMode.ONE_SLOT,
     tiebreaker: null,
     scoring: TEST_SCORING,
-    slots: [],
+    slots: slotDefinitionIds.map(listedSlot),
     contestType: rules.contestType,
     templateKey: id,
     name: id,
@@ -61,6 +71,11 @@ function offer(id: string, overrides: Partial<EventPageOffer>): EventPageOffer {
     isPrimary: false,
     ...overrides,
   };
+}
+
+/** The offer on another page, its setup listing that page's slot. */
+function onPage(page: EventPage, each: EventPageOffer): EventPageOffer {
+  return { ...each, eventPageId: page.id, template: { ...each.template, slots: [listedSlot(page.sportLeagueCompetitionSlotId)] } };
 }
 
 const TIERED = offer('tiered', {
@@ -176,7 +191,7 @@ describe('EventPageService', () => {
     const none = { ...PAGE, id: 'page-wc', urlSegment: 'wild-card-weekend', displayOrder: 10, sportLeagueCompetitionSlotId: 'wild-card' };
     const { service, reads } = build({
       pages: [none, PAGE, later],
-      offers: [{ ...TIERED, eventPageId: none.id }, TIERED, { ...CLUTCH, eventPageId: later.id }, CLUTCH],
+      offers: [onPage(none, TIERED), TIERED, onPage(later, CLUTCH), CLUTCH],
       slots: {
         'wild-card': [nextSlot('wc-2027', '2027-01-10T18:00:00.000Z')],
         'conference-championships': [nextSlot('cw-2027', '2027-01-24T20:00:00.000Z')],
@@ -194,7 +209,7 @@ describe('EventPageService', () => {
     const second = { ...PAGE, id: 'page-2', urlSegment: 'wild-card-weekend', displayOrder: 2, sportLeagueCompetitionSlotId: 'nfl-playoffs' };
     const { service, reads, asked } = build({
       pages: [PAGE, second],
-      offers: [TIERED, { ...BRACKET, eventPageId: second.id, isPrimary: true }, SQUARES],
+      offers: [TIERED, onPage(second, { ...BRACKET, isPrimary: true }), SQUARES],
       slots: {
         'conference-championships': [nextSlot('cw-2027', '2027-01-24T20:00:00.000Z')],
         'nfl-playoffs': [nextSlot('playoffs-2027', '2027-01-09T18:00:00.000Z')],
@@ -263,15 +278,15 @@ describe('EventPageService', () => {
     expect(eventPagesChangeAt([{ page: PAGE, offers: [] }])).toBeNull();
   });
 
-  it('asks about each offer by its template\'s contest type, scoring and slots and the Season slot it would start at (#2015)', async () => {
+  it('asks about each offer by its template\'s contest type, scoring, the slots it would cover from its start and the Season slot it would start at (#2015, #4416)', async () => {
     const { service, asked } = build({ slots: { 'conference-championships': [nextSlot('cw-2027', '2027-01-24T20:00:00.000Z')] } });
 
     await service.getPage({ sportUrlSegment: 'football', sportLeagueUrlSegment: 'nfl', urlSegment: 'championship-weekend' });
 
     expect(asked.map((each) => each.setup)).toEqual([
-      withTypeDefinition({ contestType: ContestType.TIERED, scoring: TEST_SCORING, coverage: { slotDefinitionIds: [] }, startSlot: { seasonSlotId: 'slot-cw-2027', slotDefinitionId: 'conference-championships' } }),
-      withTypeDefinition({ contestType: ContestType.BRACKET, scoring: TEST_SCORING, coverage: { slotDefinitionIds: [] }, startSlot: { seasonSlotId: 'slot-cw-2027', slotDefinitionId: 'conference-championships' } }),
-      withTypeDefinition({ contestType: ContestType.SQUARES, scoring: TEST_SCORING, coverage: { slotDefinitionIds: [] }, startSlot: { seasonSlotId: 'slot-cw-2027', slotDefinitionId: 'conference-championships' } }),
+      withTypeDefinition({ contestType: ContestType.TIERED, scoring: TEST_SCORING, coverage: { slotDefinitionIds: ['conference-championships'] }, startSlot: { seasonSlotId: 'slot-cw-2027', slotDefinitionId: 'conference-championships' } }),
+      withTypeDefinition({ contestType: ContestType.BRACKET, scoring: TEST_SCORING, coverage: { slotDefinitionIds: ['conference-championships'] }, startSlot: { seasonSlotId: 'slot-cw-2027', slotDefinitionId: 'conference-championships' } }),
+      withTypeDefinition({ contestType: ContestType.SQUARES, scoring: TEST_SCORING, coverage: { slotDefinitionIds: ['conference-championships'] }, startSlot: { seasonSlotId: 'slot-cw-2027', slotDefinitionId: 'conference-championships' } }),
     ]);
   });
 
@@ -291,6 +306,19 @@ describe('EventPageService', () => {
     ]);
   });
 
+  it('leaves out an offer whose setup does not list the page\'s slot, which Create contest would refuse, and asks nothing about it (#4416)', async () => {
+    const elsewhere = { ...template('playoffs-bracket', { contestType: ContestType.BRACKET }, ['wild-card', 'super-bowl']), coverageMode: TemplateCoverageMode.FROM_SLOT };
+    const { service, asked } = build({
+      offers: [TIERED, offer('elsewhere', { template: elsewhere, sortOrder: 2 })],
+      slots: { 'conference-championships': [nextSlot('cw-2027', '2027-01-24T20:00:00.000Z')] },
+    });
+
+    const view = await service.getPage({ sportUrlSegment: 'football', sportLeagueUrlSegment: 'nfl', urlSegment: 'championship-weekend' });
+
+    expect(view.offers.map((each) => each.offer.id)).toEqual(['tiered']);
+    expect(asked.map((each) => each.setup.contestType)).toEqual([ContestType.TIERED]);
+  });
+
   it('shows an active page between seasons with no offers', async () => {
     const { service } = build({});
 
@@ -300,7 +328,7 @@ describe('EventPageService', () => {
   });
 
   it('answers a retired page with its successor, no offers and no next up, without reading its offers\' slots', async () => {
-    const { service, asked } = build({ pages: [PAGE, RETIRED], offers: [{ ...SQUARES, eventPageId: RETIRED.id }] });
+    const { service, asked } = build({ pages: [PAGE, RETIRED], offers: [onPage(RETIRED, SQUARES)] });
 
     const view = await service.getPage({ sportUrlSegment: 'football', sportLeagueUrlSegment: 'nfl', urlSegment: 'conference-weekend' });
 
@@ -332,7 +360,7 @@ describe('EventPageService', () => {
     const other: EventPage = { ...PAGE, id: 'page-finals', sport: Sport.BASKETBALL, sportUrlSegment: 'basketball', urlSegment: 'nba-finals', sportLeagueId: 'nba', sportLeagueName: 'NBA', sportLeagueCompetitionSlotId: 'nba-finals' };
     const { service } = build({
       pages: [PAGE, RETIRED, other],
-      offers: [{ ...SQUARES, isPrimary: true }, { ...SQUARES, id: 'finals-squares', eventPageId: other.id, isPrimary: true }],
+      offers: [{ ...SQUARES, isPrimary: true }, onPage(other, { ...SQUARES, id: 'finals-squares', isPrimary: true })],
       slots: { 'conference-championships': [nextSlot('cw-2027', '2027-01-24T20:00:00.000Z')], 'nba-finals': [nextSlot('finals-2027', '2027-06-03T00:30:00.000Z')] },
     });
 
@@ -350,11 +378,11 @@ describe('EventPageService', () => {
     const { service } = build({
       pages: [superBowl, PAGE, proBowl, between],
       offers: [
-        { ...TIERED, id: 'sb-card', eventPageId: superBowl.id },
+        onPage(superBowl, { ...TIERED, id: 'sb-card' }),
         TIERED,
         // The Pro Bowl's only showing offer is not its primary one, so it has no slot heading it.
-        { ...SQUARES, id: 'pb-squares', eventPageId: proBowl.id },
-        { ...TIERED, id: 'between-card', eventPageId: between.id },
+        onPage(proBowl, { ...SQUARES, id: 'pb-squares' }),
+        onPage(between, { ...TIERED, id: 'between-card' }),
       ],
       slots: {
         'super-bowl': [nextSlot('sb-2027', '2027-02-07T23:30:00.000Z')],
@@ -371,7 +399,7 @@ describe('EventPageService', () => {
     const superBowl: EventPage = { ...PAGE, id: 'page-sb', urlSegment: 'super-bowl', displayOrder: 10, sportLeagueCompetitionSlotId: 'super-bowl' };
     const { service } = build({
       pages: [superBowl, PAGE],
-      offers: [{ ...TIERED, id: 'sb-card', eventPageId: superBowl.id }, TIERED],
+      offers: [onPage(superBowl, { ...TIERED, id: 'sb-card' }), TIERED],
       slots: {
         'super-bowl': [nextSlot('sb-2027', null)],
         'conference-championships': [nextSlot('cw-2027', '2027-01-24T20:00:00.000Z')],
@@ -398,7 +426,7 @@ describe('EventPageService', () => {
       'pro-bowl': [nextSlot('pb-2027', null)],
       masters: [nextSlot('masters-2027', '2027-01-30T12:00:00.000Z')],
     });
-    const primaryOn = (page: EventPage) => ({ ...TIERED, id: `${page.id}-card`, eventPageId: page.id });
+    const primaryOn = (page: EventPage) => onPage(page, { ...TIERED, id: `${page.id}-card` });
     const LOOKUP = { sportUrlSegment: 'football', sportLeagueUrlSegment: 'nfl', urlSegment: 'championship-weekend' };
 
     it('names the sport\'s soonest page starting after this one, never one before it, an undated one or another sport\'s', async () => {
@@ -452,7 +480,7 @@ describe('EventPageService', () => {
     const LATER: EventPage = { ...PAGE, id: 'page-later', urlSegment: 'playoffs', displayOrder: 40 };
     const { service } = build({
       pages: [PAGE, LATER, { ...RETIRED, isActive: false }],
-      offers: [TIERED, SQUARES, { ...SQUARES, id: 'later-squares', eventPageId: LATER.id }, { ...SQUARES, id: 'retired-squares', eventPageId: RETIRED.id }],
+      offers: [TIERED, SQUARES, onPage(LATER, { ...SQUARES, id: 'later-squares' }), onPage(RETIRED, { ...SQUARES, id: 'retired-squares' })],
       slots: {
         'conference-championships': [nextSlot('cw-2027', '2027-01-24T20:00:00.000Z'), nextSlot('cw-2028', '2028-01-23T20:00:00.000Z')],
       },
