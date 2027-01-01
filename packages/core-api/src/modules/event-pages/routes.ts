@@ -71,7 +71,7 @@ export function eventPagesModule(fastify: FastifyInstance, opts: EventPagesModul
     schema: {
       tags: TAGS,
       summary: 'Get how a contest type\'s coming offers score players',
-      description: `Purpose: the ways contests of one contest type score players, for a visitor on that type's own page (the Clutch Card page's card types). Returns: each scoring profile the type's offers on the coming event pages score by, once, with its weights and the sport leagues that use it. None when no such offer is coming. Don't use for: the coming events themselves. Use listEventPages. How a contest already created scores. Use getContest. ${PUBLIC}`,
+      description: `Purpose: the ways contests of one contest type score players, for a visitor on that type's own page (the Clutch Card page's card types). Returns: each scoring profile the type's offers on the coming event pages score by, once, with its weights and the sport leagues that use it. None when no such offer is coming. Don't use for: the coming events themselves. Use listEventPages. ${PUBLIC}`,
       operationId: 'getEventPageScoringProfiles',
       querystring: schemaRef('EventPageScoringProfilesQuery'),
       response: { 200: schemaRef('EventPageScoringProfilesResponse'), 400: schemaRef('ErrorEnvelope') },

@@ -345,6 +345,16 @@ describe('ContestManagementService.offeringAtSlot', () => {
     expect(deps.contests.findRunningShapesByLeague).not.toHaveBeenCalled();
   });
 
+  it('answers that the league already has squares on a slot of several games when it has them on one of its games, since an offering names no game, though createContest would take another game', async () => {
+    const squares = { ...template('squares-round', ContestType.SQUARES, TemplateCoverageMode.ONE_SLOT, [CHAMPIONSHIP]), rules: testRules(ContestType.SQUARES) };
+    const onOneGame = { ...contest('contest-squares', ContestType.SQUARES, ['slot-championship'], squares.id), squaresGame: { sportEventRoundMatchGameId: 'game-1' } };
+    const { service: management } = service([onOneGame], [squares]);
+
+    const read = await management.offeringAtSlot({ leagueId: 'league-1', templateId: squares.id, seasonSlotId: 'slot-championship' });
+
+    expect([read.setUpRefusal, read.existingContestId]).toEqual([LeagueOfferRefusal.ALREADY_RUNNING, 'contest-squares']);
+  });
+
   it('answers that the league already has the contest, before its plan\'s limit, when both would stop it', async () => {
     const fifty = Array.from({ length: 50 }, (_, index) => `sport-league-${String(index)}`);
     const { service: management } = service([contest('contest-sb', ContestType.CLUTCH_CARD, ['slot-super-bowl'], SUPER_BOWL_CARD.id)], undefined, { sportLeaguesUsed: fifty });
