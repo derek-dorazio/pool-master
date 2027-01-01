@@ -51,7 +51,8 @@ function Contest({ send, start = {} }: { send: (request: Request) => Promise<Ans
       schema={zRequest}
       testId="contest"
       title="Contest"
-      savedValues={() => values}
+      // A password in the answer, so the boxes are empty only if the form itself empties them.
+      savedValues={() => ({ ...values, password: "from-the-answer" })}
       values={values}
       write={write}
     />

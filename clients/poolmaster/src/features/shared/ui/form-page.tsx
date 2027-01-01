@@ -45,7 +45,7 @@ export type FormPageProps<Schema extends FormSchema, TAnswer, TRequest extends W
 
 /**
  * What the page does once saved: it goes where `then` says, or stays and shows what was saved. A
- * form that edits says which, always. One that creates or submits may say neither, where its page
+ * form that edits says which, always. One that creates may say neither, where its page
  * puts something else in its place once the new thing is there.
  */
 export type OnceSaved<Schema extends FormSchema, TAnswer> =
@@ -55,8 +55,7 @@ export type OnceSaved<Schema extends FormSchema, TAnswer> =
       /** The form's `values` again, from the write's answer: the API may have tidied what was typed. */
       savedValues: (answer: TAnswer) => FormStart<Schema>;
     }
-  | { creates: string; then?: undefined; savedValues?: undefined }
-  | { submits: string; then?: undefined; savedValues?: undefined };
+  | { creates: string; then?: undefined; savedValues?: undefined };
 
 /**
  * The form as a page: a `Page` whose body is the fields in one card and one row with Cancel and the
