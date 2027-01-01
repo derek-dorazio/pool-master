@@ -332,7 +332,7 @@ describe('RootAdminProfilesPage', () => {
     await userEvent.selectOptions(screen.getByTestId('root-admin-tier-profile-editor-last-tier'), 'CAPPED');
     await userEvent.click(screen.getByTestId('root-admin-tier-profile-editor-save'));
     expect(await screen.findByText('Enter the most the last tier takes.')).toBeInTheDocument();
-    expect(screen.queryByText('A capped last tier needs the most it takes, and one that takes everyone left has no cap.')).not.toBeInTheDocument();
+    expect(screen.queryByText(/These tiers do not fit together/)).not.toBeInTheDocument();
     expect(mocks.createPlatformTierProfile).toHaveBeenCalledTimes(1);
 
     await userEvent.type(screen.getByTestId('root-admin-tier-profile-editor-last-tier-max'), '9');
@@ -379,6 +379,25 @@ describe('RootAdminProfilesPage', () => {
         ranges: [{ tierNumber: 1, fromValue: 1, toValue: 2 }, { tierNumber: 2, fromValue: 3, toValue: 4 }, { tierNumber: 3, fromValue: 5, toValue: null }],
       },
     })));
+  });
+
+  it('shows the server\'s refusal of ranges that do not follow on above the form, in words about the ranges', async () => {
+    seed();
+    mocks.createPlatformTierProfile.mockResolvedValue({
+      error: { error: { code: 'PLATFORM_TIER_PROFILE_INVALID', kind: 'VALIDATION', message: 'For the log.', details: { field: 'ranges' } } },
+      response: { status: 422 },
+    });
+    renderPage();
+
+    await userEvent.click(await screen.findByTestId('root-admin-tier-profiles-new'));
+    await userEvent.type(await screen.findByTestId('root-admin-tier-profile-editor-code'), 'GAPPED');
+    await userEvent.type(screen.getByTestId('root-admin-tier-profile-editor-name'), 'Gapped');
+    await userEvent.type(screen.getByTestId('root-admin-tier-profile-editor-description'), 'Ranges with a gap.');
+    await userEvent.selectOptions(screen.getByTestId('root-admin-tier-profile-editor-type'), 'RANGES');
+    await userEvent.type(screen.getByTestId('root-admin-tier-profile-editor-range-to-0'), '2');
+    await userEvent.click(screen.getByTestId('root-admin-tier-profile-editor-save'));
+
+    expect(await screen.findByText(/Ranges follow on from each other with no gap or overlap/)).toBeInTheDocument();
   });
 
   it('shows the server\'s refusal to delete a tier profile a sport league names, keeping the dialog open', async () => {

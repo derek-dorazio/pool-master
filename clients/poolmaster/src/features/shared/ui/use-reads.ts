@@ -26,8 +26,7 @@ export type ReadsData<TReads extends Reads> = TReads extends Read
 /**
  * Why a read failed, by the API's answer: the thing is not there, it is not this viewer's to
  * see, it was refused for another reason (`isRefusal`), or something went wrong, which
- * reading again may put right. A screen never reads
- * an error's kind, a status or a refusal's code.
+ * reading again may put right. A screen never reads an error's kind, a status or a refusal's code.
  */
 export type ReadFailure =
   /** `read` is the read's place among the reads given; `code` is the API's reason. */
