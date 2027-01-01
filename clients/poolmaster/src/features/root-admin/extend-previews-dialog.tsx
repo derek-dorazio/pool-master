@@ -8,10 +8,9 @@ import { customerLeagueReads } from './use-customers-query';
 
 const extendPreviewsWrite = apiWrite(extendRunningPlanRenewalsMutation, {
   invalidates: () => [...customerLeagueReads(), ...leagueListReads()],
-  saved: ({ extendedCount }) => ({
-    title: displayString('page.rootAdmin.extendPreviewsSaved', { count: extendedCount }),
-    tone: 'success',
-  }),
+  saved: ({ extendedCount }) => (extendedCount === 0
+    ? { title: displayString('page.rootAdmin.extendPreviewsNone'), tone: 'default' }
+    : { title: displayString('page.rootAdmin.extendPreviewsSaved', { count: extendedCount }), tone: 'success' }),
   refused: { fallback: displayString('page.rootAdmin.extendPreviewsNotSaved') },
   log: { feature: 'root-admin-customer-leagues', action: 'previews.extend' },
 });

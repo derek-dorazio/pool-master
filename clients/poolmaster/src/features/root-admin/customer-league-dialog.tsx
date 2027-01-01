@@ -3,7 +3,7 @@ import { displayString, enumLabel } from '@poolmaster/contract/display-strings';
 import { zUpdateCustomerLeaguePlanRequest } from '@poolmaster/contract/sdk/schemas';
 import { useQuery } from '@tanstack/react-query';
 import { leagueListReads } from '@/features/leagues/use-leagues-query';
-import { FormDialog, formatDateWords, useDisplayPreferences } from '@/features/shared/ui';
+import { FormDialog } from '@/features/shared/ui';
 import { listCustomerLeaguesOptions, updateCustomerLeaguePlanMutation } from '@/lib/api';
 import { apiWrite } from '@/lib/api-writes';
 import { customerLeagueReads } from './use-customers-query';
@@ -25,7 +25,6 @@ const PLANS = explicitOrderValues(LeaguePlanOrder).map((plan) => ({ value: plan,
  * shows, so the form takes its league from there; a link to a league that is gone opens nothing.
  */
 export function CustomerLeagueDialog({ leagueId, onClose }: { leagueId: string; onClose: () => void }) {
-  const preferences = useDisplayPreferences();
   const { data: league } = useQuery({
     ...listCustomerLeaguesOptions(),
     select: ({ leagues }) => leagues.find(({ id }) => id === leagueId),
@@ -33,9 +32,6 @@ export function CustomerLeagueDialog({ leagueId, onClose }: { leagueId: string; 
   if (league === undefined) return null;
   return (
     <FormDialog
-      description={league.giftEndsAt === null
-        ? displayString('page.rootAdmin.customerLeagueNoPreview')
-        : displayString('page.rootAdmin.customerLeaguePreviewEnds', { date: formatDateWords(league.giftEndsAt, preferences, { timeStyle: null }) })}
       fields={(field) => [
         field.select('plan', { label: displayString('page.rootAdmin.customerLeaguesPlan'), options: PLANS }),
         field.number('extendRenewalMonths', {
