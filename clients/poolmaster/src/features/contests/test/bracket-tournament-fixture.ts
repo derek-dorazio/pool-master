@@ -1,4 +1,5 @@
 import type { GamePicksResponse } from '@/lib/api';
+import type { BracketFacts } from './bracket-fixtures';
 import { neutralSides } from './game-pick-sides';
 import { TOURNAMENT_ROUND_SLOTS } from './round-slots';
 
@@ -33,7 +34,7 @@ function slug(name: string): string {
 }
 
 /** Every team of the bracket, by name. */
-export const TOURNAMENT_TEAMS: ReadonlyMap<string, Team> = new Map(REGIONS.flatMap((region) => NAMES[region].map((name, index) => {
+const TOURNAMENT_TEAMS: ReadonlyMap<string, Team> = new Map(REGIONS.flatMap((region) => NAMES[region].map((name, index) => {
   const seedNumber = SEED_ORDER[index];
   return [name, { sportEventParticipantId: `sep-${slug(name)}`, participantId: `participant-${slug(name)}`, name, shortName: null, seedNumber }] as const;
 })));
@@ -49,7 +50,7 @@ function chalk(home: Team, away: Team): Team {
   return (away.seedNumber ?? 99) < (home.seedNumber ?? 99) ? away : home;
 }
 
-export function tournamentGames({
+export function tournamentBracket({
   playedRounds,
   realUpsets = [],
   upsets = [],
@@ -60,7 +61,7 @@ export function tournamentGames({
   realUpsets?: ReadonlyArray<readonly [number, string]>;
   /** The teams the entry picked over a better seed, by round number and name. */
   upsets?: ReadonlyArray<readonly [number, string]>;
-}): Game[] {
+}): BracketFacts {
   const games: Game[] = [];
   const realOut = new Set<string>();
   let realSides: Array<Team | null> = REGIONS.flatMap((region) => NAMES[region].map(teamNamed));
@@ -98,9 +99,10 @@ export function tournamentGames({
         status: played ? 'COMPLETED' : 'SCHEDULED',
         isNeutralSite: true,
         ...seedGroupOf(regionSize >= 2 ? REGIONS[Math.floor(index / regionSize)] : null),
-        sides: roundNumber === 1 || roundNumber <= playedRounds + 1
+        sides: (roundNumber === 1 || roundNumber <= playedRounds + 1
           ? neutralSides(home, away, { predictedOne: predictedHome, predictedTwo: predictedAway })
-          : neutralSides(null, null, { predictedOne: predictedHome, predictedTwo: predictedAway }),
+          : neutralSides(null, null, { predictedOne: predictedHome, predictedTwo: predictedAway })
+        ).map((side) => (winner ? { ...side, outcome: side.team === winner ? 'WON' : 'LOST' } : side)),
         locked: true,
         inSlate: true,
         canPick: false,
@@ -122,7 +124,13 @@ export function tournamentGames({
     realSides = nextReal;
     pickedSides = nextPicked;
   }
-  return games;
+  const finalPick = games.find((game) => game.isFinal)?.pick;
+  const [champion] = pickedSides;
+  return {
+    games,
+    currentRoundNumber: playedRounds < TOURNAMENT_ROUND_SLOTS.length ? playedRounds + 1 : null,
+    champion: champion ? { team: champion, fedSeat: null, isOut: finalPick?.outcome === 'BUSTED' } : null,
+  };
 }
 
 /**
@@ -130,8 +138,8 @@ export function tournamentGames({
  * its later pick of Michigan over Texas A&M is out too; Kentucky beat Houston in the Sweet 16, as
  * the entry picked. Auburn is its champion, still in.
  */
-export function midTournamentGames(): Game[] {
-  return tournamentGames({
+export function midTournamentBracket(): BracketFacts {
+  return tournamentBracket({
     playedRounds: 3,
     realUpsets: [[1, 'UC San Diego'], [1, 'Akron'], [2, 'Akron'], [1, 'Norfolk St.'], [3, 'Kentucky']],
     upsets: [[2, 'Michigan'], [1, 'Akron'], [3, 'Kentucky'], [4, 'Kentucky']],

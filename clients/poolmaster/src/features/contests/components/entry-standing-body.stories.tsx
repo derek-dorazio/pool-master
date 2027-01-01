@@ -2,13 +2,12 @@ import type { ComponentProps } from 'react';
 import type { StoryObj } from '@storybook/react-vite';
 import type { ContestDetailDto } from '@/lib/api';
 import type { GalleryMeta } from '../../../../.storybook/inventory';
-import { BracketView } from '../bracket-view';
 import { bracketContestFixture, bracketStandingFixture } from '../test/bracket-fixtures';
 import { ContestPageScene } from '../test/contest-page-scene';
 import { pickEmPicks, rosterPicks, standingWith, survivorPicks } from '../test/entry-standing-fixtures';
 import { golfLineup, rosterContestFixture } from '../test/leaderboard-fixtures';
 import { pickEmBoardContestFixture } from '../test/pick-em-fixtures';
-import { EntryRows, EntryStandingBody, LineupTable } from './index';
+import { BracketView, EntryRows, EntryStandingBody, LineupTable } from './index';
 
 function BodyStory({ contest, ...props }: ComponentProps<typeof EntryStandingBody> & { contest: ContestDetailDto }) {
   return <ContestPageScene contest={contest}><EntryStandingBody contest={contest} {...props} /></ContestPageScene>;
