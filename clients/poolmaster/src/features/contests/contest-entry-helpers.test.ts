@@ -1,9 +1,9 @@
 import { ContestStatus, ContestType } from '@poolmaster/contract';
 import { describe, expect, it } from 'vitest';
 import {
-  getCompletionStats,
   getContestPhaseLabel,
   getNextIncompleteGroupId,
+  rosterProgressItems,
 } from './contest-entry-helpers';
 
 describe('contest entry helpers', () => {
@@ -17,13 +17,13 @@ describe('contest entry helpers', () => {
     expect(getContestPhaseLabel({ contestType: ContestType.TIERED, status: ContestStatus.ACTIVE }, false)).toBe('Live');
   });
 
-  it('counts full tiers, picks made and picks needed across the lineup', () => {
-    expect(getCompletionStats([
-      { picksFromGroup: 2, selectedParticipantIds: ['a', 'b'] },
-      { picksFromGroup: 2, selectedParticipantIds: ['c'] },
-      { picksFromGroup: 1, selectedParticipantIds: [] },
-    ])).toEqual({ completedTiers: 1, totalSelections: 3, requiredSelections: 5 });
-    expect(getCompletionStats([])).toEqual({ completedTiers: 0, totalSelections: 0, requiredSelections: 0 });
+  it('shows the picks made against the picks needed across every tier', () => {
+    const group = (groupId: string, picksFromGroup: number, selectedParticipantIds: string[]) => ({ groupId, groupName: groupId, picksFromGroup, selectedParticipantIds });
+    const [picked] = rosterProgressItems({
+      isBudget: false, isEditable: false, lineupSummary: null,
+      selectionGroups: [group('a', 2, ['p1', 'p2']), group('b', 2, ['p3']), group('c', 1, [])],
+    });
+    expect(picked.value).toBe('3 of 5');
   });
 
   it('names the first tier still short of picks, and null once every tier is full', () => {

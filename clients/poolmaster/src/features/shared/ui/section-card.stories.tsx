@@ -32,7 +32,7 @@ const meta = {
       {
         piece: { SectionCard },
         kind: "composite",
-        job: "The one section look: a title bar with a rule, a body of rows or one empty line, and an optional footer link. Given `reads` it runs them and draws loading, failed and empty itself; given `views` it draws the list switch in its title bar. Its parts (SectionTitle, SectionRows, SectionRow, SectionEmpty, SectionBody, SectionNote, SectionStack, SectionFooterLink) own their type and colours.",
+        job: "The one section look: a title bar with a rule, a body of rows or one empty line, and an optional footer link. Given `reads` it runs them and draws loading, failed and empty itself; given `views` it draws the list switch in its title bar. Its parts (SectionTitle, SectionRows, SectionRow, SectionEmpty, SectionBody, SectionNote, SectionStack, SectionFooterLink) own their type and colours. A row that opens a page shows an arrow and is pressable as a whole; a row that tints does something when pressed, and one with neither does nothing.",
         useWhen: "Any part of a page with a title, on any page.",
         notWhen: [
           { when: "a page's headline numbers stand alone", use: { MetricGrid } },
@@ -257,6 +257,24 @@ export const WithIcons: Story = {
           name="Best finishes"
           value="8"
         />
+      </SectionRows>
+    ),
+  },
+};
+
+/** Tint means pressing the row does something; the arrow means it goes somewhere. */
+export const RowEnds: Story = {
+  args: {
+    title: "Rows",
+    children: (
+      <SectionRows>
+        <SectionRow facts="Opens its page" name="Masters Tournament" to="/c/1" value="3rd" />
+        <SectionRow facts="Opens nothing" name="Deleted contest" value="$49" />
+        <SectionRow control={<Checkbox />} facts="Pressing it ticks the box" name="Weekly email" />
+        <SectionRow actions={<Button size="sm">Edit picks</Button>} facts="Opens its page, and has a button" name="Rose Bowl Pick'em" to="/c/2" />
+        <SectionRow actions={<Button size="sm" variant="secondary">Remove</Button>} facts="Only a button" name="Sam Rivera" />
+        <SectionRow facts="A long name wraps, and its figure and arrow stay on its first line" name="Up to 100 entries for Rose Bowl Pick'em, given free by the commissioner: thank you for running the test league through a whole season" to="/c/3" value="$0" />
+        <SectionRow actions={<Button size="sm" variant="secondary">Remove</Button>} facts="Beside a button" name="Up to 100 entries for Rose Bowl Pick'em, given free by the commissioner: thank you for running the test league through a whole season" to="/c/4" />
       </SectionRows>
     ),
   },

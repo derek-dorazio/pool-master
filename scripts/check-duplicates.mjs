@@ -1,7 +1,7 @@
 /**
  * #1287 — the web app does not grow a second copy of a component.
  *
- * The rule of two (`rules/react-ui-rules.md` §5 *Component Reuse Threshold*) says the second
+ * The rule of two (`rules/react-ui-rules.md` §5 *Where Page Code Lives*) says the second
  * copy of a card, row, table or section gets extracted. This check makes a new copy fail CI:
  * jscpd, a token-based copy detector, lists every near-identical block in
  * `clients/poolmaster/src` (tests left out), and any copy fails: extract it instead. There is no
@@ -94,7 +94,7 @@ async function main() {
     }
   }
   if (clones.length > 0) {
-    console.error('Extract the shared piece instead of copying it: rules/react-ui-rules.md §5 *Component Reuse Threshold*.');
+    console.error('Extract the shared piece instead of copying it: rules/react-ui-rules.md §5 *Where Page Code Lives*.');
     process.exit(1);
   }
   console.log(`Duplicate check OK: no copies (${seconds}s).`);

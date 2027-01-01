@@ -661,7 +661,7 @@ administration area (root admin included), reusing the same shared components.
     status and also the snake-draft contest type, so no button or link uses
     it as a verb or noun: **Create contest**, **Save**, **Delete contest**,
     **Open to league**, **Finish setup**. The status label itself stays as
-    `contestStatusLabel` gives it. A list row has one action naming the next
+    `enumLabel` gives it. A list row has one action naming the next
     step (Finish setup before a contest opens, Manage after).
 11. **Formats and tiers in plain words.** A contest's format is its name
     ("Tiered", from `formatContestTypeName`) and its rules one sentence
@@ -1019,9 +1019,9 @@ tested is `docs/EMAIL-DELIVERY.md`; this section is what an email looks like and
    row. Every other email has the brand bar only. The event's name sits in the band, never in
    the picture, so the email still reads when a mail client blocks images.
 3. **One gold button per email**, for the one thing it wants done. Other links are plain text.
-   A contest's leaderboard link goes to the contest page (`buildContestUrl`); each of the
+   A contest's leaderboard link goes to the contest page; each of the
    reader's own entries an email names, the entry receipt's included, links to that entry's page
-   (`buildEntryUrl`; §12 *League Pages and Commissioner Tools* item 7), which is the pick screen
+   (§12 *League Pages and Commissioner Tools* item 7), which is the pick screen
    while its owner can still change it and its results after.
 4. **Shared pieces, not one-offs.** A default contest setup offered to a commissioner is a tile
    (its way to play's How to Play picture, the format, the setup and its description, the whole
@@ -1076,7 +1076,7 @@ extra text answers:
 | "How does this work?" | `HelpTip` | **?** right after a page title, section title or form label | Mouse hover, or Enter on its button; tap on a phone |
 | "Who or what is this?" | `DetailsPeek` | **i** right after one thing's name (entry, event, golfer, team, contest), or its status glyph; or a value itself, dotted underneath, such as a game's score opening that game's stats; or a board's cell itself, such as a squares box opening its holder | Mouse hover after a short delay, Enter on its button, or a tap |
 | "Show me the breakdown." | `ExpandableRow` | Chevron at the row's right end | Click or tap only; stays open |
-| "You must know this now." | `Notice` | **!** with its tone, right above what it affects | Always visible |
+| "You must know this now." | `Notice` | Its tone's mark (**i** for info, a warning triangle, a cross in a circle for danger, a tick for success), right above what it affects | Always visible |
 
 1. **No inline explainer text.** No sentence in a page, section or form body says
    what the page, section or setting is or how it works. It goes in a `HelpTip`

@@ -7,11 +7,8 @@
  * (from a timed start). `LockTimeService` is the one writer; every reader asks `isLocked`.
  */
 import { calendarDayIn, wallClockInstant } from './calendar-weeks';
+import { DAY_MS, HOUR_MS, MINUTE_MS } from './durations';
 import { LockSource, LockSourceOrder, SeasonSlotStatus, StartPrecision } from '@poolmaster/contract';
-
-const MINUTE_MS = 60 * 1000;
-/** A day of 24 hours in milliseconds: a unit, for a band or a wait, never a calendar day (`dayOnlyDay` gives those). */
-export const DAY_MS = 24 * 60 * MINUTE_MS;
 
 /** A sport league's lock profile, as the lock rule reads it (`PlatformLockProfile`). */
 export interface LockProfile {
@@ -93,10 +90,10 @@ export interface DayOnlyDay {
  * read cannot work out each row's zone, so it takes a day-only start or end this much either side of
  * its stored day and narrows each row by `dayOnlyDay` (#3097, #3098, #3570).
  */
-export const DAY_ONLY_BAND_MS = 14 * 60 * MINUTE_MS;
+export const DAY_ONLY_BAND_MS = 14 * HOUR_MS;
 
 /** How long after the same day in UTC the westernmost zone's day ends (UTC-12). */
-const WESTERNMOST_OFFSET_MS = 12 * 60 * MINUTE_MS;
+const WESTERNMOST_OFFSET_MS = 12 * HOUR_MS;
 
 /**
  * The one owner of a day-only day (#3097, #3098, #3570): a start or end fed as a day only

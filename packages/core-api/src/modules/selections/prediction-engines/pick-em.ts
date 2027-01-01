@@ -90,7 +90,9 @@ export const pickEmPredictionEngine: PredictionEngine = {
       ? values.every((value) => value !== null && value >= 1 && value <= confidenceCount)
         && new Set(taken).size === taken.length
       : values.every((value) => value === null);
-    if (!confidenceValid) {
+    if (mode === PickEmMode.CONFIDENCE && values.includes(null)) {
+      issues.push({ kind: PredictionIssueKind.CONFIDENCE_MISSING });
+    } else if (!confidenceValid) {
       issues.push({ kind: PredictionIssueKind.CONFIDENCE_INVALID });
     }
     return issues;

@@ -654,7 +654,7 @@ export const SlotPicksRefusalOrder = explicitOrder<SlotPicksRefusal>({
 });
 
 /**
- * Why the caller cannot submit a prediction entry's picks for a slot now (#4323), as the API's picks
+ * Why the caller cannot submit an entry's picks for a slot now (#4323), as the API's picks
  * read answers it and the submit refuses by. It says nothing of what the submit itself carries, the
  * name and the tiebreaker.
  */
@@ -665,14 +665,18 @@ export const PicksSubmitRefusal = {
   ALREADY_SUBMITTED: 'ALREADY_SUBMITTED',
   /** A ranked pick'em's week still waits for its poll, so has no games to pick. */
   SLATE_NOT_SET: 'SLATE_NOT_SET',
-  /** A game has no pick. */
+  /** A game has no pick, or a roster has a place to fill. */
   PICKS_INCOMPLETE: 'PICKS_INCOMPLETE',
-  /** A confidence pool's values are not each used once. */
+  /** A confidence pool's pick has no value yet. */
+  CONFIDENCE_MISSING: 'CONFIDENCE_MISSING',
+  /** Every pick of a confidence pool has a value, but the values are not 1 to the week's game count, each used once. */
   CONFIDENCE_INVALID: 'CONFIDENCE_INVALID',
   /** A survivor slot does not hold its one pick. */
   ONE_PICK_REQUIRED: 'ONE_PICK_REQUIRED',
   /** A survivor pick names a team the entry picked in another slot. */
   TEAM_ALREADY_USED: 'TEAM_ALREADY_USED',
+  /** A budget roster's picks cost more than the salary cap. */
+  OVER_BUDGET: 'OVER_BUDGET',
 } as const;
 export type PicksSubmitRefusal = (typeof PicksSubmitRefusal)[keyof typeof PicksSubmitRefusal];
 /** The order the reasons are checked in; the first that applies is the answer. */
@@ -681,9 +685,11 @@ export const PicksSubmitRefusalOrder = explicitOrder<PicksSubmitRefusal>({
   [PicksSubmitRefusal.ALREADY_SUBMITTED]: 1,
   [PicksSubmitRefusal.SLATE_NOT_SET]: 2,
   [PicksSubmitRefusal.PICKS_INCOMPLETE]: 3,
-  [PicksSubmitRefusal.CONFIDENCE_INVALID]: 4,
-  [PicksSubmitRefusal.ONE_PICK_REQUIRED]: 5,
-  [PicksSubmitRefusal.TEAM_ALREADY_USED]: 6,
+  [PicksSubmitRefusal.CONFIDENCE_MISSING]: 4,
+  [PicksSubmitRefusal.CONFIDENCE_INVALID]: 5,
+  [PicksSubmitRefusal.ONE_PICK_REQUIRED]: 6,
+  [PicksSubmitRefusal.TEAM_ALREADY_USED]: 7,
+  [PicksSubmitRefusal.OVER_BUDGET]: 8,
 });
 
 /** Why an entry cannot pick one of a game's teams though the game takes its picks, as the API's game picks answer it and the pick saves refuse by. */
@@ -3662,6 +3668,8 @@ export const PlanFeatureOrder = alphabeticalOrder('PlanFeature');
 export const RefusalOffer = {
   /** See the league's plan and the plans it may move to: the league's plan lacks what was refused. */
   SEE_PLANS: 'SEE_PLANS',
+  /** Open the league they asked to join: they are in it already. */
+  GO_TO_LEAGUE: 'GO_TO_LEAGUE',
 } as const;
 export type RefusalOffer = (typeof RefusalOffer)[keyof typeof RefusalOffer];
 /** No natural order: A to Z by its display strings. */

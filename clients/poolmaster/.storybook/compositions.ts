@@ -35,9 +35,10 @@ export const COMPOSITIONS: readonly Composition[] = [
   {
     task: 'Join a league from an invite link',
     pieces: [
-      { element: 'The page, its one action kept in reach on a phone, and why a join was refused', use: { PublicInviteJoinPage } },
+      { element: 'The page: the invitation read, a dead link, and signed out the two ways in', use: { PublicInviteJoinPage } },
+      { element: 'What the invitation leads to', use: { SectionCard } },
+      { element: 'The team name and icon, Join league, and why a join was refused', use: { FormPage } },
     ],
-    stillOwed: 'the team name and icon fields, which are not on the one form yet',
   },
   {
     task: 'Make picks for a week',

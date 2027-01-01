@@ -23,19 +23,17 @@ function onAPage(children: ReactNode) {
 describe("the named buttons say their own word and draw their own look", () => {
   it("EditButton reads Edit and is drawn as a plain button", () => {
     onAPage(<EditButton to="/team/edit" />);
-    const edit = screen.getByRole("link", { name: "Edit" });
-    expect(edit).toHaveClass("border-border");
-    expect(edit).not.toHaveClass("bg-primary");
+    expect(screen.getByRole("link", { name: "Edit" })).toHaveAttribute("data-variant", "secondary");
   });
 
   it("BackButton reads Back and is drawn as a plain button", () => {
     onAPage(<BackButton to="/league" />);
-    expect(screen.getByRole("link", { name: "Back" })).toHaveClass("border-border");
+    expect(screen.getByRole("link", { name: "Back" })).toHaveAttribute("data-variant", "secondary");
   });
 
   it("CreateButton reads Create and is drawn as the page's main action", () => {
     onAPage(<CreateButton to="/contests/new" />);
-    expect(screen.getByRole("link", { name: "Create" })).toHaveClass("bg-primary");
+    expect(screen.getByRole("link", { name: "Create" })).toHaveAttribute("data-variant", "primary");
   });
 
   it("shows the label a page gives in place of the default word", () => {

@@ -1,9 +1,12 @@
 import type { StoryObj } from "@storybook/react-vite";
 import { Button } from "./button";
+import { actionOf } from "./action-of";
 import { Notice } from "./notice";
+import { Stack } from "./layout";
 import { HelpTip } from "./help-tip";
 import { QueryState } from "./read-states";
 import { StatusPage } from "./status-page";
+import { Tile } from "./tile";
 import { Toaster } from "./toaster";
 import type { GalleryMeta } from "../../../../.storybook/inventory";
 
@@ -39,3 +42,31 @@ export const Danger: Story = { args: { tone: "danger", title: "We couldn't save 
 /** Being retired (#1599): a save closes its dialog and shows a toast instead. */
 export const Success: Story = { args: { tone: "success", title: "Saved" } };
 export const WithAction: Story = { args: { action: <Button size="sm" variant="secondary">Make picks</Button> } };
+/** The four tones together: each has its own mark, so the tone is never told by colour alone. */
+export const Tones: Story = {
+  render: () => (
+    <Stack gap="tight">
+      <Notice tone="warning">Nobody has entered yet. Entries close Apr 9, 2026, 8:00 AM.</Notice>
+      <Notice tone="danger">We could not load the draw.</Notice>
+      <Notice tone="success">The draw is done.</Notice>
+      <Notice action={actionOf.goes({ label: "Make picks", to: "/picks" })} title="Picks close at 7:00 AM ET">
+        Make your picks before the first tee time.
+      </Notice>
+    </Stack>
+  ),
+};
+/** On a navy panel, such as a contest's status: the panel says what it is, so the notice and its action take their navy look by themselves. */
+export const OnNavy: Story = {
+  render: () => (
+    <Tile padding="md" variant="inverse">
+      <Stack gap="tight">
+        <Notice tone="warning">Nobody has entered yet. Entries close Apr 9, 2026, 8:00 AM.</Notice>
+        <Notice tone="danger">We could not load the draw.</Notice>
+        <Notice tone="success">The draw is done.</Notice>
+        <Notice action={actionOf.goes({ label: "Make picks", to: "/picks" })} title="Picks close at 7:00 AM ET">
+          Make your picks before the first tee time.
+        </Notice>
+      </Stack>
+    </Tile>
+  ),
+};

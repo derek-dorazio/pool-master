@@ -41,10 +41,10 @@ test.describe('unauthenticated guards', () => {
     await page.goto(`/invite/E2E-NO-SUCH-${unique().toUpperCase()}`);
     // A code that matches no invitation is a dead link: its status page shows before any
     // sign-in hand-off, and its one action takes a signed-out visitor to sign-in.
-    const deadLink = page.getByTestId('invitation-status-page');
+    const deadLink = page.getByTestId('join-league-not-found');
     await expect(deadLink).toBeVisible();
     await expect(deadLink).toHaveAttribute('data-kind', 'notFound');
-    await page.getByTestId('invitation-status-action').click();
+    await page.getByTestId('join-league-not-found-back').click();
     await expect(page.getByTestId('auth-login-identifier')).toBeVisible();
   });
 

@@ -1,95 +1,156 @@
-import { useRef, type ReactNode } from "react";
-import { Button, LinkButton, type ButtonPlacement } from "./button";
-import { FormPageRefusal } from "./hand-wired-form-page";
+import { useRef, type ReactNode, type RefObject } from "react";
+import { Button } from "./action-button";
+import { ActionData, type ActionInMenu, type DrawnAction } from "./action-data";
+import { Button as BaseButton, LinkButton, type ButtonPlacement } from "./button";
 import { Heading } from "./heading";
-import type { PrimaryAction } from "./primary-action";
+import { HELD } from "./held-button";
+import { JoinFormData } from "./join-form";
+import { Stack } from "./layout";
+import { PageOverReads, type PageEnd, type PageReads } from "./page";
+import { TitlePlaceholder } from "./pending-page";
 import { StickyActionBar } from "./sticky-action-bar";
 import { TileFrame } from "./tile";
+import type { Read, ReadsData } from "./use-reads";
 
-/** A primary action that goes somewhere, such as Sign in: drawn as a link. */
-type PrimaryLinkAction = Pick<PrimaryAction, "label" | "testId"> & {
-  /** What the page it opens reads from the router, such as where to come back to. */
-  state?: unknown;
-  to: string;
-};
+/** What the person does on the page: its one form, or its actions, or nothing. Never two of them. */
+type JoinWork<TRead extends Read> =
+  | {
+      /** Made with `joinForm`. */
+      form: (data: ReadsData<TRead>) => JoinFormData;
+      actions?: never;
+      handWiredForm?: never;
+    }
+  | {
+      /** Made with `actionOf`, in order of importance: the first is the main one, which the phone's bar repeats. */
+      actions: (data: ReadsData<TRead>) => readonly ActionData[];
+      form?: never;
+      handWiredForm?: never;
+    }
+  | {
+      /**
+       * In transition (`rules/architecture-principles.md` §5 row K): a form that is not on the
+       * shared form yet, drawn by the page with its own button. It takes no new caller.
+       */
+      handWiredForm: (data: ReadsData<TRead>) => ReactNode;
+      form?: never;
+      actions?: never;
+    }
+  | { form?: never; actions?: never; handWiredForm?: never };
 
-type JoinAction = PrimaryAction | PrimaryLinkAction;
+export type PublicInviteJoinPageProps<TRead extends Read> = PageReads<TRead> & {
+  /** What the invitation leads to (`InvitationCard`). Nothing here saves. */
+  children: (data: ReadsData<TRead>) => ReactNode;
+  /** Why the invitation that was read cannot be used, from the state the API sent; null when it can. */
+  ended: (data: ReadsData<TRead>) => PageEnd | null;
+  title: (data: ReadsData<TRead>) => string;
+} & JoinWork<TRead>;
 
-export type PublicInviteJoinPageProps = {
-  children: ReactNode;
-  context?: ReactNode;
-  /** Join, or Sign in: drawn in the card, and in the phone's bar while the card's row is out of view. */
-  primaryAction?: JoinAction | null;
-  /**
-   * Why the join was refused: a `Notice`, drawn above the actions. It scrolls into view and takes
-   * focus when it appears, since Join can be pressed from the phone's bar, far from it.
-   */
-  refusal?: ReactNode;
-  secondaryAction?: ReactNode;
-  testId?: string;
-  title: string;
-};
-
-function JoinActionButton({ action, placement, testId }: { action: JoinAction; placement?: ButtonPlacement; testId: string }) {
-  if ("to" in action) {
-    return (
-      <LinkButton data-testid={testId} placement={placement} state={action.state} to={action.to}>
-        {action.label}
-      </LinkButton>
-    );
-  }
+/**
+ * The frame of a public invitation or join page: one centred card with the page's title, what
+ * the invitation leads to, and the one thing to do about it.
+ *
+ * It runs the invitation's read and draws every state but the loaded one, as `Page` does: a
+ * placeholder title over the loading or failed line, and a `StatusPage` with the way back for a
+ * link the API does not know, or one that is not this viewer's. An invitation that was read but has
+ * `ended` (expired, withdrawn, used) is the same `StatusPage`. The page's own test id names the
+ * parts: `-loading`, `-error`, `-not-found`, `-no-access`, `-ended`, `-sticky`.
+ *
+ * Use it for: a page someone reaches from an invite link and is asked to join from.
+ *
+ * Do not use it for: a page inside the app (`Page`); a page that is only a status (`StatusPage`).
+ *
+ * - Props that matter: `form`, the page's one form, made with `joinForm` from the data `FormPage`
+ *   takes. The frame draws it as a section after `children`, and the form owns its button, its
+ *   refusal and the phone's bar. `actions`, for a page with no form: `actionOf` data, the main one
+ *   first. On a phone a bar at the bottom keeps that one in reach while the row is out of view.
+ *   The type takes one of the two, or neither. `ended` turns the state the API sent into the
+ *   words of the page; it compares no date.
+ */
+export function PublicInviteJoinPage<TRead extends Read>({
+  actions,
+  children,
+  form,
+  handWiredForm,
+  title,
+  ...reading
+}: PublicInviteJoinPageProps<TRead>) {
+  const { testId } = reading;
   return (
-    <Button data-testid={testId} disabled={action.disabled} isLoading={action.isBusy} onClick={action.onClick} placement={placement}>
-      {action.label}
-    </Button>
+    <PageOverReads
+      {...reading}
+      frame={(data, body) => (
+        <div className="mx-auto flex min-h-screen w-full max-w-3xl items-center px-4 pb-20 pt-10 md:pb-10" data-testid={testId}>
+          <TileFrame className="w-full" padding="lg" radius="panel">
+            <Stack gap="section">
+              {data === undefined ? <TitlePlaceholder /> : <Heading level={1} variant="page">{title(data.is)}</Heading>}
+              {body}
+            </Stack>
+          </TileFrame>
+        </div>
+      )}
+      size="plain"
+    >
+      {(data) => (
+        <Stack gap="section">
+          {children(data)}
+          {form === undefined ? null : JoinFormData.sectionOf(form(data))}
+          {handWiredForm?.(data)}
+          {actions === undefined ? null : <JoinActions actions={actions(data)} testId={testId} />}
+        </Stack>
+      )}
+    </PageOverReads>
   );
 }
 
-/**
- * The frame of a public invitation or join page: a card with the page's title, its content and
- * its actions. On a phone, while the action row is out of view, a bar at the bottom of the screen
- * keeps the primary action in reach.
- *
- * - Props that matter: `primaryAction` is data, a `PrimaryAction` or a link (`label`, `to`,
- *   `testId`), because the template draws it twice: in its row, and in the phone's
- *   `StickyActionBar` while that row is out of view (the row's test id with `-sticky`). `refusal`
- *   is the `Notice` saying why the join was refused: drawn above the row, scrolled into view and
- *   focused when it appears, as a refused save is on `FormPage`.
- */
-export function PublicInviteJoinPage({
-  children,
-  context,
-  primaryAction,
-  refusal,
-  secondaryAction,
-  testId,
-  title,
-}: PublicInviteJoinPageProps) {
-  const actionRow = useRef<HTMLDivElement>(null);
+/** The page's actions, the main one last in the row and alone in the phone's bar while the row is out of view. */
+function JoinActions({ actions, testId }: { actions: readonly ActionData[]; testId: string }) {
+  const row = useRef<HTMLDivElement>(null);
+  if (actions.length === 0) return null;
+  const [main, ...others] = actions.map((action) => ActionData.drawnOf(action));
+  const rest = others.reverse().map((action) => <span className="contents" key={action.label}>{action.button({ isMain: false, size: "md" })}</span>);
+  const place = { action: main, barTestId: `${testId}-sticky`, rest, row };
+  const { menu } = main;
+  if (main.unavailable === undefined && "useRun" in menu) return <RunningMain {...place} useRun={menu.useRun} />;
+  return <MainInBothPlaces {...place} draw={(copy) => <StillButton action={main} {...copy} />} />;
+}
+
+type MainPlace = { action: DrawnAction; barTestId: string; rest: ReactNode; row: RefObject<HTMLDivElement | null> };
+type Copy = { placement?: ButtonPlacement; testId: string | undefined };
+
+/** The main action drawn twice: at the end of its row, and in the phone's bar. */
+function MainInBothPlaces({ action, barTestId, draw, rest, row }: MainPlace & { draw: (copy: Copy) => ReactNode }) {
   return (
-    <main
-      className="mx-auto flex min-h-screen w-full max-w-3xl items-center px-4 pb-20 pt-10 md:pb-10"
-      data-testid={testId}
-    >
-      <TileFrame className="w-full" padding="lg" radius="panel">
-        <Heading level={1} variant="page">
-          {title}
-        </Heading>
-        {context ? <div className="mt-5">{context}</div> : null}
-        <div className="mt-6">{children}</div>
-        {refusal ? <div className="mt-6"><FormPageRefusal>{refusal}</FormPageRefusal></div> : null}
-        {primaryAction || secondaryAction ? (
-          <div className="mt-6 flex flex-wrap gap-3" ref={actionRow}>
-            {primaryAction ? <JoinActionButton action={primaryAction} testId={primaryAction.testId} /> : null}
-            {secondaryAction}
-          </div>
-        ) : null}
-      </TileFrame>
-      {primaryAction ? (
-        <StickyActionBar testId={`${testId ?? "join-page"}-sticky`} watch={actionRow}>
-          <JoinActionButton action={primaryAction} placement={{ width: "full" }} testId={`${primaryAction.testId}-sticky`} />
-        </StickyActionBar>
-      ) : null}
-    </main>
+    <>
+      <div className="flex flex-wrap items-center justify-end gap-3" ref={row}>
+        {rest}
+        {draw({ testId: action.testId })}
+      </div>
+      <StickyActionBar testId={barTestId} watch={row}>
+        {draw({ placement: { width: "full" }, testId: action.testId === undefined ? undefined : `${action.testId}-sticky` })}
+      </StickyActionBar>
+    </>
+  );
+}
+
+/** A main action that goes or opens somewhere, or cannot be pressed now. */
+function StillButton({ action: { label, menu, unavailable }, placement, testId }: Copy & { action: DrawnAction }) {
+  if (unavailable !== undefined) return <Button data-testid={testId} placement={placement} unavailable={unavailable}>{label}</Button>;
+  if ("to" in menu) return <LinkButton data-testid={testId} placement={placement} state={menu.state} to={menu.to}>{label}</LinkButton>;
+  return <Button data-testid={testId} onClick={"onSelect" in menu ? menu.onSelect : undefined} placement={placement}>{label}</Button>;
+}
+
+/** A main action that runs a write: one run behind both of its buttons, so the join cannot be sent once from each. */
+function RunningMain({ useRun, ...place }: MainPlace & { useRun: Extract<ActionInMenu, { useRun: unknown }>["useRun"] }) {
+  const { isBusy, isHeld, press, question } = useRun({ onRunEnd: () => undefined });
+  return (
+    <>
+      <MainInBothPlaces
+        {...place}
+        draw={({ placement, testId }) => (
+          <BaseButton {...(isHeld ? HELD : null)} busy={isBusy} data-testid={testId} onClick={press} placement={placement}>{place.action.label}</BaseButton>
+        )}
+      />
+      {question}
+    </>
   );
 }

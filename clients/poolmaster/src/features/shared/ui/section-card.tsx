@@ -1,4 +1,5 @@
 import { displayString } from '@poolmaster/contract/display-strings';
+import { ChevronRight } from "lucide-react";
 import { useEffect, useId, useRef, type ReactNode, type RefObject } from "react";
 import { Link } from "react-router";
 import { Button } from "./button";
@@ -6,7 +7,7 @@ import { cn, PHONE_TAP_TARGET } from "./class-names";
 import { FilterPicker, type FilterPickerProps } from "./filter-picker";
 import { HeadingFrame } from "./heading";
 import { HelpTip, type WordsHelp } from "./help-tip";
-import { Icon, type WordsIcon } from "./icon";
+import { Icon, IconFrame, type WordsIcon } from "./icon";
 import { ReadStates } from "./read-states";
 import { EmptyState, type StateSize } from "./state";
 import { useListView, type ListView, type ListViews, type TwoToFour } from "./list-views";
@@ -14,6 +15,7 @@ import type { RowNoun } from "./row-count-text";
 import { Text } from "./text";
 import { useAddressChoice } from "./use-address-choice";
 import { useReads, type Reads, type ReadsData, type ReadsState } from "./use-reads";
+import { useWraps } from "./use-wraps";
 import { ViewFilter, ViewLinks, type ViewLink } from "./view-filter";
 import { hasActions, isActionData, type ActionSlotValue } from "./action-data";
 import { ActionSlot } from "./action-slot";
@@ -336,6 +338,7 @@ function SectionCardFrame(
         bare ? "space-y-4" : "overflow-hidden rounded-lg border bg-card",
         !bare && (tone === "danger" ? "border-destructive/40" : "border-border"),
       )}
+      data-surface={bare ? undefined : "default"}
       data-testid={testId}
     >
       <div className={cn("border-b", tone === "danger" ? "border-destructive/40" : "border-border", bare ? "pb-1" : "px-4 py-1")}>
@@ -430,7 +433,10 @@ type SectionRowProps = ((LinkableSectionRowProps & AsideBesideControl) | Stacked
  * else on the row still opens `to`; with `control`
  * (a checkbox) the control leads the row and the whole row is its label, so a tap anywhere on it
  * toggles it. `picture` puts a small drawing at the row's start (a contest type's picture),
- * 64×40 on a phone and 96×60 from the small breakpoint up. Rows tint on hover; `isHighlighted`
+ * 64×40 on a phone and 96×60 from the small breakpoint up. A row that
+ * goes somewhere ends in an arrow; one that does something when pressed tints, and one that does
+ * neither has no arrow and no tint. The name is never cut: a long one wraps, and the figure,
+ * badge and arrow then stand beside its first line; `isHighlighted`
  * tints the row the viewer came from and scrolls it into view, and `isSelected` tints the one a
  * list has chosen (a year, say) and marks it current. `icon` is one decorative icon before the
  * name, and `help` one (?) after it, on a row that is not itself a link.
@@ -457,6 +463,7 @@ export function SectionRow({
   const linkRef = useRef<HTMLAnchorElement>(null);
   const rowRef = useRef<HTMLElement>(null);
   const nameId = useId();
+  const { ref: nameRef, wraps: nameWraps } = useWraps();
   useEffect(() => {
     if (isHighlighted) {
       (linkRef.current ?? rowRef.current)?.scrollIntoView({ block: "center", behavior: "smooth" });
@@ -471,8 +478,17 @@ export function SectionRow({
   const aside = asideIsAnAction ? null : asideSlot;
   const actionsSlot = hasActions(givenActions) ? <ActionSlot about={about} actions={givenActions} place="row" testId={testId ? `${testId}-actions` : undefined} /> : null;
   const actions = asideIsAnAction ? <>{asideSlot}{actionsSlot}</> : actionsSlot;
+  const isPressable = Boolean(to || control);
+  /** What the row's look says, for a test to read: pressing it does something, its name takes more than one line, it is the one come from. */
+  const look = {
+    "data-highlighted": isHighlighted || undefined,
+    "data-name-wraps": nameWraps || undefined,
+    "data-pressable": isPressable || undefined,
+  };
   const className = cn(
-    "flex items-center justify-between gap-3 px-4 py-3 transition hover:bg-row-hover",
+    "flex items-center justify-between gap-3 px-4 py-3",
+    // Tint means pressing the row does something; the arrow means it goes somewhere.
+    isPressable ? "transition hover:bg-row-hover active:bg-row-hover" : undefined,
     isHighlighted || isSelected ? "bg-primary/10" : undefined,
   );
   const words = <>{icon ? <Icon {...icon} inline size={16} /> : null}{name}</>;
@@ -516,23 +532,25 @@ export function SectionRow({
       </li>
     );
   }
+  const arrow = to ? <IconFrame className="flex-none" data-testid="section-row-opens" icon={ChevronRight} size={16} tone="muted" /> : null;
   const content = (
     <>
       {control ? <span className="flex flex-none items-center">{control}</span> : null}
       {picture ? <span className="block aspect-[16/10] w-16 flex-none self-start overflow-hidden rounded-md sm:w-24 sm:self-center" data-testid={testId ? `${testId}-picture` : undefined}>{picture}</span> : null}
       <span className="min-w-0 flex-1">
-        <span className="flex min-w-0 items-center gap-2">
-          <span className="truncate font-semibold text-foreground" id={nameId}>{words}</span>
+        <span className={cn("flex min-w-0 gap-2", nameWraps ? "items-start" : "items-center")}>
+          <span className="min-w-0 font-semibold text-foreground [overflow-wrap:anywhere]" id={nameId} ref={nameRef}>{words}</span>
           {tip}
           {nameAddon}
         </span>
         {facts ? <span className="block text-sm text-muted-foreground">{facts}</span> : null}
         {note ? <span className="block text-sm text-muted-foreground">{note}</span> : null}
       </span>
-      {value || aside ? (
-        <span className="flex flex-none items-center gap-2">
+      {value || aside || (arrow && !actions) ? (
+        <span className={cn("flex min-h-6 flex-none items-center gap-2", nameWraps && "self-start")}>
           {value ? <span className="font-semibold tabular-nums text-foreground" data-testid={valueTestId}>{value}</span> : null}
           {aside}
+          {actions ? null : arrow}
         </span>
       ) : null}
     </>
@@ -540,12 +558,13 @@ export function SectionRow({
 
   if (actions) {
     // The row's link stretches over the whole row beneath the buttons, so the buttons stay their
-    // own targets (a button is never inside a link) and a tap anywhere else opens `to`.
+    // own targets (a button is never inside a link) and a tap anywhere else opens `to`: the space
+    // around the buttons, and the arrow, let a press through to the link.
     return (
       <li className="even:bg-row-alt">
         <div
           className={cn(className, "relative flex-wrap")}
-          data-highlighted={isHighlighted || undefined}
+          {...look}
           data-testid={testId}
           ref={rowRef as RefObject<HTMLDivElement>}
         >
@@ -553,7 +572,7 @@ export function SectionRow({
             <Link aria-current={ariaCurrent} aria-labelledby={nameId} className="absolute inset-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring" data-testid={testId ? `${testId}-link` : undefined} ref={linkRef} to={to} />
           ) : null}
           {content}
-          <span className="relative flex w-full flex-wrap items-center gap-2 sm:w-auto" data-testid={testId ? `${testId}-actions` : undefined}>{actions}</span>
+          <span className={cn("pointer-events-none relative flex w-full flex-wrap items-center gap-2 sm:w-auto", nameWraps && "sm:-mt-1.5 sm:self-start")} data-testid={testId ? `${testId}-actions` : undefined}><span className="pointer-events-auto contents">{actions}</span>{arrow ? <span className="ml-auto">{arrow}</span> : null}</span>
         </div>
       </li>
     );
@@ -562,21 +581,21 @@ export function SectionRow({
   return (
     <li className="even:bg-row-alt">
       {to ? (
-        <Link aria-current={ariaCurrent} className={className} data-highlighted={isHighlighted || undefined} data-testid={testId} ref={linkRef} to={to}>
+        <Link aria-current={ariaCurrent} className={className} {...look} data-testid={testId} ref={linkRef} to={to}>
           {content}
         </Link>
       ) : control ? (
         <label
           aria-current={ariaCurrent}
           className={cn(className, "cursor-pointer")}
-          data-highlighted={isHighlighted || undefined}
+          {...look}
           data-testid={testId}
           ref={rowRef as RefObject<HTMLLabelElement>}
         >
           {content}
         </label>
       ) : (
-        <div aria-current={ariaCurrent} className={className} data-highlighted={isHighlighted || undefined} data-testid={testId} ref={rowRef as RefObject<HTMLDivElement>}>
+        <div aria-current={ariaCurrent} className={className} {...look} data-testid={testId} ref={rowRef as RefObject<HTMLDivElement>}>
           {content}
         </div>
       )}

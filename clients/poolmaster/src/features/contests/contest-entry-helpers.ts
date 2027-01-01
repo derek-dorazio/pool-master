@@ -20,15 +20,6 @@ export function getContestPhaseLabel(contest: Pick<ContestDetailDto, 'contestTyp
 
 type GroupProgress = Pick<SelectionGroup, 'picksFromGroup' | 'selectedParticipantIds'>;
 
-/** How far the lineup is: the tiers already full, and the picks made against the picks needed. */
-export function getCompletionStats(selectionGroups: GroupProgress[]) {
-  return {
-    completedTiers: selectionGroups.filter((group) => group.selectedParticipantIds.length >= group.picksFromGroup).length,
-    totalSelections: selectionGroups.reduce((sum, group) => sum + group.selectedParticipantIds.length, 0),
-    requiredSelections: selectionGroups.reduce((sum, group) => sum + group.picksFromGroup, 0),
-  };
-}
-
 /** The first tier still short of picks, which the page opens next, or null when every tier is full. */
 export function getNextIncompleteGroupId(selectionGroups: Array<GroupProgress & Pick<SelectionGroup, 'groupId'>>): string | null {
   return selectionGroups.find((group) => group.selectedParticipantIds.length < group.picksFromGroup)?.groupId ?? null;
@@ -49,9 +40,10 @@ export function rosterProgressItems({
   lineupSummary: SelectionStateResponse['lineupSummary'] | null;
   selectionGroups: Array<GroupProgress & Pick<SelectionGroup, 'groupId' | 'groupName'>>;
 }): StatStripItem[] {
-  const stats = getCompletionStats(selectionGroups);
+  const pickedCount = selectionGroups.reduce((sum, group) => sum + group.selectedParticipantIds.length, 0);
+  const neededCount = selectionGroups.reduce((sum, group) => sum + group.picksFromGroup, 0);
   const nextGroupId = getNextIncompleteGroupId(selectionGroups);
-  const picked: StatStripItem = { label: displayString('page.contests.helperPicked'), value: displayString('page.contests.helperOf', { n: stats.totalSelections, total: stats.requiredSelections }), testId: 'contest-entry-picked-count' };
+  const picked: StatStripItem = { label: displayString('page.contests.helperPicked'), value: displayString('page.contests.helperOf', { n: pickedCount, total: neededCount }), testId: 'contest-entry-picked-count' };
   if (isBudget) {
     return lineupSummary
       ? [picked, { label: displayString('page.contests.helperSpent'), value: displayString('page.contests.helperOf', { n: formatDollars(lineupSummary.spent), total: formatDollars(lineupSummary.salaryCap) }), testId: 'contest-entry-spent' }]
