@@ -4,7 +4,9 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ChampionshipYearAdminDto } from '@/lib/api';
+import { displayPreferencesOf, formatDateTimeDisplay } from '@/features/shared/ui';
 import { bindApiMocks } from '@/test/msw-api';
+
 import { RootAdminChampionshipYearsPage } from './root-admin-championship-years-page';
 
 // /manage/sports/championship-years (#2666): the global championship years, read-only, each row
@@ -16,6 +18,7 @@ const mocks = vi.hoisted(() => ({
 
 bindApiMocks(mocks);
 
+const NO_PREFERENCES = displayPreferencesOf(null);
 const LIVE_ID = '00000000-0000-4000-8000-0000000000b1';
 const LEAGUE_ID = '00000000-0000-4000-8000-0000000000b2';
 
@@ -89,6 +92,18 @@ describe('RootAdminChampionshipYearsPage', () => {
     const dialog = await screen.findByTestId('root-admin-championship-year-dialog');
     expect(within(dialog).getByText('Not known yet')).toBeInTheDocument();
     expect(within(dialog).queryByTestId('root-admin-championship-year-dialog-waiting')).not.toBeInTheDocument();
+  });
+
+  it('shows when a settled year settles and was settled, in the list and in its dialog', async () => {
+    mocks.listPlatformChampionshipYears.mockResolvedValue({ data: { championshipYears: [SETTLED_YEAR] } });
+    renderPage();
+
+    const row = await screen.findByTestId('root-admin-championship-years-row-2025');
+    expect(row).toHaveTextContent(/Feb 1[01], 2026.*Feb 1[01], 2026/);
+    await userEvent.click(row);
+    const dialog = await screen.findByTestId('root-admin-championship-year-dialog');
+    expect(within(dialog).getByText(formatDateTimeDisplay(SETTLED_YEAR.settlesAt, NO_PREFERENCES))).toBeInTheDocument();
+    expect(within(dialog).getByText(formatDateTimeDisplay(SETTLED_YEAR.settledAt, NO_PREFERENCES))).toBeInTheDocument();
   });
 
   it('opens the year a link names', async () => {
