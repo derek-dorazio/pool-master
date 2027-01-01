@@ -1,5 +1,6 @@
 import { ContestStatus, ContestType, SeasonSlotStatus, type ContestStatusSource } from '@poolmaster/shared/domain';
 import { contestStatusCheckOf, contestStatusFactsOf } from '../../../packages/core-api/src/modules/contests/contest-status-check';
+import { typeDefinitionOf } from '../../support/contest-type-definitions';
 
 const LOCK = new Date('2026-04-09T11:35:00.000Z');
 const START = new Date('2026-04-09T11:40:00.000Z');
@@ -55,7 +56,7 @@ describe('contestStatusCheckOf: when a page should check a contest again', () =>
 describe('contestStatusFactsOf: what the check says of a contest', () => {
   const slot = (seasonSlotId: string, sportEventId: string, locksAt: Date, startsAt: Date, playOrder: number) => ({ seasonSlotId, sportEventId, locksAt, startsAt, status: SeasonSlotStatus.SCHEDULED, playOrder });
   const source: ContestStatusSource = {
-    contestType: ContestType.PICK_EM,
+    typeDefinition: typeDefinitionOf(ContestType.PICK_EM),
     drawnAt: undefined,
     squaresGame: undefined,
     // Listed latest first: where the contest starts is said by the play order, not the list's.
