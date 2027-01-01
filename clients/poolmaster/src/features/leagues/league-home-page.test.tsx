@@ -99,6 +99,7 @@ function contest(id: string, name: string, status: ContestStatus, sportEventId =
     status,
     contestFormat: 'ROSTER',
     contestType: 'TIERED',
+    board: 'ROSTER',
     membersPick: true,
     picksPlayers: false,
     leagueId: 'league-1',
@@ -508,7 +509,7 @@ describe('League Home', () => {
 
   it('offers Make week 3 picks on a live weekly contest\'s hero while week 3 takes picks and the team\'s entry has none on it', async () => {
     const live = contest('live-1', 'NFL Survivor', 'ACTIVE', 'event-live-1', 7);
-    const survivor = { ...live, contestType: 'SURVIVOR' };
+    const survivor = { ...live, contestType: 'SURVIVOR', board: 'SURVIVOR' };
     primeMocks({
       contests: [survivor],
       // The API names the week taking picks on the entry it asks for them.
@@ -525,7 +526,7 @@ describe('League Home', () => {
 
   it('asks a team whose only survivor entry is out for no week 3 picks, and shows just its Leaderboard', async () => {
     const live = contest('live-1', 'NFL Survivor', 'ACTIVE', 'event-live-1', 7);
-    const survivor = { ...live, contestType: 'SURVIVOR' };
+    const survivor = { ...live, contestType: 'SURVIVOR', board: 'SURVIVOR' };
     primeMocks({
       contests: [survivor],
       // An entry that is out is asked for no picks: the API names no open slot on it.
@@ -553,7 +554,7 @@ describe('League Home', () => {
   });
 
   it('draws a live pick\'em contest\'s top three from its own season board, never asking the lineup leaderboard, which refuses it', async () => {
-    primeMocks({ contests: [{ ...contest('live-pe', 'NFL Pick\'em', 'ACTIVE'), contestFormat: 'PREDICTION', contestType: 'PICK_EM' }] });
+    primeMocks({ contests: [{ ...contest('live-pe', 'NFL Pick\'em', 'ACTIVE'), contestFormat: 'PREDICTION', contestType: 'PICK_EM', board: 'PICK_EM' }] });
     getPickEmLeaderboardMock.mockResolvedValue(apiSuccess({
       contestId: 'live-pe',
       entries: [
@@ -572,7 +573,7 @@ describe('League Home', () => {
   });
 
   it('draws a live survivor contest\'s top three from its own board, by weeks survived', async () => {
-    primeMocks({ contests: [{ ...contest('live-sv', 'NFL Survivor', 'ACTIVE'), contestFormat: 'PREDICTION', contestType: 'SURVIVOR' }] });
+    primeMocks({ contests: [{ ...contest('live-sv', 'NFL Survivor', 'ACTIVE'), contestFormat: 'PREDICTION', contestType: 'SURVIVOR', board: 'SURVIVOR' }] });
     getSurvivorLeaderboardMock.mockResolvedValue(apiSuccess({
       contestId: 'live-sv',
       weeks: [],
@@ -590,7 +591,7 @@ describe('League Home', () => {
   });
 
   it('draws a live squares contest with no standings block, since its grid ranks no entries, and reads no leaderboard for it', async () => {
-    primeMocks({ contests: [{ ...contest('live-sq', 'Super Bowl Squares', 'ACTIVE'), contestFormat: 'SQUARES', contestType: 'SQUARES' }] });
+    primeMocks({ contests: [{ ...contest('live-sq', 'Super Bowl Squares', 'ACTIVE'), contestFormat: 'SQUARES', contestType: 'SQUARES', board: 'SQUARES' }] });
 
     renderLeagueHome();
 

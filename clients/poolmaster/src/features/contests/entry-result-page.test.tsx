@@ -383,7 +383,7 @@ describe('A weekly entry\'s page', () => {
     renderEntry({
       contest: pickEmContestFixture(weeks),
       entry: weeklyEntry({ shownSlotId: 'contest-slot-week-1', slots: [{ contestSeasonSlotId: 'contest-slot-week-1', status: 'DRAFT', editRefusal: 'NOT_SUBMITTED_IN_TIME' }] }),
-      standing: standingWith(pickEmPicks({ picks: [] })),
+      standing: standingWith(pickEmPicks({ picks: [] }), { slotMissed: true }),
     });
 
     expect(await screen.findByTestId('entry-result-missed-week')).toHaveTextContent('Not submitted before entries closed · scores nothing');
@@ -398,7 +398,8 @@ describe('A weekly entry\'s page', () => {
     renderEntry({
       contest: pickEmContestFixture({ ...weeks, contestType: 'SURVIVOR' }),
       entry: weeklyEntry({ shownSlotId: 'contest-slot-week-1' }),
-      standing: standingWith(picks, { totalText: '0', standing: { kind: 'SURVIVOR', alive, eliminatedInSlotId: null, livesLeft: null, currentWeekPick: null } }),
+      // A missed week is the API's answer for a survivor too; its body says how the week cost it.
+      standing: standingWith(picks, { slotMissed: picks.pick === null, totalText: '0', standing: { kind: 'SURVIVOR', alive, eliminatedInSlotId: null, livesLeft: null, currentWeekPick: null } }),
     });
 
     expect(await screen.findByTestId('entry-standing-survivor')).toHaveTextContent(`${game}${result}`);

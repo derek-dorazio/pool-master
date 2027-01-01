@@ -1,7 +1,7 @@
 import { displayString, sportWord } from '@poolmaster/contract/display-strings';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
-import { ContestType, formatContestTypeName } from '@poolmaster/contract';
+import { formatContestTypeName, type ContestType } from '@poolmaster/contract';
 import type { LeagueDto } from '@/lib/api';
 import { useAuth } from '@/features/auth/auth-context';
 import {
@@ -18,6 +18,7 @@ import {
   useDisplayPreferences,
 } from '@/features/shared/ui';
 import { getLogger } from '@/lib/logger';
+import { CONTEST_TYPES } from '@/features/contests/contest-type-table';
 import { useHowToPlayCatalogQuery, type HowToPlayCatalogLeague, type HowToPlayCatalogSport, type HowToPlayTile } from './contest-catalog';
 import { CreateContestAction } from './create-contest-action';
 import { FORMAT_GUIDES } from './format-guides';
@@ -29,15 +30,12 @@ import { ComingUpRow } from '@/features/event-pages/coming-up-row';
 import { LandingSection } from '@/features/event-pages/components';
 import { howToPlayFormatAnchor } from '@/features/event-pages/event-page-paths';
 
-/** The ways to play in the order the page lists them. */
-const FORMAT_ORDER = Object.values(ContestType);
-
 /** One sport icon's width and the gap after it, for capping a tile's icons at one line. */
 const SPORT_ICON_PX = 24;
 
 /** The way to play a `?format=` link names, or null when it names none. */
 function wayToPlayFrom(format: string | null): ContestType | null {
-  return FORMAT_ORDER.find((contestType) => contestType === format) ?? null;
+  return CONTEST_TYPES.find((contestType) => contestType === format) ?? null;
 }
 
 /** The sports a tile is played on, as small icons on one line, "+N" for the rest. */
@@ -90,7 +88,7 @@ function toHowToPlaySport(catalog: HowToPlayCatalogSport): HowToPlaySport {
  * column's beside each sport (#1716).
  */
 function wayCountOf(tiles: readonly HowToPlayTile[]) {
-  return FORMAT_ORDER.filter((contestType) => tiles.some((tile) => tile.contestType === contestType)).length;
+  return CONTEST_TYPES.filter((contestType) => tiles.some((tile) => tile.contestType === contestType)).length;
 }
 
 interface FormatCardProps {
@@ -209,7 +207,7 @@ export function HowToPlayPage() {
   const closeOpen = () => setOpenFormat(null);
 
   const sportsOffering = (contestType: ContestType) => catalog.filter((sport) => sport.tiles.some((tile) => tile.contestType === contestType));
-  const formats = FORMAT_ORDER.filter((contestType) => chosen
+  const formats = CONTEST_TYPES.filter((contestType) => chosen
     ? chosen.some((tile) => tile.contestType === contestType)
     : sportsOffering(contestType).length > 0);
   const wayCount = wayCountOf(chosen ?? catalog.flatMap((sport) => sport.tiles));

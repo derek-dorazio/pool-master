@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { SelectionPickResponse, SelectionStateResponse } from '@/lib/api';
 
 type PickHistoryDto = SelectionPickResponse['picks'][number];
-import { LINEUP_RULES, lineupRulesFor, lineupSubmitRefusalHint, mergePickChange } from './contest-entry-lineup';
+import { lineupSubmitRefusalHint, mergePickChange, withTapped } from './contest-entry-lineup';
 import { buildSelectionState } from './test/contest-admin-fixtures';
 
 function golfer(id: string, price: number, isSelected: boolean) {
@@ -46,12 +46,10 @@ function budgetRoom(selected: string[]): SelectionStateResponse {
   });
 }
 
-const budget = lineupRulesFor(ContestType.BUDGET_PICK);
-
-describe('budget lineup rules on the entry page', () => {
+describe('a tap on the entry page before its answer', () => {
   it('adds a golfer at once but keeps the server\'s spend and completeness until the room is read again', () => {
     const room = budgetRoom(['a']);
-    const next = budget.applySelection(room, 'b', 'entry-1');
+    const next = withTapped(room, 'b');
 
     expect(next.selectionGroups?.[0]?.selectedParticipantIds).toEqual(['a', 'b']);
     // Two picks fill the roster, but the room's completeness is the server's until it is read again.
@@ -62,25 +60,25 @@ describe('budget lineup rules on the entry page', () => {
   it('leaves the room as it is for a tap on someone no group of the room lists', () => {
     const room = budgetRoom(['a']);
 
-    expect(budget.applySelection(room, 'not-in-the-field', 'entry-1').selectionGroups).toEqual(room.selectionGroups);
+    expect(withTapped(room, 'not-in-the-field').selectionGroups).toEqual(room.selectionGroups);
   });
 
-  it('leaves a tiered room as the server last said on a tap, since a tier\'s row shows its own press until the answer is merged', () => {
-    const room = budgetRoom(['a']);
+  it('leaves a room with no budget as the server last said on a tap, since a tier\'s row shows its own press until the answer is merged', () => {
+    const room = { ...budgetRoom(['a']), contestType: ContestType.TIERED, lineupSummary: null };
 
-    expect(LINEUP_RULES[ContestType.TIERED].applySelection(room, 'b', 'entry-1')).toBe(room);
+    expect(withTapped(room, 'b')).toBe(room);
   });
 
   it('removes a held golfer when tapped again, leaving the spend to the server', () => {
     const room = budgetRoom(['a', 'b']);
-    const next = budget.applySelection(room, 'a', 'entry-1');
+    const next = withTapped(room, 'a');
 
     expect(next.selectionGroups?.[0]?.selectedParticipantIds).toEqual(['b']);
     expect(next.lineupSummary).toEqual(room.lineupSummary);
   });
 
   it('changes nothing for a new golfer on a full roster, since the server refuses that pick', () => {
-    const next = budget.applySelection(budgetRoom(['a', 'b']), 'c', 'entry-1');
+    const next = withTapped(budgetRoom(['a', 'b']), 'c');
 
     expect(next.selectionGroups?.[0]?.selectedParticipantIds).toEqual(['a', 'b']);
   });
@@ -98,30 +96,6 @@ describe('the words for why a lineup cannot be submitted', () => {
   it('asks for a full lineup for one with a place to fill, and says closed picks are closed', () => {
     expect(lineupSubmitRefusalHint({ lineupSummary: null }, PicksSubmitRefusal.PICKS_INCOMPLETE)).toBe('Pick a full lineup to submit.');
     expect(lineupSubmitRefusalHint({ lineupSummary: null }, PicksSubmitRefusal.PICKS_CLOSED)).toBe('These picks can’t be submitted any more.');
-  });
-});
-
-describe('random-draw lineup rules on the entry page', () => {
-  const draw = lineupRulesFor(ContestType.RANDOM_DRAW);
-
-  it('leaves the room unchanged on a tap, since the draw deals every golfer and nobody picks', () => {
-    const room = { ...budgetRoom(['a']), contestType: ContestType.RANDOM_DRAW, lineupSummary: undefined };
-
-    expect(draw.applySelection(room, 'b', 'entry-1')).toBe(room);
-  });
-});
-
-describe('lineup rules by contest type', () => {
-  it('reads the lineup rules of each roster type the room\'s answer can name', () => {
-    expect(lineupRulesFor(ContestType.TIERED)).toBe(LINEUP_RULES[ContestType.TIERED]);
-    expect(lineupRulesFor(ContestType.BUDGET_PICK)).toBe(LINEUP_RULES[ContestType.BUDGET_PICK]);
-    expect(lineupRulesFor(ContestType.RANDOM_DRAW)).toBe(LINEUP_RULES[ContestType.RANDOM_DRAW]);
-    expect(lineupRulesFor(ContestType.CLUTCH_CARD)).toBe(LINEUP_RULES[ContestType.CLUTCH_CARD]);
-  });
-
-  it('refuses to compile a key outside the roster types: a pick\'em has no lineup', () => {
-    // @ts-expect-error a pick'em is not a roster type, so the room's answer never names it
-    expect(lineupRulesFor(ContestType.PICK_EM)).toBeUndefined();
   });
 });
 

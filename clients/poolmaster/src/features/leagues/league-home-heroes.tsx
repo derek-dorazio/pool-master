@@ -1,6 +1,5 @@
 import { displayString } from '@poolmaster/contract/display-strings';
-import { contestBoardOf } from '@/features/contests/contest-board';
-import { ContestStatus, formatContestTypeName } from '@poolmaster/contract';
+import { ContestBoard, ContestStatus, formatContestTypeName } from '@poolmaster/contract';
 import type { ContestSummaryDto } from '@/lib/api';
 import type { AsOf } from '@/lib/timed-read';
 import { describeContestNextStep, describeOpenSlotPicks } from '@/features/contests/my-contest-entry';
@@ -95,21 +94,21 @@ const HERO_COLUMNS: Record<number, string> = {
  * contest has is asked, and a squares grid, which ranks no entries, has none.
  */
 function useHeroStandings(contest: ContestSummaryDto, mySquadId: string | null): { standings: TopStandings | null; isError: boolean; error: unknown; refetch: () => unknown } | null {
-  const board = contestBoardOf(contest.contestType);
-  const rosterQuery = useContestLeaderboardQuery(contest.id, { enabled: board === 'lineup' });
-  const bracketQuery = useBracketLeaderboardQuery(contest.id, { enabled: board === 'bracket' });
-  const pickEmQuery = usePickEmLeaderboardQuery(contest.id, { enabled: board === 'pickEm' });
-  const survivorQuery = useSurvivorLeaderboardQuery(contest.id, { enabled: board === 'survivor' });
+  const { board } = contest;
+  const rosterQuery = useContestLeaderboardQuery(contest.id, { enabled: board === ContestBoard.ROSTER });
+  const bracketQuery = useBracketLeaderboardQuery(contest.id, { enabled: board === ContestBoard.BRACKET });
+  const pickEmQuery = usePickEmLeaderboardQuery(contest.id, { enabled: board === ContestBoard.PICK_EM });
+  const survivorQuery = useSurvivorLeaderboardQuery(contest.id, { enabled: board === ContestBoard.SURVIVOR });
   switch (board) {
-    case 'bracket':
+    case ContestBoard.BRACKET:
       return { standings: bracketQuery.data ? buildTopStandings(bracketQuery.data, mySquadId) : null, isError: bracketQuery.isError, error: bracketQuery.error, refetch: bracketQuery.refetch };
-    case 'pickEm':
+    case ContestBoard.PICK_EM:
       return { standings: pickEmQuery.data ? buildTopStandings(pickEmQuery.data, mySquadId) : null, isError: pickEmQuery.isError, error: pickEmQuery.error, refetch: pickEmQuery.refetch };
-    case 'survivor':
+    case ContestBoard.SURVIVOR:
       return { standings: survivorQuery.data ? buildTopStandings(survivorQuery.data, mySquadId) : null, isError: survivorQuery.isError, error: survivorQuery.error, refetch: survivorQuery.refetch };
-    case 'squares':
+    case ContestBoard.SQUARES:
       return null;
-    case 'lineup':
+    case ContestBoard.ROSTER:
       return { standings: rosterQuery.data ? buildTopStandings(rosterQuery.data, mySquadId) : null, isError: rosterQuery.isError, error: rosterQuery.error, refetch: rosterQuery.refetch };
   }
 }

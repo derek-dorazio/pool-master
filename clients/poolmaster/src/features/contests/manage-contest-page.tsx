@@ -183,12 +183,12 @@ export function ManageContestPage() {
         configuration={configuration}
         contest={contest}
         openBlockedBy={managedContest.openBlockedBy}
+        previewRefusal={managedContest.previewRefusal}
         nobodyHasEntered={managedContest.nobodyHasEntered}
         squadsYetToEnter={managedContest.squadsYetToEnter}
         event={event}
         leagueCode={leagueCode}
         tiebreaker={managedContest.tiebreaker}
-        tierCount={managedContest.tierCount}
       />
 
       <SectionCard

@@ -495,6 +495,28 @@ describe('Commissioner tools › Contests › Create contest', () => {
     expect(screen.getByTestId('create-contest-submit')).toHaveTextContent('Create contest');
   });
 
+  it('keeps Preview contest entry off with the reason the API gives for the chosen format, though the rest of the setup is ready', async () => {
+    primeCommonMocks();
+    const served = await offeringsServedFrom({
+      asked: { query: { sportEventId: 'event-1' } },
+      eventSource: listEventsMock.getMockImplementation(),
+      listTemplates: listContestConfigTemplatesMock.getMockImplementation(),
+      sports: EVERY_SPORT,
+    });
+    listContestOfferingsMock.mockResolvedValue({ data: {
+      ...served.data,
+      offerings: served.data.offerings.map((offering) => ({ ...offering, previewRefusal: 'PICKS_NOT_TIERED' as const })),
+    } });
+
+    renderCreateContestPage();
+
+    await chooseFormat(ContestType.TIERED);
+    await waitFor(() => expect(screen.getByTestId('create-contest-submit')).toBeEnabled());
+    expect(screen.getByRole('button', { name: 'Preview contest entry' })).toBeDisabled();
+    fireEvent.click(screen.getByTestId('pick-preview-unavailable'));
+    expect(await screen.findByTestId('pick-preview-unavailable-callout')).toHaveTextContent('You can preview the picks once every tier is filled.');
+  });
+
   it('tells the commissioner which championship year a contest on the event counts toward', async () => {
     primeCommonMocks();
 
@@ -1276,7 +1298,7 @@ describe('Commissioner tools › Contests › Create contest › Budget format (
     await waitForStartingChoices();
     const budget = screen.getByTestId('contest-format-BUDGET_PICK');
     expect(budget).toBeDisabled();
-    expect(budget).toHaveTextContent('This event’s golfers have no prices yet.');
+    expect(budget).toHaveTextContent('Not yet: Waiting for the field to be priced');
     fireEvent.click(budget);
     expect(screen.getByTestId('contest-format-TIERED')).toBeChecked();
   });

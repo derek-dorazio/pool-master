@@ -2,7 +2,7 @@ import { eventNameLabel, displayString } from '@poolmaster/contract/display-stri
 import { useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import type { CreateContestRequest } from '@/lib/api';
-import { ContestType, sportVocabulary } from '@poolmaster/contract';
+import { sportVocabulary } from '@poolmaster/contract';
 import { createContest } from '@/lib/api';
 import { refusalOfferOf } from '@poolmaster/contract/error-details';
 import { ApiError, extractErrorMessage, hasErrorCode, refusalOf } from '@/lib/errors';
@@ -60,12 +60,12 @@ export function CreateContestPage() {
   const {
     eventQuery,
     form,
-    isFormatChosen,
     offeringsQuery,
     selectedEvent,
     templatesQuery,
     values,
   } = draft;
+  const { contestType } = values;
 
   useEffect(() => {
     if (offeringsQuery.isError || eventQuery.isError) {
@@ -88,7 +88,8 @@ export function CreateContestPage() {
     if (event === null || event.id !== submitted.sportEventId) {
       throw new Error(displayString('page.contests.createChooseReadyEvent'));
     }
-    if (!submitted.selectedTemplateId) {
+    const { contestType: format } = submitted;
+    if (format === null || !submitted.selectedTemplateId) {
       throw new Error(displayString('page.contests.createChooseSetup'));
     }
     const template = draft.templatesQuery.data?.find((candidate) => candidate.id === submitted.selectedTemplateId);
@@ -98,7 +99,7 @@ export function CreateContestPage() {
     }
     const parsed = parseContestRules(
       submitted,
-      submitted.contestType,
+      format,
       // The bounds the form checked the rules against: the chosen setup's limits and the tiers
       // the contest picks from (a Clutch Card's are its starting slot's player set).
       draft.rulesBounds,
@@ -117,8 +118,8 @@ export function CreateContestPage() {
       name: formText().parse(submitted.contestName),
       // The offering's event; the slots the contest covers are the offering's own (startingSlotId below).
       sportEventIds: [event.id],
-      contestType: submitted.contestType,
-      ...(submitted.contestType === ContestType.SQUARES ? { sportEventRoundMatchGameId: submitted.sportEventRoundMatchGameId } : {}),
+      contestType: format,
+      ...(offering.needsGame ? { sportEventRoundMatchGameId: submitted.sportEventRoundMatchGameId } : {}),
       templateId: submitted.selectedTemplateId,
       // The offering's own start (#2020): the slots the API offered are the ones it covers.
       startingSlotId: offering.startingSlotId,
@@ -216,29 +217,27 @@ export function CreateContestPage() {
       cancelTo={buildLeagueAdminContestCreatePath(league.leagueCode)}
       help={displayString('page.contests.createHiddenHelp')}
       errorMessage={errorMessage}
-      extraAction={isFormatChosen && selectedEvent !== null ? (
+      extraAction={contestType !== null && selectedEvent !== null ? (
         <PickPreviewAction
           configuration={draft.rulesConfiguration}
           contestName={values.contestName}
           event={selectedEvent}
           leagueId={league.id}
           participant={sportVocabulary(draft.sport).participant}
+          previewRefusal={draft.selectedOffering?.previewRefusal ?? null}
           rulesError={draft.rulesError}
-          contestType={values.contestType}
           scoring={draft.selectedTemplate?.configuration.scoring ?? null}
           tiebreaker={draft.selectedTemplate?.tiebreaker ?? null}
-          tierCount={draft.tierCount}
         />
       ) : null}
       isPending={createMutation.isPending}
       // The event's presets are still loading: a contest sent now would skip its default preset.
-      isSubmitDisabled={!isFormatChosen
+      isSubmitDisabled={contestType === null
         || draft.selectedOffering === null
         || templatesQuery.isPending
         || draft.isSquaresGameMissing
         || draft.rulesError !== null
-        || draft.scoringError !== null
-        || (values.contestType === ContestType.BUDGET_PICK && draft.isBudgetUnavailable)}
+        || draft.scoringError !== null}
       onSubmit={(submitEvent) => {
         createMutation.reset();
         void form.handleSubmit((submitted) => {
@@ -259,8 +258,8 @@ export function CreateContestPage() {
       preview={(
         <>
           {planRefused ? <PlanRefusalNotice league={league} offer={refusalOfferOf(refusalOf(createMutation.error))} /> : null}
-          {isFormatChosen && draft.memberRules !== null ? (
-            <MemberPreview eventName={eventNameLabel(event)} name={values.contestName} rules={draft.memberRules} contestType={values.contestType} />
+          {contestType !== null && draft.memberRules !== null ? (
+            <MemberPreview eventName={eventNameLabel(event)} name={values.contestName} rules={draft.memberRules} contestType={contestType} />
           ) : null}
         </>
       )}
@@ -270,7 +269,7 @@ export function CreateContestPage() {
       title={eventNameLabel(event)}
     >
       <CreateContestFormatSection
-        extra={values.contestType === ContestType.SQUARES && selectedEvent !== null ? (
+        extra={draft.selectedOffering?.needsGame && selectedEvent !== null ? (
           <SquaresGamePicker
             choices={draft.squaresGames}
             event={selectedEvent}
@@ -278,8 +277,6 @@ export function CreateContestPage() {
             value={values.sportEventRoundMatchGameId}
           />
         ) : null}
-        isBudgetUnavailable={draft.isBudgetUnavailable}
-        isFormatChosen={isFormatChosen}
         leagueCode={league.leagueCode}
         leagueId={league.id}
         runningContestIds={draft.runningContestIds}
@@ -291,14 +288,15 @@ export function CreateContestPage() {
         templateOfferings={draft.templateOfferings}
         presets={draft.presets}
         selectedTemplateId={values.selectedTemplateId}
-        contestType={values.contestType}
+        contestType={contestType}
         offeredContestTypes={draft.offeredContestTypes}
         sport={draft.sport}
       />
-      {isFormatChosen ? (
+      {contestType !== null ? (
       <>
       <CreateContestRulesSection
         bounds={draft.rulesBounds}
+        contestType={contestType}
         isLoadingPresets={templatesQuery.isPending}
         onChange={changeRules}
         rulesError={draft.rulesError}

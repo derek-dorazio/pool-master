@@ -1,4 +1,5 @@
-import { ContestType, emailFormatImagePath } from '@poolmaster/contract';
+import { emailFormatImagePath } from '@poolmaster/contract';
+import { CONTEST_TYPES } from '@/features/contests/contest-type-table';
 import { renderToStaticMarkup } from 'react-dom/server';
 import themeCss from '@/styles/globals.css?raw';
 import { FormatIllustration } from './illustrations';
@@ -40,6 +41,6 @@ export function emailIllustrations(): EmailIllustration[] {
     source: `<style>${colours}</style>${svg}`,
   });
   return [
-    ...Object.values(ContestType).map((contestType) => draw(emailFormatImagePath(contestType), 320, 200, renderToStaticMarkup(<FormatIllustration contestType={contestType} />))),
+    ...CONTEST_TYPES.map((contestType) => draw(emailFormatImagePath(contestType), 320, 200, renderToStaticMarkup(<FormatIllustration contestType={contestType} />))),
   ];
 }
