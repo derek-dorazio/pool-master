@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
@@ -117,6 +117,8 @@ describe("a form that submits", () => {
     expect(button()).not.toHaveAttribute("aria-busy");
     fireEvent.click(button());
     fireEvent.submit(screen.getByTestId("finish-form"));
+    // A send leaves a moment after the press, so give one the time to.
+    await act(() => new Promise((resolve) => { setTimeout(resolve, 20); }));
     expect(sendSubmit).not.toHaveBeenCalled();
 
     land();

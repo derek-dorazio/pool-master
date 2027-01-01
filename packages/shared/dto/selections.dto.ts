@@ -67,7 +67,7 @@ export const SelectionParticipantDtoSchema = z.object({
   orderIndex: z.number().nullable().optional(),
   isAvailable: z.boolean(),
   isSelected: z.boolean().optional().describe('Whether the currently selected entry has this participant selected.'),
-  pickRefusal: z.enum(ParticipantPickRefusal).nullable().describe('Why this participant cannot be picked now: every reason that is about the participant, by the rule `selectContestPick` refuses by. WITHDRAWN, ELIMINATED or DISQUALIFIED once out of the event (PARTICIPANT_UNAVAILABLE); NO_PRICE in a budget contest with no price to spend (PRICE_MISSING). Null means nothing about this participant stops the pick, and on a row the shown entry holds, which can always be given back. Whether the entry takes picks at all, and whether its roster is full, is said on the room, not here.'),
+  pickRefusal: z.enum(ParticipantPickRefusal).nullable().describe('Why this participant cannot be picked now: every reason that is about the participant, by the rule `selectContestPick` refuses by (but for one in no tier, whom the room never lists). WITHDRAWN, ELIMINATED or DISQUALIFIED once out of the event (PARTICIPANT_UNAVAILABLE); NO_PRICE in a budget contest with no price to spend (PRICE_MISSING). Null means nothing about this participant stops the pick, and on a row the shown entry holds, which can always be given back. Whether the entry takes picks at all, and whether its roster is full, is said on the room, not here.'),
 }).describe('Selectable participant row used by roster-based entry builders.');
 export type SelectionParticipantDto = z.infer<typeof SelectionParticipantDtoSchema>;
 

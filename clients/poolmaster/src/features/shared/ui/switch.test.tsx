@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { useState, type ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { apiSaveOnPress, type ApiSaveOnPress } from "@/lib/api-writes";
@@ -292,11 +292,10 @@ describe("Switch the API refuses", () => {
         <Switch action={{ write: writeOf(send), request: (enabled) => ({ path: { settingId: "results" }, body: { enabled } }) }} checked label="Results" refusal={refusal} />
       </QueryClientProvider>,
     );
-    fireEvent.click(screen.getByRole("switch", { name: "Results" }));
     return send;
   };
 
-  it("is held with the API's reason in view under it, stays in the tab order, and sends nothing", () => {
+  it("is held with the API's reason in view under it, stays in the tab order, and sends nothing", async () => {
     const send = draw(refusalOf("LeagueChangeRefusal", "LEAGUE_INACTIVE"));
 
     const control = screen.getByRole("switch", { name: "Results" });
@@ -304,11 +303,15 @@ describe("Switch the API refuses", () => {
     expect(control).toBeEnabled();
     expect(control).toHaveAccessibleDescription(/^This league is inactive/);
     expect(screen.getByText(/^This league is inactive/)).toBeVisible();
+    fireEvent.click(control);
+    // A send leaves a moment after the press, so give one the time to.
+    await act(() => new Promise((resolve) => { setTimeout(resolve, 20); }));
     expect(send).not.toHaveBeenCalled();
   });
 
   it("flips when the API refuses nothing", async () => {
     const send = draw(refusalOf("LeagueChangeRefusal", null));
+    fireEvent.click(screen.getByRole("switch", { name: "Results" }));
 
     await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
   });

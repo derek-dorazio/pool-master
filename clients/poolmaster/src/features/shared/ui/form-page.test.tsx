@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { useState } from "react";
 import { Link, Route, Routes, useNavigate } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -193,7 +193,7 @@ describe("FormPage", () => {
     expect(save()).toBeEnabled();
   });
 
-  it("keeps the button off with its reason, and sends nothing on Enter, while the form cannot be saved", () => {
+  it("keeps the button off with its reason, and sends nothing on Enter, while the form cannot be saved", async () => {
     const send = lands();
     show({ creates: true, send, refusal: refusalOf("LeagueChangeRefusal", "LEAGUE_INACTIVE") });
 
@@ -201,6 +201,8 @@ describe("FormPage", () => {
     expect(save()).toHaveAccessibleDescription("This league is inactive, so it takes no changes until a commissioner activates it again.");
     fireEvent.click(save());
     fireEvent.submit(screen.getByTestId("team-form"));
+    // A send leaves a moment after the press, so give one the time to.
+    await act(() => new Promise((resolve) => { setTimeout(resolve, 20); }));
 
     expect(send).not.toHaveBeenCalled();
   });

@@ -67,6 +67,30 @@ describe('LeagueDangerZone inactivate and activate', () => {
     expect(inactivateLeagueMock).toHaveBeenCalledWith(expect.objectContaining({ path: { id: 'league-1' } }));
   });
 
+  it('lets Delete be pressed once the league is inactivated, with no reload', async () => {
+    inactivateLeagueMock.mockResolvedValue({ data: { league: INACTIVE } });
+    await renderZone();
+    expect(screen.getByTestId('league-delete')).toHaveAttribute('aria-disabled', 'true');
+    getLeagueSettingsMock.mockResolvedValue(apiSuccess({ commissioners: [], favoriteSportLeagueIds: [], deleteRefusal: null }));
+
+    fireEvent.click(screen.getByTestId('league-inactivate'));
+    fireEvent.click(screen.getByTestId('league-inactivate-confirm'));
+
+    await waitFor(() => expect(screen.getByTestId('league-delete')).not.toHaveAttribute('aria-disabled'));
+  });
+
+  it('holds Delete again once the league is activated, with no reload', async () => {
+    activateLeagueMock.mockResolvedValue({ data: { league: ACTIVE } });
+    await renderZone(INACTIVE);
+    expect(screen.getByTestId('league-delete')).not.toHaveAttribute('aria-disabled');
+    getLeagueSettingsMock.mockResolvedValue(apiSuccess({ commissioners: [], favoriteSportLeagueIds: [], deleteRefusal: LeagueDeleteRefusal.LEAGUE_ACTIVE }));
+
+    fireEvent.click(screen.getByTestId('league-activate'));
+
+    await waitFor(() => expect(screen.getByTestId('league-delete')).toHaveAttribute('aria-disabled', 'true'));
+    expect(screen.getByTestId('league-delete')).toHaveAccessibleDescription('Inactivate the league first.');
+  });
+
   it('shows a refused inactivation in the dialog, which Escape then closes', async () => {
     inactivateLeagueMock.mockResolvedValue(REFUSED);
     await renderZone();

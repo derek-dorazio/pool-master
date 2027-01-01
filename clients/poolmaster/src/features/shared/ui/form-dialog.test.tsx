@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { useState, type ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
@@ -73,7 +73,7 @@ const zUpdateVenueRequest = z.object({
 });
 type VenueRequest = { path: { id: string }; body: z.output<typeof zUpdateVenueRequest> };
 
-function EditVenue({ code = "ABC", refusal, send }: { code?: string; refusal?: ReturnType<typeof refusalOf>; send: (request: VenueRequest) => Promise<Answer> }) {
+function EditVenue({ code = "ABC", refusal, send, submits }: { code?: string; submits?: string; refusal?: ReturnType<typeof refusalOf>; send: (request: VenueRequest) => Promise<Answer> }) {
   const [write] = useState(() => apiWrite(() => ({ mutationFn: send }), { invalidates: () => [], refused: { fallback: "We could not save that." }, log }));
   return (
     <FormDialog
@@ -81,6 +81,7 @@ function EditVenue({ code = "ABC", refusal, send }: { code?: string; refusal?: R
       onClose={() => undefined}
       open
       refusal={refusal}
+      submits={submits}
       request={(values) => ({ path: { id: "event-1" }, body: values })}
       schema={zUpdateVenueRequest}
       testId="edit-venue"
@@ -346,7 +347,7 @@ describe("FormDialog runs the one form in a dialog", () => {
 });
 
 describe("FormDialog the API refuses", () => {
-  it("says the API's reason above its fields, holds the fields and the button, and sends nothing on Enter or a press", () => {
+  it("says the API's reason above its fields, holds the fields and the button, and sends nothing on Enter or a press", async () => {
     const send = vi.fn((_request: VenueRequest) => Promise.resolve<Answer>({ team: { id: "team-1" } }));
     inApp(<EditVenue refusal={refusalOf("LeagueChangeRefusal", "LEAGUE_INACTIVE")} send={send} />);
 
@@ -356,6 +357,20 @@ describe("FormDialog the API refuses", () => {
     expect(screen.getByLabelText(/^Venue/)).toBeDisabled();
     fireEvent.click(save);
     fireEvent.submit(screen.getByLabelText(/^Venue/));
+    // A send leaves a moment after the press, so give one the time to.
+    await act(() => new Promise((resolve) => { setTimeout(resolve, 20); }));
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("keeps the fields of a form that submits live, and still sends nothing on Enter in one", async () => {
+    const send = vi.fn((_request: VenueRequest) => Promise.resolve<Answer>({ team: { id: "team-1" } }));
+    inApp(<EditVenue refusal={refusalOf("PicksSubmitRefusal", "PICKS_INCOMPLETE")} send={send} submits="Submit" />);
+
+    expect(screen.getByRole("button", { name: "Submit" })).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByLabelText(/^Venue/)).toBeEnabled();
+    fireEvent.submit(screen.getByLabelText(/^Venue/));
+    // A send leaves a moment after the press, so give one the time to.
+    await act(() => new Promise((resolve) => { setTimeout(resolve, 20); }));
     expect(send).not.toHaveBeenCalled();
   });
 
