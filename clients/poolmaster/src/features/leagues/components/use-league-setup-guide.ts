@@ -34,9 +34,15 @@ export const confirmSetupSettingsWrite = apiWrite(confirmLeagueSetupSettingsMuta
   log: { feature: 'league-setup-guide', action: 'league.setupGuide.confirmSettings' },
 });
 
-/** A commissioner dismisses the guide for the whole league; nothing reopens it. */
+/** A commissioner dismisses the guide for the whole league; nothing reopens it, so it asks first. */
 export const dismissSetupGuideWrite = apiWrite(dismissLeagueSetupGuideMutation, {
   invalidates: (_answer, request) => setupGuideReads(request.path.id),
+  asks: {
+    title: () => displayString('page.setupGuide.hideTitle'),
+    sentence: () => displayString('page.setupGuide.hideDescription'),
+    confirmLabel: displayString('page.setupGuide.hideConfirm'),
+  },
   saved: () => ({ title: displayString('page.setupGuide.hidden'), tone: 'success' }),
+  refused: { fallback: displayString('page.setupGuide.hideFailed') },
   log: { feature: 'league-setup-guide', action: 'league.setupGuide.dismiss' },
 });

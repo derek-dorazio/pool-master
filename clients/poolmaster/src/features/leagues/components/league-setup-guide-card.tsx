@@ -1,12 +1,8 @@
 import { displayString, enumLabel } from '@poolmaster/contract/display-strings';
 import { LeagueSetupStep } from '@poolmaster/contract';
-import { useState } from 'react';
 import type { LeagueSetupGuideStepDto } from '@/lib/api';
-import { useWrite } from '@/lib/api-writes';
-import { extractErrorMessage } from '@/lib/errors';
 import {
   Button,
-  ConfirmDialog,
   LinkButton,
   SectionBody,
   SectionCard,
@@ -23,7 +19,7 @@ import {
   buildLeagueAdminInvitesPath,
   buildLeagueAdminPath,
   OPENED_FROM_SETUP_GUIDE_STATE,
-} from './league-routing';
+} from '../league-routing';
 import { dismissSetupGuideWrite, useLeagueSetupGuideQuery } from './use-league-setup-guide';
 
 /** Where a step is done, and what its row says while it is not: navigation and words only. */
@@ -46,17 +42,12 @@ function stepScreen(step: LeagueSetupGuideStepDto['step'], leagueCode: string): 
  * The setup guide on a new league's Home (#2705), for its commissioners only: the API's steps in
  * its order, each linking to the screen where it is done, with what made a done step done. Not a
  * modal and not a sequence: steps are done in any order. Shows only while the API says `isShown`;
- * Hide guide dismisses it for every commissioner, for good.
+ * Hide guide asks first, then dismisses it for every commissioner, for good. It reads the guide
+ * itself and draws nothing while that loads or when it failed: the guide is a help, not the page.
  */
 export function LeagueSetupGuideCard({ leagueCode, leagueId }: { leagueCode: string; leagueId: string }) {
   const guideQuery = useLeagueSetupGuideQuery(leagueId, { enabled: true });
-  const dismiss = useWrite(dismissSetupGuideWrite);
-  const [isConfirmingHide, setIsConfirmingHide] = useState(false);
   const guide = guideQuery.data;
-  const hideNow = async () => {
-    const outcome = await dismiss.run({ path: { id: leagueId } });
-    if (outcome.saved) setIsConfirmingHide(false);
-  };
   if (!guide?.isShown) {
     return null;
   }
@@ -66,7 +57,7 @@ export function LeagueSetupGuideCard({ leagueCode, leagueId }: { leagueCode: str
       testId="league-setup-guide"
       title={displayString('page.setupGuide.title')}
       trailing={(
-        <Button data-testid="league-setup-guide-hide" onClick={() => setIsConfirmingHide(true)} size="sm" variant="subtle">
+        <Button action={{ write: dismissSetupGuideWrite, request: { path: { id: leagueId } } }} data-testid="league-setup-guide-hide" size="sm" variant="subtle">
           {displayString('page.setupGuide.hide')}
         </Button>
       )}
@@ -93,18 +84,6 @@ export function LeagueSetupGuideCard({ leagueCode, leagueId }: { leagueCode: str
           })}
         </SectionRows>
       </SectionStack>
-      <ConfirmDialog
-        confirmLabel={displayString('page.setupGuide.hideConfirm')}
-        confirmTestId="league-setup-guide-hide-confirm"
-        description={displayString('page.setupGuide.hideDescription')}
-        error={dismiss.error !== null ? extractErrorMessage(dismiss.error, { fallback: displayString('page.setupGuide.hideFailed') }) : undefined}
-        isPending={dismiss.isPending}
-        onCancel={() => setIsConfirmingHide(false)}
-        onConfirm={() => void hideNow()}
-        onOpenChange={setIsConfirmingHide}
-        open={isConfirmingHide}
-        title={displayString('page.setupGuide.hideTitle')}
-      />
     </SectionCard>
   );
 }

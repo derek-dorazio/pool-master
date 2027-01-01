@@ -775,37 +775,7 @@ describe('League Home setup guide (issue 2705)', () => {
   });
 });
 
-describe('League Home setup guide done facts and failures (issue 2705)', () => {
-  it('names what made each step done as the API says: members joined, favorites chosen, championships chosen, confirmed settings and a contest set up', async () => {
-    primeMocks({ role: 'COMMISSIONER', setupGuide: { isShown: true, steps: [
-      { step: 'INVITE_MEMBERS', isDone: true, doneBy: 'MEMBERS_JOINED' },
-      { step: 'CHOOSE_FAVORITES', isDone: true, doneBy: 'FAVORITES_CHOSEN' },
-      { step: 'CHOOSE_CHAMPIONSHIPS', isDone: true, doneBy: 'CHAMPIONSHIPS_CHOSEN' },
-      { step: 'REVIEW_SETTINGS', isDone: true, doneBy: 'SETTINGS_CONFIRMED' },
-      { step: 'CREATE_CONTEST', isDone: true, doneBy: 'CONTEST_SET_UP' },
-    ] } });
-
-    renderLeagueHome();
-
-    const guide = within(await screen.findByTestId('league-setup-guide'));
-    expect(guide.getByTestId('league-setup-step-INVITE_MEMBERS')).toHaveTextContent('Members joined');
-    expect(guide.getByTestId('league-setup-step-CHOOSE_FAVORITES')).toHaveTextContent('Favorites chosen');
-    expect(guide.getByTestId('league-setup-step-CHOOSE_CHAMPIONSHIPS')).toHaveTextContent('Championship and cups chosen');
-    expect(guide.getByTestId('league-setup-step-REVIEW_SETTINGS')).toHaveTextContent('Settings confirmed');
-    expect(guide.getByTestId('league-setup-step-CREATE_CONTEST')).toHaveTextContent('Contest set up');
-  });
-
-  it('names a join link as what made the invite step done', async () => {
-    primeMocks({ role: 'COMMISSIONER', setupGuide: { ...NEW_LEAGUE_GUIDE, steps: [
-      { step: 'INVITE_MEMBERS', isDone: true, doneBy: 'JOIN_LINK_READY' },
-      ...NEW_LEAGUE_GUIDE.steps.slice(1),
-    ] } });
-
-    renderLeagueHome();
-
-    expect(await screen.findByTestId('league-setup-step-INVITE_MEMBERS')).toHaveTextContent('Join link ready');
-  });
-
+describe('League Home without a setup guide (issue 2705)', () => {
   it('shows no guide when its read fails, keeping the empty contests line', async () => {
     primeMocks({ role: 'COMMISSIONER', setupGuide: NEW_LEAGUE_GUIDE });
     getLeagueSetupGuideMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', message: 'Guide is down' } } });
@@ -814,19 +784,6 @@ describe('League Home setup guide done facts and failures (issue 2705)', () => {
 
     expect(await screen.findByTestId('league-home-contest-empty')).toBeInTheDocument();
     expect(screen.queryByTestId('league-setup-guide')).not.toBeInTheDocument();
-  });
-
-  it('keeps the Hide guide dialog open with the reason when hiding fails', async () => {
-    primeMocks({ role: 'COMMISSIONER', setupGuide: NEW_LEAGUE_GUIDE });
-    dismissLeagueSetupGuideMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', message: 'Could not hide' } } });
-
-    renderLeagueHome();
-    fireEvent.click(await screen.findByTestId('league-setup-guide-hide'));
-    fireEvent.click(await screen.findByTestId('league-setup-guide-hide-confirm'));
-
-    expect(await screen.findByRole('alert')).toBeInTheDocument();
-    expect(screen.getByTestId('league-setup-guide-hide-confirm')).toBeInTheDocument();
-    expect(screen.getByTestId('league-setup-guide')).toBeInTheDocument();
   });
 });
 

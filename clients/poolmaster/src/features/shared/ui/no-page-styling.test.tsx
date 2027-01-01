@@ -1,7 +1,13 @@
 import { forwardRef, memo, type CSSProperties, type HTMLAttributes, type ReactNode } from "react";
 import { describe, expect, it } from "vitest";
+import * as billingPieces from "@/features/billing/components";
+import * as championshipPieces from "@/features/championships/components";
+import * as contestTypePieces from "@/features/contest-types/components";
 import * as contestPieces from "@/features/contests/components";
 import * as eventPagePieces from "@/features/event-pages/components";
+import * as leaguePieces from "@/features/leagues/components";
+import * as planPieces from "@/features/plans/components";
+import * as sportLeaguePieces from "@/features/sport-leagues/components";
 import * as sharedPieces from "./index";
 
 /** The props that let a page style a piece from outside: `className`, `style`, or a class for one part of it. */
@@ -66,7 +72,16 @@ describe("shared pieces and page styling", () => {
 
   it("compiles only while no product piece takes a class or a style, in every feature's components folder", () => {
     // A new folder's index is imported above and added here; the last line fails until it is.
-    const held = { contests: takesNoStyling(contestPieces), "event-pages": takesNoStyling(eventPagePieces) };
+    const held = {
+      billing: takesNoStyling(billingPieces),
+      championships: takesNoStyling(championshipPieces),
+      "contest-types": takesNoStyling(contestTypePieces),
+      contests: takesNoStyling(contestPieces),
+      "event-pages": takesNoStyling(eventPagePieces),
+      leagues: takesNoStyling(leaguePieces),
+      plans: takesNoStyling(planPieces),
+      "sport-leagues": takesNoStyling(sportLeaguePieces),
+    };
     expect(held.contests).toContain("Leaderboard");
     expect(held["event-pages"]).toContain("LandingSection");
 
