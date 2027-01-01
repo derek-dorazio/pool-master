@@ -73,7 +73,7 @@ export const PAGE_MODULES: Record<PageKey, () => Promise<LoadedRoute>> = {
   manageTeams: () => import('@/features/teams/manage-teams-page').then((module) => ({ Component: module.ManageTeamsPage })),
   manageTeam: () => import('@/features/teams/manage-team/manage-team-page').then((module) => ({ Component: module.ManageTeamPage })),
   manageTeamEdit: () => import('@/features/teams/admin-edit-team-page').then((module) => ({ Component: module.AdminEditTeamPage })),
-  invites: () => import('@/features/teams/invites-page').then((module) => ({ Component: module.InvitesPage })),
+  invites: () => import('@/features/teams/invites/invites-page').then((module) => ({ Component: module.InvitesPage })),
   manageContests: () => import('@/features/contests/manage-contests-page').then((module) => ({ Component: module.ManageContestsPage })),
   createContest: () => import('@/features/contests/create-contest/create-contest-list-page').then((module) => ({ Component: module.CreateContestListPage })),
   setUpContest: () => import('@/features/contests/create-contest/create-contest-page').then((module) => ({ Component: module.CreateContestPage })),

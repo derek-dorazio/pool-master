@@ -36,7 +36,12 @@ export const TOOLS_PAGES = {
   manageTeams: { path: `${TOOLS}/teams`, guard: 'commissioner', title: 'page.pageNames.manageTeams' },
   manageTeam: { path: `${TOOLS}/teams/:teamId`, guard: 'commissioner', title: 'page.pageNames.manageTeam' },
   manageTeamEdit: { path: `${TOOLS}/teams/:teamId/edit`, guard: 'commissioner', title: 'page.pageNames.manageTeamEdit' },
-  invites: { path: `${TOOLS}/invites`, guard: 'commissioner', title: 'page.pageNames.invites' },
+  invites: {
+    path: `${TOOLS}/invites`,
+    guard: 'commissioner',
+    title: 'page.pageNames.invites',
+    purpose: 'Where a commissioner brings people into the league, by email or by the join link, and follows the invites still waiting on an answer.',
+  },
   manageContests: {
     path: `${TOOLS}/contests`,
     guard: 'commissioner',

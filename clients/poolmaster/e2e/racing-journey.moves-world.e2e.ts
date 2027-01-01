@@ -6,7 +6,7 @@ import {
   type AdminCredentials,
 } from './helpers/admin-session';
 import { expectOk } from './helpers/admin-api';
-import { submitAndRead } from './helpers/browser-writes';
+import { shownJoinUrl, submitAndRead } from './helpers/browser-writes';
 import { entrySlotRoute } from './helpers/entry-slots';
 import { removeJourneyRun, type JourneyRun } from './helpers/journey-teardown';
 import { loadedEvent, loadedFieldOf, playLoadedSet, refusedRows, scoresDueOf, setOf, type LoadedEventName } from './helpers/loaded-world';
@@ -235,9 +235,7 @@ test('act 2: a new commissioner creates a tiered racing contest on the race with
       'POST',
       `/api/v1/leagues/${state.leagueId}/invite-link`,
     );
-    const joinUrl = page.getByTestId('league-join-url');
-    await expect(joinUrl).toHaveValue(new RegExp(`/invite/${created.invitation.inviteCode}$`));
-    state.joinUrl = await joinUrl.inputValue();
+    state.joinUrl = await shownJoinUrl(page, created.invitation.inviteCode);
   });
 
   await test.step('the commissioner logs out', async () => {

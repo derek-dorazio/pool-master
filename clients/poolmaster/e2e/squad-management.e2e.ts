@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto';
 import { expect, test, type APIRequestContext, type BrowserContext, type Page } from '@playwright/test';
 import { readAdminCredentials, type AdminCredentials } from './helpers/admin-session';
-import { submitAndRead } from './helpers/browser-writes';
+import { shownJoinUrl, submitAndRead } from './helpers/browser-writes';
 import { removeSquadManagementRun, type SquadManagementRun } from './helpers/squad-management-teardown';
 import { GENERATED_PASSWORD_PREFIX } from './helpers/constants';
 import { chooseTeamIcon } from './helpers/team-icon';
@@ -140,9 +140,7 @@ test('an owner renames their squad, changes its icon and adds a co-owner by invi
         'POST',
         `/api/v1/leagues/${leagueId}/invite-link`,
       );
-      const joinUrlField = commissioner.getByTestId('league-join-url');
-      await expect(joinUrlField).toHaveValue(new RegExp(`/invite/${invitation.invitation.inviteCode}$`));
-      joinUrl = await joinUrlField.inputValue();
+      joinUrl = await shownJoinUrl(commissioner, invitation.invitation.inviteCode);
     });
 
     const owner = await newRolePage();

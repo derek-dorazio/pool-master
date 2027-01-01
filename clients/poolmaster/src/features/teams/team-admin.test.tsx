@@ -25,7 +25,7 @@ import {
 } from '@/features/leagues/test/fixtures';
 import { CommissionerRouteGuard, MemberRouteGuard } from '@/routes/route-guards';
 import { AdminEditTeamPage } from './admin-edit-team-page';
-import { InvitesPage } from './invites-page';
+import { InvitesPage } from './invites/invites-page';
 import { ManageTeamPage } from './manage-team/manage-team-page';
 import { ManageTeamsPage } from './manage-teams-page';
 
@@ -407,7 +407,7 @@ describe('Commissioner tools › Invites', () => {
     renderAdmin('/league/BIGDAWGS/admin/invites');
 
     expect(await screen.findByTestId('admin-invites-page')).toBeInTheDocument();
-    expect(await screen.findByTestId('league-invitations')).toBeInTheDocument();
+    expect(await screen.findByTestId('league-waiting-invites')).toBeInTheDocument();
     expect(screen.getByTestId('commissioner-tools-menu-invites')).toHaveAttribute('aria-current', 'page');
   });
 });

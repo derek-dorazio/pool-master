@@ -90,8 +90,9 @@ test('a newcomer with no link starts a league from Welcome, and its setup guide 
 
   await test.step('pasting two emails on Invites sends both in one request and ticks the invite step', async () => {
     await page.getByTestId('league-setup-step-INVITE_MEMBERS-go').click();
-    await page.getByTestId('league-invite-email').fill(`${e2eEmail('fg1', runId)}\n${e2eEmail('fg2', runId)}`);
-    const sent = await submitAndRead<{ sent: unknown[] }>(page, 'league-send-invite', 'POST', `/api/v1/leagues/${leagueId}/invitations`);
+    await page.getByTestId('league-waiting-invites-create').click();
+    await page.getByTestId('league-invite-emails').fill(`${e2eEmail('fg1', runId)}\n${e2eEmail('fg2', runId)}`);
+    const sent = await submitAndRead<{ sent: unknown[] }>(page, 'league-invite-save', 'POST', `/api/v1/leagues/${leagueId}/invitations`);
     expect(sent.sent).toHaveLength(2);
 
     await page.goto(`/league/${run.leagueCode}`);
