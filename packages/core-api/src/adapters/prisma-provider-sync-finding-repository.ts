@@ -561,12 +561,12 @@ export class PrismaProviderSyncFindingRepository implements ProviderSyncFindingR
     return count;
   }
 
-  /** Findings from their rows, each event among them named (#2314). */
   /** The kinds whose definition has the fact (#4423). */
   private kindsWith(fact: (definition: ProviderSyncFindingKindDefinition) => boolean): ProviderSyncFindingKind[] {
     return this.deps.kindDefinitions.allDefinitions().filter(fact).map((definition) => definition.code);
   }
 
+  /** Findings from their rows, each event among them named (#2314). */
   private async toFindings(rows: readonly FindingRow[]): Promise<ProviderSyncFinding[]> {
     const names = await this.deps.eventNames.namesOf(rows.flatMap((row) => (row.sportEvent === null ? [] : [row.sportEvent])));
     return rows.map((row) => toFinding(row, this.deps.kindDefinitions.definitionOf(row.kind), names));

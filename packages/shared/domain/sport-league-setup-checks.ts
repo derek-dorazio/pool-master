@@ -3,8 +3,8 @@
  * league is switched on, each check is judged by its one function, the same function its
  * finding's raiser asks (`isSeasonMissing`, `slotNeedsDates`, `isNextSeasonNeeded`, the switch-on's
  * events-provider rule). Once it is on, each check IS its open findings: those of the kinds whose
- * definition names it (`ProviderSyncFindingKindDefinition.setupCheck`), which Findings and the Issues count also read. Nothing here or in
- * the web judges a check a second way.
+ * definition names it (`ProviderSyncFindingKindDefinition.setupCheck`), which Findings and the
+ * Issues count also read. Nothing here or in the web judges a check a second way.
  */
 import {
   explicitOrderValues,

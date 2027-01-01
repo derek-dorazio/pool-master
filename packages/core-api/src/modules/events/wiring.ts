@@ -201,7 +201,11 @@ export interface EventPorts {
   readonly sports: SportRepository;
 }
 
-/** What a field's result writer is handed whatever its family: the one read of the root admins' overrides a feed's result write makes, under its scope's lock, and what the event's scoring family is (#4420). */
+/**
+ * What a field's result writer is handed whatever its family: the one read of the root admins'
+ * overrides a feed's result write makes, under its scope's lock, and what the event's scoring
+ * family is (#4420).
+ */
 interface FieldResultPorts {
   readonly scoringFamilyDefinitions: ScoringFamilyDefinitionReader;
   readonly adminOverrides: Pick<AdminOverrideRepository, 'standingOverridesToWrite'>;
