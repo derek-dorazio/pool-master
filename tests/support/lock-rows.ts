@@ -16,8 +16,9 @@ import { NO_JOBS_FOR_WRITE } from '../../packages/core-api/src/modules/backgroun
 import { testDomainEvents } from './domain-events';
 import { buildLockTimeService } from '../../packages/core-api/src/composition/services';
 import { adaptersOver, appClientOver } from './adapters-over';
-import { JOB_UNIT_OF_WORK, unitOfWork } from '../../packages/core-api/src/core/unit-of-work';
+import { unitOfWork } from '../../packages/core-api/src/core/unit-of-work';
 import { unexercised } from './unexercised';
+import { JOB_UNIT_OF_WORK } from './system-config';
 
 /** A time before every start test data posts, so no lock has passed when the job runs. */
 export const BEFORE_EVERY_LOCK = new Date('2000-01-01T00:00:00.000Z');

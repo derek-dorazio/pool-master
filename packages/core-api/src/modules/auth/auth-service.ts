@@ -21,7 +21,7 @@ import { randomUUID } from 'node:crypto';
 import type { FastifyBaseLogger } from 'fastify';
 import type { RefreshTokenRepository, UserCredentials, UserCredentialsRepository, UserRepository } from '@poolmaster/shared/db';
 import { AuthProvider, isKnownLocale, isKnownTimeZone, isSuspendedAccount, type UserStatus, type User } from '@poolmaster/shared/domain';
-import { FIRST_ROOT_ADMIN_ENV, readJwtSecret, type FirstRootAdmin } from '../../core/config';
+import { FIRST_ROOT_ADMIN_ENV, type Credential, type FirstRootAdmin } from '../../core/config';
 import { keepWhateverTheOutcome } from '../../core/unit-of-work';
 import { hashRefreshToken } from './refresh-token-hash';
 import { takenKeyOf, UniqueKey } from '../../core/unique-key-taken';
@@ -81,18 +81,15 @@ export class AuthError extends Error {
 
 /** Owns sign-up, sign-in, token issue and refresh, and sign-out; no other code issues a token. */
 export class AuthService {
-  private readonly jwtSecret: string;
-
   constructor(
     private readonly users: Pick<UserRepository, 'findById' | 'findActiveRootAdmins' | 'findByIdentifier' | 'create' | 'recordSignIn' | 'lockForSessionChange'>,
     private readonly refreshTokens: Pick<RefreshTokenRepository, 'findByTokenHash' | 'issue' | 'rotate' | 'revokeByTokenHash' | 'revokeSession'>,
     private readonly userCredentials: Pick<UserCredentialsRepository, 'findByUserId'>,
     private readonly now: Clock,
+    /** Signs every access token this service issues. */
+    private readonly jwtSecret: Credential,
     private readonly logger?: FastifyBaseLogger,
-  ) {
-    // pool-master-rop.76.1 — single bootstrap source, throws if unset.
-    this.jwtSecret = readJwtSecret();
-  }
+  ) {}
 
   /**
    * Registers a new user with username/email/password and returns a token pair. The time zone
@@ -430,7 +427,7 @@ export class AuthService {
 
     const accessToken = sign(
       { sub: userId, email, isRootAdmin, sid: sessionId, iat: now, exp: now + ACCESS_TOKEN_EXPIRY } satisfies JwtPayload,
-      this.jwtSecret,
+      this.jwtSecret.reveal(),
     );
 
     const refreshTokenValue = randomUUID();

@@ -10,7 +10,7 @@ import { randomUUID } from 'node:crypto';
 import { API_ROUTES } from '@poolmaster/shared/api-routes';
 import { Sport } from '@poolmaster/shared/domain';
 import { createContestSettlementService } from '../../../packages/core-api/src/modules/contests/wiring';
-import { JOB_UNIT_OF_WORK, unitOfWork } from '../../../packages/core-api/src/core/unit-of-work';
+import { unitOfWork } from '../../../packages/core-api/src/core/unit-of-work';
 import {
   cleanupTestData,
   createTestUser,
@@ -35,6 +35,7 @@ import { TEST_SCORING, newScoringConfigurationId } from '../../support/scoring-c
 import { newRulesConfigurationId } from '../../support/rules-configuration';
 import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
 import { enterGolfRound } from '../golf-rounds';
+import { JOB_UNIT_OF_WORK } from '../../support/system-config';
 
 const EVENT_END = new Date('2026-05-31T22:00:00.000Z');
 

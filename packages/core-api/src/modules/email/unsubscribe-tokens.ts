@@ -10,6 +10,7 @@
 
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { OptionalEmailCategory } from '@poolmaster/shared/domain';
+import type { Credential } from '../../core/config';
 
 const PURPOSE = 'poolmaster:email-unsubscribe:v1';
 
@@ -21,8 +22,8 @@ export interface UnsubscribeTarget {
 export class UnsubscribeTokens {
   private readonly key: Buffer;
 
-  constructor(secret: string) {
-    this.key = createHmac('sha256', secret).update(PURPOSE).digest();
+  constructor(jwtSecret: Credential) {
+    this.key = createHmac('sha256', jwtSecret.reveal()).update(PURPOSE).digest();
   }
 
   /**

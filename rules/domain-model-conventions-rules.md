@@ -1593,7 +1593,8 @@ instead of a database table.
     itself is in the model.
   - Logging and operations vocabulary: log event names, metric names, alarm thresholds.
   - Deployment configuration: values that differ by environment (an address, a secret, a pool
-    size, a cache lifetime). A number that is the same in every environment and changes what
+    size, a cache lifetime). Where it lives, with system tuning and credentials, is
+    `architecture-rules.md` §5 *System tuning and credentials*. A number that is the same in every environment and changes what
     the product does is a domain rule's number or a platform setting, never an environment
     variable. A schedule a root admin can change is a runtime setting; one that is fixed is
     on its job type's definition.

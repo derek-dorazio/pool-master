@@ -3,9 +3,7 @@ import { globalErrorHandler } from '../../../packages/core-api/src/core/error-ha
 import { AccessRole, PublicReason } from '../../../packages/core-api/src/plugins/route-access';
 import { authGuard, requireAuthUser } from '../../../packages/core-api/src/plugins/auth-guard';
 import { buildTestFastify } from '../../support/test-fastify';
-
-const JWT_SECRET = 'poolmaster-dev-secret-change-in-production';
-process.env.JWT_SECRET = JWT_SECRET;
+import { TEST_JWT_CREDENTIAL, TEST_JWT_SECRET } from '../../support/system-config';
 
 // #153 — a signature-valid token is not enough: the user it names must be readable from it.
 // The guard used to cast the payload to `{ sub: string; email: string }` without checking, so a
@@ -13,13 +11,13 @@ process.env.JWT_SECRET = JWT_SECRET;
 // Prisma reads as "omit this filter". These cases pin the 401 that must happen instead.
 
 function bearer(payload: object): Record<string, string> {
-  return { authorization: `Bearer ${jwt.sign(payload, JWT_SECRET, { expiresIn: '15m' })}` };
+  return { authorization: `Bearer ${jwt.sign(payload, TEST_JWT_SECRET, { expiresIn: '15m' })}` };
 }
 
 async function buildApp() {
   const app = buildTestFastify();
   app.setErrorHandler(globalErrorHandler);
-  await app.register(authGuard);
+  await app.register(authGuard, { jwtSecret: TEST_JWT_CREDENTIAL });
   app.get('/whoami', { access: { roles: [AccessRole.SIGNED_IN] } }, async (request) => ({ userId: requireAuthUser(request).userId }));
   // A route the guard skips, so the handler runs with no user: the case `requireAuthUser` covers.
   app.get('/health/whoami', { access: { roles: [AccessRole.PUBLIC], reason: PublicReason.REFERENCE_DATA } }, async (request) => ({ userId: requireAuthUser(request).userId }));

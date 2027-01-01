@@ -1,6 +1,6 @@
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from './clock';
-import type { JobLock } from './job-lock';
+import { JobLockKey, type JobLock } from './job-lock';
 import { errorMessage } from './error-message';
 import { writesCommitOneByOne } from './unit-of-work';
 
@@ -82,7 +82,6 @@ const BATCHES_COMMIT_ALONE = 'nightly cleanup: each batch delete is one statemen
 const TICK_MS = 15 * 60_000;
 /** 08:00 UTC: 3 or 4 AM US Eastern, after the 3 AM overnight emails have queued. */
 const RUN_HOUR_UTC = 8;
-const LOCK_KEY = 'nightly-cleanup';
 
 export interface NightlyCleanupSchedulerOptions {
   steps: readonly NightlyCleanupStep[];
@@ -129,7 +128,7 @@ export class NightlyCleanupScheduler {
     if (this.lastRunDay === day || this.running) return;
     this.running = true;
     try {
-      const ran = await this.options.jobLock.runExclusive(LOCK_KEY, () => this.run(now));
+      const ran = await this.options.jobLock.runExclusive(JobLockKey.NIGHTLY_CLEANUP, () => this.run(now));
       if (ran) {
         this.lastRunDay = day;
       } else {

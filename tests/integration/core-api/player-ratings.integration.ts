@@ -1,5 +1,4 @@
 import { PrismaUnitOfWork } from '../../../packages/core-api/src/adapters/prisma-unit-of-work';
-import { JOB_UNIT_OF_WORK } from '../../../packages/core-api/src/core/unit-of-work';
 import { whileTableRefuses } from '../refused-writes';
 /**
  * Player ratings (#2028) against real Postgres: the rating job's reads of a league's completed
@@ -49,6 +48,7 @@ import { createSlottedEvent } from '../../support/slotted-events';
 import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
 import { eventsReadBy } from '../../support/event-read-id';
 import { emptySyncWriteDiagnostics } from '../../../packages/core-api/src/modules/ingestion/core/sync-write-diagnostics';
+import { JOB_UNIT_OF_WORK, TEST_TUNING } from '../../support/system-config';
 
 /** BALLDONTLIE's `hasPlayerStats` as its migration left it: the box score sync reads the plan with the league. */
 let providerHadPlayerStats = false;
@@ -472,6 +472,7 @@ async function backfillOf(fixture: Awaited<ReturnType<typeof ratedLeague>>) {
   const jobs = new BackgroundJobQueue({ now: () => new Date(), jobs: integrationOwners().jobQueue.backgroundJobs, currentStart: testCurrentJobStart });
   const deps: RatingBoxScoreBackfillDeps = {
     now: () => new Date(),
+    recheckMs: TEST_TUNING.checkEvery.fastMs,
     sportLeagues: integrationAdapters(getAppPrisma()).sportLeagueSyncs,
     ratings: service(),
     dueWork: {

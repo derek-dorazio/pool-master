@@ -76,7 +76,6 @@ import { globalErrorHandler } from '../../../packages/core-api/src/core/error-ha
 import { authGuard } from '../../../packages/core-api/src/plugins/auth-guard';
 import { requestLimitPlugin } from '../../../packages/core-api/src/plugins/request-limit';
 import { PrismaUnitOfWork } from '../../../packages/core-api/src/adapters/prisma-unit-of-work';
-import { ROUTE_UNIT_OF_WORK } from '../../../packages/core-api/src/core/unit-of-work';
 import { unitOfWorkRoutes } from '../../../packages/core-api/src/plugins/unit-of-work';
 import { LeagueEventsSync } from '../../../packages/core-api/src/modules/events/league-events-sync';
 import { ProviderRemapService } from '../../../packages/core-api/src/modules/ingestion/remap/provider-remap-service';
@@ -130,6 +129,7 @@ import { adaptersOver, seedUnit } from '../../support/adapters-over';
 import { requestJobStart } from '../../../packages/core-api/src/plugins/request-job-start';
 import { testJobStarts } from '../../support/in-memory-background-jobs';
 import { NO_WEEK_POLLS } from '../../support/week-polls';
+import { ROUTE_UNIT_OF_WORK, TEST_JWT_CREDENTIAL, TEST_TUNING } from '../../support/system-config';
 
 function emptyLiveScorePersistenceResult() {
   return {
@@ -345,9 +345,10 @@ async function buildIngestionApp(provider: SportDataProvider | null): Promise<Fa
   app.setErrorHandler(globalErrorHandler);
   // As the app registers it: a job a root admin route queues records ADMIN and the admin (#3152).
   await app.register(requestJobStart, { starts: testJobStarts });
-  await app.register(authGuard);
+  await app.register(authGuard, { jwtSecret: TEST_JWT_CREDENTIAL });
   await app.register(requestLimitPlugin);
   const activity = new ActivityService({ now: () => new Date(),
+    finishedJobsKeptDays: TEST_TUNING.kept.operatorRowsDays,
     jobs: integrationOwners().jobQueue.backgroundJobs,
     syncRuns: integrationOwners().ingestion.providerSyncRuns,
     sportEvents: integrationOwners().events.sportEvents,

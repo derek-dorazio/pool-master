@@ -20,7 +20,6 @@ import { sportPlay } from '../../support/sport-play';
 import { sportRowKeys } from '../../support/sport-rows';
 import { cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, eachCallAsWriteRoute, holdingBackgroundJobs, integrationEventLifecycle, integrationSyncFindings, setupIntegrationTests, teardownIntegrationTests, integrationSeasonCompetitionStatuses, integrationEventDerivations, asWriteRoute, viaJobUnit, integrationAdapters, integrationOwners } from '../helpers';
 import { PrismaUnitOfWork } from '../../../packages/core-api/src/adapters/prisma-unit-of-work';
-import { JOB_UNIT_OF_WORK } from '../../../packages/core-api/src/core/unit-of-work';
 import { SportEventResponseSchema, type ReleaseEventResponse, type SetSlotStatusResponse, type SlotStatusMovesResponse } from '@poolmaster/shared/dto';
 import { zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
 import { contestOnEvents } from '../../support/contest-rows';
@@ -29,6 +28,7 @@ import { recordStatements, statementCounts, statementParams, statementsOn, State
 import { expectSecondRunWritesNothing } from '../run-twice';
 import { cancelMatches, createMatchRow, decideMatches, readMatchRow, rowSideTeam } from '../../support/match-rows';
 import { feedWrite } from '../../support/feed-bracket-load';
+import { JOB_UNIT_OF_WORK } from '../../support/system-config';
 
 // Status bubbling (#2013) against real Postgres: Matches move their Season slot, and slots move
 // their event through the event lifecycle, each a guarded write carrying the next refresh. No mocks.

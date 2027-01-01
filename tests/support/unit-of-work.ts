@@ -1,8 +1,9 @@
 import type { UnitOfWork } from '@poolmaster/shared/db';
-import { JOB_UNIT_OF_WORK, ROUTE_UNIT_OF_WORK, unitOfWork, type AppDatabase } from '../../packages/core-api/src/core/unit-of-work';
+import { unitOfWork, type AppDatabase } from '../../packages/core-api/src/core/unit-of-work';
 import { PrismaUnitOfWork } from '../../packages/core-api/src/adapters/prisma-unit-of-work';
 import { viaJobHandler, type AsyncTestEntryPoint } from './in-memory-background-jobs';
 import { asAppClient } from './prisma-double';
+import { JOB_UNIT_OF_WORK, ROUTE_UNIT_OF_WORK } from './system-config';
 
 /**
  * A unit of work that only runs its work: for tests whose repositories are fakes, or a plain

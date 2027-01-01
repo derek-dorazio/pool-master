@@ -231,27 +231,13 @@ export interface UnitOfWorkLimits {
 }
 
 /**
- * A write route's limits: the slowest write route (a commissioner's bulk invite or a root admin's
- * season import) finishes well inside them. A route that meets a job's lock gives up after 5 s
- * rather than hanging to its limit (#3071). `architecture-rules.md` §5 records them.
- */
-export const ROUTE_UNIT_OF_WORK: UnitOfWorkLimits = { timeoutMs: 30_000, maxWaitMs: 10_000, lockTimeoutMs: 5_000 };
-
-/**
  * How long a unit of work may hold its transaction before it is reported (#3739): one number for
  * every route, job and sweep, set below the 5 s a write route waits for a lock
- * (`ROUTE_UNIT_OF_WORK.lockTimeoutMs`), since a unit that holds a row longer than that turns a
+ * (the system config's `timeout.requestTransaction.lockTimeoutMs`), since a unit that holds a row longer than that turns a
  * person's write behind it into a 503 `BUSY_TRY_AGAIN`. A unit past it still commits; the warning
  * (`unitOfWork.slow`) says which one to split or speed up before that happens.
  */
 const SLOW_UNIT_OF_WORK_MS = 3_000;
-
-/**
- * A job's limits: a job that writes a whole season or field in one unit of work. A job longer than
- * this splits its work into batches, each its own unit of work. It waits longer for a lock than a
- * route does: an attempt that gives up is tried again on the runner's delays, and nobody watches it.
- */
-export const JOB_UNIT_OF_WORK: UnitOfWorkLimits = { timeoutMs: 120_000, maxWaitMs: 10_000, lockTimeoutMs: 30_000 };
 
 /**
  * A unit of work that could not get its lock or its connection in time (#3071): 503, code
@@ -566,9 +552,10 @@ async function inOrder(operations: readonly PromiseLike<unknown>[]): Promise<unk
 /**
  * The app's client. Each model call goes to the open unit of work's transaction; with none open,
  * reads go to `base` and writes throw, unless writes commit one by one there
- * (`writesCommitOneByOne`). `$transaction(fn)` opens a unit of work, or joins the open one.
+ * (`writesCommitOneByOne`). `$transaction(fn)` opens a unit of work within `routeLimits`, or joins
+ * the open one.
  */
-export function unitOfWorkClient(base: PrismaClient): AppDatabase {
+export function unitOfWorkClient(base: PrismaClient, routeLimits: UnitOfWorkLimits): AppDatabase {
   // The one place the mark is given: the proxy below is what the type promises.
   return new Proxy(base, {
     get(target, property, receiver): unknown {
@@ -581,9 +568,9 @@ export function unitOfWorkClient(base: PrismaClient): AppDatabase {
             if (open) return run(open.tx);
             // The route's limits, whoever calls: no job reaches here, as each runs in its own unit.
             return unitOfWorkOn(target, () => run((scope.getStore() as UnitOfWorkScope).tx), {
-              timeoutMs: options?.timeout ?? ROUTE_UNIT_OF_WORK.timeoutMs,
-              maxWaitMs: options?.maxWait ?? ROUTE_UNIT_OF_WORK.maxWaitMs,
-              lockTimeoutMs: ROUTE_UNIT_OF_WORK.lockTimeoutMs,
+              timeoutMs: options?.timeout ?? routeLimits.timeoutMs,
+              maxWaitMs: options?.maxWait ?? routeLimits.maxWaitMs,
+              lockTimeoutMs: routeLimits.lockTimeoutMs,
             });
           }
           const operations = work as readonly PromiseLike<unknown>[];

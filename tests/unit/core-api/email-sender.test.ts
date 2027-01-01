@@ -11,6 +11,7 @@ import {
 } from '../../../packages/core-api/src/modules/email';
 import { fakeLogger } from '../../support/fake-logger';
 import { inMemoryEmailMessages, type InMemoryEmailMessages } from '../../support/in-memory-email-messages';
+import { TEST_TUNING } from '../../support/system-config';
 
 type QueuedRecord = Extract<EmailMessageRecord, { status: 'QUEUED' }>;
 
@@ -84,6 +85,7 @@ function sender(options: {
     logger: options.logger ?? fakeLogger(),
     now: options.time.now,
     sleep: options.time.sleep,
+    tickMs: TEST_TUNING.checkEvery.queueMs,
   });
 }
 
@@ -568,7 +570,7 @@ describe('email sender', () => {
     ]);
   });
 
-  it('looks for due email at the tick it is given, so a worker sends an API task\'s email within a second', async () => {
+  it('looks for due email at the tick it is given, so a worker sends an email an API task queued without being woken', async () => {
     jest.useFakeTimers();
     try {
       const time = clock();
@@ -592,28 +594,6 @@ describe('email sender', () => {
       worker.stop();
 
       expect(sent.map((message) => message.to)).toEqual(['member1@gmail.com']);
-    } finally {
-      jest.useRealTimers();
-    }
-  });
-
-  it('waits its default 15 seconds between looks when no tick is given', async () => {
-    jest.useFakeTimers();
-    try {
-      const time = clock();
-      const outbox = inMemoryEmailMessages(time.now);
-      const { transport, sent } = recordingTransport();
-      const task = sender({ outbox, transport, time });
-      task.start();
-      await jest.advanceTimersByTimeAsync(0);
-      await outbox.record(queued(1));
-
-      await jest.advanceTimersByTimeAsync(14_000);
-      const beforeTick = sent.length;
-      await jest.advanceTimersByTimeAsync(1000);
-      task.stop();
-
-      expect([beforeTick, sent.length]).toEqual([0, 1]);
     } finally {
       jest.useRealTimers();
     }

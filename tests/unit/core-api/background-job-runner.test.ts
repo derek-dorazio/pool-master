@@ -1,14 +1,11 @@
 import { BackgroundJobStatus, BackgroundJobType, JobErrorType, JobTrigger, ProviderCode } from '@poolmaster/shared/domain';
 import {
-  BACKGROUND_JOB_LEASE_MS,
   BackgroundJobQueue,
   BackgroundJobRunner,
   DISCARD_BACKGROUND_JOB,
   PermanentBackgroundJobError,
   QueuesJobs,
   RunAgainLater,
-  readBackgroundJobMaxTasks,
-  readBackgroundJobPollMs,
   type BackgroundJobAnswer,
   type BackgroundJobContext,
   type BackgroundJobHandlers,
@@ -20,6 +17,7 @@ import { inMemoryBackgroundJobs, jobHandlers, TEST_JOB_START, type InMemoryBackg
 import { passThroughUnitOfWork } from '../../support/unit-of-work';
 import { EventSyncOf } from '../../../packages/core-api/src/modules/ingestion/event-sync-job-requests';
 import { enqueueOne } from '../../support/enqueue-one';
+import { TEST_JOB_RUNNER_TUNING } from '../../support/system-config';
 
 const START = new Date('2026-11-07T12:00:00.000Z').getTime();
 const MINUTE = 60_000;
@@ -55,12 +53,11 @@ function setup(options: {
   const handler = jest.fn(options.handler ?? (() => Promise.resolve({ changedCount: 0 })));
   const handlers: BackgroundJobHandlers = jobHandlers({ SYNC_EVENT_FIELD: handler });
   const failRunsOfJob = jest.fn(options.failRunsOfJob ?? (() => Promise.resolve(1)));
-  const runner = new BackgroundJobRunner({ starts: testJobStarts,
+  const runner = new BackgroundJobRunner({ tuning: { ...TEST_JOB_RUNNER_TUNING, ...(options.concurrency !== undefined && { concurrency: options.concurrency }) }, starts: testJobStarts,
     unitOfWork: passThroughUnitOfWork,
     jobs,
     handlers,
     abandonedRuns: { failRunsOfJob },
-    concurrency: options.concurrency,
     logger,
     now: time.now,
     sleep: () => Promise.resolve(),
@@ -98,7 +95,7 @@ describe('background job runner (#1440)', () => {
       steps.push(`fetch ${payload.sportEventId} try ${String(context.attempt)}`);
       return Promise.resolve(() => { steps.push('write'); return Promise.resolve({ changedCount: 3 }); });
     });
-    const runner = new BackgroundJobRunner({ starts: testJobStarts, unitOfWork: passThroughUnitOfWork, jobs, handlers: jobHandlers({ SYNC_EVENT_FIELD: { fetch } }), abandonedRuns: { failRunsOfJob: () => Promise.resolve(0) }, now: time.now, sleep: () => Promise.resolve() });
+    const runner = new BackgroundJobRunner({ tuning: TEST_JOB_RUNNER_TUNING, starts: testJobStarts, unitOfWork: passThroughUnitOfWork, jobs, handlers: jobHandlers({ SYNC_EVENT_FIELD: { fetch } }), abandonedRuns: { failRunsOfJob: () => Promise.resolve(0) }, now: time.now, sleep: () => Promise.resolve() });
     await enqueueOne(new BackgroundJobQueue({ now: () => new Date(), jobs, currentStart: () => TEST_JOB_START }), BackgroundJobType.SYNC_EVENT_FIELD, syncPayload());
 
     await runner.drain();
@@ -110,7 +107,7 @@ describe('background job runner (#1440)', () => {
   it('queues a fetch-then-write job again when its fetch throws, without running a write', async () => {
     const time = clock();
     const jobs = inMemoryBackgroundJobs(time.now);
-    const runner = new BackgroundJobRunner({ starts: testJobStarts, unitOfWork: passThroughUnitOfWork, jobs, handlers: jobHandlers({ SYNC_EVENT_FIELD: { fetch: () => Promise.reject(new Error('the provider is down')) } }), abandonedRuns: { failRunsOfJob: () => Promise.resolve(0) }, now: time.now, sleep: () => Promise.resolve() });
+    const runner = new BackgroundJobRunner({ tuning: TEST_JOB_RUNNER_TUNING, starts: testJobStarts, unitOfWork: passThroughUnitOfWork, jobs, handlers: jobHandlers({ SYNC_EVENT_FIELD: { fetch: () => Promise.reject(new Error('the provider is down')) } }), abandonedRuns: { failRunsOfJob: () => Promise.resolve(0) }, now: time.now, sleep: () => Promise.resolve() });
     await enqueueOne(new BackgroundJobQueue({ now: () => new Date(), jobs, currentStart: () => TEST_JOB_START }), BackgroundJobType.SYNC_EVENT_FIELD, syncPayload());
 
     await runner.drain();
@@ -130,7 +127,7 @@ describe('background job runner (#1440)', () => {
       ],
       close: () => { steps.push('close'); return Promise.resolve({ changedCount: 0 }); },
     });
-    const runner = new BackgroundJobRunner({ starts: testJobStarts, unitOfWork: passThroughUnitOfWork, jobs, handlers: jobHandlers({ SYNC_EVENT_FIELD: { parts } }), abandonedRuns: { failRunsOfJob: () => Promise.resolve(0) }, now: time.now, logger });
+    const runner = new BackgroundJobRunner({ tuning: TEST_JOB_RUNNER_TUNING, starts: testJobStarts, unitOfWork: passThroughUnitOfWork, jobs, handlers: jobHandlers({ SYNC_EVENT_FIELD: { parts } }), abandonedRuns: { failRunsOfJob: () => Promise.resolve(0) }, now: time.now, logger });
     await enqueueOne(new BackgroundJobQueue({ now: () => new Date(), jobs, currentStart: () => TEST_JOB_START }), BackgroundJobType.SYNC_EVENT_FIELD, syncPayload());
 
     await runner.drain();
@@ -155,7 +152,7 @@ describe('background job runner (#1440)', () => {
     await runner.drain();
 
     expect(renewed).toBe(true);
-    expect(leaseAfterRenewal).toEqual(new Date(START + 4 * MINUTE + BACKGROUND_JOB_LEASE_MS));
+    expect(leaseAfterRenewal).toEqual(new Date(START + 4 * MINUTE + TEST_JOB_RUNNER_TUNING.leaseMs));
   });
 
   it('answers false to a renewal once another task has claimed the job, and writes no lease', async () => {
@@ -290,8 +287,8 @@ describe('background job runner (#1440)', () => {
     const { jobs, runner, time, logger, seed } = setup({
       handler: async (_payload, context) => {
         if (context.attempt !== 1) return { changedCount: 0 };
-        time.advance(BACKGROUND_JOB_LEASE_MS);
-        const [reclaimed] = await jobs.claimDue({ now: time.now(), limit: 1, leaseUntil: new Date(time.now().getTime() + BACKGROUND_JOB_LEASE_MS) });
+        time.advance(TEST_JOB_RUNNER_TUNING.leaseMs);
+        const [reclaimed] = await jobs.claimDue({ now: time.now(), limit: 1, leaseUntil: new Date(time.now().getTime() + TEST_JOB_RUNNER_TUNING.leaseMs) });
         await jobs.markSucceeded(reclaimed, time.now(), { changedCount: 0 });
         return DISCARD_BACKGROUND_JOB;
       },
@@ -538,9 +535,9 @@ describe('background job runner (#1440)', () => {
     const { jobs, handler, runner, time } = setup();
     await jobs.enqueueAll([{ type: BackgroundJobType.SYNC_EVENT_FIELD, payload: syncPayload(), start: TEST_JOB_START }]);
     // Another task claimed it and stopped mid-run.
-    await jobs.claimDue({ now: time.now(), limit: 1, leaseUntil: new Date(START + BACKGROUND_JOB_LEASE_MS) });
+    await jobs.claimDue({ now: time.now(), limit: 1, leaseUntil: new Date(START + TEST_JOB_RUNNER_TUNING.leaseMs) });
 
-    time.advance(BACKGROUND_JOB_LEASE_MS - 1);
+    time.advance(TEST_JOB_RUNNER_TUNING.leaseMs - 1);
     await runner.drain();
     expect(handler).not.toHaveBeenCalled();
 
@@ -555,8 +552,8 @@ describe('background job runner (#1440)', () => {
       handler: async (_payload, context) => {
         if (context.attempt !== 1) return { changedCount: 0 };
         // The first try runs past its lease; another task claims the job and finishes it meanwhile.
-        time.advance(BACKGROUND_JOB_LEASE_MS);
-        const [reclaimed] = await jobs.claimDue({ now: time.now(), limit: 1, leaseUntil: new Date(time.now().getTime() + BACKGROUND_JOB_LEASE_MS) });
+        time.advance(TEST_JOB_RUNNER_TUNING.leaseMs);
+        const [reclaimed] = await jobs.claimDue({ now: time.now(), limit: 1, leaseUntil: new Date(time.now().getTime() + TEST_JOB_RUNNER_TUNING.leaseMs) });
         await jobs.markSucceeded(reclaimed, time.now(), { changedCount: 0 });
         throw new Error('first try failed late');
       },
@@ -574,8 +571,8 @@ describe('background job runner (#1440)', () => {
     const { jobs, handler, runner, time, logger } = setup();
     await jobs.enqueueAll([{ type: BackgroundJobType.SYNC_EVENT_FIELD, payload: syncPayload(), start: TEST_JOB_START }]);
     for (let lapsed = 0; lapsed < 4; lapsed++) {
-      await jobs.claimDue({ now: time.now(), limit: 1, leaseUntil: new Date(time.now().getTime() + BACKGROUND_JOB_LEASE_MS) });
-      time.advance(BACKGROUND_JOB_LEASE_MS);
+      await jobs.claimDue({ now: time.now(), limit: 1, leaseUntil: new Date(time.now().getTime() + TEST_JOB_RUNNER_TUNING.leaseMs) });
+      time.advance(TEST_JOB_RUNNER_TUNING.leaseMs);
     }
 
     await runner.drain();
@@ -595,8 +592,8 @@ describe('background job runner (#1440)', () => {
     const { jobs, time } = context;
     await jobs.enqueueAll([{ type, payload: syncPayload(), start: TEST_JOB_START }]);
     for (let lapsed = 0; lapsed < 4; lapsed++) {
-      await jobs.claimDue({ now: time.now(), limit: 1, leaseUntil: new Date(time.now().getTime() + BACKGROUND_JOB_LEASE_MS) });
-      time.advance(BACKGROUND_JOB_LEASE_MS);
+      await jobs.claimDue({ now: time.now(), limit: 1, leaseUntil: new Date(time.now().getTime() + TEST_JOB_RUNNER_TUNING.leaseMs) });
+      time.advance(TEST_JOB_RUNNER_TUNING.leaseMs);
     }
     return only(jobs).id;
   }
@@ -824,8 +821,8 @@ describe('background job runner (#1440)', () => {
     const { jobs, runner, time, logger } = setup();
     await jobs.enqueueAll([{ type: BackgroundJobType.SYNC_EVENT_FIELD, payload: syncPayload(), start: TEST_JOB_START }]);
     for (let lapsed = 0; lapsed < 4; lapsed++) {
-      await jobs.claimDue({ now: time.now(), limit: 1, leaseUntil: new Date(time.now().getTime() + BACKGROUND_JOB_LEASE_MS) });
-      time.advance(BACKGROUND_JOB_LEASE_MS);
+      await jobs.claimDue({ now: time.now(), limit: 1, leaseUntil: new Date(time.now().getTime() + TEST_JOB_RUNNER_TUNING.leaseMs) });
+      time.advance(TEST_JOB_RUNNER_TUNING.leaseMs);
     }
     jest.spyOn(jobs, 'markFailed').mockResolvedValueOnce(false);
 
@@ -888,29 +885,5 @@ describe('background job runner (#1440)', () => {
 
     expect(callsLogging(logger.info, 'backgroundJobs.runner.start')).toHaveLength(1);
     expect(only(jobs).status).toBe(BackgroundJobStatus.SUCCEEDED);
-  });
-});
-
-describe('background job poll interval (#1440)', () => {
-  it('is ten seconds unless BACKGROUND_JOB_POLL_MS sets a whole number of milliseconds above 0', () => {
-    expect(readBackgroundJobPollMs({})).toBe(10_000);
-    expect(readBackgroundJobPollMs({ BACKGROUND_JOB_POLL_MS: '' })).toBe(10_000);
-    expect(readBackgroundJobPollMs({ BACKGROUND_JOB_POLL_MS: '200' })).toBe(200);
-  });
-
-  it.each(['0', '-5', '1.5', 'soon'])('refuses to start when BACKGROUND_JOB_POLL_MS is "%s"', (raw) => {
-    expect(() => readBackgroundJobPollMs({ BACKGROUND_JOB_POLL_MS: raw })).toThrow(/BACKGROUND_JOB_POLL_MS must be a whole number/);
-  });
-});
-
-describe('background job task pool size (league model 1c)', () => {
-  it('is 1 unless BACKGROUND_JOB_MAX_TASKS sets a whole number above 0', () => {
-    expect(readBackgroundJobMaxTasks({})).toBe(1);
-    expect(readBackgroundJobMaxTasks({ BACKGROUND_JOB_MAX_TASKS: '' })).toBe(1);
-    expect(readBackgroundJobMaxTasks({ BACKGROUND_JOB_MAX_TASKS: '3' })).toBe(3);
-  });
-
-  it.each(['0', '-1', '2.5', 'many'])('refuses to start when BACKGROUND_JOB_MAX_TASKS is "%s"', (raw) => {
-    expect(() => readBackgroundJobMaxTasks({ BACKGROUND_JOB_MAX_TASKS: raw })).toThrow(/BACKGROUND_JOB_MAX_TASKS must be a whole number above 0/);
   });
 });

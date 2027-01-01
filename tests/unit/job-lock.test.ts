@@ -1,6 +1,6 @@
 import { PrismaClient } from '@prisma/client';
 import { RequiredEnvMissingError } from '../../packages/core-api/src/core/config';
-import { PostgresJobLock, jobLockConnectionUrl } from '../../packages/core-api/src/core/job-lock';
+import { JobLockKey, PostgresJobLock, jobLockConnectionUrl } from '../../packages/core-api/src/core/job-lock';
 import { fakeLogger } from '../support/fake-logger';
 
 // What the lock's own session answers at each tick, in order: true while this task holds the
@@ -25,7 +25,7 @@ beforeEach(() => {
 });
 
 /** Runs one tick of `key` on the lock, and says whether the work ran. */
-async function tick(lock: PostgresJobLock, key: string, held: boolean): Promise<boolean> {
+async function tick(lock: PostgresJobLock, key: JobLockKey, held: boolean): Promise<boolean> {
   answers.push(held);
   let ran = false;
   const result = await lock.runExclusive(key, () => {
@@ -41,32 +41,32 @@ describe('PostgresJobLock', () => {
     const logger = fakeLogger();
     const lock = new PostgresJobLock(DATABASE_URL, logger);
 
-    expect(await tick(lock, 'sweep', true)).toBe(true);
-    expect(await tick(lock, 'sweep', true)).toBe(true);
+    expect(await tick(lock, JobLockKey.EVENT_LIFECYCLE_SWEEP, true)).toBe(true);
+    expect(await tick(lock, JobLockKey.EVENT_LIFECYCLE_SWEEP, true)).toBe(true);
 
     expect(logger.info).toHaveBeenCalledTimes(1);
-    expect(logger.info).toHaveBeenCalledWith({ key: 'sweep' }, 'This task took a background job lock and now runs the job');
+    expect(logger.info).toHaveBeenCalledWith({ key: JobLockKey.EVENT_LIFECYCLE_SWEEP }, 'This task took a background job lock and now runs the job');
   });
 
   it('warns once when a held lock is lost, stops running the job, and stays quiet while another task keeps it', async () => {
     const logger = fakeLogger();
     const lock = new PostgresJobLock(DATABASE_URL, logger);
-    await tick(lock, 'sweep', true);
+    await tick(lock, JobLockKey.EVENT_LIFECYCLE_SWEEP, true);
 
-    expect(await tick(lock, 'sweep', false)).toBe(false);
-    expect(await tick(lock, 'sweep', false)).toBe(false);
+    expect(await tick(lock, JobLockKey.EVENT_LIFECYCLE_SWEEP, false)).toBe(false);
+    expect(await tick(lock, JobLockKey.EVENT_LIFECYCLE_SWEEP, false)).toBe(false);
 
     expect(logger.warn).toHaveBeenCalledTimes(1);
-    expect(logger.warn).toHaveBeenCalledWith({ key: 'sweep' }, 'This task lost a background job lock and no longer runs the job');
+    expect(logger.warn).toHaveBeenCalledWith({ key: JobLockKey.EVENT_LIFECYCLE_SWEEP }, 'This task lost a background job lock and no longer runs the job');
   });
 
   it('logs taking the lock again after a close, since closing gave up every lock', async () => {
     const logger = fakeLogger();
     const lock = new PostgresJobLock(DATABASE_URL, logger);
-    await tick(lock, 'sweep', true);
+    await tick(lock, JobLockKey.EVENT_LIFECYCLE_SWEEP, true);
 
     await lock.close();
-    await tick(lock, 'sweep', true);
+    await tick(lock, JobLockKey.EVENT_LIFECYCLE_SWEEP, true);
 
     expect(disconnect).toHaveBeenCalledTimes(1);
     expect(logger.info).toHaveBeenCalledTimes(2);
@@ -75,8 +75,8 @@ describe('PostgresJobLock', () => {
   it('opens one connection of its own for all its keys and ticks', async () => {
     const lock = new PostgresJobLock(DATABASE_URL);
 
-    await tick(lock, 'sweep', true);
-    await tick(lock, 'sync', false);
+    await tick(lock, JobLockKey.EVENT_LIFECYCLE_SWEEP, true);
+    await tick(lock, JobLockKey.SYNC_TICK, false);
 
     expect(PrismaClient).toHaveBeenCalledTimes(1);
     expect(PrismaClient).toHaveBeenCalledWith({ datasourceUrl: jobLockConnectionUrl(DATABASE_URL) });
@@ -85,8 +85,8 @@ describe('PostgresJobLock', () => {
   it('takes and loses locks without a logger', async () => {
     const lock = new PostgresJobLock(DATABASE_URL);
 
-    expect(await tick(lock, 'sweep', true)).toBe(true);
-    expect(await tick(lock, 'sweep', false)).toBe(false);
+    expect(await tick(lock, JobLockKey.EVENT_LIFECYCLE_SWEEP, true)).toBe(true);
+    expect(await tick(lock, JobLockKey.EVENT_LIFECYCLE_SWEEP, false)).toBe(false);
   });
 
   it('closes without error when it never connected', async () => {
@@ -98,7 +98,7 @@ describe('PostgresJobLock', () => {
   it('refuses to run a job without a database URL, naming the missing setting, and runs nothing', async () => {
     const work = jest.fn(() => Promise.resolve());
 
-    await expect(new PostgresJobLock(undefined).runExclusive('sweep', work)).rejects.toThrow(RequiredEnvMissingError);
+    await expect(new PostgresJobLock(undefined).runExclusive(JobLockKey.EVENT_LIFECYCLE_SWEEP, work)).rejects.toThrow(RequiredEnvMissingError);
     expect(work).not.toHaveBeenCalled();
   });
 });

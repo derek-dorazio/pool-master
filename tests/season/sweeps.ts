@@ -18,13 +18,14 @@ import { CheckChampionshipYearJobPayloadSchema } from '../../packages/core-api/s
 import { buildAdminOverrideOffers, buildBackgroundJobQueue, buildParticipantService, buildProviderSyncFindingService } from '../../packages/core-api/src/composition/services';
 import { adaptersOver, appClientOver, seedUnit } from '../support/adapters-over';
 import { PrismaUnitOfWork } from '../../packages/core-api/src/adapters/prisma-unit-of-work';
-import { JOB_UNIT_OF_WORK, unitOfWork } from '../../packages/core-api/src/core/unit-of-work';
+import { unitOfWork } from '../../packages/core-api/src/core/unit-of-work';
 import { testDomainEvents } from '../support/domain-events';
 import { fakeLogger } from '../support/fake-logger';
 import { SEASON_DATABASE_URL } from './harness';
 import { runnableSweep } from '../support/runnable-sweep';
 import { testJobStarts } from '../support/in-memory-background-jobs';
 import { providerRowsReading } from '../support/provider-rows-reading';
+import { JOB_UNIT_OF_WORK } from '../support/system-config';
 
 /** Throws unless the sweep ran here and finished: LockedSweep logs a skip or a failure and returns. */
 function requireRan(logger: ReturnType<typeof fakeLogger>, label: string): void {

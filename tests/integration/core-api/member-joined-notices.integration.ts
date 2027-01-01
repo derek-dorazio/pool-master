@@ -17,8 +17,9 @@ import { integrationPlanEntitlements } from '../plan-entitlements';
 import { recordStatements, statementCounts, statementsOn, StatementVerb } from '../statement-log';
 import { expectSecondRunWritesNothing } from '../run-twice';
 import { MemberJoinedNextDayJobPayloadSchema } from '../../../packages/core-api/src/modules/notifications/member-joined-job';
-import { JOB_UNIT_OF_WORK, unitOfWork } from '../../../packages/core-api/src/core/unit-of-work';
+import { unitOfWork } from '../../../packages/core-api/src/core/unit-of-work';
 import { waitUntilBlockedBy } from '../contest-lock';
+import { JOB_UNIT_OF_WORK } from '../../support/system-config';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {

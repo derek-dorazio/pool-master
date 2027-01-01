@@ -9,7 +9,6 @@ import {
   DUE_NOTIFICATIONS_SWEEP_INTERVAL_MS,
   DueNotificationKind,
   DueNotificationsScheduler,
-  dueNotificationsLockKey,
   staggeredDueNotificationsSchedulers,
   type DueNotifications,
 } from '../../../packages/core-api/src/modules/notifications';
@@ -19,6 +18,7 @@ import { runnableSweep } from '../../support/runnable-sweep';
 import { lockedSweeps } from '../../../packages/core-api/src/core/locked-sweep';
 import { testJobStarts } from '../../support/in-memory-background-jobs';
 import { passThroughUnitOfWork } from '../../support/unit-of-work';
+import { TEST_TUNING } from '../../support/system-config';
 
 const SWEPT_AT = new Date('2026-06-01T13:00:00.000Z');
 
@@ -45,9 +45,12 @@ describe('DueNotificationsScheduler', () => {
     expect(keys).toEqual(['notifications-due:DRAW_RECEIPTS']);
   });
 
-  it('gives every kind a lock of its own, so two kinds can sweep on different server tasks at once', () => {
-    const keys = Object.values(DueNotificationKind).map(dueNotificationsLockKey);
+  it('gives every kind a lock of its own, so two kinds can sweep on different server tasks at once', async () => {
+    const jobLock = heldElsewhere();
+    for (const kind of Object.values(DueNotificationKind)) await scheduler({ queueDue: jest.fn() }, { kind, jobLock }).runSweep();
+    const { keys } = jobLock;
 
+    expect(keys).toHaveLength(Object.values(DueNotificationKind).length);
     expect(new Set(keys).size).toBe(keys.length);
     expect(keys).not.toContain('event-lifecycle-sweep');
   });
@@ -102,7 +105,7 @@ describe('DueNotificationsScheduler', () => {
     it('spreads the kinds\' sweeps thirty seconds apart, all after the lifecycle sweep\'s tick, then each every interval', async () => {
       const kinds = [DueNotificationKind.ENTRY_REMINDERS, DueNotificationKind.DRAW_RECEIPTS, DueNotificationKind.COMMISSIONER_NOTICES]
         .map((kind) => ({ kind, notifications: { queueDue: jest.fn(async () => undefined) } }));
-      const schedulers = staggeredDueNotificationsSchedulers(kinds, { now: () => new Date(), unitOfWork: passThroughUnitOfWork, jobLock: heldHere(), sweeps: lockedSweeps(testJobStarts) });
+      const schedulers = staggeredDueNotificationsSchedulers(kinds, { now: () => new Date(), unitOfWork: passThroughUnitOfWork, jobLock: heldHere(), sweeps: lockedSweeps(testJobStarts, { recheckMs: TEST_TUNING.checkEvery.fastMs }) });
       const swept = () => kinds.map(({ notifications }) => notifications.queueDue.mock.calls.length);
 
       schedulers.forEach((due) => due.start());

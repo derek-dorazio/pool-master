@@ -4,7 +4,7 @@ import { type FastifyInstance } from 'fastify';
 import { PrismaClient } from '@prisma/client';
 import { createFastifyLoggerOptions } from '../../../packages/core-api/src/core/logger';
 import { countingQueries, outsideQueryUsage, REQUEST_QUERY_BUDGET, type RequestQueryUsage } from '../../../packages/core-api/src/core/request-query-usage';
-import { ROUTE_UNIT_OF_WORK, unitOfWork, unitOfWorkClient } from '../../../packages/core-api/src/core/unit-of-work';
+import { unitOfWork, unitOfWorkClient } from '../../../packages/core-api/src/core/unit-of-work';
 import { separateRelationLoads } from '../../../packages/core-api/src/core/relation-load-strategy';
 import { memoizedRead } from '../../../packages/core-api/src/core/request-read-memo';
 import { requestQueryUsage } from '../../../packages/core-api/src/plugins/request-query-usage';
@@ -13,6 +13,7 @@ import { EMAIL_SETTINGS, EmailSender } from '../../../packages/core-api/src/modu
 import { queryBudgetViolation } from '../../support/query-budget';
 import { buildTestFastify } from '../../support/test-fastify';
 import { z } from 'zod';
+import { ROUTE_UNIT_OF_WORK, TEST_TUNING } from '../../support/system-config';
 
 // The per-request query budget against Postgres (#1244): each request counts the Prisma queries
 // it makes, its log line carries the count and the database time, and a request over the budget
@@ -39,8 +40,8 @@ let lastUsage: RequestQueryUsage | undefined;
 const usageByUrl = new Map<string, RequestQueryUsage | undefined>();
 let backgroundDone: Promise<void>;
 // The app's email sender over the counted client: a request that queues an email wakes it.
-const emailSender = new EmailSender({ now: () => new Date(),
-  messages: integrationOwners(unitOfWorkClient(prisma)).email.emailMessages,
+const emailSender = new EmailSender({ now: () => new Date(), tickMs: TEST_TUNING.checkEvery.queueMs,
+  messages: integrationOwners(unitOfWorkClient(prisma, ROUTE_UNIT_OF_WORK)).email.emailMessages,
   transport: { providerName: 'smtp', send: () => Promise.resolve({ provider: 'smtp' }) },
   readConfig: () => EMAIL_SETTINGS.defaults({ POOLMASTER_ENVIRONMENT: 'prod' }),
 });
@@ -89,7 +90,7 @@ beforeAll(async () => {
     return { ok: true };
   });
   app.get('/unit-of-work', async () => {
-    const inUnit = unitOfWorkClient(prisma);
+    const inUnit = unitOfWorkClient(prisma, ROUTE_UNIT_OF_WORK);
     await unitOfWork(inUnit, async () => {
       await inUnit.user.count();
       await inUnit.league.count();
