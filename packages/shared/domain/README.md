@@ -143,6 +143,8 @@ are covered by the `sports/` row, not one row each.
 | Whether a contest is played on one game its commissioner chooses, so it closes, goes live and settles by that game (#4378) | `contest-type-definition.ts` | `ContestTypeDefinition.playedOnOneGame` |
 | Whether a contest ranks its entries, so it writes finishes, can count in a championship and can be a trophy's run | `contest-type-definition.ts` | `ContestTypeDefinition.ranksEntries`; as a list for a query, `rankingContestTypes` (`championship.ts`) over the reader's `allDefinitions()` |
 | Whether a pick on a postponed or moved game is voided | `contest-type-definition.ts` | `ContestTypeDefinition.voidsPicksOfUnplayedGames` |
+| When a contest type's picks close and are revealed: with the event, or each with its game | `contest-type-definition.ts` | `ContestTypeDefinition.pickWindow` |
+| Whether an entry's earlier weeks bear on its picks of this one | `contest-type-definition.ts` | `ContestTypeDefinition.readsEarlierWeeks` |
 | Which tiebreaker a contest's ranking reads, and which its scoring family's events supply | `ContestTypeDefinition.tiebreakerKind`, `ScoringFamilyDefinition.tiebreakerKind` | `tiebreakerKindIsRead` (`contest-scoring.ts`), true when both are the kind asked |
 | The current covered slot | `current-covered-slot.ts` | `currentCoveredSlot` |
 | Contests on one event (root admin) | `sport-event-contests.ts` | |

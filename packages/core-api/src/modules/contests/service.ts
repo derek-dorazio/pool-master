@@ -76,7 +76,6 @@ import {
   isMatchDecided,
   EnteredBy,
   hasEntered,
-  isPredictionContestType,
   isRosterContestType,
   isSportEventStatusFinished,
   contestSetChoice,
@@ -172,7 +171,6 @@ import { knockoutStandingWithNoFieldRow } from '../scoring-families/head-to-head
 import { entryPageSlot, entryResultSlots, entrySlotRefusals } from './entry-slot-edits';
 import { openPickSlots } from './open-pick-slots';
 import { slotsTakingPicks } from './slots-taking-picks';
-import { getPredictionEngine } from '../selections/prediction-engines/registry';
 import { loadSurvivorSeason, type OpenWeekGamesRead, type SurvivorRecordsReadDeps, type SurvivorSeasonPick } from './survivor-standings';
 import {
   toSurvivorBoard,
@@ -795,7 +793,7 @@ export class ContestService {
     eventsById: ReadonlyMap<string, SportEvent>,
     now: Date,
   ): Promise<{ allLocked: boolean }[]> {
-    const gameByGame = isPredictionContestType(contest.typeDefinition) && getPredictionEngine(contest.typeDefinition.code).pickWindow === PickWindow.UNTIL_MATCH_START;
+    const gameByGame = contest.typeDefinition.pickWindow === PickWindow.UNTIL_MATCH_START;
     const slots = contest.coveredSlots.map((slot) => ({
       slot,
       sportEvent: slot.sportEventId === null ? undefined : eventsById.get(slot.sportEventId),

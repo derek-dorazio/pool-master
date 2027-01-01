@@ -6,8 +6,8 @@
  * - The entry's week is a DRAFT while it picks, and every pick saves. It is SUBMITTED once every
  *   game is picked (with confidence values 1 to the game count, each once, in a confidence pool).
  *   Picks stay changeable after submitting.
- * - Each pick locks at its game's kickoff and is revealed to the league then (the engine's pick
- *   window: game by game for pick'em).
+ * - Each pick locks at its game's kickoff and is revealed to the league then (the contest
+ *   type's pick window: game by game for pick'em).
  * - Before the first kickoff, a change that leaves a submitted week incomplete or its confidence
  *   values invalid sends it back to DRAFT. A week still in draft at the first kickoff doesn't
  *   count, and can no longer be picked or submitted.
@@ -24,8 +24,9 @@
  * - A pick'em pick may be a tie (#792), a draw in soccer, where the event's sport offers tie picks.
  *   A bracket or survivor pick always names a team.
  *
- * The shared parts are here; what varies by prediction type (its pick window, the values a pick
- * carries, what stops a week being submitted) is a `PredictionEngine`.
+ * The shared parts are here; the code that varies by prediction type (the values a pick carries,
+ * what stops a week being submitted) is a `PredictionEngine`, and when its picks close is a fact of
+ * its `ContestTypeDefinition`.
  */
 
 import type { FastifyBaseLogger } from 'fastify';
@@ -626,6 +627,8 @@ function weekPickBasis(contestId: string, rules: GameRules, scoring: ContestScor
  */
 interface WeekRules {
   engine: PredictionEngine;
+  /** When the contest type's picks close, and are revealed: with the event, or each with its game. */
+  pickWindow: PickWindow;
   contestType: PredictionContestType;
   mode: PickEmMode | null;
   sportEvent: Pick<SportEventRow, 'id' | 'status' | 'startDate'>;
@@ -684,7 +687,7 @@ interface WeekPicks {
  * What a change to a week is written and judged by under the entry's lock (`writeWeek`), and all a
  * reopen loads. It holds no picks: the lock reads those.
  */
-interface WeekToWrite extends Pick<WeekRules, 'engine' | 'window' | 'games' | 'confidenceRange'> {
+interface WeekToWrite extends Pick<WeekRules, 'engine' | 'pickWindow' | 'window' | 'games' | 'confidenceRange'> {
   sportEvent: Pick<SportEventRow, 'id'>;
   contest: Pick<Contest, 'id'>;
   /** The covered slot whose entry row holds the week's status and tiebreaker (#2016). */
@@ -693,7 +696,7 @@ interface WeekToWrite extends Pick<WeekRules, 'engine' | 'window' | 'games' | 'c
   configuration: ContestGamePickRules | null;
   entry: ContestEntry;
   weekMatchIds: ReadonlySet<string>;
-  /** The entry's other weeks, for an engine that reads them (survivor); else null. */
+  /** The entry's other weeks, for a contest type that reads them (survivor); else null. */
   season: PredictionSeason | null;
   /** What its season is read against, so the lock can read it again (#1326); null with no season. */
   seasonFrame: SeasonFrame | null;
@@ -732,10 +735,10 @@ interface SubmitWeek extends SaveWeek {
 }
 
 /** What decides whether the viewer may change the entry's picks for the week (`weekPicksRefusal`). */
-type PickWindowWeek = Pick<PickPageWeek, 'contest' | 'engine' | 'window' | 'weekGames' | 'games' | 'slate' | 'configuration' | 'tiebreakerGame' | 'season' | 'predictions' | 'entry' | 'entrySlotId' | 'ownEntry' | 'sportEvent' | 'now'>;
+type PickWindowWeek = Pick<PickPageWeek, 'contest' | 'pickWindow' | 'window' | 'weekGames' | 'games' | 'slate' | 'configuration' | 'tiebreakerGame' | 'season' | 'predictions' | 'entry' | 'entrySlotId' | 'ownEntry' | 'sportEvent' | 'now'>;
 
 /** What decides when the tiebreaker closes and is revealed: its game's pick. */
-type TiebreakerWindow = Pick<PickPageWeek, 'tiebreakerGame' | 'engine' | 'contest' | 'window' | 'now'>;
+type TiebreakerWindow = Pick<PickPageWeek, 'tiebreakerGame' | 'pickWindow' | 'contest' | 'window' | 'now'>;
 
 /** What decides which teams the entry may pick: the withdrawn, and a survivor's used ones. */
 type TeamPickRules = Pick<PickPageWeek, 'withdrawn' | 'season'>;
@@ -843,7 +846,7 @@ function sidePickRefusal(rules: TeamPickRules, team: GamePickTeam | null): Pick<
  * on it.
  */
 function gameRow(
-  setup: Pick<WeekSetup, 'engine' | 'sportEvent' | 'window' | 'games' | 'fedSeats' | 'slate' | 'withdrawn'>,
+  setup: Pick<WeekSetup, 'pickWindow' | 'sportEvent' | 'window' | 'games' | 'fedSeats' | 'slate' | 'withdrawn'>,
   contest: Pick<Contest, 'status' | 'drawnAt' | 'leagueStatus'>,
   teams: TeamLookup,
   match: SportEventRoundMatchSchedule,
@@ -853,7 +856,7 @@ function gameRow(
   now: Date,
 ): Omit<GamePreview, 'pick'> {
   const shownSides = sides ?? realSides(match);
-  const locked = !areMatchPicksOpen(setup.engine.pickWindow, contest, setup.window, match, now);
+  const locked = !areMatchPicksOpen(setup.pickWindow, contest, setup.window, match, now);
   const inSlate = setup.games.some((game) => game.id === match.id);
   const canPick = picking.takesChanges && !locked && inSlate;
   const { isNeutralSite, sides: weekSides } = weekGameSidesOf(match)(teams.byField);
@@ -881,7 +884,7 @@ function gameRow(
         ...sidePickRefusal({ withdrawn: setup.withdrawn, season: picking.season }, canPick && fedSeat === undefined ? predictedTeam : null),
       };
     }),
-    locksAt: matchPickLocksAt(setup.engine.pickWindow, setup.window, match),
+    locksAt: matchPickLocksAt(setup.pickWindow, setup.window, match),
     locked,
     inSlate,
     canPick,
@@ -956,7 +959,7 @@ export class PredictionService {
         confidenceValues: this.confidenceValues(current),
         canGiveUp: (matchId) => {
           const game = gamesById.get(matchId);
-          return game !== undefined && areMatchPicksOpen(current.engine.pickWindow, current.contest, current.window, game, current.now);
+          return game !== undefined && areMatchPicksOpen(current.pickWindow, current.contest, current.window, game, current.now);
         },
       });
       const changed = new Set(picks.map((pick) => pick.sportEventRoundMatchId));
@@ -1335,13 +1338,13 @@ export class PredictionService {
   /** The tiebreaker can change while its game's pick can: until a week's last game kicks off, until a bracket starts. */
   private isTiebreakerOpen(context: TiebreakerWindow): boolean {
     const game = context.tiebreakerGame;
-    return game !== null && areMatchPicksOpen(context.engine.pickWindow, context.contest, context.window, game, context.now);
+    return game !== null && areMatchPicksOpen(context.pickWindow, context.contest, context.window, game, context.now);
   }
 
   /** Another team's tiebreaker shows once its game's picks are revealed. */
   private isTiebreakerRevealed(context: TiebreakerWindow): boolean {
     const game = context.tiebreakerGame;
-    return game !== null && areMatchPicksRevealed(context.engine.pickWindow, context.contest, context.window, game, context.now);
+    return game !== null && areMatchPicksRevealed(context.pickWindow, context.contest, context.window, game, context.now);
   }
 
   /**
@@ -1377,15 +1380,15 @@ export class PredictionService {
    * the one rule every read and save asks), from the facts the week was loaded with.
    */
   private weekPicksRefusal(context: PickWindowWeek): SlotPicksRefusal | null {
-    const { contest, engine, window, weekGames, season, now } = context;
+    const { contest, pickWindow, window, weekGames, season, now } = context;
     const slate = { games: context.games, waiting: context.slate?.waiting === true };
     const tiebreakerGame = context.configuration?.tiebreaker == null ? null : context.tiebreakerGame;
     return slotPicksRefusal(
       contest,
       window,
-      engine.pickWindow === PickWindow.UNTIL_MATCH_START
-        ? { pickWindow: engine.pickWindow, gameToLock: hasGameToLock(gamesTakingChanges(weekGames, slate, tiebreakerGame), now) }
-        : { pickWindow: engine.pickWindow },
+      pickWindow === PickWindow.UNTIL_MATCH_START
+        ? { pickWindow, gameToLock: hasGameToLock(gamesTakingChanges(weekGames, slate, tiebreakerGame), now) }
+        : { pickWindow },
       {
         own: context.ownEntry,
         submitted: isEntrySubmittedOn(context.entry, context.entrySlotId),
@@ -1448,8 +1451,8 @@ export class PredictionService {
     }
   }
 
-  private assertGameOpen(context: Pick<PickPageWeek, 'engine' | 'contest' | 'window' | 'now' | 'entry'>, game: SportEventRoundMatchSchedule): void {
-    if (!areMatchPicksOpen(context.engine.pickWindow, context.contest, context.window, game, context.now)) {
+  private assertGameOpen(context: Pick<PickPageWeek, 'pickWindow' | 'contest' | 'window' | 'now' | 'entry'>, game: SportEventRoundMatchSchedule): void {
+    if (!areMatchPicksOpen(context.pickWindow, context.contest, context.window, game, context.now)) {
       this.deps.logger?.warn(
         { action: 'prediction.gameStarted', data: { entryId: context.entry.id, sportEventRoundMatchId: game.id } },
         'Refused a pick change on a game that has started',
@@ -1523,7 +1526,7 @@ export class PredictionService {
     const rules = this.gameRulesOf(contest.id, typeDefinition.code, configuration);
     const week = this.weekRules(typeDefinition, rules, scope, sportEvent, matches, await this.pollsFor(rules, sportEvent.id));
     const now = this.now();
-    const loaded = week.engine.readsEarlierWeeks
+    const loaded = typeDefinition.readsEarlierWeeks
       ? await this.loadSeason(contest, entry, contestSeasonSlotId, { matches }, await this.deps.field.findBySportEvent(sportEvent.id), rules, now)
       : null;
     return {
@@ -1595,7 +1598,7 @@ export class PredictionService {
     const { sportEventId } = scope;
     const { contestSeasonSlotId } = coveredSlot;
     // A survivor week's own picks are among its season's, read below.
-    const inSeason = getPredictionEngine(typeDefinition.code).readsEarlierWeeks;
+    const inSeason = typeDefinition.readsEarlierWeeks;
     const [sportEvent, configuration, matches, weekPredictions, field, fedPlaces] = await Promise.all([
       this.contestEventOf(contest.id, sportEventId),
       this.deps.configurations.findScoringSetupByContest(contest.id),
@@ -1657,7 +1660,7 @@ export class PredictionService {
    * close on, and the slate. A reopened week is judged by this alone; `weekSetup` adds the rest.
    */
   private weekRules(
-    typeDefinition: ContestTypeDefinition,
+    typeDefinition: PredictionContestTypeDefinition,
     rules: GameRules,
     { coverage, coveredSlots }: Pick<EntrySlotScope, 'coverage' | 'coveredSlots'>,
     sportEvent: WeekRules['sportEvent'],
@@ -1674,6 +1677,7 @@ export class PredictionService {
     const mode = rules.contestType === ContestType.PICK_EM ? rules.mode : null;
     return {
       engine: getPredictionEngine(rules.contestType),
+      pickWindow: typeDefinition.pickWindow,
       contestType: rules.contestType,
       mode,
       sportEvent,
@@ -1695,7 +1699,7 @@ export class PredictionService {
    * preview both start here.
    */
   private weekSetup(
-    typeDefinition: ContestTypeDefinition,
+    typeDefinition: PredictionContestTypeDefinition,
     rules: GameRules,
     pickBasis: GamePickBasis,
     scope: Pick<EntrySlotScope, 'coverage' | 'coveredSlots'>,
@@ -1774,7 +1778,7 @@ export class PredictionService {
   }
 
   private async buildView(context: PickPageWeek): Promise<GamePicksView> {
-    const { contest, engine, sportEvent, window, entry, games, weekGames, now, ownEntry, field } = context;
+    const { contest, engine, pickWindow, sportEvent, window, entry, games, weekGames, now, ownEntry, field } = context;
     const teams = await this.teamLookup(field);
     const predictionByMatchId = new Map(context.predictions.map((prediction) => [prediction.sportEventRoundMatchId, prediction]));
     const resolved = this.resolvePicks(context, context.predictions);
@@ -1785,7 +1789,7 @@ export class PredictionService {
     // In the order the screen lists them (#3140): the engine's, by place or by kickoff.
     const canEdit = this.weekPicksRefusal(context) === null;
     const viewGames = weekGames.map((match): GamePickGame => {
-      const revealed = areMatchPicksRevealed(engine.pickWindow, contest, window, match, now);
+      const revealed = areMatchPicksRevealed(pickWindow, contest, window, match, now);
       const shown = ownEntry || revealed;
       const prediction = shown ? predictionByMatchId.get(match.id) ?? null : null;
       // Another team's predicted sides would show its picks, so until they are revealed it sees the game's own.
@@ -1861,6 +1865,7 @@ export class PredictionService {
     if (!sportEvent || !isEventVisibleTo(sportEvent, input.viewer)) throw selectionErrors.sportEventNotFound(input.sportEventId);
     const { rules } = input;
     const typeDefinition = this.deps.contestTypeDefinitions.definitionOf(rules.contestType);
+    if (!isPredictionContestType(typeDefinition)) throw new Error(`Contest type ${typeDefinition.code} has game rules but picks no games.`);
     const [matches, field, fedPlaces, polls] = await Promise.all([
       this.deps.eventGames.gameSchedules([sportEvent.id]),
       this.deps.field.findBySportEvent(sportEvent.id),
@@ -1870,7 +1875,7 @@ export class PredictionService {
     const teams = await this.teamLookup(field);
     // A setup's preview names no template yet, so it previews every game of the event.
     const setup = this.weekSetup(typeDefinition, rules, input.pickBasis ?? GamePickBasis.STRAIGHT_UP, { coverage: { slotDefinitionIds: matches.map((match) => match.slot.slotDefinitionId) }, coveredSlots: [] }, sportEvent, matches, field, fedPlaces, polls);
-    const { engine, games, weekGames } = setup;
+    const { engine, pickWindow, games, weekGames } = setup;
     // A trial pick on a game outside a ranked setup's slate is dropped, as one the setup can't take is.
     const weekGameIds = new Set(weekGames.map((game) => game.id));
     const now = this.now();
@@ -1881,7 +1886,7 @@ export class PredictionService {
       confidenceValues,
       canGiveUp: (matchId) => {
         const game = gamesById.get(matchId);
-        return game !== undefined && areMatchPicksOpen(engine.pickWindow, OPENED_CONTEST, setup.window, game, now);
+        return game !== undefined && areMatchPicksOpen(pickWindow, OPENED_CONTEST, setup.window, game, now);
       },
     });
     const changedIds = new Set(changed.map((pick) => pick.sportEventRoundMatchId));

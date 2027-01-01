@@ -1333,9 +1333,10 @@ A prediction contest entry's pick of one game (#716): the team it says wins (a f
 of the teams the game offers the entry) and, in a confidence pool, a value from 1 to the event's
 number of games. One per entry per game; the database checks the value is at least 1, and the
 service everything else. `PredictionService` is the shared handler and `PredictionEngine`
-(`selections/prediction-engines/`) what varies by type: its pick window (`UNTIL_MATCH_START` for
-pick'em, `UNTIL_EVENT_START` for a bracket), which teams each game offers, the rules on
-confidence values, the tiebreaker, and a week that may be submitted, and how picks score.
+(`selections/prediction-engines/`) the code that varies by type: which teams each game
+offers, the rules on confidence values, the tiebreaker, and a week that may be submitted, and how
+picks score. When a type's picks close (`pickWindow`: each at its game's start for pick'em and
+survivor, at the event's start for a bracket) is a fact of its `ContestTypeDefinition` (#4573).
 
 A bracket is picked from the event's first round to its final, and its window closes at the
 event's start. The window is the typed `ContestCutoff` in `contests/entry-window.ts`:

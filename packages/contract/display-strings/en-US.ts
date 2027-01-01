@@ -201,6 +201,10 @@ export const enUS = {
       TIER: 'Tier',
       PRICE: 'Price',
     },
+    PickWindow: {
+      UNTIL_EVENT_START: 'When the event starts',
+      UNTIL_MATCH_START: 'When each game starts',
+    },
     LeagueChangeRefusal: {
       LEAGUE_INACTIVE: 'This league is inactive, so it takes no changes until a commissioner activates it again.',
     },

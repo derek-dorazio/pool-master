@@ -24,8 +24,7 @@ import {
 } from '@poolmaster/shared/domain';
 import type { ContestConfigurationRepository } from '@poolmaster/shared/db';
 import type { EventGamesReads } from '../events/event-games-reader';
-import { contestPickedGames, getPredictionEngine } from '../selections/prediction-engines/registry';
-import type { PredictionEngine } from '../selections/prediction-engines/prediction-engine';
+import { contestPickedGames } from '../selections/prediction-engines/registry';
 import {
   contestCutoff,
   lockedOnlyPick,
@@ -65,7 +64,6 @@ interface AskedSlot {
 const STILL_IN: Pick<SlotPicksEntry, 'out' | 'onlyPickLocked'> = { out: false, onlyPickLocked: false };
 
 interface AskedContest extends OpenPickSlotsAsked {
-  engine: PredictionEngine;
   slots: AskedSlot[];
 }
 
@@ -121,16 +119,15 @@ async function askedContests(deps: OpenPickSlotsDeps, asked: readonly OpenPickSl
       const sportEvent = slot.sportEventId === null ? undefined : eventsById.get(slot.sportEventId);
       return sportEvent === undefined || isSportEventStatusFinished(sportEvent.status) ? [] : [{ slot, sportEvent }];
     });
-    return [{ contest, entries, engine: getPredictionEngine(contest.typeDefinition.code), cutoff: contestCutoff(contest), slots }];
+    return [{ contest, entries, cutoff: contestCutoff(contest), slots }];
   });
   const waiting = weekly.flatMap(({ contest, cutoff, slots }) => slots
     .filter(({ slot, sportEvent }) => slotWindowNeedsMatchups(contest, cutoff, slot, sportEvent, [], now, PickWindowScope.SLOT)));
   const known = waiting.length === 0 ? new Set<string>()
     : await deps.eventGames.slotsWithMatchupsKnown([...new Set(waiting.map(({ sportEvent }) => sportEvent.id))], [...new Set(waiting.map(({ slot }) => slot.seasonSlotId))]);
-  return weekly.map(({ contest, entries, engine, cutoff, slots }) => ({
+  return weekly.map(({ contest, entries, cutoff, slots }) => ({
     contest,
     entries,
-    engine,
     slots: slots.flatMap(({ slot, sportEvent }): AskedSlot[] => {
       const window = slotPickWindow(contest, cutoff, slot, sportEvent, known, [], now, PickWindowScope.SLOT);
       const scope = entrySlotScope(contest, slot.contestSeasonSlotId);
@@ -154,7 +151,7 @@ async function survivorStandings(
   eventsById: ReadonlyMap<string, SportEvent>,
   now: Date,
 ): Promise<(entryId: string, contestSeasonSlotId: string) => Pick<SlotPicksEntry, 'out' | 'onlyPickLocked'>> {
-  const asked = taking.filter(({ contest, engine, slots }) => engine.readsEarlierWeeks && slots.length > 0
+  const asked = taking.filter(({ contest, slots }) => contest.typeDefinition.readsEarlierWeeks && slots.length > 0
     && contest.coveredSlots.some((slot) => {
       const event = slot.sportEventId === null ? undefined : eventsById.get(slot.sportEventId);
       return event !== undefined && survivorWeekStarted(slot, event, now);

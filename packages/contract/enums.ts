@@ -834,6 +834,22 @@ export const LineupValueOrder = explicitOrder<LineupValue>({
 });
 
 /**
+ * When a contest type's picks close, and are revealed to the league (#716): at the start of the
+ * event (every lineup, and a bracket filled in before it starts), or each at its own game's start
+ * (weekly pick'em and survivor).
+ */
+export const PickWindow = {
+  UNTIL_EVENT_START: 'UNTIL_EVENT_START',
+  UNTIL_MATCH_START: 'UNTIL_MATCH_START',
+} as const;
+export type PickWindow = (typeof PickWindow)[keyof typeof PickWindow];
+/** The order the values are declared in. */
+export const PickWindowOrder = explicitOrder<PickWindow>({
+  [PickWindow.UNTIL_EVENT_START]: 0,
+  [PickWindow.UNTIL_MATCH_START]: 1,
+});
+
+/**
  * Where one side played one Game (#2046): at home, away, or NONE at a neutral site. Stored per
  * Game, since home court alternates in a series; screens say "at" or "vs" from it.
  */

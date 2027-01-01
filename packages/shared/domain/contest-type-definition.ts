@@ -1,4 +1,4 @@
-import type { ContestBoard, ContestEntryMethod, ContestFormat, ContestType, EnteredBy, LineupValue, PickPreviewRefusal, TiebreakerKind, TierSetKind } from '@poolmaster/contract';
+import type { ContestBoard, ContestEntryMethod, ContestFormat, ContestType, EnteredBy, LineupValue, PickPreviewRefusal, PickWindow, TiebreakerKind, TierSetKind } from '@poolmaster/contract';
 // Type only: the list's value is the static adapter's to load (`static-data/README.md`).
 import type { CONTEST_TYPE_DEFINITIONS } from './static-data/contest-type-definition';
 
@@ -106,6 +106,19 @@ export interface ContestTypeDefinition {
    */
   readonly onePickPerRound: boolean;
   /**
+   * When the type's picks close, and are revealed to the league (#716, #4573): all at the event's
+   * start, or each at its own game's. Not `picksSlotBySlot`: that says an entry has a week of its
+   * own, this says when the picks in it close, and a weekly pool could close them all together.
+   * Null for a type with no picks: squares' boxes close with the contest.
+   */
+  readonly pickWindow: PickWindow | null;
+  /**
+   * Whether an entry's earlier weeks bear on its picks of this one (#719, #4573): a survivor can't
+   * use a team again, and is out once it has no lives left. Not `picksSlotBySlot`, as a pick'em
+   * week stands alone, nor `onePickPerRound`, as a type could take one pick a week of any team.
+   */
+  readonly readsEarlierWeeks: boolean;
+  /**
    * Whether the type may cover a whole Season (`SEASON` coverage, #2971): every listed slot of its
    * Season, across competitions, in play order. A random draw deals the Season's teams before the
    * first covered slot, and each scores slot by slot until it is out. Survivor and pick'em take each
@@ -180,8 +193,10 @@ export type OneEventContestType = ContestTypeWith<'coversOneEvent', true>;
 
 /** The definition of a roster contest type: its `code` picks a selection engine. */
 export type RosterContestTypeDefinition = ContestTypeDefinition & { readonly code: RosterContestType; readonly contestFormat: typeof ContestFormat.ROSTER };
+/** When a prediction contest type's picks close: every one of them has a window. */
+type PredictionPickWindow = (typeof CONTEST_TYPE_DEFINITIONS)[PredictionContestType]['pickWindow'];
 /** The definition of a prediction contest type: its `code` picks a prediction engine. */
-export type PredictionContestTypeDefinition = ContestTypeDefinition & { readonly code: PredictionContestType; readonly contestFormat: typeof ContestFormat.PREDICTION };
+export type PredictionContestTypeDefinition = ContestTypeDefinition & { readonly code: PredictionContestType; readonly contestFormat: typeof ContestFormat.PREDICTION; readonly pickWindow: PredictionPickWindow };
 
 /** Whether `definition` is a type's whose contests cover exactly one event (`coversOneEvent`), narrowing its `code`. */
 export function isOneEventContestType(definition: ContestTypeDefinition): definition is ContestTypeDefinition & { readonly code: OneEventContestType } {
