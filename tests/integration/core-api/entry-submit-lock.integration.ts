@@ -9,9 +9,11 @@
  * #3990 — a submit's statements stay the same however many entries the contest holds, which its
  * route's query ceiling rests on.
  *
+ * #4379 — the pick page's read says beforehand what a submit of the same lineup then does.
+ *
  * #4119 — a submit whose caller's membership has left its cache stays within that ceiling.
  */
-import { ContestEntryStatus, ContestStatus, ContestType, TiebreakerKind } from '@poolmaster/shared/domain';
+import { ContestEntryStatus, ContestStatus, ContestType, PicksSubmitRefusal, TiebreakerKind } from '@poolmaster/shared/domain';
 import { SelectionStateResponseSchema } from '@poolmaster/shared/dto';
 import { RequestQueryUsage } from '../../../packages/core-api/src/core/request-query-usage';
 import { expectDefined } from '../../support/expect-defined';
@@ -151,6 +153,31 @@ describe('a submit and a pick change on one entry wait on its row lock (#1300)',
     expect(answer.json()).toMatchObject({ entryStatus: ContestEntryStatus.DRAFT });
     expect(await entryStatus(entry.id)).toBe(ContestEntryStatus.DRAFT);
     await expect(prisma.contestEntryPick.count({ where: { entryId: entry.id } })).resolves.toBe(1);
+  });
+});
+
+describe('the pick page\'s read says beforehand what the submit then does (#4379)', () => {
+  it.each([
+    { lineup: 'one golfer short', removed: 1, refusal: PicksSubmitRefusal.PICKS_INCOMPLETE, status: 409, code: 'ENTRY_LINEUP_INCOMPLETE' },
+    { lineup: 'complete', removed: 0, refusal: null, status: 200, code: undefined },
+  ])('answers submitRefusal $refusal for a tiered lineup that is $lineup, and the submit answers $status', async ({ removed, refusal, status, code }) => {
+    const { contest, entry, entrySlotId, field, headers } = await seedFullEntry(ContestEntryStatus.DRAFT);
+    await getPrisma().contestEntryPick.deleteMany({
+      where: { entryId: entry.id, sportEventParticipantId: { in: field.slice(0, removed).map((row) => row.id) } },
+    });
+
+    const read = await getApp().inject({ method: 'GET', url: `/api/v1/selections/${contest.id}?entryId=${entry.id}`, headers });
+    const room = okBody(read, SelectionStateResponseSchema);
+    expect(room.submitRefusal).toBe(refusal);
+    expect(room.lineupSummary).toBeNull();
+
+    const submit = await getApp().inject({
+      method: 'POST',
+      url: `/api/v1/selections/${contest.id}/entries/${entry.id}/slots/${entrySlotId}/submit`,
+      headers: withoutJsonBodyHeaders(headers),
+    });
+    expect(submit.statusCode).toBe(status);
+    expect(submit.json<{ error?: { code: string } }>().error?.code).toBe(code);
   });
 });
 
