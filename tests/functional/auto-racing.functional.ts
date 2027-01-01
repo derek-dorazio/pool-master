@@ -29,7 +29,6 @@ import {
 } from './setup';
 import { expectDefined } from '../support/expect-defined';
 import { expectEntryStanding } from '../support/registered-schema';
-import { standardPricingFor } from './standard-pricing';
 import { tierSetSlotPath } from './tier-set-slot';
 import { committedEventLeague, deleteTestDataLeagues, loadedEventId, sendCommittedSet } from '../support/test-data-league';
 import { scoreOfText } from '../support/score-text';
@@ -86,7 +85,7 @@ describe('SDK Functional: Auto racing NASCAR Cup Series points', () => {
     // A race is one round, with the sport's five tiers.
     expect(expectDefined((await getEvent({ client: a, path: { eventId } })).data).event.roundCount).toBe(1);
     expect((await autoAssignEventSlotTiers({ throwOnError: false, client: a, path: await tierSetSlotPath(a, eventId), body: { tierSize: 1 } })).response?.status).toBe(200);
-    expect((await autoAssignEventSlotPrices({ throwOnError: false, client: a, path: await tierSetSlotPath(a, eventId), body: await standardPricingFor(a) })).response?.status).toBe(200);
+    expect((await autoAssignEventSlotPrices({ throwOnError: false, client: a, path: await tierSetSlotPath(a, eventId) })).response?.status).toBe(200);
     await releaseEvent({ client: a, path: { eventId } });
     expect((await getEvent({ client: a, path: { eventId } })).data.event.status).toBe('SCHEDULED');
 
@@ -210,7 +209,7 @@ describe('SDK Functional: Auto racing Formula 1 points', () => {
     expect(fourTiers.response?.status).toBe(200);
     expect(expectDefined(fourTiers.data).tiers).toHaveLength(4);
     expect((await autoAssignEventSlotTiers({ throwOnError: false, client: a, path: await tierSetSlotPath(a, eventId), body: { tierSize: 2 } })).response?.status).toBe(200);
-    expect((await autoAssignEventSlotPrices({ throwOnError: false, client: a, path: await tierSetSlotPath(a, eventId), body: await standardPricingFor(a) })).response?.status).toBe(200);
+    expect((await autoAssignEventSlotPrices({ throwOnError: false, client: a, path: await tierSetSlotPath(a, eventId) })).response?.status).toBe(200);
     await releaseEvent({ client: a, path: { eventId } });
     expect((await getEvent({ client: a, path: { eventId } })).data.event.status).toBe('SCHEDULED');
 

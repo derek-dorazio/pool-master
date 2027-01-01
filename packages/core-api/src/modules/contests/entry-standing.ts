@@ -18,7 +18,6 @@
 import type { FastifyBaseLogger } from 'fastify';
 import {
   CodedError,
-  ContestEntryStatus,
   ContestStatus,
   LeaderboardKind,
   LineupValue,
@@ -26,7 +25,7 @@ import {
   ScoringDefinition,
   ScoringFamily,
   SeasonSlotStatus,
-  contestEntrySlotStatus,
+  isEntrySubmittedOn,
   contestEntrySlotTiebreaker,
   contestRoundCoverage,
   contestSetChoice,
@@ -36,6 +35,7 @@ import {
   hasSubmittedSlot,
   contestPodiumPlace,
   countedForContest,
+  currentRoundNumber,
   isActiveSquadMembership,
   lineupSpent,
   scoreRankOf,
@@ -353,7 +353,7 @@ export class ContestEntryStandingService {
     const { contest, entry, slot, completed } = opened;
     const shownOf = (bracket: BracketGames, picks: readonly ShownBracketPick[]): EntrySlotDetail => ({
       slotResult: null,
-      picks: { kind: LeaderboardKind.BRACKET, games: bracketSheetOf(bracket, picks).map(toEntryBracketGame), tiebreakerValue: contestEntrySlotTiebreaker(entry, entryOnlySlotOf(contest)) },
+      picks: { kind: LeaderboardKind.BRACKET, currentRoundNumber: currentRoundNumber(bracket.games), games: bracketSheetOf(bracket, picks).map(toEntryBracketGame), tiebreakerValue: contestEntrySlotTiebreaker(entry, entryOnlySlotOf(contest)) },
     });
     if (!completed) {
       const { board, detail } = await this.deps.boards.keptBoardOf(contest.id, LeaderboardKind.BRACKET, DEFAULT_BOARD);
@@ -467,7 +467,7 @@ export class ContestEntryStandingService {
    * nothing, so none of its picks show, as on the board.
    */
   private async weekPicks(contest: ContestWithDraw, entry: ContestEntryWithSquad, slot: ContestCoveredSlot, own: boolean) {
-    if (contestEntrySlotStatus(entry, slot.contestSeasonSlotId) !== ContestEntryStatus.SUBMITTED) return [];
+    if (!isEntrySubmittedOn(entry, slot.contestSeasonSlotId)) return [];
     const picks = weeklyTeamPicks(await this.deps.gamePicks.findInSeasonSlots([entry.id], [slot.seasonSlotId]));
     if (picks.length === 0) return [];
     const [event, matches] = await Promise.all([this.readEvent(eventOf(slot)), this.deps.eventGames.matchSchedules(picks.map((pick) => pick.sportEventRoundMatchId))]);

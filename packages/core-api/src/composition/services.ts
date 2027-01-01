@@ -88,7 +88,7 @@ import { storedFactReads } from '../modules/admin-overrides/admin-override-actio
 import { CompositeTotalsReader } from '../modules/player-scores/composite-totals-reader';
 import { emailChangeUndoTuning, passwordResetTuning } from './request-limit-tuning';
 
-export function buildSportEventTierService(adapters: ModulePorts, deps: Omit<SportEventTierServiceDeps, 'years' | 'sportEvents' | 'tiers' | 'setSlots' | 'valuations' | 'seasonTeams' | 'eventRows' | 'field' | 'eventGames' | 'participants' | 'ratings' | 'platformTierProfiles' | 'platformPricingProfiles' | 'overrides' | 'entries' | 'overrideFindings'>): SportEventTierService {
+export function buildSportEventTierService(adapters: ModulePorts, deps: Omit<SportEventTierServiceDeps, 'years' | 'sportEvents' | 'tiers' | 'setSlots' | 'valuations' | 'seasonTeams' | 'eventRows' | 'field' | 'eventGames' | 'participants' | 'ratings' | 'platformTierProfiles' | 'sportLeagues' | 'pricingProfileDefinitions' | 'overrides' | 'entries' | 'overrideFindings'>): SportEventTierService {
   return new SportEventTierService({
     ...deps,
     years: adapters.championshipYears,
@@ -106,7 +106,8 @@ export function buildSportEventTierService(adapters: ModulePorts, deps: Omit<Spo
     participants: adapters.participants,
     ratings: adapters.fieldRatings,
     platformTierProfiles: adapters.platformTierProfiles,
-    platformPricingProfiles: adapters.platformPricingProfiles,
+    sportLeagues: adapters.sportLeagues,
+    pricingProfileDefinitions: adapters.pricingProfileDefinitions,
   });
 }
 
@@ -333,9 +334,10 @@ export function buildProviderSyncFindingService(adapters: ModulePorts, deps: Omi
   });
 }
 
-function buildPasswordResetService(adapters: ModulePorts, deps: Omit<PasswordResetServiceDeps, 'users' | 'userCredentials' | 'passwordResetTokens' | 'refreshTokens'>): PasswordResetService {
+function buildPasswordResetService(adapters: ModulePorts, deps: Omit<PasswordResetServiceDeps, 'users' | 'userCredentials' | 'passwordResetTokens' | 'refreshTokens' | 'emailTemplateDefinitions'>): PasswordResetService {
   return new PasswordResetService({
     ...deps,
+    emailTemplateDefinitions: adapters.emailTemplateDefinitions,
     users: adapters.users,
     userCredentials: adapters.userCredentials,
     passwordResetTokens: adapters.passwordResetTokens,
@@ -343,9 +345,10 @@ function buildPasswordResetService(adapters: ModulePorts, deps: Omit<PasswordRes
   });
 }
 
-function buildEmailChangeUndoService(adapters: ModulePorts, deps: Omit<EmailChangeUndoServiceDeps, 'users' | 'userCredentials' | 'emailChangeUndoTokens' | 'passwordResetTokens' | 'refreshTokens'>): EmailChangeUndoService {
+function buildEmailChangeUndoService(adapters: ModulePorts, deps: Omit<EmailChangeUndoServiceDeps, 'users' | 'userCredentials' | 'emailChangeUndoTokens' | 'passwordResetTokens' | 'refreshTokens' | 'emailTemplateDefinitions'>): EmailChangeUndoService {
   return new EmailChangeUndoService({
     ...deps,
+    emailTemplateDefinitions: adapters.emailTemplateDefinitions,
     users: adapters.users,
     userCredentials: adapters.userCredentials,
     emailChangeUndoTokens: adapters.emailChangeUndoTokens,

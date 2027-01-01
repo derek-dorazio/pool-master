@@ -71,8 +71,8 @@ to another tier, open its row's ⤢, then *Edit*, choose the tier and *Save corr
 
 ### Prices
 
-Still on *Field*, press *Auto-assign prices*, keep or change the pricing profile and its
-values, and press *Assign prices*. The ⚙ dialog's *Priced with* then names them. Prices are needed
+Still on *Field*, press *Auto-assign prices*, then *Assign prices*: the field is priced by the
+pricing profile the sport league names, which its settings choose. Prices are needed
 before release even when every contest on the race will be a random draw.
 
 ### Release

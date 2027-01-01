@@ -41,8 +41,6 @@ import {
   KnockoutStanding,
   ParticipantStandingStatus,
   opposingSideOf,
-  playsBeforeKnockoutRounds,
-  playsKnockoutRounds,
   type ContestRoundCoverage,
   type KnockoutRoundPointsSettings,
   type SportEventRoundMatchStructure,
@@ -138,7 +136,7 @@ export function knockoutStandingWithNoFieldRow(
   event: { status: SportEventStatus },
 ): KnockoutStanding {
   const isFieldWhole = seated
-    ? openingRoundIsDrawn(matches.filter((match) => playsKnockoutRounds(match.slot.slotKind)))
+    ? openingRoundIsDrawn(matches.filter((match) => match.slot.kindDefinition.playsKnockoutRounds))
     : isEventReleased(event);
   return isFieldWhole ? KnockoutStanding.OUT : KnockoutStanding.IN;
 }
@@ -303,7 +301,7 @@ export function scoreKnockoutTeams(
 ): KnockoutTeamScore[] {
   // Only knockout rounds score or put a team out (#2241): a group matchday or the third-place
   // play-off is no round of the bracket.
-  const bracket = matches.filter((match) => playsKnockoutRounds(match.slot.slotKind));
+  const bracket = matches.filter((match) => match.slot.kindDefinition.playsKnockoutRounds);
   const teamMatches = matchesByTeam(matches);
   const matchesOf = (row: ScoringFieldRow) => teamMatches.get(row.entry.id) ?? [];
   const decided = new Map<string, DecidedMatch>();
@@ -322,7 +320,7 @@ export function scoreKnockoutTeams(
   // week of a season or group matchday. A draw there is a result too, so the field is scored.
   const winPointsBefore = nonKnockoutWinPoints(settings);
   const playedBefore = (row: ScoringFieldRow) => (winPointsBefore === null ? [] : matchesOf(row).filter((match) => (
-    playsBeforeKnockoutRounds(match.slot.slotKind) && coversMatchRound(coverage, match) && match.status === MatchStatus.COMPLETED
+    match.slot.kindDefinition.playsBeforeKnockoutRounds && coversMatchRound(coverage, match) && match.status === MatchStatus.COMPLETED
   )));
   const anyCoveredResult = [...decided.values()].some((result) => coversMatchRound(coverage, result.match))
     || field.some((row) => playedBefore(row).length > 0);

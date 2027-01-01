@@ -7,7 +7,7 @@
  * competitors a provider reports) comes from the provider registry, not from storage.
  */
 
-import { CodedError, type ProviderCode,
+import { CodedError, isCodedError, type ProviderCode,
   eventFeedRef,
   feedEventIdOf,
   eventSyncKindsOf,
@@ -40,7 +40,7 @@ import { ProviderSyncRunLedger } from './persistence/provider-sync-run-ledger';
 import type { JobRequests, JobWake } from '../background-jobs/background-job-queue';
 import { eventSyncJob, EventSyncOf } from './event-sync-job-requests';
 import type { ProviderWebhookSwitch } from './provider-webhook-switch';
-import { ChampionshipYearClosedError, type ChampionshipYearFrozenRead } from '../championship/year-open';
+import { yearClosedRefusal, type ChampionshipYearFrozenRead } from '../championship/year-open';
 import type { SportLeagueSyncReads } from '../sport-catalog/sport-league-sync-reader';
 
 // ---------------------------------------------------------------------------
@@ -87,7 +87,7 @@ export type SyncableEvent = Parameters<typeof eventSyncKindsOf>[0] & Parameters<
  */
 export type EventSyncCheck =
   | { readonly runs: true; readonly provider: SportDataProvider; readonly eventId: string }
-  | { readonly runs: false; readonly refusal: CodedError | ChampionshipYearClosedError }
+  | { readonly runs: false; readonly refusal: CodedError }
   | { readonly runs: false; readonly refusal: 'PROVIDER_NOT_RUNNING'; readonly providerCode: ProviderCode };
 
 /**
@@ -258,8 +258,8 @@ export class IngestionService {
    */
   async eventSyncCheckOf(event: SyncableEvent, kinds: readonly EventSyncKind[]): Promise<EventSyncCheck> {
     const feedRef = syncFeedRefOf(event, kinds, this.now());
-    if (feedRef instanceof CodedError) return { runs: false, refusal: feedRef };
-    if (await this.years.isFrozen({ sportEventId: event.id })) return { runs: false, refusal: new ChampionshipYearClosedError(`sport event ${event.id}`) };
+    if (isCodedError(feedRef)) return { runs: false, refusal: feedRef };
+    if (await this.years.isFrozen({ sportEventId: event.id })) return { runs: false, refusal: yearClosedRefusal(`sport event ${event.id}`) };
     const feedScope = await this.sportEvents.findFeedScope(event.id, feedRef.providerCode, itemAt(kinds, 0, 'sync kind'));
     const provider = this.registry.forEvent(feedScope);
     if (provider === null) return { runs: false, refusal: 'PROVIDER_NOT_RUNNING', providerCode: feedRef.providerCode };

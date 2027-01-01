@@ -33,7 +33,7 @@ import { createMatchRow } from '../../support/match-rows';
 import { expectSameStatementCount } from '../query-scaling';
 import { createRoundRows, createSportEventRow, createTierRows, newEventIds } from '../../support/sport-event-rows';
 import { freshEventEdition, linkedProviderEvent, mapEventToProvider, fixtureSeasonId } from '../../support/event-edition';
-import { standardPricingIn } from '../../support/budget-pricing';
+import { STANDARD_PRICING } from '../../support/budget-pricing';
 import { tierSetSlot } from '../../support/event-tier-sets';
 import { refreshEventLocks } from '../event-locks';
 import { expectDefined } from '../../support/expect-defined';
@@ -735,7 +735,7 @@ describe('SportEventSlotTierRepository and valuations', () => {
     await valuations.assignTiers(await slotOf(event), [{ sportEventParticipantId: entry.id, sportEventSlotTierId: tier1.id, tierOrderIndex: 1 }]);
     await valuations.assignSlotPrices({ write: CALCULATED_PRICES,
       slot: await slotOf(event),
-      pricing: await standardPricingIn(getPrisma()),
+      salaryCap: STANDARD_PRICING.budget,
       assignments: [{ sportEventParticipantId: entry.id, price: 15, source: 'AUTO_ODDS' }],
     });
 
@@ -797,7 +797,7 @@ describe('SportEventSlotTierRepository and valuations', () => {
 });
 
 describe('Budget pricing on the event slot (#93, #2044)', () => {
-  it('prices the field and records the pricing values on its slot in one write, read back typed with the profile\'s name', async () => {
+  it('prices the field and records the salary cap on its slot in one write', async () => {
     const { valuations, field } = repos();
     const event = await createEvent();
     const [ana, ben] = await createParticipants(['Ana', 'Ben']);
@@ -806,7 +806,7 @@ describe('Budget pricing on the event slot (#93, #2044)', () => {
 
     await valuations.assignSlotPrices({ write: CALCULATED_PRICES,
       slot: await slotOf(event),
-      pricing: await standardPricingIn(getPrisma()),
+      salaryCap: STANDARD_PRICING.budget,
       assignments: [
         { sportEventParticipantId: first.id, price: 12000, source: 'AUTO_RANKING' },
         { sportEventParticipantId: second.id, price: 6000, source: 'AUTO_RANKING' },
@@ -814,11 +814,11 @@ describe('Budget pricing on the event slot (#93, #2044)', () => {
     });
 
     const [read] = expectDefined((await integrationAdapters().eventSetSlots.findTierSlots([event.id])).get(event.id), 'the event\'s slots');
-    expect(read.pricing).toEqual(await standardPricingIn(getPrisma()));
+    expect(read.salaryCap).toBe(STANDARD_PRICING.budget);
     expect((await valuations.findBySlot((await slotOf(event)).id, TierSetKind.FIELD)).map((row) => row.price)).toEqual(expect.arrayContaining([12000, 6000]));
   });
 
-  it('writes neither the prices nor the slot\'s pricing values when one price fails', async () => {
+  it('writes neither the prices nor the slot\'s salary cap when one price fails', async () => {
     const { valuations, field } = repos();
     const event = await createEvent();
     const [ana] = await createParticipants(['Ana']);
@@ -827,7 +827,7 @@ describe('Budget pricing on the event slot (#93, #2044)', () => {
 
     await expect(valuations.assignSlotPrices({ write: CALCULATED_PRICES,
       slot: await slotOf(event),
-      pricing: await standardPricingIn(getPrisma()),
+      salaryCap: STANDARD_PRICING.budget,
       assignments: [
         { sportEventParticipantId: entry.id, price: 12000, source: 'AUTO_RANKING' },
         { sportEventParticipantId: randomUUID(), price: 6000, source: 'AUTO_RANKING' },
@@ -835,7 +835,7 @@ describe('Budget pricing on the event slot (#93, #2044)', () => {
     })).rejects.toBeDefined();
 
     const [read] = expectDefined((await integrationAdapters().eventSetSlots.findTierSlots([event.id])).get(event.id), 'the event\'s slots');
-    expect(read.pricing).toBeNull();
+    expect(read.salaryCap).toBeNull();
     await expect(valuations.findBySlot((await slotOf(event)).id, TierSetKind.FIELD)).resolves.toEqual([]);
   });
 
@@ -853,7 +853,7 @@ describe('Budget pricing on the event slot (#93, #2044)', () => {
     const priced = expectDefined(rows.find((row) => row.participantId === ana.id));
     await valuations.assignSlotPrices({ write: CALCULATED_PRICES,
       slot: await slotOf(event),
-      pricing: await standardPricingIn(getPrisma()),
+      salaryCap: STANDARD_PRICING.budget,
       assignments: [{ sportEventParticipantId: priced.id, price: 9000, source: 'AUTO_ODDS' }],
     });
 

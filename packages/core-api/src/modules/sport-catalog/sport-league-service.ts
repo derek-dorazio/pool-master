@@ -13,8 +13,8 @@ import type {
   ContestSetupRepository,
   SportLeagueParticipantRepository,
   BracketSeatRepository,
-  PlatformPricingProfileRepository,
   PlatformRatingProfileRepository,
+  PricingProfileDefinitionReader,
   PlatformLockProfileRepository,
   PlatformScoringProfileRepository,
   SlotPlayReader,
@@ -37,7 +37,7 @@ import type {
 } from '@poolmaster/shared/db';
 import type { ProviderRemapRows } from '../ingestion/remap/provider-remap-rows';
 import type { ClutchCardOfferingReader, UnfinishedPlayerPickContests } from './clutch-card-offering-reader';
-import { SyncSwitchNewProviderValue, type SyncSwitchOverrideOutcome } from '@poolmaster/contract';
+import { SyncSwitchNewProviderValue, type PricingProfile, type SyncSwitchOverrideOutcome } from '@poolmaster/contract';
 import {
   CodedError, ProviderSyncKind,
   hasSwitchOnProvider,
@@ -170,7 +170,8 @@ export interface SportLeagueServiceDeps {
   providers: SportDataProviderLookup;
   /** The profiles a sport league names one of each (#1844). */
   platformTierProfiles: Pick<PlatformTierProfileRepository, 'findById' | 'findBySportLeague'>;
-  platformPricingProfiles: Pick<PlatformPricingProfileRepository, 'findById' | 'findBySportLeague'>;
+  /** What the pricing profile a sport league names orders a field by (#4427). */
+  pricingProfileDefinitions: Pick<PricingProfileDefinitionReader, 'definitionOf'>;
   /** The scoring profile a sport league may name (#2027). */
   platformScoringProfiles: Pick<PlatformScoringProfileRepository, 'exists'>;
   platformRatingProfiles: Pick<PlatformRatingProfileRepository, 'exists'>;
@@ -275,9 +276,9 @@ function mayWriteClutchCardSyncs(request: SyncProviderChangeRequest): boolean {
 export type SyncProvidersSelected = Pick<SyncProviderChange, 'covered' | 'uncovered'>;
 
 /** The two profiles a sport league names (#1844). */
-export interface SportLeagueProfileIds {
+export interface SportLeagueProfiles {
   platformTierProfileId: string;
-  platformPricingProfileId: string;
+  pricingProfile: PricingProfile;
 }
 
 /** Owns sport leagues and their participants' membership and ranking. */
@@ -385,13 +386,13 @@ export class SportLeagueService {
    * Which provider each sync reads is `selectSyncProviders`' (#3288). An active league needs its
    * events provider: 409 SPORT_LEAGUE_NOT_SYNCED turning on a league with none.
    *
-   * `platformTierProfileId` and `platformPricingProfileId` pick the league's profiles (#1844): 404
-   * PLATFORM_TIER_PROFILE_NOT_FOUND or PLATFORM_PRICING_PROFILE_NOT_FOUND for one that does not exist,
+   * `platformTierProfileId` and `pricingProfile` pick the league's profiles (#1844): 404
+   * PLATFORM_TIER_PROFILE_NOT_FOUND for a tier profile that does not exist,
    * 422 PROFILE_FIRST_SOURCES_DIFFER when the two profiles the league would have start with
    * different sources (#2160), 409 PLATFORM_TIER_PROFILE_TIER_TOO_SMALL when the tier profile would
    * leave a team playoff's tier with too few teams (#4367). An event
-   * already made keeps its tiers; its next auto-tiering and a never-priced field's next pricing
-   * read the new profile.
+   * already made keeps its tiers and prices until its next auto-tiering and its next pricing (a
+   * draft's next field sync), which read the new profile; a released one keeps them.
    */
   async updateSportLeague(
     sportLeagueId: string,
@@ -412,7 +413,7 @@ export class SportLeagueService {
       name: updates.name,
       autoReleaseDaysBeforeStart: updates.autoReleaseDaysBeforeStart,
       platformTierProfileId: updates.platformTierProfileId,
-      platformPricingProfileId: updates.platformPricingProfileId,
+      pricingProfile: updates.pricingProfile,
       platformScoringProfileId: updates.platformScoringProfileId,
       platformRatingProfileId: updates.platformRatingProfileId,
       platformLockProfileId: updates.platformLockProfileId,
@@ -429,8 +430,8 @@ export class SportLeagueService {
     if (updates.platformTierProfileId !== undefined && updates.platformTierProfileId !== sportLeague.platformTierProfileId) {
       this.deps.logger?.info({ sportLeagueId, platformTierProfileId: updates.platformTierProfileId }, 'Set sport league tier profile');
     }
-    if (updates.platformPricingProfileId !== undefined && updates.platformPricingProfileId !== sportLeague.platformPricingProfileId) {
-      this.deps.logger?.info({ sportLeagueId, platformPricingProfileId: updates.platformPricingProfileId }, 'Set sport league pricing profile');
+    if (updates.pricingProfile !== undefined && updates.pricingProfile !== sportLeague.pricingProfile) {
+      this.deps.logger?.info({ sportLeagueId, pricingProfile: updates.pricingProfile }, 'Set sport league pricing profile');
     }
     if (updates.platformScoringProfileId !== undefined && updates.platformScoringProfileId !== sportLeague.platformScoringProfileId) {
       this.deps.logger?.info({ sportLeagueId, platformScoringProfileId: updates.platformScoringProfileId }, 'Set sport league scoring profile');
@@ -797,34 +798,27 @@ export class SportLeagueService {
   }
 
   /**
-   * 404 PLATFORM_TIER_PROFILE_NOT_FOUND or PLATFORM_PRICING_PROFILE_NOT_FOUND for a named profile
+   * 404 PLATFORM_TIER_PROFILE_NOT_FOUND for a named tier profile
    * that does not exist; 422 PROFILE_FIRST_SOURCES_DIFFER when the league's tier and pricing
    * profiles, as they would be after the update, start with different sources (#2160); 422
    * PLATFORM_TIER_PROFILE_TIER_TOO_SMALL for a tier profile `assertPlayoffTiersFilled` refuses.
    */
-  private async assertProfilesFit(sportLeague: Pick<SportLeague, 'id' | 'name'>, ids: Partial<SportLeagueProfileIds>): Promise<void> {
-    if (ids.platformTierProfileId === undefined && ids.platformPricingProfileId === undefined) return;
-    const [platformTierProfile, platformPricingProfile] = await Promise.all([
-      ids.platformTierProfileId === undefined
-        ? this.deps.platformTierProfiles.findBySportLeague(sportLeague.id)
-        : this.deps.platformTierProfiles.findById(ids.platformTierProfileId),
-      ids.platformPricingProfileId === undefined
-        ? this.deps.platformPricingProfiles.findBySportLeague(sportLeague.id)
-        : this.deps.platformPricingProfiles.findById(ids.platformPricingProfileId),
-    ]);
+  private async assertProfilesFit(sportLeague: Pick<SportLeague, 'id' | 'name' | 'pricingProfile'>, named: Partial<SportLeagueProfiles>): Promise<void> {
+    if (named.platformTierProfileId === undefined && named.pricingProfile === undefined) return;
+    const platformTierProfile = await (named.platformTierProfileId === undefined
+      ? this.deps.platformTierProfiles.findBySportLeague(sportLeague.id)
+      : this.deps.platformTierProfiles.findById(named.platformTierProfileId));
     if (platformTierProfile === null) {
-      throw new CodedError('PLATFORM_TIER_PROFILE_NOT_FOUND', `Tier profile ${ids.platformTierProfileId} was not found.`);
+      throw new CodedError('PLATFORM_TIER_PROFILE_NOT_FOUND', `Tier profile ${named.platformTierProfileId} was not found.`);
     }
-    if (platformPricingProfile === null) {
-      throw new CodedError('PLATFORM_PRICING_PROFILE_NOT_FOUND', `Pricing profile ${ids.platformPricingProfileId} was not found.`);
-    }
+    const pricingProfile = this.deps.pricingProfileDefinitions.definitionOf(named.pricingProfile ?? sportLeague.pricingProfile);
     const [tierFirst] = platformTierProfile.sources;
-    const [pricingFirst] = platformPricingProfile.sources;
+    const [pricingFirst] = pricingProfile.sources;
     if (tierFirst !== pricingFirst) {
-      this.deps.logger?.warn({ sportLeagueId: sportLeague.id, platformTierProfileId: platformTierProfile.id, platformPricingProfileId: platformPricingProfile.id, tierFirst, pricingFirst }, 'Refused sport league profiles that start with different sources');
-      throw new CodedError('PROFILE_FIRST_SOURCES_DIFFER', `Tier profile ${platformTierProfile.name} starts with ${tierFirst} and pricing profile ${platformPricingProfile.name} starts with ${pricingFirst}. A league's two profiles start with the same source.`);
+      this.deps.logger?.warn({ sportLeagueId: sportLeague.id, platformTierProfileId: platformTierProfile.id, pricingProfile: pricingProfile.code, tierFirst, pricingFirst }, 'Refused sport league profiles that start with different sources');
+      throw new CodedError('PROFILE_FIRST_SOURCES_DIFFER', `Tier profile ${platformTierProfile.name} starts with ${tierFirst} and pricing profile ${pricingProfile.code} starts with ${pricingFirst}. A league's two profiles start with the same source.`);
     }
-    if (ids.platformTierProfileId !== undefined) await this.assertPlayoffTiersFilled(sportLeague, platformTierProfile);
+    if (named.platformTierProfileId !== undefined) await this.assertPlayoffTiersFilled(sportLeague, platformTierProfile);
   }
 
   /**

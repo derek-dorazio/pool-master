@@ -11,7 +11,7 @@ import type { FastifyRequest } from 'fastify';
 import { AccessRole, ScopeKind, type AccessScope } from '../../plugins/route-access';
 import type { ApiErrorCode } from '@poolmaster/contract';
 import { sendError } from '../../core/error-handler';
-import { UserOperationError } from './user-errors';
+import { CodedError } from '@poolmaster/shared/domain';
 
 /** Who is asking. Both fields come straight off the authenticated request. */
 export interface UserWriteActor {
@@ -49,10 +49,10 @@ function mayAccessUser(access: UserAccess, actor: UserWriteActor, targetUserId: 
 }
 
 /** The 403 `actor` gets for `access` to `targetUserId`, or `null` when it is allowed. */
-export function userAccessRefusal(access: UserAccess, actor: UserWriteActor, targetUserId: string): UserOperationError | null {
+export function userAccessRefusal(access: UserAccess, actor: UserWriteActor, targetUserId: string): CodedError | null {
   if (mayAccessUser(access, actor, targetUserId)) return null;
   const { message, code } = REFUSALS[access];
-  return new UserOperationError(message, code, 403);
+  return new CodedError(code, message);
 }
 
 /** The actor of a request the auth guard admitted, or `null` with no session. */
@@ -73,8 +73,7 @@ function accessOfRoles(roles: readonly AccessRole[], method: string): UserAccess
 /**
  * The account a `/users/:userId` route's path names (#3161), for the `ACCOUNT_OWNER` role: 403
  * when the caller may not reach it with the access the route's roles grant. The guard has refused
- * a request with no session already; this answers 401 too if it ever runs without one. Every
- * rejection awaits `sendError`, as the league scopes do.
+ * a request with no session already; this answers 401 too if it ever runs without one.
  */
 export const accountInPath: AccessScope<ScopeKind.ACCOUNT> = {
   kind: ScopeKind.ACCOUNT,
@@ -98,7 +97,7 @@ export const accountInPath: AccessScope<ScopeKind.ACCOUNT> = {
         action: 'userPermission.forbidden',
         data: { access, userId: targetUserId, actorUserId: actor.userId },
       }, 'Rejected user route by a caller who may not reach this account');
-      await sendError(reply, refusal.statusCode, refusal.code, refusal.message);
+      throw refusal;
     }
   },
 };

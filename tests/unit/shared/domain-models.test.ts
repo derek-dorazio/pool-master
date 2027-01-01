@@ -9,6 +9,7 @@ import {
   SlotKind,
 } from '@poolmaster/shared/domain';
 import { enumLabel } from '@poolmaster/shared/display-strings';
+import { ofKind } from '../../support/slot-kind-definitions';
 
 describe('Contest validity by whether the event plays matches', () => {
   it.each([
@@ -51,7 +52,7 @@ describe('Whether an event plays matches', () => {
 });
 
 describe('Whether an event plays only rounds of games (#3278)', () => {
-  const slot = (slotKind: SlotKind, matchFormat: MatchFormat = MatchFormat.HEAD_TO_HEAD) => ({ slotKind, matchFormat });
+  const slot = (slotKind: SlotKind, matchFormat: MatchFormat = MatchFormat.HEAD_TO_HEAD) => ({ ...ofKind(slotKind), matchFormat });
 
   it('reads a week of games, or several, as only rounds of games', () => {
     expect(eventPlaysOnlyRoundsOfGames({ slotDefinitions: [slot(SlotKind.WEEK), slot(SlotKind.WEEK)] })).toBe(true);

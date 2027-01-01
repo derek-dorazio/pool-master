@@ -4,7 +4,8 @@
  * `SlotKindDefinitionReader`. Read `README.md` beside this file before changing it.
  *
  * - Belongs here: a fact that is true of a kind of slot itself, the same for every league, and
- *   changes only with a deployment (whether a bracket chains it, who plays its match).
+ *   changes only with a deployment (whether a bracket chains it, who
+ *   plays its match, whether a loss in it ends a team's run).
  * - Does not belong here: anything that can change while the app runs, or a fact about one
  *   league's or one Season's slot. Those are table rows (`SportLeagueCompetitionSlot`,
  *   `SportLeagueSeasonCompetitionSlot`). Nor words a member reads (display strings).
@@ -25,6 +26,10 @@ export const SLOT_KIND_DEFINITIONS = {
     isChainRound: false,
     playedByLosers: false,
     sendsLosersOn: false,
+    playsKnockoutRounds: false,
+    playsBeforeKnockoutRounds: true,
+    takesPoll: true,
+    isWholeEvent: false,
   },
   [SlotKind.PLAY_IN]: {
     code: SlotKind.PLAY_IN,
@@ -32,6 +37,10 @@ export const SLOT_KIND_DEFINITIONS = {
     isChainRound: false,
     playedByLosers: false,
     sendsLosersOn: false,
+    playsKnockoutRounds: true,
+    playsBeforeKnockoutRounds: false,
+    takesPoll: false,
+    isWholeEvent: false,
   },
   [SlotKind.ROUND_OF_64]: {
     code: SlotKind.ROUND_OF_64,
@@ -39,6 +48,10 @@ export const SLOT_KIND_DEFINITIONS = {
     isChainRound: true,
     playedByLosers: false,
     sendsLosersOn: false,
+    playsKnockoutRounds: true,
+    playsBeforeKnockoutRounds: false,
+    takesPoll: false,
+    isWholeEvent: false,
   },
   [SlotKind.ROUND_OF_32]: {
     code: SlotKind.ROUND_OF_32,
@@ -46,6 +59,10 @@ export const SLOT_KIND_DEFINITIONS = {
     isChainRound: true,
     playedByLosers: false,
     sendsLosersOn: false,
+    playsKnockoutRounds: true,
+    playsBeforeKnockoutRounds: false,
+    takesPoll: false,
+    isWholeEvent: false,
   },
   [SlotKind.ROUND_OF_16]: {
     code: SlotKind.ROUND_OF_16,
@@ -53,6 +70,10 @@ export const SLOT_KIND_DEFINITIONS = {
     isChainRound: true,
     playedByLosers: false,
     sendsLosersOn: false,
+    playsKnockoutRounds: true,
+    playsBeforeKnockoutRounds: false,
+    takesPoll: false,
+    isWholeEvent: false,
   },
   [SlotKind.QUARTERFINAL]: {
     code: SlotKind.QUARTERFINAL,
@@ -60,6 +81,10 @@ export const SLOT_KIND_DEFINITIONS = {
     isChainRound: true,
     playedByLosers: false,
     sendsLosersOn: false,
+    playsKnockoutRounds: true,
+    playsBeforeKnockoutRounds: false,
+    takesPoll: false,
+    isWholeEvent: false,
   },
   [SlotKind.SEMIFINAL]: {
     code: SlotKind.SEMIFINAL,
@@ -67,6 +92,10 @@ export const SLOT_KIND_DEFINITIONS = {
     isChainRound: true,
     playedByLosers: false,
     sendsLosersOn: true,
+    playsKnockoutRounds: true,
+    playsBeforeKnockoutRounds: false,
+    takesPoll: false,
+    isWholeEvent: false,
   },
   [SlotKind.THIRD_PLACE]: {
     code: SlotKind.THIRD_PLACE,
@@ -74,6 +103,10 @@ export const SLOT_KIND_DEFINITIONS = {
     isChainRound: false,
     playedByLosers: true,
     sendsLosersOn: false,
+    playsKnockoutRounds: false,
+    playsBeforeKnockoutRounds: false,
+    takesPoll: false,
+    isWholeEvent: false,
   },
   [SlotKind.FINAL]: {
     code: SlotKind.FINAL,
@@ -81,6 +114,10 @@ export const SLOT_KIND_DEFINITIONS = {
     isChainRound: true,
     playedByLosers: false,
     sendsLosersOn: false,
+    playsKnockoutRounds: true,
+    playsBeforeKnockoutRounds: false,
+    takesPoll: false,
+    isWholeEvent: false,
   },
   [SlotKind.TOURNAMENT]: {
     code: SlotKind.TOURNAMENT,
@@ -88,5 +125,9 @@ export const SLOT_KIND_DEFINITIONS = {
     isChainRound: false,
     playedByLosers: false,
     sendsLosersOn: false,
+    playsKnockoutRounds: true,
+    playsBeforeKnockoutRounds: false,
+    takesPoll: false,
+    isWholeEvent: true,
   },
 } as const satisfies Record<SlotKind, SlotKindDefinition>;

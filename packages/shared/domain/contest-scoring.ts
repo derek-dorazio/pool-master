@@ -342,7 +342,7 @@ export function keepingUnsentSettings(sent: ContestScoringSettings, stored: Cont
   return { ...sent, settings: { ...sent.settings, nonKnockoutPointsPerWin: nonKnockoutWinPoints(stored.settings) } };
 }
 
-/** What a win scores in a covered slot played before any knockout round (`playsBeforeKnockoutRounds`, #2971); null when such a slot scores nothing. */
+/** What a win scores in a covered slot played before any knockout round (`SlotKindDefinition.playsBeforeKnockoutRounds`, #2971); null when such a slot scores nothing. */
 export function nonKnockoutWinPoints(settings: KnockoutRoundPointsSettings): number | null {
   return settings.nonKnockoutPointsPerWin ?? null;
 }

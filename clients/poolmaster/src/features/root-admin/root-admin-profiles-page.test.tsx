@@ -6,18 +6,15 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { PlatformTierProfileDto } from '@/lib/api';
 import { bindApiMocks } from '@/test/msw-api';
 import { RootAdminProfilesPage } from './root-admin-profiles-page';
-import { platformPricingProfilesFixture, sportLeagueFixture, STANDARD_PLATFORM_PRICING_PROFILE_ID } from './sport-test-fixtures';
+import { sportLeagueFixture } from './sport-test-fixtures';
 
-// /manage/sports/profiles (#1849): the tier and pricing profile grids, each row's read-only view
+// /manage/sports/profiles (#1849): the tier profile grid, each row's read-only view
 // dialog with the sport leagues naming it, New, and Delete the server refuses while one is used.
 
 const mocks = vi.hoisted(() => ({
   listPlatformTierProfiles: vi.fn(),
   createPlatformTierProfile: vi.fn(),
   deletePlatformTierProfile: vi.fn(),
-  listPlatformPricingProfiles: vi.fn(),
-  createPlatformPricingProfile: vi.fn(),
-  deletePlatformPricingProfile: vi.fn(),
   listPlatformScoringProfiles: vi.fn(),
   listPlatformRatingProfiles: vi.fn(),
   listPlatformPointsProfiles: vi.fn(),
@@ -64,7 +61,6 @@ function seedRangesProfile(): PlatformTierProfileDto {
 
 function seed(platformTierProfiles: PlatformTierProfileDto[] = [platformTierProfile(), platformTierProfile({ id: CAPPED_ID, code: 'TIERS_4_OF_8_CAPPED', name: '4 tiers of 8, capped', tierCount: 4, tierSize: 8, lastTier: 'CAPPED', lastTierMax: 12, sportLeagueCount: 0 })]) {
   mocks.listPlatformTierProfiles.mockResolvedValue({ data: { platformTierProfiles } });
-  mocks.listPlatformPricingProfiles.mockResolvedValue({ data: { platformPricingProfiles: platformPricingProfilesFixture() } });
   mocks.listPlatformScoringProfiles.mockResolvedValue({
     data: {
       platformScoringProfiles: [{
@@ -84,7 +80,7 @@ function seed(platformTierProfiles: PlatformTierProfileDto[] = [platformTierProf
       sportLeagues: [
         sportLeagueFixture({ id: 'pga', name: 'PGA Tour', platformTierProfileId: GOLF_ID }),
         sportLeagueFixture({ id: 'lpga', name: 'LPGA Tour', platformTierProfileId: GOLF_ID }),
-        sportLeagueFixture({ id: 'atp', name: 'ATP', sport: 'TENNIS', platformTierProfileId: CAPPED_ID, platformPricingProfileId: '00000000-0000-4000-8000-0000000000b1' }),
+        sportLeagueFixture({ id: 'atp', name: 'ATP', sport: 'TENNIS', platformTierProfileId: CAPPED_ID }),
         sportLeagueFixture({ id: 'nfl', name: 'NFL', sport: 'FOOTBALL', platformScoringProfileId: REDZONE_ID, platformRatingProfileId: STANDARD_RATING_ID }),
       ],
     },
@@ -115,7 +111,7 @@ describe('RootAdminProfilesPage', () => {
     expect(screen.getByRole('button', { name: 'About profiles' })).toBeInTheDocument();
   });
 
-  it('lists every tier profile with its sources, layout and use, a capped last tier with its cap, a ranges profile with its ranges, and every pricing profile in dollars', async () => {
+  it('lists every tier profile with its sources, layout and use, a capped last tier with its cap, and a ranges profile with its ranges', async () => {
     seed([platformTierProfile(), platformTierProfile({ id: CAPPED_ID, code: 'TIERS_4_OF_8_CAPPED', name: '4 tiers of 8, capped', tierCount: 4, tierSize: 8, lastTier: 'CAPPED', lastTierMax: 12, sportLeagueCount: 0 }), seedRangesProfile()]);
     renderPage();
 
@@ -127,9 +123,6 @@ describe('RootAdminProfilesPage', () => {
     const ranges = screen.getByTestId(`root-admin-tier-profile-${RANGES_ID}`);
     expect(within(ranges).getByText('Ranges: 1–2 · 3–4 · 5+')).toBeInTheDocument();
     expect(within(ranges).getByText('Seed, Odds, Rank')).toBeInTheDocument();
-    const standard = await screen.findByTestId(`root-admin-pricing-profile-${STANDARD_PLATFORM_PRICING_PROFILE_ID}`);
-    expect(within(standard).getByText('$50,000')).toBeInTheDocument();
-    expect(within(standard).getByText('$100')).toBeInTheDocument();
   });
 
   it('shows a seeded tier profile by the name and line its code has, and one added on screen by its own name, with its line not written yet', async () => {
@@ -300,19 +293,6 @@ describe('RootAdminProfilesPage', () => {
     expect(await screen.findByTestId(`root-admin-points-profile-${STANDARD_POINTS_ID}`)).toBeInTheDocument();
   });
 
-  it('refuses a new pricing profile with no description before it asks the server', async () => {
-    seed();
-    renderPage();
-
-    await userEvent.click(await screen.findByTestId('root-admin-pricing-profiles-new'));
-    await userEvent.type(await screen.findByTestId('root-admin-pricing-profile-editor-code'), 'BIG');
-    await userEvent.type(screen.getByTestId('root-admin-pricing-profile-editor-name'), 'Big');
-    await userEvent.click(screen.getByTestId('root-admin-pricing-profile-editor-save'));
-
-    expect(await screen.findByText('Say what the profile is for.')).toBeInTheDocument();
-    expect(mocks.createPlatformPricingProfile).not.toHaveBeenCalled();
-  });
-
   it('opens a tier profile in view with the sport leagues naming it and its description, and offers no Edit, since a profile is never changed once made', async () => {
     seed();
     renderPage();
@@ -416,86 +396,5 @@ describe('RootAdminProfilesPage', () => {
     expect(await screen.findByText('This tier profile is in use, so it cannot be deleted.')).toBeInTheDocument();
     expect(mocks.deletePlatformTierProfile).toHaveBeenCalledWith(expect.objectContaining({ path: { profileId: GOLF_ID } }));
     expect(screen.getByTestId('root-admin-tier-profile-delete')).toBeInTheDocument();
-  });
-
-  it('deletes a pricing profile no sport league names and reads the list again', async () => {
-    seed();
-    mocks.deletePlatformPricingProfile.mockResolvedValue({ data: undefined, response: { status: 204 } });
-    renderPage();
-    const small = '00000000-0000-4000-8000-0000000000b1';
-
-    await userEvent.click(await screen.findByTestId(`root-admin-pricing-profile-${small}-actions`));
-    await userEvent.click(await screen.findByTestId(`root-admin-pricing-profile-${small}-delete`));
-    await userEvent.click(await screen.findByTestId('root-admin-pricing-profile-delete-confirm'));
-
-    await waitFor(() => expect(screen.queryByTestId('root-admin-pricing-profile-delete')).not.toBeInTheDocument());
-    expect(mocks.deletePlatformPricingProfile).toHaveBeenCalledWith(expect.objectContaining({ path: { profileId: small } }));
-    expect(mocks.listPlatformPricingProfiles).toHaveBeenCalledTimes(2);
-  });
-
-  it('shows the server\'s refusal to delete a pricing profile a sport league names, keeping the dialog open', async () => {
-    seed();
-    mocks.deletePlatformPricingProfile.mockResolvedValue({
-      error: { error: { code: 'PLATFORM_PRICING_PROFILE_IN_USE', kind: 'CONFLICT', message: 'Pricing profile is named by 3 sport leagues, so it cannot be deleted.' } },
-      response: { status: 409 },
-    });
-    renderPage();
-
-    await userEvent.click(await screen.findByTestId(`root-admin-pricing-profile-${STANDARD_PLATFORM_PRICING_PROFILE_ID}-actions`));
-    await userEvent.click(await screen.findByTestId(`root-admin-pricing-profile-${STANDARD_PLATFORM_PRICING_PROFILE_ID}-delete`));
-    await userEvent.click(await screen.findByTestId('root-admin-pricing-profile-delete-confirm'));
-
-    expect(await screen.findByText('This pricing profile is in use, so it cannot be deleted.')).toBeInTheDocument();
-    expect(mocks.deletePlatformPricingProfile).toHaveBeenCalledWith(expect.objectContaining({ path: { profileId: STANDARD_PLATFORM_PRICING_PROFILE_ID } }));
-    expect(screen.getByTestId('root-admin-pricing-profile-delete')).toBeInTheDocument();
-    expect(mocks.listPlatformPricingProfiles).toHaveBeenCalledTimes(1);
-  });
-
-  it('creates a pricing profile, showing the server\'s refusal of a floor share above the top share in the form and saving once it is corrected', async () => {
-    seed();
-    const saved = { ...platformPricingProfilesFixture()[1], id: 'new', code: 'BIG', name: 'Big', salaryCap: 100000, sportLeagueCount: 0 };
-    // The server decides whether the values agree with each other; the form only sends them.
-    mocks.createPlatformPricingProfile
-      .mockResolvedValueOnce({
-        error: { error: { code: 'PLATFORM_PRICING_PROFILE_INVALID', kind: 'VALIDATION', message: 'The worst seed\'s share can\'t be above the best seed\'s.' } },
-        response: { status: 422 },
-      })
-      .mockResolvedValue({ data: { platformPricingProfile: saved } });
-    renderPage();
-
-    await userEvent.click(await screen.findByTestId('root-admin-pricing-profiles-new'));
-    await userEvent.type(await screen.findByTestId('root-admin-pricing-profile-editor-code'), 'BIG');
-    await userEvent.type(screen.getByTestId('root-admin-pricing-profile-editor-name'), 'Big');
-    await userEvent.type(screen.getByTestId('root-admin-pricing-profile-editor-description'), 'Budget prices under a large cap.');
-    const cap = screen.getByTestId('root-admin-pricing-profile-editor-salaryCap');
-    await userEvent.clear(cap);
-    await userEvent.type(cap, '100000');
-    const floor = screen.getByTestId('root-admin-pricing-profile-editor-floorSharePercent');
-    await userEvent.clear(floor);
-    await userEvent.type(floor, '30');
-    await userEvent.click(screen.getByTestId('root-admin-pricing-profile-editor-save'));
-    expect(await screen.findByText('The floor share can\'t be above the top share, and the rounding unit can\'t be larger than the cheapest price.')).toBeInTheDocument();
-
-    await userEvent.clear(floor);
-    await userEvent.type(floor, '12');
-    await userEvent.click(screen.getByTestId('root-admin-pricing-profile-editor-save'));
-
-    await waitFor(() => expect(mocks.createPlatformPricingProfile).toHaveBeenLastCalledWith(expect.objectContaining({
-      body: { code: 'BIG', name: 'Big', description: 'Budget prices under a large cap.', sources: ['ODDS', 'SEED', 'RANKING', 'RATING'], salaryCap: 100000, unit: 100, topSharePercent: 24, floorSharePercent: 12, steepness: 4 },
-    })));
-    expect(mocks.createPlatformPricingProfile).toHaveBeenCalledTimes(2);
-    expect(await screen.findByTestId('root-admin-pricing-profile-dialog')).toHaveTextContent('Big');
-    expect(screen.queryByTestId('root-admin-pricing-profile-editor-name')).not.toBeInTheDocument();
-  });
-
-  it('opens a pricing profile in view with no Edit, since a profile is never changed once made', async () => {
-    seed();
-    renderPage();
-
-    await userEvent.click(await screen.findByTestId(`root-admin-pricing-profile-${STANDARD_PLATFORM_PRICING_PROFILE_ID}`));
-
-    expect(await screen.findByTestId('root-admin-pricing-profile-dialog')).toBeInTheDocument();
-    expect(screen.queryByTestId('root-admin-pricing-profile-dialog-edit')).not.toBeInTheDocument();
-    expect(screen.queryByTestId('root-admin-pricing-profile-editor-name')).not.toBeInTheDocument();
   });
 });

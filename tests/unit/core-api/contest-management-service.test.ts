@@ -9,7 +9,6 @@ import {
   ContestOpening,
   ContestOpeningReason,
   type ContestCoveredSlot,
-  type ContestSetSlot,
   ContestStatus,
   type ContestRules,
   type ContestScoring,
@@ -115,7 +114,6 @@ import {
   knockoutScoring,
 } from '../../support/scoring-fixtures';
 import { fakeLogger } from '../../support/fake-logger';
-import { inMemoryStandardPricing } from '../../support/budget-pricing';
 import { expectDefined } from '../../support/expect-defined';
 import { unexercised } from '../../support/unexercised';
 import { EIGHT_SEEDS, bracketMatches, eightTeamBracket, withResults } from '../../support/bracket-fixtures';
@@ -425,7 +423,7 @@ function createContestConfigTemplateRepo(scoring: ContestScoringSettings = GOLF_
 function createSportEventTierServiceStub(
   tierCount = 0,
   withParticipants = false,
-  /** Each event's salary cap, its covered slot's pricing (#2050); unpriced unless named. */
+  /** Each event's salary cap, its covered slot's own (#2050); unpriced unless named. */
   salaryCaps: Readonly<Record<string, number | null>> = {},
   /** How many are still in the field in each tier; who `withParticipants` puts there unless given. */
   tierSizes?: readonly number[],
@@ -2543,7 +2541,7 @@ describe('ContestManagementService budget rules (#93)', () => {
   it.each([
     ['a budget contest', ContestType.BUDGET_PICK, 50_000],
     ['a tiered contest', ContestType.TIERED, null],
-  ])('answers %s\'s salary cap from its first covered slot\'s pricing, which its rules never carry', async (_case, contestType, expected) => {
+  ])('answers %s\'s salary cap from its first covered slot, which its rules never carry', async (_case, contestType, expected) => {
     const { contestCoreRepo, contestConfigurationRepo, service } = budgetService(createSportEventReader(), 50_000);
     (contestCoreRepo.findWithDrawById as jest.Mock).mockResolvedValue(withTypeDefinition({
       id: 'contest-1',
@@ -3036,7 +3034,7 @@ describe('ContestManagementService — a contest of several events', () => {
     planEntitlements?: ContestManagementServiceDeps['planEntitlements'];
     leagueStatus?: LeagueStatus;
     storedConfigJson?: { contestType: typeof ContestType.BUDGET_PICK; rosterSize: number; countedScores: number };
-    /** Each event's salary cap, its covered slot's pricing (#2050). */
+    /** Each event's salary cap, its covered slot's own (#2050). */
     salaryCaps?: Readonly<Record<string, number | null>>;
     contestSetups?: ContestManagementServiceDeps['contestSetups'];
     seasons?: Pick<SeasonSlotEventsReads, 'findCoverableSlots' | 'findCurrentSeasonSlots'>;
@@ -4305,15 +4303,15 @@ describe('createContestSportEventReader field, game and price reads', () => {
     price, priceAssignedSource: null, createdAt: new Date('2026-01-01T00:00:00.000Z'), updatedAt: new Date('2026-01-01T00:00:00.000Z'),
   });
 
-  function readerOver(ports: { entries?: Array<Pick<SportEventParticipant, 'id' | 'status'>>; valuations?: Array<Pick<SportEventSlotParticipantValuation, 'sportEventParticipantId' | 'price'>>; games?: SportEventRoundMatchResults[]; builtPlayerSetSlotIds?: readonly string[]; pricing?: ContestSetSlot['pricing']; findBySlots?: () => Promise<SportEventSlotParticipantValuation[]> }) {
+  function readerOver(ports: { entries?: Array<Pick<SportEventParticipant, 'id' | 'status'>>; valuations?: Array<Pick<SportEventSlotParticipantValuation, 'sportEventParticipantId' | 'price'>>; games?: SportEventRoundMatchResults[]; builtPlayerSetSlotIds?: readonly string[]; salaryCap?: number; findBySlots?: () => Promise<SportEventSlotParticipantValuation[]> }) {
     const store = new InMemorySportEvents();
     const entries = (ports.entries ?? []).map((entry) => buildSportEventParticipant({ sportEventId: EVENT, ...entry }));
     return createContestSportEventReader({
       sportEvents: store.sportEventRepo(),
       field: fakeSportEventParticipantRepo({ findBySportEvent: async () => entries, findBySportEvents: async () => entries }),
       setSlots: {
-        findContestSetSlots: async (ids) => new Map(ids.filter((id) => id === EVENT).map((id) => [id, { id: 'event-slot-1', sportEventId: id, seasonSlotId: 'season-slot-1', pricing: null }])),
-        findSetSlotOfEach: async (asks) => asks.map(({ sportEventId }) => (sportEventId === EVENT ? { id: 'event-slot-1', sportEventId, seasonSlotId: 'season-slot-1', pricing: ports.pricing ?? null } : undefined)),
+        findContestSetSlots: async (ids) => new Map(ids.filter((id) => id === EVENT).map((id) => [id, { id: 'event-slot-1', sportEventId: id, seasonSlotId: 'season-slot-1', salaryCap: null }])),
+        findSetSlotOfEach: async (asks) => asks.map(({ sportEventId }) => (sportEventId === EVENT ? { id: 'event-slot-1', sportEventId, seasonSlotId: 'season-slot-1', salaryCap: ports.salaryCap ?? null } : undefined)),
       },
       tiers: {
         findSlotId: async (sportEventId, seasonSlotId) => (sportEventId === EVENT && seasonSlotId === 'season-slot-1' ? 'event-slot-1' : null),
@@ -4339,12 +4337,11 @@ describe('createContestSportEventReader field, game and price reads', () => {
     await expect(readerOver({}).isPlayerSetBuilt('event-elsewhere', 'season-slot-1')).resolves.toBe(false);
   });
 
-  it('says a set is priced only when its slot holds a pricing, answering each ask in its place, false for an event with no set, and reading nothing for no ask', async () => {
-    const pricing = inMemoryStandardPricing();
+  it('says a set is priced only when its slot holds a salary cap, answering each ask in its place, false for an event with no set, and reading nothing for no ask', async () => {
     const asks = [{ sportEventId: 'event-elsewhere', coveredSlotDefinitionIds: ['week-1'] }, { sportEventId: EVENT, coveredSlotDefinitionIds: ['week-1'] }];
-    await expect(readerOver({ pricing }).areSetsPriced(asks)).resolves.toEqual([false, true]);
+    await expect(readerOver({ salaryCap: 50_000 }).areSetsPriced(asks)).resolves.toEqual([false, true]);
     await expect(readerOver({}).areSetsPriced(asks)).resolves.toEqual([false, false]);
-    await expect(readerOver({ pricing }).areSetsPriced([])).resolves.toEqual([]);
+    await expect(readerOver({ salaryCap: 50_000 }).areSetsPriced([])).resolves.toEqual([]);
   });
 
   const priceAsk = (sportEventId: string) => ({ sportEventId, coveredSlotDefinitionIds: ['week-1'], setKind: TierSetKind.FIELD });
@@ -4713,13 +4710,13 @@ describe('createBatchedContestOpeningReader', () => {
     expect(findShapesBySportEvents).not.toHaveBeenCalled();
   });
 
-  it('reads the pricing of every set asked about at the same time once, each ask getting its own answer', async () => {
+  it('reads the salary cap of every set asked about at the same time once, each ask getting its own answer', async () => {
     const store = new InMemorySportEvents();
     const slotlessId = store.addEvent({}).id;
     const unpricedId = store.addSlottedEvent({}).id;
     const setSlots = store.setSlots();
     const readSlots = jest.spyOn(setSlots, 'findSetSlotOfEach').mockImplementation(async (asks) => asks.map(({ sportEventId }) => (
-      sportEventId === slotlessId ? undefined : { id: `slot-${sportEventId}`, sportEventId, seasonSlotId: 'season-slot-1', pricing: sportEventId === unpricedId ? null : inMemoryStandardPricing() })));
+      sportEventId === slotlessId ? undefined : { id: `slot-${sportEventId}`, sportEventId, seasonSlotId: 'season-slot-1', salaryCap: sportEventId === unpricedId ? null : 50_000 })));
     const reader = createBatchedContestOpeningReader({
       sportEvents: store.sportEventRepo(),
       field: store.fieldRepo(),

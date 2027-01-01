@@ -23,7 +23,7 @@ import { recordingDerivations } from '../../support/event-derivations';
 import { SettledSlotCorrections } from '../../../packages/core-api/src/modules/scoring-families/settled-slot-corrections';
 import type { MatchResultApply } from '@poolmaster/shared/db';
 import { OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
-import { slotKindDefinitions } from '../../support/slot-kind-definitions';
+import { ofKind, slotKindDefinitions } from '../../support/slot-kind-definitions';
 
 // The admin's match results against an in-memory store (#699): what a result saves (the winner,
 // the next match's side, every team's standing), what it refuses, and the correction lock. The
@@ -583,7 +583,7 @@ describe('MatchResultService.recordResult', () => {
     const { service, event, store } = await setup({ sport: Sport.SOCCER, periods: null });
     // Round 1 is a group matchday: a WEEK slot whose games can end level.
     for (const match of store.matchRows.filter((each) => each.roundNumber === 1)) {
-      match.slot = { ...match.slot, slotKind: SlotKind.WEEK, weekNumber: 1, canEndTied: true };
+      match.slot = { ...match.slot, ...ofKind(SlotKind.WEEK), weekNumber: 1, canEndTied: true };
     }
 
     const bracket = await service.recordResult(event.id, { roundNumber: 1, matchNumber: 1 }, { winnerSide: null, homeScore: 1, awayScore: 1 });
@@ -612,7 +612,7 @@ describe('MatchResultService.recordResult', () => {
   it('writes the feed\'s result on a draft week of games, whose pairings are the feed\'s own games (#3278)', async () => {
     const { service, event } = await week();
     event.status = SportEventStatus.DRAFT;
-    event.slotDefinitions = event.slotDefinitions.map((definition) => ({ ...definition, slotKind: SlotKind.WEEK }));
+    event.slotDefinitions = event.slotDefinitions.map((definition) => ({ ...definition, ...ofKind(SlotKind.WEEK) }));
 
     const bracket = await service.recordResult(event.id, { roundNumber: 1, matchNumber: 1 }, homeWins);
 

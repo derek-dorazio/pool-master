@@ -1,4 +1,4 @@
-import { contestHasEntryRoom, ContestRulesRequestSchema, fixedEntryLimitOf, ContestType, contestRulesProblem, PickEmMode, canFillBudgetRoster, contestRulesLimits, rankedTopNUnavailable, storedContestRules, survivorLivesOf } from '@poolmaster/shared/domain';
+import { contestEntryRefusal, teamEntryRefusal, contestHasEntryRoom, ContestRulesRequestSchema, fixedEntryLimitOf, ContestType, contestRulesProblem, PickEmMode, canFillBudgetRoster, contestRulesLimits, rankedTopNUnavailable, storedContestRules, survivorLivesOf } from '@poolmaster/shared/domain';
 
 describe('canFillBudgetRoster', () => {
   it('fits when the cheapest golfers for every place cost exactly the cap', () => {
@@ -123,5 +123,36 @@ describe('contestHasEntryRoom', () => {
     expect(contestHasEntryRoom(10, 10)).toBe(false);
     expect(contestHasEntryRoom(11, 10)).toBe(false);
     expect(contestHasEntryRoom(500, null)).toBe(true);
+  });
+});
+
+describe('contestEntryRefusal', () => {
+  const canEnter = { entriesOpen: true, hasTeam: true, teamEntryCount: 1, maxEntriesPerSquad: 2, allEntryCount: 9, entriesPerContest: 10 };
+
+  it('gives no reason to a team with an entry left in an open contest with room, or where neither limit is set', () => {
+    expect(contestEntryRefusal(canEnter)).toBeNull();
+    expect(contestEntryRefusal({ ...canEnter, teamEntryCount: 500, maxEntriesPerSquad: null, allEntryCount: 500, entriesPerContest: null })).toBeNull();
+  });
+
+  it('gives the first reason that holds: closed, then no team, then the team\'s entries used, then the contest full (#4445)', () => {
+    const full = { ...canEnter, allEntryCount: 10 };
+    const used = { ...full, teamEntryCount: 2 };
+    const noTeam = { ...used, hasTeam: false };
+
+    expect(contestEntryRefusal(full)).toBe('CONTEST_FULL');
+    expect(contestEntryRefusal(used)).toBe('TEAM_ENTRIES_USED');
+    expect(contestEntryRefusal(noTeam)).toBe('NO_TEAM');
+    expect(contestEntryRefusal({ ...noTeam, entriesOpen: false })).toBe('ENTRIES_CLOSED');
+  });
+});
+
+describe('teamEntryRefusal', () => {
+  const mayEnter = { entriesOpen: true, hasTeam: true, teamEntryCount: 1, maxEntriesPerSquad: 2 };
+
+  it('gives no reason to a team with an entry left in an open contest, and otherwise the first that holds: closed, then no team, then the team\'s entries used', () => {
+    const used = { ...mayEnter, teamEntryCount: 2 };
+    const noTeam = { ...used, hasTeam: false };
+
+    expect([mayEnter, used, noTeam, { ...noTeam, entriesOpen: false }].map(teamEntryRefusal)).toEqual([null, 'TEAM_ENTRIES_USED', 'NO_TEAM', 'ENTRIES_CLOSED']);
   });
 });

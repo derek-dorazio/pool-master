@@ -108,7 +108,7 @@ export function mapSportLeagueToDto(sportLeague: SportLeagueSummary): SportLeagu
     autoReleaseDaysBeforeStart: sportLeague.autoReleaseDaysBeforeStart,
     autoReleaseDaysRange: { ...AUTO_RELEASE_DAYS_RANGE },
     platformTierProfileId: sportLeague.platformTierProfileId,
-    platformPricingProfileId: sportLeague.platformPricingProfileId,
+    pricingProfile: sportLeague.pricingProfile,
     platformScoringProfileId: sportLeague.platformScoringProfileId,
     platformRatingProfileId: sportLeague.platformRatingProfileId,
     platformLockProfileId: sportLeague.platformLockProfileId,
@@ -133,7 +133,7 @@ export function toSportLeagueSettingsDto(sportLeague: SportLeague): SportLeagueS
     autoReleaseDaysBeforeStart: sportLeague.autoReleaseDaysBeforeStart,
     autoReleaseDaysRange: { ...AUTO_RELEASE_DAYS_RANGE },
     platformTierProfileId: sportLeague.platformTierProfileId,
-    platformPricingProfileId: sportLeague.platformPricingProfileId,
+    pricingProfile: sportLeague.pricingProfile,
     platformScoringProfileId: sportLeague.platformScoringProfileId,
     platformRatingProfileId: sportLeague.platformRatingProfileId,
   };

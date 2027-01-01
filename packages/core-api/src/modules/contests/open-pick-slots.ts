@@ -6,8 +6,7 @@
  * many.
  */
 import {
-  ContestEntryStatus,
-  contestEntrySlotStatus,
+  isEntrySubmittedOn,
   ContestStatus,
   ContestType,
   entrySlotScope,
@@ -71,7 +70,7 @@ interface AskedContest extends OpenPickSlotsAsked {
   slots: AskedSlot[];
 }
 
-const isSubmittedOn = (entry: Entry, slot: ContestCoveredSlot) => contestEntrySlotStatus(entry, slot.contestSeasonSlotId) === ContestEntryStatus.SUBMITTED;
+const isSubmittedOn = (entry: Entry, slot: ContestCoveredSlot) => isEntrySubmittedOn(entry, slot.contestSeasonSlotId);
 
 /**
  * The covered slot each entry is asked for picks on now, by entry id: the first of its contest's

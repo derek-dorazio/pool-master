@@ -1,29 +1,20 @@
 import type { FastifyReply, FastifyRequest } from 'fastify';
-import { sendError } from '../../core/error-handler';
 import { toChampionshipCalendarResponse, toChampionshipDto, toChampionshipProfilesResponse, toCurrentChampionshipYearResponse } from '../../mappers/championship.mapper';
 import type { ChampionshipCalendarService } from './calendar-service';
-import { ChampionshipLeagueNotFoundError } from './championship-views';
 import type { ChampionshipService } from './service';
 
 /**
  * The championship and calendar route handlers; each calls its service and holds no rule of its
- * own.
+ * own. A refusal a service throws (`CodedError`) is not caught here: the app's error handler
+ * answers it.
  */
 export function createChampionshipHandlers(service: ChampionshipService, calendar: ChampionshipCalendarService) {
   return { getChampionship, getChampionshipCalendar, getCurrentChampionshipYear, listChampionshipProfiles };
 
   async function listChampionshipProfiles(
     request: FastifyRequest<{ Params: { id: string }; Querystring: { year: number } }>,
-    reply: FastifyReply,
   ) {
-    try {
-      return toChampionshipProfilesResponse(await service.listProfiles(request.params.id, request.query.year));
-    } catch (error) {
-      if (error instanceof ChampionshipLeagueNotFoundError) {
-        return sendError(reply, 404, error.code, error.message);
-      }
-      throw error;
-    }
+    return toChampionshipProfilesResponse(await service.listProfiles(request.params.id, request.query.year));
   }
 
   async function getChampionshipCalendar(
@@ -43,16 +34,8 @@ export function createChampionshipHandlers(service: ChampionshipService, calenda
 
   async function getChampionship(
     request: FastifyRequest<{ Params: { id: string; year: number } }>,
-    reply: FastifyReply,
   ) {
-    try {
-      const championship = await service.getYear(request.params.id, request.params.year);
-      return { championship: toChampionshipDto(championship) };
-    } catch (error) {
-      if (error instanceof ChampionshipLeagueNotFoundError) {
-        return sendError(reply, 404, error.code, error.message);
-      }
-      throw error;
-    }
+    const championship = await service.getYear(request.params.id, request.params.year);
+    return { championship: toChampionshipDto(championship) };
   }
 }

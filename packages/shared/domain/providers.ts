@@ -155,7 +155,7 @@ const FIELD_SYNC_STATUSES: readonly SportEventStatus[] = [...PRE_PLAY_FIELD_SYNC
  */
 export function eventTakesScores(event: {
   status: SportEventStatus;
-  slotDefinitions: readonly Pick<SportEventSlotDefinition, 'matchFormat' | 'slotKind'>[];
+  slotDefinitions: readonly Pick<SportEventSlotDefinition, 'matchFormat' | 'kindDefinition'>[];
   /** When it is over by (`sportEventEndsBy`): a day-only end counts to the end of its local day. */
   endsBy?: Date;
   syncCorrectionHours?: number;
@@ -177,7 +177,7 @@ export function eventTakesScores(event: {
  */
 export function eventTakesAdminResults(event: {
   status: SportEventStatus;
-  slotDefinitions: readonly Pick<SportEventSlotDefinition, 'matchFormat' | 'slotKind'>[];
+  slotDefinitions: readonly Pick<SportEventSlotDefinition, 'matchFormat' | 'kindDefinition'>[];
 }): boolean {
   if (event.status === SportEventStatus.DRAFT) return eventPlaysOnlyRoundsOfGames(event);
   return event.status !== SportEventStatus.CANCELLED;
@@ -195,7 +195,7 @@ export function eventTakesAdminResults(event: {
  */
 export function eventSyncKindsOf(event: {
   status: SportEventStatus;
-  slotDefinitions: readonly Pick<SportEventSlotDefinition, 'matchFormat' | 'slotKind'>[];
+  slotDefinitions: readonly Pick<SportEventSlotDefinition, 'matchFormat' | 'kindDefinition'>[];
   /** When it is over by (`sportEventEndsBy`): a day-only end counts to the end of its local day. */
   endsBy?: Date;
   /** The provider each kind it takes is synced from: a test event only the kinds loaded as documents (#3290). */

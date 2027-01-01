@@ -1,6 +1,6 @@
 /**
- * Tier and pricing profiles (#1844) against real Postgres: what the migration made of the old
- * per-sport layouts, league overrides and Budget pricing settings, and what the adapters read and
+ * Tier profiles (#1844) against real Postgres: what the migration made of the old
+ * per-sport layouts and league overrides, and what the adapters read and
  * write, a profile a sport league names refused deletion.
  */
 import { randomUUID } from 'node:crypto';
@@ -12,14 +12,13 @@ import type { ProfileTaken } from '@poolmaster/shared/db';
 import { sportPlay } from '../../support/sport-play';
 import { enUS, type ProfileDisplayEntry, type ProfileDisplayStrings } from '@poolmaster/shared/display-strings';
 
-const made = { platformTierProfileIds: new Set<string>(), platformPricingProfileIds: new Set<string>(), sportLeagueIds: new Set<string>() };
+const made = { platformTierProfileIds: new Set<string>(), sportLeagueIds: new Set<string>() };
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
   const prisma = getPrisma();
   await prisma.sportLeague.deleteMany({ where: { id: { in: [...made.sportLeagueIds] } } });
   await prisma.platformTierProfile.deleteMany({ where: { id: { in: [...made.platformTierProfileIds] } } });
-  await prisma.platformPricingProfile.deleteMany({ where: { id: { in: [...made.platformPricingProfileIds] } } });
   await teardownIntegrationTests();
 });
 
@@ -36,7 +35,6 @@ function uniqueCode(): string {
 /** The id an earlier baseline gave the "6 tiers of 5" profile, which a later migration deleted. */
 const OLD_STAT_POOL_PLATFORM_TIER_PROFILE_ID = '3ab96023-4255-43c1-ab20-f4c79ae926ec';
 
-const STANDARD_VALUES = { salaryCap: 50_000, unit: 100, topSharePercent: 24, floorSharePercent: 12, steepness: 4 };
 const ODDS_FIRST = [FieldOrderBasis.ODDS, FieldOrderBasis.SEED, FieldOrderBasis.RANKING];
 const SEED_FIRST = [FieldOrderBasis.SEED, FieldOrderBasis.ODDS, FieldOrderBasis.RANKING];
 const EQUAL_GROUPS = { type: TierProfileType.EQUAL_GROUPS, sources: ODDS_FIRST } as const;
@@ -61,7 +59,7 @@ const PROFILES_FROM_THE_TEMPLATE_REVIEW: Record<string, string> = {
 /** The seeded playoffs among them, priced by seed as the NFL is. */
 const PRICED_BY_SEED_FROM_THE_TEMPLATE_REVIEW = ['ncaamf', 'nba', 'nhl', 'mlb', 'mls', 'ncaamb', 'ncaawb', 'ncaamh'];
 
-describe('The migration to tier and pricing profiles', () => {
+describe('The migration to tier profiles', () => {
   it('points every seeded sport league at its old layout, its sport\'s or the PWHL\'s own count of two, but the NFL at its playoff seed ranges (#2160) and the playoffs the template review profiled (#2164)', async () => {
     const leagues = await getPrisma().sportLeague.findMany({
       include: { sport: true, platformTierProfile: true },
@@ -78,26 +76,20 @@ describe('The migration to tier and pricing profiles', () => {
     expect(mismatched).toEqual([]);
   });
 
-  it('gives every seeded tier and pricing profile a description, and every seeded code its name and line in the display strings (#2194)', async () => {
+  it('gives every seeded tier profile a description, and every seeded code its name and line in the display strings (#2194)', async () => {
     const prisma = getPrisma();
-    const [tiers, pricing] = await Promise.all([
-      prisma.platformTierProfile.findMany({ where: { code: { not: { startsWith: 'TEST_' } } }, select: { code: true, description: true } }),
-      prisma.platformPricingProfile.findMany({ where: { code: { not: { startsWith: 'TEST_' } } }, select: { code: true, description: true } }),
-    ]);
-    const unseeded = (section: 'tierProfile' | 'pricingProfile', rows: Array<{ code: string; description: string }>) => {
-      const words: ProfileDisplayStrings = enUS[section];
-      return rows
-        .filter(({ code, description }) => {
-          const entry: ProfileDisplayEntry | null = Object.hasOwn(words, code) ? words[code] : null;
-          return description.trim() === '' || description.startsWith('Added by a root admin') || entry === null || !entry.name.trim() || !entry.description.trim();
-        })
-        .map(({ code }) => `${section}.${code}`);
-    };
+    const tiers = await prisma.platformTierProfile.findMany({ where: { code: { not: { startsWith: 'TEST_' } } }, select: { code: true, description: true } });
+    const words: ProfileDisplayStrings = enUS.tierProfile;
+    const unseeded = tiers
+      .filter(({ code, description }) => {
+        const entry: ProfileDisplayEntry | null = Object.hasOwn(words, code) ? words[code] : null;
+        return description.trim() === '' || description.startsWith('Added by a root admin') || entry === null || !entry.name.trim() || !entry.description.trim();
+      })
+      .map(({ code }) => code);
 
     // 18 once the layouts no league names went (#4358, #4367).
     expect(tiers.length).toBe(18);
-    expect(pricing.length).toBe(3);
-    expect([...unseeded('tierProfile', tiers), ...unseeded('pricingProfile', pricing)]).toEqual([]);
+    expect(unseeded).toEqual([]);
   });
 
   it('names and codes each equal-groups profile that orders by odds, seed and rank for its count and size, its last tier taking everyone left', async () => {
@@ -120,39 +112,29 @@ describe('The migration to tier and pricing profiles', () => {
     await expect(getPrisma().platformTierProfile.findUnique({ where: { id: OLD_STAT_POOL_PLATFORM_TIER_PROFILE_ID } })).resolves.toBeNull();
   });
 
-  it('makes Standard and Small pricing profiles from the Budget pricing settings\' defaults, points every sport league at Standard but those priced by seed, and drops the settings group', async () => {
-    const prisma = getPrisma();
-    const [standard, small] = await Promise.all([
-      prisma.platformPricingProfile.findUniqueOrThrow({ where: { code: 'STANDARD' } }),
-      prisma.platformPricingProfile.findUniqueOrThrow({ where: { code: 'SMALL' } }),
-    ]);
+  it('prices every seeded sport league by Standard but the seeded playoffs, which are priced by seed (#2160, #4427)', async () => {
+    const leagues = await getPrisma().sportLeague.findMany({ where: { id: { notIn: [...made.sportLeagueIds] }, NOT: { urlSegment: { startsWith: 'test-' } } }, select: { urlSegment: true, pricingProfile: true } });
 
-    expect(standard).toMatchObject({ name: 'Standard', ...STANDARD_VALUES });
-    expect(small).toMatchObject({ name: 'Small', ...STANDARD_VALUES, salaryCap: 5000, unit: 10 });
-    await expect(prisma.sportLeague.count({ where: { platformPricingProfileId: { not: standard.id }, id: { notIn: [...made.sportLeagueIds] }, urlSegment: { notIn: ['nfl', ...PRICED_BY_SEED_FROM_THE_TEMPLATE_REVIEW] } } })).resolves.toBe(0);
-    await expect(prisma.platformRuntimeConfig.count({ where: { configKey: 'BUDGET_PRICING_CONFIG' } })).resolves.toBe(0);
+    const bySeed = leagues.filter((league) => league.pricingProfile === 'STANDARD_BY_SEED').map((league) => league.urlSegment);
+    expect(bySeed.sort()).toEqual(['nfl', ...PRICED_BY_SEED_FROM_THE_TEMPLATE_REVIEW].sort());
+    expect(leagues.length - bySeed.length).toBe(leagues.filter((league) => league.pricingProfile === 'STANDARD').length);
   });
 
-  it('gives every existing profile the sources odds, seed, rank, and the NFL a seed-ranges tier profile and Standard prices by seed, both starting with seed (#2160)', async () => {
+  it('gives the equal-groups profiles the sources odds, seed, rank, and the NFL a seed-ranges tier profile starting with seed (#2160)', async () => {
     const prisma = getPrisma();
     const sourcesOf = (rows: { basis: string }[]) => rows.map(({ basis }) => basis);
     const nfl = await prisma.sportLeague.findFirstOrThrow({
       where: { urlSegment: 'nfl' },
       include: {
         platformTierProfile: { include: { sources: { orderBy: { orderIndex: 'asc' } }, ranges: { orderBy: { tierNumber: 'asc' } } } },
-        platformPricingProfile: { include: { sources: { orderBy: { orderIndex: 'asc' } } } },
       },
     });
-    const standard = await prisma.platformPricingProfile.findUniqueOrThrow({ where: { code: 'STANDARD' }, include: { sources: { orderBy: { orderIndex: 'asc' } } } });
     const golfTiers = await prisma.platformTierProfile.findUniqueOrThrow({ where: { code: 'TIERS_6_OF_10' }, include: { sources: { orderBy: { orderIndex: 'asc' } } } });
 
-    expect(sourcesOf(standard.sources)).toEqual(ODDS_FIRST);
     expect([golfTiers.type, sourcesOf(golfTiers.sources)]).toEqual(['EQUAL_GROUPS', ODDS_FIRST]);
     expect(nfl.platformTierProfile).toMatchObject({ code: 'SEEDS_2_4_REST', type: 'RANGES', tierCount: null, tierSize: null, lastTier: null, lastTierMax: null });
     expect(nfl.platformTierProfile.ranges.map(({ tierNumber, fromValue, toValue }) => ({ tierNumber, fromValue, toValue }))).toEqual(SEED_RANGES);
     expect(sourcesOf(nfl.platformTierProfile.sources)).toEqual(SEED_FIRST);
-    expect(nfl.platformPricingProfile).toMatchObject({ code: 'STANDARD_BY_SEED', ...STANDARD_VALUES });
-    expect(sourcesOf(nfl.platformPricingProfile.sources)).toEqual(SEED_FIRST);
   });
 });
 
@@ -275,48 +257,5 @@ describe('PrismaPlatformTierProfileRepository', () => {
     await expect(repo.deleteUnlessUsed(unused.id)).resolves.toBe('DELETED');
     await expect(repo.findById(unused.id)).resolves.toBeNull();
     await expect(repo.deleteUnlessUsed(randomUUID())).resolves.toBe('NOT_FOUND');
-  });
-});
-
-describe('PrismaPlatformPricingProfileRepository', () => {
-  it('creates and reads a pricing profile, and refuses to delete one a sport league names', async () => {
-    const prisma = getPrisma();
-    const repo = eachCallAsWriteRoute(integrationOwners().profiles.platformPricingProfiles, ['create', 'deleteUnlessUsed']);
-    const name = uniqueName('Pricey');
-    const code = uniqueCode();
-    const profile = written(await repo.create({ code, name, description: 'A profile for this test.', sources: ODDS_FIRST, ...STANDARD_VALUES, steepness: 2.5 }));
-    made.platformPricingProfileIds.add(profile.id);
-    const golf = await prisma.sport.findUniqueOrThrow({ where: { sport: Sport.GOLF } });
-    const league = await prisma.sportLeague.create({ data: { timeZone: 'UTC', ...(await sportLeagueRowDefaults(prisma)), ...sportPlay(Sport.GOLF), platformPricingProfileId: profile.id, sportId: golf.id, name: uniqueName('Priced tour') } });
-    made.sportLeagueIds.add(league.id);
-
-    await expect(repo.findById(profile.id)).resolves.toMatchObject({ code, name, description: 'A profile for this test.', steepness: 2.5 });
-    await expect(repo.findBySportLeague(league.id)).resolves.toMatchObject({ id: profile.id });
-    await expect(repo.findBySportLeague(randomUUID())).resolves.toBeNull();
-    await expect(repo.create({ code: uniqueCode(), name, description: 'A profile for this test.', sources: ODDS_FIRST, ...STANDARD_VALUES })).resolves.toBe('nameTaken');
-    await expect(repo.create({ code, name: uniqueName('Recoded'), description: 'A profile for this test.', sources: ODDS_FIRST, ...STANDARD_VALUES })).resolves.toBe('codeTaken');
-    await expect(repo.deleteUnlessUsed(profile.id)).resolves.toBe('IN_USE');
-    await expect(repo.findById(profile.id)).resolves.not.toBeNull();
-  });
-});
-
-describe('PrismaPlatformPricingProfileRepository.exists', () => {
-  it('says a stored pricing profile exists and an unknown id does not', async () => {
-    const standard = await getPrisma().platformPricingProfile.findUniqueOrThrow({ where: { code: 'STANDARD' }, select: { id: true } });
-    const { platformPricingProfiles } = integrationOwners().profiles;
-
-    await expect(platformPricingProfiles.exists(standard.id)).resolves.toBe(true);
-    await expect(platformPricingProfiles.exists(randomUUID())).resolves.toBe(false);
-  });
-});
-
-describe('PrismaPlatformPricingProfileRepository.findAll', () => {
-  it('lists every pricing profile by name', async () => {
-    const stored = await getPrisma().platformPricingProfile.findMany({ select: { id: true }, orderBy: { name: 'asc' } });
-
-    const profiles = await eachCallAsWriteRoute(integrationOwners().profiles.platformPricingProfiles, ['create', 'deleteUnlessUsed']).findAll();
-
-    expect(profiles.map((profile) => profile.id)).toEqual(stored.map((profile) => profile.id));
-    expect(profiles.length).toBeGreaterThan(0);
   });
 });

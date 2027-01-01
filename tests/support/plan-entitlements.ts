@@ -1,6 +1,6 @@
 import type { LeagueRepository } from '@poolmaster/shared/db';
 import type { PlanConfig } from '@poolmaster/shared/dto';
-import { LeaguePlan, type PlanFeature } from '@poolmaster/shared/domain';
+import { LeaguePlan, PlanFeature } from '@poolmaster/shared/domain';
 import { resolvePlanEntitlements, type PlanEntitlements, type PlanEntitlementsService } from '../../packages/core-api/src/modules/plans/plan-entitlements-service';
 import { createPlanEntitlements } from '../../packages/core-api/src/modules/plans/wiring';
 import { PLAN_SETTINGS } from '../../packages/core-api/src/modules/plans/plan-settings';
@@ -28,11 +28,11 @@ export function platinumEntitlements(): PlanEntitlementsService {
 
 /**
  * A league's entitlements that hold exactly `features`: the shipped defaults' Platinum plan, its
- * caps and selectability, with the feature set the test is about and nothing switched off.
+ * caps and selectability, with the feature set the test is about, nothing switched off and the rest locked until Platinum.
  */
 export function entitlementsWith(features: readonly PlanFeature[]): PlanEntitlements {
   return { ...resolvePlanEntitlements(LeaguePlan.PLATINUM, PLAN_SETTINGS.defaults({}), {
     plan: leaguePlanDefinitions.definitionOf(LeaguePlan.PLATINUM),
     features: planFeatureDefinitions.allDefinitions(),
-  }), features: new Set(features), switchedOff: new Set() };
+  }), features: new Set(features), switchedOff: new Set(), lockedFeatures: Object.values(PlanFeature).filter((feature) => !features.includes(feature)).map((feature) => ({ feature, unlockedBy: LeaguePlan.PLATINUM })) };
 }

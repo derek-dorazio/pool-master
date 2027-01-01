@@ -9,7 +9,7 @@
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../core/clock';
 import type { HistoryContest, LeagueRepository, SquadRepository, SquadTrophyRun, TrophyRun } from '@poolmaster/shared/db';
-import { CupStatus, hasYearToShow, isActiveSquad, medalsOf, PlanFeature, type Squad, SummaryTile, TrophyKind, trophyForPlace, DAY_MS } from '@poolmaster/shared/domain';
+import { CodedError, CupStatus, DAY_MS, hasYearToShow, isActiveSquad, isPlacedInChampionship, isPlacedInCup, LATEST_PAST_CONTESTS, medalsOf, RECENTLY_FINAL_DAYS, PlanFeature, type Squad, SummaryTile, TrophyKind, trophyForPlace } from '@poolmaster/shared/domain';
 
 import { type SquadChampionshipYearView, squadChampionshipYearOf } from '../championship/championship-views';
 import type { OpenYears } from '../championship/open-championship-reader';
@@ -25,15 +25,6 @@ import { type ChampionshipYearChampions, type RankedRecord, rankRecords, type Re
 
 type HistoryLogger = Pick<FastifyBaseLogger, 'debug' | 'warn'>;
 
-export class HistorySquadNotFoundError extends Error {
-  readonly code = 'SQUAD_NOT_FOUND';
-
-  constructor(message: string) {
-    super(message);
-    this.name = 'HistorySquadNotFoundError';
-  }
-}
-
 export interface HistoryServiceDeps {
   /** The years that are over, from what their closes saved. */
   closed: ClosedHistoryReader;
@@ -48,13 +39,6 @@ export interface HistoryServiceDeps {
   now: Clock;
   logger?: HistoryLogger;
 }
-
-/** How long a contest stays on League Home's More contests once it is final (#1763), before only My team lists it. */
-const RECENTLY_FINAL_DAYS = 3;
-
-
-/** How many of a team's newest past contests My team shows before All (#1763). */
-const LATEST_PAST_CONTESTS = 3;
 
 /** What the league's records are ranked from. */
 interface RecordBookFacts {
@@ -239,7 +223,7 @@ export class HistoryService {
       trophyCase: { lockedBy: locks.shelf, medals: shelf?.medals ?? null, trophies: shelf === null ? [] : years.flatMap(squadYearTrophies), plates: shelf?.plates ?? [] },
       recurringContests: { lockedBy: locks.shelf, sportLeagues: shelf?.recurringContests ?? [] },
       records: { lockedBy: locks.records, held },
-      years: { lockedBy: locks.years, placed: locks.years === null ? years.map((year) => squadYearInPlan(year, features)).filter(isYearPlaced) : [] },
+      years: { lockedBy: locks.years, placed: locks.years === null ? years.map((year) => placedRowsOnly(squadYearInPlan(year, features))).filter(isYearPlaced) : [] },
     };
   }
 
@@ -331,7 +315,7 @@ export class HistoryService {
   private requireSquadOf(squad: Squad | null | undefined, leagueId: string, squadId: string, action: string): Squad {
     if (squad == null || squad.leagueId !== leagueId) {
       this.deps.logger?.warn({ action, data: { leagueId, squadId } }, 'Squad history asked for a squad outside the league');
-      throw new HistorySquadNotFoundError(`Squad ${squadId} is not in this league.`);
+      throw new CodedError('SQUAD_NOT_FOUND', `Squad ${squadId} is not in this league.`);
     }
     return squad;
   }
@@ -550,9 +534,19 @@ function mostOf(tile: SummaryTile, wins: readonly Squad[]): HistorySummaryTileVi
   };
 }
 
-/** Whether a squad placed in the year: in the championship, or in a cup on show (every active squad has a 0-point row). */
+/** A squad's year with only the rows it placed in: what its year line shows. */
+function placedRowsOnly(year: SquadYearView): SquadYearView {
+  const { championship } = year;
+  return {
+    ...year,
+    championship: championship !== null && isPlacedInChampionship(championship.standing) ? championship : null,
+    cups: year.cups.filter((cup) => isPlacedInCup(cup.standing)),
+  };
+}
+
+/** Whether a year line has anything to say: a row the squad placed in (`placedRowsOnly`). */
 function isYearPlaced(year: SquadYearView): boolean {
-  return (year.championship?.standing.played ?? 0) > 0 || year.cups.some((cup) => cup.standing.contestsCounted > 0);
+  return year.championship !== null || year.cups.length > 0;
 }
 
 /** The cups a squad page lists: the ones it has a row in, once a contest has counted in them (#2036). */

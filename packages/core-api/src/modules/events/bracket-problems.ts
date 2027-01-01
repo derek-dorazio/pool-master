@@ -55,7 +55,7 @@ export function findBracketProblems(
     reseeds?: boolean;
     /**
      * The rounds of games: those played in a slot that plays no knockout round
-     * (`playsKnockoutRounds`, #2241), a calendar week or a tournament's group matchday. Their
+     * (`SlotKindDefinition.playsKnockoutRounds`, #2241), a calendar week or a tournament's group matchday. Their
      * winners advance nowhere, since a team plays on after a loss, and a team may play any number
      * of their games and meet another more than once (#3265); only one team on both sides of one
      * game is refused. Empty unless given.

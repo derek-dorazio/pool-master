@@ -429,6 +429,56 @@ describe('PredictionService on a bracket — what each viewer sees, and the scor
   });
 });
 
+describe('PredictionService on a bracket — the round it is on and the champion picked (#4389)', () => {
+  const FIRST_ROUND: ReadonlyMap<number, GameResult> = new Map([1, 2, 3, 4].map((matchNumber) => [matchNumber, { winner: MatchSide.HOME }]));
+
+  /** Alice's chalk bracket, T1 to win it all, submitted, the games then played as given. */
+  async function played(results: ReadonlyMap<number, GameResult>) {
+    const context = setup();
+    await context.service.saveGamePicks({ ...context.input, picks: CHALK, tiebreakerValue: 140 });
+    await context.service.submitGamePicks(context.input);
+    context.goLive();
+    context.playGames(results);
+    return { context, bracket: (await context.service.getGamePicks(context.input)).bracket };
+  }
+
+  it('names no champion until the final is picked, on the first round before any game', async () => {
+    const context = setup();
+    await context.service.saveGamePicks({ ...context.input, picks: CHALK.slice(0, 6) });
+
+    expect((await context.service.getGamePicks(context.input)).bracket).toEqual({ currentRoundNumber: 1, champion: null });
+  });
+
+  it('names the team picked to win the final, still in while it can, with the round moving on once every game of the one before is over', async () => {
+    const { bracket } = await played(FIRST_ROUND);
+
+    expect(bracket).toMatchObject({ currentRoundNumber: 2, champion: { team: { sportEventParticipantId: 'T1', seedNumber: 1 }, fedSeat: null, isOut: false } });
+  });
+
+  it('says the champion is out as soon as the team loses, before the final is played', async () => {
+    const { bracket } = await played(new Map([[1, { winner: MatchSide.AWAY }]]));
+
+    expect(bracket).toMatchObject({ currentRoundNumber: 1, champion: { team: { sportEventParticipantId: 'T1' }, isOut: true } });
+  });
+
+  it('is on no round once the final is played, and the champion that won it is not out', async () => {
+    const { bracket } = await played(new Map([...FIRST_ROUND, [5, { winner: MatchSide.HOME }], [6, { winner: MatchSide.HOME }], [7, { winner: MatchSide.HOME }]]));
+
+    expect(bracket).toMatchObject({ currentRoundNumber: null, champion: { team: { sportEventParticipantId: 'T1' }, isOut: false } });
+  });
+
+  it('tells another team the round and no champion until the bracket is revealed', async () => {
+    const context = setup();
+    await context.service.saveGamePicks({ ...context.input, picks: CHALK, tiebreakerValue: 140 });
+    await context.service.submitGamePicks(context.input);
+    const asBob = { ...context.input, actorUserId: context.bob.id };
+
+    expect((await context.service.getGamePicks(asBob)).bracket).toEqual({ currentRoundNumber: 1, champion: null });
+    context.goLive();
+    expect((await context.service.getGamePicks(asBob)).bracket?.champion?.team?.sportEventParticipantId).toBe('T1');
+  });
+});
+
 describe('PredictionService on a bracket — a team withdrawn after the draw (#704)', () => {
   /** T1 withdraws before game 1, and a lucky loser takes its place against T8. */
   function withdrawT1(context: ReturnType<typeof setup>) {
@@ -587,6 +637,13 @@ describe('PredictionService on a bracket with a side a play-in feeds (10h.2f.2)'
     expect(game(view, 1).pick).toMatchObject({ sportEventParticipantId: null, fedSeasonSeatId: 'seat-8' });
     expect(pickSideOf(game(view, 5), HOME_SIDE).predictedFedSeat).toMatchObject({ seasonSeatId: 'seat-8' });
     expect(game(view, 5).pick).toMatchObject({ fedSeasonSeatId: 'seat-8' });
+  });
+
+  it('names a play-in-fed seat picked to win it all as the champion, by its seat (#4389)', async () => {
+    const context = setup({ seats: fedEightSeat });
+    const view = await context.service.saveGamePicks({ ...context.input, picks: [seatPick(1), ...CHALK.slice(1, 4), seatPick(5), expectDefined(CHALK[5]), seatPick(7)] });
+
+    expect(view.bracket?.champion).toMatchObject({ fedSeat: { seasonSeatId: 'seat-8', seedNumber: 8 }, isOut: false });
   });
 
   it('refuses the team that came through a fed seat, picked as a team, with 422 PICK_FED_SIDE_BY_SEAT', async () => {

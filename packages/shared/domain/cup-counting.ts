@@ -46,6 +46,11 @@ export function isCupRecentlyCrowned(crownedAt: Date | null, now: Date): boolean
   return crownedAt !== null && now.getTime() - crownedAt.getTime() < CUP_CROWNED_BANNER_DAYS * DAY_MS;
 }
 
+/** Whether the squad placed in the cup: every active squad has a row, with nothing counted until it places. */
+export function isPlacedInCup(standing: { contestsCounted: number }): boolean {
+  return standing.contestsCounted > 0;
+}
+
 /**
  * The contest a cup will count next, of those it lists by first event start (#4392): the first one
  * live, else the first one still open; null when none is waiting.

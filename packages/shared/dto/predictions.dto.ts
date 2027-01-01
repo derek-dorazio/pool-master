@@ -129,6 +129,15 @@ export const GamePicksSurvivorDtoSchema = z.object({
 }).describe('A survivor entry\'s season as one week sees it.');
 export type GamePicksSurvivorDto = z.infer<typeof GamePicksSurvivorDtoSchema>;
 
+export const GamePicksBracketDtoSchema = z.object({
+  currentRoundNumber: z.number().int().nullable().describe('The round the bracket is on, a game\'s `roundNumber`: the first with a game still to be decided, a cancelled one not waited for, so between two rounds it is the next. Null once every game is decided. A client opens a bracket too wide for its screen on this round.'),
+  champion: z.object({
+    team: GamePickTeamDtoSchema.nullable().describe('The team picked to win it all; null while the pick is a play-in-fed seat whose play-in is not final.'),
+    fedSeat: GamePickFedSeatDtoSchema.nullable().describe('The play-in-fed seat picked to win it all; null when a team is picked.'),
+    isOut: z.boolean().describe('Whether the pick can no longer come true: its team is out, or lost the final. False until the bracket\'s picks lock, as no pick shows an outcome before then, and where the picks are not scored: a bracket never submitted, once the contest has settled.'),
+  }).nullable().describe('The entry\'s pick to win the final, the game marked `isFinal`. Null until it is picked, and on another team\'s entry until the bracket is revealed.'),
+}).describe('What a bracket\'s games say together (#4389): the round it is on and the champion picked. The final is the one game marked `isFinal`; the team that beat a wrong pick is the side of its game whose `outcome` is WON.');
+
 export const GamePicksResponseSchema = z.object({
   contestId: z.uuid(),
   entryId: z.uuid(),
@@ -140,6 +149,7 @@ export const GamePicksResponseSchema = z.object({
   againstTheSpread: z.boolean().describe('Whether picks are scored against each game\'s spread: a pick names the team that covers. Only a pick\'em pool can be.'),
   slate: GamePicksSlateDtoSchema.nullable().describe('A ranked pick\'em\'s slate (#2165); null in every other pool, which picks every game.'),
   survivor: GamePicksSurvivorDtoSchema.nullable().describe('A survivor pool\'s season for the entry; null in the other pools.'),
+  bracket: GamePicksBracketDtoSchema.nullable().describe('The round a bracket is on and the champion the entry picks (#4389); null in the other pools.'),
   status: z.enum(ContestEntryStatus).describe('The entry\'s status on this entry slot: DRAFT while picking, SUBMITTED once every game is picked and submitted. Only a submitted week counts.'),
   ownEntry: z.boolean().describe('Whether the caller is on the entry\'s team, and so sees every pick on it.'),
   submitRefusal: z.enum(PicksSubmitRefusal).nullable().describe('Why the caller cannot submit the entry\'s picks for the week now, by the rules submitGamePicks refuses by; null when they can (#4323). The first that applies: PICKS_CLOSED (the picks take no changes: another team\'s entry, a contest that is not picking, an inactive league, an entry that is out, or a week not submitted before its first kickoff; the entry read\'s `editRefusal` says which), ALREADY_SUBMITTED (nothing is left to submit; a second submit is not refused, and saves only a name or tiebreaker it carries), SLATE_NOT_SET (a ranked week awaiting its poll), PICKS_INCOMPLETE, CONFIDENCE_MISSING (a confidence pick with no value), CONFIDENCE_INVALID (every pick has one, but not 1 to `confidenceCount` each once), ONE_PICK_REQUIRED, TEAM_ALREADY_USED. It says nothing of the tiebreaker, which the submit itself can carry: where `tiebreaker` is set and `tiebreakerValue` is null, the submit must send one.'),

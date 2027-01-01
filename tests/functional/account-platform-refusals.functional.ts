@@ -1,6 +1,5 @@
 import { StartPrecision } from '@poolmaster/shared/domain';
 import {
-  createPlatformPricingProfile,
   createPlatformTierProfile,
   createTestSlot,
   deleteEvent,
@@ -60,7 +59,7 @@ describe('Account refusals (#2687)', () => {
     const user = await buildRegisteredUser();
     const before = await getFunctionalPrisma().user.findUniqueOrThrow({ where: { id: user.userId }, select: { locale: true } });
 
-    const saved = await updateUserPreferences({ throwOnError: false, client: user.client, path: { userId: user.userId }, body: { locale: 'not a locale!' } });
+    const saved = await updateUserPreferences({ throwOnError: false, client: user.client, path: { userId: user.userId }, body: { locale: 'no such!' } });
 
     expectFunctionalError(saved, { status: 422, code: 'LOCALE_UNKNOWN' });
     expect(await getFunctionalPrisma().user.findUniqueOrThrow({ where: { id: user.userId }, select: { locale: true } })).toEqual(before);
@@ -134,11 +133,10 @@ describe('League settings refusals (#2687)', () => {
 });
 
 describe('Root admin platform refusals (#2687)', () => {
-  it('refuses a tier profile and a pricing profile whose code another profile holds, with PLATFORM_TIER_PROFILE_CODE_TAKEN and PLATFORM_PRICING_PROFILE_CODE_TAKEN', async () => {
+  it('refuses a tier profile whose code another profile holds, with PLATFORM_TIER_PROFILE_CODE_TAKEN', async () => {
     const admin = await rootAdmin();
     const db = getFunctionalPrisma();
     const tier = await db.platformTierProfile.findFirstOrThrow({ select: { code: true } });
-    const pricing = await db.platformPricingProfile.findFirstOrThrow({ select: { code: true } });
     const name = `Copy ${randomUUID().slice(0, 8)}`;
 
     const tierCopy = await createPlatformTierProfile({
@@ -146,14 +144,8 @@ describe('Root admin platform refusals (#2687)', () => {
       client: admin.client,
       body: { type: 'EQUAL_GROUPS', tierCount: 4, tierSize: 5, lastTier: 'ALL_REMAINING', lastTierMax: null, code: tier.code, name, description: 'A copy of a taken code.', sources: ['ODDS'] },
     });
-    const pricingCopy = await createPlatformPricingProfile({
-      throwOnError: false,
-      client: admin.client,
-      body: { salaryCap: 50_000, unit: 100, topSharePercent: 30, floorSharePercent: 5, steepness: 1, code: pricing.code, name, description: 'A copy of a taken code.', sources: ['ODDS'] },
-    });
 
     expectFunctionalError(tierCopy, { status: 409, code: 'PLATFORM_TIER_PROFILE_CODE_TAKEN' });
-    expectFunctionalError(pricingCopy, { status: 409, code: 'PLATFORM_PRICING_PROFILE_CODE_TAKEN' });
     expect(await db.platformTierProfile.count({ where: { name } })).toBe(0);
   });
 

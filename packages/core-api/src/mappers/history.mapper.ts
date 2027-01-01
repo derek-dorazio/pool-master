@@ -129,11 +129,11 @@ function toSquadYearLineDto(view: SquadYearView): SquadYearLineDto {
   return {
     year: view.year,
     isOver: view.isOver,
-    championship: championship === null || championship.standing.played === 0 ? null : {
+    championship: championship === null ? null : {
       place: { position: championship.standing.position, tied: championship.standing.tied },
       squadCount: squadCountShown(view, championship),
     },
-    cups: view.cups.filter((cup) => cup.standing.contestsCounted > 0).map((cup) => ({
+    cups: view.cups.map((cup) => ({
       cupId: cup.cup.id,
       name: cupName(cup.cup),
       place: { position: cup.standing.position, tied: cup.standing.tied },

@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import { getSportLeagueSettingsQueryKey, listPlatformPricingProfilesQueryKey, listPlatformTierProfilesQueryKey, listSportLeagueOverviewsQueryKey } from '@/lib/api';
+import { getSportLeagueSettingsQueryKey, listPlatformTierProfilesQueryKey, listSportLeagueOverviewsQueryKey } from '@/lib/api';
 import { sportLeagueListReads } from '@/features/contest-types/use-sport-leagues-query';
 import { bindApiMocks } from '@/test/msw-api';
 import { sportLeagueFixture } from './sport-test-fixtures';
@@ -13,7 +13,7 @@ const { updateSportLeagueMock } = vi.hoisted(() => ({ updateSportLeagueMock: vi.
 bindApiMocks({ updateSportLeague: updateSportLeagueMock });
 
 describe('useUpdateSportLeague', () => {
-  it('reads again the league\'s settings, the league lists and both profile lists after a save, so a league naming another profile moves its "Used by" counts and names', async () => {
+  it('reads again the league\'s settings, the league lists and the tier profile list after a save, so a league naming another tier profile moves its "Used by" counts and names', async () => {
     updateSportLeagueMock.mockResolvedValue({ data: { sportLeague: sportLeagueFixture({ id: 'pga' }) } });
     const queryClient = new QueryClient({ defaultOptions: { mutations: { retry: false } } });
     const invalidated = vi.spyOn(queryClient, 'invalidateQueries');
@@ -34,7 +34,6 @@ describe('useUpdateSportLeague', () => {
       getSportLeagueSettingsQueryKey({ path: { sportLeagueId: 'pga' } }),
       listSportLeagueOverviewsQueryKey(),
       listPlatformTierProfilesQueryKey(),
-      listPlatformPricingProfilesQueryKey(),
     ]));
   });
 });

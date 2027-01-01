@@ -29,7 +29,6 @@ const SCHEMAS = [
   ['UserProfileUpdateRequest', generated.zUserProfileUpdateRequest],
   ['UpdateContestEntryRequest', generated.zUpdateContestEntryRequest],
   ['PlatformTierProfileWriteRequest', generated.zPlatformTierProfileWriteRequest],
-  ['PlatformPricingProfileWriteRequest', generated.zPlatformPricingProfileWriteRequest],
   ['EmailConfig', generated.zEmailConfig],
   ['EmailRecipientPattern', generated.zEmailRecipientPattern],
 ] as const;

@@ -90,7 +90,6 @@ import {
   type SportEventRoundMatchStructure,
   hasPeriodScores,
   sidesSetAt,
-  playsKnockoutRounds,
   itemAt,
   unheldFactsWriteOf,
   type HandFactSource,
@@ -596,9 +595,9 @@ export class MatchResultService {
     const ending = input.ending ?? MatchEnding.PLAYED;
     const scoreProblem = describeScoreProblem(input, {
       // A match is a bracket's where it plays a knockout round of an event whose games form one: a
-      // tournament's group matchday plays none (`playsKnockoutRounds`, #2241), so its games end level
+      // tournament's group matchday plays none (`SlotKindDefinition.playsKnockoutRounds`, #2241), so its games end level
       // where their slot lets them.
-      inBracket: playsKnockoutRounds(match.slot.slotKind) && !formsNoBracket(bracket, linksOn),
+      inBracket: match.slot.kindDefinition.playsKnockoutRounds && !formsNoBracket(bracket, linksOn),
       // A slot's canEndTied is its games'. A match of more Games never ends level as a whole: a
       // best-of series has a winner, and a tie level on goals goes to its last leg's shoot-out (#3839).
       canEndTied: match.slot.seriesGames === 1 && match.slot.canEndTied,

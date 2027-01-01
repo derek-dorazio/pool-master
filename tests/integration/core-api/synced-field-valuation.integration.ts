@@ -14,7 +14,7 @@ import { recordStatements } from '../statement-log';
 import { whileTableRefuses } from '../refused-writes';
 import { expectDefined } from '../../support/expect-defined';
 import { tierSetSlot } from '../../support/event-tier-sets';
-import { standardPricingIn } from '../../support/budget-pricing';
+import { STANDARD_PRICING } from '../../support/budget-pricing';
 import { providerRowsReading } from '../../support/provider-rows-reading';
 import { newTemplateScoringConfigurationId } from '../../support/scoring-configuration';
 import { newTemplateRulesConfigurationId, testRules } from '../../support/rules-configuration';
@@ -29,7 +29,7 @@ let PROVIDER_ROW_ID: string;
 
 // Tiers and prices made from the feed after each field sync (#1822), in the VALUE_SYNCED_FIELD job
 // (#3061), against real Postgres: the
-// valuations and the event's pricing values written through the adapters, a hand edit kept, a
+// valuations and the event's salary cap written through the adapters, a hand edit kept, a
 // released event left alone, and a cost in statements that does not grow with the field.
 
 beforeAll(async () => { await setupIntegrationTests(); PROVIDER_ROW_ID = await providerRowIdOf(ProviderCode.BALLDONTLIE); });
@@ -90,31 +90,26 @@ function valuationsOf(sportEventId: string) {
 }
 
 describe('Synced field valuation (#1822)', () => {
-  it('tiers and prices a synced draft field by its odds and stores the default pricing profile on the event\'s slot', async () => {
+  it('tiers and prices a synced draft field by its odds and stores the league\'s pricing profile\'s budget on the event\'s slot', async () => {
     const { event, ref } = await syncedEvent(4);
     const service = valuationService();
-
-    const { platformPricingProfileId } = await getPrisma().sportLeague.findUniqueOrThrow({ where: { id: event.sportLeagueId }, select: { platformPricingProfileId: true } });
 
     expect(await service.value(ref.sportEventId)).toMatchObject({
       outcome: 'VALUED',
       tiers: { result: 'MADE', basis: 'ODDS', tierCount: 2 },
-      prices: { result: 'MADE', basis: 'ODDS', pricedCount: 4, platformPricingProfileId },
+      prices: { result: 'MADE', basis: 'ODDS', pricedCount: 4, pricingProfile: 'STANDARD' },
     });
     const made = await valuationsOf(event.id);
     expect(made).toHaveLength(4);
     expect(made.every((row) => row.sportEventSlotTierId !== null && row.tierAssignedSource === 'AUTO_ODDS' && row.priceAssignedSource === 'AUTO_ODDS')).toBe(true);
-    const standard = await standardPricingIn(getPrisma());
-    expect(await getPrisma().sportEventSlot.findFirstOrThrow({ where: { sportEventId: event.id } })).toMatchObject({
-      platformPricingProfileId: standard.platformPricingProfileId, salaryCap: 50_000, pricingUnit: 100,
-    });
+    expect(await getPrisma().sportEventSlot.findFirstOrThrow({ where: { sportEventId: event.id }, select: { salaryCap: true } })).toEqual({ salaryCap: STANDARD_PRICING.budget });
   });
 
   it('keeps no tier when the prices, the valuation\'s second write, are refused, so a failed valuation never leaves a field tiered and unpriced (#3005)', async () => {
     const { event, ref } = await syncedEvent(4);
     const slotBefore = await getPrisma().sportEventSlot.findFirstOrThrow({ where: { sportEventId: event.id } });
 
-    // The valuation writes the slot's tiers, then its prices: the database refuses the pricing values.
+    // The valuation writes the slot's tiers, then its prices: the database refuses the salary cap.
     await expect(whileTableRefuses(getPrisma(), 'sport_event_slots', 'UPDATE', () => valuationService().value(ref.sportEventId), 'NEW.salary_cap IS DISTINCT FROM OLD.salary_cap'))
       .rejects.toThrow(/test refuses UPDATE on sport_event_slots/);
 

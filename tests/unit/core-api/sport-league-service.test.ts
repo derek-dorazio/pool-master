@@ -4,7 +4,7 @@ import { expect } from '@jest/globals';
 import type { SportLeagueRepository, SportLeagueSeasonRepository, SportLeagueUses } from '@poolmaster/shared/db';
 import type { UnfinishedPlayerPickContests } from '../../../packages/core-api/src/modules/sport-catalog/clutch-card-offering-reader';
 import { AdminOverrideFact, AdminOverrideKind, AdminOverrideStatus, AdminOverrideSubject, BackgroundJobStatus, BackgroundJobType, JobTrigger, type AdminOverrideLocation, FieldOrderBasis, ProviderCode, ProviderSyncFindingSeverity, ProviderSyncKind, Sport, ProviderSyncStart, SyncProviderChangeBlocker, SyncProviderChangeState, SyncSwitchNewProviderValue, SyncSwitchOverrideOutcome, StartPrecision } from '@poolmaster/shared/domain';
-import { SlotKind, TierProfileType, type PlayoffFieldSeat, type TierRange } from '@poolmaster/shared/domain';
+import { PricingProfile, SlotKind, TierProfileType, type PlayoffFieldSeat, type TierRange } from '@poolmaster/shared/domain';
 import type { SportLeagueParticipant, SportLeague, SportLeagueSeasonSlot } from '@poolmaster/shared/domain';
 import { buildSportConfig } from '../../factories';
 import { AdminOverridePlaces } from '../../../packages/core-api/src/modules/admin-overrides/admin-override-places';
@@ -22,6 +22,7 @@ import { toStrandedClutchCards } from '../../../packages/core-api/src/mappers/sp
 import { OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
 import { sportLeagueReadsOf, type SportLeagueReads, type WholeSportLeague } from '../../support/sport-league-reads';
 import { expectDefined } from '../../support/expect-defined';
+import { pricingProfileDefinitions } from '../../support/budget-pricing';
 
 const NO_CONTESTS: UnfinishedPlayerPickContests = { contests: [], total: 0 };
 
@@ -49,7 +50,7 @@ function sportLeague(overrides: Partial<WholeSportLeague> = {}): WholeSportLeagu
     name: 'PGA Tour',
     urlSegment: 'pga-tour',
     platformTierProfileId: 'tier-profile-1',
-    platformPricingProfileId: 'pricing-profile-1',
+    pricingProfile: PricingProfile.STANDARD,
     platformScoringProfileId: null,
     platformRatingProfileId: null,
     platformLockProfileId: 'lock-standard',
@@ -119,7 +120,6 @@ function buildService(overrides: {
   contestsOnEvent?: number;
   allowsTestData?: boolean;
   platformTierProfiles?: { findById: jest.Mock; findBySportLeague?: jest.Mock };
-  platformPricingProfiles?: { findById: jest.Mock; findBySportLeague?: jest.Mock };
   platformScoringProfiles?: { exists: jest.Mock };
   platformRatingProfiles?: { exists: jest.Mock };
   platformLockProfiles?: { findById: jest.Mock };
@@ -169,11 +169,7 @@ function buildService(overrides: {
       findBySportLeague: jest.fn().mockResolvedValue({ id: 'tier-profile-1', name: '6 tiers of 10', sources: [FieldOrderBasis.ODDS] }),
       ...overrides.platformTierProfiles,
     },
-    platformPricingProfiles: {
-      findById: jest.fn().mockImplementation(async (id: string) => ({ id, name: 'Standard', sources: [FieldOrderBasis.ODDS] })),
-      findBySportLeague: jest.fn().mockResolvedValue({ id: 'pricing-profile-1', name: 'Standard', sources: [FieldOrderBasis.ODDS] }),
-      ...overrides.platformPricingProfiles,
-    },
+    pricingProfileDefinitions,
     platformScoringProfiles: { exists: jest.fn().mockResolvedValue(true), ...overrides.platformScoringProfiles },
     platformRatingProfiles: { exists: jest.fn().mockResolvedValue(true), ...overrides.platformRatingProfiles },
     platformLockProfiles: { findById: jest.fn().mockImplementation(async (id: string) => (id === EARLY_START.id ? EARLY_START : null)), ...overrides.platformLockProfiles },
@@ -254,20 +250,18 @@ describe('SportLeagueService — tier and pricing profiles', () => {
     expect(deps.sportLeagues.edit).not.toHaveBeenCalled();
   });
 
-  it('refuses a move to an unknown pricing profile with 404 PLATFORM_PRICING_PROFILE_NOT_FOUND, updating nothing', async () => {
-    const { service, deps } = buildService({ platformPricingProfiles: { findById: jest.fn().mockResolvedValue(null) } });
+  it('refuses (422 PROFILE_FIRST_SOURCES_DIFFER) the pricing profile that starts with seed for a league whose tier profile starts with odds, updating nothing', async () => {
+    const { service, deps } = buildService();
 
-    await expect(service.updateSportLeague('sl-pga', { platformPricingProfileId: 'pricing-profile-gone' }))
-      .rejects.toMatchObject({ code: 'PLATFORM_PRICING_PROFILE_NOT_FOUND' });
+    await expect(service.updateSportLeague('sl-pga', { pricingProfile: PricingProfile.STANDARD_BY_SEED }))
+      .rejects.toMatchObject({ code: 'PROFILE_FIRST_SOURCES_DIFFER' });
     expect(deps.sportLeagues.edit).not.toHaveBeenCalled();
   });
 
   it('moves a sport league to another tier profile, checking it against the pricing profile the league already names rather than one it was not sent', async () => {
-    const { service, deps } = buildService();
+    const { service } = buildService();
 
     await expect(service.updateSportLeague('sl-pga', { platformTierProfileId: 'tier-profile-2' })).resolves.toMatchObject({ sportLeague: { platformTierProfileId: 'tier-profile-2' } });
-    expect(deps.platformPricingProfiles.findById).not.toHaveBeenCalled();
-    expect(deps.platformPricingProfiles.findBySportLeague).toHaveBeenCalledWith('sl-pga');
   });
 
   it('refuses (422 PROFILE_FIRST_SOURCES_DIFFER) a tier profile that starts with seed for a league whose pricing profile starts with odds, updating nothing', async () => {
@@ -284,10 +278,9 @@ describe('SportLeagueService — tier and pricing profiles', () => {
     const seedFirst = [FieldOrderBasis.SEED, FieldOrderBasis.ODDS];
     const { service, deps } = buildService({
       platformTierProfiles: { findById: jest.fn().mockResolvedValue({ id: 'seed-ranges', name: 'Playoff seeds', sources: seedFirst }) },
-      platformPricingProfiles: { findById: jest.fn().mockResolvedValue({ id: 'standard-by-seed', name: 'Standard by seed', sources: seedFirst }) },
     });
 
-    await expect(service.updateSportLeague('sl-pga', { platformTierProfileId: 'seed-ranges', platformPricingProfileId: 'standard-by-seed' })).resolves.toBeDefined();
+    await expect(service.updateSportLeague('sl-pga', { platformTierProfileId: 'seed-ranges', pricingProfile: PricingProfile.STANDARD_BY_SEED })).resolves.toBeDefined();
     expect(deps.sportLeagues.edit).toHaveBeenCalled();
   });
 
@@ -320,7 +313,7 @@ describe('SportLeagueService — tier and pricing profiles', () => {
   it('reads no playoff seats when only the pricing profile changes, which moves no tier', async () => {
     const { service, deps } = buildService();
 
-    await service.updateSportLeague('sl-pga', { platformPricingProfileId: 'pricing-profile-2' });
+    await service.updateSportLeague('sl-pga', { pricingProfile: PricingProfile.STANDARD });
 
     expect(deps.templates.findSlotDefinitionIdsOfTieredSetups).not.toHaveBeenCalled();
     expect(deps.bracketSeats.findPublishedSeatsOfCompetitions).not.toHaveBeenCalled();
@@ -332,7 +325,6 @@ describe('SportLeagueService — tier and pricing profiles', () => {
     await service.updateSportLeague('sl-pga', { autoReleaseDaysBeforeStart: 3 });
 
     expect(deps.platformTierProfiles.findBySportLeague).not.toHaveBeenCalled();
-    expect(deps.platformPricingProfiles.findBySportLeague).not.toHaveBeenCalled();
   });
 });
 

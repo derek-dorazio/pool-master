@@ -6,7 +6,18 @@
  */
 
 import { tierLabel } from '@poolmaster/shared/display-strings';
-import { type SlotPicksRefusal, ContestStatus, LineupValue, type LineupIssue, type RosterContestType, currentCoveredSlot, eventOfCoveredSlot, isPicksByTierRules, type Contest, type ContestEntry, PickWindow } from '@poolmaster/shared/domain';
+import {
+  type SlotPicksRefusal,
+  LineupValue,
+  type LineupIssue,
+  type RosterContestType,
+  currentCoveredSlot,
+  eventOfCoveredSlot,
+  isPicksByTierRules,
+  type Contest,
+  type ContestEntry,
+  PickWindow,
+} from '@poolmaster/shared/domain';
 import type { ContestEntryPickWithParticipant, LockedEntryPick } from '@poolmaster/shared/db';
 import type { EntryChangeResult } from '../contest-entry-picks';
 import { lineupValueShown } from '../contests/entry-lineup';
@@ -92,11 +103,6 @@ export function lineupIssues(
       })),
     }),
   };
-}
-
-/** Whether the contest's status takes picks, so a refusal can only be its event's start (#713). */
-export function takesPicks(status: ContestStatus): boolean {
-  return status === ContestStatus.OPEN || status === ContestStatus.ACTIVE;
 }
 
 /**

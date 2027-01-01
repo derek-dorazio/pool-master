@@ -58,6 +58,8 @@ import {
   matchParticipantIds,
   sideParticipantId,
   startingSlotOf,
+  doesContestTakePicks,
+  isContestVisibleToMembers,
   isLeagueReadOnly,
   managesLeague,
   isMatchDecided,
@@ -355,7 +357,7 @@ export class SquaresService {
    */
   private async boardContextOf(contestId: string, actor: SquaresActor): Promise<SquaresBoardContext> {
     const contest = await this.squaresContestOf(contestId);
-    if (contest.status === ContestStatus.DRAFT && !(await this.isCommissioner(contest, actor))) throw selectionErrors.contestNotFound(contestId);
+    if (!isContestVisibleToMembers(contest) && !(await this.isCommissioner(contest, actor))) throw selectionErrors.contestNotFound(contestId);
     const [played, grid, draw] = await Promise.all([this.gameContextOf(contest), this.gridOf(contestId), this.deps.squares.findDraw(contestId)]);
     return { ...played, ...grid, draw };
   }
@@ -369,7 +371,7 @@ export class SquaresService {
   private async claimContextOf(contestId: string, actor: SquaresActor): Promise<SquaresClaimContext> {
     const contest = await this.squaresContestOf(contestId);
     const isCommissioner = await this.isCommissioner(contest, actor);
-    if (contest.status === ContestStatus.DRAFT && !isCommissioner) throw selectionErrors.contestNotFound(contestId);
+    if (!isContestVisibleToMembers(contest) && !isCommissioner) throw selectionErrors.contestNotFound(contestId);
     return { ...await this.gameContextOf(contest), isCommissioner };
   }
 
@@ -563,7 +565,7 @@ function isBoardFull(claimedCount: number): boolean {
  */
 function isDrawOpen(context: Pick<SquaresGameContext, 'contest' | 'game' | 'periods'>): boolean {
   const { contest, game, periods } = context;
-  if (contest.status !== ContestStatus.OPEN && contest.status !== ContestStatus.ACTIVE) return false;
+  if (!doesContestTakePicks(contest.status)) return false;
   if (isMatchDecided(game.status)) return false;
   return !squaresScoringMoments(game, periods.count).some((moment) => moment.periodNumber === 1);
 }

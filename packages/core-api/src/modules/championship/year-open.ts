@@ -5,20 +5,17 @@
  * write to one of them asks here first, in the unit of work that would write.
  */
 import type { ChampionshipYearPlace, ChampionshipYearRepository } from '@poolmaster/shared/db';
+import { CodedError } from '@poolmaster/shared/domain';
 
 /** The one read of whether a Season's, a slot's or an event's championship year takes no change any more. */
 export type ChampionshipYearFrozenRead = Pick<ChampionshipYearRepository, 'isFrozen'>;
 
-/** 409 CHAMPIONSHIP_YEAR_CLOSED: the place's championship year takes no change any more. */
-export class ChampionshipYearClosedError extends Error {
-  readonly code = 'CHAMPIONSHIP_YEAR_CLOSED';
-  readonly statusCode = 409;
-
-  /** `what` names the row the write would have changed. */
-  constructor(what: string) {
-    super(`The championship year of ${what} is closing or settled: nothing in it is changed any more.`);
-    this.name = 'ChampionshipYearClosedError';
-  }
+/**
+ * The 409 CHAMPIONSHIP_YEAR_CLOSED refusal, for the callers that learn of the closed year from a
+ * lock or a check of their own. `what` names the row the write would have changed.
+ */
+export function yearClosedRefusal(what: string): CodedError<'CHAMPIONSHIP_YEAR_CLOSED'> {
+  return new CodedError('CHAMPIONSHIP_YEAR_CLOSED', `The championship year of ${what} is closing or settled: nothing in it is changed any more.`);
 }
 
 /** The place by its kind and id, for the refusal's message. */
@@ -36,7 +33,7 @@ function placeNameOf(place: ChampionshipYearPlace): string {
  * an overridable fact, which `AdminOverrideEntries.lockFor` refuses with its lock.
  */
 export async function requireYearOpen(years: ChampionshipYearFrozenRead, place: ChampionshipYearPlace): Promise<void> {
-  if (await years.isFrozen(place)) throw new ChampionshipYearClosedError(placeNameOf(place));
+  if (await years.isFrozen(place)) throw yearClosedRefusal(placeNameOf(place));
 }
 
 /** What the API description of each route that asks `requireYearOpen`, or an entry's lock, says of the refusal. */

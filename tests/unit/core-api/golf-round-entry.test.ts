@@ -9,6 +9,7 @@ import { NOTHING_SETTLED, recordingEntryConsequences, settledAskedOf } from '../
 import type { SettledResultEntryConsequence } from '../../../packages/core-api/src/modules/admin-overrides/admin-entry-consequence';
 import { SeriesFormat, SlotKind, SlotPairing, type SportEventRound } from '@poolmaster/shared/domain';
 import { OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
+import { ofKind } from '../../support/slot-kind-definitions';
 
 // A root admin's round for one golfer (#3284): on every event, a test event included (#3870), a
 // correction over the feed, or a fill where it sent none, with one
@@ -23,7 +24,7 @@ const SLOT_ID = 'season-slot-1';
 /** The event's round 1, played in its one Season slot. */
 const ROUND_ONE: SportEventRound = {
   id: 'round-1', sportEventId: EVENT_ID, roundNumber: 1, scheduledDate: NOW, scheduledEndAt: null, createdAt: NOW, updatedAt: NOW,
-  slot: { seasonSlotId: SLOT_ID, slotDefinitionId: 'slot-definition-1', name: null, slotKind: SlotKind.TOURNAMENT, weekNumber: null, seriesGames: 1, seriesFormat: SeriesFormat.SINGLE_GAME, pairing: SlotPairing.FIXED, canEndTied: false, isNeutralSite: false, squaresEligible: false, periods: null, tiebreakerMatchId: null },
+  slot: { seasonSlotId: SLOT_ID, slotDefinitionId: 'slot-definition-1', name: null, ...ofKind(SlotKind.TOURNAMENT), weekNumber: null, seriesGames: 1, seriesFormat: SeriesFormat.SINGLE_GAME, pairing: SlotPairing.FIXED, canEndTied: false, isNeutralSite: false, squaresEligible: false, periods: null, tiebreakerMatchId: null },
 };
 
 /** Ana's round 1 as the feed stored it: 70 strokes, two under, finished. */

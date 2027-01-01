@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { registerSchema } from './schema-registry';
 import { AccountIdentifierInputSchema, EmailInputSchema, NewPasswordInputSchema, SignupLocaleInputSchema, SignupTimeZoneInputSchema, UsernameInputSchema } from './common.dto';
 import { UserDtoSchema } from './users.dto';
+import { NAME_MAX_LENGTH } from '@poolmaster/shared/domain';
 
 // --- Requests ---
 
@@ -16,12 +17,12 @@ const RegisterRequestSchema = z.object({
   firstName: z
     .string()
     .min(1)
-    .max(100)
+    .max(NAME_MAX_LENGTH)
     .describe('First name captured for the account profile.'),
   lastName: z
     .string()
     .min(1)
-    .max(100)
+    .max(NAME_MAX_LENGTH)
     .describe('Last name captured for the account profile.'),
   timezone: SignupTimeZoneInputSchema,
   locale: SignupLocaleInputSchema,
@@ -50,18 +51,6 @@ export const LogoutRequestSchema = z.object({
     .describe('Optional refresh token override when the client is not relying on the refresh cookie.'),
 }).optional().describe('Optional logout payload. Normally omitted when the refresh cookie is present.');
 export type LogoutRequest = z.infer<typeof LogoutRequestSchema>;
-
-/**
- * How long an emailed reset link works (#847). Short, so a forwarded or leaked link is soon
- * useless. The API sets it; the screens quote it.
- */
-export const PASSWORD_RESET_LINK_MINUTES = 10;
-
-/**
- * How long the "put my address back" link works, in the email an account's old address gets when
- * its email changes (#903 A5). Long enough to notice the email after a few days away.
- */
-export const EMAIL_CHANGE_UNDO_LINK_DAYS = 7;
 
 const PasswordResetRequestSchema = z.object({
   identifier: AccountIdentifierInputSchema

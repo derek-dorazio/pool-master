@@ -18,7 +18,7 @@ import type { ContestService, KeptBoard } from '../../../packages/core-api/src/m
 import {
   buildBracketLeaderboard, buildContest, buildContestConfiguration, buildContestLeaderboard, buildCoveredSlot, buildParticipant, buildPickEmLeaderboard, buildSportEvent, buildSportEventParticipant, buildSportEventParticipantView, buildSurvivorLeaderboard,
 } from '../../factories';
-import { EIGHT_SEEDS, eightTeamBracket } from '../../support/bracket-fixtures';
+import { EIGHT_SEEDS, eightTeamBracket, withResults } from '../../support/bracket-fixtures';
 import { expectDefined } from '../../support/expect-defined';
 import { fakeLogger } from '../../support/fake-logger';
 import { golfRound, golfStanding } from '../../support/golf-rounds';
@@ -380,7 +380,20 @@ describe('a bracket', () => {
 
     expect(detail).toMatchObject({ position: 1, tied: false, displayPosition: '1', podiumPlace: PodiumPlace.FIRST, totalText: '7', standing: { maxPossiblePoints: 7, champion: { name: 'Name of T1', seedNumber: 1, outcome: PickOutcome.CORRECT } } });
     if (detail.picks.kind !== LeaderboardKind.BRACKET) throw new Error('expected a bracket');
+    // No game of it is decided here, so it is on its first round, each side still pending (#4389).
+    expect(detail.picks.currentRoundNumber).toBe(1);
+    expect(detail.picks.games[0]?.sides.map((side) => side.outcome)).toEqual([MatchSideOutcome.PENDING, MatchSideOutcome.PENDING]);
     expect(detail.picks.games.slice(0, 3).map((game) => game.pick && [game.pick.sportEventParticipantId, game.pick.outcome, game.pick.points])).toEqual([['T1', PickOutcome.CORRECT, 1], ['T4', PickOutcome.PENDING, null], null]);
+  });
+
+  it('names the round it is on and the side that won each game, so a wrong pick can name the team that beat it (#4389)', async () => {
+    const playedMatches = withResults(matches, new Map([1, 2, 3, 4].map((matchNumber) => [matchNumber, { winner: matchNumber === 1 ? MatchSide.AWAY : MatchSide.HOME }])));
+    const live: LiveBracket = { bracket: { games: playedMatches, matches: playedMatches, teams, seedOf: EIGHT_SEEDS, withdrawn: new Set<string>(), fedSeats: [], reseedByes: [] }, picksByEntry: new Map() };
+    const { picks } = await open(contestOf(ContestType.BRACKET, [bracketSlot]), { boards: keptBoards({ BRACKET: { board: buildBracketLeaderboard({ entries: [boardRow] }), detail: live } }).boards });
+    if (picks.kind !== LeaderboardKind.BRACKET) throw new Error('expected a bracket');
+
+    expect(picks.currentRoundNumber).toBe(2);
+    expect(picks.games[0]?.sides.find((side) => side.outcome === MatchSideOutcome.WON)?.team?.sportEventParticipantId).toBe('T8');
   });
 
   it('cancelled, takes its place off the board, which keeps no live picks, and lists its stored ones', async () => {

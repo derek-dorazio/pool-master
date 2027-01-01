@@ -33,7 +33,6 @@ import { AWAY_SIDE, HOME_SIDE, MatchSide, pickSideOf } from '../support/match-si
 import { expectMatchesSchema } from '../support/expect-matches-schema';
 import { pickEmLeaderboardSchema, survivorLeaderboardSchema } from '../support/registered-schema';
 import { type HomeAwayRead, withHomeAwayRead } from '../support/match-requests';
-import { standardPricingFor } from './standard-pricing';
 import { tierSetSlotPath } from './tier-set-slot';
 import { committedEventLeague, deleteTestDataLeagues, loadedEventId, sendCommittedSet } from '../support/test-data-league';
 
@@ -103,7 +102,7 @@ async function loadWeek(week: Week, copy: string, tag: string): Promise<{ eventI
   // The lifecycle is held, so the week starts and completes only when the suite moves it.
   await updateEvent({ client: a, path: { eventId }, body: { autoLifecycleEnabled: false } });
   await autoAssignEventSlotTiers({ client: a, path: await tierSetSlotPath(a, eventId), body: {} });
-  await autoAssignEventSlotPrices({ client: a, path: await tierSetSlotPath(a, eventId), body: await standardPricingFor(a) });
+  await autoAssignEventSlotPrices({ client: a, path: await tierSetSlotPath(a, eventId) });
   expect((await releaseEvent({ throwOnError: false, client: a, path: { eventId } })).error).toBeUndefined();
   return { eventId, set };
 }

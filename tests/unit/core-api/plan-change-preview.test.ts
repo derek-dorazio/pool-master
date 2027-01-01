@@ -11,7 +11,7 @@ function plan(
   features: readonly PlanFeature[],
   commissionerSelectable = true,
 ): PlanEntitlements {
-  return { plan: name, caps, features: new Set(features), switchedOff: new Set(), commissionerSelectable, favoriteSportEmailFeatures: [] };
+  return { plan: name, caps, features: new Set(features), switchedOff: new Set(), commissionerSelectable, lockedFeatures: [], favoriteSportEmailsUnlockedBy: null };
 }
 
 const FREE = plan(LeaguePlan.FREE, { ENTRIES_PER_CONTEST: 20, SPORTS_LEAGUES_PER_YEAR: 1 }, [PlanFeature.EMAIL_CONTEST_OPENED]);

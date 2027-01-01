@@ -46,16 +46,15 @@ import {
   finalRoundsOfMatches,
   coveredRoundPoints,
   coversMatchRound,
-  playsKnockoutRounds,
   type ContestRoundCoverage,
   type KnockoutRoundPointsSettings,
   type SportEventRoundMatchStructure,
+  type SportEventRoundSlot,
   compareTieOrders,
   rankSortedStandings,
   tiebreakerDistance,
   openingRoundNumber,
   itemAt,
-  soleItem,
   PickHolderKind,
 } from '@poolmaster/shared/domain';
 import type { EventBracketSeats } from '../../events/event-bracket-seats-reader';
@@ -175,11 +174,11 @@ export function contestCoveredGames<Match extends Pick<SportEventRoundMatchStruc
 /**
  * A contest bracket's knockout rounds by number, lowest first: the rounds of the games
  * `contestCoveredGames` keeps that knockout round points give a value each. A third-place game is
- * a match beside the bracket and no round of it (`playsKnockoutRounds`, #2177), so it moves no
+ * a match beside the bracket and no round of it (`SlotKindDefinition.playsKnockoutRounds`, #2177), so it moves no
  * round's value (#3862).
  */
 function bracketRoundNumbers(bracket: readonly Pick<SportEventRoundMatchStructure, 'roundNumber' | 'slot'>[]): number[] {
-  return [...new Set(bracket.filter((match) => playsKnockoutRounds(match.slot.slotKind)).map((match) => match.roundNumber))]
+  return [...new Set(bracket.filter((match) => match.slot.kindDefinition.playsKnockoutRounds).map((match) => match.roundNumber))]
     .sort((left, right) => left - right);
 }
 
@@ -387,8 +386,8 @@ export function findBracketProblem(
  * (`findBracketProblem`). `rounds` are the event's rounds, or its games, which each carry their
  * round's slot: a soccer tournament's group matchdays play no knockout round (#2241).
  */
-export function findKnockoutProblem(rounds: ReadonlyArray<{ slot: { slotKind: SlotKind } }>): string | null {
-  return rounds.some((round) => playsKnockoutRounds(round.slot.slotKind)) ? null : 'it plays no knockout round';
+export function findKnockoutProblem(rounds: ReadonlyArray<{ slot: Pick<SportEventRoundSlot, 'kindDefinition'> }>): string | null {
+  return rounds.some((round) => round.slot.kindDefinition.playsKnockoutRounds) ? null : 'it plays no knockout round';
 }
 
 /** Whether a game is a play-in's, played in a PLAY_IN slot to fill the bracket's seats (#2369). */
@@ -396,9 +395,9 @@ export function isPlayInGame(game: Pick<SportEventRoundMatchStructure, 'slot'>):
   return game.slot.slotKind === SlotKind.PLAY_IN;
 }
 
-/** An event's games played in knockout rounds (`playsKnockoutRounds`, #2241): its group matchdays' and third-place play-off's left out. */
+/** An event's games played in knockout rounds (`SlotKindDefinition.playsKnockoutRounds`, #2241): its group matchdays' and third-place play-off's left out. */
 export function knockoutGames<Game extends Pick<SportEventRoundMatchStructure, 'slot'>>(games: readonly Game[]): Game[] {
-  return games.filter((game) => playsKnockoutRounds(game.slot.slotKind));
+  return games.filter((game) => game.slot.kindDefinition.playsKnockoutRounds);
 }
 
 /** One pick as the results score it. */
@@ -495,14 +494,6 @@ export function scoreBracketPicks(
     decidedPickCount: [...scored.values()].filter((pick) => pick.outcome !== PickOutcome.PENDING).length,
     picks: scored,
   };
-}
-
-/** The bracket's final, its one game of the final's round (#2006); null while that round has not one game. */
-export function bracketFinal(bracket: readonly SportEventRoundMatchStructure[]): SportEventRoundMatchStructure | null {
-  // A bracket contest's: its final is where its links end (#3722).
-  const finalRounds = finalRoundsOfMatches(bracket, null);
-  const finals = bracket.filter((match) => finalRounds.has(match.roundNumber));
-  return soleItem(finals) ?? null;
 }
 
 /**

@@ -9,8 +9,6 @@ import { LeagueStatus,
   SquadStatus,
 } from '@poolmaster/shared/domain';
 import {
-  LeagueCodeConflictError,
-  LeagueNotFoundError,
   LeagueService,
   type UpdateLeagueCupSettingsInput,
   type LeagueServiceDeps,
@@ -80,15 +78,14 @@ describe('LeagueService — creating a league', () => {
     expect(world.tables.squads.get(expectDefined(squadMembership).squadId)?.status).toBe(SquadStatus.ACTIVE);
   });
 
-  it('refuses a league code already in use with LeagueCodeConflictError (409) and creates nothing', async () => {
+  it('refuses a league code already in use with LEAGUE_CODE_CONFLICT and creates nothing', async () => {
     const world = inMemoryLeagueWorld();
     world.addLeague({ leagueCode: 'TAKEN' });
     const creator = world.addUser();
 
     const attempt = serviceFor(world).createLeague({ createdBy: creator.id, name: 'Dup', leagueCode: 'TAKEN' });
 
-    await expect(attempt).rejects.toBeInstanceOf(LeagueCodeConflictError);
-    await expect(attempt).rejects.toMatchObject({ statusCode: 409, code: 'LEAGUE_CODE_CONFLICT', details: { field: 'leagueCode' } });
+    await expect(attempt).rejects.toMatchObject({ code: 'LEAGUE_CODE_CONFLICT', details: { field: 'leagueCode' } });
     expect(world.tables.leagues.where(() => true)).toHaveLength(1);
     expect(world.tables.memberships.where(() => true)).toHaveLength(0);
   });
@@ -100,7 +97,7 @@ describe('LeagueService — creating a league', () => {
 
     for (const leagueCode of ['NOREPLY', 'POSTMASTER', 'ABUSE', 'ADMIN', 'SUPPORT', 'SECURITY', 'BOUNCE', 'HOSTMASTER', 'WEBMASTER']) {
       await expect(service.createLeague({ createdBy: creator.id, name: 'Role', leagueCode }))
-        .rejects.toMatchObject({ statusCode: 400, code: 'LEAGUE_CODE_RESERVED', details: { field: 'leagueCode' } });
+        .rejects.toMatchObject({ code: 'LEAGUE_CODE_RESERVED', details: { field: 'leagueCode' } });
     }
     expect(world.tables.leagues.where(() => true)).toHaveLength(0);
     expect(world.tables.memberships.where(() => true)).toHaveLength(0);
@@ -227,9 +224,9 @@ describe('LeagueService — lifecycle', () => {
     ['updateLeagueDetails', (service: LeagueService) => service.updateLeagueDetails('missing', { name: 'x', iconKey: LeagueIconKey.TROPHY })],
     ['deleteInactiveLeague', (service: LeagueService) => service.deleteInactiveLeague('missing', 'X')],
     ['updateCupSettings', (service: LeagueService) => service.updateCupSettings('missing', settings(), ALL_FEATURES)],
-  ])('%s on an unknown league throws LeagueNotFoundError naming the league', async (_name, act) => {
+  ])('%s on an unknown league throws LEAGUE_NOT_FOUND naming the league', async (_name, act) => {
     const attempt = act(serviceFor(inMemoryLeagueWorld()));
-    await expect(attempt).rejects.toBeInstanceOf(LeagueNotFoundError);
+    await expect(attempt).rejects.toMatchObject({ code: 'LEAGUE_NOT_FOUND' });
     await expect(attempt).rejects.toThrow('League not found: missing');
   });
 });
@@ -269,7 +266,7 @@ describe('LeagueService — editing details and icon', () => {
     const service = serviceFor(world);
 
     await expect(service.updateLeagueDetails(league.id, { name: 'Thawed', iconKey: LeagueIconKey.SOCCER_BALL }))
-      .rejects.toMatchObject({ code: 'LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE', statusCode: 400 });
+      .rejects.toMatchObject({ code: 'LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE' });
     expect(world.tables.leagues.get(league.id)).toMatchObject({ name: 'Frozen', iconKey: LeagueIconKey.TROPHY });
   });
 
@@ -353,7 +350,7 @@ describe('LeagueService — championship settings', () => {
     const league = world.addLeague({ cupName: 'Old Cup' });
 
     await expect(serviceFor(world).updateCupSettings(league.id, { ...update, cupName: 'New Cup' }, ALL_FEATURES))
-      .rejects.toMatchObject({ code: 'CUP_CUSTOM_POINTS_INVALID', statusCode: 400 });
+      .rejects.toMatchObject({ code: 'CUP_CUSTOM_POINTS_INVALID' });
     expect(world.tables.leagues.get(league.id)).toMatchObject({ cupName: 'Old Cup', platformPointsProfileId: STANDARD_PROFILE.id });
   });
 
@@ -366,9 +363,9 @@ describe('LeagueService — championship settings', () => {
     const othersOwn = world.tables.leagues.get(other.id)?.platformPointsProfileId ?? '';
 
     await expect(service.updateCupSettings(league.id, settings({ cupName: 'New Cup', platformPointsProfileId: othersOwn }), ALL_FEATURES))
-      .rejects.toMatchObject({ code: 'POINTS_PROFILE_NOT_ALLOWED', statusCode: 422 });
+      .rejects.toMatchObject({ code: 'POINTS_PROFILE_NOT_ALLOWED' });
     await expect(service.updateCupSettings(league.id, settings({ cupName: 'New Cup', platformChampionshipProfileId: 'b0000000-0000-4000-8000-0000000000ff' }), ALL_FEATURES))
-      .rejects.toMatchObject({ code: 'CHAMPIONSHIP_PROFILE_NOT_FOUND', statusCode: 422 });
+      .rejects.toMatchObject({ code: 'CHAMPIONSHIP_PROFILE_NOT_FOUND' });
     expect(world.tables.leagues.get(league.id)).toMatchObject({ cupName: 'Old Cup', platformPointsProfileId: STANDARD_PROFILE.id });
   });
 
@@ -413,7 +410,7 @@ describe('LeagueService — championship settings', () => {
     const league = world.addLeague({ status: LeagueStatus.INACTIVE, cupName: 'Frozen Cup' });
 
     await expect(serviceFor(world).updateCupSettings(league.id, settings({ cupName: 'Thawed Cup' }), ALL_FEATURES))
-      .rejects.toMatchObject({ code: 'LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE', statusCode: 400 });
+      .rejects.toMatchObject({ code: 'LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE' });
     expect(world.tables.leagues.get(league.id)).toMatchObject({ cupName: 'Frozen Cup' });
   });
 });

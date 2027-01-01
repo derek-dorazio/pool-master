@@ -87,7 +87,7 @@ import {
   TemplateCoverageMode,
   ContestEntryRefusal,
   ContestEntryStatus,
-  contestEntrySlotStatus,
+  isEntrySubmittedOn,
   contestEntrySlotSubmittedAt,
   contestEntrySlotTiebreaker,
   entryOnlySlotOf,
@@ -107,9 +107,13 @@ import {
   formatTiebreakerGuess,
   GamePickBasis,
   scoreRankOf,
+  contestEntryRefusal,
+  teamEntryRefusal,
   contestHasEntryRoom,
+  doesBoardStandLevel,
+  hasContestBegun,
+  isContestVisibleToMembers,
   entrySlotOfCoveredSlot,
-  squadHasEntryRoom,
   soleItem,
   startingSlotOf,
   PickWindowScope,
@@ -444,7 +448,7 @@ export class ContestService {
 
   /** Whether the contest is a DRAFT the viewer may not see (#117): only its commissioners and root admins may. */
   private async hidesDraftFrom(contest: Pick<ContestRow, 'status' | 'leagueId'>, viewer: ContestViewer): Promise<boolean> {
-    return contest.status === ContestStatus.DRAFT && !(await this.canManageContests(contest.leagueId, viewer));
+    return !isContestVisibleToMembers(contest) && !(await this.canManageContests(contest.leagueId, viewer));
   }
 
   /**
@@ -565,7 +569,7 @@ export class ContestService {
     if (await this.canManageContests(leagueId, viewer)) {
       return contests;
     }
-    return contests.filter((contest) => contest.status !== ContestStatus.DRAFT);
+    return contests.filter(isContestVisibleToMembers);
   }
 
   /**
@@ -927,7 +931,8 @@ export class ContestService {
    * (`listCheckTimesOf`), from the covered slots read with those contests. No picks, no place, and
    * nothing else of the contest.
    * Loads: for the live contests among them picked slot by slot, their events and what
-   * `openPickSlots` reads of the slots still taking picks; for the open ones, their entry limits.
+   * `openPickSlots` reads of the slots still taking picks; for the open ones, what
+   * `findAddEntryRefusals` reads.
    * No leaderboard, kept or not (#4166). Each is bounded by the contests the viewer's team is in,
    * never the league's whole list (#3980).
    * Don't use for: a contest's rows on a list (`listCurrentContests`), one entry's picks
@@ -941,10 +946,10 @@ export class ContestService {
     const contests = await this.deps.contests.findCurrentEnteredBySquad(squadId);
     const rows = await this.deps.entries.findBySquadAndContests(squadId, contests.map((contest) => contest.id));
     const weekly = contests.filter((contest) => contest.status === ContestStatus.ACTIVE && picksSlotBySlot(contest));
-    const enteredOpen = contests.filter((contest) => contest.status === ContestStatus.OPEN).map((contest) => contest.id);
-    const [eventsById, limitOf] = await Promise.all([
+    const entryCountOf = (contestId: string) => rows.filter((row) => row.contestId === contestId).length;
+    const [eventsById, addEntryRefusalOf] = await Promise.all([
       weekly.length === 0 ? new Map<string, SportEvent>() : this.findEventsForContests(weekly),
-      enteredOpen.length === 0 ? new Map<string, never>() : this.deps.configurations.findEntryLimitsByContests(enteredOpen),
+      this.findAddEntryRefusals(contests, entryCountOf),
     ]);
     const now = this.now();
     const openSlotOf = await openPickSlots(
@@ -965,7 +970,7 @@ export class ContestService {
           contestId: contest.id,
           status: statusOn(row, current?.contestSeasonSlotId),
           openPickSlot: open === undefined ? null : { contestSeasonSlotId: open.contestSeasonSlotId, weekNumber: open.weekNumber, status: statusOn(row, open.contestSeasonSlotId) },
-          canAddEntry: contest.status === ContestStatus.OPEN && squadHasEntryRoom(mine.length, limitOf.get(contest.id)?.maxEntriesPerSquad ?? null),
+          addEntryRefusal: addEntryRefusalOf(contest.id),
         };
       });
     });
@@ -974,22 +979,43 @@ export class ContestService {
   }
 
   /**
-   * Why the viewer cannot start an entry in the contest now (#2633, #3980), by the rule
-   * `createEntry` applies, the first that holds: its entries are closed, the viewer has no active
-   * team in its league, the team holds as many entries as the contest gives one team, or the
-   * contest holds as many as its cap. Null when they can. Reads the contest's entry limit, and
-   * only for an open contest and a viewer with a team.
+   * Why the viewer's team cannot add another entry to each of the contests it has entered (#4445),
+   * by contest id: `teamEntryRefusal`, the create's own rule but for whether the contest is full,
+   * which takes a count of everyone's entries. Reads only for the contests taking entries, in the
+   * same few statements however many: their events, a squares grid's rules and Game, and their
+   * entry limits.
+   * Don't use for: a contest's own page, or a viewer with no team (`findEntryRefusal`).
+   */
+  private async findAddEntryRefusals(contests: readonly ContestWithDraw[], entryCountOf: (contestId: string) => number): Promise<(contestId: string) => ContestEntryRefusal | null> {
+    const entriesOpen = await this.filterEntriesOpen(contests, await this.findEventTimings(contests));
+    if (entriesOpen.length === 0) return () => ContestEntryRefusal.ENTRIES_CLOSED;
+    const limits = await this.deps.configurations.findEntryLimitsByContests(entriesOpen.map((contest) => contest.id));
+    const openIds = new Set(entriesOpen.map((contest) => contest.id));
+    return (contestId) => teamEntryRefusal({
+      entriesOpen: openIds.has(contestId),
+      hasTeam: true,
+      teamEntryCount: entryCountOf(contestId),
+      maxEntriesPerSquad: limits.get(contestId)?.maxEntriesPerSquad ?? null,
+    });
+  }
+
+  /**
+   * Why the viewer cannot start an entry in the contest now (#2633, #3980): `contestEntryRefusal`,
+   * the rule `createEntry` refuses by. Null when they can. Reads the contest's entry limit, and only
+   * for an open contest and a viewer with a team.
    */
   private async findEntryRefusal(
     contest: ContestRow,
     squadId: string | null,
     facts: { entriesOpen: boolean; allEntryCount: number; entriesPerContest: number | null; myEntryCount: number },
   ): Promise<ContestEntryRefusal | null> {
-    if (!facts.entriesOpen) return ContestEntryRefusal.ENTRIES_CLOSED;
-    if (squadId === null) return ContestEntryRefusal.NO_TEAM;
-    const limit = (await this.deps.configurations.findEntryLimitsByContests([contest.id])).get(contest.id)?.maxEntriesPerSquad ?? null;
-    if (!squadHasEntryRoom(facts.myEntryCount, limit)) return ContestEntryRefusal.TEAM_ENTRIES_USED;
-    return contestHasEntryRoom(facts.allEntryCount, facts.entriesPerContest) ? null : ContestEntryRefusal.CONTEST_FULL;
+    const hasTeam = squadId !== null;
+    const maxEntriesPerSquad = facts.entriesOpen && hasTeam
+      ? (await this.deps.configurations.findEntryLimitsByContests([contest.id])).get(contest.id)?.maxEntriesPerSquad ?? null
+      : null;
+    return contestEntryRefusal({
+      entriesOpen: facts.entriesOpen, hasTeam, teamEntryCount: facts.myEntryCount, maxEntriesPerSquad, allEntryCount: facts.allEntryCount, entriesPerContest: facts.entriesPerContest,
+    });
   }
 
   /**
@@ -1187,7 +1213,7 @@ export class ContestService {
     const contestId = contest.id;
     const now = this.now();
     // No event's picks are revealed while the contest takes entries, unless a draw dealt them.
-    if (contest.drawnAt === undefined && (contest.status === ContestStatus.DRAFT || contest.status === ContestStatus.OPEN)) {
+    if (contest.drawnAt === undefined && !hasContestBegun(contest)) {
       throw new CodedError('CONTEST_LEADERBOARD_PICKS_HIDDEN', 'The leaderboard is not available until contest picks are revealed.');
     }
     const events = await this.findContestEvents(contest);
@@ -1314,7 +1340,7 @@ export class ContestService {
 
     // Live before the first score (#1768, #2632), every entry holds 1st together; a final board
     // with nothing scored (every event cancelled) keeps its entries unplaced, never crowning all.
-    const standsLevel = contest.status === ContestStatus.ACTIVE && totals.length > 0 && totals.every((total) => total.score === null);
+    const standsLevel = doesBoardStandLevel(contest, totals, (total) => total.score !== null);
     const levelPlace = scoreRankOf(1, totals.length > 1);
     // A whole-Season entry's teams with no row in the shown event's field (#2971): listed beside
     // its picks, scoring nothing there, and out once that field is known to be whole.
@@ -1450,8 +1476,7 @@ export class ContestService {
       throw leaderboardScoringRefusal(contestId, error.reason === 'NOT_KNOCKOUT_ROUND_POINTS' ? 'NOT_PARTICIPANT_SCORED' : error.reason);
     }
     // Level until a pick comes true: a pick on a round worth no points is right too.
-    const standsLevel = contest.status === ContestStatus.ACTIVE && standings.entries.length > 0
-      && standings.entries.every(({ score }) => score.points === 0 && score.correctPickCount === 0);
+    const standsLevel = doesBoardStandLevel(contest, standings.entries, ({ score }) => score.points !== 0 || score.correctPickCount !== 0);
     return boardOf(standings.tiebreakerActual, standings.entries.map((standing) => ({
       ...rowOf(standing), points: standing.score.points, maxPossiblePoints: standing.score.maxPossiblePoints,
     })), standsLevel, liveBracketOf(standings));
@@ -1622,7 +1647,7 @@ export class ContestService {
       const standings = await this.deps.standings.findByContest(contestId);
       // Its settle ranked each entry that submitted a week that counted: each has a saved standing.
       const countedWeekIds = weeks.filter((week) => week.settled && !week.cancelled).map((week) => week.weekId);
-      const ranked = counted.filter((entry) => countedWeekIds.some((weekId) => contestEntrySlotStatus(entry, weekId) === ContestEntryStatus.SUBMITTED)).map((entry) => entry.id);
+      const ranked = counted.filter((entry) => countedWeekIds.some((weekId) => isEntrySubmittedOn(entry, weekId))).map((entry) => entry.id);
       requireSavedStandings(contestId, [...ranked, ...weeks.flatMap(({ cells }) => [...cells.keys()])], standings);
       for (const { contestEntryId, position, displayPosition, totalScore, correctPickCount } of standings) {
         const total = totals.get(contestEntryId);
@@ -1665,7 +1690,7 @@ export class ContestService {
       contestId,
       contestStatus: contest.status,
       // Level until a pick comes true.
-      standsLevel: contest.status === ContestStatus.ACTIVE && rows.length > 0 && rows.every((row) => row.correctPickCount === 0),
+      standsLevel: doesBoardStandLevel(contest, rows, (row) => row.correctPickCount !== 0),
       currentWeekId: boardCurrentWeek(contestWeeks)?.weekId ?? null,
       mode: scoring.mode,
       againstTheSpread: scoring.pickBasis === GamePickBasis.AGAINST_THE_SPREAD,
@@ -1744,7 +1769,7 @@ export class ContestService {
     // and the entry is out for not submitting.
     // Each week is submitted on its own slot (18.A0).
     const shownPick = (entry: ContestEntryWithSquad, contestSeasonSlotId: string, pick: SurvivorSeasonPick | undefined) =>
-      pick !== undefined && contestEntrySlotStatus(entry, contestSeasonSlotId) === ContestEntryStatus.SUBMITTED && (namedWeekIds.has(contestSeasonSlotId) || isRevealed(pick.sportEventRoundMatchId))
+      pick !== undefined && isEntrySubmittedOn(entry, contestSeasonSlotId) && (namedWeekIds.has(contestSeasonSlotId) || isRevealed(pick.sportEventRoundMatchId))
         ? pick
         : undefined;
     const shown = season.entries.flatMap(({ entry, picks }) =>
@@ -1830,8 +1855,7 @@ export class ContestService {
     const leaderboard: SurvivorLeaderboardModel = {
       contestId,
       contestStatus: contest.status,
-      standsLevel: contest.status === ContestStatus.ACTIVE && entries.length > 0
-        && entries.every((entry) => entry.weeks.every(({ outcome }) => outcome === null || outcome === SurvivorWeekOutcome.PENDING)),
+      standsLevel: doesBoardStandLevel(contest, entries, (entry) => entry.weeks.some(({ outcome }) => outcome !== null && outcome !== SurvivorWeekOutcome.PENDING)),
       rules,
       currentWeekId: currentWeek?.contestSeasonSlotId ?? null,
       liveWeekId: boardCurrentWeekLive(currentWeek, decidedOf) ? currentWeek?.contestSeasonSlotId ?? null : null,

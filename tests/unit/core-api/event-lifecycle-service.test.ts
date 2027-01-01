@@ -37,6 +37,7 @@ import { mockFn } from '../../support/mock-fn';
 import { NO_SETTLE_JOBS } from '../../support/event-settlement';
 import { slotOfRound } from '../../support/round-slots';
 import { endOfAnswer } from '../../support/job-answers';
+import { ofKind } from '../../support/slot-kind-definitions';
 import { TEST_TUNING } from '../../support/system-config';
 
 
@@ -1221,7 +1222,7 @@ describe('EventLifecycleService field contests that can never open (#2015)', () 
 
   function serviceOver(drafts: Contest[], games: SportEventRoundMatchResults[]) {
     // Two rounds of games, in play order: the first round's games decide the second's teams.
-    const slotDefinitions = [slotOfRound(1), SECOND_ROUND].map((slot) => ({ id: slot.slotDefinitionId, slotKind: SlotKind.QUARTERFINAL, canEndTied: false, periods: null, matchFormat: MatchFormat.HEAD_TO_HEAD }));
+    const slotDefinitions = [slotOfRound(1), SECOND_ROUND].map((slot) => ({ id: slot.slotDefinitionId, ...ofKind(SlotKind.QUARTERFINAL), canEndTied: false, periods: null, matchFormat: MatchFormat.HEAD_TO_HEAD }));
     const { sportEvents } = seededEvents({ status: SportEventStatus.IN_PROGRESS, sportLeagueId: 'sport-league-1', slotDefinitions });
     const contests = contestDeps();
     contests.contests.findBySportEvent = jest.fn().mockResolvedValue(drafts);

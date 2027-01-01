@@ -10,13 +10,18 @@ import { CupContestCount, CupStatus, isCupRecentlyCrowned, markSharedPlaces, typ
 import { byName, type CrownedCupStandingsView, type CupChampionsView, type CupContestView, type CupIdentityView, type CupPlaceView, type CupSquadPointsView, type CupStandingView, type CupView, type SquadCupView } from './cup-views';
 
 export interface CrownedCupHistoryDeps {
-  crownedCups: Pick<CrownedCupReader, 'findCupsOfYear' | 'findStandingsOfYear' | 'findChampions' | 'findSquadCupsOfYear' | 'findSquadCups' | 'findSquadPoints'>;
+  crownedCups: Pick<CrownedCupReader, 'findCupsOfYear' | 'findStandingsOfYear' | 'findChampions' | 'findSquadCupsOfYear' | 'findSquadCups' | 'findSquadPoints' | 'findYearOf'>;
   /** Only decides whether a cup was crowned in the last few days (`isCupRecentlyCrowned`). */
   now: Clock;
 }
 
 export class CrownedCupHistory {
   constructor(private readonly deps: CrownedCupHistoryDeps) {}
+
+  /** The championship year of a crowned cup. */
+  async yearOf(cupId: string): Promise<number | null> {
+    return this.deps.crownedCups.findYearOf(cupId);
+  }
 
   /**
    * The league's crowned cups of one season with their standings and contests: the Cups page.

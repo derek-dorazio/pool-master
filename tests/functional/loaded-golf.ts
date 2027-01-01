@@ -3,8 +3,7 @@ import { Sport, type ContestType } from '@poolmaster/shared/domain';
 import { randomUUID } from 'node:crypto';
 import { buildRegisteredUser, copyOfTemplate, promoteToRootAdmin } from './builders';
 import { getFunctionalPrisma } from './setup';
-import { standardPricingFor } from './standard-pricing';
-import { tierSetSlotPath } from './tier-set-slot';
+import { capTierSet, tierSetSlotPath } from './tier-set-slot';
 import { unmappedSlotFor } from '../support/sync-slots';
 import { loadedEventId, strokePlaySeason, testDataCalendar, testDataLeague } from '../support/test-data-league';
 
@@ -99,7 +98,7 @@ export async function tierByHand(
 }
 
 /**
- * The tournament priced as a root admin prices it: by the Standard profile under `salaryCap`, then
+ * The tournament priced as a root admin prices it, its slot's cap then lowered to `salaryCap`, and
  * each of `prices` entered by hand in the field grid, with the admin's note.
  */
 export async function priceByHand(
@@ -108,9 +107,9 @@ export async function priceByHand(
   prices: ReadonlyArray<{ sportEventParticipantId: string; price: number }>,
 ): Promise<void> {
   const path = await tierSetSlotPath(tournament.admin, tournament.sportEventId);
-  const pricing = await standardPricingFor(tournament.admin);
-  const priced = await autoAssignEventSlotPrices({ throwOnError: false, client: tournament.admin, path, body: { ...pricing, salaryCap } });
+  const priced = await autoAssignEventSlotPrices({ throwOnError: false, client: tournament.admin, path });
   if (priced.response?.status !== 200) throw new Error(`Pricing the field failed: ${JSON.stringify(priced.error)}`);
+  await capTierSet(path, salaryCap);
   const entered = await updateEventParticipants({ throwOnError: false, client: tournament.admin, path: { eventId: tournament.sportEventId }, body: { participants: [...prices], note: 'Priced by hand for the suite.' } });
   if (entered.response?.status !== 200) throw new Error(`Entering the prices failed: ${JSON.stringify(entered.error)}`);
 }

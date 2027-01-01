@@ -6,7 +6,7 @@
 
 import type { ChampionshipSeasonReader, ClosedYearReader, ContestYearReader, LeagueMembershipRepository } from '@poolmaster/shared/db';
 import type { Clock } from '../../core/clock';
-import { type ChampionshipCalendar, type ChampionshipCalendarYear, championshipCalendar, championshipYearSettlesAt, ContestStatus, currentChampionshipYear, type UnfinishedContest, managesLeague } from '@poolmaster/shared/domain';
+import { isContestVisibleToMembers, type ChampionshipCalendar, type ChampionshipCalendarYear, championshipCalendar, championshipYearSettlesAt, ContestStatus, currentChampionshipYear, type UnfinishedContest, managesLeague } from '@poolmaster/shared/domain';
 import type { FastifyBaseLogger } from 'fastify';
 import type { ContestViewer } from '../contests/service';
 import type { SettleSeasons } from './settle-seasons';
@@ -122,6 +122,6 @@ export class ChampionshipCalendarService {
   /** The contests the viewer may see: one in Set up only when they manage its league (`managesLeague`), as the contest reads have it. */
   private async contestsShownTo(viewer: ContestViewer, leagueId: string, contests: UnfinishedContest[]): Promise<UnfinishedContest[]> {
     const membership = viewer.isRootAdmin ? null : await this.deps.memberships.findByLeagueAndUser(leagueId, viewer.userId);
-    return managesLeague(viewer, membership) ? contests : contests.filter((contest) => contest.status !== ContestStatus.DRAFT);
+    return managesLeague(viewer, membership) ? contests : contests.filter(isContestVisibleToMembers);
   }
 }

@@ -1,7 +1,7 @@
 /**
  * "Event still in draft" (#845, catalog row G1): a draft is invisible to commissioners, so no
  * league can build a contest on it. Once its next slot to start (`nextSlotToStart`, #2049) is
- * within 7 days, every active root admin is told what it still needs before release, once a day
+ * within the email's `daysBefore`, every active root admin is told what it still needs before release, once a day
  * until it is released or has no slot left to start: a late release still serves the slots ahead.
  *
  * Its sweep (`DraftEventNoticesSweep`, on a `DueNotificationsScheduler`) runs every five minutes,
@@ -14,13 +14,12 @@
 
 import { eventNameLabel } from '@poolmaster/shared/display-strings';
 import type { FastifyBaseLogger } from 'fastify';
-import type { DraftEventToWarn, SportEventRepository, UserRepository } from '@poolmaster/shared/db';
-import { EmailSubjectKind, nextSlotToStart, DAY_MS } from '@poolmaster/shared/domain';
+import type { DraftEventToWarn, EmailTemplateDefinitionReader, SportEventRepository, UserRepository } from '@poolmaster/shared/db';
+import { DAY_MS, EmailSubjectKind, nextSlotToStart } from '@poolmaster/shared/domain';
 import { emailRecipientOf, buildSportEventAdminUrl, type EmailService } from '../email';
 import type { SportEventService } from '../events/service';
 import { DISCARD_BACKGROUND_JOB, type BackgroundJobAnswer } from '../background-jobs/background-job-outcome';
 import { errorMessage } from '../../core/error-message';
-
 
 /** A draft due a warning, with the start of its next slot. */
 export interface DraftDue {
@@ -33,11 +32,11 @@ export function warningAbout({ sportEvent, nextStart }: DraftDue, now: Date) {
   const daysLeft = Math.ceil((nextStart.getTime() - now.getTime()) / DAY_MS);
   return { kind: EmailSubjectKind.EVENT_COUNTDOWN, sportEventId: sportEvent.id, startsAt: nextStart, daysLeft } as const;
 }
-/** G1 starts this many days before an event's next slot to start. */
-const WARN_DAYS = 7;
 
 /** The reads that find the drafts due a warning: the sweep's for every draft, a job's for its own. */
 export interface DraftsDueDeps {
+  /** How many days before its next slot's start a draft is warned of (#4441). */
+  emailTemplateDefinitions: Pick<EmailTemplateDefinitionReader, 'definitionOf'>;
   sportEvents: Pick<SportEventRepository, 'findDraftsWithSlotStartingWithin' | 'findDraftToWarn' | 'findSlots'>;
 }
 
@@ -46,7 +45,7 @@ export interface DraftsDueDeps {
  * start: every one for the sweep, or the one event a job is about.
  */
 export async function draftsDue(deps: DraftsDueDeps, now: Date, of: { sportEventId?: string }): Promise<DraftDue[]> {
-  const warnUntil = new Date(now.getTime() + WARN_DAYS * DAY_MS);
+  const warnUntil = new Date(now.getTime() + deps.emailTemplateDefinitions.definitionOf('EVENT_STILL_DRAFT').daysBefore * DAY_MS);
   const candidates = of.sportEventId === undefined
     ? await deps.sportEvents.findDraftsWithSlotStartingWithin(now, warnUntil)
     : await deps.sportEvents.findDraftToWarn(of.sportEventId).then((draft) => (draft === null ? [] : [draft]));

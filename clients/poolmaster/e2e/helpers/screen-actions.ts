@@ -57,8 +57,8 @@ const listTakesEntry = (reads: ViewerReads) => reads.listed?.entriesOpen === tru
 const ALLOWED_WHEN: Record<ContestAction, (reads: ViewerReads, surface: Surface) => boolean> = {
   'make-picks': (reads, surface) => (surface === 'leagueHome' ? listTakesEntry(reads) && reads.listed?.membersPick === true && reads.myEntries.length === 0 : reads.contest?.entryRefusal === null && reads.contest.membersPick && mine(reads) === 0),
   'join-draw': (reads, surface) => (surface === 'leagueHome' ? listTakesEntry(reads) && reads.listed?.membersPick === false && reads.myEntries.length === 0 : reads.contest?.entryRefusal === null && !reads.contest.membersPick && mine(reads) === 0),
-  // On a list, whether the team may add an entry is on its own entry rows (`canAddEntry`).
-  'add-entry': (reads, surface) => (surface === 'leagueHome' ? listTakesEntry(reads) && reads.myEntries.some((entry) => entry.canAddEntry) : reads.contest?.entryRefusal === null && mine(reads) > 0),
+  // On a list, whether the team may add an entry is on its own entry rows (`addEntryRefusal`).
+  'add-entry': (reads, surface) => (surface === 'leagueHome' ? reads.myEntries.some((entry) => entry.addEntryRefusal === null) : reads.contest?.entryRefusal === null && mine(reads) > 0),
   // A team's own entries take changes until the entry cutoff, as the API answers (#2873): on a list, while its row takes entries.
   'edit-picks': (reads, surface) => (surface === 'leagueHome' ? reads.listed?.entriesOpen === true && reads.myEntries.length > 0 : reads.contest?.canWithdraw === true),
   // A live contest picked slot by slot asks for the slot taking picks now, named on the viewer's own entry rows (#2641, #3980).

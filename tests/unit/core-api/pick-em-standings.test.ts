@@ -864,7 +864,7 @@ describe('ContestService.listMyLeagueEntries — a live contest\'s entries', () 
     expect(mine.map((entry) => entry.openPickSlot?.contestSeasonSlotId)).toEqual(mine.map(() => week2));
     // Alice's third entry submitted week 2 above; the open slot's status is each entry's own.
     expect(mine.find((entry) => entry.id === 'entry-alice-3')?.openPickSlot?.status).toBe(ContestEntryStatus.SUBMITTED);
-    expect(mine.map((entry) => entry.canAddEntry)).toEqual(mine.map(() => false));
+    expect(mine.map((entry) => entry.addEntryRefusal)).toEqual(mine.map(() => 'ENTRIES_CLOSED'));
     // Week 2 is still ahead and closes next: the list is read again as it does (#4401).
     const nextWeek = expectDefined(context.contest.coveredSlots.find((slot) => slot.sportEventId === context.week2.id));
     expect(times.checkAgainAt).toEqual(expectDefined(nextWeek.locksAt ?? nextWeek.startsAt));

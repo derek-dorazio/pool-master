@@ -1,10 +1,7 @@
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import type {
-  AutoAssignSportEventPricesRequest,
-  SportEventPricePreviewQuery,
   SportEventTiersReplacePreviewQuery,
   SportEventTiersReplacePreviewResponse,
-  SportEventPricePreviewResponse,
   AutoAssignSportEventTiersRequest,
   ReplaceSportEventTierAssignmentsRequest,
   ReplaceSportEventTiersRequest,
@@ -342,18 +339,11 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
     },
 
     autoAssignEventSlotPrices: async (
-      request: FastifyRequest<SlotParams & { Body: AutoAssignSportEventPricesRequest }>,
+      request: FastifyRequest<SlotParams>,
     ): Promise<SportEventParticipantListResponse> => {
       const { eventId, seasonSlotId } = request.params;
-      await tiers.autoAssignPrices({ sportEventId: eventId, seasonSlotId, pricing: request.body });
+      await tiers.autoAssignPrices({ sportEventId: eventId, seasonSlotId });
       return slotFieldResponse(eventId, seasonSlotId);
-    },
-
-    previewEventSlotPrices: async (
-      request: FastifyRequest<SlotParams & { Querystring: SportEventPricePreviewQuery }>,
-    ): Promise<SportEventPricePreviewResponse> => {
-      const { eventId, seasonSlotId } = request.params;
-      return tiers.previewPrices({ sportEventId: eventId, seasonSlotId, pricing: request.query });
     },
 
     enterGamePlayerStats: async (

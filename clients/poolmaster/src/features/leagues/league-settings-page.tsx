@@ -1,5 +1,5 @@
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
-import { PlanCap, PlanFeature, LeagueStatus } from '@poolmaster/contract';
+import { PlanCap, LeagueStatus } from '@poolmaster/contract';
 import { enumLabel, displayString } from '@poolmaster/contract/display-strings';
 import {
   formatDateDisplay,
@@ -26,8 +26,7 @@ import {
   EVENT_EMAIL_DELIVERY_COPY,
   describeFavoriteSportLeagues,
   describeFavoriteSportsSection,
-  hasEventEmails,
-  hasWeeklyDigest,
+  weeklyDigestUnlockedBy,
 } from './event-emails-view';
 import { LeagueDangerZone } from './league-danger-zone';
 import { formatPlanLimit } from '@/features/plans/plan-labels';
@@ -75,6 +74,8 @@ export function LeagueSettingsPage() {
   }
 
   const isInactive = league.status !== LeagueStatus.ACTIVE;
+  const digestUnlockedBy = weeklyDigestUnlockedBy(league);
+  const eventEmailsUnlockedBy = league.planEntitlements.favoriteSportEmailsUnlockedBy;
   // An inactive league is read-only, so its Edit never opens, even from an old link.
   const isEditingGeneral = !isInactive && searchParams.get(LEAGUE_SETTINGS_EDIT_PARAM) === 'general';
   const closeGeneralEdit = () => {
@@ -220,16 +221,16 @@ export function LeagueSettingsPage() {
             layout="setting"
             name="Delivery"
             testId="league-settings-event-emails-delivery"
-            value={hasWeeklyDigest(league)
+            value={digestUnlockedBy === null
               ? EVENT_EMAIL_DELIVERY_COPY[league.eventEmailDelivery].label
-              : <PlanNote features={[PlanFeature.EMAIL_EVENT_COMING_UP]} leagueCode={league.leagueCode} testId="league-settings-event-emails-delivery-plan" />}
+              : <PlanNote leagueCode={league.leagueCode} plan={digestUnlockedBy} testId="league-settings-event-emails-delivery-plan" />}
           />
         </SectionRows>
       </SectionCard>
 
-      {hasEventEmails(league) ? null : (
+      {eventEmailsUnlockedBy === null ? null : (
         <LockedSection plansTo={buildLeagueAdminPlanPath(league.leagueCode)} testId="league-settings-event-email-plans" title={displayString('page.leagues.editEventEventEmails')}>
-          <IncludedWithPlan features={league.planEntitlements.favoriteSportEmailFeatures} />
+          <IncludedWithPlan plan={eventEmailsUnlockedBy} />
         </LockedSection>
       )}
 

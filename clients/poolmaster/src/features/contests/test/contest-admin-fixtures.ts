@@ -149,7 +149,7 @@ export function buildSportEvent(overrides: Partial<SportEventDto> = {}): SportEv
     endDate: null,
     roundCount: 4,
     participantCount: 89,
-    pricing: { platformPricingProfileId: '00000000-0000-4000-8000-0000000000b2', salaryCap: 50000, unit: 100, topSharePercent: 24, floorSharePercent: 12, steepness: 4 },
+    salaryCap: 50_000,
     tierLayout: null,
     readinessStatus: 'CONTEST_ELIGIBLE',
     contestEligible: true,
@@ -383,7 +383,7 @@ export function buildSelectionState(overrides: Partial<SelectionStateResponse> =
 }
 
 type MockRead = ((options: Record<string, unknown>) => unknown) | undefined;
-type ServedEvent = Pick<SportEventDto, 'id' | 'name' | 'weekName' | 'sport' | 'sportLeagueId' | 'slotDefinitionIds' | 'contestOpenings' | 'startDate'> & Partial<Pick<SportEventDto, 'championshipYear' | 'pricing' | 'readinessStatus'>> & { endDate?: string | null };
+type ServedEvent = Pick<SportEventDto, 'id' | 'name' | 'weekName' | 'sport' | 'sportLeagueId' | 'slotDefinitionIds' | 'contestOpenings' | 'startDate'> & Partial<Pick<SportEventDto, 'championshipYear' | 'salaryCap' | 'readinessStatus'>> & { endDate?: string | null };
 type ServedTemplate = Pick<ContestConfigTemplateDto, 'id' | 'contestType' | 'sportLeagueId'>;
 
 /**
@@ -452,7 +452,7 @@ export async function offeringsServedFrom(
       const opening = event.contestOpenings.find((row) => row.contestType === template.contestType);
       if (opening === undefined || opening.opening === ContestOpening.CLOSED) continue;
       // As the API answers it (#4378): a budget contest waits for its event's prices.
-      offerings.push(opening.opening === ContestOpening.OPEN && template.contestType === ContestType.BUDGET_PICK && event.pricing === null
+      offerings.push(opening.opening === ContestOpening.OPEN && template.contestType === ContestType.BUDGET_PICK && event.salaryCap === null
         ? { ...offeringFixture(event, template, ContestOpening.NOT_YET), openingReason: ContestOpeningReason.FIELD_NOT_PRICED }
         : offeringFixture(event, template, opening.opening));
     }
@@ -522,7 +522,7 @@ export function myContestEntriesData(
       contestId: entry.contestId,
       status: entry.status ?? (entry.slots?.some((slot) => slot.status === ContestEntryStatus.SUBMITTED) ? ContestEntryStatus.SUBMITTED : ContestEntryStatus.DRAFT),
       openPickSlot: entry.openPickSlot ?? null,
-      canAddEntry: entry.canAddEntry ?? false,
+      addEntryRefusal: 'addEntryRefusal' in entry ? entry.addEntryRefusal ?? null : 'TEAM_ENTRIES_USED',
     })),
     answeredAt: '2026-04-01T12:00:00.000Z',
     checkAgainAt: null,

@@ -210,6 +210,7 @@ const BracketStandingGameDtoSchema = z.object({
   sides: z.array(z.object({
     sideNumber: z.number().int().min(1).max(2),
     team: BracketTeamDtoSchema.nullable().describe('The team really playing on this side; null until it is decided.'),
+    outcome: z.enum(MatchSideOutcome).describe('How the side came out of the game (#4389): PENDING until it is decided, then WON or LOST, or TIED for both sides of a game that ended level. It is the game\'s own result, so a corrected game moves it at once. On a wrong pick\'s game the team that really won is the side that WON.'),
     predictedTeam: BracketTeamDtoSchema.nullable().describe('The team the entry\'s own picks put on this side; null where they put none, and for a play-in-fed seat until its play-in is final.'),
     predictedFedSeat: z.object({
       seasonSeatId: z.uuid(),
@@ -228,6 +229,7 @@ export type ContestEntryBracketGameDto = z.infer<typeof BracketStandingGameDtoSc
 
 const BracketPicksDtoSchema = z.object({
   kind: z.literal(LeaderboardKind.BRACKET),
+  currentRoundNumber: z.number().int().nullable().describe('The round the bracket is on, a game\'s `roundNumber` (#4389): the first with a game still to be decided, a cancelled one not waited for. Null once every game is decided. A client opens a bracket too wide for its screen on this round. The champion picked is the row\'s own `standing.champion`.'),
   games: z.array(BracketStandingGameDtoSchema).describe('The bracket\'s games in bracket order, by round then match, which a client keeps. Bounded by the bracket.'),
   tiebreakerValue: z.number().int().nullable().describe('The entry\'s guess of the final\'s total points; null when not given.'),
 }).describe('A bracket entry\'s picks, round by round. A bracket is one pick sheet, so every covered slot shows the same.');

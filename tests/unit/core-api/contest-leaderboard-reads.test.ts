@@ -22,6 +22,7 @@ import {
   fakeContestConfigurationRepo,
   fakeRosterPicks,
 } from '../../support/repo-fakes';
+import { ofKind } from '../../support/slot-kind-definitions';
 
 /** A golf contest's scoring: the to-par total, 8 for an unplayed round. */
 const GOLF_SCORING: ContestScoringSettings = { scoringDefinition: 'STROKES_TO_PAR_TOTAL', settings: { unplayedRoundToPar: 8 } };
@@ -543,7 +544,7 @@ const NO_CALLED_OFF_ROUNDS = { findFieldRounds: async (): Promise<FieldRound[]> 
 /** The event as scoring reads it, before its rounds are read for it. */
 function scoringEventRead(event: { status?: SportEventStatus } = {}): FieldScoringEventRead {
   // A tournament's rounds are played in its one slot, of 18 holes a round.
-  const slotDefinitions = [{ id: 'slot-masters', slotKind: SlotKind.TOURNAMENT, canEndTied: false, periods: { unit: PeriodUnit.HOLE, count: 18 }, matchFormat: MatchFormat.FIELD }];
+  const slotDefinitions = [{ id: 'slot-masters', ...ofKind(SlotKind.TOURNAMENT), canEndTied: false, periods: { unit: PeriodUnit.HOLE, count: 18 }, matchFormat: MatchFormat.FIELD }];
   return { sport: Sport.GOLF, scoringFamily: ScoringFamily.STROKE_PLAY, status: SportEventStatus.IN_PROGRESS, slotDefinitions, ...event };
 }
 

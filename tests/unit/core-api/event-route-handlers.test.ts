@@ -209,7 +209,6 @@ function fakes() {
       autoAssignTiers: fn(undefined),
       replaceTierAssignments: fn(undefined),
       autoAssignPrices: fn(undefined),
-      previewPrices: fn({ activeParticipantCount: 3, bestPrice: 12000, worstPrice: 6000 }),
       replaceTiersConsequence: fn([{ sportEventParticipantId: 'sep-1', tierKey: 'tier-3' }]),
     },
     strokePlayResults: { updateRoundScore: fn({ sideResultId: null }) },
@@ -536,7 +535,7 @@ describe('rounds, field and tiers', () => {
       [handlers.listEventSlotParticipants, undefined],
       [handlers.autoAssignEventSlotTiers, { tierSize: 3 }],
       [handlers.replaceEventSlotTierAssignments, { note: 'From the league', assignments: [] }],
-      [handlers.autoAssignEventSlotPrices, { salaryCap: 50000 }],
+      [handlers.autoAssignEventSlotPrices, undefined],
     ] as const) {
       expect((await callHandler(handler, stubRequest({ params: slotParams, body, authUser: admin }))).body).toMatchObject({ participants: [{ id: 'sep-1' }] });
     }
@@ -546,7 +545,7 @@ describe('rounds, field and tiers', () => {
     expect(services.tiers.replaceTiers).toHaveBeenCalledWith({ sportEventId: EVENT_ID, seasonSlotId: 'season-slot-r32', tiers: [], admin: { userId: admin.userId } });
     expect(services.tiers.autoAssignTiers).toHaveBeenCalledWith({ sportEventId: EVENT_ID, seasonSlotId: 'season-slot-r32', tierSize: 3 });
     expect(services.tiers.replaceTierAssignments).toHaveBeenCalledWith({ sportEventId: EVENT_ID, seasonSlotId: 'season-slot-r32', assignments: [], admin: { userId: admin.userId, note: 'From the league' } });
-    expect(services.tiers.autoAssignPrices).toHaveBeenCalledWith({ sportEventId: EVENT_ID, seasonSlotId: 'season-slot-r32', pricing: { salaryCap: 50000 } });
+    expect(services.tiers.autoAssignPrices).toHaveBeenCalledWith({ sportEventId: EVENT_ID, seasonSlotId: 'season-slot-r32' });
     expect(services.field.slotField).toHaveBeenLastCalledWith(EVENT_ID, 'season-slot-r32');
   });
 
@@ -558,16 +557,6 @@ describe('rounds, field and tiers', () => {
 
     expect(previewed.body).toEqual({ droppedHandPlacements: [{ sportEventParticipantId: 'sep-1', tierKey: 'tier-3' }] });
     expect(services.tiers.replaceTiersConsequence).toHaveBeenCalledWith({ sportEventId: EVENT_ID, seasonSlotId: 'season-slot-r32', tierKeys: ['tier-1', 'tier-2'] });
-  });
-
-  it('answers a slot\'s price preview with what the service prices, from the values in the query (#2107)', async () => {
-    const { services, handlers } = fakes();
-    const query = { salaryCap: 50000, unit: 100, topSharePercent: 24, floorSharePercent: 12, steepness: 4 };
-
-    const previewed = await callHandler(handlers.previewEventSlotPrices, stubRequest({ params: { eventId: EVENT_ID, seasonSlotId: 'season-slot-r32' }, query }));
-
-    expect(previewed.body).toEqual({ activeParticipantCount: 3, bestPrice: 12000, worstPrice: 6000 });
-    expect(services.tiers.previewPrices).toHaveBeenCalledWith({ sportEventId: EVENT_ID, seasonSlotId: 'season-slot-r32', pricing: query });
   });
 });
 

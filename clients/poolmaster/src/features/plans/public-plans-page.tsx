@@ -1,6 +1,7 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import { useEffect, useMemo } from 'react';
-import { PlanFeatureGroup } from '@poolmaster/contract';
+import { PlanFeatureGroup, type LeaguePlan } from '@poolmaster/contract';
+import type { ComparedPlanDto, LeaguePlanListResponse } from '@/lib/api';
 import { useAuth } from '@/features/auth/auth-context';
 import { pathTo } from '@/features/app-shell/navigation/pages';
 import { buildLeagueAdminPlanPath } from '@/features/leagues/league-routing';
@@ -8,8 +9,8 @@ import { useLeaguesQuery } from '@/features/leagues/use-leagues-query';
 import { LandingSection } from '@/features/event-pages/components';
 import { ErrorState, FaqList, LinkButton, LoadingState, PageHeader, SectionCard, useDisplayPreferences } from '@/features/shared/ui';
 import { getLogger } from '@/lib/logger';
-import { PlanCards, PlanComparisonTable, type PlanCardAction } from './components';
-import { buildPlanCards } from './plan-highlights';
+import { PlanCards, PlanComparisonTable, type PlanCard, type PlanCardAction } from './components';
+import { describeExpansionPrices } from '@/features/billing/billing-format';
 import { previewOffer } from './preview-offer';
 import { useLeaguePlansQuery } from './use-league-plans-query';
 
@@ -21,6 +22,15 @@ function planQuestions(): { question: string; answer: string }[] {
     { question: displayString('page.plans.publicPlansMemberLimitQuestion'), answer: displayString('page.plans.publicPlansMemberLimitAnswer') },
     { question: displayString('page.plans.publicPlansSportsLeagueQuestion'), answer: displayString('page.plans.publicPlansSportsLeagueAnswer') },
   ];
+}
+
+/** What a bigger contest costs on a plan (#973), and that it is free while payments are off; a plan with no prices has no such line. */
+function biggerContestsOf({ expansionPrices, paymentsEnabled }: LeaguePlanListResponse, plan: LeaguePlan, locale: string): PlanCard['biggerContests'] {
+  const prices = expansionPrices[plan];
+  return prices.length === 0 ? undefined : {
+    words: displayString('page.plans.planCardsBiggerContests', { prices: describeExpansionPrices(prices, locale) }),
+    note: paymentsEnabled ? undefined : displayString('page.plans.planCardsExpandingIsFree'),
+  };
 }
 
 /** Where a signed-in visitor chooses a plan: the plan page of the one league they run, else their leagues. */
@@ -56,6 +66,10 @@ export function PublicPlansPage() {
     : { label: displayString('page.plans.publicPlansStartFree'), state: { authMode: 'register' }, to: '/' };
   const startButton = (testId: string) => <LinkButton data-testid={testId} state={start.state} to={start.to}>{start.label}</LinkButton>;
 
+  const actionFor = ({ commissionerSelectable, plan }: ComparedPlanDto): PlanCardAction => (commissionerSelectable
+    ? { ...start, kind: 'goes', testId: `public-plans-card-${plan}-start` }
+    : { kind: 'mark', words: displayString('page.plans.leaguePlanComingSoon'), testId: `public-plans-card-${plan}-coming-soon` });
+
   const offer = plansQuery.data ? previewOffer(plansQuery.data, locale) : null;
   // What every plan has, as the header's fact line.
   const everyPlan = displayString('page.plans.publicPlansEveryPlan');
@@ -76,15 +90,12 @@ export function PublicPlansPage() {
       ) : (
         <>
           <PlanCards
-            cards={buildPlanCards({
-              actionFor: (plan): PlanCardAction => plansQuery.data.plans.find((each) => each.plan === plan)?.commissionerSelectable === false
-                ? { kind: 'mark', words: displayString('page.plans.leaguePlanComingSoon'), testId: `public-plans-card-${plan}-coming-soon` }
-                : { ...start, kind: 'goes', testId: `public-plans-card-${plan}-start` },
-              expansion: plansQuery.data,
-              featureGroups: plansQuery.data.featureGroups,
-              locale,
-              plans: plansQuery.data.plans,
-            })}
+            cards={plansQuery.data.plans.map((compared) => ({
+              plan: compared,
+              action: actionFor(compared),
+              biggerContests: biggerContestsOf(plansQuery.data, compared.plan, locale),
+            }))}
+            featureGroups={plansQuery.data.featureGroups}
           />
           <SectionCard testId="public-plans-compare" title={displayString('page.plans.leaguePlanComparePlans')}>
             <PlanComparisonTable featureGroups={plansQuery.data.featureGroups} highlightedPlan={plansQuery.data.previewPlan} initiallyFolded={[PlanFeatureGroup.EMAILS]} plans={plansQuery.data.plans} />

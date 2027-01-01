@@ -26,6 +26,8 @@ import type {
   BackgroundJobTypeDefinition,
   ContestType,
   ContestTypeDefinition,
+  EmailTemplateDefinition,
+  EmailTemplateKey,
   LeaguePaymentKind,
   LeaguePaymentKindDefinition,
   LeaguePlan,
@@ -33,6 +35,8 @@ import type {
   ListedProviderSyncFindingActionDefinition,
   PlanFeature,
   PlanFeatureDefinition,
+  PricingProfile,
+  PricingProfileDefinition,
   ProviderSyncFindingAction,
   ProviderSyncFindingKind,
   ProviderSyncFindingKindDefinition,
@@ -86,6 +90,16 @@ export interface DefinitionReader<Code extends string, Definition extends { read
 export type ContestTypeDefinitionReader = DefinitionReader<ContestType, ContestTypeDefinition>;
 
 /**
+ * What each pricing profile is (#4427): the budget, what it orders a field by, and its curve.
+ * `definitionOf` is the pricing calculation's read of the profile a sport league names, and the
+ * check of the order it starts with when a root admin changes the league's profiles;
+ * `allDefinitions` is the choices the league's settings offer (`listPricingProfiles`).
+ * Don't use for: which profile a league names (`SportLeague.pricingProfile`), or an event's prices
+ * and the budget they were worked out from (`EventSetSlotReader`, the slot's `salaryCap`).
+ */
+export type PricingProfileDefinitionReader = DefinitionReader<PricingProfile, PricingProfileDefinition>;
+
+/**
  * What each background job type is (#4422): its Activity kind, whether its tries are provider sync
  * runs, and what its failure for good means. Facts of the type, fixed between deployments; one that
  * can change while the app runs, or belongs to one job, is a table column, not an entry here. The
@@ -125,9 +139,10 @@ export type ProviderSyncFindingKindDefinitionReader = DefinitionReader<ProviderS
 export type ProviderSyncFindingActionDefinitionReader = DefinitionReader<ProviderSyncFindingAction, ListedProviderSyncFindingActionDefinition>;
 
 /**
- * What each kind of competition slot is (#4424): whether a bracket chains it and who plays its
- * match. The bracket seat adapter asks it to attach `kindDefinition` to a slot's seats; a service
- * asks it when it holds only a slot's kind.
+ * What each kind of competition slot is (#4424, #4515): whether a bracket chains it, who plays its
+ * match, whether it plays knockout rounds and whether it takes a weekly poll. The event, match,
+ * Season and bracket seat adapters ask it to attach `kindDefinition` to a slot they answer; a
+ * service asks it when it holds only a slot's kind.
  * Don't use for: a league's own slot (`SlotDefinitionReader`), or a Season slot's status.
  */
 export type SlotKindDefinitionReader = DefinitionReader<SlotKind, SlotKindDefinition>;
@@ -163,3 +178,14 @@ export type LeaguePaymentKindDefinitionReader = DefinitionReader<LeaguePaymentKi
  * strings).
  */
 export type ApiErrorDefinitionReader = DefinitionReader<ApiErrorCode, ApiErrorDefinition>;
+
+/**
+ * What each system email is (#4441): its category, plan feature, settings switch, how long it may
+ * wait and be kept, whom it is about, and the facts one email has of its own (`comingUpDays` on
+ * EVENT_COMING_UP). The email service, the sender and the Notifications page ask it about any
+ * email; each notice's service and sweep ask it about their own, and the password reset and email
+ * change services for how long their link works.
+ * Don't use for: whether an email is switched on, or any hour a root admin sets (EMAIL_CONFIG), or
+ * how an email is drawn (`renderSystemEmailTemplate`).
+ */
+export type EmailTemplateDefinitionReader = DefinitionReader<EmailTemplateKey, EmailTemplateDefinition>;

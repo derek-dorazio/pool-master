@@ -33,7 +33,7 @@ const listed = { id: entry.id, name: entry.name, squad: entry.squad, currentPick
 /** The entry as the viewer's own entries read it. */
 const mine: MyLeagueEntry = {
   id: entry.id, contestId: entry.contestId, name: entry.name, status: ContestEntryStatus.SUBMITTED,
-  openPickSlot: { contestSeasonSlotId: 'open-week', weekNumber: 4, status: ContestEntryStatus.DRAFT }, canAddEntry: false,
+  openPickSlot: { contestSeasonSlotId: 'open-week', weekNumber: 4, status: ContestEntryStatus.DRAFT }, addEntryRefusal: 'TEAM_ENTRIES_USED',
 };
 const me = authUser('user-1');
 const etag = '"lb-board-key-hash"';
@@ -105,7 +105,7 @@ function managementService(overrides: Partial<ContestManagementService> = {}) {
   };
 }
 /** The commissioner's reminder offer: allowed, unless a test says otherwise. */
-const reminderOffers = (offer: EntryReminderOffer = { block: null, availableAgainAt: null }) => ({ offerOf: jest.fn((..._args: unknown[]) => Promise.resolve(offer)) });
+const reminderOffers = (offer: EntryReminderOffer = { block: null, availableAgainAt: null, unlockedBy: null }) => ({ offerOf: jest.fn((..._args: unknown[]) => Promise.resolve(offer)) });
 const handlersOver = (fake = contestService(), offers = reminderOffers()) => createContestHandlers(asContests(fake), offers);
 const asContests = (fake: ReturnType<typeof contestService>) => stubInstance(ContestService, fake);
 const asManagement = (fake: ReturnType<typeof managementService>) => stubInstance(ContestManagementService, fake);
@@ -150,7 +150,7 @@ describe('contest read handlers', () => {
     expect(fake.listMyLeagueEntries).toHaveBeenCalledWith('league-1', 'user-1');
     expect(answer.body).toEqual({ entries: [{
       id: 'entry-1', name: 'Mine', contestId: 'contest-1', status: 'SUBMITTED',
-      openPickSlot: { contestSeasonSlotId: 'open-week', weekNumber: 4, status: 'DRAFT' }, canAddEntry: false,
+      openPickSlot: { contestSeasonSlotId: 'open-week', weekNumber: 4, status: 'DRAFT' }, addEntryRefusal: 'TEAM_ENTRIES_USED',
     }], answeredAt: LIST_TIMES.answeredAt.toISOString(), checkAgainAt: LIST_TIMES.checkAgainAt.toISOString() });
   });
 
@@ -183,7 +183,7 @@ describe('contest read handlers', () => {
   });
 
   it('offers a commissioner the entry reminder with when it is available again, and reads and says nothing about it to a member', async () => {
-    const offers = reminderOffers({ block: EntryReminderBlock.SENT_RECENTLY, availableAgainAt: AT });
+    const offers = reminderOffers({ block: EntryReminderBlock.SENT_RECENTLY, availableAgainAt: AT, unlockedBy: null });
     const request = () => stubRequest({ params: contestParams, authUser: me });
 
     const commissioner = await callHandler(handlersOver(contestService({ getContestDetail: () => Promise.resolve(contestDetail({ canManage: true })) }), offers).getContest, request());

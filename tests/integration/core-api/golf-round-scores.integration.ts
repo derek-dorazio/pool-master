@@ -47,6 +47,7 @@ import { createSlottedEvent } from '../../support/slotted-events';
 import { fakeSportDataProvider } from '../../support/fake-sport-data-provider';
 import { selectSyncProvider } from '../../support/league-sync';
 import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
+import { kindDefinitionOf } from '../../support/slot-kind-definitions';
 
 /** The seeded BALLDONTLIE Provider row the syncs' findings are raised under (#3406), read once the database is set up. */
 let PROVIDER_ROW_ID: string;
@@ -1061,7 +1062,7 @@ describe('SportEventRepository', () => {
         sport: Sport.GOLF,
         scoringFamily: ScoringFamily.STROKE_PLAY,
         fieldSource: CompetitionFieldSource.FEED,
-        slotDefinitions: [{ slotKind: SlotKind.TOURNAMENT, matchFormat: MatchFormat.FIELD }],
+        slotDefinitions: [{ kindDefinition: kindDefinitionOf(SlotKind.TOURNAMENT), matchFormat: MatchFormat.FIELD }],
         holdsUndecidedGame: false,
       });
       // The relations are joined (#3786): the slots' kinds and the undecided Games' count add no statement.

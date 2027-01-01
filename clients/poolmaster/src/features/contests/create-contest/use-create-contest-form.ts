@@ -158,7 +158,7 @@ export function useCreateContestForm(league: Pick<LeagueDto, 'id' | 'planEntitle
   const pickSet = selectedEvent === null || contestType === null ? null : pickSetOf(selectedEvent, contestType, selectedOffering?.startingSlotId ?? null);
   const tierCount = pickSet?.tierCount ?? 0;
   // The event's salary cap, which every budget contest on it plays under; null until it is priced.
-  const salaryCap = selectedEvent?.pricing?.salaryCap ?? null;
+  const salaryCap = selectedEvent?.salaryCap ?? null;
   // Each format's presets: the templates whose rules are that format's, with an offering on the
   // event that can open now.
   const presetsFor = useCallback(

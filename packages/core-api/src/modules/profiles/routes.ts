@@ -1,18 +1,15 @@
 /**
- * Tier and pricing profiles (#1844): the platform-level definitions each sport league names one
- * of. Mounted at /api/v1/tier-profiles and /api/v1/pricing-profiles, the scoring profiles
+ * Tier profiles (#1844): the platform-level definitions each sport league names one
+ * of. Mounted at /api/v1/tier-profiles, the scoring profiles
  * (#2027) at /api/v1/scoring-profiles, the rating profiles (#2028) at /api/v1/rating-profiles, and
  * the points and championship profiles (#2483) at /api/v1/points-profiles and /api/v1/championship-profiles.
- * Root admin only.
+ * Root admin only. Pricing profiles are fixed in code, and read at `modules/pricing-profiles`.
  */
 
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type {
   PlatformChampionshipProfileListResponse,
   PlatformPointsProfileListResponse,
-  PlatformPricingProfileListResponse,
-  PlatformPricingProfileResponse,
-  PlatformPricingProfileWriteRequest,
   PlatformRatingProfileListResponse,
   PlatformLockProfileListResponse,
   PlatformScoringProfileListResponse,
@@ -26,12 +23,12 @@ import '@poolmaster/shared/dto/errors.dto';
 import '@poolmaster/shared/dto/profiles.dto';
 import { schemaRef } from '@poolmaster/shared/dto/schema-registry';
 import { errorResponses, schemaComponentsPlugin } from '../../plugins/schema-components';
-import { toPlatformChampionshipProfileDto, toPlatformLockProfileDto, toPlatformPointsProfileDto, toPlatformPricingProfileDto, toPlatformRatingProfileDto, toPlatformScoringProfileDto, toPlatformTierProfileDto } from '../../mappers';
+import { toPlatformChampionshipProfileDto, toPlatformLockProfileDto, toPlatformPointsProfileDto, toPlatformRatingProfileDto, toPlatformScoringProfileDto, toPlatformTierProfileDto } from '../../mappers';
 import type { PlatformChampionshipSettingsProfileService } from '../championship/platform-profile-service';
 import type { PlatformRatingProfileService } from '../player-ratings/rating-profile-service';
 import type { PlatformLockProfileService } from '../events/lock-profile-service';
 import type { PlatformScoringProfileService } from '../player-scores/scoring-profile-service';
-import type { PlatformPricingProfileService, PlatformTierProfileService } from './profile-service';
+import type { PlatformTierProfileService } from './profile-service';
 import { AccessRole } from '../../plugins/route-access';
 
 const PROFILE_PARAMS = {
@@ -95,62 +92,6 @@ export function platformTierProfilesModule(fastify: FastifyInstance, opts: Platf
     },
     handler: async (request: FastifyRequest<ProfileParams>, reply: FastifyReply) => {
       await platformTierProfiles.delete(request.params.profileId);
-      return reply.status(204).send();
-    },
-  });
-}
-
-export interface PlatformPricingProfilesModuleOptions {
-  platformPricingProfiles: PlatformPricingProfileService;
-}
-
-export function platformPricingProfilesModule(fastify: FastifyInstance, opts: PlatformPricingProfilesModuleOptions): void {
-  void fastify.register(schemaComponentsPlugin);
-  const tags = ['Pricing profiles'];
-  const { platformPricingProfiles } = opts;
-
-  fastify.get('/', {
-    access: { roles: [AccessRole.ROOT_ADMIN] },
-    schema: {
-      tags,
-      summary: 'List pricing profiles',
-      description: 'Every pricing profile, by name, each with how many sport leagues name it. The price dialog on an event\'s Tiers page offers them. Root admin only.',
-      operationId: 'listPlatformPricingProfiles',
-      response: { 200: schemaRef('PlatformPricingProfileListResponse'), ...errors(401, 403) },
-    },
-    handler: async (): Promise<PlatformPricingProfileListResponse> => ({
-      platformPricingProfiles: (await platformPricingProfiles.list()).map(({ profile, sportLeagueCount }) => toPlatformPricingProfileDto(profile, sportLeagueCount)),
-    }),
-  });
-
-  fastify.post('/', {
-    access: { roles: [AccessRole.ROOT_ADMIN] },
-    schema: {
-      tags,
-      summary: 'Create a pricing profile',
-      description: '409 PLATFORM_PRICING_PROFILE_CODE_TAKEN or PLATFORM_PRICING_PROFILE_NAME_TAKEN when another pricing profile has the code or the name; 422 PLATFORM_PRICING_PROFILE_INVALID when the values contradict each other (a floor share above the top share, or a unit larger than the worst price). Root admin only.',
-      operationId: 'createPlatformPricingProfile',
-      body: schemaRef('PlatformPricingProfileWriteRequest'),
-      response: { 201: schemaRef('PlatformPricingProfileResponse'), ...errors(400, 401, 403, 409, 422) },
-    },
-    handler: async (request: FastifyRequest<{ Body: PlatformPricingProfileWriteRequest }>, reply: FastifyReply) => {
-      const { profile, sportLeagueCount } = await platformPricingProfiles.create(request.body);
-      return reply.status(201).send({ platformPricingProfile: toPlatformPricingProfileDto(profile, sportLeagueCount) } satisfies PlatformPricingProfileResponse);
-    },
-  });
-
-  fastify.delete('/:profileId', {
-    access: { roles: [AccessRole.ROOT_ADMIN] },
-    schema: {
-      tags,
-      summary: 'Delete a pricing profile',
-      description: '409 PLATFORM_PRICING_PROFILE_IN_USE while any sport league names it: point those leagues at another profile first. 404 PLATFORM_PRICING_PROFILE_NOT_FOUND for an unknown profile. Root admin only.',
-      operationId: 'deletePlatformPricingProfile',
-      params: PROFILE_PARAMS,
-      response: { 204: { type: 'null' }, ...errors(401, 403, 404, 409) },
-    },
-    handler: async (request: FastifyRequest<ProfileParams>, reply: FastifyReply) => {
-      await platformPricingProfiles.delete(request.params.profileId);
       return reply.status(204).send();
     },
   });

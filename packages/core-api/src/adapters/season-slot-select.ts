@@ -4,6 +4,7 @@
  * date window (#2012).
  */
 import type { Prisma } from '@prisma/client';
+import type { SlotKindDefinitionReader } from '@poolmaster/shared/db';
 import { SLOT_PLACE_SELECT } from './slot-place-select';
 import { DECIDED_MATCH_STATUSES, seasonSlotEndsBy, slotPeriodsOf, type SportEventRoundSlot, type SportLeagueSeasonSlot, type StartPrecision } from '@poolmaster/shared/domain';
 
@@ -69,10 +70,10 @@ export const ROUND_EVENT_SLOT_SELECT = {
 } as const satisfies Prisma.SportEventSlotDefaultArgs;
 
 /** The slot a round is played in, as `SportEventRound.slot` and `SportEventRoundMatch.slot` carry it. */
-export function toRoundSlot(eventSlot: Prisma.SportEventSlotGetPayload<typeof ROUND_EVENT_SLOT_SELECT>): SportEventRoundSlot {
+export function toRoundSlot(eventSlot: Prisma.SportEventSlotGetPayload<typeof ROUND_EVENT_SLOT_SELECT>, slotKinds: Pick<SlotKindDefinitionReader, 'definitionOf'>): SportEventRoundSlot {
   const { id, slotDefinitionId, name, slotKind, weekNumber, seriesGames, seriesFormat, pairing } = toSeasonSlot(eventSlot.seasonSlot);
   const { definition } = eventSlot.seasonSlot;
-  return { seasonSlotId: id, slotDefinitionId, name, slotKind, weekNumber, seriesGames, seriesFormat, pairing, canEndTied: definition.canEndTied, isNeutralSite: definition.isNeutralSite, squaresEligible: definition.squaresEligible, periods: slotPeriodsOf(definition), tiebreakerMatchId: eventSlot.tiebreakerGame?.sportEventRoundMatchId ?? null };
+  return { seasonSlotId: id, slotDefinitionId, name, slotKind, kindDefinition: slotKinds.definitionOf(slotKind), weekNumber, seriesGames, seriesFormat, pairing, canEndTied: definition.canEndTied, isNeutralSite: definition.isNeutralSite, squaresEligible: definition.squaresEligible, periods: slotPeriodsOf(definition), tiebreakerMatchId: eventSlot.tiebreakerGame?.sportEventRoundMatchId ?? null };
 }
 
 /**

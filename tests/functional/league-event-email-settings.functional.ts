@@ -12,6 +12,7 @@ import { LeagueEventEmailSettingsResponseSchema, LeagueSettingsResponseSchema } 
 import { buildLeagueWithCommissioner, buildRegisteredUser } from './builders';
 import { cleanupFunctionalData, disconnectFunctionalPrisma, getFunctionalPrisma } from './setup';
 import { expectDefined } from '../support/expect-defined';
+import { emailTemplateOf } from '../support/email-template-definitions';
 
 // A league's favorite sports and how its commissioners hear about upcoming events (#851, #2709):
 // the commissioner favors sport leagues and picks the weekly digest through the real route, the
@@ -38,7 +39,7 @@ describe('SDK Functional: league favorite sports and event email settings (#851,
     const last = expectDefined(ordered.at(-1));
 
     const none = LeagueSettingsResponseSchema.parse(expectDefined((await getLeagueSettings({ client: commissioner.client, path: { id: league.id } })).data));
-    expect(none).toEqual({ commissioners: [{ id: commissioner.userId, name: 'Favorite Bell' }], favoriteSportLeagueIds: [], deleteRefusal: LeagueDeleteRefusal.LEAGUE_ACTIVE });
+    expect(none).toEqual({ commissioners: [{ id: commissioner.userId, name: 'Favorite Bell' }], favoriteSportLeagueIds: [], comingUpEmailLeadDays: emailTemplateOf('EVENT_COMING_UP').comingUpDays, deleteRefusal: LeagueDeleteRefusal.LEAGUE_ACTIVE });
 
     const saved = await updateLeagueEventEmailSettings({
       throwOnError: false,

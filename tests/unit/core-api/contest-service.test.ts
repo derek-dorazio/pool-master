@@ -82,6 +82,7 @@ import { z } from 'zod';
 import { sportEventRowOf } from '../../support/sport-event-reads';
 import { scoreOfText } from '../../support/score-text';
 import { contestTypeDefinitions } from '../../support/contest-type-definitions';
+import { ofKind } from '../../support/slot-kind-definitions';
 
 function createMockContestRepo(overrides: Partial<ContestRepository> = {}): ContestRepository {
   return fakeContestRepo({
@@ -691,7 +692,7 @@ describe('ContestService', () => {
       ];
       const eventOf = (id: string, startDate: Date, definitionId: string, status: SharedDomainEnums.SportEventStatus) => buildSportEvent({
         id, sport: Sport.FOOTBALL, status, startDate,
-        slotDefinitions: [{ id: definitionId, slotKind: SlotKind.WEEK, canEndTied: true, periods: null, matchFormat: SharedDomainEnums.MatchFormat.HEAD_TO_HEAD }],
+        slotDefinitions: [{ id: definitionId, ...ofKind(SlotKind.WEEK), canEndTied: true, periods: null, matchFormat: SharedDomainEnums.MatchFormat.HEAD_TO_HEAD }],
       });
       const eventsById = new Map([
         ['event-14', eventOf('event-14', week14Lock, 'def-14', SharedDomainEnums.SportEventStatus.COMPLETED)],
@@ -717,7 +718,7 @@ describe('ContestService', () => {
       }));
       const playoffs = buildSportEvent({
         id: 'playoffs', sport: Sport.FOOTBALL, status: SharedDomainEnums.SportEventStatus.SCHEDULED, startDate: firstKickoff,
-        slotDefinitions: definitions.map((id) => ({ id, slotKind: SlotKind.FINAL, canEndTied: false, periods: null, matchFormat: SharedDomainEnums.MatchFormat.HEAD_TO_HEAD })),
+        slotDefinitions: definitions.map((id) => ({ id, ...ofKind(SlotKind.FINAL), canEndTied: false, periods: null, matchFormat: SharedDomainEnums.MatchFormat.HEAD_TO_HEAD })),
       });
       const bracket = buildContest({ id: 'bracket', contestType: ContestType.BRACKET, status: ContestStatus.OPEN, sportEventIds: ['playoffs'], coveredSlots: rounds });
       // Only the first round's matchups are known; the second round's are never asked about.
@@ -745,7 +746,7 @@ describe('ContestService', () => {
       const slot = buildCoveredSlot({ seasonSlotId: 'final', slotDefinitionId: 'def-final', sportEventId: 'title-game', startsAt: lock });
       const titleGame = buildSportEvent({
         id: 'title-game', sport: Sport.FOOTBALL, status: SharedDomainEnums.SportEventStatus.SCHEDULED, startDate: new Date('2027-02-01T00:00:00.000Z'),
-        slotDefinitions: [{ id: 'def-final', slotKind: SlotKind.FINAL, canEndTied: false, periods: null, matchFormat: SharedDomainEnums.MatchFormat.HEAD_TO_HEAD }],
+        slotDefinitions: [{ id: 'def-final', ...ofKind(SlotKind.FINAL), canEndTied: false, periods: null, matchFormat: SharedDomainEnums.MatchFormat.HEAD_TO_HEAD }],
       });
       const squares = buildContest({ id: 'squares', contestType: ContestType.SQUARES, status: ContestStatus.OPEN, sportEventIds: ['title-game'], coveredSlots: [slot], squaresGame: squaresGameOf('final-1') });
       const gameLocks = jest.fn().mockResolvedValue([{ id: 'final-1-g1', sportEventId: 'title-game', locksAt: lock }]);
@@ -771,7 +772,7 @@ describe('ContestService', () => {
       ];
       const masters = buildSportEvent({
         id: 'masters', status: SharedDomainEnums.SportEventStatus.SCHEDULED, startDate: firstStart,
-        slotDefinitions: ['def-r1', 'def-r2'].map((id) => ({ id, slotKind: SlotKind.TOURNAMENT, canEndTied: true, periods: null, matchFormat: SharedDomainEnums.MatchFormat.FIELD })),
+        slotDefinitions: ['def-r1', 'def-r2'].map((id) => ({ id, ...ofKind(SlotKind.TOURNAMENT), canEndTied: true, periods: null, matchFormat: SharedDomainEnums.MatchFormat.FIELD })),
       });
       const service = buildService({ eventGames: stubInstance(EventGamesReader, { slotsWithMatchupsKnown: jest.fn().mockResolvedValue(new Set()), gameLocks: jest.fn() }), now: () => new Date(firstStart.getTime() - 60_000) });
 
