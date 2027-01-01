@@ -479,7 +479,7 @@ Each sent invitation carries `emailStatus`, and the commissioner's pending invit
 delivered, bounced, marked as spam, could not be sent (`FAILED`), or not sent (`SKIPPED`, with
 email switched off or the address not allowed here; `emailSkipReason` `SUPPRESSED` means the
 address is on the suppression list, which the screen shows only as "We can't email this
-address"; `OPTED_OUT` means the member turned that category off), when the commissioner copies the link and shares it
+address"; `OPTED_OUT` means the member turned that category off), and `hasEmailProblem` says whether it needs the commissioner's attention: failed, bounced, marked as spam or suppressed (`emailHasProblem`, #4391), when the commissioner copies the link and shares it
 another way. Resend gives
 the invitation a new invite code and a fresh seven-day expiry and queues a new email, so the
 old link stops working.

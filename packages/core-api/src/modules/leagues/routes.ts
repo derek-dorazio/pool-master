@@ -277,7 +277,7 @@ export function leaguesModule(fastify: FastifyInstance, opts: LeaguesModuleOptio
       tags: ['Leagues'],
       summary: 'Read what the League settings pages show',
       description:
-        'What the League settings pages show a commissioner beyond the league itself (#4390): the active commissioners by name, in the order they joined, and the favorite sport leagues (#2709), in the platform\'s sport league order, which the favorites form starts from. Favorites never restrict anything: they come first in Create contest\'s menu and aim the commissioners\' event emails. Set with updateLeagueEventEmailSettings. Commissioners only. A field is added here only with the settings screen that shows it. Three statements. Don\'t use for: a fact another page wants about a league (getLeagueByCode), the members (listLeagueMembers), or Create contest\'s menu (getCreateContestMenu).',
+        'What the League settings pages show a commissioner beyond the league itself (#4390): the active commissioners by name, in the order they joined, and the favorite sport leagues (#2709), in the platform\'s sport league order, which the favorites form starts from, with how many days ahead the "Coming up soon" email goes (#4382). Favorites never restrict anything: they come first in Create contest\'s menu and aim the commissioners\' event emails. Set with updateLeagueEventEmailSettings. Commissioners only. A field is added here only with the settings screen that shows it. Three statements. Don\'t use for: a fact another page wants about a league (getLeagueByCode), the members (listLeagueMembers), or Create contest\'s menu (getCreateContestMenu).',
       operationId: 'getLeagueSettings',
       response: {
         200: schemaRef('LeagueSettingsResponse'),

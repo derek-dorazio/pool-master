@@ -69,9 +69,9 @@ export function toLeagueSetupGuideDto(guide: LeagueSetupGuide): LeagueSetupGuide
   };
 }
 
-/** What the League settings pages show (#4390): the commissioners by name and the favorite sport leagues, each in the order the service reads them. */
-export function toLeagueSettingsResponse({ commissioners, favoriteSportLeagueIds }: LeagueSettings): LeagueSettingsResponse {
-  return { commissioners: commissioners.map(toMemberUserDto), favoriteSportLeagueIds: [...favoriteSportLeagueIds] };
+/** What the League settings pages show (#4390): the commissioners by name and the favorite sport leagues, each in the order the service reads them, and how far ahead the "Coming up soon" email goes. */
+export function toLeagueSettingsResponse({ commissioners, favoriteSportLeagueIds, comingUpEmailLeadDays }: LeagueSettings): LeagueSettingsResponse {
+  return { commissioners: commissioners.map(toMemberUserDto), favoriteSportLeagueIds: [...favoriteSportLeagueIds], comingUpEmailLeadDays };
 }
 
 /** What a save of the favorites and the event email settings answers (#4390): the league, and its favorites as saved, in the order the service reads them. */

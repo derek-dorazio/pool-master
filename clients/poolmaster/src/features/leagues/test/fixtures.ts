@@ -113,6 +113,7 @@ type GeneratedInviteLinkFixture = Pick<
   | 'invitedBy'
   | 'emailStatus'
   | 'emailSkipReason'
+  | 'hasEmailProblem'
   | 'createdAt'
   | 'updatedAt'
 >;
@@ -218,6 +219,7 @@ const baseGeneratedInviteLink: GeneratedInviteLinkFixture = {
   invitedBy: 'user-1',
   emailStatus: null,
   emailSkipReason: null,
+  hasEmailProblem: false,
   createdAt: '2026-04-16T00:00:00.000Z',
   updatedAt: '2026-04-16T00:00:00.000Z',
 };

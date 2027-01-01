@@ -1,6 +1,6 @@
 import type { EmailMessageState } from '@poolmaster/shared/db';
 import type { LeagueInvitation, LeagueMembership, User } from '@poolmaster/shared/domain';
-import { canAcceptInvitation, canResendInvitation, canRevokeInvitation, invitationStateOf } from '@poolmaster/shared/domain';
+import { canAcceptInvitation, canResendInvitation, canRevokeInvitation, emailHasProblem, invitationStateOf } from '@poolmaster/shared/domain';
 import type { LeagueInvitationDto, LeagueMembershipDto, ListLeagueInvitationsResponse } from '@poolmaster/shared/dto';
 import { toMemberUserDto } from './users.mapper';
 
@@ -58,6 +58,7 @@ export function mapLeagueInvitationToDto(
     expiresAt: invitation.expiresAt?.toISOString() ?? null,
     emailStatus: emailState?.status ?? null,
     emailSkipReason: emailState?.skipReason ?? null,
+    hasEmailProblem: emailState !== null && emailHasProblem(emailState),
     createdAt: invitation.createdAt.toISOString(),
     updatedAt: invitation.updatedAt.toISOString(),
   };
