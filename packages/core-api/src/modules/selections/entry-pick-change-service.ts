@@ -25,7 +25,7 @@ import {
   isActiveSquadMembership,
   ContestEntryStatus,
   ContestType,
-  contestEntrySlotStatus,
+  contestEntrySlotStatus, doesContestTakePicks, isEntrySubmittedOn,
   contestRoundCoverage,
   contestSetChoice,
   entryOnlySlotOf,
@@ -67,7 +67,6 @@ import {
   roomEventIdOf,
   selectionTiersOf,
   showsPrice,
-  takesPicks,
   withSlotStatus,
   rosterPicksRefusal,
 } from './selection-checks';
@@ -308,7 +307,7 @@ export class EntryPickChangeService {
     // and once the event's start time passes the golfers are playing. A roster contest's window
     // never closes on one Game (only squares does, refused above), so it reads no games.
     const pickWindow = contestEventWindow(contest, configuration?.rules, sportEvent, []);
-    if (rosterPicksRefusal(contest, pickWindow, { own: true, submitted: contestEntrySlotStatus(entry, entrySlotId) === ContestEntryStatus.SUBMITTED }, now) !== null) {
+    if (rosterPicksRefusal(contest, pickWindow, { own: true, submitted: isEntrySubmittedOn(entry, entrySlotId) }, now) !== null) {
       this.deps.logger?.warn(
         { action: 'selection.pickChange.locked', data: { contestId, entryId, status: contest.status } },
         'Refused a pick change on a contest that no longer takes picks',
@@ -522,7 +521,7 @@ function participantRefusedError(refusal: ParticipantPickRefusal, sportEventPart
  */
 function lockedSelectionError(contest: Pick<Contest, 'drawnAt' | 'status'>, contestId: string): SelectionError {
   if (contest.drawnAt) return selectionErrors.dealtByDraw(contestId);
-  return takesPicks(contest.status)
+  return doesContestTakePicks(contest.status)
     ? selectionErrors.selectionLockedByEventStart(contestId)
     : selectionErrors.selectionLocked(contestId, contest.status);
 }

@@ -70,7 +70,7 @@ describe('useMyContestEntries', () => {
   }
 
   it('hands the screens the API\'s rows as answered, each contest\'s picked out by its id', async () => {
-    const row = (id: string, contestId: string) => ({ id, name: id, contestId, status: 'SUBMITTED' as const, openPickSlot: null, canAddEntry: false });
+    const row = (id: string, contestId: string) => ({ id, name: id, contestId, status: 'SUBMITTED' as const, openPickSlot: null, addEntryRefusal: 'TEAM_ENTRIES_USED' as const });
     const entries = [row('a-1', 'contest-a'), row('a-2', 'contest-a'), row('b-1', 'contest-b')];
     listMyContestEntriesMock.mockResolvedValue({ data: { entries } });
 

@@ -52,6 +52,7 @@ function gamesPreview(withPick: boolean): GamesPreview {
     confidenceCount: null,
     confidenceValues: [],
     tiebreakerMatchId: GAME,
+    bracket: null,
     games: [{
       match: legacyMatch({ id: GAME, matchNumber: 1, roundNumber: 1, slot: slotOfRound(1), status: MatchStatus.SCHEDULED, isNeutralSite: false, homeSpread: null }),
       kickoff: KICKOFF,

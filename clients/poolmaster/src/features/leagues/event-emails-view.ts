@@ -52,13 +52,14 @@ function describeEventEmailsSection(league: Pick<LeagueDto, 'planEntitlements'>)
 
 /**
  * The Favorite sports page's line (#2709): what favorites do, and on a plan with event emails
- * which emails go for them, so it never promises one the league won't get.
+ * which emails go for them, so it never promises one the league won't get. `comingUpDays` is the
+ * API's lead time of the "Coming up soon" email, already formatted.
  */
-export function describeFavoriteSportsPage(league: Pick<LeagueDto, 'planEntitlements'>): string {
+export function describeFavoriteSportsPage(league: Pick<LeagueDto, 'planEntitlements'>, comingUpDays: string): string {
   if (!hasEventEmails(league)) return displayString('page.leagues.favoriteSportsPageNoEmails');
   const { comingUp, ready } = eventEmailsInPlan(league);
-  if (comingUp && ready) return displayString('page.leagues.eventEmailsPageBoth');
-  return comingUp ? displayString('page.leagues.eventEmailsPageComingUp') : displayString('page.leagues.eventEmailsPageReady');
+  if (comingUp && ready) return displayString('page.leagues.eventEmailsPageBoth', { days: comingUpDays });
+  return comingUp ? displayString('page.leagues.eventEmailsPageComingUp', { days: comingUpDays }) : displayString('page.leagues.eventEmailsPageReady');
 }
 
 /** League settings' line on the Favorite sports card: what favorites do, and the emails the plan sends for them. */

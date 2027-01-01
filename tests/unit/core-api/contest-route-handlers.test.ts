@@ -41,7 +41,7 @@ const listed = { id: entry.id, name: entry.name, squad: entry.squad, currentPick
 /** The entry as the viewer's own entries read it. */
 const mine: MyLeagueEntry = {
   id: entry.id, contestId: entry.contestId, name: entry.name, status: ContestEntryStatus.SUBMITTED,
-  openPickSlot: { contestSeasonSlotId: 'open-week', weekNumber: 4, status: ContestEntryStatus.DRAFT }, canAddEntry: false,
+  openPickSlot: { contestSeasonSlotId: 'open-week', weekNumber: 4, status: ContestEntryStatus.DRAFT }, addEntryRefusal: 'TEAM_ENTRIES_USED',
 };
 const me = authUser('user-1');
 const etag = '"lb-board-key-hash"';
@@ -158,7 +158,7 @@ describe('contest read handlers', () => {
     expect(fake.listMyLeagueEntries).toHaveBeenCalledWith('league-1', 'user-1');
     expect(answer.body).toEqual({ entries: [{
       id: 'entry-1', name: 'Mine', contestId: 'contest-1', status: 'SUBMITTED',
-      openPickSlot: { contestSeasonSlotId: 'open-week', weekNumber: 4, status: 'DRAFT' }, canAddEntry: false,
+      openPickSlot: { contestSeasonSlotId: 'open-week', weekNumber: 4, status: 'DRAFT' }, addEntryRefusal: 'TEAM_ENTRIES_USED',
     }], answeredAt: LIST_TIMES.answeredAt.toISOString(), checkAgainAt: LIST_TIMES.checkAgainAt.toISOString() });
   });
 

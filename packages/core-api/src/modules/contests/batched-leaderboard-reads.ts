@@ -13,7 +13,7 @@
  * remember nothing between batches.
  */
 import { RosterPickPool } from '@poolmaster/shared/db';
-import { ContestEntryStatus, contestEntrySlotStatus, type SeasonSlotPoll } from '@poolmaster/shared/domain';
+import { isEntrySubmittedOn, type SeasonSlotPoll } from '@poolmaster/shared/domain';
 import { BatchedRead, batchedByIds, batchedByKey, withReads } from '../../core/batched-read';
 import type { ContestServiceDeps } from './service';
 
@@ -118,7 +118,7 @@ export function batchedLeaderboardDeps(deps: ContestServiceDeps): ContestService
       findOnRosterBoard: (contestId) => entries.load(contestId),
       findSubmittedWithSquad: (contestId) => submittedEntries.load(contestId),
       findSubmittedForSlot: async (contestId, contestSeasonSlotId) =>
-        (await submittedEntries.load(contestId)).filter((entry) => contestEntrySlotStatus(entry, contestSeasonSlotId) === ContestEntryStatus.SUBMITTED),
+        (await submittedEntries.load(contestId)).filter((entry) => isEntrySubmittedOn(entry, contestSeasonSlotId)),
     }),
     picks: withReads(deps.picks, { findByEntriesAndEvents: (entryIds, sportEventIds, pool) => picks[pool].load({ entryIds, sportEventIds }) }),
     sportEvents: withReads(deps.sportEvents, { findContestEvents: (ids) => sportEvents.load(ids) }),

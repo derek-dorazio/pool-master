@@ -440,15 +440,15 @@ export const MyContestEntrySummaryDtoSchema = summarySchema('MyContestEntrySumma
     why: 'The one thing a member comes to Home to learn in a running contest: which week waits for their picks. Read for the viewer\'s entered live contests only, never for every listed contest.',
     schema: MyOpenPickSlotDtoSchema.nullable().describe('In a live contest picked slot by slot (a pick\'em or survivor), the first covered slot whose picks this entry can change now (#2641, #4148), by the same rule the pick saves refuse by, of those whose matchups are known. A week whose games lock one by one is named after its first lock too, while a later game still takes a change, for an entry submitted for it by then; the team\'s two entries in one contest can so name different weeks, or one none. Null in any other contest, while no slot takes picks, and for an entry that is out, which picks no later week: out as the save has it, from the entry\'s own picks and their games, as soon as a deciding game ends (#4166). Don\'t use for: why a slot takes no picks (`ContestEntryDetailSlotDto.editRefusal` on the entry\'s own read).'),
   },
-  canAddEntry: {
+  addEntryRefusal: {
     kind: LoadedKind.CHILD_JOIN,
     from: 'ContestConfiguration',
-    why: 'A row of a contest the team is in offers "Add entry" only while the team has entries left. One read of the entry limits of the open contests the team has entered.',
-    schema: z.boolean().describe('Whether the team holds fewer entries in the contest than it gives one team, by the rule the entry create applies; the same on each of the team\'s rows in one contest, and false once the contest is not OPEN. It does not weigh whether the contest is full or its entries have closed: the contest\'s row says whether entries are open, and `getContest` gives the refusal.'),
+    why: 'A row of a contest the team is in offers "Add entry" only while entries are open and the team has entries left, and a page may not work that out from two answers. For the contests taking entries, in a fixed number of statements: their events\' locks and their entry limits.',
+    schema: z.enum(ContestEntryRefusal).nullable().describe('Why the team may not add another entry to the contest now, by the rule the entry create refuses by (#4445), but for whether the contest is full; null when neither reason holds. The first that applies: ENTRIES_CLOSED, the contest takes no entries (it is not Open, is drawn, has started, or its league is read-only); TEAM_ENTRIES_USED, the team holds as many entries as the contest gives one team. Never CONTEST_FULL, which this list does not weigh: `entryRefusal` on `getContest` gives it, and the create refuses it. Never NO_TEAM: the row is a team\'s own. The same on each of the team\'s rows in one contest. Don\'t use for: a contest the team has not entered, which has no row here (`entriesOpen` on the contest\'s row, then `entryRefusal` on `getContest`).'),
   },
 }, {
   what: 'One of the viewer\'s own entries in a current contest',
-  holds: 'its id and name, its contest, whether its picks are in, and the slot waiting for its picks',
+  holds: 'its id and name, its contest, whether its picks are in, the slot waiting for its picks, and why the team cannot add another entry to the contest',
   leavesOut: 'picks, pick count, per-slot statuses, tiebreaker or spend',
   detail: 'ContestEntryDetailDto',
 });

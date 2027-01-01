@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { PickEmMode, ContestType } from '@poolmaster/contract';
+import { PickEmMode, ContestEntryRefusal, ContestType } from '@poolmaster/contract';
 import { ContestScoringRequestSchema } from './contest-scoring';
 
 /**
@@ -404,19 +404,62 @@ export function lineupSpent(prices: readonly (number | null | undefined)[]): num
 
 /**
  * Whether a team holding `entryCount` entries may start another under the contest's most entries
- * per team (null: no limit). The one rule the entry create applies under the contest's lock and
- * the contest reads answer as `entryRefusal` (#2633).
+ * per team (null: no limit): the team's clause of `teamEntryRefusal`.
  */
-export function squadHasEntryRoom(entryCount: number, maxEntriesPerSquad: number | null): boolean {
+function squadHasEntryRoom(entryCount: number, maxEntriesPerSquad: number | null): boolean {
   return maxEntriesPerSquad === null || entryCount < maxEntriesPerSquad;
 }
 
 /**
  * Whether a contest holding `allEntryCount` entries, every team's drafts included, takes another
- * under its cap (`entriesPerContest`, null: no limit; #947, #987). The one rule the entry create
- * applies under the contest's lock, `entryRefusal` starts from, and the contest reads answer as
- * `isFull` (#3133).
+ * under its cap (`entriesPerContest`, null: no limit; #947, #987): the cap's clause of
+ * `contestEntryRefusal`, and what the contest read answers as `isFull` (#3133).
  */
 export function contestHasEntryRoom(allEntryCount: number, entriesPerContest: number | null): boolean {
   return entriesPerContest === null || allEntryCount < entriesPerContest;
+}
+
+/** What decides whether a team may start another entry in a contest now, whoever else has entered it. */
+export interface TeamEntryFacts {
+  /** Whether the contest takes entries now (`areContestEntriesOpen`): it is Open and undrawn, its league is active and no event has locked. */
+  entriesOpen: boolean;
+  /** Whether the viewer has an active team in the contest's league. */
+  hasTeam: boolean;
+  /** The entries the team holds in the contest, drafts included. */
+  teamEntryCount: number;
+  /** The most entries the contest gives one team; null for no limit. */
+  maxEntriesPerSquad: number | null;
+}
+
+/** What decides whether a team can start another entry in a contest now. */
+export interface ContestEntryFacts extends TeamEntryFacts {
+  /** Every entry the contest holds, drafts included. Counts for nothing without a cap. */
+  allEntryCount: number;
+  /** The contest's cap from its league's plan and its expansion; null for none. */
+  entriesPerContest: number | null;
+}
+
+/**
+ * Why a team may not start another entry in a contest now, before asking whether the contest is
+ * full (#4445): the first three reasons of `contestEntryRefusal`, so never `CONTEST_FULL`. What a
+ * list of the team's own entries answers, which counts no contest's entries.
+ * Don't use for: whether the create takes an entry (`contestEntryRefusal`).
+ */
+export function teamEntryRefusal(facts: TeamEntryFacts): ContestEntryRefusal | null {
+  if (!facts.entriesOpen) return ContestEntryRefusal.ENTRIES_CLOSED;
+  if (!facts.hasTeam) return ContestEntryRefusal.NO_TEAM;
+  return squadHasEntryRoom(facts.teamEntryCount, facts.maxEntriesPerSquad) ? null : ContestEntryRefusal.TEAM_ENTRIES_USED;
+}
+
+/**
+ * Why a team cannot start another entry in a contest now, or null when it can (#2633, #4445): the
+ * first reason that holds, in `ContestEntryRefusalOrder`. The one rule the entry create refuses by,
+ * judged again under the contest's lock, and the contest's detail answers. It reads nothing: each
+ * fact comes from its owner.
+ * Don't use for: whether the contest is full whatever the team (`contestHasEntryRoom`).
+ */
+export function contestEntryRefusal(facts: ContestEntryFacts): ContestEntryRefusal | null {
+  const ofTeam = teamEntryRefusal(facts);
+  if (ofTeam !== null) return ofTeam;
+  return contestHasEntryRoom(facts.allEntryCount, facts.entriesPerContest) ? null : ContestEntryRefusal.CONTEST_FULL;
 }

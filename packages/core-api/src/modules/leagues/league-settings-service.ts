@@ -1,5 +1,5 @@
 import type { LeagueFavoriteSportLeagueRepository, LeagueMembershipRepository, LeagueRepository, NamedPerson } from '@poolmaster/shared/db';
-import { leagueDeleteRefusal, type LeagueDeleteRefusal } from '@poolmaster/shared/domain';
+import { COMING_UP_EMAIL_LEAD_DAYS, leagueDeleteRefusal, type LeagueDeleteRefusal } from '@poolmaster/shared/domain';
 import { LeagueNotFoundError } from './service';
 
 /** What the League settings pages show a commissioner beyond the league itself. */
@@ -8,6 +8,8 @@ export interface LeagueSettings {
   commissioners: NamedPerson[];
   /** In the platform's sport league order. */
   favoriteSportLeagueIds: string[];
+  /** How many days before an event its "Coming up soon" email goes, the same for every league (#4382). */
+  comingUpEmailLeadDays: number;
   /** Why the league cannot be permanently deleted now, by the rule the delete refuses by; null when it can. */
   deleteRefusal: LeagueDeleteRefusal | null;
 }
@@ -35,6 +37,6 @@ export class LeagueSettingsService {
       this.deps.favorites.findByLeague(leagueId),
     ]);
     if (!league) throw new LeagueNotFoundError(leagueId);
-    return { commissioners, favoriteSportLeagueIds, deleteRefusal: leagueDeleteRefusal(league) };
+    return { commissioners, favoriteSportLeagueIds, comingUpEmailLeadDays: COMING_UP_EMAIL_LEAD_DAYS, deleteRefusal: leagueDeleteRefusal(league) };
   }
 }

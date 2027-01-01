@@ -60,7 +60,6 @@ import {
   formatPersonName,
   isRosterContestType,
   ContestStatus,
-  PickOutcome,
   PARTICIPANT_SCORING_DEFINITIONS,
   ContestType,
   finalRoundsOfMatches,
@@ -80,6 +79,7 @@ import {
   ParticipantStandingStatus,
   eventOfCoveredSlot,
   EmailSubjectKind,
+  isChampionPickOut,
   isSlotStatusSettled,
 } from '@poolmaster/shared/domain';
 import type { ContestLeaderboardEntryRow, ContestLeaderboardModel } from '../../mappers/contests.mapper';
@@ -644,7 +644,7 @@ export class LiveStandings {
               entryName,
               entryUrl: entryUrlOf(entryId),
               team: champion.name,
-              alive: champion.outcome !== PickOutcome.BUSTED,
+              alive: !isChampionPickOut(champion),
               maxPossiblePoints,
             }]
             : [])),

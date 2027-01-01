@@ -14,7 +14,8 @@ import type {
   LeagueRepository,
   SportEventRepository,
 } from '@poolmaster/shared/db';
-import { isActiveLeague,
+import { COMING_UP_EMAIL_LEAD_DAYS,
+  isActiveLeague,
   type ContestRow,
   type ContestWithCoverage,
   ContestOpening,
@@ -44,7 +45,7 @@ const HOUR_MS = 60 * 60_000;
 const DAY_MS = 24 * HOUR_MS;
 
 /** C1 goes this long before an event starts. */
-const COMING_UP_MS = 10 * DAY_MS;
+const COMING_UP_MS = COMING_UP_EMAIL_LEAD_DAYS * DAY_MS;
 /** C2 goes once an event starts within this long, and C1 no longer does. */
 const READY_MS = 7 * DAY_MS;
 /** C4 goes this long before a draft contest's picks close. */
@@ -365,7 +366,7 @@ export class CommissionerNoticesDue {
   }
 
   /**
-   * C1 and C2, for every slot set starting within 10 days, each with the leagues not told of it
+   * C1 and C2, for every slot set starting within the lead days, each with the leagues not told of it
    * yet: every league for the sweep, the job's own for a job.
    */
   async eventNotices(run: DueRun): Promise<EventNoticeDue[]> {

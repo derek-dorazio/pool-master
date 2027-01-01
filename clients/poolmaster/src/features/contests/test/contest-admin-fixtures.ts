@@ -522,7 +522,7 @@ export function myContestEntriesData(
       contestId: entry.contestId,
       status: entry.status ?? (entry.slots?.some((slot) => slot.status === ContestEntryStatus.SUBMITTED) ? ContestEntryStatus.SUBMITTED : ContestEntryStatus.DRAFT),
       openPickSlot: entry.openPickSlot ?? null,
-      canAddEntry: entry.canAddEntry ?? false,
+      addEntryRefusal: 'addEntryRefusal' in entry ? entry.addEntryRefusal ?? null : 'TEAM_ENTRIES_USED',
     })),
     answeredAt: '2026-04-01T12:00:00.000Z',
     checkAgainAt: null,

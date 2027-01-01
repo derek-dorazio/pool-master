@@ -5,8 +5,7 @@
  */
 import {
   compareByEnumOrder,
-  ContestEntryStatus,
-  contestEntrySlotStatus,
+  isEntrySubmittedOn,
   ContestStatus,
   ContestType,
   currentCoveredSlot,
@@ -72,7 +71,7 @@ export async function entrySlotRefusals(
   if (!own) return everySlot(SlotPicksRefusal.NOT_OWN_ENTRY);
   if (contest.contestType === ContestType.SQUARES) return everySlot(SlotPicksRefusal.CONTEST_NOT_PICKING);
   const refusalOf = (contestSeasonSlotId: string, windows: readonly EventTiming[], close: SlotPicksClose, standing: Pick<SlotPicksEntry, 'out' | 'onlyPickLocked'>) => (
-    slotPicksRefusalOverWindows(contest, windows, close, { own, submitted: contestEntrySlotStatus(entry, contestSeasonSlotId) === ContestEntryStatus.SUBMITTED, ...standing }, now));
+    slotPicksRefusalOverWindows(contest, windows, close, { own, submitted: isEntrySubmittedOn(entry, contestSeasonSlotId), ...standing }, now));
 
   const engine = isPredictionContestType(contest.typeDefinition) ? getPredictionEngine(contest.typeDefinition.code) : null;
   if (engine?.pickWindow !== PickWindow.UNTIL_MATCH_START) {

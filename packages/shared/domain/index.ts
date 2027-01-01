@@ -100,6 +100,7 @@ export * from './lock-time';
 export * from './game-overdue';
 export * from './start-watch';
 export * from './release-checks';
+export * from './commissioner-notices';
 export * from './customers';
 export * from './sport-league-overview';
 export * from './sport-league-page';

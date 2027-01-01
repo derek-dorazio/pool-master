@@ -5300,6 +5300,12 @@
     },
     {
       "file": "scripts/retired-names.json",
+      "key": "canAddEntry",
+      "now": 0,
+      "reason": "retired by #4445"
+    },
+    {
+      "file": "scripts/retired-names.json",
       "key": "BACKGROUND_JOB_KINDS",
       "now": 0,
       "reason": "retired by #4422"
