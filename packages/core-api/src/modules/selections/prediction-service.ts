@@ -374,8 +374,6 @@ export interface VoidedGamePickView {
 export interface GamePicksSurvivorView {
   /** The week that put the entry out, by its covered slot (#2634); null while it stands. */
   eliminatedInSlotId: string | null;
-  /** The teams, by participant, the entry picked in its other submitted weeks, each with the week (its covered slot) it was picked in; null to anyone but its own team, as they would show picks not yet revealed. */
-  usedTeams: { participantId: string; contestSeasonSlotId: string }[] | null;
   /** Every week of the season, each a covered slot with its number and name, in play order (#2016, 18.A0). */
   slotWeeks: SurvivorSlotWeek[];
 }
@@ -1753,9 +1751,6 @@ export class PredictionService {
       slate: slateView(context.slate),
       survivor: context.season === null ? null : {
         eliminatedInSlotId: this.eliminatedInSlotShown(context.season),
-        usedTeams: ownEntry
-          ? [...context.season.usedTeamSlots].map(([participantId, contestSeasonSlotId]) => ({ participantId, contestSeasonSlotId }))
-          : null,
         slotWeeks: [...context.season.slotWeeks],
       },
       status,

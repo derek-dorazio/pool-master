@@ -101,20 +101,24 @@ function fixtureCanEdit(week: Pick<GamePicksResponse, 'games' | 'ownEntry' | 'st
 }
 
 /** What the API works out for each game of a week (#4294): whether it takes a pick, why a side cannot be picked, and an outcome only once its pick has locked. */
-function asAnswered(week: Pick<GamePicksResponse, 'canEdit' | 'games' | 'survivor'>): Game[] {
+function asAnswered(week: Pick<GamePicksResponse, 'canEdit' | 'games'>): Game[] {
   return week.games.map((each) => {
     const canPick = week.canEdit && !each.locked && each.inSlate;
     return {
       ...each,
       canPick,
       pick: each.pick === null || each.locked ? each.pick : { ...each.pick, outcome: null, points: null, survivorOutcome: null },
-      sides: each.sides.map((side) => {
-        const used = canPick ? week.survivor?.usedTeams?.find((one) => one.participantId === side.predictedTeam?.participantId) : undefined;
-        const slot = week.survivor?.slotWeeks.find((one) => one.contestSeasonSlotId === used?.contestSeasonSlotId);
-        return slot === undefined ? side : { ...side, pickRefusal: 'TEAM_USED' as const, usedInSlot: { contestSeasonSlotId: slot.contestSeasonSlotId, name: slot.name } };
-      }),
+      sides: each.sides.map((side) => (canPick ? side : { ...side, pickRefusal: null, usedInSlot: null })),
     };
   });
+}
+
+/** The games with one team already used in an earlier week: each side it is on says so, naming the week. */
+function withTeamUsed(games: readonly Game[], participantId: string, usedInSlot: { contestSeasonSlotId: string; name: string }): Game[] {
+  return games.map((each) => ({
+    ...each,
+    sides: each.sides.map((side) => (side.predictedTeam?.participantId === participantId ? { ...side, pickRefusal: 'TEAM_USED' as const, usedInSlot } : side)),
+  }));
 }
 
 export function pickEmWeekFixture(overrides: Partial<GamePicksResponse> = {}): GamePicksResponse {
@@ -126,7 +130,7 @@ export function pickEmWeekFixture(overrides: Partial<GamePicksResponse> = {}): G
     contestType: overrides.contestType ?? 'PICK_EM',
     survivor: overrides.survivor ?? null,
   });
-  const games = asAnswered({ canEdit, games: given, survivor: overrides.survivor ?? null });
+  const games = asAnswered({ canEdit, games: given });
   const lockedValues = games.flatMap((each) => (each.locked && each.pick !== null ? [each.pick.confidence] : []));
   return {
     contestId: 'contest-1',
@@ -276,14 +280,17 @@ export function pickEmLeaderboardFixture(overrides: Partial<PickEmLeaderboardRes
  * week is called Week 5 and the week on screen, its second, Week 6.
  */
 export function survivorWeekFixture(overrides: Partial<GamePicksResponse> = {}): GamePicksResponse {
+  const week5 = { contestSeasonSlotId: 'contest-slot-week-5', name: 'Week 5' };
+  // A season given without that week has no pick in it, so no team used.
+  const hasWeek5 = overrides.survivor?.slotWeeks.some((week) => week.contestSeasonSlotId === week5.contestSeasonSlotId) ?? true;
+  const games = overrides.games ?? week1Games();
   return pickEmWeekFixture({
     contestType: 'SURVIVOR',
     mode: null,
     survivor: {
       eliminatedInSlotId: null,
-      usedTeams: [{ participantId: NFL_TEAMS.bills.participantId, contestSeasonSlotId: 'contest-slot-week-5' }],
       slotWeeks: [
-        { contestSeasonSlotId: 'contest-slot-week-5', weekNumber: 1, name: 'Week 5', roundOfEvent: false },
+        { ...week5, weekNumber: 1, roundOfEvent: false },
         { contestSeasonSlotId: 'contest-slot-week-1', weekNumber: 2, name: 'Week 6', roundOfEvent: false },
       ],
     },
@@ -292,6 +299,7 @@ export function survivorWeekFixture(overrides: Partial<GamePicksResponse> = {}):
     points: null,
     maxPossiblePoints: null,
     ...overrides,
+    games: hasWeek5 ? withTeamUsed(games, NFL_TEAMS.bills.participantId, week5) : games,
   });
 }
 
@@ -350,7 +358,9 @@ export function playoffSurvivorFixture(overrides: Partial<GamePicksResponse> = {
       game(2, WEEK_2_START, NFL_TEAMS.bears, NFL_TEAMS.packers, { roundNumber: 2, slot: PLAYOFF_ROUND_SLOTS[1], sportEventRoundMatchId: 'match-3' }),
     ],
   };
-  const games = roundGames[round];
+  const games = round === 2
+    ? withTeamUsed(roundGames[2], NFL_TEAMS.bills.participantId, { contestSeasonSlotId: 'slot-round-1', name: 'Conference Championship' })
+    : roundGames[1];
   return survivorWeekFixture({
     sportEventId: 'playoffs',
     contestSeasonSlotId: `slot-round-${String(round)}`,
@@ -359,7 +369,6 @@ export function playoffSurvivorFixture(overrides: Partial<GamePicksResponse> = {
     pickedCount: games.filter((each) => each.pick !== null).length,
     survivor: {
       eliminatedInSlotId: null,
-      usedTeams: round === 2 ? [{ participantId: NFL_TEAMS.bills.participantId, contestSeasonSlotId: 'slot-round-1' }] : [],
       slotWeeks: PLAYOFF_SLOT_WEEKS,
     },
     games,
