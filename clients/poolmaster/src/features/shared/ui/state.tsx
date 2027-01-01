@@ -24,6 +24,11 @@ function frame(size: StateSize) {
   return size === "tile" ? "overflow-hidden rounded-lg border border-border bg-card" : undefined;
 }
 
+/** That card is a light surface wherever it sits, so what is in it reads on it inside a navy panel too. */
+function surface(size: StateSize) {
+  return size === "tile" ? "default" : undefined;
+}
+
 // Placeholder bars stagger their widths so they read as rows, not as one block.
 const PLACEHOLDER_WIDTHS = ["w-3/4", "w-1/2", "w-2/3", "w-3/5"];
 
@@ -41,7 +46,7 @@ type LoadingStateProps = {
 /** Something is still loading: a spinner and what it is, plus faint placeholder rows for a list. */
 export function LoadingState({ body = loadingText(), lineId, rows = 0, size = "tile", testId }: LoadingStateProps) {
   return (
-    <div aria-live="polite" className={frame(size)} data-testid={testId} role="status">
+    <div aria-live="polite" className={frame(size)} data-surface={surface(size)} data-testid={testId} role="status">
       <p className={cn("flex items-center gap-2.5 text-sm text-muted-foreground", linePadding(size))} id={lineId}>
         <span
           aria-hidden="true"
@@ -93,6 +98,7 @@ export function ErrorState({ action, body, isRetrying = false, lineId, onRetry, 
   return (
     <div
       className={cn("flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-destructive", linePadding(size), frame(size))}
+      data-surface={surface(size)}
       data-testid={testId}
       ref={ref}
       role="alert"
@@ -130,7 +136,7 @@ export function EmptyState({ action, body, size = "tile", testId, title }: Empty
     return <p className={cn("text-sm italic text-muted-foreground", size === "inline" ? "px-4 py-3.5" : undefined)} data-testid={testId}>{body ?? title}</p>;
   }
   return (
-    <div className={cn("px-4 py-3.5", frame(size))} data-testid={testId}>
+    <div className={cn("px-4 py-3.5", frame(size))} data-surface={surface(size)} data-testid={testId}>
       {title ? <Heading level={2} variant="section">{title}</Heading> : null}
       {body ? <p className={cn("text-sm italic text-muted-foreground", title ? "mt-1" : undefined)}>{body}</p> : null}
       {hasActions(action) ? <div className="mt-3"><ActionSlot actions={action} place="state" /></div> : null}

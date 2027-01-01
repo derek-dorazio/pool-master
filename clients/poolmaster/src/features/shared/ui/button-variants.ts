@@ -11,8 +11,9 @@ export const buttonVariants = cva(
     variants: {
       variant: {
         primary: "bg-primary text-primary-foreground hover:opacity-90",
+        /** Reads the surface it is on from the theme: a plain button on a page, the navy look on a navy panel. */
         secondary:
-          "border border-border bg-background text-foreground hover:bg-muted/40",
+          "border border-[color:var(--button-secondary-border)] bg-[var(--button-secondary-surface)] [color:var(--button-secondary-text)] hover:bg-[var(--button-secondary-hover-surface)]",
         subtle:
           "border border-primary/30 bg-primary/10 text-foreground hover:border-primary/40 hover:bg-primary/15",
         ghost: "text-foreground hover:bg-muted/50",
