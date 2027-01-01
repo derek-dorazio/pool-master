@@ -1,11 +1,15 @@
-import { ContestEventChangeKind, CupTrophy, DigestEventState } from '@poolmaster/shared/domain';
 import {
+  ContestEventChangeKind,
+  CupTrophy,
+  DigestEventState,
   ContestResultsKind,
   EmailChangedBy,
   EntryReceiptKind,
   EntryReminderKind,
   MemberJoinedTiming,
   StandingsMomentKind,
+} from '@poolmaster/shared/domain';
+import {
   type SystemEmailTemplateDataByKey,
   type SystemEmailTemplateKey,
 } from '../../packages/core-api/src/modules/email';
@@ -124,6 +128,7 @@ export const EMAIL_TEMPLATE_FIXTURES: { [Key in SystemEmailTemplateKey]: SystemE
     event: MASTERS_CONTEST_EVENT,
     format: TIERED_FORMAT,
     rules: MASTERS_RULES,
+    closingTimeGivenWithinHours: 24,
     entryCount: 14,
     closesAt: new Date('2026-04-09T11:40:00.000Z'),
     hoursBefore: 3,

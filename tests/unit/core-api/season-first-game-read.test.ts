@@ -5,7 +5,7 @@
  */
 import { expect } from '@jest/globals';
 import type { FirstGameCompetition } from '@poolmaster/shared/db';
-import { ProviderSyncFindingKind, ProviderSyncFindingSeverity, type ProviderDateSpan, type ProviderSyncFindingRaise, StartPrecision } from '@poolmaster/shared/domain';
+import { ProviderSyncFindingKind, ProviderSyncFindingSeverity, type ProviderDateSpan, type ProviderSyncFindingRaise, StartPrecision, FIRST_GAME_READ_WEEKS } from '@poolmaster/shared/domain';
 import type { ProviderRegularSeasonGame } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import { SeasonFirstGameRead } from '../../../packages/core-api/src/modules/events/season-first-game-read';
 import { FROZEN_CHAMPIONSHIP_YEARS, OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
@@ -14,8 +14,6 @@ import { FROZEN_CHAMPIONSHIP_YEARS, OPEN_CHAMPIONSHIP_YEARS } from '../../suppor
 const readThenWrite = async (read: Pick<SeasonFirstGameRead, 'read' | 'write'>, sportLeagueId: string, mappingId: string) => read.write(sportLeagueId, await read.read(sportLeagueId, mappingId));
 
 const DAY = 24 * 60 * 60 * 1000;
-/** The read's cap: eight weekly requests from the Season's start. */
-const FIRST_GAME_READ_WEEKS = 8;
 const SEASON_START = new Date('2026-10-01T00:00:00Z');
 const COMPETITION: FirstGameCompetition = {
   sportLeagueSeasonCompetitionId: 'regular-2027',
