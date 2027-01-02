@@ -51,7 +51,6 @@ export function EventDetailsDialog({ entries, event, onClose }: { entries: FactE
     open: true,
     testId: 'root-admin-event-details',
     title: displayString('page.rootAdmin.eventDetailsEdit', { event: name }),
-    write: saveDetailsWrite,
   };
   const takesNote = Object.values(entries).some(({ noteRequired }) => noteRequired);
   return takesNote ? (
@@ -69,6 +68,7 @@ export function EventDetailsDialog({ entries, event, onClose }: { entries: FactE
       request={({ note, ...typed }) => ({ path: { eventId: event.id }, body: { ...changedDetails(event, typed), note } })}
       schema={correctionSchema}
       values={{ ...values, note: '' }}
+      write={saveDetailsWrite}
     />
   ) : (
     <FormDialog
@@ -77,6 +77,7 @@ export function EventDetailsDialog({ entries, event, onClose }: { entries: FactE
       request={(typed) => ({ path: { eventId: event.id }, body: changedDetails(event, typed) })}
       schema={detailsSchema}
       values={values}
+      write={saveDetailsWrite}
     />
   );
 }

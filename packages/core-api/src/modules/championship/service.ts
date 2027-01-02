@@ -17,7 +17,9 @@ import {
   ContestStatus,
   countsInChampionship,
   type League,
-  type PointsProfile,
+  type LeaguePointsChoice,
+  type PlatformPointsProfile,
+  pointsChoiceOf,
   type RankedContestEntry,
   type Squad,
   squadContestFinishes,
@@ -42,7 +44,7 @@ export interface ChampionshipServiceDeps {
   /** The league's profiles and championship name come from its row, read once per request (#1176). */
   leagues: Pick<LeagueRepository, 'findById'>;
   squads: Pick<SquadRepository, 'findAllOfLeague'>;
-  pointsProfiles: Pick<PointsProfileRepository, 'findForLeague'>;
+  pointsProfiles: Pick<PointsProfileRepository, 'findPlatform' | 'findByIds'>;
   championshipProfiles: Pick<ChampionshipProfileRepository, 'findAll'>;
   logger?: ChampionshipLogger;
 }
@@ -55,7 +57,9 @@ interface ChampionshipProfileChoiceView {
 
 /** What a league's championship settings pick from (#2035), counted for one year. */
 export interface ChampionshipProfilesView {
-  pointsProfiles: PointsProfile[];
+  pointsProfiles: PlatformPointsProfile[];
+  /** The points the league is on now. */
+  currentPoints: LeaguePointsChoice;
   championshipProfiles: ChampionshipProfileChoiceView[];
   /** The year's final contests that can count (squares never do). */
   finalContestCount: number;
@@ -173,17 +177,20 @@ export class ChampionshipService {
 
   /**
    * What the league's championship settings pick from (#2035): every points profile it can pick,
-   * and every championship profile with how many of `year`'s final contests it would count, so
+   * the points it is on now, and every championship profile with how many of `year`'s final contests it would count, so
    * the settings page can warn when "Cup contests" counts none.
    */
   async listProfiles(leagueId: string, year: number): Promise<ChampionshipProfilesView> {
-    await this.requireLeague(leagueId, year);
-    const [pointsProfiles, championshipProfiles, finalContests, cupContestIds] = await Promise.all([
-      this.deps.pointsProfiles.findForLeague(leagueId),
+    const { platformPointsProfileId } = await this.requireLeague(leagueId, year);
+    const [pointsProfiles, [current], championshipProfiles, finalContests, cupContestIds] = await Promise.all([
+      this.deps.pointsProfiles.findPlatform(),
+      this.deps.pointsProfiles.findByIds([platformPointsProfileId]),
       this.deps.championshipProfiles.findAll(),
       this.deps.finalContests.findOfYear(leagueId, year),
       this.deps.cupContests.findIdsCountedInCups(leagueId, [year]),
     ]);
+    // A foreign key holds the league to a profile that exists.
+    if (current === undefined) throw new Error(`Points profile ${platformPointsProfileId} of league ${leagueId} was not found.`);
     // A contest whose type ranks no entries writes no finishes, so it never counts (#2022).
     const countable = finalContests.filter((contest) => contest.typeDefinition.ranksEntries);
     this.deps.logger?.debug({
@@ -192,6 +199,7 @@ export class ChampionshipService {
     }, 'Listed the championship profiles');
     return {
       pointsProfiles,
+      currentPoints: pointsChoiceOf(current),
       championshipProfiles: championshipProfiles.map((profile) => ({
         profile,
         countedContestCount: countable.filter((contest) => countsInChampionship(profile, contest.id, cupContestIds)).length,

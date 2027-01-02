@@ -4837,6 +4837,20 @@ export type PointsProfileKind = (typeof PointsProfileKind)[keyof typeof PointsPr
 /** No natural order: A to Z by its display strings. */
 export const PointsProfileKindOrder = alphabeticalOrder('PointsProfileKind');
 
+/** Where a league's cup and championship points come from (#4267), in the order a commissioner is offered them. */
+export const PointsSource = {
+  /** A platform points profile the league picked. */
+  PROFILE: 'PROFILE',
+  /** The league's own points for 1st, 2nd and so on. */
+  CUSTOM: 'CUSTOM',
+} as const;
+export type PointsSource = (typeof PointsSource)[keyof typeof PointsSource];
+
+export const PointsSourceOrder = explicitOrder<PointsSource>({
+  [PointsSource.PROFILE]: 0,
+  [PointsSource.CUSTOM]: 1,
+});
+
 /**
  * Which finishes a league championship counts (#2035). ALL_FINISHES: every contest's.
  * CUP_CONTESTS: only those of contests that count in a sports league cup. Medals, records and the

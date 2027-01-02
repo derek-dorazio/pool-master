@@ -14,6 +14,7 @@ import {
   CUSTOM_POINTS_MAX_PLACES,
   PodiumPlace,
   PointsProfileKind,
+  PointsSource,
   SlotKind,
   SquadStatus,
   TeamIconKey,
@@ -143,15 +144,28 @@ export const PointsProfilePlaceDtoSchema = z.object({
   points: z.number().int().min(0).describe('Whole points the place earns.'),
 }).describe('What one place earns on a points profile.');
 
-const PointsProfileDtoSchema = z.object({
+const PointsProfileOptionDtoSchema = z.object({
   id: z.uuid(),
-  code: z.string().nullable().describe('A platform profile\'s key, such as STANDARD, which its display strings are keyed by; null for the league\'s own custom points.'),
+  code: z.string().describe('The profile\'s key, such as STANDARD, which its display strings are keyed by.'),
   kind: z.enum(PointsProfileKind).describe('TABLE: each place\'s points from `places`, then `pointsAfterTable` for every place after them. FIELD_BEATEN: one point per entry finished behind, plus one.'),
   pointsAfterTable: z.number().int().describe('A TABLE profile\'s points for every place after `places`: 5 on Standard, else 0.'),
   places: z.array(PointsProfilePlaceDtoSchema).describe('A TABLE profile\'s places, 1st first; empty for FIELD_BEATEN.'),
   preview: z.array(PointsProfilePlaceDtoSchema).describe('What the first places earn, 1st first, in a field of the list\'s `previewEntryCount`: the settings preview.'),
-}).describe('A points profile: a table of what each finishing place earns in cups and the championship. Profiles never change; a league\'s custom points are a profile of its own, made new on each change.');
-export type PointsProfileDto = z.infer<typeof PointsProfileDtoSchema>;
+}).describe('A platform points profile a league can pick: a table of what each finishing place earns in cups and the championship. Profiles never change.');
+export type PointsProfileOptionDto = z.infer<typeof PointsProfileOptionDtoSchema>;
+
+/** The two ways a league's points are chosen (#4267), each with its one key: what the settings read answers and their save sends. */
+export const PickedPointsShape = {
+  pointsSource: z.literal(PointsSource.PROFILE).describe('The league scores on a platform points profile.'),
+  platformPointsProfileId: z.uuid().describe('The platform points profile, one of `pointsProfiles` on the championship profiles list.'),
+};
+export const CustomPointsShape = {
+  pointsSource: z.literal(PointsSource.CUSTOM).describe('The league scores on its own points.'),
+  customPoints: z.array(z.number().int().min(0).max(CUSTOM_POINTS_MAX)).min(1).max(CUSTOM_POINTS_MAX_PLACES)
+    .describe('The league\'s own points, 1st place first, never more for a place than for the one above it; every place after the last earns 0.'),
+};
+const LeaguePointsDtoSchema = z.discriminatedUnion('pointsSource', [z.object(PickedPointsShape), z.object(CustomPointsShape)])
+  .describe('What the league\'s open cups and open championship year score on, in the form the championship settings save takes it.');
 
 const ChampionshipProfileDtoSchema = z.object({
   id: z.uuid(),
@@ -162,17 +176,19 @@ const ChampionshipProfileDtoSchema = z.object({
 export type ChampionshipProfileDto = z.infer<typeof ChampionshipProfileDtoSchema>;
 
 export const ChampionshipProfilesResponseSchema = z.object({
-  pointsProfiles: z.array(PointsProfileDtoSchema).describe('What the league can pick: every platform profile, then its own custom points when it is on them.'),
+  pointsProfiles: z.array(PointsProfileOptionDtoSchema).describe('Every platform points profile, by code: what the league can pick in place of its own points.'),
+  currentPoints: LeaguePointsDtoSchema,
   championshipProfiles: z.array(ChampionshipProfileDtoSchema).describe('Every championship profile.'),
   finalContestCount: z.number().int().describe('The year\'s final contests that can count in the championship (squares never do): the "15" of "12 of 15 contests".'),
   previewEntryCount: z.number().int().describe('The field each profile\'s preview is scored in, since FIELD_BEATEN\'s points depend on how many entered.'),
   customPointsMaxPlaces: z.number().int().describe(`The most places custom points can list (${String(CUSTOM_POINTS_MAX_PLACES)}); a save with more is refused with 400.`),
   customPointsMax: z.number().int().describe(`The most whole points one place can earn on custom points (${String(CUSTOM_POINTS_MAX)}); a save above it is refused with 400.`),
-}).describe('The league\'s choices for its championship settings: the points profiles and championship profiles it can pick, with what each covers this year, and the bounds custom points must keep.');
+}).describe('The league\'s choices for its championship settings: the points profiles and championship profiles it can pick, with what each covers this year, the points it is on now, and the bounds custom points must keep.');
 export type ChampionshipProfilesResponse = z.infer<typeof ChampionshipProfilesResponseSchema>;
 
 registerSchema('PointsProfilePlaceDto', PointsProfilePlaceDtoSchema);
-registerSchema('PointsProfileDto', PointsProfileDtoSchema);
+registerSchema('PointsProfileOptionDto', PointsProfileOptionDtoSchema);
+registerSchema('LeaguePointsDto', LeaguePointsDtoSchema);
 registerSchema('ChampionshipProfileDto', ChampionshipProfileDtoSchema);
 registerSchema('ChampionshipProfilesResponse', ChampionshipProfilesResponseSchema);
 registerSchema('ChampionshipSquadDto', ChampionshipSquadDtoSchema);

@@ -1,16 +1,25 @@
 import { profileWords, displayString } from '@poolmaster/contract/display-strings';
-import type { ChampionshipProfileDto, ChampionshipProfilesResponse, PointsProfileDto } from '@/lib/api';
+import { assertNever, PointsSource } from '@poolmaster/contract';
+import type { ChampionshipProfileDto, ChampionshipProfilesResponse, LeaguePointsDto, PointsProfileOptionDto } from '@/lib/api';
 import { formatNumberList, formatOrdinal } from '@/features/shared/ui';
 
-/**
- * A points profile's words (#2035): a platform profile's name and line are the display strings
- * seeded for its code; the league's own custom points read as their places.
- */
-export function pointsProfileWords(profile: PointsProfileDto): { name: string; description: string | null } {
-  if (profile.code === null) {
-    return { name: displayString('page.championships.customPoints', { points: formatNumberList(profile.places.map((row) => row.points)) }), description: null };
-  }
+/** A platform points profile's name and line, seeded for its code (#2035). */
+export function pointsProfileWords(profile: Pick<PointsProfileOptionDto, 'code'>): { name: string; description: string | null } {
   return profileWords('pointsProfile', { code: profile.code, name: profile.code });
+}
+
+/** The name of the points a league is on: its platform profile's, or its own points written out. */
+export function currentPointsName({ currentPoints, pointsProfiles }: { currentPoints: LeaguePointsDto; pointsProfiles: readonly PointsProfileOptionDto[] }): string | null {
+  switch (currentPoints.pointsSource) {
+    case PointsSource.CUSTOM:
+      return displayString('page.championships.customPoints', { points: formatNumberList(currentPoints.customPoints) });
+    case PointsSource.PROFILE: {
+      const picked = profileById(pointsProfiles, currentPoints.platformPointsProfileId);
+      return picked === null ? null : pointsProfileWords(picked).name;
+    }
+    default:
+      return assertNever(currentPoints);
+  }
 }
 
 /** A championship profile's name and line, seeded for its code. */
@@ -47,7 +56,7 @@ export function parseCustomPoints(text: string, limits: CustomPointsLimits): { p
   return { points, error: null };
 }
 
-/** Places for the points typed, 1st first, as the save sends them. */
+/** Places for the points typed, 1st first, as the preview lists them. */
 export function customPlaces(points: readonly number[]): { place: number; points: number }[] {
   return points.map((value, index) => ({ place: index + 1, points: value }));
 }

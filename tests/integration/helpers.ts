@@ -1560,11 +1560,11 @@ export async function cleanupTestData(): Promise<void> {
     where: { email: { endsWith: INTEGRATION_TEST_EMAIL_DOMAIN } },
   });
 
+  // The outbox keeps an email when what it is about goes, and Findings counts every failed one, whoever
+  // it was for (#4595), so all of them go, and before the leagues they are about.
+  await prisma.emailMessage.deleteMany();
+
   if (leagueIds.length > 0) {
-    // The outbox keeps an email when what it is about goes, so the test leagues' emails go first.
-    await prisma.emailMessage.deleteMany({
-      where: { leagueId: { in: leagueIds } },
-    });
     await prisma.squadMembership.deleteMany({
       where: { leagueId: { in: leagueIds } },
     });

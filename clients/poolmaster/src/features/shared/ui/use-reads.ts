@@ -114,13 +114,14 @@ export function isOneRead(reads: Reads): reads is Read {
  * error flag. A sibling that names the same read shares its cache entry, so nothing is read twice.
  *
  * `waitsForLatest` is for a piece that takes the answer once (`FormDialog`): an earlier answer
- * still in the cache counts as loading while it is read again, and as failed when that goes wrong.
+ * still in the cache counts as loading while it is read again, or waits for a connection to be
+ * read again, and as failed when that goes wrong.
  */
 export function useReads<TReads extends Reads>(reads: TReads, { waitsForLatest = false }: { waitsForLatest?: boolean } = {}): ReadsState<ReadsData<TReads>> {
   const named: [string, Read][] = isOneRead(reads) ? [["", reads]] : Object.entries<Read>(reads);
   // Each read keeps its own answer type in `ReadsData`; the list React Query runs has one type for all.
   const results = useQueries({ queries: named.map(([, read]) => read as UseQueryOptions) });
-  const queries = waitsForLatest ? results.map((result) => (result.isFetching || result.isError ? { ...result, data: undefined } : result)) : results;
+  const queries = waitsForLatest ? results.map((result) => (result.isFetching || result.isPaused || result.isError ? { ...result, data: undefined } : result)) : results;
   return readsState(queries, () => {
     const data: unknown = isOneRead(reads)
       ? results[0]?.data

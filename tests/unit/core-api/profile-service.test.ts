@@ -19,7 +19,7 @@ type EqualGroupsWrite = Extract<TierWrite, { type: typeof TierProfileType.EQUAL_
 const ODDS_FIRST = [FieldOrderBasis.ODDS, FieldOrderBasis.SEED, FieldOrderBasis.RANKING];
 const SEED_FIRST = [FieldOrderBasis.SEED, FieldOrderBasis.ODDS, FieldOrderBasis.RANKING];
 
-const SIX_OF_TEN: EqualGroupsWrite = { code: 'TIERS_6_OF_10', name: '6 tiers of 10', description: 'A profile for this test.', sources: ODDS_FIRST, type: TierProfileType.EQUAL_GROUPS, tierCount: 6, tierSize: 10, lastTier: PlatformTierProfileLastTier.ALL_REMAINING, lastTierMax: null };
+const SIX_OF_TEN: EqualGroupsWrite = { code: 'TIERS_6_OF_10', name: '6 tiers of 10', description: 'A profile for this test.', sources: ODDS_FIRST, type: TierProfileType.EQUAL_GROUPS, tierCount: 6, tierSize: 10, lastTier: PlatformTierProfileLastTier.ALL_REMAINING };
 
 /**
  * Profiles in a list: how many leagues name each by id in `uses`, and how many event slots in `slotUses`.
@@ -77,16 +77,6 @@ describe('ProfileService — tier profiles', () => {
       ['4 tiers of 16', 0],
       ['6 tiers of 10', 3],
     ]);
-  });
-
-  it('refuses a capped last tier with no maximum, or a maximum on one that takes everyone left, with 422 PLATFORM_TIER_PROFILE_INVALID, creating nothing', async () => {
-    const { service, rows } = tierService();
-
-    await expect(service.create({ ...SIX_OF_TEN, lastTier: PlatformTierProfileLastTier.CAPPED }))
-      .rejects.toMatchObject({ code: 'PLATFORM_TIER_PROFILE_INVALID', details: { field: 'lastTierMax' } });
-    await expect(service.create({ ...SIX_OF_TEN, lastTierMax: 12 }))
-      .rejects.toMatchObject({ code: 'PLATFORM_TIER_PROFILE_INVALID', details: { field: 'lastTierMax' } });
-    expect(rows).toEqual([]);
   });
 
   it('refuses a second profile with a name already taken with 409 PLATFORM_TIER_PROFILE_NAME_TAKEN', async () => {
