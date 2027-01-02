@@ -800,7 +800,7 @@ export class SportLeagueService {
   /**
    * 404 PLATFORM_TIER_PROFILE_NOT_FOUND for a named tier profile
    * that does not exist; 422 PROFILE_FIRST_SOURCES_DIFFER when the league's tier and pricing
-   * profiles, as they would be after the update, start with different sources (#2160); 422
+   * profiles, as they would be after the update, start with different sources (#2160); 409
    * PLATFORM_TIER_PROFILE_TIER_TOO_SMALL for a tier profile `assertPlayoffTiersFilled` refuses.
    */
   private async assertProfilesFit(sportLeague: Pick<SportLeague, 'id' | 'name' | 'pricingProfile'>, named: Partial<SportLeagueProfiles>): Promise<void> {

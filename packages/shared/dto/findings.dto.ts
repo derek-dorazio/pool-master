@@ -13,10 +13,10 @@ import { ProviderSyncFindingDtoSchema } from './sync-findings.dto';
 const FindingsRowDtoSchema = z.object({
   rowId: z.string().describe('The list\'s key for the row, unique within one answer: its source\'s own key as it is (a sync finding\'s id, a failed job\'s id, the subjectId of a row of overrides, the templateKey of a kind of email). Never parsed and never sent back: every action addresses the source by its own id (`finding.id`, `failedJob.id`, `overrideRow.subjectId`).'),
   source: z.enum(FindingsRowSource).describe('Where the row comes from: a sync finding (`finding`), a background job that failed for good and needs a root admin (`failedJob`, #3309), the findings about the overrides of one of our rows (`overrideRow`, #3284 slices 7+8), or the emails of one kind that failed on our side (`failedEmail`, #4595).'),
-  status: z.enum(ProviderSyncFindingStatus).describe('Where the row stands, as this list shows and filters it; a failed job and an email store no such status: a sync finding\'s own status; OPEN for a row of overrides while any of its findings is; always OPEN for a failed job and for failed emails, which are listed only while they are.'),
+  status: z.enum(ProviderSyncFindingStatus).describe('Where the row stands, as this list shows and filters it; a failed job and an email store no such status: a sync finding\'s own status; for a row of overrides, its first finding\'s, so OPEN while any of them is and otherwise what its most serious one was closed as; always OPEN for a failed job and for failed emails, which are listed only while they are.'),
   sportLeague: z.object({ id: z.uuid(), name: z.string() }).nullable().describe('The sport league it is about: every sync finding has one; null for a job about none, and for emails.'),
   sportEvent: z.object({ id: z.uuid(), ...EVENT_NAME_FIELDS }).nullable().describe('The event it is about; null when it names none.'),
-  severity: z.enum(ProviderSyncFindingSeverity).describe('How serious it is: a sync finding\'s own severity; ERROR for a failed job and for failed emails.'),
+  severity: z.enum(ProviderSyncFindingSeverity).describe('How serious it is: a sync finding\'s own severity; for a row of overrides, its most serious open finding\'s, or its most serious one\'s when none is open; ERROR for a failed job and for failed emails.'),
   needsAction: z.boolean().describe('Whether it needs a root admin\'s action now: a sync finding\'s needsAction, and true for every failed job and every kind of failed email here. countProviderSyncFindings counts these.'),
   at: DateTimeSchema.describe('When it was last seen: a sync finding\'s lastSeenAt, when the job failed, or when the newest of the failed emails was queued.'),
   finding: ProviderSyncFindingDtoSchema.nullable().describe('The sync finding, with the actions it offers; null for any other source.'),
@@ -29,8 +29,8 @@ const FindingsRowDtoSchema = z.object({
   overrideRow: z.object({
     subject: z.enum(AdminOverrideSubject).describe('The kind of row the overrides hang on (getAdminOverrideSubjectRow\'s subject).'),
     subjectId: z.uuid().describe('The row\'s id: getAdminOverrideSubjectRow reads it with what each value offers, and its Remove and Keep act on it together.'),
-    findings: z.array(ProviderSyncFindingDtoSchema).min(1).describe('The row\'s open and kept findings about its overrides (FEED_DISAGREES_WITH_OVERRIDE, ADMIN_FILL_REPLACED), one per fact, most serious first, each with the actions it offers.'),
-  }).nullable().describe('For ADMIN_OVERRIDE_ROW (#3284 slices 7+8): every finding about the overrides of one Game side, Game, field row or Season, as one row however many of its facts have findings; its severity is its most serious finding\'s, at its latest sighting, and it needs action while any finding does. Null for any other source.'),
+    findings: z.array(ProviderSyncFindingDtoSchema).min(1).describe('The row\'s open and kept findings about its overrides (FEED_DISAGREES_WITH_OVERRIDE, ADMIN_FILL_REPLACED), one per fact, the open ones first, most serious first among them and among the rest, each with the actions it offers.'),
+  }).nullable().describe('For ADMIN_OVERRIDE_ROW (#3284 slices 7+8): every finding about the overrides of one Game side, Game, field row or Season, as one row however many of its facts have findings; its first finding gives its severity and status, and what to call it; it is at its latest sighting, and it needs action while any finding does. Null for any other source.'),
 }).describe('One row of the Findings list (#3309).');
 
 export type FindingsRowDto = z.infer<typeof FindingsRowDtoSchema>;

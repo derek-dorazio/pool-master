@@ -367,7 +367,7 @@ describe('UpcomingStartsReader.findStartFindingGames: the Games a start finding\
   });
 });
 
-describe('GET /api/v1/ingestion/sync-findings: a start finding offers its kickoff entry (#3497)', () => {
+describe('GET /api/v1/ingestion/findings: a start finding offers its kickoff entry (#3497)', () => {
   it('offers Enter kickoff on a missing kickoff\'s scheduled Game and on a slot\'s earliest placed Game, naming each Game, and not on a Game under way nor a slot with no Game', async () => {
     const now = new Date();
     const sportLeagueId = await syncedLeague();

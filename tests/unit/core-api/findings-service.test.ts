@@ -90,6 +90,19 @@ describe('FindingsService', () => {
     ]);
   });
 
+  it('lists a row of overrides under its open finding and that one\'s severity, not under a more serious one already resolved', async () => {
+    const rows = await service([
+      aboutOverride('closed', ProviderSyncFindingSeverity.WARNING, minutesAgo(1), AdminOverrideFact.GAME_PERIOD_SCORES, 'side-1', ProviderSyncFindingStatus.RESOLVED),
+      aboutOverride('still-open', ProviderSyncFindingSeverity.INFO, minutesAgo(2), AdminOverrideFact.GAME_SIDE_SCORE, 'side-1'),
+      aboutOverride('all-closed', ProviderSyncFindingSeverity.WARNING, minutesAgo(3), AdminOverrideFact.GAME_SIDE_SCORE, 'side-2', ProviderSyncFindingStatus.WAIVED),
+    ], []).list();
+
+    expect(rows.map((row) => [row.severity, row.status, row.needsAction, row.at, row.source === FindingsRowSource.ADMIN_OVERRIDE_ROW ? row.overrideRow.findings.map((view) => view.finding.id) : null])).toEqual([
+      [ProviderSyncFindingSeverity.WARNING, ProviderSyncFindingStatus.WAIVED, false, minutesAgo(3), ['all-closed']],
+      [ProviderSyncFindingSeverity.INFO, ProviderSyncFindingStatus.OPEN, false, minutesAgo(1), ['still-open', 'closed']],
+    ]);
+  });
+
   it('gives every row an id of its own, a status and what it is about: the finding\'s, the row the overrides hang on, the failed job\'s and the kind of email', async () => {
     const sportLeague = { id: 'league-2', name: 'NBA' };
     const email: FailedEmailKind = { templateKey: EmailTemplateKey.CONTEST_RESULTS, failedCount: 1, newestQueuedAt: minutesAgo(5), newestError: null };

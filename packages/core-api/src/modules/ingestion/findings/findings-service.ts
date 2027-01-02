@@ -61,31 +61,33 @@ export class FindingsService {
 
   /**
    * Every row, most serious first by the severity's declared order, then most recently seen first.
-   * A row of a row's overrides takes its most serious finding's severity and its latest sighting,
-   * and needs action while any of its findings does; its findings keep the list's order.
+   * A row of a row's overrides lists its open findings before the closed ones, each group in the
+   * list's order, and takes its severity and status from the first: a closed finding speaks for the
+   * row only when none is open. It takes its latest sighting, and needs action while any finding does.
    */
   async list(): Promise<FindingsRow[]> {
     const [findings, failures, failedEmails] = await Promise.all([this.deps.syncFindings.list(), this.deps.failedJobs.listOpenFailures(), this.deps.failedEmails.findKindsWithOpenFailure()]);
-    const grouped = groupFindingsIntoRows(findings.map((view) => ({ view, adminOverride: view.finding.adminOverride })));
+    const isOpen = ({ finding }: ProviderSyncFindingView) => finding.status === ProviderSyncFindingStatus.OPEN;
+    const openFirst = [...findings.filter(isOpen), ...findings.filter((view) => !isOpen(view))];
+    const grouped = groupFindingsIntoRows(openFirst.map((view) => ({ view, adminOverride: view.finding.adminOverride })));
     const rows: FindingsRow[] = [
-      ...grouped.map(({ overrideRow, findings: [first, ...rest] }): FindingsRow => {
-        const { id, sportEvent, sportLeague, status } = first.view.finding;
+      ...grouped.map(({ overrideRow, findings: [{ view }, ...rest] }): FindingsRow => {
+        const { id, severity, sportEvent, sportLeague, status } = view.finding;
         if (overrideRow === null) {
-          const { view } = first;
-          return { source: FindingsRowSource.SYNC_FINDING, rowId: id, status, sportLeague, sportEvent, severity: view.finding.severity, needsAction: providerSyncFindingNeedsAction(view.finding), at: view.finding.lastSeenAt, finding: view };
+          return { source: FindingsRowSource.SYNC_FINDING, rowId: id, status, sportLeague, sportEvent, severity, needsAction: providerSyncFindingNeedsAction(view.finding), at: view.finding.lastSeenAt, finding: view };
         }
-        const views: [ProviderSyncFindingView, ...ProviderSyncFindingView[]] = [first.view, ...rest.map(({ view }) => view)];
+        const views: [ProviderSyncFindingView, ...ProviderSyncFindingView[]] = [view, ...rest.map((each) => each.view)];
         return {
           source: FindingsRowSource.ADMIN_OVERRIDE_ROW,
           rowId: overrideRow.subjectId,
-          status: views.some((view) => view.finding.status === ProviderSyncFindingStatus.OPEN) ? ProviderSyncFindingStatus.OPEN : status,
+          // Its first finding is open when any is, and the most serious of those.
+          status,
+          severity,
           // One row of ours is in one sport league and, where it is in an event, in one.
           sportLeague,
           sportEvent,
-          // The list is most serious first, so the row's first finding is its most serious.
-          severity: first.view.finding.severity,
-          needsAction: views.some((view) => providerSyncFindingNeedsAction(view.finding)),
-          at: new Date(Math.max(...views.map((view) => view.finding.lastSeenAt.getTime()))),
+          needsAction: views.some(({ finding }) => providerSyncFindingNeedsAction(finding)),
+          at: new Date(Math.max(...views.map(({ finding }) => finding.lastSeenAt.getTime()))),
           overrideRow: { subject: overrideRow, findings: views },
         };
       }),
