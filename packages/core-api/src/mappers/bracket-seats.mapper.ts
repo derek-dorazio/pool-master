@@ -14,6 +14,7 @@ export function toSeasonSlotBracketSeatsDto(slot: SeasonSlotSeats): SeasonSlotBr
     teams: slot.teams.map((team) => ({ participantId: team.participantId, name: team.name })),
     seats: slot.seats.map((seat) => ({ id: seat.id, seedGroupId: seat.seedGroupId, groupSetPerSeason: seat.groupSetPerSeason, seed: seat.seed, matchNumber: seat.matchNumber, startingSideNumber: seat.startingSideNumber, participantId: seat.participantId, choices: seat.choices.map((team) => ({ participantId: team.participantId, name: team.name })),
       groupChoices: seat.groupChoices.map((group) => ({ seedGroupId: group.seedGroupId, choices: group.choices.map((team) => ({ participantId: team.participantId, name: team.name })) })) })),
+    seatsWithTeamCount: slot.seatsWithTeamCount,
     playInLinks: slot.playInLinks.map(toPlayInLinkDto),
     providerSeeds: slot.providerSeeds,
   };

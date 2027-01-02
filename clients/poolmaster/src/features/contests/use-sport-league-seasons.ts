@@ -33,3 +33,11 @@ export function sportLeagueSeasonsQueryOptions(sportLeagueId: string) {
 export function useSportLeagueSeasonsQuery(sportLeagueId: string) {
   return useQuery(sportLeagueSeasonsQueryOptions(sportLeagueId));
 }
+
+/** The Seasons of a sport league with slots that need dates, from the same read as its Seasons: what the League page warns about. */
+export function useSeasonsNeedingDatesQuery(sportLeagueId: string) {
+  return useQuery({
+    ...sportLeagueSeasonsQueryOptions(sportLeagueId),
+    select: (answer: SportLeagueSeasonListResponse) => answer.seasonsNeedingDates,
+  });
+}

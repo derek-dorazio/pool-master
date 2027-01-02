@@ -197,6 +197,29 @@ export function startWatchStateOf(row: StartWatchFacts, now: Date): StartWatchSt
   return untilStart <= STARTS_SOON_MS ? StartWatchState.STARTS_WITHIN_HOUR : StartWatchState.UPCOMING;
 }
 
+/** The states that need a look now: no start posted, or a start passed with the feed still calling it scheduled. */
+const ALARMING: ReadonlySet<StartWatchState> = new Set([StartWatchState.START_MISSING, StartWatchState.NOT_LIVE_AFTER_START]);
+
+/** Whether a slot, or any of its Games, needs a look now (#4402): Starting soon lists those slots first. */
+export function needsLookNow(slot: { watchState: StartWatchState; games: readonly { watchState: StartWatchState }[] }): boolean {
+  return ALARMING.has(slot.watchState) || slot.games.some((game) => ALARMING.has(game.watchState));
+}
+
+/** The states Starting soon counts above its list, in the order it shows them: the alarms, then what is next and what is on. */
+const COUNTED_STATES = [StartWatchState.NOT_LIVE_AFTER_START, StartWatchState.START_MISSING, StartWatchState.STARTS_WITHIN_HOUR, StartWatchState.LIVE] as const;
+
+/** How many slots and Games alike are in one watch state. */
+export interface StartWatchStateCount {
+  watchState: StartWatchState;
+  count: number;
+}
+
+/** How many of the slots and their Games are in each counted state (#4402); a state with none is left out. */
+export function startWatchStateCountsOf(slots: readonly { watchState: StartWatchState; games: readonly { watchState: StartWatchState }[] }[]): StartWatchStateCount[] {
+  const states = slots.flatMap((slot) => [slot.watchState, ...slot.games.map((game) => game.watchState)]);
+  return COUNTED_STATES.map((watchState) => ({ watchState, count: states.filter((state) => state === watchState).length })).filter(({ count }) => count > 0);
+}
+
 /** A slot row's facts for its actions, beyond its state. */
 export interface SlotWatchActionFacts extends LockAdjustFacts {
   state: StartWatchState;

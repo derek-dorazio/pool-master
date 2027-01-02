@@ -41,17 +41,23 @@ const SCHEDULE: IngestionScheduleConfig = {
   nextSeasonLeadDays: 60,
 };
 
+const minutes = (every: number) => ({ unit: 'MINUTES' as const, every, everySeconds: every * 60 });
+const seconds = (every: number) => ({ unit: 'SECONDS' as const, every, everySeconds: every });
+const HOURLY_READ = { IN_SEASON: minutes(360), OFFSEASON: minutes(1440) };
+const LIVE_READ = { IN_SEASON: seconds(300), OFFSEASON: seconds(300) };
+const DAILY_READ = { IN_SEASON: minutes(1440), OFFSEASON: minutes(1440) };
+
 // The schedule as the API reads it (#2086): whether each sync runs and has a switch is the API's word.
 const SCHEDULE_READ: IngestionSchedule = {
-  EVENTS: { enabled: true, intervals: HOURLY, runs: true, switchable: true },
-  FIELD: { intervals: HOURLY, runs: true, switchable: false },
-  SCORES: { enabled: true, intervals: LIVE, runs: true, switchable: true },
-  ROSTER: { intervals: DAILY, runs: true, switchable: false },
-  BOX_SCORES: { enabled: true, intervals: LIVE, runs: true, switchable: true },
+  EVENTS: { enabled: true, intervals: HOURLY_READ, runs: true, switchable: true },
+  FIELD: { intervals: HOURLY_READ, runs: true, switchable: false },
+  SCORES: { enabled: true, intervals: LIVE_READ, runs: true, switchable: true },
+  ROSTER: { intervals: DAILY_READ, runs: true, switchable: false },
+  BOX_SCORES: { enabled: true, intervals: LIVE_READ, runs: true, switchable: true },
   seasonLeadDays: 14,
   nextSeasonLeadDays: 60,
 };
-const EVENTS_OFF: IngestionSchedule = { ...SCHEDULE_READ, EVENTS: { enabled: false, intervals: HOURLY, runs: false, switchable: true } };
+const EVENTS_OFF: IngestionSchedule = { ...SCHEDULE_READ, EVENTS: { enabled: false, intervals: HOURLY_READ, runs: false, switchable: true } };
 
 function scheduleGroup(value: IngestionScheduleConfig = SCHEDULE, saved = true): SettingsGroup {
   return {
@@ -77,7 +83,7 @@ const settingRanges = {
 };
 
 function seed({ providers = [provider(), provider({ providerCode: 'TEST_DATA', providerName: 'Mock feed', status: 'DOWN', requestsPerMinute: null, webhooksEnabled: false, syncedSportLeagueCount: 0, rateLimitedJobsLast24h: 0, settings: { ...providerSettingsFixture({ webhooksEnabled: false }), id: 'provider-mock', name: 'Mock feed', connection: null, leagues: [] } })], group = scheduleGroup(), schedule = SCHEDULE_READ } = {}) {
-  mocks.listProviders.mockResolvedValue({ data: { providers, settingRanges } });
+  mocks.listProviders.mockResolvedValue({ data: { providers, healthyProviderCount: 1, settingRanges } });
   mocks.getSettingsGroup.mockResolvedValue({ data: group });
   mocks.getIngestionSchedule.mockResolvedValue({ data: schedule });
 }
@@ -278,7 +284,7 @@ describe('RootAdminProvidersPage', () => {
 
   it('checks only for a whole number while the API has sent no ranges', async () => {
     seed();
-    mocks.listProviders.mockResolvedValue({ data: { providers: [provider()] } });
+    mocks.listProviders.mockResolvedValue({ data: { providers: [provider()], healthyProviderCount: 1 } });
     renderPage();
 
     await userEvent.click(await screen.findByTestId('root-admin-provider-league-mlb'));
@@ -399,7 +405,7 @@ describe('RootAdminProvidersPage', () => {
 
   it('opens a sync in view with who last changed the schedule, then Edit saves only that sync\'s two intervals and comes back to the view', async () => {
     seed();
-    mocks.updateIngestionSchedule.mockResolvedValue({ data: { ...SCHEDULE_READ, EVENTS: { enabled: true, intervals: seasonal({ intervalMinutes: 120 }, { intervalMinutes: 1440 }), runs: true, switchable: true } } });
+    mocks.updateIngestionSchedule.mockResolvedValue({ data: { ...SCHEDULE_READ, EVENTS: { enabled: true, intervals: { IN_SEASON: minutes(120), OFFSEASON: minutes(1440) }, runs: true, switchable: true } } });
     renderPage();
 
     await userEvent.click(await screen.findByTestId('root-admin-sync-schedule-EVENTS'));
@@ -442,7 +448,7 @@ describe('RootAdminProvidersPage', () => {
   });
 
   it('shows no switch for a sync the API says has none, whichever sync it is, and saves it without one', async () => {
-    seed({ schedule: { ...SCHEDULE_READ, SCORES: { intervals: LIVE, runs: true, switchable: false } } });
+    seed({ schedule: { ...SCHEDULE_READ, SCORES: { intervals: LIVE_READ, runs: true, switchable: false } } });
     mocks.updateIngestionSchedule.mockResolvedValue({ data: SCHEDULE_READ });
     renderPage();
 

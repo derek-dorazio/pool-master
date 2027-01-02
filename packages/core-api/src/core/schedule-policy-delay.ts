@@ -5,23 +5,15 @@
  */
 
 import type { IngestionAlwaysOnSchedulePolicy, IngestionFeedSchedulePolicy } from '@poolmaster/shared/dto/config.dto';
-import type { SyncSeasonState } from '@poolmaster/shared/domain';
+import { syncIntervalOf, type SyncSeasonState } from '@poolmaster/shared/domain';
 
 /**
  * A policy's interval for a league in `state` (#2009). A policy with no switch (`enabled` absent)
- * always runs on its interval (#2086). A policy that is off, or names no interval for the state,
- * is looked at again after `recheckMs`.
+ * always runs on its interval (#2086). A policy that is off is looked at again after `recheckMs`.
  */
 export function schedulePolicyDelayMs(policy: IngestionFeedSchedulePolicy | IngestionAlwaysOnSchedulePolicy, state: SyncSeasonState, recheckMs: number): number {
   if ('enabled' in policy && !policy.enabled) {
     return recheckMs;
   }
-  const interval = policy.intervals[state];
-  if (interval.intervalSeconds) {
-    return interval.intervalSeconds * 1000;
-  }
-  if (interval.intervalMinutes) {
-    return interval.intervalMinutes * 60 * 1000;
-  }
-  return recheckMs;
+  return syncIntervalOf(policy.intervals[state]).everySeconds * 1000;
 }

@@ -259,7 +259,7 @@ describe('SportLeagueOverviewService', () => {
     const readFacts = jest.fn(async (_now: Date) => facts());
     const service = new SportLeagueOverviewService({ reader: { readFacts }, findings: { countNeedingAction: async () => ({ total: 0, sportLeagues: [], withoutSportLeague: 0 }) }, now: () => NOW });
 
-    await expect(service.listOverviews()).resolves.toHaveLength(1);
+    expect((await service.listOverviews()).sportLeagues).toHaveLength(1);
     expect(readFacts).toHaveBeenCalledWith(NOW);
   });
 
@@ -267,9 +267,17 @@ describe('SportLeagueOverviewService', () => {
     const readFacts = jest.fn(async (_now: Date) => facts({ leagues: [league({ id: 'nfl', sport: Sport.FOOTBALL, sportUrlSegment: 'football', sportDisplayOrder: 0, name: 'NFL' }), league()] }));
     const service = new SportLeagueOverviewService({ reader: { readFacts }, findings: { countNeedingAction: async () => ({ total: 3, sportLeagues: [{ sportLeagueId: 'mlb', count: 3 }], withoutSportLeague: 0 }) }, now: () => NOW });
 
-    const rows = await service.listOverviews();
+    const { sportLeagues: rows } = await service.listOverviews();
 
     expect(rows.map((row) => [row.id, row.issueCount])).toEqual([['nfl', 0], ['mlb', 3]]);
+  });
+
+  it('counts each sport once however many leagues play it, and only the sport leagues that are on', async () => {
+    const football = { sport: Sport.FOOTBALL, sportUrlSegment: 'football', sportDisplayOrder: 0 };
+    const readFacts = async () => facts({ leagues: [league({ ...football, id: 'nfl', name: 'NFL' }), league({ ...football, id: 'cfb', name: 'College Football', isActive: false }), league()] });
+    const service = new SportLeagueOverviewService({ reader: { readFacts }, findings: { countNeedingAction: async () => ({ total: 0, sportLeagues: [], withoutSportLeague: 0 }) }, now: () => NOW });
+
+    await expect(service.listOverviews()).resolves.toMatchObject({ sportCount: 2, activeSportLeagueCount: 2 });
   });
 
   it('reads as of the current time when given no clock', async () => {

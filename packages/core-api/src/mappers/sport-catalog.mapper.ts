@@ -51,6 +51,7 @@ import type {
   SportLeagueOverviewDto,
   SportLeagueParticipantOverviewDto,
   SportLeagueSeasonDto,
+  SportLeagueSeasonListResponse,
   SportLeagueSeasonSlotDto,
   SportLeagueConferenceDto,
   SportLeagueConferenceProviderCodeDto,
@@ -402,7 +403,7 @@ export function mapSportLeagueStructureToDto(structure: SportLeagueStructure): S
  * One Season with its provider ids, phases, competitions and slots (#2003, #2153), in the order the
  * domain gave them; each slot's covering event and findings count from the Season list's `counts` (#3409).
  */
-export function mapSportLeagueSeasonToDto(season: SportLeagueSeasonDetail, counts: Pick<SportLeagueSeasonList, 'events' | 'openFindingsBySlot' | 'slotStatusMoves' | 'windowRefusals'>): SportLeagueSeasonDto {
+function mapSportLeagueSeasonToDto(season: SportLeagueSeasonDetail, counts: Pick<SportLeagueSeasonList, 'events' | 'openFindingsBySlot' | 'slotStatusMoves' | 'windowRefusals'>): SportLeagueSeasonDto {
   const phases = season.phases.map((phase) => {
     const competitions = phase.competitions.map((competition) => {
       const slots = competition.slots.map((read) => {
@@ -454,6 +455,17 @@ export function mapSportLeagueSeasonToDto(season: SportLeagueSeasonDetail, count
     phases,
     slotsNeedingDates: phases.flatMap((phase) => phase.competitions).reduce((total, competition) => total + competition.slotsNeedingDates, 0),
     scheduleState: season.scheduleState,
+  };
+}
+
+/** A sport league's Seasons, with those that have slots needing dates named apart (#4402), both latest first as the domain gave them. */
+export function mapSportLeagueSeasonListToDto(list: SportLeagueSeasonList): SportLeagueSeasonListResponse {
+  const seasons = list.seasons.map((season) => mapSportLeagueSeasonToDto(season, list));
+  return {
+    seasons,
+    seasonsNeedingDates: seasons
+      .filter((season) => season.slotsNeedingDates > 0)
+      .map(({ id, name, slotsNeedingDates }) => ({ sportLeagueSeasonId: id, name, slotsNeedingDates })),
   };
 }
 

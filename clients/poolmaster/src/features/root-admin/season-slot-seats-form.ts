@@ -65,5 +65,5 @@ export function seatChanges(
 
 /** How many of a slot's seats hold a team, as the slot dialog's Seeds fact says it: "12 of 16 set". */
 export function seatsFilledText(seats: SeasonSlotBracketSeatsDto): string {
-  return `${String(seats.seats.filter((seat) => seat.participantId !== null).length)} of ${String(seats.seats.length)} set`;
+  return `${String(seats.seatsWithTeamCount)} of ${String(seats.seats.length)} set`;
 }

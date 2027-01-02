@@ -1,14 +1,14 @@
 import { LinkButton, Notice } from '@/features/shared/ui';
-import { useSportLeagueSeasonsQuery } from '@/features/contests/use-sport-league-seasons';
+import { useSeasonsNeedingDatesQuery } from '@/features/contests/use-sport-league-seasons';
 import { seasonsNeedingDatesText } from './league-structure-rows';
 
 /**
  * The League page's banner for slots that need dates (#1924): a slot its provider places by date
- * window with no window, or only a tentative one, in a Season the sync reads. The API decides
- * which slots need dates; this only counts them per Season, and goes away once none do.
+ * window with no window, or only a tentative one, in a Season the sync reads. The API says
+ * which Seasons have some and how many; this goes away once none do.
  */
 export function SlotDatesNotice({ sportLeagueId, seasonPath }: { sportLeagueId: string; seasonPath: string }) {
-  const seasonsQuery = useSportLeagueSeasonsQuery(sportLeagueId);
+  const seasonsQuery = useSeasonsNeedingDatesQuery(sportLeagueId);
   const text = seasonsNeedingDatesText(seasonsQuery.data ?? []);
   if (text === null) return null;
   return (

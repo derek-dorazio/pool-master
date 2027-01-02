@@ -167,7 +167,7 @@ describe('RootAdminSportsPage', () => {
   });
 
   it('lists the sport leagues in the order read and names each sport on its first row only', async () => {
-    listSportLeagueOverviewsMock.mockResolvedValue({ data: { sportLeagues: overviews() } });
+    listSportLeagueOverviewsMock.mockResolvedValue({ data: { sportLeagues: overviews(), sportCount: 3, activeSportLeagueCount: 3 } });
     renderPage();
     await screen.findByTestId('root-admin-sports-row-mlb');
 
@@ -178,7 +178,7 @@ describe('RootAdminSportsPage', () => {
   });
 
   it('heads the page Sports with its two tabs, Sport leagues marked and Profiles beside it', async () => {
-    listSportLeagueOverviewsMock.mockResolvedValue({ data: { sportLeagues: overviews() } });
+    listSportLeagueOverviewsMock.mockResolvedValue({ data: { sportLeagues: overviews(), sportCount: 3, activeSportLeagueCount: 3 } });
     renderPage();
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Sports' })).toBeInTheDocument();
@@ -188,7 +188,7 @@ describe('RootAdminSportsPage', () => {
   });
 
   it('shows the count line of sports and sport leagues on, and each league\'s provider', async () => {
-    listSportLeagueOverviewsMock.mockResolvedValue({ data: { sportLeagues: overviews() } });
+    listSportLeagueOverviewsMock.mockResolvedValue({ data: { sportLeagues: overviews(), sportCount: 3, activeSportLeagueCount: 3 } });
     renderPage();
 
     expect(await screen.findByTestId('root-admin-sports-counts')).toHaveTextContent('3 sports · 3 sport leagues on');
@@ -196,7 +196,7 @@ describe('RootAdminSportsPage', () => {
   });
 
   it('starts filtered to On, hiding an Off sport league until Off is ticked, and says so above the grid', async () => {
-    listSportLeagueOverviewsMock.mockResolvedValue({ data: { sportLeagues: overviews() } });
+    listSportLeagueOverviewsMock.mockResolvedValue({ data: { sportLeagues: overviews(), sportCount: 3, activeSportLeagueCount: 3 } });
     renderPage();
     await screen.findByTestId('root-admin-sports-row-mlb');
 
@@ -209,7 +209,7 @@ describe('RootAdminSportsPage', () => {
   });
 
   it('shows a chip per issue type with its count, and nothing for a league with none', async () => {
-    listSportLeagueOverviewsMock.mockResolvedValue({ data: { sportLeagues: overviews() } });
+    listSportLeagueOverviewsMock.mockResolvedValue({ data: { sportLeagues: overviews(), sportCount: 3, activeSportLeagueCount: 3 } });
     renderPage();
     await screen.findByTestId('root-admin-sports-row-nba');
 
@@ -238,7 +238,7 @@ describe('RootAdminSportsPage', () => {
   });
 
   it('lists a held release behind its chip with the failed checks, linking to its event', async () => {
-    listSportLeagueOverviewsMock.mockResolvedValue({ data: { sportLeagues: overviews() } });
+    listSportLeagueOverviewsMock.mockResolvedValue({ data: { sportLeagues: overviews(), sportCount: 3, activeSportLeagueCount: 3 } });
     renderPage();
 
     await userEvent.click(await screen.findByTestId('root-admin-sports-issue-nba-RELEASE-popover'));
@@ -250,7 +250,7 @@ describe('RootAdminSportsPage', () => {
   });
 
   it('shows only the Sync and Release chips the read gives, with no Overdue chip, since an overdue Game is a finding', async () => {
-    listSportLeagueOverviewsMock.mockResolvedValue({ data: { sportLeagues: overviews() } });
+    listSportLeagueOverviewsMock.mockResolvedValue({ data: { sportLeagues: overviews(), sportCount: 3, activeSportLeagueCount: 3 } });
     renderPage();
 
     expect(await screen.findByTestId('root-admin-sports-issue-nba-SYNC')).toBeInTheDocument();
@@ -276,7 +276,7 @@ describe('RootAdminSportsPage', () => {
   });
 
   it('opens a failed sync\'s run from behind its chip, staying on the page, and closes it again', async () => {
-    listSportLeagueOverviewsMock.mockResolvedValue({ data: { sportLeagues: overviews() } });
+    listSportLeagueOverviewsMock.mockResolvedValue({ data: { sportLeagues: overviews(), sportCount: 3, activeSportLeagueCount: 3 } });
     getProviderSyncRunMock.mockResolvedValue({
       data: {
         id: 'run-field', providerId: '6f1e9a52-0000-4000-8000-000000000001', sport: 'BASKETBALL', eventId: null, status: 'FAILED',
@@ -299,7 +299,7 @@ describe('RootAdminSportsPage', () => {
   });
 
   it('opens a sport league\'s page from its row', async () => {
-    listSportLeagueOverviewsMock.mockResolvedValue({ data: { sportLeagues: overviews() } });
+    listSportLeagueOverviewsMock.mockResolvedValue({ data: { sportLeagues: overviews(), sportCount: 3, activeSportLeagueCount: 3 } });
     renderPage();
 
     await userEvent.click(within(await screen.findByTestId('root-admin-sports-row-mlb')).getByText('BALLDONTLIE'));
@@ -308,7 +308,7 @@ describe('RootAdminSportsPage', () => {
   });
 
   it('opens a sport league\'s settings from its ⚙ without leaving the grid, showing them before Edit with its tier profile by the name seeded for its code, and closes back to the grid', async () => {
-    listSportLeagueOverviewsMock.mockResolvedValue({ data: { sportLeagues: overviews() } });
+    listSportLeagueOverviewsMock.mockResolvedValue({ data: { sportLeagues: overviews(), sportCount: 3, activeSportLeagueCount: 3 } });
     getSportLeagueSettingsMock.mockResolvedValue({ data: { sportLeague: sportLeagueFixture({ id: 'mlb', sport: 'BASEBALL', name: 'MLB', syncProviders: syncProvidersFixture() }) } });
     listPlatformTierProfilesMock.mockResolvedValue({ data: { platformTierProfiles: [{ id: PLATFORM_TIER_PROFILE_ID, code: 'SEEDS_2_4_REST', name: 'Baseball seeds' }, { id: OTHER_PLATFORM_TIER_PROFILE_ID, name: '6 tiers of 5' }] } });
     listPricingProfilesMock.mockResolvedValue({ data: { pricingProfiles: pricingProfilesFixture() } });
@@ -330,7 +330,7 @@ describe('RootAdminSportsPage', () => {
   });
 
   it('saves only the settings changed on Edit, then shows them again', async () => {
-    listSportLeagueOverviewsMock.mockResolvedValue({ data: { sportLeagues: overviews() } });
+    listSportLeagueOverviewsMock.mockResolvedValue({ data: { sportLeagues: overviews(), sportCount: 3, activeSportLeagueCount: 3 } });
     const mlb = sportLeagueFixture({ id: 'mlb', sport: 'BASEBALL', name: 'MLB', syncProviders: syncProvidersFixture() });
     getSportLeagueSettingsMock.mockResolvedValue({ data: { sportLeague: mlb } });
     listPlatformTierProfilesMock.mockResolvedValue({ data: { platformTierProfiles: [{ id: PLATFORM_TIER_PROFILE_ID, name: '4 tiers of 4' }, { id: OTHER_PLATFORM_TIER_PROFILE_ID, name: '6 tiers of 5' }] } });
@@ -353,7 +353,7 @@ describe('RootAdminSportsPage', () => {
   });
 
   it('shows the league\'s scoring profile by its seeded name, and None clears it, sending null and nothing else', async () => {
-    listSportLeagueOverviewsMock.mockResolvedValue({ data: { sportLeagues: overviews() } });
+    listSportLeagueOverviewsMock.mockResolvedValue({ data: { sportLeagues: overviews(), sportCount: 3, activeSportLeagueCount: 3 } });
     const mlb = sportLeagueFixture({ id: 'mlb', sport: 'BASEBALL', name: 'MLB', platformScoringProfileId: BOX_SCORE_ID });
     getSportLeagueSettingsMock.mockResolvedValue({ data: { sportLeague: mlb } });
     listPlatformTierProfilesMock.mockResolvedValue({ data: { platformTierProfiles: [] } });
@@ -377,7 +377,7 @@ describe('RootAdminSportsPage', () => {
   });
 
   it('shows the league\'s rating profile as none, and picking one sends its id and nothing else', async () => {
-    listSportLeagueOverviewsMock.mockResolvedValue({ data: { sportLeagues: overviews() } });
+    listSportLeagueOverviewsMock.mockResolvedValue({ data: { sportLeagues: overviews(), sportCount: 3, activeSportLeagueCount: 3 } });
     const mlb = sportLeagueFixture({ id: 'mlb', sport: 'BASEBALL', name: 'MLB' });
     getSportLeagueSettingsMock.mockResolvedValue({ data: { sportLeague: mlb } });
     listPlatformTierProfilesMock.mockResolvedValue({ data: { platformTierProfiles: [] } });
@@ -401,7 +401,7 @@ describe('RootAdminSportsPage', () => {
   });
 
   it('keeps Save off on a second Edit right after a save, so nothing unchanged is sent', async () => {
-    listSportLeagueOverviewsMock.mockResolvedValue({ data: { sportLeagues: overviews() } });
+    listSportLeagueOverviewsMock.mockResolvedValue({ data: { sportLeagues: overviews(), sportCount: 3, activeSportLeagueCount: 3 } });
     const mlb = sportLeagueFixture({ id: 'mlb', sport: 'BASEBALL', name: 'MLB', syncProviders: syncProvidersFixture() });
     getSportLeagueSettingsMock.mockResolvedValue({ data: { sportLeague: mlb } });
     listPlatformTierProfilesMock.mockResolvedValue({ data: { platformTierProfiles: [{ id: PLATFORM_TIER_PROFILE_ID, name: '4 tiers of 4' }, { id: OTHER_PLATFORM_TIER_PROFILE_ID, name: '6 tiers of 5' }] } });
@@ -421,7 +421,7 @@ describe('RootAdminSportsPage', () => {
   });
 
   it('keeps Save off for an auto release outside the range the API sends, and Cancel goes back to the settings unsaved', async () => {
-    listSportLeagueOverviewsMock.mockResolvedValue({ data: { sportLeagues: overviews() } });
+    listSportLeagueOverviewsMock.mockResolvedValue({ data: { sportLeagues: overviews(), sportCount: 3, activeSportLeagueCount: 3 } });
     getSportLeagueSettingsMock.mockResolvedValue({ data: { sportLeague: sportLeagueFixture({ id: 'mlb', sport: 'BASEBALL', name: 'MLB', pricingProfile: 'STANDARD_BY_SEED', autoReleaseDaysRange: { min: 2, max: 20 } }) } });
     listPlatformTierProfilesMock.mockResolvedValue({ data: { platformTierProfiles: [] } });
     listPricingProfilesMock.mockResolvedValue({ data: { pricingProfiles: [] } });
@@ -441,7 +441,7 @@ describe('RootAdminSportsPage', () => {
   });
 
   it('keeps the form open with the server\'s reason when the settings are refused', async () => {
-    listSportLeagueOverviewsMock.mockResolvedValue({ data: { sportLeagues: overviews() } });
+    listSportLeagueOverviewsMock.mockResolvedValue({ data: { sportLeagues: overviews(), sportCount: 3, activeSportLeagueCount: 3 } });
     getSportLeagueSettingsMock.mockResolvedValue({ data: { sportLeague: sportLeagueFixture({ id: 'mlb', sport: 'BASEBALL', name: 'MLB', isActive: false }) } });
     listPlatformTierProfilesMock.mockResolvedValue({ data: { platformTierProfiles: [] } });
     listPricingProfilesMock.mockResolvedValue({ data: { pricingProfiles: [] } });
@@ -462,7 +462,7 @@ describe('RootAdminSportsPage', () => {
   });
 
   it('shows a refusal of profiles that start with different sources under the pricing profile, not above the form', async () => {
-    listSportLeagueOverviewsMock.mockResolvedValue({ data: { sportLeagues: overviews() } });
+    listSportLeagueOverviewsMock.mockResolvedValue({ data: { sportLeagues: overviews(), sportCount: 3, activeSportLeagueCount: 3 } });
     const mlb = sportLeagueFixture({ id: 'mlb', sport: 'BASEBALL', name: 'MLB', syncProviders: syncProvidersFixture() });
     getSportLeagueSettingsMock.mockResolvedValue({ data: { sportLeague: mlb } });
     listPlatformTierProfilesMock.mockResolvedValue({ data: { platformTierProfiles: [{ id: PLATFORM_TIER_PROFILE_ID, name: '4 tiers of 4' }, { id: OTHER_PLATFORM_TIER_PROFILE_ID, name: '6 tiers of 5' }] } });
@@ -485,7 +485,7 @@ describe('RootAdminSportsPage', () => {
   });
 
   it('shows a refusal of a tier profile that leaves a playoff tier too small under the tier profile, with the tier and team count the API names, not above the form', async () => {
-    listSportLeagueOverviewsMock.mockResolvedValue({ data: { sportLeagues: overviews() } });
+    listSportLeagueOverviewsMock.mockResolvedValue({ data: { sportLeagues: overviews(), sportCount: 3, activeSportLeagueCount: 3 } });
     const mlb = sportLeagueFixture({ id: 'mlb', sport: 'BASEBALL', name: 'MLB', syncProviders: syncProvidersFixture() });
     getSportLeagueSettingsMock.mockResolvedValue({ data: { sportLeague: mlb } });
     listPlatformTierProfilesMock.mockResolvedValue({ data: { platformTierProfiles: [{ id: PLATFORM_TIER_PROFILE_ID, name: '4 tiers of 4' }, { id: OTHER_PLATFORM_TIER_PROFILE_ID, name: '6 tiers of 5' }] } });
@@ -508,7 +508,7 @@ describe('RootAdminSportsPage', () => {
   });
 
   it('says so in the settings dialog when the sport league cannot be read', async () => {
-    listSportLeagueOverviewsMock.mockResolvedValue({ data: { sportLeagues: overviews() } });
+    listSportLeagueOverviewsMock.mockResolvedValue({ data: { sportLeagues: overviews(), sportCount: 3, activeSportLeagueCount: 3 } });
     getSportLeagueSettingsMock.mockResolvedValue({ error: { error: { code: 'SPORT_LEAGUE_NOT_FOUND', kind: 'NOT_FOUND', message: 'No such sport league.' } }, response: { status: 404 } });
     renderPage();
 
@@ -518,7 +518,7 @@ describe('RootAdminSportsPage', () => {
   });
 
   it('shows the empty line when there are no sport leagues', async () => {
-    listSportLeagueOverviewsMock.mockResolvedValue({ data: { sportLeagues: [] } });
+    listSportLeagueOverviewsMock.mockResolvedValue({ data: { sportLeagues: [], sportCount: 0, activeSportLeagueCount: 0 } });
     renderPage();
 
     expect(await screen.findByText('No sport leagues yet.')).toBeInTheDocument();
@@ -534,8 +534,8 @@ describe('RootAdminSportsPage', () => {
 });
 
 describe('sportsCountLine', () => {
-  it('counts distinct sports and the sport leagues that are on', () => {
-    expect(sportsCountLine(overviews())).toBe('3 sports · 3 sport leagues on');
-    expect(sportsCountLine([overview()])).toBe('1 sport · 1 sport league on');
+  it('says the API\'s count of sports and of sport leagues on, one in the singular', () => {
+    expect(sportsCountLine({ sportCount: 3, activeSportLeagueCount: 4 })).toBe('3 sports · 4 sport leagues on');
+    expect(sportsCountLine({ sportCount: 1, activeSportLeagueCount: 1 })).toBe('1 sport · 1 sport league on');
   });
 });

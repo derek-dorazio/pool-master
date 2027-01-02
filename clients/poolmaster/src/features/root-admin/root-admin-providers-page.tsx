@@ -4,7 +4,7 @@ import { providersCountLine } from './provider-facts';
 import { ProviderLeaguesSection } from './provider-leagues-section';
 import { ProvidersSection } from './providers-section';
 import { SyncSchedulesSection } from './sync-schedules-section';
-import { useProvidersQuery } from './use-providers-query';
+import { useHealthyProviderCount } from './use-providers-query';
 import { ManagePageHeader } from './manage-page-header';
 
 /**
@@ -13,7 +13,7 @@ import { ManagePageHeader } from './manage-page-header';
  * (#3282), for a provider that takes documents. Findings is its own top menu item (#3308). Root admin, desktop only.
  */
 export function RootAdminProvidersPage() {
-  const providersQuery = useProvidersQuery();
+  const healthyProviderCount = useHealthyProviderCount();
   return (
     <section className="space-y-6" data-testid="root-admin-providers-page">
       <ManagePageHeader
@@ -24,9 +24,9 @@ export function RootAdminProvidersPage() {
             Load a document
           </LinkButton>
         )}
-        meta={providersQuery.data
-          ? <span data-testid="root-admin-providers-counts">{providersCountLine(providersQuery.data)}</span>
-          : undefined}
+        meta={healthyProviderCount === undefined
+          ? undefined
+          : <span data-testid="root-admin-providers-counts">{providersCountLine(healthyProviderCount)}</span>}
         testId="root-admin-providers-header"
         title="Providers"
       />

@@ -14,7 +14,7 @@ import { CodedError, ProviderCode, ProviderSyncRunStatus, Sport } from '@poolmas
 import { createIngestionHandlers } from '../../../packages/core-api/src/modules/ingestion/handler';
 import {
   IngestionService,
-  type ProviderSummary,
+  type ProviderSummaryList,
 } from '../../../packages/core-api/src/modules/ingestion/ingestion-service';
 import { ProviderSettingsService } from '../../../packages/core-api/src/modules/ingestion/provider-settings-service';
 import { authUser, callHandler, stubRequest } from '../../support/handler-call';
@@ -33,10 +33,10 @@ const run = buildProviderSyncRun({
 
 function service(overrides: Partial<IngestionService> = {}) {
   const defaults = {
-    listProviders: jest.fn((..._args: unknown[]) => Promise.resolve<ProviderSummary[]>([{
+    listProviders: jest.fn((..._args: unknown[]) => Promise.resolve<ProviderSummaryList>({ healthyProviderCount: 1, providers: [{
       providerCode: ProviderCode.BALLDONTLIE, providerName: 'Feed', status: null, errorRate: null, lastEventAt: null, activeEventCount: 0, requestsPerMinute: null,
       webhooksEnabled: false, syncedSportLeagueCount: 0, rateLimitedJobsLast24h: 0, settings: { ...balldontlieTestProvider(), webhookSecretSet: false },
-    }])),
+    }] })),
     getSyncRun: jest.fn((..._args: unknown[]) => Promise.resolve({ ...run, details: null })),
     syncSportEvent: jest.fn((..._args: unknown[]) => Promise.resolve({ sport: Sport.GOLF, eventId: 'e1', requestedKinds: ['SCORES'], submittedAt: AT, syncRuns: [run] })),
   } satisfies Partial<IngestionService>;
@@ -60,6 +60,7 @@ describe('ingestion provider and run handlers', () => {
 
     expect(reply.body).toMatchObject({
       providers: [{ providerCode: ProviderCode.BALLDONTLIE, lastEventAt: null }],
+      healthyProviderCount: 1,
       settingRanges: {
         requestsPerMinute: PROVIDER_REQUESTS_PER_MINUTE_RANGE,
         pollMinutes: PROVIDER_POLL_MINUTES_RANGE,

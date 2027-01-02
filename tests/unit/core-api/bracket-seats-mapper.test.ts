@@ -21,6 +21,7 @@ describe('toSeasonSlotBracketSeatsDto', () => {
         // A third's seat whose group the Season sets, not set yet (10h.3a).
         { id: 'seat-3', seedGroupId: null, groupSetPerSeason: true, seed: 3, matchNumber: 2, startingSideNumber: 2, participantId: null, choices: [], groupChoices: [{ seedGroupId: 'west', choices: [{ participantId: 'team-b', name: 'B' }] }] },
       ],
+      seatsWithTeamCount: 1,
       playInLinks: [],
       providerSeeds: ProviderPlayoffSeeds.SENT,
     };
@@ -31,7 +32,7 @@ describe('toSeasonSlotBracketSeatsDto', () => {
 
   it('maps a play-in link to a seat with no match and side, and one to a match and side with no seat', () => {
     const slot = {
-      seasonSlotId: 'play-in', editable: true, namesEditable: true, sportEventId: null, groups: [], teams: [], seats: [], providerSeeds: ProviderPlayoffSeeds.NOT_SENT,
+      seasonSlotId: 'play-in', editable: true, namesEditable: true, sportEventId: null, groups: [], teams: [], seats: [], seatsWithTeamCount: 0, providerSeeds: ProviderPlayoffSeeds.NOT_SENT,
       playInLinks: [
         { slotId: 'play-in', matchNumber: 1, outcome: PlayInOutcome.WINNER, target: { kind: PlayInLinkTargetKind.SEAT, seatId: 'seat-16' } },
         { slotId: 'play-in', matchNumber: 2, outcome: PlayInOutcome.LOSER, target: { kind: PlayInLinkTargetKind.SIDE, matchNumber: 3, sideNumber: 2 } },

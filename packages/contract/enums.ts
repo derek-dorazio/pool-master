@@ -1620,6 +1620,18 @@ export const SyncSeasonStateOrder = explicitOrder<SyncSeasonState>({
   [SyncSeasonState.OFFSEASON]: 1,
 });
 
+/** The unit a sync's interval is set in (#4402): a high-frequency sync, such as live scores, in seconds. */
+export const SyncIntervalUnit = {
+  SECONDS: 'SECONDS',
+  MINUTES: 'MINUTES',
+} as const;
+export type SyncIntervalUnit = (typeof SyncIntervalUnit)[keyof typeof SyncIntervalUnit];
+/** Shortest first. */
+export const SyncIntervalUnitOrder = explicitOrder<SyncIntervalUnit>({
+  [SyncIntervalUnit.SECONDS]: 0,
+  [SyncIntervalUnit.MINUTES]: 1,
+});
+
 /**
  * How a sport event's latest automatic release check ended (#1847), as stored on the event. A
  * check that skips the event (released already, unsynced, outside its window) is not stored.

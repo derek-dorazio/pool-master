@@ -66,7 +66,7 @@ describe('IngestionService.listProviders', () => {
       summarizeByProviders: jest.fn().mockResolvedValue(new Map([[ProviderCode.BALLDONTLIE, { activeEventCount: 3, lastChangedAt }]])),
     });
 
-    const providers = await service({ registry: registryWith(null), providerSettings: settingsOf(balldontlieTestProvider()), sportEvents }).listProviders();
+    const { providers } = await service({ registry: registryWith(null), providerSettings: settingsOf(balldontlieTestProvider()), sportEvents }).listProviders();
 
     expect(providers).toEqual([
       expect.objectContaining({
@@ -90,7 +90,7 @@ describe('IngestionService.listProviders', () => {
       await run('IN_PROGRESS', '2026-05-30T11:55:00.000Z');
       await run('FAILED', '2026-05-30T10:00:00.000Z');
 
-      const [summary] = await service({
+      const { providers: [summary] } = await service({
         registry: registryWith(provider),
         providerSettings: settingsOf(balldontlieTestProvider()),
         syncRuns: runs,
@@ -109,7 +109,7 @@ describe('IngestionService.listProviders', () => {
       const runs = syncRuns({
         countFinishedByProvider: jest.fn().mockResolvedValue(counts === null ? [] : [{ providerId: balldontlieTestProvider().id, ...counts }]),
       });
-      const [summary] = await service({ registry: registryWith(provider), providerSettings: settingsOf(balldontlieTestProvider()), syncRuns: runs }).listProviders();
+      const { providers: [summary] } = await service({ registry: registryWith(provider), providerSettings: settingsOf(balldontlieTestProvider()), syncRuns: runs }).listProviders();
       return { status: summary.status, errorRate: summary.errorRate };
     };
 
@@ -118,14 +118,30 @@ describe('IngestionService.listProviders', () => {
     await expect(health(null)).resolves.toEqual({ status: null, errorRate: null });
   });
 
+  it('counts how many providers are up: one that is HEALTHY, never one partly failing, down or with no finished run', async () => {
+    const counted = async (...counts: { providerId: string; finished: number; failed: number }[]) => (await service({
+      registry: registryWith(null),
+      providerSettings: settingsOf(balldontlieTestProvider(), poolmasterTestProvider()),
+      syncRuns: syncRuns({ countFinishedByProvider: jest.fn().mockResolvedValue(counts) }),
+    }).listProviders()).healthyProviderCount;
+    const healthy = { providerId: balldontlieTestProvider().id, finished: 4, failed: 0 };
+    const other = poolmasterTestProvider().id;
+
+    await expect(counted(healthy, { providerId: other, finished: 3, failed: 0 })).resolves.toBe(2);
+    await expect(counted(healthy, { providerId: other, finished: 3, failed: 1 })).resolves.toBe(1);
+    await expect(counted(healthy, { providerId: other, finished: 3, failed: 3 })).resolves.toBe(1);
+    await expect(counted(healthy)).resolves.toBe(1);
+    await expect(counted()).resolves.toBe(0);
+  });
+
   it('shows a null last-event time for a provider none of whose events changed', async () => {
-    const [summary] = await service({ registry: registryWith(fakeSportDataProvider()), providerSettings: settingsOf(balldontlieTestProvider()) }).listProviders();
+    const { providers: [summary] } = await service({ registry: registryWith(fakeSportDataProvider()), providerSettings: settingsOf(balldontlieTestProvider()) }).listProviders();
 
     expect(summary).toMatchObject({ providerCode: ProviderCode.BALLDONTLIE, lastEventAt: null });
   });
 
   it('lists every provider that has a row, each once, in name order, and none for an adapter built here that has no row', async () => {
-    const providers = await service({
+    const { providers } = await service({
       registry: registryWith(
         fakeSportDataProvider({ providerCode: ProviderCode.BALLDONTLIE }),
         fakeSportDataProvider({ providerCode: OTHER_PROVIDER }),
@@ -140,7 +156,7 @@ describe('IngestionService.listProviders', () => {
     const registry = registryWith(fakeSportDataProvider({ providerCode: ProviderCode.BALLDONTLIE }));
     const countSyncedByProvider = jest.fn().mockResolvedValue(new Map([[ProviderCode.BALLDONTLIE, 2]]));
 
-    const providers = await service({
+    const { providers } = await service({
       registry,
       sportLeagues: { countSyncedByProvider, findEventsProviderCodes: async () => new Map() },
       providerSettings: settingsOf(balldontlieTestProvider({}, { requestsPerMinute: 600 }), poolmasterTestProvider()),
@@ -155,7 +171,7 @@ describe('IngestionService.listProviders', () => {
   });
 
   it('lists a provider that has a row but is not running here, as when its key is not set, with no status and its row\'s settings', async () => {
-    const [summary] = await service({
+    const { providers: [summary] } = await service({
       registry: registryWith(null),
       providerSettings: settingsOf(balldontlieTestProvider({}, { requestsPerMinute: 5 })),
       webhooks: { isOn: () => false, isSecretSet: () => false },
@@ -169,7 +185,7 @@ describe('IngestionService.listProviders', () => {
 
   it('shows a provider\'s webhooks off while its row switches them on but its signing secret is not set', async () => {
     const isOn = jest.fn().mockReturnValue(false);
-    const [summary] = await service({
+    const { providers: [summary] } = await service({
       registry: registryWith(fakeSportDataProvider({ providerCode: ProviderCode.BALLDONTLIE })),
       providerSettings: settingsOf(balldontlieTestProvider({ webhooksEnabled: true })),
       webhooks: { isOn, isSecretSet: () => false },
@@ -197,7 +213,7 @@ describe('IngestionService.listProviders', () => {
       { id: 'event-mock', name: 'Mock Open', sportLeagueId: 'pga', providerCode: ProviderCode.POOLMASTER },
     ]);
 
-    const providers = await service({
+    const { providers } = await service({
       registry,
       providerSettings: settingsOf(balldontlieTestProvider(), poolmasterTestProvider()),
       sportEvents: fakeSportEventRepo({ findLinks }),

@@ -62,7 +62,13 @@ const STARTS: UpcomingStartsResponse = {
   asOf: '2026-12-11T00:52:00.000Z',
   horizon: 'NEXT_2_DAYS',
   window: { from: '2026-12-10T12:52:00.000Z', to: '2026-12-13T00:52:00.000Z' },
-  slots: [SOON_SLOT, LATE_SLOT, FINAL_SLOT, BOWL],
+  stateCounts: [
+    { watchState: 'NOT_LIVE_AFTER_START', count: 1 },
+    { watchState: 'START_MISSING', count: 2 },
+    { watchState: 'STARTS_WITHIN_HOUR', count: 1 },
+    { watchState: 'LIVE', count: 2 },
+  ],
+  slots: [LATE_SLOT, BOWL, SOON_SLOT, FINAL_SLOT],
 };
 
 const BOWL_SEASON: SportLeagueSeasonDto = {
@@ -185,7 +191,7 @@ describe('RootAdminStartingSoonPage', () => {
     expect(screen.getAllByRole('columnheader')[0]).toHaveClass('sticky', 'left-0');
   });
 
-  it('pins the slots holding a red line to the top with their Games under them, then the rest in the API order', async () => {
+  it('lists the slots in the API\'s order, each with its Games under it', async () => {
     renderPage();
 
     await screen.findByTestId('root-admin-upcoming-start-slot-late');
@@ -222,7 +228,7 @@ describe('RootAdminStartingSoonPage', () => {
     expect(screen.queryByTestId('upcoming-start-game-late-entered')).not.toBeInTheDocument();
   });
 
-  it('counts the lines in each alarm, within the hour and live above the grid', async () => {
+  it('shows above the grid how many lines the API counts in each alarm, within the hour and live', async () => {
     renderPage();
 
     expect(await screen.findByTestId('root-admin-starting-soon-count-NOT_LIVE_AFTER_START')).toHaveTextContent(/^1Not live after start$/);
@@ -454,10 +460,9 @@ describe('RootAdminStartingSoonPage', () => {
   });
 
   it('says so when nothing is on the watch', async () => {
-    mocks.listUpcomingStarts.mockResolvedValue({ data: { ...STARTS, slots: [] } });
+    mocks.listUpcomingStarts.mockResolvedValue({ data: { ...STARTS, stateCounts: [], slots: [] } });
     renderPage();
 
     expect(await screen.findByText('Nothing synced starts soon, and no start finding is open.')).toBeInTheDocument();
-    expect(screen.getByTestId('root-admin-starting-soon-count-NOT_LIVE_AFTER_START')).toHaveTextContent(/^0Not live after start$/);
   });
 });

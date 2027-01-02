@@ -57,9 +57,9 @@ export function createIngestionHandlers(
   async function listProviders(request: FastifyRequest, reply: FastifyReply) {
     const logger = request.contextLogger;
     logger.debug('Listing providers');
-    const providers = await ingestionService.listProviders();
-    logger.info({ count: providers.length }, 'Listed providers');
-    return reply.send(toProviderListResponse(providers));
+    const list = await ingestionService.listProviders();
+    logger.info({ count: list.providers.length }, 'Listed providers');
+    return reply.send(toProviderListResponse(list));
   }
 
   async function updateProvider(

@@ -98,6 +98,7 @@ export type SharedEnums = {
   SyncWriteSubject: Enums.SyncWriteSubject;
   ProviderSyncStart: Enums.ProviderSyncStart;
   SyncSeasonState: Enums.SyncSeasonState;
+  SyncIntervalUnit: Enums.SyncIntervalUnit;
   AutoReleaseCheckOutcome: Enums.AutoReleaseCheckOutcome;
   ReleaseCheckKey: Enums.ReleaseCheckKey;
   BracketBlockerKind: Enums.BracketBlockerKind;

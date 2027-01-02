@@ -96,7 +96,11 @@ export const UpcomingStartsResponseSchema = z.object({
   asOf: DateTimeSchema.describe('The moment every row was judged at.'),
   horizon: z.enum(StartWatchHorizon).describe('The horizon read: the one asked for, or NEXT_2_DAYS.'),
   window: z.object({ from: DateTimeSchema, to: DateTimeSchema }).describe('The posted starts listed: from 12 hours before asOf to the end of the horizon (48 hours after it, or 7 days for NEXT_7_DAYS). A row holding an open start finding is listed whatever its start.'),
-  slots: z.array(UpcomingStartSlotDtoSchema).describe('Earliest posted start first, those with none last. Never paged.'),
+  stateCounts: z.array(z.object({
+    watchState: StartWatchStateSchema,
+    count: z.number().int().min(1).describe('How many slots and Games alike are in it.'),
+  })).describe('How many of the listed slots and Games are in each state shown above the list, a state with none left out, in the order to show them: not live after start, start missing, within the hour, live.'),
+  slots: z.array(UpcomingStartSlotDtoSchema).describe('The slots that need a look now first (the slot or one of its Games is START_MISSING or NOT_LIVE_AFTER_START), then the rest; each part earliest posted start first, those with none last. Never paged.'),
 }).describe('Every synced slot and Game starting soon or holding an open start finding.');
 export type UpcomingStartsResponse = z.infer<typeof UpcomingStartsResponseSchema>;
 

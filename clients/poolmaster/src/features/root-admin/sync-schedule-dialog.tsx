@@ -96,7 +96,7 @@ export function SyncScheduleDialog({
           <FormField
             error={form.formState.errors[state]?.message}
             key={state}
-            label={`${enumLabel('SyncSeasonState', state)}, every ${row.unit}`}
+            label={`${enumLabel('SyncSeasonState', state)}, every ${enumLabel('SyncIntervalUnit', row.intervals[state].unit)}`}
           >
             <Input data-testid={`${testId}-interval-${state}`} inputMode="numeric" {...form.register(state)} />
           </FormField>

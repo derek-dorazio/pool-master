@@ -16,6 +16,7 @@ const seats: SeasonSlotBracketSeatsDto = {
     { id: 'seat-1', seedGroupId: 'west', groupSetPerSeason: false, seed: 1, matchNumber: 1, startingSideNumber: 1, participantId: 'owls', choices: [{ participantId: 'owls', name: 'Owls' }, { participantId: 'hawks', name: 'Hawks' }], groupChoices: [] },
     { id: 'seat-2', seedGroupId: 'west', groupSetPerSeason: false, seed: 2, matchNumber: 1, startingSideNumber: 2, participantId: null, choices: [{ participantId: 'hawks', name: 'Hawks' }], groupChoices: [] },
   ],
+  seatsWithTeamCount: 1,
   playInLinks: [],
   providerSeeds: 'NOT_SENT',
 };

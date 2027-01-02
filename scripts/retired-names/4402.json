@@ -1,0 +1,8 @@
+{
+  "$owners": {
+    "START_WATCH_BADGE_STATES": "epic #4368: #4402: stateCounts on listUpcomingStarts, in the order to show them",
+    "startWatchCounts": "epic #4368: #4402: stateCounts on listUpcomingStarts"
+  },
+  "START_WATCH_BADGE_STATES": 0,
+  "startWatchCounts": 0
+}

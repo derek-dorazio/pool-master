@@ -367,6 +367,8 @@ describe('sport league handlers', () => {
         id: 'sl1', sport: Sport.GOLF, sportUrlSegment: 'golf', sportDisplayOrder: 4, name: 'PGA Tour', providerCode: ProviderCode.BALLDONTLIE, providerName: 'BALLDONTLIE', isActive: true,
         syncHealth: 'NOT_RUN_YET', syncProviders: [], hasOneSyncProvider: false, issues: [], issueCount: 0, season: null, nextEventStartsAt: null, nextEventStartsAtPrecision: null, eventCount: 2,
       }],
+      sportCount: 1,
+      activeSportLeagueCount: 1,
     });
   });
 
@@ -452,6 +454,7 @@ describe('sport league handlers', () => {
         id: 'season-2026', name: '2026', championshipYear: 2026, startsAt: AT.toISOString(), endsAt: '2026-12-31T23:59:59.999Z',
         isCurrent: true, providerMappings: [], phases: [], slotsNeedingDates: 0, scheduleState: null,
       }],
+      seasonsNeedingDates: [],
     });
     for (const read of [handlers.getStructure, handlers.listSeasons]) {
       await expect(callHandler(read, stubRequest({ params: { sportLeagueId: 'nope' } }))).rejects.toMatchObject({ code: 'SPORT_LEAGUE_NOT_FOUND' });

@@ -51,6 +51,7 @@ function serviceReading(views: UpcomingStartSlotView[], entered: readonly string
 
 const MAPPED = { sportEventId: '00000000-0000-4000-8000-000000000003', lock: null };
 
+/** The counted states in their order, with nothing in any. */
 describe('UpcomingStartsService.list', () => {
   it('asks the reader for 12 hours back to 48 ahead of the one moment it judges every row at', async () => {
     const { calls, service } = serviceReading([]);
@@ -58,7 +59,7 @@ describe('UpcomingStartsService.list', () => {
     const starts = await service.list();
 
     expect(calls).toEqual([{ from: at(-12 * HOUR), to: at(48 * HOUR) }]);
-    expect(starts).toEqual({ asOf: NOW, horizon: StartWatchHorizon.NEXT_2_DAYS, window: { from: at(-12 * HOUR), to: at(48 * HOUR) }, slots: [] });
+    expect(starts).toEqual({ asOf: NOW, horizon: StartWatchHorizon.NEXT_2_DAYS, window: { from: at(-12 * HOUR), to: at(48 * HOUR) }, stateCounts: [], slots: [] });
   });
 
   it('asks the reader for 12 hours back to 7 days ahead when the next 7 days are asked for, and says which horizon it read', async () => {
@@ -82,6 +83,33 @@ describe('UpcomingStartsService.list', () => {
     expect(slot.games).toEqual([{ ...game, kickoffOverrideId: null, watchState: StartWatchState.NOT_LIVE_AFTER_START, minutesToStart: -60, actions: [StartWatchAction.SYNC_SCORES, StartWatchAction.OPEN_EVENT] }]);
   });
 
+  it('lists the slots that need a look now first, by their own state or a Game\'s, and keeps the reader\'s order within each part', async () => {
+    const late = { id: 'g1', matchNumber: 1, gameNumber: 1, kickoff: at(-HOUR), kickoffPrecision: StartPrecision.DATE_TIME, status: MatchStatus.SCHEDULED, isNeutralSite: false, sides: [], openFindings: [], ...MAPPED };
+    const { service } = serviceReading([
+      slotView({ seasonSlotId: 'under-way', status: SeasonSlotStatus.IN_PROGRESS }),
+      slotView({ seasonSlotId: 'game-late', status: SeasonSlotStatus.IN_PROGRESS, games: [late] }),
+      slotView({ seasonSlotId: 'upcoming' }),
+      slotView({ seasonSlotId: 'undated', startsAt: null }),
+    ]);
+
+    expect((await service.list()).slots.map((slot) => slot.seasonSlotId)).toEqual(['game-late', 'undated', 'under-way', 'upcoming']);
+  });
+
+  it('counts slots and Games alike in each state shown above the list, in its order, leaving out a state with none', async () => {
+    const live = { id: 'g1', matchNumber: 1, gameNumber: 1, kickoff: at(-HOUR), kickoffPrecision: StartPrecision.DATE_TIME, status: MatchStatus.IN_PROGRESS, isNeutralSite: false, sides: [], openFindings: [], ...MAPPED };
+    const { service } = serviceReading([
+      slotView({ status: SeasonSlotStatus.IN_PROGRESS, games: [live, { ...live, id: 'g2', status: MatchStatus.SCHEDULED }] }),
+      slotView({ startsAt: at(30 * MINUTE) }),
+      slotView({ startsAt: at(3 * HOUR) }),
+    ]);
+
+    expect((await service.list()).stateCounts).toEqual([
+      { watchState: StartWatchState.NOT_LIVE_AFTER_START, count: 1 },
+      { watchState: StartWatchState.STARTS_WITHIN_HOUR, count: 1 },
+      { watchState: StartWatchState.LIVE, count: 2 },
+    ]);
+  });
+
   it('offers correcting a kickoff a root admin entered on an upcoming Game, and carries that it was entered', async () => {
     const game = { id: 'g1', matchNumber: 1, gameNumber: 1, kickoff: at(3 * HOUR), kickoffPrecision: StartPrecision.DATE_TIME, status: MatchStatus.SCHEDULED, isNeutralSite: false, sides: [], openFindings: [], ...MAPPED };
     const other = { ...game, id: 'g2' };
@@ -102,7 +130,7 @@ describe('UpcomingStartsService.list', () => {
       slotView({ startsAt: null, placedByWindow: true, openFindings: [{ id: 'f1', kind: ProviderSyncFindingKind.START_TIME_MISSING, status: ProviderSyncFindingStatus.OPEN }] }),
     ]);
 
-    const [unmade, undated] = (await service.list()).slots;
+    const [undated, unmade] = (await service.list()).slots;
 
     expect(unmade).toMatchObject({ watchState: StartWatchState.NOT_RELEASED, actions: [StartWatchAction.SYNC_SCHEDULE] });
     expect(undated).toMatchObject({
