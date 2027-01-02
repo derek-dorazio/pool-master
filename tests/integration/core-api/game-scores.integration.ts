@@ -220,7 +220,7 @@ async function gamesOf(sportEventId: string) {
  * An OPEN squares contest played on one of the event's games, in a league of its own. A squares
  * Game locks at its kickoff and goes live only once that lock passes, never on the feed's status
  * (#3078): the game these tests score kicked off an hour ago, and takes its lock, and the contest
- * its go-live job, from the lock-time job.
+ * its go-live job, from the lock-time writer.
  */
 async function squaresContestOn(sportEventId: string, sportEventRoundMatchId: string): Promise<string> {
   const prisma = getPrisma();
@@ -241,10 +241,10 @@ async function squaresContestOn(sportEventId: string, sportEventRoundMatchId: st
   await prisma.contestConfiguration.create({
     data: { scoringConfigurationId: await templateScoringConfigurationId(prisma, await contestTemplateId(prisma, contest.id)), contestId: contest.id, templateId: await contestTemplateId(prisma, contest.id), rulesConfigurationId: await newRulesConfigurationId(prisma, { contestType: ContestType.SQUARES, maxSquaresPerEntry: 10 })},
   });
-  // The feed moves the kickoff an hour back, and the lock-time job its write queues moves the
+  // The feed moves the kickoff an hour back, and the lock-time step of its write moves the
   // Game's lock with it and queues the contest's go-live for that lock (CONTEST_LOCKS_MOVED).
   await prisma.sportEventRoundMatch.update({ where: { id: sportEventRoundMatchId }, data: { scheduledDate: new Date(Date.now() - 60 * 60 * 1000), scheduledDatePrecision: StartPrecision.DATE_TIME } });
-  await integrationLockTimes().refreshEventLocks([sportEventId]);
+  await integrationLockTimes().refreshHeldEventLocks([sportEventId], []);
   return contest.id;
 }
 
@@ -253,7 +253,7 @@ async function squaresContestOn(sportEventId: string, sportEventRoundMatchId: st
  * and the app's event lifecycle, which queues a contest's "Contest is live" job as it goes live.
  */
 async function publish(externalId: string, games: GameScoreUpdate[], scope?: { sportEventId: string }, derivations: EventDerivations = integrationEventDerivations()) {
-  return publishResult({ category: 'GAME', games }, scope ?? await feedScopeOf(getPrisma(), { providerCode: PROVIDER, externalId }), derivations);
+  return publishResult({ category: 'GAME', unreadGames: [], games }, scope ?? await feedScopeOf(getPrisma(), { providerCode: PROVIDER, externalId }), derivations);
 }
 
 /** A scores job queued by the system for the event, as the scores sweep queues one. */
@@ -1231,7 +1231,7 @@ describe('game scores from a provider', () => {
     const before = await statuses();
 
     // The feed is silent on the Game: it answers, but without it.
-    await scoresJob(async () => ({ category: 'GAME', externalEventId: externalId, games: [] }));
+    await scoresJob(async () => ({ category: 'GAME', externalEventId: externalId, unreadGames: [], games: [] }));
     expect(await statuses()).toEqual(before);
     for (const reason of ['still 429 after every retry', 'its circuit is open']) {
       await expect(scoresJob(() => Promise.reject(new ProviderRateLimitedError(PROVIDER, new Date(Date.now() + 60_000), reason)))).rejects.toBeInstanceOf(ProviderRateLimitedError);
@@ -1239,7 +1239,7 @@ describe('game scores from a provider', () => {
     }
     expect(before[0]).toBe(MatchStatus.SCHEDULED);
 
-    await scoresJob(async () => ({ category: 'GAME', externalEventId: externalId, games: [{ ...scheduledGame, state: ProviderGameState.POSTPONED }] }));
+    await scoresJob(async () => ({ category: 'GAME', externalEventId: externalId, unreadGames: [], games: [{ ...scheduledGame, state: ProviderGameState.POSTPONED }] }));
     expect((await statuses())[0]).toBe(MatchStatus.POSTPONED);
   });
 
@@ -1255,7 +1255,7 @@ describe('game scores from a provider', () => {
       kind: ProviderSyncFindingKind.NO_PROVIDER_LIVE_SCORES, severity: ProviderSyncFindingSeverity.WARNING, sportLeagueId: event.sportLeagueId, sportEventId: event.id, providerValue: null, providerValueName: null,
     }]);
     const scoresJob = async (games: GameScoreUpdate[]) => {
-      const provider = fakeSportDataProvider({ providerCode: PROVIDER, getLiveScores: jest.fn(async () => ({ category: 'GAME' as const, externalEventId: externalId, games })) });
+      const provider = fakeSportDataProvider({ providerCode: PROVIDER, getLiveScores: jest.fn(async () => ({ category: 'GAME' as const, externalEventId: externalId, unreadGames: [], games })) });
       const eventSyncJobs = integrationEventSyncJobs(registryWith(provider), {
         onEventDetail: () => Promise.reject(new Error('a scores job loads no event detail')),
         onLiveScores: (result, scope) => publishResult(result, scope),
@@ -1294,6 +1294,7 @@ describe('game scores from a provider', () => {
       getLiveScores: jest.fn(async () => ({
         category: 'GAME' as const,
         externalEventId: externalId,
+        unreadGames: [],
         games: [{ providerGameId: 'g1', homeTeamExternalId: teamId('Duke'), awayTeamExternalId: teamId('Houston'), homeScore: null, awayScore: null, state: ProviderGameState.POSTPONED }],
       })),
     });
@@ -1807,7 +1808,7 @@ describe('period scores from the feed (#2476)', () => {
       const afterSwitch = await overrideFindings();
       const homeTeam = expectDefined(teams.find((team) => team.externalId.endsWith('-team-1')), 'Duke').externalId;
       const awayTeam = expectDefined(teams.find((team) => team.externalId.endsWith('-team-2')), 'Houston').externalId;
-      await publishResult({ category: 'GAME', games: [{ providerGameId: 'g1-second', homeTeamExternalId: homeTeam, awayTeamExternalId: awayTeam, state: ProviderGameState.IN_PROGRESS, homeScore: 24, awayScore: 17, periodScores: quartersOf(FEED_ONE) }] }, { sportEventId: event.id }, integrationEventDerivations(), { providerCode: ProviderCode.POOLMASTER, providerRowId: second.id });
+      await publishResult({ category: 'GAME', unreadGames: [], games: [{ providerGameId: 'g1-second', homeTeamExternalId: homeTeam, awayTeamExternalId: awayTeam, state: ProviderGameState.IN_PROGRESS, homeScore: 24, awayScore: 17, periodScores: quartersOf(FEED_ONE) }] }, { sportEventId: event.id }, integrationEventDerivations(), { providerCode: ProviderCode.POOLMASTER, providerRowId: second.id });
 
       expect(switched.statusCode).toBe(200);
       expect(oldWarning.status).toBe(ProviderSyncFindingStatus.RESOLVED);
@@ -2756,7 +2757,7 @@ describe('SYNC_EVENT_SCORES job', () => {
       { providerGameId: 'g1', homeTeamExternalId: teamId('Houston'), awayTeamExternalId: teamId('Duke'), state: ProviderGameState.FINAL, homeScore: 67, awayScore: 70 },
       { providerGameId: 'g2', homeTeamExternalId: teamId('Auburn'), awayTeamExternalId: teamId('Florida'), state: ProviderGameState.IN_PROGRESS, homeScore: 40, awayScore: 38 },
     ];
-    const provider = fakeSportDataProvider({ providerCode: PROVIDER, getLiveScores: jest.fn(async () => ({ category: 'GAME' as const, externalEventId: externalId, games })) });
+    const provider = fakeSportDataProvider({ providerCode: PROVIDER, getLiveScores: jest.fn(async () => ({ category: 'GAME' as const, externalEventId: externalId, unreadGames: [], games })) });
     const eventSyncJobs = integrationEventSyncJobs(registryWith(provider), {
       onEventDetail: () => Promise.reject(new Error('a scores job loads no event detail')),
       onLiveScores: (result, scope) => publishResult(result, scope),
@@ -2780,7 +2781,7 @@ describe('SYNC_EVENT_SCORES job', () => {
     const games: GameScoreUpdate[] = [
       { providerGameId: 'g1', homeTeamExternalId: teamId('Houston'), awayTeamExternalId: teamId('Duke'), state: ProviderGameState.FINAL, homeScore: 67, awayScore: 70 },
     ];
-    const provider = fakeSportDataProvider({ providerCode: PROVIDER, getLiveScores: jest.fn(async () => ({ category: 'GAME' as const, externalEventId: externalId, games })) });
+    const provider = fakeSportDataProvider({ providerCode: PROVIDER, getLiveScores: jest.fn(async () => ({ category: 'GAME' as const, externalEventId: externalId, unreadGames: [], games })) });
     const eventSyncJobs = integrationEventSyncJobs(registryWith(provider), {
       onEventDetail: () => Promise.reject(new Error('a scores job loads no event detail')),
       onLiveScores: (result, scope) => publishResult(result, scope),

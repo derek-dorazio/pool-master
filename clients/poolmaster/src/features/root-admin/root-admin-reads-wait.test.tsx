@@ -6,7 +6,6 @@ import { bindApiMocks } from '@/test/msw-api';
 import { useLeagueRosterQuery, useParticipantQuery } from './use-sport-catalog';
 import {
   useSeasonSlotBracketSeatsQuery,
-  useSeasonSlotGamesQuery,
   useSportEventPlayerFieldQuery,
   useSportEventSlotTiebreakersQuery,
 } from './use-sport-event';
@@ -16,7 +15,6 @@ const mocks = vi.hoisted(() => ({
   getParticipant: vi.fn(),
   getProviderSyncFinding: vi.fn(),
   getSeasonSlotBracketSeats: vi.fn(),
-  getSeasonSlotGames: vi.fn(),
   listEventPlayerField: vi.fn(),
   listEventSlotTiebreakers: vi.fn(),
   listProviderSyncFindingSlotChoices: vi.fn(),
@@ -38,7 +36,6 @@ describe('the root admin reads that wait for an id', () => {
     renderHook(() => useParticipantQuery(''), { wrapper });
     renderHook(() => useSportEventPlayerFieldQuery(''), { wrapper });
     renderHook(() => useSportEventSlotTiebreakersQuery(''), { wrapper });
-    renderHook(() => useSeasonSlotGamesQuery(''), { wrapper });
     renderHook(() => useSeasonSlotBracketSeatsQuery(''), { wrapper });
     renderHook(() => useSyncFindingQuery(''), { wrapper });
     renderHook(() => useSyncFindingSlotChoicesQuery('', true), { wrapper });
@@ -52,7 +49,6 @@ describe('the root admin reads that wait for an id', () => {
     mocks.getParticipant.mockResolvedValue({ data: { participant: { id: 'golfer-1' } } });
     mocks.listEventPlayerField.mockResolvedValue({ data: { players: [{ id: 'player-1' }] } });
     mocks.listEventSlotTiebreakers.mockResolvedValue({ data: { slots: [{ seasonSlotId: 'slot-1' }] } });
-    mocks.getSeasonSlotGames.mockResolvedValue({ data: { slot: { seasonSlotId: 'slot-1' } } });
     mocks.getSeasonSlotBracketSeats.mockResolvedValue({ data: { slot: { seasonSlotId: 'slot-1' } } });
     mocks.getProviderSyncFinding.mockResolvedValue({ data: { finding: { id: 'finding-1' } } });
     mocks.listProviderSyncFindingSlotChoices.mockResolvedValue({ data: { slots: [{ id: 'slot-definition-1' }] } });
@@ -61,7 +57,6 @@ describe('the root admin reads that wait for an id', () => {
     const { result: participant } = renderHook(() => useParticipantQuery('golfer-1'), { wrapper });
     const { result: players } = renderHook(() => useSportEventPlayerFieldQuery('event-1', 'slot-1'), { wrapper });
     const { result: tiebreakers } = renderHook(() => useSportEventSlotTiebreakersQuery('event-1'), { wrapper });
-    const { result: games } = renderHook(() => useSeasonSlotGamesQuery('slot-1'), { wrapper });
     const { result: seats } = renderHook(() => useSeasonSlotBracketSeatsQuery('slot-1'), { wrapper });
     const { result: finding } = renderHook(() => useSyncFindingQuery('finding-1'), { wrapper });
     const { result: choices } = renderHook(() => useSyncFindingSlotChoicesQuery('finding-1', true), { wrapper });
@@ -71,7 +66,6 @@ describe('the root admin reads that wait for an id', () => {
     await waitFor(() => expect(participant.current.data).toEqual({ id: 'golfer-1' }));
     await waitFor(() => expect(players.current.data).toEqual([{ id: 'player-1' }]));
     await waitFor(() => expect(tiebreakers.current.data).toEqual([{ seasonSlotId: 'slot-1' }]));
-    await waitFor(() => expect(games.current.data).toEqual({ seasonSlotId: 'slot-1' }));
     await waitFor(() => expect(seats.current.data).toEqual({ seasonSlotId: 'slot-1' }));
     await waitFor(() => expect(finding.current.data).toEqual({ id: 'finding-1' }));
     expect(mocks.listEventPlayerField).toHaveBeenCalledWith(expect.objectContaining({ path: { eventId: 'event-1' }, query: { seasonSlotId: 'slot-1' } }));

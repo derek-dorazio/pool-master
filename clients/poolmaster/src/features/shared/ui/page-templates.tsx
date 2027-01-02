@@ -5,7 +5,7 @@ import { JoinFormData } from "./join-form";
 import { Stack } from "./layout";
 import { MainActionTwice } from "./main-action-twice";
 import { PageOverReads, type PageEnd, type PageReads } from "./page";
-import { TitlePlaceholder } from "./pending-page";
+import { TitlePlaceholder } from "./header-placeholder";
 import { TileFrame } from "./tile";
 import type { Read, ReadsData } from "./use-reads";
 

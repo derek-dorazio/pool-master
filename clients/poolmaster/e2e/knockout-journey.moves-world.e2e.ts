@@ -3,7 +3,7 @@ import type { SportEventScheduleResponse } from '@poolmaster/contract/sdk';
 import { adminApiHeaders, expectOk } from './helpers/admin-api';
 import { readOpenedLineup, type OpenedPick } from './helpers/opened-lineup';
 import { adminSignIn, logOut, readAdminCredentials, type AdminCredentials } from './helpers/admin-session';
-import { submitAndRead } from './helpers/browser-writes';
+import { shownJoinUrl, submitAndRead } from './helpers/browser-writes';
 import { entrySlotRoute } from './helpers/entry-slots';
 import { removeJourneyRun, type JourneyRun } from './helpers/journey-teardown';
 import { loadedEvent, loadedFieldOf, playLoadedSet, refusedRows, scoresDueOf, setOf, type LoadedEventName } from './helpers/loaded-world';
@@ -196,7 +196,6 @@ test('act 2: a new commissioner creates a basketball contest on the playoffs, on
     await page.goto('/');
     await page.getByTestId('auth-mode-register').click();
     await registerFreshUser(page, run.commissioner);
-    await page.getByTestId('welcome-choice-start').click();
     await page.getByTestId('welcome-create-league').click();
     await page.getByTestId('create-league-code').fill(run.leagueCode);
     await page.getByTestId('create-league-name').fill(run.leagueName);
@@ -211,23 +210,23 @@ test('act 2: a new commissioner creates a basketball contest on the playoffs, on
     await expect(page.getByRole('heading', { name: state.eventName })).toBeVisible();
     // One team a tier is the tiered format; the playoffs offer other formats too.
     await page.getByTestId('contest-format-TIERED').click();
-    await expect(page.getByTestId('contest-format-TIERED')).toBeChecked();
+    await expect(page.getByTestId('contest-format-TIERED')).toHaveAttribute('aria-current', 'true');
     // The league's default setup fills the rules once its presets arrive; the commissioner waits
     // for it, then edits its rules by hand (every contest starts from a setup, #2014).
-    await expect(page.getByRole('radiogroup', { name: 'Start from' }).locator('[aria-checked="true"]')).toHaveCount(1);
-    await page.getByTestId('contest-tiered-picks-per-tier').fill('1');
-    await page.getByTestId('contest-tiered-counted-scores').fill(String(state.picks.length));
+    await expect(page.getByRole('group', { name: 'Start from' }).locator('[aria-current="true"]')).toHaveCount(1);
+    await page.getByTestId('create-contest-picksPerTier').fill('1');
+    await page.getByTestId('create-contest-countedScores').fill(String(state.picks.length));
   });
 
   await test.step('score a win 1, doubling each round, add 1 a seed for an upset, name the contest, and create it', async () => {
-    await page.getByTestId('contest-scoring-points-per-win').fill(String(SCORING.pointsPerWin));
-    await page.getByTestId('contest-scoring-round-multiplier').fill(String(SCORING.roundMultiplier));
-    await page.getByTestId('contest-scoring-upset-bonus-per-seed').fill(String(SCORING.upsetBonusPerSeed));
-    await expect(page.getByTestId('contest-scoring-upset-bonus-per-seed')).toHaveValue(String(SCORING.upsetBonusPerSeed));
-    await page.getByTestId('contest-name').fill(run.contestName);
+    await page.getByTestId('create-contest-pointsPerWin').fill(String(SCORING.pointsPerWin));
+    await page.getByTestId('create-contest-roundMultiplier').fill(String(SCORING.roundMultiplier));
+    await page.getByTestId('create-contest-upsetBonusPerSeed').fill(String(SCORING.upsetBonusPerSeed));
+    await expect(page.getByTestId('create-contest-upsetBonusPerSeed')).toHaveValue(String(SCORING.upsetBonusPerSeed));
+    await page.getByTestId('create-contest-name').fill(run.contestName);
     const created = await submitAndRead<{ contest: { id: string; sport?: string | null } }>(
       page,
-      'create-contest-submit',
+      'create-contest-save',
       'POST',
       `/api/v1/leagues/${state.leagueId}/contests`,
     );
@@ -255,9 +254,7 @@ test('act 2: a new commissioner creates a basketball contest on the playoffs, on
       'POST',
       `/api/v1/leagues/${state.leagueId}/invite-link`,
     );
-    const joinUrl = page.getByTestId('league-join-url');
-    await expect(joinUrl).toHaveValue(new RegExp(`/invite/${created.invitation.inviteCode}$`));
-    state.joinUrl = await joinUrl.inputValue();
+    state.joinUrl = await shownJoinUrl(page, created.invitation.inviteCode);
   });
 
   await test.step('the commissioner logs out', async () => {

@@ -80,6 +80,13 @@ describe('readSystemConfig', () => {
     expect(read({ SYSTEM_CONFIG_TIMEOUT_LEASE_MS: '130001' }).tuning.timeout.leaseMs).toBe(130_001);
   });
 
+  it('refuses to start when a stopping task would end before its jobs in flight have had their grace', () => {
+    const grace = 'jobs.shutdownGraceMs must be shorter than timeout.stopMs';
+
+    expect(refusalOf({ ...REQUIRED, SYSTEM_CONFIG_TIMEOUT_STOP_MS: '10000' })).toContain(grace);
+    expect(read({ SYSTEM_CONFIG_TIMEOUT_STOP_MS: '10001' }).tuning.timeout.stopMs).toBe(10_001);
+  });
+
   it('refuses a password hash cost below 12, which would make a leaked password quicker to guess', () => {
     expect(read().tuning.security.passwordHashCost).toBe(12);
     expect(refusalOf({ ...REQUIRED, SYSTEM_CONFIG_SECURITY_PASSWORD_HASH_COST: '11' })).toContain('SYSTEM_CONFIG_SECURITY_PASSWORD_HASH_COST must be a whole number from 12 to 16');

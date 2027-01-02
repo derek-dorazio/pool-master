@@ -722,7 +722,7 @@ describe('League page', () => {
     expect(listSportLeagueSeasonsMock).toHaveBeenCalledWith(expect.objectContaining({ path: { sportLeagueId: 'nba' } }));
     await waitFor(() => expect(within(seasonsTable).getAllByTestId(/^root-admin-league-structure-seasons-row-/).map((row) => row.getAttribute('data-testid')))
       .toEqual(SEASONS.map(({ id }) => `root-admin-league-structure-seasons-row-${id}`)));
-    expect(within(screen.getByTestId('root-admin-league-structure-season-slots-table')).getByTestId('root-admin-league-structure-season-slot-slot-week-1')).toHaveTextContent('Week 1');
+    expect(within(screen.getByTestId('root-admin-league-season-slots-table')).getByTestId('root-admin-league-season-slot-slot-week-1')).toHaveTextContent('Week 1');
 
     await userEvent.click(within(screen.getByTestId(`root-admin-league-structure-seasons-row-${SEASONS[0].id}`)).getByRole('button', { name: 'Open details' }));
     const dialog = await screen.findByTestId('root-admin-league-structure-season');

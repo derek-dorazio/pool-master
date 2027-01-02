@@ -32,7 +32,7 @@ const meta = {
       {
         piece: { HandWiredFormPage },
         kind: "composite",
-        job: "In transition: the page frame from before FormPage, where the screen holds the form state itself. It leaves as its callers move. A full-page edit: the page's header, the fields, and one Cancel and Save footer that a phone keeps in reach. A refused save is scrolled into view and focused; a refusal that is its own notice goes in FormPageRefusal.",
+        job: "In transition: the page frame from before FormPage, where the screen holds the form state itself. It leaves as its callers move. A full-page edit: the page's header, the fields, and one Cancel and Save footer that a phone keeps in reach. A refused save is scrolled into view and focused.",
         useWhen: "Only where it is used today, until that page's field kinds exist in the form.",
         notWhen: [
           { when: "it is a new form", use: { FormPage } },

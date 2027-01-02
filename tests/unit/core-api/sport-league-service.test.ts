@@ -469,8 +469,8 @@ describe('SportLeagueService — the lock profile a league locks by (#3080)', ()
     const [, details, options] = jest.mocked(deps.sportLeagues.edit).mock.calls[0];
     expect(details).toMatchObject({ platformLockProfileId: EARLY_START.id });
     expect((options?.jobs ?? []).map(({ type, payload }) => [type, payload])).toEqual([
-      [BackgroundJobType.REFRESH_EVENT_LOCKS, { sportEventId: 'event-1' }],
-      [BackgroundJobType.REFRESH_EVENT_LOCKS, { sportEventId: 'event-2' }],
+      [BackgroundJobType.REFRESH_EVENT_DERIVATIONS, { sportEventId: 'event-1' }],
+      [BackgroundJobType.REFRESH_EVENT_DERIVATIONS, { sportEventId: 'event-2' }],
     ]);
   });
 

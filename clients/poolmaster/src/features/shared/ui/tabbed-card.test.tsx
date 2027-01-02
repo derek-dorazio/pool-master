@@ -2,13 +2,12 @@ import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { describe, expect, it } from "vitest";
-import { PanelTabbedCard, TabbedCard } from "./tabbed-card";
+import { PanelTabbedCard } from "./tabbed-card";
 
-function Harness({ initial = "login", panel = false }: { initial?: string; panel?: boolean }) {
+function Harness({ initial = "login" }: { initial?: string }) {
   const [value, setValue] = useState(initial);
-  const Card = panel ? PanelTabbedCard : TabbedCard;
   return (
-    <Card
+    <PanelTabbedCard
       aria-label="Sign in or create account"
       onValueChange={setValue}
       tabs={[
@@ -21,8 +20,7 @@ function Harness({ initial = "login", panel = false }: { initial?: string; panel
   );
 }
 
-describe("TabbedCard", () => {
-
+describe("PanelTabbedCard", () => {
   it("draws its views as tabs and shows only the open view's body", () => {
     render(<Harness />);
 

@@ -1,3 +1,5 @@
+const { INTEGRATION_WORKERS } = require('./workers.cjs');
+
 /** @type {import('jest').Config} */
 module.exports = {
   testEnvironment: 'node',
@@ -41,8 +43,10 @@ module.exports = {
   // #2441 — `--shard` splits by recorded file duration, not by file count.
   testSequencer: '<rootDir>/tests/support/duration-sequencer.cjs',
   testTimeout: 30_000,
-  // Run serially — integration tests share a database
-  maxWorkers: 1,
+  // Each worker runs one file at a time on its own databases (worker-database.cjs), so files in
+  // different workers share nothing. The count and its reason are in workers.cjs.
+  maxWorkers: INTEGRATION_WORKERS,
+  setupFiles: ['<rootDir>/tests/integration/worker-database.cjs'],
   // #302, #1483 — no coverageProvider here, so Jest's default (Babel) applies: CI's shards
   // collect Babel coverage for the per-file repository floor (scripts/coverage-floors.json).
   collectCoverageFrom: [

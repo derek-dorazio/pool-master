@@ -176,12 +176,12 @@ export function useEventParticipantAdminActionsQuery(eventId: string, sportEvent
  * A Season slot's confirmed games and the Season's feed games it can take (#2375), read from the
  * provider each time the dialog opens, with the open findings they settle.
  */
-export function useSeasonSlotGamesQuery(seasonSlotId: string) {
-  return useQuery({
-    ...readWhenKnown(getSeasonSlotGamesOptions, seasonSlotId === '' ? null : { path: { seasonSlotId } }),
+export function seasonSlotGamesQueryOptions(seasonSlotId: string) {
+  return {
+    ...getSeasonSlotGamesOptions({ path: { seasonSlotId } }),
     select: (answer: GetSeasonSlotGamesResponse) => answer.slot,
     retry: false,
-  });
+  };
 }
 
 /** A Season slot's bracket seats (#2182, #2053) and the Season's teams each seed group's seats can take; empty for a slot with none. */

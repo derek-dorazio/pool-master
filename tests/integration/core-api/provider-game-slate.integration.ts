@@ -381,7 +381,7 @@ describe('Provider game slate (#1728)', () => {
     const { event, externalId, field, game } = await syncedWeek();
     const { providerGames } = integrationSportEventServices();
 
-    await expect(providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: externalId, games: [game('g2', 'Packers', 'Vikings', 3), game('g1', 'Bears', 'Lions', 0)] }))
+    await expect(providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: externalId, unreadGames: [], games: [game('g2', 'Packers', 'Vikings', 3), game('g1', 'Bears', 'Lions', 0)] }))
       .resolves.toMatchObject({ outcome: 'LOADED', sportEventId: event.id, matchCount: 2 });
     expect(await matchesOf(event.id)).toEqual([
       [1, field.Bears, field.Lions, KICKOFF.toISOString()],
@@ -389,7 +389,7 @@ describe('Provider game slate (#1728)', () => {
     ]);
 
     await getPrisma().sportEvent.update({ where: { id: event.id }, data: { status: SportEventStatus.SCHEDULED } });
-    await expect(providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: externalId, games: [game('g1', 'Bears', 'Lions', 0), game('g2', 'Packers', 'Vikings', 7)] }))
+    await expect(providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: externalId, unreadGames: [], games: [game('g1', 'Bears', 'Lions', 0), game('g2', 'Packers', 'Vikings', 7)] }))
       .resolves.toMatchObject({ outcome: 'MATCHES_UPDATED', sportEventId: event.id, matches: [{ roundNumber: 1, matchNumber: 2 }] });
     expect(await matchesOf(event.id)).toEqual([
       [1, field.Bears, field.Lions, KICKOFF.toISOString()],
@@ -400,7 +400,7 @@ describe('Provider game slate (#1728)', () => {
   it('records a change row for each Game it creates, moves or sees unchanged, with the kickoff it was given and the one it held before a move', async () => {
     const { event, externalId, game } = await syncedWeek();
     const { providerGames } = integrationSportEventServices();
-    const sync = (games: ProviderScheduledGame[]) => providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games });
+    const sync = (games: ProviderScheduledGame[]) => providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, unreadGames: [], games });
     const rowsOf = (written: Awaited<ReturnType<typeof sync>>) => writtenRowsOf(written.writeDiagnostics).map(({ entityType, disposition, externalId: gameExternalId, before, after }) => ({
       entityType, disposition, externalId: gameExternalId, before: before?.['scheduledDate'], after: after?.['scheduledDate'],
     }));
@@ -427,7 +427,7 @@ describe('Provider game slate (#1728)', () => {
   it('records the Games a draft\'s reloaded slate replaces as removed, holding what each was, and its new pairings as created, leaving out the game the provider no longer lists', async () => {
     const { event, externalId, game } = await syncedWeek();
     const { providerGames } = integrationSportEventServices();
-    const sync = (games: ProviderScheduledGame[]) => providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games });
+    const sync = (games: ProviderScheduledGame[]) => providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, unreadGames: [], games });
     await sync([game('g1', 'Bears', 'Lions', 0), game('g2', 'Packers', 'Vikings', 3)]);
 
     const dropped = await sync([game('g1', 'Bears', 'Lions', 0)]);
@@ -459,7 +459,7 @@ describe('Provider game slate (#1728)', () => {
     ] as const)('%s', async (_case, status, change) => {
       const { event, externalId, game } = await syncedWeek();
       const { providerGames } = integrationSportEventServices();
-      const sync = (games: ProviderScheduledGame[]) => providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games });
+      const sync = (games: ProviderScheduledGame[]) => providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, unreadGames: [], games });
       await sync([game('g1', 'Bears', 'Lions', 0)]);
       await getPrisma().sportEvent.update({ where: { id: event.id }, data: { status } });
       const before = await gameRows(event.id);
@@ -483,7 +483,7 @@ describe('Provider game slate (#1728)', () => {
       const { providerGames } = integrationSportEventServices();
       const admin = await createTestUser({ isRootAdmin: true });
       const untimed = { ...game('g1', 'Bears', 'Lions', 0), scheduledAt: dateOnly(day) };
-      const sync = (games: ProviderScheduledGame[]) => providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games });
+      const sync = (games: ProviderScheduledGame[]) => providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, unreadGames: [], games });
       await sync([untimed]);
       await getPrisma().sportEvent.update({ where: { id: event.id }, data: { status: SportEventStatus.SCHEDULED } });
       const gameOne = await getPrisma().sportEventRoundMatchGame.findFirstOrThrow({ where: { sportEventId: event.id, gameNumber: 1 }, select: { id: true } });
@@ -657,7 +657,7 @@ describe('Provider game slate (#1728)', () => {
       const admin = await createTestUser({ isRootAdmin: true });
       const untimed = { ...game('g1', 'Bears', 'Lions', 0), scheduledAt: dateOnly(day) };
       const other = game('g2', 'Packers', 'Vikings', 3);
-      const sync = (games: ProviderScheduledGame[]) => providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games });
+      const sync = (games: ProviderScheduledGame[]) => providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, unreadGames: [], games });
       await sync([untimed, other]);
       /** The Game the feed's id names, with its match's kickoff, as the week's screens read it. */
       const gameOf = async (externalGameId: string) => {
@@ -716,7 +716,7 @@ describe('Provider game slate (#1728)', () => {
     const { event, externalId, field, game } = await syncedWeek();
     const { providerGames } = integrationSportEventServices();
     const teamless: ProviderScheduledGame = { ...game('g9', 'Bears', 'Lions', 9), teams: null };
-    const sync = () => providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games: [game('g2', 'Packers', 'Vikings', 3), game('g1', 'Bears', 'Lions', 0), teamless] });
+    const sync = () => providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, unreadGames: [], games: [game('g2', 'Packers', 'Vikings', 3), game('g1', 'Bears', 'Lions', 0), teamless] });
 
     await expect(sync()).resolves.toMatchObject({ outcome: 'LOADED', sportEventId: event.id, matchCount: 2 });
     await expect(sync()).resolves.toMatchObject({ outcome: 'UNCHANGED', sportEventId: event.id });
@@ -729,11 +729,11 @@ describe('Provider game slate (#1728)', () => {
   it('writes each synced game with its away team on side 1 and its home team on side 2, and a released game the provider lists the other way round keeps its sides and changes only where each plays Game 1 (#2046)', async () => {
     const { event, externalId, field, game } = await syncedWeek();
     const { providerGames } = integrationSportEventServices();
-    await providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games: [game('g1', 'Bears', 'Lions', 0)] });
+    await providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, unreadGames: [], games: [game('g1', 'Bears', 'Lions', 0)] });
     const loaded = await sidesOf(event.id);
 
     await getPrisma().sportEvent.update({ where: { id: event.id }, data: { status: SportEventStatus.SCHEDULED } });
-    await providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games: [game('g1', 'Lions', 'Bears', 0)] });
+    await providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, unreadGames: [], games: [game('g1', 'Lions', 'Bears', 0)] });
 
     expect(loaded).toEqual([[1, field.Lions, 'AWAY'], [2, field.Bears, 'HOME']]);
     expect(await sidesOf(event.id)).toEqual([[1, field.Lions, 'HOME'], [2, field.Bears, 'AWAY']]);
@@ -743,14 +743,14 @@ describe('Provider game slate (#1728)', () => {
     const { providerGames } = integrationSportEventServices();
     const { event, externalId, slate } = await codedRound(2);
 
-    await expect(providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games: slate }))
+    await expect(providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, unreadGames: [], games: slate }))
       .resolves.toMatchObject({ outcome: 'LOADED', sportEventId: event.id, matchCount: 2 });
     const rounds = await getPrisma().sportEventRoundMatch.findMany({ where: { sportEventId: event.id }, select: { sportEventRound: { select: { roundNumber: true } } } });
     expect(rounds.map((row) => row.sportEventRound.roundNumber)).toEqual([1, 1]);
 
     await expectSameStatementCount({
       seed: (games) => codedRound(games === SMALL_SEED ? 2 : 6),
-      call: (fixture) => providerGames.syncGames({ sportEventId: fixture.event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: fixture.externalId, games: fixture.slate }),
+      call: (fixture) => providerGames.syncGames({ sportEventId: fixture.event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: fixture.externalId, unreadGames: [], games: fixture.slate }),
       rowsShown: (outcome) => (outcome.outcome === 'LOADED' ? outcome.matchCount : 0),
     });
   });
@@ -758,7 +758,7 @@ describe('Provider game slate (#1728)', () => {
   it('reads an event\'s games once in a sync that changes nothing and twice in one that moves kickoffs, however many it moves, and reads no score and no period score in either (#4035)', async () => {
     const { providerGames } = integrationSportEventServices();
     const { event, externalId, slate } = await codedRound(6);
-    const sync = (games: ProviderScheduledGame[]) => recordStatements(() => providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games }));
+    const sync = (games: ProviderScheduledGame[]) => recordStatements(() => providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, unreadGames: [], games }));
     await sync(slate);
     await getPrisma().sportEvent.update({ where: { id: event.id }, data: { status: SportEventStatus.SCHEDULED } });
     const moved = (games: number, hours: number) => slate.map((each, index) => (index < games ? { ...each, scheduledAt: timed(new Date(KICKOFF.getTime() + hours * HOUR)) } : each));
@@ -779,7 +779,7 @@ describe('Provider game slate (#1728)', () => {
     const { event, externalId, uncoded, confirmAll } = await codedRound(2);
     await confirmAll();
 
-    await expect(providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games: uncoded }))
+    await expect(providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, unreadGames: [], games: uncoded }))
       .resolves.toMatchObject({ outcome: 'LOADED', sportEventId: event.id, matchCount: 2 });
     const rounds = await getPrisma().sportEventRoundMatch.findMany({ where: { sportEventId: event.id }, select: { sportEventRound: { select: { roundNumber: true } } } });
     expect(rounds.map((row) => row.sportEventRound.roundNumber)).toEqual([1, 1]);
@@ -790,7 +790,7 @@ describe('Provider game slate (#1728)', () => {
         await fixture.confirmAll();
         return fixture;
       },
-      call: (fixture) => providerGames.syncGames({ sportEventId: fixture.event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: fixture.externalId, games: fixture.uncoded }),
+      call: (fixture) => providerGames.syncGames({ sportEventId: fixture.event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: fixture.externalId, unreadGames: [], games: fixture.uncoded }),
       rowsShown: (outcome) => (outcome.outcome === 'LOADED' ? outcome.matchCount : 0),
     });
   });
@@ -800,7 +800,7 @@ describe('Provider game slate (#1728)', () => {
     const { event, externalId, uncoded, confirmAll } = await codedRound(2, { seasonSlate: true });
     await confirmAll();
 
-    await expect(providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games: uncoded }))
+    await expect(providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, unreadGames: [], games: uncoded }))
       .resolves.toMatchObject({ outcome: 'LOADED', sportEventId: event.id, matchCount: 2 });
   });
 
@@ -808,7 +808,7 @@ describe('Provider game slate (#1728)', () => {
     const { providerGames } = integrationSportEventServices();
     const { event, externalId, uncoded } = await codedRound(2);
 
-    await providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games: uncoded });
+    await providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, unreadGames: [], games: uncoded });
 
     expect(await getPrisma().sportEventRoundMatch.count({ where: { sportEventId: event.id } })).toBe(0);
   });
@@ -818,7 +818,7 @@ describe('Provider game slate (#1728)', () => {
     await selectSyncProvider(getPrisma(), event.sportLeagueId, null);
     const { providerGames } = integrationSportEventServices();
 
-    await expect(providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: externalId, games: [game('g1', 'Bears', 'Lions', 0)] }))
+    await expect(providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: externalId, unreadGames: [], games: [game('g1', 'Bears', 'Lions', 0)] }))
       .resolves.toMatchObject({ outcome: 'SKIPPED', reason: 'NOT_SYNCED' });
     expect(await matchesOf(event.id)).toEqual([]);
   });
@@ -829,6 +829,7 @@ describe('Provider game slate (#1728)', () => {
       sportEventId: event.id,
       providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID,
       externalId: externalId,
+      unreadGames: [],
       games: [...wildCard, game('d1', 2, 1, 6, divisionalKickoff), game('d2', 2, 2, 4, divisionalKickoff)],
     })).resolves.toMatchObject({ outcome: 'MATCHES_UPDATED', sportEventId: event.id, matches: [{ roundNumber: 2, matchNumber: 1 }, { roundNumber: 2, matchNumber: 2 }] });
     expect((await matchesOf(event.id)).slice(3, 5)).toEqual([
@@ -841,7 +842,7 @@ describe('Provider game slate (#1728)', () => {
   describe('a provider game the bracket cannot place raises the event\'s GAMES_UNPLACED (#3737)', () => {
     it('opens the finding, counted on the Findings menu, and places nothing when the provider pairs a reseeded round differently from the reseed, and resolves it on the sync after the provider\'s games pair as the reseed does', async () => {
       const { event, externalId, game, wildCard, seedRow, providerGames, divisionalKickoff } = await reseededPlayoff();
-      const sync = (games: ProviderScheduledGame[]) => providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games: [...wildCard, ...games] });
+      const sync = (games: ProviderScheduledGame[]) => providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, unreadGames: [], games: [...wildCard, ...games] });
 
       const rootAdmin = await createTestUser({ isRootAdmin: true });
       // The league's share of the Findings menu's needs-action count (#3308).
@@ -864,20 +865,20 @@ describe('Provider game slate (#1728)', () => {
 
     it('raises nothing while the provider lists a ready reseeded round in part, each game it lists paired as the reseed pairs it, and places nothing until it lists the rest', async () => {
       const { event, externalId, game, wildCard, seedRow, providerGames, divisionalKickoff } = await reseededPlayoff();
-      await providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games: [...wildCard, game('d1', 2, 1, 6, divisionalKickoff)] });
+      await providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, unreadGames: [], games: [...wildCard, game('d1', 2, 1, 6, divisionalKickoff)] });
       expect((await matchesOf(event.id)).slice(3, 5)).toEqual([[1, seedRow(1), null, null], [2, null, null, null]]);
       expect(await unplacedFindings(event.id)).toEqual([]);
     });
 
     it('opens the finding for the one game of a ready reseeded round the provider lists in part when that game is paired differently from the reseed', async () => {
       const { event, externalId, game, wildCard, providerGames, divisionalKickoff } = await reseededPlayoff();
-      await providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games: [...wildCard, game('d1', 2, 1, 4, divisionalKickoff)] });
+      await providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, unreadGames: [], games: [...wildCard, game('d1', 2, 1, 4, divisionalKickoff)] });
       expect(await unplacedFindings(event.id)).toEqual([[ProviderSyncFindingStatus.OPEN, ProviderSyncFindingSeverity.WARNING]]);
     });
 
     it('opens the finding for a game whose teams no match of its round pairs once every match has its teams, and resolves it once the provider corrects the game', async () => {
       const { event, externalId, game, wildCard, providerGames } = await reseededPlayoff();
-      const sync = (games: ProviderScheduledGame[]) => providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games });
+      const sync = (games: ProviderScheduledGame[]) => providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, unreadGames: [], games });
 
       // The Wild Card's matches are all set; the provider lists the 7 seed's game against the 3 seed, a pair no match holds.
       await sync([game('w1', 1, 2, 3, KICKOFF), ...wildCard.slice(1)]);
@@ -892,14 +893,14 @@ describe('Provider game slate (#1728)', () => {
       const listed = new Map<string, ProviderScheduledGame[]>();
       beforeAll(() => getProviderRegistry().register(fakeSportDataProvider({
         providerCode: PROVIDER,
-        getEventDetails: (eventId) => Promise.resolve({ failedRows: [], providerCode: PROVIDER, externalId: eventId, sport: Sport.FOOTBALL, idKind: ProviderEventIdKind.EVENT, name: 'Playoffs', startDate: KICKOFF, providerSlots: [], participants: [], games: listed.get(eventId) ?? [] }),
+        getEventDetails: (eventId) => Promise.resolve({ failedRows: [], unreadGames: [], providerCode: PROVIDER, externalId: eventId, sport: Sport.FOOTBALL, idKind: ProviderEventIdKind.EVENT, name: 'Playoffs', startDate: KICKOFF, providerSlots: [], participants: [], games: listed.get(eventId) ?? [] }),
       })));
       const read = (sportEventId: string, viewer: Parameters<typeof get>[1]) => get(`/api/v1/events/${sportEventId}/unplaced-games`, viewer);
 
       it('lists each game the provider pairs differently from the reseed with its round, both teams by feed id and field name, and the reason, reading the provider now and writing nothing; a member is refused with 403', async () => {
         const { event, externalId, game, wildCard, providerGames, divisionalKickoff } = await reseededPlayoff();
         const divisional = [game('d1', 2, 1, 4, divisionalKickoff), game('d2', 2, 2, 6, divisionalKickoff)];
-        await providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games: [...wildCard, ...divisional] });
+        await providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, unreadGames: [], games: [...wildCard, ...divisional] });
         listed.set(externalId, [...wildCard, ...divisional]);
         const names = new Map((await getPrisma().sportLeagueParticipantProviderMapping.findMany({ where: { externalId: { startsWith: externalId } }, select: { externalId: true, participant: { select: { name: true } } } })).map((row) => [row.externalId, row.participant.name]));
         const team = (seed: number) => ({ feedId: `${externalId}-seed-${seed}`, name: names.get(`${externalId}-seed-${seed}`) ?? null });
@@ -932,7 +933,7 @@ describe('Provider game slate (#1728)', () => {
           route: 'GET /api/v1/events/{eventId}/unplaced-games',
           seed: async (rows) => {
             const { event, externalId, slate } = await codedRound(rows);
-            await providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games: slate });
+            await providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, unreadGames: [], games: slate });
             await getPrisma().sportEvent.update({ where: { id: event.id }, data: { status: SportEventStatus.SCHEDULED } });
             // The provider relists every game with its away team one game along: no match of the round pairs or holds any of them.
             const placed = slate.slice(0, rows);
@@ -951,7 +952,7 @@ describe('Provider game slate (#1728)', () => {
     it('raises nothing for a reseeded round\'s games while the round before is still being played, as the reseed has no teams to pair yet', async () => {
       const { event, externalId, game, wildCard, providerGames, divisionalKickoff } = await reseededPlayoff();
       await getPrisma().sportEventRoundMatch.updateMany({ where: { sportEventId: event.id, matchNumber: 3, sportEventRound: { roundNumber: 1 } }, data: { status: 'SCHEDULED' } });
-      await providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games: [...wildCard, game('d1', 2, 1, 4, divisionalKickoff)] });
+      await providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, unreadGames: [], games: [...wildCard, game('d1', 2, 1, 4, divisionalKickoff)] });
       expect(await unplacedFindings(event.id)).toEqual([]);
     });
   });
@@ -1037,7 +1038,7 @@ describe('Provider game slate (#1728)', () => {
       sportEventId: event.id,
       providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID,
       externalId,
-      games: [game('c1', 3, team('AFC', 1), team('AFC', 3), KICKOFF), game('c2', 3, team('NFC', 1), team('NFC', 3), KICKOFF), game('sb', 4, team('AFC', 3), team('NFC', 1), finalKickoff)],
+      unreadGames: [], games: [game('c1', 3, team('AFC', 1), team('AFC', 3), KICKOFF), game('c2', 3, team('NFC', 1), team('NFC', 3), KICKOFF), game('sb', 4, team('AFC', 3), team('NFC', 1), finalKickoff)],
     })).resolves.toMatchObject({ outcome: 'MATCHES_UPDATED', sportEventId: event.id, matches: [{ roundNumber: 2, matchNumber: 1 }] });
     // The NFC's 1 seed, the better seed, takes the host's side of the neutral-site final.
     expect((await matchesOf(event.id))[2]).toEqual([1, rowOf('NFC', 1), rowOf('AFC', 3), finalKickoff.toISOString()]);
@@ -1049,7 +1050,7 @@ describe('Provider game slate (#1728)', () => {
     const slate = [game('c1', 3, team('AFC', 1), team('AFC', 3), KICKOFF), game('c2', 3, team('NFC', 1), team('NFC', 3), KICKOFF), game('sb', 4, team('AFC', 3), team('NFC', 1), finalKickoff)];
     const fieldSyncs = () => prisma.backgroundJob.count({ where: { type: BackgroundJobType.SYNC_EVENT_FIELD, status: BackgroundJobStatus.QUEUED, payload: { path: ['sportEventId'], equals: event.id } } });
     // The provider lists the final before the championships are played: nothing places it yet.
-    await providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games: slate });
+    await providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, unreadGames: [], games: slate });
     expect((await matchesOf(event.id))[2]?.slice(0, 3)).toEqual([1, null, null]);
 
     // The first championship's result leaves the round open: no sync is queued for it.
@@ -1060,7 +1061,7 @@ describe('Provider game slate (#1728)', () => {
     expect(await fieldSyncs()).toBe(1);
 
     // That sync, reading the provider's games again, places the final.
-    await expect(providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games: slate }))
+    await expect(providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, unreadGames: [], games: slate }))
       .resolves.toMatchObject({ outcome: 'MATCHES_UPDATED', matches: [{ roundNumber: 2, matchNumber: 1 }] });
     expect((await matchesOf(event.id))[2]).toEqual([1, rowOf('NFC', 1), rowOf('AFC', 3), finalKickoff.toISOString()]);
   });
@@ -1090,7 +1091,7 @@ describe('Provider game slate (#1728)', () => {
     // That sync runs: its job is gone from the queue.
     await prisma.backgroundJob.deleteMany({ where: { type: BackgroundJobType.SYNC_EVENT_FIELD, payload: { path: ['sportEventId'], equals: event.id } } });
     // It leaves the final for the admin: its provider pairs it with a team that lost.
-    await providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games: slate });
+    await providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, unreadGames: [], games: slate });
     expect((await matchesOf(event.id))[2]?.slice(0, 3)).toEqual([1, null, null]);
 
     // The provider corrects the AFC final: the AFC's 1 seed won it. The round is read again.
@@ -1108,7 +1109,7 @@ describe('Provider game slate (#1728)', () => {
     }));
     const { providerGames } = integrationSportEventServices();
 
-    await expect(providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games }))
+    await expect(providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, unreadGames: [], games }))
       .resolves.toMatchObject({ outcome: 'LOADED', sportEventId: event.id, matchCount: 3 });
 
     const matches = await prisma.sportEventRoundMatch.findMany({
@@ -1136,11 +1137,11 @@ describe('Provider game slate (#1728)', () => {
       games: [{ providerGameId: id, gameNumber: 1 }], teams: { homeExternalId: team(home), awayExternalId: team(away) }, scheduledAt: timed(at),
     });
     const { providerGames } = integrationSportEventServices();
-    await providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games: [series('g1', 2, 1, KICKOFF), series('g2', 4, 3, KICKOFF)] });
+    await providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, unreadGames: [], games: [series('g1', 2, 1, KICKOFF), series('g2', 4, 3, KICKOFF)] });
     const later = new Date(KICKOFF.getTime() + 60 * 60 * 1000);
 
     await expect(providerGames.syncGames({
-      sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games: [series('g1', 2, 1, later), series('g2', 4, 3, KICKOFF), series('g3', 1, 3, later)],
+      sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, unreadGames: [], games: [series('g1', 2, 1, later), series('g2', 4, 3, KICKOFF), series('g3', 1, 3, later)],
     // The seats' bracket took its games' kickoffs as it loaded (#2773), so only the semifinal whose game moved takes a new one.
     })).resolves.toMatchObject({ outcome: 'MATCHES_UPDATED', sportEventId: event.id, matches: [{ roundNumber: 1, matchNumber: 1 }] });
 
@@ -1161,14 +1162,14 @@ describe('Provider game slate (#1728)', () => {
     });
     const { providerGames } = integrationSportEventServices();
     const semifinals = [series('s1', 2, 1), series('s2', 4, 3)];
-    await providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games: semifinals });
+    await providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, unreadGames: [], games: semifinals });
     // Released, and both semifinals played: seeds 1 and 3 win and meet in the final.
     await prisma.sportEvent.update({ where: { id: event.id }, data: { status: SportEventStatus.SCHEDULED } });
     for (const [matchNumber, winner] of [[1, 1], [2, 1]] as const) {
       await recordFinal(testMatchResults(prisma), event.id, { roundNumber: 1, matchNumber }, { winnerSideNumber: winner, sides: [1, 2].map((sideNumber) => ({ sideNumber, score: sideNumber === winner ? 1 : 0 })) }, FED_FACTS);
     }
 
-    await providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games: [...semifinals, series('f1', 1, 3)] });
+    await providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, unreadGames: [], games: [...semifinals, series('f1', 1, 3)] });
 
     const ids = await prisma.sportEventRoundMatchGame.findMany({
       where: { sportEventId: event.id },
@@ -1194,7 +1195,7 @@ describe('Provider game slate (#1728)', () => {
     });
     const finalIds = async () => (await finalGame()).providerMappings.map((mapping) => mapping.externalId);
     // The provider lists the final before the semifinals are played: its teams are not the final's sides yet, so it takes no id.
-    await providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games: slate });
+    await providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, unreadGames: [], games: slate });
     await prisma.sportEvent.update({ where: { id: event.id }, data: { status: SportEventStatus.SCHEDULED } });
     expect(await finalIds()).toEqual([]);
 
@@ -1210,9 +1211,9 @@ describe('Provider game slate (#1728)', () => {
     expect(await finalGame()).toEqual({ locksAt: null, match: { scheduledDate: null }, providerMappings: [] });
 
     // That sync, reading the same games again (no further document), links the final's Game and gives it its kickoff and lock.
-    await providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games: slate });
+    await providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, unreadGames: [], games: slate });
     // Game 1's kickoff is its match's (`gameKickoffOf`); the lock follows it in the event's lock refresh, as for any kickoff.
-    await integrationLockTimes().refreshEventLocks([event.id]);
+    await integrationLockTimes().refreshHeldEventLocks([event.id], []);
     expect(await finalGame()).toEqual({ locksAt: expect.any(Date), match: { scheduledDate: finalKickoff }, providerMappings: [{ externalId: 'f1' }] });
   });
 
@@ -1232,12 +1233,12 @@ describe('Provider game slate (#1728)', () => {
       select: { locksAt: true, match: { select: { scheduledDate: true } }, providerMappings: { select: { externalId: true } } },
     });
     const play = (matchNumber: number, winner: number) => viaScoreSyncUnit(() => recordFinal(matchResults, event.id, { roundNumber: 1, matchNumber }, { winnerSideNumber: winner, sides: [1, 2].map((sideNumber) => ({ sideNumber, score: sideNumber === winner ? 1 : 0 })) }, FED_FACTS));
-    await providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games: semifinals });
+    await providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, unreadGames: [], games: semifinals });
     await prisma.sportEvent.update({ where: { id: event.id }, data: { status: SportEventStatus.SCHEDULED } });
     // Seeds 1 and 3 win, and the provider's final between them links to the final's Game.
     await play(1, 1);
     await play(2, 1);
-    await providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games: [...semifinals, { ...series('f1', 1, 3), scheduledAt: timed(firstKickoff) }] });
+    await providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, unreadGames: [], games: [...semifinals, { ...series('f1', 1, 3), scheduledAt: timed(firstKickoff) }] });
     expect((await finalGame()).providerMappings).toEqual([{ externalId: 'f1' }]);
     await prisma.backgroundJob.deleteMany({ where: { type: BackgroundJobType.SYNC_EVENT_FIELD, payload: { path: ['sportEventId'], equals: event.id } } });
 
@@ -1246,8 +1247,8 @@ describe('Provider game slate (#1728)', () => {
     expect(await fieldSyncs()).toBe(1);
 
     // That sync reads the provider's field, which lists the final again under a new id, between the corrected teams.
-    await providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games: [...semifinals, { ...series('f2', 1, 4), scheduledAt: timed(reissuedKickoff) }] });
-    await integrationLockTimes().refreshEventLocks([event.id]);
+    await providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, unreadGames: [], games: [...semifinals, { ...series('f2', 1, 4), scheduledAt: timed(reissuedKickoff) }] });
+    await integrationLockTimes().refreshHeldEventLocks([event.id], []);
     expect(await finalGame()).toEqual({ locksAt: expect.any(Date), match: { scheduledDate: reissuedKickoff }, providerMappings: [{ externalId: 'f2' }] });
   });
 
@@ -1259,7 +1260,7 @@ describe('Provider game slate (#1728)', () => {
     });
     const { providerGames, matchResults } = integrationSportEventServices();
     const fieldSyncs = () => prisma.backgroundJob.count({ where: { type: BackgroundJobType.SYNC_EVENT_FIELD, status: BackgroundJobStatus.QUEUED, payload: { path: ['sportEventId'], equals: event.id } } });
-    await providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games: [series('s1', 2, 1), series('s2', 4, 3)] });
+    await providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, unreadGames: [], games: [series('s1', 2, 1), series('s2', 4, 3)] });
     await prisma.sportEvent.update({ where: { id: event.id }, data: { status: SportEventStatus.SCHEDULED } });
     const play = (matchNumber: number, winner: number) => recordFinal(matchResults, event.id, { roundNumber: 1, matchNumber }, { winnerSideNumber: winner, sides: [1, 2].map((sideNumber) => ({ sideNumber, score: sideNumber === winner ? 1 : 0 })) }, FED_FACTS);
 
@@ -1284,7 +1285,7 @@ describe('Provider game slate (#1728)', () => {
     const games: ProviderScheduledGame[] = [{ games: [{ providerGameId: 's0', gameNumber: 1 }], teams: { homeExternalId: team(2), awayExternalId: team(1) }, scheduledAt: timed(KICKOFF) }];
     const { providerGames } = integrationSportEventServices();
 
-    await providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games });
+    await providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, unreadGames: [], games });
 
     expect(await prisma.sportLeagueSeasonCompetitionSlotBracketSeat.count({ where: { sportLeagueSeasonCompetitionSlotId: semifinal.id, seasonTeamId: { not: null } } })).toBe(0);
     expect(await prisma.sportEventRoundMatchSide.count({ where: { sportEventId: event.id, sportEventParticipantId: { not: null } } })).toBe(0);
@@ -1299,7 +1300,7 @@ describe('Provider game slate (#1728)', () => {
     const { providerGames, seats } = integrationSportEventServices();
     const openWarnings = () => prisma.providerSyncFinding.count({ where: { sportEventId: event.id, kind: ProviderSyncFindingKind.BRACKET_SEATS_EMPTY, status: ProviderSyncFindingStatus.OPEN } });
 
-    await providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games });
+    await providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, unreadGames: [], games });
     expect(await openWarnings()).toBe(1);
 
     const slot = await seats.seasonSlotSeats(semifinal.id);
@@ -1309,7 +1310,7 @@ describe('Provider game slate (#1728)', () => {
     ], 'root-admin'));
     expect(await openWarnings()).toBe(0);
 
-    await expect(providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games }))
+    await expect(providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, unreadGames: [], games }))
       .resolves.toMatchObject({ outcome: 'LOADED', sportEventId: event.id, matchCount: 3 });
     const second = await prisma.sportEventRoundMatch.findFirstOrThrow({
       where: { sportEventId: event.id, matchNumber: 2, sportEventRound: { roundNumber: 1 } },
@@ -1336,13 +1337,13 @@ describe('Provider game slate (#1728)', () => {
     const fourth = await prisma.sportLeagueSeasonCompetitionSlotBracketSeat.findFirstOrThrow({ where: { sportLeagueSeasonCompetitionSlotId: semifinal.id, seed: 4 } });
     await prisma.sportLeagueSeasonCompetitionSlotBracketSeat.deleteMany({ where: { sportLeagueSeasonCompetitionSlotId: semifinal.id, seed: 4 } });
 
-    await providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games });
-    await providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games });
+    await providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, unreadGames: [], games });
+    await providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, unreadGames: [], games });
     expect(await findings()).toEqual([{ kind: ProviderSyncFindingKind.BRACKET_SEATS_UNREADABLE, status: ProviderSyncFindingStatus.OPEN, severity: ProviderSyncFindingSeverity.ERROR, providerId: null }]);
     expect(await prisma.sportEventRoundMatch.count({ where: { sportEventId: event.id } })).toBe(0);
 
     await prisma.sportLeagueSeasonCompetitionSlotBracketSeat.create({ data: fourth });
-    await expect(providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games }))
+    await expect(providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, unreadGames: [], games }))
       .resolves.toMatchObject({ outcome: 'LOADED', sportEventId: event.id, matchCount: 3 });
     expect((await findings()).map((row) => row.status)).toEqual([ProviderSyncFindingStatus.RESOLVED]);
   });
@@ -1356,14 +1357,14 @@ describe('Provider game slate (#1728)', () => {
     const { providerGames } = integrationSportEventServices();
     const findings = () => prisma.providerSyncFinding.findMany({ where: { sportEventId: event.id, kind: { in: [ProviderSyncFindingKind.BRACKET_SEATS_UNREADABLE, ProviderSyncFindingKind.THIRD_PLACE_SOURCE_MISMATCH] } }, select: { kind: true, status: true, severity: true } });
 
-    await providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games });
+    await providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, unreadGames: [], games });
     expect(await findings()).toEqual([{ kind: ProviderSyncFindingKind.THIRD_PLACE_SOURCE_MISMATCH, status: ProviderSyncFindingStatus.OPEN, severity: ProviderSyncFindingSeverity.ERROR }]);
 
     // Semifinals 3 and 4 lose their seats: the semifinals are 1 and 2, whose losers the third-place match takes.
     const dropped = [5, 6, 7, 8];
     await prisma.sportLeagueSeasonCompetitionSlotBracketSeat.deleteMany({ where: { sportLeagueSeasonCompetitionSlotId: semifinal.id, seed: { in: dropped } } });
     await prisma.sportEventParticipant.deleteMany({ where: { sportEventId: event.id, participantId: { in: dropped.map((seed) => expectDefined(participantOf.get(seed), `seed ${String(seed)}'s team`)) } } });
-    await expect(providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games }))
+    await expect(providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, unreadGames: [], games }))
       .resolves.toMatchObject({ outcome: 'LOADED', sportEventId: event.id, matchCount: 4 });
     expect(await findings()).toEqual([{ kind: ProviderSyncFindingKind.THIRD_PLACE_SOURCE_MISMATCH, status: ProviderSyncFindingStatus.RESOLVED, severity: ProviderSyncFindingSeverity.ERROR }]);
   });
@@ -1375,7 +1376,7 @@ describe('Provider game slate (#1728)', () => {
       games: [{ providerGameId: `s${String(index)}`, gameNumber: 1 }], teams: { homeExternalId: team(home), awayExternalId: team(away) }, scheduledAt: timed(KICKOFF),
     }));
     const { providerGames } = integrationSportEventServices();
-    await providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games });
+    await providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, unreadGames: [], games });
     const sidesOf = () => prisma.sportEventRoundMatchSide.findMany({ where: { sportEventId: event.id }, orderBy: [{ sportEventRoundMatchId: 'asc' }, { sideNumber: 'asc' }], select: { sportEventRoundMatchId: true, sideNumber: true, sportEventParticipantId: true } });
     const loaded = await sidesOf();
     expect(loaded.filter((side) => side.sportEventParticipantId !== null)).toHaveLength(4);
@@ -1383,7 +1384,7 @@ describe('Provider game slate (#1728)', () => {
     await prisma.sportEvent.update({ where: { id: event.id }, data: { status: SportEventStatus.SCHEDULED } });
     await prisma.sportLeagueSeasonCompetitionSlotBracketSeat.updateMany({ where: { sportLeagueSeasonCompetitionSlotId: semifinal.id }, data: { seasonTeamId: null, teamSetAt: null } });
 
-    await expect(providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games }))
+    await expect(providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, unreadGames: [], games }))
       .resolves.not.toEqual(expect.objectContaining({ outcome: 'LOADED' }));
     expect(await sidesOf()).toEqual(loaded);
   });
@@ -1448,7 +1449,7 @@ describe('Provider game slate (#1728)', () => {
       expect(await prisma.providerSyncFinding.count({ where: { sportEventId: event.id, kind: ProviderSyncFindingKind.BRACKET_SEATS_EMPTY, status: ProviderSyncFindingStatus.OPEN } })).toBe(1);
 
       const games: ProviderScheduledGame[] = [{ games: [{ providerGameId: 's0', gameNumber: 1 }], teams: { homeExternalId: team(2), awayExternalId: team(1) }, scheduledAt: timed(KICKOFF) }];
-      await integrationSportEventServices().providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games });
+      await integrationSportEventServices().providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, unreadGames: [], games });
       const first = await prisma.sportEventRoundMatch.findFirstOrThrow({ where: { sportEventId: event.id, matchNumber: 1, sportEventRound: { roundNumber: 1 } }, select: { sides: { orderBy: { sideNumber: 'asc' }, select: { sportEventParticipantId: true } } } });
       expect(first.sides.map((side) => side.sportEventParticipantId)).toEqual([row.get(1), row.get(2)]);
     });
@@ -1542,13 +1543,13 @@ describe('Provider game slate (#1728)', () => {
       const { providerGames } = integrationSportEventServices();
       const semifinals = [listed('semi-1', 1, KICKOFF, { homeExternalId: team(1), awayExternalId: team(2) }), listed('semi-2', 1, KICKOFF, { homeExternalId: team(3), awayExternalId: team(4) })];
 
-      await providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games: [...semifinals, listed('final', 2, FINAL_KICKOFF)] });
+      await providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, unreadGames: [], games: [...semifinals, listed('final', 2, FINAL_KICKOFF)] });
 
       const final = await finalOf(event.id);
       expect([final.scheduledDate, final.scheduledDatePrecision, final.sides.map((side) => side.sportEventParticipantId)]).toEqual([FINAL_KICKOFF, 'DATE_TIME', [null, null]]);
       // The teamless game's id is not mapped: the vendor may list the final under a new id once its teams are known.
       expect(final.games.flatMap((game) => game.providerMappings)).toEqual([]);
-      await integrationLockTimes().refreshEventLocks([event.id]);
+      await integrationLockTimes().refreshHeldEventLocks([event.id], []);
       const [finalGame] = (await finalOf(event.id)).games;
       expect(finalGame.locksAt).not.toBeNull();
       const choices = await integrationEventGames(getAppPrisma()).squaresGameChoices(event.id, new Date());
@@ -1561,7 +1562,7 @@ describe('Provider game slate (#1728)', () => {
       }
       expect((await finalOf(event.id)).sides.map((side) => side.sportEventParticipantId)).toEqual([row.get(1), row.get(3)]);
       const moved = new Date(FINAL_KICKOFF.getTime() + HOUR);
-      await providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games: [...semifinals, listed('final', 2, moved, { homeExternalId: team(3), awayExternalId: team(1) })] });
+      await providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, unreadGames: [], games: [...semifinals, listed('final', 2, moved, { homeExternalId: team(3), awayExternalId: team(1) })] });
 
       const paired = await finalOf(event.id);
       expect(paired.scheduledDate).toEqual(moved);
@@ -1572,7 +1573,7 @@ describe('Provider game slate (#1728)', () => {
       const { event, externalId } = await seatedPlayoff(new Set());
       const prisma = getPrisma();
       const { providerGames } = integrationSportEventServices();
-      await expect(providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games: [listed('semi-1', 1, KICKOFF), listed('semi-2', 1, KICKOFF)] }))
+      await expect(providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, unreadGames: [], games: [listed('semi-1', 1, KICKOFF), listed('semi-2', 1, KICKOFF)] }))
         .resolves.toMatchObject({ sportEventId: event.id });
       const semifinals = await prisma.sportEventRoundMatch.findMany({ where: { sportEventId: event.id, sportEventRound: { roundNumber: 1 } }, select: { scheduledDate: true } });
       expect(semifinals.map((match) => match.scheduledDate)).toEqual([null, null]);
@@ -1581,17 +1582,17 @@ describe('Provider game slate (#1728)', () => {
     it('keeps a root admin\'s timed kickoff on the not-yet-linked final while the feed lists it before its teams with a day only, and takes the feed\'s timed listing (#3063)', async () => {
       const { event, externalId } = await placedPlayoff();
       const { providerGames } = integrationSportEventServices();
-      await providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games: [] });
+      await providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, unreadGames: [], games: [] });
       await getPrisma().sportEvent.update({ where: { id: event.id }, data: { status: SportEventStatus.SCHEDULED } });
       const [finalGame] = (await finalOf(event.id)).games;
       const admin = await createTestUser({ isRootAdmin: true });
       const entered = await getApp().inject({ method: 'PUT', url: `/api/v1/events/${event.id}/games/${finalGame.id}/kickoff`, headers: admin.headers, payload: { kickoff: '2027-02-14T22:00:00.000Z', note: 'The league published it.' } });
       expect(entered.statusCode).toBe(200);
 
-      await providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games: [listed('final', 2, FINAL_KICKOFF, null, false)] });
+      await providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, unreadGames: [], games: [listed('final', 2, FINAL_KICKOFF, null, false)] });
       expect(await finalOf(event.id)).toMatchObject({ scheduledDate: new Date('2027-02-14T22:00:00.000Z'), scheduledDatePrecision: 'DATE_TIME' });
 
-      await providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games: [listed('final', 2, FINAL_KICKOFF)] });
+      await providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, unreadGames: [], games: [listed('final', 2, FINAL_KICKOFF)] });
       expect(await finalOf(event.id)).toMatchObject({ scheduledDate: FINAL_KICKOFF, scheduledDatePrecision: 'DATE_TIME' });
       // The fill is on the Game itself, so it stood before any provider id was linked, and the feed's timed kickoff closed it.
       await expect(getPrisma().adminOverride.findMany({ where: { sportEventRoundMatchGameId: finalGame.id }, select: { kind: true, status: true, closeReason: true } }))
@@ -1650,7 +1651,7 @@ describe('Provider game slate (#1728)', () => {
       const { providerGames } = integrationSportEventServices();
 
       // A seats-fed event takes no game from the feed (the field load passes none), so its bracket is its seats'.
-      await expect(providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games: [] }))
+      await expect(providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, unreadGames: [], games: [] }))
         .resolves.toMatchObject({ outcome: 'LOADED', sportEventId: event.id, matchCount: 3 });
 
       expect(await fieldOf(event.id)).toEqual([1, 2, 3, 4].map((seed) => participantOf.get(seed) ?? '').sort(byText));
@@ -1663,7 +1664,7 @@ describe('Provider game slate (#1728)', () => {
       const announced = new Date('2026-01-11T18:00:00.000Z');
 
       await asRootAdminRequest(() => seats.setSeasonSlotSeats(semifinal.id, [{ seatId: slot.seats.find((each) => each.seed === 4)?.id ?? '', participantId: participantOf.get(4) ?? '', seedGroupId: null }], 'root-admin', announced));
-      await providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games: [] });
+      await providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, unreadGames: [], games: [] });
 
       const sides = await getPrisma().sportEventRoundMatchSide.findMany({
         where: { sportEventId: event.id, sportEventParticipantId: { not: null } },
@@ -1677,14 +1678,14 @@ describe('Provider game slate (#1728)', () => {
     it('settles the field in one sync after a seat is emptied: the row the old bracket held goes once the new bracket loads', async () => {
       const { event, semifinal, externalId, participantOf } = await seatsFedPlayoff(new Set([1, 2, 3, 4]), new Set([1, 2, 3, 4]));
       const { seats, providerGames } = integrationSportEventServices();
-      await providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games: [] });
+      await providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, unreadGames: [], games: [] });
       const slot = await seats.seasonSlotSeats(semifinal.id);
 
       await asRootAdminRequest(() => seats.setSeasonSlotSeats(semifinal.id, [{ seatId: slot.seats.find((each) => each.seed === 4)?.id ?? '', participantId: null, seedGroupId: null }], 'root-admin'));
       // The old bracket's side still holds seed 4's row, so the seat write keeps it.
       expect(await fieldOf(event.id)).toEqual([1, 2, 3, 4].map((seed) => participantOf.get(seed) ?? '').sort(byText));
 
-      await providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games: [] });
+      await providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, unreadGames: [], games: [] });
 
       expect(await fieldOf(event.id)).toEqual([1, 2, 3].map((seed) => participantOf.get(seed) ?? '').sort(byText));
     });
@@ -1711,12 +1712,12 @@ describe('Provider game slate (#1728)', () => {
         orderBy: { matchNumber: 'asc' },
       })).map((match) => [match.matchNumber, match.scheduledDate]);
 
-      await providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games: feed(semifinalKickoff) });
+      await providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, unreadGames: [], games: feed(semifinalKickoff) });
       expect(await kickoffs()).toEqual([[1, semifinalKickoff], [2, null]]);
 
       // The feed moves the semifinal an hour later: the match follows it.
       const moved = new Date(semifinalKickoff.getTime() + 60 * 60 * 1000);
-      await providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games: feed(moved) });
+      await providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, unreadGames: [], games: feed(moved) });
       expect(await kickoffs()).toEqual([[1, moved], [2, null]]);
     });
 
@@ -1731,10 +1732,10 @@ describe('Provider game slate (#1728)', () => {
         select: { scheduledDate: true },
       }))?.scheduledDate;
 
-      await providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games: [game('regular-season-meeting', new Date('2025-11-01T18:00:00.000Z')), game('semifinal-1', semifinalKickoff)] });
+      await providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, unreadGames: [], games: [game('regular-season-meeting', new Date('2025-11-01T18:00:00.000Z')), game('semifinal-1', semifinalKickoff)] });
       expect(await kickoffOfMatchOne()).toBeNull();
 
-      await providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games: [game('semifinal-1', semifinalKickoff)] });
+      await providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, unreadGames: [], games: [game('semifinal-1', semifinalKickoff)] });
       expect(await kickoffOfMatchOne()).toEqual(semifinalKickoff);
     });
 
@@ -1763,7 +1764,7 @@ describe('Provider game slate over a tournament whose group matchdays are placed
       match('m4', 'Brazil', 'Japan', '2026-06-27T22:00:00Z'),
     ];
 
-    await providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games: groupStage });
+    await providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, unreadGames: [], games: groupStage });
     const roundsOf = async () => (await getPrisma().sportEventRoundMatch.findMany({
       where: { sportEventId: event.id }, include: { sides: true, sportEventRound: { select: { roundNumber: true } } }, orderBy: [{ sportEventRound: { roundNumber: 'asc' } }, { matchNumber: 'asc' }],
     })).map((row) => [row.sportEventRound.roundNumber, row.id, rowSideTeam(row, HOME_SIDE), rowSideTeam(row, AWAY_SIDE)]);
@@ -1775,7 +1776,7 @@ describe('Provider game slate over a tournament whose group matchdays are placed
     ]);
 
     await getPrisma().sportEvent.update({ where: { id: event.id }, data: { status: SportEventStatus.SCHEDULED } });
-    await expect(providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games: [...groupStage, match('k1', 'Japan', 'Argentina', '2026-06-28T16:00:00Z', post(2))] }))
+    await expect(providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, unreadGames: [], games: [...groupStage, match('k1', 'Japan', 'Argentina', '2026-06-28T16:00:00Z', post(2))] }))
       .resolves.toMatchObject({ outcome: 'MATCHES_UPDATED', sportEventId: event.id, matches: [{ roundNumber: 4, matchNumber: 1 }] });
 
     const after = await roundsOf();

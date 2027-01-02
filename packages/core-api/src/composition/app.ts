@@ -78,6 +78,7 @@ import { eventsModule } from '../modules/events/routes';
 import { SeasonSlotDatesService } from '../modules/events/season-slot-dates-service';
 import { SlotTiebreakerService } from '../modules/events/slot-tiebreaker-service';
 import { EventDerivations, EventResults } from '../modules/events/event-derivations';
+import { refreshEventDerivationsJobHandler } from '../modules/events/event-derivations-job';
 import { ChampionshipYearCloseService } from '../modules/championship/year-close-service';
 import { ChampionshipYearSettleScheduler } from '../modules/championship/year-settle-service';
 import { ChampionshipYearCheck } from '../modules/championship/year-check-service';
@@ -1105,9 +1106,7 @@ export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges
     VALUE_SYNCED_FIELD: (payload) => syncedFieldValuation.run(payload),
     ACTIVATE_EVENT_CONTESTS: (payload) => eventLifecycleService.activateEventContests(payload),
     RESOLVE_MAPPED_PARTICIPANT_FINDINGS: resolveMappedParticipantFindingsJobHandler(syncFindings),
-    REFRESH_SLOT_TIEBREAKERS: (payload) => slotTiebreakers.refresh([payload.sportEventId]),
-    REFRESH_SEASON_SLOT_DATES: (payload) => seasonSlotDates.refreshFromGames([payload.sportEventId]),
-    REFRESH_EVENT_LOCKS: (payload) => lockTimes.refreshEventLocks([payload.sportEventId]),
+    REFRESH_EVENT_DERIVATIONS: refreshEventDerivationsJobHandler(eventDerivations),
     RECHECK_REMINDERS: recheckRemindersJobHandler(ports.contests, now),
     VOID_UNPLAYED_GAME_PICKS: voidUnplayedGamePicksJobHandler(gamePickVoids),
     REOPEN_VOIDED_ENTRY_WEEKS: reopenVoidedEntryWeeksJobHandler(gamePickVoids),
@@ -1309,7 +1308,7 @@ export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges
   app.register(platformPointsProfilesModule, { prefix: '/api/v1/points-profiles', platformChampionshipSettingsProfiles: profiles.platformChampionshipSettingsProfiles });
   app.register(championshipYearsAdminModule, { prefix: '/api/v1/championship-years', championshipYearsAdmin: new ChampionshipYearAdminService({ now: now, years: ports.championshipYears, settleSeasons: ports.settleSeasons, contestYears: ports.contestYears, leagues: ports.leagues }) });
   app.register(platformChampionshipProfilesModule, { prefix: '/api/v1/championship-profiles', platformChampionshipSettingsProfiles: profiles.platformChampionshipSettingsProfiles });
-  app.register(eventPagesModule, { prefix: '/api/v1/event-pages', eventPageService, publicBrowserMs: tuning.cache.public.browserMs, eventPageReadCaches: { lists: new ReadCache<KeptRead<EventPageView[]>>(publicReadTtlMs), pages: new ReadCache<KeptRead<EventPageReadView>>(publicReadTtlMs) } });
+  app.register(eventPagesModule, { prefix: '/api/v1/event-pages', eventPageService, publicBrowserMs: tuning.cache.public.browserMs, eventPageReadCaches: { next: new ReadCache<KeptRead<EventPageView[]>>(publicReadTtlMs), lists: new ReadCache<KeptRead<EventPageView[]>>(publicReadTtlMs), pages: new ReadCache<KeptRead<EventPageReadView>>(publicReadTtlMs) } });
   app.register(participantsModule, { prefix: '/api/v1/participants', participantService });
   app.register(platformModule, { prefix: '/api/v1/platform', ingestionConfigService, platformSettingsService, cdn });
   app.register(emailTestModule, { prefix: '/api/v1/platform/email', emailTest });

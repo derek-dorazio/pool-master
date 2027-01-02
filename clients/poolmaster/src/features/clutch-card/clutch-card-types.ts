@@ -1,6 +1,5 @@
 import { enumLabel, profileWords, type ProfileWords } from '@poolmaster/contract/display-strings';
 import type { EventPageDto, EventPageOfferDto, EventPageScoringProfileDto } from '@/lib/api';
-import type { StartRequest } from '@/features/event-pages/start-path';
 
 /** One Clutch Card type on the page (#2507): a scoring profile, its formula and the leagues that use it. */
 export interface ClutchCardType {
@@ -42,10 +41,7 @@ export interface CalendarEntry {
   offer: EventPageOfferDto;
 }
 
+/** The calendar's entries, one for each Clutch Card offer of each page, in the API's order: soonest first. */
 export function calendarEntries(pages: readonly EventPageDto[]): CalendarEntry[] {
   return pages.flatMap((page) => page.offers.map((offer) => ({ page, offer })));
-}
-
-export function startRequest({ page, offer }: CalendarEntry): StartRequest {
-  return { sportUrlSegment: page.sportUrlSegment, sportLeagueUrlSegment: page.sportLeagueUrlSegment, urlSegment: page.urlSegment, templateId: offer.template.id };
 }

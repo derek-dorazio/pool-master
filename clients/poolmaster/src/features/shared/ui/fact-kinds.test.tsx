@@ -6,6 +6,14 @@ import { DisplayPreferencesContext } from "./display-preferences";
 import { FactValue, type Fact } from "./fact-kinds";
 import { LinedUpDates } from "./lined-up-dates";
 
+/** The parts of the fact that stay on one line, however narrow the place it stands in. */
+function unbrokenPartsOf(fact: Fact) {
+  const { unmount } = render(<MemoryRouter><FactValue fact={fact} /></MemoryRouter>);
+  const parts = screen.queryAllByText(/^/, { selector: "[data-unbroken]" }).map(({ textContent }) => textContent);
+  unmount();
+  return parts;
+}
+
 /** The fact as a member in US Eastern reads it. */
 function textOf(fact: Fact, isLinedUp = false) {
   const { container, unmount } = render(
@@ -83,6 +91,22 @@ describe("FactValue, away from any table", () => {
     expect(textOf({ kind: "dateRange", blank: "Any time", value: { start: null, end: null } })).toBe("Any time");
   });
 
+  it.each<[string, Fact, string[]]>([
+    ["a date", { kind: "date", value: "2027-03-05" }, ["Mar 5, 2027"]],
+    ["a date in the line under a name", { kind: "name", name: "Sam Rivera", detail: { kind: "date", value: "2027-03-05" } }, ["Mar 5, 2027"]],
+    ["the date after its label, not the label", { kind: "labelledDate", label: "Member since", shows: "month", value: "2027-03-05T12:00:00.000Z" }, ["Mar 2027"]],
+    ["each end of a range, not the range", { kind: "dateRange", value: { start: "2027-03-05", end: "2027-04-09" } }, ["Mar 5, 2027", "Apr 9, 2027"]],
+    ["a figure", { kind: "figure", text: "1,204 pts" }, ["1,204 pts"]],
+  ])("keeps %s on one line", (_what, fact, parts) => {
+    expect(unbrokenPartsOf(fact)).toEqual(parts);
+  });
+
+  it("lets words wrap, in a text, in the line under a name and in the words for no date", () => {
+    expect(unbrokenPartsOf({ kind: "text", text: "Email not sent. Copy the link to share it." })).toEqual([]);
+    expect(unbrokenPartsOf({ kind: "name", name: "Sam Rivera", detail: { kind: "text", text: "Sent by the commissioner" } })).toEqual([]);
+    expect(unbrokenPartsOf({ kind: "date", blank: "No end date yet", value: null })).toEqual([]);
+  });
+
   it("draws a status in its display words, and nothing for none", () => {
     expect(textOf({ kind: "status", enumName: "ContestStatus", value: ContestStatus.COMPLETED })).toBe("Final");
     expect(textOf({ kind: "status", enumName: "ContestStatus", value: null })).toBe("");
@@ -98,6 +122,26 @@ describe("FactValue, away from any table", () => {
 
     expect(screen.getByTestId("team")).toHaveTextContent("1Duke");
     expect(screen.getByTestId("team")).toHaveAttribute("data-mark", mark);
+  });
+
+  it.each([
+    [2, "▲2", "Up 2 places"],
+    [-1, "▼1", "Down 1 place"],
+    [0, "–", "No change"],
+    [null, "–", "No movement yet"],
+  ])("draws a movement of %s as %s, which a screen reader does not hear, and says \"%s\" to it instead", (places, mark, words) => {
+    render(<FactValue fact={{ kind: "movement", places }} />);
+
+    expect(screen.getByText(mark)).toHaveAttribute("aria-hidden", "true");
+    expect(screen.getByText(words)).toHaveClass("sr-only");
+  });
+
+  it("colours a movement down as danger, up as ordinary text and no change muted", () => {
+    render(<>{[-1, 2, 0].map((places) => <FactValue fact={{ kind: "movement", places }} key={places} testId={`moved-${places}`} />)}</>);
+
+    expect(screen.getByTestId("moved--1")).toHaveAttribute("data-tone", "danger");
+    expect(screen.getByTestId("moved-2")).toHaveAttribute("data-tone", "default");
+    expect(screen.getByTestId("moved-0")).toHaveAttribute("data-tone", "muted");
   });
 
   it("draws a team without a seed as its name alone, and a dash for no team", () => {

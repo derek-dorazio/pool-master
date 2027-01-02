@@ -53,7 +53,7 @@ export const headToHeadScoringFamily: ScoringFamilyModule = {
         createGameScoreWriterDeps(deps.ports, deps.providerCode, deps.domainEvents, deps.findings, deps.derivations, deps.logger),
         event,
         result.games,
-        unread.providerGameIds,
+        unread.games,
       );
     },
     differsFromStored(deps, event, result) {

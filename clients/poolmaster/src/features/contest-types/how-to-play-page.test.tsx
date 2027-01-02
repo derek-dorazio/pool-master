@@ -17,13 +17,14 @@ type TemplatesAnswer = Pick<ApiMockResult, 'error' | 'response'> & { data?: { te
 /** A test's sport league answer, the leagues the served catalog lists. */
 type SportLeaguesAnswer = { data: { sportLeagues: SportLeagueDto[] } };
 
-const { authState, listContestConfigTemplatesMock, listEventPagesMock, listLeaguesMock, listSportLeaguesMock, mockLogger } = vi.hoisted(() => {
+const { authState, listContestConfigTemplatesMock, listEventPagesMock, listNextEventPagesMock, listLeaguesMock, listSportLeaguesMock, mockLogger } = vi.hoisted(() => {
   const logger = { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn(), fatal: vi.fn(), child: vi.fn() };
   logger.child.mockImplementation(() => logger);
   return {
     authState: { isAuthenticated: false, isLoading: false, isRootAdmin: false, user: null },
     listContestConfigTemplatesMock: vi.fn<() => Promise<TemplatesAnswer>>(),
     listEventPagesMock: vi.fn(),
+    listNextEventPagesMock: vi.fn(),
     listLeaguesMock: vi.fn(),
     listSportLeaguesMock: vi.fn<() => Promise<SportLeaguesAnswer | undefined>>(),
     mockLogger: logger,
@@ -69,7 +70,7 @@ async function servedCatalog(): Promise<ApiMockResult | undefined> {
   return { data: { waysToPlay, sports } };
 }
 
-bindApiMocks({ getHowToPlayCatalog: vi.fn(servedCatalog), listEventPages: listEventPagesMock, listLeagues: listLeaguesMock });
+bindApiMocks({ getHowToPlayCatalog: vi.fn(servedCatalog), listEventPages: listEventPagesMock, listNextEventPages: listNextEventPagesMock, listLeagues: listLeaguesMock });
 
 vi.mock('@/features/auth/auth-context', () => ({ useAuth: () => authState }));
 
@@ -140,12 +141,14 @@ const SPORT_LEAGUES = [
 beforeEach(() => {
   listSportLeaguesMock.mockResolvedValue({ data: { sportLeagues: SPORT_LEAGUES } });
   listEventPagesMock.mockResolvedValue({ data: { eventPages: [] } });
+  listNextEventPagesMock.mockResolvedValue({ data: { eventPages: [] } });
 });
 
 afterEach(() => {
   listContestConfigTemplatesMock.mockReset();
   listSportLeaguesMock.mockReset();
   listEventPagesMock.mockReset();
+  listNextEventPagesMock.mockReset();
   listLeaguesMock.mockReset();
   authState.isAuthenticated = false;
 });

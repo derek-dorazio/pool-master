@@ -1544,12 +1544,18 @@ export const SyncRowFailureReason = {
   UNREADABLE: 'UNREADABLE',
   /** The game states a round its slot does not have; nothing may be worked out in its place. */
   ROUND_NOT_IN_SLOT: 'ROUND_NOT_IN_SLOT',
+  /**
+   * The game reads, is new to its series (no Game holds its id yet), and another game of the series
+   * could not be read (#4602): a series' games are numbered from all of them, so it is not placed.
+   */
+  SERIES_NOT_WHOLE: 'SERIES_NOT_WHOLE',
 } as const;
 export type SyncRowFailureReason = (typeof SyncRowFailureReason)[keyof typeof SyncRowFailureReason];
 /** The order the values are declared in. */
 export const SyncRowFailureReasonOrder = explicitOrder<SyncRowFailureReason>({
   [SyncRowFailureReason.UNREADABLE]: 0,
   [SyncRowFailureReason.ROUND_NOT_IN_SLOT]: 1,
+  [SyncRowFailureReason.SERIES_NOT_WHOLE]: 2,
 });
 
 /**
@@ -4193,14 +4199,10 @@ export const BackgroundJobType = {
   ACTIVATE_EVENT_CONTESTS: 'ACTIVATE_EVENT_CONTESTS',
   /** Resolves the OPEN unmapped participant findings of feed ids a mapping now names, however it was made (#2069). */
   RESOLVE_MAPPED_PARTICIPANT_FINDINGS: 'RESOLVE_MAPPED_PARTICIPANT_FINDINGS',
-  /** Runs the tiebreaker game rule for each slot of one event after a write to its games (#2048). */
-  REFRESH_SLOT_TIEBREAKERS: 'REFRESH_SLOT_TIEBREAKERS',
+  /** Brings one event's worked-out facts up to date: its slot dates, lock times, tiebreaker games and statuses, after a bracket write or its league's new lock profile (#4550). */
+  REFRESH_EVENT_DERIVATIONS: 'REFRESH_EVENT_DERIVATIONS',
   /** Looks again at the entry reminders of open and live contests: one event's after a write that may have opened a slot's pick window (18.C), or every one after a root admin changed the entry reminder hours (#1366). */
   RECHECK_REMINDERS: 'RECHECK_REMINDERS',
-  /** Dates each Season slot of one event from its placed Games' kickoffs, after a write to its games (#2689). */
-  REFRESH_SEASON_SLOT_DATES: 'REFRESH_SEASON_SLOT_DATES',
-  /** Works out the lock time of each Season slot and Game of one event that has not locked, after a write to its starts (#3077). */
-  REFRESH_EVENT_LOCKS: 'REFRESH_EVENT_LOCKS',
   /** Syncs one sport league's roster for its current Season from its provider: queued by the sync tick (#2025). */
   SYNC_LEAGUE_ROSTER: 'SYNC_LEAGUE_ROSTER',
   /** The year end of one league's championship year (#2021, #2666): queued by the year's CHECK_CHAMPIONSHIP_YEAR job once the year is past its settle date and every counted contest is final. */

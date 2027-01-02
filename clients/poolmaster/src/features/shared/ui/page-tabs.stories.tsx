@@ -2,7 +2,6 @@ import type { StoryObj } from "@storybook/react-vite";
 import { PageTabs } from "./page-tabs";
 import { Tabs, TabsContent, SegmentedControl } from "./tabs";
 import { Text } from "./text";
-import { TabbedCard } from "./tabbed-card";
 import { ViewFilter } from "./view-filter";
 import type { GalleryMeta } from "../../../../.storybook/inventory";
 
@@ -28,7 +27,6 @@ const meta = {
         job: "A page's views as underlined tabs on the header's bottom line. On a phone they scroll sideways and keep the chosen one in view.",
         useWhen: "Moving between the views of a page or the pages of an area.",
         notWhen: [
-          { when: "the views are of one card", use: { TabbedCard } },
           { when: "it narrows one list", use: { ViewFilter } },
           { when: "it chooses a value inside a form or panel", use: { SegmentedControl } },
         ],

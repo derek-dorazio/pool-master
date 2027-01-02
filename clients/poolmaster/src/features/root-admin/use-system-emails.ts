@@ -1,18 +1,18 @@
 import { useQuery, type QueryKey } from '@tanstack/react-query';
 import type { EmailTemplateKey } from '@poolmaster/contract';
+import { displayString } from '@poolmaster/contract/display-strings';
 import {
   getSystemEmailLatestSendOptions,
   getSystemEmailLatestSendQueryKey,
   listSystemEmailsOptions,
   listSystemEmailsQueryKey,
-  sendSystemEmailLatestSendToMe,
-  sendTestEmail,
-  type EmailTestResponse,
+  sendSystemEmailLatestSendToMeMutation,
+  sendTestEmailMutation,
   type ListSystemEmailsResponse,
-  type SystemEmailResendResponse,
 } from '@/lib/api';
 import { readsOf } from '@/lib/api-reads';
-import { useInvalidatingMutation } from '@/lib/mutation-hooks';
+import { apiWrite } from '@/lib/api-writes';
+import { emailSendResultToast } from './email-send-result';
 
 /** The system email list and every email's latest send: what a send or an email settings save makes stale. */
 export function systemEmailReads(): QueryKey[] {
@@ -20,12 +20,15 @@ export function systemEmailReads(): QueryKey[] {
 }
 
 /** Every system email with its sends of the last 30 days (#1870), for the Notifications page. */
+export const systemEmails = {
+  ...listSystemEmailsOptions(),
+  select: ({ emails }: ListSystemEmailsResponse) => emails,
+  retry: false,
+};
+
+/** The list behind an email's dialog, which reads the row it was opened for. */
 export function useSystemEmailsQuery() {
-  return useQuery({
-    ...listSystemEmailsOptions(),
-    select: (answer: ListSystemEmailsResponse) => answer.emails,
-    retry: false,
-  });
+  return useQuery(systemEmails);
 }
 
 /** The newest send of an email that still keeps its content, read when its preview opens. */
@@ -37,24 +40,18 @@ export function useSystemEmailLatestSendQuery(templateKey: EmailTemplateKey) {
 }
 
 /** Queues a copy of an email's latest send to the calling admin; a new email each press. */
-export function useSendLatestToMe() {
-  return useInvalidatingMutation({
-    mutationFn: async (templateKey: EmailTemplateKey): Promise<SystemEmailResendResponse> => {
-      const response = await sendSystemEmailLatestSendToMe({ path: { templateKey } });
-      return response.data;
-    },
-    // A copy is never counted as a send (#1877); refreshing the list keeps it current all the same.
-    invalidates: systemEmailReads(),
-  });
-}
+export const sendLatestToMeWrite = apiWrite(sendSystemEmailLatestSendToMeMutation, {
+  // A copy is never counted as a send (#1877); refreshing the list keeps it current all the same.
+  invalidates: () => systemEmailReads(),
+  saved: (answer) => emailSendResultToast(displayString('page.rootAdmin.emailSendToMe'), answer),
+  refused: { fallback: displayString('page.rootAdmin.emailSendToMeFailed') },
+  log: { feature: 'root-admin-notifications', action: 'system-email.sendToMe' },
+});
 
-/** Sends the fixed test email (#910) to `to` through the saved email settings. */
-export function useCheckDelivery() {
-  return useInvalidatingMutation({
-    mutationFn: async (to: string): Promise<EmailTestResponse> => {
-      const response = await sendTestEmail({ body: { to } });
-      return response.data;
-    },
-    invalidates: systemEmailReads(),
-  });
-}
+/** Sends the fixed test email (#910) through the saved email settings. */
+export const checkDeliveryWrite = apiWrite(sendTestEmailMutation, {
+  invalidates: () => systemEmailReads(),
+  saved: (answer) => emailSendResultToast(displayString('page.rootAdmin.emailCheckDelivery'), answer),
+  refused: { fallback: displayString('page.rootAdmin.emailCheckDeliveryFailed') },
+  log: { feature: 'root-admin-notifications', action: 'delivery.check' },
+});

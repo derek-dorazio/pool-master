@@ -1,5 +1,5 @@
-import { enumLabel } from '@poolmaster/contract/display-strings';
-import { formatDateWords, QueryState, ReadOnlyDetailModal, useDisplayPreferences } from '@/features/shared/ui';
+import { displayString, enumLabel } from '@poolmaster/contract/display-strings';
+import { DateDisplay, QueryState, ReadOnlyDetailModal } from '@/features/shared/ui';
 import type { SystemEmailDto } from '@/lib/api';
 import { extractErrorMessage } from '@/lib/errors';
 import { useSystemEmailLatestSendQuery } from './use-system-emails';
@@ -7,21 +7,36 @@ import { useSystemEmailLatestSendQuery } from './use-system-emails';
 /**
  * An email's latest send as it went (#1872): its subject, who it went to (masked) and its HTML at
  * email width in a sandboxed frame, which runs no script and reaches nothing of the page. The
- * server has already made the links that act for the recipient dead. Only Close: what the email
- * can do is in the email's own dialog.
+ * server has already made the links that act for the recipient dead. Only Close. An email with no
+ * send kept says so, and reads nothing.
  */
 export function SystemEmailPreviewDialog({ email, onClose }: { email: SystemEmailDto; onClose: () => void }) {
-  const displayPreferences = useDisplayPreferences();
+  const title = displayString('page.rootAdmin.emailPreviewTitle', { name: enumLabel('EmailTemplateKey', email.templateKey) });
+  return email.previewSentAt === null
+    ? (
+      <ReadOnlyDetailModal
+        description={displayString(email.lastSentAt === null ? 'page.rootAdmin.emailNotSentYet' : 'page.rootAdmin.emailNoneKept')}
+        onCancel={onClose}
+        onOpenChange={onClose}
+        open
+        size="sm"
+        testId="root-admin-system-email-preview"
+        title={title}
+      />
+    )
+    : <LatestSend email={email} onClose={onClose} title={title} />;
+}
+
+function LatestSend({ email, onClose, title }: { email: SystemEmailDto; onClose: () => void; title: string }) {
   const latestQuery = useSystemEmailLatestSendQuery(email.templateKey);
-  const name = enumLabel('EmailTemplateKey', email.templateKey);
   const latest = latestQuery.data;
 
   return (
     <ReadOnlyDetailModal
       detailContent={(
         <QueryState
-          error={extractErrorMessage(latestQuery.error, { fallback: 'We could not load this email right now.' })}
-          loading="Loading the email..."
+          error={extractErrorMessage(latestQuery.error, { fallback: displayString('page.rootAdmin.emailPreviewFailed') })}
+          loading={displayString('page.rootAdmin.emailPreviewLoading')}
           query={latestQuery}
           testId="root-admin-system-email-preview-state"
         >
@@ -31,15 +46,16 @@ export function SystemEmailPreviewDialog({ email, onClose }: { email: SystemEmai
               data-testid="root-admin-system-email-preview-frame"
               sandbox=""
               srcDoc={sent.htmlBody}
-              title={`${name} as sent`}
+              title={title}
             />
           )}
         </QueryState>
       )}
       details={latest
         ? [
-          { id: 'subject', label: 'Subject', value: <span data-testid="root-admin-system-email-preview-subject">{latest.subject}</span> },
-          { id: 'to', label: 'To', value: <span data-testid="root-admin-system-email-preview-recipient">{latest.recipient}</span> },
+          { id: 'subject', label: displayString('page.rootAdmin.emailSubject'), value: <span data-testid="root-admin-system-email-preview-subject">{latest.subject}</span> },
+          { id: 'to', label: displayString('page.rootAdmin.emailTo'), value: <span data-testid="root-admin-system-email-preview-recipient">{latest.recipient}</span> },
+          { id: 'sent', label: displayString('page.rootAdmin.emailSentOn'), value: <DateDisplay value={latest.sentAt} /> },
         ]
         : undefined}
       onCancel={onClose}
@@ -48,7 +64,7 @@ export function SystemEmailPreviewDialog({ email, onClose }: { email: SystemEmai
       open
       size="xl"
       testId="root-admin-system-email-preview"
-      title={`${name} · Preview · sent ${formatDateWords(latest?.sentAt ?? email.previewSentAt, displayPreferences)}`}
+      title={title}
     />
   );
 }

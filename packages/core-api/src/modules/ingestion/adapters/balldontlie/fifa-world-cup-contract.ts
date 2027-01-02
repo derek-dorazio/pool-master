@@ -118,7 +118,7 @@ export const fifaMatchListSchema = z.object({
  */
 export const WORLD_CUP_MATCHES_ENDPOINT: GamesEndpoint<FifaMatch> = {
   path: BALLDONTLIE_PATHS.worldcup.games,
-  schema: fifaMatchListSchema,
+  schema: fifaMatchSchema,
   season: { param: 'seasons[]', list: true },
   query: {},
   seasonType: { field: 'group', spellings: [{ value: null, seasonType: ProviderSeasonType.POSTSEASON }, { value: undefined, seasonType: ProviderSeasonType.POSTSEASON }] },

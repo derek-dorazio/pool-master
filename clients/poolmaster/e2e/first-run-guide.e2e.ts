@@ -74,10 +74,11 @@ test('a newcomer with no link starts a league from Welcome, and its setup guide 
     await registerFreshUser(page, run.commissioner);
     await expect(page.getByTestId('welcome-first-run')).toBeVisible();
 
-    await page.getByTestId('welcome-choice-join').click();
-    await expect(page.getByTestId('welcome-join-email-hint')).toBeVisible();
+    await page.getByTestId('welcome-join-league').click();
+    await expect(page.getByTestId('join-league-email-hint')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('join-league-modal')).toBeHidden();
 
-    await page.getByTestId('welcome-choice-start').click();
     await page.getByTestId('welcome-create-league').click();
     await page.getByTestId('create-league-code').fill(run.leagueCode);
     await page.getByTestId('create-league-name').fill(run.leagueName);
@@ -89,8 +90,9 @@ test('a newcomer with no link starts a league from Welcome, and its setup guide 
 
   await test.step('pasting two emails on Invites sends both in one request and ticks the invite step', async () => {
     await page.getByTestId('league-setup-step-INVITE_MEMBERS-go').click();
-    await page.getByTestId('league-invite-email').fill(`${e2eEmail('fg1', runId)}\n${e2eEmail('fg2', runId)}`);
-    const sent = await submitAndRead<{ sent: unknown[] }>(page, 'league-send-invite', 'POST', `/api/v1/leagues/${leagueId}/invitations`);
+    await page.getByTestId('league-waiting-invites-create').click();
+    await page.getByTestId('league-invite-emails').fill(`${e2eEmail('fg1', runId)}\n${e2eEmail('fg2', runId)}`);
+    const sent = await submitAndRead<{ sent: unknown[] }>(page, 'league-invite-save', 'POST', `/api/v1/leagues/${leagueId}/invitations`);
     expect(sent.sent).toHaveLength(2);
 
     await page.goto(`/league/${run.leagueCode}`);

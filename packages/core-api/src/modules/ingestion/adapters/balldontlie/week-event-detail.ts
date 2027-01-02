@@ -8,6 +8,7 @@
 
 import { latestStart, ProviderEventIdKind, type Sport, ProviderCode } from '@poolmaster/shared/domain';
 import type { ProviderParticipant, ProviderScheduledGame, SportEventDetail } from '../../core/provider-interface';
+import type { UnreadGame } from '../../core/short-game-list';
 
 /**
  * The week's detail from its games and their teams; null for a week with no dated game, which has
@@ -21,6 +22,7 @@ export function weekEventDetail(input: {
   sport: Sport;
   participants: ProviderParticipant[];
   games: ProviderScheduledGame[];
+  unreadGames: readonly UnreadGame[];
 }): SportEventDetail | null {
   const times = input.games.flatMap((game) => (game.scheduledAt === null ? [] : [game.scheduledAt.at.getTime()]));
   if (times.length === 0) return null;
@@ -35,5 +37,6 @@ export function weekEventDetail(input: {
     participants: input.participants,
     games: input.games,
     failedRows: [],
+    unreadGames: input.unreadGames,
   };
 }

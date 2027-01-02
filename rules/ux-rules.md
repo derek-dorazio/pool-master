@@ -550,8 +550,11 @@ administration area (root admin included), reusing the same shared components.
    action that cannot be used now stays in the menu, muted and never faded, with its reason; the
    keyboard reaches it and it shows the same highlight. When a row's own action takes the row off
    the list, the keyboard goes to the next row's "⋯", else to the one before, else to the list's
-   empty words. A row that leaves a section card, or by a dialog the page draws, hands it to the
-   next or previous row the same way. A manage list's
+   empty words. A row that leaves a section card or an
+   `ExpandableRows` list, or by a dialog the page draws, hands it to the
+   next or previous row the same way. A button whose own action takes it away (a plan card's
+   "Move to Free" becomes "Your plan"), or one gone by the time the dialog it opened closes, hands
+   the keyboard to the card or section it stood in, never to another action. The shared pieces do all of this; a page does none. A manage list's
    views (Active / History, Pending / Expired) are the list switch: two to four fixed
    views of one list or one card's subject, drawn with the
    search in one header inside the grid's card (`DataGrid`'s `views`) or in a section's title
@@ -628,9 +631,11 @@ administration area (root admin included), reusing the same shared components.
    standings table (a cup's, a championship's finish matrix) is a
    `SquadStandingsGrid` in `features/championships` that starts from the shared
    Place, Squad and Points columns. A cup's Points race opens on its standings
-   alone; while the API offers a projection (`isProjectionOffered`), a button,
-   "Show if it ended now", works it out once per press and adds the greyed column
-   with the time it was worked out. It is never read on load or on a timer. **A team's
+   alone, under a picker that changes cup; while the API offers a projection
+   (`isProjectionOffered`), the card's switch, "Standings / If it ended now", works
+   it out each time the second is chosen and adds that column with the time it was
+   worked out. It is read only while the second is chosen, which the address keeps,
+   so a reload reads it again; never on a timer. **A team's
    history has one home, under Championships** (#4122): one year of it at
    `/championships/{year}/teams/{teamId}` (its championship and cup places, and its
    contests), and All time at `/history/teams/{teamId}` (trophy case, recurring contests,
@@ -810,8 +815,8 @@ administration area (root admin included), reusing the same shared components.
     fits, add one to `SectionRow` rather than hand-building a row. A list that
     is not data rows gets a named composite in the feature folder that owns
     the concept, which owns its markup and styles: a plan's features are a
-    `FeatureList` (`features/plans`), and one-of-a-kind blocks such as the
-    `Podium`, the contest type tile and the squares winners are their own
+    `FeatureList` (`features/plans`), and one-of-a-kind blocks such as
+    the contest type tile and the squares winners are their own
     components. A page never styles around them.
 
     `npm run rules:check:titled-tiles` finds every `Tile` outside
@@ -831,8 +836,7 @@ administration area (root admin included), reusing the same shared components.
     and the contest lifecycle panel's), the signed-out home's sign-in card,
     the invite join card (`PublicInviteJoinPage`) and the event pages' own
     panels: the photo hero (a `PanelCard` with `photo`, its title below the
-    picture, which `LandingPage` draws), an event page's offer cards and next-up card,
-    and the Start page's card (#1638). The Coming up cards are content, on member pages
+    picture, which `LandingPage` draws) and an event page's offer cards (#1638). The Coming up cards are content, on member pages
     too, and keep the content corner. `Tile` has no corner prop (#3163), so a
     panel is one a reviewer sees by name; a new panel is added to this list in
     the same PR. A box telling the user something
@@ -1097,7 +1101,7 @@ extra text answers:
 |---|---|---|---|
 | "How does this work?" | `HelpTip` | **?** right after a page title, section title or form label | Mouse hover, or Enter on its button; tap on a phone |
 | "Who or what is this?" | `DetailsPeek` | **i** right after one thing's name (entry, event, golfer, team, contest), or its status glyph; or a value itself, dotted underneath, such as a game's score opening that game's stats; or a board's cell itself, such as a squares box opening its holder | Mouse hover after a short delay, Enter on its button, or a tap |
-| "Show me the breakdown." | `ExpandableRow` | Chevron at the row's right end | Click or tap only; stays open |
+| "Show me the breakdown." | `ExpandableRow` (in `ExpandableRows` when rows can come and go) | Chevron at the row's right end | Click or tap only; stays open |
 | "You must know this now." | `Notice` | Its tone's mark (**i** for info, a warning triangle, a cross in a circle for danger, a tick for success), right above what it affects | Always visible |
 
 1. **No inline explainer text.** No sentence in a page, section or form body says

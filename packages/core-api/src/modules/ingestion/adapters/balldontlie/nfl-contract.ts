@@ -85,11 +85,6 @@ export const nflGameSchema = z.object({
 });
 export type NflGame = z.infer<typeof nflGameSchema>;
 
-const nflGameListSchema = z.object({
-  data: z.array(nflGameSchema),
-  meta: balldontliePaginationSchema.optional(),
-});
-
 /**
  * The NFL's row of the games endpoint table (#2182): a season's games of the season types the
  * league's slot mappings name, asked for by `season_types[]` (#2442), each game's place its
@@ -97,7 +92,7 @@ const nflGameListSchema = z.object({
  */
 export const NFL_GAMES_ENDPOINT: GamesEndpoint<NflGame> = {
   path: BALLDONTLIE_PATHS.nfl.games,
-  schema: nflGameListSchema,
+  schema: nflGameSchema,
   season: { param: 'seasons[]', list: true },
   query: {},
   seasonTypeRequest: {

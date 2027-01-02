@@ -1,3 +1,4 @@
+import { unreadGameOf } from '../../support/feed-rows';
 import { feedLoad, loadBracketOver } from '../../support/feed-bracket-load';
 import { randomUUID } from 'node:crypto';
 import { calledVia, viaJobHandler, viaAdmin } from '../../support/in-memory-background-jobs';
@@ -164,7 +165,7 @@ describe('ProviderGameSlateService', () => {
   it('loads a synced draft week\'s games as its matches in kickoff order, each side from the field', async () => {
     const { service, event, field, matchesNow } = setup();
 
-    await expect(service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, games: WEEK }))
+    await expect(service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, unreadGames: [], games: WEEK }))
       .resolves.toMatchObject({ outcome: 'LOADED', sportEventId: event.id, matchCount: 2 });
 
     expect(await matchesNow()).toEqual([
@@ -179,7 +180,7 @@ describe('ProviderGameSlateService', () => {
     store.feedScopes.set(event.id, { providerLeague: balldontlieLeague('nba'), providerSeasonId: '2026', eventGrouping: EventGrouping.EVENT_PER_SLOT, dateWindow: null, gameExternalIds: [], seasonTypes: [], slotPlaces: [], windows: [], weeks: [{ seasonSlotId: store.eventSlotOf(event.id).id, week }] });
     const unplaced = (id: string, home: string, away: string, hoursAfterKickoff: number): ProviderScheduledGame => ({ ...game(id, home, away, hoursAfterKickoff), slotPlace: undefined });
 
-    await expect(service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, games: [unplaced('g1', 'Bears', 'Lions', 0), unplaced('g2', 'Packers', 'Vikings', 7 * 24)] }))
+    await expect(service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, unreadGames: [], games: [unplaced('g1', 'Bears', 'Lions', 0), unplaced('g2', 'Packers', 'Vikings', 7 * 24)] }))
       .resolves.toMatchObject({ outcome: 'LOADED', sportEventId: event.id, matchCount: 1 });
 
     expect(await matchesNow()).toEqual([[1, field.Bears, field.Lions, KICKOFF.toISOString()]]);
@@ -192,7 +193,7 @@ describe('ProviderGameSlateService', () => {
     const regularGame = { ...game('g1', 'Bears', 'Lions', 0), slotPlace: undefined };
     const playoffSeries = { ...game('g2', 'Packers', 'Vikings', 48), slotPlace: post() };
 
-    await expect(service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, games: [regularGame, playoffSeries] }))
+    await expect(service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, unreadGames: [], games: [regularGame, playoffSeries] }))
       .resolves.toMatchObject({ outcome: 'LOADED', sportEventId: event.id, matchCount: 1 });
 
     expect(await matchesNow()).toEqual([[1, field.Bears, field.Lions, KICKOFF.toISOString()]]);
@@ -200,9 +201,9 @@ describe('ProviderGameSlateService', () => {
 
   it('plays a week\'s games at a neutral site, neither side home, when its slot\'s definition says neutral site, and home and away when it does not', async () => {
     const neutral = setup({ neutralSite: true });
-    await neutral.service.syncGames({ sportEventId: neutral.event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, games: WEEK });
+    await neutral.service.syncGames({ sportEventId: neutral.event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, unreadGames: [], games: WEEK });
     const home = setup();
-    await home.service.syncGames({ sportEventId: home.event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, games: WEEK });
+    await home.service.syncGames({ sportEventId: home.event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, unreadGames: [], games: WEEK });
 
     expect((await neutral.store.matchRepo().findResultsBySportEvent(neutral.event.id)).map(matchIsNeutralSite)).toEqual([true, true]);
     expect(gameOneHomeAway(neutral.store, 1)).toEqual([[1, HomeAway.NONE], [2, HomeAway.NONE]]);
@@ -212,9 +213,9 @@ describe('ProviderGameSlateService', () => {
 
   it('keeps each game\'s number within its round when the provider adds a game kicking off later: the new game takes the next number', async () => {
     const { service, event, field, matchesNow } = setup();
-    await service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, games: [game('g1', 'Bears', 'Lions', 0)] });
+    await service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, unreadGames: [], games: [game('g1', 'Bears', 'Lions', 0)] });
 
-    await expect(service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, games: WEEK }))
+    await expect(service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, unreadGames: [], games: WEEK }))
       .resolves.toMatchObject({ sportEventId: event.id });
 
     expect(await matchesNow()).toEqual([
@@ -225,17 +226,17 @@ describe('ProviderGameSlateService', () => {
 
   it('writes nothing when a draft already holds the provider\'s games', async () => {
     const { service, event, store } = setup();
-    await service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, games: WEEK });
+    await service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, unreadGames: [], games: WEEK });
     const idsBefore = (await store.matchRepo().findResultsBySportEvent(event.id)).map((match) => match.id);
 
-    await expect(service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, games: [...WEEK].reverse() }))
+    await expect(service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, unreadGames: [], games: [...WEEK].reverse() }))
       .resolves.toMatchObject({ outcome: 'UNCHANGED', sportEventId: event.id });
     expect((await store.matchRepo().findResultsBySportEvent(event.id)).map((match) => match.id)).toEqual(idsBefore);
   });
 
   it('writes nothing again for a neutral-site draft whose match already has its Game 2, which took Game 1\'s neutral site', async () => {
     const { service, event, store } = setup({ neutralSite: true });
-    await service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, games: WEEK });
+    await service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, unreadGames: [], games: WEEK });
     const [first] = await store.matchRepo().findResultsBySportEvent(event.id);
     const gameOne = expectDefined(first.games.find((each) => each.gameNumber === 1));
     await store.gameRepo().applySync({ enterableFacts: FED_FACTS,
@@ -245,7 +246,7 @@ describe('ProviderGameSlateService', () => {
       mapped: [], moved: [], rescheduled: [], scores: [], periods: [],
     });
 
-    await expect(service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, games: WEEK }))
+    await expect(service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, unreadGames: [], games: WEEK }))
       .resolves.toMatchObject({ outcome: 'UNCHANGED', sportEventId: event.id });
   });
 
@@ -268,34 +269,34 @@ describe('ProviderGameSlateService', () => {
       const twoAt = new Date(KICKOFF.getTime() + 2 * DAY);
       const threeAt = new Date(KICKOFF.getTime() + 4 * DAY);
 
-      await service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, games: [series(twoAt, threeAt)] });
+      await service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, unreadGames: [], games: [series(twoAt, threeAt)] });
 
       expect(await kickoffs(store, event.id)).toEqual([[2, twoAt.toISOString()], [3, threeAt.toISOString()]]);
     });
 
     it('moves a later Game to the start the feed moves its game to, and derives its event as games changed with the write so its slots are dated again', async () => {
       const { service, event, store, games, derivations } = setup({ seriesGames: 3 });
-      await service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, games: [series(new Date(KICKOFF.getTime() + 2 * DAY), new Date(KICKOFF.getTime() + 4 * DAY))] });
+      await service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, unreadGames: [], games: [series(new Date(KICKOFF.getTime() + 2 * DAY), new Date(KICKOFF.getTime() + 4 * DAY))] });
       const applySync = jest.spyOn(games, 'applySync');
       const movedTo = new Date(KICKOFF.getTime() + 5 * DAY);
       const before = derivations.calls.length;
 
-      await service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, games: [series(new Date(KICKOFF.getTime() + 2 * DAY), movedTo)] });
+      await service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, unreadGames: [], games: [series(new Date(KICKOFF.getTime() + 2 * DAY), movedTo)] });
 
       expect(await kickoffs(store, event.id)).toEqual([[2, new Date(KICKOFF.getTime() + 2 * DAY).toISOString()], [3, movedTo.toISOString()]]);
-      expect(applySync.mock.calls.flatMap(([, jobs]) => (jobs ?? []).map((job) => job.type))).not.toContain('REFRESH_SEASON_SLOT_DATES');
+      expect(applySync.mock.calls.flatMap(([, jobs]) => (jobs ?? []).map((job) => job.type))).not.toContain('REFRESH_EVENT_DERIVATIONS');
       expect(derivations.calls.slice(before)).toEqual([{ sportEventId: event.id, wrote: [EventWrite.GAMES_CHANGED] }]);
     });
 
     it('leaves a later Game whose play moved to another Game at its own kickoff', async () => {
       const { service, event, store } = setup({ seriesGames: 3 });
       const twoAt = new Date(KICKOFF.getTime() + 2 * DAY);
-      await service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, games: [series(twoAt, new Date(KICKOFF.getTime() + 4 * DAY))] });
+      await service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, unreadGames: [], games: [series(twoAt, new Date(KICKOFF.getTime() + 4 * DAY))] });
       const [match] = await store.matchRepo().findResultsBySportEvent(event.id);
       const [gameTwo, gameThree] = match.games.filter((each) => each.gameNumber > 1).sort((left, right) => left.gameNumber - right.gameNumber);
       await store.gameRepo().applySync({ enterableFacts: null, sportEventId: event.id, providerCode: null, created: [], mapped: [], moved: [{ id: gameTwo.id, movedToGameId: gameThree.id }], rescheduled: [], scores: [], periods: [] });
 
-      await service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, games: [series(new Date(KICKOFF.getTime() + 3 * DAY), new Date(KICKOFF.getTime() + 4 * DAY))] });
+      await service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, unreadGames: [], games: [series(new Date(KICKOFF.getTime() + 3 * DAY), new Date(KICKOFF.getTime() + 4 * DAY))] });
 
       expect((await kickoffs(store, event.id))[0]).toEqual([2, twoAt.toISOString()]);
     });
@@ -304,15 +305,15 @@ describe('ProviderGameSlateService', () => {
       const { service, event, store, released, flagged } = setup({ seriesGames: 3, entered: ['s3'] });
       const twoAt = new Date(KICKOFF.getTime() + 2 * DAY);
       const entered = new Date(KICKOFF.getTime() + 4 * DAY + 3 * HOUR);
-      await service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, games: [series(twoAt, entered)] });
+      await service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, unreadGames: [], games: [series(twoAt, entered)] });
       const dayOnly = { ...series(twoAt, entered), games: [{ providerGameId: 's1', gameNumber: 1 }, { providerGameId: 's2', gameNumber: 2, startsAt: timed(twoAt) }, { providerGameId: 's3', gameNumber: 3, startsAt: dateOnly(new Date(KICKOFF.getTime() + 4 * DAY)) }] };
 
-      await service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, games: [dayOnly] });
+      await service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, unreadGames: [], games: [dayOnly] });
       expect((await kickoffs(store, event.id))[1]).toEqual([3, entered.toISOString()]);
       expect(released).toEqual([]);
 
       const fedAt = new Date(KICKOFF.getTime() + 4 * DAY + 5 * HOUR);
-      await service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, games: [series(twoAt, fedAt)] });
+      await service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, unreadGames: [], games: [series(twoAt, fedAt)] });
       expect((await kickoffs(store, event.id))[1]).toEqual([3, fedAt.toISOString()]);
       expect(released).toEqual([['s3']]);
       expect(flagged).toEqual([['s3', 'ADMIN_FILL_REPLACED']]);
@@ -321,23 +322,108 @@ describe('ProviderGameSlateService', () => {
     it('writes nothing again when every later Game already holds its game\'s start', async () => {
       const { service, event, games } = setup({ seriesGames: 3 });
       const listed = series(new Date(KICKOFF.getTime() + 2 * DAY), new Date(KICKOFF.getTime() + 4 * DAY));
-      await service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, games: [listed] });
+      await service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, unreadGames: [], games: [listed] });
       const applySync = jest.spyOn(games, 'applySync');
 
-      await service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, games: [listed] });
+      await service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, unreadGames: [], games: [listed] });
 
       expect(applySync).not.toHaveBeenCalled();
     });
   });
 
+  describe('a list with a game that could not be read (#4602)', () => {
+    const DAY_TWO = new Date(KICKOFF.getTime() + 48 * HOUR);
+    const DAY_FOUR = new Date(KICKOFF.getTime() + 96 * HOUR);
+    const SLATE = { providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT } as const;
+    /** The Bears and Lions series as its feed lists it: its games in order of start, numbered from the first listed. */
+    const seriesOf = (...games: readonly [id: string, at: Date][]): ProviderScheduledGame => ({
+      ...game('unused', 'Bears', 'Lions', 0),
+      games: games.map(([providerGameId, at], index) => ({ providerGameId, gameNumber: index + 1, ...(index > 0 && { startsAt: timed(at) }) })),
+      scheduledAt: timed(games[0][1]),
+    });
+    const gamesIn = async ({ store, event }: Pick<ReturnType<typeof setup>, 'store' | 'event'>) => (await store.gameRepo().findBySportEvent(event.id, PROVIDER))
+      .map(({ game: each, externalId }) => [each.gameNumber, externalId, each.scheduledDate?.toISOString() ?? null] as const)
+      .sort(([left], [right]) => left - right);
+    const failedIds = (rows: readonly { externalId?: string; failureReason?: string }[]) => rows.map((row) => [row.externalId, row.failureReason]);
+
+    it('keeps every stored Game of a series at its number when its Game 1 cannot be read, moves the kickoff of one the list shows by its id, and sets its new game aside', async () => {
+      const context = setup({ seriesGames: 5 });
+      const { service, event } = context;
+      await service.syncGames({ sportEventId: event.id, ...SLATE, unreadGames: [], games: [seriesOf(['s1', KICKOFF], ['s2', DAY_TWO])] });
+      const moved = new Date(DAY_TWO.getTime() + HOUR);
+
+      const result = await service.syncGames({ sportEventId: event.id, ...SLATE, unreadGames: [unreadGameOf('s1', ['team-Bears', 'team-Lions'])], games: [seriesOf(['s2', moved], ['s3', DAY_FOUR])] });
+
+      expect(await gamesIn(context)).toEqual([[1, 's1', KICKOFF.toISOString()], [2, 's2', moved.toISOString()]]);
+      expect(failedIds(result.failedRows)).toEqual([['s3', SyncRowFailureReason.SERIES_NOT_WHOLE]]);
+    });
+
+    it('says nothing of a waiting series\' game that another event\'s Game already holds, as a list read whole does', async () => {
+      const { service, event, store } = setup({ seriesGames: 5 });
+      await service.syncGames({ sportEventId: event.id, ...SLATE, unreadGames: [], games: [seriesOf(['s1', KICKOFF])] });
+      const other = store.addEvent({ sportLeagueId: event.sportLeagueId, sport: Sport.FOOTBALL });
+      const [match] = store.matchRows;
+      store.matchRows.push({ ...match, id: 'match-elsewhere', sportEventId: other.id, games: [{ ...match.games[0], id: 'held-elsewhere', sportEventId: other.id, sportEventRoundMatchId: 'match-elsewhere' }] });
+      store.gameMappings.push({ ...store.gameMappings[0], sportEventRoundMatchGameId: 'held-elsewhere', externalId: 's2' });
+
+      const result = await service.syncGames({ sportEventId: event.id, ...SLATE, unreadGames: [unreadGameOf('x9')], games: [seriesOf(['s1', KICKOFF], ['s2', DAY_TWO], ['s3', DAY_FOUR])] });
+
+      expect(failedIds(result.failedRows)).toEqual([['s3', SyncRowFailureReason.SERIES_NOT_WHOLE]]);
+    });
+
+    it('numbers and places the whole series on the next list in which every game reads', async () => {
+      const context = setup({ seriesGames: 5 });
+      const { service, event, matchesNow } = context;
+
+      const short = await service.syncGames({ sportEventId: event.id, ...SLATE, unreadGames: [unreadGameOf('s1', ['team-Lions', 'team-Bears'])], games: [seriesOf(['s2', DAY_TWO]), game('p1', 'Packers', 'Vikings', 1)] });
+      const placedBesideIt = (await matchesNow()).length;
+      await service.syncGames({ sportEventId: event.id, ...SLATE, unreadGames: [], games: [seriesOf(['s1', KICKOFF], ['s2', DAY_TWO]), game('p1', 'Packers', 'Vikings', 1)] });
+
+      expect([failedIds(short.failedRows), short.gamesSetAside, placedBesideIt]).toEqual([[['s2', SyncRowFailureReason.SERIES_NOT_WHOLE]], 0, 1]);
+      expect((await gamesIn(context)).map(([gameNumber, externalId]) => [gameNumber, externalId])).toEqual(expect.arrayContaining([[1, 's1'], [2, 's2'], [1, 'p1']]));
+    });
+
+    it('places no series at all when the unread game names neither its teams nor a stored id, since any of them may be short', async () => {
+      const { service, event, matchesNow } = setup({ seriesGames: 5 });
+
+      const result = await service.syncGames({ sportEventId: event.id, ...SLATE, unreadGames: [unreadGameOf('x9')], games: [seriesOf(['s1', KICKOFF]), game('p1', 'Packers', 'Vikings', 1)] });
+
+      expect(await matchesNow()).toEqual([]);
+      expect(failedIds(result.failedRows)).toEqual([['s1', SyncRowFailureReason.SERIES_NOT_WHOLE], ['p1', SyncRowFailureReason.SERIES_NOT_WHOLE]]);
+    });
+
+    it('reloads no stored draft week, removing no match the list leaves out, and resolves no GAMES_UNPLACED by it', async () => {
+      const { service, event, matchesNow, checked } = setup();
+      await service.syncGames({ sportEventId: event.id, ...SLATE, unreadGames: [], games: WEEK });
+      const before = await matchesNow();
+      checked.length = 0;
+
+      await service.syncGames({ sportEventId: event.id, ...SLATE, unreadGames: [unreadGameOf()], games: [WEEK[0]] });
+
+      expect(await matchesNow()).toEqual(before);
+      expect(checked).toEqual([{ kind: 'GAMES_NOT_SYNCED', found: false }]);
+    });
+
+    it('takes a game of a new id for no stored match while a row that names no id could not be read, since the match\'s own game may be that row', async () => {
+      const context = setup();
+      const { service, event, matchesNow } = context;
+      await service.syncGames({ sportEventId: event.id, ...SLATE, unreadGames: [], games: WEEK });
+
+      await service.syncGames({ sportEventId: event.id, ...SLATE, unreadGames: [unreadGameOf()], games: [WEEK[0], game('g1-new', 'Bears', 'Lions', 0)] });
+
+      expect(await matchesNow()).toHaveLength(2);
+      expect((await gamesIn(context)).map(([, externalId]) => externalId)).toEqual(expect.arrayContaining(['g1', 'g2']));
+    });
+  });
+
   it('moves only the kickoff on a draft whose pairings are unchanged, keeping every match and the admin\'s spreads', async () => {
     const { service, event, store, matchesNow, field } = setup();
-    await service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, games: WEEK });
+    await service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, unreadGames: [], games: WEEK });
     store.matchRows = store.matchRows.map((match) => (withHomeAway(match, { homeSpread: match.matchNumber === 1 ? -3.5 : 6.5 })));
     const idsBefore = store.matchRows.map((match) => match.id);
 
     // The Packers game's kickoff firms up an hour earlier, so it now sorts first.
-    await expect(service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, games: [game('g1', 'Bears', 'Lions', 0), game('g2', 'Packers', 'Vikings', -1)] }))
+    await expect(service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, unreadGames: [], games: [game('g1', 'Bears', 'Lions', 0), game('g2', 'Packers', 'Vikings', -1)] }))
       .resolves.toMatchObject({ outcome: 'MATCHES_UPDATED', sportEventId: event.id, matches: [{ roundNumber: 1, matchNumber: 2 }] });
 
     expect(store.matchRows.map((match) => match.id)).toEqual(idsBefore);
@@ -350,12 +436,12 @@ describe('ProviderGameSlateService', () => {
 
   it('carries the admin\'s spread onto the rebuilt match of an unchanged pairing when the provider\'s pairings change on a draft, turned around when home and away swap', async () => {
     const { service, event, store, matchesNow, field } = setup();
-    await service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, games: WEEK });
+    await service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, unreadGames: [], games: WEEK });
     // The Bears, at home, are favoured by 3.5; the Packers give 6.5 at home.
     store.matchRows = store.matchRows.map((match) => (withHomeAway(match, { homeSpread: match.matchNumber === 1 ? -3.5 : 6.5 })));
 
     // The Packers game is dropped, so the week is rebuilt, and the Bears game is now at the Lions.
-    await expect(service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, games: [game('g1', 'Lions', 'Bears', 0)] }))
+    await expect(service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, unreadGames: [], games: [game('g1', 'Lions', 'Bears', 0)] }))
       .resolves.toMatchObject({ outcome: 'LOADED', sportEventId: event.id, matchCount: 1 });
 
     expect(await matchesNow()).toEqual([[1, field.Lions, field.Bears, KICKOFF.toISOString()]]);
@@ -365,20 +451,20 @@ describe('ProviderGameSlateService', () => {
 
   it('gives a rebuilt draft match no spread when its pairing is new, even if one of its teams had one', async () => {
     const { service, event, store } = setup();
-    await service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, games: WEEK });
+    await service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, unreadGames: [], games: WEEK });
     store.matchRows = store.matchRows.map((match) => (withHomeAway(match, { homeSpread: match.matchNumber === 1 ? -3.5 : 6.5 })));
 
-    await service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, games: [game('g1', 'Bears', 'Packers', 0), game('g2', 'Lions', 'Vikings', 3)] });
+    await service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, unreadGames: [], games: [game('g1', 'Bears', 'Packers', 0), game('g2', 'Lions', 'Vikings', 3)] });
 
     expect(store.matchRows.map((match) => homeAwayOf(match).homeSpread)).toEqual([null, null]);
   });
 
   it('keeps a draft match\'s sides and the admin\'s spread when the provider swaps home and away, changing only where each side plays Game 1', async () => {
     const { service, event, store, matchesNow, field } = setup();
-    await service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, games: WEEK });
+    await service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, unreadGames: [], games: WEEK });
     store.matchRows = store.matchRows.map((match) => (withHomeAway(match, { homeSpread: match.matchNumber === 1 ? -3.5 : null })));
 
-    await expect(service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, games: [game('g1', 'Lions', 'Bears', 0), WEEK[0]] }))
+    await expect(service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, unreadGames: [], games: [game('g1', 'Lions', 'Bears', 0), WEEK[0]] }))
       .resolves.toMatchObject({ outcome: 'MATCHES_UPDATED', sportEventId: event.id, matches: [{ roundNumber: 1, matchNumber: 1 }] });
 
     // The Bears stay on side 2 and the Lions on side 1 (#2046): the Lions now play Game 1 at home.
@@ -392,10 +478,10 @@ describe('ProviderGameSlateService', () => {
 
   it('keeps a released match\'s sides when the provider swaps home and away, moving its kickoff and where each side plays Game 1', async () => {
     const { service, event, store, matchesNow, field, logger } = setup();
-    await service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, games: WEEK });
+    await service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, unreadGames: [], games: WEEK });
     await moveEventStatus(store.sportEventRepo(), event.id, SportEventStatus.SCHEDULED);
 
-    await expect(service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, games: [game('g1', 'Lions', 'Bears', 1), WEEK[0]] }))
+    await expect(service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, unreadGames: [], games: [game('g1', 'Lions', 'Bears', 1), WEEK[0]] }))
       .resolves.toMatchObject({ outcome: 'MATCHES_UPDATED', sportEventId: event.id, matches: [{ roundNumber: 1, matchNumber: 1 }] });
 
     expect((await matchesNow())[0]).toEqual([1, field.Bears, field.Lions, new Date(KICKOFF.getTime() + HOUR).toISOString()]);
@@ -405,9 +491,9 @@ describe('ProviderGameSlateService', () => {
 
   it('replaces a draft\'s games, an admin\'s included, when the provider\'s pairings change', async () => {
     const { service, event, field, matchesNow } = setup();
-    await service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, games: WEEK });
+    await service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, unreadGames: [], games: WEEK });
 
-    await service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, games: [game('g3', 'Bears', 'Packers', 1), game('g4', 'Lions', 'Vikings', 2)] });
+    await service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, unreadGames: [], games: [game('g3', 'Bears', 'Packers', 1), game('g4', 'Lions', 'Vikings', 2)] });
 
     expect(await matchesNow()).toEqual([
       [1, field.Bears, field.Packers, new Date(KICKOFF.getTime() + HOUR).toISOString()],
@@ -417,13 +503,13 @@ describe('ProviderGameSlateService', () => {
 
   it('moves a released week\'s kickoff for a game not yet started, and keeps its pairings and every started game\'s time', async () => {
     const { service, event, store, matchesNow, field, checked } = setup();
-    await service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, games: WEEK });
+    await service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, unreadGames: [], games: WEEK });
     await moveEventStatus(store.sportEventRepo(), event.id, SportEventStatus.SCHEDULED);
     // The week's first game kicked off.
     store.matchRows = store.matchRows.map((match) => (match.matchNumber === 1 ? { ...match, status: MatchStatus.IN_PROGRESS } : match));
 
     const flexed = [game('g1', 'Bears', 'Lions', 5), game('g2', 'Packers', 'Vikings', 8), game('g9', 'Bears', 'Vikings', 9)];
-    await expect(service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, games: flexed }))
+    await expect(service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, unreadGames: [], games: flexed }))
       .resolves.toMatchObject({ outcome: 'MATCHES_UPDATED', sportEventId: event.id, matches: [{ roundNumber: 1, matchNumber: 2 }] });
 
     expect(await matchesNow()).toEqual([
@@ -436,10 +522,10 @@ describe('ProviderGameSlateService', () => {
 
   it('raises the event\'s GAMES_UNPLACED for a game the feed adds to a released week event instead of adding it, since the week\'s games are fixed once released and a week plays no knockout round', async () => {
     const { service, event, store, matchesNow, field, checked } = setup({ slotKind: SlotKind.WEEK });
-    await service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, games: [game('g1', 'Bears', 'Lions', 0)] });
+    await service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, unreadGames: [], games: [game('g1', 'Bears', 'Lions', 0)] });
     await moveEventStatus(store.sportEventRepo(), event.id, SportEventStatus.SCHEDULED);
 
-    await expect(service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, games: WEEK }))
+    await expect(service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, unreadGames: [], games: WEEK }))
       .resolves.toMatchObject({ outcome: 'UNCHANGED', sportEventId: event.id });
 
     expect(await matchesNow()).toEqual([[1, field.Bears, field.Lions, KICKOFF.toISOString()]]);
@@ -448,17 +534,17 @@ describe('ProviderGameSlateService', () => {
 
   it('keeps a released week\'s kickoff a root admin entered while the feed sends none or its day only, and closes the entry unflagged when the feed\'s timed kickoff is the same instant', async () => {
     const { service, event, store, matchesNow, released, flagged } = setup({ entered: ['g1'] });
-    await service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, games: WEEK });
+    await service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, unreadGames: [], games: WEEK });
     await moveEventStatus(store.sportEventRepo(), event.id, SportEventStatus.SCHEDULED);
     const gameOneKickoff = async () => (await matchesNow()).find(([matchNumber]) => matchNumber === 1)?.[3];
     const withGameOne = (scheduledAt: ProviderScheduledGame['scheduledAt']) => [WEEK[0], { ...game('g1', 'Bears', 'Lions', 0), scheduledAt }];
 
-    await service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, games: withGameOne(null) });
-    await service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, games: withGameOne(dateOnly(new Date(KICKOFF.getTime() - 20 * HOUR))) });
+    await service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, unreadGames: [], games: withGameOne(null) });
+    await service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, unreadGames: [], games: withGameOne(dateOnly(new Date(KICKOFF.getTime() - 20 * HOUR))) });
     expect(await gameOneKickoff()).toBe(KICKOFF.toISOString());
     expect(released).toEqual([]);
 
-    await service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, games: withGameOne(timed(KICKOFF)) });
+    await service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, unreadGames: [], games: withGameOne(timed(KICKOFF)) });
     expect(await gameOneKickoff()).toBe(KICKOFF.toISOString());
     expect(released).toEqual([['g1']]);
     expect(flagged).toEqual([]);
@@ -466,11 +552,11 @@ describe('ProviderGameSlateService', () => {
 
   it('moves a released week\'s kickoff to the feed\'s day only when no root admin entered it', async () => {
     const { service, event, store, matchesNow, released } = setup();
-    await service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, games: WEEK });
+    await service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, unreadGames: [], games: WEEK });
     await moveEventStatus(store.sportEventRepo(), event.id, SportEventStatus.SCHEDULED);
     const day = new Date(KICKOFF.getTime() - 20 * HOUR);
 
-    await service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, games: [WEEK[0], { ...game('g1', 'Bears', 'Lions', 0), scheduledAt: dateOnly(day) }] });
+    await service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, unreadGames: [], games: [WEEK[0], { ...game('g1', 'Bears', 'Lions', 0), scheduledAt: dateOnly(day) }] });
 
     expect((await matchesNow()).find(([matchNumber]) => matchNumber === 1)?.[3]).toBe(day.toISOString());
     expect(released).toEqual([]);
@@ -478,12 +564,12 @@ describe('ProviderGameSlateService', () => {
 
   it('moves a released week\'s postponed game to the provider\'s new kickoff, leaving it postponed', async () => {
     const { service, event, store, matchesNow, field } = setup();
-    await service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, games: WEEK });
+    await service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, unreadGames: [], games: WEEK });
     await moveEventStatus(store.sportEventRepo(), event.id, SportEventStatus.SCHEDULED);
     store.matchRows = store.matchRows.map((match) => (match.matchNumber === 2 ? { ...match, status: MatchStatus.POSTPONED } : match));
 
     const rescheduled = [game('g1', 'Bears', 'Lions', 0), game('g2', 'Packers', 'Vikings', 26)];
-    await expect(service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, games: rescheduled }))
+    await expect(service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, unreadGames: [], games: rescheduled }))
       .resolves.toMatchObject({ outcome: 'MATCHES_UPDATED', sportEventId: event.id, matches: [{ roundNumber: 1, matchNumber: 2 }] });
 
     expect(await matchesNow()).toContainEqual([2, field.Packers, field.Vikings, new Date(KICKOFF.getTime() + 26 * HOUR).toISOString()]);
@@ -492,17 +578,17 @@ describe('ProviderGameSlateService', () => {
 
   it('reports a released week whose kickoffs all match as unchanged', async () => {
     const { service, event, store } = setup();
-    await service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, games: WEEK });
+    await service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, unreadGames: [], games: WEEK });
     await moveEventStatus(store.sportEventRepo(), event.id, SportEventStatus.SCHEDULED);
 
-    await expect(service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, games: WEEK }))
+    await expect(service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, unreadGames: [], games: WEEK }))
       .resolves.toMatchObject({ outcome: 'UNCHANGED', sportEventId: event.id });
   });
 
   it('leaves the games unloaded, and says which teams, while a team is not in the field yet', async () => {
     const { service, event, logger, matchesNow } = setup();
 
-    await expect(service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, games: [...WEEK, game('g5', 'Bears', 'Saints', 6)] }))
+    await expect(service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, unreadGames: [], games: [...WEEK, game('g5', 'Bears', 'Saints', 6)] }))
       .resolves.toMatchObject({ outcome: 'SKIPPED', reason: 'TEAMS_NOT_IN_FIELD' });
 
     expect(await matchesNow()).toEqual([]);
@@ -518,7 +604,7 @@ describe('ProviderGameSlateService', () => {
     const { service, event, matchesNow } = setup('status' in options || 'synced' in options ? options : {});
     const sportEventId = 'sportEventId' in options ? options.sportEventId : event.id;
 
-    await expect(service.syncGames({ sportEventId, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, games: WEEK })).resolves.toMatchObject({ outcome: 'SKIPPED', reason });
+    await expect(service.syncGames({ sportEventId, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, unreadGames: [], games: WEEK })).resolves.toMatchObject({ outcome: 'SKIPPED', reason });
     expect(await matchesNow()).toEqual([]);
   });
 
@@ -526,7 +612,7 @@ describe('ProviderGameSlateService', () => {
     const { service, event } = setup();
     event.slotDefinitions = sportEventSlots(Sport.GOLF);
 
-    await expect(service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, games: WEEK }))
+    await expect(service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, unreadGames: [], games: WEEK }))
       .resolves.toMatchObject({ outcome: 'SKIPPED', reason: 'PLAYS_NO_GAMES' });
   });
 
@@ -535,7 +621,7 @@ describe('ProviderGameSlateService', () => {
       const { service, event, bracket, checked } = setup();
       jest.spyOn(bracket, 'loadBracket').mockRejectedValueOnce(new CodedError('BRACKET_INVALID', 'The bracket cannot be loaded: a team plays itself.'));
 
-      await expect(service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, games: WEEK }))
+      await expect(service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, unreadGames: [], games: WEEK }))
         .resolves.toMatchObject({ outcome: 'REFUSED', sportEventId: event.id, code: 'BRACKET_INVALID', message: 'The bracket cannot be loaded: a team plays itself.' });
       expect(checked).toEqual([{ kind: 'GAMES_NOT_SYNCED', found: true }]);
     });
@@ -543,7 +629,7 @@ describe('ProviderGameSlateService', () => {
     it('resolves the event\'s GAMES_NOT_SYNCED finding once a slate is not refused', async () => {
       const { service, event, checked } = setup();
 
-      await expect(service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, games: WEEK }))
+      await expect(service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, unreadGames: [], games: WEEK }))
         .resolves.toMatchObject({ outcome: 'LOADED', sportEventId: event.id, matchCount: 2 });
       expect(checked.filter((check) => check.kind === 'GAMES_NOT_SYNCED')).toEqual([{ kind: 'GAMES_NOT_SYNCED', found: false }]);
     });
@@ -552,7 +638,7 @@ describe('ProviderGameSlateService', () => {
       const { service, event, bracket, checked } = setup();
       jest.spyOn(bracket, 'loadBracket').mockRejectedValueOnce(new Error('The connection dropped'));
 
-      await expect(service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, games: WEEK })).rejects.toThrow('The connection dropped');
+      await expect(service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, unreadGames: [], games: WEEK })).rejects.toThrow('The connection dropped');
       expect(checked).toEqual([]);
     });
   });
@@ -633,7 +719,7 @@ describe('ProviderGameSlateService', () => {
         logger,
       }), viaJobHandler);
       const sync = (games: readonly ProviderScheduledGame[]) =>
-        service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: POSTSEASON_EVENT, games });
+        service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: POSTSEASON_EVENT, unreadGames: [], games });
       const sides = () => store.matchRows
         .slice()
         .sort(compareMatchPlaces)
@@ -1003,7 +1089,7 @@ describe('ProviderGameSlateService', () => {
         domainEvents: testDomainEvents(),
         logger: fakeLogger(),
       }), viaJobHandler);
-      const sync = (games: readonly ProviderScheduledGame[]) => service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: TOURNAMENT_EVENT, games });
+      const sync = (games: readonly ProviderScheduledGame[]) => service.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: TOURNAMENT_EVENT, unreadGames: [], games });
       const rows = () => store.matchRows.slice().sort(compareMatchPlaces)
         .map((match) => [match.roundNumber, match.matchNumber, homeAwayOf(match).homeSportEventParticipantId, homeAwayOf(match).awaySportEventParticipantId]);
       return { store, event, field, sync, rows };
@@ -1170,7 +1256,7 @@ describe('ProviderGameSlateService', () => {
     const BUSY_WEEK = [weekGame('w1', 'Bears', 'Lions', 0), weekGame('w2', 'Bears', 'Packers', 24), weekGame('w3', 'Lions', 'Bears', 48)];
     const weekSetup = (options: { status?: Status } = {}) => setup({ slotKind: SlotKind.WEEK, ...options });
     const syncOf = (context: ReturnType<typeof setup>) => (games: readonly ProviderScheduledGame[]) =>
-      context.service.syncGames({ sportEventId: context.event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, games });
+      context.service.syncGames({ sportEventId: context.event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, unreadGames: [], games });
     /** Each match's number and the provider id its Game 1 holds. */
     const gameOneIds = async (context: ReturnType<typeof setup>) => {
       const held = await context.games.findBySportEvent(context.event.id, 'BALLDONTLIE');
@@ -1248,7 +1334,7 @@ describe('ProviderGameSlateService', () => {
 
 describe('a Season slot that plays several of the event\'s rounds (#3653)', () => {
   // A made-up league whose one slot plays two rounds of the event, as a tennis draw's one slot plays seven.
-  const SLOT_SYNC = { providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT } as const;
+  const SLOT_SYNC = { providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId: WEEK_EVENT, unreadGames: [] } as const;
   const inRound = (scheduled: ProviderScheduledGame, roundInPlace: number | undefined): ProviderScheduledGame => ({ ...scheduled, ...(roundInPlace !== undefined && { roundInPlace }) });
   const roundsOfMatches = (store: InMemorySportEvents) => store.matchRows
     .map((match) => [match.roundNumber, match.matchNumber, homeAwayOf(match).homeSportEventParticipantId] as const)
