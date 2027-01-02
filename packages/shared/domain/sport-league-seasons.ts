@@ -8,7 +8,7 @@
 import { DAY_MS } from './durations';
 import { compareSlotDefinitions } from './sport-league-structure';
 import { latestStart, type StartWithPrecision } from './slot-matching';
-import { compareByEnumOrder, LeaguePhaseOrder, SlotKind, SlotWindowStatus, SyncSeasonState, type AutoReleaseCheckOutcome, type EventName, type LeaguePhase, type SportEventStatus, type SeasonCompetitionStatus, SeasonScheduleState, type SeasonSlotStatus, type SeriesFormat, type SlotPairing, type StartPrecision } from '@poolmaster/contract';
+import { compareByEnumOrder, LeaguePhaseOrder, SlotKind, SlotWindowStatus, SyncSeasonState, type AutoReleaseCheckOutcome, type EventName, type LeaguePhase, type SportEventStatus, type SeasonCompetitionStatus, SeasonScheduleState, type SeasonSlotStatus, type SeriesFormat, type SlotPairing, type SlotWindowRefusal, type StartPrecision } from '@poolmaster/contract';
 import type { AdminSlotStatusTarget } from './slot-status';
 
 /** A provider's own id for a Season: how the sync asks that feed for it. */
@@ -348,6 +348,8 @@ export interface SportLeagueSeasonList {
   openFindingsBySlot: ReadonlyMap<string, number>;
   /** The status moves a root admin is offered on each slot (`offeredSlotStatusMoves`), by slot id. */
   slotStatusMoves: ReadonlyMap<string, readonly AdminSlotStatusTarget[]>;
+  /** Why each slot's date window cannot be set now (`slotWindowRefusalOf`), by slot id; null where it can. */
+  windowRefusals: ReadonlyMap<string, SlotWindowRefusal | null>;
 }
 
 /** The schedule states that say a Season's every event is listed (#2644): COMPLETE alone. */

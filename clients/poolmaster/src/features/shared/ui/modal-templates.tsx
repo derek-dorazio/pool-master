@@ -171,17 +171,19 @@ export function Modal({
                 </Dialog.Description>
               ) : null}
             </div>
-            <Dialog.Close asChild>
-              <Button
-                aria-label={closeLabel}
-                disabled={isCloseDisabled}
-                size="icon"
-                type="button"
-                variant="icon"
-              >
-                <X aria-hidden size={18} />
-              </Button>
-            </Dialog.Close>
+            <div className="flex-none">
+              <Dialog.Close asChild>
+                <Button
+                  aria-label={closeLabel}
+                  disabled={isCloseDisabled}
+                  size="icon"
+                  type="button"
+                  variant="icon"
+                >
+                  <X aria-hidden size={18} />
+                </Button>
+              </Dialog.Close>
+            </div>
           </div>
 
           {onSubmit ? (
@@ -203,17 +205,18 @@ export function Modal({
   );
 }
 
+/** A dialog's row of buttons, under its content. For a frame whose content draws its own (`FormDialog`). */
+export function ModalFooter({ children }: { children: ReactNode }) {
+  return <div className="mt-6 flex flex-wrap justify-end gap-3">{children}</div>;
+}
+
 /** A dialog's content, then its footer of buttons. */
 function ModalBody({ children, footer }: { children: ReactNode; footer?: ReactNode }) {
   return (
     <>
       <div className="mt-6">{children}</div>
 
-      {footer ? (
-        <div className="mt-6 flex flex-wrap justify-end gap-3">
-          {footer}
-        </div>
-      ) : null}
+      {footer ? <ModalFooter>{footer}</ModalFooter> : null}
     </>
   );
 }
@@ -819,7 +822,7 @@ function QuestionDialog<TRequest, TShown>({
   return (
     <ConfirmDialog
       cancelLabel={asks.cancelLabel}
-      confirmLabel={asks.confirmLabel}
+      confirmLabel={typeof asks.confirmLabel === "function" ? asks.confirmLabel(request, shown) : asks.confirmLabel}
       confirmTestId={testId ? `${testId}-confirm` : undefined}
       confirmationInput={asks.typed === undefined || expected === undefined ? undefined : {
         expectedValue: expected,

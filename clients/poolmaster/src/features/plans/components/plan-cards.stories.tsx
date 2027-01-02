@@ -1,6 +1,9 @@
 import type { StoryObj } from '@storybook/react-vite';
-import { PlanFeatureGroup } from '@poolmaster/contract';
-import { Button, Chip, Heading, LinkTile, Tile } from '@/features/shared/ui';
+import { LeagueChangeRefusal, PlanFeatureGroup, type LeaguePlan } from '@poolmaster/contract';
+import { enumLabel } from '@poolmaster/contract/display-strings';
+import { Button, Chip, Heading, LinkTile, refusalOf, Tile } from '@/features/shared/ui';
+import type { Options, UpdateLeaguePlanData, UpdateLeaguePlanResponse } from '@/lib/api';
+import { apiWrite } from '@/lib/api-writes';
 import type { GalleryMeta } from '../../../../.storybook/inventory';
 import { buildPlanFeatureGroups } from '../test/fixtures';
 import { FeatureList } from './feature-list';
@@ -43,7 +46,17 @@ const PLATINUM: PlanCard = {
   },
   action: { kind: 'mark', words: 'Coming soon', testId: 'story-platinum' },
 };
-const opens = (label: string, isMain: boolean, testId: string) => ({ kind: 'opens', label, isMain, isHeld: false, opens: () => undefined, testId }) as const;
+/** Stands in for the page's write: it asks as the page's does, and its request never ends. */
+const moveWrite = apiWrite<UpdateLeaguePlanResponse, Options<UpdateLeaguePlanData>>(() => ({ mutationFn: () => new Promise(() => undefined) }), {
+  invalidates: () => [],
+  asks: { title: ({ body }) => `Move to ${enumLabel('LeaguePlan', body.plan)}?`, sentence: () => 'This takes effect at once and costs nothing.', confirmLabel: ({ body }) => `Move to ${enumLabel('LeaguePlan', body.plan)}` },
+  log: { feature: 'plan-cards-story', action: 'league.plan.move' },
+});
+const moves = (label: string, plan: LeaguePlan, isMain: boolean, isHeld = false) => ({
+  kind: 'moves', label, isMain, testId: `story-to-${plan}`,
+  action: { write: moveWrite, request: { path: { id: 'league-1' }, body: { plan } } },
+  refusal: isHeld ? refusalOf('LeagueChangeRefusal', LeagueChangeRefusal.LEAGUE_INACTIVE) : null,
+}) as const;
 
 const meta = {
   title: 'Plans/PlanCards',
@@ -77,9 +90,21 @@ export const ForVisitors: Story = {};
 export const ForALeague: Story = {
   args: {
     cards: [
-      { ...FREE, biggerContests: undefined, action: opens('Move to Free', false, 'story-to-free') },
+      { ...FREE, biggerContests: undefined, action: moves('Move to Free', 'FREE', false) },
       { ...PRO, biggerContests: undefined, action: { kind: 'mark', words: 'Your plan', isCurrent: true, testId: 'story-current' } },
-      { ...PREMIUM, biggerContests: undefined, action: opens('Move up to Premium', true, 'story-to-premium') },
+      { ...PREMIUM, biggerContests: undefined, action: moves('Move up to Premium', 'PREMIUM', true) },
+      { ...PLATINUM, biggerContests: undefined },
+    ],
+  },
+};
+
+/** An inactive league: each move is held, with the API's reason under it. */
+export const ForAnInactiveLeague: Story = {
+  args: {
+    cards: [
+      { ...FREE, biggerContests: undefined, action: moves('Move to Free', 'FREE', false, true) },
+      { ...PRO, biggerContests: undefined, action: { kind: 'mark', words: 'Your plan', isCurrent: true, testId: 'story-current' } },
+      { ...PREMIUM, biggerContests: undefined, action: moves('Move up to Premium', 'PREMIUM', true, true) },
       { ...PLATINUM, biggerContests: undefined },
     ],
   },
