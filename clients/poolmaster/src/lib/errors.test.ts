@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { displayString } from '@poolmaster/contract/display-strings';
-import { ApiError, ApiUnexpectedAnswerError, errorCodeMessage, errorIssuePaths, extractErrorMessage, isErrorEnvelope, isConflict, isDeadLink, isNoAccess, isNotThere, isRefusal, notNowCodeOf } from './errors';
+import { ApiError, ApiUnexpectedAnswerError, errorCodeMessage, errorIssuePaths, extractErrorMessage, isErrorEnvelope, isDeadLink, isNoAccess, isNotThere, isRefusal, notNowCodeOf } from './errors';
 import { refusedByTheApi } from '@/test/refused-by-the-api';
 
 describe('isErrorEnvelope', () => {
@@ -132,7 +132,7 @@ describe('what an error\'s kind asks of the person', () => {
     ['NOT_FOUND', { isNotThere: true }],
     ['NO_ACCESS', { isNoAccess: true }],
     ['INVALID_LINK', { isDeadLink: true }],
-    ['CONFLICT', { isConflict: true }],
+    ['CONFLICT', {}],
     ['NOT_SIGNED_IN', {}],
     ['INVALID_REQUEST', {}],
     ['VALIDATION', {}],
@@ -142,13 +142,13 @@ describe('what an error\'s kind asks of the person', () => {
     ['INTERNAL', {}],
   ] as const)('answers the one question %s is about with yes and every other with no, whatever the code', (kind, yes) => {
     const error = refusedByTheApi(kind);
-    expect({ isNotThere: isNotThere(error), isNoAccess: isNoAccess(error), isDeadLink: isDeadLink(error), isConflict: isConflict(error) })
-      .toEqual({ isNotThere: false, isNoAccess: false, isDeadLink: false, isConflict: false, ...yes });
+    expect({ isNotThere: isNotThere(error), isNoAccess: isNoAccess(error), isDeadLink: isDeadLink(error) })
+      .toEqual({ isNotThere: false, isNoAccess: false, isDeadLink: false, ...yes });
   });
 
   it('answers no to every question where no answer of the API\'s arrived, whatever its status', () => {
     for (const error of [new ApiError('<html>Not found</html>', 404), new TypeError('Failed to fetch'), null]) {
-      expect([isNotThere(error), isNoAccess(error), isDeadLink(error), isConflict(error)]).toEqual([false, false, false, false]);
+      expect([isNotThere(error), isNoAccess(error), isDeadLink(error)]).toEqual([false, false, false]);
     }
   });
 
