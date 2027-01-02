@@ -1,12 +1,12 @@
-import { displayString, enumLabel } from '@poolmaster/contract/display-strings';
+import { enumLabel } from '@poolmaster/contract/display-strings';
 import type { SportLeagueDto } from '@/lib/api';
-import { PlainList, QueryState, Text } from '@/features/shared/ui';
+import { QueryState, Text } from '@/features/shared/ui';
 import { useSportLeaguesQuery } from '@/features/contest-types/use-sport-leagues-query';
 import { extractErrorMessage } from '@/lib/errors';
 
 /**
- * The sport leagues naming a profile (#1849), by sport then name, as a profile's dialog lists
- * them: a profile any of them names can't be deleted.
+ * The sport leagues naming a tier or pricing profile (#1849), by sport then name, as a profile's
+ * dialog lists them: a profile any of them names can't be deleted.
  */
 export function ProfileLeagues({
   names,
@@ -19,30 +19,29 @@ export function ProfileLeagues({
   const leaguesQuery = useSportLeaguesQuery();
   return (
     <QueryState
-      error={extractErrorMessage(leaguesQuery.error, { fallback: displayString('page.rootAdmin.profilesLeaguesFailed') })}
-      loading={displayString('page.rootAdmin.profilesLeaguesLoading')}
+      error={extractErrorMessage(leaguesQuery.error, { fallback: 'We could not load the sport leagues right now.' })}
+      loading="Loading sport leagues..."
       query={leaguesQuery}
       size="inline"
       testId={`${testId}-state`}
     >
       {(leagues) => {
-        // In the order the API sends them, the platform's sport league order (#3222).
-        const naming = leagues.filter(names);
+        const naming = leagues
+          .filter(names)
+          // In the order the API sends them, the platform's sport league order (#3222).
+          .map((league) => ({ id: league.id, sport: enumLabel('Sport', league.sport), name: league.name }));
         if (naming.length === 0) {
-          return <Text data-testid={`${testId}-none`} tone="muted">{displayString('page.rootAdmin.profilesNoLeague')}</Text>;
+          return <Text data-testid={`${testId}-none`} tone="muted">No sport league uses it.</Text>;
         }
         return (
-          <PlainList
-            dense
-            items={naming.map((league) => (
-              <span data-testid={`${testId}-${league.id}`} key={league.id}>
+          <ul className="space-y-1" data-testid={testId}>
+            {naming.map((league) => (
+              <li data-testid={`${testId}-${league.id}`} key={league.id}>
                 <Text as="span" variant="strong">{league.name}</Text>
-                <Text as="span" tone="muted">{` · ${enumLabel('Sport', league.sport)}`}</Text>
-              </span>
+                <Text as="span" tone="muted">{` · ${league.sport}`}</Text>
+              </li>
             ))}
-            marker="none"
-            testId={testId}
-          />
+          </ul>
         );
       }}
     </QueryState>

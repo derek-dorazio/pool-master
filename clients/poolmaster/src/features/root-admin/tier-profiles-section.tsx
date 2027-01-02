@@ -1,93 +1,139 @@
-import { TierProfileTypeOrder, type TierProfileType } from '@poolmaster/contract';
-import { displayString, enumLabel, profileWords } from '@poolmaster/contract/display-strings';
-import { pathTo } from '@/features/app-shell/navigation/pages';
-import { actionOf, ListSection, type DataGridColumns } from '@/features/shared/ui';
-import { deletePlatformTierProfileMutation, type PlatformTierProfileDto } from '@/lib/api';
-import { apiWrite } from '@/lib/api-writes';
-import { TierProfileDialog } from './tier-profile-dialog';
-import { describeSources, describeTierLayout } from './tier-profile-format';
-import { platformTierProfilesRead, tierProfileReads } from './use-profiles';
+import { enumLabel, profileWords } from '@poolmaster/contract/display-strings';
+import { createColumnHelper } from '@tanstack/react-table';
+import { useState } from 'react';
+import { TierProfileType, TierProfileTypeOrder } from '@poolmaster/contract';
+import { deletePlatformTierProfile, type PlatformTierProfileDto } from '@/lib/api';
+import { Button, DataGrid, QueryState, RowActionsMenu, SectionCard, actionOf } from '@/features/shared/ui';
+import { extractErrorMessage } from '@/lib/errors';
+import { ProfileDeleteDialog } from './profile-delete-dialog';
+import { ProfileDialog, type ProfileDialogState } from './profile-dialog';
+import { profileWordsFacts } from './profile-words';
+import { PlatformTierProfileEditor } from './tier-profile-editor';
+import { describeLastTier, describeRanges, describeSources, describeTierLayout } from './tier-profile-format';
+import { usePlatformTierProfilesQuery, tierProfileReads } from './use-profiles';
 
-// The server refuses a profile any sport league names, and that reason shows in the question.
-const deleteTierProfileWrite = apiWrite(deletePlatformTierProfileMutation, {
-  invalidates: () => tierProfileReads(),
-  saved: (_answer, _request, shown: { name: string }) => ({ title: displayString('page.rootAdmin.profilesDeleted', { name: shown.name }), tone: 'success' }),
-  refused: { fallback: displayString('page.rootAdmin.profilesTierNotDeleted') },
-  asks: {
-    title: (_request, shown) => displayString('page.rootAdmin.profilesDeleteTitle', { name: shown.name }),
-    confirmLabel: displayString('page.shared.buttonDelete'),
-    tone: 'danger',
-  },
-  log: { feature: 'root-admin-profiles', action: 'tier-profile.delete' },
-});
+const columnHelper = createColumnHelper<PlatformTierProfileDto>();
 
-const COLUMNS: DataGridColumns<PlatformTierProfileDto> = [
-  {
-    accessorKey: 'code',
-    header: displayString('page.rootAdmin.profilesCode'),
-    meta: { info: displayString('page.rootAdmin.profilesTierCodeInfo'), type: { kind: 'text' } },
-  },
-  {
-    accessorKey: 'name',
-    header: displayString('page.rootAdmin.profilesName'),
-    meta: { info: displayString('page.rootAdmin.profilesTierNameInfo'), type: { kind: 'text' } },
-  },
-  {
+const columns = [
+  columnHelper.accessor('code', {
+    header: 'Code',
+    meta: { info: 'The tier profile\'s key: what migrations, seed scripts and test data find it by.', type: { kind: 'text' } },
+  }),
+  columnHelper.accessor('name', {
+    header: 'Name',
+    meta: { info: 'The root admin\'s name for the tier profile. Screens show it only until display strings are seeded for its code.', type: { kind: 'text' } },
+  }),
+  columnHelper.accessor((profile) => profileWords('tierProfile', profile).name, {
     id: 'shownAs',
-    accessorFn: (profile) => profileWords('tierProfile', profile).name,
-    header: displayString('page.rootAdmin.profilesShownAs'),
-    meta: { info: displayString('page.rootAdmin.profilesTierShownAsInfo'), type: { kind: 'text' } },
-  },
-  {
+    header: 'Shown as',
+    meta: { info: 'What screens call the tier profile: the name seeded for its code, or its own name until one is.', type: { kind: 'text' } },
+  }),
+  columnHelper.accessor((profile) => describeSources(profile.sources), {
     id: 'sources',
-    accessorFn: (profile) => describeSources(profile.sources),
-    header: displayString('page.rootAdmin.profilesOrderBy'),
-    meta: { info: displayString('page.rootAdmin.profilesOrderByInfo'), type: { kind: 'text' } },
-  },
-  {
-    accessorKey: 'type',
-    header: displayString('page.rootAdmin.profilesTiersBy'),
+    header: 'Order by',
+    meta: { info: 'The values auto-tiering puts the field in order by: the first everyone has decides, and later ones break ties.', type: { kind: 'text' } },
+  }),
+  columnHelper.accessor('type', {
+    header: 'Tiers by',
     meta: {
-      info: displayString('page.rootAdmin.profilesTiersByInfo'),
-      type: { kind: 'enum', order: TierProfileTypeOrder, label: (type) => enumLabel('TierProfileType', type as TierProfileType) },
+      info: 'Equal groups: tiers of one size in the field\'s order. Ranges: each tier takes the seeds or ranks its range holds.',
+      type: { kind: 'enum', order: TierProfileTypeOrder, label: (value) => enumLabel('TierProfileType', value as TierProfileType) },
     },
-  },
-  {
+  }),
+  columnHelper.accessor((profile) => describeTierLayout(profile), {
     id: 'layout',
-    accessorFn: describeTierLayout,
-    header: displayString('page.rootAdmin.profilesLayout'),
-    meta: { info: displayString('page.rootAdmin.profilesLayoutInfo'), type: { kind: 'text' } },
-  },
-  {
-    accessorKey: 'sportLeagueCount',
-    header: displayString('page.rootAdmin.profilesUsedBy'),
-    meta: { info: displayString('page.rootAdmin.profilesTierUsedByInfo'), type: { kind: 'number' } },
-  },
+    header: 'Layout',
+    meta: { info: 'Equal groups: how many tiers, how many in each, and what the last takes (capped: anyone beyond is in no tier and can\'t be picked). Ranges: each tier\'s seeds or ranks, first to last.', type: { kind: 'text' } },
+  }),
+  columnHelper.accessor('sportLeagueCount', {
+    header: 'Used by',
+    meta: { info: 'How many sport leagues name it. A profile any league uses can\'t be deleted.', type: { kind: 'number' } },
+  }),
 ];
 
 /**
- * The Profiles page's tier profiles (#1849): a row opening its view (a profile is never edited,
- * #2364), Create for another, and Delete in each row's menu.
+ * The Profiles page's tier profiles (#1849): one grid, a row opening its view (a profile is never
+ * edited, #2364), New for another, and Delete in each row's menu, which the server refuses while a sport
+ * league names the profile.
  */
 export function PlatformTierProfilesSection() {
+  const profilesQuery = usePlatformTierProfilesQuery();
+  const [dialog, setDialog] = useState<ProfileDialogState<PlatformTierProfileDto>>(null);
+  const [deleting, setDeleting] = useState<PlatformTierProfileDto | null>(null);
+
   return (
-    <ListSection
-      columns={COLUMNS}
-      create={{ label: displayString('page.rootAdmin.profilesNewTier'), to: pathTo('manageNewTierProfile') }}
-      empty={displayString('page.rootAdmin.profilesTierNone')}
-      failed={displayString('page.rootAdmin.profilesTierFailed')}
-      loading={displayString('page.rootAdmin.profilesTierLoading')}
-      read={platformTierProfilesRead}
-      row={{ dialog: (profileId, close) => <TierProfileDialog key={profileId} onClose={close} profileId={profileId} /> }}
-      rowActions={(profile) => [actionOf.delete({
-        action: { write: deleteTierProfileWrite, request: { path: { profileId: profile.id } }, shown: { name: profile.name } },
-        testId: `root-admin-tier-profiles-delete-${profile.id}`,
-      })]}
-      rowName={(profile) => profile.name}
-      rowNoun="page.shared.gridRowProfile"
+    <SectionCard
+      padded
       testId="root-admin-tier-profiles"
-      title={displayString('page.rootAdmin.profilesTierTitle')}
-      urlKey="platformTierProfiles"
-    />
+      title="Tier profiles"
+      trailing={(
+        <Button data-testid="root-admin-tier-profiles-new" onClick={() => setDialog({ mode: 'new' })} size="sm" variant="secondary">
+          New
+        </Button>
+      )}
+    >
+      <QueryState
+        error={extractErrorMessage(profilesQuery.error, { fallback: 'We could not load the tier profiles right now.' })}
+        loading="Loading tier profiles..."
+        query={profilesQuery}
+        testId="root-admin-tier-profiles-state"
+      >
+        {(profiles) => (
+          <DataGrid
+            columns={columns}
+            data={profiles}
+            emptyMessage="No tier profiles yet."
+            rowNoun="page.shared.gridRowProfile"
+            filterTestIdPrefix="root-admin-tier-profiles-filter"
+            getRowId={(profile) => profile.id}
+            openRowDialog={(profile) => setDialog({ mode: 'view', profile })}
+            rowActions={(profile) => (
+              <RowActionsMenu
+                actions={[actionOf.opens({ label: 'Delete', opens: () => setDeleting(profile), testId: `root-admin-tier-profile-${profile.id}-delete`, tone: 'danger' })]}
+                label={`Actions for ${profile.name}`}
+                testId={`root-admin-tier-profile-${profile.id}-actions`}
+              />
+            )}
+            rowTestId={(profile) => `root-admin-tier-profile-${profile.id}`}
+            tableTestId="root-admin-tier-profiles-table"
+            urlKey="platformTierProfiles"
+          />
+        )}
+      </QueryState>
+      <ProfileDialog
+        facts={(profile) => [
+          ...profileWordsFacts('tierProfile', profile),
+          { id: 'sources', label: 'Order by', value: describeSources(profile.sources) },
+          { id: 'type', label: 'Tiers by', value: enumLabel('TierProfileType', profile.type) },
+          ...(profile.type === TierProfileType.RANGES
+            ? [{ id: 'ranges', label: 'Ranges', value: describeRanges(profile.ranges) }]
+            : [
+              { id: 'tiers', label: 'Tiers', value: profile.tierCount },
+              { id: 'per-tier', label: 'Per tier', value: profile.tierSize },
+              { id: 'last-tier', label: 'Last tier', value: describeLastTier(profile) },
+            ]),
+          { id: 'used-by', label: 'Used by', value: profile.sportLeagueCount },
+        ]}
+        // poolmaster-allow-list-lookup: tier profiles are reference data, a handful of rows
+        liveProfile={(id) => profilesQuery.data?.find((profile) => profile.id === id)}
+        names={(league, profile) => league.platformTierProfileId === profile.id}
+        onStateChange={setDialog}
+        renderEditor={(props) => <PlatformTierProfileEditor {...props} />}
+        state={dialog}
+        testId="root-admin-tier-profile-dialog"
+      />
+      {deleting ? (
+        <ProfileDeleteDialog
+          invalidates={tierProfileReads()}
+          kindLabel="tier profile"
+          name={deleting.name}
+          onClose={() => setDeleting(null)}
+          remove={async () => {
+            await deletePlatformTierProfile({ path: { profileId: deleting.id } });
+          }}
+          testId="root-admin-tier-profile-delete"
+        />
+      ) : null}
+    </SectionCard>
   );
 }

@@ -80,6 +80,7 @@ function sender(options: {
   logger?: ReturnType<typeof fakeLogger>;
 }) {
   return new EmailSender({ emailTemplateDefinitions,
+    delivery: options.outbox,
     messages: options.outbox,
     transport: options.transport,
     readConfig: () => ({ ...EMAIL_SETTINGS.defaults('prod'), ...options.config }),
@@ -578,6 +579,7 @@ describe('email sender', () => {
       const outbox = inMemoryEmailMessages(time.now);
       const { transport, sent } = recordingTransport();
       const worker = new EmailSender({ emailTemplateDefinitions,
+        delivery: outbox,
         messages: outbox,
         transport,
         readConfig: () => EMAIL_SETTINGS.defaults('prod'),

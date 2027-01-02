@@ -25,11 +25,11 @@ import {
   startDateOf,
   startSlotsOf,
   type ContestOffering,
-  type LeagueContestOffering,
   type OfferingEvent,
   type OfferingRunning,
 } from './offerings';
 import { ContestOfferingsReader } from './offerings-reader';
+import { setUpContestTypesOf, type SetUpContestType } from './set-up-offerings';
 import type { OfferingParticipant, OfferingParticipantsReader } from './offering-participants-reader';
 import { batchedCoverageReads, tierSizesReadOnce, type CoverageCheckReads } from './coverage-check-reads';
 import { contestEventListOf, type ContestEventList, type ListedEvent } from './event-list';
@@ -113,8 +113,6 @@ import {
   type CheckTimes,
   CoverageChangeRefusal,
   ContestCutoffKind,
-} from '@poolmaster/shared/domain';
-import {
   CodedError,
   ContestEntryMethod,
   isContestInSetUp,
@@ -146,6 +144,8 @@ import {
   isPickEmScoring,
   GamePickBasis,
   isOverSportLeagueCap,
+  leagueOfferRefusal,
+  type LeagueOfferRefusal,
   PlanCap,
   storedContestRules,
   contestRulesProblem,
@@ -616,14 +616,17 @@ export class ContestManagementService {
   }
 
   /**
-   * What a league's commissioner can make a contest of on one event (#2020, #3960), for Create
-   * contest's Set up page: the offerings of the event's sport league that start on it, with how many
-   * a contest of each covers, as Create contest would take them (`ContestOfferingsReader`, the
-   * event checks asked of this event alone), and its next slot to start. Each offering names what
-   * the league already runs on its slots (`offeringRunning`, #3460, #3468). 404 for an event that
-   * does not exist.
+   * What a league's commissioner can set a contest up as on one event (#2020, #3960, #4569), for
+   * Create contest's Set up page: the contest types the event's sport league offers on it, in the
+   * contest type definitions' order, each refused with what it waits for or with its presets and
+   * their starts (`setUpContestTypesOf`), as Create contest would take them
+   * (`ContestOfferingsReader.ofEvent`, the event checks asked of this event alone), and the
+   * league's contests already running it (`offeringRunning`, #3460, #3468); and the event with its next
+   * slot to start. 404 for an event that does not exist.
+   * Don't use for: which events to choose from (`listContestEvents`), or one preset on one slot,
+   * for an event page's Start (`offeringAtSlot`).
    */
-  async listOfferingsOn(leagueId: string, sportEventId: string): Promise<{ offerings: LeagueContestOffering[]; event: OfferingsEvent; times: CheckTimes }> {
+  async createContestSetUpOn(leagueId: string, sportEventId: string): Promise<{ contestTypes: SetUpContestType[]; event: OfferingsEvent; times: CheckTimes }> {
     const event = await this.offeredEvent(leagueId, sportEventId);
     const now = this.now();
     const [{ offerings, events, templates }, contests] = await Promise.all([
@@ -631,10 +634,14 @@ export class ContestManagementService {
       this.contestRepo.findRunningShapesByLeague(leagueId, now),
     ]);
     const nextSlot = events.find((each) => each.sportEventId === sportEventId);
-    const leagueOfferings = offerings.map((offering) => ({ ...offering, ...offeringRunning(contests, offering) }));
-    this.logger.debug({ leagueId, sportEventId, templateCount: templates.length, offeringCount: offerings.length, runningCount: leagueOfferings.filter((offering) => offering.existingContestId !== null).length, sameFormatCount: leagueOfferings.filter((offering) => offering.sameFormatRunning.length > 0).length }, 'contest management offerings listed');
+    const contestTypes = setUpContestTypesOf(
+      offerings.map((offering) => ({ ...offering, ...offeringRunning(contests, offering) })),
+      templates,
+      this.contestTypeDefinitions.allDefinitions(),
+    );
+    this.logger.debug({ leagueId, sportEventId, templateCount: templates.length, offeringCount: offerings.length, contestTypeCount: contestTypes.length, refusedCount: contestTypes.filter((type) => type.setUpRefusal !== null).length, runningCount: contestTypes.filter((type) => type.existingContestId !== null).length }, 'contest management set up read');
     return {
-      offerings: leagueOfferings,
+      contestTypes,
       event: {
         sportEventId,
         name: event.name,
@@ -652,8 +659,8 @@ export class ContestManagementService {
   /**
    * Who a contest of an offering covers, by name (#3453): the names behind the offering's
    * `participantCount`, read once a commissioner opens them. The offering is named by its event and
-   * the Season slots it covers, as `listOfferingsOn` gave them. 404 for an event that does not exist.
-   * Don't use for: how many (`listOfferingsOn` counts them by the same rule).
+   * the Season slots it covers, as `createContestSetUpOn` gave them. 404 for an event that does not exist.
+   * Don't use for: how many (`createContestSetUpOn` counts them by the same rule).
    */
   async listOfferingParticipants(leagueId: string, input: { sportEventId: string; seasonSlotIds: readonly string[] }): Promise<OfferingParticipant[]> {
     const participants = await this.offeringParticipants.namesOf(await this.offeredEvent(leagueId, input.sportEventId), input.seasonSlotIds);
@@ -677,27 +684,29 @@ export class ContestManagementService {
    * #3460, #3468: its contest type on exactly its slots, by preset, the rule Create contest checks by). A contest on
    * other slots of the same event is not it: a whole-playoff Clutch Card is not the Super Bowl's.
    * The offerings' event checks and games are read for this template's offerings on the slot alone
-   * (#3960). The template, the offerings' reads, and the league's current contests.
+   * (#3960). `setUpRefusal` is why this league cannot set it up, by the two reasons createContest
+   * refuses by (`leagueOfferRefusal`). The template, the offerings' reads, and the league's current contests.
    */
-  async offeringAtSlot(input: { leagueId: string; templateId: string; seasonSlotId: string }): Promise<{ offering: ContestOffering | null; overPlanCap: boolean } & OfferingRunning> {
+  async offeringAtSlot(input: { leagueId: string; templateId: string; seasonSlotId: string }): Promise<{ offering: ContestOffering | null; setUpRefusal: LeagueOfferRefusal | null } & OfferingRunning> {
     const template = await this.contestConfigTemplateRepo.findSetupById(input.templateId);
     if (template === null) {
       this.logger.debug({ ...input }, 'contest management offering at slot: no such template');
-      return { offering: null, overPlanCap: false, ...NOTHING_RUNNING };
+      return { offering: null, setUpRefusal: null, ...NOTHING_RUNNING };
     }
     const now = this.now();
     const { offerings, events } = await this.offeringsReader.ofTemplateAtSlot(template, input.seasonSlotId, now);
     const offering = offeringAtSlot(offerings, input.templateId, input.seasonSlotId);
     if (offering === null) {
       this.logger.debug({ ...input }, 'contest management offering at slot: none on the slot');
-      return { offering: null, overPlanCap: false, ...NOTHING_RUNNING };
+      return { offering: null, setUpRefusal: null, ...NOTHING_RUNNING };
     }
-    const [running, overPlanCap] = await Promise.all([
+    const [running, isOverPlanCap] = await Promise.all([
       this.contestRepo.findRunningShapesByLeague(input.leagueId, now).then((contests) => offeringRunning(contests, offering)),
       this.overPlanCap(input.leagueId, offering.sportLeagueId, events.find((event) => event.sportEventId === offering.sportEventId)?.championshipYear ?? null),
     ]);
-    this.logger.debug({ ...input, existingContestId: running.existingContestId, sameFormatCount: running.sameFormatRunning.length, overPlanCap }, 'contest management offering at slot read');
-    return { offering, overPlanCap, ...running };
+    const setUpRefusal = leagueOfferRefusal({ existingContestId: running.existingContestId, isOverPlanCap });
+    this.logger.debug({ ...input, existingContestId: running.existingContestId, sameFormatCount: running.sameFormatRunning.length, setUpRefusal }, 'contest management offering at slot read');
+    return { offering, setUpRefusal, ...running };
   }
 
   /**
@@ -731,7 +740,7 @@ export class ContestManagementService {
    * rule reads them, the Season's coverable slots, and each check's read once for every start, the
    * events' matches read once as their shape for the bracket and knockout checks and the games
    * counted by the database (`batchedCoverageReads`). Don't use for
-   * Create contest (`listContestOfferings`) or an event page's Start (`offeringAtSlot`), which
+   * Create contest (`getCreateContestSetUp`) or an event page's Start (`offeringAtSlot`), which
    * choose among every preset rather than move one contest.
    */
   async listContestStarts(leagueId: string, contestId: string): Promise<ContestStart[]> {

@@ -1,0 +1,140 @@
+import { TierRowButtons } from './tier-row-buttons';
+import { useController, useFieldArray, useForm, useWatch } from 'react-hook-form';
+import { refusedFieldOf } from '@poolmaster/contract/error-details';
+import { explicitOrderValues, PlatformTierProfileLastTier, PlatformTierProfileLastTierOrder, TierProfileType, TierProfileTypeOrder } from '@poolmaster/contract';
+import { createPlatformTierProfile, type PlatformTierProfileDto } from '@/lib/api';
+import { Button, FormField, Input, Select, useMutationActionWorkflow } from '@/features/shared/ui';
+import { errorAnswerOf } from '@/lib/errors';
+import { clearsSaveError } from './clears-save-error';
+import type { ProfileEditorProps } from './profile-dialog';
+import { ProfileFormModal } from './profile-form-modal';
+import { LAST_TIER_MAX_BLANK, NEW_RANGE, NEW_TIER_PROFILE, requestOf, tierProfileResolver, type TierProfileFormValues } from './tier-profile-form';
+import { enumLabel } from '@poolmaster/contract/display-strings';
+import { tierProfileReads } from './use-profiles';
+
+/** A blank number box is no value (null), not zero. */
+const nullableNumber = (value: unknown) => (value === '' || value === null || value === undefined ? null : Number(value));
+
+/**
+ * A tier profile's dialog (#1849): a profile's view, or a new one's form. A profile once made is
+ * never edited (#2364). Save creates the profile and hands back what the server saved; a refusal (a
+ * taken code or name, a bad layout) stays in the dialog.
+ */
+export function PlatformTierProfileEditor(dialog: ProfileEditorProps<PlatformTierProfileDto>) {
+  const { onSaved } = dialog;
+  const form = useForm<TierProfileFormValues>({
+    // A refused layout shows under the cap where the API says it is about the cap, and above the
+    // form otherwise.
+    resolver: tierProfileResolver,
+    defaultValues: NEW_TIER_PROFILE,
+  });
+  const rangeRows = useFieldArray({ control: form.control, name: 'ranges' });
+  const save = useMutationActionWorkflow({
+    action: async (values: TierProfileFormValues) => {
+      const body = requestOf(values);
+      const response = await createPlatformTierProfile({ body });
+      return response.data.platformTierProfile;
+    },
+    invalidateQueries: tierProfileReads(),
+    onSuccess: onSaved,
+    successToast: { title: 'Tier profile saved', tone: 'success' },
+  });
+  const { errors } = form.formState;
+  const type = useWatch({ control: form.control, name: 'type' });
+  const isRanges = type === TierProfileType.RANGES;
+  const isCapped = form.watch('lastTier') === PlatformTierProfileLastTier.CAPPED;
+  const clearError = clearsSaveError(save);
+  const sources = useController({ control: form.control, name: 'sources' });
+  // The save sends a cap only for a capped last tier, so the one equal-groups refusal this form
+  // can meet is a capped last tier left without its most, and it shows under that field.
+  const capRefused = refusedFieldOf(errorAnswerOf(save.error)) === 'lastTierMax';
+
+  return (
+    <ProfileFormModal
+      dialog={dialog}
+      errorFallback="We could not save the tier profile."
+      isRefusedOnField={capRefused}
+      form={form}
+      identity={{ errors, onEdit: clearError, register: (field) => form.register(field, { onChange: clearError }), sources: sources.field }}
+      kind="tier"
+      save={save}
+      newTitle="New tier profile"
+    >
+      <>
+        <FormField id="tier-profile-type" label="Tiers by">
+          <Select data-testid="root-admin-tier-profile-editor-type" id="tier-profile-type" {...form.register('type', { onChange: clearError })}>
+            {explicitOrderValues(TierProfileTypeOrder).map((option) => (
+              <option key={option} value={option}>{enumLabel('TierProfileType', option)}</option>
+            ))}
+          </Select>
+        </FormField>
+        {isRanges ? (
+          <div className="grid gap-2" data-testid="root-admin-tier-profile-editor-ranges">
+            {rangeRows.fields.map((row, index) => (
+              <div className="flex items-end gap-2" data-testid={`root-admin-tier-profile-editor-range-${String(index)}`} key={row.id}>
+                <div className="flex-1">
+                  <FormField error={errors.ranges?.[index]?.fromValue?.message} label={`Tier ${String(index + 1)} from`}>
+                    <Input data-testid={`root-admin-tier-profile-editor-range-from-${String(index)}`} step="1" type="number" {...form.register(`ranges.${index}.fromValue`, { valueAsNumber: true, onChange: clearError })} />
+                  </FormField>
+                </div>
+                <div className="flex-1">
+                  <FormField error={errors.ranges?.[index]?.toValue?.message} label="to" helperText={index === rangeRows.fields.length - 1 ? 'Blank: and everyone after' : undefined}>
+                    <Input data-testid={`root-admin-tier-profile-editor-range-to-${String(index)}`} step="1" type="number" {...form.register(`ranges.${index}.toValue`, { setValueAs: nullableNumber, onChange: clearError })} />
+                  </FormField>
+                </div>
+                <TierRowButtons count={rangeRows.fields.length} index={index} move={(from, to) => rangeRows.move(from, to)} remove={(at) => rangeRows.remove(at)} testId="root-admin-tier-profile-editor-range" />
+              </div>
+            ))}
+            <div>
+              <Button data-testid="root-admin-tier-profile-editor-range-add" onClick={() => rangeRows.append(NEW_RANGE)} size="sm" type="button" variant="secondary">
+                Add a tier
+              </Button>
+            </div>
+          </div>
+        ) : (
+        <>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <FormField error={errors.tierCount?.message} id="tier-profile-tier-count" label="Tiers">
+            <Input data-testid="root-admin-tier-profile-editor-tier-count" id="tier-profile-tier-count" step="1" type="number" {...form.register('tierCount', { valueAsNumber: true, onChange: clearError })} />
+          </FormField>
+          <FormField error={errors.tierSize?.message} id="tier-profile-tier-size" label="Per tier">
+            <Input data-testid="root-admin-tier-profile-editor-tier-size" id="tier-profile-tier-size" step="1" type="number" {...form.register('tierSize', { valueAsNumber: true, onChange: clearError })} />
+          </FormField>
+        </div>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <FormField id="tier-profile-last-tier" label="Last tier">
+            <Select
+              data-testid="root-admin-tier-profile-editor-last-tier"
+              id="tier-profile-last-tier"
+              {...form.register('lastTier', {
+                onChange: () => {
+                  clearError();
+                  // A switch of last tier starts the cap blank: Capped asks for the most it takes, All remaining takes none.
+                  form.setValue('lastTierMax', null);
+                },
+              })}
+            >
+              {explicitOrderValues(PlatformTierProfileLastTierOrder).map((lastTier) => (
+                <option key={lastTier} value={lastTier}>{enumLabel('PlatformTierProfileLastTier', lastTier)}</option>
+              ))}
+            </Select>
+          </FormField>
+          {isCapped ? (
+            <FormField error={errors.lastTierMax?.message ?? (capRefused ? LAST_TIER_MAX_BLANK : undefined)} id="tier-profile-last-tier-max" label="Most in the last tier">
+              <Input
+                data-testid="root-admin-tier-profile-editor-last-tier-max"
+                id="tier-profile-last-tier-max"
+                step="1"
+                type="number"
+                // A blank box (or the null a switch to Capped starts it on) is no cap yet, not zero.
+                {...form.register('lastTierMax', { setValueAs: nullableNumber, onChange: clearError })}
+              />
+            </FormField>
+          ) : null}
+        </div>
+        </>
+        )}
+      </>
+    </ProfileFormModal>
+  );
+}

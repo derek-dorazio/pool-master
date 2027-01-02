@@ -37,7 +37,7 @@ const SavedProfile = { id: z.uuid(), sportLeagueCount: SportLeagueCountSchema, c
 const PlatformTierProfileWriteRequestSchema = z.discriminatedUnion('type', [
   EqualGroupsLayoutSchema.extend(TierProfileIdentity),
   RangesLayoutSchema.extend(TierProfileIdentity),
-]).describe('A tier profile\'s code, name, description, sources and layout, the whole of it. 422 PLATFORM_TIER_PROFILE_INVALID when the layout can\'t be used: a source listed twice; on EQUAL_GROUPS, lastTierMax set other than exactly when lastTier is CAPPED; on RANGES, ranges out of tier order, with a gap or an overlap, open before the last tier, or ordered by ODDS first.');
+]).describe('A tier profile\'s code, name, description, sources and layout, the whole of it. 422 PLATFORM_TIER_PROFILE_INVALID when the layout can\'t be used: on EQUAL_GROUPS, lastTierMax set other than exactly when lastTier is CAPPED; on RANGES, ranges out of tier order, with a gap or an overlap, open before the last tier, or ordered by ODDS first.');
 export type PlatformTierProfileWriteRequest = z.infer<typeof PlatformTierProfileWriteRequestSchema>;
 
 export const PlatformTierProfileDtoSchema = z.discriminatedUnion('type', [

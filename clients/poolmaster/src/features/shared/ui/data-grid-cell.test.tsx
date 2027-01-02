@@ -2,7 +2,7 @@ import { ContestStatus, ContestStatusOrder, PickOutcome } from "@poolmaster/cont
 import { fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ColumnDef } from "@tanstack/react-table";
-import { MemoryRouter, useLocation } from "react-router";
+import { MemoryRouter, useLocation, useNavigate } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DataGrid } from "./data-grid";
 import { EnumBadge } from "./enum-badge";
@@ -199,6 +199,95 @@ describe("figure column", () => {
   });
 });
 
+const WINS: ColumnDef<Row> = {
+  id: "wins",
+  accessorFn: (row) => row.place ?? 0,
+  header: "1st",
+  meta: { type: { kind: "count", label: (row) => `Show the contests ${row.name} won`, to: (row) => `/season?team=${row.id}&place=1` } },
+};
+
+describe("count column", () => {
+  const PLAYED: ColumnDef<Row> = {
+    id: "played",
+    accessorFn: () => 12,
+    header: "Played",
+    meta: { type: { kind: "count", label: (row) => `Show the contests ${row.name} played`, to: (row) => `/season?team=${row.id}` } },
+  };
+
+  function WholeAddress() {
+    const { pathname, search } = useLocation();
+    return <span data-testid="address">{pathname}{search}</span>;
+  }
+  function renderCounts(...history: string[]) {
+    render(
+      <MemoryRouter initialEntries={history} initialIndex={history.length - 1}>
+        <DataGrid columns={[WINS, PLAYED]} data={ROWS} emptyMessage="None" getRowId={(row) => row.id} rowNoun="page.shared.gridRowEntry" rowTestId={(row) => `row-${row.id}`} urlKey="standings" />
+        <WholeAddress />
+        <BackLink />
+      </MemoryRouter>,
+    );
+  }
+  function BackLink() {
+    const navigate = useNavigate();
+    return <button onClick={() => void navigate(-1)} type="button">Go back</button>;
+  }
+  const count = (name: string) => screen.getByRole("link", { name });
+
+  it("links a count above 0 to what it counts under its label, and draws a 0 as None that opens nothing", () => {
+    renderCounts("/season");
+
+    expect(count("Show the contests Birdie Machine won")).toHaveTextContent("10");
+    expect(screen.queryByRole("link", { name: "Show the contests Chip Shots won" })).not.toBeInTheDocument();
+    expect(within(screen.getByTestId("data-grid-wins-c")).getByText("None")).toBeInTheDocument();
+  });
+
+  it("marks as current only the count whose address is the one shown, in whatever order its query is written", () => {
+    renderCounts("/season?place=1&team=a");
+
+    expect(count("Show the contests Birdie Machine won")).toHaveAttribute("aria-current", "true");
+    expect(screen.getAllByRole("link").filter((link) => link.hasAttribute("aria-current"))).toHaveLength(1);
+  });
+
+  it("marks none as current on an address that narrows to something else", () => {
+    renderCounts("/other?team=a&place=1");
+
+    expect(screen.getAllByRole("link").filter((link) => link.hasAttribute("aria-current"))).toHaveLength(0);
+  });
+
+  it("replaces the address when followed, so Back leaves the page, and stays as it is when followed again", async () => {
+    renderCounts("/before", "/season");
+
+    await userEvent.click(count("Show the contests Birdie Machine won"));
+    await userEvent.click(count("Show the contests Birdie Machine won"));
+    expect(screen.getByTestId("address")).toHaveTextContent("/season?team=a&place=1");
+    expect(count("Show the contests Birdie Machine won")).toHaveAttribute("aria-current", "true");
+
+    await userEvent.click(screen.getByRole("button", { name: "Go back" }));
+    expect(screen.getByTestId("address")).toHaveTextContent("/before");
+  });
+
+  it("sorts by size, and keeps the grid's sort when a count is followed, which stays the one marked", async () => {
+    renderCounts("/season");
+
+    await userEvent.click(screen.getByRole("button", { name: /^1st/ }));
+    expect(shownRows()).toEqual(["c", "b", "a"]);
+
+    await userEvent.click(count("Show the contests Birdie Machine played"));
+    expect(shownRows()).toEqual(["c", "b", "a"]);
+    expect(count("Show the contests Birdie Machine played")).toHaveAttribute("aria-current", "true");
+  });
+
+  it("leaves the grid's sort behind when a count opens another page", async () => {
+    renderCounts("/standings");
+
+    await userEvent.click(screen.getByRole("button", { name: /^1st/ }));
+    expect(screen.getByTestId("address")).toHaveTextContent(/^\/standings\?standings=/);
+
+    await userEvent.click(count("Show the contests Birdie Machine won"));
+    expect(screen.getByTestId("address")).toHaveTextContent(/^\/season\?team=a&place=1$/);
+  });
+});
+
 describe("team column", () => {
   const TEAM: ColumnDef<Row> = {
     accessorKey: "team",
@@ -234,6 +323,12 @@ describe("a column list that asks for two things at once", () => {
 
   it("is refused when a kind the grid draws brings a cell of its own", () => {
     expect(() => renderGrid([{ ...PLACE, cell: () => "1st" }])).toThrow('The grid draws a "figure" column, so "place" gives no cell of its own.');
+    expect(() => renderGrid([{ ...WINS, cell: () => "1" }])).toThrow('The grid draws a "count" column, so "wins" gives no cell of its own.');
+  });
+
+  it("is refused when a count is the cell that carries the row's link, and not when a name is", () => {
+    expect(() => renderGrid([WINS, nameColumn()], () => "/b")).toThrow('The rows link from their first cell (getRowLink), so the count column "wins" is not the first.');
+    expect(() => renderGrid([nameColumn(), WINS], () => "/b")).not.toThrow();
   });
 
   it("is refused when the name links in a grid whose rows already link", () => {

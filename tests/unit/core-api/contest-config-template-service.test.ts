@@ -159,7 +159,7 @@ describe('ContestConfigTemplateService.contestTypeCatalog (#3977)', () => {
 
     const catalog = await service.contestTypeCatalog();
 
-    expect(catalog.flatMap((sport) => sport.leagues.flatMap((league) => league.tiles.map((tile) => tile.featured.id)))).toEqual(['nfl-clutch', 'mls-tiered']);
+    expect(catalog.sports.flatMap((sport) => sport.leagues.flatMap((league) => league.tiles.map((tile) => tile.featured.id)))).toEqual(['nfl-clutch', 'mls-tiered']);
   });
 });
 
@@ -177,9 +177,9 @@ describe('ContestConfigTemplateService.contestTypeCatalog grouping (#3977)', () 
       entry('lpga-tiered', 'lpga-league', ContestType.TIERED),
     ]);
 
-    expect(catalog.map((sport) => [sport.sport, sport.leagues.map((league) => league.sportLeagueId)]))
+    expect(catalog.sports.map((sport) => [sport.sport, sport.leagues.map((league) => league.sportLeagueId)]))
       .toEqual([[Sport.GOLF, ['pga-league', 'lpga-league']], [Sport.FOOTBALL, ['nfl-league']]]);
-    expect(catalog[0].leagues[0].tiles).toEqual([{
+    expect(catalog.sports[0].leagues[0].tiles).toEqual([{
       contestType: ContestType.TIERED,
       featured: { id: 'pga-tiered', templateKey: 'golf-tiered', name: 'Pick 6, count 4', description: 'Tiered golf', sportLeagueId: 'pga-league' },
       variations: [{ id: 'pga-tiered-big', templateKey: 'golf-tiered', name: 'Pick 6, count 4', description: 'Tiered golf', sportLeagueId: 'pga-league' }],
@@ -194,12 +194,46 @@ describe('ContestConfigTemplateService.contestTypeCatalog grouping (#3977)', () 
       entry('lpga-survivor', 'lpga-league', ContestType.SURVIVOR),
     ]);
 
-    expect(catalog[0].tiles.map((tile) => [tile.contestType, tile.featured.id, tile.variations.length]))
+    expect(catalog.sports[0].tiles.map((tile) => [tile.contestType, tile.featured.id, tile.variations.length]))
       .toEqual([[ContestType.TIERED, 'pga-tiered', 0], [ContestType.SURVIVOR, 'lpga-survivor', 0]]);
   });
 
+  it('counts beside each sport exactly the tiles it lists: its own formats once each, and every tile under its leagues', async () => {
+    const { sports } = await contestTypeCatalogOf([
+      entry('pga-tiered', 'pga-league', ContestType.TIERED),
+      entry('pga-tiered-big', 'pga-league', ContestType.TIERED),
+      entry('lpga-tiered', 'lpga-league', ContestType.TIERED),
+      entry('lpga-survivor', 'lpga-league', ContestType.SURVIVOR),
+      entry('nfl-pick-em', 'nfl-league', ContestType.PICK_EM),
+    ]);
+
+    expect(sports.map((sport) => [sport.sport, sport.tileCount, sport.leagueTileCount])).toEqual([[Sport.GOLF, 2, 3], [Sport.FOOTBALL, 1, 1]]);
+    for (const sport of sports) {
+      expect([sport.tileCount, sport.leagueTileCount]).toEqual([sport.tiles.length, sport.leagues.flatMap((league) => league.tiles).length]);
+    }
+  });
+
+  it('lists each contest type some sport offers once, in the contest types\' own order, led by the first sport\'s setup and naming only the leagues that offer it', async () => {
+    const { waysToPlay } = await contestTypeCatalogOf([
+      entry('pga-tiered', 'pga-league', ContestType.TIERED),
+      entry('lpga-survivor', 'lpga-league', ContestType.SURVIVOR),
+      entry('nfl-tiered', 'nfl-league', ContestType.TIERED),
+      entry('nfl-pick-em', 'nfl-league', ContestType.PICK_EM),
+      entry('ncaaf-pick-em', 'ncaaf', ContestType.PICK_EM),
+    ]);
+
+    const ownOrder = contestTypeDefinitions.allDefinitions().map(({ code }) => code).filter((code) => waysToPlay.some((way) => way.contestType === code));
+    expect(waysToPlay.map((way) => way.contestType)).toEqual(ownOrder);
+    const shown = new Map(waysToPlay.map((way) => [way.contestType, [way.featured.id, way.sports.map((sport) => [sport.sport, sport.leagueNames])]]));
+    expect([...shown].sort(([left], [right]) => left.localeCompare(right))).toEqual([
+      [ContestType.PICK_EM, ['nfl-pick-em', [[Sport.FOOTBALL, ['NFL-LEAGUE', 'NCAAF']]]]],
+      [ContestType.SURVIVOR, ['lpga-survivor', [[Sport.GOLF, ['LPGA-LEAGUE']]]]],
+      [ContestType.TIERED, ['pga-tiered', [[Sport.GOLF, ['PGA-LEAGUE']], [Sport.FOOTBALL, ['NFL-LEAGUE']]]]],
+    ]);
+  });
+
   it('sends no setup\'s slots or rules: a tile setup carries only its id, key, name, description and sport league', async () => {
-    const [sport] = await contestTypeCatalogOf([entry('pga-tiered', 'pga-league', ContestType.TIERED)]);
+    const { sports: [sport] } = await contestTypeCatalogOf([entry('pga-tiered', 'pga-league', ContestType.TIERED)]);
 
     expect(Object.keys(sport.leagues[0].tiles[0].featured).sort()).toEqual(['description', 'id', 'name', 'sportLeagueId', 'templateKey']);
   });

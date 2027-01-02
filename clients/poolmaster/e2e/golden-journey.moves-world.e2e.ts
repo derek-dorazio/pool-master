@@ -196,7 +196,7 @@ test.describe('the member journey, acts 1-3', () => {
       await expect(page.getByRole('alert')).toHaveCount(0);
       await page.getByTestId('root-admin-manage-menu-sports').click();
       await expect(page.getByTestId('root-admin-sports-table')).toBeVisible();
-      await expectListPageLoaded(page, '/manage/customers/leagues', 'root-admin-customer-leagues-page', 'root-admin-customer-leagues-table');
+      await expectListPageLoaded(page, '/manage/customers/leagues', 'root-admin-customer-leagues', 'root-admin-customer-leagues-table');
       await expectListPageLoaded(page, '/manage/customers/users', 'root-admin-customer-users-page', 'root-admin-customer-users-table');
       await expectListPageLoaded(page, '/manage/plans', 'root-admin-plans-page', 'root-admin-plans-caps');
     });
@@ -415,11 +415,10 @@ test.describe('the member journey, acts 1-3', () => {
       // Commissioner tools, reached from the league menu, holds the league's settings.
       await page.goto(`/league/${run.leagueCode}`);
       await page.getByTestId('league-menu-commissioner-tools').click();
-      await page.getByTestId('league-settings-edit').click();
-      await page.getByTestId('edit-league-description').fill(description);
+      await page.getByTestId('league-settings-general-description').fill(description);
       const saved = await submitAndRead<{ league: { description: string | null } }>(
         page,
-        'edit-league-save',
+        'league-settings-general-save',
         'PUT',
         `/api/v1/leagues/${state.leagueId}/details`,
       );
@@ -432,7 +431,7 @@ test.describe('the member journey, acts 1-3', () => {
     await test.step('set the championship points table to Top ten', async () => {
       // The Championship settings page holds the points profile every cup and the championship score on.
       await page.goto(`/league/${run.leagueCode}/admin`);
-      await page.getByTestId('league-settings-championships-edit').click();
+      await page.getByTestId('commissioner-tools-settings-championships').click();
       await page.getByTestId('edit-championships-points-TOP_TEN').click();
       await expect(page.getByTestId('championship-points-preview-1st')).toContainText('25');
       const settings = await submitAndRead<{ league: { platformPointsProfileId: string } }>(
@@ -442,7 +441,7 @@ test.describe('the member journey, acts 1-3', () => {
         `/api/v1/leagues/${state.leagueId}/championship-settings`,
       );
       expect(settings.league.platformPointsProfileId).toEqual(expect.any(String));
-      await page.getByTestId('league-settings-championships-edit').click();
+      await page.getByTestId('commissioner-tools-settings-championships').click();
       await expect(page.getByTestId('edit-championships-points-TOP_TEN')).toHaveAttribute('aria-checked', 'true');
     });
 
@@ -606,8 +605,8 @@ test.describe('the member journey, acts 1-3', () => {
     });
 
     await test.step('change a preference on the account page', async () => {
-      await page.goto('/my-account');
-      await expect(page.getByTestId('my-account-page')).toBeVisible();
+      await page.goto('/my-account/preferences');
+      await expect(page.getByTestId('my-account-preferences-page')).toBeVisible();
       await page.getByTestId('my-account-preferences-edit').click();
       await page.getByTestId('my-account-time-zone').selectOption('America/Chicago');
       await submitAndRead(page, 'my-account-preferences-save', 'PUT', '/api/v1/users/me/preferences');
@@ -706,9 +705,9 @@ test('act 4: the feed reports round 1, which starts the tournament, and the root
 
   await test.step('the new league and both new users are visible to the root admin', async () => {
     // Both Customers grids load every row and filter in the browser (#1883).
-    await expectListPageLoaded(page, '/manage/customers/leagues', 'root-admin-customer-leagues-page', 'root-admin-customer-leagues-table');
+    await expectListPageLoaded(page, '/manage/customers/leagues', 'root-admin-customer-leagues', 'root-admin-customer-leagues-table');
     await filterGridText(page, 'root-admin-customer-leagues-filter-name', run.leagueName);
-    await expect(page.getByTestId(`root-admin-customer-league-${state.leagueId}`)).toBeVisible();
+    await expect(page.getByTestId(`root-admin-customer-leagues-row-${state.leagueId}`)).toBeVisible();
     await expectListPageLoaded(page, '/manage/customers/users', 'root-admin-customer-users-page', 'root-admin-customer-users-table');
     // Both new users' last names carry the run id.
     await filterGridText(page, 'root-admin-customer-users-filter-name', run.runId);

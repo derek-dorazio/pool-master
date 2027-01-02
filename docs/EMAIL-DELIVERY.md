@@ -47,6 +47,10 @@ Every email is a row in `email_messages` (#844 slice 3), one per recipient:
   read per subject kind, on the template and the subject whole (`findTold`), or, for a
   league-scoped subject, which leagues were told of it (`findLeaguesTold`), for anyone and in any
   state. A league or contest already told is skipped before its email is built.
+- **Two ports** (#4594). The app records and reads emails through `EmailMessageRepository`, which
+  cannot claim an email or end a try. The sender does both through `EmailMessageDelivery`, which the
+  composition root hands to it and to nothing else. That port is the part a different queue would
+  replace; the rows stay as the record. One adapter implements both.
 - **The sender** (`EmailSender`) runs in every core-api task. It claims due rows with
   `FOR UPDATE SKIP LOCKED`, so two tasks never send the same email, and sends no faster than
   `EMAIL_CONFIG.sendRatePerSecond` per task. A queued email wakes it; a 15-second tick picks up
@@ -84,6 +88,15 @@ Every email is a row in `email_messages` (#844 slice 3), one per recipient:
 - **After it is sent**, SES reports what happened, and the row moves on from `SENT` to
   `DELIVERED`, `BOUNCED` or `COMPLAINED`, or to `FAILED` when SES rejected it (*Bounces and
   Complaints* below).
+
+**A failure on our side, on Findings (#4595).** A kind of email with a `FAILED` row, and no later
+email of that kind sent since, is one Findings row (`listFindings`, source `FAILED_EMAIL`): an
+ERROR with how many failed since the last send and the newest error, counted once by
+`countProviderSyncFindings`. Later means queued later, so a batch that was only partly sent still
+shows. The row is read from the outbox (`findKindsWithOpenFailure`); nothing is stored for it and
+nothing closes it. It leaves when a later email of the kind is sent, or with its rows at retention.
+A bounce or a complaint is the address, not us: it counts as a send and never shows. A root admin's
+copy is neither.
 
 The logs (`email.send.queued`, `email.send.skip`, `email.sender.sent`, `email.sender.retry`,
 `email.sender.failed`, `email.sender.expired`, `email.deliveryEvent.*`) carry the template key and
@@ -134,7 +147,9 @@ the reason `OPTED_OUT`.
 
 An email whose `PlanFeature` the league's plan lacks (*Plans* in the #581 plan)
 is recorded as `SKIPPED` with the reason `NOT_IN_PLAN` (#948), checked after the template switch;
-account and membership emails have no feature and always go.
+account and membership emails have no feature and always go, and so does a contest's event moved
+or cancelled (#4545). The automatic entry reminder and the one a commissioner sends by hand are two
+emails on two features, so a plan can have the second alone.
 
 Every email in a switchable category, to someone with an account, carries:
 
@@ -567,7 +582,8 @@ background job in its transaction, and the job builds the emails seconds later, 
 request (#1387, `docs/BACKGROUND-JOBS.md`). The job sends nothing if the contest is no longer live by
 then (it already finished, #3112).
 
-Entry reminders ("Picks close soon", #845) are the first email sent on the clock rather than
+Automatic entry reminders (`CONTEST_ENTRY_REMINDER`, "Picks close soon", #845) are the first
+email sent on the clock rather than
 on an action. Each kind of clock-driven email sweeps every 5 minutes on a timer and job lock of
 its own (`DueNotificationsScheduler`), apart from the lifecycle sweep, so a slow kind never holds
 up another or a contest going live. Each sweep's first run falls
@@ -586,10 +602,10 @@ is told once, with its closing time, about the contest's week opening, while it 
 than the first offset from closing; after that its countdown tells of it. The contest's first week
 gets none, as the "New contest open" email told of it. The sweep looks again as each week closes,
 and a write to an event's games (`SPORT_EVENT_GAMES_CHANGED`) or a decided game (`GAME_DECIDED`)
-queues a `RECHECK_EVENT_REMINDERS` job that marks the event's open and live contests due at once,
+queues a `RECHECK_REMINDERS` job for the event, which marks its open and live contests due at once,
 so a week whose matchups a result or a pairing just made known is told on the next pass. A root
 admin's save or reset of `EMAIL_CONFIG` that changes `entryReminderHours`
-(`ENTRY_REMINDER_HOURS_CHANGED`) queues one `RECHECK_ALL_REMINDERS` job in the save's transaction
+(`ENTRY_REMINDER_HOURS_CHANGED`) queues one `RECHECK_REMINDERS` job for all in the save's transaction
 (#1366), which marks every open and live contest due, so an offset added earlier than the ones a
 contest is waiting on is still sent. A save that leaves the hours as they were queues none. An
 added offset helps only the contests that have not yet reached it: the sweep sends only the latest
@@ -617,9 +633,11 @@ Who is told depends on the format:
   draw deals the picks, so entrants have nothing to do.
 - **Squares** ("Boxes close soon"): members holding no box, until the game starts or the numbers are drawn, and nobody once the grid is full.
 
-**Sent by hand (#4109).** While a contest takes entries, its commissioner can send the same email
-from the contest page ("Send reminder", `sendContestEntryReminder`), on a plan with entry
-reminders. It goes once, to the people above who have not entered, for the slot whose entries
+**Sent by hand (#4109).** While a contest takes entries, its commissioner can send the same
+reminder from the contest page ("Send reminder", `sendContestEntryReminder`), on a plan with
+`EMAIL_CONTEST_ENTRY_REMINDER_SEND`. It is its own email, `CONTEST_ENTRY_REMINDER_SEND` (#4545), drawn
+by the same renderer and in the same Contest updates category, so the outbox says which kind was
+sent. It goes once, to the people above who have not entered, for the slot whose entries
 close next, with a line saying a commissioner sent it. Neither the reminder hours nor the 6 quiet
 hours after opening apply to it, and it leaves the automatic reminders as they are. Each press
 writes a `contest_entry_reminder_sends` row and queues one `SEND_CONTEST_ENTRY_REMINDER` job in
@@ -692,7 +710,8 @@ Masters Pick 6 ends with no scores"). A contest whose last event to play is canc
 event cancelled email, so a member
 who turned off Contest updates still hears it ended.
 
-Event changed emails (`CONTEST_EVENT_CHANGED`, #845 C6 and C7) are queued when an event goes
+Event changed emails (`CONTEST_EVENT_CHANGED`, #845 C6 and C7) go whatever the league's plan. They
+are queued when an event goes
 `CANCELLED` (a root admin's transition, or its slots all cancelled), and when the start of a
 released (`SCHEDULED`) event moves. A postponement is a Game's, from the feed (#2013), and sends no
 event changed email. Each open or live
@@ -792,8 +811,8 @@ in one email listing every default setup covering exactly it, named as the offer
 C1 and C2 go to every active commissioner of every active league, each league sending its own; a
 league that joins after the others were told is told on the next sweep. A league with favorite
 sport leagues (#2709, `LeagueFavoriteSportLeague`, set with
-`PUT /api/v1/leagues/{id}/event-email-settings` from Commissioner tools › League settings ›
-Favorite sports) hears only about its favorites; a league with none, the default, hears about
+`PUT /api/v1/leagues/{id}/event-email-settings` from Commissioner tools › Settings ›
+Event emails) hears only about its favorites; a league with none, the default, hears about
 every sport league (#851). Favorites never restrict anything else. A slot set of week slots is told of only when it
 holds its competition's first week (`findFirstSetUpWeekSlotIds`, on the slot's kind), so a weekly league
 hears of its season's first week only. Its subject (the slot set and league, per person; for C4,

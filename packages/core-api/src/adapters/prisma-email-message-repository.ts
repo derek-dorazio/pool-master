@@ -1,16 +1,19 @@
 /**
- * Prisma adapter for EmailMessageRepository — the email outbox (#844).
+ * Prisma adapter for both ports of the email outbox (#844): the record (EmailMessageRepository) and
+ * the sender's side (EmailMessageDelivery).
  */
 
 import type { EmailMessage as EmailMessageRow, Prisma } from '@prisma/client';
 import type {
   EmailMessageClaim,
+  EmailMessageDelivery,
   EmailMessageRecord,
   EmailMessageRecordResult,
   EmailMessageRecordState,
   EmailMessageRepository,
   EmailMessageState,
   EmailSendSummary,
+  FailedEmailKind,
   SentEmailContent,
 } from '@poolmaster/shared/db';
 import { randomUUID } from 'node:crypto';
@@ -59,6 +62,9 @@ const ALL_TEMPLATE_KEYS = Object.values(EmailTemplateKey);
 /** Not a root admin's copy of a send (#1870): copies are not sends. */
 const NOT_ADMIN_COPY = { adminCopyOfEmailMessageId: null } as const;
 
+/** An email that failed on our side (#4595): never a bounce or a complaint, whose status says so. */
+const FAILED = { status: EmailMessageStatus.FAILED, ...NOT_ADMIN_COPY } as const;
+
 /** A sender's claim: a queued email, or a sending one whose claim ran out. */
 const CLAIM: EmailMessageStatusMove<typeof EmailMessageStatus.SENDING> = { from: [EmailMessageStatus.QUEUED, EmailMessageStatus.SENDING], to: EmailMessageStatus.SENDING };
 /** A send's ends, each from the SENDING try that claimed it. */
@@ -70,7 +76,7 @@ const FAIL: EmailMessageStatusMove<typeof EmailMessageStatus.FAILED> = { from: [
 /** A sent row whose content is still kept: subject and both bodies. */
 const KEEPS_CONTENT = { subject: { not: null }, textBody: { not: null }, htmlBody: { not: null } } as const;
 
-export class PrismaEmailMessageRepository implements EmailMessageRepository {
+export class PrismaEmailMessageRepository implements EmailMessageRepository, EmailMessageDelivery {
   constructor(private readonly prisma: ClientFor<'email'>, private readonly claims: DueRowClaims) {}
 
   async findById(id: string): Promise<EmailMessage | undefined> {
@@ -301,6 +307,55 @@ export class PrismaEmailMessageRepository implements EmailMessageRepository {
       lastSentAt: row._max.sentAt,
       previewSentAt: previewSentAt.get(row.templateKey),
     }]));
+  }
+
+  async findKindsWithOpenFailure(): Promise<FailedEmailKind[]> {
+    const open = await this.kindsWithOpenFailure();
+    if (open.length === 0) return [];
+    // By kind and error, so the newest error comes with the counts and no failed email is read whole.
+    const groups = await this.prisma.emailMessage.groupBy({
+      by: ['templateKey', 'lastError'],
+      where: { ...FAILED, OR: open.map(({ templateKey, lastSentQueuedAt }) => ({ templateKey, ...(lastSentQueuedAt === null ? {} : { createdAt: { gte: lastSentQueuedAt } }) })) },
+      _count: { _all: true },
+      _max: { createdAt: true },
+    });
+    // Newest error first; emails queued together tie, so the error most failures share goes first, then by its text.
+    const errors = groups
+      .flatMap(({ templateKey, lastError, _count, _max }) => (_max.createdAt === null ? [] : [{ templateKey, error: lastError, count: _count._all, queuedAt: _max.createdAt }]))
+      .sort((left, right) => right.queuedAt.getTime() - left.queuedAt.getTime() || right.count - left.count || (left.error ?? '').localeCompare(right.error ?? ''));
+    const kinds = new Map<EmailTemplateKey, FailedEmailKind>();
+    for (const { templateKey, error, count, queuedAt } of errors) {
+      const kind = kinds.get(templateKey);
+      kinds.set(templateKey, kind === undefined
+        ? { templateKey, failedCount: count, newestQueuedAt: queuedAt, newestError: error }
+        : { ...kind, failedCount: kind.failedCount + count });
+    }
+    return [...kinds.values()].sort((left, right) => right.newestQueuedAt.getTime() - left.newestQueuedAt.getTime());
+  }
+
+  async countKindsWithOpenFailure(): Promise<number> {
+    return (await this.kindsWithOpenFailure()).length;
+  }
+
+  /**
+   * The kinds whose newest failed email was queued no earlier than their newest sent one, with when
+   * that one was queued. By when each was queued, which never changes: emails queued together and
+   * only partly sent stay a failure.
+   */
+  private async kindsWithOpenFailure(): Promise<{ templateKey: EmailTemplateKey; lastSentQueuedAt: Date | null }[]> {
+    const failed = await this.prisma.emailMessage.groupBy({ by: ['templateKey'], where: FAILED, _max: { createdAt: true } });
+    if (failed.length === 0) return [];
+    const sent = await this.prisma.emailMessage.groupBy({
+      by: ['templateKey'],
+      where: { templateKey: { in: failed.map((row) => row.templateKey) }, status: { in: SENT_STATUSES }, ...NOT_ADMIN_COPY },
+      _max: { createdAt: true },
+    });
+    const sentQueuedAt = new Map(sent.map((row) => [row.templateKey, row._max.createdAt]));
+    return failed.flatMap(({ templateKey, _max }) => {
+      const lastSentQueuedAt = sentQueuedAt.get(templateKey) ?? null;
+      const open = _max.createdAt !== null && (lastSentQueuedAt === null || _max.createdAt >= lastSentQueuedAt);
+      return open ? [{ templateKey, lastSentQueuedAt }] : [];
+    });
   }
 
   async findLatestSentWithContent(templateKey: EmailTemplateKey, since: Date): Promise<SentEmailContent | undefined> {

@@ -3,6 +3,7 @@ import userEvent from "@testing-library/user-event";
 import { createRef, useState } from "react";
 import { MemoryRouter } from "react-router";
 import { describe, expect, it, vi } from "vitest";
+import { actionOf } from "./action-of";
 import { DetailsPeek, PeekCard } from "./details-peek";
 import { ExpandableRow } from "./expandable-row";
 
@@ -154,5 +155,32 @@ describe("ExpandableRow", () => {
     );
 
     expect(ref.current).toBe(screen.getByTestId("tier-toggle"));
+  });
+
+  it("runs the row's own action without opening the row, and the keyboard reaches the toggle and the action as two stops", async () => {
+    const user = userEvent.setup();
+    const onEdit = vi.fn();
+    render(
+      <ExpandableRow actions={[actionOf.edit({ opens: onEdit })]} label="Picks for Incubus 1" summary={<span>Incubus 1</span>} testId="row">
+        picks
+      </ExpandableRow>,
+    );
+    const toggle = screen.getByRole("button", { name: "Picks for Incubus 1" });
+
+    await user.click(screen.getByRole("button", { name: "Edit" }));
+    expect(onEdit).toHaveBeenCalledTimes(1);
+    expect(toggle).toHaveAttribute("aria-expanded", "false");
+
+    await user.tab({ shift: true });
+    expect(toggle).toHaveFocus();
+    await user.tab();
+    expect(screen.getByRole("button", { name: "Edit" })).toHaveFocus();
+  });
+
+  it("is a plain bar with nothing to press when it is given nothing to open", () => {
+    render(<ExpandableRow look="bar" summary={<span>Other Team 1</span>} testId="row" />);
+
+    expect(screen.getByTestId("row")).toHaveTextContent("Other Team 1");
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
 });

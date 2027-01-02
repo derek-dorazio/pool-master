@@ -433,6 +433,7 @@ export type {
 } from './squares-ports';
 export type {
   EmailMessageClaim,
+  EmailMessageDelivery,
   EmailMessageRecord,
   EmailMessageRecordResult,
   EmailMessageRecordState,
@@ -440,6 +441,7 @@ export type {
   EmailMessageState,
   EmailOptOutRepository,
   EmailSendSummary,
+  FailedEmailKind,
   EmailSuppressionRepository,
   SentEmailContent,
 } from './email-ports';

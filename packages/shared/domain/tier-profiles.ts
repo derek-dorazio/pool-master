@@ -139,31 +139,41 @@ export type PlatformTierProfile = DomainEntity & TierLayout & {
 /** A tier profile's layout and sources, as a write sends them. */
 export type TierProfileValues = TierLayout & { sources: readonly FieldOrderBasis[] };
 
+/** Why a tier profile's values can't be used: which of them it is about, and what is wrong, for the log. */
+export interface TierLayoutProblem {
+  field: 'lastTierMax' | 'ranges' | 'sources';
+  problem: string;
+}
+
 /**
- * Why a tier profile's layout and sources can't lay out a field, or null when they can: a source
- * listed twice; a cap
+ * Why a tier profile's layout and sources can't lay out a field, or null when they can: a cap
  * that doesn't match its last tier; ranges out of tier order, with a gap or an overlap, or open
  * before the last; ranges ordered by odds, which have no seed-like values.
  */
-export function findTierLayoutProblem(values: TierProfileValues): string | null {
-  if (new Set(values.sources).size !== values.sources.length) return 'List each source once.';
+export function findTierLayoutProblem(values: TierProfileValues): TierLayoutProblem | null {
   if (values.type === TierProfileType.EQUAL_GROUPS) {
     if (values.lastTier === PlatformTierProfileLastTier.CAPPED && values.lastTierMax === null) {
-      return 'A capped last tier needs the most it takes.';
+      return { field: 'lastTierMax', problem: 'A capped last tier needs the most it takes.' };
     }
     if (values.lastTier === PlatformTierProfileLastTier.ALL_REMAINING && values.lastTierMax !== null) {
-      return 'A last tier that takes everyone left has no cap.';
+      return { field: 'lastTierMax', problem: 'A last tier that takes everyone left has no cap.' };
     }
     return null;
   }
   if (values.sources[0] !== FieldOrderBasis.SEED && values.sources[0] !== FieldOrderBasis.RANKING) {
-    return 'Ranges are seeds or ranks, so a ranges profile orders by seed or rank first.';
+    return { field: 'sources', problem: 'Ranges are seeds or ranks, so a ranges profile orders by seed or rank first.' };
   }
-  for (const [index, range] of values.ranges.entries()) {
+  const problem = findRangesProblem(values.ranges);
+  return problem === null ? null : { field: 'ranges', problem };
+}
+
+/** Why a RANGES layout's ranges don't follow on from each other, or null when they do. */
+function findRangesProblem(ranges: readonly TierRange[]): string | null {
+  for (const [index, range] of ranges.entries()) {
     if (range.tierNumber !== index + 1) return 'List the ranges by tier, from tier 1, one each.';
     if (range.toValue !== null && range.toValue < range.fromValue) return `Tier ${range.tierNumber}'s range ends before it starts.`;
-    if (range.toValue === null && index !== values.ranges.length - 1) return 'Only the last tier can take everyone from its first value on.';
-    const previous = values.ranges[index - 1];
+    if (range.toValue === null && index !== ranges.length - 1) return 'Only the last tier can take everyone from its first value on.';
+    const previous = ranges[index - 1];
     if (previous === undefined) continue;
     if (previous.toValue !== null && range.fromValue !== previous.toValue + 1) {
       return `Tier ${range.tierNumber} must start right after tier ${previous.tierNumber} ends, with no gap or overlap.`;

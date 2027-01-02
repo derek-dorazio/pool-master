@@ -98,6 +98,14 @@ describe('CurrentContestList', () => {
     expect(screen.getByTestId('list-locked-early-status')).not.toHaveTextContent(/Apr 10/);
   });
 
+  it('says no close on an open contest that takes no more entries, though its lock is still ahead', () => {
+    const closed = buildContest({ id: 'no-more', name: 'Masters Draw', status: ContestStatus.OPEN, ...onEvent, entriesOpen: false });
+    drawList({ contests: [closed] });
+
+    expect(screen.getByTestId('list-no-more-status')).toBeInTheDocument();
+    expect(screen.queryByText(/Closes/)).not.toBeInTheDocument();
+  });
+
   it('offers Join the draw, not Make your picks, on an open sweepstakes the viewer is not in, since its draw deals the picks', () => {
     const sweepstakes = buildContest({ id: 'sweeps', name: 'Masters Sweepstakes', status: ContestStatus.OPEN, contestType: ContestType.RANDOM_DRAW, membersPick: false, ...onEvent });
     drawList({ contests: [sweepstakes] });

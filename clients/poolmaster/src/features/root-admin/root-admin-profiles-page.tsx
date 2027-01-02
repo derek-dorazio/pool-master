@@ -1,10 +1,9 @@
-import { displayString } from '@poolmaster/contract/display-strings';
-import { HelpTip, Page } from '@/features/shared/ui';
 import { PlatformChampionshipProfilesSection } from './championship-profiles-section';
 import { PlatformPointsProfilesSection } from './points-profiles-section';
 import { PlatformRatingProfilesSection } from './rating-profiles-section';
 import { PlatformScoringProfilesSection } from './scoring-profiles-section';
 import { PlatformTierProfilesSection } from './tier-profiles-section';
+import { ManagePageHeader } from './manage-page-header';
 
 /**
  * /manage/sports/profiles (#1849): the platform's tier profiles, each defined once;
@@ -17,22 +16,18 @@ import { PlatformTierProfilesSection } from './tier-profiles-section';
  */
 export function RootAdminProfilesPage() {
   return (
-    <Page
-      header={{
-        title: displayString('page.rootAdmin.profilesTitle'),
-        titleAside: (
-          <HelpTip label={displayString('page.rootAdmin.profilesHelpLabel')} testId="root-admin-profiles-help">
-            {displayString('page.rootAdmin.profilesHelp')}
-          </HelpTip>
-        ),
-      }}
-      testId="root-admin-profiles-page"
-    >
+    <section className="space-y-6" data-testid="root-admin-profiles-page">
+      <ManagePageHeader
+        help="Platform profiles: each settings family is defined once here, and every sport league picks one. A change to a profile reaches every league that names it."
+        helpLabel="About profiles"
+        testId="root-admin-profiles-header"
+        title="Profiles"
+      />
       <PlatformTierProfilesSection />
       <PlatformScoringProfilesSection />
       <PlatformRatingProfilesSection />
       <PlatformPointsProfilesSection />
       <PlatformChampionshipProfilesSection />
-    </Page>
+    </section>
   );
 }

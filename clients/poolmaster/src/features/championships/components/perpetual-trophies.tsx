@@ -29,7 +29,7 @@ export function PerpetualTrophies({ leagueId }: { leagueId: string }) {
           headingLevel={3}
           key={perpetualTrophyKey(trophy)}
           testId={`perpetual-trophy-${perpetualTrophyKey(trophy)}`}
-          icon={{ icon: Award, tone: 'primary' }}
+          icon={{ icon: Award, tone: 'accent' }}
           title={trophy.name}
           trailing={trophy.sportLeagueName}
         >

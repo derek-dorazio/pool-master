@@ -12,7 +12,7 @@ import {
   type ErrorEnvelope,
   type PlatformTierProfileWriteRequest,
 } from '@poolmaster/shared/dto';
-import { errorDetailsOf } from '@poolmaster/contract/error-details';
+import { errorDetailsOf, refusedFieldOf } from '@poolmaster/contract/error-details';
 import { zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
 import {
   cleanupTestData,
@@ -118,16 +118,6 @@ describe('Contract verification (tier profiles)', () => {
     expect(await listedTierProfile(unused.id, rootAdmin)).toBeUndefined();
   });
 
-  it('refuses a tier profile that lists a source twice with 422 PLATFORM_TIER_PROFILE_INVALID, never as a name already taken, and saves nothing', async () => {
-    const rootAdmin = await createTestUser({ displayName: 'Repeated Source Admin', isRootAdmin: true });
-    const write = tierWrite(`Twice ${randomUUID().slice(0, 8)}`, { sources: [FieldOrderBasis.SEED, FieldOrderBasis.SEED] });
-
-    const refused = await send('POST', '/api/v1/tier-profiles/', rootAdmin, write);
-
-    expect([refused.statusCode, errorCode(refused)]).toEqual([422, 'PLATFORM_TIER_PROFILE_INVALID']);
-    expect(await getPrisma().platformTierProfile.count({ where: { code: write.code } })).toBe(0);
-  });
-
   it('refuses a tier profile create or delete with its stable codes: 404 unknown, 409 name taken, 409 in use, 422 a capped last tier with no maximum', async () => {
     const rootAdmin = await createTestUser({ displayName: 'Tier Profile Refusals Admin', isRootAdmin: true });
     const name = `Refused ${randomUUID().slice(0, 8)}`;
@@ -189,6 +179,7 @@ describe('Contract verification (tier profiles)', () => {
     ];
 
     expect(responses.map((response) => [response.statusCode, errorCode(response)])).toEqual([[422, 'PLATFORM_TIER_PROFILE_INVALID'], [422, 'PLATFORM_TIER_PROFILE_INVALID']]);
+    expect(responses.map((response) => refusedFieldOf(response.json<ErrorEnvelope>().error))).toEqual(['sources', 'ranges']);
     await expect(getPrisma().platformTierProfile.count({ where: { name: { in: [byOdds, gapped] } } })).resolves.toBe(0);
   });
 
@@ -201,6 +192,7 @@ describe('Contract verification (tier profiles)', () => {
     const together = await send('PATCH', `/api/v1/sport-leagues/${sportLeagueId}`, rootAdmin, { platformTierProfileId: tiers.id, pricingProfile: PricingProfile.STANDARD_BY_SEED });
 
     expect([refused.statusCode, errorCode(refused)]).toEqual([422, 'PROFILE_FIRST_SOURCES_DIFFER']);
+    expect(refusedFieldOf(refused.json<ErrorEnvelope>().error)).toBe('pricingProfile');
     expect(together.statusCode).toBe(200);
     await expect(getPrisma().sportLeague.findUniqueOrThrow({ where: { id: sportLeagueId } })).resolves.toMatchObject({ platformTierProfileId: tiers.id, pricingProfile: PricingProfile.STANDARD_BY_SEED });
   });

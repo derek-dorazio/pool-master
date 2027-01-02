@@ -1,6 +1,6 @@
-import { displayString, profileWords, type ProfileDisplaySection, type ProfileIdentity } from '@poolmaster/contract/display-strings';
+import { profileWords, type ProfileDisplaySection, type ProfileIdentity } from '@poolmaster/contract/display-strings';
 
-/** One fact in a profile's view. */
+/** One fact in a profile's view, as `ProfileDialog` lists them. */
 type ProfileFact = { id: string; label: string; value: string };
 
 /**
@@ -11,8 +11,8 @@ type ProfileFact = { id: string; label: string; value: string };
 export function profileWordsFacts(section: ProfileDisplaySection, profile: ProfileIdentity & { description: string }): ProfileFact[] {
   const words = profileWords(section, profile);
   return [
-    { id: 'description', label: displayString('page.rootAdmin.profilesDescription'), value: profile.description },
-    { id: 'shown-as', label: displayString('page.rootAdmin.profilesShownAs'), value: words.name },
-    { id: 'shown-line', label: displayString('page.rootAdmin.profilesShownLine'), value: words.description ?? displayString('page.rootAdmin.profilesLineNotSeeded') },
+    { id: 'description', label: 'Description', value: profile.description },
+    { id: 'shown-as', label: 'Shown as', value: words.name },
+    { id: 'shown-line', label: 'Shown line', value: words.description ?? 'Not written yet: a change seeds it with the profile\'s display strings.' },
   ];
 }

@@ -162,7 +162,7 @@ test('a commissioner signs up, creates a league and starts a contest on a phone 
     });
     expect(saved.ok(), `PUT event email settings answered ${saved.status()}`).toBe(true);
     await page.goto(`/league/${leagueCode}/admin/contests/new`);
-    const picker = page.getByTestId('create-contest-league-picker');
+    const picker = page.getByTestId('create-contest-leagues-picker');
     await expect(picker).toBeInViewport({ ratio: 1 });
     const chosen = picker.locator('option:checked');
     await expect(chosen).toContainText(favorite.name);

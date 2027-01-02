@@ -3792,15 +3792,17 @@ export const LeaguePlanPricingOrder = alphabeticalOrder('LeaguePlanPricing');
  * What a plan can switch on or off (#944), each with the first plan that gets it in
  * PLAN_CONFIG. One per optional email and one per championship or history view.
  * What every league always has (account, security and membership
- * emails, contest results and places) is not here, because no plan can take it away.
+ * emails, a contest's event moved or cancelled, contest results and places) is not here, because no plan can take it away.
  */
 export const PlanFeature = {
   EMAIL_CONTEST_OPENED: 'EMAIL_CONTEST_OPENED',
   EMAIL_CONTEST_ENTRY_COMPLETED: 'EMAIL_CONTEST_ENTRY_COMPLETED',
   EMAIL_CONTEST_RESULTS: 'EMAIL_CONTEST_RESULTS',
-  EMAIL_CONTEST_EVENT_CHANGED: 'EMAIL_CONTEST_EVENT_CHANGED',
   EMAIL_CONTEST_STARTED_SUMMARY: 'EMAIL_CONTEST_STARTED_SUMMARY',
+  /** The reminders that go by themselves before entries close. */
   EMAIL_CONTEST_ENTRY_REMINDER: 'EMAIL_CONTEST_ENTRY_REMINDER',
+  /** The reminder a commissioner sends by hand, with its button (#4545). */
+  EMAIL_CONTEST_ENTRY_REMINDER_SEND: 'EMAIL_CONTEST_ENTRY_REMINDER_SEND',
   EMAIL_CONTEST_STANDINGS: 'EMAIL_CONTEST_STANDINGS',
   EMAIL_EVENT_COMING_UP: 'EMAIL_EVENT_COMING_UP',
   EMAIL_EVENT_READY_FOR_CONTESTS: 'EMAIL_EVENT_READY_FOR_CONTESTS',
@@ -3951,7 +3953,10 @@ export const EmailTemplateKey = {
   SQUAD_OWNER_ADDED: 'SQUAD_OWNER_ADDED',
   CONTEST_ENTRY_COMPLETED: 'CONTEST_ENTRY_COMPLETED',
   CONTEST_STARTED_SUMMARY: 'CONTEST_STARTED_SUMMARY',
+  /** An entry reminder that goes by itself before entries close. */
   CONTEST_ENTRY_REMINDER: 'CONTEST_ENTRY_REMINDER',
+  /** The same reminder sent by a commissioner by hand (#4109), its own email so a plan can have one without the other (#4545). */
+  CONTEST_ENTRY_REMINDER_SEND: 'CONTEST_ENTRY_REMINDER_SEND',
   CONTEST_OPENED: 'CONTEST_OPENED',
   CONTEST_STANDINGS: 'CONTEST_STANDINGS',
   CONTEST_RESULTS: 'CONTEST_RESULTS',
@@ -4112,8 +4117,8 @@ export const BackgroundJobType = {
   RESOLVE_MAPPED_PARTICIPANT_FINDINGS: 'RESOLVE_MAPPED_PARTICIPANT_FINDINGS',
   /** Runs the tiebreaker game rule for each slot of one event after a write to its games (#2048). */
   REFRESH_SLOT_TIEBREAKERS: 'REFRESH_SLOT_TIEBREAKERS',
-  /** Looks again at the entry reminders of one event's open and live contests, after a write that may have opened a slot's pick window (18.C). */
-  RECHECK_EVENT_REMINDERS: 'RECHECK_EVENT_REMINDERS',
+  /** Looks again at the entry reminders of open and live contests: one event's after a write that may have opened a slot's pick window (18.C), or every one after a root admin changed the entry reminder hours (#1366). */
+  RECHECK_REMINDERS: 'RECHECK_REMINDERS',
   /** Dates each Season slot of one event from its placed Games' kickoffs, after a write to its games (#2689). */
   REFRESH_SEASON_SLOT_DATES: 'REFRESH_SEASON_SLOT_DATES',
   /** Works out the lock time of each Season slot and Game of one event that has not locked, after a write to its starts (#3077). */
@@ -4144,8 +4149,6 @@ export const BackgroundJobType = {
   REMAP_PROVIDER: 'REMAP_PROVIDER',
   /** Draws one squares board's numbers once its game is about to kick off, unless they are drawn already (#1773): queued by the automatic draw sweep. */
   DRAW_SQUARES_BOARD: 'DRAW_SQUARES_BOARD',
-  /** Looks again at the entry reminders of every open and live contest, after a root admin changed the entry reminder hours (#1366). */
-  RECHECK_ALL_REMINDERS: 'RECHECK_ALL_REMINDERS',
   /** Checks one contest's entry reminders and queues those due (#2848): queued by the entry reminder sweep, one job per contest whose check has come. */
   CONTEST_ENTRY_REMINDERS: 'CONTEST_ENTRY_REMINDERS',
   /** Sends one commissioner's manual entry reminder (#4109): queued by the press, in its transaction, one job per send. */
@@ -4382,12 +4385,14 @@ export const BackgroundJobSubjectKindOrder = explicitOrder<BackgroundJobSubjectK
   [BackgroundJobSubjectKind.SPORT_LEAGUE_SEASON]: 6,
 });
 
-/** Where a row of the Findings list comes from (#3309): a sync finding, or a job that failed for good and needs a root admin. */
+/** Where a row of the Findings list comes from (#3309): a sync finding, a job that failed for good and needs a root admin, or a system email we could not send. */
 export const FindingsRowSource = {
   SYNC_FINDING: 'SYNC_FINDING',
   FAILED_JOB: 'FAILED_JOB',
   /** The sync findings about the overrides of one of our rows (#3284 slices 7+8): one row however many of its facts have findings. */
   ADMIN_OVERRIDE_ROW: 'ADMIN_OVERRIDE_ROW',
+  /** The emails of one kind that failed on our side (#4595): one row a kind, however many failed. */
+  FAILED_EMAIL: 'FAILED_EMAIL',
 } as const;
 export type FindingsRowSource = (typeof FindingsRowSource)[keyof typeof FindingsRowSource];
 /** The order the values are declared in. */
@@ -4395,6 +4400,7 @@ export const FindingsRowSourceOrder = explicitOrder<FindingsRowSource>({
   [FindingsRowSource.SYNC_FINDING]: 0,
   [FindingsRowSource.FAILED_JOB]: 1,
   [FindingsRowSource.ADMIN_OVERRIDE_ROW]: 2,
+  [FindingsRowSource.FAILED_EMAIL]: 3,
 });
 
 /** Why an email was skipped rather than queued. */
@@ -4537,7 +4543,7 @@ export const EmailSubjectKindOrder = explicitOrder<EmailSubjectKind>({
 export const EntryReminderBlock = {
   /** The contest takes no entries: it has not opened, or its entries have closed. */
   ENTRIES_CLOSED: 'ENTRIES_CLOSED',
-  /** The league's plan leaves entry reminders out. */
+  /** The league's plan leaves the reminder sent by hand out. */
   NOT_IN_PLAN: 'NOT_IN_PLAN',
   /** One was sent for the same slot, and the wait before the next has not passed. */
   SENT_RECENTLY: 'SENT_RECENTLY',
@@ -5327,4 +5333,32 @@ export type EventPageOfferState = (typeof EventPageOfferState)[keyof typeof Even
 export const EventPageOfferStateOrder = explicitOrder<EventPageOfferState>({
   [EventPageOfferState.OPEN]: 0,
   [EventPageOfferState.NOT_YET]: 1,
+});
+
+/** Why an event page's offer cannot be set up as a contest now (#4566), as the event page reads answer it beside the offer's state. */
+export const EventPageOfferRefusal = {
+  /** Its slot has no lock yet, such as a playoff round whose game time is not set. */
+  GAME_TIME_NOT_SET: 'GAME_TIME_NOT_SET',
+  /** Its event is still to open: not released, its field not in, or a bracket's teams not set. */
+  NOT_OPEN_YET: 'NOT_OPEN_YET',
+} as const;
+export type EventPageOfferRefusal = (typeof EventPageOfferRefusal)[keyof typeof EventPageOfferRefusal];
+/** The order the reasons are checked in; the first that applies is the answer. */
+export const EventPageOfferRefusalOrder = explicitOrder<EventPageOfferRefusal>({
+  [EventPageOfferRefusal.GAME_TIME_NOT_SET]: 0,
+  [EventPageOfferRefusal.NOT_OPEN_YET]: 1,
+});
+
+/** Why one league cannot set up an offer it is asked about (#4566): what belongs to the league, as `getContestOfferingAtSlot` answers it and `createContest` refuses by. */
+export const LeagueOfferRefusal = {
+  /** The league runs a contest of the same type and setup on the same slots already. */
+  ALREADY_RUNNING: 'ALREADY_RUNNING',
+  /** The championship year uses all the sports leagues the league's plan allows, and the offer's is not one of them. */
+  SPORTS_LEAGUE_LIMIT_REACHED: 'SPORTS_LEAGUE_LIMIT_REACHED',
+} as const;
+export type LeagueOfferRefusal = (typeof LeagueOfferRefusal)[keyof typeof LeagueOfferRefusal];
+/** The order the reasons are checked in; the first that applies is the answer. */
+export const LeagueOfferRefusalOrder = explicitOrder<LeagueOfferRefusal>({
+  [LeagueOfferRefusal.ALREADY_RUNNING]: 0,
+  [LeagueOfferRefusal.SPORTS_LEAGUE_LIMIT_REACHED]: 1,
 });

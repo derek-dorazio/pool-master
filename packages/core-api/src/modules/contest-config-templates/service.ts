@@ -86,8 +86,34 @@ export interface ContestTypeCatalogSport {
   sport: Sport;
   name: string;
   urlSegment: string;
+  /** Its formats, each once: How to Play's tiles for the sport. */
   tiles: ContestTypeCatalogTile[];
+  /** How many of them there are: How to Play's number beside the sport. */
+  tileCount: number;
   leagues: ContestTypeCatalogLeague[];
+  /** How many tiles its leagues list together: Contest types' number beside the sport. */
+  leagueTileCount: number;
+}
+
+/** A sport that offers one contest type, with the names of its sport leagues that do. */
+export interface ContestTypeCatalogSportOffering {
+  sport: Sport;
+  name: string;
+  urlSegment: string;
+  leagueNames: string[];
+}
+
+/** One contest type across every sport: the setup that shows it, and where it is offered. */
+export interface ContestTypeCatalogWay {
+  contestType: ContestType;
+  featured: ContestTypeCatalogSetup;
+  sports: ContestTypeCatalogSportOffering[];
+}
+
+/** The contest types pages' one grouping, by sport and by contest type. */
+export interface ContestTypeCatalog {
+  sports: ContestTypeCatalogSport[];
+  waysToPlay: ContestTypeCatalogWay[];
 }
 
 /** A setup as a tile lists it. */
@@ -110,12 +136,42 @@ function leagueTilesOf(entries: readonly ContestCatalogEntry[]): ContestTypeCata
 }
 
 /**
- * The contest types catalog (#3977) from its entries, which come in the catalog order (the
- * platform's sport league order, then each league's defaults first): each sport once, in that order,
- * its formats each once as its first league to offer one leads it, with no variations; then each of
- * its sport leagues with its own tiles. Grouping only: the order is the entries'.
+ * Each contest type some sport offers, once (#4565), in the contest type definitions' order: its
+ * sports and their leagues in the order of the catalog's, and shown by the setup that leads it in
+ * the first of those sports.
  */
-function contestTypeCatalogOf(entries: readonly ContestCatalogEntry[]): ContestTypeCatalogSport[] {
+function waysToPlayOf(sports: readonly ContestTypeCatalogSport[], contestTypes: readonly ContestType[]): ContestTypeCatalogWay[] {
+  return contestTypes.flatMap((contestType) => {
+    const offers = (tiles: readonly ContestTypeCatalogTile[]) => tiles.find((tile) => tile.contestType === contestType);
+    const offering = sports.flatMap((sport) => {
+      const tile = offers(sport.tiles);
+      return tile === undefined ? [] : [{ sport, featured: tile.featured }];
+    });
+    const first = offering.at(0);
+    if (first === undefined) return [];
+    return [{
+      contestType,
+      featured: first.featured,
+      sports: offering.map(({ sport }) => ({
+        sport: sport.sport,
+        name: sport.name,
+        urlSegment: sport.urlSegment,
+        leagueNames: sport.leagues.filter((league) => offers(league.tiles) !== undefined).map((league) => league.name),
+      })),
+    }];
+  });
+}
+
+/**
+ * The contest types catalog (#3977) from its entries: each sport once, its formats each once as its
+ * first league to offer one leads it, with no variations; each of its sport leagues with its own
+ * tiles; how many tiles each of the two lists; then each contest type with the sports that offer it.
+ *
+ * "First" is by stated order, never by chance: `findSetupCatalogEntries` answers in the sports'
+ * `displayOrder`, then the sport leagues' `displayOrder`, then each league's default setups, then
+ * their `sortOrder`. `contestTypes` are in the contest type definitions' order.
+ */
+function contestTypeCatalogOf(entries: readonly ContestCatalogEntry[], contestTypes: readonly ContestType[]): ContestTypeCatalog {
   type LeagueEntries = { first: ContestCatalogEntry; entries: ContestCatalogEntry[] };
   const sports = new Map<Sport, { first: ContestCatalogEntry; leagues: Map<string, LeagueEntries> }>();
   for (const entry of entries) {
@@ -125,7 +181,7 @@ function contestTypeCatalogOf(entries: readonly ContestCatalogEntry[]): ContestT
     sport.leagues.set(entry.sportLeagueId, league);
     sports.set(entry.sport, sport);
   }
-  return [...sports.values()].map(({ first, leagues }) => {
+  const grouped = [...sports.values()].map(({ first, leagues }): ContestTypeCatalogSport => {
     const leagueSections = [...leagues.values()].map((league) => ({
       sportLeagueId: league.first.sportLeagueId,
       name: league.first.sportLeagueName,
@@ -136,8 +192,17 @@ function contestTypeCatalogOf(entries: readonly ContestCatalogEntry[]): ContestT
     for (const tile of leagueSections.flatMap((league) => league.tiles)) {
       if (!sportTiles.has(tile.contestType)) sportTiles.set(tile.contestType, { contestType: tile.contestType, featured: tile.featured, variations: [] });
     }
-    return { sport: first.sport, name: getSportDefinition(first.sport).name, urlSegment: first.sportUrlSegment, tiles: [...sportTiles.values()], leagues: leagueSections };
+    return {
+      sport: first.sport,
+      name: getSportDefinition(first.sport).name,
+      urlSegment: first.sportUrlSegment,
+      tiles: [...sportTiles.values()],
+      tileCount: sportTiles.size,
+      leagues: leagueSections,
+      leagueTileCount: leagueSections.reduce((count, league) => count + league.tiles.length, 0),
+    };
   });
+  return { sports: grouped, waysToPlay: waysToPlayOf(grouped, contestTypes) };
 }
 
 /**
@@ -153,7 +218,7 @@ export class ContestConfigTemplateService {
     private readonly clutchCardOffering: Pick<ClutchCardOfferingReader, 'findOfferingLeagueIds'>,
     /** How many teams each league's weekly poll ranks (#2165): a ranked pick'em's top N is bounded by it. */
     private readonly pollSizes: Pick<LeaguePollSizes, 'ofLeagues'>,
-    /** Every contest type's definition, for the limits the rules of each are held to (#4419). */
+    /** Every contest type's definition, for the limits the rules of each are held to (#4419), and the order the catalog lists them in. */
     private readonly contestTypeDefinitions: Pick<ContestTypeDefinitionReader, 'allDefinitions'>,
     /** What each listed slot's kind is, which the coverage check reads (#4515). */
     private readonly slotKinds: Pick<SlotKindDefinitionReader, 'definitionOf'>,
@@ -175,11 +240,11 @@ export class ContestConfigTemplateService {
    * not read), the root admin League page (`listSportLeagueTemplates`), or Create contest's choices
    * on an event (`listChoices`).
    */
-  async contestTypeCatalog(): Promise<ContestTypeCatalogSport[]> {
+  async contestTypeCatalog(): Promise<ContestTypeCatalog> {
     const entries = await this.repository.findSetupCatalogEntries();
     const offered = offeredTemplates(entries, await this.clutchCardOffering.findOfferingLeagueIds(playerPickLeagueIds(entries)));
-    const catalog = contestTypeCatalogOf(offered);
-    this.logger.debug({ setupCount: offered.length, sportCount: catalog.length }, 'contest types catalog read');
+    const catalog = contestTypeCatalogOf(offered, this.contestTypeDefinitions.allDefinitions().map(({ code }) => code));
+    this.logger.debug({ setupCount: offered.length, sportCount: catalog.sports.length, wayCount: catalog.waysToPlay.length }, 'contest types catalog read');
     return catalog;
   }
 

@@ -1,6 +1,6 @@
 import { buildEventPagePath, getSportDefinition, type EventPageAddress } from '@poolmaster/shared/domain';
-import type { EventPageDto, EventPageOfferDto } from '@poolmaster/shared/dto';
-import type { EventPageOfferView, EventPageView } from '../modules/event-pages/service';
+import type { EventPageDto, EventPageOfferDto, EventPageScoringProfilesResponse } from '@poolmaster/shared/dto';
+import type { EventPageOfferView, EventPageScoringProfileView, EventPageView } from '../modules/event-pages/service';
 import { mapContestConfigTemplateDto } from './contest-management.mapper';
 
 export function toEventPageOfferDto(view: EventPageOfferView): EventPageOfferDto {
@@ -10,6 +10,7 @@ export function toEventPageOfferDto(view: EventPageOfferView): EventPageOfferDto
     sortOrder: view.offer.sortOrder,
     isPrimary: view.offer.isPrimary,
     state: view.state,
+    setUpRefusal: view.setUpRefusal,
     nextSlot: {
       seasonSlotId: view.nextSlot.seasonSlotId,
       sportEventId: view.nextSlot.sportEventId,
@@ -21,10 +22,11 @@ export function toEventPageOfferDto(view: EventPageOfferView): EventPageOfferDto
       hasStarted: view.nextSlot.hasStarted,
     },
     closesAt: view.closesAt?.toISOString() ?? null,
-    scoringProfile: view.scoringProfile === null
-      ? null
-      : { code: view.scoringProfile.code, weights: view.scoringProfile.weights.map((weight) => ({ stat: weight.stat, points: weight.points, perUnits: weight.perUnits })) },
   };
+}
+
+export function toEventPageScoringProfileDto({ profile, sportLeagueNames }: EventPageScoringProfileView): EventPageScoringProfilesResponse['scoringProfiles'][number] {
+  return { code: profile.code, weights: profile.weights.map(({ stat, points, perUnits }) => ({ stat, points, perUnits })), sportLeagueNames };
 }
 
 function toAddressDto(address: EventPageAddress) {
@@ -47,6 +49,7 @@ export function toEventPageDto(view: EventPageView): EventPageDto {
     redirectTo: view.page.redirectTo === null ? null : toAddressDto(view.page.redirectTo),
     sportLeagueId: view.page.sportLeagueId,
     sportLeagueName: view.page.sportLeagueName,
+    primaryOfferId: view.primaryOfferId,
     offers: view.offers.map(toEventPageOfferDto),
   };
 }

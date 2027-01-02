@@ -12,6 +12,8 @@ const FACTS: readonly Fact[] = [
   { kind: "text", detail: { kind: "labelledDate", label: "Entries close", value: "2027-04-08T12:35:00.000Z" }, text: "RBC Heritage" },
   { kind: "text", help: { label: "How Tiered works", learnMore: { label: "How to Play", to: "/how-to-play" }, testId: "fact-help", text: "Pick from each tier of the field." }, text: "Tiered" },
   { kind: "labelledDate", label: "Entries close", value: "2027-04-08T12:35:00.000Z" },
+  // Counted from a fixed answer, so the picture never changes: 2 days and 14 hours.
+  { kind: "timeUntil", asOf: { answeredAt: "2027-04-05T22:35:00.000Z", receivedAt: Date.now() }, label: "Entries close in", until: "2027-04-08T12:35:30.000Z" },
   { kind: "labelledDate", label: "Member since", shows: "month", value: "2027-01-08T12:35:00.000Z" },
   { kind: "boolean", value: true },
   { kind: "date", value: "2027-03-05" },
@@ -44,7 +46,7 @@ const meta = {
       {
         piece: { FactValue },
         kind: "primitive",
-        job: "Draws one fact by its kind (text, yes or no, date, status, figure, picked team, name): the one place a kind gets its look. A kind is added here once, never drawn by the piece that shows it.",
+        job: "Draws one fact by its kind (text, yes or no, date, time left, status, figure, picked team, name): the one place a kind gets its look. A kind is added here once, never drawn by the piece that shows it.",
         useWhen: "A shared piece takes facts as data and has to draw them, as DataGrid's cells do. A labelledDate shows its day and time; `shows: \"month\"` is only for a date whose day does not matter to the reader, such as how long someone has been a member, never for one they act on or plan by.",
         notWhen: [
           { when: "it is a page, which gives its facts to the shared piece that shows them", use: { DataGrid } },

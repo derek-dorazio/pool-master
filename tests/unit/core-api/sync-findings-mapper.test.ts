@@ -15,6 +15,7 @@ import {
   BackgroundJobStatus,
   BackgroundJobKind,
   BackgroundJobType,
+  EmailTemplateKey,
   FindingsRowSource,
   JobTrigger,
   type ProviderSyncFinding,
@@ -217,7 +218,7 @@ describe('toFindingsRowDto (#3309)', () => {
     const jobRow = toFindingsRowDto({
       source: FindingsRowSource.FAILED_JOB, severity: ProviderSyncFindingSeverity.ERROR, needsAction: true, at: AT,
       failedJob: {
-        job: { id: JOB_ID, type: BackgroundJobType.RECHECK_ALL_REMINDERS, payload: {}, status: BackgroundJobStatus.FAILED, runAt: AT, attempts: 4, itemErrorCount: 0, trigger: JobTrigger.SYSTEM, startedAs: JobStartedAs.FOLLOW_UP, createdAt: AT, completedAt: AT, lastError: 'connection lost' },
+        job: { id: JOB_ID, type: BackgroundJobType.RECHECK_REMINDERS, payload: { of: 'ALL_CONTESTS' }, status: BackgroundJobStatus.FAILED, runAt: AT, attempts: 4, itemErrorCount: 0, trigger: JobTrigger.SYSTEM, startedAs: JobStartedAs.FOLLOW_UP, createdAt: AT, completedAt: AT, lastError: 'connection lost' },
         kind: BackgroundJobKind.EMAIL,
         syncRunIds: [], sportLeague: null, sportEvent: null, canRetry: true, canClose: true,
       },
@@ -226,6 +227,20 @@ describe('toFindingsRowDto (#3309)', () => {
     expect([syncRow.source, syncRow.finding?.id, syncRow.failedJob, syncRow.at]).toEqual([FindingsRowSource.SYNC_FINDING, finding().id, null, AT.toISOString()]);
     expect([jobRow.source, jobRow.finding, jobRow.failedJob?.id, jobRow.failedJob?.canClose, jobRow.severity]).toEqual([FindingsRowSource.FAILED_JOB, null, JOB_ID, true, ProviderSyncFindingSeverity.ERROR]);
     expect(zFindingsListResponse.safeParse({ rows: [syncRow, jobRow] }).success).toBe(true);
+  });
+
+  it('maps a failed email row with its kind, how many failed and the newest error, and no finding or failed job, passing the contract schema (#4595)', () => {
+    const row = toFindingsRowDto({
+      source: FindingsRowSource.FAILED_EMAIL, severity: ProviderSyncFindingSeverity.ERROR, needsAction: true, at: AT,
+      failedEmail: { templateKey: EmailTemplateKey.CONTEST_RESULTS, failedCount: 200, newestQueuedAt: AT, newestError: 'Access denied' },
+    });
+
+    expect(row).toEqual({
+      source: FindingsRowSource.FAILED_EMAIL, severity: ProviderSyncFindingSeverity.ERROR, needsAction: true, at: AT.toISOString(),
+      finding: null, failedJob: null, overrideRow: null,
+      failedEmail: { templateKey: EmailTemplateKey.CONTEST_RESULTS, failedCount: 200, newestError: 'Access denied' },
+    });
+    expect(zFindingsListResponse.safeParse({ rows: [row] }).success).toBe(true);
   });
 
   it('maps the counts needing action with the total, each league\'s share and the failed jobs about no league', () => {

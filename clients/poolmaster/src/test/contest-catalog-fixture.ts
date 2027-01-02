@@ -35,5 +35,5 @@ export function catalogLeague(sportLeagueId: string, name: string, tiles: Catalo
 
 /** A sport as Contest types gets it, its URL segment given, with its sport league sections. */
 export function catalogSport(sport: Sport, name: string, urlSegment: string, leagues: CatalogLeague[]): CatalogSport {
-  return { sport, name, urlSegment, leagues };
+  return { sport, name, urlSegment, contestTypeCount: leagues.flatMap((league) => league.tiles).length, leagues };
 }
