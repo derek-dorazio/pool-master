@@ -87,7 +87,7 @@ describe("a form page in titled parts", () => {
 
   it("says why it is held beside its button as well as at its top when it is one section of a page, since its parts put the two far apart", () => {
     show({ held: refusalOf("PicksSubmitRefusal", "PICKS_INCOMPLETE") });
-    const words = "Pick every game before you submit.";
+    const words = "Make every pick before you submit.";
 
     expect(screen.getByTestId("set-up-refused")).toHaveTextContent(words);
     expect(screen.getByTestId("set-up-save-refused")).toHaveTextContent(words);
