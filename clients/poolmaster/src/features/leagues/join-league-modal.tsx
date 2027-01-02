@@ -5,9 +5,8 @@ import { FormField, FormModal, Input, SectionNote, formText } from '@/features/s
 import { buildTypedInvitePath } from './league-routing';
 
 /**
- * Join a league by invite code (#3436), from the league menu: for someone already in a league,
- * who never sees Welcome's join form again. Same field and words as Welcome, and the same way in:
- * the invite's join page, which shows the league and asks to join.
+ * Join a league by invite code (#3436), from the league menu and from Welcome's first-run card.
+ * The way in is the invite's join page, which shows the league and asks to join.
  */
 export function JoinLeagueModal({ isOpen, onClose }: { isOpen: boolean; onClose: () => void }) {
   const navigate = useNavigate();
@@ -22,7 +21,7 @@ export function JoinLeagueModal({ isOpen, onClose }: { isOpen: boolean; onClose:
   return (
     <FormModal
       canSave={Boolean(code)}
-      description={displayString('page.welcome.joinAnotherBody')}
+      description={displayString('page.welcome.joinBody')}
       onCancel={handleClose}
       // Closing by Escape or the close button already runs onCancel (Modal's onClose).
       onOpenChange={() => setInviteCode('')}
