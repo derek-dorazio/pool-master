@@ -8,7 +8,7 @@ import { Toaster } from '@/features/shared/ui';
 import { setDeviceWidth } from '@/test/device-color-scheme';
 import { bindApiMocks } from '@/test/msw-api';
 import { listedEntryFixture, openContestFixture, openEntriesFixture, ownEntryFixture } from '../test/entry-list-fixtures';
-import { pickEmBoardContestFixture, pickEmWeekFixture } from '../test/pick-em-fixtures';
+import { NFL_TEAMS, pickEmBoardContestFixture, pickEmWeekFixture, week1Games, weekPick } from '../test/pick-em-fixtures';
 import { EntryList } from './entry-list';
 
 const mocks = vi.hoisted(() => ({ entry: vi.fn(), games: vi.fn(), list: vi.fn(), withdraw: vi.fn() }));
@@ -135,6 +135,17 @@ describe('EntryList — opening one of the viewer\'s own entries', () => {
     expect(screen.queryByText('Jon Rahm')).not.toBeInTheDocument();
   });
 
+  it('shows a random draw entry\'s drawn picks by name, with nothing beside them', async () => {
+    const contest = openContestFixture({ membersPick: false });
+    const whole = ownEntryFixture(contest);
+    mocks.entry.mockResolvedValue({ data: { contestId: 'contest-1', entry: { ...whole, lineupValue: null, spends: [], participants: whole.participants.map((pick) => ({ ...pick, price: null, tierNumber: null })) } } });
+    const user = drawList({ contest });
+
+    await user.click(await toggle('entry-1'));
+
+    expect((await screen.findAllByTestId(/^contest-entry-pick-entry-1-participant/)).map((pick) => pick.textContent)).toEqual(['Scottie Scheffler', 'Rory McIlroy']);
+  });
+
   it('says once that an entry opened before any pick is made has none yet, with no count above it', async () => {
     mocks.entry.mockResolvedValue({ data: { contestId: 'contest-1', entry: ownEntryFixture(openContestFixture(), { picksCount: 0, participants: [], spends: [], lineupValue: null }) } });
     const user = drawList();
@@ -155,13 +166,14 @@ describe('EntryList — opening one of the viewer\'s own entries', () => {
     expect(await screen.findByText('Scottie Scheffler')).toBeInTheDocument();
   });
 
-  it('opens a pick\'em entry to its week\'s games, reading those alone', async () => {
-    mocks.games.mockResolvedValue({ data: pickEmWeekFixture() });
+  it('opens a pick\'em entry to its week\'s games with the team picked in each, a dash where none is yet, reading those alone', async () => {
+    mocks.games.mockResolvedValue({ data: pickEmWeekFixture({ games: week1Games({ 2: { pick: weekPick(NFL_TEAMS.chiefs) }, 3: { pick: null } }) }) });
     const user = drawList({ contest: pickEmBoardContestFixture({ myEntryIds: ['entry-1'] }) });
 
     await user.click(await toggle('entry-1'));
 
-    expect(await screen.findByTestId('contest-entry-picks-entry-1')).toBeInTheDocument();
+    expect(await screen.findByTestId('contest-entry-pick-value-entry-1-match-2')).toHaveTextContent(/^KC$/);
+    expect(screen.getByTestId('contest-entry-pick-value-entry-1-match-3')).toHaveTextContent(/^—$/);
     expect(mocks.games).toHaveBeenCalledTimes(1);
     expect(mocks.entry).not.toHaveBeenCalled();
   });
