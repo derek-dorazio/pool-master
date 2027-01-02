@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
+import { MemoryRouter, Route, Routes, useLocation, useNavigate } from 'react-router';
 import { PlanFeature } from '@poolmaster/contract';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { bindApiMocks } from '@/test/msw-api';
@@ -73,15 +73,22 @@ bindApiMocks({
 const NOW = new Date('2026-09-01T12:00:00.000Z');
 
 function LocationProbe() {
-  return <div data-testid="location">{useLocation().pathname}</div>;
+  const navigate = useNavigate();
+  return (
+    <>
+      <div data-testid="location">{useLocation().pathname}</div>
+      <button data-testid="browser-back" onClick={() => void navigate(-1)} type="button" />
+    </>
+  );
 }
 
-function renderChampionships(path: string) {
+/** `from` is the page the member was on before, for a test that goes Back. */
+function renderChampionships(path: string, from?: string) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
-        <MemoryRouter initialEntries={[path]}>
+        <MemoryRouter initialEntries={from ? [from, path] : [path]}>
           <LocationProbe />
           {/* The app shell draws the Championships views over every page (#4309). */}
           <ShellNavigation />
@@ -321,6 +328,16 @@ describe('Championships', () => {
     renderChampionships('/league/NOSUCH/championships');
 
     expect(await screen.findByTestId('championships-not-found-back')).toHaveAttribute('href', '/welcome');
+  });
+
+  it('goes Back to the page before Championships, not to the address with no year that opened the current one', async () => {
+    primeViewer();
+    renderChampionships('/league/BIGDAWGS/championships', '/league/BIGDAWGS/history');
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent(/^\/league\/BIGDAWGS\/championships\/2026$/));
+
+    fireEvent.click(screen.getByTestId('browser-back'));
+
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent(/^\/league\/BIGDAWGS\/history$/));
   });
 
   it('opens All years from the menu link for a league with no championship year at all', async () => {
@@ -1239,7 +1256,7 @@ describe('Championships › a squad\'s cup points', () => {
     );
   });
 
-  it('says the league has no such cup when the read finds no cup by that id', async () => {
+  it('says the league has no such cup or team when the read finds no cup by that id, as it answers the same for a team', async () => {
     primeViewer();
     getCupSquadPointsMock.mockResolvedValue({
       error: { error: { code: 'CUP_NOT_FOUND', kind: 'NOT_FOUND', message: 'The league has no 2026 cup for that sports league.' } },
@@ -1247,7 +1264,7 @@ describe('Championships › a squad\'s cup points', () => {
 
     renderChampionships('/league/BIGDAWGS/championships/2026/race/cups/cup-mlb/squads/team-1');
 
-    expect(await screen.findByTestId('cup-squad-points-section-error')).toHaveTextContent('This league has no such cup in 2026.');
+    expect(await screen.findByTestId('cup-squad-points-section-error')).toHaveTextContent('This league has no such cup or team in 2026.');
     expect(screen.getByTestId('cup-squad-points-section-error')).not.toHaveTextContent('couldn');
     expect(screen.queryByTestId('state-retry')).not.toBeInTheDocument();
   });

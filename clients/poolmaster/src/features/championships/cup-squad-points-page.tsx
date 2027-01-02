@@ -33,7 +33,7 @@ function SquadPoints({ league, leagueCode, year }: ChampionshipYearView) {
       <QueryState
         error={displayString('page.championships.cupSquadWeCouldnT')}
         loading={displayString('page.championships.cupSquadLoadingCupPoints')}
-        notFound={displayString('word.noSuchCup', { year })}
+        notFound={displayString('word.noSuchCupOrTeam', { year })}
         query={query}
         size="tile"
         testId="cup-squad-points-section"
