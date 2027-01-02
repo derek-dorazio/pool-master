@@ -1,3 +1,5 @@
+import { refusedFieldOf } from '@poolmaster/contract/error-details';
+import type { ErrorEnvelope } from '@poolmaster/shared/dto';
 import { apiErrorDefinitions } from '../../support/api-error-definitions';
 import { DomainEventType } from '../../../packages/core-api/src/modules/domain-events';
 import { inPartsWithItems } from '../../support/fetch-then-write';
@@ -284,6 +286,7 @@ describe('A root admin\'s race result on a synced Formula 1 race (#3284)', () =>
 
     const unnoted = await enter(norris.id, { status: GameSideStatus.FINISHED, position: 2, note: null });
     expect([unnoted.statusCode, unnoted.json<{ error: { code: string } }>().error.code]).toEqual([422, 'ADMIN_OVERRIDE_NOTE_REQUIRED']);
+    expect(refusedFieldOf(unnoted.json<ErrorEnvelope>().error)).toBe('note');
     const entered = await enter(norris.id, { status: GameSideStatus.DISQUALIFIED, position: null, note: 'Disqualified after the race for a fuel breach.' });
     expect(entered.statusCode).toBe(200);
     expect(zRaceResultEntryResponse.parse(entered.json()).entry).toBeDefined();
