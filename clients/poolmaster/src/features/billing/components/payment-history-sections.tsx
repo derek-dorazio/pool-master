@@ -77,7 +77,7 @@ function leaguePaymentLine(payment: LeaguePayment): string {
 }
 
 /**
- * League settings › Payments (#987): the league's payment history for its commissioners and
+ * League settings › Plan, its payments (#987): the league's payment history for its commissioners and
  * root admins, newest first.
  */
 export function LeaguePaymentsSection({ leagueId, leagueCode }: { leagueId: string; leagueCode: string }) {

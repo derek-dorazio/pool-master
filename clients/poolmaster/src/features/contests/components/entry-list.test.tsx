@@ -97,8 +97,9 @@ describe('EntryList — opening one of the viewer\'s own entries', () => {
 
   it('gives the spend alone in a contest with no cap, and only the count where picks have no price', async () => {
     const contest = openContestFixture();
+    const [lineup] = ownEntryFixture(contest).lineups;
     mocks.entry.mockImplementation(({ path }: { path: { entryId: string } }) => Promise.resolve({ data: { contestId: 'contest-1', entry: ownEntryFixture(contest, {
-      id: path.entryId, spends: path.entryId === 'entry-1' ? [{ sportEventId: 'event-1', spent: 23000, salaryCap: null }] : [],
+      id: path.entryId, lineups: [{ ...lineup, spend: path.entryId === 'entry-1' ? { spent: 23000, salaryCap: null } : null }],
     }) } }));
     const user = drawList({ contest });
 
@@ -111,7 +112,8 @@ describe('EntryList — opening one of the viewer\'s own entries', () => {
 
   it('gives the spend of the event shown, in a contest with more than one', async () => {
     const contest = openContestFixture();
-    mocks.entry.mockResolvedValue({ data: { contestId: 'contest-1', entry: ownEntryFixture(contest, { spends: [{ sportEventId: 'event-0', spent: 48000, salaryCap: 60000 }, { sportEventId: 'event-1', spent: 23000, salaryCap: 50000 }] }) } });
+    const [lineup] = ownEntryFixture(contest).lineups;
+    mocks.entry.mockResolvedValue({ data: { contestId: 'contest-1', entry: ownEntryFixture(contest, { lineups: [{ ...lineup, sportEventId: 'event-0', spend: { spent: 48000, salaryCap: 60000 } }, lineup] }) } });
     const user = drawList({ contest });
 
     await user.click(await toggle('entry-1'));
@@ -122,9 +124,10 @@ describe('EntryList — opening one of the viewer\'s own entries', () => {
   it('shows a lineup in the API\'s order with the value the API says it shows, and leaves out picks in the contest\'s other events', async () => {
     const contest = openContestFixture();
     const whole = ownEntryFixture(contest);
-    const [scottie, rory] = whole.participants;
-    mocks.entry.mockResolvedValue({ data: { contestId: 'contest-1', entry: { ...whole, lineupValue: 'TIER', spends: [], participants: [
-      { ...rory, price: null, tierNumber: 2 }, { ...scottie, price: null, tierNumber: 1 }, { ...rory, pickId: 'pick-9', participantId: 'participant-9', participantName: 'Jon Rahm', sportEventId: 'event-0' },
+    const [scottie, rory] = whole.lineups[0].picks;
+    mocks.entry.mockResolvedValue({ data: { contestId: 'contest-1', entry: { ...whole, lineupValue: 'TIER', lineups: [
+      { sportEventId: 'event-0', spend: null, picks: [{ ...rory, pickId: 'pick-9', participantId: 'participant-9', participantName: 'Jon Rahm', sportEventId: 'event-0' }] },
+      { sportEventId: 'event-1', spend: null, picks: [{ ...rory, price: null, tierNumber: 2 }, { ...scottie, price: null, tierNumber: 1 }] },
     ] } } });
     const user = drawList({ contest });
 
@@ -138,7 +141,8 @@ describe('EntryList — opening one of the viewer\'s own entries', () => {
   it('shows a random draw entry\'s drawn picks by name, with nothing beside them', async () => {
     const contest = openContestFixture({ membersPick: false });
     const whole = ownEntryFixture(contest);
-    mocks.entry.mockResolvedValue({ data: { contestId: 'contest-1', entry: { ...whole, lineupValue: null, spends: [], participants: whole.participants.map((pick) => ({ ...pick, price: null, tierNumber: null })) } } });
+    const picks = whole.lineups[0].picks.map((pick) => ({ ...pick, price: null, tierNumber: null }));
+    mocks.entry.mockResolvedValue({ data: { contestId: 'contest-1', entry: { ...whole, lineupValue: null, lineups: [{ sportEventId: 'event-1', picks, spend: null }] } } });
     const user = drawList({ contest });
 
     await user.click(await toggle('entry-1'));
@@ -147,7 +151,7 @@ describe('EntryList — opening one of the viewer\'s own entries', () => {
   });
 
   it('says once that an entry opened before any pick is made has none yet, with no count above it', async () => {
-    mocks.entry.mockResolvedValue({ data: { contestId: 'contest-1', entry: ownEntryFixture(openContestFixture(), { picksCount: 0, participants: [], spends: [], lineupValue: null }) } });
+    mocks.entry.mockResolvedValue({ data: { contestId: 'contest-1', entry: ownEntryFixture(openContestFixture(), { picksCount: 0, lineups: [], lineupValue: null }) } });
     const user = drawList();
 
     await user.click(await toggle('entry-1'));

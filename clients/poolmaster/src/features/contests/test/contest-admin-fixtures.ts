@@ -236,6 +236,7 @@ export function buildContest(overrides: Partial<ContestDetailDto> = {}): Contest
     // As the API answers them for the contest's status (#4386).
     canOpen: status === 'DRAFT',
     canDelete: status === 'DRAFT',
+    isBeingSetUp: status === 'DRAFT',
     resultsShown: status === 'ACTIVE' || status === 'COMPLETED',
     historyYear: status === 'COMPLETED' ? championshipYear : null,
     membersPick: true,
@@ -263,6 +264,7 @@ export function buildContest(overrides: Partial<ContestDetailDto> = {}): Contest
     entryReminder: null,
     isPickingOver: false,
     myEntryIds: [],
+    myFinishes: [],
     endsAt: null,
     createdAt: '2026-04-01T00:00:00.000Z',
     updatedAt: '2026-04-01T00:00:00.000Z',
@@ -350,9 +352,8 @@ export function buildContestEntry(overrides: Partial<ContestEntryDetailDto> = {}
     picksCount: 6,
     createdAt: '2026-04-02T00:00:00.000Z',
     updatedAt: '2026-04-02T00:00:00.000Z',
-    participants: [],
+    lineups: [],
     lineupValue: null,
-    spends: [],
     ...overrides,
   };
 }

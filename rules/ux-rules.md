@@ -818,8 +818,8 @@ administration area (root admin included), reusing the same shared components.
     content holds the page's level 1 title. Its baseline,
     `scripts/titled-tile-baseline.json`, lists the member and event pages still waiting for their cleanup and only ever
     shrinks; a new titled tile fails. Billing and site admin are not in it.
-    Commissioner tools has one exception, `contests/contest-status-card.tsx`,
-    the contest lifecycle panel that #1609 replaces; no other Commissioner
+    Commissioner tools has one exception, `contests/components/lifecycle-panel.tsx`,
+    the panel at the top of Manage contest; no other Commissioner
     tools file may be added.
 
     Pages never draw their own rounded box (#1591). A box that holds content
