@@ -1,51 +1,31 @@
 import { displayString } from '@poolmaster/contract/display-strings';
-import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { ContestStatus } from '@poolmaster/contract';
+import type { ContestDetailDto, SquaresBoardResponse } from '@/lib/api';
 import {
-  getSquaresBoardQueryKey,
-  drawSquaresNumbers,
-  type ContestDetailDto,
-  type SquaresBoardResponse,
-} from '@/lib/api';
-import {
-  Notice,
   Button,
-  ConfirmDialog,
-  ErrorState,
-  FormField,
-  LoadingState,
+  FilterPicker,
   PicksSavedLine,
-  Row,
+  QueryState,
   SectionCard,
-  Select,
-  TabbedCard,
+  Stack,
   Text,
+  useListView,
+  type ListViews,
 } from '@/features/shared/ui';
-import { ApiError, extractErrorMessage, isRefusal } from '@/lib/errors';
-import { getLogger } from '@/lib/logger';
-import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { SquaresBoard, SquaresScoreTable, SquaresWinners } from './components';
-import { claimBoxWrite, clearBoxWrite, useSquaresBoardQuery } from './use-squares-board';
+import { claimBoxWrite, clearBoxWrite, drawSquaresNumbersWrite, useSquaresBoardQuery } from './use-squares-board';
 import { useContestLeagueCode } from './use-contest-league';
-import { entryWriteReads } from './use-contest-entries';
 import { useLandOnEntry } from './use-linked-entry';
 
-/** The tabs above a drawn board. */
-type SquaresTab = 'score' | 'winners';
+const SCORE_VIEW = { label: displayString('page.contests.squaresScore'), testId: 'squares-tab-score', value: 'score' } as const;
+const WINNERS_VIEW = { label: displayString('page.contests.squaresWinners'), testId: 'squares-tab-winners', value: 'winners' } as const;
+const VIEWS_OF_THE_GAME = { label: displayString('page.contests.squaresScoreAndWinners'), param: 'squares' } as const;
 
-/**
- * A squares contest's board (#711, design §4.2): the winners of each quarter above the grid, then
- * the grid. While claiming is open, a member taps an empty box to claim it for their entry and
- * their own box to clear it; a commissioner chooses which entry they claim for, may clear any
- * box, and draws the numbers. Every write answers with the whole board, which replaces the view.
- */
-export function SquaresBoardView({
-  canManage,
-  contest,
-  linkedEntryId = null,
-  myEntryIds,
-}: {
+/** The score and the winners of a drawn board: the score leads while the game is played, the winners once it is over. */
+const SCORE_FIRST: ListViews = { ...VIEWS_OF_THE_GAME, choices: [SCORE_VIEW, WINNERS_VIEW] };
+const WINNERS_FIRST: ListViews = { ...VIEWS_OF_THE_GAME, choices: [WINNERS_VIEW, SCORE_VIEW] };
+
+type SquaresBoardViewProps = {
   /** Whether the viewer is a commissioner of the league (or a root admin). */
   canManage: boolean;
   contest: ContestDetailDto;
@@ -56,54 +36,37 @@ export function SquaresBoardView({
   linkedEntryId?: string | null;
   /** The viewer's own entries in the contest: one, or none before they enter. */
   myEntryIds: readonly string[];
-}) {
-  const logger = getLogger().child({ feature: 'squares-board' });
-  const queryClient = useQueryClient();
+};
+
+/**
+ * A squares contest's board (#711, design §4.2): the score and winners of each quarter above the
+ * grid, then the grid. While claiming is open, a member taps an empty box to claim it for their
+ * entry and their own box to clear it; a commissioner chooses which entry they claim for, may
+ * clear any box, and draws the numbers. Every write answers with the whole board, which replaces
+ * the view.
+ */
+export function SquaresBoardView(props: SquaresBoardViewProps) {
+  const boardQuery = useSquaresBoardQuery(props.contest);
+
+  return (
+    <QueryState
+      error={displayString('page.contests.squaresLoadFailed')}
+      loading={displayString('page.contests.squaresLoading')}
+      query={boardQuery}
+      size="tile"
+      testId="squares-board"
+    >
+      {(board) => <SquaresSections {...props} board={board} />}
+    </QueryState>
+  );
+}
+
+/** The board's two sections, once it is read. */
+function SquaresSections({ board, canManage, contest, linkedEntryId = null, myEntryIds }: SquaresBoardViewProps & { board: SquaresBoardResponse }) {
   const contestId = contest.id;
-  const boardKey = getSquaresBoardQueryKey({ path: { contestId } });
-  const boardQuery = useSquaresBoardQuery(contest);
-  const leagueCode = useContestLeagueCode();
   // The entry a commissioner claims for; null is the entry on screen, else their own, else the first entry.
   const [claimForEntryId, setClaimForEntryId] = useState<string | null>(null);
-  const [isDrawConfirmOpen, setIsDrawConfirmOpen] = useState(false);
   const landOn = useLandOnEntry();
-  // The tab the viewer chose; until they choose, Score while the game is played and Winners once it is over.
-  const [chosenTab, setChosenTab] = useState<SquaresTab | null>(null);
-
-  const drawMutation = useInvalidatingMutation({
-    mutationFn: async () => {
-      const response = await drawSquaresNumbers({ path: { contestId } });
-      return response.data;
-    },
-    onSuccess: (board) => {
-      logger.info({ action: 'squares.draw.succeeded', data: { contestId } }, 'Drew the squares numbers');
-      queryClient.setQueryData<SquaresBoardResponse>(boardKey, board);
-      setIsDrawConfirmOpen(false);
-    },
-    // The draw submits every entry holding a box.
-    invalidates: entryWriteReads(contest),
-    onError: (error) => {
-      const payload = { action: 'squares.draw.failed', data: { contestId }, err: error };
-      if (error instanceof ApiError) logger.warn(payload, 'Drawing the squares numbers was refused');
-      else logger.error(payload, 'Drawing the squares numbers failed unexpectedly');
-    },
-  });
-
-  if (boardQuery.isLoading) {
-    return <LoadingState body={displayString('page.contests.squaresLoading')} />;
-  }
-  // A later read that goes wrong keeps the board already here; one the API refuses takes it away.
-  if (!boardQuery.data || isRefusal(boardQuery.error)) {
-    return (
-      <ErrorState
-        body={displayString('page.contests.squaresLoadFailed')}
-        onRetry={() => void boardQuery.refetch()}
-        testId="squares-board-error"
-      />
-    );
-  }
-
-  const board = boardQuery.data;
   const shownLinkedEntryId = board.entries.some((entry) => entry.contestEntryId === linkedEntryId) ? linkedEntryId : null;
   landOn(shownLinkedEntryId);
   const myEntryId = myEntryIds.at(0) ?? null;
@@ -115,32 +78,12 @@ export function SquaresBoardView({
       ?? board.entries.at(0)?.contestEntryId
       ?? null
     : myEntryId;
-  const isOver = board.contestStatus === ContestStatus.COMPLETED || board.game.isFinal;
+  const canChooseEntry = canManage && board.claimsOpen && claimingEntryId !== null;
+  const canDraw = canManage && board.drawOpen;
 
   return (
-    <div className="space-y-6" data-testid="squares-board">
-      {board.digits ? (
-        <TabbedCard
-          aria-label={displayString('page.contests.squaresScoreAndWinners')}
-          onValueChange={(value) => setChosenTab(value === 'winners' ? 'winners' : 'score')}
-          tabs={[
-            {
-              label: displayString('page.contests.squaresScore'),
-              value: 'score',
-              testId: 'squares-tab-score',
-              content: <SquaresScoreTable board={board} />,
-            },
-            {
-              label: displayString('page.contests.squaresWinners'),
-              value: 'winners',
-              testId: 'squares-tab-winners',
-              content: <SquaresWinners board={board} leagueCode={leagueCode} leagueId={contest.leagueId} myEntryIds={myEntryIds} />,
-            },
-          ]}
-          testId="squares-tabs"
-          value={chosenTab ?? (isOver ? 'winners' : 'score')}
-        />
-      ) : null}
+    <Stack testId="squares-board">
+      {board.digits ? <ScoreAndWinners board={board} contest={contest} myEntryIds={myEntryIds} /> : null}
 
       <SectionCard
         headingLevel={3}
@@ -150,11 +93,25 @@ export function SquaresBoardView({
           ? displayString('page.contests.squaresClaimHelp')
           : displayString('page.contests.squaresBoardHelp')}
         title={board.claimsOpen ? displayString('page.contests.squaresClaimYourBoxes') : displayString('page.contests.squaresTheBoard')}
-        trailing={board.claimsOpen || (board.drawOpen && canManage) ? (
+        trailing={board.claimsOpen || canDraw ? (
           <>
+            {canChooseEntry ? (
+              <FilterPicker
+                label={displayString('page.contests.squaresClaimFor')}
+                onChange={setClaimForEntryId}
+                options={board.entries.map((entry) => ({ label: entry.entryName, value: entry.contestEntryId }))}
+                testId="squares-claim-for"
+                value={claimingEntryId}
+              />
+            ) : null}
             {board.claimsOpen ? <PicksSavedLine testId="squares-boxes-saved" write={claimBoxWrite} /> : null}
-            {board.drawOpen && canManage ? (
-              <Button data-action="draw-numbers" data-testid="squares-draw" onClick={() => setIsDrawConfirmOpen(true)} size="sm">
+            {canDraw ? (
+              <Button
+                action={{ write: drawSquaresNumbersWrite, request: { path: { contestId } } }}
+                data-action="draw-numbers"
+                data-testid="squares-draw"
+                size="sm"
+              >
                 {displayString('page.contests.squaresDrawNumbers')}
               </Button>
             ) : null}
@@ -163,22 +120,6 @@ export function SquaresBoardView({
       >
         {board.claimsOpen && claimingEntryId === null ? (
           <Text as="p" data-testid="squares-claim-help" variant="meta">{displayString('page.contests.squaresEnterToClaim')}</Text>
-        ) : null}
-
-        {canManage && board.claimsOpen && board.entries.length > 0 ? (
-          <Row>
-            <FormField label={displayString('page.contests.squaresClaimFor')}>
-              <Select
-                data-testid="squares-claim-for"
-                onChange={(event) => setClaimForEntryId(event.target.value)}
-                value={claimingEntryId ?? ''}
-              >
-                {board.entries.map((entry) => (
-                  <option key={entry.contestEntryId} value={entry.contestEntryId}>{entry.entryName}</option>
-                ))}
-              </Select>
-            </FormField>
-          </Row>
         ) : null}
 
         <SquaresBoard
@@ -197,36 +138,30 @@ export function SquaresBoardView({
           myEntryIds={myEntryIds}
         />
       </SectionCard>
+    </Stack>
+  );
+}
 
-      <ConfirmDialog
-        confirmLabel={displayString('page.contests.squaresDrawNumbers')}
-        confirmTestId="squares-draw-confirm"
-        description={displayString('page.contests.squaresDrawDescription')}
-        isPending={drawMutation.isPending}
-        onCancel={() => {
-          if (!drawMutation.isPending) {
-            drawMutation.reset();
-            setIsDrawConfirmOpen(false);
-          }
-        }}
-        onConfirm={() => void drawMutation.mutateAsync().catch(() => undefined)}
-        onOpenChange={(open) => {
-          if (!drawMutation.isPending) {
-            drawMutation.reset();
-            setIsDrawConfirmOpen(open);
-          }
-        }}
-        open={isDrawConfirmOpen}
-        pendingLabel={displayString('page.contests.squaresDrawing')}
-        testId="squares-draw-dialog"
-        title={displayString('page.contests.squaresDrawTitle')}
-      >
-        {drawMutation.isError ? (
-          <Notice data-testid="squares-draw-error" tone="danger">
-            {extractErrorMessage(drawMutation.error, { fallback: displayString('page.contests.squaresDrawFailed') })}
-          </Notice>
-        ) : null}
-      </ConfirmDialog>
-    </div>
+/** A drawn board's score and winners, one section with a switch between the two (#1758). */
+function ScoreAndWinners({ board, contest, myEntryIds }: {
+  board: SquaresBoardResponse;
+  contest: Pick<ContestDetailDto, 'leagueId'>;
+  myEntryIds: readonly string[];
+}) {
+  const leagueCode = useContestLeagueCode();
+  const views = board.game.isFinal ? WINNERS_FIRST : SCORE_FIRST;
+  const shown = useListView(views);
+
+  return (
+    <SectionCard
+      headingLevel={3}
+      testId="squares-tabs"
+      title={displayString('page.contests.squaresScoreAndWinners')}
+      views={views}
+    >
+      {shown === WINNERS_VIEW.value
+        ? <SquaresWinners board={board} leagueCode={leagueCode} leagueId={contest.leagueId} myEntryIds={myEntryIds} />
+        : <SquaresScoreTable board={board} />}
+    </SectionCard>
   );
 }

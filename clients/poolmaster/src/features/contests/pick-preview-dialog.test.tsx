@@ -158,16 +158,30 @@ describe('Preview contest entry', () => {
     });
   });
 
-  it('says the picks page could not be drawn, with a retry, when the server refuses the preview', async () => {
+  it('says why the server refuses the preview, with no retry, since asking again cannot help', async () => {
     previewRosterPicksMock.mockResolvedValue({ error: { error: { code: 'CONTEST_RULES_INVALID', kind: 'INVALID_REQUEST', message: 'Pick at least one golfer per tier.' } }, status: 400 });
     renderAction();
 
     openPreview();
 
     const refusal = await screen.findByTestId('pick-preview-error');
-    expect(refusal).toHaveTextContent('We could not draw the picks page. Please try again.');
-    expect(within(refusal).getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+    expect(refusal).toHaveTextContent('We could not draw the picks page.');
+    expect(within(refusal).queryByRole('button')).not.toBeInTheDocument();
     expect(screen.queryByTestId('contest-entry-participant-sep-scheffler')).not.toBeInTheDocument();
+  });
+
+  it('says the picks page could not be drawn, with a retry that draws it, when the server faults', async () => {
+    previewRosterPicksMock
+      .mockResolvedValueOnce({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'boom' } }, status: 500 })
+      .mockResolvedValue({ data: rosterPreview() });
+    renderAction();
+
+    openPreview();
+
+    const failed = await screen.findByTestId('pick-preview-error');
+    expect(failed).toHaveTextContent('We could not draw the picks page. Please try again.');
+    fireEvent.click(within(failed).getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByTestId('contest-entry-participant-sep-scheffler')).toBeInTheDocument();
   });
 
   it('closes the preview from its Close button, leaving the setup form as it was', async () => {
