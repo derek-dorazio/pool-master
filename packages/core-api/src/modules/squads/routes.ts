@@ -190,11 +190,12 @@ export function squadsModule(fastify: FastifyInstance, opts: SquadsModuleOptions
 
   fastify.delete('/:squadId', {
     access: { roles: [AccessRole.ROOT_ADMIN] },
+    noScreen: { decision: '#4268', why: 'No screen deletes a team for good; a root admin clears one out of a test site by calling the API.' },
     schema: {
       tags: ['Squads'],
       summary: 'Permanently delete an inactive squad',
       description:
-        'Permanently deletes an inactive squad and cascades related squad-owned data. This route is root-admin only and exists to support QA cleanup flows from the web app. Refused with 409 SQUAD_DELETE_REQUIRES_INACTIVE for an active squad, and with 409 SQUAD_DELETE_HAS_RESULTS for a squad with a place in a finished contest, or named by a closed championship year or a crowned cup, whose results they keep. A squad that only entered a contest of a closed year counts.',
+        'Permanently deletes an inactive squad and cascades related squad-owned data. Root admins only. Refused with 409 SQUAD_DELETE_REQUIRES_INACTIVE for an active squad, and with 409 SQUAD_DELETE_HAS_RESULTS for a squad with a place in a finished contest, or named by a closed championship year or a crowned cup, whose results they keep. A squad that only entered a contest of a closed year counts.',
       operationId: 'deleteLeagueSquad',
       response: {
         200: schemaRef('SuccessResponse'),
