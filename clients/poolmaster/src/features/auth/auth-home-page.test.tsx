@@ -103,7 +103,7 @@ function renderAuthHomePage(
           <Route element={<AuthHomePage />} path="/" />
           <Route element={<div data-testid="welcome-destination" />} path="/welcome" />
           <Route element={<div data-testid="manage-destination" />} path="/manage" />
-          <Route element={<div data-testid="my-account-destination" />} path="/my-account" />
+          <Route element={<div data-testid="my-account-destination" />} path="/my-account/account" />
           <Route element={<div data-testid="invite-destination" />} path="/invite/:inviteCode" />
           <Route element={<div data-testid="league-destination" />} path="/league/:leagueCode" />
         </Routes>
@@ -233,7 +233,7 @@ describe('AuthHomePage', () => {
     expect(screen.getByTestId('auth-login-submit')).toBeInTheDocument();
   });
 
-  it('sends an inactive account to its own account page after login, even with another destination requested', async () => {
+  it('sends an inactive account to its own Account page, where it can reactivate, after login, even with another destination requested', async () => {
     loginUserMock.mockResolvedValue({
       data: {
         user: createUser({ status: 'INACTIVE' }),

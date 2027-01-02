@@ -1,7 +1,7 @@
 import { LEAGUE_FRAMES, LEAGUE_PAGES } from './league-pages';
 import { MANAGE_FORWARDS, MANAGE_FRAMES, MANAGE_PAGES } from './manage-pages';
 import type { ForwardRow, FrameRow, PageRow, PathParams } from './page-row';
-import { MEMBER_PAGES, PUBLIC_PAGES } from './public-pages';
+import { ACCOUNT_PAGES, MEMBER_PAGES, PUBLIC_PAGES } from './public-pages';
 import { TOOLS_PAGES } from './tools-pages';
 
 
@@ -20,7 +20,7 @@ export type FrameKey = keyof typeof LEAGUE_FRAMES | keyof typeof MANAGE_FRAMES;
 export const FRAMES = { ...LEAGUE_FRAMES, ...MANAGE_FRAMES } as const satisfies Record<FrameKey, FrameRow & { frame?: FrameKey }>;
 
 /** Every page, by its key. A page may name only a frame that exists. */
-export const PAGES = { ...PUBLIC_PAGES, ...MEMBER_PAGES, ...LEAGUE_PAGES, ...TOOLS_PAGES, ...MANAGE_PAGES } as const satisfies Record<string, PageRow & { frame?: FrameKey }>;
+export const PAGES = { ...PUBLIC_PAGES, ...ACCOUNT_PAGES, ...MEMBER_PAGES, ...LEAGUE_PAGES, ...TOOLS_PAGES, ...MANAGE_PAGES } as const satisfies Record<string, PageRow & { frame?: FrameKey }>;
 export type PageKey = keyof typeof PAGES;
 
 /** Every address that opens another page, by its key. It may open only a page that exists. */

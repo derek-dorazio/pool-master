@@ -21,7 +21,7 @@ describe('My account › Preferences', () => {
   it('shows the time zone, number and date style, clock and theme in words', async () => {
     primeMyAccount({ locale: 'en-GB', colorScheme: ColorScheme.LIGHT });
 
-    renderMyAccount();
+    renderMyAccount('/my-account/preferences');
 
     expect(await screen.findByTestId('my-account-preferences-time-zone')).toHaveTextContent('Eastern (New York)');
     expect(screen.getByTestId('my-account-preferences-locale')).toHaveTextContent('British English');
@@ -32,7 +32,7 @@ describe('My account › Preferences', () => {
   it('shows Match my device for each choice the member left to their device, and Eastern when no zone is saved', async () => {
     primeMyAccount({ timezone: undefined, locale: undefined, timeFormat: undefined, colorScheme: undefined });
 
-    renderMyAccount();
+    renderMyAccount('/my-account/preferences');
 
     expect(await screen.findByTestId('my-account-preferences-time-zone')).toHaveTextContent('Eastern (New York)');
     expect(screen.getByTestId('my-account-preferences-locale')).toHaveTextContent('Match my device');
@@ -43,7 +43,7 @@ describe('My account › Preferences', () => {
   it('opens the dialog on the zone the API resolves for a member with none saved, and on empty choices', async () => {
     primeMyAccount({ timezone: undefined, locale: undefined, timeFormat: undefined });
 
-    renderMyAccount();
+    renderMyAccount('/my-account/preferences');
 
     await openPreferencesDialog();
     expect(screen.getByTestId('my-account-time-zone')).toHaveValue('America/New_York');
@@ -57,7 +57,7 @@ describe('My account › Preferences', () => {
     primeMyAccountThenRefetches(updated);
     mockApi.updateUserPreferences.mockResolvedValue({ data: { user: updated } });
 
-    const { queryClient } = renderMyAccount();
+    const { queryClient } = renderMyAccount('/my-account/preferences');
 
     await openPreferencesDialog();
     fireEvent.change(screen.getByTestId('my-account-time-zone'), { target: { value: 'America/Chicago' } });
@@ -81,7 +81,7 @@ describe('My account › Preferences', () => {
     primeMyAccount();
     mockApi.updateUserPreferences.mockResolvedValue({ data: { user: buildCurrentUser() } });
 
-    renderMyAccount();
+    renderMyAccount('/my-account/preferences');
 
     await openPreferencesDialog();
     fireEvent.click(screen.getByTestId('my-account-preferences-save'));
@@ -95,9 +95,9 @@ describe('My account › Preferences', () => {
     primeMyAccountThenRefetches(updated, { colorScheme: ColorScheme.LIGHT });
     mockApi.updateUserPreferences.mockResolvedValue({ data: { user: updated } });
 
-    renderMyAccount();
+    renderMyAccount('/my-account/preferences');
 
-    await screen.findByTestId('my-account-page');
+    await screen.findByTestId('my-account-preferences-page');
     await waitFor(() => expect(document.documentElement.dataset['colorScheme']).toBe('light'));
     await openPreferencesDialog();
     fireEvent.change(screen.getByTestId('my-account-theme'), { target: { value: ColorScheme.DARK } });
@@ -111,9 +111,9 @@ describe('My account › Preferences', () => {
     setDeviceDark(true);
     primeMyAccount({ colorScheme: ColorScheme.LIGHT });
 
-    renderMyAccount();
+    renderMyAccount('/my-account/preferences');
 
-    await screen.findByTestId('my-account-page');
+    await screen.findByTestId('my-account-preferences-page');
     await waitFor(() => expect(document.documentElement.dataset['colorScheme']).toBe('light'));
     await openPreferencesDialog();
     expect(screen.getByTestId('my-account-theme')).toHaveValue(ColorScheme.LIGHT);
@@ -123,7 +123,7 @@ describe('My account › Preferences', () => {
     primeMyAccount();
     mockApi.updateUserPreferences.mockResolvedValue({ data: { user: buildCurrentUser({ locale: undefined, timeFormat: undefined }) } });
 
-    renderMyAccount();
+    renderMyAccount('/my-account/preferences');
 
     await openPreferencesDialog();
     fireEvent.change(screen.getByTestId('my-account-locale'), { target: { value: '   ' } });
@@ -142,7 +142,7 @@ describe('My account › Preferences', () => {
       error: { error: { code: 'BAD_REQUEST', kind: 'INVALID_REQUEST', message: 'That locale is not supported.' } },
     });
 
-    renderMyAccount();
+    renderMyAccount('/my-account/preferences');
 
     const dialog = await openPreferencesDialog();
     fireEvent.click(screen.getByTestId('my-account-preferences-save'));
@@ -156,7 +156,7 @@ describe('My account › Preferences', () => {
   it('closes on Cancel without saving', async () => {
     primeMyAccount();
 
-    renderMyAccount();
+    renderMyAccount('/my-account/preferences');
 
     const dialog = await openPreferencesDialog();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));

@@ -113,7 +113,7 @@ function Destination() {
 }
 
 /** A phone's picker of every league, in place of the column. */
-const leaguePicker = () => screen.getByTestId('create-contest-league-picker');
+const leaguePicker = () => screen.getByTestId('create-contest-leagues-picker');
 
 function renderListPage(path = '/league/BIGDAWGS/admin/contests/new') {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, retryDelay: 0 } } });
@@ -229,7 +229,7 @@ describe('Commissioner tools › Contests › Create contest › the event list'
     primeMocks({ menu: menuFixture({ yourLeagues: [LPGA, NFL] }) });
     renderListPage();
 
-    expect(await screen.findByTestId('create-contest-league-picker')).toHaveDisplayValue('LPGA Tour');
+    expect(await screen.findByTestId('create-contest-leagues-picker')).toHaveDisplayValue('LPGA Tour');
     expect(within(within(leaguePicker()).getByRole('group', { name: 'Your leagues' })).getByRole<HTMLOptionElement>('option', { name: 'LPGA Tour' }).selected).toBe(true);
   });
 
@@ -237,7 +237,7 @@ describe('Commissioner tools › Contests › Create contest › the event list'
     primeMocks({ menu: menuFixture({ yourLeagues: [LPGA] }) });
     renderListPage();
 
-    await screen.findByTestId('create-contest-league-picker');
+    await screen.findByTestId('create-contest-leagues-picker');
     expect(within(leaguePicker()).queryByRole('option', { name: /^All / })).not.toBeInTheDocument();
     chooseOption(leaguePicker(), 'NFL');
 
