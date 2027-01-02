@@ -467,6 +467,8 @@ describe("a menu row whose write asks nothing", () => {
 
     await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
     expect(screen.getByTestId("resend")).toHaveAttribute("aria-busy", "true");
+    expect(screen.getByText("Resend")).toHaveAttribute("data-muted", "true");
+    expect(screen.getByText("Copy link")).toHaveAttribute("data-muted", "true");
     await userEvent.click(screen.getByTestId("copy"));
     await userEvent.click(screen.getByTestId("resend"));
     expect(onOther).not.toHaveBeenCalled();

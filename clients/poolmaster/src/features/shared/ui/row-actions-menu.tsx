@@ -63,11 +63,11 @@ export function RowActionsMenu({ actions, label, testId }: RowActionsMenuProps) 
         <DropdownMenuContent align="end" testId={testId ? `${testId}-menu` : undefined} width="md">
           {rows.map((row, index) => {
             const { menu } = row;
-            // A row that cannot be chosen now says why on its second line, and stays where the keyboard can reach it.
-            const text = <DropdownMenuItemText detail={row.refusal?.words} detailWraps name={row.label} tone={row.refusal === null ? row.tone : "default"} isMuted={row.refusal !== null} />;
             const isBusy = standing[index]?.isBusy === true;
             // Held: another piece's run of the same write (the same action on another row) is on its way.
             const isOff = row.refusal !== null || isAnyBusy || standing[index]?.isHeld === true;
+            // A row that is off is muted, never faded: why it cannot be chosen, on its second line, has to be read.
+            const text = <DropdownMenuItemText detail={row.refusal?.words} detailWraps isMuted={isOff} name={row.label} tone={isOff ? "default" : row.tone} />;
             const key = `${index}-${row.label}`;
             if ("to" in menu && row.refusal === null) {
               return (
