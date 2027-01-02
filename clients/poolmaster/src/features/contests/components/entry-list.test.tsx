@@ -149,6 +149,9 @@ describe('EntryList — opening one of the viewer\'s own entries', () => {
     await user.click(await toggle('entry-1'));
 
     expect((await screen.findAllByTestId(/^contest-entry-pick-entry-1-participant/)).map((pick) => pick.textContent)).toEqual(['Scottie Scheffler', 'Rory McIlroy']);
+    // One column, the name's: no empty heading and no empty cell beside it.
+    expect(within(screen.getByTestId('contest-entry-picks-entry-1')).getAllByRole('columnheader').map((heading) => heading.textContent)).toEqual(['Golfer']);
+    expect(within(screen.getByTestId('contest-entry-pick-entry-1-participant-1')).getAllByRole('cell')).toHaveLength(1);
   });
 
   it('says once that an entry opened before any pick is made has none yet, with no count above it', async () => {
@@ -169,6 +172,18 @@ describe('EntryList — opening one of the viewer\'s own entries', () => {
     await user.click(await screen.findByRole('button', { name: 'Try again' }));
 
     expect(await screen.findByText('Scottie Scheffler')).toBeInTheDocument();
+  });
+
+  it('says under each game of an opened pick\'em entry when it kicks off, or that its time is still to be set', async () => {
+    mocks.games.mockResolvedValue({ data: pickEmWeekFixture({ games: week1Games({ 2: { pick: weekPick(NFL_TEAMS.chiefs) }, 3: { pick: null, kickoffScheduled: false } }) }) });
+    const user = drawList({ contest: pickEmBoardContestFixture({ myEntryIds: ['entry-1'] }) });
+
+    await user.click(await toggle('entry-1'));
+
+    const [game, pick] = within(await screen.findByTestId('contest-entry-pick-entry-1-match-2')).getAllByRole('cell');
+    expect(game).toHaveTextContent(/\d{1,2}\/\d{1,2}\/\d{4}/);
+    expect(pick).toHaveTextContent(/^KC$/);
+    expect(within(screen.getByTestId('contest-entry-pick-entry-1-match-3')).getAllByRole('cell')[0]).toHaveTextContent('Time to be set');
   });
 
   it('opens a pick\'em entry to its week\'s games with the team picked in each, a dash where none is yet, reading those alone', async () => {

@@ -28,7 +28,8 @@ export function EntryLineupPicks({
   }
   const participant = upperFirst(noun.one);
   return (
-    <SimpleTable aria-label={participant} data-testid={`contest-entry-picks-${entryId}`}>
+    <SectionBody>
+    <SimpleTable aria-label={participant} data-testid={`contest-entry-picks-${entryId}`} density="compact">
       <TableHead>
         <TableRow data-testid={`contest-entry-picks-head-${entryId}`}>
           <TableHeaderCell>{participant}</TableHeaderCell>
@@ -44,5 +45,6 @@ export function EntryLineupPicks({
         ))}
       </TableBody>
     </SimpleTable>
+    </SectionBody>
   );
 }

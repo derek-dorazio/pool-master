@@ -1,6 +1,6 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import type { ContestDetailDto, GamePicksResponse } from '@/lib/api';
-import { QueryState, SimpleTable, TableBody, TableCell, TableHead, TableHeaderCell, TableRow, formatDateTimeDisplay, useDisplayPreferences } from '@/features/shared/ui';
+import { QueryState, SectionBody, SimpleTable, TableBody, TableCell, TableHead, TableHeaderCell, TableRow, formatDateTimeDisplay, useDisplayPreferences } from '@/features/shared/ui';
 import { teamLabel, teamNamesByFieldRow, teamsOnGames } from '@/lib/game-names';
 import { pickEmBoardGames, pickLabel, reportMissingTeam, teamNameIn } from './pick-em-board';
 import { useGamePicksQuery } from './use-game-picks';
@@ -35,7 +35,8 @@ function WeekPicks({ entryId, sportEventId, weekGames }: { entryId: string; spor
   const picks = new Map(weekGames.flatMap((game) => (game.pick?.sportEventParticipantId ? [[game.sportEventRoundMatchId, game.pick.sportEventParticipantId] as const] : [])));
   const games = pickEmBoardGames(weekGames, (startsAt) => formatDateTimeDisplay(startsAt, displayPreferences));
   return (
-    <SimpleTable aria-label={displayString('page.contests.picksYourPick')} data-testid={`contest-entry-picks-${entryId}`}>
+    <SectionBody>
+    <SimpleTable aria-label={displayString('page.contests.picksYourPick')} data-testid={`contest-entry-picks-${entryId}`} density="compact">
       <TableHead>
         <TableRow>
           <TableHeaderCell>{displayString('page.contests.picksGame')}</TableHeaderCell>
@@ -55,5 +56,6 @@ function WeekPicks({ entryId, sportEventId, weekGames }: { entryId: string; spor
         })}
       </TableBody>
     </SimpleTable>
+    </SectionBody>
   );
 }

@@ -506,6 +506,39 @@ describe('A weekly entry\'s page', () => {
     const switcher = await screen.findByTestId('entry-result-event-switcher');
     expect(within(switcher).getAllByRole<HTMLOptionElement>('option').map((option) => option.value)).toEqual(['race-3', 'race-1']);
   });
+
+  it('offers an event once though the API lists two of its slots', async () => {
+    const events = [event('race-1', { ...REVEALED, name: 'Race 1' }), event('race-2', { ...REVEALED, name: 'Race 2' })];
+    const contest = bracketContestFixture({ sport: 'GOLF', status: 'ACTIVE', contestType: 'TIERED', contestFormat: 'ROSTER', entryMethod: 'LINEUP', sportEvents: events });
+    const [first] = contest.coveredSlots;
+    renderEntry({
+      // Race 1 is played over two covered slots.
+      contest: { ...contest, coveredSlots: [...contest.coveredSlots, { ...first, contestSeasonSlotId: 'contest-slot-race-1-day-2', seasonSlotId: 'slot-race-1-day-2' }] },
+      entry: entryDetail({ slots: [{ contestSeasonSlotId: 'contest-slot-race-1', status: 'SUBMITTED', editRefusal: 'LOCKED' }], shownSlotId: 'contest-slot-race-1', resultSlotIds: ['contest-slot-race-1', 'contest-slot-race-1-day-2', 'contest-slot-race-2'] }),
+      standing: standingWith(rosterPicks()),
+    });
+
+    const switcher = await screen.findByTestId('entry-result-event-switcher');
+    expect(within(switcher).getAllByRole<HTMLOptionElement>('option').map((option) => option.value)).toEqual(['race-1', 'race-2']);
+  });
+
+  it('sends a link to an entry of boxes to the contest\'s page with the entry named, without reading an entry that is not there to read', async () => {
+    mocks.getContestEntry.mockResolvedValue(refusal('CONTEST_ENTRY_NOT_FOUND', 'NOT_FOUND'));
+    mocks.getContest.mockResolvedValue({ data: { contest: bracketContestFixture({ entryMethod: 'BOXES' }) } });
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false, refetchOnWindowFocus: false } } })}>
+        <DataMemoryRouter initialEntries={['/league/BIGDAWGS/contests/contest-1/entries/entry-gone']}>
+          <Routes>
+            <Route element={<ContestEntryPage />} path="/league/:leagueCode/contests/:contestId/entries/:entryId" />
+            <Route element={<ContestDestination />} path="/league/:leagueCode/contests/:contestId/*" />
+          </Routes>
+        </DataMemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    expect(await screen.findByTestId('contest-destination')).toHaveTextContent('entry=entry-gone');
+    expect(screen.queryByText('Refused.')).not.toBeInTheDocument();
+  });
 });
 
 describe('How often an entry\'s page reads', () => {
