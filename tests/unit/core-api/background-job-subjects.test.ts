@@ -6,6 +6,7 @@
 import { expect } from '@jest/globals';
 import { BackgroundJobSubjectKind, BackgroundJobType } from '@poolmaster/shared/domain';
 import { backgroundJobSubjectOf } from '../../../packages/core-api/src/modules/background-jobs/background-job-payloads';
+import { RecheckRemindersOf } from '../../../packages/core-api/src/modules/notifications/recheck-reminders-job';
 import { CrownDueCupsOf } from '../../../packages/core-api/src/modules/cups/cup-crowning-job-requests';
 
 describe('backgroundJobSubjectOf', () => {
@@ -29,6 +30,13 @@ describe('backgroundJobSubjectOf', () => {
       { kind: BackgroundJobSubjectKind.SEASON_SLOT, id: 'slot-1' },
       { kind: BackgroundJobSubjectKind.CUP, id: 'cup-1' },
     ]);
+  });
+
+  it('reads the event of one event\'s reminder recheck, and none for the recheck of every contest', () => {
+    expect([
+      backgroundJobSubjectOf(BackgroundJobType.RECHECK_REMINDERS, { of: RecheckRemindersOf.EVENT, sportEventId: 'event-1' }),
+      backgroundJobSubjectOf(BackgroundJobType.RECHECK_REMINDERS, { of: RecheckRemindersOf.ALL_CONTESTS }),
+    ]).toEqual([{ kind: BackgroundJobSubjectKind.SPORT_EVENT, id: 'event-1' }, undefined]);
   });
 
   it('names no subject for a type whose failure nothing replaces (a per-correction email, a joins day) or whose next run replaces it (a sync)', () => {

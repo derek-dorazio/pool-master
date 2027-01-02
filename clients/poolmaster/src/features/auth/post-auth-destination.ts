@@ -6,6 +6,7 @@
  * function exported alongside it broke Fast Refresh for the whole page.
  */
 import { UserStatus } from "@poolmaster/contract";
+import { pathTo } from "@/features/app-shell/navigation/pages";
 import type { UserDto } from "@/lib/api";
 
 type PostAuthUser = Pick<UserDto, "id" | "isRootAdmin" | "status">;
@@ -17,7 +18,7 @@ export function resolvePostAuthDestination(
   // An inactive account signs in only to reactivate or delete itself (DOMAIN-OPERATIONS A9),
   // and is hidden from every league, so any other destination would show it nothing.
   if (user.status !== UserStatus.ACTIVE) {
-    return "/my-account";
+    return pathTo("myAccountAccount");
   }
   // A page another account was signed out of is theirs, not this account's (#658). A return
   // path with no account on it (an invite, a shared link) is anyone's.

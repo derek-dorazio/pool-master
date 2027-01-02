@@ -25,6 +25,7 @@ import {
   extendRules,
   GolfCategoryKey,
   GolfCutRuleType,
+  LeagueOfferRefusal,
   LeaguePhase,
   MatchFormat,
   RandomDrawContestRulesSchema,
@@ -395,13 +396,28 @@ const HowToPlaySportDtoSchema = z.object({
   sport: z.enum(Sport).describe('The sport.'),
   name: z.string().describe('Its display name.'),
   urlSegment: z.string().describe('Its stored URL segment, the page link\'s `sport` (`?sport=golf`).'),
+  contestTypeCount: z.number().int().describe('How many formats it has, the length of `tiles`: the number beside it in the page\'s list of sports.'),
   tiles: z.array(HowToPlayTileDtoSchema).min(1).describe('Its formats, each once, in its leagues\' order, each shown by its first league\'s featured setup: the page\'s tiles for the sport.'),
   leagues: z.array(HowToPlayLeagueDtoSchema).min(1).describe('Its switched-on sport leagues with a setup, in the platform order.'),
 }).describe('A sport with at least one switched-on sport league that has an active setup.');
 
+const HowToPlayWaySportDtoSchema = z.object({
+  sport: z.enum(Sport).describe('The sport.'),
+  name: z.string().describe('Its display name.'),
+  urlSegment: z.string().describe('Its stored URL segment, the page link\'s `sport` (`?sport=golf`).'),
+  leagueNames: z.array(z.string()).min(1).describe('The names of its switched-on sport leagues that offer this way to play, in the platform order; a league that does not is left out.'),
+}).describe('A sport that offers one way to play, with its leagues that do.');
+
+const HowToPlayWayDtoSchema = z.object({
+  contestType: z.enum(contestTypeValues).describe('The contest type.'),
+  featured: ContestTypeCatalogSetupDtoSchema.describe('The setup that shows it, which Create contest starts on: the one that leads it in the first of its sports.'),
+  sports: z.array(HowToPlayWaySportDtoSchema).min(1).describe('The sports that offer it, in the sports\' display order.'),
+}).describe('One contest type some sport offers, across every sport.');
+
 const HowToPlayCatalogResponseSchema = z.object({
-  sports: z.array(HowToPlaySportDtoSchema).describe('In the sports\' display order. The page shows it as sent: it groups, sorts and filters nothing.'),
-}).describe('How to Play\'s contest types (#3977): each sport\'s and each sport league\'s formats, one setup each.');
+  waysToPlay: z.array(HowToPlayWayDtoSchema).describe('The page\'s tiles with every sport shown: each contest type some sport offers, once, in the contest types\' own order. Its length is the page\'s number of ways to play.'),
+  sports: z.array(HowToPlaySportDtoSchema).describe('In the sports\' display order, each with its tiles for when the sport, or one of its leagues, is chosen.'),
+}).describe('How to Play\'s contest types (#3977, #4565), stated both ways the page shows them: by contest type across every sport, and by sport and sport league. One setup shows each. Every list and count is shown as sent.');
 export type HowToPlayCatalogResponse = z.infer<typeof HowToPlayCatalogResponseSchema>;
 
 const ContestTypesTileDtoSchema = z.object({
@@ -421,6 +437,7 @@ const ContestTypesSportDtoSchema = z.object({
   sport: z.enum(Sport).describe('The sport.'),
   name: z.string().describe('Its display name.'),
   urlSegment: z.string().describe('Its stored URL segment, the page link\'s `sport` (`?sport=golf`).'),
+  contestTypeCount: z.number().int().describe('How many tiles its sport leagues list together: the number beside it in the page\'s list of sports.'),
   leagues: z.array(ContestTypesLeagueDtoSchema).min(1).describe('Its switched-on sport leagues with a setup, in the platform order.'),
 }).describe('A sport with at least one switched-on sport league that has an active setup.');
 
@@ -657,8 +674,8 @@ export type GetContestOfferingAtSlotQuery = z.infer<typeof GetContestOfferingAtS
 export const ContestOfferingAtSlotResponseSchema = z.object({
   existingContestId: z.uuid().nullable().describe('The league\'s current contest (ContestSummaryDto.id) already running the offering, by the rule ContestOfferingDto.existingContestId gives (#3460, #3468): the same contest type and preset covering exactly its Season slots. Start shows it instead of Set up. A contest on other slots of the same event is not it. Null when the league has none, or the template has no offering on the slot now (the one starting there, else the one covering it).'),
   sameFormatRunning: z.array(SameFormatRunningContestDtoSchema).describe('The league\'s current contests of the offering\'s contest type from other presets on its slots, as ContestOfferingDto.sameFormatRunning gives them (#3468): Start warns of them before Set up. Empty when there are none, or the template has no offering on the slot now.'),
-  overPlanCap: z.boolean().describe('Whether createContest would refuse a contest of the offering with PLAN_SPORTS_LEAGUE_LIMIT_REACHED now (#947): its event\'s championship year already uses the league plan\'s sports leagues a year, and none of them is the offering\'s sports league. The same rule and count createContest refuses by. Start shows the plan\'s limit instead of Set up. False when the plan has no such cap, or the template has no offering on the slot now.'),
-}).describe('What a league\'s Start shows for a template\'s offering on one Season slot (#2693): its contest already running it, other presets running there, and whether the plan has room for it.');
+  setUpRefusal: z.enum(LeagueOfferRefusal).nullable().describe('Why the league cannot set up the offering now, for what is the league\'s own: ALREADY_RUNNING, its contest being existingContestId, where createContest answers CONTEST_ALREADY_RUNNING; else SPORTS_LEAGUE_LIMIT_REACHED, its event\'s championship year using all the sports leagues a year the plan allows with the offering\'s not among them (#947), where createContest answers PLAN_SPORTS_LEAGUE_LIMIT_REACHED. One reason, the contest it already has first. Null: show the set-up action. Null too when the template has no offering on the slot now. A squares offering names no game, so a squares contest on any game of the slot counts as the league\'s own.'),
+}).describe('What a league\'s Start shows for a template\'s offering on one Season slot (#2693): its contest already running it, other presets running there, and why it cannot be set up, if it cannot.');
 
 const CreateContestMenuLeagueDtoSchema = z.object({
   sportLeagueId: z.uuid().describe('The sport league; listContestEvents reads its events.'),

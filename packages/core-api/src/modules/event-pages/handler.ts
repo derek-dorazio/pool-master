@@ -1,12 +1,12 @@
 import type { Clock } from '../../core/clock';
 import type { FastifyReply, FastifyRequest } from 'fastify';
-import { eventPagesChangeAt, type EventPageLookup } from '@poolmaster/shared/domain';
-import type { EventPageListQuery, EventPageListResponse } from '@poolmaster/shared/dto';
+import { eventPagesChangeAt, type ContestType, type EventPageLookup, type Sport } from '@poolmaster/shared/domain';
+import type { EventPageListQuery, EventPageListResponse, EventPageScoringProfilesQuery, EventPageScoringProfilesResponse } from '@poolmaster/shared/dto';
 import { keepPublicUntil, publicCheckAgainAt } from '../../core/public-cache';
 import { readCurrent, type KeptRead, type ReadCache } from '../../core/read-cache';
 import { toCheckTimes } from '../../mappers/contest-board.mapper';
-import { toEventPageDto } from '../../mappers/event-pages.mapper';
-import { type EventPageReadView, type EventPageService, type EventPageView } from './service';
+import { toEventPageDto, toEventPageScoringProfileDto } from '../../mappers/event-pages.mapper';
+import type { EventPageReadView, EventPageService, EventPageView } from './service';
 
 /** The public reads this container computed lately (#1181): the lists by sport, the pages by address. */
 export interface EventPageReadCaches {
@@ -16,20 +16,34 @@ export interface EventPageReadCaches {
 
 /** The event page route handlers; each calls `EventPageService`. */
 export function createEventPageHandlers(service: EventPageService, caches: EventPageReadCaches, clock: Clock, publicBrowserMs: number) {
-  return { listEventPages, getEventPage, getEventPageAtSportAddress };
+  return { listEventPages, getScoringProfiles, getEventPage, getEventPageAtSportAddress };
 
   async function listEventPages(
     request: FastifyRequest<{ Querystring: EventPageListQuery }>,
     reply: FastifyReply,
   ): Promise<EventPageListResponse> {
-    const { sport, contestType } = request.query;
+    const { pages, checkTimes } = await upcomingPages(request, reply, request.query);
+    return { eventPages: pages.map(toEventPageDto), ...checkTimes };
+  }
+
+  /** Of the same kept read as the list of that contest type's pages, which the page that asks this shows too. */
+  async function getScoringProfiles(
+    request: FastifyRequest<{ Querystring: EventPageScoringProfilesQuery }>,
+    reply: FastifyReply,
+  ): Promise<EventPageScoringProfilesResponse> {
+    const { pages, checkTimes } = await upcomingPages(request, reply, request.query);
+    return { scoringProfiles: (await service.scoringProfilesOf(pages)).map(toEventPageScoringProfileDto), ...checkTimes };
+  }
+
+  /** The upcoming pages from this container's kept read, and when what they show is asked for again. */
+  async function upcomingPages(request: FastifyRequest, reply: FastifyReply, { sport, contestType }: { sport?: Sport; contestType?: ContestType }) {
     // Only a cache key: nothing ever parses it back.
     const key = [sport ?? '', contestType ?? ''].join('/');
     const now = clock();
     const { value: pages, changeAt } = await readCurrent(caches.lists, { key, changeAtOf: eventPagesChangeAt, compute: () => service.listUpcomingPages(sport, contestType) }, now);
     // One change moment for both: how long a copy is kept, and when a page asks again.
     keepPublicUntil(reply, changeAt);
-    return { eventPages: pages.map(toEventPageDto), ...toCheckTimes({ answeredAt: now, checkAgainAt: publicCheckAgainAt(request, changeAt, now, publicBrowserMs) }) };
+    return { pages, checkTimes: toCheckTimes({ answeredAt: now, checkAgainAt: publicCheckAgainAt(request, changeAt, now, publicBrowserMs) }) };
   }
 
   function getEventPage(

@@ -120,56 +120,58 @@ export function CreateContestListPage() {
         testId="create-contest-leagues"
       >
         {({ years }) => (
-          <div className="md:grid md:grid-cols-[200px_minmax(0,1fr)] md:items-start md:gap-6">
-            <SportLeagueChooser choice={shownChoice} pinned={pinned} shownOn="computer" sports={menu} testId="create-contest-leagues-column" withAllSports={false} />
-            <div className="min-w-0 space-y-5">
-              {sportLeagueCap !== null && years.length > 0 ? (
-                // Each open year's sports leagues used, as the Plan page counts them: the leagues marked used.
-                <ul className="space-y-0.5" data-testid="create-contest-sport-leagues-used">
-                  {years.map((year) => (
-                    <li key={year.championshipYear}>
-                      <Text data-testid={`create-contest-sport-leagues-used-${String(year.championshipYear)}`} tone="muted" variant="meta">
-                        {displayString('page.contests.createSportLeaguesUsed', { year: String(year.championshipYear), used: formatNumber(year.sportLeagueIds.length, locale), cap: formatNumber(sportLeagueCap, locale) })}
-                      </Text>
-                    </li>
-                  ))}
-                </ul>
-              ) : null}
-              <SportLeagueChooser choice={shownChoice} pinned={pinned} shownOn="phone" sports={menu} testId="create-contest-league-picker" withAllSports={false} />
-              <QueryState
-                error={displayString('page.contests.createLoadEventsFailed', { events: displayString('page.contests.createListEvents', { league: leagueName }) })}
-                loading={displayString('page.contests.createLoadingEvents')}
-                query={eventsQuery}
-                size="tile"
-                testId="create-contest-events"
-              >
-                {({ groups, comingSoonWithinWeeks, nextLaterStartDate }) => (groups.length === 0 ? (
-                  // The window and the next date are the list's own answer (#3977): nothing more is read.
-                  <Notice data-testid="create-contest-no-events" title={displayString('page.contests.createListEmpty', { league: leagueName, weeks: formatNumber(comingSoonWithinWeeks, locale) })} tone="info">
-                    {nextLaterStartDate === null ? null : (
-                      <Text as="p" data-testid="create-contest-next-event">
-                        {displayString('page.contests.createListEmptyNext', { league: leagueName, date: formatDateDisplay(nextLaterStartDate, displayPreferences) })}
-                      </Text>
-                    )}
-                    <Text as="p">{displayString('page.contests.createListEmptyHelp', { weeks: formatNumber(comingSoonWithinWeeks, locale) })}</Text>
-                  </Notice>
-                ) : (
-                  <div className="space-y-6">
-                    {groups.map((group) => (
-                      <div className="space-y-3" data-testid={`create-contest-group-${group.group}`} key={group.group}>
-                        <Heading level={3} variant="eyebrow">{enumLabel('ContestEventGroup', group.group)}</Heading>
-                        <div className="grid gap-2">
-                          {group.events.map((event) => (
-                            <ContestEventTile asOf={asOfRead(eventsQuery)} event={event} isComingSoon={group.group === ContestEventGroup.COMING_SOON} key={event.sportEventId} leagueCode={league.leagueCode} templateId={templateId} />
-                          ))}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
+          <SportLeagueChooser
+            choice={shownChoice}
+            lead={sportLeagueCap !== null && years.length > 0 ? (
+              // Each open year's sports leagues used, as the Plan page counts them: the leagues marked used.
+              <ul className="space-y-0.5" data-testid="create-contest-sport-leagues-used">
+                {years.map((year) => (
+                  <li key={year.championshipYear}>
+                    <Text data-testid={`create-contest-sport-leagues-used-${String(year.championshipYear)}`} tone="muted" variant="meta">
+                      {displayString('page.contests.createSportLeaguesUsed', { year: String(year.championshipYear), used: formatNumber(year.sportLeagueIds.length, locale), cap: formatNumber(sportLeagueCap, locale) })}
+                    </Text>
+                  </li>
                 ))}
-              </QueryState>
-            </div>
-          </div>
+              </ul>
+            ) : null}
+            pinned={pinned}
+            sports={menu}
+            testId="create-contest-leagues"
+            withAllSports={false}
+          >
+            <QueryState
+              error={displayString('page.contests.createLoadEventsFailed', { events: displayString('page.contests.createListEvents', { league: leagueName }) })}
+              loading={displayString('page.contests.createLoadingEvents')}
+              query={eventsQuery}
+              size="tile"
+              testId="create-contest-events"
+            >
+              {({ groups, comingSoonWithinWeeks, nextLaterStartDate }) => (groups.length === 0 ? (
+                // The window and the next date are the list's own answer (#3977): nothing more is read.
+                <Notice data-testid="create-contest-no-events" title={displayString('page.contests.createListEmpty', { league: leagueName, weeks: formatNumber(comingSoonWithinWeeks, locale) })} tone="info">
+                  {nextLaterStartDate === null ? null : (
+                    <Text as="p" data-testid="create-contest-next-event">
+                      {displayString('page.contests.createListEmptyNext', { league: leagueName, date: formatDateDisplay(nextLaterStartDate, displayPreferences) })}
+                    </Text>
+                  )}
+                  <Text as="p">{displayString('page.contests.createListEmptyHelp', { weeks: formatNumber(comingSoonWithinWeeks, locale) })}</Text>
+                </Notice>
+              ) : (
+                <div className="space-y-6">
+                  {groups.map((group) => (
+                    <div className="space-y-3" data-testid={`create-contest-group-${group.group}`} key={group.group}>
+                      <Heading level={3} variant="eyebrow">{enumLabel('ContestEventGroup', group.group)}</Heading>
+                      <div className="grid gap-2">
+                        {group.events.map((event) => (
+                          <ContestEventTile asOf={asOfRead(eventsQuery)} event={event} isComingSoon={group.group === ContestEventGroup.COMING_SOON} key={event.sportEventId} leagueCode={league.leagueCode} templateId={templateId} />
+                        ))}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ))}
+            </QueryState>
+          </SportLeagueChooser>
         )}
       </QueryState>
     </section>

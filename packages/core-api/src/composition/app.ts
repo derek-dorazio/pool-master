@@ -191,7 +191,7 @@ import { ProviderRateLimitWatch } from '../modules/ingestion/findings/provider-r
 import { createContestEntryStandingService, createContestService, createContestSettlementService } from '../modules/contests/wiring';
 import { createContestManagementService, createContestOpeningReader, createNoticeOfferingsReader } from '../modules/contest-management/wiring';
 import type { ContestEventList } from '../modules/contest-management/event-list';
-import { ContestConfigTemplateService, type ContestTypeCatalogSport } from '../modules/contest-config-templates/service';
+import { ContestConfigTemplateService, type ContestTypeCatalog } from '../modules/contest-config-templates/service';
 import { SportLeagueSetupChecksService } from '../modules/sport-catalog/sport-league-setup-checks';
 import { SportLeagueOverviewService } from '../modules/sport-catalog/sport-league-overview';
 import { SeasonAdminService } from '../modules/sport-catalog/season-admin-service';
@@ -204,7 +204,7 @@ import { planPreviewEndingJobHandler } from '../modules/notifications/plan-previ
 import { memberJoinedAtOnceJobHandler, memberJoinedNextDayJobHandler } from '../modules/notifications/member-joined-job-handler';
 import { joinWelcomeJobHandler } from '../modules/leagues/join-welcome-job';
 import { commissionerNoticeJobHandler, commissionerNoticesJobHandler, commissionerNoticesPageJobHandler } from '../modules/notifications/commissioner-notices-job-handler';
-import { recheckAllRemindersJobHandler, recheckEventRemindersJobHandler } from '../modules/notifications/recheck-reminders-job';
+import { recheckRemindersJobHandler } from '../modules/notifications/recheck-reminders-job';
 import { EntryReminderSends } from '../modules/notifications/entry-reminder-sends';
 import { contestEntryRemindersJobHandler, sendContestEntryReminderJobHandler } from '../modules/notifications/entry-reminders-job-handler';
 import { contestLiveStandingsJobHandler, contestStandingsMomentJobHandler, sportEventLiveStandingsJobHandler } from '../modules/notifications/live-standings-job-handler';
@@ -328,6 +328,7 @@ export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges
   // One email outbox for the whole app; EMAIL_CONFIG and the league's plan decide on every email whether it is queued.
   const { email, sender: emailSender, deliveryEvents, preferences: emailPreferences, test: emailTest, retention: emailRetention, systemEmails } = createEmailOutbox({
     ports,
+    delivery: owners.email.emailDelivery,
     unitOfWork: routeUnitOfWork,
     readConfig: () => appSettings.get(EMAIL_SETTINGS),
     planEntitlements,
@@ -1105,8 +1106,7 @@ export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges
     REFRESH_SLOT_TIEBREAKERS: (payload) => slotTiebreakers.refresh([payload.sportEventId]),
     REFRESH_SEASON_SLOT_DATES: (payload) => seasonSlotDates.refreshFromGames([payload.sportEventId]),
     REFRESH_EVENT_LOCKS: (payload) => lockTimes.refreshEventLocks([payload.sportEventId]),
-    RECHECK_EVENT_REMINDERS: recheckEventRemindersJobHandler(ports.contests, now),
-    RECHECK_ALL_REMINDERS: recheckAllRemindersJobHandler(ports.contests, now),
+    RECHECK_REMINDERS: recheckRemindersJobHandler(ports.contests, now),
     VOID_UNPLAYED_GAME_PICKS: voidUnplayedGamePicksJobHandler(gamePickVoids),
     REOPEN_VOIDED_ENTRY_WEEKS: reopenVoidedEntryWeeksJobHandler(gamePickVoids),
     TELL_SETTLED_EVENT_START: (payload) => sportEventServices.sportEvents.tellSettledStart(payload.sportEventId),
@@ -1250,7 +1250,7 @@ export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges
   app.register(historyModule, { prefix: '/api/v1/leagues/:id/history', planEntitlements, closedYears: ports.leagueChampionshipYears, historyService, leagueMemberships: ports.leagueMemberships });
   // The contest types pages' one grouping (#3977): its template module answers from it, and a sport
   // league save clears it, since it lists only switched-on leagues.
-  const contestTypesCatalogCache = new ReadCache<ContestTypeCatalogSport[]>(publicReadTtlMs);
+  const contestTypesCatalogCache = new ReadCache<ContestTypeCatalog>(publicReadTtlMs);
   app.register(contestConfigTemplatesModule, {
     prefix: '/api/v1/contest-config-templates',
     cdn,
