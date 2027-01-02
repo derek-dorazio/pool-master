@@ -8,6 +8,7 @@ import type { EventEmailDelivery } from '@poolmaster/shared/domain';
 import { forgettingReads, ReadMemoKey } from '../core/request-read-memo';
 import type { ClientFor } from '../composition/model-owners';
 import { updateLeague } from './prisma-league-repository';
+import { BY_SPORT_LEAGUE_ORDER } from './sport-league-order';
 
 export class PrismaLeagueFavoriteSportLeagueRepository implements LeagueFavoriteSportLeagueRepository {
   constructor(private readonly prisma: ClientFor<'leagues'>) {}
@@ -16,7 +17,7 @@ export class PrismaLeagueFavoriteSportLeagueRepository implements LeagueFavorite
     const rows = await this.prisma.leagueFavoriteSportLeague.findMany({
       where: { leagueId, sportLeague: { isActive: true } },
       select: { sportLeagueId: true },
-      orderBy: [{ sportLeague: { sport: { displayOrder: 'asc' } } }, { sportLeague: { name: 'asc' } }],
+      orderBy: BY_SPORT_LEAGUE_ORDER,
     });
     return rows.map((row) => row.sportLeagueId);
   }

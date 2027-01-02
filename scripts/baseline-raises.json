@@ -6215,6 +6215,12 @@
       "key": "customPointsProblem",
       "now": 0,
       "reason": "retired by #4267"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "extendLeaguePlanRenewal",
+      "now": 0,
+      "reason": "retired by #4603"
     }
   ]
 }

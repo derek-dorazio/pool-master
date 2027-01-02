@@ -23,8 +23,8 @@ export interface ApiErrorDetailsByCode {
   LEAGUE_ALREADY_MEMBER: LeagueMemberRefusalDetails;
   LEAGUE_CODE_CONFLICT: LeagueCodeRefusalDetails;
   LEAGUE_CODE_RESERVED: LeagueCodeRefusalDetails;
-  LEAGUE_PLAN_BELOW_PREVIEW: LeaguePlanRefusalDetails;
   LEAGUE_FEATURE_SWITCHED_OFF: PlanFeatureRefusalDetails;
+  LEAGUE_PLAN_BELOW_PREVIEW: LeaguePlanRefusalDetails;
   PLAN_FEATURE_NOT_INCLUDED: PlanFeatureRefusalDetails;
   PLAN_SPORTS_LEAGUE_LIMIT_REACHED: PlanLimitRefusalDetails;
   PLATFORM_TIER_PROFILE_TIER_TOO_SMALL: PlayoffTierTooSmallDetails;
@@ -67,8 +67,8 @@ const DETAILED_ERROR_CODES: Readonly<Record<DetailedErrorCode, true>> = {
   LEAGUE_ALREADY_MEMBER: true,
   LEAGUE_CODE_CONFLICT: true,
   LEAGUE_CODE_RESERVED: true,
-  LEAGUE_PLAN_BELOW_PREVIEW: true,
   LEAGUE_FEATURE_SWITCHED_OFF: true,
+  LEAGUE_PLAN_BELOW_PREVIEW: true,
   PLAN_FEATURE_NOT_INCLUDED: true,
   PLAN_SPORTS_LEAGUE_LIMIT_REACHED: true,
   PLATFORM_TIER_PROFILE_TIER_TOO_SMALL: true,

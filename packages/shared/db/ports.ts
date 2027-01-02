@@ -291,7 +291,7 @@ export interface LeagueSetupFacts {
   hasEmailInvitation: boolean;
   /** Whether a join link was ever made, shared or not. */
   hasJoinLink: boolean;
-  /** Whether the league has a favorite sport league (#2709). */
+  /** Whether the league has a favorite sport league (#2709) that is on; one turned off is kept but not counted (#4267). */
   hasFavorite: boolean;
   /** When a commissioner first saved the championship and cups switches (#2667). */
   championshipsChosenAt: Date | null;
