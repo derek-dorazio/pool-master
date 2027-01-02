@@ -200,7 +200,7 @@ describe("PublicInviteJoinPage", () => {
 
   it("takes a form or actions, never both, and shows the invitation alone when given neither", async () => {
     type Props = PublicInviteJoinPageProps<ReturnType<typeof readOf>>;
-    type Neither = Omit<Props, "actions" | "form" | "handWiredForm">;
+    type Neither = Omit<Props, "actions" | "form">;
     type Form = { form: NonNullable<Props["form"]> };
     type Actions = { actions: NonNullable<Props["actions"]> };
     expectTypeOf<Neither & Form>().toExtend<Props>();

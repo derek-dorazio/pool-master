@@ -1,61 +1,21 @@
 import { zUpdateLeagueChampionshipSettingsRequest } from '@poolmaster/contract/sdk/schemas';
-import { displayString } from '@poolmaster/contract/display-strings';
-import { LeagueFeatureSwitch, PointsProfileKind, PointsSource, PlanFeature } from '@poolmaster/contract';
-import { zodResolver } from '@hookform/resolvers/zod';
-import { useState } from 'react';
-import { useForm } from 'react-hook-form';
-import { useLocation, useNavigate } from 'react-router';
-import { z } from 'zod';
+import { displayString, enumLabel } from '@poolmaster/contract/display-strings';
+import { assertNever, LeagueFeatureSwitch, PointsProfileKind, PointsSource, PlanFeature } from '@poolmaster/contract';
+import { useLocation, useNavigate, useParams } from 'react-router';
 import { getLeagueQueryKey, listLeaguesQueryKey, updateLeagueChampionshipSettingsMutation, type ChampionshipProfilesResponse, type LeagueDto } from '@/lib/api';
-import { formPageSave } from '@/lib/form-page-save';
 import { readsOf } from '@/lib/api-reads';
-import { apiWrite, useWrite } from '@/lib/api-writes';
+import { apiWrite } from '@/lib/api-writes';
+import { pathTo } from '@/features/app-shell/navigation/pages';
 import { leagueContextReads } from '@/features/leagues/league-cache';
 import { buildLeagueAdminPath, buildLeaguePath, isOpenedFromSetupGuide } from '@/features/leagues/league-routing';
-import { ActiveLeaguePage } from '@/features/leagues/active-league-page';
 import { setupGuideReads } from '@/features/leagues/components';
+import { leagueContextQueryOptions, useLeagueContext } from '@/features/leagues/use-league-context';
 import { planUnlocking } from '@/features/plans/plan-features';
-import { PlanNote } from '@/features/plans/components';
-import { championshipReads, useCurrentChampionshipYear, useChampionshipProfilesQuery } from './use-championship-query';
+import { actionOf, FormPage, PageByRead, refusalOf, StatusPage } from '@/features/shared/ui';
+import type { StatedRefusal } from '@/features/shared/ui';
+import { championshipProfilesQueryOptions, championshipReads, currentChampionshipYearQueryOptions } from './use-championship-query';
 import { cupReads } from './use-cups-query';
-import { Checkbox, ChoiceCard, ChoiceCardText, FormField, HandWiredFormPage, FormSection, Input, Notice, QueryState, Text, formatNumberList, formText, requestMaxLength } from '@/features/shared/ui';
-import {
-  championshipProfileWords,
-  customPlaces,
-  parseCustomPoints,
-  pointsProfileWords,
-  previewRows,
-  profileById,
-  type CustomPointsLimits,
-} from './cup-settings-view';
-
-/** The form's choice for the league's own custom points, beside the platform profiles' ids. */
-const CUSTOM_CHOICE = 'custom';
-
-const CUP_NAME_MAX = requestMaxLength(zUpdateLeagueChampionshipSettingsRequest.options[0].shape.cupName);
-
-/** The form's checks, with the custom points bounds the profiles read sent. */
-function championshipSettingsFormSchema(limits: CustomPointsLimits) {
-  return z.object({
-    isChampionshipOn: z.boolean(),
-    areCupsOn: z.boolean(),
-    cupName: formText()
-      .min(1, { error: () => displayString('page.championships.championshipSettingsNameRequired') })
-      .max(CUP_NAME_MAX, { error: () => displayString('page.championships.championshipSettingsNameTooLong', { max: CUP_NAME_MAX }) }),
-    pointsChoice: z.string().min(1),
-    customPoints: z.string(),
-    platformChampionshipProfileId: z.string().min(1),
-    hallOfLameVisible: z.boolean(),
-  }).superRefine((values, context) => {
-    if (values.pointsChoice !== CUSTOM_CHOICE) {
-      return;
-    }
-    const parsed = parseCustomPoints(values.customPoints, limits);
-    if (parsed.error !== null) {
-      context.addIssue({ code: 'custom', message: parsed.error, path: ['customPoints'] });
-    }
-  });
-}
+import { championshipProfileWords, pointsProfileWords, previewRows } from './cup-settings-view';
 
 const championshipSettingsWrite = apiWrite(updateLeagueChampionshipSettingsMutation, {
   // Open cups and the open year score on the profiles as they stand, and the championship is
@@ -70,316 +30,215 @@ const championshipSettingsWrite = apiWrite(updateLeagueChampionshipSettingsMutat
     listLeaguesQueryKey(),
   ],
   saved: () => ({ title: displayString('page.championships.championshipSettingsSaved'), tone: 'success' }),
+  refused: { fallback: displayString('page.championships.championshipSettingsWeCouldNot2') },
   log: { feature: 'edit-championship-settings-page', action: 'league.championshipSettings.save' },
 });
 
-type ChampionshipSettingsFormValues = z.infer<ReturnType<typeof championshipSettingsFormSchema>>;
+const SWITCH_OPTIONS = [LeagueFeatureSwitch.ON, LeagueFeatureSwitch.OFF].map((value) => ({
+  value,
+  get label() {
+    return enumLabel('LeagueFeatureSwitch', value);
+  },
+}));
+
+/** What each switch says under itself, by where it stands. */
+const CHAMPIONSHIP_SWITCH_WORDS: Record<LeagueFeatureSwitch, (cup: string) => string> = {
+  [LeagueFeatureSwitch.ON]: (cup) => displayString('page.leagues.switchesChampionshipPitch', { cup }),
+  [LeagueFeatureSwitch.OFF]: () => displayString('page.leagues.switchesOffNote'),
+};
+
+const CUPS_SWITCH_WORDS: Record<LeagueFeatureSwitch, () => string> = {
+  [LeagueFeatureSwitch.ON]: () => displayString('page.leagues.switchesCupsPitch'),
+  [LeagueFeatureSwitch.OFF]: () => displayString('page.leagues.switchesOffNote'),
+};
+
+/** The line naming the plan that has a setting the league's plan leaves out; undefined when it has it. */
+function lockedBy(league: LeagueDto, feature: PlanFeature): string | undefined {
+  const plan = planUnlocking(league, feature);
+  return plan === null ? undefined : displayString('page.leagues.settingsIncludedWith', { plan: enumLabel('LeaguePlan', plan) });
+}
+
+/** What each place earns, on one line: "1st 10 · 2nd 6". */
+function placesLine(places: readonly { place: number; points: number | string }[]): string {
+  return previewRows(places).map(({ place, points }) => `${place} ${points}`).join(' · ');
+}
 
 /**
  * Championship settings: the one place to set up a league's championship and cups (#4123). Whether
- * each shows (#2667), the championship's name, the points profile every cup and the championship
- * score on, which contests the championship counts, and whether the record book shows its Hall of
- * Lame, all in one save. The choices and their previews come from the API (#2035). The page opens
- * on every plan: a setting the plan leaves out is disabled, with the lowest plan that has it.
+ * each shows (#2667), the championship's name, the points every cup and the championship score on,
+ * which contests the championship counts, and whether the record book shows its Hall of Lame, all
+ * in one save. The choices and their previews come from the API (#2035). The page opens on every
+ * plan: a setting the plan leaves out is locked at what is saved, naming the lowest plan with it.
  */
 export function EditChampionshipSettingsPage() {
-  return <ActiveLeaguePage>{(league) => <ChampionshipSettingsLoader league={league} />}</ActiveLeaguePage>;
-}
-
-/** Reads the league's current year and what its settings pick from, then the form. */
-function ChampionshipSettingsLoader({ league }: { league: LeagueDto }) {
-  // The year the counts are for, and shown in front of the name, is the league's current one (#2021).
-  const currentYear = useCurrentChampionshipYear(league.id);
-  const { data, error, errorUpdatedAt, isError, isFetching, isSuccess, refetch } = useChampionshipProfilesQuery(league.id, currentYear);
-  // The form takes the league's points once, as it opens, so it opens on the API's latest answer:
-  // after a save, the one still in the cache names the points the league was on before.
-  const [isOpen, setIsOpen] = useState(false);
-  const isLatest = !isFetching && isSuccess;
-  if (isLatest && !isOpen) setIsOpen(true);
-  const profilesQuery = { data: isOpen || isLatest ? data : undefined, error, errorUpdatedAt, isError, isFetching, refetch };
+  const { leagueCode = '' } = useParams<{ leagueCode: string }>();
+  const leagueId = useLeagueContext(leagueCode).league?.id ?? '';
+  const location = useLocation();
+  const back = { back: { label: displayString('page.leagues.contextGuardBackToWelcome'), to: pathTo('welcome') } };
+  const words = {
+    failed: displayString('page.championships.championshipSettingsWeCouldNot'),
+    loading: displayString('page.championships.championshipSettingsLoadingTheChampionship'),
+    testId: 'edit-championships',
+  };
   return (
-    <QueryState error={displayString('page.championships.championshipSettingsWeCouldNot')} loading={displayString('page.championships.championshipSettingsLoadingTheChampionship')} query={profilesQuery} testId="edit-championships">
-      {(profiles) => (
-        // Keyed by the league so a background refetch never overwrites the draft
-        // (rules/react-ui-rules.md §5 Server Data Form-State Hazard).
-        <ChampionshipSettingsForm currentYear={currentYear} key={league.id} league={league} profiles={profiles} />
-      )}
-    </QueryState>
+    <PageByRead
+      {...words}
+      // The year the counts are for, and shown in front of the name, is the league's current one (#2021).
+      reads={{ context: leagueContextQueryOptions(leagueCode), year: currentChampionshipYearQueryOptions(leagueId) }}
+      wayBack={{ context: back, year: back }}
+    >
+      {({ context: { changeRefusal, league }, year: { currentYear } }) => (currentYear === null ? (
+        <StatusPage
+          action={actionOf.goes({ label: displayString('page.shared.buttonBack'), to: returnPathOf(league, location.state) })}
+          body={displayString('page.championships.settingsNoYearBody')}
+          kind="notFound"
+          testId="edit-championships-no-year"
+          title={displayString('page.championships.settingsNoYearTitle')}
+        />
+      ) : (
+        <PageByRead {...words} reads={{ profiles: championshipProfilesQueryOptions(league.id, currentYear) }} wayBack={{ profiles: back }}>
+          {({ profiles }) => (
+            // Keyed by the league so another league starts its own form.
+            <ChampionshipSettingsForm currentYear={currentYear} key={league.id} league={league} profiles={profiles} refusal={refusalOf('LeagueChangeRefusal', changeRefusal)} />
+          )}
+        </PageByRead>
+      ))}
+    </PageByRead>
   );
 }
 
-/** What the first places earn on the points chosen, so the commissioner sees what it pays. */
-function PointsPreview({ places }: { places: readonly { place: number; points: number }[] | null }) {
-  if (places === null) {
-    return <Text as="p" data-testid="championship-points-preview-empty" variant="meta">{displayString('page.championships.championshipSettingsEnterTheCustom')}</Text>;
-  }
-  return (
-    <div className="space-y-2" data-testid="championship-points-preview">
-      <ol className="grid grid-cols-5 gap-2 text-center text-sm">
-        {previewRows(places).map((row) => (
-          <li className="rounded-xl bg-muted/40 px-2 py-2" data-testid={`championship-points-preview-${row.place}`} key={row.place}>
-            <Text as="div" variant="caption">{row.place}</Text>
-            <Text size="inherit" variant="value" weight="semibold">{row.points}</Text>
-          </li>
-        ))}
-      </ol>
-    </div>
-  );
+/** Save and Cancel go back to where the page was opened: League Home's setup guide, or League settings. */
+function returnPathOf(league: LeagueDto, state: unknown): string {
+  return isOpenedFromSetupGuide(state) ? buildLeaguePath(league.leagueCode) : buildLeagueAdminPath(league.leagueCode);
 }
 
-/** One of the page's on or off settings: its box, its name and what it is, and the plan note when the plan leaves it out. */
-function OnOffSetting({ description, feature, isChecked, isPending, league, name, onChange, testId }: {
-  description?: string;
-  feature: PlanFeature;
-  isChecked: boolean;
-  isPending: boolean;
-  league: LeagueDto;
-  name: string;
-  onChange: (isChecked: boolean) => void;
-  testId: string;
-}) {
-  const unlockedBy = planUnlocking(league, feature);
-  const isLocked = unlockedBy !== null;
-  return (
-    <div className="space-y-1">
-      <label className="flex items-start gap-3">
-        <Checkbox checked={isChecked} data-testid={testId} disabled={isPending || isLocked} onChange={(event) => onChange(event.target.checked)} />
-        <div>
-          <Text as="div" tone={isLocked ? 'muted' : undefined} variant="strong">{name}</Text>
-          {description ? <Text as="div" variant="meta">{description}</Text> : null}
-        </div>
-      </label>
-      {unlockedBy === null ? null : <PlanNote leagueCode={league.leagueCode} plan={unlockedBy} testId={`${testId}-plan`} />}
-    </div>
-  );
-}
-
-function ChampionshipSettingsForm({ currentYear, league, profiles }: { currentYear: number | null; league: LeagueDto; profiles: ChampionshipProfilesResponse }) {
+function ChampionshipSettingsForm({ currentYear, league, profiles, refusal }: { currentYear: number; league: LeagueDto; profiles: ChampionshipProfilesResponse; refusal: StatedRefusal | null }) {
   const navigate = useNavigate();
   const location = useLocation();
-  // Save and Cancel go back to where the page was opened: League Home's setup guide, or League settings.
-  const returnPath = isOpenedFromSetupGuide(location.state) ? buildLeaguePath(league.leagueCode) : buildLeagueAdminPath(league.leagueCode);
-  const { currentPoints, pointsProfiles } = profiles;
-  const form = useForm<ChampionshipSettingsFormValues>({
-    resolver: zodResolver(championshipSettingsFormSchema(profiles)),
-    defaultValues: {
-      isChampionshipOn: league.championshipSwitch === LeagueFeatureSwitch.ON,
-      areCupsOn: league.cupsSwitch === LeagueFeatureSwitch.ON,
-      cupName: league.cupName,
-      pointsChoice: currentPoints.pointsSource === PointsSource.CUSTOM ? CUSTOM_CHOICE : currentPoints.platformPointsProfileId,
-      customPoints: currentPoints.pointsSource === PointsSource.CUSTOM ? formatNumberList(currentPoints.customPoints) : '',
-      platformChampionshipProfileId: league.platformChampionshipProfileId,
-      hallOfLameVisible: league.hallOfLameVisible,
-    },
-  });
-  const pointsChoice = form.watch('pointsChoice');
-  const customPoints = form.watch('customPoints');
-  const championshipChoice = form.watch('platformChampionshipProfileId');
-  const cupName = formText().parse(form.watch('cupName'));
-  const hallOfLameVisible = form.watch('hallOfLameVisible');
-  const isChampionshipOn = form.watch('isChampionshipOn');
-  const areCupsOn = form.watch('areCupsOn');
+  const returnPath = returnPathOf(league, location.state);
+  const { championshipProfiles, currentPoints, finalContestCount, pointsProfiles, previewEntryCount } = profiles;
   // The name, the points and the contests counted are one feature of the plan.
-  const cupSettingsUnlockedBy = planUnlocking(league, PlanFeature.CUP_SETTINGS);
-  const isCupSettingsLocked = cupSettingsUnlockedBy !== null;
-  const cupSettingsNote = (testId: string) => (cupSettingsUnlockedBy === null
-    ? null
-    : <PlanNote leagueCode={league.leagueCode} plan={cupSettingsUnlockedBy} testId={testId} />);
-  const chosenProfile = profileById(pointsProfiles, pointsChoice);
-  const typed = pointsChoice === CUSTOM_CHOICE ? parseCustomPoints(customPoints, profiles) : null;
-  const previewPlaces = typed === null ? chosenProfile?.preview ?? null : typed.points === null ? null : customPlaces(typed.points);
-  const chosenCounting = profileById(profiles.championshipProfiles, championshipChoice);
+  const cupSettingsLocked = lockedBy(league, PlanFeature.CUP_SETTINGS);
+  const championshipLocked = lockedBy(league, PlanFeature.CHAMPIONSHIP);
+  const cupsLocked = lockedBy(league, PlanFeature.CUP_STANDINGS);
+  const recordBookLocked = lockedBy(league, PlanFeature.RECORD_BOOK);
+  const isAnyLocked = [cupSettingsLocked, championshipLocked, cupsLocked, recordBookLocked].some((line) => line !== undefined);
 
-  const save = useWrite(championshipSettingsWrite);
-  const requestOf = (values: ChampionshipSettingsFormValues) => {
-    // Points the plan locks go back as the league has them. The resolver has checked custom points.
-    const points = isCupSettingsLocked
-      ? currentPoints
-      : values.pointsChoice === CUSTOM_CHOICE
-        ? { pointsSource: PointsSource.CUSTOM, customPoints: parseCustomPoints(values.customPoints, profiles).points ?? [] }
-        : { pointsSource: PointsSource.PROFILE, platformPointsProfileId: values.pointsChoice };
-    return {
-      path: { id: league.id },
-      body: {
-        championshipSwitch: values.isChampionshipOn ? LeagueFeatureSwitch.ON : LeagueFeatureSwitch.OFF,
-        cupsSwitch: values.areCupsOn ? LeagueFeatureSwitch.ON : LeagueFeatureSwitch.OFF,
-        cupName: values.cupName,
-        ...points,
-        platformChampionshipProfileId: values.platformChampionshipProfileId,
-        hallOfLameVisible: values.hallOfLameVisible,
-      },
-    };
+  /** The line under Points: what the chosen profile, or the points typed, pay each place. */
+  const pointsLine = (source: PointsSource | '', profileId: string, typed: readonly (number | string)[]): string => {
+    switch (source) {
+      case PointsSource.CUSTOM:
+        return typed.length === 0
+          ? displayString('page.championships.championshipSettingsEnterTheCustom')
+          : displayString('page.championships.pointsPreview', { line: placesLine(typed.map((points, index) => ({ place: index + 1, points }))) });
+      case PointsSource.PROFILE: {
+        const chosen = pointsProfiles.find((profile) => profile.id === profileId);
+        return chosen === undefined ? '' : profileLine(chosen);
+      }
+      // No choice yet: a form's choice can stand empty.
+      case '':
+        return '';
+      default:
+        return assertNever(source);
+    }
+  };
+
+  const profileLine = ({ kind, preview }: ChampionshipProfilesResponse['pointsProfiles'][number]): string => {
+    const line = placesLine(preview);
+    switch (kind) {
+      case PointsProfileKind.TABLE:
+        return displayString('page.championships.pointsPreview', { line });
+      // Field-beaten points depend on how many entered, so the line says the field it is for.
+      case PointsProfileKind.FIELD_BEATEN:
+        return displayString('page.championships.pointsPreviewOfField', { n: previewEntryCount, line });
+      default:
+        return assertNever(kind);
+    }
   };
 
   return (
-    <HandWiredFormPage
+    <FormPage
       cancelTo={returnPath}
-      {...formPageSave(form, save, {
-        errorFallback: displayString('page.championships.championshipSettingsWeCouldNot2'),
-        request: requestOf,
-        then: () => void navigate(returnPath),
-      })}
-      pendingLabel={displayString('page.championships.championshipSettingsSaving')}
-      submitLabel={displayString('page.championships.championshipSettingsSaveSettings')}
-      submitTestId="edit-championships-save"
-      testId="edit-championships-page"
+      fields={(field) => [
+        field.section({ title: displayString('page.leagues.switchesTitle'), help: displayString('page.leagues.switchesHelp') }, [
+          field.choice('championshipSwitch', {
+            label: displayString('page.leagues.switchesChampionship'),
+            locked: championshipLocked,
+            options: SWITCH_OPTIONS,
+            helperText: ({ championshipSwitch }) => (championshipSwitch === '' ? '' : CHAMPIONSHIP_SWITCH_WORDS[championshipSwitch](league.cupName)),
+          }),
+          field.choice('cupsSwitch', {
+            label: displayString('page.leagues.switchesCups'),
+            locked: cupsLocked,
+            options: SWITCH_OPTIONS,
+            helperText: ({ cupsSwitch }) => (cupsSwitch === '' ? '' : CUPS_SWITCH_WORDS[cupsSwitch]()),
+          }),
+        ]),
+        field.section({
+          title: displayString('page.championships.championshipSettingsName'),
+          help: displayString('page.championships.settingsNameHelpExample', { year: currentYear, cup: league.cupName }),
+        }, [
+          field.text('cupName', { label: displayString('page.championships.championshipSettingsChampionshipName'), locked: cupSettingsLocked }),
+        ]),
+        field.section({ title: displayString('page.championships.championshipSettingsPoints'), help: displayString('page.championships.settingsPointsHelp') }, [
+          field.choice('pointsSource', {
+            label: displayString('page.championships.settingsPointsLabel'),
+            locked: cupSettingsLocked,
+            look: 'cards',
+            options: [
+              ...pointsProfiles.map((profile) => {
+                const words = pointsProfileWords(profile);
+                return { value: PointsSource.PROFILE, sets: { field: 'platformPointsProfileId' as const, value: profile.id }, label: words.name, description: words.description ?? undefined };
+              }),
+              { value: PointsSource.CUSTOM, label: displayString('page.championships.championshipSettingsCustom'), description: displayString('page.championships.championshipSettingsYourOwnPoints') },
+            ],
+            helperText: ({ customPoints, platformPointsProfileId, pointsSource }) => pointsLine(pointsSource, platformPointsProfileId, customPoints),
+          }),
+          field.numbers('customPoints', { label: displayString('page.championships.championshipSettingsCustomPoints'), locked: cupSettingsLocked }),
+        ]),
+        field.section({
+          title: displayString('page.championships.championshipSettingsContestsCounted'),
+          help: displayString('page.championships.settingsCountedHelpYear', { year: currentYear }),
+        }, [
+          field.choice('platformChampionshipProfileId', {
+            label: displayString('page.championships.settingsCountedLabel'),
+            locked: cupSettingsLocked,
+            look: 'cards',
+            options: championshipProfiles.map((profile) => {
+              const words = championshipProfileWords(profile);
+              const soFar = displayString('page.championships.settingsCountedSoFar', { counted: profile.countedContestCount, final: finalContestCount });
+              return { value: profile.id, label: words.name, description: `${words.description ?? ''} ${soFar}`.trim() };
+            }),
+            helperText: ({ platformChampionshipProfileId }) => {
+              const countsNone = finalContestCount > 0 && championshipProfiles.find((profile) => profile.id === platformChampionshipProfileId)?.countedContestCount === 0;
+              const rescores = displayString('page.championships.championshipSettingsAChangeRescores');
+              return countsNone ? `${displayString('page.championships.championshipSettingsThisChoiceCounts')} ${rescores}` : rescores;
+            },
+          }),
+        ]),
+        field.section({ title: displayString('page.championships.championshipSettingsRecordBook'), help: displayString('page.championships.championshipSettingsTheRecordBook') }, [
+          field.yesNo('hallOfLameVisible', { label: displayString('page.championships.championshipSettingsShowTheHall'), locked: recordBookLocked }),
+        ]),
+      ]}
+      key={league.id}
+      otherWay={isAnyLocked ? { label: displayString('page.shared.lockedSeePlans'), to: pathTo('leaguePlan', { leagueCode: league.leagueCode }) } : undefined}
+      refusal={refusal}
+      request={(values) => ({ path: { id: league.id }, body: values })}
+      schema={zUpdateLeagueChampionshipSettingsRequest}
+      testId="edit-championships"
+      then={() => void navigate(returnPath)}
       title={displayString('page.championships.championshipSettingsTitle')}
-    >
-      <FormSection help={displayString('page.leagues.switchesHelp')} testId="edit-championships-switches" title={displayString('page.leagues.switchesTitle')}>
-        <OnOffSetting
-          description={displayString('page.leagues.switchesChampionshipPitch', { cup: league.cupName })}
-          feature={PlanFeature.CHAMPIONSHIP}
-          isChecked={isChampionshipOn}
-          isPending={save.isPending}
-          league={league}
-          name={displayString('page.leagues.switchesChampionship')}
-          onChange={(isChecked) => form.setValue('isChampionshipOn', isChecked, { shouldDirty: true })}
-          testId="edit-championships-championship"
-        />
-        <OnOffSetting
-          description={displayString('page.leagues.switchesCupsPitch')}
-          feature={PlanFeature.CUP_STANDINGS}
-          isChecked={areCupsOn}
-          isPending={save.isPending}
-          league={league}
-          name={displayString('page.leagues.switchesCups')}
-          onChange={(isChecked) => form.setValue('areCupsOn', isChecked, { shouldDirty: true })}
-          testId="edit-championships-cups"
-        />
-        {isChampionshipOn && areCupsOn ? null : (
-          <Notice data-testid="edit-championships-off-note">{displayString('page.leagues.switchesOffNote')}</Notice>
-        )}
-      </FormSection>
-
-      <FormSection
-        help={cupName && currentYear !== null
-          ? displayString('page.championships.settingsNameHelpExample', { year: currentYear, cup: cupName })
-          : displayString('page.championships.settingsNameHelp')}
-        testId="edit-championships-name-section"
-        title={displayString('page.championships.championshipSettingsName')}
-      >
-        {cupSettingsNote('edit-championships-name-plan')}
-        <FormField error={form.formState.errors.cupName?.message} id="edit-championships-name" label={displayString('page.championships.championshipSettingsChampionshipName')}>
-          <Input
-            data-testid="edit-championships-name"
-            disabled={save.isPending || isCupSettingsLocked}
-            id="edit-championships-name"
-            type="text"
-            {...form.register('cupName')}
-          />
-        </FormField>
-      </FormSection>
-
-      <FormSection
-        help={chosenProfile?.kind === PointsProfileKind.FIELD_BEATEN
-          ? displayString('page.championships.settingsPointsHelpPreview', { n: profiles.previewEntryCount })
-          : displayString('page.championships.settingsPointsHelp')}
-        testId="edit-championships-points-section"
-        title={displayString('page.championships.championshipSettingsPoints')}
-      >
-        {cupSettingsNote('edit-championships-points-plan')}
-        <div aria-label={displayString('page.championships.championshipSettingsPoints')} className="grid gap-2" role="radiogroup">
-          {pointsProfiles.map((profile) => {
-            const words = pointsProfileWords(profile);
-            return (
-              <ChoiceCard
-                isDisabled={save.isPending || isCupSettingsLocked}
-                isSelected={profile.id === pointsChoice}
-                key={profile.id}
-                onSelect={() => form.setValue('pointsChoice', profile.id, { shouldDirty: true })}
-                testId={`edit-championships-points-${profile.code}`}
-              >
-                <ChoiceCardText description={words.description ?? undefined} label={words.name} />
-              </ChoiceCard>
-            );
-          })}
-          <ChoiceCard
-            isDisabled={save.isPending || isCupSettingsLocked}
-            isSelected={pointsChoice === CUSTOM_CHOICE}
-            onSelect={() => form.setValue('pointsChoice', CUSTOM_CHOICE, { shouldDirty: true })}
-            testId="edit-championships-points-custom"
-          >
-            <ChoiceCardText description={displayString('page.championships.championshipSettingsYourOwnPoints')} label={displayString('page.championships.championshipSettingsCustom')} />
-          </ChoiceCard>
-        </div>
-
-        {pointsChoice === CUSTOM_CHOICE ? (
-          <FormField
-            error={form.formState.errors.customPoints?.message}
-            id="edit-championships-custom-points"
-            label={displayString('page.championships.championshipSettingsCustomPoints')}
-          >
-            <Input
-              data-testid="edit-championships-custom-points"
-              disabled={save.isPending || isCupSettingsLocked}
-              id="edit-championships-custom-points"
-              inputMode="numeric"
-              placeholder="10, 6, 4, 3, 2, 1"
-              type="text"
-              {...form.register('customPoints')}
-            />
-          </FormField>
-        ) : null}
-
-        <div className="space-y-2">
-          <Text as="div" variant="strong">{displayString('page.championships.championshipSettingsWhatEachPlace')}</Text>
-          <PointsPreview places={previewPlaces} />
-        </div>
-      </FormSection>
-
-      <FormSection
-        help={currentYear === null
-          ? displayString('page.championships.settingsCountedHelp')
-          : displayString('page.championships.settingsCountedHelpYear', { year: currentYear })}
-        testId="edit-championships-counting-section"
-        title={displayString('page.championships.championshipSettingsContestsCounted')}
-      >
-        {cupSettingsNote('edit-championships-counting-plan')}
-        <div aria-label={displayString('page.championships.championshipSettingsContestsCounted')} className="grid gap-2" role="radiogroup">
-          {profiles.championshipProfiles.map((profile) => {
-            const words = championshipProfileWords(profile);
-            return (
-              <ChoiceCard
-                isDisabled={save.isPending || isCupSettingsLocked}
-                isSelected={profile.id === championshipChoice}
-                key={profile.id}
-                onSelect={() => form.setValue('platformChampionshipProfileId', profile.id, { shouldDirty: true })}
-                testId={`edit-championships-counting-${profile.code}`}
-              >
-                <ChoiceCardText
-                  description={`${words.description ?? ''} ${displayString('page.championships.settingsCountedSoFar', { counted: profile.countedContestCount, final: profiles.finalContestCount })}`.trim()}
-                  label={words.name}
-                />
-              </ChoiceCard>
-            );
-          })}
-        </div>
-        {chosenCounting !== null && chosenCounting.countedContestCount === 0 && profiles.finalContestCount > 0 ? (
-          <Notice data-testid="championship-counting-none-note" tone="warning">
-            {displayString('page.championships.championshipSettingsThisChoiceCounts')}
-          </Notice>
-        ) : null}
-      </FormSection>
-
-      <Notice data-testid="championship-points-change-note">
-        {displayString('page.championships.championshipSettingsAChangeRescores')}
-      </Notice>
-
-      <FormSection
-        help={displayString('page.championships.championshipSettingsTheRecordBook')}
-        testId="edit-championships-record-book-section"
-        title={displayString('page.championships.championshipSettingsRecordBook')}
-      >
-        <OnOffSetting
-          feature={PlanFeature.RECORD_BOOK}
-          isChecked={hallOfLameVisible}
-          isPending={save.isPending}
-          league={league}
-          name={displayString('page.championships.championshipSettingsShowTheHall')}
-          onChange={(isChecked) => form.setValue('hallOfLameVisible', isChecked, { shouldDirty: true })}
-          testId="edit-championships-hall-of-lame"
-        />
-      </FormSection>
-    </HandWiredFormPage>
+      values={{
+        championshipSwitch: league.championshipSwitch,
+        cupsSwitch: league.cupsSwitch,
+        cupName: league.cupName,
+        pointsSource: currentPoints.pointsSource,
+        platformPointsProfileId: 'platformPointsProfileId' in currentPoints ? currentPoints.platformPointsProfileId : '',
+        customPoints: 'customPoints' in currentPoints ? currentPoints.customPoints : [],
+        platformChampionshipProfileId: league.platformChampionshipProfileId,
+        hallOfLameVisible: league.hallOfLameVisible,
+      }}
+      write={championshipSettingsWrite}
+    />
   );
 }
