@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { DataGrid, QueryState } from '@/features/shared/ui';
+import type { SportLeagueOverviewDto } from '@/lib/api';
 import { extractErrorMessage } from '@/lib/errors';
 import { buildSportLeaguePath } from './manage-navigation';
 import { sportLeagueOverviewColumns } from './sport-league-overview-columns';
@@ -18,12 +19,12 @@ import { ManagePageHeader } from './manage-page-header';
  */
 export function RootAdminSportsPage() {
   const overviewsQuery = useSportLeagueOverviewsQuery();
-  const [settingsLeagueId, setSettingsLeagueId] = useState<string | null>(null);
+  const [settingsLeague, setSettingsLeague] = useState<Pick<SportLeagueOverviewDto, 'id' | 'name'> | null>(null);
   const [openSyncRunId, setOpenSyncRunId] = useState<string | null>(null);
 
   const overviews = overviewsQuery.data?.sportLeagues;
   const columns = useMemo(() => sportLeagueOverviewColumns({
-    onOpenSettings: setSettingsLeagueId,
+    onOpenSettings: setSettingsLeague,
     onOpenSyncRun: setOpenSyncRunId,
     sportOrder: sportDisplayOrder((overviews ?? []).map(({ sport, sportDisplayOrder: displayOrder }) => ({ sport, displayOrder }))),
   }), [overviews]);
@@ -57,8 +58,8 @@ export function RootAdminSportsPage() {
           />
         )}
       </QueryState>
-      {settingsLeagueId === null ? null : (
-        <SportLeagueSettingsDialog onClose={() => setSettingsLeagueId(null)} sportLeagueId={settingsLeagueId} />
+      {settingsLeague === null ? null : (
+        <SportLeagueSettingsDialog onClose={() => setSettingsLeague(null)} sportLeague={settingsLeague} />
       )}
       {openSyncRunId === null ? null : (
         <SyncRunByIdDialog onClose={() => setOpenSyncRunId(null)} syncRunId={openSyncRunId} />

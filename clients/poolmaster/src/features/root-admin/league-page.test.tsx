@@ -158,7 +158,7 @@ const SEASONS = [
 ];
 
 function sync(kind: SportLeagueSyncDto['kind']): SportLeagueSyncDto {
-  return { kind, health: 'OK', mode: 'SCHEDULE', offReason: null, providerName: 'BALLDONTLIE', action: kind === 'EVENTS' ? 'SYNC_NOW' : null, expectedGapMinutes: null, documentDownloads: [], lastRun: null };
+  return { kind, health: 'OK', mode: 'SCHEDULE', offReason: null, providerName: 'BALLDONTLIE', action: kind === 'EVENTS' ? 'SYNC_NOW' : null, expectedGapMinutes: null, documentDownload: null, lastRun: null };
 }
 
 function event(overrides: Partial<SportLeagueEventOverviewDto>): SportLeagueEventOverviewDto {
@@ -390,9 +390,9 @@ describe('League page', () => {
     const user = userEvent.setup();
 
     await user.click(await screen.findByTestId('root-admin-league-settings', {}, { timeout: 5_000 }));
-    expect(await screen.findByTestId('root-admin-sport-league-settings')).toBeInTheDocument();
+    expect(await screen.findByTestId('root-admin-sport-league-settings-dialog')).toBeInTheDocument();
     await user.keyboard('{Escape}');
-    await waitFor(() => expect(screen.queryByTestId('root-admin-sport-league-settings')).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByTestId('root-admin-sport-league-settings-dialog')).not.toBeInTheDocument());
 
     await user.click(await screen.findByTestId('root-admin-sports-issue-nba-SYNC-popover'));
     await user.click(screen.getByTestId('root-admin-sports-issue-run-run-field'));

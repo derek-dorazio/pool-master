@@ -88,7 +88,7 @@ describe('sync row text', () => {
 
   it('says when the last run was and how it went from its codes and counts: what it changed, why it read nothing, its error, or that none ran', () => {
     const row = (lastRun: Partial<typeof run> | null) => syncRowWords({
-      kind: 'EVENTS', health: 'OK', mode: 'SCHEDULE', offReason: null, providerName: 'BALLDONTLIE', action: null, expectedGapMinutes: null, documentDownloads: [],
+      kind: 'EVENTS', health: 'OK', mode: 'SCHEDULE', offReason: null, providerName: 'BALLDONTLIE', action: null, expectedGapMinutes: null, documentDownload: null,
       lastRun: lastRun === null ? null : { ...run, ...lastRun },
     });
     expect(row({})).toMatchObject({ value: { kind: 'labelledDate', label: 'Last run', value: run.createdAt }, note: 'done · 3 changed' });
@@ -99,7 +99,7 @@ describe('sync row text', () => {
   });
 
   const sync = {
-    kind: 'EVENTS', health: 'OK', offReason: null, providerName: 'BALLDONTLIE', action: null, expectedGapMinutes: null, documentDownloads: [], lastRun: null,
+    kind: 'EVENTS', health: 'OK', offReason: null, providerName: 'BALLDONTLIE', action: null, expectedGapMinutes: null, documentDownload: null, lastRun: null,
   } satisfies Partial<SportLeagueSyncDto>;
 
   it('names a sync\'s provider and says whether the webhook or the ingestion schedule drives it', () => {
