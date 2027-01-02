@@ -28,8 +28,10 @@ const MAX_BANDS = requestMaxItems(zExpansionPriceList);
 export function ExpansionBandsSection({ plan }: { plan: LeaguePlan }) {
   const { locale } = useDisplayPreferences();
   const group = useSettingsGroupQuery('BILLING_CONFIG').data;
-  // The band whose form is open, `new` for one not made yet.
-  const [open, setOpen] = useState<ExpansionPrice | 'new' | null>(null);
+  // The size of the band whose form is open, `new` for one not made yet.
+  const [open, setOpen] = useState<ExpansionPrice['entriesPerContest'] | 'new' | null>(null);
+  // A band that is no longer among the settings has no form: the row it was opened from is gone.
+  if (group && typeof open === 'number' && !group.value.expansionPrices[plan].some((band) => band.entriesPerContest === open)) setOpen(null);
   const testId = `root-admin-bands-${plan}`;
 
   return (
@@ -52,7 +54,7 @@ export function ExpansionBandsSection({ plan }: { plan: LeaguePlan }) {
                 return (
                   <SectionRow
                     actions={[
-                      actionOf.edit({ opens: () => setOpen(band), testId: `${rowId}-edit` }),
+                      actionOf.edit({ opens: () => setOpen(band.entriesPerContest), testId: `${rowId}-edit` }),
                       actionOf.remove({
                         action: {
                           write: removeExpansionBandWrite,
@@ -71,7 +73,7 @@ export function ExpansionBandsSection({ plan }: { plan: LeaguePlan }) {
               })}
             </SectionRows>
           )}
-          {open === null ? null : <ExpansionBandDialog band={open === 'new' ? undefined : open} onClose={() => setOpen(null)} plan={plan} />}
+          {open === null ? null : <ExpansionBandDialog onClose={() => setOpen(null)} plan={plan} size={open === 'new' ? undefined : open} />}
         </>
       )}
     </SectionCard>

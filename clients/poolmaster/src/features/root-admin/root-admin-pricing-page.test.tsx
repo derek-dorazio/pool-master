@@ -63,6 +63,8 @@ const PLANS: PlanConfig = {
 };
 
 const SAVED_AT = '2026-11-12T15:00:00.000Z';
+/** A version later than the one the page first read. */
+const NEWER = '2027-01-02T10:00:00.000Z';
 
 function billingGroup(value: BillingConfig = BILLING, saved = true): SettingsGroup {
   return {
@@ -258,6 +260,52 @@ describe('RootAdminPricingPage', () => {
     expect(savedValue().expansionPrices.PRO).toEqual([{ entriesPerContest: 120, priceCents: 1500 }, { entriesPerContest: 200, priceCents: 2000 }]);
   });
 
+  /** Saves a change to PRO's 100 entry band, holds the read that follows, and presses Edit on the same row again. */
+  async function saveABandThenEditItAgainBeforeTheReread(change: () => Promise<void>) {
+    const held: (() => void)[] = [];
+    seed();
+    mocks.updateSettingsGroup.mockImplementationOnce(({ body }: { body: { value: BillingConfig } }) => {
+      const saved = { ...billingGroup(body.value), updatedAt: NEWER };
+      mocks.getSettingsGroup.mockImplementation(({ path }: { path: { key: string } }) => new Promise((resolve) => {
+        held.push(() => resolve({ data: path.key === 'BILLING_CONFIG' ? saved : PLAN_GROUP }));
+      }));
+      return Promise.resolve({ data: saved });
+    });
+    renderPage();
+    await userEvent.click(await screen.findByTestId('root-admin-bands-PRO-100-edit'));
+    await change();
+    await userEvent.click(screen.getByTestId(`${BAND}-save`));
+    await waitFor(() => expect(screen.queryByTestId(`${BAND}-dialog`)).not.toBeInTheDocument());
+    await userEvent.click(screen.getByTestId('root-admin-bands-PRO-100-edit'));
+    expect(await screen.findByTestId(`${BAND}-loading`)).toBeInTheDocument();
+    return () => { for (const answer of held) answer(); };
+  }
+
+  it('opens a band on the price just saved for it when its Edit is pressed before the list is read again, so a change of size keeps that price', async () => {
+    const answerTheReread = await saveABandThenEditItAgainBeforeTheReread(() => type(`${BAND}-priceCents`, '18'));
+    savesAnswer();
+
+    answerTheReread();
+
+    await waitFor(() => expect(screen.getByTestId(`${BAND}-priceCents`)).toHaveValue('18.00'));
+    await type(`${BAND}-entriesPerContest`, '110');
+    await userEvent.click(screen.getByTestId(`${BAND}-save`));
+    await waitFor(() => expect(mocks.updateSettingsGroup).toHaveBeenCalledTimes(2));
+    expect(savedValue(1).expansionPrices.PRO).toEqual([{ entriesPerContest: 110, priceCents: 1800 }, { entriesPerContest: 200, priceCents: 2000 }]);
+    expect(expectedVersion(1)).toBe(NEWER);
+  });
+
+  it('closes a band\'s form, saving nothing, when the list read again holds no band of that size', async () => {
+    const answerTheReread = await saveABandThenEditItAgainBeforeTheReread(() => type(`${BAND}-entriesPerContest`, '120'));
+
+    answerTheReread();
+
+    await waitFor(() => expect(screen.queryByTestId(`${BAND}-dialog`)).not.toBeInTheDocument());
+    expect(await screen.findByTestId('root-admin-bands-PRO-120')).toBeInTheDocument();
+    expect(screen.queryByTestId('root-admin-bands-PRO-100')).not.toBeInTheDocument();
+    expect(mocks.updateSettingsGroup).toHaveBeenCalledTimes(1);
+  });
+
   it('asks before removing a band, then saves the settings without it', async () => {
     seed();
     savesAnswer();
@@ -348,7 +396,6 @@ describe('RootAdminPricingPage', () => {
   });
 
   it('opens Payments on what was just saved, and checks its next save against that version, when it is opened again before the settings are read again', async () => {
-    const NEWER = '2027-01-02T10:00:00.000Z';
     const saved = { ...billingGroup({ ...BILLING, paymentsEnabled: true }), updatedAt: NEWER };
     const held: (() => void)[] = [];
     seed();
