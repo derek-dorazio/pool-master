@@ -1,7 +1,7 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { useRef, useState } from 'react';
-import { Button, PageTabs, PickChoice, PickChoiceSet, Tabs, TabsContent, TeamLine, Text, Tile, TrophyMark, WIDE_SCREEN_QUERY, useMediaQuery } from '@/features/shared/ui';
+import { Button, FilterPicker, PickChoice, PickChoiceSet, TeamLine, Text, Tile, TrophyMark, ViewFilter, WIDE_SCREEN_QUERY, useMediaQuery } from '@/features/shared/ui';
 import type { GamePickAction } from '../use-game-picks';
 import {
   PHONE_ROUNDS_SHOWN,
@@ -20,6 +20,8 @@ import {
   type BracketTeam,
 } from './bracket-drawing';
 
+/** The most parts a phone draws as a switch; a bracket of more parts picks one from a list (`rules/ux-rules.md` navigation). */
+const MAX_SWITCH_PARTS = 4;
 /** How far a finger must travel sideways for a swipe to change rounds. */
 const SWIPE_PX = 40;
 
@@ -62,7 +64,7 @@ function matchupOf(lines: readonly BracketLine[]): string {
   return lines.map((line) => line.team?.name ?? line.openLabel).join(` ${displayString('word.matchupVs')} `);
 }
 
-function GameLines({ drawn, isMirrored, mode }: { drawn: BracketDrawnGame; isMirrored: boolean; mode: BracketMode }) {
+function GameLines({ drawn, isMirrored, isTouchSize, mode }: { drawn: BracketDrawnGame; isMirrored: boolean; isTouchSize: boolean; mode: BracketMode }) {
   const { game } = drawn;
   const lineTestId = (kind: 'open' | 'team', id: string) => `bracket-game-${game.roundNumber}-${game.matchNumber}-${kind}-${id}`;
   const lines = drawn.lines.map((line, index) => {
@@ -74,6 +76,7 @@ function GameLines({ drawn, isMirrored, mode }: { drawn: BracketDrawnGame; isMir
         <TeamLine
           isMirrored={isMirrored}
           isOpen
+          isTouchSize={isTouchSize}
           key={side}
           // A seat nobody holds yet says so; any other open line says whose winner fills it.
           name={opens ? displayString('page.contests.bracketEmptySeat') : line.openLabel}
@@ -88,6 +91,7 @@ function GameLines({ drawn, isMirrored, mode }: { drawn: BracketDrawnGame; isMir
       <TeamLine
         actualName={line.actualName}
         isMirrored={isMirrored}
+        isTouchSize={isTouchSize}
         mark={line.mark}
         name={team.name}
         opens={opens}
@@ -111,13 +115,13 @@ function GameLines({ drawn, isMirrored, mode }: { drawn: BracketDrawnGame; isMir
 }
 
 /** A region's winner, as the last column of its tree on a phone. */
-function WinnerColumn({ isMirrored, line, testId }: { isMirrored: boolean; line: BracketLine | null; testId: string }) {
+function WinnerColumn({ isMirrored, isTouchSize, line, testId }: { isMirrored: boolean; isTouchSize: boolean; line: BracketLine | null; testId: string }) {
   return (
     <div className="flex min-w-0 flex-1 flex-col justify-center" data-testid={testId}>
       {line?.team ? (
-        <TeamLine actualName={line.actualName} isMirrored={isMirrored} mark={line.mark} name={line.team.name} seed={line.team.seedNumber} />
+        <TeamLine actualName={line.actualName} isMirrored={isMirrored} isTouchSize={isTouchSize} mark={line.mark} name={line.team.name} seed={line.team.seedNumber} />
       ) : (
-        <TeamLine isMirrored={isMirrored} isOpen name={displayString('page.contests.viewWinner')} />
+        <TeamLine isMirrored={isMirrored} isOpen isTouchSize={isTouchSize} name={displayString('page.contests.viewWinner')} />
       )}
     </div>
   );
@@ -130,6 +134,7 @@ function WinnerColumn({ isMirrored, line, testId }: { isMirrored: boolean; line:
 function BracketTree({
   columnClassName,
   isMirrored = false,
+  isTouchSize = false,
   mode,
   rounds,
   showHeaders,
@@ -138,6 +143,8 @@ function BracketTree({
   /** A column's width: fixed on a desktop, an even share of the screen on a phone. */
   columnClassName: string;
   isMirrored?: boolean;
+  /** Whether the lines are a phone's tap size. */
+  isTouchSize?: boolean;
   mode: BracketMode;
   rounds: readonly BracketDrawnRound[];
   /** Each column's round name above it; a phone names them in its round row instead. */
@@ -154,14 +161,14 @@ function BracketTree({
           ) : null}
           <div className="flex flex-1 flex-col">
             {round.games.map((drawn) => (
-              <GameLines drawn={drawn} isMirrored={isMirrored} key={drawn.game.sportEventRoundMatchId} mode={mode} />
+              <GameLines drawn={drawn} isMirrored={isMirrored} isTouchSize={isTouchSize} key={drawn.game.sportEventRoundMatchId} mode={mode} />
             ))}
           </div>
         </div>
       ))}
       {winner ? (
         <div className={`flex flex-col ${columnClassName}`}>
-          <WinnerColumn isMirrored={isMirrored} line={winner.line} testId={winner.testId} />
+          <WinnerColumn isMirrored={isMirrored} isTouchSize={isTouchSize} line={winner.line} testId={winner.testId} />
         </div>
       ) : null}
     </div>
@@ -208,6 +215,7 @@ function BracketMiddle({
   champion,
   columnClassName,
   isOwnEntry,
+  isTouchSize = false,
   middle,
   mode,
   tiebreaker,
@@ -215,6 +223,7 @@ function BracketMiddle({
   champion: BracketChampion | null;
   columnClassName: string;
   isOwnEntry: boolean;
+  isTouchSize?: boolean;
   middle: BracketGroup;
   mode: BracketMode;
   tiebreaker: BracketViewProps['tiebreaker'];
@@ -223,14 +232,14 @@ function BracketMiddle({
   return (
     <div className="flex flex-col items-center gap-4" data-testid="bracket-middle">
       <div className="flex w-full items-center justify-center gap-2">
-        {left.length > 0 ? <BracketTree columnClassName={columnClassName} mode={mode} rounds={left} showHeaders /> : null}
+        {left.length > 0 ? <BracketTree columnClassName={columnClassName} isTouchSize={isTouchSize} mode={mode} rounds={left} showHeaders /> : null}
         {finalRound ? (
           <div className={`flex flex-col gap-3 ${columnClassName}`}>
-            <BracketTree columnClassName="min-w-0 flex-1" mode={mode} rounds={[finalRound]} showHeaders />
+            <BracketTree columnClassName="min-w-0 flex-1" isTouchSize={isTouchSize} mode={mode} rounds={[finalRound]} showHeaders />
             {champion ? <BracketChampionCard champion={champion} isOwnEntry={isOwnEntry} /> : null}
           </div>
         ) : null}
-        {right.length > 0 ? <BracketTree columnClassName={columnClassName} isMirrored mode={mode} rounds={right} showHeaders /> : null}
+        {right.length > 0 ? <BracketTree columnClassName={columnClassName} isMirrored isTouchSize={isTouchSize} mode={mode} rounds={right} showHeaders /> : null}
       </div>
       {tiebreaker ? (
         <Text as="div" data-testid="bracket-view-tiebreaker" size="sm" variant="meta">
@@ -291,7 +300,7 @@ function DesktopBracket({ champion, drawing, isOwnEntry, mode, tiebreaker }: Dra
  * off screen on either side is a link that moves to it, as a swipe does. A link names its round
  * in full; where the row is tight, the names on screen wrap onto a second line instead.
  */
-function PhoneRegion({ currentRoundNumber, group, mode }: { currentRoundNumber: number | null; group: BracketGroup; mode: BracketMode }) {
+function PhoneRegion({ currentRoundNumber, group, isTouchSize, mode }: { currentRoundNumber: number | null; group: BracketGroup; isTouchSize: boolean; mode: BracketMode }) {
   const [start, setStart] = useState(() => firstRoundShown(group.rounds, currentRoundNumber));
   const touchStartX = useRef<number | null>(null);
   const lastStart = Math.max(group.rounds.length - PHONE_ROUNDS_SHOWN, 0);
@@ -336,6 +345,7 @@ function PhoneRegion({ currentRoundNumber, group, mode }: { currentRoundNumber: 
       >
         <BracketTree
           columnClassName={PHONE_COLUMN}
+          isTouchSize={isTouchSize}
           mode={mode}
           rounds={shown}
           showHeaders={false}
@@ -347,17 +357,20 @@ function PhoneRegion({ currentRoundNumber, group, mode }: { currentRoundNumber: 
 }
 
 /**
- * The bracket on a phone (#1753): one region at a time under region tabs on one line, the same
- * underlined tabs as the app's other pages, and a last tab for where the regions meet. A bracket
- * with no regions is that middle alone.
+ * The bracket on a phone (#1753): one part at a time, each region and then where the regions
+ * meet. Up to four parts take the section switch and more take the filter picker. A bracket with
+ * no regions is that middle alone. Where lines are pressed, they are a phone's tap size.
  */
 function PhoneBracket({ champion, currentRoundNumber, drawing, isOwnEntry, mode, tiebreaker }: DrawnBracketProps) {
+  const [chosen, setChosen] = useState('region-0');
+  const isTouchSize = mode.kind !== 'view';
   const middle = drawing.middle ? (
     <div className="relative overflow-x-auto p-1">
       <BracketMiddle
         champion={champion}
         columnClassName={PHONE_COLUMN}
         isOwnEntry={isOwnEntry}
+        isTouchSize={isTouchSize}
         middle={drawing.middle}
         mode={mode}
         tiebreaker={tiebreaker}
@@ -367,22 +380,20 @@ function PhoneBracket({ champion, currentRoundNumber, drawing, isOwnEntry, mode,
   if (drawing.regions.length === 0) {
     return <div data-layout="phone" data-testid="bracket-board">{middle}</div>;
   }
-  const tabs = [
+  const parts = [
     ...drawing.regions.map((group, index) => ({ label: group.label, value: `region-${index}`, testId: `bracket-tab-region-${index}` })),
     ...(drawing.middle ? [{ label: drawing.middle.label, value: 'middle', testId: 'bracket-tab-middle' }] : []),
   ];
+  // A refreshed bracket may hold fewer regions than the one the choice was made on.
+  const shown = parts.some((part) => part.value === chosen) ? chosen : 'region-0';
+  const group = drawing.regions.find((_, index) => shown === `region-${index}`);
   return (
-    <Tabs data-layout="phone" data-testid="bracket-board" defaultValue="region-0">
-      <div className="flex flex-col gap-3">
-        <PageTabs aria-label={displayString('page.contests.viewRegions')} items={tabs} variant="state" />
-        {drawing.regions.map((group, index) => (
-          <TabsContent key={group.label} value={`region-${index}`}>
-            <PhoneRegion currentRoundNumber={currentRoundNumber} group={group} mode={mode} />
-          </TabsContent>
-        ))}
-        {middle ? <TabsContent value="middle">{middle}</TabsContent> : null}
-      </div>
-    </Tabs>
+    <div className="flex flex-col gap-3" data-layout="phone" data-testid="bracket-board">
+      {parts.length > MAX_SWITCH_PARTS
+        ? <FilterPicker label={displayString('page.contests.viewRegion')} onChange={setChosen} options={parts} testId="bracket-part-picker" value={shown} />
+        : parts.length > 1 ? <div><ViewFilter aria-label={displayString('page.contests.viewRegions')} onChange={setChosen} options={parts} value={shown} /></div> : null}
+      {group ? <PhoneRegion currentRoundNumber={currentRoundNumber} group={group} isTouchSize={isTouchSize} key={shown} mode={mode} /> : middle}
+    </div>
   );
 }
 

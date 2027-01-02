@@ -65,4 +65,15 @@ describe("TeamLine", () => {
     render(<TeamLine isMirrored name="Kansas" opens={() => undefined} testId="pressable" />);
     expect(screen.getByTestId("pressable")).toHaveAttribute("data-mirrored", "true");
   });
+
+  it("is a phone's tap size only when asked, whether or not it is a button", () => {
+    const { rerender } = render(<TeamLine name="Duke" testId="line" />);
+    expect(screen.getByTestId("line")).not.toHaveAttribute("data-touch-size");
+
+    rerender(<TeamLine isTouchSize name="Duke" testId="line" />);
+    expect(screen.getByTestId("line")).toHaveAttribute("data-touch-size");
+
+    rerender(<TeamLine isTouchSize name="Duke" opens={() => undefined} testId="line" />);
+    expect(screen.getByRole("button")).toHaveAttribute("data-touch-size");
+  });
 });
