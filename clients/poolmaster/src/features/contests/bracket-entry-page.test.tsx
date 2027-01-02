@@ -398,6 +398,8 @@ describe('Bracket contest entry page', () => {
     fireEvent.click(screen.getByTestId('contest-entry-builder-heading-help'));
     expect(screen.getByTestId('contest-entry-builder-heading-help-callout')).toHaveTextContent(/^Pick the winner of each match\. A later match offers the players you picked/);
     expect(screen.getByLabelText(/^Tiebreaker · total sets in the final/)).toBeInTheDocument();
+    expect(screen.getByTestId('bracket-finish-section')).toHaveTextContent('Make every pick before you submit.');
+    expect(screen.getByTestId('bracket-finish-section')).not.toHaveTextContent(/\bgames?\b/);
   });
 
   it('asks for the last game\'s total when the final is a best-of series, the score the board measures the guess against', async () => {
