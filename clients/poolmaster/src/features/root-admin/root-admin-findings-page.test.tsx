@@ -474,6 +474,16 @@ describe('Link to existing', () => {
     await waitFor(() => expect(mocks.listFindings).toHaveBeenCalledTimes(2));
   });
 
+  it('names the tournament by the feed\'s own value when the feed sent no name for it', async () => {
+    answersRows(findingRowFixture({ id: 'finding-5', kind: 'SLOT_NAME_UNMATCHED', providerValue: 'event-4471', providerValueName: null, actions: ['LINK_SLOT'] }));
+    mocks.listProviderSyncFindingSlotChoices.mockResolvedValue({ data: { slots } });
+    render(<FindingsTestPage />);
+
+    await choose('finding-5', 'Link to existing');
+
+    expect(await screen.findByRole('dialog', { name: 'Link event-4471 to a slot' })).toBeInTheDocument();
+  });
+
   it('says why when the slots cannot be read, and offers none to choose', async () => {
     mocks.listProviderSyncFindingSlotChoices.mockResolvedValue(refusal('SYNC_FINDING_ACTION_NOT_OFFERED', 'CONFLICT'));
     render(<FindingsTestPage entry={SHOW_ALL} />);
@@ -517,6 +527,17 @@ describe('a root admin\'s override', () => {
 
     await waitFor(() => expect(mocks.keepAdminOverride).toHaveBeenCalledWith(expect.objectContaining({ path: { overrideId: 'override-1' }, body: { note: 'The league confirmed the safety.' } })));
     await waitFor(() => expect(mocks.listFindings).toHaveBeenCalledTimes(2));
+  });
+
+  it('asks with what removing it does before it is removed', async () => {
+    const remove = { action: 'REMOVE_OVERRIDE' as const, removal: 'CLEARS_VALUE' as const, contestCount: null, automaticResettle: null };
+    answersRows(findingRowFixture(PERIODS));
+    mocks.getAdminOverride.mockResolvedValue({ data: { adminOverride: { ...answer.adminOverride, actions: [remove] } } });
+    render(<FindingsTestPage />);
+
+    await choose('finding-9', 'Remove my override');
+
+    expect(await screen.findByTestId('root-admin-finding-override-consequence')).toHaveTextContent('Your value is cleared');
   });
 
   it('names the value in each action when one row holds several overrides, and lists each value in the details', async () => {
