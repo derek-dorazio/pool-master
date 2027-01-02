@@ -83,7 +83,7 @@ export const accountInPath: AccessScope<ScopeKind.ACCOUNT> = {
     const actor = userActorOf(request);
     if (!actor) {
       logger.warn({ action: 'userPermission.unauthenticated', data: { access } }, 'Rejected user route without a session');
-      await sendError(reply, 401, 'AUTH_SESSION_REQUIRED', 'Authenticated session required');
+      await sendError(reply, 'AUTH_SESSION_REQUIRED');
       return;
     }
     const { userId } = request.params as { userId?: string };

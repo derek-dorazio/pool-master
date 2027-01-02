@@ -1,6 +1,8 @@
 /**
- * Port for the email outbox (#844): one row per system email per recipient, queued and then
- * sent by the sender loop, or skipped with the reason.
+ * Ports for the email outbox (#844): one row per system email per recipient, queued and then
+ * sent by the sender loop, or skipped with the reason. The app records and reads emails through
+ * `EmailMessageRepository`; the sender claims them and records how each try ended through
+ * `EmailMessageDelivery`, which only the sender is handed (#4594).
  */
 
 import type {
@@ -99,6 +101,11 @@ export interface SentEmailContent {
 /** The claim a send was tried under: the email and the attempt `claimDue` gave it (#3021). */
 export type EmailMessageClaim = Pick<EmailMessage, 'id' | 'attempts'>;
 
+/**
+ * The record of every system email: what the app uses to record one, to ask what was already told,
+ * and to read and clean up what was sent. It cannot claim an email or end a try
+ * (`EmailMessageDelivery`).
+ */
 export interface EmailMessageRepository {
   /**
    * Which of `sportEventIds` had a contest told it moved at or after `since`, in one read (#1735):
@@ -134,35 +141,6 @@ export interface EmailMessageRepository {
    * recorded, or named earlier in the batch. Answers where each stands, in the order given, without reading its content.
    */
   recordMany(inputs: readonly EmailMessageRecord[]): Promise<EmailMessageRecordState[]>;
-  /**
-   * Claims up to `limit` due emails, oldest due first: queued ones whose time has come, and
-   * claimed ones whose claim lapsed (a sender stopped mid-send). Emails of `firstTemplateKeys`
-   * come before the rest, so a time-critical email never waits behind a backlog. Each becomes
-   * SENDING with one more attempt and is held until `claimUntil`. Rows another sender holds are
-   * passed over.
-   */
-  claimDue(claim: {
-    now: Date;
-    limit: number;
-    claimUntil: Date;
-    firstTemplateKeys: readonly EmailTemplateKey[];
-  }): Promise<EmailMessage[]>;
-  /*
-   * Each outcome mark is fenced to the claim that tried the send (#3021): it writes only while the
-   * email is still SENDING on that claim's attempt, and resolves to whether it did. A sender whose
-   * claim lapsed was overtaken by another claim, so its late mark writes nothing over the newer
-   * claim's outcome (a late retry would put a SENT email back in the queue and send it twice).
-   */
-  /** SENT. `clearContent` also clears the subject and bodies at once (an email carrying a secret). */
-  markSent(claim: EmailMessageClaim, sent: { providerMessageId?: string; sentAt: Date; clearContent: boolean }): Promise<boolean>;
-  /** Back to QUEUED, due at `nextAttemptAt`, keeping the error of the try that failed. */
-  markRetry(claim: EmailMessageClaim, retry: { nextAttemptAt: Date; error: string }): Promise<boolean>;
-  /** Back to QUEUED, due at `nextAttemptAt`, with the try not counted: the transport was busy. */
-  markThrottled(claim: EmailMessageClaim, nextAttemptAt: Date): Promise<boolean>;
-  /** SKIPPED for good, with its content cleared: EMAIL_CONFIG switched it off after it was queued. */
-  markSkipped(claim: EmailMessageClaim, skipReason: EmailSkipReason): Promise<boolean>;
-  /** FAILED for good. `clearContent` as for `markSent`. */
-  markFailed(claim: EmailMessageClaim, failed: { error: string; clearContent: boolean }): Promise<boolean>;
   /**
    * Records what SES reported about a sent email, found by its SES message id: DELIVERED from
    * SENT; BOUNCED or COMPLAINED from SENT or DELIVERED (a bounce or a complaint can follow a
@@ -218,6 +196,43 @@ export interface EmailMessageRepository {
     invitationIds: string[],
     templateKey: EmailTemplateKey,
   ): Promise<Map<string, EmailMessageState>>;
+}
+
+/**
+ * The sender's side of the outbox: claim what is due, and record how each try ended. It is the part
+ * a different queue would replace; the record stays (`EmailMessageRepository`). The composition root
+ * hands it to the email sender only.
+ */
+export interface EmailMessageDelivery {
+  /**
+   * Claims up to `limit` due emails, oldest due first: queued ones whose time has come, and
+   * claimed ones whose claim lapsed (a sender stopped mid-send). Emails of `firstTemplateKeys`
+   * come before the rest, so a time-critical email never waits behind a backlog. Each becomes
+   * SENDING with one more attempt and is held until `claimUntil`. Rows another sender holds are
+   * passed over.
+   */
+  claimDue(claim: {
+    now: Date;
+    limit: number;
+    claimUntil: Date;
+    firstTemplateKeys: readonly EmailTemplateKey[];
+  }): Promise<EmailMessage[]>;
+  /*
+   * Each outcome mark is fenced to the claim that tried the send (#3021): it writes only while the
+   * email is still SENDING on that claim's attempt, and resolves to whether it did. A sender whose
+   * claim lapsed was overtaken by another claim, so its late mark writes nothing over the newer
+   * claim's outcome (a late retry would put a SENT email back in the queue and send it twice).
+   */
+  /** SENT. `clearContent` also clears the subject and bodies at once (an email carrying a secret). */
+  markSent(claim: EmailMessageClaim, sent: { providerMessageId?: string; sentAt: Date; clearContent: boolean }): Promise<boolean>;
+  /** Back to QUEUED, due at `nextAttemptAt`, keeping the error of the try that failed. */
+  markRetry(claim: EmailMessageClaim, retry: { nextAttemptAt: Date; error: string }): Promise<boolean>;
+  /** Back to QUEUED, due at `nextAttemptAt`, with the try not counted: the transport was busy. */
+  markThrottled(claim: EmailMessageClaim, nextAttemptAt: Date): Promise<boolean>;
+  /** SKIPPED for good, with its content cleared: EMAIL_CONFIG switched it off after it was queued. */
+  markSkipped(claim: EmailMessageClaim, skipReason: EmailSkipReason): Promise<boolean>;
+  /** FAILED for good. `clearContent` as for `markSent`. */
+  markFailed(claim: EmailMessageClaim, failed: { error: string; clearContent: boolean }): Promise<boolean>;
 }
 
 /** Addresses the app no longer emails (#844 slice 4): a permanent bounce or a complaint. */

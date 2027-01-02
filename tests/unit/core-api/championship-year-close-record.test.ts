@@ -7,11 +7,12 @@ import { ClosedYearFinishOutcome, ContestResultCount, ContestType, pointsOf, Squ
 import { yearCloseRecordOf, type YearCloseInput } from '../../../packages/core-api/src/modules/championship/year-close-record';
 import { ALL_CONTESTS_PROFILE, CUP_CONTESTS_PROFILE, STANDARD_PROFILE } from '../../support/points-profiles';
 import { expectDefined } from '../../support/expect-defined';
+import { withTypeDefinition } from '../../support/contest-type-definitions';
 
 const SETTLED = new Date('2025-04-13T23:00:00.000Z');
 
 function contest(overrides: Partial<YearCloseContest> = {}): YearCloseContest {
-  return {
+  return withTypeDefinition({
     id: 'masters-tiered',
     name: 'Masters Tiered',
     contestType: ContestType.TIERED,
@@ -32,7 +33,7 @@ function contest(overrides: Partial<YearCloseContest> = {}): YearCloseContest {
       { squadId: 'cy', place: 2, tiedCount: 2, rankedEntryCount: 3 },
     ],
     ...overrides,
-  };
+  });
 }
 
 const record = (contests: YearCloseContest[], championship = ALL_CONTESTS_PROFILE, cupContestIds: ReadonlySet<string> = new Set()) =>

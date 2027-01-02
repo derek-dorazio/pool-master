@@ -24,6 +24,7 @@ import {
   extendRules,
   GolfCategoryKey,
   GolfCutRuleType,
+  LeagueOfferRefusal,
   LeaguePhase,
   MatchFormat,
   RandomDrawContestRulesSchema,
@@ -663,8 +664,8 @@ export type GetContestOfferingAtSlotQuery = z.infer<typeof GetContestOfferingAtS
 export const ContestOfferingAtSlotResponseSchema = z.object({
   existingContestId: z.uuid().nullable().describe('The league\'s current contest (ContestSummaryDto.id) already running the offering (#3460, #3468), which createContest refuses a second of (409 CONTEST_ALREADY_RUNNING): the same contest type and preset covering exactly its Season slots. Start shows it instead of Set up. A contest on other slots of the same event is not it. Null when the league has none, or the template has no offering on the slot now (the one starting there, else the one covering it).'),
   sameFormatRunning: z.array(SameFormatRunningContestDtoSchema).describe('The league\'s current contests of the offering\'s contest type from other presets on exactly its slots, oldest first (#3468), which createContest takes as confirmedSameFormatContestIds (409 CONTEST_SAME_FORMAT_RUNNING without): Start warns of them before Set up. Empty when there are none, or the template has no offering on the slot now.'),
-  overPlanCap: z.boolean().describe('Whether createContest would refuse a contest of the offering with PLAN_SPORTS_LEAGUE_LIMIT_REACHED now (#947): its event\'s championship year already uses the league plan\'s sports leagues a year, and none of them is the offering\'s sports league. The same rule and count createContest refuses by. Start shows the plan\'s limit instead of Set up. False when the plan has no such cap, or the template has no offering on the slot now.'),
-}).describe('What a league\'s Start shows for a template\'s offering on one Season slot (#2693): its contest already running it, other presets running there, and whether the plan has room for it.');
+  setUpRefusal: z.enum(LeagueOfferRefusal).nullable().describe('Why the league cannot set up the offering now, for what is the league\'s own: ALREADY_RUNNING, its contest being existingContestId, where createContest answers CONTEST_ALREADY_RUNNING; else SPORTS_LEAGUE_LIMIT_REACHED, its event\'s championship year using all the sports leagues a year the plan allows with the offering\'s not among them (#947), where createContest answers PLAN_SPORTS_LEAGUE_LIMIT_REACHED. One reason, the contest it already has first. Null: show the set-up action. Null too when the template has no offering on the slot now. A squares offering names no game, so a squares contest on any game of the slot counts as the league\'s own.'),
+}).describe('What a league\'s Start shows for a template\'s offering on one Season slot (#2693): its contest already running it, other presets running there, and why it cannot be set up, if it cannot.');
 
 const CreateContestMenuLeagueDtoSchema = z.object({
   sportLeagueId: z.uuid().describe('The sport league; listContestEvents reads its events.'),

@@ -84,9 +84,9 @@ export function createContestManagementHandlers(
     const logger = createRequestContextLogger(request);
     const { templateId, seasonSlotId } = request.query;
     logger.debug({ leagueId: request.params.id, templateId, seasonSlotId }, 'contest management offering at slot route start');
-    const { offering, existingContestId, sameFormatRunning, overPlanCap } = await contestManagementService.offeringAtSlot({ leagueId: request.params.id, templateId, seasonSlotId });
-    logger.info({ leagueId: request.params.id, templateId, seasonSlotId, hasOffering: offering !== null, existingContestId, sameFormatCount: sameFormatRunning.length, overPlanCap }, 'contest management offering at slot route completed');
-    return reply.send({ existingContestId, sameFormatRunning, overPlanCap });
+    const { offering, existingContestId, sameFormatRunning, setUpRefusal } = await contestManagementService.offeringAtSlot({ leagueId: request.params.id, templateId, seasonSlotId });
+    logger.info({ leagueId: request.params.id, templateId, seasonSlotId, hasOffering: offering !== null, existingContestId, sameFormatCount: sameFormatRunning.length, setUpRefusal }, 'contest management offering at slot route completed');
+    return reply.send({ existingContestId, sameFormatRunning, setUpRefusal });
   }
 
   async function listContestStarts(

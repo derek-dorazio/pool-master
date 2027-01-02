@@ -141,6 +141,7 @@ describe('the public read list stays in step with the auth guard and CloudFront 
       '/api/v1/event-pages',
       '/api/v1/event-pages/:sportUrlSegment/:sportLeagueUrlSegment/:urlSegment',
       '/api/v1/event-pages/:sportUrlSegment/:urlSegment',
+      '/api/v1/event-pages/scoring-profiles',
       '/api/v1/plans',
       '/api/v1/sport-leagues',
     ]);

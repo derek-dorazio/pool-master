@@ -79,7 +79,8 @@ type PageProps<TReads extends Reads> = PlainPageProps | ReadingPageProps<TReads>
  * league) is its first section.
  *
  * Do not use it for: a page that is one form (`FormPage`); a page that is only a status
- * (`StatusPage`); a public invite or join page (`PublicInviteJoinPage`); an address whose data
+ * (`StatusPage`); a public invite or join page (`PublicInviteJoinPage`); a public page that opens on a
+ * hero (`LandingPage`); an address whose data
  * decides which page it is (`PageByRead`). A layout it has no
  * option for is raised, never wrapped in a `div` on the page.
  *
@@ -171,7 +172,7 @@ export function PageByRead<TReads extends Reads>({ children, ...reading }: PageR
 export type PageEnd = { kind: "expired" | "notFound"; title: string; body: string };
 
 /**
- * The part every page frame that takes `reads` shares (`Page`, `PageByRead`, `PublicInviteJoinPage`): it runs
+ * The part every page frame that takes `reads` shares (`Page`, `PageByRead`, `LandingPage`, `PublicInviteJoinPage`): it runs
  * them, draws a `StatusPage` with the way back when the API answers that the thing is not there
  * (404) or not this viewer's to see (403), and otherwise hands the frame its body, which is the
  * loading or failed line until the data is there. Internal to shared UI.

@@ -4,7 +4,7 @@
  * slot or a squad by its id; what those are called is asked of their owners by whoever joins them
  * (`OpenHistoryReader`, `TrophyContests`, `CupContests`).
  */
-import type { ContestStatus, ContestType, TemplateCoverageMode, UnfinishedContest } from '../domain';
+import type { ContestStatus, ContestType, ContestTypeDefinition, TemplateCoverageMode, UnfinishedContest } from '../domain';
 import type { LeagueChampionshipYearKey } from './championship-ports';
 
 /** A contest that went final, as a contest list names it (#837). */
@@ -12,6 +12,8 @@ export interface FinalContest {
   id: string;
   name: string;
   contestType: ContestType;
+  /** What its contest type is. */
+  typeDefinition: ContestTypeDefinition;
   /** The Season its events are in, whose sports league a list names it by. */
   sportLeagueSeasonId: string;
   /** When it went final: its end, or for a contest with no end the time it settled; null when it has neither. */
@@ -31,6 +33,8 @@ export interface FinalContestSetup {
   id: string;
   name: string;
   contestType: ContestType;
+  /** What its contest type is. */
+  typeDefinition: ContestTypeDefinition;
   sportLeagueSeasonId: string;
   /** `Contest.endsAt`; null for a contest completed before the time was kept. */
   endedAt: Date | null;

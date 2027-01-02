@@ -1,8 +1,8 @@
 import { z } from 'zod';
 
-import { ContestType, formatStrokesToPar, GamePickBasis, GameSideStatus, ScoringDefinition, ScoringFamily, TiebreakerKind, type AssertTrue } from '@poolmaster/contract';
-import { isRosterContestType } from './contest-validity';
+import { formatStrokesToPar, GamePickBasis, GameSideStatus, ScoringDefinition, TiebreakerKind, type AssertTrue } from '@poolmaster/contract';
 import type { ContestTypeDefinition } from './contest-type-definition';
+import type { ScoringFamilyDefinition } from './scoring-family-definition';
 import type { ContestTiebreaker } from './contest-management-types';
 import type { SportEventParticipantStanding } from './sport-catalog-types';
 
@@ -475,18 +475,16 @@ export function winningScoreToPar(standings: ReadonlyArray<Pick<SportEventPartic
 }
 
 /**
- * Whether a contest's ranking reads a tiebreaker of this kind (#2018): the winning score to par is
- * read by a roster ranking of a stroke-play field, and a game's total points by the pick'em and
- * bracket rankings, which have a tiebreaker Game. A survivor or squares ranking reads none. This
- * says which reader supplies which fact; the kind and range themselves are model rows.
+ * Whether a contest's ranking reads a tiebreaker of this kind (#2018): the contest type ranks by it
+ * and the event's scoring family supplies it, each by its definition's `tiebreakerKind`. The kind
+ * and range themselves are model rows.
  */
-export function tiebreakerKindIsRead(kind: TiebreakerKind, typeDefinition: ContestTypeDefinition, scoringFamily: ScoringFamily): boolean {
-  switch (kind) {
-    case TiebreakerKind.WINNING_SCORE_TO_PAR:
-      return isRosterContestType(typeDefinition) && scoringFamily === ScoringFamily.STROKE_PLAY;
-    case TiebreakerKind.GAME_TOTAL_POINTS:
-      return typeDefinition.code === ContestType.PICK_EM || typeDefinition.code === ContestType.BRACKET;
-  }
+export function tiebreakerKindIsRead(
+  kind: TiebreakerKind,
+  typeDefinition: Pick<ContestTypeDefinition, 'tiebreakerKind'>,
+  familyDefinition: Pick<ScoringFamilyDefinition, 'tiebreakerKind'>,
+): boolean {
+  return typeDefinition.tiebreakerKind === kind && familyDefinition.tiebreakerKind === kind;
 }
 
 /** Why a tiebreaker guess is refused (#2018): the contest has no tiebreaker, or the guess is outside its range. */

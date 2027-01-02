@@ -32,8 +32,9 @@ import type {
   ContestTiebreaker,
   ScoringDefinition,
   TemplateCoverageMode,
+  ContestType,
 } from '@poolmaster/shared/domain';
-import { compareCoveredSlots, ContestType, TierSetKind } from '@poolmaster/shared/domain';
+import { compareCoveredSlots, TierSetKind, LineupValue } from '@poolmaster/shared/domain';
 import {
   mapScoring,
   mapTiebreaker,
@@ -294,7 +295,7 @@ export class PrismaContestSetupRepository
 
   async findSlotDefinitionIdsOfTieredSetups(sportLeagueId: string): Promise<string[]> {
     const rows = await this.prisma.contestConfigTemplateSlot.findMany({
-      where: { sportLeagueId, template: { contestType: ContestType.TIERED } },
+      where: { sportLeagueId, template: { contestType: { in: this.typeDefinitions.allDefinitions().filter((definition) => definition.picksBy === LineupValue.TIER && definition.tierSetKind === TierSetKind.FIELD).map((definition) => definition.code) } } },
       select: { sportLeagueCompetitionSlotId: true },
       distinct: ['sportLeagueCompetitionSlotId'],
     });

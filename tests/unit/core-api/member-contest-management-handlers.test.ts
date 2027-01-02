@@ -7,7 +7,7 @@ import { expect } from '@jest/globals';
 import { ContestManagementService } from '../../../packages/core-api/src/modules/contest-management/service';
 import { CreateContestMenuReader } from '../../../packages/core-api/src/modules/contest-management/create-contest-menu';
 import { createContestManagementHandlers } from '../../../packages/core-api/src/modules/contest-management/handler';
-import { ContestEventGroup, ContestType, ScoringDefinition, Sport, SportEventStatus } from '@poolmaster/shared/domain';
+import { ContestEventGroup, ContestType, LeagueOfferRefusal, ScoringDefinition, Sport, SportEventStatus } from '@poolmaster/shared/domain';
 import { MemberDirectoryService } from '../../../packages/core-api/src/modules/leagues/member-directory-service';
 import { createMemberHandlers } from '../../../packages/core-api/src/modules/leagues/member-handler';
 import { MemberService } from '../../../packages/core-api/src/modules/leagues/member-service';
@@ -247,23 +247,23 @@ describe('contest management handlers', () => {
     ], comingSoonWithinWeeks: 4, nextLaterStartDate: '2027-02-14T00:00:00.000Z', answeredAt: '2027-01-01T00:00:00.000Z', checkAgainAt: '2027-01-02T00:00:00.000Z' });
   });
 
-  it('answers with what the league already runs on a template\'s offering on a slot and whether its plan has room, and nothing when it runs none', async () => {
+  it('answers with what the league already runs on a template\'s offering on a slot and why it cannot set it up, and nothing when it runs none', async () => {
     const offeringAtSlot = mockFn<ContestManagementService['offeringAtSlot']>(() => Promise.resolve({
       offering: buildContestOffering({ templateId: 't1', seasonSlotIds: ['slot-1'], participantCount: 12, startsAt: new Date('2027-02-07T23:30:00.000Z'), endsAt: null }),
       existingContestId: 'c1',
       sameFormatRunning: [{ contestId: 'c2', templateId: 't2' }],
-      overPlanCap: true,
+      setUpRefusal: LeagueOfferRefusal.ALREADY_RUNNING,
     }));
     const handlers = createContestManagementHandlers(stubInstance(ContestManagementService, { offeringAtSlot }), NO_MENU, NO_SENDS);
 
     const reply = await callHandler(handlers.getOfferingAtSlot, stubRequest({ params: { id: 'league-1' }, query: { templateId: 't1', seasonSlotId: 'slot-1' } }));
 
     expect(offeringAtSlot).toHaveBeenCalledWith({ leagueId: 'league-1', templateId: 't1', seasonSlotId: 'slot-1' });
-    expect(reply.body).toEqual({ existingContestId: 'c1', sameFormatRunning: [{ contestId: 'c2', templateId: 't2' }], overPlanCap: true });
+    expect(reply.body).toEqual({ existingContestId: 'c1', sameFormatRunning: [{ contestId: 'c2', templateId: 't2' }], setUpRefusal: LeagueOfferRefusal.ALREADY_RUNNING });
 
-    offeringAtSlot.mockResolvedValueOnce({ offering: null, existingContestId: null, sameFormatRunning: [], overPlanCap: false });
+    offeringAtSlot.mockResolvedValueOnce({ offering: null, existingContestId: null, sameFormatRunning: [], setUpRefusal: null });
     const none = await callHandler(handlers.getOfferingAtSlot, stubRequest({ params: { id: 'league-1' }, query: { templateId: 't1', seasonSlotId: 'slot-9' } }));
-    expect(none.body).toEqual({ existingContestId: null, sameFormatRunning: [], overPlanCap: false });
+    expect(none.body).toEqual({ existingContestId: null, sameFormatRunning: [], setUpRefusal: null });
   });
 
   it('answers Create contest\'s menu as the reader gives it for the path\'s league, and tells the browser to ask again before reusing it', async () => {

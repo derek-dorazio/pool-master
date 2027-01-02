@@ -7,8 +7,8 @@
 import {
   ContestOpening,
   contestSetChoice,
+  LineupValue,
   pickPreviewRefusal,
-  picksByTier,
   previewsFromTeamSet,
   tieredRosterChoices,
   type ContestConfigTemplate,
@@ -62,7 +62,7 @@ const NO_SET: ContestSet = { tierSizes: [], isPriced: false };
  */
 export function setUpSetAsks(sportEventId: string, offerings: readonly ContestOffering[]): SetUpSetAsk[] {
   const covered = offerings.flatMap((offering) => {
-    const choice = picksByTier(offering.contestType)
+    const choice = offering.typeDefinition.picksBy === LineupValue.TIER
       ? contestSetChoice(offering.typeDefinition, offering.coveredSlotDefinitionIds)
       : null;
     return choice === null ? [] : [{ sportEventId, ...choice, offering }];
@@ -85,9 +85,9 @@ export function setUpOfferingsOf(
     return {
       ...offering,
       isDefault: defaults.has(offering),
-      needsGame: offering.typeDefinition.needsGameChosen,
+      needsGame: offering.typeDefinition.playedOnOneGame,
       previewRefusal: pickPreviewRefusal(offering.typeDefinition, { status: event.status, participantCount: event.participantCount, ownTeamSet }),
-      tierSet: picksByTier(offering.contestType) ? { tierCount: tierSizes.length, tieredRosterChoices: tieredRosterChoices(tierSizes) } : null,
+      tierSet: offering.typeDefinition.picksBy === LineupValue.TIER ? { tierCount: tierSizes.length, tieredRosterChoices: tieredRosterChoices(tierSizes) } : null,
     };
   });
 }

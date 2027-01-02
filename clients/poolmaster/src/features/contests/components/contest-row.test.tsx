@@ -1,5 +1,6 @@
 import { render, screen, within } from '@testing-library/react';
 import type { ComponentProps } from 'react';
+import { ContestStatus } from '@poolmaster/contract';
 import { MemoryRouter } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 import { DisplayPreferencesContext } from '@/features/shared/ui';
@@ -14,7 +15,7 @@ function drawRow(props: Partial<ComponentProps<typeof ContestRow>> = {}) {
         <ContestRow
         name="Masters Pick 6"
         startsAt="2026-04-09T12:00:00.000Z"
-        status={<span>Open for entries</span>}
+        status={{ kind: 'status', enumName: 'ContestStatus', value: ContestStatus.OPEN }}
         testId="row"
         to="/league/BIGDAWGS/contests/contest-1"
         {...props}
@@ -27,12 +28,11 @@ function drawRow(props: Partial<ComponentProps<typeof ContestRow>> = {}) {
 }
 
 describe('ContestRow', () => {
-  it('tints the contest the viewer came from and scrolls it into view', () => {
+  it('marks the contest the viewer came from and scrolls it into view', () => {
     const scroll = vi.spyOn(Element.prototype, 'scrollIntoView');
     const row = drawRow({ isHighlighted: true });
 
     expect(row).toHaveAttribute('data-highlighted', 'true');
-    expect(row.className).toContain('bg-primary/10');
     expect(scroll).toHaveBeenCalledTimes(1);
     scroll.mockRestore();
   });
@@ -74,10 +74,10 @@ describe('ContestRow', () => {
   });
 
   it('shows the list\'s own figure beside the status badge', () => {
-    const row = drawRow({ trailing: 'Double points' });
+    drawRow({ trailing: 'Double points' });
 
     expect(screen.getByTestId('row-trailing')).toHaveTextContent('Double points');
-    expect(within(row).getByText('Open for entries')).toBeInTheDocument();
+    expect(screen.getByTestId('row-status')).toHaveTextContent('Open');
   });
 
   it('shows no figure when the list has none', () => {

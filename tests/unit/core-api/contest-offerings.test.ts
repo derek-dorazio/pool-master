@@ -5,6 +5,7 @@
  */
 import { expect } from '@jest/globals';
 import {
+  LineupValue,
   ContestOpening,
   ContestOpeningReason,
   ContestType,
@@ -556,8 +557,8 @@ describe('ContestOfferingsReader', () => {
     expect(new Set(offered.offerings.map((offering) => offering.templateId))).toEqual(new Set(['pick-em', 'tiered-season', 'budget-season']));
     expect(new Set(refused.offerings.map((offering) => offering.templateId))).toEqual(new Set(['pick-em']));
     expect(valued.deps.seasonPools.asked).toHaveLength(1);
-    expect(valued.deps.seasonPools.asked[0]?.map((request) => [request.sportEventId, request.coveredSlotDefinitionIds, request.contestType])).toEqual(
-      expect.arrayContaining([['event-1', ['week-1', 'week-2'], ContestType.TIERED], ['event-1', ['week-1', 'week-2'], ContestType.BUDGET_PICK]]),
+    expect(valued.deps.seasonPools.asked[0]?.map((request) => [request.sportEventId, request.coveredSlotDefinitionIds, request.typeDefinition.picksBy])).toEqual(
+      expect.arrayContaining([['event-1', ['week-1', 'week-2'], LineupValue.TIER], ['event-1', ['week-1', 'week-2'], LineupValue.PRICE]]),
     );
   });
 

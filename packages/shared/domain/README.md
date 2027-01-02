@@ -120,8 +120,8 @@ are covered by the `sports/` row, not one row each.
 | What makes a team entered in a contest: submitting, holding a box, or joining | `contest-type-definition.ts` | `ContestTypeDefinition.enteredBy` |
 | Whether an entry was submitted for at least one of its slots | `member-picks.ts` | `hasSubmittedSlot` |
 | Whether an entry has entered its contest, so shows to other teams | `member-picks.ts` | `hasEntered` |
-| Which contest types pick by tier (`picksPerTier`) | `contest-rules.ts` | `picksByTier`, `isPicksByTierRules` |
-| Which contest types pick by price, so need their set priced | `contest-rules.ts` | `picksByPrice` |
+| What a contest's entries pick by: tier, which reads `picksPerTier`, or price, which needs their set priced | `contest-type-definition.ts` | `ContestTypeDefinition.picksBy`; of a contest's rules, `isPicksByTierRules` (`contest-rules.ts`) |
+| The tier or price each pick shows on a lineup, which is not what it is picked by: a Clutch Card shows none | `contest-type-definition.ts` | `ContestTypeDefinition.lineupValueShown` |
 | Whether a contest setup's picks can be previewed on its event, and why not (#4378) | `pick-preview.ts` | `pickPreviewRefusal`, `previewsFromTeamSet` |
 | A player's rating | `player-rating.ts` | `playerRating` |
 | The Seasons a rating window reaches (current and previous) | `player-rating.ts` | `ratingWindowSeasonIds` |
@@ -140,7 +140,10 @@ are covered by the `sports/` row, not one row each.
 | Where a contest starts: its first covered slot by `playOrder`, and through it the event it starts on | `contest-events.ts` | `startingSlotOf` |
 | A contest's events and an entry's status per slot | `contest-events.ts` | `contestEntrySlotStatus` |
 | The entry slot a covered slot is picked on: its own for a week of pick'em or survivor, the contest's one otherwise (18.A0) | `contest-events.ts` | `entrySlotOfCoveredSlot`, `entryOnlySlotOf`, `entrySlotScope` |
-| Whether a contest is created on a game its commissioner chooses (#4378) | `contest-type-definition.ts` | `ContestTypeDefinition.needsGameChosen` |
+| Whether a contest is played on one game its commissioner chooses, so it closes, goes live and settles by that game (#4378) | `contest-type-definition.ts` | `ContestTypeDefinition.playedOnOneGame` |
+| Whether a contest ranks its entries, so it writes finishes, can count in a championship and can be a trophy's run | `contest-type-definition.ts` | `ContestTypeDefinition.ranksEntries`; as a list for a query, `rankingContestTypes` (`championship.ts`) over the reader's `allDefinitions()` |
+| Whether a pick on a postponed or moved game is voided | `contest-type-definition.ts` | `ContestTypeDefinition.voidsPicksOfUnplayedGames` |
+| Which tiebreaker a contest's ranking reads, and which its scoring family's events supply | `ContestTypeDefinition.tiebreakerKind`, `ScoringFamilyDefinition.tiebreakerKind` | `tiebreakerKindIsRead` (`contest-scoring.ts`), true when both are the kind asked |
 | The current covered slot | `current-covered-slot.ts` | `currentCoveredSlot` |
 | Contests on one event (root admin) | `sport-event-contests.ts` | |
 | What a league already runs on a contest's slots: the same contest type on exactly the same Season slots, a squares contest on the same Game (#3460), split by preset; a second of the same preset is refused, of another preset confirmed first (#3468) | `contest-already-running.ts` | `contestsRunningOnSlots`, `unconfirmedOtherPresets` |
@@ -187,6 +190,7 @@ are covered by the `sports/` row, not one row each.
 | Medals (1sts, 2nds, 3rds, top tens) over any finishes | `championship.ts` | `medalsOf`; the tally, the squad page and the year review all read it (#2022) |
 | A league's championship years | `championship-calendar.ts` | `championshipCalendar`, and `currentChampionshipYear` for the one it is in now; never the clock |
 | When a championship year settles | `championship-year-settle.ts` | `championshipYearSettlesAt`; latest real slot end + its provider league's `statCorrectionHours`, never stored; what checking one found: `YearCheckOutcome` |
+| Why one league cannot set up an event page's offer: it runs it already, or its plan has no room (#4566) | `league-offer-refusal.ts` | `leagueOfferRefusal`, the two reasons of the league's own that `createContest` refuses by |
 | League plan limits | `league-plans.ts` | `findFallingPlanLimit`; `PLAN_CAP_LIMIT_MAX`, `EXPANSION_ENTRIES_MAX`, `EXPANSION_PRICE_CENTS_MAX`, `EXPANSION_BANDS_MAX`, `SUBSCRIPTION_CENTS_MAX` |
 | The longest a root admin may extend a gifted plan | `league-plans.ts` | `GIFT_EXTENSION_MONTHS_MAX` |
 | What a league plan adds to the plan below it (#4510) | `league-plans.ts` | `whatPlanAdds`, read through `PlanEntitlementsService.comparedPlans` |
@@ -209,7 +213,7 @@ are covered by the `sports/` row, not one row each.
 | Email and event page image paths | `packages/contract/image-paths.ts` | `sportHeaderImagePath` |
 | A provider sync run's status moves, and a sync finding's (any to any: a root admin's choice, #3022) | `sync-status-moves.ts` | `PROVIDER_SYNC_RUN_STATUS_MOVES`, `SYNC_RUN_CREATED_IN`, `ProviderSyncRunStatusMove`, `SYNC_RUN_START`, `SYNC_RUN_PROGRESS`, `SYNC_RUN_COMPLETE`, `SYNC_RUN_FAIL`, `SYNC_RUN_DEFER`; `PROVIDER_SYNC_FINDING_STATUS_MOVES`; each written only in its repository adapter |
 | What a system email is about, and who it is to, as the outbox keys it (#2418) | `email-subject.ts` | `EmailSubject` passed to `EmailService.send` as `about`; `emailRecipientKey`, never a caller's own recipient string; `NO_EMAIL_SUBJECT` only for an email never refused as a repeat |
-| Event pages: the row, its offers and next slot | `event-pages.ts` | the path is `buildEventPagePath` in `packages/contract/event-page-address.ts`, from the three stored segments |
+| Event pages: the row, its offers and next slot; which offer heads a page; why an offer cannot be set up now and the state its badge shows (#4566) | `event-pages.ts` | `primaryOfferOf`, `eventPageOfferRefusal`, `eventPageOfferStateOf`; the path is `buildEventPagePath` in `packages/contract/event-page-address.ts`, from the three stored segments |
 | Display time zones | `time-zones.ts` | `DEFAULT_DISPLAY_TIME_ZONE`; the most characters a saved time zone and locale have: `TIME_ZONE_MAX_LENGTH`, `LOCALE_MAX_LENGTH` |
 | A time zone's wall clock (date, time, offset) at an instant | `calendar-weeks.ts` | `wallClock`, `wallClockDate`, `calendarDayIn`; the API's overnight-email day and digest Monday read them (#2638). The web's date-and-time box keeps its own: the web imports only the contract (`rules/architecture-rules.md` §5 *The contract package*) |
 | A contest the league has running (Open or Live), or not yet final | `contest-status.ts` | `ACTIVE_LEAGUE_CONTEST_STATUSES`, `UNFINISHED_CONTEST_STATUSES`; slot and event sets `NOT_OVER_SEASON_SLOT_STATUSES` (`slot-status.ts`); a decided Match `DECIDED_MATCH_STATUSES` (`match-status.ts`) |
