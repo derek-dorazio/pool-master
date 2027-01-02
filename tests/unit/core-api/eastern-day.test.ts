@@ -1,5 +1,5 @@
 /** The day an overnight league email counts in: US Eastern time, read from the one wall clock (#2638). */
-import { easternDateOf, easternDayOf } from '../../../packages/core-api/src/modules/notifications/overnight-day';
+import { easternDateOf, easternDayOf } from '../../../packages/core-api/src/core/eastern-day';
 
 const at = (iso: string) => new Date(iso);
 

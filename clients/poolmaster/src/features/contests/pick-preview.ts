@@ -27,9 +27,6 @@ export function previewRulesFor(configuration: ContestRulesDraft, scoring: Conte
   return contestRulesOf(configuration.contestType).preview(configuration, pickBasis);
 }
 
-/**
-}
-
 /** The trial as its next read asks for it: the picks that stand, and the one just tapped, which the server takes on them as a save would. */
 export type GamePickTrial = Pick<GamePickPreviewRequest, 'picks' | 'change'>;
 

@@ -16,7 +16,7 @@ import { BracketView, PickEmGames } from './components';
 import { getNextIncompleteGroupId, rosterProgressItems } from './contest-entry-helpers';
 import type { ContestRulesDraft } from './contest-rules/rules-module';
 import type { PickEmWeek } from './pick-em-week';
-import { contestParticipantNoun, contestScoreUnit } from './contest-sport';
+import { contestParticipantNoun } from './contest-sport';
 import {
   previewRulesFor,
   trialAfter,
@@ -142,7 +142,7 @@ function GamePickPreview({
   };
 
   const games = (preview: GamePickPreviewResponse, week: PickEmWeek, isBusy: boolean) => {
-    const tiebreaker = tiebreakerLabel(week, contestScoreUnit(event.sport));
+    const tiebreaker = tiebreakerLabel(week, event.sport);
     return (
       <Stack>
         <PickEmGames

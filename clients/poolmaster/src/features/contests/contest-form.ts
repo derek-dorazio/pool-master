@@ -1,4 +1,5 @@
 import { zCreateContestRequest, zMaxEntriesPerSquad } from '@poolmaster/contract/sdk/schemas';
+import type { ContestGamesWords } from '@poolmaster/contract';
 import { displayString } from '@poolmaster/contract/display-strings';
 import type { ContestConfigTemplateDto, ContestScoringDto, CreateContestRequest } from '@/lib/api';
 import { contestFormPart, joinFormParts, type ContestFormPart } from './contest-form-part';
@@ -16,6 +17,8 @@ export type ContestSetup = {
   fixedEntryLimit: number | null;
   /** Whether a bye counts as a win (#2170). */
   byeCountsAsWin: boolean;
+  /** What the games it covers are like (#4623). */
+  games: ContestGamesWords;
   rules: ContestRulesFacts;
   scoring: ScoringFacts;
 };
@@ -49,7 +52,7 @@ function entryLimitPart(start: number | null, fixedEntryLimit: number | null): C
  * The rules and scoring of one contest as one part of a form: its contest type's rules, the entry
  * limit, then the scoring settings its definition takes. Create and Edit contest both draw it.
  */
-export function contestSetupPart({ byeCountsAsWin, configuration: start, fixedEntryLimit, rules: facts, scoring: scoringFacts }: ContestSetup): ContestFormPart<ContestTyped> {
+export function contestSetupPart({ byeCountsAsWin, configuration: start, fixedEntryLimit, games, rules: facts, scoring: scoringFacts }: ContestSetup): ContestFormPart<ContestTyped> {
   const rulesAndLimit = joinFormParts(contestRulesOf(start.contestType).part(start, facts), entryLimitPart(start.maxEntriesPerSquad, fixedEntryLimit));
   const scoringPart = contestScoringPart(start.scoring, scoringFacts);
   const typedOf = (rules: ContestRulesDraft, settings: ScoringSaid): ContestTyped => ({
@@ -61,6 +64,7 @@ export function contestSetupPart({ byeCountsAsWin, configuration: start, fixedEn
       salaryCap: facts.salaryCap,
       // The roster the typed picks per tier make, as the API's choices for the event say.
       tiers: { tierCount: facts.tierCount, rosterSize: 'picksPerTier' in rules ? tieredRosterSizeFor(rules.picksPerTier, facts.tieredRosterChoices) : null },
+      games,
       byeCountsAsWin,
     }),
   });

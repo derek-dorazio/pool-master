@@ -202,6 +202,7 @@ export function gamePicksFixture(overrides: Partial<GamePicksResponse> = {}): Ga
     confidenceCount: null,
     confidenceValues: [],
     tiebreakerMatchId: null,
+    tiebreakerSeriesFormat: 'SINGLE_GAME',
     tiebreaker: { kind: 'GAME_TOTAL_POINTS', min: 0, max: 999 },
     tiebreakerValue: null,
     // As the API answers it (#4613): no tiebreaker, or picks the caller cannot change, take no guess.
@@ -263,6 +264,7 @@ export function bracketStandingFixture(overrides: Partial<ContestEntryStandingDe
       kind: 'BRACKET',
       currentRoundNumber: 1,
       games: openedRowGames(filledBracketGames()),
+      tiebreakerSeriesFormat: 'SINGLE_GAME',
       tiebreakerValue: 141,
     },
     answeredAt: '2099-03-19T17:00:00.000Z',
@@ -283,6 +285,7 @@ export function bracketLeaderboardFixture(overrides: Partial<BracketLeaderboardR
     myBestEntryId: 'entry-1',
     eventCancelled: false,
     finalTotalPoints: null,
+    tiebreakerSeriesFormat: 'SINGLE_GAME',
     entries: [
       {
         id: 'entry-2',

@@ -88,17 +88,17 @@ describe('LeagueEventEmailSettingsService', () => {
     expect(saved.get(league.id)).toEqual([]);
   });
 
-  it('refuses turning the weekly digest on for a plan without "Coming up soon" emails, naming the feature and changing nothing', async () => {
+  it('refuses turning the weekly digest on for a plan without the event notices, naming the feature and changing nothing', async () => {
     const { world, saved, settings } = setup();
     const league = world.addLeague({ plan: LeaguePlan.FREE });
 
     await expect(settings.update(league.id, { favoriteSportLeagueIds: [pgaTour.id], eventEmailDelivery: EventEmailDelivery.WEEKLY_DIGEST }))
-      .rejects.toMatchObject({ code: 'PLAN_FEATURE_NOT_INCLUDED', details: { feature: PlanFeature.EMAIL_EVENT_COMING_UP } });
+      .rejects.toMatchObject({ code: 'PLAN_FEATURE_NOT_INCLUDED', details: { feature: PlanFeature.EMAIL_EVENT_NOTICES } });
     expect(saved.has(league.id)).toBe(false);
     expect((await world.leagues.findById(league.id))?.eventEmailDelivery).toBe(EventEmailDelivery.PER_EVENT);
   });
 
-  it('saves the favorites on a plan without "Coming up soon" emails when the delivery sent is one email per event, or the digest the league already has', async () => {
+  it('saves the favorites on a plan without the event notices when the delivery sent is one email per event, or the digest the league already has', async () => {
     const { world, saved, settings } = setup();
     const perEvent = world.addLeague({ plan: LeaguePlan.FREE });
     const digest = world.addLeague({ plan: LeaguePlan.FREE, eventEmailDelivery: EventEmailDelivery.WEEKLY_DIGEST });

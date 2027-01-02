@@ -168,6 +168,11 @@ export class PrismaContestEntryRepository implements ContestEntryRepository {
     return this.prisma.contestEntry.count({ where: { contestId } });
   }
 
+  async countNeverSubmitted(contestId: string): Promise<number> {
+    // Naming the contest again keeps the slots looked at to its own, as in `findListedTo`.
+    return this.prisma.contestEntry.count({ where: { contestId, slots: { none: { contestId, ...SUBMITTED_ENTRY_WHERE.slots.some } } } });
+  }
+
   async countByContests(contestIds: readonly string[]): Promise<Map<string, number>> {
     const counts = new Map(contestIds.map((contestId) => [contestId, 0]));
     if (!contestIds.length) return counts;

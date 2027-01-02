@@ -6,6 +6,7 @@ import {
   teamPick,
   survivorPickTeam,
   tiebreakerGame,
+  tiebreakerLabel,
   teamSpread,
 } from './pick-em-week';
 import { NFL_TEAMS, pickEmWeekFixture, playoffSurvivorFixture, survivorWeekFixture, week1Games, weekPick } from './test/pick-em-fixtures';
@@ -31,6 +32,18 @@ describe('pick\'em week helpers', () => {
   it('finds the tiebreaker game the server names, and none when it names none', () => {
     expect(tiebreakerGame(pickEmWeekFixture())?.sportEventRoundMatchId).toBe('match-1');
     expect(tiebreakerGame(pickEmWeekFixture({ tiebreakerMatchId: null }))).toBeNull();
+  });
+
+  it.each([
+    ['SINGLE_GAME', 'Tiebreaker · total points, Bears at Packers'],
+    ['BEST_OF', 'Tiebreaker · total points in the last game, Bears at Packers'],
+    ['AGGREGATE', 'Tiebreaker · total points over every leg, Bears at Packers'],
+  ] as const)('labels the tiebreaker of a match won as %s "%s"', (tiebreakerSeriesFormat, label) => {
+    expect(tiebreakerLabel(pickEmWeekFixture({ tiebreakerSeriesFormat }), 'FOOTBALL')).toBe(label);
+  });
+
+  it('labels no tiebreaker in a week whose games name none', () => {
+    expect(tiebreakerLabel(pickEmWeekFixture({ tiebreakerMatchId: null, tiebreakerSeriesFormat: null }), 'FOOTBALL')).toBeNull();
   });
 
   it('names no confidence value in a pick of a team, so the API keeps the one the game\'s pick holds', () => {

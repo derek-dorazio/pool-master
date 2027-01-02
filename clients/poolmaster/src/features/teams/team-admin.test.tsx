@@ -112,8 +112,8 @@ function primeMocks({
   }));
   listLeagueSquadsMock.mockResolvedValue(apiSuccess(listLeagueSquadsData([commissionerTeam, memberTeam, inactiveTeam])));
   getLeagueSquadMock.mockImplementation(getLeagueSquadFrom([commissionerTeam, memberTeam, inactiveTeam]));
-  listSquadOwnerInvitationsMock.mockResolvedValue(apiSuccess({ invitations: [] }));
-  listLeagueInvitationsMock.mockResolvedValue(apiSuccess({ invitations: [] }));
+  listSquadOwnerInvitationsMock.mockResolvedValue(apiSuccess({ invitations: [], sendRefusal: null }));
+  listLeagueInvitationsMock.mockResolvedValue(apiSuccess({ invitations: [], sendRefusal: null }));
 }
 
 afterEach(() => {

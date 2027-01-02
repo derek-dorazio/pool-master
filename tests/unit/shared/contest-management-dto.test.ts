@@ -243,6 +243,7 @@ describe('contest-management dto schemas', () => {
       contest: {
         id: 'contest-1',
         leagueId: 'league-1',
+        games: { canEndTied: false, periods: null },
         name: 'Masters Pick 6',
         status: 'OPEN',
         salaryCap: null,

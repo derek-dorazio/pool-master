@@ -113,10 +113,7 @@ describe('League/squad membership invariant', () => {
      * A real co-owner: invited to the commissioner's squad while not yet in the league, so they
      * never get a squad of their own. That is the only way two people share one squad.
      *
-     * Note what `inviteOwner` does here: because this email already belongs to a PoolMaster user,
-     * it provisions them onto the squad immediately and returns the invitation already ACCEPTED.
-     * The pending-then-accept path exists only for an email with no account behind it — which is
-     * exactly the gap #217 covers.
+     * They join when they accept the invitation, whether or not they had an account (#4627).
      */
     const ownerInviteRes = await getApp().inject({
       method: 'POST',
@@ -125,7 +122,13 @@ describe('League/squad membership invariant', () => {
       payload: { email: coOwnerEmail },
     });
     expect(ownerInviteRes.statusCode).toBe(201);
-    expect(ownerInviteRes.json<TeamOwnerInvitationResponse>().invitation.status).toBe('ACCEPTED');
+    const ownerAcceptRes = await getApp().inject({
+      method: 'POST',
+      url: '/api/v1/team-invitations/accept',
+      headers: coOwnerHeaders,
+      payload: { inviteCode: ownerInviteRes.json<TeamOwnerInvitationResponse>().invitation.inviteCode },
+    });
+    expect(ownerAcceptRes.statusCode).toBe(201);
     await expect(findInvariantViolations(leagueId)).resolves.toEqual([]);
 
     const removeRes = await getApp().inject({

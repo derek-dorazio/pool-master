@@ -6,7 +6,7 @@
  * state allows (accepting, revoking, resending) is asked of the named questions below, so no
  * caller lists the states itself (#4279).
  */
-import { assertNever, InvitationState, InviteType, type InvitationStatus, type SquadOwnerInvitationStatus } from '@poolmaster/contract';
+import { assertNever, InvitationSendRefusal, InvitationState, InviteType, type InvitationStatus, type SquadOwnerInvitationStatus } from '@poolmaster/contract';
 
 /** How many days a new or resent invitation stays usable, for both kinds. */
 export const INVITE_EXPIRY_DAYS = 7;
@@ -15,6 +15,25 @@ export const INVITE_LINK_EXPIRY_DAYS_MAX = 90;
 
 /** The most addresses a commissioner may invite in one send. */
 export const INVITE_EMAILS_PER_SEND_MAX = 50;
+
+/**
+ * The most invitation emails one league may send in one US Eastern day, on every plan (#4628):
+ * league and co-owner invitations together, first sends and resends alike.
+ */
+export const INVITATION_EMAILS_PER_LEAGUE_DAY_MAX = 500;
+
+/** How many more invitation emails a league may send today, having recorded `recordedToday`. */
+export function invitationEmailsLeft(recordedToday: number): number {
+  return Math.max(0, INVITATION_EMAILS_PER_LEAGUE_DAY_MAX - recordedToday);
+}
+
+/**
+ * Why a league with `left` more invitation emails today may not send `sending` of them, or null
+ * when it may (#4628): the one rule the send is refused by and the invitation lists state beforehand.
+ */
+export function invitationSendRefusalOf(left: number, sending: number): InvitationSendRefusal | null {
+  return sending > left ? InvitationSendRefusal.DAILY_LIMIT_REACHED : null;
+}
 
 /**
  * Why an invitation cannot be accepted. Never sent: each kind of invitation answers its own error

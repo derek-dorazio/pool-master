@@ -24,7 +24,7 @@ export function ManageContestSettingsSection({ changeRefusal, contest, event, le
   const boxLimitRules = squaresBoxLimitRulesOf(configuration);
   const isMultiEvent = contest.sportEvents.length > 1;
   const eventName = eventNameLabel(event);
-  const rules = formatContestRules(configuration, managed, sportVocabulary(event.sport).participant, managed.salaryCap);
+  const rules = formatContestRules(configuration, managed, sportVocabulary(event.sport).participant, managed.salaryCap, managed.games);
   return (
     <SectionCard
       help={displayString(canEditRules ? 'page.contests.manageSettingsHelpOpen' : 'page.contests.manageSettingsHelpLocked')}

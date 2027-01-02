@@ -5,8 +5,8 @@
  * and the web app passes none, which reads the app's language.
  */
 
-import { displayString, enumLabel } from './display-strings/display-strings';
-import { GamePickBasis, PickEmMode, ContestType, type ScoringDefinition } from './enums';
+import { displayString, enumLabel, type DisplayStringKey } from './display-strings/display-strings';
+import { GamePickBasis, PickEmMode, ContestType, PeriodUnit, ScoringDefinition } from './enums';
 import type { SportNoun } from './sport-vocabulary';
 
 /**
@@ -16,14 +16,28 @@ import type { SportNoun } from './sport-vocabulary';
  * only what is worded, so both fit, and nothing here is a rule's definition.
  */
 export type ContestRulesWords =
-  | { contestType: typeof ContestType.TIERED; countedScores: number; picksPerTier: number }
-  | { contestType: typeof ContestType.CLUTCH_CARD; countedScores: number; picksPerTier: number }
-  | { contestType: typeof ContestType.BUDGET_PICK; countedScores: number; rosterSize: number }
-  | { contestType: typeof ContestType.RANDOM_DRAW; countedScores: number; picksPerEntry: number }
+  | { contestType: typeof ContestType.TIERED; countedScores: number; picksPerTier: number; scoring: RosterScoringWords }
+  | { contestType: typeof ContestType.CLUTCH_CARD; countedScores: number; picksPerTier: number; scoring: RosterScoringWords }
+  | { contestType: typeof ContestType.BUDGET_PICK; countedScores: number; rosterSize: number; scoring: RosterScoringWords }
+  | { contestType: typeof ContestType.RANDOM_DRAW; countedScores: number; picksPerEntry: number; scoring: RosterScoringWords }
   | PickEmRulesWords
   | { contestType: typeof ContestType.BRACKET }
   | SurvivorRulesWords
   | { contestType: typeof ContestType.SQUARES; maxSquaresPerEntry: number };
+
+/** A roster contest's scoring as its sentence words it: a stroke-play one's penalty for a round not played (#4623). */
+export type RosterScoringWords =
+  | { scoringDefinition: typeof ScoringDefinition.STROKES_TO_PAR_TOTAL; settings: { unplayedRoundToPar: number } }
+  | { scoringDefinition: Exclude<ScoringDefinition, typeof ScoringDefinition.STROKES_TO_PAR_TOTAL> };
+
+/**
+ * What the games a contest covers are like (#4623), as the API answers it from the slots it
+ * covers (`ContestGamesDto`): whether one can finish level, and what they are played in.
+ */
+export interface ContestGamesWords {
+  canEndTied: boolean;
+  periods: { unit: PeriodUnit; count: number } | null;
+}
 
 /** A pick'em's rules and scoring as its sentence words them. */
 interface PickEmRulesWords {
@@ -136,37 +150,50 @@ function formatCountedScores(countedScores: number, rosterSize: number | null, l
     : displayString('word.rulesBestScoresCount', { count: countedScores }, locale);
 }
 
-function formatTieredRules({ countedScores, picksPerTier }: TieredRules, { tierCount, rosterSize }: ContestTierCounts, participant: SportNoun, locale: string | null | undefined) {
+/**
+ * What a round not played adds in a stroke-play contest (#4623), from its scoring's own setting;
+ * empty for any other scoring.
+ */
+function describeUnplayedRound(scoring: RosterScoringWords, participant: SportNoun, locale: string | null | undefined) {
+  if (scoring.scoringDefinition !== ScoringDefinition.STROKES_TO_PAR_TOTAL) return '';
+  const { unplayedRoundToPar } = scoring.settings;
+  return unplayedRoundToPar === 0
+    ? displayString('word.rulesUnplayedRoundEven', { participant: participant.one }, locale)
+    : displayString('word.rulesUnplayedRound', { participant: participant.one, over: unplayedRoundToPar }, locale);
+}
+
+function formatTieredRules({ countedScores, picksPerTier, scoring }: TieredRules, { tierCount, rosterSize }: ContestTierCounts, participant: SportNoun, locale: string | null | undefined) {
   const picks = formatParticipantCount(picksPerTier, participant, locale);
   const pick = tierCount === 0
     ? displayString('word.rulesTieredEachTier', { picks }, locale)
     : tierCount === 1
       ? displayString('word.rulesTieredOneTier', { picks }, locale)
       : displayString('word.rulesTieredTiers', { picks, tiers: tierCount }, locale);
-  return sentences([pick, formatCountedScores(countedScores, rosterSize, locale)], locale);
+  return sentences([pick, formatCountedScores(countedScores, rosterSize, locale), describeUnplayedRound(scoring, participant, locale)], locale);
 }
 
 /**
  * A Clutch Card's rules (#2030): tiered rules over the event's player tier set, whose members are
  * players whatever the sport calls its competitors, so it words them as players.
  */
-function formatClutchCardRules({ countedScores, picksPerTier }: ClutchCardRules, tiers: ContestTierCounts, locale: string | null | undefined) {
+function formatClutchCardRules({ countedScores, picksPerTier, scoring }: ClutchCardRules, tiers: ContestTierCounts, locale: string | null | undefined) {
   const player = { one: displayString('word.player', { count: 1 }, locale), many: displayString('word.player', { count: 2 }, locale) };
-  return formatTieredRules({ contestType: ContestType.TIERED, countedScores, picksPerTier }, tiers, player, locale);
+  return formatTieredRules({ contestType: ContestType.TIERED, countedScores, picksPerTier, scoring }, tiers, player, locale);
 }
 
-function formatBudgetRules({ countedScores, rosterSize }: BudgetRules, salaryCap: number | null, participant: SportNoun, locale: string | null | undefined) {
+function formatBudgetRules({ countedScores, rosterSize, scoring }: BudgetRules, salaryCap: number | null, participant: SportNoun, locale: string | null | undefined) {
   const picks = formatParticipantCount(rosterSize, participant, locale);
   const pick = salaryCap === null
     ? displayString('word.rulesBudget', { picks }, locale)
     : displayString('word.rulesBudgetCap', { picks, cap: formatDollars(salaryCap) }, locale);
-  return sentences([pick, formatCountedScores(countedScores, rosterSize, locale)], locale);
+  return sentences([pick, formatCountedScores(countedScores, rosterSize, locale), describeUnplayedRound(scoring, participant, locale)], locale);
 }
 
-function formatRandomDrawRules({ countedScores, picksPerEntry }: RandomDrawRules, participant: SportNoun, locale: string | null | undefined) {
+function formatRandomDrawRules({ countedScores, picksPerEntry, scoring }: RandomDrawRules, participant: SportNoun, locale: string | null | undefined) {
   return sentences([
     displayString('word.rulesRandomDraw', { picks: formatParticipantCount(picksPerEntry, participant, locale) }, locale),
     formatCountedScores(countedScores, picksPerEntry, locale),
+    describeUnplayedRound(scoring, participant, locale),
   ], locale);
 }
 
@@ -193,10 +220,11 @@ function describeCorrectPickPoints(mode: PickEmMode, pointsPerWin: number, local
 /**
  * A pick'em contest's rules: the winner of every game, or the team that covers when its pick basis
  * is against the spread (#720, #2018), what a correct pick scores (#2452), and its ranked top N
- * (#2165). Every value is the contest's or its setup's, as the API sends it: this words them and
- * decides none.
+ * (#2165). Where a game it covers can finish level, a straight-up one says that such a game scores
+ * for nobody (#4623); against the spread a level game still has a side that covers. Every value is
+ * the contest's or its setup's, as the API sends it: this words them and decides none.
  */
-function describePickEmRules({ mode, rankedTopN, scoring: { settings: { pickBasis, pointsPerWin } } }: PickEmRulesWords, locale: string | null | undefined) {
+function describePickEmRules({ mode, rankedTopN, scoring: { settings: { pickBasis, pointsPerWin } } }: PickEmRulesWords, { canEndTied }: Pick<ContestGamesWords, 'canEndTied'>, locale: string | null | undefined) {
   const pick = pickBasis === GamePickBasis.STRAIGHT_UP
     ? describePickEmMode(mode, locale)
     : mode === PickEmMode.CONFIDENCE
@@ -205,6 +233,7 @@ function describePickEmRules({ mode, rankedTopN, scoring: { settings: { pickBasi
   return sentences([
     pick,
     describeCorrectPickPoints(mode, pointsPerWin, locale),
+    canEndTied && pickBasis === GamePickBasis.STRAIGHT_UP ? displayString('word.rulesPickEmTied', undefined, locale) : '',
     describeRankedTopN(rankedTopN, locale),
   ], locale);
 }
@@ -212,8 +241,8 @@ function describePickEmRules({ mode, rankedTopN, scoring: { settings: { pickBasi
 /**
  * A survivor contest's rules (#719): one winner a week, each team once, or each usable again once
  * all are used (#787), then what a loss costs: with two lives (#1754) the first costs a life and
- * the second puts the entry out. Both values are the contest's own, as the API sends them (#3162):
- * this words them and decides neither.
+ * the second puts the entry out, and how the contest ends (#4625). Both values are the contest's
+ * own, as the API sends them (#3162): this words them and decides neither.
  */
 export function describeSurvivorRules({ lives, reuseTeamsOnceAllUsed }: Pick<SurvivorRulesWords, 'lives' | 'reuseTeamsOnceAllUsed'>, locale?: string | null) {
   const pick = reuseTeamsOnceAllUsed
@@ -222,18 +251,31 @@ export function describeSurvivorRules({ lives, reuseTeamsOnceAllUsed }: Pick<Sur
   const losing = lives > 1
     ? displayString('word.rulesSurvivorTwoLives', undefined, locale)
     : displayString('word.rulesSurvivorOneLife', undefined, locale);
-  return sentences([pick, losing], locale);
+  return sentences([pick, losing, displayString('word.rulesSurvivorEnd', undefined, locale)], locale);
 }
 
-/** A squares contest's rules (#711) as a sentence, with when its numbers are drawn (#1760). */
-export function describeSquaresRules(maxSquaresPerEntry: number, locale?: string | null) {
-  return displayString('word.rulesSquares', { count: maxSquaresPerEntry }, locale);
+/** When a box wins before the final score, by what the game is played in (#4623). */
+const SQUARES_MOMENTS: Readonly<Record<PeriodUnit, DisplayStringKey>> = {
+  QUARTER: 'word.rulesSquaresMomentsQuarter',
+  HALF: 'word.rulesSquaresMomentsHalf',
+  PERIOD: 'word.rulesSquaresMomentsPeriod',
+  INNING: 'word.rulesSquaresMomentsInning',
+  HOLE: 'word.rulesSquaresMomentsHole',
+};
+
+/**
+ * A squares contest's rules (#711) as sentences, with when its numbers are drawn (#1760) and when a
+ * box wins: at the end of each of its game's own periods but the last (#4623), then the final score.
+ */
+export function describeSquaresRules(maxSquaresPerEntry: number, periods: ContestGamesWords['periods'], locale?: string | null) {
+  const moments = displayString(SQUARES_MOMENTS[periods?.unit ?? PeriodUnit.PERIOD], undefined, locale);
+  return displayString('word.rulesSquares', { count: maxSquaresPerEntry, moments }, locale);
 }
 
 /** A round of a knockout event by its number, in the event's words: "Sweet 16", "Divisional Round". */
 export type RoundName = (roundNumber: number) => string;
 
-/** A bracket contest's rules (#721): every game picked to the final before the first game. */
+/** A bracket contest's rules (#721): every winner picked to the final before play starts. */
 function describeBracketRules(locale?: string | null) {
   return displayString('word.rulesBracket', undefined, locale);
 }
@@ -244,7 +286,8 @@ function describeBracketRules(locale?: string | null) {
  * `tiers` are the contest's (`ContestTierCounts`, as the API answers them): an event with no tiers
  * yet still reads sensibly, and every score counts where the scores that count fill the roster. `participant` is
  * what the event's sport calls a competitor. `salaryCap` is the event's too, named in a budget
- * sentence when it is known. A pick'em's `configuration` carries its scoring, whose settings say
+ * sentence when it is known. `games` are what the contest's games are like, as the API answers them
+ * (#4623). A pick'em's `configuration` carries its scoring, whose settings say
  * what a pick names and scores (#2018, #2452, #3379). `locale` is the reader's (#1962); none
  * reads the app's language.
  */
@@ -253,6 +296,7 @@ export function formatContestRules(
   tiers: ContestTierCounts,
   participant: SportNoun,
   salaryCap: number | null,
+  games: ContestGamesWords,
   locale?: string | null,
 ) {
   switch (configuration.contestType) {
@@ -265,13 +309,13 @@ export function formatContestRules(
     case ContestType.CLUTCH_CARD:
       return formatClutchCardRules(configuration, tiers, locale);
     case ContestType.PICK_EM:
-      return describePickEmRules(configuration, locale);
+      return describePickEmRules(configuration, games, locale);
     case ContestType.BRACKET:
       return describeBracketRules(locale);
     case ContestType.SURVIVOR:
       return describeSurvivorRules(configuration, locale);
     case ContestType.SQUARES:
-      return describeSquaresRules(configuration.maxSquaresPerEntry, locale);
+      return describeSquaresRules(configuration.maxSquaresPerEntry, games.periods, locale);
   }
 }
 
