@@ -4,32 +4,36 @@
  * league's row of the vendor's paths, handed in by the adapter (#2442); it names no league.
  */
 
-import type { ProviderTimedStart, Sport } from '@poolmaster/shared/domain';
-import type { LiveScoreResult } from '@poolmaster/shared/dto';
-import type { ProviderParticipant, SportEvent, SportEventDetail } from '../../core/provider-interface';
-import { BALLDONTLIE_MAX_PER_PAGE, type BalldontlieClient, type BalldontlieQuery } from './balldontlie-client';
+import { SyncWriteSubject, type ProviderTimedStart, type Sport } from '@poolmaster/shared/domain';
+import type { ProviderLiveScores, ProviderParticipant, SportEvent, SportEventDetail } from '../../core/provider-interface';
+import type { FailedSyncRow } from '../../core/sync-write-diagnostics';
+import { BALLDONTLIE_MAX_PER_PAGE, BalldontlieContractError, type BalldontlieClient, type BalldontlieQuery } from './balldontlie-client';
 import {
   PgaCompetitorType,
   pgaPlayerListSchema,
   pgaTeeGroupListSchema,
-  pgaTournamentCompetitorListSchema,
+  pgaPlayerSchema,
+  pgaTournamentCompetitorSchema,
   pgaTournamentListSchema,
-  pgaTournamentResultListSchema,
+  pgaTournamentResultSchema,
+  type PgaPlayerSummary,
   type PgaTournament,
 } from './pga-contract';
 import {
-  fieldPlayerIds,
   isClassifiedTournament,
   isTournamentCancelled,
   isTournamentFinal,
   requireStrokePlay,
-  toFieldParticipants,
+  playerOfCompetitor,
+  toFieldParticipant,
   toGolfRoundUpdates,
   toFirstTeeTime,
   toSportEvent,
   toTourParticipant,
 } from './pga-mapping';
+import { participantFeedId } from './participant-feed-id';
 import { vendorEventIdOf } from './vendor-event-id';
+import { failedPlayerRow, fieldsOf, readEachRow, unreadRow } from './vendor-row';
 
 /** The endpoints a tour is read from. */
 export interface TourLeaguePaths {
@@ -46,6 +50,12 @@ export interface TourLeaguePaths {
  */
 function withFormat(query: BalldontlieQuery): BalldontlieQuery {
   return { ...query, include_format: true };
+}
+
+/** The player a result row's competitor nests, as the vendor sent it. */
+function playerNestedIn(competitor: unknown): unknown {
+  const { player } = fieldsOf(competitor);
+  return player;
 }
 
 export class PgaReader {
@@ -80,8 +90,9 @@ export class PgaReader {
   }
 
   /**
-   * A tournament with its field and each golfer's world ranking; null when the vendor has no such
-   * tournament.
+   * A tournament with its field and each golfer's world ranking, each golfer read on their own
+   * (#4494): one whose competitor or ranking cannot be read is a failed row beside the field. Null
+   * when the vendor has no such tournament.
    * Don't use for: every golfer of the tour. Use `players`.
    */
   async tournamentDetails(eventId: string): Promise<SportEventDetail | null> {
@@ -89,29 +100,53 @@ export class PgaReader {
     if (!tournament) {
       return null;
     }
-    const competitors = await this.client.getAllPages(
+    const competitors = await this.client.getAllRows(
       this.paths.competitors,
       { tournament_id: tournament.id, 'competitor_types[]': [PgaCompetitorType.PLAYER] },
-      pgaTournamentCompetitorListSchema,
+      pgaTournamentCompetitorSchema,
     );
-    const rankings = await this.readWorldRankings(fieldPlayerIds(competitors, this.paths.competitors));
-    const participants = toFieldParticipants(competitors, rankings, this.sport, this.paths.competitors);
-    return { ...toSportEvent(tournament, this.sport, this.paths.tournaments), participants };
+    const golfers = readEachRow(
+      { rows: competitors.rows.filter((competitor) => competitor.type === PgaCompetitorType.PLAYER), unread: competitors.unread },
+      (competitor) => playerOfCompetitor(competitor, this.paths.competitors),
+    );
+    const rankings = await this.readWorldRankings(golfers.rows.map((golfer) => golfer.id));
+    const failed = (issues: readonly string[], golfer: PgaPlayerSummary): FailedSyncRow => ({ ...unreadRow(SyncWriteSubject.SPORT_EVENT_PARTICIPANT, issues), externalId: String(golfer.id), name: golfer.display_name });
+    return {
+      ...toSportEvent(tournament, this.sport, this.paths.tournaments),
+      participants: golfers.rows.filter((golfer) => !rankings.unread.has(golfer.id)).map((golfer) => toFieldParticipant(golfer, rankings.owgrOf.get(golfer.id), this.sport)),
+      failedRows: [
+        ...golfers.unread.map((unread) => failedPlayerRow(SyncWriteSubject.SPORT_EVENT_PARTICIPANT, unread, ({ player }) => player)),
+        ...golfers.rows.flatMap((golfer) => {
+          const issues = rankings.unread.get(golfer.id);
+          return issues === undefined ? [] : [failed(issues, golfer)];
+        }),
+      ],
+    };
   }
 
-  /** Every started round of every golfer in a stroke-play tournament. */
-  async tournamentScores(eventId: string): Promise<LiveScoreResult> {
+  /**
+   * Every started round of every golfer in a stroke-play tournament, each golfer read on their own
+   * (#4494): one whose result cannot be read is a failed row beside the rounds.
+   */
+  async tournamentScores(eventId: string): Promise<ProviderLiveScores> {
     const tournament = await this.findTournament(eventId);
     if (!tournament) {
       throw new Error(`BALLDONTLIE has no PGA TOUR tournament ${eventId}.`);
     }
     requireStrokePlay(tournament);
-    const results = await this.client.getAllPages(
-      this.paths.results,
-      { tournament_id: tournament.id },
-      pgaTournamentResultListSchema,
+    const results = readEachRow(
+      await this.client.getAllRows(this.paths.results, { tournament_id: tournament.id }, pgaTournamentResultSchema),
+      (result) => ({ rounds: toGolfRoundUpdates(tournament, result, this.paths.results), golfer: playerOfCompetitor(result.competitor, this.paths.results) }),
     );
-    return { category: 'GOLF', externalEventId: eventId, rounds: toGolfRoundUpdates(tournament, results, this.paths.results), final: isTournamentFinal(tournament), cancelled: isTournamentCancelled(tournament) };
+    return {
+      category: 'GOLF',
+      externalEventId: eventId,
+      rounds: results.rows.flatMap(({ rounds }) => rounds),
+      final: isTournamentFinal(tournament),
+      cancelled: isTournamentCancelled(tournament),
+      notStartedExternalIds: results.rows.filter(({ rounds }) => rounds.length === 0).map(({ golfer }) => participantFeedId(golfer.id)),
+      failedRows: results.unread.map((unread) => failedPlayerRow(SyncWriteSubject.SPORT_EVENT_PARTICIPANT_STANDING, unread, ({ competitor }) => playerNestedIn(competitor))),
+    };
   }
 
   /**
@@ -139,19 +174,27 @@ export class PgaReader {
     return page.data.find((tournament) => tournament.id === tournamentId) ?? null;
   }
 
-  /** Each player's world ranking, read a page of ids at a time. */
-  private async readWorldRankings(playerIds: readonly number[]): Promise<Map<number, number | null>> {
-    const rankings = new Map<number, number | null>();
+  /**
+   * Each player's world ranking, read a page of ids at a time, and what was wrong with each player
+   * whose row could not be read. A row that names no player fails the read: whose ranking is
+   * missing is not known.
+   */
+  private async readWorldRankings(playerIds: readonly number[]): Promise<{ owgrOf: ReadonlyMap<number, number | null>; unread: ReadonlyMap<number, readonly string[]> }> {
+    const owgrOf = new Map<number, number | null>();
+    const unread = new Map<number, readonly string[]>();
     for (let start = 0; start < playerIds.length; start += BALLDONTLIE_MAX_PER_PAGE) {
-      const players = await this.client.getAllPages(
+      const players = await this.client.getAllRows(
         this.paths.players,
         { 'player_ids[]': playerIds.slice(start, start + BALLDONTLIE_MAX_PER_PAGE) },
-        pgaPlayerListSchema,
+        pgaPlayerSchema,
       );
-      for (const player of players) {
-        rankings.set(player.id, player.owgr ?? null);
+      for (const player of players.rows) owgrOf.set(player.id, player.owgr ?? null);
+      for (const { raw, issues } of players.unread) {
+        const { id } = fieldsOf(raw);
+        if (typeof id !== 'number') throw new BalldontlieContractError(this.paths.players, ['a player has no id', ...issues]);
+        unread.set(id, issues);
       }
     }
-    return rankings;
+    return { owgrOf, unread };
   }
 }

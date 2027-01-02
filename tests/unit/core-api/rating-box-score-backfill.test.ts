@@ -9,7 +9,7 @@ import { boxScoresAnswering, fetchThenWrite } from '../../support/fetch-then-wri
 import { calledVia, viaJobHandler } from '../../support/in-memory-background-jobs';
 import { expect } from '@jest/globals';
 import type { RatingWindowGame } from '../../../packages/core-api/src/modules/player-ratings/rating-facts-reader';
-import { BackgroundJobType, JobErrorType, ProviderCode, ProviderSyncStart, SyncWriteDisposition, SyncWriteSubject, type BackgroundJobRequest, type SportLeagueProviderMapping, type SportLeagueSyncProviders } from '@poolmaster/shared/domain';
+import { SyncRowFailureReason, BackgroundJobType, JobErrorType, ProviderCode, ProviderSyncStart, SyncWriteDisposition, SyncWriteSubject, type BackgroundJobRequest, type SportLeagueProviderMapping, type SportLeagueSyncProviders } from '@poolmaster/shared/domain';
 import { PermanentBackgroundJobError } from '../../../packages/core-api/src/modules/background-jobs/background-job-runner';
 import { jobDeferredUntilOf, jobErrorTypeOf } from '../../../packages/core-api/src/modules/background-jobs/job-error-type';
 import { summarizeSyncWriteRows } from '../../../packages/core-api/src/modules/ingestion/core/sync-write-diagnostics';
@@ -30,8 +30,8 @@ const MAPPING: SportLeagueProviderMapping = {
 };
 const game = (id: string, sportEventId: string): RatingWindowGame => ({ sportEventRoundMatchGameId: id, sportEventId, sides: [] });
 /** A box score read that rewrote this many Games' stat rows: its change rows (#3283). */
-const read = (gamesWritten: number): GameBoxScoreSyncResult => ({
-  planHasStats: true, gamesRead: gamesWritten, playersNotInGame: 0, playersNotInGameTeamUnmapped: 0, playersUnmapped: 0, gamesChangedAfterSettlement: 0,
+const readOf = (gamesWritten: number): Extract<GameBoxScoreSyncResult, { planHasStats: true }> => ({
+  planHasStats: true, gamesRead: gamesWritten, usedRows: gamesWritten, playersNotInGame: 0, playersNotInGameTeamUnmapped: 0, playersUnmapped: 0, gamesChangedAfterSettlement: 0,
   writeDiagnostics: summarizeSyncWriteRows(Array.from({ length: gamesWritten }, (_, index) => ({ id: `game-${String(index)}`, entityType: SyncWriteSubject.SPORT_EVENT_ROUND_MATCH_GAME_PLAYER_STAT, disposition: SyncWriteDisposition.UPDATED }))),
 });
 
@@ -62,7 +62,7 @@ function backfill(input: {
     },
     schedule: { getConfig: async () => ({ BOX_SCORES: { enabled: true, intervals: { IN_SEASON: { intervalMinutes: INTERVAL_MINUTES }, OFFSEASON: { intervalMinutes: INTERVAL_MINUTES * 4 } } }, seasonLeadDays: input.seasonLeadDays ?? 0 }) },
     jobHistory: { hasDueProviderSync: async (at) => { dueAsked.push(at); return input.syncDue === true; } },
-    boxScores: boxScoresAnswering(async (sportLeagueId, _sportEventId, gameIds) => { asked.push({ sportLeagueId, gameIds: [...gameIds] }); return input.reads ?? read(2); }),
+    boxScores: boxScoresAnswering(async (sportLeagueId, _sportEventId, gameIds) => { asked.push({ sportLeagueId, gameIds: [...gameIds] }); return input.reads ?? readOf(2); }),
     jobs: queue,
     now: () => NOW,
     recheckMs: TEST_TUNING.checkEvery.fastMs,
@@ -79,7 +79,8 @@ describe('RatingBoxScoreBackfill.run', () => {
 
     await expect(run.service.run({ sportLeagueId: 'league-1', askedGameIds: [] }, run.context)).resolves.toEqual({
       changedCount: 2,
-      result: { sportEventId: 'event-2', gamesAsked: 2, gamesWritten: 2, continued: true },
+      result: { sportEventId: 'event-2', gamesAsked: 2, gamesWritten: 2, gamesFailed: 0, continued: true },
+      feedRows: { done: 2, failed: 0 },
     });
     expect(run.asked).toEqual([{ sportLeagueId: 'league-1', gameIds: ['g4', 'g3'] }]);
     expect(run.queued).toEqual([expect.objectContaining({
@@ -88,6 +89,19 @@ describe('RatingBoxScoreBackfill.run', () => {
       runAt: LATER,
       dedupeKey: `${BackgroundJobType.BACKFILL_RATING_BOX_SCORES}:league-1`,
     })]);
+  });
+
+  it('says how many Games\' box scores could not be read, goes on to the next event\'s Games while some were, and queues nothing more when not one was (#4494)', async () => {
+    const failedRow = { entityType: SyncWriteSubject.SPORT_EVENT_ROUND_MATCH_GAME_PLAYER_STAT, disposition: SyncWriteDisposition.FAILED, failureReason: SyncRowFailureReason.UNREADABLE, error: 'a line names no player', providerCode: ProviderCode.BALLDONTLIE, externalId: '7001' };
+    const missing = [game('g4', 'event-2'), game('g3', 'event-2'), game('g2', 'event-1')];
+    const some = backfill({ missing, reads: { ...readOf(1), writeDiagnostics: summarizeSyncWriteRows([...readOf(1).writeDiagnostics.rows, failedRow]) } });
+    const none = backfill({ missing, reads: { ...readOf(0), writeDiagnostics: summarizeSyncWriteRows([failedRow, failedRow]) } });
+
+    await expect(some.service.run({ sportLeagueId: 'league-1', askedGameIds: [] }, some.context)).resolves.toMatchObject({ result: { gamesAsked: 2, gamesWritten: 1, gamesFailed: 1 }, feedRows: { done: 1, failed: 1 } });
+    await expect(none.service.run({ sportLeagueId: 'league-1', askedGameIds: [] }, none.context)).resolves.toMatchObject({ result: { gamesWritten: 0, gamesFailed: 2 }, feedRows: { done: 0, failed: 2 } });
+
+    expect(some.queued).toHaveLength(1);
+    expect(none.queued).toEqual([]);
   });
 
   it('queues its next run one in-season interval later within the schedule\'s Season lead before its league\'s Season starts, and one off-season interval later before that lead (#2259)', async () => {

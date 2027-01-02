@@ -18,7 +18,7 @@ import { CodedError, SyncWriteDisposition, SyncWriteSubject, syncProviderOf, Pro
 import { type ProviderSeasonScheduleReader } from '../../events/provider-season-schedule-reader';
 import type { ProviderPlayerGameStats } from '../core/provider-interface';
 import type { ChampionshipYearFrozenRead } from '../../championship/year-open';
-import { summarizeSyncWriteRows } from '../core/sync-write-diagnostics';
+import { mergeSyncWriteDiagnostics, summarizeSyncWriteRows, type FailedSyncRow } from '../core/sync-write-diagnostics';
 import type { ProviderSyncFindingService } from '../findings/provider-sync-finding-service';
 import { GamePlayerStatWriter, type GamePlayerStatWrite, type GamePlayerStatWriterOptions } from './game-player-stat-writer';
 import type { SportLeagueSyncReads } from '../../sport-catalog/sport-league-sync-reader';
@@ -59,6 +59,8 @@ export type GameBoxScoreRead =
       /** The Games asked for, by id: the write reads them again, as they stand when it runs. */
       sportEventRoundMatchGameIds: readonly string[];
       lines: ProviderPlayerGameStats[];
+      /** Each Game whose box score could not be read (#4494): its stored lines stay as they are. */
+      failedRows: FailedSyncRow[];
       /** When the read began: a Game final before it was read after its final (#2670). */
       readStartedAt: Date;
     };
@@ -66,7 +68,7 @@ export type GameBoxScoreRead =
 /** What a box score read did: nothing, for a plan without stats, or the writer's counts and rows. */
 export type GameBoxScoreSyncResult =
   | { planHasStats: false }
-  | ({ planHasStats: true } & GamePlayerStatWrite);
+  | ({ planHasStats: true; /** How many Games' box scores were read whole. */ usedRows: number } & GamePlayerStatWrite);
 
 class GameBoxScoreSyncError extends Error {
   constructor(message: string) {
@@ -87,6 +89,16 @@ function unwrittenOfClosedYear(provider: ProviderRowRef, lines: readonly Provide
     writeDiagnostics: summarizeSyncWriteRows(providerGameIds.map((externalId) => ({
       entityType: SyncWriteSubject.SPORT_EVENT_ROUND_MATCH_GAME_PLAYER_STAT, disposition: SyncWriteDisposition.YEAR_CLOSED, providerCode: provider.code, externalId,
     }))),
+  };
+}
+
+/** A write's answer with the Games that could not be read among its rows. */
+function answerOf(written: GamePlayerStatWrite, failedRows: FailedSyncRow[]): GameBoxScoreSyncResult {
+  return {
+    planHasStats: true,
+    ...written,
+    usedRows: written.gamesRead,
+    writeDiagnostics: mergeSyncWriteDiagnostics([written.writeDiagnostics, summarizeSyncWriteRows(failedRows)]),
   };
 }
 
@@ -119,8 +131,8 @@ export class GameBoxScoreSync {
     const providerGameIds = await this.options.stats.findProviderGameIds({ sportLeagueId, providerCode: mapping.providerCode, sportEventRoundMatchGameIds });
     const eventReadId = await this.eventReadIdOf(sportEventId);
     try {
-      const lines = await this.options.boxScoreSource.listBoxScores(sportLeagueId, eventReadId, providerGameIds);
-      return { planHasStats: true, provider, sportLeagueId, sportEventId, sportEventRoundMatchGameIds, lines, readStartedAt };
+      const { rows: lines, failedRows } = await this.options.boxScoreSource.listBoxScores(sportLeagueId, eventReadId, providerGameIds);
+      return { planHasStats: true, provider, sportLeagueId, sportEventId, sportEventRoundMatchGameIds, lines, failedRows, readStartedAt };
     } catch (error) {
       if (error instanceof CodedError && error.code === 'PROVIDER_LEAGUE_REFUSED') return { planHasStats: false, provider, sportLeagueId };
       throw error;
@@ -132,24 +144,25 @@ export class GameBoxScoreSync {
    * findings land together or not at all. `read` hands over the provider's answer and ids only;
    * every row of ours the write decides on is read here, after the event's lock. A plan without stats raises its one finding; lines
    * resolve it. An event whose championship year is closing or settled has no stat written (#4017): each
-   * Game the provider sent lines for is a YEAR_CLOSED row of the run.
+   * Game the provider sent lines for is a YEAR_CLOSED row of the run. A Game whose box score could not
+   * be read is a FAILED row beside the rest, and nothing of it is written.
    */
   async write(read: GameBoxScoreRead): Promise<GameBoxScoreSyncResult> {
     if (!read.planHasStats) {
       await this.raisePlanHasNoStats(read.provider, read.sportLeagueId);
       return { planHasStats: false };
     }
-    const { provider, sportLeagueId, sportEventId, sportEventRoundMatchGameIds, lines, readStartedAt } = read;
+    const { provider, sportLeagueId, sportEventId, sportEventRoundMatchGameIds, lines, failedRows, readStartedAt } = read;
     // The Games as they stand now, not as the fetch saw them: one may have gone final, had its
     // final cleared by a correction or lost its provider id since, and the write decides on each of
     // those. Their writers hold the event's lock, so the Games are read after it and stay as read
     // until this unit of work ends. It comes before the per-Game stat lock the stat write takes.
     await this.options.eventRows.lockForWrite([sportEventId]);
-    if (await this.options.years.isFrozen({ sportEventId })) return { planHasStats: true, ...unwrittenOfClosedYear(provider, lines) };
+    if (await this.options.years.isFrozen({ sportEventId })) return answerOf(unwrittenOfClosedYear(provider, lines), failedRows);
     const games = await this.options.stats.findStatGames({ sportLeagueId, providerCode: provider.code, sportEventRoundMatchGameIds });
     await this.options.findings.resolveOfLeagueOfProvider(provider, { kind: ProviderSyncFindingKind.PROVIDER_PLAN_HAS_NO_STATS, sportLeagueId });
     const written = await this.writer.write({ sportLeagueId, providerCode: provider.code, providerRowId: provider.id, games, lines, readStartedAt });
-    return { planHasStats: true, ...written };
+    return answerOf(written, failedRows);
   }
 
   /** The id the event's reads are asked with at its league's provider; an event nothing reads there fails the sync. */

@@ -103,7 +103,8 @@ export interface BackgroundJobRepository {
   /**
    * COMPLETED_WITH_ITEM_ERRORS at `completedAt` (#4476): the handler finished, some of its items
    * were done and `itemErrorCount` were not, each kept on its result. Called only by the job runner,
-   * when `endOfItems` says so: nothing else decides this end. Otherwise as `markSucceeded`.
+   * when `endOfItems` says so: nothing else decides this end. A job that reads a feed keeps no
+   * count here (0): its sync run's `errorCount` is that (#4494). Otherwise as `markSucceeded`.
    */
   markCompletedWithItemErrors(claim: BackgroundJobClaim, completedAt: Date, outcome: BackgroundJobOutcome & { result: BackgroundJobResult; itemErrorCount: number }): Promise<boolean>;
   /**

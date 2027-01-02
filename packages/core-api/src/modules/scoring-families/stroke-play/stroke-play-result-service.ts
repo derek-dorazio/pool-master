@@ -35,6 +35,7 @@ import {
   ParticipantStandingStatus,
   rankSortedScores,
   scoreRankOf,
+  type SportEventParticipant,
   type SportEventRound,
   SyncWriteSubject,
   type AdminOverrideSyncEffect,
@@ -47,6 +48,7 @@ import {
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../../core/clock';
 import type { GolfRoundUpdate } from '@poolmaster/shared/dto';
+import type { UnreadScores } from '../../ingestion/core/usable-live-scores';
 import { EventWrite, type EventChange, type EventDerivations } from '../../events/event-derivations';
 import type {
   AdminOverrideRepository,
@@ -72,6 +74,7 @@ import { decideAutoWrite, type AdminOverrideFlagRaise } from '../../admin-overri
 import { standingOverridesToWrite } from '../../admin-overrides/scope-locks';
 import { DomainEventType, type ResultChange } from '../../domain-events';
 import type { RoundCallOffPlan } from '../round-call-off';
+import { isOutOfEvent, isStandingOut } from './unplayed-rounds';
 
 export interface GolfRoundPersistenceResult {
   updatesReturned: number;
@@ -181,15 +184,16 @@ export class StrokePlayResultService {
     /**
      * The feed calls the tournament final (#2013): its slot completes on it. Or the feed called it
      * off (18.A): its rounds not yet completed are cancelled, and the call is its final word, so a
-     * slot with a round played completes on it (#2384).
+     * slot with a round played completes on it (#2384). Either waits while a golfer whose row could
+     * not be read (`unread`, #4494) lacks a round it ends on (`lastWordWaitsOn`).
      */
-    { final = false, cancelled = false }: { final?: boolean; cancelled?: boolean } = {},
+    { final = false, cancelled = false, unread = NONE_UNREAD }: { final?: boolean; cancelled?: boolean; unread?: UnreadScores['GOLF'] } = {},
   ): Promise<GolfRoundPersistenceResult> {
     if (rounds.length === 0 && !cancelled) {
       return { updatesReturned: 0, updatesPersisted: 0, updatesSkipped: 0, writeDiagnostics: emptySyncWriteDiagnostics(), changed: [] };
     }
-    const { latest, skipped, unmappedExternalIds } = await this.roundWritesOf(sportEventId, rounds, providerCode);
-    const { diagnostics, wrote, results, overrideFlags, closedOverrideIds } = await this.writeRounds(sportEventId, latest, { final, cancelled, feed: { providerCode } });
+    const { latest, skipped, unmappedExternalIds, unreadGolfers } = await this.roundWritesOf(sportEventId, rounds, providerCode, unread);
+    const { diagnostics, wrote, results, overrideFlags, closedOverrideIds } = await this.writeRounds(sportEventId, latest, { final, cancelled, feed: { providerCode, unreadGolfers } });
     return {
       changed: [{ sportEventId, wrote, results }],
       overrideFlags,
@@ -206,12 +210,15 @@ export class StrokePlayResultService {
   /**
    * The feed's rounds as the writes they are: each mapped golfer's round of a round the event has,
    * the last sent where a golfer's round comes twice, with how many were skipped and the golfers no
-   * participant is mapped to. Reads the event's rounds, the golfers' mappings and its field; writes nothing.
+   * participant is mapped to, and the field rows `unread` could
+   * be about: the golfers it names, and where a row named none, every golfer of the field the batch
+   * did not read. Reads the event's rounds, the golfers' mappings and its field; writes nothing.
    */
-  private async roundWritesOf(sportEventId: string, rounds: readonly GolfRoundUpdate[], providerCode: ProviderCode): Promise<{
+  private async roundWritesOf(sportEventId: string, rounds: readonly GolfRoundUpdate[], providerCode: ProviderCode, unread: UnreadScores['GOLF'] = NONE_UNREAD): Promise<{
     latest: Array<RoundWrite & { participantExternalId: string }>;
     skipped: number;
     unmappedExternalIds: ReadonlySet<string>;
+    unreadGolfers: readonly FieldGolfer[];
   }> {
     const { logger } = this.deps;
 
@@ -228,13 +235,12 @@ export class StrokePlayResultService {
       );
     }
 
-    const externalIds = [...new Set(rounds.map((round) => round.participantExternalId))];
+    const externalIds = [...new Set([...rounds.map((round) => round.participantExternalId), ...unread.golferExternalIds, ...(unread.unnamed ? unread.notStartedExternalIds : [])])];
     const participantIdByExternalId = new Map(
       (await this.deps.mappings.findByExternalIdsOnEvent(sportEventId, providerCode, externalIds)).map((mapping) => [mapping.externalId, mapping.participantId]),
     );
-    const entryIdByParticipantId = new Map(
-      (await this.deps.field.findBySportEvent(sportEventId)).map((entry) => [entry.participantId, entry.id]),
-    );
+    const field = await this.deps.field.findBySportEvent(sportEventId);
+    const entryIdByParticipantId = new Map(field.map((entry) => [entry.participantId, entry.id]));
 
     let skipped = 0;
     const unmappedExternalIds = new Set<string>();
@@ -306,7 +312,12 @@ export class StrokePlayResultService {
     // A payload can carry the same golfer's round more than once; the last one is what the
     // provider says now, so it is the one compared and written.
     const latest = [...new Map(writes.map((write) => [roundKey(write.sportEventParticipantId, write.round.roundNumber), write])).values()];
-    return { latest, skipped, unmappedExternalIds };
+    // A golfer no participant is mapped to, or off our field, holds up nothing of ours.
+    const participantsOf = (golferExternalIds: readonly string[]) => new Set(golferExternalIds.map((externalId) => participantIdByExternalId.get(externalId)));
+    const named = participantsOf(unread.golferExternalIds);
+    const read = participantsOf([...rounds.map((round) => round.participantExternalId), ...unread.notStartedExternalIds]);
+    const unreadGolfers = field.filter(({ participantId }) => named.has(participantId) || (unread.unnamed && !read.has(participantId)));
+    return { latest, skipped, unmappedExternalIds, unreadGolfers };
   }
 
   /**
@@ -336,8 +347,8 @@ export class StrokePlayResultService {
     sportEventId: string,
     sent: ReadonlyArray<RoundWrite & { participantExternalId?: string }>,
     {
-      final = false,
-      cancelled = false,
+      final: finalSent = false,
+      cancelled: cancelledSent = false,
       feed,
       direct,
       settled,
@@ -356,7 +367,7 @@ export class StrokePlayResultService {
       settled?: SettledSlotsAsked | null;
     } & (
       /** The feed's write: each round a root admin's override stands on is decided against it (#3284). */
-      | { feed: { providerCode: ProviderCode }; direct?: undefined }
+      | { feed: { providerCode: ProviderCode; /** The golfers whose row could not be read (#4494). */ unreadGolfers: readonly FieldGolfer[] }; direct?: undefined }
       /**
        * A write outside the feed's sync, which no override is decided against: a root admin's entry or
        * an override's action (#3284), or the feed's round a removed correction held out, written back
@@ -366,15 +377,15 @@ export class StrokePlayResultService {
     ),
   ): Promise<{ diagnostics: SyncWriteDiagnostics; wrote: EventWrite[]; results: ResultChange[]; overrideFlags: AdminOverrideFlagRaise[]; closedOverrideIds: string[]; sideResults: readonly FieldSideResultWritten[] }> {
     // A tick that sends no round and no call on the tournament has nothing to write or to read.
-    if (sent.length === 0 && !final && !cancelled && roundStatus === undefined) return { diagnostics: emptySyncWriteDiagnostics(), wrote: [], results: [], overrideFlags: [], closedOverrideIds: [], sideResults: [] };
+    if (sent.length === 0 && !finalSent && !cancelledSent && roundStatus === undefined) return { diagnostics: emptySyncWriteDiagnostics(), wrote: [], results: [], overrideFlags: [], closedOverrideIds: [], sideResults: [] };
     // The event's lock before anything the write is decided on is read (#3113): two writers of
     // one event's rounds come one after the other, each with its own results version.
     await this.deps.eventRows.lockForWrite([sportEventId]);
     // The feed's last word on the tournament, FINAL (#2013) or its call-off (#2384), is recorded once:
     // the slot completes on it with what was played, unless every round was cancelled. The feed
     // repeats it on every tick after; only its first call is news.
-    const feedFinal = (final || cancelled) && !(await this.deps.fieldGames.hasFeedFinal(sportEventId));
-    if (sent.length === 0 && !feedFinal && !cancelled && roundStatus === undefined) return { diagnostics: emptySyncWriteDiagnostics(), wrote: [], results: [], overrideFlags: [], closedOverrideIds: [], sideResults: [] };
+    const lastWordIsNews = (finalSent || cancelledSent) && !(await this.deps.fieldGames.hasFeedFinal(sportEventId));
+    if (sent.length === 0 && !lastWordIsNews && !cancelledSent && roundStatus === undefined) return { diagnostics: emptySyncWriteDiagnostics(), wrote: [], results: [], overrideFlags: [], closedOverrideIds: [], sideResults: [] };
     // The feed's write reads the rounds' standing overrides before the stored rounds, under the event's lock in the
     // batch's unit of work (#3501): no root admin's entry comes between this read, the stored
     // rounds read next, and the write. One read, however many golfers.
@@ -389,6 +400,16 @@ export class StrokePlayResultService {
       this.deps.fieldGames.findResults(sportEventId),
       this.deps.fieldGames.findStandings(sportEventId),
     ]);
+    // A last word is not taken while a golfer whose row could not be read lacks a round it ends on
+    // (#4494): the slot would settle on a field with that golfer's result missing.
+    const waitsOn = feed === undefined || !(finalSent || cancelledSent) ? [] : lastWordWaitsOn(feed.unreadGolfers, sent, stored, standings);
+    if (waitsOn.length > 0) {
+      this.deps.logger?.warn(
+        { action: 'liveScore.golf.lastWordWaits', data: { sportEventId, final: finalSent, cancelled: cancelledSent, sportEventParticipantIds: waitsOn } },
+        'Did not take the feed\'s last word on the tournament: a golfer whose row could not be read has no result for a round it ends on',
+      );
+    }
+    const [feedFinal, cancelled] = waitsOn.length > 0 ? [false, false] : [lastWordIsNews, cancelledSent];
     const storedByKey = new Map(stored.map((result) => [roundKey(result.sportEventParticipantId, result.roundNumber), result]));
     const asOf = this.deps.now();
 
@@ -752,6 +773,45 @@ function sideWriteOf(write: RoundWrite): FieldSideWrite {
   };
 }
 
+/** A golfer's field row, with whether they are still in the field. */
+type FieldGolfer = Pick<SportEventParticipant, 'id' | 'status'>;
+
+const NONE_UNREAD: UnreadScores['GOLF'] = { golferExternalIds: [], unnamed: false, notStartedExternalIds: [] };
+
+/**
+ * The golfers the feed's last word on a tournament waits on (#4494; its final, or its call-off): the
+ * one rule for what of it is not taken while a golfer's row could not be read. None, and it is taken.
+ *
+ * It waits on a golfer whose row could not be read until they have finished the last round that
+ * counts, or are out of the event (`isOutOfEvent`). What they have is what is stored, whoever sent
+ * it: a row the feed corrects, the round a root admin enters for them, and their field row marked
+ * out by a root admin all let it be taken. The
+ * last round that counts is the latest one every golfer who did read, and played it, has finished: a
+ * round the call-off stopped halfway counts for nobody. A row that names no golfer could be anyone's,
+ * so it waits on every golfer of the field the batch did not read, one with no standing yet too
+ * (`roundWritesOf`).
+ */
+function lastWordWaitsOn(
+  unreadGolfers: readonly FieldGolfer[],
+  sent: readonly RoundWrite[],
+  stored: readonly FieldSideResult[],
+  standings: readonly FieldStanding[],
+): string[] {
+  const standingOf = new Map(standings.map((standing) => [standing.sportEventParticipantId, standing]));
+  const missing = unreadGolfers.filter((entry) => !isOutOfEvent({ entry, standing: standingOf.get(entry.id) ?? null })).map((entry) => entry.id);
+  if (missing.length === 0) return [];
+  // Each golfer's rounds as this batch leaves them, but for a round called off, which counts for nobody.
+  const calledOff = new Set(stored.filter((result) => isRoundCalledOff(result.gameStatus)).map((result) => result.roundNumber));
+  const rounds = [...new Map<string, { entryId: string; roundNumber: number; finished: boolean }>([
+    ...stored.filter((result) => result.score !== null).map((result) => ({ entryId: result.sportEventParticipantId, roundNumber: result.roundNumber, finished: result.status !== null })),
+    ...sent.filter((write) => write.strokes !== null).map((write) => ({ entryId: write.sportEventParticipantId, roundNumber: write.round.roundNumber, finished: write.status !== null })),
+  ].map((round) => [roundKey(round.entryId, round.roundNumber), round])).values()].filter((round) => !calledOff.has(round.roundNumber));
+  const unfinished = new Set(rounds.filter((round) => !round.finished && !missing.includes(round.entryId)).map((round) => round.roundNumber));
+  const lastRound = Math.max(0, ...rounds.filter((round) => !unfinished.has(round.roundNumber)).map((round) => round.roundNumber));
+  if (lastRound === 0) return [];
+  return missing.filter((entryId) => !rounds.some((round) => round.entryId === entryId && round.roundNumber === lastRound && round.finished));
+}
+
 /** A stored round's strokes, to par, holes thru and status: what a correction keeps where it patches nothing. */
 function roundValuesOf(result: FieldSideResult): GolfRoundValues {
   return { strokes: result.score, scoreToPar: result.scoreToPar ?? 0, thru: result.periodsCompleted, status: result.status };
@@ -825,9 +885,7 @@ function standingWritesOf(
       scoreToPar: counted.reduce((sum, result) => sum + (result.scoreToPar ?? 0), 0),
     });
   }
-  const isOut = (standing: FieldStandingWrite): boolean => (
-    standing.status === ParticipantStandingStatus.WITHDRAWN || standing.status === ParticipantStandingStatus.ELIMINATED
-  );
+  const isOut = (standing: FieldStandingWrite): boolean => isStandingOut(standing);
   const feedPlaces = new Map(writes.flatMap((write) => (write.place === undefined ? [] : [[write.sportEventParticipantId, write.place] as const])));
   if (feedPlaces.size > 0 || keepPlaces) {
     return [...byEntry.values()].map((standing) => {

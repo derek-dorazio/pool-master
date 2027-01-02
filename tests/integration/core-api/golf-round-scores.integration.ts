@@ -6,7 +6,7 @@ import { randomUUID } from 'node:crypto';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
 import { expect } from '@jest/globals';
 import { testDomainEvents } from '../../support/domain-events';
-import type { LiveScoreResult, SportEventParticipantResponse } from '@poolmaster/shared/dto';
+import type { SportEventParticipantResponse } from '@poolmaster/shared/dto';
 import { zGolfRoundEntryResponse } from '@poolmaster/contract/sdk/schemas';
 import { asJobUnit,
   cleanupTestData,
@@ -37,7 +37,7 @@ import { scoringFamilyForEvent } from '../../../packages/core-api/src/modules/sc
 import { feedScopeOf, fixtureTourId, freshEventEdition, mapEventToProvider } from '../../support/event-edition';
 
 /** Publishes scores as a scores job does, for the event the test linked the result's id to. */
-const publishLinked = async (result: Extract<LiveScoreResult, { category: 'GOLF' }>, deps: LiveScorePublisherDeps) => viaJobHandler(() => asJobUnit(async () => publishLiveScoreUpdate(result, await feedScopeOf(getPrisma(), { providerCode: deps.providerCode, externalId: result.externalEventId }), deps)));
+const publishLinked = async (result: Extract<ProviderLiveScores, { category: 'GOLF' }>, deps: LiveScorePublisherDeps) => viaJobHandler(() => asJobUnit(async () => publishLiveScoreUpdate(result, await feedScopeOf(getPrisma(), { providerCode: deps.providerCode, externalId: result.externalEventId }), deps)));
 import { enterGolfRound, writeGolfRounds } from '../golf-rounds';
 import { sportRowKeys } from '../../support/sport-rows';
 import { setEventSlotPeriods } from '../../support/test-slots';
@@ -59,6 +59,7 @@ let PROVIDER_ROW_ID: string;
 // assert what the service reads and writes there, not how it calls the client.
 
 import { resultsVersionsSince } from '../results-version';
+import type { ProviderLiveScores } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 beforeAll(async () => { await setupIntegrationTests(); PROVIDER_ROW_ID = await providerRowIdOf(ProviderCode.BALLDONTLIE); });
 afterAll(async () => {
   await cleanupTestData();
@@ -316,6 +317,8 @@ describe('Golf round scores — bounded by the event\'s scheduled rounds', () =>
 
     const result = await publishLinked({
       category: 'GOLF',
+      notStartedExternalIds: [],
+      failedRows: [],
       externalEventId: event.externalId,
       rounds: [1, 2, 3, 4].map((round) => update('ext-rory', round)).concat(update('ext-rory', 5), update('ext-jordan', 1, 19)),
     }, { years: integrationAdapters().championshipYears, now: () => new Date(), ports: integrationAdapters(getAppPrisma()), providerCode: ProviderCode.BALLDONTLIE, providerRowId: PROVIDER_ROW_ID, domainEvents: testDomainEvents(), scoringFamilyForEvent, findings: integrationSyncFindings(), derivations: integrationEventDerivations() });
@@ -361,6 +364,8 @@ describe('Golf round scores — a root admin\'s round on a synced event (#3284)'
     });
     const tick = () => publishLinked({
       category: 'GOLF',
+      notStartedExternalIds: [],
+      failedRows: [],
       externalEventId: event.externalId,
       rounds: [{ participantExternalId: 'ext-rory', round: 1, strokes: 70, scoreToPar: -2, thru: 18, status: 'FINISHED' }],
     }, { years: integrationAdapters().championshipYears, now: () => new Date(), ports: integrationAdapters(getAppPrisma()), providerCode: ProviderCode.BALLDONTLIE, providerRowId: PROVIDER_ROW_ID, domainEvents: testDomainEvents(), scoringFamilyForEvent, findings: integrationSyncFindings(), derivations: integrationEventDerivations() });
@@ -395,6 +400,8 @@ describe('Golf round scores — a root admin\'s round on a synced event (#3284)'
     /** One score sync sending Rory's finished round 1, and any later rounds given. */
     const tick = (strokes: number, scoreToPar: number, later: ReadonlyArray<{ round: number; strokes: number; scoreToPar: number }> = []) => publishLinked({
       category: 'GOLF',
+      notStartedExternalIds: [],
+      failedRows: [],
       externalEventId: event.externalId,
       rounds: [{ round: 1, strokes, scoreToPar }, ...later].map((round) => ({ participantExternalId: 'ext-rory', ...round, thru: 18, status: 'FINISHED' as const })),
     }, { years: integrationAdapters().championshipYears, now: () => new Date(), ports: integrationAdapters(getAppPrisma()), providerCode: ProviderCode.BALLDONTLIE, providerRowId: PROVIDER_ROW_ID, domainEvents: testDomainEvents(), scoringFamilyForEvent, findings: integrationSyncFindings(), derivations: integrationEventDerivations() });
@@ -655,6 +662,8 @@ describe('Golf round scores — a root admin\'s place on a synced event (#3284)'
     /** One score sync sending Rory's finished round 1 with the place the feed states for him. */
     const tick = (scoreToPar: number, place: { position: number; tied: boolean } | null) => publishLinked({
       category: 'GOLF',
+      notStartedExternalIds: [],
+      failedRows: [],
       externalEventId: event.externalId,
       rounds: [{ participantExternalId: 'ext-rory', round: 1, strokes: 72 + scoreToPar, scoreToPar, thru: 18, status: 'FINISHED' as const, ...(place === null ? {} : { place }) }],
     }, { years: integrationAdapters().championshipYears, now: () => new Date(), ports: integrationAdapters(getAppPrisma()), providerCode: ProviderCode.BALLDONTLIE, providerRowId: PROVIDER_ROW_ID, domainEvents: testDomainEvents(), scoringFamilyForEvent, findings: integrationSyncFindings(), derivations: integrationEventDerivations() });
@@ -821,6 +830,8 @@ describe('Golf round scores — a live sync writes only what changed', () => {
     });
     const tick = (jordanToPar: number) => publishLinked({
       category: 'GOLF',
+      notStartedExternalIds: [],
+      failedRows: [],
       externalEventId: event.externalId,
       rounds: [
         { participantExternalId: 'ext-rory', round: 1, strokes: 33, scoreToPar: -3, thru: 9, status: null },
@@ -881,6 +892,8 @@ describe('Golf round scores — the results version boards read (#1466, #3114)',
 
     await publishLinked({
       category: 'GOLF',
+      notStartedExternalIds: [],
+      failedRows: [],
       externalEventId: event.externalId,
       rounds: [{ participantExternalId: 'ext-rory-live', round: 1, strokes: 33, scoreToPar: -3, thru: 9, status: null }],
     }, { years: integrationAdapters().championshipYears, now: () => new Date(), ports: integrationAdapters(), providerCode: ProviderCode.BALLDONTLIE, providerRowId: PROVIDER_ROW_ID, domainEvents: testDomainEvents({ queue: integrationBackgroundJobs().queue }), scoringFamilyForEvent, findings: integrationSyncFindings(), derivations: integrationEventDerivations() });

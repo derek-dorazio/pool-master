@@ -52,6 +52,7 @@ import type {
   SportLeagueParticipantProviderMappingRepository,
 } from '@poolmaster/shared/db';
 import type { RaceSessionUpdate } from '@poolmaster/shared/dto';
+import type { RaceSessionPlace } from '../../ingestion/core/usable-live-scores';
 import { displayPlace, standingStatusForResult } from './race-order';
 import type { SettledSlotCorrections, SettledSlotsAsked } from '../settled-slot-corrections';
 import { DomainEventType } from '../../domain-events';
@@ -156,15 +157,22 @@ export class RaceResultService {
    * skipped and answered in `unmappedExternalIds`, one mapped but not on the field is skipped and
    * logged. A race is official when the feed marks its session final. A session whose results are
    * stored as the feed reports them writes nothing, so a sync that finds no change moves no
-   * results version.
+   * results version. A session of the batch that could not be read (`unreadSessions`, #4494) still
+   * holds its place, so the others keep their Round numbers; its own Round stays as stored.
    */
   async persistSessionUpdatesForSportEvent(
     sportEventId: string,
     sessions: readonly RaceSessionUpdate[],
+    unreadSessions: readonly RaceSessionPlace[],
     providerCode: ProviderCode,
   ): Promise<RaceSessionPersistenceResult> {
     const playedSessions = await this.playedSessionsOf(sportEventId);
-    const played = sessionRounds(sessions.map((session) => ({ ...session, startsAt: session.startsAt === null ? null : new Date(session.startsAt) })), playedSessions);
+    const sessionById = new Map(sessions.map((session) => [session.providerSessionId, session]));
+    const played = sessionRounds([...sessions, ...unreadSessions].map((session) => ({ ...session, startsAt: session.startsAt === null ? null : new Date(session.startsAt) })), playedSessions)
+      .flatMap(({ roundNumber, session: place }) => {
+        const session = sessionById.get(place.providerSessionId);
+        return session === undefined ? [] : [{ roundNumber, session }];
+      });
     const updatesReturned = sessions.reduce((total, session) => total + session.runners.length, 0);
     if (played.length === 0) {
       return { updatesReturned, updatesPersisted: 0, updatesSkipped: updatesReturned, writeDiagnostics: emptySyncWriteDiagnostics(), unmappedExternalIds: [], changed: [], overrideFlags: [], closedOverrideIds: [] };

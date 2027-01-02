@@ -64,7 +64,7 @@ describe('BalldontlieAdapter (NCAA rosters)', () => {
     const harness = setup(league, { [path]: () => ({ body: readBalldontlieFixture(league, 'players-active.json') }) });
     restore = harness.restore;
 
-    const roster = await harness.adapter.getRoster(sport, { providerLeague: balldontlieLeague(league), providerSeasonId: '2026' });
+    const { rows: roster } = await harness.adapter.getRoster(sport, { providerLeague: balldontlieLeague(league), providerSeasonId: '2026' });
 
     expect(roster[0]).toEqual(first);
     expect(roster.map((player) => player.positionCode)).toEqual(codes);

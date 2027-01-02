@@ -822,7 +822,7 @@ function QuestionDialog<TRequest, TShown>({
   return (
     <ConfirmDialog
       cancelLabel={asks.cancelLabel}
-      confirmLabel={asks.confirmLabel}
+      confirmLabel={typeof asks.confirmLabel === "function" ? asks.confirmLabel(request, shown) : asks.confirmLabel}
       confirmTestId={testId ? `${testId}-confirm` : undefined}
       confirmationInput={asks.typed === undefined || expected === undefined ? undefined : {
         expectedValue: expected,

@@ -36,7 +36,14 @@ type DateWriting = { format?: DateDisplayFormat; blank?: string };
 type DateShows = "dayAndTime" | "month";
 
 /** The line under a text or a name, as a fact of its own: never words and a date a page has joined. */
-export type DetailFact = Exclude<Fact, { kind: "name" }>;
+export type DetailFact = Exclude<Fact, { kind: "name" | "text" }> | (Extract<Fact, { kind: "text" }> & {
+  /**
+   * Whether the line says something is wrong, as the API states it, drawn in the danger tone: "Email
+   * bounced. Check the address." Only for a sentence that names the problem, never a bare value
+   * turned red; a state with a badge is a `status`.
+   */
+  isProblem?: boolean;
+});
 
 /** The thing the facts are about: an entry, a member, a contest, a team. */
 export type NameFact = {
@@ -201,11 +208,12 @@ function Name({ fact, isOneLine, linkProps, testId }: Omit<FactValueProps, "fact
   );
 }
 
-/** The muted line under a name or a text. */
+/** The line under a name or a text: muted, or in the danger tone when it says what is wrong. */
 function DetailLine({ fact, isOneLine = false, testId }: { fact: DetailFact; isOneLine?: boolean; testId: string | undefined }) {
+  const isProblem = fact.kind === "text" && fact.isProblem === true;
   return (
     <span className="flex max-w-full">
-      <Text data-testid={testId && `${testId}-detail`} title={isOneLine && fact.kind === "text" ? fact.text : undefined} tone="muted" truncate={isOneLine} variant="caption">
+      <Text data-problem={isProblem || undefined} data-testid={testId && `${testId}-detail`} title={isOneLine && fact.kind === "text" ? fact.text : undefined} tone={isProblem ? "danger" : "muted"} truncate={isOneLine} variant="caption">
         <FactValue fact={fact} />
       </Text>
     </span>

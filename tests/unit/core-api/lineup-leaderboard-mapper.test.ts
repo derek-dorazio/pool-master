@@ -26,6 +26,7 @@ const golfBoard = (overrides: Partial<ContestLeaderboardModel> = {}): ContestLea
   contestStatus: ContestStatus.ACTIVE,
   events: [{ id: 'event-1', name: 'The Masters', weekName: null, startDate: new Date('2026-04-09T11:40:00.000Z'), status: SportEventStatus.IN_PROGRESS, isRevealed: true }],
   sportEventId: 'event-1',
+  contestSeasonSlotId: 'contest-slot-1',
   sport: Sport.GOLF,
   ...sportPlay(Sport.GOLF),
   scoringDefinitionId: 'STROKES_TO_PAR_TOTAL',
@@ -56,7 +57,7 @@ describe('a lineup contest\'s leaderboard', () => {
 
   it('says its events, the one shown, its round and how many picks count, for the page\'s switcher and header', () => {
     expect(toLineupBoard(golfBoard())).toEqual({
-      contestId: 'contest-1', contestStatus: ContestStatus.ACTIVE, standsLevel: false, sportEventId: 'event-1', entries: [],
+      contestId: 'contest-1', contestStatus: ContestStatus.ACTIVE, entryCount: 0, standsLevel: false, sportEventId: 'event-1', contestSeasonSlotId: 'contest-slot-1', entries: [],
       events: [{ sportEventId: 'event-1', name: 'The Masters', weekName: null, startDate: '2026-04-09T11:40:00.000Z', status: SportEventStatus.IN_PROGRESS, isRevealed: true }],
       countingRule: { type: 'BEST_N', count: 4, pickCount: 6 }, currentRound: { roundNumber: 2, isComplete: false },
     });

@@ -1,7 +1,7 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import { InviteType } from '@poolmaster/contract';
 import { useState } from 'react';
-import type { LeagueInvitationDto, LeagueMembershipDto, ListLeagueInvitationsResponse } from '@/lib/api';
+import type { LeagueInvitationDto, ListLeagueInvitationsResponse } from '@/lib/api';
 import {
   DateDisplay,
   EnumBadge,
@@ -104,10 +104,9 @@ const COLUMNS: DataGridColumns<InviteRow> = [
  * "Waiting on an answer": the invites not yet accepted or cancelled, searchable, each
  * with its status and a "⋯" of quick actions. An invite has no page of its own to open.
  */
-export function InvitesPageWaitingInvitesSection({ isInactiveLeague, leagueId, membersByUserId }: {
+export function InvitesPageWaitingInvitesSection({ isInactiveLeague, leagueId }: {
   isInactiveLeague: boolean;
   leagueId: string;
-  membersByUserId: Map<string, LeagueMembershipDto>;
 }) {
   const [cancelling, setCancelling] = useState<InviteRow | null>(null);
   return (
@@ -119,7 +118,7 @@ export function InvitesPageWaitingInvitesSection({ isInactiveLeague, leagueId, m
         loading={displayString('page.teams.waitingInvitesLoadingInvites')}
         read={{
           ...leagueInvitationsQueryOptions(leagueId),
-          select: ({ invitations }: ListLeagueInvitationsResponse) => invitations.map((invitation) => inviteRow(invitation, membersByUserId)),
+          select: ({ invitations }: ListLeagueInvitationsResponse) => invitations.map(inviteRow),
         }}
         rowActions={(row) => inviteRowActions(row, { isInactiveLeague, leagueId, onCancel: setCancelling })}
         rowName={({ label }) => label}
@@ -135,10 +134,8 @@ export function InvitesPageWaitingInvitesSection({ isInactiveLeague, leagueId, m
   );
 }
 
-function inviteRow(invitation: LeagueInvitationDto, membersByUserId: Map<string, LeagueMembershipDto>): InviteRow {
+function inviteRow(invitation: LeagueInvitationDto): InviteRow {
   const isEmail = invitation.inviteType === InviteType.EMAIL;
-  // The sender is null once their account is deleted, and missing from the members once they left.
-  const inviter = invitation.invitedBy ? membersByUserId.get(invitation.invitedBy) : undefined;
   return {
     id: invitation.id,
     invitation,
@@ -146,6 +143,6 @@ function inviteRow(invitation: LeagueInvitationDto, membersByUserId: Map<string,
     isExpired: isExpiredInvitation(invitation),
     label: isEmail ? invitation.email ?? '' : displayString('page.teams.invitePeopleJoinLink'),
     link: buildInviteUrl(invitation.inviteCode),
-    sentBy: inviter ? inviter.user.name : displayString('page.teams.waitingInvitesAFormerMember'),
+    sentBy: invitation.sentBy?.name ?? displayString('page.teams.waitingInvitesAFormerMember'),
   };
 }

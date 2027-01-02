@@ -3,11 +3,12 @@
  */
 
 import { Prisma, type LeagueInvitation as PrismaLeagueInvitation } from '@prisma/client';
-import type { LeagueInvitationRepository } from '@poolmaster/shared/db';
+import type { LeagueInvitationRepository, SentLeagueInvitation } from '@poolmaster/shared/db';
 import type { LeagueInvitation, LeagueInvitationStatusMove } from '@poolmaster/shared/domain';
 import { InvitationStatus as SharedInvitationStatus, LEAGUE_INVITATION_INITIAL_STATUS } from '@poolmaster/shared/domain';
 import { refusingTakenKeys, UniqueKey, type UniqueIndexKey } from '../core/unique-key-taken';
 import type { ClientFor } from '../composition/model-owners';
+import { namedPersonOf, PERSON_NAME_SELECT } from './person-name-select';
 
 /** The declared moves a league invitation makes: revoked, or accepted by its last use, while still pending. */
 const REVOKE: LeagueInvitationStatusMove<typeof SharedInvitationStatus.REVOKED> = { from: [SharedInvitationStatus.PENDING], to: SharedInvitationStatus.REVOKED };
@@ -15,6 +16,9 @@ const ACCEPT: LeagueInvitationStatusMove<typeof SharedInvitationStatus.ACCEPTED>
 
 /** One PENDING invitation per address in a league: the migration's partial unique index (#2870). */
 const PENDING_INVITATION_KEYS: readonly UniqueIndexKey[] = [{ columns: ['league_id', 'email'], key: UniqueKey.PENDING_INVITATION }];
+
+/** An invitation read with its sender's name, joined up through the users owner's select. */
+const WITH_SENDER = { inviter: PERSON_NAME_SELECT } as const satisfies Prisma.LeagueInvitationInclude;
 
 export class PrismaLeagueInvitationRepository implements LeagueInvitationRepository {
   constructor(private readonly prisma: ClientFor<'leagues'>) {}
@@ -24,15 +28,16 @@ export class PrismaLeagueInvitationRepository implements LeagueInvitationReposit
     return row ? mapToInvitation(row) : null;
   }
 
-  async findOutstandingByLeague(leagueId: string): Promise<LeagueInvitation[]> {
+  async findOutstandingByLeague(leagueId: string): Promise<SentLeagueInvitation[]> {
     const rows = await this.prisma.leagueInvitation.findMany({
       where: {
         leagueId,
         status: SharedInvitationStatus.PENDING,
       },
+      include: WITH_SENDER,
       orderBy: { createdAt: 'desc' },
     });
-    return rows.map(mapToInvitation);
+    return rows.map(mapToSentInvitation);
   }
 
   async findByCode(inviteCode: string): Promise<LeagueInvitation | null> {
@@ -52,20 +57,21 @@ export class PrismaLeagueInvitationRepository implements LeagueInvitationReposit
 
   async create(
     invitation: Omit<LeagueInvitation, 'id' | 'createdAt' | 'updatedAt' | 'status'>,
-  ): Promise<LeagueInvitation> {
-    const row = await refusingTakenKeys(PENDING_INVITATION_KEYS, () => this.prisma.leagueInvitation.create({ data: toCreateData(invitation) }));
-    return mapToInvitation(row);
+  ): Promise<SentLeagueInvitation> {
+    const row = await refusingTakenKeys(PENDING_INVITATION_KEYS, () => this.prisma.leagueInvitation.create({ data: toCreateData(invitation), include: WITH_SENDER }));
+    return mapToSentInvitation(row);
   }
 
   async createMany(
     invitations: readonly Omit<LeagueInvitation, 'createdAt' | 'updatedAt' | 'status'>[],
-  ): Promise<LeagueInvitation[]> {
+  ): Promise<SentLeagueInvitation[]> {
     if (invitations.length === 0) return [];
     const rows = await refusingTakenKeys(PENDING_INVITATION_KEYS, () => this.prisma.leagueInvitation.createManyAndReturn({
       data: invitations.map((invitation) => ({ id: invitation.id, ...toCreateData(invitation) })),
+      include: WITH_SENDER,
     }));
     // Each invite code is unique, so it names the row written for each invitation given.
-    const byCode = new Map(rows.map((row) => [row.inviteCode, mapToInvitation(row)]));
+    const byCode = new Map(rows.map((row) => [row.inviteCode, mapToSentInvitation(row)]));
     return invitations.map((invitation) => {
       const written = byCode.get(invitation.inviteCode);
       if (!written) throw new Error(`Invitation ${invitation.inviteCode} was not written`);
@@ -82,14 +88,15 @@ export class PrismaLeagueInvitationRepository implements LeagueInvitationReposit
    * before another committed its acceptance or revoke matches no row, so it answers null. Its
    * status does not move.
    */
-  async renewPending(id: string, terms: { inviteCode: string; expiresAt: Date }): Promise<LeagueInvitation | null> {
+  async renewPending(id: string, terms: { inviteCode: string; expiresAt: Date }): Promise<SentLeagueInvitation | null> {
     const rows = await this.prisma.leagueInvitation.updateManyAndReturn({
       where: { id, status: SharedInvitationStatus.PENDING },
       data: { inviteCode: terms.inviteCode, expiresAt: terms.expiresAt },
+      include: WITH_SENDER,
     });
     // One row at most: the update names the row by its id.
     const [row] = rows;
-    return row === undefined ? null : mapToInvitation(row);
+    return row === undefined ? null : mapToSentInvitation(row);
   }
 
   /**
@@ -162,6 +169,10 @@ function mapToInvitation(row: PrismaLeagueInvitation): LeagueInvitation {
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };
+}
+
+function mapToSentInvitation(row: Prisma.LeagueInvitationGetPayload<{ include: typeof WITH_SENDER }>): SentLeagueInvitation {
+  return { ...mapToInvitation(row), sender: row.inviter === null ? null : namedPersonOf(row.inviter) };
 }
 
 function toCreateData(invitation: Omit<LeagueInvitation, 'id' | 'createdAt' | 'updatedAt' | 'status'>) {
