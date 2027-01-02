@@ -223,7 +223,7 @@ export function contestsByIdModule(fastify: FastifyInstance, opts: ContestsByIdM
       summary: 'List who has entered a contest',
       // What follows the lines `listResponse` writes: order, which entries, access.
       description:
-        'The requester\'s own team\'s entries first, then entry-number order. Another team\'s entry is listed once it has been submitted for one of the contest\'s slots; drafts are listed only to their own team. In a contest whose members make no picks (a random draw), joining is entering, so every entry is listed. The only pick it reads is the viewer\'s own entries\' one pick on the slot the contest\'s pages open on, in a contest with one pick a slot (`currentPick`). Active members of the contest\'s league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise.',
+        'The requester\'s own team\'s entries first, then entry-number order. Another team\'s entry is listed once it has been submitted for one of the contest\'s slots; drafts are listed only to their own team. In a contest whose members make no picks (a random draw), joining is entering, so every entry is listed. The only pick it reads is the viewer\'s own entries\' one pick on the slot the contest\'s pages open on, in a contest with one pick a slot (`currentPick`). The viewer\'s own entries also say whether their picks are in on that slot (`currentSlotStatus`). Active members of the contest\'s league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise.',
       operationId: 'listContestEntries',
       response: {
         200: listResponseRef(ContestEntryListResponseSchema),

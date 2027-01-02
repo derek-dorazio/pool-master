@@ -252,10 +252,16 @@ export const ContestEntrySummaryDtoSchema = summarySchema('ContestEntrySummaryDt
       teamShortName: z.string().nullable().describe('Its short name; null when it has none.'),
     }).nullable().describe('In a contest whose entries have one pick a slot (survivor), the viewer\'s own entry\'s pick on the slot the contest\'s pages open on (#4380), submitted or still a draft. Null for another team\'s entry, always, revealed or not; with no pick there, or one voided when its game was postponed or moved; and in every other contest. Don\'t use for: how the pick stands, or another team\'s pick (`getContestEntryStanding`).'),
   },
+  currentSlotStatus: {
+    kind: LoadedKind.CHILD_JOIN,
+    from: 'ContestEntrySlot',
+    why: 'The viewer\'s own row says whether its picks are in, so the page reads no entry whole to say it. One read of the viewer\'s team\'s entries in the contest with their slots, however many entries.',
+    schema: z.enum(ContestEntryStatus).nullable().describe('The viewer\'s own entry\'s status on the slot the contest\'s pages open on (`ContestDetailDto.currentSlotId`): SUBMITTED once its picks there are in, DRAFT until then. In a contest picked once it is the entry\'s one status. Null for another team\'s entry, always. Don\'t use for: its status on any other slot (`ContestEntryDetailDto.slots`), or whether its picks can change (`slots[].editRefusal`).'),
+  },
 }, {
   what: 'A contest entry',
-  holds: 'its id, its name, the team that made it and, on the viewer\'s own where an entry has one pick a slot, that pick',
-  leavesOut: 'other picks, pick count, slot statuses, tiebreaker or spend',
+  holds: 'its id, its name, the team that made it and, on the viewer\'s own where an entry has one pick a slot, that pick, and its status on the slot the contest\'s pages open on',
+  leavesOut: 'other picks, pick count, statuses on other slots, tiebreaker or spend',
   detail: 'ContestEntryDetailDto',
 });
 export type ContestEntrySummaryDto = z.infer<typeof ContestEntrySummaryDtoSchema>;

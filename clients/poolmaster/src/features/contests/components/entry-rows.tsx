@@ -3,9 +3,9 @@ import { displayString } from '@poolmaster/contract/display-strings';
 import { buildLeagueContestEntryPath } from '@/features/leagues/league-routing';
 import type { ContestDetailDto, ContestEntryStandingSummaryDto } from '@/lib/api';
 import { extractErrorMessage } from '@/lib/errors';
-import { EmptyState, ErrorState, ExpandableRow, Input, LinkButton, LoadingState, MineMarker, OnlyMineSwitch, SectionCard, Text, Tile, rowCountText, useDisplayPreferences } from '@/features/shared/ui';
+import { EmptyState, ErrorState, Input, LinkButton, LoadingState, OnlyMineSwitch, SectionCard, Text, rowCountText, useDisplayPreferences } from '@/features/shared/ui';
 import type { ContestCoveredSlot } from '../contest-events';
-import { EntryDetailsPeek } from '../entry-details-peek';
+import { EntryRow } from '../entry-row';
 import { slotResultOf } from '../entry-slot-result';
 import { useContestEntryStandingQuery } from '../use-contest-leaderboard';
 import { useLandOnEntry, useLinkedEntry } from '../use-linked-entry';
@@ -78,49 +78,21 @@ function EntryBlock({
   totalCaption: string | undefined;
 }) {
   return (
-    <Tile
-      data-entry-id={entry.id}
-      data-mine={isMine || undefined}
-      data-testid={`contest-leaderboard-entry-${entry.id}`}
-      emphasis={isMine ? 'mine' : 'none'}
-      padding="none"
-      variant="subtle"
-    >
-      {/* #389: the grey entry bar opens and closes its own participant rows; the entry's (i) (#1564) sits above it. */}
-      <ExpandableRow
-        isOpen={isOpen}
-        label={displayString('page.contests.boardPicksFor', { name: entry.name })}
-        look="bar"
-        rowTestId={`contest-leaderboard-entry-bar-${entry.id}`}
-        onToggle={onToggle}
-        summary={
-          // One line on a phone too: the name side wraps within itself, the total stays put.
-          <div className="flex items-center justify-between gap-3">
-            <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-              <Text data-testid={`contest-leaderboard-position-${entry.id}`} tone="muted" weight="semibold">{entry.displayPosition ?? NO_SCORE}</Text>
-              <span className="flex items-center">
-                <Text size="inherit" weight="medium">{entry.name}</Text>
-                <EntryDetailsPeek
-                  entryName={entry.name}
-                  leagueCode={leagueCode}
-                  leagueId={contest.leagueId}
-                  squadId={entry.squad.id}
-                  testId={`contest-leaderboard-entry-peek-${entry.id}`}
-                />
-              </span>
-              {isMine ? <MineMarker /> : null}
-              {note === null ? null : <div className="basis-full"><Text as="p" data-testid={`contest-leaderboard-note-${entry.id}`} variant="caption">{note}</Text></div>}
-            </span>
-            <div className="flex-none text-right">
-              <span className="score-total" data-testid={`contest-leaderboard-total-${entry.id}`}>{entry.totalText ?? NO_SCORE}</span>
-              {totalCaption === undefined ? null : <Text as="p" variant="caption">{totalCaption}</Text>}
-            </div>
-          </div>
-        }
-        toggleTestId={`contest-leaderboard-entry-toggle-${entry.id}`}
-      >
-        {/* Mounted only while open, so a closed row reads nothing. */}
-        {isOpen ? (
+    <EntryRow
+      end={
+        <>
+          <span className="score-total" data-testid={`contest-leaderboard-total-${entry.id}`}>{entry.totalText ?? NO_SCORE}</span>
+          {totalCaption === undefined ? null : <Text as="p" variant="caption">{totalCaption}</Text>}
+        </>
+      }
+      entry={entry}
+      isMine={isMine}
+      lead={<Text data-testid={`contest-leaderboard-position-${entry.id}`} tone="muted" weight="semibold">{entry.displayPosition ?? NO_SCORE}</Text>}
+      leagueCode={leagueCode}
+      leagueId={contest.leagueId}
+      line={note}
+      opens={{
+        content: (
           <>
             {slot ? <OpenedRow contest={contest} entryId={entry.id} isMine={isMine} slot={slot} /> : null}
             <div className="px-4 py-2">
@@ -135,9 +107,12 @@ function EntryBlock({
               </LinkButton>
             </div>
           </>
-        ) : null}
-      </ExpandableRow>
-    </Tile>
+        ),
+        isOpen,
+        onToggle,
+      }}
+      testId="contest-leaderboard"
+    />
   );
 }
 
@@ -170,7 +145,7 @@ export function EntryRows({ contest, emptyMessage, entries, isMine, leagueCode, 
 }) {
   const { locale } = useDisplayPreferences();
   const myEntriesFilter = useMyEntriesFilter();
-  const openRows = useOpenEntryRows([]);
+  const openRows = useOpenEntryRows();
   // #1762 — an entry a link names (`?entry=`) opens and scrolls into view.
   const linkedEntry = useLinkedEntry();
   const landOn = useLandOnEntry();
