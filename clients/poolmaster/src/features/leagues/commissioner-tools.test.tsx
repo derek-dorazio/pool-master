@@ -144,7 +144,7 @@ function primeMocks({
   favorites?: { favoriteSportLeagueIds?: string[] };
   profiles?: ReturnType<typeof buildChampionshipProfiles>;
 } = {}) {
-  getLeagueSettingsMock.mockResolvedValue(apiSuccess({ commissioners: [buildMemberUser()], comingUpEmailLeadDays: 12, favoriteSportLeagueIds: [], deleteRefusal: isActive ? LeagueDeleteRefusal.LEAGUE_ACTIVE : null, ...favorites }));
+  getLeagueSettingsMock.mockResolvedValue(apiSuccess({ commissioners: [buildMemberUser()], comingUpEmailLeadDays: 12, choosableSportLeagues: [], favoriteSportLeagueIds: [], deleteRefusal: isActive ? LeagueDeleteRefusal.LEAGUE_ACTIVE : null, ...favorites }));
   getCurrentChampionshipYearMock.mockResolvedValue(apiSuccess({ currentYear: 2026 }));
   listChampionshipProfilesMock.mockResolvedValue(apiSuccess(profiles));
   getCurrentUserMock.mockResolvedValue(apiSuccess({ user: buildCurrentUser({ isRootAdmin }) }));
