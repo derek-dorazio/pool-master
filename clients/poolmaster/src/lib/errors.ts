@@ -1,10 +1,8 @@
 import { zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
-import { displayString, filledDisplayString, hasDisplayString, type DisplayStringKey, type DisplayStringValues, type ErrorContext, type ErrorScreenValues } from '@poolmaster/contract/display-strings';
-import { refusalFactsOf } from '@poolmaster/contract/error-details';
+import { displayString, hasDisplayString, type DisplayStringKey, type DisplayStringValues, type ErrorContext } from '@poolmaster/contract/display-strings';
 import { z } from 'zod';
 import { ApiErrorKind, isApiErrorCode, type ApiErrorCode } from '@poolmaster/contract';
 import type { ErrorEnvelope } from '@/lib/api';
-import { getLogger } from './logger';
 
 /**
  * Shared user-facing error-message extraction for SDK / mutation responses. The words for an API
@@ -32,54 +30,36 @@ export type ExtractErrorMessageOptions = {
    * order before the code's own message: `'pickEm'`, or `['bracketEntry', 'contestSetup']`.
    */
   context?: ErrorContext | readonly ErrorContext[];
-  /** The words a context's placeholders take, such as the sport's `{{match}}`. A fact of the refusal comes from its details, never from the screen. */
-  values?: ErrorScreenValues;
+  /** The words a context's placeholders take, such as the sport's `{{match}}`. */
+  values?: DisplayStringValues;
 };
 
-/** The first of the screen's contexts with wording for a code (`error.<CODE>.<context>`), else the code's own (`error.<CODE>`), filled; undefined when a placeholder has no value. */
-function codeWords(code: ApiErrorCode, { context, values }: Pick<ExtractErrorMessageOptions, 'context' | 'values'>, facts: DisplayStringValues): string | undefined {
-  const contexts: readonly ErrorContext[] = context === undefined ? [] : typeof context === 'string' ? [context] : context;
-  const contextKey = contexts.map((name) => `error.${code}.${name}`).find((key) => hasDisplayString(key));
-  return filledDisplayString((contextKey ?? `error.${code}`) as DisplayStringKey, { ...values, ...facts });
-}
-
 /**
- * The words for an API error code with no error in hand. A code whose words name a fact of the
- * refusal reads the generic sentence here: word the error itself with `extractErrorMessage`.
+ * The words for an API error code: the first of the screen's contexts with wording for it
+ * (`error.<CODE>.<context>`), else the code's own message (`error.<CODE>`).
  */
 export function errorCodeMessage(
   code: ApiErrorCode,
-  options: Pick<ExtractErrorMessageOptions, 'context' | 'values'> = {},
+  options?: Pick<ExtractErrorMessageOptions, 'context' | 'values'>,
 ): string {
-  return codeWords(code, options, {}) ?? DEFAULT_FALLBACK;
-}
-
-/** The refusals already logged as missing a fact their words name: a screen words its error on every render. */
-const loggedUnfilled = new WeakSet<ApiError>();
-
-/**
- * The words for the API's refusal: its code's, with the facts they name read from the refusal's
- * own details (#4729). Undefined for a code this build does not know, and, logged once, when the
- * answer lacks a fact the words name: the caller's sentence then stands.
- */
-export function apiRefusalWords(error: ApiError, options: Pick<ExtractErrorMessageOptions, 'context' | 'values'> = {}): string | undefined {
-  const { code } = error;
-  if (code === undefined || !isApiErrorCode(code)) return undefined;
-  const words = codeWords(code, options, refusalFactsOf(error));
-  if (words === undefined && !loggedUnfilled.has(error)) {
-    loggedUnfilled.add(error);
-    getLogger().child({ feature: 'errors' }).error({ action: 'refusal.wordsUnfilled', data: { code } }, "A refusal's answer lacks a fact its words name");
-  }
-  return words;
+  const contexts: readonly ErrorContext[] = options?.context === undefined
+    ? []
+    : typeof options.context === 'string' ? [options.context] : options.context;
+  const contextKey = contexts
+    .map((context) => `error.${code}.${context}`)
+    .find((key) => hasDisplayString(key));
+  // The key is chosen at run time, so its placeholders cannot be checked here; each screen's
+  // values are typed where it builds them.
+  const lookUp = displayString as (key: DisplayStringKey, values?: DisplayStringValues) => string;
+  return lookUp((contextKey ?? `error.${code}`) as DisplayStringKey, options?.values);
 }
 
 /**
  * Pulls a user-facing message off an SDK / mutation error.
  *
- * - `ApiError` with a code the API lists: the screen's context wording, else the code's display
- *   string, its placeholders filled from the refusal's own details. The backend's message is never shown.
- * - `ApiError` with no code, one this build does not know, or one whose answer lacks a fact its
- *   words name: `fallback`.
+ * - `ApiError` with a code the API lists: `errorCodeMessage` — the screen's context wording,
+ *   else the code's display string. The backend's message is never shown.
+ * - `ApiError` with no code, or one this build does not know: `fallback`.
  * - Any other `Error` (a network failure, a client-side check): its `message`, or `fallback`
  *   when empty.
  * - `null` / `undefined`: `fallback`.
@@ -95,7 +75,7 @@ export function extractErrorMessage(
   const fallback = options?.fallback ?? DEFAULT_FALLBACK;
 
   if (error instanceof ApiError) {
-    return apiRefusalWords(error, options) ?? fallback;
+    return error.code !== undefined && isApiErrorCode(error.code) ? errorCodeMessage(error.code, options) : fallback;
   }
 
   return (error instanceof Error && error.message) || fallback;

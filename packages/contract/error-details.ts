@@ -1,7 +1,7 @@
 /**
  * `errorDetailsOf` (#3557): a refusal's typed details, parsed by its code's published schema, and
- * what a screen reads whatever the code: the request field a refusal is about (`refusedFieldOf`,
- * #4312), the next step it offers (`refusalOfferOf`) and the facts its words name (`refusalFactsOf`). The web app reads an error's
+ * the two members a screen reads whatever the code (#4312): the request field a refusal is about
+ * (`refusedFieldOf`) and the next step it offers (`refusalOfferOf`). The web app reads an error's
  * details only through these. Apart from the contract's main entry so the
  * API's build never loads the generated zod definitions.
  */
@@ -68,16 +68,6 @@ function anyErrorDetailsOf(error: ErrorWithDetails | null | undefined): ApiError
 export function refusedFieldOf(error: ErrorWithDetails | null | undefined): RefusedField | undefined {
   const details = anyErrorDetailsOf(error);
   return details !== undefined && 'field' in details ? details.field : undefined;
-}
-
-/**
- * The plain numbers and text in a refusal's details, by name, for the placeholders in its code's
- * words (#4729). None for a code that carries no details, or details that do not parse.
- */
-export function refusalFactsOf(error: ErrorWithDetails | null | undefined): Readonly<Record<string, string | number>> {
-  return Object.fromEntries(
-    Object.entries(anyErrorDetailsOf(error) ?? {}).filter((fact): fact is [string, string | number] => typeof fact[1] === 'string' || typeof fact[1] === 'number'),
-  );
 }
 
 /** The next step this refusal offers the viewer, if any (#4312): only one they may take. */

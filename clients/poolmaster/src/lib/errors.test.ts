@@ -1,7 +1,6 @@
-import { describe, expect, it, vi } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { displayString } from '@poolmaster/contract/display-strings';
 import { ApiError, ApiUnexpectedAnswerError, errorCodeMessage, errorIssuePaths, extractErrorMessage, isErrorEnvelope, isConflict, isDeadLink, isNoAccess, isNotThere, isRefusal, notNowCodeOf } from './errors';
-import { getLogger } from './logger';
 import { refusedByTheApi } from '@/test/refused-by-the-api';
 
 describe('isErrorEnvelope', () => {
@@ -88,41 +87,6 @@ describe('extractErrorMessage', () => {
   it('returns the fallback, or the generic default, for null and undefined', () => {
     expect(extractErrorMessage(null, { fallback: 'Try later.' })).toBe('Try later.');
     expect(extractErrorMessage(undefined)).toBe('Something went wrong. Please try again.');
-  });
-});
-
-describe('a refusal whose words name a fact', () => {
-  const overLimit = (details?: unknown) =>
-    new ApiError({ error: { code: 'LEAGUE_INVITATION_DAILY_LIMIT_REACHED', kind: 'CONFLICT', message: 'For the log.', ...(details === undefined ? {} : { details }) } });
-
-  it('fills it from the refusal\'s own details, with nothing passed by the screen', () => {
-    expect(extractErrorMessage(overLimit({ leftToday: 3 }))).toBe('Invitation emails left today: 3. Send fewer, or try again tomorrow.');
-    expect(extractErrorMessage(overLimit({ leftToday: 0 }))).toBe('Invitation emails left today: 0. Send fewer, or try again tomorrow.');
-  });
-
-  it.each([
-    ['no details', undefined],
-    ['details that are not the code\'s', { leftToday: 'three' }],
-  ])('shows the screen\'s fallback for an answer with %s, never a sentence with a hole, and logs it once', (_what, details) => {
-    const error = vi.spyOn(getLogger(), 'child');
-    const refusal = overLimit(details);
-
-    expect(extractErrorMessage(refusal, { fallback: 'We could not send that invitation.' })).toBe('We could not send that invitation.');
-    expect(extractErrorMessage(refusal)).toBe('Something went wrong. Please try again.');
-
-    expect(error).toHaveBeenCalledTimes(1);
-    error.mockRestore();
-  });
-
-  it('leaves the words of a code that names no fact as they are, with details or without', () => {
-    const taken = { code: 'SQUAD_NAME_TAKEN', kind: 'CONFLICT', message: 'For the log.' };
-    expect(extractErrorMessage(new ApiError({ error: taken }))).toBe('Someone in this league already uses that name.');
-    expect(extractErrorMessage(new ApiError({ error: { ...taken, details: { field: 'name' } } }))).toBe('Someone in this league already uses that name.');
-  });
-
-  it('refuses at typecheck a screen that passes a value the refusal\'s details give', () => {
-    // @ts-expect-error -- leftToday is the refusal's own fact
-    expect(extractErrorMessage(overLimit({ leftToday: 3 }), { values: { leftToday: 9 } })).toContain('left today: 3.');
   });
 });
 

@@ -1,4 +1,4 @@
-import { type ErrorScreenValues, displayString, enumLabel, sportWord } from '@poolmaster/contract/display-strings';
+import { type DisplayStringValues, displayString, enumLabel, sportWord } from '@poolmaster/contract/display-strings';
 import { type Sport, type SportNoun, sportNoun } from '@poolmaster/contract';
 import type { ContestDetailDto } from '@/lib/api';
 import type { SelectionParticipant } from './contest-entry-selection';
@@ -51,7 +51,7 @@ export function selectionParticipantLabel(participant: Pick<SelectionParticipant
 }
 
 /** The sport's words a game-picks screen's error wording takes (#700). */
-export function gamePickErrorValues(sport: Sport | null | undefined): ErrorScreenValues {
+export function gamePickErrorValues(sport: Sport | null | undefined): DisplayStringValues {
   const match = contestMatchNoun(sport);
   return {
     match: match.one,
