@@ -8,6 +8,7 @@
  * and Cara one; Alice's tiebreaker (40) is closer than Bob's (50) to the Monday game's 41. Week 2:
  * Bob gets all three, Alice two; Cara left it in draft at kickoff, so it scores nothing for her.
  */
+import { settleCorrected } from '../../support/settle-corrected';
 import { calledVia, viaJobHandler, viaMemberRequest } from '../../support/in-memory-background-jobs';
 import { NO_FINAL_BOX_SCORE_WAIT } from '../../support/final-box-score-wait';
 import { homeAwayOf, MatchSide, withHomeAway } from '../../support/match-sides';
@@ -495,7 +496,7 @@ describe('ContestSettlementService — what a pick\'em week saves (#3969)', () =
     expect(await weekRow(context, 'entry-alice', context.week1.id)).toMatchObject({ totalScore: 2, correctPickCount: 2 });
     expect(context.world.settledSlots.get(week1Slot.contestSeasonSlotId)?.tiebreakerActual).toBe(41);
 
-    await context.settlement.resettleContest(context.contest.id, { seasonSlotId: week1Slot.seasonSlotId, settleAt: WEEK_1_SETTLED });
+    await settleCorrected(context.world, context.settlement, context.contest.id, { seasonSlotId: week1Slot.seasonSlotId, settleAt: WEEK_1_SETTLED });
 
     expect(savedPicks(context, 'entry-alice')[g3.id]).toEqual({ result: PickOutcome.BUSTED, points: 0 });
     expect(savedPicks(context, 'entry-cara')[g3.id]).toEqual({ result: PickOutcome.CORRECT, points: 1 });

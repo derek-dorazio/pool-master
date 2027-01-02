@@ -644,7 +644,7 @@ describe('background job runner (#1440)', () => {
 
   it('touches no sync runs when it gives up on a job whose type records none', async () => {
     const context = setup();
-    await lapseEveryLease(context, BackgroundJobType.RESETTLE_CONTEST);
+    await lapseEveryLease(context, BackgroundJobType.SETTLE_GAME_CONTEST);
 
     await context.runner.drain();
 

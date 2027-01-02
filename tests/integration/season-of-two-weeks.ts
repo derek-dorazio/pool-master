@@ -6,8 +6,6 @@
 import { calledVia, viaMemberRequest } from '../support/in-memory-background-jobs';
 import { randomUUID } from 'node:crypto';
 import {
-  BackgroundJobStatus,
-  BackgroundJobType,
   ContestStatus,
   ContestType,
   SeasonSlotStatus,
@@ -250,7 +248,7 @@ export async function seasonSettled() {
 
 /**
  * Both weeks settled, then week 1's first game corrected so the away team won, and the slot
- * re-settled by itself (#3060): its jobs run, the close job's first look made due now too.
+ * settled again by itself (#3060, #4553): the slot's settle job, made due now, runs to its close.
  */
 export async function seasonResettled() {
   const season = await seasonSettled();
@@ -259,8 +257,6 @@ export async function seasonResettled() {
   await drainBackgroundJobs();
   await createTestUser({ displayName: 'Re-settle Twice Admin', isRootAdmin: true });
   await automaticResettlesDueNow(getPrisma(), { sportEventId: season.event.id });
-  await drainBackgroundJobs();
-  await getPrisma().backgroundJob.updateMany({ where: { type: BackgroundJobType.CLOSE_RESETTLED_SLOT_FINDINGS, status: BackgroundJobStatus.QUEUED }, data: { runAt: new Date() } });
   await drainBackgroundJobs();
   return { ...season, game };
 }

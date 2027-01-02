@@ -130,14 +130,16 @@ export interface SlotPlayReader {
   /**
    * What each of these events has played in each of its slots, in the order the event was given
    * them, in one read however many events; empty for events that cover no slot, and for no events.
-   * Called by: the slot status refresh (`SlotStatusService`), which works each slot's status out.
+   * Called by: the slot status refresh (`SlotStatusService`), which works each slot's status out,
+   * and a contest's settle (`ContestSettlementService`), which asks whether the games of a slot due
+   * again still complete it before it replaces saved standings (#4553).
    * Don't use for: one slot (`findOfSlot`), or where a slot stands (`SlotStatusRepository`).
    */
   findOfEvents(sportEventIds: readonly string[]): Promise<EventSlotPlay[]>;
   /**
    * What one event has played in one of its slots; null when the event does not cover it. Called by:
-   * what completing the slot by hand will do (`AdminSlotStatusService`), and whether a completed
-   * slot is being played again (`SlotResettleService`).
+   * what completing the slot by hand will do (`AdminSlotStatusService`), and why a corrected
+   * slot's contests are still due at its settle job's close (`SlotResettleService`).
    * Don't use for: every slot of an event (`findOfEvents`), or a slot's status (`SlotStatusRepository.findSlots`).
    */
   findOfSlot(slot: EventSlotKey): Promise<SlotPlay | null>;

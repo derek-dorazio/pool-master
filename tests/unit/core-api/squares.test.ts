@@ -7,6 +7,7 @@
  * One game, the Chiefs at home to the Eagles. Alice and Bob each have an entry, and Carol is the
  * commissioner, with no entry of her own.
  */
+import { settleCorrected } from '../../support/settle-corrected';
 import { gameReadersOver } from '../../support/in-memory-match-reads';
 import { NO_FINAL_BOX_SCORE_WAIT } from '../../support/final-box-score-wait';
 import { expect, jest } from '@jest/globals';
@@ -1153,7 +1154,7 @@ describe('ContestSettlementService settling a squares contest with its game', ()
     context.drawInOrder();
     context.updateGame({ status: MatchStatus.COMPLETED, homeScore: 27, awayScore: 20, periodScores: [period(1, 7, 0), period(2, 14, 3), period(3, 21, 13), period(4, 24, 20)] });
 
-    await expect(context.settlement.resettleContest(context.contest.id, { seasonSlotId: 'any-slot', settleAt: later(KICKOFF, 30) })).resolves.toMatchObject({ slotsSettled: 0, standingsUpserted: 0 });
+    await expect(settleCorrected(context.world, context.settlement, context.contest.id, { settleAt: later(KICKOFF, 30) })).resolves.toMatchObject({ slotsSettled: 0, standingsUpserted: 0 });
     expect(context.contestStatus()).toBe(ContestStatus.DRAFT);
     expect(context.squares.winners.has(context.contest.id)).toBe(false);
   });
@@ -1269,7 +1270,7 @@ describe('ContestSettlementService settling a squares contest with its game', ()
     // The final was 24-13, not 27-20: Bob's box (home 4, away 3) now holds it as well as the second quarter's.
     context.updateGame({ homeScore: 24, awayScore: 13, periodScores: [...quarters, period(4, 24, 13)] });
     const correctedAt = later(KICKOFF, 30);
-    const summary = await settlement.resettleContest(context.contest.id, { seasonSlotId: 'any-slot', settleAt: correctedAt });
+    const summary = await settleCorrected(context.world, settlement, context.contest.id, { settleAt: correctedAt });
 
     expect(summary).toMatchObject({ slotsSettled: 1 });
     expect(context.contestStatus()).toBe(ContestStatus.COMPLETED);
@@ -1284,13 +1285,13 @@ describe('ContestSettlementService settling a squares contest with its game', ()
     context.squares.addBox(context.contest.id, context.alice.id, 0, 7);
     context.drawInOrder();
 
-    await expect(context.settlement.resettleContest(context.contest.id, { seasonSlotId: 'any-slot', settleAt: later(KICKOFF, 30) })).resolves.toMatchObject({ slotsSettled: 0, standingsUpserted: 0 });
+    await expect(settleCorrected(context.world, context.settlement, context.contest.id, { settleAt: later(KICKOFF, 30) })).resolves.toMatchObject({ slotsSettled: 0, standingsUpserted: 0 });
     expect(context.contestStatus()).toBe(ContestStatus.ACTIVE);
     expect(context.squares.winners.has(context.contest.id)).toBe(false);
 
     // A contest that names no Game has no game to settle again on.
     context.world.contests.set(context.contest.id, { ...expectDefined(context.world.contests.get(context.contest.id)), squaresGame: undefined });
-    await expect(context.settlement.resettleContest(context.contest.id, { seasonSlotId: 'any-slot', settleAt: later(KICKOFF, 30) })).resolves.toMatchObject({ slotsSettled: 0 });
+    await expect(settleCorrected(context.world, context.settlement, context.contest.id, { settleAt: later(KICKOFF, 30) })).resolves.toMatchObject({ slotsSettled: 0 });
   });
 
   it('settles a squares contest again on nothing when its decided Game can no longer be read (18.B)', async () => {
@@ -1302,7 +1303,7 @@ describe('ContestSettlementService settling a squares contest with its game', ()
     jest.spyOn(gameResults, 'gameResult').mockResolvedValue(null);
     const settlement = calledVia(new ContestSettlementService({ years: OPEN_CHAMPIONSHIP_YEARS, finalBoxScores: NO_FINAL_BOX_SCORE_WAIT, domainEvents: testDomainEvents(), ...context.deps, predictions: context.games.predictionRepo(), gamePicks: context.games.gamePicks(), ...gameReaders, gameResults, contests: context.world.contestRepo(), squares: context.squares.repo(), championship: { recordContestFinishes: async () => 0 } }), viaJobHandler);
 
-    await expect(settlement.resettleContest(context.contest.id, { seasonSlotId: 'any-slot', settleAt: later(KICKOFF, 30) })).resolves.toMatchObject({ slotsSettled: 0, standingsUpserted: 0 });
+    await expect(settleCorrected(context.world, settlement, context.contest.id, { settleAt: later(KICKOFF, 30) })).resolves.toMatchObject({ slotsSettled: 0, standingsUpserted: 0 });
     expect(context.squares.winners.has(context.contest.id)).toBe(false);
   });
 

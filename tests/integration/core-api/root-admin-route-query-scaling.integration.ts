@@ -90,7 +90,7 @@ import { fixtureSeasonId, mapEventToProvider, withCurrentSeason, createEventOnRo
 import { sportPlay } from '../../support/sport-play';
 import { insertTestSportLeague } from '../../support/test-sport-league';
 import { createEventOnSlots, createSlottedEvent, createEventRounds } from '../../support/slotted-events';
-import { ResettleOf, resettleSlotContestsJob } from '../../../packages/core-api/src/modules/events/slot-resettle-job-requests';
+import { settleSlotContestsJob } from '../../../packages/core-api/src/modules/contests/settle-slot-job-requests';
 
 // No mocks. The providers below are the test's own catalogs, registered on the shared app.
 
@@ -338,7 +338,7 @@ async function seedQueuedResettleFindings(findings: number) {
     });
     const runAt = new Date(Date.now() + 30 * 60_000);
     await asWriteRoute(() => integrationAdapters(getAppPrisma()).backgroundJobs.enqueueReturning(
-      resettleSlotContestsJob(systemJobRequests(getAppPrisma()), { of: ResettleOf.CORRECTION, seasonSlotId, sportEventId: event.id, requestedAt: runAt }, runAt),
+      settleSlotContestsJob(systemJobRequests(getAppPrisma()), { seasonSlotId, sportEventId: event.id, settleAt: runAt }, runAt),
     ));
   }
   return createTestUser({ isRootAdmin: true });

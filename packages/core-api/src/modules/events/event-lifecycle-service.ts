@@ -319,8 +319,8 @@ export class EventLifecycleService {
    * here: a contest created after settles with its own slots.
    */
   async listSlotContestsToSettle(payload: SettleSlotContestsJobPayload): Promise<JobItemRequest[]> {
-    const slot = await this.slotDue(payload);
-    const contests = await this.settlement.contestSettlement.contestsDueOnSlot(slot);
+    const { seasonSlotId, resultsRevision, finished } = await this.slotDue(payload);
+    const contests = await this.settlement.contestSettlement.contestsDueOnSlot({ seasonSlotId, resultsRevision, finished });
     return contests.map(({ id, name }) => ({ subject: { kind: BackgroundJobSubjectKind.CONTEST, id }, name }));
   }
 

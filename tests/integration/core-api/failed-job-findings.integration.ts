@@ -22,7 +22,7 @@ import {
 import { zActivityJobResponse, zErrorEnvelope, zFindingsListResponse, zProviderSyncFindingCountsResponse } from '@poolmaster/contract/sdk/schemas';
 import { EventSyncOf } from '../../../packages/core-api/src/modules/ingestion/event-sync-job-requests';
 import { activateEventContestsJob } from '../../../packages/core-api/src/modules/events/event-contests-job-requests';
-import { resettleContestJob } from '../../../packages/core-api/src/modules/events/slot-resettle-job-requests';
+import { settleSlotContestsJob } from '../../../packages/core-api/src/modules/contests/settle-slot-job-requests';
 import { rateLeaguePlayersRequest } from '../../../packages/core-api/src/modules/player-ratings/rate-league-players-job';
 import { asWriteRoute, cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests, integrationOwners } from '../helpers';
 import { expectSameStatementCount } from '../query-scaling';
@@ -140,11 +140,11 @@ describe('a failed job\'s subject, from its typed payload (#3309)', () => {
     expect([shown.includes(failed), shown.includes(otherEvent)]).toEqual([false, true]);
   });
 
-  it('drops a failed Re-settle of a contest once a later Re-settle of the same contest succeeds, though each is keyed to its own request', async () => {
-    const contestId = randomUUID();
+  it('drops a failed settle of a slot\'s contests once a later settle of the same slot succeeds, whatever queued each: a Re-settle after the failure clears it', async () => {
     const seasonSlotId = randomUUID();
-    const failed = await failedJob(getAppPrisma(), resettleContestJob(requests(), { contestId, seasonSlotId, requestedAt: daysAgo(3).toISOString() }), JobErrorType.BAD_DATA, daysAgo(2));
-    await succeededJob(getAppPrisma(), resettleContestJob(requests(), { contestId, seasonSlotId, requestedAt: daysAgo(2).toISOString() }), daysAgo(1));
+    const sportEventId = randomUUID();
+    const failed = await failedJob(getAppPrisma(), settleSlotContestsJob(requests(), { seasonSlotId, sportEventId, settleAt: daysAgo(3) }), JobErrorType.BAD_DATA, daysAgo(2));
+    await succeededJob(getAppPrisma(), settleSlotContestsJob(requests(), { seasonSlotId, sportEventId, settleAt: daysAgo(2) }), daysAgo(1));
 
     expect(await failedJobIds()).not.toContain(failed);
   });

@@ -221,15 +221,13 @@ export async function runYearEnd(leagueId: string, championshipYear: number): Pr
 
 /**
  * A correction's automatic Re-settle of an event's slots (#3060), made due now, run by the server's
- * job runner as it would be half an hour on: waits for the slot jobs, then for the contest's own
- * Re-settle job they queue, which writes its standings. Answers how many slot jobs it made due. Waits
+ * job runner as it would be half an hour on: waits for the slots' settle jobs, whose items write
+ * each contest's standings again. Answers how many slot jobs it made due. Waits
  * on the jobs, never on the clock, so a busy runner is not a timeout.
  */
-export async function runAutomaticResettles(sportEventId: string, contestId: string): Promise<number> {
-  const since = new Date();
+export async function runAutomaticResettles(sportEventId: string): Promise<number> {
   const madeDue = await automaticResettlesDueNow(getFunctionalPrisma(), { sportEventId });
-  await awaitJobs(`Event ${sportEventId}'s Re-settles`, { type: 'RESETTLE_SLOT_CONTESTS', sportEventId, runAt: { lte: new Date() } });
-  await awaitJobs(`Contest ${contestId}'s Re-settle`, { type: 'RESETTLE_CONTEST', payload: { path: ['contestId'], equals: contestId }, createdAt: { gte: since } });
+  await awaitJobs(`Event ${sportEventId}'s settles of corrected slots`, { type: 'SETTLE_SLOT_CONTESTS', sportEventId, runAt: { lte: new Date() } });
   return madeDue;
 }
 

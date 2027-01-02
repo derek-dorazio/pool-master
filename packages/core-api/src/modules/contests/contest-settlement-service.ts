@@ -52,6 +52,7 @@ import {
   maySavedStandingsBeReplaced,
   savedResultsDiffer,
   slotsDueOf,
+  isResultsRevisionDue,
   type CoveredSlotRevision,
   type SavedResults,
   type GameResult,
@@ -360,7 +361,8 @@ export class ContestSettlementService {
    */
   private async resettleSquares(contest: ContestWithDraw, input: SettleInput): Promise<ContestSettlementSummary> {
     const none = { contestId: contest.id, ...NOTHING_SETTLED };
-    const due = slotsDueOf(contest.coveredSlots, input.revisions).filter((slot) => slot.settledResultsRevision !== null);
+    // Whatever its slot's status: the contest settled with its Game, which a slot still being played may hold (#2019).
+    const due = input.revisions.filter((slot) => slot.settledResultsRevision !== null && isResultsRevisionDue(slot.settledResultsRevision, slot.resultsRevision));
     if (due.length === 0) return none;
     if (await this.deps.years.isFrozen({ sportLeagueSeasonId: contest.sportLeagueSeasonId })) return { ...none, yearClosed: true };
     const gameId = contest.squaresGame?.sportEventRoundMatchGameId;
@@ -418,7 +420,8 @@ export class ContestSettlementService {
     const events = await this.deps.sportEvents.findContestEvents(eventIds);
     const eventsById = new Map(events.map((event) => [event.id, event]));
     // The due slots whose saved standings would be replaced, and of them the ones whose games no longer complete them: those stay due.
-    const saved = due.filter(isPlayedSlot).filter((slot) => isSlotCounted(slot.status) && frozen.has(frozenSlotOf(contest, slot)));
+    // Only a slot taken in before has saved standings to replace: one never taken in keeps what a try that did not finish froze.
+    const saved = due.filter(isPlayedSlot).filter((slot) => slot.settledResultsRevision !== null && isSlotCounted(slot.status) && frozen.has(frozenSlotOf(contest, slot)));
     const held = new Set((await this.slotsHeld(saved, eventsById)).map((slot) => slot.contestSeasonSlotId));
     const replaced = saved.filter((slot) => !held.has(slot.contestSeasonSlotId));
     if (held.size > 0) this.logger.info({ contestId, contestSeasonSlotIds: [...held] }, 'Left a slot\'s saved standings as they are: its games no longer complete it');
@@ -429,10 +432,12 @@ export class ContestSettlementService {
       return { ...none, yearClosed: true };
     }
     const replacedIds = new Set(replaced.map((slot) => slot.contestSeasonSlotId));
-    const toSettle = counted.filter(isPlayedSlot).filter((slot) => replacedIds.has(slot.contestSeasonSlotId) || !frozen.has(frozenSlotOf(contest, slot)));
+    // A contest already final is written again only where saved standings are replaced: it has no first settle left.
+    const isFinal = contest.status === ContestStatus.COMPLETED;
+    const toSettle = counted.filter(isPlayedSlot).filter((slot) => replacedIds.has(slot.contestSeasonSlotId) || (!isFinal && !frozen.has(frozenSlotOf(contest, slot))));
     const takenIn = due.filter((slot) => !held.has(slot.contestSeasonSlotId));
     // A contest already final has nothing to settle but a slot due again.
-    if (contest.status === ContestStatus.COMPLETED && toSettle.length === 0) {
+    if (isFinal && toSettle.length === 0) {
       await this.deps.slotStandings.saveSettledRevisions(contestId, takenIn);
       return none;
     }

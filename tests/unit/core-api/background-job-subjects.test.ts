@@ -10,9 +10,9 @@ import { RecheckRemindersOf } from '../../../packages/core-api/src/modules/notif
 import { CrownDueCupsOf } from '../../../packages/core-api/src/modules/cups/cup-crowning-job-requests';
 
 describe('backgroundJobSubjectOf', () => {
-  it('reads the contest of a Re-settle, the event of a go-live job and the league of a rating job, leaving out the request time each is keyed by', () => {
+  it('reads the contest of a results email, the event of a go-live job and the league of a rating job, leaving out the request time each is keyed by', () => {
     expect([
-      backgroundJobSubjectOf(BackgroundJobType.RESETTLE_CONTEST, { contestId: 'contest-1', seasonSlotId: 'slot-1', requestedAt: '2026-12-20T00:00:00.000Z' }),
+      backgroundJobSubjectOf(BackgroundJobType.CONTEST_SETTLED_EMAILS, { contestId: 'contest-1' }),
       backgroundJobSubjectOf(BackgroundJobType.ACTIVATE_EVENT_CONTESTS, { sportEventId: 'event-1' }),
       backgroundJobSubjectOf(BackgroundJobType.RATE_LEAGUE_PLAYERS, { sportLeagueId: 'league-1' }),
     ]).toEqual([

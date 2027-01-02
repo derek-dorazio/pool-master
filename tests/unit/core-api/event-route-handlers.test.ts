@@ -250,7 +250,7 @@ function fakes() {
   const eventOverviews = { getEventOverview: fn<SportEventOverview | null>(EVENT_OVERVIEW), listEventPlayerField: fn<SportEventPlayerFieldRow[] | null>([PLAYER_ROW]) };
   const ingestion = { syncSportEvent: fn<ProviderManualSyncSubmissionResult>({ sport: Sport.GOLF, eventId: 'masters-2026', requestedKinds: ['FIELD'], submittedAt: AT, syncRuns: [] }) };
   const slotStatuses = { setSlotStatus: fn<SlotStatusSetResult>({ changedCount: 1, consequence: CANCEL_CONSEQUENCE }), statusMoves: fn<SlotStatusMoveConsequence[]>([CANCEL_CONSEQUENCE]) };
-  const resettleJob: BackgroundJobRequest = { type: BackgroundJobType.RESETTLE_SLOT_CONTESTS, payload: {}, start: { trigger: JobTrigger.ADMIN, startedByUserId: 'admin-1' }, startedAs: JobStartedAs.FOLLOW_UP };
+  const resettleJob: BackgroundJobRequest = { type: BackgroundJobType.SETTLE_SLOT_CONTESTS, payload: {}, start: { trigger: JobTrigger.ADMIN, startedByUserId: 'admin-1' }, startedAs: JobStartedAs.FOLLOW_UP };
   const slotResettles = { preview: fn(RESETTLE_PREVIEW), resettleJob: fn({ consequence: RESETTLE_PREVIEW.consequence, job: resettleJob }) };
   const jobs = { enqueueAll: fn(1) };
   const slotWindows = { setWindow: fn({ startsAt: new Date('2027-12-18T10:00:00.000Z'), endsAt: new Date('2027-12-21T12:00:00.000Z'), status: SlotWindowStatus.CONFIRMED }) };

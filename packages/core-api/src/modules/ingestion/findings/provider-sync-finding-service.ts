@@ -169,7 +169,7 @@ export class ProviderSyncFindingService {
     const corrections = settledSlotCorrectionsOf(raises, this.deps.kindDefinitions, now);
     // A settled slot's results changed (#4553): its revision is raised here, in the unit of work
     // that wrote the corrected value, so a settle that read the old revision leaves the slot due.
-    await this.deps.slotRevisions.raiseResultsRevision(corrections.map((correction) => correction.seasonSlotId), now);
+    if (corrections.length > 0) await this.deps.slotRevisions.raiseResultsRevision(corrections.map((correction) => correction.seasonSlotId), now);
     const followUps = await this.deps.domainEvents.collectAll(corrections);
     const opened = await this.deps.repository.raise(raises, now, followUps.jobs);
     followUps.queued();

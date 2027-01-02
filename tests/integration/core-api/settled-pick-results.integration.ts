@@ -14,7 +14,7 @@ import { expectDefined } from '../../support/expect-defined';
 import { AWAY_SIDE, HOME_SIDE } from '../../support/match-sides';
 import { rowSideId, rowSideTeam } from '../../support/match-rows';
 import { testDomainEvents } from '../../support/domain-events';
-import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
+import { raiseSlotResultsRevision, setSlotStatusByHand } from '../../support/slot-status-by-hand';
 import { passSlotKickoffs } from '../../support/clock-passes';
 import { contestOnEvents, contestTemplateId } from '../../support/contest-rows';
 import { templateScoringConfigurationId } from '../../support/scoring-configuration';
@@ -106,7 +106,8 @@ describe('a pick\'em season settled through its jobs saves what it decided (#396
     const saved = await savedFacts(season.contest);
 
     for (let run = 0; run < 2; run += 1) {
-      await asJobUnit(() => settlement.resettleContest(season.contest.id, { seasonSlotId: week1.seasonSlotId, settleAt: new Date() }));
+      await raiseSlotResultsRevision(getPrisma(), [week1.seasonSlotId]);
+      await asJobUnit(() => settlement.settleContest(season.contest.id, { settleAt: new Date() }));
       expect(await savedFacts(season.contest)).toEqual(saved);
     }
   });

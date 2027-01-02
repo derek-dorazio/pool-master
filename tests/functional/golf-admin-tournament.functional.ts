@@ -286,10 +286,11 @@ describe('SDK Functional: Golf tournament admin (pool-master-z3l, plans/124 §8;
     // The Re-settle answers what its preview offered (#3300).
     expect(expectDefined(resettle.data).consequence).toEqual(expectDefined(resettlePreview.data).consequence);
     const queued = await getFunctionalPrisma().backgroundJob.findMany({
-      where: { type: 'RESETTLE_SLOT_CONTESTS', createdAt: { gte: resettleSentAt }, sportEventId: eventId },
+      // The slot's one settle job (#4553): queued by the press, or the correction's waiting one the press joined.
+      where: { type: 'SETTLE_SLOT_CONTESTS', sportEventId: eventId, OR: [{ createdAt: { gte: resettleSentAt } }, { status: 'QUEUED' }] },
       select: { type: true },
     });
-    expect(queued).toEqual([{ type: 'RESETTLE_SLOT_CONTESTS' }]);
+    expect(queued).toEqual([{ type: 'SETTLE_SLOT_CONTESTS' }]);
     // The feed's later SCORES documents state round 1 as 70 again; the admin's correction holds.
     const afterResettle = await listEventParticipants({ client: c, path: { eventId } });
     const corrected = expectDefined(expectDefined(afterResettle.data).participants.find((row) => row.id === firstRowId));

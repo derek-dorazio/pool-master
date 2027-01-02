@@ -43,7 +43,7 @@ export async function finishEventSlots(
  * summary.
  */
 export async function finishSlotsAndSettle(
-  service: Pick<ContestSettlementService, 'contestsToSettleOnSlot' | 'settleContest'>,
+  service: Pick<ContestSettlementService, 'contestsDueOnSlot' | 'settleContest'>,
   sportEventId: string,
   options: { settleAt: Date; toStatus?: typeof SeasonSlotStatus.COMPLETED | typeof SeasonSlotStatus.CANCELLED },
 ): Promise<ContestSettlementSummary[]> {
@@ -54,7 +54,7 @@ export async function finishSlotsAndSettle(
 
 /** Marks the event's Season slots finished and answers the contests they settle, once each. */
 async function finishSlotsOf(
-  service: Pick<ContestSettlementService, 'contestsToSettleOnSlot'>,
+  service: Pick<ContestSettlementService, 'contestsDueOnSlot'>,
   sportEventId: string,
   options: { toStatus?: typeof SeasonSlotStatus.COMPLETED | typeof SeasonSlotStatus.CANCELLED },
 ): Promise<string[]> {
@@ -64,7 +64,9 @@ async function finishSlotsOf(
   // A root admin finishes them by hand: the test's settlement is the subject, not the slots' roll-up.
   const rootAdmin = await createTestUser({ isRootAdmin: true });
   await setSlotStatusByHand(prisma, seasonSlotIds, options.toStatus ?? SeasonSlotStatus.COMPLETED, rootAdmin.user.id);
-  const contestIds = [...new Set((await Promise.all(seasonSlotIds.map((id) => service.contestsToSettleOnSlot(id)))).flat().map((contest) => contest.id))];
+  // Each slot's contests due at its results revision, as its settle job lists them (#4553).
+  const revisions = await prisma.sportLeagueSeasonCompetitionSlot.findMany({ where: { id: { in: seasonSlotIds } }, select: { id: true, resultsRevision: true } });
+  const contestIds = [...new Set((await Promise.all(revisions.map(({ id, resultsRevision }) => service.contestsDueOnSlot({ seasonSlotId: id, resultsRevision, finished: true })))).flat().map((contest) => contest.id))];
   return contestIds;
 }
 
@@ -80,7 +82,7 @@ export interface ContestSettleOutcomes {
  * be settled fails alone (#2631), and the others still settle.
  */
 export async function finishSlotsAndSettleEach(
-  service: Pick<ContestSettlementService, 'contestsToSettleOnSlot' | 'settleContest'>,
+  service: Pick<ContestSettlementService, 'contestsDueOnSlot' | 'settleContest'>,
   sportEventId: string,
   options: { settleAt: Date; toStatus?: typeof SeasonSlotStatus.COMPLETED | typeof SeasonSlotStatus.CANCELLED },
 ): Promise<ContestSettleOutcomes> {

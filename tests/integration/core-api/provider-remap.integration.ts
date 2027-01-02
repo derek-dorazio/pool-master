@@ -130,6 +130,7 @@ function findingsService() {
     participants: integrationParticipantService(prisma, testDomainEvents()),
     slotDefinitions: integrationAdapters(prisma).slotDefinitions,
     slotNamePatterns: integrationAdapters(prisma).providerDefinitionMappings,
+    slotRevisions: integrationAdapters(prisma).slotStatuses,
     now: () => NOW,
   });
 }

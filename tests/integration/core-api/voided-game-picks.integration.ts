@@ -835,7 +835,7 @@ describe('a root admin\'s cancellation of a synced game (#3284)', () => {
 
     expect(await statusOf()).toBe(MatchStatus.COMPLETED);
     expect(await findingKinds()).toContain(ProviderSyncFindingKind.RESULT_CHANGED_AFTER_SETTLEMENT);
-    const resettles = await getPrisma().backgroundJob.findMany({ where: { type: BackgroundJobType.RESETTLE_SLOT_CONTESTS, status: 'QUEUED' }, select: { payload: true } });
+    const resettles = await getPrisma().backgroundJob.findMany({ where: { type: BackgroundJobType.SETTLE_SLOT_CONTESTS, status: 'QUEUED' }, select: { payload: true } });
     const slots = await getPrisma().sportEventSlot.findMany({ where: { sportEventId: week.event.id }, select: { sportLeagueSeasonCompetitionSlotId: true } });
     expect(resettles).toEqual(slots.map((slot) => ({ payload: expect.objectContaining({ seasonSlotId: slot.sportLeagueSeasonCompetitionSlotId }) })));
   });
@@ -860,7 +860,7 @@ describe('a root admin\'s cancellation of a synced game (#3284)', () => {
 
   /** That an automatic Re-settle is queued for each slot of the event, and no other. */
   async function expectResettlesQueuedFor(sportEventId: string) {
-    const resettles = await getPrisma().backgroundJob.findMany({ where: { type: BackgroundJobType.RESETTLE_SLOT_CONTESTS, status: 'QUEUED' }, select: { payload: true } });
+    const resettles = await getPrisma().backgroundJob.findMany({ where: { type: BackgroundJobType.SETTLE_SLOT_CONTESTS, status: 'QUEUED' }, select: { payload: true } });
     const slots = await getPrisma().sportEventSlot.findMany({ where: { sportEventId }, select: { sportLeagueSeasonCompetitionSlotId: true } });
     expect(resettles).toEqual(slots.map((slot) => ({ payload: expect.objectContaining({ seasonSlotId: slot.sportLeagueSeasonCompetitionSlotId }) })));
   }

@@ -22,7 +22,7 @@ import { rowSideId, rowSideTeam } from '../../support/match-rows';
 import { AWAY_SIDE, HOME_SIDE } from '../../support/match-sides';
 import { newRulesConfigurationId } from '../../support/rules-configuration';
 import { templateScoringConfigurationId } from '../../support/scoring-configuration';
-import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
+import { raiseSlotResultsRevision, setSlotStatusByHand } from '../../support/slot-status-by-hand';
 import {
   asJobUnit, authHeaders, cleanupTestData, createTestUser, drainBackgroundJobs, getApp, getAppPrisma, getPrisma, integrationAdapters, integrationSettlementWiring, integrationTiers, setupIntegrationTests,
   teardownIntegrationTests,
@@ -84,7 +84,8 @@ async function contestWithPicks(sportEventId: string, rules: ContestRules, entry
   };
   /** The named settled slot settled again as its games stand now: the Re-settle. */
   const resettle = async (seasonSlotId: string) => {
-    await asJobUnit(() => settlement.resettleContest(contest.id, { seasonSlotId, settleAt: new Date() }));
+    await raiseSlotResultsRevision(prisma, [seasonSlotId]);
+    await asJobUnit(() => settlement.settleContest(contest.id, { settleAt: new Date() }));
   };
   /** An entry's own pick sheet for one of the contest's slots, first to last, as its team is sent it: what the picks came to. */
   const pickSheet = async (entryNumber: number, slotNumber: number) => {

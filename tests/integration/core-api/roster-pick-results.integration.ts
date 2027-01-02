@@ -21,7 +21,7 @@ import { expectEntryStanding } from '../../support/registered-schema';
 import { newRulesConfigurationId } from '../../support/rules-configuration';
 import { newScoringConfigurationId } from '../../support/scoring-configuration';
 import { seasonTeamIdOf } from '../../support/season-team';
-import { setEventSlotsStatusByHand } from '../../support/slot-status-by-hand';
+import { raiseSlotResultsRevision, setEventSlotsStatusByHand } from '../../support/slot-status-by-hand';
 import { asJobUnit, asWriteRoute, authHeaders, cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, integrationAdapters, integrationSettlementWiring, integrationTiers, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { seedEventWithField, seedLeagueWithTeams } from '../list-route-seeds';
 import { readsBeyondEntry } from '../one-entry-reads';
@@ -96,7 +96,8 @@ async function rosterContest({ entries = 1, wholeSeason = false }: { entries?: n
   const settle = () => asJobUnit(() => settlement.settleContest(contest.id, { settleAt: new Date() }));
   const resettle = async (sportEventId: string) => {
     const slot = await prisma.sportEventSlot.findFirstOrThrow({ where: { sportEventId }, select: { sportLeagueSeasonCompetitionSlotId: true } });
-    await asJobUnit(() => settlement.resettleContest(contest.id, { seasonSlotId: slot.sportLeagueSeasonCompetitionSlotId, settleAt: new Date() }));
+    await raiseSlotResultsRevision(prisma, [slot.sportLeagueSeasonCompetitionSlotId]);
+    await asJobUnit(() => settlement.settleContest(contest.id, { settleAt: new Date() }));
   };
   const finish = (sportEventId: string) => setEventSlotsStatusByHand(prisma, sportEventId, SeasonSlotStatus.COMPLETED, admin);
 

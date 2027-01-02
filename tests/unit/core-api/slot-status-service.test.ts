@@ -47,7 +47,11 @@ function slotStore(slots: StoredSlot[]) {
     findStates: async (seasonSlotIds) => slots.filter((slot) => seasonSlotIds.includes(slot.seasonSlotId)).map(stateOf),
     findEventSlots: async (sportEventId) => slots.filter((slot) => slot.sportEventId === sportEventId).map(stateOf),
     findSlots: async (asked) => slots.filter((slot) => asked.some((each) => each.sportEventId === slot.sportEventId && each.seasonSlotId === slot.seasonSlotId)).map(stateOf),
-    findStatus: async (seasonSlotId) => slots.find((each) => each.seasonSlotId === seasonSlotId)?.status ?? null,
+    findSettleState: async (seasonSlotId) => {
+      const slot = slots.find((each) => each.seasonSlotId === seasonSlotId);
+      return slot === undefined ? null : { status: slot.status, resultsRevision: 0 };
+    },
+    raiseResultsRevision: async () => { throw new Error('SlotStatusRepository.raiseResultsRevision is not exercised by these tests'); },
     findSeasonSlot: async (seasonSlotId) => {
       const slot = slots.find((each) => each.seasonSlotId === seasonSlotId);
       if (slot !== undefined) return { seasonSlotId, sportLeagueId: slot.sportLeagueId, sportLeagueSeasonId: slot.sportLeagueSeasonId, seasonCompetitionId: slot.seasonCompetitionId, status: slot.status, isTestData: slot.isTestData, seasonScheduleState: null };

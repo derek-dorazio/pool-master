@@ -42,6 +42,8 @@ import type {
   SquadMembershipRepository,
   SquadRepository,
   UserRepository,
+  SeasonSlotDue,
+  EventSlotPlay,
 } from '@poolmaster/shared/db';
 import { type BackgroundJobRequest, type Contest, type ContestConfiguration, type ContestEntry, type League, type LeagueMembership, type SportLeagueSeasonSlot, type Squad, type SquadMembership, type User, type ContestEntryRoundMatchPrediction, ContestCutoffKind } from '@poolmaster/shared/domain';
 import { sumSlotStandingsByEntry } from './slot-totals';
@@ -134,7 +136,7 @@ export class UniqueConstraintViolation extends Error {
 const T0 = new Date('2026-04-01T12:00:00Z');
 
 /** The standings and entries as the settlement service holds them too, so it is built from the same object. */
-type SettlementStandings = Pick<ContestSettlementDeps, 'standings' | 'slotStandings' | 'entries'>;
+type SettlementStandings = Pick<ContestSettlementDeps, 'standings' | 'slotStandings' | 'entries' | 'slotPlays'>;
 
 export class InMemoryContestWorld {
   readonly contests = new Map<string, Contest>();
@@ -152,6 +154,14 @@ export class InMemoryContestWorld {
   readonly picks = new Map<string, ContestEntryPickWithParticipant>();
   /** Settled per-event standings, keyed by entry and event (#713). */
   readonly slotStandings = new Map<string, ContestEntrySlotStandingResult>();
+  /** Each Season slot's results revision, by Season slot; 0 where none is kept (#4553). */
+  readonly resultsRevisions = new Map<string, number>();
+  /** The revision each covered slot was last taken in at, by covered slot; absent for one never taken in (#4553). */
+  readonly settledRevisions = new Map<string, number>();
+  /** What each slot's event has played in it, by Season slot, for a test that says a slot's games no longer complete it (#4553); none kept otherwise. */
+  readonly slotPlays = new Map<string, EventSlotPlay>();
+  /** The Season slots whose status a root admin set by hand (#4553). */
+  readonly slotsSetByHand = new Set<string>();
   /** What each covered slot's settle saved on it, by covered slot (#3969). */
   readonly settledSlots = new Map<string, Omit<SettledSlot, 'contestSeasonSlotId'>>();
   /** Survivor's settled season row of each entry's standing, by entry (#3969). */
@@ -593,7 +603,8 @@ export class InMemoryContestWorld {
           && statuses.includes(contest.status)).sort(oldestFirst)
           .flatMap(({ id, squaresGame }) => (squaresGame === undefined ? [] : [{ id, sportEventRoundMatchGameId: squaresGame.sportEventRoundMatchGameId }])),
       countCancellationReach: unexercised('ContestRepository.countCancellationReach'),
-      findCoveringSeasonSlot: unexercised('ContestRepository.findCoveringSeasonSlot'),
+      findDueOnSeasonSlot: async (slot) => this.contestsDueOn(slot).map(({ id, name }) => ({ id, name })),
+      countDueOnSeasonSlot: async (slot) => this.contestsDueOn(slot).length,
       countCoveringSeasonSlot: unexercised('ContestRepository.countCoveringSeasonSlot'),
       countOnEvent: unexercised('ContestRepository.countOnEvent'),
       countFinishingWithSeasonSlot: unexercised('ContestRepository.countFinishingWithSeasonSlot'),
@@ -1108,6 +1119,22 @@ export class InMemoryContestWorld {
     return true;
   }
 
+  /** Raises a Season slot's results revision by one, as a correction to its settled results does (#4553). */
+  raiseResultsRevision(seasonSlotId: string): number {
+    const raised = (this.resultsRevisions.get(seasonSlotId) ?? 0) + 1;
+    this.resultsRevisions.set(seasonSlotId, raised);
+    return raised;
+  }
+
+  /** The contests a Season slot is due on, oldest first: the adapter's two cases (#4553). */
+  private contestsDueOn({ seasonSlotId, resultsRevision, finished }: SeasonSlotDue): Contest[] {
+    return [...this.contests.values()].filter((contest) => contest.status !== ContestStatus.DRAFT && contest.coveredSlots.some((slot) => {
+      if (slot.seasonSlotId !== seasonSlotId) return false;
+      const settled = this.settledRevisions.get(slot.contestSeasonSlotId);
+      return settled === undefined ? finished && contest.squaresGame === undefined : settled < resultsRevision;
+    })).sort(oldestFirst);
+  }
+
   standingRepo(): ContestEntryStandingRepository {
     return {
       findByContest: async (contestId) =>
@@ -1192,6 +1219,19 @@ export class InMemoryContestWorld {
       },
       findSettledPicksOfEntry: async (contestEntryId, contestSeasonSlotId) => this.settledRosterPicks(contestEntryId, contestSeasonSlotId, RosterPickPool.EVENT_FIELD),
       findSettledSeasonTeamPicksOfEntry: async (contestEntryId, contestSeasonSlotId) => this.settledRosterPicks(contestEntryId, contestSeasonSlotId, RosterPickPool.SEASON_TEAMS),
+      findSlotRevisions: async (contestId) => (this.contests.get(contestId)?.coveredSlots ?? [])
+        .map(({ contestSeasonSlotId, seasonSlotId }) => ({
+          contestSeasonSlotId,
+          seasonSlotId,
+          resultsRevision: this.resultsRevisions.get(seasonSlotId) ?? 0,
+          settledResultsRevision: this.settledRevisions.get(contestSeasonSlotId) ?? null,
+          statusSetByHand: this.slotsSetByHand.has(seasonSlotId),
+        }))
+        .sort((left, right) => compareIds(left.contestSeasonSlotId, right.contestSeasonSlotId)),
+      saveSettledRevisions: async (contestId, slots) => {
+        const own = new Set((this.contests.get(contestId)?.coveredSlots ?? []).map((slot) => slot.contestSeasonSlotId));
+        for (const { contestSeasonSlotId, resultsRevision } of slots) if (own.has(contestSeasonSlotId)) this.settledRevisions.set(contestSeasonSlotId, resultsRevision);
+      },
       saveSettledSlots: async (contestId, slots) => {
         for (const { contestSeasonSlotId, ...values } of slots) this.settledSlots.set(contestSeasonSlotId, values);
         const contest = this.contests.get(contestId);
@@ -1265,6 +1305,7 @@ export class InMemoryContestWorld {
       contestStatusCache: new ReadCache(0),
       standings: this.standingRepo(),
       slotStandings: this.slotStandingRepo(),
+      slotPlays: { findOfEvents: async (sportEventIds) => [...this.slotPlays.values()].filter((play) => sportEventIds.includes(play.sportEventId)) },
       memberships: this.membershipRepo(),
       squads: this.squadRepo(),
       squadMemberships: this.squadMembershipRepo(),

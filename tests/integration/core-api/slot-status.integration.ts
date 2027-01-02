@@ -337,7 +337,7 @@ describe('status bubbling from Matches to the Season slot to the event (#2013)',
     await expect(slotPlays.findOfEvents([])).resolves.toEqual([]);
   });
 
-  it('PrismaSlotStatusRepository.findStates answers the slots named as they stand, leaving out one not named or unknown, and findStatus one slot\'s status or null', async () => {
+  it('PrismaSlotStatusRepository.findStates answers the slots named as they stand, leaving out one not named or unknown, and findSettleState one slot\'s status and results revision or null', async () => {
     const [mine, unnamed] = [await week(1), await week(1)];
     const slots = slotRows();
 
@@ -346,8 +346,8 @@ describe('status bubbling from Matches to the Season slot to the event (#2013)',
     expect(found).toEqual([expect.objectContaining({ seasonSlotId: mine.seasonSlotId, sportLeagueId: mine.event.sportLeagueId, status: SeasonSlotStatus.SCHEDULED, isTestData: false })]);
     expect(found[0]).not.toHaveProperty('sportEventId');
     await expect(slots.findStates([])).resolves.toEqual([]);
-    await expect(slots.findStatus(unnamed.seasonSlotId)).resolves.toBe(SeasonSlotStatus.SCHEDULED);
-    await expect(slots.findStatus(randomUUID())).resolves.toBeNull();
+    await expect(slots.findSettleState(unnamed.seasonSlotId)).resolves.toEqual({ status: SeasonSlotStatus.SCHEDULED, resultsRevision: 0 });
+    await expect(slots.findSettleState(randomUUID())).resolves.toBeNull();
   });
 
   it('PrismaSlotStatusRepository.findSlots answers the slots named with their status, leaving out an event\'s slot not named and a slot named under an event that does not play it, and none for no slots', async () => {

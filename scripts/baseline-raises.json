@@ -6239,6 +6239,120 @@
       "key": "settleUnplayedSlotContests",
       "now": 0,
       "reason": "retired by #4552"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "RESETTLE_SLOT_CONTESTS",
+      "now": 0,
+      "reason": "retired by #4553"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "RESETTLE_CONTEST",
+      "now": 0,
+      "reason": "retired by #4553"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "CLOSE_RESETTLED_SLOT_FINDINGS",
+      "now": 0,
+      "reason": "retired by #4553"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "RESETTLE_GIVE_UP_AFTER_MS",
+      "now": 0,
+      "reason": "retired by #4553"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "resettledAt",
+      "now": 0,
+      "reason": "retired by #4553"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "markResettled",
+      "now": 0,
+      "reason": "retired by #4553"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "findResettledAt",
+      "now": 0,
+      "reason": "retired by #4553"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "resettleContest",
+      "now": 0,
+      "reason": "retired by #4553"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "ResettleOf",
+      "now": 0,
+      "reason": "retired by #4553"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "resettleSlotContestsJob",
+      "now": 0,
+      "reason": "retired by #4553"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "resettleContestJob",
+      "now": 0,
+      "reason": "retired by #4553"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "closeResettledSlotFindingsJob",
+      "now": 0,
+      "reason": "retired by #4553"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "resettleCorrectedSlotHandler",
+      "now": 0,
+      "reason": "retired by #4553"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "contestsToSettleOnSlot",
+      "now": 0,
+      "reason": "retired by #4553"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "findCoveringSeasonSlot",
+      "now": 0,
+      "reason": "retired by #4553"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "resettleJobId",
+      "now": 0,
+      "reason": "retired by #4553"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "resettleSeasonSlotId",
+      "now": 0,
+      "reason": "retired by #4553"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "resettleSlotContests",
+      "now": 0,
+      "reason": "retired by #4553"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "closeResettledSlotFindings",
+      "now": 0,
+      "reason": "retired by #4553"
     }
   ]
 }

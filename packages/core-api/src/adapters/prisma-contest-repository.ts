@@ -210,27 +210,19 @@ function contestsRunBySeasonSlotWhere(seasonSlotId: string, statuses: readonly C
 }
 
 /**
- * The in-play case of the due read (#4553): the contests past DRAFT covering the slot that took it
- * in at a revision below the slot's own (`isResultsRevisionDue`, with a saved revision).
+ * The contests one Season slot is due on (#4553), as the due read and its count filter them: the
+ * contests past DRAFT covering the slot that took it in at a revision below the slot's own
+ * (`isResultsRevisionDue`, with a saved revision), and, once the slot is finished, those that
+ * never took it in, but a contest played on one Game (squares), whose first settle is its Game's.
+ * One condition on the contest's row for the slot, so the read starts from the slot's rows.
  */
-function contestsDueAgainOnSlotWhere({ seasonSlotId, resultsRevision }: SeasonSlotDue): Prisma.ContestWhereInput {
+function contestsDueOnSlotWhere({ seasonSlotId, resultsRevision, finished }: SeasonSlotDue): Prisma.ContestWhereInput {
+  const takenInBelow: Prisma.ContestSeasonSlotWhereInput = { settledResultsRevision: { lt: resultsRevision } };
+  const neverTakenIn: Prisma.ContestSeasonSlotWhereInput = { settledResultsRevision: null, contest: { squaresGame: { is: null } } };
   return {
     status: { not: ContestStatus.DRAFT },
     // Through the slot's own row, not the id column: a contest's slots are indexed by Season first.
-    seasonSlots: { some: { seasonSlot: { id: seasonSlotId }, settledResultsRevision: { lt: resultsRevision } } },
-  };
-}
-
-/**
- * The finished case of the due read (#4553): those, and the contests that never took the slot in,
- * but a contest played on one Game (squares), whose first settle is its Game's.
- */
-function contestsDueOnFinishedSlotWhere(slot: SeasonSlotDue): Prisma.ContestWhereInput {
-  return {
-    OR: [
-      contestsDueAgainOnSlotWhere(slot),
-      { status: { not: ContestStatus.DRAFT }, squaresGame: { is: null }, seasonSlots: { some: { seasonSlot: { id: slot.seasonSlotId }, settledResultsRevision: null } } },
-    ],
+    seasonSlots: { some: { seasonSlot: { id: seasonSlotId }, ...(finished ? { OR: [takenInBelow, neverTakenIn] } : takenInBelow) } },
   };
 }
 
@@ -555,14 +547,14 @@ export class PrismaContestRepository implements ContestRepository {
 
   async findDueOnSeasonSlot(slot: SeasonSlotDue): Promise<{ id: string; name: string }[]> {
     return this.prisma.contest.findMany({
-      where: slot.finished ? contestsDueOnFinishedSlotWhere(slot) : contestsDueAgainOnSlotWhere(slot),
+      where: contestsDueOnSlotWhere(slot),
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
       select: { id: true, name: true },
     });
   }
 
   async countDueOnSeasonSlot(slot: SeasonSlotDue): Promise<number> {
-    return this.prisma.contest.count({ where: slot.finished ? contestsDueOnFinishedSlotWhere(slot) : contestsDueAgainOnSlotWhere(slot) });
+    return this.prisma.contest.count({ where: contestsDueOnSlotWhere(slot) });
   }
 
   async countCoveringSeasonSlot(seasonSlotId: string, statuses: readonly ContestStatus[]): Promise<ContestReach> {
