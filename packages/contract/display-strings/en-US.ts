@@ -3479,8 +3479,6 @@ export const enUS = {
       preferencesEditPreferences: 'Edit preferences',
       profileProfile: 'Profile',
       profileWeCouldNot: 'We could not save your profile.',
-      signInChange: 'Change',
-      signInChangePassword: 'Change password',
       signInSignIn: 'Sign-in',
       signInCurrentPassword: 'Current password',
       signInNewPassword: 'New password',

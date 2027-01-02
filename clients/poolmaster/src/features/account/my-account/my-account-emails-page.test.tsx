@@ -1,6 +1,7 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { OptionalEmailCategory } from '@poolmaster/contract';
+import { displayString } from '@poolmaster/contract/display-strings';
 import { getShownToasts } from '@/lib/toast-store';
 import { mockApi } from '@/test/msw-api';
 import { buildEmailPreferences, primeMyAccount, renderMyAccount } from '@/test/my-account-harness';
@@ -86,7 +87,7 @@ describe('My account › Email notifications', () => {
     renderMyAccount('/my-account/emails');
 
     const error = await screen.findByTestId('my-account-notifications-error');
-    expect(error).toHaveTextContent('Something went wrong. Please try again.');
+    expect(error).toHaveTextContent(displayString('page.account.notificationsWeCouldNot2'));
     fireEvent.click(within(error).getByRole('button', { name: 'Try again' }));
 
     expect(await screen.findByRole('switch', { name: 'Results' })).toBeVisible();
