@@ -1,8 +1,10 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { LeagueOfferRefusal, LeagueRole, LeagueStatus } from '@poolmaster/contract';
+import { Toaster } from '@/features/shared/ui';
+import { displayString } from '@poolmaster/contract/display-strings';
 import { bindApiMocks } from '@/test/msw-api';
 import { buildLeague, buildLeagueMembership, listLeaguesData } from '@/features/leagues/test/fixtures';
 import { buildPlanEntitlements } from '@/features/plans/test/fixtures';
@@ -57,6 +59,7 @@ function renderStart(entry: string) {
           <Route element={<p>elsewhere</p>} path="*" />
         </Routes>
         <LocationProbe />
+        <Toaster />
       </MemoryRouter>
     </QueryClientProvider>,
   );
@@ -81,6 +84,7 @@ afterEach(() => {
   getContestOfferingAtSlotMock.mockReset();
   listLeaguesMock.mockReset();
   authState.isAuthenticated = true;
+  authState.isLoading = false;
 });
 
 describe('Start from an event page', () => {
@@ -91,6 +95,27 @@ describe('Start from an event page', () => {
 
     expect(screen.getByTestId('location')).toHaveTextContent(/^\/$/);
     expect(JSON.parse(screen.getByTestId('location').getAttribute('data-state') ?? '{}')).toEqual({ authMode: 'register', from: SQUARES });
+  });
+
+  it('waits while the sign-in is still being looked up, never sending a signed-in commissioner to create an account', async () => {
+    primeLeagues([leagueRun('OFFICE')]);
+    authState.isAuthenticated = false;
+    authState.isLoading = true;
+
+    renderStart(SQUARES);
+
+    expect(await screen.findByTestId('start-loading')).toBeInTheDocument();
+    expect(screen.getByTestId('location')).toHaveTextContent(SQUARES);
+  });
+
+  it('says it could not tell what to start, with the way on to How to Play, for an event that does not exist', async () => {
+    primeLeagues([leagueRun('OFFICE')]);
+    getEventPageMock.mockResolvedValue({ error: { error: { code: 'EVENT_PAGE_NOT_FOUND', kind: 'NOT_FOUND', message: 'No page.' } }, status: 404 });
+
+    renderStart(SQUARES);
+
+    expect(await screen.findByText("We couldn't tell what to start")).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'See every way to play' })).toHaveAttribute('href', '/how-to-play');
   });
 
   it('takes the commissioner of one league straight to Create contest on the open offer\'s edition', async () => {
@@ -151,14 +176,25 @@ describe('Start from an event page', () => {
 
     renderStart(SQUARES);
 
-    expect(await screen.findByTestId('start-league-OFFICE-set-up')).toHaveAttribute('href', '/league/OFFICE/admin/contests/new/event-nfl-squares?template=template-nfl-squares&slot=season-slot-nfl-squares');
+    await waitFor(() => { expect(screen.getByTestId('start-league-OFFICE')).toHaveAttribute('href', '/league/OFFICE/admin/contests/new/event-nfl-squares?template=template-nfl-squares&slot=season-slot-nfl-squares'); });
     expect(await screen.findByTestId('start-league-FAMILY-view')).toHaveAttribute('href', '/league/FAMILY/admin/contests/contest-sq');
     expect(await screen.findByTestId('start-league-GOLF-plans')).toHaveAttribute('href', '/league/GOLF/admin/plan');
     expect(screen.getByTestId('start-league-GOLF')).toHaveTextContent('sports leagues for 2027 are used');
     expect(screen.getByTestId('start-new-league')).toHaveTextContent('Start a new league instead');
   });
 
-  it('offers no Set up while a league is being checked, and none when the check fails', async () => {
+  it('says a league already has the contest, with no View to press, when the answer names no contest to open', async () => {
+    primeLeagues([leagueRun('OFFICE'), leagueRun('FAMILY')]);
+    getContestOfferingAtSlotMock.mockResolvedValue({ data: { existingContestId: null, sameFormatRunning: [], setUpRefusal: LeagueOfferRefusal.ALREADY_RUNNING } });
+
+    renderStart(SQUARES);
+
+    const family = await screen.findByTestId('start-league-FAMILY');
+    await waitFor(() => { expect(family).toHaveTextContent(displayString('page.eventPages.startAlreadyHas', { contestType: 'Squares', name: 'Championship Weekend' })); });
+    expect(within(screen.getByTestId('start-leagues')).queryByRole('link')).not.toBeInTheDocument();
+  });
+
+  it('makes a league no link while it is being checked, nor when the check fails, and says which', async () => {
     primeLeagues([leagueRun('OFFICE'), leagueRun('FAMILY')]);
     getContestOfferingAtSlotMock.mockImplementation(({ path }: { path: { id: string } }) => (path.id === 'league-FAMILY'
       ? new Promise(() => undefined)
@@ -166,10 +202,39 @@ describe('Start from an event page', () => {
 
     renderStart(SQUARES);
 
-    expect(await screen.findByText(/We couldn't check this league/)).toHaveAttribute('data-testid', 'start-league-OFFICE-status');
-    expect(screen.getByTestId('start-league-FAMILY-status')).toHaveTextContent('Checking this league');
-    expect(screen.queryByTestId('start-league-OFFICE-set-up')).not.toBeInTheDocument();
-    expect(screen.queryByTestId('start-league-FAMILY-set-up')).not.toBeInTheDocument();
+    const office = await screen.findByTestId('start-league-OFFICE');
+    await waitFor(() => { expect(office).toHaveTextContent(displayString('page.shared.sectionRowValueFailed')); });
+    expect(within(screen.getByTestId('start-league-FAMILY')).getByTestId('section-row-value-loading')).toBeInTheDocument();
+    expect(within(screen.getByTestId('start-leagues')).queryByRole('link')).not.toBeInTheDocument();
+  });
+
+  it('runs one league\'s failed check again from its own row, which then leads to Create contest', async () => {
+    primeLeagues([leagueRun('OFFICE'), leagueRun('FAMILY')]);
+    const failed = new Set<string>();
+    getContestOfferingAtSlotMock.mockImplementation(({ path }: { path: { id: string } }) => {
+      if (path.id !== 'league-OFFICE' || failed.has(path.id)) return Promise.resolve({ data: { existingContestId: null, sameFormatRunning: [], setUpRefusal: null } });
+      failed.add(path.id);
+      return Promise.resolve({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'boom' } }, response: { status: 500 } });
+    });
+    renderStart(SQUARES);
+    const calls = () => getContestOfferingAtSlotMock.mock.calls.length;
+    const retry = await screen.findByTestId('start-league-OFFICE-retry');
+    const before = calls();
+
+    fireEvent.click(retry);
+
+    await waitFor(() => { expect(screen.getByTestId('start-league-OFFICE')).toHaveAttribute('href', expect.stringContaining('/league/OFFICE/admin/contests/new/')); });
+    expect(calls()).toBe(before + 1);
+    expect(screen.queryByTestId('start-league-OFFICE-retry')).not.toBeInTheDocument();
+  });
+
+  it('lets the commissioner of several leagues choose one for a start that names no way to play, asking nothing of each league', async () => {
+    primeLeagues([leagueRun('OFFICE'), leagueRun('FAMILY')]);
+
+    renderStart('/start?sport=football&league=nfl&page=championship-weekend');
+
+    expect(await screen.findByTestId('start-league-FAMILY')).toHaveAttribute('href', '/league/FAMILY');
+    expect(getContestOfferingAtSlotMock).not.toHaveBeenCalled();
   });
 
   it('tells a commissioner whose only leagues are inactive to reactivate one or start a new one', async () => {
@@ -182,14 +247,18 @@ describe('Start from an event page', () => {
     expect(page).not.toHaveTextContent('Contests are started by a league\'s commissioner');
   });
 
-  it('says so when the page link cannot be copied, so the button does not look dead', async () => {
+  it.each([
+    ['says the event page\'s link is copied', vi.fn().mockResolvedValue(undefined), 'Link copied'],
+    ['shows the link to copy by hand when the browser refuses', vi.fn().mockRejectedValue(new Error('denied')), '/play/football/nfl/championship-weekend'],
+  ])('Share with your commissioner %s', async (_what, writeText, words) => {
     primeLeagues([leagueRun('OFFICE')], LeagueRole.MEMBER);
-    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText: vi.fn().mockRejectedValue(new Error('denied')) } });
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: { writeText } });
 
     renderStart(SQUARES);
     fireEvent.click(await screen.findByTestId('start-share-with-commissioner'));
 
-    expect(await screen.findByTestId('start-share-with-commissioner-failed')).toHaveTextContent('Couldn\'t copy the link');
+    expect(await screen.findByText(new RegExp(words))).toBeInTheDocument();
+    expect(writeText).toHaveBeenCalledWith(`${window.location.origin}/play/football/nfl/championship-weekend`);
   });
 
   it('offers a member who runs no league their own league or the page to send their commissioner', async () => {
@@ -221,5 +290,12 @@ describe('Start from an event page', () => {
     renderStart('/start?sport=football&league=nfl&page=championship-weekend&template=template-gone');
 
     expect(await screen.findByTestId('start-offer-gone')).toHaveTextContent('This one has started');
+  });
+
+  it('says it could not tell what to start, with the way on to How to Play, when the link names no event', () => {
+    renderStart('/start');
+
+    expect(screen.getByTestId('start-not-found')).toHaveTextContent("We couldn't tell what to start");
+    expect(screen.getByRole('link', { name: 'See every way to play' })).toHaveAttribute('href', '/how-to-play');
   });
 });
