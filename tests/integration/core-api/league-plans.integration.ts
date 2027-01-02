@@ -14,7 +14,8 @@ import {
   type ErrorEnvelope,
   type LeagueContextResponse,
 } from '@poolmaster/shared/dto';
-import { zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
+import { refusedFieldOf } from '@poolmaster/contract/error-details';
+import { zErrorEnvelope, zUpdateCustomerLeaguePlanRequest } from '@poolmaster/contract/sdk/schemas';
 import { buildCreateLeaguePayload, cleanupTestData, createTestUser, getApp, getPrisma, setupIntegrationTests, teardownIntegrationTests, asWriteRoute, integrationAdapters } from '../helpers';
 import { holdTransaction, waitUntilBlockedBy } from '../contest-lock';
 import { whileTableRefuses } from '../refused-writes';
@@ -287,6 +288,28 @@ describe('League plans', () => {
     const after = await getPrisma().league.findUniqueOrThrow({ where: { id: league.id } });
     expect([after.plan, after.planRenewsAt]).toEqual([before.plan, before.planRenewsAt]);
     await expect(getPrisma().leaguePlanChange.count({ where: { leagueId: league.id } })).resolves.toBe(0);
+  });
+
+  it('refuses a plan below the gift plan sent with a gift extension, which would drop the plan, with 422 LEAGUE_PLAN_BELOW_PREVIEW naming the plan field, changing and logging nothing (#4617)', async () => {
+    const { league } = await createLeague();
+    const rootAdmin = await createTestUser({ displayName: 'Dropped Plan Root Admin', isRootAdmin: true });
+    const before = await getPrisma().league.findUniqueOrThrow({ where: { id: league.id } });
+
+    const res = await getApp().inject({
+      method: 'PUT',
+      url: `${API_ROUTES.leagues.detail(league.id)}/customer-plan`,
+      headers: rootAdmin.headers,
+      payload: { plan: LeaguePlan.PRO, extendRenewalMonths: 12 },
+    });
+
+    expect(res.statusCode).toBe(422);
+    const { error } = res.json<ErrorEnvelope>();
+    expect([error.code, refusedFieldOf(error)]).toEqual(['LEAGUE_PLAN_BELOW_PREVIEW', 'plan']);
+    expect(zUpdateCustomerLeaguePlanRequest.shape).toHaveProperty('plan');
+    const after = await getPrisma().league.findUniqueOrThrow({ where: { id: league.id } });
+    expect([after.plan, after.planRenewsAt]).toEqual([before.plan, before.planRenewsAt]);
+    expect(await getPrisma().leaguePlanChange.count({ where: { leagueId: league.id } })).toBe(0);
+    expect(await getPrisma().leaguePlanRenewalChange.count({ where: { leagueId: league.id } })).toBe(0);
   });
 
   it('refuses the one-save plan route to a commissioner with 403, changing and logging neither the plan nor the gift end', async () => {

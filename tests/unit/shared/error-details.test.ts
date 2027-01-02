@@ -48,6 +48,7 @@ describe('refusedFieldOf', () => {
     ['PROFILE_FIRST_SOURCES_DIFFER', 'pricingProfile'],
     ['PLATFORM_TIER_PROFILE_INVALID', 'ranges'],
     ['PLATFORM_TIER_PROFILE_INVALID', 'sources'],
+    ['LEAGUE_PLAN_BELOW_PREVIEW', 'plan'],
   ])('answers the request field a %s refusal is about, %s', (code, field) => {
     expect(refusedFieldOf({ code, details: { field } })).toBe(field);
   });

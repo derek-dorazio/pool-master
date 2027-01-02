@@ -1833,6 +1833,7 @@ export const enUS = {
     LEAGUE_MEMBER_ROLE_UNCHANGED: 'The member already has that role.',
     LEAGUE_NOT_FOUND: 'League not found.',
     LEAGUE_PERMISSION_DENIED: 'Only a league commissioner can do this.',
+    LEAGUE_PLAN_BELOW_PREVIEW: 'Extending the preview moves the league up to the preview plan. Choose that plan or a higher one, or leave the preview as it is.',
     LEAGUE_PLAN_CHANGED: 'The plan was just changed by someone else. Reload to see it, then try again.',
     LEAGUE_PLAN_NOT_AVAILABLE: 'That plan is not available yet.',
     LOCALE_UNKNOWN: 'That language and region is not offered.',

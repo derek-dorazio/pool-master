@@ -36,6 +36,20 @@ describe('LeaguePlanService.saveAsRootAdmin: one Customers › Leagues save (#31
     expect(world.planChanges.map((change) => [change.fromPlan, change.toPlan])).toEqual([[LeaguePlan.PRO, LeaguePlan.PREMIUM]]);
   });
 
+  it.each([
+    [LeaguePlan.PRO, LeaguePlan.PLATINUM],
+    [LeaguePlan.FREE, LeaguePlan.FREE],
+  ])('refuses %s with an extension, which would move the league off it to the gift plan, on the plan field, changing nothing (#4617)', async (chosen, current) => {
+    const { world, service, rootAdmin } = setup();
+    const league = world.addLeague({ plan: current, planRenewsAt: new Date('2026-11-01T00:00:00.000Z') });
+
+    await expect(service.saveAsRootAdmin(league.id, { plan: chosen, extendRenewalMonths: 3 }, rootAdmin.userId))
+      .rejects.toMatchObject({ code: 'LEAGUE_PLAN_BELOW_PREVIEW', details: { field: 'plan' } });
+
+    expect(await world.leagues.findById(league.id)).toMatchObject({ plan: current, planRenewsAt: new Date('2026-11-01T00:00:00.000Z') });
+    expect([world.planChanges, world.planRenewalChanges]).toEqual([[], []]);
+  });
+
   it('only extends when no plan is sent, logging no plan change', async () => {
     const { world, service, rootAdmin } = setup();
     const league = world.addLeague({ plan: LeaguePlan.PREMIUM, planRenewsAt: new Date('2026-11-01T00:00:00.000Z') });

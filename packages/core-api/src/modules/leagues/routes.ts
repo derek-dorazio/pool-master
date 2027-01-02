@@ -240,7 +240,7 @@ export function leaguesModule(fastify: FastifyInstance, opts: LeaguesModuleOptio
       tags: ['Leagues'],
       summary: 'Save a league\'s plan and gifted plan end as root admin',
       description:
-        'Root admin only: the one save of a league on Customers › Leagues (#3132). Moves the league to `plan` as updateLeaguePlan does (any plan, `commissionerSelectable` or not), then moves its renewal date out to `extendRenewalMonths` from now, logged with who made it; a date already later is kept and not logged, and a league below the gifted plan (`previewPlan` on listLeaguePlans) moves up to it, logged as a GIFT_RESTORED plan change (#2417). Each only when sent, in one transaction: a refused part leaves the league as it was. Returns the league as the save leaves it. 409 LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE when a plan is sent for an inactive league, whose gift can still be extended; 404 LEAGUE_NOT_FOUND; 409 LEAGUE_PLAN_CHANGED when someone else changed the plan during this save.',
+        'Root admin only: the one save of a league on Customers › Leagues (#3132). Moves the league to `plan` as updateLeaguePlan does (any plan, `commissionerSelectable` or not), then moves its renewal date out to `extendRenewalMonths` from now, logged with who made it; a date already later is kept and not logged, and a league below the gifted plan (`previewPlan` on listLeaguePlans) moves up to it, logged as a GIFT_RESTORED plan change (#2417). Each only when sent, in one transaction: a refused part leaves the league as it was. Returns the league as the save leaves it. 409 LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE when a plan is sent for an inactive league, whose gift can still be extended; 404 LEAGUE_NOT_FOUND; 409 LEAGUE_PLAN_CHANGED when someone else changed the plan during this save; 422 LEAGUE_PLAN_BELOW_PREVIEW when a plan below the gifted plan is sent with an extension, which would move the league off it.',
       operationId: 'updateCustomerLeaguePlan',
       body: schemaRef('UpdateCustomerLeaguePlanRequest'),
       response: {
@@ -250,6 +250,10 @@ export function leaguesModule(fastify: FastifyInstance, opts: LeaguesModuleOptio
         403: schemaRef('ErrorEnvelope'),
         404: schemaRef('ErrorEnvelope'),
         409: schemaRef('ErrorEnvelope'),
+        422: {
+          ...schemaRef('ErrorEnvelope'),
+          description: 'LEAGUE_PLAN_BELOW_PREVIEW: the plan is below the gifted plan and an extension is sent with it (#4617), its `details` a `LeaguePlanRefusalDetails` naming the field `plan`.',
+        },
       },
     },
     handler: league.updateCustomerLeaguePlan,

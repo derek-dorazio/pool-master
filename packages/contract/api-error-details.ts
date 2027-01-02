@@ -10,7 +10,7 @@
  */
 import type { ApiErrorCode } from './api-error-codes';
 import type { AssertTrue } from './assert-never';
-import type { AccountEmailRefusalDetails, AccountUsernameRefusalDetails, ClutchCardsRunningDetails, EntryNameRefusalDetails, EntryTiebreakerRefusalDetails, LeagueCodeRefusalDetails, LeagueMemberRefusalDetails, LocaleRefusalDetails, PlanFeatureRefusalDetails, PlanLimitRefusalDetails, PlayoffTierTooSmallDetails, ProfileFirstSourcesRefusalDetails, ProviderSwitchNotReadyDetails, SquadNameRefusalDetails, TierProfileLayoutRefusalDetails, TimeZoneRefusalDetails } from './generated/hey-api/types.gen';
+import type { AccountEmailRefusalDetails, AccountUsernameRefusalDetails, ClutchCardsRunningDetails, EntryNameRefusalDetails, EntryTiebreakerRefusalDetails, LeagueCodeRefusalDetails, LeagueMemberRefusalDetails, LocaleRefusalDetails, PlanFeatureRefusalDetails, PlanLimitRefusalDetails, PlayoffTierTooSmallDetails, ProfileFirstSourcesRefusalDetails, ProviderSwitchNotReadyDetails, SquadNameRefusalDetails, TierProfileLayoutRefusalDetails, TimeZoneRefusalDetails, LeaguePlanRefusalDetails } from './generated/hey-api/types.gen';
 
 export interface ApiErrorDetailsByCode {
   ACCOUNT_EMAIL_TAKEN: AccountEmailRefusalDetails;
@@ -22,6 +22,7 @@ export interface ApiErrorDetailsByCode {
   LEAGUE_ALREADY_MEMBER: LeagueMemberRefusalDetails;
   LEAGUE_CODE_CONFLICT: LeagueCodeRefusalDetails;
   LEAGUE_CODE_RESERVED: LeagueCodeRefusalDetails;
+  LEAGUE_PLAN_BELOW_PREVIEW: LeaguePlanRefusalDetails;
   LEAGUE_FEATURE_SWITCHED_OFF: PlanFeatureRefusalDetails;
   LOCALE_UNKNOWN: LocaleRefusalDetails;
   PLAN_FEATURE_NOT_INCLUDED: PlanFeatureRefusalDetails;
@@ -67,6 +68,7 @@ const DETAILED_ERROR_CODES: Readonly<Record<DetailedErrorCode, true>> = {
   LEAGUE_ALREADY_MEMBER: true,
   LEAGUE_CODE_CONFLICT: true,
   LEAGUE_CODE_RESERVED: true,
+  LEAGUE_PLAN_BELOW_PREVIEW: true,
   LEAGUE_FEATURE_SWITCHED_OFF: true,
   LOCALE_UNKNOWN: true,
   PLAN_FEATURE_NOT_INCLUDED: true,
