@@ -23,6 +23,7 @@ import {
   AutoReleaseCheckOutcome,
   SlotKind,
   SlotPairing,
+  slotDatesNeededOf,
   slotNeedsDates,
   SlotWindowStatus,
   syncSeasonStateOf,
@@ -236,6 +237,7 @@ function toSeasonDto(detail: SportLeagueSeasonList['seasons'][number], counts: P
     ...counts,
     slotStatusMoves: new Map(slots.map((each) => [each.id, []])),
     windowRefusals: new Map(slots.map((each) => [each.id, null])),
+    datesNeeded: slotDatesNeededOf([detail]),
   }).seasons;
   return dto;
 }
@@ -310,7 +312,7 @@ describe('the slots that still need dates, across competitions', () => {
     const seasons = [withUndated(2028, 2), withUndated(2027, 0), withUndated(2026, 1)];
     const slots = seasons.flatMap((each) => each.phases).flatMap((phase) => phase.competitions).flatMap((each) => each.slots);
 
-    const list = mapSportLeagueSeasonListToDto({ seasons, ...slotCounts(), slotStatusMoves: new Map(slots.map((each) => [each.id, []])), windowRefusals: new Map(slots.map((each) => [each.id, null])) });
+    const list = mapSportLeagueSeasonListToDto({ seasons, ...slotCounts(), slotStatusMoves: new Map(slots.map((each) => [each.id, []])), windowRefusals: new Map(slots.map((each) => [each.id, null])), datesNeeded: slotDatesNeededOf(seasons) });
 
     expect(SportLeagueSeasonListResponseSchema.parse(list)).toEqual(list);
     expect(list.seasons).toHaveLength(3);

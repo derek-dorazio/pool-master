@@ -31,7 +31,6 @@ import {
   type SportLeagueSync,
   type SportLeagueSyncs,
   isSeasonPhaseOver,
-  slotNeedsDates,
   type SlotWindowRefusal,
 } from '@poolmaster/shared/domain';
 import type { SportEventPlayerFieldRow } from '@poolmaster/shared/db';
@@ -403,7 +402,7 @@ export function mapSportLeagueStructureToDto(structure: SportLeagueStructure): S
  * One Season with its provider ids, phases, competitions and slots (#2003, #2153), in the order the
  * domain gave them; each slot's covering event and findings count from the Season list's `counts` (#3409).
  */
-function mapSportLeagueSeasonToDto(season: SportLeagueSeasonDetail, counts: Pick<SportLeagueSeasonList, 'events' | 'openFindingsBySlot' | 'slotStatusMoves' | 'windowRefusals'>): SportLeagueSeasonDto {
+function mapSportLeagueSeasonToDto(season: SportLeagueSeasonDetail, counts: Pick<SportLeagueSeasonList, 'datesNeeded' | 'events' | 'openFindingsBySlot' | 'slotStatusMoves' | 'windowRefusals'>): SportLeagueSeasonDto {
   const phases = season.phases.map((phase) => {
     const competitions = phase.competitions.map((competition) => {
       const slots = competition.slots.map((read) => {
@@ -416,8 +415,7 @@ function mapSportLeagueSeasonToDto(season: SportLeagueSeasonDetail, counts: Pick
         placedByWindow: slot.placedByWindow,
         placedByConfirmedGames: slot.placedByConfirmedGames,
         windowRefusal: windowRefusalOf(counts.windowRefusals, slot.id),
-        // The one rule (#1924), for the Seasons the sync reads.
-        needsDates: season.readBySync && slotNeedsDates(slot),
+        needsDates: counts.datesNeeded.slotIds.has(slot.id),
         bracketSeatCount: slot.bracketSeatCount,
         event: event === null ? null : toSeasonSlotEventDto(event),
         openFindingCount: counts.openFindingsBySlot.get(slot.id) ?? 0,
@@ -432,7 +430,7 @@ function mapSportLeagueSeasonToDto(season: SportLeagueSeasonDetail, counts: Pick
         championParticipantId: competition.championParticipantId,
         championName: competition.championName,
         slots,
-        slotsNeedingDates: slots.filter((slot) => slot.needsDates).length,
+        slotsNeedingDates: counts.datesNeeded.countByCompetition.get(competition.id) ?? 0,
       };
     });
     return { id: phase.id, phase: phase.phase, isSynced: phase.isSynced, status: phase.status, isOver: isSeasonPhaseOver(phase.status), competitions };
@@ -453,19 +451,16 @@ function mapSportLeagueSeasonToDto(season: SportLeagueSeasonDetail, counts: Pick
       providerSeasonId: mapping.providerSeasonId,
     })),
     phases,
-    slotsNeedingDates: phases.flatMap((phase) => phase.competitions).reduce((total, competition) => total + competition.slotsNeedingDates, 0),
+    slotsNeedingDates: counts.datesNeeded.seasons.find((each) => each.sportLeagueSeasonId === season.id)?.slotsNeedingDates ?? 0,
     scheduleState: season.scheduleState,
   };
 }
 
 /** A sport league's Seasons, with those that have slots needing dates named apart (#4402), both latest first as the domain gave them. */
 export function mapSportLeagueSeasonListToDto(list: SportLeagueSeasonList): SportLeagueSeasonListResponse {
-  const seasons = list.seasons.map((season) => mapSportLeagueSeasonToDto(season, list));
   return {
-    seasons,
-    seasonsNeedingDates: seasons
-      .filter((season) => season.slotsNeedingDates > 0)
-      .map(({ id, name, slotsNeedingDates }) => ({ sportLeagueSeasonId: id, name, slotsNeedingDates })),
+    seasons: list.seasons.map((season) => mapSportLeagueSeasonToDto(season, list)),
+    seasonsNeedingDates: list.datesNeeded.seasons.map(({ name, slotsNeedingDates, sportLeagueSeasonId }) => ({ sportLeagueSeasonId, name, slotsNeedingDates })),
   };
 }
 
