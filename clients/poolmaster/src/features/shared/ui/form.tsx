@@ -1237,7 +1237,7 @@ export function useFormEngine<Schema extends FormSchema, TAnswer, TRequest exten
     submit,
     message: (
       // Always there, so it can take the keyboard the moment a refusal fills it.
-      <div className="rounded-lg outline-none" data-testid={`${testId}-message`} ref={message} tabIndex={-1}>
+      <div className="rounded-lg focus-ring" data-testid={`${testId}-message`} ref={message} tabIndex={-1}>
         {save.refusal === null || refusedField !== undefined ? null : (
           <div className="mb-4">
             <Notice

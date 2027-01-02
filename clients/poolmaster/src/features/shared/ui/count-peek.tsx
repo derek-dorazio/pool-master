@@ -99,7 +99,7 @@ function NameRun({ children, title }: { children: ReactNode; title: string }) {
   const [scrolls, setScrolls] = useState(false);
   return (
     <div
-      className="max-h-52 overflow-y-auto text-muted-foreground"
+      className="max-h-52 overflow-y-auto text-muted-foreground focus-ring-inset"
       ref={(node) => {
         if (node) setScrolls(node.scrollHeight > node.clientHeight);
       }}

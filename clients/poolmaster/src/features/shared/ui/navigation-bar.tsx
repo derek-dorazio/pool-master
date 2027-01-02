@@ -64,8 +64,8 @@ export type NavigationBarProps = NavigationLevels & (
 
 type Mode = NavigationBarProps["mode"];
 
-/** Each mode's colours: its bar, the lighter second row, the text on them and the pointer that joins them. */
-const MODE_LOOK: Record<Mode, { bar: string; row: string; chosen: string; quiet: string; divider: string; pointer: string }> = {
+/** Each mode's colours: its bar, the lighter second row, the text on them, the pointer that joins them, and which surface both rows are (`data-surface`). */
+const MODE_LOOK: Record<Mode, { bar: string; row: string; chosen: string; quiet: string; divider: string; pointer: string; surface: "default" | "inverse" }> = {
   light: {
     bar: "bg-card",
     row: "bg-nav-row-league",
@@ -73,6 +73,7 @@ const MODE_LOOK: Record<Mode, { bar: string; row: string; chosen: string; quiet:
     quiet: "text-label hover:text-foreground",
     divider: "bg-border",
     pointer: "after:border-b-nav-row-league",
+    surface: "default",
   },
   tools: {
     bar: "bg-surface-inverse-deep",
@@ -81,6 +82,7 @@ const MODE_LOOK: Record<Mode, { bar: string; row: string; chosen: string; quiet:
     quiet: "text-on-inverse-muted hover:text-on-inverse",
     divider: "bg-inverse-border-strong",
     pointer: "after:border-b-nav-row-tools",
+    surface: "inverse",
   },
   manage: {
     bar: "bg-ink",
@@ -89,6 +91,7 @@ const MODE_LOOK: Record<Mode, { bar: string; row: string; chosen: string; quiet:
     quiet: "text-on-inverse-muted hover:text-on-inverse",
     divider: "bg-inverse-border-strong",
     pointer: "after:border-b-nav-row-manage",
+    surface: "inverse",
   },
 };
 
@@ -99,7 +102,7 @@ const FRAME_CLASS_NAME = "mx-auto flex max-w-6xl items-stretch gap-3 px-4 sm:px-
 // the edges with more beyond them (`useScrollRow`).
 const SCROLL_ROW_CLASS_NAME = "relative flex min-w-0 flex-1 items-stretch gap-1 overflow-x-auto";
 const LINK_CLASS_NAME =
-  "relative inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap border-b-2 border-transparent px-3 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring";
+  "relative inline-flex min-h-11 items-center gap-1.5 whitespace-nowrap border-b-2 border-transparent px-3 transition focus-ring-inset";
 const BAR_TYPE_CLASS_NAME = "text-sm font-semibold uppercase tracking-label";
 const ROW_TYPE_CLASS_NAME = "text-sm font-medium";
 /** The small triangle under a chosen item, in the colour of the row it opens. */
@@ -174,7 +177,7 @@ export function NavigationBar(props: NavigationBarProps) {
 
   return (
     <nav aria-label={label} data-mode={mode} data-testid="navigation-bar">
-      <div className={cn(look.bar, mode === "light" && !second && "border-b border-border")} data-testid="navigation-bar-first">
+      <div className={cn(look.bar, mode === "light" && !second && "border-b border-border")} data-surface={look.surface} data-testid="navigation-bar-first">
         <div className={cn(FRAME_CLASS_NAME, "max-sm:gap-2")}>
           {/* The start of the bar is held outside the scrolling row: the way out and the mode's mark stay in view on a phone, and only the items scroll. */}
           {props.mode === "light" || ModeIcon === null ? null : (
@@ -182,14 +185,14 @@ export function NavigationBar(props: NavigationBarProps) {
               {props.mode === "tools" ? (
               <WayBack
                 className={cn(
-                  "inline-flex min-h-9 items-center gap-1.5 whitespace-nowrap rounded-md border border-inverse-border-strong px-3 transition hover:bg-on-inverse-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-sm:min-h-11 max-sm:px-2",
+                  "inline-flex min-h-9 items-center gap-1.5 whitespace-nowrap rounded-md border border-inverse-border-strong px-3 transition hover:bg-on-inverse-hover focus-ring max-sm:min-h-11 max-sm:px-2",
                   BAR_TYPE_CLASS_NAME,
                   look.chosen,
                 )}
                 wayBack={props.exit}
               />
               ) : null}
-              <span className={cn("flex min-h-11 flex-none items-center gap-2 whitespace-nowrap px-1 italic text-accent max-sm:min-w-6 max-sm:justify-center max-sm:px-0", BAR_TYPE_CLASS_NAME)} data-surface="inverse" data-testid="navigation-bar-mode">
+              <span className={cn("flex min-h-11 flex-none items-center gap-2 whitespace-nowrap px-1 italic text-accent max-sm:min-w-6 max-sm:justify-center max-sm:px-0", BAR_TYPE_CLASS_NAME)} data-testid="navigation-bar-mode">
                 <ModeIcon aria-hidden size={16} />
                 {/* A phone shows the mode's icon alone, so the items keep the room; the name is still read out. */}
                 <span className="max-sm:sr-only" data-screen="wide">{props.modeName}</span>
@@ -224,7 +227,7 @@ export function NavigationBar(props: NavigationBarProps) {
         </div>
       </div>
       {second ? (
-        <div className={cn(look.row, mode === "light" && "border-b border-border")} data-testid="navigation-bar-second">
+        <div className={cn(look.row, mode === "light" && "border-b border-border")} data-surface={look.surface} data-testid="navigation-bar-second">
           <div className={cn(FRAME_CLASS_NAME, SECOND_ROW_CLASS_NAME)} data-testid="navigation-bar-second-frame">
             {second.wayBack ? (
               // With views beside it the way back takes at most half the row, so they stay in reach.

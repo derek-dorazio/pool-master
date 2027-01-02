@@ -100,7 +100,7 @@ export function FormField({
 }
 
 const controlClassName =
-  "w-full rounded-2xl border border-border bg-background px-4 py-3 text-base text-foreground outline-none sm:text-sm transition placeholder:text-muted-foreground focus:border-primary disabled:cursor-not-allowed disabled:opacity-70";
+  "w-full rounded-2xl border border-border bg-background px-4 py-3 text-base text-foreground sm:text-sm transition placeholder:text-muted-foreground focus-ring disabled:cursor-not-allowed disabled:opacity-70";
 
 /** An input a shared piece lays something over or beside. Not exported from `index.ts`. */
 export function InputFrame({ as, className, ...props }: ComponentProps<"input"> & { as?: "code" }) {
@@ -176,7 +176,7 @@ export function Checkbox({
 
   return (
     <input
-      className="h-4 w-4 shrink-0 max-sm:size-6 rounded border border-border bg-background accent-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:cursor-not-allowed disabled:opacity-70"
+      className="h-4 w-4 shrink-0 max-sm:size-6 rounded border border-border bg-background accent-primary focus-ring-spaced disabled:cursor-not-allowed disabled:opacity-70"
       ref={(node) => {
         innerRef.current = node;
         if (typeof ref === "function") {
