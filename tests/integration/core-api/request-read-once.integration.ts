@@ -608,9 +608,8 @@ describe('Finishing an event (#1355, #1448, 18.A)', () => {
       { type: 'CONTEST_SETTLED_EMAILS', status: 'SUCCEEDED' },
       // This app runs no rating either, so the completed slot's rating of its league waits.
       { type: 'RATE_LEAGUE_PLAYERS', status: 'QUEUED' },
-      // The slot's settle job, and the one settle job it queued for its one contest (18.A).
+      // The slot's settle job, whose one item settled its one contest (18.A, #4552).
       { type: 'SETTLE_SLOT_CONTESTS', status: 'SUCCEEDED' },
-      { type: 'SETTLE_CONTEST', status: 'SUCCEEDED' },
       // The completed slot and the contest gone final each look for the cups they reach (#2036).
       // There are none, so neither run queues a cup's run nor leaves a row (#2915, #4542).
       // This app's drain runs no CDN clear either, so the event pages' clear waits.
@@ -635,7 +634,7 @@ describe('Finishing an event (#1355, #1448, 18.A)', () => {
     expect(statuses.map(({ status }) => status)).toEqual(Array(4).fill(ContestStatus.COMPLETED));
   });
 
-  it('leaves no contest half settled when one contest\'s settle job fails: its retry completes it once, and the one already completed keeps its result', async () => {
+  it('leaves no contest half settled when one contest\'s item of the slot\'s settle job fails a try: its retry completes it once, the one already completed keeps its result, and the job ends Done', async () => {
     const { admin, eventId, contestIds } = await squaresContestUnderWay({ gameFinished: true, contests: 2, contestType: 'SURVIVOR' });
     const [first, second] = contestIds;
     const failing = failSecondContestCompletionOnce(second);
@@ -649,17 +648,20 @@ describe('Finishing an event (#1355, #1448, 18.A)', () => {
       await measureRequest(await slotStatusRequest(admin.headers, eventId, 'COMPLETED'));
       await drainBackgroundJobs();
 
-      // Each contest settles in its own job: the second's failed and waits for its retry.
-      const secondJob = async () => expectDefined((await getPrisma().backgroundJob.findMany({ where: { type: 'SETTLE_CONTEST' }, select: { payload: true, status: true, attempts: true, lastError: true } }))
-        .find(({ payload }) => (payload as { contestId: string }).contestId === second));
+      // Each contest settles as its own item of the slot's job: the second's failed its try and waits for its retry.
+      const secondJob = () => getPrisma().jobItem.findFirstOrThrow({ where: { subjectId: second, job: { type: 'SETTLE_SLOT_CONTESTS' } }, select: { status: true, attempts: true, lastError: true } });
+      const slotJob = () => getPrisma().backgroundJob.findFirstOrThrow({ where: { type: 'SETTLE_SLOT_CONTESTS' }, select: { status: true, step: true, itemCount: true, itemErrorCount: true } });
       const afterFailure = await secondJob();
       expect({ status: afterFailure.status, attempts: afterFailure.attempts, lastError: afterFailure.lastError })
         .toEqual({ status: 'QUEUED', attempts: 1, lastError: expect.stringContaining('connection lost') });
       const [firstSettled, secondUnsettled] = await settled();
       expect([firstSettled.status, secondUnsettled.status]).toEqual([ContestStatus.COMPLETED, ContestStatus.ACTIVE]);
 
+      // The job waits on its items meanwhile: still running, at its items step.
+      await expect(slotJob()).resolves.toEqual({ status: 'RUNNING', step: 'ITEMS', itemCount: 2, itemErrorCount: 0 });
+
       // The retry, made due now rather than after its backoff.
-      await getPrisma().backgroundJob.updateMany({ where: { type: 'SETTLE_CONTEST' }, data: { runAt: new Date() } });
+      await getPrisma().jobItem.updateMany({ where: { subjectId: second }, data: { runAt: new Date() } });
       await drainBackgroundJobs();
 
       await expect(settled()).resolves.toEqual([
@@ -670,6 +672,7 @@ describe('Finishing an event (#1355, #1448, 18.A)', () => {
       const emailJobs = await getPrisma().backgroundJob.findMany({ where: { type: 'CONTEST_SETTLED_EMAILS' }, select: { payload: true } });
       expect(emailJobs.map(({ payload }) => (payload as { contestId: string }).contestId).sort()).toEqual([...contestIds].sort());
       await expect(secondJob()).resolves.toMatchObject({ status: 'SUCCEEDED', attempts: 2 });
+      await expect(slotJob()).resolves.toEqual({ status: 'SUCCEEDED', step: 'CLOSE', itemCount: 2, itemErrorCount: 0 });
     } finally {
       failing.mockRestore();
     }

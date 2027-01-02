@@ -449,7 +449,7 @@ export type {
 } from './email-ports';
 export type { ContestEntryReminderSendRepository, ContestEntryReminderSendRow, ContestEntryReminderSendWrite } from './contest-entry-reminder-ports';
 export type { UnitOfWork } from './unit-of-work-ports';
-export type { BackgroundJobClaim, BackgroundJobClose, BackgroundJobPageCursor, BackgroundJobRepository, BackgroundJobRequeue, BackgroundJobScopeCount } from './background-job-ports';
+export type { BackgroundJobClaim, BackgroundJobClose, BackgroundJobDelivery, ClaimedJobItem, JobItemClaim, JobItemDelivery, JobItemsEnded, BackgroundJobFailedWith, BackgroundJobPageCursor, BackgroundJobRepository, JobRunnerDelivery, TryDelivery, BackgroundJobRequeue, BackgroundJobScopeCount } from './background-job-ports';
 export type {
   CrownedCupContestFinishRecord, CrownedCupContestRecord, CupCrownResult, CupCrowningRecord,
   LeagueCupContest,

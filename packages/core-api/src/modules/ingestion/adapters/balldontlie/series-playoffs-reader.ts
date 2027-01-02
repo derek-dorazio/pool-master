@@ -9,10 +9,10 @@
  */
 
 import { ProviderSeasonType, type ProviderDateSpan, type Sport } from '@poolmaster/shared/domain';
-import type { BalldontlieQuery } from './balldontlie-client';
+import type { BalldontlieQuery, UnreadVendorRow, VendorRows } from './balldontlie-client';
 import { CompetitionStatusState } from './competition-status';
 import { participantFeedId } from './participant-feed-id';
-import { dateSpanQuery, seasonTypeReads, startsInSpan, type DateSpanRequest, type SeasonTypeRequest } from './provider-slot-places';
+import { dateSpanQuery, joinedRows, seasonTypeReads, startsInSpan, type DateSpanRequest, type SeasonTypeRequest } from './provider-slot-places';
 import type { ProviderLiveScores, ProviderParticipant, ProviderRegularSeasonGame, ProviderPlayoffSeed, ProviderRosterPlayer, SportEvent, SportEventDetail } from '../../core/provider-interface';
 import type { FeedRows } from '../../core/sync-write-diagnostics';
 import {
@@ -32,6 +32,7 @@ import {
   type PostseasonGames,
   type PlayoffTeam,
 } from './series-playoffs';
+import { everyRow, fieldsOf, unreadGame } from './vendor-row';
 import { weekEventDetail } from './week-event-detail';
 
 /** A league's own reads, normalized. */
@@ -57,9 +58,9 @@ export interface PlayoffsSource {
    * (`filter`, empty for none). The reader keeps only the games marked as that season's postseason,
    * so an endpoint that ignores a filter cannot pass a regular season or another season off as the
    * playoffs; a play-in's games (#2369), read by their own season type, it keeps whatever the
-   * vendor's postseason mark on them says.
+   * vendor's postseason mark on them says. A game that could not be read is answered beside them.
    */
-  games(season: number, filter: BalldontlieQuery): Promise<ListedPlayoffGame[]>;
+  games(season: number, filter: BalldontlieQuery): Promise<VendorRows<ListedPlayoffGame>>;
   /** Every team of the league. */
   teams(): Promise<PlayoffTeam[]>;
   /**
@@ -97,7 +98,8 @@ export class PlayoffsReader {
    * for a Season by its id, #2003). A season whose postseason has no game scheduled yet lists nothing.
    */
   async seasonEvents(providerSeasonId: string, season: number, seasonTypes: readonly ProviderSeasonType[]): Promise<SportEvent[]> {
-    const games = await this.postseasonGames(season, seasonTypes);
+    const { rows: games, unread } = await this.postseasonGames(season, seasonTypes);
+    everyRow({ rows: [], unread }, GAMES_LIST);
     return games.series.length + games.playIn.length === 0 ? [] : [toPlayoffsEvent(this.sport, providerSeasonId, games)];
   }
 
@@ -108,13 +110,17 @@ export class PlayoffsReader {
    * sets (#2182): the field carries no seed.
    */
   async eventDetails(providerSeasonId: string, season: number, seasonTypes: readonly ProviderSeasonType[]): Promise<SportEventDetail | null> {
-    const games = await this.postseasonGames(season, seasonTypes);
-    if (games.series.length + games.playIn.length === 0) return null;
+    const { rows: games, unread } = await this.postseasonGames(season, seasonTypes);
+    if (games.series.length + games.playIn.length === 0) {
+      everyRow({ rows: [], unread }, GAMES_LIST);
+      return null;
+    }
     return {
       ...toPlayoffsEvent(this.sport, providerSeasonId, games),
       participants: toPlayoffsFieldParticipants(this.sport, [...games.playIn, ...games.series]),
       games: [...toPlayInGames(games.playIn), ...toPlayoffSeriesGames(games.series), ...toTeamlessGames(games.teamless)],
       failedRows: [],
+      unreadGames: unread.map((row) => unreadGame(row)),
     };
   }
 
@@ -134,7 +140,7 @@ export class PlayoffsReader {
    * teams and whether it is completed (`regularSeasonRows`).
    */
   async regularSeasonGames(season: number, span: ProviderDateSpan): Promise<ProviderRegularSeasonGame[]> {
-    return (await this.regularSeasonRows(season, span)).map((game) => ({
+    return everyRow(await this.regularSeasonRows(season, span), GAMES_LIST).map((game) => ({
       providerGameId: String(game.id),
       startsAt: new Date(game.start),
       startsAtPrecision: game.startPrecision,
@@ -148,18 +154,20 @@ export class PlayoffsReader {
    * with no place, and their teams as its field; null for weeks with no game.
    */
   async weekDetails(providerSeasonId: string, season: number, weeks: readonly ProviderDateSpan[]): Promise<SportEventDetail | null> {
-    const games = await this.weekRows(season, weeks);
-    return weekEventDetail({ providerSeasonId, sport: this.sport, participants: toPlayoffsFieldParticipants(this.sport, games), games: toSingleGames(games) });
+    const { rows: games, unread } = await this.weekRows(season, weeks);
+    if (games.length === 0) everyRow({ rows: games, unread }, GAMES_LIST);
+    return weekEventDetail({ providerSeasonId, sport: this.sport, participants: toPlayoffsFieldParticipants(this.sport, games), games: toSingleGames(games), unreadGames: unread.map((row) => unreadGame(row)) });
   }
 
   /** The scores of a rating window's week event's games (26.4d): every regular-season game of its weeks. */
   async weekScores(season: number, weeks: readonly ProviderDateSpan[]): Promise<ProviderLiveScores> {
-    return { category: 'GAME', games: toSingleGameScoreUpdates(await this.weekRows(season, weeks)) };
+    const { rows, unread } = await this.weekRows(season, weeks);
+    return { category: 'GAME', games: toSingleGameScoreUpdates(rows), unreadGames: unread.map((row) => unreadGame(row)) };
   }
 
   /** The regular-season games of some weeks, one read a week. */
-  private async weekRows(season: number, weeks: readonly ProviderDateSpan[]): Promise<PlayoffGame[]> {
-    return (await Promise.all(weeks.map((week) => this.regularSeasonRows(season, week)))).flat();
+  private async weekRows(season: number, weeks: readonly ProviderDateSpan[]): Promise<VendorRows<PlayoffGame>> {
+    return joinedRows(await Promise.all(weeks.map((week) => this.regularSeasonRows(season, week))));
   }
 
   /**
@@ -167,12 +175,15 @@ export class PlayoffsReader {
    * type where the endpoint takes one, and kept only where the vendor marks it no postseason game
    * of that season.
    */
-  private async regularSeasonRows(season: number, span: ProviderDateSpan): Promise<PlayoffGame[]> {
+  private async regularSeasonRows(season: number, span: ProviderDateSpan): Promise<VendorRows<PlayoffGame>> {
     const days = dateSpanQuery(this.source.dateRequest, span);
     const reads = seasonTypeReads(this.source.seasonTypeRequest, [ProviderSeasonType.REGULAR_SEASON]);
-    const games = (await Promise.all(reads.map((read) => this.source.games(season, { ...read.query, ...days })))).flat();
+    const games = joinedRows(await Promise.all(reads.map((read) => this.source.games(season, { ...read.query, ...days }))));
     // A game listed before its teams are known (#3252) is nobody's regular-season game yet.
-    return games.filter(hasTeams).filter((game) => !game.postseason && game.season === season && startsInSpan(game.start, span));
+    return {
+      rows: games.rows.filter(hasTeams).filter((game) => !game.postseason && game.season === season && startsInSpan(game.start, span)),
+      unread: games.unread.filter((row) => mayBeOf(row, season, false)),
+    };
   }
 
   /** Every team of the league. */
@@ -182,8 +193,8 @@ export class PlayoffsReader {
 
   /** Every game of a season's postseason, with its teams, state and score. */
   async liveScores(season: number, seasonTypes: readonly ProviderSeasonType[]): Promise<ProviderLiveScores> {
-    const games = await this.postseasonGames(season, seasonTypes);
-    return { category: 'GAME', games: toPlayoffsGameScoreUpdates(games) };
+    const { rows, unread } = await this.postseasonGames(season, seasonTypes);
+    return { category: 'GAME', games: toPlayoffsGameScoreUpdates(rows), unreadGames: unread.map((row) => unreadGame(row)) };
   }
 
   /**
@@ -194,17 +205,35 @@ export class PlayoffsReader {
    * by their teams, so a regular-season game a REGULAR_SEASON mapping asked for is read and left out
    * here (the league's regular season is matched by calendar week, never by this read).
    */
-  private async postseasonGames(season: number, seasonTypes: readonly ProviderSeasonType[]): Promise<PostseasonGames> {
+  private async postseasonGames(season: number, seasonTypes: readonly ProviderSeasonType[]): Promise<{ rows: PostseasonGames; unread: UnreadVendorRow[] }> {
     const reads = await Promise.all(seasonTypeReads(this.source.seasonTypeRequest, seasonTypes)
       .map(async (read) => ({ seasonType: read.seasonType, games: await this.source.games(season, read.query) })));
     const ofSeason = (game: ListedPlayoffGame) => game.season === season;
-    const series = reads.filter((read) => read.seasonType !== ProviderSeasonType.PLAY_IN).flatMap((read) => read.games).filter((game) => game.postseason && ofSeason(game));
-    const playIn = reads.filter((read) => read.seasonType === ProviderSeasonType.PLAY_IN).flatMap((read) => read.games).filter(ofSeason);
+    const isPlayIn = (read: { seasonType: ProviderSeasonType | null }) => read.seasonType === ProviderSeasonType.PLAY_IN;
+    const series = reads.filter((read) => !isPlayIn(read)).flatMap((read) => read.games.rows).filter((game) => game.postseason && ofSeason(game));
+    const playIn = reads.filter(isPlayIn).flatMap((read) => read.games.rows).filter(ofSeason);
     const teamless = (games: ListedPlayoffGame[]) => games.filter((game): game is TeamlessPlayoffGame => !hasTeams(game));
     return {
-      series: series.filter(hasTeams),
-      playIn: playIn.filter(hasTeams),
-      teamless: { series: teamless(series), playIn: teamless(playIn) },
+      rows: {
+        series: series.filter(hasTeams),
+        playIn: playIn.filter(hasTeams),
+        teamless: { series: teamless(series), playIn: teamless(playIn) },
+      },
+      unread: reads.flatMap((read) => read.games.unread.filter((row) => mayBeOf(row, season, isPlayIn(read) ? null : true))),
     };
   }
+}
+
+/** What a refused list is called in its error: the reader is handed games, not their path. */
+const GAMES_LIST = 'games';
+
+/**
+ * Whether a game that could not be read may be one a read keeps: unless what it does say puts it in
+ * another season, or on the other side of the vendor's postseason mark (`postseason`, null where
+ * the read keeps a game whatever its mark).
+ */
+function mayBeOf({ raw }: UnreadVendorRow, season: number, postseason: boolean | null): boolean {
+  const game = fieldsOf(raw);
+  const isOther = (value: unknown, kept: unknown) => typeof value === typeof kept && value !== kept;
+  return !isOther(game['season'], season) && !isOther(game['postseason'], postseason);
 }

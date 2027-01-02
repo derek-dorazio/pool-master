@@ -3,7 +3,7 @@ import { useEffect, useRef } from 'react';
 import type { ContestStatus } from '@poolmaster/contract';
 import { getContestOptions, getContestQueryKey, getContestStatusOptions, type ContestDetailDto, type ContestStatusDto } from '@/lib/api';
 import { readsOf } from '@/lib/api-reads';
-import { asOfRead, timedRead } from '@/lib/timed-read';
+import { asOfRead, timedRead, type AsOf } from '@/lib/timed-read';
 import { refreshOnContestStatusChange } from './contest-status';
 
 /** One contest's read: what a write that changes the contest, its entry counts or the viewer's entries makes stale. */
@@ -97,18 +97,17 @@ export function useContestOnceSettled(contestId: string, standing: { checkAgainA
 }
 
 /**
- * One contest by id, for a page that shows a live read under it: read on load, and again when the
+ * Keeps a page of a contest it already holds in step with it: the contest is read again when the
  * status check says it changed (#4095). When the contest's status changes, `dependentReads` names
- * that read, which is then read again at once: its own poll starts at go-live and reads the final
- * standings at settlement. They are read again too when the check has nothing left to watch for and
- * the status is the same: a contest still being set up past its lock. `asOf` is when the check was
- * last answered, for a time counted down on the page.
+ * the page's own live read, which is then read again at once: its own poll starts at go-live and
+ * reads the final standings at settlement. They are read again too when the check has nothing left
+ * to watch for and the status is the same: a contest still being set up past its lock. Answers
+ * when the check was last answered, for a time counted down on the page. It reads no contest
+ * itself, so a page whose frame has read it asks once.
  */
-export function useLiveContestQuery(contestId: string, dependentReads: (contest: ContestDetailDto) => readonly QueryKey[]) {
+export function useLiveContest(contestId: string, contest: ContestDetailDto | undefined, dependentReads: (contest: ContestDetailDto) => readonly QueryKey[]): AsOf | null {
   const queryClient = useQueryClient();
-  const contestQuery = useContestQuery(contestId);
   const check = useContestStatusCheck(contestId);
-  const contest = contestQuery.data;
   const seenStatus = useRef<ContestStatus | undefined>(undefined);
   useEffect(() => {
     if (!contest) {
@@ -126,5 +125,11 @@ export function useLiveContestQuery(contestId: string, dependentReads: (contest:
     }
     isWatched.current = answer.checkAgainAt !== null;
   }, [answer, contest, dependentReads, queryClient]);
-  return { contestQuery, asOf: asOfRead(check) };
+  return asOfRead(check);
+}
+
+/** One contest by id, read on load and kept in step (`useLiveContest`), for a page whose frame does not read it. */
+export function useLiveContestQuery(contestId: string, dependentReads: (contest: ContestDetailDto) => readonly QueryKey[]) {
+  const contestQuery = useContestQuery(contestId);
+  return { contestQuery, asOf: useLiveContest(contestId, contestQuery.data, dependentReads) };
 }

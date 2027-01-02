@@ -2,7 +2,7 @@ import { expect, test, type APIRequestContext } from '@playwright/test';
 import type { SportEventScheduleResponse } from '@poolmaster/contract/sdk';
 import { adminApiHeaders, expectOk } from './helpers/admin-api';
 import { logOut, readAdminCredentials, type AdminCredentials } from './helpers/admin-session';
-import { submitAndRead } from './helpers/browser-writes';
+import { shownJoinUrl, submitAndRead } from './helpers/browser-writes';
 import { entrySlotRoute } from './helpers/entry-slots';
 import { removeJourneyRun, type JourneyRun } from './helpers/journey-teardown';
 import { loadedEvent, loadedFieldOf, type LoadedEventName } from './helpers/loaded-world';
@@ -149,7 +149,6 @@ test('act 2: a new commissioner creates a Pick\'em contest on week 1, opens it, 
     await page.goto('/');
     await page.getByTestId('auth-mode-register').click();
     await registerFreshUser(page, run.commissioner);
-    await page.getByTestId('welcome-choice-start').click();
     await page.getByTestId('welcome-create-league').click();
     await page.getByTestId('create-league-code').fill(run.leagueCode);
     await page.getByTestId('create-league-name').fill(run.leagueName);
@@ -163,14 +162,14 @@ test('act 2: a new commissioner creates a Pick\'em contest on week 1, opens it, 
     await expect(page.getByTestId('create-contest-page')).toBeVisible();
     await expect(page.getByRole('heading', { name: new RegExp(`Week ${state.week1Number}`) })).toBeVisible();
     await page.getByTestId('contest-format-PICK_EM').click();
-    await expect(page.getByTestId('contest-pick-em-mode-STRAIGHT_UP')).toBeChecked();
-    await page.getByTestId('contest-name').fill(run.contestName);
+    await expect(page.getByTestId('create-contest-mode-STRAIGHT_UP')).toBeChecked();
+    await page.getByTestId('create-contest-name').fill(run.contestName);
   });
 
   await test.step('create the contest as a prediction contest with the pick\'em contest type', async () => {
     const created = await submitAndRead<{ contest: { id: string; contestFormat: string; contestType: string } }>(
       page,
-      'create-contest-submit',
+      'create-contest-save',
       'POST',
       `/api/v1/leagues/${state.leagueId}/contests`,
     );
@@ -200,9 +199,7 @@ test('act 2: a new commissioner creates a Pick\'em contest on week 1, opens it, 
       'POST',
       `/api/v1/leagues/${state.leagueId}/invite-link`,
     );
-    const joinUrl = page.getByTestId('league-join-url');
-    await expect(joinUrl).toHaveValue(new RegExp(`/invite/${created.invitation.inviteCode}$`));
-    state.joinUrl = await joinUrl.inputValue();
+    state.joinUrl = await shownJoinUrl(page, created.invitation.inviteCode);
   });
 
   await test.step('the commissioner logs out', async () => {
@@ -252,11 +249,10 @@ test('act 3: a new member joins, picks every game of week 1, submits the week wi
   });
 
   await test.step(`type a tiebreaker of ${TIEBREAKER} total points and submit the week with the tiebreaker, in one request`, async () => {
-    await expect(page.getByTestId('pick-em-submit')).toBeDisabled();
-    await page.getByTestId('pick-em-tiebreaker-input').fill(String(TIEBREAKER));
-    await expect(page.getByTestId('pick-em-submit')).toBeEnabled();
+    await page.getByTestId('pick-em-finish-tiebreakerValue').fill(String(TIEBREAKER));
+    await expect(page.getByTestId('pick-em-finish-save')).toBeEnabled();
     const picksPath = await gamePicksPath();
-    const submitted = await submitAndRead<{ status: string; tiebreakerValue: number | null }>(page, 'pick-em-submit', 'POST', `${picksPath}/submit`);
+    const submitted = await submitAndRead<{ status: string; tiebreakerValue: number | null }>(page, 'pick-em-finish-save', 'POST', `${picksPath}/submit`);
     expect(submitted).toMatchObject({ status: 'SUBMITTED', tiebreakerValue: TIEBREAKER });
   });
 

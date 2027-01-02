@@ -1334,7 +1334,7 @@ one; a claim the docs make and no test checks is how a second email or a double 
 - **Run twice.** Every `BackgroundJobType` has an integration test against Postgres that runs the
   job, runs it again, and asserts the second run wrote and queued nothing more: no second email in
   the outbox, no second standings row, no second job, the same result. Its title path names the
-  type and carries `[run-twice]`, e.g. `describe('SETTLE_CONTEST job') > it('[run-twice] a second
+  type and carries `[run-twice]`, e.g. `describe('SETTLE_SLOT_CONTESTS job') > it('[run-twice] a second
   run settles nothing more and queues no second results email')`. `npm run
   rules:check:job-repeat-tests` (`scripts/check-job-repeat-tests.mjs`, in `rules:check`) fails a type
   with none, and no list lets one wait (#2825). A new job type lands with its run-twice test. A job
@@ -1347,7 +1347,9 @@ one; a claim the docs make and no test checks is how a second email or a double 
   work) can stop with some of its work saved. It has an integration test that stops the job after
   each part's commit (`inPartsStoppedAfter`, `tests/support/fetch-then-write.ts`), runs it again,
   and asserts it ends as one clean run does: a further run writes nothing more
-  (`expectSecondRunWritesNothing`). Its title path names the type and carries `[stopped-halfway]`.
+  (`expectSecondRunWritesNothing`). A job with items (`{ list, item, close? }`) commits its list,
+  each item and its close apart, so its test stops it at each: after the list, during an item,
+  after the last item and during the close (#4552). Its title path names the type and carries `[stopped-halfway]`.
   The same check script holds it, reading the types from the definitions: no list, and none allowed
   to wait (#4476). A job whose try commits once needs none: a try that stops leaves nothing.
 - **Late data.** A job that reads what another job or a feed writes (a box score after a Game's
@@ -1368,7 +1370,7 @@ See §6 *Integration Depth Requirement*.
 
 ## 9A. Integration Test Isolation and Cleanup
 
-Integration tests share a single Postgres database and run serially (`maxWorkers: 1`). This works only if each test cleans up after itself.
+Integration test files run a few at a time, each Jest worker on a Postgres database of its own (`tests/integration/workers.cjs` says how many, and why). The files one worker runs share its database and run one after another, and which files share a worker changes from run to run. This works only if each test cleans up after itself. A test that fails only when another file runs beside it has found something shared outside the database: that is fixed, never retried, skipped or moved.
 
 ### Rules
 

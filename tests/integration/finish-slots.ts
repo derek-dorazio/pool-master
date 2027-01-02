@@ -39,22 +39,22 @@ export async function finishEventSlots(
 /**
  * For a test of settlement itself: the event's Season slots moved to `toStatus`, as its slot
  * refresh leaves them once its play is final or called off, then each contest covering them
- * settled at `settleAt`, as the settle jobs the move queues would (18.A). Answers each contest's
+ * settled at `settleAt`, as the items of the settle job the move queues would (18.A, #4552). Answers each contest's
  * summary.
  */
 export async function finishSlotsAndSettle(
-  service: Pick<ContestSettlementService, 'contestIdsToSettleOnSlot' | 'settleContest'>,
+  service: Pick<ContestSettlementService, 'contestsToSettleOnSlot' | 'settleContest'>,
   sportEventId: string,
   options: { settleAt: Date; toStatus?: typeof SeasonSlotStatus.COMPLETED | typeof SeasonSlotStatus.CANCELLED },
 ): Promise<ContestSettlementSummary[]> {
   const contestIds = await finishSlotsOf(service, sportEventId, options);
-  // Each contest's own settle job settles it, in the job's one unit of work.
+  // Each contest settles as an item of its slot's settle job does, in a unit of work of its own.
   return Promise.all(contestIds.map((contestId) => viaJobHandler(() => asJobUnit(() => service.settleContest(contestId, { settleAt: options.settleAt })))));
 }
 
 /** Marks the event's Season slots finished and answers the contests they settle, once each. */
 async function finishSlotsOf(
-  service: Pick<ContestSettlementService, 'contestIdsToSettleOnSlot'>,
+  service: Pick<ContestSettlementService, 'contestsToSettleOnSlot'>,
   sportEventId: string,
   options: { toStatus?: typeof SeasonSlotStatus.COMPLETED | typeof SeasonSlotStatus.CANCELLED },
 ): Promise<string[]> {
@@ -64,11 +64,11 @@ async function finishSlotsOf(
   // A root admin finishes them by hand: the test's settlement is the subject, not the slots' roll-up.
   const rootAdmin = await createTestUser({ isRootAdmin: true });
   await setSlotStatusByHand(prisma, seasonSlotIds, options.toStatus ?? SeasonSlotStatus.COMPLETED, rootAdmin.user.id);
-  const contestIds = [...new Set((await Promise.all(seasonSlotIds.map((id) => service.contestIdsToSettleOnSlot(id)))).flat())];
+  const contestIds = [...new Set((await Promise.all(seasonSlotIds.map((id) => service.contestsToSettleOnSlot(id)))).flat().map((contest) => contest.id))];
   return contestIds;
 }
 
-/** Each contest's outcome when its own settle job runs: settled, or failed for good (#2631). */
+/** Each contest's outcome when its item of the slot's settle job runs: settled, or failed for good (#2631). */
 export interface ContestSettleOutcomes {
   settled: ContestSettlementSummary[];
   /** The contests whose settlement threw, each with what it threw. */
@@ -76,11 +76,11 @@ export interface ContestSettleOutcomes {
 }
 
 /**
- * As `finishSlotsAndSettle`, but each contest settles as its own job does: a contest that cannot
+ * As `finishSlotsAndSettle`, but each contest settles as its own item does: a contest that cannot
  * be settled fails alone (#2631), and the others still settle.
  */
 export async function finishSlotsAndSettleEach(
-  service: Pick<ContestSettlementService, 'contestIdsToSettleOnSlot' | 'settleContest'>,
+  service: Pick<ContestSettlementService, 'contestsToSettleOnSlot' | 'settleContest'>,
   sportEventId: string,
   options: { settleAt: Date; toStatus?: typeof SeasonSlotStatus.COMPLETED | typeof SeasonSlotStatus.CANCELLED },
 ): Promise<ContestSettleOutcomes> {

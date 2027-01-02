@@ -156,7 +156,6 @@ export function pickEmWeekFixture(overrides: Partial<GamePicksResponse> = {}): G
     tiebreakerMatchId: 'match-1',
     tiebreaker: { kind: 'GAME_TOTAL_POINTS', min: 0, max: 999 },
     tiebreakerValue: null,
-    tiebreakerRefusal: null,
     points: 0,
     maxPossiblePoints: games.length,
     answeredAt: '2026-04-11T18:00:00.000Z',
@@ -164,6 +163,8 @@ export function pickEmWeekFixture(overrides: Partial<GamePicksResponse> = {}): G
     ...overrides,
     games,
     canEdit,
+    // As the API answers it (#4613): no tiebreaker, or picks the caller cannot change, take no guess.
+    tiebreakerRefusal: overrides.tiebreakerRefusal !== undefined ? overrides.tiebreakerRefusal : overrides.tiebreaker === null ? 'NO_TIEBREAKER' : canEdit ? null : 'PICKS_CLOSED',
     missedWeek: overrides.missedWeek ?? ((overrides.ownEntry ?? true) && (overrides.status ?? 'DRAFT') === ContestEntryStatus.DRAFT && games.some((each) => each.locked)),
   };
 }

@@ -264,7 +264,6 @@ enum PrismaBackgroundJobType {
   VOID_UNPLAYED_GAME_PICKS
   BACKFILL_RATING_BOX_SCORES
   SETTLE_SLOT_CONTESTS
-  SETTLE_CONTEST
   RESETTLE_SLOT_CONTESTS
   RESETTLE_CONTEST
   CLOSE_RESETTLED_SLOT_FINDINGS
@@ -1030,6 +1029,22 @@ enum PrismaJobStartedAs {
   SCHEDULE_RUN
   OWN_REQUEST
   FOLLOW_UP
+}
+
+/// The step a job with items is at (#4552): BackgroundJobStep. Its list saves the items, item
+/// slots run them, and its close writes the job's end.
+enum PrismaBackgroundJobStep {
+  LIST
+  ITEMS
+  CLOSE
+}
+
+/// A job item's status (#4552): JobItemStatus.
+enum PrismaJobItemStatus {
+  QUEUED
+  RUNNING
+  SUCCEEDED
+  FAILED
 }
 
 /// Why a background job did not do its work (#1861).
@@ -8673,6 +8688,19 @@ model BackgroundJob {
   /// `errorCount` (#4494).
   /// Source: SYSTEM (the job runner, from the handler's answer). Write: UPDATED.
   itemErrorCount  Int                             @default(0) @map("item_error_count")
+  /// Which step a job with items is at (#4552): null for a type with none (its definition's
+  /// `itemsRun`). LIST from the queue until its list commits; ITEMS while item slots run its
+  /// items, when the job is RUNNING with no lease (a CHECK constraint) and nothing claims it;
+  /// CLOSE from the close claim on, and at once when its list found nothing. Read to decide
+  /// anything only by `jobDueFor` (DueRowClaims); `BackgroundJobStepMoves` states the step in
+  /// every status.
+  /// Source: SYSTEM (the queue, then the job runner). Write: UPDATED.
+  step            PrismaBackgroundJobStep?
+  /// How many items its list saved (#4552); null until the list commits and for a type with none.
+  /// A figure for the record, never a counter: nothing changes it as items end, and the job's end
+  /// comes from one grouped count of its `JobItem` rows at the close.
+  /// Source: SYSTEM (the job runner, with the list's commit). Write: ONCE.
+  itemCount       Int?                            @map("item_count")
   /// Why it did not do its work (#1861): with a failed try's error, or a hold on a finished job.
   /// Source: SYSTEM (the job runner). Write: UPDATED.
   errorType       PrismaJobErrorType?             @map("error_type")
@@ -8688,6 +8716,7 @@ model BackgroundJob {
 
   startedBy User? @relation("BackgroundJobStartedBy", fields: [startedByUserId], references: [id], onDelete: SetNull)
   closedBy  User? @relation("BackgroundJobClosedBy", fields: [closedByUserId], references: [id], onDelete: SetNull)
+  items     JobItem[]
 
   @@index([status, runAt])
   @@index([status, leaseUntil])
@@ -8700,6 +8729,70 @@ model BackgroundJob {
   /// Findings' newer-success check (#3309): the SUCCEEDED jobs of a failed job's type and subject.
   @@index([subjectKind, subjectId, type, status])
   @@map("background_jobs")
+}
+
+/// One item of a job whose work is a set of subjects (#4552): a unit of work with its own
+/// transaction, its own tries, its own result and its own error. The job's list step saves the
+/// whole set once, and the set never changes after; item slots claim and run each; the job's
+/// close reads one grouped count of them to write the job's end. Not a sync run's row, which is a
+/// line of a run's record and is never claimed. Deleted with its job.
+/// Definitive for: one item of a job, its tries and its outcome.
+/// Don't use for: how the job ended. Use BackgroundJob.status, written at the job's close.
+model JobItem {
+  id           String                          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  /// Source: FK (BackgroundJob; the job whose list saved it). Write: ONCE.
+  jobId        String                          @map("job_id") @db.Uuid
+  /// What the item is about when that is a row: set with `subjectId`, and then `code` is null (a
+  /// CHECK constraint holds exactly one of the two).
+  /// Source: SYSTEM (the job's list step). Write: ONCE.
+  subjectKind  PrismaBackgroundJobSubjectKind? @map("subject_kind")
+  /// The id of the thing `subjectKind` names. No foreign key: an item outlives what it was about.
+  /// Source: SYSTEM (the job's list step). Write: ONCE.
+  subjectId    String?                         @map("subject_id") @db.Uuid
+  /// What the item is about when that is one of a fixed set and not a row; null for a row.
+  /// Source: SYSTEM (the job's list step). Write: ONCE.
+  code         String?                         @db.VarChar(100)
+  /// The subject's name when the item was listed, from the list's own read. Shown on the record;
+  /// never parsed or matched.
+  /// Source: COPY (the subject's name at listing). Write: ONCE.
+  name         String                          @db.VarChar(300)
+  /// Source: SYSTEM (the job runner). Write: UPDATED.
+  status       PrismaJobItemStatus             @default(QUEUED)
+  /// When it is due: at once, or after a failed try or a wait.
+  /// Source: SYSTEM (the list's commit, then each retry or wait). Write: UPDATED.
+  runAt        DateTime                        @default(now()) @map("run_at") @db.Timestamptz
+  /// Source: SYSTEM (the job runner). Write: UPDATED.
+  attempts     Int                             @default(0)
+  /// While RUNNING, until when the claiming task holds it; past this the item is due again.
+  /// Source: SYSTEM (the job runner). Write: UPDATED.
+  leaseUntil   DateTime?                       @map("lease_until") @db.Timestamptz
+  /// When its latest try started; null until first claimed.
+  /// Source: SYSTEM (the job runner). Write: UPDATED.
+  startedAt    DateTime?                       @map("started_at") @db.Timestamptz
+  /// When it ended SUCCEEDED or FAILED; null until then.
+  /// Source: SYSTEM (the job runner). Write: ONCE.
+  completedAt  DateTime?                       @map("completed_at") @db.Timestamptz
+  /// How many rows a SUCCEEDED item created or changed; null until then.
+  /// Source: SYSTEM (the item's handler). Write: ONCE.
+  changedCount Int?                            @map("changed_count")
+  /// Why its latest try did not do its work.
+  /// Source: SYSTEM (the job runner). Write: UPDATED.
+  errorType    PrismaJobErrorType?             @map("error_type")
+  /// Source: SYSTEM (the job runner). Write: UPDATED.
+  lastError    String?                         @map("last_error")
+  createdAt    DateTime                        @default(now()) @map("created_at") @db.Timestamptz
+
+  job BackgroundJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+
+  /// One item per subject of a job: the list's set is fixed.
+  @@unique([jobId, subjectId])
+  @@unique([jobId, code])
+  /// The close's grouped count, and whether an item is still to run.
+  @@index([jobId, status])
+  /// The item claim's due read.
+  @@index([status, runAt])
+  @@index([status, leaseUntil])
+  @@map("job_items")
 }
 
 /// One saved change to a platform_runtime_configs row (#450). Append-only.

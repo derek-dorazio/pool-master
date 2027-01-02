@@ -8,10 +8,10 @@
  */
 import { expect } from '@jest/globals';
 import { matchProviderSlots, type ProviderSlotPlay, StartPrecision } from '@poolmaster/shared/domain';
-import { ncaabBracketListSchema, ncaaBracketListSchema } from '../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/ncaa-tournament-contract';
+import { ncaabBracketGameSchema, ncaaBracketGameSchema } from '../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/ncaa-tournament-contract';
 import { toNcaaScheduledGames } from '../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/ncaa-tournament-mapping';
 import type { ProviderScheduledGame } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
-import { readBalldontlieFixture } from '../../support/balldontlie-vendor-spec';
+import { readBalldontlieFixture, vendorListOf } from '../../support/balldontlie-vendor-spec';
 import { ncaaFullBracket } from '../../support/ncaa-full-bracket';
 import { getPrisma, integrationAdapters, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 
@@ -51,19 +51,19 @@ async function slotKindsOf(providerLeagueCode: string, games: readonly ProviderS
 
 describe('An NCAA tournament game is placed by its vendor round through the slot mappings (#2442)', () => {
   it('places the men\'s First Four on the play-in slot, the round of 64 on its slot, and each later round\'s game the vendor lists before its teams are known on that round\'s slot (#3252)', async () => {
-    const games = toNcaaScheduledGames(ncaabBracketListSchema.parse({ data: ncaaFullBracket() }).data);
+    const games = toNcaaScheduledGames(vendorListOf(ncaabBracketGameSchema).parse({ data: ncaaFullBracket() }).data);
 
     expect(await slotKindsOf('ncaab', games)).toEqual(['PLAY_IN', 'PLAY_IN', ...Array.from({ length: 30 }, () => 'ROUND_OF_64'), 'ROUND_OF_32', 'ROUND_OF_16', 'QUARTERFINAL', 'SEMIFINAL', 'FINAL']);
   });
 
   it('places the men\'s championship, the vendor\'s last round, on the final', async () => {
-    const games = toNcaaScheduledGames(ncaabBracketListSchema.parse(readBalldontlieFixture('ncaab', 'bracket-2025.json')).data);
+    const games = toNcaaScheduledGames(vendorListOf(ncaabBracketGameSchema).parse(readBalldontlieFixture('ncaab', 'bracket-2025.json')).data);
 
     expect((await slotKindsOf('ncaab', games)).at(-1)).toBe('FINAL');
   });
 
   it('places the women\'s First Four, numbered from round 0 by its vendor, on the play-in slot, and its championship on the final, by the women\'s own mapping rows', async () => {
-    const games = toNcaaScheduledGames(ncaaBracketListSchema.parse(readBalldontlieFixture('ncaaw', 'bracket-2025.json')).data);
+    const games = toNcaaScheduledGames(vendorListOf(ncaaBracketGameSchema).parse(readBalldontlieFixture('ncaaw', 'bracket-2025.json')).data);
 
     expect(await slotKindsOf('ncaaw', games)).toEqual(['PLAY_IN', 'ROUND_OF_64', 'ROUND_OF_64', 'FINAL']);
   });

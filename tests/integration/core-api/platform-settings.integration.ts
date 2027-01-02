@@ -30,18 +30,9 @@ import {
   teardownIntegrationTests,
   integrationOwners,
 } from '../helpers';
+import { waitUntilBlockedBy } from '../contest-lock';
 import { TEST_TUNING } from '../../support/system-config';
 
-/** Resolves once some backend in the test database is waiting on a lock another one holds. */
-async function waitForBlockedBackend(): Promise<void> {
-  for (let attempt = 0; attempt < 100; attempt += 1) {
-    const [{ waiting }] = await getPrisma().$queryRaw<Array<{ waiting: number }>>`
-      SELECT count(*)::int AS waiting FROM pg_locks WHERE NOT granted`;
-    if (waiting > 0) return;
-    await new Promise((resolve) => setTimeout(resolve, 50));
-  }
-  throw new Error('No backend blocked on a lock within 5 seconds');
-}
 
 function coreApiTask(): AppSettingsService {
   return new AppSettingsService({ refreshIntervalMs: TEST_TUNING.checkEvery.fastMs,
@@ -150,17 +141,18 @@ describe('settings registry on Postgres', () => {
     // The other task's first save inserts the row and holds its transaction open, so this
     // save finds no row to lock and meets that insert at the unique key once it commits.
     let release!: () => void;
-    let inserted!: () => void;
+    let inserted!: (pid: number) => void;
     const held = new Promise<void>((resolve) => { release = resolve; });
-    const insertDone = new Promise<void>((resolve) => { inserted = resolve; });
+    const insertDone = new Promise<number>((resolve) => { inserted = resolve; });
     const winner = getPrisma().$transaction(async (tx) => {
+      const [{ pid }] = await tx.$queryRaw<[{ pid: number }]>`SELECT pg_backend_pid() AS pid`;
       await tx.platformRuntimeConfig.create({
         data: { configKey: EMAIL_SETTINGS.key, configJson: { allowedRecipients: ['first@example.test'] }, updatedById: admin.user.id },
       });
-      inserted();
+      inserted(pid);
       await held;
     });
-    await insertDone;
+    const winnerPid = await insertDone;
 
     const losing = repository.save({
       configKey: EMAIL_SETTINGS.key,
@@ -170,7 +162,7 @@ describe('settings registry on Postgres', () => {
     });
     // Release the winner only once the losing save is waiting on its lock, so the loser meets
     // the row at the unique key rather than finding it committed.
-    await waitForBlockedBackend();
+    await waitUntilBlockedBy(getPrisma(), winnerPid);
     release();
     await winner;
     const result = await losing;

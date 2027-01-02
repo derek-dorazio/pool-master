@@ -11,7 +11,7 @@ import { bindApiMocks } from '@/test/msw-api';
 import { RootAdminMapFindingParticipantPage } from './root-admin-map-finding-participant-page';
 import { RootAdminSyncFindingsPage } from './root-admin-sync-findings-page';
 import { participantFixture } from './sport-test-fixtures';
-import { buildLeagueOpenFindingsPath, SYNC_FINDINGS_GRID_KEY } from './sync-findings-links';
+import { buildLeagueNeedsActionFindingsPath, buildLeagueOpenFindingsPath, SYNC_FINDINGS_GRID_KEY } from './sync-findings-links';
 
 // /manage/findings (#1999, #3308): Findings' Open tab, the root admin's start page. Every sync
 // finding in one grid, open ones that need an action by default (as the API marks them), each
@@ -839,6 +839,18 @@ describe('buildLeagueOpenFindingsPath', () => {
     expect(screen.queryByTestId('root-admin-sync-finding-finding-4')).not.toBeInTheDocument();
     expect(screen.queryByTestId('root-admin-sync-finding-finding-1')).not.toBeInTheDocument();
     expect(screen.queryByTestId('root-admin-sync-finding-finding-3')).not.toBeInTheDocument();
+  });
+});
+
+describe('buildLeagueNeedsActionFindingsPath', () => {
+  it('opens Findings on one league\'s findings that need an action, by the league\'s id', async () => {
+    mocks.listProviderSyncFindings.mockResolvedValue({ data: { findings: [finding(), WEBHOOK, NAMESAKE, { ...WEBHOOK, id: 'finding-info', needsAction: false }] } });
+    renderPage(buildLeagueNeedsActionFindingsPath('nfl'));
+
+    expect(await screen.findByTestId('root-admin-sync-finding-finding-2')).toBeInTheDocument();
+    expect(screen.queryByTestId('root-admin-sync-finding-finding-info')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('root-admin-sync-finding-finding-4')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('root-admin-sync-finding-finding-1')).not.toBeInTheDocument();
   });
 });
 

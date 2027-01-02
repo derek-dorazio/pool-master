@@ -4,7 +4,6 @@ import { SegmentedControl, Tabs } from "./tabs";
 import { ChoiceCard } from "./choice-card";
 import { PageTabs } from "./page-tabs";
 import { Switch } from "./switch";
-import { TabbedCard } from "./tabbed-card";
 import { ViewFilter } from "./view-filter";
 import type { GalleryMeta } from "../../../../.storybook/inventory";
 import { refusalOf } from "./refusal";
@@ -21,7 +20,6 @@ const meta = {
         useWhen: "A page switches views without changing its address; PageTabs with `variant=\"state\"` draws the tabs inside it.",
         notWhen: [
           { when: "the tabs themselves are needed", use: { PageTabs } },
-          { when: "the views are of one card", use: { TabbedCard } },
         ],
       },
       {
