@@ -89,21 +89,21 @@ export function Modal({
   function returnFocusToTrigger() {
     const from = returnFocusRef.current;
     returnFocusRef.current = null;
-    // The row it was opened from may have left while it was open, as a deleted one does.
-    const target = from && !document.contains(from) ? placeInstead(from) : from;
 
-    if (!target) {
+    if (!from) {
       return;
     }
 
     window.requestAnimationFrame(() => {
+      // The row it was opened from may have left while it was open or as it closed, as a deleted one does.
+      const target = document.contains(from) ? from : placeInstead(from);
       // A frame has passed since the close. A person who has already moved on, to another control
       // say, keeps the keyboard there: taking it back would also close a popover they just opened.
       const active = document.activeElement;
       if (active && active !== document.body && active !== target) {
         return;
       }
-      target.focus();
+      target?.focus();
     });
   }
 

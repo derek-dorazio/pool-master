@@ -304,6 +304,37 @@ describe('a finding\'s actions', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });
 
+  it('leave the keyboard on the next row\'s actions once a waived or closed one is gone', async () => {
+    const user = userEvent.setup();
+    const last = findingRowFixture({ id: 'finding-9', providerValueName: 'Tom Kim' });
+    answersRows(findingRowFixture(), failedJobRowFixture(), last);
+    mocks.changeProviderSyncFindingStatus.mockImplementation(() => {
+      answersRows(failedJobRowFixture(), last);
+      return Promise.resolve({ data: { finding: findingFixture({ status: 'WAIVED' }) } });
+    });
+    mocks.closeActivityJob.mockImplementation(() => {
+      answersRows(last);
+      return Promise.resolve({ data: { job: failedJobRowFixture({ canClose: false }).failedJob } });
+    });
+    render(<FindingsTestPage />);
+    const actionsOf = async (rowId: string) => within(await rowOf(rowId)).getByRole('button', { name: /^Actions for / });
+
+    await user.click(await actionsOf('finding-1'));
+    await user.click(await screen.findByRole('menuitem', { name: 'Waive' }));
+    await user.type(within(await screen.findByRole('dialog')).getByRole('textbox'), 'An amateur');
+    await user.click(screen.getByRole('button', { name: 'Waive' }));
+    await waitFor(() => expect(screen.queryByTestId('root-admin-sync-findings-row-finding-1')).not.toBeInTheDocument());
+    const jobActions = await actionsOf('job-1');
+    await waitFor(() => expect(jobActions).toHaveFocus());
+
+    await user.keyboard('{Enter}');
+    await user.click(await screen.findByRole('menuitem', { name: 'Close job' }));
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Close job' }));
+    await waitFor(() => expect(screen.queryByTestId('root-admin-sync-findings-row-job-1')).not.toBeInTheDocument());
+    const lastActions = await actionsOf('finding-9');
+    await waitFor(() => expect(lastActions).toHaveFocus());
+  });
+
   it('re-run a league\'s ratings with one click, and say why when that is refused', async () => {
     answersRows(RATING_HISTORY);
     mocks.rerunProviderSyncFindingRatings.mockResolvedValue({ data: { finding: RATING_HISTORY.finding } });
