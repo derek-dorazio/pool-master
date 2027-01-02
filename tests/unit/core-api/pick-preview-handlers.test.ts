@@ -2,6 +2,7 @@
  * #1612 — the pick preview handlers: the unsaved setup and trial picks off the body go to the
  * services as they are, and each preview answers its published shape.
  */
+import { teamHolder } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/pick-holder';
 import { AWAY_SIDE, HOME_SIDE, legacyMatch } from '../../support/match-sides';
 import { expect } from '@jest/globals';
 import { ContestEntryMethod, HomeAway, MatchSideOutcome, MatchStatus, SeriesFormat, PickEmMode, ContestType, SportEventParticipantStatus } from '@poolmaster/shared/domain';
@@ -65,8 +66,8 @@ function gamesPreview(withPick: boolean): GamesPreview {
       locksAt: new Date(KICKOFF.getTime() - 5 * 60_000),
       isNeutralSite: false,
       sides: [
-        { sideNumber: AWAY_SIDE, homeAway: HomeAway.AWAY, team: team(AWAY), outcome: MatchSideOutcome.PENDING, predictedTeam: team(AWAY), predictedFedSeat: null, spread: null, pollRank: null, pickRefusal: null, usedInSlot: null },
-        { sideNumber: HOME_SIDE, homeAway: HomeAway.HOME, team: team(HOME), outcome: MatchSideOutcome.PENDING, predictedTeam: team(HOME), predictedFedSeat: null, spread: null, pollRank: null, pickRefusal: null, usedInSlot: null },
+        { sideNumber: AWAY_SIDE, homeAway: HomeAway.AWAY, team: team(AWAY), outcome: MatchSideOutcome.PENDING, predictedTeam: team(AWAY), predictedFedSeat: null, pickHolder: teamHolder(team(AWAY).sportEventParticipantId), reachedByPickOutcome: null, spread: null, pollRank: null, pickRefusal: null, usedInSlot: null },
+        { sideNumber: HOME_SIDE, homeAway: HomeAway.HOME, team: team(HOME), outcome: MatchSideOutcome.PENDING, predictedTeam: team(HOME), predictedFedSeat: null, pickHolder: teamHolder(team(HOME).sportEventParticipantId), reachedByPickOutcome: null, spread: null, pollRank: null, pickRefusal: null, usedInSlot: null },
       ],
       locked: false,
       inSlate: true,
@@ -104,7 +105,7 @@ describe('pick preview handlers', () => {
 
     const reply = await callHandler(handlers.previewGamePicks, stubRequest({
       params: { id: 'league-1' },
-      body: { sportEventId: EVENT, rules, picks: [{ sportEventRoundMatchId: GAME, sportEventParticipantId: AWAY }] },
+      body: { sportEventId: EVENT, rules, picks: [{ sportEventRoundMatchId: GAME, holder: { kind: 'TEAM', sportEventParticipantId: AWAY } }] },
     }));
 
     expect(predictions.previewGames.mock.calls).toEqual([[{
@@ -114,7 +115,7 @@ describe('pick preview handlers', () => {
       picks: [{ sportEventRoundMatchId: GAME, sportEventParticipantId: AWAY, fedSeasonSeatId: null, confidence: null }],
     }]]);
     const body = GamePickPreviewResponseSchema.parse(reply.body);
-    expect(body.games[0]).toMatchObject({ kickoff: KICKOFF.toISOString(), locksAt: new Date(KICKOFF.getTime() - 5 * 60_000).toISOString(), locked: false, revealed: false, pick: { sportEventParticipantId: AWAY, fedSeasonSeatId: null, confidence: null, outcome: null, points: null, survivorOutcome: null } });
+    expect(body.games[0]).toMatchObject({ kickoff: KICKOFF.toISOString(), locksAt: new Date(KICKOFF.getTime() - 5 * 60_000).toISOString(), locked: false, revealed: false, pick: { holder: { kind: 'TEAM', sportEventParticipantId: AWAY }, confidence: null, outcome: null, points: null, survivorOutcome: null } });
     expect(body.ownEntry).toBe(true);
   });
 
@@ -126,8 +127,8 @@ describe('pick preview handlers', () => {
       body: {
         sportEventId: EVENT,
         rules: { contestType: ContestType.PICK_EM, mode: PickEmMode.CONFIDENCE },
-        picks: [{ sportEventRoundMatchId: GAME, sportEventParticipantId: AWAY, confidence: 1 }],
-        change: { sportEventRoundMatchId: GAME, sportEventParticipantId: HOME },
+        picks: [{ sportEventRoundMatchId: GAME, holder: { kind: 'TEAM', sportEventParticipantId: AWAY }, confidence: 1 }],
+        change: { sportEventRoundMatchId: GAME, holder: { kind: 'TEAM', sportEventParticipantId: HOME } },
       },
     }));
 

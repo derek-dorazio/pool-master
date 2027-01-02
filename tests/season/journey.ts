@@ -4,6 +4,7 @@
  * Season's slots and their provider places, the league's contest setups, what a pick screen asks
  * for), and what differs between leagues lives in the fake vendor's world and the row table.
  */
+import type { PickHolderDto } from '@poolmaster/shared/dto';
 import { acceptInvitation, createContest, createLeague, createLeagueSquad, createSportLeagueSeason, enterContest, getContest, getGamePicks, getSelectionState, getSportLeagueStructure, listActivity, listContestConfigTemplates, listYearContests, listLeagueSquads, listFindings, listSportLeagues, listSportLeagueSeasons, openContest, registerUser, saveGamePicks, selectContestPick, sendLeagueInvitations, submitContestEntry, submitEventSync, submitGamePicks, setSeasonSlotStatus, setSportLeagueSeasonScheduleState, syncLeagueEvents, updateContestEntry, type Client, type GamePicksResponse, type ListSportLeagueSeasonsResponse, type SelectionStateResponse, type SportLeagueStructureResponse, selectSyncProviders } from '@poolmaster/contract/sdk';
 import { ApiErrorKind, ContestStatus, SquadStatus } from '@poolmaster/contract';
 import { awaitJobsIdle, awaitMail, moveSeasonToNow, must, sdkClient, signIn, sleep } from './harness';
@@ -413,12 +414,13 @@ const SIDE_OF_BACKING: Readonly<Record<Backing, number>> = { AWAY: 1, HOME: 2 };
 export async function pickSlot(member: Member, contestId: string, entryId: string, contestSeasonSlotId: string, backing: Backing, submit: boolean, tiebreakerGuess?: number): Promise<GamePicksResponse> {
   const path = { contestId, entryId, contestSeasonSlotId };
   let state = await must(getGamePicks({ client: member.client, path }), `${member.key} reads their picks`);
-  const picks: Array<{ sportEventRoundMatchId: string; sportEventParticipantId: string; confidence?: number }> = [];
+  const picks: Array<{ sportEventRoundMatchId: string; holder: PickHolderDto; confidence?: number }> = [];
   // A ranked pick'em's screen offers only the games of its slate (#2165); every other pool's slate is every game.
   for (const game of state.games.filter((each) => each.inSlate)) {
-    const side = (game.sides.find((each) => each.homeAway === backing) ?? game.sides.find((each) => each.homeAway === 'NONE' && each.sideNumber === SIDE_OF_BACKING[backing]))?.team;
-    if (!side) continue;
-    const next = [...picks, { sportEventRoundMatchId: game.sportEventRoundMatchId, sportEventParticipantId: side.sportEventParticipantId }];
+    const side = game.sides.find((each) => each.homeAway === backing) ?? game.sides.find((each) => each.homeAway === 'NONE' && each.sideNumber === SIDE_OF_BACKING[backing]);
+    // As a screen does: the pick sends back the holder the API gave the side.
+    if (!side?.team || side.pickHolder === null) continue;
+    const next = [...picks, { sportEventRoundMatchId: game.sportEventRoundMatchId, holder: side.pickHolder }];
     const withConfidence = state.confidenceValues.length === 0 ? next : next.map((pick, index) => ({ ...pick, confidence: state.confidenceValues[state.confidenceValues.length - 1 - index] }));
     const saved = await saveGamePicks({ throwOnError: false, client: member.client, path, body: { picks: withConfidence, ...(state.tiebreaker ? { tiebreakerValue: tiebreakerGuess ?? state.tiebreaker.min } : {}) } });
     if (saved.data === undefined) {
@@ -453,23 +455,20 @@ const PICK_REFUSALS_TO_SKIP: ReadonlySet<string> = new Set(['PREDICTION_TEAM_ALR
 export async function pickBySeed(member: Member, contestId: string, entryId: string, contestSeasonSlotId: string, lean: Lean, tiebreakerGuess?: number): Promise<GamePicksResponse> {
   const path = { contestId, entryId, contestSeasonSlotId };
   let state = await must(getGamePicks({ client: member.client, path }), `${member.key} reads their picks`);
-  const picks: Array<{ sportEventRoundMatchId: string; sportEventParticipantId: string | null; fedSeasonSeatId: string | null }> = [];
+  const picks: Array<{ sportEventRoundMatchId: string; holder: PickHolderDto }> = [];
   const tried = new Set<string>();
   const rank = (seed: number | null) => (seed ?? Number.MAX_SAFE_INTEGER) * (lean === 'BEST' ? 1 : -1);
-  // What a side offers: its team (or the team the entry's picks put there), or the play-in-fed seat
-  // the entry's picks put there, picked as that seat.
-  const choiceOf = (side: GamePicksResponse['games'][number]['sides'][number]) => {
-    const team = side.team ?? side.predictedTeam;
-    if (team !== null) return { seedNumber: team.seedNumber, sportEventParticipantId: team.sportEventParticipantId, fedSeasonSeatId: null };
-    const seat = side.predictedFedSeat;
-    return seat === null ? null : { seedNumber: seat.seedNumber, sportEventParticipantId: null, fedSeasonSeatId: seat.seasonSeatId };
-  };
+  // What a side offers: the holder the API says a pick of it names (its team, or the play-in-fed
+  // seat the entry's picks put there), sent back as the pick, with the seed its line shows.
+  const choiceOf = (side: GamePicksResponse['games'][number]['sides'][number]) => (side.pickHolder === null
+    ? null
+    : { seedNumber: (side.predictedTeam ?? side.predictedFedSeat)?.seedNumber ?? null, holder: side.pickHolder });
   while (state.submitRefusal !== null) {
     const game = state.games.find((each) => !each.locked && !tried.has(each.sportEventRoundMatchId) && each.sides.length === 2 && each.sides.every((side) => choiceOf(side) !== null));
     if (!game) break;
     tried.add(game.sportEventRoundMatchId);
     const [choice] = game.sides.flatMap((side) => { const offered = choiceOf(side); return offered === null ? [] : [offered]; }).sort((left, right) => rank(left.seedNumber) - rank(right.seedNumber));
-    const next = [...picks, { sportEventRoundMatchId: game.sportEventRoundMatchId, sportEventParticipantId: choice.sportEventParticipantId, fedSeasonSeatId: choice.fedSeasonSeatId }];
+    const next = [...picks, { sportEventRoundMatchId: game.sportEventRoundMatchId, holder: choice.holder }];
     const saved = await saveGamePicks({ throwOnError: false, client: member.client, path, body: { picks: next, ...(state.tiebreaker ? { tiebreakerValue: tiebreakerGuess ?? state.tiebreaker.min } : {}) } });
     if (saved.data === undefined) {
       if (PICK_REFUSALS_TO_SKIP.has((saved.error as { error?: { code?: string } } | undefined)?.error?.code ?? '')) continue;

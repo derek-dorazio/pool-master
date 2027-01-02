@@ -1216,6 +1216,22 @@ export const SurvivorTeamReuseOrder = explicitOrder<SurvivorTeamReuse>({
 });
 
 /**
+ * What a game pick names (10h.2f.2, #3847): a team, by its field row, or in a bracket a main-round
+ * seat a play-in feeds, picked as the seat whichever team comes through it. The tag of a pick's
+ * `holder` in the API, and of the holder a pick of a game's side names.
+ */
+export const PickHolderKind = {
+  TEAM: 'TEAM',
+  FED_SEAT: 'FED_SEAT',
+} as const;
+export type PickHolderKind = (typeof PickHolderKind)[keyof typeof PickHolderKind];
+/** A team first, the plain pick. */
+export const PickHolderKindOrder = explicitOrder<PickHolderKind>({
+  [PickHolderKind.TEAM]: 0,
+  [PickHolderKind.FED_SEAT]: 1,
+});
+
+/**
  * What a correct game pick names (#720, #2018). STRAIGHT_UP: the team that wins the game.
  * AGAINST_THE_SPREAD: the team that covers its spread. A pick'em scoring setting; a bracket's
  * knockout picks are always straight up. Mirrors `PrismaGamePickBasis`.

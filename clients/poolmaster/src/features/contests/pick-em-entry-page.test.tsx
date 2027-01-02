@@ -276,7 +276,7 @@ describe('Pick\'em contest entry page', () => {
     fireEvent.click(await screen.findByTestId(`pick-em-game-1-2-team-${NFL_TEAMS.chiefs.sportEventParticipantId}`));
 
     await waitFor(() => expect(saveGamePicksMock).toHaveBeenCalledTimes(1));
-    expect(savedBody()).toEqual({ picks: [{ sportEventRoundMatchId: 'match-2', sportEventParticipantId: NFL_TEAMS.chiefs.sportEventParticipantId }] });
+    expect(savedBody()).toEqual({ picks: [{ sportEventRoundMatchId: 'match-2', holder: { kind: 'TEAM', sportEventParticipantId: NFL_TEAMS.chiefs.sportEventParticipantId } }] });
     await waitFor(() => expect(team(1, 2, NFL_TEAMS.chiefs.sportEventParticipantId)).toBeChecked());
     expect(screen.getByTestId('pick-em-picked-count')).toHaveTextContent('1 of 3');
   });
@@ -528,7 +528,7 @@ describe('Pick\'em contest entry page', () => {
 
     await waitFor(() => expect(saveGamePicksMock).toHaveBeenCalledTimes(1));
     expect(savedBody()).toEqual({
-      picks: [{ sportEventRoundMatchId: 'match-2', sportEventParticipantId: NFL_TEAMS.chiefs.sportEventParticipantId, confidence: 3 }],
+      picks: [{ sportEventRoundMatchId: 'match-2', holder: { kind: 'TEAM', sportEventParticipantId: NFL_TEAMS.chiefs.sportEventParticipantId }, confidence: 3 }],
     });
     await waitFor(() => expect(screen.getByTestId('pick-em-game-1-1-confidence')).toHaveValue('1'));
     expect(screen.getByTestId('pick-em-game-1-2-confidence')).toHaveValue('3');
@@ -587,7 +587,7 @@ describe('Pick\'em contest entry page', () => {
 
     await waitFor(() => expect(saveGamePicksMock).toHaveBeenCalledTimes(1));
     expect(savedBody()).toEqual({
-      picks: [{ sportEventRoundMatchId: 'match-2', sportEventParticipantId: NFL_TEAMS.bills.sportEventParticipantId }],
+      picks: [{ sportEventRoundMatchId: 'match-2', holder: { kind: 'TEAM', sportEventParticipantId: NFL_TEAMS.bills.sportEventParticipantId } }],
     });
   });
 
@@ -787,7 +787,7 @@ describe('Survivor contest entry page', () => {
     fireEvent.click(await screen.findByTestId(`pick-em-game-1-3-team-${NFL_TEAMS.eagles.sportEventParticipantId}`));
 
     await waitFor(() => expect(saveGamePicksMock).toHaveBeenCalledTimes(1));
-    expect(savedBody()).toEqual({ picks: [{ sportEventRoundMatchId: 'match-3', sportEventParticipantId: NFL_TEAMS.eagles.sportEventParticipantId }] });
+    expect(savedBody()).toEqual({ picks: [{ sportEventRoundMatchId: 'match-3', holder: { kind: 'TEAM', sportEventParticipantId: NFL_TEAMS.eagles.sportEventParticipantId } }] });
     await waitFor(() => expect(screen.getByTestId('survivor-pick')).toHaveTextContent('Eagles'));
     await waitFor(() => expect(screen.getByTestId('pick-em-picks-saved')).toHaveTextContent('Saved'));
     expect(getShownToasts()).toHaveLength(0);

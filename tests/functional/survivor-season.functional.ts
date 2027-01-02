@@ -1,3 +1,4 @@
+import { teamHolder } from '../support/pick-holders';
 import {
   acceptInvitation,
   autoAssignEventSlotPrices,
@@ -176,7 +177,7 @@ async function releasedWeek(a: Client, conference: TestDataLeague, season: TestH
   /** A pick of game `matchNumber`'s home or away team. */
   const pick = (matchNumber: number, side: Side) => ({
     sportEventRoundMatchId: game(matchNumber).id,
-    sportEventParticipantId: expectDefined(dtoSideTeam(game(matchNumber), side === 'home' ? 2 : 1)),
+    holder: teamHolder(expectDefined(dtoSideTeam(game(matchNumber), side === 'home' ? 2 : 1))),
   });
   /** The feed states games final, once each has kicked off: for each `[matchNumber, side]`, `side` wins it. One load states them all. */
   const results = async (...won: ReadonlyArray<readonly [number, Side]>) => {

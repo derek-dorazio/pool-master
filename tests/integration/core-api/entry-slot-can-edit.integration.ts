@@ -205,7 +205,7 @@ async function seedGamePicks(state: GamePickState) {
     const lastGame = expectDefined(week.games.at(-1));
     const saved = await json('PUT', url, headers, state.savesTiebreaker === true
       ? { picks: [], tiebreakerValue: 45 }
-      : { picks: [{ sportEventRoundMatchId: lastGame.id, sportEventParticipantId: expectDefined(rowSideTeam(lastGame, HOME_SIDE)), confidence: null }] });
+      : { picks: [{ sportEventRoundMatchId: lastGame.id, holder: { kind: 'TEAM', sportEventParticipantId: expectDefined(rowSideTeam(lastGame, HOME_SIDE)) }, confidence: null }] });
     return {
       slot: expectDefined(detail.slots.find((slot) => slot.contestSeasonSlotId === slotId)).editRefusal === null,
       pickScreen: sheet.canEdit,

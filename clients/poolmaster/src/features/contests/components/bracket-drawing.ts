@@ -4,7 +4,7 @@
  * Bowl), with each line's team and the look of the pick that put it there. It only arranges: the
  * round a bracket is on, the champion and how each pick stands are the API's answer.
  */
-import { MatchSideOutcome, PickOutcome } from '@poolmaster/contract';
+import { MatchSideOutcome, PickHolderKind, PickOutcome } from '@poolmaster/contract';
 import { displayString, roundLabels } from '@poolmaster/contract/display-strings';
 import { refusalOf, type StatedRefusal, type TeamLineMark } from '@/features/shared/ui';
 import type { GamePicksResponse } from '@/lib/api';
@@ -12,6 +12,8 @@ import type { GamePicksResponse } from '@/lib/api';
 type AnswerGame = GamePicksResponse['games'][number];
 type AnswerSide = AnswerGame['sides'][number];
 type AnswerPick = NonNullable<AnswerGame['pick']>;
+/** What a pick names, as the API sends it: a team, or the seat a play-in feeds. */
+export type PickHolder = AnswerPick['holder'];
 type AnswerTeam = Pick<NonNullable<AnswerSide['team']>, 'sportEventParticipantId' | 'name' | 'seedNumber'>;
 
 /** A seat a play-in feeds, as a line shows it. */
@@ -25,13 +27,17 @@ interface BracketSide extends Pick<AnswerSide, 'sideNumber' | 'outcome'>, Partia
   team: AnswerTeam | null;
   predictedTeam: AnswerTeam | null;
   predictedFedSeat: FedSeat | null;
+  /** What a pick of the side names, as the API says; null on an open side. */
+  pickHolder: PickHolder | null;
+  /** How the entry's earlier pick that put the holder here stands, as the API says; null where none did. */
+  reachedByPickOutcome: PickOutcome | null;
   /** The seat a root admin can set on this side, as the API offers it; absent or null where it offers none. */
   choosableSeatId?: string | null;
 }
 
 /** A bracket game as the API sends it: an entry's or a preview's from its game picks, or one of an opened leaderboard row. */
 export interface BracketGame extends Pick<AnswerGame, 'sportEventRoundMatchId' | 'roundNumber' | 'matchNumber' | 'slot' | 'isFinal' | 'seedGroupId' | 'seedGroupName'> {
-  pick: Pick<AnswerPick, 'sportEventParticipantId' | 'fedSeasonSeatId' | 'outcome'> | null;
+  pick: Pick<AnswerPick, 'sideNumber' | 'outcome'> | null;
   sides: readonly BracketSide[];
   /** Whether the caller can pick the game now, as the API says; absent where nothing is picked. */
   canPick?: boolean;
@@ -50,10 +56,10 @@ export interface BracketChampion {
  * Wagner") until one has come through it, then as that team.
  */
 export interface BracketTeam {
-  /** The line's holder across the rounds: its seat where a play-in feeds it, else its team's field row. */
+  /** The id the line's holder has, which names the line on the page: its seat's where a play-in feeds it, else its team's field row. */
   holderId: string;
-  /** The pick a press of the line saves. */
-  write: { sportEventParticipantId: string } | { fedSeasonSeatId: string };
+  /** What a pick of the line names: the API's own holder for the side, sent back as the pick. */
+  holder: PickHolder;
   name: string;
   seedNumber: number | null;
 }
@@ -111,8 +117,8 @@ const MARKS: Partial<Record<PickOutcome, TeamLineMark>> = {
   [PickOutcome.BUSTED]: 'wrong',
 };
 
-function markOf(pick: BracketGame['pick'] | undefined): TeamLineMark {
-  return (pick?.outcome && MARKS[pick.outcome]) ?? 'none';
+function markOf(outcome: PickOutcome | null | undefined): TeamLineMark {
+  return (outcome && MARKS[outcome]) ?? 'none';
 }
 
 /** A team's name, or while a seat's play-in is unplayed the teams that may come through it. */
@@ -121,24 +127,23 @@ export function nameOnLine(team: { name: string } | null, fedSeat: Pick<FedSeat,
 }
 
 /** What a side's line holds as the entry's picks fill it; null while neither a team nor a seat is there. */
-function teamOnLine({ predictedFedSeat: seat, predictedTeam: team }: BracketSide): BracketTeam | null {
-  if (seat) {
-    return { holderId: seat.seasonSeatId, write: { fedSeasonSeatId: seat.seasonSeatId }, name: nameOnLine(team, seat), seedNumber: team?.seedNumber ?? seat.seedNumber };
-  }
-  return team && { holderId: team.sportEventParticipantId, write: { sportEventParticipantId: team.sportEventParticipantId }, name: team.name, seedNumber: team.seedNumber };
-}
-
-/** The holder a pick names: its fed seat, else its team. */
-function pickedHolderId(pick: BracketGame['pick']): string | null {
-  return pick?.fedSeasonSeatId ?? pick?.sportEventParticipantId ?? null;
+function teamOnLine({ pickHolder: holder, predictedFedSeat: seat, predictedTeam: team }: BracketSide): BracketTeam | null {
+  if (holder === null) return null;
+  return {
+    holderId: holder.kind === PickHolderKind.TEAM ? holder.sportEventParticipantId : holder.seasonSeatId,
+    holder,
+    name: nameOnLine(team, seat),
+    seedNumber: team?.seedNumber ?? seat?.seedNumber ?? null,
+  };
 }
 
 /** The line past a region's last game, holding the team picked to win it. */
 function winnerLine({ pick, sides }: BracketGame): BracketLine | null {
-  const picked = pickedHolderId(pick);
-  const team = sides.map(teamOnLine).find((line) => line !== null && line.holderId === picked) ?? null;
+  // The API says which side the pick is on, by the side's own number.
+  const pickedSide = sides.find((side) => side.sideNumber === pick?.sideNumber);
+  const team = pickedSide ? teamOnLine(pickedSide) : null;
   if (!team) return null;
-  const mark = markOf(pick);
+  const mark = markOf(pick?.outcome);
   return {
     team,
     mark,
@@ -155,22 +160,16 @@ function winnerLine({ pick, sides }: BracketGame): BracketLine | null {
 export function drawBracket(games: readonly BracketGame[]): BracketDrawing {
   const nameOfRound = roundLabels(games);
   const roundNumbers = new Set(games.map((game) => game.roundNumber));
-  // Each round's picks by the holder they send on, so its line in the next round is marked by the pick.
-  const picksOfRound = new Map([...roundNumbers].map((roundNumber) => [roundNumber, new Map<string, BracketGame['pick']>()]));
-  for (const game of games) {
-    const holderId = pickedHolderId(game.pick);
-    if (holderId !== null) picksOfRound.get(game.roundNumber)?.set(holderId, game.pick);
-  }
 
   const drawLine = (game: BracketGame, side: BracketSide): BracketLine => {
     const team = teamOnLine(side);
-    // A bracket's own first round has no pick before it, so its lines are plain.
-    const mark = team ? markOf(picksOfRound.get(game.roundNumber - 1)?.get(team.holderId)) : 'none';
+    // The API says how the pick that put the team here stands; a first round has none, so its lines are plain.
+    const mark = team ? markOf(side.reachedByPickOutcome) : 'none';
     return {
       team,
       mark,
       actualName: mark === 'wrong' && side.team?.sportEventParticipantId !== side.predictedTeam?.sportEventParticipantId ? side.team?.name : undefined,
-      isPicked: team !== null && pickedHolderId(game.pick) === team.holderId,
+      isPicked: team !== null && game.pick?.sideNumber === side.sideNumber,
       openLabel: roundNumbers.has(game.roundNumber - 1)
         ? displayString('page.contests.layoutWinnerOf', { round: nameOfRound(game.roundNumber - 1) })
         : displayString('page.contests.layoutToBeDecided'),

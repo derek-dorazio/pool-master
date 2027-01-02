@@ -149,7 +149,7 @@ describe('a bracket pick of a play-in-fed seat (10h.2f.2)', () => {
 
     const refused = await getApp().inject({
       method: 'PUT', url: `/api/v1/selections/${contestId}/entries/${entryId}/slots/${contestSeasonSlotId}/game-picks`, headers: owner.headers,
-      payload: { picks: [{ sportEventRoundMatchId: semifinalId, sportEventParticipantId: fixture.playInTeams[0].rowId }] },
+      payload: { picks: [{ sportEventRoundMatchId: semifinalId, holder: { kind: 'TEAM', sportEventParticipantId: fixture.playInTeams[0].rowId } }] },
     });
     expect([refused.statusCode, refused.json<{ error: { code: string } }>().error.code]).toEqual([422, 'PICK_FED_SIDE_BY_SEAT']);
     expect(await prisma.contestEntryRoundMatchPrediction.count({ where: { contestEntryId: entryId } })).toBe(0);

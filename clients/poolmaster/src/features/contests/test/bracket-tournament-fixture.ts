@@ -1,6 +1,6 @@
 import type { GamePicksResponse } from '@/lib/api';
 import type { BracketFacts } from './bracket-fixtures';
-import { neutralSides } from './game-pick-sides';
+import { neutralSides, teamHolder, withPickFacts } from './game-pick-sides';
 import { TOURNAMENT_ROUND_SLOTS } from './round-slots';
 
 /**
@@ -108,8 +108,7 @@ export function tournamentBracket({
         canPick: false,
         revealed: true,
         pick: picked ? {
-          sportEventParticipantId: picked.sportEventParticipantId,
-          fedSeasonSeatId: null,
+          holder: teamHolder(picked),
           sideNumber: picked === predictedHome ? 1 : 2,
           confidence: null,
           pickedAt: '2026-03-19T12:00:00.000Z',
@@ -127,7 +126,7 @@ export function tournamentBracket({
   const finalPick = games.find((game) => game.isFinal)?.pick;
   const [champion] = pickedSides;
   return {
-    games,
+    games: withPickFacts(games),
     currentRoundNumber: playedRounds < TOURNAMENT_ROUND_SLOTS.length ? playedRounds + 1 : null,
     champion: champion ? { team: champion, fedSeat: null, isOut: finalPick?.outcome === 'BUSTED' } : null,
   };

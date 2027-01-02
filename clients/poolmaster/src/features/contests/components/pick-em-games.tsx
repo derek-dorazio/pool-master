@@ -3,7 +3,7 @@ import { PickEmMode, PickOutcome } from '@poolmaster/contract';
 import type { WriteRequest } from '@/lib/api-writes';
 import { Notice, PickChoiceSet, Text } from '@/features/shared/ui';
 import { GameCard, type GameCardOutcome, type GameSide, type GameSidePress } from './game-card';
-import { pickGameName, teamPollRank, teamSpread, type PickEmGame, type PickEmSide, type PickEmTeam, type PickEmWeek } from '../pick-em-week';
+import { pickGameName, teamPollRank, teamSpread, type PickEmGame, type PickEmSide, type PickEmTeam, type PickEmWeek, type PickHolder } from '../pick-em-week';
 import { gameNameLine, sideTeamLabel } from '@/lib/game-names';
 
 /**
@@ -16,8 +16,8 @@ function pickOutcome(pick: PickEmGame['pick']): GameCardOutcome | null {
   return { enum: 'PickOutcome', value: pick.outcome, points: pick.outcome === PickOutcome.CORRECT ? pick.points : null };
 }
 
-/** What a press on a team does: the page's saving pick, or the setup preview's trial. */
-type PressOf<TAnswer, TRequest, TShown> = (game: PickEmGame, team: PickEmTeam) => GameSidePress<TAnswer, TRequest, TShown>;
+/** What a press on a game's side does, the page's saving pick or the setup preview's trial. It is given the side's team and the holder the API says a pick of the side names, which the press sends back. */
+type PressOf<TAnswer, TRequest, TShown> = (game: PickEmGame, team: PickEmTeam, holder: PickHolder) => GameSidePress<TAnswer, TRequest, TShown>;
 
 /** A game's side as the card draws it; null while its team is not known. */
 function gameSide<TAnswer, TRequest, TShown>(gamePicks: PickEmWeek, game: PickEmGame, side: PickEmSide, pressOf: PressOf<TAnswer, TRequest, TShown>): GameSide<TAnswer, TRequest, TShown> | null {
@@ -28,10 +28,10 @@ function gameSide<TAnswer, TRequest, TShown>(gamePicks: PickEmWeek, game: PickEm
     name: team.name,
     pollRank: teamPollRank(game, team),
     spread: teamSpread(gamePicks, game, team),
-    isChosen: team.sportEventParticipantId === game.pick?.sportEventParticipantId,
+    isChosen: side.sideNumber === game.pick?.sideNumber,
     pickRefusal: side.pickRefusal,
     usedIn: side.usedInSlot?.name,
-    press: game.canPick ? pressOf(game, team) : undefined,
+    press: game.canPick && side.pickHolder !== null ? pressOf(game, team, side.pickHolder) : undefined,
     savedNumber: gamePicks.mode === PickEmMode.CONFIDENCE ? game.pick?.confidence ?? null : undefined,
   };
 }

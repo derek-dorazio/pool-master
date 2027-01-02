@@ -1,3 +1,4 @@
+import { teamHolder } from '../support/pick-holders';
 import { readEntrySlotId } from '../support/entry-slots';
 import {
   acceptInvitation,
@@ -128,7 +129,7 @@ describe('SDK Functional: a pick\'em week against the spread (#720)', () => {
     const game = (matchNumber: number) => expectDefined(games.find((match) => match.matchNumber === matchNumber), `game ${matchNumber}`);
     const pick = (matchNumber: number, side: Side) => ({
       sportEventRoundMatchId: game(matchNumber).id,
-      sportEventParticipantId: expectDefined(dtoSideTeam(game(matchNumber), side === 'home' ? 2 : 1)),
+      holder: teamHolder(expectDefined(dtoSideTeam(game(matchNumber), side === 'home' ? 2 : 1))),
     });
 
     // --- A pool against the spread waits on the last spread -------------------------------------

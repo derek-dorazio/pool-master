@@ -116,6 +116,7 @@ import {
 } from '../contests/entry-window';
 import { knockoutSeeds, withdrawnRowIds } from '../scoring-families/head-to-head/score-team';
 import {
+  bracketRoundNumbers,
   fedSeatsOf,
   pickedTeamOf,
   predictedOn,
@@ -125,7 +126,7 @@ import {
   type PredictedSides,
   type ScoredBracketPick,
 } from '../scoring-families/head-to-head/bracket-picks';
-import { holderIdOf, holderOf, type PickTeamColumns } from '../scoring-families/head-to-head/pick-holder';
+import { holderIdOf, holderOf, pickedSideOf, reachedByPickOutcomeOf, type PickHolder, type PickTeamColumns } from '../scoring-families/head-to-head/pick-holder';
 import { reseedByesOf } from '../events/seeded-bracket';
 import type { ReseedBye } from '../events/bracket-reseed';
 import { contestConfidenceGames, contestPickedGames, getPredictionEngine } from './prediction-engines/registry';
@@ -287,6 +288,10 @@ export interface GamePickSide extends WeekGameSide {
   predictedTeam: GamePickTeam | null;
   /** In a bracket, the play-in-fed seat the entry's picks put on the side (10h.2f.2), which a pick of the side names; else null. */
   predictedFedSeat: GamePickFedSeat | null;
+  /** What a pick of the side names (#3847): the holder the entry's picks put on it, a team or in a bracket a fed seat; null on an open side. */
+  pickHolder: PickHolder | null;
+  /** In a bracket, how the entry's own pick that sent the holder on to this side stands (`reachedByPickOutcomeOf`), as the viewer is shown it; else null. */
+  reachedByPickOutcome: PickOutcome | null;
   /** The spread this side plays the game at (`sideSpread`); null until set, and in a pool not against the spread. */
   spread: number | null;
   /** The side's team's rank in its week's poll (#2165); null when unranked, or for a pool that is not ranked. */
@@ -298,15 +303,14 @@ export interface GamePickSide extends WeekGameSide {
 }
 
 /**
- * The side of a game's predicted sides a pick is on (#3843): a seat pick's the side its fed seat is
- * predicted on (10h.2f.2), a team pick's the side its team is, never a fed seat's side; undefined
- * while it is on neither. What a screen or an email shows a pick by.
+ * A bracket's games with each side told how the entry's pick that put its holder there stands
+ * (#3847), off the picks and outcomes the games show, so a hidden pick and one not yet locked
+ * mark nothing. Any other pool's games as they are. It reads nothing.
  */
-export function pickedSideOf<Side extends Pick<GamePickSide, 'predictedTeam' | 'predictedFedSeat'>>(sides: readonly Side[], pick: PickTeamColumns): Side | undefined {
-  const holder = holderOf(pick);
-  return holder.kind === PickHolderKind.FED_SEAT
-    ? sides.find((side) => side.predictedFedSeat?.seasonSeatId === holder.seasonSeatId)
-    : sides.find((side) => side.predictedFedSeat === null && side.predictedTeam?.sportEventParticipantId === holder.participantId);
+function withReachedByPickOutcomes({ entryMethod }: Pick<ContestTypeDefinition, 'entryMethod'>, games: GamePickGame[]): GamePickGame[] {
+  if (entryMethod !== ContestEntryMethod.BRACKET) return games;
+  const reachedBy = reachedByPickOutcomeOf(games.flatMap(({ match, pick, pickScore }) => (pick === null ? [] : [{ roundNumber: match.roundNumber, holder: holderOf(pick), outcome: pickScore?.outcome ?? null }])), bracketRoundNumbers(games.map((game) => game.match)));
+  return games.map((game) => ({ ...game, sides: game.sides.map((side) => ({ ...side, reachedByPickOutcome: reachedBy(game.match.roundNumber, side.pickHolder) })) }));
 }
 
 /** What a bracket's games say together (#4389), for its pick screen and its preview. */
@@ -886,6 +890,9 @@ function gameRow(
         ...side,
         // A fed seat's team is the one that came through it, once its play-in is final (10h.2f.2).
         predictedTeam,
+        pickHolder: predicted,
+        // Set by the entry's pick screen, whose picks have outcomes (`withReachedByPickOutcomes`).
+        reachedByPickOutcome: null,
         predictedFedSeat: fedSeat === undefined ? null : {
           seasonSeatId: fedSeat.seasonSeatId,
           seedNumber: fedSeat.seed,
@@ -1827,7 +1834,7 @@ export class PredictionService {
     // A ranked pick'em shows the whole week, each game marked in or out of its slate (#2165).
     // In the order the screen lists them (#3140): the engine's, by place or by kickoff.
     const canEdit = this.weekPicksRefusal(context) === null;
-    const viewGames = weekGames.map((match): GamePickGame => {
+    const viewGames = withReachedByPickOutcomes(contest.typeDefinition, weekGames.map((match): GamePickGame => {
       const revealed = areMatchPicksRevealed(pickWindow, contest, window, match, now);
       const shown = ownEntry || revealed;
       const prediction = shown ? predictionByMatchId.get(match.id) ?? null : null;
@@ -1842,7 +1849,7 @@ export class PredictionService {
         pickScore: marked ? score?.picks.get(match.id) ?? null : null,
         survivorOutcome: marked ? context.season?.outcome ?? null : null,
       };
-    }).sort(engine.compareGames);
+    }).sort(engine.compareGames));
     const everyPickShown = viewGames.every((game) => ownEntry || game.revealed);
     // Of the picks shown only: another team's hidden pick is not told by the value it holds.
     const lockedConfidences = viewGames.flatMap((game) => (game.locked && game.pick !== null && game.pick.confidence !== null ? [game.pick.confidence] : []));

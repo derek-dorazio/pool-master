@@ -30,6 +30,7 @@
  * to be submitted again, and each team scores as the sweepstake's does in every event it plays,
  * every team counting in each event and the events summed.
  */
+import { teamHolder } from '../support/pick-holders';
 import { gameOneScores } from '../support/game-results';
 import { getContest, getEvent, getEventSchedule, getGamePicks, getPickEmLeaderboard, getSelectionState, listEventRounds, releaseEvent, runContestDraw, saveGamePicks, selectContestPick, submitContestEntry, submitGamePicks } from '@poolmaster/contract/sdk';
 import { ContestStatus, SurvivorWeekOutcome } from '@poolmaster/shared/domain';
@@ -173,7 +174,7 @@ test('loads the 2026 World Cup as three group matchday events and a seated knock
     // The companion picks the same, so two are in once the commissioner is out and the pool plays on (#4625).
     for (const [entrant, entryId] of [[member, memberSurvivor], [companion, companionSurvivor]] as const) {
       const path = { contestId: survivor.id, entryId, contestSeasonSlotId: week.entrySlotId };
-      await must(saveGamePicks({ client: entrant.client, path, body: { picks: [pick] } }), `${entrant.key} picks ${team}`);
+      await must(saveGamePicks({ client: entrant.client, path, body: { picks: [{ sportEventRoundMatchId: pick.sportEventRoundMatchId, holder: teamHolder(expectDefined(pick.sportEventParticipantId)) }] } }), `${entrant.key} picks ${team}`);
       expect((await must(submitGamePicks({ body: {}, client: entrant.client, path }), `${entrant.key} submits ${week.key}`)).status).toBe('SUBMITTED');
     }
   }
@@ -185,7 +186,7 @@ test('loads the 2026 World Cup as three group matchday events and a seated knock
   const memberRoundOf32 = await must(getGamePicks({ client: member.client, path: memberRoundOf32Path }), 'Read the member\'s round of 32 survivor week');
   const usedSides = memberRoundOf32.games.flatMap((game) => game.sides.flatMap((side) => (side.usedInSlot === null ? [] : [{ game, side, usedIn: side.usedInSlot.contestSeasonSlotId }])));
   expect(usedSides.map(({ usedIn }) => usedIn).sort()).toEqual(survivorWeeks.slice(0, 3).map((week) => week.contestSeasonSlotId).sort());
-  const reused = usedSides.map(({ game, side }) => ({ sportEventRoundMatchId: game.sportEventRoundMatchId, sportEventParticipantId: side.predictedTeam?.sportEventParticipantId ?? null })).at(0);
+  const reused = usedSides.flatMap(({ game, side }) => (side.pickHolder === null ? [] : [{ sportEventRoundMatchId: game.sportEventRoundMatchId, holder: side.pickHolder }])).at(0);
   if (reused === undefined) throw new Error('No team the member picked in a group week plays the round of 32');
   const refusedReuse = await saveGamePicks({ throwOnError: false, client: member.client, path: memberRoundOf32Path, body: { picks: [reused] } });
   expect([refusedReuse.response?.status, (refusedReuse.error as { error?: { code?: string } } | undefined)?.error?.code]).toEqual([409, 'PREDICTION_TEAM_ALREADY_USED']);
@@ -240,7 +241,7 @@ test('loads the 2026 World Cup as three group matchday events and a seated knock
   expect((await must(getContest({ client: member.client, path: { contestId: pickEmAll.id } }), 'Read the full-tournament pick\'em')).contest.status).toBe(ContestStatus.ACTIVE);
   const roundOf32Path = { contestId: survivor.id, entryId: commissionerSurvivor, contestSeasonSlotId: survivorWeeks[3].entrySlotId };
   const roundOf32 = await must(getGamePicks({ client: commissioner.client, path: roundOf32Path }), 'Read the round of 32 survivor week');
-  const anyTeam = roundOf32.games.flatMap((game) => game.sides.flatMap((side) => (side.team === null ? [] : [{ sportEventRoundMatchId: game.sportEventRoundMatchId, sportEventParticipantId: side.team.sportEventParticipantId }]))).at(0);
+  const anyTeam = roundOf32.games.flatMap((game) => game.sides.flatMap((side) => (side.team === null ? [] : [{ sportEventRoundMatchId: game.sportEventRoundMatchId, holder: teamHolder(side.team.sportEventParticipantId) }]))).at(0);
   if (anyTeam === undefined) throw new Error('The round of 32 shows no team to pick');
   const refused = await saveGamePicks({ throwOnError: false, client: commissioner.client, path: roundOf32Path, body: { picks: [anyTeam] } });
   expect([refused.response?.status, (refused.error as { error?: { code?: string } } | undefined)?.error?.code]).toEqual([409, 'PREDICTION_ENTRY_ELIMINATED']);

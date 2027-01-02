@@ -104,7 +104,7 @@ function gamesPreview(overrides: Partial<GamePickPreviewResponse> = {}, pickedTe
       canPick: true,
       revealed: false,
       pick: pickedTeam
-        ? { sportEventParticipantId: pickedTeam.sportEventParticipantId, fedSeasonSeatId: null, sideNumber: pickedTeam === bills ? 1 : 2, confidence: null, outcome: null, points: null, survivorOutcome: null }
+        ? { holder: { kind: 'TEAM' as const, sportEventParticipantId: pickedTeam.sportEventParticipantId }, sideNumber: pickedTeam === bills ? 1 : 2, confidence: null, outcome: null, points: null, survivorOutcome: null }
         : null,
     }],
     ...overrides,
@@ -238,7 +238,7 @@ describe('Preview contest entry', () => {
         sportEventId: nflEvent.id,
         rules: { contestType: 'PICK_EM', mode: 'STRAIGHT_UP', rankedTopN: null },
         picks: [],
-        change: { sportEventRoundMatchId: 'match-1', sportEventParticipantId: 'sep-bills' },
+        change: { sportEventRoundMatchId: 'match-1', holder: { kind: 'TEAM', sportEventParticipantId: 'sep-bills' } },
         pickBasis: 'AGAINST_THE_SPREAD',
       },
     }));
@@ -301,7 +301,7 @@ describe('Preview contest entry', () => {
     fireEvent.change(await screen.findByRole('combobox', { name: /Bills/ }), { target: { value: '2' } });
 
     await waitFor(() => expect(previewGamePicksMock).toHaveBeenLastCalledWith(expect.objectContaining({
-      body: expect.objectContaining({ change: { sportEventRoundMatchId: 'match-1', sportEventParticipantId: 'sep-bills', confidence: 2 } }) as unknown,
+      body: expect.objectContaining({ change: { sportEventRoundMatchId: 'match-1', holder: { kind: 'TEAM', sportEventParticipantId: 'sep-bills' }, confidence: 2 } }) as unknown,
     })));
   });
 

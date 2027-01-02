@@ -19,7 +19,7 @@ import { leaderboardReads } from './use-contest-leaderboard';
 import { contestEntryReads, contestEntryWriteReads } from './use-contest-entries';
 import { gamePickErrorValues } from './contest-sport';
 import type { BracketTeam, GameSidePress } from './components';
-import { confidenceOptions, teamPick, type PickEmGame, type PickEmTeam } from './pick-em-week';
+import { confidenceOptions, teamPick, type PickEmGame, type PickEmTeam, type PickHolder } from './pick-em-week';
 
 /**
  * What a pick's refusal words need that its request does not carry: the contest's sport, for its
@@ -107,7 +107,7 @@ export function bracketLinePick(
     write: saveGamePicksWrite,
     request: {
       path: { contestId: contest.id, entryId: entry.entryId, contestSeasonSlotId: entry.contestSeasonSlotId },
-      body: { picks: [{ sportEventRoundMatchId: game.sportEventRoundMatchId, ...team.write }] },
+      body: { picks: [{ sportEventRoundMatchId: game.sportEventRoundMatchId, holder: team.holder }] },
     },
     label: team.name,
     shown: { sport: contest.sport, screen: 'bracketEntry' },
@@ -126,8 +126,9 @@ export function gameSidePick(
   gamePicks: GamePicksResponse,
   game: PickEmGame,
   team: PickEmTeam,
+  holder: PickHolder,
 ): GameSidePress<SaveGamePicksResponse, SaveGamePicksRun, GamePickWords> {
-  const pick = teamPick(game, team);
+  const pick = teamPick(game, holder);
   const requestOf = (body: SaveGamePicksRequest): SaveGamePicksRun => ({
     path: { contestId: contest.id, entryId: entry.entryId, contestSeasonSlotId: entry.contestSeasonSlotId },
     body,

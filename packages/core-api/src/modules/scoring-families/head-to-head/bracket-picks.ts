@@ -61,7 +61,7 @@ import type { EventBracketSeats } from '../../events/event-bracket-seats-reader'
 import { proposeRoundMatchups, reseededRounds, type ReseedBye } from '../../events/bracket-reseed';
 import { slotTiebreakerGame } from './game-picks';
 import { byeEntries, upsetBonusFor } from './score-team';
-import { holderIdOf, holderOf, sameHolder, teamHolder, type PickHolder, type PickTeamColumns } from './pick-holder';
+import { columnsOf, holderIdOf, holderOf, sameHolder, teamHolder, type PickHolder, type PickTeamColumns } from './pick-holder';
 
 /** One bracket pick: a team, or a play-in-fed seat (10h.2f.2), an entry says wins one game. Exactly one is set. */
 export interface BracketPick extends PickTeamColumns {
@@ -177,7 +177,7 @@ export function contestCoveredGames<Match extends Pick<SportEventRoundMatchStruc
  * a match beside the bracket and no round of it (`SlotKindDefinition.playsKnockoutRounds`, #2177), so it moves no
  * round's value (#3862).
  */
-function bracketRoundNumbers(bracket: readonly Pick<SportEventRoundMatchStructure, 'roundNumber' | 'slot'>[]): number[] {
+export function bracketRoundNumbers(bracket: readonly Pick<SportEventRoundMatchStructure, 'roundNumber' | 'slot'>[]): number[] {
   return [...new Set(bracket.filter((match) => match.slot.kindDefinition.playsKnockoutRounds).map((match) => match.roundNumber))]
     .sort((left, right) => left - right);
 }
@@ -368,9 +368,7 @@ export function findBracketProblem(
       if (first === null || teams.some((team) => team === null)) {
         return `game ${match.matchNumber} of round ${roundNumber} has a team that no pick can decide`;
       }
-      picks.push(first.kind === PickHolderKind.TEAM
-        ? { sportEventRoundMatchId: match.id, sportEventParticipantId: first.participantId, fedSeasonSeatId: null }
-        : { sportEventRoundMatchId: match.id, sportEventParticipantId: null, fedSeasonSeatId: first.seasonSeatId });
+      picks.push({ sportEventRoundMatchId: match.id, ...columnsOf(first) });
     }
   }
   return null;

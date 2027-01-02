@@ -8,6 +8,7 @@ import { Toaster } from '@/features/shared/ui';
 import { setDeviceWidth } from '@/test/device-color-scheme';
 import { bindApiMocks } from '@/test/msw-api';
 import { listedEntryFixture, openContestFixture, openEntriesFixture, ownEntryFixture } from '../test/entry-list-fixtures';
+import { logger } from '@/lib/logger';
 import { NFL_TEAMS, pickEmBoardContestFixture, pickEmWeekFixture, week1Games, weekPick } from '../test/pick-em-fixtures';
 import { EntryList } from './entry-list';
 
@@ -180,6 +181,19 @@ describe('EntryList — opening one of the viewer\'s own entries', () => {
     expect(screen.getByTestId('contest-entry-pick-value-entry-1-match-3')).toHaveTextContent(/^—$/);
     expect(mocks.games).toHaveBeenCalledTimes(1);
     expect(mocks.entry).not.toHaveBeenCalled();
+  });
+
+  it('logs a pick the API puts on neither side of its game, once, rather than only drawing it as no pick made', async () => {
+    const warn = vi.spyOn(logger, 'warn').mockImplementation(() => undefined);
+    const week = pickEmWeekFixture({ games: week1Games({ 2: { pick: weekPick(NFL_TEAMS.chiefs) } }) });
+    mocks.games.mockResolvedValue({ data: { ...week, games: week.games.map((game) => (game.pick === null ? game : { ...game, pick: { ...game.pick, sideNumber: null } })) } });
+    const user = drawList({ contest: pickEmBoardContestFixture({ myEntryIds: ['entry-1'] }) });
+
+    await user.click(await toggle('entry-1'));
+
+    expect(await screen.findByTestId('contest-entry-pick-value-entry-1-match-2')).toHaveTextContent(/^—$/);
+    expect(warn).toHaveBeenCalledWith({ action: 'pickEm.team.missingFromField', data: expect.objectContaining({ fieldRowId: NFL_TEAMS.chiefs.sportEventParticipantId }) as unknown }, expect.any(String));
+    warn.mockRestore();
   });
 
   it('says a pick\'em entry\'s games could not be read, not an empty row', async () => {

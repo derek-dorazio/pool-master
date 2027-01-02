@@ -26,7 +26,7 @@ import { SURVIVOR_RULES_LIMITS } from '../domain/contest-rules';
 import { registerSchema } from './schema-registry';
 import { detailSchema, LoadedKind, namedRef, summarySchema } from './summary-detail';
 import { SportEventRoundSlotDtoSchema } from './bracket.dto';
-import { BracketLeaderboardChampionDtoSchema, PickEmBoardGameDtoSchema, SurvivorLeaderboardPickGameDtoSchema } from './predictions.dto';
+import { BracketLeaderboardChampionDtoSchema, PickEmBoardGameDtoSchema, PickHolderDtoSchema, SurvivorLeaderboardPickGameDtoSchema } from './predictions.dto';
 
 // --- The row: what every contest type has, and one member by type ---
 
@@ -218,10 +218,12 @@ const BracketStandingGameDtoSchema = z.object({
       seedNumber: z.number().int().nullable(),
       candidates: z.array(z.object({ name: z.string() })).describe('The teams that may come through the play-in: "Howard / Wagner".'),
     }).nullable().describe('The play-in-fed seat the entry\'s picks put on this side; null on every other side.'),
+    pickHolder: PickHolderDtoSchema.nullable().describe('What a pick of this side names (#3847): the holder the entry\'s own picks put on it, a team or a play-in-fed seat. Null on an open side.'),
+    reachedByPickOutcome: z.enum(PickOutcome).nullable().describe('How the entry\'s own earlier pick that put this side\'s holder here stands (#3847): the `outcome` of its pick of that holder in the knockout round before (a third-place game is no round of the bracket, so a final reads its semifinals). A client marks the line by it and matches no picks. Null where no pick of the knockout round before put the holder here (a first round, a bye, an open side, a side a game\'s loser goes to).'),
   })).describe('The game\'s two sides, side 1 then side 2: a bracket\'s drawing order, not the order a schedule names them in.'),
   pick: z.object({
-    sportEventParticipantId: z.uuid().nullable().describe('The team picked to win; null when the pick names a play-in-fed seat.'),
-    fedSeasonSeatId: z.uuid().nullable().describe('The play-in-fed seat picked to win; null when the pick names a team.'),
+    holder: PickHolderDtoSchema.describe('What the pick names to win: a team, or a play-in-fed seat.'),
+    sideNumber: z.number().int().min(1).max(2).nullable().describe('The side the pick is on: that side\'s own `sideNumber` in `sides` (a key of the side, not a place in the list). Null only while its holder is on neither side as the entry\'s picks stand.'),
     outcome: z.enum(PickOutcome).describe('How the pick stands: CORRECT once its team won the round, BUSTED once it can no longer come true, else PENDING. In a settled contest, what its settlement saved.'),
     points: z.number().int().nullable().describe('What the pick earned, any upset bonus included; null while PENDING.'),
   }).nullable().describe('The entry\'s pick on the game; null with none.'),

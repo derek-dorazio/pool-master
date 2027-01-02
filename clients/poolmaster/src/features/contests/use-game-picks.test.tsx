@@ -98,12 +98,12 @@ describe('a game pick screen\'s read and writes', () => {
     await waitFor(() => expect(result.current.gamePicksQuery.data).toBeDefined());
     expect(result.current.pick.savedInPlace.isShown).toBe(false);
 
-    act(() => result.current.savePick({ picks: [{ sportEventRoundMatchId: 'game-1', sportEventParticipantId: 'team-1' }] }));
+    act(() => result.current.savePick({ picks: [{ sportEventRoundMatchId: 'game-1', holder: { kind: 'TEAM', sportEventParticipantId: 'team-1' } }] }));
 
     await waitFor(() => expect(result.current.pick.savedInPlace.isShown).toBe(true));
     expect(saveGamePicksMock).toHaveBeenCalledWith(expect.objectContaining({
       path: { contestId: contest.id, entryId: ENTRY_ID, contestSeasonSlotId: ENTRY_SLOT_ID },
-      body: { picks: [{ sportEventRoundMatchId: 'game-1', sportEventParticipantId: 'team-1' }] },
+      body: { picks: [{ sportEventRoundMatchId: 'game-1', holder: { kind: 'TEAM', sportEventParticipantId: 'team-1' } }] },
     }));
     expect(queryClient.getQueryData(picksKey)).toEqual(saved);
     expect(getShownToasts()).toHaveLength(0);
@@ -114,7 +114,7 @@ describe('a game pick screen\'s read and writes', () => {
     const { result } = renderGamePicks();
     await waitFor(() => expect(result.current.gamePicksQuery.data).toBeDefined());
 
-    act(() => result.current.savePick({ picks: [{ sportEventRoundMatchId: 'game-1', sportEventParticipantId: 'team-1' }] }));
+    act(() => result.current.savePick({ picks: [{ sportEventRoundMatchId: 'game-1', holder: { kind: 'TEAM', sportEventParticipantId: 'team-1' } }] }));
 
     await waitFor(() => expect(getShownToasts().map((toast) => toast.title)).toEqual(['Your entry is a draft again']));
   });
@@ -124,7 +124,7 @@ describe('a game pick screen\'s read and writes', () => {
     const { result } = renderGamePicks();
     await waitFor(() => expect(result.current.gamePicksQuery.data).toBeDefined());
 
-    act(() => result.current.savePick({ picks: [{ sportEventRoundMatchId: 'game-1', sportEventParticipantId: 'team-1' }] }));
+    act(() => result.current.savePick({ picks: [{ sportEventRoundMatchId: 'game-1', holder: { kind: 'TEAM', sportEventParticipantId: 'team-1' } }] }));
 
     await waitFor(() => expect(result.current.pick.savedInPlace.isShown).toBe(true));
     expect(getShownToasts()).toHaveLength(0);
@@ -146,7 +146,7 @@ describe('a game pick screen\'s read and writes', () => {
     const { invalidated, picksKey, result } = renderGamePicks();
     await waitFor(() => expect(result.current.gamePicksQuery.data).toBeDefined());
 
-    act(() => result.current.savePick({ picks: [{ sportEventRoundMatchId: 'game-1', sportEventParticipantId: 'team-1' }] }));
+    act(() => result.current.savePick({ picks: [{ sportEventRoundMatchId: 'game-1', holder: { kind: 'TEAM', sportEventParticipantId: 'team-1' } }] }));
 
     await waitFor(() => expect(result.current.pick.error).not.toBeNull());
     expect(invalidated).toContainEqual(picksKey);

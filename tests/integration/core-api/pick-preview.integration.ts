@@ -119,7 +119,7 @@ describe('POST /leagues/:id/pick-preview/games', () => {
     const response = await preview('games', league.id, commissioner, {
       sportEventId: event.id,
       rules: CONFIDENCE,
-      picks: [{ sportEventRoundMatchId: first.id, sportEventParticipantId: rowSideTeam(first, AWAY_SIDE), confidence: 2 }],
+      picks: [{ sportEventRoundMatchId: first.id, holder: { kind: 'TEAM', sportEventParticipantId: rowSideTeam(first, AWAY_SIDE) }, confidence: 2 }],
     });
     expect(response.statusCode).toBe(200);
     const parsed = GamePickPreviewResponseSchema.safeParse(response.json());
@@ -127,7 +127,7 @@ describe('POST /leagues/:id/pick-preview/games', () => {
     const body = expectDefined(parsed.data);
 
     expect(body).toMatchObject({ contestType: ContestType.PICK_EM, mode: PickEmMode.CONFIDENCE, gameCount: 2, confidenceValues: [2, 1], pickedCount: 1 });
-    expect(body.games[0]?.pick).toEqual({ sportEventParticipantId: rowSideTeam(first, AWAY_SIDE), fedSeasonSeatId: null, sideNumber: AWAY_SIDE, confidence: 2, outcome: null, points: null, survivorOutcome: null });
+    expect(body.games[0]?.pick).toEqual({ holder: { kind: 'TEAM', sportEventParticipantId: rowSideTeam(first, AWAY_SIDE) }, sideNumber: AWAY_SIDE, confidence: 2, outcome: null, points: null, survivorOutcome: null });
     expect(body.games.every((game) => !game.locked)).toBe(true);
     expect(await storedRows()).toEqual(before);
   });
@@ -152,7 +152,7 @@ describe('POST /leagues/:id/pick-preview/games', () => {
       call: async ({ commissioner, league, event, games }) => okBody(await preview('games', league.id, commissioner, {
         sportEventId: event.id,
         rules: CONFIDENCE,
-        picks: games.map((game) => ({ sportEventRoundMatchId: game.id, sportEventParticipantId: rowSideTeam(game, HOME_SIDE), confidence: null })),
+        picks: games.map((game) => ({ sportEventRoundMatchId: game.id, holder: { kind: 'TEAM', sportEventParticipantId: rowSideTeam(game, HOME_SIDE) }, confidence: null })),
       }), GamePickPreviewResponseSchema),
       rowsShown: (body) => body.pickedCount,
     });

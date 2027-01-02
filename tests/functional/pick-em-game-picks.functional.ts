@@ -1,3 +1,4 @@
+import { pickedTeamRow, teamHolder } from '../support/pick-holders';
 import {
   acceptInvitation,
   autoAssignEventSlotPrices,
@@ -158,16 +159,23 @@ describe('SDK Functional: a pick\'em week (#716)', () => {
     const week = { contestId, entryId, contestSeasonSlotId: entrySlotIdOf(expectDefined(contest.data).contest, eventId) };
     const pick = (game: typeof game1, side: 'home' | 'away', confidence?: number) => ({
       sportEventRoundMatchId: game.id,
-      sportEventParticipantId: expectDefined(side === 'home' ? rowSideTeam(game, HOME_SIDE) : rowSideTeam(game, AWAY_SIDE)),
+      holder: teamHolder(expectDefined(side === 'home' ? rowSideTeam(game, HOME_SIDE) : rowSideTeam(game, AWAY_SIDE))),
       confidence,
     });
 
     const empty = expectDefined((await getGamePicks({ client: commissioner.client, path: week })).data);
     expect([empty.mode, empty.status, empty.gameCount, empty.pickedCount, empty.submitRefusal]).toEqual([PickEmMode.CONFIDENCE, ContestEntryStatus.DRAFT, 2, 0, PicksSubmitRefusal.PICKS_INCOMPLETE]);
     expect(empty.games.map((game) => game.matchNumber)).toEqual([1, 2]);
-    // There are no tie picks (#2016): a pick names its team (or in a bracket a fed seat), and one naming neither is refused as a validation error.
+    // There are no tie picks (#2016): a pick names its holder, a team or in a bracket a fed seat, and one naming none is refused as a validation error.
     expectFunctionalError(
-      await saveGamePicks({ throwOnError: false, client: commissioner.client, path: week, body: { picks: [{ sportEventRoundMatchId: game1.id, sportEventParticipantId: null, confidence: 1 }] } }),
+      // Sent past the generated call, whose types refuse the body this checks.
+      await commissioner.client.put({
+        throwOnError: false,
+        security: [{ scheme: 'bearer', type: 'http' }],
+        url: '/api/v1/selections/{contestId}/entries/{entryId}/slots/{contestSeasonSlotId}/game-picks',
+        path: week,
+        body: { picks: [{ sportEventRoundMatchId: game1.id, confidence: 1 }] },
+      }),
       { status: 400, code: 'FST_ERR_VALIDATION' },
     );
 
@@ -218,7 +226,7 @@ describe('SDK Functional: a pick\'em week (#716)', () => {
     expect(own.status).toBe(ContestEntryStatus.SUBMITTED);
 
     const revealed = expectDefined((await getGamePicks({ client: member.client, path: week })).data);
-    expect(revealed.games.map((game) => [game.matchNumber, game.revealed, game.pick?.sportEventParticipantId ?? null, game.pick?.confidence ?? null])).toEqual([
+    expect(revealed.games.map((game) => [game.matchNumber, game.revealed, pickedTeamRow(game.pick), game.pick?.confidence ?? null])).toEqual([
       [1, true, rowSideTeam(game1, HOME_SIDE), 2],
       [2, false, null, null],
     ]);
@@ -231,7 +239,7 @@ describe('SDK Functional: a pick\'em week (#716)', () => {
     // A change of team keeps the pick's value, so the submitted week stays valid.
     expect(valuesOf(swapped)).toEqual([[1, 2], [2, 1]]);
     expect(swapped.status).toBe(ContestEntryStatus.SUBMITTED);
-    expect(swapped.games.find((game) => isAtPlace(game, { roundNumber: 1, matchNumber: 2 }))?.pick?.sportEventParticipantId).toBe(rowSideTeam(game2, HOME_SIDE));
+    expect(swapped.games.find((game) => isAtPlace(game, { roundNumber: 1, matchNumber: 2 }))?.pick?.holder).toEqual(teamHolder(expectDefined(rowSideTeam(game2, HOME_SIDE))));
 
     // The member's team was still in draft at the first kickoff: its week no longer counts or changes.
     expectFunctionalError(

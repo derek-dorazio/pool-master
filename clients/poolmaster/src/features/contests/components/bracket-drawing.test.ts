@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { TEAMS, emptyBracketGames, filledBracketGames, gamePick, secondChanceBracketGames } from '../test/bracket-fixtures';
+import { seatHolder, withPickFacts } from '../test/game-pick-sides';
 import { midTournamentBracket, tournamentBracket } from '../test/bracket-tournament-fixture';
 import { bracketHalves, drawBracket, firstRoundShown, splitMiddle, type BracketDrawing, type BracketGame, type BracketGroup } from './bracket-drawing';
 
@@ -31,28 +32,28 @@ describe('drawBracket', () => {
 
   describe('a line a play-in feeds', () => {
     const fedSeat = { seasonSeatId: 'seat-4', seedNumber: 4, candidates: [TEAMS.vermont, TEAMS.yale] };
-    const seatPick = { ...gamePick(TEAMS.vermont, { outcome: 'CORRECT', points: 1 }), sportEventParticipantId: null, fedSeasonSeatId: 'seat-4' };
+    const seatPick = { ...gamePick(TEAMS.vermont, { outcome: 'CORRECT', points: 1 }), holder: seatHolder('seat-4') };
     /** The first game's second side is the seat, picked to win, with `through` come through its play-in. */
     const fedGames = (through: typeof TEAMS.yale | null) => emptyBracketGames().map((game) => {
       if (game.roundNumber === 1 && game.matchNumber === 1) {
-        return { ...game, sides: game.sides.map((side) => (side.sideNumber === 2 ? { ...side, team: through, predictedTeam: through, predictedFedSeat: fedSeat } : side)), pick: seatPick };
+        return { ...game, sides: game.sides.map((side) => (side.sideNumber === 2 ? { ...side, team: through, predictedTeam: through, predictedFedSeat: fedSeat, pickHolder: seatHolder('seat-4') } : side)), pick: seatPick };
       }
       if (game.roundNumber === 2 && game.matchNumber === 1) {
-        return { ...game, sides: game.sides.map((side) => (side.sideNumber === 1 ? { ...side, predictedFedSeat: fedSeat } : side)) };
+        return { ...game, sides: game.sides.map((side) => (side.sideNumber === 1 ? { ...side, predictedFedSeat: fedSeat, pickHolder: seatHolder('seat-4') } : side)) };
       }
       return game;
     });
 
     it('reads as its play-in teams with the seat\'s seed and is picked as the seat, and carries the seat pick to the next round\'s line', () => {
-      const drawing = drawBracket(fedGames(null));
+      const drawing = drawBracket(withPickFacts(fedGames(null)));
 
-      expect(lineOf(drawing, 1, 1, 'Vermont / Yale')).toMatchObject({ team: { holderId: 'seat-4', write: { fedSeasonSeatId: 'seat-4' }, seedNumber: 4 }, isPicked: true });
+      expect(lineOf(drawing, 1, 1, 'Vermont / Yale')).toMatchObject({ team: { holderId: 'seat-4', holder: { kind: 'FED_SEAT', seasonSeatId: 'seat-4' }, seedNumber: 4 }, isPicked: true });
       expect(lineOf(drawing, 2, 1, 'Vermont / Yale')).toMatchObject({ team: { holderId: 'seat-4' }, mark: 'right' });
     });
 
     it('reads as the team that came through once the play-in is final, and is still picked as the seat', () => {
-      expect(lineOf(drawBracket(fedGames(TEAMS.yale)), 1, 1, 'Yale')).toMatchObject({
-        team: { holderId: 'seat-4', write: { fedSeasonSeatId: 'seat-4' }, seedNumber: TEAMS.yale.seedNumber },
+      expect(lineOf(drawBracket(withPickFacts(fedGames(TEAMS.yale))), 1, 1, 'Yale')).toMatchObject({
+        team: { holderId: 'seat-4', holder: { kind: 'FED_SEAT', seasonSeatId: 'seat-4' }, seedNumber: TEAMS.yale.seedNumber },
         isPicked: true,
       });
     });
@@ -117,8 +118,35 @@ describe('drawBracket', () => {
     const final = drawBracket(emptyBracketGames()).middle?.rounds.at(-1)?.games[0];
     expect(final?.lines.map((line) => [line.team, line.openLabel])).toEqual([[null, 'Final Four winner'], [null, 'Final Four winner']]);
 
-    const filled = drawBracket(filledBracketGames());
+    const filled = drawBracket(withPickFacts(filledBracketGames()));
     expect(filled.regions[0].rounds[0].games[0].lines.map((line) => [line.team?.name, line.isPicked])).toEqual([['Duke', true], ['Vermont', false]]);
+  });
+
+  it('shows the pick on the side the API numbers, comparing no teams: a pick the API puts on neither side marks no line', () => {
+    const [first, ...rest] = withPickFacts(filledBracketGames());
+    const picked = (sideNumber: number | null) => drawBracket([{ ...first, pick: first.pick && { ...first.pick, sideNumber } }, ...rest])
+      .regions[0].rounds[0].games[0].lines.map((line) => [line.team?.name, line.isPicked]);
+
+    expect(picked(2)).toEqual([['Duke', false], ['Vermont', true]]);
+    expect(picked(null)).toEqual([['Duke', false], ['Vermont', false]]);
+  });
+
+  it('marks a line by the outcome the API gives its side, matching no earlier pick itself', () => {
+    // The fixture states no outcome on the sides, though the round before holds a correct pick of Duke.
+    const games = filledBracketGames().map((game) => (game.roundNumber === 1 ? { ...game, pick: game.pick && { ...game.pick, outcome: 'CORRECT' as const } } : game));
+    const lineOfDuke = (drawing: BracketDrawing) => lineOf(drawing, 2, 1, 'Duke');
+
+    expect(lineOfDuke(drawBracket(games)).mark).toBe('none');
+    const told = games.map((game) => (game.roundNumber === 2 ? { ...game, sides: game.sides.map((side) => ({ ...side, reachedByPickOutcome: 'BUSTED' as const })) } : game));
+    expect(lineOfDuke(drawBracket(told)).mark).toBe('wrong');
+  });
+
+  it('gives a line the holder the API names for its side, to send back as the pick, and leaves a side with none open', () => {
+    const [first] = drawBracket(emptyBracketGames()).regions[0].rounds[0].games;
+    expect(first.lines[0].team).toMatchObject({ holderId: 'sep-duke', holder: { kind: 'TEAM', sportEventParticipantId: 'sep-duke' } });
+
+    const noHolder = emptyBracketGames().map((game) => ({ ...game, sides: game.sides.map((side) => ({ ...side, pickHolder: null })) }));
+    expect(drawBracket(noHolder).regions[0].rounds[0].games[0].lines.map((line) => line.team)).toEqual([null, null]);
   });
 
   it('puts the team picked to win each region\'s last game on the line past it, and none until that game is picked', () => {

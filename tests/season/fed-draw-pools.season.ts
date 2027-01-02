@@ -17,6 +17,7 @@
  * A sweepstakes dealt from the whole field before play, entrants included: a dealt team scores for
  * each round it wins, an entrant from its first Game.
  */
+import { teamHolder } from '../support/pick-holders';
 import { openedSurvivorBoard } from '../support/opened-weekly-boards';
 import { getContest, getEvent, getEventSchedule, getGamePicks, getSelectionState, listEventParticipants, releaseEvent, runContestDraw, saveGamePicks, submitGamePicks } from '@poolmaster/contract/sdk';
 import { ContestEntryStatus, ContestStatus, SurvivorWeekOutcome } from '@poolmaster/shared/domain';
@@ -69,7 +70,7 @@ test('releases a fed draw before its first round though the teams that enter a l
     const row = rowOf(team);
     const game = (await bracketNow()).find((match) => match.roundNumber === roundNumber && match.sides.some((side) => side.sportEventParticipantId === row));
     if (game === undefined) throw new Error(`${team} has no round ${String(roundNumber)} game`);
-    return { sportEventRoundMatchId: game.id, sportEventParticipantId: row };
+    return { sportEventRoundMatchId: game.id, holder: teamHolder(row) };
   };
   const moments = dueMomentsOf(committed);
   /** The steps the rounds before played: an earlier round's games keep their starts (#3755). */

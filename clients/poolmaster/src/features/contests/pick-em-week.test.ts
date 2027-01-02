@@ -48,7 +48,7 @@ describe('pick\'em week helpers', () => {
 
   it('names no confidence value in a pick of a team, so the API keeps the one the game\'s pick holds', () => {
     const [monday] = week1Games({ 1: { pick: weekPick(NFL_TEAMS.packers, { confidence: 3 }) } });
-    expect(teamPick(monday, NFL_TEAMS.bears)).toEqual({ sportEventRoundMatchId: 'match-1', sportEventParticipantId: id(NFL_TEAMS.bears) });
+    expect(teamPick(monday, { kind: 'TEAM', sportEventParticipantId: id(NFL_TEAMS.bears) })).toEqual({ sportEventRoundMatchId: 'match-1', holder: { kind: 'TEAM', sportEventParticipantId: id(NFL_TEAMS.bears) } });
   });
 
   it('offers the confidence values the API answers in its order, saying of one another pick holds which team it swaps with', () => {

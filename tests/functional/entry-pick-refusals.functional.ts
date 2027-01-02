@@ -1,3 +1,4 @@
+import { seatHolder } from '../support/pick-holders';
 import { randomUUID } from 'node:crypto';
 import { SquadStatus } from '@poolmaster/shared/domain';
 import { acceptInvitation, acceptTeamOwnerInvitation, autoAssignEventSlotPrices, autoAssignEventSlotTiers, clearSquaresBox, createContest, createSquadOwnerInvitation, drawSquaresNumbers, enterContest, generateInviteLink, getContestEntry, getEvent, getSelectionState, listEventParticipants, openContest, releaseEvent, removeEventParticipant, replaceEventSlotTiers, runContestDraw, saveGamePicks, selectContestPick, submitContestEntry, updateContestEntry, updateEvent, setEventParticipantStatus, type Client, type CreateContestData } from '@poolmaster/contract/sdk';
@@ -275,7 +276,7 @@ describe('SDK Functional: the game rooms\' refusals', () => {
     expectFunctionalError(await saveGamePicks({
       throwOnError: false,
       client: c, path: { contestId: pickEm, entryId: entry.id, contestSeasonSlotId },
-      body: { picks: [{ sportEventRoundMatchId: weekGame.matchId, fedSeasonSeatId: randomUUID() }] },
+      body: { picks: [{ sportEventRoundMatchId: weekGame.matchId, holder: seatHolder(randomUUID()) }] },
     }), { status: 422, code: 'PICK_SEAT_NOT_FED' });
     expect(await db.contestEntryPick.count({ where: { entryId: entry.id } })).toBe(0);
   });
