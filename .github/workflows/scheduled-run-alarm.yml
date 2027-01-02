@@ -6,7 +6,9 @@
 # run with the same script `ci.yml`'s `main-ci-health-issue` uses: a failed run opens one issue
 # for its workflow, or comments on the open one, with the redacted failure tail of each failed
 # job; the next green run closes it. Runs started by hand on main count too, so a by-hand run
-# after a fix closes the issue; runs on other branches do not.
+# after a fix closes the issue; runs on other branches do not. The full-season suite's runs that a
+# push to main starts count too: for now they are main's season run (season.yml), and a run that
+# skipped its rows is never green over a red main (scripts/season-main-due.mjs).
 #
 # Every workflow with a `schedule:` trigger is listed below by its `name:`, and
 # scripts/scheduled-run-alarm.test.mjs fails when one is missing. A run GitHub's scheduler skips
@@ -34,7 +36,8 @@ jobs:
     # A cancelled or skipped run says nothing either way, so it leaves the issue as it is.
     if: >-
       github.event.workflow_run.head_branch == github.event.repository.default_branch
-      && contains(fromJSON('["schedule","workflow_dispatch"]'), github.event.workflow_run.event)
+      && (contains(fromJSON('["schedule","workflow_dispatch"]'), github.event.workflow_run.event)
+        || (github.event.workflow_run.event == 'push' && github.event.workflow_run.name == 'Full-season suite'))
       && contains(fromJSON('["success","failure","timed_out"]'), github.event.workflow_run.conclusion)
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -46,9 +49,19 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
+      # A red season run on main: the commit of the last green run that played its rows, so the
+      # issue lists the merges since it. Main's season run plays once for every three backend merges for now,
+      # so several merges can stand between a green run and a red one.
+      - id: green
+        if: ${{ github.event.workflow_run.name == 'Full-season suite' && github.event.workflow_run.conclusion != 'success' }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPORTED_RUN_ID: ${{ github.event.workflow_run.id }}
+        run: echo "sha=$(node scripts/season-main-due.mjs --last-green)" >> "$GITHUB_OUTPUT"
       - name: Report the finished run
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SINCE_GREEN: ${{ steps.green.outputs.sha }}
           # Passed through the environment, not written into the script, as GitHub advises for event values.
           WORKFLOW_NAME: ${{ github.event.workflow_run.name }}
           RUN_ID: ${{ github.event.workflow_run.id }}
@@ -58,4 +71,5 @@ jobs:
             --title "Scheduled run failing: $WORKFLOW_NAME" \
             --run-id "$RUN_ID" \
             --sha "$RUN_SHA" \
+            ${SINCE_GREEN:+--since-green "$SINCE_GREEN"} \
             --managed-note "This issue is managed by the \`Scheduled run alarm\` workflow: it is commented on, with log excerpts, for every further failed run of \`$WORKFLOW_NAME\` on main and closed automatically by the next green one."

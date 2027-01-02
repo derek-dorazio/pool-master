@@ -189,19 +189,28 @@ describe('contest management handlers', () => {
     await expect(callHandler(handlers[name], requests[name]())).rejects.toBe(boom);
   });
 
-  it('lists the asked event\'s offerings, with their dates as ISO strings, and the event they are made on', async () => {
+  it('answers what can be set up on the asked event: each contest type with its presets and their starts, dates as ISO strings, and the event', async () => {
     const event = { sportEventId: 'event-1', name: 'NFL Playoffs', weekName: null, sport: Sport.FOOTBALL, startDate: new Date('2027-01-09T18:00:00.000Z'), championshipYear: 2026, hasStarted: false, nextSlotName: 'Divisional round' };
-    const offering = buildContestOffering({ templateId: 't1', seasonSlotIds: ['slot-1'], participantCount: 12, startsAt: new Date('2027-04-08T12:00:00.000Z'), endsAt: null });
-    // The slot definitions are the API's own: the answer names the covered Season slots.
-    const { coveredSlotDefinitionIds, ...answered } = offering;
-    const listOfferingsOn = mockFn<ContestManagementService['listOfferingsOn']>(() => Promise.resolve({ offerings: [offering], event, times: CREATE_TIMES }));
-    const handlers = createContestManagementHandlers(stubInstance(ContestManagementService, { listOfferingsOn }), NO_MENU, NO_SENDS);
+    const start = buildContestOffering({ templateId: 't1', seasonSlotIds: ['slot-1'], participantCount: 12, startsAt: new Date('2027-04-08T12:00:00.000Z'), endsAt: null });
+    const preset = { templateId: 't1', templateKey: 'nfl-tiered', name: 'Tiered', description: 'Pick by tier.', isDefault: true };
+    const type = { contestType: ContestType.TIERED, setUpRefusal: null, existingContestId: 'contest-running', needsGame: false, previewRefusal: null };
+    const createContestSetUpOn = mockFn<ContestManagementService['createContestSetUpOn']>(() => Promise.resolve({ contestTypes: [{ ...type, presets: [{ ...preset, starts: [start] }] }], event, times: CREATE_TIMES }));
+    const handlers = createContestManagementHandlers(stubInstance(ContestManagementService, { createContestSetUpOn }), NO_MENU, NO_SENDS);
 
-    const reply = await callHandler(handlers.listOfferings, stubRequest({ params: { id: 'league-1' }, query: { sportEventId: 'event-1' } }));
+    const reply = await callHandler(handlers.getCreateContestSetUp, stubRequest({ params: { id: 'league-1' }, query: { sportEventId: 'event-1' } }));
 
-    expect(listOfferingsOn).toHaveBeenCalledWith('league-1', 'event-1');
-    expect(coveredSlotDefinitionIds).not.toHaveLength(0);
-    expect(reply.body).toEqual({ offerings: [{ ...answered, closesAt: undefined, typeDefinition: undefined, startsAt: '2027-04-08T12:00:00.000Z', endsAt: null }], event: { ...event, startDate: '2027-01-09T18:00:00.000Z' }, answeredAt: '2027-01-01T00:00:00.000Z', checkAgainAt: '2027-01-02T00:00:00.000Z' });
+    expect(createContestSetUpOn).toHaveBeenCalledWith('league-1', 'event-1');
+    expect(reply.body).toEqual({
+      contestTypes: [{
+        ...type,
+        presets: [{
+          ...preset,
+          // What the type and preset already say, and what only the API uses, is not repeated on a start.
+          starts: [{ startingSlotId: start.startingSlotId, seasonSlotIds: ['slot-1'], label: start.label, suggestedName: start.suggestedName, startsAt: '2027-04-08T12:00:00.000Z', endsAt: null, participantCount: 12, tierSet: start.tierSet, sameFormatRunning: [] }],
+        }],
+      }],
+      event: { ...event, startDate: '2027-01-09T18:00:00.000Z' }, answeredAt: '2027-01-01T00:00:00.000Z', checkAgainAt: '2027-01-02T00:00:00.000Z',
+    });
   });
 
   it('lists who a contest of the asked offering covers, in the order the service gives them', async () => {

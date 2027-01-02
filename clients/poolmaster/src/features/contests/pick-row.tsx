@@ -104,7 +104,7 @@ export function LockedPickRow(line: PickRowLine & {
 }) {
   return (
     <li className="flex min-h-12 items-center gap-3 px-3" data-testid={line.testId}>
-      <span className="flex-none"><Text as="span" tone="muted"><Lock aria-label={displayString('page.contests.pickRowLocked')} role="img" size={16} /></Text></span>
+      <span className="flex-none"><Text as="span" tone="muted"><Lock aria-hidden="true" size={16} /></Text></span>
       <span className="min-w-0 flex-1"><Line {...line} /></span>
     </li>
   );
@@ -142,6 +142,8 @@ export function PickList({ children, columns = [], locked = false, progress, tes
   return (
     <div className="overflow-hidden rounded-lg border border-border bg-background" data-testid={testId}>
       {heading}
+      {/* The padlocks are silent: the list says once that it is locked. */}
+      {locked ? <p className="sr-only">{displayString('page.contests.pickRowLocked')}</p> : null}
       {locked
         ? <ul aria-label={title} className={rows}>{children}</ul>
         : <PickChoiceSet label={title} selects="several"><div className={rows}>{children}</div></PickChoiceSet>}

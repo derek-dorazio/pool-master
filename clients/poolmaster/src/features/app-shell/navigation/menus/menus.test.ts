@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { ACCOUNT_MENU } from './account-menu';
 import { LEAGUE_MENU } from './league-menu';
 import { MANAGE_MENU } from './manage-menu';
 import { resolveMenu, routeParam, type MenuViewer } from './menu';
@@ -123,7 +124,7 @@ describe('the Commissioner tools menu', () => {
     ]);
     expect(resolved.bar.current).toBe('settings');
     expect(resolved.bar.beneath).toBeUndefined();
-    expect(resolved.bar.second?.items.map((item) => item.label)).toEqual(['General', 'Championships', 'Event emails', 'Plan']);
+    expect(resolved.bar.second?.items.map((item) => item.label)).toEqual(['General', 'Championships', 'Event emails', 'Plan', 'League status']);
     expect(resolved.bar.second?.current).toBe('leagueSettings');
     expect(resolved.exit).toEqual({ label: 'League', testId: 'commissioner-tools-back', to: '/league/BIGDAWGS' });
   });
@@ -154,6 +155,25 @@ describe('the Commissioner tools menu', () => {
 
   it('hides every item from a viewer who may not open the tools\' pages', () => {
     expect(resolveMenu(TOOLS_MENU, 'leagueSettings', league, member, unread).bar.items).toEqual([]);
+  });
+});
+
+describe('the My account menu', () => {
+  it('has one bar item, My account, with the six pages on its row and no way back', () => {
+    const resolved = resolveMenu(ACCOUNT_MENU, 'myAccountPayments', {}, member, unread);
+
+    expect(resolved.bar.items.map((item) => [item.label, item.to])).toEqual([['My account', '/my-account']]);
+    expect(resolved.bar.second?.items.map((item) => [item.label, item.to])).toEqual([
+      ['Profile', '/my-account'],
+      ['Preferences', '/my-account/preferences'],
+      ['Sign in and security', '/my-account/sign-in'],
+      ['Email notifications', '/my-account/emails'],
+      ['Payments', '/my-account/payments'],
+      ['Account', '/my-account/account'],
+    ]);
+    expect(resolved.bar.second?.current).toBe('myAccountPayments');
+    expect(resolved.bar.second?.wayBack).toBeUndefined();
+    expect(resolved.exit).toBeUndefined();
   });
 });
 

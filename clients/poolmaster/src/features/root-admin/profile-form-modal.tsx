@@ -1,7 +1,5 @@
 import type { ReactNode } from 'react';
 import type { FieldValues, UseFormReturn } from 'react-hook-form';
-import type { ApiErrorCode } from '@poolmaster/contract';
-import { hasErrorCode } from '@/lib/errors';
 import { DetailEditModal, type MutationActionWorkflowResult } from '@/features/shared/ui';
 import type { ProfileEditorProps } from './profile-dialog';
 import { ProfileIdentityFields, type ProfileIdentityFieldsProps } from './profile-identity-fields';
@@ -16,7 +14,7 @@ export function ProfileFormModal<TValues extends FieldValues, TSaved, TProfile e
   children,
   dialog,
   errorFallback,
-  fieldRefusal,
+  isRefusedOnField = false,
   form,
   identity,
   kind,
@@ -26,8 +24,8 @@ export function ProfileFormModal<TValues extends FieldValues, TSaved, TProfile e
   children: ReactNode;
   dialog: ProfileEditorProps<TProfile>;
   errorFallback: string;
-  /** A refusal the form shows under the field it is about, so the dialog does not repeat it above the form. */
-  fieldRefusal?: ApiErrorCode;
+  /** Whether the form shows the refusal under the field it is about, so the dialog does not repeat it above the form. */
+  isRefusedOnField?: boolean;
   form: UseFormReturn<TValues>;
   /** The code, name and sources fields, wired to the form. */
   identity: Omit<ProfileIdentityFieldsProps, 'kind'>;
@@ -45,7 +43,7 @@ export function ProfileFormModal<TValues extends FieldValues, TSaved, TProfile e
   return (
     <DetailEditModal
       editLabel="Change profile"
-      error={fieldRefusal !== undefined && hasErrorCode(save.error, fieldRefusal) ? null : save.error}
+      error={isRefusedOnField ? null : save.error}
       errorFallback={errorFallback}
       facts={dialog.facts}
       isPending={save.isPending}

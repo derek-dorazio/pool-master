@@ -23,8 +23,10 @@ const { planShards } = require('../tests/support/duration-plan.cjs');
 
 const rootDir = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const DURATIONS_PATH = 'tests/support/test-file-durations.json';
-export const SHARD_JOB = /^(?:service-(integration|functional-api)-tests|season \/ season-rows) \((\d+)\/(\d+)\)$/;
-const SHARD_WORKFLOWS = ['ci.yml', 'season-gate.yml'];
+// The season rows are `season / season-rows` in a run the season gate calls and `season-rows` in
+// season.yml's own run, which is main's season run for now.
+export const SHARD_JOB = /^(?:service-(integration|functional-api)-tests|(?:season \/ )?season-rows) \((\d+)\/(\d+)\)$/;
+const SHARD_WORKFLOWS = ['ci.yml', 'season-gate.yml', 'season.yml'];
 const SUITES = { integration: 'tests/integration/', 'functional-api': 'tests/functional/', season: 'tests/season/' };
 
 const TIMESTAMPED = /^﻿?(\d{4}-\d\d-\d\dT[\d:.]+Z) (.*)$/;
@@ -111,10 +113,13 @@ function main(argv) {
   const repo = option('--repo', 'derek-dorazio/pool-master');
   const reportOnly = argv.includes('--report-only');
 
-  // The integration and functional shards run in CI; the season shards in the season suite gate.
+  // The integration and functional shards run in CI; the season shards in the season suite gate's
+  // push runs (none while main's season run is season.yml's own) and in season.yml's. A season.yml
+  // run that skipped its rows has no shard job, so the loop below passes over it; more of its
+  // runs are read so that enough of them played.
   const runs = SHARD_WORKFLOWS.flatMap(
     (workflow) =>
-      gh([`repos/${repo}/actions/workflows/${workflow}/runs?branch=main&event=push&status=success&per_page=${runCount}`])
+      gh([`repos/${repo}/actions/workflows/${workflow}/runs?branch=main&event=push&status=success&per_page=${workflow === 'season.yml' ? runCount * 6 : runCount}`])
         .workflow_runs,
   );
   const samples = [];

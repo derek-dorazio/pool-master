@@ -1,10 +1,10 @@
 import { expect, test, type Locator, type Page } from '@playwright/test';
 import { ContestType } from '@poolmaster/contract';
-import type { ContestConfigTemplateDto, ContestEventListResponse, ContestOfferingListResponse } from '@poolmaster/contract/sdk';
+import type { ContestConfigTemplateDto, ContestEventListResponse, CreateContestSetUpResponse } from '@poolmaster/contract/sdk';
 import { adminApiHeaders, attempt, type Log } from './helpers/admin-api';
 import { logOut, readAdminCredentials, type AdminCredentials } from './helpers/admin-session';
 import { isCall, submitAndRead, WRITE_TIMEOUT_MS } from './helpers/browser-writes';
-import { servedTemplates, signedCalls } from './helpers/contest-type-world';
+import { offeringsOf, servedTemplates, signedCalls, type Offering } from './helpers/contest-type-world';
 import { removeLeague, removeUser } from './helpers/journey-teardown';
 import { openHealthyScreen } from './helpers/screen-actions';
 import { e2eEmail, e2eLeagueCode, e2eName, e2eUsername, newRunId } from './helpers/test-marker';
@@ -27,7 +27,7 @@ import { registerFreshUser, type FreshUser } from './helpers/user-session';
  * files through the admin API before the suite (`rules/architecture-rules.md` §6 *Manual-testing
  * seed data goes through the admin API*), so each contest runs on a real league's field with its
  * template's own counts. Which event each type plays on is the league's own reads, the ones
- * Create contest reads (each sport league's event list, then each ready event's offerings):
+ * Create contest reads (each sport league's event list, then what Set up offers on each ready event):
  * each type on the sport league offering the most served types, and on the next one only for a type the first does not offer. A served type no loaded event
  * offers fails the run. Serial acts share module state; every name carries the run id, assertions
  * are about this run's rows only, and `afterAll` removes the league and users the run made. It writes
@@ -35,8 +35,6 @@ import { registerFreshUser, type FreshUser } from './helpers/user-session';
  */
 
 const CONTEST_TYPES = Object.values(ContestType);
-
-type Offering = ContestOfferingListResponse['offerings'][number];
 
 type Row = { contestType: string; offering: Offering; templateKey: string; contestName: string; contestId?: string };
 
@@ -99,7 +97,7 @@ function freshUser(tag: string, role: string, runId: string): FreshUser {
  * league already holds. A served type no loaded event offers fails the run.
  */
 function rowsFromOfferings(state: SetupWorld, offerings: readonly Offering[]): Row[] {
-  const open = offerings.filter((offering) => offering.opening === 'OPEN' && offering.existingContestId == null && offering.sameFormatRunning.length === 0 && state.templateKeys.has(offering.templateId));
+  const open = offerings.filter((offering) => offering.existingContestId == null && offering.sameFormatRunning.length === 0 && state.templateKeys.has(offering.templateId));
   const typesBySportLeague = new Map<string, Set<string>>();
   for (const offering of open) {
     const types = typesBySportLeague.get(offering.sportLeagueId) ?? new Set<string>();
@@ -177,17 +175,17 @@ test('act 2: a new commissioner creates a contest of every served type through C
 
   await test.step('the league\'s offerings name an event for each served type', async () => {
     // The commissioner's own reads, signed by the page's session: the ones Create contest reads.
-    // Each sport league's event list, then the offerings on each event ready for contests (#3960).
+    // Each sport league's event list, then what Set up offers on each event ready for contests (#3960).
     const management = `/api/v1/leagues/${state.leagueId ?? ''}/contest-management`;
-    const offerings: ContestOfferingListResponse['offerings'] = [];
+    const offerings: Offering[] = [];
     for (const sportLeagueId of state.sportLeagueIds) {
       const list = await page.request.get(`${management}/sport-leagues/${sportLeagueId}/events`);
       expect(list.ok(), `GET ${sportLeagueId} events answered ${list.status()}`).toBe(true);
       const ready = ((await list.json()) as ContestEventListResponse).groups.find((group) => group.group === 'READY')?.events ?? [];
       for (const event of ready) {
-        const answer = await page.request.get(`${management}/offerings?sportEventId=${event.sportEventId}`);
-        expect(answer.ok(), `GET ${event.sportEventId} offerings answered ${answer.status()}`).toBe(true);
-        offerings.push(...((await answer.json()) as ContestOfferingListResponse).offerings);
+        const answer = await page.request.get(`${management}/set-up?sportEventId=${event.sportEventId}`);
+        expect(answer.ok(), `GET ${event.sportEventId} set up answered ${answer.status()}`).toBe(true);
+        offerings.push(...offeringsOf((await answer.json()) as CreateContestSetUpResponse, sportLeagueId));
       }
     }
     state.rows = rowsFromOfferings(state, offerings);

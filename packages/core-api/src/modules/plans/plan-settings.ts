@@ -30,8 +30,10 @@ export const PLAN_SETTINGS = defineSettingsGroup<PlanConfig>({
   // The public Plans page reads this group (`listLeaguePlans`).
   publicReads: [PublicReadPath.PLANS],
   schema: PlanSettingsSchema,
-  // Derek's plan matrix (2026-10-24, the #931 plan §3): every plan capped, the basics free,
-  // the rest from Pro, the all-years summary and record book from Premium.
+  // Derek's plan matrix (2026-10-24, the #931 plan §3): every plan capped, the all-years summary and
+  // record book from Premium, the other pages from Pro. The emails follow what they cost to send
+  // (Derek 2027-01-01, #4543): a contest's opening and results are free, the ones that go out over
+  // and over (automatic reminders, who entered, standings) start at Premium, the rest at Pro.
   defaults: () => ({
     caps: {
       ENTRIES_PER_CONTEST: { FREE: 20, PRO: 50, PREMIUM: 100, PLATINUM: 500 },
@@ -39,12 +41,12 @@ export const PLAN_SETTINGS = defineSettingsGroup<PlanConfig>({
     },
     features: {
       EMAIL_CONTEST_OPENED: LeaguePlan.FREE,
-      EMAIL_CONTEST_ENTRY_COMPLETED: LeaguePlan.FREE,
+      EMAIL_CONTEST_ENTRY_COMPLETED: LeaguePlan.PRO,
       EMAIL_CONTEST_RESULTS: LeaguePlan.FREE,
-      EMAIL_CONTEST_EVENT_CHANGED: LeaguePlan.FREE,
-      EMAIL_CONTEST_STARTED_SUMMARY: LeaguePlan.PRO,
-      EMAIL_CONTEST_ENTRY_REMINDER: LeaguePlan.PRO,
-      EMAIL_CONTEST_STANDINGS: LeaguePlan.PRO,
+      EMAIL_CONTEST_STARTED_SUMMARY: LeaguePlan.PREMIUM,
+      EMAIL_CONTEST_ENTRY_REMINDER: LeaguePlan.PREMIUM,
+      EMAIL_CONTEST_ENTRY_REMINDER_SEND: LeaguePlan.PRO,
+      EMAIL_CONTEST_STANDINGS: LeaguePlan.PREMIUM,
       EMAIL_EVENT_COMING_UP: LeaguePlan.PRO,
       EMAIL_EVENT_READY_FOR_CONTESTS: LeaguePlan.PRO,
       EMAIL_CONTEST_NOT_OPEN: LeaguePlan.PRO,

@@ -1,14 +1,15 @@
 import { useState } from 'react';
-import { Navigate } from 'react-router';
+import { Navigate, useParams } from 'react-router';
 import { PlanCap, PlanFeatureGroup, type LeaguePlan } from '@poolmaster/contract';
 import { enumLabel, displayString } from '@poolmaster/contract/display-strings';
-import { updateLeaguePlanMutation, type LeagueDto, type LeaguePlanUsageResponse, type PlanChangeDto, type PlanEntitlementsDto, type PlanFeatureGroupDto } from '@/lib/api';
+import { updateLeaguePlanMutation, type LeagueContextResponse, type LeagueDto, type LeaguePlanUsageResponse, type PlanChangeDto, type PlanEntitlementsDto, type PlanFeatureGroupDto } from '@/lib/api';
 import { extractErrorMessage } from '@/lib/errors';
 import { apiWrite, useWrite } from '@/lib/api-writes';
 import { useSportLeaguesQuery } from '@/features/contest-types/use-sport-leagues-query';
 import { leagueReads } from '@/features/leagues/league-cache';
-import { ActiveLeaguePage } from '@/features/leagues/active-league-page';
-import { Notice, Button, ErrorState, FactList, formatDateDisplay, formatNumber, LoadingState, PageHeader, SectionBody, SectionCard, SectionNote, SectionRow, SectionRows, useDisplayPreferences } from '@/features/shared/ui';
+import { useLeagueContext } from '@/features/leagues/use-league-context';
+import { LeaguePaymentsSection } from '@/features/billing/components';
+import { Notice, Button, ErrorState, FactList, formatDateDisplay, formatNumber, LoadingState, PageHeader, refusalOf, SectionBody, SectionCard, SectionNote, SectionRow, SectionRows, useDisplayPreferences } from '@/features/shared/ui';
 import { FeatureList, PlanCards, planFeatureLines, PlanComparisonTable, type PlanCardAction } from './components';
 import { leaguePlanUsageReads, useLeaguePlanUsageQuery } from './use-league-plan-usage-query';
 import { useLeaguePlansQuery } from './use-league-plans-query';
@@ -29,9 +30,13 @@ const movePlanWrite = apiWrite(updateLeaguePlanMutation, {
  * The league's Plan page (#972): what the league is on and uses now, every plan's card with a
  * button to move there, and the comparison. Commissioners and root admins only; members never
  * see a plan named. Moving confirms inline first, naming what a lower plan would stop and hide.
+ * An inactive league's page opens too, for its payments, with the move held.
  */
 export function LeaguePlanPage() {
-  return <ActiveLeaguePage>{(league) => <LeaguePlanView key={league.id} league={league} />}</ActiveLeaguePage>;
+  const { leagueCode = '' } = useParams<{ leagueCode: string }>();
+  const { changeRefusal, league } = useLeagueContext(leagueCode);
+  // The guard above this page has already loaded the league context.
+  return league ? <LeaguePlanView changeRefusal={changeRefusal} key={league.id} league={league} /> : null;
 }
 
 /** The old Choose a plan path (#945) now opens the Plan page. */
@@ -39,7 +44,8 @@ export function LeaguePlanEditRedirect() {
   return <Navigate replace to=".." relative="path" />;
 }
 
-function LeaguePlanView({ league }: { league: LeagueDto }) {
+function LeaguePlanView({ changeRefusal, league }: { changeRefusal: LeagueContextResponse['changeRefusal']; league: LeagueDto }) {
+  const leagueRefusal = refusalOf('LeagueChangeRefusal', changeRefusal);
   const displayPreferences = useDisplayPreferences();
   const plansQuery = useLeaguePlansQuery();
   const usageQuery = useLeaguePlanUsageQuery(league.id);
@@ -97,6 +103,8 @@ function LeaguePlanView({ league }: { league: LeagueDto }) {
         title={displayString('page.plans.leaguePlanPlan')}
       />
 
+      {leagueRefusal ? <Notice data-testid="league-plan-inactive" tone="warning">{leagueRefusal.words}</Notice> : null}
+
       {/* Whether the gift still runs, and which plan it gives, are the API's answers (#2417). */}
       {giftPlan ? (
         <p className="text-sm text-muted-foreground" data-testid="league-plan-renews">
@@ -139,6 +147,7 @@ function LeaguePlanView({ league }: { league: LeagueDto }) {
                     data-testid="league-plan-confirm-save"
                     disabled={save.isPending}
                     onClick={() => void moveTo(chosen.plan)}
+                    refusal={leagueRefusal}
                   >
                     {save.isPending ? displayString('page.plans.leaguePlanSaving') : displayString('page.plans.leaguePlanMoveTo', { plan: enumLabel('LeaguePlan', chosen.plan) })}
                   </Button>
@@ -175,6 +184,8 @@ function LeaguePlanView({ league }: { league: LeagueDto }) {
       <p className="text-xs text-muted-foreground" data-testid="league-plan-lower-note">
         {displayString('page.plans.leaguePlanALowerPlan')}
       </p>
+
+      <LeaguePaymentsSection leagueCode={league.leagueCode} leagueId={league.id} />
     </section>
   );
 }

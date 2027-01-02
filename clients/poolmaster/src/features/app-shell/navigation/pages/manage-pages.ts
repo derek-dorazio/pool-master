@@ -42,6 +42,7 @@ export const MANAGE_PAGES = {
     guard: 'rootAdmin',
     title: 'page.pageNames.manageCustomerLeagues',
     menuTitle: 'page.pageNames.manageCustomerLeaguesInMenu',
+    purpose: 'Every league on the platform, to find one, open it, change its plan, or extend its free preview.',
   },
   manageCustomerUsers: {
     path: `${MANAGE}/customers/users`,

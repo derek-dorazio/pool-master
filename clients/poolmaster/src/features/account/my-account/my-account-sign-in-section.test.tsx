@@ -19,7 +19,7 @@ describe('My account › Sign-in', () => {
     primeMyAccount();
     mockApi.changeUserPassword.mockResolvedValue({ data: { success: true } });
 
-    renderMyAccount();
+    renderMyAccount('/my-account/sign-in');
 
     await openPasswordDialog();
     typePasswords('OldPassword1', 'NewPassword1');
@@ -38,7 +38,7 @@ describe('My account › Sign-in', () => {
   it('refuses a repeat that does not match the new password, and sends nothing', async () => {
     primeMyAccount();
 
-    renderMyAccount();
+    renderMyAccount('/my-account/sign-in');
 
     const dialog = await openPasswordDialog();
     typePasswords('OldPassword1', 'NewPassword1', 'NewPassword2');
@@ -54,7 +54,7 @@ describe('My account › Sign-in', () => {
       error: { error: { code: 'INVALID_CURRENT_PASSWORD', kind: 'VALIDATION', message: 'Current password is incorrect.' } },
     });
 
-    renderMyAccount();
+    renderMyAccount('/my-account/sign-in');
 
     const dialog = await openPasswordDialog();
     typePasswords('WrongPassword1', 'NewPassword1');
@@ -66,7 +66,7 @@ describe('My account › Sign-in', () => {
   it('opens with empty boxes again after Escape closes it', async () => {
     primeMyAccount();
 
-    renderMyAccount();
+    renderMyAccount('/my-account/sign-in');
 
     const dialog = await openPasswordDialog();
     typePasswords('OldPassword1', 'NewPassword1');

@@ -1,12 +1,13 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { MemoryRouter } from 'react-router';
+import { MemoryRouter, useLocation } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { listContestEntriesQueryKey, listMyContestEntriesQueryKey } from '@/lib/api';
-import { Toaster } from '@/features/shared/ui';
+import { EmptyState, Toaster } from '@/features/shared/ui';
 import { bindApiMocks } from '@/test/msw-api';
 import { firstEntryAction } from './start-entry-action';
 import { StartEntryButton } from './start-entry-button';
+import { useStartEntry } from './use-start-entry';
 import { myContestEntriesData } from '../test/contest-admin-fixtures';
 
 const { enterContestMock } = vi.hoisted(() => ({ enterContestMock: vi.fn() }));
@@ -86,5 +87,62 @@ describe('StartEntryButton — the action it names', () => {
       </QueryClientProvider>,
     );
     expect(screen.getByTestId('start')).toHaveAttribute('data-action', 'join-draw');
+  });
+});
+
+type EnteredContest = Parameters<typeof useStartEntry>[0];
+
+function StartsFromEmptyList({ contest }: { contest: EnteredContest }) {
+  return (
+    <>
+      <EmptyState action={useStartEntry(contest, { leagueCode: 'BIGDAWGS', testId: 'start' })} title="No entries yet" />
+      <output data-testid="address">{useLocation().pathname}</output>
+    </>
+  );
+}
+
+function renderAction(contest: Partial<EnteredContest>) {
+  render(
+    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+      <MemoryRouter>
+        <StartsFromEmptyList contest={{ entryRefusal: null, id: 'contest-1', membersPick: true, myEntryIds: [], ...contest }} />
+        <Toaster />
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+
+describe('useStartEntry — starting an entry as an action in a shared slot', () => {
+  it.each([
+    [{}, 'Make your picks', 'make-picks'],
+    [{ membersPick: false }, 'Join the draw', 'join-draw'],
+    [{ myEntryIds: ['entry-1'] }, 'Create another entry', 'add-entry'],
+  ] as const)('with %o offers "%s" and names it %s', (contest, label, name) => {
+    renderAction({ ...contest, myEntryIds: 'myEntryIds' in contest ? [...contest.myEntryIds] : [] });
+    expect(screen.getByRole('button', { name: label })).toHaveAttribute('data-action', name);
+  });
+
+  it('offers nothing while the API refuses the viewer an entry', () => {
+    renderAction({ entryRefusal: 'TEAM_ENTRIES_USED' });
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  it('opens the new entry\'s pick screen once the API has made it', async () => {
+    enterContestMock.mockResolvedValue({ data: { entry: { id: 'entry-9' } } });
+    renderAction({});
+
+    fireEvent.click(screen.getByTestId('start'));
+
+    await waitFor(() => expect(screen.getByTestId('address')).toHaveTextContent(/\/contests\/contest-1\/entries\/entry-9/));
+  });
+
+  it('stays on the page when the API refuses, and says why in the app message', async () => {
+    enterContestMock.mockResolvedValue({ error: { error: { code: 'CONTEST_ENTRY_LIMIT_REACHED', kind: 'CONFLICT', message: REFUSAL } }, status: 409 });
+    renderAction({});
+
+    fireEvent.click(screen.getByTestId('start'));
+
+    expect(await screen.findByTestId('app-toast')).toHaveTextContent(REFUSAL);
+    expect(screen.getByTestId('address')).toHaveTextContent(/^\/$/);
   });
 });
