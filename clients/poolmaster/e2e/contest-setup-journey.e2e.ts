@@ -308,13 +308,14 @@ async function clickAndWrite(page: Page, control: Locator, method: string, pathP
   return new URL(response.url()).pathname;
 }
 
-/** Each field member's price in the entry's room, by its choice's test id; none in a contest with no prices. */
-async function roomPrices(page: Page, contestId: string, entryId: string): Promise<ReadonlyMap<string, number>> {
+/** What a lineup's steps read of the entry's room: each field member's price by its choice's test id (none in a contest with no prices), and the lowest tiebreaker guess it takes. */
+async function roomFacts(page: Page, contestId: string, entryId: string): Promise<{ priceOf: ReadonlyMap<string, number>; lowestTiebreaker: number | null }> {
   const answer = await page.request.get(`/api/v1/selections/${contestId}?entryId=${entryId}`);
   expect(answer.ok(), `GET the picks room of contest ${contestId} answered ${answer.status()}`).toBe(true);
-  const { selectionGroups } = (await answer.json()) as { selectionGroups: { participants: { sportEventParticipantId: string; price?: number | null }[] }[] | null };
-  return new Map((selectionGroups ?? []).flatMap((group) => group.participants)
+  const { selectionGroups, tiebreaker } = (await answer.json()) as { tiebreaker: { min: number } | null; selectionGroups: { participants: { sportEventParticipantId: string; price?: number | null }[] }[] | null };
+  const priceOf = new Map((selectionGroups ?? []).flatMap((group) => group.participants)
     .flatMap(({ sportEventParticipantId, price }) => (typeof price === 'number' ? [[`contest-entry-participant-${sportEventParticipantId}`, price] as const] : [])));
+  return { priceOf, lowestTiebreaker: tiebreaker?.min ?? null };
 }
 
 /**
@@ -326,8 +327,8 @@ async function roomPrices(page: Page, contestId: string, entryId: string): Promi
 async function completeEntry(page: Page, contestId: string, entryId: string): Promise<void> {
   const selections = `/api/v1/selections/${contestId}`;
   // Each screen is known by a control only its loaded content shows, never a frame that renders
-  // before its data: a lineup by its submit, a squares board by its first box.
-  const lineup = page.getByTestId('contest-entry-submit');
+  // before its data: a lineup by its first list, a squares board by its first box.
+  const lineup = page.locator('[data-testid^="contest-entry-group-list-"]').first();
   const gamePicks = page.getByTestId('pick-em-finish-save').or(page.getByTestId('bracket-finish-save'));
   const draw = page.getByTestId('contest-entry-draw-pending');
   const squares = page.getByTestId('squares-box-0-0');
@@ -385,26 +386,27 @@ async function completeEntry(page: Page, contestId: string, entryId: string): Pr
     return;
   }
 
-  // A lineup: the builder opens the next tier with room after each saved pick, so the next field
-  // member to take is the first offered one not taken yet, until the entry can be submitted. The
+  // A lineup: every list is open, so the next field member to take is the first offered one not
+  // taken yet, until the entry can be submitted. The
   // template's own counts decide how many; the loop ends when the field offers none untaken. Under
   // a salary cap the cheapest offered goes first: the dearest together never fit it (#4428).
-  const priceOf = await roomPrices(page, contestId, entryId);
-  const submit = page.getByTestId('contest-entry-submit');
+  const { priceOf, lowestTiebreaker } = await roomFacts(page, contestId, entryId);
+  const submit = page.getByTestId('contest-entry-finish-save');
   const taken = new Set<string>();
   while (!(await submit.isEnabled())) {
     const offered = page.locator('[data-testid^="contest-entry-participant-"]');
     await expect(offered.first()).toBeVisible();
     const testIds = await offered.evaluateAll((elements) => elements.map((element) => element.getAttribute('data-testid') ?? ''));
-    const next = testIds.filter((testId) => !taken.has(testId))
+    // A row's facts carry its test id as a prefix, so a choice is an id the room priced or, with no prices, one with no fact suffix.
+    const next = testIds.filter((testId) => !/-fact-\d+$/.test(testId) && !taken.has(testId))
       .sort((left, right) => (priceOf.get(left) ?? 0) - (priceOf.get(right) ?? 0)).at(0);
     if (next === undefined) throw new Error(`the lineup offers no field member it has not taken, with ${String(taken.size)} taken`);
     await clickAndWrite(page, page.getByTestId(next), 'PUT', `${selections}/entries/${entryId}/picks/`);
     taken.add(next);
-    await expect(page.getByTestId(next.replace('-participant-', '-selected-'))).toBeVisible();
+    await expect(page.getByTestId(next)).toHaveAttribute('aria-pressed', 'true');
   }
-  const tiebreaker = page.getByTestId('contest-entry-tiebreaker-select');
-  if ((await tiebreaker.count()) > 0) await tiebreaker.selectOption({ index: 1 });
+  const tiebreaker = page.getByTestId('contest-entry-finish-tiebreakerValue');
+  if ((await tiebreaker.count()) > 0) await tiebreaker.fill(String(lowestTiebreaker));
   await expect(submit).toBeEnabled();
   expect(await clickAndWrite(page, submit, 'POST', `${selections}/entries/${entryId}/`)).toMatch(/\/submit$/);
 }

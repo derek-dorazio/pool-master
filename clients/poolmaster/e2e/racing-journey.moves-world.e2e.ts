@@ -275,12 +275,12 @@ test('act 3: a new member joins by the link and submits one driver from each tie
     for (const { fieldEntryId } of state.picks) {
       await expect(page.getByTestId(`contest-entry-participant-${fieldEntryId}`)).toBeVisible();
       await submitAndRead(page, `contest-entry-participant-${fieldEntryId}`, 'PUT', `/api/v1/selections/${state.contestId}/entries/${state.entryId}/picks/${fieldEntryId}`);
-      await expect(page.getByTestId(`contest-entry-selected-${fieldEntryId}`)).toBeVisible();
+      await expect(page.getByTestId(`contest-entry-participant-${fieldEntryId}`)).toHaveAttribute('aria-pressed', 'true');
     }
-    await expect(page.getByTestId('contest-entry-tiebreaker-select')).toHaveCount(0);
+    await expect(page.getByTestId('contest-entry-finish-tiebreakerValue')).toHaveCount(0);
     await submitAndRead(
       page,
-      'contest-entry-submit',
+      'contest-entry-finish-save',
       'POST',
       `${await entrySlotRoute(page.request, state.contestId, state.entryId, state.raceId)}/submit`,
     );

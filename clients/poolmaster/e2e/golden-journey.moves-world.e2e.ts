@@ -8,7 +8,7 @@ import {
 import { expectOk } from './helpers/admin-api';
 import { closeFieldParticipant, openFieldParticipant } from './helpers/event-field';
 import { readCsrfToken, shownJoinUrl, submitAndRead } from './helpers/browser-writes';
-import { entrySlotRoute } from './helpers/entry-slots';
+import { entrySlotRoute, lowestTiebreaker } from './helpers/entry-slots';
 import { readOpenedLineup } from './helpers/opened-lineup';
 import { removeJourneyRun, type JourneyRun } from './helpers/journey-teardown';
 import { goldenEventName, loadedEvent, playLoadedSet, refusedRows, scoresDueOf, setOf } from './helpers/loaded-world';
@@ -508,9 +508,7 @@ test.describe('the member journey, acts 1-3', () => {
 
     await test.step('pick one golfer from each tier, set the tiebreaker, submit', async () => {
       for (const fieldEntryId of state.fieldEntryIds) {
-        // The builder opens the first incomplete tier and advances to the next one after each
-        // saved pick, so each golfer appears on its own. Toggling a tier by hand would race that
-        // advance and could close the very tier it just opened.
+        // Every tier is open, each a list of its golfers.
         await expect(page.getByTestId(`contest-entry-participant-${fieldEntryId}`)).toBeVisible();
         await submitAndRead(
           page,
@@ -518,15 +516,15 @@ test.describe('the member journey, acts 1-3', () => {
           'PUT',
           `/api/v1/selections/${state.contestId}/entries/${state.entryId}/picks/${fieldEntryId}`,
         );
-        await expect(page.getByTestId(`contest-entry-selected-${fieldEntryId}`)).toBeVisible();
+        await expect(page.getByTestId(`contest-entry-participant-${fieldEntryId}`)).toHaveAttribute('aria-pressed', 'true');
       }
-      // Any offered value: the tiebreaker is required, its value is not under test.
-      await page.getByTestId('contest-entry-tiebreaker-select').selectOption({ index: 1 });
+      // Any value the room takes: the tiebreaker is required, its value is not under test.
+      await page.getByTestId('contest-entry-finish-tiebreakerValue').fill(await lowestTiebreaker(page.request, state.contestId, state.entryId));
       // The button submits the entry with the tiebreaker, in one request (#481, #4313); only a submitted entry
       // counts on the leaderboard and at settlement, so wait for the submit itself.
       await submitAndRead(
         page,
-        'contest-entry-submit',
+        'contest-entry-finish-save',
         'POST',
         `${await entrySlotRoute(page.request, state.contestId, state.entryId, state.eventId)}/submit`,
       );
@@ -543,16 +541,16 @@ test.describe('the member journey, acts 1-3', () => {
       await page.getByTestId(`contest-board-edit-entry-${state.entryId}`).click();
       await expect(page.getByTestId('contest-entry-builder-heading')).toBeVisible();
       for (const fieldEntryId of state.fieldEntryIds) {
-        await expect(page.getByTestId(`contest-entry-selected-${fieldEntryId}`)).toBeVisible();
+        await expect(page.getByTestId(`contest-entry-participant-${fieldEntryId}`)).toHaveAttribute('aria-pressed', 'true');
       }
     });
 
     await test.step('rename the submitted entry on its pick screen with Save, then find the new name on the contest page', async () => {
       const name = e2eName('Entry', run.runId);
-      await page.getByTestId('contest-entry-name-input').fill(name);
+      await page.getByTestId('contest-entry-finish-entryName').fill(name);
       const renamed = await submitAndRead<{ entry: { name: string } }>(
         page,
-        'contest-entry-save',
+        'contest-entry-finish-save',
         'PATCH',
         `/api/v1/contests/${state.contestId}/entries/${state.entryId}`,
       );
@@ -574,26 +572,28 @@ test.describe('the member journey, acts 1-3', () => {
       );
       state.budgetEntryId = created.entry.id;
       const budgetEntryId = created.entry.id;
-      await expect(page.getByTestId('contest-entry-budget-builder')).toBeVisible();
+      await expect(page.getByTestId('contest-entry-spend')).toBeVisible();
 
       for (const fieldEntryId of over) {
         await submitAndRead(page, `contest-entry-participant-${fieldEntryId}`, 'PUT', `/api/v1/selections/${budgetContestId}/entries/${budgetEntryId}/picks/${fieldEntryId}`);
-        await expect(page.getByTestId(`contest-entry-selected-${fieldEntryId}`)).toBeVisible();
+        await expect(page.getByTestId(`contest-entry-participant-${fieldEntryId}`)).toHaveAttribute('aria-pressed', 'true');
       }
-      // Over the cap the page says so and Submit stays disabled, whatever the tiebreaker.
-      await expect(page.getByTestId('contest-entry-over-budget')).toBeVisible();
-      await page.getByTestId('contest-entry-tiebreaker-select').selectOption({ index: 1 });
-      await expect(page.getByTestId('contest-entry-finish-status')).toContainText(`over the ${dollars(state.salaryCap)} salary cap`);
-      await expect(page.getByTestId('contest-entry-submit')).toBeDisabled();
+      // Over the cap the page shows the cap and a spend past it, and Submit is held with the reason, whatever the tiebreaker.
+      await expect(page.getByTestId('contest-entry-salary-cap')).toHaveText(dollars(state.salaryCap));
+      await expect(page.getByTestId('contest-entry-budget-remaining')).toContainText('-$');
+      const tiebreaker = await lowestTiebreaker(page.request, budgetContestId, budgetEntryId);
+      await page.getByTestId('contest-entry-finish-tiebreakerValue').fill(tiebreaker);
+      await expect(page.getByTestId('contest-entry-finish-save')).toBeDisabled();
+      await expect(page.getByTestId('contest-entry-finish-save')).toHaveAccessibleDescription('Your picks cost more than the salary cap. Remove one before you submit.');
 
       // The swap: tap the dearest golfer off, then add the next cheapest.
-      await submitAndRead(page, `contest-entry-selected-${swapOut}`, 'DELETE', `/api/v1/selections/${budgetContestId}/entries/${budgetEntryId}/picks/${swapOut}`);
+      await submitAndRead(page, `contest-entry-participant-${swapOut}`, 'DELETE', `/api/v1/selections/${budgetContestId}/entries/${budgetEntryId}/picks/${swapOut}`);
       await submitAndRead(page, `contest-entry-participant-${swapIn}`, 'PUT', `/api/v1/selections/${budgetContestId}/entries/${budgetEntryId}/picks/${swapIn}`);
-      await expect(page.getByTestId('contest-entry-over-budget')).toHaveCount(0);
-      await page.getByTestId('contest-entry-tiebreaker-select').selectOption({ index: 1 });
+      await expect(page.getByTestId('contest-entry-budget-remaining')).not.toContainText('-$');
+      await page.getByTestId('contest-entry-finish-tiebreakerValue').fill(tiebreaker);
       await submitAndRead(
         page,
-        'contest-entry-submit',
+        'contest-entry-finish-save',
         'POST',
         `${await entrySlotRoute(page.request, budgetContestId, state.budgetEntryId, state.eventId)}/submit`,
       );

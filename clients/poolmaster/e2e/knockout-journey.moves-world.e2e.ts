@@ -295,12 +295,12 @@ test('act 3: a new member joins by the link and submits one team from each tier,
       const choice = page.getByTestId(`contest-entry-participant-${pick.id}`);
       await expect(choice).toContainText(`(${String(pick.seedNumber)}) ${pick.participant.name}`);
       await submitAndRead(page, `contest-entry-participant-${pick.id}`, 'PUT', `/api/v1/selections/${state.contestId}/entries/${state.entryId}/picks/${pick.id}`);
-      await expect(page.getByTestId(`contest-entry-selected-${pick.id}`)).toBeVisible();
+      await expect(page.getByTestId(`contest-entry-participant-${pick.id}`)).toHaveAttribute('aria-pressed', 'true');
     }
-    await expect(page.getByTestId('contest-entry-tiebreaker-select')).toHaveCount(0);
+    await expect(page.getByTestId('contest-entry-finish-tiebreakerValue')).toHaveCount(0);
     await submitAndRead(
       page,
-      'contest-entry-submit',
+      'contest-entry-finish-save',
       'POST',
       `${await entrySlotRoute(page.request, state.contestId, state.entryId, state.eventId)}/submit`,
     );

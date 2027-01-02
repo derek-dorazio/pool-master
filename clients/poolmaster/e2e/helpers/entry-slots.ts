@@ -17,3 +17,12 @@ export async function entrySlotIdOf(request: APIRequestContext, contestId: strin
 export async function entrySlotRoute(request: APIRequestContext, contestId: string, entryId: string, sportEventId: string): Promise<string> {
   return `/api/v1/selections/${contestId}/entries/${entryId}/slots/${await entrySlotIdOf(request, contestId, sportEventId)}`;
 }
+
+/** The lowest tiebreaker guess an entry's picks room takes, as the box takes it typed: for a step that needs any valid guess. */
+export async function lowestTiebreaker(request: APIRequestContext, contestId: string, entryId: string): Promise<string> {
+  const response = await request.get(`/api/v1/selections/${contestId}?entryId=${entryId}`);
+  expect(response.ok(), `GET the picks room of contest ${contestId} answered ${response.status()}`).toBe(true);
+  const { tiebreaker } = await response.json() as { tiebreaker: { min: number } | null };
+  if (tiebreaker === null) throw new Error(`contest ${contestId} asks for no tiebreaker`);
+  return String(tiebreaker.min);
+}
