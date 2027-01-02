@@ -1,8 +1,10 @@
-import { act, render, screen } from "@testing-library/react";
+import { act, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
+import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ReadOnlyDetailModal } from "./modal-templates";
+import { SectionRow, SectionRows } from "./section-card";
 
 // The dialog frame is private to the dialog types, so it is tested through one of them.
 describe("the shared dialog frame", () => {
@@ -84,6 +86,34 @@ describe("the shared dialog frame", () => {
       runFrames();
 
       expect(screen.getByRole("button", { name: "Something else" })).toHaveFocus();
+    });
+
+    it("goes to the next row when the row it was opened from leaves between the close and the next frame", async () => {
+      const user = userEvent.setup();
+      const runFrames = holdFrames();
+      function OpenedFromARow() {
+        const [names, setNames] = useState(["Ann", "Bo", "Cy"]);
+        const [open, setOpen] = useState(false);
+        return (
+          <MemoryRouter>
+            <SectionRows>
+              {names.map((name) => <SectionRow aside={<button onClick={() => setOpen(true)} type="button">{`Open ${name}`}</button>} key={name} name={name} />)}
+            </SectionRows>
+            <button onClick={() => setNames(["Ann", "Cy"])} type="button">Bo leaves</button>
+            <ReadOnlyDetailModal detailContent={<p>Invite link</p>} onCancel={() => setOpen(false)} onOpenChange={setOpen} open={open} title="Bo" />
+          </MemoryRouter>
+        );
+      }
+      render(<OpenedFromARow />);
+
+      await user.click(screen.getByRole("button", { name: "Open Bo" }));
+      await user.click(screen.getByRole("button", { name: "Close modal" }));
+      // The row leaves on its own, as a read coming back does: nobody presses anything.
+      fireEvent.click(screen.getByRole("button", { name: "Bo leaves" }));
+      expect(screen.queryByRole("button", { name: "Open Bo" })).not.toBeInTheDocument();
+      runFrames();
+
+      expect(screen.getByRole("button", { name: "Open Cy" })).toHaveFocus();
     });
   });
 

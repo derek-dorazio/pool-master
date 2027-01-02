@@ -4,8 +4,8 @@ import { actionOf } from "./action-of";
 import { ExpandableRow } from "./expandable-row";
 import { ExpandableRows } from "./expandable-rows";
 import { FaqList } from "./faq-list";
-import { SectionRows } from "./section-card";
-import { EmptyState } from "./state";
+import { SectionCard } from "./section-card";
+import { LoadingState } from "./state";
 import { Text } from "./text";
 import type { GalleryMeta } from "../../../../.storybook/inventory";
 
@@ -33,9 +33,9 @@ const meta = {
         notWhen: [
           { when: "the rows are fixed, such as a form's folded part", use: { ExpandableRow } },
           { when: "the rows are questions and answers", use: { FaqList } },
-          { when: "no row opens", use: { SectionRows } },
+          { when: "no row opens", use: { SectionCard } },
         ],
-        builtFrom: [{ EmptyState }],
+        builtFrom: [{ LoadingState }],
       },
     ],
   },
