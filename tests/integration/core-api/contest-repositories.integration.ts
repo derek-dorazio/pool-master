@@ -3317,17 +3317,22 @@ describe('What settlement saves of a survivor contest and a slot\'s tiebreaker (
     const { contest: other, firstSlot: otherSlot } = await twoWeeks('Other revisions');
     await repos().slotStandings.saveSettledRevisions(other.id, [{ contestSeasonSlotId: otherSlot, resultsRevision: 4 }]);
 
+    const versionOf = async (contestId: string) => (await getPrisma().contest.findUniqueOrThrow({ where: { id: contestId }, select: { updatedAt: true } })).updatedAt.getTime();
+    const [versionBefore, otherVersionBefore] = [await versionOf(contest.id), await versionOf(other.id)];
     const { statements: sameRevision } = await recordStatements(() => repos().slotStandings.saveSettledRevisions(contest.id, [{ contestSeasonSlotId: firstSlot, resultsRevision: 0 }, { contestSeasonSlotId: secondSlot, resultsRevision: 0 }]));
     // A slot of another contest named under this one is not written: the write is the contest's own slots'.
     const { statements: twoRevisions } = await recordStatements(() => repos().slotStandings.saveSettledRevisions(contest.id, [{ contestSeasonSlotId: firstSlot, resultsRevision: 2 }, { contestSeasonSlotId: otherSlot, resultsRevision: 9 }]));
     const { result: read, statements: readStatements } = await recordStatements(() => repos().slotStandings.findSlotRevisions(contest.id));
 
     const updates = (statements: ReadonlyArray<{ sql: string }>) => statements.filter((statement) => statement.sql.startsWith('UPDATE')).length;
-    expect([updates(sameRevision), updates(twoRevisions), updates(readStatements)]).toEqual([1, 2, 0]);
+    expect([updates(sameRevision), updates(twoRevisions), updates(readStatements)]).toEqual([2, 3, 0]);
     expect(new Map(read.map((slot) => [slot.contestSeasonSlotId, [slot.resultsRevision, slot.settledResultsRevision, slot.statusSetByHand]]))).toEqual(new Map([[firstSlot, [0, 2, false]], [secondSlot, [0, 0, false]]]));
     expect((await repos().slotStandings.findSlotRevisions(other.id)).map((slot) => [slot.contestSeasonSlotId, slot.settledResultsRevision])).toEqual(expect.arrayContaining([[otherSlot, 4]]));
     const { statements: none } = await recordStatements(() => repos().slotStandings.saveSettledRevisions(contest.id, []));
     expect(updates(none)).toBe(0);
+    // The contest's saved results changed, so its version moves and its boards are read again (#3089); another contest's stays.
+    expect(await versionOf(contest.id)).toBeGreaterThan(versionBefore);
+    expect(await versionOf(other.id)).toBe(otherVersionBefore);
     await expect(repos().slotStandings.findSlotRevisions(randomUUID())).resolves.toEqual([]);
   });
 

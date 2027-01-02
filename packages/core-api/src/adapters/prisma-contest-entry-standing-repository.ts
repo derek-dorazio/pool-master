@@ -25,6 +25,7 @@ import type {
 } from '@poolmaster/shared/db';
 import { RosterPickPool } from '@poolmaster/shared/db';
 import type { ContestClient } from '../composition/model-owners';
+import { updateContest } from './prisma-contest-repository';
 
 export class PrismaContestEntryStandingRepository implements ContestEntryStandingRepository {
   constructor(private readonly prisma: ContestClient) {}
@@ -362,7 +363,12 @@ export class PrismaContestEntrySlotStandingRepository implements ContestEntrySlo
     // One statement per distinct revision, never one per slot.
     const slotIdsOf = new Map<number, string[]>();
     for (const { contestSeasonSlotId, resultsRevision } of slots) slotIdsOf.set(resultsRevision, [...(slotIdsOf.get(resultsRevision) ?? []), contestSeasonSlotId]);
-    await this.prisma.$transaction([...slotIdsOf].map(([settledResultsRevision, slotIds]) => settledRevisionUpdate(this.prisma, contestId, slotIds, settledResultsRevision)));
+    // The contest's saved results are as of these revisions now: its version moves with them, so a
+    // board kept for the results it replaced is read again (#3089).
+    await this.prisma.$transaction([
+      ...[...slotIdsOf].map(([settledResultsRevision, slotIds]) => settledRevisionUpdate(this.prisma, contestId, slotIds, settledResultsRevision)),
+      updateContest(this.prisma, contestId, {}),
+    ]);
   }
 }
 
