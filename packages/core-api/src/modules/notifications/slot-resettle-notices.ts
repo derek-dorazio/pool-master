@@ -1,9 +1,9 @@
 /**
  * The root admins' word on an automatic Re-settle (#3060, G2): a correction to a settled slot
- * re-settled it by itself, or it could not (some contests were never settled again, or the slot's
- * games stopped completing it), and the slot's findings stay open for them. Called by the
- * Re-settle's own jobs (`SlotResettleService`) when they finish or give up; a root admin's own
- * Re-settle tells no one but the commissioners.
+ * settled it again by itself, or it could not (some contests were not settled again, the slot's
+ * games stopped completing it, or its championship year takes no change), and the slot's findings
+ * stay open for them. Called by the close of the slot's settle job (`SlotResettleService`); a
+ * root admin's own Re-settle tells no one but the commissioners.
  */
 import { eventNameLabel, slotLabel } from '@poolmaster/shared/display-strings';
 import type { FastifyBaseLogger } from 'fastify';
@@ -29,10 +29,11 @@ export interface SlotResettleTold {
   outcome: SlotResettleOutcome;
   contests: SlotResettleContestLine[];
   /**
-   * When the Re-settle was asked for (a correction's: when it was due): with the slot, what the
-   * email is about, so one Re-settle is told once, whichever job tells it and however often.
+   * The slot's results revision the settle ran at (#4553): with the slot, what the email is about,
+   * so each correction of a slot is told once, however often its job closes, and a later run that
+   * settles what this one left tells nothing more.
    */
-  requestedAt: Date;
+  resultsRevision: number;
 }
 
 export class SlotResettleNotices {
@@ -60,7 +61,7 @@ export class SlotResettleNotices {
     const eventAdminUrl = buildSportEventAdminUrl(this.deps.appBaseUrl, sportEvent);
     const states = await this.deps.email.sendMany('SLOT_RESETTLED_AUTOMATICALLY', rootAdmins.map((user) => ({
       to: emailRecipientOf(user),
-      about: { kind: EmailSubjectKind.SLOT_RESETTLE, seasonSlotId: told.seasonSlotId, requestedAt: told.requestedAt },
+      about: { kind: EmailSubjectKind.SLOT_RESETTLE, seasonSlotId: told.seasonSlotId, resultsRevision: told.resultsRevision },
       data: {
         firstName: user.firstName || user.username,
         eventName: eventNameLabel(sportEvent),

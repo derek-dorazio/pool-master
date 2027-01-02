@@ -4,7 +4,7 @@
  */
 
 import type { Prisma } from '@prisma/client';
-import { ContestStatus, RosterPickResult, type BackgroundJobRequest, type SettledRosterPick, type SettledSurvivorWeekOutcome } from '@poolmaster/shared/domain';
+import { ContestStatus, RosterPickResult, type BackgroundJobRequest, type CoveredSlotRevision, type SettledRosterPick, type SettledSurvivorWeekOutcome } from '@poolmaster/shared/domain';
 import type {
   BackgroundJobRepository,
   ContestEntrySlotStandingRepository,
@@ -332,6 +332,29 @@ export class PrismaContestEntrySlotStandingRepository implements ContestEntrySlo
     }
     await this.prisma.$transaction([...groups.values()].map(({ values, slotIds }) => settledSlotsUpdate(this.prisma, contestId, slotIds, values)));
   }
+
+  async findSlotRevisions(contestId: string): Promise<CoveredSlotRevision[]> {
+    const rows = await this.prisma.contestSeasonSlot.findMany({
+      where: { contestId },
+      select: { id: true, settledResultsRevision: true, seasonSlot: { select: { id: true, resultsRevision: true, statusSetAt: true } } },
+      orderBy: { id: 'asc' },
+    });
+    return rows.map(({ id, settledResultsRevision, seasonSlot }) => ({
+      contestSeasonSlotId: id,
+      seasonSlotId: seasonSlot.id,
+      resultsRevision: seasonSlot.resultsRevision,
+      settledResultsRevision,
+      statusSetByHand: seasonSlot.statusSetAt !== null,
+    }));
+  }
+
+  async saveSettledRevisions(contestId: string, slots: readonly Pick<CoveredSlotRevision, 'contestSeasonSlotId' | 'resultsRevision'>[]): Promise<void> {
+    if (slots.length === 0) return;
+    // One statement per distinct revision, never one per slot.
+    const slotIdsOf = new Map<number, string[]>();
+    for (const { contestSeasonSlotId, resultsRevision } of slots) slotIdsOf.set(resultsRevision, [...(slotIdsOf.get(resultsRevision) ?? []), contestSeasonSlotId]);
+    await this.prisma.$transaction([...slotIdsOf].map(([settledResultsRevision, slotIds]) => settledRevisionUpdate(this.prisma, contestId, slotIds, settledResultsRevision)));
+  }
 }
 
 /** The columns a contest's and a covered slot's saved standing share, as the ports answer them. */
@@ -368,6 +391,11 @@ function toSettledRosterPick({ result, scoredValue }: { result: RosterPickResult
 /** The one statement that saves the same settled values on several of a contest's covered slots (#3969). */
 function settledSlotsUpdate(prisma: ContestClient, contestId: string, contestSeasonSlotIds: readonly string[], values: Omit<SettledSlot, 'contestSeasonSlotId'>) {
   return prisma.contestSeasonSlot.updateMany({ where: { contestId, id: { in: [...contestSeasonSlotIds] } }, data: values });
+}
+
+/** The one statement that saves the revision several of a contest's covered slots were taken in at (#4553). */
+function settledRevisionUpdate(prisma: ContestClient, contestId: string, contestSeasonSlotIds: readonly string[], settledResultsRevision: number) {
+  return prisma.contestSeasonSlot.updateMany({ where: { contestId, id: { in: [...contestSeasonSlotIds] } }, data: { settledResultsRevision } });
 }
 
 /** The id of a standing the same transaction wrote, which is there: its write precedes this read. */

@@ -19,6 +19,7 @@ import type { FastifyBaseLogger } from 'fastify';
 import type {
   BackgroundJobRepository,
   ContestRepository,
+  SeasonSlotDue,
   SlotStatusRepository,
   SportEventRepository,
   SportEventRow,
@@ -65,11 +66,11 @@ import { activateEventContestsJob, type EventContestsJobPayload } from './event-
 import { DISCARD_BACKGROUND_JOB, QueuesJobs, RunAgainLater, type BackgroundJobAnswer } from '../background-jobs/background-job-outcome';
 
 /** What one contest's settle on a finished slot answers the slot's job. */
-type SettledSlotContest = Pick<ContestSettlementSummary, 'slotsSettled' | 'completed' | 'waiting' | 'notLive'>;
+type SettledSlotContest = Pick<ContestSettlementSummary, 'slotsSettled' | 'completed' | 'waiting' | 'notLive' | 'corrected'>;
 
 export interface FinishedSportEventSettlement {
-  /** The contests a finished slot settles (18.A), each with its name: every one covering it still to complete, squares aside. */
-  contestsToSettleOnSlot(seasonSlotId: string): Promise<{ id: string; name: string }[]>;
+  /** The contests a slot is due on at its results revision (18.A, #4553), each with its name. */
+  contestsDueOnSlot(slot: SeasonSlotDue): Promise<{ id: string; name: string }[]>;
   /** Settles one contest as its covered slots stand (18.A), open or live, or says it waits on final box scores. */
   settleContest(contestId: string, input: { settleAt: Date }): Promise<SettledSlotContest>;
   /** As `settleContest`, for a slot that completed: a contest that has still to go live settles nothing and says so (#2927). */
@@ -94,7 +95,7 @@ export interface EventSettlementDeps {
   /** Reads whether the event's go-live job is still to run (#2927): a read of the job table, never the queue (#3152). */
   activeJobs: Pick<BackgroundJobRepository, 'hasActiveJob'>;
   /** Where a finished slot's job reads whether the slot completed or was cancelled, as it runs (#3014). */
-  slots: Pick<SlotStatusRepository, 'findSlots' | 'findStatus'>;
+  slots: Pick<SlotStatusRepository, 'findSlots' | 'findSettleState'>;
 }
 
 /** Who drove the transition: an admin by hand, or the lifecycle scheduler. */
@@ -309,22 +310,25 @@ export class EventLifecycleService {
   }
 
   /**
-   * The SETTLE_SLOT_CONTESTS job's list (18.A, #4552): a Season slot completed or was cancelled, so
-   * each contest covering it still to settle, live or still open, is an item of the job, in the one
-   * read there is, which gives each its name. Whether the slot is settled is read from the slot as
-   * the job runs (#3014), never carried in the payload: a slot not found or not settled fails the
-   * job for good. The set is fixed here: a contest created after settles with its own slots.
+   * The SETTLE_SLOT_CONTESTS job's list (18.A, #4552, #4553): each contest the job's own slot is
+   * due on is an item of the job, live or still open, in the one read there is, which gives each
+   * its name. The job is the same whatever queued it (the slot finishing, a correction to its
+   * results, a root admin's Re-settle): the slot's results revision, read here as the job runs
+   * (#3014) and never carried in the payload, says which contests are due. A slot not found, or
+   * one still being played that nothing has settled, fails the job for good. The set is fixed
+   * here: a contest created after settles with its own slots.
    */
   async listSlotContestsToSettle(payload: SettleSlotContestsJobPayload): Promise<JobItemRequest[]> {
-    await this.settledSlotStatus(payload);
-    const contests = await this.settlement.contestSettlement.contestsToSettleOnSlot(payload.seasonSlotId);
+    const slot = await this.slotDue(payload);
+    const contests = await this.settlement.contestSettlement.contestsDueOnSlot(slot);
     return contests.map(({ id, name }) => ({ subject: { kind: BackgroundJobSubjectKind.CONTEST, id }, name }));
   }
 
   /**
-   * One item of the SETTLE_SLOT_CONTESTS job (18.A, #4552): one contest covering the finished slot
+   * One item of the SETTLE_SLOT_CONTESTS job (18.A, #4552): one contest the slot is due on
    * settles, as its covered slots then stand. Settlement is idempotent, so a second try settles
-   * only what is left. It answers how many slots it froze, and the contest itself when it completed.
+   * only what is left. It answers how many slots it froze, and the contest itself when it completed,
+   * with the jobs that tell of a corrected result when it replaced one (#4553).
    *
    * It waits on two things, each with a stated end:
    * - The contest going live (#2927). Settling never takes a contest live, so a completed slot's
@@ -344,12 +348,12 @@ export class EventLifecycleService {
   async settleSlotContest(payload: SettleSlotContestsJobPayload, item: JobItemRequest, context: Pick<JobItemContext, 'listedAt'>): Promise<JobItemAnswer> {
     const contestId = item.subject.id;
     if (contestId === undefined) throw new PermanentBackgroundJobError(`The settle of slot ${payload.seasonSlotId} has an item that names no contest`);
-    const slotStatus = await this.settledSlotStatus(payload);
+    const slot = await this.slotDue(payload);
     const sportEventId = 'sportEventId' in payload ? payload.sportEventId : null;
     const now = this.now();
     const settleAt = new Date(payload.settleAt);
     // Only a completed slot an event plays waits for its contests to go live.
-    const waitsToGoLive = sportEventId !== null && slotStatus === SeasonSlotStatus.COMPLETED;
+    const waitsToGoLive = sportEventId !== null && slot.status === SeasonSlotStatus.COMPLETED;
     const settle = () => (waitsToGoLive
       ? this.settlement.contestSettlement.settleContestOnceLive(contestId, { settleAt })
       : this.settlement.contestSettlement.settleContest(contestId, { settleAt }));
@@ -381,21 +385,25 @@ export class EventLifecycleService {
         failsWith: 'Final box scores never arrived',
       }));
     }
-    return { changedCount: settled.slotsSettled + (settled.completed ? 1 : 0) };
+    const done = { changedCount: settled.slotsSettled + (settled.completed ? 1 : 0) };
+    return settled.corrected.length === 0 ? done : new JobItemQueues(settled.corrected, done);
   }
 
   /**
-   * The status of the settled slot a settle job names, read as the job runs (#3014). A slot is
-   * settled once it is COMPLETED or CANCELLED, and stays so; one not found or not settled fails the
-   * job, or its item, for good.
+   * The slot a settle job names as its contests are due on it, read as the job runs (#3014): its
+   * status and its results revision. A slot is finished once it is COMPLETED or CANCELLED, and
+   * stays so; one still being played is settled only where a contest played on one Game settled
+   * on it before and its results were corrected since (#2019), so at revision 0 it has nothing to
+   * settle. One not found, or not finished at revision 0, fails the job, or its item, for good.
    */
-  private async settledSlotStatus(payload: SettleSlotContestsJobPayload): Promise<SeasonSlotStatus> {
-    const status = await this.settlement.slots.findStatus(payload.seasonSlotId);
-    if (status === null || !isSlotStatusSettled(status)) {
+  private async slotDue(payload: SettleSlotContestsJobPayload): Promise<SeasonSlotDue & { status: SeasonSlotStatus }> {
+    const slot = await this.settlement.slots.findSettleState(payload.seasonSlotId);
+    const finished = slot !== null && isSlotStatusSettled(slot.status);
+    if (slot === null || (!finished && slot.resultsRevision === 0)) {
       const of = 'sportEventId' in payload ? ` of event ${payload.sportEventId}` : '';
-      throw new PermanentBackgroundJobError(`Slot ${payload.seasonSlotId}${of} cannot settle its contests: ${status === null ? 'it was not found' : `it is ${status}, not settled`}`);
+      throw new PermanentBackgroundJobError(`Slot ${payload.seasonSlotId}${of} cannot settle its contests: ${slot === null ? 'it was not found' : `it is ${slot.status}, not settled`}`);
     }
-    return status;
+    return { seasonSlotId: payload.seasonSlotId, resultsRevision: slot.resultsRevision, finished, status: slot.status };
   }
 
   /**

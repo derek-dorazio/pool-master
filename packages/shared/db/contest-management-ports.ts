@@ -1,4 +1,5 @@
 import type {
+  CoveredSlotRevision,
   BackgroundJobRequest,
   ContestConfigTemplate,
   OfferedTemplate,
@@ -835,6 +836,22 @@ export interface ContestEntrySlotStandingRepository {
    * tiebreaker or game count while the slot plays.
    */
   saveSettledSlots(contestId: string, slots: readonly SettledSlot[]): Promise<void>;
+  /**
+   * Each covered slot of the contest with the revision its results must be settled at, the
+   * revision the contest last took it in at, and whether a root admin set its status by hand
+   * (#4553): the settle's first read, before any result, so what it saves is never newer than
+   * what it read. One statement.
+   * Called by: `ContestSettlementService`, at the start of every settle.
+   * Don't use for: whether a slot has settled (`findSlotsSettled`, `findSettledGameSlots`).
+   */
+  findSlotRevisions(contestId: string): Promise<CoveredSlotRevision[]>;
+  /**
+   * Saves the results revision the contest's settle took each of these covered slots in at
+   * (`ContestSeasonSlot.settledResultsRevision`, #4553), whether or not it saved standings for
+   * them. Settlement is its one writer. One statement per distinct revision; none for no slots.
+   * Don't use for: what a slot's settle saved for every entry (`saveSettledSlots`).
+   */
+  saveSettledRevisions(contestId: string, slots: readonly Pick<CoveredSlotRevision, 'contestSeasonSlotId' | 'resultsRevision'>[]): Promise<void>;
 }
 
 /** What a covered slot's settle saved for every entry alike (#3969). */

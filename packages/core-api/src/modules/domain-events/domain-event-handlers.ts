@@ -14,7 +14,7 @@ import {
   rateLeagueOnScoresWrittenHandler,
   rateLeagueOnSlotCompletedHandler,
 } from '../player-ratings/rate-league-players-job';
-import { settleFinishedSlotContestsHandler } from '../contests/settle-slot-job-requests';
+import { settleCorrectedSlotContestsHandler, settleFinishedSlotContestsHandler } from '../contests/settle-slot-job-requests';
 import { syncCreatedSeasonHandler } from '../events/league-events-sync-job';
 import {
   tellCommissionersResultsCorrectedHandler,
@@ -47,7 +47,6 @@ import { sendYearInReviewHandler } from '../history/year-review-job-requests';
 import { sendContestEntryReminderHandler } from '../notifications/entry-reminder-job';
 import { tellMemberJoinedHandler } from '../notifications/member-joined-job';
 import { welcomeJoinerHandler } from '../leagues/join-welcome-job';
-import { resettleCorrectedSlotHandler } from '../events/slot-resettle-job-requests';
 import { syncFieldOfPlaceableMatchesHandler, syncScoresOfLatePlacedGamesHandler } from '../ingestion/event-sync-job-requests';
 import { CLEAR_EVENT_PAGES_ON } from '../event-pages/clear-event-pages-job';
 import { DomainEventType } from './domain-event';
@@ -125,7 +124,7 @@ export const DOMAIN_EVENT_HANDLERS = {
   [DomainEventType.CONTEST_EVENT_STANDINGS_FROZEN]: [tellLiveStandingsOnStandingsFrozenHandler],
   [DomainEventType.CONTEST_RESULTS_CORRECTED]: [tellCommissionersResultsCorrectedHandler, flagCrownedCupCorrectionHandler],
   // A correction to a settled slot re-settles it by itself a quiet window later (#3060).
-  [DomainEventType.SETTLED_SLOT_CORRECTED]: [resettleCorrectedSlotHandler],
+  [DomainEventType.SETTLED_SLOT_CORRECTED]: [settleCorrectedSlotContestsHandler],
   // A sport league's new lock profile works out again the locks of its events still ahead (#3080).
   [DomainEventType.SPORT_LEAGUE_LOCK_PROFILE_CHANGED]: [refreshLockProfileLocksHandler],
   // A root admin's new Season has its slate read at once (#1995).

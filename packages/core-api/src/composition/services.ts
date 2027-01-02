@@ -326,13 +326,14 @@ export function buildSeasonCompetitionStatusService(adapters: ModulePorts, deps:
   });
 }
 
-export function buildProviderSyncFindingService(adapters: ModulePorts, deps: Omit<ProviderSyncFindingServiceDeps, 'repository' | 'kindDefinitions' | 'actionDefinitions' | 'slotDefinitions' | 'slotNamePatterns' | 'queuedJobs'>): ProviderSyncFindingService {
+export function buildProviderSyncFindingService(adapters: ModulePorts, deps: Omit<ProviderSyncFindingServiceDeps, 'repository' | 'kindDefinitions' | 'actionDefinitions' | 'slotDefinitions' | 'slotNamePatterns' | 'queuedJobs' | 'slotRevisions'>): ProviderSyncFindingService {
   return new ProviderSyncFindingService({
     ...deps,
     repository: adapters.providerSyncFindings,
     kindDefinitions: adapters.syncFindingKindDefinitions,
     actionDefinitions: adapters.syncFindingActionDefinitions,
     queuedJobs: adapters.backgroundJobs,
+    slotRevisions: adapters.slotStatuses,
     slotDefinitions: adapters.slotDefinitions,
     slotNamePatterns: adapters.providerDefinitionMappings,
   });

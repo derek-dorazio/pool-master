@@ -263,9 +263,6 @@ enum PrismaBackgroundJobType {
   VOID_UNPLAYED_GAME_PICKS
   BACKFILL_RATING_BOX_SCORES
   SETTLE_SLOT_CONTESTS
-  RESETTLE_SLOT_CONTESTS
-  RESETTLE_CONTEST
-  CLOSE_RESETTLED_SLOT_FINDINGS
   CONTEST_RESULTS_CORRECTED_EMAILS
   BUILD_PLAYER_TIER_SETS
   CROWN_DUE_CUPS
@@ -2114,7 +2111,7 @@ model EmailSubjectContestResettle {
 
 /// An email about a Season slot's Re-settle (#3060): the root admins told a correction re-settled
 /// the slot by itself, or that it could not.
-/// Definitive for: which slot and which Re-settle (when it was first asked for or due) an email to its recipient was about; the unique key says once.
+/// Definitive for: which slot and which results revision an email to its recipient was about; the unique key says once.
 model EmailSubjectSlotResettle {
   /// Source: FK (EmailMessage). Write: ONCE.
   emailMessageId String                 @id @map("email_message_id") @db.Uuid
@@ -2129,15 +2126,15 @@ model EmailSubjectSlotResettle {
   /// The Season slot re-settled.
   /// Source: FK (SportLeagueSeasonCompetitionSlot). Write: ONCE.
   seasonSlotId   String                 @map("season_slot_id") @db.Uuid
-  /// When the Re-settle was asked for, or (a correction's) when it was due: one email per Re-settle,
-  /// whichever of its jobs tells it, however often a job runs again.
-  /// Source: COPY (the Re-settle job's payload). Write: ONCE.
-  requestedAt    DateTime               @map("requested_at") @db.Timestamptz
+  /// The slot's results revision the settle that told it ran at (#4553): one email per slot and
+  /// revision, however often its job closes.
+  /// Source: COPY (SportLeagueSeasonCompetitionSlot.resultsRevision). Write: ONCE.
+  resultsRevision Int                   @map("results_revision")
 
   emailMessage EmailMessage                     @relation(fields: [emailMessageId, subjectKind, templateKey, recipientKey], references: [id, subjectKind, templateKey, recipientKey], onDelete: Cascade, map: "email_subject_slot_resettles_email_message_fkey")
   seasonSlot   SportLeagueSeasonCompetitionSlot @relation(fields: [seasonSlotId], references: [id], onDelete: Cascade)
 
-  @@unique([templateKey, recipientKey, seasonSlotId, requestedAt])
+  @@unique([templateKey, recipientKey, seasonSlotId, resultsRevision])
   @@index([seasonSlotId])
   @@map("email_subject_slot_resettles")
 }
@@ -3476,12 +3473,6 @@ model Contest {
   /// completes, and for contests completed before it was kept.
   /// Source: SYSTEM (settlement's move to Final). Write: ONCE.
   settledAt                DateTime?           @map("settled_at") @db.Timestamptz
-  /// When a root admin's Re-settle last settled the contest again (18.B, domain-model-concepts §4 *Not in the model*): only the latest
-  /// is kept. A Re-settle's contest job skips a contest already re-settled at or after the Re-settle
-  /// began, and its findings close once every contest covering the slot has one at or after it.
-  /// Null for a contest never re-settled. The Re-settle itself is its jobs' rows.
-  /// Source: SYSTEM (the RESETTLE_CONTEST job). Write: UPDATED.
-  resettledAt              DateTime?           @map("resettled_at") @db.Timestamptz
   /// When the entry reminder sweep next looks at the contest (#1170): its next reminder's moment,
   /// the end of the quiet hours after it opened, or once its events or their times change. Null
   /// when no reminder is left; the sweep reads only contests whose moment has come.
@@ -4146,6 +4137,14 @@ model ContestSeasonSlot {
   /// voided pick leaves out), or a live board's game count.
   /// Source: COMPUTED (settlement). Write: SYNCED.
   countedGameCount                   Int?     @map("counted_game_count")
+  /// The slot's results revision (`SportLeagueSeasonCompetitionSlot.resultsRevision`) at which this
+  /// contest's settle last took the slot in (#4553), whether or not it saved anything for it: a
+  /// contest settled once over all its slots takes a finished slot in and saves nothing until its
+  /// last one finishes. Null until a settle first takes it in. Below the slot's revision, or null
+  /// on a finished slot, the slot is due on this contest (`slotsDueOf`), which is all it says:
+  /// nothing reads "is this slot settled" from it (`findSlotsSettled`, `countedGameCount`).
+  /// Source: COPY (the slot's `resultsRevision`, read before the settle read any result). Write: SYNCED.
+  settledResultsRevision             Int?     @map("settled_results_revision")
   createdAt                          DateTime @default(now()) @map("created_at") @db.Timestamptz
 
   /// The composite key keeps the slot's Season the contest's own.
@@ -7768,6 +7767,19 @@ model SportLeagueSeasonCompetitionSlot {
   statusSetAt                    DateTime?               @map("status_set_at") @db.Timestamptz
   /// Source: FK (User). Write: UPDATED.
   statusSetByUserId              String?                 @map("status_set_by_user_id") @db.Uuid
+  /// The revision its results must be settled at (#4553): 0 until a result of the slot is corrected
+  /// after a contest settled on it, or a root admin asks for a Re-settle; each raises it by one
+  /// (`SlotStatusRepository.raiseResultsRevision`, the one writer), in the unit of work that stores
+  /// the corrected value. A contest's settle saves the revision it read before it read any result
+  /// (`ContestSeasonSlot.settledResultsRevision`), so a slot a contest saved at a lower revision is
+  /// settled again by the ordinary settle (`slotsDueOf`). A counter, never a time: nothing
+  /// compares clocks.
+  /// Don't use for: whether the slot's games complete it (`isSlotChangedAfterCompleted`).
+  /// Source: SYSTEM (the correction's raise, or a root admin's Re-settle). Write: UPDATED.
+  resultsRevision                Int                     @default(0) @map("results_revision")
+  /// When `resultsRevision` was last raised; null while it is 0. Shown only: no rule compares it.
+  /// Source: SYSTEM (with `resultsRevision`). Write: UPDATED.
+  resultsRevisedAt               DateTime?               @map("results_revised_at") @db.Timestamptz
   /// Source: COPY (SportLeagueCompetitionSlot.seriesFormat). Write: ONCE.
   seriesFormat                   PrismaSeriesFormat      @map("series_format")
   /// Source: COPY (SportLeagueCompetitionSlot.seriesGames). Write: ONCE.

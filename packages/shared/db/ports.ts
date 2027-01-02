@@ -1388,6 +1388,15 @@ export interface UnfinishedRankedContest {
   rankedTopN: number;
 }
 
+/** A Season slot as its settle job names it to the contests it is due on (#4553). */
+export interface SeasonSlotDue {
+  seasonSlotId: string;
+  /** The revision the slot's results must be settled at, read by the caller before this. */
+  resultsRevision: number;
+  /** Whether the slot is COMPLETED or CANCELLED: a slot still being played is due only where it was taken in before. */
+  finished: boolean;
+}
+
 export interface ContestRepository {
   /**
    * The contest's own columns, joining nothing and remembered for the request; null when there is
@@ -1574,16 +1583,31 @@ export interface ContestRepository {
    */
   countCancellationReach(input: { sportEventRoundMatchId: string; gameOneId: string | null; squaresStatuses: readonly Contest['status'][] }): Promise<{ pickContestCount: number; pickCount: number; squaresContestCount: number }>;
   /**
-   * The contests in any of these statuses that one Season slot runs (18.A), oldest first, each by
-   * id with its name: those covering it, but a contest played on one Game (squares), which goes
-   * live and settles with that Game. A finished slot's settle job lists them as its items (#4552),
-   * in one read however many cover it. None for a slot that does not exist.
-   * Don't use for: how many there are (`countCoveringSeasonSlot`).
+   * The contests one Season slot is due on (#4553), oldest first, each by id with its name, in one
+   * read however many cover it: every contest past DRAFT covering the slot that last took it in at
+   * a revision below `resultsRevision`, and, once the slot is `finished`, every one that never took
+   * it in, but a contest played on one Game (squares), whose first settle is its Game's. The slot's
+   * settle job lists them as its items. None for a slot that does not exist.
+   * Called by: `ContestSettlementService.contestsDueOnSlot`.
+   * Don't use for: how many there are (`countDueOnSeasonSlot`), or every contest a slot runs
+   * (`countCoveringSeasonSlot`).
+   * Cases:
+   * - finished: taken in at a lower revision, or never taken in
+   * - in-play: taken in at a lower revision only
    */
-  findCoveringSeasonSlot(seasonSlotId: string, statuses: readonly Contest['status'][]): Promise<{ id: string; name: string }[]>;
+  findDueOnSeasonSlot(slot: SeasonSlotDue): Promise<{ id: string; name: string }[]>;
   /**
-   * How many contests `findCoveringSeasonSlot` lists for the slot and statuses, and how many
-   * leagues they are in: what a root admin is told a slot's start takes live (#3300). One count,
+   * How many contests `findDueOnSeasonSlot` lists for the slot: what the settle job's close asks
+   * before it resolves the slot's correction findings. One count.
+   * Called by: `ContestSettlementService.countDueOnSlot`.
+   * Cases:
+   * - finished: taken in at a lower revision, or never taken in
+   * - in-play: taken in at a lower revision only
+   */
+  countDueOnSeasonSlot(slot: SeasonSlotDue): Promise<number>;
+  /**
+   * How many contests in any of these statuses one Season slot runs (those covering it, but a
+   * contest played on one Game), and how many leagues they are in: what a root admin is told a slot's start takes live (#3300). One count,
    * however many cover it.
    * Don't use for: the boards a field row's change moves (`countOnEvent`).
    */
@@ -1595,8 +1619,8 @@ export interface ContestRepository {
    */
   countOnEvent(sportEventId: string, statuses: readonly Contest['status'][]): Promise<ContestReach>;
   /**
-   * What finishing the slot reaches (#3300): `settles`, the contests `findCoveringSeasonSlot`
-   * lists for it and the leagues they are in, and `finishes`, those of them whose every other
+   * What finishing the slot reaches (#3300): `settles`, the contests `countCoveringSeasonSlot`
+   * counts for it and the leagues they are in, and `finishes`, those of them whose every other
    * covered slot is already over, so they go final with it. Two counts, however many cover it.
    */
   countFinishingWithSeasonSlot(seasonSlotId: string, statuses: readonly Contest['status'][]): Promise<SlotFinishReach>;

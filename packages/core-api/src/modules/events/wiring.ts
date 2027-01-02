@@ -184,7 +184,7 @@ export interface EventPorts {
   readonly providerDefinitionMappings: Pick<ProviderDefinitionMappingRepository, 'namesPosition' | 'findSlotNamePatterns'>;
   readonly providerRemap: ProviderRemapRows;
   readonly providerSyncFindings: Pick<ProviderSyncFindingRepository, 'countOpen' | 'resolveOpenBelowError'>;
-  readonly slotStatuses: Pick<SlotStatusRepository, 'findSlots' | 'findStatus'>;
+  readonly slotStatuses: Pick<SlotStatusRepository, 'findSlots' | 'findSettleState'>;
   readonly slotTiebreakers: Pick<SlotTiebreakerRepository, 'findChoice' | 'findChoicesByEvent' | 'findTiebreakerGameIds'>;
   readonly sportEventContests: Pick<SportEventContestReader, 'countAllOnEvent' | 'countPicksOfRow' | 'findContests' | 'findPickedRowIds'>;
   readonly sportEventParticipants: Pick<SportEventParticipantRepository, 'createMany' | 'delete' | 'deleteMany' | 'findBracketTeams' | 'findById' | 'findBySportEvent' | 'findFieldForEvent' | 'findFieldRow' | 'findFieldRowStatus' | 'findFieldTeams' | 'findOnField' | 'findSlotField' | 'findTeamRows' | 'hasField' | 'isSeated' | 'updateMany'>;
