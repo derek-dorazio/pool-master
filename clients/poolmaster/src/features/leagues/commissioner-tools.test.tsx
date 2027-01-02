@@ -230,6 +230,16 @@ describe('Commissioner tools guard', () => {
     expect(listLeagueMembersMock).not.toHaveBeenCalled();
   });
 
+  it('leaves the start date out of the League settings header, with no empty label, when the API sends none', async () => {
+    primeMocks({ league: { createdAt: undefined } });
+
+    renderCommissionerTools();
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'League settings' })).toBeInTheDocument();
+    expect(screen.getByTestId('league-settings-page-header')).toHaveTextContent('Platinum plan');
+    expect(screen.getByTestId('league-settings-page-header')).not.toHaveTextContent('Created');
+  });
+
   it('opens Contest types inside Commissioner tools with Contests lit, since it sits beside Create contest', async () => {
     primeMocks();
 
