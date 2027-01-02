@@ -6,7 +6,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import type { EmailMessageRecord } from '@poolmaster/shared/db';
-import { EmailSubjectKind, NO_EMAIL_SUBJECT, emailDay, emailSlotSet, type EmailLeagueSubjectQuery, type EmailSubject } from '@poolmaster/shared/domain';
+import { EmailSubjectKind, EventNoticeStage, NO_EMAIL_SUBJECT, emailDay, emailSlotSet, type EmailLeagueSubjectQuery, type EmailSubject } from '@poolmaster/shared/domain';
 import { LOCK_LIMIT, recordStatements, statementShape } from '../statement-log';
 import { contestOnEvents, entrySlotIdsOfRow } from '../../support/contest-rows';
 import { freshEventEdition, createEventOnRoundSlots } from '../../support/event-edition';
@@ -216,7 +216,7 @@ describe('email subjects: every kind recorded once', () => {
       ['CONTEST_ENTRY_REMINDER', { kind: EmailSubjectKind.CONTEST_EVENT_COUNTDOWN, contestId, sportEventId, hoursBefore: 24 }, { leagueId, contestId }],
       ['CONTEST_ENTRY_REMINDER', { kind: EmailSubjectKind.CONTEST_SLOT, contestId, contestSeasonSlotId: rows.contestSeasonSlotId }, { leagueId, contestId }],
       ['CONTEST_ENTRY_REMINDER_SEND', { kind: EmailSubjectKind.CONTEST_ENTRY_REMINDER_SEND, contestEntryReminderSendId: rows.reminderSendId }, { leagueId, contestId }],
-      ['EVENT_COMING_UP', { kind: EmailSubjectKind.LEAGUE_SLOT_SET, leagueId, seasonSlotIds: emailSlotSet([rows.seasonSlotId]) }, { leagueId }],
+      ['EVENT_NOTICE', { kind: EmailSubjectKind.LEAGUE_SLOT_SET, leagueId, stage: EventNoticeStage.COMING_UP, seasonSlotIds: emailSlotSet([rows.seasonSlotId]) }, { leagueId }],
       ['EVENT_WEEKLY_DIGEST', { kind: EmailSubjectKind.LEAGUE_DAY, leagueId, day: emailDay('2026-06-01') }, { leagueId }],
       ['LEAGUE_MEMBER_JOINED', { kind: EmailSubjectKind.LEAGUE_MEMBERSHIP, leagueMembershipId: rows.membershipId, joinedAt: rows.startDate }, { leagueId }],
       ['LEAGUE_PLAN_PREVIEW_ENDING', { kind: EmailSubjectKind.LEAGUE_PLAN_RENEWAL, leagueId, renewsAt: rows.startDate, reminderDays: 7 }, { leagueId }],
@@ -342,7 +342,7 @@ describe('email subjects: what the database refuses', () => {
     const to = `slots-${RUN}@integration.test`;
     const prisma = getPrisma();
     // A recorded slot-set email, whose subject row's set is then written as each bad set.
-    const { message } = await repository().record(email('EVENT_COMING_UP', { kind: EmailSubjectKind.LEAGUE_SLOT_SET, leagueId, seasonSlotIds: emailSlotSet([randomUUID()]) }, to, { leagueId }));
+    const { message } = await repository().record(email('EVENT_NOTICE', { kind: EmailSubjectKind.LEAGUE_SLOT_SET, leagueId, stage: EventNoticeStage.READY, seasonSlotIds: emailSlotSet([randomUUID()]) }, to, { leagueId }));
     const writeSet = (seasonSlotIds: string) => prisma.$executeRawUnsafe(
       `UPDATE email_subject_league_slot_sets SET season_slot_ids = ${seasonSlotIds} WHERE email_message_id = $1::uuid`, message.id);
 

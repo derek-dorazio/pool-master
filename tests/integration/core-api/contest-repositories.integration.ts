@@ -2,7 +2,7 @@ import { seedContest as seedContestRow, seedEvent as seedEventRow, seedLeague as
 import { asTestLaidJob, viaJobHandler, calledVia, TEST_JOB_START } from '../../support/in-memory-background-jobs';
 import { testDomainEvents } from '../../support/domain-events';
 import { randomUUID } from 'node:crypto';
-import { JobSchedule, BackgroundJobStatus, BackgroundJobType, contestEntrySlotStatus, ContestEntryStatus, ContestStatus, entrySlotIdsOf, LeagueStatus, eventOfCoveredSlot, type ContestEntry, LeaguePaymentKind, ContestType, ScoringDefinition, SeasonSlotStatus, Sport, TemplateCoverageMode, type ContestRules, type ContestScoring, TiebreakerKind, EmailSubjectKind, emailSlotSet, type EmailSubject, SurvivorWeekOutcome, SurvivorWeekCause, onlyOne, startingSlotOf, type ContestCoveredSlot } from '@poolmaster/shared/domain';
+import { JobSchedule, BackgroundJobStatus, BackgroundJobType, contestEntrySlotStatus, ContestEntryStatus, ContestStatus, entrySlotIdsOf, LeagueStatus, eventOfCoveredSlot, type ContestEntry, LeaguePaymentKind, ContestType, ScoringDefinition, SeasonSlotStatus, Sport, TemplateCoverageMode, type ContestRules, type ContestScoring, TiebreakerKind, EmailSubjectKind, EventNoticeStage, emailSlotSet, type EmailSubject, SurvivorWeekOutcome, SurvivorWeekCause, onlyOne, startingSlotOf, type ContestCoveredSlot } from '@poolmaster/shared/domain';
 import { RosterPickPool, type ContestCreate, type ContestEntrySlotStandingWrite, type EmailMessageRecord, type SurvivorSettledSeason, type SurvivorSettledWeek } from '@poolmaster/shared/db';
 import {
   
@@ -2590,28 +2590,28 @@ describe('EmailMessageRepository.findTold (#877, #2418)', () => {
 });
 
 describe('EmailMessageRepository.findLeaguesTold (#893, #1169, #2418)', () => {
-  it('lists, for each slot set asked about, each league with an email of the template about that whole set, whatever order its slots came in, and none for a larger set or another template', async () => {
+  it('lists, for each slot set asked about, each league with an email of the template about that whole set, whatever order its slots came in, and none for a larger set or the event notice\'s other stage', async () => {
     const first = await createLeagueAndEvent();
     const second = await createLeagueAndEvent();
     const third = await createLeagueAndEvent();
     const outbox = integrationOwners().email.emailMessages;
     const [slotA, slotB, slotC] = [randomUUID(), randomUUID(), randomUUID()];
-    const aboutSet = (leagueId: string, ids: string[]): EmailSubject => ({ kind: EmailSubjectKind.LEAGUE_SLOT_SET, leagueId, seasonSlotIds: emailSlotSet(ids) });
-    const record = (templateKey: 'EVENT_COMING_UP' | 'EVENT_READY_FOR_CONTESTS', leagueId: string, ids: string[], user: string) =>
-      outbox.record(skippedEmail(templateKey, aboutSet(leagueId, ids), user, first.suffix, { leagueId }));
-    await record('EVENT_COMING_UP', first.league.id, [slotA, slotB], 'casey');
-    await record('EVENT_COMING_UP', first.league.id, [slotA, slotB], 'jordan');
+    const aboutSet = (stage: EventNoticeStage, leagueId: string, ids: string[]): EmailSubject => ({ kind: EmailSubjectKind.LEAGUE_SLOT_SET, leagueId, stage, seasonSlotIds: emailSlotSet(ids) });
+    const record = (stage: EventNoticeStage, leagueId: string, ids: string[], user: string) =>
+      outbox.record(skippedEmail('EVENT_NOTICE', aboutSet(stage, leagueId, ids), user, first.suffix, { leagueId }));
+    await record(EventNoticeStage.COMING_UP, first.league.id, [slotA, slotB], 'casey');
+    await record(EventNoticeStage.COMING_UP, first.league.id, [slotA, slotB], 'jordan');
     // The same set, its slots named the other way round.
-    await record('EVENT_COMING_UP', second.league.id, [slotB, slotA], 'casey');
-    await record('EVENT_COMING_UP', third.league.id, [slotA, slotB, slotC], 'casey');
-    await record('EVENT_READY_FOR_CONTESTS', third.league.id, [slotC], 'casey');
-    const asked = (ids: string[]) => ({ kind: EmailSubjectKind.LEAGUE_SLOT_SET, seasonSlotIds: emailSlotSet(ids) }) as const;
+    await record(EventNoticeStage.COMING_UP, second.league.id, [slotB, slotA], 'casey');
+    await record(EventNoticeStage.COMING_UP, third.league.id, [slotA, slotB, slotC], 'casey');
+    await record(EventNoticeStage.READY, third.league.id, [slotC], 'casey');
+    const asked = (ids: string[], stage: EventNoticeStage = EventNoticeStage.COMING_UP) => ({ kind: EmailSubjectKind.LEAGUE_SLOT_SET, stage, seasonSlotIds: emailSlotSet(ids) }) as const;
 
-    const { result, statements } = await recordStatements(() => outbox.findLeaguesTold({ templateKey: 'EVENT_COMING_UP', abouts: [asked([slotA, slotB]), asked([slotC]), asked([slotA])] }));
-    expect(result).toEqual([new Set([first.league.id, second.league.id]), new Set(), new Set()]);
+    const { result, statements } = await recordStatements(() => outbox.findLeaguesTold({ templateKey: 'EVENT_NOTICE', abouts: [asked([slotA, slotB]), asked([slotC]), asked([slotA]), asked([slotC], EventNoticeStage.READY)] }));
+    expect(result).toEqual([new Set([first.league.id, second.league.id]), new Set(), new Set(), new Set([third.league.id])]);
     expect(statements).toHaveLength(1);
-    await expect(outbox.findLeaguesTold({ templateKey: 'EVENT_READY_FOR_CONTESTS', abouts: [asked([slotA, slotB])] })).resolves.toEqual([new Set()]);
-    await expect(outbox.findLeaguesTold({ templateKey: 'EVENT_COMING_UP', abouts: [] })).resolves.toEqual([]);
+    await expect(outbox.findLeaguesTold({ templateKey: 'EVENT_NOTICE', abouts: [asked([slotA, slotB], EventNoticeStage.READY)] })).resolves.toEqual([new Set()]);
+    await expect(outbox.findLeaguesTold({ templateKey: 'EVENT_NOTICE', abouts: [] })).resolves.toEqual([]);
   });
 });
 
