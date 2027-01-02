@@ -214,7 +214,14 @@ export class JobItemSteps {
       return;
     }
     logger?.info({ action: 'backgroundJobs.listed', data: { jobId: job.id, type: job.type, items: 0 } }, 'Background job listed no items; it closes now');
-    await this.close({ ...job, step: BackgroundJobStep.CLOSE, itemCount: 0 }, handler, payload);
+    // The job is at its close now, and so is this try's claim: a close that throws fails the try at CLOSE.
+    const atClose: BackgroundJob = { ...job, step: BackgroundJobStep.CLOSE, itemCount: 0 };
+    try {
+      await this.close(atClose, handler, payload);
+    } catch (err) {
+      if (err instanceof ClaimLostError) throw err;
+      throw new JobStepFailure(atClose, err);
+    }
   }
 
   /**
@@ -321,6 +328,16 @@ export class JobItemSteps {
       }
       await this.tries.recordFailure(tried, job, err);
     }
+  }
+}
+
+/**
+ * A step that threw after its try moved the job to another step (a job that listed nothing closes
+ * in the same try): the failure is recorded against the claim as it stands now, which `job` is.
+ */
+export class JobStepFailure extends Error {
+  constructor(readonly job: BackgroundJob, override readonly cause: unknown) {
+    super('A job step failed after its try moved the job on');
   }
 }
 

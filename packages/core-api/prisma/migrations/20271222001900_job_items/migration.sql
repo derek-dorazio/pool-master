@@ -64,9 +64,10 @@ ALTER TABLE "job_items" ADD CONSTRAINT "job_items_completed_when_finished" CHECK
 );
 ALTER TABLE "job_items" ADD CONSTRAINT "job_items_attempts_check" CHECK ("attempts" >= 0);
 
--- A slot settle queued or running before this migration has no step and would never list: it
--- starts at its list, as one queued after does. A finished one keeps none.
-UPDATE "background_jobs" SET "step" = 'LIST' WHERE "type" = 'SETTLE_SLOT_CONTESTS' AND "status" IN ('QUEUED', 'RUNNING');
+-- A slot settle queued, running or failed before this migration has no step and would never
+-- list, when it runs or is run again: it starts at its list, as one queued after does. One that
+-- succeeded keeps none.
+UPDATE "background_jobs" SET "step" = 'LIST' WHERE "type" = 'SETTLE_SLOT_CONTESTS' AND "status" IN ('QUEUED', 'RUNNING', 'FAILED');
 
 -- The per-contest settle job retires (#4552): a slot's settle is one job with an item per contest.
 -- Its rows go with it; a contest one of them had not settled is settled by a Re-settle of its slot.

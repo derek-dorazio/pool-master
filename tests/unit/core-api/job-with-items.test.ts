@@ -515,6 +515,26 @@ describe('a job with items: slots and tasks (#4552)', () => {
     expect(settleJob(context.jobs)).toMatchObject({ status: BackgroundJobStatus.RUNNING, step: BackgroundJobStep.CLOSE, attempts: 2 });
   });
 
+  it('records the failure of a close that throws in the try that listed nothing, and retries the job at its close without listing again', async () => {
+    let closes = 0;
+    const context = setup({ items: [], close: async () => {
+      closes += 1;
+      if (closes === 1) throw new Error('The close could not write');
+    } });
+    await context.queueSettle();
+
+    await context.runner.drain();
+
+    const failed = settleJob(context.jobs);
+    expect([failed.status, failed.step, failed.lastError]).toEqual([BackgroundJobStatus.QUEUED, BackgroundJobStep.CLOSE, 'The close could not write']);
+
+    context.time.advance(expectDefined(RETRIES[0]));
+    await context.runner.drain();
+
+    expect(settleJob(context.jobs).status).toBe(BackgroundJobStatus.SUCCEEDED);
+    expect([context.list.mock.calls.length, closes]).toEqual([1, 2]);
+  });
+
   it('fails a job for good, saving no item, when its list names one subject twice', async () => {
     const [pool] = contests(1);
     const context = setup({ items: [expectDefined(pool), { ...expectDefined(pool), name: 'Pool 1 again' }] });

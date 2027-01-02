@@ -47,7 +47,7 @@ import { BACKGROUND_JOB_PAYLOADS, type BackgroundJobPayload } from './background
 import { DISCARD_BACKGROUND_JOB, QueuesJobs, RunAgainLater, type AnyBackgroundJobOutcome, type BackgroundJobAnswer, type BackgroundJobEnd } from './background-job-outcome';
 import { ClaimSlots } from './claim-slots';
 import { ClaimLostError, JobTries, type FailureMark, type TryWords } from './job-tries';
-import { JobItemSteps, type WithItems } from './job-with-items';
+import { JobItemSteps, JobStepFailure, type WithItems } from './job-with-items';
 
 /** The runner's part of the system config, which the composition root hands it (`backgroundJobRunnerTuning`). */
 export interface BackgroundJobRunnerTuning {
@@ -454,7 +454,9 @@ export class BackgroundJobRunner {
         this.tries.lostClaim(job);
         return;
       }
-      await this.tries.recordFailure(job, job, err, { itemErrorCount: 0 });
+      // A job that listed nothing and whose close then threw is at its close: the failure is that claim's.
+      const failed = err instanceof JobStepFailure ? err.job : job;
+      await this.tries.recordFailure(failed, failed, err instanceof JobStepFailure ? err.cause : err, { itemErrorCount: 0 });
     }
   }
 
