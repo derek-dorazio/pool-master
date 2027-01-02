@@ -123,10 +123,12 @@ import {
   boardCheckTimesOf,
   soonestAfter,
   listCheckTimesOf,
+  splitLeadingContests,
+  topStandingsOf,
   enteredContestCheckFactsOf,
 } from '@poolmaster/shared/domain';
 import { type EventName } from '@poolmaster/contract';
-import { CONTEST_EVENT_NOT_IN_CONTEST, type BracketLeaderboardResponse, type ContestEntryDetailDto, type MyContestEntrySummaryDto, type OpenContestUsageDto } from '@poolmaster/shared/dto';
+import { CONTEST_EVENT_NOT_IN_CONTEST, type BracketLeaderboardResponse, type ContestEntryDetailDto, type ContestEntryStandingSummaryDto, type MyContestEntrySummaryDto, type OpenContestUsageDto } from '@poolmaster/shared/dto';
 import { toLiveSurvivorPick } from '../../mappers/contest-entry-standing.mapper';
 import {
   toContestEntryDetail,
@@ -587,10 +589,27 @@ export class ContestService {
    * Don't use for: one contest whole (`getContestDetail`), or the viewer's entries (`listMyLeagueEntries`).
    */
   async listCurrentContests(leagueId: string, viewer: ContestViewer): Promise<CurrentContestListView> {
+    const current = await this.currentContestsOf(leagueId, viewer);
+    return { ...current, noneInAnyView: current.contests.length === 0 && !(await this.deps.contests.hasAnyInLeague(leagueId)) };
+  }
+
+  /**
+   * The league's current contests as League Home shows them (`getLeagueHomeContests`, #4267): the few
+   * that lead it, and every other (`splitLeadingContests`), with when to read them again.
+   * Returns: the rows of `listCurrentContests`, from the same read and in its order.
+   * Loads: what `currentContestsOf` loads and nothing more: splitting them reads nothing, and no
+   * standing of a live one is read (`getTopStandings`).
+   * Don't use for: a list of every current contest (`listCurrentContests`).
+   */
+  async getLeagueHomeContests(leagueId: string, viewer: ContestViewer): Promise<LeagueHomeContestsView> {
+    const { contests, times } = await this.currentContestsOf(leagueId, viewer);
+    return { ...splitLeadingContests(contests), times };
+  }
+
+  /** The league's current contests in their one order, each with its two times and whether it takes entries, and when they are read again: what its list and League Home are both made from. */
+  private async currentContestsOf(leagueId: string, viewer: ContestViewer): Promise<Pick<CurrentContestListView, 'contests' | 'times'>> {
     const contests = await this.listByLeague(leagueId, viewer);
-    if (contests.length === 0) {
-      return { contests: [], noneInAnyView: !(await this.deps.contests.hasAnyInLeague(leagueId)), times: listCheckTimesOf([], this.now()) };
-    }
+    if (contests.length === 0) return { contests: [], times: listCheckTimesOf([], this.now()) };
     // Its two times read the event a contest starts on; whether it takes entries reads every event of an
     // OPEN one, and is no on status alone for any other, so their later events are not read.
     const eventIds = [...new Set(contests.flatMap((contest) => (contest.status === ContestStatus.OPEN ? contest.sportEventIds : startingSlotOf(contest)?.sportEventId ?? [])))];
@@ -615,7 +634,6 @@ export class ContestService {
     return {
       contests: inCurrentContestOrder(listed.map((each) => each.contest), timesById).flatMap((contest) => timesById.get(contest.id) ?? []),
       times: listCheckTimesOf(listed.map(({ contest, locksAt, startsAt }) => ({ contestStatus: contest.status, closesAt: locksAt, changeTimes: [startsAt], changesUnseen: false })), now),
-      noneInAnyView: false,
     };
   }
 
@@ -1088,6 +1106,27 @@ export class ContestService {
     const head = await this.leaderboardContest(contestId, requesterUserId);
     const read = await this.narrowedRead(head, requesterUserId, await this.rosterBoardOf(head, requestedSportEventId), narrowing);
     return { ...read, times: boardCheckTimesOf(read.board.contestStatus, this.now()) };
+  }
+
+  /**
+   * The top of the contest's leaderboard and the viewer's own entries below it (#4267), for a live
+   * contest League Home leads with: whatever its board is, cut from the kept board the leaderboard
+   * reads answer from, so no place or total is worked out for it.
+   * Returns: the board's own rows, each marked as the viewer's or not; `ranksEntries` false for a
+   * contest whose board ranks no entries (squares), which reads nothing more and is not asked again.
+   * Loads: beside the kept board, one membership row for the viewer's team, read on each call.
+   * Don't use for: a leaderboard (`getLeaderboard` and its siblings), or one entry's row
+   * (`ContestEntryStandingService`).
+   */
+  async getTopStandings(contestId: string, requesterUserId: string): Promise<ContestTopStandingsView> {
+    const contest = await this.leaderboardContest(contestId, requesterUserId);
+    const kind = leaderboardKindOf(contest);
+    if (kind === null) return { contestId, ranksEntries: false, standings: [], times: { answeredAt: this.now(), checkAgainAt: null } };
+    const [{ board }, mySquadId] = await Promise.all([
+      this.keptBoardOf(contestId, kind, DEFAULT_BOARD),
+      this.findActiveSquadId(contest.leagueId, requesterUserId),
+    ]);
+    return { contestId, ranksEntries: true, standings: topStandingsOf(board.entries, mySquadId), times: boardCheckTimesOf(board.contestStatus, this.now()) };
   }
 
   /**
@@ -2638,6 +2677,22 @@ export type MyLeagueEntry = MyContestEntrySummaryDto;
 export interface CurrentContestListView {
   contests: readonly CurrentContest[];
   noneInAnyView: boolean;
+  times: CheckTimes;
+}
+
+/** The league's current contests as League Home shows them (`ContestService.getLeagueHomeContests`). */
+export interface LeagueHomeContestsView {
+  leading: readonly CurrentContest[];
+  others: readonly CurrentContest[];
+  times: CheckTimes;
+}
+
+/** The top of a contest's leaderboard (`ContestService.getTopStandings`). */
+export interface ContestTopStandingsView {
+  contestId: string;
+  /** Whether its board ranks entries at all; `standings` is empty where it does not. */
+  ranksEntries: boolean;
+  standings: readonly { entry: ContestEntryStandingSummaryDto; isMine: boolean }[];
   times: CheckTimes;
 }
 

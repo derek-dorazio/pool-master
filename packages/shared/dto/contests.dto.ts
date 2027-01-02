@@ -26,6 +26,7 @@ import {
   SportEventStatus,
 } from '@poolmaster/shared/domain';
 import { ContestConfigurationRequestSchema } from './contest-management.dto';
+import { LEADING_CONTESTS_MAX } from '../domain/league-home';
 import { NAME_MAX_LENGTH } from '../domain/text-lengths';
 
 // --- Requests ---
@@ -164,7 +165,7 @@ export const ContestSummaryDtoSchema = summarySchema('ContestSummaryDto', {
   entriesOpen: {
     kind: LoadedKind.CHILD_JOIN,
     from: 'ContestSeasonSlot',
-    why: 'League Home chooses its heroes and a row offers entry by it. Decided from the contest\'s own status, its league\'s and its draw, and for an OPEN contest every covered slot\'s lock and every event\'s own row, since one event with no lock or already started closes its entries. It adds no statement to the close time\'s reads.',
+    why: 'A row offers entry by it, and which contests lead League Home is decided by it. Decided from the contest\'s own status, its league\'s and its draw, and for an OPEN contest every covered slot\'s lock and every event\'s own row, since one event with no lock or already started closes its entries. It adds no statement to the close time\'s reads.',
     schema: z.boolean().describe('Whether the contest takes entries and entry changes now (#2881), by the one rule the entry create, update and withdraw apply: it is Open, undrawn, its league is active, and none of its events has started. A client says entries are open, shows when they close, and offers changes on this answer alone; it does not judge it from the status or the clock.'),
   },
 }, {
@@ -365,9 +366,10 @@ const ANSWERED_AT = {
 } as const;
 
 export const ContestListResponseSchema = listResponse('ContestListResponse', 'contests', ContestSummaryDtoSchema, {
-  purpose: 'A league\'s current contests (Set up, Open and Live) for League Home, the Contests page, Manage contests and My team, in the order every screen lists them: OPEN first, then ACTIVE, then DRAFT, each by `locksAt`, soonest first, with no lock yet last. A client keeps this order.',
+  purpose: 'A league\'s current contests (Set up, Open and Live) for Manage contests and My team, in the order every screen lists them: OPEN first, then ACTIVE, then DRAFT, each by `locksAt`, soonest first, with no lock yet last. A client keeps this order.',
   detail: 'getContest',
   dontUseFor: [
+    { what: 'League Home, which leads with a few of them', use: 'getLeagueHomeContests' },
     { what: 'a finished contest', use: 'listYearFinishedContests' },
     { what: 'the viewer\'s own entries, their places and the slot waiting for their picks', use: 'listMyContestEntries' },
     { what: 'how many entries a contest holds, whether it is full, or whether the viewer may enter', use: 'getContest' },
@@ -384,6 +386,14 @@ export const ContestListResponseSchema = listResponse('ContestListResponse', 'co
   noneInAnyView: { from: 'Contest', of: 'the league\'s contests, current or finished', countsUnseen: 'a contest still being set up' },
 });
 export type ContestListResponse = z.infer<typeof ContestListResponseSchema>;
+
+const LeagueHomeContestsResponseSchema = z.object({
+  leading: z.array(ContestSummaryDtoSchema).describe(`The contests League Home leads with, in the order it shows them: live ones first, then those taking entries, soonest closing first, at most ${String(LEADING_CONTESTS_MAX)}. Empty when none is live or taking entries.`),
+  others: z.array(ContestSummaryDtoSchema).describe('Every other current contest, in the order `listCurrentContests` lists them. A contest is in one of the two lists, never both.'),
+  answeredAt: ANSWERED_AT.answeredAt.schema,
+  checkAgainAt: z.iso.datetime().nullable().describe('When to read this again, by the rule of `ContestListResponse.checkAgainAt`, over both lists. Null when no contest has a time ahead: read no more on a timer.'),
+}).describe('A league\'s current contests as League Home shows them.');
+export type LeagueHomeContestsResponse = z.infer<typeof LeagueHomeContestsResponseSchema>;
 
 export const ContestEntryResponseSchema = z.object({
   contestId: z.string().describe('Contest that owns the entry.'),
@@ -508,6 +518,7 @@ registerSchema('ParticipantScoringDefinitionId', ParticipantScoringDefinitionIdS
 registerSchema('ContestCountingRuleDto', ContestCountingRuleDtoSchema);
 registerSchema('ContestLeaderboardEventDto', ContestLeaderboardEventDtoSchema);
 registerSchema('ContestResponse', ContestResponseSchema);
+registerSchema('LeagueHomeContestsResponse', LeagueHomeContestsResponseSchema);
 registerSchema('ContestStatusDto', ContestStatusDtoSchema);
 registerSchema('ContestStatusResponse', ContestStatusResponseSchema);
 registerSchema('ContestEntryResponse', ContestEntryResponseSchema);

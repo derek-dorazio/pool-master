@@ -1,6 +1,6 @@
 // The contract's schemas register as its barrel loads, which a type import alone does not do.
 import '@poolmaster/shared/dto';
-import type { BracketLeaderboardResponse, ContestEntryStandingDetailDto, ContestLeaderboardResponse, PickEmLeaderboardResponse, SurvivorLeaderboardResponse } from '@poolmaster/shared/dto';
+import type { BracketLeaderboardResponse, ContestEntryStandingDetailDto, ContestLeaderboardResponse, ContestTopStandingsResponse, LeagueHomeContestsResponse, PickEmLeaderboardResponse, SurvivorLeaderboardResponse } from '@poolmaster/shared/dto';
 import { registeredSchemas } from '@poolmaster/shared/dto/schema-registry';
 import type { ZodType } from 'zod';
 import { expectDefined } from './expect-defined';
@@ -19,6 +19,12 @@ export const lineupLeaderboardSchema = registeredSchema<ContestLeaderboardRespon
 
 /** A pick'em contest's leaderboard (#4097) as the route publishes it. */
 export const pickEmLeaderboardSchema = registeredSchema<PickEmLeaderboardResponse>('PickEmLeaderboardResponse');
+
+/** A league's contests as League Home shows them (#4267) as the route publishes it. */
+export const leagueHomeContestsSchema = registeredSchema<LeagueHomeContestsResponse>('LeagueHomeContestsResponse');
+
+/** The top of a contest's leaderboard with the viewer's own entries (#4267) as the route publishes it. */
+export const topStandingsSchema = registeredSchema<ContestTopStandingsResponse>('ContestTopStandingsResponse');
 
 /** A survivor contest's leaderboard (#4097) as the route publishes it. */
 export const survivorLeaderboardSchema = registeredSchema<SurvivorLeaderboardResponse>('SurvivorLeaderboardResponse');

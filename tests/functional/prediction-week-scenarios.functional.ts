@@ -9,6 +9,7 @@ import {
   getContest,
   getEventSchedule,
   getGamePicks,
+  getContestTopStandings,
   getPickEmLeaderboard,
   getSurvivorLeaderboard,
   listEventParticipants,
@@ -31,7 +32,7 @@ import { entrySlotIdOf } from '../support/entry-slots';
 import { expectDefined } from '../support/expect-defined';
 import { AWAY_SIDE, HOME_SIDE, MatchSide, pickSideOf } from '../support/match-sides';
 import { expectMatchesSchema } from '../support/expect-matches-schema';
-import { pickEmLeaderboardSchema, survivorLeaderboardSchema } from '../support/registered-schema';
+import { pickEmLeaderboardSchema, survivorLeaderboardSchema, topStandingsSchema } from '../support/registered-schema';
 import { type HomeAwayRead, withHomeAwayRead } from '../support/match-requests';
 import { tierSetSlotPath } from './tier-set-slot';
 import { committedEventLeague, deleteTestDataLeagues, loadedEventId, sendCommittedSet } from '../support/test-data-league';
@@ -224,6 +225,13 @@ describe('SDK Functional: a pick\'em pool on the NFL weeks test seed', () => {
       [perfect, '1', String(played.games.length)],
       [rival, '2', String(homeWins)],
     ]);
+    // League Home's hero shows the top of this board, each row as the board has it, whose it is beside it.
+    const top = expectMatchesSchema(topStandingsSchema, (await getContestTopStandings({ client: week.other.client, path: { contestId: contest.id } })).data);
+    expect(top.ranksEntries).toBe(true);
+    expect(top.entries.map((entry) => [entry.entryId, entry.displayPosition, entry.totalText, entry.isMine])).toEqual([
+      [perfect, '1', String(played.games.length), false],
+      [rival, '2', String(homeWins), true],
+    ]);
     await expectSettled(contest.id, week.other.client, [[perfect, played.games.length], [rival, homeWins]]);
   }, 120_000);
 });
@@ -297,6 +305,13 @@ describe('SDK Functional: soccer week pools, where a draw earns no pick a point,
     expect(board.entries.map((entry) => [entry.id, entry.totalText, entry.standing])).toEqual([
       [survivor, '1', expect.objectContaining({ alive: true, eliminatedInSlotId: null })],
       [drew, '0', expect.objectContaining({ alive: false, eliminatedInSlotId: board.weeks.at(0)?.contestSeasonSlotId })],
+    ]);
+    // League Home's hero shows the top of this board, each row as the board has it, whose it is beside it.
+    const top = expectMatchesSchema(topStandingsSchema, (await getContestTopStandings({ client: week.other.client, path: { contestId } })).data);
+    expect(top.ranksEntries).toBe(true);
+    expect(top.entries.map((entry) => [entry.entryId, entry.displayPosition, entry.totalText, entry.isMine])).toEqual([
+      [survivor, '1', '1', false],
+      [drew, '2', '0', true],
     ]);
     await expectSettled(contestId, week.other.client, [[survivor, 1], [drew, 0]]);
   }, 120_000);

@@ -12,6 +12,7 @@ import {
   getHowToPlayCatalog,
   listContestConfigTemplates,
   listMyContestEntries,
+  getLeagueHomeContests,
   listCurrentContests,
   listSportLeagues,
   openContest,
@@ -20,6 +21,7 @@ import {
 } from '@poolmaster/contract/sdk';
 import { ContestEntryDeletionResponseSchema } from '@poolmaster/shared/dto';
 import { expectMatchesSchema } from '../support/expect-matches-schema';
+import { leagueHomeContestsSchema } from '../support/registered-schema';
 import {
   ContestEntryStatus,
   ContestStatus,
@@ -456,6 +458,10 @@ describe('SDK Functional: Contests and Entries', () => {
     });
 
     expect(listResponse.data).toBeDefined();
+    // League Home shows the same contests in its two lists: one in Set up never leads.
+    const home = expectMatchesSchema(leagueHomeContestsSchema, (await getLeagueHomeContests({ client: commissioner.client, path: { id: league.id } })).data);
+    expect([home.leading, home.others]).toEqual([[], listResponse.data.contests]);
+
     const listedContest = listResponse.data.contests.find((contest) => contest.id === contestId);
     expect(listedContest).toBeDefined();
     expect(listedContest?.name).toBe('Functional Contest');

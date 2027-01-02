@@ -9,6 +9,7 @@ import type {
   ContestSportEventDto,
   ContestResponse,
   ContestListResponse,
+  LeagueHomeContestsResponse,
   ContestEntryDetailDto,
   ContestEntrySummaryDto,
   ContestEntryParticipantDetailDto,
@@ -48,7 +49,7 @@ import {
 import { toCheckTimes } from './contest-board.mapper';
 import type { EntryReminderOffer } from '../modules/notifications/entry-reminder-sends';
 import type { ContestStatusCheck } from '../modules/contests/contest-status-check';
-import type { ContestDetail, CurrentContest, CurrentContestListView, MyLeagueEntryList } from '../modules/contests/service';
+import type { ContestDetail, CurrentContest, CurrentContestListView, LeagueHomeContestsView, MyLeagueEntryList } from '../modules/contests/service';
 
 interface ContestRow {
   id: string;
@@ -346,6 +347,11 @@ export function toContestResponse(detail: ContestDetail, entryReminder: EntryRem
 /** The league's current contests, in the order the service lists them, whether it has no contest at all, and when to read them again. */
 export function toContestListResponse({ contests, noneInAnyView, times }: CurrentContestListView): ContestListResponse {
   return { contests: contests.map(toContestSummary), noneInAnyView, ...toCheckTimes(times) };
+}
+
+/** The league's current contests as League Home shows them (#4267): the leading ones, every other, and when to read them again. */
+export function toLeagueHomeContestsResponse({ leading, others, times }: LeagueHomeContestsView): LeagueHomeContestsResponse {
+  return { leading: leading.map(toContestSummary), others: others.map(toContestSummary), ...toCheckTimes(times) };
 }
 
 /** An entry's list row with its one pick and its status on the slot the contest's pages open on, the viewer's own only (`currentPicksOf`, `currentSlotStatusOf`). */

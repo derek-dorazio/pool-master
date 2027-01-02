@@ -46,7 +46,7 @@ type EntryRow = { contest: ContestSummaryDto; entry: MyContestEntrySummaryDto };
  * and the slot waiting for its picks, as the API answers them (#3317).
  */
 function entryRowsOf({ contests, entries }: { contests: ContestSummaryDto[]; entries: MyContestEntrySummaryDto[] }): EntryRow[] {
-  return shownCurrentContests(contests, { showDrafts: false })
+  return shownCurrentContests(contests)
     .flatMap((contest) => myContestEntriesOf(entries, contest.id).map((entry) => ({ contest, entry })));
 }
 

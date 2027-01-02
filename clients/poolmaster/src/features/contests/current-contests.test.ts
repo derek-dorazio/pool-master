@@ -12,11 +12,7 @@ const liveB = buildContest({ id: 'live-b', status: ContestStatus.ACTIVE });
 const listed = [openSoon, liveA, draft, liveB];
 
 describe('shownCurrentContests', () => {
-  it('keeps the order the API lists the contests in, never re-sorting them', () => {
-    expect(shownCurrentContests(listed, { showDrafts: true }).map((contest) => contest.id)).toEqual(['open-soon', 'live-a', 'draft', 'live-b']);
-  });
-
-  it('leaves set-up contests out for a viewer who does not commission the league', () => {
-    expect(shownCurrentContests(listed, { showDrafts: false }).map((contest) => contest.id)).toEqual(['open-soon', 'live-a', 'live-b']);
+  it('leaves contests in Set up out and keeps the rest in the order the API lists them, never re-sorting them', () => {
+    expect(shownCurrentContests(listed).map((contest) => contest.id)).toEqual(['open-soon', 'live-a', 'live-b']);
   });
 });

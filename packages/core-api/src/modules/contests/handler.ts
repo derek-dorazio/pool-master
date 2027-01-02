@@ -8,8 +8,10 @@ import {
   CreateContestRequestSchema,
   UpdateContestEntryRequestSchema,
   type ContestListResponse,
+  type LeagueHomeContestsResponse,
   type ContestEntryStandingQuery,
   type ContestLeaderboardQuery,
+  type ContestTopStandingsResponse,
   type PredictionLeaderboardQuery,
   type WeeklyLeaderboardQuery,
   type MyContestEntryListResponse,
@@ -18,6 +20,7 @@ import {
 import type { z } from 'zod';
 import {
   toContestListResponse,
+  toLeagueHomeContestsResponse,
   toContestEntryDetailResponse,
   toContestEntryListResponse,
   toContestEntryResponse,
@@ -26,7 +29,7 @@ import {
   toMyContestEntryListResponse,
 } from '../../mappers/contests.mapper';
 import { sendLeaderboard } from './leaderboard-etag';
-import { toBoardReadResponse } from '../../mappers/contest-board.mapper';
+import { toBoardReadResponse, toContestTopStandingsResponse } from '../../mappers/contest-board.mapper';
 import { createRequestContextLogger } from '../../core/logger';
 import { sendValidationIssues } from '../../core/error-handler';
 import { CodedError, LEAGUE_PLANS } from '@poolmaster/shared/domain';
@@ -67,6 +70,7 @@ export function createGetContestEntryStandingHandler(entryStandings: ContestEntr
 export function createContestHandlers(contestService: ContestService, entryReminderSends: Pick<EntryReminderSends, 'offerOf'>) {
   return {
     listCurrentContests,
+    getLeagueHomeContests,
     listMyEntries,
     getContest,
     getContestStatus,
@@ -76,6 +80,7 @@ export function createContestHandlers(contestService: ContestService, entryRemin
     getBracketLeaderboard,
     getPickEmLeaderboard,
     getSurvivorLeaderboard,
+    getTopStandings,
     createMyEntry,
     withdrawEntry,
     updateEntry,
@@ -91,6 +96,16 @@ export function createContestHandlers(contestService: ContestService, entryRemin
     const list = await contestService.listCurrentContests(request.params.id, readContestViewer(request));
     logger.info({ leagueId: request.params.id, contestCount: list.contests.length }, 'contest list route completed');
     return toContestListResponse(list);
+  }
+
+  async function getLeagueHomeContests(
+    request: FastifyRequest<{ Params: { id: string } }>,
+  ): Promise<LeagueHomeContestsResponse> {
+    const logger = createRequestContextLogger(request);
+    logger.debug({ leagueId: request.params.id }, 'league home contests route start');
+    const home = await contestService.getLeagueHomeContests(request.params.id, readContestViewer(request));
+    logger.info({ leagueId: request.params.id, leadingCount: home.leading.length, otherCount: home.others.length }, 'league home contests route completed');
+    return toLeagueHomeContestsResponse(home);
   }
 
   async function listMyEntries(
@@ -232,6 +247,17 @@ export function createContestHandlers(contestService: ContestService, entryRemin
     const leaderboard = await contestService.getSurvivorLeaderboard(request.params.contestId, userId, { mine: request.query.mine, search: request.query.search });
     logger.info({ contestId: request.params.contestId, userId, etag: leaderboard.etag, entryCount: leaderboard.board.entries.length }, 'survivor leaderboard route completed');
     return sendLeaderboard(request, reply, leaderboard, toBoardReadResponse);
+  }
+
+  async function getTopStandings(
+    request: FastifyRequest<{ Params: { contestId: string } }>,
+  ): Promise<ContestTopStandingsResponse> {
+    const logger = createRequestContextLogger(request);
+    const userId = request.authUser?.userId as string;
+    logger.debug({ contestId: request.params.contestId, userId }, 'contest top standings route start');
+    const top = await contestService.getTopStandings(request.params.contestId, userId);
+    logger.info({ contestId: request.params.contestId, userId, entryCount: top.standings.length }, 'contest top standings route completed');
+    return toContestTopStandingsResponse(top);
   }
 
   async function createMyEntry(

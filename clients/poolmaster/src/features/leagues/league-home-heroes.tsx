@@ -1,16 +1,11 @@
 import { displayString } from '@poolmaster/contract/display-strings';
-import { ContestBoard, ContestStatus, formatContestTypeName } from '@poolmaster/contract';
-import type { ContestSummaryDto } from '@/lib/api';
+import { ContestStatus, formatContestTypeName } from '@poolmaster/contract';
+import type { ContestSummaryDto, ContestTopStandingsResponse } from '@/lib/api';
 import type { AsOf } from '@/lib/timed-read';
 import { describeContestNextStep, describeOpenSlotPicks } from '@/features/contests/my-contest-entry';
 import { firstEntryAction, StartEntryButton } from '@/features/contests/components';
 import { myContestEntriesOf, type MyContestEntries } from '@/features/contests/use-contest-entries';
-import {
-  useBracketLeaderboardQuery,
-  useContestLeaderboardQuery,
-  usePickEmLeaderboardQuery,
-  useSurvivorLeaderboardQuery,
-} from '@/features/contests/use-contest-leaderboard';
+import { useContestTopStandingsQuery } from '@/features/contests/use-contest-leaderboard';
 import {
   HeroTile,
   LinkButton,
@@ -22,11 +17,6 @@ import {
   formatNumber,
   useDisplayPreferences,
 } from '@/features/shared/ui';
-import {
-  buildTopStandings,
-  type StandingRow,
-  type TopStandings,
-} from './league-home';
 import { buildLeagueContestPath } from './league-routing';
 
 /**
@@ -42,7 +32,6 @@ export function ContestHeroes({
   hasTeam,
   leagueCode,
   myEntries,
-  mySquadId,
 }: {
   /** When the contests were answered, which a countdown counts from. */
   asOf: AsOf | null;
@@ -52,7 +41,6 @@ export function ContestHeroes({
   hasTeam: boolean;
   leagueCode: string;
   myEntries: MyContestEntries;
-  mySquadId: string | null;
 }) {
   return (
     <div className={`grid items-stretch gap-4 ${HERO_COLUMNS[contests.length] ?? HERO_COLUMNS[3]}`} data-testid="league-home-heroes">
@@ -63,7 +51,6 @@ export function ContestHeroes({
           key={contest.id}
           leagueCode={leagueCode}
           myEntries={myEntries}
-          mySquadId={mySquadId}
         />
       ) : (
         <OpenHero
@@ -88,53 +75,23 @@ const HERO_COLUMNS: Record<number, string> = {
 };
 
 /**
- * A live contest's top standings, read from its own board as the contest page reads it (#2616): a
- * lineup contest's leaderboard, or a bracket's, a pick'em's or a survivor's own. Only the board the
- * contest has is asked, and a squares grid, which ranks no entries, has none.
- */
-function useHeroStandings(contest: ContestSummaryDto, mySquadId: string | null): { standings: TopStandings | null; isError: boolean; error: unknown; refetch: () => unknown } | null {
-  const { board } = contest;
-  const rosterQuery = useContestLeaderboardQuery(contest.id, { enabled: board === ContestBoard.ROSTER });
-  const bracketQuery = useBracketLeaderboardQuery(contest.id, { enabled: board === ContestBoard.BRACKET });
-  const pickEmQuery = usePickEmLeaderboardQuery(contest.id, { enabled: board === ContestBoard.PICK_EM });
-  const survivorQuery = useSurvivorLeaderboardQuery(contest.id, { enabled: board === ContestBoard.SURVIVOR });
-  switch (board) {
-    case ContestBoard.BRACKET:
-      return { standings: bracketQuery.data ? buildTopStandings(bracketQuery.data, mySquadId) : null, isError: bracketQuery.isError, error: bracketQuery.error, refetch: bracketQuery.refetch };
-    case ContestBoard.PICK_EM:
-      return { standings: pickEmQuery.data ? buildTopStandings(pickEmQuery.data, mySquadId) : null, isError: pickEmQuery.isError, error: pickEmQuery.error, refetch: pickEmQuery.refetch };
-    case ContestBoard.SURVIVOR:
-      return { standings: survivorQuery.data ? buildTopStandings(survivorQuery.data, mySquadId) : null, isError: survivorQuery.isError, error: survivorQuery.error, refetch: survivorQuery.refetch };
-    case ContestBoard.SQUARES:
-      return null;
-    case ContestBoard.ROSTER:
-      return { standings: rosterQuery.data ? buildTopStandings(rosterQuery.data, mySquadId) : null, isError: rosterQuery.isError, error: rosterQuery.error, refetch: rosterQuery.refetch };
-  }
-}
-
-/**
  * A live contest's hero: LIVE, its name, the top three plus each of the viewer's own rows, and the
- * Leaderboard button. A viewer not in it sees the top three alone. Each live hero reads its
- * own leaderboard, one request per hero.
+ * Leaderboard button. A viewer not in it sees the top three alone. Each live hero asks
+ * for its own, one request per hero.
  */
 function LiveHero({
   contest,
   isHighlighted,
   leagueCode,
   myEntries,
-  mySquadId,
 }: {
   contest: ContestSummaryDto;
   isHighlighted: boolean;
   leagueCode: string;
   myEntries: MyContestEntries;
-  mySquadId: string | null;
 }) {
   const testId = `league-home-hero-${contest.id}`;
-  // Each contest's standings come from its own board (#2616), the choice the contest page makes:
-  // a squares grid has no ranked standings, so its hero shows none.
-  const heroStandings = useHeroStandings(contest, mySquadId);
-  const standings = heroStandings?.standings ?? null;
+  const standings = useContestTopStandingsQuery(contest.id);
   const mine = myContestEntriesOf(myEntries.entries, contest.id);
   // A viewer with no entry in it watches it (the approved mock); one in it reads their leaderboard.
   const isIn = mine.length > 0;
@@ -160,20 +117,21 @@ function LiveHero({
       to={buildLeagueContestPath(leagueCode, contest.id)}
     >
       {/* The standings sit on the deeper navy, so the shared states read on it as on a card. */}
-      {heroStandings ? (
+      {/* A contest whose board ranks no entries (a squares grid) has none to show. */}
+      {standings.data?.ranksEntries !== false ? (
         <Tile data-testid={`${testId}-standings`} padding="none" variant="inverseDeep">
           <div className="relative">
             <QueryState
               empty={displayString('page.leagues.homeHeroesNoSubmittedEntries')}
               error={displayString('page.leagues.homeHeroesWeCouldnT')}
-              isEmpty={(top) => !top.rows.length}
+              isEmpty={(top) => !top.entries.length}
               loading={displayString('page.leagues.homeHeroesLoadingStandings')}
-              query={{ data: standings ?? undefined, isError: heroStandings.isError, error: heroStandings.error, refetch: heroStandings.refetch }}
+              query={standings}
               rows={3}
             >
               {(top) => (
                 <ol className="divide-y divide-inverse-border">
-                  {[...top.rows, ...top.myRowsBelow].map((row) => <HeroStandingRow key={row.entryId} row={row} testId={testId} />)}
+                  {top.entries.map((row) => <HeroStandingRow key={row.entryId} row={row} testId={testId} />)}
                 </ol>
               )}
             </QueryState>
@@ -184,7 +142,7 @@ function LiveHero({
   );
 }
 
-function HeroStandingRow({ row, testId }: { row: StandingRow; testId: string }) {
+function HeroStandingRow({ row, testId }: { row: ContestTopStandingsResponse['entries'][number]; testId: string }) {
   return (
     <li
       className={`flex items-center justify-between gap-3 px-3 py-1.5 ${row.isMine ? 'bg-on-inverse-hover' : ''}`}
@@ -192,9 +150,9 @@ function HeroStandingRow({ row, testId }: { row: StandingRow; testId: string }) 
       data-testid={`${testId}-standing-${row.entryId}`}
     >
       <Text truncate weight={row.isMine ? 'semibold' : undefined}>
-        {displayString(row.isMine ? 'page.leagues.homeHeroesStandingRowMine' : 'page.leagues.homeHeroesStandingRow', { position: row.position ?? '–', name: row.name })}
+        {displayString(row.isMine ? 'page.leagues.homeHeroesStandingRowMine' : 'page.leagues.homeHeroesStandingRow', { position: row.displayPosition ?? '–', name: row.name })}
       </Text>
-      <Text variant="value" tone="inherit" weight={row.isMine ? 'semibold' : undefined}>{row.total ?? '–'}</Text>
+      <Text variant="value" tone="inherit" weight={row.isMine ? 'semibold' : undefined}>{row.totalText ?? '–'}</Text>
     </li>
   );
 }

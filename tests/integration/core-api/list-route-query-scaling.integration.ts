@@ -34,6 +34,7 @@ import {
   SportLeagueSeasonListResponseSchema,
 } from '@poolmaster/shared/dto';
 import { expectConstantQueries, expectFixedQueries, expectSameStatementCount, expectSameStatementCountBesidePerRowWrite, SMALL_SEED } from '../query-scaling';
+import { leagueHomeContestsSchema } from '../../support/registered-schema';
 import { recordStatements, type RecordedStatement, statementShape, statementsOn, StatementVerb } from '../statement-log';
 import { competitionFor } from '../../support/competitions';
 import { crownAndCloseYears } from '../closed-league-years';
@@ -313,6 +314,24 @@ describe('list routes cost the same statements for 2 rows as for 20', () => {
       call: ({ league, commissioner }) => get(`/api/v1/leagues/${league.id}/contests/`, commissioner),
       rowsShown: (response) => okBody(response, ContestListResponseSchema).contests.length,
     });
+  });
+
+  it("GET League Home's contests: the same statements for 2 contests as for 20, and the same as their list (#4267)", async () => {
+    await expectConstantQueries({
+      route: 'GET /api/v1/leagues/{id}/contests/home',
+      seed: seedLeagueWithContests,
+      call: ({ league, commissioner }) => get(`/api/v1/leagues/${league.id}/contests/home`, commissioner),
+      rowsShown: (response) => {
+        const { leading, others } = okBody(response, leagueHomeContestsSchema);
+        return leading.length + others.length;
+      },
+    });
+    const { league, commissioner } = await seedLeagueWithContests(SMALL_SEED);
+    // The viewer's first request also reads their membership for the access check, which is then kept.
+    await get(`/api/v1/leagues/${league.id}/contests/`, commissioner);
+    const list = await recordStatements(() => get(`/api/v1/leagues/${league.id}/contests/`, commissioner));
+    const home = await recordStatements(() => get(`/api/v1/leagues/${league.id}/contests/home`, commissioner));
+    expect(home.statements.map(({ sql }) => statementShape(sql))).toEqual(list.statements.map(({ sql }) => statementShape(sql)));
   });
 
   it("GET a league's current contests: a row saying it takes entries costs no statement a row saying it does not is read without (#3980)", async () => {

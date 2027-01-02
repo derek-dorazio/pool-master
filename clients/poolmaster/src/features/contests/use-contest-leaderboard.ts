@@ -6,6 +6,8 @@ import {
   getContestEntryStandingQueryKey,
   getContestLeaderboardOptions,
   getContestLeaderboardQueryKey,
+  getContestTopStandingsOptions,
+  getContestTopStandingsQueryKey,
   getPickEmLeaderboardOptions,
   getPickEmLeaderboardQueryKey,
   getSquaresBoardQueryKey,
@@ -30,6 +32,7 @@ export function leaderboardReads(contestId: string) {
     readsOf(getSurvivorLeaderboardQueryKey, path),
     readsOf(getSquaresBoardQueryKey, path),
     readsOf(getContestEntryStandingQueryKey, path),
+    readsOf(getContestTopStandingsQueryKey, path),
   ];
 }
 
@@ -46,6 +49,14 @@ export function useContestEntryStandingQuery({ contestId, contestSeasonSlotId, e
   const standing = useQuery(timedRead(getContestEntryStandingOptions({ path: { contestId, entryId }, query: { contestSeasonSlotId } })));
   useContestOnceSettled(contestId, standing.data);
   return standing;
+}
+
+/**
+ * The top of a live contest's leaderboard and the viewer's own entries below it (#4267), whatever its
+ * board: what its hero on League Home shows. Read again when the API says to.
+ */
+export function useContestTopStandingsQuery(contestId: string) {
+  return useQuery(timedRead(getContestTopStandingsOptions({ path: { contestId } })));
 }
 
 /** What a read narrowed to My entries, a search or both asks; null for the whole board's. */

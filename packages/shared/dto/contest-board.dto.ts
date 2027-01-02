@@ -82,6 +82,25 @@ const SurvivorLeaderboardResponseSchema = z.object({
 }).describe('A survivor contest\'s leaderboard: who is still in, and when each entry went out. A settled week counts as its settlement saved it; a COMPLETED contest\'s places are the ones saved at its own.');
 export type SurvivorLeaderboardResponse = z.infer<typeof SurvivorLeaderboardResponseSchema>;
 
+/** One row of a leaderboard as League Home shows it: a few of the board row's own values, and whose it is. */
+const ContestTopStandingDtoSchema = z.object({
+  entryId: z.string().describe('The entry\'s id.'),
+  name: z.string().describe('The entry\'s name, as its team gave it.'),
+  displayPosition: z.string().nullable().describe('The place as its leaderboard shows it, "T2" when shared; null while it has none.'),
+  totalText: z.string().nullable().describe('The total as its leaderboard shows it (`ContestEntryStandingSummaryDto.totalText`); null until something is scored.'),
+  isMine: z.boolean().describe('Whether the viewer\'s team made the entry.'),
+}).describe('One entry among a contest\'s top standings.');
+
+const ContestTopStandingsResponseSchema = z.object({
+  contestId: z.string().describe('Contest whose top standings were requested.'),
+  ranksEntries: z.boolean().describe('Whether the contest has a leaderboard that ranks its entries. False for a contest whose board is its grid (squares): `entries` is then empty and always will be, so show no standings at all. True with no entries: nobody has submitted one.'),
+  entries: z.array(ContestTopStandingDtoSchema).describe('The first rows of the leaderboard, then each of the viewer\'s own entries below them, in the leaderboard\'s order. Show them as they come.'),
+  answeredAt: BOARD_FIELDS.answeredAt,
+  checkAgainAt: z.iso.datetime().nullable().describe('When to read these again: as the leaderboard they come from, 30 seconds on while the contest is live, null otherwise and for a contest that ranks no entries.'),
+}).describe('The top of a contest\'s leaderboard, with the viewer\'s own entries.');
+export type ContestTopStandingsResponse = z.infer<typeof ContestTopStandingsResponseSchema>;
+
+registerSchema('ContestTopStandingsResponse', ContestTopStandingsResponseSchema);
 registerSchema('ContestLeaderboardResponse', ContestLeaderboardResponseSchema);
 registerSchema('BracketLeaderboardResponse', BracketLeaderboardResponseSchema);
 registerSchema('PickEmLeaderboardResponse', PickEmLeaderboardResponseSchema);
