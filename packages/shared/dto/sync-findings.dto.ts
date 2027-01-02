@@ -111,12 +111,12 @@ export const ProviderSyncFindingListResponseSchema = z.object({
 export type ProviderSyncFindingListResponse = z.infer<typeof ProviderSyncFindingListResponseSchema>;
 
 export const ProviderSyncFindingCountsResponseSchema = z.object({
-  needsAction: z.number().int().min(0).describe('How many Findings rows need a root admin\'s action now, across every sport league: those listFindings marks needsAction, the sync findings that do and every job that failed for good and needs a root admin (#3309).'),
+  needsAction: z.number().int().min(0).describe('How many Findings rows need a root admin\'s action now, across every sport league: those listFindings marks needsAction, the sync findings that do and every job that failed for good and needs a root admin (#3309), and every kind of system email we failed to send (#4595).'),
   sportLeagues: z.array(z.object({
     sportLeagueId: z.uuid(),
     count: z.number().int().min(1).describe('Its rows that need an action: the same number as its SportLeagueOverviewDto.issueCount.'),
   })).describe('Each sport league with at least one, by id; one with none is left out. Their counts and withoutSportLeague add up to needsAction (#3303).'),
-  withoutSportLeague: z.number().int().min(0).describe('The failed jobs needing action about no sport league, such as one contest\'s settle (#3309): in needsAction, in no league\'s count.'),
+  withoutSportLeague: z.number().int().min(0).describe('The failed jobs needing action about no sport league, such as one contest\'s settle (#3309), and the kinds of system email we failed to send (#4595): in needsAction, in no league\'s count.'),
 }).describe('The Findings menu\'s count (#3308), and each sport league\'s share of it (#3303), from one read.');
 
 export type ProviderSyncFindingCountsResponse = z.infer<typeof ProviderSyncFindingCountsResponseSchema>;

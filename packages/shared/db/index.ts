@@ -441,6 +441,7 @@ export type {
   EmailMessageState,
   EmailOptOutRepository,
   EmailSendSummary,
+  FailedEmailKind,
   EmailSuppressionRepository,
   SentEmailContent,
 } from './email-ports';

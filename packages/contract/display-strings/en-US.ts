@@ -1367,6 +1367,7 @@ export const enUS = {
       SYNC_FINDING: 'Sync finding',
       FAILED_JOB: 'Failed job',
       ADMIN_OVERRIDE_ROW: 'Entries over the feed',
+      FAILED_EMAIL: 'Emails not sent',
     },
     ContestEventChangeKind: {
       RESCHEDULED: 'Rescheduled',
