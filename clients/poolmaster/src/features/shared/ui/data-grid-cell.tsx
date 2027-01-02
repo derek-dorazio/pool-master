@@ -33,6 +33,8 @@ function factOf<TData>(type: DataGridColumnType<TData>, value: unknown, row: TDa
       return { kind: "team", name: asText(value ?? "") || null, outcome: type.outcome?.(row), seed: type.seed?.(row) };
     case "name":
       return { kind: "name", detail: type.detail?.(row), isMine: type.isMine?.(row), name: asText(value ?? ""), peek: type.peek?.(row), to: type.to?.(row) };
+    case "movement":
+      return { kind: "movement", places: typeof value === "number" ? value : null };
     case "enum":
       return { kind: "text", text: enumWords(type, value) || NOTHING_YET };
     case "count":

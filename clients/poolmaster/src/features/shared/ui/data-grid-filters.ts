@@ -191,6 +191,16 @@ type DataGridTeamType<Row> = {
 };
 
 /**
+ * How far the row moved among the places, such as a team's movement in a cup. The column's value is
+ * the API's number (above 0 up, below 0 down, 0 no change, null none yet), drawn as its mark with
+ * the words a screen reader hears. It neither sorts, filters nor is searched.
+ *
+ * Do not use it for: a place or a total (`figure`); a change people sort by, which the grid does not
+ * offer here.
+ */
+type DataGridMovementType = { kind: "movement" };
+
+/**
  * What a column holds, by name: the grid draws, sorts and filters it, so a column list draws
  * nothing. A column with no type (row actions, an editable input) neither sorts nor filters. A
  * cell none of these can draw is a new kind here, never a `cell` on a page.
@@ -202,7 +212,8 @@ export type DataGridColumnType<Row = never> =
   | DataGridStatusType
   | DataGridFigureType<Row>
   | DataGridCountType<Row>
-  | DataGridTeamType<Row>;
+  | DataGridTeamType<Row>
+  | DataGridMovementType;
 
 /** The value "(None)" and "(Blank)" stand for: a cell holding no value. */
 export const NO_VALUE = "\u0000none";
@@ -237,7 +248,7 @@ export type DateFilter = {
 export type DataGridFilter = EnumFilter | TextFilter | NumberFilter | DateFilter;
 
 /** What a column filters and sorts as: a name or a team as text, a status as its enum, a figure or a count as its number. */
-function valueTypeOf<Row>(type: DataGridColumnType<Row>): DataGridValueType {
+function valueTypeOf<Row>(type: Exclude<DataGridColumnType<Row>, DataGridMovementType>): DataGridValueType {
   switch (type.kind) {
     case "text":
     case "name":
@@ -262,7 +273,7 @@ function valueTypeOf<Row>(type: DataGridColumnType<Row>): DataGridValueType {
 
 export function columnTypeOf<TData>(column: Column<TData>): DataGridValueType | undefined {
   const type = column.columnDef.meta?.type;
-  return type && valueTypeOf(type);
+  return type && type.kind !== "movement" ? valueTypeOf(type) : undefined;
 }
 
 export function asText(value: unknown): string {
@@ -443,6 +454,10 @@ export function withGridFilters<TData>(
     if (declared === undefined) {
       return { enableSorting: false, enableColumnFilter: false, ...column };
     }
+    if (declared.kind === "movement") {
+      // Named even when the column gives none, as below; it offers nothing a column could switch back on.
+      return { ...column, cell: column.cell, enableSorting: false, enableColumnFilter: false, enableGlobalFilter: false };
+    }
     const type = valueTypeOf(declared);
     return {
       ...column,
@@ -503,7 +518,7 @@ export function refuseColumns<TData>(columns: DataGridColumns<TData>, { rowsHave
   }
   for (const column of columns) {
     const type = column.meta?.type;
-    if (type?.kind !== "name" && type?.kind !== "status" && type?.kind !== "figure" && type?.kind !== "count" && type?.kind !== "team") continue;
+    if (type?.kind !== "name" && type?.kind !== "status" && type?.kind !== "figure" && type?.kind !== "count" && type?.kind !== "team" && type?.kind !== "movement") continue;
     if (column.cell !== undefined) {
       throw new Error(`The grid draws a "${type.kind}" column, so "${columnIdOf(column) ?? ""}" gives no cell of its own.`);
     }

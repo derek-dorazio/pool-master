@@ -9,8 +9,8 @@
  *   games (`slotTiebreakerCandidates`), so no choice is made and then switched. A poll still
  *   missing within POLL_MISSING_LEAD_HOURS of the week's first game stops the wait: every game is
  *   offered, so a contest picking every game keeps its tiebreaker.
- * - **It runs again** after each write to the event's games (`EventDerivations`, or a bracket
- *   write's job), so a schedule change moves it, until the chosen Game starts; from then on it is
+ * - **It runs again** after each write to the event's games (`EventDerivations`, which a
+ *   bracket write reaches by job), so a schedule change moves it, until the chosen Game starts; from then on it is
  *   fixed.
  * - **A root admin can choose another** of the slot's Games until the chosen one starts. Who chose
  *   it and when are kept on the slot and logged; the rule leaves an admin's choice alone, also one
@@ -57,9 +57,10 @@ export interface SlotTiebreakerServiceDeps {
   findings: Pick<ProviderSyncFindingService, 'raise'>;
   domainEvents: Pick<DomainEvents, 'collectAll'>;
   /**
-   * The results step (#3113): a slot's new tiebreaker game is a result its boards read, so each
-   * written event gets a new results version. Held directly, as this service is a step of the
-   * event derivations themselves.
+   * The results step (#3113), for a root admin's choice alone: a slot's new tiebreaker game is a
+   * result its boards read, so the event gets a new results version. After the rule's own writes
+   * the event derivation records it. Held directly, as this service is a step of the event
+   * derivations themselves.
    */
   eventResults: Pick<EventResults, 'record'>;
   now: Clock;
@@ -111,25 +112,16 @@ export class SlotTiebreakerService {
 
   /**
    * Runs the rule for each slot of the events and writes what changed, in one read and one write
-   * however many events (#3117): the derivation's step, and the job's handler. A slot whose lock has
+   * however many events (#3117). A slot whose lock has
    * passed (#3078), whose game has started, or whose game a root admin chose, keeps it, unless it
-   * was cancelled or moved out of the slot. A single event is a set of one.
-   */
-  async refresh(sportEventIds: readonly string[], { recordsResults = true }: { recordsResults?: boolean } = {}): Promise<SlotTiebreakerRefresh> {
-    // The events' rows first (#3555): a bracket load takes its event's before it reads and replaces
-    // the Games, so a slot is never pointed at a Game the load is removing, nor the two deadlocked.
-    await this.deps.eventRows.lockForWrite(sportEventIds);
-    return this.refreshHeld(sportEventIds, { recordsResults });
-  }
-
-  /**
-   * `refresh` for a caller that already holds the events' row locks in its unit of work: the event
-   * derivation, which takes them once for every step that needs them (#3080), and records the
-   * changed events' results itself (`recordsResults` false, #3113).
+   * was cancelled or moved out of the slot. A single event is a set of one. Called by: the event
+   * derivation (`EventDerivations`), which records the changed events' results itself (#3113) and
+   * holds the events' row locks (#3555): a bracket load takes its event's before it reads and
+   * replaces the Games, so a slot is never pointed at a Game the load is removing.
    * Don't use for: a change to one slot's own Games (`refreshHeldSlot`).
    */
-  async refreshHeld(sportEventIds: readonly string[], { recordsResults = true }: { recordsResults?: boolean } = {}): Promise<SlotTiebreakerRefresh> {
-    return this.applyRule(await this.deps.games.findBySportEvents(sportEventIds), recordsResults);
+  async refreshHeld(sportEventIds: readonly string[]): Promise<SlotTiebreakerRefresh> {
+    return this.applyRule(await this.deps.games.findBySportEvents(sportEventIds));
   }
 
   /**
@@ -141,11 +133,11 @@ export class SlotTiebreakerService {
    */
   async refreshHeldSlot(sportEventId: string, seasonSlotId: string): Promise<SlotTiebreakerRefresh> {
     const slot = await this.deps.games.findRuleSlot(sportEventId, seasonSlotId);
-    return this.applyRule(slot === null ? [] : [slot], false);
+    return this.applyRule(slot === null ? [] : [slot]);
   }
 
   /** The rule over the slots as read: writes the games that change, logs them and raises the findings of those replaced. */
-  private async applyRule(rows: readonly SlotTiebreakerRuleRow[], recordsResults: boolean): Promise<SlotTiebreakerRefresh> {
+  private async applyRule(rows: readonly SlotTiebreakerRuleRow[]): Promise<SlotTiebreakerRefresh> {
     const now = this.now();
     const writes: RuleWrite[] = [];
     const lostIds = new Set(rows.filter(hasLostGame).map((row) => row.sportEventSlotId));
@@ -170,7 +162,7 @@ export class SlotTiebreakerService {
         replaced: lost ? slot : null,
       });
     }
-    const written = await this.save(writes, recordsResults);
+    const written = await this.save(writes);
     for (const write of written) {
       this.deps.logger?.info(
         { action: 'events.slotTiebreaker.chosenByRule', data: { sportEventId: write.sportEventId, seasonSlotId: write.seasonSlotId, from: write.read.tiebreakerGameId, to: write.tiebreakerGameId, replaced: write.replaced !== null } },
@@ -191,7 +183,7 @@ export class SlotTiebreakerService {
    * game already chosen still records the choice. 409 CHAMPIONSHIP_YEAR_CLOSED once its championship year is closing or settled (#4017).
    */
   async chooseTiebreakerGame(sportEventId: string, seasonSlotId: string, gameId: string, actorUserId: string): Promise<SlotTiebreakerView> {
-    // The event's row first, as `refresh` takes it (#3555).
+    // The event's row first, as the event derivation takes it (#3555).
     await this.deps.eventRows.lockForWrite([sportEventId]);
     await requireYearOpen(this.deps.years, { sportEventId });
     const now = this.now();
@@ -216,6 +208,8 @@ export class SlotTiebreakerService {
     const chosen = { at: now, byUserId: actorUserId };
     const change = slot.tiebreakerGameId !== null && slot.tiebreakerGameId !== game.id ? gameChange(slot, game) : null;
     await this.save([{ sportEventId, sportEventSlotId: slot.sportEventSlotId, tiebreakerGameId: game.id, chosen, change }]);
+    // No derivation follows a choice, so its new version of the event's results is recorded here (#3113).
+    await this.deps.eventResults.record([sportEventId], [{ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId }]);
     this.deps.logger?.info(
       { action: 'events.slotTiebreaker.chosenByAdmin', userId: actorUserId, data: { sportEventId, seasonSlotId, from: slot.tiebreakerGameId, to: game.id } },
       'A root admin chose a slot\'s tiebreaker game',
@@ -225,11 +219,10 @@ export class SlotTiebreakerService {
 
   /**
    * Writes the slots' new games in one write, a rule's only where its slot still holds what the
-   * rule read, with the jobs a change to each written event's results carries, and, for each
-   * written `change`, the jobs that tell the guessers of the event's replaced games. Answers the
-   * writes made.
+   * rule read, with, for each written `change`, the jobs that tell the guessers of the event's
+   * replaced games. Records no results version: its caller does. Answers the writes made.
    */
-  private async save<W extends SlotTiebreakerWrite & Followed>(writes: readonly W[], recordsResults = true): Promise<W[]> {
+  private async save<W extends SlotTiebreakerWrite & Followed>(writes: readonly W[]): Promise<W[]> {
     if (writes.length === 0) return [];
     let queued = (): void => undefined;
     const written = await this.deps.games.saveTiebreakerGames(writes, async (made) => {
@@ -246,9 +239,6 @@ export class SlotTiebreakerService {
       return followUps.jobs;
     });
     queued();
-    const changedEvents = [...new Set(written.map((write) => write.sportEventId))];
-    // Inside the event derivations their results step records them, with the write's own, once (#3113).
-    if (recordsResults) await this.deps.eventResults.record(changedEvents, changedEvents.map((sportEventId) => ({ type: DomainEventType.SPORT_EVENT_RESULTS_CHANGED, sportEventId })));
     return written;
   }
 }
