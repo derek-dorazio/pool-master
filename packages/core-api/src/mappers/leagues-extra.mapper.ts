@@ -1,5 +1,5 @@
 import type { EmailMessageState } from '@poolmaster/shared/db';
-import type { LeagueInvitation, LeagueMembership, User } from '@poolmaster/shared/domain';
+import type { InvitationSendRefusal, LeagueInvitation, LeagueMembership, User } from '@poolmaster/shared/domain';
 import { canAcceptInvitation, canResendInvitation, canRevokeInvitation, emailHasProblem, invitationStateOf } from '@poolmaster/shared/domain';
 import type { LeagueInvitationDto, LeagueMembershipDto, ListLeagueInvitationsResponse } from '@poolmaster/shared/dto';
 import { toMemberUserDto } from './users.mapper';
@@ -71,10 +71,12 @@ export function mapLeagueInvitationToDto(
 export function mapLeagueInvitationListToDto(outstanding: {
   invitations: readonly { invitation: LeagueInvitation; emailState: EmailMessageState | null }[];
   joinLinkId: string | null;
+  sendRefusal: InvitationSendRefusal | null;
   asOf: Date;
 }): ListLeagueInvitationsResponse {
   return {
     invitations: outstanding.invitations.map(({ invitation, emailState }) => mapLeagueInvitationToDto(invitation, emailState, outstanding.asOf)),
     joinLinkId: outstanding.joinLinkId,
+    sendRefusal: outstanding.sendRefusal,
   };
 }

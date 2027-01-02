@@ -207,6 +207,9 @@ export const enUS = {
     LeagueDeleteRefusal: {
       LEAGUE_ACTIVE: 'Inactivate the league first.',
     },
+    InvitationSendRefusal: {
+      DAILY_LIMIT_REACHED: 'This league has sent all the invitation emails it can today. Try again tomorrow.',
+    },
     SquadChangeRefusal: {
       SQUAD_INACTIVE: 'This team is inactive, so it takes no changes until an owner joins it again.',
     },
@@ -1806,6 +1809,7 @@ export const enUS = {
     LEAGUE_FEATURE_SWITCHED_OFF: 'This league\'s commissioners turned that off.',
     LEAGUE_INACTIVE: 'This league is inactive. Reactivate it before inviting or adding members.',
     LEAGUE_INVITATION_ALREADY_ACCEPTED: 'This invitation has already been accepted.',
+    LEAGUE_INVITATION_DAILY_LIMIT_REACHED: 'That is more invitation emails than this league can still send today. Try again tomorrow.',
     LEAGUE_INVITATION_EMAIL_MISMATCH: 'This invitation was sent to a different email address. Sign in with that address to accept it.',
     LEAGUE_INVITATION_EXHAUSTED: 'Invitation has reached maximum uses.',
     LEAGUE_INVITATION_EXPIRED: 'Invitation has expired.',
@@ -4006,6 +4010,7 @@ export const enUS = {
       teamSaving: 'Saving...',
       teamSaved: 'Team saved',
       teamWeCouldNot: 'We could not save the name and icon.',
+      invitePeopleOverDailyLimit: 'That is more invites than this league can still send today. Left today: {{left}}.',
       invitePeopleWeCouldNot: 'We could not send that invitation.',
       invitePeopleWeCouldNot2: 'We could not create a join link.',
       rowActionsTheOldLink: 'The old link no longer works.',

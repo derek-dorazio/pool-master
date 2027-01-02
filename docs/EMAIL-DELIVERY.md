@@ -278,6 +278,16 @@ There is no Reply-To (#844, Q6.2): a reply to the sender bounces.
 - **Platform emails** (account emails, with no league) come from `Primetime Commissioner
   <noreply@…>`.
 
+## The Day's Invitation Emails
+
+One league may send at most `INVITATION_EMAILS_PER_LEAGUE_DAY_MAX` (500) invitation emails in one US
+Eastern day, on every plan (#4628). League and co-owner invitations count together
+(`countsTowardsInvitationLimit` on the template's definition), first sends and resends alike. The
+count is read from the outbox, whatever became of each email; there is no counter. A send that would
+pass it is refused whole, 409 `LEAGUE_INVITATION_DAILY_LIMIT_REACHED` with how many are left, by
+`EmailService.requireInvitationEmailsLeft`, which the caller asks behind the league's row lock. Both
+invitation lists state it beforehand as `sendRefusal`.
+
 ## Providers
 
 `EMAIL_PROVIDER=smtp` is the local default. It sends through Mailpit in the

@@ -39,7 +39,7 @@ export interface EmailOutbox {
 export interface EmailPorts {
   /** What each system email is (#4441). */
   readonly emailTemplateDefinitions: EmailTemplateDefinitionReader;
-  readonly emailMessages: Pick<EmailMessageRepository, 'claimDue' | 'clearContentCreatedBetween' | 'deleteBatchCreatedBefore' | 'findById' | 'findLatestSentWithContent' | 'findLatestStateByInvitations' | 'findLeaguesTold' | 'findTold' | 'markFailed' | 'markRetry' | 'markSent' | 'markSkipped' | 'markThrottled' | 'record' | 'recordDeliveryOutcome' | 'recordMany' | 'summarizeSentSince'>;
+  readonly emailMessages: Pick<EmailMessageRepository, 'claimDue' | 'clearContentCreatedBetween' | 'countRecordedByLeagueSince' | 'deleteBatchCreatedBefore' | 'findById' | 'findLatestSentWithContent' | 'findLatestStateByInvitations' | 'findLeaguesTold' | 'findTold' | 'markFailed' | 'markRetry' | 'markSent' | 'markSkipped' | 'markThrottled' | 'record' | 'recordDeliveryOutcome' | 'recordMany' | 'summarizeSentSince'>;
   readonly emailOptOuts: EmailOptOutRepository;
   readonly emailSuppressions: EmailSuppressionRepository;
   readonly users: Pick<UserRepository, 'findById'>;

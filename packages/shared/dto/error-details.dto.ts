@@ -102,6 +102,11 @@ const PlayoffTierTooSmallDetailsSchema = z.object({
   minTeamCount: z.number().int().min(1).describe('The fewest teams a team playoff\'s tier holds.'),
 }).describe('The details of 409 PLATFORM_TIER_PROFILE_TIER_TOO_SMALL: which tier of the league\'s playoff the refused tier profile would leave with too few teams.');
 
+/** 409 LEAGUE_INVITATION_DAILY_LIMIT_REACHED: how many more the league may still send today (#4628). */
+const InvitationDailyLimitDetailsSchema = z.object({
+  leftToday: z.number().int().min(0).describe('How many more invitation emails the league may send today, US Eastern time; the refused request asked for more and sent none.'),
+}).describe('The details of 409 LEAGUE_INVITATION_DAILY_LIMIT_REACHED, on sending and resending a league invitation and on inviting or replacing a team owner.');
+
 registerSchema('PlanFeatureRefusalDetails', PlanFeatureRefusalDetailsSchema);
 registerSchema('PlanLimitRefusalDetails', PlanLimitRefusalDetailsSchema);
 registerSchema('LeagueMemberRefusalDetails', LeagueMemberRefusalDetailsSchema);
@@ -114,6 +119,7 @@ registerSchema('EntryTiebreakerRefusalDetails', EntryTiebreakerRefusalDetailsSch
 registerSchema('ClutchCardsRunningDetails', ClutchCardsRunningDetailsSchema);
 registerSchema('ProviderSwitchNotReadyDetails', ProviderSwitchNotReadyDetailsSchema);
 registerSchema('PlayoffTierTooSmallDetails', PlayoffTierTooSmallDetailsSchema);
+registerSchema('InvitationDailyLimitDetails', InvitationDailyLimitDetailsSchema);
 
 export type PlanFeatureRefusalDetails = z.infer<typeof PlanFeatureRefusalDetailsSchema>;
 export type PlanLimitRefusalDetails = z.infer<typeof PlanLimitRefusalDetailsSchema>;

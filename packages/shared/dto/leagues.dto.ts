@@ -10,6 +10,7 @@ import {
   EventEmailDelivery,
   InvitationState,
   InviteType,
+  InvitationSendRefusal,
   LeagueChangeRefusal,
   LeagueDeleteRefusal,
   LeagueFeatureSwitch,
@@ -420,6 +421,7 @@ export const ListLeagueInvitationsResponseSchema = z.object({
   joinLinkId: z.string().nullable().describe(
     'The join link to share: the newest join link still usable (status PENDING), one of `invitations`; null when the league has none. Older join links keep working until cancelled and are listed with the rest.',
   ),
+  sendRefusal: z.enum(InvitationSendRefusal).nullable().describe('Why the league can send no more invitation emails now, which every send and resend refuses by: DAILY_LIMIT_REACHED once it has sent the most one league may in a US Eastern day, league and co-owner invitations together. Null while it can still send at least one.'),
 }).describe('Commissioner list of a league\'s pending invitations.');
 export type ListLeagueInvitationsResponse = z.infer<typeof ListLeagueInvitationsResponseSchema>;
 

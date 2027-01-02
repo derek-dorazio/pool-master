@@ -639,6 +639,14 @@ export const LeagueDeleteRefusal = {
 export type LeagueDeleteRefusal = (typeof LeagueDeleteRefusal)[keyof typeof LeagueDeleteRefusal];
 export const LeagueDeleteRefusalOrder = alphabeticalOrder('LeagueDeleteRefusal');
 
+/** Why a league can send no more invitation emails now (#4628), as both invitation lists answer it and every send and resend refuses by. */
+export const InvitationSendRefusal = {
+  /** The league has sent the most invitation emails it may in one US Eastern day. */
+  DAILY_LIMIT_REACHED: 'DAILY_LIMIT_REACHED',
+} as const;
+export type InvitationSendRefusal = (typeof InvitationSendRefusal)[keyof typeof InvitationSendRefusal];
+export const InvitationSendRefusalOrder = alphabeticalOrder('InvitationSendRefusal');
+
 /** Why a team takes no changes now (#4384), as every read of a team answers it and the team's own writes refuse by. The league's own reason is on the league. */
 export const SquadChangeRefusal = {
   /** Its last owner left, or a commissioner inactivated it. */

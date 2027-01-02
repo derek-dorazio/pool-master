@@ -234,7 +234,7 @@ export function squadsModule(fastify: FastifyInstance, opts: SquadsModuleOptions
       tags: ['Squads'],
       summary: 'List co-owner invitations for a league',
       description:
-        'Returns pending and historical co-owner invitations: every team\'s to a league commissioner or root admin, and an active squad owner their own team\'s. 403 `SQUAD_OWNER_REQUIRED` for a league member who owns no active squad.',
+        'Returns pending and historical co-owner invitations: every team\'s to a league commissioner or root admin, and an active squad owner their own team\'s. 403 `SQUAD_OWNER_REQUIRED` for a league member who owns no active squad. `sendRefusal` says beforehand why no more invitation emails can be sent today.',
       operationId: 'listSquadOwnerInvitations',
       response: {
         200: schemaRef('TeamOwnerInvitationListResponse'),
@@ -253,7 +253,7 @@ export function squadsModule(fastify: FastifyInstance, opts: SquadsModuleOptions
       tags: ['Squads'],
       summary: 'Invite a co-owner by email',
       description:
-        'Invites an email address to co-own a squad and emails it the link to accept. The invitation is PENDING until it is accepted, whether or not the address has an account. A current league member\'s address is refused with 409 `SQUAD_OWNER_INVITATION_LEAGUE_MEMBER_CONFLICT`. An inactive league refuses with 409 `LEAGUE_INACTIVE`. Active squad owners, league commissioners, and root admins may start this flow.',
+        'Invites an email address to co-own a squad and emails it the link to accept. The invitation is PENDING until it is accepted, whether or not the address has an account. A current league member\'s address is refused with 409 `SQUAD_OWNER_INVITATION_LEAGUE_MEMBER_CONFLICT`. An inactive league refuses with 409 `LEAGUE_INACTIVE`. 409 `LEAGUE_INVITATION_DAILY_LIMIT_REACHED` (details: InvitationDailyLimitDetails) when it would take the league past the invitation emails it may send in a US Eastern day, league and co-owner invitations together. Active squad owners, league commissioners, and root admins may start this flow.',
       operationId: 'createSquadOwnerInvitation',
       body: schemaRef('CreateSquadOwnerInvitationRequest'),
       response: {
@@ -274,7 +274,7 @@ export function squadsModule(fastify: FastifyInstance, opts: SquadsModuleOptions
       tags: ['Squads'],
       summary: 'Replace an active squad owner',
       description:
-        'Guided replacement flow that removes the selected current owner (ending their squad and league membership, as removing an owner does) and invites the replacement\'s email address as `createSquadOwnerInvitation` does: PENDING until accepted through the emailed link. Refused when the owner being replaced is the league\'s last active commissioner, and in an inactive league (409 `LEAGUE_INACTIVE`). A squad owner may replace a co-owner; a league commissioner or root admin may also replace a squad\'s only owner, and the squad stays active for the replacement.',
+        'Guided replacement flow that removes the selected current owner (ending their squad and league membership, as removing an owner does) and invites the replacement\'s email address as `createSquadOwnerInvitation` does: PENDING until accepted through the emailed link. Refused when the owner being replaced is the league\'s last active commissioner, and in an inactive league (409 `LEAGUE_INACTIVE`). 409 `LEAGUE_INVITATION_DAILY_LIMIT_REACHED` (details: InvitationDailyLimitDetails) when it would take the league past the invitation emails it may send in a US Eastern day, league and co-owner invitations together; the owner then keeps their seat. A squad owner may replace a co-owner; a league commissioner or root admin may also replace a squad\'s only owner, and the squad stays active for the replacement.',
       operationId: 'replaceSquadOwner',
       body: schemaRef('ReplaceSquadOwnerRequest'),
       response: {

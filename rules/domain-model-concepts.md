@@ -521,7 +521,7 @@ a Team On Screen*. "Not shown" means the word never appears on screen; "squad" a
 | `LeagueMembership` | member, commissioner | A user's place in one league, with `role` `COMMISSIONER` or `MEMBER`. **Commissioner is a role on this edge**, not a separate kind of user | Root admin, which is `User.isRootAdmin` and spans every league |
 | `Squad` | team, "My team", or its name | A user's entrant vehicle in one league: a name, an icon and its owners. It enters contests | A sports team (a `SportLeagueParticipant`), which shares the word on screen |
 | `SquadMembership` | owner, co-owner | A user owning one squad. Every member of a squad is an owner; there is no primary owner | `LeagueMembership`, which carries the role |
-| `LeagueInvitation` | invite, invite link | An email invite or a reusable link into a league | `SquadOwnerInvitation` |
+| `LeagueInvitation` | invite, invite link | An email invite or a reusable link into a league. A league sends at most 500 invitation emails a US Eastern day, co-owner invites and resends included | `SquadOwnerInvitation` |
 | `SquadOwnerInvitation` | co-owner invite | An invite to become a co-owner of one squad, optionally replacing an owner | A league invite: it does not create a squad |
 
 ### The sport side: definitions

@@ -213,6 +213,13 @@ export interface EmailMessageRepository {
    * Due: a since-window: the latest send of a template the preview reads.
    */
   findLatestSentWithContent(templateKey: EmailTemplateKey, since: Date): Promise<SentEmailContent | undefined>;
+  /**
+   * How many emails of `templateKeys` are recorded from the league at or after `since` (#4628),
+   * queued, sent or skipped alike: what the day's invitation limit counts.
+   * Due: a since-window: the emails recorded since the day began.
+   * Don't use for: what went out of each email across the platform (`summarizeSentSince`).
+   */
+  countRecordedByLeagueSince(query: { leagueId: string; templateKeys: readonly EmailTemplateKey[]; since: Date }): Promise<number>;
   /** Where each invitation's latest email of `templateKey` stands, by invitation id. */
   findLatestStateByInvitations(
     invitationIds: string[],

@@ -39,7 +39,7 @@ import {
   type EmailService,
   type JoinedMember,
 } from '../email';
-import { easternDateOf, easternDayBounds } from './overnight-day';
+import { easternDateOf, easternDayBounds } from '../../core/eastern-day';
 import { errorMessage } from '../../core/error-message';
 import { DISCARD_BACKGROUND_JOB, type BackgroundJobAnswer } from '../background-jobs/background-job-outcome';
 

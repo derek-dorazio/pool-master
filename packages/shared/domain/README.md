@@ -219,7 +219,7 @@ are covered by the `sports/` row, not one row each.
 | The product's name | `packages/contract/brand.ts` | `PRODUCT_NAME` |
 | Root admin page shapes (Customers, Sports, League page) | `customers.ts`, `sport-league-overview.ts`, `sport-league-page.ts` | |
 | A person's name (first and last, else username, else email) | `person-name.ts` | `formatPersonName`; the API sends it as `name`, and the web app never formats one |
-| Where a league or team-owner invitation stands (pending, accepted, expired, revoked), how long one lasts, and why one cannot be accepted | `invitation-state.ts` | `invitationStateOf`, `INVITE_EXPIRY_DAYS`, `INVITE_LINK_EXPIRY_DAYS_MAX`, `InvitationRefusal`; expiry is never stored, and the web app shows the API's answer; `acceptRefusalOf`, `inviteEmailRefusal` and the address as compared, `normalizeInviteEmail`; addresses in one send: `INVITE_EMAILS_PER_SEND_MAX` |
+| Where a league or team-owner invitation stands (pending, accepted, expired, revoked), how long one lasts, and why one cannot be accepted | `invitation-state.ts` | `invitationStateOf`, `INVITE_EXPIRY_DAYS`, `INVITE_LINK_EXPIRY_DAYS_MAX`, `InvitationRefusal`; expiry is never stored, and the web app shows the API's answer; `acceptRefusalOf`, `inviteEmailRefusal` and the address as compared, `normalizeInviteEmail`; addresses in one send: `INVITE_EMAILS_PER_SEND_MAX`; invitation emails one league may send in a US Eastern day: `INVITATION_EMAILS_PER_LEAGUE_DAY_MAX`, `invitationEmailsLeft`, `invitationSendRefusalOf` |
 
 ## Stored facts and their one writer (core-api)
 

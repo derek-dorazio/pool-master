@@ -37,7 +37,7 @@ import {
 } from '@poolmaster/shared/domain';
 import type { EmailConfig } from '@poolmaster/shared/dto';
 import type { EmailService } from '../email';
-import { easternDayOf } from './overnight-day';
+import { easternDayOf } from '../../core/eastern-day';
 import { slotSetKey } from '../contest-management/slot-set';
 import type { ContestOffering } from '../contest-management/offerings';
 import type { NoticeOfferingsReader, NoticeSetupsRead, OfferedNoticeSetup } from '../contest-management/notice-offerings-reader';

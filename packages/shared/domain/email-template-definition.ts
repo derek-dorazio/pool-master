@@ -38,6 +38,12 @@ interface EmailTemplateFacts<Code extends EmailTemplateKey> {
    * league; a PLATFORM email (account and root admin email) comes from the app.
    */
   readonly scope: EmailTemplateScope;
+  /**
+   * Whether it is an invitation, which a league may send only so many of in a day
+   * (`INVITATION_EMAILS_PER_LEAGUE_DAY_MAX`, #4628): every such email counts towards the one limit,
+   * a first send and a resend alike.
+   */
+  readonly countsTowardsInvitationLimit: boolean;
 }
 
 /** The facts only one email has: when it goes out, and how much it shows. Each is required on its own email and absent from the rest. */

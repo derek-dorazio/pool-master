@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { registerSchema } from './schema-registry';
 import {
+  InvitationSendRefusal,
   LeagueRole,
   TeamIconKey as TeamIconKeyEnum,
   type TeamIconKey,
@@ -58,6 +59,7 @@ export type TeamOwnerInvitationResponse = z.infer<typeof TeamOwnerInvitationResp
 
 export const TeamOwnerInvitationListResponseSchema = z.object({
   invitations: z.array(TeamOwnerInvitationDtoSchema),
+  sendRefusal: z.enum(InvitationSendRefusal).nullable().describe('Why the league can send no more invitation emails now, which every send and resend refuses by: DAILY_LIMIT_REACHED once it has sent the most one league may in a US Eastern day, league and co-owner invitations together. Null while it can still send at least one.'),
 }).describe('League-scoped list of team-owner invitations.');
 export type TeamOwnerInvitationListResponse = z.infer<
   typeof TeamOwnerInvitationListResponseSchema

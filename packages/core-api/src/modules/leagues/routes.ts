@@ -439,7 +439,7 @@ export function leaguesModule(fastify: FastifyInstance, opts: LeaguesModuleOptio
       tags: ['Leagues'],
       summary: 'Send email invitations to join a league',
       description:
-        'Creates direct email invitations for the target league and queues each one\'s email; each sent invitation carries its email status. Existing members and pending duplicate invitees are reported separately in the response. An inactive league refuses with 409 `LEAGUE_INACTIVE`.',
+        'Creates direct email invitations for the target league and queues each one\'s email; each sent invitation carries its email status. Existing members and pending duplicate invitees are reported separately in the response. An inactive league refuses with 409 `LEAGUE_INACTIVE`. 409 `LEAGUE_INVITATION_DAILY_LIMIT_REACHED` (details: InvitationDailyLimitDetails) when it would take the league past the invitation emails it may send in a US Eastern day, league and co-owner invitations together; nothing is sent then.',
       operationId: 'sendLeagueInvitations',
       body: schemaRef('SendLeagueInvitationsRequest'),
       response: {
@@ -458,7 +458,7 @@ export function leaguesModule(fastify: FastifyInstance, opts: LeaguesModuleOptio
       tags: ['Leagues'],
       summary: 'List a league\'s outstanding invitations',
       description:
-        'Lists the league\'s outstanding invitations, newest first: every email invite and join link not yet accepted or cancelled, each with its status worked out by the API (EXPIRED once past its expiresAt), and each email invite with where its latest email stands. Accepted and cancelled invitations are not listed. Commissioner only.',
+        'Lists the league\'s outstanding invitations, newest first: every email invite and join link not yet accepted or cancelled, each with its status worked out by the API (EXPIRED once past its expiresAt), and each email invite with where its latest email stands. Accepted and cancelled invitations are not listed. `sendRefusal` says beforehand why no more invitation emails can be sent today. Commissioner only.',
       operationId: 'listLeagueInvitations',
       response: {
         200: schemaRef('ListLeagueInvitationsResponse'),
@@ -474,7 +474,7 @@ export function leaguesModule(fastify: FastifyInstance, opts: LeaguesModuleOptio
       tags: ['Leagues'],
       summary: 'Resend an email invitation',
       description:
-        'Renews an outstanding email invitation: a new invite code (the old link stops working), a new expiry, and the invitation email queued again. 409 LEAGUE_INVITATION_NOT_RESENDABLE for a join link or an accepted or cancelled invitation, and 409 LEAGUE_INACTIVE while the league is inactive. Commissioner only.',
+        'Renews an outstanding email invitation: a new invite code (the old link stops working), a new expiry, and the invitation email queued again. 409 LEAGUE_INVITATION_NOT_RESENDABLE for a join link or an accepted or cancelled invitation, and 409 LEAGUE_INACTIVE while the league is inactive. 409 `LEAGUE_INVITATION_DAILY_LIMIT_REACHED` (details: InvitationDailyLimitDetails) when it would take the league past the invitation emails it may send in a US Eastern day, league and co-owner invitations together; the old link then keeps working. Commissioner only.',
       operationId: 'resendLeagueInvitation',
       response: {
         200: schemaRef('ResendLeagueInvitationResponse'),
@@ -483,7 +483,7 @@ export function leaguesModule(fastify: FastifyInstance, opts: LeaguesModuleOptio
         409: schemaRef('ErrorEnvelope'),
       },
     },
-    access: { roles: [AccessRole.COMMISSIONER], scope: leagueScope(membershipRepo, leagueFromPath), limit: RequestLimitProfile.MAIL_TRIGGER },
+    access: { roles: [AccessRole.COMMISSIONER], scope: leagueScope(membershipRepo, leagueFromPath) },
     handler: invitation.resendInvitation,
   });
 

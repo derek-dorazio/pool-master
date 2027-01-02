@@ -35,7 +35,7 @@ import {
   inviteEmailRefusal,
   normalizeInviteEmail,
 } from '@poolmaster/shared/domain';
-import type { TeamOwnerInvitationDto, TeamOwnerInvitationPreviewResponse } from '@poolmaster/shared/dto';
+import type { TeamOwnerInvitationDto, TeamOwnerInvitationListResponse, TeamOwnerInvitationPreviewResponse } from '@poolmaster/shared/dto';
 import {
   inactivateLeagueMemberUnit,
   requireCommissionerLeft,
@@ -78,7 +78,7 @@ export interface SquadOwnerInvitationServiceDeps {
   users: Pick<UserRepository, 'findById' | 'findByEmail'>;
   leagues: Pick<LeagueRepository, 'findById'>;
   /** Sends the co-owner invitation (#845 B4). */
-  email: Pick<EmailService, 'send'>;
+  email: Pick<EmailService, 'send' | 'requireInvitationEmailsLeft' | 'invitationSendRefusal'>;
   /** A join's follow-ups (#3446): its commissioners' at-once email, written with the membership that joins. */
   domainEvents: Pick<DomainEvents, 'collectEach'>;
   appBaseUrl: string;
@@ -95,7 +95,7 @@ export class SquadOwnerInvitationService {
   private readonly squadMembershipRepo: Pick<SquadMembershipRepository, 'findBySquad' | 'findBySquadAndUser' | 'findByLeagueAndUser' | 'create' | 'reactivate' | 'reseat' | 'inactivate'>;
   private readonly users: Pick<UserRepository, 'findById' | 'findByEmail'>;
   private readonly leagues: Pick<LeagueRepository, 'findById'>;
-  private readonly email: Pick<EmailService, 'send'>;
+  private readonly email: Pick<EmailService, 'send' | 'requireInvitationEmailsLeft' | 'invitationSendRefusal'>;
   private readonly domainEvents: Pick<DomainEvents, 'collectEach'>;
   private readonly appBaseUrl: string;
   private readonly now: Clock;
@@ -113,17 +113,21 @@ export class SquadOwnerInvitationService {
     this.appBaseUrl = deps.appBaseUrl;
   }
 
-  /** The league's co-owner invitations the actor sees: every team's, or an owner their own team's. */
-  async listInvitationsForViewer(leagueId: string, actor: SquadActor): Promise<TeamOwnerInvitationDto[]> {
+  /**
+   * The league's co-owner invitations the actor sees: every team's, or an owner their own team's;
+   * with why the league can send no more invitation emails today, or null (#4628).
+   */
+  async listInvitationsForViewer(leagueId: string, actor: SquadActor): Promise<TeamOwnerInvitationListResponse> {
     const invitations = actor.role === SquadActorRole.OWNER
       ? await this.invitationRepo.findBySquad(actor.squadId)
       : await this.invitationRepo.findByLeague(leagueId);
-    return this.mapInvitationDtos(invitations);
+    return { invitations: await this.mapInvitationDtos(invitations), sendRefusal: await this.email.invitationSendRefusal(leagueId) };
   }
 
   /**
    * Invites a co-owner. The same invitation sent twice at once writes one: the losing request
-   * answers as a repeat, SQUAD_OWNER_INVITATION_DUPLICATE (#2870).
+   * answers as a repeat, SQUAD_OWNER_INVITATION_DUPLICATE (#2870). Refused once the league has sent
+   * the day's invitation emails (#4628).
    */
   async inviteOwner(input: InviteOwnerInput): Promise<TeamOwnerInvitationDto> {
     return answeringAsRepeat(() => this.inviteOwnerOnce(input));
@@ -135,6 +139,8 @@ export class SquadOwnerInvitationService {
     const actorUserId = input.actor.userId;
     await this.requireActiveLeague(input.leagueId);
     const squad = await this.requireActiveSquad(input.leagueId, input.squadId);
+    // Every send of the league's invitations takes turns on its row lock, so the day's limit counts them all (#4628).
+    await this.membershipRepo.lockLeague(input.leagueId);
 
     const duplicate = await this.invitationRepo.findPendingByLeagueAndEmail(
       input.leagueId,
@@ -147,6 +153,7 @@ export class SquadOwnerInvitationService {
     // An account outside the league is invited like any other address: whoever holds the mailbox
     // accepts through the emailed link, and joins then (#4627).
     await this.rejectIfCurrentLeagueMember(input.leagueId, normalizedEmail);
+    await this.email.requireInvitationEmailsLeft(input.leagueId, 1);
     const invitation = await this.invitationRepo.create({
       leagueId: input.leagueId,
       squadId: input.squadId,
@@ -162,7 +169,8 @@ export class SquadOwnerInvitationService {
 
   /**
    * Hands an owner's seat to someone new. The same replacement sent twice at once replaces the
-   * owner once: the losing request answers as a repeat, 404 as the owner is gone (#2870).
+   * owner once: the losing request answers as a repeat, 404 as the owner is gone (#2870). Refused,
+   * with the owner kept, once the league has sent the day's invitation emails (#4628).
    */
   async replaceOwner(input: ReplaceOwnerInput): Promise<TeamOwnerInvitationDto> {
     return answeringAsRepeat(() => this.replaceOwnerOnce(input));
@@ -217,6 +225,7 @@ export class SquadOwnerInvitationService {
     if (!isActiveSquadMembership(seat)) {
       throw new CodedError('SQUAD_OWNER_INVITATION_NOT_FOUND', `Active owner not found for user ${input.targetUserId}`);
     }
+    await this.email.requireInvitationEmailsLeft(input.leagueId, 1);
     const invitation = await this.invitationRepo.create({
       leagueId: input.leagueId,
       squadId: input.squadId,

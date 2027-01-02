@@ -326,6 +326,12 @@ export class PrismaEmailMessageRepository implements EmailMessageRepository {
     return { ...row, subject, textBody, htmlBody, sentAt };
   }
 
+  async countRecordedByLeagueSince(query: { leagueId: string; templateKeys: readonly EmailTemplateKey[]; since: Date }): Promise<number> {
+    return this.prisma.emailMessage.count({
+      where: { leagueId: query.leagueId, templateKey: { in: [...query.templateKeys] }, createdAt: { gte: query.since } },
+    });
+  }
+
   async findLatestStateByInvitations(
     invitationIds: string[],
     templateKey: EmailTemplateKey,
