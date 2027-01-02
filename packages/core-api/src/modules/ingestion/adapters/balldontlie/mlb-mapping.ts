@@ -16,6 +16,7 @@ import type { PlayoffsSource, SeriesLeaguePaths } from './series-playoffs-reader
 import { teamConference } from './team-conference';
 import { listedTeamsOf, statusHasStarted } from './competition-status';
 import { POSTSEASON_FLAG_REQUEST } from './provider-slot-places';
+import { readEachRow } from './vendor-row';
 import { readRoster } from './roster-read';
 import { StartPrecision } from '@poolmaster/shared/domain';
 
@@ -65,10 +66,10 @@ export function mlbPostseasonSource(client: BalldontlieClient, paths: SeriesLeag
   return {
     seasonTypeRequest: POSTSEASON_FLAG_REQUEST,
     dateRequest: { kind: 'DATES', param: 'dates[]' },
-    async games(season, filter) {
-      const games = await client.getAllPages(paths.games, { 'seasons[]': [season], ...filter }, mlbGameListSchema);
-      return games.map((game) => toMlbPlayoffGame(game, paths.games));
-    },
+    games: async (season, filter) => readEachRow(
+      await client.getAllRows(paths.games, { 'seasons[]': [season], ...filter }, mlbGameListSchema.shape.data.element),
+      (game) => toMlbPlayoffGame(game, paths.games),
+    ),
     async teams() {
       const page = await client.get(paths.teams, {}, mlbTeamListSchema);
       return page.data.filter(isMlbClub).map((team) => toMlbPlayoffTeam(team, paths.teams));

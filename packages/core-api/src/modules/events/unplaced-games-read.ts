@@ -64,7 +64,7 @@ export class UnplacedGamesRead {
     const target = detail === null ? null : await this.deps.sportEvents.findFieldSyncTarget(event.id, feedRef.providerCode);
     if (detail === null || target === null) return [];
     const games = feedOfEvent(detail, target.slots).games ?? [];
-    const unplaced = await this.deps.providerGames.unplacedGames(event, { providerCode: feedRef.providerCode, games });
+    const unplaced = await this.deps.providerGames.unplacedGames(event, { providerCode: feedRef.providerCode, games, unreadGames: detail.unreadGames });
     const names = await this.namesOnField(event.id, feedRef.providerCode, unplaced.flatMap((game) => (game.teams === null ? [] : [game.teams.homeExternalId, game.teams.awayExternalId])));
     const team = (feedId: string): UnplacedGameTeam => ({ feedId, name: names.get(feedId) ?? null });
     return unplaced.map((game) => ({

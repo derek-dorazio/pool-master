@@ -349,8 +349,9 @@ export class IngestionPersistence {
 
     // A draft's field is its placed games' teams alone (#2221): a team whose game left its slots
     // is withdrawn. A released event keeps its rows, since a contest may hold them, and each
-    // such team is a finding (#2223).
-    const unlisted = !feed.fromPlacedGames ? UnlistedTeams.KEEP
+    // such team is a finding (#2223). A list with a game that could not be read drops no team (#4602):
+    // the missing one may be playing in it.
+    const unlisted = !feed.fromPlacedGames || detail.unreadGames.length > 0 ? UnlistedTeams.KEEP
       : isEventReleased(persistedEvent) ? UnlistedTeams.REPORT : UnlistedTeams.WITHDRAW;
     const written = await this.persistEventField(
       { ...detail, participants: feed.participants },

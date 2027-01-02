@@ -160,7 +160,7 @@ describe('EventFeedSync', () => {
   describe('ingestion jobs', () => {
     it('carries write diagnostics from the persistence callback into the completed participant-sync job', async () => {
       const detail: SportEventDetail = {
-        failedRows: [],
+        failedRows: [], unreadGames: [],
         externalId: 'evt-1',
         idKind: ProviderEventIdKind.EVENT,
         providerCode: ProviderCode.BALLDONTLIE,
@@ -477,7 +477,7 @@ describe('EventFeedSync', () => {
   describe('runEventSync', () => {
     it('runs only the requested event-level feeds, asking the provider for the event by where it is in its schedule as well as by its id (#2182)', async () => {
       const detail: SportEventDetail = {
-        failedRows: [],
+        failedRows: [], unreadGames: [],
         externalId: 'evt-1',
         idKind: ProviderEventIdKind.EVENT,
         providerCode: ProviderCode.BALLDONTLIE,
@@ -563,7 +563,7 @@ describe('EventFeedSync', () => {
 
 describe('EventFeedSync job outcomes', () => {
   const detail = (participants: SportEventDetail['participants']): SportEventDetail => ({
-    failedRows: [],
+    failedRows: [], unreadGames: [],
     externalId: 'evt-1',
     idKind: ProviderEventIdKind.EVENT,
     providerCode: ProviderCode.BALLDONTLIE,

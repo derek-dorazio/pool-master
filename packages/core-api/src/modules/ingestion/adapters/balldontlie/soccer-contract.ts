@@ -17,7 +17,6 @@
  */
 
 import { z } from 'zod';
-import { balldontliePaginationSchema } from './balldontlie-client';
 import { competitionStatusStateSchema } from './competition-status';
 import type { GamesEndpoint } from './provider-slot-places';
 
@@ -45,11 +44,6 @@ export const soccerMatchSchema = z.object({
   round_number: z.number().int().nullable().optional(),
 });
 export type SoccerMatch = z.infer<typeof soccerMatchSchema>;
-
-export const soccerMatchListSchema = z.object({
-  data: z.array(soccerMatchSchema),
-  meta: balldontliePaginationSchema.optional(),
-});
 
 /** `SoccerPlayer`, as a roster entry names its player. */
 const soccerPlayerSchema = z.object({
@@ -90,7 +84,7 @@ export interface SoccerMatchweekPaths {
 export function soccerMatchweekEndpoint(paths: SoccerMatchweekPaths): GamesEndpoint<SoccerMatch> {
   return {
     path: paths.games,
-    schema: soccerMatchListSchema,
+    schema: soccerMatchSchema,
     season: { param: 'season', list: false },
     query: {},
     place: 'round_number',
