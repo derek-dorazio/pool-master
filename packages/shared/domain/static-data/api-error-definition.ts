@@ -216,6 +216,7 @@ export const API_ERROR_DEFINITIONS = {
   LEAGUE_MEMBER_ROLE_UNCHANGED: { code: 'LEAGUE_MEMBER_ROLE_UNCHANGED', description: 'The league member already has the role.', kind: ApiErrorKind.CONFLICT, retryable: false },
   LEAGUE_NOT_FOUND: { code: 'LEAGUE_NOT_FOUND', description: 'No league has the id or code.', kind: ApiErrorKind.NOT_FOUND, retryable: false },
   LEAGUE_PERMISSION_DENIED: { code: 'LEAGUE_PERMISSION_DENIED', description: 'The viewer\'s league role does not hold the permission the route requires.', kind: ApiErrorKind.NO_ACCESS, retryable: false },
+  LEAGUE_PLAN_BELOW_PREVIEW: { code: 'LEAGUE_PLAN_BELOW_PREVIEW', description: 'The plan chosen is below the preview plan, which extending the preview in the same save would move the league to.', kind: ApiErrorKind.VALIDATION, retryable: false },
   LEAGUE_PLAN_CHANGED: { code: 'LEAGUE_PLAN_CHANGED', description: 'The league\'s plan changed between the read and the write.', kind: ApiErrorKind.CONFLICT, retryable: false },
   LEAGUE_PLAN_NOT_AVAILABLE: { code: 'LEAGUE_PLAN_NOT_AVAILABLE', description: 'The plan is not one a league can be moved to yet.', kind: ApiErrorKind.VALIDATION, retryable: false },
   LOCALE_UNKNOWN: { code: 'LOCALE_UNKNOWN', description: 'The language and region is not one the product offers.', kind: ApiErrorKind.VALIDATION, retryable: false },

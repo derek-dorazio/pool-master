@@ -43,6 +43,7 @@ describe('refusedFieldOf', () => {
     ['CONTEST_TIEBREAKER_MISSING', 'tiebreakerValue'],
     ['LEAGUE_CODE_CONFLICT', 'leagueCode'],
     ['LEAGUE_CODE_RESERVED', 'leagueCode'],
+    ['LEAGUE_PLAN_BELOW_PREVIEW', 'plan'],
   ])('answers the request field a %s refusal is about, %s', (code, field) => {
     expect(refusedFieldOf({ code, details: { field } })).toBe(field);
   });
