@@ -5361,6 +5361,12 @@ export const enUS = {
       title: "Your contest isn't open yet",
       openContest: 'Open contest',
     },
+    emailTest: {
+      subject: '{{product}} test email ({{environment}})',
+      title: 'Test email',
+      sent: '{{name}} sent this test from the {{environment}} Email settings on {{when}}.',
+      working: 'It reached you, so email from this site is working.',
+    },
     eventStillDraft: {
       subject: 'Still in draft: {{event}}',
       title: 'Event still in draft',
