@@ -255,21 +255,25 @@ describe('Team owners', () => {
     expect(screen.queryByTestId('team-owner-invitation-other')).not.toBeInTheDocument();
   });
 
-  it('revokes a pending invite and says whose was cancelled', async () => {
+  it('revokes a pending invite only after asking, and says whose was cancelled', async () => {
     revokeSquadOwnerInvitationMock.mockResolvedValue(apiSuccess({ invitation: { ...pendingInvite, status: 'REVOKED' } }));
     renderOwners({ invitations: [pendingInvite] });
 
     fireEvent.click(await screen.findByRole('button', { name: 'Revoke' }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Revoke this invite?' }));
+    expect(dialog.getByText('The invite link sent to pending@example.com stops working.')).toBeInTheDocument();
+    expect(revokeSquadOwnerInvitationMock).not.toHaveBeenCalled();
+    fireEvent.click(dialog.getByRole('button', { name: 'Revoke' }));
 
     expect(await screen.findByTestId('app-toast')).toHaveTextContent('Invite for pending@example.com cancelled');
     expect(revokeSquadOwnerInvitationMock).toHaveBeenCalledWith(expect.objectContaining({ path: { id: 'league-1', invitationId: 'owner-invite-1' } }));
   });
 
-  it('offers no Revoke on an invitation the API says cannot be revoked', async () => {
-    renderOwners({ invitations: [{ ...pendingInvite, status: 'ACCEPTED', canRevoke: false }] });
+  it('lists only invitations the API says are still open', async () => {
+    renderOwners({ invitations: [pendingInvite, { ...pendingInvite, id: 'used', status: 'ACCEPTED', canRevoke: false }] });
 
     await screen.findByTestId('team-owner-invitation-owner-invite-1');
-    expect(screen.queryByRole('button', { name: 'Revoke' })).not.toBeInTheDocument();
+    expect(screen.queryByTestId('team-owner-invitation-used')).not.toBeInTheDocument();
   });
 
   it('holds Invite an owner and the rows\' writes with the reason while the league takes no changes', async () => {
@@ -356,6 +360,7 @@ describe('Team owners', () => {
     const { invalidatedKeys } = renderOwners({ invitations: [pendingInvite] });
 
     fireEvent.click(await screen.findByRole('button', { name: 'Revoke' }));
+    fireEvent.click(within(await screen.findByRole('dialog', { name: 'Revoke this invite?' })).getByRole('button', { name: 'Revoke' }));
 
     await waitFor(() => expect(invalidatedKeys()).toEqual(expect.arrayContaining(teamOwnerInvitationReads('league-1'))));
   });

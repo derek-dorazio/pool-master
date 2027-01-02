@@ -91,11 +91,17 @@ export const demoteOwnerWrite = apiWrite(changeMemberRoleMutation, {
   log: { feature: 'team-owners', action: 'leagueMember.role.demote' },
 });
 
-/** Revokes a pending co-owner invitation: its link stops working. */
+/** Revokes an open co-owner invitation, after asking: its link stops working. */
 export const revokeOwnerInvitationWrite = apiWrite(revokeSquadOwnerInvitationMutation, {
   invalidates: (_answer, { path }) => teamOwnerInvitationReads(path.id),
   // A refused revoke usually means the invite was answered elsewhere, so the list is read again.
   rereadsWhenRefused: ({ path }) => teamOwnerInvitationReads(path.id),
+  asks: {
+    title: () => displayString('page.teams.ownerRevokeTitle'),
+    sentence: (_request, { email }: { email: string }) => displayString('page.teams.ownerRevokeDesc', { email }),
+    confirmLabel: displayString('page.teams.ownersRevoke'),
+    tone: 'danger',
+  },
   saved: (answer) => ({ title: displayString('page.teams.rowCancelled', { email: answer.invitation.email }), tone: 'success' }),
   refused: { fallback: displayString('page.teams.teamPageFallback') },
   log: { feature: 'team-owners', action: 'teamOwnerInvitation.revoke' },

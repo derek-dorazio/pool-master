@@ -94,7 +94,10 @@ export function TeamOwnersSection({
   );
 }
 
-/** The team's co-owner invitations; nothing while it has none. The owners stand when these cannot be read. */
+/**
+ * The team's open co-owner invitations; nothing while it has none. Open is the API's answer: the
+ * ones it says can still be revoked. The owners stand when these cannot be read.
+ */
 function OwnerInvitations({ leagueId, team, testId }: { leagueId: string; team: SquadDto; testId: string }) {
   const query = useQuery(teamOwnerInvitationsQueryOptions(leagueId));
   return (
@@ -105,7 +108,7 @@ function OwnerInvitations({ leagueId, team, testId }: { leagueId: string; team: 
       rows={1}
       testId={testId}
     >
-      {(invitations) => <InvitationRows invitations={invitations.filter((invitation) => invitation.squadId === team.id)} />}
+      {(invitations) => <InvitationRows invitations={invitations.filter((invitation) => invitation.squadId === team.id && invitation.canRevoke)} />}
     </QueryState>
   );
 }
@@ -116,13 +119,11 @@ function InvitationRows({ invitations }: { invitations: readonly TeamOwnerInvita
     <SectionRows testId="team-owner-invitations">
       {invitations.map((invitation) => (
         <SectionRow
-          actions={invitation.canRevoke
-            ? [actionOf.runs({
-                action: { write: revokeOwnerInvitationWrite, request: { path: { id: invitation.leagueId, invitationId: invitation.id } } },
-                label: displayString('page.teams.ownersRevoke'),
-                testId: `team-owner-invitation-revoke-${invitation.id}`,
-              })]
-            : undefined}
+          actions={[actionOf.remove({
+            action: { write: revokeOwnerInvitationWrite, request: { path: { id: invitation.leagueId, invitationId: invitation.id } }, shown: { email: invitation.email } },
+            label: displayString('page.teams.ownersRevoke'),
+            testId: `team-owner-invitation-revoke-${invitation.id}`,
+          })]}
           facts={`${enumLabel('InvitationState', invitation.status)}${invitation.replacementForUserId ? displayString('page.teams.ownersReplacementInvite') : ''}`}
           key={invitation.id}
           name={invitation.email}

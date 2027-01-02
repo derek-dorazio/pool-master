@@ -3911,6 +3911,8 @@ export const enUS = {
       ownersReplaceOwner: 'Replace owner',
       ownersReplacementInvite: ' · Replacement invite',
       ownersRevoke: 'Revoke',
+      ownerRevokeTitle: 'Revoke this invite?',
+      ownerRevokeDesc: 'The invite link sent to {{email}} stops working.',
       ownersReplacementOwnerEmail: 'Replacement owner email',
       ownersReplace: 'Replace',
       myTeamOnlyLeagueMembers: 'Only league members have a team here.',
