@@ -127,6 +127,7 @@ function createInvitationRepo(
   return fakeSquadOwnerInvitationRepo({
     create: mockFn<SquadOwnerInvitationRepository['create']>(async (input) => ({
       ...input,
+      status: SquadOwnerInvitationStatus.PENDING,
       id: 'invite-1',
       createdAt: new Date('2026-04-16T00:00:00Z'),
       updatedAt: new Date('2026-04-16T00:00:00Z'),
@@ -215,67 +216,7 @@ describe('SquadOwnerInvitationService', () => {
     });
   });
 
-  it('immediately provisions an existing PoolMaster user from outside the league', async () => {
-    const membershipRepo = createMembershipRepo({
-      findByLeagueAndUser: jest.fn().mockImplementation(async (_leagueId: string, userId: string) => {
-        if (userId === 'user-1') {
-          return {
-            id: 'actor-membership',
-            leagueId: 'league-1',
-            userId: 'user-1',
-            role: LeagueRole.COMMISSIONER,
-            status: LeagueMembershipStatus.ACTIVE,
-            joinedAt: new Date(),
-            createdAt: new Date(),
-            updatedAt: new Date(),
-          };
-        }
-        return null;
-      }),
-    });
-    const invitationRepo = createInvitationRepo();
-    const squadMembershipRepo = createSquadMembershipRepo();
-    // #202 step 3.6 — the email lookup goes through `UserRepository.findByEmail`.
-    // The inviter is read for the email the invitee is sent.
-    const users = fakeUserRepo({ findByEmail: jest.fn().mockResolvedValue({ id: 'user-9', email: 'outside@example.com' }), findById: jest.fn().mockResolvedValue(buildUser({ id: 'user-1' })) });
-    const service = calledVia(new SquadOwnerInvitationService({ now: () => new Date(),
-      squadOwnerInvitations: invitationRepo,
-      leagueMemberships: membershipRepo,
-      squads: createSquadRepo(),
-      squadMemberships: squadMembershipRepo,
-      users,
-      leagues: createLeagues(),
-      email: emailServiceInto(),
-      domainEvents: testDomainEvents(),
-      appBaseUrl: APP_BASE_URL,
-    }), viaMemberRequest);
-
-    const result = await service.inviteOwner({
-      leagueId: 'league-1',
-      squadId: 'squad-1',
-      actor: commissionerActor('user-1'),
-      email: 'outside@example.com',
-    });
-
-    expect(membershipRepo.create).toHaveBeenCalledWith(expect.objectContaining({
-      leagueId: 'league-1',
-      userId: 'user-9',
-      role: LeagueRole.MEMBER,
-    }), [expect.objectContaining({ type: 'LEAGUE_MEMBER_JOINED_EMAIL', payload: { leagueId: 'league-1', userId: 'user-9' } })]);
-    expect(squadMembershipRepo.create).toHaveBeenCalledWith(expect.objectContaining({
-      squadId: 'squad-1',
-      userId: 'user-9',
-    }));
-    // Written once, already accepted: never written pending and then updated.
-    expect(invitationRepo.create).toHaveBeenCalledWith(expect.objectContaining({
-      status: SquadOwnerInvitationStatus.ACCEPTED,
-      acceptedBy: 'user-9',
-    }));
-    expect(invitationRepo.acceptPending).not.toHaveBeenCalled();
-    expect(result.status).toBe(SquadOwnerInvitationStatus.ACCEPTED);
-  });
-
-  /** A service inviting user-9, a returning member whose league membership and team seat read INACTIVE. */
+  /** A service where user-9, invited back, accepts: a returning member whose league membership and team seat read INACTIVE. */
   function returningOwnerService(overrides: { leagueMemberships?: Partial<LeagueMembershipRepository>; squadMemberships?: Partial<SquadMembershipRepository> }) {
     const membershipRepo = createMembershipRepo({
       findByLeagueAndUser: jest.fn().mockImplementation(async (_leagueId: string, userId: string) => ({
@@ -297,40 +238,41 @@ describe('SquadOwnerInvitationService', () => {
       }),
       ...overrides.squadMemberships,
     });
-    const invitationRepo = createInvitationRepo();
+    const pending = { ...storedInvitation('invite-1'), email: 'returning@example.com', status: SquadOwnerInvitationStatus.PENDING };
+    const invitationRepo = createInvitationRepo({ findByCode: jest.fn().mockResolvedValue(pending), findById: jest.fn().mockResolvedValue(pending) });
     const service = calledVia(new SquadOwnerInvitationService({ now: () => new Date(),
       squadOwnerInvitations: invitationRepo,
       leagueMemberships: membershipRepo,
       squads: createSquadRepo(),
       squadMemberships: squadMembershipRepo,
-      users: fakeUserRepo({ findByEmail: jest.fn().mockResolvedValue({ id: 'user-9', email: 'returning@example.com' }) }),
+      users: fakeUserRepo({ findById: jest.fn().mockResolvedValue(buildUser({ id: 'user-9', email: 'returning@example.com' })) }),
       leagues: createLeagues(),
       email: emailServiceInto(),
       domainEvents: testDomainEvents(),
       appBaseUrl: APP_BASE_URL,
     }), viaMemberRequest);
-    const invite = () => service.inviteOwner({ leagueId: 'league-1', squadId: 'squad-1', actor: commissionerActor('user-1'), email: 'returning@example.com' });
-    return { invite, invitationRepo, squadMembershipRepo };
+    const accept = () => service.acceptInvitation('invite-code', 'user-9');
+    return { accept, invitationRepo, squadMembershipRepo };
   }
 
-  it('refuses a returning member another request rejoined first as already in the league, seating them nowhere and recording no invitation', async () => {
-    const { invite, invitationRepo, squadMembershipRepo } = returningOwnerService({
+  it('refuses a returning member another request rejoined first as already in the league, seating them nowhere and not accepting the invitation', async () => {
+    const { accept, invitationRepo, squadMembershipRepo } = returningOwnerService({
       leagueMemberships: { rejoinAsMember: jest.fn().mockResolvedValue(null) },
     });
 
-    await expect(invite()).rejects.toMatchObject({ code: 'SQUAD_OWNER_INVITATION_LEAGUE_MEMBER_CONFLICT' });
+    await expect(accept()).rejects.toMatchObject({ code: 'SQUAD_OWNER_INVITATION_LEAGUE_MEMBER_CONFLICT' });
     expect(squadMembershipRepo.reseat).not.toHaveBeenCalled();
-    expect(invitationRepo.create).not.toHaveBeenCalled();
+    expect(invitationRepo.acceptPending).not.toHaveBeenCalled();
   });
 
-  it('refuses a returning member whose old team seat another request reactivated first as already in the league, recording no invitation', async () => {
-    const { invite, invitationRepo, squadMembershipRepo } = returningOwnerService({
+  it('refuses a returning member whose old team seat another request reactivated first as already in the league, not accepting the invitation', async () => {
+    const { accept, invitationRepo, squadMembershipRepo } = returningOwnerService({
       squadMemberships: { reseat: jest.fn().mockResolvedValue({ seat: null, squadStatus: SquadStatus.ACTIVE }) },
     });
 
-    await expect(invite()).rejects.toMatchObject({ code: 'SQUAD_OWNER_INVITATION_LEAGUE_MEMBER_CONFLICT' });
+    await expect(accept()).rejects.toMatchObject({ code: 'SQUAD_OWNER_INVITATION_LEAGUE_MEMBER_CONFLICT' });
     expect(squadMembershipRepo.reseat).toHaveBeenCalledWith(expect.objectContaining({ id: 'old-seat' }), 'squad-1', expect.any(Date));
-    expect(invitationRepo.create).not.toHaveBeenCalled();
+    expect(invitationRepo.acceptPending).not.toHaveBeenCalled();
   });
 
   /**
@@ -403,9 +345,7 @@ describe('SquadOwnerInvitationService', () => {
         existingUser: { id: 'user-9', email: 'stranger@example.com' },
       });
 
-      // This case never produces a pending invitation — `inviteOwner` provisions an existing user
-      // straight away and marks it ACCEPTED. Reaching here means an account appeared between the
-      // invite and the acceptance, and the answer is "sign in and accept", not "register again".
+      // The answer is "sign in and accept", not "register again".
       await expect(service.requireInvitationForRegistration('invite-code')).rejects.toMatchObject({
         code: 'SQUAD_OWNER_INVITATION_ACCOUNT_EXISTS',
       });

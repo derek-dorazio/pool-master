@@ -42,7 +42,7 @@ interface League3 {
   owner: User;
   ownerSquad: Squad;
   service: SquadOwnerInvitationService;
-  /** Every email the service queued: co-owner invitations (B4) and "you were added" (B5). */
+  /** Every email the service queued: co-owner invitations (B4). */
   outbox: InMemoryEmailMessages;
   email: EmailService;
   /** Each membership the service told the commissioners had joined the league (#903 B6). */
@@ -125,7 +125,7 @@ describe('SquadOwnerInvitationService — inviting a co-owner', () => {
     expect(ownersOf(setup.world, setup.ownerSquad.id)).toEqual([setup.owner.id]);
   });
 
-  it('adds an existing account straight onto the team as an ACTIVE MEMBER and marks the invitation ACCEPTED', async () => {
+  it('invites an address that has an account like any other: PENDING, with nobody seated, joined or announced', async () => {
     const setup = leagueWithTwoTeams();
     const pat = setup.world.addUser({ email: 'pat@example.com' });
 
@@ -136,43 +136,32 @@ describe('SquadOwnerInvitationService — inviting a co-owner', () => {
       email: 'pat@example.com',
     });
 
-    expect(invitation).toMatchObject({ status: SquadOwnerInvitationStatus.ACCEPTED });
-    expect(setup.world.tables.ownerInvitations.get(invitation.id)?.acceptedBy).toBe(pat.id);
-    expect(setup.world.membershipOf(setup.league.id, pat.id)).toMatchObject({
-      role: LeagueRole.MEMBER,
-      status: LeagueMembershipStatus.ACTIVE,
-    });
-    expect(ownersOf(setup.world, setup.ownerSquad.id)).toEqual([setup.owner.id, pat.id].sort());
+    expect(invitation).toMatchObject({ status: SquadOwnerInvitationStatus.PENDING });
+    expect(setup.world.tables.ownerInvitations.get(invitation.id)?.acceptedBy).toBeUndefined();
+    expect(setup.world.membershipOf(setup.league.id, pat.id)).toBeFalsy();
+    expect(ownersOf(setup.world, setup.ownerSquad.id)).toEqual([setup.owner.id]);
+    expect(setup.toldJoined()).toEqual([]);
   });
 
-  it("tells the league's commissioners an existing account joined the league when it is added as a co-owner", async () => {
+  it("seats an invited account as an ACTIVE MEMBER when it accepts through the link, and tells the league's commissioners then", async () => {
     const setup = leagueWithTwoTeams();
     const pat = setup.world.addUser({ email: 'pat@example.com' });
-
-    await setup.service.inviteOwner({
+    const { id, inviteCode } = await setup.service.inviteOwner({
       leagueId: setup.league.id,
       squadId: setup.ownerSquad.id,
       actor: ownerActor(setup.owner.id, setup.ownerSquad.id),
       email: 'pat@example.com',
     });
 
+    await setup.service.acceptInvitation(inviteCode, pat.id);
+
+    expect(setup.world.tables.ownerInvitations.get(id)).toMatchObject({ status: SquadOwnerInvitationStatus.ACCEPTED, acceptedBy: pat.id });
+    expect(setup.world.membershipOf(setup.league.id, pat.id)).toMatchObject({ role: LeagueRole.MEMBER, status: LeagueMembershipStatus.ACTIVE });
+    expect(ownersOf(setup.world, setup.ownerSquad.id)).toEqual([setup.owner.id, pat.id].sort());
     expect(setup.toldJoined()).toEqual([{ leagueId: setup.league.id, userId: pat.id }]);
   });
 
-  it('tells nobody anyone joined when inviting an address with no account, as no one has joined yet', async () => {
-    const setup = leagueWithTwoTeams();
-
-    await setup.service.inviteOwner({
-      leagueId: setup.league.id,
-      squadId: setup.ownerSquad.id,
-      actor: ownerActor(setup.owner.id, setup.ownerSquad.id),
-      email: 'nobody-yet@example.com',
-    });
-
-    expect(setup.toldJoined()).toEqual([]);
-  });
-
-  it('brings a removed member back as co-owner of the inviting team, moving them off their old team', async () => {
+  it('brings a removed member back as co-owner of the inviting team once they accept, moving them off their old team', async () => {
     const setup = leagueWithTwoTeams();
     const former = setup.world.addUser({ email: 'former@example.com' });
     const { membership, squad: oldSquad } = setup.world.addMember({ league: setup.league, user: former });
@@ -180,12 +169,14 @@ describe('SquadOwnerInvitationService — inviting a co-owner', () => {
     const oldSquadMembership = expectDefined(setup.world.squadMembershipOf(setup.league.id, former.id));
     setup.world.tables.squadMemberships.patch(oldSquadMembership.id, { status: SquadMembershipStatus.INACTIVE });
 
-    await setup.service.inviteOwner({
+    const { inviteCode } = await setup.service.inviteOwner({
       leagueId: setup.league.id,
       squadId: setup.ownerSquad.id,
       actor: ownerActor(setup.owner.id, setup.ownerSquad.id),
       email: 'former@example.com',
     });
+    expect(setup.world.membershipOf(setup.league.id, former.id)?.status).toBe(LeagueMembershipStatus.INACTIVE);
+    await setup.service.acceptInvitation(inviteCode, former.id);
 
     expect(setup.world.membershipOf(setup.league.id, former.id)?.status).toBe(LeagueMembershipStatus.ACTIVE);
     expect(setup.world.squadMembershipOf(setup.league.id, former.id)).toMatchObject({
@@ -288,11 +279,11 @@ describe('SquadOwnerInvitationService — co-owner emails', () => {
     expect(email.text).toContain(`Accept invitation: https://app.example.test/team-invite/${invitation.inviteCode}`);
   });
 
-  it('tells an existing account they were added as a co-owner, with a link to the league, and sends no invitation', async () => {
+  it('emails an address that has an account the same invitation, with the Accept link', async () => {
     const setup = leagueWithTwoTeams();
-    const pat = setup.world.addUser({ email: 'pat@example.com', firstName: 'Pat', lastName: 'Player' });
+    setup.world.addUser({ email: 'pat@example.com', firstName: 'Pat', lastName: 'Player' });
 
-    await setup.service.inviteOwner({
+    const invitation = await setup.service.inviteOwner({
       leagueId: setup.league.id,
       squadId: setup.ownerSquad.id,
       actor: commissionerActor(setup.commissioner.id),
@@ -301,10 +292,9 @@ describe('SquadOwnerInvitationService — co-owner emails', () => {
 
     const [email, ...others] = sent(setup);
     expect(others).toEqual([]);
-    expect(email).toMatchObject({ templateKey: 'SQUAD_OWNER_ADDED', to: 'pat@example.com', userId: pat.id, leagueId: setup.league.id });
-    expect(email.text).toContain(`Hi Pat Player,`);
-    expect(email.text).toContain(`Casey Commish added you as a co-owner of ${setup.ownerSquad.name} in Office Pool.`);
-    expect(email.text).toContain('Open league: https://app.example.test/league/OFFICE');
+    expect(email).toMatchObject({ templateKey: 'SQUAD_OWNER_INVITE', to: 'pat@example.com', leagueId: setup.league.id });
+    expect(email.text).toContain(`Casey Commish invited you to co-own ${setup.ownerSquad.name} in Office Pool.`);
+    expect(email.text).toContain(`Accept invitation: https://app.example.test/team-invite/${invitation.inviteCode}`);
   });
 
   it('emails the replacement the same invitation when an owner is replaced', async () => {
@@ -321,40 +311,6 @@ describe('SquadOwnerInvitationService — co-owner emails', () => {
     });
 
     expect(sent(setup).map((email) => [email.templateKey, email.to])).toEqual([['SQUAD_OWNER_INVITE', 'replacement@example.com']]);
-  });
-
-  it('tells a replacement who already has an account they were added, and sends no invitation', async () => {
-    const setup = leagueWithTwoTeams();
-    const coOwner = setup.world.addUser({ firstName: 'Cody', lastName: 'CoOwner' });
-    setup.world.addMember({ league: setup.league, user: coOwner, squadId: setup.ownerSquad.id });
-    const pat = setup.world.addUser({ email: 'pat@example.com' });
-
-    await setup.service.replaceOwner({
-      leagueId: setup.league.id,
-      squadId: setup.ownerSquad.id,
-      actor: commissionerActor(setup.commissioner.id),
-      targetUserId: coOwner.id,
-      email: 'pat@example.com',
-    });
-
-    expect(sent(setup).map((email) => [email.templateKey, email.userId])).toEqual([['SQUAD_OWNER_ADDED', pat.id]]);
-  });
-
-  it('fails the replacement of an owner by an existing account, emailing no one, when the invitation it just wrote pending is no longer pending', async () => {
-    const setup = leagueWithTwoTeams();
-    const coOwner = setup.world.addUser({ firstName: 'Cody', lastName: 'CoOwner' });
-    setup.world.addMember({ league: setup.league, user: coOwner, squadId: setup.ownerSquad.id });
-    setup.world.addUser({ email: 'pat@example.com' });
-    jest.spyOn(setup.world.ownerInvitations, 'acceptPending').mockResolvedValueOnce(null);
-
-    await expect(setup.service.replaceOwner({
-      leagueId: setup.league.id,
-      squadId: setup.ownerSquad.id,
-      actor: commissionerActor(setup.commissioner.id),
-      targetUserId: coOwner.id,
-      email: 'pat@example.com',
-    })).rejects.toThrow(/written PENDING in this unit of work but is no longer PENDING/);
-    expect(sent(setup)).toEqual([]);
   });
 
   it('invites the replacement of a squad\'s only owner to own it, not co-own it, without mentioning other owners', async () => {
@@ -375,25 +331,6 @@ describe('SquadOwnerInvitationService — co-owner emails', () => {
     expect(email.text).not.toMatch(/co-own|Co-owners share/);
   });
 
-  it('tells an existing account that replaces a squad\'s only owner that they now own it, without mentioning other owners', async () => {
-    const setup = leagueWithTwoTeams();
-    setup.world.addUser({ email: 'pat@example.com' });
-
-    await setup.service.replaceOwner({
-      leagueId: setup.league.id,
-      squadId: setup.ownerSquad.id,
-      actor: commissionerActor(setup.commissioner.id),
-      targetUserId: setup.owner.id,
-      email: 'pat@example.com',
-    });
-
-    const [email, ...others] = sent(setup);
-    expect(others).toEqual([]);
-    expect(email.templateKey).toBe('SQUAD_OWNER_ADDED');
-    expect(email.text).toContain(`Casey Commish made you the owner of ${setup.ownerSquad.name} in Office Pool.`);
-    expect(email.text).not.toMatch(/co-owner|other owners/);
-  });
-
   it('throws the outbox failure to the caller when the invitation email cannot be written, so its unit of work rolls the invitation back', async () => {
     const setup = leagueWithTwoTeams();
     jest.spyOn(setup.email, 'send').mockRejectedValue(new Error('outbox unavailable'));
@@ -404,21 +341,6 @@ describe('SquadOwnerInvitationService — co-owner emails', () => {
       actor: ownerActor(setup.owner.id, setup.ownerSquad.id),
       email: 'pat@example.com',
     })).rejects.toThrow('outbox unavailable');
-  });
-
-  it('sends nothing when seating an existing account fails part way', async () => {
-    const setup = leagueWithTwoTeams();
-    setup.world.addUser({ email: 'pat@example.com' });
-    jest.spyOn(setup.world.squadMemberships, 'create').mockRejectedValue(new Error('database unavailable'));
-
-    await expect(setup.service.inviteOwner({
-      leagueId: setup.league.id,
-      squadId: setup.ownerSquad.id,
-      actor: ownerActor(setup.owner.id, setup.ownerSquad.id),
-      email: 'pat@example.com',
-    })).rejects.toThrow('database unavailable');
-
-    expect(sent(setup)).toEqual([]);
   });
 });
 
@@ -471,7 +393,7 @@ describe('SquadOwnerInvitationService — replacing an owner', () => {
     expect(setup.world.tables.ownerInvitations.where(() => true)).toEqual([]);
   });
 
-  it('hands the replaced owner\'s seat straight to an existing account', async () => {
+  it('invites a replacement who has an account to accept, ending the replaced owner\'s seat and seating nobody until then', async () => {
     const setup = leagueWithTwoTeams();
     const coOwner = withCoOwner(setup);
     const pat = setup.world.addUser({ email: 'pat@example.com' });
@@ -484,10 +406,14 @@ describe('SquadOwnerInvitationService — replacing an owner', () => {
       email: 'pat@example.com',
     });
 
-    expect(invitation).toMatchObject({ status: SquadOwnerInvitationStatus.ACCEPTED });
-    expect(setup.world.tables.ownerInvitations.get(invitation.id)?.acceptedBy).toBe(pat.id);
+    expect(invitation).toMatchObject({ status: SquadOwnerInvitationStatus.PENDING, replacementForUserId: coOwner.id });
+    expect(ownersOf(setup.world, setup.ownerSquad.id)).toEqual([setup.owner.id]);
+    expect(setup.world.membershipOf(setup.league.id, pat.id)).toBeFalsy();
+    expect(setup.toldJoined()).toEqual([]);
+    expect(setup.outbox.rows.map((row) => [row.templateKey, row.recipientEmail])).toEqual([['SQUAD_OWNER_INVITE', 'pat@example.com']]);
+
+    await setup.service.acceptInvitation(invitation.inviteCode, pat.id);
     expect(ownersOf(setup.world, setup.ownerSquad.id)).toEqual([setup.owner.id, pat.id].sort());
-    expect(setup.toldJoined()).toEqual([{ leagueId: setup.league.id, userId: pat.id }]);
   });
 
   it('hands a sole owner\'s team on active with no owner, never asking to inactivate it', async () => {
