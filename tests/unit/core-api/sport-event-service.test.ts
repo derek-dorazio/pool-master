@@ -517,6 +517,18 @@ describe('SportEventService.importProviderSeason', () => {
     expect(result.finishedSlotsListed).toEqual([{ seasonSlotId: slot.id, externalId: 'pga-2026-a' }]);
   });
 
+  it('reports no finished slot for an event that waits on a game that could not be read, since the slot being free would not have made it (#4602)', async () => {
+    const { store, service, sportLeague } = setup();
+    const [slotId] = slotsFor(store, sportLeague, [slate[0]]);
+    expectDefined(store.seasonSlots.find((each) => each.id === slotId)).status = SeasonSlotStatus.CANCELLED;
+
+    const result = await service.importProviderSeason({ ...importOf(sportLeague, [slate[0]]), unreadPlaces: [null] });
+
+    expect(result.created).toEqual([]);
+    expect(result.finishedSlotsListed).toEqual([]);
+    expect(result.skipped.map((row) => row.reason)).not.toContain('SLOT_FINISHED');
+  });
+
   it('reports no finished slot where the feed\'s event plays it already, or nothing lists it free', async () => {
     const { store, service, sportLeague } = setup();
     slotsFor(store, sportLeague, [slate[0]]);

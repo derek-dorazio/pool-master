@@ -979,11 +979,13 @@ league's box scores for the Games it is given, by each Game's provider id, and t
   the Game was final, written and its players scored: the composite score writer stamps
   `SportEventRoundMatchGame.finalBoxScoreAt` once, in the same write as the scores (the box score
   writer scores such a Game in its unit of work even when its rows did not change, #3118). Until
-  then `SETTLE_CONTEST` answers *run again later* (every 2 minutes, every 30 once overdue) and asks
+  then the contest's item of `SETTLE_SLOT_CONTESTS` answers *run again later* (every 2 minutes, every 30 once overdue) and asks
   for an immediate `SYNC_EVENT_BOX_SCORES` of each waiting event, so the wait is usually a minute
   or two. Past the provider league's `finalBoxScoreWaitMinutes` (120, set by migration) after the
   final, one `FINAL_BOX_SCORE_MISSING` ERROR per Game tells a root admin, and the contest keeps
-  waiting: it never settles on unseen stats. A league whose plan has no player stats has
+  waiting: it never settles on unseen stats. The wait ends 24 hours after the contest's item was
+  listed (`FINAL_BOX_SCORE_WAIT_MS`, #4552): the item then fails, "Final box scores never arrived",
+  and its job ends done with item errors, or failed when no contest of the slot settled. A league whose plan has no player stats has
   `PROVIDER_PLAN_HAS_NO_STATS` open too, which is the cause. The findings resolve once the Games
   are read. A test event's Games are not waited on: a root admin enters their box scores. A
   Re-settle never waits. Contests of every other type settle as before.
@@ -1469,8 +1471,24 @@ closed in its row with the actions the API offers, and shows the information-onl
   `FAILED` row with the reason `SERIES_NOT_WHOLE` and its Games keep the numbers they have; an unread
   game that is a stored Game holds up its own series alone, and one that names neither a stored Game
   nor both teams holds up every series in the list. A list in which no game reads is a failed read.
-  The events sync and a Season's first games still read their lists whole (`everyRow`): one unread
-  row fails that read.
+- **A Season's lists with a row that could not be read (#4602).** The events sync's three reads, a
+  Season's slate (`getUpcomingEvents`), its league's teams, drivers or golfers
+  (`getLeagueParticipants`) and a week's regular-season games (`getRegularSeasonGames`), each answer
+  what read beside what did not. Every row that did not read is a `FAILED` row of the run, kept once
+  however many of the run's reads met it, and the run ends Completed with item errors; a list in
+  which no row reads is a failed read, so its Season is a failed Season. A tour's event that did not
+  read is set aside alone, a race weekend with the session of its own that did not (its rounds are
+  its sessions). A slate's unread game names the place its row still gives, or none, and the slot it
+  may be of waits (`slotWaitsOnUnread`): that slot takes no dates and confirms no window, and its
+  event is not made (skipped as `GAMES_NOT_READ`) until the slate reads whole, while an event
+  already made keeps its dates. An unread game that names no place holds up every slot of the
+  Season, as it may be any one's. Nothing is concluded from what such a slate lacks: no covered event
+  is raised as unlisted, no finding of the Season's games, names or dates is resolved, and no played week is cancelled.
+  An unread team leaves out only what needs the whole list: no conference is said to have no
+  teams, nor the Season's teams to be unsourced. A Season with no team rows yet takes its first ones
+  from its regular season only when every team and game read, since a started Season with rows is
+  not read so again; until then the next run reads it again. A Season's first game is not taken from a week with
+  an unread game, which may be the first; that read waits for the next run.
 - **Unknown conferences (#2052).** A field sync's team in a conference code the league's mapping
   has no row for gets no Season conference row and raises `CONFERENCE_UNMAPPED`; one in a division
   code its conference has no row for is written with its conference alone and raises

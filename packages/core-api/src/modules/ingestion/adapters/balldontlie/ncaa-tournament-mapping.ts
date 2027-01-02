@@ -94,7 +94,7 @@ export function listedTeamIds(league: NcaaTournamentLeague, game: NcaaGame): Pro
 }
 
 /** Each games list row as a play with no place (#2155): the feed names no tournament or round for it. */
-function toNcaaListedGamePlays(league: NcaaTournamentLeague, games: readonly NcaaGame[]): ProviderSlotPlay[] {
+export function toNcaaListedGamePlays(league: NcaaTournamentLeague, games: readonly NcaaGame[]): ProviderSlotPlay[] {
   const path = league.paths.games;
   // A game listed before its teams are known (#3252) is no play: with no place and no teams, nothing could place it but a guess.
   return games.flatMap((game) => {

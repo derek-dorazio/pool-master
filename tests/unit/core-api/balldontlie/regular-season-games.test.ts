@@ -93,7 +93,7 @@ describe('BalldontlieAdapter.getRegularSeasonGames', () => {
     });
     restore = harness.restore;
 
-    const games = await harness.adapter.getRegularSeasonGames(Sport.BASKETBALL, WEEK, { providerLeague: balldontlieLeague('nba'), providerSeasonId: '2025' });
+    const games = (await harness.adapter.getRegularSeasonGames(Sport.BASKETBALL, WEEK, { providerLeague: balldontlieLeague('nba'), providerSeasonId: '2025' })).rows;
 
     const teams = [String(teamIdOf(template, 'home_team')), String(teamIdOf(template, 'visitor_team'))];
     expect(games).toEqual([
@@ -111,7 +111,7 @@ describe('BalldontlieAdapter.getRegularSeasonGames', () => {
     });
     restore = harness.restore;
 
-    const games = await harness.adapter.getRegularSeasonGames(Sport.BASEBALL, WEEK, { providerLeague: balldontlieLeague('mlb'), providerSeasonId: '2025' });
+    const games = (await harness.adapter.getRegularSeasonGames(Sport.BASEBALL, WEEK, { providerLeague: balldontlieLeague('mlb'), providerSeasonId: '2025' })).rows;
 
     expect(games).toEqual([{ providerGameId: '1', startsAt: new Date('2025-10-21T23:05:00.000Z'), startsAtPrecision: StartPrecision.DATE_TIME, completed: true, teams: [String(teamIdOf(template, 'home_team')), String(teamIdOf(template, 'away_team'))] }]);
     const days = ['2025-10-20', '2025-10-21', '2025-10-22', '2025-10-23', '2025-10-24', '2025-10-25', '2025-10-26', '2025-10-27'].map((day) => `dates[]=${day}`).join('&');
@@ -124,7 +124,7 @@ describe('BalldontlieAdapter.getRegularSeasonGames', () => {
     const harness = setup('ncaab', { '/ncaab/v1/games': pagedRoute([row(1, '2025-10-24T00:00:00.000Z'), row(2, '2025-10-24T01:00:00.000Z', 2024)]) });
     restore = harness.restore;
 
-    const games = await harness.adapter.getRegularSeasonGames(Sport.BASKETBALL, WEEK, { providerLeague: balldontlieLeague('ncaab'), providerSeasonId: '2025' });
+    const games = (await harness.adapter.getRegularSeasonGames(Sport.BASKETBALL, WEEK, { providerLeague: balldontlieLeague('ncaab'), providerSeasonId: '2025' })).rows;
 
     expect(games).toEqual([{ providerGameId: '1', startsAt: new Date('2025-10-24T00:00:00.000Z'), startsAtPrecision: StartPrecision.DATE_TIME, completed: false, teams: [String(teamIdOf(template, 'home_team')), String(teamIdOf(template, 'visitor_team'))] }]);
     expect(requestLines(harness.api)).toEqual(['/ncaab/v1/games?start_date=2025-10-20&end_date=2025-10-27&per_page=100']);

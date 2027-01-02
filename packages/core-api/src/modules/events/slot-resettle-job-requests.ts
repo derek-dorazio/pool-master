@@ -1,7 +1,7 @@
 /**
  * The jobs of a root admin's Re-settle of a Season slot (18.B, domain-model-concepts §4 *Not in the model*). The request queues
- * RESETTLE_SLOT_CONTESTS, which queues one RESETTLE_CONTEST per contest covering the slot, as
- * 18.A's slot job fans out, and one CLOSE_RESETTLED_SLOT_FINDINGS that closes the slot's findings
+ * RESETTLE_SLOT_CONTESTS, which queues one RESETTLE_CONTEST per contest covering the slot (18.A's
+ * slot job has an item per contest instead, #4552; this one follows, #4553), and one CLOSE_RESETTLED_SLOT_FINDINGS that closes the slot's findings
  * once every contest has been settled again. A slot can be covered by hundreds of contests across
  * leagues, so each contest is settled again in a job of its own. A Re-settle keeps no record of its
  * own: these jobs' rows are its record (who asked, when, and what each did), and

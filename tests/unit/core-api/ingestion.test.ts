@@ -4,6 +4,7 @@
  * Tests the core ingestion classes with mocked providers.
  */
 
+import { allReadSlate } from '../../support/feed-rows';
 import { ProviderRegistry } from '../../../packages/core-api/src/modules/ingestion/core/provider-registry';
 import { readThenWritten } from '../../support/fetch-then-write';
 import { EventFeedSync } from '../../../packages/core-api/src/modules/ingestion/core/event-feed-sync';
@@ -27,7 +28,7 @@ function createMockProvider(overrides: Partial<SportDataProvider> = {}): SportDa
   return {
     providerCode: ProviderCode.BALLDONTLIE,
     hasReaderFor: jest.fn().mockReturnValue(true),
-    getUpcomingEvents: jest.fn().mockResolvedValue([]),
+    getUpcomingEvents: jest.fn().mockResolvedValue(allReadSlate([])),
     getEventDetails: jest.fn().mockResolvedValue(null),
     getLiveScores: jest.fn().mockResolvedValue({ category: 'GOLF', notStartedExternalIds: [], failedRows: [], externalEventId: 'evt-ext', rounds: [] } satisfies ProviderLiveScores),
     ...overrides,

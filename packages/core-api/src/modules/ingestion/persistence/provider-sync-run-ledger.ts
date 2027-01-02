@@ -196,7 +196,7 @@ export class ProviderSyncRunLedger {
    */
   private async endByRows(run: ProviderSyncRunOfJob, startedAt: Date, ended: CompletedSyncWrite): Promise<{ rows: ItemCounts; end: ItemsEnd | null }> {
     const { writeDiagnostics, usedRows, outcomeCode, stats, details } = ended;
-    const failedRows = writeDiagnostics.rows.filter((row): row is FailedSyncRow => this.dispositions.definitionOf(row.disposition).isFailedRow);
+    const failedRows = this.failedRowsIn(writeDiagnostics);
     const rows = { done: usedRows, failed: failedRows.length };
     const end = endOfItems(rows);
     const kept = { ...details, writeDiagnostics: keepChangedRows(writeDiagnostics) };
@@ -207,6 +207,11 @@ export class ProviderSyncRunLedger {
     }
     const moved = await this.moveToCompleted(run, end, { startedAt, outcomeCode, stats, changedCount: syncChangedRows(writeDiagnostics), errorCount: rows.failed, details: kept });
     return { rows, end: moved ? end : null };
+  }
+
+  /** What a run could not use of what the provider sent: its FAILED change rows. */
+  private failedRowsIn({ rows }: SyncWriteDiagnostics): FailedSyncRow[] {
+    return rows.filter((row): row is FailedSyncRow => this.dispositions.definitionOf(row.disposition).isFailedRow);
   }
 
   /** The move of a run whose work finished, with or without item errors, and the check of its outcome. Answers whether it moved. */
@@ -231,21 +236,24 @@ export class ProviderSyncRunLedger {
   /**
    * A run in parts that finished with items failed (#4476), ended by the same rule, which the job
    * runner applies to the run's job too. Some done and some failed is COMPLETED_WITH_ITEM_ERRORS:
-   * what it wrote is kept, `errorCount` is how many items failed, and the failed items are in its
-   * details (capped; the count carries the rest). Not one done is FAILED, as `failRun` fails a run,
+   * what it wrote is kept, `errorCount` is how many items failed and how many provider rows the
+   * items done could not read, and the failed items are in its details (capped; the count carries
+   * the rest). Not one done is FAILED, as `failRun` fails a run,
    * of the first failed item's error. Answers the end, so the run's job reports the same one.
    */
   async endRunWithItemErrors(run: ProviderSyncRunOfJob, startedAt: Date, write: SyncWriteWithItemErrors): Promise<ItemsEnd> {
     const { writeDiagnostics, items } = write;
     const end = endOfItems({ done: items.done, failed: items.failed.length });
     const stats = { ...write.stats, ...syncWriteStats(writeDiagnostics) };
+    // A provider row a part that did run could not read is an item error of the run too (#4602).
+    const errorCount = items.failed.length + this.failedRowsIn(writeDiagnostics).length;
     const details = { ...write.details, ...(items.failed.length > 0 && keptItemErrors(items.failed)) };
     if (end === ItemsEnd.FAILED) {
-      await this.failRun(run, startedAt, write.cause, { stats, details, errorCount: items.failed.length, ...(write.errorCode !== undefined && { errorCode: write.errorCode }) });
+      await this.failRun(run, startedAt, write.cause, { stats, details, errorCount, ...(write.errorCode !== undefined && { errorCode: write.errorCode }) });
       return end;
     }
     await this.moveToCompleted(run, end, {
-      startedAt, outcomeCode: null, stats, changedCount: syncChangedRows(writeDiagnostics), errorCount: items.failed.length,
+      startedAt, outcomeCode: null, stats, changedCount: syncChangedRows(writeDiagnostics), errorCount,
       details: { ...details, writeDiagnostics: keepChangedRows(writeDiagnostics) },
     });
     return end;

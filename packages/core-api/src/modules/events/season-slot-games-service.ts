@@ -205,7 +205,8 @@ export class SeasonSlotGamesService {
     if (providerSeasonId === null) {
       throw new CodedError('SPORT_LEAGUE_SEASON_NOT_MAPPED', `The provider has no id for Season slot ${choices.seasonSlotId}'s Season.`);
     }
-    const providerEvents = await this.deps.seasonSchedule.listSeasonEvents(choices.sportLeagueId, providerSeasonId);
+    // A game that could not be read is not one to choose: the events sync's run names it (#4602).
+    const { rows: providerEvents } = await this.deps.seasonSchedule.listSeasonEvents(choices.sportLeagueId, providerSeasonId);
     const games = new Map<string, { gameId: string; startsAt: Date; teams: readonly string[] }>();
     for (const play of providerEvents.flatMap((providerEvent) => providerEvent.providerSlots)) {
       if (play.place !== null && !isWholeSeasonWeek(play.place) && !isRoundlessPostseason(play.place)) continue;

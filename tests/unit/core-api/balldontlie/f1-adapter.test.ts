@@ -71,7 +71,7 @@ describe('BalldontlieAdapter (Formula 1)', () => {
       const harness = setup();
       restore = harness.restore;
 
-      const listed = await harness.adapter.getUpcomingEvents(Sport.AUTO_RACING, undefined, { providerLeague: balldontlieLeague('f1'), seasonTypes: mappedSeasonTypes('f1'), providerSeasonId: '2025' });
+      const listed = (await harness.adapter.getUpcomingEvents(Sport.AUTO_RACING, undefined, { providerLeague: balldontlieLeague('f1'), seasonTypes: mappedSeasonTypes('f1'), providerSeasonId: '2025' })).rows;
 
       expect(listed.map((event) => [event.externalId, event.name, event.venue, event.providerLeagueCode])).toEqual([
         ['1108', 'Monaco Grand Prix', 'Circuit de Monaco', 'f1'],
@@ -116,7 +116,7 @@ describe('BalldontlieAdapter (Formula 1)', () => {
     });
     restore = harness.restore;
 
-    const abuDhabi = (await harness.adapter.getUpcomingEvents(Sport.AUTO_RACING, undefined, { providerLeague: balldontlieLeague('f1'), seasonTypes: mappedSeasonTypes('f1'), providerSeasonId: '2025' }))[1];
+    const abuDhabi = (await harness.adapter.getUpcomingEvents(Sport.AUTO_RACING, undefined, { providerLeague: balldontlieLeague('f1'), seasonTypes: mappedSeasonTypes('f1'), providerSeasonId: '2025' })).rows[1];
     const scores = await harness.adapter.getLiveScores('1124', F1);
 
     expect(abuDhabi).toMatchObject({ venue: undefined, location: undefined, startDate: new Date('2025-12-05T09:30:00.000Z'), end: { at: new Date('2025-12-05T09:30:00.000Z'), precision: StartPrecision.DATE_TIME } });
@@ -234,7 +234,7 @@ describe('BalldontlieAdapter (Formula 1)', () => {
     const harness = setup();
     restore = harness.restore;
 
-    const drivers = await harness.adapter.getLeagueParticipants(Sport.AUTO_RACING, { providerLeague: balldontlieLeague('f1'), providerSeasonId: '2025' });
+    const drivers = (await harness.adapter.getLeagueParticipants(Sport.AUTO_RACING, { providerLeague: balldontlieLeague('f1'), providerSeasonId: '2025' })).rows;
 
     expect(drivers.map((driver) => driver.name)).toEqual(['Lando Norris', 'Charles Leclerc', 'Oscar Piastri', 'Lewis Hamilton']);
   });

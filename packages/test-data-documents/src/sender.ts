@@ -38,6 +38,7 @@ import {
   writeSportLeagueProviderIdentityMappings,
   type Client,
 } from '@poolmaster/contract/sdk';
+import { hasWorkNow } from './idle';
 import { SportEventStatus } from '@poolmaster/contract';
 import { refuseOtherPollSize, SetProvider, type DocumentSet } from './document-set';
 import { seatEvent, type SeatingRow } from './seats';
@@ -457,7 +458,7 @@ export async function awaitJobsIdle(client: Client, sportLeagueId: string, since
     const { jobs } = await must(listActivity({ client, query: { sportLeagueId, from: since.toISOString(), view: 'ALL' } }), 'Read the league\'s Activity');
     const failed = jobs.filter((job) => job.status === 'FAILED');
     if (failed.length > 0) throw new Error(`Background jobs failed: ${failed.map((job) => `${job.type} ${job.id}`).join(', ')}`);
-    const waiting = jobs.filter((job) => job.status === 'RUNNING' || (job.status === 'QUEUED' && Date.parse(job.runAt) <= Date.now()));
+    const waiting = jobs.filter((job) => hasWorkNow(job, Date.now()));
     if (waiting.length === 0) return;
     if (Date.now() - started > timeoutMs) throw new Error(`Background jobs still waiting: ${waiting.map((job) => `${job.type} (${job.status})`).join(', ')}`);
     await new Promise((resolve) => setTimeout(resolve, 500));

@@ -13,6 +13,11 @@
  * every raise and its reason. An entry only allows its exact count; the scanner's next `--update`
  * or a later fix lowers the baseline again, and the entry is then deleted.
  *
+ * THE ONE ENTRY THAT NEEDS NO DECLARATION — a retired name that is new to the whole set and
+ * listed in its ticket's own file (`scripts/retired-names/<ticket number>.json`). The file in the
+ * diff is what the reviewer reads, and its first count is measured by the retired names check, not
+ * typed. From then on it is an entry like any other: its count only goes down.
+ *
  * WHAT IT IS MEASURED AGAINST — the same base as the migration timestamp check:
  * - In CI (`CI` set), against `HEAD^1`: a `pull_request` build's merge commit has the base tip as
  *   its first parent, and a push to `main` has the previous `main`. all-contract-gates checks out
@@ -21,7 +26,7 @@
  * - `BASELINE_BASE_REF` overrides both.
  */
 import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -70,7 +75,12 @@ export const BASELINES = [
   { file: 'scripts/text-style-baseline.json', read: countsPerFile },
   { file: 'scripts/titled-tile-baseline.json', read: countsPerFile },
   { file: 'scripts/page-sections-baseline.json', read: countsPerFile },
-  { file: 'scripts/retired-names.json', read: countsPerFile },
+  // The retired names are one set in two places: the old single file, and a folder of one file per
+  // ticket (scripts/check-retired-names.mjs). They are compared as one, so a name moved from one
+  // place to the other is the same name. The comparison hangs on the old file: a baseline the base
+  // does not have is skipped, so when the old file is deleted this row must name the folder as the
+  // thing compared, or the folder would silently stop being checked.
+  { file: 'scripts/retired-names.json', read: countsPerFile, folder: 'scripts/retired-names' },
   { file: 'scripts/sport-registry-frozen.json', read: listedFiles },
   { file: 'scripts/coverage-floors.json', read: coverageFloors },
   { file: 'scripts/coverage-floors-merged.json', read: coverageFloors },
@@ -90,6 +100,27 @@ export function findRaises(base, head) {
     if (count > was) raises.push({ key, was, now: count });
   }
   return raises;
+}
+
+/** Several files' entries as one set. A key two files hold keeps the higher count; the owning check refuses the repeat itself. */
+export function mergeEntries(maps) {
+  const merged = new Map();
+  for (const map of maps) {
+    for (const [key, count] of map) merged.set(key, Math.max(merged.get(key) ?? 0, count ?? 0));
+  }
+  return merged;
+}
+
+/**
+ * The raises left once the names a ticket's own file newly lists are taken out. A name is new only
+ * when the base lists it nowhere, in the old file or any ticket's file; it then needs no declared
+ * raise, because the ticket's file in the diff is the declaration the reviewer reads. Everything
+ * else stays a raise: a name the base already lists whose count went up (wherever it is listed
+ * now, so moving a name between files does not make it new), and a new name added to the old
+ * single file.
+ */
+export function withoutNewTicketNames(raises, base, ticketFileKeys) {
+  return raises.filter(({ key }) => base.has(key) || !ticketFileKeys.has(key));
 }
 
 /** The raises a PR declares in `scripts/baseline-raises.json`: `{ file, key, now, reason }` each. */
@@ -160,6 +191,12 @@ function git(args) {
   return result.status === 0 ? result.stdout.trim() : null;
 }
 
+/** The files a ref has directly in a folder, as repo paths; none when it has no such folder. */
+function filesAt(ref, folder) {
+  const result = spawnSync('git', ['ls-tree', '--name-only', `${ref}:${folder}`], { encoding: 'utf8' });
+  return result.status === 0 ? result.stdout.split('\n').filter(Boolean).map((name) => `${folder}/${name}`) : [];
+}
+
 /** A file's text at a ref, or null when the ref does not have it. */
 function readAt(ref, file) {
   const result = spawnSync('git', ['show', `${ref}:${file}`], { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 });
@@ -177,7 +214,9 @@ function main() {
   const raisesPath = join(repoRoot, RAISES_FILE);
   const raisesText = existsSync(raisesPath) ? readFileSync(raisesPath, 'utf8') : '{}';
   let failed = false;
-  for (const file of [RAISES_FILE, ...BASELINES.map((baseline) => baseline.file).filter((name) => name.endsWith('.json'))]) {
+  const folderFiles = (folder) => (existsSync(join(repoRoot, folder)) ? readdirSync(join(repoRoot, folder)).sort().map((name) => `${folder}/${name}`) : []);
+  const ticketFiles = BASELINES.flatMap(({ folder }) => (folder ? folderFiles(folder) : []));
+  for (const file of [RAISES_FILE, ...BASELINES.map((baseline) => baseline.file).filter((name) => name.endsWith('.json')), ...ticketFiles]) {
     const path = join(repoRoot, file);
     const repeated = existsSync(path) ? duplicateKeys(readFileSync(path, 'utf8')) : [];
     if (repeated.length > 0) {
@@ -185,7 +224,7 @@ function main() {
       console.error(`${file} repeats ${repeated.join(', ')} within one object, so a JSON read keeps only the last: split the merged entries apart.`);
     }
   }
-  for (const { file, read } of BASELINES) {
+  for (const { file, read, folder } of BASELINES) {
     const baseText = readAt(ref, file);
     if (baseText === null) continue;
     const headPath = join(repoRoot, file);
@@ -194,7 +233,12 @@ function main() {
       console.error(`${file} is gone but is still in BASELINES: remove it from scripts/check-baseline-ratchet.mjs too.`);
       continue;
     }
-    const raises = undeclared(findRaises(read(baseText), read(readFileSync(headPath, 'utf8'))), declaredRaises(raisesText, file));
+    const baseInFolder = folder ? filesAt(ref, folder).map((name) => read(readAt(ref, name) ?? '{}')) : [];
+    const headInFolder = folder ? folderFiles(folder).map((name) => read(readFileSync(join(repoRoot, name), 'utf8'))) : [];
+    const base = mergeEntries([read(baseText), ...baseInFolder]);
+    const head = mergeEntries([read(readFileSync(headPath, 'utf8')), ...headInFolder]);
+    const raised = withoutNewTicketNames(findRaises(base, head), base, mergeEntries(headInFolder));
+    const raises = undeclared(raised, declaredRaises(raisesText, file));
     for (const { key, was, now } of raises) {
       failed = true;
       console.error(`${file}: ${key} went from ${was} to ${now}. Baselines only go down: fix the new copies, or, when a scanner got stricter, declare the raise with its reason in ${RAISES_FILE}.`);

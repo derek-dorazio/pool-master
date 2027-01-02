@@ -6,7 +6,8 @@
 import { z } from 'zod';
 import { ProviderCode, SyncRowFailureReason, SyncWriteDisposition, SyncWriteSubject } from '@poolmaster/shared/domain';
 import type { UnreadGame } from '../../core/short-game-list';
-import type { FailedSyncRow } from '../../core/sync-write-diagnostics';
+import type { ProviderParticipant } from '../../core/provider-interface';
+import type { FailedSyncRow, FeedRows } from '../../core/sync-write-diagnostics';
 import { BalldontlieContractError, type UnreadVendorRow, type VendorRows } from './balldontlie-client';
 import { participantFeedId } from './participant-feed-id';
 
@@ -64,6 +65,21 @@ export function usableRows<Row>(rows: VendorRows<Row>, mapAlone: (row: Row) => u
     mapAlone(row);
     return row;
   });
+}
+
+/**
+ * A list with at least one row that reads, or none at all: one of which no row reads is a failed
+ * read (#4494), since it says nothing of the vendor's rows.
+ */
+export function partlyRead<Row>(list: VendorRows<Row>, path: string): VendorRows<Row> {
+  if (list.rows.length === 0) everyRow(list, path);
+  return list;
+}
+
+/** A league's teams, drivers or golfers from its list, each read on its own (#4602): one that could not be is a FAILED row beside them. */
+export function participantRows<Row>(list: VendorRows<Row>, path: string, toParticipant: (row: Row) => ProviderParticipant): FeedRows<ProviderParticipant> {
+  const { rows, unread } = partlyRead(readEachRow(list, toParticipant), path);
+  return { rows, failedRows: unread.map((row) => failedPlayerRow(SyncWriteSubject.SPORT_LEAGUE_PARTICIPANT, row, (raw) => raw)) };
 }
 
 /** Every row of a list that says nothing when one is missing (#4602): one that did not read fails the read. */

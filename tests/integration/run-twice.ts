@@ -122,7 +122,7 @@ export async function expectJobQueuedAgainWritesNothing(
   await deliverQueuedIntegrationEmail();
   const done = await prisma.backgroundJob.findMany({ where: { ...where, type, status: BackgroundJobStatus.SUCCEEDED }, orderBy: { createdAt: 'asc' } });
   expect(done.length).toBeGreaterThan(0);
-  const withoutJobs = { ...leftOut, addsOnly: { ...leftOut.addsOnly, background_jobs: 'the copies are added; every other row added is checked below' } };
+  const withoutJobs = { ...leftOut, addsOnly: { ...leftOut.addsOnly, background_jobs: 'the copies are added; every other row added is checked below', job_items: 'a copy lists its own items, which are its record; the first run\'s items must read as before' } };
   const jobsBefore = await tableRows(['background_jobs']);
   const copyIds: string[] = [];
   const jobs = integrationAdapters(getAppPrisma()).backgroundJobs;
