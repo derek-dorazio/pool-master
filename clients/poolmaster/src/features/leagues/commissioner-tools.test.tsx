@@ -2,7 +2,6 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { Route, Routes, type InitialEntry, Outlet } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { z } from 'zod';
 import { LeagueDeleteRefusal, LeagueStatus, PlanFeature } from '@poolmaster/contract';
 import { DataMemoryRouter } from '@/test/data-memory-router';
 import { bindApiMocks } from '@/test/msw-api';
@@ -121,11 +120,11 @@ function renderCommissionerTools(path: InitialEntry = '/league/BIGDAWGS/admin') 
 }
 
 // Golf lists before basketball, the platform's order; the Champions Tour is no longer active.
-const PGA = sportLeagueFixture({ id: 'sl-pga', name: 'PGA Tour' });
-const LPGA = sportLeagueFixture({ id: 'sl-lpga', name: 'LPGA Tour' });
-const CHAMPIONS = sportLeagueFixture({ id: 'sl-champions', name: 'Champions Tour', isActive: false });
-const NBA = sportLeagueFixture({ id: 'sl-nba', name: 'NBA', sport: 'BASKETBALL', sportId: 'sport-basketball' });
-const WNBA = sportLeagueFixture({ id: 'sl-wnba', name: 'WNBA', sport: 'BASKETBALL', sportId: 'sport-basketball' });
+const PGA = sportLeagueFixture({ id: '00000000-0000-4000-8000-000000000001', name: 'PGA Tour' });
+const LPGA = sportLeagueFixture({ id: '00000000-0000-4000-8000-000000000002', name: 'LPGA Tour' });
+const CHAMPIONS = sportLeagueFixture({ id: '00000000-0000-4000-8000-000000000003', name: 'Champions Tour', isActive: false });
+const NBA = sportLeagueFixture({ id: '00000000-0000-4000-8000-000000000004', name: 'NBA', sport: 'BASKETBALL', sportId: 'sport-basketball' });
+const WNBA = sportLeagueFixture({ id: '00000000-0000-4000-8000-000000000005', name: 'WNBA', sport: 'BASKETBALL', sportId: 'sport-basketball' });
 // In the platform's sport league order, as the API lists them: by sport, then each league's place.
 const SPORT_LEAGUES = [NBA, WNBA, PGA, LPGA, CHAMPIONS];
 
@@ -144,7 +143,7 @@ function primeMocks({
   favorites?: { favoriteSportLeagueIds?: string[] };
   profiles?: ReturnType<typeof buildChampionshipProfiles>;
 } = {}) {
-  getLeagueSettingsMock.mockResolvedValue(apiSuccess({ commissioners: [buildMemberUser()], comingUpEmailLeadDays: 12, choosableSportLeagues: [], favoriteSportLeagueIds: [], deleteRefusal: isActive ? LeagueDeleteRefusal.LEAGUE_ACTIVE : null, ...favorites }));
+  getLeagueSettingsMock.mockResolvedValue(apiSuccess({ commissioners: [buildMemberUser()], comingUpEmailLeadDays: 12, choosableSportLeagues: SPORT_LEAGUES.filter((sportLeague) => sportLeague.isActive).map(({ id, name }) => ({ id, name })), favoriteSportLeagueIds: [], deleteRefusal: isActive ? LeagueDeleteRefusal.LEAGUE_ACTIVE : null, ...favorites }));
   getCurrentChampionshipYearMock.mockResolvedValue(apiSuccess({ currentYear: 2026 }));
   listChampionshipProfilesMock.mockResolvedValue(apiSuccess(profiles));
   getCurrentUserMock.mockResolvedValue(apiSuccess({ user: buildCurrentUser({ isRootAdmin }) }));
@@ -1405,96 +1404,74 @@ describe('League status delete and the leagues list', () => {
 });
 
 describe('Favorite sports and event emails', () => {
-  it('lists the active sport leagues in groups by sport, keeping the order the API lists them in (basketball before golf, PGA Tour before LPGA Tour), with a star pressed for a favorite and its sport\'s favorite count', async () => {
+  const PAGE = '/league/BIGDAWGS/admin/event-emails/edit';
+  const tick = (id: string) => screen.getByTestId(`edit-event-emails-favoriteSportLeagueIds-${id}`);
+  const delivery = (value: 'PER_EVENT' | 'WEEKLY_DIGEST') => screen.getByTestId(`edit-event-emails-eventEmailDelivery-${value}`);
+  const savedAnswer = (favoriteSportLeagueIds: string[], league = buildLeague()) => apiSuccess({ ...updateLeagueDetailsData(league), favoriteSportLeagueIds });
+
+  it('lists the sport leagues the settings read offers, in its order, with the favorites ticked', async () => {
     primeMocks({ favorites: { favoriteSportLeagueIds: [NBA.id] } });
 
-    renderCommissionerTools('/league/BIGDAWGS/admin/event-emails/edit');
+    renderCommissionerTools(PAGE);
 
-    const golf = within(await screen.findByTestId('edit-event-emails-sport-GOLF'));
-    const basketball = within(screen.getByTestId('edit-event-emails-sport-BASKETBALL'));
-    expect(screen.getByTestId('edit-event-emails-sport-BASKETBALL').compareDocumentPosition(screen.getByTestId('edit-event-emails-sport-GOLF')))
-      .toBe(Node.DOCUMENT_POSITION_FOLLOWING);
-    expect(screen.getByTestId('edit-event-emails-sport-GOLF')).toHaveTextContent(/^Golf\s*0 favorites\s*PGA Tour\s*LPGA Tour$/);
-    expect(basketball.getByTestId('edit-event-emails-sport-BASKETBALL-count')).toHaveTextContent('1 favorite');
-    expect(basketball.getByTestId(`edit-event-emails-row-${NBA.id}`)).toHaveAttribute('aria-current', 'true');
-    expect(basketball.getByTestId(`edit-event-emails-row-${WNBA.id}`)).not.toHaveAttribute('aria-current');
-    expect(basketball.getByRole('button', { name: 'Favorite NBA' })).toHaveAttribute('aria-pressed', 'true');
-    expect(basketball.getByRole('button', { name: 'Favorite WNBA' })).toHaveAttribute('aria-pressed', 'false');
-    expect(golf.getByRole('button', { name: 'Favorite PGA Tour' })).toHaveAttribute('aria-pressed', 'false');
-    expect(screen.queryByText('Champions Tour')).not.toBeInTheDocument();
+    const list = await screen.findByRole('group', { name: 'Sport leagues' });
+    expect(list).toHaveTextContent(/^NBA\s*WNBA\s*PGA Tour\s*LPGA Tour$/);
+    expect(tick(NBA.id)).toBeChecked();
+    expect(tick(WNBA.id)).not.toBeChecked();
   });
 
-  it('saves the starred sport leagues, keeping an inactive favorite, and returns to League settings', async () => {
-    primeMocks({ favorites: { favoriteSportLeagueIds: [CHAMPIONS.id] } });
-    updateLeagueEventEmailSettingsMock.mockResolvedValue(apiSuccess(updateLeagueDetailsData(buildLeague())));
+  it('saves the ticked sport leagues in the listed order, stays on the page and says they were saved', async () => {
+    primeMocks();
+    updateLeagueEventEmailSettingsMock.mockResolvedValue(savedAnswer([WNBA.id, PGA.id]));
 
-    renderCommissionerTools('/league/BIGDAWGS/admin/event-emails/edit');
+    renderCommissionerTools(PAGE);
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Favorite PGA Tour' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Favorite NBA' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Favorite NBA' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Favorite WNBA' }));
-    expect(screen.getByRole('button', { name: 'Favorite NBA' })).toHaveAttribute('aria-pressed', 'false');
-    fireEvent.click(screen.getByRole('button', { name: 'Save settings' }));
+    await screen.findByRole('group', { name: 'Sport leagues' });
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+    fireEvent.click(tick(PGA.id));
+    fireEvent.click(tick(WNBA.id));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
-    expect(await screen.findByTestId('league-settings-page')).toBeInTheDocument();
-    expect(updateLeagueEventEmailSettingsMock).toHaveBeenCalledTimes(1);
-    expect(screen.getByTestId('app-toast')).toHaveTextContent('Favorite sports saved');
-    const { body } = z.object({ body: z.object({ favoriteSportLeagueIds: z.array(z.string()) }) }).parse(updateLeagueEventEmailSettingsMock.mock.calls[0]?.[0]);
-    expect([...body.favoriteSportLeagueIds].sort()).toEqual([CHAMPIONS.id, PGA.id, WNBA.id].sort());
-    expect(updateLeagueEventEmailSettingsMock).toHaveBeenCalledWith(expect.objectContaining({ path: { id: 'league-1' } }));
-  });
-
-  it('clears every favorite with Clear favorites, so the league hears about every sport league again', async () => {
-    primeMocks({ favorites: { favoriteSportLeagueIds: [NBA.id, PGA.id] } });
-    updateLeagueEventEmailSettingsMock.mockResolvedValue(apiSuccess(updateLeagueDetailsData(buildLeague())));
-
-    renderCommissionerTools('/league/BIGDAWGS/admin/event-emails/edit');
-
-    fireEvent.click(await screen.findByTestId('edit-event-emails-none'));
-    for (const name of ['PGA Tour', 'LPGA Tour', 'NBA', 'WNBA']) {
-      expect(screen.getByRole('button', { name: `Favorite ${name}` })).toHaveAttribute('aria-pressed', 'false');
-    }
-    expect(screen.getByTestId('edit-event-emails-none')).toBeDisabled();
-    fireEvent.click(screen.getByRole('button', { name: 'Save settings' }));
-
-    await waitFor(() => expect(updateLeagueEventEmailSettingsMock).toHaveBeenCalledWith(expect.objectContaining({
-      body: { favoriteSportLeagueIds: [], eventEmailDelivery: 'PER_EVENT' },
-    })));
+    expect(await screen.findByTestId('app-toast')).toHaveTextContent('Favorite sports saved');
+    expect(screen.getByTestId('edit-event-emails-page')).toBeInTheDocument();
+    expect(updateLeagueEventEmailSettingsMock).toHaveBeenCalledWith(expect.objectContaining({
+      path: { id: 'league-1' },
+      body: { favoriteSportLeagueIds: [WNBA.id, PGA.id], eventEmailDelivery: 'PER_EVENT' },
+    }));
   });
 
   it('starts a league on an email for each event, and saves a switch to the weekly digest', async () => {
     primeMocks();
-    const saved = buildLeague({ eventEmailDelivery: 'WEEKLY_DIGEST' });
-    updateLeagueEventEmailSettingsMock.mockResolvedValue(apiSuccess(updateLeagueDetailsData(saved)));
+    updateLeagueEventEmailSettingsMock.mockResolvedValue(savedAnswer([], buildLeague({ eventEmailDelivery: 'WEEKLY_DIGEST' })));
 
-    renderCommissionerTools('/league/BIGDAWGS/admin/event-emails/edit');
+    renderCommissionerTools(PAGE);
 
-    expect(await screen.findByTestId('edit-event-emails-delivery-PER_EVENT')).toBeChecked();
-    expect(screen.getByTestId('edit-event-emails-delivery-WEEKLY_DIGEST')).toHaveTextContent('One email early each Monday listing the next two weeks\' events');
-    fireEvent.click(screen.getByTestId('edit-event-emails-delivery-WEEKLY_DIGEST'));
-    expect(screen.getByTestId('edit-event-emails-delivery-WEEKLY_DIGEST')).toBeChecked();
-    fireEvent.click(screen.getByRole('button', { name: 'Save settings' }));
+    await screen.findByRole('group', { name: 'Sport leagues' });
+    expect(delivery('PER_EVENT')).toBeChecked();
+    expect(delivery('WEEKLY_DIGEST')).toHaveTextContent('One email early each Monday listing the next two weeks\' events');
+    fireEvent.click(delivery('WEEKLY_DIGEST'));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
-    expect(await screen.findByTestId('league-settings-page')).toBeInTheDocument();
-    expect(updateLeagueEventEmailSettingsMock).toHaveBeenCalledWith(expect.objectContaining({
+    await waitFor(() => expect(updateLeagueEventEmailSettingsMock).toHaveBeenCalledWith(expect.objectContaining({
       body: { favoriteSportLeagueIds: [], eventEmailDelivery: 'WEEKLY_DIGEST' },
-    }));
+    })));
   });
 
-  it('greys the delivery choice with the plan that has it on a plan without "Coming up soon", and saves an email for each event even if the digest was chosen before', async () => {
+  it('locks the delivery choice at what is saved on a plan without "Coming up soon", naming the plan that has it, and sends it back unchanged', async () => {
     primeMocks({ league: { eventEmailDelivery: 'WEEKLY_DIGEST', planEntitlements: buildPlanEntitlements({ features: ['EMAIL_EVENT_READY_FOR_CONTESTS'] }) } });
-    updateLeagueEventEmailSettingsMock.mockResolvedValue(apiSuccess(updateLeagueDetailsData(buildLeague())));
+    updateLeagueEventEmailSettingsMock.mockResolvedValue(savedAnswer([NBA.id]));
 
-    renderCommissionerTools('/league/BIGDAWGS/admin/event-emails/edit');
+    renderCommissionerTools(PAGE);
 
-    await screen.findByTestId('edit-event-emails-page');
-    expect(screen.getByTestId('edit-event-emails-delivery-WEEKLY_DIGEST')).toBeDisabled();
-    expect(screen.getByTestId('edit-event-emails-delivery-PER_EVENT')).toBeDisabled();
-    expect(await within(screen.getByTestId('edit-event-emails-delivery-plan')).findByText('Included with Platinum.')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Save settings' }));
+    await screen.findByRole('group', { name: 'Sport leagues' });
+    expect(screen.getByTestId('edit-event-emails-eventEmailDelivery')).toHaveTextContent('Weekly digest');
+    expect(screen.getByText('Included with Platinum.')).toBeInTheDocument();
+    expect(screen.queryByRole('radio')).not.toBeInTheDocument();
+    fireEvent.click(tick(NBA.id));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
     await waitFor(() => expect(updateLeagueEventEmailSettingsMock).toHaveBeenCalledWith(expect.objectContaining({
-      body: { favoriteSportLeagueIds: [], eventEmailDelivery: 'PER_EVENT' },
+      body: { favoriteSportLeagueIds: [NBA.id], eventEmailDelivery: 'WEEKLY_DIGEST' },
     })));
   });
 
@@ -1504,83 +1481,58 @@ describe('Favorite sports and event emails', () => {
       error: { error: { code: 'SPORT_LEAGUE_NOT_FOUND', kind: 'NOT_FOUND', message: 'Not a sport league: sl-gone' } },
     });
 
-    renderCommissionerTools('/league/BIGDAWGS/admin/event-emails/edit');
+    renderCommissionerTools(PAGE);
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Save settings' }));
+    await screen.findByRole('group', { name: 'Sport leagues' });
+    fireEvent.click(tick(NBA.id));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
     expect(await screen.findByRole('alert')).toHaveTextContent('Sport league not found.');
-    expect(screen.getByTestId('edit-event-emails-page')).toBeInTheDocument();
+    expect(tick(NBA.id)).toBeChecked();
   });
 
-  it('shows an error instead of the form when the sport leagues cannot be loaded, offering nothing to save', async () => {
-    primeMocks();
-    listSportLeaguesMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'Sport leagues are down' } } });
-
-    renderCommissionerTools('/league/BIGDAWGS/admin/event-emails/edit');
-
-    expect(await screen.findByTestId('edit-event-emails-error')).toHaveTextContent('Something went wrong. Please try again.');
-    expect(screen.queryByTestId('edit-event-emails-page')).not.toBeInTheDocument();
-  });
-
-  it('shows an error instead of the form when the favorites cannot be loaded, offering nothing to save', async () => {
+  it('shows an error instead of the form when the settings cannot be loaded, offering nothing to save', async () => {
     primeMocks();
     getLeagueSettingsMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'Favorites are down' } } });
 
-    renderCommissionerTools('/league/BIGDAWGS/admin/event-emails/edit');
+    renderCommissionerTools(PAGE);
 
-    expect(await screen.findByTestId('edit-event-emails-favorites-error')).toBeInTheDocument();
-    expect(screen.queryByTestId('edit-event-emails-page')).not.toBeInTheDocument();
+    expect(await screen.findByTestId('edit-event-emails-page-error')).toHaveTextContent('We could not load the favorite sports.');
+    expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument();
   });
 
   it('keeps Favorite sports on every plan, and shows Event emails beneath as a locked section naming the lowest plan with either email, linking to the plans', async () => {
     primeMocks({ league: { planEntitlements: buildPlanEntitlements({ features: ['EMAIL_CONTEST_OPENED'], favoriteSportEmailsUnlockedBy: 'PRO' }) } });
 
-    renderCommissionerTools('/league/BIGDAWGS/admin/event-emails/edit');
+    renderCommissionerTools(PAGE);
 
     const eventEmails = within(await screen.findByTestId('edit-event-emails-locked'));
     expect(await eventEmails.findByText('Included with Pro.')).toBeInTheDocument();
     expect(eventEmails.getByRole('link', { name: /See plans/ })).toHaveAttribute('href', PLAN_PATH);
-    fireEvent.click(await screen.findByTestId('edit-event-emails-page-help'));
-    expect(screen.getByTestId('edit-event-emails-page-help-callout')).toHaveTextContent('Star the sport leagues your league plays most. They come first when you set up contests.');
-    expect(screen.getByTestId('edit-event-emails-page-help-callout')).not.toHaveTextContent('email');
-    expect(screen.getByTestId('edit-event-emails-delivery-WEEKLY_DIGEST')).toBeDisabled();
+    fireEvent.click(screen.getByTestId('edit-event-emails-section-help'));
+    expect(screen.getByTestId('edit-event-emails-section-help-callout')).toHaveTextContent('Tick the sport leagues your league plays most. They come first when you set up contests.');
+    expect(screen.getByTestId('edit-event-emails-section-help-callout')).not.toHaveTextContent('email');
   });
 
-  it('offers the choice on a plan with only "Ready for contests", promising only that email', async () => {
-    primeMocks({ league: { planEntitlements: buildPlanEntitlements({ features: ['EMAIL_EVENT_READY_FOR_CONTESTS'] }) } });
+  it.each([
+    { has: 'only "Ready for contests"', features: ['EMAIL_EVENT_READY_FOR_CONTESTS'] as const, promises: 'commissioners get an email once each of their events is ready for contests' },
+    { has: 'only "Coming up soon"', features: ['EMAIL_EVENT_COMING_UP'] as const, promises: 'commissioners get an email about 12 days before each of their events. With no favorites' },
+    { has: 'both emails', features: ['EMAIL_EVENT_COMING_UP', 'EMAIL_EVENT_READY_FOR_CONTESTS'] as const, promises: 'commissioners get an email about 12 days before each of their events and another once it\'s ready for contests' },
+  ])('promises, behind the (?), exactly the emails a plan with $has sends', async ({ features, promises }) => {
+    primeMocks({ league: { planEntitlements: buildPlanEntitlements({ features: [...features] }) } });
 
-    renderCommissionerTools('/league/BIGDAWGS/admin/event-emails/edit');
+    renderCommissionerTools(PAGE);
 
-    fireEvent.click(await screen.findByTestId('edit-event-emails-page-help'));
-    const help = screen.getByTestId('edit-event-emails-page-help-callout');
-    expect(help).toHaveTextContent('commissioners get an email once each of their events is ready for contests');
-    expect(help).not.toHaveTextContent('days before');
+    fireEvent.click(await screen.findByTestId('edit-event-emails-section-help'));
+    expect(screen.getByTestId('edit-event-emails-section-help-callout')).toHaveTextContent(promises);
   });
 
-  it('promises only the "Coming up soon" email on a plan without "Ready for contests"', async () => {
-    primeMocks({ league: { planEntitlements: buildPlanEntitlements({ features: ['EMAIL_EVENT_COMING_UP'] }) } });
-
-    renderCommissionerTools('/league/BIGDAWGS/admin/event-emails/edit');
-
-    fireEvent.click(await screen.findByTestId('edit-event-emails-page-help'));
-    expect(screen.getByTestId('edit-event-emails-page-help-callout')).toHaveTextContent('commissioners get an email about 12 days before each of their events. With no favorites');
-  });
-
-  it('promises both emails on a plan with both', async () => {
-    primeMocks();
-
-    renderCommissionerTools('/league/BIGDAWGS/admin/event-emails/edit');
-
-    fireEvent.click(await screen.findByTestId('edit-event-emails-page-help'));
-    expect(screen.getByTestId('edit-event-emails-page-help-callout')).toHaveTextContent('commissioners get an email about 12 days before each of their events and another once it\'s ready for contests');
-  });
-
-  it('sends a commissioner who opens Favorite sports on an inactive league back to the read-only settings', async () => {
+  it('holds the form of an inactive league with the API\'s reason', async () => {
     primeMocks({ isActive: false });
 
-    renderCommissionerTools('/league/BIGDAWGS/admin/event-emails/edit');
+    renderCommissionerTools(PAGE);
 
-    expect(await screen.findByTestId('league-settings-page')).toBeInTheDocument();
-    expect(screen.queryByTestId('edit-event-emails-page')).not.toBeInTheDocument();
+    expect(await screen.findByTestId('edit-event-emails-refused')).toBeInTheDocument();
+    expect(tick(NBA.id)).toBeDisabled();
   });
 });

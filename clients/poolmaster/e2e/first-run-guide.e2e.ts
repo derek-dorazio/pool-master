@@ -99,9 +99,9 @@ test('a newcomer with no link starts a league from Welcome, and its setup guide 
     await expect(page.getByTestId('league-setup-step-INVITE_MEMBERS')).toContainText('Invitations sent');
   });
 
-  await test.step('starring a sport league on Favorite sports ticks the favorites step', async () => {
+  await test.step('ticking a sport league on Favorite sports ticks the favorites step', async () => {
     await page.getByTestId('league-setup-step-CHOOSE_FAVORITES-go').click();
-    await page.locator('[data-testid^="edit-event-emails-league-"]').first().click();
+    await page.getByRole('group', { name: 'Sport leagues' }).getByRole('checkbox').first().check();
     await submitAndRead(page, 'edit-event-emails-save', 'PUT', `/api/v1/leagues/${leagueId}/event-email-settings`);
 
     await page.goto(`/league/${run.leagueCode}`);
