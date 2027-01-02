@@ -32,7 +32,7 @@ function stubLoops() {
       senderTicks.push(timers.mock.calls.at(-1)?.[1]);
     } finally {
       timers.mockRestore();
-      this.stop();
+      void this.stop();
     }
   });
   return {

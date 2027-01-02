@@ -1544,12 +1544,18 @@ export const SyncRowFailureReason = {
   UNREADABLE: 'UNREADABLE',
   /** The game states a round its slot does not have; nothing may be worked out in its place. */
   ROUND_NOT_IN_SLOT: 'ROUND_NOT_IN_SLOT',
+  /**
+   * The game reads, is new to its series (no Game holds its id yet), and another game of the series
+   * could not be read (#4602): a series' games are numbered from all of them, so it is not placed.
+   */
+  SERIES_NOT_WHOLE: 'SERIES_NOT_WHOLE',
 } as const;
 export type SyncRowFailureReason = (typeof SyncRowFailureReason)[keyof typeof SyncRowFailureReason];
 /** The order the values are declared in. */
 export const SyncRowFailureReasonOrder = explicitOrder<SyncRowFailureReason>({
   [SyncRowFailureReason.UNREADABLE]: 0,
   [SyncRowFailureReason.ROUND_NOT_IN_SLOT]: 1,
+  [SyncRowFailureReason.SERIES_NOT_WHOLE]: 2,
 });
 
 /**

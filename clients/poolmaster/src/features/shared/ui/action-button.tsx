@@ -1,4 +1,4 @@
-import { useId } from "react";
+import { useId, useImperativeHandle, useRef } from "react";
 import type { WriteRequest } from "@/lib/api-writes";
 import { Button as BaseButton, type ButtonProps as BaseButtonProps } from "./button";
 import { placementClassName } from "./button-placement";
@@ -6,6 +6,7 @@ import { HELD } from "./held-button";
 import { cn } from "./class-names";
 import { AskedQuestion } from "./modal-templates";
 import type { StatedRefusal } from "./refusal";
+import { useButtonFocus } from "./row-focus";
 import { useAskedWrite, type ButtonAction } from "./use-asked-write";
 
 export type { ButtonAction };
@@ -58,7 +59,8 @@ export type ButtonProps<TAnswer = never, TRequest = never, TShown = undefined> =
  *   `link`, `count` for a count that opens what it counts, `choice` with `isSelected` for a picked
  *   option row), `size` (`sm`, `smIconOnPhone`, `md`, `lg`, `icon`, `iconSm`), `layout="row"` for
  *   a button drawn as a line of content (a list row, a card toggle, a pick), and `placement` for
- *   where it sits (`width`, `atRowEnd`, `noShrink`).
+ *   where it sits (`width`, `atRowEnd`, `noShrink`). A button meant to fill what it stands in says
+ *   `width: "full"`: held, it otherwise keeps its own width.
  * - Don't: look for `className`: it has none. A new look is a variant here, a new placement a
  *   `placement` field. A button `shared/ui` draws itself (a tile's face) uses `buttonVariants`.
  *   Don't call `useWrite` beside a button, swap its words while it works, or draw its refusal or
@@ -97,13 +99,17 @@ function RefusedButton({ children, placement, refusal, ...look }: ButtonLook & {
 function WritingButton<TAnswer, TRequest extends WriteRequest, TShown>({
   action,
   children,
+  ref,
   ...look
 }: WritingButtonProps<TAnswer, TRequest, TShown>) {
   const asked = useAskedWrite(action, { testId: (look as { "data-testid"?: string })["data-testid"] });
+  const buttonRef = useRef<HTMLButtonElement>(null);
+  useImperativeHandle(ref, () => buttonRef.current as HTMLButtonElement);
+  useButtonFocus(buttonRef);
   return (
     <>
       {/* Held is off without the busy mark: the work under way is another piece's, which shows its own. */}
-      <BaseButton {...look} {...(asked.isHeld ? HELD : null)} busy={asked.isBusy} onClick={asked.press}>
+      <BaseButton {...look} {...(asked.isHeld ? HELD : null)} busy={asked.isBusy} onClick={asked.press} ref={buttonRef}>
         {children}
       </BaseButton>
       {asked.question === null ? null : <AskedQuestion {...asked.question} />}

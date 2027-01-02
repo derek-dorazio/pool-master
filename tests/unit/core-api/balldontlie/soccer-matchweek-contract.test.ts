@@ -2,14 +2,13 @@ import { z } from 'zod';
 import { balldontliePaginationSchema } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-client';
 import { BALLDONTLIE_PATHS } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-endpoints';
 import {
-  soccerMatchListSchema,
   soccerMatchSchema,
   soccerRosterListSchema,
   soccerTeamListSchema,
   soccerTeamSchema,
 } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/soccer-contract';
 import { contractGapsAgainst } from '../../../support/balldontlie-contract-gaps';
-import { describeErrors, loadVendorSpec, readBalldontlieFixture, readRecordedResponse } from '../../../support/balldontlie-vendor-spec';
+import { describeErrors, loadVendorSpec, readBalldontlieFixture, readRecordedResponse, vendorListOf } from '../../../support/balldontlie-vendor-spec';
 
 /**
  * The BALLDONTLIE contract of a soccer league read by matchweek (#3857), held against each such
@@ -32,7 +31,7 @@ const gapsOf = (document: string) => contractGapsAgainst(loadVendorSpec(document
 /** The Premier League's matches and teams, written to its document, and MLS's teams as recorded. */
 const fixtures: Array<[file: string, document: string, path: string, read: () => unknown, adapterSchema: z.ZodType]> = [
   ['epl/teams-2026.json', 'epl', BALLDONTLIE_PATHS.epl.teams, () => readBalldontlieFixture('epl', 'teams-2026.json'), soccerTeamListSchema],
-  ['epl/matches-2026.json', 'epl', BALLDONTLIE_PATHS.epl.games, () => readBalldontlieFixture('epl', 'matches-2026.json'), soccerMatchListSchema],
+  ['epl/matches-2026.json', 'epl', BALLDONTLIE_PATHS.epl.games, () => readBalldontlieFixture('epl', 'matches-2026.json'), vendorListOf(soccerMatchSchema)],
   ['mls/recorded-teams-2025.json', 'mls', BALLDONTLIE_PATHS.mls.teams, () => readRecordedResponse('mls', 'recorded-teams-2025.json'), soccerTeamListSchema],
   ['mls/recorded-rosters-2025.json', 'mls', BALLDONTLIE_PATHS.mls.rosters, () => readRecordedResponse('mls', 'recorded-rosters-2025.json'), soccerRosterListSchema],
   ['epl/recorded-rosters-2025.json', 'epl', BALLDONTLIE_PATHS.epl.rosters, () => readRecordedResponse('epl', 'recorded-rosters-2025.json'), soccerRosterListSchema],

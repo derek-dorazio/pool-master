@@ -454,6 +454,7 @@ export const enUS = {
     SyncRowFailureReason: {
       UNREADABLE: 'The provider sent a row that cannot be read',
       ROUND_NOT_IN_SLOT: 'The game names a round its slot does not have',
+      SERIES_NOT_WHOLE: 'Another game of this series could not be read, so this new game has no number yet',
     },
     SyncWriteSubject: {
       SportEvent: 'Event',

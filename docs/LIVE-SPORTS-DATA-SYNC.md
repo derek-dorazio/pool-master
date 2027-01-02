@@ -1457,6 +1457,20 @@ closed in its row with the actions the API offers, and shows the information-onl
   The way out is the feed's corrected row, or a root admin entering the golfer's or the game's result,
   or marking a golfer who was cut or withdrew so on the field: what is stored is what is asked, whoever
   sent it.
+- **A list of games with one that could not be read (#4602).** A vendor's games list is read row by
+  row: a game that does not read is an `UnreadGame`, its `FAILED` row with the provider's id and the
+  two teams where those read, beside the games that did (`unreadGames` on an event's detail and on
+  its game scores; a World Cup team that does not read is a failed row, and its matches are unread).
+  A Game already stored is found by its provider id, so it is dated and scored whatever happened to
+  its neighbour. What only the whole list can say waits, and `short-game-list.ts` is the one place
+  that says what does: no stored id is re-issued, no match dropped, no pairing rebuilt, no team
+  withdrawn or reported as left without a game, and no `GAMES_UNPLACED` resolved. A series' games are
+  numbered from all of them, so while an unread game may be of a series its new games are each a
+  `FAILED` row with the reason `SERIES_NOT_WHOLE` and its Games keep the numbers they have; an unread
+  game that is a stored Game holds up its own series alone, and one that names neither a stored Game
+  nor both teams holds up every series in the list. A list in which no game reads is a failed read.
+  The events sync and a Season's first games still read their lists whole (`everyRow`): one unread
+  row fails that read.
 - **Unknown conferences (#2052).** A field sync's team in a conference code the league's mapping
   has no row for gets no Season conference row and raises `CONFERENCE_UNMAPPED`; one in a division
   code its conference has no row for is written with its conference alone and raises

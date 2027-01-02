@@ -12,12 +12,12 @@ import {
   toNflSportEvents,
   toNflTeamParticipant,
 } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/nfl-mapping';
-import { readBalldontlieFixture, readRecordedResponse } from '../../../support/balldontlie-vendor-spec';
+import { readBalldontlieFixture, readRecordedResponse, vendorListOf } from '../../../support/balldontlie-vendor-spec';
 import { post, reg } from '../../../support/provider-places';
 import { timed } from '../../../support/timed-starts';
 import { BALLDONTLIE_PATHS } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-endpoints';
 
-const gamesIn = (file: string): NflGame[] => NFL_GAMES_ENDPOINT.schema.parse(readBalldontlieFixture('nfl', file)).data;
+const gamesIn = (file: string): NflGame[] => vendorListOf(NFL_GAMES_ENDPOINT.schema).parse(readBalldontlieFixture('nfl', file)).data;
 const week12 = gamesIn('games-2026-week-12.json');
 const [weekFinal, weekLive] = week12;
 const postseason2025 = gamesIn('games-2025-postseason.json');
@@ -27,10 +27,10 @@ const standings2025: NflStanding[] = nflStandingListSchema.parse({ data: standin
 /** The 2025 postseason's teams, the field its games give. */
 const field2025 = toNflFieldParticipants(Sport.FOOTBALL, postseason2025);
 /** A postseason's games as the event its slots' codes read them into, with the 2025 postseason's teams as its field. */
-const postseasonEvent = (games: readonly NflGame[]) => toNflPostseasonDetail(Sport.FOOTBALL, 'postseason-event', games, field2025);
+const postseasonEvent = (games: readonly NflGame[]) => toNflPostseasonDetail(Sport.FOOTBALL, 'postseason-event', games, field2025, []);
 
 /** A week's games as the event its slot's code reads them into, under the id it was asked by. */
-const weekEvent = (games: readonly NflGame[]) => toNflSlotDetail(Sport.FOOTBALL, 'week-12-event', games);
+const weekEvent = (games: readonly NflGame[]) => toNflSlotDetail(Sport.FOOTBALL, 'week-12-event', games, []);
 
 function withState(game: NflGame, status_state: CompetitionStatusState): NflGame {
   return { ...game, status_state };
@@ -141,7 +141,7 @@ describe('NFL game scores', () => {
 
 describe('NFL postseason field and games', () => {
   const field = field2025;
-  const games = toNflPostseasonDetail(Sport.FOOTBALL, 'postseason-event', postseason2025, field).games ?? [];
+  const games = toNflPostseasonDetail(Sport.FOOTBALL, 'postseason-event', postseason2025, field, []).games ?? [];
 
   it('gives every seed the standings send by the team\'s feed id, the eighth too, with no cutoff of its own: a seed with no seat in the Season slot seats nobody', () => {
     const seeds = toNflPlayoffSeeds(Sport.FOOTBALL, standings2025, BALLDONTLIE_PATHS.nfl.standings);
@@ -156,7 +156,7 @@ describe('NFL postseason field and games', () => {
   it('leaves out a game with a team outside the field, such as an all-star game, and a game whose teams are not decided', () => {
     const allStar: NflGame = { ...postseason2025[0], id: 999, week: 4, home_team: { id: 90, full_name: 'AFC' }, visitor_team: { id: 91, full_name: 'NFC' } };
     const undecided: NflGame = { ...postseason2025[12], id: 998, home_team: undefined };
-    const scheduled = toNflPostseasonDetail(Sport.FOOTBALL, 'postseason-event', [...postseason2025, allStar, undecided], field).games ?? [];
+    const scheduled = toNflPostseasonDetail(Sport.FOOTBALL, 'postseason-event', [...postseason2025, allStar, undecided], field, []).games ?? [];
     expect(scheduled.map((game) => game.games[0]?.providerGameId)).not.toContain('999');
     expect(scheduled.map((game) => game.games[0]?.providerGameId)).not.toContain('998');
     expect(scheduled.at(-1)).toMatchObject({ games: [{ providerGameId: '402513', gameNumber: 1 }], slotPlace: post(5) });
@@ -168,7 +168,7 @@ describe('NFL games listed before their teams are known (#3252)', () => {
   const listedEarly: NflGame = { ...superBowl, home_team: undefined, visitor_team: undefined, status_state: CompetitionStatusState.SCHEDULED };
 
   it('passes on a Super Bowl listed before its teams with its place and kickoff and no teams, adding no team to the field', () => {
-    const detail = toNflPostseasonDetail(Sport.FOOTBALL, 'postseason-event', [...postseason2025.slice(0, 12), listedEarly], field2025);
+    const detail = toNflPostseasonDetail(Sport.FOOTBALL, 'postseason-event', [...postseason2025.slice(0, 12), listedEarly], field2025, []);
     expect(detail.games?.at(-1)).toEqual({ games: [{ providerGameId: String(superBowl.id), gameNumber: 1 }], slotPlace: post(5), teams: null, scheduledAt: timed(new Date(superBowl.date ?? '')) });
     expect(toNflFieldParticipants(Sport.FOOTBALL, [weekFinal, listedEarly]).map((team) => team.externalId)).toEqual(['25', '27']);
   });
@@ -226,7 +226,7 @@ describe('NFL game periods (#2476)', () => {
 });
 
 describe('NFL games and teams as the live feed sends them (recorded, #2797)', () => {
-  const recorded = NFL_GAMES_ENDPOINT.schema.parse(readRecordedResponse('nfl', 'recorded-games-2025-postseason.json')).data;
+  const recorded = vendorListOf(NFL_GAMES_ENDPOINT.schema).parse(readRecordedResponse('nfl', 'recorded-games-2025-postseason.json')).data;
 
   it('places the recorded 2025 postseason\'s 13 games in its four rounds, the Super Bowl at the vendor\'s week 5', () => {
     expect(recorded).toHaveLength(13);
