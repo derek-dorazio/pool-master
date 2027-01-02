@@ -10,8 +10,7 @@ import {
 } from '@tanstack/react-query';
 import { useCallback, useId, useMemo, useState } from 'react';
 import { displayString } from '@poolmaster/contract/display-strings';
-import { isApiErrorCode } from '@poolmaster/contract';
-import { ApiError, ApiUnexpectedAnswerError, errorCodeMessage, isRefusal, type ExtractErrorMessageOptions } from './errors';
+import { ApiError, ApiUnexpectedAnswerError, isRefusal, refusalWordsOf, type ExtractErrorMessageOptions } from './errors';
 import { getLogger } from './logger';
 import { showToast, type ToastMessage } from './toast-store';
 
@@ -372,7 +371,8 @@ function refusalWords<TRequest, TShown>(error: Error, by: WriteRefusedBy<TReques
   const refused = wordsOf(by, request, shown);
   // The API answered 2xx with no body: the write may have been saved, so it keeps its own words and never says "did not go through".
   if (error instanceof ApiUnexpectedAnswerError) return error.message;
-  if (error instanceof ApiError && error.code !== undefined && isApiErrorCode(error.code)) return errorCodeMessage(error.code, refused);
+  const words = error instanceof ApiError ? refusalWordsOf(error, refused) : undefined;
+  if (words !== undefined) return words;
   const sentence = refused.fallback === undefined || refused.fallback === '' ? displayString('page.shared.writeRefused') : refused.fallback;
   return isRefusal(error) ? sentence : displayString('page.shared.writeFailedTryAgain', { sentence });
 }

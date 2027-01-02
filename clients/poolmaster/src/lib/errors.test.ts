@@ -1,7 +1,17 @@
-import { describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { displayString } from '@poolmaster/contract/display-strings';
 import { ApiError, ApiUnexpectedAnswerError, errorCodeMessage, errorIssuePaths, extractErrorMessage, isErrorEnvelope, isConflict, isDeadLink, isNoAccess, isNotThere, isRefusal, notNowCodeOf } from './errors';
 import { refusedByTheApi } from '@/test/refused-by-the-api';
+
+const { logged } = vi.hoisted(() => ({ logged: [] as unknown[] }));
+
+vi.mock('@/lib/logger', () => {
+  const keep = (payload: unknown) => { logged.push(payload); };
+  const logger = { debug: keep, info: keep, warn: keep, error: keep, fatal: keep, child: () => logger };
+  return { logger, getLogger: () => logger, getOrCreateClientTraceId: () => 'test-trace-id' };
+});
+
+beforeEach(() => { logged.length = 0; });
 
 describe('isErrorEnvelope', () => {
   it('accepts the backend envelope with code, message and optional details', () => {
@@ -90,7 +100,34 @@ describe('extractErrorMessage', () => {
   });
 });
 
+describe('words filled from the facts a refusal states', () => {
+  const short = (details?: unknown) => new ApiError({ error: { code: 'PLATFORM_TIER_PROFILE_TIER_TOO_SMALL', kind: 'CONFLICT', message: 'Refused.', ...(details !== undefined && { details }) } });
+  const DETAILS = { field: 'platformTierProfileId', tierNumber: 3, teamCount: 1, minTeamCount: 2 };
+
+  it('says the refusal\'s own numbers with nothing passed by the screen, a zero included', () => {
+    expect(extractErrorMessage(short(DETAILS))).toBe('Tier 3 would hold too few teams when the playoff field is full: 1, where a playoff tier holds at least 2.');
+    expect(extractErrorMessage(short({ ...DETAILS, teamCount: 0 }))).toBe('Tier 3 would hold too few teams when the playoff field is full: 0, where a playoff tier holds at least 2.');
+  });
+
+  it.each([
+    ['carries no details', undefined],
+    ['carries details that do not parse', { ...DETAILS, teamCount: 'one' }],
+  ])('says the caller\'s fallback and logs it, never a sentence with a gap, when the answer %s', (_what, details) => {
+    expect(extractErrorMessage(short(details), { fallback: 'We could not save these settings.' })).toBe('We could not save these settings.');
+    expect(logged).toEqual([expect.objectContaining({ action: 'error.wordsUnfilled' })]);
+  });
+
+  it('refuses at typecheck a screen that passes a value only a refusal states', () => {
+    // @ts-expect-error -- a refusal's own fact, never a screen's
+    expect(extractErrorMessage(short(DETAILS), { values: { teamCount: 9 } })).toContain('is full: 1,');
+  });
+});
+
 describe('errorCodeMessage', () => {
+  it('reads as the generic sentence with no error in hand, for a code whose words name its refusal\'s numbers', () => {
+    expect(errorCodeMessage('PLATFORM_TIER_PROFILE_TIER_TOO_SMALL')).toBe('Something went wrong. Please try again.');
+  });
+
   it('gives a code\'s words with no error in hand, from the screen\'s context first', () => {
     expect(errorCodeMessage('CONTEST_FULL')).toBe('This contest is full.');
     expect(errorCodeMessage('PREDICTION_GAME_STARTED', { context: 'gamePicks', values: { match: 'game' } }))

@@ -9,6 +9,8 @@
 import { createInstance, type i18n } from 'i18next';
 import type { CupName, Sport } from '../enums';
 import type { ApiErrorCode } from '../api-error-codes';
+import type { ApiErrorFactKey, ErrorFactKey } from '../api-error-details';
+import type { AssertTrue } from '../assert-never';
 import type { RefusalEnumName } from '../refusals';
 import type {
   DisplayEntry,
@@ -83,6 +85,20 @@ export type DisplayStringValuesFor<K extends DisplayStringKey> = K extends `word
         : K extends `email.${infer T}.${infer Base}`
           ? T extends keyof EmailWords ? ValuesIn<EmailWords[T], Base> : never
           : unknown;
+
+/** The placeholders in a code's own sentence that its details do not state (#4729). */
+type UnstatedErrorPlaceholders = { [C in ApiErrorCode]: Exclude<Placeholders<(typeof enUS)['error'][C]>, ErrorFactKey<C>> }[ApiErrorCode];
+/**
+ * A code's own sentence (`error.<CODE>`) names only facts its typed details state, so one of a
+ * code without details names none. A screen's wording of a code may also name what that screen passes.
+ */
+export type ErrorWordsNameOnlyTheirDetails = AssertTrue<[UnstatedErrorPlaceholders] extends [never] ? true : false>;
+
+/**
+ * What a screen passes for its own wording of a code: never a name some refusal's details state,
+ * since those come from the refusal.
+ */
+export type ErrorContextValues = DisplayStringValues & { readonly [K in ApiErrorFactKey]?: never };
 
 /** `displayString`'s arguments after the key: values required exactly when the key has placeholders. */
 export type DisplayStringArgs<K extends DisplayStringKey> = keyof DisplayStringValuesFor<K> extends never
@@ -201,6 +217,8 @@ export type DisplayStrings = {
   readonly enumLabel: <E extends SharedEnumName>(enumName: E, code: SharedEnums[E], options?: EnumLabelOptions) => string;
   readonly refusalWords: <E extends RefusalEnumName>(enumName: E, code: SharedEnums[E], ...args: RefusalWordsArgs<E>) => string;
   readonly enumLine: <E extends EnumWithLines>(enumName: E, code: SharedEnums[E], locale?: string | null) => string;
+  /** An error's words filled with `values`; undefined when they name a value that is missing, never a sentence with a hole in it. */
+  readonly errorWords: (key: ErrorKey | ErrorContextKey, values: DisplayStringValues, locale?: string | null) => string | undefined;
   /** Whether a key has words in the reader's language or the source language's. */
   readonly hasDisplayString: (key: string, locale?: string | null) => boolean;
   readonly sportWord: SportWordLookup;
@@ -304,6 +322,11 @@ export function createDisplayStrings(modules: Readonly<Record<string, DisplayStr
       return lookup(enumLabelKey(enumName, code, { locale, sport }), named, locale, undefined);
     },
     enumLine: (enumName, code, locale) => lookup(`enumLine.${enumName}.${code}`, undefined, locale, undefined),
+    errorWords: (key, values, locale) => {
+      const template = instance.t(key, { lng: moduleLocaleFor(locale), skipInterpolation: true });
+      const isFilled = [...template.matchAll(/\{\{(\w+)\}\}/g)].every(([, name]) => name !== undefined && Object.hasOwn(values, name));
+      return isFilled ? lookup(key, values, locale, undefined) : undefined;
+    },
     hasDisplayString: (key, locale) => instance.exists(key, { lng: moduleLocaleFor(locale) }),
     sportWord,
     profileWords: (section, profile, locale) => {
