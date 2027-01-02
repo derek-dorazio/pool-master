@@ -1,9 +1,19 @@
 import type { LucideIcon } from "lucide-react";
 import { useId, type ReactNode } from "react";
+import { choiceCardClassName } from "./choice-card-styles";
 import { cn } from "./class-names";
 import { Icon } from "./icon";
 import type { StatedRefusal } from "./refusal";
 import { Text } from "./text";
+
+/** The round mark at a card's start, filled while it is chosen. */
+export function ChoiceCardMark({ isSelected }: { isSelected: boolean }) {
+  return (
+    <span aria-hidden className={cn("grid h-4 w-4 flex-none place-items-center rounded-full border-2", isSelected ? "border-primary" : "border-border")}>
+      {isSelected ? <span className="h-2 w-2 rounded-full bg-primary" /> : null}
+    </span>
+  );
+}
 
 /**
  * One choice drawn as a card, for a radio group whose options need more than a label: a radio
@@ -13,6 +23,8 @@ import { Text } from "./text";
  *   now: the card is off, stays in the tab order and says why under itself); `ChoiceCardText` for a
  *   label and description. Put the cards in `role="radiogroup"`. `isDisabled` is in transition and
  *   takes no new caller (`rules/architecture-principles.md` §5 row J).
+ * - Don't: use it for a choice kept in the page's address (`ChoiceCards`). In a form it is
+ *   `field.choice` with `look="cards"`, which places these.
  */
 export function ChoiceCard({
   children,
@@ -37,26 +49,14 @@ export function ChoiceCard({
       aria-checked={isSelected}
       aria-describedby={refusal ? reasonId : undefined}
       aria-disabled={refusal ? true : undefined}
-      className={cn(
-        "flex w-full items-center gap-3 rounded-xl border px-4 py-3 text-left transition",
-        isSelected ? "border-primary bg-primary/5" : "border-border",
-        isOff ? "cursor-not-allowed opacity-60" : !isSelected && "hover:border-primary/50",
-      )}
+      className={choiceCardClassName({ isOff, isSelected })}
       data-testid={testId}
       disabled={isDisabled}
       onClick={refusal ? undefined : onSelect}
       role="radio"
       type="button"
     >
-      <span
-        aria-hidden
-        className={cn(
-          "grid h-4 w-4 flex-none place-items-center rounded-full border-2",
-          isSelected ? "border-primary" : "border-border",
-        )}
-      >
-        {isSelected ? <span className="h-2 w-2 rounded-full bg-primary" /> : null}
-      </span>
+      <ChoiceCardMark isSelected={isSelected} />
       {children}
     </button>
   );
