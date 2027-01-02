@@ -1,5 +1,6 @@
 import type { StoryObj } from '@storybook/react-vite';
 import { LeagueChangeRefusal, PlanFeatureGroup, type LeaguePlan } from '@poolmaster/contract';
+import { enumLabel } from '@poolmaster/contract/display-strings';
 import { Button, Chip, Heading, LinkTile, refusalOf, Tile } from '@/features/shared/ui';
 import type { Options, UpdateLeaguePlanData, UpdateLeaguePlanResponse } from '@/lib/api';
 import { apiWrite } from '@/lib/api-writes';
@@ -48,7 +49,7 @@ const PLATINUM: PlanCard = {
 /** Stands in for the page's write: it asks as the page's does, and its request never ends. */
 const moveWrite = apiWrite<UpdateLeaguePlanResponse, Options<UpdateLeaguePlanData>>(() => ({ mutationFn: () => new Promise(() => undefined) }), {
   invalidates: () => [],
-  asks: { title: () => 'Move to another plan?', sentence: () => 'This takes effect at once and costs nothing.', confirmLabel: 'Move' },
+  asks: { title: ({ body }) => `Move to ${enumLabel('LeaguePlan', body.plan)}?`, sentence: () => 'This takes effect at once and costs nothing.', confirmLabel: ({ body }) => `Move to ${enumLabel('LeaguePlan', body.plan)}` },
   log: { feature: 'plan-cards-story', action: 'league.plan.move' },
 });
 const moves = (label: string, plan: LeaguePlan, isMain: boolean, isHeld = false) => ({

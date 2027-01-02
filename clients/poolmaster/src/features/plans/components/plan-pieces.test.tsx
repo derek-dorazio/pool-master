@@ -95,7 +95,7 @@ describe('PlanCards', () => {
 });
 
 describe('PlanCards, a card that moves the league', () => {
-  /** Two cards, the move to Pro live and the move to Premium as given. */
+  /** Two cards, the move to Premium the main one, both held when a refusal is given. */
   function drawMoves(refusal: ReturnType<typeof refusalOf<'LeagueChangeRefusal'>>) {
     const send = vi.fn(() => Promise.resolve(updateLeagueDetailsData(buildLeague())));
     const write = apiWrite(() => ({ mutationFn: send }), {
@@ -104,7 +104,7 @@ describe('PlanCards, a card that moves the league', () => {
       log: { feature: 'plan-pieces-test', action: 'league.plan.move' },
     });
     const moves = (plan: LeaguePlan): PlanCard['action'] => ({
-      kind: 'moves', label: `To ${plan}`, action: { write, request: { path: { id: 'league-1' }, body: { plan } } }, isMain: false, refusal, testId: `to-${plan}`,
+      kind: 'moves', label: `To ${plan}`, action: { write, request: { path: { id: 'league-1' }, body: { plan } } }, isMain: plan === LeaguePlan.PREMIUM, refusal, testId: `to-${plan}`,
     });
     render(
       <QueryClientProvider client={new QueryClient()}>
@@ -125,6 +125,13 @@ describe('PlanCards, a card that moves the league', () => {
 
     await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
     expect(send).toHaveBeenCalledWith({ path: { id: 'league-1' }, body: { plan: 'PREMIUM' } }, expect.anything());
+  });
+
+  it('has the yellow button only where its page says it is the main move', () => {
+    drawMoves(null);
+
+    expect(screen.getByTestId('to-PREMIUM')).toHaveAttribute('data-variant', 'primary');
+    expect(screen.getByTestId('to-PRO')).toHaveAttribute('data-variant', 'secondary');
   });
 
   it('is held with the API\'s reason under it, and then asks nothing and sends nothing', () => {
