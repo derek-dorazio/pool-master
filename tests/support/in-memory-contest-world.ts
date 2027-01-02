@@ -42,7 +42,6 @@ import type {
   SquadMembershipRepository,
   SquadRepository,
   UserRepository,
-  SeasonSlotDue,
   EventSlotPlay,
 } from '@poolmaster/shared/db';
 import { type BackgroundJobRequest, type Contest, type ContestConfiguration, type ContestEntry, type League, type LeagueMembership, type SportLeagueSeasonSlot, type Squad, type SquadMembership, type User, type ContestEntryRoundMatchPrediction, ContestCutoffKind } from '@poolmaster/shared/domain';
@@ -603,8 +602,8 @@ export class InMemoryContestWorld {
           && statuses.includes(contest.status)).sort(oldestFirst)
           .flatMap(({ id, squaresGame }) => (squaresGame === undefined ? [] : [{ id, sportEventRoundMatchGameId: squaresGame.sportEventRoundMatchGameId }])),
       countCancellationReach: unexercised('ContestRepository.countCancellationReach'),
-      findDueOnSeasonSlot: async (slot) => this.contestsDueOn(slot).map(({ id, name }) => ({ id, name })),
-      countDueOnSeasonSlot: async (slot) => this.contestsDueOn(slot).length,
+      findDueOnSeasonSlot: unexercised('ContestRepository.findDueOnSeasonSlot'),
+      countDueOnSeasonSlot: unexercised('ContestRepository.countDueOnSeasonSlot'),
       countCoveringSeasonSlot: unexercised('ContestRepository.countCoveringSeasonSlot'),
       countOnEvent: unexercised('ContestRepository.countOnEvent'),
       countFinishingWithSeasonSlot: unexercised('ContestRepository.countFinishingWithSeasonSlot'),
@@ -1126,15 +1125,6 @@ export class InMemoryContestWorld {
     return raised;
   }
 
-  /** The contests a Season slot is due on, oldest first: the adapter's two cases (#4553). */
-  private contestsDueOn({ seasonSlotId, resultsRevision, finished }: SeasonSlotDue): Contest[] {
-    return [...this.contests.values()].filter((contest) => contest.status !== ContestStatus.DRAFT && contest.coveredSlots.some((slot) => {
-      if (slot.seasonSlotId !== seasonSlotId) return false;
-      const settled = this.settledRevisions.get(slot.contestSeasonSlotId);
-      return settled === undefined ? finished && contest.squaresGame === undefined : settled < resultsRevision;
-    })).sort(oldestFirst);
-  }
-
   standingRepo(): ContestEntryStandingRepository {
     return {
       findByContest: async (contestId) =>
@@ -1305,7 +1295,8 @@ export class InMemoryContestWorld {
       contestStatusCache: new ReadCache(0),
       standings: this.standingRepo(),
       slotStandings: this.slotStandingRepo(),
-      slotPlays: { findOfEvents: async (sportEventIds) => [...this.slotPlays.values()].filter((play) => sportEventIds.includes(play.sportEventId)) },
+      // Scripted: what the test said its events have played, whichever events are asked.
+      slotPlays: { findOfEvents: async () => [...this.slotPlays.values()] },
       memberships: this.membershipRepo(),
       squads: this.squadRepo(),
       squadMemberships: this.squadMembershipRepo(),

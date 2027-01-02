@@ -68,7 +68,7 @@ import { playerPickTemplate } from '../../support/player-pick-template';
 import { newRulesConfigurationId, newTemplateRulesConfigurationId, storedRulesOf, templateRulesConfigurationId, testRules } from '../../support/rules-configuration';
 import { createEventRounds, createSlottedEvent } from '../../support/slotted-events';
 import { dateSyncedSlot } from '../../support/test-slots';
-import { setEventSlotsStatusByHand, setSlotStatusByHand } from '../../support/slot-status-by-hand';
+import { raiseSlotResultsRevision, setEventSlotsStatusByHand, setSlotStatusByHand } from '../../support/slot-status-by-hand';
 import { createMatchRow, rowSideId, rowSideTeam } from '../../support/match-rows';
 import { AWAY_SIDE, HOME_SIDE } from '../../support/match-sides';
 import { enqueueOne } from '../../support/enqueue-one';
@@ -3310,6 +3310,38 @@ describe('What settlement saves of a survivor contest and a slot\'s tiebreaker (
     expect(Object.fromEntries(saved.map((slot) => [slot.id, [slot.tiebreakerActual, slot.countedGameCount]]))).toEqual({
       [firstSlot]: [41, 14], [secondSlot]: [null, 13], [otherSlot]: [51, 16], [otherSecondSlot]: [null, null],
     });
+  });
+
+  it('[leaves-others] ContestEntrySlotStandingRepository.saveSettledRevisions (settledRevisionUpdate) saves the results revision each named covered slot was taken in at, one statement per distinct revision, and findSlotRevisions answers each covered slot with it in one statement, leaving another contest\'s slots and a slot not named alone', async () => {
+    const { contest, firstSlot, secondSlot } = await twoWeeks('Revisions');
+    const { contest: other, firstSlot: otherSlot } = await twoWeeks('Other revisions');
+    await repos().slotStandings.saveSettledRevisions(other.id, [{ contestSeasonSlotId: otherSlot, resultsRevision: 4 }]);
+
+    const { statements: sameRevision } = await recordStatements(() => repos().slotStandings.saveSettledRevisions(contest.id, [{ contestSeasonSlotId: firstSlot, resultsRevision: 0 }, { contestSeasonSlotId: secondSlot, resultsRevision: 0 }]));
+    // A slot of another contest named under this one is not written: the write is the contest's own slots'.
+    const { statements: twoRevisions } = await recordStatements(() => repos().slotStandings.saveSettledRevisions(contest.id, [{ contestSeasonSlotId: firstSlot, resultsRevision: 2 }, { contestSeasonSlotId: otherSlot, resultsRevision: 9 }]));
+    const { result: read, statements: readStatements } = await recordStatements(() => repos().slotStandings.findSlotRevisions(contest.id));
+
+    const updates = (statements: ReadonlyArray<{ sql: string }>) => statements.filter((statement) => statement.sql.startsWith('UPDATE')).length;
+    expect([updates(sameRevision), updates(twoRevisions), updates(readStatements)]).toEqual([1, 2, 0]);
+    expect(new Map(read.map((slot) => [slot.contestSeasonSlotId, [slot.resultsRevision, slot.settledResultsRevision, slot.statusSetByHand]]))).toEqual(new Map([[firstSlot, [0, 2, false]], [secondSlot, [0, 0, false]]]));
+    expect((await repos().slotStandings.findSlotRevisions(other.id)).map((slot) => [slot.contestSeasonSlotId, slot.settledResultsRevision])).toEqual(expect.arrayContaining([[otherSlot, 4]]));
+    const { statements: none } = await recordStatements(() => repos().slotStandings.saveSettledRevisions(contest.id, []));
+    expect(updates(none)).toBe(0);
+    await expect(repos().slotStandings.findSlotRevisions(randomUUID())).resolves.toEqual([]);
+  });
+
+  it('ContestEntrySlotStandingRepository.findSlotRevisions answers a covered slot\'s raised results revision and that a root admin set its status by hand', async () => {
+    const { contest, firstSlot } = await twoWeeks('Raised revisions');
+    const [first] = (await repos().slotStandings.findSlotRevisions(contest.id)).filter((slot) => slot.contestSeasonSlotId === firstSlot);
+    const seasonSlotId = expectDefined(first).seasonSlotId;
+    const admin = await createTestUser({ isRootAdmin: true });
+    await raiseSlotResultsRevision(getPrisma(), [seasonSlotId]);
+    await getPrisma().sportLeagueSeasonCompetitionSlot.update({ where: { id: seasonSlotId }, data: { statusSetAt: new Date(), statusSetByUserId: admin.user.id } });
+
+    const read = await repos().slotStandings.findSlotRevisions(contest.id);
+
+    expect(read.find((slot) => slot.contestSeasonSlotId === firstSlot)).toEqual({ contestSeasonSlotId: firstSlot, seasonSlotId, resultsRevision: 1, settledResultsRevision: null, statusSetByHand: true });
   });
 
   it('ContestRepository.findWithCoverageById says a covered slot\'s games have settled once its settle saved a count of them, 0 included, and not while it is open or saved a tiebreaker alone (#4064)', async () => {

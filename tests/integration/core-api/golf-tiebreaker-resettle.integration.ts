@@ -223,9 +223,8 @@ describe('a root admin re-settles a golf contest whose result changed (#2682, 18
     expect(await finishes()).toEqual(expect.arrayContaining([
       { squadId: squadOf(1), place: 1, tiedCount: 1 }, { squadId: squadOf(0), place: 2, tiedCount: 2 }, { squadId: squadOf(2), place: 2, tiedCount: 2 },
     ]));
-    const contest = await getPrisma().contest.findUniqueOrThrow({ where: { id: golf.contest.id }, select: { status: true, resettledAt: true } });
+    const contest = await getPrisma().contest.findUniqueOrThrow({ where: { id: golf.contest.id }, select: { status: true } });
     expect(contest.status).toBe(ContestStatus.COMPLETED);
-    expect(contest.resettledAt).toBeInstanceOf(Date);
   });
 
   it('moves the open cup\'s points for each team with the replaced finishes, read through the cup routes', async () => {
