@@ -294,7 +294,7 @@ export const SportLeagueFindingsIssueDtoSchema = z.object({
   items: z.array(z.object({
     severity: z.enum(ProviderSyncFindingSeverity).describe('ERROR, WARNING or INFO.'),
     count: z.number().int().min(1).describe('How many OPEN findings of that severity.'),
-  }).describe('The league\'s OPEN findings of one severity; the Findings list (listProviderSyncFindings) has each.')).describe('Most serious first; only severities it has.'),
+  }).describe('The league\'s OPEN findings of one severity; the Findings list (listFindings) has each.')).describe('Most serious first; only severities it has.'),
 }).describe('The league\'s OPEN sync findings, counted by severity (#1999).');
 
 const SportLeagueSyncIssueDtoSchema = z.object({
@@ -411,7 +411,7 @@ export type SportLeagueSyncListResponse = z.infer<typeof SportLeagueSyncListResp
 
 const SportLeagueSetupCheckDtoSchema = z.object({
   key: z.enum(SportLeagueSetupCheckKey).describe('The check. The web words it.'),
-  state: z.enum(SportLeagueSetupCheckState).describe('Where it stands. Before the league is switched on, each check is judged by its one function (NOT_CHECKED for one only a sync can judge, and for the Season check while no events provider names a Season); once it is on, FAILING while a finding of the check\'s home that needs action (OPEN, ERROR or WARNING, as listProviderSyncFindings marks needsAction) is open, PASSED otherwise, so the checks agree with the Issues count.'),
+  state: z.enum(SportLeagueSetupCheckState).describe('Where it stands. Before the league is switched on, each check is judged by its one function (NOT_CHECKED for one only a sync can judge, and for the Season check while no events provider names a Season); once it is on, FAILING while a finding of the check\'s home that needs action (OPEN, ERROR or WARNING, as listFindings marks needsAction) is open, PASSED otherwise, so the checks agree with the Issues count.'),
   action: z.enum(SportLeagueSetupAction).nullable().describe('The one thing a root admin does about it, decided here: SWITCH_ON (`updateSportLeague`), CHOOSE_SYNC_PROVIDER (`selectSyncProviders`), ADD_SEASON (`createSportLeagueSeason`), SET_SLOT_DATES (the slot named by actionTargetId), OPEN_FINDING (the finding named by actionTargetId, with its own actions). SWITCHED_ON offers SWITCH_ON only when the switch-on would go, and CHOOSE_SYNC_PROVIDER until then. Once switched on, the action is the one the kind of the check\'s finding (findingId) names: ADD_SEASON for a missing Season or next Season, SET_SLOT_DATES for a slot needing dates, OPEN_FINDING for every other kind. Null while it passes or is not checked. The web shows the action it is sent and decides nothing.'),
   actionTargetId: z.uuid().nullable().describe('What the action is about: the sport league for SWITCH_ON, CHOOSE_SYNC_PROVIDER and ADD_SEASON, a Season slot for SET_SLOT_DATES, a finding for OPEN_FINDING. Null with no action.'),
   findingId: z.uuid().nullable().describe('The finding the check is, the earliest seen of its open findings needing action across its kinds (`getProviderSyncFinding`); null before switch-on and while none is open.'),
@@ -475,6 +475,7 @@ export const SportLeagueParticipantOverviewDtoSchema = z.object({
   feedId: z.string().nullable().describe('Its provider\'s id for it in the sport league; null when it has no provider mapping.'),
   lastInFeedAt: DateTimeSchema.nullable().describe('When a sync last saw it in its provider\'s feed; null when none has.'),
   addedBy: z.enum(ParticipantAddedBy).describe('FEED when it has a provider mapping, so a sync found it; ADMIN otherwise.'),
+  correctionTakesNote: z.boolean().describe('Whether a root admin\'s correction of its name, nationality or status keeps a note. False for one no feed writes, where a note is refused (ADMIN_OVERRIDE_NOTE_UNUSED).'),
   createdAt: DateTimeSchema,
   roster: SportLeagueRosterRowDtoSchema.nullable().describe('A player\'s team and position in the league\'s current Season, from their roster row; null for a team and for a player on no roster.'),
 }).describe('One participant on the League page\'s Participants grid.');

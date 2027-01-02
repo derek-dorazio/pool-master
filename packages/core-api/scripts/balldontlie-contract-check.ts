@@ -40,6 +40,7 @@ import { EventGrouping, ProviderCode, ProviderSeasonType, ProviderSyncStart, Pro
 import { BalldontlieAdapter } from '../src/modules/ingestion/adapters/balldontlie/balldontlie-adapter';
 import { z } from 'zod';
 import { BalldontlieCalls, BalldontlieContractError, balldontliePaginationSchema } from '../src/modules/ingestion/adapters/balldontlie/balldontlie-client';
+import type { FailedSyncRow } from '../src/modules/ingestion/core/sync-write-diagnostics';
 import { ProviderPayloadRecorder } from '../src/modules/ingestion/adapters/provider-payload-recorder';
 import { countLiveScoreUpdates } from '../src/modules/ingestion/core/live-score-count';
 import { errorMessageWithCause } from '../src/core/error-message';
@@ -186,6 +187,12 @@ function feedScope(providerLeague: ProviderLeagueWithProvider, providerSeasonId:
   };
 }
 
+/** What a list's check answers when every row read; a sync sets an unread row aside (#4602), and here it is the drift looked for. */
+function allRead(count: number, noun: string, failedRows: readonly FailedSyncRow[]): string {
+  if (failedRows.length > 0) throw new Error(`${String(failedRows.length)} rows could not be read beside ${String(count)} ${noun}:\n  ${failedRows.map((row) => `${row.externalId ?? 'no id'}: ${row.error}`).join('\n  ')}`);
+  return `${String(count)} ${noun}`;
+}
+
 async function checkLiveApi(apiKey: string): Promise<boolean> {
   const adapter = new BalldontlieAdapter({ apiKey: new Credential(apiKey), now: systemClock, tuning: providerCallTuning(readSystemTuning(process.env)) });
   const season = values.season;
@@ -193,11 +200,17 @@ async function checkLiveApi(apiKey: string): Promise<boolean> {
   const checks: Array<[string, () => Promise<string>]> = season === undefined ? [] : BALLDONTLIE_CONTRACT_CHECK_LEAGUES.flatMap((league): Array<[string, () => Promise<string>]> => [
     [
       `${league.name} events of season ${season}`,
-      async () => `${String((await adapter.getUpcomingEvents(league.sport, undefined, { providerLeague: providerLeagueOf(league), providerSeasonId: season, seasonTypes: ALL_SEASON_TYPES })).length)} events`,
+      async () => {
+        const slate = await adapter.getUpcomingEvents(league.sport, undefined, { providerLeague: providerLeagueOf(league), providerSeasonId: season, seasonTypes: ALL_SEASON_TYPES });
+        return allRead(slate.rows.length, 'events', [...slate.failedRows, ...slate.unreadGames.map((game) => game.failedRow)]);
+      },
     ],
     [
       `${league.name} participants of season ${season}`,
-      async () => `${String((await adapter.getLeagueParticipants(league.sport, { providerLeague: providerLeagueOf(league), providerSeasonId: season })).length)} participants`,
+      async () => {
+        const list = await adapter.getLeagueParticipants(league.sport, { providerLeague: providerLeagueOf(league), providerSeasonId: season });
+        return allRead(list.rows.length, 'participants', list.failedRows);
+      },
     ],
   ]);
   const tournamentId = values.tournament;

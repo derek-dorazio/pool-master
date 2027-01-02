@@ -1,9 +1,9 @@
 import {
   acceptInvitation,
-  extendLeaguePlanRenewal,
   generateInviteLink,
   getLeague,
   listLeaguePlans,
+  updateCustomerLeaguePlan,
   updateLeaguePlan,
 } from '@poolmaster/contract/sdk';
 import { LeaguePlan, PlanFeature, PlanFeatureGroup } from '@poolmaster/shared/domain';
@@ -35,7 +35,7 @@ describe('SDK Functional: choosing a league plan (#945)', () => {
     // --- A root admin extends the gifted plan, and the answer is the league ----------
     const admin = await buildRegisteredUser({ displayName: 'Plan Director' });
     await promoteToRootAdmin(admin);
-    const extended = await extendLeaguePlanRenewal({ throwOnError: false, client: admin.client, path: { id: league.id }, body: { months: 9 } });
+    const extended = await updateCustomerLeaguePlan({ throwOnError: false, client: admin.client, path: { id: league.id }, body: { extendRenewalMonths: 9 } });
     expect(extended.response?.status).toBe(200);
     expect(LeagueResponseSchema.parse(expectDefined(extended.data)).league.id).toBe(league.id);
 

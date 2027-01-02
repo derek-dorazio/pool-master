@@ -1384,16 +1384,17 @@ While the webhook secret is set, polling is only the safety net:
 
 `provider_sync_findings` (#1999) is the one list of problems the sync found, shown in root admin at
 Manage › Findings (`/manage/findings`, #3308: the root admin's start page and a top menu item) and
-counted per league, by severity, in the Sports page's Issues column. `listProviderSyncFindings`
-sends them errors first, then warnings, then information only, and marks each `needsAction` (OPEN,
-and an ERROR or a WARNING: `providerSyncFindingNeedsAction`); `countProviderSyncFindings` counts
-the same findings for the Findings menu item. `listFindings` (`GET /api/v1/ingestion/findings`,
-#3309) is the one Findings read over every source: these findings, the background jobs that
+counted per league, by severity, in the Sports page's Issues column. `listFindings`
+(`GET /api/v1/ingestion/findings`, #3309) sends every source errors first, then warnings, then
+information only, and marks each row `needsAction` (a finding OPEN, and an ERROR or a WARNING:
+`providerSyncFindingNeedsAction`); `countProviderSyncFindings` counts the same rows for the
+Findings menu item. Its sources are these findings, the background jobs that
 failed for good and need a root admin (`docs/BACKGROUND-JOBS.md` *Activity*), and the kinds of
-system email we failed to send (#4595, `docs/EMAIL-DELIVERY.md`), each a row with its source; the
-count includes those jobs and kinds, with `withoutSportLeague` for what is about no league.
-`listProviderSyncFindings` retires once the Findings page reads `listFindings`. The Open tab lists those that need an action, each
-closed in its row with the actions the API offers, and shows the information-only ones once asked. Each finding names its sport league; its event, Provider row and the feed's raw value
+system email we failed to send (#4595, `docs/EMAIL-DELIVERY.md`), each a row with its source, a
+`rowId` that is only the list's key, a status, and the sport league and event it is about; the count includes those jobs and kinds,
+with `withoutSportLeague` for what is about no league. The Open tab lists the rows that need an
+action, each with the actions the API offers in its "⋯" menu, and shows the information-only ones
+once asked. Each finding names its sport league; its event, Provider row and the feed's raw value
 (`provider_value`) are there when its kind has them.
 
 - **One row per kind and subject.** A NULLS NOT DISTINCT unique index on (kind, league, event,
@@ -1471,8 +1472,24 @@ closed in its row with the actions the API offers, and shows the information-onl
   `FAILED` row with the reason `SERIES_NOT_WHOLE` and its Games keep the numbers they have; an unread
   game that is a stored Game holds up its own series alone, and one that names neither a stored Game
   nor both teams holds up every series in the list. A list in which no game reads is a failed read.
-  The events sync and a Season's first games still read their lists whole (`everyRow`): one unread
-  row fails that read.
+- **A Season's lists with a row that could not be read (#4602).** The events sync's three reads, a
+  Season's slate (`getUpcomingEvents`), its league's teams, drivers or golfers
+  (`getLeagueParticipants`) and a week's regular-season games (`getRegularSeasonGames`), each answer
+  what read beside what did not. Every row that did not read is a `FAILED` row of the run, kept once
+  however many of the run's reads met it, and the run ends Completed with item errors; a list in
+  which no row reads is a failed read, so its Season is a failed Season. A tour's event that did not
+  read is set aside alone, a race weekend with the session of its own that did not (its rounds are
+  its sessions). A slate's unread game names the place its row still gives, or none, and the slot it
+  may be of waits (`slotWaitsOnUnread`): that slot takes no dates and confirms no window, and its
+  event is not made (skipped as `GAMES_NOT_READ`) until the slate reads whole, while an event
+  already made keeps its dates. An unread game that names no place holds up every slot of the
+  Season, as it may be any one's. Nothing is concluded from what such a slate lacks: no covered event
+  is raised as unlisted, no finding of the Season's games, names or dates is resolved, and no played week is cancelled.
+  An unread team leaves out only what needs the whole list: no conference is said to have no
+  teams, nor the Season's teams to be unsourced. A Season with no team rows yet takes its first ones
+  from its regular season only when every team and game read, since a started Season with rows is
+  not read so again; until then the next run reads it again. A Season's first game is not taken from a week with
+  an unread game, which may be the first; that read waits for the next run.
 - **Unknown conferences (#2052).** A field sync's team in a conference code the league's mapping
   has no row for gets no Season conference row and raises `CONFERENCE_UNMAPPED`; one in a division
   code its conference has no row for is written with its conference alone and raises
@@ -1683,7 +1700,6 @@ action does it, by the same code; the row queues one Sync now per event and one 
 per settled slot. `listStandingAdminOverrides` answers one row per subject, and `listFindings` shows
 the findings about one row's overrides as one `ADMIN_OVERRIDE_ROW` row, which
 `countProviderSyncFindings` counts once: both group with `groupFindingsIntoRows`.
-`listProviderSyncFindings` stays one per finding.
 
 An action the override does not offer now is 409 `ADMIN_OVERRIDE_ACTION_NOT_OFFERED`. A period
 change on a Game whose slot has already settled raises `RESULT_CHANGED_AFTER_SETTLEMENT` as any
@@ -1704,7 +1720,8 @@ rows of the field run, and the override's moves are written with the field
 A root admin enters these through the field's existing routes: the grid save
 (`updateEventParticipants`) for ranking, seed and odds, and the row's status move
 (`setEventParticipantStatus`) for status. On a synced event each changed value is an entry with
-the admin's note (422 `ADMIN_OVERRIDE_NOTE_REQUIRED` without one): a ranking, seed or odds the
+the admin's note (422 `ADMIN_OVERRIDE_NOTE_REQUIRED` without one, and 422
+`ADMIN_OVERRIDE_NOTE_UNUSED` for a note on a save that records no override): a ranking, seed or odds the
 feed states is refused (409 `FIELD_ROW_VALUE_FROM_FEED`), a value is cleared only by removing its
 override (422 `ADMIN_OVERRIDE_REMOVE_TO_CLEAR`), and a status move is a correction of the fed
 status. A test event's own writes need no note and open no override. A player row's status follows
@@ -1780,7 +1797,8 @@ names the row holds. The league's row is not taken: a Clutch Card's create and a
 hold it, and a feed's write of the league's participants never waits on them.
 
 A root admin enters these through the participant's own edit (`updateParticipant`, with a
-`note`, 422 `ADMIN_OVERRIDE_NOTE_REQUIRED` without one): each changed value is a correction of the
+`note`, 422 `ADMIN_OVERRIDE_NOTE_REQUIRED` without one, and 422 `ADMIN_OVERRIDE_NOTE_UNUSED` for a
+note that no override would keep): each changed value is a correction of the
 fed value, under the participant's row lock, and an edit that changes nothing is 409
 `ADMIN_OVERRIDE_SAME_AS_FEED`. A participant no feed writes (added by hand, with no provider
 mapping: `participantAddedByOf`, the League page's `addedBy`) takes them as a plain write, with no
@@ -1815,7 +1833,8 @@ fed value with `decideAutoWrite`, writes them through the event's one writer of 
 raises the override flags and settles the findings of the overrides it closed; its dates go on
 through the event update as before. An event the feed changed nothing on is still decided where an
 override stands on it, so a feed that comes to agree closes it. A root admin enters them through
-the event edit (`updateEvent` with a `note`, 422 `ADMIN_OVERRIDE_NOTE_REQUIRED` without one; a
+the event edit (`updateEvent` with a `note`, 422 `ADMIN_OVERRIDE_NOTE_REQUIRED` without one, and 422
+`ADMIN_OVERRIDE_NOTE_UNUSED` for a note on an edit that records no override; a
 value sent as it stands is not entered; a cleared venue is 422 `ADMIN_OVERRIDE_REMOVE_TO_CLEAR`);
 a test event's are a plain write with no note and no override. Removing a correction writes the
 feed's value it held at once, where it holds one; otherwise it queues the league's events sync

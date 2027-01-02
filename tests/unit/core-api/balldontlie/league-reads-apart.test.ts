@@ -69,7 +69,7 @@ describe('BalldontlieAdapter reads each league of a sport on its own', () => {
     const harness = setup(freePlan);
     restore = harness.restore;
 
-    const events = await harness.adapter.getUpcomingEvents(Sport.FOOTBALL, undefined, { providerLeague: balldontlieLeague('nfl'), seasonTypes: mappedSeasonTypes('nfl'), providerSeasonId: '2026' });
+    const events = (await harness.adapter.getUpcomingEvents(Sport.FOOTBALL, undefined, { providerLeague: balldontlieLeague('nfl'), seasonTypes: mappedSeasonTypes('nfl'), providerSeasonId: '2026' })).rows;
 
     expect(events.map((event) => event.externalId)).toEqual(['2026']);
     expect(pathsRead(harness.api)).toEqual(['/nfl/v1/games']);
@@ -132,7 +132,7 @@ describe('BalldontlieAdapter reads each league of a sport on its own', () => {
     const options = { seasonTypes: mappedSeasonTypes('nfl'), providerSeasonId: '2026' };
 
     await expect(harness.adapter.getUpcomingEvents(Sport.FOOTBALL, undefined, { ...options, providerLeague: balldontlieLeague('nfl', { isEnabled: false }) })).rejects.toBeInstanceOf(ProviderLeagueUnknownError);
-    await expect(harness.adapter.getUpcomingEvents(Sport.FOOTBALL, undefined, { ...options, providerLeague: balldontlieLeague('nfl') })).resolves.not.toHaveLength(0);
+    await expect(harness.adapter.getUpcomingEvents(Sport.FOOTBALL, undefined, { ...options, providerLeague: balldontlieLeague('nfl') })).resolves.not.toMatchObject({ rows: [] });
     expect(pathsRead(harness.api)).toContain('/nfl/v1/games');
   });
 

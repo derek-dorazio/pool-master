@@ -89,7 +89,7 @@ export class DraftEventNotices {
       // Today's warning went already: the sweep finds the draft every five minutes all day.
       const told = (await this.deps.email.toldAbout('EVENT_STILL_DRAFT', [about])).at(0) === true;
       if (told) return DISCARD_BACKGROUND_JOB;
-      const stillNeeded = await this.deps.releaseReadiness.releaseBlockersOf(sportEventId);
+      const { sport, failed: stillNeeded } = await this.deps.releaseReadiness.releaseBlockersOf(sportEventId);
       const eventAdminUrl = buildSportEventAdminUrl(this.deps.appBaseUrl, draft.sportEvent);
       // Every root admin's email in one write (#3003): either all are recorded or none is, so a
       // failure never leaves the warning told to some admins and the rest lost to the told check.
@@ -101,6 +101,7 @@ export class DraftEventNotices {
           eventName: eventNameLabel(draft.sportEvent),
           startsAt: draft.nextStart,
           daysLeft,
+          sport,
           stillNeeded,
           eventAdminUrl,
         },

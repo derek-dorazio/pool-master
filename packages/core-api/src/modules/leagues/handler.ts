@@ -47,7 +47,6 @@ export function createLeagueHandlers(
     getLeagueByCode,
     updateLeagueDetails,
     updateLeaguePlan,
-    extendLeaguePlanRenewal,
     updateCustomerLeaguePlan,
     extendRunningPlanRenewals,
     inactivateLeague,
@@ -357,28 +356,6 @@ export function createLeagueHandlers(
     return reply.send({ league: leagueDto(league) });
   }
 
-  /** Root admin only: the route's `ROOT_ADMIN` access refuses everyone else (#986). */
-  async function extendLeaguePlanRenewal(
-    request: FastifyRequest<{
-      Params: { id: string };
-      Body: ExtendPlanRenewalRequest;
-    }>,
-    reply: FastifyReply,
-  ): Promise<void> {
-    const logger = request.contextLogger;
-    logger.debug({
-      action: 'leagueRoute.extendPlanRenewal.enter',
-      data: { leagueId: request.params.id, months: request.body.months },
-    }, 'Handling extend league plan renewal request');
-    const userId = request.authUser?.userId;
-    if (!userId) {
-      logger.warn({ action: 'leagueRoute.extendPlanRenewal.unauthenticated' }, 'Rejected plan renewal extension without authenticated session');
-      return sendError(reply, 'AUTH_SESSION_REQUIRED');
-    }
-    const league = await leaguePlanService.extendRenewal(request.params.id, request.body.months, userId);
-    return reply.send({ league: leagueDto(league) });
-  }
-
   /**
    * Root admin only (the route's declared `access` roles): one save on Customers › Leagues
    * (#3132), the plan and then the gifted plan's end, in the route's one unit of work, so a refused
@@ -411,7 +388,7 @@ export function createLeagueHandlers(
     return reply.send({ league: leagueDto(league) });
   }
 
-  /** Root admin only, like `extendLeaguePlanRenewal`. */
+  /** Root admin only: the route's `ROOT_ADMIN` access refuses everyone else (#986). */
   async function extendRunningPlanRenewals(
     request: FastifyRequest<{ Body: ExtendPlanRenewalRequest }>,
     reply: FastifyReply,

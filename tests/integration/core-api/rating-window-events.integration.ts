@@ -1,3 +1,4 @@
+import { allRead, allReadSlate } from '../../support/feed-rows';
 import { apiErrorDefinitions } from '../../support/api-error-definitions';
 import { inPartsWithItems } from '../../support/fetch-then-write';
 /**
@@ -105,9 +106,9 @@ function buildSync(named: RatingWeekSlot, games: ProviderRegularSeasonGame[], sl
     sportLeagues: integrationAdapters(prisma).sportLeagueSyncs,
     seasons: integrationAdapters(prisma).sportLeagueSeasons,
     seasonSchedule: {
-      listSeasonEvents: async (_sportLeagueId, providerSeasonId) => { seasonsRead.push(providerSeasonId); return providerSeasonId in slates ? [slateOf(providerSeasonId, slates[providerSeasonId])] : []; },
-      listLeagueTeams: async () => [],
-      listRegularSeasonGames: async (_sportLeagueId, providerSeasonId, span) => { asked.push([providerSeasonId, span]); return games; },
+      listSeasonEvents: async (_sportLeagueId, providerSeasonId) => { seasonsRead.push(providerSeasonId); return allReadSlate(providerSeasonId in slates ? [slateOf(providerSeasonId, slates[providerSeasonId])] : []); },
+      listLeagueTeams: async () => allRead([]),
+      listRegularSeasonGames: async (_sportLeagueId, providerSeasonId, span) => { asked.push([providerSeasonId, span]); return allRead(games); },
       listTimedStarts: async () => [],
       readSeasonScheduleState: async () => null,
     },

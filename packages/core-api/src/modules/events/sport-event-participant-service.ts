@@ -74,6 +74,7 @@ import {
   refusalError,
   type AdminEntryDecision,
   type AdminOverrideEntries,
+  requireNoteRecorded,
 } from '../admin-overrides/admin-entry';
 import { ADMIN_OVERRIDE_FACT_POLICIES } from '../admin-overrides/fact-policies';
 import { FIELD_ROW_NUMBER_COLUMNS, FIELD_ROW_NUMBER_FACTS, type FieldRowNumberColumn } from './field-row-facts';
@@ -325,6 +326,7 @@ export class SportEventParticipantService {
     const source = changed.length === 0 && tierChanges.length === 0 ? null : await this.handSourceOf(sportEventId, admin);
     const entered = source === null ? [] : await this.decideEntries(changed);
     const enteredTiers = source === null ? [] : await this.decideTierEntries(tierChanges);
+    requireNoteRecorded(admin.note, entered.length + enteredTiers.length);
     const tierMoves = valued === null ? new Map<string, TierMove>() : await this.tierMoves(sportEventId, valued, updates);
     await this.lockEvent(sportEventId);
     const at = this.deps.now();
@@ -471,7 +473,10 @@ export class SportEventParticipantService {
     const lock = await this.deps.entries.lockFor([AdminOverrideFact.FIELD_ROW_STATUS], { sportEventId });
     const fromStatus = await this.deps.field.findFieldRowStatus(sportEventId, sportEventParticipantId);
     if (fromStatus === null) throw notOnFieldError(sportEventId, sportEventParticipantId);
-    if (fromStatus === toStatus) return null;
+    if (fromStatus === toStatus) {
+      requireNoteRecorded(admin.note, 0);
+      return null;
+    }
     const event = await this.requireEvent(sportEventId);
     const source = await this.handSourceOf(sportEventId, admin);
     const subject = { fact: AdminOverrideFact.FIELD_ROW_STATUS, subjectId: sportEventParticipantId } as const;

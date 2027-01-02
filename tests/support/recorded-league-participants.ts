@@ -30,7 +30,7 @@ export async function participantsOfRecording(
       now: () => new Date(),
       apiKey: new Credential('test-api-key'),
     });
-    return await adapter.getLeagueParticipants(league.sport, { providerLeague: balldontlieLeague(league.code, { sport: league.sport, name: league.name }), providerSeasonId: RECORDED_SEASON_ID });
+    return (await adapter.getLeagueParticipants(league.sport, { providerLeague: balldontlieLeague(league.code, { sport: league.sport, name: league.name }), providerSeasonId: RECORDED_SEASON_ID })).rows;
   } finally {
     global.fetch = originalFetch;
   }

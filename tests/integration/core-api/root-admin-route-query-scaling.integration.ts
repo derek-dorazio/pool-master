@@ -6,6 +6,7 @@
  * Some read a provider, so the case registers one whose participants and events it sets
  * per seed. `rules/testing-rules.md` §9B *Query Scaling Tests* says when a route needs one.
  */
+import { allReadSlate } from '../../support/feed-rows';
 import { createMatches } from '../../../packages/core-api/src/adapters/match-status';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
 import { randomUUID } from 'crypto';
@@ -31,7 +32,6 @@ import {
   SportLeagueParticipantProviderMappingListResponseSchema,
   ProviderListResponseSchema,
   ProviderSyncFindingCountsResponseSchema,
-  ProviderSyncFindingListResponseSchema,
   ProviderSyncFindingResponseSchema,
   ProviderSyncFindingSlotChoiceListResponseSchema,
   ProviderSyncRunDetailDtoSchema,
@@ -54,6 +54,7 @@ import {
 } from '@poolmaster/shared/dto';
 import type {
   ProviderParticipant,
+  ProviderSeasonEvents,
   SportDataProvider,
   SportEvent,
   SportEventDetail,
@@ -91,6 +92,7 @@ import { insertTestSportLeague } from '../../support/test-sport-league';
 import { createEventOnSlots, createSlottedEvent, createEventRounds } from '../../support/slotted-events';
 import { settleSlotContestsJob } from '../../../packages/core-api/src/modules/contests/settle-slot-job-requests';
 import type { ProviderLiveScores } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
+import { syncFindingsIn } from '../../support/findings-rows';
 
 // No mocks. The providers below are the test's own catalogs, registered on the shared app.
 
@@ -105,8 +107,8 @@ class ScalingProvider implements SportDataProvider {
     return true;
   }
 
-  async getUpcomingEvents(): Promise<SportEvent[]> {
-    return this.events;
+  async getUpcomingEvents(): Promise<ProviderSeasonEvents> {
+    return allReadSlate(this.events);
   }
 
   async getEventDetails(): Promise<SportEventDetail | null> {
@@ -890,19 +892,19 @@ describe('root admin reads cost the same statements for 2 rows as for 20', () =>
 
   it('GET the sync findings: the same statements for 2 findings as for 20, each with its league and sport, event, Provider and the admin who set its status', async () => {
     await expectConstantQueries({
-      route: 'GET /api/v1/ingestion/sync-findings/',
+      route: 'GET /api/v1/ingestion/findings/',
       seed: seedSyncFindings,
-      call: (rootAdmin) => get('/api/v1/ingestion/sync-findings/', rootAdmin),
-      rowsShown: (response) => okBody(response, ProviderSyncFindingListResponseSchema).findings.length,
+      call: (rootAdmin) => get('/api/v1/ingestion/findings/', rootAdmin),
+      rowsShown: (response) => syncFindingsIn(okBody(response, zFindingsListResponse)).length,
     });
   });
 
   it('GET the sync findings: the same statements for 2 Re-settle findings as for 20, each saying when its slot\'s waiting Re-settle is due (#3088)', async () => {
     await expectConstantQueries({
-      route: 'GET /api/v1/ingestion/sync-findings/',
+      route: 'GET /api/v1/ingestion/findings/',
       seed: seedQueuedResettleFindings,
-      call: (rootAdmin) => get('/api/v1/ingestion/sync-findings/', rootAdmin),
-      rowsShown: (response) => okBody(response, ProviderSyncFindingListResponseSchema).findings.filter((finding) => finding.resettleQueuedAt !== null).length,
+      call: (rootAdmin) => get('/api/v1/ingestion/findings/', rootAdmin),
+      rowsShown: (response) => syncFindingsIn(okBody(response, zFindingsListResponse)).filter((finding) => finding.resettleQueuedAt !== null).length,
     });
   });
 

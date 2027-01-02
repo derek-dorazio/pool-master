@@ -7,7 +7,7 @@ import type { ProviderDefinitionMappingRepository, SportLeagueFeedSource, SportL
 import { balldontlieLeague } from '../../support/balldontlie-provider-rows';
 import { feedMappingOf, syncedBy } from '../../support/selected-mapping';
 import type { SportLeagueSyncReads } from '../../../packages/core-api/src/modules/sport-catalog/sport-league-sync-reader';
-import { allRead } from '../../support/feed-rows';
+import { allRead, allReadSlate } from '../../support/feed-rows';
 
 function buildProviderEvent(overrides: Record<string, unknown> = {}) {
   return {
@@ -25,7 +25,7 @@ function buildProviderEvent(overrides: Record<string, unknown> = {}) {
 function buildProvider(overrides: Partial<SportDataProvider> = {}): SportDataProvider {
   return fakeSportDataProvider({
     providerCode: ProviderCode.BALLDONTLIE,
-    getUpcomingEvents: jest.fn().mockResolvedValue([buildProviderEvent()]),
+    getUpcomingEvents: jest.fn().mockResolvedValue(allReadSlate([buildProviderEvent()])),
     ...overrides,
   });
 }
@@ -65,16 +65,16 @@ describe('ProviderSeasonScheduleReader.listSeasonEvents', () => {
 
   it('returns only events of the league\'s provider league, by their code, so the PGA TOUR does not pick up the LPGA', async () => {
     const provider = syncedProvider({
-      getUpcomingEvents: jest.fn().mockResolvedValue([
+      getUpcomingEvents: jest.fn().mockResolvedValue(allReadSlate([
         buildProviderEvent({ externalId: 'pga-1', name: 'Alpha Open', venue: 'A Links', providerLeagueCode: 'pga' }),
         buildProviderEvent({ externalId: 'lpga-1', name: 'LPGA Alpha', providerLeagueCode: 'lpga' }),
         buildProviderEvent({ externalId: 'none-1', name: 'PGA TOUR Exhibition' }),
-      ]),
+      ])),
     });
     const prisma = prismaOf(pgaLeague);
     const service = new ProviderSeasonScheduleReader(prisma, registryWith(provider));
 
-    const events = await service.listSeasonEvents('pga', '2027');
+    const events = (await service.listSeasonEvents('pga', '2027')).rows;
 
     expect(events).toEqual([{
       externalId: 'pga-1',
@@ -88,14 +88,14 @@ describe('ProviderSeasonScheduleReader.listSeasonEvents', () => {
 
   it('passes on the round count the feed lists for a tournament, and none for one whose feed lists none, so the import never guesses one (#2355)', async () => {
     const provider = syncedProvider({
-      getUpcomingEvents: jest.fn().mockResolvedValue([
+      getUpcomingEvents: jest.fn().mockResolvedValue(allReadSlate([
         buildProviderEvent({ externalId: 'pga-1', providerLeagueCode: 'pga', rounds: 3 }),
         buildProviderEvent({ externalId: 'pga-2', providerLeagueCode: 'pga' }),
-      ]),
+      ])),
     });
     const prisma = prismaOf(pgaLeague);
 
-    const events = await new ProviderSeasonScheduleReader(prisma, registryWith(provider)).listSeasonEvents('pga', '2027');
+    const { rows: events } = await new ProviderSeasonScheduleReader(prisma, registryWith(provider)).listSeasonEvents('pga', '2027');
 
     expect(events.map((event) => [event.externalId, event.rounds])).toEqual([['pga-1', 3], ['pga-2', undefined]]);
     expect(events[1]).not.toHaveProperty('rounds');
@@ -125,7 +125,7 @@ describe('ProviderSeasonScheduleReader.listSeasonEvents', () => {
   it('asks the provider for the games no place names only in the span of the Season\'s date windows the mapping places by, from the earliest start to the latest end (#2155)', async () => {
     const span = { startsAt: new Date('2027-03-09T10:00:00Z'), endsAt: new Date('2027-03-15T10:00:00Z') };
     const prisma = prismaOf(pgaLeague, { dateWindow: span });
-    const provider = syncedProvider({ getUpcomingEvents: jest.fn(async () => []) });
+    const provider = syncedProvider({ getUpcomingEvents: jest.fn(async () => allReadSlate([])) });
 
     await new ProviderSeasonScheduleReader(prisma, registryWith(provider)).listSeasonEvents('league-1', '2027');
 
@@ -196,11 +196,11 @@ describe('ProviderSeasonScheduleReader.listSeasonEvents', () => {
   });
   it('reads an event the provider gives no venue or end date as having none', async () => {
     const provider = syncedProvider({
-      getUpcomingEvents: jest.fn().mockResolvedValue([buildProviderEvent({ externalId: 'pga-2', providerLeagueCode: 'pga', end: undefined })]),
+      getUpcomingEvents: jest.fn().mockResolvedValue(allReadSlate([buildProviderEvent({ externalId: 'pga-2', providerLeagueCode: 'pga', end: undefined })])),
     });
     const prisma = prismaOf(pgaLeague);
 
-    const [event] = await new ProviderSeasonScheduleReader(prisma, registryWith(provider)).listSeasonEvents('pga', '2027');
+    const { rows: [event] } = await new ProviderSeasonScheduleReader(prisma, registryWith(provider)).listSeasonEvents('pga', '2027');
 
     expect(event).toMatchObject({ externalId: 'pga-2', venue: null, end: null });
   });
@@ -314,20 +314,20 @@ describe('ProviderSeasonScheduleReader.listLeagueTeams', () => {
   const TEAM = { externalId: '17', providerCode: SYNCED_PROVIDER, sport: 'FOOTBALL', name: 'Kansas City Chiefs', status: 'ACTIVE', conference: { providerCode: 'AFC', divisionProviderCode: 'WEST' } };
 
   it('asks the league\'s provider for the teams of its provider league, naming the Season', async () => {
-    const getLeagueParticipants = jest.fn().mockResolvedValue([TEAM]);
+    const getLeagueParticipants = jest.fn().mockResolvedValue(allRead([TEAM]));
     const provider = buildProvider({ providerCode: SYNCED_PROVIDER, getLeagueParticipants });
 
-    await expect(new ProviderSeasonScheduleReader(prisma(), registryWith(provider)).listLeagueTeams('nfl', '2026')).resolves.toEqual([TEAM]);
+    await expect(new ProviderSeasonScheduleReader(prisma(), registryWith(provider)).listLeagueTeams('nfl', '2026')).resolves.toEqual(allRead([TEAM]));
     expect(getLeagueParticipants).toHaveBeenCalledWith('FOOTBALL', { providerLeague: balldontlieLeague('nfl'), providerSeasonId: '2026' });
   });
 
   it('reads no teams for a league whose participants are not teams, and none from a provider with no team list read', async () => {
-    const getLeagueParticipants = jest.fn().mockResolvedValue([TEAM]);
+    const getLeagueParticipants = jest.fn().mockResolvedValue(allRead([TEAM]));
     const golf = leagueRow('pga', { participantType: 'INDIVIDUAL' });
 
-    await expect(new ProviderSeasonScheduleReader(prisma(golf), registryWith(buildProvider({ providerCode: SYNCED_PROVIDER, getLeagueParticipants }))).listLeagueTeams('pga', '2026')).resolves.toEqual([]);
+    await expect(new ProviderSeasonScheduleReader(prisma(golf), registryWith(buildProvider({ providerCode: SYNCED_PROVIDER, getLeagueParticipants }))).listLeagueTeams('pga', '2026')).resolves.toEqual(allRead([]));
     expect(getLeagueParticipants).not.toHaveBeenCalled();
-    await expect(new ProviderSeasonScheduleReader(prisma(), registryWith(buildProvider({ providerCode: SYNCED_PROVIDER, getLeagueParticipants: undefined }))).listLeagueTeams('nfl', '2026')).resolves.toEqual([]);
+    await expect(new ProviderSeasonScheduleReader(prisma(), registryWith(buildProvider({ providerCode: SYNCED_PROVIDER, getLeagueParticipants: undefined }))).listLeagueTeams('nfl', '2026')).resolves.toEqual(allRead([]));
   });
 
   it('refuses with 422 PROVIDER_LEAGUE_REFUSED when the provider\'s plan refuses the league, and 404 SPORT_LEAGUE_NOT_FOUND for an unknown league', async () => {

@@ -395,6 +395,7 @@ export type {
   SportLeagueSyncProvidersWrite,
   SportLeagueUses,
   SportLeagueAddress,
+  SportLeagueName,
   SportLeagueFeedSource,
   SportRepository,
   TierAssignment,

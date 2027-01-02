@@ -408,6 +408,7 @@ export function buildChampionshipProfiles(overrides: Partial<ChampionshipProfile
         preview: placesOf([25, 18, 15, 12, 10, 8, 6, 4, 2, 1]),
       },
     ],
+    currentPoints: { pointsSource: 'PROFILE', platformPointsProfileId: 'a0000000-0000-4000-8000-000000000001' },
     championshipProfiles: [
       { id: 'b0000000-0000-4000-8000-000000000001', code: 'ALL_CONTESTS', counting: 'ALL_FINISHES', countedContestCount: 5 },
       { id: 'b0000000-0000-4000-8000-000000000002', code: 'CUP_CONTESTS', counting: 'CUP_CONTESTS', countedContestCount: 3 },
@@ -418,9 +419,4 @@ export function buildChampionshipProfiles(overrides: Partial<ChampionshipProfile
     customPointsMax: 1000,
     ...overrides,
   };
-}
-
-/** A league's own custom points, as the profiles list ends with them while the league is on them. */
-export function buildCustomPointsProfile(points: readonly number[], id = 'custom-profile-1') {
-  return { id, code: null, kind: 'TABLE' as const, pointsAfterTable: 0, places: placesOf(points), preview: placesOf([...points, ...Array.from({ length: Math.max(0, 10 - points.length) }, () => 0)]).slice(0, 10) };
 }
