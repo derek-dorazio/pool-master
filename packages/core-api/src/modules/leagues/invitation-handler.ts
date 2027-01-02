@@ -178,7 +178,7 @@ export function createInvitationHandlers(
       logger.warn({
         action: 'leagueInvitationRoute.accept.unauthenticated',
       }, 'Rejected accept invitation request without authenticated session');
-      return sendError(reply, 401, 'AUTH_SESSION_REQUIRED', 'Authenticated session required');
+      return sendError(reply, 'AUTH_SESSION_REQUIRED');
     }
     const joined = await invitationService.acceptInvitation(
       request.body.inviteCode,
@@ -195,7 +195,7 @@ export function createInvitationHandlers(
     // registered component with nothing type-checked against it.
     const member = await userRepo.findById(userId);
     if (!member) {
-      return sendError(reply, 404, 'USER_NOT_FOUND', `User not found: ${userId}`);
+      return sendError(reply, 'USER_NOT_FOUND');
     }
     reply.code(201);
     return { membership: mapLeagueMembershipToDto(joined.membership, member), league: { name: joined.league.name } };

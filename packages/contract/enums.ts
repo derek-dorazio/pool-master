@@ -4112,8 +4112,8 @@ export const BackgroundJobType = {
   RESOLVE_MAPPED_PARTICIPANT_FINDINGS: 'RESOLVE_MAPPED_PARTICIPANT_FINDINGS',
   /** Runs the tiebreaker game rule for each slot of one event after a write to its games (#2048). */
   REFRESH_SLOT_TIEBREAKERS: 'REFRESH_SLOT_TIEBREAKERS',
-  /** Looks again at the entry reminders of one event's open and live contests, after a write that may have opened a slot's pick window (18.C). */
-  RECHECK_EVENT_REMINDERS: 'RECHECK_EVENT_REMINDERS',
+  /** Looks again at the entry reminders of open and live contests: one event's after a write that may have opened a slot's pick window (18.C), or every one after a root admin changed the entry reminder hours (#1366). */
+  RECHECK_REMINDERS: 'RECHECK_REMINDERS',
   /** Dates each Season slot of one event from its placed Games' kickoffs, after a write to its games (#2689). */
   REFRESH_SEASON_SLOT_DATES: 'REFRESH_SEASON_SLOT_DATES',
   /** Works out the lock time of each Season slot and Game of one event that has not locked, after a write to its starts (#3077). */
@@ -4144,8 +4144,6 @@ export const BackgroundJobType = {
   REMAP_PROVIDER: 'REMAP_PROVIDER',
   /** Draws one squares board's numbers once its game is about to kick off, unless they are drawn already (#1773): queued by the automatic draw sweep. */
   DRAW_SQUARES_BOARD: 'DRAW_SQUARES_BOARD',
-  /** Looks again at the entry reminders of every open and live contest, after a root admin changed the entry reminder hours (#1366). */
-  RECHECK_ALL_REMINDERS: 'RECHECK_ALL_REMINDERS',
   /** Checks one contest's entry reminders and queues those due (#2848): queued by the entry reminder sweep, one job per contest whose check has come. */
   CONTEST_ENTRY_REMINDERS: 'CONTEST_ENTRY_REMINDERS',
   /** Sends one commissioner's manual entry reminder (#4109): queued by the press, in its transaction, one job per send. */
@@ -5327,4 +5325,32 @@ export type EventPageOfferState = (typeof EventPageOfferState)[keyof typeof Even
 export const EventPageOfferStateOrder = explicitOrder<EventPageOfferState>({
   [EventPageOfferState.OPEN]: 0,
   [EventPageOfferState.NOT_YET]: 1,
+});
+
+/** Why an event page's offer cannot be set up as a contest now (#4566), as the event page reads answer it beside the offer's state. */
+export const EventPageOfferRefusal = {
+  /** Its slot has no lock yet, such as a playoff round whose game time is not set. */
+  GAME_TIME_NOT_SET: 'GAME_TIME_NOT_SET',
+  /** Its event is still to open: not released, its field not in, or a bracket's teams not set. */
+  NOT_OPEN_YET: 'NOT_OPEN_YET',
+} as const;
+export type EventPageOfferRefusal = (typeof EventPageOfferRefusal)[keyof typeof EventPageOfferRefusal];
+/** The order the reasons are checked in; the first that applies is the answer. */
+export const EventPageOfferRefusalOrder = explicitOrder<EventPageOfferRefusal>({
+  [EventPageOfferRefusal.GAME_TIME_NOT_SET]: 0,
+  [EventPageOfferRefusal.NOT_OPEN_YET]: 1,
+});
+
+/** Why one league cannot set up an offer it is asked about (#4566): what belongs to the league, as `getContestOfferingAtSlot` answers it and `createContest` refuses by. */
+export const LeagueOfferRefusal = {
+  /** The league runs a contest of the same type and setup on the same slots already. */
+  ALREADY_RUNNING: 'ALREADY_RUNNING',
+  /** The championship year uses all the sports leagues the league's plan allows, and the offer's is not one of them. */
+  SPORTS_LEAGUE_LIMIT_REACHED: 'SPORTS_LEAGUE_LIMIT_REACHED',
+} as const;
+export type LeagueOfferRefusal = (typeof LeagueOfferRefusal)[keyof typeof LeagueOfferRefusal];
+/** The order the reasons are checked in; the first that applies is the answer. */
+export const LeagueOfferRefusalOrder = explicitOrder<LeagueOfferRefusal>({
+  [LeagueOfferRefusal.ALREADY_RUNNING]: 0,
+  [LeagueOfferRefusal.SPORTS_LEAGUE_LIMIT_REACHED]: 1,
 });

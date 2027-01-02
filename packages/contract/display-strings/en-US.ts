@@ -1261,8 +1261,7 @@ export const enUS = {
       REFRESH_SLOT_TIEBREAKERS: 'Tiebreaker games',
       REFRESH_SEASON_SLOT_DATES: 'Slot dates',
       REFRESH_EVENT_LOCKS: 'Lock times',
-      RECHECK_EVENT_REMINDERS: 'Entry reminders',
-      RECHECK_ALL_REMINDERS: 'All entry reminders',
+      RECHECK_REMINDERS: 'Entry reminders',
       SYNC_LEAGUE_ROSTER: 'Roster',
       CLOSE_LEAGUE_CHAMPIONSHIP_YEAR: 'Championship year close',
       YEAR_IN_REVIEW_EMAILS: 'Year in review emails',
@@ -1463,6 +1462,14 @@ export const enUS = {
     EventPageOfferState: {
       OPEN: 'Open now',
       NOT_YET: 'Opens soon',
+    },
+    EventPageOfferRefusal: {
+      GAME_TIME_NOT_SET: 'Opens once the game time is set.',
+      NOT_OPEN_YET: 'Not open yet.',
+    },
+    LeagueOfferRefusal: {
+      ALREADY_RUNNING: 'This league already has this contest.',
+      SPORTS_LEAGUE_LIMIT_REACHED: 'This league’s plan has no room for another sports league this year.',
     },
     KnockoutStanding: {
       IN: 'In',

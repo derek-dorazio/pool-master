@@ -16,6 +16,7 @@ export { PickChoice, PickChoiceSet, PicksSavedLine, type PickAction, type PickNu
 export { Breadcrumbs, PageHeader, type PageHeaderProps } from "./page-header";
 export { ListPage } from "./list-page";
 export { ListSection } from "./list-section";
+export { LandingPage, type LandingHero } from "./landing-page";
 export { Page, PageByRead, type PageFacts, type PageReads, type WayBack, type WayBackOf } from "./page";
 export type { Read, Reads, ReadsData } from "./use-reads";
 export { PendingPage } from "./pending-page";

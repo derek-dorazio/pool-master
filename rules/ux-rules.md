@@ -544,7 +544,11 @@ administration area (root admin included), reusing the same shared components.
    ("⋯") in `DataGrid`'s `rowActions` column, pinned to the right edge so a phone
    reaches it without scrolling sideways; its rows are `actionOf` data, and one that saves (`runs`, `remove`, `delete`) takes
    the write a `Button` takes and asks, runs and reports the same way; a destructive one asks
-   first (`asks` on its write's definition) and ends with a toast. A row with no quick actions shows no "⋯". A manage list's
+   first (`asks` on its write's definition) and ends with a toast. A row with no quick actions shows no "⋯". An
+   action that cannot be used now stays in the menu, muted and never faded, with its reason; the
+   keyboard reaches it and it shows the same highlight. When a row's own action takes the row off
+   the list, the keyboard goes to the next row's "⋯", else to the one before, else to the list's
+   empty words. A manage list's
    views (Active / History, Pending / Expired) are the list switch: two to four fixed
    views of one list or one card's subject, drawn with the
    search in one header inside the grid's card (`DataGrid`'s `views`) or in a section's title
@@ -818,7 +822,7 @@ administration area (root admin included), reusing the same shared components.
     and the contest lifecycle panel's), the signed-out home's sign-in card,
     the invite join card (`PublicInviteJoinPage`) and the event pages' own
     panels: the photo hero (a `PanelCard` with `photo`, its title below the
-    picture), an event page's offer cards and next-up card,
+    picture, which `LandingPage` draws), an event page's offer cards and next-up card,
     and the Start page's card (#1638). The Coming up cards are content, on member pages
     too, and keep the content corner. `Tile` has no corner prop (#3163), so a
     panel is one a reviewer sees by name; a new panel is added to this list in
