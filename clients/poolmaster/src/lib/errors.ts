@@ -1,8 +1,10 @@
 import { zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
-import { displayString, hasDisplayString, type DisplayStringKey, type DisplayStringValues, type ErrorContext } from '@poolmaster/contract/display-strings';
+import { displayString, errorWords, hasDisplayString, type ErrorContext, type ErrorContextValues } from '@poolmaster/contract/display-strings';
+import { errorFactsOf } from '@poolmaster/contract/error-details';
 import { z } from 'zod';
 import { ApiErrorKind, isApiErrorCode, type ApiErrorCode } from '@poolmaster/contract';
 import type { ErrorEnvelope } from '@/lib/api';
+import { getLogger } from '@/lib/logger';
 
 /**
  * Shared user-facing error-message extraction for SDK / mutation responses. The words for an API
@@ -31,35 +33,56 @@ export type ExtractErrorMessageOptions = {
    */
   context?: ErrorContext | readonly ErrorContext[];
   /** The words a context's placeholders take, such as the sport's `{{match}}`. */
-  values?: DisplayStringValues;
+  values?: ErrorContextValues;
 };
 
+type ErrorWordsOptions = Pick<ExtractErrorMessageOptions, 'context' | 'values'>;
+
 /**
- * The words for an API error code: the first of the screen's contexts with wording for it
- * (`error.<CODE>.<context>`), else the code's own message (`error.<CODE>`).
+ * A code's words: the first of the screen's contexts with wording for it
+ * (`error.<CODE>.<context>`), else the code's own message (`error.<CODE>`), filled with the
+ * refusal's own facts and the screen's values. Undefined, and logged, when a value they name is
+ * missing, as where an older API or a proxy sent no details.
  */
-export function errorCodeMessage(
-  code: ApiErrorCode,
-  options?: Pick<ExtractErrorMessageOptions, 'context' | 'values'>,
-): string {
+function filledWords(code: ApiErrorCode, options: ErrorWordsOptions | undefined, facts: ReturnType<typeof errorFactsOf>): string | undefined {
   const contexts: readonly ErrorContext[] = options?.context === undefined
     ? []
     : typeof options.context === 'string' ? [options.context] : options.context;
   const contextKey = contexts
     .map((context) => `error.${code}.${context}`)
     .find((key) => hasDisplayString(key));
-  // The key is chosen at run time, so its placeholders cannot be checked here; each screen's
-  // values are typed where it builds them.
-  const lookUp = displayString as (key: DisplayStringKey, values?: DisplayStringValues) => string;
-  return lookUp((contextKey ?? `error.${code}`) as DisplayStringKey, options?.values);
+  const key = (contextKey ?? `error.${code}`) as Parameters<typeof errorWords>[0];
+  const words = errorWords(key, { ...options?.values, ...facts });
+  if (words === undefined) getLogger().child({ feature: 'errors' }).warn({ action: 'error.wordsUnfilled', data: { code, key } }, "An error's words name a value its answer did not carry");
+  return words;
+}
+
+/**
+ * The words for an API error code with no error in hand. A code whose words name facts only its
+ * refusal states reads as the generic sentence here.
+ */
+export function errorCodeMessage(code: ApiErrorCode, options?: ErrorWordsOptions): string {
+  return filledWords(code, options, undefined) ?? DEFAULT_FALLBACK;
+}
+
+/**
+ * What the API's refusal says: its code's words, filled from its own typed details (#4729), so no
+ * screen passes them. Undefined for an answer with no code this build knows, or whose words need a
+ * fact it does not carry.
+ */
+export function refusalWordsOf(error: ApiError, options?: ErrorWordsOptions): string | undefined {
+  const code = refusalCodeOf(error);
+  return code === undefined ? undefined : filledWords(code, options, errorFactsOf(error));
 }
 
 /**
  * Pulls a user-facing message off an SDK / mutation error.
  *
- * - `ApiError` with a code the API lists: `errorCodeMessage` — the screen's context wording,
- *   else the code's display string. The backend's message is never shown.
- * - `ApiError` with no code, or one this build does not know: `fallback`.
+ * - `ApiError` with a code the API lists: `refusalWordsOf` — the screen's context wording,
+ *   else the code's display string, filled with the facts its details state. The backend's message
+ *   is never shown.
+ * - `ApiError` with no code, one this build does not know, or one whose words need a fact the
+ *   answer lacks: `fallback`.
  * - Any other `Error` (a network failure, a client-side check): its `message`, or `fallback`
  *   when empty.
  * - `null` / `undefined`: `fallback`.
@@ -75,7 +98,7 @@ export function extractErrorMessage(
   const fallback = options?.fallback ?? DEFAULT_FALLBACK;
 
   if (error instanceof ApiError) {
-    return error.code !== undefined && isApiErrorCode(error.code) ? errorCodeMessage(error.code, options) : fallback;
+    return refusalWordsOf(error, options) ?? fallback;
   }
 
   return (error instanceof Error && error.message) || fallback;

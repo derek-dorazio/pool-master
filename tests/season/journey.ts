@@ -4,12 +4,13 @@
  * Season's slots and their provider places, the league's contest setups, what a pick screen asks
  * for), and what differs between leagues lives in the fake vendor's world and the row table.
  */
-import { acceptInvitation, createContest, createLeague, createLeagueSquad, createSportLeagueSeason, enterContest, getContest, getGamePicks, getSelectionState, getSportLeagueStructure, listActivity, listContestConfigTemplates, listYearContests, listLeagueSquads, listProviderSyncFindings, listSportLeagues, listSportLeagueSeasons, openContest, registerUser, saveGamePicks, selectContestPick, sendLeagueInvitations, submitContestEntry, submitEventSync, submitGamePicks, setSeasonSlotStatus, setSportLeagueSeasonScheduleState, syncLeagueEvents, updateContestEntry, type Client, type GamePicksResponse, type ListSportLeagueSeasonsResponse, type SelectionStateResponse, type SportLeagueStructureResponse, selectSyncProviders } from '@poolmaster/contract/sdk';
-import { ApiErrorKind, type ContestStatus, SquadStatus } from '@poolmaster/contract';
+import { acceptInvitation, createContest, createLeague, createLeagueSquad, createSportLeagueSeason, enterContest, getContest, getGamePicks, getSelectionState, getSportLeagueStructure, listActivity, listContestConfigTemplates, listYearContests, listLeagueSquads, listFindings, listSportLeagues, listSportLeagueSeasons, openContest, registerUser, saveGamePicks, selectContestPick, sendLeagueInvitations, submitContestEntry, submitEventSync, submitGamePicks, setSeasonSlotStatus, setSportLeagueSeasonScheduleState, syncLeagueEvents, updateContestEntry, type Client, type GamePicksResponse, type ListSportLeagueSeasonsResponse, type SelectionStateResponse, type SportLeagueStructureResponse, selectSyncProviders } from '@poolmaster/contract/sdk';
+import { ApiErrorKind, ContestStatus, SquadStatus } from '@poolmaster/contract';
 import { awaitJobsIdle, awaitMail, moveSeasonToNow, must, sdkClient, signIn, sleep } from './harness';
 import type { SeasonRun } from './run';
 import { runCurrentSeasonRecompute } from './sweeps';
 import { leagueEventsListed } from '../support/league-event-reads';
+import { syncFindingsIn } from '../support/findings-rows';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -213,7 +214,7 @@ export async function syncScores(run: SeasonRun, eventIds: readonly string[]): P
 }
 
 export async function openFindings(admin: Client) {
-  return (await must(listProviderSyncFindings({ client: admin }), 'List the sync findings')).findings.filter((finding) => finding.status === 'OPEN');
+  return syncFindingsIn(await must(listFindings({ client: admin }), 'List the findings')).filter((finding) => finding.status === 'OPEN');
 }
 
 /**
@@ -560,6 +561,18 @@ export async function awaitJob(admin: Client, type: string, since: Date, timeout
     if (Date.now() - started > timeoutMs) throw new Error(`No ${type} job finished since ${since.toISOString()}`);
     await sleep(1_000);
   }
+}
+
+/**
+ * Whether a survivor is over once its first slot is played (#4625): in a league with one member
+ * leaning BEST every other member goes out there, so one entry is left and the contest ends on that
+ * slot. Waits for the settle that ends it, and checks it lists no slot after.
+ */
+export async function survivorEndedOnFirstSlot(league: CastLeague, contestId: string): Promise<boolean> {
+  if (keysLeaning(league, 'BEST').length > 1) return false;
+  await awaitContestStatus(league.commissioner.client, contestId, ContestStatus.COMPLETED);
+  expect(await coveredSlots(league.commissioner.client, contestId)).toHaveLength(1);
+  return true;
 }
 
 /**

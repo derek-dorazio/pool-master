@@ -199,8 +199,11 @@ sport leagues, with pilot leagues and contests, before adding more.
   every game of each round, a round a week, straight up and confidence. Never the league's
   default.
 - **A soccer league's regular season** follows the Premier League: matchweek pick'em straight
-  up and confidence, and a survivor where a loss or a draw puts the entry out. No tiered,
-  budget, squares or bracket.
+  up and confidence, and a survivor where a loss, a draw or a missed pick puts the entry
+  out. No tiered, budget, squares or bracket.
+- **Descriptions say what the rules do** (#4623): a survivor's says a missed pick puts the entry
+  out, and a tie or a draw where a game it covers can end level; a bracket over series asks for
+  every winner, not every game.
 
 ## Whole-Season contests
 

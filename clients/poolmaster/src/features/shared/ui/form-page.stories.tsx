@@ -65,6 +65,32 @@ const entryStart = (entry: z.output<typeof zEntryRequest>) => ({ ...entry, topPo
 const savesEntry = galleryAnswersWhatItSaved<z.output<typeof zEntryRequest>>(true);
 const SCORINGS = [{ value: "STANDARD", label: "Standard" }, { value: "CONFIDENCE", label: "Confidence points" }] as const;
 
+const zAccountRequest = z.object({ username: z.string().min(3).max(100), password: z.string().min(8).max(128) });
+const savesAccount = galleryAnswersWhatItSaved<z.output<typeof zAccountRequest>>(true);
+
+/** A section of a join page, with the one other way on for someone who has an account. */
+function AccountSection() {
+  return (
+    <Page header={{ title: "Join Beer Bellies in Big Dawgs" }} testId="gallery-join">
+      <FormPage
+        creates="Create account and join"
+        fields={(field) => [
+          field.text("username", { label: "Username", autoComplete: "username" }),
+          field.password("password", { label: "Password", autoComplete: "new-password", confirm: { label: "Confirm password" } }),
+        ]}
+        inSection
+        otherWay={{ label: "I already have an account", to: "/" }}
+        request={(values) => ({ path: { id: "account-1" }, body: values })}
+        schema={zAccountRequest}
+        testId="gallery-account"
+        title="Create your account"
+        values={{ username: "", password: "" }}
+        write={savesAccount}
+      />
+    </Page>
+  );
+}
+
 /** The form as one section of a page that has its own header, with a help line and a field that follow what is typed. */
 function EntrySection() {
   return (
@@ -163,7 +189,7 @@ const meta = {
       {
         piece: { FormPage },
         kind: "composite",
-        job: "The one form, as a page. It checks from the API's request schema, saves, says a refusal at its top, places one Cancel and one Save, Create or Submit, keeps that button in reach on a phone, and asks before changes are discarded by Cancel, a link or Back. Submit is this form's button too (`submits`): on from the start, it sends the fields beside it in the one request, and it is held while a write that waits with the form's write is on its way, so a Submit never passes a pick still saving. Once saved, a form that leads somewhere gives `then`, and one that stays on its page gives `savedValues`, its starting values from the write's answer, and starts again from them. A form that cannot be submitted yet takes the API's `refusal`: its button is held with the reason shown and its fields stay live. A long form stands in titled, numbered parts (`field.section`). One button may stand apart from Cancel and the main action (`check`, \"Preview picks\"): it checks the fields, then shows what they hold, and never writes.",
+        job: "The one form, as a page. It checks from the API's request schema, saves, says a refusal at its top, places one Cancel and one Save, Create or Submit, keeps that button in reach on a phone, and asks before changes are discarded by Cancel, a link or Back. Submit is this form's button too (`submits`): on from the start, it sends the fields beside it in the one request, and it is held while a write that waits with the form's write is on its way, so a Submit never passes a pick still saving. Once saved, a form that leads somewhere gives `then`, and one that stays on its page gives `savedValues`, its starting values from the write's answer, and starts again from them. Under a page that reads (`Page`, `PageByRead`), it opens only once those reads have answered again, so it never starts from an answer left in the cache from before a save; the page does nothing for this. Values from a read the page makes any other way (a query hook of its own, outside a page that reads) are not covered, and review refuses them: the read goes in the page's `reads`. A form that cannot be submitted yet takes the API's `refusal`: its button is held with the reason shown and its fields stay live. A long form stands in titled, numbered parts (`field.section`). One button may stand apart from Cancel and the main action (`check`, \"Preview picks\"): it checks the fields, then shows what they hold, and never writes. One quiet link may stand at the start of that row for someone the form is not for (`otherWay`, \"I already have an account\").",
         useWhen: "A form the person came to the page to fill in: creating a thing on its own page, an edit that needs room, one tab of settings, or the Name and submit card at the end of a pick screen (`inSection`, with `submits` on a draft and the save of its fields once submitted). One per page.",
         notWhen: [
           { when: "it is a quick edit or create started from a list or a button", use: { FormDialog } },
@@ -216,6 +242,9 @@ export const OnAPhone: Story = { args: { write: saves }, globals: { viewport: { 
  * Top points appears.
  */
 export const InSection: Story = { render: () => <EntrySection />, args: { write: saves } };
+/** A form with one other way on: a quiet link beside its button, above it on a phone. */
+export const WithAnotherWayOn: Story = { render: () => <AccountSection />, args: { write: saves } };
+export const WithAnotherWayOnAPhone: Story = { ...WithAnotherWayOn, globals: { viewport: { value: "phone", isRotated: false } } };
 /**
  * The last card of a pick screen, on a draft: Submit is on from the start and sends the name and
  * the tiebreaker with it. Press a team, then Submit while the pick is still saving: the button is

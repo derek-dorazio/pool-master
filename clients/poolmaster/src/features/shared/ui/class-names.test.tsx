@@ -13,3 +13,10 @@ describe('theme headline size in class merges', () => {
     expect(cn('text-headline', 'text-sm')).toBe('text-sm');
   });
 });
+
+describe('focus ring forms in class merges', () => {
+  it('keeps only the last form, so a row drawn on a button\'s look is not given two rings', () => {
+    expect(cn('px-3 focus-ring-spaced', 'focus-ring-inset')).toBe('px-3 focus-ring-inset');
+    expect(cn('focus-ring-inset', 'focus-ring')).toBe('focus-ring');
+  });
+});

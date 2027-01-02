@@ -26,14 +26,12 @@ describe('the email template definitions', () => {
       CONTEST_STANDINGS: EmailCategory.LIVE_STANDINGS,
       CONTEST_RESULTS: EmailCategory.RESULTS,
       CONTEST_EVENT_CHANGED: EmailCategory.CONTEST_UPDATES,
-      EVENT_COMING_UP: EmailCategory.COMMISSIONER_UPDATES,
-      EVENT_READY_FOR_CONTESTS: EmailCategory.COMMISSIONER_UPDATES,
+      EVENT_NOTICE: EmailCategory.COMMISSIONER_UPDATES,
       EVENT_WEEKLY_DIGEST: EmailCategory.COMMISSIONER_UPDATES,
       CONTEST_NOT_OPEN: EmailCategory.COMMISSIONER_UPDATES,
       EVENT_STILL_DRAFT: EmailCategory.ROOT_ADMIN,
       SLOT_RESETTLED_AUTOMATICALLY: EmailCategory.ROOT_ADMIN,
       SQUAD_OWNER_INVITE: EmailCategory.MEMBERSHIP,
-      SQUAD_OWNER_ADDED: EmailCategory.MEMBERSHIP,
       PASSWORD_RESET: EmailCategory.ACCOUNT,
       PASSWORD_CHANGED: EmailCategory.ACCOUNT,
       EMAIL_CHANGED: EmailCategory.ACCOUNT,
@@ -58,14 +56,12 @@ describe('the email template definitions', () => {
       CONTEST_STANDINGS: PlanFeature.EMAIL_CONTEST_STANDINGS,
       CONTEST_RESULTS: PlanFeature.EMAIL_CONTEST_RESULTS,
       CONTEST_EVENT_CHANGED: null,
-      EVENT_COMING_UP: PlanFeature.EMAIL_EVENT_COMING_UP,
-      EVENT_READY_FOR_CONTESTS: PlanFeature.EMAIL_EVENT_READY_FOR_CONTESTS,
-      EVENT_WEEKLY_DIGEST: PlanFeature.EMAIL_EVENT_COMING_UP,
+      EVENT_NOTICE: PlanFeature.EMAIL_EVENT_NOTICES,
+      EVENT_WEEKLY_DIGEST: PlanFeature.EMAIL_EVENT_NOTICES,
       CONTEST_NOT_OPEN: PlanFeature.EMAIL_CONTEST_NOT_OPEN,
       EVENT_STILL_DRAFT: null,
       SLOT_RESETTLED_AUTOMATICALLY: null,
       SQUAD_OWNER_INVITE: null,
-      SQUAD_OWNER_ADDED: null,
       PASSWORD_RESET: null,
       PASSWORD_CHANGED: null,
       EMAIL_CHANGED: null,
@@ -78,7 +74,7 @@ describe('the email template definitions', () => {
     });
   });
 
-  it('sends every email plan feature from one template, the weekly digest sharing "Coming up soon"\'s, so no email feature on the Plans page switches nothing', () => {
+  it('sends every email plan feature from one template, the weekly digest sharing the event notice\'s, so no email feature on the Plans page switches nothing', () => {
     const emailFeatures = Object.values(PlanFeature).filter((feature) => planFeatureDefinitions.definitionOf(feature).group === PlanFeatureGroup.EMAILS);
     const sentBy = emailTemplateDefinitions.allDefinitions()
       .filter((template) => template.code !== EmailTemplateKey.EVENT_WEEKLY_DIGEST)
@@ -117,7 +113,8 @@ describe('the email template definitions', () => {
   it('tells of an event coming up before it is ready for contests, and lists the digest\'s first week inside its window, so each notice has days of its own', () => {
     const digest = emailTemplateOf('EVENT_WEEKLY_DIGEST');
 
-    expect(emailTemplateOf('EVENT_COMING_UP').comingUpDays).toBeGreaterThan(emailTemplateOf('EVENT_READY_FOR_CONTESTS').readyDays);
+    const notice = emailTemplateOf('EVENT_NOTICE');
+    expect(notice.comingUpDays).toBeGreaterThan(notice.readyDays);
     expect(digest.windowDays).toBeGreaterThan(digest.weekDays);
   });
 });

@@ -48,6 +48,9 @@ export interface EventsModuleOptions {
   jobs: Pick<JobStarter, 'enqueueAll'>;
 }
 
+/** What a write that records no override answers a note with (#4653). */
+const NOTE_UNUSED_REFUSAL = ' 422 ADMIN_OVERRIDE_NOTE_UNUSED, its `details` an `AdminOverrideNoteRefusalDetails` naming the field `note`, for a note sent with a write that records no override: nothing is saved.';
+
 const TAGS = ['Events'];
 
 const errors = errorResponses;
@@ -123,7 +126,7 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
       summary: 'Update a sport event',
       description: 'Edits an event\'s details and its automatic lifecycle hold, linked to a provider or not. Its dates are not editable: every event plays Season slots, and its dates are its slots\', which the sync writes (#2004, #2625); a startDate, endDate or tellMembers sent is not part of the request and is ignored. '
         + 'On an event its league\'s sync keeps, a changed name, venue or location is a root admin\'s correction of the feed\'s (#3285, #3710): an AdminOverride on the event records it with the note, and the events sync holds the feed\'s differing value out until it agrees or the override is removed. A venue or location the feed sends none of is a fill, which the feed\'s first one replaces. The name is offered only where the feed sets it (nameSetBy FEED). A name, venue or location sent as the event holds it is left alone and needs no note. A hand-made test event\'s name, venue and location are written as sent; a test event loaded as documents takes corrections as a synced event does (#3290). '
-        + '422 ADMIN_OVERRIDE_NOTE_REQUIRED, its `details` an `AdminOverrideNoteRefusalDetails` naming the field `note`, for a change of a synced event\'s name, venue or location without a note; 422 EVENT_NAME_SET_BY_COMPETITION or EVENT_NAME_SET_BY_SLOT_DEFINITION for a name the model sets; 422 ADMIN_OVERRIDE_REMOVE_TO_CLEAR for a cleared venue or location of a synced event. Root admin only.' + ' ' + YEAR_CLOSED_REFUSAL,
+        + '422 ADMIN_OVERRIDE_NOTE_REQUIRED, its `details` an `AdminOverrideNoteRefusalDetails` naming the field `note`, for a change of a synced event\'s name, venue or location without a note; 422 EVENT_NAME_SET_BY_COMPETITION or EVENT_NAME_SET_BY_SLOT_DEFINITION for a name the model sets; 422 ADMIN_OVERRIDE_REMOVE_TO_CLEAR for a cleared venue or location of a synced event. Root admin only.' + ' ' + YEAR_CLOSED_REFUSAL + NOTE_UNUSED_REFUSAL,
       operationId: 'updateEvent',
       params: EVENT_PARAMS,
       body: schemaRef('UpdateSportEventRequest'),
@@ -301,7 +304,7 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
         + 'On every event, test events included (#3870), a ranking, seed or odds entered is a root admin\'s fill (#3286): an AdminOverride on the row records it, and the feed\'s first value replaces it. It needs a note (422 ADMIN_OVERRIDE_NOTE_REQUIRED, its `details` an `AdminOverrideNoteRefusalDetails` naming the field `note`, without one); 409 FIELD_ROW_VALUE_FROM_FEED when the feed states the value; 422 ADMIN_OVERRIDE_REMOVE_TO_CLEAR for an empty value (remove the override instead). '
         + '422 SPORT_EVENT_SEEDS_FROM_SEATS when a seated event\'s seed would change: its seeds come only from its Season bracket seats (10h.2c.5). '
         + '409 FIELD_ROW_NOT_IN_FIELD when the save moves a tier for a row out of the field (inField false): it keeps the tier and price it held when it left, which picks on it were bought at, and there is nothing to place (#3708). '
-        + '422 UNKNOWN_TIER_KEY for a tierKey the event has no tier for.' + ' ' + YEAR_CLOSED_REFUSAL,
+        + '422 UNKNOWN_TIER_KEY for a tierKey the event has no tier for.' + ' ' + YEAR_CLOSED_REFUSAL + NOTE_UNUSED_REFUSAL,
       operationId: 'updateEventParticipants',
       params: EVENT_PARAMS,
       body: schemaRef('UpdateSportEventParticipantsRequest'),
@@ -352,7 +355,7 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
       description: 'A root admin moves one row of the event\'s field to a status by hand (#3300): withdraws it, returns it to the field, or marks it eliminated or disqualified. '
         + 'The event\'s contests\' boards show the new status from their next read (boards are computed on read); on a draft, a team\'s player rows follow it. On every event, test events included (#3870), the move is a root admin\'s correction (#3286): an AdminOverride on the row holds the feed\'s differing status out until the feed agrees or the override is removed (removeAdminOverride); it needs a note (422 ADMIN_OVERRIDE_NOTE_REQUIRED, its `details` an `AdminOverrideNoteRefusalDetails` naming the field `note`, without one). While a correction stands, a move to the status removing it would write (the feed\'s status it holds out, else a row\'s unstated status) is refused 409 ADMIN_OVERRIDE_REMOVE_TO_RESTORE: the way back is removeAdminOverride (#3510). '
         + 'The answer is what the move did, the consequence listEventParticipantAdminActions offered for it; null when the row already has the status, which changes nothing. The field as it stands after is read through listEventParticipants. '
-        + '404 EVENT_PARTICIPANT_NOT_FOUND for a row not on the event\'s field, an unknown event included (the row is checked against the event id; the event is not read first). Root admin only.' + ' ' + YEAR_CLOSED_REFUSAL,
+        + '404 EVENT_PARTICIPANT_NOT_FOUND for a row not on the event\'s field, an unknown event included (the row is checked against the event id; the event is not read first). Root admin only.' + ' ' + YEAR_CLOSED_REFUSAL + ' A move to the status the row holds answers 200 with no note, and is refused with one.' + NOTE_UNUSED_REFUSAL,
       operationId: 'setEventParticipantStatus',
       params: {
         type: 'object',
@@ -507,7 +510,7 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
     schema: {
       tags: TAGS,
       summary: 'Replace a sport event slot\'s tier assignments',
-      description: `Saves the slot's whole set of tier assignments, all or none. Each participant it moves to another tier is placed by hand (#3287): a root admin override, with the save's note, holds it against the tiering calculation until it agrees or the override is removed. 422 ADMIN_OVERRIDE_NOTE_REQUIRED, its \`details\` an \`AdminOverrideNoteRefusalDetails\` naming the field \`note\`, for a save that moves a participant with no note, on every event, test events included (#3870). 409 FIELD_ROW_NOT_IN_FIELD for a save that moves a row out of the field (inField false) to another tier: it keeps the tier it held when it left (#3708); a row listed in the tier it holds is skipped. Returns the field with the slot's valuations. ${SLOT_LOCK} Root admin only.` + ' ' + YEAR_CLOSED_REFUSAL,
+      description: `Saves the slot's whole set of tier assignments, all or none. Each participant it moves to another tier is placed by hand (#3287): a root admin override, with the save's note, holds it against the tiering calculation until it agrees or the override is removed. 422 ADMIN_OVERRIDE_NOTE_REQUIRED, its \`details\` an \`AdminOverrideNoteRefusalDetails\` naming the field \`note\`, for a save that moves a participant with no note, on every event, test events included (#3870). 409 FIELD_ROW_NOT_IN_FIELD for a save that moves a row out of the field (inField false) to another tier: it keeps the tier it held when it left (#3708); a row listed in the tier it holds is skipped. Returns the field with the slot's valuations. ${SLOT_LOCK} Root admin only.` + ' ' + YEAR_CLOSED_REFUSAL + NOTE_UNUSED_REFUSAL,
       operationId: 'replaceEventSlotTierAssignments',
       params: SLOT_PARAMS,
       body: schemaRef('ReplaceSportEventTierAssignmentsRequest'),

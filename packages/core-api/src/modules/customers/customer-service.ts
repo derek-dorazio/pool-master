@@ -5,7 +5,7 @@
  * however many rows there are, joined here by id.
  *
  * Editing goes through the routes that already own each write: a league's plan and its gifted
- * plan's end (`/leagues/:id/plan`, `/leagues/:id/plan-renewal/extend`), a user's name, role and
+ * plan's end (`/leagues/:id/customer-plan`), a user's name, role and
  * account actions (`/users/:userId/...`).
  */
 import type { Clock } from '../../core/clock';

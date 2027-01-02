@@ -6,7 +6,7 @@
 import { TEST_TUNING } from '../../support/system-config';
 import { legacyMatch } from '../../support/match-sides';
 import { expect } from '@jest/globals';
-import { CodedError, ContestEntryStatus, LeagueDeleteRefusal, PicksSubmitRefusal, ContestStatus, ContestType, PeriodUnit, SelectionStatus, Sport } from '@poolmaster/shared/domain';
+import { CodedError, ContestEntryStatus, LeagueDeleteRefusal, PicksSubmitRefusal, ContestStatus, ContestType, PeriodUnit, PointsSource, SelectionStatus, Sport } from '@poolmaster/shared/domain';
 import { ReadCache, type KeptRead } from '../../../packages/core-api/src/core/read-cache';
 import { ChampionshipCalendarService } from '../../../packages/core-api/src/modules/championship/calendar-service';
 import { createChampionshipHandlers } from '../../../packages/core-api/src/modules/championship/handler';
@@ -82,8 +82,8 @@ describe('championship handlers', () => {
 
   const profilesService = (listProfiles: ChampionshipService['listProfiles']) => stubInstance(ChampionshipService, { listProfiles });
 
-  it('answers a league\'s championship profiles with each profile, how many contests it counts, and the custom points bounds', async () => {
-    const view = { pointsProfiles: [TOP_TEN_PROFILE, FIELD_BEATEN_PROFILE], championshipProfiles: [{ profile: CUP_CONTESTS_PROFILE, countedContestCount: 2 }], finalContestCount: 3 };
+  it('answers a league\'s championship profiles with each profile, how many contests it counts, the points it is on, and the custom points bounds', async () => {
+    const view = { pointsProfiles: [TOP_TEN_PROFILE, FIELD_BEATEN_PROFILE], currentPoints: { pointsSource: PointsSource.CUSTOM, customPoints: [10, 6] }, championshipProfiles: [{ profile: CUP_CONTESTS_PROFILE, countedContestCount: 2 }], finalContestCount: 3 };
     const handlers = createChampionshipHandlers(profilesService(() => Promise.resolve(view)), calendar);
 
     const reply = await callHandler(handlers.listChampionshipProfiles, stubRequest({ params: { id: 'league-1' }, query: { year: 2026 } }));
@@ -92,6 +92,7 @@ describe('championship handlers', () => {
       statusCode: 200,
       body: {
         pointsProfiles: [{ id: TOP_TEN_PROFILE.id, code: 'TOP_TEN', preview: expect.arrayContaining([{ place: 1, points: 25 }, { place: 2, points: 18 }]) }, { id: FIELD_BEATEN_PROFILE.id, places: [] }],
+        currentPoints: { pointsSource: 'CUSTOM', customPoints: [10, 6] },
         championshipProfiles: [{ id: CUP_CONTESTS_PROFILE.id, code: 'CUP_CONTESTS', countedContestCount: 2 }],
         finalContestCount: 3,
         customPointsMax: expect.any(Number),
@@ -122,7 +123,7 @@ describe('championship handlers', () => {
 
 describe('league event email settings handler', () => {
   const league = buildLeague({ id: 'league-1' });
-  const handlersWith = (update: LeagueEventEmailSettingsService['update'], settingsOf: LeagueSettingsService['settingsOf'] = () => Promise.resolve({ commissioners: [], favoriteSportLeagueIds: [], comingUpEmailLeadDays: 12, deleteRefusal: null })) => createLeagueEventEmailSettingsHandlers(
+  const handlersWith = (update: LeagueEventEmailSettingsService['update'], settingsOf: LeagueSettingsService['settingsOf'] = () => Promise.resolve({ commissioners: [], choosableSportLeagues: [], favoriteSportLeagueIds: [], comingUpEmailLeadDays: 12, deleteRefusal: null })) => createLeagueEventEmailSettingsHandlers(
     stubInstance(LeagueSettingsService, { settingsOf }),
     stubInstance(LeagueEventEmailSettingsService, { update }),
     platinumEntitlements(),
@@ -152,12 +153,13 @@ describe('league event email settings handler', () => {
     await expect(callHandler(handlerWith(() => Promise.reject(boom)), request())).rejects.toBe(boom);
   });
 
-  it('answers the settings read with each commissioner\'s id and name only, the favorites in the order the service gives, and why it cannot be deleted', async () => {
+  it('answers the settings read with each commissioner\'s id and name only, the sport leagues to choose from and the favorites in the order the service gives, and why it cannot be deleted', async () => {
     const settingsOf = jest.fn((_leagueId: string) => Promise.resolve({
       commissioners: [
         { id: 'user-2', firstName: 'Avery', lastName: 'First', username: 'avery', email: 'avery@example.test' },
         { id: 'user-1', firstName: '', lastName: '', username: 'casey', email: 'casey@example.test' },
       ],
+      choosableSportLeagues: [{ id: 'sl-nfl', name: 'NFL' }, { id: 'sl-pga', name: 'PGA Tour' }],
       favoriteSportLeagueIds: ['sl-nfl', 'sl-pga'],
       comingUpEmailLeadDays: 12,
       deleteRefusal: LeagueDeleteRefusal.LEAGUE_ACTIVE,
@@ -166,6 +168,7 @@ describe('league event email settings handler', () => {
 
     expect((await callHandler(read, stubRequest({ params: { id: 'league-1' } }))).body).toEqual({
       commissioners: [{ id: 'user-2', name: 'Avery First' }, { id: 'user-1', name: 'casey' }],
+      choosableSportLeagues: [{ id: 'sl-nfl', name: 'NFL' }, { id: 'sl-pga', name: 'PGA Tour' }],
       favoriteSportLeagueIds: ['sl-nfl', 'sl-pga'],
       comingUpEmailLeadDays: 12,
       deleteRefusal: 'LEAGUE_ACTIVE',
@@ -308,6 +311,7 @@ describe('squares handlers', () => {
     columnTeamName: null,
     claimsOpen: true,
     drawOpen: false,
+    claimOpensOnEntryId: null,
     boxes: [],
     digits: null,
     periods: { unit: PeriodUnit.QUARTER, count: 4 },
@@ -396,6 +400,7 @@ describe('selection handlers', () => {
     confidenceCount: null,
     confidenceValues: [],
     tiebreakerMatchId: null,
+    tiebreakerSeriesFormat: null,
     tiebreakerValue: null,
     tiebreaker: null,
     tiebreakerRefusal: 'NO_TIEBREAKER',

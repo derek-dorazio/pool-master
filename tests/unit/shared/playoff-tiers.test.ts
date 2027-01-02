@@ -27,7 +27,7 @@ function conferences(groups: readonly string[], count: number): PlayoffFieldSeat
 }
 
 function equalGroups(tierCount: number, tierSize: number): EqualGroupsLayout {
-  return { type: TierProfileType.EQUAL_GROUPS, tierCount, tierSize, lastTier: PlatformTierProfileLastTier.ALL_REMAINING, lastTierMax: null };
+  return { type: TierProfileType.EQUAL_GROUPS, tierCount, tierSize, lastTier: PlatformTierProfileLastTier.ALL_REMAINING };
 }
 
 describe('findThinPlayoffTier', () => {

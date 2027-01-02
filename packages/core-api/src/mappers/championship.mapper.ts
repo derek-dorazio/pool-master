@@ -1,5 +1,5 @@
 import type { z } from 'zod';
-import type { ChampionshipCalendarResponse, CurrentChampionshipYearResponseSchema, ChampionshipDto, ChampionshipYearAdminDto, ChampionshipProfilesResponse, PointsProfileDto, ChampionshipPlaceDto, ChampionshipSquadDto, ChampionshipStandingRowDto } from '@poolmaster/shared/dto';
+import type { ChampionshipCalendarResponse, CurrentChampionshipYearResponseSchema, ChampionshipDto, ChampionshipYearAdminDto, ChampionshipProfilesResponse, PointsProfileOptionDto, ChampionshipPlaceDto, ChampionshipSquadDto, ChampionshipStandingRowDto } from '@poolmaster/shared/dto';
 import { testSlotName } from '@poolmaster/shared/display-strings';
 import {
   CHAMPIONSHIP_MATRIX_PLACES,
@@ -7,7 +7,7 @@ import {
   CUSTOM_POINTS_MAX_PLACES,
   POINTS_PREVIEW_ENTRY_COUNT,
   pointsProfilePreview,
-  type PointsProfile,
+  type PlatformPointsProfile,
   type Squad,
 } from '@poolmaster/shared/domain';
 import type { ChampionshipCalendarView } from '../modules/championship/calendar-service';
@@ -104,8 +104,8 @@ export function toChampionshipCalendarResponse(calendar: ChampionshipCalendarVie
   };
 }
 
-/** A points profile with its settings preview (#2035). */
-function toPointsProfileDto(profile: PointsProfile): PointsProfileDto {
+/** A platform points profile with its settings preview (#2035). */
+function toPointsProfileOptionDto(profile: PlatformPointsProfile): PointsProfileOptionDto {
   return {
     id: profile.id,
     code: profile.code,
@@ -119,7 +119,8 @@ function toPointsProfileDto(profile: PointsProfile): PointsProfileDto {
 /** What the championship settings pick from, with the bounds the custom points form reads (#2035). */
 export function toChampionshipProfilesResponse(view: ChampionshipProfilesView): ChampionshipProfilesResponse {
   return {
-    pointsProfiles: view.pointsProfiles.map(toPointsProfileDto),
+    pointsProfiles: view.pointsProfiles.map(toPointsProfileOptionDto),
+    currentPoints: view.currentPoints,
     championshipProfiles: view.championshipProfiles.map(({ profile, countedContestCount }) => ({
       id: profile.id,
       code: profile.code,

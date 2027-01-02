@@ -8,6 +8,7 @@ import { z } from "zod";
 import { Navigate, useLocation, useNavigate } from "react-router";
 import { AUTH_LIFECYCLE, loginUser } from "@/lib/api";
 import { InvitationCard } from "@/features/leagues/invitation-card";
+import { pathTo } from "@/features/app-shell/navigation/pages";
 import {
   Notice,
   Button,
@@ -37,7 +38,6 @@ import { useAuth } from "./auth-context";
 import { FORGOT_PASSWORD_PATH } from "./auth-paths";
 import { SignUpForm } from "./sign-up-form";
 import { eventPageName } from "@/features/event-pages/event-page-copy";
-import { HOW_TO_PLAY_PATH } from "@/features/event-pages/event-page-paths";
 import { parseStartReturnPath } from "@/features/event-pages/start-path";
 
 const loginFormSchema = zLoginRequest.extend({
@@ -250,7 +250,7 @@ export function AuthHomePage() {
     <div className="space-y-4" data-testid="auth-how-it-works">
       <HowItWorksSteps testId="auth-steps" />
       <div className="flex flex-wrap gap-x-6 gap-y-2">
-        <LinkButton data-testid="auth-how-to-play" size="sm" to={HOW_TO_PLAY_PATH} variant="link">{displayString('page.auth.authHomeHowToPlay')}</LinkButton>
+        <LinkButton data-testid="auth-how-to-play" size="sm" to={pathTo('howToPlay')} variant="link">{displayString('page.auth.authHomeHowToPlay')}</LinkButton>
         <LinkButton data-testid="auth-plans" size="sm" to="/plans" variant="link">{displayString('page.auth.authHomePlans')}</LinkButton>
       </div>
     </div>

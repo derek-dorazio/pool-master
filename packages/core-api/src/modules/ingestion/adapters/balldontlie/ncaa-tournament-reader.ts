@@ -5,14 +5,14 @@
  * the teams lists name no paid tier.
  */
 
-import type { ProviderDateSpan, ProviderEventScope, ProviderSeasonType, Sport } from '@poolmaster/shared/domain';
-import { StartPrecision, DAY_MS } from '@poolmaster/shared/domain';
+import type { ProviderDateSpan, ProviderEventScope, Sport } from '@poolmaster/shared/domain';
+import { DAY_MS, ProviderSeasonType, seasonPlace, StartPrecision } from '@poolmaster/shared/domain';
 import type { GameScoreUpdate } from '@poolmaster/shared/dto';
-import type { ProviderLiveScores, ProviderParticipant, ProviderRegularSeasonGame, ProviderRosterPlayer, SportEvent, SportEventDetail } from '../../core/provider-interface';
+import type { ProviderLiveScores, ProviderParticipant, ProviderRegularSeasonGame, ProviderRosterPlayer, ProviderSeasonEvents, SportEventDetail } from '../../core/provider-interface';
 import { seriesWaitsOnUnread, type UnreadGame } from '../../core/short-game-list';
 import type { FeedRows } from '../../core/sync-write-diagnostics';
 import type { BalldontlieClient, VendorRows } from './balldontlie-client';
-import { everyRow, fieldsOf, unreadGame, usableRows } from './vendor-row';
+import { everyRow, fieldsOf, partlyRead, participantRows, unreadGame, usableRows } from './vendor-row';
 import { CompetitionStatusState } from './competition-status';
 import { calendarDate, dateSpanQuery, joinedRows, START_END_DATE_REQUEST, startsInSpan } from './provider-slot-places';
 import { ncaabBracketGameSchema, ncaaBracketGameSchema, ncaaPlayerListSchema, ncaaTeamListSchema, type NcaaBracketGame, type NcaaGame, type NcaaTournamentLeague } from './ncaa-tournament-contract';
@@ -22,6 +22,7 @@ import {
   listedTeamIds,
   toNcaaFieldParticipants,
   toNcaaGameScoreUpdates,
+  toNcaaListedGamePlays,
   toNcaaListedGameScoreUpdates,
   toNcaaListedParticipants,
   toNcaaListedScheduledGames,
@@ -48,11 +49,23 @@ export class NcaaTournamentReader {
    * date windows (#2155: its conference tournaments'), which name no tournament and are placed by
    * their teams' seats. Nothing when the vendor has neither yet.
    */
-  async seasonEvents(providerSeasonId: string, season: number, _seasonTypes: readonly ProviderSeasonType[], dateWindow: ProviderDateSpan | null): Promise<SportEvent[]> {
-    const [bracket, inWindow] = await Promise.all([this.bracketOf(season), this.gamesIn(dateWindow)]);
-    const games = everyRow(bracket, this.league.paths.bracket);
-    const listed = everyRow(inWindow, this.league.paths.games);
-    return games.length === 0 && listed.length === 0 ? [] : [toNcaaTournamentEvent(this.league, this.sport, providerSeasonId, games, listed)];
+  async seasonEvents(providerSeasonId: string, season: number, _seasonTypes: readonly ProviderSeasonType[], dateWindow: ProviderDateSpan | null): Promise<ProviderSeasonEvents> {
+    const [bracketRows, windowRows] = await Promise.all([this.bracketOf(season), this.gamesIn(dateWindow)]);
+    const bracket = partlyRead(bracketRows, this.league.paths.bracket);
+    const inWindow = partlyRead(usableRows(windowRows, (game) => toNcaaListedGamePlays(this.league, [game])), this.league.paths.games);
+    const placeOf = (raw: unknown) => {
+      const { round } = fieldsOf(raw);
+      return typeof round === 'number' ? seasonPlace(ProviderSeasonType.POSTSEASON, round) : null;
+    };
+    return {
+      rows: bracket.rows.length === 0 && inWindow.rows.length === 0 ? [] : [toNcaaTournamentEvent(this.league, this.sport, providerSeasonId, bracket.rows, inWindow.rows)],
+      failedRows: [],
+      unreadGames: [
+        ...bracket.unread.map((row) => ({ failedRow: unreadGame(row, 'game_id').failedRow, place: placeOf(row.raw) })),
+        // A game of the games list names no place: its window is found by its date and teams.
+        ...inWindow.unread.map((row) => ({ failedRow: unreadGame(row).failedRow, place: null })),
+      ],
+    };
   }
 
   /**
@@ -110,9 +123,8 @@ export class NcaaTournamentReader {
     }));
 
   /** Every Division I team in the league. */
-  async teams(): Promise<ProviderParticipant[]> {
-    const page = await this.client.get(this.league.paths.teams, {}, ncaaTeamListSchema);
-    return page.data.map((team) => toNcaaTeamParticipant(this.league, this.sport, team));
+  async teams(): Promise<FeedRows<ProviderParticipant>> {
+    return participantRows(await this.client.getRows(this.league.paths.teams, {}, ncaaTeamListSchema.shape.data.element), this.league.paths.teams, (team) => toNcaaTeamParticipant(this.league, this.sport, team));
   }
 
   /**
@@ -161,9 +173,14 @@ export class NcaaTournamentReader {
    * list in a Season's first weeks would be taken as the first game, so the January feed check on
    * the paid key (#2029) confirms November's lists hold none.
    */
-  async regularSeasonGames(season: number, span: ProviderDateSpan): Promise<ProviderRegularSeasonGame[]> {
-    const games = everyRow(await this.seasonGamesIn(season, span), this.league.paths.games);
-    // A game listed before its teams are known (#3252) is no first game of anyone's season.
+  async regularSeasonGames(season: number, span: ProviderDateSpan): Promise<FeedRows<ProviderRegularSeasonGame>> {
+    const mapped = (games: readonly NcaaGame[]) => this.regularSeasonGamesOf(games);
+    const { rows, unread } = partlyRead(usableRows(await this.seasonGamesIn(season, span), (game) => mapped([game])), this.league.paths.games);
+    return { rows: mapped(rows), failedRows: unread.map((row) => unreadGame(row).failedRow) };
+  }
+
+  /** Listed games as regular-season games, without one listed before its teams are known (#3252): it is no first game of anyone's season. */
+  private regularSeasonGamesOf(games: readonly NcaaGame[]): ProviderRegularSeasonGame[] {
     return games.flatMap((game) => {
       const teams = listedTeamIds(this.league, game);
       return game.date === undefined || teams === null ? [] : [{

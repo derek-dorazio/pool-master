@@ -16,7 +16,7 @@ import { eventRoundSlots, fixtureSeasonId } from '../../support/event-edition';
 import { sportPlay } from '../../support/sport-play';
 import { AWAY_SIDE, HOME_SIDE, MatchSide, sideNumberOfMatchSide } from '../../support/match-sides';
 import { rowSideTeam, testMatchResults, recordFinal } from '../../support/match-rows';
-import { ProviderSyncFindingCountsResponseSchema, SeasonSlotBracketSeatsResponseSchema, type AdminOverrideActionResponse, type AdminOverrideResponse, type ProviderSyncFindingListResponse } from '@poolmaster/shared/dto';
+import { ProviderSyncFindingCountsResponseSchema, SeasonSlotBracketSeatsResponseSchema, type AdminOverrideActionResponse, type AdminOverrideResponse, type FindingsListResponse } from '@poolmaster/shared/dto';
 import { get, okBody } from '../list-route-seeds';
 // The response as the OpenAPI document states it (contract verification, testing-rules §4).
 import { zSportEventUnplacedGamesResponse } from '@poolmaster/contract/sdk/schemas';
@@ -30,6 +30,7 @@ import { UpcomingStartsService } from '../../../packages/core-api/src/modules/in
 import { FED_FACTS } from '../../support/fed-facts';
 import { adaptersOver, seedUnit } from '../../support/adapters-over';
 import { writtenRowsOf } from '../../support/feed-rows';
+import { syncFindingsIn } from '../../support/findings-rows';
 
 /** The seeded BALLDONTLIE Provider row the syncs' findings are raised under (#3406). */
 let PROVIDER_ROW_ID: string;
@@ -629,7 +630,7 @@ describe('Provider game slate (#1728)', () => {
         await sync([game('g1', 'Bears', 'Lions', 0)]);
         const overrideId = await overrideIdOf(gameOne.id);
         const offered = (await read(admin, overrideId)).actions;
-        const findings = (await getApp().inject({ method: 'GET', url: '/api/v1/ingestion/sync-findings', headers: admin.headers })).json<ProviderSyncFindingListResponse>().findings;
+        const findings = syncFindingsIn((await getApp().inject({ method: 'GET', url: '/api/v1/ingestion/findings', headers: admin.headers })).json<FindingsListResponse>());
 
         const putBack = await act(admin, overrideId, 'put-back', 'Mine was right.');
         const acknowledged = await act(admin, overrideId, 'acknowledgement');

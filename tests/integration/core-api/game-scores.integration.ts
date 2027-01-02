@@ -15,7 +15,7 @@ import type { SportDataProvider } from '../../../packages/core-api/src/modules/i
 import { ProviderRateLimitedError } from '../../../packages/core-api/src/modules/ingestion/core/provider-call-policy';
 import { INGESTION_SCHEDULE_SETTINGS } from '../../../packages/core-api/src/modules/platform/ingestion-config-service';
 import { fakeSportDataProvider, registryWith } from '../../support/fake-sport-data-provider';
-import type { AdminOverrideActionResponse, AdminOverrideResponse, GameScoreUpdate, ProviderSyncFindingListResponse, SlotResettlePreviewResponse } from '@poolmaster/shared/dto';
+import type { AdminOverrideActionResponse, AdminOverrideResponse, GameScoreUpdate, FindingsListResponse, SlotResettlePreviewResponse } from '@poolmaster/shared/dto';
 import { zSaveGameSideLineResponse } from '@poolmaster/contract/sdk/schemas';
 import { SquaresService } from '../../../packages/core-api/src/modules/selections/squares-service';
 import { squaresAutomaticDraw } from '../../../packages/core-api/src/modules/selections/squares-automatic-draw';
@@ -59,6 +59,7 @@ import { beginClosingYearOf } from '../../support/championship-years';
 import { feedWrite } from '../../support/feed-bracket-load';
 import { JOB_UNIT_OF_WORK, TEST_PROVIDER_CALL_TUNING } from '../../support/system-config';
 import type { ProviderLiveScores } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
+import { syncFindingsIn } from '../../support/findings-rows';
 
 /** The seeded BALLDONTLIE Provider row the syncs' findings are raised under (#3406), read once the database is set up. */
 let PROVIDER_ROW_ID: string;
@@ -2014,8 +2015,8 @@ describe('period scores from the feed (#2476)', () => {
         await enterThreeQuarters();
         await live(quartersOf(FEED_ONE));
         const homeId = await onlyOverride(event.id, HOME_SIDE, AdminOverrideStatus.CLOSED);
-        const rowOf = async () => expectDefined((await getApp().inject({ method: 'GET', url: '/api/v1/ingestion/sync-findings/', headers: admin.headers })).json<ProviderSyncFindingListResponse>()
-          .findings.find((finding) => finding.adminOverride?.id === homeId), 'the replaced fill\'s finding');
+        const rowOf = async () => expectDefined(syncFindingsIn((await getApp().inject({ method: 'GET', url: '/api/v1/ingestion/findings/', headers: admin.headers })).json<FindingsListResponse>())
+          .find((finding) => finding.adminOverride?.id === homeId), 'the replaced fill\'s finding');
         const before = await rowOf();
 
         expect((await enter(HOME_SIDE, [7])).statusCode).toBe(200);
@@ -2306,8 +2307,8 @@ describe('period scores from the feed (#2476)', () => {
         const before = await overrides();
 
         const closed = await read(admin, overrideId);
-        const row = expectDefined((await getApp().inject({ method: 'GET', url: '/api/v1/ingestion/sync-findings/', headers: admin.headers })).json<ProviderSyncFindingListResponse>()
-          .findings.find((finding) => finding.adminOverride?.id === overrideId && finding.kind === ProviderSyncFindingKind.FEED_DISAGREES_WITH_OVERRIDE), 'the correction\'s finding');
+        const row = expectDefined(syncFindingsIn((await getApp().inject({ method: 'GET', url: '/api/v1/ingestion/findings/', headers: admin.headers })).json<FindingsListResponse>())
+          .find((finding) => finding.adminOverride?.id === overrideId && finding.kind === ProviderSyncFindingKind.FEED_DISAGREES_WITH_OVERRIDE), 'the correction\'s finding');
         const removal = await act(admin, overrideId, 'removal');
 
         expect(closed.yearClosed).toBe(true);
@@ -3073,7 +3074,7 @@ describe('PrismaAdminOverrideRepository (#3281)', () => {
     // One bracket for both runs: each run adds its own replaced fills, so the larger shows more rows.
     const { event, first, second } = await gamesWithSides();
     await expectConstantQueries({
-      route: 'GET /api/v1/ingestion/sync-findings/',
+      route: 'GET /api/v1/ingestion/findings/',
       seed: async (rows) => {
         const sides = [...first.sideResultIds, ...second.sideResultIds];
         // Every fact in turn: a kickoff, a side's period scores, a side's final score.
@@ -3095,8 +3096,8 @@ describe('PrismaAdminOverrideRepository (#3281)', () => {
         })), HELD_AT);
         return createTestUser({ isRootAdmin: true });
       },
-      call: (rootAdmin) => getApp().inject({ method: 'GET', url: '/api/v1/ingestion/sync-findings/', headers: rootAdmin.headers }),
-      rowsShown: (response) => response.json<ProviderSyncFindingListResponse>().findings.filter((finding) => finding.actions.includes(ProviderSyncFindingAction.ACKNOWLEDGE_REPLACED_FILL)).length,
+      call: (rootAdmin) => getApp().inject({ method: 'GET', url: '/api/v1/ingestion/findings/', headers: rootAdmin.headers }),
+      rowsShown: (response) => syncFindingsIn(response.json<FindingsListResponse>()).filter((finding) => finding.actions.includes(ProviderSyncFindingAction.ACKNOWLEDGE_REPLACED_FILL)).length,
     });
   });
 

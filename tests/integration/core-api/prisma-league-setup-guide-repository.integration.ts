@@ -5,7 +5,8 @@
  * each written once and never moved by a later call. No mocks.
  */
 import { randomUUID } from 'node:crypto';
-import { InviteType, LeagueMembershipStatus, LeagueRole } from '@poolmaster/shared/domain';
+import { InviteType, LeagueMembershipStatus, LeagueRole, Sport } from '@poolmaster/shared/domain';
+import { insertTestSportLeague } from '../../support/test-sport-league';
 import { cleanupTestData, createTestUser, eachCallAsWriteRoute, getPrisma, integrationAdapters, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 
 beforeAll(() => setupIntegrationTests());
@@ -50,7 +51,7 @@ describe('PrismaLeagueSetupGuideRepository.readFacts', () => {
     const { league } = await seedLeague();
     const other = await seedLeague();
     const joiner = await createTestUser();
-    const sportLeague = await getPrisma().sportLeague.findFirstOrThrow({ select: { id: true } });
+    const sportLeague = await getPrisma().sportLeague.findFirstOrThrow({ where: { isActive: true }, select: { id: true } });
     const joined = await getPrisma().leagueMembership.create({ data: { leagueId: league.id, userId: joiner.user.id, role: LeagueRole.MEMBER, status: LeagueMembershipStatus.ACTIVE } });
     await getPrisma().leagueFavoriteSportLeague.create({ data: { leagueId: league.id, sportLeagueId: sportLeague.id } });
 
@@ -59,6 +60,17 @@ describe('PrismaLeagueSetupGuideRepository.readFacts', () => {
 
     await getPrisma().leagueMembership.update({ where: { id: joined.id }, data: { status: LeagueMembershipStatus.INACTIVE } });
     await expect(repository().readFacts(league.id)).resolves.toMatchObject({ hasMemberBeyondFirst: false });
+  });
+
+  it('sees no favorite in a league whose only one is a sport league that is off, as League settings shows it, and sees it again once it is on', async () => {
+    const { league } = await seedLeague();
+    const sportLeague = await insertTestSportLeague(getPrisma(), { sport: Sport.GOLF, name: `Guide Tour ${randomUUID().slice(0, 8)}`, timeZone: 'UTC' });
+    await getPrisma().sportLeague.update({ where: { id: sportLeague.id }, data: { isActive: false } });
+    await getPrisma().leagueFavoriteSportLeague.create({ data: { leagueId: league.id, sportLeagueId: sportLeague.id } });
+
+    await expect(repository().readFacts(league.id)).resolves.toMatchObject({ hasFavorite: false });
+    await getPrisma().sportLeague.update({ where: { id: sportLeague.id }, data: { isActive: true } });
+    await expect(repository().readFacts(league.id)).resolves.toMatchObject({ hasFavorite: true });
   });
 
   it('answers null for a league that does not exist', async () => {

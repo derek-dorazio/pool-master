@@ -13,7 +13,7 @@ import type { BalldontlieQuery, UnreadVendorRow, VendorRows } from './balldontli
 import { CompetitionStatusState } from './competition-status';
 import { participantFeedId } from './participant-feed-id';
 import { dateSpanQuery, joinedRows, seasonTypeReads, startsInSpan, type DateSpanRequest, type SeasonTypeRequest } from './provider-slot-places';
-import type { ProviderLiveScores, ProviderParticipant, ProviderRegularSeasonGame, ProviderPlayoffSeed, ProviderRosterPlayer, SportEvent, SportEventDetail } from '../../core/provider-interface';
+import type { ProviderLiveScores, ProviderParticipant, ProviderRegularSeasonGame, ProviderPlayoffSeed, ProviderRosterPlayer, SportEventDetail, ProviderSeasonEvents } from '../../core/provider-interface';
 import type { FeedRows } from '../../core/sync-write-diagnostics';
 import {
   toPlayoffsEvent,
@@ -32,7 +32,7 @@ import {
   type PostseasonGames,
   type PlayoffTeam,
 } from './series-playoffs';
-import { everyRow, fieldsOf, unreadGame } from './vendor-row';
+import { everyRow, fieldsOf, partlyRead, participantRows, unreadGame } from './vendor-row';
 import { weekEventDetail } from './week-event-detail';
 
 /** A league's own reads, normalized. */
@@ -62,7 +62,7 @@ export interface PlayoffsSource {
    */
   games(season: number, filter: BalldontlieQuery): Promise<VendorRows<ListedPlayoffGame>>;
   /** Every team of the league. */
-  teams(): Promise<PlayoffTeam[]>;
+  teams(): Promise<VendorRows<PlayoffTeam>>;
   /**
    * Each team's playoff seed as the league's feed sends it for a season, by the team's feed id
    * (`participantFeedId`), for a league whose feed sends seeds (the WNBA's `playoff_seed`); a team it seeds nowhere is
@@ -97,10 +97,16 @@ export class PlayoffsReader {
    * One Season's playoffs as its slate, named by the Season's provider id (the events sync asks
    * for a Season by its id, #2003). A season whose postseason has no game scheduled yet lists nothing.
    */
-  async seasonEvents(providerSeasonId: string, season: number, seasonTypes: readonly ProviderSeasonType[]): Promise<SportEvent[]> {
+  async seasonEvents(providerSeasonId: string, season: number, seasonTypes: readonly ProviderSeasonType[]): Promise<ProviderSeasonEvents> {
     const { rows: games, unread } = await this.postseasonGames(season, seasonTypes);
-    everyRow({ rows: [], unread }, GAMES_LIST);
-    return games.series.length + games.playIn.length === 0 ? [] : [toPlayoffsEvent(this.sport, providerSeasonId, games)];
+    const listsNone = games.series.length + games.playIn.length === 0;
+    if (listsNone) everyRow({ rows: [], unread }, GAMES_LIST);
+    return {
+      rows: listsNone ? [] : [toPlayoffsEvent(this.sport, providerSeasonId, games)],
+      failedRows: [],
+      // The vendor names no round: a series' slot is found by the pair its match holds, so none is named here.
+      unreadGames: unread.map((row) => ({ failedRow: unreadGame(row).failedRow, place: null })),
+    };
   }
 
   /**
@@ -139,14 +145,16 @@ export class PlayoffsReader {
    * A season's regular-season games starting in a span (#2142, 26.4), each with its id, start,
    * teams and whether it is completed (`regularSeasonRows`).
    */
-  async regularSeasonGames(season: number, span: ProviderDateSpan): Promise<ProviderRegularSeasonGame[]> {
-    return everyRow(await this.regularSeasonRows(season, span), GAMES_LIST).map((game) => ({
+  async regularSeasonGames(season: number, span: ProviderDateSpan): Promise<FeedRows<ProviderRegularSeasonGame>> {
+    const { rows, unread } = partlyRead(await this.regularSeasonRows(season, span), GAMES_LIST);
+    const games = rows.map((game) => ({
       providerGameId: String(game.id),
       startsAt: new Date(game.start),
       startsAtPrecision: game.startPrecision,
       completed: game.state === CompetitionStatusState.FINAL,
       teams: [participantFeedId(game.home.id), participantFeedId(game.away.id)] as const,
     }));
+    return { rows: games, failedRows: unread.map((row) => unreadGame(row).failedRow) };
   }
 
   /**
@@ -187,8 +195,8 @@ export class PlayoffsReader {
   }
 
   /** Every team of the league. */
-  async teams(): Promise<ProviderParticipant[]> {
-    return (await this.source.teams()).map((team) => toPlayoffsTeamParticipant(this.sport, team));
+  async teams(): Promise<FeedRows<ProviderParticipant>> {
+    return participantRows(await this.source.teams(), TEAMS_LIST, (team) => toPlayoffsTeamParticipant(this.sport, team));
   }
 
   /** Every game of a season's postseason, with its teams, state and score. */
@@ -226,6 +234,7 @@ export class PlayoffsReader {
 
 /** What a refused list is called in its error: the reader is handed games, not their path. */
 const GAMES_LIST = 'games';
+const TEAMS_LIST = 'teams';
 
 /**
  * Whether a game that could not be read may be one a read keeps: unless what it does say puts it in

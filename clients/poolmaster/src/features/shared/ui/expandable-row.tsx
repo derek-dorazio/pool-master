@@ -100,7 +100,7 @@ export function ExpandableRow({
           aria-controls={panelId}
           aria-expanded={isOpen}
           aria-label={label}
-          className="absolute inset-0 rounded-[inherit] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+          className="absolute inset-0 rounded-[inherit] focus-ring-inset"
           data-testid={toggleTestId ?? (testId ? `${testId}-toggle` : undefined)}
           onClick={toggle}
           ref={toggleRef}

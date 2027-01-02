@@ -178,6 +178,8 @@ function job(overrides: Partial<ActivityJobDto> = {}): ActivityJobDto {
     runAt: at,
     createdAt: at,
     completedAt: at,
+    itemCount: null,
+    itemErrorCount: 0,
     lastError: null,
     trigger: 'SCHEDULE',
     startedBy: null,
@@ -364,8 +366,8 @@ describe('Event page syncs', () => {
   const syncedOverview = eventOverview({
     syncHealth: 'OK',
     syncs: [
-      { kind: 'FIELD', health: 'OK', mode: 'SCHEDULE', offReason: null, providerName: 'BALLDONTLIE', action: 'SYNC_NOW', expectedGapMinutes: null, documentDownloads: [], lastRun: { id: 'run-1', status: 'COMPLETED', createdAt: '2026-05-01T09:00:00.000Z', startedAt: '2026-05-01T09:00:00.000Z', outcomeCode: null, errorMessage: null, changedCount: 4 } },
-      { kind: 'SCORES', health: 'NOT_RUN_YET', mode: 'WEBHOOK', offReason: null, providerName: 'BALLDONTLIE', action: 'SYNC_NOW', expectedGapMinutes: null, documentDownloads: [], lastRun: null },
+      { kind: 'FIELD', health: 'OK', mode: 'SCHEDULE', offReason: null, providerName: 'BALLDONTLIE', action: 'SYNC_NOW', expectedGapMinutes: null, documentDownload: null, lastRun: { id: 'run-1', status: 'COMPLETED', createdAt: '2026-05-01T09:00:00.000Z', startedAt: '2026-05-01T09:00:00.000Z', outcomeCode: null, errorMessage: null, changedCount: 4 } },
+      { kind: 'SCORES', health: 'NOT_RUN_YET', mode: 'WEBHOOK', offReason: null, providerName: 'BALLDONTLIE', action: 'SYNC_NOW', expectedGapMinutes: null, documentDownload: null, lastRun: null },
     ],
   });
 
@@ -412,7 +414,7 @@ describe('Event page syncs', () => {
   it('leads a sync run by loaded documents to the load screen for this event, with its last loaded document to start from', async () => {
     const overview = eventOverview({
       syncHealth: 'OK',
-      syncs: [{ kind: 'FIELD', health: 'OK', mode: 'ON_LOAD', offReason: null, providerName: 'Poolmaster documents', action: 'LOAD_DOCUMENT', expectedGapMinutes: null, documentDownloads: ['LAST_LOADED'], lastRun: null }],
+      syncs: [{ kind: 'FIELD', health: 'OK', mode: 'ON_LOAD', offReason: null, providerName: 'Poolmaster documents', action: 'LOAD_DOCUMENT', expectedGapMinutes: null, documentDownload: 'LAST_LOADED', lastRun: null }],
     });
     renderEventPage('/manage/sports/golf/events/tour-1/field', { event: tournament({ syncKinds: [] }), overview, synced: true });
 
@@ -574,7 +576,7 @@ describe('Event page Release checks dialog', () => {
     expect(dialog).toHaveTextContent('Automatic');
     expect(dialog).toHaveTextContent('Hourly from');
     expect(dialog).toHaveTextContent('held');
-    expect(within(dialog).getByTestId('root-admin-event-release-check-TIERS_ASSIGNED')).toHaveTextContent('3 participants without a tier');
+    expect(within(dialog).getByTestId('root-admin-event-release-check-TIERS_ASSIGNED')).toHaveTextContent('3 active participant(s) have no tier');
     expect(within(dialog).getByTestId('root-admin-event-release-check-TIERS_ASSIGNED')).toContainElement(within(dialog).getByLabelText('Failed'));
     expect(within(dialog).getByTestId('root-admin-event-release-check-FIELD_LOADED')).toContainElement(
       within(within(dialog).getByTestId('root-admin-event-release-check-FIELD_LOADED')).getByLabelText('Passed'),
@@ -615,7 +617,7 @@ describe('Event page Release checks dialog', () => {
     const dialog = await openReleaseChecks();
     const seats = within(dialog).getByTestId('root-admin-event-release-check-SEATS_FILLED');
     expect(seats).toHaveTextContent('Every bracket seat filled');
-    expect(seats).toHaveTextContent('2 bracket seats empty');
+    expect(seats).toHaveTextContent('2 bracket seat(s) have no team');
     expect(seats).toHaveTextContent('Warning only');
     expect(within(dialog).getByTestId('root-admin-sport-event-release')).toBeEnabled();
   });

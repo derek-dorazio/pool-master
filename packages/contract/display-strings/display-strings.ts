@@ -12,6 +12,7 @@ import {
   type CupWords,
   type DisplayStringArgs,
   type DisplayStringKey,
+  type DisplayStrings,
   type EnumLabelOptions,
   type EnumWithLines,
   type ProfileIdentity,
@@ -70,6 +71,15 @@ export function refusalWords<E extends RefusalEnumName>(enumName: E, code: Share
  */
 export function enumLine<E extends EnumWithLines>(enumName: E, code: SharedEnums[E], locale?: string | null): string {
   return appDisplayStrings.enumLine(enumName, code, locale);
+}
+
+/**
+ * An API error's words, its own (`error.<CODE>`) or a screen's for it, filled with the facts the
+ * refusal states and the values the screen passes; undefined when they name one that is missing,
+ * so a sentence with a hole in it is never shown.
+ */
+export function errorWords(...args: Parameters<DisplayStrings['errorWords']>): string | undefined {
+  return appDisplayStrings.errorWords(...args);
 }
 
 /**

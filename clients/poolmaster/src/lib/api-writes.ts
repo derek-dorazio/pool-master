@@ -10,8 +10,7 @@ import {
 } from '@tanstack/react-query';
 import { useCallback, useId, useMemo, useState } from 'react';
 import { displayString } from '@poolmaster/contract/display-strings';
-import { isApiErrorCode } from '@poolmaster/contract';
-import { ApiError, ApiUnexpectedAnswerError, errorCodeMessage, isRefusal, type ExtractErrorMessageOptions } from './errors';
+import { ApiError, ApiUnexpectedAnswerError, isRefusal, refusalWordsOf, type ExtractErrorMessageOptions } from './errors';
 import { getLogger } from './logger';
 import { showToast, type ToastMessage } from './toast-store';
 
@@ -301,6 +300,15 @@ export function apiWrite<TAnswer, TRequest extends WriteRequest, TShown = undefi
 }
 
 /**
+ * The definition a form holds when it saves nothing and only goes to an address (`FormDialog`'s
+ * `goes`). It is never run: running it is a mistake, and rejects.
+ */
+export function nothingWritten<TAnswer, TRequest extends WriteRequest>(): ApiWrite<TAnswer, TRequest> {
+  const mutationOf: GeneratedMutation<TAnswer, TRequest> = () => ({ mutationFn: () => Promise.reject(new Error('A form that only goes writes nothing.')) });
+  return { mutationOf, effects: { invalidates: () => [], log: { feature: 'shared-form', action: 'form.goes' } }, saved: null, refused: {} };
+}
+
+/**
  * Defines a step: a write whose result is a page, so it says nothing of its own. There are
  * seven: sign in, sign out, the token refresh, an unsubscribe link, forgot password, reset
  * password and undo email change. A save is never a step, and nothing in the types stops one
@@ -372,7 +380,8 @@ function refusalWords<TRequest, TShown>(error: Error, by: WriteRefusedBy<TReques
   const refused = wordsOf(by, request, shown);
   // The API answered 2xx with no body: the write may have been saved, so it keeps its own words and never says "did not go through".
   if (error instanceof ApiUnexpectedAnswerError) return error.message;
-  if (error instanceof ApiError && error.code !== undefined && isApiErrorCode(error.code)) return errorCodeMessage(error.code, refused);
+  const words = error instanceof ApiError ? refusalWordsOf(error, refused) : undefined;
+  if (words !== undefined) return words;
   const sentence = refused.fallback === undefined || refused.fallback === '' ? displayString('page.shared.writeRefused') : refused.fallback;
   return isRefusal(error) ? sentence : displayString('page.shared.writeFailedTryAgain', { sentence });
 }

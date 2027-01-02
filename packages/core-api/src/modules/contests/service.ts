@@ -100,6 +100,7 @@ import {
   matchHomeAwayOf,
   matchScoreOf,
   currentCoveredSlot,
+  slotsPlayed,
   tiebreakerGuessIssue,
   formatTiebreakerGuess,
   GamePickBasis,
@@ -119,6 +120,7 @@ import {
   canDeleteContest,
   canOpenContest,
   contestPodiumPlace,
+  finalSlotOf,
   countedForContest,
   boardCheckTimesOf,
   soonestAfter,
@@ -755,7 +757,7 @@ export class ContestService {
   findCurrentSlotIds(contests: readonly ContestWithCoverage[]): Map<string, string> {
     const now = this.now();
     return new Map(contests.flatMap((contest) => {
-      const current = currentCoveredSlot(contest.coveredSlots, now);
+      const current = currentCoveredSlot(slotsPlayed(contest.coveredSlots), now);
       return current ? [[contest.id, current.seasonSlotId] as const] : [];
     }));
   }
@@ -1434,6 +1436,7 @@ export class ContestService {
         standsLevel,
         eventCancelled: event.status === SportEventStatus.CANCELLED,
         finalTotalPoints,
+        tiebreakerSeriesFormat: finalSlotOf(contest.coveredSlots)?.seriesFormat ?? null,
         entries: entries.sort((left, right) => left.position - right.position || left.entryNumber - right.entryNumber || left.entryName.localeCompare(right.entryName)),
       },
     });

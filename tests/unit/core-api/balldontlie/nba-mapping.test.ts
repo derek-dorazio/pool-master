@@ -1,7 +1,7 @@
 import { StartPrecision } from '@poolmaster/shared/domain';
 import { CompetitionStatusState } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/competition-status';
 import { nbaGameListSchema, nbaTeamListSchema } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/nba-contract';
-import { toNbaPlayoffGame, toNbaPlayoffTeam, toNbaPlayoffTeams } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/nba-mapping';
+import { toNbaPlayoffGame, toNbaPlayoffTeam } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/nba-mapping';
 import { toPlayInGames, toPlayoffSeriesGames, hasTeams } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/series-playoffs';
 import { readRecordedResponse } from '../../../support/balldontlie-vendor-spec';
 import { BALLDONTLIE_PATHS } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-endpoints';
@@ -73,7 +73,7 @@ describe('NBA playoffs normalizers', () => {
       ],
     });
 
-    expect(toNbaPlayoffTeams(page.data, BALLDONTLIE_PATHS.nba.teams).map((team) => team.name)).toEqual(['Oklahoma City Thunder', 'Chicago Stags', 'Baltimore Bullets', 'Indiana Pacers']);
+    expect(page.data.map((team) => toNbaPlayoffTeam(team, BALLDONTLIE_PATHS.nba.teams).name)).toEqual(['Oklahoma City Thunder', 'Chicago Stags', 'Baltimore Bullets', 'Indiana Pacers']);
   });
 });
 
@@ -93,6 +93,6 @@ describe('NBA games and teams as the live feed sends them (recorded, #2797)', ()
   it('reads every row of the recorded teams list, defunct franchises included, which hold no game of a current Season and so get no Season row', () => {
     const teams = nbaTeamListSchema.parse(readRecordedResponse('nba', 'recorded-teams.json')).data;
     expect(teams.length).toBeGreaterThan(30);
-    expect(toNbaPlayoffTeams(teams, BALLDONTLIE_PATHS.nba.teams)).toHaveLength(teams.length);
+    expect(teams.map((team) => toNbaPlayoffTeam(team, BALLDONTLIE_PATHS.nba.teams).name)).toEqual(teams.map((team) => team.full_name));
   });
 });

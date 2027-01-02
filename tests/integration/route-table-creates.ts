@@ -184,7 +184,7 @@ const BUILDERS: Readonly<Partial<Record<string, (context: CreateContext) => Prom
   createPlatformTierProfile: ({ world }) => {
     // TEST_ marks it a test profile, which the seeded-profile checks leave out.
     const code = `TEST_RT_${fresh().toUpperCase()}`;
-    return Promise.resolve({ caller: world.rootAdmin, url: '/api/v1/tier-profiles/', payload: { type: 'EQUAL_GROUPS', tierCount: 2, tierSize: 5, lastTier: 'ALL_REMAINING', lastTierMax: null, code, name: code, description: 'Route table double submit', sources: ['RANKING'] } });
+    return Promise.resolve({ caller: world.rootAdmin, url: '/api/v1/tier-profiles/', payload: { type: 'EQUAL_GROUPS', tierCount: 2, tierSize: 5, lastTier: 'ALL_REMAINING', code, name: code, description: 'Route table double submit', sources: ['RANKING'] } });
   },
 };
 

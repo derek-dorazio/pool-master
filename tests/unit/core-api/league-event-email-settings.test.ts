@@ -36,11 +36,11 @@ describe('LeagueEventEmailSettingsService', () => {
       sportLeagues: sportLeagueReadsOf([pgaTour, nascar]),
       planEntitlements: createPlanEntitlements({ leagues: world.leagues, ...PLAN_DEFINITION_PORTS }, () => PLAN_SETTINGS.defaults('test')),
     });
-    const leagueSettings = new LeagueSettingsService({ emailTemplateDefinitions, leagues: world.leagues, memberships: world.memberships, favorites });
+    const leagueSettings = new LeagueSettingsService({ emailTemplateDefinitions, leagues: world.leagues, memberships: world.memberships, favorites, sportLeagues: { findActiveNames: async () => [{ id: nascar.id, name: nascar.name }, { id: pgaTour.id, name: pgaTour.name }] } });
     return { world, saved, settings, leagueSettings };
   }
 
-  it('answers what the settings pages show: the active commissioners earliest joiner first, neither a member nor one who left, and the favorites in the order the store keeps them', async () => {
+  it('answers what the settings pages show: the active commissioners earliest joiner first, neither a member nor one who left, the sport leagues to choose favorites from, and the favorites, both in the order the stores keep them', async () => {
     const { world, saved, leagueSettings } = setup();
     const league = world.addLeague();
     const join = (firstName: string, joinedAt: string, role: LeagueRole = LeagueRole.COMMISSIONER, status: LeagueMembershipStatus = LeagueMembershipStatus.ACTIVE) => {
@@ -57,6 +57,7 @@ describe('LeagueEventEmailSettingsService', () => {
     const settings = await leagueSettings.settingsOf(league.id);
 
     expect(settings.commissioners.map(({ id, firstName }) => [id, firstName])).toEqual([[first, 'First'], [later, 'Later']]);
+    expect(settings.choosableSportLeagues).toEqual([{ id: nascar.id, name: 'NASCAR Cup Series' }, { id: pgaTour.id, name: 'PGA Tour' }]);
     expect(settings.favoriteSportLeagueIds).toEqual([nascar.id, pgaTour.id]);
   });
 
@@ -87,17 +88,17 @@ describe('LeagueEventEmailSettingsService', () => {
     expect(saved.get(league.id)).toEqual([]);
   });
 
-  it('refuses turning the weekly digest on for a plan without "Coming up soon" emails, naming the feature and changing nothing', async () => {
+  it('refuses turning the weekly digest on for a plan without the event notices, naming the feature and changing nothing', async () => {
     const { world, saved, settings } = setup();
     const league = world.addLeague({ plan: LeaguePlan.FREE });
 
     await expect(settings.update(league.id, { favoriteSportLeagueIds: [pgaTour.id], eventEmailDelivery: EventEmailDelivery.WEEKLY_DIGEST }))
-      .rejects.toMatchObject({ code: 'PLAN_FEATURE_NOT_INCLUDED', details: { feature: PlanFeature.EMAIL_EVENT_COMING_UP } });
+      .rejects.toMatchObject({ code: 'PLAN_FEATURE_NOT_INCLUDED', details: { feature: PlanFeature.EMAIL_EVENT_NOTICES } });
     expect(saved.has(league.id)).toBe(false);
     expect((await world.leagues.findById(league.id))?.eventEmailDelivery).toBe(EventEmailDelivery.PER_EVENT);
   });
 
-  it('saves the favorites on a plan without "Coming up soon" emails when the delivery sent is one email per event, or the digest the league already has', async () => {
+  it('saves the favorites on a plan without the event notices when the delivery sent is one email per event, or the digest the league already has', async () => {
     const { world, saved, settings } = setup();
     const perEvent = world.addLeague({ plan: LeaguePlan.FREE });
     const digest = world.addLeague({ plan: LeaguePlan.FREE, eventEmailDelivery: EventEmailDelivery.WEEKLY_DIGEST });

@@ -153,6 +153,7 @@ import { EventBoxScoreSync } from '../modules/ingestion/stats/event-box-score-sy
 import { FetchingJobRunMarks } from '../modules/ingestion/persistence/provider-sync-run-ledger';
 import { GameBoxScoreSync } from '../modules/ingestion/stats/game-box-score-sync';
 import { activityModule } from '../modules/activity/routes';
+import { activityJobModule } from '../modules/activity/job-routes';
 import { requestLimitPlugin } from '../plugins/request-limit';
 import { clientLogTuning } from './request-limit-tuning';
 import { ActivityService } from '../modules/activity/activity-service';
@@ -714,7 +715,7 @@ export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges
   });
   const memberDirectoryService = new MemberDirectoryService(ports.leagueMemberships, ports.users);
   const leaguePlanService = new LeaguePlanService({ now: now, leagues: ports.leagues, planEntitlements, logger: app.log });
-  const leagueSettingsService = new LeagueSettingsService({ emailTemplateDefinitions: ports.emailTemplateDefinitions, leagues: ports.leagues, memberships: ports.leagueMemberships, favorites: ports.leagueFavoriteSportLeagues });
+  const leagueSettingsService = new LeagueSettingsService({ emailTemplateDefinitions: ports.emailTemplateDefinitions, leagues: ports.leagues, memberships: ports.leagueMemberships, favorites: ports.leagueFavoriteSportLeagues, sportLeagues: ports.sportLeagues });
   const leagueEventEmailSettingsService = new LeagueEventEmailSettingsService({
     leagues: ports.leagues,
     favorites: ports.leagueFavoriteSportLeagues,
@@ -1340,6 +1341,7 @@ export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges
   });
   app.register(upcomingStartsModule, { prefix: '/api/v1/ingestion/upcoming-starts', upcomingStarts: new UpcomingStartsService({ reader: ports.upcomingStarts, overrides: ports.adminOverrides, now: now }) });
   app.register(activityModule, { prefix: '/api/v1/activity', activity, jobs: followUpJobs });
+  app.register(activityJobModule, { prefix: '/api/v1/activity/jobs', activity, jobs: followUpJobs });
   app.register(customersModule, {
     prefix: '/api/v1/customers',
     customers: new CustomerService({ now: now, planEntitlements, leagues: ports.leagues, memberships: ports.leagueMemberships, contests: ports.contests, users: ports.users, logger: app.log }),

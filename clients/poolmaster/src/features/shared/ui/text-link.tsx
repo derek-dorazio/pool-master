@@ -36,7 +36,7 @@ export function TextLink({ children, size = "inherit", testId, to, truncate = fa
     <Text {...look} asChild size={size} truncate={truncate}>
       <Link
         className={cn(
-          "rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+          "rounded-sm focus-ring",
           underline === "always" ? "underline" : "hover:underline",
           PHONE_REACH,
         )}

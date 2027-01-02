@@ -2,7 +2,7 @@ import { displayString } from '@poolmaster/contract/display-strings';
 import { LeaderboardKind, PickOutcome, SurvivorWeekOutcome } from '@poolmaster/contract';
 import type { ContestDetailDto, ContestEntryStandingDetailDto } from '@/lib/api';
 import { Text, formatDateTimeDisplay, formatScoredPoints, useDisplayPreferences } from '@/features/shared/ui';
-import { contestRosterParticipantNoun, contestScoreUnit } from '../contest-sport';
+import { contestRosterParticipantNoun } from '../contest-sport';
 import { EventScheduleChip } from '../event-schedule-chip';
 import { teamLabel, teamNamesByFieldRow, teamsOnGames } from '@/lib/game-names';
 import { pickEmBoardGames, pickLabel, reportMissingTeam, teamNameIn } from '../pick-em-board';
@@ -128,7 +128,7 @@ export function EntryStandingBody({ contest, entry, isMine }: EntryStandingBodyP
             currentRoundNumber={picks.currentRoundNumber}
             games={picks.games}
             isOwnEntry={isMine}
-            tiebreaker={{ value: picks.tiebreakerValue, unit: contestScoreUnit(sport) }}
+            tiebreaker={{ value: picks.tiebreakerValue, format: picks.tiebreakerSeriesFormat, sport }}
           />
         </div>
       );

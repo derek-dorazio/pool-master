@@ -62,6 +62,14 @@ describe("a refusal's details on the form", () => {
     expect(screen.getByTestId("join-message")).toBeEmptyDOMElement();
   });
 
+  it("says a refusal of a note nothing can keep under the note field, which takes the keyboard (#4653)", async () => {
+    show({ error: refusal("ADMIN_OVERRIDE_NOTE_UNUSED", { field: "note" }), drawsNote: true });
+    press();
+    await waitFor(() => expect(screen.getByTestId("join-note")).toHaveAccessibleDescription("A note is kept only with a value you are correcting. Change one, or clear the note."));
+    await waitFor(() => expect(screen.getByTestId("join-note")).toHaveFocus());
+    expect(screen.getByTestId("join-message")).toBeEmptyDOMElement();
+  });
+
   it("clears the field's refusal once the person types again", async () => {
     show({ error: refusal("SQUAD_NAME_TAKEN", { field: "teamName" }) });
     press();

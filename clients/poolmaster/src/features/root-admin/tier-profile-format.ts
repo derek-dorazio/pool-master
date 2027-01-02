@@ -3,8 +3,8 @@ import { PlatformTierProfileLastTier, TierProfileType, type FieldOrderBasis } fr
 import type { PlatformTierProfileDto } from '@/lib/api';
 
 /** "All remaining", or "Capped at 15" with the most the last tier takes. */
-export function describeLastTier(profile: { lastTier: PlatformTierProfileLastTier; lastTierMax: number | null }): string {
-  return profile.lastTier === PlatformTierProfileLastTier.CAPPED && profile.lastTierMax !== null
+export function describeLastTier(profile: Extract<PlatformTierProfileDto, { type: typeof TierProfileType.EQUAL_GROUPS }>): string {
+  return profile.lastTier === PlatformTierProfileLastTier.CAPPED
     ? `Capped at ${profile.lastTierMax}`
     : enumLabel('PlatformTierProfileLastTier', profile.lastTier);
 }

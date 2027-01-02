@@ -139,6 +139,7 @@ export function toRosterPickPreviewResponse(preview: LineupPreview): RosterPickP
     contestType: preview.contestType,
     rosterSize: preview.rosterSize,
     selectionGroups: preview.selectionGroups.map(toSelectionGroupDto),
+    sportEventParticipantIds: preview.sportEventParticipantIds,
     pickCount: preview.pickCount,
     isComplete: preview.isComplete,
     lineupSummary: preview.lineupSummary,

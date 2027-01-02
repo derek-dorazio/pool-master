@@ -3,6 +3,8 @@ import { zCreateContestRequest } from '@poolmaster/contract/sdk/schemas';
 import { describe, expect, it } from 'vitest';
 import { RULES_LIMITS, tieredChoices } from '@/test/rules-bounds';
 import { contestNamePart, contestSetupPart, type ContestSetup } from './contest-form';
+import { isPickEmScoring } from './contest-scoring-settings';
+import { squaresBoxLimitRulesOf } from './contest-rules/squares';
 
 // What Create and Edit contest send and say for each contest type's rules, from what its form holds.
 
@@ -29,6 +31,7 @@ function setupOf(configuration: Configuration, { limits = {}, ...overrides }: Pa
   const vocabulary = sportVocabulary(Sport.GOLF);
   return contestSetupPart({
     byeCountsAsWin: false,
+    games: { canEndTied: false, periods: null },
     configuration,
     fixedEntryLimit: null,
     rules: { limits: { ...RULES_LIMITS, ...limits }, participant: vocabulary.participant, salaryCap: 50_000, tierCount: 6, tieredRosterChoices: tieredChoices(6, 5) },
@@ -120,5 +123,18 @@ describe('a contest form\'s name', () => {
 
     expect(name.read(name.values)).toEqual({ name: 'Masters Tournament Tiered' });
     expect(name.read({ name: '' })).toBeNull();
+  });
+});
+
+describe('which contest a rule or a scoring is for', () => {
+  const otherTypes = Object.values(ContestType).filter((contestType) => contestType !== ContestType.SQUARES);
+
+  it('reads the box limit from a squares contest, and from no other contest type', () => {
+    expect(squaresBoxLimitRulesOf(PRESETS.SQUARES)).toEqual({ contestType: ContestType.SQUARES, maxSquaresPerEntry: 10 });
+    expect(otherTypes.map((contestType) => squaresBoxLimitRulesOf(PRESETS[contestType]))).toEqual(otherTypes.map(() => null));
+  });
+
+  it('takes only a correct pick scoring that carries its settings as a pick\'em\'s, so not a survivor\'s', () => {
+    expect(Object.values(ContestType).filter((contestType) => isPickEmScoring(PRESETS[contestType].scoring))).toEqual([ContestType.PICK_EM]);
   });
 });

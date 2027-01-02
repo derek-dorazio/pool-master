@@ -105,11 +105,6 @@ export const ProviderSyncFindingDtoSchema = z.object({
 }).describe('One sync finding: a problem the sync found, one per kind and subject.');
 export type ProviderSyncFindingDto = z.infer<typeof ProviderSyncFindingDtoSchema>;
 
-export const ProviderSyncFindingListResponseSchema = z.object({
-  findings: z.array(ProviderSyncFindingDtoSchema),
-}).describe('Every finding kept: errors first, then warnings, then information only (#3308), each most recently seen first. Nothing pages it: a resolved finding is deleted 90 days after it was resolved, and open and waived ones are kept.');
-export type ProviderSyncFindingListResponse = z.infer<typeof ProviderSyncFindingListResponseSchema>;
-
 export const ProviderSyncFindingCountsResponseSchema = z.object({
   needsAction: z.number().int().min(0).describe('How many Findings rows need a root admin\'s action now, across every sport league: those listFindings marks needsAction, the sync findings that do and every job that failed for good and needs a root admin (#3309), and every kind of system email we failed to send (#4595).'),
   sportLeagues: z.array(z.object({
@@ -162,7 +157,6 @@ registerSchema('ProviderSyncFindingDto', ProviderSyncFindingDtoSchema);
 registerSchema('ProviderSyncFindingSlotChoiceDto', ProviderSyncFindingSlotChoiceDtoSchema);
 registerSchema('ProviderSyncFindingSlotChoiceListResponse', ProviderSyncFindingSlotChoiceListResponseSchema);
 registerSchema('LinkProviderSyncFindingSlotRequest', LinkProviderSyncFindingSlotRequestSchema);
-registerSchema('ProviderSyncFindingListResponse', ProviderSyncFindingListResponseSchema);
 registerSchema('ProviderSyncFindingResponse', ProviderSyncFindingResponseSchema);
 registerSchema('ProviderSyncFindingCountsResponse', ProviderSyncFindingCountsResponseSchema);
 registerSchema('ChangeProviderSyncFindingStatusRequest', ChangeProviderSyncFindingStatusRequestSchema);

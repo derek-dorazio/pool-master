@@ -63,12 +63,12 @@ describe('SDK Functional: features hidden by plan (#948)', () => {
       expect((await updateLeaguePlan({ throwOnError: false, client, path, body: { plan } })).response?.status).toBe(200);
     };
     // Everything the Championship settings page saves, as the league holds it, with what one save changes.
-    const saveSettings = async (changes: Partial<UpdateLeagueChampionshipSettingsRequest>) => {
-      const held = await getFunctionalPrisma().league.findUniqueOrThrow({
+    const saveSettings = async (changes: Partial<Omit<UpdateLeagueChampionshipSettingsRequest, 'pointsSource'>>, customPoints?: number[]) => {
+      const { platformPointsProfileId, ...rest } = await getFunctionalPrisma().league.findUniqueOrThrow({
         where: { id: league.id },
         select: { championshipSwitch: true, cupsSwitch: true, cupName: true, platformPointsProfileId: true, platformChampionshipProfileId: true, hallOfLameVisible: true },
       });
-      return outcome(await updateLeagueChampionshipSettings({ throwOnError: false, client, path, body: { ...held, customPoints: null, ...changes } }));
+      return outcome(await updateLeagueChampionshipSettings({ throwOnError: false, client, path, body: customPoints === undefined ? { ...rest, pointsSource: 'PROFILE', platformPointsProfileId, ...changes } : { ...rest, pointsSource: 'CUSTOM', customPoints, ...changes } }));
     };
     const views = async (as = client) => ({
       championship: outcome(await getChampionship({ throwOnError: false, client: as, path: { id: league.id, year: YEAR } })),
@@ -116,7 +116,7 @@ describe('SDK Functional: features hidden by plan (#948)', () => {
     expect(await saveSettings({ championshipSwitch: 'OFF' })).toEqual(locked(PlanFeature.CHAMPIONSHIP));
     expect(await saveSettings({ cupsSwitch: 'OFF' })).toEqual(locked(PlanFeature.CUP_STANDINGS));
     expect(await saveSettings({ cupName: 'Forged Cup' })).toEqual(locked(PlanFeature.CUP_SETTINGS));
-    expect(await saveSettings({ platformPointsProfileId: null, customPoints: [{ place: 1, points: 9 }] })).toEqual(locked(PlanFeature.CUP_SETTINGS));
+    expect(await saveSettings({}, [9])).toEqual(locked(PlanFeature.CUP_SETTINGS));
     expect(await saveSettings({ platformChampionshipProfileId: CUP_CONTESTS_PROFILE.id })).toEqual(locked(PlanFeature.CUP_SETTINGS));
     expect(await saveSettings({ hallOfLameVisible: false })).toEqual(locked(PlanFeature.RECORD_BOOK));
     // A team's history pages answer on any plan, each section naming what locks it; a year that is

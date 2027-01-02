@@ -8,7 +8,7 @@ import { buildLeague, buildLeagueMembership, listLeaguesData } from '@/features/
 import { sportLeagueFixture } from '@/features/root-admin/sport-test-fixtures';
 import type { SportLeagueDto } from '@/lib/api';
 import { bindApiMocks, type ApiMockResult } from '@/test/msw-api';
-import { championshipWeekendFixture } from '@/features/event-pages/event-page-test-fixtures';
+import { championshipWeekendFixture } from '@/features/event-pages/test/event-page-fixtures';
 import { buildHowToPlayFormatPath } from '@/features/event-pages/event-page-paths';
 import { HowToPlayPage } from './how-to-play-page';
 
@@ -262,6 +262,16 @@ describe('How to Play', () => {
     expect(chosenIn(leaguesColumn())).toEqual(['Golf 1']);
     expect(await waysToPlayHeading()).toHaveTextContent('1 way to play golf');
     expect(screen.queryByTestId('how-to-play-format-SQUARES')).not.toBeInTheDocument();
+  });
+
+  it('says under the steps of a type that picks games what a cancelled or moved game and a missed week do, and nothing under one that picks players', async () => {
+    listContestConfigTemplatesMock.mockResolvedValue({ data: { templates: [...GOLF_AND_FOOTBALL, template('nfl-pick-em', { sport: 'FOOTBALL', sportLeagueId: 'nfl', contestType: 'PICK_EM', configuration: { contestType: 'PICK_EM', mode: 'STRAIGHT_UP', rankedTopN: null, maxEntriesPerSquad: 1 } })] } });
+    renderPage();
+
+    fireEvent.click(await screen.findByTestId('how-to-play-format-PICK_EM-toggle'));
+    expect(screen.getByTestId('how-to-play-format-PICK_EM-note')).toHaveTextContent('A cancelled game, or one moved out of its week, scores for nobody. A week you don’t submit scores nothing.');
+    fireEvent.click(screen.getByTestId('how-to-play-format-TIERED-toggle'));
+    expect(screen.queryByTestId('how-to-play-format-TIERED-note')).not.toBeInTheDocument();
   });
 
   it('names a sport\'s first three leagues on its Play it on row and counts the rest, so a sport with many leagues keeps one short line', async () => {

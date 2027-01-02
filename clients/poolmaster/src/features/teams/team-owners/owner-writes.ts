@@ -35,7 +35,8 @@ type OwnerShown = { ownerName: string };
 
 /** Invites a co-owner by email. The invitation waits until the link in the email is accepted. */
 export const inviteOwnerWrite = apiWrite(createSquadOwnerInvitationMutation, {
-  invalidates: (_answer, { path }) => [...ownerViewReads(path.id), ...leagueInvitationReads(path.id)],
+  // Nobody joins until they accept. Every invitation email counts towards the one limit both lists state.
+  invalidates: (_answer, { path }) => [...teamOwnerInvitationReads(path.id), ...leagueInvitationReads(path.id)],
   saved: (answer) => ({ title: displayString('page.teams.ownersInviteSent', { email: answer.invitation.email }), tone: 'success' }),
   refused: { fallback: displayString('page.teams.teamPageFallback') },
   log: { feature: 'team-owners', action: 'teamOwner.invite' },
