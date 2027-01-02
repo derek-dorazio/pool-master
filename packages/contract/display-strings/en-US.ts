@@ -214,7 +214,7 @@ export const enUS = {
     AccountDeleteRefusal: {
       ACCOUNT_ACTIVE: 'Inactivate the account first.',
       LAST_ROOT_ADMIN: 'This is the only root admin. Make someone else a root admin first.',
-      LEAGUE_RECORDS: 'This account still belongs to a league or a team, so it can’t be deleted.',
+      LEAGUE_RECORDS: 'This account still belongs to a league or a team. Remove it from them before deleting it.',
     },
     InvitationSendRefusal: {
       DAILY_LIMIT_REACHED: 'This league has sent all the invitation emails it can today. Try again tomorrow.',
@@ -1684,7 +1684,7 @@ export const enUS = {
   },
   error: {
     ACCOUNT_DELETE_CONFIRMATION_MISMATCH: 'Delete confirmation email must match the account email.',
-    ACCOUNT_DELETE_DEPENDENCIES_EXIST: 'This account still belongs to leagues. Remove it from them before deleting it.',
+    ACCOUNT_DELETE_DEPENDENCIES_EXIST: 'This account still belongs to a league or a team. Remove it from them before deleting it.',
     ACCOUNT_DELETE_REQUIRES_INACTIVE: 'Account must be inactive before it can be permanently deleted.',
     ACCOUNT_EMAIL_TAKEN: 'Email is already in use.',
     ACCOUNT_LAST_ROOT_ADMIN: 'Cannot remove the last remaining root admin.',
@@ -3446,7 +3446,7 @@ export const enUS = {
       accountReactivateAccount: 'Reactivate account',
       accountInactivateAccount: 'Inactivate account',
       accountYourAccountWill: 'Your account will be active again straight away, and your leagues will see you.',
-      accountYouLlBe: "You'll be signed out everywhere and hidden from your leagues. You can reactivate or delete the account later.",
+      accountYouLlBe: "You'll be signed out on your other devices and hidden from your leagues. You can reactivate or delete the account later.",
       accountYourAccountAnd: 'Your account and its data will be deleted permanently.',
       notificationsLoadingYourEmail: 'Loading your email settings...',
       notificationsInvitationsAndAccount: 'Invitations and account emails, such as password resets, are always sent.',

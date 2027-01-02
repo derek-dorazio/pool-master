@@ -27,7 +27,7 @@ const TIME_FORMATS = [{ value: "H12", label: "12-hour" }, { value: "H24", label:
 const COLOR_SCHEMES = [{ value: "LIGHT", label: "Light" }, { value: "DARK", label: "Dark" }] as const;
 const log = { feature: "form-kinds-test", action: "account.create" };
 
-function CreateAccount({ send, tiebreakerRange }: { send: (request: Request) => Promise<Answer>; tiebreakerRange?: { min: number; max: number } }) {
+function CreateAccount({ allowsLateEntries = false, lateEntriesLocked, send, tiebreakerRange }: { allowsLateEntries?: boolean; lateEntriesLocked?: string; send: (request: Request) => Promise<Answer>; tiebreakerRange?: { min: number; max: number } }) {
   const [write] = useState(() => apiWrite(() => ({ mutationFn: send }), { invalidates: () => [], refused: { fallback: "We could not create that." }, log }));
   return (
     <FormDialog
@@ -40,7 +40,7 @@ function CreateAccount({ send, tiebreakerRange }: { send: (request: Request) => 
         field.select("colorScheme", { label: "Colour scheme", options: COLOR_SCHEMES }),
         field.number("entriesPerMember", { label: "Entries per member" }),
         field.number("tiebreaker", { label: "Tiebreaker", ...tiebreakerRange }),
-        field.yesNo("allowsLateEntries", { label: "Allow late entries", helperText: "Members can enter after the first game starts." }),
+        field.yesNo("allowsLateEntries", { label: "Allow late entries", helperText: "Members can enter after the first game starts.", locked: lateEntriesLocked }),
       ]}
       onClose={() => undefined}
       open
@@ -48,7 +48,7 @@ function CreateAccount({ send, tiebreakerRange }: { send: (request: Request) => 
       schema={zCreateAccountRequest}
       testId="account"
       title="Create account"
-      values={{ email: "", inviteCode: "", password: "", timeFormat: "H12", colorScheme: "", entriesPerMember: 1, tiebreaker: "", allowsLateEntries: false }}
+      values={{ email: "", inviteCode: "", password: "", timeFormat: "H12", colorScheme: "", entriesPerMember: 1, tiebreaker: "", allowsLateEntries }}
       write={write}
     />
   );
@@ -88,6 +88,21 @@ describe("the form's field kinds", () => {
       path: { id: "league-1" },
       body: { email: "pat@example.com", inviteCode: "ABCD", password: "long enough", timeFormat: "H24", entriesPerMember: 3, tiebreaker: null, allowsLateEntries: true },
     });
+  });
+
+  it("ticks and sends a locked yes or no as the API answers it now, when that changed after the form opened", async () => {
+    const send = lands();
+    const { rerender } = show({ lateEntriesLocked: "The first game has started.", send });
+    fillRequired();
+    expect(screen.getByTestId("account-allowsLateEntries")).not.toBeChecked();
+    rerender(<QueryClientProvider client={new QueryClient()}><CreateAccount allowsLateEntries lateEntriesLocked="The first game has started." send={send} /><Toaster /></QueryClientProvider>);
+
+    expect(screen.getByTestId("account-allowsLateEntries")).toBeChecked();
+    expect(screen.getByTestId("account-allowsLateEntries")).toBeDisabled();
+    create();
+
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
+    expect(send.mock.calls[0]?.[0].body).toMatchObject({ allowsLateEntries: true, email: "pat@example.com" });
   });
 
   it("turns small letters typed into a code field into the capitals it shows, and sends those", async () => {

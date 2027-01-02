@@ -95,14 +95,20 @@ describe("the form's group kinds", () => {
     expect(screen.getByTestId("setup-reminders-RESULTS")).toHaveAccessibleDescription("Results emails always go out.");
   });
 
-  it("shows a locked value as the API answers it now, when that changed while another field holds something typed", () => {
-    const { rerender } = show({ scoringLocked: "Picks are in.", send: sends() });
+  it("shows and sends a locked value as the API answers it now, when that changed while another field holds something chosen", async () => {
+    const send = sends();
+    const { rerender } = show({ scoringLocked: "Picks are in.", send });
     fireEvent.click(screen.getByTestId("setup-reminders-OPENS"));
     expect(screen.getByTestId("setup-scoring")).toHaveTextContent("Confidence points");
-    const client = new QueryClient();
-    rerender(<QueryClientProvider client={client}><SetUp scoring="STANDARD" scoringLocked="Picks are in." send={sends()} /><Toaster /></QueryClientProvider>);
+    rerender(<QueryClientProvider client={new QueryClient()}><SetUp scoring="STANDARD" scoringLocked="Picks are in." send={send} /><Toaster /></QueryClientProvider>);
     expect(screen.getByTestId("setup-scoring")).toHaveTextContent("Standard");
     expect(screen.getByTestId("setup-reminders-OPENS")).toBeChecked();
+
+    type("setup-invites", "ann@example.com");
+    save();
+
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
+    expect(send.mock.calls[0]?.[0].body).toMatchObject({ scoring: "STANDARD", reminders: ["OPENS", "RESULTS"] });
   });
 
   it("says a list's limit from the API's schema, and clears it once the list fits", async () => {

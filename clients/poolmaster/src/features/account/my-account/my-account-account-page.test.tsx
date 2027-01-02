@@ -168,7 +168,7 @@ describe('My account › Account', () => {
     fireEvent.change(typedBox(), { target: { value: 'derek@example.com' } });
     fireEvent.click(confirm('delete'));
 
-    expect(await screen.findByText('This account still belongs to leagues. Remove it from them before deleting it.')).toBeVisible();
+    expect(await screen.findByText('This account still belongs to a league or a team. Remove it from them before deleting it.')).toBeVisible();
     await waitFor(() => expect(screen.getByTestId('my-account-delete-open')).toHaveAttribute('aria-disabled', 'true'));
     expect(screen.queryByText('Your account was deleted')).not.toBeInTheDocument();
   });

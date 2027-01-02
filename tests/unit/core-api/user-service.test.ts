@@ -411,6 +411,15 @@ describe('a person changing their own email', () => {
     expect(ports.revokeAllOfUser).not.toHaveBeenCalled();
   });
 
+  it('refuses a wrong password sent with the address the account already has, so it is never answered as a change', async () => {
+    const { users, service } = ownAccount();
+
+    await expect(service.updateProfile(self, 'user-1', { ...toNewEmail, email: 'user@example.com', currentPassword: 'WrongPass123!' }))
+      .rejects.toMatchObject({ code: 'INVALID_CURRENT_PASSWORD', details: { field: 'currentPassword' } });
+
+    expect(users.editProfile).not.toHaveBeenCalled();
+  });
+
   it('asks a root admin for their own password too when the email is their own', async () => {
     const { service } = ownAccount({}, buildUser({ isRootAdmin: true }));
 

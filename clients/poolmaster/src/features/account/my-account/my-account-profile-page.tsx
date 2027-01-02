@@ -57,10 +57,10 @@ export function MyAccountProfilePage() {
         ]}
         inSection
         key={user.id}
-        // The API takes a sent username as a rename, so an unchanged one is left out. The email goes as it stands now.
+        // The API takes a sent username as a rename, so an unchanged one is left out.
         request={({ username, ...names }) => ({
           path: { userId: SELF_USER_ID },
-          body: { ...names, email: user.email, ...(username === user.username ? {} : { username }) },
+          body: { ...names, ...(username === user.username ? {} : { username }) },
         })}
         savedValues={(answer) => valuesOf(answer.user)}
         schema={profileSchema}

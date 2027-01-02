@@ -178,7 +178,8 @@ export class UserService {
     const user = await this.requireWritableUser(actor, targetUserId);
     const email = updates.email.trim().toLowerCase();
     const changesOwnEmail = actor.userId === user.id && email !== user.email;
-    if (changesOwnEmail) await this.requireCurrentPassword(user.id, updates.currentPassword);
+    // A password sent is always checked, so sending the address the account already has never reads as a change a wrong password made.
+    if (changesOwnEmail || (actor.userId === user.id && updates.currentPassword !== undefined)) await this.requireCurrentPassword(user.id, updates.currentPassword);
     await this.assertIdentifierAvailable(email, user.id, 'ACCOUNT_EMAIL_TAKEN');
     const username = updates.username?.trim().toLowerCase();
     const renames = username !== undefined && username !== user.username;

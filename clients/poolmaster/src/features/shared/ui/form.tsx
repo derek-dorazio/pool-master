@@ -672,12 +672,21 @@ export function useFormEngine<Schema extends FormSchema, TAnswer, TRequest exten
 ): FormEngine<Schema> {
   const entriesFor = (held: FormValues<Schema>) => fieldsOf(fieldBuilderOf(held));
   const fieldsFor = (held: FormValues<Schema>) => fieldsIn(entriesFor(held));
+  const answeredNow = values as Record<string, unknown>;
+  /** What the form checks and sends: what was typed, with each locked field as the API answers it now, which is what it shows. */
+  const withAnswered = (typed: FormValues<Schema>): FormValues<Schema> => ({
+    ...typed,
+    ...Object.fromEntries(fieldsFor(typed).flatMap((field) => (field.kind !== "icon" && field.locked !== undefined ? [[field.key, answeredNow[field.key]]] : []))),
+  });
   const form = useForm<FormValues<Schema>, unknown, z.output<Schema>>({
     defaultValues: values as DefaultValues<FormValues<Schema>>,
     // Checked against the fields as they stand for the values being checked.
     // The form puts the keyboard on the first wrong field itself, in the fields' order.
     shouldFocusError: false,
-    resolver: (held, context, options) => resolverOf(schema, fieldsFor(held), () => typedAgain.current)(held, context, options),
+    resolver: (typed, context, options) => {
+      const held = withAnswered(typed);
+      return resolverOf(schema, fieldsFor(held), () => typedAgain.current)(held, context, options);
+    },
   });
   const asHeld = entriesFor(form.getValues());
   // Only a form with a field that follows its values is drawn again as they change.
@@ -942,8 +951,7 @@ export function useFormEngine<Schema extends FormSchema, TAnswer, TRequest exten
     };
     if (field.locked !== undefined && field.kind !== "yesNo") {
       // The value as the API answers it now: the form may still hold the one it opened with, beside something typed.
-      const answered: unknown = (values as Record<string, unknown>)[field.key];
-      return <FormField key={field.key} {...shared} error={undefined} helperText={field.locked} optional={false}><LockedValue testId={id} value={shownValue(field, answered, preferences)} /></FormField>;
+      return <FormField key={field.key} {...shared} error={undefined} helperText={field.locked} optional={false}><LockedValue testId={id} value={shownValue(field, answeredNow[field.key], preferences)} /></FormField>;
     }
     if (field.kind === "choice") {
       return <FormField key={field.key} {...shared}><FormChoice label={field.label} look={field.look} onChange={(value) => set(field.holdsNumber ? Number(value) : value)} options={field.options} testId={id} value={textOf(held)} /></FormField>;
@@ -1029,7 +1037,8 @@ export function useFormEngine<Schema extends FormSchema, TAnswer, TRequest exten
               data-testid={id}
               disabled={field.locked !== undefined}
               id={id}
-              {...form.register(name)}
+              key={field.locked === undefined ? "open" : "locked"}
+              {...(field.locked === undefined ? form.register(name) : { checked: answeredNow[field.key] === true, readOnly: true })}
             />
             <Text variant="strong">{field.label}</Text>
           </label>
