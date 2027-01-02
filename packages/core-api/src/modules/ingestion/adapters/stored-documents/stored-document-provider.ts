@@ -183,11 +183,11 @@ export class StoredDocumentProvider implements SportDataProvider {
     const stamp = { providerCode: this.providerCode, sport: league.sport };
     const participants = event.participants.map((participant) => ({ ...participant, ...stamp }));
     const own = { ...stamp, providerLeagueCode: league.code };
-    if (event.idKind === ProviderEventIdKind.EVENT) return { ...event, ...own, participants, failedRows: [] };
+    if (event.idKind === ProviderEventIdKind.EVENT) return { ...event, ...own, participants, failedRows: [], unreadGames: [] };
     const games = gamesPicked(event.games ?? [], seasonSelectionOf(scope));
     if (games.length === 0) return null;
     const playing = new Set(games.flatMap((game) => (game.teams === null ? [] : [game.teams.homeExternalId, game.teams.awayExternalId])));
-    return { ...event, ...own, participants: participants.filter((participant) => playing.has(participant.externalId)), games, failedRows: [] };
+    return { ...event, ...own, participants: participants.filter((participant) => playing.has(participant.externalId)), games, failedRows: [], unreadGames: [] };
   }
 
   /**
@@ -204,12 +204,12 @@ export class StoredDocumentProvider implements SportDataProvider {
     // is the event's, held by a Game yet or not, so a game the event has not placed (a series' next
     // game, the next round's) reaches the writer, which places it by its teams (#3290), as a game
     // feed's would.
-    if (await this.namesEventWhole(scope.providerLeague, eventId)) return scores;
+    if (await this.namesEventWhole(scope.providerLeague, eventId)) return { ...scores, unreadGames: [] };
     // A document read by a Season's id holds every game of it: the event's are those its own Games
     // hold an id for here (#3288), whichever provider made them. A game none holds is not this
     // event's, and the load said which games no event holds.
     const own = new Set(scope.gameExternalIds);
-    return { ...scores, games: scores.games.filter((game) => own.has(game.providerGameId)) };
+    return { ...scores, games: scores.games.filter((game) => own.has(game.providerGameId)), unreadGames: [] };
   }
 
   /** Whether the FIELD document loaded for the id names one event whole; false while none is loaded, as for a Season's games read by week. */

@@ -18,7 +18,7 @@ const EVENT = buildSportEvent({ id: EVENT_ID, sport: Sport.FOOTBALL, syncProvide
 const SCOPE = feedScope('NFL', null);
 const TARGET: FieldSyncTarget = { id: EVENT_ID, status: SportEventStatus.SCHEDULED, sportLeagueSeasonId: 'season-2026', sportLeague: { id: 'sport-league-1', participantType: ParticipantType.TEAM }, slots: [{ matchFormat: MatchFormat.HEAD_TO_HEAD, fieldSource: CompetitionFieldSource.FEED, placesByConfirmedGames: false, placedGameIds: [] }] };
 const mapping = (externalId: string, participantId: string): ParticipantAtProvider => ({ participantId, externalId });
-const DETAIL: SportEventDetail = { failedRows: [], providerCode: PROVIDER, externalId: 'ext-1', sport: Sport.FOOTBALL, idKind: ProviderEventIdKind.EVENT, name: 'Playoffs', startDate: new Date('2027-01-10T18:00:00Z'), providerSlots: [], participants: [], games: [] };
+const DETAIL: SportEventDetail = { failedRows: [], unreadGames: [], providerCode: PROVIDER, externalId: 'ext-1', sport: Sport.FOOTBALL, idKind: ProviderEventIdKind.EVENT, name: 'Playoffs', startDate: new Date('2027-01-10T18:00:00Z'), providerSlots: [], participants: [], games: [] };
 
 function read({ event = EVENT, provider = fakeSportDataProvider({ getEventDetails: () => Promise.resolve(DETAIL) }), unplaced = [] }: { event?: WholeSportEvent | null; provider?: SportDataProvider | null; unplaced?: UnplacedProviderGame[] } = {}) {
   const deps = {

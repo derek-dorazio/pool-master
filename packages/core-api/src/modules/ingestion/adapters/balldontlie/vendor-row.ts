@@ -4,7 +4,8 @@
  */
 
 import { z } from 'zod';
-import { ProviderCode, SyncRowFailureReason, SyncWriteDisposition } from '@poolmaster/shared/domain';
+import { ProviderCode, SyncRowFailureReason, SyncWriteDisposition, SyncWriteSubject } from '@poolmaster/shared/domain';
+import type { UnreadGame } from '../../core/short-game-list';
 import type { FailedSyncRow } from '../../core/sync-write-diagnostics';
 import { BalldontlieContractError, type UnreadVendorRow, type VendorRows } from './balldontlie-client';
 import { participantFeedId } from './participant-feed-id';
@@ -51,6 +52,47 @@ export function failedPlayerRow(
     ...unreadRow(entityType, issues),
     ...(player?.id !== undefined && { externalId: participantFeedId(player.id) }),
     ...(name !== '' && { name }),
+  };
+}
+
+/**
+ * The rows a reader's list mappings can use (#4602): each tried on its own, so a row one of them
+ * refuses as breaking the vendor's contract is unread and the rest are mapped as a list.
+ */
+export function usableRows<Row>(rows: VendorRows<Row>, mapAlone: (row: Row) => unknown): VendorRows<Row> {
+  return readEachRow(rows, (row) => {
+    mapAlone(row);
+    return row;
+  });
+}
+
+/** Every row of a list that says nothing when one is missing (#4602): one that did not read fails the read. */
+export function everyRow<Row>({ rows, unread }: VendorRows<Row>, path: string): Row[] {
+  if (unread.length > 0) throw new BalldontlieContractError(path, unread.flatMap(({ issues }) => issues));
+  return rows;
+}
+
+const vendorId = z.number().int().optional().catch(undefined);
+const vendorTeam = z.object({ id: vendorId }).optional().catch(undefined);
+/** A game's id and teams, in any league's shape; a part that does not read is left out. */
+const vendorGameSchema = z.object({
+  id: vendorId, game_id: vendorId,
+  home_team: vendorTeam, visitor_team: vendorTeam, away_team: vendorTeam,
+  home_team_id: vendorId, away_team_id: vendorId,
+});
+
+/**
+ * A vendor game that could not be read, with the id and teams that much of it gives. `idField` is
+ * the field its list names a game by: a bracket's rows name theirs `game_id`.
+ */
+export function unreadGame({ raw, issues }: UnreadVendorRow, idField: 'id' | 'game_id' = 'id'): UnreadGame {
+  const game = vendorGameSchema.safeParse(fieldsOf(raw)).data;
+  const id = game?.[idField];
+  const home = game?.home_team?.id ?? game?.home_team_id;
+  const away = game?.visitor_team?.id ?? game?.away_team?.id ?? game?.away_team_id;
+  return {
+    failedRow: { ...unreadRow(SyncWriteSubject.SPORT_EVENT_ROUND_MATCH_GAME, issues), ...(id !== undefined && { externalId: String(id) }) },
+    teams: home === undefined || away === undefined ? null : { homeExternalId: participantFeedId(home), awayExternalId: participantFeedId(away) },
   };
 }
 

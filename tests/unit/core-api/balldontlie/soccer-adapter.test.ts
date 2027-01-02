@@ -1,7 +1,9 @@
+import { SyncWriteSubject } from '@poolmaster/shared/domain';
 import { Credential } from '../../../../packages/core-api/src/core/config';
 import { z } from 'zod';
 import { EventGrouping, ProviderGameState, Sport, type ProviderPlace } from '../../../../packages/shared/domain';
 import { BalldontlieAdapter } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-adapter';
+import { participantFeedId } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/participant-feed-id';
 import { createFakeBalldontlie, type FakeBalldontlie, type FakeRoute } from '../../../support/balldontlie-fake-api';
 import { readBalldontlieFixture } from '../../../support/balldontlie-vendor-spec';
 import { balldontlieLeague } from '../../../support/balldontlie-provider-rows';
@@ -193,6 +195,34 @@ describe('BalldontlieAdapter (soccer: the Premier League)', () => {
     ]);
   });
 
+  it('answers a match the vendor sends without an id as unread under its two teams, beside the matchweek\'s matches that read', async () => {
+    const week = matches2026.filter((match) => match['round_number'] === 11);
+    const harness = setup({ ...defaultRoutes, '/epl/v2/matches': matchesRoute(matches2026.map((match) => (match === week[0] ? { ...match, id: undefined } : match))) });
+    restore = harness.restore;
+
+    const detail = await harness.adapter.getEventDetails('epl-2026-matchweek-11', eplWeek(11));
+    const scores = await harness.adapter.getLiveScores('epl-2026-matchweek-11', eplWeek(11));
+
+    const teams = { homeExternalId: String(week[0]['home_team_id']), awayExternalId: String(week[0]['away_team_id']) };
+    expect(detail?.games).toHaveLength(week.length - 1);
+    expect(detail?.unreadGames).toMatchObject([{ teams }]);
+    expect(scores).toMatchObject({ unreadGames: [{ teams }] });
+  });
+
+  it('answers a team the vendor sends without a name as a failed field row, and its match of the matchweek as unread, beside the rest', async () => {
+    const week = matches2026.filter((match) => match['round_number'] === 11);
+    const unnamed = week[0]['home_team_id'];
+    const { data } = z.object({ data: z.array(z.looseObject({ id: z.number() })) }).parse(readBalldontlieFixture('epl', 'teams-2026.json'));
+    const harness = setup({ ...defaultRoutes, '/epl/v2/teams': () => ({ body: { data: data.map((team) => (team.id === unnamed ? { ...team, name: undefined } : team)) } }) });
+    restore = harness.restore;
+
+    const detail = await harness.adapter.getEventDetails('epl-2026-matchweek-11', eplWeek(11));
+
+    expect(detail?.failedRows).toMatchObject([{ entityType: SyncWriteSubject.SPORT_EVENT_PARTICIPANT, externalId: String(unnamed) }]);
+    expect(detail?.unreadGames.map((game) => game.failedRow.externalId)).toEqual([String(week[0]['id'])]);
+    expect(detail?.participants.map((team) => team.externalId)).not.toContain(String(unnamed));
+  });
+
   it('reads every page of a season\'s matches to find a matchweek', async () => {
     const [template] = matches2026;
     const many = Array.from({ length: 101 }, (_, index) => ({ ...template, id: 700000 + index }));
@@ -216,6 +246,45 @@ const KNOCKOUT_PLACES = [post(2), post(3), post(4), post(5), post(6), post(7)];
 describe('BalldontlieAdapter (soccer: the FIFA World Cup)', () => {
   let restore: (() => void) | undefined;
   afterEach(() => restore?.());
+
+  it('answers a match the vendor sends without an id as unread under its two teams, beside the edition\'s matches that read', async () => {
+    const played = worldCupMatches.filter((match) => match.season.year === 2022);
+    const asked = { ...worldCupSlots(KNOCKOUT_PLACES), providerSeasonId: '2022' };
+    const whole = setup();
+    const asSent = await whole.adapter.getEventDetails('2022', asked);
+    whole.restore();
+    const first = played.find((match) => String(match['id']) === asSent?.games?.[0].games[0].providerGameId);
+    const harness = setup({ ...defaultRoutes, '/fifa/worldcup/v1/matches': worldCupRoute(played.map((match) => (match === first ? { ...match, id: undefined } : match))) });
+    restore = harness.restore;
+
+    const detail = await harness.adapter.getEventDetails('2022', asked);
+
+    expect(detail?.unreadGames.map((game) => game.teams)).toEqual([asSent?.games?.[0].teams]);
+    expect(detail?.games).toEqual(asSent?.games?.slice(1));
+  });
+
+  it('answers a nation the vendor sends without an id as a failed row, and each of its matches as unread, beside the nations and matches that read', async () => {
+    const played = worldCupMatches.filter((match) => match.season.year === 2022);
+    const asked = { ...worldCupSlots(KNOCKOUT_PLACES), providerSeasonId: '2022' };
+    const nation = z.looseObject({ id: z.number() });
+    const nations = [...new Map(played.flatMap((match) => [match['home_team'], match['away_team']]).flatMap((team) => (team ? [nation.parse(team)] : [])).map((team) => [team.id, team])).values()];
+    const routes = (data: readonly unknown[]) => ({ ...defaultRoutes, '/fifa/worldcup/v1/matches': worldCupRoute(played), '/fifa/worldcup/v1/teams': (() => ({ body: { data } })) as FakeRoute });
+    const whole = setup(routes(nations));
+    const asSent = await whole.adapter.getEventDetails('2022', asked);
+    whole.restore();
+    const playing = asSent?.games?.[0].teams?.homeExternalId;
+    const isPlaying = (team: string | undefined) => team === playing;
+    const plays = (game: { teams: { homeExternalId: string; awayExternalId: string } | null }) => isPlaying(game.teams?.homeExternalId) || isPlaying(game.teams?.awayExternalId);
+    const harness = setup(routes(nations.map((team) => (isPlaying(participantFeedId(team.id)) ? { ...team, id: undefined } : team))));
+    restore = harness.restore;
+
+    const detail = await harness.adapter.getEventDetails('2022', asked);
+
+    expect(detail?.failedRows).toMatchObject([{ entityType: SyncWriteSubject.SPORT_EVENT_PARTICIPANT }]);
+    expect(detail?.participants).toEqual(asSent?.participants.filter((team) => !isPlaying(team.externalId)));
+    expect(detail?.unreadGames.map((game) => game.teams)).toEqual(asSent?.games?.filter(plays).map((game) => game.teams));
+    expect(detail?.games).toEqual(asSent?.games?.filter((game) => !plays(game)));
+  });
 
   it('refuses a schedule read that names no edition, rather than reading the vendor\'s current one', async () => {
     const harness = setup();
