@@ -10,6 +10,10 @@ describe('points profile words', () => {
     expect(profiles.championshipProfiles.map((profile) => championshipProfileWords(profile).name)).toEqual(['All contests', 'Cup contests']);
   });
 
+  it('has no name for the points of a league whose platform profile is no longer in the list', () => {
+    expect(currentPointsName(buildChampionshipProfiles({ pointsProfiles: [] }))).toBeNull();
+  });
+
   it('finds the profile a league names by id, and null while the list loads', () => {
     const profiles = buildChampionshipProfiles().pointsProfiles;
     expect(profileById(profiles, 'a0000000-0000-4000-8000-000000000002')?.code).toBe('TOP_TEN');

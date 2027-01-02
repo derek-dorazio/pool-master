@@ -140,7 +140,7 @@ function primeMocks({
   isRootAdmin?: boolean;
   leagueRole?: 'COMMISSIONER' | 'MEMBER';
   league?: Parameters<typeof buildLeague>[0];
-  favorites?: { favoriteSportLeagueIds?: string[] };
+  favorites?: { choosableSportLeagues?: { id: string; name: string }[]; favoriteSportLeagueIds?: string[] };
   profiles?: ReturnType<typeof buildChampionshipProfiles>;
 } = {}) {
   getLeagueSettingsMock.mockResolvedValue(apiSuccess({ commissioners: [buildMemberUser()], comingUpEmailLeadDays: 12, choosableSportLeagues: SPORT_LEAGUES.filter((sportLeague) => sportLeague.isActive).map(({ id, name }) => ({ id, name })), favoriteSportLeagueIds: [], deleteRefusal: isActive ? LeagueDeleteRefusal.LEAGUE_ACTIVE : null, ...favorites }));
@@ -715,6 +715,30 @@ describe('Championship settings', () => {
 
     await saved();
     expect(sent()).toMatchObject({ body: { platformChampionshipProfileId: CUP_CONTESTS_ID } });
+  });
+
+  it('offers a profile with no seeded words by its code alone, with no empty description beside it', async () => {
+    const profiles = buildChampionshipProfiles();
+    primeMocks({
+      profiles: {
+        ...profiles,
+        pointsProfiles: profiles.pointsProfiles.map((profile) => (profile.code === 'TOP_TEN' ? { ...profile, code: 'HOUSE_POINTS' } : profile)),
+        championshipProfiles: profiles.championshipProfiles.map((profile) => (profile.code === 'CUP_CONTESTS' ? { ...profile, code: 'HOUSE_COUNTING' } : profile)),
+      },
+    });
+    await open();
+
+    expect(screen.getByRole('radio', { name: 'HOUSE_POINTS' })).toBeInTheDocument();
+    expect(field(`platformChampionshipProfileId-${CUP_CONTESTS_ID}`)).toHaveTextContent(/^HOUSE_COUNTING\s*3 of 5 final contests so far\.$/);
+  });
+
+  it('says nothing about what places earn when the league\'s points profile is no longer offered', async () => {
+    const profiles = buildChampionshipProfiles();
+    primeMocks({ profiles: { ...profiles, pointsProfiles: profiles.pointsProfiles.filter((profile) => profile.id !== STANDARD_ID) } });
+    await open();
+
+    expect(field(`pointsSource-${TOP_TEN_ID}`)).toBeInTheDocument();
+    expect(screen.queryByText(/^What each place earns/)).not.toBeInTheDocument();
   });
 
   it('hides the Hall of Lame for the whole league when the commissioner unticks it', async () => {
@@ -1426,6 +1450,14 @@ describe('Favorite sports and event emails', () => {
     expect(list).toHaveTextContent(/^NBA\s*WNBA\s*PGA Tour\s*LPGA Tour$/);
     expect(tick(NBA.id)).toBeChecked();
     expect(tick(WNBA.id)).not.toBeChecked();
+  });
+
+  it('says there are no sport leagues to hear about yet when the settings read offers none', async () => {
+    primeMocks({ favorites: { choosableSportLeagues: [] } });
+
+    renderCommissionerTools(PAGE);
+
+    expect(await screen.findByText('There are no sport leagues to hear about yet.')).toBeInTheDocument();
   });
 
   it('saves the ticked sport leagues in the listed order, stays on the page and says they were saved', async () => {
