@@ -15,7 +15,6 @@ import {
   CodedError,
   type Contest,
   ContestStatus,
-  ContestType,
   countsInChampionship,
   type League,
   type PointsProfile,
@@ -73,10 +72,10 @@ export class ChampionshipService {
    * so a failure leaves the contest to be settled again. Every write replaces the contest's
    * finishes as its places now stand: a retry after the move to COMPLETED failed, whose places a
    * correction between the tries may have changed, and a Re-settle (18.B) of a COMPLETED contest.
-   * A squares contest has no finishing order and writes none. Answers how many it wrote.
+   * A contest whose type ranks no entries (squares) writes none. Answers how many it wrote.
    */
-  async recordContestFinishes(contest: Pick<Contest, 'id' | 'leagueId' | 'championshipYear' | 'status' | 'contestType'>, ranked: readonly RankedContestEntry[]): Promise<number> {
-    if (contest.contestType === ContestType.SQUARES) return 0;
+  async recordContestFinishes(contest: Pick<Contest, 'id' | 'leagueId' | 'championshipYear' | 'status' | 'typeDefinition'>, ranked: readonly RankedContestEntry[]): Promise<number> {
+    if (!contest.typeDefinition.ranksEntries) return 0;
     const resettle = contest.status === ContestStatus.COMPLETED;
     const league = await this.deps.leagues.findById(contest.leagueId);
     if (league === null) {
@@ -185,8 +184,8 @@ export class ChampionshipService {
       this.deps.finalContests.findOfYear(leagueId, year),
       this.deps.cupContests.findIdsCountedInCups(leagueId, [year]),
     ]);
-    // A squares contest writes no finishes, so it never counts (#2022).
-    const countable = finalContests.filter((contest) => contest.contestType !== ContestType.SQUARES);
+    // A contest whose type ranks no entries writes no finishes, so it never counts (#2022).
+    const countable = finalContests.filter((contest) => contest.typeDefinition.ranksEntries);
     this.deps.logger?.debug({
       action: 'championship.profiles',
       data: { leagueId, year, pointsProfileCount: pointsProfiles.length, finalContestCount: countable.length },

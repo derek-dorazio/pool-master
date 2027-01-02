@@ -3,8 +3,7 @@ import { ContestBoard, ContestStatus, formatContestTypeName } from '@poolmaster/
 import type { ContestSummaryDto } from '@/lib/api';
 import type { AsOf } from '@/lib/timed-read';
 import { describeContestNextStep, describeOpenSlotPicks } from '@/features/contests/my-contest-entry';
-import { firstEntryAction } from '@/features/contests/start-entry-action';
-import { StartEntryButton } from '@/features/contests/start-entry-button';
+import { firstEntryAction, StartEntryButton } from '@/features/contests/components';
 import { myContestEntriesOf, type MyContestEntries } from '@/features/contests/use-contest-entries';
 import {
   useBracketLeaderboardQuery,

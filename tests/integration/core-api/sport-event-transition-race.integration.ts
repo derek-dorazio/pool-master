@@ -41,7 +41,6 @@ function lifecycleCountingSettlements() {
   const service = new EventLifecycleService(
     {
       contests: integrationAdapters().contests,
-      configurations: integrationAdapters().contestConfigurations,
       eventGames: new EventGamesReader({ matches: integrationOwners().events.sportEventRoundMatches, games: integrationOwners().events.sportEventRoundMatchGames }),
       findings: integrationSyncFindings(),
       goLiveJobs: queue,

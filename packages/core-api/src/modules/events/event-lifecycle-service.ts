@@ -18,7 +18,6 @@ import type { Clock } from '../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
 import type {
   BackgroundJobRepository,
-  ContestConfigurationRepository,
   ContestRepository,
   SlotStatusRepository,
   SportEventRepository,
@@ -40,7 +39,6 @@ import {
   ProviderSyncFindingKind,
   ProviderSyncFindingSeverity,
   SeasonSlotStatus,
-  ContestType,
   SportEventStatus,
   declaredStatusMove,
   SPORT_EVENT_STATUS_MOVES,
@@ -141,8 +139,6 @@ export interface SportEventStatusTransitionResult {
  */
 export interface EventLifecycleContestDeps {
   contests: Pick<ContestRepository, 'findBySportEvent' | 'findSquaresOnGames' | 'moveStatus'>;
-  /** A squares contest's rules and games: it goes live at its game's kickoff, not the event's start (#711). */
-  configurations: Pick<ContestConfigurationRepository, 'findRulesByContests'>;
   /** The event's games: a squares contest goes live at its Game's lock, and a slot's teams are known from its matches. */
   eventGames: Pick<EventGamesReads, 'gameLocks' | 'slotShapes'>;
   /** Where a draft field contest that can never open is raised (#2015). */
@@ -508,14 +504,11 @@ export class EventLifecycleService {
     let nextCutoff: number | undefined;
     const atCutoff = await this.contestDeps.contests.findBySportEvent(sportEvent.id, NOT_BEGUN_CONTEST_STATUSES);
     const candidates = atCutoff.filter((contest) => isDeclaredStatusMove(CONTEST_STATUS_MOVES, contest.status, ContestStatus.ACTIVE));
-    // A squares contest's cutoff is in its configuration: all of them read at once (#1183).
-    const cutoffConfigured = candidates.filter((contest) => contest.contestType === ContestType.SQUARES);
-    const rulesByContest = await this.contestDeps.configurations.findRulesByContests(cutoffConfigured.map((contest) => contest.id));
 
     // Each contest past its cutoff, by the moment it went live: one guarded write per moment
     // (#1199), since an NFL Sunday can start hundreds of contests on one event.
     const dueByStart = new Map<number, Array<{ contest: ContestRow; cutoff: ContestCutoffKind }>>();
-    const cutoffs = candidates.map((contest) => ({ contest, cutoff: contestCutoff(contest.contestType === ContestType.SQUARES ? rulesByContest.get(contest.id) : undefined, contest) }));
+    const cutoffs = candidates.map((contest) => ({ contest, cutoff: contestCutoff(contest) }));
     // The lock of each Game a contest closes at, asked once by the Games the contests name.
     const locks = await readCutoffLocks(this.contestDeps.eventGames, cutoffs.map(({ cutoff }) => cutoff));
     for (const { contest, cutoff } of cutoffs) {
@@ -573,7 +566,7 @@ export class EventLifecycleService {
       // Only a contest that starts on this event.
       const first = startingSlotOf(contest);
       if (!isRosterContestType(contest.typeDefinition) || first?.sportEventId !== sportEvent.id) return [];
-      return hasSportEventStarted(cutoffTiming(contestCutoff(undefined, contest), sportEvent, []), now) ? [first] : [];
+      return hasSportEventStarted(cutoffTiming(contestCutoff(contest), sportEvent, []), now) ? [first] : [];
     });
     if (started.length === 0) return;
     const definitions = await this.sportEvents.findSlotsInPlayOrder(sportEvent.id);

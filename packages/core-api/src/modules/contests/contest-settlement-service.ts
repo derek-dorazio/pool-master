@@ -187,6 +187,12 @@ type SettlementReads = Omit<ContestSettlementDeps, 'sportEvents'> & {
   sportEvents: Pick<SportEventRepository, 'findContestEvents'>;
 };
 
+/** When a settle ran, and on a Re-settle (18.B) the corrected Season slot; null on a settlement. */
+interface SettleInput {
+  settleAt: Date;
+  resettleSeasonSlotId: string | null;
+}
+
 /** What one contest's settlement works from: its finished slots, and the events they are played in. */
 interface ContestSettlementRun {
   contest: ContestWithCoverage;
@@ -299,7 +305,7 @@ export class ContestSettlementService {
     if (!contest || isNotSettled(contest.status)) return { contestId, ...NOTHING_SETTLED };
     if (waitsToGoLive && isContestStillToGoLive(contest.status)) return { contestId, ...NOTHING_SETTLED, notLive: true };
     if (!(await this.lockTeams(contestId))) return { contestId, ...NOTHING_SETTLED };
-    return this.settle(contest, { settleAt: input.settleAt, resettleSeasonSlotId: null });
+    return this.settleByType(contest, { settleAt: input.settleAt, resettleSeasonSlotId: null });
   }
 
   /**
@@ -318,9 +324,7 @@ export class ContestSettlementService {
     if (!contest || contest.status === ContestStatus.DRAFT) return nothing;
     if (!(await this.lockTeams(contestId))) return nothing;
     if (await this.deps.years.isFrozen({ sportLeagueSeasonId: contest.sportLeagueSeasonId })) return { yearClosed: true };
-    const settled = contest.contestType === ContestType.SQUARES
-      ? await this.resettleSquares(contest, input.settleAt)
-      : await this.settle(contest, { settleAt: input.settleAt, resettleSeasonSlotId: input.seasonSlotId });
+    const settled = await this.settleByType(contest, { settleAt: input.settleAt, resettleSeasonSlotId: input.seasonSlotId });
     return { yearClosed: false, ...settled };
   }
 
@@ -342,7 +346,7 @@ export class ContestSettlementService {
    * A squares contest settled again on its Game (18.B, #2019): its winners and standings as the
    * Game's scores now stand, read by the Game's id, whether or not its slot has finished.
    */
-  private async resettleSquares(contest: ContestWithDraw, settleAt: Date): Promise<ContestSettlementSummary> {
+  private async resettleSquares(contest: ContestWithCoverage & Partial<Pick<ContestWithDraw, 'squaresGame'>>, settleAt: Date): Promise<ContestSettlementSummary> {
     const none = { contestId: contest.id, ...NOTHING_SETTLED };
     const gameId = contest.squaresGame?.sportEventRoundMatchGameId;
     const played = gameId === undefined ? null : await this.deps.gameResults.gameResult(gameId);
@@ -355,15 +359,36 @@ export class ContestSettlementService {
   }
 
   /**
-   * Settles one contest as its covered slots stand: the finished slots with no frozen standings
-   * yet, and on a re-settle the corrected slot whatever it holds (18.B).
+   * Settles one contest the way its type settles: one handler per type. Every type but squares by
+   * its covered slots (`settleSlots`). Squares settle on their Game, decided in a job of its own
+   * (`settleGameContest`), so here only a Re-settle settles one again, on that Game.
    */
-  private async settle(contest: ContestWithCoverage, input: { settleAt: Date; resettleSeasonSlotId: string | null }): Promise<ContestSettlementSummary> {
+  private async settleByType(contest: ContestWithCoverage & Partial<Pick<ContestWithDraw, 'squaresGame'>>, input: SettleInput): Promise<ContestSettlementSummary> {
+    switch (contest.contestType) {
+      case ContestType.PICK_EM:
+        return this.settleSlots(contest, input, (run) => this.settlePickEmWeeks(run));
+      case ContestType.SURVIVOR:
+        return this.settleSlots(contest, input, (run) => this.settleSurvivorWeeks(run));
+      case ContestType.BRACKET:
+        return this.settleSlots(contest, input, (run) => this.settleWhenAllFinished(run, () => this.settleBracketContest(run)));
+      case ContestType.TIERED:
+      case ContestType.BUDGET_PICK:
+      case ContestType.RANDOM_DRAW:
+      case ContestType.CLUTCH_CARD:
+        return this.settleSlots(contest, input, (run) => this.settleFieldContest(run));
+      case ContestType.SQUARES:
+        return input.resettleSeasonSlotId === null ? { contestId: contest.id, ...NOTHING_SETTLED } : this.resettleSquares(contest, input.settleAt);
+    }
+  }
+
+  /**
+   * Settles one contest as its covered slots stand: the finished slots with no frozen standings
+   * yet, and on a re-settle the corrected slot whatever it holds (18.B). `settleRun` is its type's
+   * own handler.
+   */
+  private async settleSlots(contest: ContestWithCoverage, input: SettleInput, settleRun: (run: ContestSettlementRun) => Promise<SlotSettlement>): Promise<ContestSettlementSummary> {
     const contestId = contest.id;
     const none = { contestId, ...NOTHING_SETTLED };
-    // Squares settle on their Game (`settleGameContest`, `resettleSquares`), never by slot.
-    const { contestType } = contest;
-    if (contestType === ContestType.SQUARES) return none;
     const finished = contest.coveredSlots.filter((slot) => isSlotStatusSettled(slot.status));
     if (finished.length === 0) return none;
     const counted = finished.filter((slot) => isSlotCounted(slot.status));
@@ -398,7 +423,7 @@ export class ContestSettlementService {
       settledAt: this.now(),
       frozenFollowUpsOf: (sportEventId) => frozenFollowUps.jobsFor([sportEventId]),
     };
-    const settled = await this.settleByType(run, contestType);
+    const settled = await settleRun(run);
     // The standings writes have committed: wake the runner for the jobs they carried.
     if (settled.slotsSettled > 0) frozenFollowUps.queued();
     this.logger.info({
@@ -410,23 +435,6 @@ export class ContestSettlementService {
       allFinished: run.allFinished,
     }, 'Settled a contest\'s finished covered slots');
     return { contestId, ...settled, waiting: settled.waiting ?? null, notLive: false };
-  }
-
-  /** Settles by the contest's type: every type but squares, which settle on their Game (`settleGameContest`). */
-  private async settleByType(run: ContestSettlementRun, contestType: Exclude<ContestType, typeof ContestType.SQUARES>): Promise<SlotSettlement> {
-    switch (contestType) {
-      case ContestType.PICK_EM:
-        return this.settlePickEmWeeks(run);
-      case ContestType.SURVIVOR:
-        return this.settleSurvivorWeeks(run);
-      case ContestType.BRACKET:
-        return this.settleWhenAllFinished(run, () => this.settleBracketContest(run));
-      case ContestType.TIERED:
-      case ContestType.BUDGET_PICK:
-      case ContestType.RANDOM_DRAW:
-      case ContestType.CLUTCH_CARD:
-        return this.settleFieldContest(run);
-    }
   }
 
   /**
@@ -751,7 +759,7 @@ export class ContestSettlementService {
       loadPickEmPolls(this.deps, scoring, [...new Set(run.toSettle.map((slot) => slot.sportEventId))]),
     ]);
     for (const slot of run.toSettle) {
-      const week = await loadPickEmWeekStandings(reads, { slot, sportEventId: eventOf(run, slot).id, scoring, entries, polls });
+      const week = await loadPickEmWeekStandings(reads, { typeDefinition: contest.typeDefinition, slot, sportEventId: eventOf(run, slot).id, scoring, entries, polls });
       // poolmaster-allow-query-in-loop: each finished week's standings are their own all-or-none write
       await this.deps.slotStandings.upsertMany(contest.id, [slot.contestSeasonSlotId], week.entries.map((standing) => ({
         contestId: contest.id,

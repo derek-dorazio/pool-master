@@ -1,5 +1,6 @@
 import type { ReactElement, ReactNode } from "react";
 import type { LinkProps } from "react-router";
+import type { ApiAction } from "@/lib/api-action";
 import type { StatedRefusal } from "./refusal";
 
 /** How the piece that draws an action as a button wants it: the size its place gives, and whether it is drawn as the place's main action. */
@@ -22,6 +23,8 @@ export type ActionInMenu =
 export type DrawnAction = {
   label: string;
   testId: string | undefined;
+  /** Drawn as `data-action`, on its button and on its row in a menu. */
+  apiAction: ApiAction | undefined;
   tone: "default" | "danger";
   /** Why it cannot be pressed now, or null; the piece shows the reason, as a button or as a menu's row. */
   refusal: StatedRefusal | null;

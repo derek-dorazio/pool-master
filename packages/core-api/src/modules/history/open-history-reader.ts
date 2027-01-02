@@ -5,7 +5,7 @@
  * read that spans years takes the closed ones to leave out.
  */
 import type { ChampionshipSeasonReader, ContestFinishRepository, FinalContest, FinalContestReader, HistoryContest, LeagueRepository, SeasonIdentity, SquadTrophyRun, TrophyRun } from '@poolmaster/shared/db';
-import { CodedError, ContestResultCount, contestResultCountOf, ContestType, countsInChampionship, pointsOf, type ContestSquadFinish, type Squad } from '@poolmaster/shared/domain';
+import { CodedError, ContestResultCount, contestResultCountOf, EnteredBy, countsInChampionship, pointsOf, type ContestSquadFinish, type Squad } from '@poolmaster/shared/domain';
 import type { ChampionshipScoring, OpenChampionshipReader, OpenYears } from '../championship/open-championship-reader';
 import type { TrophyContests } from '../championship/trophy-contests';
 import { type ContestResultView, finishedContestView, type FinishedContestView, namedSquads } from './history-views';
@@ -65,6 +65,7 @@ export class OpenHistoryReader {
       contestId: contest.id,
       name: contest.name,
       contestType: contest.contestType,
+      typeDefinition: contest.typeDefinition,
       sportLeagueName: sportLeagueNameOf(contest, seasons),
       completedAt: contest.completedAt,
       entryCount: contest.entryCount,
@@ -122,7 +123,7 @@ export class OpenHistoryReader {
       this.readSeasons(contests),
       this.deps.finishes.findWinnersAndSquadFinishes(contests.map((contest) => contest.id), squadId),
       this.deps.leagues.findById(leagueId),
-      this.countSquaresEntries(contests),
+      this.countEntriesOfBoxContests(contests),
     ]);
     // The route has checked membership, so the league is there; the championship's own error if it is gone.
     if (league === null) throw new CodedError('LEAGUE_NOT_FOUND', `League ${leagueId} was not found.`);
@@ -132,14 +133,14 @@ export class OpenHistoryReader {
 
   /** The same views from the finishes and scoring a page has already loaded. */
   private async loadedYearViews(openYear: OpenYears, contests: readonly FinalContest[], squadId: string): Promise<ContestResultView[]> {
-    const [seasons, entryCounts] = await Promise.all([this.readSeasons(contests), this.countSquaresEntries(contests)]);
+    const [seasons, entryCounts] = await Promise.all([this.readSeasons(contests), this.countEntriesOfBoxContests(contests)]);
     return resultViewsOf(contests, { seasons, finishes: openYear.finishes, scoring: openYear, entryCounts }, squadId, new Map(openYear.leagueSquads.map((squad) => [squad.id, squad])));
   }
 
-  /** A squares contest writes no finishes, so it lists with its entry count; its own page shows the winning boxes. */
-  private async countSquaresEntries(contests: readonly FinalContest[]): Promise<ReadonlyMap<string, number>> {
-    const squaresIds = contests.filter((contest) => contest.contestType === ContestType.SQUARES).map((contest) => contest.id);
-    return squaresIds.length === 0 ? new Map() : this.deps.contests.countEntries(squaresIds);
+  /** A contest entered by holding a box ranks no entries, so it lists with every entry in it (`entriesShown`); its own page shows the winning boxes. */
+  private async countEntriesOfBoxContests(contests: readonly FinalContest[]): Promise<ReadonlyMap<string, number>> {
+    const boxContestIds = contests.filter((contest) => contest.typeDefinition.enteredBy === EnteredBy.HOLDING_A_BOX).map((contest) => contest.id);
+    return boxContestIds.length === 0 ? new Map() : this.deps.contests.countEntries(boxContestIds);
   }
 
   private async readSeasons(contests: readonly FinalContest[]): Promise<ReadonlyMap<string, SeasonIdentity>> {
@@ -186,7 +187,7 @@ function resultViewsOf(contests: readonly FinalContest[], { seasons, finishes, s
       completedAt,
       rankedEntryCount: entryCounts.get(contest.id) ?? rows.at(0)?.rankedEntryCount ?? 0,
       count: contestResultCountOf({
-        contestType: contest.contestType,
+        typeDefinition: contest.typeDefinition,
         // The winners' rows answer whether anybody placed.
         finishCount: rows.length,
         counted: countsInChampionship(profiles.championship, contest.id, cupContestIds),

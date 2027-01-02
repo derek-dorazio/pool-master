@@ -14,7 +14,7 @@
 
 import type { Clock } from '../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
-import type { ContestConfigurationRepository, ContestEntryRepository, ContestRepository, EmailTemplateDefinitionReader, EntryOfSquad, LeagueRepository, SquadMembershipRepository, UserRepository, SportEventNotice, SportEventRepository } from '@poolmaster/shared/db';
+import type { ContestEntryRepository, ContestRepository, EmailTemplateDefinitionReader, EntryOfSquad, LeagueRepository, SquadMembershipRepository, UserRepository, SportEventNotice, SportEventRepository } from '@poolmaster/shared/db';
 import type { EventGamesReads } from '../events/event-games-reader';
 import {
   EmailSubjectKind,
@@ -77,8 +77,8 @@ export interface ContestNoticeDeps extends ContestSummaryDeps {
   sportEvents: Pick<SportEventRepository, 'findContestEvents' | 'findRowById' | 'findRowsByIds' | 'findNames'>;
   /** How many games an event has, for the email that says how it plays, and the lock of the Game a squares contest closes at. */
   eventGames: Pick<EventGamesReads, 'gameCounts' | 'gameLocks'>;
-  /** A contest's rules, and several contests' in one read: a moved lock reads those of every contest on the event (#3440). */
-  configurations: Pick<ContestConfigurationRepository, 'findRulesByContests'> & ContestSummaryDeps['configurations'];
+  /** What a contest's opening email says of its settings. */
+  configurations: ContestSummaryDeps['configurations'];
   contests: Pick<ContestRepository, 'findWithDrawById' | 'findBySportEvent' | 'findCoveringEvent'>;
   leagues: Pick<LeagueRepository, 'findById'>;
   entries: Pick<ContestEntryRepository, 'findEntrants' | 'findEntrantsOfSlot' | 'findWithTiebreakerGuessOnSlot'>;
@@ -411,8 +411,6 @@ export class ContestNotices implements ContestOpenedNotice, SportEventChangedNot
       this.deps.sportEvents.findRowById(moved.sportEventId),
     ]);
     if (contests.length === 0 || sportEvent === null) return [];
-    // Every contest's rules, in one read: `contestCutoff` decides from them where each window closes.
-    const rulesOf = await this.deps.configurations.findRulesByContests(contests.map((contest) => contest.id));
     const now = this.deps.now();
     const slotLocks = new Map(moved.slotLocks.map((lock) => [lock.seasonSlotId, lock]));
     const atLocks = (contest: ContestWithDraw, which: 'previousLocksAt' | 'locksAt') => contestPickWindows(
@@ -423,7 +421,6 @@ export class ContestNotices implements ContestOpenedNotice, SportEventChangedNot
           return lock === undefined ? slot : { ...slot, locksAt: lock[which] };
         }),
       },
-      rulesOf.get(contest.id),
       [sportEvent],
       moved.gameLocks.map((lock) => ({ id: lock.gameId, sportEventId: moved.sportEventId, locksAt: lock[which] })),
     );

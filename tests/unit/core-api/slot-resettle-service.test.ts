@@ -22,6 +22,7 @@ import { endOfAnswer } from '../../support/job-answers';
 import type { ChampionshipYearFrozenRead } from '../../../packages/core-api/src/modules/championship/year-open';
 import { FROZEN_CHAMPIONSHIP_YEARS, OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
 import { TEST_TUNING } from '../../support/system-config';
+import { contestTypeDefinitions } from '../../support/contest-type-definitions';
 
 const EVENT = 'event-1';
 const SLOT = 'slot-1';
@@ -62,6 +63,7 @@ function setup({ status = SeasonSlotStatus.COMPLETED, candidates = [candidate('c
   const logger = fakeLogger();
   const notices = { tellRootAdmins: mockFn<SlotResettleNotices['tellRootAdmins']>(async () => 1) };
   const service = calledVia(new SlotResettleService({ recheckMs: TEST_TUNING.checkEvery.regularMs,
+    contestTypeDefinitions,
     years,
     slots: { findSlots: async (asked) => [slot].filter((each) => asked.some((key) => key.sportEventId === each.sportEventId && key.seasonSlotId === each.seasonSlotId)) },
     slotPlays: { findOfSlot: async (key) => (key.sportEventId === slot.sportEventId && key.seasonSlotId === slot.seasonSlotId ? { matchStatuses, feedFinal: true } : null) },
@@ -160,8 +162,8 @@ describe('a root admin\'s Re-settle of a slot', () => {
 
     expect(consequence.resettles.contests).toBe(1);
     // The request counts, and the job lists, by the one filter: the slot's COMPLETED squares contests.
-    expect(live.resettles.countCandidates.mock.calls).toEqual([[expect.objectContaining({ seasonSlotId: SLOT, sportLeagueSeasonId: 'season-1' }), { contestType: ContestType.SQUARES, status: ContestStatus.COMPLETED }]]);
-    expect(live.resettles.findCandidates.mock.calls).toEqual([[expect.objectContaining({ seasonSlotId: SLOT, sportLeagueSeasonId: 'season-1' }), { contestType: ContestType.SQUARES, status: ContestStatus.COMPLETED }]]);
+    expect(live.resettles.countCandidates.mock.calls).toEqual([[expect.objectContaining({ seasonSlotId: SLOT, sportLeagueSeasonId: 'season-1' }), { contestTypes: [ContestType.SQUARES], status: ContestStatus.COMPLETED }]]);
+    expect(live.resettles.findCandidates.mock.calls).toEqual([[expect.objectContaining({ seasonSlotId: SLOT, sportLeagueSeasonId: 'season-1' }), { contestTypes: [ContestType.SQUARES], status: ContestStatus.COMPLETED }]]);
   });
 
   it('reaches every contest covering a COMPLETED slot, unnarrowed', async () => {

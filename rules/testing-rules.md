@@ -1175,8 +1175,10 @@ that, and it caught nothing. Two kinds of browser test earn their place:
   `clients/poolmaster/e2e/screen-matches-api.moves-world.e2e.ts`. Its rows come from the contract
   (`ContestDetailDto`'s contest types and statuses), and every control that acts on a contest carries
   `data-action` naming the action, so the spec compares the set a screen offers with the set the
-  API allows. A new action control gets a `data-action` and its rule in
-  `e2e/helpers/screen-actions.ts`, read only from API answers; a screen showing a `data-action`
+  API allows. The names are one typed list (`ApiAction`, `clients/poolmaster/src/lib/api-action.ts`), and
+  the attribute comes from the action's `apiAction`, which `actionOf` draws on its button and its menu
+  row; no page writes it beside an action given as data, and nothing in the app reads it. A new
+  action control gets its name there and its rule in `e2e/helpers/screen-actions.ts`, read only from API answers; a screen showing a `data-action`
   the spec has no rule for fails, never passes.
 
 **Data strategy:**
