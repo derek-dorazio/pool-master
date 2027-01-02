@@ -361,8 +361,12 @@ events sync run as parts. Every job type's handler commits with its outcome in o
 one per part; none commits each write alone. The rule is `rules/architecture-rules.md` §5
 *What shares a transaction*.
 
-On shutdown a task stops claiming and gives its jobs in flight 10 seconds; anything still running
-is re-run once its lease ends.
+A task told to stop (ECS sends `SIGTERM` on every deploy and every task it replaces, #4685) stops
+claiming, gives its jobs in flight 10 seconds (`jobs.shutdownGraceMs`) and exits by itself;
+anything still running is re-run once its lease ends. The email sender finishes the batch it is
+sending in the same time. The whole stop ends within 25 seconds (`timeout.stopMs`), before ECS
+kills the task at 30. The log says `shutdown.start`, `backgroundJobs.runner.stop` (with
+`jobsLeftRunning`) and `shutdown.finished`, or `shutdown.timedOut` where the limit cut it short.
 
 ## Logs
 

@@ -10,7 +10,8 @@ import { unitOfWorkClient } from './core/unit-of-work';
 import { FASTIFY_AJV_OPTIONS } from './plugins/string-transforms';
 import { FASTIFY_SCHEMA_CONTROLLER } from './plugins/serializer-cache';
 import { createFastifyLoggerOptions } from './core/logger';
-import { readListenPort, readSystemConfig } from './core/config';
+import { readListenPort, readSystemConfig, type SystemConfig } from './core/config';
+import { closeConnectionsOnceIdle, stopOnSignal } from './core/shutdown';
 import { JobStarts } from './core/job-start';
 import { taskRolePlan } from './core/task-role';
 import { PostgresJobLock } from './core/job-lock';
@@ -45,11 +46,13 @@ const bootPhasesMs: { modulesLoaded: number; routesCompiled?: number; settingsLo
 export interface BuildAppOptions {
   /** Builds the sport data providers from the Provider rows; a test passes its own fake (#2039). */
   readonly buildSportDataProviders?: SportDataProviderFactory;
+  /** The system config, where the caller has read it; read from the environment otherwise. */
+  readonly config?: SystemConfig;
 }
 
 export function buildApp(options: BuildAppOptions = {}) {
   // The one read of the tuning values, credentials and deployment settings (#4468); a bad one stops the start here.
-  const config = readSystemConfig(process.env);
+  const config = options.config ?? readSystemConfig(process.env);
   const { credentials, deployment, tuning: { retry, timeout } } = config;
   const app = Fastify({
     logger: createFastifyLoggerOptions('core-api', deployment),
@@ -197,7 +200,10 @@ export function buildApp(options: BuildAppOptions = {}) {
     backgroundJobRunner.start();
   });
 
-  app.addHook('onClose', async () => {
+  // The background work stops first, while the server still answers the requests it has, so the two
+  // waits share the time a stopping task has (#4685).
+  let backgroundWorkStopped: Promise<unknown> = Promise.resolve();
+  app.addHook('preClose', (done) => {
     appSettings.stop();
     syncTick.stop();
     eventLifecycleScheduler.stop();
@@ -206,10 +212,15 @@ export function buildApp(options: BuildAppOptions = {}) {
     sportEventAutoReleaseScheduler.stop();
     championshipYearSettleScheduler.stop();
     for (const scheduler of dueNotificationsSchedulers) scheduler.stop();
-    emailSender.stop();
     nightlyCleanupScheduler.stop();
-    // Stops claiming and lets the jobs in flight finish briefly; a lapsed lease re-runs the rest.
-    await backgroundJobRunner.stop();
+    // Both stop claiming and let what is in flight finish; a lapsed claim re-runs the rest.
+    backgroundWorkStopped = Promise.all([backgroundJobRunner.stop(), emailSender.stop()]);
+    done();
+  });
+  closeConnectionsOnceIdle(app);
+
+  app.addHook('onClose', async () => {
+    await backgroundWorkStopped;
     // The rate-limit findings already queued are written before the database connection closes.
     await providerRateLimits.settled();
     // Closing the lock connection releases this task's job locks for another task to take.
@@ -221,7 +232,9 @@ export function buildApp(options: BuildAppOptions = {}) {
 }
 
 async function start(): Promise<void> {
-  const app = buildApp();
+  const config = readSystemConfig(process.env);
+  const app = buildApp({ config });
+  stopOnSignal(app, config.tuning.timeout.stopMs);
   bootPhasesMs.appBuilt = Math.round(performance.now());
   const port = readListenPort(process.env);
 
