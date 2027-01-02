@@ -5,6 +5,8 @@ import { ChoiceCard, ChoiceCardText } from "./choice-card";
 import { addressesIn } from "./email-addresses";
 import { cn } from "./class-names";
 import { Checkbox, Input, InputFrame, Textarea } from "./form-field";
+import { DateTimeField } from "./date-time";
+import { dateTimeLocalValueToIso, toDateTimeLocalValue } from "./date-time-format";
 import { formatMoneyTyped } from "./format";
 import { Icon } from "./icon";
 import type { StatedRefusal } from "./refusal";
@@ -12,7 +14,7 @@ import { SegmentedControl } from "./tabs";
 import { Text } from "./text";
 
 /**
- * What the form's group kinds draw (`form.tsx`): a choice, a set of ticks, many emails, a few numbers, a list of lines, an amount of money, and a
+ * What the form's group kinds draw (`form.tsx`): a choice, a set of ticks, many emails, a few numbers, a list of lines, an amount of money, a date and time, and a
  * value that cannot change. Used by the form engine only. A screen names a kind through a frame's
  * `fields` and never draws one of these.
  */
@@ -334,6 +336,46 @@ export function FormLines({ onChange, testId, value, ...link }: FieldLink & { on
       }}
       spellCheck={false}
       value={typed}
+      {...link}
+    />
+  );
+}
+
+/** What a box holds when only part of a date and time is filled in: text that is no instant, for the schema to refuse. */
+const PART_OF_A_DATE_TIME = "part of a date and time";
+
+/**
+ * A date and a time of day, held as the instant the API takes and typed as the wall clock in
+ * `timeZone`, which is named beside the box. What is typed stays as typed. A time the zone's clocks
+ * skip moves forward by the gap, and one they repeat is its first (`dateTimeLocalValueToIso`).
+ */
+export function FormDateTime({ onChange, testId, timeZone, value, ...link }: FieldLink & {
+  onChange: (value: string) => void;
+  testId: string;
+  timeZone: string;
+  /** The ISO instant, empty for none, or the text that stands for part of a date and time. */
+  value: string;
+}) {
+  const inFull = toDateTimeLocalValue(value, timeZone);
+  const [typed, setTyped] = useState(inFull);
+  const instantOf = (text: string) => dateTimeLocalValueToIso(text, timeZone) ?? "";
+  // A browser's date box gives no text while part of it is filled in, only that it is not valid.
+  const read = (box: HTMLInputElement) => {
+    const next = box.value === "" && box.validity.badInput ? PART_OF_A_DATE_TIME : instantOf(box.value);
+    setTyped(box.value);
+    if (next !== value) onChange(next);
+  };
+  return (
+    <DateTimeField
+      data-testid={testId}
+      onBlur={(event) => {
+        // Filling in part of an empty box changes no value, so only leaving it tells.
+        if (event.target.value === "") read(event.target);
+      }}
+      onChange={(event) => read(event.target)}
+      timeZone={timeZone}
+      // A value the form set itself (one proposed by another field) is shown in place of what was typed.
+      value={instantOf(typed) === value ? typed : inFull}
       {...link}
     />
   );

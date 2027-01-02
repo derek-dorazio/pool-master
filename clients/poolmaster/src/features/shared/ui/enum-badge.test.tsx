@@ -30,10 +30,10 @@ describe("EnumBadge", () => {
     expect(badge).toHaveAttribute("data-tone", tone);
   });
 
-  it("draws play under way in one colour, whether of a contest, an event, a round, a match or a line of Starting soon, and a postponed match in one colour", () => {
-    const { ContestStatus: contest, MatchStatus: match, RoundStatus: round, SportEventStatus: event, StartWatchState: watch } = ENUM_TONES;
+  it("draws play under way in one colour, whether of a contest, an event, a season's phase or slot, a round, a match or a line of Starting soon, and a postponed match in one colour", () => {
+    const { ContestStatus: contest, MatchStatus: match, RoundStatus: round, SeasonCompetitionStatus: phase, SeasonSlotStatus: slot, SportEventStatus: event, StartWatchState: watch } = ENUM_TONES;
 
-    expect([contest.ACTIVE, event.IN_PROGRESS, round.IN_PROGRESS, match.IN_PROGRESS, watch.LIVE]).toEqual(["live", "live", "live", "live", "live"]);
+    expect([contest.ACTIVE, event.IN_PROGRESS, phase.IN_PROGRESS, slot.IN_PROGRESS, round.IN_PROGRESS, match.IN_PROGRESS, watch.LIVE]).toEqual(["live", "live", "live", "live", "live", "live", "live"]);
     expect([match.POSTPONED, watch.POSTPONED]).toEqual(["warning", "warning"]);
   });
 

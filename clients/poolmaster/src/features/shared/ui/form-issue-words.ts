@@ -57,6 +57,9 @@ export function issueWords(issue: z.core.$ZodIssue, label: string, isMissing: bo
   if (issue.code === "invalid_format" && issue.format === "email") {
     return displayString('page.shared.formNotEmail');
   }
+  if (issue.code === "invalid_format" && issue.format === "datetime") {
+    return displayString('page.shared.formNotDateTime', { label });
+  }
   if (issue.code === "invalid_format" && issue.format === "regex" && issue.pattern === String(NO_SPACES_PATTERN)) {
     // The contract's own pattern, the only one with words. Before a second one gets a row here, ask the API to state what kind of rule it is.
     return displayString('page.shared.formNoSpaces', { label });
