@@ -24,7 +24,7 @@ function slot(id: string, overrides: Partial<Slot> = {}): Slot {
   return {
     id, slotDefinitionId: `def-${id}`, key: 'FIRST_ROUND', slotKind: 'ROUND_OF_16', weekNumber: null, name: 'First Round',
     startsAt: null, endsAt: null, status: 'SCHEDULED', statusSetAt: null, allowedStatusMoves: [], seriesFormat: 'SINGLE_GAME', seriesGames: 1, pairing: 'FIXED',
-    isTestData: false, label: null, window: null, sportEventId: null, placedByWindow: true, placedByConfirmedGames: false, needsDates: true, bracketSeatCount: 0, event: null, openFindingCount: 0, ...overrides,
+    isTestData: false, label: null, window: null, sportEventId: null, placedByWindow: true, placedByConfirmedGames: false, windowRefusal: null, needsDates: true, bracketSeatCount: 0, event: null, openFindingCount: 0, ...overrides,
   };
 }
 
@@ -32,7 +32,7 @@ function seasonWith(slots: Slot[]): SportLeagueSeasonDto {
   return {
     id: 's2028', name: '2028', championshipYear: 2028, startsAt: '2027-08-01T00:00:00.000Z', endsAt: '2028-01-31T23:59:59.999Z',
     isCurrent: true, providerMappings: [], slotsNeedingDates: 0, scheduleState: null,
-    phases: [{ id: 'p-post', phase: 'POSTSEASON', isSynced: true, status: 'SCHEDULED', competitions: [{
+    phases: [{ id: 'p-post', phase: 'POSTSEASON', isSynced: true, status: 'SCHEDULED', isOver: false, competitions: [{
       id: 'sc-cfp', sportLeagueCompetitionId: 'c-cfp', code: 'CFP', orderIndex: 1, status: 'SCHEDULED', championParticipantId: null, championName: null, slots, slotsNeedingDates: 0,
     }] }],
   };
@@ -70,7 +70,7 @@ describe('A Season slot opened from the Season slots', () => {
   });
 
   it('shows a slot not placed by date window with no window and no Change window', async () => {
-    renderSection([slot('bowl', { name: 'Rose Bowl', placedByWindow: false, placedByConfirmedGames: true, needsDates: false })]);
+    renderSection([slot('bowl', { name: 'Rose Bowl', placedByWindow: false, placedByConfirmedGames: true, windowRefusal: null, needsDates: false })]);
 
     const dialog = await openSlot('bowl');
 

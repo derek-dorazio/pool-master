@@ -30,7 +30,9 @@ import {
   type SportLeagueSetupCheck,
   type SportLeagueSync,
   type SportLeagueSyncs,
+  isSeasonPhaseOver,
   slotNeedsDates,
+  type SlotWindowRefusal,
 } from '@poolmaster/shared/domain';
 import type { SportEventPlayerFieldRow } from '@poolmaster/shared/db';
 import type { UnfinishedPlayerPickContests } from '../modules/sport-catalog/clutch-card-offering-reader';
@@ -399,7 +401,7 @@ export function mapSportLeagueStructureToDto(structure: SportLeagueStructure): S
  * One Season with its provider ids, phases, competitions and slots (#2003, #2153), in the order the
  * domain gave them; each slot's covering event and findings count from the Season list's `counts` (#3409).
  */
-export function mapSportLeagueSeasonToDto(season: SportLeagueSeasonDetail, counts: Pick<SportLeagueSeasonList, 'events' | 'openFindingsBySlot' | 'slotStatusMoves'>): SportLeagueSeasonDto {
+export function mapSportLeagueSeasonToDto(season: SportLeagueSeasonDetail, counts: Pick<SportLeagueSeasonList, 'events' | 'openFindingsBySlot' | 'slotStatusMoves' | 'windowRefusals'>): SportLeagueSeasonDto {
   const phases = season.phases.map((phase) => {
     const competitions = phase.competitions.map((competition) => {
       const slots = competition.slots.map((read) => {
@@ -412,6 +414,7 @@ export function mapSportLeagueSeasonToDto(season: SportLeagueSeasonDetail, count
         placedByWindow: slot.placedByWindow,
         placedByConfirmedGames: slot.placedByConfirmedGames,
         // The one rule (#1924), for the Seasons the sync reads.
+        windowRefusal: windowRefusalOf(counts.windowRefusals, slot.id),
         needsDates: season.readBySync && slotNeedsDates(slot),
         bracketSeatCount: slot.bracketSeatCount,
         event: event === null ? null : toSeasonSlotEventDto(event),
@@ -430,7 +433,7 @@ export function mapSportLeagueSeasonToDto(season: SportLeagueSeasonDetail, count
         slotsNeedingDates: slots.filter((slot) => slot.needsDates).length,
       };
     });
-    return { id: phase.id, phase: phase.phase, isSynced: phase.isSynced, status: phase.status, competitions };
+    return { id: phase.id, phase: phase.phase, isSynced: phase.isSynced, status: phase.status, isOver: isSeasonPhaseOver(phase.status), competitions };
   });
   return {
     id: season.id,
@@ -461,6 +464,13 @@ export function mapSeasonScheduleStateToDto(view: SeasonScheduleStateView): Seas
 /** A root admin's statement that a Season's schedule is complete, as it was written (#2644). */
 export function mapSeasonScheduleCompleteEntryToDto(entry: SeasonScheduleCompleteEntry): SetSeasonScheduleStateResponse {
   return { scheduleState: entry.scheduleState, adminOverrideId: entry.adminOverrideId, entry: toSeasonScheduleEntryDto(entry.entry) };
+}
+
+/** Why the window of one of the listed slots cannot be set, as the read decided it. Every slot listed has an entry, so a missing one is a fault. */
+function windowRefusalOf(windowRefusals: SportLeagueSeasonList['windowRefusals'], slotId: string): SlotWindowRefusal | null {
+  const refusal = windowRefusals.get(slotId);
+  if (refusal === undefined) throw new Error(`No window refusal was decided for season slot ${slotId}.`);
+  return refusal;
 }
 
 /** The status moves a read decided for one of its slots. Every slot it answers has an entry, so a missing one is a fault. */

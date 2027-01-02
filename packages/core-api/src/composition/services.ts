@@ -653,6 +653,7 @@ function buildSportLeaguePages(owners: Owners): SportLeaguePageReader {
     tierProfiles: owners.profiles.platformTierProfiles,
     templates: owners.contests.contestSetups,
     eventPages: buildEventPageReader(owners),
+    years: owners.sportCatalog.championshipSeasons,
   });
 }
 

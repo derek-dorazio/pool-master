@@ -2935,6 +2935,7 @@ export const enUS = {
       formNotWhole: '{{label}} must be a whole number.',
       formItemNotWhole: '{{item}} is not a whole number.',
       formNumbersExample: 'Separate the numbers with commas, for example 5, 3, 1.',
+      formNotDateTime: '{{label}} needs a full date and time.',
       formNotMoney: '{{label}} must be an amount in dollars and cents, like 25.00.',
       formMoneyDecimals: "{{label}} can't have more than two decimal places.",
       formMoneyTooSmall: '{{label}} must be at least {{min}}.',

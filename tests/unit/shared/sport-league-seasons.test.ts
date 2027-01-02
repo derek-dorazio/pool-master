@@ -228,9 +228,9 @@ function slotCounts(eventIds: readonly string[] = [], openFindingsBySlot: Readon
 }
 
 /** The Season mapped as the list answers it: every slot has its decided status moves, none here. */
-function toSeasonDto(detail: Parameters<typeof mapSportLeagueSeasonToDto>[0], counts: Omit<Parameters<typeof mapSportLeagueSeasonToDto>[1], 'slotStatusMoves'>) {
+function toSeasonDto(detail: Parameters<typeof mapSportLeagueSeasonToDto>[0], counts: Omit<Parameters<typeof mapSportLeagueSeasonToDto>[1], 'slotStatusMoves' | 'windowRefusals'>) {
   const slots = detail.phases.flatMap((phase) => phase.competitions).flatMap((each) => each.slots);
-  return mapSportLeagueSeasonToDto(detail, { ...counts, slotStatusMoves: new Map(slots.map((each) => [each.id, []])) });
+  return mapSportLeagueSeasonToDto(detail, { ...counts, slotStatusMoves: new Map(slots.map((each) => [each.id, []])), windowRefusals: new Map(slots.map((each) => [each.id, null])) });
 }
 
 describe('mapSportLeagueSeasonToDto', () => {

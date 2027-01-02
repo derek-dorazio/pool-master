@@ -33,20 +33,24 @@ export function DateDisplay({
   return <span className={tone === "default" ? "text-foreground" : undefined}>{formatted}</span>;
 }
 
-type DateTimeFieldProps = Unstyled<Omit<ComponentProps<"input">, "type">>;
+type DateTimeFieldProps = Unstyled<Omit<ComponentProps<"input">, "type">> & {
+  /** The zone the wall clock is in, where it is not the member's own: a league's, from the API. */
+  timeZone?: string;
+};
 
 /**
- * A date and time entry box. Its value is the wall clock in the member's zone (#1061), named
- * beside it; convert with `toDateTimeLocalValue` and `dateTimeLocalValueToIso`.
+ * A date and time entry box. Its value is the wall clock in the member's zone (#1061), or in
+ * `timeZone` where the page gives one, named beside it. In a form it is the builder's
+ * `field.dateTime`, which converts the value too.
  *
- * - Props that matter: convert with `toDateTimeLocalValue` and `dateTimeLocalValueToIso`.
+ * - Props that matter: `timeZone`; convert with `toDateTimeLocalValue` and `dateTimeLocalValueToIso`.
  */
-export function DateTimeField(props: DateTimeFieldProps) {
+export function DateTimeField({ timeZone, ...props }: DateTimeFieldProps) {
   const preferences = useDisplayPreferences();
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
       <InputFrame className="flex-1" type="datetime-local" {...props} />
-      <span className="shrink-0 text-sm text-muted-foreground">{timeZoneGenericName(preferences)}</span>
+      <span className="shrink-0 text-sm text-muted-foreground">{timeZoneGenericName(timeZone === undefined ? preferences : { ...preferences, timeZone })}</span>
     </div>
   );
 }

@@ -59,6 +59,8 @@ export type FormDialogProps<Schema extends FormSchema, TAnswer, TRequest extends
  *     that is a `Switch`.
  *   - `emails`: many addresses in one box.
  *   - `timeZone`: a time zone.
+ *   - `dateTime`: a date and time, typed as the wall clock in the `timeZone` an API read gave (the
+ *     league's) and sent as the instant. Two in a row stand side by side on a computer.
  *   - `icon`: one icon out of a set.
  *   - On any kind but the icon: `locked` (the API's reason the value cannot change), `helperText`
  *     as a function of the form's values (words only, never a worked-out fact), and `shownWhen: {
