@@ -151,8 +151,8 @@ export function isTypedName(typed: string, expected: string): boolean {
 
 type AsksCommon<TRequest, TShown> = {
   title: (request: TRequest, shown: TShown) => string;
-  /** The word on the dialog's action: the verb itself ("Withdraw"), never "OK" or "Yes". */
-  confirmLabel: string;
+  /** The word on the dialog's action: the verb itself ("Withdraw"), never "OK" or "Yes". Worded from the request only where one write has several outcomes ("Move to Free"). */
+  confirmLabel: string | ((request: TRequest, shown: TShown) => string);
   /** `danger` for a write that destroys or removes. */
   tone?: 'default' | 'danger';
   /** The word on the way out, only where "Cancel" would read as the action itself ("Keep it" beside "Cancel invite"). */

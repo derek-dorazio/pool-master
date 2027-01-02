@@ -66,6 +66,13 @@ export interface ProviderSyncFindingView {
 /** The outcomes a sync run ends in: the ones `checkRunOutcome` reads. */
 export type SyncRunOutcome = typeof ProviderSyncRunStatus.FAILED | typeof ProviderSyncRunStatus.COMPLETED_WITH_ITEM_ERRORS | typeof ProviderSyncRunStatus.COMPLETED;
 
+/** What each way a run ends does to the two findings about a sync's own outcome. */
+const FINDINGS_OF_RUN_OUTCOME: { readonly [Outcome in SyncRunOutcome]: { raises: ProviderSyncFindingKind | null; resolves: readonly ProviderSyncFindingKind[] } } = {
+  [ProviderSyncRunStatus.FAILED]: { raises: ProviderSyncFindingKind.SYNC_FAILED, resolves: [] },
+  [ProviderSyncRunStatus.COMPLETED_WITH_ITEM_ERRORS]: { raises: ProviderSyncFindingKind.SYNC_ROWS_FAILED, resolves: [ProviderSyncFindingKind.SYNC_FAILED] },
+  [ProviderSyncRunStatus.COMPLETED]: { raises: null, resolves: [ProviderSyncFindingKind.SYNC_FAILED, ProviderSyncFindingKind.SYNC_ROWS_FAILED] },
+};
+
 /** A participant id the feed sent that no participant of the league is mapped to. */
 export interface UnmappedFeedParticipant {
   externalId: string;
@@ -249,34 +256,33 @@ export class ProviderSyncFindingService {
   }
 
   /**
-   * A sync run's outcome, once recorded (#2092): a FAILED run raises SYNC_FAILED, an ERROR on its
-   * league, event (none for a league's events sync), Provider and sync kind, naming the run; a
-   * COMPLETED run resolves that finding. A run with no league of ours checks nothing. The run's
-   * outcome is already written, so a findings write that fails is logged, never thrown: it cannot
-   * fail a run that succeeded, nor hide why one failed.
+   * A sync run's outcome, once recorded (#2092, #4494): an ERROR on its league, event (none for a
+   * league's events sync), Provider and sync kind, naming the run. A FAILED run raises SYNC_FAILED;
+   * it says nothing of single rows, so an open SYNC_ROWS_FAILED stays. A run that completed with
+   * item errors raises SYNC_ROWS_FAILED with how many, and resolves SYNC_FAILED, since the sync ran.
+   * A COMPLETED run resolves both. A run with no league of ours checks nothing. The run's outcome is
+   * already written, so a findings write that fails is logged, never thrown: it cannot fail a run
+   * that succeeded, nor hide why one failed.
    */
   async checkRunOutcome(
     run: Pick<ProviderSyncRun, 'id' | 'kind' | 'providerId' | 'providerCode' | 'sportLeagueId' | 'sportEventId'>,
     outcome: SyncRunOutcome,
+    itemErrorCount = 0,
   ): Promise<void> {
     if (run.sportLeagueId === null) return;
-    const subject = {
-      kind: ProviderSyncFindingKind.SYNC_FAILED,
-      sportLeagueId: run.sportLeagueId,
-      sportEventId: run.sportEventId,
-      syncKind: run.kind,
-    };
+    const subject = { sportLeagueId: run.sportLeagueId, sportEventId: run.sportEventId, syncKind: run.kind };
+    const { raises, resolves } = FINDINGS_OF_RUN_OUTCOME[outcome];
     try {
-      // A run that completed with item errors opens SYNC_FAILED as a failed one does, so its items
-      // reach Findings, until item errors have a finding kind of their own (#4476).
-      if (outcome !== ProviderSyncRunStatus.COMPLETED) {
-        await this.raise([{ ...subject, providerId: run.providerId, severity: ProviderSyncFindingSeverity.ERROR, providerValue: null, providerValueName: null, syncRunId: run.id }]);
-        return;
+      if (raises !== null) {
+        await this.raise([{
+          ...subject, kind: raises, providerId: run.providerId, severity: ProviderSyncFindingSeverity.ERROR, providerValue: null, providerValueName: null, syncRunId: run.id,
+          ...(outcome === ProviderSyncRunStatus.COMPLETED_WITH_ITEM_ERRORS && { reason: null, reasonCount: itemErrorCount }),
+        }]);
       }
-      await this.deps.repository.resolveOpenOfSyncRun({ ...subject, provider: { id: run.providerId, code: run.providerCode } }, this.now());
+      if (resolves.length > 0) await this.deps.repository.resolveOpenOfSyncRun({ ...subject, kinds: resolves, provider: { id: run.providerId, code: run.providerCode } }, this.now());
     } catch (error) {
       this.deps.logger?.error(
-        { action: 'ingestion.syncFinding.checkFailed', data: { syncRunId: run.id, kind: ProviderSyncFindingKind.SYNC_FAILED, outcome }, err: error },
+        { action: 'ingestion.syncFinding.checkFailed', data: { syncRunId: run.id, outcome }, err: error },
         'Could not check the sync run\'s outcome for findings',
       );
     }
@@ -805,7 +811,7 @@ export class ProviderSyncFindingService {
     const status = this.deps.actionDefinitions.definitionOf(input.action).setsStatus;
     const waiveNote = input.waiveNote?.trim() ?? '';
     if (status === ProviderSyncFindingStatus.WAIVED && waiveNote === '') {
-      throw new CodedError('SYNC_FINDING_WAIVE_NOTE_REQUIRED', 'Say why the finding is waived.');
+      throw new CodedError('SYNC_FINDING_WAIVE_NOTE_REQUIRED', 'Say why the finding is waived.', { field: 'waiveNote' });
     }
     const saved = await this.setStatusFrom(finding, {
       status,

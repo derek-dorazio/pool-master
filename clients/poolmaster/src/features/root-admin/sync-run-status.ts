@@ -20,6 +20,7 @@ export function buildRunEvidenceRows(details: ProviderSyncRunDetails | null | un
   return writeRows.map((row, position) => ({
     position,
     disposition: row.disposition,
+    failureReason: row.failureReason ?? null,
     entityType: row.entityType,
     identifier: row.internalId ?? row.externalId ?? row.participantExternalId ?? 'No id',
     name: row.name ?? 'No name',
@@ -27,6 +28,7 @@ export function buildRunEvidenceRows(details: ProviderSyncRunDetails | null | un
     eventId: row.externalId ?? 'No event',
     participantId: row.participantExternalId ?? 'No participant',
     detailsPayload: {
+      ...(row.error !== undefined && { failureReason: row.failureReason, error: row.error }),
       disposition: row.disposition,
       entityType: row.entityType,
       providerCode: row.providerCode ?? null,

@@ -5,7 +5,6 @@
  */
 import { systemClock } from '../../core/clock';
 import type { FastifyInstance } from 'fastify';
-import { URL_SEGMENT_PATTERN } from '@poolmaster/shared/domain';
 import { schemaRef } from '@poolmaster/shared/dto/schema-registry';
 // Registers the named components these routes $ref (#192).
 import '@poolmaster/shared/dto';
@@ -17,15 +16,16 @@ import { AccessRole, PublicReason } from '../../plugins/route-access';
 const TAGS = ['Event pages'];
 const PUBLIC = 'Public: no session is needed, and it holds nothing about any league or user.';
 
-const SPORT_URL_SEGMENT = { type: 'string', pattern: URL_SEGMENT_PATTERN.source, description: 'The page\'s sport, by the sport\'s stored URL segment, such as football: the first segment of the page\'s web address.' } as const;
-const PAGE_URL_SEGMENT = { type: 'string', pattern: URL_SEGMENT_PATTERN.source, description: 'The page\'s stored URL segment, unique site-wide, such as championship-weekend.' } as const;
+// An address is typed by a visitor, so its segments are plain text: one no page has is not found, never invalid (#4657).
+const SPORT_URL_SEGMENT = { type: 'string', description: 'The page\'s sport, by the sport\'s stored URL segment, such as football: the first segment of the page\'s web address.' } as const;
+const PAGE_URL_SEGMENT = { type: 'string', description: 'The page\'s stored URL segment, unique site-wide, such as championship-weekend.' } as const;
 
 const PAGE_PARAMS = {
   type: 'object',
   required: ['sportUrlSegment', 'sportLeagueUrlSegment', 'urlSegment'],
   properties: {
     sportUrlSegment: SPORT_URL_SEGMENT,
-    sportLeagueUrlSegment: { type: 'string', pattern: URL_SEGMENT_PATTERN.source, description: 'The page\'s sport league, by its stored URL segment, such as nfl: the second segment of the page\'s web address (#2466).' },
+    sportLeagueUrlSegment: { type: 'string', description: 'The page\'s sport league, by its stored URL segment, such as nfl: the second segment of the page\'s web address (#2466).' },
     urlSegment: PAGE_URL_SEGMENT,
   },
 } as const;
@@ -84,7 +84,7 @@ export function eventPagesModule(fastify: FastifyInstance, opts: EventPagesModul
     schema: {
       tags: TAGS,
       summary: 'Get an event page',
-      description: `Purpose: one event's ways to play, for a visitor on its page. Returns: the page at its address, the sport's URL segment, the sport league's, then the page's (#2466). ${PAGE_READ} 404 EVENT_PAGE_NOT_FOUND when no page has that address, as when the address names another league than the page's. Don't use for: the pages coming up. Use listEventPages. Whether one league can set an offer up. Use getContestOfferingAtSlot. ${PUBLIC}`,
+      description: `Purpose: one event's ways to play, for a visitor on its page. Returns: the page at its address, the sport's URL segment, the sport league's, then the page's (#2466). ${PAGE_READ} 404 EVENT_PAGE_NOT_FOUND when no page has that address, as when the address names another league than the page's, or holds a letter in the wrong case or a character no address has. Don't use for: the pages coming up. Use listEventPages. Whether one league can set an offer up. Use getContestOfferingAtSlot. ${PUBLIC}`,
       operationId: 'getEventPage',
       params: PAGE_PARAMS,
       response: { 200: schemaRef('EventPageResponse'), 404: schemaRef('ErrorEnvelope') },
@@ -97,7 +97,7 @@ export function eventPagesModule(fastify: FastifyInstance, opts: EventPagesModul
     schema: {
       tags: TAGS,
       summary: 'Get an event page by its address before the league was in it',
-      description: `Purpose: one event's page for a link shared before #2466. Returns: the page by the address pages had before #2466, the sport's URL segment then the page's, which shared links and link previews still carry. The page's URL segment is unique site-wide, so this finds the one page; its \`path\` is the address to move to. It answers the page as the full address does, its \`nextUp\` too. ${PAGE_READ} 404 EVENT_PAGE_NOT_FOUND when no page has that address. Don't use for: a link that names the sport league. Use getEventPage. ${PUBLIC}`,
+      description: `Purpose: one event's page for a link shared before #2466. Returns: the page by the address pages had before #2466, the sport's URL segment then the page's, which shared links and link previews still carry. The page's URL segment is unique site-wide, so this finds the one page; its \`path\` is the address to move to. It answers the page as the full address does, its \`nextUp\` too. ${PAGE_READ} 404 EVENT_PAGE_NOT_FOUND when no page has that address, for any text the route takes. Don't use for: a link that names the sport league. Use getEventPage. ${PUBLIC}`,
       operationId: 'getEventPageAtSportAddress',
       // Kept for good: links shared before #2466 never expire. New code reads a page at its full address.
       params: SPORT_ADDRESS_PARAMS,

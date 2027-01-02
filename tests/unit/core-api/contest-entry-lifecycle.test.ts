@@ -79,7 +79,7 @@ describe('ContestService entries — entering a contest', () => {
     expect(stored[0]).toMatchObject({ entryNumber: 1, name: 'Birdie Brigade 1' });
     expect(stored[0].slots).toEqual([{ contestSeasonSlotId: entrySlotId, status: 'DRAFT' }]);
     expect(dto.slots).toEqual([{ contestSeasonSlotId: entrySlotId, status: 'DRAFT', editRefusal: null }]);
-    expect(dto).toMatchObject({ id: stored[0].id, squad: { id: squad.id, name: 'Birdie Brigade' }, picksCount: 0, participants: [], spends: [] });
+    expect(dto).toMatchObject({ id: stored[0].id, squad: { id: squad.id, name: 'Birdie Brigade' }, picksCount: 0, lineups: [] });
   });
 
   it.each([
@@ -278,12 +278,12 @@ describe('ContestService entries — leaving a contest', () => {
     await expect(service.updateEntry(contest.id, dto.id, owner.id, { name: 'Too late' })).rejects.toMatchObject({ code: 'CONTEST_ENTRY_LOCKED' });
   });
 
-  it.each<[ContestStatus, { canOpen: boolean; canDelete: boolean; resultsShown: boolean }]>([
-    [ContestStatus.DRAFT, { canOpen: true, canDelete: true, resultsShown: false }],
-    [ContestStatus.OPEN, { canOpen: false, canDelete: false, resultsShown: false }],
-    [ContestStatus.ACTIVE, { canOpen: false, canDelete: false, resultsShown: true }],
-    [ContestStatus.COMPLETED, { canOpen: false, canDelete: false, resultsShown: true }],
-  ])('says whether a %s contest can be opened or deleted, on the contest read and its list row alike, and whether it shows its results (#4386)', async (status, facts) => {
+  it.each<[ContestStatus, { canOpen: boolean; canDelete: boolean; isBeingSetUp: boolean; resultsShown: boolean }]>([
+    [ContestStatus.DRAFT, { canOpen: true, canDelete: true, isBeingSetUp: true, resultsShown: false }],
+    [ContestStatus.OPEN, { canOpen: false, canDelete: false, isBeingSetUp: false, resultsShown: false }],
+    [ContestStatus.ACTIVE, { canOpen: false, canDelete: false, isBeingSetUp: false, resultsShown: true }],
+    [ContestStatus.COMPLETED, { canOpen: false, canDelete: false, isBeingSetUp: false, resultsShown: true }],
+  ])('says whether a %s contest can be opened or deleted, on the contest read and its list row alike, and whether it is being set up or shows its results (#4386)', async (status, facts) => {
     const { world, league, owner, contest, service } = setup();
     world.contests.set(contest.id, { ...contest, status });
     const viewer = { userId: owner.id, isRootAdmin: true };
@@ -292,6 +292,20 @@ describe('ContestService entries — leaving a contest', () => {
     // A finished contest is on its year's finished contests, not on this list.
     const { contests: rows } = await service.listCurrentContests(league.id, viewer);
     expect(rows.map(({ canOpen, canDelete }) => ({ canOpen, canDelete }))).toEqual(status === ContestStatus.COMPLETED ? [] : [{ canOpen: facts.canOpen, canDelete: facts.canDelete }]);
+  });
+
+  it('says where the viewer\'s own entries finished, best first, once the contest is final: not before, not another team\'s, and not an entry that was never placed', async () => {
+    const { world, owner, rival, contest, service } = setup();
+    for (const [userId, position] of [[owner.id, 12], [owner.id, 3], [owner.id, null], [rival.id, 1]] as const) {
+      const { id } = await service.createEntry(contest.id, userId);
+      world.standings.set(id, { id, contestId: contest.id, contestEntryId: id, position, displayPosition: null, scoredPickCount: 0, correctPickCount: null, asOf: null, settledAt: new Date(), totalScore: null });
+    }
+    const finishesAt = async (status: ContestStatus) => {
+      world.contests.set(contest.id, { ...contest, status });
+      return expectDefined(await service.getContestDetail(contest.id, { userId: owner.id, isRootAdmin: false }), 'contest').myFinishes;
+    };
+
+    expect([await finishesAt(ContestStatus.ACTIVE), await finishesAt(ContestStatus.COMPLETED)]).toEqual([[], [3, 12]]);
   });
 
   it('shows who entered, not results, in a drawn contest that has not gone live, though its picks are dealt (#4386)', async () => {
@@ -622,7 +636,7 @@ describe('ContestService entries — reads', () => {
     const detail = await service.getEntryDetail(contest.id, theirs.id, owner.id);
 
     expect(result.entries).toEqual([{ id: theirs.id, name: theirs.name, squadId: theirs.squad.id, squadName: theirs.squad.name, hasEntered: true, currentPick: null, currentSlotStatus: null }]);
-    expect(detail.entry.participants.map((pick) => pick.sportEventParticipantId)).toEqual(['sep-1']);
+    expect(detail.entry.lineups.flatMap(({ picks }) => picks).map((pick) => pick.sportEventParticipantId)).toEqual(['sep-1']);
   });
 
   it('shows a member with no team every submitted entry as someone else\'s', async () => {
@@ -647,8 +661,8 @@ describe('ContestService entries — reads', () => {
     const asOwner = await service.getEntryDetail(contest.id, theirs.id, rival.id);
     const asOther = await service.getEntryDetail(contest.id, theirs.id, owner.id);
 
-    expect(asOwner.entry.participants).toHaveLength(1);
-    expect(asOther.entry.participants).toEqual([]);
+    expect(asOwner.entry.lineups.map(({ picks }) => picks.length)).toEqual([1]);
+    expect(asOther.entry.lineups).toEqual([]);
   });
 
   it('answers CONTEST_ENTRY_NOT_FOUND for an entry that belongs to another contest', async () => {

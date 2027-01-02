@@ -10,7 +10,9 @@
  *
  * A role that needs a session counts per user: the limit runs after the guard has admitted the
  * session, so a whole office behind one address is many callers, not one. `PUBLIC`,
- * `INVITE_HOLDER` and `WEBHOOK_SIGNED` count per address. Every route counts on its own.
+ * `INVITE_HOLDER` and `WEBHOOK_SIGNED` count per address, in the route's first hook, before its
+ * body is read or a delivery's signature is checked: a request that is then refused has been
+ * counted (#4620). Every route counts on its own.
  *
  * More than the limit in a minute answers 429 RATE_LIMITED with `Retry-After`. The count is per
  * process and a deploy empties it, as the sign-in and password-reset limits are, so the real
@@ -93,14 +95,18 @@ export const requestLimitPlugin = fp(async (fastify: FastifyInstance, { requestL
     const perUser = !admitsWithoutSession(access);
     routeOptions.config = {
       ...routeOptions.config,
-      rateLimit: { max: requestLimits[profile].perMinute, timeWindow: MINUTE_MS, keyGenerator: callerKey(perUser) },
+      rateLimit: {
+        max: requestLimits[profile].perMinute,
+        timeWindow: MINUTE_MS,
+        keyGenerator: callerKey(perUser),
+        // An address is known at once; a user only after the guard's `preHandler` has admitted the session.
+        hook: perUser ? 'preHandler' : 'onRequest',
+      },
     };
     if (routeOptions.method !== 'HEAD') documentLimit(routeOptions, profile, perUser);
   });
-  // `preHandler`, after the guard's own, so a session route counts the user it admitted.
   await fastify.register(rateLimit, {
     global: false,
-    hook: 'preHandler',
     errorResponseBuilder: () => new CodedError('RATE_LIMITED', 'Too many requests; try again in a minute.'),
   });
 }, { name: 'request-limit', dependencies: ['auth-guard'] });

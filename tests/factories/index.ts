@@ -16,14 +16,13 @@ import type {
   Squad,
   SquadOwnerInvitation,
   League,
-  LeagueInvitation,
   LeagueMembership,
   PayoutConfig,
   SportConfig,
   User,
 } from '@poolmaster/shared/domain/types';
 import { contestTypeDefinitions, typeDefinitionOf, withTypeDefinition } from '../support/contest-type-definitions';
-import type { EventSyncedLeague, OpenCupContest, ProviderLeaguePace, SportEventParticipantView } from '@poolmaster/shared/db';
+import type { EventSyncedLeague, OpenCupContest, ProviderLeaguePace, SentLeagueInvitation, SportEventParticipantView } from '@poolmaster/shared/db';
 import type { BracketBoard } from '../../packages/core-api/src/mappers/bracket-leaderboard.mapper';
 import type { PickEmBoard } from '../../packages/core-api/src/mappers/pick-em-leaderboard.mapper';
 import type { SurvivorBoard } from '../../packages/core-api/src/mappers/survivor-leaderboard.mapper';
@@ -228,7 +227,7 @@ export function buildMembership(overrides: Partial<LeagueMembership> = {}): Leag
   };
 }
 
-export function buildInvitation(overrides: Partial<LeagueInvitation> = {}): LeagueInvitation {
+export function buildInvitation(overrides: Partial<SentLeagueInvitation> = {}): SentLeagueInvitation {
   return {
     id: nextId(),
     leagueId: 'league-1',
@@ -239,6 +238,7 @@ export function buildInvitation(overrides: Partial<LeagueInvitation> = {}): Leag
     maxUses: 1,
     currentUses: 0,
     invitedBy: 'owner-1',
+    sender: null,
     expiresAt: new Date('2026-02-01'),
     createdAt: new Date('2026-01-01'),
     updatedAt: new Date('2026-01-01'),
@@ -385,9 +385,8 @@ export function buildContestEntryDto(overrides: Partial<ContestEntryDetailDto> =
     resultSlotIds: [],
     tiebreakerValue: null,
     picksCount: 0,
-    participants: [],
+    lineups: [],
     lineupValue: null,
-    spends: [],
     createdAt: '2026-01-01T00:00:00.000Z',
     updatedAt: '2026-01-01T00:00:00.000Z',
     ...overrides,
@@ -405,7 +404,9 @@ export function buildContestLeaderboard(overrides: Partial<LineupBoard> = {}): L
     contestId: 'contest-1',
     contestStatus: ContestStatus.ACTIVE,
     events: [{ sportEventId: 'event-1', name: 'The Masters', weekName: null, startDate: '2026-04-09T11:40:00.000Z', status: SportEventStatus.IN_PROGRESS, isRevealed: true }],
+    entryCount: overrides.entries?.length ?? 0,
     sportEventId: 'event-1',
+    contestSeasonSlotId: 'contest-slot-event-1',
     standsLevel: false,
     countingRule: { type: 'BEST_N', count: 4, pickCount: 6 },
     currentRound: null,
@@ -417,7 +418,7 @@ export function buildContestLeaderboard(overrides: Partial<LineupBoard> = {}): L
 /** A bracket contest's kept leaderboard before any entry submits. */
 export function buildBracketLeaderboard(overrides: Partial<BracketBoard> = {}): BracketBoard {
   return {
-    contestId: 'contest-1', contestStatus: ContestStatus.ACTIVE, standsLevel: true,
+    contestId: 'contest-1', contestStatus: ContestStatus.ACTIVE, entryCount: overrides.entries?.length ?? 0, standsLevel: true,
     events: [{ sportEventId: 'event-1', name: 'March Madness', weekName: null, startDate: '2026-03-19T16:15:00.000Z', status: SportEventStatus.IN_PROGRESS, isRevealed: true }],
     eventCancelled: false, finalTotalPoints: null, entries: [], ...overrides,
   };
@@ -425,12 +426,12 @@ export function buildBracketLeaderboard(overrides: Partial<BracketBoard> = {}): 
 
 /** A straight-up pick'em contest's kept leaderboard with no weeks and no entries. */
 export function buildPickEmLeaderboard(overrides: Partial<PickEmBoard> = {}): PickEmBoard {
-  return { contestId: 'contest-1', contestStatus: ContestStatus.ACTIVE, standsLevel: false, currentWeekId: null, mode: PickEmMode.STRAIGHT_UP, againstTheSpread: false, rankedTopN: null, weeks: [], entries: [], ...overrides };
+  return { contestId: 'contest-1', contestStatus: ContestStatus.ACTIVE, entryCount: overrides.entries?.length ?? 0, standsLevel: false, currentWeekId: null, mode: PickEmMode.STRAIGHT_UP, againstTheSpread: false, rankedTopN: null, weeks: [], entries: [], ...overrides };
 }
 
 /** A survivor contest's kept leaderboard with no weeks and no entries. */
 export function buildSurvivorLeaderboard(overrides: Partial<SurvivorBoard> = {}): SurvivorBoard {
-  return { contestId: 'contest-1', contestStatus: ContestStatus.ACTIVE, rules: { contestType: ContestType.SURVIVOR, lives: 1, reuseTeamsOnceAllUsed: true }, standsLevel: false, currentWeekId: null, weeks: [], entries: [], ...overrides };
+  return { contestId: 'contest-1', contestStatus: ContestStatus.ACTIVE, rules: { contestType: ContestType.SURVIVOR, lives: 1, reuseTeamsOnceAllUsed: true }, entryCount: overrides.entries?.length ?? 0, stillInCount: 0, standsLevel: false, currentWeekId: null, weeks: [], entries: [], ...overrides };
 }
 
 /** A league's squad (shown as a team): active, with the first team icon. */

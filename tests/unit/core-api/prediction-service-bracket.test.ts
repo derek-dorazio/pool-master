@@ -26,6 +26,7 @@ import {
   contestEntrySlotTiebreaker,
   type ContestEntry,
   type SportEventRoundMatchResults,
+  TiebreakerGuessRefusal,
   TiebreakerKind,
 } from '@poolmaster/shared/domain';
 import { ContestService } from '../../../packages/core-api/src/modules/contests/service';
@@ -364,6 +365,7 @@ describe('PredictionService on a bracket — the tiebreaker and submitting', () 
     await context.service.submitGamePicks(context.input);
     context.goLive();
 
+    expect((await context.service.getGamePicks(context.input)).tiebreakerRefusal).toBe(TiebreakerGuessRefusal.LOCKED);
     const error = await expectRefused(context.service.saveGamePicks({ ...context.input, picks: [], tiebreakerValue: 150 }), 'CONTEST_ENTRY_LOCKED');
     expect(error.message).toMatch(/tiebreaker/);
     expect(context.tiebreaker()).toBe(140);

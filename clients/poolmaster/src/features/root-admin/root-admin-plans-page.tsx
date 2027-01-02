@@ -1,156 +1,142 @@
-import { useMemo, useState } from 'react';
-import { explicitOrderValues, LeaguePlanOrder, type PlanCap, type PlanFeature } from '@poolmaster/contract';
+import { explicitOrderValues, LeaguePlanOrder, PlanFeatureGroupOrder, type LeaguePlan, type PlanFeatureGroup } from '@poolmaster/contract';
+import { displayString, enumLabel } from '@poolmaster/contract/display-strings';
+import { formatPlanLimit } from '@/features/plans/plan-labels';
+import { useLeaguePlansQuery } from '@/features/plans/use-league-plans-query';
 import {
-  DataGrid,
-  DateDisplay,
+  HelpTip,
+  ListSection,
+  Page,
   QueryState,
-  SectionCard,
   useDisplayPreferences,
+  type DataGridColumns,
 } from '@/features/shared/ui';
 import type { PlanFeatureGroupDto } from '@/lib/api';
-import { plural } from '@/lib/plural';
-import { useLeaguePlansQuery } from '@/features/plans/use-league-plans-query';
-import { extractErrorMessage } from '@/lib/errors';
 import { PlanCapDialog } from './plan-cap-dialog';
-import { planCapColumns, planFeatureColumns } from './plan-columns';
 import { PlanFeatureDialog } from './plan-feature-dialog';
-import type { PlanSettingsGroup } from './plan-row-dialog';
-import { planCapRows, planFeatureRows } from './plan-rows';
-import { useSettingsGroupQuery } from './use-settings-groups';
-import { ManagePageHeader } from './manage-page-header';
+import { planCapRows, planFeatureRows, type PlanCapGridRow, type PlanFeatureGridRow } from './plan-rows';
+import { lastSavedFact } from './settings-write';
+import { settingsGroupOf, settingsGroupRead, useSettingsGroupQuery } from './use-settings-groups';
+
+const FEATURE_COLUMNS: DataGridColumns<PlanFeatureGridRow> = [
+  {
+    accessorKey: 'name',
+    header: displayString('page.rootAdmin.plansFeature'),
+    meta: { info: displayString('page.rootAdmin.plansFeatureInfo'), type: { kind: 'name' } },
+  },
+  {
+    accessorKey: 'group',
+    header: displayString('page.rootAdmin.plansFeatureGroup'),
+    meta: {
+      info: displayString('page.rootAdmin.plansFeatureGroupInfo'),
+      type: { kind: 'enum', order: PlanFeatureGroupOrder, label: (group) => enumLabel('PlanFeatureGroup', group as PlanFeatureGroup) },
+    },
+  },
+  {
+    accessorKey: 'startsAt',
+    header: displayString('page.rootAdmin.plansStartsAt'),
+    meta: {
+      info: displayString('page.rootAdmin.plansStartsAtInfo'),
+      type: { kind: 'enum', order: LeaguePlanOrder, label: (plan) => enumLabel('LeaguePlan', plan as LeaguePlan) },
+    },
+  },
+];
+
+/** The cap, then its limit on each plan. Unlimited sorts and filters as the largest limit. */
+function capColumns(locale: string): DataGridColumns<PlanCapGridRow> {
+  return [
+    {
+      accessorKey: 'name',
+      header: displayString('page.rootAdmin.plansCap'),
+      meta: { info: displayString('page.rootAdmin.plansCapInfo'), type: { kind: 'name' } },
+    },
+    ...explicitOrderValues(LeaguePlanOrder).map((plan) => ({
+      id: plan,
+      accessorFn: (row: PlanCapGridRow) => row.limits[plan] ?? Number.POSITIVE_INFINITY,
+      header: enumLabel('LeaguePlan', plan),
+      meta: {
+        info: displayString('page.rootAdmin.plansCapLimitInfo', { plan: enumLabel('LeaguePlan', plan) }),
+        type: { kind: 'figure' as const, text: (row: PlanCapGridRow) => formatPlanLimit(row.limits[plan], locale) },
+      },
+    })),
+  ];
+}
 
 /**
- * /manage/plans (#1884): what each league plan allows, as two grids edited a row at a time. Plans
- * are one PLAN_CONFIG settings record, so each row's Save sends the whole record with only that
- * row changed, lands in the settings history, and reaches every server within the settings
- * refresh. Plan names and order stay in code.
+ * Manage › Settings › Plans (#1884): what each league plan allows, as two lists whose rows open a
+ * form. Plans are one PLAN_CONFIG settings record, so each form saves the whole record with only
+ * its row changed. Plan names and order stay in code. Root admin, desktop only.
  */
 export function RootAdminPlansPage() {
-  const settingsQuery = useSettingsGroupQuery('PLAN_CONFIG');
-  const group = settingsQuery.data;
-
-  return (
-    <section className="space-y-6" data-testid="root-admin-plans-page">
-      <ManagePageHeader
-        meta={group ? <LastChangeLine group={group} /> : undefined}
-        testId="root-admin-plans-header"
-        title="Plans"
-        help={(
-          <>
-            What each league plan allows, from Free up to Platinum. A higher plan always allows at
-            least as much as the one below it, and Platinum has every feature. Commissioners
-            can&apos;t pick Platinum yet: they see it as coming soon. A saved change reaches every
-            server shortly after.
-          </>
-        )}
-        helpLabel="About plans"
-      />
-      <QueryState
-        error={extractErrorMessage(settingsQuery.error, { fallback: 'We could not load the plans right now.' })}
-        loading="Loading plans..."
-        query={settingsQuery}
-        size="tile"
-        testId="root-admin-plans"
-      >
-        {(loaded) => (
-          <>
-            <CapsSection group={loaded} />
-            <FeaturesSection group={loaded} />
-          </>
-        )}
-      </QueryState>
-    </section>
-  );
-}
-
-/** "4 plans · Last changed by Ada on Oct 24, 2026": once for the record, since every row saves it. */
-function LastChangeLine({ group }: { group: PlanSettingsGroup }) {
-  return (
-    <span data-testid="root-admin-plans-last-change">
-      {plural(explicitOrderValues(LeaguePlanOrder).length, 'plan')}
-      {' · '}
-      {group.updatedAt
-        ? <>Last changed by {group.updatedBy?.name ?? 'an unknown admin'} on <DateDisplay timeStyle={null} value={group.updatedAt} /></>
-        : 'Never changed: on the starting values'}
-    </span>
-  );
-}
-
-function CapsSection({ group }: { group: PlanSettingsGroup }) {
-  const { locale } = useDisplayPreferences();
-  const [openCap, setOpenCap] = useState<PlanCap | null>(null);
-  const rows = useMemo(() => planCapRows(group.value), [group.value]);
-  const columns = useMemo(() => planCapColumns(locale), [locale]);
-  const openRow = rows.find((row) => row.cap === openCap);
-
-  return (
-    <SectionCard
-      help="The most each plan allows. Entries per contest counts drafts; the sport leagues cap counts the different sport leagues of the league's contests this calendar year."
-      padded
-      testId="root-admin-plans-caps"
-      title="Caps"
-    >
-      <DataGrid
-        columns={columns}
-        data={rows}
-        emptyMessage="No caps."
-        rowNoun="page.shared.gridRowCap"
-        filterTestIdPrefix="root-admin-plans-caps-filter"
-        getRowId={(row) => row.cap}
-        openRowDialog={(row) => setOpenCap(row.cap)}
-        rowTestId={(row) => `root-admin-plans-cap-${row.cap}`}
-        tableTestId="root-admin-plans-caps-table"
-        urlKey="caps"
-      />
-      {openRow ? <PlanCapDialog group={group} key={openRow.cap} onClose={() => setOpenCap(null)} row={openRow} /> : null}
-    </SectionCard>
-  );
-}
-
-function FeaturesSection({ group }: { group: PlanSettingsGroup }) {
+  const group = useSettingsGroupQuery('PLAN_CONFIG').data;
   // Which group each feature is in is the API's (#2107), read with the plan list.
   const plansQuery = useLeaguePlansQuery();
 
   return (
-    <SectionCard
-      help="The first plan that has each feature; every plan above it has it too. Account, security and membership emails, and contest results and history, come with every plan, so they are not listed."
-      padded
-      testId="root-admin-plans-features"
-      title="Features"
+    <Page
+      header={{
+        title: displayString('page.rootAdmin.plansTitle'),
+        titleAside: (
+          <HelpTip label={displayString('page.rootAdmin.plansHelpLabel')} testId="root-admin-plans-help">
+            {displayString('page.rootAdmin.plansHelp')}
+          </HelpTip>
+        ),
+        facts: group ? [lastSavedFact(group)] : undefined,
+      }}
+      testId="root-admin-plans-page"
     >
+      <CapsSection />
       <QueryState
-        error={extractErrorMessage(plansQuery.error, { fallback: 'We could not load the plan features right now.' })}
-        loading="Loading features..."
+        error={displayString('page.rootAdmin.plansFeaturesFailed')}
+        loading={displayString('page.rootAdmin.plansFeaturesLoading')}
         query={plansQuery}
-        size="plain"
+        size="tile"
         testId="root-admin-plans-features-state"
       >
-        {(plans) => <FeaturesGrid featureGroups={plans.featureGroups} group={group} />}
+        {(plans) => <FeaturesSection featureGroups={plans.featureGroups} />}
       </QueryState>
-    </SectionCard>
+    </Page>
   );
 }
 
-function FeaturesGrid({ featureGroups, group }: { featureGroups: readonly PlanFeatureGroupDto[]; group: PlanSettingsGroup }) {
-  const [openFeature, setOpenFeature] = useState<PlanFeature | null>(null);
-  const rows = useMemo(() => planFeatureRows(group.value, featureGroups), [group.value, featureGroups]);
-  const openRow = rows.find((row) => row.feature === openFeature);
-
+function CapsSection() {
+  const { locale } = useDisplayPreferences();
   return (
-    <>
-      <DataGrid
-        columns={planFeatureColumns}
-        data={rows}
-        emptyMessage="No features."
-        rowNoun="page.shared.gridRowFeature"
-        filterTestIdPrefix="root-admin-plans-features-filter"
-        getRowId={(row) => row.feature}
-        openRowDialog={(row) => setOpenFeature(row.feature)}
-        rowTestId={(row) => `root-admin-plans-feature-${row.feature}`}
-        tableTestId="root-admin-plans-features-table"
-        urlKey="features"
-      />
-      {openRow ? <PlanFeatureDialog group={group} key={openRow.feature} onClose={() => setOpenFeature(null)} row={openRow} /> : null}
-    </>
+    <ListSection
+      columns={capColumns(locale)}
+      empty={displayString('page.rootAdmin.plansNoCaps')}
+      failed={displayString('page.rootAdmin.plansFailed')}
+      help={displayString('page.rootAdmin.plansCapsHelp')}
+      read={{
+        ...settingsGroupRead('PLAN_CONFIG'),
+        select: (answer) => planCapRows(settingsGroupOf(answer, 'PLAN_CONFIG').value),
+      }}
+      row={{ dialog: (cap, close) => <PlanCapDialog cap={cap} key={cap} onClose={close} /> }}
+      rowId={(row) => row.cap}
+      rowNoun="page.shared.gridRowCap"
+      testId="root-admin-plans-caps"
+      title={displayString('page.rootAdmin.plansCaps')}
+      urlKey="caps"
+    />
+  );
+}
+
+function FeaturesSection({ featureGroups }: { featureGroups: readonly PlanFeatureGroupDto[] }) {
+  return (
+    <ListSection
+      columns={FEATURE_COLUMNS}
+      empty={displayString('page.rootAdmin.plansNoFeatures')}
+      failed={displayString('page.rootAdmin.plansFailed')}
+      help={displayString('page.rootAdmin.plansFeaturesHelp')}
+      read={{
+        ...settingsGroupRead('PLAN_CONFIG'),
+        select: (answer) => planFeatureRows(settingsGroupOf(answer, 'PLAN_CONFIG').value, featureGroups),
+      }}
+      row={{ dialog: (feature, close) => <PlanFeatureDialog feature={feature} key={feature} onClose={close} /> }}
+      rowId={(row) => row.feature}
+      rowNoun="page.shared.gridRowFeature"
+      testId="root-admin-plans-features"
+      title={displayString('page.rootAdmin.plansFeatures')}
+      urlKey="features"
+    />
   );
 }

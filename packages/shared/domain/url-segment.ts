@@ -5,3 +5,11 @@
  * the tables check this same pattern.
  */
 export const URL_SEGMENT_PATTERN = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+
+/**
+ * Whether the text could be a stored URL segment. What a visitor typed in an address may be
+ * anything; text of another shape names nothing, so its owner answers not found without a read.
+ */
+export function isUrlSegment(text: string): boolean {
+  return URL_SEGMENT_PATTERN.test(text);
+}

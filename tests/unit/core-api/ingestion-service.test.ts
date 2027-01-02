@@ -21,6 +21,8 @@ import { EventSyncOf } from '../../../packages/core-api/src/modules/ingestion/ev
 import { providerRowsReading } from '../../support/provider-rows-reading';
 import { OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
 import { ofKind } from '../../support/slot-kind-definitions';
+import { ProviderSyncRunLedger } from '../../../packages/core-api/src/modules/ingestion/persistence/provider-sync-run-ledger';
+import { syncWriteDispositionDefinitions } from '../../../packages/core-api/src/composition/definitions';
 
 type IngestionPorts = Pick<IngestionServiceDependencies, 'sportEvents' | 'syncRuns' | 'syncNowJobs' | 'sportLeagues' | 'providerSettings' | 'webhooks' | 'jobHistory'>;
 
@@ -54,6 +56,7 @@ describe('IngestionService manual sync submission', () => {
         ...ports({ syncRuns, sportEvents: fakeSportEventRepo({ findSyncDetail: findById, findFeedScope, findIdsByProviderRefs: jest.fn().mockResolvedValue([]) }) }),
         registry,
         logger: fakeLogger(),
+        syncRunLedger: new ProviderSyncRunLedger(syncRuns, syncWriteDispositionDefinitions, () => new Date()),
         syncOrchestrator: new SyncOrchestrator({ now: () => new Date('2026-05-30T12:00:00.000Z') }),
       }), { syncSportEvent: viaAdmin('admin-1') });
       return { service, syncRuns };

@@ -110,7 +110,7 @@ type GeneratedInviteLinkFixture = Pick<
   | 'canResend'
   | 'canRevoke'
   | 'currentUses'
-  | 'invitedBy'
+  | 'sentBy'
   | 'emailStatus'
   | 'emailSkipReason'
   | 'hasEmailProblem'
@@ -216,7 +216,7 @@ const baseGeneratedInviteLink: GeneratedInviteLinkFixture = {
   canResend: false,
   canRevoke: true,
   currentUses: 0,
-  invitedBy: 'user-1',
+  sentBy: { id: 'user-1', name: 'Casey Commissioner' },
   emailStatus: null,
   emailSkipReason: null,
   hasEmailProblem: false,
