@@ -51,6 +51,24 @@ const MASTERS_SETUPS = [
   },
 ];
 
+/** The reminder's example, whichever way it is sent. */
+const ENTRY_REMINDER: SystemEmailTemplateDataByKey['CONTEST_ENTRY_REMINDER'] = {
+  userName: 'Morgan Member',
+  leagueName: 'Office League',
+  contestName: 'Masters Pick 6',
+  event: MASTERS_CONTEST_EVENT,
+  format: TIERED_FORMAT,
+  rules: MASTERS_RULES,
+  closingTimeGivenWithinHours: 24,
+  entryCount: 14,
+  closesAt: new Date('2026-04-09T11:40:00.000Z'),
+  hoursBefore: 3,
+  openedSlotName: null,
+  sentByCommissioner: false,
+  standing: { kind: EntryReminderKind.DRAFT, drafts: 1, progress: { made: 4, of: 6 } },
+  contestUrl: `${QA_HOST}/league/OFFICE24/contests/contest-1`,
+};
+
 /**
  * One filled-in example of every system email, for `npm run email:preview` and the template
  * tests. A template key without an example here doesn't compile.
@@ -124,22 +142,8 @@ export const EMAIL_TEMPLATE_FIXTURES: { [Key in SystemEmailTemplateKey]: SystemE
     hasEntry: false,
     leaderboardUrl: `${QA_HOST}/league/OFFICE24/contests/contest-1`,
   },
-  CONTEST_ENTRY_REMINDER: {
-    userName: 'Morgan Member',
-    leagueName: 'Office League',
-    contestName: 'Masters Pick 6',
-    event: MASTERS_CONTEST_EVENT,
-    format: TIERED_FORMAT,
-    rules: MASTERS_RULES,
-    closingTimeGivenWithinHours: 24,
-    entryCount: 14,
-    closesAt: new Date('2026-04-09T11:40:00.000Z'),
-    hoursBefore: 3,
-    openedSlotName: null,
-    sentByCommissioner: false,
-    standing: { kind: EntryReminderKind.DRAFT, drafts: 1, progress: { made: 4, of: 6 } },
-    contestUrl: `${QA_HOST}/league/OFFICE24/contests/contest-1`,
-  },
+  CONTEST_ENTRY_REMINDER: ENTRY_REMINDER,
+  CONTEST_ENTRY_REMINDER_SEND: { ...ENTRY_REMINDER, sentByCommissioner: true },
   CONTEST_OPENED: {
     userName: 'Morgan Member',
     leagueName: 'Office League',

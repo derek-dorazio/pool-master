@@ -4,7 +4,7 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { confirmPasswordReset } from "@/lib/api";
-import { extractErrorMessage, hasErrorCode } from "@/lib/errors";
+import { extractErrorMessage, isDeadLink } from "@/lib/errors";
 import { getLogger } from "@/lib/logger";
 import { useInvalidatingMutation } from "@/lib/mutation-hooks";
 import { FormField, HandWiredFormPage, LinkButton, PasswordInput, StatusPage, requestMaxLength, requestMinLength } from "@/features/shared/ui";
@@ -79,7 +79,7 @@ export function ResetPasswordPage() {
     invalidates: [],
   });
 
-  if (!token || hasErrorCode(confirmMutation.error, "PASSWORD_RESET_LINK_INVALID")) {
+  if (!token || isDeadLink(confirmMutation.error)) {
     return <DeadLinkState />;
   }
 

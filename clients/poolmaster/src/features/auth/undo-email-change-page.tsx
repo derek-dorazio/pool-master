@@ -1,6 +1,6 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import { undoEmailChange } from "@/lib/api";
-import { extractErrorMessage, hasErrorCode } from "@/lib/errors";
+import { extractErrorMessage, isDeadLink } from "@/lib/errors";
 import { getLogger } from "@/lib/logger";
 import { useInvalidatingMutation } from "@/lib/mutation-hooks";
 import { Button, LinkButton, Notice, StatusPage } from "@/features/shared/ui";
@@ -39,7 +39,7 @@ export function UndoEmailChangePage() {
     invalidates: [],
   });
 
-  if (!token || hasErrorCode(undoMutation.error, "EMAIL_CHANGE_UNDO_LINK_INVALID")) {
+  if (!token || isDeadLink(undoMutation.error)) {
     return (
       <StatusPage
         body={displayString('page.auth.undoEmailChangeLinksToPut')}
