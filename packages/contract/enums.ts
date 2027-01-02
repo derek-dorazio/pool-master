@@ -736,6 +736,29 @@ export const GameSidePickRefusalOrder = explicitOrder<GameSidePickRefusal>({
 });
 
 /**
+ * Why the caller cannot give or change an entry's tiebreaker guess for a slot of a game-picked
+ * contest now (#4613), as the API's game picks answer it and a save of a guess refuses by.
+ */
+export const TiebreakerGuessRefusal = {
+  /** The contest has no tiebreaker, so it takes no guess. */
+  NO_TIEBREAKER: 'NO_TIEBREAKER',
+  /** The slot's picks take no changes from the caller, the guess included; why is `SlotPicksRefusal`'s to say. */
+  PICKS_CLOSED: 'PICKS_CLOSED',
+  /** The slot has no tiebreaker game yet, or the game has no lock yet. */
+  GAME_NOT_SET: 'GAME_NOT_SET',
+  /** The tiebreaker game's pick has locked. */
+  LOCKED: 'LOCKED',
+} as const;
+export type TiebreakerGuessRefusal = (typeof TiebreakerGuessRefusal)[keyof typeof TiebreakerGuessRefusal];
+/** The order the reasons are checked in; the first that applies is the answer. */
+export const TiebreakerGuessRefusalOrder = explicitOrder<TiebreakerGuessRefusal>({
+  [TiebreakerGuessRefusal.NO_TIEBREAKER]: 0,
+  [TiebreakerGuessRefusal.PICKS_CLOSED]: 1,
+  [TiebreakerGuessRefusal.GAME_NOT_SET]: 2,
+  [TiebreakerGuessRefusal.LOCKED]: 3,
+});
+
+/**
  * Why a participant of a roster contest's field cannot be picked now (#4404): every reason that is
  * about the participant, as the selection room answers it and the pick refuses by. A reason about
  * the entry or the slot (a full roster, picks that have closed) is not one of these.

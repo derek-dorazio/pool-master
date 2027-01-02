@@ -387,6 +387,7 @@ describe('selection handlers', () => {
     tiebreakerMatchId: null,
     tiebreakerValue: null,
     tiebreaker: null,
+    tiebreakerRefusal: 'NO_TIEBREAKER',
     points: null,
     maxPossiblePoints: null,
     games: [],

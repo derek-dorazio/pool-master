@@ -61,6 +61,7 @@ export type SharedEnums = {
   SlotPicksRefusal: Enums.SlotPicksRefusal;
   PicksSubmitRefusal: Enums.PicksSubmitRefusal;
   GameSidePickRefusal: Enums.GameSidePickRefusal;
+  TiebreakerGuessRefusal: Enums.TiebreakerGuessRefusal;
   ParticipantPickRefusal: Enums.ParticipantPickRefusal;
   ContestEntryRefusal: Enums.ContestEntryRefusal;
   HomeAway: Enums.HomeAway;
