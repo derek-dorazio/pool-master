@@ -39,6 +39,6 @@ export class LeagueSettingsService {
       this.deps.favorites.findByLeague(leagueId),
     ]);
     if (!league) throw leagueNotFoundError(leagueId);
-    return { commissioners, favoriteSportLeagueIds, comingUpEmailLeadDays: this.deps.emailTemplateDefinitions.definitionOf('EVENT_COMING_UP').comingUpDays, deleteRefusal: leagueDeleteRefusal(league) };
+    return { commissioners, favoriteSportLeagueIds, comingUpEmailLeadDays: this.deps.emailTemplateDefinitions.definitionOf('EVENT_NOTICE').comingUpDays, deleteRefusal: leagueDeleteRefusal(league) };
   }
 }

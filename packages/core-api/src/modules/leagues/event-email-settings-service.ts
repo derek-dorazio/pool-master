@@ -47,13 +47,13 @@ export class LeagueEventEmailSettingsService {
     if (
       updates.eventEmailDelivery === EventEmailDelivery.WEEKLY_DIGEST
       && league.eventEmailDelivery !== EventEmailDelivery.WEEKLY_DIGEST
-      && !this.deps.planEntitlements.forLeagueRow(league).features.has(PlanFeature.EMAIL_EVENT_COMING_UP)
+      && !this.deps.planEntitlements.forLeagueRow(league).features.has(PlanFeature.EMAIL_EVENT_NOTICES)
     ) {
       this.deps.logger?.warn({
         action: 'league.updateEventEmailSettings.notInPlan',
-        data: { leagueId, feature: PlanFeature.EMAIL_EVENT_COMING_UP },
+        data: { leagueId, feature: PlanFeature.EMAIL_EVENT_NOTICES },
       }, 'Refused the weekly digest on a plan without its emails');
-      throw planFeatureNotIncludedError(PlanFeature.EMAIL_EVENT_COMING_UP);
+      throw planFeatureNotIncludedError(PlanFeature.EMAIL_EVENT_NOTICES);
     }
     const favorites = [...new Set(updates.favoriteSportLeagueIds)];
     const known = new Set(await this.deps.sportLeagues.findExistingIds(favorites));

@@ -33,7 +33,7 @@ import {
   DAY_MS,
   HOUR_MS,
   type EmailTemplateDefinitionOf,
-  type EventNoticeKey,
+  EventNoticeStage,
 } from '@poolmaster/shared/domain';
 import type { EmailConfig } from '@poolmaster/shared/dto';
 import type { EmailService } from '../email';
@@ -178,18 +178,17 @@ export function leagueIdsBySlotSet(contests: readonly ContestWithCoverage[]): Ma
 }
 
 /**
- * The slot set email `set`'s start makes due now, or null: C1 while it is further out than C2's
- * days, C2 after. A C2 is sent only once a setup can open, which its checked offerings say.
+ * The stage of the event notice `set`'s start makes due now, or null: C1 while it is further out
+ * than C2's days, C2 after. A C2 is sent only once a setup can open, which its checked offerings say.
  */
-function noticeByStart(
+function stageByStart(
   set: SlotSetFacts,
   now: Date,
-  comingUp: EmailTemplateDefinitionOf<'EVENT_COMING_UP'>,
-  ready: EmailTemplateDefinitionOf<'EVENT_READY_FOR_CONTESTS'>,
-): EventNoticeKey | null {
+  { comingUpDays, readyDays }: EmailTemplateDefinitionOf<'EVENT_NOTICE'>,
+): EventNoticeStage | null {
   const startsIn = set.startsAt.getTime() - now.getTime();
-  if (startsIn <= 0 || startsIn > comingUp.comingUpDays * DAY_MS) return null;
-  return startsIn > ready.readyDays * DAY_MS ? comingUp.code : ready.code;
+  if (startsIn <= 0 || startsIn > comingUpDays * DAY_MS) return null;
+  return startsIn > readyDays * DAY_MS ? EventNoticeStage.COMING_UP : EventNoticeStage.READY;
 }
 
 export function isOpen({ offering }: SlotSetSetup): boolean {
@@ -236,7 +235,7 @@ export interface NoticesPageDue {
 /** C1 or C2 due on one slot set, to the leagues not told of it yet. */
 export interface EventNoticeDue {
   set: SlotSet;
-  templateKey: EventNoticeKey;
+  stage: EventNoticeStage;
   untold: League[];
 }
 
@@ -265,7 +264,7 @@ export class CommissionerNoticesDue {
    */
   runFor(now: Date, leagueId: string | null, afterLeagueId: string | null = null): DueRun {
     // The farthest ahead any of C1, C2 and the digest looks: a slot set starting later is told of by none yet (#3955).
-    const { comingUpDays } = this.deps.emailTemplateDefinitions.definitionOf('EVENT_COMING_UP');
+    const { comingUpDays } = this.deps.emailTemplateDefinitions.definitionOf('EVENT_NOTICE');
     const { windowDays } = this.deps.emailTemplateDefinitions.definitionOf('EVENT_WEEKLY_DIGEST');
     const startsBy = new Date(now.getTime() + Math.max(comingUpDays, windowDays) * DAY_MS);
     // Only the default setups' offerings that can start within the notices' look-ahead (#3955):
@@ -363,55 +362,61 @@ export class CommissionerNoticesDue {
    */
   async eventNotices(run: DueRun): Promise<EventNoticeDue[]> {
     const { now, leagueId } = run;
-    const comingUpEmail = this.deps.emailTemplateDefinitions.definitionOf('EVENT_COMING_UP');
-    const readyEmail = this.deps.emailTemplateDefinitions.definitionOf('EVENT_READY_FOR_CONTESTS');
+    const eventNotice = this.deps.emailTemplateDefinitions.definitionOf('EVENT_NOTICE');
     // Who is still to be told is asked before any game is read (#3955): only the sets left are
     // checked against their events, which decides what each names and whether a C2 can go.
     const due = (await run.offeredSets()).flatMap((set) => {
-      const templateKey = noticeByStart(set, now, comingUpEmail, readyEmail);
-      return templateKey === null ? [] : [{ set, templateKey }];
+      const stage = stageByStart(set, now, eventNotice);
+      return stage === null ? [] : [{ set, stage }];
     });
     if (due.length === 0) return [];
     // The leagues told of each due set, and the leagues with a contest on each set ready for
     // contests, are read once for the run, not once per set (#1255).
-    const ready = due.filter(({ templateKey }) => templateKey === 'EVENT_READY_FOR_CONTESTS').map(({ set }) => set);
-    const comingUp = due.filter(({ templateKey }) => templateKey === 'EVENT_COMING_UP').map(({ set }) => set);
-    // The sweep reads every league told of each set; a job only whether its own league was (#2850).
-    const leaguesTold = async (templateKey: EventNoticeKey, sets: readonly OfferedSlotSet[]): Promise<Map<string, ReadonlySet<string>>> => {
-      if (sets.length === 0) return new Map();
-      if (leagueId === null) {
-        const told = await this.deps.email.leaguesToldAbout(templateKey, sets.map((set) => ({ kind: EmailSubjectKind.LEAGUE_SLOT_SET, seasonSlotIds: set.seasonSlotIds })));
-        return new Map(sets.map((set, index) => [set.key, itemAt(told, index, 'leagues told')]));
-      }
-      const told = await this.deps.email.toldAbout(templateKey, sets.map((set) => ({ kind: EmailSubjectKind.LEAGUE_SLOT_SET, leagueId, seasonSlotIds: set.seasonSlotIds })));
-      return new Map(sets.map((set, index) => [set.key, new Set(itemAt(told, index, 'told answer') ? [leagueId] : [])]));
-    };
-    const [toldComingUp, toldReady] = await Promise.all([leaguesTold('EVENT_COMING_UP', comingUp), leaguesTold('EVENT_READY_FOR_CONTESTS', ready)]);
+    const ready = due.filter(({ stage }) => stage === EventNoticeStage.READY).map(({ set }) => set);
+    const toldOf = await this.leaguesToldNotices(leagueId, due);
     const leagues = (await run.leagues())
       .filter((league) => league.eventEmailDelivery === EventEmailDelivery.PER_EVENT);
     if (leagues.length === 0) return [];
     const favorites = await run.favoritesOf(leagues.map((league) => league.id));
     // Read at the first ready set a league is still to be told of, for every ready set.
     let leagueIdsWithContest: Promise<Map<string, Set<string>>> | undefined;
-    const untoldOf: Array<{ set: OfferedSlotSet; templateKey: EventNoticeKey; untold: League[] }> = [];
-    for (const { set, templateKey } of due) {
-      const told = (templateKey === 'EVENT_COMING_UP' ? toldComingUp : toldReady).get(set.key) ?? new Set<string>();
+    const untoldOf: Array<{ set: OfferedSlotSet; stage: EventNoticeStage; untold: League[] }> = [];
+    for (const { set, stage } of due) {
+      const told = toldOf.get(set.key) ?? new Set<string>();
       let untold = leagues.filter((league) => !told.has(league.id) && hearsAbout(favorites, league.id, set.sportLeagueId));
-      if (templateKey === 'EVENT_READY_FOR_CONTESTS' && untold.length > 0) {
+      if (stage === EventNoticeStage.READY && untold.length > 0) {
         leagueIdsWithContest ??= this.contestsOn(run, [...new Set(ready.map((readySet) => readySet.sportEventId))]).then(leagueIdsBySlotSet);
         const withContest = (await leagueIdsWithContest).get(set.key);
         untold = untold.filter((league) => !withContest?.has(league.id));
       }
-      if (untold.length > 0) untoldOf.push({ set, templateKey, untold });
+      if (untold.length > 0) untoldOf.push({ set, stage, untold });
     }
     if (untoldOf.length === 0) return [];
     const checked = new Map((await run.checked(untoldOf.map(({ set }) => set))).map((set) => [set.key, set]));
-    return untoldOf.flatMap(({ set: offered, templateKey, untold }) => {
+    return untoldOf.flatMap(({ set: offered, stage, untold }) => {
       const set = checked.get(offered.key);
       // C2 goes once one of the set's setups can open.
-      if (set === undefined || (templateKey === 'EVENT_READY_FOR_CONTESTS' && !set.setups.some(isOpen))) return [];
-      return [{ set, templateKey, untold }];
+      if (set === undefined || (stage === EventNoticeStage.READY && !set.setups.some(isOpen))) return [];
+      return [{ set, stage, untold }];
     });
+  }
+
+  /**
+   * The leagues already told of each due set at the stage it is due, by the set's key: every one for
+   * the sweep, whether the job's own league was for a job (#2850). Asked per stage, so a league told
+   * a set is coming up is still told it is ready; a set is due at one stage a run.
+   */
+  private async leaguesToldNotices(
+    leagueId: string | null,
+    due: readonly { set: OfferedSlotSet; stage: EventNoticeStage }[],
+  ): Promise<Map<string, ReadonlySet<string>>> {
+    const kind = EmailSubjectKind.LEAGUE_SLOT_SET;
+    if (leagueId === null) {
+      const told = await this.deps.email.leaguesToldAbout('EVENT_NOTICE', due.map(({ set, stage }) => ({ kind, stage, seasonSlotIds: set.seasonSlotIds })));
+      return new Map(due.map(({ set }, index) => [set.key, itemAt(told, index, 'leagues told')]));
+    }
+    const told = await this.deps.email.toldAbout('EVENT_NOTICE', due.map(({ set, stage }) => ({ kind, leagueId, stage, seasonSlotIds: set.seasonSlotIds })));
+    return new Map(due.map(({ set }, index) => [set.key, new Set(itemAt(told, index, 'told answer') ? [leagueId] : [])]));
   }
 
   /**
