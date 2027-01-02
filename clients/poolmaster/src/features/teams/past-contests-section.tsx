@@ -80,7 +80,7 @@ function AllPastContests({ leagueCode, leagueId, squadId }: PastContestsProps) {
       trailing={(years) => {
         const year = yearOf(years);
         if (year === null || years.length < 2) return undefined;
-        return yearPickerProps({ onChange: chooseYear, testId: 'my-team-past-contests-year', value: year, years });
+        return yearPickerProps({ onChange: chooseYear, testId: 'my-team-past-contests-year', value: year, years: years.map((finished) => ({ year: finished })) });
       }}
     >
       {(years) => {

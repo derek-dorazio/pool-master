@@ -560,7 +560,7 @@ administration area (root admin included), reusing the same shared components.
    never from boxes under them: the name sorts (ascending, descending, off; one column at a
    time; blanks last), and a funnel opens the column's filter in a popup over the rows with
    Clear, Cancel and Apply. Every column declares what it holds (`meta.type`: text, enum,
-   yes/no, number, date, date and time, date range, or the row's name, a status, a figure or a picked team),
+   yes/no, number, date, date and time, date range, or the row's name, a status, a figure, a count that opens what it counts or a picked team),
    and the grid supplies the filter, the sort and the cell for that type; a column with no type
    neither sorts nor filters. A column list names kinds and draws nothing: a `cell` of its own on
    a member or commissioner grid is a review finding, and a cell no kind draws is raised as a

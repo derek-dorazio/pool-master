@@ -2839,6 +2839,7 @@ export const enUS = {
       // The row count over every data grid: the count, and the noun each page gives its grid.
       gridNoMatch: 'No {{rows}} match.',
       rowActionsFor: 'Actions for {{name}}',
+      gridCountNone: 'None',
       gridCountAll: '{{n}} {{rows}}',
       gridCountShown: '{{shown}} of {{n}} {{rows}}',
       gridRowCap_one: 'cap',
