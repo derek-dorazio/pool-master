@@ -1892,7 +1892,7 @@ export const enUS = {
     LEAGUE_FEATURE_SWITCHED_OFF: 'This league\'s commissioners turned that off.',
     LEAGUE_INACTIVE: 'This league is inactive. Reactivate it before inviting or adding members.',
     LEAGUE_INVITATION_ALREADY_ACCEPTED: 'This invitation has already been accepted.',
-    LEAGUE_INVITATION_DAILY_LIMIT_REACHED: 'That is more invitation emails than this league can still send today. Send fewer, or try again tomorrow.',
+    LEAGUE_INVITATION_DAILY_LIMIT_REACHED: 'Invitation emails left today: {{leftToday}}. Send fewer, or try again tomorrow.',
     LEAGUE_INVITATION_EMAIL_MISMATCH: 'This invitation was sent to a different email address. Sign in with that address to accept it.',
     LEAGUE_INVITATION_EXHAUSTED: 'Invitation has reached maximum uses.',
     LEAGUE_INVITATION_EXPIRED: 'Invitation has expired.',

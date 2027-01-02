@@ -438,13 +438,22 @@ describe('Invites: invite people', () => {
     expect(screen.getByRole('textbox', { name: /Email address/ })).toHaveValue('friend@example.com');
   });
 
-  it('says a pasted list is more than the league can still send today, keeping the list', async () => {
+  it('says only that it could not send when the refusal does not say how many are left', async () => {
+    sendLeagueInvitationsMock.mockResolvedValue({ error: { error: { code: 'LEAGUE_INVITATION_DAILY_LIMIT_REACHED', kind: 'CONFLICT', message: 'For the log.' } }, status: 409 });
+    renderInvites();
+
+    await invite('friend@example.com');
+
+    expect(await screen.findByTestId('league-invite-message')).toHaveTextContent('We could not send that invitation.');
+  });
+
+  it('says how many invitation emails are left today when a pasted list is more, keeping the list', async () => {
     sendLeagueInvitationsMock.mockResolvedValue({ error: { error: { code: 'LEAGUE_INVITATION_DAILY_LIMIT_REACHED', kind: 'CONFLICT', message: 'For the log.', details: { leftToday: 1 } } }, status: 409 });
     renderInvites();
 
     await invite('friend@example.com', 'pat@example.com');
 
-    expect(await screen.findByTestId('league-invite-message')).toHaveTextContent('That is more invitation emails than this league can still send today.');
+    expect(await screen.findByTestId('league-invite-message')).toHaveTextContent('Invitation emails left today: 1. Send fewer, or try again tomorrow.');
     const dialog = within(screen.getByRole('dialog'));
     expect(dialog.getByText('friend@example.com')).toBeVisible();
     expect(dialog.getByText('pat@example.com')).toBeVisible();
