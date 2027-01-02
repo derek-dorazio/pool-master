@@ -3,7 +3,7 @@
  */
 import { z } from 'zod';
 import { registerSchema } from './schema-registry';
-import { FAVORITE_SPORT_LEAGUES_MAX, INVITE_EMAILS_PER_SEND_MAX, NAME_MAX_LENGTH, INVITE_LINK_EXPIRY_DAYS_MAX, NOTE_MAX_LENGTH } from '@poolmaster/shared/domain';
+import { FAVORITE_SPORT_LEAGUES_MAX, INVITATION_EMAILS_PER_LEAGUE_DAY_MAX, INVITE_EMAILS_PER_SEND_MAX, NAME_MAX_LENGTH, INVITE_LINK_EXPIRY_DAYS_MAX, NOTE_MAX_LENGTH } from '@poolmaster/shared/domain';
 import {
   CodeKind,
   codePatternOf,
@@ -12,6 +12,7 @@ import {
   EventEmailDelivery,
   InvitationState,
   InviteType,
+  InvitationSendRefusal,
   LeagueChangeRefusal,
   LeagueDeleteRefusal,
   LeagueFeatureSwitch,
@@ -132,7 +133,7 @@ export const LeagueSettingsResponseSchema = z.object({
     name: z.string(),
   })).describe('What the league\'s favorites are chosen from (#4267): every sport league that is turned on, in the platform\'s sport league order, so one sport\'s leagues stay together. A client offers these in this order and filters nothing.'),
   favoriteSportLeagueIds: z.array(z.uuid()).describe('Which of `choosableSportLeagues` are the league\'s favorites (#2709), in the same order. A favorite whose sport league is turned off is kept and left out here, and is back once it is on again. Empty: no favorites, and the commissioners hear about every sport league.'),
-  comingUpEmailLeadDays: z.number().int().min(1).describe('How many days before an event starts its "Coming up soon" email goes to the commissioners (#4382), the same for every league: the number the Favorite sports page says. Whether the league gets that email is its plan\'s EMAIL_EVENT_COMING_UP feature.'),
+  comingUpEmailLeadDays: z.number().int().min(1).describe('How many days before an event starts its "Coming up soon" email goes to the commissioners (#4382), the same for every league: the number the Favorite sports page says. Whether the league gets that email is its plan\'s EMAIL_EVENT_NOTICES feature.'),
   deleteRefusal: z.enum(LeagueDeleteRefusal).nullable().describe('Why the league cannot be permanently deleted now, by the rule `deleteLeague` refuses by (409 LEAGUE_DELETE_REQUIRES_INACTIVE); null when it can. LEAGUE_ACTIVE: it is inactivated first. A client shows Delete league held with this reason. The write also asks for the league code typed back.'),
 }).describe('What the League settings pages show a commissioner beyond the league itself: who the commissioners are, the league\'s favorite sport leagues (#2709), which never restrict anything, how far ahead their "Coming up soon" email goes, and whether the league can be deleted now.');
 export type LeagueSettingsResponse = z.infer<typeof LeagueSettingsResponseSchema>;
@@ -425,6 +426,7 @@ export const ListLeagueInvitationsResponseSchema = z.object({
   joinLinkId: z.string().nullable().describe(
     'The join link to share: the newest join link still usable (status PENDING), one of `invitations`; null when the league has none. Older join links keep working until cancelled and are listed with the rest.',
   ),
+  sendRefusal: z.enum(InvitationSendRefusal).nullable().describe(`Why the league can send no more invitation emails now, which every send and resend refuses by: DAILY_LIMIT_REACHED once it has sent the ${String(INVITATION_EMAILS_PER_LEAGUE_DAY_MAX)} one league may in a US Eastern day, league and co-owner invitations together. Null while it can still send at least one.`),
 }).describe('Commissioner list of a league\'s pending invitations.');
 export type ListLeagueInvitationsResponse = z.infer<typeof ListLeagueInvitationsResponseSchema>;
 

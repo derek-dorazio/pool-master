@@ -82,7 +82,8 @@ describe('a write route holds its signed-in actor\'s account first', () => {
     const squads = await getApp().inject({ method: 'GET', url: API_ROUTES.squads.list(leagueId), headers: commissioner.headers });
     const squadId = squads.json<SquadListResponse>().squads[0].id;
     const invited = await getApp().inject({ method: 'POST', url: API_ROUTES.squads.createOwnerInvitation(leagueId, squadId), headers: commissioner.headers, payload: { email: coOwner.user.email } });
-    expect(invited.json<TeamOwnerInvitationResponse>().invitation.status).toBe('ACCEPTED');
+    const joined = await getApp().inject({ method: 'POST', url: '/api/v1/team-invitations/accept', headers: coOwner.headers, payload: { inviteCode: invited.json<TeamOwnerInvitationResponse>().invitation.inviteCode } });
+    expect(joined.statusCode).toBe(201);
     await drainBackgroundJobs();
 
     // Both wait on the league's row, each already holding its own account, then go together.

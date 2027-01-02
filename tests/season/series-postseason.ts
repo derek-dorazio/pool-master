@@ -23,7 +23,7 @@ import {
   type SeasonSlotBracketSeatsResponse,
 } from '@poolmaster/contract/sdk';
 import { awaitJobsIdle, must, sleep } from './harness';
-import { addSyncedSeason, asksAboutSchedule, awaitJob, awaitPickRoom, championshipYearOfItsOwn, contestFromSetup, coveredSlots, enter, entrySlotOf, pickRoster, seasonCast, settledWinners, keysLeaning, kickOffNow, SCHEDULE_AHEAD_MS, type CastLeague, openFindings, pickBySeed, seasonSlots, syncAndRelease, syncEvents, syncField, syncScores, type Member, type SeasonSlot, type SyncedLeague } from './journey';
+import { addSyncedSeason, asksAboutSchedule, awaitJob, awaitPickRoom, championshipYearOfItsOwn, contestFromSetup, coveredSlots, enter, entrySlotOf, pickRoster, seasonCast, settledWinners, keysLeaning, kickOffNow, SCHEDULE_AHEAD_MS, type CastLeague, openFindings, pickBySeed, seasonSlots, syncAndRelease, syncEvents, syncField, syncScores, type Member, type SeasonSlot, type SyncedLeague, survivorEndedOnFirstSlot } from './journey';
 import { busyWeekKickoffs } from './busy-week';
 import { SeasonRun } from './run';
 import { runAutoReleaseSweep } from './sweeps';
@@ -167,6 +167,7 @@ async function playOn(active: SeasonRun, world: SeriesWorld, { dialect, rosterSe
   const pickSurvivor = async (own: LeaguePlay, seasonSlotId: string) => {
     const league = own.castLeague;
     if (own.survivor === undefined || own.picked.has(seasonSlotId)) return;
+    if (own.picked.size > 0 && await survivorEndedOnFirstSlot(league, own.survivor)) return;
     const covered = (await coveredSlots(league.commissioner.client, own.survivor)).find((slot) => slot.seasonSlotId === seasonSlotId);
     if (!covered) return;
     const first = own.picked.size === 0;

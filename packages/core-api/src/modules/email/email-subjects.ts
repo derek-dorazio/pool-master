@@ -15,7 +15,6 @@ export interface EmailSubjectByTemplate {
   /** The invitation the person joined by. */
   LEAGUE_JOIN_SUCCESS: Of<'LEAGUE_INVITATION'>;
   SQUAD_OWNER_INVITE: Of<'OWNER_INVITATION_CODE'>;
-  SQUAD_OWNER_ADDED: Of<'OWNER_INVITATION'>;
   /** The token the email carries: each reset asked for is its own email. */
   PASSWORD_RESET: Of<'PASSWORD_RESET_TOKEN'>;
   /** Sent once by the request that changed the password: nothing to dedupe. */
@@ -40,8 +39,8 @@ export interface EmailSubjectByTemplate {
   CONTEST_ENTRY_REMINDER_SEND: Of<'CONTEST_ENTRY_REMINDER_SEND'>;
   /** A move (from and to), a cancellation (at its start), a slot's tiebreaker game replaced, or a contest's lock moved. */
   CONTEST_EVENT_CHANGED: Of<'CONTEST_EVENT_RESCHEDULED'> | Of<'CONTEST_EVENT_START'> | Of<'CONTEST_TIEBREAKER_GAME'> | Of<'CONTEST_LOCK_MOVED'>;
-  EVENT_COMING_UP: Of<'LEAGUE_SLOT_SET'>;
-  EVENT_READY_FOR_CONTESTS: Of<'LEAGUE_SLOT_SET'>;
+  /** A set of Season slots at one stage: told once coming up, and once more ready for contests. */
+  EVENT_NOTICE: Of<'LEAGUE_SLOT_SET'>;
   /** The digest's Monday. */
   EVENT_WEEKLY_DIGEST: Of<'LEAGUE_DAY'>;
   /** A join told at once, or the day whose other joins are told the next day. */

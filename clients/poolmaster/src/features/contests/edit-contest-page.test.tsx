@@ -80,7 +80,7 @@ describe('Commissioner tools › Contests › one contest › Edit', () => {
     fireEvent.change(screen.getByTestId('edit-contest-name'), { target: { value: 'Masters Best Four' } });
     fireEvent.change(screen.getByTestId('edit-contest-countedScores'), { target: { value: '3' } });
     fireEvent.change(screen.getByTestId('edit-contest-maxEntriesPerSquad'), { target: { value: '' } });
-    expect(screen.getByTestId('edit-contest-part-1')).toHaveTextContent('The best 3 scores count. No limit on entries per member.');
+    expect(screen.getByTestId('edit-contest-part-1')).toHaveTextContent('The best 3 scores count. Each round a golfer does not play, after a missed cut or a withdrawal, counts as 8 over par. No limit on entries per member.');
     fireEvent.click(screen.getByTestId('edit-contest-save'));
 
     await waitFor(() => expect(updateContestConfigurationMock).toHaveBeenCalledWith(
@@ -215,7 +215,7 @@ describe('Commissioner tools › Contests › one bracket contest › Edit', () 
     updateContestConfigurationMock.mockResolvedValue(apiSuccess({ contest: bracketManagedContest() }));
     renderAt('/league/BIGDAWGS/admin/contests/contest-1/edit');
 
-    expect(await screen.findByTestId('edit-contest-part-1')).toHaveTextContent('Fill in the whole bracket before the first game');
+    expect(await screen.findByTestId('edit-contest-part-1')).toHaveTextContent('Fill in the whole bracket before play starts');
     fireEvent.change(screen.getByTestId('edit-contest-maxEntriesPerSquad'), { target: { value: '2' } });
     fireEvent.click(screen.getByTestId('edit-contest-save'));
 

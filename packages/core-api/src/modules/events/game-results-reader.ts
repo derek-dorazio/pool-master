@@ -70,6 +70,16 @@ export interface GameResultsReads extends LeaderboardResultsReads {
    */
   roundHoldsPeriodScore(sportEventId: string, roundNumber: number): Promise<boolean>;
   /**
+   * The named matches with every Game of them and their results; an id with no match leaves nothing.
+   * One statement however many ids. Called for the decided series whose Games' scores overrides
+   * hold (#4622): whether a Game's score is part of the total the slot's tiebreakers were measured
+   * against is decided over all its series' Games.
+   *
+   * Don't use for: one match (`matchResults`); a named Game (`gameResults`); a single game's match,
+   * whose shape says all of it.
+   */
+  resultsOfMatches(sportEventRoundMatchIds: readonly string[]): Promise<SportEventRoundMatchResults[]>;
+  /**
    * `slotResults` and `matchResults` for one fan-out over many contests' leaderboards (#1315): the
    * slots, or the matches, asked for together are read in one statement, each asker given its own. Build one for a fan-out and let
    * it go with it.
@@ -81,7 +91,7 @@ export interface GameResultsReads extends LeaderboardResultsReads {
 
 export interface GameResultsReaderDeps {
   matches: Pick<SportEventRoundMatchRepository, 'findResultsInSeasonSlot' | 'findMatchResults' | 'findResultsByGameIds' | 'findGameInEvent' | 'roundHoldsPeriodScore'>;
-  /** The one statement over several slots, or several matches, for `batchedForLeaderboards` alone. */
+  /** The one statement over several slots, for `batchedForLeaderboards` alone, or over several matches. */
   slotsBatch: SlotResultsBatchRepository;
 }
 
@@ -106,6 +116,10 @@ export class GameResultsReader implements GameResultsReads {
 
   async gameResults(gameIds: readonly string[]): Promise<GameResult[]> {
     return this.deps.matches.findResultsByGameIds(gameIds);
+  }
+
+  async resultsOfMatches(sportEventRoundMatchIds: readonly string[]): Promise<SportEventRoundMatchResults[]> {
+    return sportEventRoundMatchIds.length === 0 ? [] : this.deps.slotsBatch.findResultsOfMatches(sportEventRoundMatchIds);
   }
 
   async roundHoldsPeriodScore(sportEventId: string, roundNumber: number): Promise<boolean> {

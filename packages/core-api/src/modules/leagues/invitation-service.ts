@@ -17,6 +17,7 @@ import type {
 import type {
   League,
   LeagueInvitation,
+  InvitationSendRefusal,
   InvitationState,
   LeagueMembership,
   TeamIconKey,
@@ -82,6 +83,8 @@ export interface GenerateInviteLinkInput {
 export interface OutstandingInvitations {
   invitations: InvitationWithEmailState[];
   joinLinkId: string | null;
+  /** Why the league can send no more invitation emails today, or null (#4628). */
+  sendRefusal: InvitationSendRefusal | null;
   asOf: Date;
 }
 
@@ -164,6 +167,8 @@ export class InvitationService {
   /**
    * Creates email invitations, skipping existing members and pending duplicates. The same paste
    * sent twice at once invites each address once: the losing request answers as a repeat (#2870).
+   * A paste with more new addresses than the league's day has invitation emails left is refused
+   * whole, and sends nothing (#4628).
    */
   async sendEmailInvitations(input: SendInvitationsInput): Promise<SendInvitationsResult> {
     return answeringAsRepeat(() => this.sendEmailInvitationsOnce(input));
@@ -186,6 +191,8 @@ export class InvitationService {
     // The commissioner guard has found the league already; its name and code are the email's sender.
     if (!league) throw leagueNotFoundError(input.leagueId);
     this.requireActiveLeague(league, 'sendEmail');
+    // Every send of the league's invitations takes turns on its row lock, so the day's limit counts them all (#4628).
+    await this.deps.memberships.lockLeague(input.leagueId);
     const skippedMembers: string[] = [];
     const skippedDuplicates: string[] = [];
     const normalised = input.emails.map(normalizeInviteEmail);
@@ -215,6 +222,7 @@ export class InvitationService {
     }
     const now = this.deps.now();
     const addresses = [...toInvite];
+    await this.deps.email.requireInvitationEmailsLeft(input.leagueId, addresses.length);
     const invitations = addresses.map((email): Omit<LeagueInvitation, 'createdAt' | 'updatedAt' | 'status'> & { email: string } => ({
       id: randomUUID(),
       leagueId: input.leagueId,
@@ -358,7 +366,8 @@ export class InvitationService {
    * or not. An invite is outstanding until it is accepted or cancelled; an expired email invite is
    * listed so the commissioner can resend it, and the DTO answers its state (#2411) as of `asOf`.
    * It names the join link to share (#3140): the newest join link still usable at `asOf`. Older ones
-   * keep working until they are cancelled, and are listed with the rest.
+   * keep working until they are cancelled, and are listed with the rest. It says too why no more
+   * invitation emails can be sent today, or null (#4628).
    */
   async listOutstandingInvitations(leagueId: string): Promise<OutstandingInvitations> {
     this.logger?.debug({
@@ -369,7 +378,10 @@ export class InvitationService {
     const emailInvitationIds = invitations
       .filter((invitation) => invitation.inviteType === InviteType.EMAIL)
       .map((invitation) => invitation.id);
-    const emailStates = await this.deps.email.latestInviteStateByInvitation(emailInvitationIds);
+    const [emailStates, sendRefusal] = await Promise.all([
+      this.deps.email.latestInviteStateByInvitation(emailInvitationIds),
+      this.deps.email.invitationSendRefusal(leagueId),
+    ]);
     this.logger?.info({
       action: 'leagueInvitation.listOutstanding.success',
       data: { leagueId, invitationCount: invitations.length },
@@ -383,6 +395,7 @@ export class InvitationService {
         emailState: emailStates.get(invitation.id) ?? null,
       })),
       joinLinkId: joinLink?.id ?? null,
+      sendRefusal,
       asOf,
     };
   }
@@ -390,6 +403,7 @@ export class InvitationService {
   /**
    * Resends an outstanding email invitation (#221): a new invite code, so the old link stops
    * working, a fresh expiry, and the invitation email sent again. Join links cannot be resent.
+   * Refused once the league has sent the day's invitation emails, with the old link still working.
    */
   async resendEmailInvitation(
     leagueId: string,
@@ -427,6 +441,8 @@ export class InvitationService {
     // The commissioner guard has found the league already; its name and code are the email's sender.
     if (!league) throw leagueNotFoundError(leagueId);
     this.requireActiveLeague(league, 'resend');
+    await this.deps.memberships.lockLeague(leagueId);
+    await this.deps.email.requireInvitationEmailsLeft(leagueId, 1);
     const terms = freshInviteTerms(this.deps.now());
     // Renewed only while still PENDING (#2981): an acceptance or revoke that committed since the
     // read above wins, and this resend is refused as a resend of a settled invitation is.

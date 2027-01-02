@@ -11,7 +11,7 @@ import {
   SurvivorContestRulesSchema,
   TieredContestRulesSchema,
 } from '../domain/contest-rules';
-import { ContestEntryMethod, GamePickBasis, PickEmMode, ContestType } from '@poolmaster/contract';
+import { ContestEntryMethod, GamePickBasis, PickEmMode, ContestType, SeriesFormat } from '@poolmaster/contract';
 import { SelectionBudgetLineupSummaryDtoSchema, SelectionGroupDtoSchema } from './selections.dto';
 import { GamePickDtoSchema, GamePickGameDtoSchema, GamePicksBracketDtoSchema, GamePickWriteSchema, GamePicksSlateDtoSchema } from './predictions.dto';
 import { PICK_PREVIEW_PICKS_MAX } from '../domain/pick-preview';
@@ -91,6 +91,7 @@ export const GamePickPreviewResponseSchema = z.object({
   confidenceValues: z.array(z.number().int().min(1)).describe('The confidence values a pick may carry, largest first (#2629): 1 to `confidenceCount` in a confidence pool, each used once. Empty where picks carry none. A client offers these and holds no range of its own.'),
   bracket: GamePicksBracketDtoSchema.nullable().describe('The round a bracket is on and the champion the trial picks make (#4389), never out in a preview, whose picks show no outcome; null in the other pools.'),
   tiebreakerMatchId: z.uuid().nullable().describe('The game an entry\'s tiebreaker would guess the total points of: a bracket\'s final, a pick\'em week\'s last game. Null where there is none.'),
+  tiebreakerSeriesFormat: z.enum(SeriesFormat).nullable().describe('How the match the tiebreaker guesses is won (#4622), which says what the guess is measured against: SINGLE_GAME the game\'s combined score, BEST_OF that of the last game played of the series, AGGREGATE that of every leg together. Null where there is no tiebreaker game.'),
   games: z.array(GamePickPreviewGameDtoSchema).describe('The games an entry would pick, in the order its pick screen lists them (#3140): a bracket by round then match, a pick\'em or survivor week by kickoff, then round and match. A client keeps this order. Cancelled games are left out.'),
 }).describe('A game setup\'s pick screen as members would see it, with the trial picks on it, in the fields a pick screen reads of an entry\'s (`getGamePicks`). Nothing is saved.');
 export type GamePickPreviewResponse = z.infer<typeof GamePickPreviewResponseSchema>;
