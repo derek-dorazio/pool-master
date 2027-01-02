@@ -134,7 +134,6 @@ export {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuItemText,
-  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
   DropdownMenuTriggerSlot,

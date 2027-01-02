@@ -3793,6 +3793,7 @@ export const enUS = {
       tileHowItWorks: 'How {{name}} works',
       createContestIn: 'Create contest in',
       createContestNamed: 'Create a {{type}} contest',
+      createContestChooseLeague: 'Choose a league to create a {{type}} contest',
       howItWorksStartLeague: 'Start a league',
       howItWorksPickContest: 'Pick a contest',
       howItWorksFollowLive: 'Follow it live',
