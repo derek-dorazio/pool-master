@@ -23,11 +23,7 @@ export const SYSTEM_EMAIL_LABELS: Record<EmailTemplateKey, SystemEmailLabel> = {
   },
   [EmailTemplateKey.SQUAD_OWNER_INVITE]: {
     audience: EmailAudience.PEOPLE_INVITED,
-    when: 'A team owner invites someone with no account to share the team',
-  },
-  [EmailTemplateKey.SQUAD_OWNER_ADDED]: {
-    audience: EmailAudience.MEMBERS,
-    when: 'A team owner adds someone with an account to the team',
+    when: 'Someone is invited to own or share a team',
   },
   [EmailTemplateKey.LEAGUE_MEMBER_JOINED]: {
     audience: EmailAudience.COMMISSIONERS,

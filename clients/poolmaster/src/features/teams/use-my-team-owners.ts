@@ -1,9 +1,7 @@
-import { InvitationState } from '@poolmaster/contract';
 import { displayString } from '@poolmaster/contract/display-strings';
 import { useState } from 'react';
 import {
   type SquadDto,
-  type TeamOwnerInvitationDto,
   createSquadOwnerInvitationMutation,
   replaceSquadOwnerMutation,
   revokeSquadOwnerInvitationMutation,
@@ -15,7 +13,7 @@ import { teamOwnerInvitationReads } from './use-team-owner-invitations-query';
 import { leagueContextReadsOfEveryLeague } from '@/features/leagues/league-cache';
 import { leagueMemberReads } from '@/features/leagues/use-league-members-query';
 
-/** What inviting or replacing an owner makes stale: either can change who is in the league, which the member list and the league context (its member count) show. */
+/** What replacing an owner makes stale: the one replaced leaves the league, which the member list and the league context (its member count) show. */
 function ownerChangeReads(leagueId: string) {
   return [
     ...leagueContextReadsOfEveryLeague(),
@@ -25,22 +23,16 @@ function ownerChangeReads(leagueId: string) {
   ];
 }
 
-/** Someone who already has an account is seated at once, and the API answers their invitation already accepted. */
-function isSeated(invitation: Pick<TeamOwnerInvitationDto, 'status'>): boolean {
-  return invitation.status === InvitationState.ACCEPTED;
-}
-
 const inviteOwnerWrite = apiWrite(createSquadOwnerInvitationMutation, {
-  // An invitee who already has an account joins the league at once.
-  invalidates: (_answer, request) => ownerChangeReads(request.path.id),
-  saved: (answer) => ({ title: displayString(isSeated(answer.invitation) ? 'page.teams.ownersAdded' : 'page.teams.ownersInviteSent', { email: answer.invitation.email }), tone: 'success' }),
+  invalidates: (_answer, request) => teamOwnerInvitationReads(request.path.id),
+  saved: (answer) => ({ title: displayString('page.teams.ownersInviteSent', { email: answer.invitation.email }), tone: 'success' }),
   log: { feature: 'use-my-team-owners', action: 'teamOwner.invite' },
 });
 
 const replaceOwnerWrite = apiWrite(replaceSquadOwnerMutation, {
   // The replaced owner leaves the league.
   invalidates: (_answer, request) => ownerChangeReads(request.path.id),
-  saved: (answer) => ({ title: displayString(isSeated(answer.invitation) ? 'page.teams.ownersReplacedBy' : 'page.teams.ownersReplacementSent', { email: answer.invitation.email }), tone: 'success' }),
+  saved: (answer) => ({ title: displayString('page.teams.ownersReplacementSent', { email: answer.invitation.email }), tone: 'success' }),
   log: { feature: 'use-my-team-owners', action: 'teamOwner.replace' },
 });
 

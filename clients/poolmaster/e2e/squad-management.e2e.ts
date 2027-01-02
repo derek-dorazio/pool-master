@@ -85,8 +85,7 @@ test('an owner renames their squad, changes its icon and adds a co-owner by invi
     commissioner: user('sc', 'Commissioner'),
     // Neither label contains the other, so a name check on one can never pass on the other.
     member: user('sm', 'Founder'),
-    // Brand new on purpose: an invitation to an address that already has an account is accepted
-    // at once, with no invite code to follow.
+    // Brand new on purpose: they register through the invitation, as someone with no account does.
     coOwner: user('so', 'CoOwner'),
     leagueName: e2eName('Squads League', runId),
     leagueCode: e2eLeagueCode('S', runId),
