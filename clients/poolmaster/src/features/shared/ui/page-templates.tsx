@@ -15,24 +15,13 @@ type JoinWork<TRead extends Read> =
       /** Made with `joinForm`. */
       form: (data: ReadsData<TRead>) => JoinFormData;
       actions?: never;
-      handWiredForm?: never;
     }
   | {
       /** Made with `actionOf`, in order of importance: the first is the main one, which the phone's bar repeats. */
       actions: (data: ReadsData<TRead>) => readonly ActionData[];
       form?: never;
-      handWiredForm?: never;
     }
-  | {
-      /**
-       * In transition (`rules/architecture-principles.md` §5 row K): a form that is not on the
-       * shared form yet, drawn by the page with its own button. It takes no new caller.
-       */
-      handWiredForm: (data: ReadsData<TRead>) => ReactNode;
-      form?: never;
-      actions?: never;
-    }
-  | { form?: never; actions?: never; handWiredForm?: never };
+  | { form?: never; actions?: never };
 
 export type PublicInviteJoinPageProps<TRead extends Read> = PageReads<TRead> & {
   /** What the invitation leads to (`InvitationCard`). Nothing here saves. */
@@ -67,7 +56,6 @@ export function PublicInviteJoinPage<TRead extends Read>({
   actions,
   children,
   form,
-  handWiredForm,
   title,
   ...reading
 }: PublicInviteJoinPageProps<TRead>) {
@@ -91,7 +79,6 @@ export function PublicInviteJoinPage<TRead extends Read>({
         <Stack gap="section">
           {children(data)}
           {form === undefined ? null : JoinFormData.sectionOf(form(data))}
-          {handWiredForm?.(data)}
           {actions === undefined ? null : <MainActionTwice actions={actions(data)} barTestId={`${testId}-sticky`} place="cardEnd" />}
         </Stack>
       )}

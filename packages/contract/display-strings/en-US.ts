@@ -3948,7 +3948,7 @@ export const enUS = {
       invitesInvites: 'Invites',
       joinTeamLoadingInvitation: 'Loading invitation...',
       joinTeamWeCouldNot: 'We could not load this co-owner invitation.',
-      joinTeamCreatingYourAccount: 'Creating your account...',
+      joinTeamAccountCreated: 'Account created. You joined the team.',
       joinTeamCreateAccountAnd: 'Create account and join',
       joinTeamYourAccountUses: "Your account uses the email this invitation was sent to, so there is nothing to confirm. You'll land straight in the league.",
       joinTeamCreateYourAccount: 'Create your account',
