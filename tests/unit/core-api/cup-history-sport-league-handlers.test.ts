@@ -313,6 +313,7 @@ describe('sport league handlers', () => {
         divisions: [{ id: 'div1', code: 'EAST', name: 'AFC East', description: 'A division of the AFC.', displayOrder: 1, providerCodes: [] }],
       }]),
       readSlotEvents: () => Promise.resolve([]),
+      readYearClosedSeasonIds: () => Promise.resolve(new Set()),
       readSeasons: (sportLeagueId) => known(sportLeagueId, [{
         id: 'season-2026', sportLeagueId: 'sl1', name: '2026', championshipYear: 2026, startsAt: AT, endsAt: new Date('2026-12-31T23:59:59.999Z'),
         isCurrent: true, readBySync: true, scheduleState: null, providerMappings: [], phases: [],

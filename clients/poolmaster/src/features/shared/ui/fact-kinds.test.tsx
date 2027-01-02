@@ -4,12 +4,15 @@ import { MemoryRouter } from "react-router";
 import { describe, expect, it } from "vitest";
 import { DisplayPreferencesContext } from "./display-preferences";
 import { FactValue, type Fact } from "./fact-kinds";
+import { LinedUpDates } from "./lined-up-dates";
 
 /** The fact as a member in US Eastern reads it. */
-function textOf(fact: Fact) {
+function textOf(fact: Fact, isLinedUp = false) {
   const { container, unmount } = render(
     <DisplayPreferencesContext.Provider value={{ timeZone: "America/New_York", locale: "en-US", hour12: undefined }}>
-      <MemoryRouter><FactValue fact={fact} /></MemoryRouter>
+      <MemoryRouter>
+        <LinedUpDates.Provider value={isLinedUp}><FactValue fact={fact} /></LinedUpDates.Provider>
+      </MemoryRouter>
     </DisplayPreferencesContext.Provider>,
   );
   const { textContent } = container;
@@ -61,13 +64,22 @@ describe("FactValue, away from any table", () => {
   });
 
   it("writes a date in the member's zone, with the time only where it is asked for, and its own words for none", () => {
-    expect(textOf({ kind: "date", value: "2027-03-06T02:04:00.000Z" })).toBe("Mar 05, 2027");
-    expect(textOf({ kind: "datetime", value: "2027-03-06T02:04:00.000Z" })).toMatch(/^Mar 05, 2027, 09:04\sPM$/);
+    expect(textOf({ kind: "date", value: "2027-03-06T02:04:00.000Z" })).toBe("Mar 5, 2027");
+    expect(textOf({ kind: "datetime", value: "2027-03-06T02:04:00.000Z" })).toMatch(/^Mar 5, 2027, 9:04\sPM EST$/);
     expect(textOf({ kind: "date", blank: "Never", value: null })).toBe("Never");
   });
 
+  it("writes a date's day and time as the labelled date beside it does, and pads both only in a grid, in a name's line under it too", () => {
+    const value = "2027-03-06T02:04:00.000Z";
+    expect(`Closes ${textOf({ kind: "datetime", value })}`).toBe(textOf({ kind: "labelledDate", label: "Closes", value }));
+
+    const named: Fact = { kind: "name", name: "Spring Cup, ", detail: { kind: "date", value } };
+    expect(textOf(named)).toBe("Spring Cup, Mar 5, 2027");
+    expect(textOf(named, true)).toBe("Spring Cup, Mar 05, 2027");
+  });
+
   it("writes a range's open end as …, and its own words when both ends are open", () => {
-    expect(textOf({ kind: "dateRange", value: { start: "2027-03-05", end: null } })).toBe("Mar 05, 2027 – …");
+    expect(textOf({ kind: "dateRange", value: { start: "2027-03-05", end: null } })).toBe("Mar 5, 2027 – …");
     expect(textOf({ kind: "dateRange", blank: "Any time", value: { start: null, end: null } })).toBe("Any time");
   });
 

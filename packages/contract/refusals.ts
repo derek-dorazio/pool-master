@@ -12,6 +12,7 @@ export type RefusalEnumName = OfSharedEnums<
   | 'LeagueChangeRefusal'
   | 'LeagueDeleteRefusal'
   | 'InvitationSendRefusal'
+  | 'SlotWindowRefusal'
   | 'SquadChangeRefusal'
   | 'SlotPicksRefusal'
   | 'PicksSubmitRefusal'

@@ -647,6 +647,18 @@ export const InvitationSendRefusal = {
 export type InvitationSendRefusal = (typeof InvitationSendRefusal)[keyof typeof InvitationSendRefusal];
 export const InvitationSendRefusalOrder = alphabeticalOrder('InvitationSendRefusal');
 
+/** Why a Season slot's date window cannot be set now (#4053), as the Seasons read answers it and the write refuses by; each value is the API error code the write sends. */
+export const SlotWindowRefusal = {
+  /** Its championship year is closing or settled. */
+  CHAMPIONSHIP_YEAR_CLOSED: 'CHAMPIONSHIP_YEAR_CLOSED',
+  /** The league's provider does not place it by date window. */
+  SEASON_SLOT_TAKES_NO_WINDOW: 'SEASON_SLOT_TAKES_NO_WINDOW',
+  /** It has completed: moving its window could unplace its played games. */
+  SEASON_SLOT_WINDOW_LOCKED: 'SEASON_SLOT_WINDOW_LOCKED',
+} as const;
+export type SlotWindowRefusal = (typeof SlotWindowRefusal)[keyof typeof SlotWindowRefusal];
+export const SlotWindowRefusalOrder = alphabeticalOrder('SlotWindowRefusal');
+
 /** Why a team takes no changes now (#4384), as every read of a team answers it and the team's own writes refuse by. The league's own reason is on the league. */
 export const SquadChangeRefusal = {
   /** Its last owner left, or a commissioner inactivated it. */
