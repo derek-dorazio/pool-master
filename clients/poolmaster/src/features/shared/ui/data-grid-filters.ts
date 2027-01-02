@@ -479,15 +479,25 @@ function wordsOf<TData>(type: WordedType<TData>, value: unknown, row: TData): st
   return [asText(value ?? ""), detail?.kind === "text" ? detail.text : null, type.kind === "name" ? type.alsoFoundBy?.(row) : null].filter(Boolean).join(" ");
 }
 
-function hasTerm(words: string, term: string): boolean {
-  return words.toLowerCase().includes(term.toLowerCase());
+/**
+ * The one rule for whether words hold what a person typed to find them: case, accents and the
+ * spaces at the ends of what was typed are ignored ("aberg" finds "Ludvig Åberg"). A grid's search
+ * and its Contains filter use it, and so does a pick list's name search.
+ */
+export function hasTypedText(words: string, typed: string): boolean {
+  return foldedForSearch(words).includes(foldedForSearch(typed.trim()));
+}
+
+/** Lower case, with each accented letter as its plain letter. */
+function foldedForSearch(text: string): string {
+  return text.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
 }
 
 /** A name or text column's filter: Contains looks through all its words, Starts with at its value alone. */
 function wordsFilter<TData>(type: WordedType<TData>) {
   return (row: Row<TData>, columnId: string, filter: DataGridFilter) =>
     filter.kind === "text" && filter.match === "contains"
-      ? hasTerm(wordsOf(type, row.getValue(columnId), row.original), filter.term)
+      ? hasTypedText(wordsOf(type, row.getValue(columnId), row.original), filter.term)
       : matchesFilter(row, columnId, filter);
 }
 
@@ -536,7 +546,7 @@ export function searchFn<TData>(columns: DataGridColumns<TData>): FilterFn<TData
   }));
   return (row, columnId, term: string, addMeta) => {
     const type = worded.get(columnId);
-    return type ? hasTerm(wordsOf(type, row.getValue(columnId), row.original), term) : filterFns.includesString(row, columnId, term, addMeta);
+    return type ? hasTypedText(wordsOf(type, row.getValue(columnId), row.original), term) : filterFns.includesString(row, columnId, term, addMeta);
   };
 }
 

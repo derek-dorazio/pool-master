@@ -2,7 +2,7 @@ import type { StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
 import type { SharedEnums } from '@poolmaster/contract/display-strings';
 import { answerAfter, gallerySaveOnPress } from '@/test/gallery-sends';
-import { LockedChoice, PickChoice, PicksSavedLine, PlainList, SectionCard, refusalOf, type StatedRefusal } from '@/features/shared/ui';
+import { FilterPicker, LockedChoice, PickChoice, PicksSavedLine, PlainList, SectionCard, refusalOf, type StatedRefusal } from '@/features/shared/ui';
 import { LockedPickRow, PickList, PickRow, type PickRowFact } from './pick-row';
 import type { GalleryMeta } from '../../../.storybook/inventory';
 import { refusedByTheApi } from '@/test/refused-by-the-api';
@@ -43,7 +43,9 @@ const refuses = gallerySaveOnPress<Request['body'], Request>(
 );
 
 /** A tier on one write, holding the picks a page would read from the API. */
-function Tier({ facts = 2, field = FIELD, locked = false, picked = [], refused = false }: {
+function Tier({ facts = 2, field = FIELD, locked = false, picked = [], refused = false, searched = false }: {
+  /** The list has its name search, for a long field. */
+  searched?: boolean;
   /** How many of each row's facts the list carries. */
   facts?: 0 | 1 | 2 | 3;
   field?: Golfer[];
@@ -71,26 +73,28 @@ function Tier({ facts = 2, field = FIELD, locked = false, picked = [], refused =
       </PickList>
     );
   }
+  const rowOf = (row: Golfer) => {
+    const isPicked = picks.includes(row.name);
+    return (
+      <PickRow
+        affiliation={row.country}
+        facts={row.facts.slice(0, facts)}
+        isPicked={isPicked}
+        key={row.name}
+        name={row.name}
+        press={{ pick: { write: saves, request: { path: { entryId: 'entry-1' }, body: { golfer: row.name, picked: !isPicked } }, label: row.name } }}
+        status={row.status && { kind: 'status', enumName: 'SportEventParticipantStatus', value: row.status }}
+        testId={`row-${row.name}`}
+        refusal={isPicked ? null : row.refusal}
+      />
+    );
+  };
+  const list = { columns, progress: `${picks.length} of 3 picked`, testId: 'tier' };
   return (
     <SectionCard padded title="Build your lineup" trailing={<PicksSavedLine write={saves} />}>
-      <PickList columns={columns} progress={`${picks.length} of 3 picked`} testId="tier" title="Tier 1">
-        {field.map((row) => {
-          const isPicked = picks.includes(row.name);
-          return (
-            <PickRow
-              affiliation={row.country}
-              facts={row.facts.slice(0, facts)}
-              isPicked={isPicked}
-              key={row.name}
-              name={row.name}
-              press={{ pick: { write: saves, request: { path: { entryId: 'entry-1' }, body: { golfer: row.name, picked: !isPicked } }, label: row.name } }}
-              status={row.status && { kind: 'status', enumName: 'SportEventParticipantStatus', value: row.status }}
-              testId={`row-${row.name}`}
-              refusal={isPicked ? null : row.refusal}
-            />
-          );
-        })}
-      </PickList>
+      {searched
+        ? <PickList {...list} rows={field.map((row) => ({ id: row.name, name: row.name, row: rowOf(row) }))} search={{ label: 'Find a golfer', placeholder: 'Search by name' }} title="The field" />
+        : <PickList {...list} title="Tier 1">{field.map(rowOf)}</PickList>}
     </SectionCard>
   );
 }
@@ -122,9 +126,12 @@ const meta = {
       {
         piece: { PickList },
         kind: 'composite',
-        job: 'The list a member picks from: a heading line that names the list, how far along it is and its fact columns, then its rows ruled off from each other. Open, it is the set its rows are picked in; locked, a plain list of locked rows.',
-        useWhen: 'Around the pick rows of one tier or one field.',
-        notWhen: [{ when: 'nobody picks from the list', use: { PlainList } }],
+        job: 'The list a member picks from: a heading line that names the list, how far along it is and its fact columns, then its rows ruled off from each other. Open, it is the set its rows are picked in; locked, a plain list of locked rows. Given `search` and its `rows` as data, it puts a name search above a long list: the list owns the box, the narrowing by name and the words when nothing matches, and narrowing never changes a pick, a count or the progress words.',
+        useWhen: 'Around the pick rows of one tier or one field. With `search` for a list too long to scan, such as a budget lineup\'s whole field.',
+        notWhen: [
+          { when: 'nobody picks from the list', use: { PlainList } },
+          { when: 'the list should be filtered by anything but the name', use: { FilterPicker } },
+        ],
         builtFrom: [{ PickRow }, { LockedPickRow }],
       },
       {
@@ -143,6 +150,9 @@ const meta = {
 
 export default meta;
 type Story = StoryObj<typeof meta>;
+
+/** A long list with its name search: type part of a name, and the rows narrow to it. A picked row the search hides stays picked. */
+export const WithNameSearch: Story = { args: { facts: 3, searched: true } };
 
 /** Rank and odds: a tiered list. Press a golfer: the row shows picked at once with a spinner, then the card says "Saved". */
 export const RankAndOdds: Story = {};

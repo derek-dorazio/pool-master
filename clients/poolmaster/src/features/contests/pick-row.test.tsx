@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { apiSaveOnPress } from '@/lib/api-writes';
@@ -163,5 +163,138 @@ describe('LockedPickRow: a pick that can no longer change', () => {
 
     expect(screen.getByTestId('matsuyama-reason')).toHaveTextContent('Withdrawn');
     expect(screen.getByTestId('matsuyama-reason')).not.toHaveAttribute('aria-hidden');
+  });
+});
+
+describe("PickList's name search: a long list narrowed by name", () => {
+  const NAMES = [['aberg', 'Ludvig Åberg'], ['morikawa', 'Collin Morikawa'], ['matsuyama', 'Hideki Matsuyama']] as const;
+
+  function showField(rowOf: (id: string, name: string) => ReactNode = (id, name) => <PickRow isPicked={id === 'morikawa'} name={name} press={trial()} testId={id} />) {
+    within1(
+      <PickList
+        progress="1 of 6 picked"
+        rows={NAMES.map(([id, name]) => ({ id, name, row: rowOf(id, name) }))}
+        search={{ label: 'Find a golfer', placeholder: 'Search by name' }}
+        testId="field"
+        title="The field"
+      />,
+    );
+    const box = screen.getByRole('searchbox', { name: 'Find a golfer' });
+    return { box, type: (value: string) => fireEvent.change(box, { target: { value } }) };
+  }
+
+  it('shows only the rows whose name holds what was typed, and every row again once the box is cleared by its Clear search button', () => {
+    const { box, type } = showField();
+
+    type('ma');
+
+    expect(screen.getByTestId('matsuyama')).toBeVisible();
+    expect(screen.getByTestId('aberg')).not.toBeVisible();
+    expect(screen.getByTestId('morikawa')).not.toBeVisible();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Clear search' }));
+
+    expect(box).toHaveValue('');
+    for (const [id] of NAMES) expect(screen.getByTestId(id)).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Clear search' })).not.toBeInTheDocument();
+  });
+
+  it('ignores case, accents and spaces at the ends of what was typed, and Escape clears the box', () => {
+    const { box, type } = showField();
+
+    type('  ABERG ');
+
+    expect(screen.getByTestId('aberg')).toBeVisible();
+    expect(screen.getByTestId('morikawa')).not.toBeVisible();
+
+    fireEvent.keyDown(box, { key: 'Escape' });
+
+    expect(box).toHaveValue('');
+    expect(screen.getByTestId('morikawa')).toBeVisible();
+  });
+
+  it('says that no names match, naming what was typed, in the rows\' place', () => {
+    const { type } = showField();
+
+    type('woods');
+
+    expect(screen.getByTestId('field-search-none')).toHaveTextContent('No names match “woods”.');
+    for (const [id] of NAMES) expect(screen.getByTestId(id)).not.toBeVisible();
+  });
+
+  it('keeps a picked row picked and the progress words unmoved while the search hides it', () => {
+    const { type } = showField();
+
+    type('aberg');
+
+    expect(screen.getByTestId('morikawa')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByTestId('field-heading')).toHaveTextContent('The field · 1 of 6 picked');
+  });
+
+  it('tells a screen reader how many names match only once typing has rested', () => {
+    vi.useFakeTimers();
+    try {
+      const { type } = showField();
+
+      type('m');
+      type('ma');
+      expect(screen.getByTestId('field-search-spoken')).toBeEmptyDOMElement();
+
+      act(() => { vi.advanceTimersByTime(600); });
+      expect(screen.getByTestId('field-search-spoken')).toHaveTextContent('Names that match: 1');
+
+      type('woods');
+      act(() => { vi.advanceTimersByTime(600); });
+      expect(screen.getByTestId('field-search-spoken')).toHaveTextContent('No names match “woods”.');
+    }
+    finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('saves a press on a narrowed row, and a row the search hides while its save is on its way shows the pick once the search is cleared', async () => {
+    let answer: (value: Request['body']) => void = () => undefined;
+    const send = vi.fn((_request: Request) => new Promise<Request['body']>((resolve) => { answer = resolve; }));
+    const write = apiSaveOnPress<Request['body'], Request>(() => ({ mutationFn: send }), {
+      caches: () => [],
+      invalidates: () => [],
+      log: { feature: 'test', action: 'test.pickListSearch' },
+      toastWhen: () => null,
+    });
+    const { type } = showField((id, name) => (
+      <PickRow isPicked={false} name={name} press={{ pick: { write, request: { path: { entryId: 'entry-1' }, body: { golfer: id } }, label: name } }} testId={id} />
+    ));
+
+    type('aberg');
+    fireEvent.click(screen.getByTestId('aberg'));
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
+    expect(send.mock.calls[0]?.[0].body).toEqual({ golfer: 'aberg' });
+
+    type('morikawa');
+    expect(screen.getByTestId('aberg')).not.toBeVisible();
+    type('');
+
+    // Still the same row, mid-save: hidden, it was never taken away.
+    expect(screen.getByTestId('aberg')).toHaveAttribute('aria-pressed', 'true');
+    expect(within(screen.getByTestId('aberg')).getByTestId('pick-choice-busy-spinner')).toBeInTheDocument();
+
+    answer({ golfer: 'aberg' });
+    await waitFor(() => expect(screen.getByTestId('aberg')).not.toHaveAttribute('aria-busy'));
+  });
+
+  it('keeps the arrow keys to the rows on show', () => {
+    const { type } = showField();
+    type('m');
+
+    screen.getByTestId('morikawa').focus();
+    fireEvent.keyDown(screen.getByTestId('morikawa'), { key: 'ArrowDown' });
+
+    expect(screen.getByTestId('matsuyama')).toHaveFocus();
+  });
+
+  it('cannot be given on a locked list, by type', () => {
+    // @ts-expect-error a locked list takes no search: nobody picks from it.
+    const locked = <PickList locked rows={[]} search={{ label: 'Find a golfer' }} testId="field" title="The field" />;
+    expect(locked).toBeTruthy();
   });
 });
