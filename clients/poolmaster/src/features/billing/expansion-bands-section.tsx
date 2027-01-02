@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { LeaguePlan } from '@poolmaster/contract';
 import { displayString, enumLabel } from '@poolmaster/contract/display-strings';
 import { zExpansionPriceList } from '@poolmaster/contract/sdk/schemas';
@@ -13,6 +13,7 @@ import {
   SectionEmpty,
   SectionRow,
   SectionRows,
+  showToast,
   useDisplayPreferences,
 } from '@/features/shared/ui';
 import type { ExpansionPrice } from '@/lib/api';
@@ -28,8 +29,28 @@ const MAX_BANDS = requestMaxItems(zExpansionPriceList);
 export function ExpansionBandsSection({ plan }: { plan: LeaguePlan }) {
   const { locale } = useDisplayPreferences();
   const group = useSettingsGroupQuery('BILLING_CONFIG').data;
-  // The band whose form is open, `new` for one not made yet.
-  const [open, setOpen] = useState<ExpansionPrice | 'new' | null>(null);
+  // The size of the band whose form is open, `new` for one not made yet.
+  const [open, setOpen] = useState<ExpansionPrice['entriesPerContest'] | 'new' | null>(null);
+  // A band that is no longer among the settings has no form: the row it was opened from is gone,
+  // by this admin's last save or by someone else's. The form closes, whatever it held or was
+  // refused, and the app says why, since a form that shuts without a word reads as a fault.
+  const isGone = group !== undefined && typeof open === 'number' && !group.value.expansionPrices[plan].some((band) => band.entriesPerContest === open);
+  // Whether the open form has sent a save: one that closes this way after it was refused says the change did not go in.
+  const [hasSent, setHasSent] = useState(false);
+  // The forms that have closed this way, counted: each one is said once, after the draw that closed it.
+  const [closedAsGone, setClosedAsGone] = useState({ times: 0, afterASave: false });
+  if (isGone) {
+    setOpen(null);
+    setHasSent(false);
+    setClosedAsGone({ times: closedAsGone.times + 1, afterASave: hasSent });
+  }
+  useEffect(() => {
+    if (closedAsGone.times > 0) showToast({ title: displayString(closedAsGone.afterASave ? 'page.billing.bandChangedNotSaved' : 'page.billing.bandChanged') });
+  }, [closedAsGone]);
+  const close = () => {
+    setOpen(null);
+    setHasSent(false);
+  };
   const testId = `root-admin-bands-${plan}`;
 
   return (
@@ -52,7 +73,7 @@ export function ExpansionBandsSection({ plan }: { plan: LeaguePlan }) {
                 return (
                   <SectionRow
                     actions={[
-                      actionOf.edit({ opens: () => setOpen(band), testId: `${rowId}-edit` }),
+                      actionOf.edit({ opens: () => setOpen(band.entriesPerContest), testId: `${rowId}-edit` }),
                       actionOf.remove({
                         action: {
                           write: removeExpansionBandWrite,
@@ -71,7 +92,7 @@ export function ExpansionBandsSection({ plan }: { plan: LeaguePlan }) {
               })}
             </SectionRows>
           )}
-          {open === null ? null : <ExpansionBandDialog band={open === 'new' ? undefined : open} group={loaded} onClose={() => setOpen(null)} plan={plan} />}
+          {open === null ? null : <ExpansionBandDialog onClose={close} onSend={() => setHasSent(true)} plan={plan} size={open === 'new' ? undefined : open} />}
         </>
       )}
     </SectionCard>

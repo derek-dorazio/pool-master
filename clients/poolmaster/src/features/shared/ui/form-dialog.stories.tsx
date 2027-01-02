@@ -61,7 +61,7 @@ const meta = {
         piece: { FormDialog },
         kind: "composite",
         job: "The one form, in a dialog. It checks from the API's request schema, saves, says a refusal at its top, keeps Save off until something changes, and asks before discarding changes. Its values are the page's unless it is given `reads`: opened while the page around it is reading again, it waits with the loading line and starts from the latest answer, never from one left from before a save.",
-        useWhen: "A quick edit of up to three simple fields, opened from an Edit button or a list, where leaving the page would lose the reader's place. `creates` makes it a form for a new thing. Give it `reads` when its choices are not on the page because most visits never open it: it reads them as it opens. A write that asks first is asked here.",
+        useWhen: "A quick edit of up to three simple fields, opened from an Edit button or a list, where leaving the page would lose the reader's place. `creates` makes it a form for a new thing. Give it `reads` when its choices are not on the page because most visits never open it, or when its save is checked against the version it read (a settings group): it reads them as it opens and keeps that answer until it closes. Those are the two uses: a dialog whose values are already on the page, with no version check, gives no `reads` and follows the page. A write that asks first is asked here.",
         notWhen: [
           { when: "there are more fields, a field that needs room, or sections", use: { FormPage } },
           { when: "it is a one-way action with nothing to fill in", use: { Button } },

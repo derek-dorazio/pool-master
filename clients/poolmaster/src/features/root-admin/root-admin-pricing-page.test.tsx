@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
+import { dismissAllToasts, Toaster } from '@/features/shared/ui';
 import type { BillingConfig, PlanConfig, SettingsGroup } from '@/lib/api';
 import { bindApiMocks } from '@/test/msw-api';
 import { RootAdminPricingPage } from './root-admin-pricing-page';
@@ -63,6 +64,9 @@ const PLANS: PlanConfig = {
 };
 
 const SAVED_AT = '2026-11-12T15:00:00.000Z';
+/** A version later than the one the page first read. */
+const NEWER = '2027-01-02T10:00:00.000Z';
+const BAND_CHANGED = 'That band has changed. The list shows the bands as they are now.';
 
 function billingGroup(value: BillingConfig = BILLING, saved = true): SettingsGroup {
   return {
@@ -103,6 +107,7 @@ function renderPage(path = '/manage/pricing') {
     <QueryClientProvider client={queryClient}>
       <MemoryRouter initialEntries={[path]}>
         <RootAdminPricingPage />
+        <Toaster />
       </MemoryRouter>
     </QueryClientProvider>,
   );
@@ -155,6 +160,7 @@ async function saveTwiceAgainstANewerVersion(form: string) {
 describe('RootAdminPricingPage', () => {
   afterEach(() => {
     mocks.getSettingsGroup.mockReset();
+    dismissAllToasts();
     mocks.updateSettingsGroup.mockReset();
   });
 
@@ -258,6 +264,83 @@ describe('RootAdminPricingPage', () => {
     expect(savedValue().expansionPrices.PRO).toEqual([{ entriesPerContest: 120, priceCents: 1500 }, { entriesPerContest: 200, priceCents: 2000 }]);
   });
 
+  /** Saves a change to PRO's 100 entry band, holds the read that follows, and presses Edit on the same row again. */
+  async function saveABandThenEditItAgainBeforeTheReread(change: () => Promise<void>) {
+    const held: (() => void)[] = [];
+    seed();
+    mocks.updateSettingsGroup.mockImplementationOnce(({ body }: { body: { value: BillingConfig } }) => {
+      const saved = { ...billingGroup(body.value), updatedAt: NEWER };
+      mocks.getSettingsGroup.mockImplementation(({ path }: { path: { key: string } }) => new Promise((resolve) => {
+        held.push(() => resolve({ data: path.key === 'BILLING_CONFIG' ? saved : PLAN_GROUP }));
+      }));
+      return Promise.resolve({ data: saved });
+    });
+    renderPage();
+    await userEvent.click(await screen.findByTestId('root-admin-bands-PRO-100-edit'));
+    await change();
+    await userEvent.click(screen.getByTestId(`${BAND}-save`));
+    await waitFor(() => expect(screen.queryByTestId(`${BAND}-dialog`)).not.toBeInTheDocument());
+    await userEvent.click(screen.getByTestId('root-admin-bands-PRO-100-edit'));
+    expect(await screen.findByTestId(`${BAND}-loading`)).toBeInTheDocument();
+    return () => { for (const answer of held) answer(); };
+  }
+
+  it('opens a band on the price just saved for it when its Edit is pressed before the list is read again, so a change of size keeps that price', async () => {
+    const answerTheReread = await saveABandThenEditItAgainBeforeTheReread(() => type(`${BAND}-priceCents`, '18'));
+    savesAnswer();
+
+    answerTheReread();
+
+    await waitFor(() => expect(screen.getByTestId(`${BAND}-priceCents`)).toHaveValue('18.00'));
+    await type(`${BAND}-entriesPerContest`, '110');
+    await userEvent.click(screen.getByTestId(`${BAND}-save`));
+    await waitFor(() => expect(mocks.updateSettingsGroup).toHaveBeenCalledTimes(2));
+    expect(savedValue(1).expansionPrices.PRO).toEqual([{ entriesPerContest: 110, priceCents: 1800 }, { entriesPerContest: 200, priceCents: 2000 }]);
+    expect(expectedVersion(1)).toBe(NEWER);
+  });
+
+  it('closes a band\'s form, saving nothing, when the list read again holds no band of that size', async () => {
+    const answerTheReread = await saveABandThenEditItAgainBeforeTheReread(() => type(`${BAND}-entriesPerContest`, '120'));
+
+    answerTheReread();
+
+    await waitFor(() => expect(screen.queryByTestId(`${BAND}-dialog`)).not.toBeInTheDocument());
+    expect(await screen.findByTestId('root-admin-bands-PRO-120')).toBeInTheDocument();
+    expect(screen.queryByTestId('root-admin-bands-PRO-100')).not.toBeInTheDocument();
+    expect(mocks.updateSettingsGroup).toHaveBeenCalledTimes(1);
+    expect(await screen.findByText(BAND_CHANGED)).toBeInTheDocument();
+  });
+
+  it('closes a band\'s form and says the change was not saved when its save is refused because another admin removed that band', async () => {
+    seed();
+    renderPage();
+    await userEvent.click(await screen.findByTestId('root-admin-bands-PRO-100-edit'));
+    await type(`${BAND}-priceCents`, '16');
+    const without = { ...billingGroup({ ...BILLING, expansionPrices: { ...BILLING.expansionPrices, PRO: [{ entriesPerContest: 200, priceCents: 2000 }] } }), updatedAt: NEWER };
+    mocks.updateSettingsGroup.mockImplementation(() => {
+      seed({ billing: without });
+      return Promise.resolve({ error: { error: { code: 'SETTINGS_CONFLICT', kind: 'CONFLICT', message: 'Changed.' } }, status: 409 });
+    });
+
+    await userEvent.click(screen.getByTestId(`${BAND}-save`));
+
+    await waitFor(() => expect(screen.queryByTestId(`${BAND}-dialog`)).not.toBeInTheDocument());
+    expect(await screen.findByText('That band has changed, so your change was not saved. The list shows the bands as they are now.')).toBeInTheDocument();
+    expect(screen.queryByTestId('root-admin-bands-PRO-100')).not.toBeInTheDocument();
+  });
+
+  it('says nothing about a changed band when a band\'s form is closed by Cancel', async () => {
+    seed();
+    renderPage();
+    await userEvent.click(await screen.findByTestId('root-admin-bands-PRO-100-edit'));
+    await screen.findByTestId(`${BAND}-priceCents`);
+
+    await userEvent.click(within(screen.getByTestId(`${BAND}-dialog`)).getByRole('button', { name: 'Cancel' }));
+
+    await waitFor(() => expect(screen.queryByTestId(`${BAND}-dialog`)).not.toBeInTheDocument());
+    expect(screen.queryByText(BAND_CHANGED)).not.toBeInTheDocument();
+  });
+
   it('asks before removing a band, then saves the settings without it', async () => {
     seed();
     savesAnswer();
@@ -345,6 +428,36 @@ describe('RootAdminPricingPage', () => {
 
     expect(expectedVersion(0)).toBe(SAVED_AT);
     expect(expectedVersion(1)).toBe(SAVED_AT);
+  });
+
+  it('opens Payments on what was just saved, and checks its next save against that version, when it is opened again before the settings are read again', async () => {
+    const saved = { ...billingGroup({ ...BILLING, paymentsEnabled: true }), updatedAt: NEWER };
+    const held: (() => void)[] = [];
+    seed();
+    mocks.updateSettingsGroup.mockImplementation(() => {
+      // The read the save starts is held, so the cache still holds the settings from before it.
+      mocks.getSettingsGroup.mockImplementation(({ path }: { path: { key: string } }) => new Promise((resolve) => {
+        held.push(() => resolve({ data: path.key === 'BILLING_CONFIG' ? saved : PLAN_GROUP }));
+      }));
+      return Promise.resolve({ data: saved });
+    });
+    renderPage();
+    await userEvent.click(await screen.findByTestId('root-admin-pricing-payments'));
+    await userEvent.click(await screen.findByTestId('root-admin-payments-paymentsEnabled'));
+    await userEvent.click(screen.getByTestId('root-admin-payments-save'));
+    await waitFor(() => expect(screen.queryByTestId('root-admin-payments-dialog')).not.toBeInTheDocument());
+
+    await userEvent.click(screen.getByTestId('root-admin-pricing-payments'));
+
+    expect(await screen.findByTestId('root-admin-payments-loading')).toBeInTheDocument();
+    expect(screen.queryByTestId('root-admin-payments-paymentsEnabled')).not.toBeInTheDocument();
+    seed({ billing: saved });
+    for (const answer of held) answer();
+    expect(await screen.findByTestId('root-admin-payments-paymentsEnabled')).toBeChecked();
+    await userEvent.click(screen.getByTestId('root-admin-payments-paymentsEnabled'));
+    await userEvent.click(screen.getByTestId('root-admin-payments-save'));
+    await waitFor(() => expect(mocks.updateSettingsGroup).toHaveBeenCalledTimes(2));
+    expect(expectedVersion(1)).toBe(NEWER);
   });
 
   it('lists the saved price once the settings are read again', async () => {

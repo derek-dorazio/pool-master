@@ -37,7 +37,7 @@ export function RootAdminPricingPage() {
       testId="root-admin-pricing-page"
     >
       <PlanPricesSections />
-      {isPaymentsOpen && billing ? <PaymentsDialog group={billing} onClose={() => setIsPaymentsOpen(false)} /> : null}
+      {isPaymentsOpen ? <PaymentsDialog onClose={() => setIsPaymentsOpen(false)} /> : null}
     </Page>
   );
 }

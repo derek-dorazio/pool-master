@@ -1,4 +1,3 @@
-import { useState } from 'react';
 import { z } from 'zod';
 import type { EmailTemplateKey } from '@poolmaster/contract';
 import { displayString, enumLabel } from '@poolmaster/contract/display-strings';
@@ -7,7 +6,7 @@ import type { EmailConfig, SystemEmailDto } from '@/lib/api';
 import { saveEmailStatusWrite, settingsSave } from './settings-write';
 import { SystemEmailPreviewDialog } from './system-email-preview-dialog';
 import type { EmailSettingsGroup } from './use-email-settings-form';
-import { useSettingsGroupQuery } from './use-settings-groups';
+import { settingsGroupRead, useSettingsGroupQuery } from './use-settings-groups';
 import { useSystemEmailsQuery } from './use-system-emails';
 
 type SwitchableKey = keyof EmailConfig['templates'];
@@ -36,19 +35,18 @@ export function SystemEmailDialog({ templateKey, onClose }: { templateKey: strin
 }
 
 function StatusDialog({ email, group, onClose, switchKey }: { email: SystemEmailDto; group: EmailSettingsGroup; onClose: () => void; switchKey: SwitchableKey }) {
-  // The version the form opened with, which its save is checked against.
-  const [opened] = useState(group);
   return (
     <FormDialog
-      description={opened.value.enabled ? undefined : displayString('page.rootAdmin.emailOffNote')}
+      description={group.value.enabled ? undefined : displayString('page.rootAdmin.emailOffNote')}
       fields={(field) => [field.yesNo('on', { label: displayString('page.rootAdmin.emailSendThis') })]}
       onClose={onClose}
       open
-      request={({ on }) => settingsSave(opened, { ...opened.value, templates: { ...opened.value.templates, [switchKey]: on } })}
+      reads={settingsGroupRead('EMAIL_CONFIG')}
+      request={({ on }, opened) => settingsSave(opened, { ...opened.value, templates: { ...opened.value.templates, [switchKey]: on } })}
       schema={statusSchema}
       testId="root-admin-system-email"
       title={enumLabel('EmailTemplateKey', email.templateKey)}
-      values={{ on: opened.value.templates[switchKey] }}
+      values={(opened) => ({ on: opened.value.templates[switchKey] })}
       write={saveEmailStatusWrite}
     />
   );

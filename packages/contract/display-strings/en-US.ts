@@ -3238,6 +3238,8 @@ export const enUS = {
       bandEditTitle: 'Edit a {{plan}} band',
       bandRemoveTitle: 'Remove the band of {{size}} entries?',
       bandRemoveSentence: 'Contests on this plan can no longer be expanded to this size.',
+      bandChanged: 'That band has changed. The list shows the bands as they are now.',
+      bandChangedNotSaved: 'That band has changed, so your change was not saved. The list shows the bands as they are now.',
       contestExpansionLoadingEntries: 'Loading entries...',
       contestExpansionEntries: 'Entries',
       contestExpansionExpand: 'Expand',

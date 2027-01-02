@@ -248,6 +248,27 @@ describe('RootAdminPlansPage', () => {
     });
   });
 
+  it('opens a feature on the plan just saved for it, when its row is opened again before the settings are read again', async () => {
+    const held: (() => void)[] = [];
+    updateSettingsGroupMock.mockImplementation(({ body }: { body: { value: PlanConfig } }) => {
+      // The read the save starts is held, so the cache still holds the settings from before it.
+      getSettingsGroupMock.mockImplementation(() => new Promise((resolve) => { held.push(() => resolve({ data: savedGroup(body.value) })); }));
+      return Promise.resolve({ data: savedGroup(body.value) });
+    });
+    renderPage();
+    await userEvent.click(await screen.findByTestId('root-admin-plans-features-row-RECORD_BOOK'));
+    await userEvent.selectOptions(await screen.findByTestId(`${FEATURE}-startsAt`), 'PLATINUM');
+    await userEvent.click(screen.getByTestId(`${FEATURE}-save`));
+    await waitFor(() => expect(screen.queryByTestId(`${FEATURE}-dialog`)).not.toBeInTheDocument());
+
+    await userEvent.click(screen.getByTestId('root-admin-plans-features-row-RECORD_BOOK'));
+
+    expect(await screen.findByTestId(`${FEATURE}-loading`)).toBeInTheDocument();
+    expect(screen.queryByTestId(`${FEATURE}-startsAt`)).not.toBeInTheDocument();
+    for (const answer of held) answer();
+    expect(await screen.findByTestId(`${FEATURE}-startsAt`)).toHaveValue('PLATINUM');
+  });
+
   it('says a save that failed for another reason failed, and does not say someone else saved first', async () => {
     updateSettingsGroupMock.mockResolvedValueOnce({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'Down.' } } });
     renderPage();
