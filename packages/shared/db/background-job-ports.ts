@@ -222,6 +222,18 @@ export type JobRunnerDelivery = BackgroundJobDelivery & Pick<BackgroundJobReposi
 /** The record port of jobs (#4552): what application code is handed. No method claims, leases or ends a try. */
 export interface BackgroundJobRepository {
   /**
+   * For each of these jobs whose items are all waiting, when the earliest of them is due to look
+   * again (#4552): a job with a queued item and none running. A job with an item running, or with
+   * no item still to end, is not in the answer. For the Activity row of a running job, which says
+   * that nothing is working on it now and when that ends. One grouped read however many jobs.
+   * Cases:
+   * - waiting: a job whose open items are all queued answers the earliest of their run times
+   * - leaves-others: a job with an item running, one whose items have all ended, one with no items, and a job not asked for, are not in it
+   *
+   * Don't use for: what is due to run (the runner's claim), or how a job ended (its status).
+   */
+  findItemWaits(jobIds: readonly string[]): Promise<ReadonlyMap<string, Date>>;
+  /**
    * Queues jobs in one write, each unless a job waiting for its first try holds its dedupe key;
    * resolves to how many were written. It writes in the unit of work that is open, so an adapter of
    * another owner that is handed it (`composition/owners.ts`) queues a job with the change that

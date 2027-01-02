@@ -25,7 +25,8 @@ const ITEM_NAME_MAX_CHARS = 300;
 
 /**
  * What the job table's adapter, and nothing else, is handed beside the delivery port: the write of
- * a job's list step. It is on no port, so nothing but a job's own list saves items.
+ * a job's list step, and the one read of items the record port answers. `saveListed` is on no
+ * port, so nothing but a job's own list saves items.
  */
 export interface JobItemListing {
   /**
@@ -33,6 +34,8 @@ export interface JobItemListing {
    * holds is not written again (ON CONFLICT DO NOTHING): the set is fixed once listed. One statement.
    */
   saveListed(jobId: string, items: readonly JobItemRequest[], now: Date): Promise<void>;
+  /** `BackgroundJobRepository.findItemWaits`: one grouped read. */
+  findWaits(jobIds: readonly string[]): Promise<ReadonlyMap<string, Date>>;
 }
 
 export class PrismaJobItemRepository implements JobItemDelivery, JobItemListing {
@@ -117,6 +120,22 @@ export class PrismaJobItemRepository implements JobItemDelivery, JobItemListing 
       lastError: truncateError(failed.error, this.limits.errorMaxChars),
       errorType: failed.errorType,
     });
+  }
+
+  async findWaits(jobIds: readonly string[]): Promise<ReadonlyMap<string, Date>> {
+    if (jobIds.length === 0) return new Map();
+    const groups = await this.prisma.jobItem.groupBy({
+      by: ['jobId', 'status'],
+      where: { jobId: { in: [...jobIds] }, status: { in: [JobItemStatus.QUEUED, JobItemStatus.RUNNING] } },
+      _min: { runAt: true },
+      orderBy: [{ jobId: 'asc' }, { status: 'asc' }],
+    });
+    const working = new Set(groups.filter((group) => group.status === JobItemStatus.RUNNING).map((group) => group.jobId));
+    const waits = new Map<string, Date>();
+    for (const group of groups) {
+      if (group.status === JobItemStatus.QUEUED && !working.has(group.jobId) && group._min.runAt !== null) waits.set(group.jobId, group._min.runAt);
+    }
+    return waits;
   }
 
   async endedOf(jobId: string): Promise<JobItemsEnded> {

@@ -219,7 +219,7 @@ describe('toFindingsRowDto (#3309)', () => {
       failedJob: {
         job: { id: JOB_ID, type: BackgroundJobType.RECHECK_REMINDERS, payload: { of: 'ALL_CONTESTS' }, status: BackgroundJobStatus.FAILED, runAt: AT, attempts: 4, itemErrorCount: 0, trigger: JobTrigger.SYSTEM, startedAs: JobStartedAs.FOLLOW_UP, createdAt: AT, completedAt: AT, lastError: 'connection lost' },
         kind: BackgroundJobKind.EMAIL,
-        syncRunIds: [], sportLeague: null, sportEvent: null, canRetry: true, canClose: true,
+        syncRunIds: [], sportLeague: null, sportEvent: null, waitingUntil: null, canRetry: true, canClose: true,
       },
     });
 

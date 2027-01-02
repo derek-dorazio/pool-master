@@ -26,6 +26,7 @@ import {
   canRetryBackgroundJob,
   type BackgroundJob,
   type BackgroundJobActivityFilter,
+  BackgroundJobStatus,
   type BackgroundJobKind,
   type BackgroundJobType,
   type EventNameFields,
@@ -59,6 +60,11 @@ export interface ActivityJob {
   sportLeague: ActivityScopeName | null;
   /** The event, named as every read names one (#2314). */
   sportEvent: ({ id: string } & EventNameFields) | null;
+  /**
+   * For a running job whose items are all waiting (#4552): when the earliest of them looks again.
+   * Null for any other job, and for one with an item running: nothing is working on the job until then.
+   */
+  waitingUntil: Date | null;
   /** Whether a root admin may run it again (#2432): `canRetryBackgroundJob`. */
   canRetry: boolean;
   /** Whether a root admin may close it without running it again (#3309): `canCloseBackgroundJob`. */
@@ -68,7 +74,7 @@ export interface ActivityJob {
 /** The one read of background jobs for the Activity grid; every filtered view goes through it. */
 export class ActivityService {
   constructor(private readonly deps: {
-    jobs: Pick<BackgroundJobRepository, 'findActivity' | 'findAttentionActivity' | 'findOpenFailedOfTypes' | 'countOpenFailedOfTypesByScope' | 'closeFailed'>;
+    jobs: Pick<BackgroundJobRepository, 'findActivity' | 'findAttentionActivity' | 'findItemWaits' | 'findOpenFailedOfTypes' | 'countOpenFailedOfTypesByScope' | 'closeFailed'>;
     /** What each job type is (#4422): its kind, and what its failure for good means. */
     backgroundJobTypeDefinitions: BackgroundJobTypeDefinitionReader;
     syncRuns: Pick<ProviderSyncRunRepository, 'findByBackgroundJobIds'>;
@@ -166,13 +172,14 @@ export class ActivityService {
 
   /**
    * Jobs as the grid shows them: each with its sync runs and the names of the sport league and
-   * event it is about, in a fixed three reads however many jobs there are. Also how a route that
+   * event it is about, in a fixed four reads however many jobs there are. Also how a route that
    * queues a job answers it, so it reads the same as its Activity row.
    */
   async present(jobs: readonly BackgroundJob[]): Promise<ActivityJob[]> {
     const eventIds = unique(jobs.map((job) => job.sportEventId));
-    const [runs, events] = await Promise.all([
+    const [runs, waits, events] = await Promise.all([
       this.deps.syncRuns.findByBackgroundJobIds(jobs.map((job) => job.id)),
+      this.deps.jobs.findItemWaits(jobs.filter((job) => job.status === BackgroundJobStatus.RUNNING).map((job) => job.id)),
       eventIds.length === 0 ? [] : this.deps.sportEvents.findNames(eventIds),
     ]);
     const eventsById = new Map(events.map((event) => [event.id, event]));
@@ -196,6 +203,7 @@ export class ActivityService {
         syncRunIds: runIdsByJob.get(job.id) ?? [],
         sportLeague: leagueId === undefined || leagueName === undefined ? null : { id: leagueId, name: leagueName },
         sportEvent: event ? { id: event.id, name: event.name, weekName: event.weekName } : null,
+        waitingUntil: waits.get(job.id) ?? null,
         canRetry: canRetryBackgroundJob(job.status),
         canClose: canCloseBackgroundJob(job.status),
       };

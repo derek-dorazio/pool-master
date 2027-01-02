@@ -326,6 +326,10 @@ export class PrismaBackgroundJobRepository implements BackgroundJobRepository, B
     });
   }
 
+  findItemWaits(jobIds: readonly string[]): Promise<ReadonlyMap<string, Date>> {
+    return this.items.findWaits(jobIds);
+  }
+
   async deleteClaimed(claim: BackgroundJobClaim): Promise<boolean> {
     const { count } = await this.prisma.backgroundJob.deleteMany({
       where: { id: claim.id, status: BackgroundJobStatus.RUNNING, attempts: claim.attempts, step: claim.step ?? null },

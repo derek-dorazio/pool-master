@@ -457,7 +457,8 @@ export async function awaitJobsIdle(client: Client, sportLeagueId: string, since
     const { jobs } = await must(listActivity({ client, query: { sportLeagueId, from: since.toISOString(), view: 'ALL' } }), 'Read the league\'s Activity');
     const failed = jobs.filter((job) => job.status === 'FAILED');
     if (failed.length > 0) throw new Error(`Background jobs failed: ${failed.map((job) => `${job.type} ${job.id}`).join(', ')}`);
-    const waiting = jobs.filter((job) => job.status === 'RUNNING' || (job.status === 'QUEUED' && Date.parse(job.runAt) <= Date.now()));
+    // A running job whose items all wait for later (the API says until when) has nothing to run now, as a job queued for later has not.
+    const waiting = jobs.filter((job) => (job.status === 'RUNNING' && (job.waitingUntil === null || Date.parse(job.waitingUntil) <= Date.now())) || (job.status === 'QUEUED' && Date.parse(job.runAt) <= Date.now()));
     if (waiting.length === 0) return;
     if (Date.now() - started > timeoutMs) throw new Error(`Background jobs still waiting: ${waiting.map((job) => `${job.type} (${job.status})`).join(', ')}`);
     await new Promise((resolve) => setTimeout(resolve, 500));

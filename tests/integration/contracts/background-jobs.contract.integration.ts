@@ -447,6 +447,33 @@ describeRepositoryContract<JobsWorld>(
       });
     });
 
+    describe('BackgroundJobRepository.findItemWaits (#4552)', () => {
+      it('[waiting] [leaves-others] answers the earliest run time of a job whose open items are all queued, and leaves out a job with an item running, one whose items have all ended, one with no items and a job not asked for', async () => {
+        const { jobs, delivery } = world();
+        // One job at a time lists and settles its items, so each claim below takes only that job's.
+        const waiting = await listed({ jobs, delivery }, itemsNamed('Alpha pool', 'Bravo pool'));
+        const held = await claimItems(delivery);
+        await delivery.items.markWaiting(named(held, 'Alpha pool'), { runAt: minutesFromNow(30) });
+        await delivery.items.markWaiting(named(held, 'Bravo pool'), { runAt: minutesFromNow(20) });
+        const notAsked = await listed({ jobs, delivery }, itemsNamed('Other pool'));
+        const [other] = await claimItems(delivery);
+        await delivery.items.markWaiting(expectDefined(other).item, { runAt: minutesFromNow(5) });
+        const working = await listed({ jobs, delivery }, itemsNamed('Charlie pool', 'Delta pool'));
+        const busy = await claimItems(delivery);
+        await delivery.items.markWaiting(named(busy, 'Charlie pool'), { runAt: minutesFromNow(10) });
+        // Last, since a job whose items have all ended is due for its close and would be the next one claimed.
+        const ended = await listed({ jobs, delivery }, itemsNamed('Ended pool'));
+        await delivery.items.markSucceeded(named(await claimItems(delivery), 'Ended pool'), NOW, { changedCount: 1 });
+        const plain = await queued(jobs);
+
+        const waits = await jobs.findItemWaits([ended, waiting, working, plain]);
+
+        expect([...waits]).toEqual([[waiting, minutesFromNow(20)]]);
+        expect((await jobs.findItemWaits([notAsked])).get(notAsked)).toEqual(minutesFromNow(5));
+        expect([...await jobs.findItemWaits([])]).toEqual([]);
+      });
+    });
+
     describe('BackgroundJobDelivery.markListed (#4552)', () => {
       it('queues a job whose type has claimed items at its list step, and a job of any other type with no step', async () => {
         const { jobs, step } = world();

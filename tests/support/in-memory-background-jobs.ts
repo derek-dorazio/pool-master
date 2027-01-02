@@ -227,6 +227,15 @@ export function inMemoryBackgroundJobs(now: () => Date = () => new Date()): InMe
       for (const row of batch) rows.splice(rows.indexOf(row), 1);
       return Promise.resolve(batch.length);
     },
+    findItemWaits: (jobIds) => {
+      const waits = new Map<string, Date>();
+      for (const jobId of jobIds) {
+        const open = itemRows.filter((item) => item.jobId === jobId && (item.status === JobItemStatus.QUEUED || item.status === JobItemStatus.RUNNING));
+        if (open.length === 0 || open.some((item) => item.status === JobItemStatus.RUNNING)) continue;
+        waits.set(jobId, new Date(Math.min(...open.map((item) => item.runAt.getTime()))));
+      }
+      return Promise.resolve(waits);
+    },
     findActivity: () => Promise.reject(new Error('Activity reads are tested against Postgres in background-jobs.integration')),
     findAttentionActivity: () => Promise.reject(new Error('Activity reads are tested against Postgres in background-jobs.integration')),
     countByScope: () => Promise.reject(new Error('Job counts by scope are tested against Postgres in background-jobs.integration')),
