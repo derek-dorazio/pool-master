@@ -100,6 +100,26 @@ describe("FactValue, away from any table", () => {
     expect(screen.getByTestId("team")).toHaveAttribute("data-mark", mark);
   });
 
+  it.each([
+    [2, "▲2", "Up 2 places"],
+    [-1, "▼1", "Down 1 place"],
+    [0, "–", "No change"],
+    [null, "–", "No movement yet"],
+  ])("draws a movement of %s as %s, which a screen reader does not hear, and says \"%s\" to it instead", (places, mark, words) => {
+    render(<FactValue fact={{ kind: "movement", places }} />);
+
+    expect(screen.getByText(mark)).toHaveAttribute("aria-hidden", "true");
+    expect(screen.getByText(words)).toHaveClass("sr-only");
+  });
+
+  it("colours a movement down as danger, up as ordinary text and no change muted", () => {
+    render(<>{[-1, 2, 0].map((places) => <FactValue fact={{ kind: "movement", places }} key={places} testId={`moved-${places}`} />)}</>);
+
+    expect(screen.getByTestId("moved--1")).toHaveAttribute("data-tone", "danger");
+    expect(screen.getByTestId("moved-2")).toHaveAttribute("data-tone", "default");
+    expect(screen.getByTestId("moved-0")).toHaveAttribute("data-tone", "muted");
+  });
+
   it("draws a team without a seed as its name alone, and a dash for no team", () => {
     expect(textOf({ kind: "team", name: "Duke" })).toBe("Duke");
     expect(textOf({ kind: "team", name: null })).toBe("—");
