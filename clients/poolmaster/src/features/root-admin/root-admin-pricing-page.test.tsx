@@ -98,11 +98,11 @@ function seed({ billing = billingGroup(), plansFail = false }: { billing?: Setti
   });
 }
 
-function renderPage() {
+function renderPage(path = '/manage/pricing') {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   return render(
     <QueryClientProvider client={queryClient}>
-      <MemoryRouter initialEntries={['/manage/pricing']}>
+      <MemoryRouter initialEntries={[path]}>
         <RootAdminPricingPage />
       </MemoryRouter>
     </QueryClientProvider>,
@@ -188,6 +188,14 @@ describe('RootAdminPricingPage', () => {
     expect(screen.getByTestId('root-admin-bands-PRO-100')).toHaveTextContent('$15');
     expect(screen.getByTestId('root-admin-bands-PLATINUM-empty')).toHaveTextContent('No expansions on this plan.');
     expect(screen.getByTestId('root-admin-bands-PLATINUM-add')).toBeInTheDocument();
+  });
+
+  it('opens nothing for a link naming a plan that does not exist', async () => {
+    seed();
+    renderPage('/manage/pricing?planPrices-row=NOT_A_PLAN');
+
+    await screen.findByTestId('root-admin-plan-prices-row-PRO');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   it('saves a plan\'s changed prices in cents, with only that plan changed and the version the form opened on', async () => {

@@ -46,7 +46,7 @@ export const savePlanPriceWrite = settingsWrite('plan-price.save');
 export const saveExpansionBandWrite = settingsWrite('expansion-band.save', ['expansionBands']);
 /** The same save without a band, asked first because it takes the band away. */
 export const removeExpansionBandWrite = apiWrite<UpdateSettingsGroupResponse, Options<UpdateSettingsGroupData>, { size: string }>(updateSettingsGroupMutation, {
-  ...settingsWriteOf('expansion-band.remove', ['expansionBands']),
+  ...settingsWriteOf('expansion-band.remove', []),
   asks: {
     title: (_request, { size }) => displayString('page.billing.bandRemoveTitle', { size }),
     sentence: () => displayString('page.billing.bandRemoveSentence'),
