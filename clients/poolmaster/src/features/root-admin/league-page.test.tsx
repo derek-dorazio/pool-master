@@ -902,6 +902,22 @@ describe('League page', () => {
     expect(columnHeaders('root-admin-league-participants-table')).not.toEqual(expect.arrayContaining(['Rating']));
   });
 
+  it('leaves the rating and its week blank for a player with no rating, on a grid where another player has both', async () => {
+    const rated = participant({
+      id: 'p-mahomes', name: 'Patrick Mahomes', participantType: 'INDIVIDUAL', shortName: null,
+      roster: { teamId: 'p-kc', teamName: 'Kansas City Chiefs', positionCode: 'QB', lastSeenAt: '2027-01-01T00:00:00.000Z', rating: 18.46, ratingAsOf: { seasonSlotId: 'slot-5', name: null, slotKind: 'WEEK', weekNumber: 5 } },
+    });
+    const unrated = participant({ id: 'p-free', name: 'Free Agent', participantType: 'INDIVIDUAL', shortName: null });
+    listSportLeagueParticipantOverviewsMock.mockResolvedValue({ data: { participants: [rated, unrated] } });
+    renderLeaguePage('/manage/sports/basketball/leagues/nba/participants');
+
+    const blank = await screen.findByTestId('root-admin-league-participants-row-p-free');
+    expect(columnHeaders('root-admin-league-participants-table')).toEqual(expect.arrayContaining(['Rating', 'Rated as of']));
+    expect(within(blank).queryByText('18.5')).not.toBeInTheDocument();
+    expect(within(blank).queryByText('Week 5')).not.toBeInTheDocument();
+    expect(within(screen.getByTestId('root-admin-league-participants-row-p-mahomes')).getByText('18.5')).toBeInTheDocument();
+  });
+
   it('keeps the participant form open, saying why, when a rank change is refused', async () => {
     listSportLeagueParticipantOverviewsMock.mockResolvedValue({ data: { participants: [participant({})] } });
     updateParticipantMock.mockResolvedValue({ error: { error: { code: 'VALIDATION_ERROR', kind: 'INVALID_REQUEST', message: 'Rank refused.' } } });
@@ -959,6 +975,38 @@ describe('League page', () => {
     expect(dialog).toHaveTextContent(/Neutral site\s*No/);
     expect(dialog).toHaveTextContent('BALLDONTLIE nba · Calendar week');
     expect(within(dialog).queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByTestId('root-admin-league-structure-slot')).not.toBeInTheDocument());
+  });
+
+  it('opens a slot with no provider match without a list of matches, and opens nothing for an address naming no slot or conference', async () => {
+    getSportLeagueStructureMock.mockResolvedValue({ data: { phases: STRUCTURE } });
+    listSportLeaguePositionsMock.mockResolvedValue({ data: { positions: [] } });
+    listSportLeagueConferencesMock.mockResolvedValue({ data: { conferences: CONFERENCES } });
+    const { unmount } = renderLeaguePage('/manage/sports/basketball/leagues/nba/definitions?slots-row=00000000-0000-4000-8000-00000000d002');
+
+    const dialog = await screen.findByTestId('root-admin-league-structure-slot');
+    expect(dialog).toHaveTextContent(/Neutral site\s*Yes/);
+    expect(dialog).toHaveTextContent(/Trophy\s*No/);
+    expect(within(dialog).queryByTestId('root-admin-league-structure-slot-mappings')).not.toBeInTheDocument();
+    unmount();
+
+    renderLeaguePage('/manage/sports/basketball/leagues/nba/definitions?slots-row=gone&conferences-row=gone');
+    await screen.findByTestId('root-admin-league-structure-slots-table');
+    await screen.findByTestId(`root-admin-league-structure-conferences-row-${CONFERENCES[0].id}`);
+    expect(screen.queryByTestId('root-admin-league-structure-slot')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('root-admin-league-structure-conference')).not.toBeInTheDocument();
+  });
+
+  it('opens a conference with no divisions and no provider code, saying no provider names it and listing no divisions', async () => {
+    getSportLeagueStructureMock.mockResolvedValue({ data: { phases: [] } });
+    listSportLeaguePositionsMock.mockResolvedValue({ data: { positions: [] } });
+    listSportLeagueConferencesMock.mockResolvedValue({ data: { conferences: CONFERENCES } });
+    renderLeaguePage(`/manage/sports/basketball/leagues/nba/definitions?conferences-row=${CONFERENCES[1].id}`);
+
+    const dialog = await screen.findByTestId('root-admin-league-structure-conference');
+    expect(dialog).toHaveTextContent('No provider');
+    expect(within(dialog).queryByTestId('root-admin-league-structure-conference-divisions')).not.toBeInTheDocument();
   });
 
   it('lists the league\'s positions in the API\'s order with whether each is picked into fields and its provider codes', async () => {
