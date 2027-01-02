@@ -27,6 +27,10 @@ export type AskedWrite<TRequest, TShown> = { asksFirst: boolean; canPress: () =>
  * states), shows a refusal inside the open question or else in the app-level message, and calls
  * `then` once saved. Internal to shared UI, like `useWrite`.
  *
+ * A definition that reads its list again when refused (`rereadsWhenRefused`) closes its question
+ * on a refusal and says why in the app-level message: the reread may take the row away, and the
+ * question and the reason would go with it.
+ *
  * `onRunEnd` is called when a run that asked nothing has ended, saved or not (a menu closes then).
  */
 export function useAskedWrite<TAnswer, TRequest extends WriteRequest, TShown>(
@@ -64,8 +68,11 @@ export function useAskedWrite<TAnswer, TRequest extends WriteRequest, TShown>(
     isSent.current = false;
     if (asks === undefined) onRunEnd?.();
     if (!outcome.saved) {
-      // With no question open there is nowhere in place to say it: the app-level message does, and stays.
-      if (asks === undefined) refusalMessage.show(outcome.refusal, undefined, group.latestRunNow());
+      // With no question open, or one the reread may take away with its row, there is nowhere in place
+      // to say it: the app-level message does, and stays.
+      const outlivesItsQuestion = asks !== undefined && action.write.effects.rereadsWhenRefused !== undefined;
+      if (outlivesItsQuestion) setIsAsking(false);
+      if (asks === undefined || outlivesItsQuestion) refusalMessage.show(outcome.refusal, undefined, group.latestRunNow());
       return;
     }
     setIsAsking(false);

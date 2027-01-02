@@ -4,9 +4,9 @@ import { Toaster } from '@/features/shared/ui';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { LeagueInvitationDto, LeagueMembershipDto } from '@/lib/api';
+import type { LeagueInvitationDto } from '@/lib/api';
 import { bindApiMocks } from '@/test/msw-api';
-import { buildGeneratedInviteLink, buildLeagueMembership } from '@/features/leagues/test/fixtures';
+import { buildGeneratedInviteLink } from '@/features/leagues/test/fixtures';
 import { LeagueInvitations } from './league-invitations';
 
 const {
@@ -53,15 +53,11 @@ function joinLink(overrides: Partial<LeagueInvitationDto> = {}): LeagueInvitatio
 }
 
 function renderInvitations({ address = '/', isInactiveLeague = false } = {}) {
-  const commissioner = buildLeagueMembership({ userId: 'user-1' });
-  const membersByUserId = new Map<string, LeagueMembershipDto>([
-    ['user-1', { ...commissioner, user: { ...commissioner.user, name: 'Derek Dorazio' } }],
-  ]);
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={queryClient}>
       <MemoryRouter initialEntries={[address]}>
-        <LeagueInvitations isInactiveLeague={isInactiveLeague} leagueId="league-1" membersByUserId={membersByUserId} />
+        <LeagueInvitations isInactiveLeague={isInactiveLeague} leagueId="league-1" />
         <Toaster />
       </MemoryRouter>
     </QueryClientProvider>,
@@ -110,7 +106,7 @@ describe('Commissioner tools › Invites: waiting on an answer', () => {
 
     const email = await screen.findByTestId('league-waiting-invites-row-email-1');
     expect(email).toHaveTextContent('friend@example.com');
-    expect(email).toHaveTextContent('Derek Dorazio');
+    expect(email).toHaveTextContent('Casey Commissioner');
     expect(within(email).getByTestId('league-invitation-status-email-1')).toHaveTextContent('Pending');
     expect(within(email).getByRole('button', { name: 'Actions for friend@example.com' })).toBeInTheDocument();
     expect(await rowActionsOffered('email-1')).toEqual(['copy', 'resend', 'cancel']);
@@ -131,15 +127,15 @@ describe('Commissioner tools › Invites: waiting on an answer', () => {
     expect(screen.getByTestId('league-invitation-status-email-1')).toHaveTextContent('Pending');
   });
 
-  it('names the sender of an invite whose sender deleted their account, or left the league, as a former member', async () => {
+  it('names who sent each invite as the API answers, and calls a sender whose account is gone a former member', async () => {
     listLeagueInvitationsMock.mockResolvedValue({
-      data: { invitations: [emailInvite({ invitedBy: null }), joinLink({ invitedBy: 'user-who-left' })] },
+      data: { invitations: [emailInvite({ sentBy: null }), joinLink({ sentBy: { id: 'user-who-left', name: 'Robin Left' } })] },
     });
 
     renderInvitations();
 
     expect(await screen.findByTestId('league-waiting-invites-row-email-1')).toHaveTextContent('A former member');
-    expect(screen.getByTestId('league-waiting-invites-row-link-1')).toHaveTextContent('A former member');
+    expect(screen.getByTestId('league-waiting-invites-row-link-1')).toHaveTextContent('Robin Left');
   });
 
   it('says where each email invite\'s email stands, warns when it could not be sent, and says nothing on a join link', async () => {
