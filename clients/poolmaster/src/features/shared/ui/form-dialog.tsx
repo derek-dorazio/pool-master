@@ -1,4 +1,5 @@
 import { displayString } from '@poolmaster/contract/display-strings';
+import { useNavigate } from "react-router";
 import type { WriteRequest } from "@/lib/api-writes";
 import { DialogActions } from "./dialog-actions";
 import { useFormEngine, type FormOf, type FormSchema } from "./form";
@@ -81,16 +82,35 @@ export type FormDialogProps<Schema extends FormSchema, TAnswer, TRequest extends
  *   never off; while saving, the button spins and every field, Cancel, the X and Escape are held;
  *   refused, it stays open and says why at the top of the form, which takes the keyboard; leaving
  *   with changes asks "Discard your changes?".
+ * - A dialog that only collects what an address needs, and saves nothing, takes `goes` in place
+ *   of `write` and `request`: its button says Continue, the schema's checks run first, and closing
+ *   it asks nothing. Not for a search or a filter, which are not forms, and not when anything is
+ *   written, however small. It needs a router.
  * - A field kind that is missing is raised and added to the builder in `form.tsx` first. It is
  *   never drawn on the screen beside the form.
  */
 export function FormDialog<Schema extends FormSchema, TAnswer, TRequest extends WriteRequest>(props: FormDialogProps<Schema, TAnswer, TRequest>) {
   // Mounted only while open, so each opening starts from the thing as it is now.
-  return props.open ? <OpenFormDialog {...props} /> : null;
+  if (!props.open) return null;
+  // Only a dialog that goes needs the router.
+  return props.goes === undefined ? <OpenFormDialog {...props} /> : <GoingFormDialog {...props} />;
 }
 
-function OpenFormDialog<Schema extends FormSchema, TAnswer, TRequest extends WriteRequest>({ description, onClose, refusal = null, size = "md", title, ...formOf }: FormDialogProps<Schema, TAnswer, TRequest>) {
-  const engine = useFormEngine(formOf, { onLeft: onClose, onSaved: onClose });
+function GoingFormDialog<Schema extends FormSchema, TAnswer, TRequest extends WriteRequest>(props: FormDialogProps<Schema, TAnswer, TRequest>) {
+  const navigate = useNavigate();
+  return (
+    <OpenFormDialog
+      {...props}
+      onGo={(address) => {
+        props.onClose();
+        void navigate(address);
+      }}
+    />
+  );
+}
+
+function OpenFormDialog<Schema extends FormSchema, TAnswer, TRequest extends WriteRequest>({ description, onClose, onGo, refusal = null, size = "md", title, ...formOf }: FormDialogProps<Schema, TAnswer, TRequest> & { onGo?: (address: string) => void }) {
+  const engine = useFormEngine(formOf, { onGo, onLeft: onClose, onSaved: onClose });
   const reasonId = `${formOf.testId}-save-reason`;
   // A submit from Enter in a field passes the button, so the refusal is asked here too.
   const submit = () => {

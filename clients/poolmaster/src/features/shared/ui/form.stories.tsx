@@ -1,4 +1,5 @@
 import type { StoryObj } from "@storybook/react-vite";
+import { codePatternOf } from "@poolmaster/contract";
 import { z } from "zod";
 import { apiWrite } from "@/lib/api-writes";
 import { gallerySaves } from "@/test/form-gallery-sample";
@@ -46,7 +47,7 @@ function FieldKinds({ motto, name }: { motto: string; name: string }) {
 // Stands in for a generated request schema: the limits and the choices are the API's.
 const zSignUpRequest = z.object({
   email: z.email(),
-  inviteCode: z.string().min(4).max(8).optional(),
+  inviteCode: z.string().regex(codePatternOf("LEAGUE_ADDRESS")).optional(),
   password: z.string().min(8),
   timeFormat: z.enum(["H12", "H24"]),
   entriesPerMember: z.number().int().min(1).max(5),
@@ -64,7 +65,7 @@ function MoreFieldKinds() {
       creates="Create account"
       fields={(field) => [
         field.text("email", { label: "Email", as: "email" }),
-        field.text("inviteCode", { label: "Invite code", as: "code", helperText: "From your commissioner's invite." }),
+        field.text("inviteCode", { label: "Invite code", as: "code", codeKind: "LEAGUE_ADDRESS", helperText: "From your commissioner's invite." }),
         field.password("password", { label: "Password", autoComplete: "new-password", confirm: { label: "Confirm password" } }),
         field.select("timeFormat", { label: "Time format", options: TIME_FORMATS }),
         field.number("entriesPerMember", { label: "Entries per member" }),

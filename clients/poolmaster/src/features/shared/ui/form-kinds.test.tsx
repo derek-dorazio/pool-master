@@ -2,6 +2,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { codePatternOf } from "@poolmaster/contract";
 import { z } from "zod";
 import { apiWrite } from "@/lib/api-writes";
 import { dismissAllToasts } from "@/lib/toast-store";
@@ -11,7 +12,8 @@ import { Toaster } from "./toaster";
 /** Stands in for a generated request schema: every limit below is the API's, read by the form. */
 const zCreateAccountRequest = z.object({
   email: z.email(),
-  inviteCode: z.string().min(4).max(8).regex(/^[A-Z0-9]+$/).optional(),
+  inviteCode: z.string().regex(codePatternOf("LEAGUE_ADDRESS")).optional(),
+  nickname: z.string().regex(/^[a-z]+$/).optional(),
   password: z.string().min(8),
   timeFormat: z.enum(["H12", "H24"]),
   colorScheme: z.enum(["LIGHT", "DARK"]).optional(),
@@ -34,7 +36,8 @@ function CreateAccount({ send, tiebreakerRange }: { send: (request: Request) => 
       creates="Create account"
       fields={(field) => [
         field.text("email", { label: "Email", as: "email" }),
-        field.text("inviteCode", { label: "Invite code", as: "code" }),
+        field.text("inviteCode", { label: "Invite code", as: "code", codeKind: "LEAGUE_ADDRESS" }),
+        field.text("nickname", { label: "Nickname" }),
         field.password("password", { label: "Password", autoComplete: "new-password", confirm: { label: "Confirm password" } }),
         field.select("timeFormat", { label: "Time format", options: TIME_FORMATS }),
         field.select("colorScheme", { label: "Colour scheme", options: COLOR_SCHEMES }),
@@ -48,7 +51,7 @@ function CreateAccount({ send, tiebreakerRange }: { send: (request: Request) => 
       schema={zCreateAccountRequest}
       testId="account"
       title="Create account"
-      values={{ email: "", inviteCode: "", password: "", timeFormat: "H12", colorScheme: "", entriesPerMember: 1, tiebreaker: "", allowsLateEntries: false }}
+      values={{ email: "", inviteCode: "", nickname: "", password: "", timeFormat: "H12", colorScheme: "", entriesPerMember: 1, tiebreaker: "", allowsLateEntries: false }}
       write={write}
     />
   );
@@ -122,11 +125,23 @@ describe("the form's field kinds", () => {
     show({ send });
 
     fillRequired();
+    type("account-nickname", "AB12");
+    create();
+
+    expect(await screen.findByText("Check Nickname.")).toBeInTheDocument();
+    expect(screen.getByTestId("account-nickname")).toHaveFocus();
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it("says what a code of the field's kind may hold when the typed one breaks its rule", async () => {
+    const send = lands();
+    show({ send });
+
+    fillRequired();
     type("account-inviteCode", "AB!D");
     create();
 
-    expect(await screen.findByText("Check Invite code.")).toBeInTheDocument();
-    expect(screen.getByTestId("account-inviteCode")).toHaveFocus();
+    expect(await screen.findByText("Invite code needs 3 to 16 letters or numbers.")).toBeInTheDocument();
     expect(send).not.toHaveBeenCalled();
   });
 

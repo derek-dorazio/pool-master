@@ -1,16 +1,17 @@
 import { displayString, enumLabel } from '@poolmaster/contract/display-strings';
-import type { RefusalOffer } from '@poolmaster/contract';
+import type { CodeKind, RefusalOffer } from '@poolmaster/contract';
 import { refusalOfferOf, refusedFieldOf } from '@poolmaster/contract/error-details';
 import { useEffect, useRef, useState, type ReactNode, type ChangeEvent } from "react";
 import { useForm, type DefaultValues, type FieldError, type FieldErrors, type FieldValues, type Path, type PathValue, type Resolver, type UseFormReturn } from "react-hook-form";
 import { safeParse, type z } from "zod";
-import { useWaitingGroupOf, useWrite, type ApiWrite, type WriteRequest } from "@/lib/api-writes";
+import { useWaitingGroupOf, useWrite, type ApiWrite, type WriteRequest, nothingWritten } from "@/lib/api-writes";
 import { ApiError } from "@/lib/errors";
 import { getLogger } from "@/lib/logger";
 import { LinkButton } from "./button";
 import { Checkbox, FormField, Input, InputFrame, PasswordInput, Select, Textarea } from "./form-field";
 import { addressesIn } from "./email-addresses";
 import { FormChecks, FormChoice, FormEmails, FormMoney, FormNumbers, LockedValue, type CheckOption, type ChoiceOption } from "./form-field-kinds";
+import { codeRefusedWords, isCodeOfKind, proposedCode } from "./form-code";
 import { issueWords, moneyIssueWords } from "./form-issue-words";
 import { FormSection } from "./form-section";
 import { formatMoneyTypedWithMark } from "./format";
@@ -161,8 +162,16 @@ function settled<Values, Key extends keyof Values, Field extends Asked<Values, K
  * `email` and `code` are kinds of a text. Both set the keyboard; a `code` also holds capitals,
  * changed as they are typed, so what the box shows is what is sent. The API still owns what is valid.
  */
-type TextLook = "email" | "code";
-type TextField = FieldWords & { kind: "text"; key: string; autoComplete?: string; as?: TextLook };
+type TextLook<From> =
+  | { as?: "email"; codeKind?: undefined; proposedFrom?: undefined }
+  | {
+      as: "code";
+      /** Which of the contract's code rules the field follows. Its request schema must be built from that rule. */
+      codeKind: CodeKind;
+      /** A text field whose words this code is proposed from until the person sets the code themselves. */
+      proposedFrom?: From;
+    };
+type TextField = FieldWords & { kind: "text"; key: string; autoComplete?: string } & TextLook<string>;
 type PasswordField = FieldWords & {
   kind: "password";
   key: string;
@@ -240,8 +249,10 @@ type ChoiceBuilder<Values> = {
  * Makes a form's fields. Each kind takes the key it edits and its words. A kind that is not here
  * is raised and built here first, never drawn on a screen.
  *
- * - `text`: a name, an email, a code. One line. `as: "email"` and `as: "code"` set the
- *   keyboard; `code` is the `Input`'s even-width letters, and turns what is typed to capitals.
+ * - `text`: a name, an email, a code. One line. `as: "email"` sets the keyboard. `as: "code"` is
+ *   a code of one of the contract's kinds (`codeKind`): the `Input`'s even-width letters, held in
+ *   capitals as typed, and refused in that kind's words. `proposedFrom` names a text field it is
+ *   proposed from until the person sets it; emptied, it follows again.
  * - `password`: a password, with its show and hide button. `confirm` adds the box it is typed
  *   into again; that the two match is the one check the form itself owns, because the second
  *   value is never sent. It is not a precedent: every other check is the API's schema.
@@ -281,7 +292,7 @@ type ChoiceBuilder<Values> = {
  *   field then shows the chosen icon and its name, and opens the set beneath when pressed.
  */
 export type FormFieldBuilder<Values> = {
-  text: (key: TextKey<Values>, field: Asked<Values> & { autoComplete?: string; as?: TextLook }) => FormFieldEntry;
+  text: (key: TextKey<Values>, field: Asked<Values> & { autoComplete?: string } & TextLook<TextKey<Values>>) => FormFieldEntry;
   password: (key: TextKey<Values>, field: Asked<Values> & { autoComplete: "current-password" | "new-password"; confirm?: { label: string } }) => FormFieldEntry;
   select: <Key extends StringKey<Values>>(key: Key, field: Asked<Values, Key> & { options: readonly FormOption<Values[Key] & string>[] }) => FormFieldEntry;
   number: <Key extends NumberKey<Values>>(key: Key, field: Asked<Values, Key> & { min?: number; max?: number }) => FormFieldEntry;
@@ -316,6 +327,13 @@ function wholeNumbers(min: number, max: number): number[] {
   return Array.from({ length: Math.max(0, max - min + 1) }, (_, index) => min + index);
 }
 
+/** A text's kind as one piece, so a code keeps its rule with it. */
+function textLookOf(field: TextLook<string>) {
+  return field.as === "code"
+    ? { as: field.as, codeKind: field.codeKind, proposedFrom: field.proposedFrom }
+    : { as: field.as, codeKind: undefined, proposedFrom: undefined };
+}
+
 /** The builder for a form's values as they stand: a field that follows them is settled against these. */
 function fieldBuilderOf<Values>(values: Values): FormPageFieldBuilder<Values> {
   function choice<Key extends StringKey<Values>>(key: Key, field: TextChoice<Values, Key>): FormFieldEntry;
@@ -335,7 +353,7 @@ function fieldBuilderOf<Values>(values: Values): FormPageFieldBuilder<Values> {
   }
   return {
     section: (words, fields) => ({ kind: "section", ...words, fields }),
-    text: (key, field) => ({ kind: "text", key, ...settled(field, values) }),
+    text: (key, field) => ({ kind: "text", key, ...settled(field, values), ...textLookOf(field) }),
     password: (key, field) => ({ kind: "password", key, ...settled(field, values) }),
     select: (key, field) => ({ kind: "select", key, ...settled(field, values) }),
     number: (key, field) => ({ kind: "number", key, ...settled(field, values) }),
@@ -361,9 +379,30 @@ function fieldBuilderOf<Values>(values: Values): FormPageFieldBuilder<Values> {
 }
 
 /** What the form dialog takes from a screen. */
-export type FormOf<Schema extends FormSchema, TAnswer, TRequest> = FormParts<Schema, TAnswer, TRequest> & FormMainAction & {
+export type FormOf<Schema extends FormSchema, TAnswer, TRequest> = (FormParts<Schema, TAnswer, TRequest> & FormMainAction & { goes?: undefined } | FormGoing<Schema>) & {
   fields: (field: FormFieldBuilder<FormValues<Schema>>) => readonly FormFieldEntry[];
 };
+
+/** A dialog's form that saves nothing: what was typed only says where to go. */
+type FormGoing<Schema extends FormSchema> = Pick<FormParts<Schema, never, never>, "schema" | "values" | "testId"> & {
+  /**
+   * The address the checked values lead to, built by the app's route builders. Given in place of
+   * `write` and `request`: nothing is sent, so there is nothing to refuse, wait for or ask about.
+   */
+  goes: (values: z.output<Schema>) => string;
+  write?: undefined;
+  request?: undefined;
+  then?: undefined;
+  offerTo?: undefined;
+  check?: undefined;
+  creates?: undefined;
+  submits?: undefined;
+};
+
+/** What the engine runs: a frame's form, which saves with its write or only goes. */
+type FormRun<Schema extends FormSchema, TAnswer, TRequest> = FormPageOf<Schema, TAnswer, TRequest> & { goes?: undefined } | (FormGoing<Schema> & {
+  fields: (field: FormPageFieldBuilder<FormValues<Schema>>) => readonly (FormFieldEntry | FormSectionEntry)[];
+});
 
 /** What the form page takes from a screen: the same, and its fields may stand in titled parts. */
 export type FormPageOf<Schema extends FormSchema, TAnswer, TRequest> = FormParts<Schema, TAnswer, TRequest> & FormMainAction & {
@@ -556,7 +595,9 @@ function resolverOf<Schema extends FormSchema>(schema: Schema, fields: readonly 
       }
       // An empty box the API refuses is missing whatever its shortest length, as is a yes it requires and has not got.
       const isMissing = sent[key] === undefined || sent[key] === null || sent[key] === "" || (field?.kind === "yesNo" && sent[key] === false);
-      errors[key] = { type: issue.code, message: (field?.kind === "money" ? moneyIssueWords : issueWords)(issue, label, isMissing) };
+      // A code that does not follow its rule says what a code of its kind may hold.
+      const codeRefused = !isMissing && issue.code === "invalid_format" && field?.kind === "text" && field.as === "code";
+      errors[key] = { type: issue.code, message: codeRefused ? codeRefusedWords(field.codeKind, label) : (field?.kind === "money" ? moneyIssueWords : issueWords)(issue, label, isMissing) };
     }
     // The API's check on a field is said first; the form's own only where the API had none.
     return { values: {}, errors: { ...own, ...errors } as FieldErrors<FormValues<Schema>> };
@@ -569,6 +610,19 @@ function numberTyped(typed: unknown): unknown {
   const text = typeof typed === "string" ? typed.trim() : "";
   if (text === "") return "";
   return Number.isFinite(Number(text)) ? Number(text) : text;
+}
+
+/** A code field's schema must be built from the rule the field names, or its words and proposals would be another's. */
+function assertCodeFields(schema: FormSchema, fields: readonly FormFieldEntry[]): boolean {
+  const shape: Readonly<Record<string, z.core.$ZodType | undefined>> = schema.shape;
+  for (const field of fields) {
+    if (field.kind !== "text" || field.as !== "code") continue;
+    const described = shape[field.key];
+    if (described === undefined || !isCodeOfKind(described, field.codeKind)) {
+      throw new Error(`The field "${field.key}" is not a ${field.codeKind} code by its request schema.`);
+    }
+  }
+  return true;
 }
 
 /** Turns what is in a code's box to capitals, leaving the caret where the person is typing. */
@@ -653,8 +707,8 @@ export type FormEngine<Schema extends FormSchema> = {
  * when they choose to keep editing. `savedValues` is for a frame whose form stays open after a save.
  */
 export function useFormEngine<Schema extends FormSchema, TAnswer, TRequest extends WriteRequest>(
-  { check, creates, fields: fieldsOf, offerTo, request, schema, submits, testId, then, values, write }: FormPageOf<Schema, TAnswer, TRequest>,
-  { onLeft, onSaved, onStayed, savedValues }: { onLeft: FormEnd; onSaved: FormEnd; onStayed?: FormEnd; savedValues?: (answer: TAnswer) => FormStart<Schema> },
+  { check, creates, fields: fieldsOf, goes, offerTo, request, schema, submits, testId, then, values, write: ownWrite }: FormRun<Schema, TAnswer, TRequest>,
+  { onGo, onLeft, onSaved, onStayed, savedValues }: { onGo?: (address: string) => void; onLeft: FormEnd; onSaved: FormEnd; onStayed?: FormEnd; savedValues?: (answer: TAnswer) => FormStart<Schema> },
 ): FormEngine<Schema> {
   const entriesFor = (held: FormValues<Schema>) => fieldsOf(fieldBuilderOf(held));
   const fieldsFor = (held: FormValues<Schema>) => fieldsIn(entriesFor(held));
@@ -669,8 +723,11 @@ export function useFormEngine<Schema extends FormSchema, TAnswer, TRequest exten
   // Only a form with a field that follows its values is drawn again as they change.
   const entries = fieldsIn(asHeld).some((field) => field.kind !== "icon" && field.live === true) ? entriesFor(form.watch()) : asHeld;
   const fields = fieldsIn(entries);
+  // Once, as the form is set up: a code field must follow the rule its schema was built from.
+  useState(() => assertCodeFields(schema, fieldsIn(asHeld)));
   // The fields the person has set themselves; a proposal never replaces what they chose, even the starting value chosen again.
-  const setByPerson = useRef(new Set<string>());
+  // A code that is proposed and already holds something when the form opens is theirs too.
+  const setByPerson = useRef(new Set<string>(fields.filter((field) => field.kind === "text" && field.proposedFrom !== undefined && textOf((values as FieldValues)[field.key]) !== "").map((field) => field.key)));
   const proposing = useRef<string | null>(null);
   const fieldsNow = useRef(fields);
   useEffect(() => {
@@ -681,15 +738,23 @@ export function useFormEngine<Schema extends FormSchema, TAnswer, TRequest exten
       if (name === undefined) return;
       // A change the person made, not one the form made for them.
       if (type === "change" || proposing.current !== name) setByPerson.current.add(name);
+      const propose = (other: string, value: unknown) => {
+        proposing.current = other;
+        // A message the old value earned is checked again against the new one.
+        form.setValue(other as Path<FormValues<Schema>>, value as PathValue<FormValues<Schema>, Path<FormValues<Schema>>>, { shouldDirty: true, shouldValidate: form.getFieldState(other as Path<FormValues<Schema>>).invalid });
+        proposing.current = null;
+      };
       for (const field of fieldsNow.current) {
+        if (field.kind === "text" && field.proposedFrom !== undefined) {
+          // Emptied by the person, the code is the form's to propose again.
+          if (field.key === name && textOf(held[name]) === "") setByPerson.current.delete(name);
+          if (field.proposedFrom === name && !setByPerson.current.has(field.key)) propose(field.key, proposedCode(textOf(held[name]), field.codeKind));
+        }
         if (field.kind === "icon" || field.key !== name || field.proposes === undefined) continue;
         const other = field.proposes.field;
         const row = field.proposes.from.find((each) => each.when === held[name]);
         if (row === undefined || setByPerson.current.has(other)) continue;
-        proposing.current = other;
-        // A message the old value earned is checked again against the new one.
-        form.setValue(other as Path<FormValues<Schema>>, row.value as PathValue<FormValues<Schema>, Path<FormValues<Schema>>>, { shouldDirty: true, shouldValidate: form.getFieldState(other as Path<FormValues<Schema>>).invalid });
-        proposing.current = null;
+        propose(other, row.value);
       }
     });
     return () => watching.unsubscribe();
@@ -699,10 +764,13 @@ export function useFormEngine<Schema extends FormSchema, TAnswer, TRequest exten
   const [openIcons, setOpenIcons] = useState<string | null>(null);
   // What was typed into each password's second box. Never a form value, so it is never sent.
   const typedAgain = useRef<Record<string, string>>({});
+  // A form that only goes has no write of its own; this one is never run.
+  const [noWrite] = useState(() => nothingWritten<TAnswer, TRequest>());
+  const write = ownWrite ?? noWrite;
   const save = useWrite(write);
   // The writes the form's write waits with (`writesThatWait`): a write in no group waits only with its own runs.
   const group = useWaitingGroupOf(write);
-  const actionLabel = creates ?? submits;
+  const actionLabel = goes === undefined ? creates ?? submits : displayString('page.shared.buttonContinue');
   // The question the write asks, while it is open: the checked request, and the name typed back where it wants one.
   const [asked, setAsked] = useState<{ request: TRequest; typed: string } | null>(null);
   const [isAskingToDiscard, setIsAskingToDiscard] = useState(false);
@@ -716,11 +784,11 @@ export function useFormEngine<Schema extends FormSchema, TAnswer, TRequest exten
 
   // Closing the tab with changes asks too. The browser words that question itself.
   useEffect(() => {
-    if (!isDirty) return;
+    if (!isDirty || goes !== undefined) return;
     const ask = (event: BeforeUnloadEvent) => event.preventDefault();
     window.addEventListener("beforeunload", ask);
     return () => window.removeEventListener("beforeunload", ask);
-  }, [isDirty]);
+  }, [goes, isDirty]);
 
   const clearRefusal = () => {
     if (save.error !== null) save.reset();
@@ -830,6 +898,10 @@ export function useFormEngine<Schema extends FormSchema, TAnswer, TRequest exten
     });
   };
   const checkAndSave = form.handleSubmit(async (checked) => {
+    if (goes !== undefined) {
+      onGo?.(goes(checked));
+      return;
+    }
     if (write.asks === undefined) {
       await send(request(checked));
       return;
@@ -841,7 +913,8 @@ export function useFormEngine<Schema extends FormSchema, TAnswer, TRequest exten
   const leave = () => {
     if (save.isPending) return;
     setAsked(null);
-    if (form.formState.isDirty) {
+    // Nothing is saved by a form that goes, so leaving it loses nothing worth asking about.
+    if (goes === undefined && form.formState.isDirty) {
       setIsAskingToDiscard(true);
       return;
     }

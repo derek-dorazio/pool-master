@@ -5,6 +5,8 @@ import { z } from 'zod';
 import { registerSchema } from './schema-registry';
 import { FAVORITE_SPORT_LEAGUES_MAX, INVITE_EMAILS_PER_SEND_MAX, NAME_MAX_LENGTH, CUSTOM_POINTS_MAX, CUSTOM_POINTS_MAX_PLACES, INVITE_LINK_EXPIRY_DAYS_MAX, NOTE_MAX_LENGTH } from '@poolmaster/shared/domain';
 import {
+  CodeKind,
+  codePatternOf,
   EmailMessageStatus,
   EmailSkipReason,
   EventEmailDelivery,
@@ -62,7 +64,7 @@ const CreateLeagueRequestSchema = z.object({
   name: z.string().min(1).max(NAME_MAX_LENGTH).describe('Primary league name shown in selectors, invites, and league home.'),
   leagueCode: z
     .string()
-    .regex(/^[A-Z0-9]{3,16}$/)
+    .regex(codePatternOf(CodeKind.LEAGUE_ADDRESS))
     .describe('Required unique league route code used in bookmarkable URLs such as `/league/<leagueCode>`.'),
   description: z.string().max(NOTE_MAX_LENGTH).optional().describe('Optional short description or commissioner-facing summary for the league.'),
 }).describe('Commissioner request payload for creating a new private league.');
@@ -71,7 +73,7 @@ export type CreateLeagueRequest = z.infer<typeof CreateLeagueRequestSchema>;
 export const DeleteLeagueRequestSchema = z.object({
   leagueCode: z
     .string()
-    .regex(/^[A-Z0-9]{3,16}$/)
+    .regex(codePatternOf(CodeKind.LEAGUE_ADDRESS))
     .describe('Exact league code confirmation required before permanently deleting an inactive league.'),
 }).describe('Commissioner confirmation payload for permanently deleting an inactive league.');
 export type DeleteLeagueRequest = z.infer<typeof DeleteLeagueRequestSchema>;
