@@ -6,7 +6,7 @@
  * rows, so each answer carries squad ids and the caller names them (`SquadRepository.findAllOfLeague`).
  */
 
-import type { ContestResultCount, ContestType, CupName, CupStanding } from '../domain';
+import type { ContestResultCount, ContestType, CupContestResult, CupName, CupStanding } from '../domain';
 import type { LeagueChampionshipYearKey, LeagueChampionshipYearStandingRecord } from './championship-ports';
 import type { FinishedContest, HistoryContest, SquadTrophyRun, TrophyRun } from './history-contest';
 
@@ -236,6 +236,12 @@ export interface CrownedCupStandings {
   standings: CrownedCupStanding[];
 }
 
+/** What a crowned cup's standings were worked out from. */
+export interface CrownedCupResults {
+  pointsProfileId: string;
+  contests: CupContestResult[];
+}
+
 /** Who won a crowned cup. */
 export interface CrownedCupChampions {
   cup: CrownedCup;
@@ -314,4 +320,12 @@ export interface CrownedCupReader {
    * only once its cups are crowned.
    */
   findYearOf(cupId: string): Promise<number | null>;
+  /**
+   * What one crowned cup's crowning worked its standings out from: the points profile it scored on
+   * and each contest's results, in no order. The cup's own job compares them with the same worked
+   * out now, to tell a correction since (#4542). Null for an open cup or none. A contest whose row
+   * is gone is left out: nothing can correct it.
+   * Don't use for: a page (`findCupsOfYear`, `findSquadPoints`).
+   */
+  findCrowningResults(cupId: string): Promise<CrownedCupResults | null>;
 }

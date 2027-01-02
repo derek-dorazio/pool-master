@@ -180,10 +180,9 @@ test('a synced golf tournament\'s roster contests are set up in two leagues, pic
   if (!seasonSlotId) throw new Error('The tournament\'s slot is not in the Season');
   await automaticResettleDueNow(seasonSlotId);
   await awaitJobsIdle(run.admin, since);
-  // The re-settle corrects contests each league's crowned cup counts: the cup keeps its crowned
-  // standings and a finding names each cup for the root admin.
-  const cupFindings = (await openFindings(run.admin)).filter((finding) => finding.kind === 'CUP_CHANGED_AFTER_CROWNING');
-  expect(cupFindings.map((finding) => finding.cup?.leagueName ?? '').sort((left, right) => left.localeCompare(right))).toEqual(cast.map((castLeague) => castLeague.name).sort((left, right) => left.localeCompare(right)));
+  // The re-settle corrects contests each league's crowned cup counts, but moves no place in them:
+  // crowning either cup now would save what it saved, so no finding names one (#4542).
+  expect((await openFindings(run.admin)).filter((finding) => finding.kind === 'CUP_CHANGED_AFTER_CROWNING')).toEqual([]);
   for (const { castLeague, tiered, budget } of plays) {
     const best = new Set(keysLeaning(castLeague, 'BEST').map((key) => castLeague.members.find((member) => member.key === key)?.squadId));
     for (const contest of [tiered, budget]) {

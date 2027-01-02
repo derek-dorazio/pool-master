@@ -54,7 +54,7 @@ import type { EmailConfig } from '@poolmaster/shared/dto';
 import {
   doesContestTakePicks,
   formatPersonName,
-  SQUARES_GRID_SIZE,
+  isSquaresGridFull,
   ContestType,
   isEntrySubmittedOn,
   getTieredRosterSize,
@@ -506,7 +506,7 @@ export class EntryReminders {
         if (!due.entriesOpen) return [];
         const boxes = await this.deps.squares.findSquares(due.contest.id);
         // A full grid has nothing left to claim.
-        if (boxes.length >= SQUARES_GRID_SIZE * SQUARES_GRID_SIZE) return [];
+        if (isSquaresGridFull(boxes.length)) return [];
         const boxEntryIds = new Set(boxes.map((box) => box.contestEntryId));
         const holding = new Set(entries.filter((entry) => boxEntryIds.has(entry.id)).flatMap(ownersOf));
         return (await activeLeagueMembers(this.deps.users, league.id))

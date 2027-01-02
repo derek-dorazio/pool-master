@@ -10,7 +10,7 @@
  * its digits.
  *
  * The digits are drawn automatically (#1760, Derek 2026-11-17) at the first of two moments: the
- * claim that fills the board, or five minutes before kickoff (`SquaresAutoDrawScheduler`, whose
+ * claim that fills the board, or five minutes before kickoff (`ContestAutoDrawScheduler`, whose
  * sweep also draws a full board whose draw at the filling claim failed). The
  * commissioner may draw earlier by hand. Either way it is the one draw path below, so a draw is
  * recorded once, under the contest lock, and its receipts go out once.
@@ -37,6 +37,8 @@ import {
   ContestType,
   SQUARES_GRID_SIZE,
   hasRoomForSquare,
+  isBeforeFirstPeriodScore,
+  isSquaresGridFull,
   squaresLiveBox,
   squaresScoreLines,
   squaresScoringMoments,
@@ -62,7 +64,6 @@ import {
   isContestVisibleToMembers,
   isLeagueReadOnly,
   managesLeague,
-  isMatchDecided,
   squaresCheckTimesOf,
   type CheckTimes,
 } from '@poolmaster/shared/domain';
@@ -72,7 +73,6 @@ import type { GameResultsReads } from '../events/game-results-reader';
 import { selectionErrors } from './selection-errors';
 import type { SquaresDrawnNotice } from '../notifications/entry-receipts';
 
-const SQUARES_BOX_COUNT = SQUARES_GRID_SIZE * SQUARES_GRID_SIZE;
 
 /** How a board's automatic draw went: drawn now, drawn already (by hand or a race), not yet due, or past drawing. */
 export type SquaresAutoDrawOutcome = 'drawn' | 'alreadyDrawn' | 'notDue' | 'closed';
@@ -246,7 +246,7 @@ export class SquaresService {
     );
     const claimed = await this.undrawnBoardOf(context);
     // The claim that fills the board draws the numbers (#1760).
-    if (isBoardFull(claimed.squares.length) && isDrawOpen(claimed)) return this.drawFilledBoard(claimed, actor);
+    if (isSquaresGridFull(claimed.squares.length) && isDrawOpen(claimed)) return this.drawFilledBoard(claimed, actor);
     return this.buildBoard(claimed, actor);
   }
 
@@ -313,7 +313,7 @@ export class SquaresService {
     if (context.contest.drawnAt !== undefined) return 'alreadyDrawn';
     if (!isDrawOpen(context)) return 'closed';
     // The numbers draw at the Game's lock (#3078), the moment claims close.
-    if (!isLocked(context.game, this.now()) && !isBoardFull(await this.deps.squares.countSquares(contestId))) return 'notDue';
+    if (!isLocked(context.game, this.now()) && !isSquaresGridFull(await this.deps.squares.countSquares(contestId))) return 'notDue';
     return (await this.recordDraw(context, null, null)).outcome;
   }
 
@@ -570,18 +570,10 @@ function claimRefusalOf(claimsOpen: boolean, boxCount: number, maxSquaresPerEntr
   return hasRoomForSquare(boxCount, maxSquaresPerEntry) ? null : 'SQUARES_BOX_LIMIT_REACHED';
 }
 
-/** Whether a board with this many claimed boxes has every box of the grid claimed. */
-function isBoardFull(claimedCount: number): boolean {
-  return claimedCount === SQUARES_BOX_COUNT;
-}
-
 /**
  * Whether the digits can still be drawn: the contest is OPEN or live, and the first period's score
  * is not in (nor the Game over or cancelled). Claimed or not, the draw does not wait for kickoff.
  */
-function isDrawOpen(context: Pick<SquaresGameContext, 'contest' | 'game' | 'periods'>): boolean {
-  const { contest, game, periods } = context;
-  if (!doesContestTakePicks(contest.status)) return false;
-  if (isMatchDecided(game.status)) return false;
-  return !squaresScoringMoments(game, periods.count).some((moment) => moment.periodNumber === 1);
+function isDrawOpen({ contest, game }: Pick<SquaresGameContext, 'contest' | 'game'>): boolean {
+  return doesContestTakePicks(contest.status) && isBeforeFirstPeriodScore(game);
 }

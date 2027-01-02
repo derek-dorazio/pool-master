@@ -33,9 +33,9 @@ import { BackfillRatingBoxScoresJobPayloadSchema } from '../player-ratings/ratin
 import { BuildPlayerTierSetsJobPayloadSchema } from '../events/player-tier-sets-job';
 import { CloseLeagueChampionshipYearJobPayloadSchema } from '../championship/year-close-job-requests';
 import { YearInReviewEmailsJobPayloadSchema } from '../history/year-review-job-requests';
-import { CrownDueCupsJobPayloadSchema, CrownDueCupsOf, FlagCrownedCupCorrectionJobPayloadSchema } from '../cups/cup-crowning-job-requests';
+import { CrownDueCupsJobPayloadSchema, CrownDueCupsOf } from '../cups/cup-crowning-job-requests';
 import { RemapProviderJobPayloadSchema } from '../ingestion/remap/provider-remap-job-requests';
-import { DrawSquaresBoardJobPayloadSchema } from '../selections/squares-draw-job';
+import { DrawContestJobPayloadSchema } from '../selections/draw-contest-job';
 import { ContestEntryRemindersJobPayloadSchema, SendContestEntryReminderJobPayloadSchema } from '../notifications/entry-reminder-job';
 import { SweepstakesDrawReceiptsJobPayloadSchema } from '../selections/draw-receipts-job';
 import { CheckChampionshipYearJobPayloadSchema } from '../championship/year-check-job-requests';
@@ -48,7 +48,6 @@ import { SportEventStillDraftEmailsJobPayloadSchema } from '../notifications/dra
 import { MoveEndedPlansToFreeJobPayloadSchema } from '../plans/move-ended-plans-job';
 import { ClearEventPagesJobPayloadSchema } from '../event-pages/clear-event-pages-job';
 import { RaiseParticipantEventVersionsJobPayloadSchema } from '../events/participant-event-versions-job';
-import { DrawSweepstakesJobPayloadSchema } from '../selections/sweepstakes-draw-job';
 import { CheckProviderFindingsJobPayloadSchema } from '../ingestion/findings/provider-findings-job';
 
 export const BACKGROUND_JOB_PAYLOADS = {
@@ -81,10 +80,8 @@ export const BACKGROUND_JOB_PAYLOADS = {
   [BackgroundJobType.BACKFILL_RATING_BOX_SCORES]: BackfillRatingBoxScoresJobPayloadSchema,
   [BackgroundJobType.BUILD_PLAYER_TIER_SETS]: BuildPlayerTierSetsJobPayloadSchema,
   [BackgroundJobType.CROWN_DUE_CUPS]: CrownDueCupsJobPayloadSchema,
-  [BackgroundJobType.FLAG_CROWNED_CUP_CORRECTION]: FlagCrownedCupCorrectionJobPayloadSchema,
   [BackgroundJobType.REMAP_PROVIDER]: RemapProviderJobPayloadSchema,
-  [BackgroundJobType.DRAW_SQUARES_BOARD]: DrawSquaresBoardJobPayloadSchema,
-  [BackgroundJobType.DRAW_SWEEPSTAKES]: DrawSweepstakesJobPayloadSchema,
+  [BackgroundJobType.DRAW_CONTEST]: DrawContestJobPayloadSchema,
   [BackgroundJobType.CONTEST_ENTRY_REMINDERS]: ContestEntryRemindersJobPayloadSchema,
   [BackgroundJobType.SEND_CONTEST_ENTRY_REMINDER]: SendContestEntryReminderJobPayloadSchema,
   [BackgroundJobType.CHECK_PROVIDER_FINDINGS]: CheckProviderFindingsJobPayloadSchema,
@@ -164,12 +161,9 @@ export const BACKGROUND_JOB_SCOPES: {
   [BackgroundJobType.BUILD_PLAYER_TIER_SETS]: ({ sportLeagueId }) => ({ sportLeagueId }),
   // A contest's cups are one league's; a slot's reach every league with a cup on its Season.
   [BackgroundJobType.CROWN_DUE_CUPS]: (payload) => (payload.of === CrownDueCupsOf.CONTEST ? {} : { sportLeagueId: payload.sportLeagueId }),
-  [BackgroundJobType.FLAG_CROWNED_CUP_CORRECTION]: () => ({}),
   [BackgroundJobType.REMAP_PROVIDER]: ({ sportLeagueId }) => ({ sportLeagueId }),
-  // The sweep reads only the board's contest, so the job names no event.
-  [BackgroundJobType.DRAW_SQUARES_BOARD]: () => ({}),
   // The sweep reads only the contest, so the job names no event.
-  [BackgroundJobType.DRAW_SWEEPSTAKES]: () => ({}),
+  [BackgroundJobType.DRAW_CONTEST]: () => ({}),
   // The sweep reads only the contest, so the job names no event.
   [BackgroundJobType.CONTEST_ENTRY_REMINDERS]: () => ({}),
   [BackgroundJobType.SEND_CONTEST_ENTRY_REMINDER]: () => ({}),
@@ -290,12 +284,9 @@ const BACKGROUND_JOB_SUBJECTS: {
         return { kind: BackgroundJobSubjectKind.SPORT_LEAGUE_SEASON, id: payload.sportLeagueSeasonId };
     }
   } },
-  // Each flags one Re-settle's correction.
-  [BackgroundJobType.FLAG_CROWNED_CUP_CORRECTION]: nothing,
   // A re-map onto one mapping from another: no one subject.
   [BackgroundJobType.REMAP_PROVIDER]: nothing,
-  [BackgroundJobType.DRAW_SQUARES_BOARD]: null,
-  [BackgroundJobType.DRAW_SWEEPSTAKES]: null,
+  [BackgroundJobType.DRAW_CONTEST]: null,
   [BackgroundJobType.CONTEST_ENTRY_REMINDERS]: null,
   // One press of the button: no later job sends it.
   [BackgroundJobType.SEND_CONTEST_ENTRY_REMINDER]: nothing,

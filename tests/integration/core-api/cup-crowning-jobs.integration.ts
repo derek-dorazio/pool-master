@@ -1,20 +1,22 @@
 /**
- * Cup crowning jobs against Postgres, on the app's own job runner (#2036, #2915): a finished Season
- * slot's CROWN_DUE_CUPS job crowns nothing itself. It reads the open cups covering the slot, of
- * every office league, and queues one CROWN_DUE_CUPS job per cup in one insert, so one league's cup
- * failing or waiting never holds another's. Each cup's own job crowns that cup alone. No mocks.
+ * Cup crowning jobs against Postgres, on the app's own job runner (#2036, #2915, #4542): the
+ * CROWN_DUE_CUPS job of a finished Season slot, or of a contest gone final or corrected, touches no
+ * cup itself. It reads the cups it reaches and queues one CROWN_DUE_CUPS job per cup in one insert,
+ * so one cup failing or waiting never holds another. Each cup's own job crowns that cup alone, or
+ * flags it when a contest it was crowned with was corrected since. No mocks.
  */
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { AdminOverrideFact, AdminOverrideStatus, BackgroundJobStatus, BackgroundJobType, ContestStatus, ContestType, CUP_CROWNING_GRACE_MS, CupStatus, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, ScoringDefinition, SeasonScheduleState, SeasonSlotStatus, Sport } from '@poolmaster/shared/domain';
+import { AdminOverrideFact, AdminOverrideStatus, BackgroundJobStatus, BackgroundJobType, ContestStatus, ContestType, CUP_CROWNING_GRACE_MS, CupCoverage, CupName, CupStatus, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, ScoringDefinition, SeasonScheduleState, SeasonSlotStatus, Sport } from '@poolmaster/shared/domain';
 import { CupCrowningService } from '../../../packages/core-api/src/modules/cups/cup-crowning-service';
-import { CrownDueCupsOf } from '../../../packages/core-api/src/modules/cups/cup-crowning-job-requests';
+import { crownCupJob, CrownDueCupsOf } from '../../../packages/core-api/src/modules/cups/cup-crowning-job-requests';
 import { contestOnEvents, writeFixtureConfiguration } from '../../support/contest-rows';
 import { dateSyncedSlot, testSlotIdIn } from '../../support/test-slots';
 import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
 import { createEventOnSlots } from '../../support/slotted-events';
 import { insertTestSportLeague } from '../../support/test-sport-league';
-import { expectJobQueuedAgainWritesNothing } from '../run-twice';
+import { whileTableRefuses } from '../refused-writes';
+import { expectJobQueuedAgainWritesNothing, FINDING_SEEN_AGAIN } from '../run-twice';
 import { enqueueOne } from '../../support/enqueue-one';
 import { recordStatements } from '../statement-log';
 import { asJobUnit, asWriteRouteCalls, cleanupTestData, createTestUser, drainBackgroundJobs, ensureSeasonCupDefinition, getPrisma, integrationOwners, integrationBackgroundJobs, setupIntegrationTests, teardownIntegrationTests, endJobAnswer, getApp, integrationAdapters } from '../helpers';
@@ -60,17 +62,18 @@ async function finishedSlotWithCups(leagues: number, { scheduleStated = true }: 
 }
 
 /**
- * An ACTIVE contest on the slot in the cup's league, of a setup that counts in cups: the cup waits
- * on it once the slot has finished.
+ * A contest on the slot in the cup's league, of a setup that counts in cups, and its id: while
+ * ACTIVE, the cup waits on it once the slot has finished.
  */
-async function contestHolding(cupId: string, seasonSlotId: string): Promise<void> {
+async function contestCounting(cupId: string, seasonSlotId: string, status: ContestStatus): Promise<string> {
   const prisma = getPrisma();
   const cup = await prisma.cup.findUniqueOrThrow({ where: { id: cupId }, select: { leagueId: true } });
   const slot = await prisma.sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({ where: { id: seasonSlotId }, select: { sportLeagueId: true, sportLeagueSeasonId: true, startsAt: true } });
-  // An event on the finished slot, dated from it as an event's creation dates it.
-  const event = await createEventOnSlots(prisma, { name: `Held Open ${randomUUID().slice(0, 8)}`, sportLeagueId: slot.sportLeagueId, sportLeagueSeasonId: slot.sportLeagueSeasonId, seasonSlotIds: [seasonSlotId] });
+  // The slot's one event, dated from it as an event's creation dates it.
+  const played = await prisma.sportEventSlot.findFirst({ where: { sportLeagueSeasonCompetitionSlotId: seasonSlotId }, select: { sportEventId: true } });
+  const eventId = played?.sportEventId ?? (await createEventOnSlots(prisma, { name: `Held Open ${randomUUID().slice(0, 8)}`, sportLeagueId: slot.sportLeagueId, sportLeagueSeasonId: slot.sportLeagueSeasonId, seasonSlotIds: [seasonSlotId] })).id;
   const contest = await prisma.contest.create({
-    data: { leagueId: cup.leagueId, ...(await contestOnEvents(prisma, [event.id])), name: 'Held Open', status: 'ACTIVE', contestType: ContestType.TIERED },
+    data: { leagueId: cup.leagueId, ...(await contestOnEvents(prisma, [eventId])), name: 'Held Open', status, contestType: ContestType.TIERED },
   });
   const counting = await prisma.contestConfigTemplate.findFirstOrThrow({ where: { contestType: ContestType.TIERED, countsInCups: true }, orderBy: { id: 'asc' }, select: { id: true } });
   await writeFixtureConfiguration(prisma, {
@@ -80,7 +83,46 @@ async function contestHolding(cupId: string, seasonSlotId: string): Promise<void
     maxEntriesPerSquad: null,
     scoring: { scoringDefinition: ScoringDefinition.FINISH_POSITION_POINTS, settings: { places: [{ place: 1, points: 1 }], didNotFinishPoints: 0 } },
   });
+  return contest.id;
 }
+
+/** A second cup of the cup's own league and Season, which counts the same contests. */
+async function secondCupBeside(cupId: string): Promise<string> {
+  const prisma = getPrisma();
+  const { leagueId, sportLeagueId, sportLeagueSeasonId } = await prisma.cup.findUniqueOrThrow({ where: { id: cupId } });
+  const definition = await prisma.sportLeagueCupDefinition.create({
+    data: { sportLeagueId, key: 'CLUTCH', coverage: CupCoverage.ALL_SLOTS, nameKind: CupName.CLUTCH, description: 'A second cup of every slot.', contestTypes: { create: [{ contestType: ContestType.TIERED }] } },
+  });
+  return (await asWriteRouteCalls(integrationOwners().cups.cups).ensure({ leagueId, sportLeagueId, sportLeagueSeasonId, cupDefinitionId: definition.id })).id;
+}
+
+/** The places the contest's two squads settled on, by squad; a second call writes them again, as a correction's settle does. */
+async function settleOn(contestId: string, places: ReadonlyArray<readonly [squadId: string, place: number]>): Promise<void> {
+  const prisma = getPrisma();
+  const { leagueId, championshipYear } = await prisma.contest.findUniqueOrThrow({ where: { id: contestId }, select: { leagueId: true, championshipYear: true } });
+  await prisma.$transaction([
+    prisma.contestSquadFinish.deleteMany({ where: { contestId } }),
+    prisma.contestSquadFinish.createMany({ data: places.map(([squadId, place]) => ({ contestId, leagueId, championshipYear, squadId, place, tiedCount: places.filter(([, other]) => other === place).length, rankedEntryCount: places.length })) }),
+  ]);
+}
+
+/** Two squads of the cup's league. */
+async function twoSquads(cupId: string): Promise<[string, string]> {
+  const prisma = getPrisma();
+  const { leagueId } = await prisma.cup.findUniqueOrThrow({ where: { id: cupId }, select: { leagueId: true } });
+  const { user } = await createTestUser();
+  const squad = async (name: string) => (await prisma.squad.create({ data: { leagueId, name, createdBy: user.id }, select: { id: true } })).id;
+  return [await squad('Eagles'), await squad('Hawks')];
+}
+
+/** Queues the contest's CROWN_DUE_CUPS job, as its completion or a correction to it does, and runs the app's jobs. */
+async function contestCupsRun(contestId: string): Promise<void> {
+  const { queue } = integrationBackgroundJobs();
+  await asJobUnit(() => queue.enqueueAll([asTestLaidJob(() => queue.request(BackgroundJobType.CROWN_DUE_CUPS, { of: CrownDueCupsOf.CONTEST, contestId }, { dedupeKey: null }))]));
+  await drainBackgroundJobs();
+}
+
+const cupStatusOf = async (cupId: string) => (await getPrisma().cup.findUniqueOrThrow({ where: { id: cupId }, select: { status: true } })).status;
 
 /** The CUP runs of CROWN_DUE_CUPS on the sport league's cups, by cup. */
 async function cupJobsOf(sportLeagueId: string) {
@@ -124,7 +166,7 @@ describe('CROWN_DUE_CUPS for a finished slot (#2915)', () => {
     const service = new CupCrowningService({
       now: () => new Date(),
       cups,
-      standings: { openCupsCoveringSlot: (seasonSlotId) => cups.findOpenCupsCoveringSlot(seasonSlotId), openAllSlotsCupsOfSeason: notOnTheSlotRun, ensureCups: notOnTheSlotRun, crowningOf: notOnTheSlotRun, crowningHoldOf: notOnTheSlotRun, cupsCountingContest: notOnTheSlotRun },
+      standings: { openCupsCoveringSlot: (seasonSlotId) => cups.findOpenCupsCoveringSlot(seasonSlotId), openAllSlotsCupsOfSeason: notOnTheSlotRun, ensureCups: notOnTheSlotRun, crowningOf: notOnTheSlotRun, crowningHoldOf: notOnTheSlotRun, contestsCrowningDifferently: notOnTheSlotRun, cupsCountingContest: notOnTheSlotRun },
       findings: { raise: notOnTheSlotRun, resolveOfCup: notOnTheSlotRun },
       jobs: integrationBackgroundJobs().queue,
     });
@@ -141,7 +183,7 @@ describe('CROWN_DUE_CUPS for a finished slot (#2915)', () => {
   it('runs a held cup\'s job again at its hold time, raising CUP_WAITING_ON_CONTEST for that cup alone, and leaves the other cups\' crownings and jobs as they were', async () => {
     const prisma = getPrisma();
     const { sportLeagueId, seasonSlotId, cupIds: [heldCupId, ...otherCupIds] } = await finishedSlotWithCups(3);
-    await contestHolding(heldCupId, seasonSlotId);
+    await contestCounting(heldCupId, seasonSlotId, ContestStatus.ACTIVE);
     const endsAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
     // The sync dates the slot's end a day out: the held cup's wait is timed from it.
     await dateSyncedSlot(prisma, seasonSlotId, { startsAt: SLOT_STARTS_AT, endsAt });
@@ -168,6 +210,119 @@ describe('CROWN_DUE_CUPS for a finished slot (#2915)', () => {
     await expect(prisma.cup.findMany({ where: { id: { in: otherCupIds } }, select: { id: true, status: true, crownedAt: true }, orderBy: { id: 'asc' } })).resolves.toEqual(othersBefore);
     const otherJobsAfter = await cupJobsOf(sportLeagueId);
     expect(otherCupIds.map((cupId) => otherJobsAfter.get(cupId))).toEqual(otherJobsBefore);
+  });
+});
+
+describe('CROWN_DUE_CUPS for a contest gone final or corrected (#4542)', () => {
+  it('crowns one of the two cups a final contest counts in while the other\'s crowning fails, and leaves the failed one to its own retry', async () => {
+    const prisma = getPrisma();
+    const { sportLeagueId, seasonSlotId, cupIds: [cupId] } = await finishedSlotWithCups(1);
+    const failingCupId = await secondCupBeside(cupId);
+    const contestId = await contestCounting(cupId, seasonSlotId, ContestStatus.COMPLETED);
+
+    await whileTableRefuses(prisma, 'cups', 'UPDATE', () => contestCupsRun(contestId), `NEW.id = '${failingCupId}'`);
+
+    expect([await cupStatusOf(cupId), await cupStatusOf(failingCupId)]).toEqual([CupStatus.CROWNED, CupStatus.OPEN]);
+    const failed = (await cupJobsOf(sportLeagueId)).get(failingCupId);
+    expect(failed).toMatchObject({ status: BackgroundJobStatus.QUEUED, attempts: 1 });
+    // Its next try, once whatever failed it is over, crowns it.
+    await prisma.backgroundJob.update({ where: { id: failed?.id }, data: { runAt: new Date() } });
+    await drainBackgroundJobs();
+    expect(await cupStatusOf(failingCupId)).toBe(CupStatus.CROWNED);
+  });
+
+  it('queues no second job for a cup whose own job still waits for its first try, and that job then crowns it', async () => {
+    const prisma = getPrisma();
+    const { sportLeagueId, seasonSlotId, cupIds: [cupId] } = await finishedSlotWithCups(1);
+    const cupIds = [cupId, await secondCupBeside(cupId)];
+    const contestId = await contestCounting(cupId, seasonSlotId, ContestStatus.COMPLETED);
+    const { queue } = integrationBackgroundJobs();
+    const waiting = cupIds.map((id) => ({ ...asTestLaidJob(() => crownCupJob(queue, { id, sportLeagueId })), runAt: new Date(Date.now() + 60 * 60 * 1000) }));
+    await asJobUnit(() => queue.enqueueAll(waiting));
+    const jobsOfLeague = { type: BackgroundJobType.CROWN_DUE_CUPS, sportLeagueId };
+
+    await contestCupsRun(contestId);
+
+    await expect(prisma.backgroundJob.count({ where: jobsOfLeague })).resolves.toBe(2);
+    await prisma.backgroundJob.updateMany({ where: jobsOfLeague, data: { runAt: new Date() } });
+    await drainBackgroundJobs();
+    expect(await Promise.all(cupIds.map(cupStatusOf))).toEqual([CupStatus.CROWNED, CupStatus.CROWNED]);
+  });
+
+  it('leaves one waiting job for a held cup however many of its contests go final, and crowns it at once when the last one does', async () => {
+    const prisma = getPrisma();
+    const { sportLeagueId, seasonSlotId, cupIds: [cupId] } = await finishedSlotWithCups(1);
+    const lastContestId = await contestCounting(cupId, seasonSlotId, ContestStatus.ACTIVE);
+    const finalContestIds = [await contestCounting(cupId, seasonSlotId, ContestStatus.COMPLETED), await contestCounting(cupId, seasonSlotId, ContestStatus.COMPLETED)];
+    const endsAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
+    await dateSyncedSlot(prisma, seasonSlotId, { startsAt: SLOT_STARTS_AT, endsAt });
+    await finishSlotJob(sportLeagueId, seasonSlotId);
+
+    for (const contestId of finalContestIds) await contestCupsRun(contestId);
+
+    await expect(prisma.backgroundJob.findMany({ where: { type: BackgroundJobType.CROWN_DUE_CUPS, sportLeagueId, status: BackgroundJobStatus.QUEUED }, select: { payload: true, runAt: true } }))
+      .resolves.toEqual([{ payload: { of: CrownDueCupsOf.CUP, sportLeagueId, cupId }, runAt: new Date(endsAt.getTime() + CUP_CROWNING_GRACE_MS) }]);
+    expect(await cupStatusOf(cupId)).toBe(CupStatus.OPEN);
+
+    await prisma.contest.update({ where: { id: lastContestId }, data: { status: ContestStatus.COMPLETED } });
+    await contestCupsRun(lastContestId);
+    expect(await cupStatusOf(cupId)).toBe(CupStatus.CROWNED);
+  });
+
+  it('crowns a cup at once when the contest it waited on goes final, not at the end of its wait', async () => {
+    const prisma = getPrisma();
+    const { sportLeagueId, seasonSlotId, cupIds: [cupId] } = await finishedSlotWithCups(1);
+    const contestId = await contestCounting(cupId, seasonSlotId, ContestStatus.ACTIVE);
+    await dateSyncedSlot(prisma, seasonSlotId, { startsAt: SLOT_STARTS_AT, endsAt: new Date(Date.now() + 24 * 60 * 60 * 1000) });
+    await finishSlotJob(sportLeagueId, seasonSlotId);
+    expect((await cupJobsOf(sportLeagueId)).get(cupId)?.status).toBe(BackgroundJobStatus.QUEUED);
+
+    await prisma.contest.update({ where: { id: contestId }, data: { status: ContestStatus.COMPLETED } });
+    await contestCupsRun(contestId);
+
+    expect(await cupStatusOf(cupId)).toBe(CupStatus.CROWNED);
+  });
+
+  it('[run-twice] raises one CUP_CHANGED_AFTER_CROWNING for a crowned cup once a correction moved a result it was crowned on, leaving its standings and raising none before; a second correction or run only counts it seen again, and one that puts the results back resolves it', async () => {
+    const prisma = getPrisma();
+    const { sportLeagueId, seasonSlotId, cupIds: [cupId] } = await finishedSlotWithCups(1);
+    const contestId = await contestCounting(cupId, seasonSlotId, ContestStatus.COMPLETED);
+    const [eagles, hawks] = await twoSquads(cupId);
+    await settleOn(contestId, [[eagles, 1], [hawks, 2]]);
+    await contestCupsRun(contestId);
+    expect(await cupStatusOf(cupId)).toBe(CupStatus.CROWNED);
+    const standings = () => prisma.cupStanding.findMany({ where: { cupId }, select: { squadId: true, position: true, points: true }, orderBy: { position: 'asc' } });
+    const crownedStandings = await standings();
+    expect(crownedStandings.map((row) => row.squadId)).toEqual([eagles, hawks]);
+    const findings = () => prisma.providerSyncFinding.findMany({ where: { kind: ProviderSyncFindingKind.CUP_CHANGED_AFTER_CROWNING, sportLeagueId }, select: { cupId: true, seasonSlotId: true, status: true } });
+
+    // The contest settled again on the same places: nothing the cup was crowned on changed.
+    await settleOn(contestId, [[eagles, 1], [hawks, 2]]);
+    const jobsBefore = await prisma.backgroundJob.count({ where: { type: BackgroundJobType.CROWN_DUE_CUPS, sportLeagueId } });
+    await contestCupsRun(contestId);
+    await expect(findings()).resolves.toEqual([]);
+    await expect(prisma.backgroundJob.count({ where: { type: BackgroundJobType.CROWN_DUE_CUPS, sportLeagueId } })).resolves.toBe(jobsBefore);
+
+    // A correction swaps the two.
+    await settleOn(contestId, [[hawks, 1], [eagles, 2]]);
+    await contestCupsRun(contestId);
+
+    const flagged = [{ cupId, seasonSlotId: null, status: ProviderSyncFindingStatus.OPEN }];
+    await expect(findings()).resolves.toEqual(flagged);
+    await expect(standings()).resolves.toEqual(crownedStandings);
+    await expectJobQueuedAgainWritesNothing(BackgroundJobType.CROWN_DUE_CUPS, { sportLeagueId }, { ignoreColumns: FINDING_SEEN_AGAIN });
+    await expect(findings()).resolves.toEqual(flagged);
+
+    // A second correction while it is open: the two now share 1st. The one finding stands.
+    await settleOn(contestId, [[hawks, 1], [eagles, 1]]);
+    await contestCupsRun(contestId);
+    await expect(findings()).resolves.toEqual(flagged);
+
+    // A third puts the results back as the cup was crowned on them.
+    await settleOn(contestId, [[eagles, 1], [hawks, 2]]);
+    await contestCupsRun(contestId);
+    await expect(findings()).resolves.toEqual([{ ...flagged[0], status: ProviderSyncFindingStatus.RESOLVED }]);
+    await expect(standings()).resolves.toEqual(crownedStandings);
   });
 });
 

@@ -14,13 +14,7 @@ import type {
 } from '@poolmaster/shared/db';
 import {
   ContestEntryStatus,
-  ContestStatus,
-  MatchStatus,
-  PeriodKind,
-  ContestType,
   hasRoomForSquare,
-  isLocked,
-  type SportEventRoundMatchResults,
   type ContestEntrySquare,
   type ContestSquaresDraw,
   type ContestSquaresWinner,
@@ -37,8 +31,6 @@ export class InMemorySquares {
   constructor(
     private readonly world: InMemoryContestWorld,
     private readonly claimedAt: Date = new Date('2026-09-01T00:00:00.000Z'),
-    /** The games the contests are played on, which the automatic draw's read looks at (#1760). */
-    private readonly games: { matches: ReadonlyMap<string, SportEventRoundMatchResults> } = { matches: new Map() },
   ) {}
 
   /** Puts a box straight in the store, as a claim made before the test. */
@@ -70,30 +62,12 @@ export class InMemorySquares {
       clear: (box) => Promise.resolve(this.clear(box)),
       findDraw: (contestId) => Promise.resolve(this.draws.get(contestId) ?? null),
       recordDraw: (draw) => Promise.resolve(this.recordDraw(draw)),
-      findDueForAutoDraw: (now) => Promise.resolve(this.findDueForAutoDraw(now)),
       findWinners: (contestId) => Promise.resolve([...(this.winners.get(contestId) ?? [])]),
       replaceWinners: (contestId, winners) => {
         this.winners.set(contestId, [...winners]);
         return Promise.resolve();
       },
     };
-  }
-
-  /** As the Prisma read: open or live squares contests with no digits whose Game's lock has passed by `now` (#3078), or whose board is full, while the draw is open (game not over or cancelled, first period not scored). */
-  private findDueForAutoDraw(now: Date): string[] {
-    return [...this.world.contests.values()]
-      .filter((contest) => contest.contestType === ContestType.SQUARES
-        && (contest.status === ContestStatus.OPEN || contest.status === ContestStatus.ACTIVE)
-        && !this.draws.has(contest.id))
-      .filter((contest) => {
-        const gameId = contest.squaresGame?.sportEventRoundMatchGameId;
-        const game = [...this.games.matches.values()].flatMap((match) => match.games).find((each) => each.id === gameId);
-        if (!game) return false;
-        if (game.status === MatchStatus.COMPLETED || game.status === MatchStatus.CANCELLED) return false;
-        if (game.sideResults.some((side) => side.periodScores.some((period) => period.kind === PeriodKind.REGULAR && period.periodNumber === 1))) return false;
-        return this.boxesOf(contest.id).length === 100 || isLocked(game, now);
-      })
-      .map((contest) => contest.id);
   }
 
   private claim(claim: ContestEntrySquareClaim): ContestEntrySquareClaimResult {

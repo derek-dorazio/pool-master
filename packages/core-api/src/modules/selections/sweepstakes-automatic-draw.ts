@@ -1,39 +1,28 @@
-/**
- * The DRAW_SWEEPSTAKES job's handler (#2700), apart from its payload so the job registry's schemas
- * need not import the runner.
- */
+/** A Sweepstakes' automatic draw (#2700), as the DRAW_CONTEST job runs it (`AutomaticDraws`). */
 
 import type { FastifyBaseLogger } from 'fastify';
 import { JobErrorType, ProviderSyncFindingKind, ProviderSyncFindingSeverity } from '@poolmaster/shared/domain';
-import { DISCARD_BACKGROUND_JOB, type BackgroundJobAnswer } from '../background-jobs/background-job-outcome';
-import { PermanentBackgroundJobError } from '../background-jobs/background-job-runner';
+import { DISCARD_BACKGROUND_JOB } from '../background-jobs/background-job-outcome';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
-import type { DrawSweepstakesJobPayload } from './sweepstakes-draw-job';
-import type { SelectionService, SweepstakesAutoDrawOutcome } from './service';
+import type { AutomaticDraw } from './automatic-draws';
+import type { SelectionService } from './service';
 
 /**
- * The job's handler. A draw changed the one contest, and resolves its event's SWEEPSTAKES_CANNOT_DRAW
- * an earlier sweep raised when the field was short (if another Sweepstakes on the event still
- * cannot be dealt, its own job raises it again on the next sweep). One drawn already, closed, not yet due or with
- * no entry leaves no row: nothing happened. One the field cannot deal raises a
- * SWEEPSTAKES_CANNOT_DRAW error for its event and keeps its row, since its entries were dealt
- * nothing; the sweep queues a fresh job each minute it stays due, until the field fills in and it
- * deals (#3107), so the contest leaves one such row a minute meanwhile. A
- * draw that throws fails its job for good, with no runner retry: the sweep is the retry,
- * queueing a fresh job a minute later while the contest is still due.
+ * A draw changed the one contest, and resolves its event's SWEEPSTAKES_CANNOT_DRAW an earlier
+ * sweep raised when the field was short (if another Sweepstakes on the event still cannot be dealt,
+ * its own job raises it again on the next sweep). One drawn already, closed, not yet due or with no
+ * entry leaves no row: nothing happened. One the field cannot deal raises a SWEEPSTAKES_CANNOT_DRAW
+ * error for its event and keeps its row, since its entries were dealt nothing; the sweep queues a
+ * fresh job each minute it stays due, until the field fills in and it deals (#3107), so the contest
+ * leaves one such row a minute meanwhile.
  */
-export function drawSweepstakesJobHandler(
+export function sweepstakesAutomaticDraw(
   selections: Pick<SelectionService, 'drawWhenDue'>,
   findings: Pick<ProviderSyncFindingService, 'raise' | 'resolveOfEvent'>,
   logger?: FastifyBaseLogger,
-) {
-  return async ({ contestId }: DrawSweepstakesJobPayload): Promise<BackgroundJobAnswer> => {
-    let drawn: SweepstakesAutoDrawOutcome;
-    try {
-      drawn = await selections.drawWhenDue(contestId);
-    } catch (error) {
-      throw new PermanentBackgroundJobError('The Sweepstakes draw failed', { cause: error });
-    }
+): AutomaticDraw {
+  return async (contestId) => {
+    const drawn = await selections.drawWhenDue(contestId);
     switch (drawn.outcome) {
       case 'drawn':
         await findings.resolveOfEvent({ kind: ProviderSyncFindingKind.SWEEPSTAKES_CANNOT_DRAW, sportLeagueId: drawn.sportEvent.sportLeagueId, sportEventId: drawn.sportEvent.id });

@@ -13,7 +13,7 @@
  */
 import type { FastifyBaseLogger } from 'fastify';
 import type { CupRepository, SquadRepository } from '@poolmaster/shared/db';
-import { CodedError, compareByEnumOrder, contestCountsInCup, type Cup, CupNameOrder, CupStatus, sportLeagueDefaultCupIds, type Squad } from '@poolmaster/shared/domain';
+import { CodedError, compareByEnumOrder, contestCountsInCup, contestsCrowningDifferently, type Cup, CupNameOrder, CupStatus, sportLeagueDefaultCupIds, type Squad } from '@poolmaster/shared/domain';
 import type { OpenYears } from '../championship/open-championship-reader';
 import type { CrownedCupHistory } from './crowned-cup-history';
 import { type CrownedCupStandingsView, type CupChampionsView, type CupProjectionView, type CupSquadPointsView, type CupView, type SeasonCupView, type SquadCupView } from './cup-views';
@@ -188,6 +188,15 @@ export class CupService {
   async crowningOf(cup: Cup): Promise<CupCrowning | null> {
     if (cup.status !== CupStatus.OPEN) return null;
     return this.deps.open.crowningOf(cup, await this.deps.squads.findAllOfLeague(cup.leagueId));
+  }
+
+  /**
+   * The contests, by id, that make crowning this crowned cup again now save a different record from
+   * the one its crowning saved (#4542): what a correction since has changed. None for an open cup.
+   */
+  async contestsCrowningDifferently(cup: Cup): Promise<string[]> {
+    const saved = await this.deps.crowned.readCrowningResults(cup.id);
+    return saved === null ? [] : contestsCrowningDifferently(saved.contests, await this.deps.open.crownedContestsNow(cup, saved.pointsProfileId));
   }
 
   /** What an open cup whose slots have all finished still waits on (`OpenCupReader.crowningHoldOf`); null when nothing holds it. */

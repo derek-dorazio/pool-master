@@ -284,6 +284,8 @@ export class InMemoryCups implements CupRepository {
       throw new Error(`No contest ${contestId}`);
     }
     const entries = this.rankedEntries.filter((entry) => entry.contestId === contestId);
+    // A Re-settle replaces the finishes settled before.
+    this.finishes.splice(0, this.finishes.length, ...this.finishes.filter((finish) => finish.contestId !== contestId));
     this.finishes.push(...squadContestFinishes(entries).map((finish) => ({ ...finish, contestId, leagueId: contest.leagueId, championshipYear: contest.championshipYear })));
   }
 
@@ -308,6 +310,7 @@ export class InMemoryCups implements CupRepository {
         properName: definition.properName,
       },
       crownedAt: crowning.crownedAt,
+      pointsProfileId: crowning.pointsProfileId,
       standings: crowning.standings.map(({ cupId: _cupId, ...standing }) => standing),
       contests: crowning.contests.map((contest) => ({ ...contest, id: `saved-${contest.contestId}` })),
     });

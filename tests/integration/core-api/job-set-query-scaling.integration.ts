@@ -31,11 +31,8 @@ import { championshipYearCloser } from '../closed-league-years';
 import { expectSameStatementCount } from '../query-scaling';
 import { ContestStandingsMomentJobPayloadSchema } from '../../../packages/core-api/src/modules/notifications/live-standings-job-requests';
 import { buildSquaresService } from '../../../packages/core-api/src/composition/services';
-import { contestTemplateId, entrySlotsCreate, writeFixtureConfiguration } from '../../support/contest-rows';
-import { TEST_SCORING } from '../../support/scoring-fixtures';
-import { testRules } from '../../support/rules-configuration';
-import { ContestType } from '@poolmaster/shared/domain';
-import { seedSquaresContest } from '../squares-fixture';
+import { entrySlotsCreate } from '../../support/contest-rows';
+import { makeSquaresDrawable, seedSquaresContest } from '../squares-fixture';
 import { YearReviewService } from '../../../packages/core-api/src/modules/history/year-review-service';
 import { buildCupService, buildHistoryService } from '../../../packages/core-api/src/composition/services';
 import { integrationChampionship } from '../helpers';
@@ -206,11 +203,7 @@ async function squaresBoardOfEntries(entries: number) {
   const prisma = getPrisma();
   const fixture = await seedSquaresContest();
   const { leagueId } = await prisma.contest.findUniqueOrThrow({ where: { id: fixture.contestId }, select: { leagueId: true } });
-  // A squares board plays its Game's quarters: the slot's definition states them, as a squares-eligible slot's does.
-  const { seasonSlot } = await prisma.sportEventSlot.findFirstOrThrow({ where: { sportEventId: fixture.sportEventId }, select: { seasonSlot: { select: { sportLeagueCompetitionSlotId: true, sportLeagueId: true } } } });
-  await prisma.sportLeagueCompetitionSlot.update({ where: { sportLeagueId_id: { sportLeagueId: seasonSlot.sportLeagueId, id: seasonSlot.sportLeagueCompetitionSlotId } }, data: { periodUnit: 'QUARTER', periodCount: 4 } });
-  // The board's rules, as the contest's create writes them: the draw reads its box limit there.
-  await writeFixtureConfiguration(prisma, { contestId: fixture.contestId, templateId: await contestTemplateId(prisma, fixture.contestId), rules: testRules(ContestType.SQUARES), scoring: TEST_SCORING });
+  await makeSquaresDrawable(fixture);
   const slots = await entrySlotsCreate(prisma, fixture.contestId);
   const entryIds: string[] = [...fixture.entryIds];
   for (let index = entryIds.length; index < entries; index += 1) {
@@ -226,7 +219,7 @@ async function squaresBoardOfEntries(entries: number) {
 
 describe('the squares board\'s automatic draw', () => {
   /** The draw deals the digits once and submits every entry holding a box together, however many entries hold one. */
-  it('DRAW_SQUARES_BOARD draws a board of 2 entries\' boxes and of 20 in the same statements', async () => {
+  it('DRAW_CONTEST draws a board of 2 entries\' boxes and of 20 in the same statements', async () => {
     await expectSameStatementCount({
       seed: squaresBoardOfEntries,
       call: async ({ contestId, locksAt }) => {

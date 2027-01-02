@@ -23,7 +23,7 @@ const contest = (id: string, endedAt: Date | null, finishes: ReadonlyArray<reado
 
 function historyOf(record: Pick<InMemoryCrownedCups['records'][number], 'standings' | 'contests'>): CrownedCupHistory {
   const crownedCups = new InMemoryCrownedCups();
-  crownedCups.records.push({ leagueId: LEAGUE, cup, crownedAt: NOW, ...record });
+  crownedCups.records.push({ leagueId: LEAGUE, cup, crownedAt: NOW, pointsProfileId: 'standard', ...record });
   return new CrownedCupHistory({ crownedCups, now: () => NOW });
 }
 

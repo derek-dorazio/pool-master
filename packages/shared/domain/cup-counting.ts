@@ -38,6 +38,33 @@ export function contestCountsInCup(
  */
 export const CUP_CROWNING_GRACE_MS = 2 * DAY_MS;
 
+/** One contest's results as a crowning works them into its cup: the entries ranked, and each squad's finish and points. */
+export interface CupContestResult {
+  contestId: string;
+  rankedEntryCount: number;
+  finishes: ReadonlyArray<{ squadId: string; place: number; tiedCount: number; points: number }>;
+}
+
+/**
+ * The contests, by id, that make crowning a crowned cup again now (`now`) save a different record
+ * from the one its crowning saved (`saved`) (#4542): a correction moved a result, or the cup would
+ * count a contest more or fewer. A cup's standings are worked out from these results alone, so none
+ * means the same standings. What the crowning copied only to show (names, times) is no part of it.
+ */
+export function contestsCrowningDifferently(saved: readonly CupContestResult[], now: readonly CupContestResult[]): string[] {
+  const savedKeys = resultKeys(saved);
+  const nowKeys = resultKeys(now);
+  return [...new Set([...savedKeys.keys(), ...nowKeys.keys()])].filter((contestId) => savedKeys.get(contestId) !== nowKeys.get(contestId));
+}
+
+/** Each contest's results as one value to compare, its finishes in no order of their own. */
+function resultKeys(contests: readonly CupContestResult[]): Map<string, string> {
+  return new Map(contests.map(({ contestId, rankedEntryCount, finishes }) => [
+    contestId,
+    JSON.stringify([rankedEntryCount, finishes.map(({ squadId, place, tiedCount, points }) => JSON.stringify([squadId, place, tiedCount, points])).sort()]),
+  ]));
+}
+
 /** How many days after its crowning League Home and the Trophy case say who won a cup (#2036). */
 const CUP_CROWNED_BANNER_DAYS = 7;
 

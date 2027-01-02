@@ -609,7 +609,8 @@ export class InMemoryContestWorld {
         .map(({ id, name }) => ({ id, name })),
       findDraftsLockingBy: async (query) => this.draftsLockingBy(query).sort(oldestFirst),
       findLeagueDraftsLockingBy: async (leagueId, query) => this.draftsLockingBy(query).filter((contest) => contest.leagueId === leagueId).sort(oldestFirst),
-      findSweepstakesDueForDraw: unexercised('ContestRepository.findSweepstakesDueForDraw'),
+      findDueForDraw: unexercised('ContestRepository.findDueForDraw'),
+      findDueForDrawById: unexercised('ContestRepository.findDueForDrawById'),
       findReminderCheckIdsDue: async (now) => [...this.reminderChecks]
         .flatMap(([contestId, at]) => (at !== null && at <= now && this.contests.has(contestId) ? [{ contestId, at }] : []))
         .sort((left, right) => left.at.getTime() - right.at.getTime())

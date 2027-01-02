@@ -36,6 +36,14 @@ export function hasRoomForSquare(boxCount: number, maxSquaresPerEntry: number): 
   return boxCount < maxSquaresPerEntry;
 }
 
+/** How many boxes a squares grid has. */
+export const SQUARES_BOX_COUNT = SQUARES_GRID_SIZE * SQUARES_GRID_SIZE;
+
+/** Whether a squares contest is full: every box of its grid is claimed. */
+export function isSquaresGridFull(claimedCount: number): boolean {
+  return claimedCount === SQUARES_BOX_COUNT;
+}
+
 /** A squares contest's digits: 0 to 9 shuffled once for the rows and once for the columns. */
 export interface ContestSquaresDraw {
   contestId: string;

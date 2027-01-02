@@ -151,6 +151,9 @@ are covered by the `sports/` row, not one row each.
 | When a contest type's picks close and are revealed: with the event, or each with its game | `contest-type-definition.ts` | `ContestTypeDefinition.pickWindow` |
 | Whether an entry's earlier weeks bear on its picks of this one | `contest-type-definition.ts` | `ContestTypeDefinition.readsEarlierWeeks` |
 | Which tiebreaker a contest's ranking reads, and which its scoring family's events supply | `ContestTypeDefinition.tiebreakerKind`, `ScoringFamilyDefinition.tiebreakerKind` | `tiebreakerKindIsRead` (`contest-scoring.ts`), true when both are the kind asked |
+| Whether the app draws a contest at its lock when its commissioner has not (#4560) | `contest-type-definition.ts` | `ContestTypeDefinition.hasAutomaticDraw`, and `drawsWhenFull` for one drawn once full; which contests are due is `ContestRepository.findDueForDraw` |
+| Whether a Game is still before its first period's score, so a draw on its scores is fair | `match-sides.ts` | `isBeforeFirstPeriodScore` |
+| Whether a squares contest is full | `squares.ts` | `isSquaresGridFull` |
 | The current covered slot | `current-covered-slot.ts` | `currentCoveredSlot` |
 | Contests on one event (root admin) | `sport-event-contests.ts` | |
 | What a league already runs on a contest's slots: the same contest type on exactly the same Season slots, a squares contest on the same Game (#3460), split by preset; a second of the same preset is refused, of another preset confirmed first (#3468) | `contest-already-running.ts` | `contestsRunningOnSlots`, `unconfirmedOtherPresets` |

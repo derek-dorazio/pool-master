@@ -5,7 +5,7 @@
  */
 
 import type { Prisma } from '@prisma/client';
-import type { CrownedCup, CrownedCupChampions, CrownedCupReader, CrownedCupRecord, CrownedCupSquadPoints, CrownedCupSquadRow, CrownedCupStandings } from '@poolmaster/shared/db';
+import type { CrownedCup, CrownedCupChampions, CrownedCupReader, CrownedCupRecord, CrownedCupResults, CrownedCupSquadPoints, CrownedCupSquadRow, CrownedCupStandings } from '@poolmaster/shared/db';
 import { CupStatus, CupTrophy } from '@poolmaster/shared/domain';
 import type { ClientFor } from '../composition/model-owners';
 
@@ -149,6 +149,30 @@ export class PrismaCrownedCupReader implements CrownedCupReader {
   async findYearOf(cupId: string): Promise<number | null> {
     const row = await this.prisma.cup.findUnique({ where: { id: cupId }, select: { crownedChampionshipYear: true } });
     return row?.crownedChampionshipYear ?? null;
+  }
+
+  async findCrowningResults(cupId: string): Promise<CrownedCupResults | null> {
+    const row = await this.prisma.cup.findUnique({
+      where: { id: cupId, status: CupStatus.CROWNED },
+      select: {
+        crownedPointsProfileId: true,
+        contests: {
+          where: { contestId: { not: null } },
+          select: { contestId: true, rankedEntryCount: true, standings: { select: { place: true, tiedCount: true, points: true, standing: { select: { squadId: true } } } } },
+        },
+      },
+    });
+    if (row === null) return null;
+    // A database check sets the profile with CROWNED, so one without is a broken row.
+    if (row.crownedPointsProfileId === null) throw new Error(`Cup ${cupId} is crowned without a points profile.`);
+    return {
+      pointsProfileId: row.crownedPointsProfileId,
+      contests: row.contests.flatMap(({ contestId, rankedEntryCount, standings }) => (contestId === null ? [] : [{
+        contestId,
+        rankedEntryCount,
+        finishes: standings.map(({ standing, ...finish }) => ({ squadId: standing.squadId, ...finish })),
+      }])),
+    };
   }
 
   /** The squad's row of each crowned cup the fixed where picks: three statements however many cups. */

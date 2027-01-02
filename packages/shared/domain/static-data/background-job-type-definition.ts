@@ -420,21 +420,7 @@ export const BACKGROUND_JOB_TYPE_DEFINITIONS = {
   },
   [BackgroundJobType.CROWN_DUE_CUPS]: {
     code: BackgroundJobType.CROWN_DUE_CUPS,
-    description: 'Crowns the open cups a finished slot or a final contest touches, once every slot each covers is finished and every contest it counts is final.',
-    kind: BackgroundJobKind.CHAMPIONSHIP,
-    recordsSyncRuns: false,
-    // Follow-up work queued once by the write that needs it.
-    finalFailure: BackgroundJobFinalFailure.NEEDS_ADMIN,
-    items: JobItemKind.NONE,
-    itemsRun: null,
-    rerunBy: BackgroundJobRerunBy.QUEUE,
-    schedules: [],
-    safeToRerun: true,
-    commitsMoreThanOnce: false,
-  },
-  [BackgroundJobType.FLAG_CROWNED_CUP_CORRECTION]: {
-    code: BackgroundJobType.FLAG_CROWNED_CUP_CORRECTION,
-    description: 'Raises a finding when a root admin\'s Re-settle corrected a contest that counts in a crowned cup.',
+    description: 'Crowns a cup once every slot it covers is finished and every contest it counts is final, and raises a finding for a crowned cup whose contest was corrected since; a contest, slot or Season run queues one run per cup it reaches.',
     kind: BackgroundJobKind.CHAMPIONSHIP,
     recordsSyncRuns: false,
     // Follow-up work queued once by the write that needs it.
@@ -460,9 +446,9 @@ export const BACKGROUND_JOB_TYPE_DEFINITIONS = {
     safeToRerun: true,
     commitsMoreThanOnce: true,
   },
-  [BackgroundJobType.DRAW_SQUARES_BOARD]: {
-    code: BackgroundJobType.DRAW_SQUARES_BOARD,
-    description: 'Draws one squares board\'s numbers once its game is about to kick off, unless they are drawn already: queued by the automatic draw sweep.',
+  [BackgroundJobType.DRAW_CONTEST]: {
+    code: BackgroundJobType.DRAW_CONTEST,
+    description: 'Draws one contest still undrawn at its lock, by its contest type\'s own draw (a squares board\'s numbers, a Sweepstakes\' deal): queued by the automatic draw sweep.',
     kind: BackgroundJobKind.DRAW,
     recordsSyncRuns: false,
     // A sweep queues it again while its work is still owed.
@@ -470,21 +456,7 @@ export const BACKGROUND_JOB_TYPE_DEFINITIONS = {
     items: JobItemKind.NONE,
     itemsRun: null,
     rerunBy: BackgroundJobRerunBy.SCHEDULE,
-    schedules: [JobSchedule.SQUARES_AUTO_DRAW],
-    safeToRerun: true,
-    commitsMoreThanOnce: false,
-  },
-  [BackgroundJobType.DRAW_SWEEPSTAKES]: {
-    code: BackgroundJobType.DRAW_SWEEPSTAKES,
-    description: 'Draws one Sweepstakes still undrawn as its cutoff comes, unless it is drawn already: queued by the Sweepstakes automatic draw sweep.',
-    kind: BackgroundJobKind.DRAW,
-    recordsSyncRuns: false,
-    // A sweep queues it again while its work is still owed.
-    finalFailure: BackgroundJobFinalFailure.NEXT_RUN_REPLACES,
-    items: JobItemKind.NONE,
-    itemsRun: null,
-    rerunBy: BackgroundJobRerunBy.SCHEDULE,
-    schedules: [JobSchedule.SWEEPSTAKES_AUTO_DRAW],
+    schedules: [JobSchedule.CONTEST_AUTO_DRAW],
     safeToRerun: true,
     commitsMoreThanOnce: false,
   },

@@ -951,7 +951,6 @@ const TEST_APP_JOB_TYPES = [
   'CHECK_CHAMPIONSHIP_YEAR',
   'YEAR_IN_REVIEW_EMAILS',
   'CROWN_DUE_CUPS',
-  'FLAG_CROWNED_CUP_CORRECTION',
   'SCORE_GAME_PLAYERS',
   // A join's at-once email to its commissioners (#3446), sent inline before it was a job.
   'LEAGUE_MEMBER_JOINED_EMAIL',

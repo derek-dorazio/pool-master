@@ -119,7 +119,7 @@ export function buildApp(options: BuildAppOptions = {}) {
   registerProviderAdapters(registry, owners.ingestion.providerDocuments, { balldontlieApiKey: credentials.balldontlieApiKey, tuning: providerCallTuning(config.tuning) }, app.log, options.buildSportDataProviders, (code) => providerRateLimits.observerFor(code));
   if (role.runsBackgroundWork) backgroundJobs.wakes(backgroundJobRunner);
   const {
-    syncTick, eventLifecycleScheduler, squaresAutoDrawScheduler, sweepstakesAutoDrawScheduler,
+    syncTick, eventLifecycleScheduler, contestAutoDrawScheduler,
     sportEventAutoReleaseScheduler, championshipYearSettleScheduler, dueNotificationsSchedulers, nightlyCleanupScheduler,
   } = schedulers;
 
@@ -180,9 +180,8 @@ export function buildApp(options: BuildAppOptions = {}) {
     eventLifecycleScheduler.start();
     app.log.info('Event lifecycle scheduler started');
 
-    // The automatic squares draw always runs, like the lifecycle sweep: it follows game times, not a provider.
-    squaresAutoDrawScheduler.start();
-    sweepstakesAutoDrawScheduler.start();
+    // The automatic draw always runs, like the lifecycle sweep: it follows locks, not a provider.
+    contestAutoDrawScheduler.start();
 
     // The automatic event release always runs, like the lifecycle sweep: each league's window turns it on or off.
     sportEventAutoReleaseScheduler.start();
@@ -208,8 +207,7 @@ export function buildApp(options: BuildAppOptions = {}) {
     appSettings.stop();
     syncTick.stop();
     eventLifecycleScheduler.stop();
-    squaresAutoDrawScheduler.stop();
-    sweepstakesAutoDrawScheduler.stop();
+    contestAutoDrawScheduler.stop();
     sportEventAutoReleaseScheduler.stop();
     championshipYearSettleScheduler.stop();
     for (const scheduler of dueNotificationsSchedulers) scheduler.stop();

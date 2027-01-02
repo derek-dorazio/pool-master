@@ -772,9 +772,9 @@ export const PROVIDER_SYNC_FINDING_KIND_DEFINITIONS = {
   },
   [ProviderSyncFindingKind.CUP_CHANGED_AFTER_CROWNING]: {
     code: ProviderSyncFindingKind.CUP_CHANGED_AFTER_CROWNING,
-    description: 'A Re-settle corrected a contest that counts in a crowned cup; the cup\'s crowned standings do not move.',
+    description: 'A correction changed a contest a crowned cup counts, so it would crown differently now; the cup\'s crowned standings do not move.',
     actions: [],
-    ownSubjects: ['seasonSlotId', 'cupId'],
+    ownSubjects: ['cupId'],
     optionalOwnSubjects: [],
     isAboutOverride: false,
     isIdentityMappedValue: false,

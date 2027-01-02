@@ -6,11 +6,13 @@
  * job again.
  */
 import { randomUUID } from 'node:crypto';
-import { ParticipantType, Sport } from '@poolmaster/shared/domain';
-import { contestOnEvents, entrySlotsCreate } from '../support/contest-rows';
+import { ContestType, ParticipantType, Sport } from '@poolmaster/shared/domain';
+import { contestOnEvents, contestTemplateId, entrySlotsCreate, writeFixtureConfiguration } from '../support/contest-rows';
 import { freshEventEdition } from '../support/event-edition';
 import { createMatchRow } from '../support/match-rows';
 import { participantLeagueId } from '../support/participant-league';
+import { testRules } from '../support/rules-configuration';
+import { TEST_SCORING } from '../support/scoring-fixtures';
 import { sportRowKeys } from '../support/sport-rows';
 import { createSlottedEvent } from '../support/slotted-events';
 import { refreshEventLocks, gameLocksAt } from './event-locks';
@@ -81,4 +83,14 @@ export async function seedSquaresContest(): Promise<SquaresFixture> {
   const locksAt = await gameLocksAt(gameOne.id);
   if (locksAt === null) throw new Error('The squares fixture\'s Game took no lock from its kickoff');
   return { contestId: contest.id, sportEventId: sportEvent.id, gameId: game.id, gameOneId: gameOne.id, locksAt, userId: user.id, entryIds: [first, second] as [string, string] };
+}
+
+/** Gives the fixture's board what its draw reads: its Game's periods and the contest's own rules. */
+export async function makeSquaresDrawable(fixture: Pick<SquaresFixture, 'contestId' | 'sportEventId'>): Promise<void> {
+  const prisma = getPrisma();
+  // A squares board plays its Game's quarters: the slot's definition states them, as a squares-eligible slot's does.
+  const { seasonSlot } = await prisma.sportEventSlot.findFirstOrThrow({ where: { sportEventId: fixture.sportEventId }, select: { seasonSlot: { select: { sportLeagueCompetitionSlotId: true, sportLeagueId: true } } } });
+  await prisma.sportLeagueCompetitionSlot.update({ where: { sportLeagueId_id: { sportLeagueId: seasonSlot.sportLeagueId, id: seasonSlot.sportLeagueCompetitionSlotId } }, data: { periodUnit: 'QUARTER', periodCount: 4 } });
+  // The board's rules, as the contest's create writes them: the draw reads its box limit there.
+  await writeFixtureConfiguration(prisma, { contestId: fixture.contestId, templateId: await contestTemplateId(prisma, fixture.contestId), rules: testRules(ContestType.SQUARES), scoring: TEST_SCORING });
 }

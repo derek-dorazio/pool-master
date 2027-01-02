@@ -1647,14 +1647,26 @@ export interface ContestRepository {
    */
   findLeagueDraftsLockingBy(leagueId: string, query: { locksAfter: Date; locksBy: Date; createdBy: Date }): Promise<ContestWithDraw[]>;
   /**
-   * The ids of the open or live Sweepstakes (random draw) contests still undrawn, with an entry,
-   * a covered slot of which (not cancelled) locked by `now` (#2700, #3078), however long ago
-   * (#3107): one the worker missed or a short field held up is drawn whenever it can be. The
-   * automatic draw sweep reads only these; its job works out each contest's own cutoff again
-   * before it draws.
-   * Due: a sweepstakes whose covered slot's lock has passed and that is still undrawn: the draw runs.
+   * The ids of the open or live contests the app is due to draw (#4560): of a type that has an
+   * automatic draw (`ContestTypeDefinition.hasAutomaticDraw`), still undrawn, with an entry, whose
+   * lock has passed by `now` (#3078): its chosen Game's where it is played on one, else a covered
+   * slot's (not cancelled). However long ago it passed (#3107), so one the worker missed or a short
+   * field held up is drawn whenever it can be. A contest on one Game is due only while the Game is
+   * before its first period's score (`isBeforeFirstPeriodScore`, #1773). One of a type that draws
+   * when full (`drawsWhenFull`) is due once it is full, before its lock (#1760). The automatic draw
+   * sweep reads only these.
+   * Don't use for: whether one contest is still due (`findDueForDrawById`).
+   * Due: a contest's lock has passed and it is still undrawn: the draw runs.
    */
-  findSweepstakesDueForDraw(now: Date): Promise<string[]>;
+  findDueForDraw(now: Date): Promise<string[]>;
+  /**
+   * The contest, when it is due its draw by `now` by the same rule as `findDueForDraw`, else null
+   * (#4560): what the draw's job asks before it draws, so one drawn, closed or moved later since the
+   * sweep is left alone.
+   * Don't use for: which contests are due (`findDueForDraw`), or a contest whatever its draw (`findRowById`).
+   * Due: a contest's lock has passed and it is still undrawn: the draw runs.
+   */
+  findDueForDrawById(contestId: string, now: Date): Promise<ContestRow | null>;
   /**
    * The ids of the contests whose next reminder check has come (#1170), any status, oldest check
    * first: the entry reminder sweep reads only these, and queues one job per contest (#2848).

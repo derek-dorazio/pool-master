@@ -25,10 +25,11 @@ import type {
   UnfinishedRankedContest,
   ContestTypeDefinitionReader,
 } from '@poolmaster/shared/db';
-import { contestsRunningOnSlots, markSlotsAfterEnd, slotPeriodsOf, unconfirmedOtherPresets, type ContestLikeTarget, type ContestsRunningOnSlots, type ContestRow, type ListedContest, type ContestWithCoverage, type ContestWithDraw, type ContestWithSport, type ContestStatusSource, type OpenContestWindow, type RunningContestShape, coveredSlotsInPlayOrder, CONTEST_INITIAL_STATUS, ContestStatus, entrySlotIdsOf, isOverSportLeagueCap, type Contest, type ContestCoveredSlot, type ContestType, ACTIVE_LEAGUE_CONTEST_STATUSES, UNFINISHED_CONTEST_STATUSES, type ContestReach, type SlotFinishReach } from '@poolmaster/shared/domain';
+import { contestsRunningOnSlots, markSlotsAfterEnd, slotPeriodsOf, unconfirmedOtherPresets, type ContestLikeTarget, type ContestsRunningOnSlots, type ContestRow, type ListedContest, type ContestWithCoverage, type ContestWithDraw, type ContestWithSport, type ContestStatusSource, type OpenContestWindow, type RunningContestShape, coveredSlotsInPlayOrder, CONTEST_INITIAL_STATUS, ContestStatus, entrySlotIdsOf, isOverSportLeagueCap, type Contest, type ContestCoveredSlot, type ContestType, SQUARES_BOX_COUNT, ACTIVE_LEAGUE_CONTEST_STATUSES, UNFINISHED_CONTEST_STATUSES, type ContestReach, type SlotFinishReach } from '@poolmaster/shared/domain';
 import { inPlayOrder, type PlayOrderRow } from './covered-slot-order';
 import { neverOpeningDraft } from './never-opening-draft';
-import { slotLockedWhere, slotLockingWithinWhere } from './prisma-lock';
+import { GAME_BEFORE_FIRST_PERIOD_SCORE_WHERE } from './prisma-game-in-play';
+import { contestLockedWhere, slotLockedWhere, slotLockingWithinWhere } from './prisma-lock';
 import { SEASON_SLOT_NOT_OVER_WHERE, seasonSlotStartedBeforeWhere } from './prisma-season-slot-started';
 import { forgettingReads, memoizedRead, memoizedReadMany, ReadMemoKey } from '../core/request-read-memo';
 import { deleteContestConfigurations } from './contest-configuration-delete';
@@ -614,22 +615,45 @@ export class PrismaContestRepository implements ContestRepository {
     return rows.map((row) => toContestWithDraw(row, this.typeDefinitions));
   }
 
-  async findSweepstakesDueForDraw(now: Date): Promise<string[]> {
-    const rows = await this.prisma.contest.findMany({
-      where: {
-        contestType: { in: this.typeDefinitions.allDefinitions().filter((definition) => !definition.membersPick).map((definition) => definition.code) },
-        // At the lock the go-live job can take the contest live first: a live one undrawn is still dealt (#3078).
-        status: { in: [...ACTIVE_LEAGUE_CONTEST_STATUSES] },
-        draw: { is: null },
-        entries: { some: {} },
-        // A covered slot's stored lock has passed (#3078), however long ago (#3107): the draw runs
-        // from the lock until it deals, never by a start or the feed's status.
-        seasonSlots: { some: { seasonSlot: slotLockedWhere(now) } },
-      },
-      orderBy: { id: 'asc' },
-      select: { id: true },
-    });
-    return rows.map((row) => row.id);
+  async findDueForDraw(now: Date): Promise<string[]> {
+    return this.dueForDraw(now, {});
+  }
+
+  async findDueForDrawById(contestId: string, now: Date): Promise<ContestRow | null> {
+    const [dueId] = await this.dueForDraw(now, { id: contestId });
+    return dueId === undefined ? null : this.findRowById(dueId);
+  }
+
+  /**
+   * The one rule of which contests are due their draw, of those `among` names: the sweep asks it of every contest, its job of one.
+   * Due: a contest's lock has passed and it is still undrawn: the draw runs.
+   */
+  private async dueForDraw(now: Date, among: Pick<Prisma.ContestWhereInput, 'id'>): Promise<string[]> {
+    const drawn = this.typeDefinitions.allDefinitions().filter((definition) => definition.hasAutomaticDraw);
+    const undrawn = {
+      ...among,
+      contestType: { in: drawn.map(({ code }) => code) },
+      // At the lock the go-live job can take the contest live first: a live one undrawn is still drawn (#3078).
+      status: { in: [...ACTIVE_LEAGUE_CONTEST_STATUSES] },
+      draw: { is: null },
+      squaresDraw: { is: null },
+      entries: { some: {} },
+      // A draw on one chosen Game closes undrawn once the Game has begun to score (#1773). A closed
+      // one is not due, so the sweep queues no job for it every minute.
+      OR: [{ squaresGame: { is: null } }, { squaresGame: { is: { game: GAME_BEFORE_FIRST_PERIOD_SCORE_WHERE } } }],
+    } satisfies Prisma.ContestWhereInput;
+    const [locked, full] = await Promise.all([
+      // The stored lock has passed (#3078), however long ago (#3107): the draw runs from the lock
+      // until it is done, never by a start, a kickoff or the feed's status.
+      this.prisma.contest.findMany({ where: { AND: [undrawn, contestLockedWhere(now)] }, select: { id: true } }),
+      // A full one whose draw at the claim that filled it failed is due before its lock (#1760).
+      this.prisma.contestEntrySquare.groupBy({
+        by: ['contestId'],
+        where: { contest: { ...undrawn, contestType: { in: drawn.filter(({ drawsWhenFull }) => drawsWhenFull).map(({ code }) => code) } } },
+        having: { contestId: { _count: { equals: SQUARES_BOX_COUNT } } },
+      }),
+    ]);
+    return [...new Set([...locked.map((row) => row.id), ...full.map((row) => row.contestId)])].sort();
   }
 
   async findReminderCheckIdsDue(now: Date): Promise<string[]> {
