@@ -780,6 +780,7 @@ describe('Another team\'s page', () => {
     // A member never sees another member's account, so an owner's name is not a link.
     expect(owners.getByText('Riley Rival')).toBeInTheDocument();
     expect(owners.queryByRole('link', { name: /Riley Rival/ })).not.toBeInTheDocument();
+    expect(screen.getByTestId('team-page-header')).not.toHaveTextContent('Active');
     expect(await owners.findByText('Commissioner')).toBeInTheDocument();
     expect(screen.queryByTestId('team-page-manage')).not.toBeInTheDocument();
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
@@ -812,7 +813,8 @@ describe('Another team\'s page', () => {
 
     renderTeamRoutes('/league/BIGDAWGS/teams/team-1');
 
-    expect(await screen.findByRole('heading', { level: 1, name: 'Casey Crushers' })).toBeInTheDocument();
+    expect(await screen.findByTestId('leave-league-section')).toBeInTheDocument();
+    expect(screen.queryByTestId('team-page-owners')).not.toBeInTheDocument();
   });
 
   it('says the member is not in this league when their squad does not exist, linking back to all members', async () => {

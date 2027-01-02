@@ -1,6 +1,6 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import { useParams } from 'react-router';
-import { buildLeagueAdminTeamsPath } from '@/features/leagues/league-routing';
+import { pathTo } from '@/features/app-shell/navigation/pages';
 import { useLeagueContext } from '@/features/leagues/use-league-context';
 import { Page, refusalOf } from '@/features/shared/ui';
 import { TeamAvatar } from '../team-avatar';
@@ -32,7 +32,7 @@ export function ManageTeamPage() {
       reads={leagueSquadQueryOptions(league.id, teamId)}
       testId="manage-team-page"
       wayBack={{
-        back: { label: displayString('page.teams.manageTeamAllMembers'), to: buildLeagueAdminTeamsPath(leagueCode) },
+        back: { label: displayString('page.teams.manageTeamAllMembers'), to: pathTo('manageTeams', { leagueCode }) },
         notFound: { title: displayString('page.teams.manageTeamThisMemberIsn'), body: displayString('page.teams.manageTeamTheyMayHave') },
       }}
     >
@@ -51,8 +51,7 @@ export function ManageTeamPage() {
               testId="manage-team-owners"
             />
 
-            {/* A team that takes no changes is already inactive: there is nothing left to do to it here. */}
-            {team.changeRefusal === null ? <ManageTeamInactivateSection leagueId={league.id} refusal={leagueRefusal} team={team} /> : null}
+            <ManageTeamInactivateSection leagueId={league.id} refusal={leagueRefusal ?? teamRefusal} team={team} />
           </>
         );
       }}

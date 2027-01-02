@@ -1,7 +1,7 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import { useParams } from 'react-router';
+import { pathTo } from '@/features/app-shell/navigation/pages';
 import { LeaveLeagueSection } from '@/features/leagues/leave-league-section';
-import { buildLeagueTeamEditPath, buildLeagueTeamsPath } from '@/features/leagues/league-routing';
 import { leagueContextQueryOptions, useLeagueContext } from '@/features/leagues/use-league-context';
 import {
   EmptyState,
@@ -42,7 +42,7 @@ export function MyTeamPage() {
               <CreateTeamForm changeRefusal={changeRefusal} leagueCode={leagueCode} leagueId={league.id} />
             ) : (
               <EmptyState
-                action={<LinkButton to={buildLeagueTeamsPath(leagueCode)} variant="secondary">{displayString('page.teams.myTeamSeeEveryMember')}</LinkButton>}
+                action={<LinkButton to={pathTo('leagueTeams', { leagueCode })} variant="secondary">{displayString('page.teams.myTeamSeeEveryMember')}</LinkButton>}
                 body={displayString('page.teams.myTeamOnlyLeagueMembers')}
                 testId="my-team-none"
                 title={displayString('page.teams.myTeamYouArenT')}
@@ -62,7 +62,7 @@ export function MyTeamPage() {
           label: displayString('page.teams.myTeamEditTeam'),
           refusal: leagueRefusal ?? refusalOf('SquadChangeRefusal', team.changeRefusal),
           testId: 'my-team-edit',
-          to: buildLeagueTeamEditPath(leagueCode),
+          to: pathTo('leagueMyTeamEdit', { leagueCode }),
         })],
         avatar: <TeamAvatar iconKey={team.iconKey} label={displayString('page.teams.teamIcon', { team: team.name })} size="md" />,
         facts: [{

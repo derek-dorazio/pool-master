@@ -1,5 +1,5 @@
 import { displayString } from '@poolmaster/contract/display-strings';
-import { buildLeagueAdminTeamEditPath } from '@/features/leagues/league-routing';
+import { pathTo } from '@/features/app-shell/navigation/pages';
 import { FactList, SectionCard, actionOf, type StatedRefusal } from '@/features/shared/ui';
 import type { SquadDto } from '@/lib/api';
 import { getTeamIconOption } from '../team-icon-catalog';
@@ -11,7 +11,7 @@ export function ManageTeamDetailsSection({ leagueCode, refusal, team }: { league
       padded
       testId="manage-team-general"
       title={displayString('page.teams.manageTeamNameAndIcon')}
-      trailing={[actionOf.edit({ refusal, testId: 'manage-team-edit', to: buildLeagueAdminTeamEditPath(leagueCode, team.id) })]}
+      trailing={[actionOf.edit({ refusal, testId: 'manage-team-edit', to: pathTo('manageTeamEdit', { leagueCode, teamId: team.id }) })]}
     >
       <FactList
         columns={2}

@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { LeagueStatus, SquadStatus } from '@poolmaster/contract';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { Outlet, Route, Routes } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ShellNavigation } from '@/features/app-shell/navigation/shell-navigation';
@@ -47,7 +48,7 @@ bindApiMocks({
 const team = buildLeagueSquad({
   id: 'team-2',
   name: 'Second Team',
-  members: [buildLeagueSquadMember({ id: 'team-membership-2', squadId: 'team-2', userId: 'user-2', user: buildMemberUser({ id: 'user-2', name: 'Morgan Member' }) })],
+  members: [buildLeagueSquadMember({ canPromote: true, id: 'team-membership-2', squadId: 'team-2', userId: 'user-2', user: buildMemberUser({ id: 'user-2', name: 'Morgan Member' }) })],
 });
 const inactiveTeam = buildLeagueSquad({ id: 'team-3', name: 'Retired Rockets', status: SquadStatus.INACTIVE, changeRefusal: 'SQUAD_INACTIVE', members: [], memberCount: 0 });
 
@@ -156,7 +157,7 @@ describe('Commissioner tools › Manage team', () => {
     expect(await dialog.findByText(/commissioner/i, { selector: '[role="alert"], [role="alert"] *' })).toBeInTheDocument();
   });
 
-  it('holds Edit and Invite an owner on an inactive team with the reason, and offers no Inactivate', async () => {
+  it('holds Edit and Invite an owner and Inactivate on an inactive team with the reason', async () => {
     renderTeam('team-3');
 
     const edit = await screen.findByTestId('manage-team-edit');
@@ -164,7 +165,17 @@ describe('Commissioner tools › Manage team', () => {
     expect(edit).toHaveAttribute('aria-disabled', 'true');
     expect(edit).toHaveAccessibleDescription(reason);
     expect(screen.getByTestId('manage-team-owners-invite')).toHaveAccessibleDescription(reason);
-    expect(screen.queryByTestId('manage-team-inactivate')).not.toBeInTheDocument();
+    expect(screen.getByTestId('manage-team-inactivate')).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByTestId('manage-team-inactivate')).toHaveAccessibleDescription(reason);
+  });
+
+  it('offers a commissioner the role change on an owner\'s row', async () => {
+    renderTeam('team-2');
+
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: 'Actions for Morgan Member' }));
+
+    expect(await screen.findByRole('menuitem', { name: /^Make commissioner/ })).toBeInTheDocument();
   });
 
   it('holds Edit, Invite an owner and Inactivate with the reason while the league is inactive', async () => {
