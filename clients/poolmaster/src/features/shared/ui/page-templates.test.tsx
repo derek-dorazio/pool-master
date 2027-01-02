@@ -106,6 +106,13 @@ describe("PublicInviteJoinPage", () => {
     expect(screen.queryByTestId("join-sticky")).not.toBeInTheDocument();
   });
 
+  it("draws the main of several actions last, where a card's row of buttons ends, and the least important first", async () => {
+    renderJoinPage({ actions: () => [createAccount, signIn, actionOf.goes({ label: "How it works", to: "/how-to-play" })] });
+
+    await screen.findByTestId("create");
+    expect(screen.getAllByRole("link").map((link) => link.textContent)).toEqual(["How it works", "Sign in", "Create account"]);
+  });
+
   it("sends a join once however it is pressed: from the bar, then from the row while it is on its way", async () => {
     const { scroll } = stubIntersectionObserver();
     const send = vi.fn((_request: Request) => new Promise<{ id: string }>(() => undefined));

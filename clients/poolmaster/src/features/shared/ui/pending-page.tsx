@@ -46,6 +46,6 @@ export function PageHeaderPlaceholder({ testId }: { testId?: string }) {
 }
 
 /** The stand-in for a page's title while the thing it names is still being read. */
-export function TitlePlaceholder() {
-  return <div aria-hidden="true" className="h-8 w-64 max-w-full animate-pulse rounded-md bg-muted" />;
+export function TitlePlaceholder({ testId }: { testId?: string }) {
+  return <div aria-hidden="true" data-testid={testId} className="h-8 w-64 max-w-full animate-pulse rounded-md bg-muted" />;
 }
