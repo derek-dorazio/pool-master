@@ -1,14 +1,9 @@
 import type { ContestScoringDto,
-  ContestTiebreakerDto,
-  GamePickPreviewRequest,
-  GamePickPreviewResponse,
-  RosterPickPreviewResponse } from '@/lib/api';
+  GamePickPreviewRequest } from '@/lib/api';
 import type { ContestRulesDraft, PreviewRules } from './contest-rules/rules-module';
 import { contestRulesOf } from './contest-type-table';
 import { isPickEmScoring } from './contest-scoring-settings';
-import type { SelectionGroup } from './contest-entry-selection';
-import { getNextBudgetSelectedParticipantIds, getNextSelectedParticipantIds } from './contest-entry-lineup';
-import type { PickEmGame, PickEmWeek } from './pick-em-week';
+import type { PickEmWeek } from './pick-em-week';
 
 /**
  * "Preview picks page" (#1612): the member pick screen for a setup that is not saved yet, from the
@@ -33,28 +28,6 @@ export function previewRulesFor(configuration: ContestRulesDraft, scoring: Conte
 }
 
 /**
- * A setup's week as the pick screen draws it: the commissioner's own trial, with no pick time,
- * result or earlier weeks, and the tiebreaker as typed in the preview, under the setup's
- * tiebreaker (its template's or its contest's, from the API).
- */
-export function toPreviewWeek(preview: GamePickPreviewResponse, tiebreakerValue: number | null, tiebreaker: ContestTiebreakerDto | null): PickEmWeek {
-  return {
-    againstTheSpread: preview.againstTheSpread,
-    gameCount: preview.gameCount,
-    confidenceCount: preview.confidenceCount,
-    confidenceValues: preview.confidenceValues,
-    mode: preview.mode,
-    ownEntry: true,
-    slate: preview.slate,
-    tiebreakerMatchId: preview.tiebreakerMatchId,
-    tiebreaker,
-    tiebreakerValue,
-    games: preview.games.map((game): PickEmGame => ({
-      ...game,
-      revealed: false,
-      pick: game.pick && { ...game.pick, outcome: null, points: null, survivorOutcome: null },
-    })),
-  };
 }
 
 /** The trial as its next read asks for it: the picks that stand, and the one just tapped, which the server takes on them as a save would. */
@@ -72,30 +45,4 @@ export function trialAfter(week: Pick<PickEmWeek, 'games'>, change: GamePickWrit
     }] : [])),
     change,
   };
-}
-
-/**
- * When each trial pick was made, by field row: its place in tap order, so a full tier's swap
- * drops the newest as an entry's does.
- */
-function trialPickedAtById(trialIds: readonly string[]): Map<string, string> {
-  return new Map(trialIds.map((participantId, index) => [participantId, String(index).padStart(4, '0')]));
-}
-
-/**
- * The trial lineup after a tap on a field row, in tap order: a held row is dropped; where the API sends
- * a budget with the lineup a full roster takes no one new, and elsewhere a full tier swaps its newest pick.
- */
-export function nextTrialIds(
-  preview: Pick<RosterPickPreviewResponse, 'lineupSummary'>,
-  group: SelectionGroup,
-  participantId: string,
-  trialIds: readonly string[],
-): string[] {
-  const groupIds = new Set(group.participants.map((participant) => participant.sportEventParticipantId));
-  const nextGroupIds = preview.lineupSummary !== null
-    ? getNextBudgetSelectedParticipantIds(group, participantId)
-    : getNextSelectedParticipantIds(group, participantId, trialPickedAtById(trialIds));
-  const kept = trialIds.filter((id) => !groupIds.has(id) || nextGroupIds.includes(id));
-  return [...kept, ...nextGroupIds.filter((id) => !kept.includes(id))];
 }
