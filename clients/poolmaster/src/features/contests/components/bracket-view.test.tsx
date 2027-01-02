@@ -88,25 +88,12 @@ describe('BracketView on a phone', () => {
   it('switches between up to four parts with the section switch, not a picker', () => {
     renderView({ games: filledBracketGames(), currentRoundNumber: 1, champion: null });
 
-    const parts = within(screen.getByRole('radiogroup', { name: 'Bracket regions' }));
+    const parts = within(screen.getByRole('radiogroup', { name: 'Region' }));
     expect(parts.getAllByRole('radio').map((part) => part.textContent)).toEqual(['East', 'West', 'National Championship']);
     expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
     fireEvent.click(parts.getByRole('radio', { name: 'National Championship' }));
     expect(screen.getByTestId('bracket-middle')).toBeInTheDocument();
     expect(screen.queryByTestId('bracket-round-nav')).not.toBeInTheDocument();
-  });
-
-  it('draws every line at a phone\'s tap size where lines are pressed, and at reading size where they are only viewed', () => {
-    const facts = { games: emptyBracketGames(), currentRoundNumber: 1, champion: null };
-    const line = () => screen.getByTestId(`bracket-game-1-1-team-${TEAMS.duke.sportEventParticipantId}`);
-    const { unmount } = render(<BracketView {...facts} isOwnEntry mode={trialMode(() => undefined)} />);
-    expect(within(screen.getByTestId('bracket-game-2-1')).getByTestId('bracket-game-2-1-open-home')).toHaveAttribute('data-touch-size');
-    expect(line()).toHaveTextContent('Duke');
-    unmount();
-
-    render(<BracketView {...facts} isOwnEntry />);
-    expect(line()).not.toHaveAttribute('data-touch-size');
-    expect(screen.getByTestId('bracket-game-2-1-open-home')).not.toHaveAttribute('data-touch-size');
   });
 
   it('opens before the tournament at the first round', () => {

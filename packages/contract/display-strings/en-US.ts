@@ -4773,7 +4773,6 @@ export const enUS = {
       pickListTitleProgress: '{{title}} · {{progress}}',
       viewRounds: '{{group}} rounds',
       viewWinner: 'Winner',
-      viewRegions: 'Bracket regions',
       viewRegion: 'Region',
       // The league's current contests list.
       currentMakePicks: 'Make your picks',

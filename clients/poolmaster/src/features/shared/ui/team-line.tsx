@@ -20,8 +20,6 @@ export type TeamLineProps = {
   isMirrored?: boolean;
   /** What a press on the line opens on the page (a bracket seat's chooser); it writes nothing. Without it the line is not a button. A line that is picked stands inside a `PickChoice` instead. */
   opens?: () => void;
-  /** A line that is pressed on a phone (a pick, or a seat's chooser): 44px high, its names wrapped instead of cut. */
-  isTouchSize?: boolean;
   testId?: string;
 };
 
@@ -34,7 +32,8 @@ const MARK_CLASS_NAMES: Record<TeamLineMark, string> = {
 /**
  * One team on one line of a bracket (#1753): its seed in a navy square, its name, and once its
  * game is decided a green ✓ or a red ✗ with the name struck through and the real winner in grey.
- * A name too long for its line is cut short and shown whole on hover; a touch-size line wraps it,
+ * A name too long for its line is cut short and shown whole on hover. On a phone a line that is
+ * pressed (inside a `PickChoice`, or with `opens`) is a 44px tap target and wraps its names,
  * since a phone has no hover. The line saves nothing: a
  * line the entry can still pick is what is inside a `PickChoice`, and a line given `opens` is a
  * button that only opens its chooser.
@@ -43,7 +42,6 @@ export function TeamLine({
   actualName = null,
   isMirrored = false,
   isOpen = false,
-  isTouchSize = false,
   mark = "none",
   name,
   opens,
@@ -54,9 +52,13 @@ export function TeamLine({
     "flex h-7 w-full min-w-0 items-center gap-1 rounded-md border bg-card px-1.5 text-xs",
     isMirrored && "flex-row-reverse text-right",
     isOpen ? "border-dashed text-muted-foreground" : MARK_CLASS_NAMES[mark],
-    isTouchSize && "h-auto min-h-11 py-1 leading-tight",
+    // Pressed on a phone (`rules/ux-rules.md` §3): inside a pick choice here, and as its own button below.
+    "max-sm:[[data-pick-choice]_&]:h-auto max-sm:[[data-pick-choice]_&]:min-h-11 max-sm:[[data-pick-choice]_&]:py-1 max-sm:[[data-pick-choice]_&]:leading-tight",
   );
-  const nameClassName = isTouchSize ? "min-w-0 whitespace-normal break-words" : "min-w-0 truncate";
+  const nameClassName = cn(
+    "min-w-0 truncate max-sm:[[data-pick-choice]_&]:whitespace-normal max-sm:[[data-pick-choice]_&]:break-words",
+    opens && "max-sm:whitespace-normal max-sm:break-words",
+  );
   const content = (
     <>
       {seed === null || isOpen ? null : <SeedChip seed={seed} />}
@@ -71,12 +73,11 @@ export function TeamLine({
   if (opens) {
     return (
       <button
-        className={cn(buttonVariants({ size: "xs", variant: "secondary" }), lineClassName, "justify-start font-normal normal-case tracking-normal hover:bg-muted/40", isMirrored && "justify-start")}
+        className={cn(buttonVariants({ size: "xs", variant: "secondary" }), lineClassName, "max-sm:h-auto max-sm:min-h-11 max-sm:py-1 max-sm:leading-tight justify-start font-normal normal-case tracking-normal hover:bg-muted/40", isMirrored && "justify-start")}
         data-mark={isOpen ? undefined : mark}
         data-mirrored={isMirrored || undefined}
         data-open={isOpen || undefined}
         data-testid={testId}
-        data-touch-size={isTouchSize || undefined}
         onClick={opens}
         type="button"
       >
@@ -85,7 +86,7 @@ export function TeamLine({
     );
   }
   return (
-    <div className={lineClassName} data-mark={isOpen ? undefined : mark} data-mirrored={isMirrored || undefined} data-open={isOpen || undefined} data-testid={testId} data-touch-size={isTouchSize || undefined}>
+    <div className={lineClassName} data-mark={isOpen ? undefined : mark} data-mirrored={isMirrored || undefined} data-open={isOpen || undefined} data-testid={testId}>
       {content}
     </div>
   );
