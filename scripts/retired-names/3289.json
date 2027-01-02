@@ -1,0 +1,20 @@
+{
+  "$owners": {
+    "nextTierKey": "epic #3280: #3289: tiersOfCount (the API adds and drops tiers)",
+    "eventTiersSchema": "epic #3280: #3289: ReplaceSportEventTiersRequest (the generated schema)",
+    "eventTiersValuesOf": "epic #3280: #3289: getEventSlotTierSettings",
+    "eventTiersRequestBody": "epic #3280: #3289: ReplaceSportEventTiersRequest",
+    "AutoAssignSportEventTiersRequest": "epic #3280: #3289: ReplaceSportEventTiersRequest (the slot keeps its tier size)",
+    "TIER_SIZE_NOT_FOR_RANGES": "epic #3280: #3289: SPORT_EVENT_TIERS_BY_RANGES",
+    "recordedTierSize": "epic #3280: #3289: slotLayoutOf",
+    "tieredWithProfileAlone": "epic #3280: #3289: isTieredWith"
+  },
+  "nextTierKey": 0,
+  "eventTiersSchema": 0,
+  "eventTiersValuesOf": 0,
+  "eventTiersRequestBody": 0,
+  "AutoAssignSportEventTiersRequest": 0,
+  "TIER_SIZE_NOT_FOR_RANGES": 0,
+  "recordedTierSize": 0,
+  "tieredWithProfileAlone": 0
+}

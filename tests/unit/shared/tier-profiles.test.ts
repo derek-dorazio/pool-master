@@ -264,9 +264,10 @@ describe('ownGroupsOf — what a slot keeps of the three values it is given', ()
     ['the last tier\'s cap', { ...given, lastTierMax: 14 }],
     ['what the last tier takes', { tierCount: 6, tierSize: 10, lastTier: PlatformTierProfileLastTier.ALL_REMAINING } as const],
   ])('keeps the size and the last tier\'s rule when only %s differs from the profile', (_what, tiers) => {
-    const { tierCount: _count, ...groups } = tiers;
+    const own = ownGroupsOf(SIX_OF_TEN_CAPPED, tiers);
 
-    expect(ownGroupsOf(SIX_OF_TEN_CAPPED, tiers)).toEqual(groups);
+    expect(own && { tierCount: tiers.tierCount, ...own }).toEqual(tiers);
+    expect(own).not.toHaveProperty('tierCount');
   });
 });
 

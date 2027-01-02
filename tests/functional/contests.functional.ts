@@ -186,7 +186,7 @@ describe('SDK Functional: Contests and Entries', () => {
     const echoedTiers = configurationResponse.data.contest.sportEvents[0]?.effectiveTiers ?? [];
     expect(echoedTiers).toHaveLength(6);
     expect(echoedTiers[0]).toMatchObject({
-      tierKey: 'A',
+      tierKey: 'tier-1',
       tierNumber: 1,
     });
     expect(echoedTiers.reduce((total, tier) => total + tier.assignments.length, 0)).toBe(80);

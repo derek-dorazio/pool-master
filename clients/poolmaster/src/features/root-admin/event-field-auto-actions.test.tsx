@@ -164,7 +164,6 @@ describe('the Field section\'s automatic tiers and prices', () => {
       expect(autoAssignEventSlotTiersMock).toHaveBeenCalledWith(
         expect.objectContaining({
           path: { eventId: 'evt-1', seasonSlotId: 'slot-1' },
-          body: {},
         }),
       ),
     );
@@ -209,7 +208,7 @@ describe('the Field section\'s automatic tiers and prices', () => {
 
     await waitFor(() =>
       expect(autoAssignEventSlotTiersMock).toHaveBeenCalledWith(
-        expect.objectContaining({ body: {} }),
+        expect.objectContaining({ path: { eventId: 'evt-1', seasonSlotId: 'slot-1' } }),
       ),
     );
     const modal = screen.getByTestId('root-admin-tier-auto-tiers-modal');

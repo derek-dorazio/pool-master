@@ -309,8 +309,8 @@ down: a lesson that was true mid-series may not be by the end.
   sports or leagues sees them.
 - **A league that plays differently from its sport's other leagues.** The tier layout belongs to
   the league's tier profile, not the sport. The profile's tier size is used only while an event
-  keeps the profile's tier count and the field reaches the last tier at that size; otherwise
-  *Auto-assign tiers from odds* spreads the field evenly (an F1 field of 22 on four tiers comes
+  keeps the profile's tier count and the field reaches the last tier at that size, or while a root
+  admin has given the event slot a size of its own; otherwise *Auto-assign tiers from odds* spreads the field evenly (an F1 field of 22 on four tiers comes
   out 6/6/5/5), and release refuses an event with an empty tier.
   So a league on fewer tiers names a profile with that count (or its setup procedure deletes
   tiers), and its tiered preset must count the tiers it plays. A league default in a format other than tiered is fine:

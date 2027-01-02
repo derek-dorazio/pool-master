@@ -39,6 +39,7 @@ import {
 const {
   getEventMock,
   getEventOverviewMock,
+  getEventSlotTierSettingsMock,
   listActivityMock,
   listEventContestsMock,
   listEventSlotParticipantsMock,
@@ -57,6 +58,7 @@ const {
   return {
     getEventMock: vi.fn(),
     getEventOverviewMock: vi.fn(),
+    getEventSlotTierSettingsMock: vi.fn(),
     listActivityMock: vi.fn(),
     listEventContestsMock: vi.fn(),
     listEventSlotParticipantsMock: vi.fn(),
@@ -75,6 +77,7 @@ const {
 bindApiMocks({
   getEvent: getEventMock,
   getEventOverview: getEventOverviewMock,
+  getEventSlotTierSettings: getEventSlotTierSettingsMock,
   listActivity: listActivityMock,
   listEventContests: listEventContestsMock,
   listEventSlotParticipants: listEventSlotParticipantsMock,
@@ -185,6 +188,7 @@ function renderEventPage(path: string, {
   listEventSlotParticipantsMock.mockResolvedValue({ data: { participants: [] } });
   listEventRoundsMock.mockResolvedValue({ data: { rounds: [] } });
   listEventPlayerFieldMock.mockResolvedValue({ data: { players: [] } });
+  getEventSlotTierSettingsMock.mockResolvedValue({ data: { tierCount: 2, tierSize: 10, lastTier: 'ALL_REMAINING', lastTierMax: null, changeRefusal: event.tiersLocked ? 'SPORT_EVENT_TIERS_LOCKED' : null } });
   listEventSlotTiersMock.mockResolvedValue({ data: { tiers: [tierFixture({ id: 'tier-2', tierKey: 'tier-2', tierNumber: 2 }), tierFixture({ id: 'tier-1', tierKey: 'tier-1', tierNumber: 1 })] } });
   return render(
     <QueryClientProvider client={queryClient}>
@@ -674,9 +678,12 @@ describe('Event page Settings: details', () => {
     expect(screen.queryByTestId('root-admin-event-details-public-page')).not.toBeInTheDocument();
   });
 
-  it('opens the event\'s tiers while they can be edited, and offers no edit once they are locked', async () => {
+  it('opens the event\'s tiers when the API says they take a change, and holds Edit with the API\'s reason when it says they do not', async () => {
     const { unmount } = await renderSettings();
-    expect(screen.queryByTestId('root-admin-event-details-edit-tiers')).not.toBeInTheDocument();
+    const tiersRow = screen.getByTestId('root-admin-event-details-tiers');
+    expect(await within(tiersRow).findByText('These tiers are locked.')).toBeInTheDocument();
+    await userEvent.click(within(tiersRow).getByTestId('root-admin-event-details-edit-tiers'));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     unmount();
 
     await renderSettings({ event: tournament({ status: 'DRAFT', tiersLocked: false }) });
