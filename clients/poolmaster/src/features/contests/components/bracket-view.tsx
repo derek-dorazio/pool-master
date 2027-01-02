@@ -271,20 +271,22 @@ function DesktopBracket({ champion, drawing, isOwnEntry, mode, tiebreaker }: Dra
   ) : null);
   return (
     // A box that scrolls cuts whatever is drawn outside its lines, so it keeps room at its edges for a line's focus ring.
-    <div className="relative overflow-x-auto p-1 pb-2" data-layout="desktop" data-testid="bracket-board">
-      <div className="mx-auto flex w-max items-center gap-6">
-        {half(left, false)}
-        {drawing.middle ? (
-          <BracketMiddle
-            champion={champion}
-            columnClassName={DESKTOP_COLUMN}
-            isOwnEntry={isOwnEntry}
-            middle={drawing.middle}
-            mode={mode}
-            tiebreaker={tiebreaker}
-          />
-        ) : null}
-        {half(right, true)}
+    <div className="focus-ring-over">
+      <div className="relative overflow-x-auto p-1 pb-2" data-layout="desktop" data-testid="bracket-board">
+        <div className="mx-auto flex w-max items-center gap-6">
+          {half(left, false)}
+          {drawing.middle ? (
+            <BracketMiddle
+              champion={champion}
+              columnClassName={DESKTOP_COLUMN}
+              isOwnEntry={isOwnEntry}
+              middle={drawing.middle}
+              mode={mode}
+              tiebreaker={tiebreaker}
+            />
+          ) : null}
+          {half(right, true)}
+        </div>
       </div>
     </div>
   );
@@ -358,15 +360,17 @@ function PhoneRegion({ currentRoundNumber, group, mode }: { currentRoundNumber: 
 function PhoneBracket({ champion, currentRoundNumber, drawing, isOwnEntry, mode, tiebreaker }: DrawnBracketProps) {
   const [chosen, setChosen] = useState('region-0');
   const middle = drawing.middle ? (
-    <div className="relative overflow-x-auto p-1">
-      <BracketMiddle
-        champion={champion}
-        columnClassName={PHONE_COLUMN}
-        isOwnEntry={isOwnEntry}
-        middle={drawing.middle}
-        mode={mode}
-        tiebreaker={tiebreaker}
-      />
+    <div className="focus-ring-over">
+      <div className="relative overflow-x-auto p-1">
+        <BracketMiddle
+          champion={champion}
+          columnClassName={PHONE_COLUMN}
+          isOwnEntry={isOwnEntry}
+          middle={drawing.middle}
+          mode={mode}
+          tiebreaker={tiebreaker}
+        />
+      </div>
     </div>
   ) : null;
   if (drawing.regions.length === 0) {

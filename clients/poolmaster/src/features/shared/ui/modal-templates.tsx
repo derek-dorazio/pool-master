@@ -613,7 +613,7 @@ export function ReadOnlyDetailModal({
           className={cn(
             size === "xl"
               ? null
-              : "max-h-96 overflow-auto rounded-lg border border-border bg-background p-4 text-sm text-foreground",
+              : "max-h-96 overflow-auto rounded-lg border border-border bg-background p-4 text-sm text-foreground focus-ring-inset",
             details?.length ? "mt-4" : null,
           )}
           data-boxed={size === "xl" ? undefined : true}
