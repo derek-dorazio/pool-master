@@ -140,14 +140,15 @@ type DropdownMenuItemProps = Unstyled<ComponentPropsWithoutRef<typeof RadixMenu.
 
 /**
  * One flat row, at least 44px tall, that tints when the pointer or keyboard is on it. Choosing it
- * runs `onSelect` and closes the menu. With `aria-disabled` it is drawn off and stays where the
- * keyboard is; its owner ignores the choice. For a link, pass `asChild` and the link as the child.
+ * runs `onSelect` and closes the menu. With `aria-disabled` it stays where the keyboard is
+ * and tints like any other, so its reason can be reached and read; its owner ignores the choice
+ * and mutes its name (`isMuted`), which keeps both lines readable. For a link, pass `asChild` and the link as the child.
  */
 export function DropdownMenuItem({ children, ...props }: DropdownMenuItemProps) {
   return (
     <RadixMenu.Item
       className={cn(
-        "flex min-h-11 min-w-0 cursor-pointer select-none items-center gap-2.5 rounded-md px-2.5 py-2 text-sm text-foreground outline-none transition-colors data-[highlighted]:bg-muted aria-disabled:cursor-not-allowed aria-disabled:opacity-60 aria-disabled:data-[highlighted]:bg-transparent",
+        "group/item flex min-h-11 min-w-0 cursor-pointer select-none items-center gap-2.5 rounded-md px-2.5 py-2 text-sm text-foreground outline-none transition-colors data-[highlighted]:bg-muted aria-disabled:cursor-not-allowed",
       )}
       {...props}
     >
@@ -156,11 +157,14 @@ export function DropdownMenuItem({ children, ...props }: DropdownMenuItemProps) 
   );
 }
 
+/** Muted words, a step darker on the row that is tinted, where the muted grey falls short of 4.5:1. */
+const MUTED_WORDS = "text-muted-foreground group-data-[highlighted]/item:[color:var(--text-secondary)]";
+
 type DropdownMenuItemTextProps = {
   detail?: string | null;
   /** The second line runs on to further lines instead of ending in an ellipsis: a reason the person has to read whole. */
   detailWraps?: boolean;
-  /** A quieter name, such as a league that is not currently active. */
+  /** A quieter name: a league that is not currently active, or an action that is off. */
   isMuted?: boolean;
   name: string;
   /** `danger`: a choice that removes or ends something, such as Delete, in the danger colour. */
@@ -174,7 +178,7 @@ export function DropdownMenuItemText({ detail, detailWraps = false, isMuted = fa
       <span
         className={cn(
           "block truncate font-semibold",
-          isMuted && "text-muted-foreground",
+          isMuted && MUTED_WORDS,
           tone === "danger" && "text-destructive",
         )}
         data-muted={isMuted || undefined}
@@ -182,7 +186,7 @@ export function DropdownMenuItemText({ detail, detailWraps = false, isMuted = fa
       >
         {name}
       </span>
-      {detail ? <span className={cn("block text-xs text-muted-foreground", detailWraps ? "whitespace-normal" : "truncate")}>{detail}</span> : null}
+      {detail ? <span className={cn("block text-xs", MUTED_WORDS, detailWraps ? "whitespace-normal" : "truncate")}>{detail}</span> : null}
     </span>
   );
 }
