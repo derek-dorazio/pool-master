@@ -471,4 +471,12 @@ describe('ChampionshipService (#863)', () => {
     expect(profiles.championshipProfiles.map((row) => [row.profile.code, row.countedContestCount])).toEqual([['ALL_CONTESTS', 2], ['CUP_CONTESTS', 1]]);
     expect(profiles.finalContestCount).toBe(2);
   });
+
+  it('fails what the settings pick from, naming the profile, when the league\'s points profile is not found, never answering without the points it is on', async () => {
+    const { cups, service } = build();
+    const { profiles } = cups.pointsProfiles;
+    profiles.splice(profiles.findIndex(({ id }) => id === STANDARD_PROFILE.id), 1);
+
+    await expect(service.listProfiles(LEAGUE, 2026)).rejects.toThrow(`Points profile ${STANDARD_PROFILE.id} of league ${LEAGUE} was not found.`);
+  });
 });

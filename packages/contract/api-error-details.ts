@@ -25,6 +25,7 @@ export interface ApiErrorDetailsByCode {
   LEAGUE_CODE_CONFLICT: LeagueCodeRefusalDetails;
   LEAGUE_CODE_RESERVED: LeagueCodeRefusalDetails;
   LEAGUE_FEATURE_SWITCHED_OFF: PlanFeatureRefusalDetails;
+  LEAGUE_PLAN_BELOW_PREVIEW: LeaguePlanRefusalDetails;
   LOCALE_UNKNOWN: LocaleRefusalDetails;
   LEAGUE_PLAN_BELOW_PREVIEW: LeaguePlanRefusalDetails;
   PLAN_FEATURE_NOT_INCLUDED: PlanFeatureRefusalDetails;
@@ -33,6 +34,8 @@ export interface ApiErrorDetailsByCode {
   PLATFORM_TIER_PROFILE_TIER_TOO_SMALL: PlayoffTierTooSmallDetails;
   PROFILE_FIRST_SOURCES_DIFFER: ProfileFirstSourcesRefusalDetails;
   POINTS_PROFILE_NOT_ALLOWED: PointsProfileRefusalDetails;
+  POINTS_PROFILE_NOT_ALLOWED: PointsProfileRefusalDetails;
+  PROFILE_FIRST_SOURCES_DIFFER: ProfileFirstSourcesRefusalDetails;
   PROVIDER_CLUTCH_CARD_RUNNING: ClutchCardsRunningDetails;
   PROVIDER_SWITCH_NOT_READY: ProviderSwitchNotReadyDetails;
   SPORT_LEAGUE_CLUTCH_CARD_RUNNING: ClutchCardsRunningDetails;
@@ -75,6 +78,7 @@ const DETAILED_ERROR_CODES: Readonly<Record<DetailedErrorCode, true>> = {
   LEAGUE_CODE_CONFLICT: true,
   LEAGUE_CODE_RESERVED: true,
   LEAGUE_FEATURE_SWITCHED_OFF: true,
+  LEAGUE_PLAN_BELOW_PREVIEW: true,
   LOCALE_UNKNOWN: true,
   LEAGUE_PLAN_BELOW_PREVIEW: true,
   PLAN_FEATURE_NOT_INCLUDED: true,
@@ -83,6 +87,8 @@ const DETAILED_ERROR_CODES: Readonly<Record<DetailedErrorCode, true>> = {
   PLATFORM_TIER_PROFILE_TIER_TOO_SMALL: true,
   PROFILE_FIRST_SOURCES_DIFFER: true,
   POINTS_PROFILE_NOT_ALLOWED: true,
+  POINTS_PROFILE_NOT_ALLOWED: true,
+  PROFILE_FIRST_SOURCES_DIFFER: true,
   PROVIDER_CLUTCH_CARD_RUNNING: true,
   PROVIDER_SWITCH_NOT_READY: true,
   SPORT_LEAGUE_CLUTCH_CARD_RUNNING: true,

@@ -7,19 +7,6 @@ import { formatAndList, formatCupPoints, formatDateDisplay, formatDayDisplay, fo
 /** How many lines fit the race chart: one per chart colour. Layout only; the API's order says which squads come first. */
 export const RACE_CHART_SQUADS = 5;
 
-export type Movement = { label: string; description: string; direction: 'up' | 'down' | 'none' };
-
-/** A squad's movement since before the latest counted contest: "▲2", "▼1", or "–" for none yet. */
-export function describeMovement(movement: number | null): Movement {
-  if (movement === null || movement === 0) {
-    return { label: '–', description: movement === null ? displayString('page.championships.cupNoMovement') : displayString('page.championships.cupNoChange'), direction: 'none' };
-  }
-  const places = Math.abs(movement);
-  return movement > 0
-    ? { label: `▲${places}`, description: displayString('page.championships.cupUp', { count: places }), direction: 'up' }
-    : { label: `▼${places}`, description: displayString('page.championships.cupDown', { count: places }), direction: 'down' };
-}
-
 /** What the greyed "If it ended now" column shows for a squad: "2nd · 25", "T1 · 72.5". */
 export function formatProjectedStanding(
   row: Pick<CupProjectedStandingDto, 'position' | 'tied' | 'points'>,

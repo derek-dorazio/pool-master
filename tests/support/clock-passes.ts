@@ -43,14 +43,14 @@ export async function moveEventStart(prisma: PrismaClient, sportEventId: string,
   if (after === null) throw new Error(`Sport event ${sportEventId} lost its slots' dates.`);
   await seedUnit(prisma, async () => adaptersOver(prisma).sportEvents.edit(sportEventId, { startDate: after.startDate, end: after.end }));
   // The locks move with the starts (#3078): the clock standing in for a test's, no lock has passed
-  // until the dates move past it, so each follows its start as the lock-time job moves a lock ahead.
+  // until the dates move past it, so each follows its start as the lock-time writer moves a lock ahead.
   await refreshEventLockRows(prisma, [sportEventId], BEFORE_EVERY_LOCK, 'queued');
   return after;
 }
 
 /**
  * The clock passing a Season slot's kickoffs (#3078): its Games' matches are fed kicked off a
- * minute before `at` (now by default), as the feed reports a kickoff, and the lock-time job locks
+ * minute before `at` (now by default), as the feed reports a kickoff, and the lock-time writer locks
  * them and the slot there, queuing the go-live its moved lock asks for. Its contests then go live
  * at that lock, as they would once the clock reached it. The slot's own posted start is left as it was.
  */

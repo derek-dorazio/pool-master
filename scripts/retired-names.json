@@ -1030,7 +1030,18 @@
     "customPointsMax": "epic #4236: #4267: the request schema's bounds on customPoints",
     "customPointsMaxPlaces": "epic #4236: #4267: the request schema's bounds on customPoints",
     "parseCustomPoints": "epic #4236: #4267: the shared form's numbers field",
-    "CustomPointsLimits": "epic #4236: #4267: the request schema"
+    "CustomPointsLimits": "epic #4236: #4267: the request schema",
+    "REFRESH_SEASON_SLOT_DATES": "epic #4476: #4550: the REFRESH_EVENT_DERIVATIONS job, which calls EventDerivations",
+    "REFRESH_EVENT_LOCKS": "epic #4476: #4550: the REFRESH_EVENT_DERIVATIONS job, which calls EventDerivations",
+    "REFRESH_SLOT_TIEBREAKERS": "epic #4476: #4550: the REFRESH_EVENT_DERIVATIONS job, which calls EventDerivations",
+    "RefreshSeasonSlotDatesJobPayloadSchema": "epic #4476: #4550: the REFRESH_EVENT_DERIVATIONS job, which calls EventDerivations",
+    "RefreshEventLocksJobPayloadSchema": "epic #4476: #4550: the REFRESH_EVENT_DERIVATIONS job, which calls EventDerivations",
+    "RefreshSlotTiebreakersJobPayloadSchema": "epic #4476: #4550: the REFRESH_EVENT_DERIVATIONS job, which calls EventDerivations",
+    "refreshBracketWrittenSlotDatesHandler": "epic #4476: #4550: the REFRESH_EVENT_DERIVATIONS job, which calls EventDerivations",
+    "refreshBracketWrittenLocksHandler": "epic #4476: #4550: the REFRESH_EVENT_DERIVATIONS job, which calls EventDerivations",
+    "refreshBracketWrittenSlotTiebreakersHandler": "epic #4476: #4550: the REFRESH_EVENT_DERIVATIONS job, which calls EventDerivations",
+    "refreshLockProfileLocksHandler": "epic #4476: #4550: the REFRESH_EVENT_DERIVATIONS job, which calls EventDerivations",
+    "refreshEventLocks": "epic #4476: #4550: EventDerivations, whose lock step is LockTimeService.refreshHeldEventLocks"
   },
   "ROUND_NAMES_FROM_FINAL": 0,
   "roundLabel": 0,
@@ -2061,5 +2072,16 @@
   "customPointsMax": 0,
   "customPointsMaxPlaces": 0,
   "parseCustomPoints": 0,
-  "CustomPointsLimits": 0
+  "CustomPointsLimits": 0,
+  "REFRESH_SEASON_SLOT_DATES": 0,
+  "REFRESH_EVENT_LOCKS": 0,
+  "REFRESH_SLOT_TIEBREAKERS": 0,
+  "RefreshSeasonSlotDatesJobPayloadSchema": 0,
+  "RefreshEventLocksJobPayloadSchema": 0,
+  "RefreshSlotTiebreakersJobPayloadSchema": 0,
+  "refreshBracketWrittenSlotDatesHandler": 0,
+  "refreshBracketWrittenLocksHandler": 0,
+  "refreshBracketWrittenSlotTiebreakersHandler": 0,
+  "refreshLockProfileLocksHandler": 0,
+  "refreshEventLocks": 0
 }
