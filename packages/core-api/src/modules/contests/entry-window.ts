@@ -341,7 +341,7 @@ export function matchPickLocksAt(pickWindow: PickWindow, sportEvent: EventTiming
 }
 
 /**
- * Whether a pick on one game can change (#716), under the engine's pick window: until the event's
+ * Whether a pick on one game can change (#716), under the contest type's pick window: until the event's
  * window locks, or until that game's own lock while the contest takes picks and the event is not
  * over. A game with no lock yet (a later round's game not yet timed) takes no pick (#3078).
  */
@@ -363,7 +363,7 @@ export function areMatchPicksOpen(
   }
 }
 
-/** When a slot's picks close, by the engine's pick window: all together at the window's lock, or each at its own game's, so the last game's closes the slot. */
+/** When a slot's picks close, by the contest type's pick window: all together at the window's lock, or each at its own game's, so the last game's closes the slot. */
 export type SlotPicksClose =
   | { pickWindow: typeof PickWindow.UNTIL_EVENT_START }
   | { pickWindow: typeof PickWindow.UNTIL_MATCH_START; gameToLock: boolean };
@@ -473,16 +473,19 @@ export function lockedOnlyPick<Picked extends { sportEventRoundMatchId: string }
 /**
  * Whether a pick on one game is visible to everyone in the league (#716). Under a game-by-game
  * window each pick is revealed at its own game's kickoff, so a Thursday pick shows while the
- * Sunday picks stay hidden; otherwise the event's picks are revealed together.
+ * Sunday picks stay hidden; otherwise the event's picks are revealed together. A contest type with no picks (a null window)
+ * reveals none.
  */
 export function areMatchPicksRevealed(
-  pickWindow: PickWindow,
+  pickWindow: PickWindow | null,
   contest: Pick<Contest, 'status' | 'drawnAt'>,
   sportEvent: EventTiming,
   match: MatchLock,
   now: Date,
 ): boolean {
   switch (pickWindow) {
+    case null:
+      return false;
     case PickWindow.UNTIL_EVENT_START:
       return areEventPicksRevealed(contest, sportEvent, now);
     case PickWindow.UNTIL_MATCH_START:

@@ -60,7 +60,7 @@ export function AppFrame({ home, chooser, end, navigation, footerLinks, children
       >
         {displayString("page.appShell.appFrameSkipToContent")}
       </a>
-      <header className="border-b-4 border-primary bg-surface-inverse text-on-inverse shadow-lg">
+      <header className="border-b-4 border-primary bg-surface-inverse text-on-inverse shadow-lg" data-surface="inverse">
         <div className="mx-auto grid max-w-6xl grid-cols-[minmax(0,1fr)_auto] items-center gap-x-4 gap-y-3 px-4 py-4 sm:px-6 sm:py-5 lg:flex lg:justify-between">
           <div className="flex min-w-0 flex-1 items-center gap-5 max-lg:contents">
             {/* The brand goes home (#1395), so every page has a way back there. */}
@@ -68,7 +68,7 @@ export function AppFrame({ home, chooser, end, navigation, footerLinks, children
               <span className="hidden sm:inline">
                 <StatusBadge tone="brandTagline">{PRODUCT_TAGLINE}</StatusBadge>
               </span>
-              <Text as="div" hoverTone="primary" variant="wordmark">{PRODUCT_NAME}</Text>
+              <Text as="div" hoverTone="accent" variant="wordmark">{PRODUCT_NAME}</Text>
             </Link>
             {chooser ? (
               // Its own full-width row on a phone, so the bar never runs wider than the screen.
@@ -80,7 +80,7 @@ export function AppFrame({ home, chooser, end, navigation, footerLinks, children
           <div className="col-start-2 row-start-1 flex items-center justify-end gap-3" data-testid="app-frame-end">
             {end.links !== undefined
               ? end.links.map((link) => (
-                <Text asChild hoverTone="primary" key={link.testId} variant="nav">
+                <Text asChild hoverTone="accent" key={link.testId} variant="nav">
                   <Link data-testid={link.testId} to={link.to}>{link.label}</Link>
                 </Text>
               ))

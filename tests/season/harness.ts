@@ -84,7 +84,7 @@ export async function startSeasonServer(options: { apiKey?: string; certPath: st
     DATABASE_URL: SEASON_DATABASE_URL,
     SEASON_SERVER_STATE_FILE: stateFile,
     NODE_EXTRA_CA_CERTS: options.certPath,
-    JWT_SECRET: 'season-suite-jwt-secret',
+    JWT_SECRET: 'season-suite-jwt-secret-for-every-run',
     FIRST_ROOT_ADMIN_EMAIL: ROOT_ADMIN.email,
     FIRST_ROOT_ADMIN_USERNAME: ROOT_ADMIN.username,
     FIRST_ROOT_ADMIN_PASSWORD: ROOT_ADMIN.password,

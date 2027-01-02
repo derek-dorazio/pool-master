@@ -999,7 +999,7 @@ async function buildTestApp(prisma: AppDatabase): Promise<FastifyInstance> {
     jobLock: new PostgresJobLock(TEST_DATABASE_CREDENTIAL, testApp.log),
     cdn,
     emailEvents: {
-      verifier: new SnsMessageVerifier({ now, maxAgeMs: TEST_TUNING.email.noticeMaxAgeMs, fetchCertificate: integrationSns.fetchCertificate }),
+      verifier: new SnsMessageVerifier({ now, maxAgeMs: TEST_TUNING.email.noticeMaxAgeMs, failedFetchKeptMs: TEST_TUNING.email.failedCertificateKeptMs, fetchCertificate: integrationSns.fetchCertificate }),
       topicArn: TEST_TOPIC_ARN,
       // The app's own confirmer over a stand-in transport, so a confirmation inside a unit of work is refused (#3005).
       confirmSubscription: (subscribeUrl) => visitSubscribeUrl(subscribeUrl, { retryWaitsMs: TEST_TUNING.retry.tryHardMs, timeoutMs: TEST_TUNING.timeout.outboundCallMs }, () => {

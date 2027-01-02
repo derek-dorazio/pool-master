@@ -4,7 +4,7 @@ import {
   autoAssignEventSlotTiers,
   createContest,
   enterContest,
-  listContestOfferings,
+  getCreateContestSetUp,
   listEventParticipants,
   openContest,
   releaseEvent,
@@ -12,9 +12,10 @@ import {
   updateEvent,
 } from '@poolmaster/contract/sdk';
 import { ContestStatus, ContestType, ScoringDefinition, Sport, TemplateCoverageMode, type ContestScoring } from '@poolmaster/shared/domain';
-import { ContestEntryResponseSchema, ContestOfferingListResponseSchema } from '@poolmaster/shared/dto';
+import { ContestEntryResponseSchema, CreateContestSetUpResponseSchema } from '@poolmaster/shared/dto';
 import { expectDefined } from '../support/expect-defined';
 import { expectMatchesSchema } from '../support/expect-matches-schema';
+import { setUpStartsOf } from '../support/set-up-starts';
 import { strangerOnReleasedField } from '../support/unreachable-states';
 import { sportRowKeys } from '../support/sport-rows';
 import { unmappedRoundSlotsFor, unmappedSlotFor } from '../support/sync-slots';
@@ -134,8 +135,8 @@ describe('SDK Functional: Full-tournament tiered pool', () => {
     const pool = await seasonPool('Short', ['Gonzaga', 'Duke', 'Houston', 'Vermont']);
     const { commissioner, league } = await buildLeagueWithCommissioner({ displayName: 'Short Commissioner', leagueName: `Short League ${RUN}` });
     const c = commissioner.client;
-    const offerings = expectMatchesSchema(ContestOfferingListResponseSchema, (await listContestOfferings({ throwOnError: false, client: c, path: { id: league.id }, query: { sportEventId: pool.eventId } })).data).offerings;
-    expect(offerings.filter((offering) => offering.templateId === pool.templateId)).toEqual([]);
+    const starts = setUpStartsOf(expectMatchesSchema(CreateContestSetUpResponseSchema, (await getCreateContestSetUp({ throwOnError: false, client: c, path: { id: league.id }, query: { sportEventId: pool.eventId } })).data));
+    expect(starts.filter((start) => start.templateId === pool.templateId)).toEqual([]);
     expectFunctionalError(
       await createContest({ throwOnError: false, client: c, path: { id: league.id }, body: contestBody(pool) }),
       { status: 409, code: 'CONTEST_SEASON_TEAMS_NOT_VALUED' },
@@ -152,8 +153,8 @@ describe('SDK Functional: Full-tournament tiered pool', () => {
     expect(seasonTeams.map((team) => team.team.name).sort()).toEqual(['Baylor', ...BRACKET.map((team) => team.name)].map((name) => `${name} ${RUN}`).sort());
     const { commissioner, league } = await buildLeagueWithCommissioner({ displayName: 'Unplaced Commissioner', leagueName: `Unplaced League ${RUN}` });
     const c = commissioner.client;
-    const offerings = expectMatchesSchema(ContestOfferingListResponseSchema, (await listContestOfferings({ throwOnError: false, client: c, path: { id: league.id }, query: { sportEventId: pool.eventId } })).data).offerings;
-    expect(offerings.filter((offering) => offering.templateId === pool.templateId)).toEqual([]);
+    const starts = setUpStartsOf(expectMatchesSchema(CreateContestSetUpResponseSchema, (await getCreateContestSetUp({ throwOnError: false, client: c, path: { id: league.id }, query: { sportEventId: pool.eventId } })).data));
+    expect(starts.filter((start) => start.templateId === pool.templateId)).toEqual([]);
     expectFunctionalError(
       await createContest({ throwOnError: false, client: c, path: { id: league.id }, body: contestBody(pool) }),
       { status: 409, code: 'CONTEST_SEASON_TEAMS_NOT_VALUED' },
@@ -166,8 +167,8 @@ describe('SDK Functional: Full-tournament tiered pool', () => {
     const pool = await seasonPool('Full', BRACKET.map((team) => team.name));
     const { commissioner, league } = await buildLeagueWithCommissioner({ displayName: 'Full Commissioner', leagueName: `Full League ${RUN}` });
     const c = commissioner.client;
-    const offerings = expectMatchesSchema(ContestOfferingListResponseSchema, (await listContestOfferings({ throwOnError: false, client: c, path: { id: league.id }, query: { sportEventId: pool.eventId } })).data).offerings;
-    expect(offerings.some((offering) => offering.templateId === pool.templateId && offering.sportEventId === pool.eventId)).toBe(true);
+    const starts = setUpStartsOf(expectMatchesSchema(CreateContestSetUpResponseSchema, (await getCreateContestSetUp({ throwOnError: false, client: c, path: { id: league.id }, query: { sportEventId: pool.eventId } })).data));
+    expect(starts.some((start) => start.templateId === pool.templateId)).toBe(true);
     const made = await createContest({ throwOnError: false, client: c, path: { id: league.id }, body: contestBody(pool) });
     expect(made.response?.status).toBe(201);
     const contestId = expectDefined(made.data).contest.id;

@@ -2109,8 +2109,9 @@ export interface ContestEntryRepository {
   findIdsByContestAndSquad(contestId: string, squadId: string): Promise<string[]>;
   /**
    * The squad's entries in the contests, drafts included, in entry-number order within each
-   * contest (#1197): one read for a squad's entries across a league's current contests. Every row is
-   * the asked squad's, so none names it.
+   * contest (#1197): one read for a squad's entries across a league's current contests, or in the one contest
+   * whose entry list says where the reader's own stand (#4593). Every row is the asked squad's, so
+   * none names it.
    * Don't use for: every squad's entries (`findOnRosterBoards`, `findSubmittedOfContests`), or one
    * entry (`findById`).
    */

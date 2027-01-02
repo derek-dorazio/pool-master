@@ -77,7 +77,7 @@ export class ParticipantFactEntries {
     const changed = sent.filter((each) => !sameAsHeld(each));
     if (editChangesNothing(changed.length, beside)) throw new CodedError('ADMIN_OVERRIDE_SAME_AS_FEED', `Participant ${participantId} already holds every value sent.`);
     if (changed.length === 0) return;
-    if (admin.note === null) throw new CodedError('ADMIN_OVERRIDE_NOTE_REQUIRED', 'A correction of a participant\'s name, nationality or status needs a note saying why.');
+    if (admin.note === null) throw new CodedError('ADMIN_OVERRIDE_NOTE_REQUIRED', 'A correction of a participant\'s name, nationality or status needs a note saying why.', { field: 'note' });
     const source = { kind: 'ADMIN', userId: admin.userId, note: admin.note } as const;
     const standing = await this.deps.overrides.standingOverridesOf(changed.map(({ fact }) => ({ fact, subjectId: participantId })));
     const decided = changed.map((each) => ({ each, decision: decide(each, standing.find((override) => override.fact === each.fact) ?? null) }));

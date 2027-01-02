@@ -8,7 +8,7 @@ import { readMailSettings, readSystemConfig, SystemConfigError } from '../../../
 import { backgroundJobRunnerTuning } from '../../../packages/core-api/src/composition/background-job-runner-tuning';
 import { emailTemplateOf } from '../../support/email-template-definitions';
 
-const SECRET = 'a-secret-nobody-should-read';
+const SECRET = 'a-secret-nobody-should-ever-read-in-a-log';
 /** What every start needs, wherever it is. */
 const REQUIRED = { POOLMASTER_ENVIRONMENT: 'development', JWT_SECRET: SECRET, DATABASE_URL: `postgresql://app:${SECRET}@db.example:5432/app` };
 const read = (env: Record<string, string> = {}) => readSystemConfig({ ...REQUIRED, ...env });
@@ -123,6 +123,18 @@ describe('the credentials', () => {
         expect(refusalOf({ ...REQUIRED, BALLDONTLIE_API_KEY: 'key', POOLMASTER_ENVIRONMENT: environment, [name]: value })).toContain(`${name} is required and has no default`);
       }
     }
+  });
+
+  it('refuses to start anywhere on a signing secret under 32 characters, which could be guessed from one token, and never shows it', () => {
+    const short = 'x'.repeat(31);
+    for (const environment of ['development', 'qa']) {
+      const refusal = refusalOf({ ...REQUIRED, BALLDONTLIE_API_KEY: 'key', POOLMASTER_ENVIRONMENT: environment, JWT_SECRET: ` ${short} ` });
+      expect(refusal).toContain('JWT_SECRET must be at least 32 characters');
+      expect(refusal).not.toContain(short);
+    }
+
+    expect(read({ JWT_SECRET: 'x'.repeat(32) }).credentials.jwtSecret.reveal()).toBe('x'.repeat(32));
+    expect(refusalOf({ ...REQUIRED, JWT_SECRET: '' })).not.toContain('at least 32 characters');
   });
 
   it('refuses to start a deployed task without the feed\'s key, while a local one starts with the feed off', () => {

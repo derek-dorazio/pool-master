@@ -66,9 +66,7 @@ function EntryStanding({ contest, isMine, slot, standing }: {
       />
       {isMissedWeek ? <Notice data-testid="entry-result-missed-week">{displayString('page.contests.pickEmMissedNothing')}</Notice> : (
         <SectionCard headingLevel={3} testId="entry-result-picks" title={displayString(isBracket ? 'page.contests.bracketTitle' : 'page.contests.pickEmPicks')}>
-          <div className="[--lineup-surface:var(--card)]">
-            <EntryStandingBody contest={contest} entry={standing} isMine={isMine} />
-          </div>
+          <EntryStandingBody contest={contest} entry={standing} isMine={isMine} />
         </SectionCard>
       )}
     </>

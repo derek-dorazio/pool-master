@@ -1387,9 +1387,10 @@ counted per league, by severity, in the Sports page's Issues column. `listProvid
 sends them errors first, then warnings, then information only, and marks each `needsAction` (OPEN,
 and an ERROR or a WARNING: `providerSyncFindingNeedsAction`); `countProviderSyncFindings` counts
 the same findings for the Findings menu item. `listFindings` (`GET /api/v1/ingestion/findings`,
-#3309) is the one Findings read over both sources: these findings, and the background jobs that
-failed for good and need a root admin (`docs/BACKGROUND-JOBS.md` *Activity*), each a row with its
-source; the count includes those jobs, with `withoutSportLeague` for a job about no league.
+#3309) is the one Findings read over every source: these findings, the background jobs that
+failed for good and need a root admin (`docs/BACKGROUND-JOBS.md` *Activity*), and the kinds of
+system email we failed to send (#4595, `docs/EMAIL-DELIVERY.md`), each a row with its source; the
+count includes those jobs and kinds, with `withoutSportLeague` for what is about no league.
 `listProviderSyncFindings` retires once the Findings page reads `listFindings`. The Open tab lists those that need an action, each
 closed in its row with the actions the API offers, and shows the information-only ones once asked. Each finding names its sport league; its event, Provider row and the feed's raw value
 (`provider_value`) are there when its kind has them.
