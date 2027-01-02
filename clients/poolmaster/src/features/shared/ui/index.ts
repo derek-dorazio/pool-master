@@ -33,7 +33,6 @@ export { LockedChoice } from "./locked-choice";
 export { ConfirmDialog, type ConfirmationInput, type ConfirmDialogProps } from "./modal-templates";
 export { DataGrid, type DataGridDetailRow, type DataGridRowTone, type DataGridViews } from "./data-grid";
 export {
-  isSpanToNow,
   type DataGridColumnOptions,
   type DataGridColumns,
   type DataGridColumnType,
