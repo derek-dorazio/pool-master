@@ -311,7 +311,7 @@ describe('RootAdminPricingPage', () => {
     expect(await screen.findByText(BAND_CHANGED)).toBeInTheDocument();
   });
 
-  it('closes a band\'s form and says the band has changed when its save is refused because another admin removed that band', async () => {
+  it('closes a band\'s form and says the change was not saved when its save is refused because another admin removed that band', async () => {
     seed();
     renderPage();
     await userEvent.click(await screen.findByTestId('root-admin-bands-PRO-100-edit'));
@@ -325,7 +325,7 @@ describe('RootAdminPricingPage', () => {
     await userEvent.click(screen.getByTestId(`${BAND}-save`));
 
     await waitFor(() => expect(screen.queryByTestId(`${BAND}-dialog`)).not.toBeInTheDocument());
-    expect(await screen.findByText(BAND_CHANGED)).toBeInTheDocument();
+    expect(await screen.findByText('That band has changed, so your change was not saved. The list shows the bands as they are now.')).toBeInTheDocument();
     expect(screen.queryByTestId('root-admin-bands-PRO-100')).not.toBeInTheDocument();
   });
 

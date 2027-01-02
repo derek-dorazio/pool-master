@@ -35,15 +35,22 @@ export function ExpansionBandsSection({ plan }: { plan: LeaguePlan }) {
   // by this admin's last save or by someone else's. The form closes, whatever it held or was
   // refused, and the app says why, since a form that shuts without a word reads as a fault.
   const isGone = group !== undefined && typeof open === 'number' && !group.value.expansionPrices[plan].some((band) => band.entriesPerContest === open);
-  // How many forms have closed this way: each one is said once, after the draw that closed it.
-  const [closedAsGone, setClosedAsGone] = useState(0);
+  // Whether the open form has sent a save: one that closes this way after it was refused says the change did not go in.
+  const [hasSent, setHasSent] = useState(false);
+  // The forms that have closed this way, counted: each one is said once, after the draw that closed it.
+  const [closedAsGone, setClosedAsGone] = useState({ times: 0, afterASave: false });
   if (isGone) {
     setOpen(null);
-    setClosedAsGone(closedAsGone + 1);
+    setHasSent(false);
+    setClosedAsGone({ times: closedAsGone.times + 1, afterASave: hasSent });
   }
   useEffect(() => {
-    if (closedAsGone > 0) showToast({ title: displayString('page.billing.bandChanged') });
+    if (closedAsGone.times > 0) showToast({ title: displayString(closedAsGone.afterASave ? 'page.billing.bandChangedNotSaved' : 'page.billing.bandChanged') });
   }, [closedAsGone]);
+  const close = () => {
+    setOpen(null);
+    setHasSent(false);
+  };
   const testId = `root-admin-bands-${plan}`;
 
   return (
@@ -85,7 +92,7 @@ export function ExpansionBandsSection({ plan }: { plan: LeaguePlan }) {
               })}
             </SectionRows>
           )}
-          {open === null ? null : <ExpansionBandDialog onClose={() => setOpen(null)} plan={plan} size={open === 'new' ? undefined : open} />}
+          {open === null ? null : <ExpansionBandDialog onClose={close} onSend={() => setHasSent(true)} plan={plan} size={open === 'new' ? undefined : open} />}
         </>
       )}
     </SectionCard>

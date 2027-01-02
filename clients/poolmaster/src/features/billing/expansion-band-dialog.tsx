@@ -12,6 +12,8 @@ type ExpansionBandDialogProps = {
   /** The size of the band being changed, which names it among its plan's; none for a new one. */
   size?: ExpansionPrice['entriesPerContest'];
   onClose: () => void;
+  /** Told each time the form sends its save, so the section can say a change did not go in if the band is gone when the answer comes. */
+  onSend: () => void;
   plan: LeaguePlan;
 };
 
@@ -22,7 +24,7 @@ type ExpansionBandDialogProps = {
  * the version its save is checked against are one answer's; the section closes the form when no
  * band of that size is left.
  */
-export function ExpansionBandDialog({ onClose, plan, size }: ExpansionBandDialogProps) {
+export function ExpansionBandDialog({ onClose, onSend, plan, size }: ExpansionBandDialogProps) {
   const bandIn = (group: BillingSettingsGroup) => group.value.expansionPrices[plan].find((each) => each.entriesPerContest === size);
   return (
     <FormDialog
@@ -34,7 +36,10 @@ export function ExpansionBandDialog({ onClose, plan, size }: ExpansionBandDialog
       onClose={onClose}
       open
       reads={settingsGroupRead('BILLING_CONFIG')}
-      request={(next, group) => settingsSave(group, withExpansionBand(group.value, plan, bandIn(group), next))}
+      request={(next, group) => {
+        onSend();
+        return settingsSave(group, withExpansionBand(group.value, plan, bandIn(group), next));
+      }}
       schema={zExpansionPrice}
       testId="root-admin-expansion-band"
       title={displayString(size !== undefined ? 'page.billing.bandEditTitle' : 'page.billing.bandAddTitle', { plan: enumLabel('LeaguePlan', plan) })}
