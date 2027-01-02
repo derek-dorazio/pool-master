@@ -99,13 +99,14 @@ type FormDialogProps<Schema extends FormSchema, TAnswer, TRequest extends WriteR
  *     field, is }` (shown only for those values of another field; unsent and unchecked while
  *     hidden). On `select`, `number`, `money` and `choice`: `proposes`, which fills another field
  *     from rows an API read gave until the person sets that field themselves.
- * - `reads`: only for a dialog whose choices are not on the page, because most visits never open
- *   it. Give it the read's generated query options, as `Page` takes them, and `fields`, `values`
+ * - `reads`: for a dialog whose choices are not on the page, because most visits never open it,
+ *   and for one whose save is checked against the version it read (a settings group): that form
+ *   must start from the newest answer and keep it until it closes. Give it the read's generated query options, as `Page` takes them, and `fields`, `values`
  *   and `request` are handed the data. The reads run only while the dialog is open. Until they
  *   answer, the dialog stands open with the loading line, or the failed line with Try again, in the
  *   fields' place; Save is off and leaving asks nothing. The form then starts once from that
  *   answer with the keyboard on its first field, and no later answer touches it: the dialog closes
- *   after a save, so the next opening reads again. Not for something the page already holds, nor
+ *   after a save, so the next opening reads again. Not for anything else the page already holds, nor
  *   for a dialog that only shows a read (`ReadOnlyDetailModal`).
  * - A request that is one of several shapes is given as it is generated, a union. The form draws,
  *   checks and sends only the fields of the shape its values are in, and reads "(optional)" and

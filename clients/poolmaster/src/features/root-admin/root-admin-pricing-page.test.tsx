@@ -347,6 +347,37 @@ describe('RootAdminPricingPage', () => {
     expect(expectedVersion(1)).toBe(SAVED_AT);
   });
 
+  it('opens Payments on what was just saved, and checks its next save against that version, when it is opened again before the settings are read again', async () => {
+    const NEWER = '2027-01-02T10:00:00.000Z';
+    const saved = { ...billingGroup({ ...BILLING, paymentsEnabled: true }), updatedAt: NEWER };
+    const held: (() => void)[] = [];
+    seed();
+    mocks.updateSettingsGroup.mockImplementation(() => {
+      // The read the save starts is held, so the cache still holds the settings from before it.
+      mocks.getSettingsGroup.mockImplementation(({ path }: { path: { key: string } }) => new Promise((resolve) => {
+        held.push(() => resolve({ data: path.key === 'BILLING_CONFIG' ? saved : PLAN_GROUP }));
+      }));
+      return Promise.resolve({ data: saved });
+    });
+    renderPage();
+    await userEvent.click(await screen.findByTestId('root-admin-pricing-payments'));
+    await userEvent.click(await screen.findByTestId('root-admin-payments-paymentsEnabled'));
+    await userEvent.click(screen.getByTestId('root-admin-payments-save'));
+    await waitFor(() => expect(screen.queryByTestId('root-admin-payments-dialog')).not.toBeInTheDocument());
+
+    await userEvent.click(screen.getByTestId('root-admin-pricing-payments'));
+
+    expect(await screen.findByTestId('root-admin-payments-loading')).toBeInTheDocument();
+    expect(screen.queryByTestId('root-admin-payments-paymentsEnabled')).not.toBeInTheDocument();
+    seed({ billing: saved });
+    for (const answer of held) answer();
+    expect(await screen.findByTestId('root-admin-payments-paymentsEnabled')).toBeChecked();
+    await userEvent.click(screen.getByTestId('root-admin-payments-paymentsEnabled'));
+    await userEvent.click(screen.getByTestId('root-admin-payments-save'));
+    await waitFor(() => expect(mocks.updateSettingsGroup).toHaveBeenCalledTimes(2));
+    expect(expectedVersion(1)).toBe(NEWER);
+  });
+
   it('lists the saved price once the settings are read again', async () => {
     seed();
     mocks.updateSettingsGroup.mockImplementation(({ body }: { body: { value: BillingConfig } }) => {

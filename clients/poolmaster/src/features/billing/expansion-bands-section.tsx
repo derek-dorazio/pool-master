@@ -71,7 +71,7 @@ export function ExpansionBandsSection({ plan }: { plan: LeaguePlan }) {
               })}
             </SectionRows>
           )}
-          {open === null ? null : <ExpansionBandDialog band={open === 'new' ? undefined : open} group={loaded} onClose={() => setOpen(null)} plan={plan} />}
+          {open === null ? null : <ExpansionBandDialog band={open === 'new' ? undefined : open} onClose={() => setOpen(null)} plan={plan} />}
         </>
       )}
     </SectionCard>
