@@ -354,11 +354,11 @@ describe('the jobs a job\'s answer queues (#3152)', () => {
   const NEXT_RUN = new Date(Date.now() + 60 * MINUTE);
   const queuedFollowers = () => getPrisma().backgroundJob.findMany({ where: { type: BackgroundJobType.RESETTLE_CONTEST }, select: { status: true, dedupeKey: true, trigger: true } });
 
-  /** A RECHECK_ALL_REMINDERS job (its handler and outcome share one unit of work) whose handler answers one RESETTLE_CONTEST job. */
+  /** A RECHECK_REMINDERS job (its handler and outcome share one unit of work) whose handler answers one RESETTLE_CONTEST job. */
   function jobAnsweringOne(end: 'SUCCEEDS' | 'LOSES_ITS_CLAIM') {
     const { queue, runWith } = integrationBackgroundJobs();
     const runner = runWith({
-      RECHECK_ALL_REMINDERS: async (_payload, context) => {
+      RECHECK_REMINDERS: async (_payload, context) => {
         if (end === 'LOSES_ITS_CLAIM') {
           // Another task claims the job after its lease lapsed and finishes it first.
           await getPrisma().backgroundJob.update({ where: { id: context.jobId }, data: { attempts: { increment: 1 } } });
@@ -374,7 +374,7 @@ describe('the jobs a job\'s answer queues (#3152)', () => {
 
   it('writes the answered job with the outcome, started by the job, in the job\'s own unit of work', async () => {
     const { queue, runner } = jobAnsweringOne('SUCCEEDS');
-    const job = await asWriteRoute(() => enqueueOneReturning(queue, BackgroundJobType.RECHECK_ALL_REMINDERS, {}));
+    const job = await asWriteRoute(() => enqueueOneReturning(queue, BackgroundJobType.RECHECK_REMINDERS, { of: 'ALL_CONTESTS' }));
 
     await runner.drain();
 
@@ -386,7 +386,7 @@ describe('the jobs a job\'s answer queues (#3152)', () => {
 
   it('writes no answered job for a try that lost its claim: the newer attempt\'s answer stands', async () => {
     const { queue, runner } = jobAnsweringOne('LOSES_ITS_CLAIM');
-    await asWriteRoute(() => enqueueOne(queue, BackgroundJobType.RECHECK_ALL_REMINDERS, {}));
+    await asWriteRoute(() => enqueueOne(queue, BackgroundJobType.RECHECK_REMINDERS, { of: 'ALL_CONTESTS' }));
 
     await runner.drain();
 
@@ -583,7 +583,7 @@ describe('Activity reads and job results (#1819)', () => {
     const oldEventSettle = await queuedAt(settle(event.id), at(48));
     await queuedAt(syncLeague(other.sportLeague.id), at(1));
     await queuedAt(settle(other.event.id), at(1));
-    await queuedAt(enqueueOneReturning(queue, BackgroundJobType.RECHECK_ALL_REMINDERS, {}, { dedupeKey: null }), at(1));
+    await queuedAt(enqueueOneReturning(queue, BackgroundJobType.RECHECK_REMINDERS, { of: 'ALL_CONTESTS' }, { dedupeKey: null }), at(1));
     const window = { createdFrom: at(24), createdTo: at(0) };
     const ofLeague = { id: sportLeague.id, sportEventIds: [event.id] };
     const ids = (found: Array<{ id: string }>) => found.map((job) => job.id);

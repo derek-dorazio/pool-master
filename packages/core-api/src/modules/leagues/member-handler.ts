@@ -64,7 +64,7 @@ export function createMemberHandlers(
     // with the user it belongs to rather than with three of their columns flattened on.
     const member = await userRepo.findById(membership.userId);
     if (!member) {
-      return sendError(reply, 404, 'USER_NOT_FOUND', `User not found: ${membership.userId}`);
+      return sendError(reply, 'USER_NOT_FOUND');
     }
     return reply.send({ membership: mapLeagueMembershipToDto(membership, member) });
   }
@@ -83,7 +83,7 @@ export function createMemberHandlers(
       logger.warn({
         action: 'leagueMemberRoute.leave.unauthenticated',
       }, 'Rejected leave league request without authenticated session');
-      return sendError(reply, 401, 'AUTH_SESSION_REQUIRED', 'Authenticated session required');
+      return sendError(reply, 'AUTH_SESSION_REQUIRED');
     }
 
     await memberService.removeMember(request.params.id, userId);

@@ -142,7 +142,7 @@ describe('DueRowClaims: what a job is due for (jobDueFor)', () => {
 
   it('[leaves-others] answers a queued job and a running one whose lease ended as due for a try, a job whose items have all ended as due for its close, and never a job waiting on an item, one queued for later, one still leased or one finished', async () => {
     const jobs = asWriteRouteCalls(integrationOwners().jobQueue.backgroundJobs);
-    const plain = (runAt: Date) => jobs.enqueueReturning({ type: BackgroundJobType.RECHECK_ALL_REMINDERS, payload: {}, runAt, start: TEST_JOB_START, startedAs: JobStartedAs.FOLLOW_UP });
+    const plain = (runAt: Date) => jobs.enqueueReturning({ type: BackgroundJobType.MOVE_ENDED_PLANS_TO_FREE, payload: {}, runAt, start: TEST_JOB_START, startedAs: JobStartedAs.FOLLOW_UP });
     // Every job is listed first: a claim takes whatever is due, so nothing is ended until all are waiting.
     const [waitingOnQueued, waitingOnRunning, partlyEnded, allEnded, closing, lapsedClose] = [
       await listed(items(2, 'Queued')), await listed(items(1, 'Running')), await listed(items(2, 'Partly')),

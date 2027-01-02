@@ -1015,7 +1015,13 @@
     "contestIdsToSettleOnSlot": "epic #4476: #4552: ContestSettlementService.contestsToSettleOnSlot, each contest with its name",
     "findIdsCoveringSeasonSlot": "epic #4476: #4552: ContestRepository.findCoveringSeasonSlot, id and name",
     "settleSlotContests": "epic #4476: #4552: EventLifecycleService.listSlotContestsToSettle and settleSlotContest",
-    "settleUnplayedSlotContests": "epic #4476: #4552: EventLifecycleService.settleSlotContest, which settles a slot no event plays as it stands"
+    "settleUnplayedSlotContests": "epic #4476: #4552: EventLifecycleService.settleSlotContest, which settles a slot no event plays as it stands",
+    "RECHECK_EVENT_REMINDERS": "epic #4476: #4551: BackgroundJobType.RECHECK_REMINDERS, its payload saying which contests",
+    "RECHECK_ALL_REMINDERS": "epic #4476: #4551: BackgroundJobType.RECHECK_REMINDERS, its payload saying which contests",
+    "recheckEventRemindersJobHandler": "epic #4476: #4551: BackgroundJobType.RECHECK_REMINDERS, its payload saying which contests",
+    "recheckAllRemindersJobHandler": "epic #4476: #4551: BackgroundJobType.RECHECK_REMINDERS, its payload saying which contests",
+    "RecheckEventRemindersJobPayloadSchema": "epic #4476: #4551: BackgroundJobType.RECHECK_REMINDERS, its payload saying which contests",
+    "RecheckAllRemindersJobPayloadSchema": "epic #4476: #4551: BackgroundJobType.RECHECK_REMINDERS, its payload saying which contests"
   },
   "ROUND_NAMES_FROM_FINAL": 0,
   "roundLabel": 0,
@@ -2031,5 +2037,11 @@
   "contestIdsToSettleOnSlot": 0,
   "findIdsCoveringSeasonSlot": 0,
   "settleSlotContests": 0,
-  "settleUnplayedSlotContests": 0
+  "settleUnplayedSlotContests": 0,
+  "RECHECK_EVENT_REMINDERS": 0,
+  "RECHECK_ALL_REMINDERS": 0,
+  "recheckEventRemindersJobHandler": 0,
+  "recheckAllRemindersJobHandler": 0,
+  "RecheckEventRemindersJobPayloadSchema": 0,
+  "RecheckAllRemindersJobPayloadSchema": 0
 }

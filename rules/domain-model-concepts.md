@@ -487,7 +487,7 @@ a whole playoff against one round are different slots, so none is a duplicate.
   open, and none for a set the league already has a contest on. A weekly competition is
   announced once, for its first week.
 - **A slot's pick window has no opening time.** It opens when its matchups are known. The
-  write that makes them known queues `RECHECK_EVENT_REMINDERS`, and the reminder sweep sends
+  write that makes them known queues `RECHECK_REMINDERS`, and the reminder sweep sends
   members the window-opened notice on its next pass; no clock opens the window.
 
 ### A league is a tenant

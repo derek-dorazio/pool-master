@@ -24,6 +24,7 @@ import type { RowNoun } from "./row-count-text";
 import { Tile } from "./tile";
 import { FilterPicker, type FilterPickerProps } from "./filter-picker";
 import { useListView, type ListViews } from "./list-views";
+import { useRowFocus } from "./row-focus";
 import { useAddressChoice } from "./use-address-choice";
 import type { ReadsState } from "./use-reads";
 import { ViewFilter } from "./view-filter";
@@ -580,6 +581,7 @@ function DataGridBody<TData>({
   const pinnedHeaderSurface = headerTone === "scoreboard" ? "bg-surface-inverse" : PINNED_PLAIN_HEADER_SURFACE;
   const headerGroups = table.getHeaderGroups();
   const rows = table.getRowModel().rows;
+  const rowFocus = useRowFocus(tableRef, rows.map((row) => row.id));
   const visibleColumnCount = useMemo(
     () => table.getVisibleLeafColumns().length + (hasEndColumn ? 1 : 0),
     [hasEndColumn, table],
@@ -786,6 +788,7 @@ function DataGridBody<TData>({
                           data-row-tone={tone}
                           data-testid={rowTestId?.(row.original, index)}
                           onClick={link || openRowDialog ? openRowFromClick : undefined}
+                          {...rowFocus(row.id)}
                         >
                           {row.getVisibleCells().map((cell) => (
                             <td
@@ -872,6 +875,8 @@ function DataGridBody<TData>({
                     <td
                       className="px-4 py-6 text-muted-foreground"
                       colSpan={visibleColumnCount}
+                      data-rows-empty=""
+                      tabIndex={-1}
                     >
                       {emptyMessage}
                     </td>
