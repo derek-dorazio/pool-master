@@ -1,7 +1,8 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import { useEffect, useRef } from "react";
-import { useBlocker, useNavigate, type Blocker } from "react-router";
+import { useBlocker, useNavigate, type Blocker, type To } from "react-router";
 import type { WriteRequest } from "@/lib/api-writes";
+import { LinkButton } from "./button";
 import { cn, TOP_EDGE_WHEN_REFUSED } from "./class-names";
 import { useFormEngine, type FormPageOf, type FormSchema, type FormStart } from "./form";
 import { RefusableFields, RefusalReason } from "./form-refusal";
@@ -19,6 +20,11 @@ type FormPageFrame = {
   help?: string;
   /** Why the API says the form cannot be saved now. The page says so above the fields, which are held, and the button is off. */
   refusal?: StatedRefusal | null;
+  /**
+   * The one other way on for a person this form is not for, as a quiet link at the start of the
+   * button row: "I already have an account". Words and where it goes, never a second action.
+   */
+  otherWay?: { label: string; to: To; state?: unknown };
 } & (
   | {
       inSection?: false;
@@ -107,6 +113,8 @@ export type OnceSaved<Schema extends FormSchema, TAnswer> =
  *   header (sign in, a join page, the entry box on a pick screen): no page header or trail,
  *   `title` is the section's heading, and Cancel is drawn only when `cancelTo` is given. Still one
  *   form per page.
+ *   `otherWay` is one quiet link beside the buttons, for someone the form is not for (sign in, from
+ *   a form that makes an account). It is a link like any other: with changes it asks first.
  * - A screen cannot give: a busy flag, a refusal or where it shows, its own Save, Cancel or sticky
  *   bar, a "leave without saving?" question, a reset.
  * - What it does: everything `FormDialog` does, and: on an edit, Save is off until something has
@@ -127,6 +135,7 @@ export function FormPage<Schema extends FormSchema, TAnswer, TRequest extends Wr
   facts,
   help,
   inSection = false,
+  otherWay,
   refusal = null,
   savedValues,
   title,
@@ -205,6 +214,11 @@ export function FormPage<Schema extends FormSchema, TAnswer, TRequest extends Wr
   const actions = (
     <div ref={footer}>
       <div className={cn("flex flex-wrap items-center justify-end gap-3", TOP_EDGE_WHEN_REFUSED)}>
+        {otherWay === undefined ? null : (
+          <span className="mr-auto">
+            <LinkButton data-testid={`${formOf.testId}-other-way`} state={otherWay.state} to={otherWay.to} variant="link">{otherWay.label}</LinkButton>
+          </span>
+        )}
         <RefusalReason place="button" refusal={refusal} testId={`${formOf.testId}-save-refused`} />
         {engine.checkButton}
         {inSection && cancelTo === undefined ? null : <CancelButton disabled={engine.isBusy} onClick={leave} type="button" />}
