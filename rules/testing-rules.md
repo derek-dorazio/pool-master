@@ -1368,7 +1368,7 @@ See §6 *Integration Depth Requirement*.
 
 ## 9A. Integration Test Isolation and Cleanup
 
-Integration tests share a single Postgres database and run serially (`maxWorkers: 1`). This works only if each test cleans up after itself.
+Integration test files run a few at a time, each Jest worker on a Postgres database of its own (`tests/integration/workers.cjs` says how many, and why). The files one worker runs share its database and run one after another, and which files share a worker changes from run to run. This works only if each test cleans up after itself. A test that fails only when another file runs beside it has found something shared outside the database: that is fixed, never retried, skipped or moved.
 
 ### Rules
 

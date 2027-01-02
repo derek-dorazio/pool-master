@@ -1,0 +1,79 @@
+import { useState } from 'react';
+import type { LeaguePlan } from '@poolmaster/contract';
+import { displayString, enumLabel } from '@poolmaster/contract/display-strings';
+import { zExpansionPriceList } from '@poolmaster/contract/sdk/schemas';
+import { removeExpansionBandWrite, settingsSave } from '@/features/root-admin/settings-write';
+import { settingsGroupRead, useSettingsGroupQuery } from '@/features/root-admin/use-settings-groups';
+import {
+  actionOf,
+  formatMoneyCents,
+  formatNumber,
+  requestMaxItems,
+  SectionCard,
+  SectionEmpty,
+  SectionRow,
+  SectionRows,
+  useDisplayPreferences,
+} from '@/features/shared/ui';
+import type { ExpansionPrice } from '@/lib/api';
+import { ExpansionBandDialog } from './expansion-band-dialog';
+import { withoutExpansionBand } from './plan-price-rows';
+
+const MAX_BANDS = requestMaxItems(zExpansionPriceList);
+
+/**
+ * One plan's expansion bands as a section (#1886): a row a band, with Edit and Remove, and Add
+ * band in the title bar while the list holds fewer than the API takes.
+ */
+export function ExpansionBandsSection({ plan }: { plan: LeaguePlan }) {
+  const { locale } = useDisplayPreferences();
+  const group = useSettingsGroupQuery('BILLING_CONFIG').data;
+  // The band whose form is open, `new` for one not made yet.
+  const [open, setOpen] = useState<ExpansionPrice | 'new' | null>(null);
+  const testId = `root-admin-bands-${plan}`;
+
+  return (
+    <SectionCard
+      help={displayString('page.billing.planPriceColumnsTheSizesA')}
+      reads={settingsGroupRead('BILLING_CONFIG')}
+      testId={testId}
+      title={displayString('page.billing.bandsTitle', { plan: enumLabel('LeaguePlan', plan) })}
+      trailing={group && group.value.expansionPrices[plan].length < MAX_BANDS
+        ? [actionOf.create({ label: displayString('page.billing.planPriceAddBand'), opens: () => setOpen('new'), testId: `${testId}-add` })]
+        : undefined}
+    >
+      {(loaded) => (
+        <>
+          {loaded.value.expansionPrices[plan].length === 0 ? <SectionEmpty testId={`${testId}-empty`}>{displayString('page.billing.planPriceNoExpansionsOn')}</SectionEmpty> : (
+            <SectionRows>
+              {loaded.value.expansionPrices[plan].map((band) => {
+                const size = formatNumber(band.entriesPerContest, locale);
+                const rowId = `${testId}-${String(band.entriesPerContest)}`;
+                return (
+                  <SectionRow
+                    actions={[
+                      actionOf.edit({ opens: () => setOpen(band), testId: `${rowId}-edit` }),
+                      actionOf.remove({
+                        action: {
+                          write: removeExpansionBandWrite,
+                          request: settingsSave(loaded, withoutExpansionBand(loaded.value, plan, band)),
+                          shown: { size },
+                        },
+                        testId: `${rowId}-remove`,
+                      }),
+                    ]}
+                    key={band.entriesPerContest}
+                    name={displayString('page.billing.bandSize', { size })}
+                    testId={rowId}
+                    value={formatMoneyCents(band.priceCents, locale)}
+                  />
+                );
+              })}
+            </SectionRows>
+          )}
+          {open === null ? null : <ExpansionBandDialog band={open === 'new' ? undefined : open} group={loaded} onClose={() => setOpen(null)} plan={plan} />}
+        </>
+      )}
+    </SectionCard>
+  );
+}

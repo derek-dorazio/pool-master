@@ -40,11 +40,6 @@ export function contestEntriesQueryOptions(contestId: string) {
   });
 }
 
-/** Who has entered one contest, for a reader that is not a section's own `reads`. */
-export function useContestEntriesQuery(contestId: string) {
-  return useQuery(contestEntriesQueryOptions(contestId));
-}
-
 /**
  * What an entry write can change (#1197): the contest's entries, the contest's entry counts and
  * the viewer's entry ids on the contest read, and the viewer's entries across the contest's league.

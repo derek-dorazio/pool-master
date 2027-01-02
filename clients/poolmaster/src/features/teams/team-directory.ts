@@ -1,12 +1,6 @@
 import { SquadMembershipStatus } from '@poolmaster/contract';
 import type { SquadDto } from '@/lib/api';
 
-export type TeamDirectoryRow = {
-  team: SquadDto;
-  /** The team's active owners, by name, joined for display and search. */
-  ownerNames: string;
-};
-
 /** The team's owners who are still active in the league. */
 export function getActiveOwners(team: SquadDto) {
   return team.members.filter((member) => member.status === SquadMembershipStatus.ACTIVE);
@@ -16,13 +10,4 @@ export function getActiveOwners(team: SquadDto) {
 export function formatOwnerCount(team: SquadDto) {
   const count = getActiveOwners(team).length;
   return `${count} ${count === 1 ? 'owner' : 'owners'}`;
-}
-
-export function buildTeamDirectoryRows(teams: readonly SquadDto[]): TeamDirectoryRow[] {
-  return teams.map((team) => ({
-    team,
-    ownerNames: getActiveOwners(team)
-      .map((member) => member.user.name)
-      .join(', '),
-  }));
 }

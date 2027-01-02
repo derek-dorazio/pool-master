@@ -158,16 +158,30 @@ describe('Preview contest entry', () => {
     });
   });
 
-  it('says the picks page could not be drawn, with a retry, when the server refuses the preview', async () => {
+  it('says why the server refuses the preview, with no retry, since asking again cannot help', async () => {
     previewRosterPicksMock.mockResolvedValue({ error: { error: { code: 'CONTEST_RULES_INVALID', kind: 'INVALID_REQUEST', message: 'Pick at least one golfer per tier.' } }, status: 400 });
     renderAction();
 
     openPreview();
 
     const refusal = await screen.findByTestId('pick-preview-error');
-    expect(refusal).toHaveTextContent('We could not draw the picks page. Please try again.');
-    expect(within(refusal).getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+    expect(refusal).toHaveTextContent('We could not draw the picks page.');
+    expect(within(refusal).queryByRole('button')).not.toBeInTheDocument();
     expect(screen.queryByTestId('contest-entry-participant-sep-scheffler')).not.toBeInTheDocument();
+  });
+
+  it('says the picks page could not be drawn, with a retry that draws it, when the server faults', async () => {
+    previewRosterPicksMock
+      .mockResolvedValueOnce({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'boom' } }, status: 500 })
+      .mockResolvedValue({ data: rosterPreview() });
+    renderAction();
+
+    openPreview();
+
+    const failed = await screen.findByTestId('pick-preview-error');
+    expect(failed).toHaveTextContent('We could not draw the picks page. Please try again.');
+    fireEvent.click(within(failed).getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByTestId('contest-entry-participant-sep-scheffler')).toBeInTheDocument();
   });
 
   it('closes the preview from its Close button, leaving the setup form as it was', async () => {
@@ -230,6 +244,50 @@ describe('Preview contest entry', () => {
       },
     }));
     expect(saveGamePicksMock).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { mode: 'CONFIDENCE', numbers: 1 },
+    { mode: 'STRAIGHT_UP', numbers: 0 },
+  ] as const)('numbers each pick of a $mode pool preview $numbers time(s)', async ({ mode, numbers }) => {
+    previewGamePicksMock.mockResolvedValue({ data: gamesPreview({ mode, confidenceCount: 1, confidenceValues: [1] }, bills) });
+    renderAction({
+      configuration: { maxEntriesPerSquad: null, contestType: 'PICK_EM', mode, rankedTopN: null },
+      event: nflEvent,
+      participant: team,
+    });
+    openPreview();
+
+    await screen.findByTestId('pick-em-game-1-1-team-sep-bills');
+    expect(screen.queryAllByLabelText('Confidence, Bills')).toHaveLength(numbers);
+  });
+
+  it('drops a trial pick whose golfer has left the field from the next tap\'s request', async () => {
+    const withoutScheffler = (selected: readonly string[]) => {
+      const preview = rosterPreview(selected);
+      return {
+        ...preview,
+        selectionGroups: preview.selectionGroups.map((group) => ({
+          ...group,
+          selectedParticipantIds: group.selectedParticipantIds.filter((id) => id !== 'sep-scheffler'),
+          participants: group.participants.filter((row) => row.sportEventParticipantId !== 'sep-scheffler'),
+        })),
+      };
+    };
+    previewRosterPicksMock
+      .mockResolvedValueOnce({ data: rosterPreview() })
+      .mockImplementation(({ body }: { body: { sportEventParticipantIds: string[] } }) =>
+        Promise.resolve({ data: withoutScheffler(body.sportEventParticipantIds) }));
+    renderAction();
+    openPreview();
+
+    fireEvent.click(await screen.findByTestId('contest-entry-participant-sep-scheffler'));
+    await waitFor(() => expect(screen.queryByTestId('contest-entry-participant-sep-scheffler')).not.toBeInTheDocument());
+    fireEvent.click(await screen.findByTestId('contest-entry-participant-sep-mcilroy'));
+
+    await waitFor(() => expect(previewRosterPicksMock).toHaveBeenLastCalledWith(expect.objectContaining({
+      body: expect.objectContaining({ sportEventParticipantIds: ['sep-mcilroy'] }) as unknown,
+    })));
   });
 
   it('takes a pick\'em preview\'s tiebreaker as typed, with no Save button and nothing reading "saved"', async () => {

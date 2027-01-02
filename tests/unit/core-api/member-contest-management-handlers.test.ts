@@ -280,7 +280,7 @@ describe('contest management handlers', () => {
     const league = { sportLeagueId: 'nfl', name: 'NFL', urlSegment: 'nfl', sportUrlSegment: 'football', isUsed: true };
     const menuOf = mockFn<CreateContestMenuReader['menuOf']>(() => Promise.resolve({
       yourLeagues: [league],
-      sports: [{ sport: Sport.FOOTBALL, urlSegment: 'football', isUsed: true, leagues: [league] }],
+      sports: [{ sport: Sport.FOOTBALL, urlSegment: 'football', isUsed: true, openingSportLeagueId: 'nfl', leagues: [league] }],
       openingSportLeagueId: 'nfl',
       years: [{ championshipYear: 2026, sportLeagueIds: ['nfl'] }],
     }));
@@ -292,7 +292,7 @@ describe('contest management handlers', () => {
     expect(reply.headers['cache-control']).toBe('private, no-cache');
     expect(reply.body).toEqual({
       yourLeagues: [league],
-      sports: [{ sport: Sport.FOOTBALL, name: 'Football', urlSegment: 'football', isUsed: true, leagues: [league] }],
+      sports: [{ sport: Sport.FOOTBALL, name: 'Football', urlSegment: 'football', isUsed: true, openingSportLeagueId: 'nfl', leagues: [league] }],
       openingSportLeagueId: 'nfl',
       years: [{ championshipYear: 2026, sportLeagueIds: ['nfl'] }],
     });

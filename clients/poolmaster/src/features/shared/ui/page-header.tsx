@@ -75,7 +75,7 @@ export type PageHeaderProps = {
  *   full-width line on a phone, feeding a `DataGrid` through its `searchTerm`); `status`, a
  *   `status` fact drawn as its badge (Live, Final) at the far right of the first line, which stays there
  *   on a phone; `tabsEnd`, a filter that changes the whole page, such as
- *   a `FilterPicker` or `YearPicker`. `description` is only for a rule the reader needs or the
+ *   a `FilterPicker`. `description` is only for a rule the reader needs or the
  *   entity's own words, never a sentence saying what the page is. Title, facts and filter fit in
  *   about 100px on a desktop and 120px on a phone. `Breadcrumbs` is exported for a header-like
  *   line elsewhere.

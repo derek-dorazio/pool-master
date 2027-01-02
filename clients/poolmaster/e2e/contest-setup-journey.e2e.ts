@@ -3,7 +3,7 @@ import { ContestType } from '@poolmaster/contract';
 import type { ContestConfigTemplateDto, ContestEventListResponse, CreateContestSetUpResponse } from '@poolmaster/contract/sdk';
 import { adminApiHeaders, attempt, type Log } from './helpers/admin-api';
 import { logOut, readAdminCredentials, type AdminCredentials } from './helpers/admin-session';
-import { isCall, submitAndRead, WRITE_TIMEOUT_MS } from './helpers/browser-writes';
+import { isCall, shownJoinUrl, submitAndRead, WRITE_TIMEOUT_MS } from './helpers/browser-writes';
 import { offeringsOf, servedTemplates, signedCalls, type Offering } from './helpers/contest-type-world';
 import { removeLeague, removeUser } from './helpers/journey-teardown';
 import { openHealthyScreen } from './helpers/screen-actions';
@@ -164,7 +164,6 @@ test('act 2: a new commissioner creates a contest of every served type through C
     await page.goto('/');
     await page.getByTestId('auth-mode-register').click();
     await registerFreshUser(page, state.commissioner);
-    await page.getByTestId('welcome-choice-start').click();
     await page.getByTestId('welcome-create-league').click();
     await page.getByTestId('create-league-code').fill(state.leagueCode);
     await page.getByTestId('create-league-name').fill(state.leagueName);
@@ -239,9 +238,7 @@ test('act 2: a new commissioner creates a contest of every served type through C
   await test.step('generate the join URL and log out', async () => {
     await page.goto(`/league/${state.leagueCode}/admin/invites`);
     const createdLink = await submitAndRead<{ invitation: { inviteCode: string } }>(page, 'league-create-join-url', 'POST', `/api/v1/leagues/${state.leagueId}/invite-link`);
-    const joinUrl = page.getByTestId('league-join-url');
-    await expect(joinUrl).toHaveValue(new RegExp(`/invite/${createdLink.invitation.inviteCode}$`));
-    state.joinUrl = await joinUrl.inputValue();
+    state.joinUrl = await shownJoinUrl(page, createdLink.invitation.inviteCode);
     await logOut(page);
   });
 });

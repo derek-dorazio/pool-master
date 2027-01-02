@@ -8,12 +8,14 @@ import {
   listCurrentContestsQueryKey,
   listYearFinishedContestsQueryKey,
   openContestMutation,
+  runContestDrawMutation,
 } from '@/lib/api';
 import { readsOf } from '@/lib/api-reads';
 import { apiWrite, askedConsequence } from '@/lib/api-writes';
-import { entryWriteReads } from './use-contest-entries';
+import { contestEntryWriteReads, entryWriteReads } from './use-contest-entries';
 import { leagueContestReads } from './use-league-contests-query';
 import { managedContestReads } from './use-managed-contest-query';
+import { selectionStateReads } from './use-selection-state';
 
 type OpenContestRequest = { path: { id: string; contestId: string } };
 
@@ -72,4 +74,28 @@ export const deleteContestWrite = apiWrite(deleteContestMutation, {
     tone: 'danger',
   },
   log: { feature: 'delete-contest', action: 'contest.delete' },
+});
+
+/**
+ * Run draw: the commissioner's one-way deal of a random-draw contest. It deals every entry its
+ * picks, enters them all and closes entries, and there is no undo, so it asks first. The question
+ * is told `shown`, the entries and the picks each is dealt, in the words of the contest's sport.
+ */
+export const runDrawWrite = apiWrite(runContestDrawMutation, {
+  // The draw submits every entry with its dealt picks, closes entries and reveals them, so every
+  // entry's room, the entry list and the standings all change. Its request names the contest alone.
+  invalidates: (_answer, { path: { contestId } }) => [
+    ...selectionStateReads(contestId),
+    ...contestEntryWriteReads(contestId),
+    ...managedContestReads(contestId),
+    readsOf(listCurrentContestsQueryKey),
+  ],
+  saved: () => ({ title: displayString('page.contests.statusDrawHasRun'), tone: 'success' }),
+  refused: { fallback: displayString('page.contests.drawFailed') },
+  asks: {
+    title: () => displayString('page.contests.drawTitle'),
+    sentence: (_request, { entries, picks }: { entries: string; picks: string }) => displayString('page.contests.drawDescription', { entries, picks }),
+    confirmLabel: displayString('page.contests.drawRun'),
+  },
+  log: { feature: 'run-draw', action: 'contest.draw' },
 });
