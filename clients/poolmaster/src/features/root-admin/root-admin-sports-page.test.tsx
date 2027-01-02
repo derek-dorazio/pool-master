@@ -388,6 +388,27 @@ describe('RootAdminSportsPage', () => {
     await waitFor(() => expect(updateSportLeagueMock).toHaveBeenCalledWith(expect.objectContaining({ body })));
   });
 
+  it('opens with the league\'s own rating profile chosen, and leaves it alone when another setting is saved', async () => {
+    await openSettings({ ...MLB, platformRatingProfileId: STANDARD_RATING_ID });
+    updateSportLeagueMock.mockResolvedValue({ data: { sportLeague: MLB } });
+
+    expect(await field('platformRatingProfileId')).toHaveDisplayValue('Standard');
+    await userEvent.click(await field('isActive'));
+    await save();
+
+    await waitFor(() => expect(updateSportLeagueMock).toHaveBeenCalledWith(expect.objectContaining({ body: { isActive: false } })));
+  });
+
+  it('offers None for the scoring and rating profiles only, since every league has a tier and a pricing profile', async () => {
+    await openSettings();
+
+    const offersNone = async (key: string) => within(await field(key)).queryByRole('option', { name: 'None' }) !== null;
+    expect(await offersNone('platformTierProfileId')).toBe(false);
+    expect(await offersNone('pricingProfile')).toBe(false);
+    expect(await offersNone('platformScoringProfileId')).toBe(true);
+    expect(await offersNone('platformRatingProfileId')).toBe(true);
+  });
+
   it('sends nothing for an automatic release outside the range the API sends, and says so under its field', async () => {
     await openSettings({ ...MLB, autoReleaseDaysRange: { min: 2, max: 20 } });
 
