@@ -2,13 +2,16 @@ import { useQuery } from '@tanstack/react-query';
 import {
   claimSquaresBoxMutation,
   clearSquaresBoxMutation,
+  drawSquaresNumbersMutation,
   getSquaresBoardOptions,
   getSquaresBoardQueryKey,
   type ContestDetailDto,
   type SquaresBoardResponse,
 } from '@/lib/api';
-import { apiSaveOnPress, writesThatWait } from '@/lib/api-writes';
+import { displayString } from '@poolmaster/contract/display-strings';
+import { apiSaveOnPress, apiWrite, writesThatWait } from '@/lib/api-writes';
 import { timedRead } from '@/lib/timed-read';
+import { contestEntryWriteReads } from './use-contest-entries';
 import { useContestStatusOfBoard } from './use-contest-query';
 
 /** The squares board read, read again when the API says to: while boxes are being claimed and while the game is played. */
@@ -46,3 +49,17 @@ export type ClearBoxRequest = Parameters<typeof clearBoxWrite.effects.invalidate
 
 /** One box at a time: a claim and a clear wait for each other. */
 writesThatWait(claimBoxWrite, clearBoxWrite);
+
+/** The numbers drawn, once and for all, so it asks first. The answer is the whole board, and the draw submits every entry holding a box. */
+export const drawSquaresNumbersWrite = apiWrite(drawSquaresNumbersMutation, {
+  caches: (board, { path: { contestId } }, fill) => [fill(getSquaresBoardOptions({ path: { contestId } }), board)],
+  invalidates: (_answer, { path: { contestId } }) => contestEntryWriteReads(contestId),
+  rereadsWhenRefused: ({ path: { contestId } }) => [getSquaresBoardQueryKey({ path: { contestId } })],
+  refused: { fallback: displayString('page.contests.squaresDrawFailed') },
+  asks: {
+    title: () => displayString('page.contests.squaresDrawTitle'),
+    sentence: () => displayString('page.contests.squaresDrawDescription'),
+    confirmLabel: displayString('page.contests.squaresDrawNumbers'),
+  },
+  log: { feature: 'squares-board', action: 'squares.draw' },
+});

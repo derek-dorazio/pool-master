@@ -51,3 +51,12 @@ export async function readCsrfToken(page: Page): Promise<string> {
   }
   return csrf.value;
 }
+
+/** The join link the Invites page shows for the code just made: the address a commissioner would copy and send. */
+export async function shownJoinUrl(page: Page, inviteCode: string): Promise<string> {
+  const link = page.getByTestId('league-join-url-link');
+  await expect(link).toHaveAttribute('href', new RegExp(`/invite/${inviteCode}$`));
+  const url = await link.getAttribute('href');
+  if (url === null) throw new Error('the join link has no address');
+  return url;
+}

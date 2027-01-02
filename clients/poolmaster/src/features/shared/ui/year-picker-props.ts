@@ -25,8 +25,9 @@ export type YearPickerProps = {
 );
 
 /**
- * The season picker as data: what `YearPicker` draws, and what a section whose own read offers
- * the years gives `SectionCard`'s `trailing`.
+ * The one season picker (#1554), as data for a `FilterPicker` labelled "Season", wherever a page reads
+ * one year at a time: a page gives them to its header's `picker`, and a section whose own read offers
+ * the years gives them to `SectionCard`'s `trailing`.
  */
 export function yearPickerProps(props: YearPickerProps): FilterPickerProps {
   const { testId, years } = props;

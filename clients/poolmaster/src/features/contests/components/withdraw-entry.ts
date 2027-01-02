@@ -5,7 +5,7 @@ import { actionOf, type ActionData } from '@/features/shared/ui';
 import { contestEntryWriteReads } from '../use-contest-entries';
 
 /** Withdraws one of the viewer's team's entries, with its picks. */
-export const withdrawEntryWrite = apiWrite(withdrawContestEntryMutation, {
+const withdrawEntryWrite = apiWrite(withdrawContestEntryMutation, {
   invalidates: (_answer, request) => contestEntryWriteReads(request.path.contestId),
   // The answer names no entry, so the row that was pressed hands over its name.
   saved: (_answer, _request, shown: { entryName: string }) => ({
