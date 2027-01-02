@@ -18,6 +18,7 @@ import {
   getPrisma,
   setupIntegrationTests,
   teardownIntegrationTests,
+  TEST_USER_PASSWORD,
 } from '../helpers';
 import { whileTableRefuses } from '../refused-writes';
 
@@ -182,7 +183,7 @@ describe('a change and the email about it land whole or not at all', () => {
     const newEmail = `changed-${randomUUID().slice(0, 8)}@integration.test`;
 
     const refused = await whileTableRefuses(getPrisma(), 'email_change_undo_tokens', 'INSERT', () =>
-      getApp().inject({ method: 'PUT', url: API_ROUTES.users.profile('me'), headers: account.headers, payload: { email: newEmail, firstName: 'Address', lastName: 'Changer' } }));
+      getApp().inject({ method: 'PUT', url: API_ROUTES.users.profile('me'), headers: account.headers, payload: { email: newEmail, currentPassword: TEST_USER_PASSWORD, firstName: 'Address', lastName: 'Changer' } }));
 
     expect(refused.statusCode).toBe(500);
     await expect(getPrisma().user.findUniqueOrThrow({ where: { id: account.user.id }, select: { email: true } })).resolves.toEqual({ email: account.user.email });
