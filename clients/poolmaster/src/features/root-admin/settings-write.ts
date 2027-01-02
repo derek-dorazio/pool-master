@@ -39,6 +39,7 @@ const settingsWrite = (action: string, contexts: ErrorContext[] = []) => apiWrit
 
 export const savePlanCapWrite = settingsWrite('plan-cap.save', ['planCaps']);
 export const savePlanFeatureWrite = settingsWrite('plan-feature.save');
+export const saveEmailStatusWrite = settingsWrite('email-status.save');
 export const savePaymentsWrite = settingsWrite('payments.save');
 export const savePlanPriceWrite = settingsWrite('plan-price.save');
 export const saveExpansionBandWrite = settingsWrite('expansion-band.save', ['expansionBands']);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SystemEmailDto } from '@/lib/api';
-import { systemEmailColumns } from './system-email-columns';
+import { SYSTEM_EMAIL_COLUMNS } from './system-email-columns';
 import { EVERY_PLAN } from './system-email-labels';
 
 const email: SystemEmailDto = {
@@ -14,7 +14,7 @@ const email: SystemEmailDto = {
 };
 
 function planValue(row: SystemEmailDto): unknown {
-  const column = systemEmailColumns.find((candidate) => candidate.id === 'plan');
+  const column = SYSTEM_EMAIL_COLUMNS.find((candidate) => candidate.id === 'plan');
   return column !== undefined && 'accessorFn' in column ? column.accessorFn(row, 0) : undefined;
 }
 
