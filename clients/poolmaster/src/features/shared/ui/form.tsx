@@ -10,9 +10,10 @@ import { getLogger } from "@/lib/logger";
 import { LinkButton } from "./button";
 import { Checkbox, FormField, Input, InputFrame, PasswordInput, Select, Textarea } from "./form-field";
 import { addressesIn } from "./email-addresses";
-import { FormChecks, FormChoice, FormEmails, FormNumbers, LockedValue, type CheckOption, type ChoiceOption } from "./form-field-kinds";
-import { issueWords } from "./form-issue-words";
+import { FormChecks, FormChoice, FormEmails, FormMoney, FormNumbers, LockedValue, type CheckOption, type ChoiceOption } from "./form-field-kinds";
+import { issueWords, moneyIssueWords } from "./form-issue-words";
 import { FormSection } from "./form-section";
+import { formatMoneyTypedWithMark } from "./format";
 import { CheckButton } from "./frame-buttons";
 import { IconPalette, type IconPaletteOption } from "./icon-palette";
 import { ExpandableRow } from "./expandable-row";
@@ -170,6 +171,7 @@ type PasswordField = FieldWords & {
 export type FormOption<Value extends string = string> = { value: Value; label: string };
 type SelectField = FieldWords & { kind: "select"; key: string; options: readonly FormOption[] };
 type NumberField = FieldWords & { kind: "number"; key: string; min?: number; max?: number };
+type MoneyField = FieldWords & { kind: "money"; key: string };
 type YesNoField = FieldWords & { kind: "yesNo"; key: string };
 type LongTextField = FieldWords & { kind: "longText"; key: string };
 /** `holdsNumber`: its options' values are a number's digits, and the chosen one is held and sent as the number. */
@@ -192,7 +194,7 @@ type IconField = {
 };
 
 /** One field of a form, as data. Made only by the builder a frame hands to `fields`. */
-export type FormFieldEntry = TextField | LongTextField | IconField | PasswordField | SelectField | NumberField | YesNoField | ChoiceField | ChecksField | EmailsField | NumbersField | TimeZoneField;
+export type FormFieldEntry = TextField | LongTextField | IconField | PasswordField | SelectField | NumberField | MoneyField | YesNoField | ChoiceField | ChecksField | EmailsField | NumbersField | TimeZoneField;
 
 /** What a part of a form is headed with: `FormSection`'s own words. */
 type SectionWords = {
@@ -245,6 +247,9 @@ type ChoiceBuilder<Values> = {
  *   a fact from the API, never a filter written on the screen.
  * - `number`: a whole or decimal number. Its bounds are the schema's; `min` and `max` are given
  *   only where the bound comes from an API read, never as a literal.
+ * - `money`: an amount in US dollars. The key holds **cents**, and so do the form's value and what
+ *   it sends; the box shows and takes dollars with up to two decimals, and its messages are in
+ *   dollars. Its bounds are the schema's. A screen converts nothing and gives no currency.
  * - `yesNo`: one yes or no, as a checkbox whose label is a positive statement. Saved with the
  *   form; a setting that applies the moment it is flipped is a `Switch`, not this.
  * - `choice`: one of a few, all on show, where `select` hides them: a row of segments, or with
@@ -266,7 +271,7 @@ type ChoiceBuilder<Values> = {
  *
  * Any kind but the icon also takes `helperText` as a function of the form's values, for a line
  * that restates what is being typed, and `shownWhen`, for a field that is there only for some
- * values of another field. `select`, `number` and `choice` take `proposes`: rows from an API
+ * values of another field. `select`, `number`, `money` and `choice` take `proposes`: rows from an API
  * read that give another field its value for each value of this one, until the person sets it.
  *
  * - `icon`: one icon out of a set, each drawn by `drawIcon`. A large set gives `opensWith`: the
@@ -277,6 +282,7 @@ export type FormFieldBuilder<Values> = {
   password: (key: TextKey<Values>, field: Asked<Values> & { autoComplete: "current-password" | "new-password"; confirm?: { label: string } }) => FormFieldEntry;
   select: <Key extends StringKey<Values>>(key: Key, field: Asked<Values, Key> & { options: readonly FormOption<Values[Key] & string>[] }) => FormFieldEntry;
   number: <Key extends NumberKey<Values>>(key: Key, field: Asked<Values, Key> & { min?: number; max?: number }) => FormFieldEntry;
+  money: <Key extends NumberKey<Values>>(key: Key, field: Asked<Values, Key>) => FormFieldEntry;
   yesNo: (key: YesNoKey<Values>, field: Asked<Values>) => FormFieldEntry;
   longText: (key: TextKey<Values>, field: Asked<Values>) => FormFieldEntry;
   choice: ChoiceBuilder<Values>;
@@ -330,6 +336,7 @@ function fieldBuilderOf<Values>(values: Values): FormPageFieldBuilder<Values> {
     password: (key, field) => ({ kind: "password", key, ...settled(field, values) }),
     select: (key, field) => ({ kind: "select", key, ...settled(field, values) }),
     number: (key, field) => ({ kind: "number", key, ...settled(field, values) }),
+    money: (key, field) => ({ kind: "money", key, ...settled(field, values) }),
     yesNo: (key, field) => ({ kind: "yesNo", key, ...settled(field, values) }),
     longText: (key, field) => ({ kind: "longText", key, ...settled(field, values) }),
     choice,
@@ -456,7 +463,7 @@ function asSent(values: FieldValues, fields: readonly FormFieldEntry[], schema: 
       sent[field.key] = takes(schema, field.key, null) ? null : undefined;
       continue;
     }
-    if (field.kind === "number") {
+    if (field.kind === "number" || field.kind === "money") {
       const typed: unknown = values[field.key];
       // A number, or text that is not one: the schema says which.
       if (typed !== "" && typed !== null && typed !== undefined) continue;
@@ -546,7 +553,7 @@ function resolverOf<Schema extends FormSchema>(schema: Schema, fields: readonly 
       }
       // An empty box the API refuses is missing whatever its shortest length, as is a yes it requires and has not got.
       const isMissing = sent[key] === undefined || sent[key] === null || sent[key] === "" || (field?.kind === "yesNo" && sent[key] === false);
-      errors[key] = { type: issue.code, message: issueWords(issue, label, isMissing) };
+      errors[key] = { type: issue.code, message: (field?.kind === "money" ? moneyIssueWords : issueWords)(issue, label, isMissing) };
     }
     // The API's check on a field is said first; the form's own only where the API had none.
     return { values: {}, errors: { ...own, ...errors } as FieldErrors<FormValues<Schema>> };
@@ -586,6 +593,7 @@ function shownValue(field: Exclude<FormFieldEntry, { kind: "icon" }>, held: unkn
     return [...zones.us, ...zones.other].find((zone) => zone.value === held)?.label ?? "";
   }
   if (field.kind === "password") return "";
+  if (field.kind === "money" && typeof held === "number") return formatMoneyTypedWithMark(held);
   return textOf(held);
 }
 
@@ -890,7 +898,7 @@ export function useFormEngine<Schema extends FormSchema, TAnswer, TRequest exten
     if (field.hidden === true) return null;
     const shared = { error, help: field.help, helperText: field.helperText, id, label: field.label, optional: isOptional(schema, field.key) };
     // Read as it changes only where the field draws from the value itself.
-    const drawsFromValue = field.locked !== undefined || field.kind === "choice" || field.kind === "numbers" || field.kind === "checks" || field.kind === "emails" || field.kind === "timeZone";
+    const drawsFromValue = field.locked !== undefined || field.kind === "choice" || field.kind === "numbers" || field.kind === "money" || field.kind === "checks" || field.kind === "emails" || field.kind === "timeZone";
     const held: unknown = drawsFromValue ? form.watch(name) : undefined;
     const set = (value: number | string | readonly (number | string)[]) => {
       clearRefusal();
@@ -912,6 +920,13 @@ export function useFormEngine<Schema extends FormSchema, TAnswer, TRequest exten
     if (field.kind === "numbers") {
       // Started again after a save, from what the API answered.
       return <FormField key={`${field.key}-${String(saves)}`} {...shared}><FormNumbers onChange={set} testId={id} value={listOf(held)} /></FormField>;
+    }
+    if (field.kind === "money") {
+      return (
+        <FormField key={`${field.key}-${String(saves)}`} {...shared}>
+          <FormMoney isTaken={(cents) => takes(schema, field.key, cents)} onChange={set} takesNegative={takes(schema, field.key, -1)} testId={id} value={typeof held === "number" ? held : textOf(held)} />
+        </FormField>
+      );
     }
     if (field.kind === "timeZone") {
       return <FormField key={field.key} {...shared}><TimeZoneSelect data-testid={id} {...form.register(name)} value={textOf(held)} /></FormField>;

@@ -47,6 +47,8 @@ export type FormDialogProps<Schema extends FormSchema, TAnswer, TRequest extends
  *     match is the only check the form itself owns; every other check is the API's request schema.
  *   - `number`: a text box read as a number. Bounds are the schema's; `min` and `max` only for a
  *     bound an API read gave.
+ *   - `money`: US dollars in the box, cents in the form's value and in what it sends. Bounds are the
+ *     schema's, in cents. A screen converts nothing.
  *   - `select`: one of a list, as a drop-down.
  *   - `choice`: one of a few, all on show: segments, or `look: "cards"`. An option may be
  *     refused, with the API's `refusal`.
@@ -61,8 +63,8 @@ export type FormDialogProps<Schema extends FormSchema, TAnswer, TRequest extends
  *   - On any kind but the icon: `locked` (the API's reason the value cannot change), `helperText`
  *     as a function of the form's values (words only, never a worked-out fact), and `shownWhen: {
  *     field, is }` (shown only for those values of another field; unsent and unchecked while
- *     hidden). On `select`, `number` and `choice`: `proposes`, which fills another field from rows
- *     an API read gave until the person sets that field themselves.
+ *     hidden). On `select`, `number`, `money` and `choice`: `proposes`, which fills another field
+ *     from rows an API read gave until the person sets that field themselves.
  * - A refusal's details: a refusal the API says is about one field the form draws is said under
  *   that field (the form reads `refusedFieldOf`, never a code); a step the refusal offers is the
  *   message's one link when the screen gives `offerTo`, its route for the step.

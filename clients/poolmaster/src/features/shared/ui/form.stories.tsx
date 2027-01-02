@@ -83,9 +83,32 @@ function MoreFieldKinds() {
   );
 }
 
+const zPlanPriceRequest = z.object({ yearlyCents: z.int().gte(500).lte(50_000), setUpCents: z.int().gte(0).lte(50_000).optional() });
+
+/** Amounts of money. Type "$1,250.5" or "12.345" and press Save, or leave the box on "12.5". */
+function MoneyKind() {
+  return (
+    <FormDialog
+      creates="Add plan"
+      fields={(field) => [
+        field.money("yearlyCents", { label: "Yearly price", helperText: "From $5.00 to $500.00." }),
+        field.money("setUpCents", { label: "Set-up price" }),
+      ]}
+      onClose={() => undefined}
+      open
+      request={(values) => ({ path: { id: "plan-1" }, body: values })}
+      schema={zPlanPriceRequest}
+      testId="money"
+      title="Plan price"
+      values={{ yearlyCents: 2500, setUpCents: "" }}
+      write={gallerySaves}
+    />
+  );
+}
+
 /**
  * The field kinds the form has, each made by the builder a frame hands to `fields`: `text` (with
- * its `email` and `code` looks), `longText`, `icon`, `password`, `select`, `number`, `yesNo`, `choice`, `checks`, `emails` and
+ * its `email` and `code` looks), `longText`, `icon`, `password`, `select`, `number`, `money`, `yesNo`, `choice`, `checks`, `emails` and
  * `timeZone`. Any field but an icon can be `locked` with the API's reason. A field that the API's schema leaves optional says "(optional)"
  * by itself, and every message is built from the field's label and the schema's limit.
  */
@@ -119,3 +142,5 @@ export const WrongFields: Story = { args: { name: "", motto: "A motto that runs 
 export const Busy: Story = { args: { name: "Big Dawgs", motto: "" } };
 /** Email and code looks of a text, a password typed twice, a select, a number and a yes or no, in a dialog that creates. */
 export const MoreKinds: Story = { render: () => <MoreFieldKinds />, args: { name: "", motto: "" } };
+/** `money`: dollars in the box behind a fixed "$", cents in the form and in what it sends. */
+export const Money: Story = { render: () => <MoneyKind />, args: { name: "", motto: "" } };

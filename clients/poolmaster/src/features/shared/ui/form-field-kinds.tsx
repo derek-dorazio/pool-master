@@ -4,14 +4,15 @@ import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { ChoiceCard, ChoiceCardText } from "./choice-card";
 import { addressesIn } from "./email-addresses";
 import { cn } from "./class-names";
-import { Checkbox, Input } from "./form-field";
+import { Checkbox, Input, InputFrame } from "./form-field";
+import { formatMoneyTyped } from "./format";
 import { Icon } from "./icon";
 import type { StatedRefusal } from "./refusal";
 import { SegmentedControl } from "./tabs";
 import { Text } from "./text";
 
 /**
- * What the form's group kinds draw (`form.tsx`): a choice, a set of ticks, many emails, a few numbers, and a
+ * What the form's group kinds draw (`form.tsx`): a choice, a set of ticks, many emails, a few numbers, an amount of money, and a
  * value that cannot change. Used by the form engine only. A screen names a kind through a frame's
  * `fields` and never draws one of these.
  */
@@ -233,6 +234,69 @@ export function FormNumbers({ onChange, testId, value, ...link }: FieldLink & { 
       value={typed}
       {...link}
     />
+  );
+}
+
+/** An amount as a person writes one: digits, thousands separated in full or not at all, and any cents. */
+const AMOUNT = /^(-?)(\d+|\d{1,3}(?:,\d{3})+)?(?:\.(\d*))?$/;
+
+/**
+ * What was typed as the cents it means: "$1,250.5" is 125050. A third decimal is a part of a cent,
+ * for the schema to refuse, and anything that is not an amount stays its text, for the same. The
+ * digits are moved and never multiplied, so no amount is a rounding away from what was typed.
+ */
+function centsIn(text: string, takesNegative: boolean): number | string {
+  const typed = text.trim();
+  const [, minus, dollars = "", decimals = ""] = AMOUNT.exec(typed.replace(/^(-?)\s*\$\s*/, "$1")) ?? [];
+  if (dollars + decimals === "" || (minus === "-" && !takesNegative)) return typed;
+  const cents = decimals.padEnd(2, "0");
+  const value = Number(`${minus}${dollars.replaceAll(",", "")}${cents.slice(0, 2)}.${cents.slice(2)}0`);
+  return Math.abs(value) > Number.MAX_SAFE_INTEGER ? typed : value;
+}
+
+/**
+ * An amount in US dollars, held in cents. The "$" stands in the box and is not typed, though a
+ * typed or pasted one is taken, as are thousands separators and spaces around the amount. The
+ * text stays as typed until the person leaves the box; an amount the API takes is then tidied to
+ * "1,250.00", and one it refuses is left alone beside its message.
+ */
+export function FormMoney({ isTaken, onChange, takesNegative, testId, value, ...link }: FieldLink & {
+  /** Whether the API's schema takes these cents. */
+  isTaken: (cents: number) => boolean;
+  onChange: (value: number | string) => void;
+  takesNegative: boolean;
+  testId: string;
+  /** Cents, or the text typed where it is not an amount. */
+  value: number | string;
+}) {
+  const inFull = typeof value === "number" ? formatMoneyTyped(value) : value;
+  const [typed, setTyped] = useState(inFull);
+  // A value the form set itself (one proposed by another field) is shown in place of what was typed.
+  const shown = centsIn(typed, takesNegative) === value ? typed : inFull;
+  const unitId = `${testId}-unit`;
+  return (
+    <div className="relative">
+      <span aria-hidden className="pointer-events-none absolute inset-y-0 left-4 flex items-center text-base text-muted-foreground sm:text-sm">{displayString('page.shared.formMoneyMark')}</span>
+      <InputFrame
+        autoComplete="off"
+        className="pl-8"
+        data-testid={testId}
+        // The decimal keyboard has no minus key.
+        inputMode={takesNegative ? "text" : "decimal"}
+        onBlur={() => {
+          if (typeof value === "number" && isTaken(value)) setTyped(inFull);
+        }}
+        onChange={(event) => {
+          setTyped(event.target.value);
+          onChange(centsIn(event.target.value, takesNegative));
+        }}
+        type="text"
+        value={shown}
+        {...link}
+        aria-describedby={[unitId, link["aria-describedby"]].filter(Boolean).join(" ")}
+      />
+      <span className="sr-only" id={unitId}>{displayString('page.shared.formMoneyUnit')}</span>
+    </div>
   );
 }
 

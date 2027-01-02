@@ -1,6 +1,20 @@
 import { NO_SPACES_PATTERN } from '@poolmaster/contract';
 import { displayString } from '@poolmaster/contract/display-strings';
 import type { z } from "zod";
+import { formatMoneyTypedWithMark } from "./format";
+
+/**
+ * A failed check on a money field in words. The check is on cents, as the API holds them; the
+ * words are in the dollars the person typed. A part of a cent is a third decimal.
+ */
+export function moneyIssueWords(issue: z.core.$ZodIssue, label: string, isMissing: boolean): string {
+  if (!isMissing && issue.code === "invalid_type") {
+    return displayString(issue.expected === "int" ? 'page.shared.formMoneyDecimals' : 'page.shared.formNotMoney', { label });
+  }
+  if (issue.code === "too_small" && issue.origin !== "string") return displayString('page.shared.formMoneyTooSmall', { label, min: formatMoneyTypedWithMark(Number(issue.minimum)) });
+  if (issue.code === "too_big" && issue.origin !== "string") return displayString('page.shared.formMoneyTooBig', { label, max: formatMoneyTypedWithMark(Number(issue.maximum)) });
+  return issueWords(issue, label, isMissing);
+}
 
 /**
  * A failed check in words, from the kind of failure and the field's label. A kind with no words
