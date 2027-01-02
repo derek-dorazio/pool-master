@@ -553,8 +553,8 @@ administration area (root admin included), reusing the same shared components.
    empty words. A row that leaves a section card or an
    `ExpandableRows` list, or by a dialog the page draws, hands it to the
    next or previous row the same way. A button whose own action takes it away (a plan card's
-   "Move to Free" becomes "Your plan") hands the keyboard to the card or section it stood in,
-   never to another action. The shared pieces do all of this; a page does none. A manage list's
+   "Move to Free" becomes "Your plan"), or one gone by the time the dialog it opened closes, hands
+   the keyboard to the card or section it stood in, never to another action. The shared pieces do all of this; a page does none. A manage list's
    views (Active / History, Pending / Expired) are the list switch: two to four fixed
    views of one list or one card's subject, drawn with the
    search in one header inside the grid's card (`DataGrid`'s `views`) or in a section's title

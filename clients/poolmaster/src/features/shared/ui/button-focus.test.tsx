@@ -161,6 +161,57 @@ describe("the keyboard's place when a button's own write takes the button away",
   });
 });
 
+describe("the keyboard's place when what opened a dialog of the page's is replaced while it is open", () => {
+  /** A form that changes the size its opener is keyed by, so the save draws a new opener. */
+  function Bands({ drawn }: { drawn: (opener: ReactNode, size: string) => ReactNode }) {
+    const [size, setSize] = useState("50");
+    const [isOpen, setIsOpen] = useState(false);
+    const save = () => {
+      setSize("100");
+      setTimeout(() => setIsOpen(false), 10);
+    };
+    return (
+      <SectionCard title="Bands">
+        {drawn(<button key={size} onClick={() => setIsOpen(true)} type="button">{`Edit ${size}`}</button>, size)}
+        <Modal onOpenChange={setIsOpen} open={isOpen} title="Edit band"><button onClick={save} type="button">Save</button></Modal>
+      </SectionCard>
+    );
+  }
+
+  it.each([
+    ["the only row of its list", (opener: ReactNode, size: string) => <SectionRows><SectionRow aside={opener} key={size} name={size} /></SectionRows>],
+    ["a plain button in no list", (opener: ReactNode) => opener],
+  ])("is the section it stood in, for %s", async (_, drawn) => {
+    const user = show(<Bands drawn={drawn} />);
+
+    screen.getByRole("button", { name: "Edit 50" }).focus();
+    await user.keyboard("{Enter}");
+    screen.getByRole("button", { name: "Save" }).focus();
+    await user.keyboard("{Enter}");
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    await settle();
+
+    expect(screen.getByRole("button", { name: "Edit 100" })).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Bands" })).toHaveFocus();
+  });
+});
+
+describe("a button that leaves while the keyboard is not on it", () => {
+  it("moves the keyboard nowhere", async () => {
+    const card = (isOffered: boolean) => (
+      <MemoryRouter><QueryClientProvider client={client}>{inTile(isOffered ? <Button action={{ write: moves, request }}>Move</Button> : <p>Your plan</p>)}</QueryClientProvider></MemoryRouter>
+    );
+    const client = new QueryClient();
+    const { rerender } = render(card(true));
+
+    rerender(card(false));
+    await settle();
+
+    expect(screen.getByText("Your plan")).toBeInTheDocument();
+    expect(document.body).toHaveFocus();
+  });
+});
+
 describe("a card or section whose button stays", () => {
   it("never takes the keyboard, from a write or from a press in it", async () => {
     const user = show(inTile(<Button action={{ write: moves, request }}>Move</Button>));

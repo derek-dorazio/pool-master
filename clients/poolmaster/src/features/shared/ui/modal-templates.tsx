@@ -17,7 +17,7 @@ import { HelpTip, type WordsHelp } from "./help-tip";
 import { Notice } from "./notice";
 import { PlainList } from "./plain-list";
 import { ReadStates } from "./read-states";
-import { focusInstead } from "./row-focus";
+import { focusInstead, noteFrames } from "./row-focus";
 import { SectionRow, SectionRows } from "./section-card";
 import { ServerErrorBar, type ServerErrorDisplayProps } from "./server-error";
 import { Text } from "./text";
@@ -118,6 +118,8 @@ export function Modal({
     const activeElement = document.activeElement;
     returnFocusRef.current =
       activeElement instanceof HTMLElement ? activeElement : null;
+    // What it was opened from may be gone when it closes, so what that stood in is noted now.
+    if (activeElement) noteFrames(activeElement);
     // A dialog its owner closes (a save that landed) hands the keyboard back as one the person
     // closes does. After a close of the person's own this finds nothing left to do.
     return returnFocusToTrigger;

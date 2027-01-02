@@ -33,7 +33,7 @@ function placeNear({ at, container, rows }: Stood): HTMLElement | null {
   return container.isConnected ? container.querySelector<HTMLElement>("[data-rows-empty]") : null;
 }
 
-/** The shared pieces a button can stand in, nearest first, as they were when it left. Written by `useButtonFocus`. */
+/** The shared pieces something stands in, nearest first, as they were while it was on the page. Written by `noteFrames`. */
 const framesAround = new WeakMap<Element, readonly HTMLElement[]>();
 
 /** Marks a shared piece that takes the keyboard when a button in it goes. `Tile` and `SectionCard` carry it; another frame joins the same way. */
@@ -48,6 +48,14 @@ function framesOf(button: Element): HTMLElement[] {
     frames.push(frame);
   }
   return frames;
+}
+
+/**
+ * Notes what an element stands in while it is still on the page, for `focusInstead` once it has
+ * gone. A writing button does it as it leaves, and `Modal` for what it was opened from.
+ */
+export function noteFrames(element: Element) {
+  framesAround.set(element, framesOf(element));
 }
 
 const NAMED = "[aria-label], [aria-labelledby]";
@@ -109,7 +117,8 @@ export function useButtonFocus(buttonRef: RefObject<HTMLElement | null>) {
     return () => {
       if (button === null) return;
       // The button is still on the page here. What it stood in is read now, for its question too, which closes later.
-      framesAround.set(button, framesOf(button));
+      noteFrames(button);
+      // A button the keyboard is not on leaves it alone: a page read again may drop one the person never touched.
       if (document.activeElement !== button) return;
       // Once it has gone, and its rows, if it was in some, have had their say.
       queueMicrotask(() => focusInstead(button));
