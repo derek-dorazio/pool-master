@@ -587,9 +587,11 @@ administration area (root admin included), reusing the same shared components.
    follows the stage** (`ContestPage`). While entries are open it is the entry
    list, laid out like the leaderboard: names only, other teams' entries once
    submitted (a draft shows only to its own team), the viewer's own first,
-   highlighted, with their status and ✎ to the pick screen. A lineup entry opens
+   highlighted, with whether their picks are in, Edit to the pick screen and Withdraw
+   (`EntryList`, on the row the leaderboard has); the header counts down to the
+   lock. A lineup entry opens
    to its picks on the leaderboard's pick-row grid with the value it was picked
-   by beside each, the field's own: its tier, its price (and the status line says
+   by beside each, the field's own: its tier, its price (and a line above them says
    what the picks cost of the cap), or nothing for a random draw. Once live or final it
    is the leaderboard: the counting rule ("Best 4 of 6 golfers count") shows once
    in the header, never on each entry, and an opened entry lists every pick, the
@@ -602,11 +604,11 @@ administration area (root admin included), reusing the same shared components.
    picks right and a survivor's status and shown pick, so no control opens every row. A contest
    of several events leads an opened row with the entry's place and total in the event shown,
    and a pick'em's or survivor's opens on the week shown, the latest under way until the viewer
-   turns to an earlier one. In the entry list the viewer's own start open, and "Show all details" /
-   "Hide all details" above the list opens or closes every row that has details. The old `/leaderboard`
+   turns to an earlier one. In the entry list too every row starts closed (#4593): the list says whether each
+   of the viewer's own entries is submitted, and opening one reads its picks. The old `/leaderboard`
    address redirects to it. **Buttons never land on the contest page**: Make
    your picks, Create another entry (the header's action while more entries are
-   allowed, a full-contest notice in its place otherwise), Edit picks and ✎ open
+   allowed, a full-contest notice in its place otherwise), Edit picks and Edit open
    the pick screen, a new entry being created on the way; submitting there
    returns to the contest page. An entry's name changes on its pick screen,
    never by a Rename on the contest page. A contest page shows its way to play
