@@ -4,9 +4,10 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Toaster } from '@/features/shared/ui';
-import type { SportLeagueSyncDto, SportLeagueSyncListResponse, SyncProviderChangeDto } from '@/lib/api';
+import { countProviderSyncFindingsQueryKey, type SportLeagueSyncDto, type SportLeagueSyncListResponse, type SyncProviderChangeDto } from '@/lib/api';
 import { bindApiMocks } from '@/test/msw-api';
 import { LeagueSyncsCard } from './league-syncs-card';
+import { activityReads } from './use-activity';
 
 // The League page's Syncs card: what each sync says, the actions the API offers for it, and the forms they open.
 
@@ -51,12 +52,13 @@ function preview(overrides: Partial<SyncProviderChangeDto> = {}) {
 
 const refusal = (code: string) => ({ error: { error: { code, kind: 'CONFLICT', message: 'Refused.' } } });
 
-function renderCard(syncs: SportLeagueSyncListResponse = SYNCED) {
+function renderCard(syncs: SportLeagueSyncListResponse = SYNCED, queryClient = newClient()) {
   mocks.listSportLeagueSyncs.mockResolvedValue({ data: syncs });
   mocks.listSyncableProviderLeagues.mockResolvedValue({ data: { providerLeagues: [OTHER_FEED] } });
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(<QueryClientProvider client={queryClient}><MemoryRouter><LeagueSyncsCard sportLeagueId="nba" /><Toaster /></MemoryRouter></QueryClientProvider>);
 }
+
+const newClient = () => new QueryClient({ defaultOptions: { queries: { retry: false } } });
 
 const row = (kind: string) => screen.findByTestId(`root-admin-league-sync-${kind}`);
 
@@ -70,7 +72,7 @@ async function pressFolded(kind: string, action: string) {
 async function askToChangeScores() {
   await userEvent.click(within(await row('SCORES')).getByTestId('root-admin-league-sync-provider-SCORES'));
   const dialog = await screen.findByTestId('root-admin-league-sync-provider-dialog');
-  await userEvent.selectOptions(within(dialog).getByTestId('root-admin-league-sync-provider-providerLeagueId'), 'Other Feed · NBA');
+  await userEvent.selectOptions(await within(dialog).findByTestId('root-admin-league-sync-provider-providerLeagueId'), 'Other Feed · NBA');
   await userEvent.click(within(dialog).getByTestId('root-admin-league-sync-provider-save'));
   return screen.findByTestId('root-admin-league-sync-provider-question-dialog');
 }
@@ -127,11 +129,15 @@ describe('The Syncs card', () => {
 
   it('adds the missing mappings from the title bar where the provider\'s documents name our keys, says how many of each, and offers it nowhere else', async () => {
     mocks.writeSportLeagueProviderIdentityMappings.mockResolvedValue({ data: { added: { slots: 3, positions: 0, conferences: 2, divisions: 0, seedGroups: 0, events: 4, participants: 30, games: 0, seasons: 1 } } });
-    const { unmount } = renderCard(LOADED);
+    const queryClient = newClient();
+    const readAgain = vi.spyOn(queryClient, 'invalidateQueries');
+    const { unmount } = renderCard(LOADED, queryClient);
 
     await userEvent.click(await screen.findByTestId('root-admin-league-syncs-add-mappings'));
     await waitFor(() => expect(mocks.writeSportLeagueProviderIdentityMappings).toHaveBeenCalledWith(expect.objectContaining({ path: { sportLeagueId: 'nba' } })));
     expect(await screen.findByText(/Slots 3, positions 0, conferences 2, .*participants 30, games 0\./)).toBeInTheDocument();
+    // Mapping what was missing resolves findings, so the menu's count is read again.
+    expect(readAgain).toHaveBeenCalledWith({ queryKey: countProviderSyncFindingsQueryKey() });
     unmount();
 
     renderCard();
@@ -160,6 +166,8 @@ describe('A sync\'s expected loads', () => {
       path: { providerId: 'provider-2', providerLeagueId: 'provider-league-2' },
       body: { loadExpectations: [{ syncKind: 'ROSTER', expectedGapMinutes: 1440 }, { syncKind: 'EVENTS', expectedGapMinutes: 45 }] },
     })));
+    // The row is read again, so it shows the gap just saved.
+    await waitFor(() => expect(mocks.listSportLeagueSyncs).toHaveBeenCalledTimes(2));
   });
 
   it('leaves the kind out of the set when its gap is emptied', async () => {
@@ -230,6 +238,7 @@ describe('A change of provider', () => {
     await waitFor(() => expect(mocks.selectSyncProviders).toHaveBeenCalledWith(expect.objectContaining({ path: { sportLeagueId: 'nba' }, body: { syncKinds: ['SCORES'], providerLeagueId: OTHER_FEED.providerLeagueId } })));
     await waitFor(() => expect(screen.queryByTestId('root-admin-league-sync-provider-dialog')).not.toBeInTheDocument());
     expect(await screen.findByText('Provider changed')).toBeInTheDocument();
+    await waitFor(() => expect(mocks.listSportLeagueSyncs).toHaveBeenCalledTimes(2));
   });
 
   it('cannot be confirmed while the API says it is blocked, and lists each blocker and the contests it would strand, with how many more', async () => {
@@ -274,6 +283,21 @@ describe('A change of provider', () => {
     expect(await screen.findByTestId('root-admin-league-sync-provider-message')).toHaveTextContent('Run re-mapping onto the new provider league and let it finish');
   });
 
+  it.each([['the provider form', 'provider'], ['the re-mapping form', 'remap']])('opens %s and says so, with Try again, when the provider leagues cannot be read', async (_form, action) => {
+    renderCard();
+    mocks.listSyncableProviderLeagues.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'Broken.' } } });
+
+    await (action === 'provider'
+      ? userEvent.click(within(await row('SCORES')).getByTestId('root-admin-league-sync-provider-SCORES'))
+      : pressFolded('EVENTS', action));
+    const dialog = await screen.findByTestId(`root-admin-league-sync-${action}-dialog`);
+    const again = await within(dialog).findByRole('button', { name: 'Try again' });
+    mocks.listSyncableProviderLeagues.mockResolvedValue({ data: { providerLeagues: [OTHER_FEED] } });
+    await userEvent.click(again);
+
+    expect(await within(dialog).findByRole('option', { name: 'Other Feed · NBA' })).toBeInTheDocument();
+  });
+
   it('opens with no provider chosen and Save off, so nothing is changed by opening it', async () => {
     renderCard();
 
@@ -310,6 +334,7 @@ describe('A change of provider', () => {
     await userEvent.click(within(question).getByTestId('root-admin-league-sync-off-EVENTS-confirm'));
 
     await waitFor(() => expect(mocks.selectSyncProviders).toHaveBeenCalledWith(expect.objectContaining({ body: { syncKinds: ['EVENTS'], providerLeagueId: null } })));
+    await waitFor(() => expect(mocks.listSportLeagueSyncs).toHaveBeenCalledTimes(2));
   });
 });
 
@@ -322,11 +347,14 @@ describe('A re-mapping', () => {
 
   it('queues the re-mapping of that one sync onto the provider league chosen, and says what it cannot match shows in Findings', async () => {
     mocks.queueProviderRemap.mockResolvedValue({ data: { job: { id: 'job-remap' } } });
-    renderCard();
+    const queryClient = newClient();
+    const readAgain = vi.spyOn(queryClient, 'invalidateQueries');
+    renderCard(SYNCED, queryClient);
     await runRemap();
 
     await waitFor(() => expect(mocks.queueProviderRemap).toHaveBeenCalledWith(expect.objectContaining({ path: { sportLeagueId: 'nba' }, body: { syncProviderLeagueId: OTHER_FEED.providerLeagueId, syncKinds: ['EVENTS'] } })));
     expect(await screen.findByText('What it cannot match shows in Findings.')).toBeInTheDocument();
+    for (const queryKey of activityReads()) expect(readAgain).toHaveBeenCalledWith({ queryKey });
   });
 
   it('stays open and says why when the API refuses the provider league chosen', async () => {

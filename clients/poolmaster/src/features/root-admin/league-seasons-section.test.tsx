@@ -96,7 +96,7 @@ describe('LeagueSeasonsSection', () => {
     renderSection();
 
     const dialog = await openAddProviderId();
-    await userEvent.selectOptions(within(dialog).getByTestId('root-admin-season-provider-id-providerLeagueId'), 'Other Feed · NFL');
+    await userEvent.selectOptions(await within(dialog).findByTestId('root-admin-season-provider-id-providerLeagueId'), 'Other Feed · NFL');
     await userEvent.type(within(dialog).getByTestId('root-admin-season-provider-id-providerSeasonId'), ' 2025 ');
     await userEvent.click(within(dialog).getByTestId('root-admin-season-provider-id-save'));
 
@@ -108,11 +108,23 @@ describe('LeagueSeasonsSection', () => {
     await waitFor(() => expect(listSeasonsMock).toHaveBeenCalledTimes(2));
   });
 
+  it('opens the form and says so, with Try again, when the provider leagues cannot be read', async () => {
+    renderSection();
+    listSyncableProviderLeaguesMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'Broken.' } } });
+
+    const dialog = await openAddProviderId();
+    const again = await within(dialog).findByRole('button', { name: 'Try again' });
+    listSyncableProviderLeaguesMock.mockResolvedValue({ data: { providerLeagues: [OTHER_FEED] } });
+    await userEvent.click(again);
+
+    expect(await within(dialog).findByRole('option', { name: 'Other Feed · NFL' })).toBeInTheDocument();
+  });
+
   it('sends nothing without a provider league and an id, and says each is required', async () => {
     renderSection();
 
     const dialog = await openAddProviderId();
-    await userEvent.selectOptions(within(dialog).getByTestId('root-admin-season-provider-id-providerLeagueId'), []);
+    await userEvent.selectOptions(await within(dialog).findByTestId('root-admin-season-provider-id-providerLeagueId'), []);
     await userEvent.click(within(dialog).getByTestId('root-admin-season-provider-id-save'));
 
     expect(await within(dialog).findByText('Provider league is required.')).toBeInTheDocument();
@@ -125,7 +137,7 @@ describe('LeagueSeasonsSection', () => {
     renderSection();
 
     const dialog = await openAddProviderId();
-    await userEvent.selectOptions(within(dialog).getByTestId('root-admin-season-provider-id-providerLeagueId'), 'Other Feed · NFL');
+    await userEvent.selectOptions(await within(dialog).findByTestId('root-admin-season-provider-id-providerLeagueId'), 'Other Feed · NFL');
     await userEvent.type(within(dialog).getByTestId('root-admin-season-provider-id-providerSeasonId'), '2026');
     await userEvent.click(within(dialog).getByTestId('root-admin-season-provider-id-save'));
 

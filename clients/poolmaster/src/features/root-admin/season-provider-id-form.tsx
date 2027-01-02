@@ -1,10 +1,9 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import { zAddSportLeagueSeasonProviderIdRequest } from '@poolmaster/contract/sdk/schemas';
 import { FormDialog } from '@/features/shared/ui';
-import type { SportLeagueSeasonDto } from '@/lib/api';
+import { listSyncableProviderLeaguesOptions, type SportLeagueSeasonDto } from '@/lib/api';
 import { addSeasonProviderIdWrite } from './season-writes';
 import { syncProviderLeagueOptions } from './sync-provider-league-options';
-import { useSyncableProviderLeaguesQuery } from './use-syncable-provider-leagues-query';
 
 /**
  * Enters a Season's id at another provider league the league is mapped to (#2596), as that
@@ -12,16 +11,14 @@ import { useSyncableProviderLeaguesQuery } from './use-syncable-provider-leagues
  * provider league the league is not mapped to, and one that already has an id for the Season.
  */
 export function SeasonProviderIdForm({ onClose, season, sportLeagueId }: { onClose: () => void; season: Pick<SportLeagueSeasonDto, 'id' | 'name'>; sportLeagueId: string }) {
-  const { data: leagues } = useSyncableProviderLeaguesQuery(sportLeagueId);
-  if (leagues === undefined) return null;
   return (
     <FormDialog
       creates={displayString('page.rootAdmin.leagueSeasonProviderIdAdd')}
-      fields={(field) => [
+      fields={(field, { providerLeagues }) => [
         field.select('providerLeagueId', {
           label: displayString('page.rootAdmin.leagueSeasonProviderLeague'),
           help: displayString('page.rootAdmin.leagueSeasonProviderLeagueHelp'),
-          options: syncProviderLeagueOptions(leagues),
+          options: syncProviderLeagueOptions(providerLeagues),
         }),
         field.text('providerSeasonId', {
           label: displayString('page.rootAdmin.leagueSeasonProviderId'),
@@ -30,11 +27,12 @@ export function SeasonProviderIdForm({ onClose, season, sportLeagueId }: { onClo
       ]}
       onClose={onClose}
       open
+      reads={listSyncableProviderLeaguesOptions({ path: { sportLeagueId } })}
       request={(body) => ({ path: { sportLeagueId, sportLeagueSeasonId: season.id }, body })}
       schema={zAddSportLeagueSeasonProviderIdRequest}
       testId="root-admin-season-provider-id"
       title={displayString('page.rootAdmin.leagueSeasonProviderIdTitle', { season: season.name })}
-      values={{ providerLeagueId: '', providerSeasonId: '' }}
+      values={() => ({ providerLeagueId: '', providerSeasonId: '' })}
       write={addSeasonProviderIdWrite}
     />
   );

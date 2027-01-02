@@ -2,10 +2,9 @@ import type { ProviderSyncKind } from '@poolmaster/contract';
 import { displayString, enumLabel } from '@poolmaster/contract/display-strings';
 import { zProviderRemapRequest, zSyncProviderChangeQuery, zUpdateProviderLeagueRequest } from '@poolmaster/contract/sdk/schemas';
 import { FormDialog } from '@/features/shared/ui';
-import type { SportLeagueSyncDto, SportLeagueSyncListResponse } from '@/lib/api';
+import { listSyncableProviderLeaguesOptions, type SportLeagueSyncDto, type SportLeagueSyncListResponse } from '@/lib/api';
 import { changeSyncProviderWrite, queueRemapWrite, saveExpectedLoadsWrite } from './league-sync-writes';
 import { syncProviderLeagueOptions } from './sync-provider-league-options';
-import { useSyncableProviderLeaguesQuery } from './use-syncable-provider-leagues-query';
 
 export type SyncProvider = NonNullable<SportLeagueSyncListResponse['provider']>;
 
@@ -20,22 +19,21 @@ const expectedLoadsSchema = zUpdateProviderLeagueRequest.shape.loadExpectations.
  * provider league offers (#3288). Saving asks first, with what the API says the change does.
  */
 export function SyncProviderForm({ onClose, sportLeagueId, syncKind, testId }: { onClose: () => void; sportLeagueId: string; syncKind?: ProviderSyncKind; testId: string }) {
-  const { data: leagues } = useSyncableProviderLeaguesQuery(sportLeagueId);
-  if (leagues === undefined) return null;
   return (
     <FormDialog
-      fields={(field) => [
-        field.select('providerLeagueId', { label: displayString('page.rootAdmin.syncProviderNew'), options: syncProviderLeagueOptions(leagues) }),
+      fields={(field, { providerLeagues }) => [
+        field.select('providerLeagueId', { label: displayString('page.rootAdmin.syncProviderNew'), options: syncProviderLeagueOptions(providerLeagues) }),
       ]}
       onClose={onClose}
       open
+      reads={listSyncableProviderLeaguesOptions({ path: { sportLeagueId } })}
       request={({ providerLeagueId }) => ({ path: { sportLeagueId }, body: { providerLeagueId, ...(syncKind !== undefined && { syncKinds: [syncKind] }) } })}
       schema={providerSchema}
       testId={testId}
       title={syncKind === undefined
         ? displayString('page.rootAdmin.syncProviderChooseTitle')
         : displayString('page.rootAdmin.syncProviderTitle', { sync: enumLabel('ProviderSyncKind', syncKind) })}
-      values={{ providerLeagueId: '' }}
+      values={() => ({ providerLeagueId: '' })}
       write={changeSyncProviderWrite}
     />
   );
@@ -43,22 +41,21 @@ export function SyncProviderForm({ onClose, sportLeagueId, syncKind, testId }: {
 
 /** Re-maps one sync onto another provider league, which a change to it waits on. What cannot be matched shows in Findings. */
 export function SyncRemapForm({ onClose, sportLeagueId, syncKind }: { onClose: () => void; sportLeagueId: string; syncKind: ProviderSyncKind }) {
-  const { data: leagues } = useSyncableProviderLeaguesQuery(sportLeagueId);
-  if (leagues === undefined) return null;
   return (
     <FormDialog
       creates={displayString('page.rootAdmin.syncRemapRun')}
       description={displayString('page.rootAdmin.syncRemapHelp')}
-      fields={(field) => [
-        field.select('syncProviderLeagueId', { label: displayString('page.rootAdmin.syncRemapOnto'), options: syncProviderLeagueOptions(leagues) }),
+      fields={(field, { providerLeagues }) => [
+        field.select('syncProviderLeagueId', { label: displayString('page.rootAdmin.syncRemapOnto'), options: syncProviderLeagueOptions(providerLeagues) }),
       ]}
       onClose={onClose}
       open
+      reads={listSyncableProviderLeaguesOptions({ path: { sportLeagueId } })}
       request={({ syncProviderLeagueId }) => ({ path: { sportLeagueId }, body: { syncProviderLeagueId, syncKinds: [syncKind] } })}
       schema={remapSchema}
       testId="root-admin-league-sync-remap"
       title={displayString('page.rootAdmin.syncRemapTitle', { sync: enumLabel('ProviderSyncKind', syncKind) })}
-      values={{ syncProviderLeagueId: '' }}
+      values={() => ({ syncProviderLeagueId: '' })}
       write={queueRemapWrite}
     />
   );
