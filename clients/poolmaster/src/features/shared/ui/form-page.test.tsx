@@ -1,4 +1,4 @@
-import { QueryClient, QueryClientProvider, queryOptions } from "@tanstack/react-query";
+import { onlineManager, QueryClient, QueryClientProvider, queryOptions } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { useState } from "react";
 import { Link, Route, Routes, useNavigate } from "react-router";
@@ -431,17 +431,41 @@ describe("FormPage under a page that reads", () => {
     expect(await screen.findByLabelText(/^Team name/)).toHaveValue("After the save");
   });
 
-  it("keeps what is being typed, and Save on, when the page's read answers again after the form has opened", async () => {
-    let name = "Big Dawgs";
-    const client = showTeamName(() => Promise.resolve({ name }));
-    const box = await screen.findByLabelText(/^Team name/);
-    fireEvent.change(box, { target: { value: "Bigger Dawgs" } });
+  it("keeps what is being typed, and Save on, while the page's read is read again after the form has opened, and after it answers", async () => {
+    const answers: ((team: Team) => void)[] = [];
+    const client = showTeamName(() => new Promise<Team>((resolve) => { answers.push(resolve); }));
+    await waitFor(() => expect(answers).toHaveLength(1));
+    act(() => answers[0]({ name: "Big Dawgs" }));
+    fireEvent.change(await screen.findByLabelText(/^Team name/), { target: { value: "Bigger Dawgs" } });
 
-    name = "Renamed elsewhere";
-    await act(() => client.invalidateQueries({ queryKey: ["team-name"] }));
+    act(() => void client.invalidateQueries({ queryKey: ["team-name"] }));
+    await waitFor(() => expect(answers).toHaveLength(2));
+
+    // Still being read again: the form stays open with what was typed.
+    expect(screen.getByLabelText(/^Team name/)).toHaveValue("Bigger Dawgs");
+    expect(screen.getByTestId("team-name-save")).toBeEnabled();
+
+    await act(async () => { answers[1]({ name: "Renamed elsewhere" }); await Promise.resolve(); });
 
     expect(screen.getByLabelText(/^Team name/)).toHaveValue("Bigger Dawgs");
     expect(screen.getByTestId("team-name-save")).toBeEnabled();
+  });
+
+  it("does not open on the earlier answer while there is no connection to read it again", async () => {
+    onlineManager.setOnline(false);
+    try {
+      showTeamName(() => Promise.resolve({ name: "After the save" }), cacheFromBeforeTheSave());
+
+      expect(await screen.findByTestId("team-name-latest-loading")).toBeVisible();
+      expect(screen.queryByLabelText(/^Team name/)).not.toBeInTheDocument();
+
+      act(() => onlineManager.setOnline(true));
+
+      expect(await screen.findByLabelText(/^Team name/)).toHaveValue("After the save");
+    }
+    finally {
+      onlineManager.setOnline(true);
+    }
   });
 
   it("waits on every page frame around it, so a form inside two reads starts from the latest answer of both", async () => {

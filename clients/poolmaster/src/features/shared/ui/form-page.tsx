@@ -126,6 +126,9 @@ export type OnceSaved<Schema extends FormSchema, TAnswer> =
  *   with the loading line where the fields will be, or what did not load under the page's own
  *   notice and its Try again. Once open,
  *   no later answer touches what is being typed. The page does nothing for this and cannot turn it off.
+ *   It covers the reads of the page frames around the form and nothing else: starting values from
+ *   a read made any other way (a query hook of the page's own) are not waited for, and review
+ *   refuses them. That read goes in the page's `reads`.
  * - Needs: a data router (`createBrowserRouter`), which the app has; a test or story wraps the
  *   page in `DataMemoryRouter` from `@/test/data-memory-router`.
  * - An icon field with `opensWith` shows the chosen icon folded, with Change to open the list.
