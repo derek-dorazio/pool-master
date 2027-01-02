@@ -33,6 +33,8 @@ export function teamOwnersColumnOf(detail?: (team: SquadDto) => string | null): 
     accessorFn: ({ members }) => members.map(({ user }) => user.name).join(', ') || displayString('page.teams.manageTeamsNoOwners'),
     enableColumnFilter: false,
     meta: {
+      // A phone shows the owners under the team's name, so they never scroll out of sight.
+      screen: 'foldsUnderName',
       type: {
         kind: 'text',
         detail: (team) => {
