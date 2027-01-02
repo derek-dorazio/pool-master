@@ -74,7 +74,12 @@ Examples:
 - Read `response.data` straight. The SDK throws on every refusal (`throwOnError` is set once in
   the generator config, so `data` is typed present), and `lib/api.ts` holds the one error
   interceptor: a refusal arrives as `ApiError` with the envelope's code, a 2xx with no body as
-  `ApiUnexpectedAnswerError`. Screens read both through `extractErrorMessage` / `hasErrorCode`.
+  `ApiUnexpectedAnswerError`. Screens read both through
+  `extractErrorMessage`, and ask what a failure means through the named questions of
+  `lib/errors.ts` (`isRefusal`, `isNotThere`, `isNoAccess`, `isDeadLink`, `isConflict`), which
+  sort the error's `kind` in one switch. A screen compares no kind, code or status number. What a
+  refusal is about or offers is in its typed details (`refusedFieldOf`, `refusalOfferOf`,
+  `errorDetailsOf`). A piece given `reads` needs none of these.
 - An auth-lifecycle call (login, logout, register, the session refresh) passes
   `meta: AUTH_LIFECYCLE`, so its 401 is its answer and never starts a refresh. Nothing matches
   request URLs.
@@ -996,6 +1001,8 @@ Page shapes that are not a template of their own:
   `features/event-pages/components`.
 - **A card with an action** gives it to `Tile` or `PanelCard` as `foot`, as `actionOf` data. The card
   draws it at its bottom left, so the buttons of a `Grid`'s row line up; no page places it.
+  Its title is the card's `title`, in words, with `titleIn` for a card in a named group inside a
+  section; no page writes the heading.
 
 The checks that hold the shared layer, each stated by the rule it enforces and listed here
 only as an index:

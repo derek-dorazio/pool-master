@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useForm, type DefaultValues, type FieldValues, type Resolver } from 'react-hook-form';
 import { getSettingsGroupQueryKey, updateSettingsGroup, type GetSettingsGroupResponse, type SettingsGroup, type UpdateSettingsGroupData } from '@/lib/api';
-import { ApiUnexpectedAnswerError, hasErrorCode } from '@/lib/errors';
+import { ApiUnexpectedAnswerError, isConflict } from '@/lib/errors';
 import { useInvalidatingMutation } from '@/lib/mutation-hooks';
 import { settingsReads } from './use-settings-groups';
 
@@ -73,7 +73,7 @@ export function useSettingsGroupForm<G extends SettingsGroup, V extends FieldVal
   }
 
   return {
-    conflicted: hasErrorCode(saveMutation.error, 'SETTINGS_CONFLICT'),
+    conflicted: isConflict(saveMutation.error),
     form,
     loadLatest,
     saveMutation,
