@@ -3882,8 +3882,8 @@ export const PlanFeature = {
   /** The reminder a commissioner sends by hand, with its button (#4545). */
   EMAIL_CONTEST_ENTRY_REMINDER_SEND: 'EMAIL_CONTEST_ENTRY_REMINDER_SEND',
   EMAIL_CONTEST_STANDINGS: 'EMAIL_CONTEST_STANDINGS',
-  EMAIL_EVENT_COMING_UP: 'EMAIL_EVENT_COMING_UP',
-  EMAIL_EVENT_READY_FOR_CONTESTS: 'EMAIL_EVENT_READY_FOR_CONTESTS',
+  /** An event coming up, then ready for contests, for commissioners; or the weekly digest a league chose instead (#4562). */
+  EMAIL_EVENT_NOTICES: 'EMAIL_EVENT_NOTICES',
   EMAIL_CONTEST_NOT_OPEN: 'EMAIL_CONTEST_NOT_OPEN',
   EMAIL_YEAR_IN_REVIEW: 'EMAIL_YEAR_IN_REVIEW',
   EMAIL_LEAGUE_MEMBER_JOINED: 'EMAIL_LEAGUE_MEMBER_JOINED',
@@ -4039,8 +4039,8 @@ export const EmailTemplateKey = {
   CONTEST_STANDINGS: 'CONTEST_STANDINGS',
   CONTEST_RESULTS: 'CONTEST_RESULTS',
   CONTEST_EVENT_CHANGED: 'CONTEST_EVENT_CHANGED',
-  EVENT_COMING_UP: 'EVENT_COMING_UP',
-  EVENT_READY_FOR_CONTESTS: 'EVENT_READY_FOR_CONTESTS',
+  /** An event coming up, then ready for contests (`EventNoticeStage`), for a league's commissioners (#4562). */
+  EVENT_NOTICE: 'EVENT_NOTICE',
   CONTEST_NOT_OPEN: 'CONTEST_NOT_OPEN',
   EVENT_STILL_DRAFT: 'EVENT_STILL_DRAFT',
   PASSWORD_RESET: 'PASSWORD_RESET',
@@ -4524,6 +4524,23 @@ export const ContestEventChangeKindOrder = explicitOrder<ContestEventChangeKind>
   [ContestEventChangeKind.CANCELLED]: 1,
   [ContestEventChangeKind.TIEBREAKER_GAME_CHANGED]: 2,
   [ContestEventChangeKind.LOCK_MOVED]: 3,
+});
+
+/**
+ * The moment an EVENT_NOTICE email tells a league's commissioners of (#4562): each set of Season
+ * slots is told of once at each. It picks the email's words and where its links go.
+ */
+export const EventNoticeStage = {
+  /** It starts soon: time to plan a contest on it. */
+  COMING_UP: 'COMING_UP',
+  /** A contest can be set up on it, and the league has none yet. */
+  READY: 'READY',
+} as const;
+export type EventNoticeStage = (typeof EventNoticeStage)[keyof typeof EventNoticeStage];
+/** The order they happen in. */
+export const EventNoticeStageOrder = explicitOrder<EventNoticeStage>({
+  [EventNoticeStage.COMING_UP]: 0,
+  [EventNoticeStage.READY]: 1,
 });
 
 /**

@@ -120,9 +120,9 @@ describe('PlanEntitlementsService', () => {
     expect(planUnlocking(entitlements, PlanFeature.CHAMPIONSHIP)).toBeNull();
   });
 
-  it('names the lowest plan with either favorite-sport email, and none once the plan has one of them', () => {
+  it('names the lowest plan with the favorite-sport emails, and none once the plan has them', () => {
     const defaults = PLAN_SETTINGS.defaults('test');
-    const { service } = buildService({ config: { ...defaults, features: { ...defaults.features, EMAIL_EVENT_COMING_UP: LeaguePlan.PLATINUM, EMAIL_EVENT_READY_FOR_CONTESTS: LeaguePlan.PREMIUM } } });
+    const { service } = buildService({ config: { ...defaults, features: { ...defaults.features, EMAIL_EVENT_NOTICES: LeaguePlan.PREMIUM } } });
 
     expect(LEAGUE_PLANS.map((plan) => service.forPlan(plan).favoriteSportEmailsUnlockedBy)).toEqual([LeaguePlan.PREMIUM, LeaguePlan.PREMIUM, null, null]);
   });

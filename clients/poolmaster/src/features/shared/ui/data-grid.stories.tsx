@@ -104,10 +104,10 @@ function MembersWithViews() {
 /** A manage list: the views at the left of the card's header, the search at its right. */
 export const ViewsAndSearch: StoryObj = { render: () => <MembersWithViews /> };
 
-type SportEvent = { id: string; name: string; stage: string; issues: string[]; field?: number };
-
 const EVENT_STATUS = { DRAFT: "Draft", SCHEDULED: "Scheduled", IN_PROGRESS: "In progress", COMPLETED: "Completed", CANCELLED: "Cancelled" };
 const ISSUES = { SYNC: "Sync", RELEASE: "Release", LINKING: "Linking", FINDINGS: "Findings" };
+
+type SportEvent = { id: string; name: string; stage: keyof typeof EVENT_STATUS; issues: string[]; field?: number };
 
 const EVENTS: SportEvent[] = [
   { id: "1", name: "Arnold Palmer Invitational", stage: "DRAFT", issues: ["LINKING"], field: 72 },

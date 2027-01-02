@@ -17,6 +17,8 @@ import {
   ContestStatus,
   EventEmailDelivery,
   LeagueRole,
+  EmailSubjectKind,
+  EventNoticeStage,
   MatchFormat,
   ContestType,
   SlotKind,
@@ -346,14 +348,20 @@ describe('CommissionerNotices', () => {
     });
   }
 
-  function sent(templateKey: string): Array<{ userId: string | undefined; leagueId: string | undefined; text: string }> {
+  /** What an email told: an event notice's stage, or any other email's template. */
+  function toldOf(row: InMemoryEmailMessages['rows'][number]): string {
+    const about = outbox.abouts.get(row.id);
+    return about?.kind === EmailSubjectKind.LEAGUE_SLOT_SET ? about.stage : row.templateKey;
+  }
+
+  function sent(told: string): Array<{ userId: string | undefined; leagueId: string | undefined; text: string }> {
     return outbox.rows
-      .filter((row) => row.templateKey === templateKey)
+      .filter((row) => toldOf(row) === told)
       .map((row) => ({ userId: row.recipientUserId, leagueId: row.leagueId, text: row.textBody ?? '' }));
   }
 
-  function textTo(templateKey: string, userId: string, league: League): string {
-    return sent(templateKey).find((row) => row.userId === userId && row.leagueId === league.id)?.text ?? '';
+  function textTo(told: string, userId: string, league: League): string {
+    return sent(told).find((row) => row.userId === userId && row.leagueId === league.id)?.text ?? '';
   }
 
   describe('the sweep reaches the active leagues a page at a time (#2825)', () => {
@@ -451,14 +459,14 @@ describe('CommissionerNotices', () => {
     it("starts exactly the lead days the League settings read answers before an event, so the page's number is the one the email goes by", async () => {
       const office = world.addLeague({ name: 'Office League' });
       const casey = person(office.id, 'Casey');
-      event({ name: 'The Masters', status: SportEventStatus.DRAFT, startDate: inDays(emailTemplateOf('EVENT_COMING_UP').comingUpDays) });
+      event({ name: 'The Masters', status: SportEventStatus.DRAFT, startDate: inDays(emailTemplateOf('EVENT_NOTICE').comingUpDays) });
       templates = [template({ id: 'pick-6', name: 'Tiered: Pick 6' })];
 
       await notices().queueDue(new Date(NOW.getTime() - 60_000));
-      expect(sent('EVENT_COMING_UP')).toEqual([]);
+      expect(sent(EventNoticeStage.COMING_UP)).toEqual([]);
 
       await notices().queueDue(NOW);
-      expect(sent('EVENT_COMING_UP').map(({ userId }) => userId)).toEqual([casey.id]);
+      expect(sent(EventNoticeStage.COMING_UP).map(({ userId }) => userId)).toEqual([casey.id]);
     });
 
     it("tells every active commissioner of every active league once, each league its own, 10 days before an event that is still a draft, with the ways to play it linking to the league's contest types page", async () => {
@@ -476,9 +484,9 @@ describe('CommissionerNotices', () => {
       await notices().queueDue(NOW);
       await notices().queueDue(new Date(NOW.getTime() + HOUR));
 
-      expect(sent('EVENT_COMING_UP').map(({ userId, leagueId }) => `${userId}@${leagueId}`).sort())
+      expect(sent(EventNoticeStage.COMING_UP).map(({ userId, leagueId }) => `${userId}@${leagueId}`).sort())
         .toEqual([`${casey.id}@${office.id}`, `${casey.id}@${family.id}`, `${jordan.id}@${family.id}`].sort());
-      const text = textTo('EVENT_COMING_UP', casey.id, office);
+      const text = textTo(EventNoticeStage.COMING_UP, casey.id, office);
       expect(text).toContain("The Masters starts Sat, Apr 11, 2026. Get ready to set up Office League's contest.");
       expect(text).toContain("It isn't open for contests yet. We'll email you when it is.");
       expect(text).toContain('Coming up soon\nThe Masters (PGA Tour), Sat, Apr 11, 2026');
@@ -487,7 +495,7 @@ describe('CommissionerNotices', () => {
       expect(text).not.toContain('See every way to play');
       expect(text).toContain('Not affiliated with PGA Tour or any sports league.');
       expect(text).not.toContain('Last year');
-      const html = outbox.rows.find((row) => row.templateKey === 'EVENT_COMING_UP' && row.leagueId === office.id)?.htmlBody ?? '';
+      const html = outbox.rows.find((row) => toldOf(row) === EventNoticeStage.COMING_UP && row.leagueId === office.id)?.htmlBody ?? '';
       expect(html).toContain('src="https://app.example.test/email/sports/golf.jpg"');
       expect(html).toContain('src="https://app.example.test/email/formats/tiered.png"');
     });
@@ -510,11 +518,11 @@ describe('CommissionerNotices', () => {
 
       await notices().queueDue(NOW);
 
-      const text = textTo('EVENT_COMING_UP', casey.id, office);
+      const text = textTo(EventNoticeStage.COMING_UP, casey.id, office);
       expect(text).toContain('Last year in Office League:\nGreen Jackets won Masters Pick 6.\nAzalea and Magnolia tied for Masters Salary Cap.');
       expect(text).not.toContain('Majors Pool');
       expect(text).not.toContain("It isn't open for contests yet");
-      expect(textTo('EVENT_COMING_UP', jordan.id, family)).not.toContain('Last year');
+      expect(textTo(EventNoticeStage.COMING_UP, jordan.id, family)).not.toContain('Last year');
     });
 
     it("finds last year's edition in the league's previous Season, not in the event's own Season though one there started earlier, nor two Seasons back when the previous Season had none", async () => {
@@ -531,7 +539,7 @@ describe('CommissionerNotices', () => {
 
       await notices().queueDue(NOW);
 
-      expect(textTo('EVENT_COMING_UP', casey.id, office)).not.toContain('Last year');
+      expect(textTo(EventNoticeStage.COMING_UP, casey.id, office)).not.toContain('Last year');
     });
 
     it("reads last year's winners of the league's contests on the previous edition in one read, however many contests (#1336)", async () => {
@@ -549,7 +557,7 @@ describe('CommissionerNotices', () => {
       await notices({ standings }).queueDue(NOW);
 
       expect(winnerReads).toHaveBeenCalledTimes(1);
-      expect(textTo('EVENT_COMING_UP', casey.id, office))
+      expect(textTo(EventNoticeStage.COMING_UP, casey.id, office))
         .toContain('Pick 6 Champs won Masters Pick 6.\nSalary Cap Champs won Masters Salary Cap.\nPick 4 Champs won Masters Pick 4.');
     });
 
@@ -572,12 +580,12 @@ describe('CommissionerNotices', () => {
       week(1, 8);
       week(2, 15);
       await notices().queueDue(NOW);
-      expect(sent('EVENT_COMING_UP').map(({ text }) => text.includes('Week 1 starts'))).toEqual([true]);
+      expect(sent(EventNoticeStage.COMING_UP).map(({ text }) => text.includes('Week 1 starts'))).toEqual([true]);
 
       await notices().queueDue(inDays(7));
 
-      expect(sent('EVENT_COMING_UP')).toHaveLength(1);
-      expect(sent('EVENT_COMING_UP')[0]?.userId).toBe(casey.id);
+      expect(sent(EventNoticeStage.COMING_UP)).toHaveLength(1);
+      expect(sent(EventNoticeStage.COMING_UP)[0]?.userId).toBe(casey.id);
     });
   });
 
@@ -600,7 +608,7 @@ describe('CommissionerNotices', () => {
 
       await notices().queueDue(NOW);
 
-      expect(sent('EVENT_COMING_UP')).toEqual([]);
+      expect(sent(EventNoticeStage.COMING_UP)).toEqual([]);
     });
 
     it('tells of a default setup\'s week 2 as the first week when no active setup lists week 1', async () => {
@@ -612,7 +620,7 @@ describe('CommissionerNotices', () => {
 
       await notices().queueDue(NOW);
 
-      expect(sent('EVENT_COMING_UP').map(({ userId, text }) => [userId, text.includes('Week 2 starts')])).toEqual([[casey.id, true]]);
+      expect(sent(EventNoticeStage.COMING_UP).map(({ userId, text }) => [userId, text.includes('Week 2 starts')])).toEqual([[casey.id, true]]);
     });
   });
 
@@ -675,7 +683,7 @@ describe('CommissionerNotices', () => {
       const run = notices(deps);
 
       await run.sweep.queueDue(NOW);
-      expect(counts()).toEqual({ contestsOnEvents: 1, contestsOfLeague: 0, commissioners: 0, toldByPrefix: 2 });
+      expect(counts()).toEqual({ contestsOnEvents: 1, contestsOfLeague: 0, commissioners: 0, toldByPrefix: 1 });
       reset();
       await run.runJobs(NOW);
 
@@ -685,8 +693,8 @@ describe('CommissionerNotices', () => {
       const named = leaguesNamed();
       expect([ownLeague(named.contestsOfLeague), ownLeague(named.commissioners)]).toEqual([true, true]);
       expect(new Set(named.commissioners.flat())).toEqual(new Set(leagues.map((league) => league.id)));
-      expect(sent('EVENT_READY_FOR_CONTESTS')).toHaveLength(5);
-      expect(new Set(sent('EVENT_COMING_UP').map(({ userId }) => userId))).toEqual(new Set(commissioners.map((user) => user.id)));
+      expect(sent(EventNoticeStage.READY)).toHaveLength(5);
+      expect(new Set(sent(EventNoticeStage.COMING_UP).map(({ userId }) => userId))).toEqual(new Set(commissioners.map((user) => user.id)));
     });
 
     it('reads no members on a sweep where every league has already been told of every due event (#1255)', async () => {
@@ -722,9 +730,9 @@ describe('CommissionerNotices', () => {
       await notices().queueDue(NOW);
       await notices().queueDue(new Date(NOW.getTime() + HOUR));
 
-      expect(sent('EVENT_READY_FOR_CONTESTS').map(({ userId }) => userId)).toEqual([casey.id]);
-      expect(sent('EVENT_COMING_UP')).toEqual([]);
-      const text = textTo('EVENT_READY_FOR_CONTESTS', casey.id, office);
+      expect(sent(EventNoticeStage.READY).map(({ userId }) => userId)).toEqual([casey.id]);
+      expect(sent(EventNoticeStage.COMING_UP)).toEqual([]);
+      const text = textTo(EventNoticeStage.READY, casey.id, office);
       expect(text).toContain('Ready for contests\nThe Masters (PGA Tour), Wed, Apr 8, 2026');
       expect(text).toContain("The Masters is ready. Pick a way to play and set up Office League's contest with it already chosen.");
       expect(text).toContain([
@@ -749,8 +757,8 @@ describe('CommissionerNotices', () => {
 
       await notices().queueDue(NOW);
 
-      expect(textTo('EVENT_READY_FOR_CONTESTS', casey.id, office)).toContain('See every way to play: https://app.example.test/play/golf/pga/the-masters');
-      const comingUp = sent('EVENT_COMING_UP').map(({ text }) => text);
+      expect(textTo(EventNoticeStage.READY, casey.id, office)).toContain('See every way to play: https://app.example.test/play/golf/pga/the-masters');
+      const comingUp = sent(EventNoticeStage.COMING_UP).map(({ text }) => text);
       expect(comingUp.filter((text) => text.includes('Tiered: Pick 6: https://app.example.test/play/golf/pga/the-open'))).toHaveLength(1);
       expect(comingUp.filter((text) => text.includes('Tiered: Pick 6: https://app.example.test/league/OFFICE24/admin/contest-types'))).toHaveLength(1);
       expect(comingUp.some((text) => text.includes('See every way to play'))).toBe(false);
@@ -771,11 +779,11 @@ describe('CommissionerNotices', () => {
 
       await notices().queueDue(NOW);
 
-      const told = outbox.rows.map((row) => [row.templateKey, row.recipientUserId]);
+      const told = outbox.rows.map((row) => [toldOf(row), row.recipientUserId]);
       expect(told).toHaveLength(2);
       expect(told).toEqual(expect.arrayContaining([
-        ['EVENT_COMING_UP', riley.id],
-        ['EVENT_READY_FOR_CONTESTS', riley.id],
+        [EventNoticeStage.COMING_UP, riley.id],
+        [EventNoticeStage.READY, riley.id],
       ]));
     });
 
@@ -790,7 +798,7 @@ describe('CommissionerNotices', () => {
       masters.status = SportEventStatus.SCHEDULED;
       await notices().queueDue(new Date(NOW.getTime() + HOUR));
 
-      expect(sent('EVENT_READY_FOR_CONTESTS').map(({ userId }) => userId)).toEqual([casey.id]);
+      expect(sent(EventNoticeStage.READY).map(({ userId }) => userId)).toEqual([casey.id]);
     });
 
     it('tells a league that joins after the others were told, and leaves out the field line while the field is empty', async () => {
@@ -804,8 +812,8 @@ describe('CommissionerNotices', () => {
       const jordan = person(later.id, 'Jordan');
       await notices().queueDue(new Date(NOW.getTime() + HOUR));
 
-      expect(sent('EVENT_READY_FOR_CONTESTS')).toHaveLength(2);
-      expect(textTo('EVENT_READY_FOR_CONTESTS', jordan.id, later)).not.toContain('Field:');
+      expect(sent(EventNoticeStage.READY)).toHaveLength(2);
+      expect(textTo(EventNoticeStage.READY, jordan.id, later)).not.toContain('Field:');
     });
   });
 
@@ -835,7 +843,7 @@ describe('CommissionerNotices', () => {
       return { postseason, conferenceSlot: expectDefined(conferenceSlot), superBowlSlot: expectDefined(superBowlSlot) };
     }
 
-    const subjects = (templateKey: string) => outbox.rows.filter((row) => row.templateKey === templateKey).map((row) => row.subject ?? '').sort((left, right) => left.localeCompare(right));
+    const subjects = (told: string) => outbox.rows.filter((row) => toldOf(row) === told).map((row) => row.subject ?? '').sort((left, right) => left.localeCompare(right));
 
     it('tells of each slot set of an event in an email of its own, listing every default setup covering exactly that set, each starting Create contest at its slot, and once', async () => {
       const office = world.addLeague({ name: 'Office League', leagueCode: 'OFFICE24' });
@@ -848,15 +856,15 @@ describe('CommissionerNotices', () => {
       await notices().queueDue(NOW);
       await notices().queueDue(new Date(NOW.getTime() + HOUR));
 
-      expect(subjects('EVENT_READY_FOR_CONTESTS')).toEqual(['Ready for contests: Conference Championships', 'Ready for contests: Super Bowl']);
-      const superBowlText = sent('EVENT_READY_FOR_CONTESTS').find(({ text }) => text.includes('Super Bowl is ready'))?.text ?? '';
+      expect(subjects(EventNoticeStage.READY)).toEqual(['Ready for contests: Conference Championships', 'Ready for contests: Super Bowl']);
+      const superBowlText = sent(EventNoticeStage.READY).find(({ text }) => text.includes('Super Bowl is ready'))?.text ?? '';
       expect(superBowlText).toContain([
         'Choose a way to play:',
         `Bracket: Pick every game: https://app.example.test/league/OFFICE24/admin/contests/new/${postseason.id}?template=bracket&slot=${superBowlSlot}`,
         `Squares: 10 x 10: https://app.example.test/league/OFFICE24/admin/contests/new/${postseason.id}?template=squares&slot=${superBowlSlot}`,
         '',
       ].join('\n'));
-      expect(sent('EVENT_READY_FOR_CONTESTS').map(({ userId }) => userId)).toEqual([casey.id, casey.id]);
+      expect(sent(EventNoticeStage.READY).map(({ userId }) => userId)).toEqual([casey.id, casey.id]);
     });
 
     it('skips a slot set the league already has a contest on, and still tells it of another set of the same event', async () => {
@@ -867,7 +875,7 @@ describe('CommissionerNotices', () => {
 
       await notices().queueDue(NOW);
 
-      expect(subjects('EVENT_READY_FOR_CONTESTS')).toEqual(['Ready for contests: Super Bowl']);
+      expect(subjects(EventNoticeStage.READY)).toEqual(['Ready for contests: Super Bowl']);
     });
 
     it('takes a contest covering the same slots in another order as one on that set, so the league is not told of it', async () => {
@@ -876,7 +884,7 @@ describe('CommissionerNotices', () => {
       const { conferenceSlot, superBowlSlot } = playoffs([{ id: 'pool', name: 'Playoff Pool', coverageMode: TemplateCoverageMode.ALL_LISTED }]);
 
       await notices().queueDue(NOW);
-      expect(subjects('EVENT_READY_FOR_CONTESTS')).toEqual(['Ready for contests: Conference Championships to Super Bowl']);
+      expect(subjects(EventNoticeStage.READY)).toEqual(['Ready for contests: Conference Championships to Super Bowl']);
 
       const later = world.addLeague({ name: 'Later League' });
       person(later.id, 'Jordan');
@@ -896,7 +904,7 @@ describe('CommissionerNotices', () => {
 
       await notices().queueDue(NOW);
 
-      const superBowlText = sent('EVENT_READY_FOR_CONTESTS').find(({ text }) => text.includes('Super Bowl is ready'))?.text ?? '';
+      const superBowlText = sent(EventNoticeStage.READY).find(({ text }) => text.includes('Super Bowl is ready'))?.text ?? '';
       expect(superBowlText.indexOf('Bracket: Pick every game:')).toBeLessThan(superBowlText.indexOf('Squares: 10 x 10:'));
       expect(superBowlText.indexOf('Bracket: Pick every game:')).toBeGreaterThan(-1);
     });
@@ -980,7 +988,7 @@ describe('CommissionerNotices', () => {
 
       expect(sent('EVENT_WEEKLY_DIGEST').map(({ userId, leagueId }) => `${userId}@${leagueId}`)).toEqual([`${casey.id}@${office.id}`]);
       expect(outbox.rows.filter((row) => row.leagueId === office.id).map((row) => row.templateKey)).toEqual(['EVENT_WEEKLY_DIGEST']);
-      expect(sent('EVENT_READY_FOR_CONTESTS').map(({ userId }) => userId)).toEqual([riley.id, riley.id]);
+      expect(sent(EventNoticeStage.READY).map(({ userId }) => userId)).toEqual([riley.id, riley.id]);
       const text = textTo('EVENT_WEEKLY_DIGEST', casey.id, office);
       expect(text).toContain('3 events start in the next two weeks in the sport leagues you get event emails for.');
       expect(text).toContain([
@@ -1078,7 +1086,7 @@ describe('CommissionerNotices', () => {
 
       await run.queueDue(NOW);
 
-      expect(sent('EVENT_COMING_UP').map(({ userId }) => userId)).toEqual([omar.id]);
+      expect(sent(EventNoticeStage.COMING_UP).map(({ userId }) => userId)).toEqual([omar.id]);
       expect(run.jobRows.rows.filter((row) => row.type === BackgroundJobType.LEAGUE_COMMISSIONER_NOTICE).map(({ status, attempts, payload }) => ({ status, attempts, leagueId: CommissionerNoticeJobPayloadSchema.parse(payload).leagueId })))
         .toEqual(expect.arrayContaining([
           { status: BackgroundJobStatus.FAILED, attempts: 1, leagueId: failing.id },
@@ -1168,7 +1176,7 @@ describe('CommissionerNotices', () => {
       expect(queued).toHaveLength(2);
       for (const notice of queued) await expect(service.sendNotice(notice, NOW)).resolves.toBe(DISCARD_BACKGROUND_JOB);
 
-      expect([...sent('CONTEST_NOT_OPEN'), ...sent('EVENT_COMING_UP')]).toEqual([]);
+      expect([...sent('CONTEST_NOT_OPEN'), ...sent(EventNoticeStage.COMING_UP)]).toEqual([]);
     });
 
     it('answers a digest league\'s Monday digest job with no row when nothing comes up in its two weeks, sending no empty digest', async () => {
@@ -1207,7 +1215,7 @@ describe('CommissionerNotices', () => {
       office.status = LeagueStatus.INACTIVE;
       await expect(service.noticeLeague(office.id, NOW)).resolves.toBe(DISCARD_BACKGROUND_JOB);
 
-      expect(sent('EVENT_COMING_UP')).toHaveLength(1);
+      expect(sent(EventNoticeStage.COMING_UP)).toHaveLength(1);
     });
   });
 

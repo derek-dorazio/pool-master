@@ -213,8 +213,7 @@ enum PrismaEmailTemplateKey {
   CONTEST_STANDINGS
   CONTEST_RESULTS
   CONTEST_EVENT_CHANGED
-  EVENT_COMING_UP
-  EVENT_READY_FOR_CONTESTS
+  EVENT_NOTICE
   EVENT_WEEKLY_DIGEST
   CONTEST_NOT_OPEN
   EVENT_STILL_DRAFT
@@ -323,6 +322,12 @@ enum PrismaBackgroundJobSubjectKind {
 enum PrismaContestConfigurationKind {
   TEMPLATE
   CONTEST
+}
+
+/// The moment an event notice email tells of (#4562): EventNoticeStage.
+enum PrismaEventNoticeStage {
+  COMING_UP
+  READY
 }
 
 /// What one system email is about (#2418): EmailSubjectKind.
@@ -2490,8 +2495,8 @@ model EmailSubjectContestSlot {
   @@map("email_subject_contest_slots")
 }
 
-/// A league commissioner's email about a set of Season slots (#2418): an event coming up or ready for contests. One event can have more than one set (a Wild Card round and the whole playoffs), and no row stands for a set, so the set is its slots.
-/// Definitive for: which set of Season slots a league's event email to its recipient was about; the unique key says once.
+/// A league commissioner's event notice about a set of Season slots (#2418) at one stage (#4562): coming up, or ready for contests. One event can have more than one set (a Wild Card round and the whole playoffs), and no row stands for a set, so the set is its slots.
+/// Definitive for: which set of Season slots, at which stage, a league's event notice to its recipient was about; the unique key says once.
 model EmailSubjectLeagueSlotSet {
   /// Source: FK (EmailMessage). Write: ONCE.
   emailMessageId String                 @id @map("email_message_id") @db.Uuid
@@ -2506,6 +2511,9 @@ model EmailSubjectLeagueSlotSet {
   /// The league, the same as its email's own league.
   /// Source: FK (League). Write: ONCE.
   leagueId       String                 @map("league_id") @db.Uuid
+  /// Which of the notice's two moments the email told of: each is told once.
+  /// Source: SYSTEM (`commissioner-notices-due.ts`). Write: ONCE.
+  stage          PrismaEventNoticeStage
   /// The set's Season slots, sorted and without repeats, never empty (`emailSlotSet` builds it; a check holds it non-empty). Not a foreign key: Postgres has none on an array's elements, and a set has no row of its own to point at; the slots outlive the email, which is kept 30 days.
   /// Source: SYSTEM (`emailSlotSet` over the set's Season slots). Write: ONCE.
   seasonSlotIds  String[]               @map("season_slot_ids") @db.Uuid
@@ -2513,7 +2521,7 @@ model EmailSubjectLeagueSlotSet {
   emailMessage EmailMessage @relation(fields: [emailMessageId, subjectKind, templateKey, recipientKey], references: [id, subjectKind, templateKey, recipientKey], onDelete: Cascade, map: "email_subject_league_slot_sets_email_message_fkey")
   league       League       @relation(fields: [leagueId], references: [id], onDelete: Cascade)
 
-  @@unique([templateKey, recipientKey, leagueId, seasonSlotIds])
+  @@unique([templateKey, recipientKey, leagueId, stage, seasonSlotIds])
   @@index([leagueId])
   @@map("email_subject_league_slot_sets")
 }

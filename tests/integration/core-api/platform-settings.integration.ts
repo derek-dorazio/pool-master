@@ -124,6 +124,23 @@ describe('settings registry on Postgres', () => {
     ]);
   });
 
+  it('reads an email row saved before the two event emails became one, still naming their two switches, with the event notice on and every other setting as saved (#4562)', async () => {
+    const { templates, ...defaults } = EMAIL_SETTINGS.defaults('test');
+    const switches = Object.fromEntries(Object.entries(templates).filter(([templateKey]) => templateKey !== 'EVENT_NOTICE'));
+    const saved = { ...defaults, allowedRecipients: ['kept@example.test'] };
+    await getPrisma().platformRuntimeConfig.create({
+      data: {
+        configKey: EMAIL_SETTINGS.key,
+        configJson: { ...saved, templates: { ...switches, CONTEST_RESULTS: false, EVENT_COMING_UP: false, EVENT_READY_FOR_CONTESTS: false } },
+      },
+    });
+    const task = coreApiTask();
+
+    await task.load();
+
+    expect(task.get(EMAIL_SETTINGS)).toEqual({ ...saved, templates: { ...switches, CONTEST_RESULTS: false, EVENT_NOTICE: true } });
+  });
+
   it('refuses a save against a version another task has replaced, leaving the stored value and history as that task left them', async () => {
     const admin = await createTestUser({ displayName: 'Settings Conflict Admin', isRootAdmin: true });
     const first = coreApiTask();

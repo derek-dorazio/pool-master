@@ -14,7 +14,7 @@ import {
 import { displayString, enumLabel } from '@poolmaster/shared/display-strings';
 import { ContestEventChangeKind,
   PickWindowScope, CupTrophy, DigestEventState } from '@poolmaster/shared/domain';
-import { EMAIL_TEMPLATE_FIXTURES } from '../../support/email-template-fixtures';
+import { COMING_UP_NOTICE, EMAIL_TEMPLATE_FIXTURES, READY_NOTICE } from '../../support/email-template-fixtures';
 
 const UTC = { timeZone: 'UTC' };
 
@@ -1066,13 +1066,13 @@ describe('the email renderers', () => {
 
 describe('the site\'s type in email', () => {
   it('sets the wordmark in the brand bar in italic caps, as the site header does', () => {
-    const { html } = renderSystemEmailTemplate('EVENT_READY_FOR_CONTESTS', EMAIL_TEMPLATE_FIXTURES.EVENT_READY_FOR_CONTESTS, UTC);
+    const { html } = renderSystemEmailTemplate('EVENT_NOTICE', READY_NOTICE, UTC);
 
     expect(html).toMatch(/font-style:italic;[^"]*text-transform:uppercase;[^"]*">Primetime Commissioner</);
   });
 
   it('sets small uppercase labels in label blue on white and navy haze on a navy band, never the old grey or light gold', () => {
-    const { html } = renderSystemEmailTemplate('EVENT_READY_FOR_CONTESTS', EMAIL_TEMPLATE_FIXTURES.EVENT_READY_FOR_CONTESTS, UTC);
+    const { html } = renderSystemEmailTemplate('EVENT_NOTICE', READY_NOTICE, UTC);
     const labelColours = [...html.matchAll(/letter-spacing:0\.1[24]em;text-transform:uppercase;color:([^;"]+)/g)].map((match) => match[1]);
 
     expect(labelColours).toContain(BRAND_COLORS.fieldBlue);
@@ -1082,11 +1082,73 @@ describe('the site\'s type in email', () => {
   });
 });
 
+describe('the event notice at each stage', () => {
+  it('says the event is coming up, that it isn\'t open for contests yet and how each way to play works, with a button to the league\'s contests, word for word', () => {
+    const message = renderSystemEmailTemplate('EVENT_NOTICE', COMING_UP_NOTICE, UTC);
+
+    expect(message.subject).toBe('Coming up: The Masters');
+    expect(message.text.split('\n')).toEqual([
+      'Primetime Commissioner',
+      'The ultimate game-day contest manager',
+      '',
+      'Coming up soon',
+      'The Masters (PGA Tour), Thu, Apr 8, 2027',
+      '',
+      'Hi Casey Commissioner,',
+      '',
+      'The Masters starts Thu, Apr 8, 2027. Get ready to set up Office League\'s contest.',
+      'It isn\'t open for contests yet. We\'ll email you when it is.',
+      '',
+      'Ways to play:',
+      'Tiered: 1 golfer per tier, best 4 count: https://qa.primetimecommissioner.com/play/golf/the-masters',
+      'Survivor: pick a golfer to make the cut: https://qa.primetimecommissioner.com/play/golf/the-masters',
+      '',
+      'Last year in Office League:',
+      'Green Jackets won Masters Pick 6.',
+      '',
+      'Plan your contest: https://qa.primetimecommissioner.com/league/OFFICE24/admin/contests',
+      '',
+      'Replies to this email aren\'t read.',
+      'Not affiliated with PGA Tour or any sports league.',
+    ]);
+  });
+
+  it('says the event is ready, with each way to play opening Create contest, its field and a button to every way to play, word for word', () => {
+    const message = renderSystemEmailTemplate('EVENT_NOTICE', READY_NOTICE, UTC);
+
+    expect(message.subject).toBe('Ready for contests: The Masters');
+    expect(message.text.split('\n')).toEqual([
+      'Primetime Commissioner',
+      'The ultimate game-day contest manager',
+      '',
+      'Ready for contests',
+      'The Masters (PGA Tour), Thu, Apr 8, 2027',
+      '',
+      'Hi Casey Commissioner,',
+      '',
+      'The Masters is ready. Pick a way to play and set up Office League\'s contest with it already chosen.',
+      '',
+      'Choose a way to play:',
+      'Tiered: 1 golfer per tier, best 4 count: https://qa.primetimecommissioner.com/league/OFFICE24/admin/contests/new/event-1?template=template-1',
+      'Survivor: pick a golfer to make the cut: https://qa.primetimecommissioner.com/league/OFFICE24/admin/contests/new/event-1?template=template-2',
+      '',
+      'Last year in Office League:',
+      'Green Jackets won Masters Pick 6.',
+      '',
+      'See every way to play: https://qa.primetimecommissioner.com/play/golf/the-masters',
+      'Field: 89 golfers',
+      '',
+      'Replies to this email aren\'t read.',
+      'Not affiliated with PGA Tour or any sports league.',
+    ]);
+  });
+});
+
 describe('the event emails\' header and contest type tiles', () => {
-  const data = EMAIL_TEMPLATE_FIXTURES.EVENT_READY_FOR_CONTESTS;
+  const data = READY_NOTICE;
 
   it("puts the sport's picture above a band naming the sport league, the email, the event and its day, so the event reads with images blocked", () => {
-    const message = renderSystemEmailTemplate('EVENT_READY_FOR_CONTESTS', data, UTC);
+    const message = renderSystemEmailTemplate('EVENT_NOTICE', data, UTC);
 
     expect(message.html).toContain(`<img src="${data.event.imageUrl}" alt=""`);
     expect(message.html).toContain('PGA Tour · Ready for contests');
@@ -1097,7 +1159,7 @@ describe('the event emails\' header and contest type tiles', () => {
   });
 
   it('draws each setup as one linked tile with its way to play above the rest of its name, starting with a capital', () => {
-    const message = renderSystemEmailTemplate('EVENT_READY_FOR_CONTESTS', data, UTC);
+    const message = renderSystemEmailTemplate('EVENT_NOTICE', data, UTC);
     const survivor = data.setups[1];
 
     expect(message.html).toContain(`src="${survivor.imageUrl}"`);
@@ -1108,8 +1170,8 @@ describe('the event emails\' header and contest type tiles', () => {
   });
 
   it("labels C2's tiles \"Set up\" and C1's \"How it works\", since C1's open the contest types page rather than Create contest", () => {
-    const ready = renderSystemEmailTemplate('EVENT_READY_FOR_CONTESTS', data, UTC);
-    const comingUp = renderSystemEmailTemplate('EVENT_COMING_UP', EMAIL_TEMPLATE_FIXTURES.EVENT_COMING_UP, UTC);
+    const ready = renderSystemEmailTemplate('EVENT_NOTICE', data, UTC);
+    const comingUp = renderSystemEmailTemplate('EVENT_NOTICE', COMING_UP_NOTICE, UTC);
 
     expect(ready.html).toContain('Set up &rarr;');
     expect(ready.html).not.toContain('How it works');
@@ -1118,13 +1180,13 @@ describe('the event emails\' header and contest type tiles', () => {
   });
 
   it('names the event once in the Ready for contests intro', () => {
-    const message = renderSystemEmailTemplate('EVENT_READY_FOR_CONTESTS', data, UTC);
+    const message = renderSystemEmailTemplate('EVENT_NOTICE', data, UTC);
 
     expect(message.text).toContain("The Masters is ready. Pick a way to play and set up Office League's contest with it already chosen.");
   });
 
   it('leaves out an event without a sport league name from the eyebrow, the heading line and the footer instead of showing an empty name', () => {
-    const message = renderSystemEmailTemplate('EVENT_READY_FOR_CONTESTS', { ...data, event: { ...data.event, sportLeagueName: '' } }, UTC);
+    const message = renderSystemEmailTemplate('EVENT_NOTICE', { ...data, event: { ...data.event, sportLeagueName: '' } }, UTC);
 
     expect(message.html).toContain('>Ready for contests<');
     expect(message.html).not.toContain(' · Ready for contests');
@@ -1134,8 +1196,8 @@ describe('the event emails\' header and contest type tiles', () => {
   });
 
   it("points C2's button at the event page when there is one, and at the contest types page without one", () => {
-    const withPage = renderSystemEmailTemplate('EVENT_READY_FOR_CONTESTS', data, UTC);
-    const withoutPage = renderSystemEmailTemplate('EVENT_READY_FOR_CONTESTS', { ...data, eventPageUrl: null }, UTC);
+    const withPage = renderSystemEmailTemplate('EVENT_NOTICE', data, UTC);
+    const withoutPage = renderSystemEmailTemplate('EVENT_NOTICE', { ...data, eventPageUrl: null }, UTC);
 
     expect(withPage.html).toContain(`href="${data.eventPageUrl}"`);
     expect(withoutPage.html).toContain(`href="${data.contestTypesUrl}"`);
