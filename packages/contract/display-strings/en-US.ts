@@ -201,6 +201,10 @@ export const enUS = {
       TIER: 'Tier',
       PRICE: 'Price',
     },
+    PickWindow: {
+      UNTIL_EVENT_START: 'When the event starts',
+      UNTIL_MATCH_START: 'When each game starts',
+    },
     LeagueChangeRefusal: {
       LEAGUE_INACTIVE: 'This league is inactive, so it takes no changes until a commissioner activates it again.',
     },
@@ -235,6 +239,12 @@ export const enUS = {
     GameSidePickRefusal: {
       TEAM_WITHDRAWN: 'Withdrawn',
       TEAM_USED: 'Used · {{where}}',
+    },
+    TiebreakerGuessRefusal: {
+      NO_TIEBREAKER: 'This contest has no tiebreaker.',
+      PICKS_CLOSED: 'These picks are closed, so the tiebreaker can’t change.',
+      GAME_NOT_SET: 'Opens once the tiebreaker’s game and its time are set.',
+      LOCKED: 'The tiebreaker is locked.',
     },
     ParticipantPickRefusal: {
       // A sport with its own word for being out reads that (`refusalWords`).

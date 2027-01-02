@@ -5,9 +5,12 @@
  * answered, and a route without a session counts per address. The profiles that count tries at a
  * credential are refused by their services, in the sign-in, password reset and undo tests.
  */
+import { randomUUID } from 'node:crypto';
+import type { LeagueContextResponse } from '@poolmaster/shared/dto';
+import { API_ROUTES } from '@poolmaster/shared/api-routes';
 import { zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
 import { BALLDONTLIE_WEBHOOK_PAYLOADS as PAYLOADS, signedBalldontlieDelivery } from '../../support/balldontlie-webhooks';
-import { createTestUser, getApp, setupIntegrationTests, teardownIntegrationTests, withoutJsonBodyHeaders } from '../helpers';
+import { buildCreateLeaguePayload, cleanupTestData, createTestUser, getApp, getPrisma, setupIntegrationTests, teardownIntegrationTests, withoutJsonBodyHeaders } from '../helpers';
 
 const LIMITS = { machine: 6, open: 5, member: 4, guarded: 3, perAddress: 2, sensitive: 2, mailTrigger: 1 };
 
@@ -20,7 +23,10 @@ beforeAll(() => setupIntegrationTests({
   SYSTEM_CONFIG_REQUEST_LIMITS_SENSITIVE_PER_MINUTE: String(LIMITS.sensitive),
   SYSTEM_CONFIG_REQUEST_LIMITS_MAIL_TRIGGER_PER_MINUTE: String(LIMITS.mailTrigger),
 }));
-afterAll(() => teardownIntegrationTests());
+afterAll(async () => {
+  await cleanupTestData();
+  await teardownIntegrationTests();
+});
 
 type Answer = { statusCode: number; headers: Record<string, unknown>; json: () => unknown };
 
@@ -56,10 +62,31 @@ describe('Request limit', () => {
     expect((await version('10.9.3.2')).statusCode).toBe(200);
   });
 
-  it('refuses a signed provider delivery past the machine limit on the webhook route', async () => {
-    // An unsigned delivery is refused before it is counted, so the limit is met with signed ones.
-    const delivery = signedBalldontlieDelivery(PAYLOADS.nflTouchdown);
-    await expectRefusedPast(LIMITS.machine, () => getApp().inject({ method: 'POST', url: '/api/v1/provider-webhooks/balldontlie', ...delivery, remoteAddress: '10.9.4.1' }));
+  it('refuses provider deliveries past the machine limit on the webhook route, signed or not: an unsigned one is counted before its signature is checked', async () => {
+    const signed = signedBalldontlieDelivery(PAYLOADS.nflTouchdown);
+    const unsigned = { headers: { 'content-type': 'application/json' }, payload: signed.payload };
+    const deliver = (delivery: { headers: Record<string, string>; payload: string }, remoteAddress: string) => getApp().inject({ method: 'POST', url: '/api/v1/provider-webhooks/balldontlie', ...delivery, remoteAddress });
+
+    await expectRefusedPast(LIMITS.machine, () => deliver(signed, '10.9.4.1'));
+    await expectRefusedPast(LIMITS.machine, () => deliver(unsigned, '10.9.4.2'));
+  });
+
+  it.each([
+    ['sendLeagueInvitations', 'POST', ({ leagueId }) => `/api/v1/leagues/${leagueId}/invitations`, () => ({ emails: ['limit-1@integration.test'] })],
+    ['resendLeagueInvitation', 'POST', ({ leagueId }) => `/api/v1/leagues/${leagueId}/invitations/${randomUUID()}/resend`, () => undefined],
+    ['createSquadOwnerInvitation', 'POST', ({ leagueId, squadId }) => `/api/v1/leagues/${leagueId}/squads/${squadId}/owner-invitations`, () => ({ email: 'limit-2@integration.test' })],
+    ['replaceSquadOwner', 'POST', ({ leagueId, squadId }) => `/api/v1/leagues/${leagueId}/squads/${squadId}/owners/${randomUUID()}/replace`, () => ({ email: 'limit-3@integration.test' })],
+  ] as const satisfies readonly (readonly [string, 'POST', (ids: { leagueId: string; squadId: string }) => string, () => object | undefined])[])('refuses a commissioner past the mailTrigger limit on %s, which emails an address its caller names', async (_operation, method, url, payload) => {
+    const commissioner = await createTestUser();
+    const created = await getApp().inject({ method: 'POST', url: API_ROUTES.leagues.create, headers: commissioner.headers, payload: buildCreateLeaguePayload(`Mail limit ${randomUUID().slice(0, 8)}`) });
+    expect(created.statusCode).toBe(201);
+    const leagueId = created.json<LeagueContextResponse>().league.id;
+    const { squadId } = await getPrisma().squadMembership.findFirstOrThrow({ where: { leagueId, userId: commissioner.user.id } });
+
+    const body = payload();
+    await expectRefusedPast(LIMITS.mailTrigger, () => getApp().inject({
+      method, url: url({ leagueId, squadId }), headers: body === undefined ? withoutJsonBodyHeaders(commissioner.headers) : commissioner.headers, ...(body === undefined ? {} : { payload: body }),
+    }));
   });
 
   it('refuses an invite holder past the guarded limit on an invite code\'s route', async () => {

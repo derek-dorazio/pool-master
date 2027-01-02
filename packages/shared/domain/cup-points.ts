@@ -91,12 +91,12 @@ export function customPointsProblem(places: readonly PointsProfilePlace[]): stri
   return null;
 }
 
-/** One squad's finish in one contest: its best entry's place, how many entries share it, and the ranked field. */
+/** One squad's finish in one contest: its best entry's place, how many squads are tied there, and the ranked field. */
 export interface SquadContestFinish {
   squadId: string;
   /** 1 is best; tied entries share the place. */
   place: number;
-  /** Entries sharing the place, the squad's own included. */
+  /** Squads tied at the place, this one included; a squad's own entries never count twice (#4624). */
   tiedCount: number;
   /** Entries ranked in the contest. */
   rankedEntryCount: number;
@@ -104,8 +104,8 @@ export interface SquadContestFinish {
 
 /**
  * The points a finish earns on a profile, in tenths (#2035: the one computation of a finish's
- * points): tied entries split the points of the places they cover (two tied for 2nd share 2nd and
- * 3rd). Every contest counts x1 (#2023). Rounded to the tenth.
+ * points): squads tied at a place split the points of the places they cover (two tied for 2nd share 2nd
+ * and 3rd), one place a squad (#4624). Every contest counts x1 (#2023). Rounded to the tenth.
  */
 export function pointsOf(
   profile: PointsProfile,
@@ -127,12 +127,13 @@ export interface RankedContestEntry {
 /**
  * Each squad's finish in a contest, from its best entry (#841, #863): a squad with two entries
  * scores once, from the better place. Every entry still holds its place, so a squad's second
- * entry pushes the others down as it would on the leaderboard.
+ * entry pushes the others down as it would on the leaderboard. The tie it splits points over is
+ * between squads: its own entries at one place count once (#4624).
  */
 export function squadContestFinishes(entries: readonly RankedContestEntry[]): SquadContestFinish[] {
-  const sharing = new Map<number, number>();
+  const squadsAt = new Map<number, Set<string>>();
   for (const entry of entries) {
-    sharing.set(entry.position, (sharing.get(entry.position) ?? 0) + 1);
+    squadsAt.set(entry.position, (squadsAt.get(entry.position) ?? new Set<string>()).add(entry.squadId));
   }
   const best = new Map<string, number>();
   for (const entry of entries) {
@@ -144,7 +145,7 @@ export function squadContestFinishes(entries: readonly RankedContestEntry[]): Sq
   return [...best].map(([squadId, place]) => ({
     squadId,
     place,
-    tiedCount: sharing.get(place) ?? 1,
+    tiedCount: squadsAt.get(place)?.size ?? 1,
     rankedEntryCount: entries.length,
   }));
 }

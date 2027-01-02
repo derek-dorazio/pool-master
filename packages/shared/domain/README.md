@@ -89,7 +89,7 @@ are covered by the `sports/` row, not one row each.
 | A seed group's name to show (a region's name this Season) | `bracket-seats.ts` | `seedGroupNameOf`; the Season's name, else the group's; read, never copied onto a match |
 | A bracket's final and its final rounds, and whether the champion picked is out | `bracket-final.ts` | `bracketFinal`, `finalRoundNumbers`, `isChampionPickOut` |
 | Where a match is (round and number) | `match-place.ts` | `matchPlaceOf`, `compareMatchPlaces` |
-| A match's sides, winner, scores, home and away | `match-sides.ts` | `winningSide`, `matchScoreOf`, `seriesScoresOf`, `homeAwayOf`; each takes the depth of match it reads (shape, schedule or results, #3964), so a score helper compiles only for `SportEventRoundMatchResults`; the side numbers (`MATCH_SIDE_NUMBERS`, `BETTER_SEED_SIDE_NUMBER`, `RESEED_SIDE_NUMBERS`) and the spread's limits (`GAME_SPREAD_MAX`, `GAME_SPREAD_STEP`) |
+| A match's sides, winner, scores, home and away | `match-sides.ts` | `winningSide`, `matchScoreOf`, `seriesScoresOf`, `homeAwayOf`, `sideSpread` (each side's own line from the one stored spread); each takes the depth of match it reads (shape, schedule or results, #3964), so a score helper compiles only for `SportEventRoundMatchResults`; the side numbers (`MATCH_SIDE_NUMBERS`, `BETTER_SEED_SIDE_NUMBER`, `RESEED_SIDE_NUMBERS`) and the spread's limits (`GAME_SPREAD_MAX`, `GAME_SPREAD_STEP`) |
 | A match's completion time and venue from its Games | `match-games.ts` | `matchCompletedAt` |
 | What a match's status says: unplayed, started, decided, still without a result, whether a weekly slot waits for its lock; and voided picks | `match-status.ts` | `isMatchUnplayed`, `isMatchStarted`, `isMatchDecided`, `isMatchFinal`, `UNDECIDED_MATCH_STATUSES`, `NO_LOCK_WAIT_MATCH_STATUSES`, `gamePickVoidReasonOf`; `ResultRefusalCode`, why a final cannot change its match |
 | The order a match's or a Game's sides are named in, and whether it is at a neutral site | `match-games.ts` | `matchScheduleNaming`, `gameScheduleNaming` |
@@ -143,6 +143,8 @@ are covered by the `sports/` row, not one row each.
 | Whether a contest is played on one game its commissioner chooses, so it closes, goes live and settles by that game (#4378) | `contest-type-definition.ts` | `ContestTypeDefinition.playedOnOneGame` |
 | Whether a contest ranks its entries, so it writes finishes, can count in a championship and can be a trophy's run | `contest-type-definition.ts` | `ContestTypeDefinition.ranksEntries`; as a list for a query, `rankingContestTypes` (`championship.ts`) over the reader's `allDefinitions()` |
 | Whether a pick on a postponed or moved game is voided | `contest-type-definition.ts` | `ContestTypeDefinition.voidsPicksOfUnplayedGames` |
+| When a contest type's picks close and are revealed: with the event, or each with its game | `contest-type-definition.ts` | `ContestTypeDefinition.pickWindow` |
+| Whether an entry's earlier weeks bear on its picks of this one | `contest-type-definition.ts` | `ContestTypeDefinition.readsEarlierWeeks` |
 | Which tiebreaker a contest's ranking reads, and which its scoring family's events supply | `ContestTypeDefinition.tiebreakerKind`, `ScoringFamilyDefinition.tiebreakerKind` | `tiebreakerKindIsRead` (`contest-scoring.ts`), true when both are the kind asked |
 | The current covered slot | `current-covered-slot.ts` | `currentCoveredSlot` |
 | Contests on one event (root admin) | `sport-event-contests.ts` | |

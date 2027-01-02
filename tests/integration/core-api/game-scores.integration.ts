@@ -1,3 +1,5 @@
+import { refusedFieldOf } from '@poolmaster/contract/error-details';
+import type { ErrorEnvelope } from '@poolmaster/shared/dto';
 import type { SportEventRoundMatchRepository } from '@poolmaster/shared/db';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
 import { fetchThenWrite } from '../../support/fetch-then-write';
@@ -1686,6 +1688,7 @@ describe('period scores from the feed (#2476)', () => {
       const [noNote, same] = [await enter(HOME_SIDE, [9], null), await enter(HOME_SIDE, [7])];
 
       expect([noNote, same].map((response) => [response.statusCode, response.json<{ error: { code: string } }>().error.code])).toEqual([[422, 'ADMIN_OVERRIDE_NOTE_REQUIRED'], [409, 'ADMIN_OVERRIDE_SAME_AS_FEED']]);
+      expect(refusedFieldOf(noNote.json<ErrorEnvelope>().error)).toBe('note');
       expect(await periodsOfGameOne(event.id)).toHaveLength(2);
       expect(await overrides()).toEqual([]);
     });

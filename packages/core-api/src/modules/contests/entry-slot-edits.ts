@@ -11,7 +11,6 @@ import {
   currentCoveredSlot,
   entrySlotScope,
   isOutBeforeSlot,
-  isPredictionContestType,
   latestLockedSlot,
   SlotPicksRefusal,
   SlotPicksRefusalOrder,
@@ -27,7 +26,7 @@ import {
 } from '@poolmaster/shared/domain';
 import type { ContestConfigurationRepository } from '@poolmaster/shared/db';
 import { readEventsOnce } from '../events/event-reads';
-import { contestPickedGames, getPredictionEngine } from '../selections/prediction-engines/registry';
+import { contestPickedGames } from '../selections/prediction-engines/registry';
 import {
   areEventPicksRevealed,
   contestCutoff,
@@ -83,8 +82,7 @@ export async function entrySlotRefusals(
   const refusalOf = (contestSeasonSlotId: string, windows: readonly EventTiming[], close: SlotPicksClose, standing: Pick<SlotPicksEntry, 'out' | 'onlyPickLocked'>) => (
     slotPicksRefusalOverWindows(contest, windows, close, { own, submitted: isEntrySubmittedOn(entry, contestSeasonSlotId), ...standing }, now));
 
-  const engine = isPredictionContestType(contest.typeDefinition) ? getPredictionEngine(contest.typeDefinition.code) : null;
-  if (engine?.pickWindow !== PickWindow.UNTIL_MATCH_START) {
+  if (contest.typeDefinition.pickWindow !== PickWindow.UNTIL_MATCH_START) {
     // Picked once: a roster on each event of the contest, a bracket on its one.
     const windows = contest.sportEventIds.flatMap((sportEventId) => windowOn(contest, sportEvents, sportEventId, contest.coveredSlots));
     return new Map(entry.slots.map(({ contestSeasonSlotId }) => [contestSeasonSlotId, refusalOf(contestSeasonSlotId, windows, { pickWindow: PickWindow.UNTIL_EVENT_START }, STILL_IN)]));
@@ -106,7 +104,7 @@ export async function entrySlotRefusals(
   const refusals = new Map(slots.map(({ contestSeasonSlotId, windows }) => [contestSeasonSlotId, refusalOf(contestSeasonSlotId, windows, closeOf(gamesToLock.has(contestSeasonSlotId)), STILL_IN)]));
   // A contest or league that takes no picks says so before how the entry stands, so its run is not read.
   const standingDecides = [...refusals.values()].some((refusal) => refusal === null || compareByEnumOrder(SlotPicksRefusalOrder)(refusal, SlotPicksRefusal.ENTRY_OUT) > 0);
-  if (!engine.readsEarlierWeeks || !standingDecides) return refusals;
+  if (!contest.typeDefinition.readsEarlierWeeks || !standingDecides) return refusals;
 
   // Survivor: whether the entry went out in an earlier week, and whether a week's one pick has locked.
   const readOpenGames = (weeks: readonly { sportEventId: string; seasonSlotId: string }[]): Promise<SportEventRoundMatchSchedule[]> => (

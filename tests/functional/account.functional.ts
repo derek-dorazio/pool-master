@@ -33,7 +33,7 @@ describe('SDK Functional: Account Lifecycle', () => {
     const user = await buildRegisteredUser({
       displayName: 'Account Profile User',
     });
-    const cookieClient = createCookieSessionClient(user.login.tokens);
+    const cookieClient = createCookieSessionClient({ ...user.login.tokens, refreshToken: user.refreshToken });
     const updatedEmail = createFunctionalEmail('updated-account-profile');
     const updatedUsername = `updated-account-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 
@@ -118,7 +118,7 @@ describe('SDK Functional: Account Lifecycle', () => {
 
   it('saves the Appearance choice, reads it back on the account, and clears it to no choice', async () => {
     const user = await buildRegisteredUser({ displayName: 'Appearance User' });
-    const cookieClient = createCookieSessionClient(user.login.tokens);
+    const cookieClient = createCookieSessionClient({ ...user.login.tokens, refreshToken: user.refreshToken });
 
     const before = await getUser({ client: cookieClient, path: { userId: 'me' } });
     expect(before.data.user.colorScheme).toBeUndefined();
@@ -138,7 +138,7 @@ describe('SDK Functional: Account Lifecycle', () => {
 
   it('rejects an Appearance value that is not Match my device, Light or Dark', async () => {
     const user = await buildRegisteredUser({ displayName: 'Appearance Invalid User' });
-    const cookieClient = createCookieSessionClient(user.login.tokens);
+    const cookieClient = createCookieSessionClient({ ...user.login.tokens, refreshToken: user.refreshToken });
 
     // The SDK's types refuse the value, so the request goes through the client it wraps.
     const response = await cookieClient.put({
@@ -157,7 +157,7 @@ describe('SDK Functional: Account Lifecycle', () => {
     const user = await buildRegisteredUser({
       displayName: 'Account Lifecycle User',
     });
-    const cookieClient = createCookieSessionClient(user.login.tokens);
+    const cookieClient = createCookieSessionClient({ ...user.login.tokens, refreshToken: user.refreshToken });
 
     const inactivateResponse = await disableUser({
       client: cookieClient,
@@ -255,7 +255,7 @@ describe('SDK Functional: Account Lifecycle', () => {
     const user = await buildRegisteredUser({
       displayName: 'Account Reactivation User',
     });
-    const cookieClient = createCookieSessionClient(user.login.tokens);
+    const cookieClient = createCookieSessionClient({ ...user.login.tokens, refreshToken: user.refreshToken });
 
     const createLeagueResponse = await createLeague({
       client: cookieClient,
