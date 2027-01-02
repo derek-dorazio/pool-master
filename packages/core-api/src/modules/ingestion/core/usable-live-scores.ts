@@ -2,6 +2,7 @@ import type { ZodError, ZodType } from 'zod';
 import { GameScoreUpdateSchema, GolfRoundUpdateSchema, LiveScoreResultSchema, RaceSessionUpdateSchema, type LiveScoreResult, type RaceSessionUpdate } from '@poolmaster/shared/dto';
 import { JobErrorType, SyncWriteSubject, type ProviderCode } from '@poolmaster/shared/domain';
 import type { ProviderLiveScores } from './provider-interface';
+import type { UnreadGame } from './short-game-list';
 import { unreadableRow, type FailedSyncRow } from './sync-write-diagnostics';
 
 export class LiveScoreValidationError extends Error {
@@ -23,7 +24,7 @@ export type RaceSessionPlace = Pick<RaceSessionUpdate, 'providerSessionId' | 'se
  */
 export interface UnreadScores {
   GOLF: { golferExternalIds: readonly string[]; /** Whether a golfer's row named no golfer that can be read, so which one is missing is not known. */ unnamed: boolean; /** The golfers read who have no round yet: read, though no score is theirs. */ notStartedExternalIds: readonly string[] };
-  GAME: { providerGameIds: readonly string[] };
+  GAME: { games: readonly UnreadGame[] };
   RACE: { sessions: readonly RaceSessionPlace[] };
 }
 
@@ -44,25 +45,28 @@ export type UsableLiveScores = {
  * are written. A row is what a result is decided on: a game, a golfer with every round of theirs (a
  * golfer missing one of their rounds is not a golfer's score), or a race session with its runners.
  * A batch whose own parts do not read (the event it is for, the feed's last word) says nothing of
- * any row, so it is refused whole. So is a game that names no id, and a session that names no place
- * among its event's sessions: no one could say whose result is missing, or number the others.
+ * any row, so it is refused whole. So is a session that names no place among its event's sessions:
+ * no one could number the others. A game that names no id is set aside as any is (#4602): what the
+ * rest may not decide without it, its writer asks `short-game-list.ts`.
  */
 export function usableLiveScoresOf(result: ProviderLiveScores, providerCode: ProviderCode): UsableLiveScores {
   const unreadable = (row: Pick<FailedSyncRow, 'entityType' | 'externalId'>, error: ZodError): FailedSyncRow => unreadableRow(row, error, providerCode);
   switch (result.category) {
     case 'GAME': {
       const { read, unread } = checkedRows(result.games, GameScoreUpdateSchema);
-      const failedGames = unread.map(({ row, error }) => {
-        const externalId = idOf(row.providerGameId);
-        if (externalId === undefined) throw new LiveScoreValidationError('a game names no id', error.issues);
-        return { externalId, error };
-      });
+      const games = [...result.unreadGames, ...unread.map(({ row, error }): UnreadGame => {
+        const [externalId, homeExternalId, awayExternalId] = [idOf(row.providerGameId), idOf(row.homeTeamExternalId), idOf(row.awayTeamExternalId)];
+        return {
+          failedRow: unreadable({ entityType: SyncWriteSubject.SPORT_EVENT_ROUND_MATCH_GAME, ...(externalId !== undefined && { externalId }) }, error),
+          teams: homeExternalId === undefined || awayExternalId === undefined ? null : { homeExternalId, awayExternalId },
+        };
+      })];
       return {
         category: 'GAME',
         scores: checkedBatch({ ...result, games: read }),
-        unread: { providerGameIds: failedGames.map(({ externalId }) => externalId) },
+        unread: { games },
         usedRows: read.length,
-        failedRows: failedGames.map(({ externalId, error }) => unreadable({ entityType: SyncWriteSubject.SPORT_EVENT_ROUND_MATCH_GAME, externalId }, error)),
+        failedRows: games.map((game) => game.failedRow),
       };
     }
     case 'GOLF': {

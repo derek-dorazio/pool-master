@@ -84,7 +84,7 @@ import {
 import { seriesStandingOf, type SeriesCount, type SeriesGameState } from './series-standing';
 import { randomUUID } from 'node:crypto';
 import type { Clock } from '../../../core/clock';
-import type { GamePeriodScoreUpdate, GameScoreUpdate } from '@poolmaster/shared/dto';
+import type { GamePeriodScoreUpdate, GameScoreUpdate, ProviderGameTeams } from '@poolmaster/shared/dto';
 import type { FastifyBaseLogger } from 'fastify';
 import type {
   AdminOverrideRepository,
@@ -103,6 +103,7 @@ import type {
 import { combineJobsForWrite } from '../../background-jobs/background-job-queue';
 import { DomainEventType, type DomainEvents } from '../../domain-events';
 import type { LiveScoreGameFinding, LiveScorePersistenceResult, LiveScoreRefusedFinal, LiveScoreSeriesFinding } from '../../ingestion/core/score-publisher';
+import { hasUnreadOfPair, mayStillBeListed, seriesNotWholeRow, seriesWaitsOnUnread, type UnreadGame } from '../../ingestion/core/short-game-list';
 import { mergeSyncWriteDiagnostics, OVERRIDE_DISPOSITIONS, summarizeSyncWriteRows, type SyncWriteDetailRow } from '../../ingestion/core/sync-write-diagnostics';
 import { decideAutoWrite, type AdminOverrideFlagRaise } from '../../admin-overrides/decide-auto-write';
 import { ADMIN_OVERRIDE_FACT_POLICIES, sideFinalScoreOf, sidePeriodScoresOf } from '../../admin-overrides/fact-policies';
@@ -157,16 +158,18 @@ interface PlacedGame {
  * Earlier rounds go first, and each result is read against the bracket the last one wrote, so a
  * semifinal and the final it feeds, both final in one sync, both record.
  *
- * `unreadGameIds` are the provider's games of the batch that could not be read (#4494): each Game
- * stays as stored and is still listed by the feed, so no other game is taken for its re-issue.
+ * `unread` are the provider's games of the batch that could not be read (#4494, #4602): each Game
+ * stays as stored and is still listed by the feed, so no other game is taken for its re-issue, and
+ * a series one of them may be of has its stored Games scored by their ids and no new game placed
+ * (`short-game-list.ts`): each such game is a FAILED row, SERIES_NOT_WHOLE.
  */
 export async function writeGameScores(
   deps: GameScoreWriterDeps,
   event: LiveScoreTargetEvent,
   games: readonly GameScoreUpdate[],
-  unreadGameIds: readonly string[],
+  unread: readonly UnreadGame[],
 ): Promise<LiveScorePersistenceResult> {
-  const first = await writeGameScoresOnce(deps, event, games, unreadGameIds);
+  const first = await writeGameScoresOnce(deps, event, games, unread);
   const passes: PassResult[] = [first.result];
   let { unplaced, resultsRecorded } = first;
   let left = games;
@@ -176,7 +179,7 @@ export async function writeGameScores(
   // batch places both. Each pass places at least one game or stops, so it ends.
   while (resultsRecorded && unplaced.length > 0 && unplaced.length < left.length) {
     left = unplaced;
-    const pass = await writeGameScoresOnce(deps, event, left, unreadGameIds);
+    const pass = await writeGameScoresOnce(deps, event, left, unread);
     passes.push(pass.result);
     ({ unplaced, resultsRecorded } = pass);
   }
@@ -207,7 +210,7 @@ async function writeGameScoresOnce(
   deps: GameScoreWriterDeps,
   event: LiveScoreTargetEvent,
   games: readonly GameScoreUpdate[],
-  unreadGameIds: readonly string[],
+  unread: readonly UnreadGame[],
 ): Promise<{ result: PassResult; unplaced: readonly GameScoreUpdate[]; resultsRecorded: boolean }> {
   const sportEventId = event.id;
   const providerCode = deps.providerCode;
@@ -237,11 +240,17 @@ async function writeGameScoresOnce(
 
   // A seats-fed competition's feed marks no game as its own (10h.2d): its games link only after both sides were set.
   const fits = event.fieldSource === CompetitionFieldSource.SEATS ? kicksOffAfterSidesSet : anyGameFits;
-  const placement = placeUnmappedGames(unmapped, sidedMatches, storedGames, new Set([...games.map((game) => game.providerGameId), ...unreadGameIds]), elsewhere, sidesOf, teamsOf, sportEventId, fits);
+  const placement = placeUnmappedGames(unmapped, sidedMatches, storedGames, new Set(games.map((game) => game.providerGameId)), unread, elsewhere, sidesOf, teamsOf, sportEventId, fits);
   for (const skipped of placement.ambiguous) {
     deps.logger?.warn(
       { action: 'liveScore.game.ambiguous', data: { sportEventId, providerGameId: skipped.providerGameId } },
       'Left a provider game unplaced: two matches or two games fit it, so a later sync or an admin settles it',
+    );
+  }
+  if (placement.seriesWaiting.size > 0) {
+    deps.logger?.warn(
+      { action: 'liveScore.series.notWhole', data: { sportEventId, providerGameIds: [...placement.seriesWaiting.values()].flat().map((game) => game.providerGameId) } },
+      'Left new games of a series unplaced: a game that could not be read may be one of them, and a series is numbered from all of them',
     );
   }
   for (const { feed, match, gameNumber } of placement.placed) {
@@ -284,7 +293,7 @@ async function writeGameScoresOnce(
   });
   const scores = scored.map((each) => each.write);
   const periods = gamePeriods(deps, placed, sidesOf, teamsOf, standingOf);
-  const { standings: series, unfit: unfitSeries, fitMatchIds: fitSeriesMatchIds, tiebreakerMovedSlotIds } = seriesStandings(placed, placement.overLength, storedGames, scored, unreadGameIds);
+  const { standings: series, unfit: unfitSeries, fitMatchIds: fitSeriesMatchIds, tiebreakerMovedSlotIds } = seriesStandings(placed, placement.overLength, storedGames, scored, unread);
   // A decided Game's periods changing may move a settled squares contest's box (#2019), and a decided
   // series' Game rescored the total its slot's tiebreakers were measured against (#4622): raised before the write.
   await deps.settledSlots.raiseIfSettled(sportEventId, tiebreakerMovedSlotIds, periods.decided.map(({ gameId, match }) => ({ id: gameId, seasonSlotId: match.slot.seasonSlotId })));
@@ -460,11 +469,13 @@ async function writeGameScoresOnce(
 
   const persisted = rows.filter((row) => row.disposition === 'UPDATED').length;
   // A game no stored match held: unmapped and placed nowhere. An ambiguous one waits for a later
-  // sync or an admin, and one past its series' length is the series' to report.
+  // sync or an admin, one past its series' length is the series' to report, and one of a series that
+  // waits on an unread game is a FAILED row.
   const placedIds = new Set([
     ...placement.placed.map(({ feed }) => feed.providerGameId),
     ...placement.ambiguous.map((game) => game.providerGameId),
     ...[...placement.overLength.values()].flatMap(({ games: overGames }) => overGames).map((game) => game.providerGameId),
+    ...[...placement.seriesWaiting.values()].flat().map((game) => game.providerGameId),
   ]);
   const unplaced = unmapped.filter((game) => !placedIds.has(game.providerGameId));
   return { unplaced, resultsRecorded, result: {
@@ -497,7 +508,8 @@ async function writeGameScoresOnce(
       },
     ],
     updatesSkipped: games.length - persisted,
-    writeDiagnostics: summarizeSyncWriteRows([...rows, ...periods.overrideRows, ...sideScoreOverrides.rows, ...finalOverrides.rows, ...statuses.rows]),
+    writeDiagnostics: summarizeSyncWriteRows([...rows, ...periods.overrideRows, ...sideScoreOverrides.rows, ...finalOverrides.rows, ...statuses.rows,
+      ...[...placement.seriesWaiting.values()].flat().map((game) => seriesNotWholeRow(game.providerGameId, providerCode))]),
     gameFindings: [
       ...placement.findings,
       ...periods.disagree.map((providerValue) => ({ kind: ProviderSyncFindingKind.PERIOD_SCORES_DISAGREE, providerValue })),
@@ -843,6 +855,8 @@ interface GamePlacement {
   ambiguous: GameScoreUpdate[];
   /** Each series' games numbered past its length, with its match, by match id: the feed and the bracket disagree. */
   overLength: Map<string, OverLengthGames>;
+  /** The new games of each series that waits on a game that could not be read (#4602), by match id: placed nowhere this batch. */
+  seriesWaiting: Map<string, GameScoreUpdate[]>;
 }
 
 /** A series' games the feed numbers past its length, with the series' match. */
@@ -855,26 +869,30 @@ interface OverLengthGames {
  * Each unmapped game at the Game of its number in the one match with both sides known whose two
  * teams are its own, where no other game of the batch claims that Game. A Game mapped to another
  * id the batch does not carry takes the new id (re-issued); a game mapped to a Game of another
- * event marks that Game moved to this one.
+ * event marks that Game moved to this one. What a batch with a game that could not be read may not
+ * decide (#4602) is `short-game-list.ts`'s: no new game of a series it may be of is placed, no id
+ * that may still be listed is re-issued, and a pair's one match is not given to one of its two games.
  */
 function placeUnmappedGames(
   games: readonly GameScoreUpdate[],
   matches: readonly SidedMatch[],
   storedGames: readonly ProviderMappedGame[],
   batchIds: ReadonlySet<string>,
+  unread: readonly UnreadGame[],
   elsewhere: ReadonlyMap<string, GameHeldElsewhere>,
   sidesOf: ReadonlyMap<string, string>,
   teamsOf: ReadonlyMap<string, string>,
   sportEventId: string,
   fits: GameFit,
 ): GamePlacement {
-  const placement: GamePlacement = { placed: [], created: [], mapped: [], moved: [], gamesChangedEventIds: new Set(), movedFromEventIds: new Set(), findings: [], ambiguous: [], overLength: new Map() };
+  const placement: GamePlacement = { placed: [], created: [], mapped: [], moved: [], gamesChangedEventIds: new Set(), movedFromEventIds: new Set(), findings: [], ambiguous: [], overLength: new Map(), seriesWaiting: new Map() };
   if (games.length === 0) return placement;
   const matchesByTeams = groupByTeams(matches, (match) => {
     const [first, second] = match.sides.map((side) => (side.sportEventParticipantId === null ? undefined : sidesOf.get(side.sportEventParticipantId)));
     return [first, second];
   });
   const gamesByTeams = groupByTeams(games, (game) => [teamsOf.get(game.homeTeamExternalId), teamsOf.get(game.awayTeamExternalId)]);
+  const mayBeListed = (providerGameId: string) => batchIds.has(providerGameId) || mayStillBeListed(unread, providerGameId);
   const storedByPlace = new Map(storedGames.map((each) => [gamePlaceKey(each.game.sportEventRoundMatchId, each.game.gameNumber), each]));
   for (const [teams, fitting] of gamesByTeams) {
     const matchesOfTeams = matchesByTeams.get(teams) ?? [];
@@ -883,6 +901,10 @@ function placeUnmappedGames(
       const candidates = matchesOfTeams.filter((match) => fits(feed, match));
       const targets = candidates.filter((match) => gameNumber <= match.slot.seriesGames);
       const onlyCandidate = soleItem(candidates);
+      if (onlyCandidate !== undefined && onlyCandidate.slot.seriesGames > 1 && seriesOfFeedWaits(feed, onlyCandidate, storedGames, unread)) {
+        placement.seriesWaiting.set(onlyCandidate.id, [...(placement.seriesWaiting.get(onlyCandidate.id) ?? []), feed]);
+        continue;
+      }
       if (onlyCandidate !== undefined && targets.length === 0 && onlyCandidate.slot.seriesGames > 1) {
         placement.overLength.set(onlyCandidate.id, { match: onlyCandidate, games: [...(placement.overLength.get(onlyCandidate.id)?.games ?? []), feed] });
         continue;
@@ -898,8 +920,9 @@ function placeUnmappedGames(
         continue;
       }
       const stored = storedByPlace.get(gamePlaceKey(match.id, gameNumber));
-      // The Game's own id is still in the feed: two provider games for one Game.
-      if (stored?.externalId != null && batchIds.has(stored.externalId)) {
+      // The Game's own id is still in the feed, or may be: two provider games for one Game. So are a
+      // pair's two games for its one match when only one of them read (#4602).
+      if ((stored?.externalId != null && mayBeListed(stored.externalId)) || (match.slot.seriesGames === 1 && hasUnreadOfPair(unread, teamsOfFeed(feed), isStoredIn(storedGames)))) {
         placement.ambiguous.push(feed);
         continue;
       }
@@ -922,6 +945,24 @@ function placeUnmappedGames(
     }
   }
   return placement;
+}
+
+/** A feed game's two teams by the provider's ids. */
+function teamsOfFeed(feed: GameScoreUpdate): ProviderGameTeams {
+  return { homeExternalId: feed.homeTeamExternalId, awayExternalId: feed.awayTeamExternalId };
+}
+
+/** Whether a Game of the event holds a provider id. */
+function isStoredIn(storedGames: readonly ProviderMappedGame[]): (providerGameId: string) => boolean {
+  const ids = new Set(storedGames.flatMap(({ externalId }) => externalId ?? []));
+  return (providerGameId) => ids.has(providerGameId);
+}
+
+/** Whether the series a feed game is of waits on a game of the batch that could not be read (`seriesWaitsOnUnread`, #4602). */
+function seriesOfFeedWaits(feed: GameScoreUpdate, match: SportEventRoundMatchResults, storedGames: readonly ProviderMappedGame[], unread: readonly UnreadGame[]): boolean {
+  if (unread.length === 0) return false;
+  const storedGameIds = new Set(storedGames.flatMap(({ game, externalId }) => (game.sportEventRoundMatchId === match.id && externalId !== null ? [externalId] : [])));
+  return seriesWaitsOnUnread(unread, { teams: teamsOfFeed(feed), storedGameIds }, isStoredIn(storedGames));
 }
 
 function gamePlaceKey(sportEventRoundMatchId: string, gameNumber: number): string {
@@ -960,15 +1001,15 @@ interface SeriesCounts {
  * (#3656, §17: a mismatch is raised, not bridged), in play or decided: one with more decided games
  * than it can have (more than its length, or a side past the wins it takes), and a decided one they
  * leave with no winner. A decided series they give to the other side is no mismatch: its result is
- * written. A series with a game of this batch that could not be read (#4494) is counted, but
- * neither raised nor cleared: whether its Games fit it is not known until that game reads.
+ * written. A series that may have a game of this batch that could not be read (#4494, #4602) is
+ * counted, but neither raised nor cleared: whether its Games fit it is not known until that game reads.
  */
 function seriesStandings(
   placed: readonly PlacedGame[],
   overLength: ReadonlyMap<string, OverLengthGames>,
   storedGames: readonly ProviderMappedGame[],
   scored: readonly ScoredGameWrite[],
-  unreadGameIds: readonly string[],
+  unread: readonly UnreadGame[],
 ): SeriesCounts {
   // Each series match with a game of it this batch placed, or one past its length.
   const seriesMatches = new Map([...placed.filter(({ match }) => match.slot.seriesGames > 1), ...overLength.values()].map(({ match }) => [match.id, match]));
@@ -997,7 +1038,7 @@ function seriesStandings(
     const before = storedGames.flatMap(({ game }) => (game.sportEventRoundMatchId === match.id ? [seriesGameStateOf(game)] : []));
     if (movesTiebreakerTotal(match, before, games)) counts.tiebreakerMovedSlotIds.push(match.slot.seasonSlotId);
     const count = beyond.length > 0 ? null : seriesStandingOf(match, games);
-    const gameUnread = storedGames.some(({ game, externalId }) => game.sportEventRoundMatchId === match.id && externalId !== null && unreadGameIds.includes(externalId));
+    const gameUnread = [...placedHere.map((each) => each.feed), ...beyond].some((feed) => seriesOfFeedWaits(feed, match, storedGames, unread));
     if (count === null || (match.status === MatchStatus.COMPLETED && count.winnerSideNumber === null)) {
       // The Games that count toward it (`countsToSeries`: won in a best-of series, played legs of a tie), with any past its length.
       const decidedGames = games.filter((game) => countsToSeries(match, game)).length + beyond.length;

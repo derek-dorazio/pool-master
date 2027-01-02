@@ -33,6 +33,7 @@ import {
   type FedFactsWrite,
   isCodedError,
   AutoWriteFlag,
+  SyncRowFailureReason,
 } from '@poolmaster/shared/domain';
 import type { GamePeriodScoreUpdate, GameScoreUpdate } from '@poolmaster/shared/dto';
 import type { MatchStatusWrite, ProviderMappedGame, SportEventRoundMatchGameScoreWrite, SportEventRoundMatchGameSync } from '@poolmaster/shared/db';
@@ -51,7 +52,7 @@ import { homeAwayResult, MatchSide, type HomeAwayFields, withHomeAway } from '..
 import { eventPagesClearJob } from '../../support/event-pages-jobs';
 import { voidUnplayedGamePicksJob } from '../../support/slot-tiebreaker-jobs';
 import { buildSportEventParticipant } from '../../factories';
-import { writtenRowsOf } from '../../support/feed-rows';
+import { writtenRowsOf, unreadGameOf } from '../../support/feed-rows';
 
 // A provider's final for a match's Game is written through the admin's result path (#1496); a
 // provider game id is the Game it is mapped to (#2007).
@@ -214,8 +215,8 @@ const FED = { source: { kind: 'FEED', providerCode: ProviderCode.BALLDONTLIE }, 
 
 /** The feed's score sync job writes a sync's scores (#3414). */
 /** The writer over a batch whose every game read, unless the test names the games that did not. */
-const writeGameScores = (deps: Parameters<typeof writeScores>[0], event: Parameters<typeof writeScores>[1], games: Parameters<typeof writeScores>[2], unreadGameIds: readonly string[] = []) =>
-  viaJobHandler(() => writeScores(deps, event, games, unreadGameIds));
+const writeGameScores = (deps: Parameters<typeof writeScores>[0], event: Parameters<typeof writeScores>[1], games: Parameters<typeof writeScores>[2], unread: Parameters<typeof writeScores>[3] = []) =>
+  viaJobHandler(() => writeScores(deps, event, games, unread));
 
 describe('writeGameScores', () => {
   it('records a final game\'s winner and score on the match linked to it through the admin\'s result path, which alone writes a single game\'s Game', async () => {
@@ -872,6 +873,35 @@ describe('writeGameScores', () => {
     });
   });
 
+  describe('a single game beside one that could not be read (#4602)', () => {
+    const openMatch = () => {
+      const [match] = bracket();
+      LINKS.set(match.id, null);
+      return [match];
+    };
+
+    it.each([
+      ['another game of its two teams that no Game holds', unreadGameOf('x1', ['bdl-KC', 'bdl-BUF']), false],
+      ['a game of other teams', unreadGameOf('x1', ['bdl-PHI', 'bdl-DAL']), true],
+      ['a game naming no teams', unreadGameOf('x1'), true],
+    ])('links a new game to its teams\' one match beside %s only when the unread one cannot be that match\'s', async (_beside, unread, isLinked) => {
+      const { deps, applySync } = writer(openMatch());
+
+      await writeGameScores(deps, EVENT, [game('n1', 'KC', 'BUF', 27, 24)], [unread]);
+
+      expect(mappedOf(applySync).map(([, externalId]) => externalId)).toEqual(isLinked ? ['n1'] : []);
+    });
+
+    it('re-issues no stored id while a game that names no id could not be read, since it may be that Game\'s own row', async () => {
+      const { deps, applySync } = writer(bracket().slice(0, 1));
+
+      const result = await writeGameScores(deps, EVENT, [game('n1', 'KC', 'BUF', 27, 24)], [unreadGameOf()]);
+
+      expect(mappedOf(applySync)).toEqual([]);
+      expect(result.gameFindings).toEqual([]);
+    });
+  });
+
   describe('a best-of series (one match whose score is games won)', () => {
 
     /** A two-round playoff, each round's best-of length its slot's (#2006): both best of seven unless given. */
@@ -1071,17 +1101,45 @@ describe('writeGameScores', () => {
     });
 
     it('neither raises nor resolves SERIES_GAMES_DO_NOT_FIT on a series with a game of the batch that could not be read, since whether its games fit is not known (#4494)', async () => {
-      // The series' Game 1 is the feed's g1, the one that could not be read.
-      const games = ['s2', 's3', 's4', 's5', 's6'].map((id, index) => nth(index + 2, game(id, 'KC', 'BUF', 3, 1)));
-      const tooMany = writer(series());
+      // A decided series whose one scored Game leaves it no winner, and one its games fit.
+      const decided = series();
+      decided[0] = withHomeAway(decided[0], { status: MatchStatus.COMPLETED, winnerSide: MatchSide.HOME, homeScore: 4, awayScore: 0 });
+      const noWinner = writer(decided);
       const fitting = writer(series());
       LINKS.set('m1', 'g1');
+      const games = [nth(1, game('g1', 'KC', 'BUF', 3, 1))];
+      const unread = [unreadGameOf('s2', ['bdl-BUF', 'bdl-KC'])];
 
-      const tooManyResult = await writeGameScores(tooMany.deps, EVENT, games, ['g1']);
-      const fittingResult = await writeGameScores(fitting.deps, EVENT, games.slice(0, 1), ['g1']);
+      const noWinnerResult = await writeGameScores(noWinner.deps, EVENT, games, unread);
+      const fittingResult = await writeGameScores(fitting.deps, EVENT, games, unread);
 
-      expect([tooManyResult.seriesFindings, tooManyResult.fitSeriesMatchIds]).toEqual([[], []]);
+      expect([noWinnerResult.seriesFindings, noWinnerResult.fitSeriesMatchIds]).toEqual([[], []]);
       expect([fittingResult.seriesFindings, fittingResult.fitSeriesMatchIds]).toEqual([[], []]);
+    });
+
+    it.each([
+      ['its two teams named the other way round', unreadGameOf('s2', ['bdl-BUF', 'bdl-KC']), ['t1']],
+      ['the id one of its Games holds and no teams', unreadGameOf('g1'), ['t1']],
+      ['neither its teams nor a stored id, so any series may be the one', unreadGameOf('s9'), []],
+    ])('places no new game of a series an unread game may be of, by %s, answering each as a SERIES_NOT_WHOLE row, and places the other series\' (#4602)', async (_by, unread, placed) => {
+      const { deps, applySync } = writer(series());
+      LINKS.set('m1', 'g1');
+
+      const result = await writeGameScores(deps, EVENT, [nth(2, game('s3', 'KC', 'BUF', 3, 1)), nth(1, game('t1', 'PHI', 'DAL', 2, 1))], [unread]);
+
+      expect(mappedOf(applySync).map(([, externalId]) => externalId)).toEqual(placed);
+      expect(result.writeDiagnostics.rows.filter((row) => row.disposition === 'FAILED').map((row) => [row.externalId, row.failureReason]))
+        .toEqual(['s3', 't1'].filter((id) => !placed.includes(id)).map((id) => [id, SyncRowFailureReason.SERIES_NOT_WHOLE]));
+    });
+
+    it('scores a Game already stored by its provider id while its series waits on an unread game, though the list now numbers it lower (#4602)', async () => {
+      const { deps, applySync } = writer(series());
+      LINKS.set('m1', 'g1');
+
+      const result = await writeGameScores(deps, EVENT, [nth(1, game('g1', 'KC', 'BUF', 3, 1))], [unreadGameOf('s2', ['bdl-KC', 'bdl-BUF'])]);
+
+      expect(applySync.mock.calls.flatMap(([sync]) => sync.scores.map((score) => score.id))).toEqual(['m1-g1']);
+      expect(result.writeDiagnostics.rows.some((row) => row.disposition === 'FAILED')).toBe(false);
     });
 
     it('plays single games in a round whose slot is played in single games, and a series in the final\'s best-of-seven slot', async () => {

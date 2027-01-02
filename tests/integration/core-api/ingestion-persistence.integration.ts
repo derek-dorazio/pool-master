@@ -67,7 +67,7 @@ function feedIdOf(participant: { providerMappings: Array<{ externalId: string }>
 
 import { resultsVersionsSince } from '../results-version';
 import { adaptersOver, seedUnit } from '../../support/adapters-over';
-import { writtenRowsOf } from '../../support/feed-rows';
+import { unreadGameOf, writtenRowsOf } from '../../support/feed-rows';
 beforeAll(async () => { await setupIntegrationTests(); PROVIDER_ROW_ID = await providerRowIdOf(ProviderCode.BALLDONTLIE); });
 afterAll(async () => {
   const prisma = getPrisma();
@@ -102,7 +102,7 @@ describe('IngestionPersistence', () => {
   /** A one-golfer field for a linked event, as a provider's sync sends it. */
   async function linkedField(externalId: string, golferId: string): Promise<SportEventDetail> {
     const detail: SportEventDetail = {
-      failedRows: [],
+      failedRows: [], unreadGames: [],
       externalId,
       idKind: ProviderEventIdKind.EVENT,
       providerCode: ProviderCode.BALLDONTLIE,
@@ -218,7 +218,7 @@ describe('IngestionPersistence', () => {
     const persistence = calledVia(new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents(), () => new Date()), viaFieldSyncUnit);
 
     const detail: SportEventDetail = {
-      failedRows: [],
+      failedRows: [], unreadGames: [],
       externalId: 'integration-ingestion-event',
       idKind: ProviderEventIdKind.EVENT,
       providerCode: ProviderCode.BALLDONTLIE,
@@ -292,7 +292,7 @@ describe('IngestionPersistence', () => {
       ...(ranking === undefined ? {} : { ranking }),
     });
     const detail: SportEventDetail = {
-      failedRows: [],
+      failedRows: [], unreadGames: [],
       externalId: 'integration-ranked-field',
       idKind: ProviderEventIdKind.EVENT,
       providerCode: ProviderCode.BALLDONTLIE,
@@ -334,7 +334,7 @@ describe('IngestionPersistence', () => {
 
   function rankedFieldDetail(externalId: string, participants: SportEventDetail['participants']): SportEventDetail {
     return {
-      failedRows: [],
+      failedRows: [], unreadGames: [],
       externalId,
       idKind: ProviderEventIdKind.EVENT,
       providerCode: ProviderCode.BALLDONTLIE,
@@ -512,6 +512,22 @@ describe('IngestionPersistence', () => {
       expect(await statuses()).toEqual({
         [TEAMS[0]]: 'ACTIVE', [TEAMS[1]]: 'ACTIVE', [TEAMS[2]]: 'WITHDRAWN', [TEAMS[3]]: 'WITHDRAWN',
       });
+    });
+
+    it('withdraws no team from a draft, and reports none on a released event, while a listed game could not be read, and withdraws on the next whole list (#4602)', async () => {
+      const prisma = getPrisma();
+      const { event, detail, persistence, statuses, teamFindings } = await bowlsHoldingBoth('integration-stale-unread');
+      const short = { ...detail, unreadGames: [unreadGameOf()] };
+
+      await persistLinked(persistence, short);
+      expect(Object.values(await statuses())).toEqual(['ACTIVE', 'ACTIVE', 'ACTIVE', 'ACTIVE']);
+      await prisma.sportEvent.update({ where: { id: event.id }, data: { status: 'SCHEDULED' } });
+      await persistLinked(persistence, short);
+      expect(await teamFindings()).toEqual([]);
+      await prisma.sportEvent.update({ where: { id: event.id }, data: { status: 'DRAFT' } });
+
+      await persistLinked(persistence, detail);
+      expect(Object.values(await statuses()).sort()).toEqual(['ACTIVE', 'ACTIVE', 'WITHDRAWN', 'WITHDRAWN']);
     });
 
     it('makes a withdrawn team active again once its game is placed back in the draft\'s slots', async () => {

@@ -1,3 +1,4 @@
+import { unreadGameOf } from '../../support/feed-rows';
 import { GameSideStatus, ProviderCode, ProviderGameState, SyncRowFailureReason, SyncWriteDisposition, SyncWriteSubject } from '@poolmaster/shared/domain';
 import type { GameScoreUpdate, GolfRoundUpdate, RaceSessionUpdate } from '@poolmaster/shared/dto';
 import type { ProviderLiveScores } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
@@ -44,18 +45,23 @@ describe('usableLiveScoresOf', () => {
     const game = (providerGameId: string, homeScore: number | null): GameScoreUpdate => ({ providerGameId, homeTeamExternalId: 'kc', awayTeamExternalId: 'buf', homeScore, awayScore: 20, state: ProviderGameState.FINAL });
 
     it('sets aside the game that does not read under its own id, and keeps the others', () => {
-      const answer = usable({ category: 'GAME', games: [game('g1', 27), game('g2', -4)] });
+      const answer = usable({ category: 'GAME', unreadGames: [], games: [game('g1', 27), game('g2', -4)] });
 
       expect(answer).toMatchObject({
         scores: { games: [expect.objectContaining({ providerGameId: 'g1' })] },
-        unread: { providerGameIds: ['g2'] },
+        unread: { games: [{ failedRow: expect.objectContaining({ externalId: 'g2' }) as unknown, teams: { homeExternalId: 'kc', awayExternalId: 'buf' } }] },
         usedRows: 1,
         failedRows: [{ ...unreadable(SyncWriteSubject.SPORT_EVENT_ROUND_MATCH_GAME, 'g2', ''), error: expect.stringMatching(/^homeScore: /) as unknown }],
       });
     });
 
-    it('refuses the whole batch for a game that names no id, since no one can say whose result is missing', () => {
-      expect(() => usable({ category: 'GAME', games: [game('g1', 27), game('', 10)] })).toThrow(LiveScoreValidationError);
+    it('sets aside a game that names no id beside the games the provider\'s read already could not read, keeping the others', () => {
+      const unread = unreadGameOf('g9', ['kc', 'den']);
+
+      const answer = usable({ category: 'GAME', unreadGames: [unread], games: [game('g1', 27), game('', 10)] });
+
+      expect(answer).toMatchObject({ scores: { games: [{ providerGameId: 'g1' }] }, usedRows: 1, unread: { games: [unread, { teams: { homeExternalId: 'kc', awayExternalId: 'buf' } }] } });
+      expect(answer.failedRows.map((row) => row.externalId)).toEqual(['g9', undefined]);
     });
   });
 

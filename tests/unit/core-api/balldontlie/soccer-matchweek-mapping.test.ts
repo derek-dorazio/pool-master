@@ -10,15 +10,15 @@ import {
   toMatchweekSeasonEvents,
   toMatchweekTeamParticipant,
 } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/soccer-matchweek-mapping';
-import { soccerMatchListSchema, soccerMatchweekEndpoint, soccerTeamListSchema, type SoccerMatch } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/soccer-contract';
-import { readBalldontlieFixture, readRecordedResponse } from '../../../support/balldontlie-vendor-spec';
+import { soccerMatchSchema, soccerMatchweekEndpoint, soccerTeamListSchema, type SoccerMatch } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/soccer-contract';
+import { readBalldontlieFixture, readRecordedResponse, vendorListOf } from '../../../support/balldontlie-vendor-spec';
 import { reg } from '../../../support/provider-places';
 import { BALLDONTLIE_PATHS } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-endpoints';
 
 /** The Premier League's games endpoint, which the fixtures were written for. */
 const endpoint = soccerMatchweekEndpoint(BALLDONTLIE_PATHS.epl);
 
-const matches2026 = soccerMatchListSchema.parse(readBalldontlieFixture('epl', 'matches-2026.json')).data;
+const matches2026 = vendorListOf(soccerMatchSchema).parse(readBalldontlieFixture('epl', 'matches-2026.json')).data;
 const teams2026 = soccerTeamListSchema.parse(readBalldontlieFixture('epl', 'teams-2026.json')).data;
 const matchweek11 = matches2026.filter((match) => match.round_number === 11);
 const matchweek12 = matches2026.filter((match) => match.round_number === 12);

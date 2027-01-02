@@ -3,7 +3,7 @@ import type { ProviderScheduledGame } from '../../../../packages/core-api/src/mo
 import { ProviderGameState, Sport } from '../../../../packages/shared/domain';
 import { BalldontlieContractError } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-client';
 import { CompetitionStatusState } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/competition-status';
-import { ncaabBracketListSchema, ncaaBracketListSchema, ncaaTeamListSchema, NCAA_MEN, NCAA_WOMEN, type NcaaBracketGame, type NcaaGame, type NcaaTournamentLeague } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/ncaa-tournament-contract';
+import { ncaabBracketGameSchema, ncaaBracketGameSchema, ncaaTeamListSchema, NCAA_MEN, NCAA_WOMEN, type NcaaBracketGame, type NcaaGame, type NcaaTournamentLeague } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/ncaa-tournament-contract';
 import {
   toNcaaFieldParticipants,
   toNcaaGameScoreUpdates,
@@ -11,11 +11,11 @@ import {
   toNcaaTeamParticipant,
   toNcaaTournamentEvent,
 } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/ncaa-tournament-mapping';
-import { readBalldontlieFixture } from '../../../support/balldontlie-vendor-spec';
+import { readBalldontlieFixture, vendorListOf } from '../../../support/balldontlie-vendor-spec';
 import { ncaaFullBracket } from '../../../support/ncaa-full-bracket';
 import { post } from '../../../support/provider-places';
 
-const bracketIn = (file: string, league = 'ncaab'): NcaaBracketGame[] => ncaaBracketListSchema.parse(readBalldontlieFixture(league, file)).data;
+const bracketIn = (file: string, league = 'ncaab'): NcaaBracketGame[] => vendorListOf(ncaaBracketGameSchema).parse(readBalldontlieFixture(league, file)).data;
 const bracket2025 = bracketIn('bracket-2025.json');
 const [firstFour2025, duke2025, , championship2025] = bracket2025;
 const bracket2026 = bracketIn('bracket-2026-partial.json');
@@ -186,8 +186,8 @@ describe('the NCAA women\'s tournament, whose bracket numbers the First Four rou
 });
 
 describe('an NCAA men\'s tournament\'s games from the vendor\'s bracket (#1728)', () => {
-  const whole = ncaabBracketListSchema.parse({ data: ncaaFullBracket() }).data;
-  const firstFourPlayed = ncaabBracketListSchema.parse({ data: ncaaFullBracket({ firstFourFinal: true }) }).data;
+  const whole = vendorListOf(ncaabBracketGameSchema).parse({ data: ncaaFullBracket() }).data;
+  const firstFourPlayed = vendorListOf(ncaabBracketGameSchema).parse({ data: ncaaFullBracket({ firstFourFinal: true }) }).data;
 
   it('gives every game with both teams coded by the vendor\'s own round, the First Four\'s included and no round counted from it, a First Four side\'s game once its winner shows in it', () => {
     const paired = (games: ProviderScheduledGame[]) => games.filter((game) => game.teams !== null);
@@ -216,8 +216,8 @@ describe('NCAA basketball games list periods (#2476)', () => {
     return toNcaaGameScoreUpdates(league, bracket, games);
   }
 
-  const mens = NCAA_MEN.gameListSchema.parse(readBalldontlieFixture('ncaab', 'games-tournament-day-2027.json')).data;
-  const womens = NCAA_WOMEN.gameListSchema.parse(readBalldontlieFixture('ncaaw', 'games-conference-tournament-2026.json')).data;
+  const mens = vendorListOf(NCAA_MEN.gameSchema).parse(readBalldontlieFixture('ncaab', 'games-tournament-day-2027.json')).data;
+  const womens = vendorListOf(NCAA_WOMEN.gameSchema).parse(readBalldontlieFixture('ncaaw', 'games-conference-tournament-2026.json')).data;
 
   it('gives a men\'s final game its two halves, and each of two overtimes as its own overtime period, in the order played', () => {
     const doubleOvertime = toNcaaListedGameScoreUpdates(NCAA_MEN, mens).find((game) => game.providerGameId === '7001001');
@@ -245,7 +245,7 @@ describe('NCAA basketball games list periods (#2476)', () => {
     const [game] = womens;
     const [update] = toNcaaListedGameScoreUpdates(NCAA_WOMEN, [{ ...game, periods: { ...game.periods, overtime: [{ home: 12, away: 4 }] } }]);
     expect(update.periodScores?.at(-1)).toEqual({ kind: 'OVERTIME', periodNumber: 1, home: 12, away: 4 });
-    expect(NCAA_WOMEN.gameListSchema.parse({ data: [{ status_state: 'final', home_score_ot: 6, away_score_ot: 2, home_ot_scores: null, away_ot_scores: null }] }).data[0].periods.overtime)
+    expect(vendorListOf(NCAA_WOMEN.gameSchema).parse({ data: [{ status_state: 'final', home_score_ot: 6, away_score_ot: 2, home_ot_scores: null, away_ot_scores: null }] }).data[0].periods.overtime)
       .toEqual([{ home: 6, away: 2 }]);
   });
 
