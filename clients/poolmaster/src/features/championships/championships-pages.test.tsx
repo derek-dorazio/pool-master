@@ -88,8 +88,8 @@ function renderChampionships(path: string) {
           <Routes>
             <Route element={<ChampionshipsRedirect />} path="/league/:leagueCode/championships" />
             <Route element={<ChampionshipPage />} path="/league/:leagueCode/championships/:year" />
+            <Route element={<TrophyCasePage />} path="/league/:leagueCode/championships/:year/trophies" />
             <Route element={<ChampionshipsLayout />} path="/league/:leagueCode/championships/:year">
-              <Route element={<TrophyCasePage />} path="trophies" />
               <Route element={<PointsRacePage />} path="race" />
               <Route element={<PointsRacePage />} path="race/cups/:cupId" />
               <Route element={<CupSquadPointsPage />} path="race/cups/:cupId/squads/:squadId" />
@@ -154,8 +154,8 @@ const CROWNED_NFL_CUP = buildCup({
   status: 'CROWNED',
   crownedAt: '2026-02-12T15:00:00.000Z',
   standings: [
-    buildCupStanding({ points: 2000, wins: 2, contestsCounted: 2, pointsAfter: [1000, 2000], trophy: 'CHAMPION' }),
-    buildCupStanding({ squadId: 'team-2', squadName: 'Birdie Bandits', position: 2, displayPosition: '2', points: 1600, pointsAfter: [800, 1600], trophy: 'RUNNER_UP' }),
+    buildCupStanding({ points: 2000, wins: 2, contestsCounted: 2, pointsAfter: [1000, 2000], trophy: 'CHAMPION', podiumPlace: 'FIRST' }),
+    buildCupStanding({ squadId: 'team-2', squadName: 'Birdie Bandits', position: 2, displayPosition: '2', points: 1600, pointsAfter: [800, 1600], trophy: 'RUNNER_UP', podiumPlace: 'SECOND' }),
   ],
   contests: [...NFL_CUP.contests, buildCupContest({ id: 'saved-pro-bowl', contestId: null, name: 'Pro Bowl Picks', winners: [{ squadId: 'team-1', squadName: 'Casey Crushers' }] })],
 });
@@ -701,7 +701,36 @@ describe('Championships › Trophy case', () => {
 
     renderChampionships('/league/BIGDAWGS/championships/2026/trophies');
 
-    expect(await screen.findByTestId('crowned-cup-cup-nfl')).toHaveTextContent('Casey Crushers won the 2026 NFL Cup');
+    const crowned = await screen.findByTestId('crowned-cup-cup-nfl');
+    expect(within(crowned).getByRole('heading', { name: '2026 NFL Cup' })).toBeInTheDocument();
+    expect(within(crowned).getByTestId('crowned-cup-winners-cup-nfl-winner')).toHaveTextContent('ChampionCasey Crushers200 points');
+    expect(within(crowned).getByTestId('crowned-cup-winners-cup-nfl-silver')).toHaveTextContent('Birdie Bandits160 points');
+    expect(within(crowned).getByTestId('crowned-cup-winners-cup-nfl-yours')).toHaveTextContent('You finished 1st of 2');
+  });
+
+  it('heads each of two recently crowned cups with its own name, so their winners are told apart', async () => {
+    primeViewer([
+      buildCup({ ...CROWNED_NFL_CUP, isRecentlyCrowned: true }),
+      buildCup({ ...CROWNED_NFL_CUP, id: 'cup-nfl-clutch', name: '2026 NFL Clutch Card Cup', isRecentlyCrowned: true }),
+    ]);
+
+    renderChampionships('/league/BIGDAWGS/championships/2026/trophies');
+
+    expect(within(await screen.findByTestId('crowned-cup-cup-nfl')).getByRole('heading', { name: '2026 NFL Cup' })).toBeInTheDocument();
+    expect(within(screen.getByTestId('crowned-cup-cup-nfl-clutch')).getByRole('heading', { name: '2026 NFL Clutch Card Cup' })).toBeInTheDocument();
+  });
+
+  it('gives a viewer whose team is not in a crowned cup its winners and no finish of their own', async () => {
+    primeViewer([buildCup({
+      ...CROWNED_NFL_CUP,
+      isRecentlyCrowned: true,
+      standings: [buildCupStanding({ squadId: 'team-2', squadName: 'Birdie Bandits', points: 1600, podiumPlace: 'FIRST' })],
+    })]);
+
+    renderChampionships('/league/BIGDAWGS/championships/2026/trophies');
+
+    expect(await screen.findByTestId('crowned-cup-winners-cup-nfl-winner')).toHaveTextContent('Birdie Bandits');
+    expect(screen.queryByTestId('crowned-cup-winners-cup-nfl-yours')).not.toBeInTheDocument();
   });
 
   it('announces nothing for a recently crowned cup nobody won on points', async () => {
@@ -715,7 +744,7 @@ describe('Championships › Trophy case', () => {
     renderChampionships('/league/BIGDAWGS/championships/2026/trophies');
 
     expect(await screen.findByTestId('cup-card-cup-nfl')).toHaveTextContent('Crowned');
-    expect(screen.queryByTestId('crowned-cups')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('crowned-cup-cup-nfl')).not.toBeInTheDocument();
   });
 
   it('stops announcing a crowned cup once the API no longer calls it recent, and offers nobody a crown button', async () => {
@@ -1175,8 +1204,9 @@ describe('Championships › All years', () => {
 
     renderChampionships('/league/BIGDAWGS/history');
 
-    expect(await screen.findByTestId('all-years-tile-MOST_CHAMPIONSHIPS')).toHaveTextContent('Most championships1Birdie Bandits and Casey Crushers');
-    expect(screen.getByTestId('all-years-tile-MOST_CUPS')).toHaveTextContent('Most cups0Nobody yet');
+    const tiles = await screen.findByTestId('all-years-tiles');
+    expect(tiles).toHaveTextContent('Most championships1Birdie Bandits and Casey Crushers');
+    expect(tiles).toHaveTextContent('Most cups0Nobody yet');
   });
 
   it('lists each year newest first, the current one so far with its leader, and each cup the API sends with its champion or leader', async () => {

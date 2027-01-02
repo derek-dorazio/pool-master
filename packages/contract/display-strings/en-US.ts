@@ -2182,8 +2182,6 @@ export const enUS = {
     cupsHelp: 'Cups come with single-event tiered and budget contests in golf, tennis and racing, and with single-round Clutch Cards. A cup shows here once one of its contests has counted, and crowns on its own once every event it covers is over and every contest it counts is final.',
     noCupsYet: 'No cups yet. A league running team sports only gets its cups with Clutch Cards.',
     noSuchCup: 'This league has no such cup in {{year}}.',
-    cupCrownedTitle: '{{names}} won the {{cup}}',
-    cupCrownedBody: 'The cup crowned once its last event was over and every contest it counts was final.',
     // A squad's year line names each cup it won a trophy in, keyed by CupTrophy code (#1993).
     cupTrophyLineCHAMPION: '{{cup}} champion',
     cupTrophyLineRUNNER_UP: '{{cup}} runner-up',

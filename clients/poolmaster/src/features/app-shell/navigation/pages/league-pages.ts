@@ -28,7 +28,7 @@ export const LEAGUE_PAGES = {
   // Championships with no year named, which opens the league's current year.
   leagueChampionships: { path: `${LEAGUE}/championships`, guard: 'member', title: 'page.pageNames.leagueChampionships' },
   championship: { path: YEAR, guard: 'member', title: 'page.pageNames.championship' },
-  trophyCase: { path: `${YEAR}/trophies`, guard: 'member', frame: 'championshipYear', title: 'page.pageNames.trophyCase' },
+  trophyCase: { path: `${YEAR}/trophies`, guard: 'member', title: 'page.pageNames.trophyCase' },
   // The year's Teams view, which opens the viewer's own team.
   championshipTeams: { path: `${YEAR}/teams`, guard: 'member', title: 'page.pageNames.championshipTeams' },
   teamYear: { path: `${YEAR}/teams/:teamId`, guard: 'member', title: 'page.pageNames.teamYear' },
