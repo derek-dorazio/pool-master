@@ -171,14 +171,14 @@ describe('League › Contest types', () => {
     expect(screen.getByTestId('contest-types-sport-FOOTBALL-help-callout')).toHaveTextContent(sportWord(Sport.FOOTBALL, 'blurb'));
   });
 
-  it('keeps a variation\'s description behind its (?) help tip, shown on a tap, not in a title tooltip', async () => {
+  it('shows each variation as a row with its description, which is itself the link to set it up', async () => {
     primeMocks();
     renderPage();
 
-    const variations = await screen.findByTestId('contest-type-nfl-nfl-tiered-doubling-variations');
-    expect(variations).not.toHaveTextContent('nfl-tiered-doubling-upset-bonus description.');
-    fireEvent.click(within(variations).getByRole('button', { name: 'How nfl-tiered-doubling-upset-bonus name works' }));
-    expect(screen.getByTestId('contest-type-nfl-nfl-tiered-doubling-upset-bonus-help-callout')).toHaveTextContent('nfl-tiered-doubling-upset-bonus description.');
+    const row = await screen.findByTestId('contest-type-nfl-create-nfl-tiered-doubling-upset-bonus');
+    expect(row).toHaveAccessibleName(/nfl-tiered-doubling-upset-bonus name/);
+    expect(row).toHaveTextContent('nfl-tiered-doubling-upset-bonus description.');
+    expect(row).toHaveAttribute('href', `/league/BIGDAWGS/admin/contests/new?template=tpl-nfl-tiered-doubling-upset-bonus&sportLeague=${NFL}`);
   });
 
   it('says the full set of contests is available throughout the year, above the contest types', async () => {
