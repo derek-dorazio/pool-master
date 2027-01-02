@@ -125,7 +125,7 @@ describe('League settings refusals (#2687)', () => {
       throwOnError: false,
       client: commissioner.client,
       path: { id: league.id },
-      body: { championshipSwitch: 'ON', cupsSwitch: 'ON', cupName: 'No Such Cup', platformPointsProfileId: null, customPoints: [{ place: 1, points: 10 }], platformChampionshipProfileId: randomUUID(), hallOfLameVisible: true },
+      body: { championshipSwitch: 'ON', cupsSwitch: 'ON', cupName: 'No Such Cup', pointsSource: 'CUSTOM', customPoints: [10], platformChampionshipProfileId: randomUUID(), hallOfLameVisible: true },
     });
 
     expectFunctionalError(saved, { status: 422, code: 'CHAMPIONSHIP_PROFILE_NOT_FOUND' });

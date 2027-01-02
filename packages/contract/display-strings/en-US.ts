@@ -1449,6 +1449,10 @@ export const enUS = {
       TABLE: 'Points by place',
       FIELD_BEATEN: 'Field beaten',
     },
+    PointsSource: {
+      PROFILE: 'A points profile',
+      CUSTOM: 'Custom points',
+    },
     ChampionshipCounting: {
       ALL_FINISHES: 'All contests',
       CUP_CONTESTS: 'Cup contests',
@@ -1766,7 +1770,7 @@ export const enUS = {
     CONTEST_ENTRY_LIMIT_FIXED: 'This kind of contest has a set number of entries per team.',
     CONTEST_TIER_FIELD_OUT_OF_RANGE: 'A tier setting is out of range for this event.',
     CUP_CROWNED: 'This cup has been crowned, so it can no longer change.',
-    CUP_CUSTOM_POINTS_INVALID: 'The custom points are not valid.',
+    CUP_CUSTOM_POINTS_INVALID: 'A place can never earn more points than the place above it.',
     CUP_NOT_FOUND: 'Cup not found.',
     EMAIL_CHANGE_UNDO_ADDRESS_TAKEN: 'Another account uses that email address now, so it can\'t be put back.',
     EMAIL_CHANGE_UNDO_LINK_INVALID: 'This link has expired or has already been used.',
@@ -1872,7 +1876,7 @@ export const enUS = {
     PLAY_IN_LINK_SLOT_NOT_PLAY_IN: 'Only a play-in round\'s games can be linked.',
     PLAY_IN_LINK_TARGET_INVALID: 'Each link needs one place: a seat, or a game and side. A loser can only go to a game.',
     PLAY_IN_LINK_TARGET_TAKEN: 'Two links lead to the same place.',
-    POINTS_PROFILE_NOT_ALLOWED: 'Pick one of the platform points tables or your league\'s own custom points.',
+    POINTS_PROFILE_NOT_ALLOWED: 'Pick one of the points profiles listed, or enter your own points.',
     PREDICTION_CONFIDENCE_INVALID: 'Each confidence value is used once.',
     PREDICTION_ENTRY_ELIMINATED: 'This entry is out, so it picks no more.',
     PREDICTION_GAME_NOT_FOUND: 'That game is not in this event.',

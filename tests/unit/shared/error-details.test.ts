@@ -44,6 +44,8 @@ describe('refusedFieldOf', () => {
     ['LEAGUE_CODE_CONFLICT', 'leagueCode'],
     ['LEAGUE_CODE_RESERVED', 'leagueCode'],
     ['LEAGUE_PLAN_BELOW_PREVIEW', 'plan'],
+    ['CUP_CUSTOM_POINTS_INVALID', 'customPoints'],
+    ['POINTS_PROFILE_NOT_ALLOWED', 'platformPointsProfileId'],
   ])('answers the request field a %s refusal is about, %s', (code, field) => {
     expect(refusedFieldOf({ code, details: { field } })).toBe(field);
   });

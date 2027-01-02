@@ -443,7 +443,7 @@ describe('ChampionshipService (#863)', () => {
     await expect(service.getYear('league-2', 2026)).rejects.toMatchObject({ code: 'LEAGUE_NOT_FOUND' });
   });
 
-  it('lists what the settings pick from: the platform points profiles and the league\'s own when on it, and each championship profile with the year\'s final contests it counts, squares never', async () => {
+  it('lists what the settings pick from: the platform points profiles, the points the league is on though they are its own, and each championship profile with the year\'s final contests it counts, squares never', async () => {
     const { cups, finishes, service } = build();
     const own = customProfile('own', LEAGUE, [50, 30]);
     cups.addLeague(LEAGUE, own, 'Derek\'s Pool Cup');
@@ -456,7 +456,8 @@ describe('ChampionshipService (#863)', () => {
 
     const profiles = await service.listProfiles(LEAGUE, 2026);
 
-    expect(profiles.pointsProfiles.map((profile) => profile.id)).toEqual([FIELD_BEATEN_PROFILE.id, STANDARD_PROFILE.id, TOP_TEN_PROFILE.id, 'own']);
+    expect(profiles.pointsProfiles.map((profile) => profile.id)).toEqual([FIELD_BEATEN_PROFILE.id, STANDARD_PROFILE.id, TOP_TEN_PROFILE.id]);
+    expect(profiles.currentPoints).toEqual({ pointsSource: 'CUSTOM', customPoints: [50, 30] });
     expect(profiles.championshipProfiles.map((row) => [row.profile.code, row.countedContestCount])).toEqual([['ALL_CONTESTS', 2], ['CUP_CONTESTS', 1]]);
     expect(profiles.finalContestCount).toBe(2);
   });

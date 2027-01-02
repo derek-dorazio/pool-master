@@ -8,7 +8,7 @@
 import type { ZodType } from 'zod';
 import { isDetailedErrorCode, type ApiErrorDetails, type ApiErrorDetailsByCode, type DetailedErrorCode, type RefusedField } from './api-error-details';
 import type { RefusalOffer } from './enums';
-import { zAccountEmailRefusalDetails, zAccountUsernameRefusalDetails, zClutchCardsRunningDetails, zEntryNameRefusalDetails, zEntryTiebreakerRefusalDetails, zLeagueCodeRefusalDetails, zLeagueMemberRefusalDetails, zLeaguePlanRefusalDetails, zPlanFeatureRefusalDetails, zPlanLimitRefusalDetails, zPlayoffTierTooSmallDetails, zProviderSwitchNotReadyDetails, zSquadNameRefusalDetails } from './generated/hey-api/zod.gen';
+import { zAccountEmailRefusalDetails, zAccountUsernameRefusalDetails, zClutchCardsRunningDetails, zCustomPointsRefusalDetails, zEntryNameRefusalDetails, zEntryTiebreakerRefusalDetails, zLeagueCodeRefusalDetails, zLeagueMemberRefusalDetails, zLeaguePlanRefusalDetails, zPlanFeatureRefusalDetails, zPlanLimitRefusalDetails, zPlayoffTierTooSmallDetails, zPointsProfileRefusalDetails, zProviderSwitchNotReadyDetails, zSquadNameRefusalDetails } from './generated/hey-api/zod.gen';
 
 /** Each listed code's schema; the type keeps it to the codes `ApiErrorDetailsByCode` lists, every one. */
 const API_ERROR_DETAILS: { [C in DetailedErrorCode]: ZodType<ApiErrorDetailsByCode[C]> } = {
@@ -18,6 +18,7 @@ const API_ERROR_DETAILS: { [C in DetailedErrorCode]: ZodType<ApiErrorDetailsByCo
   CONTEST_TIEBREAKER_MISSING: zEntryTiebreakerRefusalDetails,
   CONTEST_TIEBREAKER_NOT_TAKEN: zEntryTiebreakerRefusalDetails,
   CONTEST_TIEBREAKER_OUT_OF_RANGE: zEntryTiebreakerRefusalDetails,
+  CUP_CUSTOM_POINTS_INVALID: zCustomPointsRefusalDetails,
   LEAGUE_ALREADY_MEMBER: zLeagueMemberRefusalDetails,
   LEAGUE_CODE_CONFLICT: zLeagueCodeRefusalDetails,
   LEAGUE_CODE_RESERVED: zLeagueCodeRefusalDetails,
@@ -26,6 +27,7 @@ const API_ERROR_DETAILS: { [C in DetailedErrorCode]: ZodType<ApiErrorDetailsByCo
   PLAN_FEATURE_NOT_INCLUDED: zPlanFeatureRefusalDetails,
   PLAN_SPORTS_LEAGUE_LIMIT_REACHED: zPlanLimitRefusalDetails,
   PLATFORM_TIER_PROFILE_TIER_TOO_SMALL: zPlayoffTierTooSmallDetails,
+  POINTS_PROFILE_NOT_ALLOWED: zPointsProfileRefusalDetails,
   PROVIDER_CLUTCH_CARD_RUNNING: zClutchCardsRunningDetails,
   PROVIDER_SWITCH_NOT_READY: zProviderSwitchNotReadyDetails,
   SPORT_LEAGUE_CLUTCH_CARD_RUNNING: zClutchCardsRunningDetails,

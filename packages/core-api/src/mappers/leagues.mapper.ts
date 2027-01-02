@@ -35,7 +35,6 @@ export function toLeagueDto(
     iconKey: league.iconKey,
     createdAt: league.createdAt.toISOString(),
     cupName: league.cupName,
-    platformPointsProfileId: league.platformPointsProfileId,
     platformChampionshipProfileId: league.platformChampionshipProfileId,
     hallOfLameVisible: league.hallOfLameVisible,
     planEntitlements: toPlanEntitlementsDto(entitlements),

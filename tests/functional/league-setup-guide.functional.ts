@@ -53,7 +53,7 @@ describe('SDK Functional: league setup guide (#2705)', () => {
     const favored = LeagueSetupGuideResponseSchema.parse(expectDefined((await getLeagueSetupGuide({ client: commissioner.client, path: { id: league.id } })).data)).guide;
     expect(favored.steps[1]).toEqual({ step: LeagueSetupStep.CHOOSE_FAVORITES, isDone: true, doneBy: LeagueSetupStepDoneBy.FAVORITES_CHOSEN });
 
-    const switched = await updateLeagueChampionshipSettings({ throwOnError: false, client: commissioner.client, path: { id: league.id }, body: { championshipSwitch: 'ON', cupsSwitch: 'OFF', cupName: 'First Run Cup', platformPointsProfileId: STANDARD_PROFILE.id, customPoints: null, platformChampionshipProfileId: ALL_CONTESTS_PROFILE.id, hallOfLameVisible: true } });
+    const switched = await updateLeagueChampionshipSettings({ throwOnError: false, client: commissioner.client, path: { id: league.id }, body: { championshipSwitch: 'ON', cupsSwitch: 'OFF', cupName: 'First Run Cup', pointsSource: 'PROFILE', platformPointsProfileId: STANDARD_PROFILE.id, platformChampionshipProfileId: ALL_CONTESTS_PROFILE.id, hallOfLameVisible: true } });
     expect(switched.response?.status).toBe(200);
     const switchedLeague = LeagueResponseSchema.parse(expectDefined(switched.data)).league;
     expect(switchedLeague).toMatchObject({ championshipSwitch: 'ON', cupsSwitch: 'OFF' });

@@ -6,7 +6,7 @@
  * Points are carried in tenths of a point: two squads tied for 2nd on the STANDARD table each
  * earn (80 + 65) / 2 = 72.5, stored as 725, summed exactly and shown to one decimal.
  */
-import { assertNever, CupTrophy, PodiumPlace, PointsProfileKind } from '@poolmaster/contract';
+import { assertNever, CupTrophy, PodiumPlace, PointsProfileKind, PointsSource } from '@poolmaster/contract';
 import { scoreRankOf } from './contest-scoring';
 import { podiumPlaceFor } from './podium';
 
@@ -72,23 +72,38 @@ export function pointsProfilePreview(profile: PointsProfile): PointsProfilePlace
 }
 
 /**
- * Why a league's custom points can't be a profile, or null when they can: places 1, 2, 3 ... with
- * no gap, at most `CUSTOM_POINTS_MAX_PLACES` of them, each whole from 0 to `CUSTOM_POINTS_MAX`,
- * and never more for a place than for the one above it.
+ * What a league's points are (#4267): a platform profile it picked, or its own points, 1st place
+ * first. The championship settings answer and save this; a league's own profile id is never sent.
  */
-export function customPointsProblem(places: readonly PointsProfilePlace[]): string | null {
-  if (places.length === 0) return 'Custom points need at least 1st place.';
-  if (places.length > CUSTOM_POINTS_MAX_PLACES) return `Custom points list at most ${String(CUSTOM_POINTS_MAX_PLACES)} places.`;
-  const sorted = [...places].sort((left, right) => left.place - right.place);
-  for (const [index, row] of sorted.entries()) {
-    if (row.place !== index + 1) return 'Custom points run 1st, 2nd, 3rd ... with no place missing.';
-    if (!Number.isInteger(row.points) || row.points < 0 || row.points > CUSTOM_POINTS_MAX) {
-      return `Each place earns a whole number of points from 0 to ${String(CUSTOM_POINTS_MAX)}.`;
-    }
-    const above = index === 0 ? undefined : sorted.at(index - 1);
-    if (above !== undefined && row.points > above.points) return 'A place never earns more than the place above it.';
+export type LeaguePointsChoice =
+  | { pointsSource: typeof PointsSource.PROFILE; platformPointsProfileId: string }
+  | { pointsSource: typeof PointsSource.CUSTOM; customPoints: number[] };
+
+/** The choice a league on `profile` has made. */
+export function pointsChoiceOf(profile: PointsProfile): LeaguePointsChoice {
+  return isPlatformPointsProfile(profile)
+    ? { pointsSource: PointsSource.PROFILE, platformPointsProfileId: profile.id }
+    : { pointsSource: PointsSource.CUSTOM, customPoints: [...profile.places].sort((left, right) => left.place - right.place).map((row) => row.points) };
+}
+
+/** Whether two choices are the same one: the same platform profile, or the same points place for place. */
+export function isSamePointsChoice(left: LeaguePointsChoice, right: LeaguePointsChoice): boolean {
+  if (left.pointsSource === PointsSource.PROFILE) {
+    return right.pointsSource === PointsSource.PROFILE && left.platformPointsProfileId === right.platformPointsProfileId;
   }
-  return null;
+  return right.pointsSource === PointsSource.CUSTOM
+    && left.customPoints.length === right.customPoints.length
+    && left.customPoints.every((points, index) => points === right.customPoints[index]);
+}
+
+/** Custom points as a profile's places: the first is 1st place. */
+export function customPointsPlaces(customPoints: readonly number[]): PointsProfilePlace[] {
+  return customPoints.map((points, index) => ({ place: index + 1, points }));
+}
+
+/** Whether no place earns more than the one above it, the one rule of custom points the request's schema cannot hold. */
+export function areCustomPointsInOrder(customPoints: readonly number[]): boolean {
+  return customPoints.every((points, index) => index === 0 || points <= (customPoints[index - 1] ?? points));
 }
 
 /** One squad's finish in one contest: its best entry's place, how many entries share it, and the ranked field. */
