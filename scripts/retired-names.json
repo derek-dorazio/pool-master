@@ -1014,7 +1014,13 @@
     "leaderboardRefusalOf": "epic #4437: #4436: isRefusal, from the error kind",
     "LEAGUE_ACCESS_ERROR_CODES": "epic #4437: #4436: isNoAccess, from the error kind",
     "retryCannotHelpLeagueLoad": "epic #4437: #4436: isRefusal, from the error kind",
-    "isAddressLeadingNowhere": "epic #4437: #4436: isRefusal, from the error kind"
+    "isAddressLeadingNowhere": "epic #4437: #4436: isRefusal, from the error kind",
+    "RECHECK_EVENT_REMINDERS": "epic #4476: #4551: BackgroundJobType.RECHECK_REMINDERS, its payload saying which contests",
+    "RECHECK_ALL_REMINDERS": "epic #4476: #4551: BackgroundJobType.RECHECK_REMINDERS, its payload saying which contests",
+    "recheckEventRemindersJobHandler": "epic #4476: #4551: BackgroundJobType.RECHECK_REMINDERS, its payload saying which contests",
+    "recheckAllRemindersJobHandler": "epic #4476: #4551: BackgroundJobType.RECHECK_REMINDERS, its payload saying which contests",
+    "RecheckEventRemindersJobPayloadSchema": "epic #4476: #4551: BackgroundJobType.RECHECK_REMINDERS, its payload saying which contests",
+    "RecheckAllRemindersJobPayloadSchema": "epic #4476: #4551: BackgroundJobType.RECHECK_REMINDERS, its payload saying which contests"
   },
   "ROUND_NAMES_FROM_FINAL": 0,
   "roundLabel": 0,
@@ -2029,5 +2035,11 @@
   "leaderboardRefusalOf": 0,
   "LEAGUE_ACCESS_ERROR_CODES": 0,
   "retryCannotHelpLeagueLoad": 0,
-  "isAddressLeadingNowhere": 0
+  "isAddressLeadingNowhere": 0,
+  "RECHECK_EVENT_REMINDERS": 0,
+  "RECHECK_ALL_REMINDERS": 0,
+  "recheckEventRemindersJobHandler": 0,
+  "recheckAllRemindersJobHandler": 0,
+  "RecheckEventRemindersJobPayloadSchema": 0,
+  "RecheckAllRemindersJobPayloadSchema": 0
 }

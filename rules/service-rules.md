@@ -656,9 +656,8 @@ One rule for every refusal and failure the API answers (#4434):
 
 Still in transition (`architecture-principles.md` §5 row N, removed module by module under
 #4437): the older per-module error classes with a `statusCode` field, handler `catch` blocks
-that call `sendError` to translate them, and the status and message arguments those calls
-pass. The error handler ignores all three, so they change nothing an answer says; new code
-adds none. `modules/squads` is the converted example.
+that call `sendError` to translate them. The error handler ignores the field, so it changes
+nothing an answer says; new code adds none. `modules/squads` is the converted example.
 
 ### Error Response Shape Consistency
 

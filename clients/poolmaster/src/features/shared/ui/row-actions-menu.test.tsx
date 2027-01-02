@@ -6,6 +6,7 @@ import { describe, expect, it, vi } from 'vitest';
 import type { ActionData } from './action-data';
 import { actionOf } from './action-of';
 import { Modal } from './modal-templates';
+import { refusalOf } from './refusal';
 import { RowActionsMenu } from './row-actions-menu';
 
 function renderMenu(actions: ActionData[]) {
@@ -64,6 +65,26 @@ describe('RowActionsMenu', () => {
     expect(await screen.findByRole('menu')).toBeInTheDocument();
     await user.keyboard('{ArrowDown}');
     expect(screen.getByRole('menuitem', { name: 'Cancel invite' })).toHaveFocus();
+  });
+
+  it('mutes a refused action\'s name, says why, and lets the keyboard reach it without running it', async () => {
+    const user = userEvent.setup();
+    const onDelete = vi.fn();
+    renderMenu([actionOf.opens({ label: 'Delete', opens: onDelete, refusal: refusalOf('LeagueChangeRefusal', 'LEAGUE_INACTIVE'), testId: 'row-delete', tone: 'danger' })]);
+
+    screen.getByRole('button', { name: 'Actions for Masters Pool' }).focus();
+    await user.keyboard('{Enter}');
+    const row = await screen.findByTestId('row-delete');
+    expect(row).toHaveFocus();
+    expect(row).toHaveAttribute('data-highlighted');
+    expect(screen.getByText('Delete')).toHaveAttribute('data-muted', 'true');
+    expect(screen.getByText('Delete')).not.toHaveAttribute('data-tone');
+    expect(row).toHaveTextContent(/^Delete.+/);
+
+    await user.keyboard('{Enter}');
+
+    expect(onDelete).not.toHaveBeenCalled();
+    expect(screen.getByRole('menu')).toBeInTheDocument();
   });
 
   /** A page that opens its own dialog from a row's menu, as an Edit or a Details row does. */
