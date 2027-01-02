@@ -12,7 +12,7 @@ import {
   type ErrorEnvelope,
   type PlatformTierProfileWriteRequest,
 } from '@poolmaster/shared/dto';
-import { errorDetailsOf } from '@poolmaster/contract/error-details';
+import { errorDetailsOf, refusedFieldOf } from '@poolmaster/contract/error-details';
 import { zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
 import {
   cleanupTestData,
@@ -179,6 +179,7 @@ describe('Contract verification (tier profiles)', () => {
     ];
 
     expect(responses.map((response) => [response.statusCode, errorCode(response)])).toEqual([[422, 'PLATFORM_TIER_PROFILE_INVALID'], [422, 'PLATFORM_TIER_PROFILE_INVALID']]);
+    expect(responses.map((response) => refusedFieldOf(response.json<ErrorEnvelope>().error))).toEqual(['sources', 'ranges']);
     await expect(getPrisma().platformTierProfile.count({ where: { name: { in: [byOdds, gapped] } } })).resolves.toBe(0);
   });
 
@@ -191,6 +192,7 @@ describe('Contract verification (tier profiles)', () => {
     const together = await send('PATCH', `/api/v1/sport-leagues/${sportLeagueId}`, rootAdmin, { platformTierProfileId: tiers.id, pricingProfile: PricingProfile.STANDARD_BY_SEED });
 
     expect([refused.statusCode, errorCode(refused)]).toEqual([422, 'PROFILE_FIRST_SOURCES_DIFFER']);
+    expect(refusedFieldOf(refused.json<ErrorEnvelope>().error)).toBe('pricingProfile');
     expect(together.statusCode).toBe(200);
     await expect(getPrisma().sportLeague.findUniqueOrThrow({ where: { id: sportLeagueId } })).resolves.toMatchObject({ platformTierProfileId: tiers.id, pricingProfile: PricingProfile.STANDARD_BY_SEED });
   });

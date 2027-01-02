@@ -753,8 +753,8 @@ administration area (root admin included), reusing the same shared components.
 13. **One section look.** A section of a page is a `SectionCard`: its title in
     a ruled bar, then rows, padded content or one empty line, then an optional
     footer link (#1561). Four rules hold everywhere:
-    - Every section has a title. No untitled cards, and no `Tile` with its own
-      heading.
+    - Every section has a title. No untitled cards, and no `Tile` with a
+      heading the page wrote.
     - No explanatory sentences in a section's body. An explanation goes in the
       title's `HelpTip` (?), or is removed (§15 *Showing More*).
     - Going to another page is the footer link (blue small caps, an arrow,
@@ -762,6 +762,10 @@ administration area (root admin included), reusing the same shared components.
       create, save.
     - An empty section shows one short italic line and, if useful, the footer
       link. No button and no second sentence.
+
+    A card in a `Grid` with an action of its own is a `Tile` or a `PanelCard`
+    with a `foot` and a `title`, which the card draws; everything else with a
+    title is a `SectionCard`. A title without a `foot` does not compile.
 
     Rows are `SectionRow`s: every row's name and fact line use the same type,
     rows alternate a very light shade and tint on hover. The parts own their

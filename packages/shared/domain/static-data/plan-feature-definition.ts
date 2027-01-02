@@ -37,13 +37,6 @@ export const PLAN_FEATURE_DEFINITIONS = {
     leagueSwitch: null,
     sentForFavoriteSports: false,
   },
-  [PlanFeature.EMAIL_CONTEST_EVENT_CHANGED]: {
-    code: PlanFeature.EMAIL_CONTEST_EVENT_CHANGED,
-    description: 'The email that says a contest\'s event changed.',
-    group: PlanFeatureGroup.EMAILS,
-    leagueSwitch: null,
-    sentForFavoriteSports: false,
-  },
   [PlanFeature.EMAIL_CONTEST_STARTED_SUMMARY]: {
     code: PlanFeature.EMAIL_CONTEST_STARTED_SUMMARY,
     description: 'The email that says a contest has started, with who entered.',
@@ -53,7 +46,14 @@ export const PLAN_FEATURE_DEFINITIONS = {
   },
   [PlanFeature.EMAIL_CONTEST_ENTRY_REMINDER]: {
     code: PlanFeature.EMAIL_CONTEST_ENTRY_REMINDER,
-    description: 'The reminder to members who have not entered a contest.',
+    description: 'The reminders that go by themselves, before entries close, to members who have not entered a contest.',
+    group: PlanFeatureGroup.EMAILS,
+    leagueSwitch: null,
+    sentForFavoriteSports: false,
+  },
+  [PlanFeature.EMAIL_CONTEST_ENTRY_REMINDER_SEND]: {
+    code: PlanFeature.EMAIL_CONTEST_ENTRY_REMINDER_SEND,
+    description: 'The reminder a commissioner sends by hand to members who have not entered a contest.',
     group: PlanFeatureGroup.EMAILS,
     leagueSwitch: null,
     sentForFavoriteSports: false,
