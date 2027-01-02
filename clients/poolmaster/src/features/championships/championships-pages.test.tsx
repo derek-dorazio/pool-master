@@ -814,8 +814,8 @@ describe('Championships › Points race', () => {
     fireEvent.click(await screen.findByTestId('championships-tab-race'));
 
     expect(await screen.findByTestId('points-race')).toBeInTheDocument();
-    const picker = await screen.findByTestId('cup-picker');
     expect(screen.getByTestId('location')).toHaveTextContent('/league/BIGDAWGS/championships/2026/race/cups/cup-pga');
+    const picker = await screen.findByTestId('cup-picker');
     expect(within(picker).getAllByRole('option').map((option) => option.textContent)).toEqual(['PGA Tour Season Cup', 'NFL Season Cup']);
     expect(picker).toHaveDisplayValue('PGA Tour Season Cup');
   });
@@ -860,6 +860,33 @@ describe('Championships › Points race', () => {
     expect(race).toHaveTextContent('LeaderBirdie Bandits180 pts');
     expect(race).toHaveTextContent('You2nd15 behind');
     expect(race).toHaveTextContent('Next to countTour Championship TiersLive now');
+  });
+
+  it('tells a viewer in 1st of a running cup that they are in the lead, not that they are 0 behind', async () => {
+    primeViewer([buildCup({
+      ...buildRunningCup(),
+      standings: [buildCupStanding({ points: 180, podiumPlace: 'FIRST' })],
+    })]);
+
+    renderChampionships('/league/BIGDAWGS/championships/2026/race/cups/cup-pga');
+
+    await screen.findByTestId('cup-standings');
+    const race = screen.getByTestId('points-race');
+    expect(race).toHaveTextContent('You1stIn the lead');
+    expect(race).not.toHaveTextContent('behind');
+  });
+
+  it('keeps focus on the cup picker after a cup is chosen', async () => {
+    primeViewer([buildRunningCup(), NFL_CUP]);
+
+    renderChampionships('/league/BIGDAWGS/championships/2026/race/cups/cup-pga');
+
+    const picker = await screen.findByTestId('cup-picker');
+    picker.focus();
+    fireEvent.change(picker, { target: { value: '/league/BIGDAWGS/championships/2026/race/cups/cup-nfl' } });
+
+    expect(await screen.findByRole('heading', { name: '2026 NFL Cup' })).toBeInTheDocument();
+    expect(screen.getByTestId('cup-picker')).toHaveFocus();
   });
 
   it('ranks the squads with movement, points, wins and contests, each opening its cup points, the viewer marked', async () => {
@@ -908,7 +935,7 @@ describe('Championships › Points race', () => {
       expect(await screen.findByTestId('cup-standings-projected-team-1')).toHaveTextContent('1st · 265');
       expect(screen.getByTestId('cup-standings-projected-team-2')).toHaveTextContent('2nd · 260');
       expect(screen.getByRole('columnheader', { name: /If it ended now/ })).toBeInTheDocument();
-      expect(screen.getByTestId('cup-projection-as-of')).toHaveTextContent(/^Worked out 8\/29\/2026/);
+      expect(screen.getByTestId('cup-projection-as-of')).toHaveTextContent(/^Worked out Aug 29, 2026/);
       await act(() => vi.advanceTimersByTimeAsync(5 * 60_000));
       expect(getCupProjectionMock).toHaveBeenCalledTimes(1);
     } finally {
@@ -1082,6 +1109,27 @@ describe('Championships › Points race', () => {
     expect(screen.getByTestId('points-race-summary')).toHaveTextContent(/^NFL · Crowned /);
     expect(screen.getByTestId('cup-winners-winner')).toHaveTextContent('Champion');
     expect(screen.queryByText('Next to count')).not.toBeInTheDocument();
+    expect(screen.getByTestId('points-race')).toHaveTextContent('ChampionCasey Crushers');
+    expect(screen.getByTestId('cup-winners')).toHaveTextContent('You finished 1st of 2');
+    expect(screen.getByTestId('points-race')).toHaveTextContent('You1st');
+    expect(screen.getByTestId('points-race')).not.toHaveTextContent('In the lead');
+  });
+
+  it('names two teams tied for 1st in a crowned cup as its champions, counting every team in the viewer\'s finish', async () => {
+    const tied = { points: 2000, position: 1, tied: true, displayPosition: 'T1', podiumPlace: 'FIRST' } as const;
+    primeViewer([buildCup({
+      ...CROWNED_NFL_CUP,
+      standings: [
+        buildCupStanding({ ...tied, squadId: 'team-1', squadName: 'Casey Crushers' }),
+        buildCupStanding({ ...tied, squadId: 'team-2', squadName: 'Birdie Bandits' }),
+        buildCupStanding({ squadId: 'team-3', squadName: 'Fore Play', position: 3, displayPosition: '3', points: 900, podiumPlace: 'THIRD' }),
+      ],
+    })]);
+
+    renderChampionships('/league/BIGDAWGS/championships/2026/race/cups/cup-nfl');
+
+    expect(await screen.findByTestId('cup-winners')).toHaveTextContent('You finished 1st of 3');
+    expect(screen.getByTestId('points-race')).toHaveTextContent('ChampionsCasey Crushers and Birdie Bandits');
   });
 
   it('keeps a crowned cup\'s contest that has since been deleted by its saved name and winner, opening nothing', async () => {
@@ -1124,6 +1172,7 @@ describe('Championships › Points race', () => {
     renderChampionships('/league/BIGDAWGS/championships/2026/race/cups/cup-mlb');
 
     expect(await screen.findByTestId('points-race-no-cup')).toHaveTextContent('Cup not found');
+    expect(screen.getByTestId('points-race-trophy-case')).toHaveAttribute('href', '/league/BIGDAWGS/championships/2026/trophies');
   });
 });
 

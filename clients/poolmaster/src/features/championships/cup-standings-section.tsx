@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo } from 'react';
 import { pathTo } from '@/features/app-shell/navigation/pages';
 import type { CupDto } from '@/lib/api';
 import { isRefusal } from '@/lib/errors';
-import { FilterPicker, QueryState, SectionCard, SectionNote, formatDateTimeDisplay, useDisplayPreferences, useListView, type ListViews } from '@/features/shared/ui';
+import { DateDisplay, FilterPicker, QueryState, SectionCard, SectionNote, useDisplayPreferences, useListView, type ListViews } from '@/features/shared/ui';
 import { CupStandingsGrid } from './cup-standings-grid';
 import { CupStatTiles } from './cup-stat-tiles';
 import { describeCupCrowning, describeProjection } from './cup-view';
@@ -43,6 +43,7 @@ export function CupStandingsSection({ choices, cup, leagueCode, mySquadId, onOut
   const isAsked = useListView(views) === 'ifEnded' && cup.isProjectionOffered;
   const projectionQuery = useCupProjectionQuery(cup.leagueId, cup.id, isAsked);
   const { data, error } = projectionQuery;
+  // A refusal or no live contest: the cup was read before its last one ended.
   const isOutdated = isAsked && (isRefusal(error) || data?.contests.length === 0);
   useEffect(() => {
     if (isOutdated) onOutdated();
@@ -90,7 +91,11 @@ export function CupStandingsSection({ choices, cup, leagueCode, mySquadId, onOut
           query={projectionQuery}
           testId="cup-projection"
         >
-          {(answer) => <SectionNote testId="cup-projection-as-of">{displayString('page.championships.pointsRaceWorkedOutAt', { when: formatDateTimeDisplay(answer.asOf, preferences) })}</SectionNote>}
+          {(answer) => (
+            <SectionNote testId="cup-projection-as-of">
+              {displayString('page.championships.pointsRaceWorkedOut')} <DateDisplay tone="inherit" value={answer.asOf} />
+            </SectionNote>
+          )}
         </QueryState>
       ) : null}
       <CupStandingsGrid

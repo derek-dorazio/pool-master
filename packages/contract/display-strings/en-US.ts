@@ -4141,7 +4141,7 @@ export const enUS = {
       pointsRaceLoadingThePoints: 'Loading the points race...',
       pointsRaceWeCouldnT: "We couldn't load this year's cups.",
       pointsRaceNoCupsYet: 'No cups yet',
-      pointsRaceWorkedOutAt: 'Worked out {{when}}',
+      pointsRaceWorkedOut: 'Worked out',
       pointsRaceWeCouldnT2: "We couldn't work out where teams would stand if the live contests ended now.",
       pointsRaceTheTopFive: 'The top five, after each final contest.',
       pointsRaceTheRaceSo: 'The race so far',
