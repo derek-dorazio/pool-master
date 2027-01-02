@@ -95,15 +95,6 @@ export async function writeEmailSubjects(db: Db, kind: TypedEmailSubjectKind, ro
         skipDuplicates: true,
         select: WRITTEN,
       }));
-    case EmailSubjectKind.OWNER_INVITATION:
-      return ids(await db.emailSubjectOwnerInvitation.createManyAndReturn({
-        data: rows.map((row) => {
-          const s = subjectOf(EmailSubjectKind.OWNER_INVITATION, row.about);
-          return { ...keyOf(row, kind), squadOwnerInvitationId: s.squadOwnerInvitationId };
-        }),
-        skipDuplicates: true,
-        select: WRITTEN,
-      }));
     case EmailSubjectKind.PASSWORD_RESET_TOKEN:
       return ids(await db.emailSubjectPasswordResetToken.createManyAndReturn({
         data: rows.map((row) => {
@@ -276,7 +267,7 @@ export async function writeEmailSubjects(db: Db, kind: TypedEmailSubjectKind, ro
       return ids(await db.emailSubjectLeagueSlotSet.createManyAndReturn({
         data: rows.map((row) => {
           const s = subjectOf(EmailSubjectKind.LEAGUE_SLOT_SET, row.about);
-          return { ...keyOf(row, kind), leagueId: s.leagueId, seasonSlotIds: [...s.seasonSlotIds] };
+          return { ...keyOf(row, kind), leagueId: s.leagueId, stage: s.stage, seasonSlotIds: [...s.seasonSlotIds] };
         }),
         skipDuplicates: true,
         select: WRITTEN,
@@ -351,14 +342,6 @@ export async function findEmailsBySubject(db: Db, kind: TypedEmailSubjectKind, k
         }) },
         select: { ...FOUND, squadOwnerInvitationId: true, inviteCode: true },
       })).map((row) => ({ ...foundOf(row), about: { kind, squadOwnerInvitationId: row.squadOwnerInvitationId, inviteCode: row.inviteCode } }));
-    case EmailSubjectKind.OWNER_INVITATION:
-      return (await db.emailSubjectOwnerInvitation.findMany({
-        where: { OR: keys.map((key) => {
-          const s = subjectOf(EmailSubjectKind.OWNER_INVITATION, key.about);
-          return { templateKey: key.templateKey, recipientKey: key.recipientKey, squadOwnerInvitationId: s.squadOwnerInvitationId };
-        }) },
-        select: { ...FOUND, squadOwnerInvitationId: true },
-      })).map((row) => ({ ...foundOf(row), about: { kind, squadOwnerInvitationId: row.squadOwnerInvitationId } }));
     case EmailSubjectKind.PASSWORD_RESET_TOKEN:
       return (await db.emailSubjectPasswordResetToken.findMany({
         where: { OR: keys.map((key) => {
@@ -516,10 +499,10 @@ export async function findEmailsBySubject(db: Db, kind: TypedEmailSubjectKind, k
       return (await db.emailSubjectLeagueSlotSet.findMany({
         where: { OR: keys.map((key) => {
           const s = subjectOf(EmailSubjectKind.LEAGUE_SLOT_SET, key.about);
-          return { templateKey: key.templateKey, recipientKey: key.recipientKey, leagueId: s.leagueId, seasonSlotIds: { equals: [...s.seasonSlotIds] } };
+          return { templateKey: key.templateKey, recipientKey: key.recipientKey, leagueId: s.leagueId, stage: s.stage, seasonSlotIds: { equals: [...s.seasonSlotIds] } };
         }) },
-        select: { ...FOUND, leagueId: true, seasonSlotIds: true },
-      })).map((row) => ({ ...foundOf(row), about: { kind, leagueId: row.leagueId, seasonSlotIds: emailSlotSet(row.seasonSlotIds) } }));
+        select: { ...FOUND, leagueId: true, stage: true, seasonSlotIds: true },
+      })).map((row) => ({ ...foundOf(row), about: { kind, leagueId: row.leagueId, stage: row.stage, seasonSlotIds: emailSlotSet(row.seasonSlotIds) } }));
     case EmailSubjectKind.LEAGUE_DAY:
       return (await db.emailSubjectLeagueDay.findMany({
         where: { OR: keys.map((key) => {
@@ -595,15 +578,6 @@ export async function findSubjectsTold(
         distinct: ['squadOwnerInvitationId', 'inviteCode'],
         select: { squadOwnerInvitationId: true, inviteCode: true },
       })).map((row) => ({ kind, squadOwnerInvitationId: row.squadOwnerInvitationId, inviteCode: row.inviteCode }));
-    case EmailSubjectKind.OWNER_INVITATION:
-      return (await db.emailSubjectOwnerInvitation.findMany({
-        where: { templateKey, OR: abouts.map((about) => {
-          const s = matchOf(EmailSubjectKind.OWNER_INVITATION, about);
-          return { squadOwnerInvitationId: s.squadOwnerInvitationId };
-        }) },
-        distinct: ['squadOwnerInvitationId'],
-        select: { squadOwnerInvitationId: true },
-      })).map((row) => ({ kind, squadOwnerInvitationId: row.squadOwnerInvitationId }));
     case EmailSubjectKind.PASSWORD_RESET_TOKEN:
       return (await db.emailSubjectPasswordResetToken.findMany({
         where: { templateKey, OR: abouts.map((about) => {
@@ -776,11 +750,11 @@ export async function findSubjectsTold(
       return (await db.emailSubjectLeagueSlotSet.findMany({
         where: { templateKey, OR: abouts.map((about) => {
           const s = matchOf(EmailSubjectKind.LEAGUE_SLOT_SET, about);
-          return { ...('leagueId' in s ? { leagueId: s.leagueId } : {}), seasonSlotIds: { equals: [...s.seasonSlotIds] } };
+          return { ...('leagueId' in s ? { leagueId: s.leagueId } : {}), stage: s.stage, seasonSlotIds: { equals: [...s.seasonSlotIds] } };
         }) },
-        distinct: ['leagueId', 'seasonSlotIds'],
-        select: { leagueId: true, seasonSlotIds: true },
-      })).map((row) => ({ kind, leagueId: row.leagueId, seasonSlotIds: emailSlotSet(row.seasonSlotIds) }));
+        distinct: ['leagueId', 'stage', 'seasonSlotIds'],
+        select: { leagueId: true, stage: true, seasonSlotIds: true },
+      })).map((row) => ({ kind, leagueId: row.leagueId, stage: row.stage, seasonSlotIds: emailSlotSet(row.seasonSlotIds) }));
     case EmailSubjectKind.LEAGUE_DAY:
       return (await db.emailSubjectLeagueDay.findMany({
         where: { templateKey, OR: abouts.map((about) => {

@@ -102,7 +102,6 @@ const config: Config = {
         },
         border: themeColor("border"),
         input: themeColor("input"),
-        ring: themeColor("ring"),
         background: themeColor("background"),
         foreground: themeColor("foreground"),
         // The words on the gold; the gold itself is `goldFill`, below.
@@ -176,7 +175,6 @@ const config: Config = {
         lg: "var(--shadow-lg)",
         xl: "var(--shadow-xl)",
         "2xl": "var(--shadow-2xl)",
-        focus: "var(--shadow-focus)",
         "gold-glow": "var(--shadow-gold-glow)",
         "red-pulse": "var(--shadow-red-pulse)",
       },

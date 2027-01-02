@@ -4,8 +4,9 @@
  * the last of the event's own rounds. Never the last round its games reach.
  */
 import { expect } from '@jest/globals';
-import { bracketFinal, finalRoundNumbers, isChampionPickOut, PickOutcome, SlotKind, type FinalCandidate } from '@poolmaster/shared/domain';
-import { slotOfRound } from '../../support/round-slots';
+import { bracketFinal, finalRoundNumbers, finalSlotOf, isChampionPickOut, PickOutcome, SeriesFormat, SlotKind, type FinalCandidate, type SportEventRoundSlot } from '@poolmaster/shared/domain';
+import { expectDefined } from '../../support/expect-defined';
+import { roundSlot, slotOfRound } from '../../support/round-slots';
 
 function game(roundNumber: number, seasonSlotId: string, slotKind: SlotKind, advances: boolean): FinalCandidate {
   return { roundNumber, slot: { seasonSlotId, slotKind }, advances };
@@ -62,6 +63,29 @@ describe('bracketFinal', () => {
 
   it('answers none while the final is not on the schedule', () => {
     expect(bracketFinal(semis)).toBeNull();
+  });
+});
+
+describe('finalSlotOf', () => {
+  const bracketOf = (slots: readonly SportEventRoundSlot[]) => slots.map((slot, index) => ({
+    id: `match-${String(index + 1)}`, roundNumber: index + 1, slot, advancesToMatchId: index + 1 < slots.length ? `match-${String(index + 2)}` : null,
+  }));
+  const oneSlot = roundSlot(SlotKind.TOURNAMENT);
+
+  // A board names how the final is won from the contest's covered slots; its tiebreaker game is found from the games.
+  it.each([
+    ['a series final', [roundSlot(SlotKind.SEMIFINAL), roundSlot(SlotKind.FINAL, { seriesGames: 7, seriesFormat: SeriesFormat.BEST_OF })], SeriesFormat.BEST_OF],
+    ['a single-game final beside a third-place game', [roundSlot(SlotKind.SEMIFINAL), roundSlot(SlotKind.FINAL), roundSlot(SlotKind.THIRD_PLACE)], SeriesFormat.SINGLE_GAME],
+    ['one slot for the whole bracket', [oneSlot, oneSlot, oneSlot], SeriesFormat.SINGLE_GAME],
+  ])('names the slot of the tiebreaker\'s match without reading a game, for a contest with %s', (_name, slots, seriesFormat) => {
+    const final = bracketFinal(bracketOf(slots).map((match) => (match.slot.slotKind === SlotKind.THIRD_PLACE || match.slot.slotKind === SlotKind.FINAL ? { ...match, advancesToMatchId: null } : match)));
+    const covered = [...new Map(slots.map((slot) => [slot.seasonSlotId, slot])).values()];
+
+    expect(finalSlotOf(covered)).toMatchObject({ seasonSlotId: expectDefined(final?.slot).seasonSlotId, seriesFormat });
+  });
+
+  it('names none where several slots hold no final, as a pick\'em season\'s weeks do', () => {
+    expect(finalSlotOf([roundSlot(SlotKind.WEEK, { weekNumber: 1 }), roundSlot(SlotKind.WEEK, { weekNumber: 2 })])).toBeNull();
   });
 });
 

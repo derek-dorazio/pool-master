@@ -80,6 +80,7 @@ export function WayToPlayTile({ createLeagues, isOpen, onToggle, way }: {
       testId={testId}
     >
       <PlainList dense items={guide.steps} marker="number" />
+      {guide.note === null ? null : <Text as="p" data-testid={`${testId}-note`} size="inherit" tone="muted">{guide.note}</Text>}
       {sports === null ? (
         <Text as="p" size="inherit" tone="muted">
           <Text size="inherit" variant="strong" weight="semibold">{`${featured.name}.`}</Text> {featured.description}

@@ -15,7 +15,7 @@ async function copyInviteLink(inviteCode: string) {
 
 /**
  * The "⋯" on an invite's row: copy its link while the link works, send an email invite again with
- * a new link, or cancel it.
+ * a new link, or cancel it. `refusal` is why no invitation email can be sent now.
  */
 export function inviteRowActions(invitation: LeagueInvitationDto, refusal: StatedRefusal | null): ActionData[] {
   const { canAccept, canResend, canRevoke, email, id, inviteCode, leagueId } = invitation;

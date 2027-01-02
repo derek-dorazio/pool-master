@@ -12,7 +12,7 @@ const meta = {
   args: {
     ...midTournamentBracket(),
     isOwnEntry: true,
-    tiebreaker: { value: 148, unit: 'points' },
+    tiebreaker: { value: 148, format: 'SINGLE_GAME', sport: 'BASKETBALL' },
   },
   parameters: {
     inventory: [

@@ -33,7 +33,7 @@ export function DataGridSortButton({
 }) {
   const Icon = direction === "asc" ? ArrowUp : direction === "desc" ? ArrowDown : ArrowUpDown;
   const look = cn(
-    "inline-flex items-center gap-1.5 text-left text-inherit [text-transform:inherit] transition",
+    "inline-flex items-center gap-1.5 rounded-sm text-left text-inherit [text-transform:inherit] transition focus-ring",
     PHONE_TAP_TARGET,
     tone === "scoreboard" ? "hover:text-on-inverse" : "hover:text-foreground",
   );

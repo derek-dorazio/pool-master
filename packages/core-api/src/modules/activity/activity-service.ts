@@ -13,7 +13,7 @@ import type { Clock } from '../../core/clock';
 import type {
   BackgroundJobClose,
   BackgroundJobRepository,
-  BackgroundJobRequeue,
+  JobItemRequeue,
   BackgroundJobTypeDefinitionReader,
   ProviderSyncRunRepository,
   SportEventRepository,
@@ -24,16 +24,23 @@ import {
   backgroundJobTypesNeedingAdmin,
   canCloseBackgroundJob,
   canRetryBackgroundJob,
+  JOB_ITEM_NOT_DONE_STATUSES,
+  jobRetryConsequence,
+  JobItemStatus,
   type BackgroundJob,
   type BackgroundJobActivityFilter,
   BackgroundJobStatus,
   type BackgroundJobKind,
   type BackgroundJobType,
+  type JobItem,
+  type JobItemCounts,
+  type JobRetryConsequence,
   type EventNameFields,
   onlyOne,
   HOUR_MS,
   ACTIVITY_DEFAULT_WINDOW_HOURS,
 } from '@poolmaster/shared/domain';
+import type { JobRetry } from '../background-jobs/background-job-queue';
 
 export interface ActivityFilters {
   sportLeagueId?: string;
@@ -65,16 +72,31 @@ export interface ActivityJob {
    * Null for any other job, and for one with an item running or already due: nothing is working on the job until then.
    */
   waitingUntil: Date | null;
-  /** Whether a root admin may run it again (#2432): `canRetryBackgroundJob`. */
+  /** Whether a root admin may run it, or its failed items, again (#2432, #4495): `canRetryBackgroundJob`. */
   canRetry: boolean;
   /** Whether a root admin may close it without running it again (#3309): `canCloseBackgroundJob`. */
   canClose: boolean;
 }
 
+/** One job as a root admin opens it (#4495): its row, how its items stand, and what a retry would do. */
+export interface ActivityJobDetail {
+  row: ActivityJob;
+  /** Null for a job that lists no items. */
+  items: JobItemCounts | null;
+  /** Null when the job cannot be retried: the one statement of it here. */
+  retryConsequence: JobRetryConsequence | null;
+}
+
+/** One item of a job, and whether a root admin may run it again (#4495). */
+export interface ActivityJobItem {
+  item: JobItem;
+  canRetry: boolean;
+}
+
 /** The one read of background jobs for the Activity grid; every filtered view goes through it. */
 export class ActivityService {
   constructor(private readonly deps: {
-    jobs: Pick<BackgroundJobRepository, 'findActivity' | 'findAttentionActivity' | 'findItemWaits' | 'findOpenFailedOfTypes' | 'countOpenFailedOfTypesByScope' | 'closeFailed'>;
+    jobs: Pick<BackgroundJobRepository, 'findActivity' | 'findAttentionActivity' | 'findItemWaits' | 'findOpenFailedOfTypes' | 'countOpenFailedOfTypesByScope' | 'closeFailed' | 'findJob' | 'countItemsByStatus' | 'findItems'>;
     /** What each job type is (#4422): its kind, and what its failure for good means. */
     backgroundJobTypeDefinitions: BackgroundJobTypeDefinitionReader;
     syncRuns: Pick<ProviderSyncRunRepository, 'findByBackgroundJobIds'>;
@@ -99,7 +121,8 @@ export class ActivityService {
   }
 
   /**
-   * The jobs that failed for good and need a root admin (#3309), most recently failed first: of a
+   * The jobs that failed for good, or finished with failed items (#4495), and need a root admin
+   * (#3309), most recently ended first: of a
    * type whose final failure is NEEDS_ADMIN (`BackgroundJobTypeDefinition.finalFailure`), and still open, so
    * not since run again, done by a newer job of their subject, or closed. Findings shows them.
    */
@@ -108,7 +131,7 @@ export class ActivityService {
   }
 
   /**
-   * How many open failed jobs need a root admin (#3309), per sport league (a job on an event takes
+   * How many open jobs that failed or finished with failed items need a root admin (#3309), per sport league (a job on an event takes
    * its event's league) and with none for a job about no league: the Findings count, read without
    * the jobs themselves. Two reads for the jobs, and one for their events' leagues when any names an
    * event alone.
@@ -132,14 +155,14 @@ export class ActivityService {
   }
 
   /**
-   * A root admin's close of a FAILED job without running it again (#3309), through the job status
-   * owner's CLOSE_FAILED_JOB move, recording who and when: answered as its Activity row. Refuses a
-   * job that is not FAILED (409) or does not exist (404).
+   * A root admin's close of a job that FAILED, or finished with item errors (#4495), without running
+   * it again (#3309), through the job status owner's CLOSE_FAILED_JOB move, recording who and when:
+   * answered as its Activity row. Refuses any other job (409), or one that does not exist (404).
    */
   async close(jobId: string, closedByUserId: string): Promise<ActivityJob> {
     const closed: BackgroundJobClose = await this.deps.jobs.closeFailed(jobId, { closedByUserId, now: this.deps.now() });
     if (closed.outcome === 'NOT_FOUND') throw new CodedError('ACTIVITY_JOB_NOT_FOUND', `Background job ${jobId} does not exist.`);
-    if (closed.outcome === 'NOT_FAILED') throw new CodedError('ACTIVITY_JOB_NOT_FAILED', `Background job ${jobId} is not FAILED, so it is not closed.`);
+    if (closed.outcome === 'NOT_FAILED') throw new CodedError('ACTIVITY_JOB_NOT_FAILED', `Background job ${jobId} did not fail or finish with failed items, so it is not closed.`);
     return onlyOne(await this.present([closed.job]), 'presented job');
   }
 
@@ -160,14 +183,62 @@ export class ActivityService {
   }
 
   /**
-   * A root admin's retry of a FAILED job (#2432), which its route queued again with its own
-   * payload, due now, its tries reset (#3152): answered as its Activity row. Refuses a job that was
-   * not FAILED (409) or does not exist (404).
+   * One job by its id (#4495), for a root admin who opened it: its row, how its items stand, from one
+   * grouped count made only for a job that lists items, and what a retry would do. 404 for none.
    */
-  async retried(jobId: string, requeue: BackgroundJobRequeue): Promise<ActivityJob> {
+  async get(jobId: string): Promise<ActivityJobDetail> {
+    const job = await this.jobOf(jobId);
+    const [row, items] = await Promise.all([
+      this.present([job]).then((rows) => onlyOne(rows, 'presented job')),
+      job.itemCount === undefined ? null : this.deps.jobs.countItemsByStatus(jobId),
+    ]);
+    return { row, items, retryConsequence: row.canRetry ? jobRetryConsequence(items?.[JobItemStatus.FAILED] ?? 0, items) : null };
+  }
+
+  /** One job's items with work left (#4495): failed, running and waiting. 404 for no such job; none for a job that lists none. */
+  async listItemsNotDone(jobId: string): Promise<ActivityJobItem[]> {
+    return this.itemsIn(jobId, JOB_ITEM_NOT_DONE_STATUSES);
+  }
+
+  /** One job's items that did their work (#4495), asked for apart: there may be hundreds. 404 for no such job. */
+  async listItemsDone(jobId: string): Promise<ActivityJobItem[]> {
+    return this.itemsIn(jobId, [JobItemStatus.SUCCEEDED]);
+  }
+
+  private async itemsIn(jobId: string, statuses: readonly JobItemStatus[]): Promise<ActivityJobItem[]> {
+    const job = await this.jobOf(jobId);
+    const items = await this.deps.jobs.findItems(jobId, statuses);
+    return items.map((item) => ({ item, canRetry: item.status === JobItemStatus.FAILED && canRetryBackgroundJob(job) }));
+  }
+
+  private async jobOf(jobId: string): Promise<BackgroundJob> {
+    const job = await this.deps.jobs.findJob(jobId);
+    if (job === null) throw new CodedError('ACTIVITY_JOB_NOT_FOUND', `Background job ${jobId} does not exist.`);
+    return job;
+  }
+
+  /**
+   * A root admin's retry of a job (#2432, #4495), which its route made: its failed items are due
+   * again on the same job, or the whole job is, with its own payload and its tries reset (#3152).
+   * Answers its Activity row and what the retry did, by the rule `get` offers it with. Refuses a job
+   * with nothing to run again (409) or that does not exist (404).
+   */
+  async retried(jobId: string, requeue: JobRetry): Promise<{ row: ActivityJob; consequence: JobRetryConsequence }> {
     if (requeue.outcome === 'NOT_FOUND') throw new CodedError('ACTIVITY_JOB_NOT_FOUND', `Background job ${jobId} does not exist.`);
-    if (requeue.outcome === 'NOT_FAILED') throw new CodedError('ACTIVITY_JOB_NOT_FAILED', `Background job ${jobId} is not FAILED, so it is not run again.`);
-    return onlyOne(await this.present([requeue.job]), 'presented job');
+    if (requeue.outcome === 'NOT_FAILED') throw new CodedError('ACTIVITY_JOB_NOT_FAILED', `Background job ${jobId} did not fail or finish with failed items, so it is not run again.`);
+    return this.retriedAnswer(requeue.job, 'itemsToRun' in requeue ? requeue.itemsToRun : 0);
+  }
+
+  /** As `retried`, for one failed item (#4495). Refuses an item not failed, or whose job runs or is closed (409), or that the job does not have (404). */
+  async retriedItem(itemId: string, requeue: JobItemRequeue): Promise<{ row: ActivityJob; consequence: JobRetryConsequence }> {
+    if (requeue.outcome === 'NOT_FOUND') throw new CodedError('ACTIVITY_JOB_ITEM_NOT_FOUND', `The job has no item ${itemId}.`);
+    if (requeue.outcome === 'NOT_FAILED') throw new CodedError('ACTIVITY_JOB_ITEM_NOT_FAILED', `Job item ${itemId} is not a failed item of a finished job, so it is not run again.`);
+    return this.retriedAnswer(requeue.job, requeue.itemsToRun);
+  }
+
+  private async retriedAnswer(job: BackgroundJob, itemsToRun: number): Promise<{ row: ActivityJob; consequence: JobRetryConsequence }> {
+    const row = onlyOne(await this.present([job]), 'presented job');
+    return { row, consequence: jobRetryConsequence(itemsToRun, itemsToRun === 0 ? null : await this.deps.jobs.countItemsByStatus(job.id)) };
   }
 
   /**
@@ -204,7 +275,7 @@ export class ActivityService {
         sportLeague: leagueId === undefined || leagueName === undefined ? null : { id: leagueId, name: leagueName },
         sportEvent: event ? { id: event.id, name: event.name, weekName: event.weekName } : null,
         waitingUntil: waits.get(job.id) ?? null,
-        canRetry: canRetryBackgroundJob(job.status),
+        canRetry: canRetryBackgroundJob(job),
         canClose: canCloseBackgroundJob(job.status),
       };
     });

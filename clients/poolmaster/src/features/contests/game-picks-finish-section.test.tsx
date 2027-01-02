@@ -94,7 +94,7 @@ describe('the Name and submit section of a game pick screen', () => {
     renderSection(week({ submitRefusal: 'PICKS_INCOMPLETE' }));
 
     expect(button()).toHaveAttribute('aria-disabled', 'true');
-    expect(button()).toHaveAccessibleDescription('Pick every game before you submit.');
+    expect(button()).toHaveAccessibleDescription('Make every pick before you submit.');
     expect(nameBox()).toBeEnabled();
     fireEvent.click(button());
     expect(submitGamePicksMock).not.toHaveBeenCalled();
@@ -169,7 +169,7 @@ describe('the Name and submit section of a game pick screen', () => {
 
     fireEvent.click(button());
 
-    await waitFor(() => expect(screen.getByTestId('finish-message')).toHaveTextContent('Pick every game before you submit.'));
+    await waitFor(() => expect(screen.getByTestId('finish-message')).toHaveTextContent('Make every pick before you submit.'));
   });
 
   it('draws no name box once the contest takes no more entries, and sends only the guess', async () => {

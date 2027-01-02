@@ -10,7 +10,7 @@
  */
 import type { ApiErrorCode } from './api-error-codes';
 import type { AssertTrue } from './assert-never';
-import type { AccountEmailRefusalDetails, AccountUsernameRefusalDetails, AdminOverrideNoteRefusalDetails, ClutchCardsRunningDetails, CustomPointsRefusalDetails, EntryNameRefusalDetails, EntryTiebreakerRefusalDetails, LeagueCodeRefusalDetails, LeagueMemberRefusalDetails, LeaguePlanRefusalDetails, LocaleRefusalDetails, PlanFeatureRefusalDetails, PlanLimitRefusalDetails, PlayoffTierTooSmallDetails, PointsProfileRefusalDetails, ProfileFirstSourcesRefusalDetails, ProviderSwitchNotReadyDetails, SquadNameRefusalDetails, SyncFindingWaiveNoteRefusalDetails, TierProfileLayoutRefusalDetails, TimeZoneRefusalDetails } from './generated/hey-api/types.gen';
+import type { AccountEmailRefusalDetails, AccountUsernameRefusalDetails, AdminOverrideNoteRefusalDetails, ClutchCardsRunningDetails, CustomPointsRefusalDetails, EntryNameRefusalDetails, EntryTiebreakerRefusalDetails, InvitationDailyLimitDetails, LeagueCodeRefusalDetails, LeagueMemberRefusalDetails, LeaguePlanRefusalDetails, LocaleRefusalDetails, PlanFeatureRefusalDetails, PlanLimitRefusalDetails, PlayoffTierTooSmallDetails, PointsProfileRefusalDetails, ProfileFirstSourcesRefusalDetails, ProviderSwitchNotReadyDetails, SquadNameRefusalDetails, SyncFindingWaiveNoteRefusalDetails, TierProfileLayoutRefusalDetails, TimeZoneRefusalDetails } from './generated/hey-api/types.gen';
 
 export interface ApiErrorDetailsByCode {
   ACCOUNT_EMAIL_TAKEN: AccountEmailRefusalDetails;
@@ -26,6 +26,7 @@ export interface ApiErrorDetailsByCode {
   LEAGUE_CODE_CONFLICT: LeagueCodeRefusalDetails;
   LEAGUE_CODE_RESERVED: LeagueCodeRefusalDetails;
   LEAGUE_FEATURE_SWITCHED_OFF: PlanFeatureRefusalDetails;
+  LEAGUE_INVITATION_DAILY_LIMIT_REACHED: InvitationDailyLimitDetails;
   LEAGUE_PLAN_BELOW_PREVIEW: LeaguePlanRefusalDetails;
   LOCALE_UNKNOWN: LocaleRefusalDetails;
   PLAN_FEATURE_NOT_INCLUDED: PlanFeatureRefusalDetails;
@@ -49,6 +50,16 @@ export type ApiErrorDetails<C extends DetailedErrorCode> = ApiErrorDetailsByCode
 
 /** Every code whose envelope carries no details: what a general error class takes, so a code with details is thrown by a class that states them. */
 export type PlainErrorCode = Exclude<ApiErrorCode, DetailedErrorCode>;
+
+/** The details a sentence can be filled with as they are: a number or a plain string. An enum value, a list or a null has words of its own. */
+type FactKeyOf<D> = D extends unknown
+  ? { [K in Extract<keyof D, string>]: [D[K]] extends [string | number] ? (string extends D[K] ? K : number extends D[K] ? K : never) : never }[Extract<keyof D, string>]
+  : never;
+/** The facts of a code's details its sentence may name (#4729); none for a code without details. */
+export type ErrorFactKey<C extends ApiErrorCode> = C extends DetailedErrorCode ? FactKeyOf<ApiErrorDetailsByCode[C]> : never;
+type KeyOf<D> = D extends unknown ? Extract<keyof D, string> : never;
+/** Every key some refusal's details state, whether or not a sentence can name it. */
+export type ApiErrorDetailsKey = KeyOf<ApiErrorDetailsByCode[DetailedErrorCode]>;
 
 /** The one request field each code that names one is about. */
 type RefusedFieldOf<D> = D extends { field: infer F } ? F : never;
@@ -77,6 +88,7 @@ const DETAILED_ERROR_CODES: Readonly<Record<DetailedErrorCode, true>> = {
   LEAGUE_CODE_CONFLICT: true,
   LEAGUE_CODE_RESERVED: true,
   LEAGUE_FEATURE_SWITCHED_OFF: true,
+  LEAGUE_INVITATION_DAILY_LIMIT_REACHED: true,
   LEAGUE_PLAN_BELOW_PREVIEW: true,
   LOCALE_UNKNOWN: true,
   PLAN_FEATURE_NOT_INCLUDED: true,

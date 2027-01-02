@@ -336,7 +336,7 @@ describe('LiveStandings.tellContest, the CONTEST_LIVE_STANDINGS job', () => {
           const board = bracketBoards.get(contest.id);
           if (!board) throw new Error('no bracket board');
           return {
-            leaderboard: { contestId: contest.id, contestStatus: contest.status, events: [], standsLevel: false, eventCancelled: false, finalTotalPoints: null, entries: board.entries },
+            leaderboard: { contestId: contest.id, contestStatus: contest.status, events: [], standsLevel: false, eventCancelled: false, finalTotalPoints: null, tiebreakerSeriesFormat: null, entries: board.entries },
             live: null,
           };
         },

@@ -303,7 +303,7 @@ export class ProviderFindingsCheck {
   }
 
   /**
-   * The slots among these whose settle job failed for good and is still open (#3546), judged open
+   * The slots among these whose settle job failed for good, or finished with some contests not settled (#4495), and is still open (#3546), judged open
    * as Findings judges it, by the job's typed slot subject. None read for no slots.
    */
   private async slotsWithOpenSettleFailure(slots: readonly CoveredSlotAwaitingSettleView[]): Promise<ReadonlySet<string>> {

@@ -28,5 +28,5 @@ export const randomDrawRules: ContestRulesModule<typeof ContestType.RANDOM_DRAW>
     said: (checked) => ({ contestType: ContestType.RANDOM_DRAW, ...checked }),
   }),
   preview: () => null,
-  words: (configuration) => configuration,
+  words: (configuration, scoring) => ({ ...configuration, scoring }),
 };

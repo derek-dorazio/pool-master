@@ -12,7 +12,7 @@ import type {
   Sport,
   SportEventStatus,
   TiebreakerKind, ScoringFamily, EventWeekName, ProviderSyncKind, ProviderCode, ProviderSyncStart,
-  StartPrecision,
+  StartPrecision, SeriesFormat,
 } from '@poolmaster/contract';
 import type { SportEventProviderMapping } from './providers';
 import type { AutoReleaseCheck } from './sport-league-overview';
@@ -370,6 +370,11 @@ export interface ContestTemplateSlot {
   competitionOrderIndex: number;
   phase: LeaguePhase;
   matchFormat: MatchFormat;
+  /** How a match of the slot is won, and whether one game of it can finish level (`canMatchEndTied`). */
+  seriesFormat: SeriesFormat;
+  canEndTied: boolean;
+  /** What a game of the slot is played in (#2047); null for a game kept by no period. */
+  periods: SlotPeriods | null;
 }
 
 

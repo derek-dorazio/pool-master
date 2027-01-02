@@ -162,7 +162,7 @@ describe("a form that submits", () => {
     const sendSubmit = vi.fn((_request: SubmitRequest) => Promise.resolve<Entry>({ entryId: "entry-1" }));
     const { rerender } = show({ sendSubmit, refusal: refusalOf("PicksSubmitRefusal", "PICKS_INCOMPLETE") });
     expect(button()).toHaveAttribute("aria-disabled", "true");
-    expect(button()).toHaveAccessibleDescription("Pick every game before you submit.");
+    expect(button()).toHaveAccessibleDescription("Make every pick before you submit.");
     expect(screen.getByLabelText(/^Entry name/)).toBeEnabled();
     fireEvent.change(screen.getByLabelText(/^Entry name/), { target: { value: "Mad Dawgs" } });
     fireEvent.submit(screen.getByTestId("finish-form"));

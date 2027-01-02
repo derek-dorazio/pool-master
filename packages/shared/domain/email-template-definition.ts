@@ -38,16 +38,20 @@ interface EmailTemplateFacts<Code extends EmailTemplateKey> {
    * league; a PLATFORM email (account and root admin email) comes from the app.
    */
   readonly scope: EmailTemplateScope;
+  /**
+   * Whether it is an invitation, which a league may send only so many of in a day
+   * (`INVITATION_EMAILS_PER_LEAGUE_DAY_MAX`, #4628): every such email counts towards the one limit,
+   * a first send and a resend alike.
+   */
+  readonly countsTowardsInvitationLimit: boolean;
 }
 
 /** The facts only one email has: when it goes out, and how much it shows. Each is required on its own email and absent from the rest. */
 interface EmailTemplateOwnFacts {
-  readonly EVENT_COMING_UP: {
-    /** How many days before the event's start a commissioner hears of it. */
+  readonly EVENT_NOTICE: {
+    /** How many days before the event's start a commissioner hears it is coming up. */
     readonly comingUpDays: number;
-  };
-  readonly EVENT_READY_FOR_CONTESTS: {
-    /** An event that becomes ready within this many days of its start is told; one ready earlier is not news yet. */
+    /** An event that becomes ready within this many days of its start is told as ready; one ready earlier is not news yet. */
     readonly readyDays: number;
   };
   readonly EVENT_WEEKLY_DIGEST: {
@@ -112,7 +116,7 @@ interface EmailTemplateOwnFacts {
  * `rules/domain-model-conventions-rules.md` §17 *A fixed set of facts is a definition, read
  * through a port*). A union on `code`: every email has the shared facts, and one with facts of its
  * own (its lead time, its link's life) has them as required fields, so asking the reader for
- * `EVENT_COMING_UP` answers `comingUpDays` and no other email's code compiles there.
+ * `EVENT_NOTICE` answers `comingUpDays` and no other email's code compiles there.
  *
  * Not here: how an email is drawn, which is code (`EMAIL_RENDERERS` in the email module, keyed by
  * the same code); and what a root admin sets while the app runs, which is EMAIL_CONFIG.
@@ -213,6 +217,3 @@ export const EmailChangedBy = {
   ROOT_ADMIN: 'ROOT_ADMIN',
 } as const;
 export type EmailChangedBy = (typeof EmailChangedBy)[keyof typeof EmailChangedBy];
-
-/** The two commissioner notices a Season slot set's start makes due, one then the other. */
-export type EventNoticeKey = Extract<EmailTemplateKey, 'EVENT_COMING_UP' | 'EVENT_READY_FOR_CONTESTS'>;

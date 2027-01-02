@@ -25,7 +25,7 @@ export function ExpandableRows({ children, empty, testId }: ExpandableRowsProps)
   return (
     <RowFocusContext value={rowFocus}>
       <div className="space-y-3" data-testid={testId} ref={listRef}>
-        {rows.length > 0 ? rows : <div className="rounded-lg" data-rows-empty="" data-testid={testId && `${testId}-empty`} tabIndex={-1}><EmptyState {...empty} /></div>}
+        {rows.length > 0 ? rows : <div className="rounded-lg focus-ring" data-rows-empty="" data-testid={testId && `${testId}-empty`} tabIndex={-1}><EmptyState {...empty} /></div>}
       </div>
     </RowFocusContext>
   );

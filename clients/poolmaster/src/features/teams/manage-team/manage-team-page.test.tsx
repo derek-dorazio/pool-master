@@ -62,7 +62,7 @@ function renderTeam(teamId: string, { isLeagueActive = true }: { isLeagueActive?
     { membership: buildLeagueMembership({ role: 'COMMISSIONER' }) },
   )));
   getLeagueSquadMock.mockImplementation(getLeagueSquadFrom([team, inactiveTeam]));
-  listSquadOwnerInvitationsMock.mockResolvedValue(apiSuccess({ invitations: [] }));
+  listSquadOwnerInvitationsMock.mockResolvedValue(apiSuccess({ invitations: [], sendRefusal: null }));
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={queryClient}>

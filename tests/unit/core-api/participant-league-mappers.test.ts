@@ -239,15 +239,16 @@ describe('league membership and invitation mappers', () => {
     expect(mapLeagueInvitationToDto(invitation, { status, skipReason }, new Date()).hasEmailProblem).toBe(hasEmailProblem);
   });
 
-  it('lists the invitations as read with each state and what it allows as of the read, and passes the join link the service named', () => {
+  it('lists the invitations as read with each state and what it allows as of the read, and passes the join link and the send refusal the service named', () => {
     const asOf = new Date('2026-02-01T00:00:00.000Z');
     const expired: SentLeagueInvitation = { ...joinLink, id: 'link-expired', expiresAt: new Date('2026-01-20T00:00:00.000Z') };
 
-    const response = mapLeagueInvitationListToDto({ invitations: [{ invitation: expired, emailState: null }, { invitation: joinLink, emailState: null }], joinLinkId: joinLink.id, asOf });
+    const response = mapLeagueInvitationListToDto({ invitations: [{ invitation: expired, emailState: null }, { invitation: joinLink, emailState: null }], joinLinkId: joinLink.id, sendRefusal: 'DAILY_LIMIT_REACHED', asOf });
 
     expect(response.invitations.map((invitation) => [invitation.id, invitation.status, invitation.canAccept, invitation.canResend, invitation.canRevoke]))
       .toEqual([['link-expired', 'EXPIRED', false, false, true], [joinLink.id, 'ACTIVE', true, false, true]]);
     expect(response.joinLinkId).toBe(joinLink.id);
+    expect(response.sendRefusal).toBe('DAILY_LIMIT_REACHED');
   });
 });
 

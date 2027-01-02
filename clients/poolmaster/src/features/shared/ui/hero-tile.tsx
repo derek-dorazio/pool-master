@@ -47,7 +47,7 @@ export function HeroTile({
     <TileFrame
       aria-labelledby={titleId}
       as="section"
-      className={cn("relative flex flex-col gap-3", isHighlighted ? "ring-2 ring-ring ring-offset-2 ring-offset-background" : undefined)}
+      className={cn("relative flex flex-col gap-3", isHighlighted ? "ring-2 ring-primary ring-offset-2 ring-offset-background" : undefined)}
       data-highlighted={isHighlighted || undefined}
       data-testid={testId}
       edge={edge}
@@ -57,7 +57,7 @@ export function HeroTile({
     >
       <Link
         aria-labelledby={titleId}
-        className="absolute inset-0 rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+        className="absolute inset-0 rounded-2xl focus-ring-inset"
         data-testid={`${testId}-link`}
         to={to}
       />

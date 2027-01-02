@@ -341,7 +341,8 @@ function SectionCardFrame(
       {...FOCUS_FRAME}
       aria-labelledby={titleId}
       className={cn(
-        bare ? "space-y-4" : "overflow-hidden rounded-lg border bg-card",
+        "focus-ring",
+        bare ? "space-y-4 rounded-lg" : "overflow-hidden rounded-lg border bg-card",
         !bare && (tone === "danger" ? "border-destructive/40" : "border-border"),
       )}
       data-surface={bare ? undefined : "default"}
@@ -591,7 +592,7 @@ export function SectionRow({
           ref={rowRef as RefObject<HTMLDivElement>}
         >
           {to ? (
-            <Link aria-current={ariaCurrent} aria-labelledby={nameId} className="absolute inset-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring" data-testid={testId ? `${testId}-link` : undefined} ref={linkRef} to={to} />
+            <Link aria-current={ariaCurrent} aria-labelledby={nameId} className="absolute inset-0 focus-ring-inset" data-testid={testId ? `${testId}-link` : undefined} ref={linkRef} to={to} />
           ) : null}
           {content}
           <span className={cn("pointer-events-none relative flex w-full flex-wrap items-center gap-2 sm:w-auto", nameWraps && "sm:-mt-1.5 sm:self-start")} data-testid={testId ? `${testId}-actions` : undefined}><span className="pointer-events-auto contents">{actions}</span>{arrow ? <span className="ml-auto">{arrow}</span> : null}</span>
@@ -603,7 +604,7 @@ export function SectionRow({
   return (
     <li className="even:bg-row-alt" {...rowFocus}>
       {to ? (
-        <Link aria-current={ariaCurrent} className={className} {...look} data-testid={testId} ref={linkRef} to={to}>
+        <Link aria-current={ariaCurrent} className={cn(className, "focus-ring-inset")} {...look} data-testid={testId} ref={linkRef} to={to}>
           {content}
         </Link>
       ) : control ? (

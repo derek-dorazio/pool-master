@@ -56,7 +56,7 @@ const expiredInvite = (overrides: Partial<LeagueInvitationDto> = {}) =>
   emailInvite({ id: 'late', email: 'late@example.com', status: InvitationState.EXPIRED, canAccept: false, expiresAt: '2026-01-01T00:00:00.000Z', ...overrides });
 const joinLink = (overrides: Partial<LeagueInvitationDto> = {}): LeagueInvitationDto =>
   ({ ...buildGeneratedInviteLink(), id: 'link-1', inviteCode: 'link-code', currentUses: 2, ...overrides });
-const listed = (invitations: LeagueInvitationDto[], joinLinkId: string | null = null) => ({ data: { joinLinkId, invitations } });
+const listed = (invitations: LeagueInvitationDto[], joinLinkId: string | null = null, sendRefusal: string | null = null) => ({ data: { joinLinkId, invitations, sendRefusal } });
 const linkTo = (code: string) => `${window.location.origin}/invite/${code}`;
 
 function renderInvites({ address = '/league/BIGDAWGS/admin/invites', isInactive = false } = {}) {
@@ -437,6 +437,32 @@ describe('Invites: invite people', () => {
     expect(await screen.findByTestId('league-invite-message')).toHaveTextContent('This league is inactive.');
     expect(screen.getByRole('textbox', { name: /Email address/ })).toHaveValue('friend@example.com');
   });
+
+  it('says a pasted list is more than the league can still send today, keeping the list', async () => {
+    sendLeagueInvitationsMock.mockResolvedValue({ error: { error: { code: 'LEAGUE_INVITATION_DAILY_LIMIT_REACHED', kind: 'CONFLICT', message: 'For the log.', details: { leftToday: 1 } } }, status: 409 });
+    renderInvites();
+
+    await invite('friend@example.com', 'pat@example.com');
+
+    expect(await screen.findByTestId('league-invite-message')).toHaveTextContent('That is more invitation emails than this league can still send today.');
+    const dialog = within(screen.getByRole('dialog'));
+    expect(dialog.getByText('friend@example.com')).toBeVisible();
+    expect(dialog.getByText('pat@example.com')).toBeVisible();
+  });
+});
+
+it('holds inviting and Resend with the reason once the league has sent the day\'s invitation emails, and still offers a new link, Copy link and Cancel invite', async () => {
+  listLeagueInvitationsMock.mockResolvedValue(listed([emailInvite()], null, 'DAILY_LIMIT_REACHED'));
+  renderInvites();
+  await row('email-1');
+
+  expect(screen.getByRole('button', { name: 'Invite people' })).toHaveAccessibleDescription('This league has sent all the invitation emails it can today. Try again tomorrow.');
+  expect(screen.getByRole('button', { name: 'New join link' })).toBeEnabled();
+  expect(screen.getByRole('button', { name: 'New join link' })).not.toHaveAttribute('aria-disabled');
+  const menu = await menuOf('friend@example.com');
+  expect(within(menu).getByRole('menuitem', { name: /Resend/ })).toHaveAttribute('aria-disabled', 'true');
+  expect(within(menu).getByRole('menuitem', { name: 'Copy link' })).not.toHaveAttribute('aria-disabled');
+  expect(within(menu).getByRole('menuitem', { name: 'Cancel invite' })).not.toHaveAttribute('aria-disabled');
 });
 
 it('holds inviting, a new link and Resend while the league is inactive, in the API\'s words, and still lets a commissioner copy and cancel', async () => {

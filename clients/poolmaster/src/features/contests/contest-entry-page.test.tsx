@@ -1383,6 +1383,7 @@ describe('ContestEntryPage — selection rules the server enforces', () => {
       fireEvent.change(await screen.findByTestId('contest-entry-tiebreaker-select'), { target: { value: '-12' } });
 
       expect(screen.getByTestId('contest-entry-finish-status')).toHaveTextContent('Pick a full lineup to submit.');
+      expect(screen.getByTestId('contest-entry-finish-status')).not.toHaveTextContent(/\bgames?\b/);
       expect(screen.getByTestId('contest-entry-submit')).toBeDisabled();
     });
 

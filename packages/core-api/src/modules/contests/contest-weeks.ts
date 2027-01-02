@@ -21,7 +21,7 @@ export interface ContestWeek<Event extends Pick<SportEvent, 'id' | 'name' | 'wee
   startDate: Date;
 }
 
-/** The contest's weeks in play order: each covered slot an event of `eventsById` plays. A covered slot no event plays yet is no week so far. */
+/** The contest's weeks in play order: each slot it plays (`slotsPlayed`: none after the one it ended early on, #4625) that an event of `eventsById` plays. A covered slot no event plays yet is no week so far. */
 export function contestWeeksOf<Event extends Pick<SportEvent, 'id' | 'name' | 'weekName' | 'startDate'>>(
   contest: Pick<Contest, 'coveredSlots'>,
   eventsById: ReadonlyMap<string, Event>,
@@ -32,7 +32,8 @@ export function contestWeeksOf<Event extends Pick<SportEvent, 'id' | 'name' | 'w
   });
   const weeksOfEvent = new Map<string, number>();
   for (const { event } of played) weeksOfEvent.set(event.id, (weeksOfEvent.get(event.id) ?? 0) + 1);
-  return played.map(({ slot, event }) => {
+  // Named by the whole coverage, so a playoff round keeps its name in a contest that ended on it.
+  return played.filter(({ slot }) => !slot.isAfterEnd).map(({ slot, event }) => {
     // Every played event has a count here, so a round of its event is one of several weeks of it.
     const roundOfEvent = weeksOfEvent.get(event.id) !== 1;
     return { slot, event, roundOfEvent, name: roundOfEvent ? slotLabel(slot) : eventNameLabel(event), startDate: slot.startsAt ?? event.startDate };

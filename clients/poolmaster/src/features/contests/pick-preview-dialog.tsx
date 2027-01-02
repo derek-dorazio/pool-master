@@ -16,11 +16,9 @@ import { BracketView, PickEmGames } from './components';
 import { getNextIncompleteGroupId, rosterProgressItems } from './contest-entry-helpers';
 import type { ContestRulesDraft } from './contest-rules/rules-module';
 import type { PickEmWeek } from './pick-em-week';
-import { contestParticipantNoun, contestScoreUnit } from './contest-sport';
+import { contestParticipantNoun } from './contest-sport';
 import {
-  nextTrialIds,
   previewRulesFor,
-  toPreviewWeek,
   trialAfter,
   type GamePickTrial,
 } from './pick-preview';
@@ -54,25 +52,18 @@ function RosterPickPreview({
   sport: Sport | null;
   sportEventId: string;
 }) {
-  const [trialIds, setTrialIds] = useState<string[]>([]);
+  const [trial, setTrial] = useState<Pick<RosterPickPreviewRequest, 'sportEventParticipantIds' | 'change'>>({ sportEventParticipantIds: [] });
   const [chosenGroupId, setChosenGroupId] = useState<string | null | undefined>(undefined);
   const groupToggleRefs = useRef<Record<string, HTMLButtonElement | null>>({});
-  const request: RosterPickPreviewRequest = { sportEventId, rules, sportEventParticipantIds: trialIds };
+  const request: RosterPickPreviewRequest = { sportEventId, rules, ...trial };
   const previewQuery = useRosterPickPreviewQuery(leagueId, request);
 
   const draw = (preview: RosterPickPreviewResponse) => {
     const { selectionGroups } = preview;
     const isBudget = preview.lineupSummary !== null;
     const expandedGroupId = chosenGroupId !== undefined ? chosenGroupId : getNextIncompleteGroupId(selectionGroups);
-    const tryPick = (participantId: string) => {
-      const group = selectionGroups.find((candidate) => candidate.participants
-        .some((participant) => participant.sportEventParticipantId === participantId));
-      if (group) {
-        // The picks the screen shows, in tap order: the server keeps only rows in the field.
-        const standing = new Set(selectionGroups.flatMap((candidate) => candidate.selectedParticipantIds));
-        setTrialIds(nextTrialIds(preview, group, participantId, trialIds.filter((id) => standing.has(id))));
-      }
-    };
+    // The server applies the tap to the picks it answered with; nothing is worked out here.
+    const tryPick = (participantId: string) => setTrial({ sportEventParticipantIds: preview.sportEventParticipantIds, change: participantId });
     return (
       <Stack>
         <StatStrip items={rosterProgressItems({ isEditable: true, lineupSummary: preview.lineupSummary, selectionGroups })} testId="pick-preview-progress" />
@@ -127,7 +118,8 @@ function GamePickPreview({
   const previewQuery = useGamePickPreviewQuery(leagueId, request);
 
   const draw = (preview: GamePickPreviewResponse) => {
-    const week = toPreviewWeek(preview, tiebreakerValue, setupTiebreaker);
+    // The answer is a week as the screen reads it; the tiebreaker is the setup's, as typed here.
+    const week: PickEmWeek = { ...preview, tiebreaker: setupTiebreaker, tiebreakerValue };
     const isBusy = previewQuery.isFetching;
     switch (preview.entryMethod) {
       case ContestEntryMethod.BRACKET:
@@ -150,7 +142,7 @@ function GamePickPreview({
   };
 
   const games = (preview: GamePickPreviewResponse, week: PickEmWeek, isBusy: boolean) => {
-    const tiebreaker = tiebreakerLabel(week, contestScoreUnit(event.sport));
+    const tiebreaker = tiebreakerLabel(week, event.sport);
     return (
       <Stack>
         <PickEmGames

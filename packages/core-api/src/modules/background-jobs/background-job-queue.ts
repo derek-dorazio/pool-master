@@ -8,7 +8,7 @@
  */
 
 import type { Clock } from '../../core/clock';
-import type { BackgroundJobRepository, BackgroundJobRequeue } from '@poolmaster/shared/db';
+import type { BackgroundJobRepository, BackgroundJobRequeue, JobItemRequeue, JobItemsRequeue } from '@poolmaster/shared/db';
 import { JobStartedAs, type BackgroundJob, type BackgroundJobRequest, type BackgroundJobType, type JobScheduleDefinition, type JobStart } from '@poolmaster/shared/domain';
 import { BACKGROUND_JOB_PAYLOADS, BACKGROUND_JOB_SCOPES, backgroundJobSubjectOf, type BackgroundJobPayload } from './background-job-payloads';
 
@@ -92,9 +92,17 @@ export interface JobStarter {
   enqueueRequestReturning(request: BackgroundJobRequest): Promise<BackgroundJob>;
   /** Queues jobs built with `request` in one write and wakes the runner; resolves to how many were written. */
   enqueueAll(requests: readonly BackgroundJobRequest[]): Promise<number>;
-  /** A root admin's retry of a FAILED job (#2432): queued again, due now, and the runner woken. */
-  requeueFailed(jobId: string): Promise<BackgroundJobRequeue>;
+  /**
+   * A root admin's retry of a job (#2432, #4495): its failed items run again on the same job, or,
+   * for a FAILED job with none, the job itself. Due now, and the runner woken.
+   */
+  requeueFailed(jobId: string): Promise<JobRetry>;
+  /** A root admin's retry of one failed item of a finished job (#4495), on that job. */
+  requeueFailedItem(item: { jobId: string; itemId: string }): Promise<JobItemRequeue>;
 }
+
+/** What a retry of a job did: its failed items are due again, or the whole job is, or it was refused. */
+export type JobRetry = Extract<JobItemsRequeue, { outcome: 'REQUEUED' }> | BackgroundJobRequeue;
 
 /**
  * What a door states, in its type (#4529): a holder's dependency names the one it takes, so the
@@ -133,7 +141,7 @@ export class BackgroundJobQueue<StartedAs extends JobStartedAs = JobStartedAs> i
   private readonly wakeTarget: { runner?: { wake(): void } };
 
   constructor(private readonly options: {
-    jobs: Pick<BackgroundJobRepository, 'enqueueAll' | 'enqueueReturning' | 'requeueFailed'>;
+    jobs: Pick<BackgroundJobRepository, 'enqueueAll' | 'enqueueReturning' | 'requeueFailed' | 'requeueFailedItems' | 'requeueFailedItem'>;
     /** What started the work in progress: the entry point's scope (#1861, #3152). */
     currentStart: () => JobStart;
     now: Clock;
@@ -220,11 +228,21 @@ export class BackgroundJobQueue<StartedAs extends JobStartedAs = JobStartedAs> i
   }
 
   /**
-   * A root admin's retry of a FAILED job (#2432): queued again, due now, and the runner woken so
-   * it runs at once rather than at the next poll. Wakes nothing when the job was not requeued.
+   * A root admin's retry of a job (#2432, #4495): its failed items when it has any, otherwise the
+   * job itself. Due now, and the runner woken so it runs at once rather than at the next poll.
+   * Wakes nothing when nothing was requeued. The caller's unit of work holds the writes.
    */
-  async requeueFailed(jobId: string): Promise<BackgroundJobRequeue> {
-    const requeue = await this.options.jobs.requeueFailed(jobId, this.options.now());
+  async requeueFailed(jobId: string): Promise<JobRetry> {
+    const now = this.options.now();
+    const items = await this.options.jobs.requeueFailedItems(jobId, now);
+    const requeue = items.outcome === 'REQUEUED' ? items : await this.options.jobs.requeueFailed(jobId, now);
+    if (requeue.outcome === 'REQUEUED') this.queued();
+    return requeue;
+  }
+
+  /** A root admin's retry of one failed item (#4495), as `requeueFailed` wakes the runner. */
+  async requeueFailedItem(item: { jobId: string; itemId: string }): Promise<JobItemRequeue> {
+    const requeue = await this.options.jobs.requeueFailedItem(item, this.options.now());
     if (requeue.outcome === 'REQUEUED') this.queued();
     return requeue;
   }
