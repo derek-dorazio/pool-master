@@ -452,6 +452,9 @@ describe('Bracket contest entry page', () => {
     renderBracketEntry();
 
     await screen.findByTestId('bracket-board');
+    fireEvent.click(screen.getByTestId('contest-entry-status'));
+    expect(screen.getByTestId('contest-entry-status-card-subtitle')).not.toHaveTextContent('Open until');
+    expect(screen.getByTestId('bracket-entry-page-header-meta')).not.toHaveTextContent('submit by');
     expect(screen.getByTestId('contest-entry-builder-heading')).not.toHaveTextContent('Fill in');
     expect(screen.queryByRole('radio', { name: /Duke/ })).not.toBeInTheDocument();
     expect(screen.queryByTestId('bracket-picks-saved')).not.toBeInTheDocument();
