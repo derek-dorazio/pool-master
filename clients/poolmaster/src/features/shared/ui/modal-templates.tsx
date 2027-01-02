@@ -17,7 +17,7 @@ import { HelpTip, type WordsHelp } from "./help-tip";
 import { Notice } from "./notice";
 import { PlainList } from "./plain-list";
 import { ReadStates } from "./read-states";
-import { placeInstead } from "./row-focus";
+import { focusInstead } from "./row-focus";
 import { SectionRow, SectionRows } from "./section-card";
 import { ServerErrorBar, type ServerErrorDisplayProps } from "./server-error";
 import { Text } from "./text";
@@ -89,10 +89,8 @@ export function Modal({
   function returnFocusToTrigger() {
     const from = returnFocusRef.current;
     returnFocusRef.current = null;
-    // The row it was opened from may have left while it was open, as a deleted one does.
-    const target = from && !document.contains(from) ? placeInstead(from) : from;
 
-    if (!target) {
+    if (!from) {
       return;
     }
 
@@ -100,10 +98,15 @@ export function Modal({
       // A frame has passed since the close. A person who has already moved on, to another control
       // say, keeps the keyboard there: taking it back would also close a popover they just opened.
       const active = document.activeElement;
-      if (active && active !== document.body && active !== target) {
+      if (active && active !== document.body && active !== from) {
         return;
       }
-      target.focus();
+      if (document.contains(from)) {
+        from.focus();
+      } else {
+        // What it was opened from has left: a deleted row, or a button its own write replaced.
+        focusInstead(from);
+      }
     });
   }
 

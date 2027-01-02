@@ -33,20 +33,102 @@ function placeNear({ at, container, rows }: Stood): HTMLElement | null {
   return container.isConnected ? container.querySelector<HTMLElement>("[data-rows-empty]") : null;
 }
 
+/** The shared pieces a button can stand in, nearest first, as they were when it left. Written by `useButtonFocus`. */
+const framesAround = new WeakMap<Element, readonly HTMLElement[]>();
+
+/** Marks a shared piece that takes the keyboard when a button in it goes. `Tile` and `SectionCard` carry it; another frame joins the same way. */
+export const FOCUS_FRAME = { "data-focus-frame": "" } as const;
+
+/** A dialog's own frame comes before the cards in it; then each card outwards. */
+function framesOf(button: Element): HTMLElement[] {
+  const frames: HTMLElement[] = [];
+  const dialog = button.closest<HTMLElement>("[role='dialog']");
+  if (dialog) frames.push(dialog);
+  for (let frame = button.closest<HTMLElement>("[data-focus-frame]"); frame; frame = frame.parentElement?.closest<HTMLElement>("[data-focus-frame]") ?? null) {
+    frames.push(frame);
+  }
+  return frames;
+}
+
+const NAMED = "[aria-label], [aria-labelledby]";
+
 /**
- * Where the keyboard goes in place of an element that left the page with its row: the row that
- * took that row's place. Null for an element that was in no such row. For `Modal` alone.
+ * Puts the keyboard on a whole frame, which says its own name, its title. Only for this moment:
+ * what makes it focusable leaves with the keyboard, so a press in a card never lands on the card.
  */
-export function placeInstead(gone: Element): HTMLElement | null {
+function focusFrame(frame: HTMLElement) {
+  const given = new Map<string, string>();
+  if (!frame.hasAttribute("tabindex")) given.set("tabindex", "-1");
+  const title = frame.matches(NAMED) ? null : frame.querySelector("h1, h2, h3, h4, h5, h6")?.textContent;
+  if (title) {
+    given.set("aria-label", title);
+    if (!frame.hasAttribute("role")) given.set("role", "group");
+  }
+  given.forEach((value, name) => frame.setAttribute(name, value));
+  frame.addEventListener("blur", () => {
+    given.forEach((_, name) => frame.removeAttribute(name));
+  }, { once: true });
+  // It is on screen already: the button was in it.
+  frame.focus({ preventScroll: true });
+}
+
+const isKeyboardNowhere = () => document.activeElement === null || document.activeElement === document.body;
+
+/**
+ * Puts the keyboard where it goes when what it was on, or would return to, has left the page. The
+ * one answer, in this order:
+ *
+ * 1. a set of rows decides for its own: the row that took that row's place, or its empty words;
+ * 2. the dialog the button was in;
+ * 3. the nearest shared frame still there: its card, else its section. Never another action: the
+ *    person hears what the card says now, and the next Tab goes on from there.
+ *
+ * A person who has already moved on is left alone.
+ */
+export function focusInstead(gone: Element) {
+  if (!isKeyboardNowhere()) return;
   const row = gone.closest("[data-focus-row]");
   const stood = row ? whereRowsStood.get(row) : undefined;
-  return stood ? placeNear(stood) : null;
+  const place = stood ? placeNear(stood) : null;
+  if (place) {
+    place.focus();
+    return;
+  }
+  const frame = framesAround.get(gone)?.find((each) => each.isConnected);
+  if (frame) focusFrame(frame);
+}
+
+/**
+ * For every shared button that runs a write: when the button leaves the page with the keyboard on
+ * it, as one whose write replaces it with words does, the keyboard goes where `focusInstead` says.
+ * Called by the component that leaves together with the button.
+ */
+export function useButtonFocus(buttonRef: RefObject<HTMLElement | null>) {
+  useLayoutEffect(() => {
+    const button = buttonRef.current;
+    return () => {
+      if (button === null) return;
+      // The button is still on the page here. What it stood in is read now, for its question too, which closes later.
+      framesAround.set(button, framesOf(button));
+      if (document.activeElement !== button) return;
+      // Once it has gone, and its rows, if it was in some, have had their say.
+      queueMicrotask(() => focusInstead(button));
+    };
+  }, [buttonRef]);
+}
+
+/** The rows of one set, without those of another set drawn inside one of them. */
+function rowsOf(container: HTMLElement): readonly Element[] {
+  return [...container.querySelectorAll("[data-focus-row]")].filter((row) => {
+    const around = row.parentElement?.closest("[data-focus-row]");
+    return !around || !container.contains(around);
+  });
 }
 
 /** What each row's own element takes. */
 export type RowFocusProps = { "data-focus-row": ""; onBlur: () => void; onFocus: (event: FocusEvent) => void };
 
-/** Lets a shared row piece join the rows it is drawn in (`SectionRow` in `SectionRows`). Internal to shared UI. */
+/** Lets a shared row piece join the rows it is drawn in (`SectionRow` in `SectionRows`, `ExpandableRow` in `ExpandableRows`). Internal to shared UI. */
 export const RowFocusContext = createContext<RowFocusProps | null>(null);
 
 /**
@@ -67,7 +149,7 @@ export function useRowFocus(containerRef: RefObject<HTMLElement | null>): RowFoc
   useLayoutEffect(() => {
     const container = containerRef.current;
     const before = shownRows.current;
-    shownRows.current = container ? [...container.querySelectorAll("[data-focus-row]")] : [];
+    shownRows.current = container ? rowsOf(container) : [];
     if (container) {
       before.forEach((row, at) => {
         if (!row.isConnected) whereRowsStood.set(row, { at, container, rows: before });
@@ -75,7 +157,7 @@ export function useRowFocus(containerRef: RefObject<HTMLElement | null>): RowFoc
     }
     const held = heldRow.current;
     // React sends no blur for an element it takes off the page, so a row still held with the keyboard nowhere has lost it.
-    if (held === null || (document.activeElement !== null && document.activeElement !== document.body)) return;
+    if (held === null || !isKeyboardNowhere()) return;
     heldRow.current = null;
     const stood = whereRowsStood.get(held);
     const place = held.isConnected ? placeIn(held) : stood ? placeNear(stood) : null;
