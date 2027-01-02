@@ -65,4 +65,14 @@ describe("TeamLine", () => {
     render(<TeamLine isMirrored name="Kansas" opens={() => undefined} testId="pressable" />);
     expect(screen.getByTestId("pressable")).toHaveAttribute("data-mirrored", "true");
   });
+
+  it("says why a team cannot be picked after its name, and leaves the reason unread where the pick choice around it already speaks it", () => {
+    const { rerender } = render(<TeamLine name="Duke" reason="Withdrawn" seed={1} testId="line" />);
+
+    expect(screen.getByTestId("line")).toHaveTextContent("Duke Withdrawn");
+    expect(screen.getByText("Withdrawn")).not.toHaveAttribute("aria-hidden");
+
+    rerender(<TeamLine name="Duke" reason="Withdrawn" reasonIsSpokenElsewhere seed={1} testId="line" />);
+    expect(screen.getByText("Withdrawn")).toHaveAttribute("aria-hidden", "true");
+  });
 });

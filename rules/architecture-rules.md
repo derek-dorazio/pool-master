@@ -816,7 +816,9 @@ Building toward the sync owning a synced league's events:
   null turns it off; #2049), and the job
   releases through the same path as the manual button. The ready checks are judged on the server
   only (`modules/events/release-checks.ts`) and carried on the event read as `releaseChecks`; the
-  web app words them and never recomputes them. Each attempt's checks and values are the job's
+  web app words them and never recomputes them. A failed check's words come from
+  `releaseBlockerWords` in the contract package, for the email and the event page alike; write no
+  second wording. Each attempt's checks and values are the job's
   result, released or held. The manual "Release for contests" stays, refused by the same checks
   less those each check marks as holding only the automatic release (`holds`: rounds, provider
   links, contest setups) and the warnings that hold nothing (missing seeds before the window).

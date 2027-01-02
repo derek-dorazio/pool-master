@@ -86,7 +86,7 @@ describe('BalldontlieAdapter (WNBA playoffs)', () => {
       const harness = setup();
       restore = harness.restore;
 
-      const events = await harness.adapter.getUpcomingEvents(Sport.BASKETBALL, undefined, { providerLeague: balldontlieLeague('wnba'), seasonTypes: mappedSeasonTypes('wnba'), providerSeasonId: '2026' });
+      const events = (await harness.adapter.getUpcomingEvents(Sport.BASKETBALL, undefined, { providerLeague: balldontlieLeague('wnba'), seasonTypes: mappedSeasonTypes('wnba'), providerSeasonId: '2026' })).rows;
 
       expect(events.map((event) => [event.externalId, event.name, event.startDate.toISOString()])).toEqual([['2026', undefined, '2026-09-13T19:00:00.000Z']]);
       expect(requestLine(harness.api)).toEqual(['/wnba/v1/games?seasons[]=2026&per_page=100']);
@@ -198,7 +198,7 @@ describe('BalldontlieAdapter (WNBA playoffs)', () => {
     const harness = setup();
     restore = harness.restore;
 
-    const teams = await harness.adapter.getLeagueParticipants(Sport.BASKETBALL, { providerLeague: balldontlieLeague('wnba'), providerSeasonId: '2025' });
+    const teams = (await harness.adapter.getLeagueParticipants(Sport.BASKETBALL, { providerLeague: balldontlieLeague('wnba'), providerSeasonId: '2025' })).rows;
 
     expect(teams).toHaveLength(10);
     expect(teams.map((team) => team.externalId)).toContain('20');

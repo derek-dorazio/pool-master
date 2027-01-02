@@ -6,10 +6,10 @@ import { pathTo } from '@/features/app-shell/navigation/pages';
 import { previewOffer } from '@/features/plans/preview-offer';
 import { useLeaguePlansQuery } from '@/features/plans/use-league-plans-query';
 import { actionOf, Grid, LandingPage, NumberedSteps, PageByRead, SectionCard, SectionRow, SectionRows, StatusPage, useDisplayPreferences } from '@/features/shared/ui';
+import { sportLeagueChoiceSearch } from '@/features/sport-leagues/components';
 import { LandingSection } from './components';
 import { EVENT_PAGE_ACTIONS, eventPageCopy, SLOT_DATE_TO_BE_SET } from './event-page-copy';
 import { primaryOffer } from './event-page-offers';
-import { buildHowToPlaySportPath } from './event-page-paths';
 import { OfferCard } from './offer-card';
 import { buildStartPath, startRequestOf } from './start-path';
 import { eventPageAtSportAddressRead, eventPageRead } from './use-event-pages-query';
@@ -59,7 +59,7 @@ function ActiveEventPage({ nextUp, page }: { nextUp: EventPageResponse['nextUp']
         art: { photo: sportHeaderImagePath(page.sportUrlSegment) },
         breadcrumbs: [
           { label: displayString('page.eventPages.eventHowToPlayCrumb'), href: pathTo('howToPlay') },
-          { label: page.sportName, href: buildHowToPlaySportPath(page.sportUrlSegment) },
+          { label: page.sportName, href: `${pathTo('howToPlay')}${sportLeagueChoiceSearch(page.sportUrlSegment)}` },
           { label: copy.name },
         ],
         eyebrow: copy.eyebrow,

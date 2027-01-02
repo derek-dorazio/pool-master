@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import type { ProviderSyncFindingCountsResponse, ProviderSyncFindingListResponse, UpcomingStartsResponse } from '@poolmaster/contract/sdk';
+import type { ProviderSyncFindingCountsResponse, FindingsListResponse, UpcomingStartsResponse } from '@poolmaster/contract/sdk';
 import { adminApiHeaders } from './helpers/admin-api';
 import { adminSignIn, readAdminCredentials } from './helpers/admin-session';
 
@@ -30,8 +30,8 @@ test('Findings lists exactly what the API marks as needing an action, with its c
     await page.goto('/manage');
     await expect(page).toHaveURL(/\/manage\/findings(\?.*)?$/);
     // Read after the page, so a finding raised in between is on both.
-    const [{ findings }, { needsAction }] = await Promise.all([
-      read<ProviderSyncFindingListResponse>('/api/v1/ingestion/sync-findings'),
+    const [{ rows }, { needsAction }] = await Promise.all([
+      read<FindingsListResponse>('/api/v1/ingestion/findings'),
       read<ProviderSyncFindingCountsResponse>('/api/v1/ingestion/sync-findings/counts'),
     ]);
     const rowIds = async () => (await page.getByTestId('root-admin-sync-findings-table').locator('tr[data-row-id]').evaluateAll(
@@ -41,8 +41,8 @@ test('Findings lists exactly what the API marks as needing an action, with its c
     await test.step('the Open tab lists the findings needing an action, errors first, and the menu shows their count', async () => {
       await expect(page.getByTestId('root-admin-sync-findings-table')).toBeVisible();
       await expect(page.getByRole('alert')).toHaveCount(0);
-      expect(await rowIds()).toEqual(findings.filter((finding) => finding.needsAction).map((finding) => finding.id));
-      expect(findings.filter((finding) => finding.needsAction)).toHaveLength(needsAction);
+      expect(await rowIds()).toEqual(rows.filter((row) => row.needsAction).map((row) => row.rowId));
+      expect(rows.filter((row) => row.needsAction)).toHaveLength(needsAction);
       await expect(page.getByTestId('root-admin-manage-menu-findings')).toContainText(String(needsAction));
       await expect(page.getByTestId('root-admin-findings-tab-open')).toContainText(String(needsAction));
     });
@@ -50,7 +50,7 @@ test('Findings lists exactly what the API marks as needing an action, with its c
     await test.step('showing everything lists every finding the API keeps, its status filter aside', async () => {
       await page.getByTestId('root-admin-sync-findings-view-all').click();
       await expect(page).toHaveURL(/show=all/);
-      const openIds = findings.filter((finding) => finding.status === 'OPEN').map((finding) => finding.id);
+      const openIds = rows.filter((row) => row.status === 'OPEN').map((row) => row.rowId);
       await expect.poll(rowIds).toEqual(openIds);
     });
 

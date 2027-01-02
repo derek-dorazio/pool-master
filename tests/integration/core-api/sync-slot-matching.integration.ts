@@ -1,3 +1,4 @@
+import { allRead, allReadSlate, unreadGameOf } from '../../support/feed-rows';
 import { Credential } from '../../../packages/core-api/src/core/config';
 import { apiErrorDefinitions } from '../../support/api-error-definitions';
 import { keptItemErrorsIn } from '../../support/kept-item-errors';
@@ -11,7 +12,7 @@ import { linkUndatedSyncedSlot, testSlotIdIn, undatedSyncedSlotIdIn } from '../.
 import { createEventOnSlots } from '../../support/slotted-events';
 import { JobStartedAs, BackgroundJobStatus, BackgroundJobType, EventGrouping, JobErrorType, ProviderCode, ProviderEventIdKind, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, SeasonCompetitionStatus, SeasonSlotStatus, Sport, SportEventStatus, ProviderSeasonType, samePlace, seasonPlace, SlotProviderMatchType, type ProviderPlace, StartPrecision } from '@poolmaster/shared/domain';
 import { LeagueEventsSync } from '../../../packages/core-api/src/modules/events/league-events-sync';
-import { type ProviderSeasonScheduleReader, type ProviderEventDetailSummary } from '../../../packages/core-api/src/modules/events/provider-season-schedule-reader';
+import { type ProviderSeasonScheduleReader, type ProviderEventDetailSummary, type SeasonSlate } from '../../../packages/core-api/src/modules/events/provider-season-schedule-reader';
 import { BalldontlieAdapter } from '../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-adapter';
 import { ProviderRegistry } from '../../../packages/core-api/src/modules/ingestion/core/provider-registry';
 import { BALLDONTLIE_TEST_PROVIDER_ID, balldontlieLeague } from '../../support/balldontlie-provider-rows';
@@ -30,7 +31,7 @@ import { expectDefined } from '../../support/expect-defined';
 import { recordStatements, statementCounts } from '../statement-log';
 import { ContestStatus, JobTrigger, LockSource, MatchStatus, ProviderSyncKind, ProviderSyncRunStatus, SlotWindowStatus, slotDatesFromKickoffs, SportEventParticipantStatus } from '@poolmaster/shared/domain';
 import { ProviderSyncRunDetailDtoSchema, ProviderSyncRunDetailsDtoSchema, SeasonSlotGamesResponseSchema } from '@poolmaster/shared/dto';
-import type { ProviderParticipant, SportDataProvider, SportEvent, SportEventDetail } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
+import type { ProviderParticipant, ProviderSeasonEvents, SportDataProvider, SportEvent, SportEventDetail } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import { unexercised } from '../../support/unexercised';
 import { IngestionPersistence } from '../../../packages/core-api/src/modules/ingestion/persistence/ingestion-persistence';
 import { testDomainEvents } from '../../support/domain-events';
@@ -134,8 +135,8 @@ async function switchOffMappedProviderLeague(sportLeagueId: string): Promise<() 
   return async () => { await prisma.providerLeague.update({ where: { id }, data: { isEnabled: true } }); };
 }
 
-/** The league's events sync over `slate`, a list the test can change between runs. */
-function buildSync(slate: { events: SlateEvent[] } | Pick<ProviderSeasonScheduleReader, 'listSeasonEvents' | 'listLeagueTeams' | 'listRegularSeasonGames' | 'listTimedStarts' | 'readSeasonScheduleState'>, now: () => Date = () => NOW, weekPolls: Pick<WeekPollSync, 'read' | 'write'> = NO_WEEK_POLLS) {
+/** The league's events sync over `slate`, a list the test can change between runs, with any games of it that could not be read. */
+function buildSync(slate: { events: SlateEvent[]; unreadGames?: SeasonSlate['unreadGames'] } | Pick<ProviderSeasonScheduleReader, 'listSeasonEvents' | 'listLeagueTeams' | 'listRegularSeasonGames' | 'listTimedStarts' | 'readSeasonScheduleState'>, now: () => Date = () => NOW, weekPolls: Pick<WeekPollSync, 'read' | 'write'> = NO_WEEK_POLLS) {
   const prisma = getAppPrisma();
   const backgroundJobs = integrationBackgroundJobs(prisma);
   // One ledger marks the run and records its outcome, as the app wires it.
@@ -144,7 +145,7 @@ function buildSync(slate: { events: SlateEvent[] } | Pick<ProviderSeasonSchedule
     errorDefinitions: apiErrorDefinitions,
     years: integrationAdapters().championshipYears,
     sportLeagues: integrationAdapters(prisma).sportLeagueSyncs,
-    seasonSchedule: 'events' in slate ? { listSeasonEvents: async () => slate.events, listLeagueTeams: async () => [], listRegularSeasonGames: async () => [], listTimedStarts: async () => [], readSeasonScheduleState: async () => null } : slate,
+    seasonSchedule: 'events' in slate ? { listSeasonEvents: async () => ({ ...allReadSlate(slate.events), unreadGames: slate.unreadGames ?? [] }), listLeagueTeams: async () => allRead([]), listRegularSeasonGames: async () => allRead([]), listTimedStarts: async () => [], readSeasonScheduleState: async () => null } : slate,
     firstGames: { read: async () => [], write: async () => [] },
     // No feed here states whether a Season's schedule is whole (#2644).
     seasonScheduleStates: { fromFeed: async () => null },
@@ -225,6 +226,49 @@ describe('The events sync matches games to Season slots by provider code (#2005)
     expect(await eventsWithSlots(league.id)).toEqual([{ name: 'NFL Week 5', startDate: new Date('2027-10-07T00:15:00Z'), endDate: new Date('2027-10-12T00:15:00Z'), slotIds: [slotIdOf(reg(5))] }]);
     const slot = await getPrisma().sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({ where: { id: slotIdOf(reg(5)) } });
     expect([slot.startsAt, slot.endsAt]).toEqual([new Date('2027-10-07T00:15:00Z'), new Date('2027-10-12T00:15:00Z')]);
+  });
+
+  describe('a slate with a game that could not be read (#4602)', () => {
+    const weeks = (weekFiveStart: string) => [
+      slateEvent('nfl-2027-week-5', 'NFL Week 5', [play(reg(5), weekFiveStart, '2027-10-12T00:15:00Z')]),
+      slateEvent('nfl-2027-week-6', 'NFL Week 6', [play(reg(6), '2027-10-14T00:15:00Z', '2027-10-19T00:15:00Z')]),
+    ];
+    const startOf = async (id: string | undefined) => (await getPrisma().sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({ where: { id }, select: { startsAt: true } })).startsAt;
+    const unreadAt = (place: ProviderPlace | null) => [{ failedRow: unreadGameOf('900').failedRow, place }];
+
+    it('dates and makes the event of each week but the unread game\'s own, keeps that week\'s dates as they were, and takes them from the next slate read whole', async () => {
+      const { league, slotIdOf } = await weekLeague([reg(5), reg(6)]);
+      const slate: Parameters<typeof buildSync>[0] = { events: [weeks('2027-10-07T00:15:00Z')[0]] };
+      const sync = buildSync(slate);
+      await runSync(sync, league.id);
+
+      // The week's first game is the one that could not be read, so the rest of them start later.
+      Object.assign(slate, { events: weeks('2027-10-10T17:00:00Z'), unreadGames: unreadAt(reg(5)) });
+      await runSync(sync, league.id);
+
+      expect([await startOf(slotIdOf(reg(5))), await startOf(slotIdOf(reg(6)))]).toEqual([new Date('2027-10-07T00:15:00Z'), new Date('2027-10-14T00:15:00Z')]);
+      expect((await eventsWithSlots(league.id)).map(({ slotIds, startDate }) => [slotIds, startDate])).toEqual([[[slotIdOf(reg(5))], new Date('2027-10-07T00:15:00Z')], [[slotIdOf(reg(6))], new Date('2027-10-14T00:15:00Z')]]);
+
+      Object.assign(slate, { unreadGames: [] });
+      await runSync(sync, league.id);
+      expect(await startOf(slotIdOf(reg(5)))).toEqual(new Date('2027-10-10T17:00:00Z'));
+    });
+
+    it('makes no event and dates no slot while the unread game names no place, ending the run completed with item errors and raising it, then makes them once the slate reads whole', async () => {
+      const { league, slotIdOf } = await weekLeague([reg(5), reg(6)]);
+      const slate: Parameters<typeof buildSync>[0] = { events: weeks('2027-10-07T00:15:00Z'), unreadGames: unreadAt(null) };
+      const sync = buildSync(slate);
+      await runSync(sync, league.id);
+
+      expect(await eventsWithSlots(league.id)).toEqual([]);
+      expect([await startOf(slotIdOf(reg(5))), await startOf(slotIdOf(reg(6)))]).toEqual([null, null]);
+      await expect(getPrisma().providerSyncRun.findFirstOrThrow({ where: { sportLeagueId: league.id }, select: { status: true, errorCount: true } })).resolves.toEqual({ status: ProviderSyncRunStatus.COMPLETED_WITH_ITEM_ERRORS, errorCount: 1 });
+      await expect(getPrisma().providerSyncFinding.findMany({ where: { sportLeagueId: league.id }, select: { kind: true } })).resolves.toEqual([{ kind: ProviderSyncFindingKind.SYNC_ROWS_FAILED }]);
+
+      Object.assign(slate, { unreadGames: [] });
+      await runSync(sync, league.id);
+      expect((await eventsWithSlots(league.id)).map(({ slotIds }) => slotIds)).toEqual([[slotIdOf(reg(5))], [slotIdOf(reg(6))]]);
+    });
   });
 
   it('gives a synced week\'s feed scope as its provider league\'s code, its Season\'s provider id and its slot\'s code, for its feed jobs to ask by (#2182)', async () => {
@@ -1297,9 +1341,9 @@ describe('The events sync times a day-only slot from its provider\'s first timed
     return {
       asked,
       schedule: {
-        listSeasonEvents: async () => events(),
-        listLeagueTeams: async () => [],
-        listRegularSeasonGames: async () => [],
+        listSeasonEvents: async () => allReadSlate(events()),
+        listLeagueTeams: async () => allRead([]),
+        listRegularSeasonGames: async () => allRead([]),
         readSeasonScheduleState: async () => null,
         listTimedStarts: async (_sportLeagueId: string, _providerCode: ProviderCode, _providerSeasonId: string, codes: readonly string[]) => {
           asked.push([...codes]);
@@ -1828,7 +1872,7 @@ describe('The events sync places only a conference\'s teams in its conference\'s
     const { league, seasonId } = await weekLeague();
     const team = (externalId: string): ProviderParticipant => ({ externalId, providerCode: SYNCED_PROVIDER_CODE, sport: Sport.FOOTBALL, name: `Team ${externalId}`, status: SportEventParticipantStatus.ACTIVE });
     const regularSeason: Array<{ providerGameId: string; startsAt: Date; completed: boolean; startsAtPrecision: StartPrecision; teams: readonly [string, string] }> = [];
-    const sync = buildSync({ listSeasonEvents: async () => [], listLeagueTeams: async () => [team('folded-1'), team('folded-2')], listRegularSeasonGames: async () => regularSeason, listTimedStarts: async () => [], readSeasonScheduleState: async () => null });
+    const sync = buildSync({ listSeasonEvents: async () => allReadSlate([]), listLeagueTeams: async () => allRead([team('folded-1'), team('folded-2')]), listRegularSeasonGames: async () => allRead(regularSeason), listTimedStarts: async () => [], readSeasonScheduleState: async () => null });
     const unsourced = () => prisma.providerSyncFinding.findMany({ where: { sportLeagueId: league.id, kind: ProviderSyncFindingKind.SEASON_TEAMS_UNSOURCED }, select: { severity: true, providerValue: true, status: true } });
 
     await runSync(sync, league.id);
@@ -1956,8 +2000,8 @@ class SeasonFeedProvider implements SportDataProvider {
     return true;
   }
 
-  async getUpcomingEvents(): Promise<SportEvent[]> {
-    return this.events;
+  async getUpcomingEvents(): Promise<ProviderSeasonEvents> {
+    return allReadSlate(this.events);
   }
 
   async getEventDetails(): Promise<SportEventDetail | null> {
@@ -2625,9 +2669,9 @@ describe('the sync jobs run twice over the same feed', () => {
         const sync = buildSync({
           listSeasonEvents: async (_sportLeagueId, providerSeasonId) => {
             if (failingProviderSeasonIds.includes(providerSeasonId)) throw new Error(`The provider did not answer for Season ${providerSeasonId}`);
-            return providerSeasonId === '2027' ? [weekFive()] : [];
+            return allReadSlate(providerSeasonId === '2027' ? [weekFive()] : []);
           },
-          listLeagueTeams: async () => [], listRegularSeasonGames: async () => [], listTimedStarts: async () => [], readSeasonScheduleState: async () => null,
+          listLeagueTeams: async () => allRead([]), listRegularSeasonGames: async () => allRead([]), listTimedStarts: async () => [], readSeasonScheduleState: async () => null,
         });
         const { queue, runWith } = integrationBackgroundJobs(getAppPrisma());
         const runner = runWith({ SYNC_LEAGUE_EVENTS: { parts: (payload, jobContext) => sync.parts(payload, jobContext) } });

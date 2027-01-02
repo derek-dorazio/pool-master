@@ -12,6 +12,7 @@ import { schemaRef } from '@poolmaster/shared/dto/schema-registry';
 import { listResponseRef } from '@poolmaster/shared/dto/summary-detail';
 import { typedRoutes } from '../../core/typed-routes';
 import { toActivityJobDetailDto, toActivityJobDto, toActivityJobItemDto } from '../../mappers';
+import { requireAuthUser } from '../../plugins/auth-guard';
 import { schemaComponentsPlugin } from '../../plugins/schema-components';
 import { AccessRole, RequestLimitProfile } from '../../plugins/route-access';
 import type { JobStarter } from '../background-jobs/background-job-queue';
@@ -90,7 +91,7 @@ export function activityJobModule(fastify: FastifyInstance, opts: ActivityJobMod
       const { itemId } = request.params;
       const { row, consequence } = await opts.activity.retriedItem(itemId, await opts.jobs.requeueFailedItem(request.params));
       request.log.info(
-        { action: 'activity.jobItem.retried', data: { jobId: row.job.id, itemId, type: row.job.type, userId: request.authUser?.userId ?? null } },
+        { action: 'activity.jobItem.retried', data: { jobId: row.job.id, itemId, type: row.job.type, userId: requireAuthUser(request).userId } },
         'A root admin ran one failed item of a background job again',
       );
       return { job: toActivityJobDto(row), consequence };

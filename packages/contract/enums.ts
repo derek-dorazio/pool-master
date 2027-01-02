@@ -1637,6 +1637,32 @@ export const AutoReleaseCheckOutcomeOrder = explicitOrder<AutoReleaseCheckOutcom
   [AutoReleaseCheckOutcome.HELD]: 1,
 });
 
+/** What a bracket still lacks before its event can be released (#4630). */
+export const BracketBlockerKind = {
+  /** No bracket is loaded. */
+  NOT_LOADED: 'NOT_LOADED',
+  /** Places that name no team and that no earlier match fills. */
+  EMPTY_PLACES: 'EMPTY_PLACES',
+  /** A reseeded round whose open places differ from the winners still to come into it. */
+  RESEED_OPEN_PLACES: 'RESEED_OPEN_PLACES',
+  /** A seed group entering a reseeded round with an odd number of teams. */
+  RESEED_UNEVEN_GROUP: 'RESEED_UNEVEN_GROUP',
+  /** Active field members of a seated bracket that are on no match. */
+  TEAMS_NOT_PLACED: 'TEAMS_NOT_PLACED',
+  /** Withdrawn field members still on a match. */
+  WITHDRAWN_TEAMS_PLACED: 'WITHDRAWN_TEAMS_PLACED',
+} as const;
+export type BracketBlockerKind = (typeof BracketBlockerKind)[keyof typeof BracketBlockerKind];
+/** Blocker order: the order the bracket service judges them in. */
+export const BracketBlockerKindOrder = explicitOrder<BracketBlockerKind>({
+  [BracketBlockerKind.NOT_LOADED]: 0,
+  [BracketBlockerKind.EMPTY_PLACES]: 1,
+  [BracketBlockerKind.RESEED_OPEN_PLACES]: 2,
+  [BracketBlockerKind.RESEED_UNEVEN_GROUP]: 3,
+  [BracketBlockerKind.TEAMS_NOT_PLACED]: 4,
+  [BracketBlockerKind.WITHDRAWN_TEAMS_PLACED]: 5,
+});
+
 /**
  * Which ready check a DRAFT sport event must pass before it is released for contests (#1823):
  * each is passed or failed on the value it carries (`release-checks.ts`).
@@ -1652,7 +1678,7 @@ export const ReleaseCheckKey = {
   TIERS_FILLED: 'TIERS_FILLED',
   /** Prices are assigned and every active field participant has one. Value: how many have none, or null before prices are assigned. */
   PRICES_ASSIGNED: 'PRICES_ASSIGNED',
-  /** Its bracket is complete. Only an event played as matches has it. Value: what is missing, in words. */
+  /** Its bracket is complete. Only an event played as matches has it. Value: what is missing, as BracketBlockers. */
   BRACKET_COMPLETE: 'BRACKET_COMPLETE',
   /**
    * Every seat of its Season's bracket holds a team, on an event whose postseason has seats (#2182).
@@ -4815,6 +4841,20 @@ export const PointsProfileKind = {
 export type PointsProfileKind = (typeof PointsProfileKind)[keyof typeof PointsProfileKind];
 /** No natural order: A to Z by its display strings. */
 export const PointsProfileKindOrder = alphabeticalOrder('PointsProfileKind');
+
+/** Where a league's cup and championship points come from (#4267), in the order a commissioner is offered them. */
+export const PointsSource = {
+  /** A platform points profile the league picked. */
+  PROFILE: 'PROFILE',
+  /** The league's own points for 1st, 2nd and so on. */
+  CUSTOM: 'CUSTOM',
+} as const;
+export type PointsSource = (typeof PointsSource)[keyof typeof PointsSource];
+
+export const PointsSourceOrder = explicitOrder<PointsSource>({
+  [PointsSource.PROFILE]: 0,
+  [PointsSource.CUSTOM]: 1,
+});
 
 /**
  * Which finishes a league championship counts (#2035). ALL_FINISHES: every contest's.

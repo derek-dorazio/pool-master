@@ -576,7 +576,7 @@ describe('Event page Release checks dialog', () => {
     expect(dialog).toHaveTextContent('Automatic');
     expect(dialog).toHaveTextContent('Hourly from');
     expect(dialog).toHaveTextContent('held');
-    expect(within(dialog).getByTestId('root-admin-event-release-check-TIERS_ASSIGNED')).toHaveTextContent('3 participants without a tier');
+    expect(within(dialog).getByTestId('root-admin-event-release-check-TIERS_ASSIGNED')).toHaveTextContent('3 active participant(s) have no tier');
     expect(within(dialog).getByTestId('root-admin-event-release-check-TIERS_ASSIGNED')).toContainElement(within(dialog).getByLabelText('Failed'));
     expect(within(dialog).getByTestId('root-admin-event-release-check-FIELD_LOADED')).toContainElement(
       within(within(dialog).getByTestId('root-admin-event-release-check-FIELD_LOADED')).getByLabelText('Passed'),
@@ -617,7 +617,7 @@ describe('Event page Release checks dialog', () => {
     const dialog = await openReleaseChecks();
     const seats = within(dialog).getByTestId('root-admin-event-release-check-SEATS_FILLED');
     expect(seats).toHaveTextContent('Every bracket seat filled');
-    expect(seats).toHaveTextContent('2 bracket seats empty');
+    expect(seats).toHaveTextContent('2 bracket seat(s) have no team');
     expect(seats).toHaveTextContent('Warning only');
     expect(within(dialog).getByTestId('root-admin-sport-event-release')).toBeEnabled();
   });

@@ -1,5 +1,5 @@
-import { championshipProfileWords, customPlaces, parseCustomPoints, pointsProfileWords, previewRows, profileById } from './cup-settings-view';
-import { buildChampionshipProfiles, buildCustomPointsProfile } from './test/fixtures';
+import { championshipProfileWords, currentPointsName, customPlaces, parseCustomPoints, pointsProfileWords, previewRows, profileById } from './cup-settings-view';
+import { buildChampionshipProfiles } from './test/fixtures';
 
 describe('parseCustomPoints', () => {
   const LIMITS = { customPointsMax: 300, customPointsMaxPlaces: 4 };
@@ -20,10 +20,11 @@ describe('parseCustomPoints', () => {
 });
 
 describe('points profile words', () => {
-  it('names a platform profile from the display strings for its code, and the league\'s own custom points by their places', () => {
+  it('names a platform profile from the display strings for its code, and the points a league is on by their profile or its own points', () => {
     const profiles = buildChampionshipProfiles();
     expect(profiles.pointsProfiles.map((profile) => pointsProfileWords(profile).name)).toEqual(['Field beaten', 'Standard', 'Top ten']);
-    expect(pointsProfileWords(buildCustomPointsProfile([10, 6, 3]))).toEqual({ name: 'Custom: 10, 6, 3', description: null });
+    expect(currentPointsName(profiles)).toBe('Standard');
+    expect(currentPointsName(buildChampionshipProfiles({ currentPoints: { pointsSource: 'CUSTOM', customPoints: [10, 6, 3] } }))).toBe('Custom: 10, 6, 3');
     expect(profiles.championshipProfiles.map((profile) => championshipProfileWords(profile).name)).toEqual(['All contests', 'Cup contests']);
   });
 

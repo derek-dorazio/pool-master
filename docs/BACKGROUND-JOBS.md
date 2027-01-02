@@ -220,7 +220,7 @@ other job and for one with an item running, and is one grouped read over the run
 test data sender does: a running job that waits until later is idle, as a job queued for later is.
 Sync now's 202 answers its job the same way. There is no paging: the read is bounded
 by its window instead, `from` to `to`, which defaults to the last 24 hours, or the whole 30 days
-kept when a league or event narrows it; a `from` after `to` answers 422 `ACTIVITY_WINDOW_INVALID`. It has the request limit every root admin route has (`docs/DOMAIN-OPERATIONS.md` A10), and Run again declares a tighter one, 20 a minute; more answer 429 `RATE_LIMITED`. It costs the same statements for any number of jobs
+kept when a league or event narrows it; a `from` after `to` answers 422 `ACTIVITY_WINDOW_INVALID`. It has the request limit every root admin route has (`docs/DOMAIN-OPERATIONS.md` A10), and Retry declares a tighter one, 20 a minute; more answer 429 `RATE_LIMITED`. It costs the same statements for any number of jobs
 (pinned in `root-admin-route-query-scaling.integration.ts`).
 
 `GET /api/v1/activity/jobs/:jobId` (`getActivityJob`, root admin, #4495) answers one job a root admin
@@ -257,8 +257,8 @@ how many run and how many are done and do not), worked out by the function the o
 failed; an item not failed, or whose job is running or closed, answers 409
 `ACTIVITY_JOB_ITEM_NOT_FAILED`. A retry is logged (`activity.job.retried`, `activity.jobItem.retried`,
 with the root admin), not stored. One address may ask 20 times a minute. Each row's `canRetry` says
-whether the route takes it, and the job dialog's **Run again** button reads that flag, then asks for
-a yes.
+whether the route takes it, and the job dialog's **Retry** button reads that flag, then asks for
+a yes, as does Retry in a failed job's "⋯" on Findings, beside **Close job**.
 
 **A job that failed for good, on Findings (#3309).** Each type declares what its final failure
 means (`finalFailure` on its `BackgroundJobTypeDefinition`, exhaustive over the type, so

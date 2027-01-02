@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
@@ -42,7 +43,7 @@ function job(overrides: Partial<ActivityJobDto> = {}): ActivityJobDto {
 
 describe('ActivityJobDialog', () => {
   it('shows a dash for each fact a queued job has not got yet: scope, start, finish and changes', () => {
-    render(<ActivityJobDialog job={job()} onClose={vi.fn()} onOpenSyncRun={vi.fn()} onRetry={vi.fn()} />);
+    render(<ActivityJobDialog job={job()} onClose={vi.fn()} onOpenSyncRun={vi.fn()} />);
 
     // Sport league · Event, Started, Finished and Changed.
     expect(screen.getAllByText('—')).toHaveLength(4);
@@ -50,7 +51,7 @@ describe('ActivityJobDialog', () => {
   });
 
   it('says a finished job changed nothing, and leaves out a duration it has not got', () => {
-    render(<ActivityJobDialog job={job({ status: 'SUCCEEDED', completedAt: '2026-11-25T12:01:00.000Z', changedCount: 0 })} onClose={vi.fn()} onOpenSyncRun={vi.fn()} onRetry={vi.fn()} />);
+    render(<ActivityJobDialog job={job({ status: 'SUCCEEDED', completedAt: '2026-11-25T12:01:00.000Z', changedCount: 0 })} onClose={vi.fn()} onOpenSyncRun={vi.fn()} />);
 
     expect(screen.getByText('Nothing')).toBeInTheDocument();
     expect(screen.queryByText(/ · \d+ s$/)).not.toBeInTheDocument();
@@ -58,7 +59,7 @@ describe('ActivityJobDialog', () => {
 
   it('numbers the sync runs of a job that ran several, and opens the one pressed', async () => {
     const onOpenSyncRun = vi.fn();
-    render(<ActivityJobDialog job={job({ syncRunIds: [RUN_1, RUN_2] })} onClose={vi.fn()} onOpenSyncRun={onOpenSyncRun} onRetry={vi.fn()} />);
+    render(<ActivityJobDialog job={job({ syncRunIds: [RUN_1, RUN_2] })} onClose={vi.fn()} onOpenSyncRun={onOpenSyncRun} />);
 
     await userEvent.click(screen.getByRole('button', { name: 'Open sync run 2' }));
 
@@ -66,15 +67,16 @@ describe('ActivityJobDialog', () => {
     expect(onOpenSyncRun).toHaveBeenCalledWith(RUN_2);
   });
 
-  it('offers Run again only on a job the API says can be retried, and opens its confirm when pressed', async () => {
-    const onRetry = vi.fn();
-    const { unmount } = render(<ActivityJobDialog job={job({ status: 'FAILED', canRetry: false })} onClose={vi.fn()} onOpenSyncRun={vi.fn()} onRetry={onRetry} />);
-    expect(screen.queryByRole('button', { name: 'Run again' })).not.toBeInTheDocument();
-    unmount();
+  it('offers Retry only on a job the API says can be retried', () => {
+    const dialogFor = (canRetry: boolean) => (
+      <QueryClientProvider client={new QueryClient()}>
+        <ActivityJobDialog job={job({ status: 'FAILED', canRetry })} onClose={vi.fn()} onOpenSyncRun={vi.fn()} />
+      </QueryClientProvider>
+    );
+    const { rerender } = render(dialogFor(false));
+    expect(screen.queryByRole('button', { name: 'Retry' })).not.toBeInTheDocument();
 
-    render(<ActivityJobDialog job={job({ status: 'FAILED', canRetry: true })} onClose={vi.fn()} onOpenSyncRun={vi.fn()} onRetry={onRetry} />);
-    await userEvent.click(screen.getByRole('button', { name: 'Run again' }));
-
-    expect(onRetry).toHaveBeenCalledTimes(1);
+    rerender(dialogFor(true));
+    expect(screen.getByRole('button', { name: 'Retry' })).toBeEnabled();
   });
 });

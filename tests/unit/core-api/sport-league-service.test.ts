@@ -296,7 +296,7 @@ describe('SportLeagueService — tier and pricing profiles', () => {
     });
 
     await expect(service.updateSportLeague('sl-pga', { platformTierProfileId: 'ranges' }))
-      .rejects.toMatchObject({ code: 'PLATFORM_TIER_PROFILE_TIER_TOO_SMALL', details: { tierNumber: 1, teamCount: 2, minTeamCount: 4 } });
+      .rejects.toMatchObject({ code: 'PLATFORM_TIER_PROFILE_TIER_TOO_SMALL', details: { field: 'platformTierProfileId', tierNumber: 1, teamCount: 2, minTeamCount: 4 } });
     expect(deps.bracketSeats.findPublishedSeatsOfCompetitions).toHaveBeenCalledWith(['definition-final']);
     expect(deps.sportLeagues.edit).not.toHaveBeenCalled();
   });

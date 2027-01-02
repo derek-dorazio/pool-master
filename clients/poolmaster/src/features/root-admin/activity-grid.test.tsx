@@ -262,19 +262,18 @@ describe('Activity grid', () => {
     expect(dialog.queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
   });
 
-  it('runs a failed job again after a yes, in the job dialog\'s place, and reads Activity again', async () => {
+  it('runs a failed job again after a yes, and reads Activity again', async () => {
     seed();
     mocks.retryActivityJob.mockResolvedValue({ data: { job: { ...FAILED_SCORES, status: 'QUEUED', attempts: 0, canRetry: false } } });
     renderWithClient(<RootAdminActivityPage />);
 
     await userEvent.click(await screen.findByTestId(`activity-job-${FAILED_SCORES.id}`));
-    await userEvent.click(within(await screen.findByTestId('activity-job-dialog')).getByRole('button', { name: 'Run again' }));
-    const confirm = within(await screen.findByTestId('activity-retry-dialog'));
-    expect(screen.queryByTestId('activity-job-dialog')).not.toBeInTheDocument();
+    await userEvent.click(within(await screen.findByTestId('activity-job-dialog')).getByRole('button', { name: 'Retry' }));
+    const confirm = within(await screen.findByRole('dialog', { name: /^Retry .+\?$/ }));
     const reads = mocks.listActivity.mock.calls.length;
-    await userEvent.click(confirm.getByRole('button', { name: 'Run again' }));
+    await userEvent.click(confirm.getByRole('button', { name: 'Retry' }));
 
-    await waitFor(() => expect(screen.queryByTestId('activity-retry-dialog')).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: /^Retry .+\?$/ })).not.toBeInTheDocument());
     expect(mocks.retryActivityJob).toHaveBeenCalledWith({ path: { jobId: FAILED_SCORES.id } });
     await waitFor(() => expect(mocks.listActivity.mock.calls.length).toBeGreaterThan(reads));
   });
@@ -284,10 +283,10 @@ describe('Activity grid', () => {
     renderWithClient(<RootAdminActivityPage />);
 
     await userEvent.click(await screen.findByTestId(`activity-job-${FAILED_SCORES.id}`));
-    await userEvent.click(within(await screen.findByTestId('activity-job-dialog')).getByRole('button', { name: 'Run again' }));
-    await userEvent.click(within(await screen.findByTestId('activity-retry-dialog')).getByRole('button', { name: 'Cancel' }));
+    await userEvent.click(within(await screen.findByTestId('activity-job-dialog')).getByRole('button', { name: 'Retry' }));
+    await userEvent.click(within(await screen.findByRole('dialog', { name: /^Retry .+\?$/ })).getByRole('button', { name: 'Cancel' }));
 
-    await waitFor(() => expect(screen.queryByTestId('activity-retry-dialog')).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: /^Retry .+\?$/ })).not.toBeInTheDocument());
     expect(mocks.retryActivityJob).not.toHaveBeenCalled();
   });
 
@@ -297,9 +296,9 @@ describe('Activity grid', () => {
     renderWithClient(<RootAdminActivityPage />);
 
     await userEvent.click(await screen.findByTestId(`activity-job-${FAILED_SCORES.id}`));
-    await userEvent.click(within(await screen.findByTestId('activity-job-dialog')).getByRole('button', { name: 'Run again' }));
-    const confirm = within(await screen.findByTestId('activity-retry-dialog'));
-    await userEvent.click(confirm.getByRole('button', { name: 'Run again' }));
+    await userEvent.click(within(await screen.findByTestId('activity-job-dialog')).getByRole('button', { name: 'Retry' }));
+    const confirm = within(await screen.findByRole('dialog', { name: /^Retry .+\?$/ }));
+    await userEvent.click(confirm.getByRole('button', { name: 'Retry' }));
 
     expect(await confirm.findByText(/This job has nothing to run again or close/)).toBeInTheDocument();
   });

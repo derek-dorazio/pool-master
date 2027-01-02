@@ -1,6 +1,6 @@
 import { zCorrectPickSettings, zFinishPositionPointsSettings, zKnockoutRoundPointsSettings } from '@poolmaster/contract/sdk/schemas';
 import { displayString } from '@poolmaster/contract/display-strings';
-import { ContestFormat, ScoringDefinition, describeKnockoutRoundPoints, type SportVocabulary } from '@poolmaster/contract';
+import { ContestFormat, ScoringDefinition, assertNever, describeKnockoutRoundPoints, type SportVocabulary } from '@poolmaster/contract';
 import { z } from 'zod';
 import type { ContestScoringDto, ContestScoringRequest } from '@/lib/api';
 import { contestFormPart, type ContestFormPart } from './contest-form-part';
@@ -26,7 +26,18 @@ type PickEmScoring = Extract<ContestScoringDto, { settings: { pickBasis: unknown
  * picks with no `settings` member at all (#3379), so the member says which one it is.
  */
 export function isPickEmScoring(scoring: ContestScoringDto): scoring is PickEmScoring {
-  return scoring.scoringDefinition === ScoringDefinition.CORRECT_PICK && 'settings' in scoring;
+  switch (scoring.scoringDefinition) {
+    case ScoringDefinition.CORRECT_PICK:
+      return 'settings' in scoring;
+    case ScoringDefinition.FINISH_POSITION_POINTS:
+    case ScoringDefinition.KNOCKOUT_ROUND_POINTS:
+    case ScoringDefinition.STROKES_TO_PAR_TOTAL:
+    case ScoringDefinition.COMPOSITE_TOTAL:
+    case ScoringDefinition.SQUARES_PERIOD_WIN:
+      return false;
+    default:
+      return assertNever(scoring);
+  }
 }
 
 const { didNotFinishPoints, places } = zFinishPositionPointsSettings.shape;

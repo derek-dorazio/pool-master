@@ -6,9 +6,9 @@
  * `coverage.season.ts` reads this list, and nothing else, for what the suite plays. A row's change
  * to what it plays changes this list in the same PR.
  */
-import type { ProviderSyncFindingListResponse } from '@poolmaster/contract/sdk';
+import type { ProviderSyncFindingDto } from '@poolmaster/contract/sdk';
 
-type FindingKind = ProviderSyncFindingListResponse['findings'][number]['kind'];
+type FindingKind = ProviderSyncFindingDto['kind'];
 
 /** A setup a row plays: its sport league's URL segment and the template key. */
 export interface PlayedSetup {
