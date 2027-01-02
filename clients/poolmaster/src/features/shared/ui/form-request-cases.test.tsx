@@ -183,3 +183,49 @@ describe("a form whose request is one of several cases", () => {
     expect(fieldsOf).toBeInstanceOf(Function);
   });
 });
+
+/** Stands in for a generated request of one object, where an option fills in a key every option's request has. */
+const zSourceRequest = z.object({ source: z.enum(["AUTO", "LEAGUE"]), league: z.enum(["nfl", "nba"]).optional() });
+type SourceRequest = { body: z.output<typeof zSourceRequest> };
+
+describe("an option that sets another key of a request of one shape", () => {
+  function SourcePage({ send }: { send: (request: SourceRequest) => Promise<{ id: string }> }) {
+    const [write] = useState(() => apiWrite(() => ({ mutationFn: send }), { invalidates: () => [], refused: { fallback: "We could not save that." }, log: { feature: "form-request-cases-test", action: "source.save" } }));
+    return (
+      <FormPage
+        cancelTo="/elsewhere"
+        creates="Add event"
+        fields={(field) => [field.choice("source", { label: "Points", options: [{ value: "AUTO", label: "Auto" }, { value: "LEAGUE", sets: { field: "league", value: "nfl" }, label: "NFL" }] })]}
+        request={(checked) => ({ body: checked })}
+        schema={zSourceRequest}
+        testId="points"
+        then={() => undefined}
+        title="Source"
+        values={{ source: "AUTO", league: "" }}
+        write={write}
+      />
+    );
+  }
+  const showSource = (send: (request: SourceRequest) => Promise<{ id: string }>) => render(
+    <QueryClientProvider client={new QueryClient()}><DataMemoryRouter initialEntries={["/"]}><Routes><Route element={<SourcePage send={send} />} path="/" /></Routes></DataMemoryRouter></QueryClientProvider>,
+  );
+  const sends = () => vi.fn((_request: SourceRequest) => Promise.resolve({ id: "event-1" }));
+
+  it("leaves out an optional key no option has set", async () => {
+    const send = sends();
+    showSource(send);
+    save();
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
+    expect(send.mock.calls[0]?.[0].body).toEqual({ source: "AUTO" });
+  });
+
+  it("puts the key back as the form opened when an option that does not set it is chosen", async () => {
+    const send = sends();
+    showSource(send);
+    pick(/NFL/);
+    pick(/Auto/);
+    save();
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
+    expect(send.mock.calls[0]?.[0].body).toEqual({ source: "AUTO" });
+  });
+});

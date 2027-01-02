@@ -305,7 +305,8 @@ type ChoiceBuilder<Values, Request> = {
  *   picks a case of the request and a value in it gives the option `sets`, that one more key
  *   ("Standard points", then "Custom": each profile is `{ value: "PROFILE", sets: { field:
  *   "platformPointsProfileId", value: profile.id } }`). The option is marked when the form holds
- *   both, and a check or a refusal about either is said under the list.
+ *   both, and a check or a refusal about either is said under the list. An option that sets
+ *   nothing puts the key back to how the form opened.
  * - `checks`: any number of a list, a tick each; the value is the list of ticked values, in the
  *   options' order. An option may carry `locked`, the API's reason its tick cannot change.
  * - `emails`: many email addresses in one box, an item each. Which are valid is the schema's
@@ -1092,7 +1093,11 @@ export function useFormEngine<Schema extends FormSchema, TAnswer, TRequest exten
       const choose = (value: string) => {
         const option = field.options.find((each) => each.value === value);
         if (option === undefined) return;
-        if (option.sets !== undefined) form.setValue(option.sets.field as typeof name, option.sets.value as PathValue<FormValues<Schema>, typeof name>, { shouldDirty: true });
+        for (const key of setBy(field)) {
+          // A key this option does not set goes back to how the form opened, so another option's value is not sent with it.
+          const value: unknown = option.sets?.field === key ? option.sets.value : (form.formState.defaultValues as FieldValues | undefined)?.[key];
+          form.setValue(key as typeof name, value as PathValue<FormValues<Schema>, typeof name>, { shouldDirty: true });
+        }
         set(option.picks);
       };
       return <FormField key={field.key} {...shared}><FormChoice label={field.label} look={field.look} onChange={choose} options={field.options} testId={id} value={chosenOf(field, form.getValues())?.value ?? ""} /></FormField>;
