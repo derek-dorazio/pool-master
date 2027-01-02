@@ -192,7 +192,7 @@ import { ProviderRateLimitWatch } from '../modules/ingestion/findings/provider-r
 import { createContestEntryStandingService, createContestService, createContestSettlementService } from '../modules/contests/wiring';
 import { createContestManagementService, createContestOpeningReader, createNoticeOfferingsReader } from '../modules/contest-management/wiring';
 import type { ContestEventList } from '../modules/contest-management/event-list';
-import { ContestConfigTemplateService, type ContestTypeCatalogSport } from '../modules/contest-config-templates/service';
+import { ContestConfigTemplateService, type ContestTypeCatalog } from '../modules/contest-config-templates/service';
 import { SportLeagueSetupChecksService } from '../modules/sport-catalog/sport-league-setup-checks';
 import { SportLeagueOverviewService } from '../modules/sport-catalog/sport-league-overview';
 import { SeasonAdminService } from '../modules/sport-catalog/season-admin-service';
@@ -329,6 +329,7 @@ export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges
   // One email outbox for the whole app; EMAIL_CONFIG and the league's plan decide on every email whether it is queued.
   const { email, sender: emailSender, deliveryEvents, preferences: emailPreferences, test: emailTest, retention: emailRetention, systemEmails } = createEmailOutbox({
     ports,
+    delivery: owners.email.emailDelivery,
     unitOfWork: routeUnitOfWork,
     readConfig: () => appSettings.get(EMAIL_SETTINGS),
     planEntitlements,
@@ -1248,7 +1249,7 @@ export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges
   app.register(historyModule, { prefix: '/api/v1/leagues/:id/history', planEntitlements, closedYears: ports.leagueChampionshipYears, historyService, leagueMemberships: ports.leagueMemberships });
   // The contest types pages' one grouping (#3977): its template module answers from it, and a sport
   // league save clears it, since it lists only switched-on leagues.
-  const contestTypesCatalogCache = new ReadCache<ContestTypeCatalogSport[]>(publicReadTtlMs);
+  const contestTypesCatalogCache = new ReadCache<ContestTypeCatalog>(publicReadTtlMs);
   app.register(contestConfigTemplatesModule, {
     prefix: '/api/v1/contest-config-templates',
     cdn,

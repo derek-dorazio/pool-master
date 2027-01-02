@@ -43,13 +43,6 @@ function eventEmailsInPlan(league: Pick<LeagueDto, 'planEntitlements'>) {
   };
 }
 
-/** League settings' line on the emails the plan sends, so it never promises one the league won't get. */
-function describeEventEmailsSection(league: Pick<LeagueDto, 'planEntitlements'>): string {
-  const { comingUp, ready } = eventEmailsInPlan(league);
-  if (comingUp && ready) return displayString('page.leagues.eventEmailsSectionBoth');
-  return comingUp ? displayString('page.leagues.eventEmailsSectionComingUp') : displayString('page.leagues.eventEmailsSectionReady');
-}
-
 /**
  * The Favorite sports page's line (#2709): what favorites do, and on a plan with event emails
  * which emails go for them, so it never promises one the league won't get. `comingUpDays` is the
@@ -60,11 +53,6 @@ export function describeFavoriteSportsPage(league: Pick<LeagueDto, 'planEntitlem
   const { comingUp, ready } = eventEmailsInPlan(league);
   if (comingUp && ready) return displayString('page.leagues.eventEmailsPageBoth', { days: comingUpDays });
   return comingUp ? displayString('page.leagues.eventEmailsPageComingUp', { days: comingUpDays }) : displayString('page.leagues.eventEmailsPageReady');
-}
-
-/** League settings' line on the Favorite sports card: what favorites do, and the emails the plan sends for them. */
-export function describeFavoriteSportsSection(league: Pick<LeagueDto, 'planEntitlements'>): string {
-  return hasEventEmails(league) ? describeEventEmailsSection(league) : displayString('page.leagues.favoriteSportsSectionNoEmails');
 }
 
 export interface EventEmailSport {
@@ -87,15 +75,4 @@ export function groupEventEmailSportLeagues(sportLeagues: readonly SportLeagueDt
     groups.set(sportLeague.sport, group);
   }
   return [...groups.values()];
-}
-
-/**
- * What League settings says of the league's favorites (#2709): none (every sport league comes
- * first alike and is emailed about) or how many.
- */
-export function describeFavoriteSportLeagues(favoriteSportLeagueIds: readonly string[]): string {
-  if (favoriteSportLeagueIds.length === 0) {
-    return displayString('page.leagues.favoriteSportsNone');
-  }
-  return displayString('page.leagues.favoriteSportsSome', { count: favoriteSportLeagueIds.length });
 }

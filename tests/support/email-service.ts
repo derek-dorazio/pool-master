@@ -48,7 +48,7 @@ export function emailServiceOver(
   messages: InMemoryEmailMessages = inMemoryEmailMessages(),
 ): EmailService {
   const readConfig = () => EMAIL_SETTINGS.defaults('prod');
-  const sender = new EmailSender({ emailTemplateDefinitions, now: () => new Date(), messages, transport, readConfig, tuning: TEST_EMAIL_TUNING.sender });
+  const sender = new EmailSender({ emailTemplateDefinitions, now: () => new Date(), delivery: messages, messages, transport, readConfig, tuning: TEST_EMAIL_TUNING.sender });
   return createEmailService({ emailTemplateDefinitions, emailMessages: messages, emailSuppressions: inMemoryEmailSuppressions(), emailOptOuts: inMemoryEmailOptOuts() }, { now: () => new Date(),
     unsubscribe: TEST_UNSUBSCRIBE,
     providerName: transport.providerName,

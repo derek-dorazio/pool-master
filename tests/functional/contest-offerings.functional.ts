@@ -1,5 +1,5 @@
 import { createContest, getContest, getContestOfferingAtSlot, getCreateContestMenu, listContestEvents, listContestOfferingParticipants, listContestOfferings, listContestStarts } from '@poolmaster/contract/sdk';
-import { ContestEventGroup, ContestOpening, ContestType, Sport } from '@poolmaster/shared/domain';
+import { ContestEventGroup, ContestOpening, ContestType, LeagueOfferRefusal, Sport } from '@poolmaster/shared/domain';
 import { ContestEventListResponseSchema, ContestOfferingAtSlotResponseSchema, ContestOfferingListResponseSchema, ContestOfferingParticipantListResponseSchema, ContestStartListResponseSchema, CreateContestMenuResponseSchema } from '@poolmaster/shared/dto';
 import { buildLeagueWithCommissioner, buildRegisteredUser, contestTemplateFor, promoteToRootAdmin } from './builders';
 import { cleanupFunctionalData, disconnectFunctionalPrisma, getFunctionalPrisma } from './setup';
@@ -104,8 +104,8 @@ describe('SDK Functional: a commissioner\'s offerings', () => {
     const before = await atSlot(tiered.startingSlotId);
     expect(before.response.status).toBe(200);
     const beforeBody = expectMatchesSchema(ContestOfferingAtSlotResponseSchema, before.data);
-    expect(beforeBody).toEqual({ existingContestId: null, sameFormatRunning: [], overPlanCap: false });
-    const made = await createContest({
+    expect(beforeBody).toEqual({ existingContestId: null, sameFormatRunning: [], setUpRefusal: null });
+    const create = () => createContest({
       throwOnError: false,
       client: c,
       path: { id: league.id },
@@ -117,13 +117,18 @@ describe('SDK Functional: a commissioner\'s offerings', () => {
         startingSlotId: tiered.startingSlotId,
       },
     });
+    const made = await create();
     expect(made.response?.status).toBe(201);
     const { contest } = expectDefined((await getContest({ client: c, path: { contestId: expectDefined(made.data).contest.id } })).data);
     expect(contest.coveredSlots.map((slot) => slot.seasonSlotId)).toEqual(tiered.seasonSlotIds);
     // The contest names its test slot as the offering did: the slot's own name with its label, never the label alone.
     expect(contest.coveredSlots.map((slot) => slot.name)).toEqual([tiered.label]);
     // Now the league has a contest on exactly the offering's slots, which Start shows as View.
-    expect(expectMatchesSchema(ContestOfferingAtSlotResponseSchema, (await atSlot(tiered.startingSlotId)).data).existingContestId).toBe(contest.id);
+    expect(expectMatchesSchema(ContestOfferingAtSlotResponseSchema, (await atSlot(tiered.startingSlotId)).data))
+      .toEqual({ existingContestId: contest.id, sameFormatRunning: [], setUpRefusal: LeagueOfferRefusal.ALREADY_RUNNING });
+    // And createContest refuses a second for the same reason.
+    const second = await create();
+    expect([second.response?.status, second.error?.error.code]).toEqual([409, 'CONTEST_ALREADY_RUNNING']);
     // The list marks the format the league now runs on the released race with that contest, and no other.
     const running = expectDefined((await eventsOf())[0]?.events[0]).contestTypes.map((type) => [type.contestType, type.runningContestIds]);
     expect(running).toEqual(expect.arrayContaining([[ContestType.TIERED, [contest.id]], [ContestType.BUDGET_PICK, []], [ContestType.RANDOM_DRAW, []]]));

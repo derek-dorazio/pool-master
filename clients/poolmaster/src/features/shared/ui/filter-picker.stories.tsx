@@ -24,7 +24,7 @@ const meta = {
         piece: { FilterPicker },
         kind: "primitive",
         job: "A labelled drop-down filter, its choices flat or in named groups with a short pinned group first.",
-        useWhen: "A choice from data, or from more than four: for every tab or the whole page (the header's `tabsEnd`), for the chosen view of a grid (`viewFilter`), or for one section (the end of its title row); on a phone, in place of a ChoiceList column. `param` keeps the choice in the address, options with `to` each go to their own link, and `value` with `onChange` leaves it to the page.",
+        useWhen: "A choice from data, or from more than four: for every tab or the whole page (the page header's `picker`), for the chosen view of a grid (`viewFilter`), or for one section (the end of its title row); on a phone, in place of a ChoiceList column. `param` keeps the choice in the address, options with `to` each go to their own link, and `value` with `onChange` leaves it to the page.",
         notWhen: [
           { when: "the filter is the season", use: { YearPicker } },
           { when: "it is two to four fixed views of one list or card", use: { ViewFilter } },
@@ -38,7 +38,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** A page filter with grouped choices, used in a header's `tabsEnd`. */
+/** A page filter with grouped choices, given to a page's header as its `picker`. */
 export const Grouped: Story = {};
 
 /** A flat list of choices, as the Season picker uses. */

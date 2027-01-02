@@ -7,7 +7,7 @@
 import { randomUUID } from 'node:crypto';
 import { calledVia } from '../../support/in-memory-background-jobs';
 import { expect } from '@jest/globals';
-import { BackgroundJobType, ContestEventChangeKind, ContestStatus, ContestType, PickEmMode, PickWindowScope, SportEventStatus } from '@poolmaster/shared/domain';
+import { BackgroundJobType, ContestEventChangeKind, ContestStatus, ContestType, LeaguePlan, PickEmMode, PickWindowScope, SportEventStatus } from '@poolmaster/shared/domain';
 import { buildLockTimeService } from '../../../packages/core-api/src/composition/services';
 import { RunAgainLater } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
 import { DomainEvents } from '../../../packages/core-api/src/modules/domain-events';
@@ -129,6 +129,21 @@ describe('CONTEST_EVENT_CHANGED_EMAILS job: a contest\'s entry deadline moved (#
     await prisma.emailSubjectContestLockMoved.updateMany({ where: { contestId: contest.id }, data: { createdAt: new Date(Date.now() - 2 * DAY) } });
     await emailJobs.contestEventChanged(second.payload, { jobId: second.id });
     expect(await toldEmails()).toHaveLength(sent.length * 2);
+  });
+
+  it('tells a Free league\'s members too, since no plan leaves out a change to a contest\'s event (#4545)', async () => {
+    const { week, seeded } = await openPoolOnWeek();
+    await getPrisma().league.update({ where: { id: seeded.league.id }, data: { plan: LeaguePlan.FREE } });
+    const { locks, runner } = app();
+
+    await moveWeek(week.event.id, DAY);
+    await locks.refreshEventLocks([week.event.id]);
+    await runner.drain();
+
+    const members = await getPrisma().leagueMembership.count({ where: { leagueId: seeded.league.id, status: 'ACTIVE' } });
+    const queued = await getPrisma().emailMessage.findMany({ where: { leagueId: seeded.league.id, templateKey: 'CONTEST_EVENT_CHANGED' }, select: { skipReason: true } });
+    expect(queued).toEqual(Array.from({ length: members }, () => ({ skipReason: null })));
+    expect(members).toBeGreaterThan(0);
   });
 
   it('tells a move to an earlier deadline inside the notice gap at once, since held it could pass before the gap ends (#3471)', async () => {

@@ -728,6 +728,7 @@ export interface SystemEmailTemplateDataByKey {
   CONTEST_ENTRY_COMPLETED: ContestEntryCompletedEmailData;
   CONTEST_STARTED_SUMMARY: ContestStartedSummaryEmailData;
   CONTEST_ENTRY_REMINDER: ContestEntryReminderEmailData;
+  CONTEST_ENTRY_REMINDER_SEND: ContestEntryReminderEmailData;
   CONTEST_OPENED: ContestOpenedEmailData;
   CONTEST_STANDINGS: ContestStandingsEmailData;
   CONTEST_RESULTS: ContestResultsEmailData;
@@ -845,6 +846,7 @@ const EMAIL_RENDERERS: EmailRendererRegistry = {
   CONTEST_ENTRY_COMPLETED: renderContestEntryCompletedEmail,
   CONTEST_STARTED_SUMMARY: renderContestStartedSummaryEmail,
   CONTEST_ENTRY_REMINDER: renderContestEntryReminderEmail,
+  CONTEST_ENTRY_REMINDER_SEND: renderContestEntryReminderEmail,
   CONTEST_OPENED: renderContestOpenedEmail,
   CONTEST_STANDINGS: renderContestStandingsEmail,
   CONTEST_RESULTS: renderContestResultsEmail,
@@ -1515,7 +1517,7 @@ function renderContestEntryReminderEmail(
   ];
 
   return buildMessage(context, {
-    templateKey: 'CONTEST_ENTRY_REMINDER',
+    templateKey: data.sentByCommissioner ? 'CONTEST_ENTRY_REMINDER_SEND' : 'CONTEST_ENTRY_REMINDER',
     subject: wording.subject,
     preheader: displayString('email.contestEntryReminder.preheader', { label: wording.closesLabel, when: closesLine }, language),
     title: wording.title,
@@ -2414,15 +2416,16 @@ function renderEmailTestEmail(
   data: EmailTestEmailData,
   context: EmailRenderContext,
 ): SystemEmailMessage {
-  const subject = `${PRODUCT_NAME} test email (${data.environment})`;
-  const sentSentence = `${data.requestedBy} sent this test from the ${data.environment} Email settings on ${formatInstant(data.requestedAt, context)}.`;
-  const workingSentence = 'It reached you, so email from this site is working.';
+  const { language } = context;
+  const subject = displayString('email.emailTest.subject', { product: PRODUCT_NAME, environment: data.environment }, language);
+  const sentSentence = displayString('email.emailTest.sent', { name: data.requestedBy, environment: data.environment, when: formatInstant(data.requestedAt, context) }, language);
+  const workingSentence = displayString('email.emailTest.working', undefined, language);
   return buildMessage(context, {
     templateKey: 'EMAIL_TEST',
     subject,
     preheader: workingSentence,
-    title: 'Test email',
-    bodyBlocks: [paragraph(escapeHtml(sentSentence)), paragraph(workingSentence)].join(''),
+    title: displayString('email.emailTest.title', undefined, language),
+    bodyBlocks: [paragraph(escapeHtml(sentSentence)), paragraph(escapeHtml(workingSentence))].join(''),
     textLines: [sentSentence, '', workingSentence],
   });
 }
