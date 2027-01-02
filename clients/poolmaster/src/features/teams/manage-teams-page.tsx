@@ -1,10 +1,6 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import { useParams } from 'react-router';
-import {
-  buildLeagueAdminInvitesPath,
-  buildLeagueAdminTeamPath,
-  buildLeagueTeamHomePath,
-} from '@/features/leagues/league-routing';
+import { pathTo } from '@/features/app-shell/navigation/pages';
 import { useLeagueContext } from '@/features/leagues/use-league-context';
 import { ListPage, actionOf, refusalOf, type DataGridColumns, type StatedRefusal } from '@/features/shared/ui';
 import type { SquadDto } from '@/lib/api';
@@ -19,7 +15,7 @@ const TEAM_VIEWS = {
   choices: [
     { label: displayString('page.teams.teamsFilterAll'), testId: 'admin-teams-filter-all', value: 'all', empty: displayString('page.teams.manageTeamsNoOneHas') },
     { label: displayString('page.teams.teamsFilterCommissioners'), testId: 'admin-teams-filter-commissioners', value: 'commissioners', empty: displayString('page.teams.manageTeamsNoMembersMatch') },
-    { label: displayString('page.teams.teamsFilterInactive'), testId: 'admin-teams-filter-inactive', value: 'inactive', empty: displayString('page.teams.manageTeamsNoMembersMatch') },
+    { label: displayString('page.teams.teamsFilterInactive'), testId: 'admin-teams-filter-inactive', value: 'inactive', empty: displayString('page.teams.manageTeamsNoInactive') },
   ],
   shows: (team: SquadDto, view: string) => view === 'commissioners' ? team.hasCommissioner
     : view === 'inactive' ? team.changeRefusal !== null
@@ -39,7 +35,7 @@ function teamRowActions(leagueCode: string, team: SquadDto, leagueRefusal: State
     actionOf.goes({
       label: displayString('page.teams.manageTeamsViewTeamPage'),
       testId: `${testId}-view`,
-      to: buildLeagueTeamHomePath(leagueCode, team.id),
+      to: pathTo('leagueTeam', { leagueCode, teamId: team.id }),
     }),
     actionOf.remove({
       action: { write: inactivateTeamWrite, request: { path: { id: team.leagueId, squadId: team.id } }, shown: { teamName: team.name } },
@@ -66,12 +62,12 @@ export function ManageTeamsPage() {
         actions: [actionOf.goes({
           label: displayString('page.teams.manageTeamsInviteMembers'),
           testId: 'admin-teams-invite',
-          to: buildLeagueAdminInvitesPath(leagueCode),
+          to: pathTo('invites', { leagueCode }),
         })],
       }}
       loading={displayString('page.teams.manageTeamsLoadingMembers')}
       read={leagueSquadsQueryOptions(league.id)}
-      row={{ to: (team) => buildLeagueAdminTeamPath(leagueCode, team.id) }}
+      row={{ to: (team) => pathTo('manageTeam', { leagueCode, teamId: team.id }) }}
       rowActions={(team) => teamRowActions(leagueCode, team, leagueRefusal)}
       rowName={(team) => team.name}
       rowNoun="page.shared.gridRowTeam"

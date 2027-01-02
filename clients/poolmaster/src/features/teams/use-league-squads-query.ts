@@ -21,7 +21,7 @@ export function leagueSquadsQueryOptions(leagueId: string) {
   });
 }
 
-/** Every team in a league by id and name, for a team picker. Don't use for: owners or status (`useLeagueSquadsQuery`). */
+/** Every team in a league by id and name, for a team picker. Don't use for: owners or status (`leagueSquadsQueryOptions`). */
 export function useLeagueSquadNamesQuery(leagueId: string) {
   return useQuery({
     ...readWhenKnown(listLeagueSquadNamesOptions, leagueId ? { path: { id: leagueId } } : null),
