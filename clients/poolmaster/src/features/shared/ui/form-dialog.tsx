@@ -55,6 +55,7 @@ export type FormDialogProps<Schema extends FormSchema, TAnswer, TRequest extends
  *     refused, with the API's `refusal`, and may carry `sets`, one more key it fills in, for one
  *     list that picks a case of the request and its value (each points profile, then Custom).
  *   - `numbers`: a few whole numbers in one box, separated by commas.
+ *   - `lines`: a list of short texts, one a line; a refused entry is named. Not for numbers or people's emails.
  *   - `checks`: any number of a list, a tick each. An option may be `locked` with the API's
  *     reason.
  *   - `yesNo`: one yes or no saved with the form, as a checkbox. Not when it takes effect at once:
