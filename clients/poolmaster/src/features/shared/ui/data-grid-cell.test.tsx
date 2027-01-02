@@ -79,6 +79,17 @@ describe("name column", () => {
     expect(screen.queryByTestId("board-name-b-detail")).not.toBeInTheDocument();
   });
 
+  it.each(["name", "text"] as const)("draws the line under a %s as a problem only when the API says it is one", (kind) => {
+    const detail = (row: Row) => ({ kind: "text" as const, isProblem: row.id === "a", text: `Email for ${row.id}` });
+    renderGrid([kind === "name" ? nameColumn({ detail }) : { accessorFn: (row) => row.id, id: "name", header: "Id", meta: { type: { kind, detail } } }]);
+
+    const problem = screen.getByTestId("board-name-a-detail");
+    const ordinary = screen.getByTestId("board-name-b-detail");
+    expect(problem).toHaveTextContent("Email for a");
+    expect(problem).toHaveAttribute("data-problem", "true");
+    expect(ordinary).not.toHaveAttribute("data-problem");
+  });
+
   it("draws a plain name when the column gives it nowhere to go", () => {
     renderGrid([nameColumn()]);
 

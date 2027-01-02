@@ -1,7 +1,7 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import { ChevronLeft, ChevronRight, X } from 'lucide-react';
 import { useRef, useState } from 'react';
-import { Button, PageTabs, PickChoice, PickChoiceSet, Tabs, TabsContent, TeamLine, Text, Tile, TrophyMark, WIDE_SCREEN_QUERY, useMediaQuery } from '@/features/shared/ui';
+import { Button, PartPicker, PickChoice, PickChoiceSet, TeamLine, Text, Tile, TrophyMark, WIDE_SCREEN_QUERY, useMediaQuery } from '@/features/shared/ui';
 import type { SeriesFormat } from '@poolmaster/contract';
 import type { ContestDetailDto } from '@/lib/api';
 import { bracketTiebreakerGuess } from '../tiebreaker-words';
@@ -350,11 +350,11 @@ function PhoneRegion({ currentRoundNumber, group, mode }: { currentRoundNumber: 
 }
 
 /**
- * The bracket on a phone (#1753): one region at a time under region tabs on one line, the same
- * underlined tabs as the app's other pages, and a last tab for where the regions meet. A bracket
- * with no regions is that middle alone.
+ * The bracket on a phone (#1753): one part at a time, each region and then where the regions
+ * meet, chosen with the shared part picker. A bracket with no regions is that middle alone.
  */
 function PhoneBracket({ champion, currentRoundNumber, drawing, isOwnEntry, mode, tiebreaker }: DrawnBracketProps) {
+  const [chosen, setChosen] = useState('region-0');
   const middle = drawing.middle ? (
     <div className="relative overflow-x-auto p-1">
       <BracketMiddle
@@ -370,22 +370,18 @@ function PhoneBracket({ champion, currentRoundNumber, drawing, isOwnEntry, mode,
   if (drawing.regions.length === 0) {
     return <div data-layout="phone" data-testid="bracket-board">{middle}</div>;
   }
-  const tabs = [
+  const parts = [
     ...drawing.regions.map((group, index) => ({ label: group.label, value: `region-${index}`, testId: `bracket-tab-region-${index}` })),
     ...(drawing.middle ? [{ label: drawing.middle.label, value: 'middle', testId: 'bracket-tab-middle' }] : []),
   ];
+  // A refreshed bracket may hold fewer regions than the one the choice was made on.
+  const shown = parts.some((part) => part.value === chosen) ? chosen : 'region-0';
+  const group = drawing.regions.find((_, index) => shown === `region-${index}`);
   return (
-    <Tabs data-layout="phone" data-testid="bracket-board" defaultValue="region-0">
-      <div className="flex flex-col gap-3">
-        <PageTabs aria-label={displayString('page.contests.viewRegions')} items={tabs} variant="state" />
-        {drawing.regions.map((group, index) => (
-          <TabsContent key={group.label} value={`region-${index}`}>
-            <PhoneRegion currentRoundNumber={currentRoundNumber} group={group} mode={mode} />
-          </TabsContent>
-        ))}
-        {middle ? <TabsContent value="middle">{middle}</TabsContent> : null}
-      </div>
-    </Tabs>
+    <div className="flex flex-col gap-3" data-layout="phone" data-testid="bracket-board">
+      <PartPicker label={displayString('page.contests.viewRegion')} onChange={setChosen} options={parts} testId="bracket-part-picker" value={shown} />
+      {group ? <PhoneRegion currentRoundNumber={currentRoundNumber} group={group} key={shown} mode={mode} /> : middle}
+    </div>
   );
 }
 

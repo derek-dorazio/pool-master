@@ -3,6 +3,7 @@ import { useListView, type ListViews } from "./list-views";
 import { SectionCard, SectionRow, SectionRows } from "./section-card";
 import { ViewFilter } from "./view-filter";
 import { FilterPicker } from "./filter-picker";
+import { PartPicker } from "./part-picker";
 import { PageTabs } from "./page-tabs";
 import { SegmentedControl } from "./tabs";
 import { Switch } from "./switch";
@@ -51,7 +52,8 @@ const meta = {
         job: "The list switch: two to four fixed views of one list or one card's subject (Active or History, Pending or Expired), as one small control in that card's own title bar, with each view's count.",
         useWhen: "One card shows a short, fixed set of views of the one thing it is about. A page never places it: give `views` to a DataGrid or a SectionCard, which draws it and keeps the choice in the page's address. Declare the views once, outside the component; a page whose read depends on the choice gives the same object to `useListView`.",
         notWhen: [
-          { when: "the choices come from data, or there are more than four", use: { FilterPicker } },
+          { when: "the choices come from data, which may be more than four", use: { PartPicker } },
+          { when: "there are more than four choices", use: { FilterPicker } },
           { when: "it opens another page or another part of the page's area", use: { PageTabs } },
           { when: "it chooses a value in a form", use: { SegmentedControl } },
           { when: "it is one setting, on or off", use: { Switch } },

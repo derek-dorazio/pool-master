@@ -9,6 +9,7 @@ import type {
   LeagueInvitationRepository,
   LeagueMembershipRepository,
   LeagueRepository,
+  SentLeagueInvitation,
   SquadMembershipRepository,
   SquadRepository,
   UserRepository,
@@ -85,7 +86,7 @@ export interface OutstandingInvitations {
 }
 
 export interface InvitationWithEmailState {
-  invitation: LeagueInvitation;
+  invitation: SentLeagueInvitation;
   emailState: EmailMessageState | null;
 }
 
@@ -256,7 +257,7 @@ export class InvitationService {
   private async createInvitationsWithEmails(
     invitations: readonly Omit<LeagueInvitation, 'createdAt' | 'updatedAt' | 'status'>[],
     invites: readonly LeagueInvitationEmail[],
-  ): Promise<{ created: LeagueInvitation[]; emailStates: (EmailMessageState | null)[] }> {
+  ): Promise<{ created: SentLeagueInvitation[]; emailStates: (EmailMessageState | null)[] }> {
     const created = await this.deps.invitations.createMany(invitations);
     const states = await this.deps.email.sendMany('LEAGUE_MEMBER_INVITE', invites.map((invite) => this.inviteEmail(invite)));
     return { created, emailStates: states.map(({ status, skipReason }) => ({ status, skipReason })) };
@@ -317,7 +318,7 @@ export class InvitationService {
   }
 
   /** Generates a shareable invite link for the league. */
-  async generateInviteLink(input: GenerateInviteLinkInput): Promise<LeagueInvitation> {
+  async generateInviteLink(input: GenerateInviteLinkInput): Promise<SentLeagueInvitation> {
     this.logger?.debug({
       action: 'leagueInvitation.generateLink.enter',
       data: {

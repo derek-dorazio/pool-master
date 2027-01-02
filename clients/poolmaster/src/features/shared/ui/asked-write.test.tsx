@@ -1,4 +1,4 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider, queryOptions } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactNode } from "react";
@@ -10,6 +10,7 @@ import { dismissAllToasts, getShownToasts } from "@/lib/toast-store";
 import { Button } from "./action-button";
 import { DeleteButton } from "./named-buttons";
 import { actionOf } from "./action-of";
+import { ListSection } from "./list-section";
 import { RowActionsMenu } from "./row-actions-menu";
 import { Toaster } from "./toaster";
 import { refusalOf } from "./refusal";
@@ -332,6 +333,71 @@ describe("a menu row that runs a write behaves as a Button given the same write"
     // @ts-expect-error a remove whose write asks nothing is refused by type
     const removes = actionOf.remove({ action: { write: plain, request } });
     expect([deletes, removes]).toHaveLength(2);
+  });
+});
+
+describe("a menu row that asks, whose list is read again", () => {
+  const LIST = ["asked-write-test-invites"];
+
+  /** A list of invites as the API would answer it, each with a "Cancel invite" that asks. */
+  function inviteList(send: (request: Request) => Promise<Answer>, reads: string[][], { rereadsWhenRefused }: { rereadsWhenRefused: boolean }) {
+    const write = apiWrite(mutationOf(send), {
+      invalidates: () => [],
+      ...(rereadsWhenRefused ? { rereadsWhenRefused: () => [LIST] } : {}),
+      asks: { title: () => "Cancel this invite?", confirmLabel: "Cancel invite", cancelLabel: "Keep it", tone: "danger" },
+      log,
+    });
+    const answerOf = (names: string[] = []) => names.map((name) => ({ id: name, name }));
+    inApp(
+      <ListSection<{ id: string; name: string }>
+        columns={[{ accessorKey: "name", header: "Invited", id: "name", meta: { type: { kind: "name" } } }]}
+        empty="No invites yet."
+        failed="The invites did not load."
+        loading="Loading invites…"
+        read={queryOptions({ queryKey: LIST, queryFn: () => Promise.resolve(answerOf(reads.length > 1 ? reads.shift() : reads[0])) })}
+        rowActions={() => [actionOf.remove({ action: { write, request }, label: "Cancel invite", testId: "cancel" })]}
+        rowName={({ name }) => name}
+        rowNoun="page.shared.gridRowInvite"
+        testId="invites"
+        title="Invites"
+        urlKey="invites"
+      />,
+    );
+  }
+  async function cancelInvite(name: string) {
+    await userEvent.click(await screen.findByRole("button", { name: `Actions for ${name}` }));
+    await userEvent.click(screen.getByRole("menuitem", { name: "Cancel invite" }));
+    await userEvent.click(await screen.findByTestId("cancel-confirm"));
+  }
+
+  it("closes the question and keeps the reason on screen when the refusal's reread takes the row away, with the keyboard on the next row", async () => {
+    inviteList(vi.fn(() => Promise.reject(refusedByTheApi())), [["sam", "kim"], ["kim"]], { rereadsWhenRefused: true });
+
+    await cancelInvite("sam");
+
+    await waitFor(() => expect(screen.queryByText("sam")).not.toBeInTheDocument());
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.getByText("That did not go through.")).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Actions for kim" })).toHaveFocus());
+  });
+
+  it("keeps the reason inside the question when the write reads nothing again on a refusal", async () => {
+    inviteList(vi.fn(() => Promise.reject(refusedByTheApi())), [["sam", "kim"]], { rereadsWhenRefused: false });
+
+    await cancelInvite("sam");
+
+    expect(await screen.findByTestId("cancel-dialog-error")).toHaveTextContent("That did not go through.");
+    expect(getShownToasts()).toEqual([]);
+  });
+
+  it("closes the question and gives the reason in the app-level message when the refusal's reread still holds the row", async () => {
+    inviteList(vi.fn(() => Promise.reject(refusedByTheApi())), [["sam", "kim"]], { rereadsWhenRefused: true });
+
+    await cancelInvite("sam");
+
+    expect(await screen.findByText("That did not go through.")).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole("button", { name: "Actions for sam" })).toHaveFocus());
   });
 });
 
