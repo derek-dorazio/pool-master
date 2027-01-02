@@ -999,7 +999,14 @@
     "EmailUnsubscribeLinkInvalidError": "epic #4437: #4456: CodedError with its code's ApiErrorDefinition",
     "SystemEmailNotSentError": "epic #4437: #4456: CodedError with its code's ApiErrorDefinition",
     "SystemEmailRequesterNotFoundError": "epic #4437: #4456: CodedError with its code's ApiErrorDefinition",
-    "EntryReminderSendError": "epic #4437: #4456: CodedError with its code's ApiErrorDefinition"
+    "EntryReminderSendError": "epic #4437: #4456: CodedError with its code's ApiErrorDefinition",
+    "SETTLE_CONTEST": "epic #4476: #4552: the slot's SETTLE_SLOT_CONTESTS job, one item (JobItem) per contest",
+    "settleContestJob": "epic #4476: #4552: the slot settle job's item, EventLifecycleService.settleSlotContest",
+    "settleContestJobHandler": "epic #4476: #4552: the slot settle job's item, EventLifecycleService.settleSlotContest",
+    "contestIdsToSettleOnSlot": "epic #4476: #4552: ContestSettlementService.contestsToSettleOnSlot, each contest with its name",
+    "findIdsCoveringSeasonSlot": "epic #4476: #4552: ContestRepository.findCoveringSeasonSlot, id and name",
+    "settleSlotContests": "epic #4476: #4552: EventLifecycleService.listSlotContestsToSettle and settleSlotContest",
+    "settleUnplayedSlotContests": "epic #4476: #4552: EventLifecycleService.settleSlotContest, which settles a slot no event plays as it stands"
   },
   "ROUND_NAMES_FROM_FINAL": 0,
   "roundLabel": 0,
@@ -1999,5 +2006,12 @@
   "EmailUnsubscribeLinkInvalidError": 0,
   "SystemEmailNotSentError": 0,
   "SystemEmailRequesterNotFoundError": 0,
-  "EntryReminderSendError": 0
+  "EntryReminderSendError": 0,
+  "SETTLE_CONTEST": 0,
+  "settleContestJob": 0,
+  "settleContestJobHandler": 0,
+  "contestIdsToSettleOnSlot": 0,
+  "findIdsCoveringSeasonSlot": 0,
+  "settleSlotContests": 0,
+  "settleUnplayedSlotContests": 0
 }

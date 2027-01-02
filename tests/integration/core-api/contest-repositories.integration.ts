@@ -2069,7 +2069,7 @@ describe('ContestRepository — the order contests are read in', () => {
     expect((await repos().contests.findBySportEvents([event.id])).map((contest) => contest.id)).toEqual(oldestFirst);
     expect((await repos().contests.findLeagueContestsOnSportEvents(league.id, [event.id])).map((contest) => contest.id)).toEqual(oldestFirst);
     const [seasonSlotId] = (await coverageOfEvents(prisma, [event.id])).seasonSlotIds;
-    await expect(repos().contests.findIdsCoveringSeasonSlot(expectDefined(seasonSlotId), [ContestStatus.OPEN])).resolves.toEqual(oldestFirst);
+    expect((await repos().contests.findCoveringSeasonSlot(expectDefined(seasonSlotId), [ContestStatus.OPEN])).map((contest) => contest.id)).toEqual(oldestFirst);
   });
 });
 

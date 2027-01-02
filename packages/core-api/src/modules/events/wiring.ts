@@ -158,7 +158,7 @@ export interface EventPorts {
   readonly contestSetups: Pick<ContestSetupRepository, 'countSetups' | 'countSetupsOfSportLeague' | 'findContestTypesOfSetups' | 'findSlotDefinitionIdsOfTieredSetups' | 'hasSetupPickingPlayers'>;
   readonly contestConfigurations: Pick<ContestConfigurationRepository, 'findRulesByContests'>;
   readonly contestEntryRoundMatchPredictions: Pick<ContestEntryRoundMatchPredictionRepository, 'hasAnyOnMatch'>;
-  readonly contests: Pick<ContestRepository, 'countCancellationReach' | 'countOnEvent' | 'findBySportEvent' | 'findIdsCoveringSeasonSlot' | 'findRankedWeeksPastRemoval' | 'findSquaresOnGames' | 'findUnfinishedRankedContests' | 'lockRankedContestsOfWeek' | 'moveStatus' | 'recheckRemindersOnEvent'>;
+  readonly contests: Pick<ContestRepository, 'countCancellationReach' | 'countOnEvent' | 'findBySportEvent' | 'findRankedWeeksPastRemoval' | 'findSquaresOnGames' | 'findUnfinishedRankedContests' | 'lockRankedContestsOfWeek' | 'moveStatus' | 'recheckRemindersOnEvent'>;
   /** The contests on an event that have a board, whose boards show a field row's status move (#3300). */
   readonly emailMessages: Pick<EmailMessageRepository, 'findEventsToldOfMoveSince' | 'findLastToldStarts'>;
   readonly fieldGames: Pick<FieldGameRepository, 'applyResults' | 'findResults' | 'findRoundGame' | 'findRoundGameById' | 'findRoundGamesByIds' | 'findSideResults' | 'findStandings' | 'findStandingsOfRows' | 'hasFeedFinal' | 'hasUndecidedRounds'>;

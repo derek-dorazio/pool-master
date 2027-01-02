@@ -32,7 +32,6 @@ import { eventChangedJob, recordingSportEventChangedNotice } from '../../support
 import { expectDefined } from '../../support/expect-defined';
 import { DISCARD_BACKGROUND_JOB, RunAgainLater } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
 import { buildPlayerTierSetsJobHandler } from '../../../packages/core-api/src/modules/events/player-tier-sets-job';
-import { settleContestJobHandler } from '../../../packages/core-api/src/modules/contests/settle-slot-job-requests';
 import { recheckAllRemindersJobHandler, recheckEventRemindersJobHandler } from '../../../packages/core-api/src/modules/notifications/recheck-reminders-job';
 import { instanceOf } from '../../support/narrow';
 import { mockFn } from '../../support/mock-fn';
@@ -1073,29 +1072,6 @@ describe('The generated domain event table in docs/BACKGROUND-JOBS.md', () => {
 
 /** The box score read a waiting job answers, as `FinalBoxScoreWait` builds it. */
 const BOX_SCORE_READ: BackgroundJobRequest = { type: BackgroundJobType.SYNC_EVENT_BOX_SCORES, payload: {}, start: { trigger: JobTrigger.SYSTEM }, startedAs: JobStartedAs.FOLLOW_UP };
-
-describe('settleContestJobHandler', () => {
-  it.each([
-    ['a contest it completed', { slotsSettled: 1, standingsUpserted: 2, completed: true, waiting: null }, 2],
-    ['a contest still waiting for a slot', { slotsSettled: 1, standingsUpserted: 0, completed: false, waiting: null }, 1],
-  ])('settles %s at the job\'s settle time and reports each slot it froze, and the contest when it completed', async (_case, settled, changedCount) => {
-    const settleContest = jest.fn().mockResolvedValue({ contestId: 'contest-1', ...settled });
-
-    await expect(settleContestJobHandler({ settleContest })({ contestId: 'contest-1', settleAt: '2026-05-31T22:00:00.000Z' })).resolves.toEqual({ changedCount });
-    expect(settleContest).toHaveBeenCalledWith('contest-1', { settleAt: new Date('2026-05-31T22:00:00.000Z') });
-  });
-  it('runs again when a contest picking players waits on its Games\' final box scores, answering the reads it waits on and settling nothing until then', async () => {
-    const recheckAt = new Date('2026-05-31T22:02:00.000Z');
-    const settleContest = jest.fn().mockResolvedValue({ contestId: 'contest-1', slotsSettled: 0, standingsUpserted: 0, completed: false, waiting: { games: 1, recheckAt, readJobs: [BOX_SCORE_READ] } });
-
-    const answer = await settleContestJobHandler({ settleContest })({ contestId: 'contest-1', settleAt: '2026-05-31T22:00:00.000Z' });
-
-    expect(jobsOfAnswer(answer)).toEqual([BOX_SCORE_READ]);
-    const end = await endOfAnswer(answer);
-    expect(end).toBeInstanceOf(RunAgainLater);
-    expect(end).toMatchObject({ at: recheckAt });
-  });
-});
 
 describe('buildPlayerTierSetsJobHandler', () => {
   const RATED = '2027-01-10T12:00:00.000Z';

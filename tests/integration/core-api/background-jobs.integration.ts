@@ -10,7 +10,7 @@ import { asAppClient } from '../../support/prisma-double';
 import { outsideUnitOfWork } from '../../../packages/core-api/src/core/unit-of-work';
 import { JobStartedAs, BackgroundJobStatus, BackgroundJobType, JobErrorType, JobTrigger, ProviderCode, ReleaseAttemptOutcome, ReleaseCheckHold, ReleaseCheckKey, Sport, type ReleaseAttemptResult, type ReleaseCheck } from '@poolmaster/shared/domain';
 import { releaseSportEventJob, releaseSportEventJobHandler } from '../../../packages/core-api/src/modules/events/release-sport-event-job';
-import { integrationJobUnitOfWork, asWriteRouteCalls,
+import { integrationJobUnitOfWork, asWriteRouteCalls, jobDeliveryCalls,
   asWriteRoute,
   getAppPrisma,
   getPrisma,
@@ -68,7 +68,7 @@ function soonAfterQueued(): Date {
 
 /** The delivery port (#4552), each call in a unit of its own, as the runner gives it. */
 function delivery() {
-  return asWriteRouteCalls(integrationOwners().jobQueue.jobDelivery);
+  return jobDeliveryCalls();
 }
 
 function repository() {
@@ -352,9 +352,9 @@ describe('background job table (#1440)', () => {
 
 describe('the jobs a job\'s answer queues (#3152)', () => {
   const NEXT_RUN = new Date(Date.now() + 60 * MINUTE);
-  const queuedFollowers = () => getPrisma().backgroundJob.findMany({ where: { type: BackgroundJobType.SETTLE_CONTEST }, select: { status: true, dedupeKey: true, trigger: true } });
+  const queuedFollowers = () => getPrisma().backgroundJob.findMany({ where: { type: BackgroundJobType.RESETTLE_CONTEST }, select: { status: true, dedupeKey: true, trigger: true } });
 
-  /** A RECHECK_ALL_REMINDERS job (its handler and outcome share one unit of work) whose handler answers one SETTLE_CONTEST job. */
+  /** A RECHECK_ALL_REMINDERS job (its handler and outcome share one unit of work) whose handler answers one RESETTLE_CONTEST job. */
   function jobAnsweringOne(end: 'SUCCEEDS' | 'LOSES_ITS_CLAIM') {
     const { queue, runWith } = integrationBackgroundJobs();
     const runner = runWith({
@@ -364,7 +364,7 @@ describe('the jobs a job\'s answer queues (#3152)', () => {
           await getPrisma().backgroundJob.update({ where: { id: context.jobId }, data: { attempts: { increment: 1 } } });
         }
         return new QueuesJobs(
-          [queue.request(BackgroundJobType.SETTLE_CONTEST, { contestId: randomUUID(), settleAt: NEXT_RUN.toISOString() }, { runAt: NEXT_RUN, dedupeKey: `answered:${randomUUID()}` })],
+          [queue.request(BackgroundJobType.RESETTLE_CONTEST, { contestId: randomUUID(), seasonSlotId: randomUUID(), requestedAt: NEXT_RUN.toISOString() }, { runAt: NEXT_RUN, dedupeKey: `answered:${randomUUID()}` })],
           (queued) => ({ changedCount: queued }),
         );
       },

@@ -1,4 +1,4 @@
-import { BackgroundJobFinalFailure, BackgroundJobKind, BackgroundJobRerunBy, type BackgroundJobSubjectKind, BackgroundJobStatus, type BackgroundJobType, JobStartedAs, JobTrigger, ProviderSyncFindingSeverity, type JobErrorType } from '@poolmaster/contract';
+import { BackgroundJobFinalFailure, BackgroundJobKind, BackgroundJobRerunBy, type BackgroundJobStep, type BackgroundJobSubjectKind, BackgroundJobStatus, type BackgroundJobType, JobStartedAs, JobTrigger, ProviderSyncFindingSeverity, type JobErrorType } from '@poolmaster/contract';
 import type { BackgroundJobItemsAnswer } from './background-job-items';
 import type { BackgroundJobTypeDefinition } from './background-job-type-definition';
 import type { AnyStatusMove, StatusMove, StatusMoves } from './status-moves';
@@ -32,6 +32,13 @@ export interface BackgroundJob {
   result?: BackgroundJobResult;
   /** How many of its items were not done on its latest try (#4476). A figure beside the status, never the deciding fact. */
   itemErrorCount: number;
+  /**
+   * Which step a job with items is at (#4552): unset for a type with none. The job runner reads it
+   * to run the step it claimed; nothing else decides anything from it (`jobDueFor` says what is due).
+   */
+  step?: BackgroundJobStep;
+  /** How many items its list saved (#4552): written once with the list and never changed. Unset until then. */
+  itemCount?: number;
   /** What started it (#1861). */
   trigger: JobTrigger;
   /** Why it was queued (#4529): stated by the door that built its request. */

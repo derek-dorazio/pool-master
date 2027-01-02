@@ -687,6 +687,32 @@ provider loops, the email sender), and prod runs more than one task. So that a j
     type is the literal `true`: a type that is not safe does not compile, and the runner has no path
     for one. The first that is not widens the type, builds that path, and comes to architecture
     review with its reason (`workflow-rules.md` §2 *Architecture review before a cross-cutting change*).
+- **One cause on one subject is one job, and a set of subjects under it is its items** (#4476,
+  #4552). Work for the same cause on the same subject is one job: a Season slot that finished is
+  one settle job, and each contest covering it is a **job item** (`JobItem`, a row of `job_items`),
+  not a job of its own. A split into more job types is kept only for a real difference in who does
+  the work, when, or what happens on failure. Whether a timed sweep's jobs become one job with items
+  is a cost check for that sweep, not a flat rule.
+  - **Three steps, and the runner owns them.** A type whose items run together
+    (`BackgroundJobTypeDefinition.itemsRun`) registers `{ list, item, close? }` (`WithItems`, in
+    `modules/background-jobs/job-with-items.ts`). `list` names the items once, and the set is fixed
+    there; each item then runs `item` in a unit of work of its own, in the item slots, with its own
+    lease, tries and waits; when every item has ended the runner closes the job. The job's `step`
+    (`BackgroundJobStep`) says where it is, and only the claim (`jobDueFor` in `DueRowClaims`) reads it.
+  - **An item never writes a job's row and never lists items.** It answers what it did, the jobs
+    it queues (`JobItemQueues`) or that it waits (`RunAgainLater`), and the runner writes the item's
+    end. Items have no items.
+  - **Nothing reads the items to work out a job's end.** The runner writes the end once, at the
+    close, from one grouped count of the job's own items (`jobEndOfItems`): every item done is
+    completed, some failed is completed with item errors, every one failed is failed. There is no
+    counter on the job that items raise, and no reader works the end out from item rows.
+  - **One try mechanism.** Jobs and items share `JobTries` (what a throw, a wait, a lapsed lease
+    and a permanent failure do); a second copy of those rules is refused in review.
+  - **Every wait has a stated end.** An item that waits on something outside it names when the
+    wait ends and fails then with words a person can read ("The contest never went live"). The
+    bound is a product value beside the rule it belongs to (`contest-status.ts`), not environment tuning.
+  - **A close may run twice.** A lapsed lease or a throw runs it again, so a handler's `close`
+    is safe to repeat, like every handler.
 - **A job never calls the queue** (#3152). A handler whose run queues jobs (its own next run, or
   one job per contest, cup or league of its subject) builds the requests with `JobRequests` and
   answers them in `QueuesJobs`; the runner writes them with the job's outcome in one unit of

@@ -12,7 +12,11 @@ import type {
   BackgroundJobStatus,
   BackgroundJobSubjectKind,
   BackgroundJobType,
+  FirstFailedJobItem,
   JobErrorType,
+  JobItem,
+  JobItemCounts,
+  JobItemRequest,
 } from '../domain';
 
 /** How many jobs are on one scope: a sport league's own jobs, or an event's, or neither (#1881, #3309). */
@@ -24,6 +28,26 @@ export type BackgroundJobScopeCount = {
 
 /** One claim of a job: the job and the attempt the claim counted. */
 export type BackgroundJobClaim = Pick<BackgroundJob, 'id' | 'attempts'>;
+
+/** One claim of a job item: the item and the attempt the claim counted. */
+export type JobItemClaim = Pick<JobItem, 'id' | 'attempts'>;
+
+/** A claimed item with the job it is an item of: the job's type, payload and start say how it runs and who tries it again. */
+export interface ClaimedJobItem {
+  item: JobItem;
+  job: BackgroundJob;
+}
+
+/** How a job's items stand, as its close reads them: one grouped count, and the first failed item when any failed. */
+export interface JobItemsEnded {
+  counts: JobItemCounts;
+  /** The rows its SUCCEEDED items changed, summed. */
+  changedCount: number;
+  /** The error type of each FAILED item's last try. */
+  failedKinds: JobErrorType[];
+  /** The first item to fail, for the job's own error text; null when none failed. */
+  firstFailed: FirstFailedJobItem | null;
+}
 
 /** What a root admin's close of a FAILED job did (#3309). */
 export type BackgroundJobClose =
@@ -95,8 +119,58 @@ export interface BackgroundJobFailedWith {
   itemErrorCount?: number;
 }
 
+/**
+ * The delivery port of job items (#4552): what the job runner's item slots, and nothing else, are
+ * handed, through the job delivery port (`BackgroundJobDelivery.items`). An item's try ends through
+ * `TryDelivery`, as a job's does. It has no method that writes a job's row or lists items: only the
+ * job's own list step saves items (`BackgroundJobDelivery.markListed`), and only the job's close
+ * writes the job's end.
+ */
+export interface JobItemDelivery extends TryDelivery<JobItemClaim> {
+  /**
+   * Claims up to `limit` due items of any job, earliest due first: queued ones whose run time has
+   * come, and running ones whose lease ended (their task stopped mid-run). Each becomes RUNNING
+   * with one more attempt, started at `now`, leased until `leaseUntil`, and is answered with its
+   * job. Rows another task holds are passed over, so two tasks never claim one item. A fixed
+   * number of statements however many are claimed.
+   * Due: a queued item's run time, or a running item's lease end, has come: an item slot claims it.
+   * Cases:
+   * - due: a queued item whose time has come, and a running one whose lease ended, are claimed earliest first up to the limit
+   * - leaves-others: an item queued for later, one still leased, and a finished one are not claimed
+   */
+  claimDue(claim: { now: Date; limit: number; leaseUntil: Date }): Promise<ClaimedJobItem[]>;
+  /** SUCCEEDED at `completedAt` with how many rows it changed; an earlier try's error goes. Fenced to the claim, as every mark is. */
+  markSucceeded(claim: JobItemClaim, completedAt: Date, done: { changedCount: number }): Promise<boolean>;
+  /**
+   * How the job's items stand, for its close: one grouped count by status, what the done ones
+   * changed, each failed one's error type, and the first to fail when any did (one more read,
+   * only then). The job runner calls it at the close and nothing else does: no reader works a
+   * job's end out from its items.
+   * Cases:
+   * - counts: each of the job's items is counted in its status, with the done ones' changes summed
+   * - leaves-others: another job's items are not counted
+   * Don't use for: how a job ended. Use the job's status.
+   */
+  endedOf(jobId: string): Promise<JobItemsEnded>;
+}
+
 /** The delivery port of jobs (#4552): what the job runner, and nothing else, is handed. */
 export interface BackgroundJobDelivery extends TryDelivery<BackgroundJobClaim> {
+  /** The delivery port of the jobs' items: the item slots' claim and each item try's end. */
+  readonly items: JobItemDelivery;
+  /**
+   * The end of a job's list step (#4552), fenced to the claim that ran it: saves its items, each
+   * QUEUED and due at `now`, and moves the job to step ITEMS with how many there are, no lease
+   * and its attempts reset, so it waits on its items and the close's tries are its own. With no
+   * items it moves the job to step CLOSE, still claimed, for the caller to end at once. An item
+   * the job already holds is not written again: the set is fixed once listed. False, writing
+   * nothing, when this try no longer holds the claim.
+   * Cases:
+   * - items: the items are saved and the job waits on them at step ITEMS, with no lease
+   * - none: nothing is saved and the job moves to step CLOSE, still claimed
+   * - leaves-others: another job and its items are not touched
+   */
+  markListed(claim: BackgroundJobClaim, items: readonly JobItemRequest[], now: Date): Promise<boolean>;
   /** As `TryDelivery.markFailed`, and what a job that failed because not one of its items was done keeps with it. */
   markFailed(claim: BackgroundJobClaim, failed: { error: string; errorType: JobErrorType; completedAt: Date } & BackgroundJobFailedWith): Promise<boolean>;
   /**
@@ -104,7 +178,12 @@ export interface BackgroundJobDelivery extends TryDelivery<BackgroundJobClaim> {
    * running ones whose lease ended (their task stopped mid-run). Each becomes RUNNING with one
    * more attempt, started at `now` (#1861), leased until `leaseUntil`, and loses its dedupe key for good (a retry has none). Rows another task holds
    * are passed over, so two tasks never claim one job.
-   * Due: a queued job's run time, or a running job's lease end, has come: the runner claims it.
+   *
+   * A job waiting on its items (step ITEMS) holds no lease and is never claimed for a try. Once
+   * none of its items is QUEUED or RUNNING it is due for its close (#4552): the same claim takes
+   * it, in one guarded statement that sets its step to CLOSE with a lease and one more attempt,
+   * so two tasks never close one job. What a job is due for is one rule (`DueRowClaims`, `jobDueFor`).
+   * Due: a queued job's run time, or a running job's lease end, has come, or the last of its items ended: the runner claims it.
    */
   claimDue(claim: { now: Date; limit: number; leaseUntil: Date }): Promise<BackgroundJob[]>;
   /**
@@ -114,10 +193,11 @@ export interface BackgroundJobDelivery extends TryDelivery<BackgroundJobClaim> {
   markSucceeded(claim: BackgroundJobClaim, completedAt: Date, outcome: BackgroundJobOutcome): Promise<boolean>;
   /**
    * COMPLETED_WITH_ITEM_ERRORS at `completedAt` (#4476): the handler finished, some of its items
-   * were done and `itemErrorCount` were not, each kept on its result. Called only by the job runner,
+   * were done and `itemErrorCount` were not, each kept on its result, or as its own row for a job
+   * whose items are claimed (#4552), which keeps no list. Called only by the job runner,
    * when `endOfItems` says so: nothing else decides this end. Otherwise as `markSucceeded`.
    */
-  markCompletedWithItemErrors(claim: BackgroundJobClaim, completedAt: Date, outcome: BackgroundJobOutcome & { result: BackgroundJobResult; itemErrorCount: number }): Promise<boolean>;
+  markCompletedWithItemErrors(claim: BackgroundJobClaim, completedAt: Date, outcome: BackgroundJobOutcome & { itemErrorCount: number }): Promise<boolean>;
   /**
    * Deletes the job its try ran, leaving no row (#1865): for a try that did nothing worth showing
    * in Activity, such as a release check that held an event for the same reason as before.

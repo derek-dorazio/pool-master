@@ -110,6 +110,7 @@ import type {
 } from '@poolmaster/shared/db';
 import { DueRowClaims } from '../adapters/due-row-claims';
 import { PrismaAdminOverrideRepository, PrismaAdminOverrideSyncEffectWriter } from '../adapters/prisma-admin-override-repository';
+import { PrismaJobItemRepository } from '../adapters/prisma-job-item-repository';
 import { PrismaBackgroundJobRepository } from '../adapters/prisma-background-job-repository';
 import { PrismaBracketSeatRepository } from '../adapters/prisma-bracket-seat-repository';
 import { PrismaChampionshipEventReader } from '../adapters/prisma-championship-event-reader';
@@ -331,7 +332,8 @@ function buildEmailOwner(client: ClientFor<'email'>, claims: DueRowClaims) {
  * the change that caused it.
  */
 function buildJobQueueOwner(client: ClientFor<'jobQueue'>, claims: DueRowClaims, tuning: SystemTuning) {
-  const adapter = new PrismaBackgroundJobRepository(client, claims, { errorMaxChars: tuning.jobs.errorMaxChars }, backgroundJobTypeDefinitions);
+  const limits = { errorMaxChars: tuning.jobs.errorMaxChars };
+  const adapter = new PrismaBackgroundJobRepository(client, claims, limits, backgroundJobTypeDefinitions, new PrismaJobItemRepository(client, claims, limits));
   // The record port: what every service, handler, route and sweep is handed.
   const backgroundJobs: BackgroundJobRepository = adapter;
   // The delivery port (#4552): `index.ts` hands it to the job runner and to nothing else.

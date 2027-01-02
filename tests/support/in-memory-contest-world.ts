@@ -594,7 +594,7 @@ export class InMemoryContestWorld {
           && statuses.includes(contest.status)).sort(oldestFirst)
           .flatMap(({ id, squaresGame }) => (squaresGame === undefined ? [] : [{ id, sportEventRoundMatchGameId: squaresGame.sportEventRoundMatchGameId }])),
       countCancellationReach: unexercised('ContestRepository.countCancellationReach'),
-      findIdsCoveringSeasonSlot: unexercised('ContestRepository.findIdsCoveringSeasonSlot'),
+      findCoveringSeasonSlot: unexercised('ContestRepository.findCoveringSeasonSlot'),
       countCoveringSeasonSlot: unexercised('ContestRepository.countCoveringSeasonSlot'),
       countOnEvent: unexercised('ContestRepository.countOnEvent'),
       countFinishingWithSeasonSlot: unexercised('ContestRepository.countFinishingWithSeasonSlot'),

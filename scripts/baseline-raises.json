@@ -6143,6 +6143,48 @@
       "key": "EntryReminderSendError",
       "now": 0,
       "reason": "retired by #4456"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "SETTLE_CONTEST",
+      "now": 0,
+      "reason": "retired by #4552"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "settleContestJob",
+      "now": 0,
+      "reason": "retired by #4552"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "settleContestJobHandler",
+      "now": 0,
+      "reason": "retired by #4552"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "contestIdsToSettleOnSlot",
+      "now": 0,
+      "reason": "retired by #4552"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "findIdsCoveringSeasonSlot",
+      "now": 0,
+      "reason": "retired by #4552"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "settleSlotContests",
+      "now": 0,
+      "reason": "retired by #4552"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "settleUnplayedSlotContests",
+      "now": 0,
+      "reason": "retired by #4552"
     }
   ]
 }

@@ -1,4 +1,4 @@
-import type { BackgroundJobFinalFailure, JobItemKind, BackgroundJobKind, BackgroundJobRerunBy, BackgroundJobType, JobSchedule } from '@poolmaster/contract';
+import type { BackgroundJobFinalFailure, JobItemKind, JobItemsRun, BackgroundJobKind, BackgroundJobRerunBy, BackgroundJobType, JobSchedule } from '@poolmaster/contract';
 import type { JobScheduleQueueing } from './job-schedule-definition';
 // Type only: the list's value is the static adapter's to load (`static-data/README.md`).
 import type { BACKGROUND_JOB_TYPE_DEFINITIONS } from './static-data/background-job-type-definition';
@@ -51,6 +51,14 @@ export interface BackgroundJobTypeDefinition {
    */
   readonly items: JobItemKind;
   /**
+   * How the type's claimed items run (#4552), null for a type with none. A type names it exactly
+   * when its `items` are job items, rows the item slots claim (`JobItem`): its handler is then a
+   * `WithItems` (list, item, close) and no other shape compiles, and a type with none cannot be
+   * given one. TOGETHER: any free item slot claims the next due item. IN_TURN is not built, so an
+   * entry that says it does not compile (`BackgroundJobTypeDefinitionOf`) until #4493 builds it.
+   */
+  readonly itemsRun: JobItemsRun | null;
+  /**
    * Who runs a job of the type again after it FAILED (#4476): the queue, its schedule, or the person
    * who started it. The job runner reads it (`whoRerunsFailedJob`) and tries a failed job again only
    * for QUEUE. Not whether a second run is safe, which is `safeToRerun`. A job that ended
@@ -78,22 +86,39 @@ export interface BackgroundJobTypeDefinition {
    */
   readonly safeToRerun: true;
   /**
-   * Whether one try of the type commits more than once (an `InParts` job: each part its own unit of
-   * work), so a try can stop with some of its work saved. Such a type needs a `[stopped-halfway]`
+   * Whether a job of the type commits more than once: an `InParts` job, each part its own unit of
+   * work, or a job with claimed items (#4552), whose list, each item and close each commit. Either
+   * can stop with some of its work saved. Such a type needs a `[stopped-halfway]`
    * test (`rules/testing-rules.md` §8A), which `rules:check:job-repeat-tests` reads from here.
    */
   readonly commitsMoreThanOnce: boolean;
 }
 
-/** The job types whose definition names items, read from the list's type: only these handlers may answer item errors. */
+/**
+ * The job types whose handler answers its failed items itself, read from the list's type: those
+ * whose definition names items that are not claimed (an `InParts` job's parts). Only these handlers
+ * may answer item errors. A type with claimed items answers none: its items are rows.
+ */
 export type BackgroundJobTypeWithItems = {
-  [Type in BackgroundJobType]: (typeof BACKGROUND_JOB_TYPE_DEFINITIONS)[Type]['items'] extends typeof JobItemKind.NONE ? never : Type
+  [Type in BackgroundJobType]: (typeof BACKGROUND_JOB_TYPE_DEFINITIONS)[Type]['items'] extends typeof JobItemKind.NONE ? never
+    : (typeof BACKGROUND_JOB_TYPE_DEFINITIONS)[Type]['itemsRun'] extends null ? Type : never
 }[BackgroundJobType];
 
-/** The job types whose definition says one try commits more than once, read from the list's type: the types an `InParts` handler may run. */
-export type BackgroundJobTypeCommittingMoreThanOnce = {
-  [Type in BackgroundJobType]: (typeof BACKGROUND_JOB_TYPE_DEFINITIONS)[Type]['commitsMoreThanOnce'] extends true ? Type : never
+/**
+ * The job types whose definition names claimed items (#4552), read from the list's type: the types
+ * a `WithItems` handler runs, and the only handler shape such a type may have.
+ */
+export type BackgroundJobTypeWithClaimedItems = {
+  [Type in BackgroundJobType]: (typeof BACKGROUND_JOB_TYPE_DEFINITIONS)[Type]['itemsRun'] extends null ? never : Type
 }[BackgroundJobType];
+
+/**
+ * The job types an `InParts` handler may run, read from the list's type: those whose definition
+ * says a job commits more than once and names no claimed items.
+ */
+export type BackgroundJobTypeCommittingMoreThanOnce = Exclude<{
+  [Type in BackgroundJobType]: (typeof BACKGROUND_JOB_TYPE_DEFINITIONS)[Type]['commitsMoreThanOnce'] extends true ? Type : never
+}[BackgroundJobType], BackgroundJobTypeWithClaimedItems>;
 
 /** The job types whose definition says a failure for good needs a root admin, read from the list's type: no second list. */
 export type BackgroundJobTypeNeedingAdmin = {
@@ -101,11 +126,20 @@ export type BackgroundJobTypeNeedingAdmin = {
 }[BackgroundJobType];
 
 /**
- * What the list's entry for one job type must be (#4529): its own code, and schedules only where
+ * What the list's entry for one job type must be (#4529, #4552): its own code, a way its items run
+ * exactly when they are claimed, and schedules only where
  * a schedule runs a failed job again, each of which must be one that queues this type. The list is checked
  * against this per entry, so the compiler refuses a schedule that does not list the type.
  */
 export type BackgroundJobTypeDefinitionOf<Type extends BackgroundJobType> = BackgroundJobTypeDefinition & { readonly code: Type } & (
   | { readonly rerunBy: typeof BackgroundJobRerunBy.SCHEDULE; readonly schedules: readonly [JobScheduleQueueing<Type>, ...JobScheduleQueueing<Type>[]] }
   | { readonly rerunBy: typeof BackgroundJobRerunBy.QUEUE | typeof BackgroundJobRerunBy.STARTER; readonly schedules: readonly [] }
+) & (
+  // Items that are not job items: no item, or an `InParts` job's parts. Nothing claims them.
+  | { readonly items: UnclaimedJobItemKind; readonly itemsRun: null }
+  // Job items (#4552): claimed rows, so the job commits more than once. TOGETHER only: IN_TURN is not built (#4493).
+  | { readonly items: Exclude<JobItemKind, UnclaimedJobItemKind>; readonly itemsRun: typeof JobItemsRun.TOGETHER; readonly commitsMoreThanOnce: true }
 );
+
+/** The item kinds nothing claims: a job with no items, and an `InParts` job's parts. */
+type UnclaimedJobItemKind = typeof JobItemKind.NONE | typeof JobItemKind.PART;

@@ -527,13 +527,12 @@ export class PrismaContestRepository implements ContestRepository {
     return rows.flatMap(({ id, squaresGame }) => (squaresGame === null ? [] : [{ id, sportEventRoundMatchGameId: squaresGame.sportEventRoundMatchGameId }]));
   }
 
-  async findIdsCoveringSeasonSlot(seasonSlotId: string, statuses: readonly ContestStatus[]): Promise<string[]> {
-    const rows = await this.prisma.contest.findMany({
+  async findCoveringSeasonSlot(seasonSlotId: string, statuses: readonly ContestStatus[]): Promise<{ id: string; name: string }[]> {
+    return this.prisma.contest.findMany({
       where: contestsRunBySeasonSlotWhere(seasonSlotId, statuses),
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-      select: { id: true },
+      select: { id: true, name: true },
     });
-    return rows.map((row) => row.id);
   }
 
   async countCoveringSeasonSlot(seasonSlotId: string, statuses: readonly ContestStatus[]): Promise<ContestReach> {

@@ -24,5 +24,6 @@ export {
   type BackgroundJobHandlers,
   type BackgroundJobRunnerTuning,
 } from './background-job-runner';
+export { JobItemQueues, type JobItemAnswer, type JobItemContext, type JobListContext, type WithItems } from './job-with-items';
 export { BackgroundJobRetention } from './background-job-retention';
 export { BACKGROUND_JOB_PAYLOADS, BACKGROUND_JOB_SCOPES, type BackgroundJobPayload } from './background-job-payloads';

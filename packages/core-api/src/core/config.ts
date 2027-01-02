@@ -204,6 +204,12 @@ const SYSTEM_TUNING = {
   database: {
     /** A unit of work that holds its transaction this long is logged, whether a route's, a job's or a sweep's. */
     slowTransactionMs: wholeNumber(3_000, { min: 100, max: 10 * 60_000 }),
+    /**
+     * Connections of a task's pool the background work leaves for requests (#4552): the job slots
+     * and the item slots together may take the rest and no more, where the pool's size is stated
+     * (`connection_limit` on `DATABASE_URL`).
+     */
+    requestConnections: wholeNumber(4, { min: 1, max: 100 }),
   },
   /** How long an answer may be kept and served again. 0 keeps nothing, as the functional API lane runs. */
   cache: {
@@ -238,6 +244,12 @@ const SYSTEM_TUNING = {
   jobs: {
     /** Jobs a task runs at once: few, so a burst of jobs never takes the pool that serves requests. */
     concurrency: wholeNumber(2, { min: 1, max: 20 }),
+    /**
+     * Job items a task runs at once (#4552), in slots apart from the job slots, so a job with
+     * many items never holds up another job. Each holds one connection while its item runs: with
+     * `concurrency` it must leave `database.requestConnections` of the pool.
+     */
+    itemConcurrency: wholeNumber(2, { min: 1, max: 20 }),
     /**
      * The most tasks that run the background work at once (league model slice 1c). Each paces its
      * provider calls to an even share of a provider's rate limit, so this is at least the most a
@@ -645,8 +657,21 @@ export function readSystemConfig(env: NodeJS.ProcessEnv): SystemConfig {
   const environment = readAppEnv(env, problems);
   const credentials = readCredentials(env, environment, problems);
   const deployment = readDeployment(env, environment, problems);
+  // The job slots and the item slots each hold a connection while their work runs: together they
+  // must leave the pool what requests need, or a burst of items stalls every request (#4552).
+  const pool = connectionLimitOf(env.DATABASE_URL);
+  const slots = tuning.jobs.concurrency + tuning.jobs.itemConcurrency;
+  if (pool !== null && slots > pool - tuning.database.requestConnections) {
+    problems.push(`jobs.concurrency and jobs.itemConcurrency together (${String(slots)}) must leave database.requestConnections (${String(tuning.database.requestConnections)}) of the ${String(pool)} connections DATABASE_URL's connection_limit allows`);
+  }
   if (problems.length > 0) throw new SystemConfigError(problems);
   return { tuning, credentials, deployment };
+}
+
+/** The pool size a connection string states (`connection_limit`), or null where it states none and the client chooses. */
+function connectionLimitOf(databaseUrl: string | undefined): number | null {
+  const stated = /[?&]connection_limit=(\d+)(?:&|$)/.exec(databaseUrl ?? '')?.[1];
+  return stated === undefined ? null : Number(stated);
 }
 
 // ---------------------------------------------------------------------------

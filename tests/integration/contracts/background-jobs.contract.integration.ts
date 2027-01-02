@@ -4,11 +4,11 @@
  */
 import { randomUUID } from 'node:crypto';
 import { keptItemErrorsIn } from '../../support/kept-item-errors';
-import type { BackgroundJobDelivery, BackgroundJobRepository } from '@poolmaster/shared/db';
-import { JobStartedAs, BackgroundJobStatus, BackgroundJobType, JobErrorType, keptItemErrors, type BackgroundJobItemError, type BackgroundJobRequest } from '@poolmaster/shared/domain';
+import type { BackgroundJobDelivery, BackgroundJobRepository, ClaimedJobItem } from '@poolmaster/shared/db';
+import { JobStartedAs, BackgroundJobStatus, BackgroundJobStep, BackgroundJobSubjectKind, BackgroundJobType, JobErrorType, JobItemStatus, keptItemErrors, type BackgroundJobItemError, type BackgroundJobRequest, type JobItemRequest } from '@poolmaster/shared/domain';
 import { expectDefined } from '../../support/expect-defined';
 import { inMemoryBackgroundJobs, TEST_JOB_START } from '../../support/in-memory-background-jobs';
-import { asWriteRouteCalls, createTestUser, getPrisma, setupIntegrationTests, teardownIntegrationTests, integrationOwners } from '../helpers';
+import { asWriteRouteCalls, jobDeliveryCalls, createTestUser, getPrisma, setupIntegrationTests, teardownIntegrationTests, integrationOwners } from '../helpers';
 import { describeRepositoryContract } from '../repository-contract';
 
 beforeAll(() => setupIntegrationTests());
@@ -42,7 +42,44 @@ interface JobsWorld {
   state: (id: string) => Promise<JobState | null>;
   /** A user who may close a failed job: a stored one in Postgres, where the closer is a foreign key. */
   closer: string;
+  /** The stored job's step, item count and lease (#4552): read beside the port, never through it. */
+  step: (id: string) => Promise<{ status: string; step: string | null; itemCount: number | null; attempts: number; leased: boolean } | null>;
+  /** The stored items of a job, in the order listed. */
+  itemsOf: (jobId: string) => Promise<ItemState[]>;
 }
+
+interface ItemState {
+  name: string;
+  subjectId: string | null;
+  status: string;
+  attempts: number;
+  runAt: Date;
+  leased: boolean;
+  completedAt: Date | null;
+  changedCount: number | null;
+  errorType: string | null;
+  lastError: string | null;
+}
+
+/** A job whose type has claimed items: a slot's settle. */
+const withItems = (): Partial<BackgroundJobRequest> => ({ type: BackgroundJobType.SETTLE_SLOT_CONTESTS, payload: { seasonSlotId: randomUUID(), settleAt: NOW.toISOString() } });
+
+/** `count` items, each about a contest of its own. */
+const itemsNamed = (...names: string[]): JobItemRequest[] => names.map((name) => ({ subject: { kind: BackgroundJobSubjectKind.CONTEST, id: randomUUID() }, name }));
+
+/** A job with items queued, claimed and listed: it waits on its items. Answers its id. */
+async function listed(world: Pick<JobsWorld, 'jobs' | 'delivery'>, items: readonly JobItemRequest[], at: Date = NOW): Promise<string> {
+  const claim = await claimed(world, withItems());
+  expect(await world.delivery.markListed(claim, items, at)).toBe(true);
+  return claim.id;
+}
+
+/** Claims every due item at `at`, leased for ten minutes from it. */
+const claimItems = (delivery: BackgroundJobDelivery, at: Date = NOW, limit = 50): Promise<ClaimedJobItem[]> =>
+  delivery.items.claimDue({ now: at, limit, leaseUntil: new Date(at.getTime() + 10 * MINUTE) });
+
+/** The claimed item of that name. */
+const named = (claims: readonly ClaimedJobItem[], name: string) => expectDefined(claims.find((claim) => claim.item.name === name)).item;
 
 function request(overrides: Partial<BackgroundJobRequest> = {}): BackgroundJobRequest {
   return {
@@ -73,12 +110,28 @@ describeRepositoryContract<JobsWorld>(
       await getPrisma().backgroundJob.deleteMany();
       return {
         jobs: asWriteRouteCalls(integrationOwners().jobQueue.backgroundJobs),
-        delivery: asWriteRouteCalls(integrationOwners().jobQueue.jobDelivery),
+        delivery: jobDeliveryCalls(),
         state: async (id) => getPrisma().backgroundJob.findUnique({
           where: { id },
           select: { status: true, attempts: true, runAt: true, lastError: true, errorType: true, completedAt: true, itemErrorCount: true, changedCount: true, result: true },
         }),
         closer: (await createTestUser()).user.id,
+        step: async (id) => {
+          const row = await getPrisma().backgroundJob.findUnique({ where: { id }, select: { status: true, step: true, itemCount: true, attempts: true, leaseUntil: true } });
+          return row ? { status: row.status, step: row.step, itemCount: row.itemCount, attempts: row.attempts, leased: row.leaseUntil !== null } : null;
+        },
+        itemsOf: async (jobId) => (await getPrisma().jobItem.findMany({ where: { jobId }, orderBy: [{ createdAt: 'asc' }, { name: 'asc' }] })).map((row) => ({
+          name: row.name,
+          subjectId: row.subjectId,
+          status: row.status,
+          attempts: row.attempts,
+          runAt: row.runAt,
+          leased: row.leaseUntil !== null,
+          completedAt: row.completedAt,
+          changedCount: row.changedCount,
+          errorType: row.errorType,
+          lastError: row.lastError,
+        })),
       };
     },
     inMemory: () => {
@@ -101,6 +154,22 @@ describeRepositoryContract<JobsWorld>(
           } : null;
         },
         closer: randomUUID(),
+        step: async (id) => {
+          const row = jobs.rows.find((candidate) => candidate.id === id);
+          return row ? { status: row.status, step: row.step ?? null, itemCount: row.itemCount ?? null, attempts: row.attempts, leased: row.leaseUntil !== undefined } : null;
+        },
+        itemsOf: async (jobId) => jobs.itemRows.filter((item) => item.jobId === jobId).sort((a, b) => a.name.localeCompare(b.name)).map((row) => ({
+          name: row.name,
+          subjectId: row.subject.id ?? null,
+          status: row.status,
+          attempts: row.attempts,
+          runAt: row.runAt,
+          leased: row.leaseUntil !== undefined,
+          completedAt: row.completedAt ?? null,
+          changedCount: row.changedCount ?? null,
+          errorType: row.errorType ?? null,
+          lastError: row.lastError ?? null,
+        })),
       };
     },
   },
@@ -189,7 +258,7 @@ describeRepositoryContract<JobsWorld>(
       });
     });
 
-    describe('BackgroundJobRepository.claimDue', () => {
+    describe('BackgroundJobDelivery.claimDue', () => {
       it('[leaves-others] claims due queued jobs earliest first up to the limit, and one whose lease ended, never one queued for later or still leased', async () => {
         const { jobs, delivery, state } = world();
         const leased = await claimed(world(), { runAt: minutesFromNow(-60) });
@@ -208,7 +277,7 @@ describeRepositoryContract<JobsWorld>(
       });
     });
 
-    describe('BackgroundJobRepository.markSucceeded', () => {
+    describe('BackgroundJobDelivery.markSucceeded', () => {
       it('ends the try succeeded with no item error count', async () => {
         const { delivery, state } = world();
         const claim = await claimed(world());
@@ -235,7 +304,7 @@ describeRepositoryContract<JobsWorld>(
       });
     });
 
-    describe('BackgroundJobRepository.markCompletedWithItemErrors', () => {
+    describe('BackgroundJobDelivery.markCompletedWithItemErrors', () => {
       const outcome = { changedCount: 2, result: { syncRunId: 'run-1', ...keptItemErrors([ITEM]) }, itemErrorCount: 1 };
 
       it('ends the running try completed with item errors, keeping its count, what it changed and its result, and refuses a stale claim', async () => {
@@ -266,7 +335,7 @@ describeRepositoryContract<JobsWorld>(
       });
     });
 
-    describe('BackgroundJobRepository.renewLease', () => {
+    describe('TryDelivery.renewLease, of a job\'s try', () => {
       it('holds the claim of the running try, and refuses one whose attempt was claimed again', async () => {
         const { delivery } = world();
         const stale = await claimed(world());
@@ -277,7 +346,7 @@ describeRepositoryContract<JobsWorld>(
       });
     });
 
-    describe('BackgroundJobRepository.markRetry', () => {
+    describe('TryDelivery.markRetry, of a job\'s try', () => {
       it('puts the running try back in the queue at its run time with its error, and refuses a finished job', async () => {
         const { delivery, state } = world();
         const claim = await claimed(world());
@@ -287,7 +356,7 @@ describeRepositoryContract<JobsWorld>(
       });
     });
 
-    describe('BackgroundJobRepository.markDeferred', () => {
+    describe('TryDelivery.markDeferred, of a job\'s try', () => {
       it('hands the attempt back with the try\'s error, and refuses a stale claim', async () => {
         const { delivery, state } = world();
         const claim = await claimed(world());
@@ -297,7 +366,7 @@ describeRepositoryContract<JobsWorld>(
       });
     });
 
-    describe('BackgroundJobRepository.markWaiting', () => {
+    describe('TryDelivery.markWaiting, of a job\'s try', () => {
       it('hands the attempt back with no error, and refuses a stale claim', async () => {
         const { delivery, state } = world();
         const claim = await claimed(world());
@@ -309,7 +378,7 @@ describeRepositoryContract<JobsWorld>(
       });
     });
 
-    describe('BackgroundJobRepository.markFailed', () => {
+    describe('BackgroundJobDelivery.markFailed', () => {
       it('fails the running try for good, and refuses a stale claim', async () => {
         const { delivery, state } = world();
         const claim = await claimed(world());
@@ -366,7 +435,7 @@ describeRepositoryContract<JobsWorld>(
       });
     });
 
-    describe('BackgroundJobRepository.deleteClaimed', () => {
+    describe('BackgroundJobDelivery.deleteClaimed', () => {
       it('[leaves-others] deletes the job its running try claimed and nothing else, and refuses a stale claim', async () => {
         const { delivery, state } = world();
         const stale = await claimed(world());
@@ -375,6 +444,255 @@ describeRepositoryContract<JobsWorld>(
         expect(await delivery.deleteClaimed(stale)).toBe(true);
         expect(await state(stale.id)).toBeNull();
         expect(await state(other.id)).not.toBeNull();
+      });
+    });
+
+    describe('BackgroundJobDelivery.markListed (#4552)', () => {
+      it('queues a job whose type has claimed items at its list step, and a job of any other type with no step', async () => {
+        const { jobs, step } = world();
+        expect(await step(await queued(jobs, withItems()))).toMatchObject({ status: BackgroundJobStatus.QUEUED, step: BackgroundJobStep.LIST, itemCount: null });
+        expect(await step(await queued(jobs))).toMatchObject({ step: null, itemCount: null });
+      });
+
+      it('[items] [leaves-others] saves each item queued and due at the listing, and moves its job to wait on them with no lease and its tries counted afresh, leaving another job and its items alone', async () => {
+        const { jobs, delivery, step, itemsOf } = world();
+        const other = await listed({ jobs, delivery }, itemsNamed('Other pool'));
+        const claim = await claimed({ jobs, delivery }, withItems());
+        const items = itemsNamed('Alpha pool', 'Bravo pool');
+
+        expect(await delivery.markListed(claim, items, minutesFromNow(1))).toBe(true);
+
+        expect(await step(claim.id)).toEqual({ status: BackgroundJobStatus.RUNNING, step: BackgroundJobStep.ITEMS, itemCount: 2, attempts: 0, leased: false });
+        expect(await itemsOf(claim.id)).toEqual(items.map((item) => ({
+          name: item.name, subjectId: item.subject.id, status: JobItemStatus.QUEUED, attempts: 0, runAt: minutesFromNow(1), leased: false, completedAt: null, changedCount: null, errorType: null, lastError: null,
+        })));
+        expect(await step(other)).toMatchObject({ step: BackgroundJobStep.ITEMS, itemCount: 1 });
+        expect((await itemsOf(other)).map((item) => item.name)).toEqual(['Other pool']);
+      });
+
+      it('[none] moves a job that lists nothing straight to its close, still running on its claim, with an item count of 0', async () => {
+        const { jobs, delivery, step, itemsOf } = world();
+        const claim = await claimed({ jobs, delivery }, withItems());
+
+        expect(await delivery.markListed(claim, [], NOW)).toBe(true);
+
+        expect(await step(claim.id)).toEqual({ status: BackgroundJobStatus.RUNNING, step: BackgroundJobStep.CLOSE, itemCount: 0, attempts: 1, leased: true });
+        expect(await itemsOf(claim.id)).toEqual([]);
+        expect(await delivery.markSucceeded(claim, NOW, { changedCount: 0 })).toBe(true);
+      });
+
+      it('saves nothing on a claim that is no longer the running try, and lists a job once: a second list adds no item', async () => {
+        const { jobs, delivery, step, itemsOf } = world();
+        const claim = await claimed({ jobs, delivery }, withItems());
+
+        expect(await delivery.markListed({ id: claim.id, attempts: claim.attempts + 1 }, itemsNamed('Stale pool'), NOW)).toBe(false);
+        expect(await itemsOf(claim.id)).toEqual([]);
+        expect(await step(claim.id)).toMatchObject({ step: BackgroundJobStep.LIST, itemCount: null });
+
+        expect(await delivery.markListed(claim, itemsNamed('Alpha pool'), NOW)).toBe(true);
+        expect(await delivery.markListed(claim, itemsNamed('Later pool'), NOW)).toBe(false);
+        expect((await itemsOf(claim.id)).map((item) => item.name)).toEqual(['Alpha pool']);
+        expect(await step(claim.id)).toMatchObject({ itemCount: 1 });
+      });
+    });
+
+    describe('BackgroundJobDelivery.claimDue for a job with items (#4552)', () => {
+      it('[leaves-others] never claims a job that waits on its items, however long, while one is queued or running, and claims it for its close once the last has ended, leaving a job still waiting alone', async () => {
+        const { jobs, delivery, step } = world();
+        const waiting = await listed({ jobs, delivery }, itemsNamed('Still running'));
+        const jobId = await listed({ jobs, delivery }, itemsNamed('Alpha pool', 'Bravo pool'));
+        const muchLater = minutesFromNow(24 * 60);
+        const claims = (await claimItems(delivery)).filter((claim) => claim.job.id === jobId);
+
+        // Both running, then one ended and one waiting for a retry: still nothing to close.
+        expect(await delivery.claimDue({ now: muchLater, limit: 5, leaseUntil: minutesFromNow(24 * 60 + 10) })).toEqual([]);
+        expect(await delivery.items.markSucceeded(named(claims, 'Alpha pool'), NOW, { changedCount: 1 })).toBe(true);
+        expect(await delivery.items.markRetry(named(claims, 'Bravo pool'), { runAt: minutesFromNow(48 * 60), error: 'No standings', errorType: JobErrorType.BAD_DATA })).toBe(true);
+        expect(await delivery.claimDue({ now: muchLater, limit: 5, leaseUntil: minutesFromNow(24 * 60 + 10) })).toEqual([]);
+
+        const [retried] = (await claimItems(delivery, minutesFromNow(48 * 60))).filter((claim) => claim.job.id === jobId);
+        expect(await delivery.items.markFailed(expectDefined(retried).item, { error: 'No standings', errorType: JobErrorType.BAD_DATA, completedAt: minutesFromNow(48 * 60) })).toBe(true);
+        const closing = await delivery.claimDue({ now: NOW, limit: 5, leaseUntil: minutesFromNow(10) });
+
+        expect(closing.map((job) => [job.id, job.step, job.attempts, job.itemCount])).toEqual([[jobId, BackgroundJobStep.CLOSE, 1, 2]]);
+        expect(await step(jobId)).toEqual({ status: BackgroundJobStatus.RUNNING, step: BackgroundJobStep.CLOSE, itemCount: 2, attempts: 1, leased: true });
+        expect(await step(waiting)).toMatchObject({ step: BackgroundJobStep.ITEMS, leased: false });
+      });
+
+      it('claims a job for its close once: a second claim while the close holds its lease answers nothing, and one after its lease lapsed claims the close again as a new try', async () => {
+        const { jobs, delivery } = world();
+        const jobId = await listed({ jobs, delivery }, itemsNamed('Alpha pool'));
+        const [item] = await claimItems(delivery);
+        await delivery.items.markSucceeded(expectDefined(item).item, NOW, { changedCount: 1 });
+
+        const first = await delivery.claimDue({ now: NOW, limit: 5, leaseUntil: minutesFromNow(10) });
+        const second = await delivery.claimDue({ now: minutesFromNow(5), limit: 5, leaseUntil: minutesFromNow(15) });
+        const lapsed = await delivery.claimDue({ now: minutesFromNow(11), limit: 5, leaseUntil: minutesFromNow(21) });
+
+        expect(first.map((job) => job.id)).toEqual([jobId]);
+        expect(second).toEqual([]);
+        expect(lapsed.map((job) => [job.id, job.step, job.attempts])).toEqual([[jobId, BackgroundJobStep.CLOSE, 2]]);
+        // The first close's claim is stale now: it can no longer end the job.
+        expect(await delivery.markSucceeded(expectDefined(first[0]), NOW, { changedCount: 1 })).toBe(false);
+      });
+
+      it('queues a close that threw again at its close step, so its retry closes and never lists a second time', async () => {
+        const { jobs, delivery, step, itemsOf } = world();
+        const jobId = await listed({ jobs, delivery }, itemsNamed('Alpha pool'));
+        const [item] = await claimItems(delivery);
+        await delivery.items.markSucceeded(expectDefined(item).item, NOW, { changedCount: 1 });
+        const [close] = await delivery.claimDue({ now: NOW, limit: 5, leaseUntil: minutesFromNow(10) });
+
+        expect(await delivery.markRetry(expectDefined(close), { runAt: minutesFromNow(1), error: 'connection lost', errorType: JobErrorType.OTHER })).toBe(true);
+        expect(await step(jobId)).toMatchObject({ status: BackgroundJobStatus.QUEUED, step: BackgroundJobStep.CLOSE });
+        const again = await delivery.claimDue({ now: minutesFromNow(1), limit: 5, leaseUntil: minutesFromNow(11) });
+
+        expect(again.map((job) => [job.id, job.step])).toEqual([[jobId, BackgroundJobStep.CLOSE]]);
+        expect(await delivery.markListed(expectDefined(again[0]), itemsNamed('Second listing'), NOW)).toBe(false);
+        expect((await itemsOf(jobId)).map((each) => each.name)).toEqual(['Alpha pool']);
+      });
+    });
+
+    describe('JobItemDelivery.claimDue (#4552)', () => {
+      it('[due] [leaves-others] claims due queued items earliest first up to the limit, each with its job, and a running one whose lease ended, never one due later, still leased or ended', async () => {
+        const { jobs, delivery, itemsOf } = world();
+        const jobId = await listed({ jobs, delivery }, itemsNamed('Alpha pool', 'Bravo pool', 'Charlie pool', 'Delta pool'));
+        const first = await claimItems(delivery, NOW, 4);
+        await delivery.items.markSucceeded(named(first, 'Alpha pool'), NOW, { changedCount: 1 });
+        await delivery.items.markRetry(named(first, 'Bravo pool'), { runAt: minutesFromNow(30), error: 'later', errorType: JobErrorType.OTHER });
+        await delivery.items.markRetry(named(first, 'Charlie pool'), { runAt: minutesFromNow(2), error: 'soon', errorType: JobErrorType.OTHER });
+        // Delta stays running; its lease ends ten minutes on.
+
+        const early = await claimItems(delivery, minutesFromNow(5), 1);
+        const late = await claimItems(delivery, minutesFromNow(11));
+
+        expect(first.map((claim) => [claim.item.status, claim.item.attempts, claim.job.id, claim.job.type])).toEqual(Array(4).fill([JobItemStatus.RUNNING, 1, jobId, BackgroundJobType.SETTLE_SLOT_CONTESTS]));
+        expect(early.map((claim) => [claim.item.name, claim.item.attempts])).toEqual([['Charlie pool', 2]]);
+        expect(late.map((claim) => [claim.item.name, claim.item.attempts])).toEqual([['Delta pool', 2]]);
+        expect((await itemsOf(jobId)).map((item) => [item.name, item.status, item.attempts])).toEqual([
+          ['Alpha pool', JobItemStatus.SUCCEEDED, 1],
+          ['Bravo pool', JobItemStatus.QUEUED, 1],
+          ['Charlie pool', JobItemStatus.RUNNING, 2],
+          ['Delta pool', JobItemStatus.RUNNING, 2],
+        ]);
+      });
+
+      it('hands one item to one claim: two claims made one after the other never share an item', async () => {
+        const { jobs, delivery } = world();
+        await listed({ jobs, delivery }, itemsNamed('Alpha pool', 'Bravo pool', 'Charlie pool'));
+
+        const [one, two] = [await claimItems(delivery, NOW, 2), await claimItems(delivery, NOW, 2)];
+
+        expect([one.length, two.length]).toEqual([2, 1]);
+        expect(new Set([...one, ...two].map((claim) => claim.item.id)).size).toBe(3);
+      });
+    });
+
+    describe('JobItemDelivery: the ends of an item\'s try (#4552)', () => {
+      /** A job of two items, both claimed: the one under test, and the other the mark must leave alone. */
+      async function twoRunning({ jobs, delivery }: Pick<JobsWorld, 'jobs' | 'delivery'>) {
+        const jobId = await listed({ jobs, delivery }, itemsNamed('Alpha pool', 'Other pool'));
+        const claims = await claimItems(delivery);
+        return { jobId, item: named(claims, 'Alpha pool') };
+      }
+      const untouched = { name: 'Other pool', status: JobItemStatus.RUNNING, attempts: 1, leased: true };
+
+      it('[leaves-others] JobItemDelivery.markSucceeded ends the running try done with what it changed, refuses a stale claim, and leaves the job\'s other item and the job alone', async () => {
+        const { jobs, delivery, itemsOf, step } = world();
+        const { jobId, item } = await twoRunning({ jobs, delivery });
+
+        expect(await delivery.items.markSucceeded({ id: item.id, attempts: item.attempts + 1 }, NOW, { changedCount: 9 })).toBe(false);
+        expect(await delivery.items.markSucceeded(item, minutesFromNow(1), { changedCount: 3 })).toBe(true);
+        expect(await delivery.items.markSucceeded(item, minutesFromNow(2), { changedCount: 9 })).toBe(false);
+
+        const [alpha, other] = await itemsOf(jobId);
+        expect(alpha).toMatchObject({ status: JobItemStatus.SUCCEEDED, completedAt: minutesFromNow(1), changedCount: 3, leased: false, lastError: null, errorType: null });
+        expect(other).toMatchObject(untouched);
+        expect(await step(jobId)).toMatchObject({ status: BackgroundJobStatus.RUNNING, step: BackgroundJobStep.ITEMS });
+      });
+
+      it('[leaves-others] TryDelivery.markFailed ends the running try failed for good with its error, refuses a stale claim, and leaves the job\'s other item and the job alone', async () => {
+        const { jobs, delivery, itemsOf, step } = world();
+        const { jobId, item } = await twoRunning({ jobs, delivery });
+
+        expect(await delivery.items.markFailed({ id: item.id, attempts: item.attempts + 1 }, { error: 'stale', errorType: JobErrorType.BAD_DATA, completedAt: NOW })).toBe(false);
+        expect(await delivery.items.markFailed(item, { error: 'The contest never went live', errorType: JobErrorType.BAD_DATA, completedAt: minutesFromNow(1) })).toBe(true);
+
+        const [alpha, other] = await itemsOf(jobId);
+        expect(alpha).toMatchObject({ status: JobItemStatus.FAILED, completedAt: minutesFromNow(1), lastError: 'The contest never went live', errorType: JobErrorType.BAD_DATA, leased: false, changedCount: null });
+        expect(other).toMatchObject(untouched);
+        expect(await step(jobId)).toMatchObject({ status: BackgroundJobStatus.RUNNING, step: BackgroundJobStep.ITEMS });
+        // Failed is final: nothing claims or ends it again.
+        expect((await claimItems(delivery, minutesFromNow(60))).map((claim) => claim.item.name)).toEqual(['Other pool']);
+      });
+
+      it('[leaves-others] TryDelivery.markRetry puts the running try back in the queue at its run time with its error and its try counted, refusing a stale claim and leaving the other item alone', async () => {
+        const { jobs, delivery, itemsOf } = world();
+        const { jobId, item } = await twoRunning({ jobs, delivery });
+
+        expect(await delivery.items.markRetry({ id: item.id, attempts: item.attempts + 1 }, { runAt: minutesFromNow(1), error: 'stale', errorType: JobErrorType.OTHER })).toBe(false);
+        expect(await delivery.items.markRetry(item, { runAt: minutesFromNow(1), error: 'connection lost', errorType: JobErrorType.OTHER })).toBe(true);
+
+        const [alpha, other] = await itemsOf(jobId);
+        expect(alpha).toMatchObject({ status: JobItemStatus.QUEUED, attempts: 1, runAt: minutesFromNow(1), lastError: 'connection lost', errorType: JobErrorType.OTHER, leased: false, completedAt: null });
+        expect(other).toMatchObject(untouched);
+      });
+
+      it('[leaves-others] TryDelivery.markDeferred hands the try back with its error and TryDelivery.markWaiting hands it back with none, neither counting as a try, each refusing a stale claim and leaving the other item alone', async () => {
+        const { jobs, delivery, itemsOf } = world();
+        const { jobId, item } = await twoRunning({ jobs, delivery });
+
+        expect(await delivery.items.markDeferred({ id: item.id, attempts: item.attempts + 1 }, { runAt: minutesFromNow(1), error: 'stale', errorType: JobErrorType.RATE_LIMITED })).toBe(false);
+        expect(await delivery.items.markDeferred(item, { runAt: minutesFromNow(1), error: 'Too many requests', errorType: JobErrorType.RATE_LIMITED })).toBe(true);
+        expect((await itemsOf(jobId))[0]).toMatchObject({ status: JobItemStatus.QUEUED, attempts: 0, runAt: minutesFromNow(1), lastError: 'Too many requests', errorType: JobErrorType.RATE_LIMITED, leased: false });
+
+        const [again] = await claimItems(delivery, minutesFromNow(1));
+        expect(await delivery.items.markWaiting({ id: expectDefined(again).item.id, attempts: 5 }, { runAt: minutesFromNow(3) })).toBe(false);
+        expect(await delivery.items.markWaiting(expectDefined(again).item, { runAt: minutesFromNow(3) })).toBe(true);
+
+        const [alpha, other] = await itemsOf(jobId);
+        expect(alpha).toMatchObject({ status: JobItemStatus.QUEUED, attempts: 0, runAt: minutesFromNow(3), lastError: null, errorType: null, leased: false });
+        expect(other).toMatchObject(untouched);
+      });
+
+      it('TryDelivery.renewLease holds the claim of the running try for longer, and refuses one whose item was claimed again', async () => {
+        const { jobs, delivery } = world();
+        const { item } = await twoRunning({ jobs, delivery });
+
+        expect(await delivery.items.renewLease(item, minutesFromNow(30))).toBe(true);
+        expect((await claimItems(delivery, minutesFromNow(20))).map((claim) => claim.item.name)).toEqual(['Other pool']);
+        const [reclaimed] = await claimItems(delivery, minutesFromNow(31));
+        expect(expectDefined(reclaimed).item).toMatchObject({ id: item.id, attempts: 2 });
+        expect(await delivery.items.renewLease(item, minutesFromNow(60))).toBe(false);
+      });
+    });
+
+    describe('JobItemDelivery.endedOf (#4552)', () => {
+      it('[counts] [leaves-others] counts the job\'s own items by status, sums what the done ones changed, and names each failed item\'s error kind and the first to fail, counting no other job\'s item', async () => {
+        const { jobs, delivery } = world();
+        await listed({ jobs, delivery }, itemsNamed('Other one', 'Other two'));
+        const jobId = await listed({ jobs, delivery }, itemsNamed('Alpha pool', 'Bravo pool', 'Charlie pool', 'Delta pool', 'Echo pool'), minutesFromNow(1));
+        const claims = (await claimItems(delivery, minutesFromNow(1))).filter((claim) => claim.job.id === jobId);
+        await delivery.items.markSucceeded(named(claims, 'Alpha pool'), minutesFromNow(2), { changedCount: 2 });
+        await delivery.items.markSucceeded(named(claims, 'Bravo pool'), minutesFromNow(2), { changedCount: 3 });
+        await delivery.items.markFailed(named(claims, 'Charlie pool'), { error: 'Final box scores never arrived', errorType: JobErrorType.BAD_DATA, completedAt: minutesFromNow(4) });
+        await delivery.items.markFailed(named(claims, 'Delta pool'), { error: 'The contest never went live', errorType: JobErrorType.TIMEOUT, completedAt: minutesFromNow(3) });
+        await delivery.items.markRetry(named(claims, 'Echo pool'), { runAt: minutesFromNow(9), error: 'connection lost', errorType: JobErrorType.OTHER });
+
+        const ended = await delivery.items.endedOf(jobId);
+
+        expect(ended.counts).toEqual({ QUEUED: 1, RUNNING: 0, SUCCEEDED: 2, FAILED: 2 });
+        expect(ended.changedCount).toBe(5);
+        expect([...ended.failedKinds].sort()).toEqual([JobErrorType.BAD_DATA, JobErrorType.TIMEOUT]);
+        expect(ended.firstFailed).toEqual({ name: 'Delta pool', errorType: JobErrorType.TIMEOUT, lastError: 'The contest never went live' });
+      });
+
+      it('answers no failed item and nothing changed for a job whose items are all still to run, and all zeros for a job with none', async () => {
+        const { jobs, delivery } = world();
+        const jobId = await listed({ jobs, delivery }, itemsNamed('Alpha pool'));
+
+        expect(await delivery.items.endedOf(jobId)).toEqual({ counts: { QUEUED: 1, RUNNING: 0, SUCCEEDED: 0, FAILED: 0 }, changedCount: 0, failedKinds: [], firstFailed: null });
+        expect(await delivery.items.endedOf(randomUUID())).toEqual({ counts: { QUEUED: 0, RUNNING: 0, SUCCEEDED: 0, FAILED: 0 }, changedCount: 0, failedKinds: [], firstFailed: null });
       });
     });
 

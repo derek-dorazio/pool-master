@@ -57,7 +57,7 @@ function setup({ status = SeasonSlotStatus.COMPLETED, candidates = [candidate('c
     // The same contests, counted: the adapter counts by the filter it lists them by (#3300).
     countCandidates: mockFn<ContestResettleRepository['countCandidates']>(async () => ({ contests: candidates.length, leagues: new Set(candidates.map((contest) => contest.leagueId)).size })),
   };
-  const settlement = { resettleContest: mockFn<ContestSettlementService['resettleContest']>(async (contestId) => ({ yearClosed: false, contestId, slotsSettled: 1, standingsUpserted: 2, completed: true, waiting: null })) };
+  const settlement = { resettleContest: mockFn<ContestSettlementService['resettleContest']>(async (contestId) => ({ yearClosed: false, contestId, slotsSettled: 1, standingsUpserted: 2, completed: true, waiting: null, notLive: false })) };
   const findings = { resolveResettledSlot: jest.fn<(seasonSlotId: string, lastSeenBefore: Date) => Promise<number>>(async () => 3) };
   const logger = fakeLogger();
   const notices = { tellRootAdmins: mockFn<SlotResettleNotices['tellRootAdmins']>(async () => 1) };
@@ -277,7 +277,7 @@ describe('the Re-settle\'s contest job', () => {
 
   it('records a contest whose settlement froze and rewrote nothing for the slot re-settled with no "Results corrected" email or board rebuild, so its close job still completes', async () => {
     const { service, settlement, resettles } = setup({ now: LATER });
-    settlement.resettleContest.mockResolvedValueOnce({ yearClosed: false, contestId: 'contest-a', slotsSettled: 0, standingsUpserted: 0, completed: true, waiting: null });
+    settlement.resettleContest.mockResolvedValueOnce({ yearClosed: false, contestId: 'contest-a', slotsSettled: 0, standingsUpserted: 0, completed: true, waiting: null, notLive: false });
 
     await expect(service.resettleContest({ contestId: 'contest-a', seasonSlotId: SLOT, requestedAt: slotPayload.requestedAt }, { jobId: 'job-7' })).resolves.toEqual({ changedCount: 0 });
 

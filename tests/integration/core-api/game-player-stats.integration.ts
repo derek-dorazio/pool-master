@@ -30,6 +30,7 @@ import {
   Sport,
   SportStat,
   SeasonSlotStatus,
+  BackgroundJobSubjectKind,
   SyncWriteDisposition,
   SyncWriteSubject,
 } from '@poolmaster/shared/domain';
@@ -60,7 +61,8 @@ import {
   setupIntegrationTests,
   teardownIntegrationTests,
   createTestUser,
-  endJobAnswer,
+  endJobItemAnswer,
+  integrationSlotSettleLifecycle,
   integrationAdapters,
   integrationBoxScoreScoring,
   integrationEventResults,
@@ -76,7 +78,6 @@ import { createContestSettlementService } from '../../../packages/core-api/src/m
 import { createSlottedEvent, createEventRounds } from '../../support/slotted-events';
 import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
 import { RunAgainLater } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
-import { settleContestJobHandler } from '../../../packages/core-api/src/modules/contests/settle-slot-job-requests';
 import { recordStatements } from '../statement-log';
 import { eventsReadBy } from '../../support/event-read-id';
 import { playerStatOnAnotherMatchSide } from '../../support/unreachable-states';
@@ -699,10 +700,14 @@ describe('a Clutch Card settles only after its Games\' box scores are read after
 
   const settlement = () => calledVia(createContestSettlementService(integrationAdapters(getAppPrisma()), undefined, { domainEvents: testDomainEvents(), ...integrationSettlementWiring() }), viaJobHandler);
   it('leaves a Clutch Card live and asks for a box score read at once while its final Game has no box score read since its final, then settles it once one is read and scored', async () => {
-    const { league, gameIds, sportEventId, contest } = await weekPlayed();
+    const { league, gameIds, sportEventId, seasonSlotId, contest } = await weekPlayed();
 
-    // The SETTLE_CONTEST job, as the runner ends it: it waits, and the read it asks for is queued.
-    const waiting = await endJobAnswer(() => asJobUnit(() => settleContestJobHandler(settlement())({ contestId: contest.id, settleAt: FINAL_AT.toISOString() })));
+    // The contest's item of its slot's settle job, as the runner ends it: it waits, and the read it asks for is queued.
+    const waiting = await endJobItemAnswer(() => integrationSlotSettleLifecycle(settlement()).settleSlotContest(
+      { seasonSlotId, sportEventId, settleAt: FINAL_AT.toISOString() },
+      { subject: { kind: BackgroundJobSubjectKind.CONTEST, id: contest.id }, name: contest.name },
+      { listedAt: new Date() },
+    ));
 
     expect(waiting).toBeInstanceOf(RunAgainLater);
     expect((await getPrisma().contest.findUniqueOrThrow({ where: { id: contest.id }, select: { status: true } })).status).toBe(ContestStatus.ACTIVE);

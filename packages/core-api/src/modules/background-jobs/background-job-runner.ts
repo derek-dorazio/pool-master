@@ -34,6 +34,7 @@ import {
   type BackgroundJobOutcomeWithItems,
   type BackgroundJobType,
   type BackgroundJobTypeCommittingMoreThanOnce,
+  type BackgroundJobTypeWithClaimedItems,
   type BackgroundJobTypeWithItems,
   type JobTrigger,
 } from '@poolmaster/shared/domain';
@@ -46,6 +47,7 @@ import { BACKGROUND_JOB_PAYLOADS, type BackgroundJobPayload } from './background
 import { DISCARD_BACKGROUND_JOB, QueuesJobs, RunAgainLater, type AnyBackgroundJobOutcome, type BackgroundJobAnswer, type BackgroundJobEnd } from './background-job-outcome';
 import { ClaimSlots } from './claim-slots';
 import { ClaimLostError, JobTries, type FailureMark, type TryWords } from './job-tries';
+import { JobItemSteps, type WithItems } from './job-with-items';
 
 /** The runner's part of the system config, which the composition root hands it (`backgroundJobRunnerTuning`). */
 export interface BackgroundJobRunnerTuning {
@@ -57,6 +59,8 @@ export interface BackgroundJobRunnerTuning {
   readonly leaseMs: number;
   /** Jobs this task runs at once. */
   readonly concurrency: number;
+  /** Job items this task runs at once (#4552), in slots apart from the job slots. */
+  readonly itemConcurrency: number;
   /** How long a stopping task waits for its jobs in flight; a lapsed lease re-runs the rest. */
   readonly shutdownGraceMs: number;
 }
@@ -94,12 +98,15 @@ export { DISCARD_BACKGROUND_JOB, PermanentBackgroundJobError, QueuesJobs, RunAga
  * What a type's handler may be and may answer is read off its definition (#4476): only a type with
  * items answers item errors (`BackgroundJobOutcomeOf`), and a type is `InParts` exactly when its
  * definition says one try commits more than once, so neither fact can be stated one way and built
- * the other.
+ * the other. A type whose definition names claimed items (#4552) is a `WithItems` (list, item,
+ * close) and nothing else, and no other type can be given one.
  */
 export type BackgroundJobHandlers = {
-  [T in BackgroundJobType]: T extends BackgroundJobTypeCommittingMoreThanOnce
-    ? InParts<BackgroundJobPayload<T>, BackgroundJobOutcomeOf<T>>
-    : OneCommitJobHandler<BackgroundJobPayload<T>, BackgroundJobOutcomeOf<T>>;
+  [T in BackgroundJobType]: T extends BackgroundJobTypeWithClaimedItems
+    ? WithItems<BackgroundJobPayload<T>>
+    : T extends BackgroundJobTypeCommittingMoreThanOnce
+      ? InParts<BackgroundJobPayload<T>, BackgroundJobOutcomeOf<T>>
+      : OneCommitJobHandler<BackgroundJobPayload<T>, BackgroundJobOutcomeOf<T>>;
 };
 
 /** What a handler of the job type reports of a finished try: item errors only for a type whose definition names items. */
@@ -219,6 +226,8 @@ export class BackgroundJobRunner {
   private readonly jobSlots: ClaimSlots<BackgroundJob>;
   /** Everything around a job's try: the piece an item's try calls too (`JobTries`). */
   private readonly tries: JobTries<BackgroundJob>;
+  /** The steps of a job with items, and the item slots (#4552). */
+  private readonly itemSteps: JobItemSteps;
   private claiming = false;
   /** Counts asks to claim (wakes, polls, finished jobs), so a claim can tell one came meanwhile. */
   private claimAsks = 0;
@@ -244,6 +253,20 @@ export class BackgroundJobRunner {
       claim: (free) => this.claimDueJobs(free),
       run: (job) => this.runInSlot(job),
       onEnd: () => { void this.fill(); },
+    });
+    this.itemSteps = new JobItemSteps({
+      jobs: options.jobs,
+      // The registry gives a type whose definition names claimed items a `WithItems`, and only such a type is asked for.
+      handlerOf: (type) => options.handlers[type] as WithItems<unknown>,
+      backgroundJobTypeDefinitions: options.backgroundJobTypeDefinitions,
+      starts: options.starts,
+      unitOfWork: options.unitOfWork,
+      tuning: options.tuning,
+      logger: options.logger,
+      now: options.now,
+      // An item that ended frees its slot, and may have been its job's last: the fill claims the
+      // next item and asks at once for any job due for its close. The poll is the net.
+      onItemEnd: () => { void this.fill(); },
     });
   }
 
@@ -305,6 +328,7 @@ export class BackgroundJobRunner {
       do {
         asksSeen = this.claimAsks;
         await this.jobSlots.fill(() => this.stopping);
+        await this.itemSteps.fill(() => this.stopping);
       } while (this.claimAsks !== asksSeen && !this.stopping);
     } catch (err) {
       this.options.logger?.error({
@@ -314,7 +338,7 @@ export class BackgroundJobRunner {
     } finally {
       this.claiming = false;
     }
-    if (!this.jobSlots.busy) {
+    if (!this.jobSlots.busy && !this.itemSteps.busy) {
       const settle = this.settleDrain;
       this.draining = undefined;
       this.settleDrain = undefined;
@@ -353,6 +377,11 @@ export class BackgroundJobRunner {
           return;
         }
         this.options.logger?.error({ action: 'backgroundJobs.invalidPayload', data: { ...refs, error } }, 'A background job\'s payload is invalid; it will not run');
+        return;
+      }
+      if (this.options.backgroundJobTypeDefinitions.definitionOf(job.type).itemsRun !== null) {
+        // A job with items (#4552): this claim runs its list or its close, and the item slots its items.
+        await this.itemSteps.runStep(job, parsed.data);
         return;
       }
       const startedAt = this.now().getTime();

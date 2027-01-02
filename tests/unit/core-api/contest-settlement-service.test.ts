@@ -215,7 +215,7 @@ function world({
     }
   });
 
-  const coveringReads = mockFn<ContestRepository['findIdsCoveringSeasonSlot']>(async () => [...contests.keys()]);
+  const coveringReads = mockFn<ContestRepository['findCoveringSeasonSlot']>(async () => [...contests.values()].map((contest) => ({ id: contest.id, name: contest.name })));
   const queue = new BackgroundJobQueue({ startedAs: JobStartedAs.FOLLOW_UP, now: () => new Date(), jobs: inMemoryBackgroundJobs(), currentStart: testCurrentJobStart });
   const wakes = jest.spyOn(queue, 'queued');
   /** Each contest move and the jobs written with it. */
@@ -236,7 +236,7 @@ function world({
     }),
     contests: fakeContestRepo({
       findWithSportById: mockFn<ContestRepository['findWithSportById']>(async (id) => contests.get(id) ?? null),
-      findIdsCoveringSeasonSlot: coveringReads,
+      findCoveringSeasonSlot: coveringReads,
       findBySportEvent: mockFn<ContestRepository['findBySportEvent']>(async (sportEventId, statuses) =>
         [...contests.values()].filter((contest) => contest.sportEventIds.includes(sportEventId) && statuses.includes(contest.status))),
       moveStatus: mockFn<ContestRepository['moveStatus']>(async (ids, move) => ids.filter((id) => {
@@ -330,11 +330,11 @@ const frozenRows = (rows: readonly ContestEntrySlotStandingResult[]) =>
   rows.filter((row) => row.contestSeasonSlotId === ENTRY_SLOT).map((row) => [row.contestEntryId, row.totalScore, row.position]);
 const settle = (w: ReturnType<typeof world>, contestId = 'majors', settleAt = T) => w.service.settleContest(contestId, { settleAt });
 
-describe('ContestSettlementService.contestIdsToSettleOnSlot', () => {
-  it('reads the contests covering a finished Season slot once, leaving out those already COMPLETED and the drafts', async () => {
+describe('ContestSettlementService.contestsToSettleOnSlot', () => {
+  it('reads the contests covering a finished Season slot once, each by id and name, leaving out those already COMPLETED and the drafts', async () => {
     const w = world({ contestCount: 2 });
 
-    await expect(w.service.contestIdsToSettleOnSlot(SLOT)).resolves.toEqual(['majors', 'majors-2']);
+    expect((await w.service.contestsToSettleOnSlot(SLOT)).map((contest) => contest.id)).toEqual(['majors', 'majors-2']);
 
     expect(w.coveringReads.mock.calls).toEqual([[SLOT, Object.values(ContestStatus).filter((status) => status !== ContestStatus.COMPLETED && status !== ContestStatus.DRAFT)]]);
   });
@@ -346,7 +346,7 @@ describe('ContestSettlementService.settleContest — a field contest on one even
 
     const summary = await settle(w);
 
-    expect(summary).toEqual({ contestId: 'majors', slotsSettled: 0, standingsUpserted: 0, completed: false, waiting: null });
+    expect(summary).toEqual({ contestId: 'majors', slotsSettled: 0, standingsUpserted: 0, completed: false, waiting: null, notLive: false });
     expect([w.slotStandings, w.standings]).toEqual([[], []]);
     expect(w.settledReads).not.toHaveBeenCalled();
     expect(w.wakes).not.toHaveBeenCalled();
@@ -363,7 +363,7 @@ describe('ContestSettlementService.settleContest — a field contest on one even
     expect(w.standings.map((row) => [row.contestEntryId, row.totalScore, row.position, row.scoredPickCount]))
       .toEqual([['entry-a', -6, 1, 1], ['entry-b', -1, 2, 1]]);
     expect(w.contest().status).toBe(ContestStatus.COMPLETED);
-    expect(summary).toEqual({ contestId: 'majors', slotsSettled: 1, standingsUpserted: 2, completed: true, waiting: null });
+    expect(summary).toEqual({ contestId: 'majors', slotsSettled: 1, standingsUpserted: 2, completed: true, waiting: null, notLive: false });
   });
 
   it('saves the winner\'s score to par the tiebreaker guesses ranked against on the slot the event\'s standings are frozen on, and no correct pick count, which roster picks do not have (#3969)', async () => {
@@ -488,7 +488,7 @@ describe('ContestSettlementService.settleContest — a field contest on one even
     });
     w.finish(SLOT);
 
-    await expect(settle(w)).resolves.toEqual({ contestId: 'majors', slotsSettled: 0, standingsUpserted: 0, completed: false, waiting });
+    await expect(settle(w)).resolves.toEqual({ contestId: 'majors', slotsSettled: 0, standingsUpserted: 0, completed: false, waiting, notLive: false });
 
     expect(waitingOn).toHaveBeenCalledWith([SLOT]);
     expect([w.slotStandings, w.standings]).toEqual([[], []]);
@@ -506,7 +506,7 @@ describe('ContestSettlementService.settleContest — a field contest on one even
     });
     w.finish(SLOT);
 
-    await expect(w.service.resettleContest('majors', { seasonSlotId: SLOT, settleAt: T })).resolves.toMatchObject({ slotsSettled: 1, waiting: null });
+    await expect(w.service.resettleContest('majors', { seasonSlotId: SLOT, settleAt: T })).resolves.toMatchObject({ slotsSettled: 1, waiting: null, notLive: false });
     expect(waitingOn).not.toHaveBeenCalled();
   });
 
@@ -515,7 +515,7 @@ describe('ContestSettlementService.settleContest — a field contest on one even
     const w = world({ finalBoxScores: { waitingOn } });
     w.finish(SLOT);
 
-    await expect(settle(w)).resolves.toMatchObject({ completed: true, waiting: null });
+    await expect(settle(w)).resolves.toMatchObject({ completed: true, waiting: null, notLive: false });
     expect(waitingOn).not.toHaveBeenCalled();
   });
 
@@ -631,7 +631,7 @@ describe('ContestSettlementService.settleContest — a field contest on one even
     const w = world({ coveredSlots: [{ ...TOURNAMENT, sportEventId: null }] });
     w.finish(SLOT);
 
-    await expect(settle(w)).resolves.toEqual({ contestId: 'majors', slotsSettled: 0, standingsUpserted: 0, completed: true, waiting: null });
+    await expect(settle(w)).resolves.toEqual({ contestId: 'majors', slotsSettled: 0, standingsUpserted: 0, completed: true, waiting: null, notLive: false });
     expect(w.slotStandings).toEqual([]);
   });
 });
@@ -668,7 +668,7 @@ describe('ContestSettlementService.settleContest — a field contest over severa
     expect(w.slotStandings).toHaveLength(2);
     expect(w.standings).toEqual([]);
     expect(w.contest().status).toBe(ContestStatus.ACTIVE);
-    expect(summary).toEqual({ contestId: 'majors', slotsSettled: 1, standingsUpserted: 0, completed: false, waiting: null });
+    expect(summary).toEqual({ contestId: 'majors', slotsSettled: 1, standingsUpserted: 0, completed: false, waiting: null, notLive: false });
   });
 
   it('stays ACTIVE with its one event frozen and no totals while a slot it covers is held by no event yet, though every held slot finished', async () => {
@@ -712,7 +712,7 @@ describe('ContestSettlementService.settleContest — a field contest over severa
     expect(frozenOn(w.slotStandings, OPEN_SLOT)).toEqual([['entry-a', 2, 2], ['entry-b', -4, 1]]);
     expect(w.standings.map((row) => [row.contestEntryId, row.totalScore, row.position])).toEqual([['entry-b', -5, 1], ['entry-a', -4, 2]]);
     expect(w.contest().status).toBe(ContestStatus.COMPLETED);
-    expect(summary).toEqual({ contestId: 'majors', slotsSettled: 1, standingsUpserted: 2, completed: true, waiting: null });
+    expect(summary).toEqual({ contestId: 'majors', slotsSettled: 1, standingsUpserted: 2, completed: true, waiting: null, notLive: false });
   });
 
   it('writes the contest\'s totals as of the latest frozen event, whichever event was frozen first', async () => {
@@ -789,7 +789,7 @@ describe('ContestSettlementService.resettleContest — a slot settled again afte
       { contestId: 'majors', statusThen: ContestStatus.ACTIVE, positions: [1, 2] },
       { contestId: 'majors', statusThen: ContestStatus.COMPLETED, positions: [2, 1] },
     ]);
-    expect(summary).toMatchObject({ contestId: 'majors', slotsSettled: 1, standingsUpserted: 2, completed: false, waiting: null });
+    expect(summary).toMatchObject({ contestId: 'majors', slotsSettled: 1, standingsUpserted: 2, completed: false, waiting: null, notLive: false });
   });
 
   it('freezes nothing again on a slot the contest does not cover, its places standing, and settles nothing for a contest that is gone', async () => {
@@ -827,7 +827,7 @@ describe('ContestSettlementService.settleContest — a cancelled slot counts for
 
     const summary = await settle(w);
 
-    expect(summary).toEqual({ contestId: 'majors', slotsSettled: 0, standingsUpserted: 0, completed: true, waiting: null });
+    expect(summary).toEqual({ contestId: 'majors', slotsSettled: 0, standingsUpserted: 0, completed: true, waiting: null, notLive: false });
     expect([w.slotStandings, w.standings]).toEqual([[], []]);
     expect(w.eventStandingWrites).not.toHaveBeenCalled();
     expect(w.moves.map(({ contestId, to }) => [contestId, to])).toEqual([['majors', ContestStatus.COMPLETED]]);
@@ -864,7 +864,7 @@ describe('ContestSettlementService.settleContest — contests it leaves alone or
 
     const summary = await settle(w);
 
-    expect(summary).toEqual({ contestId: 'majors', slotsSettled: 0, standingsUpserted: 0, completed: false, waiting: null });
+    expect(summary).toEqual({ contestId: 'majors', slotsSettled: 0, standingsUpserted: 0, completed: false, waiting: null, notLive: false });
     expect([w.slotStandings, w.standings]).toEqual([[], []]);
     expect(w.wakes).not.toHaveBeenCalled();
     expect(w.contest().status).toBe(ContestStatus.ACTIVE);
@@ -879,8 +879,35 @@ describe('ContestSettlementService.settleContest — contests it leaves alone or
     if (status) w.contests.set('majors', { ...w.contest(), status });
     w.finish(SLOT);
 
-    await expect(settle(w, contestId)).resolves.toEqual({ contestId, slotsSettled: 0, standingsUpserted: 0, completed: false, waiting: null });
+    await expect(settle(w, contestId)).resolves.toEqual({ contestId, slotsSettled: 0, standingsUpserted: 0, completed: false, waiting: null, notLive: false });
     expect(w.slotStandings).toEqual([]);
+  });
+
+  it('settles nothing of an OPEN contest and says it has still to go live when the settle waits for that, leaving it OPEN, and settles it as it stands when the settle does not wait', async () => {
+    const waited = world();
+    waited.contests.set('majors', { ...waited.contest(), status: ContestStatus.OPEN });
+    waited.finish(SLOT);
+
+    await expect(waited.service.settleContestOnceLive('majors', { settleAt: T })).resolves.toEqual({ contestId: 'majors', slotsSettled: 0, standingsUpserted: 0, completed: false, waiting: null, notLive: true });
+    expect([waited.slotStandings, waited.contest().status]).toEqual([[], ContestStatus.OPEN]);
+
+    const asItStands = world();
+    asItStands.contests.set('majors', { ...asItStands.contest(), status: ContestStatus.OPEN });
+    asItStands.finish(SLOT);
+
+    expect(await asItStands.service.settleContest('majors', { settleAt: T })).toMatchObject({ slotsSettled: 1, notLive: false });
+  });
+
+  it.each([
+    ['a live contest, which it settles', ContestStatus.ACTIVE, 1],
+    ['a COMPLETED contest, which is never settled again', ContestStatus.COMPLETED, 0],
+    ['a DRAFT contest, which can never go live without its commissioner', ContestStatus.DRAFT, 0],
+  ])('does not wait for %s to go live', async (_case, status, slotsSettled) => {
+    const w = world();
+    w.contests.set('majors', { ...w.contest(), status });
+    w.finish(SLOT);
+
+    expect(await w.service.settleContestOnceLive('majors', { settleAt: T })).toMatchObject({ slotsSettled, notLive: false });
   });
 
   it('re-settles nothing of a DRAFT contest, whatever its finished slot holds', async () => {
@@ -888,7 +915,7 @@ describe('ContestSettlementService.settleContest — contests it leaves alone or
     w.contests.set('majors', { ...w.contest(), status: ContestStatus.DRAFT });
     w.finish(SLOT);
 
-    await expect(w.service.resettleContest('majors', { seasonSlotId: SLOT, settleAt: T })).resolves.toEqual({ yearClosed: false, contestId: 'majors', slotsSettled: 0, standingsUpserted: 0, completed: false, waiting: null });
+    await expect(w.service.resettleContest('majors', { seasonSlotId: SLOT, settleAt: T })).resolves.toEqual({ yearClosed: false, contestId: 'majors', slotsSettled: 0, standingsUpserted: 0, completed: false, waiting: null, notLive: false });
     expect([w.slotStandings, w.standings]).toEqual([[], []]);
   });
 
@@ -896,8 +923,8 @@ describe('ContestSettlementService.settleContest — contests it leaves alone or
     const w = world({ goneWithItsLeague: true });
     w.finish(SLOT);
 
-    await expect(settle(w)).resolves.toEqual({ contestId: 'majors', slotsSettled: 0, standingsUpserted: 0, completed: false, waiting: null });
-    await expect(w.service.resettleContest('majors', { seasonSlotId: SLOT, settleAt: T })).resolves.toEqual({ yearClosed: false, contestId: 'majors', slotsSettled: 0, standingsUpserted: 0, completed: false, waiting: null });
+    await expect(settle(w)).resolves.toEqual({ contestId: 'majors', slotsSettled: 0, standingsUpserted: 0, completed: false, waiting: null, notLive: false });
+    await expect(w.service.resettleContest('majors', { seasonSlotId: SLOT, settleAt: T })).resolves.toEqual({ yearClosed: false, contestId: 'majors', slotsSettled: 0, standingsUpserted: 0, completed: false, waiting: null, notLive: false });
     expect([w.slotStandings, w.standings]).toEqual([[], []]);
     expect(w.contest().status).toBe(ContestStatus.ACTIVE);
   });
@@ -956,7 +983,7 @@ describe('ContestSettlementService.settleContest — contests it leaves alone or
     const w = world({ contestType: ContestType.BRACKET, coveredSlots: [{ ...TOURNAMENT, sportEventId: null }] });
     w.finish(SLOT);
 
-    await expect(settle(w)).resolves.toEqual({ contestId: 'majors', slotsSettled: 0, standingsUpserted: 0, completed: true, waiting: null });
+    await expect(settle(w)).resolves.toEqual({ contestId: 'majors', slotsSettled: 0, standingsUpserted: 0, completed: true, waiting: null, notLive: false });
     expect(w.slotStandings).toEqual([]);
   });
 

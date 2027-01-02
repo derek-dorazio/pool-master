@@ -4084,10 +4084,8 @@ export const BackgroundJobType = {
   CONTEST_SETTLED_EMAILS: 'CONTEST_SETTLED_EMAILS',
   /** Queues "New date" or "Event cancelled" (C6, C7) to the league of one contest on the event (#1458). */
   CONTEST_EVENT_CHANGED_EMAILS: 'CONTEST_EVENT_CHANGED_EMAILS',
-  /** Queues a settle job for each contest covering one Season slot that just completed or was cancelled (18.A). */
+  /** Settles every contest covering one Season slot that just completed or was cancelled, each as an item of the job (18.A, #4552). */
   SETTLE_SLOT_CONTESTS: 'SETTLE_SLOT_CONTESTS',
-  /** Settles one contest's finished covered slots, and the contest itself once every one is finished (18.A). */
-  SETTLE_CONTEST: 'SETTLE_CONTEST',
   /** A root admin's Re-settle of one Season slot (18.B): queues a re-settle job for each contest covering it, and the job that closes its findings. */
   RESETTLE_SLOT_CONTESTS: 'RESETTLE_SLOT_CONTESTS',
   /** Settles one contest again on the Season slot a root admin re-settled, and tells its commissioners (18.B). */
@@ -4282,6 +4280,68 @@ export const BackgroundJobStatusOrder = explicitOrder<BackgroundJobStatus>({
 });
 
 /**
+ * Which step a job with items is at (#4552). Such a job has three steps of its own: it lists its
+ * items, its items run, and it closes. Null on a job whose type has no items. Only the job status
+ * owner writes it, and only the one check that says what a job is due for reads it (`jobDueFor`):
+ * a screen reads the job's status.
+ */
+export const BackgroundJobStep = {
+  /** Its items are not listed yet: a try of the job runs its list. */
+  LIST: 'LIST',
+  /** Its items are listed and it waits on them. It holds no slot and no lease. */
+  ITEMS: 'ITEMS',
+  /** It was claimed for its close, the last step it reaches. */
+  CLOSE: 'CLOSE',
+} as const;
+export type BackgroundJobStep = (typeof BackgroundJobStep)[keyof typeof BackgroundJobStep];
+/** The order the values are declared in: the order a job goes through them. */
+export const BackgroundJobStepOrder = explicitOrder<BackgroundJobStep>({
+  [BackgroundJobStep.LIST]: 0,
+  [BackgroundJobStep.ITEMS]: 1,
+  [BackgroundJobStep.CLOSE]: 2,
+});
+
+/**
+ * The status of a job item (#4552): one unit of work of a job, with its own tries and its own end.
+ * Not a sync run's row, which is a line of a run's record and has no status.
+ */
+export const JobItemStatus = {
+  /** Waiting for its run time: first time, after a failed try, or waiting on something not done yet. */
+  QUEUED: 'QUEUED',
+  /** Claimed by a task. */
+  RUNNING: 'RUNNING',
+  /** Its work committed. An item that found nothing to do is done with nothing changed. */
+  SUCCEEDED: 'SUCCEEDED',
+  /** Its tries are spent, or the failure was one no retry can fix. */
+  FAILED: 'FAILED',
+} as const;
+export type JobItemStatus = (typeof JobItemStatus)[keyof typeof JobItemStatus];
+/** The order the values are declared in. */
+export const JobItemStatusOrder = explicitOrder<JobItemStatus>({
+  [JobItemStatus.QUEUED]: 0,
+  [JobItemStatus.RUNNING]: 1,
+  [JobItemStatus.SUCCEEDED]: 2,
+  [JobItemStatus.FAILED]: 3,
+});
+
+/**
+ * How the claimed items of a job type run (#4552): each job type with claimed items says it once,
+ * on its definition (`BackgroundJobTypeDefinition.itemsRun`).
+ */
+export const JobItemsRun = {
+  /** Any free item slot, on any task, claims the next due item: a slot's contests settle side by side. */
+  TOGETHER: 'TOGETHER',
+  /** One at a time, in the order listed: items that read a provider. Not built yet (#4493). */
+  IN_TURN: 'IN_TURN',
+} as const;
+export type JobItemsRun = (typeof JobItemsRun)[keyof typeof JobItemsRun];
+/** The order the values are declared in. */
+export const JobItemsRunOrder = explicitOrder<JobItemsRun>({
+  [JobItemsRun.TOGETHER]: 0,
+  [JobItemsRun.IN_TURN]: 1,
+});
+
+/**
  * What a job type's items are (#4476): the separate things one job of the type does, each of which
  * can be done or fail on its own. Each job type says it once, on its definition
  * (`BackgroundJobTypeDefinition.items`). A type with items answers the ones that failed as item
@@ -4290,14 +4350,17 @@ export const BackgroundJobStatusOrder = explicitOrder<BackgroundJobStatus>({
 export const JobItemKind = {
   /** The job does one thing: it is done or it failed, and it answers no item errors. */
   NONE: 'NONE',
-  /** The job's own parts, each committed apart from the others (an `InParts` job): one Season of a league's events. */
+  /** The job's own parts, each committed apart from the others (an `InParts` job): one Season of a league's events. Retires with `InParts` (#4493). */
   PART: 'PART',
+  /** A contest, as a job item (#4552): a row the item slots claim, with its own tries and its own end. */
+  CONTEST: 'CONTEST',
 } as const;
 export type JobItemKind = (typeof JobItemKind)[keyof typeof JobItemKind];
 /** The order the values are declared in. */
 export const JobItemKindOrder = explicitOrder<JobItemKind>({
   [JobItemKind.NONE]: 0,
   [JobItemKind.PART]: 1,
+  [JobItemKind.CONTEST]: 2,
 });
 
 /**

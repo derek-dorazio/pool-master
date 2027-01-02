@@ -978,11 +978,13 @@ league's box scores for the Games it is given, by each Game's provider id, and t
   the Game was final, written and its players scored: the composite score writer stamps
   `SportEventRoundMatchGame.finalBoxScoreAt` once, in the same write as the scores (the box score
   writer scores such a Game in its unit of work even when its rows did not change, #3118). Until
-  then `SETTLE_CONTEST` answers *run again later* (every 2 minutes, every 30 once overdue) and asks
+  then the contest's item of `SETTLE_SLOT_CONTESTS` answers *run again later* (every 2 minutes, every 30 once overdue) and asks
   for an immediate `SYNC_EVENT_BOX_SCORES` of each waiting event, so the wait is usually a minute
   or two. Past the provider league's `finalBoxScoreWaitMinutes` (120, set by migration) after the
   final, one `FINAL_BOX_SCORE_MISSING` ERROR per Game tells a root admin, and the contest keeps
-  waiting: it never settles on unseen stats. A league whose plan has no player stats has
+  waiting: it never settles on unseen stats. The wait ends 24 hours after the contest's item was
+  listed (`FINAL_BOX_SCORE_WAIT_MS`, #4552): the item then fails, "Final box scores never arrived",
+  and its job ends done with item errors, or failed when no contest of the slot settled. A league whose plan has no player stats has
   `PROVIDER_PLAN_HAS_NO_STATS` open too, which is the cause. The findings resolve once the Games
   are read. A test event's Games are not waited on: a root admin enters their box scores. A
   Re-settle never waits. Contests of every other type settle as before.
