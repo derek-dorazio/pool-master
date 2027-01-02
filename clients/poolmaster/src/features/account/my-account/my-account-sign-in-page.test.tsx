@@ -60,7 +60,7 @@ describe('My account › Sign in and security', () => {
     typePasswords('WrongPassword1', 'NewPassword1');
     fireEvent.click(save());
 
-    expect(await screen.findByTestId('my-account-password-message')).toHaveTextContent('Something went wrong. Please try again.');
+    await waitFor(() => expect(screen.getByTestId('my-account-password-message')).toHaveTextContent('Something went wrong. Please try again.'));
     expect(screen.queryByText('Password changed')).not.toBeInTheDocument();
   });
 });
