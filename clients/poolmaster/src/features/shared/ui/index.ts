@@ -20,7 +20,7 @@ export { Page, PageByRead, type PageFacts, type PageReads, type WayBack, type Wa
 export type { Read, Reads, ReadsData } from "./use-reads";
 export { PendingPage } from "./pending-page";
 export { PageTabs, type PageLinkTab, type PageStateTab } from "./page-tabs";
-export { PanelTabbedCard, TabbedCard, type TabbedCardTab } from "./tabbed-card";
+export { PanelTabbedCard, type TabbedCardTab } from "./tabbed-card";
 export { FilterPicker, type FilterPickerGroup, type FilterPickerLink, type FilterPickerOption } from "./filter-picker";
 export { useListView, type ListView, type ListViews } from "./list-views";
 export { useAddressChoice } from "./use-address-choice";
