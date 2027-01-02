@@ -69,6 +69,8 @@ describe('toActivityJobDto', () => {
       durationSeconds: 48,
       changedCount: 2,
       errorType: null,
+      itemCount: null,
+      itemErrorCount: 0,
       result: { created: 2 },
       syncRunIds: [RUN_1, RUN_2],
       canRetry: false,

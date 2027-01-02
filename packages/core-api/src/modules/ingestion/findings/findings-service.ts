@@ -1,6 +1,6 @@
 /**
  * The Findings read (#3309): one list over the three places a root admin's work comes from, the sync
- * findings, the background jobs that failed for good and need a root admin, and the kinds of system
+ * findings, the background jobs that failed for good, or finished with failed items (#4495), and need a root admin, and the kinds of system
  * email we failed to send (#4595), in one order, with the one count of what needs action. The findings about the overrides of one of our rows are one
  * row (#3284 slices 7+8), grouped by the one function the count groups them by. Nothing is copied between them: a failed job stays the job's
  * row (`ActivityService.listOpenFailures`), a failed email the outbox's, and a sync finding its own.
@@ -8,7 +8,7 @@
 import {
   compareByEnumOrder,
   FAILED_EMAIL_FINDING_SEVERITY,
-  FAILED_JOB_FINDING_SEVERITY,
+  failedJobFindingSeverity,
   FindingsRowSource,
   groupFindingsIntoRows,
   providerSyncFindingNeedsAction,
@@ -20,7 +20,7 @@ import type { EmailMessageRepository, FailedEmailKind, ProviderSyncFindingLeague
 import type { ActivityJob, ActivityService } from '../../activity/activity-service';
 import type { ProviderSyncFindingService, ProviderSyncFindingView } from './provider-sync-finding-service';
 
-/** One row of the Findings list: a sync finding, a job that failed for good, or a kind of email we failed to send. */
+/** One row of the Findings list: a sync finding, a job that failed for good or finished with failed items, or a kind of email we failed to send. */
 export type FindingsRow = {
   severity: ProviderSyncFindingSeverity;
   /** Whether it needs a root admin's action now: what Issues and the Findings menu count. */
@@ -74,7 +74,7 @@ export class FindingsService {
         };
       }),
       ...failures.map((failure): FindingsRow => ({
-        source: FindingsRowSource.FAILED_JOB, severity: FAILED_JOB_FINDING_SEVERITY, needsAction: true, at: failure.job.completedAt ?? failure.job.createdAt, failedJob: failure,
+        source: FindingsRowSource.FAILED_JOB, severity: failedJobFindingSeverity(failure.job.status), needsAction: true, at: failure.job.completedAt ?? failure.job.createdAt, failedJob: failure,
       })),
       ...failedEmails.map((failedEmail): FindingsRow => ({
         source: FindingsRowSource.FAILED_EMAIL, severity: FAILED_EMAIL_FINDING_SEVERITY, needsAction: true, at: failedEmail.newestQueuedAt, failedEmail,
@@ -84,7 +84,7 @@ export class FindingsService {
     return rows.sort((left, right) => bySeverity(left.severity, right.severity) || right.at.getTime() - left.at.getTime());
   }
 
-  /** What needs action now: the open sync findings of a severity that does, every open failed job, and every kind of email with an open failure. */
+  /** What needs action now: the open sync findings of a severity that does, every open job that failed or finished with failed items, and every kind of email with an open failure. */
   async countNeedingAction(): Promise<FindingsNeedingAction> {
     const [findings, failures, failedEmailKinds] = await Promise.all([this.deps.syncFindings.countNeedingAction(), this.deps.failedJobs.countOpenFailuresByLeague(), this.deps.failedEmails.countKindsWithOpenFailure()]);
     const byLeague = new Map(findings.sportLeagues.map((league) => [league.sportLeagueId, league.count]));

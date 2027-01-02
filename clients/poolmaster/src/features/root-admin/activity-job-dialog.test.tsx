@@ -21,6 +21,8 @@ function job(overrides: Partial<ActivityJobDto> = {}): ActivityJobDto {
     runAt: '2026-11-25T12:00:00.000Z',
     createdAt: '2026-11-25T12:00:00.000Z',
     completedAt: null,
+    itemCount: null,
+    itemErrorCount: 0,
     lastError: null,
     trigger: 'SCHEDULE',
     startedBy: null,

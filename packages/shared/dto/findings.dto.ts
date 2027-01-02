@@ -1,6 +1,6 @@
 /**
  * The Findings list (#3309): one row per sync finding kept and per background job that failed for
- * good and needs a root admin, and per kind of system email we failed to send (#4595). Apart from sync-findings.dto so that file does not load the Activity
+ * good, or finished with failed items, and needs a root admin, and per kind of system email we failed to send (#4595). Apart from sync-findings.dto so that file does not load the Activity
  * DTOs ahead of their place in the index (which would reorder every generated component).
  */
 import { z } from 'zod';
@@ -11,10 +11,10 @@ import { registerSchema } from './schema-registry';
 import { ProviderSyncFindingDtoSchema } from './sync-findings.dto';
 
 const FindingsRowDtoSchema = z.object({
-  source: z.enum(FindingsRowSource).describe('Where the row comes from: a sync finding (`finding`), a background job that failed for good and needs a root admin (`failedJob`, #3309), the findings about the overrides of one of our rows (`overrideRow`, #3284 slices 7+8), or the emails of one kind that failed on our side (`failedEmail`, #4595).'),
-  severity: z.enum(ProviderSyncFindingSeverity).describe('How serious it is: a sync finding\'s own severity; ERROR for a failed job and for failed emails.'),
+  source: z.enum(FindingsRowSource).describe('Where the row comes from: a sync finding (`finding`), a background job that failed for good, or finished with failed items, and needs a root admin (`failedJob`, #3309, #4495), the findings about the overrides of one of our rows (`overrideRow`, #3284 slices 7+8), or the emails of one kind that failed on our side (`failedEmail`, #4595).'),
+  severity: z.enum(ProviderSyncFindingSeverity).describe('How serious it is: a sync finding\'s own severity; ERROR for a job that failed and for failed emails, WARNING for a job that finished with some of its items not done.'),
   needsAction: z.boolean().describe('Whether it needs a root admin\'s action now: a sync finding\'s needsAction, and true for every failed job and every kind of failed email here. countProviderSyncFindings counts these.'),
-  at: DateTimeSchema.describe('When it was last seen: a sync finding\'s lastSeenAt, when the job failed, or when the newest of the failed emails was queued.'),
+  at: DateTimeSchema.describe('When it was last seen: a sync finding\'s lastSeenAt, when the job ended, or when the newest of the failed emails was queued.'),
   finding: ProviderSyncFindingDtoSchema.nullable().describe('The sync finding, with the actions it offers; null for any other source.'),
   failedJob: ActivityJobDtoSchema.nullable().describe('The failed job as its Activity row, with canRetry (retryActivityJob) and canClose (closeActivityJob); null for any other source.'),
   failedEmail: z.object({
@@ -33,7 +33,7 @@ export type FindingsRowDto = z.infer<typeof FindingsRowDtoSchema>;
 
 const FindingsListResponseSchema = z.object({
   rows: z.array(FindingsRowDtoSchema),
-}).describe('Every Findings row: errors first, then warnings, then information only, each most recently seen first (#3308, #3309). The sync findings kept, those about the overrides of one of our rows as one row (#3284 slices 7+8), and the background jobs of a type whose failure needs a root admin that failed for good and are still open: not since run again, done by a newer job of the same type and subject, or closed; and each kind of system email with a failure no later send of it followed (#4595). Nothing pages it.');
+}).describe('Every Findings row: errors first, then warnings, then information only, each most recently seen first (#3308, #3309). The sync findings kept, those about the overrides of one of our rows as one row (#3284 slices 7+8), and the background jobs of a type whose failure needs a root admin that failed for good, or finished with failed items (one row per job, never per item, #4495), and are still open: not since run again, done by a newer job of the same type and subject, or closed; and each kind of system email with a failure no later send of it followed (#4595). Nothing pages it.');
 export type FindingsListResponse = z.infer<typeof FindingsListResponseSchema>;
 
 registerSchema('FindingsListResponse', FindingsListResponseSchema);
