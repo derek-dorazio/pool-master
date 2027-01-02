@@ -7,7 +7,7 @@ import { DataMemoryRouter } from '@/test/data-memory-router';
 import { bindApiMocks } from '@/test/msw-api';
 import { AuthProvider } from '@/features/auth/auth-provider';
 import { Toaster } from '@/features/shared/ui';
-import { getLeagueByCodeQueryKey, listCustomerLeaguesQueryKey, listLeaguesQueryKey, type LeaguePlanUsageResponse, type PlanChangeDto } from '@/lib/api';
+import { getCreateContestMenuQueryKey, getLeagueByCodeQueryKey, listCustomerLeaguesQueryKey, listLeaguesQueryKey, type LeaguePlanUsageResponse, type PlanChangeDto } from '@/lib/api';
 import { setupGuideReads } from './components';
 import { championshipReads } from '@/features/championships/use-championship-query';
 import { cupReads } from '@/features/championships/use-cups-query';
@@ -1438,6 +1438,37 @@ describe('Favorite sports and event emails', () => {
       path: { id: 'league-1' },
       body: { favoriteSportLeagueIds: [WNBA.id, PGA.id], eventEmailDelivery: 'PER_EVENT' },
     }));
+  });
+
+  it('starts the form again from what the save answered, with Save off until the next change', async () => {
+    primeMocks();
+    updateLeagueEventEmailSettingsMock.mockResolvedValue(savedAnswer([WNBA.id]));
+
+    renderCommissionerTools(PAGE);
+
+    await screen.findByRole('group', { name: 'Sport leagues' });
+    fireEvent.click(tick(PGA.id));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => expect(tick(WNBA.id)).toBeChecked());
+    expect(tick(PGA.id)).not.toBeChecked();
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+  });
+
+  it('reads the League settings again after a save, and marks Create contest\'s menu stale', async () => {
+    primeMocks();
+    updateLeagueEventEmailSettingsMock.mockResolvedValue(savedAnswer([PGA.id]));
+    const { queryClient } = renderCommissionerTools(PAGE);
+    const menu = getCreateContestMenuQueryKey({ path: { id: 'league-1' } });
+    queryClient.setQueryData(menu, {});
+
+    await screen.findByRole('group', { name: 'Sport leagues' });
+    const readsBefore = getLeagueSettingsMock.mock.calls.length;
+    fireEvent.click(tick(PGA.id));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    await waitFor(() => expect(getLeagueSettingsMock.mock.calls.length).toBeGreaterThan(readsBefore));
+    expect(queryClient.getQueryState(menu)?.isInvalidated).toBe(true);
   });
 
   it('starts a league on an email for each event, and saves a switch to the weekly digest', async () => {
