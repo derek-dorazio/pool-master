@@ -1,12 +1,14 @@
 import { displayString } from '@poolmaster/contract/display-strings';
-import { withdrawContestEntryMutation, type ContestDetailDto, type ContestEntrySummaryDto } from '@/lib/api';
+import { withdrawContestEntryMutation, getSquaresBoardQueryKey, type ContestDetailDto, type ContestEntrySummaryDto } from '@/lib/api';
+import { readsOf } from '@/lib/api-reads';
 import { apiWrite } from '@/lib/api-writes';
 import { actionOf, type ActionData } from '@/features/shared/ui';
 import { contestEntryWriteReads } from '../use-contest-entries';
 
 /** Withdraws one of the viewer's team's entries, with its picks. */
 export const withdrawEntryWrite = apiWrite(withdrawContestEntryMutation, {
-  invalidates: (_answer, request) => contestEntryWriteReads(request.path.contestId),
+  // A squares board states which entry its viewer claims for, so it is read again too.
+  invalidates: (_answer, request) => [...contestEntryWriteReads(request.path.contestId), readsOf(getSquaresBoardQueryKey, { path: { contestId: request.path.contestId } })],
   // The answer names no entry, so the row that was pressed hands over its name.
   saved: (_answer, _request, shown: { entryName: string }) => ({
     title: displayString('page.contests.withdrawEntryDone', { name: shown.entryName }),
