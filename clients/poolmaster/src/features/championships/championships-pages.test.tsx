@@ -1150,7 +1150,8 @@ describe('Championships › a squad\'s cup points', () => {
 
     renderChampionships('/league/BIGDAWGS/championships/2026/race/cups/cup-mlb/squads/team-1');
 
-    expect(await screen.findByTestId('cup-squad-points-section-error')).toHaveTextContent('We can\'t find this.');
+    expect(await screen.findByTestId('cup-squad-points-section-error')).toHaveTextContent('This league has no such cup in 2026.');
+    expect(screen.getByTestId('cup-squad-points-section-error')).not.toHaveTextContent('couldn');
     expect(screen.queryByTestId('state-retry')).not.toBeInTheDocument();
   });
 
