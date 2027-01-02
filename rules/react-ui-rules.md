@@ -761,8 +761,8 @@ Everything else has one home, and it is never a second copy:
   limit a form checks is read from the shared request schema it submits to:
   reuse the field, `pick`/`extend` the request schema (adding UI-only fields
   such as "confirm password"), or read the bound with `requestMaxLength`,
-  `requestMinLength`, `requestNumberRange`, `requestMaxItems` or
-  `requestWholeNumbers` (`features/shared/ui/request-bounds.ts`) when the form
+  `requestMinLength`, `requestNumberRange` or
+  `requestMaxItems` (`features/shared/ui/request-bounds.ts`) when the form
   needs its own message or edits the value in another unit (dollars for
   cents). A bound typed as a number drifts: sign-up once refused first names
   between 51 and 100 characters that the API takes. A message quotes the bound

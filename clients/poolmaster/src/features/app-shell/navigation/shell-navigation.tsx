@@ -10,11 +10,12 @@ import { useLeagueContext } from '@/features/leagues/use-league-context';
 import { FINDINGS_COUNT_HINT } from '@/features/root-admin/manage-navigation';
 import { useSyncFindingCountsQuery } from '@/features/root-admin/use-sync-findings';
 import { NavigationBar } from '@/features/shared/ui';
+import { ACCOUNT_MENU } from './menus/account-menu';
 import { LEAGUE_MENU } from './menus/league-menu';
 import { MANAGE_FINDINGS_GROUP, MANAGE_MENU } from './menus/manage-menu';
 import { resolveMenu, type Menu, type MenuViewer, type RecordReadState } from './menus/menu';
 import { TOOLS_MENU } from './menus/tools-menu';
-import { LEAGUE_PAGES, MANAGE_PAGES, pageAt, PAGES, TOOLS_PAGES, type PageKey, type PageRow } from './pages';
+import { ACCOUNT_PAGES, LEAGUE_PAGES, MANAGE_PAGES, pageAt, PAGES, TOOLS_PAGES, type PageKey, type PageRow } from './pages';
 
 /** A read that is never made: what a page whose record names no read asks for. */
 const NO_RECORD_READ = { queryKey: ['navigation', 'no-record-read'], queryFn: skipToken } as const;
@@ -107,6 +108,13 @@ function ManageNavigation({ on, pathname }: { on: OnPage; pathname: string }) {
   return <NavigationBar {...bar} mode="manage" modeName={bar.label} />;
 }
 
+/** My account's bar and its row, from the account menu and the page. */
+function AccountNavigation({ on }: { on: OnPage }) {
+  const { bar } = resolveMenu(ACCOUNT_MENU, on.page, on.params, { mayOpen: () => true, nameFacts: [], counts: {} }, { answer: undefined, failed: false });
+  usePageHead(on.page, undefined);
+  return <NavigationBar {...bar} mode="light" />;
+}
+
 /** A page with no navigation of its own still gets its tab title. */
 function PageHead({ page }: { page: PageKey | null }) {
   usePageHead(page, undefined);
@@ -128,6 +136,7 @@ export function ShellNavigation() {
   // A signed-out visitor gets no bar and none of a bar's reads, and still gets the page's tab title.
   if (!isAuthenticated) return <PageHead page={on?.page ?? null} />;
   if (on !== null && on.page in MANAGE_PAGES && isRootAdmin) return <ManageNavigation on={on} pathname={pathname} />;
+  if (on !== null && on.page in ACCOUNT_PAGES) return <AccountNavigation on={on} />;
   // Commissioner tools sits under the league's address and has its own bar.
   if (on !== null && on.page in TOOLS_PAGES && leagueCode !== undefined) return <ToolsNavigation leagueCode={leagueCode} on={on} />;
   if (on !== null && on.page in LEAGUE_PAGES && leagueCode !== undefined) return <LeagueNavigation leagueCode={leagueCode} on={on} />;
