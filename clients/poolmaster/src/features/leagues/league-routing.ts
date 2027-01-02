@@ -90,10 +90,6 @@ export function buildLeagueAdminPath(leagueCode: string) {
   return pathTo('leagueSettings', { leagueCode });
 }
 
-export function buildLeagueAdminContestsPath(leagueCode: string) {
-  return pathTo('manageContests', { leagueCode });
-}
-
 export function buildLeagueAdminContestCreatePath(leagueCode: string) {
   return pathTo('createContest', { leagueCode });
 }

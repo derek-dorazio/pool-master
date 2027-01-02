@@ -16,9 +16,9 @@ the league it is run for is chosen by the calls.
 |---|---|---|
 | The provider league, under the PoolMaster provider (with `pollRankCount`, the ranks in each week's poll, for a league whose ranked contests read one) | `createProviderLeague` | (API only) |
 | Turn the sport league's syncs on with it | `selectSyncProviders` with the provider league | the Syncs card, Choose provider |
-| Each Season's id at the provider | `addSportLeagueSeasonProviderId` | Structure, Seasons |
-| The mapping rows of its slots, positions, conferences, divisions and seed groups | `writeSportLeagueProviderIdentityMappings` | a Syncs row's Details, Mappings |
-| The expected gap between loads, where one is wanted | `updateProviderLeague` with `loadExpectations` | a Syncs row's Details, Expected loads |
+| Each Season's id at the provider | `addSportLeagueSeasonProviderId` | the Season tab, a Season's menu, Add provider id |
+| The mapping rows of its slots, positions, conferences, divisions and seed groups | `writeSportLeagueProviderIdentityMappings` | the Syncs card, Add missing mappings |
+| The expected gap between loads, where one is wanted | `updateProviderLeague` with `loadExpectations` | a Syncs row, Expected loads |
 
 A new Season queues no events sync of its own: the provider's syncs start on load, so its events
 row shows it has not run yet until the first `EVENTS` document is loaded, which syncs the Season.
@@ -39,8 +39,8 @@ documents instead (#3288). Each sync kind reads its own provider; the one lookup
 | Step | Call | On screen |
 |---|---|---|
 | The provider league, under the PoolMaster provider | `createProviderLeague` | (API only) |
-| Re-map onto it, for the syncs to move | `queueProviderRemap` with the provider league and `syncKinds` | the Syncs card, Change provider |
-| Move the syncs once the re-map is ready | `selectSyncProviders` with the provider league and the same `syncKinds` | the same dialog |
+| Re-map onto it, for the syncs to move | `queueProviderRemap` with the provider league and `syncKinds` | a Syncs row, Re-map |
+| Move the syncs once the re-map is ready | `selectSyncProviders` with the provider league and the same `syncKinds` | a Syncs row, Change provider |
 
 The re-map maps the sport league to the provider league first, if it is not mapped yet, through
 the same writer and with the same refusals as the switch. A provider naming our keys reads no feed
@@ -63,8 +63,8 @@ a document with a problem changes nothing, and the screen lists where each probl
 document. A loaded document queues the sync of its kind for each Season or event it is for, and
 the runs show on Activity like any sync.
 
-The address the screen is opened with only chooses which last loaded document its download
-fetches. A document states its own provider league, kind and Season or event, and the API decides
+The address the screen is opened with only chooses which document its download fetches: the last
+one loaded, or a sample while nothing is loaded yet. A document states its own provider league, kind and Season or event, and the API decides
 what it is for.
 
 **Through the API.** `POST /api/v1/ingestion/provider-documents` (`loadProviderDocument`) with the
@@ -75,7 +75,7 @@ event is released. A document for an event its `EVENTS` document has not made ye
 
 ## Starting from the last loaded document
 
-**Download the last loaded document**, on a Syncs row's Details and on the load screen, saves the
+**Download the last loaded document**, on the load screen opened from a Syncs row, saves the
 newest document loaded for that sync as a file: `GET /api/v1/ingestion/provider-documents/newest`
 (`getNewestProviderDocument`) with `sportLeagueId`, `kind`, and `sportEventId` for an event's
 `FIELD`, `SCORES` or `BOX_SCORES` (`sportLeagueSeasonId` picks another Season than the league's
