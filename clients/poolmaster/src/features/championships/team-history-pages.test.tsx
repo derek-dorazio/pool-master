@@ -184,11 +184,14 @@ describe('Team history › one year', () => {
 
     expect(await screen.findByTestId('team-year-championship')).toHaveTextContent('2nd · 180 points · 6 behind 1st');
     expect(screen.getByTestId('team-year-championship')).toHaveAttribute('href', `${LEAGUE}/championships/2026`);
+    expect(within(screen.getByTestId('team-year-championship')).getByText('Up 1 place')).toBeInTheDocument();
     expect(screen.getByTestId('team-year-championship')).toHaveTextContent('▲1');
     // Every tile reads its own count, so each number here differs.
     expect(screen.getByTestId('team-year-tiles')).toHaveTextContent('1sts32nds43rds5Podiums12Top tens15Played17');
     expect(screen.getByText('Yours')).toBeInTheDocument();
-    expect(screen.getByTestId('team-year-cup-cup-1')).toHaveTextContent('1st · 160 points · ▲2');
+    expect(screen.getByTestId('team-year-cup-cup-1')).toHaveTextContent('1st · 160 points');
+    expect(within(screen.getByTestId('team-year-cup-cup-1')).getByText('Up 2 places')).toBeInTheDocument();
+    expect(screen.getByTestId('team-year-cup-cup-1')).toHaveTextContent('▲2');
     expect(screen.getByTestId('team-year-cup-cup-1')).toHaveAttribute('href', `${LEAGUE}/championships/2026/race/cups/cup-1/squads/team-1`);
     expect(screen.getByTestId('team-year-contests-heading')).toHaveTextContent('Contests Casey Crushers played in 2026');
     expect(screen.getByTestId('team-year-contest-contest-1')).toHaveTextContent('2 · 80 pts');
