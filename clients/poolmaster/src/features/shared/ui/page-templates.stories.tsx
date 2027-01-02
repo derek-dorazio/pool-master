@@ -6,10 +6,10 @@ import { actionOf } from "./action-of";
 import { FormPage } from "./form-page";
 import { Page } from "./page";
 import { joinForm } from "./join-form";
+import { MainActionTwice } from "./main-action-twice";
 import { PublicInviteJoinPage } from "./page-templates";
 import { SectionCard, SectionRow, SectionRows } from "./section-card";
 import { StatusPage } from "./status-page";
-import { StickyActionBar } from "./sticky-action-bar";
 import type { GalleryMeta } from "../../../../.storybook/inventory";
 import { refusedByTheApi } from "@/test/refused-by-the-api";
 
@@ -26,7 +26,7 @@ const meta = {
           { when: "the page is inside the app", use: { Page } },
           { when: "the page is only a status, such as a confirmed email", use: { StatusPage } },
         ],
-        builtFrom: [{ FormPage }, { StatusPage }, { StickyActionBar }],
+        builtFrom: [{ FormPage }, { StatusPage }, { MainActionTwice }],
       },
     ],
   },
