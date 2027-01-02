@@ -74,7 +74,8 @@ export interface EventGamesReads {
   /**
    * The event's Games a squares contest can be played on now (#711, #2050), each with its match,
    * the default first: the final's Games, then the soonest to lock. No score is read: that a Game
-   * has none is the database's check. Called by the squares games route.
+   * has none is the database's check. Called by the contest management module, for
+   * the games Create contest offers a league (#4655), which marks those it already uses.
    *
    * Don't use for: whether one named Game is among them (use `squaresGameSlot`); which are in one
    * slot (use `squaresGameIdsInSlot`); only when the next

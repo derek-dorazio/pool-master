@@ -266,6 +266,16 @@ describe('contest management handlers', () => {
     expect(none.body).toEqual({ existingContestId: null, sameFormatRunning: [], setUpRefusal: null });
   });
 
+  it('asks for the games of the path\'s league, the event and the preset, and answers them with the default and why none can be chosen', async () => {
+    const chosenGameChoices = mockFn<ContestManagementService['chosenGameChoices']>(() => Promise.resolve({ games: [], defaultGameId: null, setUpRefusal: LeagueOfferRefusal.ALREADY_RUNNING }));
+    const handlers = createContestManagementHandlers(stubInstance(ContestManagementService, { chosenGameChoices }), NO_MENU, NO_SENDS);
+
+    const reply = await callHandler(handlers.getChosenGameChoices, stubRequest({ params: { id: 'league-1' }, query: { sportEventId: 'event-1', templateId: 't1' } }));
+
+    expect(chosenGameChoices).toHaveBeenCalledWith({ leagueId: 'league-1', sportEventId: 'event-1', templateId: 't1' });
+    expect(reply.body).toEqual({ games: [], defaultSportEventRoundMatchGameId: null, setUpRefusal: LeagueOfferRefusal.ALREADY_RUNNING });
+  });
+
   it('answers Create contest\'s menu as the reader gives it for the path\'s league, and tells the browser to ask again before reusing it', async () => {
     const league = { sportLeagueId: 'nfl', name: 'NFL', urlSegment: 'nfl', sportUrlSegment: 'football', isUsed: true };
     const menuOf = mockFn<CreateContestMenuReader['menuOf']>(() => Promise.resolve({

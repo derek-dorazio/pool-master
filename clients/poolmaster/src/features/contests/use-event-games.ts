@@ -1,6 +1,7 @@
 import type { QueryKey } from '@tanstack/react-query';
 import {
   getEventScheduleQueryKey,
+  getChosenGameChoicesQueryKey,
   getEventQueryKey,
   getGameResultQueryKey,
   listEventFieldTeamsOptions,
@@ -10,7 +11,6 @@ import {
   listEventRoundsQueryKey,
   listEventSlotParticipantsQueryKey,
   listEventSlotTiersQueryKey,
-  listEventSquaresGamesQueryKey,
   type EventFieldTeamListResponse,
   type SportEventParticipantListResponse,
 } from '@/lib/api';
@@ -18,7 +18,7 @@ import { readsOf, readWhenKnown } from '@/lib/api-reads';
 
 /**
  * Every shared read of one event (#2635): the event, its games and their results, rounds and field, each of its
- * slots' fields and tiers, and the games a squares contest can be played on. What any write to
+ * slots' fields and tiers, and every league's choice of a game to play a contest on. What any write to
  * the event makes stale; Commissioner tools, the contest page and the root admin read them alike.
  */
 export function sharedEventReads(eventId: string): QueryKey[] {
@@ -32,7 +32,7 @@ export function sharedEventReads(eventId: string): QueryKey[] {
     readsOf(listEventFieldTeamsQueryKey, path),
     readsOf(listEventSlotParticipantsQueryKey, path),
     readsOf(listEventSlotTiersQueryKey, path),
-    readsOf(listEventSquaresGamesQueryKey, path),
+    readsOf(getChosenGameChoicesQueryKey, { query: { sportEventId: eventId } }),
   ];
 }
 

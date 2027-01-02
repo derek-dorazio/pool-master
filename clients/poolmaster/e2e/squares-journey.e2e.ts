@@ -30,9 +30,6 @@ type SquaresJourneyState = {
   run: JourneyRun;
   commissionerPassword?: string;
   eventId?: string;
-  gameId?: string;
-  /** The game's teams, as the picker bills them. */
-  teams?: string;
   leagueId?: string;
   contestId?: string;
   joinUrl?: string;
@@ -113,10 +110,6 @@ test('act 1: the root admin finds the loaded NFL playoffs released for contests,
     // Released as it loaded: a released event that has not started is scheduled.
     expect(event.status).toBe('SCHEDULED');
     journey.eventId = event.id;
-    // The pool is on the first Game 1 the event offers squares on (#2050), which the picker starts on.
-    const first = await firstSquaresGameThroughApi(api, headers, event.id);
-    journey.gameId = first.gameId;
-    journey.teams = first.teams;
   } finally {
     await api.dispose();
   }
@@ -142,11 +135,13 @@ test('act 2: a new commissioner creates a Squares contest on the game, opens it,
   });
 
   await test.step('open the event\'s Set up page, choose the Squares format and its game', async () => {
+    // The pool is on the first game the league can have squares on, which the picker starts on (#2050).
+    const first = await firstSquaresGameThroughApi(page.request, { leagueId: state.leagueId, eventId: state.eventId });
     await page.goto(`/league/${run.leagueCode}/admin/contests/new/${state.eventId}`);
     await expect(page.getByTestId('create-contest-page')).toBeVisible();
     await page.getByTestId('contest-format-SQUARES').click();
-    await expect(page.getByTestId('contest-squares-game')).toHaveValue(state.gameId);
-    await expect(page.getByTestId('contest-squares-game')).toContainText(state.teams);
+    await expect(page.getByTestId('contest-squares-game')).toHaveValue(first.gameId);
+    await expect(page.getByTestId('contest-squares-game')).toContainText(first.teams);
     await page.getByTestId('contest-name').fill(run.contestName);
   });
 

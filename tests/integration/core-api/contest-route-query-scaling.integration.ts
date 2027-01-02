@@ -44,9 +44,10 @@ import { randomUUID } from 'crypto';
 import type { z } from 'zod';
 import { setUpStartsOf } from '../../support/set-up-starts';
 import { expectDefined } from '../../support/expect-defined';
-import { bracketLeaderboardSchema, expectEntryStanding, lineupLeaderboardSchema, pickEmLeaderboardSchema, survivorLeaderboardSchema } from '../../support/registered-schema';
+import { bracketLeaderboardSchema, chosenGameChoicesSchema, expectEntryStanding, lineupLeaderboardSchema, pickEmLeaderboardSchema, survivorLeaderboardSchema } from '../../support/registered-schema';
 import { insertTestSportLeague } from '../../support/test-sport-league';
 import { writePicks } from '../../support/prediction-writes';
+import { SQUARES_SCORING } from '../../support/scoring-fixtures';
 import { REQUEST_QUERY_BUDGET } from '../../../packages/core-api/src/core/request-query-usage';
 import {
   asJobUnit,
@@ -569,6 +570,47 @@ async function seedOtherPresetsRunning(contests: number, { listed = false }: { l
   }
   const slot = await prisma.sportEventSlot.findFirstOrThrow({ where: { sportEventId: eventId }, select: { sportLeagueSeasonCompetitionSlotId: true } });
   return { ...seeded, templateId: expectDefined(target).id, seasonSlotId: slot.sportLeagueSeasonCompetitionSlotId };
+}
+
+/**
+ * A week of `games` games still to lock, a squares preset on its slot, and a league with the preset's
+ * contest on every game but the last: what Create contest's game picker reads (#4655).
+ */
+async function seedChosenGames(games: number) {
+  const prisma = getPrisma();
+  const { event, games: matches } = await seedFootballWeek({ games, startDate: new Date(Date.now() + 7 * DAY), status: SportEventStatus.SCHEDULED });
+  const seeded = await seedLeagueWithTeams(0);
+  const slot = await prisma.sportEventSlot.findFirstOrThrow({ where: { sportEventId: event.id }, select: { seasonSlot: { select: { sportLeagueCompetitionSlotId: true } } } });
+  const template = await prisma.contestConfigTemplate.create({
+    data: {
+      scoringConfigurationId: await newTemplateScoringConfigurationId(prisma, SQUARES_SCORING),
+      rulesConfigurationId: await newTemplateRulesConfigurationId(prisma, testRules(ContestType.SQUARES)),
+      sportLeagueId: event.sportLeagueId,
+      coverageMode: 'ONE_SLOT',
+      contestType: ContestType.SQUARES,
+      templateKey: `${SCALING_TEMPLATE_KEY}-squares-${event.id}`,
+      name: 'Squares',
+      description: 'A query-scaling squares preset.',
+      sortOrder: 1,
+      slots: { create: { sportLeagueCompetitionSlotId: slot.seasonSlot.sportLeagueCompetitionSlotId } },
+    },
+    select: { id: true },
+  });
+  for (const match of matches.slice(0, -1)) {
+    const contest = await prisma.contest.create({
+      data: { leagueId: seeded.league.id, name: `Squares on ${match.id}`, status: ContestStatus.OPEN, contestType: ContestType.SQUARES, squaresGame: await squaresGameCreate(prisma, match.id), ...(await contestOnEvents(prisma, [event.id])) },
+      select: { id: true },
+    });
+    await prisma.contestConfiguration.create({
+      data: {
+        contestId: contest.id,
+        templateId: template.id,
+        scoringConfigurationId: await newScoringConfigurationId(prisma, SQUARES_SCORING),
+        rulesConfigurationId: await newRulesConfigurationId(prisma, testRules(ContestType.SQUARES)),
+      },
+    });
+  }
+  return { ...seeded, sportEventId: event.id, templateId: template.id };
 }
 
 /** A golfer in the field of each of the seeded events, so each is one a contest can open on. */
@@ -1393,6 +1435,19 @@ describe('contest reads cost the same statements for 2 rows as for 20', () => {
       seed: (contests) => seedOtherPresetsRunning(contests),
       call: ({ league, commissioner, templateId, seasonSlotId }) => get(`/api/v1/leagues/${league.id}/contest-management/offerings/at-slot?templateId=${templateId}&seasonSlotId=${seasonSlotId}`, commissioner),
       rowsShown: (response) => okBody(response, ContestOfferingAtSlotResponseSchema).sameFormatRunning.length,
+    });
+  });
+
+  it("GET the games a contest can be played on: the same statements for 2 games with the league's contest on all but one as for 20, the free one the default (#4655)", async () => {
+    await expectConstantQueries({
+      route: 'GET /api/v1/leagues/{id}/contest-management/offerings/chosen-game-choices',
+      seed: seedChosenGames,
+      call: ({ league, commissioner, sportEventId, templateId }) => get(`/api/v1/leagues/${league.id}/contest-management/offerings/chosen-game-choices?sportEventId=${sportEventId}&templateId=${templateId}`, commissioner),
+      rowsShown: (response) => {
+        const { games, defaultSportEventRoundMatchGameId, setUpRefusal } = okBody(response, chosenGameChoicesSchema);
+        expect([games.filter((game) => game.existingContestId === null).map((game) => game.sportEventRoundMatchGameId), setUpRefusal]).toEqual([[defaultSportEventRoundMatchGameId], null]);
+        return games.length;
+      },
     });
   });
 

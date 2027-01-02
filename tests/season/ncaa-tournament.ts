@@ -25,7 +25,6 @@ import {
   getSquaresBoard,
   listEventParticipants,
   listCups,
-  listEventSquaresGames,
   runContestDraw,
   setSeasonSlotBracketSeats,
   setSeasonSlotPlayInLinks,
@@ -33,7 +32,7 @@ import {
   type SeasonSlotBracketSeatsResponse,
 } from '@poolmaster/contract/sdk';
 import { automaticResettleDueNow, awaitJobsIdle, must } from './harness';
-import { addSyncedSeason, awaitJob, awaitPickRoom, championshipYearOfItsOwn, contestFromSetup, coveredSlots, enter, entrySlotOf, keysLeaning, kickOffNow, openFindings, pickBySeed, pickRoster, SCHEDULE_AHEAD_MS, seasonCast, seasonSlots, settledWinners, syncAndRelease, syncEvents, syncField, syncScores, type CastLeague, type Member, type SeasonSlot } from './journey';
+import { addSyncedSeason, awaitJob, awaitPickRoom, championshipYearOfItsOwn, chosenGames, contestFromSetup, coveredSlots, enter, entrySlotOf, keysLeaning, kickOffNow, openFindings, pickBySeed, pickRoster, SCHEDULE_AHEAD_MS, seasonCast, seasonSlots, settledWinners, syncAndRelease, syncEvents, syncField, syncScores, type CastLeague, type Member, type SeasonSlot } from './journey';
 import { SeasonRun } from './run';
 import { scoreOfText } from '../support/score-text';
 import { runAutoReleaseSweep } from './sweeps';
@@ -262,9 +261,8 @@ export async function playNcaaTournament(dialect: NcaaTournamentDialect, started
       if (kind === 'FINAL') {
         // Squares on the championship game, once it is scheduled: each member claims a row of ten
         // boxes, then the commissioner draws the digits, which closes claiming.
-        const { defaultSportEventRoundMatchGameId: gameId } = await must(listEventSquaresGames({ client: commissioner, path: { eventId } }), 'List the squares games');
-        if (gameId === null) throw new Error('The championship offers no squares game');
-        const squares = await contestFromSetup(commissioner, castLeague.leagueId, league.id, setups.squares, [eventId], `${castLeague.name} Squares`, { squaresGameId: gameId });
+        const { defaultGameId: squaresGameId } = await chosenGames(commissioner, castLeague.leagueId, league.id, setups.squares, eventId);
+        const squares = await contestFromSetup(commissioner, castLeague.leagueId, league.id, setups.squares, [eventId], `${castLeague.name} Squares`, { squaresGameId });
         for (const [row, member] of castLeague.members.entries()) {
           const contestEntryId = await enter(member, squares.id);
           for (let column = 0; column < 10; column += 1) {

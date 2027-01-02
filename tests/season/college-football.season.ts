@@ -6,9 +6,9 @@
  * settled, and a squares grid on one title game settles on its quarter scores. See `season.season.ts` for what
  * the suite proves and `README.md` for how a run is built.
  */
-import { claimSquaresBox, drawSquaresNumbers, getSeasonSlotGames, getSquaresBoard, listEventSquaresGames, setSeasonSlotGames } from '@poolmaster/contract/sdk';
+import { claimSquaresBox, drawSquaresNumbers, getSeasonSlotGames, getSquaresBoard, setSeasonSlotGames } from '@poolmaster/contract/sdk';
 import { must } from './harness';
-import { addSyncedSeason, asksAboutSchedule, awaitOpenFinding, championshipYearOfItsOwn, contestFromSetup, coveredSlots, enter, keysLeaning, kickOffNow, openFindings, pickSlot, SCHEDULE_AHEAD_MS, seasonCast, seasonSlots, settledWinners, syncAndRelease, syncScores, type Backing, type Lean } from './journey';
+import { addSyncedSeason, asksAboutSchedule, awaitOpenFinding, championshipYearOfItsOwn, chosenGames, contestFromSetup, coveredSlots, enter, keysLeaning, kickOffNow, openFindings, pickSlot, SCHEDULE_AHEAD_MS, seasonCast, seasonSlots, settledWinners, syncAndRelease, syncScores, type Backing, type Lean } from './journey';
 import { SeasonRun } from './run';
 import { runAutoReleaseSweep } from './sweeps';
 import { NcaafWorld, type NcaafGameRow } from './world/ncaaf-world';
@@ -114,8 +114,7 @@ test('college football\'s title games and bowls are confirmed on their slots by 
     }
     // Squares on the title games' default game: each member claims a row of ten boxes, then the
     // commissioner draws the digits, which closes claiming.
-    const { defaultSportEventRoundMatchGameId: squaresGameId } = await must(listEventSquaresGames({ client: castLeague.commissioner.client, path: { eventId: titleEventId } }), 'List the title games\' squares games');
-    if (squaresGameId === null) throw new Error('The conference title games offer no squares game');
+    const { defaultGameId: squaresGameId } = await chosenGames(castLeague.commissioner.client, castLeague.leagueId, league.id, 'conference-championships-squares', titleEventId);
     const squares = await contestFromSetup(castLeague.commissioner.client, castLeague.leagueId, league.id, 'conference-championships-squares', [titleEventId], `${castLeague.name} title game squares`, { squaresGameId });
     for (const [row, member] of castLeague.members.entries()) {
       const contestEntryId = await enter(member, squares.id);

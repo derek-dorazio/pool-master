@@ -273,6 +273,7 @@ export function CreateContestPage() {
           <SquaresGamePicker
             choices={draft.squaresGames}
             event={selectedEvent}
+            leagueCode={league.leagueCode}
             onChange={(next) => draft.setFormValues({ sportEventRoundMatchGameId: next })}
             value={values.sportEventRoundMatchGameId}
           />

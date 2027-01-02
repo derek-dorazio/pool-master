@@ -1,19 +1,22 @@
-import { displayString } from '@poolmaster/contract/display-strings';
+import { displayString, enumLabel } from '@poolmaster/contract/display-strings';
 import type { SportEventDto } from '@/lib/api';
 import { gameNameLine } from '@/lib/game-names';
-import { ErrorState, FormField, LoadingState, Notice, Select, formatDateTimeDisplay, useDisplayPreferences } from '@/features/shared/ui';
+import { buildLeagueAdminContestPath } from '@/features/leagues/league-routing';
+import { ErrorState, FormField, LoadingState, Notice, Row, Select, Stack, TextLink, formatDateTimeDisplay, useDisplayPreferences } from '@/features/shared/ui';
 import { useEventRoundNames } from './use-bracket-round-label';
-import type { useSquaresGameChoices } from './use-squares-game-choices';
+import type { useChosenGameChoices } from './use-chosen-game-choices';
 
-/** The game picker of Create contest for a squares contest: one of the event's games still to kick off. */
+/** The game picker of Create contest for a squares contest: one of the event's games still to kick off. One the league already has the contest on is marked, links to that contest and cannot be chosen; with none left, it says why. */
 export function SquaresGamePicker({
   choices,
   event,
+  leagueCode,
   onChange,
   value,
 }: {
-  choices: ReturnType<typeof useSquaresGameChoices>;
+  choices: ReturnType<typeof useChosenGameChoices>;
   event: SportEventDto;
+  leagueCode: string;
   onChange: (sportEventRoundMatchGameId: string) => void;
   value: string;
 }) {
@@ -34,20 +37,37 @@ export function SquaresGamePicker({
       </Notice>
     );
   }
+  const gameLineOf = (choice: (typeof choices.games)[number]) => [
+    nameOfRound(choice.roundNumber),
+    // A side still to be decided has no field row, so no name.
+    gameNameLine(choice, (side) => choices.namesById.get(side.sportEventParticipantId ?? ''), { atSymbol: true }),
+  ];
   return (
-    <FormField helperText={displayString('page.contests.squaresGameHelp')} label={displayString('page.contests.squaresGame')}>
-      <Select data-testid="contest-squares-game" onChange={(changeEvent) => onChange(changeEvent.target.value)} value={value}>
-        {choices.games.map((choice) => (
-          <option key={choice.sportEventRoundMatchGameId} value={choice.sportEventRoundMatchGameId}>
-            {[
-              nameOfRound(choice.roundNumber),
-              // A side still to be decided has no field row, so no name.
-              gameNameLine(choice, (side) => choices.namesById.get(side.sportEventParticipantId ?? ''), { atSymbol: true }),
-              formatDateTimeDisplay(choice.scheduledDate, displayPreferences, displayString('page.contests.squaresKickoffTba')),
-            ].join(' · ')}
-          </option>
-        ))}
-      </Select>
-    </FormField>
+    <Stack>
+      {choices.setUpRefusal !== null ? <Notice data-testid="contest-squares-games-refused">{enumLabel('LeagueOfferRefusal', choices.setUpRefusal)}</Notice> : null}
+      <FormField helperText={displayString('page.contests.squaresGameHelp')} label={displayString('page.contests.squaresGame')}>
+        <Select data-testid="contest-squares-game" onChange={(changeEvent) => onChange(changeEvent.target.value)} value={value}>
+          {choices.games.map((choice) => (
+            <option disabled={choice.existingContestId !== null} key={choice.sportEventRoundMatchGameId} value={choice.sportEventRoundMatchGameId}>
+              {[
+                ...gameLineOf(choice),
+                formatDateTimeDisplay(choice.scheduledDate, displayPreferences, displayString('page.contests.squaresKickoffTba')),
+                ...(choice.existingContestId === null ? [] : [displayString('page.contests.createSetupRunning')]),
+              ].join(' · ')}
+            </option>
+          ))}
+        </Select>
+      </FormField>
+      {/* An option of a dropdown cannot hold a link, so the contests already running sit under it. */}
+      {choices.games.map((choice) => (
+        choice.existingContestId === null ? null : (
+          <Row key={choice.sportEventRoundMatchGameId}>
+            <TextLink size="sm" testId={`contest-squares-game-${choice.sportEventRoundMatchGameId}-running`} to={buildLeagueAdminContestPath(leagueCode, choice.existingContestId)} underline="always">
+              {[...gameLineOf(choice), displayString('page.contests.createSetupRunning')].join(' · ')}
+            </TextLink>
+          </Row>
+        )
+      ))}
+    </Stack>
   );
 }

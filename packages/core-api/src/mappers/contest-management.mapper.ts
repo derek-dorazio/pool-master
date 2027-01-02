@@ -1,4 +1,4 @@
-import type { ContestConfigTemplateDto, ContestEventListResponse, CreateContestMenuResponse, CreateContestSetUpResponse, CreateContestSetUpStartDto, ContestOfferingParticipantListResponse, ContestStartDto, ContestTemplateConfigurationDto, ContestConfigTemplateChoiceDto, ContestTypesCatalogResponse, EffectiveTierDto, HowToPlayCatalogResponse } from '@poolmaster/shared/dto';
+import type { ChosenGameChoicesResponse, ContestConfigTemplateDto, ContestEventListResponse, CreateContestMenuResponse, CreateContestSetUpResponse, CreateContestSetUpStartDto, ContestOfferingParticipantListResponse, ContestStartDto, ContestTemplateConfigurationDto, ContestConfigTemplateChoiceDto, ContestTypesCatalogResponse, EffectiveTierDto, HowToPlayCatalogResponse } from '@poolmaster/shared/dto';
 import {
   byeCountsAsWin,
   contestScoringBounds,
@@ -6,7 +6,10 @@ import {
   ContestType,
   ContestEventGroupOrder,
   explicitOrderValues,
+  gameKickoffOf,
+  gameScheduleNaming,
   getSportDefinition,
+  homeAwayOf,
   isParticipantScoring,
   isPickEmScoring,
   ScoringDefinition,
@@ -18,6 +21,7 @@ import {
 } from '@poolmaster/shared/domain';
 import { toCheckTimes } from './contest-board.mapper';
 import type { SportEventTierGroup } from '../modules/events/sport-event-tier-service';
+import type { ChosenGameChoices } from '../modules/contest-management/chosen-game-choices';
 import type { LeagueContestOffering } from '../modules/contest-management/offerings';
 import type { SetUpContestType } from '../modules/contest-management/set-up-offerings';
 import type { OfferingParticipant } from '../modules/contest-management/offering-participants-reader';
@@ -92,6 +96,26 @@ export function mapContestTemplateChoiceDto(
     scoringBounds: contestScoringBounds(),
     byeCountsAsWin: byeCountsAsWin(template.typeDefinition),
     tiebreaker: template.tiebreaker,
+  };
+}
+
+/** The Games a contest can be played on (#4655), each with its kickoff (`gameKickoffOf`), its round, who plays where and the league's contest on it. */
+export function toChosenGameChoicesResponse({ games, defaultGameId, setUpRefusal }: ChosenGameChoices): ChosenGameChoicesResponse {
+  return {
+    games: games.map(({ game, match, existingContestId }) => {
+      const { isNeutralSite, sides } = gameScheduleNaming(game, match.sides);
+      return {
+        sportEventRoundMatchGameId: game.id,
+        gameNumber: game.gameNumber,
+        scheduledDate: gameKickoffOf(game, match)?.toISOString() ?? null,
+        roundNumber: match.roundNumber,
+        isNeutralSite,
+        sides: sides.map(({ sideNumber, sportEventParticipantId }) => ({ sideNumber, sportEventParticipantId, homeAway: homeAwayOf(game, sideNumber) })),
+        existingContestId,
+      };
+    }),
+    defaultSportEventRoundMatchGameId: defaultGameId,
+    setUpRefusal,
   };
 }
 

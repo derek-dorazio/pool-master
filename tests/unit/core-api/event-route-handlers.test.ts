@@ -8,7 +8,7 @@ import { sideLineBody } from '../../support/match-requests';
 import { sportPlay } from '../../support/sport-play';
 import { expect } from '@jest/globals';
 import type { SportEventPlayerFieldRow } from '@poolmaster/shared/db';
-import { JobStartedAs, BackgroundJobType, ContestStatus, LockSource, JobTrigger, type BackgroundJobRequest, StartPrecision, RoundStatus, SportEventStatus, type SportEventContest, PlayInLinkTargetKind, PlayInOutcome, ProviderPlayoffSeeds, SlotWindowStatus, Sport, SportStat, SportEventParticipantStatus, type FieldRowEntryOffers, type FieldRowStatusConsequence, type SlotStatusMoveConsequence, type SportEventOverview, ProviderCode, PeriodKind, MatchStatus, AdminEntryReach, ScoringFamily, type SquaresGameChoice } from '@poolmaster/shared/domain';
+import { JobStartedAs, BackgroundJobType, ContestStatus, LockSource, JobTrigger, type BackgroundJobRequest, StartPrecision, RoundStatus, SportEventStatus, type SportEventContest, PlayInLinkTargetKind, PlayInOutcome, ProviderPlayoffSeeds, SlotWindowStatus, Sport, SportStat, SportEventParticipantStatus, type FieldRowEntryOffers, type FieldRowStatusConsequence, type SlotStatusMoveConsequence, type SportEventOverview, ProviderCode, PeriodKind, MatchStatus, AdminEntryReach, ScoringFamily } from '@poolmaster/shared/domain';
 import { expectDefined } from '../../support/expect-defined';
 import { createEventHandlers } from '../../../packages/core-api/src/modules/events/handler';
 import type { SportEventServices } from '../../../packages/core-api/src/modules/events/wiring';
@@ -237,7 +237,6 @@ function fakes() {
       setSpread: fn(legacyMatch({ id: 'm1', slot: weekRoundSlot() })),
       proposeRoundMatchups: fn([{ matchNumber: 1, sides: [{ sideNumber: 1, sportEventParticipantId: 'row-a' }, { sideNumber: 2, sportEventParticipantId: 'row-b' }] }]),
       setRoundMatchups: fn(undefined),
-      listSquaresGameChoices: fn<SquaresGameChoice[]>([]),
     },
     seats: {
       seasonSlotSeats: fn(SEASON_SLOT_SEATS),
@@ -604,19 +603,6 @@ describe('results', () => {
 describe('bracket', () => {
   const matchParams = { eventId: EVENT_ID, roundNumber: 2, matchNumber: 4 };
   const place = { roundNumber: 2, matchNumber: 4 };
-
-  it('lists the event\'s squares games with the first as the default, and no default when it has none', async () => {
-    const { services, handlers } = fakes();
-    const match = legacyMatch({ id: 'm1', slot: weekRoundSlot() });
-    const game = expectDefined(match.games.at(0));
-    services.bracket.listSquaresGameChoices.mockResolvedValueOnce([{ game, match }]);
-
-    const listed = await callHandler(handlers.listEventSquaresGames, stubRequest({ params, authUser: admin }));
-    const none = await callHandler(handlers.listEventSquaresGames, stubRequest({ params, authUser: admin }));
-
-    expect(listed.body).toMatchObject({ games: [{ sportEventRoundMatchGameId: game.id, gameNumber: game.gameNumber, roundNumber: match.roundNumber }], defaultSportEventRoundMatchGameId: game.id });
-    expect(none.body).toEqual({ games: [], defaultSportEventRoundMatchGameId: null });
-  });
 
   it('lists the event\'s slot tiebreakers once the event is found', async () => {
     const { services, handlers } = fakes();

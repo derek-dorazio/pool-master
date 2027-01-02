@@ -494,6 +494,7 @@ function createSportEventReader(overrides?: Partial<{
   findCutoffTimings: jest.Mock;
   findSquaresGameSlot: jest.Mock;
   findSquaresGameIdsInSlot: jest.Mock;
+  findSquaresGameChoices: jest.Mock;
   findEventShapes: jest.Mock;
 } {
   const reader = {
@@ -514,6 +515,7 @@ function createSportEventReader(overrides?: Partial<{
     findCutoffTimings: mockFn<ContestCreateSportEventReader['findCutoffTimings']>(async (sportEvents, cutoff) => sportEvents.map((sportEvent) => cutoffTiming(testSlotsLockedAtStart(cutoff, sportEvent), sportEvent, []))),
     findSquaresGameSlot: jest.fn().mockResolvedValue(null),
     findSquaresGameIdsInSlot: jest.fn().mockResolvedValue([]),
+    findSquaresGameChoices: jest.fn().mockResolvedValue([]),
     findEventShapes: jest.fn(async () => []),
     // Any event asked for is found, as the one it is asked by (#2302): a contest's events are read by their ids.
     findById: jest.fn(async (id: string) => ({
@@ -3063,6 +3065,7 @@ describe('ContestManagementService — a contest of several events', () => {
       findCutoffTimings: mockFn<ContestCreateSportEventReader['findCutoffTimings']>(async (sportEvents, cutoff) => sportEvents.map((sportEvent) => cutoffTiming(testSlotsLockedAtStart(cutoff, sportEvent), sportEvent, []))),
       findSquaresGameSlot: jest.fn().mockResolvedValue(null),
       findSquaresGameIdsInSlot: jest.fn().mockResolvedValue([]),
+      findSquaresGameChoices: jest.fn().mockResolvedValue([]),
       findEventShapes: jest.fn(async () => []),
     };
   }

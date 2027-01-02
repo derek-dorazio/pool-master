@@ -100,6 +100,28 @@ export function contestManagementModule(fastify: FastifyInstance, opts: ContestM
     handler: handlers.listOfferingParticipants,
   });
 
+  fastify.get('/offerings/chosen-game-choices', {
+    schema: {
+      tags: ['Contest Management'],
+      summary: 'Get the games a contest played on one chosen game can be set up on',
+      description:
+        'Purpose: which game to play a contest on, for Create contest\'s game picker once a preset of a contest type played on one chosen game is picked (CreateContestSetUpTypeDto.needsGame; #2050, #4655). Returns: the event\'s games such a contest of the preset can be played on now, the final\'s first, then by lock; each with the league\'s contest of the preset already on it, for which createContest refuses a second, so a client shows it marked and not choosable; the game to start on, the first one the league has not used; and, when it has used every one, why none can be chosen. Detail: a game is offered when its slot is one the preset covers and takes such a contest, its lock is ahead and no period is scored; one with no lock yet is not listed. Another preset\'s contest on a game does not mark it. createContest stays the check. Don\'t use for: whether a contest type needs a game at all. Use getCreateContestSetUp. Whether the league can set up an event page\'s offer. Use getContestOfferingAtSlot. An event\'s schedule. Use getEventSchedule. Loads: the same reads however many games or contests: the template, the event, its games that can take the contest with their sides and no score, the Season\'s slots the preset covers, and the league\'s current contests. Commissioner only. 404 SPORT_EVENT_NOT_FOUND or CONTEST_CONFIG_TEMPLATE_NOT_FOUND; 409 SPORT_EVENT_NOT_RELEASED or SPORT_EVENT_FIELD_NOT_LOADED, as createContest; 422 CONTEST_SQUARES_GAME_INVALID for a preset of a contest type not played on one game, CONTEST_CONFIG_TEMPLATE_LEAGUE_MISMATCH for another sport league\'s.',
+      operationId: 'getChosenGameChoices',
+      querystring: schemaRef('GetChosenGameChoicesQuery'),
+      response: {
+        200: schemaRef('ChosenGameChoicesResponse'),
+        400: schemaRef('ErrorEnvelope'),
+        401: schemaRef('ErrorEnvelope'),
+        403: schemaRef('ErrorEnvelope'),
+        404: schemaRef('ErrorEnvelope'),
+        409: schemaRef('ErrorEnvelope'),
+        422: schemaRef('ErrorEnvelope'),
+      },
+    },
+    access: { roles: [AccessRole.COMMISSIONER], scope: leagueScope(membershipRepo, leagueFromPath) },
+    handler: handlers.getChosenGameChoices,
+  });
+
   fastify.get('/offerings/at-slot', {
     schema: {
       tags: ['Contest Management'],

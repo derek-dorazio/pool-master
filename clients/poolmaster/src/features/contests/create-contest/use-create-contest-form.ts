@@ -17,7 +17,7 @@ import {
 import { membersWillSeeRules } from '../members-will-see';
 import { useChosenCard } from '@/features/shared/ui';
 import { useCreateContestSetUpQuery } from '../use-contest-offerings-query';
-import { useSquaresGameChoices } from '../use-squares-game-choices';
+import { useChosenGameChoices } from '../use-chosen-game-choices';
 import {
   type CreatableContestType,
   type CreateContestFormValues,
@@ -117,9 +117,10 @@ export function useCreateContestForm(league: Pick<LeagueDto, 'id' | 'planEntitle
   // Whether the contest is made on one game, and why its picks cannot be previewed, are the API's answers on its type (#4378).
   const selectedType = selectedStart === null ? null : setUpTypes.find((type) => type.contestType === contestType) ?? null;
   const needsGame = selectedType?.needsGame ?? false;
-  const squaresGames = useSquaresGameChoices(needsGame ? selectedEvent : null);
+  const squaresGames = useChosenGameChoices(needsGame && league !== null && selectedEvent !== null ? { leagueId: league.id, sportEventId: selectedEvent.id, templateId: selectedTemplateId } : null);
+  // A game the league already has the preset on is not one to send (#4655).
   const isSquaresGameMissing = needsGame
-    && !squaresGames.games.some((choice) => choice.sportEventRoundMatchGameId === sportEventRoundMatchGameId);
+    && !squaresGames.games.some((choice) => choice.sportEventRoundMatchGameId === sportEventRoundMatchGameId && choice.existingContestId === null);
   // The chosen event's sport league: only its own presets are offered, so the presets wait for an
   // event.
   const sportLeagueId = selectedEvent?.sportLeagueId;
@@ -224,7 +225,7 @@ export function useCreateContestForm(league: Pick<LeagueDto, 'id' | 'planEntitle
     });
   }, [presetValues, presetsFor, setFormValues]);
 
-  // A squares contest starts on the API's default Game: the event's final when it is to come.
+  // A squares contest starts on the API's default Game, the first the league has not used (#4655).
   const defaultSquaresGameId = squaresGames.defaultGameId;
   useEffect(() => {
     if (defaultSquaresGameId !== null && isSquaresGameMissing) {

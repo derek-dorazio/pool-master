@@ -4,7 +4,7 @@
  * Season's slots and their provider places, the league's contest setups, what a pick screen asks
  * for), and what differs between leagues lives in the fake vendor's world and the row table.
  */
-import { acceptInvitation, createContest, createLeague, createLeagueSquad, createSportLeagueSeason, enterContest, getContest, getGamePicks, getSelectionState, getSportLeagueStructure, listActivity, listContestConfigTemplates, listYearContests, listLeagueSquads, listProviderSyncFindings, listSportLeagues, listSportLeagueSeasons, openContest, registerUser, saveGamePicks, selectContestPick, sendLeagueInvitations, submitContestEntry, submitEventSync, submitGamePicks, setSeasonSlotStatus, setSportLeagueSeasonScheduleState, syncLeagueEvents, updateContestEntry, type Client, type GamePicksResponse, type ListSportLeagueSeasonsResponse, type SelectionStateResponse, type SportLeagueStructureResponse, selectSyncProviders } from '@poolmaster/contract/sdk';
+import { acceptInvitation, createContest, createLeague, createLeagueSquad, createSportLeagueSeason, enterContest, getChosenGameChoices, getContest, getGamePicks, getSelectionState, getSportLeagueStructure, listActivity, listContestConfigTemplates, listYearContests, listLeagueSquads, listProviderSyncFindings, listSportLeagues, listSportLeagueSeasons, openContest, registerUser, saveGamePicks, selectContestPick, sendLeagueInvitations, submitContestEntry, submitEventSync, submitGamePicks, setSeasonSlotStatus, setSportLeagueSeasonScheduleState, syncLeagueEvents, updateContestEntry, type ChosenGameChoicesResponse, type Client, type GamePicksResponse, type ListSportLeagueSeasonsResponse, type SelectionStateResponse, type SportLeagueStructureResponse, selectSyncProviders } from '@poolmaster/contract/sdk';
 import { ApiErrorKind, type ContestStatus, SquadStatus } from '@poolmaster/contract';
 import { awaitJobsIdle, awaitMail, moveSeasonToNow, must, sdkClient, signIn, sleep } from './harness';
 import type { SeasonRun } from './run';
@@ -391,6 +391,19 @@ export async function contestFromSetup(commissioner: Client, leagueId: string, s
   const { contest } = await must(createContest({ client: commissioner, path: { id: leagueId }, body: { name, sportEventIds, contestType: template.contestType, templateId: template.id, ...(squaresGameId === undefined ? {} : { sportEventRoundMatchGameId: squaresGameId }), ...(startingSlotId === undefined ? {} : { startingSlotId }), ...(confirmedSameFormatContestIds === undefined ? {} : { confirmedSameFormatContestIds }) } }), `Create ${name}`);
   const opened = await must(openContest({ client: commissioner, path: { id: leagueId, contestId: contest.id } }), `Open ${name}`);
   return opened.contest;
+}
+
+/**
+ * The Games a league can play a contest of one setup on (#4655), for a setup played on one game:
+ * what Create contest's picker lists, and the Game it starts on. Throws when it can start on none.
+ */
+export async function chosenGames(commissioner: Client, leagueId: string, sportLeagueId: string, templateKey: string, sportEventId: string): Promise<{ defaultGameId: string; games: ChosenGameChoicesResponse['games'] }> {
+  const { templates } = await must(listContestConfigTemplates({ client: commissioner, query: { sportLeagueId } }), 'List the contest setups');
+  const template = templates.find((each) => each.templateKey === templateKey);
+  if (!template) throw new Error(`The league offers no setup ${templateKey}`);
+  const { defaultSportEventRoundMatchGameId, games } = await must(getChosenGameChoices({ client: commissioner, path: { id: leagueId }, query: { sportEventId, templateId: template.id } }), `List the games ${templateKey} can be played on`);
+  if (defaultSportEventRoundMatchGameId === null) throw new Error(`The event offers no game for ${templateKey}`);
+  return { defaultGameId: defaultSportEventRoundMatchGameId, games };
 }
 
 /**

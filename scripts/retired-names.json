@@ -1021,7 +1021,12 @@
     "recheckEventRemindersJobHandler": "epic #4476: #4551: BackgroundJobType.RECHECK_REMINDERS, its payload saying which contests",
     "recheckAllRemindersJobHandler": "epic #4476: #4551: BackgroundJobType.RECHECK_REMINDERS, its payload saying which contests",
     "RecheckEventRemindersJobPayloadSchema": "epic #4476: #4551: BackgroundJobType.RECHECK_REMINDERS, its payload saying which contests",
-    "RecheckAllRemindersJobPayloadSchema": "epic #4476: #4551: BackgroundJobType.RECHECK_REMINDERS, its payload saying which contests"
+    "RecheckAllRemindersJobPayloadSchema": "epic #4476: #4551: BackgroundJobType.RECHECK_REMINDERS, its payload saying which contests",
+    "listEventSquaresGames": "epic #4236: #4655: getChosenGameChoices, the games a league can play a preset's contest on, asked of the league",
+    "SquaresGameChoicesResponse": "epic #4236: #4655: getChosenGameChoices, the games a league can play a preset's contest on, asked of the league",
+    "SquaresGameChoiceDto": "epic #4236: #4655: getChosenGameChoices, the games a league can play a preset's contest on, asked of the league",
+    "listSquaresGameChoices": "epic #4236: #4655: getChosenGameChoices, the games a league can play a preset's contest on, asked of the league",
+    "useSquaresGameChoices": "epic #4236: #4655: getChosenGameChoices, the games a league can play a preset's contest on, asked of the league"
   },
   "ROUND_NAMES_FROM_FINAL": 0,
   "roundLabel": 0,
@@ -2043,5 +2048,10 @@
   "recheckEventRemindersJobHandler": 0,
   "recheckAllRemindersJobHandler": 0,
   "RecheckEventRemindersJobPayloadSchema": 0,
-  "RecheckAllRemindersJobPayloadSchema": 0
+  "RecheckAllRemindersJobPayloadSchema": 0,
+  "listEventSquaresGames": 0,
+  "SquaresGameChoicesResponse": 0,
+  "SquaresGameChoiceDto": 0,
+  "listSquaresGameChoices": 0,
+  "useSquaresGameChoices": 0
 }

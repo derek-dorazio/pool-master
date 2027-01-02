@@ -3,10 +3,11 @@
  * now comes from a mapper, and these say what each mapper sends.
  */
 import { expect } from '@jest/globals';
-import { HomeAway, MatchStatus, type SportEventRoundMatchResults, type SportEventRoundMatchGame } from '@poolmaster/shared/domain';
+import { HomeAway, LeagueOfferRefusal, MatchStatus, type SportEventRoundMatchResults, type SportEventRoundMatchGame } from '@poolmaster/shared/domain';
 import { errorResponses } from '../../../packages/core-api/src/plugins/schema-components';
 import { toSeasonSeatChanges } from '../../../packages/core-api/src/mappers/bracket-seats.mapper';
-import { toRoundMatchupsResponse, toSquaresGameChoicesResponse } from '../../../packages/core-api/src/mappers/sport-event-matches.mapper';
+import { toChosenGameChoicesResponse } from '../../../packages/core-api/src/mappers/contest-management.mapper';
+import { toRoundMatchupsResponse } from '../../../packages/core-api/src/mappers/sport-event-matches.mapper';
 import { toRoundSchedules, toTiersReplacePreviewResponse } from '../../../packages/core-api/src/mappers/sport-events.mapper';
 import { expectDefined } from '../../support/expect-defined';
 import { legacyMatch } from '../../support/match-sides';
@@ -22,24 +23,25 @@ function seriesMatch(): SportEventRoundMatchResults {
   });
 }
 
-describe('toSquaresGameChoicesResponse', () => {
-  it('sends each Game with its round, who plays where in that Game, the side playing away in it first, and its kickoff, Game 1 at its match\'s date and a later Game at its own, and no score, and makes the first Game the default', () => {
+describe('toChosenGameChoicesResponse', () => {
+  it('sends each Game with its round, who plays where in that Game, the side playing away in it first, and its kickoff, Game 1 at its match\'s date and a later Game at its own, and no score, with the league\'s contest on it and the default it is given', () => {
     const match = seriesMatch();
     const gameOne = expectDefined(match.games[0]);
     const gameTwo: SportEventRoundMatchGame = { ...gameOne, id: 'game-2', gameNumber: 2, scheduledDate: GAME_2_START, sides: gameOne.sides.map((side) => ({ ...side, homeAway: side.homeAway === HomeAway.HOME ? HomeAway.AWAY : HomeAway.HOME })) };
     const sides = match.sides.map(({ sideNumber, sportEventParticipantId }) => ({ sideNumber, sportEventParticipantId, homeAway: sportEventParticipantId === 'home' ? HomeAway.HOME : HomeAway.AWAY }));
 
-    expect(toSquaresGameChoicesResponse([{ game: gameOne, match }, { game: gameTwo, match }])).toEqual({
+    expect(toChosenGameChoicesResponse({ games: [{ game: gameOne, match, existingContestId: 'contest-1' }, { game: gameTwo, match, existingContestId: null }], defaultGameId: 'game-2', setUpRefusal: null })).toEqual({
       games: [
-        { sportEventRoundMatchGameId: gameOne.id, gameNumber: 1, scheduledDate: KICKOFF.toISOString(), roundNumber: 1, isNeutralSite: false, sides },
-        { sportEventRoundMatchGameId: 'game-2', gameNumber: 2, scheduledDate: GAME_2_START.toISOString(), roundNumber: 1, isNeutralSite: false, sides: [...sides].reverse().map((side) => ({ ...side, homeAway: side.homeAway === HomeAway.HOME ? HomeAway.AWAY : HomeAway.HOME })) },
+        { sportEventRoundMatchGameId: gameOne.id, gameNumber: 1, scheduledDate: KICKOFF.toISOString(), roundNumber: 1, isNeutralSite: false, sides, existingContestId: 'contest-1' },
+        { sportEventRoundMatchGameId: 'game-2', gameNumber: 2, scheduledDate: GAME_2_START.toISOString(), roundNumber: 1, isNeutralSite: false, sides: [...sides].reverse().map((side) => ({ ...side, homeAway: side.homeAway === HomeAway.HOME ? HomeAway.AWAY : HomeAway.HOME })), existingContestId: null },
       ],
-      defaultSportEventRoundMatchGameId: gameOne.id,
+      defaultSportEventRoundMatchGameId: 'game-2',
+      setUpRefusal: null,
     });
   });
 
-  it('sends no Games and no default when the event has no Game a board can be on', () => {
-    expect(toSquaresGameChoicesResponse([])).toEqual({ games: [], defaultSportEventRoundMatchGameId: null });
+  it('sends no default and why none can be chosen when every Game is used', () => {
+    expect(toChosenGameChoicesResponse({ games: [], defaultGameId: null, setUpRefusal: LeagueOfferRefusal.ALREADY_RUNNING })).toEqual({ games: [], defaultSportEventRoundMatchGameId: null, setUpRefusal: LeagueOfferRefusal.ALREADY_RUNNING });
   });
 });
 

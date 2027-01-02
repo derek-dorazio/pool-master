@@ -14,25 +14,27 @@ import {
   getSquaresBoard,
   listContestConfigTemplates,
   getContestConfiguration,
+  getChosenGameChoices,
   getContestOfferingAtSlot,
-  listContestOfferings,
+  getCreateContestSetUp,
   openContest,
   releaseEvent,
   updateContestConfiguration,
   updateEvent,
   saveGameSideLine,
-  listEventSquaresGames,
   type Client,
 } from '@poolmaster/contract/sdk';
 import { ContestFormat, ContestStatus, HomeAway, LeagueOfferRefusal, PeriodUnit, ContestType, Sport } from '@poolmaster/shared/domain';
-import { ContestOfferingAtSlotResponseSchema, SquaresBoardResponseSchema, SquaresGameChoicesResponseSchema } from '@poolmaster/shared/dto';
+import { ContestOfferingAtSlotResponseSchema, SquaresBoardResponseSchema } from '@poolmaster/shared/dto';
 import { buildLeagueWithCommissioner, buildRegisteredUser, contestTemplateFor, copyOfSeededTemplate, promoteToRootAdmin, setEventSlotsStatus } from './builders';
 import { cleanupFunctionalData, disconnectFunctionalPrisma, expectFunctionalError, getFunctionalPrisma } from './setup';
 import { expectDefined } from '../support/expect-defined';
 import { expectMatchesSchema } from '../support/expect-matches-schema';
+import { chosenGameChoicesSchema } from '../support/registered-schema';
 import { sportRowKeys } from '../support/sport-rows';
 import { sideLinesOf, withHomeAwayRead } from '../support/match-requests';
 import { squaresGameIdOf } from './squares-games';
+import { setUpStartsOf } from '../support/set-up-starts';
 import { tierSetSlotPath } from './tier-set-slot';
 import { unmappedSlotFor, type TestSlotPeriods } from '../support/sync-slots';
 import { deleteTestDataLeagues, headToHeadSeason, loadedEventId, testDataCalendar, testDataLeague, weekGameKey, weekOfGames } from '../support/test-data-league';
@@ -118,7 +120,7 @@ describe('SDK Functional: Super Bowl squares', () => {
     expect([preset.id, preset.templateKey, preset.isDefault]).toEqual([presetId, 'nfl-squares', true]);
 
     // The API lists the Games a squares contest can be played on, the Super Bowl's first and its default (#2050).
-    const choices = expectMatchesSchema(SquaresGameChoicesResponseSchema, (await listEventSquaresGames({ client: commissioner.client, path: { eventId: event.id } })).data);
+    const choices = expectMatchesSchema(chosenGameChoicesSchema, (await getChosenGameChoices({ client: commissioner.client, path: { id: league.id }, query: { sportEventId: event.id, templateId: preset.id } })).data);
     const [firstChoice] = choices.games;
     expect(firstChoice).toMatchObject({ sportEventRoundMatchGameId: expectDefined(superBowl.games[0]).id, gameNumber: 1, roundNumber: superBowl.roundNumber });
     expect(choices.defaultSportEventRoundMatchGameId).toBe(firstChoice.sportEventRoundMatchGameId);
@@ -283,15 +285,16 @@ describe('SDK Functional: Super Bowl squares', () => {
       .toEqual([[aliceEntry, 10, '1'], [bobEntry, 9, '2']]);
   });
 
-  it('lets Start offer squares on a slot while one of its games is free, and refuses them as createContest does once every game has the league\'s', async () => {
+  it('lets Start and Create contest offer squares on a slot\'s free games, starting on the first of them, and refuses as createContest does once every game has the league\'s', async () => {
     const admin = await buildRegisteredUser({ displayName: 'Squares Slot Director' });
     await promoteToRootAdmin(admin);
     const { eventId } = await titleGame(admin.client, Sport.FOOTBALL, { unit: PeriodUnit.QUARTER, count: 4 }, { games: 4 });
     const templateId = await copyOfSeededTemplate([eventId], 'nfl-squares');
     const { commissioner: { client }, league } = await buildLeagueWithCommissioner({ displayName: 'Squares Slot Commissioner', leagueName: `Squares Slot ${RUN}` });
-    const { offerings } = expectDefined((await listContestOfferings({ client, path: { id: league.id }, query: { sportEventId: eventId } })).data);
-    const { startingSlotId } = expectDefined(offerings.find((offering) => offering.templateId === templateId));
-    const gameIds = expectDefined((await listEventSquaresGames({ client, path: { eventId } })).data).games.map((game) => game.sportEventRoundMatchGameId);
+    const starts = setUpStartsOf(expectDefined((await getCreateContestSetUp({ client, path: { id: league.id }, query: { sportEventId: eventId } })).data));
+    const { startingSlotId } = expectDefined(starts.find((start) => start.templateId === templateId));
+    const choices = async () => expectMatchesSchema(chosenGameChoicesSchema, (await getChosenGameChoices({ client, path: { id: league.id }, query: { sportEventId: eventId, templateId } })).data);
+    const gameIds = (await choices()).games.map((game) => game.sportEventRoundMatchGameId);
     expect(gameIds).toHaveLength(4);
     const atSlot = async () => expectMatchesSchema(ContestOfferingAtSlotResponseSchema, (await getContestOfferingAtSlot({ client, path: { id: league.id }, query: { templateId, seasonSlotId: startingSlotId } })).data);
     const create = (sportEventRoundMatchGameId: string) => createContest({
@@ -301,17 +304,30 @@ describe('SDK Functional: Super Bowl squares', () => {
       body: { name: `Squares Slot ${RUN}`, sportEventIds: [eventId], sportEventRoundMatchGameId, contestType: ContestType.SQUARES, templateId },
     });
 
-    // Before each game's contest Start offers the setup, and createContest takes it on a game still free.
+    // Before each game's contest Start offers the setup, and Create contest starts on the first game
+    // still free, which createContest takes; the one just used stays listed, naming its contest.
     for (const gameId of gameIds) {
       expect((await atSlot()).setUpRefusal).toBeNull();
-      expect((await create(gameId)).response?.status).toBe(201);
+      const before = await choices();
+      expect([before.defaultSportEventRoundMatchGameId, before.setUpRefusal]).toEqual([gameId, null]);
+      const created = await create(gameId);
+      expect(created.response?.status).toBe(201);
+      const after = (await choices()).games;
+      expect(after.map((game) => game.sportEventRoundMatchGameId)).toEqual(gameIds);
+      expect(expectDefined(after.find((game) => game.sportEventRoundMatchGameId === gameId)).existingContestId).toBe(expectDefined(created.data).contest.id);
     }
 
     const full = await atSlot();
     expect(full.setUpRefusal).toBe(LeagueOfferRefusal.ALREADY_RUNNING);
     expect(full.existingContestId).not.toBeNull();
-    const again = await create(expectDefined(gameIds[0]));
-    expect([again.response?.status, again.error?.error.code]).toEqual([409, 'CONTEST_ALREADY_RUNNING']);
+    // Every game marked used is one createContest refuses, and no game is left to start on.
+    const used = await choices();
+    expect([used.defaultSportEventRoundMatchGameId, used.setUpRefusal]).toEqual([null, LeagueOfferRefusal.ALREADY_RUNNING]);
+    for (const game of used.games) {
+      expect(game.existingContestId).not.toBeNull();
+      const again = await create(game.sportEventRoundMatchGameId);
+      expect([again.response?.status, again.error?.error.code]).toEqual([409, 'CONTEST_ALREADY_RUNNING']);
+    }
   });
 });
 
@@ -335,6 +351,7 @@ describe('SDK Functional: squares on a title game, scored at the end of each of 
       const member = await buildRegisteredUser({ displayName: 'College Squares Member' });
       const invite = await generateInviteLink({ client: commissioner.client, path: { id: league.id }, body: { maxUses: 1 } });
       await acceptInvitation({ client: member.client, body: { inviteCode: expectDefined(invite.data).invitation.inviteCode } });
+      const templateId = await contestTemplateFor([eventId], ContestType.SQUARES);
       const contest = await createContest({
         throwOnError: false,
         client: commissioner.client,
@@ -342,9 +359,9 @@ describe('SDK Functional: squares on a title game, scored at the end of each of 
         body: {
           name: `College Squares ${RUN} ${periods.unit}`,
           sportEventIds: [eventId],
-          sportEventRoundMatchGameId: await squaresGameIdOf(commissioner.client, eventId, final),
+          sportEventRoundMatchGameId: await squaresGameIdOf(commissioner.client, { leagueId: league.id, sportEventId: eventId, templateId }, final),
           contestType: ContestType.SQUARES,
-          templateId: await contestTemplateFor([eventId], ContestType.SQUARES),
+          templateId,
         },
       });
       expect([contest.error, contest.response?.status]).toEqual([undefined, 201]);

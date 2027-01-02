@@ -38,7 +38,6 @@ import type {
   SportEventScheduleResponse,
   SportEventRoundMatchResponse,
   SportEventRoundMatchupsResponse,
-  SquaresGameChoicesResponse,
   SetMatchSpreadRequest,
 } from '@poolmaster/shared/dto/bracket.dto';
 import type { CallOffEventRoundRequest, CallOffEventRoundResponse, RoundCallOffResponse } from '@poolmaster/shared/dto/round-call-off.dto';
@@ -56,7 +55,6 @@ import {
   toProviderManualSyncSubmissionResponse,
   toRoundMatchupsResponse,
   toRoundSchedules,
-  toSquaresGameChoicesResponse,
   toTiersReplacePreviewResponse,
 } from '../../mappers';
 import type { IngestionService } from '../ingestion/ingestion-service';
@@ -383,12 +381,6 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
       await requireVisibleEvent(request);
       const { eventId, gameId } = request.params;
       return { result: toGameResultDto(await bracket.getGameResult(eventId, gameId)) };
-    },
-
-    listEventSquaresGames: async (request: FastifyRequest<EventParams>): Promise<SquaresGameChoicesResponse> => {
-      // As in getEventSchedule: a draft's games are a 404 to anyone but a root admin.
-      await requireVisibleEvent(request);
-      return toSquaresGameChoicesResponse(await bracket.listSquaresGameChoices(request.params.eventId));
     },
 
     listEventSlotTiebreakers: async (request: FastifyRequest<{ Params: { eventId: string } }>): Promise<SportEventSlotTiebreakersResponse> => {
