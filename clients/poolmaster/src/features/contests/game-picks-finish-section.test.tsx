@@ -210,7 +210,7 @@ describe('the Name and submit section of a game pick screen', () => {
     expect(nameBox()).toHaveValue(week().entryName);
   });
 
-  it('submits a draft whose held guess is empty, sending the changed name and no guess', async () => {
+  it('asks for no guess where the guess is held and empty: the form\'s own check passes, and the submit carries the changed name and no guess', async () => {
     renderSection(week({ tiebreakerRefusal: 'GAME_NOT_SET', tiebreakerValue: null }));
 
     type(nameBox(), 'Sunday Best');
@@ -225,6 +225,16 @@ describe('the Name and submit section of a game pick screen', () => {
 
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
     expect(screen.getByTestId('finish-tiebreakerValue')).toHaveTextContent('41');
+    fireEvent.click(button());
+
+    await screen.findByTestId('contest-page');
+    expect(submitGamePicksMock).toHaveBeenCalledWith(expect.objectContaining({ body: {} }));
+  });
+
+  it('on a draft with the name closed and an empty held guess, the form\'s own check asks for nothing and the submit is sent with neither', async () => {
+    renderSection(week({ tiebreakerRefusal: 'GAME_NOT_SET', tiebreakerValue: null }), { entriesOpen: false });
+
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
     fireEvent.click(button());
 
     await screen.findByTestId('contest-page');
@@ -314,10 +324,11 @@ describe('the Name and submit section of a game pick screen', () => {
     expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });
 
-  it('says "No guess" on that plain row when the entry gave none', () => {
+  it('says "No guess" on that plain row when the entry gave none, with the API\'s reason under it', () => {
     renderSection(week({ status: 'SUBMITTED', canEdit: false, tiebreakerValue: null }), { entriesOpen: false });
 
     expect(screen.getByTestId('finish-tiebreakerValue')).toHaveTextContent('No guess');
+    expect(screen.getByTestId('finish-tiebreakerValue-note')).toHaveTextContent('These picks are closed, so the tiebreaker can’t change.');
   });
 
   it('draws nothing on a submitted entry whose name is closed in a contest with no tiebreaker', () => {

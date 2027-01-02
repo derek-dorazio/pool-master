@@ -380,7 +380,8 @@ async function completeEntry(page: Page, contestId: string, entryId: string): Pr
       await clickAndWrite(page, team, 'PUT', selections);
       await expect(team.and(page.locator(PICKED))).toBeVisible();
     }
-    const tiebreaker = page.getByTestId('pick-em-finish-tiebreakerValue').or(page.getByTestId('bracket-finish-tiebreakerValue'));
+    // Only a box that can be typed in: a guess the API holds is shown as words, not a box (#4704).
+    const tiebreaker = page.locator('input[data-testid="pick-em-finish-tiebreakerValue"], input[data-testid="bracket-finish-tiebreakerValue"]');
     if ((await tiebreaker.count()) > 0) await tiebreaker.fill('40');
     await expect(submit).toBeEnabled();
     expect(await clickAndWrite(page, submit, 'POST', `${selections}/entries/${entryId}/`)).toMatch(/\/submit$/);
