@@ -5,7 +5,7 @@
  * for), and what differs between leagues lives in the fake vendor's world and the row table.
  */
 import { acceptInvitation, createContest, createLeague, createLeagueSquad, createSportLeagueSeason, enterContest, getContest, getGamePicks, getSelectionState, getSportLeagueStructure, listActivity, listContestConfigTemplates, listYearContests, listLeagueSquads, listProviderSyncFindings, listSportLeagues, listSportLeagueSeasons, openContest, registerUser, saveGamePicks, selectContestPick, sendLeagueInvitations, submitContestEntry, submitEventSync, submitGamePicks, setSeasonSlotStatus, setSportLeagueSeasonScheduleState, syncLeagueEvents, updateContestEntry, type Client, type GamePicksResponse, type ListSportLeagueSeasonsResponse, type SelectionStateResponse, type SportLeagueStructureResponse, selectSyncProviders } from '@poolmaster/contract/sdk';
-import { ApiErrorKind, type ContestStatus, SquadStatus } from '@poolmaster/contract';
+import { ApiErrorKind, ContestStatus, SquadStatus } from '@poolmaster/contract';
 import { awaitJobsIdle, awaitMail, moveSeasonToNow, must, sdkClient, signIn, sleep } from './harness';
 import type { SeasonRun } from './run';
 import { runCurrentSeasonRecompute } from './sweeps';
@@ -560,6 +560,18 @@ export async function awaitJob(admin: Client, type: string, since: Date, timeout
     if (Date.now() - started > timeoutMs) throw new Error(`No ${type} job finished since ${since.toISOString()}`);
     await sleep(1_000);
   }
+}
+
+/**
+ * Whether a survivor is over once its first slot is played (#4625): in a league with one member
+ * leaning BEST every other member goes out there, so one entry is left and the contest ends on that
+ * slot. Waits for the settle that ends it, and checks it lists no slot after.
+ */
+export async function survivorEndedOnFirstSlot(league: CastLeague, contestId: string): Promise<boolean> {
+  if (keysLeaning(league, 'BEST').length > 1) return false;
+  await awaitContestStatus(league.commissioner.client, contestId, ContestStatus.COMPLETED);
+  expect(await coveredSlots(league.commissioner.client, contestId)).toHaveLength(1);
+  return true;
 }
 
 /**

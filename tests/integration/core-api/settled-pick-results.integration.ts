@@ -227,7 +227,19 @@ describe('a survivor week that finishes before the week ahead of it (#3969)', ()
           .sort((left, right) => Number(left[0]) - Number(right[0])),
       }]));
     };
-    return { week1, week2, games: { week1: season.week1.games, week2: season.week2.games }, finishWeek, saved };
+    /** The named week settled again as its games stand: the Re-settle. */
+    const resettleWeek = (week: typeof week1) => asJobUnit(() => settlement.resettleContest(contest.id, { seasonSlotId: expectDefined(week).seasonSlotId, settleAt: new Date() }));
+    /** The contest as stored: its status, the week it ended on, and each entry's final place and weeks survived. */
+    const ending = async () => {
+      const row = await prisma.contest.findUniqueOrThrow({ where: { id: contest.id }, select: { status: true, endedEarlyOnContestSeasonSlotId: true } });
+      const places = await prisma.contestEntryStanding.findMany({ where: { contestId: contest.id }, select: { contestEntryId: true, displayPosition: true, survivor: { select: { weeksSurvived: true } } } });
+      return {
+        status: row.status,
+        endedOn: row.endedEarlyOnContestSeasonSlotId === null ? null : stored.coveredSlots.findIndex((slot) => slot.contestSeasonSlotId === row.endedEarlyOnContestSeasonSlotId) + 1,
+        places: Object.fromEntries(places.map((place) => [place.contestEntryId === alice ? 'alice' : 'bob', [place.displayPosition, place.survivor?.weeksSurvived]])),
+      };
+    };
+    return { week1, week2, games: { week1: season.week1.games, week2: season.week2.games }, finishWeek, resettleWeek, saved, ending };
   }
 
   it('saves week 2 when it finishes first, then saves it again when week 1 finishes and puts Bob out: his week 2 pick is no longer saved CORRECT and his week 2 row goes', async () => {
@@ -256,5 +268,22 @@ describe('a survivor week that finishes before the week ahead of it (#3969)', ()
       alice: { picks: [['BUSTED', null, true], [null, null, null]], weeks: [[1, 'ELIMINATED', 1]] },
       bob: { picks: [['BUSTED', null, true], [null, null, null]], weeks: [[1, 'ELIMINATED', 1]] },
     });
+  });
+
+  it('ends on week 1, which leaves Alice alone, and keeps that week as its end: week 2 finishing and a Re-settle of it save nothing (#4625)', async () => {
+    const { week1, week2, games, finishWeek, resettleWeek, saved, ending } = await survivorOverTwoWeeks();
+    await finishWeek(week1, games.week1);
+
+    const ended = { status: ContestStatus.COMPLETED, endedOn: 1, places: { alice: ['1', 1], bob: ['2', 0] } };
+    expect(await ending()).toEqual(ended);
+    const picksAndWeeks = await saved();
+    expect(picksAndWeeks).toEqual({
+      alice: { picks: [['CORRECT', null, true], [null, null, null]], weeks: [[1, 'SURVIVED', 0]] },
+      bob: { picks: [['BUSTED', null, true], [null, null, null]], weeks: [[1, 'ELIMINATED', 1]] },
+    });
+
+    await finishWeek(week2, games.week2);
+    await resettleWeek(week2);
+    expect([await ending(), await saved()]).toEqual([ended, picksAndWeeks]);
   });
 });

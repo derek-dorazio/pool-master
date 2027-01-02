@@ -37,6 +37,7 @@ import type {
   SportEventStatus } from '@poolmaster/shared/domain';
 import type { ContestEntrySummaryRow, SportEventParticipantView } from '@poolmaster/shared/db';
 import {
+  slotsPlayed,
   entrySlotOfCoveredSlot,
   formatParticipantScore,
   contestHistoryYear,
@@ -290,7 +291,7 @@ function toContestDetail(detail: ContestDetail, entryReminder: EntryReminderOffe
       const event = detail.eventsById.get(sportEventId);
       return event ? [toContestSportEventDto(event, detail.tierSetSeasonSlots)] : [];
     }),
-    coveredSlots: contest.coveredSlots.map((slot) => {
+    coveredSlots: slotsPlayed(contest.coveredSlots).map((slot) => {
       const pickWindow = detail.pickWindows.get(slot.contestSeasonSlotId);
       if (pickWindow === undefined) throw new Error(`Contest ${contest.id} has no pick window for its covered slot ${slot.contestSeasonSlotId}.`);
       return toContestCoveredSlotDto(contest, slot, pickWindow);

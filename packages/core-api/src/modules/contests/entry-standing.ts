@@ -17,6 +17,7 @@
  */
 import type { FastifyBaseLogger } from 'fastify';
 import {
+  slotsPlayed,
   CodedError,
   ContestStatus,
   LeaderboardKind,
@@ -175,8 +176,8 @@ export class ContestEntryStandingService {
     if (kind === null) {
       throw new CodedError('CONTEST_FORMAT_MISMATCH', 'A squares contest\'s entries claim boxes: its grid is its leaderboard, and has no rows to open.');
     }
-    const slot = contest.coveredSlots.find((covered) => covered.contestSeasonSlotId === contestSeasonSlotId);
-    if (slot === undefined) throw new CodedError('CONTEST_SLOT_NOT_IN_CONTEST', 'That slot is not one this contest covers.');
+    const slot = slotsPlayed(contest.coveredSlots).find((covered) => covered.contestSeasonSlotId === contestSeasonSlotId);
+    if (slot === undefined) throw new CodedError('CONTEST_SLOT_NOT_IN_CONTEST', 'That slot is not one this contest plays.');
     const entry = await this.deps.entriesWithSquads.findByIdWithSquad(entryId);
     if (entry?.contestId !== contestId) throw new CodedError('CONTEST_ENTRY_NOT_FOUND', `Contest entry not found for contest ${contestId} and squad ${entryId}`);
 

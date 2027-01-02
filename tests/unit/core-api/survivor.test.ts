@@ -53,6 +53,8 @@ import { entrySlotRefusals } from '../../../packages/core-api/src/modules/contes
 import {
   survivorPickResult,
   survivorRun,
+  survivorSeasonEnd,
+  type SurvivorSeasonSlot,
   survivorTeamsUsedInCycle,
   type SurvivorSavedWeek,
   type SurvivorWeek,
@@ -167,6 +169,12 @@ function setup(rules: { reuseTeamsOnceAllUsed?: boolean; lives?: number } = {}) 
     { sportEventId: week2.id, pick: [g4, 'Raiders'], submitted: false },
   ]);
 
+  /** A second team that comes through week 2 with Alice, so the contest plays on to week 3 (#4625). */
+  const enterErin = () => enter('Erin', [
+    { sportEventId: week1.id, pick: [g2, 'Chiefs'], submitted: true },
+    { sportEventId: week2.id, pick: [g3, 'Bills'], submitted: true },
+  ]);
+
   let now = later(WEEK_1, -2);
   const deps = world.contestServiceDeps({
     predictions: games.predictionRepo(), gamePicks: games.gamePicks(),
@@ -220,7 +228,7 @@ function setup(rules: { reuseTeamsOnceAllUsed?: boolean; lives?: number } = {}) 
   return {
     world, games, contest, week1, week2, week3, team, deps, contestService, settlement, predictions, seasonReads,
     gamesByNumber: { g1, g2, g3, g4, g5, g6 },
-    enter, sideOf, slotOf, play, cancel, postpone, setEventStatus,
+    enter, enterErin, sideOf, slotOf, play, cancel, postpone, setEventStatus,
     userOf: (name: string) => expectDefined(users.get(name)),
     setNow: (when: Date) => { now = when; },
     /** Each week's results as the file comment tells them. */
@@ -548,6 +556,7 @@ describe('PredictionService — a survivor week', () => {
 
   it('knows the teams used and the lives left from the settled weeks\' saved results, reading none of their games', async () => {
     const context = beforeWeek3();
+    context.enterErin();
     await context.settlement.settleContest(context.contest.id, { settleAt: later(WEEK_3, -3) });
     const openWeekReads = jest.spyOn(context.seasonReads.matches, 'findShapesInSeasonSlots');
 
@@ -687,6 +696,7 @@ describe('PredictionService — a survivor week', () => {
 
   it.each([{ lives: 1, outIn: 'week1' as const }, { lives: 2, outIn: 'week2' as const }])('refuses a first pick from an entry that let two settled weeks pass, as out in $outIn with $lives life or lives', async ({ lives, outIn }) => {
     const context = beforeWeek3({ lives });
+    context.enterErin();
     context.enter('Eve', []);
     await context.settlement.settleContest(context.contest.id, { settleAt: later(WEEK_3, -3) });
 
@@ -1023,6 +1033,7 @@ describe('ContestService.getSurvivorLeaderboard', () => {
 describe('ContestSettlementService — a survivor contest', () => {
   it('freezes 1 for each entry that survived a week and 0 for one that went out in it, and nothing for an entry already out', async () => {
     const context = setup();
+    context.enterErin();
     context.playWeek1();
     await settle(context, context.week1.id, later(WEEK_1, 48));
     context.playWeek2();
@@ -1033,13 +1044,14 @@ describe('ContestSettlementService — a survivor contest', () => {
       .filter((standing) => standing.contestSeasonSlotId === firstCoveredSlotOfEvent(context.contest, sportEventId))
       .map((standing) => [standing.contestEntryId, standing.totalScore, standing.displayPosition])
       .sort((left, right) => String(left[0]).localeCompare(String(right[0])));
-    expect(week(context.week1.id)).toEqual([['entry-alice', 1, 'T1'], ['entry-bob', 1, 'T1'], ['entry-cara', 0, '4'], ['entry-dan', 1, 'T1']]);
-    expect(week(context.week2.id)).toEqual([['entry-alice', 1, '1'], ['entry-bob', 0, 'T2'], ['entry-dan', 0, 'T2']]);
+    expect(week(context.week1.id)).toEqual([['entry-alice', 1, 'T1'], ['entry-bob', 1, 'T1'], ['entry-cara', 0, '5'], ['entry-dan', 1, 'T1'], ['entry-erin', 1, 'T1']]);
+    expect(week(context.week2.id)).toEqual([['entry-alice', 1, 'T1'], ['entry-bob', 0, 'T3'], ['entry-dan', 0, 'T3'], ['entry-erin', 1, 'T1']]);
     expect(expectDefined(context.world.contests.get(context.contest.id)).status).toBe(ContestStatus.ACTIVE);
   });
 
   it('counts a pick on a cancelled game as surviving, and completes the contest with weeks survived as the total once the last week settles', async () => {
     const context = setup();
+    context.enterErin();
     // Alice picks the Raiders in week 3, on the game that is cancelled.
     context.games.predictions.set('entry-alice:game-5', {
       id: 'prediction-alice-5', contestEntryId: 'entry-alice', sportEventRoundMatchId: 'game-5',
@@ -1061,7 +1073,7 @@ describe('ContestSettlementService — a survivor contest', () => {
     const totals = (await context.world.standingRepo().findByContest(context.contest.id))
       .map((standing) => [standing.contestEntryId, standing.totalScore, standing.displayPosition])
       .sort((left, right) => String(left[0]).localeCompare(String(right[0])));
-    expect(totals).toEqual([['entry-alice', 3, '1'], ['entry-bob', 1, 'T2'], ['entry-cara', 0, '4'], ['entry-dan', 1, 'T2']]);
+    expect(totals).toEqual([['entry-alice', 3, '1'], ['entry-bob', 1, 'T3'], ['entry-cara', 0, '5'], ['entry-dan', 1, 'T3'], ['entry-erin', 2, '2']]);
     expect(expectDefined(context.world.contests.get(context.contest.id)).status).toBe(ContestStatus.COMPLETED);
   });
 
@@ -1133,6 +1145,7 @@ describe('ContestSettlementService — a survivor contest', () => {
 
   it('settles a later week alone, leaving an earlier week as it was frozen', async () => {
     const context = setup();
+    context.enterErin();
     context.playWeek1();
     await settle(context, context.week1.id, later(WEEK_1, 48));
     context.playWeek2();
@@ -1148,6 +1161,7 @@ describe('ContestSettlementService — a survivor contest', () => {
 
   it('re-freezes a Re-settled week and the frozen weeks after it, but no week before it, and writes no week that has not finished', async () => {
     const context = setup();
+    context.enterErin();
     context.playWeek1();
     await settle(context, context.week1.id, later(WEEK_1, 48));
     context.playWeek2();
@@ -1165,6 +1179,7 @@ describe('ContestSettlementService — a survivor contest', () => {
 
   it('re-freezes no week after the last on a Re-settle of the last week, leaving every earlier week as it was frozen', async () => {
     const context = setup();
+    context.enterErin();
     context.playWeek1();
     await settle(context, context.week1.id, later(WEEK_1, 48));
     context.playWeek2();
@@ -1184,6 +1199,7 @@ describe('ContestSettlementService — a survivor contest', () => {
 
   it('freezes the week that finished and each later week frozen before it again on a plain settle, so a later week\'s snapshot follows the run', async () => {
     const context = setup();
+    context.enterErin();
     context.playWeek1();
     await settle(context, context.week1.id, later(WEEK_1, 48));
     // Week 3 finishes while week 2 is still being played.
@@ -1224,6 +1240,7 @@ describe('ContestSettlementService — a survivor contest', () => {
 
   it('counts each entry\'s decided weeks as its season standing\'s scored picks: the weeks it survived and the week it went out in', async () => {
     const context = setup();
+    context.enterErin();
     context.playWeek1();
     await settle(context, context.week1.id, later(WEEK_1, 48));
     context.playWeek2();
@@ -1234,8 +1251,8 @@ describe('ContestSettlementService — a survivor contest', () => {
     const totals = (await context.world.standingRepo().findByContest(context.contest.id))
       .map((standing) => [standing.contestEntryId, standing.totalScore, standing.scoredPickCount])
       .sort((left, right) => String(left[0]).localeCompare(String(right[0])));
-    // Alice survives two weeks and goes out in week 3, left unsubmitted; Bob and Dan go out in week 2, Cara in week 1.
-    expect(totals).toEqual([['entry-alice', 2, 3], ['entry-bob', 1, 2], ['entry-cara', 0, 1], ['entry-dan', 1, 2]]);
+    // Alice and Erin survive two weeks and go out in week 3, left unsubmitted; Bob and Dan go out in week 2, Cara in week 1.
+    expect(totals).toEqual([['entry-alice', 2, 3], ['entry-bob', 1, 2], ['entry-cara', 0, 1], ['entry-dan', 1, 2], ['entry-erin', 2, 3]]);
   });
 
   it('freezes the same weeks survived and places the live survivor leaderboard showed with the last week\'s games final (#1435)', async () => {
@@ -1258,6 +1275,7 @@ describe('ContestSettlementService — a survivor contest', () => {
 
   it('reads who won the games of only the weeks each survivor contest has not settled, once, on the last week, and completes each of them', async () => {
     const context = setup();
+    context.enterErin();
     const second = context.world.addContest(context.world.addLeague().id, {
       name: 'Second survivor',
       status: ContestStatus.ACTIVE,
@@ -1307,8 +1325,9 @@ describe('ContestSettlementService — a survivor contest', () => {
     expect(summaries.map((summary) => summary.completed)).toEqual([true, true]);
     const weeks = [context.week1.id, context.week2.id, context.week3.id];
     // Each contest's settlement reads its weeks' events in one read. The first has two settled weeks, read
-    // as they were saved, so it reads who won the last week's games alone; the second settles all three. No score is read.
-    expect(reads.sort()).toEqual([...[...weeks, ...weeks].map((id) => `event:${id}`), `shapes:${context.week3.id}`, `shapes:${weeks.join(',')}`].sort());
+    // as they were saved, so it reads who won the last week's games alone; the second settles all three, and with
+    // nobody entered is over in week 1 (#4625), whose games alone it reads again. No score is read.
+    expect(reads.sort()).toEqual([...[...weeks, ...weeks].map((id) => `event:${id}`), `shapes:${context.week1.id}`, `shapes:${context.week3.id}`, `shapes:${weeks.join(',')}`].sort());
   });
 
   it('ranks the settled season by the run, not the weekly snapshots, when a postponed week 1 game is played after week 2 settled', async () => {
@@ -1519,18 +1538,20 @@ describe('ContestSettlementService — what a survivor week saves (#3969)', () =
 
   it('saves each entry\'s weeks survived and the week it went out on its season standing once the last week settles', async () => {
     const context = setup();
+    context.enterErin();
     await settleWeeks1And2(context);
     context.playWeek3();
     await settle(context, context.week3.id, later(WEEK_3, 48));
 
     const season = Object.fromEntries((await context.world.standingRepo().findByContest(context.contest.id))
       .map((row) => [row.contestEntryId, { ...context.world.survivorSeasons.get(row.contestEntryId), correctPickCount: row.correctPickCount }]));
-    // Alice picks nothing in week 3, so she goes out there.
+    // Alice and Erin pick nothing in week 3, so they go out there.
     expect(season).toEqual({
       'entry-alice': { weeksSurvived: 2, outContestSeasonSlotId: context.slotOf(context.week3.id), correctPickCount: 2 },
       'entry-bob': { weeksSurvived: 1, outContestSeasonSlotId: context.slotOf(context.week2.id), correctPickCount: 1 },
       'entry-cara': { weeksSurvived: 0, outContestSeasonSlotId: context.slotOf(context.week1.id), correctPickCount: 0 },
       'entry-dan': { weeksSurvived: 1, outContestSeasonSlotId: context.slotOf(context.week2.id), correctPickCount: 1 },
+      'entry-erin': { weeksSurvived: 2, outContestSeasonSlotId: context.slotOf(context.week3.id), correctPickCount: 2 },
     });
   });
 
@@ -1561,6 +1582,206 @@ describe('ContestSettlementService — what a survivor week saves (#3969)', () =
     expect((await savedWeek(context, context.week2.id))['entry-bob']).toEqual({ outcome: SurvivorWeekOutcome.LIFE_LOST, cause: SurvivorWeekCause.PICK, livesLost: 1, correctPickCount: 0 });
     // Cara lost her first life in week 1 and missed week 2: out with both lives lost.
     expect((await savedWeek(context, context.week2.id))['entry-cara']).toEqual({ outcome: SurvivorWeekOutcome.ELIMINATED, cause: SurvivorWeekCause.NO_PICK, livesLost: 2, correctPickCount: 0 });
+  });
+});
+
+describe('ContestSettlementService — a survivor contest that is decided before its last week (#4625)', () => {
+  const endedOn = (context: Context) => {
+    const contest = expectDefined(context.world.contests.get(context.contest.id));
+    const slots = contest.coveredSlots;
+    const firstNotPlayed = slots.findIndex((slot) => slot.isAfterEnd);
+    return { status: contest.status, endedOn: firstNotPlayed < 0 ? null : expectDefined(slots[firstNotPlayed - 1]).contestSeasonSlotId };
+  };
+  const placesOf = async (context: Context) => (await context.world.standingRepo().findByContest(context.contest.id))
+    .map((standing) => [standing.contestEntryId, standing.totalScore, standing.displayPosition])
+    .sort((left, right) => String(left[0]).localeCompare(String(right[0])));
+  const seasonSlotOf = (context: Context, sportEventId: string) => expectDefined(
+    context.contest.coveredSlots.find((slot) => slot.contestSeasonSlotId === context.slotOf(sportEventId))).seasonSlotId;
+  /** Weeks 1 and 2 settled: only Alice comes through week 2, where Bob and Dan go out. */
+  const settledToAlice = async () => {
+    const context = setup();
+    context.playWeek1();
+    await settle(context, context.week1.id, later(WEEK_1, 48));
+    context.playWeek2();
+    await settle(context, context.week2.id, later(WEEK_2, 48));
+    return context;
+  };
+
+  it('ends on the week that leaves one entry in: it wins, the rest place by when they went out, and the end week is saved with the move to COMPLETED', async () => {
+    const context = await settledToAlice();
+
+    expect(endedOn(context)).toEqual({ status: ContestStatus.COMPLETED, endedOn: context.slotOf(context.week2.id) });
+    expect(await placesOf(context)).toEqual([['entry-alice', 2, '1'], ['entry-bob', 1, 'T2'], ['entry-cara', 0, '4'], ['entry-dan', 1, 'T2']]);
+  });
+
+  it('ends on the week that leaves nobody in, with the entries it put out sharing first', async () => {
+    const context = setup();
+    context.playWeek1();
+    await settle(context, context.week1.id, later(WEEK_1, 48));
+    const { g3, g4 } = context.gamesByNumber;
+    // The Bills and the Raiders win week 2: Alice's Chiefs, Bob's Jets and Dan's missed week all go out.
+    context.play(g3, MatchSide.HOME);
+    context.play(g4, MatchSide.AWAY);
+    await settle(context, context.week2.id, later(WEEK_2, 48));
+
+    expect(endedOn(context)).toEqual({ status: ContestStatus.COMPLETED, endedOn: context.slotOf(context.week2.id) });
+    expect(await placesOf(context)).toEqual([['entry-alice', 1, 'T1'], ['entry-bob', 1, 'T1'], ['entry-cara', 0, '4'], ['entry-dan', 1, 'T1']]);
+  });
+
+  it('plays on while two are left, and saves no end week for a season that runs to its last', async () => {
+    const context = setup();
+    context.enterErin();
+    context.playWeek1();
+    await settle(context, context.week1.id, later(WEEK_1, 48));
+    context.playWeek2();
+    await settle(context, context.week2.id, later(WEEK_2, 48));
+    expect(endedOn(context)).toEqual({ status: ContestStatus.ACTIVE, endedOn: null });
+
+    context.playWeek3();
+    await settle(context, context.week3.id, later(WEEK_3, 48));
+    expect(endedOn(context)).toEqual({ status: ContestStatus.COMPLETED, endedOn: null });
+  });
+
+  it('counts an entry that never submitted a week as still in while it has a life, so it holds the end back for that week alone', async () => {
+    const context = setup({ lives: 2 });
+    // Weeks 1 and 2 put Cara out and take a life from Bob and Dan; these three would be in with Alice.
+    for (const gone of ['entry-bob', 'entry-dan', 'entry-cara']) context.world.entries.delete(gone);
+    context.enter('Eve', []);
+    context.playWeek1();
+    await settle(context, context.week1.id, later(WEEK_1, 48));
+    expect(endedOn(context)).toEqual({ status: ContestStatus.ACTIVE, endedOn: null });
+
+    context.playWeek2();
+    await settle(context, context.week2.id, later(WEEK_2, 48));
+    expect(endedOn(context)).toEqual({ status: ContestStatus.COMPLETED, endedOn: context.slotOf(context.week2.id) });
+  });
+
+  it('shows the finished board with the weeks played and no week after them, and opens the entry on no later week', async () => {
+    const context = await settledToAlice();
+    context.setNow(later(WEEK_3, 1));
+    const board = await context.standings();
+
+    expect(board.weeks.map((week) => week.name)).toEqual(['Week 1', 'Week 2']);
+    expect(board.entries.map((entry) => [entry.entryName, entry.displayPosition, entry.weeks.length])).toEqual([['Alice', '1', 2], ['Bob', 'T2', 2], ['Dan', 'T2', 2], ['Cara', '4', 2]]);
+    const rows = (await context.leaderboard()).entries;
+    expect(rows).toHaveLength(4);
+    await expectRefused(context.predictions.getGamePicks({ contestId: context.contest.id, entryId: 'entry-alice', contestSeasonSlotId: context.slotOf(context.week3.id), actorUserId: context.userOf('Alice') }), 'CONTEST_SLOT_NOT_IN_CONTEST');
+  });
+
+  it('leaves a pick submitted for a week after the end as it is when its game is postponed', async () => {
+    const context = setup();
+    const { g5 } = context.gamesByNumber;
+    // Alice submitted week 3 before week 2 ended the contest.
+    context.games.predictions.set('entry-alice:game-5', {
+      id: 'prediction-alice-5', contestEntryId: 'entry-alice', sportEventRoundMatchId: g5.id, sportEventParticipantId: context.sideOf(g5, 'Raiders'),
+      fedSeasonSeatId: null, confidence: null, pickedAt: T0, void: null, settled: null, createdAt: T0, updatedAt: T0,
+    });
+    const week3Slot = context.slotOf(context.week3.id);
+    const alice = expectDefined(context.world.entries.get('entry-alice'));
+    context.world.entries.set(alice.id, { ...alice, slots: alice.slots.map((slot) => (slot.contestSeasonSlotId === week3Slot ? { ...slot, status: ContestEntryStatus.SUBMITTED } : slot)) });
+    context.playWeek1();
+    await settle(context, context.week1.id, later(WEEK_1, 48));
+    context.playWeek2();
+    await settle(context, context.week2.id, later(WEEK_2, 48));
+
+    await context.postpone(g5);
+
+    expect(expectDefined(context.world.entries.get('entry-alice')).slots.find((slot) => slot.contestSeasonSlotId === week3Slot)?.status).toBe(ContestEntryStatus.SUBMITTED);
+  });
+
+  it('does not start again when a corrected result would have left another entry in: a Re-settle writes the places again over the weeks played and keeps the end week', async () => {
+    const context = await settledToAlice();
+    // The feed corrects week 2: the Jets beat the Bills, so Bob came through it too.
+    context.play(context.gamesByNumber.g3, MatchSide.AWAY);
+
+    await context.settlement.resettleContest(context.contest.id, { seasonSlotId: seasonSlotOf(context, context.week2.id), settleAt: later(WEEK_2, 96) });
+
+    expect(endedOn(context)).toEqual({ status: ContestStatus.COMPLETED, endedOn: context.slotOf(context.week2.id) });
+    expect(await placesOf(context)).toEqual([['entry-alice', 2, 'T1'], ['entry-bob', 2, 'T1'], ['entry-cara', 0, '4'], ['entry-dan', 1, '3']]);
+  });
+
+  it('keeps the week it ended on when a corrected result would have ended it a week sooner', async () => {
+    const context = await settledToAlice();
+    // The feed corrects week 1: the Jets beat the Bills and the Raiders the Chiefs, so only Cara came through it.
+    context.play(context.gamesByNumber.g1, MatchSide.AWAY);
+    context.play(context.gamesByNumber.g2, MatchSide.AWAY);
+
+    await context.settlement.resettleContest(context.contest.id, { seasonSlotId: seasonSlotOf(context, context.week1.id), settleAt: later(WEEK_2, 96) });
+
+    expect(endedOn(context)).toEqual({ status: ContestStatus.COMPLETED, endedOn: context.slotOf(context.week2.id) });
+    // Cara submitted no week 2, so she goes out there, first alone.
+    expect(await placesOf(context)).toEqual([['entry-alice', 0, 'T2'], ['entry-bob', 0, 'T2'], ['entry-cara', 1, '1'], ['entry-dan', 0, 'T2']]);
+  });
+
+  it('settles nothing in a week after the end, on a settle and on a Re-settle of it', async () => {
+    const context = await settledToAlice();
+    const places = await placesOf(context);
+    context.playWeek3();
+
+    await settle(context, context.week3.id, later(WEEK_3, 48));
+    const summary = await context.settlement.resettleContest(context.contest.id, { seasonSlotId: seasonSlotOf(context, context.week3.id), settleAt: later(WEEK_3, 96) });
+
+    expect(summary).toMatchObject({ slotsSettled: 0, standingsUpserted: 0, completed: false });
+    expect(await frozenAsOf(context)).toEqual([
+      [context.slotOf(context.week1.id), later(WEEK_1, 48).getTime()],
+      [context.slotOf(context.week2.id), later(WEEK_2, 48).getTime()],
+    ]);
+    expect(await placesOf(context)).toEqual(places);
+    expect(endedOn(context)).toEqual({ status: ContestStatus.COMPLETED, endedOn: context.slotOf(context.week2.id) });
+  });
+
+  it('puts nobody out for a later week already under way when it ends', async () => {
+    const context = setup();
+    context.playWeek1();
+    await settle(context, context.week1.id, later(WEEK_1, 48));
+    context.playWeek2();
+    // Week 2 settles late, once week 3 has started and Alice has submitted nothing in it.
+    await settle(context, context.week2.id, later(WEEK_3, 30));
+
+    expect(endedOn(context)).toEqual({ status: ContestStatus.COMPLETED, endedOn: context.slotOf(context.week2.id) });
+    expect(context.world.survivorSeasons.get('entry-alice')).toEqual({ weeksSurvived: 2, outContestSeasonSlotId: null });
+  });
+
+  it('saves no end week where the only weeks left are cancelled', async () => {
+    const context = setup();
+    context.playWeek1();
+    await settle(context, context.week1.id, later(WEEK_1, 48));
+    context.setEventStatus(context.week3.id, SportEventStatus.CANCELLED);
+    context.playWeek2();
+    await settle(context, context.week2.id, later(WEEK_2, 48));
+
+    expect(endedOn(context)).toEqual({ status: ContestStatus.COMPLETED, endedOn: null });
+  });
+});
+
+describe('survivorSeasonEnd', () => {
+  const slot = (contestSeasonSlotId: string, state: SurvivorSeasonSlot['state'] = 'DECIDED'): SurvivorSeasonSlot => ({ contestSeasonSlotId, state });
+  const outIn = (eliminatedInSlotId: string | null) => ({ eliminatedInSlotId, weeks: [] });
+  const rules = { lives: 1, neverSubmitted: 0, settledThroughSlotId: null };
+
+  it('answers the first week with at most one entry left, and null while two are', () => {
+    const slots = [slot('w1'), slot('w2'), slot('w3', 'OPEN')];
+    expect(survivorSeasonEnd(slots, [outIn('w1'), outIn('w2'), outIn(null)], rules)).toBe('w2');
+    expect(survivorSeasonEnd(slots, [outIn('w1'), outIn('w1')], rules)).toBe('w1');
+    expect(survivorSeasonEnd(slots, [outIn('w1'), outIn(null), outIn(null)], rules)).toBeNull();
+  });
+
+  it('passes over a cancelled week, and goes no further than the first open one', () => {
+    const runs = [outIn('w3'), outIn(null)];
+    expect(survivorSeasonEnd([slot('w1'), slot('w2', 'SKIPPED'), slot('w3'), slot('w4', 'OPEN')], runs, rules)).toBe('w3');
+    expect(survivorSeasonEnd([slot('w1'), slot('w2', 'OPEN'), slot('w3'), slot('w4', 'OPEN')], runs, rules)).toBeNull();
+  });
+
+  it('answers no week while a pick in it is undecided, and never one before the last week already settled', () => {
+    const slots = [slot('w1'), slot('w2'), slot('w3', 'OPEN')];
+    const undecided = { eliminatedInSlotId: null, weeks: [{ contestSeasonSlotId: 'w1', outcome: SurvivorWeekOutcome.PENDING, cause: null, pickResult: null, livesLost: 0 }] };
+    expect(survivorSeasonEnd(slots, [outIn('w1'), undecided], rules)).toBeNull();
+    expect(survivorSeasonEnd(slots, [outIn('w1'), outIn(null)], { ...rules, settledThroughSlotId: 'w2' })).toBe('w2');
+  });
+
+  it('answers null for a season on its last week, and where only cancelled weeks are left', () => {
+    expect(survivorSeasonEnd([slot('w1'), slot('w2')], [outIn('w2'), outIn(null)], rules)).toBeNull();
+    expect(survivorSeasonEnd([slot('w1'), slot('w2', 'SKIPPED')], [outIn('w1'), outIn(null)], rules)).toBeNull();
   });
 });
 

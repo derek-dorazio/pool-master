@@ -29,6 +29,8 @@
  *   no result when a root admin completed the week by hand: a Re-settle decides it.
  * - **The score** is the weeks survived: entries out in the same week tie, and entries still
  *   standing at the end with the same lives left share the win.
+ * - **It ends** with the week that leaves one entry in, or none (#4625, `survivorSeasonEnd`), else
+ *   with its last week. Once ended it does not start again.
  */
 import { MatchStatus, PickOutcome, SurvivorWeekCause, SurvivorWeekOutcome, winnerParticipantId, type PredictionVoid, type SettledPick, type SportEventRoundMatchStructure } from '@poolmaster/shared/domain';
 import type { EntrySettledSurvivorWeek } from '@poolmaster/shared/db';
@@ -192,6 +194,49 @@ export function survivorRun(weeks: readonly SurvivorWeek[], lives: number): Surv
     results.push({ contestSeasonSlotId: week.contestSeasonSlotId, outcome, cause, pickResult, livesLost });
   }
   return { weeks: results, eliminatedAt, eliminatedInSlotId, weeksSurvived, livesLost, livesLeft: Math.max(lives - livesLost, 0), usedParticipantIds, settleAgainFromSlotId };
+}
+
+/** A covered slot of the season as its end is judged: DECIDED once it has settled, SKIPPED where it counts for nothing (cancelled, or played by no event), OPEN until then. */
+export interface SurvivorSeasonSlot {
+  contestSeasonSlotId: string;
+  state: 'DECIDED' | 'SKIPPED' | 'OPEN';
+}
+
+/**
+ * The covered slot a survivor season is over on before its last (#4625): the first week with at most
+ * one entry left after it. With one left it wins; with none, those who went out that week share
+ * first, as the season's ranking already has it. Null while two or more are left, and for a season
+ * that runs to its last week.
+ *
+ * It goes no further than the first open week, one waiting on a postponed game included, nor past
+ * a week an entry's pick is still undecided in: who is left is not known there. It never answers a week before `settledThroughSlotId`, the
+ * last one the contest has already settled: those weeks were played. An entry that never submitted
+ * (`neverSubmitted`, how many) has lost a life each week, and is left while it has one.
+ *
+ * Called by: settlement alone, which saves it as it completes the contest. Every other reader reads
+ * what was saved (`slotsPlayed`).
+ */
+export function survivorSeasonEnd(
+  slots: readonly SurvivorSeasonSlot[],
+  runs: readonly Pick<SurvivorRun, 'weeks' | 'eliminatedInSlotId'>[],
+  { lives, neverSubmitted, settledThroughSlotId }: { lives: number; neverSubmitted: number; settledThroughSlotId: string | null },
+): string | null {
+  const placeOf = new Map(slots.map((slot, index) => [slot.contestSeasonSlotId, index]));
+  const outAt = runs.map(({ eliminatedInSlotId }) => (eliminatedInSlotId === null ? slots.length : placeOf.get(eliminatedInSlotId) ?? slots.length));
+  const earliest = settledThroughSlotId === null ? 0 : placeOf.get(settledThroughSlotId) ?? 0;
+  const lastPlayed = slots.reduce((last, slot, index) => (slot.state === 'SKIPPED' ? last : index), -1);
+  let weeksDecided = 0;
+  for (const [index, { contestSeasonSlotId, state }] of slots.entries()) {
+    if (state === 'OPEN' || index >= lastPlayed) return null;
+    if (state === 'SKIPPED') continue;
+    weeksDecided += 1;
+    const undecided = runs.some((run) => run.weeks.some((week) => week.contestSeasonSlotId === contestSeasonSlotId && week.outcome === SurvivorWeekOutcome.PENDING));
+    if (undecided) return null;
+    if (index < earliest) continue;
+    const left = outAt.filter((place) => place > index).length + (weeksDecided < lives ? neverSubmitted : 0);
+    if (left <= 1) return contestSeasonSlotId;
+  }
+  return null;
 }
 
 /**

@@ -101,6 +101,7 @@ import {
   matchHomeAwayOf,
   matchScoreOf,
   currentCoveredSlot,
+  slotsPlayed,
   tiebreakerGuessIssue,
   formatTiebreakerGuess,
   GamePickBasis,
@@ -752,7 +753,7 @@ export class ContestService {
   findCurrentSlotIds(contests: readonly ContestWithCoverage[]): Map<string, string> {
     const now = this.now();
     return new Map(contests.flatMap((contest) => {
-      const current = currentCoveredSlot(contest.coveredSlots, now);
+      const current = currentCoveredSlot(slotsPlayed(contest.coveredSlots), now);
       return current ? [[contest.id, current.seasonSlotId] as const] : [];
     }));
   }
@@ -940,7 +941,7 @@ export class ContestService {
         const entrySlotId = contestSeasonSlotId === undefined ? undefined : entrySlotOfCoveredSlot(contest, contestSeasonSlotId) ?? contestSeasonSlotId;
         return row.slots.find((slot) => slot.contestSeasonSlotId === entrySlotId)?.status ?? ContestEntryStatus.DRAFT;
       };
-      const current = currentCoveredSlot(contest.coveredSlots, now);
+      const current = currentCoveredSlot(slotsPlayed(contest.coveredSlots), now);
       return mine.map((row): MyLeagueEntry => {
         const open = openSlotOf.get(row.id);
         return {

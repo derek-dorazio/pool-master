@@ -59,6 +59,7 @@ import {
   isChampionPickOut,
   hasMissedCoveredSlot,
   isOutBeforeSlot,
+  slotsPlayed,
   isEventVisibleTo,
   tiebreakerGuessIssue,
   GamePickBasis,
@@ -1130,12 +1131,13 @@ export class PredictionService {
 
   /**
    * Sends the entry's submitted week on the Season slot back to DRAFT when its voided picks leave
-   * it short, before its first kickoff. A contest that does not cover the slot has no such week.
+   * it short, before its first kickoff. A contest that does not cover the slot, or ended before it
+   * (#4625), has no such week.
    */
   private async reopenVoidedWeek(contestEntryId: string, seasonSlotId: string): Promise<boolean> {
     const entry = await this.deps.entries.findById(contestEntryId);
     const contest = entry === null ? null : await this.deps.contests.findWithCoverageById(entry.contestId);
-    const covered = contest?.coveredSlots.find((slot) => slot.seasonSlotId === seasonSlotId);
+    const covered = contest === null ? undefined : slotsPlayed(contest.coveredSlots).find((slot) => slot.seasonSlotId === seasonSlotId);
     const contestSeasonSlotId = contest === null || covered === undefined ? null : entrySlotOfCoveredSlot(contest, covered.contestSeasonSlotId);
     if (entry === null || contest === null || contestSeasonSlotId === null) return false;
     // A week not submitted has nothing to reopen, so its games are not read.
@@ -1569,7 +1571,8 @@ export class PredictionService {
     // A pick'em or survivor week is its covered slot, on its own games and window, whatever event
     // plays it (#2016, 18.A0); a bracket's one entry slot stands for every covered slot.
     const scope = entrySlotScope(contest, contestSeasonSlotId);
-    const coveredSlot = contest.coveredSlots.find((slot) => slot.contestSeasonSlotId === contestSeasonSlotId);
+    // A week after the one the contest ended on is no week of it (#4625).
+    const coveredSlot = slotsPlayed(contest.coveredSlots).find((slot) => slot.contestSeasonSlotId === contestSeasonSlotId);
     if (scope === null || coveredSlot === undefined) throw selectionErrors.slotNotInContest(contestSeasonSlotId, contest.id);
     return { typeDefinition, scope, coveredSlot };
   }

@@ -3434,60 +3434,72 @@ model SportLeagueParticipantProviderMapping {
 /// and ContestSeasonSlot is the only record of what (#1917).
 /// Definitive for: a contest, its type and its status.
 model Contest {
-  id                       String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  id                              String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   /// Source: FK (League). Write: ONCE.
-  leagueId                 String              @map("league_id") @db.Uuid
+  leagueId                        String              @map("league_id") @db.Uuid
   /// Source: MEMBER (commissioner). Write: UPDATED.
-  name                     String
+  name                            String
   /// Moved only by a declared move of `CONTEST_STATUS_MOVES` through `ContestRepository.moveStatus`,
   /// which `ContestLifecycle` alone calls; created in `CONTEST_INITIAL_STATUS` (#3160).
   /// Source: MEMBER (commissioner opens it) | SYSTEM (the contest lifecycle moves it to Live and Final). Write: UPDATED.
-  status                   PrismaContestStatus @default(DRAFT)
+  status                          PrismaContestStatus @default(DRAFT)
   /// Source: COPY (ContestConfigTemplate.contestType). Write: ONCE.
-  contestType              PrismaContestType   @map("contest_type")
+  contestType                     PrismaContestType   @map("contest_type")
   /// The composite its picks are scored by (#2027): the sport league's profile when the contest
   /// was made, kept so a league picking another profile later does not change a running
   /// contest's scores. Null for a contest type that scores no composite.
   /// Source: COPY (SportLeague.platformScoringProfileId). Write: ONCE.
-  platformScoringProfileId String?             @map("platform_scoring_profile_id") @db.Uuid
+  platformScoringProfileId        String?             @map("platform_scoring_profile_id") @db.Uuid
   /// When the commissioner opened the contest to the league (#845); null for a draft, and for contests opened before it was kept.
   /// Source: SYSTEM (the move to Open). Write: ONCE.
-  openedAt                 DateTime?           @map("opened_at") @db.Timestamptz
+  openedAt                        DateTime?           @map("opened_at") @db.Timestamptz
   /// Source: SYSTEM (the contest lifecycle's status moves). Write: UPDATED.
-  endsAt                   DateTime?           @map("ends_at") @db.Timestamptz
+  endsAt                          DateTime?           @map("ends_at") @db.Timestamptz
   /// When the contest completed (18.B): the moment its last slot finished, which settlement completes
   /// it at, however late the settle runs (#2690), so the championship and history order contests by
   /// when they were played. Its standings' own `settledAt` say when the settle ran. Null until it
   /// completes, and for contests completed before it was kept.
   /// Source: SYSTEM (settlement's move to Final). Write: ONCE.
-  settledAt                DateTime?           @map("settled_at") @db.Timestamptz
+  settledAt                       DateTime?           @map("settled_at") @db.Timestamptz
+  /// The contest's own covered slot it ended on with slots still to play (#4625): a survivor's week
+  /// that left one entry in, or none. Written only by settlement, in the move to COMPLETED (database
+  /// check), and never again: once ended a contest does not start again, and a corrected result
+  /// writes its places again over the slots it played without changing that it ended, or when. That
+  /// is the product's rule, not a gap: leagues do not correct results, so a correction is a feed's
+  /// mistake put right. Null while the contest runs, and for one that ran its whole coverage. No
+  /// slot after it is settled or shown (`slotsPlayed`).
+  /// Don't use for: the slots the contest covers, which stay as they were set up.
+  /// Source: SYSTEM (settlement's move to Final). Write: ONCE.
+  endedEarlyOnContestSeasonSlotId String?             @map("ended_early_on_contest_season_slot_id") @db.Uuid
   /// When a root admin's Re-settle last settled the contest again (18.B, domain-model-concepts §4 *Not in the model*): only the latest
   /// is kept. A Re-settle's contest job skips a contest already re-settled at or after the Re-settle
   /// began, and its findings close once every contest covering the slot has one at or after it.
   /// Null for a contest never re-settled. The Re-settle itself is its jobs' rows.
   /// Source: SYSTEM (the RESETTLE_CONTEST job). Write: UPDATED.
-  resettledAt              DateTime?           @map("resettled_at") @db.Timestamptz
+  resettledAt                     DateTime?           @map("resettled_at") @db.Timestamptz
   /// When the entry reminder sweep next looks at the contest (#1170): its next reminder's moment,
   /// the end of the quiet hours after it opened, or once its events or their times change. Null
   /// when no reminder is left; the sweep reads only contests whose moment has come.
   /// Source: SYSTEM (the entry reminder sweep). Write: UPDATED.
-  nextReminderAt           DateTime?           @map("next_reminder_at") @db.Timestamptz
+  nextReminderAt                  DateTime?           @map("next_reminder_at") @db.Timestamptz
   /// The sport league Season the contest is in (#2014): fixed at creation, and every slot it covers
   /// is one of this Season's (composite key on `ContestSeasonSlot`). Its cup is this Season's.
   /// Source: FK (SportLeagueSeason). Write: ONCE.
-  sportLeagueSeasonId      String              @map("sport_league_season_id") @db.Uuid
+  sportLeagueSeasonId             String              @map("sport_league_season_id") @db.Uuid
   /// Its Season's championship year (#2021), copied at creation and held to the Season by the
   /// composite key below, so the two can never disagree: the year its cup, championship and
   /// history count it in, never the year it happened to settle.
   /// Source: COPY (SportLeagueSeason.championshipYear). Write: ONCE.
-  championshipYear         Int                 @map("championship_year")
-  createdAt                DateTime            @default(now()) @map("created_at") @db.Timestamptz
-  updatedAt                DateTime            @updatedAt @map("updated_at") @db.Timestamptz
+  championshipYear                Int                 @map("championship_year")
+  createdAt                       DateTime            @default(now()) @map("created_at") @db.Timestamptz
+  updatedAt                       DateTime            @updatedAt @map("updated_at") @db.Timestamptz
 
   league                 League                  @relation(fields: [leagueId], references: [id])
   sportLeagueSeason      SportLeagueSeason       @relation(fields: [sportLeagueSeasonId, championshipYear], references: [id, championshipYear], onDelete: Restrict, map: "contests_season_year_fkey")
   platformScoringProfile PlatformScoringProfile? @relation(fields: [platformScoringProfileId], references: [id], onDelete: Restrict)
-  seasonSlots            ContestSeasonSlot[]
+  seasonSlots            ContestSeasonSlot[]     @relation("ContestCoverage")
+  /// The composite key keeps the slot the contest's own.
+  endedEarlyOn           ContestSeasonSlot?      @relation("ContestEndedEarlyOn", fields: [id, endedEarlyOnContestSeasonSlotId], references: [contestId, id], onDelete: NoAction, onUpdate: NoAction, map: "contests_ended_early_on_fkey")
   configuration          ContestConfiguration?
   entries                ContestEntry[]
   entryStandings         ContestEntryStanding[]
@@ -3522,6 +3534,7 @@ model Contest {
 
   /// The target of a covered slot's composite key, which keeps the slot in the contest's Season.
   @@unique([id, sportLeagueSeasonId])
+  @@unique([id, endedEarlyOnContestSeasonSlotId])
   /// The scoped target of a squad finish's key (#2022, #2335).
   @@unique([id, leagueId, championshipYear])
   @@index([leagueId, sportLeagueSeasonId])
@@ -4135,11 +4148,12 @@ model ContestSeasonSlot {
   createdAt                          DateTime @default(now()) @map("created_at") @db.Timestamptz
 
   /// The composite key keeps the slot's Season the contest's own.
-  contest            Contest                          @relation(fields: [contestId, sportLeagueSeasonId], references: [id, sportLeagueSeasonId], onDelete: Cascade, map: "contest_season_slots_contest_fkey")
+  contest            Contest                          @relation("ContestCoverage", fields: [contestId, sportLeagueSeasonId], references: [id, sportLeagueSeasonId], onDelete: Cascade, map: "contest_season_slots_contest_fkey")
   seasonSlot         SportLeagueSeasonCompetitionSlot @relation(fields: [sportLeagueSeasonId, sportLeagueSeasonCompetitionSlotId], references: [sportLeagueSeasonId, id], onDelete: Restrict, map: "contest_season_slots_season_slot_fkey")
   entrySlots         ContestEntrySlot[]
   entrySlotStandings ContestEntrySlotStanding[]
   survivorOuts       ContestEntrySurvivorStanding[]
+  endedContest       Contest?                         @relation("ContestEndedEarlyOn")
 
   emailSubjectCountdowns   EmailSubjectContestSlotCountdown[]
   emailSubjectContestSlots EmailSubjectContestSlot[]

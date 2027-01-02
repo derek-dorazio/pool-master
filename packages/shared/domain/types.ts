@@ -468,6 +468,8 @@ export interface ContestCoveredSlot {
   /** The competition the slot is in, such as REGULAR or CFP, and its name when it has one. */
   competitionCode: string;
   competitionName: string | null;
+  /** Whether the contest ended before this slot, so it does not play it (`slotsPlayed`, #4625). */
+  isAfterEnd: boolean;
   /**
    * Its place in the contest's play order, 0 first, given by the contests adapter as it puts the
    * slots in that order (`coveredSlotsInPlayOrder`). What says which slot the contest starts on

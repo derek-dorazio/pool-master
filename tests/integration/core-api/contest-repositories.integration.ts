@@ -825,6 +825,26 @@ describe('ContestRepository', () => {
     expect(completed).toEqual(expect.objectContaining({ status: ContestStatus.COMPLETED, endsAt }));
   });
 
+  it('saves the slot a contest ended early on with its move to COMPLETED, reads each covered slot after it as after the end, and refuses an end on a contest not completed or on another contest\'s slot (#4625)', async () => {
+    const { league, event, suffix } = await createLeagueAndEvent();
+    const later = await createLaterEvent(suffix);
+    const contest = await createContest(league.id, [event.id, later.event.id], 'Ended Early');
+    const other = await createContest(league.id, event.id, 'Other');
+    const slotsRead = async (id: string) => expectDefined(await repos().contests.findWithCoverageById(id)).coveredSlots;
+    const [first, second] = (await slotsRead(contest.id)).map((slot) => slot.contestSeasonSlotId);
+    const open = await createContest(league.id, event.id, 'Still open', ContestStatus.OPEN);
+    const openSlot = expectDefined((await slotsRead(open.id)).at(0)).contestSeasonSlotId;
+    const completeOn = (id: string, endedEarlyOnContestSeasonSlotId: string | undefined) =>
+      asWriteRoute(() => repos().contests.moveStatus([id], { from: [ContestStatus.ACTIVE], to: ContestStatus.COMPLETED, endedEarlyOnContestSeasonSlotId }));
+
+    await expect(asWriteRoute(() => repos().contests.moveStatus([open.id], { from: [ContestStatus.OPEN], to: ContestStatus.ACTIVE, endedEarlyOnContestSeasonSlotId: openSlot }))).rejects.toThrow('contests_ended_early_on_status_check');
+    await expect(completeOn(other.id, first)).rejects.toThrow('contests_ended_early_on_fkey');
+    expect((await slotsRead(contest.id)).map((slot) => slot.isAfterEnd)).toEqual([false, false]);
+
+    await expect(completeOn(contest.id, first)).resolves.toEqual([contest.id]);
+    expect((await slotsRead(contest.id)).map((slot) => [slot.contestSeasonSlotId, slot.isAfterEnd])).toEqual([[first, false], [second, true]]);
+  });
+
   it('[leaves-others] moves only the contests named, leaving another contest in the same status as it was', async () => {
     const { league, event } = await createLeagueAndEvent();
     const named = await createContest(league.id, event.id, 'Named', ContestStatus.OPEN);

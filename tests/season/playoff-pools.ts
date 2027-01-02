@@ -6,8 +6,8 @@
  * Each set is sent twice, each time to a fresh site: once played to its end in one send, to read
  * from the API who won each meeting of two teams and each team's meetings in order (`Meetings`,
  * by the teams' test data ids), and once released and unplayed, to run the contests on. A league
- * runs a bracket pool and another a playoff survivor pool on the set's postseason event, each with
- * two entries; then the set is played in parts, as a site is sent it while its games come due: up to each round's first
+ * runs a bracket pool and another a playoff survivor pool on the set's postseason event, with two
+ * and three entries; then the set is played in parts, as a site is sent it while its games come due: up to each round's first
  * start, the round's survivor picks going in between. The points, game counts and the final's
  * total each board is checked against are read from the event once it is played.
  *
@@ -20,8 +20,9 @@
  *   its game in that round, the round's value and that game's upset bonus, which is the knockout
  *   rule whether the bracket links its rounds or reseeds them.
  * - Survivor: one entry picks, in each round, a winner it has not used that goes out in the next
- *   round (the champion in the final), so it survives every round; the other picks a first-round
- *   loser and is out in week 1.
+ *   round (the champion in the final), so it survives every round; another makes the same picks,
+ *   since a pool with one entry left would end there (#4625), and shares first with it; the third
+ *   picks a first-round loser and is out in week 1.
  */
 import { playedTotalsOf } from '../support/game-results';
 import {
@@ -105,7 +106,7 @@ type PoolType = typeof ContestType.BRACKET | typeof ContestType.SURVIVOR;
 
 const CASE_OF: Readonly<Record<PoolType, string>> = {
   [ContestType.BRACKET]: 'a bracket pool\'s entry that picks the real winners takes every point and the other is scored by the knockout rule',
-  [ContestType.SURVIVOR]: 'a playoff survivor pool\'s entry that picks a winner it has not used each round survives every round while the other is out in week 1',
+  [ContestType.SURVIVOR]: 'a playoff survivor pool\'s two entries that pick a winner not used yet each round survive every round and share first while the third is out in week 1',
 };
 
 /** The played event's winners of each round, by field row, and the final's total points. */
@@ -239,7 +240,9 @@ async function expectSettled(contestId: string, client: Client, totals: Array<[s
   const prisma = new PrismaClient({ datasourceUrl: SEASON_DATABASE_URL });
   try {
     const settled = await prisma.contestEntryStanding.findMany({ where: { contestId }, orderBy: { position: 'asc' } });
-    expect(settled.map((standing) => [standing.contestEntryId, standing.totalScore])).toEqual(totals);
+    // Entries that share a place have no order of their own, so they are read in entry order.
+    const byPlace = (rows: ReadonlyArray<readonly [string, number | null]>) => [...rows].sort(([leftId, left], [rightId, right]) => (right ?? 0) - (left ?? 0) || (leftId < rightId ? -1 : 1));
+    expect(byPlace(settled.map((standing) => [standing.contestEntryId, standing.totalScore] as const))).toEqual(byPlace(totals));
   } finally {
     await prisma.$disconnect();
   }
@@ -324,7 +327,7 @@ export function describePlayoffPools(label: string, sets: readonly PlayoffSet[])
       const won = (roundNumber: number, rowId: string) => (results().winners.get(roundNumber) ?? new Set()).has(rowId);
       const [north, south] = await seasonCast(started, `${label} ${set.eventExternalId}`);
       const [northPerfect, northRival] = [north.commissioner, expectDefined(north.members[1])];
-      const [southPerfect, southRival] = [south.commissioner, expectDefined(south.members[1])];
+      const [southPerfect, southRival, southShadow] = [south.commissioner, expectDefined(south.members[1]), expectDefined(south.members[2])];
 
       // --- The bracket pool, filled before the postseason starts ---------------------------------
       const bracketCase = !pools.includes(ContestType.BRACKET) ? null : await (async () => {
@@ -414,7 +417,7 @@ export function describePlayoffPools(label: string, sets: readonly PlayoffSet[])
       // --- The survivor pool: one pick a round, the rival out on a first-round loser ---------------
       const survivorCase = !pools.includes(ContestType.SURVIVOR) ? null : await (async () => {
         const { contest: survivor } = await openPool(southPerfect, south.leagueId, sportLeagueId, eventId, ContestType.SURVIVOR, `Survivor ${set.eventExternalId}`);
-        const survivors = { perfect: { client: southPerfect.client, entryId: await enter(southPerfect, survivor.id) }, rival: { client: southRival.client, entryId: await enter(southRival, survivor.id) } };
+        const survivors = { perfect: { client: southPerfect.client, entryId: await enter(southPerfect, survivor.id) }, rival: { client: southRival.client, entryId: await enter(southRival, survivor.id) }, shadow: { client: southShadow.client, entryId: await enter(southShadow, survivor.id) } };
         // The contest's covered slots, in play order: its weeks.
         const coveredSlots = survivor.coveredSlots;
         /** Each round is a week of its own (18.A0): picked and submitted on its own covered slot's entry slot. */
@@ -425,18 +428,20 @@ export function describePlayoffPools(label: string, sets: readonly PlayoffSet[])
         /** The round's games whose teams are both known and whose play has not started. */
         const openGamesOf = async (roundNumber: number) => (await bracketOf(a, eventId))
           .filter((match) => match.roundNumber === roundNumber && match.status === 'SCHEDULED' && match.homeSportEventParticipantId !== null && match.awaySportEventParticipantId !== null);
-        /** Saves and submits a pick of a team `choose` finds, against its opponent, in the round's open games; false when it finds none yet. */
-        const survivorPick = async (entrant: typeof survivors.perfect, roundNumber: number, choose: (team: string, opponent: string) => boolean): Promise<boolean> => {
+        /** Saves and submits each entrant's pick of a team `choose` finds, against its opponent, in the round's open games; false when it finds none yet. */
+        const survivorPick = async (entrants: readonly (typeof survivors.perfect)[], roundNumber: number, choose: (team: string, opponent: string) => boolean): Promise<boolean> => {
           const games = await openGamesOf(roundNumber);
           const sides = games.flatMap((match) => (match.homeSportEventParticipantId === null || match.awaySportEventParticipantId === null ? []
             : [[match.homeSportEventParticipantId, match.awaySportEventParticipantId], [match.awaySportEventParticipantId, match.homeSportEventParticipantId]] as const));
           const team = sides.find(([each, opponent]) => choose(each, opponent))?.[0];
           if (team === undefined) return false;
           const game = expectDefined(games.find((match) => match.homeSportEventParticipantId === team || match.awaySportEventParticipantId === team));
-          const weekPath = roundPath(entrant.entryId, game.slot.seasonSlotId);
-          const saved = await saveGamePicks({ throwOnError: false, client: entrant.client, path: weekPath, body: { picks: [{ sportEventRoundMatchId: game.id, sportEventParticipantId: team }] } });
-          expect(saved.error).toBeUndefined();
-          expect((await must(submitGamePicks({ body: {}, client: entrant.client, path: weekPath }), 'Submit the round')).status).toBe(ContestEntryStatus.SUBMITTED);
+          for (const entrant of entrants) {
+            const weekPath = roundPath(entrant.entryId, game.slot.seasonSlotId);
+            const saved = await saveGamePicks({ throwOnError: false, client: entrant.client, path: weekPath, body: { picks: [{ sportEventRoundMatchId: game.id, sportEventParticipantId: team }] } });
+            expect(saved.error).toBeUndefined();
+            expect((await must(submitGamePicks({ body: {}, client: entrant.client, path: weekPath }), 'Submit the round')).status).toBe(ContestEntryStatus.SUBMITTED);
+          }
           used.add(team);
           return true;
         };
@@ -453,10 +458,10 @@ export function describePlayoffPools(label: string, sets: readonly PlayoffSet[])
         const firstRound = Math.min(...(await bracketOf(a, eventId)).filter((match) => match.slot.seasonSlotId === firstCoveredSeasonSlotId).map((match) => match.roundNumber));
         let nextRound = firstRound;
         let rivalPicked = false;
-        /** Picks each round whose pick can be made now, in order; the rival picks only the first. */
+        /** Picks each round whose pick can be made now, in order, the shadow as the perfect entry does; the rival picks only the first. */
         const pickWhatIsOpen = async () => {
-          if (!rivalPicked) rivalPicked = await survivorPick(survivors.rival, firstRound, (team, opponent) => beat(opponent, team));
-          while (nextRound <= rounds && await survivorPick(survivors.perfect, nextRound, perfectChoice)) nextRound += 1;
+          if (!rivalPicked) rivalPicked = await survivorPick([survivors.rival], firstRound, (team, opponent) => beat(opponent, team));
+          while (nextRound <= rounds && await survivorPick([survivors.perfect, survivors.shadow], nextRound, perfectChoice)) nextRound += 1;
         };
         return {
           pickWhatIsOpen,
@@ -469,11 +474,14 @@ export function describePlayoffPools(label: string, sets: readonly PlayoffSet[])
           const weeksPlayed = rounds - firstRound + 1;
           expect(survivorBoard.weeks.map((week) => week.contestSeasonSlotId)).toEqual(coveredSlots.map((slot) => slot.contestSeasonSlotId));
           expect(coveredSlots).toHaveLength(weeksPlayed);
-          expect(survivorBoard.entries.map((entry) => [entry.id, entry.totalText, entry.standing])).toEqual([
-            [survivors.perfect.entryId, String(weeksPlayed), expect.objectContaining({ alive: true, eliminatedInSlotId: null })],
+          // The two share the place, so either may be listed first.
+          const sharers = [survivors.perfect.entryId, survivors.shadow.entryId].sort();
+          const listed = survivorBoard.entries.map((entry) => [entry.id, entry.totalText, entry.standing] as const);
+          expect([...listed.slice(0, 2).sort(([left], [right]) => (left < right ? -1 : 1)), ...listed.slice(2)]).toEqual([
+            ...sharers.map((entryId): [string, string, unknown] => [entryId, String(weeksPlayed), expect.objectContaining({ alive: true, eliminatedInSlotId: null })]),
             [survivors.rival.entryId, '0', expect.objectContaining({ alive: false, eliminatedInSlotId: survivorBoard.weeks.at(0)?.contestSeasonSlotId })],
           ]);
-          await expectSettled(survivor.id, southRival.client, [[survivors.perfect.entryId, weeksPlayed], [survivors.rival.entryId, 0]]);
+          await expectSettled(survivor.id, southRival.client, [[survivors.perfect.entryId, weeksPlayed], [survivors.shadow.entryId, weeksPlayed], [survivors.rival.entryId, 0]]);
           },
         };
       })();

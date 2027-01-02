@@ -43,7 +43,7 @@ import type {
   SquadRepository,
   UserRepository,
 } from '@poolmaster/shared/db';
-import { type BackgroundJobRequest, type Contest, type ContestConfiguration, type ContestEntry, type League, type LeagueMembership, type SportLeagueSeasonSlot, type Squad, type SquadMembership, type User, type ContestEntryRoundMatchPrediction, ContestCutoffKind } from '@poolmaster/shared/domain';
+import { type BackgroundJobRequest, type Contest, type ContestConfiguration, type ContestEntry, type League, type LeagueMembership, type SportLeagueSeasonSlot, type Squad, type SquadMembership, type User, type ContestEntryRoundMatchPrediction, ContestCutoffKind, markSlotsAfterEnd } from '@poolmaster/shared/domain';
 import { sumSlotStandingsByEntry } from './slot-totals';
 import { contestEntryRefusal, ContestEntryRefusal, LeagueStatus,
   entrySlotIdsOf,
@@ -1105,6 +1105,7 @@ export class InMemoryContestWorld {
       status: transition.to,
       ...(transition.openedAt && { openedAt: transition.openedAt }),
       ...(transition.endsAt && { endsAt: transition.endsAt }),
+      ...(transition.endedEarlyOnContestSeasonSlotId !== undefined && { coveredSlots: markSlotsAfterEnd(existing.coveredSlots, transition.endedEarlyOnContestSeasonSlotId) }),
     });
     if (transition.nextReminderAt) this.reminderChecks.set(id, transition.nextReminderAt);
     return true;

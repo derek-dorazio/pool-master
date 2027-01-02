@@ -1773,6 +1773,8 @@ export interface ContestStatusMoveTimes {
   endsAt?: Date;
   /** When settlement completed the contest (18.B): set with its move to COMPLETED. */
   settledAt?: Date;
+  /** The contest's own covered slot it ended early on (#4625): set by settlement with its move to COMPLETED, left out when it ran its whole coverage. */
+  endedEarlyOnContestSeasonSlotId?: string;
 }
 
 /** A declared move of a contest's status, as `moveStatus` writes it: its moments and the jobs it causes. */
