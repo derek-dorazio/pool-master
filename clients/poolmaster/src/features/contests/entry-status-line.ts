@@ -24,25 +24,3 @@ export function entryStatusLine({
   }
   return status === ContestEntryStatus.SUBMITTED ? displayString('page.contests.statusSubmittedLocks', { locks }) : displayString('page.contests.statusNotSubmitted', { closes });
 }
-
-/**
- * The Name and submit card's status beside its button (#1769): that the entry is submitted, else
- * what still blocks Submit, else when to submit by.
- */
-export function entryFinishStatus({
-  closes,
-  hint,
-  isSubmitted,
-  locks = displayString('page.contests.statusChangeUntil', { closes }),
-}: {
-  closes: string;
-  hint: string | null;
-  isSubmitted: boolean;
-  /** As on the status line: how a submitted entry's picks lock, where not all at `closes`. */
-  locks?: string;
-}): string {
-  if (isSubmitted) {
-    return displayString('page.contests.statusFinishSubmitted', { locks });
-  }
-  return hint ?? displayString('page.contests.statusSubmitBy', { closes });
-}

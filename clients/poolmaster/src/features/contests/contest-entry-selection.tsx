@@ -1,299 +1,92 @@
-import { displayString } from '@poolmaster/contract/display-strings';
-import type { ReactNode } from "react";
-import type { Sport, SportNoun } from "@poolmaster/contract";
-import type { RoomPickRequest } from "./use-selection-state";
-import { LockedPickRow, PickList, PickRow, type PickRowFact, type PickRowPress } from "./pick-row";
-import { selectionParticipantLabel, unavailableParticipantLabel } from "./contest-sport";
-import type { EntryTiebreakerUi } from "./contest-tiebreaker";
-import type { SelectionPickResponse, SelectionStateResponse } from "@/lib/api";
-import {
-  Button,
-  Checkbox,
-  Chip,
-  FormField,
-  ExpandableRow,
-  refusalOf,
-  SectionCard,
-  SectionEmpty,
-  SectionBody,
-  Select,
-  StatusBadge,
-  Text,
-} from "@/features/shared/ui";
+import { displayString, enumLabel } from '@poolmaster/contract/display-strings';
+import { LineupValue, formatDollars, type Sport, type SportNoun } from '@poolmaster/contract';
+import type { RoomPickRequest } from './use-selection-state';
+import { LockedPickRow, PickList, PickRow, type PickRowFact, type PickRowPress } from './pick-row';
+import { selectionParticipantLabel, unavailableParticipantLabel } from './contest-sport';
+import type { SelectionPickResponse, SelectionStateResponse } from '@/lib/api';
+import { Notice, refusalOf } from '@/features/shared/ui';
 
 type SelectionState = SelectionStateResponse;
-export type SelectionGroup = NonNullable<SelectionState["selectionGroups"]>[number];
-export type SelectionParticipant = SelectionGroup["participants"][number];
+export type SelectionGroup = NonNullable<SelectionState['selectionGroups']>[number];
+export type SelectionParticipant = SelectionGroup['participants'][number];
 
-function getSelectedParticipants(group: SelectionGroup) {
-  const selectedIds = new Set(group.selectedParticipantIds);
-  return group.participants.filter((participant) =>
-    selectedIds.has(participant.sportEventParticipantId),
-  );
+/** What a press on a list's row does: the pick it saves, or a setup preview's trial. */
+export type LineupRowPress = (participant: SelectionParticipant, isSelected: boolean) => PickRowPress<SelectionPickResponse, RoomPickRequest>;
+
+/** A fact column of a list: its heading, and a row's text under it (null where the row has none). */
+type Column = { label: string; textOf: (participant: SelectionParticipant) => string | null };
+
+/**
+ * The fact columns a list's rows carry, by what the API sent for any of them: the world ranking,
+ * then the price where the lineup is picked against a salary cap. A row with none of a column
+ * keeps its place in it.
+ */
+function columnsOf(group: SelectionGroup): Column[] {
+  const sent = (read: (participant: SelectionParticipant) => number | null | undefined) =>
+    group.participants.some((participant) => read(participant) !== undefined && read(participant) !== null);
+  const text = (value: number | null | undefined, format: (value: number) => string) => (value === undefined || value === null ? null : format(value));
+  return [
+    ...(sent((participant) => participant.ranking) ? [{ label: displayString('page.contests.pickRowRank'), textOf: (participant: SelectionParticipant) => text(participant.ranking, String) }] : []),
+    ...(sent((participant) => participant.price) ? [{ label: enumLabel('LineupValue', LineupValue.PRICE), textOf: (participant: SelectionParticipant) => text(participant.price, formatDollars) }] : []),
+  ];
 }
 
-function getGroupStatusLabel(group: SelectionGroup) {
-  if (group.selectedParticipantIds.length >= group.picksFromGroup) {
-    return displayString('page.contests.tierComplete');
-  }
-
-  if (group.selectedParticipantIds.length > 0) {
-    return displayString('page.contests.tierInProgress');
-  }
-
-  return displayString('page.contests.tierNextUp');
+function factsOf(participant: SelectionParticipant, columns: readonly Column[]): PickRowFact[] {
+  return columns.map((column) => ({ label: column.label, fact: { kind: 'figure', text: column.textOf(participant) } }));
 }
 
-/** The fact columns a tier's rows carry: the world ranking, where the API sent one for any of them. */
-function tierColumns(group: SelectionGroup) {
-  return group.participants.some((participant) => participant.ranking !== undefined && participant.ranking !== null)
-    ? [displayString('page.contests.pickRowRank')]
-    : [];
-}
-
-/** A row's world ranking as its one fact; a row with none keeps its place in a tier that has the column. */
-function rankFacts(participant: SelectionParticipant, hasRank: boolean): PickRowFact[] {
-  return hasRank ? [{
-    label: displayString('page.contests.pickRowRank'),
-    fact: { kind: 'figure', text: participant.ranking === undefined || participant.ranking === null ? null : String(participant.ranking) },
-  }] : [];
-}
-
-/** What a press on a tier's row does: the pick it saves, or a setup preview's trial. */
-export type TierRowPress = (participant: SelectionParticipant, isSelected: boolean) => PickRowPress<SelectionPickResponse, RoomPickRequest>;
-
-function TierPickRow({
-  group,
-  hasRank,
-  pressOf,
-  participant,
-  sport,
-}: {
+/**
+ * One list a lineup is picked from while its picks are open: a tier, or a budget's whole field.
+ * Every row is the shared pick row on the room's pick write (or a preview's trial), and the list
+ * says how far along it is in the caller's words.
+ */
+export function LineupPickList({ group, pressOf, progress, sport }: {
   group: SelectionGroup;
-  /** Whether the tier's rows have a rank column, so a row with no ranking keeps its place in it. */
-  hasRank: boolean;
-  pressOf: TierRowPress;
-  participant: SelectionParticipant;
+  pressOf: LineupRowPress;
+  /** How far along the list is, in words from the API's answer. */
+  progress: string;
   /** The contest's sport, whose words name a participant's status. */
   sport: Sport | null;
 }) {
-  const isSelected = group.selectedParticipantIds.includes(participant.sportEventParticipantId);
+  const columns = columnsOf(group);
   return (
-    <PickRow
-      facts={rankFacts(participant, hasRank)}
-      isPicked={isSelected}
-      name={selectionParticipantLabel(participant)}
-      press={pressOf(participant, isSelected)}
-      refusal={refusalOf('ParticipantPickRefusal', participant.pickRefusal, { sport })}
-      testId={`contest-entry-participant-${participant.sportEventParticipantId}`}
-    />
+    <PickList columns={columns.map((column) => column.label)} progress={progress} testId={`contest-entry-group-list-${group.groupId}`} title={group.groupName}>
+      {group.participants.map((participant) => {
+        const isSelected = group.selectedParticipantIds.includes(participant.sportEventParticipantId);
+        return (
+          <PickRow
+            facts={factsOf(participant, columns)}
+            isPicked={isSelected}
+            key={participant.sportEventParticipantId}
+            name={selectionParticipantLabel(participant)}
+            press={pressOf(participant, isSelected)}
+            refusal={refusalOf('ParticipantPickRefusal', participant.pickRefusal, { sport })}
+            testId={`contest-entry-participant-${participant.sportEventParticipantId}`}
+          />
+        );
+      })}
+    </PickList>
   );
 }
 
-/**
- * One participant in a list the person picks from: a choice row with its check box, which says
- * what tapping it does (`actionLabel`). The row's body is the caller's.
- */
-export function ParticipantChoiceRow({
-  actionLabel,
-  children,
-  isDisabled,
-  isSelected,
-  onSelect,
-  participant,
-}: {
-  actionLabel: string;
-  children: ReactNode;
-  isDisabled: boolean;
-  isSelected: boolean;
-  onSelect: (participant: SelectionParticipant) => void;
-  participant: SelectionParticipant;
-}) {
-  return (
-    <Button
-      data-testid={`contest-entry-participant-${participant.sportEventParticipantId}`}
-      disabled={isDisabled}
-      isSelected={isSelected}
-      layout="row"
-      onClick={() => onSelect(participant)}
-      variant="choice"
-    >
-      <Checkbox aria-label={actionLabel} checked={isSelected} readOnly tabIndex={-1} />
-      {children}
-    </Button>
-  );
-}
-
-function SelectedParticipantChips({ group }: { group: SelectionGroup }) {
-  const selectedParticipants = getSelectedParticipants(group);
-
-  if (!selectedParticipants.length) {
-    return null;
+/** One list of a lineup whose picks are closed: the participants the entry holds, each behind a padlock, or that it holds none. */
+export function LockedLineupPickList({ group, noun, sport }: { group: SelectionGroup; noun: SportNoun; sport: Sport | null }) {
+  const columns = columnsOf(group);
+  if (group.selectedParticipantIds.length === 0) {
+    return <Notice data-testid={`contest-entry-group-list-${group.groupId}`} title={group.groupName}>{displayString('page.contests.tierNoneSaved', { participant: noun.one })}</Notice>;
   }
-
   return (
-    <div className="mt-2 flex flex-wrap gap-2">
-      {selectedParticipants.map((participant) => (
-        <Chip
-          data-testid={`contest-entry-selected-${participant.sportEventParticipantId}`}
+    <PickList columns={columns.map((column) => column.label)} locked testId={`contest-entry-group-list-${group.groupId}`} title={group.groupName}>
+      {group.participants.map((participant) => (group.selectedParticipantIds.includes(participant.sportEventParticipantId) ? (
+        <LockedPickRow
+          facts={factsOf(participant, columns)}
           key={participant.sportEventParticipantId}
-        >
-          {selectionParticipantLabel(participant)}
-        </Chip>
-      ))}
-    </div>
-  );
-}
-
-export function EditableSelectionGroup({
-  group,
-  isExpanded,
-  isPreview = false,
-  noun,
-  onToggle,
-  pressOf,
-  setToggleRef,
-  sport,
-}: {
-  group: SelectionGroup;
-  isExpanded: boolean;
-  /** A setup's preview, whose trial picks are never saved: the count says "picked". */
-  isPreview?: boolean;
-  noun: SportNoun;
-  onToggle: () => void;
-  pressOf: TierRowPress;
-  setToggleRef: (element: HTMLButtonElement | null) => void;
-  sport: Sport | null;
-}) {
-  const isComplete = group.selectedParticipantIds.length >= group.picksFromGroup;
-  const statusLabel = getGroupStatusLabel(group);
-  const columns = tierColumns(group);
-
-  return (
-    <SectionCard
-      headingLevel={4}
-      testId={`contest-entry-group-${group.groupId}`}
-      title={group.groupName}
-      trailing={(
-        <>
-          <Text data-testid={`contest-entry-group-count-${group.groupId}`} variant="meta">
-            {isPreview
-              ? displayString('page.contests.tierPicked', { picked: group.selectedParticipantIds.length, total: group.picksFromGroup })
-              : displayString('page.contests.tierSaved', { picked: group.selectedParticipantIds.length, total: group.picksFromGroup })}
-          </Text>
-          <StatusBadge tone={isComplete ? "neutral" : "warning"}>{statusLabel}</StatusBadge>
-        </>
-      )}
-    >
-      <ExpandableRow
-        isOpen={isExpanded}
-        label={isExpanded
-          ? displayString('page.contests.tierHide', { tier: group.groupName })
-          : isComplete ? displayString('page.contests.tierReview', { tier: group.groupName }) : displayString('page.contests.tierOpen', { tier: group.groupName })}
-        look="card"
-        onToggle={onToggle}
-        summary={(
-          <div className="space-y-2" data-testid={`contest-entry-group-summary-${group.groupId}`}>
-            <Text as="p" variant="meta">
-              {displayString('page.contests.tierChoose', { count: group.picksFromGroup, participant: noun.one, participants: noun.many })}
-            </Text>
-            <SelectedParticipantChips group={group} />
-          </div>
-        )}
-        toggleRef={setToggleRef}
-        toggleTestId={`contest-entry-group-toggle-${group.groupId}`}
-      >
-        <div className="p-2 sm:p-4">
-          <PickList columns={columns} testId={`contest-entry-group-list-${group.groupId}`} title={group.groupName}>
-            {group.participants.map((participant) => (
-              <TierPickRow
-                group={group}
-                hasRank={columns.length > 0}
-                key={participant.sportEventParticipantId}
-                participant={participant}
-                pressOf={pressOf}
-                sport={sport}
-              />
-            ))}
-          </PickList>
-        </div>
-      </ExpandableRow>
-    </SectionCard>
-  );
-}
-
-export function LockedSelectionGroup({
-  group,
-  noun,
-  sport,
-}: {
-  group: SelectionGroup;
-  noun: SportNoun;
-  sport: Sport | null;
-}) {
-  const selectedParticipants = getSelectedParticipants(group);
-  const columns = tierColumns(group);
-
-  return (
-    <SectionCard
-      headingLevel={4}
-      testId={`contest-entry-group-${group.groupId}`}
-      title={group.groupName}
-      trailing={<StatusBadge tone="locked">{displayString('page.contests.tierLocked')}</StatusBadge>}
-    >
-      {selectedParticipants.length ? (
-        <SectionBody>
-          <PickList columns={columns} locked testId={`contest-entry-group-list-${group.groupId}`} title={group.groupName}>
-            {selectedParticipants.map((participant) => (
-              <LockedPickRow
-                facts={rankFacts(participant, columns.length > 0)}
-                key={participant.sportEventParticipantId}
-                name={selectionParticipantLabel(participant)}
-                // The sport's word for a pick the API says is out of the event: "Withdrawn", "Scratched".
-                reason={participant.isAvailable ? undefined : unavailableParticipantLabel(participant, sport)}
-                testId={`contest-entry-locked-participant-${group.groupId}-${participant.sportEventParticipantId}`}
-              />
-            ))}
-          </PickList>
-        </SectionBody>
-      ) : (
-        <SectionEmpty>{displayString('page.contests.tierNoneSaved', { participant: noun.one })}</SectionEmpty>
-      )}
-    </SectionCard>
-  );
-}
-
-/**
- * The entry's tiebreaker prediction, for a scoring family that asks for one: a choice from the
- * family's list. Not `TiebreakerNumberField` (tiebreaker-number-field.tsx), the free number a
- * pick'em week or a bracket takes for one game's total.
- */
-export function TiebreakerField({
-  disabled,
-  onChange,
-  tiebreaker,
-  value,
-}: {
-  disabled: boolean;
-  onChange: (value: string) => void;
-  tiebreaker: EntryTiebreakerUi;
-  value: string;
-}) {
-  return (
-    <FormField label={tiebreaker.label}>
-      <Select
-        data-testid="contest-entry-tiebreaker-select"
-        disabled={disabled}
-        onChange={(event) => onChange(event.target.value)}
-        value={value}
-      >
-        <option value="">{tiebreaker.placeholder}</option>
-        {tiebreaker.options.map((option) => (
-          <option key={option} value={option}>
-            {tiebreaker.format(option)}
-          </option>
-        ))}
-      </Select>
-    </FormField>
+          name={selectionParticipantLabel(participant)}
+          // The sport's word for a pick the API says is out of the event: "Withdrawn", "Scratched".
+          reason={participant.isAvailable ? undefined : unavailableParticipantLabel(participant, sport)}
+          testId={`contest-entry-locked-participant-${group.groupId}-${participant.sportEventParticipantId}`}
+        />
+      ) : null))}
+    </PickList>
   );
 }

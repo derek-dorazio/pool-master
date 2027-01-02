@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { SelectionPickResponse, SelectionStateResponse } from '@/lib/api';
 
 type PickHistoryDto = SelectionPickResponse['picks'][number];
-import { lineupSubmitRefusalHint, mergePickChange, withTapped } from './contest-entry-lineup';
+import { mergePickChange } from './contest-entry-lineup';
 import { buildSelectionState } from './test/contest-admin-fixtures';
 
 function golfer(id: string, price: number, isSelected: boolean) {
@@ -46,59 +46,6 @@ function budgetRoom(selected: string[]): SelectionStateResponse {
     },
   });
 }
-
-describe('a tap on the entry page before its answer', () => {
-  it('adds a golfer at once but keeps the server\'s spend and completeness until the room is read again', () => {
-    const room = budgetRoom(['a']);
-    const next = withTapped(room, 'b');
-
-    expect(next.selectionGroups?.[0]?.selectedParticipantIds).toEqual(['a', 'b']);
-    // Two picks fill the roster, but the room's completeness is the server's until it is read again.
-    expect(next.isComplete).toBe(false);
-    expect(next.lineupSummary).toEqual(room.lineupSummary);
-  });
-
-  it('leaves the room as it is for a tap on someone no group of the room lists', () => {
-    const room = budgetRoom(['a']);
-
-    expect(withTapped(room, 'not-in-the-field').selectionGroups).toEqual(room.selectionGroups);
-  });
-
-  it('leaves a room with no budget as the server last said on a tap, since a tier\'s row shows its own press until the answer is merged', () => {
-    const room = { ...budgetRoom(['a']), contestType: ContestType.TIERED, lineupSummary: null };
-
-    expect(withTapped(room, 'b')).toBe(room);
-  });
-
-  it('removes a held golfer when tapped again, leaving the spend to the server', () => {
-    const room = budgetRoom(['a', 'b']);
-    const next = withTapped(room, 'a');
-
-    expect(next.selectionGroups?.[0]?.selectedParticipantIds).toEqual(['b']);
-    expect(next.lineupSummary).toEqual(room.lineupSummary);
-  });
-
-  it('changes nothing for a new golfer on a full roster, since the server refuses that pick', () => {
-    const next = withTapped(budgetRoom(['a', 'b']), 'c');
-
-    expect(next.selectionGroups?.[0]?.selectedParticipantIds).toEqual(['a', 'b']);
-  });
-
-});
-
-describe('the words for why a lineup cannot be submitted', () => {
-  it('names what an over-budget lineup costs and its cap', () => {
-    const summary = budgetRoom(['a', 'b']).lineupSummary ?? null;
-    expect(summary).not.toBeNull();
-    expect(lineupSubmitRefusalHint({ lineupSummary: summary && { ...summary, spent: 120 } }, PicksSubmitRefusal.OVER_BUDGET))
-      .toBe('Your picks cost $120, over the $100 salary cap. Remove one to get under it, then submit.');
-  });
-
-  it('asks for a full lineup for one with a place to fill, and says closed picks are closed', () => {
-    expect(lineupSubmitRefusalHint({ lineupSummary: null }, PicksSubmitRefusal.PICKS_INCOMPLETE)).toBe('Pick a full lineup to submit.');
-    expect(lineupSubmitRefusalHint({ lineupSummary: null }, PicksSubmitRefusal.PICKS_CLOSED)).toBe('These picks can’t be submitted any more.');
-  });
-});
 
 describe('merging one pick change\'s answer into the room', () => {
   function pick(entryId: string, participantId: string, pickedAt: string): PickHistoryDto {

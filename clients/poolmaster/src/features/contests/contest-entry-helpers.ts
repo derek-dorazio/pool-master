@@ -1,8 +1,6 @@
-import { ContestStatus, formatDollars, type SportNoun } from '@poolmaster/contract';
+import { ContestStatus } from '@poolmaster/contract';
 import { enumLabel, displayString } from '@poolmaster/contract/display-strings';
-import type { ContestDetailDto, SelectionStateResponse } from '@/lib/api';
-import type { StatStripItem } from '@/features/shared/ui';
-import type { SelectionGroup } from './contest-entry-selection';
+import type { ContestDetailDto } from '@/lib/api';
 
 /**
  * The entry page says what an open contest means for this entry: its picks can change until
@@ -17,53 +15,4 @@ export function getContestPhaseLabel(contest: Pick<ContestDetailDto, 'membersPic
   }
   // Still OPEN past its start means the event has teed off and the In Progress update is late.
   return contest.status === ContestStatus.OPEN ? displayString('page.contests.phaseEntriesClosed') : enumLabel('ContestStatus', contest.status);
-}
-
-type GroupProgress = Pick<SelectionGroup, 'picksFromGroup' | 'selectedParticipantIds'>;
-
-/** The first tier still short of picks, which the page opens next, or null when every tier is full. */
-export function getNextIncompleteGroupId(selectionGroups: Array<GroupProgress & Pick<SelectionGroup, 'groupId'>>): string | null {
-  return selectionGroups.find((group) => group.selectedParticipantIds.length < group.picksFromGroup)?.groupId ?? null;
-}
-
-/**
- * A lineup's progress strip (#1769): how many are picked, then the budget spent, or while picks
- * are open the next tier to fill.
- */
-export function rosterProgressItems({
-  isEditable,
-  lineupSummary,
-  selectionGroups,
-}: {
-  isEditable: boolean;
-  lineupSummary: SelectionStateResponse['lineupSummary'] | null;
-  selectionGroups: Array<GroupProgress & Pick<SelectionGroup, 'groupId' | 'groupName'>>;
-}): StatStripItem[] {
-  const pickedCount = selectionGroups.reduce((sum, group) => sum + group.selectedParticipantIds.length, 0);
-  const neededCount = selectionGroups.reduce((sum, group) => sum + group.picksFromGroup, 0);
-  const nextGroupId = getNextIncompleteGroupId(selectionGroups);
-  const picked: StatStripItem = { label: displayString('page.contests.helperPicked'), value: displayString('page.contests.helperOf', { n: pickedCount, total: neededCount }), testId: 'contest-entry-picked-count' };
-  if (lineupSummary) {
-    return [picked, { label: displayString('page.contests.helperSpent'), value: displayString('page.contests.helperOf', { n: formatDollars(lineupSummary.spent), total: formatDollars(lineupSummary.salaryCap) }), testId: 'contest-entry-spent' }];
-  }
-  if (!isEditable) {
-    return [picked];
-  }
-  const nextGroup = selectionGroups.find((group) => group.groupId === nextGroupId);
-  return [picked, { label: displayString('page.contests.helperNext'), value: nextGroup ? nextGroup.groupName : displayString('page.contests.helperLineupFull'), testId: 'contest-entry-next-tier' }];
-}
-
-/** A random draw's progress strip before it runs (#1769): that it has not, and how many it deals each entry. */
-export function drawProgressItems({
-  noun,
-  rosterSize,
-}: {
-  /** What the event's sport calls a participant: "golfer", "horse". */
-  noun: SportNoun;
-  rosterSize: number;
-}): StatStripItem[] {
-  return [
-    { label: displayString('page.contests.helperDraw'), value: displayString('page.contests.helperNotYetRun'), testId: 'contest-entry-draw-status' },
-    { label: `${noun.many.charAt(0).toUpperCase()}${noun.many.slice(1)}`, value: String(rosterSize), testId: 'contest-entry-draw-count' },
-  ];
 }

@@ -4,13 +4,16 @@ import {
   getSelectionStateOptions,
   getSelectionStateQueryKey,
   selectContestPickMutation,
+  submitContestEntryMutation,
   unselectContestPickMutation,
+  updateContestEntryMutation,
   type SelectionPickResponse,
 } from '@/lib/api';
 import { readsOf } from '@/lib/api-reads';
-import { apiSaveOnPress, writesThatWait } from '@/lib/api-writes';
+import { apiSaveOnPress, apiWrite, writesThatWait } from '@/lib/api-writes';
 import type { PickAction } from '@/features/shared/ui';
 import { mergePickChange } from './contest-entry-lineup';
+import { leaderboardReads } from './use-contest-leaderboard';
 import { contestEntryWriteReads } from './use-contest-entries';
 
 /** Every entry's room in one contest: what a draw, a pick or a contest change makes stale. */
@@ -74,8 +77,36 @@ const roomPickEffects = {
 export const selectRoomPickWrite = apiSaveOnPress(selectContestPickMutation, { ...roomPickEffects, log: { feature: 'selection-room', action: 'room.pick.select' } });
 const unselectRoomPickWrite = apiSaveOnPress(unselectContestPickMutation, { ...roomPickEffects, log: { feature: 'selection-room', action: 'room.pick.unselect' } });
 
-/** A room's picks are saved one at a time in the order pressed, whichever of the two a press is. */
-writesThatWait(selectRoomPickWrite, unselectRoomPickWrite);
+/**
+ * The submit of a lineup's picks on one event, with the entry's name and tiebreaker that changed
+ * (#4313). Its answer is the entry's room on that event, which replaces the room as shown. It
+ * changes the contest's entries and counts, the viewer's entries and the leaderboards that show a
+ * submitted entry.
+ */
+export const submitLineupWrite = apiWrite(submitContestEntryMutation, {
+  log: { feature: 'selection-room', action: 'room.submit' },
+  caches: (answer, request, _fill, merge) => [
+    merge(getSelectionStateOptions, roomsOfEntry(request.path), (room) => (room.sportEventId === answer.sportEventId ? answer : room)),
+  ],
+  invalidates: (_answer, request) => [...contestEntryWriteReads(request.path.contestId), ...leaderboardReads(request.path.contestId)],
+  saved: () => ({ title: displayString('page.contests.picksSubmitted'), tone: 'success' }),
+});
+
+/**
+ * A save of a lineup entry's name and tiebreaker alone, once its picks are submitted or where
+ * nobody picks (a random draw). Its answer is the entry, so the entry's rooms, which show both,
+ * are read again, with the contest's entry reads that show a name.
+ */
+export const saveLineupDetailsWrite = apiWrite(updateContestEntryMutation, {
+  log: { feature: 'selection-room', action: 'room.saveDetails' },
+  invalidates: (_answer, request) => [...contestEntryWriteReads(request.path.contestId), readsOf(getSelectionStateQueryKey, roomsOfEntry(request.path))],
+});
+
+/**
+ * A room's writes wait for each other: picks are saved one at a time in the order pressed,
+ * whichever of the two a press is, and the submit never passes a pick still being saved.
+ */
+writesThatWait(selectRoomPickWrite, unselectRoomPickWrite, submitLineupWrite, saveLineupDetailsWrite);
 
 /**
  * The pick a press on a participant's row saves, for the row's `PickChoice`: the entry gives back

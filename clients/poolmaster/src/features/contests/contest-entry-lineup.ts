@@ -1,5 +1,3 @@
-import { displayString, enumLabel } from '@poolmaster/contract/display-strings';
-import { PicksSubmitRefusal, formatDollars } from '@poolmaster/contract';
 import type { SelectionPickResponse, SelectionStateResponse } from '@/lib/api';
 import type { SelectionGroup } from './contest-entry-selection';
 
@@ -50,25 +48,6 @@ function withSelected(group: SelectionGroup, isSelected: (participantId: string)
   };
 }
 
-/** The room with the group holding `participantId` re-picked; the room's `isComplete` stays the server's. */
-function withGroupSelection(
-  selectionState: SelectionState,
-  participantId: string,
-  nextSelectedIds: (group: SelectionGroup) => string[],
-): SelectionState {
-  const nextSelectionGroups = (selectionState.selectionGroups ?? []).map((group) => {
-    if (!group.participants.some((participant) => participant.sportEventParticipantId === participantId)) {
-      return group;
-    }
-    const selectedIdSet = new Set(nextSelectedIds(group));
-    return withSelected(group, (candidate) => selectedIdSet.has(candidate));
-  });
-  return {
-    ...selectionState,
-    selectionGroups: nextSelectionGroups,
-  };
-}
-
 /**
  * The room with one pick change's answer merged in (#1259), so the page settles on what the
  * server kept without reading the room again: the entry's picks replace the ones shown (which
@@ -101,25 +80,4 @@ export function mergePickChange(selectionState: SelectionState, change: Selectio
     submitRefusal: change.submitRefusal,
     lineupSummary: change.lineupSummary,
   };
-}
-
-/**
- * The room as it will read once the server applies a tap on `participantId`, shown until its answer
- * is merged in. Only a room with a budget changes at once: a held golfer is unselected, anyone else
- * selected, and the spend bar keeps the server's last summary until the answer brings the next one
- * (#3162). A press on a tier's row shows its own save, so that room stays as the server last said.
- */
-export function withTapped(selectionState: SelectionState, participantId: string): SelectionState {
-  return selectionState.lineupSummary
-    ? withGroupSelection(selectionState, participantId, (group) => getNextBudgetSelectedParticipantIds(group, participantId))
-    : selectionState;
-}
-
-/** The words for the API's reason the viewed lineup cannot be submitted, naming what an over-budget one costs. */
-export function lineupSubmitRefusalHint({ lineupSummary }: Pick<SelectionState, 'lineupSummary'>, refusal: PicksSubmitRefusal): string {
-  if (refusal === PicksSubmitRefusal.PICKS_INCOMPLETE) return displayString('page.contests.rosterPickFullLineup');
-  if (refusal === PicksSubmitRefusal.OVER_BUDGET && lineupSummary) {
-    return displayString('page.contests.lineupOverBudget', { spent: formatDollars(lineupSummary.spent), cap: formatDollars(lineupSummary.salaryCap) });
-  }
-  return enumLabel('PicksSubmitRefusal', refusal);
 }

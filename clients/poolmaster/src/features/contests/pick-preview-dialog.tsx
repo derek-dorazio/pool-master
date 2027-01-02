@@ -7,13 +7,12 @@ import type { ContestScoringDto,
   RosterPickPreviewRequest,
   RosterPickPreviewResponse,
   SportEventDto } from '@/lib/api';
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { useGamePickPreviewQuery, useRosterPickPreviewQuery } from './use-pick-preview-query';
-import { Button, HelpTip, InlinePair, Notice, QueryState, ReadOnlyDetailModal, Stack, StatStrip } from '@/features/shared/ui';
+import { Button, HelpTip, InlinePair, Notice, QueryState, ReadOnlyDetailModal, Stack } from '@/features/shared/ui';
 import { TiebreakerNumberField } from './tiebreaker-number-field';
 import { parseTiebreakerGuess } from './contest-tiebreaker';
 import { BracketView, PickEmGames } from './components';
-import { getNextIncompleteGroupId, rosterProgressItems } from './contest-entry-helpers';
 import type { ContestRulesDraft } from './contest-rules/rules-module';
 import type { PickEmWeek } from './pick-em-week';
 import { contestParticipantNoun, contestScoreUnit } from './contest-sport';
@@ -55,15 +54,11 @@ function RosterPickPreview({
   sportEventId: string;
 }) {
   const [trialIds, setTrialIds] = useState<string[]>([]);
-  const [chosenGroupId, setChosenGroupId] = useState<string | null | undefined>(undefined);
-  const groupToggleRefs = useRef<Record<string, HTMLButtonElement | null>>({});
   const request: RosterPickPreviewRequest = { sportEventId, rules, sportEventParticipantIds: trialIds };
   const previewQuery = useRosterPickPreviewQuery(leagueId, request);
 
   const draw = (preview: RosterPickPreviewResponse) => {
     const { selectionGroups } = preview;
-    const isBudget = preview.lineupSummary !== null;
-    const expandedGroupId = chosenGroupId !== undefined ? chosenGroupId : getNextIncompleteGroupId(selectionGroups);
     const tryPick = (participantId: string) => {
       const group = selectionGroups.find((candidate) => candidate.participants
         .some((participant) => participant.sportEventParticipantId === participantId));
@@ -75,25 +70,16 @@ function RosterPickPreview({
     };
     return (
       <Stack>
-        <StatStrip items={rosterProgressItems({ isEditable: true, lineupSummary: preview.lineupSummary, selectionGroups })} testId="pick-preview-progress" />
         <RosterContestEntryLineupSection
           drawRosterSize={null}
-          expandedGroupId={expandedGroupId}
-          groupToggleRefs={groupToggleRefs}
-          isBudget={isBudget}
-          isBusy={previewQuery.isFetching}
           isEditable
           isPreview
           lineupSummary={preview.lineupSummary}
           noun={noun}
-          onExpandGroup={setChosenGroupId}
-          // A preview's budget rows and tier rows both try a pick the same way; nothing is saved.
-          onPick={({ participantId }) => { tryPick(participantId); return Promise.resolve(); }}
-          // A tap whose own answer fails has no screen to draw, so it reads as the first answer's failure does.
-          pickError={null}
+          // A preview's rows try a pick; nothing is saved.
+          pressOf={(participant) => ({ trial: { choose: () => tryPick(participant.sportEventParticipantId), isHeld: previewQuery.isFetching } })}
           selectionGroups={selectionGroups}
           sport={sport}
-          tierPressOf={(participant) => ({ trial: { choose: () => tryPick(participant.sportEventParticipantId), isHeld: previewQuery.isFetching } })}
         />
       </Stack>
     );
