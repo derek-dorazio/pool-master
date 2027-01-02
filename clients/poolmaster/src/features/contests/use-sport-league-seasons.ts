@@ -18,7 +18,7 @@ export function seasonReads(sportLeagueId?: string): QueryKey[] {
 
 /**
  * A sport league's Seasons (#2003), latest first, each labelled by its name: what every Season
- * picker offers, the Structure tab lists and an event's edition is named by. An empty
+ * picker offers, the Season tab lists and an event's edition is named by. An empty
  * `sportLeagueId` reads nothing. Seasons are added by migration, so the read stays fresh a while.
  */
 export function sportLeagueSeasonsQueryOptions(sportLeagueId: string) {

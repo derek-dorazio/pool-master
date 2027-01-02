@@ -1,53 +1,42 @@
-import { zodResolver } from '@hookform/resolvers/zod';
-import { explicitOrderValues, LeaguePlanOrder, type LeaguePlan } from '@poolmaster/contract';
-import { enumLabel } from '@poolmaster/contract/display-strings';
-import { Checkbox, FormField, Input, Text, useDisplayPreferences } from '@/features/shared/ui';
-import { formatPlanLimit, unlimitedLabel } from '@/features/plans/plan-labels';
-import { PlanRowDialog, type PlanSettingsGroup } from './plan-row-dialog';
-import { PLAN_CAP_FALLING_MESSAGE } from './plan-settings-draft';
-import { planCapFormSchema, planCapFormValues, withPlanCap, type PlanCapFormValues, type PlanCapGridRow } from './plan-rows';
+import { useState } from 'react';
+import { explicitOrderValues, LeaguePlanOrder, PlanCap } from '@poolmaster/contract';
+import { displayString, enumLabel } from '@poolmaster/contract/display-strings';
+import { zPlanConfig } from '@poolmaster/contract/sdk/schemas';
+import { FormDialog } from '@/features/shared/ui';
+import { withPlanCap } from './plan-rows';
+import { savePlanCapWrite, settingsSave } from './settings-write';
+import { useSettingsGroupQuery } from './use-settings-groups';
+import type { PlanSettingsGroup } from './plan-rows';
 
-const LEAGUE_PLANS = explicitOrderValues(LeaguePlanOrder);
+/** One cap's form (#1884): its limit on each plan, a blank box being Unlimited. A link naming no cap opens nothing. */
+export function PlanCapDialog({ cap, onClose }: { cap: string; onClose: () => void }) {
+  const group = useSettingsGroupQuery('PLAN_CONFIG').data;
+  const named = Object.values(PlanCap).find((each) => each === cap);
+  return group && named ? <OpenPlanCapDialog cap={named} group={group} onClose={onClose} /> : null;
+}
 
-/** One cap's dialog (#1884): its limit on each plan; Edit offers a number or Unlimited for each. */
-export function PlanCapDialog({ group, onClose, row }: { group: PlanSettingsGroup; onClose: () => void; row: PlanCapGridRow }) {
-  const { locale } = useDisplayPreferences();
-  const testId = 'root-admin-plan-cap-dialog';
+function OpenPlanCapDialog({ cap, group, onClose }: { cap: PlanCap; group: PlanSettingsGroup; onClose: () => void }) {
+  // The version the form opened with, which its save is checked against.
+  const [opened] = useState(group);
+  const limits = opened.value.caps[cap];
 
   return (
-    <PlanRowDialog<PlanCapFormValues>
-      facts={explicitOrderValues(LeaguePlanOrder).map((plan) => ({
-        id: plan,
-        label: enumLabel('LeaguePlan', plan),
-        value: formatPlanLimit(row.limits[plan], locale),
-        testId: `${testId}-${plan}`,
-      }))}
-      group={group}
-      name={row.name}
+    <FormDialog
+      description={displayString('page.rootAdmin.plansCapBlank')}
+      fields={(field) => explicitOrderValues(LeaguePlanOrder).map((plan) => field.number(plan, { label: enumLabel('LeaguePlan', plan) }))}
       onClose={onClose}
-      // The one rule only the server checks: no cap falls as the plan rises. Its refusal names
-      // the cell, ['caps', cap, plan].
-      placeRefusal={([, cap, plan]) => (cap === row.cap && LEAGUE_PLANS.some((each) => each === plan)
-        ? { name: `${plan as LeaguePlan}.limit`, message: PLAN_CAP_FALLING_MESSAGE }
-        : null)}
-      resolver={zodResolver(planCapFormSchema(group.value, row.cap))}
-      testId={testId}
-      toForm={(config) => planCapFormValues(config, row.cap)}
-      toValue={(values) => withPlanCap(group.value, row.cap, values)}
-    >
-      {(form) => explicitOrderValues(LeaguePlanOrder).map((plan) => (
-        <div className="grid gap-2" key={plan}>
-          <FormField error={form.formState.errors[plan]?.limit?.message} label={enumLabel('LeaguePlan', plan)}>
-            {form.watch(`${plan}.unlimited`)
-              ? <Input data-testid={`${testId}-${plan}-limit`} disabled value={unlimitedLabel()} />
-              : <Input data-testid={`${testId}-${plan}-limit`} inputMode="numeric" {...form.register(`${plan}.limit`)} />}
-          </FormField>
-          <label className="flex items-center gap-2">
-            <Checkbox data-testid={`${testId}-${plan}-unlimited`} {...form.register(`${plan}.unlimited`)} />
-            <Text as="span">Unlimited on {enumLabel('LeaguePlan', plan)}</Text>
-          </label>
-        </div>
-      ))}
-    </PlanRowDialog>
+      open
+      request={(next) => settingsSave(opened, withPlanCap(opened.value, cap, next))}
+      schema={zPlanConfig.shape.caps.shape[cap]}
+      testId="root-admin-plan-cap"
+      title={enumLabel('PlanCap', cap)}
+      values={{
+        FREE: limits.FREE ?? '',
+        PRO: limits.PRO ?? '',
+        PREMIUM: limits.PREMIUM ?? '',
+        PLATINUM: limits.PLATINUM ?? '',
+      }}
+      write={savePlanCapWrite}
+    />
   );
 }

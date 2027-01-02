@@ -8,7 +8,7 @@ import { dateTimeLocalValueToIso } from '@/features/shared/ui';
 import { bindApiMocks } from '@/test/msw-api';
 import { LeagueStructureSeasonSlotsSection } from './league-structure-seasons-section';
 
-// A Season slot opened from the Structure tab's Season slots: read in full, and its date window
+// A Season slot opened from the Season tab's Season slots: read in full, and its date window
 // set by a root admin where the league's provider places it by window.
 
 const { setWindowMock } = vi.hoisted(() => ({ setWindowMock: vi.fn() }));

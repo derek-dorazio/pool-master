@@ -1,12 +1,11 @@
 /**
  * Swagger / OpenAPI 3.2 plugin for Fastify.
  *
- * Registers @fastify/swagger to auto-generate an OpenAPI spec from route schemas,
- * and @fastify/swagger-ui to serve interactive docs at /apidoc.
+ * Registers @fastify/swagger to generate the OpenAPI document from the route schemas, which
+ * `npm run api:refresh` exports. The running app serves no page of it.
  */
 import fp from 'fastify-plugin';
 import swagger from '@fastify/swagger';
-import swaggerUi from '@fastify/swagger-ui';
 
 export const swaggerPlugin = fp(async (fastify) => {
 
@@ -62,15 +61,6 @@ export const swaggerPlugin = fp(async (fastify) => {
         { name: 'Health', description: 'Service health checks' },
         { name: 'Version', description: 'Deployment version and build provenance metadata' },
       ],
-    },
-  });
-
-  await fastify.register(swaggerUi, {
-    routePrefix: '/apidoc',
-    uiConfig: {
-      docExpansion: 'list',
-      deepLinking: true,
-      defaultModelsExpandDepth: 2,
     },
   });
 });

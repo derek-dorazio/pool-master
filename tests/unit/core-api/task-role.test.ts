@@ -6,7 +6,7 @@ import { readSystemConfig } from '../../../packages/core-api/src/core/config';
 import { TaskRole, taskRolePlan } from '../../../packages/core-api/src/core/task-role';
 
 const roleOf = (env: { CORE_API_ROLE?: string }) =>
-  readSystemConfig({ POOLMASTER_ENVIRONMENT: 'test', JWT_SECRET: 'a-secret', DATABASE_URL: 'postgresql://no-database.test/none', ...env }).deployment.role;
+  readSystemConfig({ POOLMASTER_ENVIRONMENT: 'test', JWT_SECRET: 'a-secret-long-enough-to-sign-with', DATABASE_URL: 'postgresql://no-database.test/none', ...env }).deployment.role;
 
 describe('task role', () => {
   it('runs everything in one process when CORE_API_ROLE is unset or blank, as QA and local dev do', () => {

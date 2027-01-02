@@ -3,7 +3,7 @@
  * world. Every case also asks the entry's own page (`entrySlotRefusals`): a week named here is
  * one the entry can change there, which is the rule the pick saves refuse by.
  */
-import { ContestEntryStatus, ContestStatus, ContestType, entrySlotOfCoveredSlot, MatchStatus, PickEmMode, Sport, SportEventStatus, SurvivorWeekCause, SurvivorWeekOutcome, type ContestEntry, type ContestRules, type ContestWithDraw, type SportEventRoundMatchResults } from '@poolmaster/shared/domain';
+import { ContestEntryStatus, ContestStatus, ContestType, PickWindow, entrySlotOfCoveredSlot, MatchStatus, PickEmMode, Sport, SportEventStatus, SurvivorWeekCause, SurvivorWeekOutcome, type ContestEntry, type ContestRules, type ContestTypeDefinition, type ContestWithDraw, type SportEventRoundMatchResults } from '@poolmaster/shared/domain';
 import { entrySlotRefusals } from '../../../packages/core-api/src/modules/contests/entry-slot-edits';
 import { openPickSlots } from '../../../packages/core-api/src/modules/contests/open-pick-slots';
 import { ContestService } from '../../../packages/core-api/src/modules/contests/service';
@@ -22,6 +22,9 @@ const WEEK_STARTS = [0, 168, 336];
 const PICK_EM: ContestRules = { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, rankedTopN: null };
 const RANKED: ContestRules = { ...PICK_EM, rankedTopN: 25 };
 const survivor = (lives: number): ContestRules => ({ contestType: ContestType.SURVIVOR, lives, reuseTeamsOnceAllUsed: false });
+
+/** The contest as a type with other facts of its own would have it, such as a weekly pool no type is yet. */
+const withFacts = (contest: ContestWithDraw, facts: Partial<ContestTypeDefinition>): ContestWithDraw => ({ ...contest, typeDefinition: { ...contest.typeDefinition, ...facts } });
 
 interface EntryPlan {
   name: string;
@@ -87,9 +90,9 @@ function setup() {
   };
 
   /** The week number each entry is asked for at that hour, null for none, having checked each named week against the entry's own page. */
-  const openWeeks = async (hours: number): Promise<Record<string, number | null>> => {
+  const openWeeks = async (hours: number, facts: Partial<ContestTypeDefinition> = {}): Promise<Record<string, number | null>> => {
     const now = at(hours);
-    const contests = await Promise.all(asked.map(async (each) => ({ ...each, contest: expectDefined(await world.contestRepo().findWithDrawById(each.contest.id)) })));
+    const contests = await Promise.all(asked.map(async (each) => ({ ...each, contest: withFacts(expectDefined(await world.contestRepo().findWithDrawById(each.contest.id)), facts) })));
     const eventsById = await new ContestService(deps).findEventsForContests(contests.map(({ contest }) => contest));
     Object.values(reads).forEach((read) => read.mockClear());
     const open = await openPickSlots(deps, contests, eventsById, now);
@@ -135,6 +138,14 @@ function setup() {
 }
 
 describe('openPickSlots', () => {
+  it('asks for a week until its last game locks, and only until its first one locks in a weekly pool whose picks all close together', async () => {
+    const { add, openWeeks } = setup();
+    await add(PICK_EM, [{ name: 'a', submitted: [1, 2, 3] }]);
+
+    expect(await openWeeks(5)).toEqual({ a: 1 });
+    expect(await openWeeks(5, { pickWindow: PickWindow.UNTIL_EVENT_START })).toEqual({ a: 2 });
+  });
+
   it('names a pick\'em week for an entry submitted for it until its last game locks, and for one left in draft only until its first', async () => {
     const { add, openWeeks } = setup();
     await add(PICK_EM, [{ name: 'in', submitted: [1] }, { name: 'draft', submitted: [] }]);

@@ -7,7 +7,7 @@ import type { ProviderSyncFindingDto, SeasonSlotGamesDto, SportLeagueSeasonDto }
 import { bindApiMocks } from '@/test/msw-api';
 import { LeagueStructureSeasonSlotsSection } from './league-structure-seasons-section';
 
-// Confirming a bowl or title-game slot's feed games from the Structure tab (#2375).
+// Confirming a bowl or title-game slot's feed games from the Season tab (#2375).
 
 const { getGamesMock, setGamesMock } = vi.hoisted(() => ({ getGamesMock: vi.fn(), setGamesMock: vi.fn() }));
 bindApiMocks({ getSeasonSlotGames: getGamesMock, setSeasonSlotGames: setGamesMock });
