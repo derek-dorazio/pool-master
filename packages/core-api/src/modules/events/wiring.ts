@@ -54,6 +54,7 @@ import { SportEventParticipantService, type SportEventParticipantServiceDeps } f
 import { EventFieldReader } from './event-field-reader';
 import { EventReleaseFactsReader } from './event-release-facts-reader';
 import { EventGamesReader } from './event-games-reader';
+import { EventResultsReader } from './event-results-reader';
 import { GameResultsReader } from './game-results-reader';
 import { SportEventRoundService } from './sport-event-round-service';
 import { SportEventContestService } from './sport-event-contest-service';
@@ -125,7 +126,7 @@ export interface EventPorts {
   readonly scoringFamilyDefinitions: ScoringFamilyDefinitionReader;
   readonly adminOverrides: Pick<AdminOverrideRepository,
     | 'closeByAdmin' | 'closeManyByAdmin' | 'lockScope' | 'deleteOfSportLeague' | 'open' | 'openMany' | 'overridesOnGames' | 'standingOverride' | 'standingOverridesForFieldRows'
-    | 'standingOverridesOf' | 'standingOverridesOfLeague' | 'standingOverridesOn' | 'standingOverridesOnValuationsOf' | 'standingOverridesToWrite'>;
+    | 'standingOverridesOf' | 'standingOverridesOfResults' | 'standingOverridesOfLeague' | 'standingOverridesOn' | 'standingOverridesOnValuationsOf' | 'standingOverridesToWrite'>;
   /** What a list of standing overrides names each one's place by (#3975), joined from the owners of those rows. */
   readonly adminOverridePlaces: AdminOverridePlaces;
   readonly backgroundJobs: Pick<BackgroundJobRepository, 'hasActiveJob'>;
@@ -159,7 +160,7 @@ export interface EventPorts {
   readonly contests: Pick<ContestRepository, 'countCancellationReach' | 'countOnEvent' | 'findBySportEvent' | 'findRankedWeeksPastRemoval' | 'findSquaresOnGames' | 'findUnfinishedRankedContests' | 'lockRankedContestsOfWeek' | 'moveStatus' | 'recheckRemindersOnEvent'>;
   /** The contests on an event that have a board, whose boards show a field row's status move (#3300). */
   readonly emailMessages: Pick<EmailMessageRepository, 'findEventsToldOfMoveSince' | 'findLastToldStarts'>;
-  readonly fieldGames: Pick<FieldGameRepository, 'applyResults' | 'findResults' | 'findRoundGame' | 'findRoundGameById' | 'findRoundGamesByIds' | 'findSideResults' | 'findStandings' | 'findStandingsOfRows' | 'hasFeedFinal' | 'hasUndecidedRounds'>;
+  readonly fieldGames: Pick<FieldGameRepository, 'applyResults' | 'findResults' | 'findRoundGame' | 'findRoundGameById' | 'findRoundGamesByIds' | 'findRoundResults' | 'findSideResults' | 'findStandings' | 'findStandingsOfRows' | 'hasFeedFinal' | 'hasUndecidedRounds'>;
   /** What a customer league is called, on the root admin's list of an event's contests (#3995). */
   readonly leagues: Pick<LeagueRepository, 'findNames'>;
   readonly gamePlayerStats: Pick<GamePlayerStatRepository, 'emptyStatValue' | 'findFinalBoxScoreAwaitedGames' | 'findGameStats' | 'findLatestFinalBoxScoreAt' | 'findPlayerLine' | 'findStatGames' | 'findStats' | 'replaceGameStats'>;
@@ -187,9 +188,9 @@ export interface EventPorts {
   readonly slotStatuses: Pick<SlotStatusRepository, 'findSlots' | 'findStatus'>;
   readonly slotTiebreakers: Pick<SlotTiebreakerRepository, 'findChoice' | 'findChoicesByEvent' | 'findTiebreakerGameIds'>;
   readonly sportEventContests: Pick<SportEventContestReader, 'countAllOnEvent' | 'countPicksOfRow' | 'findContests' | 'findPickedRowIds'>;
-  readonly sportEventParticipants: Pick<SportEventParticipantRepository, 'createMany' | 'delete' | 'deleteMany' | 'findBracketTeams' | 'findById' | 'findBySportEvent' | 'findFieldForEvent' | 'findFieldRow' | 'findFieldRowStatus' | 'findFieldTeams' | 'findOnField' | 'findSlotField' | 'findTeamRows' | 'hasField' | 'isSeated' | 'updateMany'>;
+  readonly sportEventParticipants: Pick<SportEventParticipantRepository, 'createMany' | 'delete' | 'deleteMany' | 'findBracketTeams' | 'findById' | 'findBySportEvent' | 'findCompetitorNames' | 'findFieldForEvent' | 'findFieldRow' | 'findFieldRowStatus' | 'findFieldTeams' | 'findOnField' | 'findSlotField' | 'findTeamRows' | 'hasField' | 'isSeated' | 'updateMany'>;
   readonly sportEventRoundMatchGames: Pick<SportEventRoundMatchGameRepository, 'applySync' | 'findBySportEvent' | 'findProviderIdsBySportEvent' | 'findProviderIdsHeldElsewhere' | 'findSideResultId'>;
-  readonly sportEventRoundMatches: Pick<SportEventRoundMatchRepository, 'addMatches' | 'applyResults' | 'countBySportEvents' | 'countWeekGamesBySportEvents' | 'edit' | 'findGameInEvent' | 'findGameLocks' | 'findGameTimes' | 'findMatchResults' | 'findMovedToSlots' | 'findNextSquaresLocks' | 'findPostponedOrMoved' | 'findResultsByGameIds' | 'findResultsBySportEvent' | 'findResultsInRound' | 'findResultsInSeasonSlot' | 'findRoundCompletedAt' | 'findScheduledGames' | 'findSchedulesByMatchIds' | 'findSchedulesBySportEvents' | 'findSchedulesInSeasonSlots' | 'findSeatedFieldRowIds' | 'findShapeAtPlace' | 'findShapesBySportEvents' | 'findShapesInSeasonSlots' | 'findSlotsStillToLock' | 'findSlotsWithMatchupsKnown' | 'findSquaresGameSlot' | 'findSquaresGames' | 'findParticipantsInSeasonSlots' | 'placeSides' | 'replaceBracket' | 'roundHoldsPeriodScore' | 'saveGamePeriodScores'>;
+  readonly sportEventRoundMatches: Pick<SportEventRoundMatchRepository, 'addMatches' | 'applyResults' | 'countBySportEvents' | 'countWeekGamesBySportEvents' | 'edit' | 'findGameInEvent' | 'findGameLocks' | 'findGameTimes' | 'findMatchResults' | 'findMatchLinks' | 'findMovedToSlots' | 'findNextSquaresLocks' | 'findPostponedOrMoved' | 'findResultsByGameIds' | 'findResultsBySportEvent' | 'findResultsInRound' | 'findResultsInSeasonSlot' | 'findRoundCompletedAt' | 'findScheduledGames' | 'findSchedulesByMatchIds' | 'findSchedulesBySportEvents' | 'findSchedulesInSeasonSlots' | 'findSeatedFieldRowIds' | 'findShapeAtPlace' | 'findShapesBySportEvents' | 'findShapesInSeasonSlots' | 'findSlotsStillToLock' | 'findSlotsWithMatchupsKnown' | 'findSquaresGameSlot' | 'findSquaresGames' | 'findParticipantsInSeasonSlots' | 'placeSides' | 'replaceBracket' | 'roundHoldsPeriodScore' | 'saveGamePeriodScores'>;
   /** Held only to build the game results reader (#4052). */
   readonly slotResultsBatch: SlotResultsBatchRepository;
   readonly sportEventRounds: Pick<SportEventRoundRepository, 'countCalledOffRounds' | 'createMany' | 'findByNumber' | 'findBySportEvent' | 'findIdByNumber' | 'findResultFacts' | 'reschedule'>;
@@ -382,6 +383,8 @@ export interface SportEventServices {
   gameStatusEntries: GameStatusEntry;
   /** A root admin's call-off of one round, through its scoring family's owner, on a test event or as corrections over the feed on a synced one (#3700). */
   roundCallOffs: RoundCallOffEntry;
+  /** An event's results with each value's source (#3284), for a root admin's page. */
+  eventResults: EventResultsReader;
   /** Each scoring family's owner of a called-off round and of a Game's status, or null where its feed path has none (#3700). */
   roundCallOffOwners: RoundCallOffOwners;
   sportLeagues: SportLeagueService;
@@ -742,6 +745,18 @@ export function createSportEventServices(
       logger,
     }),
     roundCallOffOwners,
+    eventResults: new EventResultsReader({
+      sportEvents: events,
+      slotKinds: ports.slotKindDefinitions,
+      years: ports.championshipYears,
+      matches: ports.sportEventRoundMatches,
+      rounds: ports.sportEventRounds,
+      gameResults: createGameResultsReader(ports),
+      fieldGames: ports.fieldGames,
+      fieldRows: ports.sportEventParticipants,
+      overrides: ports.adminOverrides,
+      scoringFamilies: ports.scoringFamilyDefinitions,
+    }),
     roundCallOffs: new RoundCallOffEntry({
       years: ports.championshipYears,
       sportEvents: events,

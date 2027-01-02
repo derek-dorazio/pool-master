@@ -45,6 +45,7 @@ import { SportLeagueService } from '../../../packages/core-api/src/modules/sport
 import { ProviderGameSlateService } from '../../../packages/core-api/src/modules/events/provider-game-slate';
 import { SportEventContestService } from '../../../packages/core-api/src/modules/events/sport-event-contest-service';
 import { BracketSeatService } from '../../../packages/core-api/src/modules/events/bracket-seat-service';
+import { EventResultsReader } from '../../../packages/core-api/src/modules/events/event-results-reader';
 import { GolfRoundEntry } from '../../../packages/core-api/src/modules/events/golf-round-entry';
 import { RaceResultEntry } from '../../../packages/core-api/src/modules/events/race-result-entry';
 import { BoxScoreStatEntry } from '../../../packages/core-api/src/modules/events/box-score-stat-entry';
@@ -159,6 +160,7 @@ const SEASON_SLOT_SEATS: SeasonSlotSeats = {
   groups: [{ id: 'group-1', code: 'LEAGUE', name: 'League', conferenceId: null, namedPerSeason: false, seasonName: null }],
   teams: [{ participantId: 'p1', name: 'Aces' }],
   seats: [{ id: 'seat-1', seedGroupId: 'group-1', groupSetPerSeason: false, seed: 1, matchNumber: 1, startingSideNumber: 1, participantId: 'p1', choices: [{ participantId: 'p1', name: 'Aces' }], groupChoices: [] }],
+  bracket: { games: [], unreadableSlot: null },
   playInLinks: [],
   providerSeeds: ProviderPlayoffSeeds.SENT,
 };
@@ -270,6 +272,7 @@ function fakes() {
     weekPollFills: stubInstance(WeekPollFillService, {}),
     gameStatusEntries: stubInstance(GameStatusEntry, services.gameStatusEntries),
     roundCallOffs: stubInstance(RoundCallOffEntry, services.roundCallOffs),
+    eventResults: stubInstance(EventResultsReader, {}),
     roundCallOffOwners: { [ScoringFamily.HEAD_TO_HEAD]: null, [ScoringFamily.STROKE_PLAY]: null, [ScoringFamily.FINISH_POSITION]: null },
     golfRoundEntries: stubInstance(GolfRoundEntry, services.golfRoundEntries),
     raceResultEntries: stubInstance(RaceResultEntry, services.raceResultEntries),

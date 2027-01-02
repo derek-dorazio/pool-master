@@ -6,7 +6,9 @@
 import { z } from 'zod';
 import { NAME_MAX_LENGTH } from '../domain/text-lengths';
 import { PlayInOutcome, ProviderPlayoffSeeds } from '@poolmaster/contract';
+import { SportEventRoundSlotDtoSchema } from './bracket.dto';
 import { registerSchema } from './schema-registry';
+import { namedRef } from './summary-detail';
 
 const SeasonSlotSeatTeamDtoSchema = z.object({
   participantId: z.uuid().describe('The team (SportLeagueParticipantDto.id).'),
@@ -48,6 +50,27 @@ const PlayInLinkDtoSchema = z.object({
   toSideNumber: z.number().int().min(1).max(2).nullable().describe('That match\'s side; null with `toMatchNumber`.'),
 }).describe('Where one play-in match\'s winner or loser goes this Season: a seat, or a side of another play-in match (exactly one).');
 
+const SeasonBracketSideDtoSchema = z.object({
+  sideNumber: z.number().int().min(1).max(2),
+  seatId: z.uuid().nullable().describe('The Season seat that starts on this side; null on a side an earlier game\'s winner or loser fills.'),
+  choosableSeatId: z.uuid().nullable().describe('That seat while a root admin can set it with this slot\'s PUT: it is one of this slot\'s `seats`, the slot is `editable`, and no play-in fills it. Null on every other side: a line to draw and not to press.'),
+  seed: z.number().int().min(1).nullable().describe('The seed the side\'s team plays with; null for a side with no seat, and for a seat with no seed yet.'),
+  team: namedRef('The team that holds the seat, its id the `participantId` of `teams`.').nullable().describe('The team that holds the seat, its id the `participantId` of `teams`; null while it is empty.'),
+  playInTeams: z.array(namedRef('A team seated in the play-in.')).describe('On a seat a play-in fills, the teams seated in that play-in: "Howard / Wagner". Empty on every other side.'),
+}).describe('One side of a bracket game.');
+
+/** A Season slot as a round is named by it. */
+const CompetitionSlotSchema = SportEventRoundSlotDtoSchema.omit({ periods: true });
+
+const SeasonBracketGameDtoSchema = z.object({
+  slot: CompetitionSlotSchema.describe('The Season slot the game is played in: what its round is called.'),
+  roundNumber: z.number().int().min(1).describe('The round the game is in: its slot\'s place in the competition\'s play order, which is how an event played in these slots numbers its rounds.'),
+  matchNumber: z.number().int().min(1).describe('The game\'s number within its round: its drawing order, and with `roundNumber` its one name.'),
+  isFinal: z.boolean().describe('Whether the game is the competition\'s final.'),
+  seedGroup: namedRef('The seed group the game is played inside.').nullable().describe('The seed group (a bracket region, a conference) the game is played inside, with its name to show ("East"); null where groups meet.'),
+  sides: z.array(SeasonBracketSideDtoSchema).describe('Side 1 then side 2, the order a bracket is drawn in.'),
+}).describe('One game of the bracket the seats make.');
+
 const SeasonSlotBracketSeatsDtoSchema = z.object({
   seasonSlotId: z.uuid().describe('The Season slot (SportLeagueSeasonSlotDto.id).'),
   editable: z.boolean().describe('Whether a root admin can set its seats now: until the event playing the slot is released, and never once the Season\'s championship year is closing or settled.'),
@@ -57,6 +80,8 @@ const SeasonSlotBracketSeatsDtoSchema = z.object({
   seats: z.array(SeasonSlotSeatDtoSchema).describe('Its seats, by group and seed; a seat with no seed line (a play-in seat, an unseeded place) by its match and side.'),
   playInLinks: z.array(PlayInLinkDtoSchema).describe('Where a PLAY_IN slot\'s matches send their winners and losers this Season, set by PUT .../play-in-links; empty for any other slot.'),
   providerSeeds: z.enum(ProviderPlayoffSeeds).describe('Whether the league\'s provider sends its playoff seeds: SENT seeds a root admin can load with one press (POST .../bracket-seats/provider-seeds), then review; NOT_SENT seeds are keyed in or pasted.'),
+  bracketGames: z.array(SeasonBracketGameDtoSchema).describe('The bracket the seats of the slot\'s whole competition make this Season, first round to final, in round then match order, before or after an event plays it: which seats meet and in which round, by the rule the event\'s own bracket is loaded with. A seat that waits for a reseeded round (`matchNumber` null in `seats`, the NFL\'s 1 seeds) is in no game. Not the whole bracket while `bracketUnreadableSlot` names a slot.'),
+  bracketUnreadableSlot: CompetitionSlotSchema.nullable().describe('The Season slot whose seats do not make a round of a bracket, such as an odd number of teams: `bracketGames` then holds only the games that could be read, and is never drawn as the whole bracket. Null when the bracket is whole, and for a competition with no seats.'),
 }).describe('A Season slot\'s bracket seats, set before or after its event exists.');
 export type SeasonSlotBracketSeatsDto = z.infer<typeof SeasonSlotBracketSeatsDtoSchema>;
 
@@ -96,6 +121,8 @@ registerSchema('SeasonSlotSeatTeamDto', SeasonSlotSeatTeamDtoSchema);
 registerSchema('SeasonSlotSeatGroupDto', SeasonSlotSeatGroupDtoSchema);
 registerSchema('SeasonSlotSeatGroupChoicesDto', SeasonSlotSeatGroupChoicesDtoSchema);
 registerSchema('SeasonSlotSeatDto', SeasonSlotSeatDtoSchema);
+registerSchema('SeasonBracketSideDto', SeasonBracketSideDtoSchema);
+registerSchema('SeasonBracketGameDto', SeasonBracketGameDtoSchema);
 registerSchema('SeasonSlotBracketSeatsDto', SeasonSlotBracketSeatsDtoSchema);
 registerSchema('SeasonSlotBracketSeatsResponse', SeasonSlotBracketSeatsResponseSchema);
 registerSchema('SetSeasonSlotBracketSeatsRequest', SetSeasonSlotBracketSeatsRequestSchema);

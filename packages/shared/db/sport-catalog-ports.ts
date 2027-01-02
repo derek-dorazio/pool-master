@@ -1631,6 +1631,14 @@ export interface SportEventParticipantRepository {
    */
   findByIds(ids: readonly string[]): Promise<SportEventParticipant[]>;
   /**
+   * What the competitors of these field rows are called, by field row id, in one statement (#3284);
+   * an id with no row is left out, and no ids read nothing. Called by: `EventResultsReader`, for the
+   * sides of one match.
+   * Don't use for: the rows' status, seed or values (`findByIds`); every team of an event
+   * (`findFieldTeams`, or `findBracketTeams` for a bracket).
+   */
+  findCompetitorNames(ids: readonly string[]): Promise<ReadonlyMap<string, string>>;
+  /**
    * Ordered by seed, unseeded last. A seated event's rows carry their Season seats' seeds (#2182,
    * 10h.2c.5), as every read of a field row does.
    * Don't use for: several events (`findBySportEvents`), the player rows, which this leaves out

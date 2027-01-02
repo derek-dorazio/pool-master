@@ -16,7 +16,7 @@ import { ProviderRateLimitedError } from '../../../packages/core-api/src/modules
 import { INGESTION_SCHEDULE_SETTINGS } from '../../../packages/core-api/src/modules/platform/ingestion-config-service';
 import { fakeSportDataProvider, registryWith } from '../../support/fake-sport-data-provider';
 import type { AdminOverrideActionResponse, AdminOverrideResponse, GameScoreUpdate, FindingsListResponse, SlotResettlePreviewResponse } from '@poolmaster/shared/dto';
-import { zSaveGameSideLineResponse } from '@poolmaster/contract/sdk/schemas';
+import { zEventResultsResponse, zSaveGameSideLineResponse } from '@poolmaster/contract/sdk/schemas';
 import { SquaresService } from '../../../packages/core-api/src/modules/selections/squares-service';
 import { drawSquaresBoardJobHandler } from '../../../packages/core-api/src/modules/selections/squares-draw-job-handler';
 import { DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
@@ -2841,6 +2841,37 @@ describe('PrismaAdminOverrideRepository (#3281)', () => {
     expect(standing).toMatchObject({ id: opened.id, fact: AdminOverrideFact.GAME_PERIOD_SCORES, status: AdminOverrideStatus.OPEN, subjectId: sideResultId, where: { subject: AdminOverrideSubject.GAME_SIDE, sportEventId: event.id, gameId: first.id, sideNumber: 2 }, closeReason: null, closedValue: null });
     await expect(overrides().find(opened.id)).resolves.toMatchObject({ status: AdminOverrideStatus.CLOSED, closeReason: AdminOverrideCloseReason.RELEASED_BY_ADMIN, closedValue: FEED_PERIODS });
     await expect(overrides().find(randomUUID())).resolves.toBeNull();
+  });
+
+  it('GET the match\'s results: each value with the feed or the admin who corrected it as its source, and why a value takes no entry, and refuses a match of another event, an unknown event and anyone but a root admin (#3284)', async () => {
+    const { event, admin, first } = await gamesWithSides();
+    const rootAdmin = await createTestUser({ isRootAdmin: true });
+    const { sportEventRoundMatchId: matchId } = await getPrisma().sportEventRoundMatchGame.findUniqueOrThrow({ where: { id: first.id }, select: { sportEventRoundMatchId: true } });
+    const correction = await overrides().open(entryBy(admin.id, { fact: AdminOverrideFact.GAME_SIDE_SCORE, subjectId: expectDefined(first.sideResultIds[1]) }));
+    const read = async (path: string, headers = rootAdmin.headers) => getApp().inject({ method: 'GET', url: `/api/v1/events/${path}`, headers });
+
+    const response = await read(`${event.id}/matches/${matchId}/results`);
+
+    expect(response.statusCode).toBe(200);
+    const [game, ...otherGames] = zEventResultsResponse.parse(response.json()).games;
+    expect(otherGames).toEqual([]);
+    expect(game).toMatchObject({ gameId: first.id, gameNumber: 1 });
+    // A bracket cannot lose a game, and it has no kickoff yet, so an admin may enter one.
+    expect(expectDefined(game).values.map(({ fact, source, adminOverride, entryRefusal }) => ({ fact, source, adminOverride, entryRefusal }))).toEqual([
+      { fact: 'GAME_KICKOFF', source: null, adminOverride: null, entryRefusal: null },
+      { fact: 'GAME_STATUS', source: 'FEED', adminOverride: null, entryRefusal: 'MATCH_IN_BRACKET' },
+    ]);
+    const corrected = expectDefined(expectDefined(game).sides.find((side) => side.sideNumber === 2));
+    expect(corrected.name).toBe('Duke');
+    expect(expectDefined(corrected.values.find((value) => value.fact === 'GAME_SIDE_SCORE'))).toMatchObject({
+      source: 'ADMIN', entryRefusal: 'GAME_NOT_UNDER_WAY',
+      adminOverride: { id: correction.id, subject: 'GAME_SIDE', subjectId: first.sideResultIds[1], kind: 'CORRECTION', note: 'Scoring change announced by the league', enteredBy: { id: admin.id } },
+    });
+
+    const elsewhere = await linkedBracket(Sport.SOCCER);
+    expect((await read(`${elsewhere.event.id}/matches/${matchId}/results`)).json()).toMatchObject({ error: { code: 'BRACKET_MATCH_NOT_FOUND' } });
+    expect((await read(`${randomUUID()}/matches/${matchId}/results`)).json()).toMatchObject({ error: { code: 'EVENT_NOT_FOUND' } });
+    expect((await read(`${event.id}/matches/${matchId}/results`, (await createTestUser()).headers)).statusCode).toBe(403);
   });
 
   it('answers the id of one side\'s result in the Game (findSideResultId), and null for a side number it has no result for and for no such Game', async () => {

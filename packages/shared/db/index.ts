@@ -163,6 +163,8 @@ export type {
 export type {
   FieldRound,
   FieldRoundGame,
+  FieldRoundResults,
+  FieldRoundSide,
   FieldRoundGameInSlot,
   FieldGameRepository,
   FieldGameSideKey,
@@ -208,6 +210,7 @@ export type {
   SportEventRoundMatchGameScoreWrite,
   SportEventRoundMatchGameSync,
   SportEventRoundMatchEdit,
+  SportEventMatchLink,
   SportEventRoundMatchRepository,
   SportEventRoundMatchWrite,
   FeedMatchWrite,
@@ -215,7 +218,7 @@ export type {
 } from './match-ports';
 export type { EventNameReader, EventNameRow, NamedLeagueEvent } from './event-name-ports';
 export type { WeekPollReader, WeekPollWriter, WeekPollFillEffects, WeekPollWrite } from './week-poll-ports';
-export type { BracketSeatRepository, BracketSeatTeam, ConferencePlace, EventSeedGroup, SeasonSeatGroup, SeasonSeedGroup, SeasonSeedGroupName, SeasonSlotSeatRows, SeasonTeamPlace, SeasonTeamRow, SeatedPair, SlotBracketSeats, SlotBrackets, SlotSeats } from './bracket-seat-ports';
+export type { BracketSeatRepository, BracketSeatTeam, ConferencePlace, EventSeedGroup, SeasonCompetitionSlot, SeasonSeatGroup, SeasonSeedGroup, SeasonSeedGroupName, SeasonSlotSeatRows, SeasonTeamPlace, SeasonTeamRow, SeatedPair, SlotBracketSeats, SlotBrackets, SlotSeats } from './bracket-seat-ports';
 export type { SeatPickVoidWriter } from './seat-pick-void-ports';
 export type { EventSlotKey, EventSlotState, SeasonSlotStatusMoveWrite, SeasonSlotStatusState, SlotStatusRepository, SlotStatusSetBy, UnplayedSlotCandidate, SeasonSlotState } from './slot-status-ports';
 export type { SetTemplateReader } from './set-template-ports';
@@ -502,7 +505,7 @@ export type {
   StoredRosterRating,
 } from './player-rating-ports';
 export type { ContestResettleRepository, ResettleCandidate, ResettleCandidateFilter } from './contest-resettle-ports';
-export type { AdminOverrideAdminClose, AdminOverrideEntry, AdminOverrideFieldRowDelete, AdminOverrideHeldKeep, AdminOverrideKeep, AdminOverrideOfValuation, AdminOverrideRepository, AdminOverrideSyncEffectWriter, ListedStandingAdminOverride, StandingTierPlacement, SubjectAdminOverride } from './admin-override-ports';
+export type { AdminOverrideAdminClose, AdminOverrideEntry, AdminOverrideFieldRowDelete, AdminOverrideHeldKeep, AdminOverrideKeep, AdminOverrideOfValuation, AdminOverrideRepository, AdminOverrideSyncEffectWriter, EnteredStandingAdminOverride, ListedStandingAdminOverride, StandingTierPlacement, SubjectAdminOverride } from './admin-override-ports';
 export type {
   EventDocumentKind,
   ProviderDocumentLoadTime,

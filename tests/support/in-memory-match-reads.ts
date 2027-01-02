@@ -23,7 +23,7 @@ export type InMemoryMatchReads = Pick<SportEventRoundMatchRepository,
   | 'findSchedulesBySportEvents' | 'findSchedulesInSeasonSlots' | 'findSchedulesByMatchIds' | 'findScheduledGames' | 'findShapeAtPlace'
   | 'findResultsBySportEvent' | 'findResultsInSeasonSlot' | 'findResultsByGameIds' | 'findGameInEvent'
   | 'findParticipantsInSeasonSlots' | 'countWeekGamesBySportEvents' | 'findMovedToSlots'
-  | 'findMatchResults' | 'findResultsInRound' | 'roundHoldsPeriodScore'>
+  | 'findMatchResults' | 'findMatchLinks' | 'findResultsInRound' | 'roundHoldsPeriodScore'>
   & SlotResultsBatchRepository;
 
 function shapeOf({ games: _games, ...match }: SportEventRoundMatchResults): SportEventRoundMatchStructure {
@@ -113,6 +113,7 @@ export function inMemoryMatchReads(stored: StoredMatches): InMemoryMatchReads {
     },
     findResultsOfMatches: async (matchIds) => (await stored()).filter((match) => matchIds.includes(match.id)).sort((left, right) => left.id.localeCompare(right.id)),
     findMatchResults: async (matchId) => (await stored()).find((match) => match.id === matchId) ?? null,
+    findMatchLinks: async (sportEventId) => (await ofEvents([sportEventId])).map(({ roundNumber, advancesToMatchId }) => ({ roundNumber, advancesToMatchId })),
     findResultsInRound: async (sportEventId, roundNumber) => (await ofEvents([sportEventId])).filter((match) => match.roundNumber === roundNumber),
     roundHoldsPeriodScore: async (sportEventId, roundNumber) => (await ofEvents([sportEventId])).some((match) => match.roundNumber === roundNumber && hasPeriodScores(match)),
     findGameInEvent: async (sportEventId, gameId) => (await ofEvents([sportEventId])).flatMap((match) => match.games).find((game) => game.id === gameId) ?? null,

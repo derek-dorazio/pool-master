@@ -4,12 +4,15 @@
  */
 import { z } from 'zod';
 import {
+  ADMIN_FACT_ENTRY_REFUSALS,
+  ADMIN_RESULT_ENTRY_REFUSALS,
   AdminOverrideCloseReason,
   AdminOverrideFact,
   AdminOverrideKind,
   AdminOverrideRemoval,
   AdminOverrideStatus,
   AdminOverrideSubject,
+  FactValueSource,
   GameSideStatus,
   ParticipantStatus,
   MatchStatus,
@@ -404,6 +407,24 @@ const AdminOverrideTogetherResponseSchema = z.object({
 }).describe('What an action taken together across a row did.');
 export type AdminOverrideTogetherResponse = z.infer<typeof AdminOverrideTogetherResponseSchema>;
 
+/** One value a root admin may enter, as a page that shows it with its source reads it (#3284). */
+export const EnterableValueDtoSchema = z.object({
+  fact: z.enum(AdminOverrideFact).describe('Which fact it is.'),
+  value: AdminOverrideValueDtoSchema.nullable().describe('What the fact holds now, in its own shape; null while it holds none.'),
+  source: z.enum(FactValueSource).nullable().describe('Where the value came from: ADMIN exactly while `adminOverride` stands, else FEED, or SYSTEM for a value we calculate; null where there is no value and no override.'),
+  adminOverride: StandingAdminOverrideDtoSchema
+    .pick({ id: true, kind: true, note: true, enteredBy: true, enteredAt: true, heldFeedValue: true, heldFeedValueAt: true })
+    .extend({
+      subject: z.enum(AdminOverrideSubject).describe('The kind of row it hangs on: with `subjectId`, what getAdminOverrideSubjectRow reads the row\'s overrides by.'),
+      subjectId: z.uuid().describe('That row\'s id.'),
+    })
+    .nullable()
+    .describe('The root admin\'s standing override of it; null while none stands. What Remove and Keep would do is read when one is pressed (getAdminOverride).'),
+  entryRefusal: z.enum([...new Set([...ADMIN_FACT_ENTRY_REFUSALS, ...ADMIN_RESULT_ENTRY_REFUSALS])]).nullable().describe('Why no entry of it can be made now, whatever value is typed: the code the entry\'s write refuses with, by the same rule. Null when it can be: only then is Edit offered. A refusal the value typed decides is the write\'s alone. SPORT_EVENT_NOT_BRACKET on the status of a round the field plays: the round is called off whole, which getEventRoundCallOff offers.'),
+}).describe('One value with where it came from, and the override that stands on it.');
+export type EnterableValueDto = z.infer<typeof EnterableValueDtoSchema>;
+
+registerSchema('EnterableValueDto', EnterableValueDtoSchema);
 registerSchema('AdminOverrideValueDto', AdminOverrideValueDtoSchema);
 registerSchema('AdminOverrideWhereDto', AdminOverrideWhereDtoSchema);
 registerSchema('AdminOverrideNamedWhereDto', AdminOverrideNamedWhereDtoSchema);

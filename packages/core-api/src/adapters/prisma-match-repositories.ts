@@ -13,6 +13,7 @@ import type { Prisma } from '@prisma/client';
 import type { ClientFor, TransactionClientFor } from '../composition/model-owners';
 import { type EventRowDeps } from './prisma-sport-catalog-repositories';
 import type {
+  SportEventMatchLink,
   GameHeldElsewhere,
   GamePeriodScoresWrite,
   GameSideScoreWrite,
@@ -199,6 +200,15 @@ export class PrismaSportEventRoundMatchRepository implements SportEventRoundMatc
   async findMatchResults(sportEventRoundMatchId: string): Promise<SportEventRoundMatchResults | null> {
     const row = await this.prisma.sportEventRoundMatch.findUnique({ relationLoadStrategy: 'join', where: { id: sportEventRoundMatchId }, include: MATCH_RESULTS_INCLUDE });
     return row === null ? null : toSportEventRoundMatch(row, await seedGroupsOf(this.deps.seasons, [row]), this.deps.slotKinds);
+  }
+
+  async findMatchLinks(sportEventId: string): Promise<SportEventMatchLink[]> {
+    const rows = await this.prisma.sportEventRoundMatch.findMany({
+      relationLoadStrategy: 'join',
+      where: { sportEventId, NOT: FIELD_MATCH_WHERE },
+      select: { advancesToMatchId: true, sportEventRound: { select: { roundNumber: true } } },
+    });
+    return rows.map(({ advancesToMatchId, sportEventRound }) => ({ roundNumber: sportEventRound.roundNumber, advancesToMatchId }));
   }
 
   async findResultsInRound(sportEventId: string, roundNumber: number): Promise<SportEventRoundMatchResults[]> {

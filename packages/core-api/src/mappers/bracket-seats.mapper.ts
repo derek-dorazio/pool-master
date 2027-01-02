@@ -3,7 +3,7 @@ import type { SeasonSeedGroupListResponse, SeasonSlotBracketSeatsDto, SetSeasonS
 import type { SeasonSeedGroup } from '@poolmaster/shared/db';
 import { PlayInLinkTargetKind, seedGroupNameOf, type PlayInLink } from '@poolmaster/shared/domain';
 import type { SeasonSlotSeats } from '../modules/events/bracket-seat-service';
-import type { SeasonSeatChange } from '../modules/events/seeded-bracket';
+import type { SeasonBracketGame, SeasonBracketSide, SeasonSeatChange } from '../modules/events/seeded-bracket';
 
 export function toSeasonSlotBracketSeatsDto(slot: SeasonSlotSeats): SeasonSlotBracketSeatsDto {
   return {
@@ -16,6 +16,23 @@ export function toSeasonSlotBracketSeatsDto(slot: SeasonSlotSeats): SeasonSlotBr
       groupChoices: seat.groupChoices.map((group) => ({ seedGroupId: group.seedGroupId, choices: group.choices.map((team) => ({ participantId: team.participantId, name: team.name })) })) })),
     playInLinks: slot.playInLinks.map(toPlayInLinkDto),
     providerSeeds: slot.providerSeeds,
+    bracketGames: slot.bracket.games.map(toSeasonBracketGameDto),
+    bracketUnreadableSlot: slot.bracket.unreadableSlot === null ? null : toCompetitionSlotDto(slot.bracket.unreadableSlot),
+  };
+}
+
+const toCompetitionSlotDto = (slot: SeasonBracketGame['slot']) => ({ seasonSlotId: slot.slotId, name: slot.name, slotKind: slot.kindDefinition.code, weekNumber: slot.weekNumber });
+
+const teamRefOf = (team: SeasonBracketSide['playInTeams'][number]) => ({ id: team.participantId, name: team.name });
+
+function toSeasonBracketGameDto({ slot, seedGroup, ...game }: SeasonBracketGame): SeasonSlotBracketSeatsDto['bracketGames'][number] {
+  return {
+    slot: toCompetitionSlotDto(slot),
+    roundNumber: game.roundNumber,
+    matchNumber: game.matchNumber,
+    isFinal: game.isFinal,
+    seedGroup: seedGroup === null ? null : { id: seedGroup.id, name: seedGroupNameOf(seedGroup.name, seedGroup.seasonName) },
+    sides: game.sides.map((side) => ({ sideNumber: side.sideNumber, seatId: side.seatId, choosableSeatId: side.choosableSeatId, seed: side.seed, team: side.team === null ? null : teamRefOf(side.team), playInTeams: side.playInTeams.map(teamRefOf) })),
   };
 }
 

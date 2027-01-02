@@ -74,6 +74,8 @@ import type { JobStarter } from '../background-jobs/background-job-queue';
 import { toSeasonSlotGamesDto } from '../../mappers/season-slot-games.mapper';
 import type { SeasonSlotGamesService } from './season-slot-games-service';
 import type { UnplacedGamesRead } from './unplaced-games-read';
+import { toEventResultsResponse } from '../../mappers/event-results.mapper';
+import type { EventResultsResponse } from '@poolmaster/shared/dto/event-results.dto';
 import { toUnplacedGameDto } from '../../mappers/unplaced-games.mapper';
 import type { SeasonSlotWindowService } from './season-slot-window-service';
 import type { SportLeaguePageService } from '../sport-catalog/sport-league-page';
@@ -124,7 +126,7 @@ export interface EventHandlerDeps {
  * the provider-sync errors, which carry neither, are mapped here.
  */
 export function createEventHandlers({ services, ingestion, eventOverviews, slotTiebreakers, slotStatuses, slotGames, unplacedGames, slotWindows, slotResettles, lockTimes, jobs }: EventHandlerDeps) {
-  const { sportEvents, rounds, field, tiers, sideLineEntries, golfRoundEntries, raceResultEntries, placeEntries, kickoffEntries, gameStatusEntries, roundCallOffs, seasonSlotStarts, weekPollFills, bracket, contests } = services;
+  const { sportEvents, rounds, field, tiers, sideLineEntries, golfRoundEntries, raceResultEntries, placeEntries, kickoffEntries, gameStatusEntries, roundCallOffs, eventResults, seasonSlotStarts, weekPollFills, bracket, contests } = services;
 
   /** The event a read names: a draft is a 404 to anyone but a root admin (#431). */
   async function requireVisibleEvent(request: FastifyRequest<EventParams>): Promise<void> {
@@ -384,6 +386,12 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
       const { eventId, gameId } = request.params;
       return { result: toGameResultDto(await bracket.getGameResult(eventId, gameId)) };
     },
+
+    getEventMatchResults: async (request: FastifyRequest<{ Params: { eventId: string; matchId: string } }>): Promise<EventResultsResponse> =>
+      toEventResultsResponse(await eventResults.matchResults(request.params.eventId, request.params.matchId)),
+
+    getEventRoundResults: async (request: FastifyRequest<{ Params: { eventId: string; roundNumber: number } }>): Promise<EventResultsResponse> =>
+      toEventResultsResponse(await eventResults.roundResults(request.params.eventId, request.params.roundNumber)),
 
     listEventSquaresGames: async (request: FastifyRequest<EventParams>): Promise<SquaresGameChoicesResponse> => {
       // As in getEventSchedule: a draft's games are a 404 to anyone but a root admin.

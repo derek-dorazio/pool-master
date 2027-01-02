@@ -8,8 +8,9 @@ import type { EventSeedGroup, SeasonSeedGroup } from '@poolmaster/shared/db';
 import type { EventBracketSeats } from '../../../packages/core-api/src/modules/events/event-bracket-seats-reader';
 import type { SeasonSlotBracketSeats } from '../../../packages/core-api/src/modules/events/season-slot-seats-reader';
 import { CompetitionFieldSource, HomeAway, PlayInLinkTargetKind, PlayInOutcome, ProviderCode, ProviderPlayoffSeeds, SlotKind, SlotPairing, type BracketSeat } from '@poolmaster/shared/domain';
-import { providerSeedChanges, seasonSeatChangeProblem, seatChoicesOf, seededBracketOf, withSeatGroups } from '../../../packages/core-api/src/modules/events/seeded-bracket';
+import { providerSeedChanges, seasonBracketOf, seasonSeatChangeProblem, seatChoicesOf, seededBracketOf, withSeatGroups } from '../../../packages/core-api/src/modules/events/seeded-bracket';
 import { kindDefinitionOf } from '../../support/slot-kind-definitions';
+import { competitionSlot } from '../../support/competition-slots';
 
 /** When the seats' teams were set: Selection Sunday. */
 const SEATED_AT = new Date('2025-12-07T17:00:00Z');
@@ -104,7 +105,7 @@ describe('a root admin\'s Season seats (#2182, #2053)', () => {
     seasonSlotId: 'SF',
     sportLeagueId: 'league',
     slotKind: SlotKind.SEMIFINAL,
-    slotKinds: new Map([['SF', SlotKind.SEMIFINAL]]),
+    competitionSlots: [competitionSlot('SF', SlotKind.SEMIFINAL)],
     playInLinks: [],
     event: null,
     sportLeagueSeasonCompetitionId: 'season-competition',
@@ -176,11 +177,52 @@ describe('a root admin\'s Season seats (#2182, #2053)', () => {
       }
     }
   });
+
+  describe('the bracket the Season\'s seats draw (#3407)', () => {
+    const seated = [seat('SF', 'EAST', 1, 1, 1, 'bos'), seat('SF', 'EAST', 2, 1, 2), seat('SF', 'WEST', 1, 2, 1, 'okc'), seat('SF', 'WEST', 2, 2, 2)];
+    const drawn = (seats: BracketSeat[], over: Partial<SeasonSlotBracketSeats> = {}): SeasonSlotBracketSeats => ({ ...season(seats), competitionSlots: [competitionSlot('SF', SlotKind.SEMIFINAL), competitionSlot('F', SlotKind.FINAL)], ...over });
+
+    it('says which seats meet in each round, each game named by its one conference and the last one the final, and its teams by reference', () => {
+      const { games, unreadableSlot } = seasonBracketOf(drawn(seated), true);
+
+      expect(unreadableSlot).toBeNull();
+      expect(games.map(({ slot, roundNumber, matchNumber, isFinal, seedGroup, sides }) => [slot.slotId, roundNumber, matchNumber, isFinal, seedGroup?.name ?? null, sides.map(({ seatId, seed, team }) => [seatId, seed, team?.name ?? null])])).toEqual([
+        ['SF', 1, 1, false, 'Eastern Conference', [['SF-EAST-1', 1, 'Boston'], ['SF-EAST-2', 2, null]]],
+        ['SF', 1, 2, false, 'Western Conference', [['SF-WEST-1', 1, 'Oklahoma City'], ['SF-WEST-2', 2, null]]],
+        ['F', 2, 1, true, null, [[null, null, null], [null, null, null]]],
+      ]);
+    });
+
+    it('offers a side\'s seat to be chosen exactly where the seat\'s write takes a change: not a seat of another slot, nor one a play-in fills', () => {
+      const data = drawn([...seated, seat('PI', 'EAST', 7, 1, 1, 'nyk'), seat('PI', 'EAST', 8, 1, 2, 'den')], {
+        // A team of each conference that holds no seat, for a write to seat.
+        teams: [...season().teams, { participantId: 'mia', name: 'Miami', conferenceId: 'conf-east', feedId: null }, { participantId: 'lal', name: 'Los Angeles', conferenceId: 'conf-west', feedId: null }],
+        competitionSlots: [competitionSlot('PI', SlotKind.PLAY_IN), competitionSlot('SF', SlotKind.SEMIFINAL), competitionSlot('F', SlotKind.FINAL)],
+        playInLinks: [{ slotId: 'PI', matchNumber: 1, outcome: PlayInOutcome.WINNER, target: { kind: PlayInLinkTargetKind.SEAT, seatId: 'SF-EAST-2' } }],
+      });
+      const sides = seasonBracketOf(data, true).games.flatMap((game) => game.sides).filter((side) => side.seatId !== null);
+
+      expect(sides.filter((side) => side.choosableSeatId !== null).map((side) => side.seatId)).toEqual(['SF-EAST-1', 'SF-WEST-1', 'SF-WEST-2']);
+      const writeTakes = (seatId: string | null) => seasonSeatChangeProblem(data, [{ seatId: seatId ?? '', participantId: seatId?.includes('EAST') === true ? 'mia' : 'lal', seedGroupId: null }]) === null;
+      expect(sides.map(({ seatId }) => [seatId, writeTakes(seatId)])).toEqual(sides.map(({ seatId, choosableSeatId }) => [seatId, choosableSeatId !== null]));
+      // The teams who play for the seat the play-in fills are named on it.
+      expect(sides.find((side) => side.seatId === 'SF-EAST-2')).toMatchObject({ team: null, playInTeams: [{ name: 'New York' }, { name: 'Denver' }] });
+    });
+
+    it('offers no seat to be chosen where the slot\'s seats cannot be set', () => {
+      expect(seasonBracketOf(drawn(seated), false).games.flatMap((game) => game.sides.map((side) => side.choosableSeatId))).toEqual([null, null, null, null, null, null]);
+    });
+
+    it('names the slot whose seats make no bracket, and draws nothing wrong of a competition that has no seats yet', () => {
+      expect(seasonBracketOf(drawn([seat('SF', 'EAST', 1, 1, 1)]), true).unreadableSlot).toMatchObject({ slotId: 'SF' });
+      expect(seasonBracketOf(drawn([]), true)).toEqual({ games: [], unreadableSlot: null });
+    });
+  });
 });
 
 describe('a seat whose group the Season sets: its choices per group (#3363)', () => {
   const season = (seats: BracketSeat[]): SeasonSlotBracketSeats => ({
-    seasonSlotId: 'SF', sportLeagueId: 'league', slotKind: SlotKind.SEMIFINAL, slotKinds: new Map([['SF', SlotKind.SEMIFINAL]]), playInLinks: [], event: null,
+    seasonSlotId: 'SF', sportLeagueId: 'league', slotKind: SlotKind.SEMIFINAL, competitionSlots: [competitionSlot('SF', SlotKind.SEMIFINAL)], playInLinks: [], event: null,
     sportLeagueSeasonCompetitionId: 'season-competition', sportLeagueCompetitionId: 'competition', seats, seedGroups: playoff().seedGroups.map(seasonGroupOf),
     teams: [
       { participantId: 'bos', name: 'Boston', conferenceId: 'conf-east', feedId: null }, { participantId: 'nyk', name: 'New York', conferenceId: 'conf-east', feedId: null },
@@ -223,7 +265,7 @@ describe('a provider\'s seeds loaded into a Season slot\'s seats (10h.2c.4)', ()
     { participantId: 'okc', name: 'Oklahoma City', conferenceId: 'conf-west', feedId: 'f-okc' }, { participantId: 'den', name: 'Denver', conferenceId: 'conf-west', feedId: 'f-den' },
   ];
   const slot = (seats: BracketSeat[] = playoff().seats, seedGroups = playoff().seedGroups, seasonGroupSeatIds: ReadonlySet<string> = new Set()): SeasonSlotBracketSeats => ({
-    seasonSlotId: 'SF', sportLeagueId: 'league', slotKind: SlotKind.SEMIFINAL, slotKinds: new Map([['SF', SlotKind.SEMIFINAL]]), playInLinks: [], event: null, sportLeagueSeasonCompetitionId: 'season-competition', sportLeagueCompetitionId: 'competition', seats, seedGroups: seedGroups.map(seasonGroupOf), teams, providerSeeds: ProviderPlayoffSeeds.SENT, providerSeasonId: '2025',
+    seasonSlotId: 'SF', sportLeagueId: 'league', slotKind: SlotKind.SEMIFINAL, competitionSlots: [competitionSlot('SF', SlotKind.SEMIFINAL)], playInLinks: [], event: null, sportLeagueSeasonCompetitionId: 'season-competition', sportLeagueCompetitionId: 'competition', seats, seedGroups: seedGroups.map(seasonGroupOf), teams, providerSeeds: ProviderPlayoffSeeds.SENT, providerSeasonId: '2025',
     seasonGroupSeatIds, provider: { id: 'provider', code: ProviderCode.BALLDONTLIE }, providerGroupValues: new Map(), providerGroupValuesOfOtherCompetitions: new Set(),
   });
 
@@ -270,7 +312,7 @@ describe('a seat whose group the Season sets (10h.3a)', () => {
   const third = (seatId: string, matchNumber: number, seedGroupId: string | null = null, participantId: string | null = null): BracketSeat => ({ seatId, slotId: 'R32', seedGroupId, seed: 3, matchNumber, startingSideNumber: 2, participantId, teamSetAt: null });
   const teams = ['mex', 'can', 'usa', 'bra'].map((participantId) => ({ participantId, name: participantId, conferenceId: null, feedId: `f-${participantId}` }));
   const data = (thirds: BracketSeat[] = [third('T1', 1), third('T2', 2)], providerGroupValues = new Map<string, string>()): SeasonSlotBracketSeats => ({
-    seasonSlotId: 'R32', sportLeagueId: 'league', slotKind: SlotKind.ROUND_OF_32, slotKinds: new Map([['R32', SlotKind.ROUND_OF_32]]), playInLinks: [], event: null,
+    seasonSlotId: 'R32', sportLeagueId: 'league', slotKind: SlotKind.ROUND_OF_32, competitionSlots: [competitionSlot('R32', SlotKind.ROUND_OF_32)], playInLinks: [], event: null,
     sportLeagueSeasonCompetitionId: 'season-competition', sportLeagueCompetitionId: 'competition',
     seats: [{ ...seat('R32', 'A', 1, 1, 1), slotId: 'R32' }, { ...seat('R32', 'B', 2, 2, 1), slotId: 'R32' }, ...thirds],
     seasonGroupSeatIds: new Set(['T1', 'T2']),

@@ -287,6 +287,31 @@ describe('PrismaProviderSyncFindingRepository.openAboutOverrides and countOpenNo
 });
 
 // The one read a feed's write step makes, under its event's lock in the unit that writes (#3501).
+describe('PrismaAdminOverrideRepository.standingOverridesOfResults (#3284)', () => {
+  it('reads the standing overrides on the Games named and on their sides, each with where it stands and who entered it, leaving out another Game\'s and a closed one, in two indexed statements, and none for no Games', async () => {
+    const admin = (await createTestUser({ isRootAdmin: true })).user;
+    const { event, games } = await eventWithGames(2);
+    const [mine, other] = [expectDefined(games[0]), expectDefined(games[1])];
+    const at = (day: number) => new Date(Date.UTC(2027, 3, day, 12));
+    const periods = await open(admin.id, periodsOf(mine.sideResultOf(2)), AdminOverrideKind.CORRECTION, at(1));
+    const kickoff = await open(admin.id, kickoffOf(mine.gameId), AdminOverrideKind.FILL, at(2));
+    const closed = await open(admin.id, finalOf(mine.sideResultOf(1)), AdminOverrideKind.CORRECTION, at(3));
+    await overrides().closeByAdmin(closed.id, { reason: AdminOverrideCloseReason.RELEASED_BY_ADMIN, closedByUserId: admin.id, closedAt: at(4), closedValue: null });
+    await open(admin.id, kickoffOf(other.gameId), AdminOverrideKind.FILL, at(5));
+    await open(admin.id, finalOf(other.sideResultOf(1)), AdminOverrideKind.CORRECTION, at(6));
+
+    const { result, statements } = await recordStatements(() => overrides().standingOverridesOfResults([mine.gameId]));
+
+    expect(result.map((each) => [each.id, each.where, each.enteredBy?.id])).toEqual([
+      [kickoff.id, { subject: AdminOverrideSubject.GAME, sportEventId: event.id, gameId: mine.gameId }, admin.id],
+      [periods.id, { subject: AdminOverrideSubject.GAME_SIDE, sportEventId: event.id, gameId: mine.gameId, sideNumber: 2 }, admin.id],
+    ]);
+    expect(statements).toHaveLength(2);
+    await expect(findUnindexedScans(statements.map(({ sql }) => ({ sql, test: 'PrismaAdminOverrideRepository.standingOverridesOfResults' })))).resolves.toEqual([]);
+    await expect(overrides().standingOverridesOfResults([])).resolves.toEqual([]);
+  });
+});
+
 describe('PrismaAdminOverrideRepository.standingOverridesToWrite and the scope locks (#3501, #3555)', () => {
   const eventScope = (sportEventId: string) => ({ kind: AdminOverrideLockScope.SPORT_EVENT, sportEventId });
   const sideScoreOf = (sideResultId: string): AdminOverrideKey => ({ fact: AdminOverrideFact.GAME_SIDE_SCORE, subjectId: sideResultId });

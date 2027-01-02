@@ -3,8 +3,9 @@
  * the seats dialog as the service read them, each choice a Season team, an empty seat with no team.
  */
 import { expect } from '@jest/globals';
-import { PlayInLinkTargetKind, PlayInOutcome, ProviderPlayoffSeeds } from '@poolmaster/shared/domain';
+import { PlayInLinkTargetKind, PlayInOutcome, ProviderPlayoffSeeds, SlotKind } from '@poolmaster/shared/domain';
 import { toSeasonSeedGroupListResponse, toSeasonSlotBracketSeatsDto } from '../../../packages/core-api/src/mappers/bracket-seats.mapper';
+import { competitionSlot } from '../../support/competition-slots';
 
 describe('toSeasonSlotBracketSeatsDto', () => {
   it('maps a slot\'s groups with their Season team choices, its seats, a filled seat with its team and an empty one with none, a seat whose group the Season sets, and whether its provider sends seeds', () => {
@@ -26,7 +27,7 @@ describe('toSeasonSlotBracketSeatsDto', () => {
     };
 
     // The event playing the slot is the server's own: the dialog reads the seats, not the event.
-    expect(toSeasonSlotBracketSeatsDto({ ...dto, sportEventId: 'event-1' })).toEqual({ ...dto, groups: [{ ...dto.groups[0], shownName: 'West' }] });
+    expect(toSeasonSlotBracketSeatsDto({ ...dto, sportEventId: 'event-1', bracket: { games: [], unreadableSlot: null } })).toEqual({ ...dto, bracketGames: [], bracketUnreadableSlot: null, groups: [{ ...dto.groups[0], shownName: 'West' }] });
   });
 
   it('maps a play-in link to a seat with no match and side, and one to a match and side with no seat', () => {
@@ -38,10 +39,30 @@ describe('toSeasonSlotBracketSeatsDto', () => {
       ],
     } as const;
 
-    expect(toSeasonSlotBracketSeatsDto({ ...slot, playInLinks: [...slot.playInLinks], groups: [], teams: [], seats: [] }).playInLinks).toEqual([
+    expect(toSeasonSlotBracketSeatsDto({ ...slot, playInLinks: [...slot.playInLinks], groups: [], teams: [], seats: [], bracket: { games: [], unreadableSlot: null } }).playInLinks).toEqual([
       { matchNumber: 1, outcome: PlayInOutcome.WINNER, toSeatId: 'seat-16', toMatchNumber: null, toSideNumber: null },
       { matchNumber: 2, outcome: PlayInOutcome.LOSER, toSeatId: null, toMatchNumber: 3, toSideNumber: 2 },
     ]);
+  });
+
+  it('sends each game of the bracket with its slot, its region by this Season\'s name, and its teams by id and name, and names the slot whose seats make no bracket (#3407)', () => {
+    const slot = competitionSlot('sf', SlotKind.SEMIFINAL);
+    const region = { id: 'r1', code: 'REGION_1', name: 'Region 1', conferenceId: null, namedPerSeason: true, seasonName: 'East' };
+    const sides = [
+      { sideNumber: 1, seatId: 'seat-1', choosableSeatId: 'seat-1', seed: 1, team: { participantId: 'team-a', name: 'A' }, playInTeams: [] },
+      { sideNumber: 2, seatId: 'seat-16', choosableSeatId: null, seed: 16, team: null, playInTeams: [{ participantId: 'team-b', name: 'B' }, { participantId: 'team-c', name: 'C' }] },
+    ];
+    const answer = toSeasonSlotBracketSeatsDto({
+      seasonSlotId: 'sf', editable: true, namesEditable: true, sportEventId: null, groups: [], teams: [], seats: [], playInLinks: [], providerSeeds: ProviderPlayoffSeeds.NOT_SENT,
+      bracket: { games: [{ slot, roundNumber: 1, matchNumber: 1, isFinal: false, seedGroup: region, sides }], unreadableSlot: slot },
+    });
+    const sentSlot = { seasonSlotId: 'sf', name: slot.name, slotKind: SlotKind.SEMIFINAL, weekNumber: null };
+
+    expect(answer.bracketGames).toEqual([{
+      slot: sentSlot, roundNumber: 1, matchNumber: 1, isFinal: false, seedGroup: { id: 'r1', name: 'East' },
+      sides: [{ ...sides[0], team: { id: 'team-a', name: 'A' } }, { ...sides[1], playInTeams: [{ id: 'team-b', name: 'B' }, { id: 'team-c', name: 'C' }] }],
+    }]);
+    expect(answer.bracketUnreadableSlot).toEqual(sentSlot);
   });
 
   it('shows a region by its name this Season once set, and by its own name until then (10h.2f)', () => {

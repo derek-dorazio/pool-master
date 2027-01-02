@@ -133,6 +133,17 @@ export interface FieldRoundGame {
   status: MatchStatus;
 }
 
+/** One competitor's side in a round's FIELD Game, with its result there. */
+export interface FieldRoundSide extends Pick<FieldSideResult, 'sideNumber' | 'sportEventParticipantId' | 'score' | 'scoreToPar' | 'periodsCompleted' | 'position' | 'status'> {
+  /** The competitor's name, as a field names it. */
+  name: string;
+}
+
+/** One round's FIELD Game with every side's result (#3284). */
+export interface FieldRoundResults extends FieldRoundGame {
+  sides: FieldRoundSide[];
+}
+
 /** A round's FIELD Game with the Season slot the round is played in: what a change to the Game's status settles. */
 export interface FieldRoundGameInSlot extends FieldRoundGame {
   seasonSlotId: string;
@@ -207,6 +218,12 @@ export interface FieldGameRepository {
    * Don't use for: a Game known by its id (`findRoundGameById`).
    */
   findRoundGame(sportEventId: string, roundNumber: number): Promise<FieldRoundGame | null>;
+  /**
+   * One round's FIELD Game with each side's result and name (#3284), in one statement however big
+   * the field. Null where `findRoundGame` is. Called by: `EventResultsReader`.
+   * Don't use for: ranking or totalling the event (`findResults`), or the Game without its sides (`findRoundGame`).
+   */
+  findRoundResults(sportEventId: string, roundNumber: number): Promise<FieldRoundResults | null>;
   /**
    * The event's round FIELD Game of this id (#3700): the round an override of a Game's status is
    * about. Null for a Game that is no round's of the event.
