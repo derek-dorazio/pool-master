@@ -7,7 +7,9 @@ import { expect } from '@jest/globals';
 import type { FirstGameCompetition } from '@poolmaster/shared/db';
 import { ProviderSyncFindingKind, ProviderSyncFindingSeverity, type ProviderDateSpan, type ProviderSyncFindingRaise, StartPrecision, FIRST_GAME_READ_WEEKS } from '@poolmaster/shared/domain';
 import type { ProviderRegularSeasonGame } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
+import type { UnreadGame } from '../../../packages/core-api/src/modules/ingestion/core/short-game-list';
 import { SeasonFirstGameRead } from '../../../packages/core-api/src/modules/events/season-first-game-read';
+import { unreadGameOf } from '../../support/feed-rows';
 import { FROZEN_CHAMPIONSHIP_YEARS, OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
 
 /** The read, then the write it answers, as the events sync runs them in its first-games part (#3005). */
@@ -26,8 +28,8 @@ const COMPETITION: FirstGameCompetition = {
 /** A regular-season game starting at `startsAt`, between two teams the read does not look at. */
 const game = (startsAt: Date, completed: boolean): ProviderRegularSeasonGame => ({ providerGameId: String(startsAt.getTime()), startsAt, startsAtPrecision: StartPrecision.DATE_TIME, completed, teams: ['home', 'away'] });
 
-/** A first-game read over a schedule listing `games`, as of `now`. */
-function firstGameRead(games: ProviderRegularSeasonGame[], now: Date, years = OPEN_CHAMPIONSHIP_YEARS) {
+/** A first-game read over a schedule listing `games`, and `unread` ones the provider sent that could not be read, as of `now`. */
+function firstGameRead(games: ProviderRegularSeasonGame[], now: Date, years = OPEN_CHAMPIONSHIP_YEARS, unread: ReadonlyArray<Pick<UnreadGame, 'failedRow'> & { startsAt: Date }> = []) {
   const asked: ProviderDateSpan[] = [];
   const recorded: Array<{ id: string; firstGameAt: Date }> = [];
   const raised: ProviderSyncFindingRaise[] = [];
@@ -41,7 +43,8 @@ function firstGameRead(games: ProviderRegularSeasonGame[], now: Date, years = OP
     schedule: {
       listRegularSeasonGames: async (_league, _season, span) => {
         asked.push(span);
-        return games.filter((game) => game.startsAt >= span.startsAt && game.startsAt < span.endsAt);
+        const inSpan = ({ startsAt }: { startsAt: Date }) => startsAt >= span.startsAt && startsAt < span.endsAt;
+        return { rows: games.filter(inSpan), failedRows: unread.filter(inSpan).map(({ failedRow }) => failedRow) };
       },
     },
     findings: {
@@ -88,6 +91,19 @@ describe('SeasonFirstGameRead read, then write', () => {
     await expect(readThenWrite(store.read, 'league-1', 'mapping-1')).resolves.toEqual(['WAITING']);
     expect(store.recorded).toEqual([]);
     expect(store.raised).toEqual([]);
+  });
+
+  it('waits, writing and raising nothing, while a game of the first week holding any could not be read, and answers that game\'s failed row: it may be the first (#4602)', async () => {
+    const { failedRow } = unreadGameOf('900');
+    const store = firstGameRead([game(at(10), true)], at(60), undefined, [{ startsAt: at(9), failedRow }]);
+
+    const reads = await store.read.read('league-1', 'mapping-1');
+
+    expect(reads).toEqual([expect.objectContaining({ found: 'WAITING', failedRows: [failedRow] })]);
+    await expect(store.read.write('league-1', reads)).resolves.toEqual(['WAITING']);
+    // The week before it holds no game, and the one after it is not asked for.
+    expect(store.asked).toHaveLength(2);
+    expect([store.recorded, store.raised]).toEqual([[], []]);
   });
 
   it('waits without a finding while a week of the read has not begun, asking only for the weeks that have', async () => {

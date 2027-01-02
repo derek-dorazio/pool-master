@@ -2,7 +2,6 @@ import { z } from 'zod';
 import { balldontliePaginationSchema } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-client';
 import {
   fifaGroupSchema,
-  fifaMatchListSchema,
   fifaMatchSchema,
   fifaMatchTeamSourceSchema,
   fifaRosterListSchema,
@@ -14,7 +13,7 @@ import {
   fifaTeamSchema,
 } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/fifa-world-cup-contract';
 import { contractGapsAgainst } from '../../../support/balldontlie-contract-gaps';
-import { describeErrors, loadVendorSpec, readBalldontlieFixture } from '../../../support/balldontlie-vendor-spec';
+import { describeErrors, loadVendorSpec, readBalldontlieFixture, vendorListOf } from '../../../support/balldontlie-vendor-spec';
 
 /**
  * The BALLDONTLIE FIFA World Cup contract, held against the vendor's own published OpenAPI
@@ -31,9 +30,9 @@ const contractGaps = contractGapsAgainst(spec, new Map());
 
 const fixtures: Array<[file: string, path: string, adapterSchema: z.ZodType]> = [
   ['teams.json', '/fifa/worldcup/v1/teams', fifaTeamListSchema],
-  ['matches-2022.json', '/fifa/worldcup/v1/matches', fifaMatchListSchema],
-  ['matches-2026-partial.json', '/fifa/worldcup/v1/matches', fifaMatchListSchema],
-  ['matches-2026-knockout.json', '/fifa/worldcup/v1/matches', fifaMatchListSchema],
+  ['matches-2022.json', '/fifa/worldcup/v1/matches', vendorListOf(fifaMatchSchema)],
+  ['matches-2026-partial.json', '/fifa/worldcup/v1/matches', vendorListOf(fifaMatchSchema)],
+  ['matches-2026-knockout.json', '/fifa/worldcup/v1/matches', vendorListOf(fifaMatchSchema)],
   ['group-standings-2026.json', '/fifa/worldcup/v1/group_standings', fifaStandingListSchema],
 ];
 

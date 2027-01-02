@@ -6,6 +6,7 @@
  * Week 1 slot at its cap and resolves it once the game is found. The provider is a stub; nothing
  * else is.
  */
+import { allRead } from '../../support/feed-rows';
 import { expect } from '@jest/globals';
 import { ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, StartPrecision } from '@poolmaster/shared/domain';
 import { SeasonFirstGameRead } from '../../../packages/core-api/src/modules/events/season-first-game-read';
@@ -96,7 +97,7 @@ describe('the first-game read', () => {
     const read = new SeasonFirstGameRead({
       years: OPEN_CHAMPIONSHIP_YEARS,
       seasons: integrationAdapters(getAppPrisma()).sportLeagueSeasons,
-      schedule: { listRegularSeasonGames: async (_league, _season, span) => listed.filter((game) => game.startsAt >= span.startsAt && game.startsAt < span.endsAt) },
+      schedule: { listRegularSeasonGames: async (_league, _season, span) => allRead(listed.filter((game) => game.startsAt >= span.startsAt && game.startsAt < span.endsAt)) },
       findings: integrationSyncFindings(),
       now: () => new Date('2027-06-01T00:00:00Z'),
     });

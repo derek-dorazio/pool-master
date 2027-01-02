@@ -147,7 +147,7 @@ describe('StoredDocumentProvider', () => {
   it('answers the Season\'s events with the provider, the sport and the code of their provider league, dates decoded', async () => {
     const { provider } = providerOver([eventsDocumentWire()]);
 
-    const events = await provider.getUpcomingEvents(Sport.GOLF, undefined, { providerLeague: HARBOR_TOUR, providerSeasonId: DOCUMENT_SEASON_ID, seasonTypes: [] });
+    const events = (await provider.getUpcomingEvents(Sport.GOLF, undefined, { providerLeague: HARBOR_TOUR, providerSeasonId: DOCUMENT_SEASON_ID, seasonTypes: [] })).rows;
 
     expect(events).toEqual([{ idKind: 'EVENT', externalId: 'open-1', name: 'The Open', providerCode: ProviderCode.POOLMASTER, sport: Sport.GOLF, providerLeagueCode: DOCUMENT_LEAGUE_CODE, startDate: new Date('2026-07-16T00:00:00.000Z'), end: { at: new Date('2026-07-19T00:00:00.000Z'), precision: StartPrecision.DATE_TIME }, providerSlots: [] }]);
   });
@@ -156,8 +156,8 @@ describe('StoredDocumentProvider', () => {
     const { provider } = providerOver([eventsDocumentWire()]);
     const options = { providerLeague: HARBOR_TOUR, providerSeasonId: DOCUMENT_SEASON_ID };
 
-    await expect(provider.getLeagueParticipants(Sport.GOLF, options)).resolves.toEqual([]);
-    await expect(provider.getRegularSeasonGames(Sport.GOLF, { startsAt: new Date(0), endsAt: new Date('2030-01-01T00:00:00.000Z') }, options)).resolves.toEqual([]);
+    await expect(provider.getLeagueParticipants(Sport.GOLF, options)).resolves.toEqual(allRead([]));
+    await expect(provider.getRegularSeasonGames(Sport.GOLF, { startsAt: new Date(0), endsAt: new Date('2030-01-01T00:00:00.000Z') }, options)).resolves.toEqual(allRead([]));
   });
 
   it('answers whether the Season\'s events are its whole schedule as its EVENTS document states it, and null when the document does not say (#2644)', async () => {
@@ -200,7 +200,7 @@ describe('StoredDocumentProvider', () => {
     const game = (providerGameId: string, startsAt: string) => ({ providerGameId, startsAt, startsAtPrecision: StartPrecision.DATE_TIME, completed: false, teams: ['t-1', 't-2'] as const });
     const { provider } = providerOver([eventsDocumentWire({ regularSeasonGames: [game('before', '2026-09-20T23:59:59.000Z'), game('first', '2026-09-21T00:00:00.000Z'), game('end', '2026-09-28T00:00:00.000Z')] })]);
 
-    const games = await provider.getRegularSeasonGames(Sport.GOLF, { startsAt: new Date('2026-09-21T00:00:00.000Z'), endsAt: new Date('2026-09-28T00:00:00.000Z') }, { providerLeague: HARBOR_TOUR, providerSeasonId: DOCUMENT_SEASON_ID });
+    const games = (await provider.getRegularSeasonGames(Sport.GOLF, { startsAt: new Date('2026-09-21T00:00:00.000Z'), endsAt: new Date('2026-09-28T00:00:00.000Z') }, { providerLeague: HARBOR_TOUR, providerSeasonId: DOCUMENT_SEASON_ID })).rows;
 
     expect(games.map((each) => each.providerGameId)).toEqual(['first']);
   });
@@ -305,8 +305,8 @@ describe('StoredDocumentProvider', () => {
     const options = { providerLeague: HARBOR_TOUR, providerSeasonId: DOCUMENT_SEASON_ID, seasonTypes: [] };
     const start = new Date('2026-07-16T00:00:00.000Z');
 
-    const within = await provider.getUpcomingEvents(Sport.GOLF, { from: start, to: start }, options);
-    const after = await provider.getUpcomingEvents(Sport.GOLF, { from: new Date('2026-07-17T00:00:00.000Z'), to: new Date('2026-12-31T00:00:00.000Z') }, options);
+    const within = (await provider.getUpcomingEvents(Sport.GOLF, { from: start, to: start }, options)).rows;
+    const after = (await provider.getUpcomingEvents(Sport.GOLF, { from: new Date('2026-07-17T00:00:00.000Z'), to: new Date('2026-12-31T00:00:00.000Z') }, options)).rows;
 
     expect(within.map((event) => event.externalId)).toEqual(['open-1']);
     expect(after).toEqual([]);

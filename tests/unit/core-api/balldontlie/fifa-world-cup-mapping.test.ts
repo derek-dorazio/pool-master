@@ -5,7 +5,7 @@
  */
 import { ProviderEventIdKind, ProviderGameState, Sport, ProviderCode, StartPrecision } from '@poolmaster/shared/domain';
 import { CompetitionStatusState } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/competition-status';
-import { fifaMatchListSchema, fifaTeamListSchema, WORLD_CUP_MATCHES_ENDPOINT, type FifaMatch } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/fifa-world-cup-contract';
+import { fifaMatchSchema, fifaTeamListSchema, WORLD_CUP_MATCHES_ENDPOINT, type FifaMatch } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/fifa-world-cup-contract';
 import {
   toWorldCupGamesEvent,
   toWorldCupGameScoreUpdates,
@@ -15,12 +15,12 @@ import {
   toWorldCupTeamParticipant,
 } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/fifa-world-cup-mapping';
 import { gamePlaceOf } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/provider-slot-places';
-import { readBalldontlieFixture } from '../../../support/balldontlie-vendor-spec';
+import { readBalldontlieFixture, vendorListOf } from '../../../support/balldontlie-vendor-spec';
 import { post } from '../../../support/provider-places';
 import { BALLDONTLIE_PATHS } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-endpoints';
 import { timed } from '../../../support/timed-starts';
 
-const matchesIn = (file: string): FifaMatch[] => fifaMatchListSchema.parse(readBalldontlieFixture('fifa', file)).data;
+const matchesIn = (file: string): FifaMatch[] => vendorListOf(fifaMatchSchema).parse(readBalldontlieFixture('fifa', file)).data;
 const edition2022 = matchesIn('matches-2022.json');
 const edition2026 = matchesIn('matches-2026-partial.json');
 const knockout = (matches: readonly FifaMatch[]) => matches.filter((match) => !match.group);

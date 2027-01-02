@@ -6,6 +6,7 @@
  * Some read a provider, so the case registers one whose participants and events it sets
  * per seed. `rules/testing-rules.md` §9B *Query Scaling Tests* says when a route needs one.
  */
+import { allReadSlate } from '../../support/feed-rows';
 import { createMatches } from '../../../packages/core-api/src/adapters/match-status';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
 import { randomUUID } from 'crypto';
@@ -54,6 +55,7 @@ import {
 } from '@poolmaster/shared/dto';
 import type {
   ProviderParticipant,
+  ProviderSeasonEvents,
   SportDataProvider,
   SportEvent,
   SportEventDetail,
@@ -105,8 +107,8 @@ class ScalingProvider implements SportDataProvider {
     return true;
   }
 
-  async getUpcomingEvents(): Promise<SportEvent[]> {
-    return this.events;
+  async getUpcomingEvents(): Promise<ProviderSeasonEvents> {
+    return allReadSlate(this.events);
   }
 
   async getEventDetails(): Promise<SportEventDetail | null> {
