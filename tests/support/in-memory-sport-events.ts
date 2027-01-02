@@ -92,6 +92,7 @@ import type {
   PlatformTierProfile,
   SportLeagueSeasonSlot,
   EqualGroupsLayout,
+  lastTierOf,
   TierRange,
   ProviderPlace,
 } from '@poolmaster/shared/domain';
@@ -264,7 +265,7 @@ export class InMemorySportEvents {
   sports: SportConfig[] = [];
   sportLeagues: WholeSportLeague[] = [];
   /** The profiles sport leagues name (#1844): golf's six tiers of ten. */
-  platformTierProfiles: PlatformTierProfile[] = [stamp({ id: IN_MEMORY_PLATFORM_TIER_PROFILE_ID, code: 'TIERS_6_OF_10', name: '6 tiers of 10', description: 'A profile for this test.', sources: [...ODDS_FIRST], type: TierProfileType.EQUAL_GROUPS, tierCount: 6, tierSize: 10, lastTier: 'ALL_REMAINING' as const, lastTierMax: null })];
+  platformTierProfiles: PlatformTierProfile[] = [stamp({ id: IN_MEMORY_PLATFORM_TIER_PROFILE_ID, code: 'TIERS_6_OF_10', name: '6 tiers of 10', description: 'A profile for this test.', sources: [...ODDS_FIRST], type: TierProfileType.EQUAL_GROUPS, tierCount: 6, tierSize: 10, lastTier: 'ALL_REMAINING' as const })];
   participants: SportLeagueParticipant[] = [];
   /** Participants a Season roster holds at a position no field picks (#3715): this world keeps no roster rows, so a test names them. */
   notPickable = new Set<string>();
@@ -1422,10 +1423,11 @@ export class InMemorySportEvents {
 
   /** A sport league of its own naming a new tier profile of this layout (#1844), for events to sit in. */
   addLeagueWithPlatformTierProfile(
-    layout: Pick<EqualGroupsLayout, 'tierCount' | 'tierSize'> & Partial<Pick<EqualGroupsLayout, 'lastTier' | 'lastTierMax'>>,
+    layout: Pick<EqualGroupsLayout, 'tierCount' | 'tierSize'> & (ReturnType<typeof lastTierOf> | { lastTier?: undefined }),
     sources: readonly FieldOrderBasis[] = ODDS_FIRST,
   ): WholeSportLeague {
-    const profile: PlatformTierProfile = stamp({ id: this.id('tier-profile'), code: `TIERS_${layout.tierCount}_OF_${layout.tierSize}`, name: `${layout.tierCount} tiers of ${layout.tierSize}`, description: 'A tier profile for this test.', sources: [...sources], type: TierProfileType.EQUAL_GROUPS, lastTier: 'ALL_REMAINING' as const, lastTierMax: null, ...layout });
+    const lastTier = layout.lastTier === undefined ? { lastTier: 'ALL_REMAINING' as const } : layout;
+    const profile: PlatformTierProfile = stamp({ id: this.id('tier-profile'), code: `TIERS_${layout.tierCount}_OF_${layout.tierSize}`, name: `${layout.tierCount} tiers of ${layout.tierSize}`, description: 'A tier profile for this test.', sources: [...sources], type: TierProfileType.EQUAL_GROUPS, tierCount: layout.tierCount, tierSize: layout.tierSize, ...lastTier });
     this.platformTierProfiles.push(profile);
     return Object.assign(this.addSportLeague('sport-1', `League ${profile.id}`), { platformTierProfileId: profile.id });
   }

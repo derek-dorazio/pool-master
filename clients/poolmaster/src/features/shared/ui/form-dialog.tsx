@@ -78,7 +78,8 @@ type FormDialogProps<Schema extends FormSchema, TAnswer, TRequest extends WriteR
  *     schema's, in cents. A screen converts nothing.
  *   - `select`: one of a list, as a drop-down.
  *   - `choice`: one of a few, all on show: segments, or `look: "cards"`. An option may be
- *     refused, with the API's `refusal`.
+ *     refused, with the API's `refusal`, and may carry `sets`, one more key it fills in, for one
+ *     list that picks a case of the request and its value (each points profile, then Custom).
  *   - `numbers`: a few whole numbers in one box, separated by commas.
  *   - `checks`: any number of a list, a tick each. An option may be `locked` with the API's
  *     reason.
@@ -100,6 +101,10 @@ type FormDialogProps<Schema extends FormSchema, TAnswer, TRequest extends WriteR
  *   answer with the keyboard on its first field, and no later answer touches it: the dialog closes
  *   after a save, so the next opening reads again. Not for something the page already holds, nor
  *   for a dialog that only shows a read (`ReadOnlyDetailModal`).
+ * - A request that is one of several shapes is given as it is generated, a union. The form draws,
+ *   checks and sends only the fields of the shape its values are in, and reads "(optional)" and
+ *   "is required" from it. The screen gives no `shownWhen` and no rule for that; `values` names
+ *   every shape's keys. What was typed for another shape is kept until the form closes, never sent.
  * - A refusal's details: a refusal the API says is about one field the form draws is said under
  *   that field (the form reads `refusedFieldOf`, never a code); a step the refusal offers is the
  *   message's one link when the screen gives `offerTo`, its route for the step.

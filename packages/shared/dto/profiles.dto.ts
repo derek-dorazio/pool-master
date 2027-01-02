@@ -9,7 +9,8 @@ import { z } from 'zod';
 import {
   ChampionshipCounting,
   PointsProfileKind,
-  EqualGroupsLayoutSchema,
+  AllRemainingGroupsLayoutSchema,
+  CappedGroupsLayoutSchema,
   ProfileSourcesSchema,
   RangesLayoutSchema,
   RATING_PROFILE_BASELINE_FILL_PERCENT_RANGE,
@@ -36,13 +37,20 @@ const TierProfileIdentity = { code: ProfileCodeSchema, name: ProfileNameSchema, 
 const SavedProfile = { id: z.uuid(), sportLeagueCount: SportLeagueCountSchema, createdAt: DateTimeSchema, updatedAt: DateTimeSchema };
 
 const PlatformTierProfileWriteRequestSchema = z.discriminatedUnion('type', [
-  EqualGroupsLayoutSchema.extend(TierProfileIdentity),
+  // Capped first: tried first, the shape with fewer keys would strip the cap (rules/service-rules.md §4).
+  z.discriminatedUnion('lastTier', [
+    CappedGroupsLayoutSchema.extend(TierProfileIdentity),
+    AllRemainingGroupsLayoutSchema.extend(TierProfileIdentity),
+  ]),
   RangesLayoutSchema.extend(TierProfileIdentity),
-]).describe('A tier profile\'s code, name, description, sources and layout, the whole of it. 422 PLATFORM_TIER_PROFILE_INVALID when the layout can\'t be used: on EQUAL_GROUPS, lastTierMax set other than exactly when lastTier is CAPPED; on RANGES, ranges out of tier order, with a gap or an overlap, open before the last tier, or ordered by ODDS first.');
+]).describe('A tier profile\'s code, name, description, sources and layout, the whole of it. On EQUAL_GROUPS, lastTierMax is required when lastTier is CAPPED and has no place when it is ALL_REMAINING. 422 PLATFORM_TIER_PROFILE_INVALID when a RANGES layout can\'t be used: ranges out of tier order, with a gap or an overlap, open before the last tier, or ordered by ODDS first.');
 export type PlatformTierProfileWriteRequest = z.infer<typeof PlatformTierProfileWriteRequestSchema>;
 
 export const PlatformTierProfileDtoSchema = z.discriminatedUnion('type', [
-  EqualGroupsLayoutSchema.extend(TierProfileIdentity).extend(SavedProfile),
+  z.discriminatedUnion('lastTier', [
+    CappedGroupsLayoutSchema.extend(TierProfileIdentity).extend(SavedProfile),
+    AllRemainingGroupsLayoutSchema.extend(TierProfileIdentity).extend(SavedProfile),
+  ]),
   RangesLayoutSchema.extend(TierProfileIdentity).extend(SavedProfile),
 ]).describe('A tier layout each sport league can name: a new event of the league starts with its tiers, and auto-tiering puts the field in order by the profile\'s sources, then fills the tiers: EQUAL_GROUPS, tierSize in each tier but the last (a field too small to reach the last tier is split evenly); RANGES, each participant in the tier whose range holds their seed or rank.');
 export type PlatformTierProfileDto = z.infer<typeof PlatformTierProfileDtoSchema>;
@@ -168,4 +176,4 @@ registerSchema('PlatformChampionshipProfileListResponse', PlatformChampionshipPr
 
 // A tier profile's layouts, named so its form reads their bounds from the generated schemas (#3162 D3).
 registerSchema('TierRange', TierRangeSchema);
-registerSchema('EqualGroupsLayout', EqualGroupsLayoutSchema);
+registerSchema('CappedGroupsLayout', CappedGroupsLayoutSchema);

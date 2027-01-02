@@ -110,6 +110,41 @@ function MoneyKind() {
   );
 }
 
+const zPointsRequest = z.union([
+  z.object({ source: z.enum(["PROFILE"]), pointsProfileId: z.uuid() }),
+  z.object({ source: z.enum(["CUSTOM"]), customPoints: z.array(z.int().gte(0).lte(1000)).min(1).max(50) }),
+]);
+const STANDARD_PROFILE_ID = "00000000-0000-4000-8000-000000000001";
+const STEEP_PROFILE_ID = "00000000-0000-4000-8000-000000000002";
+
+/** A request of two cases: one list picks a profile, or the custom points that are then typed. */
+function RequestCases() {
+  return (
+    <FormDialog
+      fields={(field) => [
+        field.choice("source", {
+          label: "Points",
+          look: "cards",
+          options: [
+            { value: "PROFILE", sets: { field: "pointsProfileId", value: STANDARD_PROFILE_ID }, label: "Standard", description: "10, 8, 6, 5, 4, 3, 2, 1" },
+            { value: "PROFILE", sets: { field: "pointsProfileId", value: STEEP_PROFILE_ID }, label: "Steep", description: "25, 15, 10, 5" },
+            { value: "CUSTOM", label: "Custom", description: "Your own points for each place." },
+          ],
+        }),
+        field.numbers("customPoints", { label: "Custom points" }),
+      ]}
+      onClose={() => undefined}
+      open
+      request={(values) => ({ path: { id: "league-1" }, body: values })}
+      schema={zPointsRequest}
+      testId="cases"
+      title="Championship points"
+      values={{ source: "PROFILE", pointsProfileId: STANDARD_PROFILE_ID, customPoints: [] }}
+      write={gallerySaves}
+    />
+  );
+}
+
 /**
  * The field kinds the form has, each made by the builder a frame hands to `fields`: `text` (with
  * its `email` and `code` looks), `longText`, `icon`, `password`, `select`, `number`, `money`, `yesNo`, `choice`, `checks`, `emails` and
@@ -148,3 +183,5 @@ export const Busy: Story = { args: { name: "Big Dawgs", motto: "" } };
 export const MoreKinds: Story = { render: () => <MoreFieldKinds />, args: { name: "", motto: "" } };
 /** `money`: dollars in the box behind a fixed "$", cents in the form and in what it sends. */
 export const Money: Story = { render: () => <MoneyKind />, args: { name: "", motto: "" } };
+/** Choose Custom: its points appear with no "(optional)". Press Save with the box empty: they are required. Choose Standard again and Save is off. */
+export const Cases: Story = { render: () => <RequestCases />, args: { name: "", motto: "" } };

@@ -166,15 +166,13 @@ export function FormPage<Schema extends FormSchema, TAnswer, TRequest extends Wr
       if (stopped.current?.state === "blocked") stopped.current.reset();
     },
   });
-  const { form } = engine;
-  const { isBusy } = engine;
-  const { isDirty } = form.formState;
+  const { isBusy, isChanged } = engine;
   useEffect(() => {
-    if (!isDirty && !isBusy) isDone.current = false;
-  }, [isDirty, isBusy]);
+    if (!isChanged && !isBusy) isDone.current = false;
+  }, [isChanged, isBusy]);
   // Asked at the moment of leaving, so it sees a change made since the last draw. A link pressed
   // while the save is running is held like every other control.
-  const blocker = useBlocker(() => !isDone.current && (isBusy || form.formState.isDirty));
+  const blocker = useBlocker(() => !isDone.current && (isBusy || isChanged));
   useEffect(() => {
     stopped.current = blocker;
   }, [blocker]);
