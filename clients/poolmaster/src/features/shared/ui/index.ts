@@ -26,7 +26,7 @@ export { FilterPicker, type FilterPickerGroup, type FilterPickerLink, type Filte
 export { useListView, type ListView, type ListViews } from "./list-views";
 export { useAddressChoice } from "./use-address-choice";
 export { YearPicker } from "./year-picker";
-export { yearPickerProps } from "./year-picker-props";
+export { yearPickerProps, type YearPickerYear } from "./year-picker-props";
 export { ChoiceCard, ChoiceCardText } from "./choice-card";
 export { ChoiceList, type ChoiceListItem } from "./choice-list";
 export { LockedChoice } from "./locked-choice";
@@ -90,7 +90,7 @@ export { FormDialog } from "./form-dialog";
 export { FormPage } from "./form-page";
 export type { FormFieldBuilder } from "./form";
 export { formText } from "./form-text";
-export { requestMaxItems, requestMaxLength, requestMinLength, requestNumberRange, requestWholeNumbers } from "./request-bounds";
+export { requestMaxItems, requestMaxLength, requestMinLength, requestNumberRange } from "./request-bounds";
 export { HandWiredFormPage, FormPageRefusal } from "./hand-wired-form-page";
 export { IconAvatar, type IconAvatarTheme } from "./icon-avatar";
 export { IconPalette } from "./icon-palette";

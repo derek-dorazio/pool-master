@@ -5,10 +5,10 @@ import { countSectionCards, isPageFile, pagesOverOneSection } from './check-page
 
 describe('check-page-sections (#1615)', () => {
   it('reads web app page files only, not sections, shared parts or tests', () => {
-    assert.equal(isPageFile('clients/poolmaster/src/features/account/my-account-page.tsx'), true);
-    assert.equal(isPageFile('clients/poolmaster/src/features/account/my-account-profile-section.tsx'), false);
+    assert.equal(isPageFile('clients/poolmaster/src/features/account/my-account-preferences-page.tsx'), true);
+    assert.equal(isPageFile('clients/poolmaster/src/features/account/my-account-preferences-section.tsx'), false);
     assert.equal(isPageFile('clients/poolmaster/src/features/shared/ui/status-page.tsx'), false);
-    assert.equal(isPageFile('clients/poolmaster/src/features/account/my-account-page.test.tsx'), false);
+    assert.equal(isPageFile('clients/poolmaster/src/features/account/my-account-preferences-page.test.tsx'), false);
   });
 
   it('counts each SectionCard a page renders itself, open or self-closing', () => {

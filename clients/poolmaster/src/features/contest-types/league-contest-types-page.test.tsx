@@ -171,7 +171,7 @@ describe('League › Contest types', () => {
     renderPage('/league/BIGDAWGS/admin/contest-types?sport=football&league=nfl');
 
     expect(await screen.findByTestId('contest-types-sport-FOOTBALL')).toHaveTextContent('nfl-tiered-doubling name');
-    const picker = screen.getByTestId('contest-types-league-picker');
+    const picker = screen.getByTestId('contest-types-leagues-picker');
     expect(picker).toHaveDisplayValue('NFL');
     chooseOption(picker, 'All football');
     expect(picker).toHaveDisplayValue('All football');
