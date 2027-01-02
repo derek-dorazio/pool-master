@@ -102,7 +102,7 @@ export function mapContestTemplateChoiceDto(
 /** The Games a contest can be played on (#4655), each with its kickoff (`gameKickoffOf`), its round, who plays where and the league's contest on it. */
 export function toChosenGameChoicesResponse({ games, defaultGameId, setUpRefusal }: ChosenGameChoices): ChosenGameChoicesResponse {
   return {
-    games: games.map(({ game, match, existingContestId }) => {
+    games: games.map(({ game, match, existingContestId, suggestedName }) => {
       const { isNeutralSite, sides } = gameScheduleNaming(game, match.sides);
       return {
         sportEventRoundMatchGameId: game.id,
@@ -112,6 +112,7 @@ export function toChosenGameChoicesResponse({ games, defaultGameId, setUpRefusal
         isNeutralSite,
         sides: sides.map(({ sideNumber, sportEventParticipantId }) => ({ sideNumber, sportEventParticipantId, homeAway: homeAwayOf(game, sideNumber) })),
         existingContestId,
+        suggestedName,
       };
     }),
     defaultSportEventRoundMatchGameId: defaultGameId,

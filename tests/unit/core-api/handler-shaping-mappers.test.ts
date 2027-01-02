@@ -41,10 +41,10 @@ describe('toChosenGameChoicesResponse', () => {
     const gameTwo: SportEventRoundMatchGame = { ...gameOne, id: 'game-2', gameNumber: 2, scheduledDate: GAME_2_START, sides: gameOne.sides.map((side) => ({ ...side, homeAway: side.homeAway === HomeAway.HOME ? HomeAway.AWAY : HomeAway.HOME })) };
     const sides = match.sides.map(({ sideNumber, sportEventParticipantId }) => ({ sideNumber, sportEventParticipantId, homeAway: sportEventParticipantId === 'home' ? HomeAway.HOME : HomeAway.AWAY }));
 
-    expect(toChosenGameChoicesResponse({ games: [{ game: gameOne, match, existingContestId: 'contest-1' }, { game: gameTwo, match, existingContestId: null }], defaultGameId: 'game-2', setUpRefusal: null })).toEqual({
+    expect(toChosenGameChoicesResponse({ games: [{ game: gameOne, match, existingContestId: 'contest-1', suggestedName: 'One Squares' }, { game: gameTwo, match, existingContestId: null, suggestedName: 'Two Squares' }], defaultGameId: 'game-2', setUpRefusal: null })).toEqual({
       games: [
-        { sportEventRoundMatchGameId: gameOne.id, gameNumber: 1, scheduledDate: KICKOFF.toISOString(), roundNumber: 1, isNeutralSite: false, sides, existingContestId: 'contest-1' },
-        { sportEventRoundMatchGameId: 'game-2', gameNumber: 2, scheduledDate: GAME_2_START.toISOString(), roundNumber: 1, isNeutralSite: false, sides: [...sides].reverse().map((side) => ({ ...side, homeAway: side.homeAway === HomeAway.HOME ? HomeAway.AWAY : HomeAway.HOME })), existingContestId: null },
+        { sportEventRoundMatchGameId: gameOne.id, gameNumber: 1, scheduledDate: KICKOFF.toISOString(), roundNumber: 1, isNeutralSite: false, sides, existingContestId: 'contest-1', suggestedName: 'One Squares' },
+        { sportEventRoundMatchGameId: 'game-2', gameNumber: 2, scheduledDate: GAME_2_START.toISOString(), roundNumber: 1, isNeutralSite: false, sides: [...sides].reverse().map((side) => ({ ...side, homeAway: side.homeAway === HomeAway.HOME ? HomeAway.AWAY : HomeAway.HOME })), existingContestId: null, suggestedName: 'Two Squares' },
       ],
       defaultSportEventRoundMatchGameId: 'game-2',
       setUpRefusal: null,
@@ -55,7 +55,7 @@ describe('toChosenGameChoicesResponse', () => {
     const match = { ...seriesMatch(), scheduledDate: null };
     const game: SportEventRoundMatchGame = { ...expectDefined(match.games[0]), scheduledDate: null };
 
-    const answer = toChosenGameChoicesResponse({ games: [{ game, match, existingContestId: null }], defaultGameId: game.id, setUpRefusal: null });
+    const answer = toChosenGameChoicesResponse({ games: [{ game, match, existingContestId: null, suggestedName: 'Three Squares' }], defaultGameId: game.id, setUpRefusal: null });
 
     expect(answer.games.map((choice) => choice.scheduledDate)).toEqual([null]);
   });

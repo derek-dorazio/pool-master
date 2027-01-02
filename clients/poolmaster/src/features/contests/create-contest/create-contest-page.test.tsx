@@ -1757,7 +1757,8 @@ describe('Commissioner tools › Contests › Create contest › Squares format'
   function primeGameChoices(usedGameIds: readonly string[] = []) {
     // The API's squares Game choices (#2050), the Super Bowl's first and the default; a played game is not one.
     const choice = (match: ReturnType<typeof game>) => ({ sportEventRoundMatchGameId: `${match.id}-g1`, gameNumber: 1, scheduledDate: match.scheduledDate, roundNumber: match.roundNumber, isNeutralSite: match.isNeutralSite,
-      sides: match.sides.map(({ sideNumber, sportEventParticipantId }) => ({ sideNumber, sportEventParticipantId, homeAway: match.games[0]?.sides.find((side) => side.sideNumber === sideNumber)?.homeAway ?? 'NONE' })), existingContestId: usedGameIds.includes(`${match.id}-g1`) ? 'contest-there' : null });
+      sides: match.sides.map(({ sideNumber, sportEventParticipantId }) => ({ sideNumber, sportEventParticipantId, homeAway: match.games[0]?.sides.find((side) => side.sideNumber === sideNumber)?.homeAway ?? 'NONE' })), existingContestId: usedGameIds.includes(`${match.id}-g1`) ? 'contest-there' : null,
+      suggestedName: match.id === 'game-sb' ? 'Super Bowl Squares' : 'Buffalo Bills at Kansas City Chiefs Squares' });
     const games = [
       choice(game({ id: 'game-sb', roundNumber: 4, matchNumber: 1, isNeutralSite: true, scheduledDate: '2099-02-07T23:30:00.000Z', advancesTo: null })),
       choice(game({ id: 'game-afc', roundNumber: 3, matchNumber: 1, scheduledDate: '2099-01-25T20:00:00.000Z', home: 'field-chiefs', away: 'field-bills' })),
@@ -1989,6 +1990,25 @@ describe('Commissioner tools › Contests › Create contest › Squares format'
 
     expect(await screen.findByTestId('admin-contest-destination')).toBeInTheDocument();
     expect(getChosenGameChoicesMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('suggests the name the API gives the chosen game and follows a change of game, until the commissioner types their own', async () => {
+    primeFootballMocks();
+    createContestMock.mockResolvedValue({ data: { contest: { id: 'contest-squares' } } });
+    renderCreateContestPage(setUpPath('nfl-playoffs'));
+    await chooseFormat(ContestType.SQUARES);
+    const name = await screen.findByTestId('contest-name');
+    await waitFor(() => expect(name).toHaveValue('Super Bowl Squares'));
+
+    fireEvent.change(screen.getByTestId('contest-squares-game'), { target: { value: 'game-afc-g1' } });
+    await waitFor(() => expect(name).toHaveValue('Buffalo Bills at Kansas City Chiefs Squares'));
+
+    fireEvent.change(name, { target: { value: 'Our Squares' } });
+    fireEvent.change(screen.getByTestId('contest-squares-game'), { target: { value: 'game-sb-g1' } });
+    await submitOnceReady();
+
+    await waitFor(() => expect(createContestMock).toHaveBeenCalledTimes(1));
+    expect(submittedBody()).toMatchObject({ name: 'Our Squares', sportEventRoundMatchGameId: 'game-sb-g1' });
   });
 
   it('moves off the game chosen for one preset when the league already has the next preset on it', async () => {

@@ -1446,6 +1446,7 @@ describe('contest reads cost the same statements for 2 rows as for 20', () => {
       rowsShown: (response) => {
         const { games, defaultSportEventRoundMatchGameId, setUpRefusal } = okBody(response, chosenGameChoicesSchema);
         expect([games.filter((game) => game.existingContestId === null).map((game) => game.sportEventRoundMatchGameId), setUpRefusal]).toEqual([[defaultSportEventRoundMatchGameId], null]);
+        expect(new Set(games.map((game) => game.suggestedName)).size).toBe(games.length);
         return games.length;
       },
     });

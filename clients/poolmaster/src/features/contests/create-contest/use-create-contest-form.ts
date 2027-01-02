@@ -313,9 +313,10 @@ export function useCreateContestForm(league: Pick<LeagueDto, 'id' | 'planEntitle
     }
   }, [form, presets, rulesBounds, setFormValues]);
 
-  // The name follows the chosen start, as the API suggests it from its slots and format, until
+  // The name follows the chosen game, else the chosen start, as the API suggests it for each, until
   // the commissioner types their own.
-  const suggestedName = selectedStart?.suggestedName ?? '';
+  const chosenGame = squaresGames.games.find((choice) => choice.sportEventRoundMatchGameId === sportEventRoundMatchGameId);
+  const suggestedName = (chosenGame ?? selectedStart)?.suggestedName ?? '';
   useEffect(() => {
     if (!isNameEdited && suggestedName && form.getValues('contestName') !== suggestedName) {
       form.setValue('contestName', suggestedName);

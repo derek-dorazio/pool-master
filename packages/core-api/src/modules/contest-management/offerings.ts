@@ -10,7 +10,7 @@ import {
   ContestOpening,
   SlotKind,
   TemplateCoverageMode,
-  formatContestTypeName,
+  suggestedContestName,
   compareSlotStarts,
   resolveCoveredSeasonSlots,
   seasonSlotsRoundCoverage,
@@ -186,11 +186,6 @@ export function offeringLabel(slots: readonly StartLabelSlot[]): string {
   return displayString('word.slotRange', { first: testSlotName(first), last: testSlotName(last) });
 }
 
-/** The contest name an offering suggests: what it covers, then its contest type. */
-function offeringSuggestedName(label: string, contestType: ContestType): string {
-  return displayString('word.offeringName', { slots: label, contestType: formatContestTypeName(contestType) });
-}
-
 /** When a start's covered slots begin: the earliest of their starts, on an offering and on Change event's list. */
 export function startDateOf(slots: readonly Pick<StartLabelSlot, 'startsAt'>[]): Date | null {
   return earliest(slots.map((slot) => slot.startsAt));
@@ -284,7 +279,7 @@ export function eventLevelOfferingsOf(
         seasonSlotIds: resolved.seasonSlotIds,
         coveredSlotDefinitionIds: seasonSlotsRoundCoverage(covered.map((row) => row.slot), resolved.seasonSlotIds).slotDefinitionIds,
         label,
-        suggestedName: offeringSuggestedName(label, template.contestType),
+        suggestedName: suggestedContestName(label, template.contestType),
         startsAt: startDateOf(covered.map((row) => row.slot)),
         endsAt: latest(covered.map((row) => row.slot.endsAt)),
         closesAt: window.startDate,

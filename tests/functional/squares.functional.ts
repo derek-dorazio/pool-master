@@ -297,11 +297,14 @@ describe('SDK Functional: Super Bowl squares', () => {
     const gameIds = (await choices()).games.map((game) => game.sportEventRoundMatchGameId);
     expect(gameIds).toHaveLength(4);
     const atSlot = async () => expectMatchesSchema(ContestOfferingAtSlotResponseSchema, (await getContestOfferingAtSlot({ client, path: { id: league.id }, query: { templateId, seasonSlotId: startingSlotId } })).data);
+    const names = new Map((await choices()).games.map((game) => [game.sportEventRoundMatchGameId, game.suggestedName]));
+    // No two games of the slot suggest one name (#4681).
+    expect(new Set(names.values()).size).toBe(4);
     const create = (sportEventRoundMatchGameId: string) => createContest({
       throwOnError: false,
       client,
       path: { id: league.id },
-      body: { name: `Squares Slot ${RUN}`, sportEventIds: [eventId], sportEventRoundMatchGameId, contestType: ContestType.SQUARES, templateId },
+      body: { name: expectDefined(names.get(sportEventRoundMatchGameId)), sportEventIds: [eventId], sportEventRoundMatchGameId, contestType: ContestType.SQUARES, templateId },
     });
 
     // Before each game's contest Start offers the setup, and Create contest starts on the first game
@@ -312,6 +315,7 @@ describe('SDK Functional: Super Bowl squares', () => {
       expect([before.defaultSportEventRoundMatchGameId, before.setUpRefusal]).toEqual([gameId, null]);
       const created = await create(gameId);
       expect(created.response?.status).toBe(201);
+      expect(expectDefined(created.data).contest.name).toBe(names.get(gameId));
       const after = (await choices()).games;
       expect(after.map((game) => game.sportEventRoundMatchGameId)).toEqual(gameIds);
       expect(expectDefined(after.find((game) => game.sportEventRoundMatchGameId === gameId)).existingContestId).toBe(expectDefined(created.data).contest.id);

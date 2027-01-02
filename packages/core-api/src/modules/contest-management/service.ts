@@ -297,6 +297,8 @@ export interface ContestCreateSportEventReader {
   findSquaresGameSlot(sportEventIds: readonly string[], gameId: string, now: Date): Promise<string | null>;
   /** The Games of an event a contest played on one Game can be made on at `now`, each with its match, in choice order (the event games reader's `squaresGameChoices`, #4655). */
   findSquaresGameChoices(sportEventId: string, now: Date): Promise<SquaresGameChoice[]>;
+  /** The names of an event's teams by field row id, for a chosen Game's suggested contest name (`findFieldTeams`, #4681). */
+  findFieldTeamNames(sportEventId: string): Promise<ReadonlyMap<string, string>>;
   /** The Games of an event's slot a squares contest can be made on at `now`, by id (the event games reader's `squaresGameIdsInSlot`, #4611). */
   findSquaresGameIdsInSlot(sportEventId: string, seasonSlotId: string, now: Date): Promise<string[]>;
   /**
@@ -726,8 +728,8 @@ export class ContestManagementService {
    * Create contest's game picker lists once such a preset is chosen. Any contest type played on one
    * chosen Game (`playedOnOneGame`); a preset of another is refused, never answered empty, as is
    * an event or a preset createContest would not take. Each Game says whether the league already has
-   * the preset there, by create's own rule, with the one default (`chosenGameChoicesOf`). The event,
-   * the preset, the Games, the Season's slots the preset covers and the league's current contests:
+   * the preset there, by create's own rule, with the one default (`chosenGameChoicesOf`) and its suggested name. The event,
+   * the preset, the Games, the event's team names, the Season's slots the preset covers and the league's current contests:
    * the same reads however many Games and contests.
    * Don't use for: whether a league can set up an event page's offer (use `offeringAtSlot`).
    */
@@ -748,12 +750,13 @@ export class ContestManagementService {
     const event = this.assertOneSportLeague(await this.findSportEventsToBuildOn([input.sportEventId], template.typeDefinition));
     this.assertTemplateOfLeague(template, event);
     const now = this.now();
-    const [games, coverable, contests] = await Promise.all([
+    const [games, teamNames, coverable, contests] = await Promise.all([
       this.sportEventReader.findSquaresGameChoices(event.id, now),
+      this.sportEventReader.findFieldTeamNames(event.id),
       this.coverableSlots(template, event.sportLeagueSeasonId),
       this.contestRepo.findRunningShapesByLeague(input.leagueId, now),
     ]);
-    const choices = chosenGameChoicesOf({ template, sportEventId: event.id, coverable, contests, games });
+    const choices = chosenGameChoicesOf({ template, sportEventId: event.id, coverable, contests, games, teamNames });
     this.logger.debug({ ...input, gameCount: choices.games.length, defaultGameId: choices.defaultGameId, setUpRefusal: choices.setUpRefusal }, 'contest management game choices read');
     return choices;
   }

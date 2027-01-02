@@ -690,6 +690,7 @@ const ChosenGameChoiceDtoSchema = z.object({
     homeAway: HomeAwayDtoSchema,
   })).describe('The Game\'s two sides, in the order a schedule names them, which is this list\'s order: a client draws them as sent, joined by "vs" where `isNeutralSite` and "at" otherwise, gives a place in the list no meaning of its own (the first is not "the away side": read `homeAway`), and finds a particular side by `sideNumber`.'),
   existingContestId: z.uuid().nullable().describe('The league\'s current contest (ContestSummaryDto.id) of this preset already on the Game (#4655), for which createContest refuses a second (409 CONTEST_ALREADY_RUNNING): a client shows the Game marked "Already running" and does not let it be chosen. Null while the Game is free. Another preset\'s contest on the Game does not mark it.'),
+  suggestedName: z.string().describe('The contest name Create contest starts from once the Game is chosen (#4681), in place of the start\'s `suggestedName`: the Game\'s two teams, then the contest type ("Buffalo Bills at Kansas City Chiefs Squares"), a series\' later Games with their number. The final, and a Game with a team not known yet, are named by the slot ("Super Bowl Squares").'),
 }).describe('A Game a contest of the preset can be played on, and whether the league already has it there.');
 
 const ChosenGameChoicesResponseSchema = z.object({

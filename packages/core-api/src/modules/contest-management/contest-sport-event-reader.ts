@@ -35,7 +35,7 @@ import type { ContestCreateSportEventReader, ContestCreateSportEventState, SetPr
  */
 export function createContestSportEventReader({ sportEvents, field, tiers, setSlots, valuations, playerSets, rounds, seats, eventGames }: {
   sportEvents: Pick<SportEventRepository, 'countParticipants' | 'findContestEvents' | 'findSlots'>;
-  field: Pick<SportEventParticipantRepository, 'findBySportEvents'>;
+  field: Pick<SportEventParticipantRepository, 'findBySportEvents' | 'findFieldTeams'>;
   tiers: Pick<SportEventSlotTierRepository, 'findSlotId'>;
   /** Which of an event's slots hold a set, and whose set a contest picks from (#3993). */
   setSlots: Pick<EventSetSlotReads, 'findContestSetSlots' | 'findSetSlotOfEach'>;
@@ -164,6 +164,7 @@ export function createContestSportEventReader({ sportEvents, field, tiers, setSl
     },
     findSquaresGameSlot: (sportEventIds, gameId, now) => eventGames.squaresGameSlot(sportEventIds, gameId, now),
     findSquaresGameChoices: (sportEventId, now) => eventGames.squaresGameChoices(sportEventId, now),
+    findFieldTeamNames: async (sportEventId) => new Map((await field.findFieldTeams(sportEventId) ?? []).map((team) => [team.id, team.participant.name])),
     findSquaresGameIdsInSlot: (sportEventId, seasonSlotId, now) => eventGames.squaresGameIdsInSlot(sportEventId, seasonSlotId, now),
     findCutoffTimings: async (sportEvents, cutoff) => {
       // Only a contest closing at a Game's lock reads one, that Game's; it times the event it is a Game of.
@@ -176,7 +177,7 @@ export function createContestSportEventReader({ sportEvents, field, tiers, setSl
 /** The opening reader over its repositories, with the batching described on `createContestOpeningReader`. */
 export function createBatchedContestOpeningReader({ sportEvents, field, tiers, setSlots, valuations, playerSets, rounds, seats, eventGames }: {
   sportEvents: Pick<SportEventRepository, 'countParticipants' | 'findContestEvents' | 'findSlots'>;
-  field: Pick<SportEventParticipantRepository, 'findBySportEvents'>;
+  field: Pick<SportEventParticipantRepository, 'findBySportEvents' | 'findFieldTeams'>;
   tiers: Pick<SportEventSlotTierRepository, 'findSlotId'>;
   /** Which of an event's slots hold a set, and whose set a contest picks from (#3993). */
   setSlots: Pick<EventSetSlotReads, 'findContestSetSlots' | 'findSetSlotOfEach'>;
