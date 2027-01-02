@@ -90,7 +90,7 @@ function Tier({ facts = 2, field = FIELD, locked = false, picked = [], refused =
       />
     );
   };
-  const list = { columns, progress: `${picks.length} of 3 picked`, testId: 'tier' };
+  const list = { columns, progress: { picked: picks.length, picksFromGroup: 3, says: 'picked' as const }, testId: 'tier' };
   return (
     <SectionCard padded title="Build your lineup" trailing={<PicksSavedLine write={saves} />}>
       {searched

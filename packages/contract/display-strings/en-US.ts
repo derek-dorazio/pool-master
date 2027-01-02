@@ -4775,6 +4775,8 @@ export const enUS = {
       pickRowLocked: 'Locked',
       pickRowRank: 'Rank',
       pickListTitleProgress: '{{title}} · {{progress}}',
+      pickListSpokenPicked: '{{title}}, {{picked}} of {{total}} picked',
+      pickListSpokenSaved: '{{title}}, {{picked}} of {{total}} saved',
       pickListSearchClear: 'Clear search',
       pickListSearchNoMatch: 'No names match “{{search}}”.',
       pickListSearchMatches: 'Names that match: {{count}}',
