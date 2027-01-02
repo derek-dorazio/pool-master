@@ -53,7 +53,7 @@ function menuFixture({ used = [], yourLeagues = [], years = [] }: { used?: strin
       { sport: 'GOLF', name: 'Golf', urlSegment: 'golf', isUsed: GOLF_LEAGUES.some((league) => used.includes(league.sportLeagueId)), leagues: GOLF_LEAGUES.map(marked) },
       { sport: 'FOOTBALL', name: 'Football', urlSegment: 'football', isUsed: used.includes(NFL), leagues: [marked(NFL_LEAGUE)] },
     ],
-    openingSportLeagueId: yourLeagues.at(0) ?? null,
+    openingSportLeagueId: yourLeagues.at(0) ?? PGA,
     years,
   };
 }

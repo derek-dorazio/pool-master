@@ -92,13 +92,13 @@ describe('SDK Functional: a commissioner\'s offerings', () => {
     expect(unknown.response?.status).toBe(404);
     const unknownNames = await listContestOfferingParticipants({ throwOnError: false, client: c, path: { id: league.id }, query: { sportEventId: '00000000-0000-4000-8000-000000000000', seasonSlotIds: tiered.seasonSlotIds } });
     expect(unknownNames.response?.status).toBe(404);
-    // Create contest's menu lists every sport with an active league in the sports' display order, the series' sport among them, and with no favorites and no contest opens on none (#3960).
+    // Create contest's menu lists every sport with an active league in the sports' display order, the series' sport among them, and with no favorites and no contest opens on the first league listed (#3960).
     const displayOrder = (await getFunctionalPrisma().sport.findMany({ orderBy: { displayOrder: 'asc' }, select: { sport: true } })).map((row) => row.sport);
     const menu = expectMatchesSchema(CreateContestMenuResponseSchema, (await getCreateContestMenu({ client: c, path: { id: league.id } })).data);
     const menuSports = menu.sports.map((each) => each.sport);
     expect(menuSports).toContain(Sport.AUTO_RACING);
     expect(menuSports).toEqual(displayOrder.filter((sport) => menuSports.includes(sport)));
-    expect([menu.yourLeagues, menu.openingSportLeagueId]).toEqual([[], null]);
+    expect([menu.yourLeagues, menu.openingSportLeagueId]).toEqual([[], menu.sports[0]?.leagues[0]?.sportLeagueId]);
     // Start asks for the offering on its slot: none of the league's contests is on it yet.
     const atSlot = (seasonSlotId: string) => getContestOfferingAtSlot({ client: c, path: { id: league.id }, query: { templateId: tiered.templateId, seasonSlotId } });
     const before = await atSlot(tiered.startingSlotId);

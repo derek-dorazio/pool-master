@@ -1,10 +1,12 @@
 import { CircleCheck } from 'lucide-react';
-import { formatContestTypeName } from '@poolmaster/contract';
+import type { ComponentProps } from 'react';
+import { ContestEventGroup, formatContestTypeName } from '@poolmaster/contract';
 import { displayString, eventNameLabel } from '@poolmaster/contract/display-strings';
 import type { ContestEventDto } from '@/lib/api';
 import type { AsOf } from '@/lib/timed-read';
 import { FormatIllustration } from '@/features/contest-types/components';
-import { buildLeagueAdminContestPath, buildLeagueAdminContestSetupPath, buildLeagueAdminContestsPath } from '@/features/leagues/league-routing';
+import { pathTo } from '@/features/app-shell/navigation/pages';
+import { buildLeagueAdminContestSetupPath } from '@/features/leagues/league-routing';
 import { Icon, LinkTile, Text, TextLink, Tile, TimeUntil, formatDateDisplay, useDisplayPreferences } from '@/features/shared/ui';
 
 type ListedContestType = ContestEventDto['contestTypes'][number];
@@ -19,7 +21,24 @@ function contestTypeTarget(leagueCode: string, event: ContestEventDto, type: Lis
     return buildLeagueAdminContestSetupPath(leagueCode, event.sportEventId, { format: type.contestType, templateId });
   }
   const [only] = running;
-  return running.length === 1 ? buildLeagueAdminContestPath(leagueCode, only) : buildLeagueAdminContestsPath(leagueCode);
+  return running.length === 1 ? pathTo('manageContest', { leagueCode, contestId: only }) : pathTo('manageContests', { leagueCode });
+}
+
+/** Each group's tile: an event still coming soon sits on the paler one. */
+const GROUP_TILE: Record<ContestEventGroup, ComponentProps<typeof Tile>['variant']> = {
+  [ContestEventGroup.READY]: 'default',
+  [ContestEventGroup.COMING_SOON]: 'subtle',
+};
+
+interface ContestEventTileProps {
+  /** When the list was answered, which the days until the start count from. */
+  asOf: AsOf | null;
+  event: ContestEventDto;
+  /** The list's group the event stands in, as the API gives it. */
+  group: ContestEventGroup;
+  leagueCode: string;
+  /** A contest template the page's link carries on to Set up; left out for none. */
+  templateId?: string;
 }
 
 /**
@@ -28,13 +47,16 @@ function contestTypeTarget(leagueCode: string, event: ContestEventDto, type: Lis
  * a narrow screen. A Coming soon event sits on the paler tile. The event opens its Set up page
  * with no format chosen; a picture opens it on that type, or, marked with a check, the contest
  * the league already runs of it.
+ *
+ * Use it for: an event a league can set up a contest on. Do not use it for: a contest the league
+ * has (`ContestRow`), or an event with nothing to set up (`SectionRow`).
  */
-export function ContestEventTile({ asOf, event, isComingSoon, leagueCode, templateId }: { asOf: AsOf | null; event: ContestEventDto; isComingSoon: boolean; leagueCode: string; templateId: string | undefined }) {
+export function ContestEventTile({ asOf, event, group, leagueCode, templateId }: ContestEventTileProps) {
   const displayPreferences = useDisplayPreferences();
   const name = eventNameLabel(event);
   const testId = `create-contest-event-${event.sportEventId}`;
   return (
-    <Tile data-testid={testId} padding="sm" variant={isComingSoon ? 'subtle' : 'default'}>
+    <Tile data-testid={testId} padding="sm" variant={GROUP_TILE[group]}>
       <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
         <div className="min-w-48 flex-1">
           <div className="flex">
