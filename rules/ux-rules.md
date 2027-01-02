@@ -332,7 +332,9 @@ Form rules (#1598), for every member and signed-out form:
   the `FormPage` footer: Cancel, then the action named for what it does
   ("Create league", "Send reset link"). Its pending label reads "Creating...".
 - A `FormPage` the API refuses for now says why at the top and again beside its button, in the
-  footer and in the phone's bottom bar. The frame does it; a page never repeats the reason.
+  footer and in the phone's bottom bar. A short form (one section of a
+  page, `inSection`, with no sections of its own) does not repeat it in its footer, since its top is
+  already beside the button; a form with sections does. The frame does it; a page never repeats the reason.
 - A placeholder is an example value only ("you@example.com"), never an
   instruction ("Enter your password").
 - A page that is only a status (not found, a crash, a dead or expired link,

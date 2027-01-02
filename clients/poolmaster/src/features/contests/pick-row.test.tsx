@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import { apiSaveOnPress } from '@/lib/api-writes';
@@ -58,10 +58,28 @@ describe('PickRow: one compact line for a participant a member picks from', () =
     expect(within(headings).getByText('Price')).toHaveClass('max-sm:hidden');
   });
 
-  it('says how far along the list is after its title when given the progress', () => {
-    within1(<PickList progress="2 of 3 picked" testId="tier" title="Tier 1"><PickRow isPicked={false} name="Ludvig Åberg" press={trial()} testId="aberg" /></PickList>);
+  it('says its whole title and progress before its column headings', () => {
+    const title = 'Arnold Palmer Invitational presented by a sponsor: the whole field';
+    within1(<PickList columns={['Rank', 'Price']} progress={{ picked: 6, picksFromGroup: 6, says: 'picked' }} testId="tier" title={title}><PickRow isPicked={false} name="Ludvig Åberg" press={trial()} testId="aberg" /></PickList>);
 
-    expect(screen.getByTestId('tier')).toHaveTextContent('Tier 1 · 2 of 3 picked');
+    expect(screen.getByTestId('tier-heading')).toHaveTextContent(`${title} · 6/6 pickedRankPrice`);
+  });
+
+  it('says after its title and in its spoken name how many of its group are picked, or saved where the page says so', () => {
+    const row = <PickRow isPicked={false} name="Ludvig Åberg" press={trial()} testId="aberg" />;
+    within1(
+      <>
+        <PickList progress={{ picked: 2, picksFromGroup: 3, says: 'picked' }} testId="tier" title="Tier 1">{row}</PickList>
+        <PickList progress={{ picked: 1, picksFromGroup: 2, says: 'saved' }} testId="tier-2" title="Tier 2">{row}</PickList>
+        <PickList locked progress={{ picked: 2, picksFromGroup: 2, says: 'saved' }} testId="tier-3" title="Tier 3"><LockedPickRow name="Ludvig Åberg" testId="aberg-locked" /></PickList>
+      </>,
+    );
+
+    expect(screen.getByTestId('tier')).toHaveTextContent('Tier 1 · 2/3 picked');
+    expect(screen.getByTestId('tier-2')).toHaveTextContent('Tier 2 · 1/2 saved');
+    expect(screen.getByRole('group', { name: 'Tier 1, 2 of 3 picked' })).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'Tier 2, 1 of 2 saved' })).toBeInTheDocument();
+    expect(screen.getByRole('list', { name: 'Tier 3, 2 of 2 saved' })).toBeInTheDocument();
   });
 
   it('shows the status it is given as a badge in the row, and none otherwise', () => {
@@ -163,5 +181,164 @@ describe('LockedPickRow: a pick that can no longer change', () => {
 
     expect(screen.getByTestId('matsuyama-reason')).toHaveTextContent('Withdrawn');
     expect(screen.getByTestId('matsuyama-reason')).not.toHaveAttribute('aria-hidden');
+  });
+});
+
+describe("PickList's name search: a long list narrowed by name", () => {
+  const NAMES = [['aberg', 'Ludvig Åberg'], ['morikawa', 'Collin Morikawa'], ['matsuyama', 'Hideki Matsuyama']] as const;
+
+  function showField(rowOf: (id: string, name: string) => ReactNode = (id, name) => <PickRow isPicked={id === 'morikawa'} name={name} press={trial()} testId={id} />) {
+    within1(
+      <PickList
+        progress={{ picked: 1, picksFromGroup: 6, says: 'picked' }}
+        rows={NAMES.map(([id, name]) => ({ id, name, row: rowOf(id, name) }))}
+        search={{ label: 'Find a golfer', placeholder: 'Search by name' }}
+        testId="field"
+        title="The field"
+      />,
+    );
+    const box = screen.getByRole('searchbox', { name: 'Find a golfer' });
+    return { box, type: (value: string) => fireEvent.change(box, { target: { value } }) };
+  }
+
+  it('shows only the rows whose name holds what was typed, and every row again once the box is cleared by its Clear search button', () => {
+    const { box, type } = showField();
+
+    type('ma');
+
+    expect(screen.getByTestId('matsuyama')).toBeVisible();
+    expect(screen.getByTestId('aberg')).not.toBeVisible();
+    expect(screen.getByTestId('morikawa')).not.toBeVisible();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Clear search' }));
+
+    expect(box).toHaveValue('');
+    for (const [id] of NAMES) expect(screen.getByTestId(id)).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Clear search' })).not.toBeInTheDocument();
+    // The button went as it was pressed, so the keyboard is back in the box.
+    expect(box).toHaveFocus();
+  });
+
+  it('ignores case, accents and spaces at the ends of what was typed, and Escape clears the box', () => {
+    const { box, type } = showField();
+
+    type('  ABERG ');
+
+    expect(screen.getByTestId('aberg')).toBeVisible();
+    expect(screen.getByTestId('morikawa')).not.toBeVisible();
+
+    fireEvent.keyDown(box, { key: 'Escape' });
+
+    expect(box).toHaveValue('');
+    expect(screen.getByTestId('morikawa')).toBeVisible();
+  });
+
+  it('finds a name by its plain letters where the name has a letter of its own, and by a curly apostrophe', () => {
+    within1(
+      <PickList
+        rows={[['hojgaard', 'Nicolai Højgaard'], ['olawrence', "Thriston O'Lawrence"]].map(([id, name]) => ({ id, name, row: <PickRow isPicked={false} name={name} press={trial()} testId={id} /> }))}
+        search={{ label: 'Find a golfer' }}
+        testId="field"
+        title="The field"
+      />,
+    );
+    const box = screen.getByRole('searchbox', { name: 'Find a golfer' });
+
+    fireEvent.change(box, { target: { value: 'hojgaard' } });
+    expect(screen.getByTestId('hojgaard')).toBeVisible();
+    expect(screen.getByTestId('olawrence')).not.toBeVisible();
+
+    fireEvent.change(box, { target: { value: 'O’Law' } });
+    expect(screen.getByTestId('olawrence')).toBeVisible();
+    expect(screen.getByTestId('hojgaard')).not.toBeVisible();
+  });
+
+  it('says that no names match, naming what was typed, in the rows\' place', () => {
+    const { type } = showField();
+
+    type('woods');
+
+    expect(screen.getByTestId('field-search-none')).toHaveTextContent('No names match “woods”.');
+    for (const [id] of NAMES) expect(screen.getByTestId(id)).not.toBeVisible();
+  });
+
+  it('keeps a picked row picked and the progress words unmoved while the search hides it', () => {
+    const { type } = showField();
+
+    type('aberg');
+
+    expect(screen.getByTestId('morikawa')).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByTestId('field-heading')).toHaveTextContent('The field · 1/6 picked');
+  });
+
+  it('tells a screen reader how many names match only once typing has rested', () => {
+    vi.useFakeTimers();
+    try {
+      const { type } = showField();
+
+      type('m');
+      type('ma');
+      expect(screen.getByTestId('field-search-spoken')).toBeEmptyDOMElement();
+      // A short pause between keys is not a rest.
+      act(() => { vi.advanceTimersByTime(300); });
+      expect(screen.getByTestId('field-search-spoken')).toBeEmptyDOMElement();
+
+      act(() => { vi.advanceTimersByTime(300); });
+      expect(screen.getByTestId('field-search-spoken')).toHaveTextContent('Names that match: 1');
+
+      type('woods');
+      act(() => { vi.advanceTimersByTime(600); });
+      expect(screen.getByTestId('field-search-spoken')).toHaveTextContent('No names match “woods”.');
+    }
+    finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('saves a press on a narrowed row, and a row the search hides while its save is on its way shows the pick once the search is cleared', async () => {
+    let answer: (value: Request['body']) => void = () => undefined;
+    const send = vi.fn((_request: Request) => new Promise<Request['body']>((resolve) => { answer = resolve; }));
+    const write = apiSaveOnPress<Request['body'], Request>(() => ({ mutationFn: send }), {
+      caches: () => [],
+      invalidates: () => [],
+      log: { feature: 'test', action: 'test.pickListSearch' },
+      toastWhen: () => null,
+    });
+    const { type } = showField((id, name) => (
+      <PickRow isPicked={false} name={name} press={{ pick: { write, request: { path: { entryId: 'entry-1' }, body: { golfer: id } }, label: name } }} testId={id} />
+    ));
+
+    type('aberg');
+    fireEvent.click(screen.getByTestId('aberg'));
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
+    expect(send.mock.calls[0]?.[0].body).toEqual({ golfer: 'aberg' });
+
+    type('morikawa');
+    expect(screen.getByTestId('aberg')).not.toBeVisible();
+    type('');
+
+    // Still the same row, mid-save: hidden, it was never taken away.
+    expect(screen.getByTestId('aberg')).toHaveAttribute('aria-pressed', 'true');
+    expect(within(screen.getByTestId('aberg')).getByTestId('pick-choice-busy-spinner')).toBeInTheDocument();
+
+    answer({ golfer: 'aberg' });
+    await waitFor(() => expect(screen.getByTestId('aberg')).not.toHaveAttribute('aria-busy'));
+  });
+
+  it('keeps the arrow keys to the rows on show', () => {
+    const { type } = showField();
+    type('m');
+
+    // Down from the last match goes round to the first match, past the row the search hides.
+    screen.getByTestId('matsuyama').focus();
+    fireEvent.keyDown(screen.getByTestId('matsuyama'), { key: 'ArrowDown' });
+
+    expect(screen.getByTestId('morikawa')).toHaveFocus();
+  });
+
+  it('cannot be given on a locked list, by type', () => {
+    // @ts-expect-error a locked list takes no search: nobody picks from it.
+    const locked = <PickList locked rows={[]} search={{ label: 'Find a golfer' }} testId="field" title="The field" />;
+    expect(locked).toBeTruthy();
   });
 });
