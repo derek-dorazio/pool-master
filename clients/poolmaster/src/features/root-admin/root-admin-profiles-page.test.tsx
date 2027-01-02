@@ -1,4 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { zPlatformTierProfileWriteRequest } from '@poolmaster/contract/sdk/schemas';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router';
@@ -375,9 +376,11 @@ describe('RootAdminProfilesPage', () => {
     await userEvent.type(screen.getByTestId('root-admin-tier-profile-lastTierMax'), '9');
     await userEvent.click(screen.getByTestId('root-admin-tier-profile-save'));
 
+    const body = { type: 'EQUAL_GROUPS', code: 'TIERS_5_OF_5_CAPPED', name: '5 of 5, capped', description: 'Five tiers of five, the last capped.', sources: ['SEED', 'ODDS', 'RANKING'], tierCount: 5, tierSize: 5, lastTier: 'CAPPED', lastTierMax: 9 };
     await waitFor(() => expect(mocks.createPlatformTierProfile).toHaveBeenLastCalledWith(expect.objectContaining({
-      body: { type: 'EQUAL_GROUPS', code: 'TIERS_5_OF_5_CAPPED', name: '5 of 5, capped', description: 'Five tiers of five, the last capped.', sources: ['SEED', 'ODDS', 'RANKING'], tierCount: 5, tierSize: 5, lastTier: 'CAPPED', lastTierMax: 9 },
+      body,
     })));
+    expect(zPlatformTierProfileWriteRequest.options[0].strict().parse(body)).toEqual(body);
   });
 
   it('shows an equal groups profile\'s order sources, tier count, size and last tier in its view', async () => {
