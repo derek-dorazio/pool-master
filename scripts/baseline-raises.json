@@ -6320,6 +6320,12 @@
     },
     {
       "file": "scripts/retired-names.json",
+      "key": "ALL_SPORTS_LIMIT",
+      "now": 0,
+      "reason": "retired by #4674"
+    },
+    {
+      "file": "scripts/retired-names.json",
       "key": "listProviderSyncFindings",
       "now": 0,
       "reason": "retired by #3309"

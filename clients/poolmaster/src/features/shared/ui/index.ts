@@ -160,6 +160,7 @@ export { PlainList } from "./plain-list";
 export { HeroTile } from "./hero-tile";
 export { TimeUntil } from "./time-until";
 export { ExpandableRow } from "./expandable-row";
+export { ExpandableRows } from "./expandable-rows";
 export { ExpandableTile } from "./expandable-tile";
 export { FaqList, type FaqItem } from "./faq-list";
 export { NumberedSteps, type NumberedStep, type NumberedStepsDensity } from "./numbered-steps";

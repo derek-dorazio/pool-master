@@ -4,10 +4,7 @@ import { Eyebrow, Grid, Heading, LinkTile, SectionCard, Stack, Text, TimeUntil, 
 import { asOfRead } from '@/lib/timed-read';
 import { eventPageCopy, eventPageOfferCopy, SLOT_DATE_TO_BE_SET } from './event-page-copy';
 import { withPrimaryOffer } from './event-page-offers';
-import { useUpcomingEventPagesQuery } from './use-event-pages-query';
-
-/** Where a sport's or every sport's Coming up row stops: with every sport, the next three. */
-const ALL_SPORTS_LIMIT = 3;
+import { useComingUpPagesQuery } from './use-event-pages-query';
 
 /**
  * How to Play's and the welcome page's Coming up row (#1007, board 4): a card per event page with
@@ -15,10 +12,10 @@ const ALL_SPORTS_LIMIT = 3;
  * pages load, fail or have nothing coming: the row is a way in, never in the way.
  */
 export function ComingUpRow({ sport, testId = 'coming-up' }: { sport?: Sport; testId?: string }) {
-  const pagesQuery = useUpcomingEventPagesQuery(sport ?? null);
+  const pagesQuery = useComingUpPagesQuery(sport ?? null);
   const displayPreferences = useDisplayPreferences();
   const asOf = asOfRead(pagesQuery);
-  const upcoming = withPrimaryOffer(pagesQuery.data?.eventPages ?? []).slice(0, sport ? undefined : ALL_SPORTS_LIMIT);
+  const upcoming = withPrimaryOffer(pagesQuery.data?.eventPages ?? []);
   if (upcoming.length === 0) {
     return null;
   }
