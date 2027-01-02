@@ -1,7 +1,6 @@
-import { createColumnHelper } from '@tanstack/react-table';
 import { type EmailAudience, EmailAudienceOrder, type EmailTemplateStatus, EmailTemplateStatusOrder, explicitOrderValues, LeaguePlanOrder } from '@poolmaster/contract';
-import { enumLabel } from '@poolmaster/contract/display-strings';
-import { EnumBadge } from '@/features/shared/ui';
+import { displayString, enumLabel } from '@poolmaster/contract/display-strings';
+import { EnumBadge, type DataGridColumns } from '@/features/shared/ui';
 import type { SystemEmailDto } from '@/lib/api';
 import { EVERY_PLAN, planText, SYSTEM_EMAIL_LABELS } from './system-email-labels';
 
@@ -10,45 +9,48 @@ const PLAN_OPTIONS = [
   ...explicitOrderValues(LeaguePlanOrder).map((plan) => ({ value: plan, label: enumLabel('LeaguePlan', plan) })),
 ];
 
-const columnHelper = createColumnHelper<SystemEmailDto>();
-
-/** The Notifications page's Emails grid (#1872): every column typed and explained behind its (i). */
-export const systemEmailColumns = [
-  columnHelper.accessor((email) => enumLabel('EmailTemplateKey', email.templateKey), {
+/** The Notifications page's list of system emails (#1872): every column typed and explained behind its (i). */
+export const SYSTEM_EMAIL_COLUMNS: DataGridColumns<SystemEmailDto> = [
+  {
     id: 'email',
-    header: 'Email',
-    meta: { info: 'The system email. ⤢ opens it: preview its latest send, send yourself a copy, or switch it on or off.', type: { kind: 'text' } },
-  }),
-  columnHelper.accessor((email) => SYSTEM_EMAIL_LABELS[email.templateKey].audience, {
+    accessorFn: (email) => enumLabel('EmailTemplateKey', email.templateKey),
+    header: displayString('page.rootAdmin.emailName'),
+    meta: { info: displayString('page.rootAdmin.emailNameInfo'), type: { kind: 'name' } },
+  },
+  {
     id: 'audience',
-    header: 'Audience',
-    meta: { info: 'Who gets it.', type: { kind: 'enum', order: EmailAudienceOrder, label: (audience) => enumLabel('EmailAudience', audience as EmailAudience) } },
-    cell: ({ getValue }) => enumLabel('EmailAudience', getValue()),
-  }),
-  columnHelper.accessor((email) => SYSTEM_EMAIL_LABELS[email.templateKey].when, {
-    id: 'when',
-    header: 'When',
-    meta: { info: 'What sends it.', type: { kind: 'text' } },
-  }),
-  columnHelper.accessor((email) => email.planStartsAt ?? EVERY_PLAN, {
-    id: 'plan',
-    header: 'Plan',
+    accessorFn: (email) => SYSTEM_EMAIL_LABELS[email.templateKey].audience,
+    header: displayString('page.rootAdmin.emailAudience'),
     meta: {
-      info: 'The lowest league plan that gets it, under the current plan settings; every plan above it gets it too. Every plan: account, membership and root admin email.',
-      type: { kind: 'enum', values: PLAN_OPTIONS },
+      info: displayString('page.rootAdmin.emailAudienceInfo'),
+      type: { kind: 'enum', order: EmailAudienceOrder, label: (audience) => enumLabel('EmailAudience', audience as EmailAudience) },
     },
+  },
+  {
+    id: 'when',
+    accessorFn: (email) => SYSTEM_EMAIL_LABELS[email.templateKey].when,
+    header: displayString('page.rootAdmin.emailWhen'),
+    meta: { info: displayString('page.rootAdmin.emailWhenInfo'), type: { kind: 'text' } },
+  },
+  {
+    id: 'plan',
+    accessorFn: (email) => email.planStartsAt ?? EVERY_PLAN,
+    header: displayString('page.rootAdmin.emailPlan'),
+    meta: { info: displayString('page.rootAdmin.emailPlanInfo'), type: { kind: 'enum', values: PLAN_OPTIONS } },
     cell: ({ row }) => planText(row.original.planStartsAt),
-  }),
-  columnHelper.accessor('status', {
-    header: 'Status',
+  },
+  {
+    accessorKey: 'status',
+    header: displayString('page.rootAdmin.emailStatus'),
     meta: {
-      info: 'On or Off by the email\'s own switch. Always on: an account email or the test email, which only "Send system email" in Email settings stops.',
+      info: displayString('page.rootAdmin.emailStatusInfo'),
       type: { kind: 'enum', order: EmailTemplateStatusOrder, label: (status) => enumLabel('EmailTemplateStatus', status as EmailTemplateStatus) },
     },
-    cell: ({ getValue }) => <EnumBadge enum="EmailTemplateStatus" value={getValue()} />,
-  }),
-  columnHelper.accessor('sentLast30Days', {
-    header: 'Sent (30 days)',
-    meta: { info: 'How many went out in the last 30 days: accepted by the email provider, whether or not they were delivered.', type: { kind: 'number' } },
-  }),
+    cell: ({ row }) => <EnumBadge enum="EmailTemplateStatus" value={row.original.status} />,
+  },
+  {
+    accessorKey: 'sentLast30Days',
+    header: displayString('page.rootAdmin.emailSent'),
+    meta: { info: displayString('page.rootAdmin.emailSentInfo'), type: { kind: 'number' } },
+  },
 ];

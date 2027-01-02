@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  buildPodium,
   championshipContestsPath,
   describeChampionshipStanding,
   describeContestResult,
@@ -62,20 +61,6 @@ describe('describeChampionshipStanding', () => {
   it('says a year that ended with nothing counted had no contest', () => {
     const championship = buildRunningChampionship({ isOver: true, standings: [buildChampionshipStanding()] });
     expect(describeChampionshipStanding(championship, 'en-US')).toBe('No contest counted in 2026.');
-  });
-});
-
-describe('buildPodium', () => {
-  it('puts each of the top three places on its step, leaving off squads still at 0', () => {
-    const steps = buildPodium([
-      { squadId: 'a', squadName: 'Aces', position: 1, points: 300 },
-      { squadId: 'b', squadName: 'Birdies', position: 2, points: 200 },
-      { squadId: 'c', squadName: 'Chips', position: 3, points: 0 },
-    ]);
-    expect(steps.map((step) => [step.place, step.squads.map((squad) => squad.squadName)])).toEqual([
-      [1, ['Aces']],
-      [2, ['Birdies']],
-    ]);
   });
 });
 

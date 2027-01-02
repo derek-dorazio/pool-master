@@ -31,6 +31,7 @@ async function killHolderSession(key: string): Promise<void> {
   const holders = await outsider.$queryRaw<Array<{ pid: number }>>`
     SELECT pid FROM pg_locks
     WHERE locktype = 'advisory' AND objsubid = 1 AND granted
+      AND database = (SELECT oid FROM pg_database WHERE datname = current_database())
       AND ((classid::bigint << 32) | objid::bigint) = hashtextextended(${key}, 0)`;
   expect(holders).toHaveLength(1);
   await outsider.$queryRaw`SELECT pg_terminate_backend(${holders[0].pid}::int)`;
@@ -81,6 +82,7 @@ describe('the background job lock shared by two server tasks', () => {
     const [count] = await outsider.$queryRaw<Array<{ held: bigint }>>`
       SELECT count(*) AS held FROM pg_locks
       WHERE locktype = 'advisory' AND objsubid = 1 AND granted
+        AND database = (SELECT oid FROM pg_database WHERE datname = current_database())
         AND ((classid::bigint << 32) | objid::bigint) = hashtextextended(${key}, 0)`;
     expect(count.held).toBe(1n);
     await first.close();

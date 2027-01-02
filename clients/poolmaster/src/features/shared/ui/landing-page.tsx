@@ -7,7 +7,7 @@ import { Stack } from "./layout";
 import { MainActionTwice } from "./main-action-twice";
 import { PageOverReads, type PageReads } from "./page";
 import { Breadcrumbs, type PageHeaderProps } from "./page-header";
-import { TitlePlaceholder } from "./pending-page";
+import { TitlePlaceholder } from "./header-placeholder";
 import { Chip } from "./status-badge";
 import { Text } from "./text";
 import { PanelCard } from "./tile";
