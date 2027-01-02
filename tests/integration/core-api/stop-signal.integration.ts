@@ -4,7 +4,7 @@
  * the task stops is `background-job-runner.test.ts`.
  */
 import { expect } from '@jest/globals';
-import { spawn, type ChildProcess } from 'node:child_process';
+import { execFileSync, spawn, type ChildProcess } from 'node:child_process';
 import path from 'node:path';
 import readline from 'node:readline';
 import { z } from 'zod';
@@ -19,6 +19,12 @@ const logLine = z.object({ action: z.string() });
 
 let task: ChildProcess | undefined;
 
+// The entry point runs outside Jest here, so it loads the shared package as node does: built. Only
+// this file needs that, so it builds it (and the contract package with it), as the functional lane does.
+beforeAll(() => {
+  execFileSync('npm', ['run', '-s', 'build', '--workspace', '@poolmaster/shared'], { cwd: ROOT, stdio: 'inherit' });
+}, 120_000);
+
 afterEach(() => {
   task?.kill('SIGKILL');
   task = undefined;
@@ -30,7 +36,7 @@ async function startTask() {
   const env: NodeJS.ProcessEnv = {
     ...process.env,
     PORT: '0',
-    JWT_SECRET: process.env.JWT_SECRET ?? 'integration-stop-signal-secret',
+    JWT_SECRET: 'integration-stop-signal-secret-of-32-or-more',
     POOLMASTER_ENVIRONMENT: 'test',
     APP_BASE_URL: 'http://localhost:5173',
     AUTO_START_SCHEDULER: 'false',
