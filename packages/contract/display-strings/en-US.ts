@@ -4961,7 +4961,7 @@ export const enUS = {
       standingSlotResult: '{{slot}}: {{standing}}',
       standingLoadFailed: "We couldn't load this entry.",
       standingNoPicksShown: 'No picks to show here yet.',
-      standingNotSubmitted: 'This entry was not submitted, so it has no results.',
+      standingNotSubmitted: 'This entry has no results. It may not have been submitted.',
       standingPick: 'Pick',
       entryBackToContest: 'Back to {{contest}}',
       standingBackToBoard: 'Back to the leaderboard',
