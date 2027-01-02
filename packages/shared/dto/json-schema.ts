@@ -114,6 +114,7 @@ function permitNullInNullableEnum(node: Record<string, unknown>): Record<string,
  * A nullable union converts to `{ anyOf: [...], nullable: true }`: `nullable` on a node with no
  * `type`, which Ajv refuses when Fastify builds the response serializer, failing the request
  * with a 500. Moving `nullable` onto each member, which has its own `type`, says the same thing.
+ * A member that is itself a union passes it on to its own members.
  */
 function distributeNullableOverAnyOf(node: Record<string, unknown>): Record<string, unknown> {
   const { nullable, anyOf, ...rest } = node;
@@ -122,7 +123,7 @@ function distributeNullableOverAnyOf(node: Record<string, unknown>): Record<stri
     ...rest,
     anyOf: anyOf.map((member: unknown) =>
       member !== null && typeof member === 'object' && !Array.isArray(member)
-        ? permitNullInNullableEnum({ ...(member as Record<string, unknown>), nullable: true })
+        ? permitNullInNullableEnum(distributeNullableOverAnyOf({ ...(member as Record<string, unknown>), nullable: true }))
         : member,
     ),
   };

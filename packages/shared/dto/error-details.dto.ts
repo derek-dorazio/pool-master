@@ -136,16 +136,15 @@ const ProfileFirstSourcesRefusalDetailsSchema = z.object({
   ...refusedFieldShape('pricingProfile' satisfies keyof UpdateSportLeagueRequest),
 }).describe('The details of 422 PROFILE_FIRST_SOURCES_DIFFER: always the pricing profile, the second of the pair that disagrees.');
 
-type TierProfileWriteOf<T extends PlatformTierProfileWriteRequest['type']> = Extract<PlatformTierProfileWriteRequest, { type: T }>;
+type RangesProfileWrite = Extract<PlatformTierProfileWriteRequest, { type: 'RANGES' }>;
 
-/** 422 PLATFORM_TIER_PROFILE_INVALID, on making a tier profile: the cap of an equal-groups layout, or the ranges or sources of a ranges one. */
+/** 422 PLATFORM_TIER_PROFILE_INVALID, on making a tier profile: the ranges or sources of a ranges layout. */
 const TierProfileLayoutRefusalDetailsSchema = z.object({
   ...refusedFieldShape(
-    'lastTierMax' satisfies keyof TierProfileWriteOf<'EQUAL_GROUPS'>,
-    'ranges' satisfies keyof TierProfileWriteOf<'RANGES'>,
-    'sources' satisfies keyof TierProfileWriteOf<'RANGES'>,
+    'ranges' satisfies keyof RangesProfileWrite,
+    'sources' satisfies keyof RangesProfileWrite,
   ),
-}).describe('The details of 422 PLATFORM_TIER_PROFILE_INVALID: `lastTierMax` on an EQUAL_GROUPS layout, `ranges` or `sources` on a RANGES one.');
+}).describe('The details of 422 PLATFORM_TIER_PROFILE_INVALID: `ranges` or `sources`, on a RANGES layout.');
 
 /** 409 SPORT_LEAGUE_CLUTCH_CARD_RUNNING and PROVIDER_CLUTCH_CARD_RUNNING: the Clutch Cards the change would strand. */
 const ClutchCardsRunningDetailsSchema = z.object({

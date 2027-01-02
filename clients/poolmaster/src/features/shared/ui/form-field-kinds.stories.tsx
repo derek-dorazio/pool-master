@@ -2,7 +2,7 @@ import type { StoryObj } from "@storybook/react-vite";
 import { z } from "zod";
 import { gallerySaves } from "@/test/form-gallery-sample";
 import { FormDialog } from "./form-dialog";
-import { FormChecks, FormChoice, FormEmails, LockedValue } from "./form-field-kinds";
+import { FormChecks, FormChoice, FormEmails, FormLines, LockedValue } from "./form-field-kinds";
 import { FormPage } from "./form-page";
 import { refusalOf } from "./refusal";
 import type { GalleryMeta } from "../../../../.storybook/inventory";
@@ -56,6 +56,25 @@ function GroupFieldKinds() {
   );
 }
 
+const zSendOnlyTo = z.object({ sendOnlyTo: z.array(z.string().max(254).regex(/^[^\s@]*@[A-Za-z0-9.-]+$/)).max(100) });
+
+/** A list of short texts, one a line. */
+function LinesKind() {
+  return (
+    <FormDialog
+      fields={(field) => [field.lines("sendOnlyTo", { label: "Only send to", help: "One address or domain a line: ann@example.com, or @example.com for everyone there." })]}
+      onClose={() => undefined}
+      open
+      request={(values) => ({ path: { id: "email" }, body: values })}
+      schema={zSendOnlyTo}
+      testId="lines"
+      title="Email settings"
+      values={{ sendOnlyTo: ["ann@example.com", "@example.org"] }}
+      write={gallerySaves}
+    />
+  );
+}
+
 const meta = {
   title: "Forms/Group field kinds",
   component: GroupFieldKinds,
@@ -92,6 +111,16 @@ const meta = {
         ],
       },
       {
+        piece: { FormLines },
+        kind: "primitive",
+        job: "What field.lines draws: a list of short texts a person types or pastes, one a line, a refused entry named. Drawn by the form; not exported to pages.",
+        useWhen: "Never on a screen. A screen names the kind in a frame's fields, for a list of short text entries; never for numbers, people's emails or a list of rows with parts.",
+        notWhen: [
+          { when: "a page needs a form in a dialog", use: { FormDialog } },
+          { when: "a page needs a form on a page", use: { FormPage } },
+        ],
+      },
+      {
         piece: { LockedValue },
         kind: "primitive",
         job: "What a field with locked draws: its value as fixed text behind a lock. Drawn by the form; not exported to pages.",
@@ -112,3 +141,5 @@ type Story = StoryObj<typeof meta>;
 export const GroupKinds: Story = {};
 /** The same on a phone: each press target is at least 44px high. */
 export const OnAPhone: Story = { globals: { viewport: { value: "phone", isRotated: false } } };
+/** `lines`: add "not an address" on a line of its own and press Save. The message names it; add a second and it counts the rest. */
+export const Lines: Story = { render: () => <LinesKind /> };

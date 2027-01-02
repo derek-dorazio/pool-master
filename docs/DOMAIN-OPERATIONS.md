@@ -713,7 +713,7 @@ names the profile.
 | Operation | Role | Notes |
 |---|---|---|
 | List | `rootAdmin` | `listPlatformTierProfiles`: by name, each with `sportLeagueCount`, the leagues naming it (two reads however many profiles) |
-| Create, update | `rootAdmin` | `createPlatformTierProfile`, `updatePlatformTierProfile` take the whole profile. 409 `…_NAME_TAKEN` for another profile's name; 422 `PLATFORM_TIER_PROFILE_INVALID` when `lastTierMax` is not set exactly for a `CAPPED` last tier. An edit applies to every league naming the profile from then on; an event keeps the layout it was tiered with |
+| Create, update | `rootAdmin` | `createPlatformTierProfile`, `updatePlatformTierProfile` take the whole profile. 409 `…_NAME_TAKEN` for another profile's name; `lastTierMax` is part of the request only for a `CAPPED` last tier, and required there. 422 `PLATFORM_TIER_PROFILE_INVALID` when a ranges layout's ranges or sources cannot be used. An edit applies to every league naming the profile from then on; an event keeps the layout it was tiered with |
 | Delete | `rootAdmin` | `deletePlatformTierProfile`. 409 `…_IN_USE` while any sport league names it |
 
 ### PricingProfileDefinition — `pricing-profiles`

@@ -40,8 +40,9 @@ const FIELD_BEATEN = { id: FIELD_BEATEN_ID, code: 'FIELD_BEATEN', kind: 'FIELD_B
 
 type EqualGroupsProfile = Extract<PlatformTierProfileDto, { type: 'EQUAL_GROUPS' }>;
 
-function platformTierProfile(overrides: Partial<EqualGroupsProfile> = {}): EqualGroupsProfile {
-  return { id: GOLF_ID, type: 'EQUAL_GROUPS', code: 'TIERS_6_OF_10', name: '6 tiers of 10', description: 'Six equal tiers of ten, for a golf field.', sources: ['ODDS', 'SEED', 'RANKING'], tierCount: 6, tierSize: 10, lastTier: 'ALL_REMAINING', lastTierMax: null, sportLeagueCount: 2, ...STAMPS, ...overrides };
+const ALL_REMAINING = { lastTier: 'ALL_REMAINING' } as const;
+function platformTierProfile({ lastTier = ALL_REMAINING, ...overrides }: Partial<Omit<EqualGroupsProfile, 'lastTier' | 'lastTierMax'>> & { lastTier?: typeof ALL_REMAINING | { lastTier: 'CAPPED'; lastTierMax: number } } = {}): EqualGroupsProfile {
+  return { id: GOLF_ID, type: 'EQUAL_GROUPS', code: 'TIERS_6_OF_10', name: '6 tiers of 10', description: 'Six equal tiers of ten, for a golf field.', sources: ['ODDS', 'SEED', 'RANKING'], tierCount: 6, tierSize: 10, sportLeagueCount: 2, ...STAMPS, ...overrides, ...lastTier };
 }
 
 /** The NFL's seed profile: tier 1 seeds 1 and 2, tier 2 seeds 3 and 4, tier 3 the rest. */
@@ -59,7 +60,7 @@ function seedRangesProfile(): PlatformTierProfileDto {
   };
 }
 
-function seed(platformTierProfiles: PlatformTierProfileDto[] = [platformTierProfile(), platformTierProfile({ id: CAPPED_ID, code: 'TIERS_4_OF_8_CAPPED', name: '4 tiers of 8, capped', tierCount: 4, tierSize: 8, lastTier: 'CAPPED', lastTierMax: 12, sportLeagueCount: 0 })]) {
+function seed(platformTierProfiles: PlatformTierProfileDto[] = [platformTierProfile(), platformTierProfile({ id: CAPPED_ID, code: 'TIERS_4_OF_8_CAPPED', name: '4 tiers of 8, capped', tierCount: 4, tierSize: 8, lastTier: { lastTier: 'CAPPED', lastTierMax: 12 }, sportLeagueCount: 0 })]) {
   mocks.listPlatformTierProfiles.mockResolvedValue({ data: { platformTierProfiles } });
   mocks.listPlatformScoringProfiles.mockResolvedValue({
     data: {
@@ -112,7 +113,7 @@ describe('RootAdminProfilesPage', () => {
   });
 
   it('lists every tier profile with its sources, layout and use, a capped last tier with its cap, and a ranges profile with its ranges', async () => {
-    seed([platformTierProfile(), platformTierProfile({ id: CAPPED_ID, code: 'TIERS_4_OF_8_CAPPED', name: '4 tiers of 8, capped', tierCount: 4, tierSize: 8, lastTier: 'CAPPED', lastTierMax: 12, sportLeagueCount: 0 }), seedRangesProfile()]);
+    seed([platformTierProfile(), platformTierProfile({ id: CAPPED_ID, code: 'TIERS_4_OF_8_CAPPED', name: '4 tiers of 8, capped', tierCount: 4, tierSize: 8, lastTier: { lastTier: 'CAPPED', lastTierMax: 12 }, sportLeagueCount: 0 }), seedRangesProfile()]);
     renderPage();
 
     const capped = await screen.findByTestId(`root-admin-tier-profile-${CAPPED_ID}`);
@@ -126,7 +127,7 @@ describe('RootAdminProfilesPage', () => {
   });
 
   it('shows a seeded tier profile by the name and line its code has, and one added on screen by its own name, with its line not written yet', async () => {
-    seed([platformTierProfile({ id: CAPPED_ID, code: 'TIERS_4_OF_8_CAPPED', name: '4 tiers of 8, capped', tierCount: 4, tierSize: 8, lastTier: 'CAPPED', lastTierMax: 12, sportLeagueCount: 0 }), seedRangesProfile()]);
+    seed([platformTierProfile({ id: CAPPED_ID, code: 'TIERS_4_OF_8_CAPPED', name: '4 tiers of 8, capped', tierCount: 4, tierSize: 8, lastTier: { lastTier: 'CAPPED', lastTierMax: 12 }, sportLeagueCount: 0 }), seedRangesProfile()]);
     renderPage();
 
     const seeded = await screen.findByTestId(`root-admin-tier-profile-${RANGES_ID}`);
@@ -308,14 +309,10 @@ describe('RootAdminProfilesPage', () => {
     expect(screen.queryByTestId('root-admin-tier-profile-editor-code')).not.toBeInTheDocument();
   });
 
-  it('asks a new tier profile for the most in its last tier once Capped is chosen, shows the server\'s refusal of a cap left blank under the cap field alone, and creates it with that cap', async () => {
+  it('asks a new tier profile for the most in its last tier once Capped is chosen, asks again under that field when it is left blank, sending nothing, and creates it with that cap', async () => {
     seed();
     mocks.createPlatformTierProfile
-      .mockResolvedValueOnce({
-        error: { error: { code: 'PLATFORM_TIER_PROFILE_INVALID', kind: 'VALIDATION', message: 'A capped last tier needs the most it takes.', details: { field: 'lastTierMax' } } },
-        response: { status: 422 },
-      })
-      .mockResolvedValue({ data: { platformTierProfile: platformTierProfile({ id: 'new', code: 'TIERS_5_OF_5_CAPPED', name: '5 of 5, capped', tierCount: 5, tierSize: 5, lastTier: 'CAPPED', lastTierMax: 9, sportLeagueCount: 0 }) } });
+      .mockResolvedValue({ data: { platformTierProfile: platformTierProfile({ id: 'new', code: 'TIERS_5_OF_5_CAPPED', name: '5 of 5, capped', tierCount: 5, tierSize: 5, lastTier: { lastTier: 'CAPPED', lastTierMax: 9 }, sportLeagueCount: 0 }) } });
     renderPage();
 
     await userEvent.click(await screen.findByTestId('root-admin-tier-profiles-new'));
@@ -332,8 +329,7 @@ describe('RootAdminProfilesPage', () => {
     await userEvent.selectOptions(screen.getByTestId('root-admin-tier-profile-editor-last-tier'), 'CAPPED');
     await userEvent.click(screen.getByTestId('root-admin-tier-profile-editor-save'));
     expect(await screen.findByText('Enter the most the last tier takes.')).toBeInTheDocument();
-    expect(screen.queryByText(/These tiers do not fit together/)).not.toBeInTheDocument();
-    expect(mocks.createPlatformTierProfile).toHaveBeenCalledTimes(1);
+    expect(mocks.createPlatformTierProfile).not.toHaveBeenCalled();
 
     await userEvent.type(screen.getByTestId('root-admin-tier-profile-editor-last-tier-max'), '9');
     await userEvent.click(screen.getByTestId('root-admin-tier-profile-editor-save'));

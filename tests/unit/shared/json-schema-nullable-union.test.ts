@@ -47,4 +47,25 @@ describe('zodToJsonSchema with a nullable union', () => {
     expect(withoutRules.json()).toEqual({ rules: null });
     await app.close();
   });
+
+  it('serializes null and a member of an inner union for a nullable union that holds a union, rather than failing with a 500', async () => {
+    const LayoutSchema = z.discriminatedUnion('type', [
+      z.discriminatedUnion('last', [
+        z.object({ type: z.literal('GROUPS'), last: z.literal('CAPPED'), most: z.number().int() }),
+        z.object({ type: z.literal('GROUPS'), last: z.literal('ALL') }),
+      ]),
+      z.object({ type: z.literal('RANGES'), from: z.number().int() }),
+    ]);
+    const layouts = [{ type: 'GROUPS', last: 'CAPPED', most: 4 }, { type: 'GROUPS', last: 'ALL' }, { type: 'RANGES', from: 1 }, null];
+    const app = buildTestFastify();
+    app.get<{ Querystring: { at: string } }>('/layout', {
+      schema: { response: { 200: zodToJsonSchema(z.object({ layout: LayoutSchema.nullable() })) } },
+      handler: async (request) => ({ layout: layouts[Number(request.query.at)] }),
+    });
+
+    const answers = await Promise.all(layouts.map((_layout, at) => app.inject({ method: 'GET', url: `/layout?at=${String(at)}` })));
+
+    expect(answers.map((answer) => [answer.statusCode, JSON.parse(answer.body) as unknown])).toEqual(layouts.map((layout) => [200, { layout }]));
+    await app.close();
+  });
 });
