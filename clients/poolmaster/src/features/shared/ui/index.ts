@@ -39,6 +39,7 @@ export {
   type DataGridColumnType,
   type DataGridFilter,
   type DataGridOption,
+  hasTypedText,
 } from "./data-grid-filters";
 export { Eyebrow } from "./eyebrow";
 export { FormSection } from "./form-section";
