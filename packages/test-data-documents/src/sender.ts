@@ -36,9 +36,9 @@ import {
   selectSyncProviders,
   updateSportLeague,
   writeSportLeagueProviderIdentityMappings,
-  type ActivityJobDto,
   type Client,
 } from '@poolmaster/contract/sdk';
+import { hasWorkNow } from './idle';
 import { SportEventStatus } from '@poolmaster/contract';
 import { refuseOtherPollSize, SetProvider, type DocumentSet } from './document-set';
 import { seatEvent, type SeatingRow } from './seats';
@@ -449,16 +449,6 @@ function canonical(value: unknown): string {
     return `{${Object.entries(value).filter(([, each]) => each !== undefined).sort(([a], [b]) => a.localeCompare(b)).map(([key, each]) => `${JSON.stringify(key)}:${canonical(each)}`).join(',')}}`;
   }
   return JSON.stringify(value);
-}
-
-/**
- * Whether a job has work at `now`: the one rule for waiting until jobs are idle. A job queued for
- * later has none, and neither has a running job whose items all wait for later, which the API
- * says by `waitingUntil`.
- */
-export function hasWorkNow(job: Pick<ActivityJobDto, 'status' | 'runAt' | 'waitingUntil'>, now: number): boolean {
-  if (job.status === 'RUNNING') return job.waitingUntil === null || Date.parse(job.waitingUntil) <= now;
-  return job.status === 'QUEUED' && Date.parse(job.runAt) <= now;
 }
 
 /** Waits until the league's jobs since `since` have run: its own and its events', never another league's. */

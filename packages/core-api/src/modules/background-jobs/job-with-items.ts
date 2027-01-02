@@ -204,7 +204,7 @@ export class JobItemSteps {
     const listed = await unitOfWork.run(async () => {
       const items = await starts.runJobHandler(() => handler.list(payload, context));
       // An item is named by its subject, once: a list naming one twice would save fewer rows than it counts.
-      const subjects = new Set(items.map(({ subject }) => `${subject.kind ?? ''}:${subject.id ?? ''}:${subject.code ?? ''}`));
+      const subjects = new Set(items.map(({ subject }) => JSON.stringify([subject.kind, subject.id, subject.code])));
       if (subjects.size !== items.length) throw new PermanentBackgroundJobError(`The list of job ${job.id} names a subject more than once`);
       if (!await jobs.markListed(job, items, this.options.now())) throw new ClaimLostError();
       return items.length;
