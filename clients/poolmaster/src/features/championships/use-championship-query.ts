@@ -69,15 +69,6 @@ export function championshipCalendarQueryOptions(leagueId: string) {
   });
 }
 
-/**
- * The league's championship calendar (#2021): its years open and closed, the year it is in now and
- * what holds each open year open. A screen that only names the current year reads
- * `useCurrentChampionshipYear`; either way a year comes from the API, never the clock.
- */
-export function useChampionshipCalendarQuery(leagueId: string) {
-  return useQuery(championshipCalendarQueryOptions(leagueId));
-}
-
 /** The championship year the league is in now (#3979), for a screen that shows no calendar; null until it answers, and for a league with none. */
 export function useCurrentChampionshipYear(leagueId: string): number | null {
   return useQuery({

@@ -10,11 +10,11 @@ export const PUBLIC_PAGES = {
     purpose: 'What each league plan allows, adds and costs, side by side, for anyone deciding whether to start a league or move one to another plan.',
   },
   // A contest-type page, not an event page: its address was kept (rules/ux-rules.md §13 item 7).
-  clutchCard: { path: '/play/clutch-card', guard: 'anyone', title: 'page.pageNames.clutchCard', head: 'ownedByPage' },
-  eventPage: { path: '/play/:sportUrlSegment/:sportLeagueUrlSegment/:urlSegment', guard: 'anyone', title: 'page.pageNames.eventPage', head: 'ownedByPage' },
+  clutchCard: { path: '/play/clutch-card', guard: 'anyone', title: 'page.pageNames.clutchCard', head: 'ownedByPage', purpose: 'Where someone new to Clutch Cards learns what one is, which are coming, and starts a pool for the next.' },
+  eventPage: { path: '/play/:sportUrlSegment/:sportLeagueUrlSegment/:urlSegment', guard: 'anyone', title: 'page.pageNames.eventPage', head: 'ownedByPage', purpose: 'Where an ad, an email or a shared link about one event lands: what the event is, every way to play it, and a start.' },
   // An event page's address from before its sport league was in it; its page moves the link on to the page's own.
-  eventPageOldAddress: { path: '/play/:sportUrlSegment/:urlSegment', guard: 'anyone', title: 'page.pageNames.eventPage', head: 'ownedByPage' },
-  start: { path: '/start', guard: 'anyone', title: 'page.pageNames.start' },
+  eventPageOldAddress: { path: '/play/:sportUrlSegment/:urlSegment', guard: 'anyone', title: 'page.pageNames.eventPage', head: 'ownedByPage', purpose: 'Keeps old links to an event page working by moving them on to its address.' },
+  start: { path: '/start', guard: 'anyone', title: 'page.pageNames.start', purpose: 'Where every event page button goes: it takes a visitor to sign up, and a commissioner to the league they start the contest in.' },
   forgotPassword: { path: '/forgot-password', guard: 'anyone', title: 'page.pageNames.forgotPassword' },
   resetPassword: { path: '/reset-password', guard: 'anyone', title: 'page.pageNames.resetPassword' },
   undoEmailChange: { path: '/undo-email-change', guard: 'anyone', title: 'page.pageNames.undoEmailChange' },

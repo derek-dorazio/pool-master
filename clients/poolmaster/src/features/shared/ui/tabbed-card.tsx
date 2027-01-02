@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { PageTabs } from "./page-tabs";
 import { Tabs, TabsContentFrame } from "./tabs";
-import { PanelCard, Tile } from "./tile";
+import { PanelCard } from "./tile";
 
 export type TabbedCardTab = {
   label: string;
@@ -12,22 +12,12 @@ export type TabbedCardTab = {
 };
 
 /**
- * A card whose views switch by quiet underlined `PageTabs` along its top, such as Sign in /
- * Create account. Only the open view is drawn. It has the one 8px content corner;
- * `PanelTabbedCard` is the same card as a panel that stands apart from the page.
+ * A panel whose views switch by quiet underlined `PageTabs` along its top, such as Sign in /
+ * Create account. Only the open view is drawn. It is a `PanelCard`, with the panel corner
+ * (rules/ux-rules.md names where).
  *
- * - Props that matter: `tabs`, `value`, `onValueChange`. `PanelTabbedCard` is the same card as a
- *   panel that stands apart from the page.
+ * - Props that matter: `tabs`, `value`, `onValueChange`.
  */
-export function TabbedCard(props: TabbedCardProps) {
-  return (
-    <Tile data-testid={props.testId} padding="none">
-      <TabbedCardViews {...props} />
-    </Tile>
-  );
-}
-
-/** A `TabbedCard` drawn as a `PanelCard`, with the panel corner (rules/ux-rules.md names where). */
 export function PanelTabbedCard(props: TabbedCardProps) {
   return (
     <PanelCard data-testid={props.testId} padding="none">

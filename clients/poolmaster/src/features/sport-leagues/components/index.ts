@@ -6,9 +6,9 @@ export { SportLeagueChooser } from './sport-league-chooser';
 export {
   sportLeagueChoiceObject,
   sportLeagueChoiceSearch,
+  useOneSportLeague,
   useSportLeagueChoice,
   type FilterableLeague,
   type FilterableSport,
   type SportLeagueChoice,
-  type SportLeagueMark,
 } from './sport-league-choice';

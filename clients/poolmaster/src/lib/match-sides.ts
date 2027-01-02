@@ -1,5 +1,5 @@
 import { HomeAway, MatchSideOutcome } from '@poolmaster/contract';
-import type { GamePicksResponse, ScheduledGameDto, SportEventRoundMatchDto, SportEventRoundMatchSideDto } from './api';
+import type { ScheduledGameDto, SportEventRoundMatchDto, SportEventRoundMatchSideDto } from './api';
 
 /**
  * Reading a match on its sides (#2184): each side by its number, the team on it, how it came out, and
@@ -8,7 +8,6 @@ import type { GamePicksResponse, ScheduledGameDto, SportEventRoundMatchDto, Spor
  */
 
 type MatchSides = Pick<SportEventRoundMatchDto, 'sides'>;
-type GamePickSideDto = GamePicksResponse['games'][number]['sides'][number];
 
 /** A match's side by its number. */
 function sideOn(match: MatchSides, sideNumber: number): SportEventRoundMatchSideDto | undefined {
@@ -69,9 +68,4 @@ function billInOrder<Side extends { sideNumber: number }>(sides: readonly Side[]
 export function billedSides(match: Pick<SportEventRoundMatchDto, 'sides' | 'games'>): BilledSides<SportEventRoundMatchSideDto> {
   const game = gameOne(match);
   return billInOrder(match.sides, (side) => game?.sides.find((each) => each.sideNumber === side.sideNumber)?.homeAway ?? HomeAway.NONE);
-}
-
-/** The two sides of a game whose read says where each plays (a pick screen's, #2016, a pick'em board's, a squares game choice's), as a schedule bills them. */
-export function billedPickSides<Side extends Pick<GamePickSideDto, 'sideNumber' | 'homeAway'>>(game: { sides: readonly Side[] }): BilledSides<Side> {
-  return billInOrder(game.sides, (side) => side.homeAway);
 }

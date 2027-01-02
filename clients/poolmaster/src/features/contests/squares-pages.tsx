@@ -4,7 +4,6 @@ import type { ContestDetailDto, SquaresBoardResponse } from '@/lib/api';
 import { LeaderboardFrame } from './components';
 import { SquaresBoardView } from './squares-board-view';
 import { useSquaresBoardQuery } from './use-squares-board';
-import { useContestLeague } from './use-contest-league';
 import { useLinkedEntry } from './use-linked-entry';
 
 /** A squares contest's rules sentence, once its board has loaded with the box limit. */
@@ -19,7 +18,6 @@ function squaresRules(board: SquaresBoardResponse | undefined) {
  */
 export function SquaresLeaderboard({ contest }: { contest: ContestDetailDto }) {
   const boardQuery = useSquaresBoardQuery(contest);
-  const { viewer } = useContestLeague(contest.leagueId);
   const linkedEntry = useLinkedEntry();
 
   return (
@@ -29,7 +27,7 @@ export function SquaresLeaderboard({ contest }: { contest: ContestDetailDto }) {
       rules={squaresRules(boardQuery.data)}
     >
       <SquaresBoardView
-        canManage={viewer.managesLeague}
+        canManage={contest.canManage}
         contest={contest}
         linkedEntryId={linkedEntry.entryId}
         myEntryIds={contest.myEntryIds}
