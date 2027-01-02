@@ -55,7 +55,7 @@ export const Tones: Story = {
       <Text as="p" tone="default">Default</Text>
       <Text as="p" tone="muted">Muted</Text>
       <Text as="p" tone="danger">Danger</Text>
-      <Text as="p" tone="primary">Primary</Text>
+      <Text as="p" tone="accent">Accent</Text>
     </div>
   ),
 };
