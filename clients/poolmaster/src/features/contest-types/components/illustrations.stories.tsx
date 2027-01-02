@@ -1,6 +1,6 @@
 import type { StoryObj } from '@storybook/react-vite';
 import { ContestType, Sport } from '@poolmaster/contract';
-import { Icon, OneLineRow, Row, StepStrip } from '@/features/shared/ui';
+import { Icon, OneLineRow, Row, Stack, StepStrip } from '@/features/shared/ui';
 import type { GalleryMeta } from '../../../../.storybook/inventory';
 import { HowItWorksStrip } from './how-it-works';
 import { FormatIllustration, SportIllustration, StepIllustration } from './illustrations';
@@ -56,6 +56,11 @@ export const EveryContestType: Story = {
 
 /** Across a tile, as How to Play draws it. */
 export const AcrossATile: Story = { args: { size: 'tile' } };
+
+/** On an open tile, which is as wide as the grid: every drawing is whole and centred. */
+export const OnAnOpenTile: Story = {
+  render: () => <Stack>{Object.values(ContestType).map((contestType) => <FormatIllustration contestType={contestType} key={contestType} size="openTile" />)}</Stack>,
+};
 
 /** Every sport's round mark, on one line. */
 export const EverySport: Story = {

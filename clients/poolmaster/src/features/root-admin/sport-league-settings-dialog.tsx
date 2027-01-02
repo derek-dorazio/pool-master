@@ -15,9 +15,9 @@ import {
   showToast,
   type Fact,
 } from '@/features/shared/ui';
-import { errorDetailsOf } from '@poolmaster/contract/error-details';
+import { errorDetailsOf, refusedFieldOf } from '@poolmaster/contract/error-details';
 import { displayString, enumLabel, profileWords } from '@poolmaster/contract/display-strings';
-import { extractErrorMessage, hasErrorCode, errorAnswerOf } from '@/lib/errors';
+import { extractErrorMessage, errorAnswerOf } from '@/lib/errors';
 import { ratingProfileWords } from './rating-profile-format';
 import { scoringProfileWords } from './scoring-profile-format';
 import { usePlatformRatingProfilesQuery, usePlatformScoringProfilesQuery, usePlatformTierProfilesQuery, usePricingProfilesQuery } from './use-profiles';
@@ -156,9 +156,9 @@ function LoadedSettingsDialog({ onClose, sportLeague }: { onClose: () => void; s
     { id: 'platformRatingProfile', label: 'Rating profile', value: platformRatingProfileName, testId: 'root-admin-sport-league-settings-rating-profile' },
   ];
 
-  // The league's two profiles must start with the same source (#2160): the refusal shows under the
-  // pricing profile, the second of the pair, rather than above the form.
-  const profilesDisagree = hasErrorCode(updateMutation.error, 'PROFILE_FIRST_SOURCES_DIFFER');
+  // The league's two profiles must start with the same source (#2160): the API names the pricing
+  // profile, so the refusal shows under it rather than above the form.
+  const isPricingProfileRefused = refusedFieldOf(errorAnswerOf(updateMutation.error)) === 'pricingProfile';
   // A tier profile that leaves a playoff tier short (#4367) is refused under the tier profile, by the tier the API names.
   const smallTier = errorDetailsOf('PLATFORM_TIER_PROFILE_TIER_TOO_SMALL', errorAnswerOf(updateMutation.error));
 
@@ -172,7 +172,7 @@ function LoadedSettingsDialog({ onClose, sportLeague }: { onClose: () => void; s
     <DetailEditModal
       editLabel="Change status and profiles"
       canSave={form.formState.isValid && form.formState.isDirty}
-      error={profilesDisagree || smallTier !== undefined ? null : updateMutation.error}
+      error={isPricingProfileRefused || smallTier !== undefined ? null : updateMutation.error}
       errorFallback="We could not save these settings."
       facts={facts}
       isPending={updateMutation.isPending}
@@ -216,7 +216,7 @@ function LoadedSettingsDialog({ onClose, sportLeague }: { onClose: () => void; s
             ))}
           </Select>
         </FormField>
-        <FormField error={profilesDisagree ? displayString('error.PROFILE_FIRST_SOURCES_DIFFER') : undefined} label="Pricing profile">
+        <FormField error={isPricingProfileRefused ? extractErrorMessage(updateMutation.error) : undefined} label="Pricing profile">
           <Select data-testid="root-admin-sport-league-settings-pricing-profile-input" {...form.register('pricingProfile')}>
             {(pricingProfilesQuery.data ?? []).length === 0
               ? <option value={current.pricingProfile}>{enumLabel('PricingProfile', current.pricingProfile)}</option>
