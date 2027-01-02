@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useContext, useEffect, useRef, useState } from "react";
+import { EmailedLinkContext } from "@/lib/emailed-link";
 import { useWaitingGroupOf, useWrite, waitsWith, type ApiWrite, type WriteOutcome, type WriteRequest } from "@/lib/api-writes";
 import type { AskedQuestionProps } from "./modal-templates";
 import { useRefusalMessage } from "./use-refusal-message";
@@ -49,6 +50,8 @@ export function useAskedWrite<TAnswer, TRequest extends WriteRequest, TShown>(
   // The writes that wait with this one (a Submit and its picks) share one refusal message, and hold each other's presses.
   const group = useWaitingGroupOf(action.write);
   const refusalMessage = useRefusalMessage(waitsWith(action.write));
+  // A page opened from an emailed link shows a refusal in its own card, not in the app-level message.
+  const linked = useContext(EmailedLinkContext);
   const isHeld = group.isWaitedOn && !write.isPending;
 
   // The next run of any write in the group takes this piece's last refusal away: a Submit's
@@ -62,17 +65,22 @@ export function useAskedWrite<TAnswer, TRequest extends WriteRequest, TShown>(
     if (isSent.current || group.isAnyRunning()) return;
     isSent.current = true;
     refusalMessage.clear();
+    linked?.says(null);
     // `run` takes `shown` only for a definition that types one; the action's own type has already held the caller to that.
     const send: (request: TRequest, shown: TShown) => Promise<WriteOutcome<TAnswer>> = write.run;
     const outcome = await send(request, shown);
     isSent.current = false;
     if (asks === undefined) onRunEnd?.();
     if (!outcome.saved) {
+      // The page is turning into its dead-link state, which says why.
+      if (outcome.isSaidByPage) return;
       // With no question open, or one the reread may take away with its row, there is nowhere in place
-      // to say it: the app-level message does, and stays.
+      // to say it: an emailed link's page does, and elsewhere the app-level message, which stays.
       const outlivesItsQuestion = asks !== undefined && action.write.effects.rereadsWhenRefused !== undefined;
       if (outlivesItsQuestion) setIsAsking(false);
-      if (asks === undefined || outlivesItsQuestion) refusalMessage.show(outcome.refusal, undefined, group.latestRunNow());
+      if (asks !== undefined && !outlivesItsQuestion) return;
+      if (linked !== null) linked.says(outcome.refusal);
+      else refusalMessage.show(outcome.refusal, undefined, group.latestRunNow());
       return;
     }
     setIsAsking(false);

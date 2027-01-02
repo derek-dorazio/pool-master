@@ -3337,7 +3337,6 @@ export const enUS = {
       undoEmailChangeSetANew: 'Set a new password',
       undoEmailChangeEveryoneIsSigned: 'Everyone is signed out and the old password no longer works. Set a new one to sign in.',
       undoEmailChangeYourEmailAddress: 'Your email address is back',
-      undoEmailChangePuttingItBack: 'Putting it back...',
       undoEmailChangePutMyAddress: 'Put my address back',
       undoEmailChangeEveryoneIsSigned2: "Everyone is signed out, you included, and you'll set a new password.",
       undoEmailChangePutYourEmail: 'Put your email address back',

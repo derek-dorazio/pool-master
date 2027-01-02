@@ -8,9 +8,10 @@ import {
   type QueryKey,
   type UseMutationOptions,
 } from '@tanstack/react-query';
-import { useCallback, useId, useMemo, useState } from 'react';
+import { useCallback, useContext, useId, useMemo, useState } from 'react';
 import { displayString } from '@poolmaster/contract/display-strings';
-import { ApiError, ApiUnexpectedAnswerError, isRefusal, refusalWordsOf, type ExtractErrorMessageOptions } from './errors';
+import { EmailedLinkContext } from './emailed-link';
+import { ApiError, ApiUnexpectedAnswerError, isDeadLink, isRefusal, refusalWordsOf, type ExtractErrorMessageOptions } from './errors';
 import { getLogger } from './logger';
 import { showToast, type ToastMessage } from './toast-store';
 
@@ -401,7 +402,10 @@ export type SavedInPlace = { readonly isShown: boolean; readonly [madeByUseWrite
  * gone by then (a row the refusal removed) or which puts it on the form's fields. `refusal` is
  * the same reason in words, for a shared piece that says it in the app-level message.
  */
-export type WriteOutcome<TAnswer> = { saved: true; answer: TAnswer } | { saved: false; error: Error; refusal: string };
+export type WriteOutcome<TAnswer> =
+  | { saved: true; answer: TAnswer }
+  /** `isSaidByPage`: the page around the press turns into its dead-link state, so the piece says nothing of its own. */
+  | { saved: false; error: Error; refusal: string; isSaidByPage?: true };
 
 type Run<TAnswer, TRequest, TShown> = undefined extends TShown
   ? (request: TRequest) => Promise<WriteOutcome<TAnswer>>
@@ -458,6 +462,7 @@ function useWriteAs<TAnswer, TRequest extends WriteRequest, TShown>(
   runner: string,
 ): WriteAction<TAnswer, TRequest, TShown> & { savedInPlace: SavedInPlace } {
   const queryClient = useQueryClient();
+  const onDeadLink = useContext(EmailedLinkContext)?.dies ?? null;
   const options = useMemo((): UseMutationOptions<TAnswer, Error, Sent<TAnswer, TRequest, TShown>, (() => void) | undefined> => {
     const { effects, saved } = write;
     const send = write.mutationOf().mutationFn;
@@ -515,12 +520,14 @@ function useWriteAs<TAnswer, TRequest extends WriteRequest, TShown>(
           logger.error({ action: `${effects.log.action}.effectsFailed`, data: idsOf(request), err: fault }, 'A refused write could not finish its own follow-ups');
         } finally {
           // Whatever a definition's functions do, the press is always answered.
-          settle({ saved: false, error, refusal: refusalWords(error, write.refused, request, shown) });
+          const saysDeadLink = onDeadLink !== null && isDeadLink(error);
+          settle({ saved: false, error, refusal: refusalWords(error, write.refused, request, shown), ...(saysDeadLink ? { isSaidByPage: true } : {}) });
+          if (saysDeadLink) onDeadLink();
         }
         await rereads;
       },
     };
-  }, [queryClient, runner, write]);
+  }, [onDeadLink, queryClient, runner, write]);
 
   const { error, isPending, isSuccess, mutate, reset, variables } = useMutation(options);
   const run = useCallback(

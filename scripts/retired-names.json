@@ -1858,7 +1858,7 @@
   "DetailEditModal": 57,
   "PanelTabbedCard": 8,
   "TabbedCard": 1,
-  "useInvalidatingMutation": 60,
+  "useInvalidatingMutation": 58,
   "useMutationActionWorkflow": 11,
   "finishSteps": 0,
   "renameEntryWrite": 0,

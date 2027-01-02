@@ -512,7 +512,9 @@ no read says so with an empty list.
 
 1. **Template**: the one page template it stands on. These are `Page`, `FormPage`, `ListPage` and
    `StatusPage` in `features/shared/ui`, `PublicInviteJoinPage` and `LandingPage` beside them, and
-   `ContestPageFrame` and `ContestEntryFrame` in `features/contests`.
+   `ContestPageFrame` and `ContestEntryFrame` in `features/contests`. A page opened from an emailed
+   link that can die (reset password, undo email change, unsubscribe) stands inside
+   `EmailedLinkPage`, which draws the dead-link page itself.
 2. **Pieces**: each section, and the composite that draws it.
 3. **Reads and writes**: the generated operation behind each.
 4. **Built first**: each component change the page needs, approved and merged before the page
