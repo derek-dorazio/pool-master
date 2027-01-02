@@ -37,6 +37,8 @@ afterAll(async () => {
 beforeEach(async () => {
   await cleanupTestData();
   await getPrisma().backgroundJob.deleteMany();
+  // The counts include the kinds of email that failed (#4595); another suite may have left some.
+  await getPrisma().emailMessage.deleteMany();
 });
 
 const DAY_MS = 24 * 60 * 60_000;
