@@ -1,5 +1,5 @@
-import { render, screen } from '@testing-library/react';
-import { MemoryRouter, useLocation, useNavigationType } from 'react-router';
+import { fireEvent, render, screen } from '@testing-library/react';
+import { MemoryRouter, useLocation, useNavigate, useNavigationType } from 'react-router';
 import { describe, expect, it } from 'vitest';
 import { useOneSportLeague } from './index';
 
@@ -16,12 +16,16 @@ const MENU: Parameters<typeof useOneSportLeague>[0] = {
 /** A page that always shows one league, its address, and how it last got there. */
 function Page({ menu = MENU }: { menu?: typeof MENU }) {
   const { sport, league: shown } = useOneSportLeague(menu);
-  const { search } = useLocation();
+  const { pathname, search } = useLocation();
+  const arrived = useNavigationType();
+  const navigate = useNavigate();
+  if (pathname === '/before') return <p>The page before</p>;
   return (
     <>
+      <button onClick={() => void navigate(-1)} type="button">Back</button>
       <p data-testid="shown">{`${sport?.urlSegment ?? 'none'}/${shown?.urlSegment ?? 'none'}`}</p>
       <p data-testid="address">{search}</p>
-      <p data-testid="arrived">{useNavigationType()}</p>
+      <p data-testid="arrived">{arrived}</p>
     </>
   );
 }
@@ -45,13 +49,23 @@ describe('useOneSportLeague', () => {
   it.each([
     ['by id', '/?template=t1&sportLeague=id-gone', '?template=t1&sport=hockey&league=nhl'],
     ['by a sport it does not offer', '/?sport=curling&league=slam', '?sport=hockey&league=nhl'],
+    ['by a sport it does not offer and no league', '/?sport=curling', '?sport=hockey&league=nhl'],
     ['by a league its sport does not have', '/?sport=golf&league=gone', '?sport=golf&league=lpga'],
-  ])('corrects in place a link that names a league no longer offered %s, so Back does not return to it', (_how, link, corrected) => {
+  ])('corrects in place a link that names a league no longer offered %s', (_how, link, corrected) => {
     renderPage(link);
 
     expect(screen.getByTestId('address')).toHaveTextContent(corrected);
     expect(screen.getByTestId('arrived')).toHaveTextContent('REPLACE');
     expect(screen.getByTestId('shown')).toHaveTextContent(corrected.replace(/.*sport=(.*)&league=(.*)/, '$1/$2'));
+  });
+
+  it('goes back from a corrected address to the page before, not to the dead link', async () => {
+    render(<MemoryRouter initialEntries={['/before', '/?sport=curling']} initialIndex={1}><Page /></MemoryRouter>);
+    expect(screen.getByTestId('address')).toHaveTextContent('?sport=hockey&league=nhl');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+
+    expect(await screen.findByText('The page before')).toBeInTheDocument();
   });
 
   it('shows none and changes nothing while there is no menu to choose from', () => {
