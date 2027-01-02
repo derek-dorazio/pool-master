@@ -300,6 +300,13 @@ export interface NextSquaresLock {
   locksAt: Date;
 }
 
+/** One match's round and where its winner goes (`SportEventRoundMatchRepository.findMatchLinks`). */
+export interface SportEventMatchLink {
+  roundNumber: number;
+  /** Null for a match that sends its winner nowhere. */
+  advancesToMatchId: string | null;
+}
+
 export interface SportEventRoundMatchRepository {
   /**
    * How many head-to-head matches each of these events has (#3964), counted by the database: one
@@ -535,6 +542,14 @@ export interface SportEventRoundMatchRepository {
    * matches, one call after another (use `findResultsInRound`, or `findResultsBySportEvent`).
    */
   findMatchResults(sportEventRoundMatchId: string): Promise<SportEventRoundMatchResults | null>;
+  /**
+   * Each head-to-head match of one event as its bracket's shape is told (#3284): its round and the
+   * match its winner goes to, in no order. Called by: `EventResultsReader.matchResults`, which
+   * asks whether the event's games form a bracket (`formsNoBracket`), a rule about every match.
+   *
+   * Don't use for: a match's sides, slot or results (use `findShapesBySportEvents` or `findMatchResults`).
+   */
+  findMatchLinks(sportEventId: string): Promise<SportEventMatchLink[]>;
   /**
    * One round's head-to-head matches with their results (#4052), in match-number order. For whether a
    * round can be called off, which reads each Game's status and whether it holds a period score.

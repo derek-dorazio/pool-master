@@ -563,6 +563,8 @@ describe('PrismaBracketSeatRepository, and the readers that join its seats to th
       expect(read?.seats.map((seat) => [seat.slotId, seat.seed, seat.matchNumber, seat.participantId])).toEqual([1, 2, 3, 4].map((seed) => [playoff.semifinalId, seed, Math.ceil(seed / 2), null]));
       expect(read?.seedGroups).toEqual([{ id: playoff.groupId, code: 'LEAGUE', name: 'Seat League', conferenceId: null, namedPerSeason: false, seasonName: null }]);
       expect(read?.teams).toEqual(playoff.teams.map((participantId, index) => ({ participantId, name: `Seat Team ${String(index + 1)}`, conferenceId: playoff.conferenceId, feedId: null })));
+      // Every slot of the competition in play order, the final too, though no seat is on it: what the bracket is drawn on (#3407).
+      expect(read?.competitionSlots.map(({ kindDefinition }) => kindDefinition.code)).toEqual([SlotKind.SEMIFINAL, SlotKind.FINAL]);
       // A league with no selected provider has no provider seeds to load.
       expect(read).toMatchObject({ providerSeeds: ProviderPlayoffSeeds.NOT_SENT, providerSeasonId: null });
     });

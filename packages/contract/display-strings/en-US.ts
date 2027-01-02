@@ -587,6 +587,11 @@ export const enUS = {
       SLOT_VALUATION: 'Tier',
       EVENT: 'Event',
     },
+    FactValueSource: {
+      FEED: 'From the feed',
+      SYSTEM: 'Calculated',
+      ADMIN: 'Entered by an admin',
+    },
     AdminOverrideKind: {
       FILL: 'Fill',
       CORRECTION: 'Correction',

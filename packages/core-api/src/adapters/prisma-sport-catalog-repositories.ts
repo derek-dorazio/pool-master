@@ -1982,6 +1982,12 @@ export class PrismaSportEventParticipantRepository implements SportEventParticip
     return rows.map(({ standing, ...entry }) => ({ entry, standing, fieldResults: fieldResults.get(entry.id) ?? [] }));
   }
 
+  async findCompetitorNames(ids: readonly string[]): Promise<ReadonlyMap<string, string>> {
+    if (ids.length === 0) return new Map();
+    const rows = await this.prisma.sportEventParticipant.findMany({ relationLoadStrategy: 'join', where: { id: { in: [...new Set(ids)] } }, select: { id: true, participant: COMPETITOR_NAME_SELECT } });
+    return new Map(rows.map(({ id, participant }) => [id, competitorNameOf(participant).name]));
+  }
+
   async findBracketTeams(sportEventIds: readonly string[]): Promise<BracketTeam[]> {
     if (sportEventIds.length === 0) return [];
     const [rows, seatSeeds] = await Promise.all([

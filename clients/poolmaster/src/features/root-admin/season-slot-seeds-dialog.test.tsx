@@ -47,6 +47,8 @@ describe('A Season slot\'s seeds', () => {
       { id: 'seat-2', seedGroupId: 'league', groupSetPerSeason: false, seed: 2, matchNumber: 1, participantId: null, choices: [{ participantId: 'p-owls', name: 'Owls' }, { participantId: 'p-hawks', name: 'Hawks' }], groupChoices: [] },
     ],
     providerSeeds: 'NOT_SENT' as const,
+    bracketGames: [],
+    bracketUnreadableSlot: null,
   };
 
   it('offers Seeds only on a slot with bracket seats, and sets a seat to one of the Season\'s teams its group allows before any event exists', async () => {

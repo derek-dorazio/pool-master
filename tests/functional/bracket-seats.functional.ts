@@ -215,6 +215,15 @@ describe('SDK Functional: a Season slot\'s bracket seats', () => {
     const filled = expectDefined((await getEvent({ client: a, path: { eventId } })).data).event.releaseChecks ?? [];
     expect(filled.find((check) => check.key === 'SEATS_FILLED')).toMatchObject({ passed: true, value: { emptySeats: 0, unnamedSeedGroups: [] } });
 
+    // The seats read says which seats meet, and in which round (#3407).
+    const drawn = expectDefined((await getSeasonSlotBracketSeats({ client: a, path: { seasonSlotId: semifinal.id } })).data).slot;
+    expect(drawn.bracketUnreadableSlot).toBeNull();
+    expect(drawn.bracketGames.map(({ roundNumber, matchNumber, isFinal, sides }) => [roundNumber, matchNumber, isFinal, sides.map(({ seed, team, choosableSeatId }) => [seed, team?.id ?? null, choosableSeatId])])).toEqual([
+      [1, 1, false, [[1, teamOf('Owls'), seatOf(1)], [4, teamOf('Doves'), seatOf(4)]]],
+      [1, 2, false, [[2, teamOf('Hawks'), seatOf(2)], [3, teamOf('Crows'), seatOf(3)]]],
+      [2, 1, true, [[null, null, null], [null, null, null]]],
+    ]);
+
     await db.sportEvent.update({ where: { id: eventId }, data: { status: 'SCHEDULED' } });
     expect(expectDefined((await getSeasonSlotBracketSeats({ client: a, path: { seasonSlotId: semifinal.id } })).data).slot.editable).toBe(false);
     expectFunctionalError(
@@ -328,6 +337,10 @@ describe('SDK Functional: a Season slot\'s bracket seats', () => {
     });
     const checks = expectDefined((await getEvent({ client: a, path: { eventId } })).data).event.releaseChecks ?? [];
     expect(checks.find((check) => check.key === 'SEATS_FILLED')).toMatchObject({ passed: true, value: { emptySeats: 0 } });
+    // The bracket names both play-in teams on the seat their game fills, which no one may choose a team for.
+    const fedSide = expectDefined((await getSeasonSlotBracketSeats({ client: a, path: { seasonSlotId: semifinal.id } })).data).slot.bracketGames.flatMap((game) => game.sides).find((side) => side.seatId === seatOf(4));
+    expect(fedSide).toMatchObject({ seed: 4, team: null, choosableSeatId: null });
+    expect(fedSide?.playInTeams.map((team) => team.id).sort()).toEqual([teamIds[3], teamIds[4]].sort());
   });
 });
 

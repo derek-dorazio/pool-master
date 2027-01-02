@@ -39,6 +39,7 @@ import { testDomainEvents } from '../../support/domain-events';
 import { inUnitOfWork } from '../../../packages/core-api/src/core/unit-of-work';
 import { OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
 import { kindDefinitionOf } from '../../support/slot-kind-definitions';
+import { competitionSlot } from '../../support/competition-slots';
 
 const EVENT_ID = 'event-1';
 const LEAGUE_ID = 'league-1';
@@ -80,7 +81,7 @@ function season(
   event: SeasonSlotBracketSeats['event'],
   provider: Pick<SeasonSlotBracketSeats, 'providerSeeds' | 'providerSeasonId'> = { providerSeeds: ProviderPlayoffSeeds.NOT_SENT, providerSeasonId: '2025' },
 ): SeasonSlotBracketSeats {
-  return { seasonSlotId: 'SF', sportLeagueId: LEAGUE_ID, slotKind: SlotKind.SEMIFINAL, slotKinds: new Map([['SF', SlotKind.SEMIFINAL]]), playInLinks: [], event, sportLeagueSeasonCompetitionId: 'season-competition', sportLeagueCompetitionId: 'competition', seats, seedGroups: [seasonGroup('LEAGUE', 'League', null)], teams: TEAMS, seasonGroupSeatIds: new Set(), provider: { id: 'provider', code: ProviderCode.BALLDONTLIE }, providerGroupValues: new Map(), providerGroupValuesOfOtherCompetitions: new Set(), ...provider };
+  return { seasonSlotId: 'SF', sportLeagueId: LEAGUE_ID, slotKind: SlotKind.SEMIFINAL, competitionSlots: [competitionSlot('SF', SlotKind.SEMIFINAL)], playInLinks: [], event, sportLeagueSeasonCompetitionId: 'season-competition', sportLeagueCompetitionId: 'competition', seats, seedGroups: [seasonGroup('LEAGUE', 'League', null)], teams: TEAMS, seasonGroupSeatIds: new Set(), provider: { id: 'provider', code: ProviderCode.BALLDONTLIE }, providerGroupValues: new Map(), providerGroupValuesOfOtherCompetitions: new Set(), ...provider };
 }
 
 const SENT = { providerSeeds: ProviderPlayoffSeeds.SENT, providerSeasonId: '2025' };
@@ -355,6 +356,7 @@ describe('BracketSeatService', () => {
       seats: [1, 2, 3, 4].map((seed) => ({ id: `SF-LEAGUE-${String(seed)}`, seedGroupId: 'LEAGUE', groupSetPerSeason: false, seed, matchNumber: seed === 1 || seed === 4 ? 1 : 2, startingSideNumber: seed <= 2 ? 1 : 2, participantId: null,
         // A league-wide group's seat, every seat empty: each offers every Season team (#3295).
         choices: TEAMS.map((team) => ({ participantId: team.participantId, name: team.name })), groupChoices: [] })),
+      bracket: { unreadableSlot: null, games: [expect.objectContaining({ matchNumber: 1 }), expect.objectContaining({ matchNumber: 2 })] },
       playInLinks: [],
       providerSeeds: ProviderPlayoffSeeds.NOT_SENT,
     });
@@ -631,7 +633,7 @@ describe('a root admin\'s Season play-in links (10h.2f.2)', () => {
     ...season(SEATS, event),
     seasonSlotId: 'PI',
     slotKind: SlotKind.PLAY_IN,
-    slotKinds: new Map([['PI', SlotKind.PLAY_IN], ['SF', SlotKind.SEMIFINAL]]),
+    competitionSlots: [competitionSlot('PI', SlotKind.PLAY_IN), competitionSlot('SF', SlotKind.SEMIFINAL)],
   });
   const match = (id: string, roundNumber: number, matchNumber: number, status: MatchStatus = MatchStatus.SCHEDULED) => ({ id, roundNumber, matchNumber, status, slot: { seasonSlotId: roundNumber === 1 ? 'PI' : 'SF' } }) as SportEventRoundMatchResults;
   const MATCHES = [match('pi-1', 1, 1), match('sf-1', 2, 1), match('sf-2', 2, 2)];

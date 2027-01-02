@@ -9,9 +9,10 @@
 import type { ClientFor, TransactionClientFor } from '../composition/model-owners';
 import type { Prisma } from '@prisma/client';
 import { randomUUID } from 'node:crypto';
-import type { FieldGameRepository, FieldGameSideKey, FieldGameWrite, FieldResultsApply, FieldResultsWritten, FieldRound, FieldRoundGame, FieldRoundGameInSlot, FieldSideResult, FieldSideResultWritten, FieldStanding, AdminOverrideSyncEffectWriter, BackgroundJobRepository, ProviderSyncFindingRepository } from '@poolmaster/shared/db';
+import type { FieldGameRepository, FieldGameSideKey, FieldGameWrite, FieldResultsApply, FieldResultsWritten, FieldRound, FieldRoundGame, FieldRoundGameInSlot, FieldRoundResults, FieldSideResult, FieldSideResultWritten, FieldStanding, AdminOverrideSyncEffectWriter, BackgroundJobRepository, ProviderSyncFindingRepository } from '@poolmaster/shared/db';
 import { HomeAway, MatchStatus, matchStatusMoveFrom, matchStatusMoveTo, atMostOne, isRoundCalledOff, isTestEvent, MatchFormat, firstAndLastBy, UNDECIDED_MATCH_STATUSES } from '@poolmaster/shared/domain';
 import { createGames, createMatches, createMissingSideResults, updateSideResult, moveGamesWhere, moveGameStatus, moveMatchesWhere, moveMatchStatus } from './match-status';
+import { COMPETITOR_NAME_SELECT, competitorNameOf } from './prisma-sport-league-participant-repository';
 import { rewriteStandings } from './prisma-standing-rewrite';
 import { forgettingReads, memoizedRead, ReadMemoKey } from '../core/request-read-memo';
 import { readFieldMatchIds } from './field-match-read';
@@ -164,6 +165,32 @@ export class PrismaFieldGameRepository implements FieldGameRepository {
       select: ROUND_GAME_SELECT,
     });
     return row === null ? null : toFieldRoundGame(row);
+  }
+
+  async findRoundResults(sportEventId: string, roundNumber: number): Promise<FieldRoundResults | null> {
+    const row = await this.prisma.sportEventRoundMatchGame.findFirst({
+      relationLoadStrategy: 'join',
+      where: { sportEventId, gameNumber: 1, match: { sportEventRound: { ...FIELD_MATCH_WHERE.sportEventRound, roundNumber } } },
+      select: {
+        ...ROUND_GAME_SELECT,
+        sideResults: {
+          select: {
+            score: true, scoreToPar: true, periodsCompleted: true, position: true, status: true,
+            side: { select: { sideNumber: true, sportEventParticipant: { select: { id: true, participant: COMPETITOR_NAME_SELECT } } } },
+          },
+        },
+      },
+    });
+    return row === null ? null : {
+      ...toFieldRoundGame(row),
+      // A field's side always names its competitor: the one write of it puts it there.
+      sides: row.sideResults.flatMap(({ side, ...result }) => (side.sportEventParticipant === null ? [] : [{
+        ...result,
+        sideNumber: side.sideNumber,
+        sportEventParticipantId: side.sportEventParticipant.id,
+        name: competitorNameOf(side.sportEventParticipant.participant).name,
+      }])),
+    };
   }
 
   async findRoundGameById(sportEventId: string, gameId: string): Promise<FieldRoundGame | null> {

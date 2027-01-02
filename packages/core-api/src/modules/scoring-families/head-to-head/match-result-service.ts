@@ -35,6 +35,7 @@
 import type { FastifyBaseLogger } from 'fastify';
 import type { RoundCallOffPlan, RoundCallOffRefusal } from '../round-call-off';
 import type { Clock } from '../../../core/clock';
+import { adminResultsRefusalOf, cancelRefusalOf, isWalkover, sideScoreRefusalOf, takesStatusByHand } from './admin-result-refusals';
 import { EventWrite, type EventDerivations } from '../../events/event-derivations';
 import type {
   BracketStandingWrite,
@@ -75,7 +76,6 @@ import {
   canMatchEndTied,
   rankSortedScores,
   eventPlaysMatches,
-  eventTakesAdminResults,
   eventTakesScores,
   ADMIN_WRITTEN_GAME_STATUSES,
   FEED_WRITTEN_GAME_STATUSES,
@@ -100,7 +100,7 @@ import {
   homeAwayOf,
   winnerOfSides,
   isMatchDecided,
-  isMatchStarted,
+  AdminOverrideFact,
   isEventReleased,
   isCodedError,
   type SlotKindDefinition,
@@ -754,7 +754,7 @@ export class MatchResultService {
     const bracket = await this.deps.matches.findResultsBySportEvent(sportEventId);
     const { match } = this.requireGame(sportEventId, bracket, gameId);
     const place = matchPlaceOf(match);
-    if (match.slot.seriesGames !== 1 || !writable.includes(status)) {
+    if (!takesStatusByHand(match) || !writable.includes(status)) {
       this.deps.logger?.warn({ sportEventId, ...place, status }, 'Refused a Game status written by hand');
       throw new CodedError('GAME_STATUS_INVALID', match.slot.seriesGames === 1
           ? `${describeMatchPlace(place, { sentenceStart: true })} is put ${status} by its scores, never by hand.`
@@ -766,12 +766,13 @@ export class MatchResultService {
       this.deps.logger?.warn({ sportEventId, ...place, status }, 'Refused a scheduled status for a game that is not cancelled');
       throw new CodedError('GAME_STATUS_INVALID', `${describeMatchPlace(place, { sentenceStart: true })} is not cancelled: its status follows the score sync.`);
     }
-    if (match.status === MatchStatus.COMPLETED) {
+    // A reseeded bracket links no games, but its games still span several rounds.
+    const refusal = cancels ? cancelRefusalOf(match, !formsNoBracket(bracket, linksOn)) : null;
+    if (refusal === 'MATCH_ALREADY_PLAYED') {
       this.deps.logger?.warn({ sportEventId, ...place }, 'Refused to cancel a game that has a result');
       throw new CodedError('MATCH_ALREADY_PLAYED', `${describeMatchPlace(place, { sentenceStart: true })} has a result: clear it before cancelling the game.`);
     }
-    // A reseeded bracket links no games, but its games still span several rounds.
-    if (cancels && !formsNoBracket(bracket, linksOn)) {
+    if (refusal === 'MATCH_IN_BRACKET') {
       this.deps.logger?.warn({ sportEventId, ...place }, 'Refused to cancel a bracket game');
       throw new CodedError('MATCH_IN_BRACKET', `${describeMatchPlace(place, { sentenceStart: true })} is part of a bracket, which cannot lose a game: change its time instead.`);
     }
@@ -807,22 +808,26 @@ export class MatchResultService {
    * MATCH_SIDES_NOT_SET while a side waits for its team; 409 MATCH_CANCELLED for a cancelled game;
    * 422 MATCH_PERIOD_INVALID for periods on a game whose slot keeps none, a walkover, a shoot-out
    * row, a period of regulation past the slot's count, or a period sent twice; 409
-   * GAME_NOT_UNDER_WAY for a final on a Game not yet played.
+   * GAME_NOT_UNDER_WAY for a final on a Game not yet played; and for a final on a decided single
+   * game, 409 SPORT_EVENT_NOT_RELEASED in a draft and 422 MATCH_RESULT_INVALID on a walkover or
+   * where the other side has no score (`sideScoreRefusalOf`).
    */
   async saveSideLine(sportEventId: string, gameId: string, sideNumber: number, line: SideLineWrite, source: HandFactSource): Promise<void> {
     await this.lockEvent(sportEventId);
     // A root admin's entry is taken where the feed's would be, and past the event's correction window too (`eventTakesAdminResults`, #3798).
-    this.requireTakesAdminResults(await this.requireBracketEvent(sportEventId));
+    const event = await this.requireBracketEvent(sportEventId);
+    this.requireTakesAdminResults(event);
     const { match, game } = await this.requireGameResult(sportEventId, gameId);
     const place = matchPlaceOf(match);
     if (!match.sides.some((side) => side.sideNumber === sideNumber)) {
       throw new CodedError('BRACKET_MATCH_NOT_FOUND', `${describeMatchPlace(place, { sentenceStart: true })} has no side ${String(sideNumber)}.`);
     }
-    if (match.sides.some((side) => side.sportEventParticipantId === null)) {
+    const refusal = sideScoreRefusalOf(event, match, game, sideNumber, AdminOverrideFact.GAME_PERIOD_SCORES);
+    if (refusal === 'MATCH_SIDES_NOT_SET') {
       this.deps.logger?.warn({ sportEventId, ...place }, 'Refused a side\'s line for a game whose teams are not both known');
       throw new CodedError('MATCH_SIDES_NOT_SET', `${describeMatchPlace(place, { sentenceStart: true })} does not have both teams yet, so it has no score.`);
     }
-    if (match.status === MatchStatus.CANCELLED || game.status === MatchStatus.CANCELLED) {
+    if (refusal === 'MATCH_CANCELLED') {
       this.deps.logger?.warn({ sportEventId, ...place }, 'Refused a side\'s line for a cancelled game');
       throw new CodedError('MATCH_CANCELLED', `${describeMatchPlace(place, { sentenceStart: true })} was cancelled, so it has no score.`);
     }
@@ -833,9 +838,16 @@ export class MatchResultService {
         throw new CodedError('MATCH_PERIOD_INVALID', `${describeMatchPlace(place, { sentenceStart: true })}'s periods cannot be saved: ${problem}.`);
       }
     }
-    if (line.final !== undefined && !isMatchStarted(game.status)) {
+    const finalRefusal = line.final === undefined ? null : sideScoreRefusalOf(event, match, game, sideNumber, AdminOverrideFact.GAME_SIDE_SCORE);
+    if (finalRefusal === 'GAME_NOT_UNDER_WAY') {
       this.deps.logger?.warn({ sportEventId, ...place, gameStatus: game.status }, 'Refused a final score for a Game not yet played');
       throw new CodedError('GAME_NOT_UNDER_WAY', `${describeMatchPlace(place, { sentenceStart: true })} has not been played, so it has no score yet.`);
+    }
+    if (finalRefusal === 'SPORT_EVENT_NOT_RELEASED') throw this.unreleased(event);
+    if (finalRefusal === 'MATCH_RESULT_INVALID') {
+      const scoreProblem = isWalkover(match) ? 'a walkover has no score' : 'give both scores or neither';
+      this.deps.logger?.warn({ sportEventId, ...place, scoreProblem }, 'Refused a side\'s final score that its decided game cannot take');
+      throw new CodedError('MATCH_RESULT_INVALID', `${describeMatchPlace(place, { sentenceStart: true })}'s result cannot be saved: ${scoreProblem}.`);
     }
     // The periods first: a lower final is then read against the periods it comes with.
     if (line.periodScores !== undefined) await this.saveSidePeriodScores(sportEventId, gameId, sideNumber, line.periodScores, source);
@@ -1097,8 +1109,9 @@ export class MatchResultService {
    * cancelled event answers 409 SPORT_EVENT_TAKES_NO_SCORES.
    */
   private requireTakesAdminResults(event: BracketSyncTarget): void {
-    if (eventTakesAdminResults(event)) return;
-    if (!isEventReleased(event)) throw this.unreleased(event);
+    const refusal = adminResultsRefusalOf(event);
+    if (refusal === null) return;
+    if (refusal === 'SPORT_EVENT_NOT_RELEASED') throw this.unreleased(event);
     this.deps.logger?.warn({ sportEventId: event.id, status: event.status }, 'Refused an admin result for a cancelled event');
     throw new CodedError('SPORT_EVENT_TAKES_NO_SCORES', `Sport event ${event.id} was cancelled, so it takes no results.`);
   }
@@ -1245,7 +1258,7 @@ export function describeScoreProblem(
 function describeSideLinePeriodsProblem(match: SportEventRoundMatchStructure, periodScores: readonly GamePeriodScore[]): string | null {
   const periods = match.slot.periods;
   if (periods === null) return 'its game keeps no score by period';
-  if (periodScores.length > 0 && match.status === MatchStatus.COMPLETED && match.ending === MatchEnding.WALKOVER) return 'it was a walkover, which has no score';
+  if (periodScores.length > 0 && isWalkover(match)) return 'it was a walkover, which has no score';
   if (periodScores.some((period) => period.kind === PeriodKind.SHOOTOUT)) return 'a shoot-out goes with the final score, not with the periods';
   const regularPast = periodScores.find((period) => period.kind === PeriodKind.REGULAR && period.periodNumber > periods.count);
   if (regularPast !== undefined) return `a game has ${String(periods.count)} ${periodNoun(periods.unit).many}, so there is no ${periodNoun(periods.unit).one} ${String(regularPast.periodNumber)}`;

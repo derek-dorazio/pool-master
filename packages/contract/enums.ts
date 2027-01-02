@@ -5418,6 +5418,23 @@ export const AdminOverrideSubjectOrder = explicitOrder<AdminOverrideSubject>({
   [AdminOverrideSubject.GAME_PLAYER_STAT]: 8,
 });
 
+/** Where the value an enterable fact holds now came from: its `FactSource`, as the API says it. */
+export const FactValueSource = {
+  /** The league's provider sent it, or came to agree with an admin's. */
+  FEED: 'FEED',
+  /** We calculated it (a tier, a price). */
+  SYSTEM: 'SYSTEM',
+  /** A root admin's override stands on it. */
+  ADMIN: 'ADMIN',
+} as const;
+export type FactValueSource = (typeof FactValueSource)[keyof typeof FactValueSource];
+/** The order the values are declared in. */
+export const FactValueSourceOrder = explicitOrder<FactValueSource>({
+  [FactValueSource.FEED]: 0,
+  [FactValueSource.SYSTEM]: 1,
+  [FactValueSource.ADMIN]: 2,
+});
+
 /** Whether the admin entered a value the feed had not stated (a fill) or one that differs from the feed's (a correction). */
 export const AdminOverrideKind = {
   /** The feed stated none, or less than a full value. The feed's first full value replaces it. */

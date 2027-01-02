@@ -10,7 +10,7 @@
 import { Prisma } from '@prisma/client';
 import type { RowLocks } from './row-locks';
 import type { ClientFor } from '../composition/model-owners';
-import type { AdminOverrideAdminClose, AdminOverrideEntry, AdminOverrideHeldKeep, AdminOverrideKeep, AdminOverrideRepository, AdminOverrideSyncEffectWriter, ListedStandingAdminOverride, StandingTierPlacement, SubjectAdminOverride, AdminOverrideFieldRowDelete, AdminOverrideOfValuation } from '@poolmaster/shared/db';
+import type { AdminOverrideAdminClose, AdminOverrideEntry, AdminOverrideHeldKeep, AdminOverrideKeep, AdminOverrideRepository, AdminOverrideSyncEffectWriter, EnteredStandingAdminOverride, ListedStandingAdminOverride, StandingTierPlacement, SubjectAdminOverride, AdminOverrideFieldRowDelete, AdminOverrideOfValuation } from '@poolmaster/shared/db';
 import {
   ADMIN_OVERRIDE_FACT_SUBJECTS,
   ADMIN_OVERRIDE_STATUS_MOVES,
@@ -107,9 +107,10 @@ const REOPEN_KEPT = statusMoveTo(ADMIN_OVERRIDE_STATUS_MOVES, AdminOverrideStatu
  */
 const OVERRIDE_FINDINGS = { select: { id: true, status: true, syncRunId: true }, orderBy: [{ lastSeenAt: 'desc' }, { id: 'asc' }] } as const satisfies Prisma.AdminOverride$findingsArgs;
 
+const ENTERED_SELECT = { ...STANDING_SELECT, enteredBy: RECORD_SELECT.enteredBy } as const satisfies Prisma.AdminOverrideSelect;
+
 const LISTED_SELECT = {
-  ...STANDING_SELECT,
-  enteredBy: RECORD_SELECT.enteredBy,
+  ...ENTERED_SELECT,
   findings: OVERRIDE_FINDINGS,
 } as const satisfies Prisma.AdminOverrideSelect;
 
@@ -337,6 +338,17 @@ export class PrismaAdminOverrideRepository implements AdminOverrideRepository {
       lastSyncRunId: row.findings.find((finding) => finding.syncRunId !== null)?.syncRunId ?? null,
       openFindingId: row.findings.find((finding) => finding.status === ProviderSyncFindingStatus.OPEN)?.id ?? null,
     }));
+  }
+
+  async standingOverridesOfResults(gameIds: readonly string[]): Promise<EnteredStandingAdminOverride[]> {
+    if (gameIds.length === 0) return [];
+    // Two reads, each by its own index: an OR across the side result join reads the table whole.
+    const read = (where: Prisma.AdminOverrideWhereInput) => this.prisma.adminOverride.findMany({ relationLoadStrategy: 'join', where: { ...STANDING, ...where }, select: ENTERED_SELECT, orderBy: [{ enteredAt: 'asc' }, { id: 'asc' }] });
+    const [onGames, onSides] = await Promise.all([
+      read({ sportEventRoundMatchGameId: { in: [...gameIds] } }),
+      read({ sideResult: { sportEventRoundMatchGameId: { in: [...gameIds] } } }),
+    ]);
+    return [...onGames, ...onSides].map((row) => ({ ...toStanding(row), enteredBy: row.enteredBy }));
   }
 
   async standingOverride(subject: AdminOverrideKey): Promise<StandingAdminOverride | null> {

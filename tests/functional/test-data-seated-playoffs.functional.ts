@@ -1,11 +1,12 @@
 import { randomUUID } from 'node:crypto';
-import { getEvent, getSeasonSlotBracketSeats, listEventParticipants, type Client } from '@poolmaster/contract/sdk';
+import { getEvent, getEventSchedule, getSeasonSlotBracketSeats, listEventParticipants, type Client } from '@poolmaster/contract/sdk';
 import { headToHeadDocuments, sendDocumentSet, SendOutcome, type DocumentSet, type EventSeats, type HeadToHeadEvent, type HeadToHeadGame } from '@poolmaster/test-data-documents';
 import { Sport } from '@poolmaster/shared/domain';
 import { buildRegisteredUser, promoteToRootAdmin } from './builders';
 import { cleanupFunctionalData, disconnectFunctionalPrisma, getFunctionalPrisma, getFunctionalRunId } from './setup';
 import { unmappedRoundSlotsFor } from '../support/sync-slots';
 import { deleteTestDataLeagues, testDataLeague, testDataSetOf } from '../support/test-data-league';
+import { expectDefined } from '../support/expect-defined';
 import { leagueEventsListed } from '../support/league-event-reads';
 
 // A seated postseason sent as test data documents (#3290): a game feed sends no seeds, so the set
@@ -118,6 +119,26 @@ async function seatsAndField(client: Client, sportLeagueId: string): Promise<{ s
   };
 }
 
+/**
+ * The teams that meet in each game of each round, twice: as the seats read draws them, and as the
+ * event's own schedule has them once its bracket has loaded (#3407).
+ */
+async function drawnAndPlayed(client: Client, sportLeagueId: string) {
+  const [listed] = await leagueEventsListed(client, sportLeagueId);
+  const { event } = await must(getEvent({ throwOnError: false, client, path: { eventId: expectDefined(listed).id } }));
+  const { slot } = await must(getSeasonSlotBracketSeats({ throwOnError: false, client, path: { seasonSlotId: expectDefined(event.slots[0]).id } }));
+  const { participants } = await must(listEventParticipants({ throwOnError: false, client, path: { eventId: event.id } }));
+  const { matches } = await must(getEventSchedule({ throwOnError: false, client, path: { eventId: event.id } }));
+  const teamOfRow = new Map(participants.map((row) => [row.id, row.participantId]));
+  const inOrder = <Side extends { sideNumber: number }>(games: { roundNumber: number; matchNumber: number; sides: readonly Side[] }[], teamOf: (side: Side) => string | null) => games
+    .map(({ roundNumber, matchNumber, sides }) => ({ roundNumber, matchNumber, teams: [...sides].sort((left, right) => left.sideNumber - right.sideNumber).map(teamOf) }))
+    .sort((left, right) => left.roundNumber - right.roundNumber || left.matchNumber - right.matchNumber);
+  return {
+    drawn: inOrder(slot.bracketGames, (side) => side.team?.id ?? null),
+    played: inOrder(matches, (side) => teamOfRow.get(side.sportEventParticipantId ?? '') ?? null),
+  };
+}
+
 const outcomesOf = (rows: Awaited<ReturnType<typeof sendDocumentSet>>) => rows.map((row) => [row.file === 'seats.json' ? 'SEATS' : row.kind, row.outcome]);
 const seededTeams = TEAMS.map((name, index) => `${String(index + 1)} ${name} ${RUN}`).sort();
 
@@ -133,6 +154,10 @@ describe('SDK Functional: a seated postseason sent as test data documents', () =
     const first = outcomesOf(await send());
     expect(first.slice(0, 3)).toEqual([['EVENTS', SendOutcome.LOADED], ['SEATS', SendOutcome.LOADED], ['FIELD', SendOutcome.LOADED]]);
     await expect(seatsAndField(client, sportLeagueId)).resolves.toEqual({ seats: seededTeams, field: seededTeams });
+    // The seats read draws the bracket the event plays: two seated semifinal matches and a final waiting for its teams.
+    const { drawn, played } = await drawnAndPlayed(client, sportLeagueId);
+    expect(drawn.map(({ teams }) => teams.filter((team) => team !== null).length)).toEqual([2, 2, 0]);
+    expect(drawn).toEqual(played);
 
     const second = outcomesOf(await send());
     expect(second.slice(0, 3)).toEqual([['EVENTS', SendOutcome.UNCHANGED], ['SEATS', SendOutcome.UNCHANGED], ['FIELD', SendOutcome.UNCHANGED]]);

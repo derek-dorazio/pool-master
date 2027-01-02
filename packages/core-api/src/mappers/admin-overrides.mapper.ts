@@ -1,8 +1,9 @@
 /** Root admin override mapper (#3281): an override, its values and its actions' consequences to their DTOs, each value read by its fact's codec. */
-import { AdminOverrideFact, AdminOverrideRemoval, AdminOverrideSubject, formatPersonName, ProviderSyncFindingAction, type AdminOverrideConsequence, type AdminOverrideLocation, type AdminOverrideNamedLocation, type AdminOverrideRemovalConsequence, type AdminOverrideStoredValue, type AutomaticResettle, type QueuedResettle } from '@poolmaster/shared/domain';
-import type { AdminOverrideActionResponse, AdminOverrideConsequenceDto, AdminOverrideNamedWhereDto, AdminOverrideResponse, AdminOverrideSubjectRowResponse, AdminOverrideTogetherResponse, AdminOverrideValueDto, AdminOverrideWhereDto, GameCancelledEntryConsequenceDto, RoundCalledOffEntryConsequenceDto, SeasonScheduleEntryConsequenceDto, SettledResultEntryConsequenceDto, AutomaticResettleDto, StandingAdminOverridesResponse } from '@poolmaster/shared/dto';
+import { AdminOverrideFact, adminOverrideSubjectRefOf, AdminOverrideRemoval, AdminOverrideSubject, formatPersonName, ProviderSyncFindingAction, type AdminOverrideConsequence, type AdminOverrideLocation, type AdminOverrideNamedLocation, type AdminOverrideRemovalConsequence, type AdminOverrideStoredValue, type AutomaticResettle, type QueuedResettle } from '@poolmaster/shared/domain';
+import type { AdminOverrideActionResponse, AdminOverrideConsequenceDto, AdminOverrideNamedWhereDto, AdminOverrideResponse, AdminOverrideSubjectRowResponse, AdminOverrideTogetherResponse, AdminOverrideValueDto, AdminOverrideWhereDto, EnterableValueDto, GameCancelledEntryConsequenceDto, RoundCalledOffEntryConsequenceDto, SeasonScheduleEntryConsequenceDto, SettledResultEntryConsequenceDto, AutomaticResettleDto, StandingAdminOverridesResponse } from '@poolmaster/shared/dto';
 import type { GameCancelledEntryConsequence, RoundCalledOffEntryConsequence, SeasonScheduleEntryConsequence, SettledResultEntryConsequence } from '../modules/admin-overrides/admin-entry-consequence';
 import type { AdminOverrideActionResult, AdminOverrideSubjectRowView, AdminOverrideTogetherResult, AdminOverrideView, StandingAdminOverrideRowView } from '../modules/admin-overrides/admin-override-actions';
+import type { EnterableValueView } from '../modules/admin-overrides/enterable-value';
 import { toContestReachDto } from './admin-consequence.mapper';
 import { ADMIN_OVERRIDE_FACT_POLICIES, periodsThatDiffer } from '../modules/admin-overrides/fact-policies';
 
@@ -201,6 +202,29 @@ export function toStandingAdminOverridesResponse(rows: readonly StandingAdminOve
         openFindingId: override.openFindingId,
       })),
     })),
+  };
+}
+
+/**
+ * One value a root admin may enter with its source (#3284). A value no override stands on is read by
+ * its fact's codec too, named by its fact where a broken one would name its override.
+ */
+export function toEnterableValueDto({ fact, value, source, adminOverride, entryRefusal }: EnterableValueView): EnterableValueDto {
+  return {
+    fact,
+    value: toNullableValueDto(fact, adminOverride?.id ?? fact, value),
+    source,
+    entryRefusal,
+    adminOverride: adminOverride === null ? null : {
+      id: adminOverride.id,
+      ...adminOverrideSubjectRefOf(adminOverride),
+      kind: adminOverride.kind,
+      note: adminOverride.note,
+      enteredBy: adminOverride.enteredBy === null ? null : { id: adminOverride.enteredBy.id, displayName: formatPersonName(adminOverride.enteredBy) },
+      enteredAt: adminOverride.enteredAt.toISOString(),
+      heldFeedValue: toNullableValueDto(fact, adminOverride.id, adminOverride.heldFeedValue),
+      heldFeedValueAt: adminOverride.heldFeedValueAt?.toISOString() ?? null,
+    },
   };
 }
 

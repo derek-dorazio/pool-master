@@ -3,6 +3,7 @@ import { type BracketSeat, CompetitionFieldSource, PlayInLinkTargetKind, PlayInO
 import { EventBracketSeatsReader } from '../../../packages/core-api/src/modules/events/event-bracket-seats-reader';
 import { SeasonSlotSeatsReader, type SeasonSlotSeatsReaderDeps } from '../../../packages/core-api/src/modules/events/season-slot-seats-reader';
 import { kindDefinitionOf } from '../../support/slot-kind-definitions';
+import { competitionSlot } from '../../support/competition-slots';
 
 // The two joins of a bracket's seats (#3994): the events owner's rounds and matches with the sport
 // catalog's seats, and the teams' names, feed ids and seeds their owners hold. What each owner
@@ -71,7 +72,7 @@ describe('EventBracketSeatsReader', () => {
 
 describe('SeasonSlotSeatsReader', () => {
   const rows: SeasonSlotSeatRows = {
-    sportLeagueId: 'league', slotKind: SlotKind.SEMIFINAL, slotKinds: new Map([['slot-1', SlotKind.SEMIFINAL]]), sportLeagueSeasonCompetitionId: 'season-comp', sportLeagueCompetitionId: 'comp',
+    sportLeagueId: 'league', slotKind: SlotKind.SEMIFINAL, competitionSlots: [competitionSlot('slot-1', SlotKind.SEMIFINAL)], sportLeagueSeasonCompetitionId: 'season-comp', sportLeagueCompetitionId: 'comp',
     seats: [seat('slot-1', 1)], seasonGroupSeatIds: new Set(), playInLinks: [], seedGroups: [],
     teams: [{ participantId: 'team-b', conferenceId: 'east' }, { participantId: 'team-a', conferenceId: null }],
     eventsMapping: { sportLeagueProviderMappingId: 'mapping', providerLeagueId: 'provider-league', providerSeasonId: '2026' },

@@ -10,7 +10,7 @@ import type { BracketSeatTeam } from '@poolmaster/shared/db';
 import type { EventBracketSeats } from './event-bracket-seats-reader';
 import type { SeasonSeatTeam, SeasonSlotBracketSeats } from './season-slot-seats-reader';
 import type { ApiErrorCode } from '@poolmaster/contract';
-import { bracketFromSeats, HomeAway, PlayInLinkTargetKind, reseededByes, type BracketSeat, type BracketShapeProblem, soleItem, BETTER_SEED_SIDE_NUMBER } from '@poolmaster/shared/domain';
+import { bracketFromSeats, finalRoundNumbers, HomeAway, PlayInLinkTargetKind, playInSeatsFeeding, playInSeedOf, reseededByes, type BracketSeat, type BracketShapeProblem, soleItem, BETTER_SEED_SIDE_NUMBER } from '@poolmaster/shared/domain';
 import type { ReseedBye } from './bracket-reseed';
 import type { BracketMatchInput } from './sport-event-bracket-service';
 
@@ -38,6 +38,22 @@ function groupMembership(data: Pick<SeasonSlotBracketSeats, 'seedGroups' | 'team
   };
 }
 
+/** The seats a play-in link fills: each takes its team from the play-in, never from a root admin. */
+function playInFedSeatIds(links: SeasonSlotBracketSeats['playInLinks']): ReadonlySet<string> {
+  return new Set(links.flatMap((link) => (link.target.kind === PlayInLinkTargetKind.SEAT ? [link.target.seatId] : [])));
+}
+
+/** Why a seat takes no team from a root admin of the slot, whatever the team: it is another slot's, or a play-in fills it; null when it takes one. */
+function seatRefusalOf(data: Pick<SeasonSlotBracketSeats, 'seasonSlotId'>, fedByPlayIn: ReadonlySet<string>, seat: BracketSeat | undefined): 'BRACKET_SEAT_NOT_IN_SLOT' | 'BRACKET_SEAT_FED_BY_PLAY_IN' | null {
+  if (seat?.slotId !== data.seasonSlotId) return 'BRACKET_SEAT_NOT_IN_SLOT';
+  return fedByPlayIn.has(seat.seatId) ? 'BRACKET_SEAT_FED_BY_PLAY_IN' : null;
+}
+
+/** Whether the slot's seats can be set: until the event playing the slot is released. */
+export function slotTakesSeats(data: Pick<SeasonSlotBracketSeats, 'event'>): boolean {
+  return data.event === null || data.event.isDraft;
+}
+
 /** The teams a seat can take now, and, on a seat whose group the Season sets, those of each group. */
 export interface SeatChoices {
   /** Its group's teams (any Season team for a league-wide group, a seat with no seed line or a seat whose group the Season sets) that are free, and its own. */
@@ -63,7 +79,7 @@ export interface SeatChoices {
  */
 export function seatChoicesOf(data: SeasonSlotBracketSeats): Map<string, SeatChoices> {
   const inGroup = groupMembership(data);
-  const fed = new Set(data.playInLinks.flatMap((link) => (link.target.kind === PlayInLinkTargetKind.SEAT ? [link.target.seatId] : [])));
+  const fed = playInFedSeatIds(data.playInLinks);
   const held = new Set(data.seats.flatMap((seat) => (seat.participantId === null ? [] : [seat.participantId])));
   const slotSeats = data.seats.filter((seat) => seat.slotId === data.seasonSlotId);
   const free = (seat: BracketSeat, group: string | null) => data.teams.filter((team) => inGroup(group, team.participantId)
@@ -76,6 +92,81 @@ export function seatChoicesOf(data: SeasonSlotBracketSeats): Map<string, SeatCho
       groupChoices: data.seedGroups.map((group) => ({ seedGroupId: group.id, choices: groupSeedHeldElsewhere(data.seats, data.seasonSlotId, { ...seat, seedGroupId: group.id }) ? [] : free(seat, group.id) })),
     }];
   }));
+}
+
+/** One side of a game of a Season competition's bracket (#3407): the seat that starts on it, with its team or the teams its play-in may send. */
+export interface SeasonBracketSide {
+  sideNumber: number;
+  /** Null on a side an earlier game's winner or loser fills. */
+  seatId: string | null;
+  /** The seat, while a root admin can set it from the slot that was asked for; else null. */
+  choosableSeatId: string | null;
+  /** The seed its team plays with: the seat's, or a First Four team's (`playInSeedOf`). */
+  seed: number | null;
+  team: Pick<SeasonSeatTeam, 'participantId' | 'name'> | null;
+  /** The teams that may come through the play-in that fills the seat; empty on every other side. */
+  playInTeams: Pick<SeasonSeatTeam, 'participantId' | 'name'>[];
+}
+
+/** One game of a Season competition's bracket, before or after an event plays it. */
+export interface SeasonBracketGame {
+  slot: SeasonSlotBracketSeats['competitionSlots'][number];
+  /** The slot's place in the competition's play order: how an event in these slots numbers its rounds (`roundsInSlots`). */
+  roundNumber: number;
+  matchNumber: number;
+  isFinal: boolean;
+  /** The one seed group whose seats reach the game; null where groups meet. */
+  seedGroup: SeasonSlotBracketSeats['seedGroups'][number] | null;
+  sides: SeasonBracketSide[];
+}
+
+/** The bracket a Season competition's seats make. */
+export interface SeasonBracket {
+  games: SeasonBracketGame[];
+  /** The slot whose seats could not be read, so `games` may stop before it; null when the bracket is whole, and for a competition with no seats. */
+  unreadableSlot: SeasonSlotBracketSeats['competitionSlots'][number] | null;
+}
+
+/**
+ * The games the seats of a slot's competition make this Season (#3407), in round then match order:
+ * which seats meet, and in which round, by the rule the event's own bracket is loaded with
+ * (`bracketFromSeats`). A shape the rule cannot read answers the games before the problem, as that
+ * rule does, and names the slot it stopped at; the bracket load raises its finding. A seat can be
+ * chosen where the slot's seats can be set (`editable`) and the seat's write takes a team (`seatRefusalOf`).
+ */
+export function seasonBracketOf(data: Pick<SeasonSlotBracketSeats, 'seasonSlotId' | 'competitionSlots' | 'seats' | 'playInLinks' | 'seedGroups' | 'teams'>, editable: boolean): SeasonBracket {
+  const { matches, problems } = bracketFromSeats(data.competitionSlots, data.seats, data.playInLinks);
+  const teams = new Map(data.teams.map(({ participantId, name }) => [participantId, { participantId, name }]));
+  const groups = new Map(data.seedGroups.map((group) => [group.id, group]));
+  const fed = playInFedSeatIds(data.playInLinks);
+  const teamOf = (seat: BracketSeat) => (seat.participantId === null ? null : teams.get(seat.participantId) ?? null);
+  const sideOf = ({ sideNumber, seat }: (typeof matches)[number]['sides'][number]): SeasonBracketSide => (seat === null
+    ? { sideNumber, seatId: null, choosableSeatId: null, seed: null, team: null, playInTeams: [] }
+    : {
+      sideNumber,
+      seatId: seat.seatId,
+      choosableSeatId: editable && seatRefusalOf(data, fed, seat) === null ? seat.seatId : null,
+      seed: seat.seed ?? playInSeedOf(seat, data.seats, data.playInLinks),
+      team: teamOf(seat),
+      playInTeams: (playInSeatsFeeding(seat.seatId, data.seats, data.playInLinks)?.seats ?? []).flatMap((each) => teamOf(each) ?? []),
+    });
+  const games = data.competitionSlots.flatMap((slot, index) => matches
+    .filter((match) => match.slotId === slot.slotId)
+    .map((match) => ({ match, slot, roundNumber: index + 1 }))
+    .sort((left, right) => left.match.matchNumber - right.match.matchNumber));
+  const finals = finalRoundNumbers(games.map(({ match, slot, roundNumber }) => ({ roundNumber, slot: { seasonSlotId: slot.slotId, slotKind: slot.kindDefinition.code }, advances: match.advancesTo !== null })), null);
+  const problemSlotIds = new Set(data.seats.length === 0 ? [] : problems.map((problem) => problem.slotId));
+  return {
+    unreadableSlot: data.competitionSlots.find((slot) => problemSlotIds.has(slot.slotId)) ?? null,
+    games: games.map(({ match, slot, roundNumber }) => ({
+      slot,
+      roundNumber,
+      matchNumber: match.matchNumber,
+      isFinal: finals.has(roundNumber),
+      seedGroup: groups.get(soleItem(match.seedGroupIds) ?? '') ?? null,
+      sides: match.sides.map(sideOf),
+    })),
+  };
 }
 
 /** Why a root admin's seat changes cannot be written: its code and its words. */
@@ -121,16 +212,17 @@ function seatGroupProblem(data: SeasonSlotBracketSeats, change: SeasonSeatChange
  */
 export function seasonSeatChangeProblem(data: SeasonSlotBracketSeats, changes: readonly SeasonSeatChange[]): SeatChangeProblem | null {
   const seatOf = new Map(data.seats.map((seat) => [seat.seatId, seat]));
-  const fed = new Set(data.playInLinks.flatMap((link) => (link.target.kind === PlayInLinkTargetKind.SEAT ? [link.target.seatId] : [])));
+  const fed = playInFedSeatIds(data.playInLinks);
   const seasonTeams = new Set(data.teams.map((team) => team.participantId));
   const inGroup = groupMembership(data);
   for (const change of changes) {
     const seat = seatOf.get(change.seatId);
-    if (seat?.slotId !== data.seasonSlotId) return { code: 'BRACKET_SEAT_NOT_IN_SLOT', message: `Seat ${change.seatId} is not on Season slot ${data.seasonSlotId}.` };
+    const refusal = seatRefusalOf(data, fed, seat);
+    if (seat === undefined || refusal === 'BRACKET_SEAT_NOT_IN_SLOT') return { code: 'BRACKET_SEAT_NOT_IN_SLOT', message: `Seat ${change.seatId} is not on Season slot ${data.seasonSlotId}.` };
     const groupProblem = seatGroupProblem(data, change);
     if (groupProblem !== null) return groupProblem;
     if (change.participantId === null) continue;
-    if (fed.has(change.seatId)) return { code: 'BRACKET_SEAT_FED_BY_PLAY_IN', message: `Seat ${change.seatId} takes its play-in match's winner, so it holds no team of its own.` };
+    if (refusal !== null) return { code: 'BRACKET_SEAT_FED_BY_PLAY_IN', message: `Seat ${change.seatId} takes its play-in match's winner, so it holds no team of its own.` };
     if (!seasonTeams.has(change.participantId)) {
       return { code: 'BRACKET_SEAT_TEAM_NOT_IN_SEASON', message: `Participant ${change.participantId} is not one of the Season's teams.` };
     }

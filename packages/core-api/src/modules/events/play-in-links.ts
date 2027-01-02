@@ -85,7 +85,7 @@ function targetProblem(data: SeasonSlotBracketSeats, slotSeats: SeasonSlotBracke
       : null;
   }
   const seat = data.seats.find((each) => each.seatId === target.seatId);
-  const kind = seat === undefined ? undefined : data.slotKinds.get(seat.slotId);
+  const kind = seat === undefined ? undefined : data.competitionSlots.find((slot) => slot.slotId === seat.slotId)?.kindDefinition.code;
   if (seat === undefined || kind === undefined || kind === SlotKind.PLAY_IN || seat.matchNumber === null || seat.startingSideNumber === null) {
     return { code: 'PLAY_IN_LINK_SEAT_NOT_MAIN_ROUND', message: `${name}: seat ${target.seatId} is no main-round seat of the Season competition that starts in a match.` };
   }

@@ -247,6 +247,18 @@ describeRepositoryContract<SportEventsWorld>(
       });
     });
 
+    describe('SportEventParticipantRepository.findCompetitorNames', () => {
+      it('answers the name of each field row asked about, of any event, leaving out an id with no row, and nothing for no ids', async () => {
+        const w = world();
+        const league = await w.sportLeague();
+        const mine = await fieldOf(w, league, ['Amy', 'Zed']);
+        const theirs = await fieldOf(w, league, ['Bob'], 12);
+
+        expect(await w.field.findCompetitorNames([mine.rowOf('Amy'), theirs.rowOf('Bob'), randomUUID()])).toEqual(new Map([[mine.rowOf('Amy'), 'Amy'], [theirs.rowOf('Bob'), 'Bob']]));
+        expect(await w.field.findCompetitorNames([])).toEqual(new Map());
+      });
+    });
+
     describe('SportEventParticipantRepository.findFieldTeams', () => {
       it('answers who is on the event\'s field by name, one that is out of it included, and null for an unknown event', async () => {
         const w = world();

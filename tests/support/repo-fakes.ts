@@ -585,6 +585,7 @@ export function fakeSportEventParticipantRepo(
     findScoringPlayers: many(),
     findRoundProgress: many(),
     findBracketTeams: many(),
+    findCompetitorNames: jest.fn().mockResolvedValue(new Map()),
     findFieldTeams: many(),
     findFieldRow: one(),
     countDistinctParticipants: jest.fn().mockResolvedValue(0),

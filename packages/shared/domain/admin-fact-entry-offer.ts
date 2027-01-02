@@ -18,6 +18,25 @@ export const ADMIN_FACT_ENTRY_REFUSALS = [
 ] as const;
 export type AdminFactEntryRefusalCode = (typeof ADMIN_FACT_ENTRY_REFUSALS)[number];
 
+/** Why a root admin's entry of a Game's or a side's result is refused before any value (#3284): the code its write refuses with. */
+export const ADMIN_RESULT_ENTRY_REFUSALS = [
+  'CHAMPIONSHIP_YEAR_CLOSED',
+  'SPORT_EVENT_NOT_RELEASED',
+  'SPORT_EVENT_TAKES_NO_SCORES',
+  'SPORT_EVENT_NOT_BRACKET',
+  'GAME_KICKOFF_FED',
+  'GAME_STATUS_INVALID',
+  'MATCH_ALREADY_PLAYED',
+  'MATCH_IN_BRACKET',
+  'MATCH_CANCELLED',
+  'MATCH_SIDES_NOT_SET',
+  'GAME_NOT_UNDER_WAY',
+  'MATCH_PERIOD_INVALID',
+  'MATCH_RESULT_INVALID',
+  'ADMIN_OVERRIDE_SAME_AS_FEED',
+] as const;
+export type AdminResultEntryRefusalCode = (typeof ADMIN_RESULT_ENTRY_REFUSALS)[number];
+
 /** What a root admin's entry of one fact may do. */
 export interface AdminFactEntryOffer {
   /** Why no entry can be made, the code the write refuses with; null when it can be. */

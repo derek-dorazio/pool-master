@@ -26,6 +26,7 @@ import {
   type PlayInLinkInput,
 } from '../../../packages/core-api/src/modules/events/play-in-links';
 import { kindDefinitionOf } from '../../support/slot-kind-definitions';
+import { competitionSlot } from '../../support/competition-slots';
 
 const PI = 'play-in';
 const R1 = 'first-round';
@@ -50,7 +51,7 @@ function slotData(overrides: Partial<SeasonSlotBracketSeats> = {}): SeasonSlotBr
     seasonSlotId: PI,
     sportLeagueId: 'league',
     slotKind: SlotKind.PLAY_IN,
-    slotKinds: new Map([[PI, SlotKind.PLAY_IN], [R1, SlotKind.ROUND_OF_64]]),
+    competitionSlots: [competitionSlot(PI, SlotKind.PLAY_IN), competitionSlot(R1, SlotKind.ROUND_OF_64)],
     playInLinks: [],
     event: null,
     sportLeagueSeasonCompetitionId: 'season-competition',
@@ -117,7 +118,7 @@ describe('playInLinkProblem', () => {
     expect(codeOf([toSeat(1, 'nowhere')])).toBe('PLAY_IN_LINK_SEAT_NOT_MAIN_ROUND');
     expect(codeOf([toSeat(1, 'pi-2-1')])).toBe('PLAY_IN_LINK_SEAT_NOT_MAIN_ROUND');
     expect(codeOf([toSeat(1, 'r1-none')])).toBe('PLAY_IN_LINK_SEAT_NOT_MAIN_ROUND');
-    expect(codeOf([toSeat(1, 'r1-16')], slotData({ slotKinds: new Map([[PI, SlotKind.PLAY_IN]]) }))).toBe('PLAY_IN_LINK_SEAT_NOT_MAIN_ROUND');
+    expect(codeOf([toSeat(1, 'r1-16')], slotData({ competitionSlots: [competitionSlot(PI, SlotKind.PLAY_IN)] }))).toBe('PLAY_IN_LINK_SEAT_NOT_MAIN_ROUND');
     expect(codeOf([toSeat(1, 'r1-1')])).toBe('PLAY_IN_LINK_SEAT_TAKEN');
   });
 

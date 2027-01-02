@@ -46,6 +46,7 @@ import { BoxScoreStatEntry } from '../../../packages/core-api/src/modules/events
 import { FieldRowPlaceEntry } from '../../../packages/core-api/src/modules/events/field-row-place-entry';
 import { SportEventBracketService } from '../../../packages/core-api/src/modules/events/sport-event-bracket-service';
 import { BracketSeatService } from '../../../packages/core-api/src/modules/events/bracket-seat-service';
+import { EventResultsReader } from '../../../packages/core-api/src/modules/events/event-results-reader';
 import { SportEventContestService } from '../../../packages/core-api/src/modules/events/sport-event-contest-service';
 import { SportLeaguePageService } from '../../../packages/core-api/src/modules/sport-catalog/sport-league-page';
 import { SportEventRoundService } from '../../../packages/core-api/src/modules/events/sport-event-round-service';
@@ -1829,6 +1830,7 @@ describe('event read handlers count admin numbers for a root admin only (#1198)'
         rounds: stubInstance(SportEventRoundService, {}),
         contests: stubInstance(SportEventContestService, {}),
         seats: stubInstance(BracketSeatService, {}),
+        eventResults: stubInstance(EventResultsReader, {}),
         bracket: stubInstance(SportEventBracketService, { listSchedule }),
         tiers: stubInstance(SportEventTierService, {}),
         field: stubInstance(SportEventParticipantService, {}),

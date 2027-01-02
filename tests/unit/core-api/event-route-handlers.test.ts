@@ -45,6 +45,7 @@ import { SportLeagueService } from '../../../packages/core-api/src/modules/sport
 import { ProviderGameSlateService } from '../../../packages/core-api/src/modules/events/provider-game-slate';
 import { SportEventContestService } from '../../../packages/core-api/src/modules/events/sport-event-contest-service';
 import { BracketSeatService } from '../../../packages/core-api/src/modules/events/bracket-seat-service';
+import { EventResultsReader, type EventResultGame } from '../../../packages/core-api/src/modules/events/event-results-reader';
 import { GolfRoundEntry } from '../../../packages/core-api/src/modules/events/golf-round-entry';
 import { RaceResultEntry } from '../../../packages/core-api/src/modules/events/race-result-entry';
 import { BoxScoreStatEntry } from '../../../packages/core-api/src/modules/events/box-score-stat-entry';
@@ -151,6 +152,9 @@ const EVENT_OVERVIEW: SportEventOverview = {
 };
 const contest: SportEventContest = { id: 'c1', name: 'Sentry pick 6', status: ContestStatus.OPEN, league: { id: 'l1', leagueCode: 'HOOPS', name: 'Office Hoops' }, contestTemplate: null, entryCount: 2, createdAt: AT };
 
+/** A Game of no side and no value: what a results read hands on is the reader's own test. */
+const ROUND_GAME: EventResultGame = { gameId: 'game-1', gameNumber: 1, values: [], sides: [] };
+
 const SEASON_SLOT_SEATS: SeasonSlotSeats = {
   seasonSlotId: 'slot-1',
   editable: true,
@@ -159,6 +163,7 @@ const SEASON_SLOT_SEATS: SeasonSlotSeats = {
   groups: [{ id: 'group-1', code: 'LEAGUE', name: 'League', conferenceId: null, namedPerSeason: false, seasonName: null }],
   teams: [{ participantId: 'p1', name: 'Aces' }],
   seats: [{ id: 'seat-1', seedGroupId: 'group-1', groupSetPerSeason: false, seed: 1, matchNumber: 1, startingSideNumber: 1, participantId: 'p1', choices: [{ participantId: 'p1', name: 'Aces' }], groupChoices: [] }],
+  bracket: { games: [], unreadableSlot: null },
   playInLinks: [],
   providerSeeds: ProviderPlayoffSeeds.SENT,
 };
@@ -225,6 +230,7 @@ function fakes() {
     golfRoundEntries: { enter: fn(SETTLED_RESULT_ENTRY) },
     raceResultEntries: { enter: fn(SETTLED_RESULT_ENTRY) },
     boxScoreStatEntries: { enter: fn({ entry: SETTLED_RESULT_ENTRY, stats: [{ stat: SportStat.POINTS, value: 31 }] }) },
+    eventResults: { matchResults: fn<EventResultGame[]>([ROUND_GAME]), roundResults: fn<EventResultGame[]>([ROUND_GAME]) },
     placeEntries: {
       offer: fn({ place: { position: 3, displayPosition: 'T3' }, enterable: true, adminOverrideId: null }),
       enter: fn({ place: { position: 2, displayPosition: '2' }, adminOverrideId: 'override-1' }),
@@ -270,6 +276,7 @@ function fakes() {
     weekPollFills: stubInstance(WeekPollFillService, {}),
     gameStatusEntries: stubInstance(GameStatusEntry, services.gameStatusEntries),
     roundCallOffs: stubInstance(RoundCallOffEntry, services.roundCallOffs),
+    eventResults: stubInstance(EventResultsReader, services.eventResults),
     roundCallOffOwners: { [ScoringFamily.HEAD_TO_HEAD]: null, [ScoringFamily.STROKE_PLAY]: null, [ScoringFamily.FINISH_POSITION]: null },
     golfRoundEntries: stubInstance(GolfRoundEntry, services.golfRoundEntries),
     raceResultEntries: stubInstance(RaceResultEntry, services.raceResultEntries),
@@ -668,6 +675,17 @@ describe('bracket', () => {
     expect(called.body).toEqual({ roundNumber: 4, entry });
     expect(services.roundCallOffs.read).toHaveBeenCalledWith(EVENT_ID, 4);
     expect(services.roundCallOffs.callOff).toHaveBeenCalledWith(EVENT_ID, 4, { userId: admin.userId, note: 'Rain washed it out.' });
+  });
+
+  it('answers a match\'s results and a round\'s by the match or the round number the path names (#3284)', async () => {
+    const { services, handlers } = fakes();
+
+    const match = await callHandler(handlers.getEventMatchResults, stubRequest({ params: { eventId: EVENT_ID, matchId: 'match-1' }, authUser: admin }));
+    const round = await callHandler(handlers.getEventRoundResults, stubRequest({ params: { eventId: EVENT_ID, roundNumber: 4 }, authUser: admin }));
+
+    expect([match.body, round.body]).toEqual([{ games: [ROUND_GAME] }, { games: [ROUND_GAME] }]);
+    expect(services.eventResults.matchResults.mock.calls).toEqual([[EVENT_ID, 'match-1']]);
+    expect(services.eventResults.roundResults.mock.calls).toEqual([[EVENT_ID, 4]]);
   });
 
   it('passes on only the values a side\'s line sends, so a line of periods alone keeps the stored final', async () => {

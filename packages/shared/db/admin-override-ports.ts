@@ -13,13 +13,17 @@ import type {
   StandingAdminOverride,
 } from '../domain';
 
+/** A standing override with who entered it, as a value it stands on shows it (#3284). */
+export type EnteredStandingAdminOverride = StandingAdminOverride & {
+  /** Who entered it, named as screens name a person; null when that account is gone. */
+  enteredBy: BackgroundJobStarter | null;
+};
+
 /**
  * A standing override as the list of every one reads it (#3283): where it is by id, who entered
  * it, and the sync run and the open finding a row links out to.
  */
-export type ListedStandingAdminOverride = StandingAdminOverride & {
-  /** Who entered it, named as screens name a person; null when that account is gone. */
-  enteredBy: BackgroundJobStarter | null;
+export type ListedStandingAdminOverride = EnteredStandingAdminOverride & {
   /** The latest sync run that raised a finding about it: the run that last met it with a different value. Null when none has. */
   lastSyncRunId: string | null;
   /** Its open finding (the feed disagrees with it); null while none is open. */
@@ -154,6 +158,14 @@ export interface AdminOverrideRepository {
    * Don't use for: one row's overrides (`subjectOverrides`) or one league's (`standingOverridesOfLeague`).
    */
   standingOverrides(): Promise<ListedStandingAdminOverride[]>;
+  /**
+   * The standing overrides of any fact on these Games and on their sides (#3284), each with who
+   * entered it: two reads, one per kind of row, however many sides.
+   * None for no Games. Called by: `EventResultsReader`, to show each value with its source.
+   * Don't use for: a feed's write (`standingOverridesToWrite`, under the scope's lock); a player's
+   * box score stats, which this leaves out; every override (`standingOverrides`).
+   */
+  standingOverridesOfResults(gameIds: readonly string[]): Promise<EnteredStandingAdminOverride[]>;
   /** The standing override of one fact of one row; null when none stands. */
   standingOverride(subject: AdminOverrideKey): Promise<StandingAdminOverride | null>;
   /**

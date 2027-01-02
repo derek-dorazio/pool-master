@@ -3,7 +3,7 @@
  * bracket is built from, and what setting a seat's team writes. The event that plays a slot is the
  * events owner's (`SlotPlayReader`), and `EventBracketSeatsReader` joins the two.
  */
-import type { BackgroundJobRequest, BracketSeat, CompetitionFieldSource, PlayInLink, PlayoffFieldSeat, SlotKind, SlotPairing, SlotKindDefinition } from '../domain';
+import type { BackgroundJobRequest, BracketSeat, BracketSlot, CompetitionFieldSource, PlayInLink, PlayoffFieldSeat, SlotKind, SlotPairing, SlotKindDefinition } from '../domain';
 
 /** A seed group of a competition, and the conference whose teams it seeds (null: the whole league). */
 export interface EventSeedGroup {
@@ -83,6 +83,12 @@ export interface SeasonTeamPlace {
   conferenceId: string | null;
 }
 
+/** One Season slot of a competition as its seats' bracket reads it: how it is played, and what its round is called. */
+export interface SeasonCompetitionSlot extends BracketSlot {
+  name: string | null;
+  weekNumber: number | null;
+}
+
 /**
  * What the sport catalog holds of a Season slot's seats as a root admin sets them (#2182, #2053):
  * every seat of its competition this Season (a team holds one of them at most), its competition's
@@ -93,8 +99,8 @@ export interface SeasonSlotSeatRows {
   sportLeagueId: string;
   /** The slot's kind: only a PLAY_IN slot takes play-in links (10h.2f.2). */
   slotKind: SlotKind;
-  /** The kind of each Season slot of the competition that `seats` are on, by Season slot id: a play-in link's seat is a main-round one. */
-  slotKinds: ReadonlyMap<string, SlotKind>;
+  /** Every Season slot of the competition that `seats` are on, in play order: what its bracket is built from (#3407), and which kind of slot a play-in link's seat is on. */
+  competitionSlots: SeasonCompetitionSlot[];
   /** The Season competition the slot is in, and its competition: what a seed group's Season name is keyed by (10h.2f). */
   sportLeagueSeasonCompetitionId: string;
   sportLeagueCompetitionId: string;

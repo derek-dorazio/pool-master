@@ -18,6 +18,8 @@ const seats: SeasonSlotBracketSeatsDto = {
   ],
   playInLinks: [],
   providerSeeds: 'NOT_SENT',
+  bracketGames: [],
+  bracketUnreadableSlot: null,
 };
 
 describe('the Season slot seats form', () => {

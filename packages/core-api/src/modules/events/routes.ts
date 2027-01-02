@@ -18,6 +18,7 @@ import '@poolmaster/shared/dto/errors.dto';
 import '@poolmaster/shared/dto/ingestion.dto';
 import { MAX_INT32 } from '@poolmaster/shared/dto/events.dto';
 import '@poolmaster/shared/dto/golf-scores.dto';
+import '@poolmaster/shared/dto/event-results.dto';
 import '@poolmaster/shared/dto/bracket.dto';
 import '@poolmaster/shared/dto/sport-catalog.dto';
 import '@poolmaster/shared/dto/participants.dto';
@@ -643,6 +644,47 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
     handler: handler.getGameResult,
   });
 
+  const RESULTS_LOADS = 'Loads: the event, the Games with their sides, the sides\' names, and the overrides standing on the Games and on their sides: a fixed number of statements however many sides. ';
+  const RESULTS_VALUES = '`values` holds each fact with where it came from (the feed, or a root admin), the override standing on it (who entered it, when and why, and what the feed last said instead), and, where a root admin cannot enter it now, the code the entry would be refused with. ';
+
+  const resultsNoScreen = { decision: '#3284', why: 'A root admin reads an event\'s results with their sources through the API until the event page shows them.', until: '#4232' } as const;
+
+  fastify.get('/:eventId/matches/:matchId/results', {
+    ...write,
+    noScreen: resultsNoScreen,
+    schema: {
+      tags: TAGS,
+      summary: 'Get a match\'s results with their sources',
+      description: 'Purpose: a root admin opens a match to read and correct its results (#3284). '
+        + `Returns: every Game of the match in the order played, its kickoff and status, and each side's score, with its score by period where the slot's games keep one. ${RESULTS_VALUES}`
+        + 'Detail: what Remove or Keep would do is read when one is pressed (`getAdminOverride`, `getAdminOverrideSubjectRow`). '
+        + 'Don\'t use for: a score with no source (`getGameResult`); a round of the field (`getEventRoundResults`); players\' statistics, which it leaves out. '
+        + `${RESULTS_LOADS}404 EVENT_NOT_FOUND, and BRACKET_MATCH_NOT_FOUND for a match that is not the event's. Root admin only.`,
+      operationId: 'getEventMatchResults',
+      params: { type: 'object', required: ['eventId', 'matchId'], properties: { eventId: uuid, matchId: uuid } },
+      response: { 200: schemaRef('EventResultsResponse'), ...errors(400, 401, 403, 404) },
+    },
+    handler: handler.getEventMatchResults,
+  });
+
+  fastify.get('/:eventId/rounds/:roundNumber/results', {
+    ...write,
+    noScreen: resultsNoScreen,
+    schema: {
+      tags: TAGS,
+      summary: 'Get a round of the field\'s results with their sources',
+      description: 'Purpose: a root admin opens a round the whole field plays (a golf round, a race) to read and correct its results (#3284). '
+        + `Returns: the round's one Game, its status, and every competitor's result in it, by finishing place, then score to par, then name. ${RESULTS_VALUES}\`games\` is empty before the round has a result, and for a round of head-to-head matches, which are read one at a time. `
+        + 'Detail: what Remove or Keep would do is read when one is pressed (`getAdminOverride`, `getAdminOverrideSubjectRow`). '
+        + 'Don\'t use for: a match (`getEventMatchResults`); a competitor\'s place in the event, which is the field\'s. '
+        + `${RESULTS_LOADS}404 EVENT_NOT_FOUND, and ROUND_NOT_FOUND for a round the event does not have. Root admin only.`,
+      operationId: 'getEventRoundResults',
+      params: ROUND_PARAMS,
+      response: { 200: schemaRef('EventResultsResponse'), ...errors(400, 401, 403, 404) },
+    },
+    handler: handler.getEventRoundResults,
+  });
+
   fastify.get('/:eventId/squares-games', {
     access: { roles: [AccessRole.SIGNED_IN] },
     schema: {
@@ -700,7 +742,7 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
     schema: {
       tags: TAGS,
       summary: 'Get a Season slot\'s bracket seats',
-      description: 'The bracket seats on one Season slot (#2053), whether or not an event plays it yet: each seat\'s seed group, seed, match and team, and every team of the Season, which the seats are set from. '
+      description: 'The bracket seats on one Season slot (#2053), whether or not an event plays it yet: each seat\'s seed group, seed, match and team, every team of the Season, which the seats are set from, and the games the competition\'s seats make (`bracketGames`), to draw the bracket the seats are set on. '
         + 'A league whose feed sends no seeds has its seats set here before its postseason event exists, '
         + 'and a bye seat can take a team before the team plays. Empty for a slot with no seats. A fixed number of reads however many seats and teams. 404 SEASON_SLOT_NOT_FOUND. Root admin only.',
       operationId: 'getSeasonSlotBracketSeats',

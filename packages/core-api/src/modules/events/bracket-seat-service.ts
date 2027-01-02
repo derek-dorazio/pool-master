@@ -36,7 +36,7 @@ import type { EventBracketSeats, EventBracketSeatsReads } from './event-bracket-
 import type { EventDerivations } from './event-derivations';
 import type { EventGamesReads } from './event-games-reader';
 import { changedPlayInMatches, playInAdvancesOf, playInLinkOf, playInLinkProblem, playInLinkSlotIds, type PlayInLinkInput } from './play-in-links';
-import { providerSeedChanges, seasonSeatChangeProblem, seatChoicesOf, seededBracketOf, withSeatGroups, withSeatTeams, type ProviderSeed, type SeasonSeatChange } from './seeded-bracket';
+import { providerSeedChanges, seasonBracketOf, seasonSeatChangeProblem, seatChoicesOf, seededBracketOf, withSeatGroups, withSeatTeams, type ProviderSeed, slotTakesSeats, type SeasonBracket, type SeasonSeatChange } from './seeded-bracket';
 import type { ApiErrorCode } from '@poolmaster/contract';
 import type { ProviderSeasonScheduleReader } from './provider-season-schedule-reader';
 import type { BracketMatchHolder, SeasonSlotBracketSeats, SeasonSlotSeatsReads } from './season-slot-seats-reader';
@@ -120,6 +120,8 @@ export interface SeasonSlotSeats {
   }[];
   /** Where the slot's play-in matches send their winners and losers this Season (10h.2f.2); empty for any other slot. */
   playInLinks: PlayInLink[];
+  /** The bracket the competition's seats make this Season (#3407), its games in round then match order. */
+  bracket: SeasonBracket;
 }
 
 /** The one writer of a Season bracket seat's team. */
@@ -189,8 +191,7 @@ export class BracketSeatService {
    */
   async seasonSlotSeats(seasonSlotId: string): Promise<SeasonSlotSeats> {
     const [data, yearClosed] = await Promise.all([this.readSeasonSlot(seasonSlotId), this.deps.years.isFrozen({ seasonSlotId })]);
-    const view = seasonViewOf(data);
-    return yearClosed ? { ...view, editable: false, namesEditable: false } : view;
+    return seasonViewOf(data, yearClosed);
   }
 
   /**
@@ -392,8 +393,8 @@ export class BracketSeatService {
   private async readEditableSeasonSlot(seasonSlotId: string): Promise<SeasonSlotBracketSeats> {
     const data = await this.readSeasonSlot(seasonSlotId);
     await requireYearOpen(this.deps.years, { seasonSlotId });
-    if (data.event !== null && !data.event.isDraft) {
-      throw new CodedError('SPORT_EVENT_BRACKET_LOCKED', `Sport event ${data.event.id} has been released, so its bracket seats are locked.`);
+    if (!slotTakesSeats(data)) {
+      throw new CodedError('SPORT_EVENT_BRACKET_LOCKED', `Sport event ${data.event?.id ?? ''} has been released, so its bracket seats are locked.`);
     }
     return data;
   }
@@ -482,8 +483,9 @@ function seedGroupNameProblem(groups: readonly SeasonSeedGroup[], names: readonl
 /** A team as a seat's choices name it. */
 const seatTeamOf = (team: { participantId: string; name: string }) => ({ participantId: team.participantId, name: team.name });
 
-/** The slot's seats while its championship year is open, as a write that was taken finds it; the read closes both once it is not. */
-function seasonViewOf(data: SeasonSlotBracketSeats): SeasonSlotSeats {
+/** The slot's seats, and the bracket they make. A write is only taken while the championship year is open, so its answer is the open year's; the read says when it is not. */
+function seasonViewOf(data: SeasonSlotBracketSeats, yearClosed = false): SeasonSlotSeats {
+  const editable = !yearClosed && slotTakesSeats(data);
   const groupOrder = new Map(data.seedGroups.map((group, index) => [group.id, index]));
   // A seat with no seed line (a First Four seat) sorts by its match and side.
   const seats = data.seats
@@ -496,8 +498,8 @@ function seasonViewOf(data: SeasonSlotBracketSeats): SeasonSlotSeats {
   const choicesOf = seatChoicesOf(data);
   return {
     seasonSlotId: data.seasonSlotId,
-    editable: data.event === null || data.event.isDraft,
-    namesEditable: true,
+    editable,
+    namesEditable: !yearClosed,
     sportEventId: data.event?.id ?? null,
     groups: anyGroup ? data.seedGroups : data.seedGroups.filter((group) => groupIds.has(group.id)),
     teams: data.teams.map((team) => ({ participantId: team.participantId, name: team.name })),
@@ -507,5 +509,6 @@ function seasonViewOf(data: SeasonSlotBracketSeats): SeasonSlotSeats {
       groupChoices: (choicesOf.get(seat.seatId)?.groupChoices ?? []).map((group) => ({ seedGroupId: group.seedGroupId, choices: group.choices.map(seatTeamOf) })),
     })),
     playInLinks: data.playInLinks.filter((link) => link.slotId === data.seasonSlotId),
+    bracket: seasonBracketOf(data, editable),
   };
 }
