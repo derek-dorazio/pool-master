@@ -145,6 +145,7 @@ const ProviderSwitchNotReadyDetailsSchema = z.object({
 
 /** 409 PLATFORM_TIER_PROFILE_TIER_TOO_SMALL: the playoff tier the refused profile would leave short (#4367). */
 const PlayoffTierTooSmallDetailsSchema = z.object({
+  ...refusedFieldShape('platformTierProfileId' satisfies keyof UpdateSportLeagueRequest),
   tierNumber: z.number().int().min(1).describe('The first tier the profile would leave with too few teams, from 1.'),
   teamCount: z.number().int().min(0).describe('How many teams the tier would hold with every place in the playoff field filled.'),
   minTeamCount: z.number().int().min(1).describe('The fewest teams a team playoff\'s tier holds.'),

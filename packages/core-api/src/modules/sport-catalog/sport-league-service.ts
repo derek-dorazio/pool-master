@@ -833,7 +833,7 @@ export class SportLeagueService {
       const thin = findThinPlayoffTier(platformTierProfile, seats);
       if (thin === null) continue;
       this.deps.logger?.warn({ sportLeagueId: sportLeague.id, platformTierProfileId: platformTierProfile.id, ...thin }, 'Refused a tier profile that leaves a playoff tier with too few teams');
-      throw new CodedError('PLATFORM_TIER_PROFILE_TIER_TOO_SMALL', `A playoff tier holds at least ${PLAYOFF_TIER_TEAMS_MIN} teams; tier profile ${platformTierProfile.name} would leave tier ${thin.tierNumber} of ${sportLeague.name}'s playoff with ${thin.teamCount}.`, { ...thin, minTeamCount: PLAYOFF_TIER_TEAMS_MIN });
+      throw new CodedError('PLATFORM_TIER_PROFILE_TIER_TOO_SMALL', `A playoff tier holds at least ${PLAYOFF_TIER_TEAMS_MIN} teams; tier profile ${platformTierProfile.name} would leave tier ${thin.tierNumber} of ${sportLeague.name}'s playoff with ${thin.teamCount}.`, { field: 'platformTierProfileId', ...thin, minTeamCount: PLAYOFF_TIER_TEAMS_MIN });
     }
   }
 
