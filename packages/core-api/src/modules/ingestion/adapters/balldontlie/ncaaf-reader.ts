@@ -6,11 +6,11 @@
  */
 
 import { ProviderSeasonType, SlotProviderMatchType, type ProviderPlace, type ProviderWeekPoll, type Sport, DAY_MS } from '@poolmaster/shared/domain';
-import type { ProviderLiveScores, ProviderParticipant, ProviderRosterPlayer, SportEvent, SportEventDetail } from '../../core/provider-interface';
+import type { ProviderLiveScores, ProviderParticipant, ProviderRosterPlayer, ProviderSeasonEvents, SportEventDetail } from '../../core/provider-interface';
 import type { FeedRows } from '../../core/sync-write-diagnostics';
 import type { BalldontlieClient, VendorRows } from './balldontlie-client';
-import { everyRow, unreadGame, usableRows } from './vendor-row';
-import { ncaafGameSchema, ncaafPlayerListSchema, ncaafRankingListSchema, ncaafTeamListSchema, type NcaafGame } from './ncaaf-contract';
+import { everyRow, partlyRead, participantRows, unreadGame, usableRows } from './vendor-row';
+import { NCAAF_GAMES_ENDPOINT, ncaafGameSchema, ncaafPlayerListSchema, ncaafRankingListSchema, ncaafTeamListSchema, type NcaafGame } from './ncaaf-contract';
 import { participantFeedId } from './participant-feed-id';
 import { readRoster } from './roster-read';
 import {
@@ -21,6 +21,7 @@ import {
   toNcaafTeamParticipant,
   toNcaafWeekGames,
 } from './ncaaf-mapping';
+import { unreadSlateGames } from './provider-slot-places';
 
 
 /** A `format: date` query value: the UTC calendar date. */
@@ -49,9 +50,10 @@ export class NcaafReader {
    * One Season's slate, the season the events sync asks for by its Season's id (#2003); nothing
    * when the vendor has no game of it yet.
    */
-  async seasonEvents(season: number): Promise<SportEvent[]> {
-    const games = everyRow(await this.gamesOf(season), this.paths.games);
-    return games.length === 0 ? [] : [toNcaafSeasonEvent(this.sport, season, games, this.paths.games)];
+  async seasonEvents(season: number): Promise<ProviderSeasonEvents> {
+    const mapped = (games: readonly NcaafGame[]) => toNcaafSeasonEvent(this.sport, season, games, this.paths.games);
+    const { rows, unread } = partlyRead(usableRows(await this.gamesOf(season), (game) => mapped([game])), this.paths.games);
+    return { rows: rows.length === 0 ? [] : [mapped(rows)], failedRows: [], unreadGames: unreadSlateGames(NCAAF_GAMES_ENDPOINT, unread) };
   }
 
   /**
@@ -82,9 +84,8 @@ export class NcaafReader {
   }
 
   /** Every college football team the vendor lists. */
-  async teams(): Promise<ProviderParticipant[]> {
-    const page = await this.client.get(this.paths.teams, {}, ncaafTeamListSchema);
-    return page.data.map((team) => toNcaafTeamParticipant(this.sport, team, this.paths.teams));
+  async teams(): Promise<FeedRows<ProviderParticipant>> {
+    return participantRows(await this.client.getRows(this.paths.teams, {}, ncaafTeamListSchema.shape.data.element), this.paths.teams, (team) => toNcaafTeamParticipant(this.sport, team, this.paths.teams));
   }
 
   /**

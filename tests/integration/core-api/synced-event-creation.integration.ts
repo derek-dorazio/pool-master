@@ -1,3 +1,4 @@
+import { allRead, allReadSlate } from '../../support/feed-rows';
 import { apiErrorDefinitions } from '../../support/api-error-definitions';
 import { expectDefined } from '../../support/expect-defined';
 import { createEventOnSlots } from '../../support/slotted-events';
@@ -98,7 +99,7 @@ function buildScheduler(feed: { shiftDays: number; name?: string; venue?: string
     const league = await getPrisma().sportLeague.findUniqueOrThrow({ where: { id: sportLeagueId } });
     const listed = { ...tourEvent(league.name, Number(providerSeasonId), feed.shiftDays, feed.name), ...(feed.venue !== undefined && { venue: feed.venue }), ...(feed.location !== undefined && { location: feed.location }), ...(feed.format !== undefined && { format: feed.format }) };
     // A feed that dropped the tournament lists another in its place, which no slot places.
-    return feed.dropped === true ? [{ ...listed, externalId: `${listed.externalId}-other`, name: 'Other Open', providerSlots: [] }] : [listed];
+    return allReadSlate(feed.dropped === true ? [{ ...listed, externalId: `${listed.externalId}-other`, name: 'Other Open', providerSlots: [] }] : [listed]);
   });
   const backgroundJobs = integrationBackgroundJobs(prisma);
   const notice = recordingSportEventChangedNotice();
@@ -123,7 +124,7 @@ function buildScheduler(feed: { shiftDays: number; name?: string; venue?: string
     errorDefinitions: apiErrorDefinitions,
     years: integrationAdapters().championshipYears,
     sportLeagues: integrationAdapters(prisma).sportLeagueSyncs,
-    seasonSchedule: { listSeasonEvents, listLeagueTeams: async () => [], listRegularSeasonGames: async () => [], listTimedStarts: async () => [], readSeasonScheduleState: async () => null },
+    seasonSchedule: { listSeasonEvents, listLeagueTeams: async () => allRead([]), listRegularSeasonGames: async () => allRead([]), listTimedStarts: async () => [], readSeasonScheduleState: async () => null },
     firstGames: { read: async () => [], write: async () => [] },
     // No feed here states whether a Season's schedule is whole (#2644).
     seasonScheduleStates: { fromFeed: async () => null },

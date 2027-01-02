@@ -15,11 +15,11 @@
 
 import type { GameScoreUpdate } from '@poolmaster/shared/dto';
 import { SyncWriteSubject, type Sport } from '@poolmaster/shared/domain';
-import type { ProviderParticipant, ProviderRosterPlayer, SportEvent, SportEventDetail } from '../../core/provider-interface';
+import type { ProviderParticipant, ProviderRosterPlayer, ProviderSeasonEvents, SportEventDetail } from '../../core/provider-interface';
 import type { FeedRows } from '../../core/sync-write-diagnostics';
 import type { BalldontlieClient, VendorRows } from './balldontlie-client';
-import { everyRow, failedPlayerRow, unreadGame, usableRows } from './vendor-row';
-import type { GamesEndpoint } from './provider-slot-places';
+import { everyRow, failedPlayerRow, partlyRead, participantRows, unreadGame, usableRows } from './vendor-row';
+import { unreadSlateGames, type GamesEndpoint } from './provider-slot-places';
 import { readTeamRosters } from './roster-read';
 import {
   toMatchweekFieldParticipants,
@@ -41,8 +41,10 @@ export class SoccerMatchweekReader {
   }
 
   /** One Season's slate, the season the events sync asks for by its Season's id (#2003). */
-  async seasonEvents(season: number): Promise<SportEvent[]> {
-    return toMatchweekSeasonEvents(this.matches, this.sport, season, everyRow(await this.matchesOf(season), this.matches.path));
+  async seasonEvents(season: number): Promise<ProviderSeasonEvents> {
+    const mapped = (matches: readonly SoccerMatch[]) => toMatchweekSeasonEvents(this.matches, this.sport, season, matches);
+    const { rows, unread } = partlyRead(usableRows(await this.matchesOf(season), (match) => mapped([match])), this.matches.path);
+    return { rows: mapped(rows), failedRows: [], unreadGames: unreadSlateGames(this.matches, unread) };
   }
 
   /**
@@ -75,9 +77,8 @@ export class SoccerMatchweekReader {
    * The teams of the vendor's current season: the endpoint's own default when no season is named,
    * so nothing here works out a season from today's date (#2025).
    */
-  async teams(): Promise<ProviderParticipant[]> {
-    const page = await this.client.get(this.paths.teams, {}, soccerTeamListSchema);
-    return page.data.map((team) => toMatchweekTeamParticipant(this.sport, team, this.paths.teams));
+  async teams(): Promise<FeedRows<ProviderParticipant>> {
+    return participantRows(await this.client.getRows(this.paths.teams, {}, soccerTeamListSchema.shape.data.element), this.paths.teams, (team) => toMatchweekTeamParticipant(this.sport, team, this.paths.teams));
   }
 
   /**

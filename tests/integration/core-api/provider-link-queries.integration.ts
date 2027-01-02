@@ -1,3 +1,4 @@
+import { allReadSlate } from '../../support/feed-rows';
 import { randomUUID } from 'node:crypto';
 import { seededBalldontlieLeague } from '../../support/balldontlie-provider-rows';
 import { syncRunOutcome } from '../../support/sync-run-payload';
@@ -150,11 +151,11 @@ describe('ProviderSeasonScheduleReader tour reads', () => {
     status: 'SCHEDULED' as const,
     ...(providerLeagueCode !== null && { providerLeagueCode }),
   });
-  const getUpcomingEvents = jest.fn().mockResolvedValue([
+  const getUpcomingEvents = jest.fn().mockResolvedValue(allReadSlate([
     providerEvent('pga-1', 'Spring Classic', 'pga'),
     providerEvent('lpga-1', 'Spring Invitational', 'lpga'),
     providerEvent('none-1', 'PGA Tour Charity Day', null),
-  ]);
+  ]));
   const provider = fakeSportDataProvider({ providerCode: SYNCED_PROVIDER_CODE, getUpcomingEvents });
 
   function service() {
@@ -176,7 +177,7 @@ describe('ProviderSeasonScheduleReader tour reads', () => {
   it('lists a league\'s Season from its selected provider league alone, asked for by the provider\'s Season id and filtered by the code the provider stamps on each event, and asked for no season type and no date window when the league maps no season place and no dated slot', async () => {
     const league = await createTourLeague('pga');
 
-    const events = await service().listSeasonEvents(league.id, '2027');
+    const events = (await service().listSeasonEvents(league.id, '2027')).rows;
 
     expect(events.map((event) => event.externalId)).toEqual(['pga-1']);
     expect(getUpcomingEvents).toHaveBeenLastCalledWith(Sport.GOLF, undefined, { providerLeague: seededBalldontlieLeague('pga'), providerSeasonId: '2027', seasonTypes: [], dateWindow: null });
