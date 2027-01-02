@@ -4,8 +4,8 @@
  * for 2 favorites as for 20, and the commissioner notices read every league's favorites in one go.
  */
 import { randomUUID } from 'crypto';
-import { LeagueSettingsResponseSchema } from '@poolmaster/shared/dto';
-import { cleanupTestData, createTestUser, eachCallAsWriteRoute, getPrisma, integrationAdapters, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { LeagueEventEmailSettingsResponseSchema, LeagueSettingsResponseSchema } from '@poolmaster/shared/dto';
+import { cleanupTestData, createTestUser, eachCallAsWriteRoute, getApp, getPrisma, integrationAdapters, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { get, okBody, seedLeagueWithTeams } from '../list-route-seeds';
 import { expectConstantQueries } from '../query-scaling';
 import { recordStatements } from '../statement-log';
@@ -43,19 +43,54 @@ async function seedSettings(count: number) {
 }
 
 describe('League favorite sport leagues (#2709)', () => {
-  it('lists a league\'s favorites by sport then name', async () => {
+  it('lists a league\'s favorites in the order of the choices: by sport, then the sport league\'s own place, then name', async () => {
     const prisma = getPrisma();
     const { commissioner, league } = await seedLeagueWithTeams(0);
     const golfB = await insertTestSportLeague(prisma, { sport: Sport.GOLF, name: `B Golf ${randomUUID().slice(0, 8)}`, timeZone: 'UTC' });
     const golfA = await insertTestSportLeague(prisma, { sport: Sport.GOLF, name: `A Golf ${randomUUID().slice(0, 8)}`, timeZone: 'UTC' });
+    // Two with a place of their own, against their names, come before the unplaced ones of their sport.
+    const placedZ = await insertTestSportLeague(prisma, { sport: Sport.GOLF, name: `Z Golf ${randomUUID().slice(0, 8)}`, timeZone: 'UTC' });
+    const placedY = await insertTestSportLeague(prisma, { sport: Sport.GOLF, name: `Y Golf ${randomUUID().slice(0, 8)}`, timeZone: 'UTC' });
+    await prisma.sportLeague.update({ where: { id: placedZ.id }, data: { displayOrder: 901 } });
+    await prisma.sportLeague.update({ where: { id: placedY.id }, data: { displayOrder: 902 } });
     const football = await insertTestSportLeague(prisma, { sport: Sport.FOOTBALL, name: `Z Football ${randomUUID().slice(0, 8)}`, timeZone: 'UTC' });
-    await prisma.leagueFavoriteSportLeague.createMany({ data: [golfB, golfA, football].map((sportLeague) => ({ leagueId: league.id, sportLeagueId: sportLeague.id })) });
+    await prisma.leagueFavoriteSportLeague.createMany({ data: [golfB, golfA, placedY, placedZ, football].map((sportLeague) => ({ leagueId: league.id, sportLeagueId: sportLeague.id })) });
     const [footballOrder, golfOrder] = await Promise.all([Sport.FOOTBALL, Sport.GOLF].map(async (sport) => (await prisma.sport.findUniqueOrThrow({ where: { sport } })).displayOrder));
-    const sportsInOrder = footballOrder < golfOrder ? [football.id, golfA.id, golfB.id] : [golfA.id, golfB.id, football.id];
+    const golfInOrder = [placedZ.id, placedY.id, golfA.id, golfB.id];
+    const sportsInOrder = footballOrder < golfOrder ? [football.id, ...golfInOrder] : [...golfInOrder, football.id];
 
     const read = okBody(await get(`/api/v1/leagues/${league.id}/settings`, commissioner), LeagueSettingsResponseSchema);
 
     expect(read.favoriteSportLeagueIds).toEqual(sportsInOrder);
+    expect(read.choosableSportLeagues.map(({ id }) => id).filter((id) => sportsInOrder.includes(id))).toEqual(sportsInOrder);
+  });
+
+  it('offers only the sport leagues that are on, by sport then name, and a save keeps a favorite whose sport league is off without answering it: with no other, the league favors none, and it is back once the sport league is on', async () => {
+    const prisma = getPrisma();
+    const { commissioner, league } = await seedLeagueWithTeams(0);
+    const [off, zulu, alpha] = await Promise.all(['Off', 'Zulu', 'Alpha'].map((name) =>
+      insertTestSportLeague(prisma, { sport: Sport.GOLF, name: `${name} Tour ${randomUUID().slice(0, 8)}`, timeZone: 'UTC' })));
+    await prisma.sportLeague.update({ where: { id: off.id }, data: { isActive: false } });
+    await prisma.leagueFavoriteSportLeague.createMany({ data: [off, zulu].map((sportLeague) => ({ leagueId: league.id, sportLeagueId: sportLeague.id })) });
+    const settings = async () => okBody(await get(`/api/v1/leagues/${league.id}/settings`, commissioner), LeagueSettingsResponseSchema);
+    const favoritesForEmails = async () => (await eachCallAsWriteRoute(integrationAdapters().leagueFavoriteSportLeagues, ['saveEventEmailSettings']).findByLeagues([league.id])).get(league.id);
+
+    const before = await settings();
+    expect(before.choosableSportLeagues.filter(({ id }) => [off.id, zulu.id, alpha.id].includes(id))).toEqual([{ id: alpha.id, name: alpha.name }, { id: zulu.id, name: zulu.name }]);
+    expect(before.favoriteSportLeagueIds).toEqual([zulu.id]);
+
+    const saved = await getApp().inject({
+      method: 'PUT',
+      url: `/api/v1/leagues/${league.id}/event-email-settings`,
+      headers: commissioner.headers,
+      payload: { favoriteSportLeagueIds: [], eventEmailDelivery: EventEmailDelivery.PER_EVENT },
+    });
+    expect(okBody(saved, LeagueEventEmailSettingsResponseSchema).favoriteSportLeagueIds).toEqual([]);
+    expect(await favoritesForEmails()).toBeUndefined();
+
+    await prisma.sportLeague.update({ where: { id: off.id }, data: { isActive: true } });
+    expect((await settings()).favoriteSportLeagueIds).toEqual([off.id]);
+    expect(await favoritesForEmails()).toEqual(new Set([off.id]));
   });
 
   it('reads each league\'s favorites in one statement, leaving out a league that favors none', async () => {
@@ -91,7 +126,7 @@ describe('League favorite sport leagues (#2709)', () => {
     expect((await prisma.league.findUniqueOrThrow({ where: { id: league.id }, select: { eventEmailDelivery: true } })).eventEmailDelivery).toBe(EventEmailDelivery.WEEKLY_DIGEST);
   });
 
-  it('GET the League settings: four statements beyond the access check, the same for 2 commissioners and 2 favorites as for 20 of each', async () => {
+  it('GET the League settings: five statements beyond the access check, the same for 2 commissioners and 2 favorites as for 20 of each', async () => {
     await expectConstantQueries({
       route: 'GET /api/v1/leagues/{id}/settings',
       seed: seedSettings,
@@ -101,8 +136,8 @@ describe('League favorite sport leagues (#2709)', () => {
 
     const { commissioner, league } = await seedSettings(2);
     const { statements } = await recordStatements(() => get(`/api/v1/leagues/${league.id}/settings`, commissioner));
-    // The access check, the league, the commissioners' seats, their accounts and the favorites.
-    expect(statements).toHaveLength(5);
+    // The access check, the league, the commissioners' seats, their accounts, the favorites and the sport leagues to choose from.
+    expect(statements).toHaveLength(6);
   });
 });
 

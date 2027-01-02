@@ -35,7 +35,6 @@ export function toLeagueDto(
     iconKey: league.iconKey,
     createdAt: league.createdAt.toISOString(),
     cupName: league.cupName,
-    platformPointsProfileId: league.platformPointsProfileId,
     platformChampionshipProfileId: league.platformChampionshipProfileId,
     hallOfLameVisible: league.hallOfLameVisible,
     planEntitlements: toPlanEntitlementsDto(entitlements),
@@ -70,8 +69,8 @@ export function toLeagueSetupGuideDto(guide: LeagueSetupGuide): LeagueSetupGuide
 }
 
 /** What the League settings pages show (#4390): the commissioners by name and the favorite sport leagues, each in the order the service reads them, how far ahead the "Coming up soon" email goes, and why the league cannot be deleted. */
-export function toLeagueSettingsResponse({ commissioners, favoriteSportLeagueIds, comingUpEmailLeadDays, deleteRefusal }: LeagueSettings): LeagueSettingsResponse {
-  return { commissioners: commissioners.map(toMemberUserDto), favoriteSportLeagueIds: [...favoriteSportLeagueIds], comingUpEmailLeadDays, deleteRefusal };
+export function toLeagueSettingsResponse({ commissioners, choosableSportLeagues, favoriteSportLeagueIds, comingUpEmailLeadDays, deleteRefusal }: LeagueSettings): LeagueSettingsResponse {
+  return { commissioners: commissioners.map(toMemberUserDto), choosableSportLeagues: choosableSportLeagues.map(({ id, name }) => ({ id, name })), favoriteSportLeagueIds: [...favoriteSportLeagueIds], comingUpEmailLeadDays, deleteRefusal };
 }
 
 /** What a save of the favorites and the event email settings answers (#4390): the league, and its favorites as saved, in the order the service reads them. */

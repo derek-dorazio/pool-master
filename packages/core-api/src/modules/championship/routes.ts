@@ -84,7 +84,7 @@ export function championshipModule(fastify: FastifyInstance, opts: ChampionshipM
     schema: {
       tags: ['Championship'],
       summary: 'List championship profiles',
-      description: `What the league's championship settings pick from (#2035): every points profile the league can pick (the platform's, then its own custom points when it is on them), each with its places and a preview, and every championship profile with how many of the year's final contests it would count. Also the bounds of custom points. Profiles never change; a save picks one or makes the league's own. ${MEMBERS_ONLY}`,
+      description: `What the league's championship settings pick from (#2035): every platform points profile, each with its places and a preview, the points the league is on now as \`currentPoints\` (one of those profiles, or its own custom points), and every championship profile with how many of the year's final contests it would count. Also the bounds of custom points. Profiles never change; a save picks one or makes the league's own. ${MEMBERS_ONLY}`,
       operationId: 'listChampionshipProfiles',
       params: {
         type: 'object',

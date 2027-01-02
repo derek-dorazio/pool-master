@@ -1,0 +1,10 @@
+{
+  "$owners": {
+    "PointsProfileDto": "epic #4236: #4267: PointsProfileOptionDto for a platform profile, LeaguePointsDto for the points a league is on",
+    "isPickableByLeague": "epic #4236: #4267: isPlatformProfile: a league's own points are sent as points, never by id",
+    "customPointsProblem": "epic #4236: #4267: the request's schema, and areCustomPointsInOrder"
+  },
+  "PointsProfileDto": 0,
+  "isPickableByLeague": 0,
+  "customPointsProblem": 0
+}

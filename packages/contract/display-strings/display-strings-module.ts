@@ -214,6 +214,7 @@ export type SharedEnums = {
   LeagueSetupStep: Enums.LeagueSetupStep;
   LeagueSetupStepDoneBy: Enums.LeagueSetupStepDoneBy;
   PointsProfileKind: Enums.PointsProfileKind;
+  PointsSource: Enums.PointsSource;
   ChampionshipCounting: Enums.ChampionshipCounting;
   CupContestCount: Enums.CupContestCount;
   KnockoutStanding: Enums.KnockoutStanding;

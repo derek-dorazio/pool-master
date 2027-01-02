@@ -721,7 +721,7 @@ export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges
   });
   const memberDirectoryService = new MemberDirectoryService(ports.leagueMemberships, ports.users);
   const leaguePlanService = new LeaguePlanService({ now: now, leagues: ports.leagues, planEntitlements, logger: app.log });
-  const leagueSettingsService = new LeagueSettingsService({ emailTemplateDefinitions: ports.emailTemplateDefinitions, leagues: ports.leagues, memberships: ports.leagueMemberships, favorites: ports.leagueFavoriteSportLeagues });
+  const leagueSettingsService = new LeagueSettingsService({ emailTemplateDefinitions: ports.emailTemplateDefinitions, leagues: ports.leagues, memberships: ports.leagueMemberships, favorites: ports.leagueFavoriteSportLeagues, sportLeagues: ports.sportLeagues });
   const leagueEventEmailSettingsService = new LeagueEventEmailSettingsService({
     leagues: ports.leagues,
     favorites: ports.leagueFavoriteSportLeagues,
