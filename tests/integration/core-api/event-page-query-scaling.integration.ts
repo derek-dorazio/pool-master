@@ -9,7 +9,7 @@
  * Tests* says when a route needs one.
  */
 import { randomUUID } from 'crypto';
-import { ContestType, Sport, SportEventStatus } from '@poolmaster/shared/domain';
+import { ContestType, NEXT_EVENT_PAGES, Sport, SportEventStatus } from '@poolmaster/shared/domain';
 import { EventPageListResponseSchema, EventPageResponseSchema } from '@poolmaster/shared/dto';
 import { cleanupTestData, createTestUser, getPrisma, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { DAY, get, okBody } from '../list-route-seeds';
@@ -145,6 +145,24 @@ describe('event pages cost the same statements for 2 offers as for 20', () => {
     });
   });
 
+  it('GET the next event pages: the same statements as the list, for 2 pages coming as for 20, answering no more than the owner shows (#4674)', async () => {
+    await expectConstantQueries({
+      route: 'GET /api/v1/event-pages/next',
+      seed: async (pages) => {
+        for (let index = 0; index < pages; index += 1) await seedPage(1, 1000 + index, index);
+        return createTestUser();
+      },
+      call: (viewer) => get('/api/v1/event-pages/next', viewer),
+      rowsShown: (response) => okBody(response, EventPageListResponseSchema).eventPages.filter((page) => page.urlSegment.startsWith(URL_SEGMENT_PREFIX)).length,
+    });
+    const viewer = await createTestUser();
+
+    const { result, statements } = await recordStatements(() => get('/api/v1/event-pages/next', viewer));
+
+    expect(okBody(result, EventPageListResponseSchema).eventPages).toHaveLength(NEXT_EVENT_PAGES);
+    expect(statements).toHaveLength(EVENT_PAGES_STATEMENTS);
+  });
+
   it('GET the event page list: when to read it again is the soonest time ahead that its offers show, read by no statement of its own (#4401)', async () => {
     await seedPage(2, 1000);
     const viewer = await createTestUser();
@@ -166,7 +184,7 @@ describe('event pages cost the same statements for 2 offers as for 20', () => {
         for (let index = 0; index < pages; index += 1) await seedPage(2, 1000 + index);
         return createTestUser();
       },
-      call: (viewer) => get(`/api/v1/event-pages/?sport=${Sport.FOOTBALL}&contestType=${ContestType.SQUARES}&upcoming=true`, viewer),
+      call: (viewer) => get(`/api/v1/event-pages/?sport=${Sport.FOOTBALL}&contestType=${ContestType.SQUARES}`, viewer),
       rowsShown: (response) => okBody(response, EventPageListResponseSchema).eventPages
         .filter((page) => page.urlSegment.startsWith(URL_SEGMENT_PREFIX) && page.offers.every((offer) => offer.template.contestType === ContestType.SQUARES)).length,
     });
