@@ -5,7 +5,6 @@ import type { SquadYearHistoryDto } from '@/lib/api';
 import { MetricGrid, MetricTile, SectionBody, SectionCard, SectionEmpty, SectionRow, SectionRows, useDisplayPreferences } from '@/features/shared/ui';
 import { ChampionshipStandingsGrid } from './championship-standings-grid';
 import type { ChampionshipYearView } from './championship-year-page';
-import { describeMovement } from './cup-view';
 import { SQUAD_MEDAL_TILES, describeSquadChampionship } from './squad-year-view';
 
 /** A team's championship place in one year (#4122), with its medal counts and its finish matrix row, whose counts pick a place. */
@@ -26,7 +25,7 @@ export function TeamYearChampionshipSection({ championship, leagueCode, viewer, 
               testId="team-year-championship"
               to={pathTo('championship', { leagueCode, year })}
               // A closed year has no movement to show.
-              value={championship.standing.movement === null ? undefined : describeMovement(championship.standing.movement).label}
+              value={championship.standing.movement === null ? undefined : { kind: 'movement', places: championship.standing.movement }}
             />
           </SectionRows>
           <SectionBody>

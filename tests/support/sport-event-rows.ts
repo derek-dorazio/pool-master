@@ -29,7 +29,7 @@ export async function createSportEventRow(events: SportEventRepository, { status
 
 /**
  * New ids for events test data creates below the API, with no follow-up jobs: a test that needs an
- * event's locks runs the lock-time job itself (`tests/support/lock-rows.ts`).
+ * event's locks runs the lock-time writer itself (`tests/support/lock-rows.ts`).
  */
 export function newEventIds(count: number): { ids: string[]; jobs: [] } {
   return { ids: Array.from({ length: count }, () => randomUUID()), jobs: [] };
