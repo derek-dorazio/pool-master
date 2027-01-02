@@ -5,7 +5,6 @@
  * release can say what held it and the log can show it later.
  */
 import { type ReleaseCheckFacts, ReleaseCheckHold, ReleaseCheckKey, SeasonSlotStatus } from '@poolmaster/contract';
-export type { BracketBlocker, ReleaseCheckFacts } from '@poolmaster/contract';
 import { DAY_MS } from './durations';
 import { isSeasonSlotDue, seasonSlotDueAt, type SeasonSlotStartTiming, type SlotEventTiming } from './sport-event-status';
 
