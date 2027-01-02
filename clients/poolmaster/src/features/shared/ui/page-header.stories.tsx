@@ -39,7 +39,7 @@ type Story = StoryObj<typeof meta>;
 
 /** Title and fact line: the shape almost every page uses. */
 export const WithFacts: Story = {
-  args: { facts: [{ kind: "text", text: "Weekend Warriors" }, { kind: "text", text: "3 active contests" }] },
+  args: { facts: [{ kind: "text", text: "Weekend Warriors" }, { kind: "text", text: "3 active contests" }, { kind: "date", value: "2027-01-09" }] },
 };
 
 /** A time counted down among the facts, and beside it one that has passed: it takes no room and no dot. */

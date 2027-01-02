@@ -6236,6 +6236,72 @@
     },
     {
       "file": "scripts/retired-names.json",
+      "key": "REFRESH_SEASON_SLOT_DATES",
+      "now": 0,
+      "reason": "retired by #4550"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "REFRESH_EVENT_LOCKS",
+      "now": 0,
+      "reason": "retired by #4550"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "REFRESH_SLOT_TIEBREAKERS",
+      "now": 0,
+      "reason": "retired by #4550"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "RefreshSeasonSlotDatesJobPayloadSchema",
+      "now": 0,
+      "reason": "retired by #4550"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "RefreshEventLocksJobPayloadSchema",
+      "now": 0,
+      "reason": "retired by #4550"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "RefreshSlotTiebreakersJobPayloadSchema",
+      "now": 0,
+      "reason": "retired by #4550"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "refreshBracketWrittenSlotDatesHandler",
+      "now": 0,
+      "reason": "retired by #4550"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "refreshBracketWrittenLocksHandler",
+      "now": 0,
+      "reason": "retired by #4550"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "refreshBracketWrittenSlotTiebreakersHandler",
+      "now": 0,
+      "reason": "retired by #4550"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "refreshLockProfileLocksHandler",
+      "now": 0,
+      "reason": "retired by #4550"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "refreshEventLocks",
+      "now": 0,
+      "reason": "retired by #4550"
+    },
+    {
+      "file": "scripts/retired-names.json",
       "key": "GAME_ROUND_NOT_IN_SLOT",
       "now": 0,
       "reason": "retired by #4494"
