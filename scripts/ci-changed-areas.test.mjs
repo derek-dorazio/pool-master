@@ -225,6 +225,12 @@ describe('ci-changed-areas: what a rebuilt page carries beside its web-app files
     }
   });
 
+  it('runs every suite when the documentation page a unit test reads changes alone', () => {
+    const r = classifyChanges(['docs/PROVIDER-DOCUMENT-LOADING.md']);
+    assert.deepEqual({ code: r.code, service: r.service, client: r.client, season: r.season },
+      { code: true, service: true, client: true, season: true });
+  });
+
   it('still refuses display strings in a UI batch pull request, whose quick check runs no service job', () => {
     assert.deepEqual(uiBatchViolations(['clients/poolmaster/src/main.tsx', 'packages/contract/display-strings/en-US.ts']),
       ['packages/contract/display-strings/en-US.ts']);
