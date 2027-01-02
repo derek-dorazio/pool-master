@@ -6,7 +6,7 @@
 import { TEST_TUNING } from '../../support/system-config';
 import { legacyMatch } from '../../support/match-sides';
 import { expect } from '@jest/globals';
-import { CodedError, ContestEntryStatus, LeagueDeleteRefusal, PicksSubmitRefusal, ContestStatus, ContestType, PeriodUnit, SelectionStatus, Sport } from '@poolmaster/shared/domain';
+import { CodedError, ContestEntryStatus, LeagueDeleteRefusal, PicksSubmitRefusal, ContestStatus, ContestType, PeriodUnit, PointsSource, SelectionStatus, Sport } from '@poolmaster/shared/domain';
 import { ReadCache, type KeptRead } from '../../../packages/core-api/src/core/read-cache';
 import { ChampionshipCalendarService } from '../../../packages/core-api/src/modules/championship/calendar-service';
 import { createChampionshipHandlers } from '../../../packages/core-api/src/modules/championship/handler';
@@ -82,8 +82,8 @@ describe('championship handlers', () => {
 
   const profilesService = (listProfiles: ChampionshipService['listProfiles']) => stubInstance(ChampionshipService, { listProfiles });
 
-  it('answers a league\'s championship profiles with each profile, how many contests it counts, and the custom points bounds', async () => {
-    const view = { pointsProfiles: [TOP_TEN_PROFILE, FIELD_BEATEN_PROFILE], championshipProfiles: [{ profile: CUP_CONTESTS_PROFILE, countedContestCount: 2 }], finalContestCount: 3 };
+  it('answers a league\'s championship profiles with each profile, how many contests it counts, the points it is on, and the custom points bounds', async () => {
+    const view = { pointsProfiles: [TOP_TEN_PROFILE, FIELD_BEATEN_PROFILE], currentPoints: { pointsSource: PointsSource.CUSTOM, customPoints: [10, 6] }, championshipProfiles: [{ profile: CUP_CONTESTS_PROFILE, countedContestCount: 2 }], finalContestCount: 3 };
     const handlers = createChampionshipHandlers(profilesService(() => Promise.resolve(view)), calendar);
 
     const reply = await callHandler(handlers.listChampionshipProfiles, stubRequest({ params: { id: 'league-1' }, query: { year: 2026 } }));
@@ -92,6 +92,7 @@ describe('championship handlers', () => {
       statusCode: 200,
       body: {
         pointsProfiles: [{ id: TOP_TEN_PROFILE.id, code: 'TOP_TEN', preview: expect.arrayContaining([{ place: 1, points: 25 }, { place: 2, points: 18 }]) }, { id: FIELD_BEATEN_PROFILE.id, places: [] }],
+        currentPoints: { pointsSource: 'CUSTOM', customPoints: [10, 6] },
         championshipProfiles: [{ id: CUP_CONTESTS_PROFILE.id, code: 'CUP_CONTESTS', countedContestCount: 2 }],
         finalContestCount: 3,
         customPointsMax: expect.any(Number),

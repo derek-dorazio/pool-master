@@ -4,9 +4,13 @@ import {
   podiumPlaceFor,
   trophyForPlace,
   withPodium,
-  CUSTOM_POINTS_MAX,
-  CUSTOM_POINTS_MAX_PLACES,
-  customPointsProblem,
+  areCustomPointsInOrder,
+  customPointsPlaces,
+  isSamePointsChoice,
+  type LeaguePointsChoice,
+  type PointsProfile,
+  pointsChoiceOf,
+  PointsSource,
   pointsOf,
   pointsProfilePreview,
   rankCupTallies,
@@ -18,7 +22,7 @@ import { FIELD_BEATEN_PROFILE, STANDARD_PROFILE, TOP_TEN_PROFILE, customProfile,
 const CUSTOM = customProfile('custom', 'league', [50, 30, 10]);
 
 /** Whole points a lone entry earns in each place, in a field of `field`. */
-function lonePlaces(profile: typeof STANDARD_PROFILE, places: number, field: number): number[] {
+function lonePlaces(profile: PointsProfile, places: number, field: number): number[] {
   return Array.from({ length: places }, (_, index) => pointsOf(profile, { place: index + 1, tiedCount: 1, rankedEntryCount: field }) / 10);
 }
 
@@ -70,20 +74,33 @@ describe('a points profile\'s settings preview (#2035)', () => {
 });
 
 describe('custom points a league can save (#2035)', () => {
-  it('accepts places 1st, 2nd, 3rd in any order, each no more than the one above', () => {
-    expect(customPointsProblem([{ place: 2, points: 30 }, { place: 1, points: 50 }, { place: 3, points: 30 }])).toBeNull();
+  it('accepts points that stay level or fall place by place, and refuses a place earning more than the one above', () => {
+    expect(areCustomPointsInOrder([50, 30, 30, 0])).toBe(true);
+    expect(areCustomPointsInOrder([10])).toBe(true);
+    expect(areCustomPointsInOrder([10, 20])).toBe(false);
   });
 
-  it.each([
-    ['no places', []],
-    ['a missing place', [{ place: 1, points: 50 }, { place: 3, points: 10 }]],
-    ['a place earning more than the one above', [{ place: 1, points: 10 }, { place: 2, points: 20 }]],
-    ['points over the most', [{ place: 1, points: CUSTOM_POINTS_MAX + 1 }]],
-    ['points that are not whole', [{ place: 1, points: 2.5 }]],
-    ['negative points', [{ place: 1, points: -1 }]],
-    ['more places than allowed', placesOf(Array.from({ length: CUSTOM_POINTS_MAX_PLACES + 1 }, () => 1))],
-  ])('refuses %s', (_label, places) => {
-    expect(customPointsProblem(places)).not.toBeNull();
+  it('numbers the places from 1st', () => {
+    expect(customPointsPlaces([10, 6])).toEqual([{ place: 1, points: 10 }, { place: 2, points: 6 }]);
+  });
+});
+
+describe('where a league\'s points come from (#4267)', () => {
+  it('reads a platform profile as the profile picked, and a league\'s own as its points, 1st place first', () => {
+    expect(pointsChoiceOf(TOP_TEN_PROFILE)).toEqual({ pointsSource: PointsSource.PROFILE, platformPointsProfileId: TOP_TEN_PROFILE.id });
+    expect(pointsChoiceOf({ ...CUSTOM, places: [...CUSTOM.places].reverse() })).toEqual({ pointsSource: PointsSource.CUSTOM, customPoints: [50, 30, 10] });
+  });
+
+  it('calls two choices the same only for the same profile, or the same points in the same places', () => {
+    const standard = pointsChoiceOf(STANDARD_PROFILE);
+    const own = pointsChoiceOf(CUSTOM);
+    expect(isSamePointsChoice(standard, pointsChoiceOf(STANDARD_PROFILE))).toBe(true);
+    expect(isSamePointsChoice(own, { pointsSource: PointsSource.CUSTOM, customPoints: [50, 30, 10] })).toBe(true);
+    const different: Array<[LeaguePointsChoice, LeaguePointsChoice]> = [
+      [standard, pointsChoiceOf(TOP_TEN_PROFILE)], [standard, own], [own, standard],
+      [own, { pointsSource: PointsSource.CUSTOM, customPoints: [50, 30] }], [own, { pointsSource: PointsSource.CUSTOM, customPoints: [50, 10, 30] }],
+    ];
+    for (const [left, right] of different) expect(isSamePointsChoice(left, right)).toBe(false);
   });
 });
 

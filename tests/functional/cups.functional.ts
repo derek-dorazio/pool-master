@@ -25,7 +25,7 @@ import { seasonCupDefinition } from '../support/season-cup-definition';
 import { cleanupFunctionalData, disconnectFunctionalPrisma, getFunctionalPrisma, runYearEnd } from './setup';
 import { awaitSentMailMatching } from './mail';
 import { expectDefined } from '../support/expect-defined';
-import { ALL_CONTESTS_PROFILE, CUP_CONTESTS_PROFILE, FIELD_BEATEN_PROFILE, STANDARD_PROFILE, TOP_TEN_PROFILE, placesOf } from '../support/points-profiles';
+import { ALL_CONTESTS_PROFILE, CUP_CONTESTS_PROFILE, FIELD_BEATEN_PROFILE, STANDARD_PROFILE, TOP_TEN_PROFILE } from '../support/points-profiles';
 import { setSlotStatusByHand } from '../support/slot-status-by-hand';
 import { refreshSeasonCompetitionAndPhase } from '../support/season-competition-statuses';
 
@@ -286,18 +286,16 @@ describe('SDK Functional: sports league cups and the league championship (#841, 
     const custom = await updateLeagueChampionshipSettings({
       client: commissioner.client,
       path: { id: league.id },
-      body: { championshipSwitch: 'ON', cupsSwitch: 'ON', cupName: '  Harriers Shield  ', platformPointsProfileId: null, customPoints: placesOf([10, 5]), platformChampionshipProfileId: ALL_CONTESTS_PROFILE.id, hallOfLameVisible: true },
+      body: { championshipSwitch: 'ON', cupsSwitch: 'ON', cupName: '  Harriers Shield  ', pointsSource: 'CUSTOM', customPoints: [10, 5], platformChampionshipProfileId: ALL_CONTESTS_PROFILE.id, hallOfLameVisible: true },
     });
-    const customLeague = LeagueResponseSchema.parse(expectDefined(custom.data)).league;
-    expect(customLeague).toMatchObject({ cupName: 'Harriers Shield', platformChampionshipProfileId: ALL_CONTESTS_PROFILE.id });
+    expect(LeagueResponseSchema.parse(expectDefined(custom.data)).league).toMatchObject({ cupName: 'Harriers Shield', platformChampionshipProfileId: ALL_CONTESTS_PROFILE.id });
     const choices = ChampionshipProfilesResponseSchema.parse(expectDefined((await listChampionshipProfiles({ client: member.client, path: { id: league.id }, query: { year } })).data));
     expect(choices.pointsProfiles.map((profile) => [profile.code, profile.places.map((row) => row.points)])).toEqual([
       ['FIELD_BEATEN', []],
       ['STANDARD', STANDARD_PROFILE.places.map((row) => row.points)],
       ['TOP_TEN', TOP_TEN_PROFILE.places.map((row) => row.points)],
-      [null, [10, 5]],
     ]);
-    expect(choices.pointsProfiles.at(-1)?.id).toBe(customLeague.platformPointsProfileId);
+    expect(choices.currentPoints).toEqual({ pointsSource: 'CUSTOM', customPoints: [10, 5] });
     expect(choices.pointsProfiles.find((profile) => profile.id === FIELD_BEATEN_PROFILE.id)?.preview.at(0)).toEqual({ place: 1, points: choices.previewEntryCount });
     expect(choices.championshipProfiles.map((profile) => [profile.id, profile.countedContestCount])).toEqual([
       [ALL_CONTESTS_PROFILE.id, choices.finalContestCount],
@@ -384,7 +382,7 @@ describe('SDK Functional: sports league cups and the league championship (#841, 
     await updateLeagueChampionshipSettings({
       client: commissioner.client,
       path: { id: league.id },
-      body: { championshipSwitch: 'ON', cupsSwitch: 'ON', cupName: 'Harriers Shield', platformPointsProfileId: STANDARD_PROFILE.id, customPoints: null, platformChampionshipProfileId: ALL_CONTESTS_PROFILE.id, hallOfLameVisible: true },
+      body: { championshipSwitch: 'ON', cupsSwitch: 'ON', cupName: 'Harriers Shield', pointsSource: 'PROFILE', platformPointsProfileId: STANDARD_PROFILE.id, platformChampionshipProfileId: ALL_CONTESTS_PROFILE.id, hallOfLameVisible: true },
     });
     const kept = await seasonCup(member.client, league.id, cupId);
     expect(Object.fromEntries(kept.standings.map((row) => [row.squadId === memberSquadId ? 'member' : 'commissioner', [row.points, row.pointsAfter, row.trophy]])))
@@ -426,7 +424,7 @@ describe('SDK Functional: sports league cups and the league championship (#841, 
     await updateLeagueChampionshipSettings({
       client: commissioner.client,
       path: { id: league.id },
-      body: { championshipSwitch: 'ON', cupsSwitch: 'ON', cupName: 'Harriers Shield', platformPointsProfileId: STANDARD_PROFILE.id, customPoints: null, platformChampionshipProfileId: ALL_CONTESTS_PROFILE.id, hallOfLameVisible: false },
+      body: { championshipSwitch: 'ON', cupsSwitch: 'ON', cupName: 'Harriers Shield', pointsSource: 'PROFILE', platformPointsProfileId: STANDARD_PROFILE.id, platformChampionshipProfileId: ALL_CONTESTS_PROFILE.id, hallOfLameVisible: false },
     });
     expect((await readRecords()).map((record) => record.type)).toEqual([
       RecordType.MOST_CHAMPIONSHIPS,
@@ -512,39 +510,43 @@ describe('SDK Functional: sports league cups and the league championship (#841, 
     expect(expectDefined(expectDefined(seasons[1]).finishes[0]).place).toBe(1);
   }, 60_000);
 
-  it('refuses championship settings from a member with 403, custom points without a place or past 50 places with 400, and another league\'s own points with 422', async () => {
+  it('refuses championship settings from a member with 403, no custom points, more than 50 and neither kind of points with 400, and points that rise or another league\'s own points with 422 naming the field', async () => {
     const { commissioner, league } = await buildLeagueWithCommissioner({ displayName: 'Steward', leagueName: `Cup Rules ${RUN}` });
     const other = await buildLeagueWithCommissioner({ displayName: 'Neighbour', leagueName: `Cup Rules Next Door ${RUN}` });
     const member = await buildRegisteredUser({ displayName: 'Bystander' });
     const invite = await generateInviteLink({ client: commissioner.client, path: { id: league.id }, body: { maxUses: 1 } });
     await acceptInvitation({ client: member.client, body: { inviteCode: expectDefined(invite.data).invitation.inviteCode } });
-    const body = (points: { platformPointsProfileId: string } | { customPoints: number[] }) => ({
+    const body = (points: { pointsSource: 'PROFILE'; platformPointsProfileId: string } | { pointsSource: 'CUSTOM'; customPoints: number[] }) => ({
       championshipSwitch: 'ON' as const,
       cupsSwitch: 'ON' as const,
       cupName: 'Rules Cup',
-      platformPointsProfileId: 'platformPointsProfileId' in points ? points.platformPointsProfileId : null,
-      customPoints: 'customPoints' in points ? placesOf(points.customPoints) : null,
       platformChampionshipProfileId: CUP_CONTESTS_PROFILE.id,
       hallOfLameVisible: true,
+      ...points,
     });
     const update = (client: typeof member.client, leagueId: string, points: Parameters<typeof body>[0]) =>
       updateLeagueChampionshipSettings({ throwOnError: false, client, path: { id: leagueId }, body: body(points) });
 
-    expect((await update(member.client, league.id, { platformPointsProfileId: TOP_TEN_PROFILE.id })).response?.status).toBe(403);
-    const empty = await update(commissioner.client, league.id, { customPoints: [] });
-    expect(empty.response?.status).toBe(422);
-    expect(empty.error?.error.code).toBe('CUP_CUSTOM_POINTS_INVALID');
-    const tooLong = await update(commissioner.client, league.id, { customPoints: Array.from({ length: 51 }, () => 1) });
-    expect(tooLong.response?.status).toBe(400);
-    const theirs = LeagueResponseSchema.parse(expectDefined((await update(other.commissioner.client, other.league.id, { customPoints: [9] })).data)).league;
-    const borrowed = await update(commissioner.client, league.id, { platformPointsProfileId: theirs.platformPointsProfileId });
+    const picked = (platformPointsProfileId: string) => ({ pointsSource: 'PROFILE' as const, platformPointsProfileId });
+    const custom = (customPoints: number[]) => ({ pointsSource: 'CUSTOM' as const, customPoints });
+    const readPoints = async () => ChampionshipProfilesResponseSchema.parse(expectDefined((await listChampionshipProfiles({ client: commissioner.client, path: { id: league.id }, query: { year: SEASON } })).data)).currentPoints;
+
+    expect((await update(member.client, league.id, picked(TOP_TEN_PROFILE.id))).response?.status).toBe(403);
+    expect((await update(commissioner.client, league.id, custom([]))).response?.status).toBe(400);
+    expect((await update(commissioner.client, league.id, custom(Array.from({ length: 51 }, () => 1)))).response?.status).toBe(400);
+    const neither = { ...body(custom([1])), customPoints: undefined };
+    expect((await commissioner.client.put({ throwOnError: false, url: `/api/v1/leagues/${league.id}/championship-settings`, body: neither })).response?.status).toBe(400);
+    const rising = await update(commissioner.client, league.id, custom([5, 9]));
+    expect(rising.response?.status).toBe(422);
+    expect(rising.error?.error).toMatchObject({ code: 'CUP_CUSTOM_POINTS_INVALID', details: { field: 'customPoints' } });
+    expect((await update(other.commissioner.client, other.league.id, custom([9]))).response?.status).toBe(200);
+    const { platformPointsProfileId: theirs } = await getFunctionalPrisma().league.findUniqueOrThrow({ where: { id: other.league.id }, select: { platformPointsProfileId: true } });
+    const borrowed = await update(commissioner.client, league.id, picked(theirs));
     expect(borrowed.response?.status).toBe(422);
-    expect(borrowed.error?.error.code).toBe('POINTS_PROFILE_NOT_ALLOWED');
-    const stored = await update(commissioner.client, league.id, { platformPointsProfileId: TOP_TEN_PROFILE.id });
-    expect(LeagueResponseSchema.parse(expectDefined(stored.data)).league).toMatchObject({
-      cupName: 'Rules Cup',
-      platformPointsProfileId: TOP_TEN_PROFILE.id,
-      platformChampionshipProfileId: CUP_CONTESTS_PROFILE.id,
-    });
+    expect(borrowed.error?.error).toMatchObject({ code: 'POINTS_PROFILE_NOT_ALLOWED', details: { field: 'platformPointsProfileId' } });
+    expect(await readPoints()).toEqual(picked(STANDARD_PROFILE.id));
+    const stored = await update(commissioner.client, league.id, picked(TOP_TEN_PROFILE.id));
+    expect(LeagueResponseSchema.parse(expectDefined(stored.data)).league).toMatchObject({ cupName: 'Rules Cup', platformChampionshipProfileId: CUP_CONTESTS_PROFILE.id });
+    expect(await readPoints()).toEqual(picked(TOP_TEN_PROFILE.id));
   });
 });

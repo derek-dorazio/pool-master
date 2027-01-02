@@ -8,7 +8,7 @@ import { z } from 'zod';
 import { PlanFeature, RefusalOffer, SyncProviderChangeBlocker, SyncProviderChangeState } from '@poolmaster/contract';
 import type { RegisterRequest } from './auth.dto';
 import type { UpdateContestEntryRequest } from './contests.dto';
-import type { AcceptInvitationRequest, CreateLeagueRequest } from './leagues.dto';
+import type { AcceptInvitationRequest, CreateLeagueRequest, UpdateLeagueChampionshipSettingsRequest } from './leagues.dto';
 import type { UpdateCustomerLeaguePlanRequest } from './plans.dto';
 import type { SaveGamePicksRequest } from './predictions.dto';
 import { registerSchema } from './schema-registry';
@@ -64,6 +64,16 @@ const LeagueCodeRefusalDetailsSchema = z.object({
 const LeaguePlanRefusalDetailsSchema = z.object({
   ...refusedFieldShape('plan' satisfies keyof UpdateCustomerLeaguePlanRequest),
 }).describe('The details of 422 LEAGUE_PLAN_BELOW_PREVIEW.');
+
+/** 422 CUP_CUSTOM_POINTS_INVALID, on a save of the championship settings with the league's own points (#4267). */
+const CustomPointsRefusalDetailsSchema = z.object({
+  ...refusedFieldShape('customPoints' satisfies keyof Extract<UpdateLeagueChampionshipSettingsRequest, { pointsSource: 'CUSTOM' }>),
+}).describe('The details of 422 CUP_CUSTOM_POINTS_INVALID.');
+
+/** 422 POINTS_PROFILE_NOT_ALLOWED, on a save of the championship settings that picks a points profile (#4267). */
+const PointsProfileRefusalDetailsSchema = z.object({
+  ...refusedFieldShape('platformPointsProfileId' satisfies keyof Extract<UpdateLeagueChampionshipSettingsRequest, { pointsSource: 'PROFILE' }>),
+}).describe('The details of 422 POINTS_PROFILE_NOT_ALLOWED.');
 
 /** 409 ACCOUNT_EMAIL_TAKEN, on signing up and on a profile save. A sign-up from a team invitation takes the invitation's email, so its request has no such field and its form says the words at its top. */
 const AccountEmailRefusalDetailsSchema = z.object({
@@ -139,6 +149,8 @@ registerSchema('PlanLimitRefusalDetails', PlanLimitRefusalDetailsSchema);
 registerSchema('LeagueMemberRefusalDetails', LeagueMemberRefusalDetailsSchema);
 registerSchema('LeagueCodeRefusalDetails', LeagueCodeRefusalDetailsSchema);
 registerSchema('LeaguePlanRefusalDetails', LeaguePlanRefusalDetailsSchema);
+registerSchema('CustomPointsRefusalDetails', CustomPointsRefusalDetailsSchema);
+registerSchema('PointsProfileRefusalDetails', PointsProfileRefusalDetailsSchema);
 registerSchema('AccountEmailRefusalDetails', AccountEmailRefusalDetailsSchema);
 registerSchema('AccountUsernameRefusalDetails', AccountUsernameRefusalDetailsSchema);
 registerSchema('SquadNameRefusalDetails', SquadNameRefusalDetailsSchema);
@@ -157,6 +169,8 @@ export type PlanLimitRefusalDetails = z.infer<typeof PlanLimitRefusalDetailsSche
 export type LeagueMemberRefusalDetails = z.infer<typeof LeagueMemberRefusalDetailsSchema>;
 export type LeagueCodeRefusalDetails = z.infer<typeof LeagueCodeRefusalDetailsSchema>;
 export type LeaguePlanRefusalDetails = z.infer<typeof LeaguePlanRefusalDetailsSchema>;
+export type CustomPointsRefusalDetails = z.infer<typeof CustomPointsRefusalDetailsSchema>;
+export type PointsProfileRefusalDetails = z.infer<typeof PointsProfileRefusalDetailsSchema>;
 export type AccountEmailRefusalDetails = z.infer<typeof AccountEmailRefusalDetailsSchema>;
 export type AccountUsernameRefusalDetails = z.infer<typeof AccountUsernameRefusalDetailsSchema>;
 export type SquadNameRefusalDetails = z.infer<typeof SquadNameRefusalDetailsSchema>;

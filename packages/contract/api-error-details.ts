@@ -10,7 +10,7 @@
  */
 import type { ApiErrorCode } from './api-error-codes';
 import type { AssertTrue } from './assert-never';
-import type { AccountEmailRefusalDetails, AccountUsernameRefusalDetails, ClutchCardsRunningDetails, EntryNameRefusalDetails, EntryTiebreakerRefusalDetails, LeagueCodeRefusalDetails, LeagueMemberRefusalDetails, LocaleRefusalDetails, PlanFeatureRefusalDetails, PlanLimitRefusalDetails, PlayoffTierTooSmallDetails, ProfileFirstSourcesRefusalDetails, ProviderSwitchNotReadyDetails, SquadNameRefusalDetails, TierProfileLayoutRefusalDetails, TimeZoneRefusalDetails, LeaguePlanRefusalDetails } from './generated/hey-api/types.gen';
+import type { AccountEmailRefusalDetails, AccountUsernameRefusalDetails, ClutchCardsRunningDetails, EntryNameRefusalDetails, EntryTiebreakerRefusalDetails, LeagueCodeRefusalDetails, LeagueMemberRefusalDetails, LocaleRefusalDetails, PlanFeatureRefusalDetails, PlanLimitRefusalDetails, PlayoffTierTooSmallDetails, ProfileFirstSourcesRefusalDetails, ProviderSwitchNotReadyDetails, SquadNameRefusalDetails, TierProfileLayoutRefusalDetails, TimeZoneRefusalDetails, LeaguePlanRefusalDetails, CustomPointsRefusalDetails, PointsProfileRefusalDetails } from './generated/hey-api/types.gen';
 
 export interface ApiErrorDetailsByCode {
   ACCOUNT_EMAIL_TAKEN: AccountEmailRefusalDetails;
@@ -19,6 +19,7 @@ export interface ApiErrorDetailsByCode {
   CONTEST_TIEBREAKER_MISSING: EntryTiebreakerRefusalDetails;
   CONTEST_TIEBREAKER_NOT_TAKEN: EntryTiebreakerRefusalDetails;
   CONTEST_TIEBREAKER_OUT_OF_RANGE: EntryTiebreakerRefusalDetails;
+  CUP_CUSTOM_POINTS_INVALID: CustomPointsRefusalDetails;
   LEAGUE_ALREADY_MEMBER: LeagueMemberRefusalDetails;
   LEAGUE_CODE_CONFLICT: LeagueCodeRefusalDetails;
   LEAGUE_CODE_RESERVED: LeagueCodeRefusalDetails;
@@ -30,6 +31,7 @@ export interface ApiErrorDetailsByCode {
   PLATFORM_TIER_PROFILE_INVALID: TierProfileLayoutRefusalDetails;
   PLATFORM_TIER_PROFILE_TIER_TOO_SMALL: PlayoffTierTooSmallDetails;
   PROFILE_FIRST_SOURCES_DIFFER: ProfileFirstSourcesRefusalDetails;
+  POINTS_PROFILE_NOT_ALLOWED: PointsProfileRefusalDetails;
   PROVIDER_CLUTCH_CARD_RUNNING: ClutchCardsRunningDetails;
   PROVIDER_SWITCH_NOT_READY: ProviderSwitchNotReadyDetails;
   SPORT_LEAGUE_CLUTCH_CARD_RUNNING: ClutchCardsRunningDetails;
@@ -65,6 +67,7 @@ const DETAILED_ERROR_CODES: Readonly<Record<DetailedErrorCode, true>> = {
   CONTEST_TIEBREAKER_MISSING: true,
   CONTEST_TIEBREAKER_NOT_TAKEN: true,
   CONTEST_TIEBREAKER_OUT_OF_RANGE: true,
+  CUP_CUSTOM_POINTS_INVALID: true,
   LEAGUE_ALREADY_MEMBER: true,
   LEAGUE_CODE_CONFLICT: true,
   LEAGUE_CODE_RESERVED: true,
@@ -76,6 +79,7 @@ const DETAILED_ERROR_CODES: Readonly<Record<DetailedErrorCode, true>> = {
   PLATFORM_TIER_PROFILE_INVALID: true,
   PLATFORM_TIER_PROFILE_TIER_TOO_SMALL: true,
   PROFILE_FIRST_SOURCES_DIFFER: true,
+  POINTS_PROFILE_NOT_ALLOWED: true,
   PROVIDER_CLUTCH_CARD_RUNNING: true,
   PROVIDER_SWITCH_NOT_READY: true,
   SPORT_LEAGUE_CLUTCH_CARD_RUNNING: true,

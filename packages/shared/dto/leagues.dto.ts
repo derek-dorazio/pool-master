@@ -3,7 +3,7 @@
  */
 import { z } from 'zod';
 import { registerSchema } from './schema-registry';
-import { FAVORITE_SPORT_LEAGUES_MAX, INVITE_EMAILS_PER_SEND_MAX, NAME_MAX_LENGTH, CUSTOM_POINTS_MAX, CUSTOM_POINTS_MAX_PLACES, INVITE_LINK_EXPIRY_DAYS_MAX, NOTE_MAX_LENGTH } from '@poolmaster/shared/domain';
+import { FAVORITE_SPORT_LEAGUES_MAX, INVITE_EMAILS_PER_SEND_MAX, NAME_MAX_LENGTH, INVITE_LINK_EXPIRY_DAYS_MAX, NOTE_MAX_LENGTH } from '@poolmaster/shared/domain';
 import {
   CodeKind,
   codePatternOf,
@@ -25,7 +25,7 @@ import {
 import { DateTimeSchema, EmailInputSchema } from './common.dto';
 import { SquadMembershipDtoSchema, UpdateSquadRequestSchema } from './squads.dto';
 import { MemberUserDtoSchema } from './users.dto';
-import { PointsProfilePlaceDtoSchema } from './championship.dto';
+import { CustomPointsShape, PickedPointsShape } from './championship.dto';
 import { PlanEntitlementsDtoSchema } from './plans.dto';
 
 /** A league's status (#3024), as every league answer carries it. */
@@ -96,7 +96,7 @@ const UpdateLeagueDetailsRequestSchema = z.object({
 }).describe('Commissioner request payload for editing league details while the league remains active. Name, description and icon are replaced together, so a save either applies all three or none.');
 export type UpdateLeagueDetailsRequest = z.infer<typeof UpdateLeagueDetailsRequestSchema>;
 
-const UpdateLeagueChampionshipSettingsRequestSchema = z.object({
+const ChampionshipSettingsShape = {
   championshipSwitch: z.enum(LeagueFeatureSwitch).describe('ON to show the league championship, OFF to hide it. Its year still closes while OFF.'),
   cupsSwitch: z.enum(LeagueFeatureSwitch).describe('ON to show the league\'s cups and trophy shelf, OFF to hide them. Cups are still crowned while OFF.'),
   cupName: z
@@ -105,15 +105,15 @@ const UpdateLeagueChampionshipSettingsRequestSchema = z.object({
     .min(1)
     .max(NAME_MAX_LENGTH)
     .describe('The league championship\'s name, shown after its year.'),
-  platformPointsProfileId: z.uuid().nullable().describe('The points profile to pick: a platform one, or the league\'s own custom points, from the championship profiles list. Null when sending `customPoints`. Another league\'s profile or an unknown id is 422 POINTS_PROFILE_NOT_ALLOWED.'),
-  customPoints: z
-    .array(PointsProfilePlaceDtoSchema)
-    .max(CUSTOM_POINTS_MAX_PLACES)
-    .nullable()
-    .describe(`The league's own points for 1st, 2nd ... (places 1, 2, 3 with no gap, each 0 to ${String(CUSTOM_POINTS_MAX)}, never more than the place above, at most ${String(CUSTOM_POINTS_MAX_PLACES)} places), which become a new profile of the league's: a profile is never edited. Null when picking \`platformPointsProfileId\`. Both or neither, or a list breaking these, is 422 CUP_CUSTOM_POINTS_INVALID.`),
   platformChampionshipProfileId: z.uuid().describe('Which finishes the championship counts: a championship profile from the list. An unknown id is 422 CHAMPIONSHIP_PROFILE_NOT_FOUND.'),
   hallOfLameVisible: z.boolean().describe('Whether the record book shows its Hall of Lame rows, for the whole league.'),
-}).describe('Commissioner request payload for the league\'s championship settings: whether the championship and the cups show, the championship\'s name, points profile, which finishes count and whether the Hall of Lame shows, replaced together. A setting the league\'s plan leaves out is sent as it stands. A new points or championship profile rescores the open championship year and every cup not yet crowned; a closed year and a crowned cup keep the profiles they were frozen on.');
+};
+
+/** One arm for each way of choosing the points (#4267), so a request names a profile or its own points and can name neither both nor none. */
+const UpdateLeagueChampionshipSettingsRequestSchema = z.discriminatedUnion('pointsSource', [
+  z.object({ ...ChampionshipSettingsShape, ...PickedPointsShape }),
+  z.object({ ...ChampionshipSettingsShape, ...CustomPointsShape }),
+]).describe('Commissioner request payload for the league\'s championship settings: whether the championship and the cups show, the championship\'s name, points profile, which finishes count and whether the Hall of Lame shows, replaced together. `pointsSource` says where the points come from: PROFILE with `platformPointsProfileId`, or CUSTOM with `customPoints`. A setting the league\'s plan leaves out is sent as it stands. A new points or championship profile rescores the open championship year and every cup not yet crowned; a closed year and a crowned cup keep the profiles they were frozen on.');
 export type UpdateLeagueChampionshipSettingsRequest = z.infer<typeof UpdateLeagueChampionshipSettingsRequestSchema>;
 
 const UpdateLeagueEventEmailSettingsRequestSchema = z.object({
@@ -196,7 +196,6 @@ export const LeagueDtoSchema = z.object({
     .describe('Selected built-in league icon key from the curated PoolMaster icon catalog.'),
   createdAt: z.iso.datetime().optional().describe('League creation timestamp in ISO 8601 format.'),
   cupName: z.string().describe('The league championship\'s name, shown after its year: "2026 Big Dawgs Cup".'),
-  platformPointsProfileId: z.uuid().describe('The points profile every open cup and the open championship year score on; the championship profiles list describes it. Standard at creation.'),
   platformChampionshipProfileId: z.uuid().describe('Which finishes the open championship year counts; the championship profiles list describes it. All contests at creation.'),
   hallOfLameVisible: z.boolean().describe('Whether the record book shows its Hall of Lame rows: most 2nds, 4ths and last places, and the longest drought. On at creation.'),
   planEntitlements: PlanEntitlementsDtoSchema.describe(

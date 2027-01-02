@@ -6239,6 +6239,24 @@
       "key": "isAddressLeadingNowhere",
       "now": 0,
       "reason": "retired by #4436"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "PointsProfileDto",
+      "now": 0,
+      "reason": "retired by #4267"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "isPickableByLeague",
+      "now": 0,
+      "reason": "retired by #4267"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "customPointsProblem",
+      "now": 0,
+      "reason": "retired by #4267"
     }
   ]
 }
