@@ -21,6 +21,7 @@ function participant(overrides: Partial<SportLeagueParticipantOverviewDto> = {})
     feedId: null,
     lastInFeedAt: null,
     addedBy: 'ADMIN',
+    correctionTakesNote: false,
     createdAt: '2027-01-01T00:00:00.000Z',
     roster: null,
     ...overrides,

@@ -291,7 +291,7 @@ export interface LeagueSetupFacts {
   hasEmailInvitation: boolean;
   /** Whether a join link was ever made, shared or not. */
   hasJoinLink: boolean;
-  /** Whether the league has a favorite sport league (#2709). */
+  /** Whether the league has a favorite sport league (#2709) that is on; one turned off is kept but not counted (#4267). */
   hasFavorite: boolean;
   /** When a commissioner first saved the championship and cups switches (#2667). */
   championshipsChosenAt: Date | null;
@@ -328,7 +328,9 @@ export interface LeagueFeatureSwitchRepository {
 
 /**
  * A league's favorite sport leagues (#2709): never a restriction, only an order and the event
- * emails' targets. A league with none favors nothing and hears about every sport league.
+ * emails' targets. A league with none favors nothing and hears about every sport league. A favorite
+ * whose sport league is turned off is kept but sleeps (#4267): no read answers it and no save drops
+ * it, and it is a favorite again once the sport league is back on.
  */
 export interface LeagueFavoriteSportLeagueRepository {
   /**
@@ -339,7 +341,10 @@ export interface LeagueFavoriteSportLeagueRepository {
   findByLeague(leagueId: string): Promise<string[]>;
   /** Each league's favorite sport league ids, in one read; a league with none is left out. */
   findByLeagues(leagueIds: readonly string[]): Promise<Map<string, Set<string>>>;
-  /** Replaces the league's favorites whole and sets how its commissioners hear about events, in one transaction. */
+  /**
+   * Replaces the league's favorites among the sport leagues that are on, leaving those turned off as
+   * they are, and sets how its commissioners hear about events, in one transaction.
+   */
   saveEventEmailSettings(leagueId: string, settings: { favoriteSportLeagueIds: readonly string[]; eventEmailDelivery: EventEmailDelivery }): Promise<void>;
 }
 

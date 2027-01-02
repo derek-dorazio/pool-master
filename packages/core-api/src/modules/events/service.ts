@@ -44,12 +44,12 @@ import {
   AdminOverrideFact,
   type ProviderCode,
   type AutoReleaseCheck,
+  type Sport,
   AutoReleaseCheckOutcome,
   eventDatesFromSlots,
   type StartPrecision,
   type StartWithPrecision,
   eventPlaysMatches,
-  eventSportDefinition,
   isProviderSyncedEvent,
   isWithinAutoReleaseWindow,
   nextSlotToStart,
@@ -85,7 +85,6 @@ import {
   timedStartCodes,
   withTimedStart,
   type ProviderTimedStart,
-  sportVocabulary,
   type SlotNamePattern,
   type SyncSeasonSlot,
   EventGrouping,
@@ -127,7 +126,7 @@ import { fedSlotStarts, fedSlotStartsWritten, type FedSlotStart, type FedSlotSta
 import { decideAutoWrite, type AutoWriteOutcome } from '../admin-overrides/decide-auto-write';
 import { ADMIN_OVERRIDE_FACT_POLICIES } from '../admin-overrides/fact-policies';
 import { EventWrite, type EventDerivations } from './event-derivations';
-import { describeFailedReleaseCheck, evaluateReleaseChecks, failedReleaseChecks, manualReleaseBlockers } from './release-checks';
+import { evaluateReleaseChecks, failedReleaseChecks, manualReleaseBlockers } from './release-checks';
 import type { EventLifecycleService, SportEventStatusTransitionActor } from './event-lifecycle-service';
 import type { BracketSeatService } from './bracket-seat-service';
 import type { SportEventBracketService } from './sport-event-bracket-service';
@@ -1396,7 +1395,7 @@ export class SportEventService {
         { sportEventId, failedChecks: failed.map((check) => ({ key: check.key, value: check.value })) },
         'Refused to release a sport event that is not ready',
       );
-      throw new CodedError('SPORT_EVENT_NOT_READY', `Sport event ${sportEventId} is not ready to release: ${this.describeFailed(event, failed).join('; ')}.`);
+      throw new CodedError('SPORT_EVENT_NOT_READY', `Sport event ${sportEventId} is not ready to release: ${failed.map((check) => check.key).join(', ')}.`);
     }
     // The admin's judgement replaces the automatic one: no stored hold outlives the release, which
     // clears it with the status. A release moves the status and then its event follows its slots in
@@ -1524,13 +1523,12 @@ export class SportEventService {
   }
 
   /**
-   * What a draft event still needs before it can be released, in the words the release refusal
-   * uses ("its field is not loaded"); empty when it is ready. The "event still in draft" email
-   * lists them.
+   * The failed checks that still hold a draft event's release, with its sport, which words them;
+   * none when it is ready. The "event still in draft" email lists them.
    */
-  async releaseBlockersOf(sportEventId: string): Promise<string[]> {
+  async releaseBlockersOf(sportEventId: string): Promise<{ sport: Sport; failed: ReleaseCheck[] }> {
     const subject = await this.requireReleaseSubject(sportEventId);
-    return this.describeFailed(subject.event, failedReleaseChecks(await this.releaseChecksFor(subject)));
+    return { sport: subject.event.sport, failed: failedReleaseChecks(await this.releaseChecksFor(subject)) };
   }
 
   /** What a release of the event is judged from (`releaseSubjectOf`); 404 for an event that does not exist. */
@@ -1600,11 +1598,6 @@ export class SportEventService {
       rosterSetupCount: facts.rosterSetupCount,
       format: event.format === undefined || facts.formatScored === null ? null : { format: event.format, scored: facts.formatScored },
     });
-  }
-
-  private describeFailed(event: SportEvent, failed: readonly ReleaseCheck[]): string[] {
-    const { participant } = sportVocabulary(eventSportDefinition(event));
-    return failed.flatMap((check) => describeFailedReleaseCheck(check, participant));
   }
 
   /** A root admin's summary, with a DRAFT event's ready checks. */

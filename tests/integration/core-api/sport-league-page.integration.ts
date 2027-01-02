@@ -162,8 +162,8 @@ describe('GET /api/v1/sport-leagues/{sportLeagueId}/participants/overview', () =
 
     expect(response.statusCode).toBe(200);
     expect(SportLeagueParticipantOverviewListResponseSchema.parse(response.json()).participants).toEqual([
-      expect.objectContaining({ id: fed.id, ranking: 1, feedId: 'bdl-7', lastInFeedAt: seenAt.toISOString(), addedBy: ParticipantAddedBy.FEED }),
-      expect.objectContaining({ id: typed.id, ranking: null, feedId: null, lastInFeedAt: null, addedBy: ParticipantAddedBy.ADMIN }),
+      expect.objectContaining({ id: fed.id, ranking: 1, correctionTakesNote: true, feedId: 'bdl-7', lastInFeedAt: seenAt.toISOString(), addedBy: ParticipantAddedBy.FEED }),
+      expect.objectContaining({ id: typed.id, ranking: null, correctionTakesNote: false, feedId: null, lastInFeedAt: null, addedBy: ParticipantAddedBy.ADMIN }),
     ]);
   });
 

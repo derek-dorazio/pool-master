@@ -179,7 +179,7 @@ describe('PrismaPlatformTierProfileRepository', () => {
 
   it('refuses in the database a source listed twice on one profile', async () => {
     const repo = eachCallAsWriteRoute(integrationOwners().profiles.platformTierProfiles, ['create', 'deleteUnlessUsed']);
-    const profile = written(await repo.create({ code: uniqueCode(), name: uniqueName('Twice'), description: 'A profile for this test.', ...EQUAL_GROUPS, tierCount: 2, tierSize: 2, lastTier: PlatformTierProfileLastTier.ALL_REMAINING, lastTierMax: null }));
+    const profile = written(await repo.create({ code: uniqueCode(), name: uniqueName('Twice'), description: 'A profile for this test.', ...EQUAL_GROUPS, tierCount: 2, tierSize: 2, lastTier: PlatformTierProfileLastTier.ALL_REMAINING }));
     made.platformTierProfileIds.add(profile.id);
 
     await expect(getPrisma().platformTierProfileSource.create({ data: { platformTierProfileId: profile.id, orderIndex: 5, basis: 'ODDS' } })).rejects.toThrow();
@@ -194,7 +194,7 @@ describe('PrismaPlatformTierProfileRepository', () => {
   it('reads the tier profile a sport league names, one other leagues name too, and answers an unknown league with null', async () => {
     const prisma = getPrisma();
     const repo = eachCallAsWriteRoute(integrationOwners().profiles.platformTierProfiles, ['create', 'deleteUnlessUsed']);
-    const profile = written(await repo.create({ code: uniqueCode(), name: uniqueName('Counted'), description: 'A profile for this test.', ...EQUAL_GROUPS, tierCount: 3, tierSize: 3, lastTier: PlatformTierProfileLastTier.ALL_REMAINING, lastTierMax: null }));
+    const profile = written(await repo.create({ code: uniqueCode(), name: uniqueName('Counted'), description: 'A profile for this test.', ...EQUAL_GROUPS, tierCount: 3, tierSize: 3, lastTier: PlatformTierProfileLastTier.ALL_REMAINING }));
     made.platformTierProfileIds.add(profile.id);
     const golf = await prisma.sport.findUniqueOrThrow({ where: { sport: Sport.GOLF } });
     const leagues = await Promise.all([1, 2].map(async (index) => prisma.sportLeague.create({
@@ -217,7 +217,7 @@ describe('PrismaPlatformTierProfileRepository', () => {
 
   it('answers a create onto a name another tier profile has with nameTaken, writing nothing', async () => {
     const repo = eachCallAsWriteRoute(integrationOwners().profiles.platformTierProfiles, ['create', 'deleteUnlessUsed']);
-    const layout = { ...EQUAL_GROUPS, tierCount: 3, tierSize: 3, lastTier: PlatformTierProfileLastTier.ALL_REMAINING, lastTierMax: null };
+    const layout = { ...EQUAL_GROUPS, tierCount: 3, tierSize: 3, lastTier: PlatformTierProfileLastTier.ALL_REMAINING };
     const first = written(await repo.create({ code: uniqueCode(), name: uniqueName('Taken'), description: 'A profile for this test.', ...layout }));
     made.platformTierProfileIds.add(first.id);
 
@@ -227,7 +227,7 @@ describe('PrismaPlatformTierProfileRepository', () => {
 
   it('answers a create onto a code another tier profile has with codeTaken, writing nothing', async () => {
     const repo = eachCallAsWriteRoute(integrationOwners().profiles.platformTierProfiles, ['create', 'deleteUnlessUsed']);
-    const layout = { ...EQUAL_GROUPS, tierCount: 3, tierSize: 3, lastTier: PlatformTierProfileLastTier.ALL_REMAINING, lastTierMax: null };
+    const layout = { ...EQUAL_GROUPS, tierCount: 3, tierSize: 3, lastTier: PlatformTierProfileLastTier.ALL_REMAINING };
     const first = written(await repo.create({ code: uniqueCode(), name: uniqueName('Coded'), description: 'A profile for this test.', ...layout }));
     made.platformTierProfileIds.add(first.id);
 
@@ -244,8 +244,8 @@ describe('PrismaPlatformTierProfileRepository', () => {
   it('refuses to delete a profile a sport league names (IN_USE) and keeps it; deletes one none names (DELETED); answers an unknown one with NOT_FOUND', async () => {
     const prisma = getPrisma();
     const repo = eachCallAsWriteRoute(integrationOwners().profiles.platformTierProfiles, ['create', 'deleteUnlessUsed']);
-    const used = written(await repo.create({ code: uniqueCode(), name: uniqueName('Used'), description: 'A profile for this test.', ...EQUAL_GROUPS, tierCount: 2, tierSize: 2, lastTier: PlatformTierProfileLastTier.ALL_REMAINING, lastTierMax: null }));
-    const unused = written(await repo.create({ code: uniqueCode(), name: uniqueName('Unused'), description: 'A profile for this test.', ...EQUAL_GROUPS, tierCount: 2, tierSize: 2, lastTier: PlatformTierProfileLastTier.ALL_REMAINING, lastTierMax: null }));
+    const used = written(await repo.create({ code: uniqueCode(), name: uniqueName('Used'), description: 'A profile for this test.', ...EQUAL_GROUPS, tierCount: 2, tierSize: 2, lastTier: PlatformTierProfileLastTier.ALL_REMAINING }));
+    const unused = written(await repo.create({ code: uniqueCode(), name: uniqueName('Unused'), description: 'A profile for this test.', ...EQUAL_GROUPS, tierCount: 2, tierSize: 2, lastTier: PlatformTierProfileLastTier.ALL_REMAINING }));
     made.platformTierProfileIds.add(used.id);
     made.platformTierProfileIds.add(unused.id);
     const golf = await prisma.sport.findUniqueOrThrow({ where: { sport: Sport.GOLF } });

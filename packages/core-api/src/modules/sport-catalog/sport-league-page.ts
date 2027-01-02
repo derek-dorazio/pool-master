@@ -23,6 +23,7 @@ import {
   orderSportLeagueSeasons,
   orderSportLeagueStructure,
   participantAddedByOf,
+  participantCorrectionTakesNote,
   ProviderSyncKind,
   syncMappingsOf,
   syncProviderOf,
@@ -108,13 +109,17 @@ export class SportLeaguePageService {
   async listParticipants(sportLeagueId: string): Promise<SportLeagueParticipantOverview[] | null> {
     const rows = await this.deps.reader.readParticipants(sportLeagueId);
     if (rows === null) return null;
-    return rows.map(({ participant, mapping, roster }) => ({
-      ...participant,
-      roster,
-      feedId: mapping?.externalId ?? null,
-      lastInFeedAt: mapping?.lastSeenAt ?? null,
-      addedBy: participantAddedByOf(mapping !== null),
-    }));
+    return rows.map(({ participant, mapping, roster }) => {
+      const addedBy = participantAddedByOf(mapping !== null);
+      return {
+        ...participant,
+        roster,
+        feedId: mapping?.externalId ?? null,
+        lastInFeedAt: mapping?.lastSeenAt ?? null,
+        addedBy,
+        correctionTakesNote: participantCorrectionTakesNote(addedBy),
+      };
+    });
   }
 
   /** The league's positions with their provider codes (#2001). Null when the league does not exist. */

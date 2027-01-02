@@ -3,7 +3,7 @@ import { render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { bindApiMocks } from '@/test/msw-api';
-import { championshipWeekendFixture, offerFixture } from './event-page-test-fixtures';
+import { championshipWeekendFixture, offerFixture } from './test/event-page-fixtures';
 import { OpensSoonCard } from './opens-soon-card';
 
 const { getEventPageMock } = vi.hoisted(() => ({ getEventPageMock: vi.fn() }));

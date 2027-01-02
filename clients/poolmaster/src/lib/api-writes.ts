@@ -300,6 +300,15 @@ export function apiWrite<TAnswer, TRequest extends WriteRequest, TShown = undefi
 }
 
 /**
+ * The definition a form holds when it saves nothing and only goes to an address (`FormDialog`'s
+ * `goes`). It is never run: running it is a mistake, and rejects.
+ */
+export function nothingWritten<TAnswer, TRequest extends WriteRequest>(): ApiWrite<TAnswer, TRequest> {
+  const mutationOf: GeneratedMutation<TAnswer, TRequest> = () => ({ mutationFn: () => Promise.reject(new Error('A form that only goes writes nothing.')) });
+  return { mutationOf, effects: { invalidates: () => [], log: { feature: 'shared-form', action: 'form.goes' } }, saved: null, refused: {} };
+}
+
+/**
  * Defines a step: a write whose result is a page, so it says nothing of its own. There are
  * seven: sign in, sign out, the token refresh, an unsubscribe link, forgot password, reset
  * password and undo email change. A save is never a step, and nothing in the types stops one

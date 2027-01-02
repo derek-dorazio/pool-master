@@ -186,8 +186,8 @@ const CUPS_OFF: UpdateLeagueChampionshipSettingsRequest = {
   championshipSwitch: 'ON',
   cupsSwitch: 'OFF',
   cupName: 'Office Cup',
+  pointsSource: 'PROFILE',
   platformPointsProfileId: 'points-standard',
-  customPoints: null,
   platformChampionshipProfileId: 'champ-all',
   hallOfLameVisible: true,
 };
