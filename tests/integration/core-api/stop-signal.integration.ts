@@ -72,6 +72,8 @@ describe('A core-api task told to stop (#4685)', () => {
     const ended = await exited;
 
     expect(ended).toEqual({ code: 0, signal: null });
-    expect(actions.slice(actions.indexOf('shutdown.start'))).toEqual(['shutdown.start', 'backgroundJobs.runner.stop', 'shutdown.finished']);
+    // A job another file left due may also finish in between, which is what the stop waits for.
+    const stopSteps = ['shutdown.start', 'backgroundJobs.runner.stop', 'shutdown.finished'];
+    expect(actions.filter((action) => stopSteps.includes(action))).toEqual(stopSteps);
   }, ECS_STOP_TIMEOUT_MS + 60_000);
 });
