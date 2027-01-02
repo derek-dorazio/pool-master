@@ -417,22 +417,34 @@ describe('Commissioner tools › Edit team', () => {
     expect(updateLeagueSquadMock).not.toHaveBeenCalled();
   });
 
-  it('sends an inactive team\'s edit link back to the team, which says why', async () => {
+  it('opens an inactive team\'s edit link with the reason shown and Save off', async () => {
     primeMocks();
-
     renderAdmin('/league/BIGDAWGS/admin/teams/team-3/edit');
 
-    expect(await screen.findByTestId('manage-team-inactive')).toBeInTheDocument();
-    expect(screen.queryByTestId('edit-team-page')).not.toBeInTheDocument();
+    expect(await screen.findByTestId('edit-team-refused')).toHaveTextContent('This team is inactive, so it takes no changes until an owner joins it again.');
+    expect(screen.getByTestId('edit-team-save')).toHaveAttribute('aria-disabled', 'true');
+    fireEvent.click(screen.getByTestId('edit-team-save'));
+    expect(updateLeagueSquadMock).not.toHaveBeenCalled();
   });
 
-  it('sends the edit link back to the team while the league is inactive', async () => {
+  it('opens the edit form while the league is inactive with the reason shown and Save off', async () => {
     primeMocks({ isLeagueActive: false });
 
     renderAdmin('/league/BIGDAWGS/admin/teams/team-2/edit');
 
-    expect(await screen.findByTestId('manage-team-league-inactive')).toBeInTheDocument();
-    expect(screen.queryByTestId('edit-team-page')).not.toBeInTheDocument();
+    expect(await screen.findByTestId('edit-team-refused')).toHaveTextContent('This league is inactive, so it takes no changes until a commissioner activates it again.');
+    expect(screen.getByTestId('edit-team-save')).toHaveAttribute('aria-disabled', 'true');
+  });
+
+  it('says a team that is not in the league is not there, with one way back to the teams', async () => {
+    primeMocks();
+    getLeagueSquadMock.mockResolvedValue({ error: { error: { code: 'SQUAD_NOT_FOUND', kind: 'NOT_FOUND', message: 'Squad not found' } } });
+
+    renderAdmin('/league/BIGDAWGS/admin/teams/team-9/edit');
+
+    expect(await screen.findByTestId('edit-team-page-not-found')).toHaveTextContent("This member isn't in this league");
+    fireEvent.click(screen.getByTestId('edit-team-page-not-found-back'));
+    expect(await screen.findByTestId('admin-teams-page')).toBeInTheDocument();
   });
 });
 

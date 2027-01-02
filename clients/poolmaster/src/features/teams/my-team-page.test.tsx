@@ -924,19 +924,14 @@ describe('My team › Edit team', () => {
     expect(screen.getByTestId('edit-team-name')).toHaveValue('My draft name');
   });
 
-  it('opens the edit form while the league is inactive and shows the API\'s refusal on save, keeping the typed name', async () => {
+  it('opens the edit form while the league is inactive with the reason shown and Save off', async () => {
     primeTeam({ league: { status: LeagueStatus.INACTIVE } });
-    updateLeagueSquadMock.mockResolvedValue({
-      error: { error: { code: 'LEAGUE_DETAILS_READ_ONLY_WHEN_INACTIVE', kind: 'CONFLICT', message: 'Inactive leagues are read-only outside lifecycle actions' } },
-    });
 
     renderTeamRoutes('/league/BIGDAWGS/team/edit');
 
-    fireEvent.change(await screen.findByTestId('edit-team-name'), { target: { value: 'Renamed' } });
-    fireEvent.click(screen.getByTestId('edit-team-save'));
-
-    expect(await screen.findByText('This league is inactive, so it takes no changes until a commissioner activates it again.')).toBeInTheDocument();
-    expect(screen.getByTestId('edit-team-name')).toHaveValue('Renamed');
+    expect(await screen.findByTestId('edit-team-refused')).toHaveTextContent('This league is inactive, so it takes no changes until a commissioner activates it again.');
+    expect(screen.getByTestId('edit-team-save')).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByTestId('edit-team-name')).toHaveValue('Casey Crushers');
   });
 
   it('sends the edit link back to My team when the viewer has no team yet', async () => {
