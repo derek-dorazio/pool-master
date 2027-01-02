@@ -1,9 +1,10 @@
 import { TierRowButtons } from './tier-row-buttons';
 import { useController, useFieldArray, useForm, useWatch } from 'react-hook-form';
+import { refusedFieldOf } from '@poolmaster/contract/error-details';
 import { explicitOrderValues, PlatformTierProfileLastTier, PlatformTierProfileLastTierOrder, TierProfileType, TierProfileTypeOrder } from '@poolmaster/contract';
 import { createPlatformTierProfile, type PlatformTierProfileDto } from '@/lib/api';
 import { Button, FormField, Input, Select, useMutationActionWorkflow } from '@/features/shared/ui';
-import { hasErrorCode } from '@/lib/errors';
+import { errorAnswerOf } from '@/lib/errors';
 import { clearsSaveError } from './clears-save-error';
 import type { ProfileEditorProps } from './profile-dialog';
 import { ProfileFormModal } from './profile-form-modal';
@@ -22,8 +23,8 @@ const nullableNumber = (value: unknown) => (value === '' || value === null || va
 export function PlatformTierProfileEditor(dialog: ProfileEditorProps<PlatformTierProfileDto>) {
   const { onSaved } = dialog;
   const form = useForm<TierProfileFormValues>({
-    // A refused layout (PLATFORM_TIER_PROFILE_INVALID) shows under the cap for equal groups, and
-    // above the form, with the server's reason, for ranges.
+    // A refused layout shows under the cap where the API says it is about the cap, and above the
+    // form otherwise.
     resolver: tierProfileResolver,
     defaultValues: NEW_TIER_PROFILE,
   });
@@ -46,13 +47,13 @@ export function PlatformTierProfileEditor(dialog: ProfileEditorProps<PlatformTie
   const sources = useController({ control: form.control, name: 'sources' });
   // The save sends a cap only for a capped last tier, so the one equal-groups refusal this form
   // can meet is a capped last tier left without its most, and it shows under that field.
-  const capRefused = !isRanges && hasErrorCode(save.error, 'PLATFORM_TIER_PROFILE_INVALID');
+  const capRefused = refusedFieldOf(errorAnswerOf(save.error)) === 'lastTierMax';
 
   return (
     <ProfileFormModal
       dialog={dialog}
       errorFallback="We could not save the tier profile."
-      fieldRefusal={isRanges ? undefined : 'PLATFORM_TIER_PROFILE_INVALID'}
+      isRefusedOnField={capRefused}
       form={form}
       identity={{ errors, onEdit: clearError, register: (field) => form.register(field, { onChange: clearError }), sources: sources.field }}
       kind="tier"

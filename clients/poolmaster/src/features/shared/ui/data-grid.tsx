@@ -352,9 +352,9 @@ type GridUrlBinding = { value: string | null; write: (next: string | null) => vo
  *   numeric, `blank` for an empty cell's words). `text` takes a `detail`, one fact in a muted line
  *   under it, such as a `labelledDate` ("Entries close Apr 9"). Or a kind the grid draws whole: `name` (what the
  *   row is, with its link, one line under it, "Yours" and an (i)), `status` (an enum's badge),
- *   `figure` (a place, points or total in the API's own text) or `team` (a team picked in a
- *   bracket, marked right or wrong). The accessor returns the real value, and the grid writes
- *   number and date cells itself, and the whole of a `name`, `status`, `figure` or `team` cell,
+ *   `figure` (a place, points or total in the API's own text), `count` (a number that opens
+ *   what it counts) or `team` (a team picked in a bracket, marked right or wrong). The accessor returns the real value, and the grid writes
+ *   number and date cells itself, and the whole of a `name`, `status`, `figure`, `count` or `team` cell,
  *   whose column gives no `cell`; a column without a type neither sorts nor filters. An `enum`
  *   column gives its shared enum's `order` and `label`, or `values` in their natural order, plus
  *   `initial` for a starting filter and `manyPerCell` for a cell holding a list. The list gets a
@@ -423,8 +423,11 @@ function ViewedDataGrid<TData>({ views, ...props }: DataGridProps<TData> & { url
   );
 }
 
+/** The address parameter a grid keeps its sort and filters in, unless its page names one. */
+const DEFAULT_URL_KEY = "grid";
+
 function RoutedDataGrid<TData>(props: DataGridProps<TData>) {
-  const key = props.urlKey ?? "grid";
+  const key = props.urlKey ?? DEFAULT_URL_KEY;
   const [searchParams, setSearchParams] = useSearchParams();
   const url: GridUrlBinding = {
     value: searchParams.get(key),
@@ -469,6 +472,7 @@ function DataGridBody<TData>({
   landOnRowId = null,
   onFiltersChange,
   url,
+  urlKey = DEFAULT_URL_KEY,
 }: DataGridProps<TData> & { url: GridUrlBinding | null; viewSwitch?: ReactNode }) {
   // Null until the first render reads the link, or else which enumerated columns start on some
   // values only.
@@ -581,7 +585,7 @@ function DataGridBody<TData>({
   const pinnedHeaderSurface = headerTone === "scoreboard" ? "bg-surface-inverse" : PINNED_PLAIN_HEADER_SURFACE;
   const headerGroups = table.getHeaderGroups();
   const rows = table.getRowModel().rows;
-  const rowFocus = useRowFocus(tableRef, rows.map((row) => row.id));
+  const rowFocus = useRowFocus(tableRef);
   const visibleColumnCount = useMemo(
     () => table.getVisibleLeafColumns().length + (hasEndColumn ? 1 : 0),
     [hasEndColumn, table],
@@ -691,9 +695,10 @@ function DataGridBody<TData>({
                     className={cn(
                       "border-b border-border text-xs uppercase",
                       headerTone === "scoreboard"
-                        ? "bg-surface-inverse text-primary"
+                        ? "bg-surface-inverse text-accent"
                         : "bg-[var(--table-header-surface)] text-muted-foreground",
                     )}
+                    data-surface={headerTone === "scoreboard" ? "inverse" : undefined}
                     key={headerGroup.id}
                   >
                     {headerGroup.headers.map((header) => {
@@ -788,7 +793,7 @@ function DataGridBody<TData>({
                           data-row-tone={tone}
                           data-testid={rowTestId?.(row.original, index)}
                           onClick={link || openRowDialog ? openRowFromClick : undefined}
-                          {...rowFocus(row.id)}
+                          {...rowFocus}
                         >
                           {row.getVisibleCells().map((cell) => (
                             <td
@@ -805,6 +810,7 @@ function DataGridBody<TData>({
                               <DataGridCell
                                 cell={cell}
                                 gridTestId={tableTestId}
+                                gridUrlKey={urlKey}
                                 rowLink={link && cell.column.id === row.getVisibleCells()[0]?.column.id ? { ...linkProps, to: link } : undefined}
                               />
                             </td>

@@ -59,7 +59,7 @@ export function ContestEventTile({ asOf, event, isComingSoon, leagueCode, templa
                     <FormatIllustration contestType={type.contestType} size="thumbnail" />
                     {running === 0 ? null : (
                       <span className="absolute right-0.5 top-0.5 rounded-full bg-background" data-testid={`${testId}-${type.contestType}-running`}>
-                        <Icon icon={CircleCheck} size={12} tone="primary" />
+                        <Icon icon={CircleCheck} size={12} tone="accent" />
                       </span>
                     )}
                   </span>

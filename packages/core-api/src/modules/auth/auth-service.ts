@@ -22,7 +22,8 @@ import type { RefreshTokenRepository, UserCredentials, UserCredentialsRepository
 import { AuthProvider, isKnownLocale, isKnownTimeZone, isSuspendedAccount, type UserStatus, type User, CodedError } from '@poolmaster/shared/domain';
 import { FIRST_ROOT_ADMIN_ENV, type Credential, type FirstRootAdmin } from '../../core/config';
 import { keepWhateverTheOutcome } from '../../core/unit-of-work';
-import { hashPassword, isPasswordOf } from './password-hash';
+import { ACCESS_TOKEN_ALGORITHM } from '../../core/access-token';
+import { hashPassword, isPasswordOf, spendPasswordCheck } from './password-hash';
 import { hashRefreshToken } from './refresh-token-hash';
 import { takenKeyOf, UniqueKey } from '../../core/unique-key-taken';
 
@@ -95,10 +96,10 @@ export class AuthService {
     const normalizedUsername = normalizeUsername(username);
     const normalizedEmail = normalizeEmail(email);
     if (preferences.timezone !== undefined && !isKnownTimeZone(preferences.timezone)) {
-      throw new CodedError('TIME_ZONE_UNKNOWN', `Unknown time zone: ${preferences.timezone}.`);
+      throw new CodedError('TIME_ZONE_UNKNOWN', `Unknown time zone: ${preferences.timezone}.`, { field: 'timezone' });
     }
     if (preferences.locale !== undefined && !isKnownLocale(preferences.locale)) {
-      throw new CodedError('LOCALE_UNKNOWN', `Unknown locale: ${preferences.locale}.`);
+      throw new CodedError('LOCALE_UNKNOWN', `Unknown locale: ${preferences.locale}.`, { field: 'locale' });
     }
     this.logger?.debug({
       action: 'authService.register.start',
@@ -206,6 +207,8 @@ export class AuthService {
     // returns it — nothing that reads a user should be handed a secret.
     const credentials = user ? await this.readCredentials(user.id) : null;
     if (!user || !credentials?.passwordHash) {
+      // As slow as a wrong password, so the answer's time does not say whether an account matched (#4619).
+      await spendPasswordCheck(password, this.passwordHashCost);
       this.logger?.warn({
         action: 'authService.login.invalidCredentials',
         data: {
@@ -416,6 +419,7 @@ export class AuthService {
     const accessToken = sign(
       { sub: userId, email, isRootAdmin, sid: sessionId, iat: now, exp: now + this.sessions.accessTokenSeconds } satisfies JwtPayload,
       this.jwtSecret.reveal(),
+      { algorithm: ACCESS_TOKEN_ALGORITHM },
     );
 
     const refreshTokenValue = randomUUID();

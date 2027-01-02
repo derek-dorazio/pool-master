@@ -1198,9 +1198,7 @@ function featuresWithout(...locked: PlanFeature[]): PlanFeature[] {
 /** Free's features under the default plan settings: only its emails. */
 const FREE_FEATURES = [
   PlanFeature.EMAIL_CONTEST_OPENED,
-  PlanFeature.EMAIL_CONTEST_ENTRY_COMPLETED,
   PlanFeature.EMAIL_CONTEST_RESULTS,
-  PlanFeature.EMAIL_CONTEST_EVENT_CHANGED,
 ];
 
 describe('Championships › on a plan without them', () => {

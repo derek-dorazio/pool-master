@@ -192,9 +192,8 @@ interface DueReminder {
   now: Date;
 }
 
-/** What a due reminder is about (#2418): the manual send it is, its slot's opening, or its countdown on its slot or event. */
-function reminderAbout(due: DueReminder): EmailSubjectByTemplate['CONTEST_ENTRY_REMINDER'] {
-  if (due.contestEntryReminderSendId !== null) return { kind: EmailSubjectKind.CONTEST_ENTRY_REMINDER_SEND, contestEntryReminderSendId: due.contestEntryReminderSendId };
+/** What an automatic reminder is about (#2418): its slot's opening, or its countdown on its slot or event. */
+function automaticReminderAbout(due: DueReminder): EmailSubjectByTemplate['CONTEST_ENTRY_REMINDER'] {
   const contestId = due.contest.id;
   if (due.contestSeasonSlotId === null) {
     if (due.openedSlotName !== null) throw new Error('A slot\'s opened notice was due on an event\'s window');
@@ -434,11 +433,10 @@ export class EntryReminders {
     const event = buildEmailEventHeader(this.deps.appBaseUrl, sportEvent, sportEvent.sportLeagueName);
     const format = buildEmailContestFormat(this.deps.appBaseUrl, contest.contestType);
     const entryCount = entries.filter((entry) => isEntrySubmittedOn(entry, due.entrySlotId)).length;
+    const { contestEntryReminderSendId } = due;
     for (const { user, standing } of recipients) {
-      await this.deps.email.send('CONTEST_ENTRY_REMINDER', {
+      const reminder = {
         to: emailRecipientOf(user),
-        // The opened notice goes once per slot and person; each countdown once per offset.
-        about: reminderAbout(due),
         // A manual send's subject names only the send.
         refs: { contestId: contest.id },
         league: { id: league.id, name: league.name, leagueCode: league.leagueCode, plan: league.plan },
@@ -454,11 +452,18 @@ export class EntryReminders {
           hoursBefore: due.hours,
           closingTimeGivenWithinHours: this.template.closingTimeGivenWithinHours,
           openedSlotName: due.openedSlotName,
-          sentByCommissioner: due.contestEntryReminderSendId !== null,
+          sentByCommissioner: contestEntryReminderSendId !== null,
           standing,
           contestUrl,
         },
-      });
+      };
+      // One email in words, two to the plans and the outbox (#4545). A send goes once per press; the
+      // opened notice once per slot and person; each countdown once per offset.
+      if (contestEntryReminderSendId !== null) {
+        await this.deps.email.send('CONTEST_ENTRY_REMINDER_SEND', { ...reminder, about: { kind: EmailSubjectKind.CONTEST_ENTRY_REMINDER_SEND, contestEntryReminderSendId } });
+      } else {
+        await this.deps.email.send('CONTEST_ENTRY_REMINDER', { ...reminder, about: automaticReminderAbout(due) });
+      }
     }
     // Debug: a check repeated after a failure gets here again; each email newly queued is logged
     // once, at info, as email.send.queued.

@@ -1,4 +1,4 @@
-import type { ContestConfigTemplateDto, ContestEventListResponse, CreateContestMenuResponse, ContestOfferingDto, ContestOfferingListResponse, ContestOfferingParticipantListResponse, ContestStartDto, ContestTemplateConfigurationDto, ContestConfigTemplateChoiceDto, ContestTypesCatalogResponse, EffectiveTierDto, HowToPlayCatalogResponse } from '@poolmaster/shared/dto';
+import type { ContestConfigTemplateDto, ContestEventListResponse, CreateContestMenuResponse, CreateContestSetUpResponse, CreateContestSetUpStartDto, ContestOfferingParticipantListResponse, ContestStartDto, ContestTemplateConfigurationDto, ContestConfigTemplateChoiceDto, ContestTypesCatalogResponse, EffectiveTierDto, HowToPlayCatalogResponse } from '@poolmaster/shared/dto';
 import {
   byeCountsAsWin,
   contestScoringBounds,
@@ -19,10 +19,11 @@ import {
 import { toCheckTimes } from './contest-board.mapper';
 import type { SportEventTierGroup } from '../modules/events/sport-event-tier-service';
 import type { LeagueContestOffering } from '../modules/contest-management/offerings';
+import type { SetUpContestType } from '../modules/contest-management/set-up-offerings';
 import type { OfferingParticipant } from '../modules/contest-management/offering-participants-reader';
 import type { ContestStart, LeagueContestEventList, OfferingsEvent } from '../modules/contest-management/service';
 import type { CreateContestMenu } from '../modules/contest-management/create-contest-menu';
-import type { ContestTypeCatalogSport, ContestTypeCatalogTile } from '../modules/contest-config-templates/service';
+import type { ContestTypeCatalog, ContestTypeCatalogTile } from '../modules/contest-config-templates/service';
 
 
 /** Each contest type's rules with the scoring it takes (#3379), before the entry limit or row ids. */
@@ -94,41 +95,41 @@ export function mapContestTemplateChoiceDto(
   };
 }
 
-/**
- * An offering as Create contest reads it (#2020): the facts `eventLevelOfferingsOf`, `OfferingParticipantsReader` and `setUpOfferingsOf` computed that a screen
- * shows, and the league's contest already running it (#3460).
- */
-function toContestOfferingDto(offering: LeagueContestOffering): ContestOfferingDto {
+/** A start of a preset as Set up shows it (#4569): what `eventLevelOfferingsOf`, `OfferingParticipantsReader` and `setUpOfferingsOf` computed of its offering. */
+function toSetUpStartDto(start: LeagueContestOffering): CreateContestSetUpStartDto {
   return {
-    templateId: offering.templateId,
-    contestType: offering.contestType,
-    sportLeagueId: offering.sportLeagueId,
-    sportLeagueSeasonId: offering.sportLeagueSeasonId,
-    sportEventId: offering.sportEventId,
-    startingSlotId: offering.startingSlotId,
-    seasonSlotIds: [...offering.seasonSlotIds],
-    label: offering.label,
-    suggestedName: offering.suggestedName,
-    startsAt: offering.startsAt?.toISOString() ?? null,
-    endsAt: offering.endsAt?.toISOString() ?? null,
-    opening: offering.opening,
-    openingReason: offering.openingReason,
-    isDefault: offering.isDefault,
-    needsGame: offering.needsGame,
-    previewRefusal: offering.previewRefusal,
-    tierSet: offering.tierSet === null ? null : { tierCount: offering.tierSet.tierCount, tieredRosterChoices: offering.tierSet.tieredRosterChoices.map((choice) => ({ ...choice })) },
-    games: offering.games,
-    participantCount: offering.participantCount,
-    existingContestId: offering.existingContestId,
-    sameFormatRunning: offering.sameFormatRunning.map((running) => ({ contestId: running.contestId, templateId: running.templateId })),
+    startingSlotId: start.startingSlotId,
+    seasonSlotIds: [...start.seasonSlotIds],
+    label: start.label,
+    suggestedName: start.suggestedName,
+    startsAt: start.startsAt?.toISOString() ?? null,
+    endsAt: start.endsAt?.toISOString() ?? null,
+    games: start.games,
+    participantCount: start.participantCount,
+    tierSet: start.tierSet === null ? null : { tierCount: start.tierSet.tierCount, tieredRosterChoices: start.tierSet.tieredRosterChoices.map((choice) => ({ ...choice })) },
+    sameFormatRunning: start.sameFormatRunning.map((running) => ({ contestId: running.contestId, templateId: running.templateId })),
   };
 }
 
-/** Create contest's Set up answer (#3960): one event's offerings, and the event as the header shows it. */
-export function toContestOfferingListResponse(offerings: readonly LeagueContestOffering[], event: OfferingsEvent, times: CheckTimes): ContestOfferingListResponse {
+/** Create contest's Set up answer (#4569): one event's contest types with their presets and starts, and the event as the header shows it. */
+export function toCreateContestSetUpResponse(contestTypes: readonly SetUpContestType[], event: OfferingsEvent, times: CheckTimes): CreateContestSetUpResponse {
   return {
     ...toCheckTimes(times),
-    offerings: offerings.map(toContestOfferingDto),
+    contestTypes: contestTypes.map((type) => ({
+      contestType: type.contestType,
+      setUpRefusal: type.setUpRefusal,
+      existingContestId: type.existingContestId,
+      needsGame: type.needsGame,
+      previewRefusal: type.previewRefusal,
+      presets: type.presets.map((preset) => ({
+        templateId: preset.templateId,
+        templateKey: preset.templateKey,
+        name: preset.name,
+        description: preset.description,
+        isDefault: preset.isDefault,
+        starts: preset.starts.map(toSetUpStartDto),
+      })),
+    })),
     event: {
       sportEventId: event.sportEventId,
       name: event.name,
@@ -167,16 +168,23 @@ export function toContestEventListResponse({ listings, comingSoonWithinWeeks, ne
 }
 
 /**
- * How to Play's answer (#3977) from the service's one grouping: each sport's and sport league's
- * formats with the setup that shows each, and no variations, which the page never shows.
+ * How to Play's answer (#3977) from the service's one grouping: each way to play with the sports
+ * that offer it, then each sport's and sport league's formats with the setup that shows each, and
+ * no variations, which the page never shows.
  */
-export function toHowToPlayCatalogResponse(sports: readonly ContestTypeCatalogSport[]): HowToPlayCatalogResponse {
+export function toHowToPlayCatalogResponse({ sports, waysToPlay }: ContestTypeCatalog): HowToPlayCatalogResponse {
   const tileOf = (tile: ContestTypeCatalogTile) => ({ contestType: tile.contestType, featured: { ...tile.featured } });
   return {
+    waysToPlay: waysToPlay.map((way) => ({
+      contestType: way.contestType,
+      featured: { ...way.featured },
+      sports: way.sports.map((sport) => ({ sport: sport.sport, name: sport.name, urlSegment: sport.urlSegment, leagueNames: [...sport.leagueNames] })),
+    })),
     sports: sports.map((sport) => ({
       sport: sport.sport,
       name: sport.name,
       urlSegment: sport.urlSegment,
+      contestTypeCount: sport.tileCount,
       tiles: sport.tiles.map(tileOf),
       leagues: sport.leagues.map((league) => ({ sportLeagueId: league.sportLeagueId, name: league.name, urlSegment: league.urlSegment, tiles: league.tiles.map(tileOf) })),
     })),
@@ -187,13 +195,14 @@ export function toHowToPlayCatalogResponse(sports: readonly ContestTypeCatalogSp
  * Contest types' answer (#3977) from the service's one grouping: each sport league's tiles with
  * every setup, and no sport-level tiles, which the page never shows.
  */
-export function toContestTypesCatalogResponse(sports: readonly ContestTypeCatalogSport[]): ContestTypesCatalogResponse {
+export function toContestTypesCatalogResponse({ sports }: ContestTypeCatalog): ContestTypesCatalogResponse {
   const tileOf = (tile: ContestTypeCatalogTile) => ({ contestType: tile.contestType, featured: { ...tile.featured }, variations: tile.variations.map((setup) => ({ ...setup })) });
   return {
     sports: sports.map((sport) => ({
       sport: sport.sport,
       name: sport.name,
       urlSegment: sport.urlSegment,
+      contestTypeCount: sport.leagueTileCount,
       leagues: sport.leagues.map((league) => ({ sportLeagueId: league.sportLeagueId, name: league.name, urlSegment: league.urlSegment, tiles: league.tiles.map(tileOf) })),
     })),
   };

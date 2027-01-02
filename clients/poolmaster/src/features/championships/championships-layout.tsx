@@ -16,7 +16,6 @@ import {
   championshipsYearTabPaths,
   championshipYears,
   isChampionshipYearClosed,
-  openChampionshipYears,
   parseChampionshipYearParam,
 } from './championship-year';
 import { useChampionshipCalendarQuery } from './use-championship-query';
@@ -83,7 +82,6 @@ export function ChampionshipsLayout() {
   }
   const calendar = calendarQuery.data;
   const isClosed = isChampionshipYearClosed(calendar, year);
-  const openYears = openChampionshipYears(calendar);
 
   const paths = championshipsYearTabPaths(leagueCode, year);
   const tab: ChampionshipsYearTab = pathname.startsWith(paths.race)
@@ -100,7 +98,6 @@ export function ChampionshipsLayout() {
       <ChampionshipsHeader
         season={{
           onChange: (nextYear) => void navigate(teamId === null ? championshipsYearTabPaths(leagueCode, nextYear)[tab] : buildLeagueTeamYearPath(leagueCode, nextYear, teamId)),
-          openYears,
           year,
           years: championshipYears(calendar),
         }}

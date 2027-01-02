@@ -42,8 +42,8 @@ export const ACTIVITY_PATH = pathTo('manageActivity');
 export const CUSTOMER_LEAGUES_PATH = pathTo('manageCustomerLeagues');
 const CUSTOMER_USERS_PATH = pathTo('manageCustomerUsers');
 
-/** The search parameters that open one league's or one user's dialog on its tab. */
-export const CUSTOMER_LEAGUE_PARAM = 'league';
+/** The search parameter that opens one league's row, as its `ListPage` names it (`<urlKey>-row`), and one user's dialog. */
+export const CUSTOMER_LEAGUE_PARAM = 'leagues-row';
 export const CUSTOMER_USER_PARAM = 'user';
 
 /** Where `/manage` itself lands (#3308): Findings, what needs the root admin now. */

@@ -1,7 +1,8 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import type { ReactNode } from "react";
 import { ErrorState, LinkButton, LoadingState } from "@/features/shared/ui";
-import { getLeagueLoadErrorCopy, retryCannotHelpLeagueLoad } from "./league-load-error";
+import { isRefusal } from "@/lib/errors";
+import { getLeagueLoadErrorCopy } from "./league-load-error";
 
 /**
  * #202 — generic over the query's DATA rather than over a league.
@@ -59,7 +60,7 @@ export function useLeagueContextGuard<TData>(
             </LinkButton>
           )}
           body={copy.body}
-          onRetry={retryCannotHelpLeagueLoad(query.error) ? null : () => void query.refetch()}
+          onRetry={isRefusal(query.error) ? null : () => void query.refetch()}
           title={copy.title}
         />
       ),

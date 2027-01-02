@@ -4,7 +4,7 @@ import { Lock, Trophy } from 'lucide-react';
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router';
 import type { EffectiveTierDto } from '@/lib/api';
-import { hasErrorCode } from '@/lib/errors';
+import { isNotThere } from '@/lib/errors';
 import { ContestExpansionSection } from '@/features/billing/contest-expansion-section';
 import {
   buildLeagueAdminContestEditPath,
@@ -119,8 +119,8 @@ export function ManageContestPage() {
   if (contestQuery.isLoading || managedContestQuery.isLoading || eventQuery.isLoading) {
     return <PendingPage spacing={8} testId="manage-contest-pending"><LoadingState body={displayString('page.contests.manageLoading')} testId="manage-contest-loading" /></PendingPage>;
   }
-  // A contest that is gone answers CONTEST_NOT_FOUND; one of another league is not this league's either.
-  const isContestMissing = hasErrorCode(contestQuery.error, 'CONTEST_NOT_FOUND')
+  // A contest that is gone is not there; one of another league is not this league's either.
+  const isContestMissing = isNotThere(contestQuery.error)
     || (contest !== null && contest.leagueId !== league.id);
   if ((contestQuery.isError && !isContestMissing) || managedContestQuery.isError || eventQuery.isError) {
     return (

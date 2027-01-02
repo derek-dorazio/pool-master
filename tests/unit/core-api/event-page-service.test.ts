@@ -118,9 +118,12 @@ function build(options: {
   const pages = options.pages ?? [PAGE];
   const offers = options.offers ?? [TIERED, BRACKET, SQUARES];
   const repo: EventPageServiceDeps['pages'] = {
-    findByUrlSegments: (lookup) => Promise.resolve(pages.find((page) => page.sportUrlSegment === lookup.sportUrlSegment
-      && (lookup.sportLeagueUrlSegment === null || page.sportLeagueUrlSegment === lookup.sportLeagueUrlSegment)
-      && page.urlSegment === lookup.urlSegment) ?? null),
+    findByUrlSegments: (lookup) => {
+      reads.pages += 1;
+      return Promise.resolve(pages.find((page) => page.sportUrlSegment === lookup.sportUrlSegment
+        && (lookup.sportLeagueUrlSegment === null || page.sportLeagueUrlSegment === lookup.sportLeagueUrlSegment)
+        && page.urlSegment === lookup.urlSegment) ?? null);
+    },
     findActive: (sport) => Promise.resolve(pages.filter((page) => page.isActive && (sport === undefined || page.sport === sport))),
     findActiveOfEvents: (sportEventIds) => Promise.resolve(pages.filter((page) => page.isActive
       && (options.slots?.[page.sportLeagueCompetitionSlotId] ?? []).some((slot) => sportEventIds.includes(slot.sportEventId)))),
@@ -133,7 +136,7 @@ function build(options: {
     },
   };
   const asked: Array<{ sportEventId: string; setup: ContestOpeningSetup }> = [];
-  const reads = { slots: 0, openings: 0, offering: 0, profiles: 0 };
+  const reads = { pages: 0, slots: 0, openings: 0, offering: 0, profiles: 0 };
   const service = new EventPageService({ contestTypeDefinitions, now: () => new Date(),
     pages: repo,
     sportEvents,
@@ -215,7 +218,7 @@ describe('EventPageService', () => {
       [second.id, ['bracket']],
       [PAGE.id, ['tiered', 'squares']],
     ]);
-    expect(reads).toEqual({ slots: 1, openings: 1, offering: 1, profiles: 0 });
+    expect(reads).toEqual({ pages: 0, slots: 1, openings: 1, offering: 1, profiles: 0 });
     expect(asked).toHaveLength(3);
   });
 
@@ -408,6 +411,18 @@ describe('EventPageService', () => {
 
     await expect(service.getPage({ sportUrlSegment: 'football', sportLeagueUrlSegment: 'nfl', urlSegment: 'super-bowl' })).rejects.toMatchObject({ code: 'EVENT_PAGE_NOT_FOUND' });
     await expect(service.getPage({ sportUrlSegment: 'basketball', sportLeagueUrlSegment: 'nfl', urlSegment: 'championship-weekend' })).rejects.toMatchObject({ code: 'EVENT_PAGE_NOT_FOUND' });
+  });
+
+  it.each([
+    { sportUrlSegment: 'Football', sportLeagueUrlSegment: 'nfl', urlSegment: 'championship-weekend' },
+    { sportUrlSegment: 'football', sportLeagueUrlSegment: 'NFL', urlSegment: 'championship-weekend' },
+    { sportUrlSegment: 'football', sportLeagueUrlSegment: 'nfl', urlSegment: 'championship\u0000weekend' },
+    { sportUrlSegment: 'football', sportLeagueUrlSegment: null, urlSegment: 'Championship.Weekend' },
+  ])('refuses an address no page could have ($sportUrlSegment, $sportLeagueUrlSegment, $urlSegment) with EVENT_PAGE_NOT_FOUND, reading nothing (#4657)', async (lookup) => {
+    const { service, reads } = build({});
+
+    await expect(service.getPage(lookup)).rejects.toMatchObject({ code: 'EVENT_PAGE_NOT_FOUND' });
+    expect(reads.pages).toBe(0);
   });
 
   it('refuses an address naming another league than the page\'s with EVENT_PAGE_NOT_FOUND', async () => {

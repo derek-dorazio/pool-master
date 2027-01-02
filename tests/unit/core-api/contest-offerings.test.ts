@@ -10,7 +10,6 @@ import {
   ContestOpeningReason,
   ContestType,
   PickEmMode,
-  PickPreviewRefusal,
   LeaguePhase,
   ParticipantType,
   ScoringFamily,
@@ -39,7 +38,8 @@ import {
 import { legacyMatch } from '../../support/match-sides';
 import { roundSlot } from '../../support/round-slots';
 import { knockoutScoring, PICK_EM_ATS_SCORING } from '../../support/scoring-fixtures';
-import { toContestOfferingListResponse } from '../../../packages/core-api/src/mappers/contest-management.mapper';
+import { buildContestOffering } from '../../factories';
+import { setUpContestTypesOf } from '../../../packages/core-api/src/modules/contest-management/set-up-offerings';
 import { ContestOfferingsReader } from '../../../packages/core-api/src/modules/contest-management/offerings-reader';
 import { OfferingParticipantsReader } from '../../../packages/core-api/src/modules/contest-management/offering-participants-reader';
 import { NoticeOfferingsReader } from '../../../packages/core-api/src/modules/contest-management/notice-offerings-reader';
@@ -48,7 +48,7 @@ import type { ContestSetAsk } from '../../../packages/core-api/src/modules/event
 import type { ContestSet, SeasonPoolRequest } from '../../../packages/core-api/src/modules/events/sport-event-tier-service';
 import { gamesOnEverySlot } from '../../support/event-games';
 import { expectDefined } from '../../support/expect-defined';
-import { typeDefinitionOf, withTypeDefinition } from '../../support/contest-type-definitions';
+import { withTypeDefinition } from '../../support/contest-type-definitions';
 
 const NOW = new Date('2026-12-01T12:00:00.000Z');
 const LEAGUE = 'league-nfl';
@@ -362,59 +362,50 @@ describe('an offering\'s label', () => {
   });
 });
 
-describe('an offering on the wire', () => {
-  const offering = {
-    templateId: 'template-1',
-    contestType: ContestType.PICK_EM,
-    typeDefinition: typeDefinitionOf(ContestType.PICK_EM),
-    sportLeagueId: LEAGUE,
-    sportLeagueSeasonId: SEASON,
-    sportEventId: 'event-1',
-    startingSlotId: 'slot-1',
-    seasonSlotIds: ['slot-1', 'slot-2'],
-    label: 'Weeks 1–2',
-    suggestedName: 'Weeks 1–2 Pick’em',
-    startsAt: new Date('2026-12-06T18:00:00.000Z'),
-    endsAt: new Date('2026-12-14T04:00:00.000Z'),
-    closesAt: new Date('2026-12-06T17:55:00.000Z'),
-    opening: ContestOpening.OPEN,
-    openingReason: null,
-    isDefault: true,
-    needsGame: false,
-    previewRefusal: PickPreviewRefusal.PICKS_NOT_TIERED,
-    tierSet: null,
-    games: { canEndTied: true, periods: { unit: PeriodUnit.QUARTER, count: 4 } },
-    participantCount: 32,
-    existingContestId: 'contest-running',
-  } as const;
-  const sameFormatRunning = [{ contestId: 'contest-other-preset', templateId: 'template-2' }];
-  /** The event the answer names, as the service reads it. */
-  const answered = { sportEventId: 'event-1', name: 'Week 14', weekName: null, sport: Sport.FOOTBALL, startDate: new Date('2026-12-06T18:00:00.000Z'), championshipYear: 2026, hasStarted: false, nextSlotName: null };
-  const times = { answeredAt: new Date('2026-12-01T00:00:00.000Z'), checkAgainAt: null };
-  const toContestOfferingDto = (each: Parameters<typeof toContestOfferingListResponse>[0][number]) => expectDefined(toContestOfferingListResponse([each], answered, times).offerings[0]);
+describe('what Set up can make a contest of on an event, by contest type (#4569)', () => {
+  const template = (id: string) => ({ id, templateKey: `${id}-key`, name: `Name ${id}`, description: `About ${id}` });
+  const TEMPLATES = [template('tiered-a'), template('tiered-b'), template('draw')];
+  const DEFINITIONS = [{ code: ContestType.TIERED }, { code: ContestType.RANDOM_DRAW }, { code: ContestType.BRACKET }];
+  const start = (templateId: string, slot: string, overrides: Parameters<typeof buildContestOffering>[0] = {}) => buildContestOffering({ templateId, startingSlotId: slot, isDefault: false, ...overrides });
+  const waiting = (reason: ContestOpeningReason) => ({ opening: ContestOpening.NOT_YET, openingReason: reason });
+  const draw = { contestType: ContestType.RANDOM_DRAW };
+  const typesOf = (...offerings: ReturnType<typeof start>[]) => setUpContestTypesOf(offerings, TEMPLATES, DEFINITIONS);
 
-  it('names the event with its start as an ISO string', () => {
-    expect(toContestOfferingListResponse([], answered, times).event).toEqual({ ...answered, startDate: '2026-12-06T18:00:00.000Z' });
+  it('lists the offered types in their definitions\' order, and leaves out a type the event does not offer', () => {
+    expect(typesOf(start('draw', 's1', draw), start('tiered-a', 's1')).map((type) => type.contestType)).toEqual([ContestType.TIERED, ContestType.RANDOM_DRAW]);
   });
 
-  it('sends its dates as ISO strings, the league\'s contest running it and those of other presets, and every other fact as it was computed, why it is not open yet among them, which Set up shows (#3960)', () => {
-    const waiting = { ...offering, opening: ContestOpening.NOT_YET, openingReason: ContestOpeningReason.BRACKET_NOT_SET };
-    const dto = toContestOfferingDto({ ...waiting, seasonSlotIds: [...offering.seasonSlotIds], coveredSlotDefinitionIds: ['week-1', 'week-2'], sameFormatRunning });
-    expect(dto).toEqual({
-      ...waiting,
-      // When it closes is not sent: `checkAgainAt` counts it.
-      closesAt: undefined,
-      // What its type is has its own read (`listContestTypeDefinitions`).
-      typeDefinition: undefined,
-      sameFormatRunning,
-      startsAt: '2026-12-06T18:00:00.000Z',
-      endsAt: '2026-12-14T04:00:00.000Z',
-    });
+  it('gives a type its presets in the templates\' order, each named as its template is, with its starts as the offerings order them and the default marked', () => {
+    const [tiered] = typesOf(start('tiered-b', 's1', { isDefault: true }), start('tiered-a', 's1'), start('tiered-b', 's2'));
+
+    expect(tiered.setUpRefusal).toBeNull();
+    expect(tiered.presets.map((preset) => ({ ...preset, starts: preset.starts.map((each) => each.startingSlotId) }))).toEqual([
+      { templateId: 'tiered-a', templateKey: 'tiered-a-key', name: 'Name tiered-a', description: 'About tiered-a', isDefault: false, starts: ['s1'] },
+      { templateId: 'tiered-b', templateKey: 'tiered-b-key', name: 'Name tiered-b', description: 'About tiered-b', isDefault: true, starts: ['s1', 's2'] },
+    ]);
   });
 
-  it('sends null dates while its slots have no games yet', () => {
-    const dto = toContestOfferingDto({ ...offering, seasonSlotIds: [...offering.seasonSlotIds], coveredSlotDefinitionIds: ['week-1', 'week-2'], sameFormatRunning: [], startsAt: null, endsAt: null });
-    expect([dto.startsAt, dto.endsAt]).toEqual([null, null]);
+  it('refuses a type none of whose offerings can open yet with what its soonest waits for, and gives it no presets', () => {
+    const [tiered] = typesOf(start('tiered-a', 's1', waiting(ContestOpeningReason.FIELD_NOT_LOADED)), start('tiered-b', 's2', waiting(ContestOpeningReason.EVENT_NOT_RELEASED)));
+
+    expect([tiered.setUpRefusal, tiered.presets]).toEqual([ContestOpeningReason.FIELD_NOT_LOADED, []]);
+  });
+
+  it('leaves a start that waits out of a type another start can open, and its preset too when that was its only one', () => {
+    const [tiered] = typesOf(start('tiered-a', 's1', waiting(ContestOpeningReason.FIELD_NOT_LOADED)), start('tiered-b', 's1', waiting(ContestOpeningReason.FIELD_NOT_LOADED)), start('tiered-b', 's2'));
+
+    expect(tiered.setUpRefusal).toBeNull();
+    expect(tiered.presets.map((preset) => [preset.templateId, preset.starts.map((each) => each.startingSlotId)])).toEqual([['tiered-b', ['s2']]]);
+  });
+
+  it('names the league\'s contest already running any of the type\'s offerings, of a type that waits too, and none for a type it runs no contest of', () => {
+    const types = typesOf(start('tiered-a', 's1'), start('tiered-b', 's1', { existingContestId: 'contest-tiered' }), start('draw', 's1', { ...draw, ...waiting(ContestOpeningReason.FIELD_NOT_LOADED), existingContestId: 'contest-draw' }));
+    expect(types.map((type) => type.existingContestId)).toEqual(['contest-tiered', 'contest-draw']);
+    expect(typesOf(start('tiered-a', 's1')).map((type) => type.existingContestId)).toEqual([null]);
+  });
+
+  it('fails on an offering that waits with no reason, rather than refusing the type without one', () => {
+    expect(() => typesOf(start('tiered-a', 's1', { opening: ContestOpening.NOT_YET, openingReason: null }))).toThrow('waits with no reason');
   });
 });
 

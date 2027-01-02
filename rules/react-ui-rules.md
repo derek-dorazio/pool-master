@@ -74,7 +74,12 @@ Examples:
 - Read `response.data` straight. The SDK throws on every refusal (`throwOnError` is set once in
   the generator config, so `data` is typed present), and `lib/api.ts` holds the one error
   interceptor: a refusal arrives as `ApiError` with the envelope's code, a 2xx with no body as
-  `ApiUnexpectedAnswerError`. Screens read both through `extractErrorMessage` / `hasErrorCode`.
+  `ApiUnexpectedAnswerError`. Screens read both through
+  `extractErrorMessage`, and ask what a failure means through the named questions of
+  `lib/errors.ts` (`isRefusal`, `isNotThere`, `isNoAccess`, `isDeadLink`, `isConflict`), which
+  sort the error's `kind` in one switch. A screen compares no kind, code or status number. What a
+  refusal is about or offers is in its typed details (`refusedFieldOf`, `refusalOfferOf`,
+  `errorDetailsOf`). A piece given `reads` needs none of these.
 - An auth-lifecycle call (login, logout, register, the session refresh) passes
   `meta: AUTH_LIFECYCLE`, so its 401 is its answer and never starts a refresh. Nothing matches
   request URLs.
@@ -540,6 +545,10 @@ alike (owner 2026-12-30, #4236 and 2026-12-31, #4368; decisions log #3260).
   *Architecture review before a cross-cutting change*). It is then built in `shared/ui` first,
   with its story, its tests and its entry, and the page uses it after it has merged. A missing
   kind of form field is such a gap: the plan names it and it is added to the shared form.
+- **A surface says what it is filled with, in `--surface-fill`** (#4660). The class that paints a
+  fill sets it (`styles/globals.css`), and a piece that pins cells over scrolling ones reads it. A
+  new fill that is not one of those tokens sets it beside its own class. Read it; never set it from
+  a page.
 - **An approved exception is built only from what `shared/ui` exports.** It does not reopen
   `className`, a drawn slot or an unexported hook. The ticket and the PR carry the approval; a
   comment in the page's file says in words what the exception is and why, for the next reader.
@@ -761,8 +770,8 @@ Everything else has one home, and it is never a second copy:
   limit a form checks is read from the shared request schema it submits to:
   reuse the field, `pick`/`extend` the request schema (adding UI-only fields
   such as "confirm password"), or read the bound with `requestMaxLength`,
-  `requestMinLength`, `requestNumberRange`, `requestMaxItems` or
-  `requestWholeNumbers` (`features/shared/ui/request-bounds.ts`) when the form
+  `requestMinLength`, `requestNumberRange` or
+  `requestMaxItems` (`features/shared/ui/request-bounds.ts`) when the form
   needs its own message or edits the value in another unit (dollars for
   cents). A bound typed as a number drifts: sign-up once refused first names
   between 51 and 100 characters that the API takes. A message quotes the bound
@@ -802,6 +811,16 @@ Everything else has one home, and it is never a second copy:
 - Inline styles are reserved for genuinely dynamic values that cannot be
   represented by class names or CSS variables, such as measured positions,
   animation transforms, and third-party widget geometry.
+- **Words are gold only on navy** (#4585). On a page or a card, in light and dark mode, words take
+  the text colour, and words that are a link are underlined where nothing else says so. The gold fill (`bg-primary`,
+  `border-primary`) is not among the theme's text colours, so `text-primary` is no class; the
+  `accent` tone of `Text` and `Heading` is gold on navy and the text colour elsewhere. A piece
+  that paints its own navy ground says so with `data-surface="inverse"`.
+- **The full yellow on a light surface is for a drawn mark, never words** (#4585): an icon
+  (`Icon`'s `accent` tone) or a numeral (`AccentMark`, inside the shared layer), always beside
+  words that say the same. It is too pale for the 4.5:1 rule, so it is never the only way a fact is
+  said. The one exception is a standings count that opens what it counts, yellow by the owner's
+  choice, with its button saying the count to a screen reader.
 - New reusable theme tokens belong in the theme/shared UI layer before feature
   code consumes them.
 - The `poolmaster/no-raw-theme-colors` ESLint rule guards raw Tailwind colour-scale
@@ -848,7 +867,7 @@ Everything else has one home, and it is never a second copy:
   (running text), `meta` (the muted line under a name: counts, dates, a team line), `caption`
   (a small aside such as a timestamp), `label` (a column header or field caption, the muted
   eyebrow look), `value` (a number, with lined-up digits) or `strong` (a name that leads its
-  row), with an optional `tone` (`muted`, `danger`, `primary`), `weight` (`normal`,
+  row), with an optional `tone` (`muted`, `danger`, `accent`), `weight` (`normal`,
   `medium`, `semibold`, `bold`) and `size` (`inherit` keeps a name inside a larger line at that
   line's size). The header's display type (`wordmark`, `nav`, `displayLabel`,
   `display`) and its dark-band tones are `Text` variants too, and `hoverTone` gives a link its
@@ -997,6 +1016,8 @@ Page shapes that are not a template of their own:
   `features/event-pages/components`.
 - **A card with an action** gives it to `Tile` or `PanelCard` as `foot`, as `actionOf` data. The card
   draws it at its bottom left, so the buttons of a `Grid`'s row line up; no page places it.
+  Its title is the card's `title`, in words, with `titleIn` for a card in a named group inside a
+  section; no page writes the heading.
 
 The checks that hold the shared layer, each stated by the rule it enforces and listed here
 only as an index:

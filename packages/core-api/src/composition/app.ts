@@ -191,7 +191,7 @@ import { ProviderRateLimitWatch } from '../modules/ingestion/findings/provider-r
 import { createContestEntryStandingService, createContestService, createContestSettlementService } from '../modules/contests/wiring';
 import { createContestManagementService, createContestOpeningReader, createNoticeOfferingsReader } from '../modules/contest-management/wiring';
 import type { ContestEventList } from '../modules/contest-management/event-list';
-import { ContestConfigTemplateService, type ContestTypeCatalogSport } from '../modules/contest-config-templates/service';
+import { ContestConfigTemplateService, type ContestTypeCatalog } from '../modules/contest-config-templates/service';
 import { SportLeagueSetupChecksService } from '../modules/sport-catalog/sport-league-setup-checks';
 import { SportLeagueOverviewService } from '../modules/sport-catalog/sport-league-overview';
 import { SeasonAdminService } from '../modules/sport-catalog/season-admin-service';
@@ -392,8 +392,8 @@ export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges
     sportEvents: owners.events.sportEvents,
     sportLeagues: owners.sportCatalog.sportLeagues,
   });
-  // The Findings list and its one count over sync findings and failed jobs (#3309).
-  const findings = new FindingsService({ syncFindings, failedJobs: activity });
+  // The Findings list and its one count over sync findings, failed jobs (#3309) and failed emails (#4595).
+  const findings = new FindingsService({ syncFindings, failedJobs: activity, failedEmails: ports.emailMessages });
   // Each event slot's tiebreaker game (#2048): the rule's job and the Slots tab both write through it.
   // Voids the picks on games postponed or moved away (#2016): the void job's handler.
   const entryReceipts = createEntryReceipts(ports, { email, appBaseUrl, logger: app.log });
@@ -1250,7 +1250,7 @@ export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges
   app.register(historyModule, { prefix: '/api/v1/leagues/:id/history', planEntitlements, closedYears: ports.leagueChampionshipYears, historyService, leagueMemberships: ports.leagueMemberships });
   // The contest types pages' one grouping (#3977): its template module answers from it, and a sport
   // league save clears it, since it lists only switched-on leagues.
-  const contestTypesCatalogCache = new ReadCache<ContestTypeCatalogSport[]>(publicReadTtlMs);
+  const contestTypesCatalogCache = new ReadCache<ContestTypeCatalog>(publicReadTtlMs);
   app.register(contestConfigTemplatesModule, {
     prefix: '/api/v1/contest-config-templates',
     cdn,

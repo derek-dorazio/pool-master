@@ -23,6 +23,7 @@ import {
   winnerOfSides,
   opposingSideOf,
   sideOf,
+  sideSpread,
   type SportEventRoundMatchGame,
   type SportEventRoundMatchGameSideResult,
 } from '@poolmaster/shared/domain';
@@ -131,6 +132,22 @@ describe('the side its scores name the winner', () => {
     expect(winnerOfSides([side(1, 17), side(2, 17)])).toBeNull();
     expect(winnerOfSides([side(1, null), side(2, 3)])).toBeNull();
     expect(winnerOfSides([side(1, 3)])).toBeNull();
+  });
+});
+
+describe('sideSpread', () => {
+  const lines = (stored: readonly (number | null)[]) => {
+    const match = { id: 'match-1', sides: stored.map((spread, index) => ({ sideNumber: index + 1, sportEventParticipantId: null, id: `side-${String(index + 1)}`, spread, outcome: MatchSideOutcome.PENDING, teamSetAt: null })) };
+    return [sideSpread(match, 1), sideSpread(match, 2)];
+  };
+
+  it.each([
+    { line: 'side 1 favoured', stored: [-3.5, null], own: [-3.5, 3.5] },
+    { line: 'side 2 favoured', stored: [7, null], own: [7, -7] },
+    { line: 'an even line', stored: [0, null], own: [0, 0] },
+    { line: 'no spread set', stored: [null, null], own: [null, null] },
+  ])('gives each side its own line from the one stored spread: $line', ({ stored, own }) => {
+    expect(lines(stored)).toEqual(own);
   });
 });
 

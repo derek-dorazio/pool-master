@@ -1,3 +1,5 @@
+import { refusedFieldOf } from '@poolmaster/contract/error-details';
+import type { ErrorEnvelope } from '@poolmaster/shared/dto';
 import { ADMIN_SOURCE } from '../../support/fed-facts';
 import { calledVia, viaJobHandler } from '../../support/in-memory-background-jobs';
 import { randomUUID } from 'node:crypto';
@@ -368,6 +370,7 @@ describe('Golf round scores — a root admin\'s round on a synced event (#3284)'
 
     const unnoted = await patch({ strokes: 69, scoreToPar: -3, note: null });
     expect([unnoted.statusCode, unnoted.json<{ error: { code: string } }>().error.code]).toEqual([422, 'ADMIN_OVERRIDE_NOTE_REQUIRED']);
+    expect(refusedFieldOf(unnoted.json<ErrorEnvelope>().error)).toBe('note');
     const entered = await patch({ strokes: 69, scoreToPar: -3, note: 'The card was signed for 69.' });
     expect(entered.statusCode).toBe(200);
     await tick();

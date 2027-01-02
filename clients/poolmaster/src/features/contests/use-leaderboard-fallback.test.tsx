@@ -1,6 +1,7 @@
 import { fireEvent, render, renderHook, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { ApiError } from '@/lib/errors';
+import { refusedByTheApi } from '@/test/refused-by-the-api';
 import { useLeaderboardFallback } from './use-leaderboard-fallback';
 
 describe('useLeaderboardFallback', () => {
@@ -26,6 +27,13 @@ describe('useLeaderboardFallback', () => {
 
     const error = screen.getByTestId('contest-leaderboard-error-CONTEST_LEADERBOARD_PICKS_HIDDEN');
     expect(error).toHaveTextContent("We couldn't load this leaderboard. Scores appear once picks are revealed.");
+    expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
+  });
+
+  it('offers no Try again for a refusal this build has no words for, since reading again cannot lift it either', () => {
+    fallbackFor({ ...settled, error: refusedByTheApi('NO_ACCESS'), isError: true });
+
+    expect(screen.getByTestId('contest-leaderboard-error-A_CODE_FROM_A_NEWER_API')).toHaveTextContent("We couldn't load this leaderboard.");
     expect(screen.queryByRole('button', { name: 'Try again' })).not.toBeInTheDocument();
   });
 

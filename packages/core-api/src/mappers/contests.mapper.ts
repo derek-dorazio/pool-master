@@ -345,8 +345,8 @@ export function toContestListResponse({ contests, noneInAnyView, times }: Curren
   return { contests: contests.map(toContestSummary), noneInAnyView, ...toCheckTimes(times) };
 }
 
-/** An entry's list row with its one pick on the slot the contest's pages open on, the viewer's own only (`currentPicksOf`). */
-type ListedEntry = ContestEntrySummaryRow & Pick<ContestEntrySummaryDto, 'currentPick'>;
+/** An entry's list row with its one pick and its status on the slot the contest's pages open on, the viewer's own only (`currentPicksOf`, `currentSlotStatusOf`). */
+type ListedEntry = ContestEntrySummaryRow & Pick<ContestEntrySummaryDto, 'currentPick' | 'currentSlotStatus'>;
 
 /** A contest's entry list as the service answers it: its rows, and the two numbers beside them (#4108). */
 export interface ContestEntryListView {
@@ -358,7 +358,7 @@ export interface ContestEntryListView {
 }
 
 /**
- * An entry as a list row: its id and name, the team that made it and, the viewer's own, its one pick.
+ * An entry as a list row: its id and name, the team that made it and, the viewer's own, its one pick and its status.
  * Don't use for: one entry whole. Use `toContestEntryDetail`, which calls this.
  */
 function toContestEntrySummary(entry: ListedEntry): ContestEntrySummaryDto {
@@ -367,6 +367,7 @@ function toContestEntrySummary(entry: ListedEntry): ContestEntrySummaryDto {
     name: entry.name,
     squad: { id: entry.squadId, name: entry.squadName },
     currentPick: entry.currentPick,
+    currentSlotStatus: entry.currentSlotStatus,
   };
 }
 
@@ -394,7 +395,7 @@ function refusalOfSlot(refusals: EntrySlotsShown['refusals'], contestSeasonSlotI
  * Don't use for: a list of entries. Use `toContestEntryListResponse`.
  */
 export function toContestEntryDetail(
-  entry: ContestEntryRow & { squadName: string } & Pick<ListedEntry, 'currentPick'>,
+  entry: ContestEntryRow & { squadName: string } & Pick<ListedEntry, 'currentPick' | 'currentSlotStatus'>,
   lineup: { lineupValue: LineupValue | null; participants: readonly ContestEntryParticipantRow[]; spends: readonly ContestEntrySpendRow[] },
   { refusals, shownSlotId, resultSlotIds }: EntrySlotsShown,
 ): ContestEntryDetailDto {

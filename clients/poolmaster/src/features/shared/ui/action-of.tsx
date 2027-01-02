@@ -25,9 +25,13 @@ type Line = {
 /** Where an action that opens something goes: a page, or something the page itself opens. */
 type Place =
   /** Another page. `state` is the router's, for a page that needs to know where it was opened from. */
-  | { to: LinkProps["to"]; state?: unknown; opens?: undefined }
-  /** A dialog or panel this page opens. It only opens: it never writes and never navigates. */
-  | { opens: () => void; to?: undefined; state?: undefined };
+  | { to: LinkProps["to"]; state?: unknown; opens?: undefined; isOpen?: undefined }
+  /**
+   * A dialog or panel this page opens. It only opens: it never writes and never navigates.
+   * `isOpen` is for a part of the page that opens in place, such as a tile: the button then says
+   * whether it is open (`aria-expanded`). Left out for a dialog.
+   */
+  | { opens: () => void; isOpen?: boolean; to?: undefined; state?: undefined };
 
 type AskingAction<TAnswer, TRequest, TShown> = ButtonAction<TAnswer, TRequest, TShown> & { write: ApiWriteThatAsks<TAnswer, TRequest, TShown> };
 
@@ -37,7 +41,7 @@ function placeInMenu(place: Place): ActionInMenu {
 
 /** `Place` as the named buttons take it. */
 function placeProps(place: Place) {
-  return place.to !== undefined ? { to: place.to, state: place.state } : { onClick: place.opens };
+  return place.to !== undefined ? { to: place.to, state: place.state } : { onClick: place.opens, "aria-expanded": place.isOpen };
 }
 
 /** An action that runs a write: its button, and its run for the menu that holds it folded. */
@@ -88,15 +92,22 @@ export const actionOf = {
     });
   },
 
-  /** Opens the making of a new thing (`CreateButton`). `label` names the thing: "Create contest". */
-  create(given: Line & Place & { label: string }): ActionData {
+  /**
+   * Opens the making of a new thing (`CreateButton`). `label` names the thing: "Create contest".
+   * `spokenName` is what a screen reader says where the words on the button are not enough, as
+   * when several tiles in one grid each say "+ Create": "Create a Survivor contest". Folded into
+   * a "⋯" menu, the row says it in place of `label`.
+   */
+  create(given: Line & Place & { label: string; spokenName?: string }): ActionData {
     return new ActionData({
-      label: given.label,
+      label: given.spokenName ?? given.label,
+      words: given.spokenName === undefined ? undefined : given.label,
+      isOpen: given.isOpen,
       testId: given.testId,
       apiAction: given.apiAction,
       tone: "default",
       refusal: given.refusal ?? null,
-      button: ({ size }) => <CreateButton {...placeProps(given)} data-action={given.apiAction} data-testid={given.testId} label={given.label} size={size} refusal={given.refusal} />,
+      button: ({ size }) => <CreateButton {...placeProps(given)} aria-label={given.spokenName} data-action={given.apiAction} data-testid={given.testId} label={given.label} size={size} refusal={given.refusal} />,
       menu: placeInMenu(given),
     });
   },

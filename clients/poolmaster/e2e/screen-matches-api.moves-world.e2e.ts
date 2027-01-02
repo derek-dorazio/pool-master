@@ -1,12 +1,13 @@
 import { expect, test, type APIRequestContext, type Browser, type Page } from '@playwright/test';
 import { ContestStatus, ContestType } from '@poolmaster/contract';
-import type { ContestConfigTemplateDto, ContestListResponse, ContestManagementResponse, ContestOfferingListResponse, ContestResponse, GamePicksResponse, MyContestEntryListResponse, SaveGamePicksRequest, SelectionStateResponse, SquaresBoardResponse } from '@poolmaster/contract/sdk';
+import type { ContestConfigTemplateDto, ContestListResponse, ContestManagementResponse, ContestResponse, CreateContestSetUpResponse, GamePicksResponse, MyContestEntryListResponse, SaveGamePicksRequest, SelectionStateResponse, SquaresBoardResponse } from '@poolmaster/contract/sdk';
 import { adminApiHeaders, attempt, type AuthHeaders, type Log } from './helpers/admin-api';
 import { adminSignIn, readAdminCredentials, type AdminCredentials } from './helpers/admin-session';
 import {
   bearerHeaders,
   createContestOn,
   offeringsByType,
+  offeringsOf,
   playEvent,
   servedTemplates,
   signedCalls,
@@ -175,13 +176,17 @@ async function buildWorld(api: APIRequestContext, browser: Browser, baseURL: str
   // Every row's league reads the same offerings: the first league's read chooses each row's.
   const leagues = await Promise.all(servedTypes.map((contestType, index) => leagueOf(index, contestType)));
   const events = new Map<string, WorldEvent>();
+  const sportLeagueIds = new Map<string, string>();
   for (const name of WORLD_EVENTS) {
     const loaded = await loadedEvent(api, adminHeaders, name);
     events.set(loaded.id, await unplayedEvent(adminCall, name, loaded.id));
+    sportLeagueIds.set(loaded.id, loaded.sportLeagueId);
   }
-  // Offerings are one event's (#3960): the first league's on each of the world's events.
+  // What Set up offers is one event's (#3960): the first league's on each of the world's events.
   const firstLeagueId = leagues.at(0)?.leagueId ?? '';
-  const offerings = (await Promise.all([...events.keys()].map(async (sportEventId) => (await commissioner.call<ContestOfferingListResponse>('get', `/api/v1/leagues/${firstLeagueId}/contest-management/offerings?sportEventId=${sportEventId}`)).offerings))).flat();
+  const offerings = (await Promise.all([...sportLeagueIds].map(async ([sportEventId, sportLeagueId]) => (
+    offeringsOf(await commissioner.call<CreateContestSetUpResponse>('get', `/api/v1/leagues/${firstLeagueId}/contest-management/set-up?sportEventId=${sportEventId}`), sportLeagueId)
+  )))).flat();
   const offering = offeringsByType(servedTypes, offerings.filter((candidate) => templates.has(candidate.templateId) && events.has(candidate.sportEventId)));
   const rows: Row[] = [];
   for (const [index, contestType] of servedTypes.entries()) {

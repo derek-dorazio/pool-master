@@ -16,7 +16,7 @@ describe('My account › Email notifications', () => {
     primeMyAccount();
     mockApi.getUserEmailPreferences.mockResolvedValue({ data: preferencesWith(OptionalEmailCategory.LIVE_STANDINGS, false) });
 
-    renderMyAccount();
+    renderMyAccount('/my-account/emails');
 
     const section = within(await screen.findByTestId('my-account-notifications'));
     expect(await section.findAllByRole('switch')).toHaveLength(Object.values(OptionalEmailCategory).length);
@@ -27,7 +27,7 @@ describe('My account › Email notifications', () => {
   it('keeps how each category and the section work behind (?) tips, not sentences on the page', async () => {
     primeMyAccount();
 
-    renderMyAccount();
+    renderMyAccount('/my-account/emails');
 
     await screen.findByTestId('my-account-notifications-RESULTS');
     expect(screen.getByTestId('my-account-notifications-RESULTS-help')).toBeInTheDocument();
@@ -40,7 +40,7 @@ describe('My account › Email notifications', () => {
     let answer: (value: { data: unknown }) => void = () => undefined;
     mockApi.updateUserEmailPreference.mockReturnValue(new Promise<{ data: unknown }>((resolve) => { answer = resolve; }));
 
-    renderMyAccount();
+    renderMyAccount('/my-account/emails');
 
     const results = await screen.findByRole('switch', { name: 'Results' });
     fireEvent.click(results);
@@ -68,7 +68,7 @@ describe('My account › Email notifications', () => {
       error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'We could not save that right now.' } },
     });
 
-    renderMyAccount();
+    renderMyAccount('/my-account/emails');
 
     const results = await screen.findByRole('switch', { name: 'Results' });
     fireEvent.click(results);
@@ -83,7 +83,7 @@ describe('My account › Email notifications', () => {
       .mockResolvedValueOnce({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'Email settings are unavailable.' } }, status: 500 })
       .mockResolvedValue({ data: buildEmailPreferences() });
 
-    renderMyAccount();
+    renderMyAccount('/my-account/emails');
 
     const error = await screen.findByTestId('my-account-notifications-error');
     expect(error).toHaveTextContent('Something went wrong. Please try again.');

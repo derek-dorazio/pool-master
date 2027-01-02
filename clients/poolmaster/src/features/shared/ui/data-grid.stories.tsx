@@ -1,6 +1,7 @@
 import type { StoryObj } from "@storybook/react-vite";
 import type { ColumnDef } from "@tanstack/react-table";
 import { DataGrid, type DataGridRowTone, type DataGridViews } from "./data-grid";
+import { CountPeek } from "./count-peek";
 import { optionsFromLabels } from "../../../test/data-grid-options";
 import { DataGridCell } from "./data-grid-cell";
 import { DataGridColumnFilter } from "./data-grid-column-filter";
@@ -52,10 +53,11 @@ const meta = {
       {
         piece: { DataGrid },
         kind: "composite",
-        job: "A table with search, sort and filters. A column names the kind of thing it holds (text, enum, yes or no, number, date, name, status, figure, picked team) and the grid draws, sorts and filters it. It never pages, prints its own row count, and keeps its filters and sort in the page link. Given `views` it draws the list switch in its header, counts each view and narrows its rows.",
+        job: "A table with search, sort and filters. A column names the kind of thing it holds (text, enum, yes or no, number, date, name, status, figure, picked team, a count that opens what it counts; a count that opens nothing is a number) and the grid draws, sorts and filters it. It never pages, prints its own row count, and keeps its filters and sort in the page link. Given `views` it draws the list switch in its header, counts each view and narrows its rows.",
         useWhen: "A list that can grow, or one that needs search, sorting or filters.",
         notWhen: [
           { when: "the page is the list", use: { ListPage } },
+          { when: "a count's names answer \"who?\"", use: { CountPeek } },
           { when: "the list is one section of a page", use: { ListSection } },
           { when: "it is a small fixed table, such as a top five or a plan comparison", use: { SimpleTable } },
           { when: "it is a few facts about one thing", use: { FactList } },

@@ -1,16 +1,22 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router';
+import { Route, Routes } from 'react-router';
 import type { EmailPreferencesResponse } from '@/lib/api';
 import { AccountLimit, OptionalEmailCategory, UserStatus } from '@poolmaster/contract';
 import type { AuthSessionUser } from '@/features/auth/auth-session-cache';
 import { AuthProvider } from '@/features/auth/auth-provider';
-import { MyAccountPage } from '@/features/account/my-account/my-account-page';
+import { MyAccountAccountPage } from '@/features/account/my-account/my-account-account-page';
+import { MyAccountEmailsPage } from '@/features/account/my-account/my-account-emails-page';
+import { MyAccountPaymentsPage } from '@/features/account/my-account/my-account-payments-page';
+import { MyAccountPreferencesPage } from '@/features/account/my-account/my-account-preferences-page';
+import { MyAccountProfilePage } from '@/features/account/my-account/my-account-profile-page';
+import { MyAccountSignInPage } from '@/features/account/my-account/my-account-sign-in-page';
 import { UserPageRedirect } from '@/features/account/user-page-redirect';
 import { Toaster } from '@/features/shared/ui';
+import { DataMemoryRouter } from './data-memory-router';
 import { mockApi } from './msw-api';
 
-/** The My account tests' shared setup: the signed-in member, their reads, and the page in its routes. */
+/** The My account tests' shared setup: the signed-in member, their reads, and the pages in their routes. */
 
 export function buildCurrentUser(overrides: Partial<AuthSessionUser> = {}): AuthSessionUser {
   const inactive = overrides.status === UserStatus.INACTIVE;
@@ -70,20 +76,25 @@ export function primeMyAccountThenRefetches(updated: AuthSessionUser, overrides:
   return user;
 }
 
-export function renderMyAccount(initialEntry = '/my-account') {
+export function renderMyAccount(initialEntry: string) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   const utils = render(
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
-        <MemoryRouter initialEntries={[initialEntry]}>
+        <DataMemoryRouter initialEntries={[initialEntry]}>
           <Routes>
-            <Route element={<MyAccountPage />} path="/my-account" />
+            <Route element={<MyAccountProfilePage />} path="/my-account" />
+            <Route element={<MyAccountPreferencesPage />} path="/my-account/preferences" />
+            <Route element={<MyAccountSignInPage />} path="/my-account/sign-in" />
+            <Route element={<MyAccountEmailsPage />} path="/my-account/emails" />
+            <Route element={<MyAccountPaymentsPage />} path="/my-account/payments" />
+            <Route element={<MyAccountAccountPage />} path="/my-account/account" />
             <Route element={<UserPageRedirect />} path="/users/:userId" />
             <Route element={<div data-testid="root-route" />} path="/" />
             <Route element={<div data-testid="manage-user-route" />} path="/manage/customers/users" />
           </Routes>
           <Toaster />
-        </MemoryRouter>
+        </DataMemoryRouter>
       </AuthProvider>
     </QueryClientProvider>,
   );

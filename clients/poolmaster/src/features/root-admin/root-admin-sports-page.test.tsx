@@ -468,7 +468,7 @@ describe('RootAdminSportsPage', () => {
     listPlatformTierProfilesMock.mockResolvedValue({ data: { platformTierProfiles: [{ id: PLATFORM_TIER_PROFILE_ID, name: '4 tiers of 4' }, { id: OTHER_PLATFORM_TIER_PROFILE_ID, name: '6 tiers of 5' }] } });
     listPricingProfilesMock.mockResolvedValue({ data: { pricingProfiles: pricingProfilesFixture() } });
     updateSportLeagueMock.mockResolvedValue({
-      error: { error: { code: 'PROFILE_FIRST_SOURCES_DIFFER', kind: 'VALIDATION', message: 'Tier profile 6 tiers of 5 starts with SEED and pricing profile Standard starts with ODDS.' } },
+      error: { error: { code: 'PROFILE_FIRST_SOURCES_DIFFER', kind: 'VALIDATION', message: 'Tier profile 6 tiers of 5 starts with SEED and pricing profile Standard starts with ODDS.', details: { field: 'pricingProfile' } } },
       response: { status: 422 },
     });
     renderPage();

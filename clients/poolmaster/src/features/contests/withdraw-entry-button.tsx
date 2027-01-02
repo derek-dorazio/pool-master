@@ -1,26 +1,7 @@
 import { displayString } from '@poolmaster/contract/display-strings';
-import { withdrawContestEntryMutation, type ContestDetailDto } from '@/lib/api';
-import { apiWrite } from '@/lib/api-writes';
+import type { ContestDetailDto } from '@/lib/api';
 import { Button } from '@/features/shared/ui';
-import { contestEntryWriteReads } from './use-contest-entries';
-
-const withdrawEntryWrite = apiWrite(withdrawContestEntryMutation, {
-  invalidates: (_answer, request) => contestEntryWriteReads(request.path.contestId),
-  // The answer names no entry, so the row that was pressed hands over its name.
-  saved: (_answer, _request, shown: { entryName: string }) => ({
-    title: displayString('page.contests.withdrawEntryDone', { name: shown.entryName }),
-    tone: 'success',
-  }),
-  refused: { fallback: displayString('page.contests.withdrawEntryFailed') },
-  // One way: the entry and its picks are gone, so it asks first, naming the entry.
-  asks: {
-    title: (_request, shown) => displayString('page.contests.withdrawEntryTitle', { name: shown.entryName }),
-    sentence: (_request, shown) => displayString('page.contests.withdrawEntryFacts', { name: shown.entryName }),
-    confirmLabel: displayString('page.contests.withdrawEntry'),
-    tone: 'danger',
-  },
-  log: { feature: 'withdraw-entry-button', action: 'contestEntry.withdraw' },
-});
+import { withdrawEntryWrite } from './components/withdraw-entry';
 
 /**
  * Withdraw (#2673): removes one of the viewer's team's entries, named on its row and in the

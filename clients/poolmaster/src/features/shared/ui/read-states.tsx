@@ -14,6 +14,8 @@ type ReadStatesProps<TData> = {
   empty?: { when: (data: TData) => boolean; words: string };
   /** The failed line. */
   failed?: string;
+  /** What to say where the API answers that the thing is not there. */
+  notFound?: string;
   /** The loading line. */
   loading?: string;
   /** An id for the loading or failed line's words, for a control they explain. */
@@ -39,7 +41,7 @@ type ReadStatesProps<TData> = {
  * A press belongs to the failure it was made on, so a piece that moves to another read meanwhile
  * shows that read loading.
  */
-export function ReadStates<TData>({ children, empty, failed, lineId, loading, rows, size, state, testId }: ReadStatesProps<TData>) {
+export function ReadStates<TData>({ children, empty, failed, lineId, loading, notFound, rows, size, state, testId }: ReadStatesProps<TData>) {
   /** The reads that failed, whether there is an earlier answer to show or not. */
   const failedReads = state.status === "failed" ? state : state.status === "ready" ? state.notRefreshed : undefined;
   const isRereading = failedReads?.isRetrying ?? false;
@@ -68,7 +70,7 @@ export function ReadStates<TData>({ children, empty, failed, lineId, loading, ro
     lineHeldFocus.current = false;
     return isHeld;
   }, []);
-  const words = (failure: ReadFailure) => failedLineText(failure, failed);
+  const words = (failure: ReadFailure) => (failure.kind === "notFound" ? notFound : undefined) ?? failedLineText(failure, failed);
   const idOf = (part: string) => (testId ? `${testId}-${part}` : undefined);
 
   // While the read runs the button is busy and ignores the press.
@@ -169,6 +171,8 @@ type QueryStateProps<T> = QueryStateEmpty<T> & {
   children: (data: T) => ReactNode;
   error?: string;
   loading?: string;
+  /** What to say where the API answers that the thing is not there, as `Page`'s `wayBack` does. Words only: the piece judges the answer. */
+  notFound?: string;
   query: QueryLike<T>;
   /** For a list: placeholder rows under the loading line. */
   rows?: number;
@@ -193,12 +197,13 @@ type QueryStateProps<T> = QueryStateEmpty<T> & {
  * - Inside a shared piece: one that takes `reads` runs them with `useReads` and draws the answer
  *   with `ReadStates` (`use-reads.ts`, `read-states.tsx`), so the order and the look stay one.
  */
-export function QueryState<T>({ children, empty, error, isEmpty, loading, query, rows, size = "inline", testId }: QueryStateProps<T>) {
+export function QueryState<T>({ children, empty, error, isEmpty, loading, notFound, query, rows, size = "inline", testId }: QueryStateProps<T>) {
   return (
     <ReadStates
       empty={isEmpty ? { when: isEmpty, words: empty } : undefined}
       failed={error}
       loading={loading}
+      notFound={notFound}
       rows={rows}
       size={size}
       // The state is ready only when the query's data is there.

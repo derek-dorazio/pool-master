@@ -15,7 +15,7 @@ describe('Icon', () => {
 
   it.each([
     ['muted'],
-    ['primary'],
+    ['accent'],
     ['danger'],
     ['default'],
     ['done'],

@@ -87,6 +87,7 @@ export function toGamePicksResponse(view: GamePicksView): GamePicksResponse {
     tiebreakerSeriesFormat: view.tiebreakerSeriesFormat,
     tiebreakerValue: view.tiebreakerValue,
     tiebreaker: view.tiebreaker,
+    tiebreakerRefusal: view.tiebreakerRefusal,
     points: view.points,
     maxPossiblePoints: view.maxPossiblePoints,
     games: view.games.map((game) => toGamePickGameDto(game, finalRounds)),

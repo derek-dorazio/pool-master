@@ -46,8 +46,8 @@ export function contestConfigTemplatesModule(fastify: FastifyInstance, opts: Con
       tags: ['Contest Config Templates'],
       summary: 'Read How to Play\'s contest types',
       description:
-        'How to Play\'s contest types (#3977). Every sport with a switched-on sport league that has an active setup, in the sports\' display order, with its formats each shown by one setup; then each such sport league in the platform order with its formats, each shown by its default (else its first setup). '
-        + 'Each setup is its id, key, name and description only: no slots, rules or scoring, and no other setups of a format, which the page never shows. Built from the same grouping as getContestTypesCatalog, so the two pages agree. A player-pick setup of a league that does not offer the Clutch Card is left out, as Create contest leaves it out (#2030). The page shows it as sent. Anyone may read it, signed in or not. '
+        'How to Play\'s contest types (#3977). First every way to play across all sports (`waysToPlay`), with the sports and leagues that offer each; then every sport with a switched-on sport league that has an active setup, in the sports\' display order, with its formats each shown by one setup; then each such sport league in the platform order with its formats, each shown by its default (else its first setup). '
+        + 'Each setup is its id, key, name and description only: no slots, rules or scoring, and no other setups of a format, which the page never shows. Built from the same grouping as getContestTypesCatalog, so the two pages agree. A player-pick setup of a league that does not offer the Clutch Card is left out, as Create contest leaves it out (#2030). Anyone may read it, signed in or not. '
         + 'Don\'t use for: a league\'s Contest types page, which lists every setup (getContestTypesCatalog); what a contest is made from (listContestConfigTemplateChoices on an event); or the root admin\'s list of a sport league\'s setups (listContestConfigTemplates).',
       operationId: 'getHowToPlayCatalog',
       response: { 200: schemaRef('HowToPlayCatalogResponse') },
