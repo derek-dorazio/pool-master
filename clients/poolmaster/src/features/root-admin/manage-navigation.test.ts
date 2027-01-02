@@ -12,7 +12,7 @@ describe('Manage paths', () => {
   });
 
   it('names one user by a link to their dialog on Customers\' Users page', () => {
-    expect(buildManageUserPath('user-1')).toBe('/manage/customers/users?user=user-1');
+    expect(buildManageUserPath('user-1')).toBe('/manage/customers/users?users-row=user-1');
   });
 
   it('opens the load screen naming the sync whose last document can be fetched, with its event when the row is an event\'s, and naming none otherwise', () => {

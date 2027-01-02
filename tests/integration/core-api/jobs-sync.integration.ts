@@ -10,11 +10,12 @@ import { whileTableRefuses } from '../refused-writes';
 import { randomUUID } from 'node:crypto';
 import {
   type BackgroundJobOutcome, BackgroundJobType, JobTrigger, ProviderSyncRunStatus, ParticipantType, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingSeverity, ProviderSyncFindingStatus, Sport,
-  PositionProviderCodeMeaning,
+  PositionProviderCodeMeaning, SyncRowFailureReason, SyncWriteDisposition, SyncWriteSubject,
 } from '@poolmaster/shared/domain';
 import { DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/background-jobs';
 import { resolveMappedParticipantFindingsJobHandler } from '../../../packages/core-api/src/modules/ingestion/findings/mapped-participant-findings-job';
 import type { ProviderRosterPlayer } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
+import type { FailedSyncRow, FeedRows } from '../../../packages/core-api/src/modules/ingestion/core/sync-write-diagnostics';
 import { LeagueRosterSync } from '../../../packages/core-api/src/modules/ingestion/roster/league-roster-sync';
 import { FetchingJobRunMarks, ProviderSyncRunLedger } from '../../../packages/core-api/src/modules/ingestion/persistence/provider-sync-run-ledger';
 import { testDomainEvents } from '../../support/domain-events';
@@ -29,6 +30,8 @@ import {
 import { expectSecondRunWritesNothing, LAST_LISTED, SYNC_RUN_PER_TRY } from '../run-twice';
 import { viaJobHandler } from '../../support/in-memory-background-jobs';
 import { OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
+import { syncWriteDispositionDefinitions } from '../../../packages/core-api/src/composition/definitions';
+import { allRead } from '../../support/feed-rows';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -62,10 +65,10 @@ describe('SYNC_LEAGUE_ROSTER job', () => {
   ];
 
   /** The job over the real repositories, run as the runner runs it: the fetch with no unit of work open, then its write in the job's unit of work. */
-  function rosterJob(sportLeagueId: string, listSeasonRoster: () => Promise<ProviderRosterPlayer[]> = async () => ROSTER) {
+  function rosterJob(sportLeagueId: string, listSeasonRoster: () => Promise<FeedRows<ProviderRosterPlayer>> = async () => allRead(ROSTER)) {
     const appPrisma = getAppPrisma();
     const findings = integrationSyncFindings(appPrisma);
-    const rosterRunLedger = new ProviderSyncRunLedger(integrationOwners(appPrisma).ingestion.providerSyncRuns, () => new Date(), undefined, findings);
+    const rosterRunLedger = new ProviderSyncRunLedger(integrationOwners(appPrisma).ingestion.providerSyncRuns, syncWriteDispositionDefinitions, () => new Date(), undefined, findings);
     const jobUnit = integrationJobUnitOfWork(appPrisma);
     const sync = new LeagueRosterSync({
     errorDefinitions: apiErrorDefinitions,
@@ -106,6 +109,40 @@ describe('SYNC_LEAGUE_ROSTER job', () => {
     await expect(rosterJob(league.id, () => Promise.reject(new Error('the provider is down')))()).rejects.toThrow('the provider is down');
 
     expect(await leftBy(league.id, seasonId)).toEqual({ players: 0, rosterRows: 0, mappedPlayerJobs: 0, runs: [ProviderSyncRunStatus.FAILED] });
+  });
+
+  describe('a player of the roster that could not be read (#4494)', () => {
+    const UNREAD: FailedSyncRow = { disposition: SyncWriteDisposition.FAILED, failureReason: SyncRowFailureReason.UNREADABLE, entityType: SyncWriteSubject.SPORT_LEAGUE_PARTICIPANT, externalId: '34', name: 'Carson Wentz', error: 'last_name: expected string', providerCode: ProviderCode.BALLDONTLIE };
+    const rowsFindings = async (sportLeagueId: string) => (await getPrisma().providerSyncFinding.findMany({ where: { sportLeagueId, kind: { in: [ProviderSyncFindingKind.SYNC_ROWS_FAILED, ProviderSyncFindingKind.SYNC_FAILED] } }, select: { kind: true, status: true, reasonCount: true }, orderBy: { kind: 'asc' } }))
+      .map((finding) => [finding.kind, finding.status, finding.reasonCount]);
+
+    it('is a FAILED row of a run completed with item errors that rosters the others, with one SYNC_ROWS_FAILED the next clean run resolves', async () => {
+      const { league, seasonId } = await rosteredLeague();
+      const answer: FeedRows<ProviderRosterPlayer> = { rows: ROSTER.slice(0, 1), failedRows: [UNREAD] };
+
+      await rosterJob(league.id, async () => answer)();
+
+      expect(await leftBy(league.id, seasonId)).toMatchObject({ players: 1, rosterRows: 1, runs: [ProviderSyncRunStatus.COMPLETED_WITH_ITEM_ERRORS] });
+      const { detailsJson } = await getPrisma().providerSyncRun.findFirstOrThrow({ where: { sportLeagueId: league.id }, select: { detailsJson: true } });
+      expect(detailsJson).toMatchObject({ writeDiagnostics: { rows: expect.arrayContaining([expect.objectContaining(UNREAD)]) } });
+      expect(await rowsFindings(league.id)).toEqual([[ProviderSyncFindingKind.SYNC_ROWS_FAILED, ProviderSyncFindingStatus.OPEN, 1]]);
+
+      await rosterJob(league.id)();
+      expect(await leftBy(league.id, seasonId)).toMatchObject({ players: 2, rosterRows: 2 });
+      expect(await rowsFindings(league.id)).toEqual([[ProviderSyncFindingKind.SYNC_ROWS_FAILED, ProviderSyncFindingStatus.RESOLVED, 1]]);
+    });
+
+    it('leaves the run FAILED and the stored roster as it was when none could be read', async () => {
+      const { league, seasonId } = await rosteredLeague();
+      await rosterJob(league.id)();
+
+      await rosterJob(league.id, async () => ({ rows: [], failedRows: [UNREAD] }))();
+
+      const left = await leftBy(league.id, seasonId);
+      expect(left).toMatchObject({ players: 2, rosterRows: 2 });
+      expect([...left.runs].sort()).toEqual([ProviderSyncRunStatus.COMPLETED, ProviderSyncRunStatus.FAILED]);
+      expect(await rowsFindings(league.id)).toEqual([[ProviderSyncFindingKind.SYNC_FAILED, ProviderSyncFindingStatus.OPEN, null]]);
+    });
   });
 
   it('[run-twice] a second run of the same roster makes no second player, roster row, mapping or mapped-player job, and only refreshes when each player was last listed', async () => {

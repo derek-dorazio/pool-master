@@ -121,7 +121,7 @@ describe('a squad\'s finish from its best entry (#841)', () => {
   });
 
   /** The full-scale points a contest's entries give a squad. */
-  const pointsIn = (entries: Parameters<typeof squadContestFinishes>[0], squadId: string, profile: typeof STANDARD_PROFILE = STANDARD_PROFILE) => {
+  const pointsIn = (entries: Parameters<typeof squadContestFinishes>[0], squadId: string, profile: PointsProfile = STANDARD_PROFILE) => {
     const finish = squadContestFinishes(entries).find((row) => row.squadId === squadId);
     if (!finish) throw new Error(`no finish for ${squadId}`);
     return pointsOf(profile, finish);

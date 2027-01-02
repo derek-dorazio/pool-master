@@ -205,9 +205,10 @@ describe('the Manage menu', () => {
     expect(resolved.bar.second?.items.map((item) => [item.label, item.to])).toEqual([
       ['Events', '/manage/sports/basketball/leagues/nba/events'],
       ['Participants', '/manage/sports/basketball/leagues/nba/participants'],
-      ['Activity', '/manage/sports/basketball/leagues/nba/activity'],
+      ['Season', '/manage/sports/basketball/leagues/nba/season'],
+      ['Definitions', '/manage/sports/basketball/leagues/nba/definitions'],
       ['Contest templates', '/manage/sports/basketball/leagues/nba/contest-templates'],
-      ['Structure', '/manage/sports/basketball/leagues/nba/structure'],
+      ['Activity', '/manage/sports/basketball/leagues/nba/activity'],
     ]);
     expect(resolved.bar.second?.wayBack).toEqual({ label: 'Sports', testId: 'navigation-way-back', to: '/manage/sports' });
   });

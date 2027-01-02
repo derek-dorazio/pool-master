@@ -52,7 +52,6 @@ import {
   SportLeagueStructureResponseSchema,
   SeasonSeedGroupListResponseSchema,
 } from '@poolmaster/shared/dto';
-import type { LiveScoreResult } from '@poolmaster/shared/dto';
 import type {
   ProviderParticipant,
   SportDataProvider,
@@ -91,6 +90,7 @@ import { sportPlay } from '../../support/sport-play';
 import { insertTestSportLeague } from '../../support/test-sport-league';
 import { createEventOnSlots, createSlottedEvent, createEventRounds } from '../../support/slotted-events';
 import { ResettleOf, resettleSlotContestsJob } from '../../../packages/core-api/src/modules/events/slot-resettle-job-requests';
+import type { ProviderLiveScores } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 
 // No mocks. The providers below are the test's own catalogs, registered on the shared app.
 
@@ -113,8 +113,8 @@ class ScalingProvider implements SportDataProvider {
     return null;
   }
 
-  async getLiveScores(eventId: string): Promise<LiveScoreResult> {
-    return { category: 'GOLF', externalEventId: eventId, rounds: [] };
+  async getLiveScores(eventId: string): Promise<ProviderLiveScores> {
+    return { category: 'GOLF', notStartedExternalIds: [], failedRows: [], externalEventId: eventId, rounds: [] };
   }
 }
 
