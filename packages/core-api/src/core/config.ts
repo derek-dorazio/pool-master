@@ -246,7 +246,7 @@ const SYSTEM_TUNING = {
      * deploy or scale-out runs together.
      */
     maxTasks: wholeNumber(1, { min: 1, max: 100 }),
-    /** How long a stopping task waits for its jobs in flight; a lapsed lease re-runs the rest. Well inside `timeout.stopMs`. */
+    /** How long a stopping task waits for its jobs in flight; a lapsed lease re-runs the rest. Shorter than `timeout.stopMs`. */
     shutdownGraceMs: wholeNumber(10_000, { min: 0, max: 20_000 }),
     /** A failed job keeps this much of its error's text. */
     errorMaxChars: wholeNumber(2_000, { min: 100, max: 20_000 }),
@@ -634,6 +634,10 @@ function readTuning(env: NodeJS.ProcessEnv, problems: string[]): SystemTuning {
   // A claim that lapsed during a send would hand the email to a second sender while it is going out.
   if (leaseMs <= tuning.timeout.mailSendMs) {
     problems.push('timeout.leaseMs must be longer than timeout.mailSendMs');
+  }
+  // A stop that ends before its jobs' grace does would cut off every stop with a job in flight (#4685).
+  if (tuning.jobs.shutdownGraceMs >= tuning.timeout.stopMs) {
+    problems.push('jobs.shutdownGraceMs must be shorter than timeout.stopMs');
   }
   // "Tighter" is the declared order of the profiles, so an override may not turn it round.
   const limits = Object.values(RequestLimitProfile).map((profile) => tuning.requestLimits[profile].perMinute);
