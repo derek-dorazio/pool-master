@@ -342,9 +342,8 @@ async function submitBracket(member: Viewer, row: Row): Promise<string> {
     const picks = sheet.games.filter((game) => game.pick === null).flatMap((game): SaveGamePicksRequest['picks'] => {
       const { sportEventRoundMatchId } = game;
       const sides = game.sides.flatMap((side): SaveGamePicksRequest['picks'] => {
-        const team = side.predictedTeam ?? side.team;
-        if (team) return [{ sportEventRoundMatchId, sportEventParticipantId: team.sportEventParticipantId }];
-        return side.predictedFedSeat ? [{ sportEventRoundMatchId, fedSeasonSeatId: side.predictedFedSeat.seasonSeatId }] : [];
+        // As the screen does: the pick sends back the holder the API gave the side.
+        return side.pickHolder ? [{ sportEventRoundMatchId, holder: side.pickHolder }] : [];
       });
       return sides.length === 2 ? sides.slice(0, 1) : [];
     });

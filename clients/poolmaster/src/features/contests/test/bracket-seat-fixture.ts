@@ -11,6 +11,7 @@ export function seatBracketGames() {
       ...side,
       choosableSeatId: `seat-${gameAt}-${sideAt}`,
       predictedTeam: gameAt === 0 && sideAt === 1 ? null : side.predictedTeam,
+      pickHolder: gameAt === 0 && sideAt === 1 ? null : side.pickHolder,
     })),
   } : game));
 }

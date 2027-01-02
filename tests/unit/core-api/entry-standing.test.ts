@@ -3,6 +3,7 @@
  * entry's own saved rows, and who may see a pick. The reads themselves are proven against the
  * database in `settled-board-reads`, `roster-pick-results` and `contest-route-query-scaling`.
  */
+import { PickHolderKind } from '@poolmaster/contract';
 import { expect } from '@jest/globals';
 import {
   ContestEntryStatus, ContestStatus, ContestType, HomeAway, LeaderboardKind, MatchSideOutcome, MatchStatus, ParticipantStandingStatus, PickOutcome, ScoringDefinition, ScoringFamily, SeasonSlotStatus, SeriesFormat, SlotKind, SportEventStatus, SurvivorWeekOutcome, TemplateCoverageMode, PodiumPlace,
@@ -397,7 +398,7 @@ describe('a bracket', () => {
     // No game of it is decided here, so it is on its first round, each side still pending (#4389).
     expect(detail.picks.currentRoundNumber).toBe(1);
     expect(detail.picks.games[0]?.sides.map((side) => side.outcome)).toEqual([MatchSideOutcome.PENDING, MatchSideOutcome.PENDING]);
-    expect(detail.picks.games.slice(0, 3).map((game) => game.pick && [game.pick.sportEventParticipantId, game.pick.outcome, game.pick.points])).toEqual([['T1', PickOutcome.CORRECT, 1], ['T4', PickOutcome.PENDING, null], null]);
+    expect(detail.picks.games.slice(0, 3).map((game) => game.pick && [game.pick.holder, game.pick.sideNumber, game.pick.outcome, game.pick.points])).toEqual([[{ kind: PickHolderKind.TEAM, sportEventParticipantId: 'T1' }, 2, PickOutcome.CORRECT, 1], [{ kind: PickHolderKind.TEAM, sportEventParticipantId: 'T4' }, 2, PickOutcome.PENDING, null], null]);
   });
 
   it('names the round it is on and the side that won each game, so a wrong pick can name the team that beat it (#4389)', async () => {

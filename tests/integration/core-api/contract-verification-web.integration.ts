@@ -989,7 +989,7 @@ describe('Contract verification (web)', () => {
       method: 'PUT',
       url,
       headers: owner.headers,
-      payload: { picks: [{ sportEventRoundMatchId: game.id, sportEventParticipantId: away.id, confidence: 1 }], tiebreakerValue: 41 },
+      payload: { picks: [{ sportEventRoundMatchId: game.id, holder: { kind: 'TEAM', sportEventParticipantId: away.id }, confidence: 1 }], tiebreakerValue: 41 },
     });
     expect(saveRes.statusCode).toBe(200);
     // The save's published answer: the picks, and whether the save sent a submitted week back to draft.
@@ -997,7 +997,7 @@ describe('Contract verification (web)', () => {
     expect(saveAnswer?.safeParse(saveRes.json()).success).toBe(true);
     expect(saveRes.json()).toMatchObject({ returnedToDraft: false });
     const saved = GamePicksResponseSchema.safeParse(saveRes.json());
-    expect(saved.data?.games[0]?.pick).toMatchObject({ sportEventParticipantId: away.id, confidence: 1 });
+    expect(saved.data?.games[0]?.pick).toMatchObject({ holder: { kind: 'TEAM', sportEventParticipantId: away.id }, confidence: 1 });
     // The guess can still change, and a pool not against the spread shows no side a spread (#4613).
     expect(saved.data).toMatchObject({ tiebreakerValue: 41, tiebreakerMatchId: game.id, tiebreakerRefusal: null });
     expect(saved.data?.games[0]?.sides.map((side) => side.spread)).toEqual([null, null]);
@@ -1019,7 +1019,7 @@ describe('Contract verification (web)', () => {
       method: 'PUT',
       url,
       headers: owner.headers,
-      payload: { picks: [{ sportEventRoundMatchId: game.id, sportEventParticipantId: away.id, confidence: null }] },
+      payload: { picks: [{ sportEventRoundMatchId: game.id, holder: { kind: 'TEAM', sportEventParticipantId: away.id }, confidence: null }] },
     });
     expect(reopenRes.statusCode).toBe(200);
     expect(saveAnswer?.safeParse(reopenRes.json()).success).toBe(true);
@@ -1030,7 +1030,7 @@ describe('Contract verification (web)', () => {
       method: 'PUT',
       url,
       headers: owner.headers,
-      payload: { picks: [{ sportEventRoundMatchId: game.id, sportEventParticipantId: away.id, confidence: 1 }], entryName: 'Contract Name' },
+      payload: { picks: [{ sportEventRoundMatchId: game.id, holder: { kind: 'TEAM', sportEventParticipantId: away.id }, confidence: 1 }], entryName: 'Contract Name' },
     });
     expect(renameRes.statusCode).toBe(200);
     expect(saveAnswer?.safeParse(renameRes.json()).success).toBe(true);

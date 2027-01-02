@@ -52,8 +52,8 @@ import {
   type EntryReceipt,
   type GamePickLine,
 } from '../email';
-import { pickedSideOf, type GamePickGame, type GamePickTeam, type GamePicksView } from '../selections/prediction-service';
-import { holderOf } from '../scoring-families/head-to-head/pick-holder';
+import { type GamePickGame, type GamePickTeam, type GamePicksView } from '../selections/prediction-service';
+import { holderOf, pickedSideOf } from '../scoring-families/head-to-head/pick-holder';
 import type { SquaresBoard } from '../selections/squares-service';
 import { errorMessage } from '../../core/error-message';
 

@@ -459,12 +459,12 @@ describe('selection handlers', () => {
     expect(service.runDraw).toHaveBeenCalledWith({ contestId: 'c1', actorUserId: undefined });
   });
 
-  it('refuses with 400 FST_ERR_VALIDATION a game pick naming neither a team nor a fed seat, or both, before the service is called', async () => {
+  it('refuses with 400 FST_ERR_VALIDATION a game pick with no holder, or a holder naming both a team and a seat\'s id under no kind, before the service is called', async () => {
     const callsBefore = predictions.saveGamePicks.mock.calls.length;
     const game = '00000000-0000-4000-8000-000000000001';
     const id = '00000000-0000-4000-8000-000000000002';
 
-    for (const pick of [{ sportEventRoundMatchId: game }, { sportEventRoundMatchId: game, sportEventParticipantId: id, fedSeasonSeatId: id }]) {
+    for (const pick of [{ sportEventRoundMatchId: game }, { sportEventRoundMatchId: game, holder: { sportEventParticipantId: id, seasonSeatId: id } }]) {
       await expect(callHandler(handlers.saveGamePicks, stubRequest({ params: entryEvent, body: { picks: [pick] }, authUser: authUser() })))
         .rejects.toMatchObject({ code: 'FST_ERR_VALIDATION' });
     }

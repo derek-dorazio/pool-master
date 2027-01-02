@@ -94,13 +94,17 @@ export function survivorPickTeam(gamePicks: Pick<GamePicksResponse, 'games'>): P
 }
 
 /** The team the game's pick names, or null with none shown. */
-function pickedTeam(game: Pick<PickEmGame, 'pick' | 'sides'>): PickEmTeam | null {
-  return game.sides.map((side) => side.predictedTeam).find((team) => team !== null && team.sportEventParticipantId === game.pick?.sportEventParticipantId) ?? null;
+export function pickedTeam(game: Pick<PickEmGame, 'pick' | 'sides'>): PickEmTeam | null {
+  // The API says which side the pick is on, by the side's own number.
+  return game.sides.find((side) => side.sideNumber === game.pick?.sideNumber)?.predictedTeam ?? null;
 }
 
-/** The pick a press on a team saves. It names no confidence value: the API keeps the one the game's pick holds. */
-export function teamPick(game: Pick<PickEmGame, 'sportEventRoundMatchId'>, team: Pick<PickEmTeam, 'sportEventParticipantId'>): GamePickWrite {
-  return { sportEventRoundMatchId: game.sportEventRoundMatchId, sportEventParticipantId: team.sportEventParticipantId };
+/** What a pick names, as the API sends it on a game's side. */
+export type PickHolder = GamePickWrite['holder'];
+
+/** The pick a press on a side saves: the holder the API gave the side, sent back. It names no confidence value: the API keeps the one the game's pick holds. */
+export function teamPick(game: Pick<PickEmGame, 'sportEventRoundMatchId'>, holder: PickHolder): GamePickWrite {
+  return { sportEventRoundMatchId: game.sportEventRoundMatchId, holder };
 }
 
 /**

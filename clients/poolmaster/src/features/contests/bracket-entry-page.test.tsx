@@ -164,7 +164,7 @@ describe('Bracket contest entry page', () => {
     fireEvent.click(team(1, 1, TEAMS.vermont.sportEventParticipantId));
 
     await waitFor(() => expect(saveGamePicksMock).toHaveBeenCalledTimes(1));
-    expect(saveGamePicksMock.mock.calls[0]?.[0]).toEqual(expect.objectContaining({ body: { picks: [expect.objectContaining({ sportEventParticipantId: TEAMS.vermont.sportEventParticipantId })] } }));
+    expect(saveGamePicksMock.mock.calls[0]?.[0]).toEqual(expect.objectContaining({ body: { picks: [expect.objectContaining({ holder: { kind: 'TEAM', sportEventParticipantId: TEAMS.vermont.sportEventParticipantId } })] } }));
   });
 
   it('draws the whole bracket on a desktop: the first region on the left, the second mirrored on the right and the final where they meet, each round named over its column, and never reads the roster selection room', async () => {
@@ -223,7 +223,7 @@ describe('Bracket contest entry page', () => {
     await waitFor(() => expect(saveGamePicksMock).toHaveBeenCalledTimes(1));
     expect(saveGamePicksMock.mock.calls[0]?.[0]).toMatchObject({
       path: { contestId: 'contest-1', entryId: 'entry-1', contestSeasonSlotId: 'contest-slot-event-1' },
-      body: { picks: [{ sportEventRoundMatchId: 'match-1-1', sportEventParticipantId: TEAMS.vermont.sportEventParticipantId }] },
+      body: { picks: [{ sportEventRoundMatchId: 'match-1-1', holder: { kind: 'TEAM', sportEventParticipantId: TEAMS.vermont.sportEventParticipantId } }] },
     });
     await waitFor(() => expect(team(1, 1, TEAMS.vermont.sportEventParticipantId)).toHaveAttribute('aria-checked', 'true'));
     expect(team(2, 1, TEAMS.vermont.sportEventParticipantId)).toHaveAttribute('aria-checked', 'false');

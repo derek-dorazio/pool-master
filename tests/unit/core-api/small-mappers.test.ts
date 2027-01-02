@@ -2,6 +2,7 @@
  * The short mappers (#1481): each one's nullable and optional fields, its rollups and its dates,
  * one named case per branch.
  */
+import { teamHolder } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/pick-holder';
 import { AWAY_SIDE, HOME_SIDE, legacyMatch, MatchSide, type HomeAwayFields } from '../../support/match-sides';
 import { expect } from '@jest/globals';
 import type { LeaguePaymentRecord, PayerPaymentRecord } from '../../../packages/core-api/src/modules/billing/payment-history-service';
@@ -553,8 +554,8 @@ describe('toGamePicksResponse', () => {
     locksAt: null,
     isNeutralSite: false,
     sides: [
-      { sideNumber: AWAY_SIDE, homeAway: HomeAway.AWAY, team: null, outcome: MatchSideOutcome.PENDING, predictedTeam: { sportEventParticipantId: 'a', participantId: 'pa', name: 'Away', shortName: null, seedNumber: null }, predictedFedSeat: null, spread: null, pollRank: null, pickRefusal: null, usedInSlot: null },
-      { sideNumber: HOME_SIDE, homeAway: HomeAway.HOME, team: null, outcome: MatchSideOutcome.PENDING, predictedTeam: { sportEventParticipantId: 'h', participantId: 'ph', name: 'Home', shortName: null, seedNumber: null }, predictedFedSeat: null, spread: null, pollRank: null, pickRefusal: null, usedInSlot: null },
+      { sideNumber: AWAY_SIDE, homeAway: HomeAway.AWAY, team: null, outcome: MatchSideOutcome.PENDING, predictedTeam: { sportEventParticipantId: 'a', participantId: 'pa', name: 'Away', shortName: null, seedNumber: null }, predictedFedSeat: null, pickHolder: teamHolder('a'), reachedByPickOutcome: null, spread: null, pollRank: null, pickRefusal: null, usedInSlot: null },
+      { sideNumber: HOME_SIDE, homeAway: HomeAway.HOME, team: null, outcome: MatchSideOutcome.PENDING, predictedTeam: { sportEventParticipantId: 'h', participantId: 'ph', name: 'Home', shortName: null, seedNumber: null }, predictedFedSeat: null, pickHolder: teamHolder('h'), reachedByPickOutcome: null, spread: null, pollRank: null, pickRefusal: null, usedInSlot: null },
     ],
     locked: false,
     inSlate: true,
@@ -619,7 +620,7 @@ describe('toGamePicksResponse', () => {
     const dto = toGamePicksResponse(view([game({ pick })], AT));
 
     expect(dto.games[0].pick).toEqual({
-      sportEventParticipantId: 'h', fedSeasonSeatId: null, sideNumber: HOME_SIDE, confidence: 2, pickedAt: ISO, outcome: null, points: null, survivorOutcome: null,
+      holder: { kind: 'TEAM', sportEventParticipantId: 'h' }, sideNumber: HOME_SIDE, confidence: 2, pickedAt: ISO, outcome: null, points: null, survivorOutcome: null,
     });
   });
 

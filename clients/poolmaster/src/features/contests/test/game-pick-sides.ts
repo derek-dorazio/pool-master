@@ -5,8 +5,41 @@ import type { GamePicksResponse } from '@/lib/api';
  * where it plays, its real team and the team the entry's picks put there.
  */
 
-type Side = GamePicksResponse['games'][number]['sides'][number];
+type Game = GamePicksResponse['games'][number];
+type Side = Game['sides'][number];
 type Team = NonNullable<Side['team']>;
+type Holder = NonNullable<Side['pickHolder']>;
+
+/** A team as the holder a pick of it names. */
+export function teamHolder(team: Pick<Team, 'sportEventParticipantId'>): Holder {
+  return { kind: 'TEAM', sportEventParticipantId: team.sportEventParticipantId };
+}
+
+/** A play-in-fed seat as the holder a pick of it names. */
+export function seatHolder(seasonSeatId: string): Holder {
+  return { kind: 'FED_SEAT', seasonSeatId };
+}
+
+function sameHolder(left: Holder | null, right: Holder | null): boolean {
+  return left !== null && right !== null && JSON.stringify(left) === JSON.stringify(right);
+}
+
+/**
+ * Fixture games with the two facts the API works out from an entry's picks, so a fixture states
+ * only who is picked: each pick's `sideNumber` (the side holding what it names, where the fixture
+ * gave none) and each side's `reachedByPickOutcome` (how the pick of its holder in the round
+ * before stands).
+ */
+export function withPickFacts<G extends { roundNumber: number; sides: Array<Pick<Side, 'sideNumber' | 'pickHolder' | 'reachedByPickOutcome'>>; pick: Pick<NonNullable<Game['pick']>, 'holder' | 'sideNumber' | 'outcome'> | null }>(games: readonly G[]): G[] {
+  return games.map((game) => ({
+    ...game,
+    sides: game.sides.map((side) => ({
+      ...side,
+      reachedByPickOutcome: games.find((earlier) => earlier.roundNumber === game.roundNumber - 1 && earlier.pick !== null && sameHolder(earlier.pick.holder, side.pickHolder))?.pick?.outcome ?? null,
+    })),
+    pick: game.pick && { ...game.pick, sideNumber: game.pick.sideNumber ?? game.sides.find((side) => sameHolder(side.pickHolder, game.pick?.holder ?? null))?.sideNumber ?? null },
+  }));
+}
 
 interface SideTeams {
   /** The team the entry's own picks put on the side: the real team unless told otherwise. */
@@ -16,7 +49,7 @@ interface SideTeams {
 }
 
 function side(sideNumber: 1 | 2, homeAway: Side['homeAway'], team: Team | null, { predicted = team, spread = null }: SideTeams = {}): Side {
-  return { sideNumber, homeAway, team, outcome: 'PENDING', predictedTeam: predicted, predictedFedSeat: null, spread, pollRank: null, pickRefusal: null, usedInSlot: null };
+  return { sideNumber, homeAway, team, outcome: 'PENDING', predictedTeam: predicted, predictedFedSeat: null, pickHolder: predicted && teamHolder(predicted), reachedByPickOutcome: null, spread, pollRank: null, pickRefusal: null, usedInSlot: null };
 }
 
 /**

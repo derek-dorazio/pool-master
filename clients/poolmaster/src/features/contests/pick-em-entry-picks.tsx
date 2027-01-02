@@ -3,6 +3,7 @@ import type { ContestDetailDto, GamePicksResponse } from '@/lib/api';
 import { QueryState, Text, formatDateTimeDisplay, useDisplayPreferences } from '@/features/shared/ui';
 import { teamLabel, teamNamesByFieldRow, teamsOnGames } from '@/lib/game-names';
 import { pickEmBoardGames, pickLabel, reportMissingTeam, teamNameIn } from './pick-em-board';
+import { pickedTeam } from './pick-em-week';
 import { useGamePicksQuery } from './use-game-picks';
 
 /** The game, then the pick. */
@@ -33,9 +34,14 @@ export function PickEmEntryPicks({
 function WeekPicks({ entryId, sportEventId, weekGames }: { entryId: string; sportEventId: string; weekGames: GamePicksResponse['games'] }) {
   const displayPreferences = useDisplayPreferences();
   // The week's games are its picks read's, each with its teams and result, in its order (#3140).
-  const teamName = teamNameIn(teamNamesByFieldRow(teamsOnGames(weekGames), teamLabel), reportMissingTeam(sportEventId));
-  // A pick'em pick always names a team: only a bracket's names a play-in-fed seat.
-  const picks = new Map(weekGames.flatMap((game) => (game.pick?.sportEventParticipantId ? [[game.sportEventRoundMatchId, game.pick.sportEventParticipantId] as const] : [])));
+  const reportMissing = reportMissingTeam(sportEventId);
+  const teamName = teamNameIn(teamNamesByFieldRow(teamsOnGames(weekGames), teamLabel), reportMissing);
+  const picks = new Map(weekGames.flatMap((game) => {
+    const team = pickedTeam(game);
+    // A pick the API puts on neither side is a gap in what it sent: said in the log, not drawn as no pick made.
+    if (team === null && game.pick !== null && 'sportEventParticipantId' in game.pick.holder) reportMissing(game.pick.holder.sportEventParticipantId);
+    return team ? [[game.sportEventRoundMatchId, team.sportEventParticipantId] as const] : [];
+  }));
   const games = pickEmBoardGames(weekGames, (startsAt) => formatDateTimeDisplay(startsAt, displayPreferences));
   return (
     <div className="divide-y divide-border" data-testid={`contest-entry-picks-${entryId}`}>

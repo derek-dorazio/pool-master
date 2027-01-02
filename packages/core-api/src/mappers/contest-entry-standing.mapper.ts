@@ -3,6 +3,8 @@
  * slice and a settled slot's saved rows are both shaped here, by the same functions, so an entry
  * reads the same before and after its slot settles.
  */
+import { holderOf } from '../modules/scoring-families/head-to-head/pick-holder';
+import { toPickHolderDto } from './game-picks.mapper';
 import { ScoringFamily, type LeaderboardKind, type MatchStatus, type PickOutcome, type SportEventParticipantStatus, type ParticipantStandingStatus, type CheckTimes } from '@poolmaster/shared/domain';
 import type { ContestEntryWithSquad, PickedFieldRow, SportEventParticipantView } from '@poolmaster/shared/db';
 import type {
@@ -204,7 +206,7 @@ export function toSurvivorStandingPick(game: PickEmBoardGameRow, scheduledDate: 
 }
 
 /** One game of an entry's bracket. */
-export function toEntryBracketGame({ match, isFinal, sides, pick }: BracketSheetGame): ContestEntryBracketGameDto {
+export function toEntryBracketGame({ match, isFinal, sides, pick, pickedSideNumber }: BracketSheetGame): ContestEntryBracketGameDto {
   const teamDto = (team: BracketSheetGame['sides'][number]['team']) => (team === null ? null : { sportEventParticipantId: team.id, name: team.name, seedNumber: team.seedNumber ?? null });
   return {
     sportEventRoundMatchId: match.id,
@@ -215,7 +217,9 @@ export function toEntryBracketGame({ match, isFinal, sides, pick }: BracketSheet
     seedGroupId: match.seedGroupId,
     seedGroupName: match.seedGroupName,
     status: match.status,
-    sides: sides.map(({ sideNumber, outcome, team, predictedTeam, predictedFedSeat }) => ({ sideNumber, outcome, team: teamDto(team), predictedTeam: teamDto(predictedTeam), predictedFedSeat })),
-    pick: pick === null ? null : { sportEventParticipantId: pick.sportEventParticipantId, fedSeasonSeatId: pick.fedSeasonSeatId, outcome: pick.outcome, points: pick.points },
+    sides: sides.map(({ sideNumber, outcome, team, predictedTeam, predictedFedSeat, pickHolder, reachedByPickOutcome }) => ({
+      sideNumber, outcome, team: teamDto(team), predictedTeam: teamDto(predictedTeam), predictedFedSeat, pickHolder: pickHolder === null ? null : toPickHolderDto(pickHolder), reachedByPickOutcome,
+    })),
+    pick: pick === null ? null : { holder: toPickHolderDto(holderOf(pick)), sideNumber: pickedSideNumber, outcome: pick.outcome, points: pick.points },
   };
 }

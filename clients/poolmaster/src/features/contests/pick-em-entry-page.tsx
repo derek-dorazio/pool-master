@@ -157,7 +157,7 @@ function WeekPicks({ contest, entryId, gamePicks, slot, switcher }: {
         <PickEmGames
           gamePicks={gamePicks}
           isOneSet={isSurvivor}
-          pressOf={(game, team) => gameSidePick(contest, { entryId, contestSeasonSlotId: slot.entrySlotId }, gamePicks, game, team)}
+          pressOf={(game, team, holder) => gameSidePick(contest, { entryId, contestSeasonSlotId: slot.entrySlotId }, gamePicks, game, team, holder)}
         />
       </SectionCard>
 

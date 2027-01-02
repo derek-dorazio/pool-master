@@ -28,6 +28,7 @@ import {
   type SportEventRoundMatchResults,
   TiebreakerGuessRefusal,
   TiebreakerKind,
+  PickHolderKind,
 } from '@poolmaster/shared/domain';
 import { ContestService } from '../../../packages/core-api/src/modules/contests/service';
 import { PredictionService, type GamePickGame, type GamePicksView } from '../../../packages/core-api/src/modules/selections/prediction-service';
@@ -431,6 +432,53 @@ describe('PredictionService on a bracket — what each viewer sees, and the scor
     expect(game(view, 7).pickScore).toEqual({ outcome: PickOutcome.PENDING, points: null });
     // 1 + 2 + 1 so far, and T1 can still win game 5 (2) and the final (4).
     expect(view).toMatchObject({ points: 4, maxPossiblePoints: 10 });
+  });
+});
+
+describe('PredictionService on a bracket — what a pick of each side names, and how the pick before it stands (#3847)', () => {
+  const sidesOf = (view: Awaited<ReturnType<ReturnType<typeof setup>['service']['getGamePicks']>>, matchNumber: number) => game(view, matchNumber).sides;
+
+  it('names each side\'s holder from the entry\'s own picks, a later side\'s once a pick puts a team there, and tells no outcome while the picks can still change', async () => {
+    const context = setup();
+    await context.service.saveGamePicks({ ...context.input, picks: CHALK, tiebreakerValue: 140 });
+
+    const view = await context.service.getGamePicks(context.input);
+
+    expect(Object.fromEntries(sidesOf(view, 7).map((side) => [side.predictedTeam?.sportEventParticipantId ?? '', side.pickHolder]))).toEqual({ T1: { kind: PickHolderKind.TEAM, participantId: 'T1' }, T2: { kind: PickHolderKind.TEAM, participantId: 'T2' } });
+    expect(view.games.flatMap((each) => each.sides.map((side) => side.reachedByPickOutcome)).every((outcome) => outcome === null)).toBe(true);
+  });
+
+  it('tells each later side how the entry\'s pick of its team in the round before stands, once the bracket has locked', async () => {
+    const context = setup();
+    // Alice has T5 upsetting T4, and T2 through game 6; T2 loses in round 1.
+    const picks = CHALK.map((each) => (each.sportEventRoundMatchId === 'm2' ? { ...each, sportEventParticipantId: 'T5' } : each));
+    await context.service.saveGamePicks({ ...context.input, picks, tiebreakerValue: 140 });
+    await context.service.submitGamePicks(context.input);
+    context.goLive();
+    context.playGames(new Map([
+      [1, { winner: MatchSide.HOME }], [2, { winner: MatchSide.AWAY }], [3, { winner: MatchSide.AWAY }], [4, { winner: MatchSide.HOME }],
+    ]));
+
+    const view = await context.service.getGamePicks(context.input);
+    const reached = (matchNumber: number) => Object.fromEntries(sidesOf(view, matchNumber).map((side) => [side.predictedTeam?.sportEventParticipantId ?? '', side.reachedByPickOutcome]));
+
+    // A first round is reached by no pick.
+    expect(sidesOf(view, 1).map((side) => side.reachedByPickOutcome)).toEqual([null, null]);
+    expect(reached(5)).toEqual({ T1: PickOutcome.CORRECT, T5: PickOutcome.CORRECT });
+    expect(reached(6)).toMatchObject({ T2: PickOutcome.BUSTED });
+    // The final's sides are reached by the second round's picks: T1's still pending, T2's busted with its first-round loss.
+    expect(reached(7)).toEqual({ T1: PickOutcome.PENDING, T2: PickOutcome.BUSTED });
+  });
+
+  it('shows another team each side\'s real team as its holder and no outcome before the bracket is revealed', async () => {
+    const context = setup();
+    await context.service.saveGamePicks({ ...context.input, picks: CHALK, tiebreakerValue: 140 });
+    await context.service.submitGamePicks(context.input);
+
+    const view = await context.service.getGamePicks({ ...context.input, actorUserId: context.bob.id });
+
+    expect(sidesOf(view, 5).map((side) => [side.pickHolder, side.reachedByPickOutcome])).toEqual([[null, null], [null, null]]);
+    expect(sidesOf(view, 1).every((side) => side.pickHolder?.kind === PickHolderKind.TEAM && side.reachedByPickOutcome === null)).toBe(true);
   });
 });
 

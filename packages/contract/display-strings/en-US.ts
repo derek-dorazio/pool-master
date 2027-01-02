@@ -360,6 +360,10 @@ export const enUS = {
       NEVER: 'Each team once',
       AGAIN_ONCE_ALL_USED: 'Teams again once all are used',
     },
+    PickHolderKind: {
+      TEAM: 'Team',
+      FED_SEAT: 'Play-in winner',
+    },
     PickOutcome: {
       CORRECT: 'Correct',
       BUSTED: 'Busted',

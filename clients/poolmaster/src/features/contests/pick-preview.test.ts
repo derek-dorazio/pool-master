@@ -57,14 +57,13 @@ function preview(overrides: Partial<GamePickPreviewResponse> = {}): GamePickPrev
 }
 
 const teamPickOf = (team: typeof bills, confidence?: number | null) => ({
-  sportEventParticipantId: team.sportEventParticipantId,
+  holder: { kind: 'TEAM' as const, sportEventParticipantId: team.sportEventParticipantId },
   confidence: confidence ?? null,
 });
 
 /** A trial pick as the preview answers it: with its team's side, the Bills away on side 1 and the Chiefs home on side 2. */
 const previewPickOf = (team: typeof bills, confidence?: number | null) => ({
   ...teamPickOf(team, confidence),
-  fedSeasonSeatId: null,
   sideNumber: team === bills ? 1 : 2,
   outcome: null,
   points: null,
@@ -114,10 +113,10 @@ describe('trialAfter', () => {
   it('sends the tapped pick as the change on the picks the screen shows, with their confidence values, so one the server dropped stays dropped', () => {
     // Game 2's earlier pick no longer stands: the answer shows it with none.
     const week = preview({ mode: 'CONFIDENCE', games: [previewGame(1, previewPickOf(bills, 2)), previewGame(2)] });
-    const change = { sportEventRoundMatchId: 'match-2', sportEventParticipantId: 'sep-chiefs' };
+    const change = { sportEventRoundMatchId: 'match-2', holder: { kind: 'TEAM' as const, sportEventParticipantId: 'sep-chiefs' } };
 
     expect(trialAfter(week, change)).toEqual({
-      picks: [{ sportEventRoundMatchId: 'match-1', sportEventParticipantId: 'sep-bills', fedSeasonSeatId: null, confidence: 2 }],
+      picks: [{ sportEventRoundMatchId: 'match-1', holder: { kind: 'TEAM', sportEventParticipantId: 'sep-bills' }, confidence: 2 }],
       change,
     });
   });

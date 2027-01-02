@@ -18,6 +18,7 @@
  * six Wild Card games with the 1 seeds on a bye, then four, two, and the Super Bowl alone. Each
  * scores the confidence of every pick that came true, and the pool completes after the Super Bowl.
  */
+import { pickedTeamRow, teamHolder } from '../support/pick-holders';
 import { getContest, getEvent, getEventSchedule, getGamePicks, listEventParticipants, releaseEvent, saveGamePicks, submitGamePicks } from '@poolmaster/contract/sdk';
 import { ContestEntryStatus, ContestStatus, SurvivorWeekOutcome } from '@poolmaster/shared/domain';
 import type { PlayStep } from '@poolmaster/test-data-documents';
@@ -61,7 +62,7 @@ test('takes one pick per round, never the same team twice, puts an entry out aft
     const row = rowOf(team);
     const game = bracket.find((match) => match.roundNumber === roundNumber && match.sides.some((side) => side.sportEventParticipantId === row));
     if (game === undefined) throw new Error(`${team} has no round ${String(roundNumber)} game`);
-    return { sportEventRoundMatchId: game.id, sportEventParticipantId: row };
+    return { sportEventRoundMatchId: game.id, holder: teamHolder(row) };
   };
   /** The set played through `roundNumber`'s games: every moment due by the round's end that an earlier round did not play. */
   const moments = dueMomentsOf(committed);
@@ -124,14 +125,14 @@ test('takes one pick per round, never the same team twice, puts an entry out aft
       expect([state.games.length, state.status]).toEqual([games, ContestEntryStatus.SUBMITTED]);
       // The round's picks are ranked 1 to its game count, each value once.
       expect(state.games.map((game) => game.pick?.confidence ?? null).sort((left, right) => (left ?? 0) - (right ?? 0))).toEqual(Array.from({ length: games }, (_, index) => index + 1));
-      pickEmPicks.set(player, [...(pickEmPicks.get(player) ?? []), ...state.games.map((game) => ({ sportEventRoundMatchId: game.sportEventRoundMatchId, sportEventParticipantId: game.pick?.sportEventParticipantId ?? null, confidence: game.pick?.confidence ?? null }))]);
+      pickEmPicks.set(player, [...(pickEmPicks.get(player) ?? []), ...state.games.map((game) => ({ sportEventRoundMatchId: game.sportEventRoundMatchId, sportEventParticipantId: pickedTeamRow(game.pick), confidence: game.pick?.confidence ?? null }))]);
     }
   };
 
   // --- Wild Card weekend: one pick each, each round submitted on its own ---------------------------
   expect(refusal(await submitGamePicks({ body: {}, throwOnError: false, client: players.dana.client, path: path('dana', 1) }))).toEqual([422, 'PREDICTION_ONE_PICK_REQUIRED']);
   // A 1 seed is on a bye: it has no Wild Card game to pick.
-  expect(refusal(await saveGamePicks({ throwOnError: false, client: players.dana.client, path: path('dana', 1), body: { picks: [{ ...(await pickOf(1, 'Buffalo Bills')), sportEventParticipantId: rowOf('Denver Broncos') }] } })))
+  expect(refusal(await saveGamePicks({ throwOnError: false, client: players.dana.client, path: path('dana', 1), body: { picks: [{ ...(await pickOf(1, 'Buffalo Bills')), holder: teamHolder(rowOf('Denver Broncos')) }] } })))
     .toEqual([422, 'PREDICTION_TEAM_NOT_IN_GAME']);
   for (const [name, team] of [['dana', 'Buffalo Bills'], ['eli', 'Los Angeles Chargers'], ['fran', 'Los Angeles Rams'], ['hal', 'San Francisco 49ers']] as const) {
     await pickRound(name, 1, team);
@@ -151,9 +152,9 @@ test('takes one pick per round, never the same team twice, puts an entry out aft
   await save('dana', 2, 'New England Patriots');
   const danaRound2 = await save('dana', 2, 'Denver Broncos');
   // The round shows only its own games and pick; the Wild Card pick stays on its own round.
-  expect(danaRound2.data?.games.filter((game) => game.pick !== null).map((game) => game.pick?.sportEventParticipantId)).toEqual([rowOf('Denver Broncos')]);
+  expect(danaRound2.data?.games.filter((game) => game.pick !== null).map((game) => pickedTeamRow(game.pick))).toEqual([rowOf('Denver Broncos')]);
   const danaRound1 = await must(getGamePicks({ client: players.dana.client, path: path('dana', 1) }), 'Dana reads her Wild Card pick');
-  expect(danaRound1.games.filter((game) => game.pick !== null).map((game) => game.pick?.sportEventParticipantId)).toEqual([rowOf('Buffalo Bills')]);
+  expect(danaRound1.games.filter((game) => game.pick !== null).map((game) => pickedTeamRow(game.pick))).toEqual([rowOf('Buffalo Bills')]);
   expect((await must(submitGamePicks({ body: {}, client: players.dana.client, path: path('dana', 2) }), 'Dana submits')).status).toBe(ContestEntryStatus.SUBMITTED);
   await pickRound('hal', 2, 'New England Patriots');
   await pickEmRound(2, 4);

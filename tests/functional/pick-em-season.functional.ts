@@ -1,3 +1,4 @@
+import { teamHolder } from '../support/pick-holders';
 import {
   getContestEntryStanding,
   acceptInvitation,
@@ -112,7 +113,7 @@ async function releasedWeek(a: Client, league: TestDataLeague, season: TestHeadT
   /** A confidence pick of game `matchNumber`'s home or away team. */
   const pick = (matchNumber: number, side: Side, confidence: number) => ({
     sportEventRoundMatchId: game(matchNumber).id,
-    sportEventParticipantId: expectDefined(dtoSideTeam(game(matchNumber), side === 'home' ? 2 : 1)),
+    holder: teamHolder(expectDefined(dtoSideTeam(game(matchNumber), side === 'home' ? 2 : 1))),
     confidence,
   });
   /** The feed states game `matchNumber` final: `side` wins it, by `winnerScore` to `loserScore`; level scores are a tie. */

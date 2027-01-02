@@ -8,7 +8,7 @@ import type {
   EventFieldTeamDto,
   SurvivorLeaderboardResponse,
 } from '@/lib/api';
-import { awayAtHomeSides } from './game-pick-sides';
+import { awayAtHomeSides, teamHolder, withPickFacts } from './game-pick-sides';
 import { PLAYOFF_ROUND_SLOTS, weekSlot } from './round-slots';
 
 /**
@@ -64,8 +64,7 @@ function game(matchNumber: number, kickoff: string, away: Team, home: Team, over
 /** The pick a game holds: its team, still pending until the game is played. */
 export function weekPick(picked: Team, overrides: Partial<NonNullable<Game['pick']>> = {}): NonNullable<Game['pick']> {
   return {
-    sportEventParticipantId: picked.sportEventParticipantId,
-    fedSeasonSeatId: null,
+    holder: teamHolder(picked),
     sideNumber: null,
     confidence: null,
     pickedAt: '2099-09-01T12:00:00.000Z',
@@ -102,7 +101,7 @@ function fixtureCanEdit(week: Pick<GamePicksResponse, 'games' | 'ownEntry' | 'st
 
 /** What the API works out for each game of a week (#4294): whether it takes a pick, why a side cannot be picked, and an outcome only once its pick has locked. */
 function asAnswered(week: Pick<GamePicksResponse, 'canEdit' | 'games'>): Game[] {
-  return week.games.map((each) => {
+  return withPickFacts(week.games).map((each) => {
     const canPick = week.canEdit && !each.locked && each.inSlate;
     return {
       ...each,

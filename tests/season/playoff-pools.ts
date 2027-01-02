@@ -24,6 +24,7 @@
  *   since a pool with one entry left would end there (#4625), and shares first with it; the third
  *   picks a first-round loser and is out in week 1.
  */
+import { teamHolder } from '../support/pick-holders';
 import { playedTotalsOf } from '../support/game-results';
 import {
   createContest,
@@ -358,12 +359,14 @@ export function describePlayoffPools(label: string, sets: readonly PlayoffSet[])
         };
         /** What a side offers a pick: its team, or the play-in-fed seat with the teams that may come through it. */
         const optionOf = (side: GamePicksResponse['games'][number]['sides'][number]) => {
+          // As a screen does: the pick sends back the holder the API gave the side.
+          const holder = expectDefined(side.pickHolder, `side ${side.sideNumber}'s holder`);
           if (side.predictedFedSeat !== null) {
-            const { seasonSeatId, seedNumber, candidates } = side.predictedFedSeat;
-            return { write: { fedSeasonSeatId: seasonSeatId }, seed: seedNumber ?? Number.MAX_SAFE_INTEGER, rowIds: candidates.map((team) => team.sportEventParticipantId) };
+            const { seedNumber, candidates } = side.predictedFedSeat;
+            return { holder, seed: seedNumber ?? Number.MAX_SAFE_INTEGER, rowIds: candidates.map((team) => team.sportEventParticipantId) };
           }
           const team = expectDefined(side.predictedTeam, `side ${side.sideNumber}'s team`);
-          return { write: { sportEventParticipantId: team.sportEventParticipantId }, seed: seedOfRow(team.sportEventParticipantId), rowIds: [team.sportEventParticipantId] };
+          return { holder, seed: seedOfRow(team.sportEventParticipantId), rowIds: [team.sportEventParticipantId] };
         };
         type Option = ReturnType<typeof optionOf>;
         // Both brackets filled in round by round, each round's games built on the picks before.
@@ -373,7 +376,7 @@ export function describePlayoffPools(label: string, sets: readonly PlayoffSet[])
             const picks = games.map((game) => {
               const options = game.sides.map(optionOf);
               expect(options).toHaveLength(2);
-              return { sportEventRoundMatchId: game.sportEventRoundMatchId, ...choose(roundNumber, options).write, confidence: null };
+              return { sportEventRoundMatchId: game.sportEventRoundMatchId, holder: choose(roundNumber, options).holder, confidence: null };
             });
             const saved = await saveGamePicks({ throwOnError: false, client: entrant.client, path: bracketPath(entrant.entryId), body: { picks, ...(roundNumber === rounds ? { tiebreakerValue } : {}) } });
             expect(saved.error).toBeUndefined();
@@ -397,8 +400,9 @@ export function describePlayoffPools(label: string, sets: readonly PlayoffSet[])
           const perfectPoints = coveredRounds.reduce((sum, roundNumber) => sum + [...(results().winners.get(roundNumber) ?? [])].reduce((roundSum, rowId) => roundSum + winScore(roundNumber, rowId), 0), 0);
           const rivalPoints = rivalBracket.games.reduce((sum, game) => {
             const pick = expectDefined(game.pick, `game ${game.matchNumber}'s pick`);
-            const seat = game.sides.find((side) => side.predictedFedSeat !== null && side.predictedFedSeat.seasonSeatId === pick.fedSeasonSeatId)?.predictedFedSeat;
-            const rowIds = pick.sportEventParticipantId !== null ? [pick.sportEventParticipantId] : expectDefined(seat, `game ${game.matchNumber}'s picked seat`).candidates.map((team) => team.sportEventParticipantId);
+            // The API says which side the pick is on; a seat's side names the teams that may come through it.
+            const seat = game.sides.find((side) => side.sideNumber === pick.sideNumber)?.predictedFedSeat;
+            const rowIds = pick.holder.kind === 'TEAM' ? [pick.holder.sportEventParticipantId] : expectDefined(seat, `game ${game.matchNumber}'s picked seat`).candidates.map((team) => team.sportEventParticipantId);
             const winner = rowIds.find((rowId) => won(game.roundNumber, rowId));
             return sum + (winner === undefined ? 0 : winScore(game.roundNumber, winner));
           }, 0);
@@ -438,7 +442,7 @@ export function describePlayoffPools(label: string, sets: readonly PlayoffSet[])
           const game = expectDefined(games.find((match) => match.homeSportEventParticipantId === team || match.awaySportEventParticipantId === team));
           for (const entrant of entrants) {
             const weekPath = roundPath(entrant.entryId, game.slot.seasonSlotId);
-            const saved = await saveGamePicks({ throwOnError: false, client: entrant.client, path: weekPath, body: { picks: [{ sportEventRoundMatchId: game.id, sportEventParticipantId: team }] } });
+            const saved = await saveGamePicks({ throwOnError: false, client: entrant.client, path: weekPath, body: { picks: [{ sportEventRoundMatchId: game.id, holder: teamHolder(team) }] } });
             expect(saved.error).toBeUndefined();
             expect((await must(submitGamePicks({ body: {}, client: entrant.client, path: weekPath }), 'Submit the round')).status).toBe(ContestEntryStatus.SUBMITTED);
           }

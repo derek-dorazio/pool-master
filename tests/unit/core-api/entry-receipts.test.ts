@@ -3,6 +3,8 @@
  * survivor week. The contest world is in memory; the email service is the real one over an
  * in-memory outbox, so the tests assert on the emails recorded.
  */
+import { PickHolderKind } from '@poolmaster/contract';
+import { teamHolder } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/pick-holder';
 import { AWAY_SIDE, HOME_SIDE, legacyMatch } from '../../support/match-sides';
 import { jest } from '@jest/globals';
 import {
@@ -86,6 +88,10 @@ function game(options: {
           ? (options.seatPick.cameThrough === undefined ? null : team(options.seatPick.cameThrough))
           : options.predictedAway === undefined ? away : team(options.predictedAway),
         predictedFedSeat: options.seatPick === undefined ? null : { seasonSeatId: options.seatPick.seasonSeatId, seedNumber: 16, candidates: options.seatPick.candidates.map(team) },
+        pickHolder: options.seatPick !== undefined
+          ? { kind: PickHolderKind.FED_SEAT, seasonSeatId: options.seatPick.seasonSeatId }
+          : teamHolder((options.predictedAway === undefined ? away : team(options.predictedAway)).sportEventParticipantId),
+        reachedByPickOutcome: null,
         spread: options.homeSpread === undefined ? null : 0 - options.homeSpread,
         pollRank: null,
         pickRefusal: null,
@@ -98,6 +104,8 @@ function game(options: {
         outcome: MatchSideOutcome.PENDING,
         predictedTeam: options.predictedHome === undefined ? home : team(options.predictedHome),
         predictedFedSeat: null,
+        pickHolder: teamHolder((options.predictedHome === undefined ? home : team(options.predictedHome)).sportEventParticipantId),
+        reachedByPickOutcome: null,
         spread: options.homeSpread ?? null,
         pollRank: null,
         pickRefusal: null,

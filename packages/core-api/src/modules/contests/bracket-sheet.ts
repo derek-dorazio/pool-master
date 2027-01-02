@@ -9,7 +9,8 @@
 import { PickHolderKind, type MatchSideOutcome, type PickOutcome, type SportEventRoundMatchStructure } from '@poolmaster/shared/domain';
 import { finalRoundsOfMatches } from '@poolmaster/shared/domain';
 import type { BracketTeam } from '@poolmaster/shared/db';
-import { pickedTeamOf, predictedOn, resolveBracketPicks, type BracketPick } from '../scoring-families/head-to-head/bracket-picks';
+import { bracketRoundNumbers, pickedTeamOf, predictedOn, resolveBracketPicks, type BracketPick } from '../scoring-families/head-to-head/bracket-picks';
+import { holderOf, pickedSideOf, reachedByPickOutcomeOf, type PickHolder } from '../scoring-families/head-to-head/pick-holder';
 import type { BracketGames } from './bracket-standings';
 
 /** A bracket pick and how it stands. */
@@ -28,6 +29,10 @@ export interface BracketSheetSide {
   predictedTeam: BracketTeam | null;
   /** The play-in-fed seat the picks put there, with the teams that may come through it; null on every other side. */
   predictedFedSeat: { seasonSeatId: string; seedNumber: number | null; candidates: Array<{ name: string }> } | null;
+  /** What a pick of the side names: the holder the entry's picks put on it; null on an open side. */
+  pickHolder: PickHolder | null;
+  /** How the entry's own pick that sent the holder on to this side stands (`reachedByPickOutcomeOf`); null where no pick of the round before names it. */
+  reachedByPickOutcome: PickOutcome | null;
 }
 
 /** One game of the sheet. */
@@ -36,6 +41,8 @@ export interface BracketSheetGame {
   isFinal: boolean;
   sides: BracketSheetSide[];
   pick: ShownBracketPick | null;
+  /** The side the pick is on (`pickedSideOf`), its own number in the game; null with no pick, or while its holder is on neither side. */
+  pickedSideNumber: number | null;
 }
 
 /** The entry's sheet over the contest's covered games, in round then match order. */
@@ -47,12 +54,16 @@ export function bracketSheetOf(bracket: BracketGames, picks: readonly ShownBrack
   const teamOf = (rowId: string | null) => (rowId === null ? null : teamById.get(rowId) ?? null);
   const nameOfParticipant = new Map(teams.map((team) => [team.participantId, team.name]));
   const finalRounds = finalRoundsOfMatches([...games], null);
+  const roundOf = new Map(games.map((match) => [match.id, match.roundNumber]));
+  const reachedBy = reachedByPickOutcomeOf(kept.flatMap((pick) => {
+    const roundNumber = roundOf.get(pick.sportEventRoundMatchId);
+    return roundNumber === undefined ? [] : [{ roundNumber, holder: holderOf(pick), outcome: pick.outcome }];
+  }), bracketRoundNumbers(games));
   return [...games]
     .sort((left, right) => left.roundNumber - right.roundNumber || left.matchNumber - right.matchNumber)
-    .map((match) => ({
-      match,
-      isFinal: finalRounds.has(match.roundNumber),
-      sides: [...match.sides].sort((left, right) => left.sideNumber - right.sideNumber).map(({ sideNumber, outcome, sportEventParticipantId }) => {
+    .map((match) => {
+      const pick = pickOf.get(match.id) ?? null;
+      const sheetSides = [...match.sides].sort((left, right) => left.sideNumber - right.sideNumber).map(({ sideNumber, outcome, sportEventParticipantId }): BracketSheetSide => {
         const predicted = predictedOn(sides.get(match.id), sideNumber);
         const fedSeat = predicted?.kind === PickHolderKind.FED_SEAT ? fedSeats.find((seat) => seat.seasonSeatId === predicted.seasonSeatId) : undefined;
         return {
@@ -66,8 +77,16 @@ export function bracketSheetOf(bracket: BracketGames, picks: readonly ShownBrack
             seedNumber: fedSeat.seed,
             candidates: fedSeat.candidateParticipantIds.flatMap((participantId) => { const name = nameOfParticipant.get(participantId); return name === undefined ? [] : [{ name }]; }),
           },
+          pickHolder: predicted,
+          reachedByPickOutcome: reachedBy(match.roundNumber, predicted),
         };
-      }),
-      pick: pickOf.get(match.id) ?? null,
-    }));
+      });
+      return {
+        match,
+        isFinal: finalRounds.has(match.roundNumber),
+        sides: sheetSides,
+        pick,
+        pickedSideNumber: pick === null ? null : pickedSideOf(sheetSides, pick)?.sideNumber ?? null,
+      };
+    });
 }

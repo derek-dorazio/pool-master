@@ -1,3 +1,4 @@
+import { teamHolder } from '../support/pick-holders';
 import { autoAssignEventSlotPrices, autoAssignEventSlotTiers, getEvent, getProviderSyncRun, previewGamePicks, previewRosterPicks, refreshEventParticipants, releaseEvent, replaceEventSlotTiers, updateEvent, type Client } from '@poolmaster/contract/sdk';
 import { ContestType, Sport } from '@poolmaster/shared/domain';
 import { awaitJobsIdle } from '@poolmaster/test-data-documents';
@@ -96,7 +97,7 @@ describe('A commissioner\'s pick screen previews (#2687)', () => {
     const preview = await previewGamePicks({
       client: commissioner.client,
       path: { id: league.id },
-      body: { sportEventId: eventId, rules: { contestType: 'PICK_EM', mode: 'STRAIGHT_UP', rankedTopN: null }, picks: [{ sportEventRoundMatchId: match.id, sportEventParticipantId: rows[0] }] },
+      body: { sportEventId: eventId, rules: { contestType: 'PICK_EM', mode: 'STRAIGHT_UP', rankedTopN: null }, picks: [{ sportEventRoundMatchId: match.id, holder: teamHolder(expectDefined(rows[0])) }] },
     });
 
     const screen = expectMatchesSchema(GamePickPreviewResponseSchema, preview.data);

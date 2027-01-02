@@ -129,7 +129,7 @@ function GamePickPreview({
             currentRoundNumber={preview.bracket?.currentRoundNumber ?? null}
             games={week.games}
             isOwnEntry
-            mode={{ kind: 'pick', pressOf: (game, line) => ({ trial: { choose: () => setTrial(trialAfter(week, { sportEventRoundMatchId: game.sportEventRoundMatchId, ...line.write })), isHeld: isBusy } }) }}
+            mode={{ kind: 'pick', pressOf: (game, line) => ({ trial: { choose: () => setTrial(trialAfter(week, { sportEventRoundMatchId: game.sportEventRoundMatchId, holder: line.holder })), isHeld: isBusy } }) }}
           />
         );
       case ContestEntryMethod.GAME_PICKS:
@@ -148,13 +148,13 @@ function GamePickPreview({
         <PickEmGames
           gamePicks={week}
           isOneSet={preview.onePickPerRound}
-          pressOf={(game, team) => ({
-            trial: { choose: () => setTrial(trialAfter(week, teamPick(game, team))), isHeld: isBusy },
+          pressOf={(game, team, holder) => ({
+            trial: { choose: () => setTrial(trialAfter(week, teamPick(game, holder))), isHeld: isBusy },
             number: week.mode !== null && RANKS_PICKS[week.mode] ? {
               label: displayString('page.contests.gamesConfidence', { team: team.name }),
               value: game.pick?.confidence ?? null,
               options: confidenceOptions(week, game),
-              choose: (confidence) => setTrial(trialAfter(week, { ...teamPick(game, team), confidence })),
+              choose: (confidence) => setTrial(trialAfter(week, { ...teamPick(game, holder), confidence })),
             } : undefined,
           })}
         />

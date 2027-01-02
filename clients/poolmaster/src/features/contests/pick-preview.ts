@@ -35,9 +35,8 @@ export function trialAfter(week: Pick<PickEmWeek, 'games'>, change: GamePickWrit
   return {
     picks: week.games.flatMap((game) => (game.pick ? [{
       sportEventRoundMatchId: game.sportEventRoundMatchId,
-      sportEventParticipantId: game.pick.sportEventParticipantId,
-      // A bracket line a play-in feeds holds its seat (10h.2f.2).
-      fedSeasonSeatId: game.pick.fedSeasonSeatId,
+      // The holder as the API sent it: a team, or the seat of a bracket line a play-in feeds (10h.2f.2).
+      holder: game.pick.holder,
       confidence: game.pick.confidence,
     }] : [])),
     change,

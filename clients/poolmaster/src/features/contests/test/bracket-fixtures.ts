@@ -9,7 +9,7 @@ import type {
 } from '@/lib/api';
 import { buildPlanEntitlements } from '@/features/plans/test/fixtures';
 import { SlotKind, LeagueStatus } from '@poolmaster/contract';
-import { neutralSides } from './game-pick-sides';
+import { neutralSides, teamHolder, withPickFacts } from './game-pick-sides';
 import { TOURNAMENT_ROUND_SLOTS } from './round-slots';
 
 /**
@@ -92,8 +92,7 @@ function openingGame(matchNumber: number, region: string, sideOne: Team, sideTwo
 /** The pick a game holds: its team, still pending until the games are played. */
 export function gamePick(picked: Team, overrides: Partial<NonNullable<Game['pick']>> = {}): NonNullable<Game['pick']> {
   return {
-    sportEventParticipantId: picked.sportEventParticipantId,
-    fedSeasonSeatId: null,
+    holder: teamHolder(picked),
     sideNumber: null,
     confidence: null,
     pickedAt: '2099-03-01T12:00:00.000Z',
@@ -178,7 +177,7 @@ export function filledBracketGames(): Game[] {
 }
 
 export function gamePicksFixture(overrides: Partial<GamePicksResponse> = {}): GamePicksResponse {
-  const games = overrides.games ?? emptyBracketGames();
+  const games = withPickFacts(overrides.games ?? emptyBracketGames());
   return {
     contestId: 'contest-1',
     entryId: 'entry-1',
@@ -209,10 +208,10 @@ export function gamePicksFixture(overrides: Partial<GamePicksResponse> = {}): Ga
     tiebreakerRefusal: overrides.tiebreaker === null ? 'NO_TIEBREAKER' : (overrides.canEdit ?? overrides.ownEntry ?? true) ? null : 'PICKS_CLOSED',
     points: 0,
     maxPossiblePoints: 0,
-    games,
     answeredAt: '2026-04-11T18:00:00.000Z',
     checkAgainAt: null,
     ...overrides,
+    games,
   };
 }
 
@@ -238,10 +237,10 @@ export function bracketContestFixture(overrides: Partial<ContestDetailDto> = {})
 
 /** A bracket's games as an opened leaderboard row answers them. */
 export function openedRowGames(games: readonly Game[]): Extract<ContestEntryStandingDetailDto['picks'], { kind: 'BRACKET' }>['games'] {
-  return games.map(({ sportEventRoundMatchId, roundNumber, matchNumber, slot, isFinal, seedGroupId, seedGroupName, status, sides, pick }) => ({
+  return withPickFacts(games).map(({ sportEventRoundMatchId, roundNumber, matchNumber, slot, isFinal, seedGroupId, seedGroupName, status, sides, pick }) => ({
     sportEventRoundMatchId, roundNumber, matchNumber, slot, isFinal, seedGroupId, seedGroupName, status,
-    sides: sides.map(({ sideNumber, outcome, team, predictedTeam, predictedFedSeat }) => ({ sideNumber, outcome, team, predictedTeam, predictedFedSeat })),
-    pick: pick && { sportEventParticipantId: pick.sportEventParticipantId, fedSeasonSeatId: pick.fedSeasonSeatId, outcome: pick.outcome ?? 'PENDING', points: pick.points },
+    sides: sides.map(({ sideNumber, outcome, team, predictedTeam, predictedFedSeat, pickHolder, reachedByPickOutcome }) => ({ sideNumber, outcome, team, predictedTeam, predictedFedSeat, pickHolder, reachedByPickOutcome })),
+    pick: pick && { holder: pick.holder, sideNumber: pick.sideNumber, outcome: pick.outcome ?? 'PENDING', points: pick.points },
   }));
 }
 

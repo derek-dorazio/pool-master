@@ -556,9 +556,3 @@ export function seedGroupNameOf(groupName: string, seasonName: string | null): s
   return seasonName ?? groupName;
 }
 
-/** What a pick names (10h.2f.2): a team, or a main-round seat a play-in feeds, picked as the seat. */
-export const PickHolderKind = {
-  TEAM: 'TEAM',
-  FED_SEAT: 'FED_SEAT',
-} as const;
-export type PickHolderKind = (typeof PickHolderKind)[keyof typeof PickHolderKind];
