@@ -120,7 +120,7 @@ describe('SlotTiebreakerService.refreshHeld', () => {
     const jobs = await getPrisma().backgroundJob.findMany({ where: { sportEventId: event.id }, select: { type: true } });
     // A changed tiebreaker is a results change: its event's live contests hear their standings (#2849).
     // The Games' first locks ask for the go-live and the reminder check (#3078).
-    expect(jobs.map((job) => job.type).sort()).toEqual([BackgroundJobType.ACTIVATE_EVENT_CONTESTS, BackgroundJobType.RECHECK_EVENT_REMINDERS, BackgroundJobType.SPORT_EVENT_LIVE_STANDINGS]);
+    expect(jobs.map((job) => job.type).sort()).toEqual([BackgroundJobType.ACTIVATE_EVENT_CONTESTS, BackgroundJobType.RECHECK_REMINDERS, BackgroundJobType.SPORT_EVENT_LIVE_STANDINGS]);
   });
 
   it('moves the event\'s results version once with the rule\'s chosen game, and not when the rule runs again and its game is already chosen (#3113)', async () => {

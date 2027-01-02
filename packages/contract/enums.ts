@@ -4112,8 +4112,8 @@ export const BackgroundJobType = {
   RESOLVE_MAPPED_PARTICIPANT_FINDINGS: 'RESOLVE_MAPPED_PARTICIPANT_FINDINGS',
   /** Brings one event's worked-out facts up to date: its slot dates, lock times, tiebreaker games and statuses, after a bracket write or its league's new lock profile (#4550). */
   REFRESH_EVENT_DERIVATIONS: 'REFRESH_EVENT_DERIVATIONS',
-  /** Looks again at the entry reminders of one event's open and live contests, after a write that may have opened a slot's pick window (18.C). */
-  RECHECK_EVENT_REMINDERS: 'RECHECK_EVENT_REMINDERS',
+  /** Looks again at the entry reminders of open and live contests: one event's after a write that may have opened a slot's pick window (18.C), or every one after a root admin changed the entry reminder hours (#1366). */
+  RECHECK_REMINDERS: 'RECHECK_REMINDERS',
   /** Syncs one sport league's roster for its current Season from its provider: queued by the sync tick (#2025). */
   SYNC_LEAGUE_ROSTER: 'SYNC_LEAGUE_ROSTER',
   /** The year end of one league's championship year (#2021, #2666): queued by the year's CHECK_CHAMPIONSHIP_YEAR job once the year is past its settle date and every counted contest is final. */
@@ -4140,8 +4140,6 @@ export const BackgroundJobType = {
   REMAP_PROVIDER: 'REMAP_PROVIDER',
   /** Draws one squares board's numbers once its game is about to kick off, unless they are drawn already (#1773): queued by the automatic draw sweep. */
   DRAW_SQUARES_BOARD: 'DRAW_SQUARES_BOARD',
-  /** Looks again at the entry reminders of every open and live contest, after a root admin changed the entry reminder hours (#1366). */
-  RECHECK_ALL_REMINDERS: 'RECHECK_ALL_REMINDERS',
   /** Checks one contest's entry reminders and queues those due (#2848): queued by the entry reminder sweep, one job per contest whose check has come. */
   CONTEST_ENTRY_REMINDERS: 'CONTEST_ENTRY_REMINDERS',
   /** Sends one commissioner's manual entry reminder (#4109): queued by the press, in its transaction, one job per send. */

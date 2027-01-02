@@ -1807,8 +1807,8 @@ describe('Contract verification (root admin)', () => {
     const prisma = getPrisma();
     const rootAdmin = await createTestUser({ displayName: 'Root Admin Retry Contract User', isRootAdmin: true });
     const member = await createTestUser({ displayName: 'Retry Contract Member' });
-    const failed = await prisma.backgroundJob.create({ data: { type: 'RECHECK_ALL_REMINDERS', trigger: 'SYSTEM', startedAs: 'FOLLOW_UP', payload: {}, status: 'FAILED', attempts: 4, lastError: 'connection lost', completedAt: new Date() } });
-    const succeeded = await prisma.backgroundJob.create({ data: { type: 'RECHECK_ALL_REMINDERS', trigger: 'SYSTEM', startedAs: 'FOLLOW_UP', payload: {}, status: 'SUCCEEDED', completedAt: new Date() } });
+    const failed = await prisma.backgroundJob.create({ data: { type: 'RECHECK_REMINDERS', trigger: 'SYSTEM', startedAs: 'FOLLOW_UP', payload: { of: 'ALL_CONTESTS' }, status: 'FAILED', attempts: 4, lastError: 'connection lost', completedAt: new Date() } });
+    const succeeded = await prisma.backgroundJob.create({ data: { type: 'RECHECK_REMINDERS', trigger: 'SYSTEM', startedAs: 'FOLLOW_UP', payload: { of: 'ALL_CONTESTS' }, status: 'SUCCEEDED', completedAt: new Date() } });
     const retry = (jobId: string, user = rootAdmin) => getApp().inject({
       method: 'POST', url: `/api/v1/activity/jobs/${jobId}/retry`, headers: withoutJsonBodyHeaders(user.headers), remoteAddress: '10.0.2.1',
     });
@@ -1840,8 +1840,8 @@ describe('Contract verification (root admin)', () => {
     const prisma = getPrisma();
     const rootAdmin = await createTestUser({ displayName: 'Root Admin Close Contract User', isRootAdmin: true });
     const member = await createTestUser({ displayName: 'Close Contract Member' });
-    const failed = await prisma.backgroundJob.create({ data: { type: 'RECHECK_ALL_REMINDERS', trigger: 'SYSTEM', startedAs: 'FOLLOW_UP', payload: {}, status: 'FAILED', attempts: 4, lastError: 'connection lost', completedAt: new Date() } });
-    const succeeded = await prisma.backgroundJob.create({ data: { type: 'RECHECK_ALL_REMINDERS', trigger: 'SYSTEM', startedAs: 'FOLLOW_UP', payload: {}, status: 'SUCCEEDED', completedAt: new Date() } });
+    const failed = await prisma.backgroundJob.create({ data: { type: 'RECHECK_REMINDERS', trigger: 'SYSTEM', startedAs: 'FOLLOW_UP', payload: { of: 'ALL_CONTESTS' }, status: 'FAILED', attempts: 4, lastError: 'connection lost', completedAt: new Date() } });
+    const succeeded = await prisma.backgroundJob.create({ data: { type: 'RECHECK_REMINDERS', trigger: 'SYSTEM', startedAs: 'FOLLOW_UP', payload: { of: 'ALL_CONTESTS' }, status: 'SUCCEEDED', completedAt: new Date() } });
     const close = (jobId: string, user = rootAdmin) => getApp().inject({
       method: 'POST', url: `/api/v1/activity/jobs/${jobId}/close`, headers: withoutJsonBodyHeaders(user.headers), remoteAddress: '10.0.2.2',
     });
@@ -1873,7 +1873,7 @@ describe('Contract verification (root admin)', () => {
     const prisma = getPrisma();
     const rootAdmin = await createTestUser({ displayName: 'Root Admin Findings Contract User', isRootAdmin: true });
     const member = await createTestUser({ displayName: 'Findings Contract Member' });
-    const failed = await prisma.backgroundJob.create({ data: { type: 'RECHECK_ALL_REMINDERS', trigger: 'SYSTEM', startedAs: 'FOLLOW_UP', payload: {}, status: 'FAILED', attempts: 4, lastError: 'connection lost', completedAt: new Date() } });
+    const failed = await prisma.backgroundJob.create({ data: { type: 'RECHECK_REMINDERS', trigger: 'SYSTEM', startedAs: 'FOLLOW_UP', payload: { of: 'ALL_CONTESTS' }, status: 'FAILED', attempts: 4, lastError: 'connection lost', completedAt: new Date() } });
     const list = (user = rootAdmin) => getApp().inject({ method: 'GET', url: '/api/v1/ingestion/findings', headers: withoutJsonBodyHeaders(user.headers) });
 
     try {

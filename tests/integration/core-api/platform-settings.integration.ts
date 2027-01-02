@@ -259,7 +259,7 @@ describe('settings routes (contract verification)', () => {
     });
 
     expect(saved.statusCode).toBe(200);
-    await expect(getPrisma().backgroundJob.count({ where: { type: 'RECHECK_ALL_REMINDERS' } })).resolves.toBe(1);
+    await expect(getPrisma().backgroundJob.count({ where: { type: 'RECHECK_REMINDERS' } })).resolves.toBe(1);
   });
 
   it('queues no reminder recheck when a save of the email settings leaves the entry reminder hours as they were', async () => {
@@ -276,7 +276,7 @@ describe('settings routes (contract verification)', () => {
     });
 
     expect(saved.statusCode).toBe(200);
-    await expect(getPrisma().backgroundJob.count({ where: { type: 'RECHECK_ALL_REMINDERS' } })).resolves.toBe(0);
+    await expect(getPrisma().backgroundJob.count({ where: { type: 'RECHECK_REMINDERS' } })).resolves.toBe(0);
   });
 
   it('queues a reminder recheck when a save puts changed entry reminder hours back to their defaults', async () => {
@@ -294,7 +294,7 @@ describe('settings routes (contract verification)', () => {
     });
 
     expect(saved.statusCode).toBe(200);
-    await expect(getPrisma().backgroundJob.count({ where: { type: 'RECHECK_ALL_REMINDERS' } })).resolves.toBe(1);
+    await expect(getPrisma().backgroundJob.count({ where: { type: 'RECHECK_REMINDERS' } })).resolves.toBe(1);
   });
 
   it('refuses an invalid value with 400 and an unknown key with 404, storing nothing', async () => {

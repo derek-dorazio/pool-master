@@ -253,7 +253,7 @@ describe('The events sync matches games to Season slots by provider code (#2005)
       return [slot.startsAt, slot.endsAt];
     };
     const jobsOf = async (sportEventId: string) => (await getPrisma().backgroundJob.findMany({
-      where: { sportEventId, type: { in: ['RECHECK_EVENT_REMINDERS', 'REFRESH_EVENT_DERIVATIONS'] } },
+      where: { sportEventId, type: { in: ['RECHECK_REMINDERS', 'REFRESH_EVENT_DERIVATIONS'] } },
       select: { type: true },
     })).map((job) => job.type).sort();
     /** The dates step alone, in a job's unit of work. */
@@ -278,7 +278,7 @@ describe('The events sync matches games to Season slots by provider code (#2005)
 
       await expect(gamesChanged(sportEventId)).resolves.toMatchObject({ dates: 0, locks: 2 });
       await expect(expectSecondRunWritesNothing(() => gamesChanged(sportEventId))).resolves.toMatchObject({ changedCount: 0 });
-      expect(await jobsOf(sportEventId)).toEqual(['RECHECK_EVENT_REMINDERS']);
+      expect(await jobsOf(sportEventId)).toEqual(['RECHECK_REMINDERS']);
     });
 
     it('[run-twice] dates the slot and works out the event\'s locks in one derivation when a Game\'s kickoff moves earlier, and a second run moves nothing and queues nothing', async () => {
@@ -289,7 +289,7 @@ describe('The events sync matches games to Season slots by provider code (#2005)
       await expect(expectSecondRunWritesNothing(() => gamesChanged(sportEventId))).resolves.toMatchObject({ changedCount: 0 });
 
       expect(await datesOf(slotId)).toEqual([new Date('2027-10-06T20:00:00Z'), new Date('2027-10-06T20:00:00Z')]);
-      expect(await jobsOf(sportEventId)).toEqual(['RECHECK_EVENT_REMINDERS']);
+      expect(await jobsOf(sportEventId)).toEqual(['RECHECK_REMINDERS']);
     });
 
     it('dates each of several events\' slots from its own Games in one pass, reading their kickoffs in the same statements as one event\'s, each event answering only its own slots', async () => {
@@ -621,8 +621,8 @@ describe('The events sync matches games to Season slots by provider code (#2005)
 
     await runSync(buildSync({ events: [week('2027-10-06T00:15:00Z')] }), league.id);
 
-    const typesQueued = async () => (await getPrisma().backgroundJob.findMany({ where: { sportEventId, type: { in: ['ACTIVATE_EVENT_CONTESTS', 'RECHECK_EVENT_REMINDERS', 'REFRESH_EVENT_DERIVATIONS'] }, status: 'QUEUED' }, select: { type: true } })).map((job) => job.type).sort();
-    expect(await typesQueued()).toEqual(['ACTIVATE_EVENT_CONTESTS', 'RECHECK_EVENT_REMINDERS']);
+    const typesQueued = async () => (await getPrisma().backgroundJob.findMany({ where: { sportEventId, type: { in: ['ACTIVATE_EVENT_CONTESTS', 'RECHECK_REMINDERS', 'REFRESH_EVENT_DERIVATIONS'] }, status: 'QUEUED' }, select: { type: true } })).map((job) => job.type).sort();
+    expect(await typesQueued()).toEqual(['ACTIVATE_EVENT_CONTESTS', 'RECHECK_REMINDERS']);
     const slot = await getPrisma().sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({ where: { id: slotId }, select: { locksAt: true, lockSource: true } });
     expect(slot).toEqual({ locksAt: new Date('2027-10-06T00:10:00Z'), lockSource: LockSource.START_TIME });
   });
@@ -1362,7 +1362,7 @@ describe('The events sync times a day-only slot from its provider\'s first timed
     const moved = await slotStart(seasonSlotId);
     expect(moved).toMatchObject({ startsAt: teeTime, startsAtPrecision: StartPrecision.DATE_TIME });
     expect(expectDefined(moved.locksAt).getTime() - firstLock.getTime()).toBe(90 * 60_000);
-    expect(await getPrisma().backgroundJob.count({ where: { sportEventId, type: BackgroundJobType.RECHECK_EVENT_REMINDERS } })).toBe(1);
+    expect(await getPrisma().backgroundJob.count({ where: { sportEventId, type: BackgroundJobType.RECHECK_REMINDERS } })).toBe(1);
   });
 
   it('[late-data] replaces a timed start with a day-only start on a date that cannot hold it in any zone: the tournament moved, so the slot is missing its time again', async () => {
