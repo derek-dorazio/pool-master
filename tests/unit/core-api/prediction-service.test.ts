@@ -525,7 +525,7 @@ describe('PredictionService.submitGamePicks — submitting the week', () => {
       picks: [context.pick(context.games.thursday, 3), context.pick(context.games.sunday, 2), context.pick(context.games.monday, 1)],
     });
 
-    // The picks are complete, which is all `submitRefusal` says: the submit itself can carry the tiebreaker (#4313).
+    // The picks are complete and the guess can still be given, so `submitRefusal` leaves it to the submit, which can carry it (#4313).
     expect((await context.service.getGamePicks(context.input)).submitRefusal).toBeNull();
     await expectRefused(context.service.submitGamePicks(context.input), 'CONTEST_TIEBREAKER_MISSING');
     expect(context.weekStatus()).toBe(ContestEntryStatus.DRAFT);
