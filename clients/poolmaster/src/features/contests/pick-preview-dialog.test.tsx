@@ -58,6 +58,7 @@ function rosterPreview(selected: readonly string[] = []): RosterPickPreviewRespo
       tier(1, [['sep-scheffler', 'Scottie Scheffler'], ['sep-mcilroy', 'Rory McIlroy']]),
       tier(2, [['sep-aberg', 'Ludvig Aberg'], ['sep-morikawa', 'Collin Morikawa']]),
     ],
+    sportEventParticipantIds: [...selected],
     pickCount: selected.length,
     isComplete: selected.length === 2,
     lineupSummary: null,
@@ -72,6 +73,7 @@ function gamesPreview(overrides: Partial<GamePickPreviewResponse> = {}, pickedTe
     sportEventId: nflEvent.id,
     contestType: 'PICK_EM',
     entryMethod: 'GAME_PICKS',
+    ownEntry: true,
     onePickPerRound: false,
     mode: 'STRAIGHT_UP',
     againstTheSpread: true,
@@ -100,8 +102,9 @@ function gamesPreview(overrides: Partial<GamePickPreviewResponse> = {}, pickedTe
       locked: false,
       inSlate: true,
       canPick: true,
+      revealed: false,
       pick: pickedTeam
-        ? { sportEventParticipantId: pickedTeam.sportEventParticipantId, fedSeasonSeatId: null, sideNumber: pickedTeam === bills ? 1 : 2, confidence: null }
+        ? { sportEventParticipantId: pickedTeam.sportEventParticipantId, fedSeasonSeatId: null, sideNumber: pickedTeam === bills ? 1 : 2, confidence: null, outcome: null, points: null, survivorOutcome: null }
         : null,
     }],
     ...overrides,
@@ -195,15 +198,15 @@ describe('Preview contest entry', () => {
   });
 
   it('sends each tapped golfer as a trial pick and saves nothing: no contest, entry or pick is written', async () => {
-    previewRosterPicksMock.mockImplementation(({ body }: { body: { sportEventParticipantIds: string[] } }) =>
-      Promise.resolve({ data: rosterPreview(body.sportEventParticipantIds) }));
+    previewRosterPicksMock.mockImplementation(({ body }: { body: { sportEventParticipantIds: string[]; change?: string } }) =>
+      Promise.resolve({ data: rosterPreview(body.change ? [...body.sportEventParticipantIds, body.change] : []) }));
     renderAction();
     openPreview();
 
     fireEvent.click(await screen.findByTestId('contest-entry-participant-sep-scheffler'));
 
     await waitFor(() => expect(previewRosterPicksMock).toHaveBeenLastCalledWith(expect.objectContaining({
-      body: expect.objectContaining({ sportEventParticipantIds: ['sep-scheffler'] }) as unknown,
+      body: expect.objectContaining({ sportEventParticipantIds: [], change: 'sep-scheffler' }) as unknown,
     })));
     expect(await screen.findByTestId('contest-entry-picked-count')).toHaveTextContent('1 of 2');
     // The ribbon says nothing is saved, so the tier counts what is picked, never "saved".
@@ -257,31 +260,19 @@ describe('Preview contest entry', () => {
     expect(screen.queryAllByLabelText('Confidence, Bills')).toHaveLength(numbers);
   });
 
-  it('drops a trial pick whose golfer has left the field from the next tap\'s request', async () => {
-    const withoutScheffler = (selected: readonly string[]) => {
-      const preview = rosterPreview(selected);
-      return {
-        ...preview,
-        selectionGroups: preview.selectionGroups.map((group) => ({
-          ...group,
-          selectedParticipantIds: group.selectedParticipantIds.filter((id) => id !== 'sep-scheffler'),
-          participants: group.participants.filter((row) => row.sportEventParticipantId !== 'sep-scheffler'),
-        })),
-      };
-    };
-    previewRosterPicksMock
-      .mockResolvedValueOnce({ data: rosterPreview() })
-      .mockImplementation(({ body }: { body: { sportEventParticipantIds: string[] } }) =>
-        Promise.resolve({ data: withoutScheffler(body.sportEventParticipantIds) }));
+  it('sends the next tap with the picks the last answer held, not with the taps made', async () => {
+    previewRosterPicksMock.mockImplementation(({ body }: { body: { change?: string } }) =>
+      // The server answers the tap with a lineup of its own choosing, as a full tier's swap does.
+      Promise.resolve({ data: rosterPreview(body.change ? ['sep-mcilroy'] : []) }));
     renderAction();
     openPreview();
 
     fireEvent.click(await screen.findByTestId('contest-entry-participant-sep-scheffler'));
-    await waitFor(() => expect(screen.queryByTestId('contest-entry-participant-sep-scheffler')).not.toBeInTheDocument());
-    fireEvent.click(await screen.findByTestId('contest-entry-participant-sep-mcilroy'));
+    await waitFor(() => expect(screen.getByTestId('contest-entry-picked-count')).toHaveTextContent('1 of 2'));
+    fireEvent.click(screen.getByTestId('contest-entry-participant-sep-aberg'));
 
     await waitFor(() => expect(previewRosterPicksMock).toHaveBeenLastCalledWith(expect.objectContaining({
-      body: expect.objectContaining({ sportEventParticipantIds: ['sep-mcilroy'] }) as unknown,
+      body: expect.objectContaining({ sportEventParticipantIds: ['sep-mcilroy'], change: 'sep-aberg' }) as unknown,
     })));
   });
 

@@ -1,35 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { SportEventParticipantStatus } from '@poolmaster/contract';
 import type { GamePickPreviewResponse } from '@/lib/api';
-import type { SelectionGroup } from './contest-entry-selection';
 import {
-  nextTrialIds,
   previewRulesFor,
-  toPreviewWeek,
   trialAfter,
 } from './pick-preview';
 import { awayAtHomeSides } from './test/game-pick-sides';
 import { weekSlot } from './test/round-slots';
-
-function group(groupId: string, ids: string[], selected: string[], picksFromGroup = 1): SelectionGroup {
-  return {
-    groupId,
-    groupName: groupId,
-    groupNumber: 1,
-    picksFromGroup,
-    selectedParticipantIds: selected,
-    participants: ids.map((id) => ({
-      sportEventParticipantId: id,
-      participantId: `p-${id}`,
-      participantName: id,
-      status: SportEventParticipantStatus.ACTIVE,
-      seedNumber: null,
-      isAvailable: true,
-      pickRefusal: null,
-      isSelected: selected.includes(id),
-    })),
-  };
-}
 
 type PreviewGame = GamePickPreviewResponse['games'][number];
 const bills = { sportEventParticipantId: 'sep-bills', participantId: 'p-bills', name: 'Bills', shortName: null, seedNumber: null };
@@ -53,6 +29,7 @@ function previewGame(matchNumber: number, pick: PreviewGame['pick'] = null): Pre
     locked: false,
     inSlate: true,
     canPick: true,
+    revealed: false,
     pick,
   };
 }
@@ -61,6 +38,7 @@ function preview(overrides: Partial<GamePickPreviewResponse> = {}): GamePickPrev
   return {
     sportEventId: 'event-1',
     contestType: 'PICK_EM',
+    ownEntry: true,
     entryMethod: 'GAME_PICKS',
     onePickPerRound: false,
     mode: 'STRAIGHT_UP',
@@ -88,6 +66,9 @@ const previewPickOf = (team: typeof bills, confidence?: number | null) => ({
   ...teamPickOf(team, confidence),
   fedSeasonSeatId: null,
   sideNumber: team === bills ? 1 : 2,
+  outcome: null,
+  points: null,
+  survivorOutcome: null,
 });
 
 describe('previewRulesFor', () => {
@@ -129,49 +110,15 @@ describe('previewRulesFor', () => {
   });
 });
 
-describe('toPreviewWeek', () => {
-  it('draws a setup\'s week as the commissioner\'s own unscored trial with the tiebreaker as typed', () => {
-    const week = toPreviewWeek(preview({ games: [previewGame(1, { ...previewPickOf(bills) }), previewGame(2)] }), 41, null);
-
-    expect(week.ownEntry).toBe(true);
-    expect(week.tiebreakerValue).toBe(41);
-    expect(week.games[0]?.revealed).toBe(false);
-    expect(week.games[0]?.pick).toEqual({ ...previewPickOf(bills), outcome: null, points: null, survivorOutcome: null });
-    expect(week.games[1]?.pick).toBeNull();
-  });
-});
-
 describe('trialAfter', () => {
   it('sends the tapped pick as the change on the picks the screen shows, with their confidence values, so one the server dropped stays dropped', () => {
     // Game 2's earlier pick no longer stands: the answer shows it with none.
-    const week = toPreviewWeek(preview({ mode: 'CONFIDENCE', games: [previewGame(1, previewPickOf(bills, 2)), previewGame(2)] }), null, null);
+    const week = preview({ mode: 'CONFIDENCE', games: [previewGame(1, previewPickOf(bills, 2)), previewGame(2)] });
     const change = { sportEventRoundMatchId: 'match-2', sportEventParticipantId: 'sep-chiefs' };
 
     expect(trialAfter(week, change)).toEqual({
       picks: [{ sportEventRoundMatchId: 'match-1', sportEventParticipantId: 'sep-bills', fedSeasonSeatId: null, confidence: 2 }],
       change,
     });
-  });
-});
-
-describe('nextTrialIds', () => {
-  it('adds a tapped golfer and drops a held one, in tap order', () => {
-    const tier = group('tier-1', ['a', 'b', 'c'], ['a'], 2);
-
-    expect(nextTrialIds({ lineupSummary: null }, tier, 'b', ['x', 'a'])).toEqual(['x', 'a', 'b']);
-    expect(nextTrialIds({ lineupSummary: null }, tier, 'a', ['x', 'a'])).toEqual(['x']);
-  });
-
-  it('swaps the newest pick out of a full tier, as an entry\'s tap does', () => {
-    const tier = group('tier-1', ['a', 'b', 'c'], ['a', 'b'], 2);
-
-    expect(nextTrialIds({ lineupSummary: null }, tier, 'c', ['b', 'a'])).toEqual(['b', 'c']);
-  });
-
-  it('takes no one new onto a full budget roster', () => {
-    const budgetSummary = { contestType: 'BUDGET_PICK', salaryCap: 100, spent: 80, remaining: 20, isOverBudget: false, openSlots: 0, cheapestFill: null } as const;
-    const field = group('field', ['a', 'b', 'c'], ['a', 'b'], 2);
-
-    expect(nextTrialIds({ lineupSummary: budgetSummary }, field, 'c', ['a', 'b'])).toEqual(['a', 'b']);
   });
 });

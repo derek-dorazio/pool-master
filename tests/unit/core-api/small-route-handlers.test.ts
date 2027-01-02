@@ -311,6 +311,7 @@ describe('squares handlers', () => {
     columnTeamName: null,
     claimsOpen: true,
     drawOpen: false,
+    claimOpensOnEntryId: null,
     boxes: [],
     digits: null,
     periods: { unit: PeriodUnit.QUARTER, count: 4 },
