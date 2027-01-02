@@ -26,7 +26,7 @@ import {
   StartWatchAction,
   StartWatchHorizon,
   StartWatchState, ProviderCode } from '@poolmaster/shared/domain';
-import { ProviderSyncFindingListResponseSchema, UpcomingStartsResponseSchema } from '@poolmaster/shared/dto';
+import { UpcomingStartsResponseSchema } from '@poolmaster/shared/dto';
 import { cleanupTestData, createTestUser, eachCallAsWriteRoute, getPrisma, setupIntegrationTests, teardownIntegrationTests, integrationAdapters } from '../helpers';
 import { get } from '../list-route-seeds';
 import { refreshEventLocks } from '../event-locks';
@@ -41,6 +41,8 @@ import { sportPlay } from '../../support/sport-play';
 import { sportRowKeys } from '../../support/sport-rows';
 import { dateSyncedSlot, linkUndatedSyncedSlot } from '../../support/test-slots';
 import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
+import { zFindingsListResponse } from '@poolmaster/contract/sdk/schemas';
+import { syncFindingsIn } from '../../support/findings-rows';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -365,7 +367,7 @@ describe('UpcomingStartsReader.findStartFindingGames: the Games a start finding\
   });
 });
 
-describe('GET /api/v1/ingestion/sync-findings: a start finding offers its kickoff entry (#3497)', () => {
+describe('GET /api/v1/ingestion/findings: a start finding offers its kickoff entry (#3497)', () => {
   it('offers Enter kickoff on a missing kickoff\'s scheduled Game and on a slot\'s earliest placed Game, naming each Game, and not on a Game under way nor a slot with no Game', async () => {
     const now = new Date();
     const sportLeagueId = await syncedLeague();
@@ -383,19 +385,19 @@ describe('GET /api/v1/ingestion/sync-findings: a start finding offers its kickof
     const slot = await openFinding(sportLeagueId, ProviderSyncFindingKind.START_TIME_MISSING, { seasonSlotId: undated.seasonSlotId });
     const noGame = await openFinding(sportLeagueId, ProviderSyncFindingKind.START_TIME_MISSING, { seasonSlotId: empty.seasonSlotId });
 
-    const body = ProviderSyncFindingListResponseSchema.parse((await get('/api/v1/ingestion/sync-findings', rootAdmin)).json());
+    const findings = syncFindingsIn(zFindingsListResponse.parse((await get('/api/v1/ingestion/findings', rootAdmin)).json()));
 
-    const offered = Object.fromEntries(body.findings.filter((finding) => finding.sportLeague.id === sportLeagueId)
+    const offered = Object.fromEntries(findings.filter((finding) => finding.sportLeague.id === sportLeagueId)
       .map((finding) => [finding.id, [finding.actions.includes(ProviderSyncFindingAction.ENTER_KICKOFF), finding.kickoffGame?.id ?? null]]));
     expect(offered).toEqual({ [fillable.id]: [true, dayOnly.id], [underWay.id]: [false, null], [slot.id]: [true, slotGame.id], [noGame.id]: [false, null] });
-    expect(body.findings.find((finding) => finding.id === fillable.id)?.kickoffGame).toEqual({
+    expect(findings.find((finding) => finding.id === fillable.id)?.kickoffGame).toEqual({
       id: dayOnly.id, sportEventId: event.id, kickoff: at(2 * HOUR, now).toISOString(), kickoffPrecision: StartPrecision.DATE, kickoffOverrideId: null,
     });
   });
 
   it('costs the same statements for 2 start findings, each naming a fillable Game, as for 20', async () => {
     await expectConstantQueries({
-      route: 'GET /api/v1/ingestion/sync-findings/',
+      route: 'GET /api/v1/ingestion/findings/',
       seed: async (rows) => {
         const now = new Date();
         const sportLeagueId = await syncedLeague();
@@ -409,8 +411,8 @@ describe('GET /api/v1/ingestion/sync-findings: a start finding offers its kickof
         }
         return { sportLeagueId, rootAdmin: await createTestUser({ isRootAdmin: true }) };
       },
-      call: async ({ sportLeagueId, rootAdmin }) => ({ sportLeagueId, response: await get('/api/v1/ingestion/sync-findings/', rootAdmin) }),
-      rowsShown: ({ sportLeagueId, response }) => ProviderSyncFindingListResponseSchema.parse(response.json()).findings
+      call: async ({ sportLeagueId, rootAdmin }) => ({ sportLeagueId, response: await get('/api/v1/ingestion/findings/', rootAdmin) }),
+      rowsShown: ({ sportLeagueId, response }) => syncFindingsIn(zFindingsListResponse.parse(response.json()))
         .filter((finding) => finding.sportLeague.id === sportLeagueId && finding.kickoffGame !== null).length / 2,
     });
   });

@@ -5,7 +5,7 @@
  * slot's findings on its first look, ten minutes on.
  */
 import { expect } from '@jest/globals';
-import type { ProviderSyncFindingListResponse, SlotResettlePreviewResponse, SlotResettleResponse } from '@poolmaster/shared/dto';
+import type { FindingsListResponse, SlotResettlePreviewResponse, SlotResettleResponse } from '@poolmaster/shared/dto';
 import { BackgroundJobStatus, BackgroundJobType, ContestStatus, EmailTemplateKey, ProviderSyncFindingAction, ProviderSyncFindingKind, ProviderSyncFindingStatus, SeasonSlotStatus, matchPlaceOf } from '@poolmaster/shared/domain';
 import { expectDefined } from '../../support/expect-defined';
 import { AWAY_SIDE, HOME_SIDE } from '../../support/match-sides';
@@ -22,6 +22,7 @@ import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
 import { automaticResettlesDueNow } from '../../support/automatic-resettle';
 import { holdSportEventLock } from '../contest-lock';
 import { resultsVersionsSince } from '../results-version';
+import { syncFindingsIn } from '../../support/findings-rows';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -237,12 +238,12 @@ describe('a root admin re-settles a completed slot whose result changed (18.B)',
 
     const preview = await get(`/api/v1/events/${corrected.event.id}/slots/${corrected.week1Slot.seasonSlotId}/resettle`, corrected.admin);
     const res = await corrected.resettle();
-    const findings = await get('/api/v1/ingestion/sync-findings/', corrected.admin);
+    const findings = await get('/api/v1/ingestion/findings/', corrected.admin);
 
     expect(preview.json<SlotResettlePreviewResponse>().canResettle).toBe(false);
     expect(res.statusCode).toBe(409);
     expect(res.json<{ error: { code: string } }>().error.code).toBe('CHAMPIONSHIP_YEAR_CLOSED');
-    const offered = findings.json<ProviderSyncFindingListResponse>().findings.filter((finding) => finding.kind === ProviderSyncFindingKind.RESULT_CHANGED_AFTER_SETTLEMENT).map((finding) => finding.actions);
+    const offered = syncFindingsIn(findings.json<FindingsListResponse>()).filter((finding) => finding.kind === ProviderSyncFindingKind.RESULT_CHANGED_AFTER_SETTLEMENT).map((finding) => finding.actions);
     expect(offered).toHaveLength(1);
     expect(offered[0]).not.toContain(ProviderSyncFindingAction.RESETTLE);
     await drainBackgroundJobs();

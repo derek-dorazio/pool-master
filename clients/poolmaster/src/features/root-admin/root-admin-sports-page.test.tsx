@@ -491,7 +491,7 @@ describe('RootAdminSportsPage', () => {
     listPlatformTierProfilesMock.mockResolvedValue({ data: { platformTierProfiles: [{ id: PLATFORM_TIER_PROFILE_ID, name: '4 tiers of 4' }, { id: OTHER_PLATFORM_TIER_PROFILE_ID, name: '6 tiers of 5' }] } });
     listPricingProfilesMock.mockResolvedValue({ data: { pricingProfiles: pricingProfilesFixture() } });
     updateSportLeagueMock.mockResolvedValue({
-      error: { error: { code: 'PLATFORM_TIER_PROFILE_TIER_TOO_SMALL', kind: 'CONFLICT', message: 'A playoff tier holds at least 4 teams.', details: { tierNumber: 3, teamCount: 2, minTeamCount: 4 } } },
+      error: { error: { code: 'PLATFORM_TIER_PROFILE_TIER_TOO_SMALL', kind: 'CONFLICT', message: 'A playoff tier holds at least 4 teams.', details: { field: 'platformTierProfileId', tierNumber: 3, teamCount: 2, minTeamCount: 4 } } },
       response: { status: 422 },
     });
     renderPage();
