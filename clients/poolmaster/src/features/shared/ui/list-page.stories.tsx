@@ -23,7 +23,7 @@ const meta = {
       {
         piece: { ListPage },
         kind: "composite",
-        job: "A page that is one list of things: its header with Create, over a table given as data (read, columns, views, what a row opens, its menu). It runs the read, keeps the header, views, search and count line in place while the rows load, fail or are none, says how to begin when the list has never held any, and keeps a row's open dialog in the link.",
+        job: "A page that is one list of things: its header with Create, over a table given as data (read, columns, views, what a row opens, its menu). It runs the read, keeps the header, views, search and count line in place while the rows load, fail or are none, says how to begin when the list has never held any, and keeps a row's open dialog in the link. Rows with no `id` say what tells them apart with `rowId`.",
         useWhen: "The page's body is one list that can grow, such as a league's contests.",
         notWhen: [
           { when: "the list stands beside other sections", use: { ListSection } },

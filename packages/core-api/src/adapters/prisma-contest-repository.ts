@@ -25,7 +25,7 @@ import type {
   UnfinishedRankedContest,
   ContestTypeDefinitionReader,
 } from '@poolmaster/shared/db';
-import { contestsRunningOnSlots, unconfirmedOtherPresets, type ContestLikeTarget, type ContestsRunningOnSlots, type ContestRow, type ListedContest, type ContestWithCoverage, type ContestWithDraw, type ContestWithSport, type ContestStatusSource, type OpenContestWindow, type RunningContestShape, coveredSlotsInPlayOrder, CONTEST_INITIAL_STATUS, ContestStatus, entrySlotIdsOf, isOverSportLeagueCap, type Contest, type ContestCoveredSlot, ContestType, ACTIVE_LEAGUE_CONTEST_STATUSES, UNFINISHED_CONTEST_STATUSES, type ContestReach, type SlotFinishReach } from '@poolmaster/shared/domain';
+import { contestsRunningOnSlots, unconfirmedOtherPresets, type ContestLikeTarget, type ContestsRunningOnSlots, type ContestRow, type ListedContest, type ContestWithCoverage, type ContestWithDraw, type ContestWithSport, type ContestStatusSource, type OpenContestWindow, type RunningContestShape, coveredSlotsInPlayOrder, CONTEST_INITIAL_STATUS, ContestStatus, entrySlotIdsOf, isOverSportLeagueCap, type Contest, type ContestCoveredSlot, type ContestType, ACTIVE_LEAGUE_CONTEST_STATUSES, UNFINISHED_CONTEST_STATUSES, type ContestReach, type SlotFinishReach } from '@poolmaster/shared/domain';
 import { inPlayOrder, type PlayOrderRow } from './covered-slot-order';
 import { neverOpeningDraft } from './never-opening-draft';
 import { slotLockedWhere, slotLockingWithinWhere } from './prisma-lock';
@@ -309,7 +309,7 @@ export class PrismaContestRepository implements ContestRepository {
 
   async findStatusSourceById(id: string): Promise<ContestStatusSource | null> {
     const row = await this.prisma.contest.findUnique({ relationLoadStrategy: 'join', where: { id }, select: CONTEST_STATUS_SOURCE_SELECT });
-    return row === null ? null : toContestStatusSource(row);
+    return row === null ? null : toContestStatusSource(row, this.typeDefinitions);
   }
 
   async findRowsByIds(ids: readonly string[]): Promise<ContestRow[]> {
@@ -334,7 +334,7 @@ export class PrismaContestRepository implements ContestRepository {
       orderBy: { createdAt: 'desc' },
       select: OPEN_CONTEST_WINDOW_SELECT,
     });
-    return rows.map(toOpenContestWindow);
+    return rows.map((row) => toOpenContestWindow(row, this.typeDefinitions));
   }
 
   async findCurrentEnteredBySquad(squadId: string): Promise<ContestWithDraw[]> {
@@ -369,7 +369,7 @@ export class PrismaContestRepository implements ContestRepository {
 
   async findCurrentByLeague(leagueId: string, now: Date): Promise<ListedContest[]> {
     const rows = await this.prisma.contest.findMany({
-      where: currentOfLeagueWhere(leagueId, now),
+      where: currentOfLeagueWhere(leagueId, now, this.typeDefinitions),
       orderBy: { createdAt: 'desc' },
       select: LISTED_CONTEST_SELECT,
     });
@@ -392,7 +392,7 @@ export class PrismaContestRepository implements ContestRepository {
 
   async findRunningShapesByLeague(leagueId: string, now: Date): Promise<RunningContestShape[]> {
     const rows = await this.prisma.contest.findMany({
-      where: currentOfLeagueWhere(leagueId, now),
+      where: currentOfLeagueWhere(leagueId, now, this.typeDefinitions),
       orderBy: { createdAt: 'desc' },
       select: RUNNING_SHAPE_SELECT,
     });
@@ -428,7 +428,7 @@ export class PrismaContestRepository implements ContestRepository {
         templateId: configuration.templateId,
         seasonSlotIds: contest.seasonSlotIds,
         ...(contest.squaresGameId !== undefined && { sportEventRoundMatchGameId: contest.squaresGameId }),
-      }, now, confirmedSameFormatContestIds);
+      }, now, confirmedSameFormatContestIds, this.typeDefinitions);
       if (running) return running;
       const configurationRowIds = await this.configurationRows.create(configuration.rules, configuration.scoring, configuration.tiebreaker);
       const row = await tx.contest.create({
@@ -617,7 +617,7 @@ export class PrismaContestRepository implements ContestRepository {
   async findSweepstakesDueForDraw(now: Date): Promise<string[]> {
     const rows = await this.prisma.contest.findMany({
       where: {
-        contestType: ContestType.RANDOM_DRAW,
+        contestType: { in: this.typeDefinitions.allDefinitions().filter((definition) => !definition.membersPick).map((definition) => definition.code) },
         // At the lock the go-live job can take the contest live first: a live one undrawn is still dealt (#3078).
         status: { in: [...ACTIVE_LEAGUE_CONTEST_STATUSES] },
         draw: { is: null },
@@ -705,7 +705,7 @@ export class PrismaContestRepository implements ContestRepository {
       // One read under both locks: the contest itself, and the league's other current contests on
       // any of the new slots, which `contestsRunningOnSlots` judges against its contest type and preset.
       const read = await tx.contest.findMany({
-        where: { OR: [{ id, leagueId }, { AND: [currentOfLeagueWhere(leagueId, now), { id: { not: id }, seasonSlots: { some: { sportLeagueSeasonCompetitionSlotId: { in: [...seasonSlotIds] } } } }] }] },
+        where: { OR: [{ id, leagueId }, { AND: [currentOfLeagueWhere(leagueId, now, this.typeDefinitions), { id: { not: id }, seasonSlots: { some: { sportLeagueSeasonCompetitionSlotId: { in: [...seasonSlotIds] } } } }] }] },
         orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
         select: {
           ...RUNNING_SHAPE_SELECT,
@@ -951,7 +951,7 @@ function drawnAtOf(row: { draw: { drawnAt: Date } | null; squaresDraw: { drawnAt
   return row.draw?.drawnAt ?? row.squaresDraw?.drawnAt ?? undefined;
 }
 
-function toOpenContestWindow(row: Prisma.ContestGetPayload<{ select: typeof OPEN_CONTEST_WINDOW_SELECT }>): OpenContestWindow {
+function toOpenContestWindow(row: Prisma.ContestGetPayload<{ select: typeof OPEN_CONTEST_WINDOW_SELECT }>, typeDefinitions: ContestTypeDefinitionReader): OpenContestWindow {
   const coveredSlots = row.seasonSlots.map(({ seasonSlot }) => ({
     seasonSlotId: seasonSlot.id,
     sportEventId: seasonSlot.eventSlot?.sportEventId ?? null,
@@ -962,7 +962,7 @@ function toOpenContestWindow(row: Prisma.ContestGetPayload<{ select: typeof OPEN
     id: row.id,
     name: row.name,
     status: row.status,
-    contestType: row.contestType,
+    typeDefinition: typeDefinitions.definitionOf(row.contestType),
     leagueStatus: row.league.status,
     drawnAt: drawnAtOf(row),
     squaresGame: row.squaresGame ? { sportEventRoundMatchGameId: row.squaresGame.sportEventRoundMatchGameId } : undefined,
@@ -999,10 +999,10 @@ function toContestWithDraw(row: Prisma.ContestGetPayload<{ select: typeof CONTES
   };
 }
 
-function toContestStatusSource(row: Prisma.ContestGetPayload<{ select: typeof CONTEST_STATUS_SOURCE_SELECT }>): ContestStatusSource {
+function toContestStatusSource(row: Prisma.ContestGetPayload<{ select: typeof CONTEST_STATUS_SOURCE_SELECT }>, typeDefinitions: ContestTypeDefinitionReader): ContestStatusSource {
   const seasonSlots = inPlayOrder(row.seasonSlots);
   return {
-    contestType: row.contestType,
+    typeDefinition: typeDefinitions.definitionOf(row.contestType),
     drawnAt: drawnAtOf(row),
     squaresGame: row.squaresGame ? { sportEventRoundMatchGameId: row.squaresGame.sportEventRoundMatchGameId } : undefined,
     coveredSlots: seasonSlots.map(({ seasonSlot }, playOrder) => ({
@@ -1067,11 +1067,11 @@ async function yearWithoutRoom(
  * The league's current contests (#2693): unfinished, leaving out a draft that can never open
  * (`neverOpeningDraft`). What `findCurrentByLeague` reads, and what a duplicate is looked for in.
  */
-function currentOfLeagueWhere(leagueId: string, now: Date): Prisma.ContestWhereInput {
+function currentOfLeagueWhere(leagueId: string, now: Date, typeDefinitions: ContestTypeDefinitionReader): Prisma.ContestWhereInput {
   return {
     leagueId,
     status: { in: [...UNFINISHED_CONTEST_STATUSES] },
-    NOT: neverOpeningDraft(now, leagueId),
+    NOT: neverOpeningDraft(now, leagueId, typeDefinitions),
   };
 }
 
@@ -1099,10 +1099,11 @@ async function runningAlready(
   target: ContestLikeTarget,
   now: Date,
   confirmedSameFormatContestIds: readonly string[],
+  typeDefinitions: ContestTypeDefinitionReader,
 ): Promise<ContestAlreadyRunning | ContestSameFormatRunning | null> {
   const rows = await tx.contest.findMany({
     where: {
-      AND: [currentOfLeagueWhere(leagueId, now), {
+      AND: [currentOfLeagueWhere(leagueId, now, typeDefinitions), {
         contestType: target.contestType,
         seasonSlots: { some: { sportLeagueSeasonCompetitionSlotId: { in: [...target.seasonSlotIds] } } },
       }],

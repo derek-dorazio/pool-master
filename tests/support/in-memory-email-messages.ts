@@ -1,11 +1,13 @@
 /**
- * An in-memory EmailMessageRepository (#844), for service and sender tests that assert what the
+ * An in-memory email outbox (#844), one object for both its ports (EmailMessageRepository and
+ * EmailMessageDelivery), for service and sender tests that assert what the
  * outbox holds rather than which repository calls were made. These fakes pass the same contract
  * cases as their Prisma adapters (contracts/email-outbox.contract.integration).
  */
 
 import type {
   EmailMessageClaim,
+  EmailMessageDelivery,
   EmailMessageRecord,
   EmailMessageRecordResult,
   EmailMessageRecordState,
@@ -39,7 +41,7 @@ const SENT_STATUSES: readonly EmailMessageStatus[] = [
 
 const CLEARED_CONTENT = { subject: undefined, textBody: undefined, htmlBody: undefined, listUnsubscribeUrl: undefined };
 
-export interface InMemoryEmailMessages extends EmailMessageRepository {
+export interface InMemoryEmailMessages extends EmailMessageRepository, EmailMessageDelivery {
   /** Every recorded email, in the order recorded. */
   rows: EmailMessage[];
   /** What each recorded email is about (#2418), by its id: its subject table's row. */

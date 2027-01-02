@@ -101,9 +101,9 @@ class DeliveringPasswordResetService extends PasswordResetService {
 function buildService(options: { now?: () => Date } = {}) {
   const mail = new RecordingMailDelivery();
   const adapters = integrationAdapters();
-  const messages = integrationOwners().email.emailMessages;
+  const { emailMessages: messages, emailDelivery: delivery } = integrationOwners().email;
   const readConfig = () => EMAIL_SETTINGS.defaults('prod');
-  const sender = new EmailSender({ emailTemplateDefinitions, now: () => new Date(), messages, transport: mail, readConfig, tuning: TEST_EMAIL_TUNING.sender });
+  const sender = new EmailSender({ emailTemplateDefinitions, now: () => new Date(), delivery, messages, transport: mail, readConfig, tuning: TEST_EMAIL_TUNING.sender });
   const service = new DeliveringPasswordResetService({ emailTemplateDefinitions,
     ...TEST_PASSWORD_RESET_TUNING,
     users: adapters.users,

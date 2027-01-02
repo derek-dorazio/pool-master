@@ -200,6 +200,7 @@ async function week1Standings(context: Context, scoring: PickEmScoring, polls: W
     slot: context.week1Slot(),
     sportEventId: context.week1.id,
     scoring,
+    typeDefinition: context.contest.typeDefinition,
     entries: await context.world.entryRepo().findSubmitted(context.contest.id),
     polls: await loadPickEmPolls(deps, scoring, [context.week1.id]),
   });

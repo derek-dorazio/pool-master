@@ -4,7 +4,7 @@
  * §2 *In-memory fakes*).
  */
 import { randomUUID } from 'node:crypto';
-import type { EmailMessageRecord, EmailMessageRepository, EmailOptOutRepository, EmailSuppressionRepository } from '@poolmaster/shared/db';
+import type { EmailMessageDelivery, EmailMessageRecord, EmailMessageRepository, EmailOptOutRepository, EmailSuppressionRepository } from '@poolmaster/shared/db';
 import { EmailMessageStatus, EmailSubjectKind, NO_EMAIL_SUBJECT, OptionalEmailCategory, type EmailSubject } from '@poolmaster/shared/domain';
 import { inMemoryEmailMessages, inMemoryEmailOptOuts, inMemoryEmailSuppressions } from '../../support/in-memory-email-messages';
 import { asWriteRouteCalls, cleanupTestData, createTestUser, getAppPrisma, getPrisma, setupIntegrationTests, teardownIntegrationTests, integrationOwners } from '../helpers';
@@ -35,6 +35,7 @@ interface Named {
 
 interface OutboxWorld extends Named {
   messages: EmailMessageRepository;
+  delivery: EmailMessageDelivery;
   suppressions: EmailSuppressionRepository;
   optOuts: EmailOptOutRepository;
   /** Records an email as created at `createdAt` and answers its id: set-up, as the window cases need. */
@@ -102,7 +103,7 @@ function firstClaim(id: string) {
 /** Records an email due at DUE and claims it, so a sender's mark applies to it. */
 async function claimed(world: OutboxWorld, input: EmailMessageRecord = queued(world)): Promise<string> {
   const id = await recorded(world.messages, input);
-  await world.messages.claimDue({ now: DUE, limit: 50, claimUntil: minutesAfterDue(5), firstTemplateKeys: [] });
+  await world.delivery.claimDue({ now: DUE, limit: 50, claimUntil: minutesAfterDue(5), firstTemplateKeys: [] });
   return id;
 }
 
@@ -120,7 +121,7 @@ async function postgresNamed(): Promise<Named> {
 }
 
 describeRepositoryContract<OutboxWorld>(
-  'EmailMessageRepository',
+  'EmailMessageRepository and EmailMessageDelivery',
   {
     postgres: async () => {
       const prisma = getAppPrisma();
@@ -128,6 +129,7 @@ describeRepositoryContract<OutboxWorld>(
       return {
         ...(await postgresNamed()),
         messages,
+        delivery: asWriteRouteCalls(integrationOwners(prisma).email.emailDelivery),
         recordedAt: async (createdAt, input) => {
           const id = await recorded(messages, input);
           await getPrisma().emailMessage.update({ where: { id }, data: { createdAt } });
@@ -148,6 +150,7 @@ describeRepositoryContract<OutboxWorld>(
         otherSportEventId: randomUUID(),
         userIds: [randomUUID(), randomUUID()],
         messages,
+        delivery: messages,
         suppressions: inMemoryEmailSuppressions(),
         optOuts: inMemoryEmailOptOuts(),
         recordedAt: async (createdAt, input) => {
@@ -202,28 +205,28 @@ describeRepositoryContract<OutboxWorld>(
       });
     });
 
-    describe('EmailMessageRepository.claimDue', () => {
+    describe('EmailMessageDelivery.claimDue', () => {
       it('[leaves-others] claims due emails with first templates ahead, then earliest due, up to the limit, answered in the order recorded, and leaves one due later queued', async () => {
-        const { messages } = world();
+        const { messages, delivery } = world();
         const early = await recorded(messages, queued(world(), { dueAt: minutesAfterDue(-30) }));
         const late = await recorded(messages, queued(world(), { dueAt: minutesAfterDue(-10) }));
         const first = await recorded(messages, queued(world(), { templateKey: 'EMAIL_TEST', about: NO_EMAIL_SUBJECT, leagueId: undefined, dueAt: minutesAfterDue(-5) }));
         const notDue = await recorded(messages, queued(world(), { dueAt: minutesAfterDue(30) }));
 
-        const claims = await messages.claimDue({ now: DUE, limit: 2, claimUntil: minutesAfterDue(5), firstTemplateKeys: ['EMAIL_TEST'] });
+        const claims = await delivery.claimDue({ now: DUE, limit: 2, claimUntil: minutesAfterDue(5), firstTemplateKeys: ['EMAIL_TEST'] });
         expect(claims.map((message) => [message.id, message.status, message.attempts])).toEqual([
           [early, EmailMessageStatus.SENDING, 1],
           [first, EmailMessageStatus.SENDING, 1],
         ]);
-        expect((await messages.claimDue({ now: DUE, limit: 5, claimUntil: minutesAfterDue(5), firstTemplateKeys: [] })).map((message) => message.id)).toEqual([late]);
+        expect((await delivery.claimDue({ now: DUE, limit: 5, claimUntil: minutesAfterDue(5), firstTemplateKeys: [] })).map((message) => message.id)).toEqual([late]);
         expect(await messages.findById(notDue)).toMatchObject({ status: EmailMessageStatus.QUEUED, attempts: 0 });
       });
 
       it('claims again an email whose claim lapsed, and not one still held', async () => {
-        const { messages } = world();
+        const { delivery } = world();
         const id = await claimed(world());
-        expect(await messages.claimDue({ now: minutesAfterDue(4), limit: 5, claimUntil: minutesAfterDue(10), firstTemplateKeys: [] })).toEqual([]);
-        expect((await messages.claimDue({ now: minutesAfterDue(5), limit: 5, claimUntil: minutesAfterDue(10), firstTemplateKeys: [] })).map((message) => [message.id, message.attempts])).toEqual([[id, 2]]);
+        expect(await delivery.claimDue({ now: minutesAfterDue(4), limit: 5, claimUntil: minutesAfterDue(10), firstTemplateKeys: [] })).toEqual([]);
+        expect((await delivery.claimDue({ now: minutesAfterDue(5), limit: 5, claimUntil: minutesAfterDue(10), firstTemplateKeys: [] })).map((message) => [message.id, message.attempts])).toEqual([[id, 2]]);
       });
     });
 
@@ -234,16 +237,16 @@ describeRepositoryContract<OutboxWorld>(
       type Outcome = 'FAILED' | 'REJECTED' | 'SENT' | 'BOUNCED' | 'QUEUED';
       /** An email about nothing, queued so many minutes after the window's start, brought to an outcome by the sender's own marks. */
       async function email(templateKey: 'EMAIL_TEST' | 'PASSWORD_CHANGED', minutes: number, outcome: Outcome, options: { error?: string; copyOf?: string } = {}): Promise<string> {
-        const { messages, recordedAt } = world();
+        const { delivery, messages, recordedAt } = world();
         const id = await recordedAt(minutesAfterCreatedFrom(minutes), queued(world(), { templateKey, about: NO_EMAIL_SUBJECT, leagueId: undefined, ...(options.copyOf === undefined ? {} : { adminCopyOfEmailMessageId: options.copyOf }) }));
         if (outcome === 'QUEUED') return id;
-        await messages.claimDue({ now: DUE, limit: 50, claimUntil: minutesAfterDue(5), firstTemplateKeys: [] });
+        await delivery.claimDue({ now: DUE, limit: 50, claimUntil: minutesAfterDue(5), firstTemplateKeys: [] });
         if (outcome === 'FAILED') {
-          await messages.markFailed(firstClaim(id), { error: options.error ?? 'Refused', clearContent: false });
+          await delivery.markFailed(firstClaim(id), { error: options.error ?? 'Refused', clearContent: false });
           return id;
         }
         const providerMessageId = `ses-${randomUUID()}`;
-        await messages.markSent(firstClaim(id), { providerMessageId, sentAt: DUE, clearContent: false });
+        await delivery.markSent(firstClaim(id), { providerMessageId, sentAt: DUE, clearContent: false });
         if (outcome === 'REJECTED') await messages.recordDeliveryOutcome(providerMessageId, { status: EmailMessageStatus.FAILED });
         if (outcome === 'BOUNCED') await messages.recordDeliveryOutcome(providerMessageId, { status: EmailMessageStatus.BOUNCED });
         return id;
@@ -307,26 +310,26 @@ describeRepositoryContract<OutboxWorld>(
       });
     });
 
-    describe('EmailMessageRepository.markSent', () => {
+    describe('EmailMessageDelivery.markSent', () => {
       it('marks the email sent, clearing its content when asked, and leaves another email as it was', async () => {
         const w = world();
         const id = await claimed(w);
         const other = await claimed(w);
-        await w.messages.markSent(firstClaim(id), { providerMessageId: `ses-${randomUUID()}`, sentAt: DUE, clearContent: true });
+        await w.delivery.markSent(firstClaim(id), { providerMessageId: `ses-${randomUUID()}`, sentAt: DUE, clearContent: true });
         expect(await w.messages.findById(id)).toMatchObject({ status: EmailMessageStatus.SENT, sentAt: DUE, subject: undefined, htmlBody: undefined });
         expect(await w.messages.findById(other)).toMatchObject({ status: EmailMessageStatus.SENDING, subject: 'Your year' });
       });
     });
 
-    describe('EmailMessageRepository outcome marks under a lapsed claim', () => {
+    describe('EmailMessageDelivery outcome marks under a lapsed claim', () => {
       it('writes nothing and answers false for a claim another claim has since taken, and true for the claim that holds the email', async () => {
         const w = world();
         const id = await claimed(w);
-        const [second] = await w.messages.claimDue({ now: minutesAfterDue(5), limit: 5, claimUntil: minutesAfterDue(10), firstTemplateKeys: [] });
-        expect(await w.messages.markSent(second, { sentAt: minutesAfterDue(6), clearContent: false })).toBe(true);
+        const [second] = await w.delivery.claimDue({ now: minutesAfterDue(5), limit: 5, claimUntil: minutesAfterDue(10), firstTemplateKeys: [] });
+        expect(await w.delivery.markSent(second, { sentAt: minutesAfterDue(6), clearContent: false })).toBe(true);
 
-        expect(await w.messages.markRetry(firstClaim(id), { nextAttemptAt: minutesAfterDue(20), error: 'late' })).toBe(false);
-        expect(await w.messages.markFailed(firstClaim(id), { error: 'late', clearContent: true })).toBe(false);
+        expect(await w.delivery.markRetry(firstClaim(id), { nextAttemptAt: minutesAfterDue(20), error: 'late' })).toBe(false);
+        expect(await w.delivery.markFailed(firstClaim(id), { error: 'late', clearContent: true })).toBe(false);
 
         const row = await w.messages.findById(id);
         expect(row).toMatchObject({ status: EmailMessageStatus.SENT, attempts: 2, subject: 'Your year' });
@@ -334,40 +337,40 @@ describeRepositoryContract<OutboxWorld>(
       });
     });
 
-    describe('EmailMessageRepository.markRetry', () => {
+    describe('EmailMessageDelivery.markRetry', () => {
       it('puts the email back in the queue at its next try with the error', async () => {
         const w = world();
         const id = await claimed(w);
-        await w.messages.markRetry(firstClaim(id), { nextAttemptAt: minutesAfterDue(20), error: 'busy' });
+        await w.delivery.markRetry(firstClaim(id), { nextAttemptAt: minutesAfterDue(20), error: 'busy' });
         expect(await w.messages.findById(id)).toMatchObject({ status: EmailMessageStatus.QUEUED, nextAttemptAt: minutesAfterDue(20), lastError: 'busy', attempts: 1 });
       });
     });
 
-    describe('EmailMessageRepository.markThrottled', () => {
+    describe('EmailMessageDelivery.markThrottled', () => {
       it('puts the email back in the queue with the try not counted', async () => {
         const w = world();
         const id = await claimed(w);
-        await w.messages.markThrottled(firstClaim(id), minutesAfterDue(20));
+        await w.delivery.markThrottled(firstClaim(id), minutesAfterDue(20));
         expect(await w.messages.findById(id)).toMatchObject({ status: EmailMessageStatus.QUEUED, nextAttemptAt: minutesAfterDue(20), attempts: 0 });
       });
     });
 
-    describe('EmailMessageRepository.markSkipped', () => {
+    describe('EmailMessageDelivery.markSkipped', () => {
       it('skips the email for good with its content cleared', async () => {
         const w = world();
         const id = await claimed(w);
-        await w.messages.markSkipped(firstClaim(id), 'EMAIL_DISABLED');
+        await w.delivery.markSkipped(firstClaim(id), 'EMAIL_DISABLED');
         expect(await w.messages.findById(id)).toMatchObject({ status: EmailMessageStatus.SKIPPED, skipReason: 'EMAIL_DISABLED', subject: undefined, nextAttemptAt: undefined });
       });
     });
 
-    describe('EmailMessageRepository.markFailed', () => {
+    describe('EmailMessageDelivery.markFailed', () => {
       it('fails the email for good with its error, keeping its content unless asked to clear it', async () => {
         const w = world();
         const kept = await claimed(w);
         const cleared = await claimed(w);
-        await w.messages.markFailed(firstClaim(kept), { error: 'rejected', clearContent: false });
-        await w.messages.markFailed(firstClaim(cleared), { error: 'rejected', clearContent: true });
+        await w.delivery.markFailed(firstClaim(kept), { error: 'rejected', clearContent: false });
+        await w.delivery.markFailed(firstClaim(cleared), { error: 'rejected', clearContent: true });
         expect(await w.messages.findById(kept)).toMatchObject({ status: EmailMessageStatus.FAILED, lastError: 'rejected', subject: 'Your year' });
         expect(await w.messages.findById(cleared)).toMatchObject({ status: EmailMessageStatus.FAILED, subject: undefined });
       });
@@ -379,8 +382,8 @@ describeRepositoryContract<OutboxWorld>(
         const id = await claimed(w);
         const other = await claimed(w);
         const providerMessageId = `ses-${randomUUID()}`;
-        await w.messages.markSent(firstClaim(id), { providerMessageId, sentAt: DUE, clearContent: false });
-        await w.messages.markSent(firstClaim(other), { providerMessageId: `ses-${randomUUID()}`, sentAt: DUE, clearContent: false });
+        await w.delivery.markSent(firstClaim(id), { providerMessageId, sentAt: DUE, clearContent: false });
+        await w.delivery.markSent(firstClaim(other), { providerMessageId: `ses-${randomUUID()}`, sentAt: DUE, clearContent: false });
 
         expect((await w.messages.recordDeliveryOutcome(providerMessageId, { status: EmailMessageStatus.BOUNCED }))?.id).toBe(id);
         await w.messages.recordDeliveryOutcome(providerMessageId, { status: EmailMessageStatus.DELIVERED });
@@ -507,9 +510,9 @@ describeRepositoryContract<OutboxWorld>(
         const kept = await claimed(w);
         const cleared = await claimed(w);
         const other = await claimed(w, queued(w, { templateKey: 'EMAIL_TEST', about: NO_EMAIL_SUBJECT, leagueId: undefined }));
-        await w.messages.markSent(firstClaim(kept), { sentAt: minutesAfterDue(1), clearContent: false });
-        await w.messages.markSent(firstClaim(cleared), { sentAt: minutesAfterDue(2), clearContent: true });
-        await w.messages.markSent(firstClaim(other), { sentAt: minutesAfterDue(3), clearContent: false });
+        await w.delivery.markSent(firstClaim(kept), { sentAt: minutesAfterDue(1), clearContent: false });
+        await w.delivery.markSent(firstClaim(cleared), { sentAt: minutesAfterDue(2), clearContent: true });
+        await w.delivery.markSent(firstClaim(other), { sentAt: minutesAfterDue(3), clearContent: false });
         expect((await w.messages.findLatestSentWithContent('YEAR_IN_REVIEW', DUE))?.id).toBe(kept);
         expect(await w.messages.findLatestSentWithContent('YEAR_IN_REVIEW', minutesAfterDue(2))).toBeUndefined();
       });

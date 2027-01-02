@@ -27,6 +27,7 @@ afterAll(async () => {
 });
 
 const messages = () => integrationOwners().email.emailMessages;
+const delivery = () => integrationOwners().email.emailDelivery;
 
 /** Queues one test email and claims it, as the sender does before it sends. */
 async function claimedEmail() {
@@ -34,20 +35,20 @@ async function claimedEmail() {
     templateKey: EmailTemplateKey.EMAIL_TEST, about: NO_EMAIL_SUBJECT, recipientEmail: `findings-${randomUUID()}@integration.test`, fromName: 'PoolMaster', fromAddress: 'app@integration.test',
     status: EmailMessageStatus.QUEUED, subject: 'A test', textBody: 'Text', htmlBody: '<p>Text</p>', dueAt: DUE,
   });
-  await messages().claimDue({ now: DUE, limit: 50, claimUntil: new Date(DUE.getTime() + 5 * MINUTE), firstTemplateKeys: [] });
+  await delivery().claimDue({ now: DUE, limit: 50, claimUntil: new Date(DUE.getTime() + 5 * MINUTE), firstTemplateKeys: [] });
   return { id: message.id, attempts: 1 };
 }
 
 async function failEmail(error: string): Promise<void> {
   const claim = await claimedEmail();
-  expect(await asWriteRoute(() => messages().markFailed(claim, { error, clearContent: false }))).toBe(true);
+  expect(await asWriteRoute(() => delivery().markFailed(claim, { error, clearContent: false }))).toBe(true);
 }
 
 /** Sends one email, and answers the mail service's id for it. */
 async function sendEmail(): Promise<string> {
   const claim = await claimedEmail();
   const providerMessageId = `ses-${randomUUID()}`;
-  expect(await asWriteRoute(() => messages().markSent(claim, { providerMessageId, sentAt: new Date(), clearContent: false }))).toBe(true);
+  expect(await asWriteRoute(() => delivery().markSent(claim, { providerMessageId, sentAt: new Date(), clearContent: false }))).toBe(true);
   return providerMessageId;
 }
 

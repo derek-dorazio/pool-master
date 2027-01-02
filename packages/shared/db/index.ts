@@ -433,6 +433,7 @@ export type {
 } from './squares-ports';
 export type {
   EmailMessageClaim,
+  EmailMessageDelivery,
   EmailMessageRecord,
   EmailMessageRecordResult,
   EmailMessageRecordState,

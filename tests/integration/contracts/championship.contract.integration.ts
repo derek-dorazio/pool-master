@@ -16,6 +16,7 @@ import { buildHistoryContest, InMemoryChampionship } from '../../support/in-memo
 import { asWriteRouteCalls, cleanupTestData, getPrisma, integrationAdapters, integrationOwners, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { describeRepositoryContract } from '../repository-contract';
 import { seedLeague } from './postgres-rows';
+import { withTypeDefinition } from '../../support/contest-type-definitions';
 
 interface ContestSeed {
   championshipYear: number;
@@ -121,7 +122,7 @@ function inMemoryWorld(): ChampionshipWorld {
       championship.finalContests.push({
         leagueId: league,
         status: seed.status ?? ContestStatus.COMPLETED,
-        contest: { id, name: seed.name ?? id, contestType: seed.squares ? ContestType.SQUARES : ContestType.TIERED, sportLeagueName: 'Fixture Tour', completedAt, championshipYear: seed.championshipYear },
+        contest: withTypeDefinition({ id, name: seed.name ?? id, contestType: seed.squares ? ContestType.SQUARES : ContestType.TIERED, sportLeagueName: 'Fixture Tour', completedAt, championshipYear: seed.championshipYear }),
       });
       if (seed.status === ContestStatus.OPEN || seed.status === ContestStatus.ACTIVE) {
         if (!seed.inOtherLeague) championship.unfinishedContests.set(seed.championshipYear, (championship.unfinishedContests.get(seed.championshipYear) ?? 0) + 1);
@@ -251,8 +252,8 @@ describeRepositoryContract<ChampionshipWorld>(
         const contests = await w.contests.findWithEntryCountsOfYear(w.leagueId, 2026);
 
         expect([...contests].sort((left, right) => left.name.localeCompare(right.name)).map(({ sportLeagueSeasonId: _sportLeagueSeasonId, ...contest }) => contest)).toEqual([
-          { id: placed, name: 'Masters pool', contestType: ContestType.TIERED, completedAt: at('2026-06-01'), championshipYear: 2026, entryCount: 2 },
-          { id: squares, name: 'Squares', contestType: ContestType.SQUARES, completedAt: at('2026-02-09'), championshipYear: 2026, entryCount: 1 },
+          withTypeDefinition({ id: placed, name: 'Masters pool', contestType: ContestType.TIERED, completedAt: at('2026-06-01'), championshipYear: 2026, entryCount: 2 }),
+          withTypeDefinition({ id: squares, name: 'Squares', contestType: ContestType.SQUARES, completedAt: at('2026-02-09'), championshipYear: 2026, entryCount: 1 }),
         ]);
         // How many a contest ranked is its finishes' to say, and what its Season is called the sport catalog's.
         expect(await w.finishes.findRankedEntryCounts([placed, squares])).toEqual(new Map([[placed, 3]]));

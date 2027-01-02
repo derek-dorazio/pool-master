@@ -15,7 +15,7 @@ import {
 import { hasPlanFeature } from '@/features/plans/plan-features';
 import { PlanLockedNotice } from '@/features/plans/components';
 import { hasErrorCode } from '@/lib/errors';
-import { ContestRow } from '@/features/contests/contest-row';
+import { ContestRow } from '@/features/contests/components';
 import { useChampionshipsRoute } from './use-championships-route';
 import { useCupSquadPointsQuery } from './use-cups-query';
 

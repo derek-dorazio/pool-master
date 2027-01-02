@@ -41,8 +41,10 @@ let lastUsage: RequestQueryUsage | undefined;
 const usageByUrl = new Map<string, RequestQueryUsage | undefined>();
 let backgroundDone: Promise<void>;
 // The app's email sender over the counted client: a request that queues an email wakes it.
+const countedOutbox = integrationOwners(unitOfWorkClient(prisma, ROUTE_UNIT_OF_WORK)).email;
 const emailSender = new EmailSender({ emailTemplateDefinitions, now: () => new Date(), tuning: TEST_EMAIL_TUNING.sender,
-  messages: integrationOwners(unitOfWorkClient(prisma, ROUTE_UNIT_OF_WORK)).email.emailMessages,
+  delivery: countedOutbox.emailDelivery,
+  messages: countedOutbox.emailMessages,
   transport: { providerName: 'smtp', send: () => Promise.resolve({ provider: 'smtp' }) },
   readConfig: () => EMAIL_SETTINGS.defaults('prod'),
 });

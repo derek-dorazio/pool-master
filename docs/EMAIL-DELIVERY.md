@@ -47,6 +47,10 @@ Every email is a row in `email_messages` (#844 slice 3), one per recipient:
   read per subject kind, on the template and the subject whole (`findTold`), or, for a
   league-scoped subject, which leagues were told of it (`findLeaguesTold`), for anyone and in any
   state. A league or contest already told is skipped before its email is built.
+- **Two ports** (#4594). The app records and reads emails through `EmailMessageRepository`, which
+  cannot claim an email or end a try. The sender does both through `EmailMessageDelivery`, which the
+  composition root hands to it and to nothing else. That port is the part a different queue would
+  replace; the rows stay as the record. One adapter implements both.
 - **The sender** (`EmailSender`) runs in every core-api task. It claims due rows with
   `FOR UPDATE SKIP LOCKED`, so two tasks never send the same email, and sends no faster than
   `EMAIL_CONFIG.sendRatePerSecond` per task. A queued email wakes it; a 15-second tick picks up
@@ -595,10 +599,10 @@ is told once, with its closing time, about the contest's week opening, while it 
 than the first offset from closing; after that its countdown tells of it. The contest's first week
 gets none, as the "New contest open" email told of it. The sweep looks again as each week closes,
 and a write to an event's games (`SPORT_EVENT_GAMES_CHANGED`) or a decided game (`GAME_DECIDED`)
-queues a `RECHECK_EVENT_REMINDERS` job that marks the event's open and live contests due at once,
+queues a `RECHECK_REMINDERS` job for the event, which marks its open and live contests due at once,
 so a week whose matchups a result or a pairing just made known is told on the next pass. A root
 admin's save or reset of `EMAIL_CONFIG` that changes `entryReminderHours`
-(`ENTRY_REMINDER_HOURS_CHANGED`) queues one `RECHECK_ALL_REMINDERS` job in the save's transaction
+(`ENTRY_REMINDER_HOURS_CHANGED`) queues one `RECHECK_REMINDERS` job for all in the save's transaction
 (#1366), which marks every open and live contest due, so an offset added earlier than the ones a
 contest is waiting on is still sent. A save that leaves the hours as they were queues none. An
 added offset helps only the contests that have not yet reached it: the sweep sends only the latest

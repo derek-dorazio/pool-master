@@ -6,6 +6,7 @@
 import type { FinalContestSetup, FinalContestSetupWithEntries, PlacedTrophySlotDefinition, SlotEventName } from '@poolmaster/shared/db';
 import { ContestType, LeaguePhase, SlotKind, TemplateCoverageMode, type ContestSquadFinish } from '@poolmaster/shared/domain';
 import { TrophyContests } from '../../../packages/core-api/src/modules/championship/trophy-contests';
+import { typeDefinitionOf, withTypeDefinition } from '../../support/contest-type-definitions';
 
 const LEAGUE = 'league-1';
 const SETTLED = new Date('2026-04-13T02:00:00.000Z');
@@ -13,7 +14,7 @@ const ENDED = new Date('2026-04-12T23:00:00.000Z');
 const SETUP = { id: 'template-tiered', name: 'Tiered', coverageMode: TemplateCoverageMode.ONE_SLOT };
 
 function setup(id: string, over: Partial<FinalContestSetup> = {}): FinalContestSetup {
-  return {
+  return withTypeDefinition({
     id,
     name: `Contest ${id}`,
     contestType: ContestType.TIERED,
@@ -23,7 +24,7 @@ function setup(id: string, over: Partial<FinalContestSetup> = {}): FinalContestS
     template: SETUP,
     seasonSlotIds: ['slot-masters'],
     ...over,
-  };
+  });
 }
 
 function finish(contestId: string, squadId: string, place: number, tiedCount = 1): ContestSquadFinish {
@@ -146,6 +147,7 @@ describe('the contests a year\'s close copies', () => {
       id: 'pool',
       name: 'Contest pool',
       contestType: ContestType.TIERED,
+      typeDefinition: typeDefinitionOf(ContestType.TIERED),
       template: SETUP,
       slotDefinitions: [{ id: 'week-1', name: null, awardsTrophy: false }, { id: 'week-2', name: null, awardsTrophy: false }],
       event: WEEK_EVENT.name,

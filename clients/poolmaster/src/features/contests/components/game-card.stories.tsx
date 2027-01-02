@@ -2,7 +2,7 @@ import type { StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
 import { answerAfter, gallerySaveOnPress } from '@/test/gallery-sends';
 import { EnumBadge, LinkTile, LockedChoice, PickChoice } from '@/features/shared/ui';
-import type { GalleryMeta } from '../../../.storybook/inventory';
+import type { GalleryMeta } from '../../../../.storybook/inventory';
 import { GameCard, type GameCardProps, type GameSide } from './game-card';
 import { refusedByTheApi } from '@/test/refused-by-the-api';
 

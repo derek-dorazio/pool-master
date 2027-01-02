@@ -159,11 +159,12 @@ export function buildSquaresService(adapters: ModulePorts, deps: Omit<SquaresSer
   });
 }
 
-export function buildSelectionService(adapters: ModulePorts, deps: Omit<SelectionServiceDeps, 'contests' | 'configurations' | 'entries' | 'entriesWithSquads' | 'memberships' | 'squadMemberships' | 'squads' | 'field' | 'participants' | 'picks' | 'pickCounts' | 'sportEvents' | 'seasonTeams'>): SelectionService {
+export function buildSelectionService(adapters: ModulePorts, deps: Omit<SelectionServiceDeps, 'contests' | 'configurations' | 'contestTypeDefinitions' | 'entries' | 'entriesWithSquads' | 'memberships' | 'squadMemberships' | 'squads' | 'field' | 'participants' | 'picks' | 'pickCounts' | 'sportEvents' | 'seasonTeams'>): SelectionService {
   return new SelectionService({
     ...deps,
     contests: adapters.contests,
     configurations: adapters.contestConfigurations,
+    contestTypeDefinitions: adapters.contestTypeDefinitions,
     entries: adapters.contestEntries,
     entriesWithSquads: adapters.entriesWithSquads,
     memberships: adapters.leagueMemberships,
@@ -281,12 +282,13 @@ export function buildHistoryService(ports: HistoryPorts, deps: Pick<HistoryServi
   });
 }
 
-export function buildSlotResettleService(adapters: ModulePorts, deps: Omit<SlotResettleServiceDeps, 'slots' | 'slotPlays' | 'resettles' | 'leagues' | 'queued' | 'sportEvents' | 'years'>): SlotResettleService {
+export function buildSlotResettleService(adapters: ModulePorts, deps: Omit<SlotResettleServiceDeps, 'slots' | 'slotPlays' | 'resettles' | 'contestTypeDefinitions' | 'leagues' | 'queued' | 'sportEvents' | 'years'>): SlotResettleService {
   return new SlotResettleService({
     ...deps,
     slots: adapters.slotStatuses,
     slotPlays: adapters.slotPlays,
     resettles: adapters.contestResettles,
+    contestTypeDefinitions: adapters.contestTypeDefinitions,
     leagues: adapters.leagues,
     years: adapters.championshipYears,
     queued: adapters.backgroundJobs,
@@ -722,7 +724,11 @@ export function modulePorts(owners: Owners) {
     ...owners.playerScores,
     ...owners.profiles,
     ...owners.eventPages,
-    ...owners.email,
+    // The sender's side of the outbox (`emailDelivery`) is not here: only the email sender is handed it.
+    emailMessages: owners.email.emailMessages,
+    emailOptOuts: owners.email.emailOptOuts,
+    emailSuppressions: owners.email.emailSuppressions,
+    emailTemplateDefinitions: owners.email.emailTemplateDefinitions,
     ...owners.platform,
     ...owners.jobQueue,
     ...owners.ingestion,
