@@ -54,6 +54,14 @@ describe('Create contest › the events of one sport league', () => {
     expect(listContestEventsMock).toHaveBeenCalledWith(expect.objectContaining({ path: { id: 'league-1', sportLeagueId: LPGA.sportLeagueId } }));
   });
 
+  it('stands an event coming soon on the paler tile, so it reads apart from one that is ready', async () => {
+    listContestEventsMock.mockResolvedValue({ data: LISTED });
+    renderSection();
+
+    expect(await screen.findByTestId(`create-contest-event-${MASTERS}`)).toHaveClass('bg-card');
+    expect(screen.getByTestId(`create-contest-event-${HERITAGE}`)).toHaveClass('bg-background');
+  });
+
   it('says when nothing is ready or coming soon within the window the API sends, naming no next event when none is known', async () => {
     listContestEventsMock.mockResolvedValue({ data: NOTHING });
     renderSection();
