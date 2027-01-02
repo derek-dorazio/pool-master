@@ -1,4 +1,4 @@
-import { NO_EMAIL_SUBJECT } from '@poolmaster/shared/domain';
+import { EmailMessageStatus, NO_EMAIL_SUBJECT } from '@poolmaster/shared/domain';
 import type { EmailConfig } from '@poolmaster/shared/dto';
 import type { EmailMessageRecord } from '@poolmaster/shared/db';
 import {
@@ -594,11 +594,51 @@ describe('email sender', () => {
       await outbox.record(queued(1));
 
       await jest.advanceTimersByTimeAsync(1000);
-      worker.stop();
+      await worker.stop();
 
       expect(sent.map((message) => message.to)).toEqual(['member1@gmail.com']);
     } finally {
       jest.useRealTimers();
     }
+  });
+
+  it('told to stop mid-send, marks the emails it is sending and claims no more, so the next task never sends one twice', async () => {
+    const time = clock();
+    const outbox = inMemoryEmailMessages(time.now);
+    const { transport, sent } = recordingTransport();
+    let answer: () => void = () => undefined;
+    const answered = new Promise<void>((resolve) => { answer = resolve; });
+    const slow: typeof transport = {
+      ...transport,
+      send: async (...email) => {
+        const receipt = await transport.send(...email);
+        await answered;
+        return receipt;
+      },
+    };
+    const settings = { ...EMAIL_SETTINGS.defaults('prod'), sendRatePerSecond: 1 };
+    const worker = new EmailSender({ emailTemplateDefinitions,
+      delivery: outbox,
+      messages: outbox,
+      transport: slow,
+      readConfig: () => settings,
+      logger: fakeLogger(),
+      now: time.now,
+      sleep: time.sleep,
+      tuning: TEST_EMAIL_TUNING.sender,
+    });
+    await outbox.record(queued(1));
+    await outbox.record(queued(2));
+    void worker.drain();
+    await new Promise((resolve) => { setImmediate(resolve); });
+    expect(sent).toHaveLength(1);
+
+    const stopped = worker.stop();
+    answer();
+    await stopped;
+    await worker.drain();
+
+    expect(sent).toHaveLength(1);
+    expect(outbox.rows.map((row) => row.status).sort()).toEqual([EmailMessageStatus.QUEUED, EmailMessageStatus.SENT]);
   });
 });
