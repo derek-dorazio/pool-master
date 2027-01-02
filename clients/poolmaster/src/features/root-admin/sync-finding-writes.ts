@@ -5,6 +5,7 @@ import { seasonReads } from '@/features/contests/use-sport-league-seasons';
 import {
   changeProviderSyncFindingStatusMutation,
   linkProviderSyncFindingSlotMutation,
+  mapProviderSyncFindingParticipantMutation,
   previewEventSlotResettleOptions,
   previewEventSlotResettleQueryKey,
   rerunProviderSyncFindingRatingsMutation,
@@ -18,6 +19,7 @@ import { slotResettleQueuedText, slotResettleText } from './slot-resettle-text';
 import { syncFindingTitle } from './sync-finding-labels';
 import { syncFindingReads } from './sync-finding-reads';
 import { activityReads } from './use-activity';
+import { participantReads } from './use-sport-catalog';
 import { sportLeagueAdminReads } from './use-sport-league-page';
 import { sportLeagueOverviewReads } from './use-sport-league-overviews';
 import { upcomingStartReads } from './use-upcoming-starts';
@@ -52,6 +54,22 @@ export const linkFindingSlotWrite = apiWrite(linkProviderSyncFindingSlotMutation
   saved: ({ finding }) => ({ title: displayString('page.rootAdmin.findingLinked', { finding: syncFindingTitle(finding) }), tone: 'success' }),
   refused: { fallback: displayString('page.rootAdmin.findingNotLinked') },
   log: { feature: 'root-admin-findings', action: 'finding.link-slot' },
+});
+
+/**
+ * Maps an unmapped participant finding's feed id to a participant of its sport league, which
+ * resolves it. The question names what the feed sent and the participant, as the page shows them;
+ * the API states no consequence for it.
+ */
+export const mapFindingParticipantWrite = apiWrite(mapProviderSyncFindingParticipantMutation, {
+  invalidates: () => [...findingChangeReads(), ...participantReads()],
+  saved: ({ finding }, _request, _shown: { participantName: string; sent: string }) => done(ProviderSyncFindingAction.MAP_PARTICIPANT, finding),
+  refused: { fallback: displayString('page.rootAdmin.mapParticipantNotMapped') },
+  asks: {
+    title: (_request, { participantName, sent }) => displayString('page.rootAdmin.mapParticipantTitle', { participant: participantName, sent }),
+    confirmLabel: enumLabel('ProviderSyncFindingAction', ProviderSyncFindingAction.MAP_PARTICIPANT),
+  },
+  log: { feature: 'root-admin-findings', action: 'finding.map-participant' },
 });
 
 /** Queues the rating job of a missing rating history finding's league (#2028). The finding stays open until a run finds the history. */

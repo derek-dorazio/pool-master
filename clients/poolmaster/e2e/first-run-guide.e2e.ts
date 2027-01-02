@@ -99,9 +99,9 @@ test('a newcomer with no link starts a league from Welcome, and its setup guide 
     await expect(page.getByTestId('league-setup-step-INVITE_MEMBERS')).toContainText('Invitations sent');
   });
 
-  await test.step('starring a sport league on Favorite sports ticks the favorites step', async () => {
+  await test.step('ticking a sport league on Favorite sports ticks the favorites step', async () => {
     await page.getByTestId('league-setup-step-CHOOSE_FAVORITES-go').click();
-    await page.locator('[data-testid^="edit-event-emails-league-"]').first().click();
+    await page.getByRole('group', { name: 'Sport leagues' }).getByRole('checkbox').first().check();
     await submitAndRead(page, 'edit-event-emails-save', 'PUT', `/api/v1/leagues/${leagueId}/event-email-settings`);
 
     await page.goto(`/league/${run.leagueCode}`);
@@ -111,15 +111,15 @@ test('a newcomer with no link starts a league from Welcome, and its setup guide 
   await test.step('turning cups off and on again on Championship settings ticks the championships step', async () => {
     const save = () => submitAndRead(page, 'edit-championships-save', 'PUT', `/api/v1/leagues/${leagueId}/championship-settings`);
     await page.getByTestId('league-setup-step-CHOOSE_CHAMPIONSHIPS-go').click();
-    await expect(page.getByTestId('edit-championships-cups')).toBeChecked();
-    await page.getByTestId('edit-championships-cups').uncheck();
+    await expect(page.getByTestId('edit-championships-cupsSwitch-ON')).toHaveAttribute('aria-checked', 'true');
+    await page.getByTestId('edit-championships-cupsSwitch-OFF').click();
     await save();
     // Opened from the guide, the page comes back to it.
     await expect(page.getByTestId('league-setup-step-CHOOSE_CHAMPIONSHIPS-done')).toBeVisible();
     await page.goto(`/league/${run.leagueCode}/admin`);
     await page.getByTestId('commissioner-tools-settings-championships').click();
-    await expect(page.getByTestId('edit-championships-cups')).not.toBeChecked();
-    await page.getByTestId('edit-championships-cups').check();
+    await expect(page.getByTestId('edit-championships-cupsSwitch-OFF')).toHaveAttribute('aria-checked', 'true');
+    await page.getByTestId('edit-championships-cupsSwitch-ON').click();
     await save();
 
     await page.goto(`/league/${run.leagueCode}`);

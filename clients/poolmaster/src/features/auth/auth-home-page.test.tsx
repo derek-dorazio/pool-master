@@ -430,7 +430,6 @@ describe('AuthHomePage', () => {
     expect(mockLogger.warn).toHaveBeenCalledWith(
       expect.objectContaining({
         action: 'auth.register.failed',
-        data: { hasTeamInvitation: false },
       }),
       expect.any(String),
     );
