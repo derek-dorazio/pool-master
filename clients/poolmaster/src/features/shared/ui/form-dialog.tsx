@@ -4,7 +4,7 @@ import { useNavigate } from "react-router";
 import type { z } from "zod";
 import type { WriteRequest } from "@/lib/api-writes";
 import { DialogActions } from "./dialog-actions";
-import { useFormEngine, type FormFieldBuilder, type FormFieldEntry, type FormOf, type FormSchema, type FormStart, type FormValues } from "./form";
+import { useFormEngine, type FormFieldEntry, type FormOf, type FormSchema, type FormStart } from "./form";
 import { RefusableFields } from "./form-refusal";
 import { Modal, ModalFooter } from "./modal-templates";
 import { ReadStates } from "./read-states";
@@ -33,7 +33,7 @@ type EachWithout<TProps, TKey extends PropertyKey> = TProps extends unknown ? Om
 type ReadingFormDialogProps<Schema extends FormSchema, TAnswer, TRequest extends WriteRequest, TReads extends Reads> = FormDialogFrame & EachWithout<Extract<FormOf<Schema, TAnswer, TRequest>, { goes?: undefined }>, "fields" | "request" | "values"> & {
   /** One read's generated query options, or several by name. They run only while the dialog is open. */
   reads: TReads;
-  fields: (field: FormFieldBuilder<FormValues<Schema>>, data: ReadsData<TReads>) => readonly FormFieldEntry[];
+  fields: (field: Parameters<FormOf<Schema, TAnswer, TRequest>["fields"]>[0], data: ReadsData<TReads>) => readonly FormFieldEntry[];
   /** What the form starts from, as the read states it. It places what the read answered, and decides nothing. */
   values: (data: ReadsData<TReads>) => FormStart<Schema>;
   request: (values: z.output<Schema>, data: ReadsData<TReads>) => TRequest;

@@ -776,8 +776,6 @@ export type FormEngine = {
   holdKeyboard: () => void;
   /** Puts the keyboard on the first field that takes it, for a frame whose fields arrive after it opened. */
   focusFirstField: () => void;
-  /** For a frame that needs a value as it is typed. */
-  form: UseFormReturn<FormValues<Schema>, unknown, z.output<Schema>>;
   /** Whether a value of the case in force differs from what the form started from. */
   isChanged: boolean;
 };
