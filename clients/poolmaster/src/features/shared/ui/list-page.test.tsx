@@ -4,12 +4,14 @@ import userEvent from "@testing-library/user-event";
 import type { ComponentProps, ReactNode } from "react";
 import { MemoryRouter, useLocation, useNavigate } from "react-router";
 import { describe, expect, it, vi } from "vitest";
+import { z } from "zod";
 import { getContestOptions, listCurrentContestsOptions } from "@/lib/api";
 import { apiWrite } from "@/lib/api-writes";
 import { ApiError } from "@/lib/errors";
 import { bindApiMocks } from "@/test/msw-api";
 import { actionOf } from "./action-of";
 import type { DataGridColumns } from "./data-grid-filters";
+import { FormDialog } from "./form-dialog";
 import { ListPage } from "./list-page";
 import { ListSection } from "./list-section";
 import { Modal } from "./modal-templates";
@@ -381,6 +383,47 @@ describe("ListPage", () => {
     expect(screen.getAllByRole("link", { name: "Create pool" })).toHaveLength(1);
     expect(within(screen.getByTestId("pools-header-actions")).getAllByRole("link").map((link) => link.textContent)).toEqual(["Types", "Create pool"]);
     expect(screen.getByTestId("pools-create")).toHaveAttribute("href", "/pools/new");
+  });
+
+  it("holds a row's edit dialog on the loading line while the list is read again, and opens it on the latest answer, never the one left from before a save", async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    client.setQueryData(["pools"], { pools: [{ id: "pool-1", name: "Before the save" }] });
+    void client.invalidateQueries({ queryKey: ["pools"], refetchType: "none" });
+    let answer: (pools: { pools: Pool[] }) => void = () => undefined;
+    const read = readOf(() => new Promise<{ pools: Pool[] }>((resolve) => { answer = resolve; }));
+    const write = apiWrite(() => ({ mutationFn: (request: { body: { name: string } }) => Promise.resolve(request.body) }), { invalidates: () => [], log: { feature: "list-page-test", action: "pool.rename" } });
+    /** Edits a pool's name from the list's own answer, as a row's dialog on a list that already holds it does. */
+    function RenamePool({ close, rowId }: { close: () => void; rowId: string }) {
+      const { data: pool } = useQuery({ ...read, staleTime: Number.POSITIVE_INFINITY, select: ({ pools }) => pools.find(({ id }) => id === rowId) });
+      if (pool === undefined) return null;
+      return (
+        <FormDialog
+          fields={(field) => [field.text("name", { label: "Pool name" })]}
+          onClose={close}
+          open
+          request={(body) => ({ body })}
+          schema={z.object({ name: z.string().min(1).max(40) })}
+          testId="rename-pool"
+          title="Rename pool"
+          values={{ name: pool.name }}
+          write={write}
+        />
+      );
+    }
+    render(
+      <QueryClientProvider client={client}>
+        <MemoryRouter initialEntries={["/pools?grid-row=pool-1"]}>
+          {listPage({ read, row: { dialog: (rowId, close) => <RenamePool close={close} rowId={rowId} /> } })}
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    expect(await screen.findByTestId("rename-pool-loading")).toBeVisible();
+    expect(screen.queryByLabelText("Pool name")).not.toBeInTheDocument();
+
+    answer({ pools: [{ id: "pool-1", name: "After the save" }] });
+
+    expect(await screen.findByLabelText("Pool name")).toHaveValue("After the save");
   });
 
   it("opens the create dialog from the one Create button and closes it when the dialog says so", async () => {
