@@ -573,8 +573,10 @@ administration area (root admin included), reusing the same shared components.
    §2): its filter ticks values, matching exactly, and it sorts in that order. Numbers sit
    right-aligned in even-width figures. A date column states its direction (past, future or
    both), which decides its quick list, and its format (month as a word, the default, or as a
-   number); dates follow the member's locale, zone and clock, padded so the rows line up, and a
-   date range shows both ends with both years. A line above the grid names each filter in force
+   number); dates follow the member's locale, zone and clock, and a date range shows both ends
+   with both years. Only a grid pads a date's parts ("Jan 09, 2027"), so its rows line up.
+   Anywhere else a date reads as words do, "Jan 9, 2027", and a time names its zone,
+   "Jan 9, 2027, 8:00 PM EST". The shared pieces write both; a page formats neither. A line above the grid names each filter in force
    with Clear all filters.
 8. **Summary first.** A landing page leads with what needs the member now (the
    next contest to enter, with its cutoff), then live standings, then their own
