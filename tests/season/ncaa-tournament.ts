@@ -378,10 +378,12 @@ export async function playNcaaTournament(dialect: NcaaTournamentDialect, started
   const since = new Date();
   await syncScores(active, [eventId]);
   const finalSlot = slotOfKind('FINAL');
-  await automaticResettleDueNow(finalSlot.id);
-  await awaitJobsIdle(active.admin, since);
   // The correction of a settled final is raised for the root admin, about the final's slot.
   expect(unexpected(await openFindings(active.admin), tournament).map((finding) => [finding.kind, finding.slot])).toEqual([['RESULT_CHANGED_AFTER_SETTLEMENT', finalSlot.name]]);
+  await automaticResettleDueNow(finalSlot.id);
+  await awaitJobsIdle(active.admin, since);
+  // The slot's settle job took every contest's results in at the corrected revision, so its close resolved the finding (#4553).
+  expect(unexpected(await openFindings(active.admin), tournament)).toEqual([]);
   await check();
 }
 
