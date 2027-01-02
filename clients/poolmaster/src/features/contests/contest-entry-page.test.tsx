@@ -1191,6 +1191,80 @@ describe('ContestEntryPage — selection rules the server enforces', () => {
       expect(submitContestEntryMock).not.toHaveBeenCalled();
     });
 
+    it('holds Submit on a full lineup while a swap is still saving, sends nothing on a press of it, and frees it once the pick has answered', async () => {
+      primeCommonMocks();
+      const swapGroups = (held: string) => [{
+        groupId: 'tier-1',
+        groupName: 'Tier 1',
+        groupNumber: 1,
+        picksFromGroup: 1,
+        selectedParticipantIds: [held],
+        participants: [buildGolfParticipant('sep-1', 'Scottie Scheffler', 1, held === 'sep-1'), buildGolfParticipant('sep-2', 'Rory McIlroy', 2, held === 'sep-2')],
+      }];
+      getSelectionStateMock.mockResolvedValue({ data: selectionStateWithStatus('DRAFT', swapGroups('sep-1')) });
+      const swap = createDeferred<ReturnType<typeof pickAnswer>>();
+      selectContestPickMock.mockImplementation(() => swap.promise);
+
+      renderContestEntryPage();
+
+      // A full lineup: Submit is free until a pick is on its way.
+      expect(await screen.findByTestId('contest-entry-finish-save')).not.toHaveAttribute('aria-disabled');
+      fireEvent.click(screen.getByTestId('contest-entry-participant-sep-2'));
+      await waitFor(() => expect(screen.getByTestId('contest-entry-finish-save')).toHaveAttribute('aria-disabled', 'true'));
+      fireEvent.click(screen.getByTestId('contest-entry-finish-save'));
+      expect(submitContestEntryMock).not.toHaveBeenCalled();
+
+      await act(async () => {
+        swap.resolve(pickAnswer(['sep-2']));
+        await swap.promise;
+      });
+      await waitFor(() => expect(screen.getByTestId('contest-entry-finish-save')).not.toHaveAttribute('aria-disabled'));
+      expect(submitContestEntryMock).not.toHaveBeenCalled();
+      selectContestPickMock.mockReset();
+    });
+
+    it('holds a submitted entry\'s Save, with a name typed, while a pick is still saving', async () => {
+      primeCommonMocks();
+      getSelectionStateMock.mockResolvedValue({ data: { ...selectionStateWithStatus('SUBMITTED'), tiebreakerValue: -4 } });
+      const giveBack = createDeferred<ReturnType<typeof pickAnswer>>();
+      unselectContestPickMock.mockImplementation(() => giveBack.promise);
+
+      renderContestEntryPage();
+
+      fireEvent.change(await screen.findByTestId('contest-entry-finish-entryName'), { target: { value: 'Sunday Charge' } });
+      expect(screen.getByTestId('contest-entry-finish-save')).toBeEnabled();
+      fireEvent.click(screen.getByTestId('contest-entry-participant-sep-1'));
+      await waitFor(() => expect(screen.getByTestId('contest-entry-participant-sep-1')).toHaveAttribute('aria-busy', 'true'));
+      fireEvent.click(screen.getByTestId('contest-entry-finish-save'));
+      expect(updateContestEntryMock).not.toHaveBeenCalled();
+
+      await act(async () => {
+        giveBack.resolve(pickAnswer(['sep-1'], { entryStatus: 'SUBMITTED' }));
+        await giveBack.promise;
+      });
+      unselectContestPickMock.mockReset();
+      // Once the pick has answered, the same press saves the name.
+      fireEvent.click(screen.getByTestId('contest-entry-finish-save'));
+      await waitFor(() => expect(updateContestEntryMock).toHaveBeenCalledTimes(1));
+    });
+
+    it('reads the entry\'s room again after a saved name, so the room held is the one sent after the save', async () => {
+      primeCommonMocks();
+      getSelectionStateMock.mockResolvedValue({ data: { ...selectionStateWithStatus('SUBMITTED'), tiebreakerValue: -4 } });
+      updateContestEntryMock.mockResolvedValue({ data: { entry: { id: 'entry-1', name: 'Sunday Charge', tiebreakerValue: -4 } } });
+
+      const { queryClient } = renderContestEntryPage();
+
+      fireEvent.change(await screen.findByTestId('contest-entry-finish-entryName'), { target: { value: 'Sunday Charge' } });
+      const readsBefore = getSelectionStateMock.mock.calls.length;
+      getSelectionStateMock.mockResolvedValue({ data: { ...selectionStateWithStatus('SUBMITTED'), tiebreakerValue: -4, selectedEntryName: 'Sunday Charge (room)' } });
+      fireEvent.click(screen.getByTestId('contest-entry-finish-save'));
+
+      await waitFor(() => expect(getSelectionStateMock.mock.calls.length).toBeGreaterThan(readsBefore));
+      await waitFor(() => expect(queryClient.getQueryData(getSelectionStateQueryKey({ path: { contestId: 'contest-1' }, query: { entryId: 'entry-1' } }))).toMatchObject({ selectedEntryName: 'Sunday Charge (room)' }));
+      expect(screen.getByTestId('contest-entry-finish-entryName')).toHaveValue('Sunday Charge');
+    });
+
     it('puts the picks first, then the entry name, the tiebreaker and one Submit for the whole entry outside the tiebreaker', async () => {
       primeCommonMocks();
       getSelectionStateMock.mockResolvedValue({ data: selectionStateWithStatus('DRAFT') });
@@ -1627,6 +1701,43 @@ describe('ContestEntryPage — a contest of two events', () => {
     expect(await screen.findByText('Xander Schauffele')).toBeInTheDocument();
     expect(screen.getByTestId('contest-entry-event-switcher')).toHaveValue('event-2');
     expect(screen.getByTestId('contest-entry-status')).toHaveAccessibleName('Entry status: Not submitted');
+  });
+
+  it('marks the event on screen with its room\'s own status where that differs from the entry\'s, and the other event with the entry\'s', async () => {
+    primeTwoEventMocks();
+    // Week 1's room has gone back to draft (a pick given back); the entry read still says Submitted.
+    getSelectionStateMock.mockImplementation(({ query }: { query?: { sportEventId?: string } }) => {
+      const room = eventRoom(query?.sportEventId ?? 'event-1');
+      return Promise.resolve({ data: { ...room, entries: room.entries.map((entry) => ({ ...entry, status: 'DRAFT' })) } });
+    });
+
+    renderContestEntryPage();
+
+    const switcher = await screen.findByTestId('contest-entry-event-switcher');
+    expect(within(switcher).getAllByRole('option').map((option) => option.textContent)).toEqual(['Week 1, Not submitted', 'Week 2, Not submitted']);
+    expect(screen.getByTestId('contest-entry-status')).toHaveAccessibleName('Entry status: Not submitted');
+  });
+
+  it('replaces only the submitted event\'s room with the submit\'s answer, leaving the other event\'s room as it was read', async () => {
+    primeTwoEventMocks();
+    const submitted = { ...eventRoom('event-2'), entries: [{ id: 'entry-1', userId: 'user-1', name: 'Birdie Hunters Entry 1', status: 'SUBMITTED' }] };
+    submitContestEntryMock.mockResolvedValue({ data: submitted });
+    const { queryClient } = renderContestEntryPage();
+    const roomOf = (sportEventId?: string) => queryClient.getQueryData(getSelectionStateQueryKey({
+      path: { contestId: 'contest-1' },
+      query: { entryId: 'entry-1', ...(sportEventId !== undefined && { sportEventId }) },
+    }));
+
+    fireEvent.change(await screen.findByTestId('contest-entry-event-switcher'), { target: { value: 'event-2' } });
+    expect(await screen.findByText('Xander Schauffele')).toBeInTheDocument();
+    fireEvent.change(screen.getByTestId('contest-entry-finish-tiebreakerValue'), { target: { value: '-12' } });
+    fireEvent.click(screen.getByTestId('contest-entry-finish-save'));
+    expect(await screen.findByTestId('contest-page')).toBeInTheDocument();
+
+    // The room first read, week 1's, is still week 1's; week 2's is the answer.
+    expect(roomOf()).toMatchObject({ sportEventId: 'event-1', entries: [{ status: 'SUBMITTED' }] });
+    expect(roomOf()).toMatchObject({ selectionGroups: [{ selectedParticipantIds: ['sep-11'] }] });
+    expect(roomOf('event-2')).toMatchObject({ sportEventId: 'event-2', entries: [{ status: 'SUBMITTED' }], selectionGroups: [{ selectedParticipantIds: ['sep-21'] }] });
   });
 
   it('submits the shown event\'s picks through that event\'s submit, not the first event\'s', async () => {
