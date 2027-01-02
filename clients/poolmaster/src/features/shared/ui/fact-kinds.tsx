@@ -4,10 +4,11 @@ import type { AnchorHTMLAttributes, ComponentProps, ReactNode } from "react";
 import { Link } from "react-router";
 import type { AsOf } from "@/lib/timed-read";
 import { cn, PHONE_REACH } from "./class-names";
-import { formatGridDate, formatMonthYearDisplay, type DateDisplayFormat } from "./date-time-format";
+import { formatFactDate, formatMonthYearDisplay, type DateDisplayFormat } from "./date-time-format";
 import { DateDisplay } from "./date-time";
 import { DetailsPeek, type DetailsPeekProps } from "./details-peek";
 import { useDisplayPreferences } from "./display-preferences";
+import { useLinedUpDates } from "./lined-up-dates";
 import { EnumBadge } from "./enum-badge";
 import type { TonedEnum } from "./enum-tones";
 import { HelpTip, type WordsHelp } from "./help-tip";
@@ -114,6 +115,7 @@ type FactValueProps = {
  * Do not use it for: a page, which gives its facts to the shared piece that shows them.
  */
 export function FactValue({ fact, isOneLine = false, linkProps, testId }: FactValueProps): ReactNode {
+  const isLinedUp = useLinedUpDates();
   const preferences = useDisplayPreferences();
   switch (fact.kind) {
     case "text":
@@ -140,11 +142,11 @@ export function FactValue({ fact, isOneLine = false, linkProps, testId }: FactVa
       return fact.value === null ? null : displayString(fact.value ? "page.shared.factYes" : "page.shared.factNo");
     case "date":
     case "datetime":
-      return formatGridDate(fact.value, { format: fact.format ?? "words", withTime: fact.kind === "datetime" }, preferences) || fact.blank;
+      return formatFactDate(fact.value, { format: fact.format ?? "words", isLinedUp, withTime: fact.kind === "datetime" }, preferences) || fact.blank;
     case "dateRange": {
       const { blank, format = "words", value } = fact;
       if (!value?.start && !value?.end) return blank;
-      const end = (date: string | null) => formatGridDate(date, { format, withTime: false }, preferences) || "…";
+      const end = (date: string | null) => formatFactDate(date, { format, isLinedUp, withTime: false }, preferences) || "…";
       return `${end(value.start)} – ${end(value.end)}`;
     }
     case "status":
