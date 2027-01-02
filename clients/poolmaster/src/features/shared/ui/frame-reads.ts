@@ -11,8 +11,8 @@ const LATEST: FrameAnswers = { status: "latest" };
 const READING_AGAIN: FrameAnswers = { status: "readingAgain" };
 
 /**
- * Where the answers of the page frames around a piece stand (`Page`, `PageByRead` and the frames
- * built on `PageOverReads`), for a piece that takes an answer once. `FormPage` and `FormDialog` read it: a form
+ * Where the answers of the frames around a piece stand (`Page`, `PageByRead` and the frames
+ * built on `PageOverReads`, and a list around its row's dialog), for a piece that takes an answer once. `FormPage` and `FormDialog` read it: a form
  * starts from its values one time, so it opens only on answers that are the latest. The frame
  * states it in the same draw that hands its body the data, so the two never disagree. `latest`
  * outside a frame that reads, so a form under no frame that reads is the only one that opens

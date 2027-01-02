@@ -115,7 +115,9 @@ type FormDialogProps<Schema extends FormSchema, TAnswer, TRequest extends WriteR
  *   it stands open with the same loading line, or the failed line with Try again, until the page's
  *   answers are the latest, and starts from those: never from an answer left from before a save.
  *   A screen does nothing for this and cannot turn it off. It covers the reads of the page frame
- *   (`Page`, `PageByRead`); values from a read the screen makes any other way are not waited for.
+ *   (`Page`, `PageByRead`) and, for a row's dialog, of its list (`ListPage`, `ListSection`); values
+ *   from a read the screen makes any other way are not waited for. A form that `creates` starts
+ *   from nothing that was read, so it opens at once.
  * - A refusal's details: a refusal the API says is about one field the form draws is said under
  *   that field (the form reads `refusedFieldOf`, never a code); a step the refusal offers is the
  *   message's one link when the screen gives `offerTo`, its route for the step.
@@ -155,7 +157,8 @@ function PlainFormDialog<Schema extends FormSchema, TAnswer, TRequest extends Wr
   // Its values are the page's: it opens only once the page's answers are the latest, as a form page does.
   const answers = use(FrameReads);
   // Set by the first draw on the latest answers, so nothing typed is ever lost to a later read.
-  const [hasOpened, setHasOpened] = useState(answers.status === "latest");
+  // A form for a new thing starts from nothing the page read, so it has nothing to wait for.
+  const [hasOpened, setHasOpened] = useState(answers.status === "latest" || formOf.creates !== undefined);
   if (!hasOpened && answers.status === "latest") setHasOpened(true);
   const waitsOn = hasOpened || answers.status === "latest" ? null : answers;
   // The fields arrive after the dialog opened only if it has waited.

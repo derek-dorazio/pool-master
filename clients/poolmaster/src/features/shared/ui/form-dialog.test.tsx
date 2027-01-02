@@ -642,6 +642,37 @@ describe("FormDialog that takes its values from the page", () => {
     const box = await screen.findByLabelText("Team name");
     expect(box).toHaveValue("After the save");
     await waitFor(() => expect(box).toHaveFocus());
+
+    // Having waited once, it never waits again: the page reads again and what is typed stays.
+    fireEvent.change(box, { target: { value: "Typed since" } });
+    act(() => void client.invalidateQueries({ queryKey: ["team"] }));
+    await waitFor(() => expect(answers).toHaveLength(3));
+
+    expect(screen.getByLabelText("Team name")).toHaveValue("Typed since");
+  });
+
+  it("opens a form for a new thing at once while the page is reading again, since it starts from nothing that was read", async () => {
+    const answers: ((team: Team) => void)[] = [];
+    const client = new QueryClient();
+    // The page holds an earlier answer and is reading again, for as long as the test runs.
+    client.setQueryData(["team"], { name: "Big Dawgs" });
+    void client.invalidateQueries({ queryKey: ["team"], refetchType: "none" });
+    const write = apiWrite(() => ({ mutationFn: (request: { body: Team }) => Promise.resolve(request.body) }), { invalidates: () => [], log });
+    render(
+      <QueryClientProvider client={client}>
+        <DataMemoryRouter>
+          <Page header={() => ({ title: "Teams" })} reads={queryOptions({ queryKey: ["team"], queryFn: () => new Promise<Team>((resolve) => { answers.push(resolve); }), retry: false })} testId="teams-page" wayBack={{ back: { label: "Back", to: "/" } }}>
+            {() => (
+              <FormDialog creates="Create team" fields={(field) => [field.text("name", { label: "Team name" })]} onClose={() => undefined} open request={(body) => ({ body })} schema={zName} testId="create" title="Create team" values={{ name: "" }} write={write} />
+            )}
+          </Page>
+        </DataMemoryRouter>
+      </QueryClientProvider>,
+    );
+    await waitFor(() => expect(answers).toHaveLength(1));
+
+    expect(screen.getByLabelText("Team name")).toBeVisible();
+    expect(screen.queryByTestId("create-loading")).not.toBeInTheDocument();
   });
 
   it("keeps what is being typed when the page reads again after the dialog has opened", async () => {
