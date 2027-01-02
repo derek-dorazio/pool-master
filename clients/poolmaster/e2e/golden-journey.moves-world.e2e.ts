@@ -434,13 +434,13 @@ test.describe('the member journey, acts 1-3', () => {
       await page.getByTestId('commissioner-tools-settings-championships').click();
       await page.getByTestId('edit-championships-points-TOP_TEN').click();
       await expect(page.getByTestId('championship-points-preview-1st')).toContainText('25');
-      const settings = await submitAndRead<{ league: { platformPointsProfileId: string } }>(
+      await submitAndRead(
         page,
         'edit-championships-save',
         'PUT',
         `/api/v1/leagues/${state.leagueId}/championship-settings`,
       );
-      expect(settings.league.platformPointsProfileId).toEqual(expect.any(String));
+      // The league no longer names its profile (#4267): the settings, read again, say which points it is on.
       await page.getByTestId('commissioner-tools-settings-championships').click();
       await expect(page.getByTestId('edit-championships-points-TOP_TEN')).toHaveAttribute('aria-checked', 'true');
     });
