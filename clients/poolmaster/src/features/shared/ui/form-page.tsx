@@ -170,8 +170,7 @@ export function FormPage<Schema extends FormSchema, TAnswer, TRequest extends Wr
   useEffect(() => {
     if (!isChanged && !isBusy) isDone.current = false;
   }, [isChanged, isBusy]);
-  // Asked at the moment of leaving, so it sees a change made since the last draw. A link pressed
-  // while the save is running is held like every other control.
+  // Every change draws the form again, so this knows of the last one. A link pressed while the save is running is held like every other control.
   const blocker = useBlocker(() => !isDone.current && (isBusy || isChanged));
   useEffect(() => {
     stopped.current = blocker;
