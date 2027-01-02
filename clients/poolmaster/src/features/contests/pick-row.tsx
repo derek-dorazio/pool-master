@@ -124,7 +124,8 @@ type PickListFrame = {
   /**
    * The list is one of several that fold, such as a lineup's tiers: it starts closed behind a row
    * that shows its title and progress, and opens on a press. Which list to open is never chosen for
-   * the member. Several stand in a `SectionStack`.
+   * the member. Several stand in a `SectionStack` in a card with no padding. A `locked` list is only
+   * read, so it never folds.
    */
   folds?: boolean;
   /**
@@ -165,7 +166,9 @@ const SPOKEN_AFTER_MS = 600;
  * several can be picked; `locked`, it is a plain list of `LockedPickRow`s.
  *
  * `folds` puts the list behind a row that opens it. The row shows the title and progress and is
- * spoken by the same words the open list is named by; the list under it then says only its title.
+ * spoken by the same words an unfolded list is named by. The row is then the list's title and the card
+ * its frame, so the list under it draws neither again: its columns' headings, then its rows from edge
+ * to edge. A `locked` list stands open whatever `folds` says.
  *
  * `search`, with `rows` in place of `children`, puts a name search above the rows of a long list
  * (a budget lineup's whole field). The list owns the box, the narrowing and the words when nothing
@@ -174,7 +177,8 @@ const SPOKEN_AFTER_MS = 600;
  * from the API and never move. It matches the name alone, by the one rule a grid's search uses.
  * Not for a list of a few rows, nor for a filter by anything but the name.
  */
-export function PickList({ children, columns = [], folds = false, locked = false, progress, rows: searched, search, testId, title }: PickListProps) {
+export function PickList({ children, columns = [], folds: mayFold = false, locked = false, progress, rows: searched, search, testId, title }: PickListProps) {
+  const folds = mayFold && !locked;
   const [typed, setTyped] = useState('');
   const shown = searched?.filter((row) => hasTypedText(row.name, typed));
   const firstShown = shown?.[0]?.id;
@@ -201,16 +205,16 @@ export function PickList({ children, columns = [], folds = false, locked = false
   // The heading line is drawn only, so the list's name is where a screen reader hears how far along it is.
   const spokenName = progress === undefined ? title : displayString(PROGRESS_WORDS[progress.says].spoken, { title, picked: progress.picked, total: progress.picksFromGroup });
   const drawnTitle = progressWords === undefined ? title : displayString('page.contests.pickListTitleProgress', { title, progress: progressWords });
-  // The row a folded list stands behind has said how far along it is, so the list says only what it is.
+  // The row a folded list stands behind has said how far along it is, so the list's name is only its title.
   const listName = folds ? title : spokenName;
-  const heading = (
+  const heading = folds && columns.length === 0 ? null : (
     <div aria-hidden="true" className="border-b border-border px-3 py-2" data-testid={`${testId}-heading`}>
     <Text as="div" variant="label">
-    {/* On a phone the title has a line of its own, whole, and the columns' headings stand under it. */}
+    {/* On a phone the title has a line of its own, whole, and the columns' headings stand under it. Behind a row that says the title, the headings have the line to themselves. */}
     <span className="flex items-center gap-x-3 gap-y-1 max-sm:flex-wrap max-sm:justify-end">
       {/* Stands where a row's check box or padlock is, so the title starts above the names. */}
       <span className={locked ? 'w-4 flex-none' : 'w-5 flex-none'} />
-      <span className="min-w-0 flex-1 sm:truncate max-sm:basis-[calc(100%-2rem)] max-sm:[overflow-wrap:anywhere]">{folds ? title : drawnTitle}</span>
+      {folds ? <span className="flex-1" /> : <span className="min-w-0 flex-1 sm:truncate max-sm:basis-[calc(100%-2rem)] max-sm:[overflow-wrap:anywhere]">{drawnTitle}</span>}
       {columns.slice(0, 3).map((column, at) => <span className={factColumn(at)} key={column}>{column}</span>)}
     </span>
     </Text>
@@ -247,7 +251,7 @@ export function PickList({ children, columns = [], folds = false, locked = false
     </div>
   );
   const list = (
-    <div className="overflow-hidden rounded-lg border border-border bg-background" data-testid={testId}>
+    <div className={folds ? 'bg-background' : 'overflow-hidden rounded-lg border border-border bg-background'} data-testid={testId}>
       {searchBox}
       {heading}
       {/* The padlocks are silent: the list says once that it is locked. */}

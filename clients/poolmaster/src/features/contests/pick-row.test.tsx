@@ -97,6 +97,22 @@ describe('PickRow: one compact line for a participant a member picks from', () =
     expect(within(screen.getByRole('group', { name: 'Tier 1' })).getByTestId('aberg')).toBeInTheDocument();
   });
 
+  it('says its title and progress only in the row it folds behind, and its column headings in the open list', () => {
+    within1(<PickList columns={['Rank', 'Odds']} folds progress={{ picked: 1, picksFromGroup: 2, says: 'saved' }} testId="tier" title="Tier 1"><PickRow isPicked name="Ludvig Åberg" press={trial()} testId="aberg" /></PickList>);
+    fireEvent.click(screen.getByTestId('tier-fold-toggle'));
+
+    expect(screen.getByTestId('tier-heading')).toHaveTextContent(/^RankOdds$/);
+    expect(screen.getAllByText(/Tier 1/)).toHaveLength(1);
+  });
+
+  it('never folds a locked list: its picks are read with nothing to open', () => {
+    within1(<PickList folds locked progress={{ picked: 1, picksFromGroup: 1, says: 'saved' }} testId="tier" title="Tier 1"><LockedPickRow name="Ludvig Åberg" testId="aberg" /></PickList>);
+
+    expect(screen.getByTestId('aberg')).toBeVisible();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    expect(screen.getByTestId('tier-heading')).toHaveTextContent('Tier 1 · 1/1 saved');
+  });
+
   it('stays open when a pick in it moves its progress, and says the progress once', () => {
     const list = (picked: number) => (
       <QueryClientProvider client={new QueryClient()}>
