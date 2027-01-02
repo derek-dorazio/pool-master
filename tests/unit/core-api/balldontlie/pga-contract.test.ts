@@ -5,11 +5,9 @@ import {
   pgaPlayerSummarySchema,
   pgaResultRoundSchema,
   pgaTeeGroupListSchema,
-  pgaTournamentCompetitorListSchema,
   pgaTournamentCompetitorSchema,
   pgaTournamentCourseSchema,
   pgaTournamentListSchema,
-  pgaTournamentResultListSchema,
   pgaTournamentResultSchema,
   pgaTournamentRoundSchema,
   pgaTournamentSchema,
@@ -17,7 +15,7 @@ import {
 import { toGolfRoundUpdates } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/pga-mapping';
 import { balldontliePaginationSchema } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-client';
 import { contractGapsAgainst } from '../../../support/balldontlie-contract-gaps';
-import { describeErrors, loadVendorSpec, readBalldontlieFixture } from '../../../support/balldontlie-vendor-spec';
+import { describeErrors, loadVendorSpec, readBalldontlieFixture, vendorListOf } from '../../../support/balldontlie-vendor-spec';
 import { BALLDONTLIE_PATHS } from '../../../../packages/core-api/src/modules/ingestion/adapters/balldontlie/balldontlie-endpoints';
 
 /**
@@ -43,11 +41,11 @@ describe('BALLDONTLIE PGA fixtures', () => {
   const fixtures: Array<[file: string, path: string, adapterSchema: z.ZodType]> = [
     ['doc-example-tournaments.json', '/pga/v2/tournaments', pgaTournamentListSchema],
     ['tournaments-2026.json', '/pga/v2/tournaments', pgaTournamentListSchema],
-    ['doc-example-tournament-competitors.json', '/pga/v2/tournament_competitors', pgaTournamentCompetitorListSchema],
-    ['tournament-competitors-41.json', '/pga/v2/tournament_competitors', pgaTournamentCompetitorListSchema],
-    ['doc-example-tournament-results.json', '/pga/v2/tournament_results', pgaTournamentResultListSchema],
-    ['tournament-results-41-live.json', '/pga/v2/tournament_results', pgaTournamentResultListSchema],
-    ['tournament-results-40-final.json', '/pga/v2/tournament_results', pgaTournamentResultListSchema],
+    ['doc-example-tournament-competitors.json', '/pga/v2/tournament_competitors', vendorListOf(pgaTournamentCompetitorSchema)],
+    ['tournament-competitors-41.json', '/pga/v2/tournament_competitors', vendorListOf(pgaTournamentCompetitorSchema)],
+    ['doc-example-tournament-results.json', '/pga/v2/tournament_results', vendorListOf(pgaTournamentResultSchema)],
+    ['tournament-results-41-live.json', '/pga/v2/tournament_results', vendorListOf(pgaTournamentResultSchema)],
+    ['tournament-results-40-final.json', '/pga/v2/tournament_results', vendorListOf(pgaTournamentResultSchema)],
     ['players.json', '/pga/v1/players', pgaPlayerListSchema],
     ['doc-example-tee-times.json', '/pga/v2/tee_times', pgaTeeGroupListSchema],
     ['tee-times-41.json', '/pga/v2/tee_times', pgaTeeGroupListSchema],
@@ -168,10 +166,10 @@ describe('BALLDONTLIE PGA places', () => {
     if (!tournament) throw new Error(`no tournament ${String(tournamentId)} in the vendored list`);
     const raw = readBalldontlieFixture('pga', file);
     const numeric = z.object({ data: z.array(z.object({ position_numeric: z.number().nullable() })) }).parse(raw);
-    return pgaTournamentResultListSchema.parse(raw).data.map((result, index) => ({
+    return vendorListOf(pgaTournamentResultSchema).parse(raw).data.map((result, index) => ({
       position: result.position,
       positionNumeric: numeric.data[index].position_numeric,
-      places: toGolfRoundUpdates(tournament, [result], BALLDONTLIE_PATHS.pga.results).map((update) => update.place ?? null),
+      places: toGolfRoundUpdates(tournament, result, BALLDONTLIE_PATHS.pga.results).map((update) => update.place ?? null),
     }));
   });
 

@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { readDocumentSet, shiftedDocument, weeksFrom, type TestDataDocument } from '@poolmaster/test-data-documents';
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { AdminOverrideFact, AdminOverrideKind, AdminOverrideStatus, GameSideStatus, MatchStatus, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingStatus, ProviderSyncKind, ProviderSyncStart, SeasonScheduleState, SeasonSlotStatus, Sport, SportEventStatus, StartPrecision, ValuationSource } from '@poolmaster/shared/domain';
+import { AdminOverrideFact, AdminOverrideKind, AdminOverrideStatus, BackgroundJobStatus, GameSideStatus, JobErrorType, MatchStatus, ProviderCode, ProviderSyncFindingKind, ProviderSyncFindingStatus, ProviderSyncKind, ProviderSyncRunStatus, ProviderSyncStart, SeasonScheduleState, SeasonSlotStatus, Sport, SportEventStatus, StartPrecision, SyncRowFailureReason, SyncWriteDisposition, SyncWriteSubject, ValuationSource } from '@poolmaster/shared/domain';
 import { SportLeagueParticipantListResponseSchema, ProviderDocumentSchema, ProviderLeagueResponseSchema, ProviderSyncRunDetailDtoSchema, SportEventOverviewResponseSchema, SportLeagueSyncListResponseSchema, SyncableProviderLeagueListResponseSchema, SyncProvidersResponseSchema, type FieldRowAdminActionsResponse, type ProviderDocumentWire, type RoundCallOffResponse, type ProviderIdentityMappingsResponse, PROVIDER_DOCUMENT_SHAPE_VERSIONS } from '@poolmaster/shared/dto';
 import { zProviderDocumentLoadResponse } from '@poolmaster/contract/sdk/schemas';
 import { zErrorEnvelope, zSportEventResponse, zSyncProviderChangeDto } from '@poolmaster/contract/sdk/schemas';
@@ -39,6 +39,8 @@ import {
 } from '../helpers';
 import { adaptersOver, seedUnit } from '../../support/adapters-over';
 import { TEST_PROVIDER_CALL_TUNING } from '../../support/system-config';
+import type { GolfRoundUpdate, LiveScoreResult } from '@poolmaster/shared/dto';
+import type { ProviderLiveScores } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 
 // The syncs a loaded document starts (#3282), on the shared app and real Postgres, each run as the
 // app's own background jobs with every job they queue in turn: the same events, field and scores
@@ -236,6 +238,116 @@ async function leftIn(sportLeagueId: string) {
   };
 }
 
+/** A golf scores document as a vendor's live read answers it: every golfer read, each with a round. */
+function golfScoresOf(scores: LiveScoreResult): ProviderLiveScores {
+  if (scores.category !== 'GOLF') throw new Error(`Expected GOLF scores, got ${scores.category}`);
+  return { ...scores, notStartedExternalIds: [], failedRows: [] };
+}
+
+describe('a row of a vendor\'s answer that does not read is a failed row of its sync, not a failed sync (#4494)', () => {
+  const GOOD_ROUND = { round: 1, strokes: 70, scoreToPar: -2, thru: 18, status: GameSideStatus.FINISHED } as const;
+  /** A round no golfer plays: minus one strokes. */
+  const UNREADABLE_ROUND = { ...GOOD_ROUND, strokes: -1 };
+
+  /** A synced golf tournament with its field written, whose vendor answers whatever `answer.rounds` and `answer.final` hold. */
+  async function vendorTournament() {
+    const prisma = getPrisma();
+    const admin = await createTestUser({ isRootAdmin: true });
+    const externalId = `open-${randomUUID().slice(0, 8)}`;
+    const documents = tournamentDocuments(VENDOR_LEAGUE_CODE, externalId, externalId);
+    const stamp = { providerCode: ProviderCode.BALLDONTLIE, sport: Sport.GOLF, providerLeagueCode: VENDOR_LEAGUE_CODE };
+    const events = ProviderDocumentSchema.parse(documents.events);
+    const field = ProviderDocumentSchema.parse(documents.field);
+    if (events.kind !== 'EVENTS' || field.kind !== 'FIELD') throw new Error('Expected the tournament\'s EVENTS and FIELD documents.');
+    const answer: { rounds: Record<string, Omit<GolfRoundUpdate, 'participantExternalId'>>; final: boolean } = { rounds: {}, final: false };
+    getProviderRegistry().register(fakeSportDataProvider({
+      providerCode: ProviderCode.BALLDONTLIE,
+      getUpcomingEvents: () => Promise.resolve(events.events.map((event) => ({ ...event, ...stamp }))),
+      getEventDetails: () => Promise.resolve({ ...field.event, ...stamp, failedRows: [], participants: field.event.participants.map((participant) => ({ ...participant, ...stamp })) }),
+      getLiveScores: () => Promise.resolve({
+        category: 'GOLF', externalEventId: externalId, final: answer.final, notStartedExternalIds: [], failedRows: [],
+        rounds: Object.entries(answer.rounds).map(([participantExternalId, round]) => ({ participantExternalId, ...round })),
+      }),
+    }));
+    const league = await syncedLeague(VENDOR_LEAGUE_CODE, ProviderCode.BALLDONTLIE);
+    await syncSlotsFor(prisma, { sportLeagueId: league.sportLeagueId, sportLeagueProviderMappingId: league.sportLeagueProviderMappingId, place: vendor(externalId), seasonIds: [league.sportLeagueSeasonId] });
+    const syncNow = async (path: string, payload: Record<string, unknown>) => expect((await runningEveryBackgroundJob(() => post(path, payload, admin.headers))).statusCode).toBe(202);
+    await syncNow(`/api/v1/ingestion/sport-leagues/${league.sportLeagueId}/events-sync`, {});
+    const event = await prisma.sportEvent.findFirstOrThrow({ where: { sportLeagueId: league.sportLeagueId }, select: { id: true } });
+    await syncNow(`/api/v1/ingestion/events/${event.id}/sync`, { kinds: ['FIELD'] });
+    await prisma.sportEvent.update({ where: { id: event.id }, data: { status: SportEventStatus.SCHEDULED } });
+    /** A root admin's Sync now of the scores: how its run and its job ended, with the run's failed rows. */
+    const syncScores = async () => {
+      await syncNow(`/api/v1/ingestion/events/${event.id}/sync`, { kinds: ['SCORES'] });
+      const run = await prisma.providerSyncRun.findFirstOrThrow({ where: { sportEventId: event.id, kind: ProviderSyncKind.SCORES }, orderBy: { createdAt: 'desc' }, select: { id: true, status: true, errorCount: true, backgroundJobId: true } });
+      const job = await prisma.backgroundJob.findUniqueOrThrow({ where: { id: expectDefined(run.backgroundJobId ?? undefined) }, select: { status: true, errorType: true, attempts: true } });
+      const res = await getApp().inject({ method: 'GET', url: `/api/v1/ingestion/sync-runs/${run.id}`, headers: withoutJsonBodyHeaders(admin.headers) });
+      expect(res.statusCode).toBe(200);
+      const rows = ProviderSyncRunDetailDtoSchema.parse(res.json()).details?.writeDiagnostics?.rows ?? [];
+      return { run: [run.status, run.errorCount], job, failed: rows.filter((row) => row.disposition === SyncWriteDisposition.FAILED).map((row) => [row.entityType, row.externalId, row.failureReason]) };
+    };
+    const scores = async () => (await leftIn(league.sportLeagueId)).scores.map((row) => [row.name, row.score]);
+    const findings = async () => (await prisma.providerSyncFinding.findMany({ where: { sportEventId: event.id }, select: { kind: true, syncKind: true, status: true, reasonCount: true }, orderBy: { kind: 'asc' } }))
+      .map((finding) => [finding.kind, finding.syncKind, finding.status, finding.reasonCount]);
+    return { answer, admin, sportEventId: event.id, syncScores, scores, findings };
+  }
+
+  it('writes the golfers it can read, records the other as FAILED with its reason, ends its run and its job completed with item errors, and raises one SYNC_ROWS_FAILED that the next clean sync resolves', async () => {
+    const { answer, syncScores, scores, findings } = await vendorTournament();
+    answer.rounds = { 'g-1': GOOD_ROUND, 'g-2': UNREADABLE_ROUND };
+
+    await expect(syncScores()).resolves.toMatchObject({
+      run: [ProviderSyncRunStatus.COMPLETED_WITH_ITEM_ERRORS, 1],
+      job: { status: BackgroundJobStatus.COMPLETED_WITH_ITEM_ERRORS },
+      failed: [[SyncWriteSubject.SPORT_EVENT_PARTICIPANT_STANDING, 'g-2', SyncRowFailureReason.UNREADABLE]],
+    });
+    expect(await scores()).toEqual([['Ada Stone', 70]]);
+    const open = [[ProviderSyncFindingKind.SYNC_ROWS_FAILED, ProviderSyncKind.SCORES, ProviderSyncFindingStatus.OPEN, 1]];
+    expect(await findings()).toEqual(open);
+
+    // The same answer again is the same finding, not a second one.
+    await syncScores();
+    expect(await findings()).toEqual(open);
+
+    answer.rounds = { 'g-1': GOOD_ROUND, 'g-2': { ...GOOD_ROUND, strokes: 72, scoreToPar: 0 } };
+    await expect(syncScores()).resolves.toMatchObject({ run: [ProviderSyncRunStatus.COMPLETED, 0], job: { status: BackgroundJobStatus.SUCCEEDED }, failed: [] });
+    expect(await scores()).toEqual([['Ada Stone', 70], ['Bea Lake', 72]]);
+    expect(await findings()).toEqual([[ProviderSyncFindingKind.SYNC_ROWS_FAILED, ProviderSyncKind.SCORES, ProviderSyncFindingStatus.RESOLVED, 1]]);
+  });
+
+  it('ends its run and its job Failed when no golfer reads, writes nothing, and is not run again by itself after a Sync now', async () => {
+    const { answer, syncScores, scores, findings } = await vendorTournament();
+    answer.rounds = { 'g-1': UNREADABLE_ROUND, 'g-2': UNREADABLE_ROUND };
+
+    await expect(syncScores()).resolves.toMatchObject({ run: [ProviderSyncRunStatus.FAILED, expect.any(Number)], job: { status: BackgroundJobStatus.FAILED, errorType: JobErrorType.NO_ITEM_DONE, attempts: 1 } });
+
+    expect(await scores()).toEqual([]);
+    expect(await findings()).toEqual([[ProviderSyncFindingKind.SYNC_FAILED, ProviderSyncKind.SCORES, ProviderSyncFindingStatus.OPEN, null]]);
+  });
+
+  it('does not finish the slot on the feed\'s final while a golfer\'s row fails, and finishes it once a root admin enters that golfer\'s round, though the row still fails', async () => {
+    const { answer, admin, sportEventId, syncScores, scores, findings } = await vendorTournament();
+    answer.rounds = { 'g-1': GOOD_ROUND, 'g-2': UNREADABLE_ROUND };
+    answer.final = true;
+    const feedFinalAt = async () => (await getPrisma().sportEventSlot.findFirstOrThrow({ where: { sportEventId }, select: { feedFinalAt: true } })).feedFinalAt;
+
+    await syncScores();
+    expect(await feedFinalAt()).toBeNull();
+
+    const golfer = await getPrisma().sportEventParticipant.findFirstOrThrow({ where: { sportEventId, participant: { name: 'Bea Lake' } }, select: { id: true } });
+    const entered = await runningEveryBackgroundJob(() => getApp().inject({
+      method: 'PATCH', url: `/api/v1/events/${sportEventId}/rounds/1/golf-scores/${golfer.id}`, headers: admin.headers,
+      payload: { strokes: 72, scoreToPar: 0, thru: 18, status: GameSideStatus.FINISHED, note: 'Scorecard checked with the tournament office.' },
+    }));
+    expect([entered.statusCode, entered.body]).toEqual([200, expect.any(String)]);
+    await expect(syncScores()).resolves.toMatchObject({ run: [ProviderSyncRunStatus.COMPLETED_WITH_ITEM_ERRORS, 1] });
+
+    expect(await feedFinalAt()).toBeInstanceOf(Date);
+    expect(await scores()).toEqual([['Ada Stone', 70], ['Bea Lake', 72]]);
+    expect(await findings()).toContainEqual([ProviderSyncFindingKind.SYNC_ROWS_FAILED, ProviderSyncKind.SCORES, ProviderSyncFindingStatus.OPEN, 1]);
+  });
+});
+
 describe('the syncs a loaded provider document starts (#3282)', () => {
   it('leave the same events, field, scores, sync runs, findings and jobs as the same events, field and scores answered by a vendor\'s adapter, and list the same participants on each league\'s participants read, while each league\'s syncs read names its provider: the push provider on load for the documents league, the vendor for the other (#3871)', async () => {
     const prisma = getPrisma();
@@ -255,8 +367,8 @@ describe('the syncs a loaded provider document starts (#3282)', () => {
     getProviderRegistry().register(fakeSportDataProvider({
       providerCode: vendorId,
       getUpcomingEvents: () => Promise.resolve(read(documents.events).events.map((event) => ({ ...event, ...stamp, providerLeagueCode: VENDOR_LEAGUE_CODE }))),
-      getEventDetails: () => Promise.resolve({ ...detail, ...stamp, providerLeagueCode: VENDOR_LEAGUE_CODE, participants: detail.participants.map((participant) => ({ ...participant, ...stamp })) }),
-      getLiveScores: () => Promise.resolve(read(documents.scores).scores),
+      getEventDetails: () => Promise.resolve({ ...detail, ...stamp, failedRows: [], providerLeagueCode: VENDOR_LEAGUE_CODE, participants: detail.participants.map((participant) => ({ ...participant, ...stamp })) }),
+      getLiveScores: () => Promise.resolve(golfScoresOf(read(documents.scores).scores)),
     }));
     const fromVendor = await syncedLeague(VENDOR_LEAGUE_CODE, ProviderCode.BALLDONTLIE);
     const fromDocuments = await syncedLeague(providerLeague.code, ProviderCode.POOLMASTER);
@@ -1087,23 +1199,33 @@ describe('an event whose one Season slot plays two of its rounds, loaded as docu
     expect(await getPrisma().adminOverride.count()).toBe(overridesBefore);
   });
 
-  it('refuses the slate for a round the slot does not have, loading no game and keeping the field, with GAMES_NOT_SYNCED', async () => {
+  it('sets aside each game naming a round the slot does not have and loads the others with the field, its run and its job completed with item errors and one SYNC_ROWS_FAILED finding (#4494)', async () => {
     const admin = await createTestUser({ isRootAdmin: true });
     const externalId = `draw-${randomUUID().slice(0, 8)}`;
     const league = await drawLeague(admin.headers, externalId);
     const thirdRound = drawDocuments(league.providerLeagueCode, externalId, (roundNumber) => (roundNumber === 2 ? 3 : roundNumber));
+    const whole = drawDocuments(league.providerLeagueCode, externalId, (roundNumber) => roundNumber);
+    const rowFindings = async () => Object.fromEntries((await getPrisma().providerSyncFinding.findMany({ where: { sportLeagueId: league.sportLeagueId }, select: { kind: true, status: true, reasonCount: true } })).map(({ kind, status, reasonCount }) => [kind, [status, reasonCount]]));
 
     await load(thirdRound.events, admin.headers);
     await load(thirdRound.field, admin.headers);
 
-    expect(await matchesLeftIn(league.sportLeagueId)).toEqual([]);
+    expect((await matchesLeftIn(league.sportLeagueId)).map(([roundNumber]) => roundNumber)).toEqual([1, 1]);
     expect(await getPrisma().sportEventParticipant.count({ where: { sportEvent: { sportLeagueId: league.sportLeagueId } } })).toBe(PLAYERS.length);
-    expect(await gamesFindings(league.sportLeagueId)).toEqual({ GAMES_NOT_SYNCED: ProviderSyncFindingStatus.OPEN });
-    const run = await getPrisma().providerSyncRun.findFirstOrThrow({ where: { sportLeagueId: league.sportLeagueId, kind: ProviderSyncKind.FIELD }, orderBy: { createdAt: 'desc' }, select: { id: true } });
+    const run = await getPrisma().providerSyncRun.findFirstOrThrow({ where: { sportLeagueId: league.sportLeagueId, kind: ProviderSyncKind.FIELD }, orderBy: { createdAt: 'desc' }, select: { id: true, status: true, errorCount: true, backgroundJobId: true } });
+    expect(run).toMatchObject({ status: ProviderSyncRunStatus.COMPLETED_WITH_ITEM_ERRORS, errorCount: 1 });
+    await expect(getPrisma().backgroundJob.findUniqueOrThrow({ where: { id: expectDefined(run.backgroundJobId) }, select: { status: true, itemErrorCount: true } })).resolves.toEqual({ status: BackgroundJobStatus.COMPLETED_WITH_ITEM_ERRORS, itemErrorCount: 0 });
     const read = await getApp().inject({ method: 'GET', url: `/api/v1/ingestion/sync-runs/${run.id}`, headers: admin.headers });
     expect(read.statusCode).toBe(200);
-    const warnings = ProviderSyncRunDetailDtoSchema.parse(read.json()).details?.jobPayload?.warnings ?? [];
-    expect(warnings.map(({ code, reasonCode }) => ({ code, reasonCode }))).toEqual([{ code: ProviderSyncFindingKind.GAMES_NOT_SYNCED, reasonCode: 'GAME_ROUND_NOT_IN_SLOT' }]);
+    const rows = ProviderSyncRunDetailDtoSchema.parse(read.json()).details?.writeDiagnostics?.rows ?? [];
+    expect(rows.filter((row) => row.disposition === SyncWriteDisposition.FAILED)).toEqual([expect.objectContaining({ failureReason: SyncRowFailureReason.ROUND_NOT_IN_SLOT, error: expect.stringContaining('round 3') })]);
+    expect(await rowFindings()).toEqual({ SYNC_ROWS_FAILED: [ProviderSyncFindingStatus.OPEN, 1] });
+
+    // The next clean sync writes the game and closes the finding.
+    await load(whole.field, admin.headers);
+
+    expect((await matchesLeftIn(league.sportLeagueId)).map(([roundNumber]) => roundNumber)).toEqual([1, 1, 2]);
+    expect(await rowFindings()).toEqual({ SYNC_ROWS_FAILED: [ProviderSyncFindingStatus.RESOLVED, 1] });
   });
 });
 
@@ -1498,7 +1620,7 @@ describe('a field league whose scores are loaded as documents while its events a
     getProviderRegistry().register(fakeSportDataProvider({
       providerCode: vendorId,
       getUpcomingEvents: () => Promise.resolve([{ ...detail.event, ...stamp }]),
-      getEventDetails: () => Promise.resolve({ ...detail.event, ...stamp, participants: field }),
+      getEventDetails: () => Promise.resolve({ ...detail.event, ...stamp, failedRows: [], participants: field }),
     }));
     const league = await syncedLeague(VENDOR_LEAGUE_CODE, ProviderCode.BALLDONTLIE);
     await syncSlotsFor(prisma, { sportLeagueId: league.sportLeagueId, sportLeagueProviderMappingId: league.sportLeagueProviderMappingId, place: vendor(externalId), seasonIds: [league.sportLeagueSeasonId] });

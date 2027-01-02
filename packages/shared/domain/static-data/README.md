@@ -24,6 +24,7 @@ with a deployment, by PR:
 - what actions a sync finding kind offers and which groups of kinds it is in
   (`provider-sync-finding-kind-definition.ts`), and what each of those actions changes
   (`provider-sync-finding-action-definition.ts`);
+- whether a sync's change row counts as one it failed to do (`sync-write-disposition-definition.ts`);
 - what an error code means, what kind of answer it is and whether the same request can succeed
   if sent again (`api-error-definition.ts`);
 - what a system email's category, plan feature and scope are, and the facts one email has of its

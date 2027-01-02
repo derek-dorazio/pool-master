@@ -35,6 +35,21 @@ export interface BalldontliePage<Row> {
   meta?: { next_cursor?: number | null };
 }
 
+/** A list response whose rows are not read yet: each is, on its own, against its own schema. */
+const untypedPageSchema = z.object({ data: z.array(z.unknown()), meta: balldontliePaginationSchema.optional() });
+
+/** A row of a list that could not be read: as the vendor sent it, and what was wrong with it. */
+export interface UnreadVendorRow {
+  raw: unknown;
+  issues: readonly string[];
+}
+
+/** A list read row by row (#4494): the rows that read, and beside them those that did not. */
+export interface VendorRows<Row> {
+  rows: Row[];
+  unread: UnreadVendorRow[];
+}
+
 /**
  * Where a read calls and how fast (#1997): the BALLDONTLIE Provider row's base URL and its plan's
  * limit (5 on the free plan, 60 on ALL-STAR, 600 on GOAT and All-Access), as the work making the
@@ -161,7 +176,9 @@ export class BalldontlieClient {
 
   /**
    * Every page of a cursor-paginated list, each page parsed against `schema` and its rows
-   * concatenated. Pages are fetched one after another, as the cursor requires.
+   * concatenated. A row that does not match fails the whole read.
+   * Don't use for: a list whose rows stand alone (a roster's players, a tournament's golfers). Use
+   * `getAllRows`.
    */
   async getAllPages<Row>(
     path: string,
@@ -169,18 +186,40 @@ export class BalldontlieClient {
     schema: z.ZodType<BalldontliePage<Row>>,
   ): Promise<Row[]> {
     const rows: Row[] = [];
+    for await (const page of this.pages(path, query, schema)) rows.push(...page.data);
+    return rows;
+  }
+
+  /**
+   * Every page of a cursor-paginated list, each row read on its own against `rowSchema` (#4494), so
+   * one that does not match is answered beside the rest. A page that is no list of rows still fails
+   * the read: it says nothing of any row.
+   * Don't use for: a list whose every row is needed (an event's games, a league's teams), where a
+   * missing row would be read as one the vendor does not have. Use `getAllPages`.
+   */
+  async getAllRows<Row>(path: string, query: BalldontlieQuery, rowSchema: z.ZodType<Row>): Promise<VendorRows<Row>> {
+    const raw: unknown[] = [];
+    for await (const page of this.pages(path, query, untypedPageSchema)) raw.push(...page.data);
+    return rowsAgainst(rowSchema, raw);
+  }
+
+  /** One unpaged list, each row read on its own, as `getAllRows` reads a paged one. */
+  async getRows<Row>(path: string, query: BalldontlieQuery, rowSchema: z.ZodType<Row>): Promise<VendorRows<Row>> {
+    return rowsAgainst(rowSchema, (await this.get(path, query, untypedPageSchema)).data);
+  }
+
+  /** The pages of a list, one after another, as the cursor requires. */
+  private async *pages<Row>(path: string, query: BalldontlieQuery, schema: z.ZodType<BalldontliePage<Row>>): AsyncGenerator<BalldontliePage<Row>> {
     let cursor: number | undefined;
     for (let page = 0; page < MAX_PAGES; page += 1) {
       const url = this.buildUrl(path, { ...query, per_page: BALLDONTLIE_MAX_PER_PAGE, cursor });
       const body = await this.request(url);
       const parsed = parseAgainst(schema, url, body);
-      rows.push(...parsed.data);
+      yield parsed;
       const nextCursor = parsed.meta?.next_cursor;
       // The vendor's documented page shows next_cursor set even on the final page, so a short
       // page ends the loop as surely as a missing cursor does.
-      if (nextCursor === undefined || nextCursor === null || parsed.data.length < BALLDONTLIE_MAX_PER_PAGE) {
-        return rows;
-      }
+      if (nextCursor === undefined || nextCursor === null || parsed.data.length < BALLDONTLIE_MAX_PER_PAGE) return;
       cursor = nextCursor;
     }
     throw new BalldontlieContractError(path, [`pagination did not end after ${String(MAX_PAGES)} pages`]);
@@ -262,11 +301,20 @@ async function readErrorMessage(response: Response): Promise<string> {
 
 function parseAgainst<S extends z.ZodType>(schema: S, path: string, body: unknown): z.infer<S> {
   const result = schema.safeParse(body);
-  if (!result.success) {
-    throw new BalldontlieContractError(
-      path,
-      result.error.issues.map((issue) => `${issue.path.map(String).join('.') || '(root)'}: ${issue.message}`),
-    );
-  }
+  if (!result.success) throw new BalldontlieContractError(path, issuesOf(result.error));
   return result.data;
+}
+
+function rowsAgainst<Row>(rowSchema: z.ZodType<Row>, raw: readonly unknown[]): VendorRows<Row> {
+  const read: VendorRows<Row> = { rows: [], unread: [] };
+  for (const row of raw) {
+    const result = rowSchema.safeParse(row);
+    if (result.success) read.rows.push(result.data);
+    else read.unread.push({ raw: row, issues: issuesOf(result.error) });
+  }
+  return read;
+}
+
+function issuesOf(error: z.ZodError): string[] {
+  return error.issues.map((issue) => `${issue.path.map(String).join('.') || '(root)'}: ${issue.message}`);
 }

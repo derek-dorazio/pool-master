@@ -6206,6 +6206,12 @@
     },
     {
       "file": "scripts/retired-names.json",
+      "key": "GAME_ROUND_NOT_IN_SLOT",
+      "now": 0,
+      "reason": "retired by #4494"
+    },
+    {
+      "file": "scripts/retired-names.json",
       "key": "hasErrorCode",
       "now": 0,
       "reason": "retired by #4436"

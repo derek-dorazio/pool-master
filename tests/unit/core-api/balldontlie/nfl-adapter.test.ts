@@ -288,7 +288,7 @@ describe('BalldontlieAdapter (NFL)', () => {
     const harness = setup();
     restore = harness.restore;
 
-    const roster = await harness.adapter.getRoster(Sport.FOOTBALL, { providerLeague: balldontlieLeague('nfl'), providerSeasonId: '2026' });
+    const { rows: roster } = await harness.adapter.getRoster(Sport.FOOTBALL, { providerLeague: balldontlieLeague('nfl'), providerSeasonId: '2026' });
 
     expect(roster).toHaveLength(7);
     expect(roster[0]).toEqual({ externalId: '33', name: 'Patrick Mahomes', teamExternalId: '17', teamName: 'Kansas City Chiefs', positionCode: 'QB' });
@@ -302,7 +302,7 @@ describe('BalldontlieAdapter (NFL)', () => {
     const harness = setup({ ...defaultRoutes, '/nfl/v1/players/active': pagedRoute(many) });
     restore = harness.restore;
 
-    await expect(harness.adapter.getRoster(Sport.FOOTBALL, { providerLeague: balldontlieLeague('nfl'), providerSeasonId: '2026' })).resolves.toHaveLength(101);
+    await expect(harness.adapter.getRoster(Sport.FOOTBALL, { providerLeague: balldontlieLeague('nfl'), providerSeasonId: '2026' })).resolves.toMatchObject({ rows: { length: 101 }, failedRows: [] });
     expect(requestLine(harness.api)).toHaveLength(2);
   });
 
@@ -310,7 +310,7 @@ describe('BalldontlieAdapter (NFL)', () => {
     const harness = setup();
     restore = harness.restore;
 
-    await expect(harness.adapter.getRoster(Sport.GOLF, { providerLeague: balldontlieLeague('pga'), providerSeasonId: '2026' })).resolves.toEqual([]);
+    await expect(harness.adapter.getRoster(Sport.GOLF, { providerLeague: balldontlieLeague('pga'), providerSeasonId: '2026' })).resolves.toEqual({ rows: [], failedRows: [] });
     await expect(harness.adapter.getRoster(Sport.FOOTBALL, { providerLeague: balldontlieLeague('cfl'), providerSeasonId: '2026' })).rejects.toBeInstanceOf(ProviderLeagueUnknownError);
     expect(harness.api.requests).toHaveLength(0);
   });
