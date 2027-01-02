@@ -12,7 +12,7 @@ import { ChampionshipCalendarService } from '../../../packages/core-api/src/modu
 import { createChampionshipHandlers } from '../../../packages/core-api/src/modules/championship/handler';
 import { ChampionshipService } from '../../../packages/core-api/src/modules/championship/service';
 import { createContestConfigTemplateHandlers } from '../../../packages/core-api/src/modules/contest-config-templates/handler';
-import { ContestConfigTemplateService, type ContestTypeCatalogSport } from '../../../packages/core-api/src/modules/contest-config-templates/service';
+import { ContestConfigTemplateService, type ContestTypeCatalog } from '../../../packages/core-api/src/modules/contest-config-templates/service';
 import { createEventPageHandlers } from '../../../packages/core-api/src/modules/event-pages/handler';
 import { EventPageService, type EventPageReadView, type EventPageView } from '../../../packages/core-api/src/modules/event-pages/service';
 import { createLeagueEventEmailSettingsHandlers } from '../../../packages/core-api/src/modules/leagues/event-email-settings-handler';
@@ -180,8 +180,13 @@ describe('league event email settings handler', () => {
 describe('contest config template handlers', () => {
   const template = buildContestConfigTemplateDto({ id: 't1' });
 
-  const caches = () => ({ lists: new ReadCache<ContestConfigTemplateDto[]>(60_000), choices: new ReadCache<ContestConfigTemplateChoiceDto[]>(60_000), catalog: new ReadCache<ContestTypeCatalogSport[]>(60_000) });
-  const catalogSport: ContestTypeCatalogSport = { sport: Sport.GOLF, name: 'Golf', urlSegment: 'golf', tiles: [], leagues: [] };
+  const caches = () => ({ lists: new ReadCache<ContestConfigTemplateDto[]>(60_000), choices: new ReadCache<ContestConfigTemplateChoiceDto[]>(60_000), catalog: new ReadCache<ContestTypeCatalog>(60_000) });
+  const setup = { id: 'pga-tiered', templateKey: 'golf-tiered', name: 'Pick 6, count 4', description: 'Tiered golf', sportLeagueId: 'pga' };
+  const tile = { contestType: ContestType.TIERED, featured: setup, variations: [] };
+  const catalog: ContestTypeCatalog = {
+    sports: [{ sport: Sport.GOLF, name: 'Golf', urlSegment: 'golf', tiles: [tile], tileCount: 1, leagues: [{ sportLeagueId: 'pga', name: 'PGA TOUR', urlSegment: 'pga-tour', tiles: [tile] }, { sportLeagueId: 'lpga', name: 'LPGA Tour', urlSegment: 'lpga-tour', tiles: [tile] }], leagueTileCount: 2 }],
+    waysToPlay: [{ contestType: ContestType.TIERED, featured: setup, sports: [{ sport: Sport.GOLF, name: 'Golf', urlSegment: 'golf', leagueNames: ['PGA TOUR', 'LPGA Tour'] }] }],
+  };
   // Create contest's choices carry no slots.
   const choice: ContestConfigTemplateChoiceDto & { slots?: unknown } = { ...template };
   delete choice.slots;
@@ -211,22 +216,28 @@ describe('contest config template handlers', () => {
   });
 
   it('answers How to Play and Contest types both from one kept grouping, read once for everyone', async () => {
-    const contestTypeCatalog = jest.fn(() => Promise.resolve([catalogSport]));
+    const contestTypeCatalog = jest.fn(() => Promise.resolve(catalog));
     const handlers = createContestConfigTemplateHandlers(stubInstance(ContestConfigTemplateService, { contestTypeCatalog }), caches(), () => new Date());
 
     const howToPlay = await callHandler(handlers.getHowToPlayCatalog, stubRequest({}));
     const contestTypes = await callHandler(handlers.getContestTypesCatalog, stubRequest({}));
     await callHandler(handlers.getContestTypesCatalog, stubRequest({}));
 
-    expect(howToPlay.body).toEqual({ sports: [{ sport: Sport.GOLF, name: 'Golf', urlSegment: 'golf', tiles: [], leagues: [] }] });
-    expect(contestTypes.body).toEqual({ sports: [{ sport: Sport.GOLF, name: 'Golf', urlSegment: 'golf', leagues: [] }] });
+    const golf = { sport: Sport.GOLF, name: 'Golf', urlSegment: 'golf' };
+    const howToPlayTile = { contestType: ContestType.TIERED, featured: setup };
+    const leaguesWith = (tiles: unknown[]) => [{ sportLeagueId: 'pga', name: 'PGA TOUR', urlSegment: 'pga-tour', tiles }, { sportLeagueId: 'lpga', name: 'LPGA Tour', urlSegment: 'lpga-tour', tiles }];
+    expect(howToPlay.body).toEqual({
+      waysToPlay: [{ contestType: ContestType.TIERED, featured: setup, sports: [{ ...golf, leagueNames: ['PGA TOUR', 'LPGA Tour'] }] }],
+      sports: [{ ...golf, contestTypeCount: 1, tiles: [howToPlayTile], leagues: leaguesWith([howToPlayTile]) }],
+    });
+    expect(contestTypes.body).toEqual({ sports: [{ ...golf, contestTypeCount: 2, leagues: leaguesWith([tile]) }] });
     expect(contestTypeCatalog).toHaveBeenCalledTimes(1);
   });
 
   it('clears the kept lists, choices and contest types grouping once an update lands, so the next reads go afresh', async () => {
     const listSportLeagueTemplates = jest.fn((..._args: unknown[]) => Promise.resolve([template]));
     const listChoices = jest.fn((..._args: unknown[]) => Promise.resolve([choice]));
-    const contestTypeCatalog = jest.fn(() => Promise.resolve([catalogSport]));
+    const contestTypeCatalog = jest.fn(() => Promise.resolve(catalog));
     const updateTemplate = jest.fn((..._args: unknown[]) => Promise.resolve(template));
     const handlers = createContestConfigTemplateHandlers(stubInstance(ContestConfigTemplateService, { listSportLeagueTemplates, listChoices, contestTypeCatalog, updateTemplate }), caches(), () => new Date());
     const choicesQuery = { query: { sportLeagueId: 'sl-1', slotDefinitionIds: ['def-a'] } };
