@@ -3531,7 +3531,7 @@ export const enUS = {
       favoriteSportsPageNoEmails: 'Tick the sport leagues your league plays most. They come first when you set up contests.',
       editEventThereAreNo: 'There are no sport leagues to hear about yet.',
       editEventLoadingSportLeagues: 'Loading sport leagues...',
-      editEventHowYouGet: 'How you get them',
+      editEventHowYouGet: 'How you get event emails',
       editLeagueLeagueIcon: 'League icon',
       editLeagueWeCouldNot: 'We could not save the league.',
       invitationStatusSignIn: 'Sign in',
