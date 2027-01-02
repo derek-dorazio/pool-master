@@ -2015,9 +2015,10 @@ describe('Commissioner tools › Contests › Create contest › Squares format'
 
     const picker = await screen.findByTestId('create-contest-sportEventRoundMatchGameId');
     expect(picker).toHaveValue(AFC_GAME);
-    expect(within(picker).getAllByRole('option').map((option) => option.textContent)).toEqual([expect.stringContaining('Conference Championship')]);
+    expect(within(picker).getAllByRole('option').map((option) => option.textContent)).toEqual([expect.stringMatching(/^Conference Championship · Buffalo Bills @ Kansas City Chiefs · 1\/25\/2099, 8:00 PM UTC$/)]);
     const running = screen.getByTestId('contest-squares-games-running');
     expect(running).toHaveTextContent('Already running');
+    expect(running).toHaveTextContent('2/7/2099, 11:30 PM UTC');
     expect(within(running).getByRole('link', { name: /Super Bowl/ })).toHaveAttribute('href', expect.stringContaining('contest-there'));
     expect(screen.queryByTestId('contest-squares-games-refused')).not.toBeInTheDocument();
     // The games are asked for the league, event and preset the contest would be made with.
