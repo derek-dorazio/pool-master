@@ -2,6 +2,7 @@ import { PickOutcome } from "@poolmaster/contract";
 import { displayString, type SharedEnums } from "@poolmaster/contract/display-strings";
 import type { AnchorHTMLAttributes, ComponentProps, ReactNode } from "react";
 import { Link } from "react-router";
+import type { AsOf } from "@/lib/timed-read";
 import { cn, PHONE_REACH } from "./class-names";
 import { formatGridDate, formatMonthYearDisplay, type DateDisplayFormat } from "./date-time-format";
 import { DateDisplay } from "./date-time";
@@ -14,6 +15,7 @@ import { MineMarker } from "./mine-marker";
 import { TeamLine, type TeamLineMark } from "./team-line";
 import { NOTHING_YET } from "./format";
 import { Text } from "./text";
+import { TimeUntil } from "./time-until";
 
 /** A range of dates: either end may be blank, leaving that side open. */
 export type DateRangeValue = { start: string | null; end: string | null };
@@ -76,6 +78,11 @@ export type Fact =
   | ({ kind: "date" | "datetime"; value: Date | string | null } & DateWriting)
   /** An instant with the words that say what it is, read as one phrase: "Entries close Apr 9, 8:35 AM". The words follow a status the API sent, never a comparison of times. `shows: "month"` is for a date whose day does not matter to the reader, such as how long someone has been a member. */
   | { kind: "labelledDate"; label: string; value: string; shows?: DateShows }
+  /**
+   * How long until an instant the API sent, after the words that say what it is: "Entries close in 2d 14h". `asOf` is the
+   * timed read's (`asOfRead`). Nothing once it has passed, words included: whether the thing is over is the API's to say.
+   */
+  | { kind: "timeUntil"; label: string; until: string; asOf: AsOf | null }
   | ({ kind: "dateRange"; value: DateRangeValue | null } & DateWriting)
   /** An enum the API sent, as its `EnumBadge`; nothing while it has none. */
   | { kind: "status"; enumName: TonedEnum; value: SharedEnums[TonedEnum] | null }
@@ -134,6 +141,8 @@ export function FactValue({ fact, isOneLine = false, linkProps, testId }: FactVa
           {fact.shows === "month" ? formatMonthYearDisplay(fact.value, preferences) : <DateDisplay tone="inherit" value={fact.value} />}
         </>
       );
+    case "timeUntil":
+      return <TimeUntil asOf={fact.asOf} form="short" label={fact.label} testId={testId} until={fact.until} />;
     case "boolean":
       return fact.value === null ? null : displayString(fact.value ? "page.shared.factYes" : "page.shared.factNo");
     case "date":

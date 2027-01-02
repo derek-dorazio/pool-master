@@ -587,9 +587,25 @@ describe('ContestService entries — reads', () => {
     const result = await service.listEntries(contest.id, owner.id);
 
     expect(result.entries).toEqual([
-      { id: mine.id, name: mine.name, squadId: mine.squad.id, squadName: mine.squad.name, hasEntered: false, currentPick: null },
-      { id: theirs.id, name: theirs.name, squadId: theirs.squad.id, squadName: theirs.squad.name, hasEntered: true, currentPick: null },
+      { id: mine.id, name: mine.name, squadId: mine.squad.id, squadName: mine.squad.name, hasEntered: false, currentPick: null, currentSlotStatus: 'DRAFT' },
+      { id: theirs.id, name: theirs.name, squadId: theirs.squad.id, squadName: theirs.squad.name, hasEntered: true, currentPick: null, currentSlotStatus: null },
     ]);
+  });
+
+  it('says on the reader\'s own rows whether each entry\'s picks are in, reading the team\'s entries once, and nothing of it on another team\'s', async () => {
+    const { world, owner, rival, contest, service } = setup();
+    const event = withUpcomingEvent(world, contest);
+    const submitted = await service.createEntry(contest.id, owner.id);
+    const draft = await service.createEntry(contest.id, owner.id);
+    world.setEntryEventStatus(submitted.id, event.id, 'SUBMITTED', new Date());
+
+    const statusesFor = async (userId: string) => (await service.listEntries(contest.id, userId)).entries.map((entry) => [entry.id, entry.currentSlotStatus]);
+
+    expect(await statusesFor(owner.id)).toEqual([[submitted.id, 'SUBMITTED'], [draft.id, 'DRAFT']]);
+    expect(await statusesFor(rival.id)).toEqual([[submitted.id, null]]);
+    // The entry whole answers the same, and another team's says nothing either.
+    expect((await service.getEntryDetail(contest.id, submitted.id, owner.id)).entry.currentSlotStatus).toBe('SUBMITTED');
+    expect((await service.getEntryDetail(contest.id, submitted.id, rival.id)).entry.currentSlotStatus).toBeNull();
   });
 
   it('lists names alone once the contest is underway too: revealed picks are the leaderboard\'s and the one-entry read\'s', async () => {
@@ -605,7 +621,7 @@ describe('ContestService entries — reads', () => {
     const result = await service.listEntries(contest.id, owner.id);
     const detail = await service.getEntryDetail(contest.id, theirs.id, owner.id);
 
-    expect(result.entries).toEqual([{ id: theirs.id, name: theirs.name, squadId: theirs.squad.id, squadName: theirs.squad.name, hasEntered: true, currentPick: null }]);
+    expect(result.entries).toEqual([{ id: theirs.id, name: theirs.name, squadId: theirs.squad.id, squadName: theirs.squad.name, hasEntered: true, currentPick: null, currentSlotStatus: null }]);
     expect(detail.entry.participants.map((pick) => pick.sportEventParticipantId)).toEqual(['sep-1']);
   });
 
@@ -618,7 +634,7 @@ describe('ContestService entries — reads', () => {
 
     const result = await service.listEntries(contest.id, commissioner.id);
 
-    expect(result.entries).toEqual([{ id: theirs.id, name: theirs.name, squadId: theirs.squad.id, squadName: theirs.squad.name, hasEntered: true, currentPick: null }]);
+    expect(result.entries).toEqual([{ id: theirs.id, name: theirs.name, squadId: theirs.squad.id, squadName: theirs.squad.name, hasEntered: true, currentPick: null, currentSlotStatus: null }]);
   });
 
   it('hides another squad\'s picks in entry detail while open and shows the owner their own', async () => {
