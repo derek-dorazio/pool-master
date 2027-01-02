@@ -3,8 +3,8 @@ import { ChevronRight } from "lucide-react";
 import { useContext, useEffect, useId, useRef, type ReactNode, type RefObject } from "react";
 import { Link } from "react-router";
 import { Button } from "./button";
-import { cn, TOP_EDGE_WHEN_REFUSED } from "./class-names";
-import { FactValue } from "./fact-kinds";
+import { cn, HELD_AT_END, TOP_EDGE_WHEN_REFUSED } from "./class-names";
+import { AlignedFactValue } from "./fact-kinds";
 import { FilterPicker, type FilterPickerProps } from "./filter-picker";
 import { HeadingFrame } from "./heading";
 import { HelpTip, type WordsHelp } from "./help-tip";
@@ -92,7 +92,7 @@ export function SectionTitle({
           </HelpTip>
         ) : null}
       </span>
-      {trailing ? <div className={cn("ml-auto flex flex-wrap items-center gap-2 text-xs text-muted-foreground", TOP_EDGE_WHEN_REFUSED)}>{trailing}</div> : null}
+      {trailing ? <div className={cn("ml-auto flex flex-wrap items-center gap-2 text-xs text-muted-foreground", TOP_EDGE_WHEN_REFUSED, HELD_AT_END)}>{trailing}</div> : null}
     </div>
   );
 }
@@ -410,11 +410,11 @@ interface LinkableSectionRowProps {
 }
 
 /** The value as the row draws it, in every layout; null for a row with none. The row keeps its height whichever it is. */
-function drawnValue({ value, valueNone, valueState }: RowValue): ReactNode {
+function drawnValue({ value, valueNone, valueState }: RowValue, align: "start" | "end"): ReactNode {
   if (valueState === "loading") return <span className="inline-flex h-5 items-center align-top"><PlaceholderBar className="w-24" testId="section-row-value-loading" /></span>;
   const quietWords = valueState === "failed" ? displayString("page.shared.sectionRowValueFailed") : valueNone;
   if (quietWords !== undefined) return <span className="font-normal text-muted-foreground" data-value-state={valueState ?? "none"}>{quietWords}</span>;
-  return isFact(value) ? <FactValue fact={value} /> : value;
+  return isFact(value) ? <AlignedFactValue align={align} fact={value} /> : value;
 }
 
 /**
@@ -479,7 +479,7 @@ export function SectionRow({
   valueTestId,
 }: SectionRowProps) {
   const rowFocus = useContext(RowFocusContext);
-  const value = drawnValue({ value: givenValue, valueNone, valueState } as RowValue);
+  const value = drawnValue({ value: givenValue, valueNone, valueState } as RowValue, layout === "setting" ? "end" : "start");
   const linkRef = useRef<HTMLAnchorElement>(null);
   const rowRef = useRef<HTMLElement>(null);
   const nameId = useId();
@@ -544,9 +544,10 @@ export function SectionRow({
         {/* Wraps: a value too long to share the line drops under its name, still at the right. */}
         <div className="flex min-h-12 flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-2" data-testid={testId}>
           <div className="min-w-0"><Text as="div" variant="meta"><div className="flex min-w-0 items-center gap-1">{words}{tip}</div></Text></div>
-          <div className="ml-auto flex min-w-0 items-center justify-end gap-3 text-right">
+          {/* On a phone an action held with its reason takes the line under the value. */}
+          <div className="ml-auto flex min-w-0 items-center justify-end gap-3 text-right max-sm:has-[[data-refused]]:flex-wrap">
             {value !== undefined && value !== null ? <div className="min-w-0 break-words"><Text as="div" data-testid={valueTestId} variant="strong" weight="semibold">{value}</Text></div> : null}
-            {aside ? <span className="flex flex-none items-center">{aside}</span> : null}
+            {aside ? <span className={cn("flex flex-none items-center justify-end max-sm:has-[[data-refused]]:basis-full", HELD_AT_END)}>{aside}</span> : null}
           </div>
         </div>
       </li>
