@@ -2962,6 +2962,8 @@ export const enUS = {
       formNotNumber: '{{label}} must be a number.',
       formNotWhole: '{{label}} must be a whole number.',
       formItemNotWhole: '{{item}} is not a whole number.',
+      formLineNotValid: '"{{line}}" is not valid.',
+      formLinesNotValid: '"{{line}}" and {{more}} more are not valid.',
       formNumbersExample: 'Separate the numbers with commas, for example 5, 3, 1.',
       formNotMoney: '{{label}} must be an amount in dollars and cents, like 25.00.',
       formMoneyDecimals: "{{label}} can't have more than two decimal places.",

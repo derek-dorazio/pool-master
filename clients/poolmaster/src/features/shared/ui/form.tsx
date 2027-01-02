@@ -10,10 +10,10 @@ import { getLogger } from "@/lib/logger";
 import { LinkButton } from "./button";
 import { Checkbox, FormField, Input, InputFrame, PasswordInput, Select, Textarea } from "./form-field";
 import { addressesIn } from "./email-addresses";
-import { FormChecks, FormChoice, FormEmails, FormMoney, FormNumbers, LockedValue, type CheckOption, type ChoiceOption } from "./form-field-kinds";
+import { FormChecks, FormChoice, FormEmails, FormLines, FormMoney, FormNumbers, LockedValue, type CheckOption, type ChoiceOption } from "./form-field-kinds";
 import { caseOf, casesOf, type FormSchema } from "./form-cases";
 import { codeRefusedWords, isCodeOfKind, proposedCode } from "./form-code";
-import { issueWords, moneyIssueWords } from "./form-issue-words";
+import { issueWords, lineIssueWords, moneyIssueWords } from "./form-issue-words";
 import { FormSection } from "./form-section";
 import { formatMoneyTypedWithMark } from "./format";
 import { CheckButton } from "./frame-buttons";
@@ -205,6 +205,7 @@ type OptionSets = { field: string; value: string | number };
 type ChoiceField = FieldWords & { kind: "choice"; key: string; options: readonly (ChoiceOption & { picks: string | number; sets?: OptionSets })[]; look: "compact" | "cards"; holdsNumber: boolean };
 type ChecksField = FieldWords & { kind: "checks"; key: string; options: readonly CheckOption[] };
 type EmailsField = FieldWords & { kind: "emails"; key: string };
+type LinesField = FieldWords & { kind: "lines"; key: string };
 type NumbersField = FieldWords & { kind: "numbers"; key: string };
 type TimeZoneField = FieldWords & { kind: "timeZone"; key: string };
 /** An icon is always chosen and every option is valid, so it has a label and no help, hint or message of its own. */
@@ -221,7 +222,7 @@ type IconField = {
 };
 
 /** One field of a form, as data. Made only by the builder a frame hands to `fields`. */
-export type FormFieldEntry = TextField | LongTextField | IconField | PasswordField | SelectField | NumberField | MoneyField | YesNoField | ChoiceField | ChecksField | EmailsField | NumbersField | TimeZoneField;
+export type FormFieldEntry = TextField | LongTextField | IconField | PasswordField | SelectField | NumberField | MoneyField | YesNoField | ChoiceField | ChecksField | EmailsField | NumbersField | LinesField | TimeZoneField;
 
 /** What a part of a form is headed with: `FormSection`'s own words. */
 type SectionWords = {
@@ -312,6 +313,11 @@ type ChoiceBuilder<Values, Request> = {
  * - `numbers`: a few whole numbers in one box, separated by commas ("5, 3, 1"), sent as a list in
  *   the order typed. The text stays as typed. How many, and which, is the schema's check; the
  *   first item it refuses is named.
+ * - `lines`: a list of short texts a person types or pastes, one a line, sent as a list. Blank
+ *   lines and spaces at the ends are dropped and nothing else is changed. What an entry may be is
+ *   the schema's check on each item, and a refused entry is quoted in the message, so the screen
+ *   gives a label, and help with examples of an entry. Not for numbers (`numbers`) or addresses of
+ *   people (`emails`).
  * - `timeZone`: a time zone, US zones first.
  * - `longText`: a description or a message.
  *
@@ -335,6 +341,7 @@ export type FormFieldBuilder<Values, Request = Values> = {
   checks: <Key extends ListKey<Values>>(key: Key, field: Asked<Values> & { options: readonly (FormOption<Values[Key] extends readonly (infer Item)[] ? Item & string : never> & { locked?: string })[] }) => FormFieldEntry;
   emails: (key: ListKey<Values>, field: Asked<Values>) => FormFieldEntry;
   numbers: (key: NumberListKey<Values>, field: Asked<Values>) => FormFieldEntry;
+  lines: (key: ListKey<Values>, field: Asked<Values>) => FormFieldEntry;
   timeZone: (key: TextKey<Values>, field: Asked<Values>) => FormFieldEntry;
   icon: <Key extends ChoiceKey<Values>>(key: Key, field: {
     label: string;
@@ -400,6 +407,7 @@ function fieldBuilderOf<Values, Request>(values: Values): FormPageFieldBuilder<V
       // Its format is the form's to say, after anything the screen says.
       return { kind: "numbers", key, ...words, helperText: [words.helperText, displayString('page.shared.formNumbersExample')].filter(Boolean).join(" ") };
     },
+    lines: (key, field) => ({ kind: "lines", key, ...settled(field, values) }),
     timeZone: (key, field) => ({ kind: "timeZone", key, ...settled(field, values) }),
     icon: (key, { drawIcon, options, ...field }) => ({
       kind: "icon",
@@ -540,7 +548,7 @@ function asSent(values: FieldValues, fields: readonly FormFieldEntry[], schema: 
       sent[field.key] = listOf(values[field.key]).flatMap(addressesIn).filter((address) => !seen.has(address.toLowerCase()) && seen.add(address.toLowerCase()));
       continue;
     }
-    if (field.kind === "numbers") {
+    if (field.kind === "numbers" || field.kind === "lines") {
       // None typed: an empty list where the schema takes one, else no value, as for a text.
       if (listOf(values[field.key]).length > 0 || takes(schema, field.key, [])) continue;
       sent[field.key] = takes(schema, field.key, null) ? null : undefined;
@@ -647,6 +655,12 @@ function resolverOf<Schema extends FormSchema>(schema: Schema, fields: readonly 
         errors[key] = { type: EMAILS_NOT_VALID, message: displayString('page.shared.formEmailsNotValid', { addresses: notValid.join(", ") }), types: { [EMAILS_NOT_VALID]: notValid } };
         continue;
       }
+      if (field.kind === "lines" && issue.path.length > 1 && Array.isArray(list)) {
+        // The first entry the API's item check refused is named, and the others counted once each.
+        const refused = new Set(issues.filter((each) => each.path[0] === about && each.path.length > 1).map((each) => each.path[1]));
+        errors[key] = { type: issue.code, message: lineIssueWords(issue, String(list[Number(issue.path[1])]), refused.size - 1) };
+        continue;
+      }
       if (field.kind === "numbers" && issue.path.length > 1 && Array.isArray(list)) {
         // The first item the API's item check refused, named as it was typed.
         const item = String(list[Number(issue.path[1])]);
@@ -717,7 +731,7 @@ function shownValue(field: Exclude<FormFieldEntry, { kind: "icon" }>, values: Fi
   if (field.kind === "choice") return chosenOf(field, values)?.label ?? "";
   if (field.kind === "select") return field.options.find((option) => option.value === textOf(held))?.label ?? "";
   if (field.kind === "checks") return field.options.filter((option) => listOf(held).includes(option.value)).map((option) => option.label).join(", ");
-  if (field.kind === "emails" || field.kind === "numbers") return listOf(held).join(", ");
+  if (field.kind === "emails" || field.kind === "numbers" || field.kind === "lines") return listOf(held).join(", ");
   if (field.kind === "timeZone") {
     const zones = timeZoneOptions(textOf(held));
     return [...zones.us, ...zones.other].find((zone) => zone.value === held)?.label ?? "";
@@ -1067,7 +1081,7 @@ export function useFormEngine<Schema extends FormSchema, TAnswer, TRequest exten
     if (field.hidden === true) return null;
     const shared = { error, help: field.help, helperText: field.helperText, id, label: field.label, optional: isOptional(inForce, field.key) };
     // Read as it changes only where the field draws from the value itself.
-    const drawsFromValue = field.locked !== undefined || field.kind === "choice" || field.kind === "numbers" || field.kind === "money" || field.kind === "checks" || field.kind === "emails" || field.kind === "timeZone";
+    const drawsFromValue = field.locked !== undefined || field.kind === "choice" || field.kind === "numbers" || field.kind === "lines" || field.kind === "money" || field.kind === "checks" || field.kind === "emails" || field.kind === "timeZone";
     const held: unknown = drawsFromValue ? form.watch(name) : undefined;
     const set = (value: number | string | readonly (number | string)[]) => {
       clearRefusal();
@@ -1095,6 +1109,9 @@ export function useFormEngine<Schema extends FormSchema, TAnswer, TRequest exten
     if (field.kind === "numbers") {
       // Started again after a save, from what the API answered.
       return <FormField key={`${field.key}-${String(saves)}`} {...shared}><FormNumbers onChange={set} testId={id} value={listOf(held)} /></FormField>;
+    }
+    if (field.kind === "lines") {
+      return <FormField key={`${field.key}-${String(saves)}`} {...shared}><FormLines onChange={set} testId={id} value={listOf(held)} /></FormField>;
     }
     if (field.kind === "money") {
       return (

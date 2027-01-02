@@ -18,6 +18,15 @@ export function moneyIssueWords(issue: z.core.$ZodIssue, label: string, isMissin
 }
 
 /**
+ * The failed entries of a list of lines in words, in the order typed: the first is quoted, and the
+ * rest are counted. An entry alone that is the wrong length says its limit.
+ */
+export function lineIssueWords(first: z.core.$ZodIssue, line: string, more: number): string {
+  if (more > 0) return displayString('page.shared.formLinesNotValid', { line, more });
+  return first.code === "invalid_format" ? displayString('page.shared.formLineNotValid', { line }) : issueWords(first, `"${line}"`, false);
+}
+
+/**
  * A failed check in words, from the kind of failure and the field's label. A kind with no words
  * here is a gap in this table, to be added with its first field: the field says to check it, so a
  * press that sends nothing says why, and the gap is logged. It never shows the checking library's
