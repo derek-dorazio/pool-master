@@ -808,6 +808,7 @@ export function fakeContestEntryRepo(
     findIdsByContestAndSquad: many(),
     findBySquadAndContests: many(),
     countAllOfContest: jest.fn().mockResolvedValue(0),
+    countNeverSubmitted: jest.fn().mockResolvedValue(0),
     countByContests: jest.fn().mockResolvedValue(new Map()),
     lockLeagueAndEnteredTeams: jest.fn().mockResolvedValue(true),
     create: createdEntry(echoCreate('contest-entry')),

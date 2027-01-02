@@ -3800,7 +3800,7 @@ export const enUS = {
       guideSurvivorSteps1: 'Each round, pick one team to win.',
       guideSurvivorSteps2: 'You can’t pick the same team twice.',
       guideSurvivorSteps3: 'A loss, a tie or a week you don’t submit knocks you out, unless your pool gives you a second life. The pool ends when one entry or none is left, and the last ones standing win.',
-      guideSurvivorNote: 'If your team’s game is cancelled, or moved out of its week, you stay in. A team whose game moved can be picked again.',
+      guideSurvivorNote: 'If your team’s game is cancelled, you stay in. If it moves out of its week before the week starts, pick again. If it moves after that, you stay in and can pick that team again later.',
       guideSquaresSummary: 'Claim squares on a 10 × 10 grid.',
       guideSquaresSteps1: 'Claim your squares on the grid.',
       guideSquaresSteps2: 'The numbers for each row and column are drawn when the grid fills, or 5 minutes before the game starts.',

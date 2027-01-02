@@ -2125,6 +2125,15 @@ export interface ContestEntryRepository {
    */
   countAllOfContest(contestId: string): Promise<number>;
   /**
+   * How many entries of the contest never submitted any of its slots (#4625): entered, and in none
+   * of its weeks.
+   * Returns: the number alone; 0 when every entry submitted one, or the contest has none or is gone.
+   * Called by: `ContestSettlementService`, for whether a survivor contest still has an entry left
+   * that `findSubmitted` does not answer.
+   * Don't use for: every entry (`countAllOfContest`), or whom to remind (`findToRemind`).
+   */
+  countNeverSubmitted(contestId: string): Promise<number>;
+  /**
    * Every entry each contest holds, drafts included, by contest id (#972); 0 for one with none.
    * Don't use for: one contest's own number (`countAllOfContest`), or how many teams have entered a
    * contest, which its entry list answers from its own rows (`findListedTo`).

@@ -144,7 +144,7 @@ export interface ContestSettlementDeps extends BracketStandingsReadDeps {
   /** The scores a settle reads: a pick'em week's, a bracket's final, and a squares contest's one Game. */
   gameResults: Pick<GameResultsReads, 'slotResults' | 'matchResults' | 'gameResult'>;
   /** Its entries, and their teams' key-share locks, taken before a settle reads them (#3547). */
-  entries: Pick<ContestEntryRepository, 'findSubmittedOfSlot' | 'findSubmitted' | 'findNamesByContest' | 'lockLeagueAndEnteredTeams'>;
+  entries: Pick<ContestEntryRepository, 'findSubmittedOfSlot' | 'findSubmitted' | 'findNamesByContest' | 'countNeverSubmitted' | 'lockLeagueAndEnteredTeams'>;
   sportEvents: Pick<SportEventRepository, 'findContestEvents'>;
   contests: Pick<ContestRepository, 'findIdsCoveringSeasonSlot' | 'findSquaresOnGames' | 'findWithCoverageById' | 'findWithDrawById' | 'moveStatus'>;
   standings: Pick<ContestEntryStandingRepository, 'findByContest' | 'upsertMany'>;
@@ -820,7 +820,7 @@ export class ContestSettlementService {
     }
     for (const slotId of slotIds.slice(settledFrom).filter(isFrozen)) toSettle.add(slotId);
     if (toSettle.size === 0 && !run.allFinished) return NOTHING_SETTLED;
-    const endedEarlyOnSlotId = await this.survivorEndOf(run, toSettle, season, entries.length, lives);
+    const endedEarlyOnSlotId = await this.survivorEndOf(run, toSettle, season, lives);
     if (endedEarlyOnSlotId !== null) {
       // The season is the weeks up to that one: a later week already under way is none of it.
       const played = slotsPlayed(markSlotsAfterEnd(contest.coveredSlots, endedEarlyOnSlotId));
@@ -890,7 +890,7 @@ export class ContestSettlementService {
       bracket: null,
     })), settleAt, settledAt);
     const completed = await this.complete(contest, settleAt, endedEarlyOnSlotId);
-    this.logger.info({ contestId: contest.id, standingsUpserted, completed, endedEarlyOnSlotId }, 'Settled a survivor contest\'s season after its last week');
+    this.logger.info({ contestId: contest.id, standingsUpserted, completed, endedEarlyOnSlotId }, 'Settled a survivor contest\'s season once it was over');
     return { slotsSettled, standingsUpserted, completed };
   }
 
@@ -904,7 +904,6 @@ export class ContestSettlementService {
     { contest, frozen }: Pick<ContestSettlementRun, 'contest' | 'frozen'>,
     settling: ReadonlySet<string>,
     season: { entries: readonly { run: SurvivorRun }[] },
-    submittedCount: number,
     lives: number,
   ): Promise<string | null> {
     if (contest.status === ContestStatus.COMPLETED) return null;
@@ -918,7 +917,7 @@ export class ContestSettlementService {
     const endWith = (neverSubmitted: number) => survivorSeasonEnd(slots, runs, { lives, neverSubmitted, settledThroughSlotId });
     const end = endWith(0);
     if (end === null || lives === 1) return end;
-    return endWith((await this.deps.entries.findNamesByContest(contest.id)).length - submittedCount);
+    return endWith(await this.deps.entries.countNeverSubmitted(contest.id));
   }
 
   /**

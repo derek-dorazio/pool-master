@@ -824,6 +824,8 @@ export class InMemoryContestWorld {
           .filter((entry) => entry.squadId === squadId && contestIds.includes(entry.contestId))
           .sort((left, right) => left.contestId.localeCompare(right.contestId) || left.entryNumber - right.entryNumber),
       countAllOfContest: async (contestId) => [...this.entries.values()].filter((entry) => entry.contestId === contestId).length,
+      countNeverSubmitted: async (contestId) =>
+        [...this.entries.values()].filter((entry) => entry.contestId === contestId && !entry.slots.some((slot) => slot.status === 'SUBMITTED')).length,
       countByContests: async (contestIds) => new Map(contestIds.map((contestId) => [contestId, [...this.entries.values()].filter((entry) => entry.contestId === contestId).length])),
       // A lock: one process has no other writer to wait for.
       lockLeagueAndEnteredTeams: async () => true,
