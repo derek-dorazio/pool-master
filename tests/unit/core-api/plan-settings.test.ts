@@ -18,19 +18,24 @@ describe('PLAN_SETTINGS', () => {
     });
   });
 
-  it('starts the contest opening, receipt, results and event change emails on Free, the all-years summary and record book on Premium, and every other feature on Pro', () => {
+  it('starts the contest opening and results emails on Free; the automatic reminders, contest started and standings emails, the all-years summary and record book on Premium; and every other feature, the reminder sent by hand and the receipt among them, on Pro', () => {
     const startingAt = (plan: LeaguePlan) =>
       Object.values(PlanFeature).filter((feature) => defaults.features[feature] === plan).sort();
 
     expect(startingAt(LeaguePlan.FREE)).toEqual([
-      PlanFeature.EMAIL_CONTEST_ENTRY_COMPLETED,
-      PlanFeature.EMAIL_CONTEST_EVENT_CHANGED,
       PlanFeature.EMAIL_CONTEST_OPENED,
       PlanFeature.EMAIL_CONTEST_RESULTS,
     ]);
-    expect(startingAt(LeaguePlan.PREMIUM)).toEqual([PlanFeature.ALL_TIME_SUMMARY, PlanFeature.RECORD_BOOK]);
+    expect(startingAt(LeaguePlan.PREMIUM)).toEqual([
+      PlanFeature.ALL_TIME_SUMMARY,
+      PlanFeature.EMAIL_CONTEST_ENTRY_REMINDER,
+      PlanFeature.EMAIL_CONTEST_STANDINGS,
+      PlanFeature.EMAIL_CONTEST_STARTED_SUMMARY,
+      PlanFeature.RECORD_BOOK,
+    ]);
     expect(startingAt(LeaguePlan.PLATINUM)).toEqual([]);
-    expect(startingAt(LeaguePlan.PRO)).toHaveLength(Object.values(PlanFeature).length - 6);
+    expect(startingAt(LeaguePlan.PRO)).toHaveLength(Object.values(PlanFeature).length - 7);
+    expect(startingAt(LeaguePlan.PRO)).toEqual(expect.arrayContaining([PlanFeature.EMAIL_CONTEST_ENTRY_REMINDER_SEND, PlanFeature.EMAIL_CONTEST_ENTRY_COMPLETED]));
   });
 
   it('loads a row saved before Platinum had caps, filling Platinum\'s from the defaults and keeping the rest as saved', async () => {

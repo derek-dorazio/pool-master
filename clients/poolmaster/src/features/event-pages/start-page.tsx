@@ -1,9 +1,9 @@
 import { displayString } from '@poolmaster/contract/display-strings';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router';
-import { PlanCap } from '@poolmaster/contract';
+import { assertNever, LeagueOfferRefusal, PlanCap } from '@poolmaster/contract';
 import type { EventPageDto, EventPageOfferDto, LeagueDto } from '@/lib/api';
-import { isAddressLeadingNowhere } from './event-page-address';
+import { isRefusal } from '@/lib/errors';
 import { getLogger } from '@/lib/logger';
 import { useAuth } from '@/features/auth/auth-context';
 import { useContestOfferingAtSlotQuery } from '@/features/contests/use-contest-offering-at-slot-query';
@@ -48,28 +48,32 @@ function PickerRow({ league, offer, page, request }: { league: LeagueDto; offer:
     }
   }, [checkError, league.id, logger]);
 
-  const existingContestId = offer ? atSlotQuery.data?.existingContestId ?? null : null;
-  // The API answers whether createContest would refuse the offer for the plan's sports leagues a year.
-  const isCapped = offer !== null && (atSlotQuery.data?.overPlanCap ?? false);
-
   const [description, action] = checkError
     ? [displayString('page.eventPages.startCheckFailed'), null]
     : isChecking
       ? [displayString('page.eventPages.startChecking'), null]
-      : existingContestId !== null && offer
-        ? [
+      : startRowContent();
+
+  /** The row's line and action, by the one reason the API gives that the league cannot set the offer up. */
+  function startRowContent(): [string | null, ReactNode] {
+    const setUp = <LinkButton data-testid={`${testId}-set-up`} key="set-up" size="sm" to={buildStartDestination(league.leagueCode, request, offer)}>{displayString('page.eventPages.startSetUp')}</LinkButton>;
+    const atSlot = atSlotQuery.data;
+    if (offer === null || atSlot === undefined || atSlot.setUpRefusal === null) return [null, setUp];
+    switch (atSlot.setUpRefusal) {
+      case LeagueOfferRefusal.ALREADY_RUNNING:
+        return [
           displayString('page.eventPages.startAlreadyHas', { contestType: eventPageOfferCopy(copy, offer).contestTypeName, name: copy.name }),
-          <LinkButton data-testid={`${testId}-view`} key="view" size="sm" to={buildLeagueAdminContestPath(league.leagueCode, existingContestId)} variant="secondary">{displayString('page.eventPages.startView')}</LinkButton>,
-        ]
-        : isCapped
-          ? [
-            displayString('page.eventPages.startPlanCapUsed', { cap: String(cap), year: String(offer.nextSlot.championshipYear) }),
-            <LinkButton data-testid={`${testId}-plans`} key="plans" size="sm" to={buildLeagueAdminPlanPath(league.leagueCode)} variant="secondary">{displayString('page.eventPages.startSeePlans')}</LinkButton>,
-          ]
-          : [
-            null,
-            <LinkButton data-testid={`${testId}-set-up`} key="set-up" size="sm" to={buildStartDestination(league.leagueCode, request, offer)}>{displayString('page.eventPages.startSetUp')}</LinkButton>,
-          ];
+          atSlot.existingContestId === null ? null : <LinkButton data-testid={`${testId}-view`} key="view" size="sm" to={buildLeagueAdminContestPath(league.leagueCode, atSlot.existingContestId)} variant="secondary">{displayString('page.eventPages.startView')}</LinkButton>,
+        ];
+      case LeagueOfferRefusal.SPORTS_LEAGUE_LIMIT_REACHED:
+        return [
+          displayString('page.eventPages.startPlanCapUsed', { cap: String(cap), year: String(offer.nextSlot.championshipYear) }),
+          <LinkButton data-testid={`${testId}-plans`} key="plans" size="sm" to={buildLeagueAdminPlanPath(league.leagueCode)} variant="secondary">{displayString('page.eventPages.startSeePlans')}</LinkButton>,
+        ];
+      default:
+        return assertNever(atSlot.setUpRefusal);
+    }
+  }
 
   return (
     <li className="flex flex-wrap items-center gap-3 rounded-lg border border-border bg-background p-4" data-testid={testId}>
@@ -109,7 +113,7 @@ function StartForUser({ request }: { request: StartRequest }) {
     }
   }, [leaguesQuery.error, leaguesQuery.isError, logger, pageQuery.error, pageQuery.isError]);
 
-  if (isAddressLeadingNowhere(pageQuery.error)) {
+  if (isRefusal(pageQuery.error)) {
     return <IncompleteLink />;
   }
   if (pageQuery.isError || leaguesQuery.isError) {

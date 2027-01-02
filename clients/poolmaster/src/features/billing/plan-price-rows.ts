@@ -1,6 +1,5 @@
 import { explicitOrderValues, type LeaguePlan, LeaguePlanOrder } from '@poolmaster/contract';
-import type { BillingConfig, ExpansionPrice, PlanConfig } from '@/lib/api';
-import { toCents } from './dollars';
+import type { BillingConfig, ExpansionPrice, PlanConfig, PlanPrice } from '@/lib/api';
 
 /** One row of the Pricing page's Plan prices list (#1886): a plan's subscription and its entries. */
 export type PlanPriceRow = {
@@ -21,12 +20,9 @@ export function planPriceRows(billing: BillingConfig, plans: PlanConfig): PlanPr
   }));
 }
 
-/** The whole payments settings with only `plan`'s subscription prices changed; they are typed in dollars. */
-export function withPlanPrice(config: BillingConfig, plan: LeaguePlan, typed: { yearly: number; monthly: number }): BillingConfig {
-  return {
-    ...config,
-    planPrices: { ...config.planPrices, [plan]: { yearlyCents: toCents(typed.yearly), monthlyCents: toCents(typed.monthly) } },
-  };
+/** The whole payments settings with only `plan`'s subscription prices changed. */
+export function withPlanPrice(config: BillingConfig, plan: LeaguePlan, price: PlanPrice): BillingConfig {
+  return { ...config, planPrices: { ...config.planPrices, [plan]: price } };
 }
 
 function withBands(config: BillingConfig, plan: LeaguePlan, bands: ExpansionPrice[]): BillingConfig {

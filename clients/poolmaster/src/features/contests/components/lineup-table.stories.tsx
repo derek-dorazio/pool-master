@@ -1,6 +1,6 @@
 import type { ComponentProps } from 'react';
 import type { StoryObj } from '@storybook/react-vite';
-import { DetailsPeek, EnumBadge, SimpleTable } from '@/features/shared/ui';
+import { DetailsPeek, EnumBadge, SectionCard, SimpleTable } from '@/features/shared/ui';
 import type { GalleryMeta } from '../../../../.storybook/inventory';
 import { ContestPageScene } from '../test/contest-page-scene';
 import { compositeLineup, golfLineup, knockoutLineup, raceLineup, rosterContestFixture } from '../test/leaderboard-fixtures';
@@ -45,3 +45,8 @@ export const Knockout: Story = { args: { lineup: knockoutLineup(), participant: 
 
 /** Players scored on their stats: games played, the stats under each name, and what the lineup cost. */
 export const PlayerStats: Story = { args: { lineup: compositeLineup(), participant: 'player', sport: 'FOOTBALL' } };
+
+/** On a card: the pinned place and name are filled as the card is (`--surface-fill`), not as the page is. */
+export const OnACard: Story = {
+  render: (args) => <SectionCard testId="lineup-card" title="Picks"><LineupStory {...args} /></SectionCard>,
+};

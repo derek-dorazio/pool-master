@@ -1,15 +1,13 @@
 /**
- * The job that looks again at the entry reminders of one event's open and live contests (18.C): its
- * payload, the request a write that may open a slot's pick window makes, and the handlers that
- * collect it. A slot's window opens once its matchups are known (`slotPickWindow`), which the
- * write placing or pairing its games, or a result sending a team on to it, decides; the reminder
- * sweep then sends that slot's window-opened notice on its next pass. Its handler only marks the
- * contests due (`ContestRepository.recheckRemindersOnEvent`, `recheckRemindersOfOpenContests`, one statement). The dedupe key holds one such
- * job waiting per event, so a burst of game writes queues one.
- *
- * Its sibling, RECHECK_ALL_REMINDERS (#1366), marks every open and live contest due when a root
- * admin changes the entry reminder hours: each contest's next reminder time was worked out from
- * the old hours, so one added earlier than those stored would otherwise never be sent.
+ * The job that looks again at entry reminders (18.C, #1366, #4551): one type, whose payload says
+ * which open and live contests it marks due for the reminder sweep, one event's or every one. A
+ * write that may open a slot's pick window asks for its event's: a slot's window opens once its
+ * matchups are known (`slotPickWindow`), which the write placing or pairing its games, or a result
+ * sending a team on to it, decides, and the sweep then sends that slot's window-opened notice on its
+ * next pass. A root admin changing the entry reminder hours asks for all: each contest's next
+ * reminder time was worked out from the old hours, so one added earlier than those stored would
+ * otherwise never be sent. The handler only marks the contests due, in one statement. The dedupe key
+ * holds one such job waiting per event, and one for all, so a burst of game writes queues one.
  */
 
 import type { Clock } from '../../core/clock';
@@ -20,23 +18,30 @@ import type { JobRequests } from '../background-jobs/background-job-queue';
 import type { DomainEventType } from '../domain-events/domain-event';
 import type { DomainEventHandler } from '../domain-events/domain-event-handler';
 
-export const RecheckEventRemindersJobPayloadSchema = z.object({
-  sportEventId: z.string().min(1),
-});
+/** Which open and live contests one run marks due. */
+export const RecheckRemindersOf = {
+  EVENT: 'EVENT',
+  ALL_CONTESTS: 'ALL_CONTESTS',
+} as const;
 
-type RecheckEventRemindersJobPayload = z.infer<typeof RecheckEventRemindersJobPayloadSchema>;
+export const RecheckRemindersJobPayloadSchema = z.discriminatedUnion('of', [
+  z.object({ of: z.literal(RecheckRemindersOf.EVENT), sportEventId: z.string().min(1) }),
+  z.object({ of: z.literal(RecheckRemindersOf.ALL_CONTESTS) }),
+]);
+
+type RecheckRemindersJobPayload = z.infer<typeof RecheckRemindersJobPayloadSchema>;
 
 /** The job looking again at the event's contests' reminders, due at once. */
 function recheckEventRemindersJob(jobs: JobRequests, sportEventId: string): BackgroundJobRequest {
-  return jobs.request(BackgroundJobType.RECHECK_EVENT_REMINDERS, { sportEventId }, {
-    dedupeKey: `${BackgroundJobType.RECHECK_EVENT_REMINDERS}:${sportEventId}`,
+  return jobs.request(BackgroundJobType.RECHECK_REMINDERS, { of: RecheckRemindersOf.EVENT, sportEventId }, {
+    dedupeKey: `${BackgroundJobType.RECHECK_REMINDERS}:${sportEventId}`,
   });
 }
 
 /** A load, a pairing or a move of an event's games can make a slot's matchups known. */
 export const recheckRemindersOnGamesChangedHandler: DomainEventHandler<typeof DomainEventType.SPORT_EVENT_GAMES_CHANGED> = {
   key: 'recheck-event-reminders',
-  queues: [BackgroundJobType.RECHECK_EVENT_REMINDERS],
+  queues: [BackgroundJobType.RECHECK_REMINDERS],
   jobs: (event, { queue }) => [recheckEventRemindersJob(queue, event.sportEventId)],
 };
 
@@ -46,46 +51,43 @@ export const recheckRemindersOnGamesChangedHandler: DomainEventHandler<typeof Do
  */
 export const recheckRemindersOnLocksMovedHandler: DomainEventHandler<typeof DomainEventType.CONTEST_LOCKS_MOVED> = {
   key: 'recheck-event-reminders-for-moved-locks',
-  queues: [BackgroundJobType.RECHECK_EVENT_REMINDERS],
+  queues: [BackgroundJobType.RECHECK_REMINDERS],
   jobs: (event, { queue }) => [recheckEventRemindersJob(queue, event.sportEventId)],
 };
 
 /** A decided game sends its winner on, which can fill the last side of a later slot's game. */
 export const recheckRemindersOnGameDecidedHandler: DomainEventHandler<typeof DomainEventType.GAME_DECIDED> = {
   key: 'recheck-event-reminders-for-decided-game',
-  queues: [BackgroundJobType.RECHECK_EVENT_REMINDERS],
+  queues: [BackgroundJobType.RECHECK_REMINDERS],
   jobs: (event, { queue }) => [recheckEventRemindersJob(queue, event.sportEventId)],
 };
-
-/**
- * The RECHECK_EVENT_REMINDERS job's handler: marks the event's open and live contests due for the
- * reminder sweep now. It reports no count: the sweep, not the job, decides what is sent.
- */
-export function recheckEventRemindersJobHandler(contests: Pick<ContestRepository, 'recheckRemindersOnEvent'>, now: Clock) {
-  return async (payload: RecheckEventRemindersJobPayload): Promise<BackgroundJobOutcome> => {
-    await contests.recheckRemindersOnEvent(payload.sportEventId, now());
-    return { changedCount: 0 };
-  };
-}
-
-export const RecheckAllRemindersJobPayloadSchema = z.object({});
 
 /** New reminder hours: every open and live contest's next reminder is worked out again, one job waiting at most. */
 export const recheckAllRemindersHandler: DomainEventHandler<typeof DomainEventType.ENTRY_REMINDER_HOURS_CHANGED> = {
   key: 'recheck-all-reminders',
-  queues: [BackgroundJobType.RECHECK_ALL_REMINDERS],
-  jobs: (_event, { queue }) => [queue.request(BackgroundJobType.RECHECK_ALL_REMINDERS, {}, {
-    dedupeKey: BackgroundJobType.RECHECK_ALL_REMINDERS,
+  queues: [BackgroundJobType.RECHECK_REMINDERS],
+  jobs: (_event, { queue }) => [queue.request(BackgroundJobType.RECHECK_REMINDERS, { of: RecheckRemindersOf.ALL_CONTESTS }, {
+    dedupeKey: BackgroundJobType.RECHECK_REMINDERS,
   })],
 };
 
 /**
- * The RECHECK_ALL_REMINDERS job's handler: marks every open and live contest due for the reminder
- * sweep now, in one statement. The sweep works each one's next reminder out from the new hours.
+ * The RECHECK_REMINDERS job's handler: marks the contests its payload names due for the reminder
+ * sweep now. It reports no count: the sweep, not the job, decides what is sent.
  */
-export function recheckAllRemindersJobHandler(contests: Pick<ContestRepository, 'recheckRemindersOfOpenContests'>, now: Clock) {
-  return async (): Promise<BackgroundJobOutcome> => {
-    await contests.recheckRemindersOfOpenContests(now());
+export function recheckRemindersJobHandler(
+  contests: Pick<ContestRepository, 'recheckRemindersOnEvent' | 'recheckRemindersOfOpenContests'>,
+  now: Clock,
+) {
+  return async (payload: RecheckRemindersJobPayload): Promise<BackgroundJobOutcome> => {
+    switch (payload.of) {
+      case RecheckRemindersOf.EVENT:
+        await contests.recheckRemindersOnEvent(payload.sportEventId, now());
+        break;
+      case RecheckRemindersOf.ALL_CONTESTS:
+        await contests.recheckRemindersOfOpenContests(now());
+        break;
+    }
     return { changedCount: 0 };
   };
 }

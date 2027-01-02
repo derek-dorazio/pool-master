@@ -1,5 +1,5 @@
 import type { StoryObj } from '@storybook/react-vite';
-import { ChoiceList, FilterPicker, FormPage, PageTabs } from '@/features/shared/ui';
+import { ChoiceList, FilterPicker, FormPage, PageTabs, Text, Tile } from '@/features/shared/ui';
 import type { GalleryMeta } from '../../../../.storybook/inventory';
 import type { FilterableSport } from './sport-league-choice';
 import { SportLeagueChooser } from './sport-league-chooser';
@@ -12,14 +12,14 @@ const inUse = { name: 'Used this year', short: 'Used' };
 const meta = {
   title: 'Sport leagues/SportLeagueChooser',
   component: SportLeagueChooser,
-  args: { choice: { sport: null, league: null }, shownOn: 'computer', sports: [football, golf], testId: 'story-leagues' },
+  args: { choice: { sport: null, league: null }, children: <Tile>What the choice narrows stands here.</Tile>, sports: [football, golf], testId: 'story-leagues' },
   globals: { viewport: { value: 'desktop', isRotated: false } },
   parameters: {
     inventory: [
       {
         piece: { SportLeagueChooser },
         kind: 'composite',
-        job: 'Every sport and its leagues to choose from, kept in the address: an indented list down the side of a computer, one grouped picker on a phone. A page places it once for each (`shownOn`) and reads the choice with `useSportLeagueChoice`.',
+        job: 'Every sport and its leagues to choose from, kept in the address: an indented list down the side of a computer, one grouped picker on a phone. It places itself with what the choice narrows (`children`), and a page reads the choice with `useSportLeagueChoice`.',
         useWhen: 'Choosing a sport league, on any page.',
         notWhen: [
           { when: 'the choices are not sport leagues', use: { ChoiceList } },
@@ -52,5 +52,8 @@ export const WithYourLeagues: Story = {
   },
 };
 
-/** The same piece on a phone. */
-export const OnAPhone: Story = { args: { shownOn: 'phone' }, globals: { viewport: { value: 'phone', isRotated: false } } };
+/** A line about the whole list leads, above the picker on a phone. */
+export const WithALead: Story = { args: { lead: <Text as="p" variant="meta">Every contest type your league can run.</Text> } };
+
+/** The same piece on a phone: the lead, the picker, then what it narrows. */
+export const OnAPhone: Story = { args: WithALead.args, globals: { viewport: { value: 'phone', isRotated: false } } };

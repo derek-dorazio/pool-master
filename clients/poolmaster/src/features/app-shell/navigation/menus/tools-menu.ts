@@ -11,8 +11,7 @@ export const TOOLS_MENU: Menu = {
   name: 'page.menus.tools',
   entries: [
     {
-      // Settings' own pages. Championships, Event emails and Plan are the pages Settings opens
-      // today; the settings page group re-shapes them, and this group with them.
+      // Settings' own pages, one concern each.
       id: 'settings',
       heading: 'page.menus.toolsSettings',
       testId: 'commissioner-tools-menu-settings',
@@ -22,6 +21,7 @@ export const TOOLS_MENU: Menu = {
         { page: 'championshipSettings', testId: 'commissioner-tools-settings-championships' },
         { page: 'eventEmails', testId: 'commissioner-tools-settings-event-emails' },
         { page: 'leaguePlan', testId: 'commissioner-tools-settings-plan', alsoLitBy: ['leaguePlanEditLink'] },
+        { page: 'leagueStatus', testId: 'commissioner-tools-settings-status' },
       ],
     },
     { page: 'manageTeams', testId: 'commissioner-tools-menu-teams' },

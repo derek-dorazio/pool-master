@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import { z } from 'zod';
 import { type LeaguePlan, LeaguePlanOrder, explicitOrderValues } from '@poolmaster/contract';
 import { displayString, enumLabel } from '@poolmaster/contract/display-strings';
 import { zPlanPrice } from '@poolmaster/contract/sdk/schemas';
@@ -7,13 +6,7 @@ import { savePlanPriceWrite, settingsSave } from '@/features/root-admin/settings
 import { useSettingsGroupQuery } from '@/features/root-admin/use-settings-groups';
 import { FormDialog } from '@/features/shared/ui';
 import type { BillingSettingsGroup } from './billing-settings-group';
-import { dollarsOf, toDollars } from './dollars';
 import { withPlanPrice } from './plan-price-rows';
-
-const planPriceSchema = z.object({
-  yearly: dollarsOf(zPlanPrice.shape.yearlyCents),
-  monthly: dollarsOf(zPlanPrice.shape.monthlyCents),
-});
 
 /** One plan's subscription form (#1886): its yearly and monthly price. A link naming no plan opens nothing. */
 export function PlanPriceDialog({ onClose, rowId }: { onClose: () => void; rowId: string }) {
@@ -30,16 +23,16 @@ function OpenPlanPriceDialog({ group, onClose, plan }: { group: BillingSettingsG
   return (
     <FormDialog
       fields={(field) => [
-        field.number('yearly', { label: displayString('page.billing.planPriceYearly') }),
-        field.number('monthly', { label: displayString('page.billing.planPriceMonthly') }),
+        field.money('yearlyCents', { label: displayString('page.billing.planPriceYearly') }),
+        field.money('monthlyCents', { label: displayString('page.billing.planPriceMonthly') }),
       ]}
       onClose={onClose}
       open
       request={(next) => settingsSave(opened, withPlanPrice(opened.value, plan, next))}
-      schema={planPriceSchema}
+      schema={zPlanPrice}
       testId="root-admin-plan-price"
       title={enumLabel('LeaguePlan', plan)}
-      values={{ yearly: toDollars(price.yearlyCents), monthly: toDollars(price.monthlyCents) }}
+      values={{ yearlyCents: price.yearlyCents, monthlyCents: price.monthlyCents }}
       write={savePlanPriceWrite}
     />
   );

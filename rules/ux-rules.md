@@ -331,6 +331,8 @@ Form rules (#1598), for every member and signed-out form:
 - Buttons are the shared `DialogActions` (in `FormDialog`, `ConfirmDialog`) or
   the `FormPage` footer: Cancel, then the action named for what it does
   ("Create league", "Send reset link"). Its pending label reads "Creating...".
+- A `FormPage` the API refuses for now says why at the top and again beside its button, in the
+  footer and in the phone's bottom bar. The frame does it; a page never repeats the reason.
 - A placeholder is an example value only ("you@example.com"), never an
   instruction ("Enter your password").
 - A page that is only a status (not found, a crash, a dead or expired link,
@@ -442,7 +444,7 @@ administration area (root admin included), reusing the same shared components.
    all three are drawn that way, by the app shell from one menu per mode.
    Commissioner tools is the bar in its navy mode: the way back to the league
    first, then Settings, Members, Invites and Contests; Settings opens its own
-   pages (General, Championships, Event emails, Plan) as the second row, and a
+   pages (General, Championships, Event emails, Plan, League status) as the second row, and a
    managed team or contest has its way back to its list there. Manage, the
    root admin area, is the bar in its black mode, with no way out: Findings ·
    Sports · Customers · Settings, with Findings its landing page, the root
@@ -461,8 +463,8 @@ administration area (root admin included), reusing the same shared components.
    7 days as the API reads them. Its overrides tab joins them with the
    override work.
    A sport league's page under Sports is a record page: its second row is the
-   way back to Sports, then its views (Events, Participants, Activity, Contest
-   templates, Structure). An event's page is the same, with its way back to
+   way back to Sports, then its views (Events, Participants, Season,
+   Definitions, Contest templates, Activity). An event's page is the same, with its way back to
    its sport league's Events (#1866, #1890). A view carries no count of failed
    jobs: the Activity grid under it shows them.
    Each page in an area opens with one `PageHeader`
@@ -490,9 +492,9 @@ administration area (root admin included), reusing the same shared components.
    dialog is opened by a query parameter so Back and links still work; a save closes it and
    confirms with a toast, never a success box. The only other dialogs are the question a
    destructive or irreversible action asks: inactivate, delete, leave, remove.
-   A form page's parts are `FormSection`s, numbered in a filled circle only when
-   the form is a sequence (Create contest), each with its how-it-works behind
-   the title's (?). A setup form whose result members see shows it as they will,
+   A form page's parts are `FormSection`s (`field.section` in a `FormPage`), numbered in
+   a filled circle only when the form is a sequence (Create contest), each with its
+   how-it-works behind the title's (?). A setup form whose result members see shows it as they will,
    in `HandWiredFormPage`'s `preview` slot under the fields (`MemberPreview` for a
    contest); a pick from a list is selectable `SectionRow`s with "N chosen" in
    the `SectionCard` title's trailing slot, never a raw checkbox list.
@@ -507,7 +509,7 @@ administration area (root admin included), reusing the same shared components.
    convenience. The one exception is an email's "Stop these emails" link, which
    mail clients require.
 6. **Danger zone.** Destructive actions sit in their own marked section at the
-   bottom of the settings page (a `SectionCard` with `tone="danger"` whose
+   bottom of the page that owns them, or on a page of their own (League status) (a `SectionCard` with `tone="danger"` whose
    `SectionRow`s name each action, say what it does in `facts` and hold its
    button in `aside`), each with a confirm step, never beside everyday
    actions. Settings themselves are a tab with one form page and one Save for the
@@ -544,7 +546,12 @@ administration area (root admin included), reusing the same shared components.
    ("⋯") in `DataGrid`'s `rowActions` column, pinned to the right edge so a phone
    reaches it without scrolling sideways; its rows are `actionOf` data, and one that saves (`runs`, `remove`, `delete`) takes
    the write a `Button` takes and asks, runs and reports the same way; a destructive one asks
-   first (`asks` on its write's definition) and ends with a toast. A row with no quick actions shows no "⋯". A manage list's
+   first (`asks` on its write's definition) and ends with a toast. A row with no quick actions shows no "⋯". An
+   action that cannot be used now stays in the menu, muted and never faded, with its reason; the
+   keyboard reaches it and it shows the same highlight. When a row's own action takes the row off
+   the list, the keyboard goes to the next row's "⋯", else to the one before, else to the list's
+   empty words. A row that leaves a section card, or by a dialog the page draws, hands it to the
+   next or previous row the same way. A manage list's
    views (Active / History, Pending / Expired) are the list switch: two to four fixed
    views of one list or one card's subject, drawn with the
    search in one header inside the grid's card (`DataGrid`'s `views`) or in a section's title
@@ -556,7 +563,7 @@ administration area (root admin included), reusing the same shared components.
    never from boxes under them: the name sorts (ascending, descending, off; one column at a
    time; blanks last), and a funnel opens the column's filter in a popup over the rows with
    Clear, Cancel and Apply. Every column declares what it holds (`meta.type`: text, enum,
-   yes/no, number, date, date and time, date range, or the row's name, a status, a figure or a picked team),
+   yes/no, number, date, date and time, date range, or the row's name, a status, a figure, a count that opens what it counts or a picked team),
    and the grid supplies the filter, the sort and the cell for that type; a column with no type
    neither sorts nor filters. A column list names kinds and draws nothing: a `cell` of its own on
    a member or commissioner grid is a review finding, and a cell no kind draws is raised as a
@@ -749,8 +756,8 @@ administration area (root admin included), reusing the same shared components.
 13. **One section look.** A section of a page is a `SectionCard`: its title in
     a ruled bar, then rows, padded content or one empty line, then an optional
     footer link (#1561). Four rules hold everywhere:
-    - Every section has a title. No untitled cards, and no `Tile` with its own
-      heading.
+    - Every section has a title. No untitled cards, and no `Tile` with a
+      heading the page wrote.
     - No explanatory sentences in a section's body. An explanation goes in the
       title's `HelpTip` (?), or is removed (§15 *Showing More*).
     - Going to another page is the footer link (blue small caps, an arrow,
@@ -758,6 +765,10 @@ administration area (root admin included), reusing the same shared components.
       create, save.
     - An empty section shows one short italic line and, if useful, the footer
       link. No button and no second sentence.
+
+    A card in a `Grid` with an action of its own is a `Tile` or a `PanelCard`
+    with a `foot` and a `title`, which the card draws; everything else with a
+    title is a `SectionCard`. A title without a `foot` does not compile.
 
     Rows are `SectionRow`s: every row's name and fact line use the same type,
     rows alternate a very light shade and tint on hover. The parts own their
@@ -816,7 +827,7 @@ administration area (root admin included), reusing the same shared components.
     and the contest lifecycle panel's), the signed-out home's sign-in card,
     the invite join card (`PublicInviteJoinPage`) and the event pages' own
     panels: the photo hero (a `PanelCard` with `photo`, its title below the
-    picture), an event page's offer cards and next-up card,
+    picture, which `LandingPage` draws), an event page's offer cards and next-up card,
     and the Start page's card (#1638). The Coming up cards are content, on member pages
     too, and keep the content corner. `Tile` has no corner prop (#3163), so a
     panel is one a reviewer sees by name; a new panel is added to this list in
@@ -941,8 +952,8 @@ administration area (root admin included), reusing the same shared components.
     these stay:
     - the menu item itself, and one row on My team and on a team's page that
       opens that team's history;
-    - for commissioners, the one Championships row in League settings with the
-      Championship settings page it opens, and the setup guide's step that opens
+    - for commissioners, the one Championships page in League settings
+      (Championship settings), and the setup guide's step that opens
       the same page;
     - the names of these features in a plan's feature list;
     - the Year in review email;

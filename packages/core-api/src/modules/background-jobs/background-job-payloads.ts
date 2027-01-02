@@ -24,7 +24,7 @@ import { ResolveMappedParticipantFindingsJobPayloadSchema } from '../ingestion/f
 import { RefreshSeasonSlotDatesJobPayloadSchema } from '../events/season-slot-dates-job';
 import { RefreshEventLocksJobPayloadSchema } from '../events/lock-time-job';
 import { RefreshSlotTiebreakersJobPayloadSchema } from '../events/slot-tiebreaker-job';
-import { RecheckAllRemindersJobPayloadSchema, RecheckEventRemindersJobPayloadSchema } from '../notifications/recheck-reminders-job';
+import { RecheckRemindersJobPayloadSchema, RecheckRemindersOf } from '../notifications/recheck-reminders-job';
 import { ReopenVoidedEntryWeeksJobPayloadSchema, VoidUnplayedGamePicksJobPayloadSchema } from '../selections/void-game-picks-job';
 import { TellSettledEventStartJobPayloadSchema } from '../events/settled-start-job';
 import { SyncLeagueRosterJobPayloadSchema } from '../ingestion/roster/league-roster-sync-job';
@@ -75,8 +75,7 @@ export const BACKGROUND_JOB_PAYLOADS = {
   [BackgroundJobType.REFRESH_SLOT_TIEBREAKERS]: RefreshSlotTiebreakersJobPayloadSchema,
   [BackgroundJobType.REFRESH_SEASON_SLOT_DATES]: RefreshSeasonSlotDatesJobPayloadSchema,
   [BackgroundJobType.REFRESH_EVENT_LOCKS]: RefreshEventLocksJobPayloadSchema,
-  [BackgroundJobType.RECHECK_EVENT_REMINDERS]: RecheckEventRemindersJobPayloadSchema,
-  [BackgroundJobType.RECHECK_ALL_REMINDERS]: RecheckAllRemindersJobPayloadSchema,
+  [BackgroundJobType.RECHECK_REMINDERS]: RecheckRemindersJobPayloadSchema,
   [BackgroundJobType.SYNC_LEAGUE_ROSTER]: SyncLeagueRosterJobPayloadSchema,
   [BackgroundJobType.CLOSE_LEAGUE_CHAMPIONSHIP_YEAR]: CloseLeagueChampionshipYearJobPayloadSchema,
   [BackgroundJobType.YEAR_IN_REVIEW_EMAILS]: YearInReviewEmailsJobPayloadSchema,
@@ -157,8 +156,8 @@ export const BACKGROUND_JOB_SCOPES: {
   [BackgroundJobType.REFRESH_SLOT_TIEBREAKERS]: ({ sportEventId }) => ({ sportEventId }),
   [BackgroundJobType.REFRESH_SEASON_SLOT_DATES]: ({ sportEventId }) => ({ sportEventId }),
   [BackgroundJobType.REFRESH_EVENT_LOCKS]: ({ sportEventId }) => ({ sportEventId }),
-  [BackgroundJobType.RECHECK_EVENT_REMINDERS]: ({ sportEventId }) => ({ sportEventId }),
-  [BackgroundJobType.RECHECK_ALL_REMINDERS]: () => ({}),
+  // Every contest's recheck names no event.
+  [BackgroundJobType.RECHECK_REMINDERS]: (payload) => (payload.of === RecheckRemindersOf.EVENT ? { sportEventId: payload.sportEventId } : {}),
   [BackgroundJobType.SYNC_LEAGUE_ROSTER]: ({ sportLeagueId }) => ({ sportLeagueId }),
   // A league's year spans its sports leagues and events, so the job names none.
   [BackgroundJobType.CLOSE_LEAGUE_CHAMPIONSHIP_YEAR]: () => ({}),
@@ -226,7 +225,7 @@ const FailedJobReplacedBy = {
 /** A NEEDS_ADMIN type's definition: what replaces its failure, and for a subject, how its payload names it. */
 type NeedsAdminFailure<T extends BackgroundJobType> =
   | { replacedBy: typeof FailedJobReplacedBy.NOTHING }
-  | { replacedBy: typeof FailedJobReplacedBy.NEWER_SUCCESS_OF_SUBJECT; subjectOf: (payload: BackgroundJobPayload<T>) => BackgroundJobSubject };
+  | { replacedBy: typeof FailedJobReplacedBy.NEWER_SUCCESS_OF_SUBJECT; subjectOf: (payload: BackgroundJobPayload<T>) => BackgroundJobSubject | undefined };
 
 const nothing = { replacedBy: FailedJobReplacedBy.NOTHING } as const;
 const NEWER_SUCCESS = FailedJobReplacedBy.NEWER_SUCCESS_OF_SUBJECT;
@@ -237,8 +236,8 @@ const ofSportLeague = (id: string): BackgroundJobSubject => ({ kind: BackgroundJ
 
 /**
  * Each job type's subject (#3309), the other half of its final failure: for a NEEDS_ADMIN type, the
- * thing whose work a newer success of the same type would have done, read from its typed payload,
- * or nothing when no later job does the same work; null for a type its next run replaces. Typed
+ * thing whose work a newer success of the same type would have done, read from its typed payload
+ * (none where the payload names no one thing), or nothing when no later job does the same work; null for a type its next run replaces. Typed
  * against the type's `finalFailure` (`BackgroundJobTypeNeedingAdmin`, #4422), so a NEEDS_ADMIN type does not compile without saying
  * which, and a NEXT_RUN_REPLACES type cannot name one. Never read from the dedupe key.
  */
@@ -277,9 +276,8 @@ const BACKGROUND_JOB_SUBJECTS: {
   [BackgroundJobType.REFRESH_SLOT_TIEBREAKERS]: { replacedBy: NEWER_SUCCESS, subjectOf: ({ sportEventId }) => ofEvent(sportEventId) },
   [BackgroundJobType.REFRESH_SEASON_SLOT_DATES]: { replacedBy: NEWER_SUCCESS, subjectOf: ({ sportEventId }) => ofEvent(sportEventId) },
   [BackgroundJobType.REFRESH_EVENT_LOCKS]: { replacedBy: NEWER_SUCCESS, subjectOf: ({ sportEventId }) => ofEvent(sportEventId) },
-  [BackgroundJobType.RECHECK_EVENT_REMINDERS]: { replacedBy: NEWER_SUCCESS, subjectOf: ({ sportEventId }) => ofEvent(sportEventId) },
-  // About every event at once: no one subject.
-  [BackgroundJobType.RECHECK_ALL_REMINDERS]: nothing,
+  // The recheck of every contest is about no one event, so its failure stands alone.
+  [BackgroundJobType.RECHECK_REMINDERS]: { replacedBy: NEWER_SUCCESS, subjectOf: (payload) => (payload.of === RecheckRemindersOf.EVENT ? ofEvent(payload.sportEventId) : undefined) },
   // One office league's championship year: two things, so no one subject.
   [BackgroundJobType.CLOSE_LEAGUE_CHAMPIONSHIP_YEAR]: nothing,
   [BackgroundJobType.YEAR_IN_REVIEW_EMAILS]: nothing,
@@ -344,6 +342,6 @@ const BACKGROUND_JOB_SUBJECTS: {
 export function backgroundJobSubjectOf(type: BackgroundJobType, payload: unknown): BackgroundJobSubject | undefined {
   // The registry is exhaustive over the type, and the payload was checked against the type's
   // schema, so the definition for `type` reads this payload.
-  const definition = BACKGROUND_JOB_SUBJECTS[type] as { replacedBy: typeof FailedJobReplacedBy.NOTHING } | { replacedBy: typeof NEWER_SUCCESS; subjectOf: (payload: unknown) => BackgroundJobSubject } | null;
+  const definition = BACKGROUND_JOB_SUBJECTS[type] as { replacedBy: typeof FailedJobReplacedBy.NOTHING } | { replacedBy: typeof NEWER_SUCCESS; subjectOf: (payload: unknown) => BackgroundJobSubject | undefined } | null;
   return definition !== null && definition.replacedBy === FailedJobReplacedBy.NEWER_SUCCESS_OF_SUBJECT ? definition.subjectOf(payload) : undefined;
 }

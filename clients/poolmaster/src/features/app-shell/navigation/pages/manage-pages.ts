@@ -24,12 +24,18 @@ export const MANAGE_PAGES = {
   manageMapFindingParticipant: { path: `${MANAGE}/findings/:findingId/map-participant`, guard: 'rootAdmin', title: 'page.pageNames.manageMapFindingParticipant' },
   manageSports: { path: `${MANAGE}/sports`, guard: 'rootAdmin', title: 'page.pageNames.manageSports', menuTitle: 'page.pageNames.manageSportsInMenu' },
   manageProfiles: { path: `${MANAGE}/sports/profiles`, guard: 'rootAdmin', title: 'page.pageNames.manageProfiles' },
-  manageChampionshipYears: { path: `${MANAGE}/sports/championship-years`, guard: 'rootAdmin', title: 'page.pageNames.manageChampionshipYears' },
+  manageChampionshipYears: {
+    path: `${MANAGE}/sports/championship-years`,
+    guard: 'rootAdmin',
+    title: 'page.pageNames.manageChampionshipYears',
+    purpose: 'Every global championship year, to see whether it has settled and which contests not yet final hold it open.',
+  },
   manageLeagueEvents: { path: `${LEAGUE}/events`, guard: 'rootAdmin', frame: 'manageLeague', title: 'page.pageNames.manageLeagueEvents' },
   manageLeagueParticipants: { path: `${LEAGUE}/participants`, guard: 'rootAdmin', frame: 'manageLeague', title: 'page.pageNames.manageLeagueParticipants' },
   manageLeagueActivity: { path: `${LEAGUE}/activity`, guard: 'rootAdmin', frame: 'manageLeague', title: 'page.pageNames.manageLeagueActivity' },
   manageLeagueContestTemplates: { path: `${LEAGUE}/contest-templates`, guard: 'rootAdmin', frame: 'manageLeague', title: 'page.pageNames.manageLeagueContestTemplates' },
-  manageLeagueStructure: { path: `${LEAGUE}/structure`, guard: 'rootAdmin', frame: 'manageLeague', title: 'page.pageNames.manageLeagueStructure' },
+  manageLeagueSeason: { path: `${LEAGUE}/season`, guard: 'rootAdmin', frame: 'manageLeague', title: 'page.pageNames.manageLeagueSeason' },
+  manageLeagueDefinitions: { path: `${LEAGUE}/definitions`, guard: 'rootAdmin', frame: 'manageLeague', title: 'page.pageNames.manageLeagueDefinitions' },
   manageEventField: { path: `${EVENT}/field`, guard: 'rootAdmin', frame: 'manageEvent', title: 'page.pageNames.manageEventField' },
   manageEventSlots: { path: `${EVENT}/slots`, guard: 'rootAdmin', frame: 'manageEvent', title: 'page.pageNames.manageEventSlots' },
   manageEventRounds: { path: `${EVENT}/rounds`, guard: 'rootAdmin', frame: 'manageEvent', title: 'page.pageNames.manageEventRounds' },
@@ -42,12 +48,14 @@ export const MANAGE_PAGES = {
     guard: 'rootAdmin',
     title: 'page.pageNames.manageCustomerLeagues',
     menuTitle: 'page.pageNames.manageCustomerLeaguesInMenu',
+    purpose: 'Every league on the platform, to find one, open it, change its plan, or extend its free preview.',
   },
   manageCustomerUsers: {
     path: `${MANAGE}/customers/users`,
     guard: 'rootAdmin',
     title: 'page.pageNames.manageCustomerUsers',
     menuTitle: 'page.pageNames.manageCustomerUsersInMenu',
+    purpose: 'Every user on the platform, to find one, change their name, status or role, reset their password, or delete their account.',
   },
   managePlans: { path: `${MANAGE}/plans`, guard: 'rootAdmin', title: 'page.pageNames.managePlans' },
   manageActivity: { path: `${MANAGE}/activity`, guard: 'rootAdmin', title: 'page.pageNames.manageActivity' },
@@ -65,5 +73,7 @@ export const MANAGE_FORWARDS = {
   // A sport has no page of its own: its leagues are listed together on Sports.
   manageSportStart: { path: SPORT, guard: 'rootAdmin', frame: 'manageSport', opens: 'manageSports' },
   manageLeagueStart: { path: LEAGUE, guard: 'rootAdmin', frame: 'manageLeague', opens: 'manageLeagueEvents' },
+  // The tab that Season and Definitions split from: old links open Season.
+  manageLeagueStructureStart: { path: `${LEAGUE}/structure`, guard: 'rootAdmin', frame: 'manageLeague', opens: 'manageLeagueSeason' },
   manageEventStart: { path: EVENT, guard: 'rootAdmin', frame: 'manageEvent', opens: 'manageEventField' },
 } as const satisfies Record<string, ForwardRow>;

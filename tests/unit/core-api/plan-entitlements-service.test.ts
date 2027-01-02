@@ -40,8 +40,6 @@ describe('PlanEntitlementsService', () => {
 
     expect(free.caps).toEqual({ ENTRIES_PER_CONTEST: 20, SPORTS_LEAGUES_PER_YEAR: 5 });
     expect([...free.features].sort()).toEqual([
-      PlanFeature.EMAIL_CONTEST_ENTRY_COMPLETED,
-      PlanFeature.EMAIL_CONTEST_EVENT_CHANGED,
       PlanFeature.EMAIL_CONTEST_OPENED,
       PlanFeature.EMAIL_CONTEST_RESULTS,
     ]);
@@ -59,6 +57,22 @@ describe('PlanEntitlementsService', () => {
     expect(premium.features.has(PlanFeature.RECORD_BOOK)).toBe(true);
     expect(pro.features.has(PlanFeature.RECORD_BOOK)).toBe(false);
     expect(premium.caps).toEqual({ ENTRIES_PER_CONTEST: 100, SPORTS_LEAGUES_PER_YEAR: 30 });
+  });
+
+  it('gives Pro the reminder sent by hand and the receipt but not the automatic reminders, contest started or standings emails, which Premium has', () => {
+    const { service } = buildService();
+    const moved = [
+      PlanFeature.EMAIL_CONTEST_ENTRY_COMPLETED,
+      PlanFeature.EMAIL_CONTEST_ENTRY_REMINDER_SEND,
+      PlanFeature.EMAIL_CONTEST_ENTRY_REMINDER,
+      PlanFeature.EMAIL_CONTEST_STARTED_SUMMARY,
+      PlanFeature.EMAIL_CONTEST_STANDINGS,
+    ];
+    const on = (plan: LeaguePlan) => moved.filter((feature) => service.forPlan(plan).features.has(feature));
+
+    expect(on(LeaguePlan.FREE)).toEqual([]);
+    expect(on(LeaguePlan.PRO)).toEqual([PlanFeature.EMAIL_CONTEST_ENTRY_COMPLETED, PlanFeature.EMAIL_CONTEST_ENTRY_REMINDER_SEND]);
+    expect(on(LeaguePlan.PREMIUM)).toEqual(moved);
   });
 
   it('reads PLAN_CONFIG on every call, so a root admin\'s save applies without a restart', () => {
@@ -79,9 +93,9 @@ describe('PlanEntitlementsService', () => {
     const { service, setConfig } = buildService();
     const defaults = PLAN_SETTINGS.defaults('test');
 
-    expect(service.featureStartsAt(PlanFeature.EMAIL_CONTEST_STANDINGS)).toBe(LeaguePlan.PRO);
-    setConfig({ ...defaults, features: { ...defaults.features, EMAIL_CONTEST_STANDINGS: LeaguePlan.PREMIUM } });
     expect(service.featureStartsAt(PlanFeature.EMAIL_CONTEST_STANDINGS)).toBe(LeaguePlan.PREMIUM);
+    setConfig({ ...defaults, features: { ...defaults.features, EMAIL_CONTEST_STANDINGS: LeaguePlan.PLATINUM } });
+    expect(service.featureStartsAt(PlanFeature.EMAIL_CONTEST_STANDINGS)).toBe(LeaguePlan.PLATINUM);
   });
 
   it('locks exactly what a plan leaves out, each feature naming the lowest plan that has it, and nothing on the top plan (#4510)', () => {

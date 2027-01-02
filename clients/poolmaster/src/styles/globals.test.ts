@@ -71,6 +71,24 @@ function contrast(a: string, b: string): number {
   return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
 }
 
+/** A colour at a strength over another, as the browser blends it. */
+function over(base: string, colour: string, strength: number): string {
+  const channel = (hex: string, at: number) => Number.parseInt(hex.slice(at, at + 2), 16);
+  return `#${[1, 3, 5]
+    .map((at) => Math.round(channel(base, at) * (1 - strength) + channel(colour, at) * strength).toString(16).padStart(2, '0'))
+    .join('')}`;
+}
+
+/** A value's colour over a ground in one mode, followed through every `var(--…)` and part-strength mix to its #rrggbb. */
+function colourOf(value: string, mode: 'light' | 'dark', ground: string): string {
+  const reference = /^var\((--[\w-]+)\)$/.exec(value)?.[1];
+  if (reference) {
+    return colourOf((mode === 'dark' ? darkTokens.get(reference) : undefined) ?? lightTokens.get(reference) ?? '', mode, ground);
+  }
+  const mix = /^color-mix\(in srgb, (.+) (\d+)%, transparent\)$/.exec(value);
+  return mix ? over(ground, colourOf(mix[1], mode, ground), Number(mix[2]) / 100) : value;
+}
+
 describe('theme file', () => {
   it('defines every token it references, so no setting silently falls back to the inherited colour', () => {
     const undefinedTokens = [...referencedTokens].filter((name) => !definedTokens.has(name));
@@ -152,35 +170,25 @@ describe('theme file', () => {
     expect(contrast(selected, card)).toBeGreaterThanOrEqual(3);
   });
 
+  it.each(['light', 'dark'] as const)('muted words in a menu clear 4.5:1 in %s mode, on a row at rest and on the one the keyboard is on', (mode) => {
+    const ratio = (words: string, ground: string) => contrast(colourOf(`var(${words})`, mode, ''), colourOf(`var(${ground})`, mode, ''));
+
+    expect(ratio('--muted-foreground', '--popover')).toBeGreaterThanOrEqual(4.5);
+    expect(ratio('--text-secondary', '--muted')).toBeGreaterThanOrEqual(4.5);
+  });
+
   describe('on a navy panel', () => {
     const NAVY_SELECTOR = '[data-surface="inverse"] {';
     const navyTokens = tokensIn(themeCss.slice(themeCss.indexOf(NAVY_SELECTOR) + NAVY_SELECTOR.length).split('}')[0] ?? '');
 
-    /** A colour at a strength over another, as the browser blends it. */
-    function over(base: string, colour: string, strength: number): string {
-      const channel = (hex: string, at: number) => Number.parseInt(hex.slice(at, at + 2), 16);
-      return `#${[1, 3, 5]
-        .map((at) => Math.round(channel(base, at) * (1 - strength) + channel(colour, at) * strength).toString(16).padStart(2, '0'))
-        .join('')}`;
-    }
     const navy = lightTokens.get('--color-navy-600') ?? '';
     // The notice's faint panel, white at 10% over the navy: the lightest ground words stand on there.
     const panel = over(navy, '#ffffff', 0.1);
 
-    /** A value's colour over a ground in one mode, followed through every `var(--…)` and part-strength mix to its #rrggbb. */
-    function colourOf(value: string, mode: 'light' | 'dark', ground = panel): string {
-      const reference = /^var\((--[\w-]+)\)$/.exec(value)?.[1];
-      if (reference) {
-        return colourOf((mode === 'dark' ? darkTokens.get(reference) : undefined) ?? lightTokens.get(reference) ?? '', mode, ground);
-      }
-      const mix = /^color-mix\(in srgb, (.+) (\d+)%, transparent\)$/.exec(value);
-      return mix ? over(ground, colourOf(mix[1], mode, ground), Number(mix[2]) / 100) : value;
-    }
-
     it.each(['light', 'dark'] as const)('a notice and its button read in %s mode: words clear 4.5:1 and each tone\'s mark 3:1', (mode) => {
       const tones = ['danger', 'info', 'success', 'warning'];
       const tooFaint = (names: string[], least: number) =>
-        names.filter((name) => !(contrast(colourOf(navyTokens.get(name) ?? '', mode), panel) >= least));
+        names.filter((name) => !(contrast(colourOf(navyTokens.get(name) ?? '', mode, panel), panel) >= least));
 
       expect(tooFaint(['--notice-title', '--button-secondary-text', ...tones.map((tone) => `--notice-${tone}-text`)], 4.5)).toEqual([]);
       expect(tooFaint(tones.map((tone) => `--notice-${tone}-mark`), 3)).toEqual([]);
@@ -189,7 +197,7 @@ describe('theme file', () => {
     it.each(['light', 'dark'] as const)('the loading, empty and failed lines and Try again clear 4.5:1 in %s mode', (mode) => {
       const words = ['--state-text', '--state-error-text', '--button-link-text', '--button-reason-text'];
 
-      expect(words.filter((name) => !(contrast(colourOf(navyTokens.get(name) ?? '', mode), panel) >= 4.5))).toEqual([]);
+      expect(words.filter((name) => !(contrast(colourOf(navyTokens.get(name) ?? '', mode, panel), panel) >= 4.5))).toEqual([]);
     });
 
     it.each([

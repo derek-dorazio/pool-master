@@ -6,7 +6,7 @@ import type { GalleryMeta } from "../../../../.storybook/inventory";
 const meta = {
   title: "Forms/YearPicker",
   component: YearPicker,
-  args: { onChange: () => undefined, value: 2026, years: [2026, 2025, 2024, 2023] },
+  args: { onChange: () => undefined, value: 2026, years: [{ year: 2026, isClosed: false }, { year: 2025, isClosed: false }, { year: 2024, isClosed: true }, { year: 2023, isClosed: true }] },
   parameters: {
     inventory: [
       {
@@ -26,5 +26,7 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-/** The one "Season" picker, used in a header's `tabsEnd`. */
+/** The one "Season" picker, given to a page's header as its `picker`. The years still open say so. */
 export const Default: Story = {};
+/** Years whose read does not say whether they are closed: none is marked. */
+export const NothingSaidOfTheYears: Story = { args: { years: [{ year: 2026 }, { year: 2025 }] } };

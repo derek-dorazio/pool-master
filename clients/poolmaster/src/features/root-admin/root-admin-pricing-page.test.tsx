@@ -42,12 +42,12 @@ const PLANS: PlanConfig = {
   },
   features: {
     EMAIL_CONTEST_OPENED: 'FREE',
-    EMAIL_CONTEST_ENTRY_COMPLETED: 'FREE',
+    EMAIL_CONTEST_ENTRY_COMPLETED: 'PRO',
     EMAIL_CONTEST_RESULTS: 'FREE',
-    EMAIL_CONTEST_EVENT_CHANGED: 'FREE',
-    EMAIL_CONTEST_STARTED_SUMMARY: 'PRO',
-    EMAIL_CONTEST_ENTRY_REMINDER: 'PRO',
-    EMAIL_CONTEST_STANDINGS: 'PRO',
+    EMAIL_CONTEST_STARTED_SUMMARY: 'PREMIUM',
+    EMAIL_CONTEST_ENTRY_REMINDER: 'PREMIUM',
+    EMAIL_CONTEST_ENTRY_REMINDER_SEND: 'PRO',
+    EMAIL_CONTEST_STANDINGS: 'PREMIUM',
     EMAIL_EVENT_COMING_UP: 'PRO',
     EMAIL_EVENT_READY_FOR_CONTESTS: 'PRO',
     EMAIL_CONTEST_NOT_OPEN: 'PRO',
@@ -196,9 +196,9 @@ describe('RootAdminPricingPage', () => {
     renderPage();
 
     await openPrice('PRO');
-    expect(screen.getByTestId('root-admin-plan-price-yearly')).toHaveValue('49');
-    await type('root-admin-plan-price-yearly', '59.50');
-    await type('root-admin-plan-price-monthly', '6');
+    expect(screen.getByTestId('root-admin-plan-price-yearlyCents')).toHaveValue('49.00');
+    await type('root-admin-plan-price-yearlyCents', '59.50');
+    await type('root-admin-plan-price-monthlyCents', '6');
     await userEvent.click(screen.getByTestId('root-admin-plan-price-save'));
 
     await waitFor(() => expect(mocks.updateSettingsGroup).toHaveBeenCalledTimes(1));
@@ -211,13 +211,13 @@ describe('RootAdminPricingPage', () => {
     renderPage();
 
     await openPrice('PRO');
-    await type('root-admin-plan-price-yearly', '-1');
-    await type('root-admin-plan-price-monthly', '4.999');
+    await type('root-admin-plan-price-yearlyCents', '-1');
+    await type('root-admin-plan-price-monthlyCents', '4.999');
     await userEvent.click(screen.getByTestId('root-admin-plan-price-save'));
 
     const dialog = within(screen.getByTestId('root-admin-plan-price-dialog'));
-    expect(await dialog.findByText('Yearly ($) must be at least 0.')).toBeInTheDocument();
-    expect(dialog.getByText('Monthly ($) goes in steps of 0.01.')).toBeInTheDocument();
+    expect(await dialog.findByText('Yearly must be an amount in dollars and cents, like 25.00.')).toBeInTheDocument();
+    expect(dialog.getByText("Monthly can't have more than two decimal places.")).toBeInTheDocument();
     expect(mocks.updateSettingsGroup).not.toHaveBeenCalled();
   });
 
@@ -228,7 +228,7 @@ describe('RootAdminPricingPage', () => {
 
     await userEvent.click(await screen.findByTestId('root-admin-bands-PRO-add'));
     await userEvent.type(screen.getByTestId(`${BAND}-entriesPerContest`), '150');
-    await userEvent.type(screen.getByTestId(`${BAND}-price`), '17.5');
+    await userEvent.type(screen.getByTestId(`${BAND}-priceCents`), '17.5');
     await userEvent.click(screen.getByTestId(`${BAND}-save`));
 
     await waitFor(() => expect(mocks.updateSettingsGroup).toHaveBeenCalledTimes(1));
@@ -274,7 +274,7 @@ describe('RootAdminPricingPage', () => {
     renderPage();
 
     await userEvent.click(await screen.findByTestId('root-admin-bands-PRO-200-edit'));
-    await type(`${BAND}-price`, '1');
+    await type(`${BAND}-priceCents`, '1');
     await userEvent.click(screen.getByTestId(`${BAND}-save`));
 
     expect(await within(screen.getByTestId(`${BAND}-message`)).findByText('Each band needs more entries and a higher price than the one below it.')).toBeInTheDocument();
@@ -318,11 +318,11 @@ describe('RootAdminPricingPage', () => {
   it.each([
     ['the price form', 'root-admin-plan-price', async () => {
       await openPrice('PRO');
-      await type('root-admin-plan-price-yearly', '59');
+      await type('root-admin-plan-price-yearlyCents', '59');
     }],
     ['the band form', BAND, async () => {
       await userEvent.click(await screen.findByTestId('root-admin-bands-PRO-100-edit'));
-      await type(`${BAND}-price`, '16');
+      await type(`${BAND}-priceCents`, '16');
     }],
     ['the payments form', 'root-admin-payments', async () => {
       await userEvent.click(await screen.findByTestId('root-admin-pricing-payments'));
@@ -349,19 +349,19 @@ describe('RootAdminPricingPage', () => {
     renderPage();
 
     await openPrice('PRO');
-    await type('root-admin-plan-price-yearly', '59');
+    await type('root-admin-plan-price-yearlyCents', '59');
     await userEvent.click(screen.getByTestId('root-admin-plan-price-save'));
 
     await waitFor(() => expect(screen.getByTestId('root-admin-plan-prices-row-PRO')).toHaveTextContent('$59'));
   });
 
-  it('sends a price a float cannot hold exactly as the nearest cent', async () => {
+  it('sends a price a float cannot hold exactly as the cents typed', async () => {
     seed();
     savesAnswer();
     renderPage();
 
     await openPrice('PRO');
-    await type('root-admin-plan-price-monthly', '4.35');
+    await type('root-admin-plan-price-monthlyCents', '4.35');
     await userEvent.click(screen.getByTestId('root-admin-plan-price-save'));
 
     await waitFor(() => expect(mocks.updateSettingsGroup).toHaveBeenCalledTimes(1));
@@ -373,10 +373,10 @@ describe('RootAdminPricingPage', () => {
     renderPage();
 
     await openPrice('PRO');
-    await type('root-admin-plan-price-yearly', '999999999');
+    await type('root-admin-plan-price-yearlyCents', '999999999');
     await userEvent.click(screen.getByTestId('root-admin-plan-price-save'));
 
-    expect(await within(screen.getByTestId('root-admin-plan-price-dialog')).findByText(/^Yearly \(\$\) must be at most/)).toBeInTheDocument();
+    expect(await within(screen.getByTestId('root-admin-plan-price-dialog')).findByText(/^Yearly must be .* or less\.$/)).toBeInTheDocument();
     expect(mocks.updateSettingsGroup).not.toHaveBeenCalled();
   });
 
@@ -386,7 +386,7 @@ describe('RootAdminPricingPage', () => {
 
     await userEvent.click(await screen.findByTestId('root-admin-bands-PRO-add'));
     await userEvent.type(screen.getByTestId(`${BAND}-entriesPerContest`), '150.5');
-    await userEvent.type(screen.getByTestId(`${BAND}-price`), '17');
+    await userEvent.type(screen.getByTestId(`${BAND}-priceCents`), '17');
     await userEvent.click(screen.getByTestId(`${BAND}-save`));
 
     expect(await within(screen.getByTestId(`${BAND}-dialog`)).findByText(/whole/)).toBeInTheDocument();

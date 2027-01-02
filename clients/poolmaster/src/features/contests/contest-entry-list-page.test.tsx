@@ -399,7 +399,7 @@ describe('ContestEntryListPage — a contest\'s page while entries are open', ()
     expect(await screen.findByTestId('contest-board-header-meta')).toHaveTextContent('Tiered');
     expect(screen.getByTestId('contest-board-header-meta')).not.toHaveTextContent(/TIERED|STROKE_PLAY/);
     fireEvent.click(screen.getByTestId('contest-how-to-play'));
-    expect(await screen.findByTestId('contest-how-to-play-link')).toHaveAttribute('href', '/how-to-play?sport=golf&format=TIERED');
+    expect(await screen.findByTestId('contest-how-to-play-link')).toHaveAttribute('href', '/how-to-play?sport=golf&format=TIERED#how-to-play-tiered');
   });
 
   it('has no tabs, no How to Play box, no Rename button and no "My entries only" checkbox', async () => {

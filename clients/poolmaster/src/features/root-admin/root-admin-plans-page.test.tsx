@@ -311,6 +311,27 @@ describe('RootAdminPlansPage', () => {
     await waitFor(() => expect(screen.getByTestId('root-admin-plans-features-row-RECORD_BOOK')).toHaveTextContent('Platinum'));
   });
 
+  it('opens a cap with no limit on any plan as four blank boxes', async () => {
+    getSettingsGroupMock.mockResolvedValue({
+      data: savedGroup({
+        ...planGroupFixture().value,
+        caps: { ...planGroupFixture().value.caps, ENTRIES_PER_CONTEST: { FREE: null, PRO: null, PREMIUM: null, PLATINUM: null } },
+      }),
+    });
+    renderPage();
+
+    await openCap('ENTRIES_PER_CONTEST');
+
+    for (const plan of ['FREE', 'PRO', 'PREMIUM', 'PLATINUM']) expect(screen.getByTestId(`${CAP}-${plan}`)).toHaveValue('');
+  });
+
+  it('opens nothing for a link naming a feature that does not exist', async () => {
+    renderPage('/?features-row=NOT_A_FEATURE');
+
+    await screen.findByTestId('root-admin-plans-features-table');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
   it('opens nothing for a link naming a cap that does not exist', async () => {
     renderPage('/?caps-row=NOT_A_CAP');
 

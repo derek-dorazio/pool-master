@@ -2,6 +2,7 @@ import type { StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
 import { Layers } from "lucide-react";
 import { ChoiceCard, ChoiceCardText } from "./choice-card";
+import { ChoiceCards } from "./choice-cards";
 import { FilterPicker } from "./filter-picker";
 import { LinkTile } from "./link-tile";
 import { SegmentedControl } from "./tabs";
@@ -21,6 +22,7 @@ const meta = {
         useWhen: "Choosing one of a few options whose content explains them, in a form.",
         notWhen: [
           { when: "the card opens a page", use: { LinkTile } },
+          { when: "the choice is kept in the page's link and decides what the page below is", use: { ChoiceCards } },
           { when: "the choice filters the page and is kept in its link", use: { FilterPicker } },
           { when: "it chooses one short value inside a form or panel", use: { SegmentedControl } },
         ],

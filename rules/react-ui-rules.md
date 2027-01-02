@@ -74,7 +74,12 @@ Examples:
 - Read `response.data` straight. The SDK throws on every refusal (`throwOnError` is set once in
   the generator config, so `data` is typed present), and `lib/api.ts` holds the one error
   interceptor: a refusal arrives as `ApiError` with the envelope's code, a 2xx with no body as
-  `ApiUnexpectedAnswerError`. Screens read both through `extractErrorMessage` / `hasErrorCode`.
+  `ApiUnexpectedAnswerError`. Screens read both through
+  `extractErrorMessage`, and ask what a failure means through the named questions of
+  `lib/errors.ts` (`isRefusal`, `isNotThere`, `isNoAccess`, `isDeadLink`, `isConflict`), which
+  sort the error's `kind` in one switch. A screen compares no kind, code or status number. What a
+  refusal is about or offers is in its typed details (`refusedFieldOf`, `refusalOfferOf`,
+  `errorDetailsOf`). A piece given `reads` needs none of these.
 - An auth-lifecycle call (login, logout, register, the session refresh) passes
   `meta: AUTH_LIFECYCLE`, so its 401 is its answer and never starts a refresh. Nothing matches
   request URLs.
@@ -502,7 +507,7 @@ no read says so with an empty list.
 (`workflow-rules.md` §1 *A slice ticket is a checklist*, **Pieces**):
 
 1. **Template**: the one page template it stands on. These are `Page`, `FormPage`, `ListPage` and
-   `StatusPage` in `features/shared/ui`, `PublicInviteJoinPage` beside them, and
+   `StatusPage` in `features/shared/ui`, `PublicInviteJoinPage` and `LandingPage` beside them, and
    `ContestPageFrame` and `ContestEntryFrame` in `features/contests`.
 2. **Pieces**: each section, and the composite that draws it.
 3. **Reads and writes**: the generated operation behind each.
@@ -540,6 +545,10 @@ alike (owner 2026-12-30, #4236 and 2026-12-31, #4368; decisions log #3260).
   *Architecture review before a cross-cutting change*). It is then built in `shared/ui` first,
   with its story, its tests and its entry, and the page uses it after it has merged. A missing
   kind of form field is such a gap: the plan names it and it is added to the shared form.
+- **A surface says what it is filled with, in `--surface-fill`** (#4660). The class that paints a
+  fill sets it (`styles/globals.css`), and a piece that pins cells over scrolling ones reads it. A
+  new fill that is not one of those tokens sets it beside its own class. Read it; never set it from
+  a page.
 - **An approved exception is built only from what `shared/ui` exports.** It does not reopen
   `className`, a drawn slot or an unexported hook. The ticket and the PR carry the approval; a
   comment in the page's file says in words what the exception is and why, for the next reader.
@@ -761,8 +770,8 @@ Everything else has one home, and it is never a second copy:
   limit a form checks is read from the shared request schema it submits to:
   reuse the field, `pick`/`extend` the request schema (adding UI-only fields
   such as "confirm password"), or read the bound with `requestMaxLength`,
-  `requestMinLength`, `requestNumberRange`, `requestMaxItems` or
-  `requestWholeNumbers` (`features/shared/ui/request-bounds.ts`) when the form
+  `requestMinLength`, `requestNumberRange` or
+  `requestMaxItems` (`features/shared/ui/request-bounds.ts`) when the form
   needs its own message or edits the value in another unit (dollars for
   cents). A bound typed as a number drifts: sign-up once refused first names
   between 51 and 100 characters that the API takes. A message quotes the bound
@@ -834,8 +843,7 @@ Everything else has one home, and it is never a second copy:
   `page`, `section`, `subtitle`, `label`, `eyebrow`, or `card` with a `size`), so no page types a heading's font, size or
   `title-card` class string by hand. Small labels over a title are `Eyebrow`, in label blue (`text-label`),
   or `tone="inverse"` on a navy panel (a `Tile` with `variant="inverse"` or `"inverseDeep"`, never hand-built). The gold pill is a `Chip` with `tone="brand"` (`asChild` when it is a link), and the outlined uppercase tagline pill is a `StatusBadge` with `tone="brandOutline"`. The selected tab is `bg-selected`. A leaderboard's total is a `DataGrid` column of the
-  `figure` kind, which draws it in strong figures (`score-total`, condensed, only outside a grid, and in
-  `squad-standing-columns.tsx` until that page moves onto the kind), and a leaderboard's `DataGrid` takes `headerTone="scoreboard"`
+  `figure` kind, which draws it in strong figures (`score-total`, condensed, only outside a grid), and a leaderboard's `DataGrid` takes `headerTone="scoreboard"`
   (navy header, gold column names). A `Button` or `LinkButton` used as a row or card, not as a button, takes
   `layout="row"` (sentence case, full width, left aligned, wraps; colour still comes from
   `variant`), and a dropdown menu entry is a `DropdownMenuItem`. A `Button`, `LinkButton` or `DropdownMenuItem`
@@ -990,11 +998,15 @@ Page shapes that are not a template of their own:
 - **League pages and administration areas** use `NavigationBar` (drawn by the app shell),
   `PageHeader`, settings tabs, a danger-zone `SectionCard` of `layout="action"` rows, and a form page for a
   full-page edit (`rules/ux-rules.md` §12 *League Pages and Commissioner Tools*).
-- **Public and landing pages** use `NumberedSteps` or `StepStrip`, `FaqList`,
-  `ExpandableTile`, `TimeUntil`, `StickyActionBar` and the event page kit in
+- **A public page someone arrives on from an ad, a link or a search** is a `LandingPage`: the page
+  gives its hero as data and states its one action once, and the frame draws it in the hero and in
+  the phone's bar. Inside it, and on the other public pages, go `NumberedSteps` or `StepStrip`,
+  `FaqList`, `ExpandableTile`, `TimeUntil` and the event page kit in
   `features/event-pages/components`.
 - **A card with an action** gives it to `Tile` or `PanelCard` as `foot`, as `actionOf` data. The card
   draws it at its bottom left, so the buttons of a `Grid`'s row line up; no page places it.
+  Its title is the card's `title`, in words, with `titleIn` for a card in a named group inside a
+  section; no page writes the heading.
 
 The checks that hold the shared layer, each stated by the rule it enforces and listed here
 only as an index:

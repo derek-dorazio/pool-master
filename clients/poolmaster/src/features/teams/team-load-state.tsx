@@ -7,7 +7,7 @@ import {
   LoadingState,
   PendingPage,
 } from '@/features/shared/ui';
-import { hasErrorCode } from '@/lib/errors';
+import { isNotThere } from '@/lib/errors';
 import type { useLeagueSquadQuery } from './use-league-squad-query';
 
 /**
@@ -22,7 +22,7 @@ export function teamLoadState({ allMembersPath, query, testId }: {
   if (query.isLoading) {
     return <PendingPage spacing={8} testId={`${testId}-pending`}><LoadingState body={displayString('page.teams.adminEditLoadingThisMember')} testId={`${testId}-loading`} /></PendingPage>;
   }
-  if (query.isError && !hasErrorCode(query.error, 'SQUAD_NOT_FOUND')) {
+  if (query.isError && !isNotThere(query.error)) {
     return <PendingPage spacing={8} testId={`${testId}-pending`}><ErrorState body={displayString('page.teams.manageTeamWeCouldnT')} onRetry={() => void query.refetch()} testId={`${testId}-error`} title={displayString('page.teams.manageTeamMemberUnavailable')} /></PendingPage>;
   }
   if (!query.data) {

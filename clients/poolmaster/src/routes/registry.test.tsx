@@ -1,11 +1,12 @@
 import { buildEventPagePath } from '@poolmaster/contract';
 import { matchRoutes, type RouteObject } from 'react-router';
 import { describe, expect, it } from 'vitest';
+import { ACCOUNT_MENU } from '@/features/app-shell/navigation/menus/account-menu';
 import { LEAGUE_MENU } from '@/features/app-shell/navigation/menus/league-menu';
 import { MANAGE_MENU } from '@/features/app-shell/navigation/menus/manage-menu';
 import { resolveMenu, type Menu } from '@/features/app-shell/navigation/menus/menu';
 import { TOOLS_MENU } from '@/features/app-shell/navigation/menus/tools-menu';
-import { fillPath, FORWARDS, LEAGUE_PAGES, MANAGE_PAGES, pageAt, PAGES, paramNames, pathTo, TOOLS_PAGES, type PageKey } from '@/features/app-shell/navigation/pages';
+import { ACCOUNT_PAGES, fillPath, FORWARDS, LEAGUE_PAGES, MANAGE_PAGES, pageAt, PAGES, paramNames, pathTo, TOOLS_PAGES, type PageKey } from '@/features/app-shell/navigation/pages';
 import { router } from './index';
 
 /** Every leaf route in the tree with its address pattern from the root. */
@@ -57,10 +58,17 @@ describe('the page registry', () => {
   });
 });
 
+describe('the league page\'s old Structure address', () => {
+  it('opens the Season tab, which holds what the Structure tab showed of each year (#3477)', () => {
+    const forward = Object.values(FORWARDS).find((each) => each.path.endsWith('/leagues/:leagueId/structure'));
+    expect(forward?.opens).toBe('manageLeagueSeason');
+  });
+});
+
 describe('the menus over the registry', () => {
   const everyone = { mayOpen: () => true, nameFacts: [], counts: {} };
   const unread = { answer: undefined, failed: false };
-  const sections: Array<[string, Menu, Record<string, unknown>]> = [['league', LEAGUE_MENU, LEAGUE_PAGES], ['Commissioner tools', TOOLS_MENU, TOOLS_PAGES], ['Manage', MANAGE_MENU, MANAGE_PAGES]];
+  const sections: Array<[string, Menu, Record<string, unknown>]> = [['My account', ACCOUNT_MENU, ACCOUNT_PAGES], ['league', LEAGUE_MENU, LEAGUE_PAGES], ['Commissioner tools', TOOLS_MENU, TOOLS_PAGES], ['Manage', MANAGE_MENU, MANAGE_PAGES]];
 
   it.each(sections)('lights one level 1 item of the %s menu on every page of its section', (_name, menu, pages) => {
     for (const key of Object.keys(pages) as PageKey[]) {
