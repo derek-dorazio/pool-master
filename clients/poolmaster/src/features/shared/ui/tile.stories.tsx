@@ -1,4 +1,5 @@
 import type { StoryObj } from "@storybook/react-vite";
+import { Trophy } from "lucide-react";
 import footballPhoto from "../../../../public/email/sports/football.jpg";
 import { actionOf } from "./action-of";
 import { Eyebrow } from "./eyebrow";
@@ -21,10 +22,10 @@ const meta = {
       {
         piece: { Tile },
         kind: "primitive",
-        job: "A bordered box with the one 8px content corner. `emphasis` colours its whole edge: `featured` gold for the one of a set to look at first, `mine` for the viewer's own, `danger` for something to put right before going on. The red fill, `variant=\"danger\"`, is an area whose action destroys something. `padding=\"none\"` is for content that reaches the edges, such as a list of rows, and clips it to the corners. `foot` is the card's one or two actions, as `actionOf` data, at its bottom left, so the buttons line up across a `Grid`.",
+        job: "A bordered box with the one 8px content corner. `emphasis` colours its whole edge: `featured` gold for the one of a set to look at first, `mine` for the viewer's own, `danger` for something to put right before going on. The red fill, `variant=\"danger\"`, is an area whose action destroys something. `padding=\"none\"` is for content that reaches the edges, such as a list of rows, and clips it to the corners. `foot` is the card's one or two actions, as `actionOf` data, at its bottom left, so the buttons line up across a `Grid`, and `title` is that card's title.",
         useWhen: "A card that is not a page section: a landing tile, a panel, a frame for a list.",
         notWhen: [
-          { when: "the box has a title", use: { SectionCard } },
+          { when: "the box has a title and no action of its own", use: { SectionCard } },
           { when: "the whole tile is a link", use: { LinkTile } },
           { when: "the tile opens in place", use: { ExpandableTile } },
           { when: "it is one of the few panels that stand apart from the page", use: { PanelCard } },
@@ -71,13 +72,25 @@ const ways = [
   { name: "Squares", line: "Claim boxes on a grid." },
 ] as const;
 
-/** `foot`: each card's action at its bottom left. The cards of a row are one height, so the buttons line up. */
+/** `title` and `foot`: a card draws its own title and has its action at its bottom left. The cards of a row are one height, so the buttons line up. */
 export const WithFoot: Story = {
   render: () => (
     <Grid columns={3}>
       {ways.map(({ line, name }) => (
-        <Tile foot={actionOf.create({ label: "Create this contest", to: "/contests/new" })} key={name} padding="sm">
-          <Stack gap="tight"><Heading level={3} variant="subtitle">{name}</Heading><Text as="p" variant="meta">{line}</Text></Stack>
+        <Tile foot={actionOf.create({ label: "Create this contest", to: "/contests/new" })} key={name} padding="sm" title={name}>
+          <Text as="p" variant="meta">{line}</Text>
+        </Tile>
+      ))}
+    </Grid>
+  ),
+};
+/** `titleIn="group"`: cards in a named group inside a section have a smaller title, here with the small line over it. */
+export const TitledInAGroup: Story = {
+  render: () => (
+    <Grid columns={3}>
+      {ways.map(({ line, name }) => (
+        <Tile eyebrow={{ icon: Trophy, words: name }} foot={actionOf.create({ label: "Create this contest", to: "/contests/new" })} key={name} padding="sm" title={`Season ${name}`} titleIn="group">
+          <Text as="p" variant="meta">{line}</Text>
         </Tile>
       ))}
     </Grid>
@@ -88,8 +101,8 @@ export const PanelWithFoot: Story = {
   render: () => (
     <Grid>
       {ways.slice(0, 2).map(({ line, name }) => (
-        <PanelCard foot={[actionOf.goes({ label: `Start with ${name}`, to: "/start" }), actionOf.goes({ label: "How it plays", to: "/how-to-play" })]} key={name}>
-          <Stack gap="tight"><Heading level={3} size="xl" variant="card">{name}</Heading><Text as="p" variant="meta">{line}</Text></Stack>
+        <PanelCard foot={[actionOf.goes({ label: `Start with ${name}`, to: "/start" }), actionOf.goes({ label: "How it plays", to: "/how-to-play" })]} key={name} title={name}>
+          <Text as="p" variant="meta">{line}</Text>
         </PanelCard>
       ))}
     </Grid>
