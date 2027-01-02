@@ -104,7 +104,7 @@ export function SwitchTrack({ checked, describedBy, isBusy = false, isHeld = fal
       aria-disabled={isWaiting || undefined}
       aria-label={label}
       className={cn(
-        "relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border-2 border-transparent transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background aria-disabled:cursor-not-allowed aria-disabled:opacity-60",
+        "relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border-2 border-transparent transition-colors focus-ring-spaced aria-disabled:cursor-not-allowed aria-disabled:opacity-60",
         // On a phone a press lands within 44px, though the track stays 24px tall and the row does not move (`rules/ux-rules.md` §3).
         "max-sm:before:absolute max-sm:before:-inset-x-0.5 max-sm:before:-inset-y-3 max-sm:before:content-['']",
         checked ? "bg-primary" : "bg-input",

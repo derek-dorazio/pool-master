@@ -21,7 +21,7 @@ const meta = {
   title: "Navigation/LeagueChooser",
   component: LeagueChooser,
   args: { ...actions, current: { name: "Weekend Warriors", iconKey: "GOLF_FLAG" }, rows: ROWS, testId: "gallery-league-chooser" },
-  decorators: [(Story) => <div className="max-w-[34rem] bg-surface-inverse p-4"><Story /></div>],
+  decorators: [(Story) => <div className="max-w-[34rem] bg-surface-inverse p-4" data-surface="inverse"><Story /></div>],
   parameters: {
     inventory: [
       {

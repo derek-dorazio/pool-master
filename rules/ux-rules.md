@@ -347,6 +347,10 @@ Form rules (#1598), for every member and signed-out form:
 
 - Do not rely on color alone to signal status or interactivity.
 - Keep semantic controls and keyboard accessibility intact.
+- The focus ring is one drawing everywhere (#4712): the theme's gold with a thin edge of the surface's
+  text colour, for the keyboard only. It is a class in `globals.css` (`focus-ring`, with a form for a
+  clipped piece, a gap and a frame) that every shared piece which can take the keyboard carries; a page
+  and a piece draw no focus of their own. Its two colours are set for each surface beside its others.
 - Icon-only actions require an accessible name.
 - Disabled or read-only states should still remain understandable to assistive
   technology users through visible copy and control semantics.
