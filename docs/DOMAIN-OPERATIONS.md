@@ -306,7 +306,7 @@ registered at the root, right after the auth guard and before every module. As e
 it reads the route's declared `access` (#3161) and gives the route the limit of its role from one
 typed table, `REQUEST_LIMIT_PROFILE` (a new `AccessRole` does not compile without a limit); a route
 of several roles takes the tightest. A route may name a tighter profile with its access
-(`access.limit`; Activity's Run again and Close take `sensitive`, and every league and co-owner
+(`access.limit`; Activity's Retry and Close take `sensitive`, and every league and co-owner
 invitation route that sends an email takes `mailTrigger`). A looser one stops the app from
 starting, no route opts out (webhooks included), and no module registers a limiter of its own.
 
@@ -713,7 +713,7 @@ names the profile.
 | Operation | Role | Notes |
 |---|---|---|
 | List | `rootAdmin` | `listPlatformTierProfiles`: by name, each with `sportLeagueCount`, the leagues naming it (two reads however many profiles) |
-| Create, update | `rootAdmin` | `createPlatformTierProfile`, `updatePlatformTierProfile` take the whole profile. 409 `…_NAME_TAKEN` for another profile's name; 422 `PLATFORM_TIER_PROFILE_INVALID` when `lastTierMax` is not set exactly for a `CAPPED` last tier. An edit applies to every league naming the profile from then on; an event keeps the layout it was tiered with |
+| Create, update | `rootAdmin` | `createPlatformTierProfile`, `updatePlatformTierProfile` take the whole profile. 409 `…_NAME_TAKEN` for another profile's name; `lastTierMax` is part of the request only for a `CAPPED` last tier, and required there. 422 `PLATFORM_TIER_PROFILE_INVALID` when a ranges layout's ranges or sources cannot be used. An edit applies to every league naming the profile from then on; an event keeps the layout it was tiered with |
 | Delete | `rootAdmin` | `deletePlatformTierProfile`. 409 `…_IN_USE` while any sport league names it |
 
 ### PricingProfileDefinition — `pricing-profiles`
@@ -1735,7 +1735,7 @@ refreshes them from the database every minute, and every save is recorded in
 | List providers | `rootAdmin` | `listProviders` — each registered provider with its health from its own sync runs of the last hour (no live provider call, #1999), its scheduled sports, its active event count, the request rate it is paced to, whether its webhooks are on, and how many active sport leagues its sync creates. `ProviderHealthLog` went with the manual health check that wrote it, and the scheduled health check went in #1999 |
 | Read one sync run | `rootAdmin` | `getProviderSyncRun` (#1174) — the run's outcome (its status, an outcome code where the status does not say enough, and a failed run's error message, #2095) plus its detailed diagnostics: the rows the sync created, updated or deleted (unchanged rows are counted, not stored), the ingestion job record and the raw provider payload. They live in their own column, `details_json`, and are null before the run starts. The nightly cleanup clears them 30 days after submission and deletes the run after a year. 404 `SYNC_RUN_NOT_FOUND` |
 | Submit an event sync | `rootAdmin` | `submitEventSync` — 202 with one `SUBMITTED` run per feed; each run and its own `SYNC_EVENT_FIELD` or `SYNC_EVENT_SCORES` background job commit together, and the job runs it after acceptance on whichever server task claims it (#1441, `docs/BACKGROUND-JOBS.md`). `POST /ingestion/events/:eventId/sync` names the event by its own id and syncs it from its sport league's provider, by the id that provider has for it (#2004): 404 `EVENT_NOT_FOUND`; 409 `EVENT_NOT_LINKED` for an event that provider has no id for, such as a test event; 404 `SPORT_PROVIDER_NOT_FOUND` when the provider is not running for the event's sport |
-| List and read sync findings | `rootAdmin` | `listProviderSyncFindings`, `getProviderSyncFinding` (#1999) — every finding kept, most recently seen first, unpaged (resolved ones are deleted after 90 days), each with its league, event, Provider, the admin who last set its status, and the `actions` it offers now |
+| List and read sync findings | `rootAdmin` | `listFindings`, `getProviderSyncFinding` (#1999, #3309) — every finding kept beside the failed jobs and the kinds of email not sent, errors first and then most recently seen first, unpaged (resolved ones are deleted after 90 days), each with its league, event, Provider, the admin who last set its status, and the `actions` it offers now |
 | Resolve, waive or reopen a sync finding | `rootAdmin` | `changeProviderSyncFindingStatus` — 409 `SYNC_FINDING_ACTION_NOT_OFFERED` for an action it does not offer now; 422 `SYNC_FINDING_WAIVE_NOTE_REQUIRED` for a waive with no note |
 | Map a finding's participant | `rootAdmin` | `mapProviderSyncFindingParticipant` — binds an `UNMAPPED_PARTICIPANT` finding's feed id to a participant of its league (422 `SYNC_FINDING_PARTICIPANT_OTHER_LEAGUE` otherwise) and resolves it, in one call, so the web app never holds a provider's feed id |
 

@@ -136,16 +136,15 @@ const ProfileFirstSourcesRefusalDetailsSchema = z.object({
   ...refusedFieldShape('pricingProfile' satisfies keyof UpdateSportLeagueRequest),
 }).describe('The details of 422 PROFILE_FIRST_SOURCES_DIFFER: always the pricing profile, the second of the pair that disagrees.');
 
-type TierProfileWriteOf<T extends PlatformTierProfileWriteRequest['type']> = Extract<PlatformTierProfileWriteRequest, { type: T }>;
+type RangesProfileWrite = Extract<PlatformTierProfileWriteRequest, { type: 'RANGES' }>;
 
-/** 422 PLATFORM_TIER_PROFILE_INVALID, on making a tier profile: the cap of an equal-groups layout, or the ranges or sources of a ranges one. */
+/** 422 PLATFORM_TIER_PROFILE_INVALID, on making a tier profile: the ranges or sources of a ranges layout. */
 const TierProfileLayoutRefusalDetailsSchema = z.object({
   ...refusedFieldShape(
-    'lastTierMax' satisfies keyof TierProfileWriteOf<'EQUAL_GROUPS'>,
-    'ranges' satisfies keyof TierProfileWriteOf<'RANGES'>,
-    'sources' satisfies keyof TierProfileWriteOf<'RANGES'>,
+    'ranges' satisfies keyof RangesProfileWrite,
+    'sources' satisfies keyof RangesProfileWrite,
   ),
-}).describe('The details of 422 PLATFORM_TIER_PROFILE_INVALID: `lastTierMax` on an EQUAL_GROUPS layout, `ranges` or `sources` on a RANGES one.');
+}).describe('The details of 422 PLATFORM_TIER_PROFILE_INVALID: `ranges` or `sources`, on a RANGES layout.');
 
 /** 409 SPORT_LEAGUE_CLUTCH_CARD_RUNNING and PROVIDER_CLUTCH_CARD_RUNNING: the Clutch Cards the change would strand. */
 const ClutchCardsRunningDetailsSchema = z.object({
@@ -161,6 +160,7 @@ const ProviderSwitchNotReadyDetailsSchema = z.object({
 
 /** 409 PLATFORM_TIER_PROFILE_TIER_TOO_SMALL: the playoff tier the refused profile would leave short (#4367). */
 const PlayoffTierTooSmallDetailsSchema = z.object({
+  ...refusedFieldShape('platformTierProfileId' satisfies keyof UpdateSportLeagueRequest),
   tierNumber: z.number().int().min(1).describe('The first tier the profile would leave with too few teams, from 1.'),
   teamCount: z.number().int().min(0).describe('How many teams the tier would hold with every place in the playoff field filled.'),
   minTeamCount: z.number().int().min(1).describe('The fewest teams a team playoff\'s tier holds.'),

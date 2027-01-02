@@ -14,7 +14,6 @@ export function ProfileFormModal<TValues extends FieldValues, TSaved, TProfile e
   children,
   dialog,
   errorFallback,
-  isRefusedOnField = false,
   form,
   identity,
   kind,
@@ -24,8 +23,6 @@ export function ProfileFormModal<TValues extends FieldValues, TSaved, TProfile e
   children: ReactNode;
   dialog: ProfileEditorProps<TProfile>;
   errorFallback: string;
-  /** Whether the form shows the refusal under the field it is about, so the dialog does not repeat it above the form. */
-  isRefusedOnField?: boolean;
   form: UseFormReturn<TValues>;
   /** The code, name and sources fields, wired to the form. */
   identity: Omit<ProfileIdentityFieldsProps, 'kind'>;
@@ -43,16 +40,15 @@ export function ProfileFormModal<TValues extends FieldValues, TSaved, TProfile e
   return (
     <DetailEditModal
       editLabel="Change profile"
-      error={isRefusedOnField ? null : save.error}
+      error={save.error}
       errorFallback={errorFallback}
       facts={dialog.facts}
       isPending={save.isPending}
       mode={dialog.mode}
       onCancel={dismiss}
       onCancelEdit={dismiss}
-      onOpenChange={(isOpen) => {
-        if (!isOpen) dismiss();
-      }}
+      // The dialog is mounted open and has no trigger, so the only change asked of it is to close.
+      onOpenChange={dismiss}
       // A failed save shows its reason in the dialog, so the rejection is already handled.
       onSave={() => void form.handleSubmit((values) => save.run(values).catch(() => undefined))()}
       open

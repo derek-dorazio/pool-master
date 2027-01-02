@@ -91,7 +91,7 @@ export function FormField({
         </p>
       ) : null}
       {error ? (
-        <p className="text-sm text-destructive" id={errorId}>
+        <p className="text-sm text-destructive [overflow-wrap:anywhere]" id={errorId}>
           {error}
         </p>
       ) : null}

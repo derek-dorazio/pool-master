@@ -58,7 +58,7 @@ function codeOf(name: string): string {
   return `TEST_${name.toUpperCase().replaceAll(/[^A-Z0-9]+/g, '_')}`;
 }
 
-type EqualGroupsWrite = Extract<PlatformTierProfileWriteRequest, { type: typeof TierProfileType.EQUAL_GROUPS }>;
+type EqualGroupsWrite = Extract<PlatformTierProfileWriteRequest, { lastTier: 'ALL_REMAINING' }>;
 type RangesWrite = Extract<PlatformTierProfileWriteRequest, { type: typeof TierProfileType.RANGES }>;
 
 const ODDS_FIRST = [FieldOrderBasis.ODDS, FieldOrderBasis.SEED, FieldOrderBasis.RANKING];
@@ -67,7 +67,7 @@ const SEED_RANGES = [{ tierNumber: 1, fromValue: 1, toValue: 1 }, { tierNumber: 
 
 function tierWrite(name: string, overrides: Partial<EqualGroupsWrite> = {}): EqualGroupsWrite {
   made.platformTierProfileNames.add(name);
-  return { code: codeOf(name), name, description: 'A profile for this test.', type: TierProfileType.EQUAL_GROUPS, sources: ODDS_FIRST, tierCount: 6, tierSize: 10, lastTier: 'ALL_REMAINING', lastTierMax: null, ...overrides };
+  return { code: codeOf(name), name, description: 'A profile for this test.', type: TierProfileType.EQUAL_GROUPS, sources: ODDS_FIRST, tierCount: 6, tierSize: 10, lastTier: 'ALL_REMAINING', ...overrides };
 }
 
 function rangesWrite(name: string, overrides: Partial<RangesWrite> = {}): RangesWrite {
@@ -94,7 +94,7 @@ describe('Contract verification (tier profiles)', () => {
     const rootAdmin = await createTestUser({ displayName: 'Tier Profile Admin', isRootAdmin: true });
     const name = `Capped ${randomUUID().slice(0, 8)}`;
 
-    const created = await send('POST', '/api/v1/tier-profiles/', rootAdmin, tierWrite(name, { lastTier: 'CAPPED', lastTierMax: 15 }));
+    const created = await send('POST', '/api/v1/tier-profiles/', rootAdmin, { ...tierWrite(name), lastTier: 'CAPPED', lastTierMax: 15 });
     expect(created.statusCode).toBe(201);
     const { platformTierProfile } = PlatformTierProfileResponseSchema.parse(created.json());
     expect(platformTierProfile).toMatchObject({ name, tierCount: 6, tierSize: 10, lastTier: 'CAPPED', lastTierMax: 15, sportLeagueCount: 0 });
@@ -118,7 +118,7 @@ describe('Contract verification (tier profiles)', () => {
     expect(await listedTierProfile(unused.id, rootAdmin)).toBeUndefined();
   });
 
-  it('refuses a tier profile create or delete with its stable codes: 404 unknown, 409 name taken, 409 in use, 422 a capped last tier with no maximum', async () => {
+  it('refuses a tier profile create or delete with its stable codes: 404 unknown, 409 name taken, 409 in use, 422 ranges with a gap, 400 a capped last tier with no maximum', async () => {
     const rootAdmin = await createTestUser({ displayName: 'Tier Profile Refusals Admin', isRootAdmin: true });
     const name = `Refused ${randomUUID().slice(0, 8)}`;
     const { platformTierProfile } = PlatformTierProfileResponseSchema.parse((await send('POST', '/api/v1/tier-profiles/', rootAdmin, tierWrite(name))).json());
@@ -129,7 +129,8 @@ describe('Contract verification (tier profiles)', () => {
       deleteUnknown: await send('DELETE', `/api/v1/tier-profiles/${unknown}`, rootAdmin),
       nameTaken: await send('POST', '/api/v1/tier-profiles/', rootAdmin, { ...tierWrite(name, { tierSize: 8 }), code: `${codeOf(name)}_OTHER` }),
       inUse: await send('DELETE', `/api/v1/tier-profiles/${platformTierProfile.id}`, rootAdmin),
-      invalid: await send('POST', '/api/v1/tier-profiles/', rootAdmin, tierWrite(`No cap ${randomUUID().slice(0, 8)}`, { lastTier: 'CAPPED' })),
+      invalid: await send('POST', '/api/v1/tier-profiles/', rootAdmin, rangesWrite(`Gap ${randomUUID().slice(0, 8)}`, { ranges: [{ tierNumber: 1, fromValue: 1, toValue: 1 }, { tierNumber: 2, fromValue: 3, toValue: null }] })),
+      noCap: await send('POST', '/api/v1/tier-profiles/', rootAdmin, { ...tierWrite(`No cap ${randomUUID().slice(0, 8)}`), lastTier: 'CAPPED' }),
     };
 
     expect(Object.fromEntries(Object.entries(responses).map(([key, response]) => [key, [response.statusCode, errorCode(response)]]))).toEqual({
@@ -137,8 +138,21 @@ describe('Contract verification (tier profiles)', () => {
       nameTaken: [409, 'PLATFORM_TIER_PROFILE_NAME_TAKEN'],
       inUse: [409, 'PLATFORM_TIER_PROFILE_IN_USE'],
       invalid: [422, 'PLATFORM_TIER_PROFILE_INVALID'],
+      noCap: [400, 'FST_ERR_VALIDATION'],
     });
     await expect(getPrisma().platformTierProfile.count({ where: { id: platformTierProfile.id } })).resolves.toBe(1);
+  });
+
+  it('creates and lists a tier profile whose last tier takes everyone left with no cap in the answer, and leaves out a cap sent with it', async () => {
+    const rootAdmin = await createTestUser({ displayName: 'Uncapped Profile Admin', isRootAdmin: true });
+
+    const created = await send('POST', '/api/v1/tier-profiles/', rootAdmin, { ...tierWrite(`No limit ${randomUUID().slice(0, 8)}`), lastTierMax: 15 });
+
+    expect(created.statusCode).toBe(201);
+    const { platformTierProfile } = PlatformTierProfileResponseSchema.parse(created.json());
+    expect(platformTierProfile).toMatchObject({ lastTier: 'ALL_REMAINING', tierCount: 6, tierSize: 10 });
+    expect(created.json()).not.toHaveProperty('platformTierProfile.lastTierMax');
+    expect(await listedTierProfile(platformTierProfile.id, rootAdmin)).not.toHaveProperty('lastTierMax');
   });
 
   it('creates a ranges tier profile ordered by seed first and lists it with its sources and ranges, matching its DTO', async () => {
@@ -205,7 +219,7 @@ describe('Contract verification (tier profiles)', () => {
     const refused = await send('PATCH', `/api/v1/sport-leagues/${nfl.id}`, rootAdmin, { platformTierProfileId: thin.id });
 
     expect([refused.statusCode, errorCode(refused)]).toEqual([409, 'PLATFORM_TIER_PROFILE_TIER_TOO_SMALL']);
-    expect(errorDetailsOf('PLATFORM_TIER_PROFILE_TIER_TOO_SMALL', refused.json<ErrorEnvelope>().error)).toEqual({ tierNumber: 1, teamCount: 2, minTeamCount: 4 });
+    expect(errorDetailsOf('PLATFORM_TIER_PROFILE_TIER_TOO_SMALL', refused.json<ErrorEnvelope>().error)).toEqual({ field: 'platformTierProfileId', tierNumber: 1, teamCount: 2, minTeamCount: 4 });
     await expect(getPrisma().sportLeague.findUniqueOrThrow({ where: { id: nfl.id }, select: { platformTierProfileId: true } })).resolves.toEqual({ platformTierProfileId: nfl.platformTierProfileId });
   });
 

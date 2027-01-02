@@ -40,17 +40,23 @@ export const TierRangeSchema = z.object({
 }).describe('The seeds or ranks one tier takes.');
 export type TierRange = z.infer<typeof TierRangeSchema>;
 
-export const EqualGroupsLayoutSchema = z.object({
+const EqualGroupsShape = {
   type: z.literal(TierProfileType.EQUAL_GROUPS),
   tierCount: z.number().int().min(1).max(PLATFORM_TIER_PROFILE_TIER_COUNT_MAX)
     .describe('How many tiers a new event starts with.'),
   tierSize: z.number().int().min(1).max(PLATFORM_TIER_PROFILE_TIER_SIZE_MAX)
     .describe('How many participants auto-tiering puts in each tier before the last.'),
-  lastTier: z.enum(PlatformTierProfileLastTier)
-    .describe('What the last tier takes: ALL_REMAINING, everyone left; or CAPPED, at most lastTierMax, with anyone beyond in no tier and not pickable.'),
-  lastTierMax: z.number().int().min(1).max(PLATFORM_TIER_PROFILE_TIER_SIZE_MAX).nullable()
-    .describe('The most the last tier takes when lastTier is CAPPED. Null when it is ALL_REMAINING.'),
-}).describe('Tiers of equal size, filled in the field\'s order.');
+};
+/** Equal groups come in two shapes, one for each last tier, so a cap is there exactly when the last tier is capped. */
+export const AllRemainingGroupsLayoutSchema = z.object({
+  ...EqualGroupsShape,
+  lastTier: z.literal(PlatformTierProfileLastTier.ALL_REMAINING).describe('The last tier takes everyone left, so it has no cap.'),
+}).describe('Tiers of equal size, filled in the field\'s order, the last taking everyone left.');
+export const CappedGroupsLayoutSchema = z.object({
+  ...EqualGroupsShape,
+  lastTier: z.literal(PlatformTierProfileLastTier.CAPPED).describe('The last tier takes at most lastTierMax, with anyone beyond in no tier and not pickable.'),
+  lastTierMax: z.number().int().min(1).max(PLATFORM_TIER_PROFILE_TIER_SIZE_MAX).describe('The most the last tier takes.'),
+}).describe('Tiers of equal size, filled in the field\'s order, the last taking no more than its cap.');
 
 export const RangesLayoutSchema = z.object({
   type: z.literal(TierProfileType.RANGES),
@@ -62,7 +68,7 @@ export const RangesLayoutSchema = z.object({
  * How a field is laid out in pick tiers (#2160): EQUAL_GROUPS, tiers of one size in the field's
  * order; or RANGES, each tier the seeds or ranks its range holds.
  */
-export type TierLayout = z.infer<typeof EqualGroupsLayoutSchema> | z.infer<typeof RangesLayoutSchema>;
+export type TierLayout = z.infer<typeof AllRemainingGroupsLayoutSchema> | z.infer<typeof CappedGroupsLayoutSchema> | z.infer<typeof RangesLayoutSchema>;
 export type EqualGroupsLayout = Extract<TierLayout, { type: 'EQUAL_GROUPS' }>;
 
 /** How many tiers a new event starts with: the profile's count, or one per range. */
@@ -70,9 +76,25 @@ export function tierCountOf(layout: TierLayout): number {
   return layout.type === TierProfileType.EQUAL_GROUPS ? layout.tierCount : layout.ranges.length;
 }
 
+/** What an equal-groups layout says of its last tier, by itself: a cap only where there is one. */
+export function lastTierOf(layout: EqualGroupsLayout) {
+  return layout.lastTier === PlatformTierProfileLastTier.CAPPED
+    ? { lastTier: layout.lastTier, lastTierMax: layout.lastTierMax }
+    : { lastTier: layout.lastTier };
+}
+
 /** The profile a slot's layout came from (#2205, #2044), by id; screens name it by its code's words. */
 const ProfileOfLayoutSchema = {
   platformTierProfileId: z.uuid().describe('The tier profile the layout came from: the sport league\'s when the set was tiered.'),
+};
+
+/** What a slot says of its equal groups beside the layout: the size used, and how the field was filled. */
+const SlotGroupsShape = {
+  ...ProfileOfLayoutSchema,
+  tierSize: z.number().int().min(1).max(PLATFORM_TIER_PROFILE_TIER_SIZE_MAX).nullable()
+    .describe('How many participants each tier before the last took: the profile\'s size, or the one an admin sent. Null when the field was spread evenly, so no one size applies.'),
+  spread: z.enum(TierSpread).nullable()
+    .describe('How the field was filled (#1867): FIXED_SIZE, each tier but the last at tierSize; EVEN, spread evenly, larger tiers first, because the event\'s tier count is not the profile\'s or its field is too small for that size. Null for a set last auto-tiered before this was recorded.'),
 };
 
 /**
@@ -81,13 +103,7 @@ const ProfileOfLayoutSchema = {
  * (#1867). Stored on the event with the tiers.
  */
 export const SlotTierLayoutSchema = z.discriminatedUnion('type', [
-  EqualGroupsLayoutSchema.extend({
-    ...ProfileOfLayoutSchema,
-    tierSize: z.number().int().min(1).max(PLATFORM_TIER_PROFILE_TIER_SIZE_MAX).nullable()
-      .describe('How many participants each tier before the last took: the profile\'s size, or the one an admin sent. Null when the field was spread evenly, so no one size applies.'),
-    spread: z.enum(TierSpread).nullable()
-      .describe('How the field was filled (#1867): FIXED_SIZE, each tier but the last at tierSize; EVEN, spread evenly, larger tiers first, because the event\'s tier count is not the profile\'s or its field is too small for that size. Null for a set last auto-tiered before this was recorded.'),
-  }),
+  z.discriminatedUnion('lastTier', [CappedGroupsLayoutSchema.extend(SlotGroupsShape), AllRemainingGroupsLayoutSchema.extend(SlotGroupsShape)]),
   RangesLayoutSchema.extend(ProfileOfLayoutSchema),
 ]).describe('The tier layout an event slot\'s set was last auto-tiered with: its tier profile\'s, with any tier size an admin sent instead, and how the field was filled.');
 export type SlotTierLayout = z.infer<typeof SlotTierLayoutSchema>;
@@ -117,8 +133,7 @@ export function slotTierLayoutOf(profile: TierProfileLayout, tierSize: number | 
       tierCount: profile.tierCount,
       tierSize: spread === TierSpread.EVEN ? null : tierSize ?? profile.tierSize,
       spread,
-      lastTier: profile.lastTier,
-      lastTierMax: profile.lastTierMax,
+      ...lastTierOf(profile),
     };
 }
 
@@ -141,25 +156,17 @@ export type TierProfileValues = TierLayout & { sources: readonly FieldOrderBasis
 
 /** Why a tier profile's values can't be used: which of them it is about, and what is wrong, for the log. */
 export interface TierLayoutProblem {
-  field: 'lastTierMax' | 'ranges' | 'sources';
+  field: 'ranges' | 'sources';
   problem: string;
 }
 
 /**
- * Why a tier profile's layout and sources can't lay out a field, or null when they can: a cap
- * that doesn't match its last tier; ranges out of tier order, with a gap or an overlap, or open
- * before the last; ranges ordered by odds, which have no seed-like values.
+ * Why a tier profile's layout and sources can't lay out a field, or null when they can: ranges
+ * out of tier order, with a gap or an overlap, or open before the last; ranges ordered by odds,
+ * which have no seed-like values. Equal groups always can: their cap is part of the layout's shape.
  */
 export function findTierLayoutProblem(values: TierProfileValues): TierLayoutProblem | null {
-  if (values.type === TierProfileType.EQUAL_GROUPS) {
-    if (values.lastTier === PlatformTierProfileLastTier.CAPPED && values.lastTierMax === null) {
-      return { field: 'lastTierMax', problem: 'A capped last tier needs the most it takes.' };
-    }
-    if (values.lastTier === PlatformTierProfileLastTier.ALL_REMAINING && values.lastTierMax !== null) {
-      return { field: 'lastTierMax', problem: 'A last tier that takes everyone left has no cap.' };
-    }
-    return null;
-  }
+  if (values.type === TierProfileType.EQUAL_GROUPS) return null;
   if (values.sources[0] !== FieldOrderBasis.SEED && values.sources[0] !== FieldOrderBasis.RANKING) {
     return { field: 'sources', problem: 'Ranges are seeds or ranks, so a ranges profile orders by seed or rank first.' };
   }
@@ -224,7 +231,7 @@ function placeInTiers(
     return { tierIndexes: Array.from({ length: fieldSize }, (_, index) => tierIndexAt(index)), spread: TierSpread.EVEN, tierSize: null };
   }
   const beforeLastTier = (tierCount - 1) * tierSize;
-  const placesInTiers = layout.lastTier === PlatformTierProfileLastTier.CAPPED && layout.lastTierMax !== null
+  const placesInTiers = layout.lastTier === PlatformTierProfileLastTier.CAPPED
     ? beforeLastTier + layout.lastTierMax
     : Number.POSITIVE_INFINITY;
   return {

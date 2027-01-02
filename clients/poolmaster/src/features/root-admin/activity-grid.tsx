@@ -5,12 +5,11 @@ import { DataGrid, ErrorState, FilterPicker, LoadingState } from '@/features/sha
 import { extractErrorMessage } from '@/lib/errors';
 import { activityColumns } from './activity-columns';
 import { ActivityJobDialog } from './activity-job-dialog';
-import { ActivityRetryDialog } from './activity-retry-dialog';
 import { SyncRunByIdDialog } from './sync-run-by-id-dialog';
 import type { ActivityState } from './use-activity';
 
-/** What the grid has open: one job's dialog, a sync run that job ran, or the retry of a failed job. */
-type Opened = { jobId: string } | { syncRunId: string } | { retryJobId: string } | null;
+/** What the grid has open: one job's dialog, or a sync run that job ran. */
+type Opened = { jobId: string } | { syncRunId: string } | null;
 
 /**
  * The one Activity grid (#1887): every background job in its window, one row each, sorted and
@@ -31,7 +30,6 @@ export function ActivityGrid({ activity }: { activity: ActivityState }) {
   );
   const jobs = query.data?.jobs ?? [];
   const openJob = opened !== null && 'jobId' in opened ? jobs.find((job) => job.id === opened.jobId) : undefined;
-  const retryJob = opened !== null && 'retryJobId' in opened ? jobs.find((job) => job.id === opened.retryJobId) : undefined;
 
   return (
     <div className="space-y-3" data-testid="activity-grid">
@@ -72,10 +70,8 @@ export function ActivityGrid({ activity }: { activity: ActivityState }) {
           job={openJob}
           onClose={() => setOpened(null)}
           onOpenSyncRun={(syncRunId) => setOpened({ syncRunId })}
-          onRetry={() => setOpened({ retryJobId: openJob.id })}
         />
       ) : null}
-      {retryJob ? <ActivityRetryDialog job={retryJob} onClose={() => setOpened(null)} /> : null}
       {opened !== null && 'syncRunId' in opened ? (
         <SyncRunByIdDialog onClose={() => setOpened(null)} syncRunId={opened.syncRunId} />
       ) : null}

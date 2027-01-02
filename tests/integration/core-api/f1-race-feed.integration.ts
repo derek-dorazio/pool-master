@@ -10,10 +10,10 @@ import { EventWrite } from '../../../packages/core-api/src/modules/events/event-
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import { JobStartedAs, AdminOverrideCloseReason, AdminOverrideFact, AdminOverrideKind, AdminOverrideStatus, GameSideStatus, JobTrigger, ProviderSyncFindingAction, ProviderSyncFindingKind, ProviderSyncFindingReason, ProviderSyncFindingStatus, SeasonSlotStatus, Sport, SportEventStatus, ProviderEventIdKind, StartPrecision } from '@poolmaster/shared/domain';
-import { zRaceResultEntryResponse } from '@poolmaster/contract/sdk/schemas';
+import { zRaceResultEntryResponse, zFindingsListResponse } from '@poolmaster/contract/sdk/schemas';
 import { publishLiveScoreUpdate } from '../../../packages/core-api/src/modules/ingestion/core/score-publisher';
 import { scoringFamilyForEvent } from '../../../packages/core-api/src/modules/scoring-families';
-import { ProviderSyncFindingListResponseSchema, type RaceSessionUpdate } from '@poolmaster/shared/dto';
+import { type RaceSessionUpdate } from '@poolmaster/shared/dto';
 import { createRaceResultService } from '../../../packages/core-api/src/modules/events/wiring';
 import { LeagueEventsSync } from '../../../packages/core-api/src/modules/events/league-events-sync';
 import type { ProviderEventDetailSummary } from '../../../packages/core-api/src/modules/events/provider-season-schedule-reader';
@@ -48,6 +48,7 @@ import { NO_WEEK_POLLS } from '../../support/week-polls';
 import { expectDefined } from '../../support/expect-defined';
 import { beginClosingYearOf } from '../../support/championship-years';
 import { syncWriteDispositionDefinitions } from '../../../packages/core-api/src/composition/definitions';
+import { syncFindingsIn } from '../../support/findings-rows';
 
 // Formula 1 from the feed (#2045) against real Postgres: a Grand Prix weekend lands on its Season
 // slot with only the sessions its league plays as Rounds, and the feed's race results land on the
@@ -390,8 +391,8 @@ describe('A root admin\'s race result on a synced Formula 1 race (#3284)', () =>
     await beginClosingYearOf(getPrisma(), event.id);
     const admin = await createTestUser({ isRootAdmin: true });
     const findings = async () => {
-      const response = await getApp().inject({ method: 'GET', url: '/api/v1/ingestion/sync-findings/', headers: admin.headers });
-      return ProviderSyncFindingListResponseSchema.parse(response.json()).findings.filter((finding) => finding.sportEvent?.id === event.id && finding.kind === ProviderSyncFindingKind.FEED_RESULT_NOT_APPLIED);
+      const response = await getApp().inject({ method: 'GET', url: '/api/v1/ingestion/findings/', headers: admin.headers });
+      return syncFindingsIn(zFindingsListResponse.parse(response.json())).filter((finding) => finding.sportEvent?.id === event.id && finding.kind === ProviderSyncFindingKind.FEED_RESULT_NOT_APPLIED);
     };
 
     await tick(2, 1);
