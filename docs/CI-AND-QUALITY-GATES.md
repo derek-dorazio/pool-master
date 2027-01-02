@@ -462,7 +462,7 @@ change used to skip them.
 
 What a rebuilt page carries beside its web-app files does not turn the service suites on: the web
 rule baselines and the record of baseline raises (`scripts/*-baseline.json`,
-`scripts/retired-names.json`, `scripts/dead-exports.json`, `scripts/baseline-raises.json`), which
+`scripts/retired-names.json` and the per-ticket files in `scripts/retired-names/`, `scripts/dead-exports.json`, `scripts/baseline-raises.json`), which
 only `rules:check` reads, and a test of a script (`scripts/**.test.mjs`), which only
 `test:scripts` runs; `all-contract-gates` runs both on every pull request.
 

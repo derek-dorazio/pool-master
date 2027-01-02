@@ -92,8 +92,38 @@ export function contestHistoryYear(contest: { status: ContestStatus; championshi
 /** How long after its last covered slot started an unopened draft is kept. */
 export const ABANDONED_DRAFT_KEPT_DAYS = 90;
 
-/** How long after its slot or Game finished a settle job waits for its contests to go live before it gives up (#2927). */
-export const GO_LIVE_WAIT_MS = DAY_MS;
+/**
+ * How long after its slot or Game finished a settle waits for a contest to go live (#2927). Past it
+ * a contest still expected to go live is declared failed, "The contest never went live" (#4552):
+ * a product value, beside the settle rule.
+ */
+const GO_LIVE_WAIT_MS = DAY_MS;
+
+/** Whether a contest still has to go live: a settle of a completed slot waits for it, and never takes it live itself (#2927). */
+export function isContestStillToGoLive(status: ContestStatus): boolean {
+  return CONTEST_GOES_LIVE_FROM.some((from) => from === status);
+}
+
+/** When a settle's wait for a contest to go live ends: `GO_LIVE_WAIT_MS` after the slot or Game finished. */
+export function goLiveWaitEndsAt(finishedAt: Date): Date {
+  return new Date(finishedAt.getTime() + GO_LIVE_WAIT_MS);
+}
+
+/** Whether a settle's wait for a contest to go live has reached its end. */
+export function hasGoLiveWaitEnded(finishedAt: Date, now: Date): boolean {
+  return now.getTime() >= goLiveWaitEndsAt(finishedAt).getTime();
+}
+
+/**
+ * How long a contest's settle waits on its Games' final box scores (#2670) before it is declared
+ * failed, "Final box scores never arrived" (Derek, 01-01; #4552): a product value, beside the settle rule.
+ */
+const FINAL_BOX_SCORE_WAIT_MS = DAY_MS;
+
+/** When a settle's wait on final box scores ends: `FINAL_BOX_SCORE_WAIT_MS` after it began. */
+export function finalBoxScoreWaitEndsAt(waitingSince: Date): Date {
+  return new Date(waitingSince.getTime() + FINAL_BOX_SCORE_WAIT_MS);
+}
 /** How many days a contest stays on League Home's More contests once it is final (#1763), before only My team lists it. */
 export const RECENTLY_FINAL_DAYS = 3;
 

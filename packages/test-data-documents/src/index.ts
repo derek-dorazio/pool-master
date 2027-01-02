@@ -1,6 +1,7 @@
 export * from './documents';
 export * from './document-set';
 export * from './sender';
+export * from './idle';
 export * from './shift';
 export * from './writer';
 export * from './read-set';

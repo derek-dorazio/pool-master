@@ -176,7 +176,7 @@ describe('GET /api/v1/ingestion/sync-findings/counts with failed jobs', () => {
   it('counts each open failed job that needs a root admin: in its league\'s share when about one, in withoutSportLeague when about none, and in the total', async () => {
     const league = await golfLeague();
     await failedJob(getAppPrisma(), rating(league), JobErrorType.BAD_DATA);
-    await failedJob(getAppPrisma(), requests().request(BackgroundJobType.SETTLE_CONTEST, { contestId: randomUUID(), settleAt: new Date().toISOString() }, { dedupeKey: null }), JobErrorType.BAD_DATA);
+    await failedJob(getAppPrisma(), requests().request(BackgroundJobType.SETTLE_SLOT_CONTESTS, { seasonSlotId: randomUUID(), settleAt: new Date().toISOString() }, { dedupeKey: null }), JobErrorType.BAD_DATA);
     await failedJob(getAppPrisma(), fieldSync(), JobErrorType.BAD_DATA);
 
     const { response } = await asRootAdmin('GET', '/api/v1/ingestion/sync-findings/counts');

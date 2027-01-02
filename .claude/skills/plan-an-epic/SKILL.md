@@ -82,11 +82,12 @@ enforced*; `rules/workflow-rules.md` §2 *Architecture review before a cross-cut
 
 ## Step 4 — register the retired names
 
-Add each retired name to `scripts/retired-names.json` with its epic and owner ticket under
-`$owners` (`"epic #E: #T: <its model home>"`) and its count from step 2, then run `node scripts/check-retired-names.mjs` to confirm the
-count. A new entry is a new baseline key, so declare it in `scripts/baseline-raises.json` as
-`{ file, key, now, reason }` with reason "retired by #N"; the ratchet refuses it otherwise,
-and the reviewer sees the declaration in the diff. The registry is a countdown of work an open
+Add each retired name to its owner ticket's own file, `scripts/retired-names/<ticket number>.json`
+(make the file if the ticket has none), with its epic and owner ticket under
+`$owners` (`"epic #E: #T: <its model home>"`) and `null` for its count, then run `node scripts/check-retired-names.mjs --update`,
+which measures the count and writes it. Check it against the count from step 2. Do not add to the old single file,
+`scripts/retired-names.json`, and do not declare the new name in `scripts/baseline-raises.json`: the ticket's file in the
+diff is the declaration the reviewer sees. The registry is a countdown of work an open
 ticket owns, deleted when the epic closes, not an exception list
 (`rules/workflow-rules.md` §1 *Grounding a plan in code before it is reviewed*). From then on `rules:check:retired-names` stops new
 readers appearing while the slices are built; closing the epic removes its entries

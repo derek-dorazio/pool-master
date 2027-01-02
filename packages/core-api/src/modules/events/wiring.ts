@@ -156,7 +156,7 @@ export interface EventPorts {
   readonly clutchCardOfferings: ClutchCardOfferingReader;
   readonly contestSetups: Pick<ContestSetupRepository, 'countSetups' | 'countSetupsOfSportLeague' | 'findContestTypesOfSetups' | 'findSlotDefinitionIdsOfTieredSetups' | 'hasSetupPickingPlayers'>;
   readonly contestEntryRoundMatchPredictions: Pick<ContestEntryRoundMatchPredictionRepository, 'hasAnyOnMatch'>;
-  readonly contests: Pick<ContestRepository, 'countCancellationReach' | 'countOnEvent' | 'findBySportEvent' | 'findIdsCoveringSeasonSlot' | 'findRankedWeeksPastRemoval' | 'findSquaresOnGames' | 'findUnfinishedRankedContests' | 'lockRankedContestsOfWeek' | 'moveStatus' | 'recheckRemindersOnEvent'>;
+  readonly contests: Pick<ContestRepository, 'countCancellationReach' | 'countOnEvent' | 'findBySportEvent' | 'findRankedWeeksPastRemoval' | 'findSquaresOnGames' | 'findUnfinishedRankedContests' | 'lockRankedContestsOfWeek' | 'moveStatus' | 'recheckRemindersOnEvent'>;
   /** The contests on an event that have a board, whose boards show a field row's status move (#3300). */
   readonly emailMessages: Pick<EmailMessageRepository, 'findEventsToldOfMoveSince' | 'findLastToldStarts'>;
   readonly fieldGames: Pick<FieldGameRepository, 'applyResults' | 'findResults' | 'findRoundGame' | 'findRoundGameById' | 'findRoundGamesByIds' | 'findSideResults' | 'findStandings' | 'findStandingsOfRows' | 'hasFeedFinal' | 'hasUndecidedRounds'>;
@@ -859,7 +859,7 @@ export function createEventLifecycleService(
     domainEvents: Pick<DomainEvents, 'collect' | 'collectEach' | 'collectAll'>;
     logger?: FastifyBaseLogger;
     contestSettlement: FinishedSportEventSettlement;
-    /** Where a finished slot's job queues a settle job per contest covering it (18.A). */
+    /** Where a settle's item queues what it waits on: a go-live job, a box score read (18.A, #4552). */
     jobs: EventSettlementDeps['jobs'];
     /** Where a draft field contest that can never open is raised (#2015). */
     findings: Pick<ProviderSyncFindingService, 'raise' | 'resolveOfEvent' | 'resolveCompetitionValuesExceptOfProvider'>;
