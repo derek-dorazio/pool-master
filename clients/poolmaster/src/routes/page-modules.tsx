@@ -104,6 +104,7 @@ export const PAGE_MODULES: Record<PageKey, () => Promise<LoadedRoute>> = {
   managePlans: () => import('@/features/root-admin/root-admin-plans-page').then((module) => ({ Component: module.RootAdminPlansPage })),
   manageActivity: () => import('@/features/root-admin/root-admin-activity-page').then((module) => ({ Component: module.RootAdminActivityPage })),
   manageNotifications: () => import('@/features/root-admin/root-admin-notifications-page').then((module) => ({ Component: module.RootAdminNotificationsPage })),
+  manageEmailSettings: () => import('@/features/root-admin/root-admin-email-settings-page').then((module) => ({ Component: module.RootAdminEmailSettingsPage })),
   manageProviders: () => import('@/features/root-admin/root-admin-providers-page').then((module) => ({ Component: module.RootAdminProvidersPage })),
   manageLoadDocument: () => import('@/features/root-admin/root-admin-load-document-page').then((module) => ({ Component: module.RootAdminLoadDocumentPage })),
   managePricing: () => import('@/features/root-admin/root-admin-pricing-page').then((module) => ({ Component: module.RootAdminPricingPage })),

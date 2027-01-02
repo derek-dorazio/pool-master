@@ -58,7 +58,7 @@ export const MANAGE_MENU: Menu = {
       label: 'page.menus.manageSettingsViews',
       items: [
         { page: 'manageProviders', testId: 'root-admin-manage-menu-providers' },
-        { page: 'manageNotifications', testId: 'root-admin-manage-menu-notifications' },
+        { page: 'manageNotifications', testId: 'root-admin-manage-menu-notifications', alsoLitBy: ['manageEmailSettings'] },
         { page: 'managePlans', testId: 'root-admin-manage-menu-plans' },
         { page: 'managePricing', testId: 'root-admin-manage-menu-pricing' },
         { page: 'manageActivity', testId: 'root-admin-manage-menu-activity' },
