@@ -606,7 +606,7 @@ describe('Golf round scores — a root admin\'s round on a synced event (#3284)'
     expect(entered.statusCode).toBe(200);
     const { entry } = zGolfRoundEntryResponse.parse(entered.json());
     expect(entry.automaticResettle).toEqual({ seasonSlotId, resettles: { contests: 0, leagues: 0 } });
-    const queued = await getPrisma().backgroundJob.findMany({ where: { type: BackgroundJobType.RESETTLE_SLOT_CONTESTS, status: 'QUEUED' }, select: { runAt: true } });
+    const queued = await getPrisma().backgroundJob.findMany({ where: { type: BackgroundJobType.SETTLE_SLOT_CONTESTS, status: 'QUEUED' }, select: { runAt: true } });
     expect(queued.map(({ runAt }) => runAt.toISOString())).toEqual(entry.resettleQueued === null ? [] : [entry.resettleQueued.dueAt]);
   });
 

@@ -561,7 +561,7 @@ function buildContestsOwner({ contest: client, template, configurationRow }: Con
   const contestEntryStandings: ContestEntryStandingRepository = new PrismaContestEntryStandingRepository(client);
   const contestEntrySlotStandings: ContestEntrySlotStandingRepository = new PrismaContestEntrySlotStandingRepository(client, jobQueue);
   const standingsEmailPositions: StandingsEmailPositionRepository = new PrismaStandingsEmailPositionRepository(client);
-  const contestResettles: ContestResettleRepository = new PrismaContestResettleRepository(client, jobQueue);
+  const contestResettles: ContestResettleRepository = new PrismaContestResettleRepository(client);
   const squares: ContestSquaresRepository = new PrismaSquaresRepository(client, locks);
   const sportEventContests: SportEventContestReader = new PrismaSportEventContestReader(client);
   const contestEntryReminderSends: ContestEntryReminderSendRepository = new PrismaContestEntryReminderSendRepository(client, locks, jobQueue);

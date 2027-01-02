@@ -508,14 +508,11 @@ export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges
     eventRows: owners.events.sportEvents,
     eventResults,
   });
-  // A root admin's Re-settle of a slot (18.B): its route and its two jobs, through the one settlement.
+  // A root admin's Re-settle of a slot (18.B): its route, and the close of the slot's one settle job (#4553).
   const slotResettles = buildSlotResettleService(ports, {
-    recheckMs: tuning.checkEvery.regularMs,
     now,
     settlement: contestSettlement,
     findings: syncFindings,
-    domainEvents,
-    jobs: followUpJobs,
     ownRequestJobs,
     notices: createSlotResettleNotices(ports, { email, appBaseUrl,
     logger: app.log }),
@@ -1097,10 +1094,8 @@ export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges
     SETTLE_SLOT_CONTESTS: {
       list: (payload) => eventLifecycleService.listSlotContestsToSettle(payload),
       item: (payload, item, context) => eventLifecycleService.settleSlotContest(payload, item, context),
+      close: (payload, _ended, context) => slotResettles.closeSlotSettle(payload, context),
     },
-    RESETTLE_SLOT_CONTESTS: (payload) => slotResettles.resettleSlotContests(payload),
-    RESETTLE_CONTEST: (payload, context) => slotResettles.resettleContest(payload, context),
-    CLOSE_RESETTLED_SLOT_FINDINGS: (payload) => slotResettles.closeResettledSlotFindings(payload),
     SETTLE_GAME_CONTESTS: (payload) => eventLifecycleService.settleFinishedGameContests(payload),
     SETTLE_GAME_CONTEST: (payload) => eventLifecycleService.settleGameContest(payload),
     SYNC_LEAGUE_EVENTS: { parts: (payload, context) => leagueEventsSync.parts(payload, context) },

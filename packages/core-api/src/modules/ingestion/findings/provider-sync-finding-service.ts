@@ -8,7 +8,7 @@ import type { AdminOverrideFlagRaise } from '../../admin-overrides/decide-auto-w
 import { OverrideFindings } from './override-findings';
 import type { FastifyBaseLogger } from 'fastify';
 import type { Clock } from '../../../core/clock';
-import type { BackgroundJobRepository, ProviderSettingsRepository, ProviderSyncFindingActionDefinitionReader, ProviderSyncFindingKindDefinitionReader, ProviderSyncFindingLeagueCount, ProviderSyncFindingRepository, ProviderSyncFindingSubjectCounts, SlotNamePatternChoice, ProviderDefinitionMappingRepository, SlotDefinitionReader } from '@poolmaster/shared/db';
+import type { BackgroundJobRepository, ProviderSettingsRepository, ProviderSyncFindingActionDefinitionReader, ProviderSyncFindingKindDefinitionReader, ProviderSyncFindingLeagueCount, ProviderSyncFindingRepository, ProviderSyncFindingSubjectCounts, SlotNamePatternChoice, ProviderDefinitionMappingRepository, SlotDefinitionReader, SlotStatusRepository } from '@poolmaster/shared/db';
 import {
   CodedError, syncMappingsOf,
   ACTION_NEEDED_SYNC_FINDING_SEVERITIES,
@@ -41,7 +41,7 @@ import { rateLeaguePlayersRequest } from '../../player-ratings/rate-league-playe
 import type { ResolveMappedParticipantFindingsJobPayload } from './mapped-participant-findings-job';
 import { DomainEventType, type DomainEvents, type SettledSlotCorrected } from '../../domain-events';
 import type { AdminOverrideOffers, FindingKickoffGame, FindingSlotStart } from '../../admin-overrides/admin-override-offers';
-import { queuedResettlesOf } from '../../events/slot-resettle-job-requests';
+import { queuedSlotSettlesOf } from '../../contests/settle-slot-job-requests';
 
 /** A raise whose own-row subject columns do not fit its kind (#2347): a bug in the code raising it. */
 class ProviderSyncFindingSubjectError extends Error {
@@ -99,6 +99,8 @@ export interface ProviderSyncFindingServiceDeps {
   jobs: JobRequests;
   /** The door for work a person asked for by name (#4529): a failed one is theirs to press again. */
   ownRequestJobs: OwnRequestJobs;
+  /** The one raise of a settled slot's results revision (#4553), written with its correction's finding. */
+  slotRevisions: Pick<SlotStatusRepository, 'raiseResultsRevision'>;
   /** A correction to a settled slot's follow-ups (#3060), written with its finding. */
   domainEvents: Pick<DomainEvents, 'collectAll'>;
   /** What each finding offers now: a finding about an override only what the override offers (#3349). */
@@ -171,7 +173,11 @@ export class ProviderSyncFindingService {
       if (mismatch !== null) throw new ProviderSyncFindingSubjectError(mismatch);
     }
     const now = this.now();
-    const followUps = await this.deps.domainEvents.collectAll(settledSlotCorrectionsOf(raises, this.deps.kindDefinitions, now));
+    const corrections = settledSlotCorrectionsOf(raises, this.deps.kindDefinitions, now);
+    // A settled slot's results changed (#4553): its revision is raised here, in the unit of work
+    // that wrote the corrected value, so a settle that read the old revision leaves the slot due.
+    if (corrections.length > 0) await this.deps.slotRevisions.raiseResultsRevision(corrections.map((correction) => correction.seasonSlotId), now);
+    const followUps = await this.deps.domainEvents.collectAll(corrections);
     const opened = await this.deps.repository.raise(raises, now, followUps.jobs);
     followUps.queued();
     for (const finding of opened) {
@@ -773,7 +779,7 @@ export class ProviderSyncFindingService {
     const actionsOf = (finding: ProviderSyncFinding) => offers.get(finding.id)?.actions ?? [];
     // A Re-settle finding says when its slot's waiting Re-settle is due (#3088): one read for the page.
     const resettleSlotOf = (finding: ProviderSyncFinding) => (actionsOf(finding).includes(ProviderSyncFindingAction.RESETTLE) ? finding.seasonSlot?.id ?? null : null);
-    const queued = await queuedResettlesOf(this.deps.queuedJobs, findings.flatMap((finding) => resettleSlotOf(finding) ?? []));
+    const queued = await queuedSlotSettlesOf(this.deps.queuedJobs, findings.flatMap((finding) => resettleSlotOf(finding) ?? []));
     return findings.map((finding) => {
       const slotId = resettleSlotOf(finding);
       return {

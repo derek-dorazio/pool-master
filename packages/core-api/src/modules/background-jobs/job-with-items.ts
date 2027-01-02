@@ -22,6 +22,7 @@ import {
   type BackgroundJobType,
   type JobEndOfItems,
   type JobItemRequest,
+  type JobStartedAs,
   type JobTrigger,
 } from '@poolmaster/shared/domain';
 import type { Clock } from '../../core/clock';
@@ -50,8 +51,9 @@ export interface WithItems<Payload> {
    * The job's last write, told how its items ended, in the unit of work that writes the job's end.
    * It runs for every job that reaches its close, one that listed nothing included, and may run
    * again if that unit of work fails, so it is safe to run twice. It decides nothing about that end.
+   * It is told of its job what the list is, and what the job was started as (#4553).
    */
-  close?: (payload: Payload, ended: JobEndOfItems) => Promise<void>;
+  close?: (payload: Payload, ended: JobEndOfItems, context: JobCloseContext) => Promise<void>;
 }
 
 /**
@@ -68,6 +70,12 @@ export interface JobListContext {
   logger?: FastifyBaseLogger;
   /** What started the job (#1861). */
   trigger: JobTrigger;
+}
+
+/** What a job's close is told about its job. */
+export interface JobCloseContext extends JobListContext {
+  /** Whether a person asked for this job by name, a schedule's pass queued it, or other work did (#4529). */
+  startedAs: JobStartedAs;
 }
 
 /** What an item's handler is told about its try. */
@@ -237,7 +245,7 @@ export class JobItemSteps {
       const open = items.counts[JobItemStatus.QUEUED] + items.counts[JobItemStatus.RUNNING];
       if (open > 0) throw new Error(`Job ${job.id} was claimed for its close with ${String(open)} item(s) still to end`);
       const end = jobEndOfItems(items.counts, items.failedKinds, items.firstFailed);
-      if (close !== undefined) await starts.runJobHandler(() => close(payload, end));
+      if (close !== undefined) await starts.runJobHandler(() => close(payload, end, { jobId: job.id, logger, trigger: job.trigger, startedAs: job.startedAs }));
       const completedAt = this.options.now();
       const held = end.end === ItemsEnd.COMPLETED
         ? await jobs.markSucceeded(job, completedAt, { changedCount: items.changedCount })

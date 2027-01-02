@@ -69,7 +69,7 @@ describe('the background job type definitions, read through their reader (#4422)
     const needingAdmin = backgroundJobTypesNeedingAdmin(DEFINITIONS);
     const replaced = backgroundJobTypesReplacedByNextRun(DEFINITIONS);
 
-    expect(needingAdmin).toContain(BackgroundJobType.RESETTLE_CONTEST);
+    expect(needingAdmin).toContain(BackgroundJobType.SETTLE_GAME_CONTEST);
     expect(replaced).toContain(BackgroundJobType.SYNC_EVENT_SCORES);
     expect([...needingAdmin, ...replaced].sort()).toEqual(Object.values(BackgroundJobType).sort());
   });
@@ -95,7 +95,7 @@ describe('the background job type definitions, read through their reader (#4422)
 
   it('knows at compile time which types need a root admin, so a type\'s subject follows its definition', () => {
     // Each line stops compiling when the list loses its literal facts (`as const`).
-    const settles: Holds<typeof BackgroundJobType.RESETTLE_CONTEST extends BackgroundJobTypeNeedingAdmin ? true : false> = true;
+    const settles: Holds<typeof BackgroundJobType.SETTLE_GAME_CONTEST extends BackgroundJobTypeNeedingAdmin ? true : false> = true;
     const syncsDoNot: Holds<typeof BackgroundJobType.SYNC_EVENT_SCORES extends BackgroundJobTypeNeedingAdmin ? false : true> = true;
 
     expect([settles, syncsDoNot]).toEqual([true, true]);
@@ -214,14 +214,14 @@ describe('what each job type says of its items and of running it again (#4476)',
   it('knows at compile time which types have items and which commit more than once, so a handler\'s shape follows its definition', () => {
     // Each line stops compiling when the definitions lose their literal facts, or the handler registry stops reading them.
     const leagueEventsHasItems: Holds<typeof BackgroundJobType.SYNC_LEAGUE_EVENTS extends BackgroundJobTypeWithItems ? true : false> = true;
-    const settleHasNone: Holds<typeof BackgroundJobType.RESETTLE_CONTEST extends BackgroundJobTypeWithItems ? false : true> = true;
+    const settleHasNone: Holds<typeof BackgroundJobType.SETTLE_GAME_CONTEST extends BackgroundJobTypeWithItems ? false : true> = true;
     const remapCommitsMoreThanOnce: Holds<typeof BackgroundJobType.REMAP_PROVIDER extends BackgroundJobTypeCommittingMoreThanOnce ? true : false> = true;
-    const settleCommitsOnce: Holds<typeof BackgroundJobType.RESETTLE_CONTEST extends BackgroundJobTypeCommittingMoreThanOnce ? false : true> = true;
+    const settleCommitsOnce: Holds<typeof BackgroundJobType.SETTLE_GAME_CONTEST extends BackgroundJobTypeCommittingMoreThanOnce ? false : true> = true;
     const itemsAnswerOnlyWhereTheTypeHasThem: Holds<BackgroundJobOutcomeOf<typeof BackgroundJobType.SYNC_LEAGUE_EVENTS> extends BackgroundJobOutcomeWithItems ? true : false> = true;
-    const noItemsAnswerElsewhere: Holds<BackgroundJobOutcomeOf<typeof BackgroundJobType.RESETTLE_CONTEST> extends BackgroundJobOutcome ? true : false> = true;
-    const aTypeWithoutItemsCannotAnswerThem: Holds<BackgroundJobOutcomeWithItems extends BackgroundJobOutcomeOf<typeof BackgroundJobType.RESETTLE_CONTEST> ? false : true> = true;
+    const noItemsAnswerElsewhere: Holds<BackgroundJobOutcomeOf<typeof BackgroundJobType.SETTLE_GAME_CONTEST> extends BackgroundJobOutcome ? true : false> = true;
+    const aTypeWithoutItemsCannotAnswerThem: Holds<BackgroundJobOutcomeWithItems extends BackgroundJobOutcomeOf<typeof BackgroundJobType.SETTLE_GAME_CONTEST> ? false : true> = true;
     const partsExactlyWhereItCommitsMoreThanOnce: Holds<BackgroundJobHandlers[typeof BackgroundJobType.REMAP_PROVIDER] extends InParts<BackgroundJobPayload<typeof BackgroundJobType.REMAP_PROVIDER>> ? true : false> = true;
-    const oneCommitElsewhere: Holds<BackgroundJobHandlers[typeof BackgroundJobType.RESETTLE_CONTEST] extends OneCommitJobHandler<BackgroundJobPayload<typeof BackgroundJobType.RESETTLE_CONTEST>> ? true : false> = true;
+    const oneCommitElsewhere: Holds<BackgroundJobHandlers[typeof BackgroundJobType.SETTLE_GAME_CONTEST] extends OneCommitJobHandler<BackgroundJobPayload<typeof BackgroundJobType.SETTLE_GAME_CONTEST>> ? true : false> = true;
 
     expect([leagueEventsHasItems, settleHasNone, remapCommitsMoreThanOnce, settleCommitsOnce, itemsAnswerOnlyWhereTheTypeHasThem, noItemsAnswerElsewhere, aTypeWithoutItemsCannotAnswerThem, partsExactlyWhereItCommitsMoreThanOnce, oneCommitElsewhere]).toHaveLength(9);
   });
@@ -232,7 +232,7 @@ describe('what each job type says of its items and of running it again (#4476)',
     const listItemCloseWhereTheTypeHasThem: Holds<BackgroundJobHandlers[typeof BackgroundJobType.SETTLE_SLOT_CONTESTS] extends WithItems<BackgroundJobPayload<typeof BackgroundJobType.SETTLE_SLOT_CONTESTS>> ? true : false> = true;
     const noOneCommitHandlerThere: Holds<OneCommitJobHandler<BackgroundJobPayload<typeof BackgroundJobType.SETTLE_SLOT_CONTESTS>> extends BackgroundJobHandlers[typeof BackgroundJobType.SETTLE_SLOT_CONTESTS] ? false : true> = true;
     const noPartsThere: Holds<typeof BackgroundJobType.SETTLE_SLOT_CONTESTS extends BackgroundJobTypeCommittingMoreThanOnce ? false : true> = true;
-    const noListItemCloseElsewhere: Holds<WithItems<BackgroundJobPayload<typeof BackgroundJobType.RESETTLE_CONTEST>> extends BackgroundJobHandlers[typeof BackgroundJobType.RESETTLE_CONTEST] ? false : true> = true;
+    const noListItemCloseElsewhere: Holds<WithItems<BackgroundJobPayload<typeof BackgroundJobType.SETTLE_GAME_CONTEST>> extends BackgroundJobHandlers[typeof BackgroundJobType.SETTLE_GAME_CONTEST] ? false : true> = true;
 
     expect([slotSettleHasClaimedItems, leagueEventsHasNone, listItemCloseWhereTheTypeHasThem, noOneCommitHandlerThere, noPartsThere, noListItemCloseElsewhere]).toHaveLength(6);
   });

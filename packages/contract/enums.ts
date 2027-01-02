@@ -4206,15 +4206,9 @@ export const BackgroundJobType = {
   CONTEST_SETTLED_EMAILS: 'CONTEST_SETTLED_EMAILS',
   /** Queues "New date" or "Event cancelled" (C6, C7) to the league of one contest on the event (#1458). */
   CONTEST_EVENT_CHANGED_EMAILS: 'CONTEST_EVENT_CHANGED_EMAILS',
-  /** Settles every contest covering one Season slot that just completed or was cancelled, each as an item of the job (18.A, #4552). */
+  /** Settles every contest one Season slot is due on, each as an item of the job (18.A, 18.B, #4552, #4553): queued when the slot completes or is cancelled, after a correction to its settled results, and by a root admin's Re-settle. */
   SETTLE_SLOT_CONTESTS: 'SETTLE_SLOT_CONTESTS',
-  /** A root admin's Re-settle of one Season slot (18.B): queues a re-settle job for each contest covering it, and the job that closes its findings. */
-  RESETTLE_SLOT_CONTESTS: 'RESETTLE_SLOT_CONTESTS',
-  /** Settles one contest again on the Season slot a root admin re-settled, and tells its commissioners (18.B). */
-  RESETTLE_CONTEST: 'RESETTLE_CONTEST',
-  /** Resolves a re-settled slot's findings once every contest covering it has been settled again, checking again at the regular check until then (18.B). */
-  CLOSE_RESETTLED_SLOT_FINDINGS: 'CLOSE_RESETTLED_SLOT_FINDINGS',
-  /** Queues "Results corrected" to the commissioners of one contest a Re-settle changed (18.B). */
+  /** Queues "Results corrected" to the commissioners of one contest whose saved results a settle of a corrected slot changed (18.B). */
   CONTEST_RESULTS_CORRECTED_EMAILS: 'CONTEST_RESULTS_CORRECTED_EMAILS',
   /** Queues one SETTLE_GAME_CONTEST per squares contest played on one game once the game is decided (#711, #2691). */
   SETTLE_GAME_CONTESTS: 'SETTLE_GAME_CONTESTS',

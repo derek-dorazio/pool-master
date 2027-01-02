@@ -219,7 +219,7 @@ describe('DOMAIN_EVENT_HANDLERS, the one map of what follows each change', () =>
         'flag-crowned-cup-correction',
       ],
       SETTLED_SLOT_CORRECTED: [
-        'resettle-corrected-slot',
+        'settle-corrected-slot-contests',
       ],
       SPORT_LEAGUE_LOCK_PROFILE_CHANGED: [
         'refresh-lock-profile-derivations',
@@ -1024,7 +1024,7 @@ describe('The generated domain event table in docs/BACKGROUND-JOBS.md', () => {
       '| `CONTEST_EVENT_STANDINGS_FROZEN` | `tell-live-standings-for-frozen-standings` | `SPORT_EVENT_LIVE_STANDINGS` |',
       '| `CONTEST_RESULTS_CORRECTED` | `tell-commissioners-results-corrected` | `CONTEST_RESULTS_CORRECTED_EMAILS` |',
       '| `CONTEST_RESULTS_CORRECTED` | `flag-crowned-cup-correction` | `FLAG_CROWNED_CUP_CORRECTION` |',
-      '| `SETTLED_SLOT_CORRECTED` | `resettle-corrected-slot` | `RESETTLE_SLOT_CONTESTS` |',
+      '| `SETTLED_SLOT_CORRECTED` | `settle-corrected-slot-contests` | `SETTLE_SLOT_CONTESTS` |',
       '| `SPORT_LEAGUE_LOCK_PROFILE_CHANGED` | `refresh-lock-profile-derivations` | `REFRESH_EVENT_DERIVATIONS` |',
       '| `SPORT_LEAGUE_SEASON_CREATED` | `sync-created-season` | `SYNC_LEAGUE_EVENTS` |',
       '| `SEASON_SCHEDULE_STATE_CHANGED` | `crown-season-cups` | `CROWN_DUE_CUPS` |',
@@ -1153,16 +1153,16 @@ describe('recheck-all-reminders', () => {
   });
 });
 
-describe('what follows a Re-settle (18.B)', () => {
+describe('what follows a contest\'s corrected results (18.B)', () => {
   const context = () => ({ queue: watchedQueue(), sportEventChanged: NOBODY_TOLD });
 
-  it('tells a re-settled contest\'s commissioners and checks its crowned cups once per contest job that re-settled it', async () => {
-    const event = { type: DomainEventType.CONTEST_RESULTS_CORRECTED, contestId: 'contest-1', seasonSlotId: 'slot-1', resettleJobId: 'job-1' } as const;
+  it('tells a corrected contest\'s commissioners and checks its crowned cups once per contest, slot and results revision', async () => {
+    const event = { type: DomainEventType.CONTEST_RESULTS_CORRECTED, contestId: 'contest-1', seasonSlotId: 'slot-1', resultsRevision: 2 } as const;
     const jobs = await Promise.all(DOMAIN_EVENT_HANDLERS.CONTEST_RESULTS_CORRECTED.map(async (handler) => handler.jobs(event, context())));
 
     expect(jobs.flat().map((job) => [job.type, job.payload, job.dedupeKey])).toEqual([
-      [BackgroundJobType.CONTEST_RESULTS_CORRECTED_EMAILS, { contestId: 'contest-1', seasonSlotId: 'slot-1', resettleJobId: 'job-1' }, `${BackgroundJobType.CONTEST_RESULTS_CORRECTED_EMAILS}:job-1`],
-      [BackgroundJobType.FLAG_CROWNED_CUP_CORRECTION, { contestId: 'contest-1', seasonSlotId: 'slot-1' }, `${BackgroundJobType.FLAG_CROWNED_CUP_CORRECTION}:job-1:contest-1`],
+      [BackgroundJobType.CONTEST_RESULTS_CORRECTED_EMAILS, { contestId: 'contest-1', seasonSlotId: 'slot-1' }, `${BackgroundJobType.CONTEST_RESULTS_CORRECTED_EMAILS}:contest-1:slot-1:2`],
+      [BackgroundJobType.FLAG_CROWNED_CUP_CORRECTION, { contestId: 'contest-1', seasonSlotId: 'slot-1' }, `${BackgroundJobType.FLAG_CROWNED_CUP_CORRECTION}:contest-1:slot-1:2`],
     ]);
   });
 });
@@ -1172,15 +1172,15 @@ describe('what follows a correction to a settled slot (#3060)', () => {
   const DUE = new Date(CORRECTED_AT.getTime() + 30 * 60 * 1000);
   const corrected = (correctedAt: Date) => ({ type: DomainEventType.SETTLED_SLOT_CORRECTED, seasonSlotId: 'slot-1', sportEventId: 'sport-event-1', correctedAt } as const);
 
-  it('queues the slot\'s automatic Re-settle half an hour after the correction, asked for as of then', async () => {
+  it('queues the slot\'s settle job half an hour after the correction, with the same payload a finished slot queues', async () => {
     const jobs = await Promise.all(DOMAIN_EVENT_HANDLERS.SETTLED_SLOT_CORRECTED.map(async (handler) => handler.jobs(corrected(CORRECTED_AT), { queue: watchedQueue(), sportEventChanged: NOBODY_TOLD })));
 
     expect(jobs.flat().map((job) => [job.type, job.payload, job.runAt, job.dedupeKey])).toEqual([
-      [BackgroundJobType.RESETTLE_SLOT_CONTESTS, { of: 'CORRECTION', seasonSlotId: 'slot-1', sportEventId: 'sport-event-1', requestedAt: DUE.toISOString(), askedAt: DUE.toISOString() }, DUE, 'RESETTLE_SLOT_CONTESTS:slot-1'],
+      [BackgroundJobType.SETTLE_SLOT_CONTESTS, { seasonSlotId: 'slot-1', sportEventId: 'sport-event-1', settleAt: DUE.toISOString() }, DUE, 'SETTLE_SLOT_CONTESTS:slot-1'],
     ]);
   });
 
-  it('queues one Re-settle for corrections while it waits, and a new one for a correction after it was claimed', async () => {
+  it('queues one settle job for corrections while it waits, and a new one for a correction after it was claimed', async () => {
     const rows = inMemoryBackgroundJobs();
     const { events } = domainEvents({ queue: new BackgroundJobQueue({ startedAs: JobStartedAs.FOLLOW_UP, now: () => new Date(), jobs: rows, currentStart: () => TEST_JOB_START }) });
     const write = async (correctedAt: Date) => {
@@ -1190,11 +1190,11 @@ describe('what follows a correction to a settled slot (#3060)', () => {
 
     await write(CORRECTED_AT);
     await write(new Date(CORRECTED_AT.getTime() + 10 * 60 * 1000));
-    expect(rows.rows.filter((row) => row.type === BackgroundJobType.RESETTLE_SLOT_CONTESTS)).toHaveLength(1);
+    expect(rows.rows.filter((row) => row.type === BackgroundJobType.SETTLE_SLOT_CONTESTS)).toHaveLength(1);
 
     await rows.claimDue({ now: DUE, limit: 1, leaseUntil: new Date(DUE.getTime() + 60_000) });
     await write(new Date(DUE.getTime() + 60_000));
-    expect(rows.rows.filter((row) => row.type === BackgroundJobType.RESETTLE_SLOT_CONTESTS).map((row) => row.status)).toEqual(['RUNNING', 'QUEUED']);
+    expect(rows.rows.filter((row) => row.type === BackgroundJobType.SETTLE_SLOT_CONTESTS).map((row) => row.status)).toEqual(['RUNNING', 'QUEUED']);
   });
 });
 

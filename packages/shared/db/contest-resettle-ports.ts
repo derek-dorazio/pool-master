@@ -1,10 +1,10 @@
 /**
- * The port for a root admin's Re-settle of a Season slot (18.B, domain-model-concepts §4 *Not in the model*): the contests it reaches,
- * when each was last re-settled, and a contest's re-settle marked done. A Re-settle keeps no record
- * of its own: its jobs' rows are its record, and `Contest.resettledAt` is when each contest was
- * last settled again.
+ * The port for a Re-settle of a Season slot (18.B, #4553): the contests settling the slot again
+ * reaches, for a root admin's confirm and for the root admins' email on how it ended. A Re-settle
+ * is a run of the slot's settle job and keeps no record of its own; each contest's covered slot
+ * holds the revision it last took the slot in at.
  */
-import type { BackgroundJobRequest, ContestStatus, ContestType, SlotResettleConsequence } from '../domain';
+import type { ContestStatus, ContestType, SlotResettleConsequence } from '../domain';
 import type { SeasonSlotOfSeason } from './ports';
 
 /** A contest covering the slot, as Re-settle lists it: every one but a DRAFT, which never settled. */
@@ -12,8 +12,8 @@ export interface ResettleCandidate {
   contestId: string;
   contestName: string;
   leagueId: string;
-  /** When a Re-settle last settled it again; null for one never re-settled. */
-  resettledAt: Date | null;
+  /** The slot's results revision the contest last took the slot in at; null for one that never has. */
+  settledResultsRevision: number | null;
 }
 
 /** The types and the one status a Re-settle's candidates are narrowed to. */
@@ -26,11 +26,9 @@ export interface ContestResettleRepository {
   /**
    * The contests covering the slot that a Re-settle would reach, optionally only those of one type
    * in one status: a slot still in play reaches only its COMPLETED squares contests, which settled
-   * with their Game (#2019). Read by the Re-settle's jobs, which first ask whether the slot's
-   * championship year still takes a change (`ChampionshipYearRepository.isFrozen`, #4017). The slot is named with its
-   * Season, which the caller read it with; what a contest's league is called is the leagues'
-   * (`LeagueRepository.findNames`).
-   * Called by: `SlotResettleService`'s slot job and close job.
+   * with their Game (#2019). The slot is named with its Season, which the caller read it with;
+   * what a contest's league is called is the leagues' (`LeagueRepository.findNames`).
+   * Called by: `SlotResettleService.contestLinesOf`, for the root admins' email at the settle job's close.
    * Don't use for: how many there are (`countCandidates`).
    * Cases:
    * - every-started: no filter, every contest on the slot past DRAFT
@@ -49,8 +47,4 @@ export interface ContestResettleRepository {
    * - one-type-status: only the contests of the named type in the named status
    */
   countCandidates(slot: SeasonSlotOfSeason, only?: ResettleCandidateFilter): Promise<SlotResettleConsequence['resettles']>;
-  /** When a Re-settle last settled the contest again; null for one never re-settled or gone. */
-  findResettledAt(contestId: string): Promise<Date | null>;
-  /** Records that a Re-settle settled the contest again at `resettledAt`, with the jobs that follow, all or none. */
-  markResettled(contestId: string, resettledAt: Date, jobs: readonly BackgroundJobRequest[]): Promise<void>;
 }

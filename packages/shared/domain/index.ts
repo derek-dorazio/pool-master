@@ -76,6 +76,7 @@ export * from './latest-participant-round';
 export * from './bracket-final';
 export * from './slot-tiebreaker';
 export * from './slot-status';
+export * from './slot-results-revision';
 export * from './account-sign-in';
 export * from './admin-consequence';
 export * from './admin-fact-entry-offer';

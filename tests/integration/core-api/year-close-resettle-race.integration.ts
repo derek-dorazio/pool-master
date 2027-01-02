@@ -16,7 +16,10 @@ import { AWAY_SIDE, HOME_SIDE } from '../../support/match-sides';
 import { STANDARD_PROFILE, TOP_TEN_PROFILE } from '../../support/points-profiles';
 import { championshipYearCloser } from '../closed-league-years';
 import { holdTransaction, waitUntilBlockedThrough } from '../contest-lock';
-import { cleanupTestData, createTestUser, drainBackgroundJobs, getApp, getPrisma, integrationAdapters, integrationSlotResettles, setupIntegrationTests, teardownIntegrationTests, viaJobUnit, integrationOwners } from '../helpers';
+import { cleanupTestData, createTestUser, drainBackgroundJobs, getApp, getPrisma, integrationAdapters, integrationSettlementWiring, setupIntegrationTests, teardownIntegrationTests, viaJobUnit, integrationOwners } from '../helpers';
+import { createContestSettlementService } from '../../../packages/core-api/src/modules/contests/wiring';
+import { testDomainEvents } from '../../support/domain-events';
+import { calledVia, viaJobHandler } from '../../support/in-memory-background-jobs';
 import { correctResult, seasonPlayed } from '../season-of-two-weeks';
 
 beforeAll(() => setupIntegrationTests());
@@ -32,7 +35,7 @@ const closer = () => championshipYearCloser(() => new Date());
 /**
  * A settled contest of two teams, the first ahead by week 1's first game, which has since been
  * corrected so the second is ahead: a Re-settle swaps their finishes. Its automatic Re-settle is
- * set aside, so only the test's own runs.
+ * set aside, so only the test's own settle of the contest runs.
  */
 async function correctedContest() {
   const prisma = getPrisma();
@@ -46,13 +49,15 @@ async function correctedContest() {
   };
   await correct(AWAY_SIDE);
   await drainBackgroundJobs();
-  await prisma.backgroundJob.deleteMany({ where: { type: 'RESETTLE_SLOT_CONTESTS', status: 'QUEUED' } });
+  await prisma.backgroundJob.deleteMany({ where: { type: 'SETTLE_SLOT_CONTESTS', status: 'QUEUED' } });
   const { leagueId, championshipYear } = await prisma.contest.findUniqueOrThrow({ where: { id: season.contest.id }, select: { leagueId: true, championshipYear: true } });
   /** Each team's place in the contest, best first, as the contest's own finishes say it. */
   const finishes = () => prisma.contestSquadFinish.findMany({ where: { contestId: season.contest.id }, orderBy: { place: 'asc' }, select: { squadId: true, place: true } });
   /** The same, as the closed year says it. */
   const closed = () => prisma.leagueChampionshipYearContestFinish.findMany({ where: { yearContest: { contestId: season.contest.id } }, orderBy: { place: 'asc' }, select: { squadId: true, place: true } });
-  const resettle = () => viaJobUnit(() => integrationSlotResettles().resettleContest({ contestId: season.contest.id, seasonSlotId: week1Slot.seasonSlotId, requestedAt: new Date().toISOString() }, { jobId: 'job-1' }));
+  // The correction raised week 1's results revision, so the contest is due on it: its settle is the Re-settle (#4553).
+  const settlement = calledVia(createContestSettlementService(integrationAdapters(), undefined, { domainEvents: testDomainEvents(), ...integrationSettlementWiring() }), viaJobHandler);
+  const resettle = () => viaJobUnit(() => settlement.settleContest(season.contest.id, { settleAt: new Date() }));
   return { ...season, week1Slot, correct, key: { leagueId, championshipYear }, finishes, closed, resettle };
 }
 
@@ -72,7 +77,7 @@ describe('A league\'s close of its championship year and a Re-settle of one of i
     await waitUntilBlockedThrough(getPrisma(), holderPid, 2);
     await holder.release();
 
-    await expect(resettled).resolves.not.toMatchObject({ result: { yearClosed: true } });
+    await expect(resettled).resolves.toMatchObject({ yearClosed: false, slotsSettled: 1 });
     await expect(closed).resolves.toEqual({ changedCount: 1 });
     const corrected = await contest.finishes();
     expect(corrected.map((finish) => finish.squadId)).toEqual(before.map((finish) => finish.squadId).reverse());
@@ -94,7 +99,7 @@ describe('A league\'s close of its championship year and a Re-settle of one of i
     await holder.release();
 
     await expect(closed).resolves.toEqual({ changedCount: 1 });
-    await expect(resettled).resolves.toEqual({ changedCount: 0, result: { yearClosed: true } });
+    await expect(resettled).resolves.toMatchObject({ yearClosed: true, slotsSettled: 0, corrected: [] });
     expect(await contest.finishes()).toEqual(before);
     expect(await contest.closed()).toEqual(before);
   });

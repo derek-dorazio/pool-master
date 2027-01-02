@@ -1393,7 +1393,7 @@ describe('the root admins\' automatic Re-settle email', () => {
     expect(message.html).toContain(resettled.eventAdminUrl);
   });
 
-  it('asks the root admins to step in when contests were not settled again, naming them, or when the slot never completed again, listing no contests', () => {
+  it('asks the root admins to step in when contests were not settled again, naming them, or when the slot\'s games no longer complete it, listing no contests', () => {
     const notResettled = renderSystemEmailTemplate('SLOT_RESETTLED_AUTOMATICALLY', {
       ...resettled,
       outcome: 'CONTESTS_NOT_RESETTLED',
@@ -1404,7 +1404,7 @@ describe('the root admins\' automatic Re-settle email', () => {
     expect(notResettled.subject).toBe('Re-settle needs you: Week 12 of NFL Regular Season');
     expect(notResettled.text).toContain('Sunday Pick\'em (Office League): not settled again');
     expect(notComplete.subject).toBe('Re-settle needs you: Week 12 of NFL Regular Season');
-    expect(notComplete.text).toContain('have not completed it again for a day');
+    expect(notComplete.text).toContain('the slot\'s games no longer complete it, so the results its contests settled on were left as they are');
     expect(notComplete.text).not.toContain('Contests on the slot');
   });
 });

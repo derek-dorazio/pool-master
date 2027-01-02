@@ -31,6 +31,13 @@ export interface SeasonSlotStatusState extends SeasonSlotState {
   seasonScheduleState: SeasonScheduleState | null;
 }
 
+/** A Season slot as its settle job reads it (#4553). */
+export interface SeasonSlotSettleState {
+  status: SeasonSlotStatus;
+  /** The revision its results must be settled at (`slotsDueOf`). */
+  resultsRevision: number;
+}
+
 /** A root admin who set a slot's status by hand (#2013), and when. */
 export interface SlotStatusSetBy {
   userId: string;
@@ -80,11 +87,20 @@ export interface SlotStatusRepository {
    */
   findSeasonSlot(seasonSlotId: string): Promise<SeasonSlotStatusState | null>;
   /**
-   * One Season slot's status, or null for no such slot. Called by: the settle job of a slot no event
-   * plays (`EventLifecycleService`).
+   * One Season slot as its settle job reads it (#4553): its status and the revision its results
+   * must be settled at; null for no such slot. Called by: the slot's settle job
+   * (`EventLifecycleService`), at its list and its close, whether or not an event plays the slot.
    * Don't use for: anything else of the slot (`findSeasonSlot`).
    */
-  findStatus(seasonSlotId: string): Promise<SeasonSlotStatus | null>;
+  findSettleState(seasonSlotId: string): Promise<SeasonSlotSettleState | null>;
+  /**
+   * Raises each of these slots' results revision by one, stamped `at` (#4553): the one writer of
+   * `resultsRevision`, in one statement however many slots; nothing for no slots. It runs in the
+   * caller's unit of work, so it commits with the corrected value that caused it. Called by: the
+   * raise of a settled slot's correction finding (`ProviderSyncFindingService`), and a root
+   * admin's Re-settle (`SlotResettleService`). Nothing else raises a revision.
+   */
+  raiseResultsRevision(seasonSlotIds: readonly string[], at: Date): Promise<void>;
   /**
    * The one move of a Season slot's status the services make (#3160): a declared move of
    * `SEASON_SLOT_STATUS_MOVES`, with the jobs that follow it, only while the slot is still in one of

@@ -139,8 +139,9 @@ export const DomainEventType = {
    */
   PLAYER_RATINGS_WRITTEN: 'PLAYER_RATINGS_WRITTEN',
   /**
-   * A Re-settle settled one contest again (18.B): its standings, totals and finishes may have
-   * changed. Said by `SlotResettleService` with the contest's `resettledAt`.
+   * A settle replaced one contest's saved results on a corrected slot and something saved changed
+   * (18.B, #4553): its standings, totals or finishes. Said by `ContestSettlementService`, in the
+   * unit of work of the settle.
    */
   CONTEST_RESULTS_CORRECTED: 'CONTEST_RESULTS_CORRECTED',
   /**
@@ -468,14 +469,14 @@ export interface PlayerRatingsWritten {
   ratedAt: Date;
 }
 
-/** A Re-settle settled one contest again (18.B). */
+/** A settle replaced one contest's saved results on a corrected slot, and something saved changed (18.B, #4553). */
 export interface ContestResultsCorrected {
   type: typeof DomainEventType.CONTEST_RESULTS_CORRECTED;
   contestId: string;
-  /** The Season slot re-settled, which the commissioners' email names. */
+  /** The Season slot settled again, which the commissioners' email names. */
   seasonSlotId: string;
-  /** The RESETTLE_CONTEST job that settled it again: one "Results corrected" email per such job. */
-  resettleJobId: string;
+  /** The slot's results revision the contest settled at: its follow-ups are queued once per contest, slot and revision. */
+  resultsRevision: number;
 }
 
 /** A settle froze one contest's standings for one event's slots (#3113). */

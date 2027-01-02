@@ -352,9 +352,9 @@ describe('background job table (#1440)', () => {
 
 describe('the jobs a job\'s answer queues (#3152)', () => {
   const NEXT_RUN = new Date(Date.now() + 60 * MINUTE);
-  const queuedFollowers = () => getPrisma().backgroundJob.findMany({ where: { type: BackgroundJobType.RESETTLE_CONTEST }, select: { status: true, dedupeKey: true, trigger: true } });
+  const queuedFollowers = () => getPrisma().backgroundJob.findMany({ where: { type: BackgroundJobType.SETTLE_SLOT_CONTESTS }, select: { status: true, dedupeKey: true, trigger: true } });
 
-  /** A RECHECK_REMINDERS job (its handler and outcome share one unit of work) whose handler answers one RESETTLE_CONTEST job. */
+  /** A RECHECK_REMINDERS job (its handler and outcome share one unit of work) whose handler answers one SETTLE_SLOT_CONTESTS job. */
   function jobAnsweringOne(end: 'SUCCEEDS' | 'LOSES_ITS_CLAIM') {
     const { queue, runWith } = integrationBackgroundJobs();
     const runner = runWith({
@@ -364,7 +364,7 @@ describe('the jobs a job\'s answer queues (#3152)', () => {
           await getPrisma().backgroundJob.update({ where: { id: context.jobId }, data: { attempts: { increment: 1 } } });
         }
         return new QueuesJobs(
-          [queue.request(BackgroundJobType.RESETTLE_CONTEST, { contestId: randomUUID(), seasonSlotId: randomUUID(), requestedAt: NEXT_RUN.toISOString() }, { runAt: NEXT_RUN, dedupeKey: `answered:${randomUUID()}` })],
+          [queue.request(BackgroundJobType.SETTLE_SLOT_CONTESTS, { seasonSlotId: randomUUID(), settleAt: NEXT_RUN.toISOString() }, { runAt: NEXT_RUN, dedupeKey: `answered:${randomUUID()}` })],
           (queued) => ({ changedCount: queued }),
         );
       },

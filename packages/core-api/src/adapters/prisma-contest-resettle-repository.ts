@@ -1,13 +1,12 @@
 /**
  * Prisma adapter for a root admin's Re-settle of a Season slot (18.B): the contests it reaches in
  * a fixed number of statements however many there are, counted the same way for its consequence
- * (#3300), and each contest's re-settle recorded on it with its follow-up jobs.
+ * (#3300).
  */
 
 import type { Prisma } from '@prisma/client';
-import type { BackgroundJobRepository, ContestResettleRepository, ResettleCandidate, ResettleCandidateFilter, SeasonSlotOfSeason } from '@poolmaster/shared/db';
-import { ContestStatus, type BackgroundJobRequest, type SlotResettleConsequence } from '@poolmaster/shared/domain';
-import { updateContest } from './prisma-contest-repository';
+import type { ContestResettleRepository, ResettleCandidate, ResettleCandidateFilter, SeasonSlotOfSeason } from '@poolmaster/shared/db';
+import { ContestStatus, type SlotResettleConsequence } from '@poolmaster/shared/domain';
 import type { ContestClient } from '../composition/model-owners';
 
 /**
@@ -31,15 +30,20 @@ function typesInStatusWhere(only: ResettleCandidateFilter): Prisma.ContestWhereI
 }
 
 export class PrismaContestResettleRepository implements ContestResettleRepository {
-  constructor(private readonly prisma: ContestClient, private readonly jobQueue: Pick<BackgroundJobRepository, 'enqueueAll'>) {}
+  constructor(private readonly prisma: ContestClient) {}
 
   async findCandidates(slot: SeasonSlotOfSeason, only?: ResettleCandidateFilter): Promise<ResettleCandidate[]> {
     const contests = await this.prisma.contest.findMany({
       where: resettleCandidatesWhere(slot, only === undefined ? EVERY_STARTED_CONTEST : typesInStatusWhere(only)),
-      select: { id: true, name: true, leagueId: true, resettledAt: true },
+      select: {
+        id: true,
+        name: true,
+        leagueId: true,
+        seasonSlots: { where: { sportLeagueSeasonCompetitionSlotId: slot.seasonSlotId }, select: { settledResultsRevision: true } },
+      },
       orderBy: { id: 'asc' },
     });
-    return contests.map(({ id, name, leagueId, resettledAt }) => ({ contestId: id, contestName: name, leagueId, resettledAt }));
+    return contests.map(({ id, name, leagueId, seasonSlots }) => ({ contestId: id, contestName: name, leagueId, settledResultsRevision: seasonSlots.at(0)?.settledResultsRevision ?? null }));
   }
 
   async countCandidates(slot: SeasonSlotOfSeason, only?: ResettleCandidateFilter): Promise<SlotResettleConsequence['resettles']> {
@@ -50,17 +54,5 @@ export class PrismaContestResettleRepository implements ContestResettleRepositor
       _count: { _all: true },
     });
     return { contests: byLeague.reduce((sum, league) => sum + league._count._all, 0), leagues: byLeague.length };
-  }
-
-  async findResettledAt(contestId: string): Promise<Date | null> {
-    const row = await this.prisma.contest.findUnique({ where: { id: contestId }, select: { resettledAt: true } });
-    return row?.resettledAt ?? null;
-  }
-
-  async markResettled(contestId: string, resettledAt: Date, jobs: readonly BackgroundJobRequest[]): Promise<void> {
-    await this.prisma.$transaction(async (tx) => {
-      await updateContest(tx, contestId, { resettledAt });
-      await this.jobQueue.enqueueAll(jobs);
-    });
   }
 }

@@ -13,6 +13,7 @@ import { expectDefined } from '../../support/expect-defined';
 import { integrationAdapters, cleanupTestData, createTestUser, drainBackgroundJobs, getApp, getPrisma, setupIntegrationTests, teardownIntegrationTests, type TestUserResult } from '../helpers';
 import { get, okBody, seedLeagueWithTeams } from '../list-route-seeds';
 import { expectFixedQueries } from '../query-scaling';
+import { recordStatements } from '../statement-log';
 import { seasonPlayed, seedSeasonOfTwoWeeks } from '../season-of-two-weeks';
 
 beforeAll(() => setupIntegrationTests());
@@ -212,15 +213,61 @@ describe('PrismaContestRepository: the contests a Season slot runs (#3300)', () 
     return { season, week1, week2, open, active, otherWeek };
   }
 
-  it('findCoveringSeasonSlot lists the slot\'s contests in the named statuses by id and name, oldest first, leaving out another slot\'s, another status\'s and a squares contest on one of its Games, and none for an unknown slot', async () => {
-    const { season, week1, open, active } = await reach();
-
-    await expect(contests().findCoveringSeasonSlot(week1, CONTEST_SETTLES_FROM)).resolves.toEqual([season.contest.id, open.id, active.id].map((id) => ({ id, name: expect.any(String) })));
-    await expect(contests().findCoveringSeasonSlot(week1, [ContestStatus.ACTIVE])).resolves.toEqual([{ id: active.id, name: (await getPrisma().contest.findUniqueOrThrow({ where: { id: active.id }, select: { name: true } })).name }]);
-    await expect(contests().findCoveringSeasonSlot(randomUUID(), CONTEST_SETTLES_FROM)).resolves.toEqual([]);
+  /** Marks the contest as having taken the slot in at this results revision, as its settle saves it. */
+  const takenInAt = (contestId: string, seasonSlotId: string, settledResultsRevision: number) => getPrisma().contestSeasonSlot.updateMany({
+    where: { contestId, sportLeagueSeasonCompetitionSlotId: seasonSlotId },
+    data: { settledResultsRevision },
   });
 
-  it('countCoveringSeasonSlot counts the contests findCoveringSeasonSlot lists and the leagues they are in, two contests of one league counting it once, and nothing for an unknown slot', async () => {
+  it('[finished] ContestRepository.findDueOnSeasonSlot lists, oldest first by id and name, the contests past DRAFT that never took the finished slot in or took it in at a lower revision, and countDueOnSeasonSlot counts them, each in one statement, leaving out a DRAFT contest, one taken in at the revision, another slot\'s, and a squares contest that never took it in', async () => {
+    const { season, week1, open, active } = await reach();
+    const completed = await getPrisma().contest.findFirstOrThrow({ where: { status: ContestStatus.COMPLETED, seasonSlots: { some: { sportLeagueSeasonCompetitionSlotId: week1 } } }, select: { id: true } });
+    const slot = { seasonSlotId: week1, resultsRevision: 2, finished: true };
+    // Taken in at the slot's revision: not due. Taken in below it: due again.
+    await takenInAt(active.id, week1, 2);
+    await takenInAt(open.id, week1, 1);
+
+    const { result: listed, statements } = await recordStatements(() => contests().findDueOnSeasonSlot(slot));
+    const { result: counted, statements: countStatements } = await recordStatements(() => contests().countDueOnSeasonSlot(slot));
+
+    expect(listed).toEqual([season.contest.id, open.id, completed.id].map((id) => ({ id, name: expect.any(String) })));
+    expect(counted).toBe(3);
+    expect([statements.length, countStatements.length]).toEqual([1, 1]);
+    await expect(contests().findDueOnSeasonSlot({ ...slot, seasonSlotId: randomUUID() })).resolves.toEqual([]);
+    await expect(contests().countDueOnSeasonSlot({ ...slot, seasonSlotId: randomUUID() })).resolves.toBe(0);
+  });
+
+  it('[ended-early] ContestRepository.findDueOnSeasonSlot and countDueOnSeasonSlot leave out a contest that ended early on a finished slot after its end that it never took in, and answer it once it took that slot in below the slot\'s revision (#4625)', async () => {
+    const { season, week1, week2, otherWeek } = await reach();
+    const ended = await contestOnSlots(season, [week1, week2], { status: ContestStatus.COMPLETED });
+    const endSlot = await getPrisma().contestSeasonSlot.findFirstOrThrow({ where: { contestId: ended.id, sportLeagueSeasonCompetitionSlotId: week1 }, select: { id: true } });
+    await getPrisma().contest.update({ where: { id: ended.id }, data: { endedEarlyOnContestSeasonSlotId: endSlot.id } });
+    const slot = { seasonSlotId: week2, resultsRevision: 1, finished: true };
+    const due = async () => [(await contests().findDueOnSeasonSlot(slot)).map((contest) => contest.id), await contests().countDueOnSeasonSlot(slot)];
+
+    // Week 2 is covered, finished and never taken in, but comes after the week the contest ended on.
+    expect(await due()).toEqual([[season.contest.id, otherWeek.id], 2]);
+
+    await takenInAt(ended.id, week2, 0);
+    expect(await due()).toEqual([[season.contest.id, otherWeek.id, ended.id], 3]);
+  });
+
+  it('[in-play] ContestRepository.findDueOnSeasonSlot lists only the contests that took the slot in at a lower revision while the slot is still played, a squares contest on one of its Games among them, and countDueOnSeasonSlot counts them, leaving out every contest that never took it in', async () => {
+    const { week1, open, active } = await reach();
+    const squares = await getPrisma().contest.findFirstOrThrow({ where: { contestType: ContestType.SQUARES, seasonSlots: { some: { sportLeagueSeasonCompetitionSlotId: week1 } } }, select: { id: true } });
+    const slot = { seasonSlotId: week1, resultsRevision: 1, finished: false };
+    await takenInAt(squares.id, week1, 0);
+    await takenInAt(active.id, week1, 1);
+
+    await expect(contests().findDueOnSeasonSlot(slot)).resolves.toEqual([{ id: squares.id, name: expect.any(String) }]);
+    await expect(contests().countDueOnSeasonSlot(slot)).resolves.toBe(1);
+    // Once finished, the ones that never took it in are due too, but not a squares contest that never did.
+    await getPrisma().contestSeasonSlot.updateMany({ where: { contestId: squares.id }, data: { settledResultsRevision: null } });
+    expect((await contests().findDueOnSeasonSlot({ ...slot, finished: true })).map((contest) => contest.id)).toEqual(expect.arrayContaining([open.id]));
+    expect((await contests().findDueOnSeasonSlot({ ...slot, finished: true })).map((contest) => contest.id)).not.toContain(squares.id);
+  });
+
+  it('countCoveringSeasonSlot counts the slot\'s contests in the named statuses and the leagues they are in, two contests of one league counting it once, and nothing for an unknown slot', async () => {
     const { week1, week2 } = await reach();
 
     await expect(contests().countCoveringSeasonSlot(week1, CONTEST_SETTLES_FROM)).resolves.toEqual({ contests: 3, leagues: 2 });

@@ -901,6 +901,25 @@ describeRepositoryContract<EntriesWorld>(
       });
     });
 
+    describe('ContestEntrySlotStandingRepository.findSlotRevisions', () => {
+      it('answers each covered slot of the contest with the revision its results must be settled at and the one the contest last took it in at, null until it has, and no other contest\'s slot', async () => {
+        const w = world();
+        const league = await w.league();
+        const [{ contest }, { contest: other }] = [await w.contest(league), await w.contest(league)];
+        const [first, second] = entrySlotIdsOf(contest).map((id) => expectDefined(id));
+        const otherFirst = expectDefined(entrySlotIdsOf(other)[0]);
+        await w.slotStandings.saveSettledRevisions(contest.id, [{ contestSeasonSlotId: second, resultsRevision: 0 }]);
+        await w.slotStandings.saveSettledRevisions(other.id, [{ contestSeasonSlotId: otherFirst, resultsRevision: 3 }]);
+
+        const read = await w.slotStandings.findSlotRevisions(contest.id);
+
+        expect(new Map(read.map((slot) => [slot.contestSeasonSlotId, [slot.resultsRevision, slot.settledResultsRevision, slot.statusSetByHand]])))
+          .toEqual(new Map([[first, [0, null, false]], [second, [0, 0, false]]]));
+        expect(read.every((slot) => typeof slot.seasonSlotId === 'string' && slot.seasonSlotId.length > 0)).toBe(true);
+        expect((await w.slotStandings.findSlotRevisions(other.id)).filter((slot) => slot.contestSeasonSlotId === otherFirst).map((slot) => slot.settledResultsRevision)).toEqual([3]);
+      });
+    });
+
     describe('ContestEntrySlotStandingRepository.findSettledGameSlots', () => {
       it('answers each named contest\'s slots that settled with a count of games, by slot id, with the tiebreaker value saved, and no open slot, roster slot or other contest\'s', async () => {
         const w = world();

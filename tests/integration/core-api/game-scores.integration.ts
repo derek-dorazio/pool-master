@@ -2094,7 +2094,7 @@ describe('period scores from the feed (#2476)', () => {
         expect((await overrides()).find((override) => override.side === HOME_SIDE)).toEqual({ side: HOME_SIDE, kind: 'CORRECTION', status: 'CLOSED', closeReason: 'RELEASED_BY_ADMIN', closed: ADMIN_HOME, held: [3, 7, 14, 6] });
         expect((await overrideFindings()).filter(([side]) => side === HOME_SIDE)).toEqual([[HOME_SIDE, ProviderSyncFindingKind.FEED_DISAGREES_WITH_OVERRIDE, ProviderSyncFindingStatus.RESOLVED, expect.any(Number)]]);
         expect(await scoreSyncsAsked(event.id)).toBe(0);
-        const queued = await getPrisma().backgroundJob.findMany({ where: { type: BackgroundJobType.RESETTLE_SLOT_CONTESTS, status: 'QUEUED' }, select: { runAt: true, payload: true } });
+        const queued = await getPrisma().backgroundJob.findMany({ where: { type: BackgroundJobType.SETTLE_SLOT_CONTESTS, status: 'QUEUED' }, select: { runAt: true, payload: true } });
         expect(queued).toEqual([{ runAt: new Date(expectDefined(answer.resettleQueued).dueAt), payload: expect.objectContaining({ seasonSlotId }) }]);
       });
 
@@ -2130,7 +2130,7 @@ describe('period scores from the feed (#2476)', () => {
           return { ...played, contestId, sideResultId: side.id, correctionIds: corrections.map(({ id }) => id), readRow, together };
         }
         const openCorrections = (sideResultId: string) => getPrisma().adminOverride.count({ where: { sportEventRoundMatchGameSideResultId: sideResultId, status: AdminOverrideStatus.OPEN } });
-        const queuedResettles = () => getPrisma().backgroundJob.findMany({ where: { type: BackgroundJobType.RESETTLE_SLOT_CONTESTS, status: 'QUEUED' }, select: { runAt: true, payload: true } });
+        const queuedResettles = () => getPrisma().backgroundJob.findMany({ where: { type: BackgroundJobType.SETTLE_SLOT_CONTESTS, status: 'QUEUED' }, select: { runAt: true, payload: true } });
 
         it('reads the side as one row of its two corrections, each with its open finding and what it offers, naming both for Remove and for Keep, in a fixed number of statements; the Findings list shows the row once and counts it once', async () => {
           const { event, admin, sideResultId, correctionIds, readRow } = await sideWithTwoCorrections();
@@ -2272,7 +2272,7 @@ describe('period scores from the feed (#2476)', () => {
         expect(removal.statusCode).toBe(200);
         const answer = removal.json<AdminOverrideActionResponse>();
         expect(answer.consequence).toEqual(offered);
-        const queued = await getPrisma().backgroundJob.findMany({ where: { type: BackgroundJobType.RESETTLE_SLOT_CONTESTS, status: 'QUEUED' }, select: { runAt: true, payload: true } });
+        const queued = await getPrisma().backgroundJob.findMany({ where: { type: BackgroundJobType.SETTLE_SLOT_CONTESTS, status: 'QUEUED' }, select: { runAt: true, payload: true } });
         expect(queued).toEqual([{ runAt: new Date(expectDefined(answer.resettleQueued).dueAt), payload: expect.objectContaining({ seasonSlotId }) }]);
         expect(answer.resettleQueued).toEqual({ seasonSlotId, dueAt: expect.any(String) });
       });
@@ -2293,7 +2293,7 @@ describe('period scores from the feed (#2476)', () => {
         expect(offered).toContain(ProviderSyncFindingAction.REMOVE_OVERRIDE);
         expect([removal.statusCode, removal.json<{ error: { code: string } }>().error.code]).toEqual([409, 'CHAMPIONSHIP_YEAR_CLOSED']);
         expect(await overrides()).toEqual(before);
-        expect(await getPrisma().backgroundJob.count({ where: { type: BackgroundJobType.RESETTLE_SLOT_CONTESTS } })).toBe(0);
+        expect(await getPrisma().backgroundJob.count({ where: { type: BackgroundJobType.SETTLE_SLOT_CONTESTS, status: 'QUEUED' } })).toBe(0);
       });
 
       it('offers no change of a value once its championship year has begun to close, on the override\'s read and its Findings row alike, and refuses one with 409 CHAMPIONSHIP_YEAR_CLOSED, changing nothing', async () => {
@@ -2330,7 +2330,7 @@ describe('period scores from the feed (#2476)', () => {
         expect(entered.statusCode).toBe(200);
         const { entry } = zSaveGameSideLineResponse.parse(entered.json());
         expect(entry.automaticResettle).toEqual({ seasonSlotId, resettles: { contests: 1, leagues: 1 } });
-        const queued = await getPrisma().backgroundJob.findMany({ where: { type: BackgroundJobType.RESETTLE_SLOT_CONTESTS, status: 'QUEUED' }, select: { runAt: true, payload: true } });
+        const queued = await getPrisma().backgroundJob.findMany({ where: { type: BackgroundJobType.SETTLE_SLOT_CONTESTS, status: 'QUEUED' }, select: { runAt: true, payload: true } });
         expect(queued).toEqual([{ runAt: new Date(expectDefined(entry.resettleQueued).dueAt), payload: expect.objectContaining({ seasonSlotId }) }]);
       });
 
@@ -2347,7 +2347,7 @@ describe('period scores from the feed (#2476)', () => {
         expect(entered.statusCode).toBe(200);
         const { entry } = zSaveGameSideLineResponse.parse(entered.json());
         expect(entry.automaticResettle).toEqual({ seasonSlotId, resettles: { contests: 1, leagues: 1 } });
-        expect(await getPrisma().backgroundJob.count({ where: { type: BackgroundJobType.RESETTLE_SLOT_CONTESTS, status: 'QUEUED' } })).toBe(1);
+        expect(await getPrisma().backgroundJob.count({ where: { type: BackgroundJobType.SETTLE_SLOT_CONTESTS, status: 'QUEUED' } })).toBe(1);
       });
 
       it('refuses a side\'s line on an event past its correction window once its championship year has begun to close with 409 CHAMPIONSHIP_YEAR_CLOSED, the limit on a root admin\'s correction, writing nothing (#3798)', async () => {
@@ -2399,7 +2399,7 @@ describe('period scores from the feed (#2476)', () => {
         expect(putBack.statusCode).toBe(200);
         const answer = putBack.json<AdminOverrideActionResponse>();
         expect(answer.consequence).toEqual(offered);
-        const queued = await getPrisma().backgroundJob.findMany({ where: { type: BackgroundJobType.RESETTLE_SLOT_CONTESTS, status: 'QUEUED' }, select: { runAt: true, payload: true } });
+        const queued = await getPrisma().backgroundJob.findMany({ where: { type: BackgroundJobType.SETTLE_SLOT_CONTESTS, status: 'QUEUED' }, select: { runAt: true, payload: true } });
         expect(queued).toEqual([{ runAt: new Date(expectDefined(answer.resettleQueued).dueAt), payload: expect.objectContaining({ seasonSlotId }) }]);
         expect(answer.resettleQueued).toEqual({ seasonSlotId, dueAt: expect.any(String) });
         // The correction's quiet window: due half an hour after the write.
@@ -2635,8 +2635,8 @@ describe('period scores from the feed (#2476)', () => {
     await publish(externalId, [{ ...finalWith(teamId, quartersOf([[7, 0], [3, 10], [14, 7], [9, 10]])), homeScore: 33 }]);
     await drainBackgroundJobs();
 
-    await expect(prisma.backgroundJob.findMany({ where: { type: BackgroundJobType.RESETTLE_SLOT_CONTESTS }, select: { status: true, startedByUserId: true, payload: true } }))
-      .resolves.toEqual([{ status: BackgroundJobStatus.QUEUED, startedByUserId: null, payload: expect.objectContaining({ of: 'CORRECTION', seasonSlotId }) }]);
+    await expect(prisma.backgroundJob.findMany({ where: { type: BackgroundJobType.SETTLE_SLOT_CONTESTS, status: BackgroundJobStatus.QUEUED }, select: { startedAs: true, startedByUserId: true, payload: true } }))
+      .resolves.toEqual([{ startedAs: JobStartedAs.FOLLOW_UP, startedByUserId: null, payload: expect.objectContaining({ seasonSlotId }) }]);
   });
 
   describe('SETTLE_GAME_CONTESTS job', () => {

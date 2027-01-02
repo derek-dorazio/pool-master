@@ -31,7 +31,7 @@ beforeEach(() => cleanupTestData());
  */
 function lifecycleCountingSettlements() {
   const settlement: FinishedSportEventSettlement = {
-    contestsToSettleOnSlot: async () => [],
+    contestsDueOnSlot: async () => [],
     settleContest: async () => { throw new Error('No contest settles in this test'); },
     settleContestOnceLive: async () => { throw new Error('No contest settles in this test'); },
     squaresContestsToSettleOnGame: async () => ({ contestIds: [], gameCancelled: false }),

@@ -14,7 +14,7 @@ import { expectDefined } from '../../support/expect-defined';
 import { AWAY_SIDE, HOME_SIDE } from '../../support/match-sides';
 import { rowSideId, rowSideTeam } from '../../support/match-rows';
 import { testDomainEvents } from '../../support/domain-events';
-import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
+import { raiseSlotResultsRevision, setSlotStatusByHand } from '../../support/slot-status-by-hand';
 import { passSlotKickoffs } from '../../support/clock-passes';
 import { contestOnEvents, contestTemplateId } from '../../support/contest-rows';
 import { templateScoringConfigurationId } from '../../support/scoring-configuration';
@@ -106,7 +106,8 @@ describe('a pick\'em season settled through its jobs saves what it decided (#396
     const saved = await savedFacts(season.contest);
 
     for (let run = 0; run < 2; run += 1) {
-      await asJobUnit(() => settlement.resettleContest(season.contest.id, { seasonSlotId: week1.seasonSlotId, settleAt: new Date() }));
+      await raiseSlotResultsRevision(getPrisma(), [week1.seasonSlotId]);
+      await asJobUnit(() => settlement.settleContest(season.contest.id, { settleAt: new Date() }));
       expect(await savedFacts(season.contest)).toEqual(saved);
     }
   });
@@ -227,8 +228,22 @@ describe('a survivor week that finishes before the week ahead of it (#3969)', ()
           .sort((left, right) => Number(left[0]) - Number(right[0])),
       }]));
     };
-    /** The named week settled again as its games stand: the Re-settle. */
-    const resettleWeek = (week: typeof week1) => asJobUnit(() => settlement.resettleContest(contest.id, { seasonSlotId: expectDefined(week).seasonSlotId, settleAt: new Date() }));
+    /** The named week's results revision raised and the contest settled again, as a correction or a root admin's Re-settle does (#4553). */
+    const resettleWeek = async (week: typeof week1) => {
+      await raiseSlotResultsRevision(prisma, [expectDefined(week).seasonSlotId]);
+      return asJobUnit(() => settlement.settleContest(contest.id, { settleAt: new Date() }));
+    };
+    /** Whether the contest is due on the named week, as the week's settle job lists it and its close counts it. */
+    const dueOn = async (week: typeof week1) => {
+      const seasonSlotId = expectDefined(week).seasonSlotId;
+      const { resultsRevision } = await prisma.sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({ where: { id: seasonSlotId }, select: { resultsRevision: true } });
+      const slot = { seasonSlotId, resultsRevision, finished: true };
+      const contests = integrationAdapters().contests;
+      const listed = (await contests.findDueOnSeasonSlot(slot)).map((due) => due.id);
+      // The count is of the same contests as the list (the season's other contests among them).
+      expect(await contests.countDueOnSeasonSlot(slot)).toBe(listed.length);
+      return listed.includes(contest.id);
+    };
     /** The contest as stored: its status, the week it ended on, and each entry's final place and weeks survived. */
     const ending = async () => {
       const row = await prisma.contest.findUniqueOrThrow({ where: { id: contest.id }, select: { status: true, endedEarlyOnContestSeasonSlotId: true } });
@@ -239,7 +254,7 @@ describe('a survivor week that finishes before the week ahead of it (#3969)', ()
         places: Object.fromEntries(places.map((place) => [place.contestEntryId === alice ? 'alice' : 'bob', [place.displayPosition, place.survivor?.weeksSurvived]])),
       };
     };
-    return { week1, week2, games: { week1: season.week1.games, week2: season.week2.games }, finishWeek, resettleWeek, saved, ending };
+    return { week1, week2, games: { week1: season.week1.games, week2: season.week2.games }, finishWeek, resettleWeek, dueOn, saved, ending };
   }
 
   it('saves week 2 when it finishes first, then saves it again when week 1 finishes and puts Bob out: his week 2 pick is no longer saved CORRECT and his week 2 row goes', async () => {
@@ -270,8 +285,8 @@ describe('a survivor week that finishes before the week ahead of it (#3969)', ()
     });
   });
 
-  it('ends on week 1, which leaves Alice alone, and keeps that week as its end: week 2 finishing and a Re-settle of it save nothing (#4625)', async () => {
-    const { week1, week2, games, finishWeek, resettleWeek, saved, ending } = await survivorOverTwoWeeks();
+  it('ends on week 1, which leaves Alice alone, and keeps that week as its end: week 2 finishing and a Re-settle of it save nothing, and the contest is never due on week 2 (#4625, #4553)', async () => {
+    const { week1, week2, games, finishWeek, resettleWeek, dueOn, saved, ending } = await survivorOverTwoWeeks();
     await finishWeek(week1, games.week1);
 
     const ended = { status: ContestStatus.COMPLETED, endedOn: 1, places: { alice: ['1', 1], bob: ['2', 0] } };
@@ -283,7 +298,14 @@ describe('a survivor week that finishes before the week ahead of it (#3969)', ()
     });
 
     await finishWeek(week2, games.week2);
+    // Covered, finished and never taken in, yet none of its weeks: the week's settle job lists no contest and its close counts none.
+    expect(await dueOn(week2)).toBe(false);
     await resettleWeek(week2);
     expect([await ending(), await saved()]).toEqual([ended, picksAndWeeks]);
+    expect(await dueOn(week2)).toBe(false);
+
+    // Week 1, which it played, is due again once its results are corrected, and settled again it keeps its end.
+    await resettleWeek(week1);
+    expect([await ending(), await saved(), await dueOn(week1)]).toEqual([ended, picksAndWeeks, false]);
   });
 });

@@ -659,6 +659,7 @@ describe('the startup webhook check', () => {
       participants: integrationParticipantService(getAppPrisma(), testDomainEvents()),
       slotDefinitions: integrationAdapters().slotDefinitions,
       slotNamePatterns: integrationAdapters().providerDefinitionMappings,
+      slotRevisions: integrationAdapters().slotStatuses,
       now: () => NOW,
     });
     const syncedLeagues = synced.map(({ id }) => ({ id, syncProviders: syncedBy(buildProviderMapping({ providerCode: ProviderCode.BALLDONTLIE })) }));
@@ -693,6 +694,7 @@ describe('the startup webhook check, a league dropped from the synced set', () =
       participants: integrationParticipantService(getAppPrisma(), testDomainEvents()),
       slotDefinitions: integrationAdapters().slotDefinitions,
       slotNamePatterns: integrationAdapters().providerDefinitionMappings,
+      slotRevisions: integrationAdapters().slotStatuses,
       now: () => NOW,
     });
     const synced = (ids: string[]) => ids.map((id) => ({ id, syncProviders: syncedBy(buildProviderMapping({ providerCode: ProviderCode.BALLDONTLIE })) }));
@@ -735,6 +737,7 @@ describe('the rate-limit finding', () => {
         participants: integrationParticipantService(app, testDomainEvents()),
         slotDefinitions: integrationAdapters(app).slotDefinitions,
         slotNamePatterns: integrationAdapters(app).providerDefinitionMappings,
+        slotRevisions: integrationAdapters(app).slotStatuses,
         now: () => new Date(clock),
       }),
       providers,
@@ -1047,6 +1050,7 @@ describe('the failed sync finding (#2092)', () => {
       participants: integrationParticipantService(getAppPrisma(), testDomainEvents()),
       slotDefinitions: integrationAdapters().slotDefinitions,
       slotNamePatterns: integrationAdapters().providerDefinitionMappings,
+      slotRevisions: integrationAdapters().slotStatuses,
       now: () => NOW,
     });
     // Each mark of a run commits alone, as a fetching job's marks do (#3697).
@@ -1106,6 +1110,7 @@ describe('the failed sync finding (#2092)', () => {
       participants: integrationParticipantService(getAppPrisma(), testDomainEvents()),
       slotDefinitions: integrationAdapters().slotDefinitions,
       slotNamePatterns: integrationAdapters().providerDefinitionMappings,
+      slotRevisions: integrationAdapters().slotStatuses,
       now: () => NOW,
     }));
     // A field sync job every try of which stopped mid-run, its last try's run still IN_PROGRESS: the next claim gives up on it.

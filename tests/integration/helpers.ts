@@ -627,12 +627,9 @@ export function integrationSlotResettles(
   const jobs = integrationBackgroundJobs(prisma).queue;
   const domainEvents = wiring.domainEvents ?? testDomainEvents({ queue: jobs });
   return buildSlotResettleService(integrationAdapters(prisma), {
-    recheckMs: TEST_TUNING.checkEvery.regularMs,
     now: () => new Date(),
     settlement: wiring.settlement ?? calledVia(createContestSettlementService(integrationAdapters(prisma), undefined, { domainEvents, ...integrationSettlementWiring(prisma) }), viaJobHandler),
     findings: integrationSyncFindings(prisma),
-    domainEvents,
-    jobs,
     ownRequestJobs: jobs.as(JobStartedAs.OWN_REQUEST),
     notices: createSlotResettleNotices(integrationAdapters(prisma), { email: wiring.email ?? emailServiceInto(), appBaseUrl: systemConfig.deployment.appBaseUrl }),
   });
@@ -938,9 +935,6 @@ const TEST_APP_JOB_TYPES = [
   'CONTEST_SETTLED_EMAILS',
   'CONTEST_EVENT_CHANGED_EMAILS',
   'CONTEST_RESULTS_CORRECTED_EMAILS',
-  'RESETTLE_SLOT_CONTESTS',
-  'RESETTLE_CONTEST',
-  'CLOSE_RESETTLED_SLOT_FINDINGS',
   'SETTLE_SLOT_CONTESTS',
   'ACTIVATE_EVENT_CONTESTS',
   'RELEASE_SPORT_EVENT',

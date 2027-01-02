@@ -989,7 +989,7 @@ league's box scores for the Games it is given, by each Game's provider id, and t
   Findings either way, whose Retry settles that contest once the scores are in (#4495). A league whose plan has no player stats has
   `PROVIDER_PLAN_HAS_NO_STATS` open too, which is the cause. The findings resolve once the Games
   are read. A test event's Games are not waited on: a root admin enters their box scores. A
-  Re-settle never waits. Contests of every other type settle as before.
+  settle after a correction waits as any settle does (#4553). Contests of every other type settle as before.
 - **Correction after settlement.** A change to a Game a settled (`COMPLETED`) player-pick contest
   covers is still written, the feed being the truth, and raises one `STATS_CHANGED_AFTER_SETTLEMENT`
   WARNING per Game, under its provider id and naming the Game's Season slot, for a root admin to

@@ -90,7 +90,7 @@ export const flagCrownedCupCorrectionHandler: DomainEventHandler<typeof DomainEv
   jobs: (event, { queue }) => [queue.request(
     BackgroundJobType.FLAG_CROWNED_CUP_CORRECTION,
     { contestId: event.contestId, seasonSlotId: event.seasonSlotId },
-    { dedupeKey: `${BackgroundJobType.FLAG_CROWNED_CUP_CORRECTION}:${event.resettleJobId}:${event.contestId}` },
+    { dedupeKey: `${BackgroundJobType.FLAG_CROWNED_CUP_CORRECTION}:${event.contestId}:${event.seasonSlotId}:${String(event.resultsRevision)}` },
   )],
 };
 

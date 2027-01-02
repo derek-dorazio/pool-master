@@ -8,6 +8,7 @@
  * game to the better seed, T1 winning it all; Alice guesses the final's total at 140, Bob at 120.
  * Cara has T8 upsetting T1 and T4 going on to lose the final to T2. Dan never submits.
  */
+import { settleCorrected } from '../../support/settle-corrected';
 import { gameReadersOver } from '../../support/in-memory-match-reads';
 import { calledVia, viaJobHandler, viaMemberRequest } from '../../support/in-memory-background-jobs';
 import { NO_FINAL_BOX_SCORE_WAIT } from '../../support/final-box-score-wait';
@@ -346,7 +347,7 @@ describe('ContestSettlementService — a bracket contest (#721)', () => {
       .map((row) => [row.contestEntryId, row.contestSeasonSlotId, row.totalScore]))
       .toEqual([['entry-alice', eventSlot, 12], ['entry-bob', eventSlot, 12], ['entry-cara', eventSlot, 5]]);
     expect(expectDefined(context.world.contests.get(context.contest.id)).status).toBe(ContestStatus.COMPLETED);
-    expect(summary).toEqual({ contestId: context.contest.id, slotsSettled: 1, standingsUpserted: 3, completed: true, waiting: null, notLive: false });
+    expect(summary).toEqual({ contestId: context.contest.id, slotsSettled: 1, standingsUpserted: 3, completed: true, waiting: null, notLive: false, yearClosed: false, corrected: [] });
   });
 
   it('leaves the contest ACTIVE when its championship write fails, and a retry completes it without freezing its slot again', async () => {
@@ -369,7 +370,7 @@ describe('ContestSettlementService — a bracket contest (#721)', () => {
     await expect(settle()).rejects.toThrow('championship write failed');
     expect(expectDefined(context.world.contests.get(context.contest.id)).status).toBe(ContestStatus.ACTIVE);
 
-    await expect(settle()).resolves.toEqual({ contestId: context.contest.id, slotsSettled: 0, standingsUpserted: 3, completed: true, waiting: null, notLive: false });
+    await expect(settle()).resolves.toEqual({ contestId: context.contest.id, slotsSettled: 0, standingsUpserted: 3, completed: true, waiting: null, notLive: false, yearClosed: false, corrected: [] });
   });
 
   it('freezes the same points and places the live bracket leaderboard showed with every result in, before the event completed', async () => {
@@ -555,7 +556,7 @@ describe('ContestSettlementService — what a bracket saves (#3969)', () => {
     expect(context.world.settledSlots.get(context.entrySlotId)?.tiebreakerActual).toBe(136);
 
     const seasonSlotId = expectDefined(context.contest.coveredSlots[0]).seasonSlotId;
-    await context.settlement.resettleContest(context.contest.id, { seasonSlotId, settleAt: SETTLED_AT });
+    await settleCorrected(context.world, context.settlement, context.contest.id, { seasonSlotId, settleAt: SETTLED_AT });
 
     expect(savedPicks(context, 'entry-alice')[6]).toEqual({ result: PickOutcome.BUSTED, points: 0 });
     expect(savedPicks(context, 'entry-cara')[6]).toEqual({ result: PickOutcome.CORRECT, points: 4 });

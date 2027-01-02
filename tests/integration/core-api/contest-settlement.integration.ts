@@ -247,48 +247,37 @@ describe('pool-master-eux.6: schedule-driven Golf contest settlement', () => {
     ];
     await expect(readStandings()).resolves.toEqual(frozen);
 
-    // #246 — the freeze. A late provider correction (Winner A's -7 becomes +10, which would
-    // drop the winner's best-2 total to +1 and tie it with the runner-up) followed by the event
-    // being settled again must not rewrite a COMPLETED contest's result.
+    // A late correction (Winner A's -7 becomes +10, which drops the winner's best-2 total to +1 and
+    // ties it with the runner-up) raises the slot's results revision, so the next settle of the
+    // slot takes the COMPLETED contest's results in again (#4553).
     await calledVia(createStrokePlayResultService(integrationAdapters(), integrationSyncFindings(), recordingDerivations()), viaRootAdminWriteRoute, { persistRoundUpdatesForSportEvent: viaScoreSyncUnit })
       .updateRoundScore(event.id, 1, expectDefined(participants[0], 'winner').id, { strokes: 298, scoreToPar: 10 }, ADMIN_SOURCE);
     const second = await settleEventEach(service, event.id);
 
-    // The COMPLETED contest is not settled again; the two it could not score are tried again, and fail again.
-    expect(outcomes(second.settled)).toEqual({});
+    // The COMPLETED contest's standings are replaced and it is not completed a second time; the two
+    // it could not score are tried again, and fail again.
+    expect(outcomes(second.settled)).toEqual({ [directContest.id]: [false, 2] });
+    expect(second.settled.find((summary) => summary.contestId === directContest.id)?.slotsSettled).toBe(1);
     expect(failedForGood(second)).toEqual(cannotScore);
-    await expect(readStandings()).resolves.toEqual(frozen);
-    // #261 — this asserted one `contest.completed` event across both runs. The outcome it
-    // stood for, asserted directly: the contest was not completed a second time.
+    const corrected = [
+      { ...expectDefined(frozen[0]), totalScore: 1, displayPosition: 'T1' },
+      { ...expectDefined(frozen[1]), position: 1, displayPosition: 'T1' },
+    ];
+    await expect(readStandings()).resolves.toEqual(expect.arrayContaining(corrected));
     await expect(prisma.contest.findUniqueOrThrow({
       where: { id: directContest.id },
       select: { status: true, endsAt: true },
     })).resolves.toEqual({ status: 'COMPLETED', endsAt: new Date('2026-05-31T22:00:00.000Z') });
     await runner.drain();
+    // The league is told its final places once: the corrected results go out by their own email.
     expect(told).toHaveLength(1);
-
-    // The event's own standings froze at the first settlement too (#713).
     await expect(prisma.contestEntrySlotStanding.count({ where: { contestId: directContest.id, contestSeasonSlotId: await standingSlotOfEventRow(prisma, directContest.id, event.id) } }))
       .resolves.toBe(2);
 
-    // A contest moved back out of COMPLETED is completed again, its total re-summed from its
-    // events' frozen standings (#713): the late correction does not reach an event that already
-    // settled. No route does that today (the unused reopen endpoint was deleted), so the test
-    // moves it directly.
-    await prisma.contest.update({ where: { id: directContest.id }, data: { status: 'ACTIVE' } });
-    const third = (await settleEventEach(service, event.id)).settled;
+    // A third settle with no new correction finds nothing due on the slot.
+    const third = await settleEventEach(service, event.id);
 
-    expect(outcomes(third)[directContest.id]).toEqual([true, 2]);
-    // Its slot's standings were frozen at the first settlement, so only the totals are written.
-    expect(third.find((summary) => summary.contestId === directContest.id)?.slotsSettled).toBe(0);
-    const resettled = await readStandings();
-    expect(resettled.map((standing) => [standing.totalScore, standing.displayPosition])).toEqual([
-      [-9, '1'],
-      [1, '2'],
-    ]);
-    await runner.drain();
-    expect(told.map((notice) => notice.contestId)).toEqual([directContest.id, directContest.id]);
-    // Still one row per entry: the resettle updated the standings in place.
+    expect(outcomes(third.settled)).toEqual({});
     await expect(prisma.contestEntryStanding.count({ where: { contestId: directContest.id } })).resolves.toBe(2);
   });
 });
@@ -371,6 +360,8 @@ describe('golf contest settlement — which contests settle', () => {
       completed: false,
       waiting: null,
       notLive: false,
+      yearClosed: false,
+      corrected: [],
     });
     await expect(prisma.contest.findUniqueOrThrow({ where: { id: active.id }, select: { status: true } }))
       .resolves.toEqual({ status: 'ACTIVE' });
@@ -387,6 +378,8 @@ describe('golf contest settlement — which contests settle', () => {
       completed: false,
       waiting: null,
       notLive: false,
+      yearClosed: false,
+      corrected: [],
     });
   });
 });

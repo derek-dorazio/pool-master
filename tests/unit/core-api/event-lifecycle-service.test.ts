@@ -121,6 +121,7 @@ function lifecycleService(
   settlement?: FinishedSportEventSettlement,
   notice?: SportEventChangedNotice,
   slotStatus: SeasonSlotStatus = SeasonSlotStatus.COMPLETED,
+  resultsRevision = 0,
 ): EventLifecycleService {
   const queue = jobs ?? startedJobs();
   const domainEvents = testDomainEvents({ queue, sportEventChanged: notice });
@@ -130,7 +131,7 @@ function lifecycleService(
     jobs: queue,
     activeJobs: jobTableOf(queue),
     slots: { findSlots: async (asked) => [{ sportEventId: 'sport-event-1', seasonSlotId: 'season-slot-1', sportLeagueSeasonId: 'season-1', seasonCompetitionId: 'competition-1', sportLeagueId: 'league-1', status: slotStatus, isTestData: false }].filter((slot) => asked.some((each) => each.sportEventId === slot.sportEventId && each.seasonSlotId === slot.seasonSlotId)),
-      findStatus: async (seasonSlotId) => (seasonSlotId === 'season-slot-1' ? slotStatus : null),
+      findSettleState: async (seasonSlotId) => (seasonSlotId === 'season-slot-1' ? { status: slotStatus, resultsRevision } : null),
     },
   }, () => clockAt ?? new Date(), TEST_TUNING.checkEvery.fastMs, logger), viaJobHandler);
   // Each job as the runner ends it: the jobs it answers are written through the queue, in one insert.
@@ -167,9 +168,9 @@ const activateJob = {
 
 
 function fakeSettlement() {
-  const settled = async (contestId: string): Promise<ContestSettlementSummary> => ({ contestId, slotsSettled: 1, standingsUpserted: 2, completed: true, waiting: null, notLive: false });
+  const settled = async (contestId: string): Promise<ContestSettlementSummary> => ({ contestId, slotsSettled: 1, standingsUpserted: 2, completed: true, waiting: null, notLive: false, yearClosed: false, corrected: [] });
   return {
-    contestsToSettleOnSlot: mockFn<ContestSettlementService['contestsToSettleOnSlot']>(async () => [{ id: 'contest-1', name: 'Contest One' }, { id: 'contest-2', name: 'Contest Two' }]),
+    contestsDueOnSlot: mockFn<ContestSettlementService['contestsDueOnSlot']>(async () => [{ id: 'contest-1', name: 'Contest One' }, { id: 'contest-2', name: 'Contest Two' }]),
     settleContest: mockFn<ContestSettlementService['settleContest']>(settled),
     settleContestOnceLive: mockFn<ContestSettlementService['settleContestOnceLive']>(settled),
     squaresContestsToSettleOnGame: jest.fn().mockResolvedValue({ contestIds: ['squares-1', 'squares-2'], gameCancelled: false }),
@@ -447,7 +448,7 @@ describe('EventLifecycleService.applySportEventStatusTransition', () => {
 
     // Only the event pages' clear, since a page shows whether the event's offers are still open (#3884).
     expect(typesOf(store.backgroundJobs)).toEqual([BackgroundJobType.CLEAR_EVENT_PAGES]);
-    expect(settlement.contestsToSettleOnSlot).not.toHaveBeenCalled();
+    expect(settlement.contestsDueOnSlot).not.toHaveBeenCalled();
   });
 
   it('writes no job when another caller finished the event first, since that caller\'s move wrote its jobs', async () => {
@@ -476,13 +477,13 @@ describe('EventLifecycleService — the list of the job that settles a finished 
   const settleAt = new Date('2026-05-31T22:00:00.000Z');
   const payload = () => ({ seasonSlotId: 'season-slot-1', sportEventId: 'sport-event-1', settleAt: settleAt.toISOString() });
 
-  it('lists one item per contest covering the slot, each named from the one read, settling none itself', async () => {
+  it('lists one item per contest the slot is due on at its results revision, each named from the one read, settling none itself', async () => {
     const settlement = fakeSettlement();
     const { sportEvents } = seededEvents({ status: SportEventStatus.IN_PROGRESS });
 
     const items = await lifecycleService(contestDeps(), sportEvents, fakeLogger(), startedJobs(), settlement).listSlotContestsToSettle(payload());
 
-    expect(settlement.contestsToSettleOnSlot.mock.calls).toEqual([['season-slot-1']]);
+    expect(settlement.contestsDueOnSlot.mock.calls).toEqual([[{ seasonSlotId: 'season-slot-1', resultsRevision: 0, finished: true }]]);
     expect(items).toEqual([
       { subject: { kind: BackgroundJobSubjectKind.CONTEST, id: 'contest-1' }, name: 'Contest One' },
       { subject: { kind: BackgroundJobSubjectKind.CONTEST, id: 'contest-2' }, name: 'Contest Two' },
@@ -491,7 +492,7 @@ describe('EventLifecycleService — the list of the job that settles a finished 
     expect(settlement.settleContestOnceLive).not.toHaveBeenCalled();
   });
 
-  it('fails the job for good, listing nothing, when its slot is not found or not settled', async () => {
+  it('fails the job for good, listing nothing, when its slot is not found, or is still being played with no result ever corrected', async () => {
     const settlement = fakeSettlement();
     const { sportEvents } = seededEvents({ status: SportEventStatus.IN_PROGRESS, startDate: STARTED_EVENT_START });
 
@@ -502,12 +503,25 @@ describe('EventLifecycleService — the list of the job that settles a finished 
     await expect(lifecycleService(contestDeps(), sportEvents, fakeLogger(), startedJobs(), settlement).listSlotContestsToSettle({ seasonSlotId: 'season-slot-9', settleAt: settleAt.toISOString() }))
       .rejects.toThrow('it was not found');
 
-    expect(settlement.contestsToSettleOnSlot).not.toHaveBeenCalled();
+    expect(settlement.contestsDueOnSlot).not.toHaveBeenCalled();
+  });
+
+  it('lists by the slot\'s results revision as read when the job runs, whatever queued it: a corrected slot at its raised revision, and a slot still being played only where it was taken in before', async () => {
+    const settlement = fakeSettlement();
+    const { sportEvents } = seededEvents({ status: SportEventStatus.IN_PROGRESS });
+
+    await lifecycleService(contestDeps(), sportEvents, fakeLogger(), startedJobs(), settlement, undefined, SeasonSlotStatus.COMPLETED, 3).listSlotContestsToSettle(payload());
+    await lifecycleService(contestDeps(), sportEvents, fakeLogger(), startedJobs(), settlement, undefined, SeasonSlotStatus.IN_PROGRESS, 1).listSlotContestsToSettle(payload());
+
+    expect(settlement.contestsDueOnSlot.mock.calls).toEqual([
+      [{ seasonSlotId: 'season-slot-1', resultsRevision: 3, finished: true }],
+      [{ seasonSlotId: 'season-slot-1', resultsRevision: 1, finished: false }],
+    ]);
   });
 
   it('lets a failure to read the slot\'s contests throw from the list, so the runner retries it with nothing listed', async () => {
     const settlement = fakeSettlement();
-    settlement.contestsToSettleOnSlot.mockRejectedValueOnce(new Error('connection reset'));
+    settlement.contestsDueOnSlot.mockRejectedValueOnce(new Error('connection reset'));
     const { sportEvents } = seededEvents({ status: SportEventStatus.COMPLETED });
 
     await expect(lifecycleService(contestDeps(), sportEvents, fakeLogger(), startedJobs(), settlement, undefined, SeasonSlotStatus.CANCELLED).listSlotContestsToSettle(payload()))
@@ -520,7 +534,7 @@ describe('EventLifecycleService — one contest\'s item of the job that settles 
   const listedAt = new Date(settleAt.getTime() + 1_000);
   const payload = () => ({ seasonSlotId: 'season-slot-1', sportEventId: 'sport-event-1', settleAt: settleAt.toISOString() });
   const item = (id = 'contest-1'): JobItemRequest => ({ subject: { kind: BackgroundJobSubjectKind.CONTEST, id }, name: 'Contest One' });
-  const NOT_LIVE = { contestId: 'contest-1', slotsSettled: 0, standingsUpserted: 0, completed: false, waiting: null, notLive: true };
+  const NOT_LIVE = { contestId: 'contest-1', slotsSettled: 0, standingsUpserted: 0, completed: false, waiting: null, notLive: true, yearClosed: false, corrected: [] };
   const BOX_SCORE_READ: BackgroundJobRequest = { type: BackgroundJobType.SYNC_EVENT_BOX_SCORES, payload: {}, start: { trigger: JobTrigger.SYSTEM }, startedAs: JobStartedAs.FOLLOW_UP };
   const completedEvent = () => seededEvents({ status: SportEventStatus.COMPLETED }).sportEvents;
 
@@ -530,7 +544,7 @@ describe('EventLifecycleService — one contest\'s item of the job that settles 
     ['a contest with nothing left to settle', { slotsSettled: 0, standingsUpserted: 0, completed: false }, 0],
   ])('settles %s at the moment the slot finished, once it is live, and counts each slot it froze and the contest when it completed', async (_case, settled, changedCount) => {
     const settlement = fakeSettlement();
-    settlement.settleContestOnceLive.mockResolvedValue({ contestId: 'contest-1', ...settled, waiting: null, notLive: false });
+    settlement.settleContestOnceLive.mockResolvedValue({ contestId: 'contest-1', ...settled, waiting: null, notLive: false, yearClosed: false, corrected: [] });
     const jobs = startedJobs();
     const hasActiveJob = jest.spyOn(jobTableOf(jobs), 'hasActiveJob');
 
@@ -584,7 +598,7 @@ describe('EventLifecycleService — one contest\'s item of the job that settles 
     const settlement = fakeSettlement();
     settlement.settleContestOnceLive
       .mockResolvedValueOnce(NOT_LIVE)
-      .mockResolvedValueOnce({ contestId: 'contest-1', slotsSettled: 1, standingsUpserted: 2, completed: true, waiting: null, notLive: false });
+      .mockResolvedValueOnce({ contestId: 'contest-1', slotsSettled: 1, standingsUpserted: 2, completed: true, waiting: null, notLive: false, yearClosed: false, corrected: [] });
     const contests = contestDeps({ startedContest: true });
     const jobs = startedJobs();
     jest.spyOn(jobTableOf(jobs), 'hasActiveJob').mockResolvedValue(false);
@@ -615,7 +629,7 @@ describe('EventLifecycleService — one contest\'s item of the job that settles 
   it('queues the box score reads it waits on and looks again when they are due, settling nothing, while a contest picking players waits on its Games\' final box scores (#2670)', async () => {
     const recheckAt = new Date('2026-05-31T22:02:00.000Z');
     const settlement = fakeSettlement();
-    settlement.settleContestOnceLive.mockResolvedValue({ contestId: 'contest-1', slotsSettled: 0, standingsUpserted: 0, completed: false, waiting: { games: 1, recheckAt, readJobs: [BOX_SCORE_READ] }, notLive: false });
+    settlement.settleContestOnceLive.mockResolvedValue({ contestId: 'contest-1', slotsSettled: 0, standingsUpserted: 0, completed: false, waiting: { games: 1, recheckAt, readJobs: [BOX_SCORE_READ] }, notLive: false, yearClosed: false, corrected: [] });
 
     clockAt = new Date(listedAt.getTime() + 60_000);
     const answer = await lifecycleService(contestDeps(), completedEvent(), fakeLogger(), startedJobs(), settlement).settleSlotContest(payload(), item(), { listedAt });
@@ -625,7 +639,7 @@ describe('EventLifecycleService — one contest\'s item of the job that settles 
 
   it('states the end of its box score wait, a day after the item was listed and not after the slot finished, and the words the item fails with then, "Final box scores never arrived" (#2670)', async () => {
     const settlement = fakeSettlement();
-    settlement.settleContestOnceLive.mockResolvedValue({ contestId: 'contest-1', slotsSettled: 0, standingsUpserted: 0, completed: false, waiting: { games: 1, recheckAt: new Date('2026-06-01T22:00:00.000Z'), readJobs: [BOX_SCORE_READ] }, notLive: false });
+    settlement.settleContestOnceLive.mockResolvedValue({ contestId: 'contest-1', slotsSettled: 0, standingsUpserted: 0, completed: false, waiting: { games: 1, recheckAt: new Date('2026-06-01T22:00:00.000Z'), readJobs: [BOX_SCORE_READ] }, notLive: false, yearClosed: false, corrected: [] });
     const service = lifecycleService(contestDeps(), completedEvent(), fakeLogger(), startedJobs(), settlement);
 
     clockAt = new Date(listedAt.getTime() + DAY_MS + 5_000);
@@ -1165,7 +1179,7 @@ describe('EventLifecycleService when another caller changes the status first (#1
       actor: { type: 'ROOT_ADMIN' },
     })).rejects.toThrow(/moved from IN_PROGRESS to COMPLETED/);
     expect(storedEvent().status).toBe(SportEventStatus.COMPLETED);
-    expect(settlement.contestsToSettleOnSlot).not.toHaveBeenCalled();
+    expect(settlement.contestsDueOnSlot).not.toHaveBeenCalled();
   });
 
   it('answers an admin change with the event when it ended in the status asked for, without settling it a second time', async () => {
@@ -1178,7 +1192,7 @@ describe('EventLifecycleService when another caller changes the status first (#1
     });
 
     expect(result.sportEvent.status).toBe(SportEventStatus.COMPLETED);
-    expect(settlement.contestsToSettleOnSlot).not.toHaveBeenCalled();
+    expect(settlement.contestsDueOnSlot).not.toHaveBeenCalled();
   });
 
   it('answers a release with 404 SPORT_EVENT_NOT_FOUND when the draft was deleted while it was being released, running no follow-up', async () => {
@@ -1211,7 +1225,7 @@ describe('EventLifecycleService when another caller changes the status first (#1
 
     expect([result.sportEvent.status, result.fromStatus, result.toStatus]).toEqual([SportEventStatus.CANCELLED, SportEventStatus.CANCELLED, SportEventStatus.COMPLETED]);
     expect(logger.info).toHaveBeenCalledWith({ sportEventId: 'sport-event-1', expectedStatus: SportEventStatus.IN_PROGRESS, status: SportEventStatus.CANCELLED, toStatus: SportEventStatus.COMPLETED }, expect.any(String));
-    expect(settlement.contestsToSettleOnSlot).not.toHaveBeenCalled();
+    expect(settlement.contestsDueOnSlot).not.toHaveBeenCalled();
   });
 
   it('lets the scheduler, which names the status it saw, lose the race quietly', async () => {
@@ -1225,7 +1239,7 @@ describe('EventLifecycleService when another caller changes the status first (#1
     });
 
     expect(result.sportEvent.status).toBe(SportEventStatus.CANCELLED);
-    expect(settlement.contestsToSettleOnSlot).not.toHaveBeenCalled();
+    expect(settlement.contestsDueOnSlot).not.toHaveBeenCalled();
   });
 });
 

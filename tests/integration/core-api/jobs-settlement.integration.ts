@@ -45,7 +45,7 @@ describe('SETTLE_SLOT_CONTESTS job', () => {
 
     const copies = await expectJobQueuedAgainWritesNothing(BackgroundJobType.SETTLE_SLOT_CONTESTS, {});
 
-    // The contest is COMPLETED, so the second run's list leaves it out: the copy has no item and changed nothing.
+    // No contest is due on the slot at its revision, so the second run's list is empty: the copy has no item and changed nothing.
     const again = await getPrisma().backgroundJob.findMany({ where: { id: { in: copies.map((copy) => copy.id) } }, select: { step: true, itemCount: true, changedCount: true, _count: { select: { items: true } } } });
     expect(again.length).toBeGreaterThan(0);
     expect(again).toEqual(again.map(() => ({ step: 'CLOSE', itemCount: 0, changedCount: 0, _count: { items: 0 } })));
@@ -219,49 +219,36 @@ describe('a root admin\'s Retry of a slot settle that left contests unsettled (#
   });
 });
 
-describe('RESETTLE_SLOT_CONTESTS job', () => {
-  it('[run-twice] queued again after its contests were re-settled, the contest jobs it queues again settle nothing and send no second "Results corrected" email', async () => {
-    await seasonResettled();
-
-    await expectJobQueuedAgainWritesNothing(BackgroundJobType.RESETTLE_SLOT_CONTESTS, {}, {
-      mayQueue: {
-        [BackgroundJobType.RESETTLE_CONTEST]: 'a retry queues each contest job again, and the contest job skips a contest re-settled since the request',
-        [BackgroundJobType.CLOSE_RESETTLED_SLOT_FINDINGS]: 'a retry queues the close job again, due ten minutes out; it resolves only open findings',
-      },
-    });
-  });
-});
-
-describe('RESETTLE_SLOT_CONTESTS job, a correction after it ran', () => {
-  it('[late-data] a further correction to the slot after its automatic Re-settle ran queues a second Re-settle half an hour out, not lost on the finished one', async () => {
+describe('SETTLE_SLOT_CONTESTS job, after a correction to its settled slot (#4553)', () => {
+  it('[run-twice] queued again after it settled the corrected slot again, its list finds no contest due at the slot\'s revision: it replaces nothing twice, resolves no finding twice and sends no second "Results corrected" or root admin email', async () => {
     const season = await seasonResettled();
+    const emails = () => getPrisma().emailMessage.count({ where: { templateKey: { in: [EmailTemplateKey.CONTEST_RESULTS_CORRECTED, EmailTemplateKey.SLOT_RESETTLED_AUTOMATICALLY] } } });
+    const sent = await emails();
+    expect(sent).toBeGreaterThan(0);
+
+    const copies = await expectJobQueuedAgainWritesNothing(BackgroundJobType.SETTLE_SLOT_CONTESTS, { sportEventId: season.event.id });
+
+    expect(copies.length).toBeGreaterThan(0);
+    await expect(emails()).resolves.toBe(sent);
+  });
+
+  it('[late-data] a further correction to the slot after it was settled again raises its revision once more and queues a second settle half an hour out, not lost on the finished one', async () => {
+    const season = await seasonResettled();
+    const seasonSlotId = expectDefined(season.contest.coveredSlots.find((covered) => covered.contestSeasonSlotId === season.week1.input.contestSeasonSlotId)).seasonSlotId;
+    const slot = () => getPrisma().sportLeagueSeasonCompetitionSlot.findUniqueOrThrow({ where: { id: seasonSlotId }, select: { resultsRevision: true } });
+    const before = await slot();
     const correctedAt = new Date();
 
     await correctResult(season.event.id, matchPlaceOf(season.game), { winnerSideNumber: AWAY_SIDE, sides: [{ sideNumber: AWAY_SIDE, score: 27 }, { sideNumber: HOME_SIDE, score: 20 }] });
     await drainBackgroundJobs();
 
     const queued = await getPrisma().backgroundJob.findMany({
-      where: { type: BackgroundJobType.RESETTLE_SLOT_CONTESTS, status: BackgroundJobStatus.QUEUED, sportEventId: season.event.id },
-      select: { runAt: true, payload: true },
+      where: { type: BackgroundJobType.SETTLE_SLOT_CONTESTS, status: BackgroundJobStatus.QUEUED, sportEventId: season.event.id },
+      select: { runAt: true, payload: true, dedupeKey: true },
     });
-    expect(queued).toEqual([{ runAt: expect.any(Date), payload: expect.objectContaining({ of: 'CORRECTION' }) }]);
+    expect(queued).toEqual([{ runAt: expect.any(Date), payload: expect.objectContaining({ seasonSlotId }), dedupeKey: `SETTLE_SLOT_CONTESTS:${seasonSlotId}` }]);
     expect(queued[0]?.runAt.getTime()).toBeGreaterThanOrEqual(correctedAt.getTime() + 30 * 60_000);
-  });
-});
-
-describe('RESETTLE_CONTEST job', () => {
-  it('[run-twice] queued again for a contest re-settled since the request, it settles nothing more and sends no second "Results corrected" email', async () => {
-    await seasonResettled();
-
-    await expectJobQueuedAgainWritesNothing(BackgroundJobType.RESETTLE_CONTEST, {});
-  });
-});
-
-describe('CLOSE_RESETTLED_SLOT_FINDINGS job', () => {
-  it('[run-twice] queued again after it resolved the slot\'s findings, it resolves nothing twice', async () => {
-    await seasonResettled();
-
-    await expectJobQueuedAgainWritesNothing(BackgroundJobType.CLOSE_RESETTLED_SLOT_FINDINGS, {});
+    expect((await slot()).resultsRevision).toBe(before.resultsRevision + 1);
   });
 });
 

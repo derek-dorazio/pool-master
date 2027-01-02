@@ -19,6 +19,7 @@ import type {
   DeletedDraftContest,
   ReminderCheck,
   RunningContestNamed,
+  SeasonSlotDue,
   SquaresContestOnGame,
   ListedSeasonSlot,
   SportLeagueSeasonRepository,
@@ -208,6 +209,30 @@ function contestsRunBySeasonSlotWhere(seasonSlotId: string, statuses: readonly C
     seasonSlots: { some: { seasonSlot: { id: seasonSlotId } } },
   };
 }
+
+/**
+ * The contests past DRAFT whose own row for the Season slot meets `slotRow` (#4553): the one shape
+ * the due read and its count filter by, so the read starts from the slot's rows.
+ */
+function contestsWithSlotRowWhere(seasonSlotId: string, slotRow: Prisma.ContestSeasonSlotWhereInput): Prisma.ContestWhereInput {
+  return {
+    status: { not: ContestStatus.DRAFT },
+    // Through the slot's own row, not the id column: a contest's slots are indexed by Season first.
+    seasonSlots: { some: { seasonSlot: { id: seasonSlotId }, ...slotRow } },
+  };
+}
+
+/** A contest's row for a slot it took in at a revision below the slot's own (`isResultsRevisionDue`, with a saved revision). */
+function takenInBelow(resultsRevision: number): Prisma.ContestSeasonSlotWhereInput {
+  return { settledResultsRevision: { lt: resultsRevision } };
+}
+
+/**
+ * A contest's row for a slot it never took in, but a contest played on one Game (squares), whose
+ * first settle is its Game's, and a contest that ended early (#4625): it took in every slot it
+ * played as it ended, so a slot it never took in comes after its end and is none of its weeks.
+ */
+const NEVER_TAKEN_IN = { settledResultsRevision: null, contest: { squaresGame: { is: null }, endedEarlyOnContestSeasonSlotId: null } } satisfies Prisma.ContestSeasonSlotWhereInput;
 
 /** A pick'em that counts only ranked games: its rules name a top N (#2165). */
 const RANKED_PICK_EM = { configuration: { is: { rulesConfiguration: { pickEm: { is: { rankedTopN: { not: null } } } } } } } satisfies Prisma.ContestWhereInput;
@@ -528,11 +553,22 @@ export class PrismaContestRepository implements ContestRepository {
     return rows.flatMap(({ id, squaresGame }) => (squaresGame === null ? [] : [{ id, sportEventRoundMatchGameId: squaresGame.sportEventRoundMatchGameId }]));
   }
 
-  async findCoveringSeasonSlot(seasonSlotId: string, statuses: readonly ContestStatus[]): Promise<{ id: string; name: string }[]> {
+  /** The one filter of the list and its count, so the two can never differ: a finished slot's contests never taken in, and any taken in below its revision. */
+  private dueOnSeasonSlotWhere(slot: SeasonSlotDue): Prisma.ContestWhereInput {
+    return contestsWithSlotRowWhere(slot.seasonSlotId, slot.finished ? { OR: [takenInBelow(slot.resultsRevision), NEVER_TAKEN_IN] } : takenInBelow(slot.resultsRevision));
+  }
+
+  async findDueOnSeasonSlot(slot: SeasonSlotDue): Promise<{ id: string; name: string }[]> {
     return this.prisma.contest.findMany({
-      where: contestsRunBySeasonSlotWhere(seasonSlotId, statuses),
+      where: this.dueOnSeasonSlotWhere(slot),
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
       select: { id: true, name: true },
+    });
+  }
+
+  async countDueOnSeasonSlot(slot: SeasonSlotDue): Promise<number> {
+    return this.prisma.contest.count({
+      where: this.dueOnSeasonSlotWhere(slot),
     });
   }
 

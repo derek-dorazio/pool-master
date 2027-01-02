@@ -37,7 +37,6 @@ import {
   type ProviderRowRef,
   AutoWriteFlag,
 } from '@poolmaster/shared/domain';
-import { ResettleOf } from '../../../packages/core-api/src/modules/events/slot-resettle-job-requests';
 import {
   ProviderSyncFindingService,
   type ProviderSyncFindingServiceDeps,
@@ -220,6 +219,7 @@ function inMemorySlotPatterns() {
 
 function service(overrides: Partial<ProviderSyncFindingServiceDeps> = {}) {
   const table = inMemoryFindings();
+  const revisionsRaised: { seasonSlotIds: readonly string[]; at: Date }[] = [];
   const patterns = inMemorySlotPatterns();
   const bound: [string, string, string][] = [];
   const logger = fakeLogger();
@@ -236,6 +236,7 @@ function service(overrides: Partial<ProviderSyncFindingServiceDeps> = {}) {
     jobs: testJobQueue(),
     ownRequestJobs: testJobQueue().as(JobStartedAs.OWN_REQUEST),
     domainEvents: testDomainEvents(),
+    slotRevisions: { raiseResultsRevision: async (seasonSlotIds, at) => { revisionsRaised.push({ seasonSlotIds, at }); } },
     kindDefinitions: syncFindingKindDefinitions,
     actionDefinitions: syncFindingActionDefinitions,
     slotDefinitions: patterns.definitions,
@@ -248,7 +249,7 @@ function service(overrides: Partial<ProviderSyncFindingServiceDeps> = {}) {
     logger,
     ...overrides,
   };
-  return { findings: calledVia(new ProviderSyncFindingService(deps), viaJobHandler), table, bound, logger, patterns };
+  return { findings: calledVia(new ProviderSyncFindingService(deps), viaJobHandler), table, bound, logger, patterns, revisionsRaised };
 }
 
 describe('ProviderSyncFindingService.countNeedingAction', () => {
@@ -873,8 +874,8 @@ function slotRaise(kind: ProviderSyncFindingKind, seasonSlotId: string): Provide
 }
 
 describe('ProviderSyncFindingService raising a correction to a settled slot (#3060)', () => {
-  it('writes, with the findings, one automatic Re-settle of each corrected slot due a quiet window out, however many of its findings the batch raises', async () => {
-    const { findings, table } = service();
+  it('raises each corrected slot\'s results revision once and writes, with the findings, one settle job of each due a quiet window out, however many of its findings the batch raises', async () => {
+    const { findings, table, revisionsRaised } = service();
 
     await findings.raise([
       slotRaise(ProviderSyncFindingKind.RESULT_CHANGED_AFTER_SETTLEMENT, 'slot-1'),
@@ -886,19 +887,21 @@ describe('ProviderSyncFindingService raising a correction to a settled slot (#30
     const due = new Date(NOW.getTime() + 30 * 60 * 1000);
     expect(table.raisedJobs).toHaveLength(1);
     expect(table.raisedJobs[0]?.map((job) => [job.type, job.payload, job.runAt, job.dedupeKey])).toEqual([
-      [BackgroundJobType.RESETTLE_SLOT_CONTESTS, { of: ResettleOf.CORRECTION, seasonSlotId: 'slot-1', sportEventId: 'event-1', requestedAt: due.toISOString(), askedAt: due.toISOString() }, due, 'RESETTLE_SLOT_CONTESTS:slot-1'],
-      [BackgroundJobType.RESETTLE_SLOT_CONTESTS, { of: ResettleOf.CORRECTION, seasonSlotId: 'slot-2', sportEventId: 'event-1', requestedAt: due.toISOString(), askedAt: due.toISOString() }, due, 'RESETTLE_SLOT_CONTESTS:slot-2'],
+      [BackgroundJobType.SETTLE_SLOT_CONTESTS, { seasonSlotId: 'slot-1', sportEventId: 'event-1', settleAt: due.toISOString() }, due, 'SETTLE_SLOT_CONTESTS:slot-1'],
+      [BackgroundJobType.SETTLE_SLOT_CONTESTS, { seasonSlotId: 'slot-2', sportEventId: 'event-1', settleAt: due.toISOString() }, due, 'SETTLE_SLOT_CONTESTS:slot-2'],
     ]);
+    expect(revisionsRaised).toEqual([{ seasonSlotIds: ['slot-1', 'slot-2'], at: NOW }]);
   });
 
-  it('writes no Re-settle for a completed slot whose games stopped completing it, a finding raised again on every sync, nor for any other finding', async () => {
-    const { findings, table } = service();
+  it('raises no results revision and writes no settle job for a completed slot whose games stopped completing it, a finding raised again on every sync, nor for any other finding', async () => {
+    const { findings, table, revisionsRaised } = service();
 
     await findings.raise([slotRaise(ProviderSyncFindingKind.SLOT_CHANGED_AFTER_COMPLETED, 'slot-1')]);
     await findings.raise([slotRaise(ProviderSyncFindingKind.SLOT_CHANGED_AFTER_COMPLETED, 'slot-1')]);
     await findings.raiseUnmappedParticipants({ sportLeagueId: LEAGUE.id, provider: PROVIDER_ROW, participants: [{ externalId: 'golfer-9', name: 'Avery Hart' }] });
 
     expect(table.raisedJobs).toEqual([[], [], []]);
+    expect(revisionsRaised).toEqual([]);
   });
 });
 

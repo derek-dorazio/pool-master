@@ -50,6 +50,7 @@ import type {
   SquadRepository,
   UserRepository,
   ContestTypeDefinitionReader,
+  SlotPlayReader,
 } from '@poolmaster/shared/db';
 import type { CompositeTotalsReads } from '../player-scores/composite-totals-reader';
 import type { EntryWithSquadReads } from '../contest-entries';
@@ -74,8 +75,10 @@ export interface ContestPorts {
   readonly contestEntryStandings: Pick<ContestEntryStandingRepository, 'findByContest' | 'findOfEntry' | 'findPlacesOfEntries' | 'findSettledChampionOfEntry' | 'findSettledChampions' | 'findSettledSurvivorSeasonOfEntry' | 'findSettledSurvivorStandings' | 'upsertMany'>;
   readonly contestExpansions: Pick<ContestExpansionRepository, 'findHighestBands'>;
   readonly fieldGames: Pick<FieldGameRepository, 'findFieldRounds'>;
-  readonly contests: Pick<ContestRepository, 'delete' | 'hasAnyInLeague' | 'findCurrentByLeague' | 'findCurrentEnteredBySquad' | 'findCoveringSeasonSlot' | 'findLeaderboardInputVersions' | 'findOpenWindowsByLeague' | 'findRowById' | 'findSquaresOnGames' | 'findStatusSourceById' | 'findWithCoverageById' | 'findWithDrawById' | 'findWithDrawByIds' | 'findWithSportById' | 'moveStatus'>;
+  readonly contests: Pick<ContestRepository, 'delete' | 'hasAnyInLeague' | 'findCurrentByLeague' | 'findCurrentEnteredBySquad' | 'countDueOnSeasonSlot' | 'findDueOnSeasonSlot' | 'findLeaderboardInputVersions' | 'findOpenWindowsByLeague' | 'findRowById' | 'findSquaresOnGames' | 'findStatusSourceById' | 'findWithCoverageById' | 'findWithDrawById' | 'findWithDrawByIds' | 'findWithSportById' | 'moveStatus'>;
   readonly compositeTotals: CompositeTotalsReads;
+  /** What a slot's event has played in it: whether its games still complete it, asked before saved standings are replaced (#4553). */
+  readonly slotPlays: Pick<SlotPlayReader, 'findOfEvents'>;
   readonly gamePlayerStats: Pick<GamePlayerStatRepository, 'findFinalBoxScoreAwaitedGames'>;
   readonly providerSettings: Pick<ProviderSettingsRepository, 'findBoxScoreWaits'>;
   readonly sportLeagues: Pick<SportLeagueRepository, 'findMappingsSyncing'>;
@@ -193,7 +196,7 @@ export function createContestEntryStandingService(
 }
 
 export function createContestSettlementService(
-  ports: Pick<ContestPorts, 'eventSetSlots' | 'eventBracketSeats' | 'championshipYears' | 'contestConfigurations' | 'contestEntries' | 'rosterPicks' | 'contestEntryRoundMatchPredictions' | 'gamePicks' | 'contestEntrySlotStandings' | 'contestEntryStandings' | 'contests' | 'fieldGames' | 'compositeTotals' | 'gamePlayerStats' | 'weekPolls' | 'slotResultsBatch' | 'sportEventParticipants' | 'sportEventRoundMatches' | 'sportEventRoundMatchGames' | 'sportEvents' | 'squares' | 'providerSettings' | 'sportLeagues'>,
+  ports: Pick<ContestPorts, 'eventSetSlots' | 'eventBracketSeats' | 'championshipYears' | 'contestConfigurations' | 'contestEntries' | 'rosterPicks' | 'contestEntryRoundMatchPredictions' | 'gamePicks' | 'contestEntrySlotStandings' | 'contestEntryStandings' | 'contests' | 'fieldGames' | 'compositeTotals' | 'gamePlayerStats' | 'weekPolls' | 'slotResultsBatch' | 'sportEventParticipants' | 'sportEventRoundMatches' | 'sportEventRoundMatchGames' | 'sportEvents' | 'squares' | 'providerSettings' | 'sportLeagues' | 'slotPlays'>,
   logger: FastifyBaseLogger | undefined,
   options: {
     /** What follows settlement's writes (#1949, #1973): the app's one handler map, built in index.ts. */
@@ -217,6 +220,7 @@ export function createContestSettlementService(
     standings: ports.contestEntryStandings,
     slotStandings: ports.contestEntrySlotStandings,
     squares: ports.squares,
+    slotPlays: ports.slotPlays,
     years: ports.championshipYears,
     championship: options.championship,
     domainEvents: options.domainEvents,

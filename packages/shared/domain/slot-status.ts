@@ -4,7 +4,7 @@
  */
 
 import { MatchStatus, SeasonSlotStatus, SlotWindowRefusal, SlotWindowStatus, SportEventStatus, ScoringFamily } from '@poolmaster/contract';
-import { DAY_MS, MINUTE_MS } from './durations';
+import { MINUTE_MS } from './durations';
 import { isMatchDecided, isMatchUnplayed } from './match-status';
 import { DAY_ONLY_SLOT_STARTED_STATUSES, SPORT_EVENT_STATUS_MOVES } from './sport-event-status';
 import { isDeclaredStatusMove, type AnyStatusMove, type StatusMove, type StatusMoves } from './status-moves';
@@ -264,12 +264,6 @@ export function slotWindowRefusalOf({ placedByWindow, status, yearClosed }: { pl
 
 /** Why a Re-settle of the slot is refused, or null when it is allowed. */
 export type SlotResettleRefusal = 'SEASON_SLOT_NOT_COMPLETED' | 'CHAMPIONSHIP_YEAR_CLOSED';
-
-/**
- * How long a Re-settle waits in all before it gives up: its close job leaves the findings open,
- * and a correction's Re-settle stops waiting for a slot whose games stopped completing it (#3060).
- */
-export const RESETTLE_GIVE_UP_AFTER_MS = DAY_MS;
 
 /**
  * How long a correction to a settled slot waits before the slot re-settles by itself (#3060):

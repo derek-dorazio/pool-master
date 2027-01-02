@@ -81,6 +81,7 @@ async function withFindings() {
     participants: integrationParticipantService(getAppPrisma(), testDomainEvents()),
     slotDefinitions: integrationAdapters().slotDefinitions,
     slotNamePatterns: integrationAdapters().providerDefinitionMappings,
+    slotRevisions: integrationAdapters().slotStatuses,
     now: () => new Date(),
   }));
   return { provider, followUps };

@@ -37,3 +37,12 @@ export async function setEventSlotsStatusByHand(prisma: PrismaClient, sportEvent
   const slots = await prisma.sportEventSlot.findMany({ where: { sportEventId }, select: { sportLeagueSeasonCompetitionSlotId: true } });
   await setSlotStatusByHand(prisma, slots.map((slot) => slot.sportLeagueSeasonCompetitionSlotId), toStatus, actorUserId, at);
 }
+
+/**
+ * Raises each slot's results revision by one, as the write of a corrected result to a settled
+ * slot and a root admin's Re-settle do (#4553), through the production repository: the slot's
+ * contests are due on it again at their next settle.
+ */
+export async function raiseSlotResultsRevision(prisma: PrismaClient, seasonSlotIds: readonly string[], at: Date = new Date()): Promise<void> {
+  await seedUnit(prisma, async () => adaptersOver(prisma).slotStatuses.raiseResultsRevision(seasonSlotIds, at));
+}

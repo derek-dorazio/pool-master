@@ -95,8 +95,11 @@ export function moveSlotWindowStatus(
   }));
 }
 
-/** Data for a Season slot's columns other than its status and its window status. */
-type WithoutSlotStatuses<T> = Omit<WithoutStatus<T>, 'windowStatus'> & { readonly windowStatus?: never };
+/**
+ * Data for a Season slot's columns other than its status, its window status and its results
+ * revision, which has one writer (`raiseSeasonSlotResultsRevision`, #4553).
+ */
+type WithoutSlotStatuses<T> = Omit<WithoutStatus<T>, 'windowStatus' | 'resultsRevision' | 'resultsRevisedAt'> & { readonly windowStatus?: never; readonly resultsRevision?: never; readonly resultsRevisedAt?: never };
 
 /**
  * A start and its precision written together or not at all (#3097): the database check holds them
@@ -134,6 +137,17 @@ export function createSeasonSlots<S extends Prisma.SportLeagueSeasonCompetitionS
   select: S,
 ) {
   return db.sportLeagueSeasonCompetitionSlot.createManyAndReturn({ data: [...rows], select });
+}
+
+/**
+ * Raises each of these Season slots' results revision by one, stamped `at` (#4553): the one write
+ * of `resultsRevision`, one statement however many slots. Answers the unsent statement.
+ */
+export function raiseSeasonSlotResultsRevision(db: TransactionClientFor<'sportCatalog'>, seasonSlotIds: readonly string[], at: Date): Prisma.PrismaPromise<Prisma.BatchPayload> {
+  return forgettingContests(db.sportLeagueSeasonCompetitionSlot.updateMany({
+    where: { id: { in: [...new Set(seasonSlotIds)] } },
+    data: { resultsRevision: { increment: 1 }, resultsRevisedAt: at },
+  }));
 }
 
 /** Writes one Season slot's other columns; answers the unsent statement. */

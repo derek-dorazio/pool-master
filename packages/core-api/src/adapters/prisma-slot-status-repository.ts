@@ -5,10 +5,10 @@
  */
 
 import { PrismaSeasonSlotStatus, type Prisma } from '@prisma/client';
-import type { BackgroundJobRepository, EventSlotKey, EventSlotState, ProviderSyncFindingRepository, SeasonSlotState, SeasonSlotStatusMoveWrite, SeasonSlotStatusState, SlotStatusRepository, UnplayedSlotCandidate } from '@poolmaster/shared/db';
+import type { BackgroundJobRepository, EventSlotKey, EventSlotState, ProviderSyncFindingRepository, SeasonSlotSettleState, SeasonSlotState, SeasonSlotStatusMoveWrite, SeasonSlotStatusState, SlotStatusRepository, UnplayedSlotCandidate } from '@poolmaster/shared/db';
 import { isSlotStatusSettled, SeasonSlotStatus, type BackgroundJobRequest } from '@poolmaster/shared/domain';
 import type { ClientFor } from '../composition/model-owners';
-import { moveSeasonSlotStatus, moveTestSlotStart, type MovedSeasonSlot } from './season-slot-status';
+import { moveSeasonSlotStatus, moveTestSlotStart, raiseSeasonSlotResultsRevision, type MovedSeasonSlot } from './season-slot-status';
 
 /** A Season slot's own facts. */
 const SLOT_STATE_SELECT = {
@@ -76,9 +76,13 @@ export class PrismaSlotStatusRepository implements SlotStatusRepository {
     return slot === null ? null : { ...toSlotState(slot), seasonScheduleState: slot.season.scheduleState };
   }
 
-  async findStatus(seasonSlotId: string): Promise<SeasonSlotStatus | null> {
-    const slot = await this.prisma.sportLeagueSeasonCompetitionSlot.findUnique({ where: { id: seasonSlotId }, select: { status: true } });
-    return slot?.status ?? null;
+  async findSettleState(seasonSlotId: string): Promise<SeasonSlotSettleState | null> {
+    return this.prisma.sportLeagueSeasonCompetitionSlot.findUnique({ where: { id: seasonSlotId }, select: { status: true, resultsRevision: true } });
+  }
+
+  async raiseResultsRevision(seasonSlotIds: readonly string[], at: Date): Promise<void> {
+    if (seasonSlotIds.length === 0) return;
+    await raiseSeasonSlotResultsRevision(this.prisma, seasonSlotIds, at);
   }
 
   async moveStatus(seasonSlotId: string, { movedAt, setBy, startsNow, ...move }: SeasonSlotStatusMoveWrite, jobs: readonly BackgroundJobRequest[]): Promise<boolean> {

@@ -628,9 +628,9 @@ export interface EventStillDraftEmailData {
 export type SlotResettleOutcome =
   /** Every contest on the slot was settled again. */
   | 'RESETTLED'
-  /** Some contests were never settled again within a day: their jobs failed. */
+  /** Some contests are still due on the slot after its settle job: their items failed, or still wait. */
   | 'CONTESTS_NOT_RESETTLED'
-  /** The slot's games stopped completing it and did not complete it again within a day. */
+  /** The slot's games no longer complete it, so its contests' saved results were left as they are; the write that completes it again settles it. */
   | 'SLOT_NOT_COMPLETE'
   /** The slot's championship year took no change any more when the Re-settle ran, so its settled results stand (#4017). */
   | 'YEAR_CLOSED';

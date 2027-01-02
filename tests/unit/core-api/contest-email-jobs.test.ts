@@ -155,7 +155,7 @@ describe('ContestEmailJobs', () => {
     const week = buildCoveredSlot({ seasonSlotId: 'week-12', name: 'Week 12' });
     const { jobs, notices } = setup({ contest: buildContest({ id: 'contest-1', status: ContestStatus.COMPLETED, coveredSlots: [week] }) });
 
-    await jobs.contestResultsCorrected({ contestId: 'contest-1', seasonSlotId: 'week-12', resettleJobId: 'job-1' });
+    await jobs.contestResultsCorrected({ contestId: 'contest-1', seasonSlotId: 'week-12' });
 
     expect(notices.contestResultsCorrected).toHaveBeenCalledWith(expect.objectContaining({ id: 'contest-1' }), { seasonSlotId: 'week-12', name: 'Week 12' }, NOW);
   });
@@ -163,7 +163,7 @@ describe('ContestEmailJobs', () => {
   it('skips the results corrected emails of a contest that is gone or no longer covers the slot', async () => {
     const { jobs, notices, logger } = setup();
 
-    await expect(jobs.contestResultsCorrected({ contestId: 'contest-1', seasonSlotId: 'week-12', resettleJobId: 'job-1' })).resolves.toEqual({ changedCount: 0 });
+    await expect(jobs.contestResultsCorrected({ contestId: 'contest-1', seasonSlotId: 'week-12' })).resolves.toEqual({ changedCount: 0 });
 
     expect(notices.contestResultsCorrected).not.toHaveBeenCalled();
     expect(logger.warn).toHaveBeenCalledWith({ action: 'email.contestResultsCorrected.skipped', data: { contestId: 'contest-1' } }, expect.any(String));

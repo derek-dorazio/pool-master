@@ -8,6 +8,8 @@ import type {
   ContestEntryRoundMatchPredictionRepository,
   ContestRepository,
   ContestSquaresRepository,
+  SeasonSlotDue,
+  SlotPlayReader,
   SportEventRepository,
   WeekPollReader,
   SettledPicksWrite,
@@ -34,7 +36,6 @@ import {
   squaresWinners,
   type ContestRow,
   type ContestWithCoverage,
-  type ContestWithDraw,
   type ContestCoveredSlot,
   type SportEvent,
   entryOnlySlotOf,
@@ -49,6 +50,12 @@ import {
   isContestStillToGoLive,
   CONTEST_STATUS_MOVES,
   isDeclaredStatusMove,
+  maySavedStandingsBeReplaced,
+  savedResultsDiffer,
+  slotsDueOf,
+  isResultsRevisionDue,
+  type CoveredSlotRevision,
+  type SavedResults,
   type GameResult,
 } from '@poolmaster/shared/domain';
 import type { FinalBoxScoreWait, FinalBoxScoreWaiting } from '../ingestion/stats/final-box-score-wait';
@@ -106,7 +113,7 @@ function createNoopLogger(): LifecycleLogger {
 
 
 /**
- * Whether settlement leaves a contest be: one already settled, and a DRAFT, the statuses
+ * Whether a first settle leaves a contest be: one already settled, and a DRAFT, the statuses
  * `CONTEST_STATUS_MOVES` declares no move to COMPLETED from. A draft leaves only by being opened
  * or deleted (#117), so completing one would publish a contest nobody could enter to the league
  * as finished. Its event starting leaves it a draft too.
@@ -139,6 +146,17 @@ export interface ContestSettlementSummary {
    * of a completed slot (`settleContestOnceLive`) answers it. Settling never takes a contest live.
    */
   notLive: boolean;
+  /**
+   * Whether it wrote nothing because settling would replace saved results and the contest's
+   * championship year takes no change any more (#4017): the slot stays due.
+   */
+  yearClosed: boolean;
+  /**
+   * What follows a correction (#4553): CONTEST_RESULTS_CORRECTED's jobs, for each slot whose saved
+   * standings this settle replaced, only when something saved changed. The caller writes them in
+   * the settle's unit of work. None on a first settle, and none when the same values were saved again.
+   */
+  corrected: readonly BackgroundJobRequest[];
 }
 
 export interface ContestSettlementDeps extends BracketStandingsReadDeps {
@@ -152,9 +170,9 @@ export interface ContestSettlementDeps extends BracketStandingsReadDeps {
   /** Its entries, and their teams' key-share locks, taken before a settle reads them (#3547). */
   entries: Pick<ContestEntryRepository, 'findSubmittedOfSlot' | 'findSubmitted' | 'findNamesByContest' | 'countNeverSubmitted' | 'lockLeagueAndEnteredTeams'>;
   sportEvents: Pick<SportEventRepository, 'findContestEvents'>;
-  contests: Pick<ContestRepository, 'findCoveringSeasonSlot' | 'findSquaresOnGames' | 'findWithCoverageById' | 'findWithDrawById' | 'moveStatus'>;
+  contests: Pick<ContestRepository, 'findDueOnSeasonSlot' | 'countDueOnSeasonSlot' | 'findSquaresOnGames' | 'findWithCoverageById' | 'findWithDrawById' | 'moveStatus'>;
   standings: Pick<ContestEntryStandingRepository, 'findByContest' | 'upsertMany'>;
-  slotStandings: Pick<ContestEntrySlotStandingRepository, 'findByContest' | 'sumByEntryOfContest' | 'findSettledGameSlots' | 'findSettledSurvivorWeeks' | 'findSlotsSettled' | 'saveSettledSlots' | 'upsertMany'>;
+  slotStandings: Pick<ContestEntrySlotStandingRepository, 'findByContest' | 'sumByEntryOfContest' | 'findSettledGameSlots' | 'findSettledSurvivorWeeks' | 'findSlotsSettled' | 'saveSettledSlots' | 'findSlotRevisions' | 'saveSettledRevisions' | 'upsertMany'>;
   squares: Pick<ContestSquaresRepository, 'findSquares' | 'findDraw' | 'replaceWinners'>;
   championship: Pick<ChampionshipService, 'recordContestFinishes'>;
   /** A week's stored poll (#2165), which sets a ranked pick'em's slate; read only for a ranked pick'em. */
@@ -170,12 +188,11 @@ export interface ContestSettlementDeps extends BracketStandingsReadDeps {
   logger?: LifecycleLogger;
   /** When a settle runs, stamped as its standings' `settledAt` (#2690). */
   now: Clock;
-  /** Whether the championship year of the contest's Season takes no change any more (#4017): asked by a Re-settle, never by a first settle. */
+  /** Whether the championship year of the contest's Season takes no change any more (#4017): asked only when a settle would replace saved results, never by a first settle. */
   years: ChampionshipYearFrozenRead;
+  /** What a slot's event has played in it: whether its games complete a slot whose saved standings a settle would replace (#3060, #4553). */
+  slotPlays: Pick<SlotPlayReader, 'findOfEvents'>;
 }
-
-/** What a Re-settle of a contest came to: refused because its championship year takes no change any more (#4017), or settled again. */
-export type ContestResettlement = { yearClosed: true } | ({ yearClosed: false } & ContestSettlementSummary);
 
 /** A survivor week whose game is decided for the entry: survived, a life lost (#1754), or out. */
 function isDecidedSurvivorWeek(outcome: SurvivorWeekOutcome | null): outcome is SettledSurvivorWeekOutcome {
@@ -190,10 +207,10 @@ type SettlementReads = Omit<ContestSettlementDeps, 'sportEvents'> & {
   sportEvents: Pick<SportEventRepository, 'findContestEvents'>;
 };
 
-/** When a settle ran, and on a Re-settle (18.B) the corrected Season slot; null on a settlement. */
+/** When the slot a settle runs for finished, and the contest's covered slots' revisions as its first read found them. */
 interface SettleInput {
   settleAt: Date;
-  resettleSeasonSlotId: string | null;
+  revisions: readonly CoveredSlotRevision[];
 }
 
 /** What one contest's settlement works from: its finished slots, and the events they are played in. */
@@ -202,16 +219,13 @@ interface ContestSettlementRun {
   reads: SettlementReads;
   eventsById: ReadonlyMap<string, SportEvent>;
   /**
-   * The covered slots that count (COMPLETED), are played in an event, and hold no standings yet:
-   * each settles now. A slot completed by hand before the feed placed it in an event had no games,
-   * so it has nothing to freeze.
+   * The covered slots that count (COMPLETED) and are played in an event, and either hold no
+   * standings yet or hold them from a lower results revision (`slotsDueOf`, #4553): each settles
+   * now. A slot completed by hand before the feed placed it in an event had no games, so it has
+   * nothing to freeze. A contest whose weeks depend on earlier ones (survivor) settles every
+   * frozen week after a replaced one again too.
    */
   toSettle: readonly PlayedSlot[];
-  /**
-   * On a Re-settle (18.B), the covered slot a root admin corrects; null on a settlement. A contest
-   * whose weeks depend on earlier ones (survivor) settles every frozen week after it again too.
-   */
-  resettled: PlayedSlot | null;
   /** The covered slots (as their standings are kept) already holding frozen standings. */
   frozen: ReadonlySet<string>;
   /** Every covered slot is finished, so the contest itself settles. */
@@ -237,7 +251,7 @@ interface ContestSettlementRun {
 /** A covered slot played in an event. */
 type PlayedSlot = ContestCoveredSlot & { sportEventId: string };
 
-function isPlayedSlot(slot: ContestCoveredSlot): slot is PlayedSlot {
+function isPlayedSlot<Slot extends ContestCoveredSlot>(slot: Slot): slot is Slot & PlayedSlot {
   return slot.sportEventId !== null;
 }
 
@@ -252,7 +266,7 @@ function cannotSettle(contest: ContestRow, reason: string, cause?: unknown): Per
   return new PermanentBackgroundJobError(`Contest ${contest.id} cannot be settled: ${reason}`, cause === undefined ? undefined : { cause });
 }
 
-const NOTHING_SETTLED = { slotsSettled: 0, standingsUpserted: 0, completed: false, waiting: null, notLive: false } as const;
+const NOTHING_SETTLED = { slotsSettled: 0, standingsUpserted: 0, completed: false, waiting: null, notLive: false, yearClosed: false, corrected: [] } as const;
 
 /**
  * Settles contests and writes their entry standings; the one writer of a contest's final standings.
@@ -270,22 +284,36 @@ export class ContestSettlementService {
   }
 
   /**
-   * The contests a finished Season slot settles (18.A), each by id with its name, in one read:
-   * every one covering it still to settle, live or still open. The slot's settle job lists them
-   * as its items (#4552). Squares settle on their one Game instead (`settleGameContest`).
+   * The contests a Season slot is due on (#4553), each by id with its name, in one read: those
+   * covering it that never took it in, or took it in at a lower results revision. The slot's
+   * settle job lists them as its items (#4552), whatever queued it: the slot finishing, a
+   * correction, or a root admin's Re-settle.
    */
-  async contestsToSettleOnSlot(seasonSlotId: string): Promise<{ id: string; name: string }[]> {
-    return this.deps.contests.findCoveringSeasonSlot(seasonSlotId, CONTEST_SETTLES_FROM);
+  async contestsDueOnSlot(slot: SeasonSlotDue): Promise<{ id: string; name: string }[]> {
+    return this.deps.contests.findDueOnSeasonSlot(slot);
+  }
+
+  /** How many contests the slot is still due on: what its settle job's close asks before it resolves the slot's correction findings. */
+  async countDueOnSlot(slot: SeasonSlotDue): Promise<number> {
+    return this.deps.contests.countDueOnSeasonSlot(slot);
   }
 
   /**
-   * Settles one contest as its covered slots stand (18.A): each COMPLETED slot with no frozen
-   * standings yet is settled now, a CANCELLED one counts for nothing (#743), and once every
-   * covered slot is finished the contest's totals are ranked and it is COMPLETED. A contest picked
-   * slot by slot (pick'em, survivor) settles each week as it finishes; any other waits for its
-   * last slot and keeps its standings on its one entry slot. A COMPLETED contest is already
-   * settled, a DRAFT never is, and squares settle on their Game, so all three are left alone.
-   * Idempotent: a slot settles once, so a retry after a failure part way settles only the rest.
+   * Settles one contest as its covered slots stand (18.A, #4553), the one settle for every cause.
+   * Each covered slot that is due (`slotsDueOf`) is taken in: a COMPLETED slot with no frozen
+   * standings is settled now; one whose standings were saved at a lower results revision is
+   * settled again from its results as they now stand, when its games complete it
+   * (`maySavedStandingsBeReplaced`) and its championship year still takes a change (#4017); a
+   * CANCELLED one counts for nothing (#743). Once every covered slot is finished the contest's
+   * totals are ranked and it is COMPLETED; a completed contest stays COMPLETED and is written
+   * again only where a slot is due. A contest picked slot by slot (pick'em, survivor) settles each
+   * week as it finishes; any other waits for its last slot and keeps its standings on its one
+   * entry slot. A DRAFT never settles. A squares contest settles first on its Game
+   * (`settleGameContest`), and here only again, on that Game.
+   *
+   * The revisions are read first, before any result, and each slot taken in is saved at the
+   * revision read: a correction that commits while this runs leaves the slot due again.
+   * Idempotent: a slot taken in at its revision is not due, so a retry settles only the rest.
    * It settles a contest still open too, which is right for a cancelled slot and for one no event
    * plays (#3625): nothing could take its contests live.
    * Don't use for: the settle of a slot that completed, whose contests wait to go live (`settleContestOnceLive`).
@@ -304,33 +332,13 @@ export class ContestSettlementService {
   }
 
   private async settleFound(contestId: string, input: { settleAt: Date }, { waitsToGoLive }: { waitsToGoLive: boolean }): Promise<ContestSettlementSummary> {
+    // Before any result is read, and before the wait for the teams' locks: what is saved is never newer than this.
+    const revisions = await this.deps.slotStandings.findSlotRevisions(contestId);
     const contest = await this.deps.contests.findWithCoverageById(contestId);
-    if (!contest || isNotSettled(contest.status)) return { contestId, ...NOTHING_SETTLED };
+    if (!contest || contest.status === ContestStatus.DRAFT) return { contestId, ...NOTHING_SETTLED };
     if (waitsToGoLive && isContestStillToGoLive(contest.status)) return { contestId, ...NOTHING_SETTLED, notLive: true };
     if (!(await this.lockTeams(contestId))) return { contestId, ...NOTHING_SETTLED };
-    return this.settleByType(contest, { settleAt: input.settleAt, resettleSeasonSlotId: null });
-  }
-
-  /**
-   * Re-settles one contest on a Season slot a root admin corrected (18.B, domain-model-concepts §4 *Not in the model*): the slot's
-   * frozen standings are written again from its results as they now stand, through the same path
-   * that settled them, and so are the contest's totals and its championship finishes once it has
-   * gone final; its other slots keep theirs. A completed contest stays COMPLETED. A squares contest
-   * is settled again on its one Game. A DRAFT is never settled. Refused, writing nothing, in a
-   * championship year that takes no change any more (#4017): the year is read once the contest's
-   * league is held, which the league's close of the year takes `FOR UPDATE` before its own reads,
-   * so either the close copies what this wrote, or this sees the year closing.
-   */
-  async resettleContest(contestId: string, input: { seasonSlotId: string; settleAt: Date }): Promise<ContestResettlement> {
-    const nothing = { yearClosed: false, contestId, ...NOTHING_SETTLED } as const;
-    const contest = await this.deps.contests.findWithDrawById(contestId);
-    if (!contest || contest.status === ContestStatus.DRAFT) return nothing;
-    // A slot after the one the contest ended early on is none of its weeks (#4625).
-    if (contest.coveredSlots.some((slot) => slot.seasonSlotId === input.seasonSlotId && slot.isAfterEnd)) return nothing;
-    if (!(await this.lockTeams(contestId))) return nothing;
-    if (await this.deps.years.isFrozen({ sportLeagueSeasonId: contest.sportLeagueSeasonId })) return { yearClosed: true };
-    const settled = await this.settleByType(contest, { settleAt: input.settleAt, resettleSeasonSlotId: input.seasonSlotId });
-    return { yearClosed: false, ...settled };
+    return this.settleByType(contest, { settleAt: input.settleAt, revisions });
   }
 
   /**
@@ -348,29 +356,45 @@ export class ContestSettlementService {
   }
 
   /**
-   * A squares contest settled again on its Game (18.B, #2019): its winners and standings as the
-   * Game's scores now stand, read by the Game's id, whether or not its slot has finished.
+   * A squares contest settled again on its Game (18.B, #2019, #4553): its winners and standings as
+   * the Game's scores now stand, read by the Game's id, whether or not its slot has finished. Only
+   * a contest that settled on its Game before is settled here, when a slot it took in is due again;
+   * its first settle is its Game's own job.
    */
-  private async resettleSquares(contest: ContestWithCoverage & Partial<Pick<ContestWithDraw, 'squaresGame'>>, settleAt: Date): Promise<ContestSettlementSummary> {
-    const none = { contestId: contest.id, ...NOTHING_SETTLED };
+  private async resettleSquares(covered: ContestWithCoverage, input: SettleInput): Promise<ContestSettlementSummary> {
+    const none = { contestId: covered.id, ...NOTHING_SETTLED };
+    // Whatever its slot's status: the contest settled with its Game, which a slot still being played may hold (#2019).
+    const due = input.revisions.filter((slot) => slot.settledResultsRevision !== null && isResultsRevisionDue(slot.settledResultsRevision, slot.resultsRevision));
+    if (due.length === 0) return none;
+    if (await this.deps.years.isFrozen({ sportLeagueSeasonId: covered.sportLeagueSeasonId })) return { ...none, yearClosed: true };
+    // Only now, and only a squares contest: its draw and its Game, which no other settle reads.
+    const contest = await this.deps.contests.findWithDrawById(covered.id);
+    if (!contest) return none;
     const gameId = contest.squaresGame?.sportEventRoundMatchGameId;
     const played = gameId === undefined ? null : await this.deps.gameResults.gameResult(gameId);
     if (played === null || !isMatchDecided(played.game.status)) {
-      this.logger.info({ contestId: contest.id, sportEventRoundMatchGameId: gameId ?? null, status: played?.game.status ?? null }, 'Skipped re-settling a squares contest because its Game is not decided');
+      this.logger.info({ contestId: contest.id, sportEventRoundMatchGameId: gameId ?? null, status: played?.game.status ?? null }, 'Skipped settling a squares contest again because its Game is not decided');
       return none;
     }
-    const settled = await this.settleSquaresContest(contest, played, settleAt);
-    return { contestId: contest.id, slotsSettled: 1, ...settled, waiting: null, notLive: false };
+    const before = await this.savedResultsOf(contest);
+    const settled = await this.settleSquaresContest(contest, played, input.settleAt);
+    await this.deps.slotStandings.saveSettledRevisions(contest.id, due);
+    return { ...none, slotsSettled: 1, ...settled, corrected: await this.correctedFollowUps(contest, due, before) };
   }
 
   /**
    * Settles one contest the way its type settles: one handler per type. Every type but squares by
    * its covered slots (`settleSlots`). Squares settle on their Game, decided in a job of its own
-   * (`settleGameContest`), so here only a Re-settle settles one again, on that Game.
+   * (`settleGameContest`), so here one is only settled again, on that Game.
    */
-  private async settleByType(covering: ContestWithCoverage & Partial<Pick<ContestWithDraw, 'squaresGame'>>, input: SettleInput): Promise<ContestSettlementSummary> {
+  private async settleByType(covering: ContestWithCoverage, input: SettleInput): Promise<ContestSettlementSummary> {
     // Every settle path works over the slots the contest plays: none after the one it ended early on (#4625).
     const contest = { ...covering, coveredSlots: slotsPlayed(covering.coveredSlots) };
+    // A finished slot after the end is settled for nobody. The due read leaves out one the contest never took in; one it
+    // did take in before it ended (a week called off), and whose revision was raised since, is taken in again as it
+    // stands, so the contest is not listed on it for ever (#4553).
+    const pastEnd = slotsDueOf(covering.coveredSlots.filter((slot) => slot.isAfterEnd), input.revisions);
+    if (pastEnd.length > 0) await this.deps.slotStandings.saveSettledRevisions(covering.id, pastEnd);
     switch (contest.contestType) {
       case ContestType.PICK_EM:
         return this.settleSlots(contest, input, (run) => this.settlePickEmWeeks(run));
@@ -384,14 +408,16 @@ export class ContestSettlementService {
       case ContestType.CLUTCH_CARD:
         return this.settleSlots(contest, input, (run) => this.settleFieldContest(run));
       case ContestType.SQUARES:
-        return input.resettleSeasonSlotId === null ? { contestId: contest.id, ...NOTHING_SETTLED } : this.resettleSquares(contest, input.settleAt);
+        return this.resettleSquares(contest, input);
     }
   }
 
   /**
    * Settles one contest as its covered slots stand: the finished slots with no frozen standings
-   * yet, and on a re-settle the corrected slot whatever it holds (18.B). `settleRun` is its type's
-   * own handler.
+   * yet, and those whose standings were saved at a lower results revision (#4553). `settleRun` is
+   * its type's own handler. Every due slot it took in is then saved at the revision read, whether
+   * or not anything was frozen for it (a contest settled once over all its slots freezes nothing
+   * until its last one finishes), so it is not due again until its results are corrected.
    */
   private async settleSlots(contest: ContestWithCoverage, input: SettleInput, settleRun: (run: ContestSettlementRun) => Promise<SlotSettlement>): Promise<ContestSettlementSummary> {
     const contestId = contest.id;
@@ -399,12 +425,35 @@ export class ContestSettlementService {
     const finished = contest.coveredSlots.filter((slot) => isSlotStatusSettled(slot.status));
     if (finished.length === 0) return none;
     const counted = finished.filter((slot) => isSlotCounted(slot.status));
-    // A slot whose standings are already frozen keeps them, but the slot a root admin re-settles:
-    // read for all of them at once.
+    const due = slotsDueOf(contest.coveredSlots, input.revisions);
+    // A slot whose standings are already frozen keeps them, unless it is due again: read for all of them at once.
     const frozen = await this.deps.slotStandings.findSlotsSettled(counted.map((slot) => ({ contestId, contestSeasonSlotId: frozenSlotOf(contest, slot) })));
-    const toSettle = counted.filter(isPlayedSlot).filter((slot) => slot.seasonSlotId === input.resettleSeasonSlotId || !frozen.has(frozenSlotOf(contest, slot)));
     const eventIds = [...new Set(contest.coveredSlots.filter(isPlayedSlot).map((slot) => slot.sportEventId))];
     const events = await this.deps.sportEvents.findContestEvents(eventIds);
+    const eventsById = new Map(events.map((event) => [event.id, event]));
+    // The due slots whose saved standings would be replaced, and of them the ones whose games no longer complete them: those stay due.
+    // Only a slot taken in before has saved standings to replace: one never taken in keeps what a try that did not finish froze.
+    const saved = due.filter(isPlayedSlot).filter((slot) => slot.settledResultsRevision !== null && isSlotCounted(slot.status) && frozen.has(frozenSlotOf(contest, slot)));
+    const held = new Set((await this.slotsHeld(saved, eventsById)).map((slot) => slot.contestSeasonSlotId));
+    const replaced = saved.filter((slot) => !held.has(slot.contestSeasonSlotId));
+    if (held.size > 0) this.logger.info({ contestId, contestSeasonSlotIds: [...held] }, 'Left a slot\'s saved standings as they are: its games no longer complete it');
+    // Asked once the contest's league is held (`lockTeams`), which the league's close of the year
+    // takes FOR UPDATE before its own reads: either the close copies what this wrote, or this sees the year closing (#4017).
+    if (replaced.length > 0 && await this.deps.years.isFrozen({ sportLeagueSeasonId: contest.sportLeagueSeasonId })) {
+      this.logger.info({ contestId }, 'Left a contest as it settled: its championship year takes no change any more');
+      return { ...none, yearClosed: true };
+    }
+    const replacedIds = new Set(replaced.map((slot) => slot.contestSeasonSlotId));
+    // A contest already final is written again only where saved standings are replaced: it has no first settle left.
+    const isFinal = contest.status === ContestStatus.COMPLETED;
+    const toSettle = counted.filter(isPlayedSlot).filter((slot) => replacedIds.has(slot.contestSeasonSlotId) || (!isFinal && !frozen.has(frozenSlotOf(contest, slot))));
+    const takenIn = due.filter((slot) => !held.has(slot.contestSeasonSlotId));
+    // A contest already final has nothing to settle but a slot due again.
+    if (isFinal && toSettle.length === 0) {
+      await this.deps.slotStandings.saveSettledRevisions(contestId, takenIn);
+      return none;
+    }
+    const before = replaced.length === 0 ? null : await this.savedResultsOf(contest);
     const reads = this.sharedReads(events);
     // Every standings write carries what its event's frozen standings set off (#1973). Its dedupe
     // key keeps one waiting per event. A settle may freeze an already frozen week again too
@@ -419,9 +468,8 @@ export class ContestSettlementService {
     const run: ContestSettlementRun = {
       contest,
       reads,
-      eventsById: new Map(events.map((event) => [event.id, event])),
+      eventsById,
       toSettle,
-      resettled: toSettle.find((slot) => slot.seasonSlotId === input.resettleSeasonSlotId) ?? null,
       frozen,
       allFinished: finished.length === contest.coveredSlots.length,
       anyCounted: counted.length > 0,
@@ -431,17 +479,67 @@ export class ContestSettlementService {
       frozenFollowUpsOf: (sportEventId) => frozenFollowUps.jobsFor([sportEventId]),
     };
     const settled = await settleRun(run);
+    // Still waiting on its Games' final box scores: nothing was taken in, so every slot stays due.
+    const waiting = settled.waiting ?? null;
+    if (waiting !== null) return { ...none, ...settled, waiting };
+    await this.deps.slotStandings.saveSettledRevisions(contestId, takenIn);
     // The standings writes have committed: wake the runner for the jobs they carried.
     if (settled.slotsSettled > 0) frozenFollowUps.queued();
     this.logger.info({
       contestId,
       contestType: contest.contestType,
       slotsSettled: settled.slotsSettled,
+      slotsReplaced: replaced.length,
       standingsUpserted: settled.standingsUpserted,
       completed: settled.completed,
       allFinished: run.allFinished,
     }, 'Settled a contest\'s finished covered slots');
-    return { contestId, ...settled, waiting: settled.waiting ?? null, notLive: false };
+    return { ...none, ...settled, waiting: null, corrected: before === null ? [] : await this.correctedFollowUps(contest, replaced, before) };
+  }
+
+  /**
+   * Of the slots whose saved standings a settle would replace, the ones whose games no longer
+   * complete them (`maySavedStandingsBeReplaced`): one read of what their events have played,
+   * none when there is nothing to replace.
+   */
+  private async slotsHeld<Slot extends PlayedSlot & CoveredSlotRevision>(saved: readonly Slot[], eventsById: ReadonlyMap<string, SportEvent>): Promise<Slot[]> {
+    if (saved.length === 0) return [];
+    const plays = await this.deps.slotPlays.findOfEvents([...new Set(saved.map((slot) => slot.sportEventId))]);
+    const playOf = new Map(plays.map((play) => [play.seasonSlotId, play]));
+    return saved.filter((slot) => {
+      const event = eventsById.get(slot.sportEventId);
+      return event !== undefined && !maySavedStandingsBeReplaced(slot, event.scoringFamily, playOf.get(slot.seasonSlotId) ?? null);
+    });
+  }
+
+  /** What the contest has saved, as a correction compares it before and after it settles again (`savedResultsDiffer`). */
+  private async savedResultsOf(contest: ContestRow): Promise<SavedResults> {
+    const [slotStandings, standings, slots] = await Promise.all([
+      this.deps.slotStandings.findByContest(contest.id),
+      this.deps.standings.findByContest(contest.id),
+      this.deps.slotStandings.findSettledGameSlots([contest.id]),
+    ]);
+    return {
+      standings: [
+        ...slotStandings.map((row) => ({ ...row, key: `${row.contestSeasonSlotId}:${row.contestEntryId}` })),
+        ...standings.map((row) => ({ ...row, key: row.contestEntryId })),
+      ],
+      slots: slots.map(({ contestSeasonSlotId, tiebreakerActual, countedGameCount }) => ({ contestSeasonSlotId, tiebreakerActual, countedGameCount })),
+    };
+  }
+
+  /**
+   * CONTEST_RESULTS_CORRECTED's jobs for each slot whose saved standings this settle replaced,
+   * when something the contest had saved now differs (#4553): a settle that saved the same values
+   * again corrected nothing, so it tells nobody and flags no cup.
+   */
+  private async correctedFollowUps(contest: ContestRow, replaced: readonly Pick<CoveredSlotRevision, 'seasonSlotId' | 'resultsRevision'>[], before: SavedResults): Promise<readonly BackgroundJobRequest[]> {
+    if (replaced.length === 0 || !savedResultsDiffer(before, await this.savedResultsOf(contest))) return [];
+    const followUps = await this.deps.domainEvents.collectEach(
+      replaced.map(({ seasonSlotId, resultsRevision }) => ({ type: DomainEventType.CONTEST_RESULTS_CORRECTED, contestId: contest.id, seasonSlotId, resultsRevision })),
+      (event) => event.seasonSlotId,
+    );
+    return followUps.jobsFor(replaced.map((slot) => slot.seasonSlotId));
   }
 
   /**
@@ -480,10 +578,13 @@ export class ContestSettlementService {
   /**
    * Settles one squares contest on its decided Game (#2691), reading the Game and the contest as
    * they stand when its job runs. A contest already COMPLETED is left as it is: a later
-   * correction raises a finding (18.B) for a root admin's Re-settle. Answers whether it completed;
-   * run again, it completes nothing more.
+   * correction raises its slot's results revision, and the slot's settle settles it again (18.B,
+   * #4553). Completing it, this saves the revision of each slot it covers as read before the Game,
+   * so the contest is due again only after a correction. Answers whether it completed; run again,
+   * it completes nothing more.
    */
   async settleGameContest(input: { contestId: string; sportEventRoundMatchGameId: string; completedAt: Date }): Promise<boolean> {
+    const revisions = await this.deps.slotStandings.findSlotRevisions(input.contestId);
     const [played, contest] = await Promise.all([
       this.deps.gameResults.gameResult(input.sportEventRoundMatchGameId),
       this.deps.contests.findWithCoverageById(input.contestId),
@@ -491,6 +592,7 @@ export class ContestSettlementService {
     if (played === null || !isMatchDecided(played.game.status)) return false;
     if (contest === null || contest.contestType !== ContestType.SQUARES || isNotSettled(contest.status)) return false;
     const settled = await this.settleSquaresContest(contest, played, input.completedAt);
+    if (settled.completed) await this.deps.slotStandings.saveSettledRevisions(contest.id, revisions);
     return settled.completed;
   }
 
@@ -642,8 +744,8 @@ export class ContestSettlementService {
       .filter((sportEventId) => contest.coveredSlots.filter((slot) => slot.sportEventId === sportEventId).every((slot) => isSlotStatusSettled(slot.status)));
     if (finishedEventIds.length === 0 && !run.allFinished) return NOTHING_SETTLED;
     // A contest picking players settles on its Games' final box scores (#2670), never on what the
-    // last in-play read caught. A Re-settle corrects a settled contest from its stats as they stand.
-    if (contest.typeDefinition.picksPlayers && run.resettled === null) {
+    // last in-play read caught: every run waits for them, a first settle or a slot due again (#4553).
+    if (contest.typeDefinition.picksPlayers) {
       const counted = contest.coveredSlots.filter((slot) => isSlotCounted(slot.status)).map((slot) => slot.seasonSlotId);
       const waiting = await this.deps.finalBoxScores.waitingOn(counted);
       if (waiting !== null) {

@@ -138,10 +138,10 @@ export const BACKGROUND_JOB_TYPE_DEFINITIONS = {
   },
   [BackgroundJobType.SETTLE_SLOT_CONTESTS]: {
     code: BackgroundJobType.SETTLE_SLOT_CONTESTS,
-    description: 'Settles every contest covering one Season slot that just completed or was cancelled, each contest an item of the job.',
+    description: 'Settles every contest one Season slot is due on, each contest an item of the job: when the slot completes or is cancelled, after a correction to its settled results, and on a root admin\'s Re-settle.',
     kind: BackgroundJobKind.SETTLEMENT,
     recordsSyncRuns: false,
-    // A settle is queued once, by the slot or game it settles.
+    // Queued by the slot finishing, a correction or a root admin: nothing is sure to queue it again.
     finalFailure: BackgroundJobFinalFailure.NEEDS_ADMIN,
     // One item per contest covering the slot (#4552): each settles in a unit of work of its own.
     items: JobItemKind.CONTEST,
@@ -151,54 +151,12 @@ export const BACKGROUND_JOB_TYPE_DEFINITIONS = {
     safeToRerun: true,
     commitsMoreThanOnce: true,
   },
-  [BackgroundJobType.RESETTLE_SLOT_CONTESTS]: {
-    code: BackgroundJobType.RESETTLE_SLOT_CONTESTS,
-    description: 'Queues a re-settle job for each contest covering one Season slot a root admin re-settled, and the job that closes the slot\'s findings.',
-    kind: BackgroundJobKind.SETTLEMENT,
-    recordsSyncRuns: false,
-    // Queued once, by the Re-settle it belongs to.
-    finalFailure: BackgroundJobFinalFailure.NEEDS_ADMIN,
-    items: JobItemKind.NONE,
-    itemsRun: null,
-    rerunBy: BackgroundJobRerunBy.QUEUE,
-    schedules: [],
-    safeToRerun: true,
-    commitsMoreThanOnce: false,
-  },
-  [BackgroundJobType.RESETTLE_CONTEST]: {
-    code: BackgroundJobType.RESETTLE_CONTEST,
-    description: 'Settles one contest again on the Season slot a root admin re-settled, and tells its commissioners.',
-    kind: BackgroundJobKind.SETTLEMENT,
-    recordsSyncRuns: false,
-    // Queued once, by the Re-settle it belongs to.
-    finalFailure: BackgroundJobFinalFailure.NEEDS_ADMIN,
-    items: JobItemKind.NONE,
-    itemsRun: null,
-    rerunBy: BackgroundJobRerunBy.QUEUE,
-    schedules: [],
-    safeToRerun: true,
-    commitsMoreThanOnce: false,
-  },
-  [BackgroundJobType.CLOSE_RESETTLED_SLOT_FINDINGS]: {
-    code: BackgroundJobType.CLOSE_RESETTLED_SLOT_FINDINGS,
-    description: 'Resolves a re-settled slot\'s findings once every contest covering it has been settled again, checking again until then.',
-    kind: BackgroundJobKind.SETTLEMENT,
-    recordsSyncRuns: false,
-    // Queued once, by the Re-settle it belongs to.
-    finalFailure: BackgroundJobFinalFailure.NEEDS_ADMIN,
-    items: JobItemKind.NONE,
-    itemsRun: null,
-    rerunBy: BackgroundJobRerunBy.QUEUE,
-    schedules: [],
-    safeToRerun: true,
-    commitsMoreThanOnce: false,
-  },
   [BackgroundJobType.CONTEST_RESULTS_CORRECTED_EMAILS]: {
     code: BackgroundJobType.CONTEST_RESULTS_CORRECTED_EMAILS,
-    description: 'Queues "Results corrected" to the commissioners of one contest a Re-settle changed.',
+    description: 'Queues "Results corrected" to the commissioners of one contest whose saved results a settle of a corrected slot changed.',
     kind: BackgroundJobKind.EMAIL,
     recordsSyncRuns: false,
-    // Queued once, by the Re-settle it tells of.
+    // Queued once, by the settle that changed the results it tells of.
     finalFailure: BackgroundJobFinalFailure.NEEDS_ADMIN,
     items: JobItemKind.NONE,
     itemsRun: null,

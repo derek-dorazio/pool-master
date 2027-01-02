@@ -1067,6 +1067,7 @@ describe('the Games that may be overdue (#2013)', () => {
       participants: integrationParticipantService(getAppPrisma(), testDomainEvents()),
       slotDefinitions: integrationAdapters().slotDefinitions,
       slotNamePatterns: integrationAdapters().providerDefinitionMappings,
+      slotRevisions: integrationAdapters().slotStatuses,
       now: () => now,
     });
     const jobs = integrationOwners().jobQueue.backgroundJobs;
