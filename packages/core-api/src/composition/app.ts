@@ -105,7 +105,7 @@ import { GamePlayerScoreService } from '../modules/player-scores/game-player-sco
 import { RatingBoxScoreBackfill } from '../modules/player-ratings/rating-box-score-backfill';
 import { PlayerRatingService } from '../modules/player-ratings/player-rating-service';
 import { notifiedProviderCadenceOf } from '../modules/ingestion/notified-provider-cadence';
-import { JobSchedule, JobStartedAs, ProviderCode } from '@poolmaster/shared/domain';
+import { ContestType, JobSchedule, JobStartedAs, ProviderCode } from '@poolmaster/shared/domain';
 import { ProviderWebhookSwitch } from '../modules/ingestion/provider-webhook-switch';
 import { providerLookupOf } from '../modules/ingestion/provider-lookup';
 import { IngestionService } from '../modules/ingestion/ingestion-service';
@@ -133,10 +133,11 @@ import { IngestionPersistence } from '../modules/ingestion/persistence/ingestion
 import { createEventGamesReader, createEventLifecycleService, createGameResultsReader, createPlayerTierSetService, createSlotTiebreakerReader, createSportEventServices } from '../modules/events/wiring';
 import { DomainEvents } from '../modules/domain-events';
 import { EventLifecycleScheduler } from '../modules/events/event-lifecycle-scheduler';
-import { SquaresAutoDrawScheduler } from '../modules/selections/squares-auto-draw-scheduler';
-import { drawSquaresBoardJobHandler } from '../modules/selections/squares-draw-job-handler';
-import { SweepstakesAutoDrawScheduler } from '../modules/selections/sweepstakes-auto-draw-scheduler';
-import { drawSweepstakesJobHandler } from '../modules/selections/sweepstakes-draw-job-handler';
+import type { AutomaticDraws } from '../modules/selections/automatic-draws';
+import { ContestAutoDrawScheduler } from '../modules/selections/contest-auto-draw-scheduler';
+import { drawContestJobHandler } from '../modules/selections/draw-contest-job-handler';
+import { squaresAutomaticDraw } from '../modules/selections/squares-automatic-draw';
+import { sweepstakesAutomaticDraw } from '../modules/selections/sweepstakes-automatic-draw';
 import { sweepstakesDrawReceiptsJobHandler } from '../modules/selections/draw-receipts-job-handler';
 import { SportEventAutoReleaseScheduler } from '../modules/events/sport-event-auto-release-scheduler';
 import { releaseSportEventJobHandler } from '../modules/events/release-sport-event-job';
@@ -577,25 +578,12 @@ export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges
     intervalMs: tuning.checkEvery.regularMs,
     logger: app.log,
   });
-  // A squares board nobody has drawn draws its numbers five minutes before kickoff (#1760), in a job of its own (#1773).
   // The one squares service (#1760): the board routes and the automatic draw.
   const squaresService = buildSquaresService(ports, {
     now,
     receipts: entryReceipts,
     logger: app.log,
   });
-  const squaresAutoDraws = squaresService;
-  const squaresAutoDrawScheduler = new SquaresAutoDrawScheduler({
-    now: now,
-    unitOfWork: jobUnitOfWork,
-    squares: ports.squares,
-    jobs: scheduleJobs(JobSchedule.SQUARES_AUTO_DRAW),
-    jobLock,
-    sweeps,
-    intervalMs: tuning.checkEvery.fastMs,
-    logger: app.log,
-  });
-  // A Sweepstakes nobody has drawn is dealt at its lock, or as soon after as it can be (#2700, #3107), in a job of its own.
   // The one selection service (#324): the selection room, the preview, the automatic draw and its receipts.
   // The one pick-write path (plans/117 §7.1), shared by the room and a pick change.
   const pickWrites = buildContestEntryPickService(ports, app.log);
@@ -616,12 +604,17 @@ export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges
     domainEvents,
     logger: app.log,
   });
-  const sweepstakesAutoDraws = selectionService;
-  const sweepstakesAutoDrawScheduler = new SweepstakesAutoDrawScheduler({
+  // The draw each drawn contest type has (#4560): the sweep and the job know no type.
+  const automaticDraws: AutomaticDraws = {
+    [ContestType.SQUARES]: squaresAutomaticDraw(squaresService, app.log.child({ module: 'squares.autoDraw' })),
+    [ContestType.RANDOM_DRAW]: sweepstakesAutomaticDraw(selectionService, syncFindings, app.log.child({ module: 'sweepstakes.autoDraw' })),
+  };
+  // A contest nobody has drawn is drawn at its lock, or as soon after as it can be (#1760, #2700, #3107), in a job of its own.
+  const contestAutoDrawScheduler = new ContestAutoDrawScheduler({
     now: now,
     unitOfWork: jobUnitOfWork,
     contests: ports.contests,
-    jobs: scheduleJobs(JobSchedule.SWEEPSTAKES_AUTO_DRAW),
+    jobs: scheduleJobs(JobSchedule.CONTEST_AUTO_DRAW),
     jobLock,
     sweeps,
     intervalMs: tuning.checkEvery.fastMs,
@@ -1119,7 +1112,7 @@ export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges
     YEAR_IN_REVIEW_EMAILS: (payload) => yearReviews.sendJobYear(payload),
     CROWN_DUE_CUPS: (payload) => cupCrowning.crownDueCups(payload),
     REMAP_PROVIDER: { parts: (payload) => providerRemap.parts(payload) },
-    DRAW_SQUARES_BOARD: drawSquaresBoardJobHandler(squaresAutoDraws, app.log.child({ module: 'squares.autoDraw' })),
+    DRAW_CONTEST: drawContestJobHandler(ports.contests, automaticDraws, now),
     CONTEST_ENTRY_REMINDERS: contestEntryRemindersJobHandler(entryReminders, now),
     SEND_CONTEST_ENTRY_REMINDER: sendContestEntryReminderJobHandler(entryReminders, now),
     SWEEPSTAKES_DRAW_RECEIPTS: sweepstakesDrawReceiptsJobHandler(selectionService),
@@ -1140,7 +1133,6 @@ export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges
     CONTEST_LIVE_STANDINGS: contestLiveStandingsJobHandler(liveStandings, now),
     CONTEST_STANDINGS_MOMENT: contestStandingsMomentJobHandler(liveStandings, now),
     SPORT_EVENT_STILL_DRAFT_EMAILS: sportEventStillDraftEmailsJobHandler(draftEventNotices, now),
-    DRAW_SWEEPSTAKES: drawSweepstakesJobHandler(sweepstakesAutoDraws, syncFindings, app.log.child({ module: 'sweepstakes.autoDraw' })),
     SCORE_GAME_PLAYERS: async (payload) => {
       const counts = await gamePlayerScores.scoreGames(payload);
       return { changedCount: counts.rowsWritten, result: { ...counts } };
@@ -1413,8 +1405,7 @@ export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges
     schedulers: {
       syncTick,
       eventLifecycleScheduler,
-      squaresAutoDrawScheduler,
-      sweepstakesAutoDrawScheduler,
+      contestAutoDrawScheduler,
       sportEventAutoReleaseScheduler,
       championshipYearSettleScheduler,
       dueNotificationsSchedulers,

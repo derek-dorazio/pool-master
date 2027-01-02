@@ -7,6 +7,7 @@
  * takes the results, so a caller holding a shape or a schedule cannot ask for a score.
  */
 import { HomeAway, MatchSideOutcome, MatchStatus, PeriodKind, PeriodKindOrder, SeriesFormat } from '@poolmaster/contract';
+import { isMatchDecided } from './match-status';
 import type { SportEventRoundMatchResults, SportEventRoundMatchGame, SportEventRoundMatchGameSideResult, SportEventRoundMatchSchedule, SportEventRoundMatchScheduledGame, SportEventRoundMatchSide, SportEventRoundMatchStructure } from './sport-catalog-types';
 
 /** What reading a match's sides needs of it. */
@@ -306,3 +307,13 @@ export const RESEED_SIDE_NUMBERS = [RESEED_HOST_SIDE_NUMBER, RESEED_VISITOR_SIDE
 export const GAME_SPREAD_MAX = 99.5;
 /** The step a points spread moves in. */
 export const GAME_SPREAD_STEP = 0.5;
+
+/**
+ * Whether a Game is still before its first period's score: not over or cancelled, and no side has
+ * that period's points. A draw on the Game's scores is fair only until then (#1773). Its database
+ * twin is `GAME_BEFORE_FIRST_PERIOD_SCORE_WHERE`.
+ */
+export function isBeforeFirstPeriodScore(game: Pick<SportEventRoundMatchGame, 'status' | 'sideResults'>): boolean {
+  return !isMatchDecided(game.status)
+    && !game.sideResults.some(({ periodScores }) => periodScores.some(({ kind, periodNumber }) => kind === PeriodKind.REGULAR && periodNumber === 1));
+}

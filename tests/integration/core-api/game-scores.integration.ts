@@ -18,7 +18,7 @@ import { fakeSportDataProvider, registryWith } from '../../support/fake-sport-da
 import type { AdminOverrideActionResponse, AdminOverrideResponse, GameScoreUpdate, ProviderSyncFindingListResponse, SlotResettlePreviewResponse } from '@poolmaster/shared/dto';
 import { zSaveGameSideLineResponse } from '@poolmaster/contract/sdk/schemas';
 import { SquaresService } from '../../../packages/core-api/src/modules/selections/squares-service';
-import { drawSquaresBoardJobHandler } from '../../../packages/core-api/src/modules/selections/squares-draw-job-handler';
+import { squaresAutomaticDraw } from '../../../packages/core-api/src/modules/selections/squares-automatic-draw';
 import { DISCARD_BACKGROUND_JOB } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
 import { fakeLogger } from '../../support/fake-logger';
 import { publishLiveScoreUpdate } from '../../../packages/core-api/src/modules/ingestion/core/score-publisher';
@@ -1469,7 +1469,7 @@ describe('period scores from the feed (#2476)', () => {
     });
   }
 
-  describe('DRAW_SQUARES_BOARD job', () => {
+  describe('DRAW_CONTEST job, for a squares board', () => {
     /** The app's squares service with its clock at `now`, as index.ts wires it for the job. */
     const squaresAt = (now: Date) => {
       const prisma = getAppPrisma();
@@ -1494,10 +1494,10 @@ describe('period scores from the feed (#2476)', () => {
       const { event, matches } = await quartersBracket(true);
       const [game] = await viewsOf(matches, event.id);
       const contestId = await squaresContestOn(event.id, expectDefined(game, 'g1').id);
-      const handler = drawSquaresBoardJobHandler(squaresAt(new Date('2100-01-01T00:00:00.000Z')));
-      await expect(handler({ contestId })).resolves.toEqual({ changedCount: 1, result: { outcome: 'drawn' } });
+      const handler = squaresAutomaticDraw(squaresAt(new Date('2100-01-01T00:00:00.000Z')));
+      await expect(handler(contestId)).resolves.toEqual({ changedCount: 1, result: { outcome: 'drawn' } });
 
-      await expect(expectSecondRunWritesNothing(() => handler({ contestId }))).resolves.toBe(DISCARD_BACKGROUND_JOB);
+      await expect(expectSecondRunWritesNothing(() => handler(contestId))).resolves.toBe(DISCARD_BACKGROUND_JOB);
     });
   });
 

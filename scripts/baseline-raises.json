@@ -6329,6 +6329,90 @@
       "key": "isAddressLeadingNowhere",
       "now": 0,
       "reason": "retired by #4436"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "DRAW_SQUARES_BOARD",
+      "now": 0,
+      "reason": "retired by #4560"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "DRAW_SWEEPSTAKES",
+      "now": 0,
+      "reason": "retired by #4560"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "SQUARES_AUTO_DRAW",
+      "now": 0,
+      "reason": "retired by #4560"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "SWEEPSTAKES_AUTO_DRAW",
+      "now": 0,
+      "reason": "retired by #4560"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "SquaresAutoDrawScheduler",
+      "now": 0,
+      "reason": "retired by #4560"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "SweepstakesAutoDrawScheduler",
+      "now": 0,
+      "reason": "retired by #4560"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "findDueForAutoDraw",
+      "now": 0,
+      "reason": "retired by #4560"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "findSweepstakesDueForDraw",
+      "now": 0,
+      "reason": "retired by #4560"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "DrawSquaresBoardJobPayloadSchema",
+      "now": 0,
+      "reason": "retired by #4560"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "DrawSweepstakesJobPayloadSchema",
+      "now": 0,
+      "reason": "retired by #4560"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "drawSquaresBoardJob",
+      "now": 0,
+      "reason": "retired by #4560"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "drawSweepstakesJob",
+      "now": 0,
+      "reason": "retired by #4560"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "drawSquaresBoardJobHandler",
+      "now": 0,
+      "reason": "retired by #4560"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "drawSweepstakesJobHandler",
+      "now": 0,
+      "reason": "retired by #4560"
     }
   ]
 }

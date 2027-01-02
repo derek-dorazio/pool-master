@@ -65,14 +65,6 @@ export interface ContestSquaresRepository {
    * need not read them again. 'alreadyDrawn' when the contest has its digits: nothing is written.
    */
   recordDraw(draw: ContestSquaresDrawWrite): Promise<ContestEntrySquare[] | 'alreadyDrawn'>;
-  /**
-   * The squares contests the automatic draw looks at (#1760): open or live, with no digits, whose
-   * Game's stored lock has passed by `now` (#3078), or whose every box is claimed, while the draw
-   * is still open: the game not over or cancelled and its first period not scored (#1773). The
-   * draw itself checks all of it again when it runs.
-   * Due: a squares board whose Game's lock has passed: the auto-draw draws it.
-   */
-  findDueForAutoDraw(now: Date): Promise<string[]>;
   /** The contest's frozen winners, by period. */
   findWinners(contestId: string): Promise<ContestSquaresWinner[]>;
   /** Replaces the contest's frozen winners: settlement's one write. */

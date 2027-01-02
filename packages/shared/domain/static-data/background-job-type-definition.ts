@@ -428,29 +428,16 @@ export const BACKGROUND_JOB_TYPE_DEFINITIONS = {
     safeToRerun: true,
     commitsMoreThanOnce: true,
   },
-  [BackgroundJobType.DRAW_SQUARES_BOARD]: {
-    code: BackgroundJobType.DRAW_SQUARES_BOARD,
-    description: 'Draws one squares board\'s numbers once its game is about to kick off, unless they are drawn already: queued by the automatic draw sweep.',
+  [BackgroundJobType.DRAW_CONTEST]: {
+    code: BackgroundJobType.DRAW_CONTEST,
+    description: 'Draws one contest still undrawn at its lock, by its contest type\'s own draw (a squares board\'s numbers, a Sweepstakes\' deal): queued by the automatic draw sweep.',
     kind: BackgroundJobKind.DRAW,
     recordsSyncRuns: false,
     // A sweep queues it again while its work is still owed.
     finalFailure: BackgroundJobFinalFailure.NEXT_RUN_REPLACES,
     items: BackgroundJobItemKind.NONE,
     rerunBy: BackgroundJobRerunBy.SCHEDULE,
-    schedules: [JobSchedule.SQUARES_AUTO_DRAW],
-    safeToRerun: true,
-    commitsMoreThanOnce: false,
-  },
-  [BackgroundJobType.DRAW_SWEEPSTAKES]: {
-    code: BackgroundJobType.DRAW_SWEEPSTAKES,
-    description: 'Draws one Sweepstakes still undrawn as its cutoff comes, unless it is drawn already: queued by the Sweepstakes automatic draw sweep.',
-    kind: BackgroundJobKind.DRAW,
-    recordsSyncRuns: false,
-    // A sweep queues it again while its work is still owed.
-    finalFailure: BackgroundJobFinalFailure.NEXT_RUN_REPLACES,
-    items: BackgroundJobItemKind.NONE,
-    rerunBy: BackgroundJobRerunBy.SCHEDULE,
-    schedules: [JobSchedule.SWEEPSTAKES_AUTO_DRAW],
+    schedules: [JobSchedule.CONTEST_AUTO_DRAW],
     safeToRerun: true,
     commitsMoreThanOnce: false,
   },
