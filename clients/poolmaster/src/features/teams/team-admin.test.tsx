@@ -6,6 +6,7 @@ import { Route, Routes, Outlet } from 'react-router';
 import { DataMemoryRouter } from '@/test/data-memory-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { bindApiMocks } from '@/test/msw-api';
+import { listLeagueMembersQueryKey, listLeaguesQueryKey } from '@/lib/api';
 import { AuthProvider } from '@/features/auth/auth-provider';
 import { ShellNavigation } from '@/features/app-shell/navigation/shell-navigation';
 import { LeagueSettingsPage } from '@/features/leagues/league-settings-page';
@@ -180,7 +181,7 @@ describe('Commissioner tools › Teams', () => {
     primeMocks();
     inactivateLeagueSquadMock.mockResolvedValue(apiSuccess({ squad: { ...memberTeam, status: SquadStatus.INACTIVE } }));
 
-    renderAdmin('/league/BIGDAWGS/admin/teams');
+    const { queryClient } = renderAdmin('/league/BIGDAWGS/admin/teams');
     const row = within(await screen.findByTestId('admin-teams-row-team-2'));
     await userEvent.click(row.getByRole('button', { name: 'Actions for Second Team' }));
     await userEvent.click(screen.getByRole('menuitem', { name: 'Inactivate' }));
@@ -188,10 +189,16 @@ describe('Commissioner tools › Teams', () => {
     expect(await screen.findByRole('dialog')).toHaveTextContent('Inactivate Second Team');
     expect(inactivateLeagueSquadMock).not.toHaveBeenCalled();
     const readsBefore = listLeagueSquadsMock.mock.calls.length;
+    const memberList = listLeagueMembersQueryKey({ path: { id: memberTeam.leagueId } });
+    queryClient.setQueryData(memberList, { members: [] });
+    queryClient.setQueryData(listLeaguesQueryKey(), { leagues: [] });
     await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Inactivate' }));
 
     await waitFor(() => expect(inactivateLeagueSquadMock).toHaveBeenCalledTimes(1));
+    expect(inactivateLeagueSquadMock).toHaveBeenCalledWith(expect.objectContaining({ path: { id: memberTeam.leagueId, squadId: 'team-2' } }));
     await waitFor(() => expect(listLeagueSquadsMock.mock.calls.length).toBeGreaterThan(readsBefore));
+    await waitFor(() => expect(queryClient.getQueryState(memberList)?.isInvalidated).toBe(true));
+    expect(queryClient.getQueryState(listLeaguesQueryKey())?.isInvalidated).toBe(true);
   });
 
   it.each([
@@ -244,7 +251,7 @@ describe('Commissioner tools › Teams', () => {
     listLeagueSquadsMock.mockReset().mockResolvedValueOnce({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'down' } }, status: 500 });
 
     renderAdmin('/league/BIGDAWGS/admin/teams');
-    expect(await screen.findByTestId('admin-teams-error')).toBeInTheDocument();
+    expect(await screen.findByTestId('admin-teams-error')).toHaveTextContent("We couldn't load this league's members.");
     listLeagueSquadsMock.mockResolvedValue(apiSuccess(listLeagueSquadsData([memberTeam])));
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
 

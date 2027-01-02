@@ -1,8 +1,8 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import { useEffect } from 'react';
 import { useParams } from 'react-router';
+import { pathTo } from '@/features/app-shell/navigation/pages';
 import { useLeagueContextGuard } from '@/features/leagues/league-context-guard';
-import { buildLeagueTeamHomePath } from '@/features/leagues/league-routing';
 import { useLeagueContext } from '@/features/leagues/use-league-context';
 import { ListPage, type DataGridColumns } from '@/features/shared/ui';
 import type { SquadDto } from '@/lib/api';
@@ -45,7 +45,7 @@ export function TeamsPage() {
   return (
     <ListPage<SquadDto>
       columns={[
-        teamNameColumnOf((team) => buildLeagueTeamHomePath(leagueCode, team.id)),
+        teamNameColumnOf((team) => pathTo('leagueTeam', { leagueCode, teamId: team.id })),
         TEAM_STATUS_COLUMN,
         teamOwnersColumnOf(),
         JOINED_COLUMN,

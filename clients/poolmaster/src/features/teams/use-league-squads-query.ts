@@ -1,6 +1,6 @@
 import { queryOptions, useQuery } from '@tanstack/react-query';
 import { getLeagueSquadQueryKey, listLeagueSquadNamesOptions, listLeagueSquadNamesQueryKey, listLeagueSquadsOptions, listLeagueSquadsQueryKey } from '@/lib/api';
-import { readsOf, readWhenKnown } from '@/lib/api-reads';
+import { readsOf } from '@/lib/api-reads';
 
 /** A league's team reads, the list, the names and every one-team read: what a write to a team in the league makes stale. */
 export function teamReads(leagueId: string) {
@@ -30,7 +30,7 @@ export function leagueSquadNamesQueryOptions(leagueId: string) {
   });
 }
 
-/** Every team in a league by id and name, for a team picker. Don't use for: owners or status (`useLeagueSquadsQuery`). */
+/** Every team in a league by id and name, for a team picker. Don't use for: owners or status (`leagueSquadsQueryOptions`). */
 export function useLeagueSquadNamesQuery(leagueId: string) {
   return useQuery(leagueSquadNamesQueryOptions(leagueId));
 }

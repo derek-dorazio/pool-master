@@ -3895,6 +3895,7 @@ export const enUS = {
       manageTeamsCommissioner: 'Commissioner',
       manageTeamsMembersAndOwners: 'Members and owners',
       manageTeamsNoMembersMatch: 'No members match.',
+      manageTeamsNoInactive: 'No inactive teams.',
       manageTeamsNoOneHas: 'No one has joined this league yet.',
       manageTeamsWeCouldnT: "We couldn't load this league's members.",
       manageTeamsLoadingMembers: 'Loading members...',
