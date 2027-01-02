@@ -15,7 +15,7 @@ import { providerChangeWords } from './sync-provider-change-words';
 import { activityReads } from './use-activity';
 import { providerReads } from './use-providers-query';
 import { leagueSyncReads } from './use-sport-league-page';
-import { sportLeagueWriteReads } from './use-update-sport-league';
+import { sportLeagueWriteReads } from './sport-league-writes';
 
 const FEATURE = 'root-admin-league-page';
 
