@@ -42,17 +42,6 @@ function bringIntoView(refusal: HTMLElement | null) {
 }
 
 /**
- * Holds a refused save's own notice, one that is more than `errorMessage`'s sentence (a full plan's
- * upgrade): it comes into view and takes focus when it appears, as `errorMessage` does. Draw it in
- * `preview` only as a save's answer, and only once its words are ready.
- */
-export function FormPageRefusal({ children }: { children: ReactNode }) {
-  const refusal = useRef<HTMLDivElement>(null);
-  useEffect(() => bringIntoView(refusal.current), []);
-  return <div className="rounded-lg focus-ring" ref={refusal} tabIndex={-1}>{children}</div>;
-}
-
-/**
  * A full-page edit: the page's `PageHeader`, the fields, and one Cancel/Save footer. Every
  * property the entity lets you edit sits on the one form with one Save. A root admin page that
  * uses it claims the heading, so the Manage header shows only its breadcrumbs. On a phone, while
@@ -64,9 +53,7 @@ export function FormPageRefusal({ children }: { children: ReactNode }) {
  *   `formPageSave` in `@/lib/form-page-save`.
  * - On a phone: Save stays in the `StickyActionBar` while the footer is out of view, with its test
  *   id `submitTestId` plus `-sticky`. The page adds no bar or padding of its own. A refused save
- *   scrolls `errorMessage` into view and focuses it, wherever Save was pressed. A refusal that is
- *   its own notice (Create contest's full plan) is wrapped in `FormPageRefusal`, which does the
- *   same.
+ *   scrolls `errorMessage` into view and focuses it, wherever Save was pressed.
  */
 export function HandWiredFormPage({
   breadcrumbs,

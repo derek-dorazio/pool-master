@@ -1,78 +1,52 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import type { SportNoun } from '@poolmaster/contract';
+import type { z } from 'zod';
 import type { TieredRosterChoiceDto } from '@/lib/api';
-import {
-  countOf,
-  outOfRange,
-  parseWholeNumber,
-  upTo,
-  withEntryLimit,
-  type ContestRulesValues,
-  type NumberRange,
-} from './rules-module';
+import { contestFormPart } from '../contest-form-part';
+import { bestOf, type ContestRulesFacts } from './rules-module';
 
 /**
  * What the two variants that pick by tier share: a tiered contest picks from its event's field
  * and a Clutch Card from its player set (#2030), and both state picks per tier and scores that
- * count. Each variant's own file gives its tag, its schema's ranges and its word for what is
+ * count. Each variant's own file gives its tag, its request schema and its word for what is
  * picked; nothing here names a contest type.
  */
 
-/** The two by-tier fields' ranges, as the variant's rules request schema states them. */
-export type ByTierRanges = { picksPerTier: NumberRange; countedScores: NumberRange };
-
-/** The event's picks-per-tier choice a typed value names: the choices are the API's, so they are the range. */
-function choiceFor(picksPerTier: string, choices: readonly TieredRosterChoiceDto[]) {
-  const parsed = Number(picksPerTier);
-  return choices.find((candidate) => candidate.picksPerTier === parsed);
+/** The roster a picks-per-tier value makes on the event's tiers, as the API's choices say, or null when it offers none. */
+export function tieredRosterSizeFor(picksPerTier: number | string, choices: readonly TieredRosterChoiceDto[]) {
+  return choices.find((choice) => choice.picksPerTier === picksPerTier)?.rosterSize ?? null;
 }
 
-/**
- * "Scores that count" follows picks per tier: a new picks-per-tier value resets it to the API's
- * default for the event's tiers. Returns null when there is nothing to reset to.
- */
-export function defaultCountedScoresFor(picksPerTier: string, choices: readonly TieredRosterChoiceDto[]) {
-  const choice = choiceFor(picksPerTier, choices);
-  return choice === undefined ? null : String(choice.countedScoresDefault);
-}
-
-/** The roster a picks-per-tier value makes on the event's tiers, or null when it offers none. */
-export function tieredRosterSizeFor(picksPerTier: string, choices: readonly TieredRosterChoiceDto[]) {
-  return choiceFor(picksPerTier, choices)?.rosterSize ?? null;
-}
-
-/**
- * The by-tier rules, against the event's picks-per-tier choices. An event whose tiers are not all
- * filled offers none, so there is no roster to check "Scores that count" against; the API checks
- * the tiers it has.
- */
-export function parseByTierRules<Tag extends string>(
-  contestType: Tag,
-  ranges: ByTierRanges,
-  values: ContestRulesValues,
-  choices: readonly TieredRosterChoiceDto[],
-  participant: SportNoun,
-) {
-  // The event's choices are the picks per tier its tiers take, in order; the last is the most.
-  const picksPerTierRange = upTo(ranges.picksPerTier, choices.at(-1)?.picksPerTier);
-  const picksPerTier = parseWholeNumber(values.picksPerTier, picksPerTierRange);
-  const choice = choices.find((candidate) => candidate.picksPerTier === picksPerTier);
-  if (picksPerTier === null || (choices.length > 0 && choice === undefined)) {
-    return { configuration: null, error: outOfRange(displayString('page.contests.rulesPicksPerTier'), picksPerTierRange) };
-  }
-  const countedScores = parseWholeNumber(values.countedScores, upTo(ranges.countedScores, choice?.rosterSize));
-  if (countedScores === null) {
-    return {
-      configuration: null,
-      error: choice === undefined
-        ? outOfRange(displayString('page.contests.rulesScoresThatCount'), ranges.countedScores)
-        : displayString('page.contests.rulesCountPicked', { picks: countOf(choice.rosterSize, participant) }),
-    };
-  }
-  return withEntryLimit(values, { contestType, picksPerTier, countedScores });
-}
-
-/** The form's values for the two by-tier fields, from saved rules. */
-export function byTierValues(configuration: { picksPerTier: number; countedScores: number }): Partial<ContestRulesValues> {
-  return { countedScores: String(configuration.countedScores), picksPerTier: String(configuration.picksPerTier) };
+/** The by-tier fields: picks per tier, with the roster it makes, which proposes the API's count for it until the person sets their own. */
+export function byTierPart<Tag extends string>({ contestType, facts, participant, shape, start }: {
+  contestType: Tag;
+  facts: Pick<ContestRulesFacts, 'tierCount' | 'tieredRosterChoices'>;
+  participant: SportNoun;
+  shape: { picksPerTier: z.ZodNumber; countedScores: z.ZodNumber };
+  start: { picksPerTier: number; countedScores: number };
+}) {
+  const { tierCount, tieredRosterChoices: choices } = facts;
+  return contestFormPart({
+    shape: { picksPerTier: shape.picksPerTier, countedScores: shape.countedScores },
+    values: { picksPerTier: start.picksPerTier, countedScores: start.countedScores },
+    fields: (field) => [
+      field.number('picksPerTier', {
+        label: displayString('page.contests.rulesPicksPerTier'),
+        helperText: ({ picksPerTier }) => (tierCount === 0
+          ? displayString('page.contests.rulesNoTiers')
+          : displayString('page.contests.rulesTierMath', { tiers: tierCount, perTier: picksPerTier === '' ? '?' : picksPerTier, roster: tieredRosterSizeFor(picksPerTier, choices) ?? '—', participants: participant.many })),
+        // The choices are the picks per tier the event's tiers take, in order; the last is the most.
+        max: choices.at(-1)?.picksPerTier,
+        proposes: { field: 'countedScores', from: choices.map((choice) => ({ when: choice.picksPerTier, value: choice.countedScoresDefault })) },
+      }),
+      field.number('countedScores', {
+        label: displayString('page.contests.rulesScoresThatCount'),
+        helperText: ({ countedScores, picksPerTier }) => {
+          const rosterSize = tieredRosterSizeFor(picksPerTier, choices);
+          return rosterSize === null ? undefined : bestOf(countedScores, rosterSize);
+        },
+      }),
+    ],
+    said: ({ countedScores, picksPerTier }) => ({ contestType, picksPerTier, countedScores }),
+  });
 }

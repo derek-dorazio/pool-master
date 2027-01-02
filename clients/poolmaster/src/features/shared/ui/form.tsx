@@ -37,8 +37,10 @@ import { Tile } from "./tile";
  * - `schema`: the API's own request schema for the write (the generated one, or a `pick` of it).
  *   Every limit, length, range and option list is read from it. A form's schema may reshape, by
  *   picking the fields the form edits, or by requiring one the form always sends where the API
- *   reads its absence as "leave it as it is" (`.required({ name: true })`); it never adds or
- *   changes a limit.
+ *   reads its absence as "leave it as it is" (`.required({ name: true })`), or by `partial()` on a
+ *   field whose blank the form's `request` turns into leaving out an optional part of the request
+ *   (a sync kind left out of its provider league's expected loads), never into a null or a
+ *   default; it never adds or changes a limit.
  * - `fields`: the fields as data, each named by a key of that schema, so a field for a value the
  *   write does not take does not compile.
  * - `values`: what the form starts from.

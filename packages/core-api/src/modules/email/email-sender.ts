@@ -59,6 +59,7 @@ export interface EmailSenderOptions {
 export class EmailSender {
   private timer?: ReturnType<typeof setInterval>;
   private draining?: Promise<void>;
+  private stopping = false;
   /** Counts wakes, so a drain can tell whether one came while it was sending. */
   private wakes = 0;
   private lastContentSweepAt?: number;
@@ -81,18 +82,24 @@ export class EmailSender {
    */
   start(): void {
     if (this.timer) return;
+    this.stopping = false;
     this.timer = setInterval(() => { void this.drain(); }, this.options.tuning.tickMs);
     this.timer.unref();
     void this.drain();
     this.options.logger?.info({ action: 'email.sender.start' }, 'Email sender started');
   }
 
-  /** Ends the sending timer on this server task, for shutdown. */
-  stop(): void {
+  /**
+   * Ends sending on this server task, for shutdown: claims no more emails, and resolves once the
+   * batch being sent is marked. An email sent but not marked would be sent again by the next task.
+   */
+  async stop(): Promise<void> {
+    this.stopping = true;
     if (this.timer) {
       clearInterval(this.timer);
       this.timer = undefined;
     }
+    await this.draining;
   }
 
   /**
@@ -114,6 +121,7 @@ export class EmailSender {
   drain(): Promise<void> {
     this.wakes++;
     if (this.draining) return this.draining;
+    if (this.stopping) return Promise.resolve();
     // Each claim and mark commits alone: a send to the mail provider sits between them, and no
     // outside call runs inside a unit of work (#3005).
     this.draining = outsideRequest(() => writesCommitOneByOne(EACH_WRITE_COMMITS_ALONE, () => this.run()));
@@ -129,7 +137,7 @@ export class EmailSender {
       do {
         wakesSeen = this.wakes;
         await this.sendDue();
-      } while (this.wakes !== wakesSeen);
+      } while (this.wakes !== wakesSeen && !this.stopping);
     } catch (err) {
       this.options.logger?.error({
         action: 'email.sender.failure',
@@ -143,7 +151,7 @@ export class EmailSender {
 
   /** One batch of at most the configured rate a second, until a batch comes back short. */
   private async sendDue(): Promise<void> {
-    for (;;) {
+    while (!this.stopping) {
       const config = this.options.readConfig();
       const rate = config.sendRatePerSecond;
       const startedAt = this.now().getTime();

@@ -264,6 +264,8 @@ export class BackgroundJobRunner {
       this.timer = undefined;
     }
     if (this.draining) await Promise.race([this.draining, this.sleep(this.options.tuning.shutdownGraceMs)]);
+    // `draining` is cleared once nothing runs, so one still set here was cut off by the grace.
+    this.options.logger?.info({ action: 'backgroundJobs.runner.stop', jobsLeftRunning: this.draining !== undefined }, 'Background job runner stopped');
   }
 
   /** A job was queued: run it once the unit of work that queued it commits, rather than at the next poll. */

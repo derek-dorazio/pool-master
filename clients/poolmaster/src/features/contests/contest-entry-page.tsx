@@ -1,13 +1,13 @@
-import { displayString, enumLabel } from '@poolmaster/contract/display-strings';
+import { displayString, enumLabel, slotLabel } from '@poolmaster/contract/display-strings';
 import { useState, type ReactNode } from 'react';
 import { Navigate, useParams } from 'react-router';
 import { assertNever, ContestEntryMethod, SlotKind, SportEventStatus } from '@poolmaster/contract';
 import { buildLeagueContestEntryLinkPath, buildLeagueContestPath, buildLeaguePath } from '@/features/leagues/league-routing';
 import type { ContestDetailDto, ContestEntryDetailDto } from '@/lib/api';
-import { PageByRead } from '@/features/shared/ui';
+import { FilterPicker, PageByRead } from '@/features/shared/ui';
 import { BracketEntryPage } from './bracket-entry-page';
-import { ContestEventSwitcher, ContestSlotSwitcher } from './contest-event-switcher';
-import { entrySlotStatus, eventOfSlot, type ContestCoveredSlot } from './contest-events';
+import { ContestEventSwitcher } from './contest-event-switcher';
+import { entrySlotStatus, type ContestCoveredSlot } from './contest-events';
 import { EntryResultPage } from './entry-result-page';
 import { PickEmEntryPage } from './pick-em-entry-page';
 import { RosterContestEntryPage } from './roster-contest-entry-page';
@@ -79,7 +79,7 @@ function EntryOnSlot({ contest, entry }: { contest: ContestDetailDto; entry: Con
         : result(switcher);
     }
     case ContestEntryMethod.BRACKET:
-      return canEdit ? <BracketEntryPage contest={contest} entry={entry} /> : result(null);
+      return canEdit && slot !== null ? <BracketEntryPage contest={contest} entry={entry} slot={slot} /> : result(null);
     case ContestEntryMethod.LINEUP:
       return canEdit
         ? <RosterContestEntryPage contest={contest} entry={entry} />
@@ -91,17 +91,35 @@ function EntryOnSlot({ contest, entry }: { contest: ContestDetailDto; entry: Con
   }
 }
 
-/** The weeks (or a playoff's rounds, #785) of a contest picked week by week: each covered slot an event plays, with the entry's status in it. */
+/** What the week picker calls one of its choices, by the kind of slot on show: the display string, words only. */
+const WEEK_PICKER_LABEL = {
+  [SlotKind.WEEK]: 'word.week',
+  [SlotKind.PLAY_IN]: 'word.roundHeading',
+  [SlotKind.ROUND_OF_64]: 'word.roundHeading',
+  [SlotKind.ROUND_OF_32]: 'word.roundHeading',
+  [SlotKind.ROUND_OF_16]: 'word.roundHeading',
+  [SlotKind.QUARTERFINAL]: 'word.roundHeading',
+  [SlotKind.SEMIFINAL]: 'word.roundHeading',
+  [SlotKind.THIRD_PLACE]: 'word.roundHeading',
+  [SlotKind.FINAL]: 'word.roundHeading',
+  [SlotKind.TOURNAMENT]: 'word.roundHeading',
+} as const satisfies Record<SlotKind, 'word.week' | 'word.roundHeading'>;
+
+/**
+ * The weeks (or a playoff's rounds, #785) of a contest picked week by week, as the filter picker: each
+ * covered slot an event plays, with the entry's status in it after its name. A contest of one
+ * week has nothing to turn to, so there is no picker.
+ */
 function WeekSwitcher({ contest, entry, onChange, slot }: { contest: ContestDetailDto; entry: ContestEntryDetailDto; onChange: (contestSeasonSlotId: string) => void; slot: ContestCoveredSlot | null }) {
+  const weeks = contest.coveredSlots.filter((week) => week.sportEventId !== null);
+  if (slot === null || weeks.length < 2) return null;
   return (
-    <ContestSlotSwitcher
-      describe={(week) => enumLabel('ContestEntryStatus', entrySlotStatus(entry, week))}
-      eventStartOf={(week) => eventOfSlot(contest, week)?.startDate ?? null}
-      label={slot && slot.slotKind !== SlotKind.WEEK ? displayString('word.roundHeading') : displayString('word.week')}
+    <FilterPicker
+      label={displayString(WEEK_PICKER_LABEL[slot.slotKind])}
       onChange={onChange}
-      slots={contest.coveredSlots.filter((week) => week.sportEventId !== null)}
+      options={weeks.map((week) => ({ label: slotLabel(week), value: week.contestSeasonSlotId, mark: enumLabel('ContestEntryStatus', entrySlotStatus(entry, week)) }))}
       testId="pick-em-week-switcher"
-      value={slot?.contestSeasonSlotId ?? ''}
+      value={slot.contestSeasonSlotId}
     />
   );
 }

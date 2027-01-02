@@ -23,6 +23,15 @@ describe('PickEmGames', () => {
     expect(sides.map((side) => side.textContent)).toEqual([NFL_TEAMS.bills.name, NFL_TEAMS.chiefs.name]);
   });
 
+  it('draws a game\'s sides in the order sent even when that is home first and side 2 first, never sorted again here', () => {
+    const sent = week1Games();
+    const turned = sent.map((game) => (game.matchNumber === 2 ? { ...game, sides: [...game.sides].reverse() } : game));
+    drawWeek(pickEmWeekFixture({ games: turned }));
+
+    const sides = within(screen.getByTestId('pick-em-game-1-2')).getAllByRole('radio');
+    expect(sides.map((side) => side.textContent)).toEqual([NFL_TEAMS.chiefs.name, NFL_TEAMS.bills.name]);
+  });
+
   it('makes each game its own choice, named by its teams, where the week takes a pick on every game', () => {
     drawWeek(pickEmWeekFixture());
 
