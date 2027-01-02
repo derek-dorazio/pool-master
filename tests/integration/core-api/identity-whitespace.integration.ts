@@ -25,6 +25,7 @@ import {
   getPrisma,
   setupIntegrationTests,
   teardownIntegrationTests,
+  TEST_USER_PASSWORD,
 } from '../helpers';
 
 beforeAll(() => setupIntegrationTests());
@@ -126,7 +127,7 @@ describe('changing your own account', () => {
       method: 'PUT',
       url: '/api/v1/users/me/profile',
       headers: user.headers,
-      payload: { email: padded(next), firstName: 'Grace', lastName: 'Hopper' },
+      payload: { email: padded(next), firstName: 'Grace', lastName: 'Hopper', currentPassword: TEST_USER_PASSWORD },
     });
 
     expect(response.statusCode).toBe(200);

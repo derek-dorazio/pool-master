@@ -21,10 +21,11 @@ import { toUserDto } from '../../../packages/core-api/src/mappers/users.mapper';
 import { UserService } from '../../../packages/core-api/src/modules/users/user-service';
 import type { UserRepository } from '@poolmaster/shared/db';
 import { fakePasswordResetTokenRepo, fakeRefreshTokenRepo, fakeUserCredentialsRepo, fakeUserDependents, fakeUserRepo } from '../../support/repo-fakes';
-import { ColorScheme, PasswordResetLinkOutcome, TimeFormat, type User, UserStatus, type UserStatusMove } from '../../../packages/shared/domain';
+import { AccountDeleteRefusal, ColorScheme, PasswordResetLinkOutcome, TimeFormat, type User, UserStatus, type UserStatusMove } from '../../../packages/shared/domain';
 import { stubInstance } from '../../support/stub-instance';
 import { PasswordChangedNotifier } from '../../../packages/core-api/src/modules/auth/password-changed-notifier';
 import type { EmailChange } from '../../../packages/core-api/src/modules/auth/email-change-undo-service';
+import { hashRefreshToken } from '../../../packages/core-api/src/modules/auth/refresh-token-hash';
 import { UniqueKey } from '../../../packages/core-api/src/core/unique-key-taken';
 import { takenKeyError } from '../../support/unique-key-taken';
 
@@ -65,6 +66,11 @@ const stranger = { userId: 'other-1', isRootAdmin: false };
 /** buildUser's own name and email, with a new username: a profile save that only renames. */
 const renamingTo = (username: string) => ({ firstName: 'Derek', lastName: 'Dorazio', email: 'user@example.com', username });
 
+/** The password of the account under test, and its hash where a test changes the account's own email. */
+const PASSWORD = 'CurrentPass123!';
+const ownAccount = (extra: Parameters<typeof fakeUserRepo>[0] = {}, user = buildUser()) =>
+  serviceFor(user, extra, [], undefined, bcrypt.hashSync(PASSWORD, TEST_PASSWORD_HASH_COST));
+
 /**
  * The ports beside the user repository, each method a mock a test can script or inspect.
  * `passwordHash` is the stored hash the credentials read answers.
@@ -88,7 +94,7 @@ function userServiceOver(users: UserRepository, ports: ReturnType<typeof createP
 }
 
 /** `activeRootAdminIds` are the active root admins the root admins' lock answers. */
-function serviceFor(user: User | null, extra: Parameters<typeof fakeUserRepo>[0] = {}, activeRootAdminIds: readonly string[] = [], dependents = fakeUserDependents()) {
+function serviceFor(user: User | null, extra: Parameters<typeof fakeUserRepo>[0] = {}, activeRootAdminIds: readonly string[] = [], dependents = fakeUserDependents(), passwordHash: string | null = null) {
   const lockActiveRootAdmins = jest.fn().mockResolvedValue([...activeRootAdminIds]);
   // A status write matches while the account still has the status read (#3020): the user as moved.
   const moveStatus = jest.fn().mockImplementation(async (_id: string, move: UserStatusMove) => ({ ...(user ?? buildUser()), status: move.to }));
@@ -103,7 +109,7 @@ function serviceFor(user: User | null, extra: Parameters<typeof fakeUserRepo>[0]
     holdForDelete,
     ...extra,
   });
-  const ports = createPorts();
+  const ports = createPorts(passwordHash);
   const emailChanged = quietEmailChanged();
   const resetLinks = recordingResetLinks();
   return { users, ports, lockActiveRootAdmins, holdForDelete, emailChanged, service: userServiceOver(users, ports, emailChanged, resetLinks, dependents), resetLinks };
@@ -161,12 +167,13 @@ describe('A6 — every User write is by the subject, or by a root admin', () => 
   it('writes an INACTIVE account, because INACTIVE is a read filter, not a write lock (A9)', async () => {
     // The old account path rejected this with 409 ACCOUNT_INACTIVE_READ_ONLY, which made the
     // obvious recovery — fix your details, then reactivate — impossible.
-    const { emailChanged, service } = serviceFor(buildUser({ status: 'INACTIVE' }));
+    const { emailChanged, service } = ownAccount({}, buildUser({ status: 'INACTIVE' }));
 
     await expect(service.updateProfile(self, 'user-1', {
       firstName: 'Derek',
       lastName: 'Dorazio',
       email: 'fixed@example.com',
+      currentPassword: PASSWORD,
     })).resolves.toMatchObject({ email: 'fixed@example.com' });
     expect(emailChanged.changeEmail).toHaveBeenCalled();
   });
@@ -250,12 +257,13 @@ describe('one profile save writes every field together (#3132)', () => {
 
 describe('profile, username and preferences', () => {
   it('trims the names and lowercases the email before writing, through the email change when the address is new', async () => {
-    const { users, emailChanged, service } = serviceFor(buildUser());
+    const { users, emailChanged, service } = ownAccount();
 
     await service.updateProfile(self, 'user-1', {
       firstName: '  Derek  ',
       lastName: '  Dorazio  ',
       email: '  Updated@Example.COM  ',
+      currentPassword: PASSWORD,
     });
     await service.updateProfile(self, 'user-1', { firstName: '  Dee ', lastName: 'Dorazio', email: ' USER@example.com ' });
 
@@ -268,7 +276,7 @@ describe('profile, username and preferences', () => {
   it('rejects an identifier another account holds — including as their EMAIL', async () => {
     // One check for both columns: login accepts either, so a username matching somebody
     // else's email address is just as unusable as a duplicate username.
-    const { users, service } = serviceFor(buildUser(), {
+    const { users, service } = ownAccount({
       findHolderOtherThan: jest.fn((identifier: string) => Promise.resolve(identifier === 'taken@example.com' ? buildUser({ id: 'someone-else' }) : null)),
     });
 
@@ -278,6 +286,7 @@ describe('profile, username and preferences', () => {
       firstName: 'Derek',
       lastName: 'Dorazio',
       email: 'taken@example.com',
+      currentPassword: PASSWORD,
     })).rejects.toMatchObject({ code: 'ACCOUNT_EMAIL_TAKEN', details: { field: 'email' } });
     expect(users.editProfile).not.toHaveBeenCalled();
   });
@@ -297,9 +306,9 @@ describe('profile, username and preferences', () => {
   });
 
   it('tells the old address when the account owner changes their email, naming the owner as who changed it', async () => {
-    const { emailChanged, service } = serviceFor(buildUser());
+    const { emailChanged, service } = ownAccount();
 
-    await service.updateProfile(self, 'user-1', { firstName: 'Derek', lastName: 'Dorazio', email: 'New@Example.com' });
+    await service.updateProfile(self, 'user-1', { firstName: 'Derek', lastName: 'Dorazio', email: 'New@Example.com', currentPassword: PASSWORD });
 
     expect(emailChanged.changeEmail).toHaveBeenCalledTimes(1);
     expect(emailChanged.changeEmail).toHaveBeenCalledWith(expect.objectContaining({
@@ -372,6 +381,63 @@ describe('profile, username and preferences', () => {
   });
 });
 
+describe('a person changing their own email', () => {
+  const toNewEmail = { firstName: 'Derek', lastName: 'Dorazio', email: 'new@example.com' };
+
+  it('saves the new email with the right current password, then ends every session but the one that sent it', async () => {
+    const { ports, emailChanged, service } = ownAccount();
+
+    await expect(service.updateProfile(self, 'user-1', { ...toNewEmail, currentPassword: PASSWORD }, 'this-session'))
+      .resolves.toMatchObject({ email: 'new@example.com' });
+
+    expect(ports.revokeAllOfUser).toHaveBeenCalledTimes(1);
+    expect(ports.revokeAllOfUser).toHaveBeenCalledWith('user-1', expect.any(Date), hashRefreshToken('this-session'));
+    // The address's write holds the account's row before its sessions end, as a refresh takes them.
+    expect(emailChanged.changeEmail.mock.invocationCallOrder[0]).toBeLessThan(ports.revokeAllOfUser.mock.invocationCallOrder[0] ?? 0);
+  });
+
+  it.each([
+    ['no password', undefined, 'CURRENT_PASSWORD_REQUIRED'],
+    ['a wrong password', 'WrongPass123!', 'INVALID_CURRENT_PASSWORD'],
+  ])('refuses a new email sent with %s, naming the password field, before looking up who holds the address and with nothing saved or ended', async (_sent, currentPassword, code) => {
+    const { users, ports, emailChanged, service } = ownAccount();
+
+    await expect(service.updateProfile(self, 'user-1', { ...toNewEmail, currentPassword }, 'this-session'))
+      .rejects.toMatchObject({ code, details: { field: 'currentPassword' } });
+
+    expect(users.findHolderOtherThan).not.toHaveBeenCalled();
+    expect(emailChanged.changeEmail).not.toHaveBeenCalled();
+    expect(users.editProfile).not.toHaveBeenCalled();
+    expect(ports.revokeAllOfUser).not.toHaveBeenCalled();
+  });
+
+  it('refuses a wrong password sent with the address the account already has, so it is never answered as a change', async () => {
+    const { users, service } = ownAccount();
+
+    await expect(service.updateProfile(self, 'user-1', { ...toNewEmail, email: 'user@example.com', currentPassword: 'WrongPass123!' }))
+      .rejects.toMatchObject({ code: 'INVALID_CURRENT_PASSWORD', details: { field: 'currentPassword' } });
+
+    expect(users.editProfile).not.toHaveBeenCalled();
+  });
+
+  it('asks a root admin for their own password too when the email is their own', async () => {
+    const { service } = ownAccount({}, buildUser({ isRootAdmin: true }));
+
+    await expect(service.updateProfile({ userId: 'user-1', isRootAdmin: true }, 'user-1', toNewEmail))
+      .rejects.toMatchObject({ code: 'CURRENT_PASSWORD_REQUIRED' });
+  });
+
+  it.each([
+    ['a name saved with the email as it is, typed in capitals', self, { ...toNewEmail, email: 'USER@Example.com' }],
+    ['another account\'s email saved by a root admin', rootAdmin, toNewEmail],
+  ])('asks for no password and ends no session for %s', async (_save, actor, updates) => {
+    const { ports, service } = ownAccount();
+
+    await expect(service.updateProfile(actor, 'user-1', updates, 'this-session')).resolves.toMatchObject({ id: 'user-1' });
+    expect(ports.revokeAllOfUser).not.toHaveBeenCalled();
+  });
+});
+
 describe('passwords', () => {
   it('refuses to let even a root admin change somebody else’s password this way', async () => {
     // A6 separates the two by SUBJECT: changing your own requires the current password,
@@ -393,7 +459,7 @@ describe('passwords', () => {
       .changeOwnPassword(self, 'user-1', {
         currentPassword: 'WrongPass123!',
         newPassword: 'NewPass456!',
-      })).rejects.toMatchObject({ code: 'INVALID_CURRENT_PASSWORD' });
+      })).rejects.toMatchObject({ code: 'INVALID_CURRENT_PASSWORD', details: { field: 'currentPassword' } });
 
     await expect(userServiceOver(users, createPorts(null))
       .changeOwnPassword(self, 'user-1', {
@@ -509,7 +575,7 @@ describe('leaving and coming back — the member\'s own account only', () => {
 describe('what the account answer offers agrees with what the writes accept', () => {
   it.each(Object.values(UserStatus))('offers a member with an %s account Inactivate, Reactivate and Delete exactly when the service carries them out', async (status) => {
     const user = buildUser({ status });
-    const offered = toUserDto(user);
+    const offered = { ...toUserDto(user), deleteRefusal: await serviceFor(user).service.deletionRefusal(self, user.id) };
     const leaving = serviceFor(user);
     const coming = serviceFor(user);
     const going = serviceFor(user);
@@ -522,7 +588,54 @@ describe('what the account answer offers agrees with what the writes accept', ()
     expect(jest.mocked(coming.users.moveStatus).mock.calls.length > 0).toBe(offered.canReactivate);
 
     const deleted = await going.service.deleteUser(self, user.id, user.email).then(() => true, () => false);
-    expect(deleted).toBe(offered.canDelete);
+    expect(deleted).toBe(offered.deleteRefusal === null);
+  });
+});
+
+describe('why an account cannot be deleted yet, as its deletion read answers it (#4662)', () => {
+  const otherAdmin = (count: number) => ({ countOtherActiveRootAdmins: jest.fn().mockResolvedValue(count) });
+
+  it.each([
+    { account: 'an active account', user: { status: UserStatus.ACTIVE }, others: 1, counts: {}, refusal: AccountDeleteRefusal.ACCOUNT_ACTIVE, code: 'ACCOUNT_DELETE_REQUIRES_INACTIVE' },
+    { account: 'an inactive root admin with no other active one', user: { status: UserStatus.INACTIVE, isRootAdmin: true }, others: 0, counts: {}, refusal: AccountDeleteRefusal.LAST_ROOT_ADMIN, code: 'ACCOUNT_LAST_ROOT_ADMIN' },
+    { account: 'a league member', user: { status: UserStatus.INACTIVE }, others: 1, counts: { leagueCount: 1 }, refusal: AccountDeleteRefusal.LEAGUE_RECORDS, code: 'ACCOUNT_DELETE_DEPENDENCIES_EXIST' },
+    { account: 'an owner of a team', user: { status: UserStatus.INACTIVE }, others: 1, counts: { squadMembershipCount: 1 }, refusal: AccountDeleteRefusal.LEAGUE_RECORDS, code: 'ACCOUNT_DELETE_DEPENDENCIES_EXIST' },
+    { account: 'the creator of a team', user: { status: UserStatus.SUSPENDED }, others: 1, counts: { createdSquadCount: 1 }, refusal: AccountDeleteRefusal.LEAGUE_RECORDS, code: 'ACCOUNT_DELETE_DEPENDENCIES_EXIST' },
+  ])('answers $refusal for $account, and the delete refuses it with $code', async ({ user, others, counts, refusal, code }) => {
+    const { service, users } = serviceFor(buildUser(user), otherAdmin(others), others === 0 ? [] : ['admin-9'], fakeUserDependents(counts));
+
+    await expect(service.deletionRefusal(self, 'user-1')).resolves.toBe(refusal);
+    await expect(service.deleteUser(self, 'user-1', 'user@example.com')).rejects.toMatchObject({ code });
+    expect(users.deleteHeld).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['an inactive account nothing names', { status: UserStatus.INACTIVE }],
+    ['an inactive root admin with another active one', { status: UserStatus.INACTIVE, isRootAdmin: true }],
+  ])('answers null for %s, and the delete takes it', async (_account, user) => {
+    const { service, users } = serviceFor(buildUser(user), otherAdmin(1), ['admin-9']);
+
+    await expect(service.deletionRefusal(self, 'user-1')).resolves.toBeNull();
+    await service.deleteUser(self, 'user-1', 'user@example.com');
+    expect(users.deleteHeld).toHaveBeenCalled();
+  });
+
+  it('answers an active account from its status alone, reading neither the root admins nor its league records', async () => {
+    const count = jest.fn().mockResolvedValue(0);
+    const dependents = { leagueMemberships: { countOfUser: count }, squadMemberships: { countOfUser: count }, squads: { countCreatedBy: count } };
+    const { service, users } = serviceFor(buildUser({ isRootAdmin: true }), otherAdmin(1), [], dependents);
+
+    await service.deletionRefusal(self, 'user-1');
+
+    expect(users.countOtherActiveRootAdmins).not.toHaveBeenCalled();
+    expect(count).not.toHaveBeenCalled();
+  });
+
+  it('lets a root admin read another account\'s, and refuses a stranger', async () => {
+    const { service } = serviceFor(buildUser({ status: UserStatus.INACTIVE }));
+
+    await expect(service.deletionRefusal(rootAdmin, 'user-1')).resolves.toBeNull();
+    await expect(service.deletionRefusal(stranger, 'user-1')).rejects.toMatchObject({ code: 'USER_READ_FORBIDDEN' });
   });
 });
 

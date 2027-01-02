@@ -814,21 +814,30 @@ export function useFormEngine<Schema extends FormSchema, TAnswer, TRequest exten
     return allFor(held).flatMap((entry): (FormFieldEntry | FormSectionEntry)[] => (entry.kind === "section" ? [{ ...entry, fields: entry.fields.filter((field) => field.key in shape) }] : entry.key in shape ? [entry] : []));
   };
   const fieldsFor = (held: FormValues<Schema>) => fieldsIn(entriesFor(held));
+  const answeredNow = values as Record<string, unknown>;
+  /** What the form checks and sends: what was typed, with each locked field as the API answers it now, which is what it shows. Every case's fields, since that answer can be in another case than the one the form opened in. */
+  const withAnswered = (typed: FormValues<Schema>): FormValues<Schema> => ({
+    ...typed,
+    ...Object.fromEntries(fieldsIn(allFor(typed)).flatMap((field) => (field.kind !== "icon" && field.locked !== undefined ? [field.key, ...(field.kind === "choice" ? setBy(field) : [])].map((key) => [key, answeredNow[key]] as const) : []))),
+  });
   const form = useForm<FormValues<Schema>, unknown, z.output<Schema>>({
     defaultValues: values as DefaultValues<FormValues<Schema>>,
     // Checked against the fields as they stand for the values being checked.
     // The form puts the keyboard on the first wrong field itself, in the fields' order.
     shouldFocusError: false,
-    resolver: (held, context, options) => resolverOf(schema, fieldsFor(held), () => typedAgain.current)(held, context, options),
+    resolver: (typed, context, options) => {
+      const held = withAnswered(typed);
+      return resolverOf(schema, fieldsFor(held), () => typedAgain.current)(held, context, options);
+    },
   });
-  const asHeld = entriesFor(form.getValues());
+  const asHeld = entriesFor(withAnswered(form.getValues()));
   // Only a form with a field that follows its values, or a request of several cases, is drawn again as they change.
-  const entries = casesOf(schema).length > 1 || fieldsIn(asHeld).some((field) => field.kind !== "icon" && field.live === true) ? entriesFor(form.watch()) : asHeld;
+  const entries = casesOf(schema).length > 1 || fieldsIn(asHeld).some((field) => field.kind !== "icon" && field.live === true) ? entriesFor(withAnswered(form.watch())) : asHeld;
   const fields = fieldsIn(entries);
   // Once, as the form is set up: a code field must follow the rule its schema was built from.
   const [everyField] = useState(() => fieldsIn(allFor(form.getValues())));
   useState(() => assertCodeFields(schema, everyField));
-  const { object: inForce } = caseOf(schema, form.getValues());
+  const { object: inForce } = caseOf(schema, withAnswered(form.getValues()));
   // The fields the person has set themselves; a proposal never replaces what they chose, even the starting value chosen again.
   // A code that is proposed and already holds something when the form opens is theirs too.
   const setByPerson = useRef(new Set<string>(everyField.filter((field) => field.kind === "text" && field.proposedFrom !== undefined && textOf((values as FieldValues)[field.key]) !== "").map((field) => field.key)));
@@ -1097,14 +1106,15 @@ export function useFormEngine<Schema extends FormSchema, TAnswer, TRequest exten
     if (field.hidden === true) return null;
     const shared = { error, help: field.help, helperText: field.helperText, id, label: field.label, optional: isOptional(inForce, field.key) };
     // Read as it changes only where the field draws from the value itself.
-    const drawsFromValue = field.locked !== undefined || field.kind === "choice" || field.kind === "numbers" || field.kind === "lines" || field.kind === "money" || field.kind === "checks" || field.kind === "emails" || field.kind === "timeZone" || field.kind === "dateTime";
+    const drawsFromValue = field.kind === "choice" || field.kind === "numbers" || field.kind === "lines" || field.kind === "money" || field.kind === "checks" || field.kind === "emails" || field.kind === "timeZone" || field.kind === "dateTime";
     const held: unknown = drawsFromValue ? form.watch(name) : undefined;
     const set = (value: number | string | readonly (number | string)[]) => {
       clearRefusal();
       form.setValue(name, value as PathValue<FormValues<Schema>, typeof name>, { shouldDirty: true, shouldValidate: error !== undefined });
     };
     if (field.locked !== undefined && field.kind !== "yesNo") {
-      return <FormField key={field.key} {...shared} error={undefined} helperText={field.locked} optional={false}><LockedValue testId={id} value={shownValue(field, form.getValues(), shared.optional, preferences)} /></FormField>;
+      // The value as the API answers it now: the form may still hold the one it opened with, beside something typed.
+      return <FormField key={field.key} {...shared} error={undefined} helperText={field.locked} optional={false}><LockedValue testId={id} value={shownValue(field, withAnswered(form.getValues()), shared.optional, preferences)} /></FormField>;
     }
     if (field.kind === "choice") {
       const choose = (value: string) => {
@@ -1203,7 +1213,8 @@ export function useFormEngine<Schema extends FormSchema, TAnswer, TRequest exten
               data-testid={id}
               disabled={field.locked !== undefined}
               id={id}
-              {...form.register(name)}
+              key={field.locked === undefined ? "open" : "locked"}
+              {...(field.locked === undefined ? form.register(name) : { checked: answeredNow[field.key] === true, readOnly: true })}
             />
             <Text variant="strong">{field.label}</Text>
           </label>

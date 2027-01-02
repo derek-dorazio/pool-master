@@ -4,7 +4,7 @@ import type { PageFacts } from '@/features/shared/ui';
 import type { UserDto } from '@/lib/api';
 
 /** The header every My account page shows: since when the member is here, how they sign in, and what limits the account. */
-export function myAccountHeader(user: UserDto): PageFacts {
+export function myAccountHeader(user: UserDto): PageFacts & { search?: never } {
   return {
     title: displayString('page.account.pageMyAccount'),
     facts: [

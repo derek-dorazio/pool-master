@@ -230,6 +230,7 @@ export function inMemoryLeagueWorld(): InMemoryLeagueWorld {
     restoreEmail: unexercised('UserRepository.restoreEmail'),
     lockForSessionChange: unexercised('UserRepository.lockForSessionChange'),
     lockActiveRootAdmins: unexercised('UserRepository.lockActiveRootAdmins'),
+    countOtherActiveRootAdmins: unexercised('UserRepository.countOtherActiveRootAdmins'),
     holdForDelete: unexercised('UserRepository.holdForDelete'),
     deleteHeld: unexercised('UserRepository.deleteHeld'),
     findAllForCustomers: unexercised('UserRepository.findAllForCustomers'),

@@ -3,6 +3,7 @@ import {
   createLeague,
   deleteUser,
   getUser,
+  getUserDeletion,
   disableUser,
   loginUser,
   enableUser,
@@ -46,6 +47,7 @@ describe('SDK Functional: Account Lifecycle', () => {
         firstName: 'Updated',
         lastName: 'Person',
         username: updatedUsername,
+        currentPassword: user.password,
       },
     });
 
@@ -165,7 +167,7 @@ describe('SDK Functional: Account Lifecycle', () => {
     });
 
     expect(inactivateResponse.data.user.id).toBe(user.userId);
-    expect(inactivateResponse.data.user).toMatchObject({ status: 'INACTIVE', accountLimit: 'HIDDEN_FROM_LEAGUES', canInactivate: false, canReactivate: true, canDelete: true });
+    expect(inactivateResponse.data.user).toMatchObject({ status: 'INACTIVE', accountLimit: 'HIDDEN_FROM_LEAGUES', canInactivate: false, canReactivate: true });
 
     const currentUserResponse = await getUser({
       client: user.client,
@@ -287,13 +289,15 @@ describe('SDK Functional: Account Lifecycle', () => {
       status: 409,
       code: 'ACCOUNT_DELETE_DEPENDENCIES_EXIST',
     });
+    const whileInLeague = await getUserDeletion({ client: user.client, path: { userId: 'me' } });
+    expect(whileInLeague.data).toEqual({ refusal: 'LEAGUE_RECORDS' });
 
     const reactivateResponse = await enableUser({
       client: user.client,
       path: { userId: 'me' },
     });
 
-    expect(reactivateResponse.data.user).toMatchObject({ status: 'ACTIVE', accountLimit: null, canInactivate: true, canReactivate: false, canDelete: false });
+    expect(reactivateResponse.data.user).toMatchObject({ status: 'ACTIVE', accountLimit: null, canInactivate: true, canReactivate: false });
 
     const deleteWhileActive = await deleteUser({
       throwOnError: false,

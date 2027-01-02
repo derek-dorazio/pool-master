@@ -1859,7 +1859,7 @@
   "PanelTabbedCard": 8,
   "TabbedCard": 1,
   "useInvalidatingMutation": 60,
-  "useMutationActionWorkflow": 11,
+  "useMutationActionWorkflow": 8,
   "finishSteps": 0,
   "renameEntryWrite": 0,
   "PREDICTION_TIEBREAKER_MISSING": 0,

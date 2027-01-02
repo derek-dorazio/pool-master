@@ -34,6 +34,7 @@ export function createUserHandlers(
 ) {
   return {
     readUser,
+    readDeletion,
     updateProfile,
     updatePreferences,
     readEmailPreferences,
@@ -65,6 +66,16 @@ export function createUserHandlers(
 
   // --- Reads ------------------------------------------------------------------
 
+  async function readDeletion(
+    request: FastifyRequest<{ Params: { userId: string } }>,
+    reply: FastifyReply,
+  ) {
+    return run(request, reply, 'user.readDeletion', async (actor) => {
+      const refusal = await userService.deletionRefusal(actor, subjectOf(actor, request.params.userId));
+      return reply.send({ refusal });
+    });
+  }
+
   async function readUser(
     request: FastifyRequest<{ Params: { userId: string } }>,
     reply: FastifyReply,
@@ -86,6 +97,8 @@ export function createUserHandlers(
         actor,
         subjectOf(actor, request.params.userId),
         request.body,
+        // The caller's own session survives an email change; every other one is revoked.
+        readRefreshCookie(request.headers.cookie),
       );
       return reply.send({ user: toUserDto(user) });
     });

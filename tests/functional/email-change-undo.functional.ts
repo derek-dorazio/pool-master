@@ -43,7 +43,7 @@ describe('SDK Functional: undoing an email change (#903 A5)', () => {
     const changed = await updateUserProfile({
       client: createCookieSessionClient({ ...user.login.tokens, refreshToken: user.refreshToken }),
       path: { userId: 'me' },
-      body: { firstName: 'Taken', lastName: 'Over', email: newEmail },
+      body: { firstName: 'Taken', lastName: 'Over', email: newEmail, currentPassword: user.password },
     });
     expect(changed.data.user.email).toBe(newEmail);
 
@@ -73,7 +73,7 @@ describe('SDK Functional: undoing an email change (#903 A5)', () => {
     await updateUserProfile({
       client: createCookieSessionClient({ ...user.login.tokens, refreshToken: user.refreshToken }),
       path: { userId: 'me' },
-      body: { firstName: 'Taken', lastName: 'Over', email: createFunctionalEmail('taken-over') },
+      body: { firstName: 'Taken', lastName: 'Over', email: createFunctionalEmail('taken-over'), currentPassword: user.password },
     });
     const token = undoTokenIn(expectDefined((await awaitSentMailTo(user.email, 1, CHANGED_SUBJECT))[0]));
     await undoEmailChange({ client: getSdkClient(), body: { token } });

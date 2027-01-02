@@ -42,7 +42,7 @@ import {
   TokenRefreshResponseSchema,
 } from '@poolmaster/shared/dto';
 import { registeredSchemas } from '../../../packages/shared/dto/schema-registry';
-import { zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
+import { zErrorEnvelope, zUserDeletionResponse } from '@poolmaster/contract/sdk/schemas';
 import type {
   ContestConfigTemplateListResponse,
   ContestResponse,
@@ -770,6 +770,12 @@ describe('Contract verification (web)', () => {
 
     expect(inactivateRes.statusCode).toBe(200);
     expect(UserResponseSchema.safeParse(inactivateRes.json()).success).toBe(true);
+    const deletion = async () => {
+      const response = await getApp().inject({ method: 'GET', url: API_ROUTES.users.deletion('me'), headers: withoutJsonBodyHeaders(user.headers) });
+      expect(response.statusCode).toBe(200);
+      return zUserDeletionResponse.parse(response.json());
+    };
+    expect(await deletion()).toEqual({ refusal: null });
 
     const reactivateRes = await getApp().inject({
       method: 'POST',
@@ -779,6 +785,7 @@ describe('Contract verification (web)', () => {
 
     expect(reactivateRes.statusCode).toBe(200);
     expect(UserResponseSchema.safeParse(reactivateRes.json()).success).toBe(true);
+    expect(await deletion()).toEqual({ refusal: 'ACCOUNT_ACTIVE' });
 
     const secondInactivateRes = await getApp().inject({
       method: 'POST',

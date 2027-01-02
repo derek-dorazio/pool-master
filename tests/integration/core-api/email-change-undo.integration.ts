@@ -9,7 +9,7 @@
  */
 import bcrypt from 'bcryptjs';
 import { randomUUID } from 'node:crypto';
-import { asWriteRouteCalls, createTestUser, getApp, getAppPrisma, getPrisma, integrationAccountServices, integrationAdapters, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { asWriteRouteCalls, createTestUser, getApp, getAppPrisma, getPrisma, integrationAccountServices, integrationAdapters, setupIntegrationTests, teardownIntegrationTests, TEST_USER_PASSWORD } from '../helpers';
 import { expectDefined } from '../../support/expect-defined';
 import { deliverQueuedEmail, emailServiceOver } from '../../support/email-service';
 import { inMemoryEmailMessages, type InMemoryEmailMessages } from '../../support/in-memory-email-messages';
@@ -71,7 +71,7 @@ function build(options: { now?: () => Date; outboxFails?: boolean } = {}) {
 
 /** `userId` changes their own email to `email`, and the email to the old address is delivered. */
 async function changeEmail(userService: Pick<UserService, 'updateProfile'>, userId: string, email: string, actor = { userId, isRootAdmin: false }) {
-  await userService.updateProfile(actor, userId, { firstName: 'Riley', lastName: 'Owner', email });
+  await userService.updateProfile(actor, userId, { firstName: 'Riley', lastName: 'Owner', email, currentPassword: TEST_USER_PASSWORD });
   await deliverQueuedEmail();
 }
 
@@ -90,13 +90,13 @@ describe('the email-changed email (#903 A5)', () => {
     const { user } = await createTestUser();
     const newEmail = freshEmail('new');
 
-    await expect(failing.userService.updateProfile({ userId: user.id, isRootAdmin: false }, user.id, { firstName: 'Riley', lastName: 'Owner', email: newEmail }))
+    await expect(failing.userService.updateProfile({ userId: user.id, isRootAdmin: false }, user.id, { firstName: 'Riley', lastName: 'Owner', email: newEmail, currentPassword: TEST_USER_PASSWORD }))
       .rejects.toThrow('outbox write failed');
     expect(await emailOf(user.id)).toBe(user.email);
     expect(await getPrisma().emailChangeUndoToken.count({ where: { userId: user.id } })).toBe(0);
 
     const { userService, outbox } = build();
-    await userService.updateProfile({ userId: user.id, isRootAdmin: false }, user.id, { firstName: 'Riley', lastName: 'Owner', email: newEmail });
+    await userService.updateProfile({ userId: user.id, isRootAdmin: false }, user.id, { firstName: 'Riley', lastName: 'Owner', email: newEmail, currentPassword: TEST_USER_PASSWORD });
     expect(await emailOf(user.id)).toBe(newEmail);
     const [token] = await getPrisma().emailChangeUndoToken.findMany({ where: { userId: user.id }, select: { id: true } });
     // Queued for the old address; the test sender may already have sent it.
@@ -108,7 +108,7 @@ describe('the email-changed email (#903 A5)', () => {
     const { user, headers } = await createTestUser();
     const newEmail = freshEmail('new');
 
-    const changed = await getApp().inject({ method: 'PUT', url: '/api/v1/users/me/profile', headers, payload: { firstName: 'Riley', lastName: 'Owner', email: newEmail } });
+    const changed = await getApp().inject({ method: 'PUT', url: '/api/v1/users/me/profile', headers, payload: { firstName: 'Riley', lastName: 'Owner', email: newEmail, currentPassword: TEST_USER_PASSWORD } });
     expect(changed.statusCode).toBe(200);
 
     const token = expectDefined((await getPrisma().emailChangeUndoToken.findMany({ where: { userId: user.id } }))[0]);
@@ -190,7 +190,7 @@ describe('undoing an email change (#903 A5)', () => {
   it('[leaves-others] EmailChangeUndoService.undo puts the old address back and signs out every session, and the link works only once, leaving another user\'s undo link, session and password', async () => {
     const { userService, undo, mail } = build();
     const { user } = await createTestUser();
-    const { user: bystander } = await createTestUser({ password: 'Bystander-Pass1' });
+    const { user: bystander } = await createTestUser();
     await changeEmail(userService, user.id, freshEmail('taker'));
     await changeEmail(userService, bystander.id, freshEmail('other-taker'));
     await getPrisma().refreshToken.create({
@@ -214,14 +214,14 @@ describe('undoing an email change (#903 A5)', () => {
 
   it('replaces the password with one nobody knows, so the password used to change the address no longer works, and a reset to the old address still goes out', async () => {
     const { userService, undo, resets, mail } = build();
-    const { user } = await createTestUser({ password: 'Known-Pass1' });
+    const { user } = await createTestUser();
     await changeEmail(userService, user.id, freshEmail('taker'));
 
     await undo.undo(tokenFrom(mail.to(user.email)[0]));
 
     const { passwordHash } = await getPrisma().user.findUniqueOrThrow({ where: { id: user.id }, select: { passwordHash: true } });
     expect(passwordHash).not.toBeNull();
-    await expect(bcrypt.compare('Known-Pass1', expectDefined(passwordHash))).resolves.toBe(false);
+    await expect(bcrypt.compare(TEST_USER_PASSWORD, expectDefined(passwordHash))).resolves.toBe(false);
     await resets.requestReset(user.email);
     await deliverQueuedEmail();
     expect(mail.to(user.email).map((message) => message.subject)).toContain('Reset your Primetime Commissioner password');

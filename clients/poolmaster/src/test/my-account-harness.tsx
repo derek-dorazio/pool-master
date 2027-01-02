@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render } from '@testing-library/react';
 import { Route, Routes } from 'react-router';
 import type { EmailPreferencesResponse } from '@/lib/api';
-import { AccountLimit, OptionalEmailCategory, UserStatus } from '@poolmaster/contract';
+import { AccountDeleteRefusal, AccountLimit, OptionalEmailCategory, UserStatus } from '@poolmaster/contract';
 import type { AuthSessionUser } from '@/features/auth/auth-session-cache';
 import { AuthProvider } from '@/features/auth/auth-provider';
 import { MyAccountAccountPage } from '@/features/account/my-account/my-account-account-page';
@@ -38,7 +38,6 @@ export function buildCurrentUser(overrides: Partial<AuthSessionUser> = {}): Auth
     accountLimit: inactive ? AccountLimit.HIDDEN_FROM_LEAGUES : null,
     canInactivate: !inactive,
     canReactivate: inactive,
-    canDelete: inactive,
     ...overrides,
     // As the API would name the user from the first and last name given.
     name: overrides.name ?? `${overrides.firstName ?? 'Derek'} ${overrides.lastName ?? 'Dorazio'}`.trim(),
@@ -60,6 +59,7 @@ export function primeMyAccount(overrides: Partial<AuthSessionUser> = {}) {
   mockApi.refreshToken.mockResolvedValue({ data: null });
   mockApi.listUserPayments.mockResolvedValue({ data: { payments: [] } });
   mockApi.getUserEmailPreferences.mockResolvedValue({ data: buildEmailPreferences() });
+  mockApi.getUserDeletion.mockResolvedValue({ data: { refusal: user.status === UserStatus.INACTIVE ? null : AccountDeleteRefusal.ACCOUNT_ACTIVE } });
   return user;
 }
 

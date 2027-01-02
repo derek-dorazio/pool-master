@@ -42,12 +42,15 @@ export async function requireRootAdminLeft(
   user: Pick<User, 'id' | 'isRootAdmin'>,
   refusal: string,
 ): Promise<void> {
-  if (user.isRootAdmin !== true) {
-    return;
-  }
+  if (await isLastRootAdminUnderLock(users, user)) throw new CodedError('ACCOUNT_LAST_ROOT_ADMIN', refusal);
+}
+
+/** Whether no other active root admin is left without this user, counted behind the active root admins' locks. */
+export async function isLastRootAdminUnderLock(
+  users: Pick<UserRepository, 'lockActiveRootAdmins'>,
+  user: Pick<User, 'id' | 'isRootAdmin'>,
+): Promise<boolean> {
+  if (user.isRootAdmin !== true) return false;
   const activeRootAdminIds = await users.lockActiveRootAdmins();
-  if (activeRootAdminIds.some((id) => id !== user.id)) {
-    return;
-  }
-  throw new CodedError('ACCOUNT_LAST_ROOT_ADMIN', refusal);
+  return !activeRootAdminIds.some((id) => id !== user.id);
 }

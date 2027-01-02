@@ -19,6 +19,7 @@ import {
   getPrisma,
   setupIntegrationTests,
   teardownIntegrationTests,
+  TEST_USER_PASSWORD,
 } from '../helpers';
 import { waitUntilBlockedBy } from '../contest-lock';
 import { holdMemberLock } from '../member-lock';
@@ -145,7 +146,7 @@ describe('a profile save sent at the same moment as another account\'s, both tak
     method: 'PUT',
     url: `/api/v1/users/${user.user.id}/profile`,
     headers: user.headers,
-    payload: { firstName: 'Same', lastName: 'Moment', ...changes },
+    payload: { firstName: 'Same', lastName: 'Moment', currentPassword: TEST_USER_PASSWORD, ...changes },
   });
 
   it('updateUserProfile refuses a save with 409 ACCOUNT_EMAIL_TAKEN when another account takes the address after the save\'s check and before its write commits, not a 500', async () => {

@@ -5,7 +5,7 @@
  */
 import { createSessionCookies } from '../../../packages/core-api/src/core/session-cookies';
 import { expect } from '@jest/globals';
-import { OptionalEmailCategory, CodedError } from '@poolmaster/shared/domain';
+import { AccountDeleteRefusal, OptionalEmailCategory, CodedError } from '@poolmaster/shared/domain';
 import { AuthService } from '../../../packages/core-api/src/modules/auth/auth-service';
 import { EmailPreferencesService } from '../../../packages/core-api/src/modules/email/email-preferences-service';
 import { createUserHandlers } from '../../../packages/core-api/src/modules/users/handler';
@@ -23,6 +23,7 @@ function userService(overrides: Partial<UserService> = {}) {
   const answer = (userId: string) => Promise.resolve(buildUser({ id: userId }));
   const defaults = {
     readUser: jest.fn((_actor: unknown, userId: string) => answer(userId)),
+    deletionRefusal: jest.fn((..._args: unknown[]) => Promise.resolve<AccountDeleteRefusal | null>(AccountDeleteRefusal.ACCOUNT_ACTIVE)),
     writableUser: jest.fn((_actor: unknown, userId: string) => answer(userId)),
     updateProfile: jest.fn((_actor: unknown, userId: string, ..._rest: unknown[]) => answer(userId)),
     updatePreferences: jest.fn((_actor: unknown, userId: string, ..._rest: unknown[]) => answer(userId)),
@@ -52,6 +53,17 @@ const handlersOver = (fake: ReturnType<typeof userService>) => createUserHandler
 const actorOf = (user: ReturnType<typeof authUser>) => ({ userId: user.userId, isRootAdmin: user.isRootAdmin });
 
 describe('user handlers: the actor and the subject', () => {
+  it('answers why the subject cannot be deleted yet, for the caller\'s own account and for the one a root admin names (#4662)', async () => {
+    const fake = userService();
+
+    const own = await callHandler(handlersOver(fake).readDeletion, stubRequest({ params: { userId: 'me' }, authUser: me }));
+    await callHandler(handlersOver(fake).readDeletion, stubRequest({ params: { userId: 'user-2' }, authUser: admin }));
+
+    expect(own.body).toEqual({ refusal: 'ACCOUNT_ACTIVE' });
+    expect(fake.deletionRefusal).toHaveBeenNthCalledWith(1, actorOf(me), me.userId);
+    expect(fake.deletionRefusal).toHaveBeenNthCalledWith(2, actorOf(admin), 'user-2');
+  });
+
   it('refuses any user operation with no session with 401 AUTH_SESSION_REQUIRED', async () => {
     const fake = userService();
 
@@ -87,16 +99,16 @@ describe('user handlers: the actor and the subject', () => {
 });
 
 describe('user handlers: reads and profile writes', () => {
-  it('updates the caller\'s profile (username and role riding with it) and preferences, answering with the user', async () => {
+  it('updates the caller\'s profile (username and role riding with it) and preferences, answering with the user, and passes the caller\'s own session to the profile save, which keeps it', async () => {
     const fake = userService();
     const handlers = handlersOver(fake);
-    const request = (body: unknown) => stubRequest({ params: { userId: 'me' }, body, authUser: me });
+    const request = (body: unknown) => stubRequest({ params: { userId: 'me' }, body, headers: { cookie }, authUser: me });
 
     const profile = await callHandler(handlers.updateProfile, request({ firstName: 'Ada', username: 'ada', isRootAdmin: false }));
     await callHandler(handlers.updatePreferences, request({ colorScheme: 'DARK' }));
 
     expect(profile.body).toMatchObject({ user: { id: 'user-1' } });
-    expect(fake.updateProfile).toHaveBeenCalledWith(actorOf(me), 'user-1', { firstName: 'Ada', username: 'ada', isRootAdmin: false });
+    expect(fake.updateProfile).toHaveBeenCalledWith(actorOf(me), 'user-1', { firstName: 'Ada', username: 'ada', isRootAdmin: false }, 'refresh-1');
     expect(fake.updatePreferences).toHaveBeenCalledWith(actorOf(me), 'user-1', { colorScheme: 'DARK' });
   });
 

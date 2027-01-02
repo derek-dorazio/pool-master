@@ -13,6 +13,7 @@ import type { LightMyRequestResponse } from 'fastify';
 import { PasswordResetLinkOutcome } from '@poolmaster/shared/domain';
 import type { AuthResponse, ErrorEnvelope, UserResponse } from '@poolmaster/shared/dto';
 import { API_ROUTES } from '@poolmaster/shared/api-routes';
+import { zUserDeletionResponse } from '@poolmaster/contract/sdk/schemas';
 import {
   buildCreateLeaguePayload,
   cleanupTestData,
@@ -25,6 +26,7 @@ import {
 } from '../helpers';
 import { refusedFieldOf } from '@poolmaster/contract/error-details';
 import { whileTableRefuses } from '../refused-writes';
+import { recordStatements } from '../statement-log';
 import { expectDefined } from '../../support/expect-defined';
 import { hashRefreshToken } from '../../../packages/core-api/src/modules/auth/refresh-token-hash';
 
@@ -401,13 +403,13 @@ describe('profile, username and preferences', () => {
       method: 'PUT',
       url: '/api/v1/users/me/profile',
       headers: session.bearer,
-      payload: { email: fresh.toUpperCase(), firstName: ' Grace ', lastName: 'Hopper' },
+      payload: { email: fresh.toUpperCase(), firstName: ' Grace ', lastName: 'Hopper', currentPassword: PASSWORD },
     });
     const taken = await getApp().inject({
       method: 'PUT',
       url: '/api/v1/users/me/profile',
       headers: session.bearer,
-      payload: { email: other.identity.email, firstName: 'Grace', lastName: 'Hopper' },
+      payload: { email: other.identity.email, firstName: 'Grace', lastName: 'Hopper', currentPassword: PASSWORD },
     });
 
     expect(saved.json<UserResponse>().user).toMatchObject({ email: fresh, firstName: 'Grace' });
@@ -453,7 +455,7 @@ describe('profile, username and preferences', () => {
       method: 'PUT',
       url: '/api/v1/users/me/profile',
       headers: session.bearer,
-      payload: { email: shared, firstName: 'Grace', lastName: 'Hopper' },
+      payload: { email: shared, firstName: 'Grace', lastName: 'Hopper', currentPassword: PASSWORD },
     });
 
     expect(response.statusCode).toBe(409);
@@ -471,7 +473,7 @@ describe('profile, username and preferences', () => {
       headers: session.bearer,
       // A fresh email, so the save reaches the username check: the planted username is also the
       // subject's current email, which the email check would refuse first.
-      payload: { ...profileOf(session), email: newIdentity().email, username: session.identity.email },
+      payload: { ...profileOf(session), email: newIdentity().email, username: session.identity.email, currentPassword: PASSWORD },
     });
 
     expect(response.statusCode).toBe(409);
@@ -558,6 +560,63 @@ describe('passwords', () => {
     expect((await login(session.identity.email, 'BatteryStaple7')).statusCode).toBe(200);
   });
 
+  it('changes the caller\'s own email with their current password, keeps the session that sent it and revokes every other one', async () => {
+    const session = await signedIn();
+    await login(session.identity.email);
+    const email = newIdentity().email;
+
+    const response = await getApp().inject({
+      method: 'PUT',
+      url: '/api/v1/users/me/profile',
+      headers: { ...session.cookieSession, 'content-type': 'application/json' },
+      payload: { ...profileOf(session), email, currentPassword: PASSWORD },
+    });
+
+    expect(response.statusCode).toBe(200);
+    const live = await getPrisma().refreshToken.findMany({ where: { userId: session.userId, revokedAt: null } });
+    expect(live.map((row) => row.tokenHash)).toEqual([hashRefreshToken(session.refreshToken)]);
+    expect((await login(email)).statusCode).toBe(200);
+  });
+
+  it.each([
+    ['without the current password', undefined, 'CURRENT_PASSWORD_REQUIRED'],
+    ['with a wrong current password', 'NotIt12345', 'INVALID_CURRENT_PASSWORD'],
+  ])('refuses the caller\'s own new email sent %s with 422, naming the password field, and saves nothing and ends no session', async (_sent, currentPassword, code) => {
+    const session = await signedIn();
+    await login(session.identity.email);
+
+    const response = await getApp().inject({
+      method: 'PUT',
+      url: '/api/v1/users/me/profile',
+      headers: session.bearer,
+      payload: { ...profileOf(session), firstName: 'Changed', email: newIdentity().email, currentPassword },
+    });
+
+    expect(response.statusCode).toBe(422);
+    expect(errorCode(response)).toBe(code);
+    expect(refusedField(response)).toBe('currentPassword');
+    await expect(getPrisma().user.findUniqueOrThrow({ where: { id: session.userId }, select: { email: true, firstName: true } }))
+      .resolves.toEqual({ email: session.identity.email, firstName: 'Ada' });
+    expect(await liveRefreshTokens(session.userId)).toBe(2);
+  });
+
+  it('lets a root admin change another account\'s email without a password, ending none of its sessions', async () => {
+    const admin = await createTestUser({ isRootAdmin: true });
+    const session = await signedIn();
+    const email = newIdentity().email;
+
+    const response = await getApp().inject({
+      method: 'PUT',
+      url: `/api/v1/users/${session.userId}/profile`,
+      headers: admin.headers,
+      payload: { ...profileOf(session), email },
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json<UserResponse>().user.email).toBe(email);
+    expect(await liveRefreshTokens(session.userId)).toBe(1);
+  });
+
   it('refuses a wrong current password with 422 INVALID_CURRENT_PASSWORD and leaves the password as it was', async () => {
     const session = await signedIn();
 
@@ -569,6 +628,7 @@ describe('passwords', () => {
     });
 
     expect(errorCode(wrongCurrent)).toBe('INVALID_CURRENT_PASSWORD');
+    expect(refusedField(wrongCurrent)).toBe('currentPassword');
     expect((await login(session.identity.email)).statusCode).toBe(200);
   });
 
@@ -734,6 +794,31 @@ describe('account lifecycle', () => {
     expect(errorCode(response)).toBe('ACCOUNT_DELETE_DEPENDENCIES_EXIST');
     expect(await getPrisma().user.findUnique({ where: { id: session.userId } })).not.toBeNull();
     expect(await liveRefreshTokens(session.userId)).toBe(1);
+  });
+
+  it('answers a root admin why an account cannot be deleted, each reason as it stands now, in a fixed number of statements (#4662)', async () => {
+    const admin = await createTestUser({ isRootAdmin: true });
+    const named = await createTestUser({ isRootAdmin: true });
+    const deletion = async () => {
+      const { result, statements } = await recordStatements(() => getApp().inject({ method: 'GET', url: API_ROUTES.users.deletion(named.user.id), headers: admin.headers }));
+      expect(result.statusCode).toBe(200);
+      return { ...zUserDeletionResponse.parse(result.json()), statements: statements.length };
+    };
+
+    // The account asked about.
+    expect(await deletion()).toEqual({ refusal: 'ACCOUNT_ACTIVE', statements: 1 });
+
+    await getPrisma().user.update({ where: { id: named.user.id }, data: { status: 'INACTIVE' } });
+    // And the other root admins, its leagues, its teams and the teams it created.
+    expect(await deletion()).toEqual({ refusal: null, statements: 5 });
+
+    await getPrisma().user.update({ where: { id: named.user.id }, data: { status: 'ACTIVE' } });
+    for (const name of ['First Held League', 'Second Held League']) {
+      const league = await getApp().inject({ method: 'POST', url: API_ROUTES.leagues.create, headers: named.headers, payload: buildCreateLeaguePayload(name) });
+      expect(league.statusCode).toBe(201);
+    }
+    await getPrisma().user.update({ where: { id: named.user.id }, data: { status: 'INACTIVE' } });
+    expect(await deletion()).toEqual({ refusal: 'LEAGUE_RECORDS', statements: 5 });
   });
 });
 

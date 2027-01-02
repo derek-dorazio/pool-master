@@ -189,6 +189,7 @@ export function fakeUserRepo(overrides: Partial<UserRepository> = {}): UserRepos
     lockForSessionChange: nothing(),
     holdActor: jest.fn().mockResolvedValue(true),
     lockActiveRootAdmins: many(),
+    countOtherActiveRootAdmins: jest.fn().mockResolvedValue(0),
     holdForDelete: jest.fn().mockResolvedValue('HELD'),
     deleteHeld: nothing(),
     findAllForCustomers: many(),

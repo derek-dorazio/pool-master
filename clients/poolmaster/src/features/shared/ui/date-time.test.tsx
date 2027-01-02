@@ -31,7 +31,6 @@ const user: UserDto = {
   accountLimit: null,
   canInactivate: true,
   canReactivate: false,
-  canDelete: false,
   displayTimeZone: "America/New_York",
   displayLocale: "en-US",
 };

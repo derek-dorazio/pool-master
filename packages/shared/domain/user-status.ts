@@ -2,7 +2,7 @@
  * Who may move an account to which status (#2415), and which accounts count as active. The one
  * owner of both: services, mappers and readers call these rather than comparing statuses.
  */
-import { AccountLimit, UserStatus } from '@poolmaster/contract';
+import { AccountDeleteRefusal, AccountLimit, UserStatus } from '@poolmaster/contract';
 import type { AnyStatusMove, StatusMove, StatusMoves } from './status-moves';
 
 /**
@@ -43,16 +43,28 @@ export function accountLimitOf(user: { status: UserStatus }): AccountLimit | nul
   return isActiveAccount(user) ? null : AccountLimit.HIDDEN_FROM_LEAGUES;
 }
 
+/** What decides whether an account may be permanently deleted. */
+export interface AccountDeleteFacts {
+  status: UserStatus;
+  /** It is a root admin, and no other active one is left without it. */
+  isLastRootAdmin: boolean;
+  /** A league membership, a seat on a team or a team it created still names it. */
+  hasLeagueRecords: boolean;
+}
+
 /**
- * Whether the account's status lets it be permanently deleted (access rule A9, the one write the
- * status gates): any but active.
+ * Why an account cannot be permanently deleted now, the first reason that applies, or null when
+ * the delete takes it (#4662). Its status gates only this write (access rule A9): any but active
+ * may go. The deletion read answers this, and the delete refuses by it behind its locks.
  */
-export function isDeletableAccount(user: { status: UserStatus }): boolean {
-  return !isActiveAccount(user);
+export function accountDeleteRefusal({ status, isLastRootAdmin, hasLeagueRecords }: AccountDeleteFacts): AccountDeleteRefusal | null {
+  if (isActiveAccount({ status })) return AccountDeleteRefusal.ACCOUNT_ACTIVE;
+  if (isLastRootAdmin) return AccountDeleteRefusal.LAST_ROOT_ADMIN;
+  return hasLeagueRecords ? AccountDeleteRefusal.LEAGUE_RECORDS : null;
 }
 
 /** The statuses an account may be deleted from. The delete re-checks them behind the member's lock (#3048). */
-export const DELETABLE_USER_STATUSES: readonly UserStatus[] = Object.values(UserStatus).filter((status) => isDeletableAccount({ status }));
+export const DELETABLE_USER_STATUSES: readonly UserStatus[] = Object.values(UserStatus).filter((status) => accountDeleteRefusal({ status, isLastRootAdmin: false, hasLeagueRecords: false }) === null);
 
 /**
  * Whether a move from `from` to `to` is allowed. A root admin may set any status on any account;

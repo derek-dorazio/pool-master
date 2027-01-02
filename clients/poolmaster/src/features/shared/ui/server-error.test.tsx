@@ -19,7 +19,7 @@ describe("ServerErrorBar", () => {
     );
 
     expect(screen.getByRole("alert")).toHaveTextContent(
-      "This account still belongs to leagues. Remove it from them before deleting it.",
+      "This account still belongs to a league or a team. Remove it from them before deleting it.",
     );
     expect(screen.queryByText("Account cannot be deleted because it still owns a team.")).not.toBeInTheDocument();
   });

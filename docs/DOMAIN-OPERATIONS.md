@@ -251,8 +251,10 @@ is `isActiveAccount` beside it.
 
 The signed-in user's answer says what this means for them, so no page works it out from the status
 (#4385): `accountLimit` is what the account is limited to (`HIDDEN_FROM_LEAGUES`, or null for an
-active one), and `canInactivate`, `canReactivate` and `canDelete` say which actions its status allows, from
-the functions the writes check. None of them is a write lock.
+active one), and `canInactivate` and `canReactivate` say which of those its status allows, from
+the functions the writes check. Why it cannot be deleted now is a read of its own, `getUserDeletion` (#4662), since only
+the page that offers the delete asks it: `accountDeleteRefusal` gives the first of active, the last root admin, and still
+named by a league or a team, and the delete refuses by the same function behind its locks. None of them is a write lock.
 
 ---
 
@@ -539,7 +541,7 @@ are wider — see the league-scoped row.
 | List / search *(unscoped)* | `rootAdmin` | **A1** |
 | List every user for Customers | `rootAdmin` | **A1** · `listCustomerUsers`, `GET /customers/users` (#1882): every user, active or not, by last then first name, never paged or searched on the server (the Customers › Users grid filters on the client). Each row carries its role, status, the leagues it is an active member of, `joinedAt` and `lastSignInAt`. Two queries however many users. Rate limited as every root admin route (A10) |
 | Record a sign-in | system | `UserRepository.recordSignIn` (#1882) stamps `users.last_sign_in_at` whenever a session starts: sign-in, sign-up, or a session issued for the user. A refresh continues a session and does not stamp it |
-| Update profile, username, preferences | `self`, `rootAdmin` | A6 · **one operation, either caller** — `modules/users/user-service.ts` `updateProfile`; one save (`updateUserProfile`) carries the email, names, username and, for a root admin only, `isRootAdmin`, all written in one unit of work; the authority rule is `requireWritableUser`, and a caller who is neither gets 403 `USER_WRITE_FORBIDDEN` |
+| Update profile, username, preferences | `self`, `rootAdmin` | A6 · **one operation, either caller** — `modules/users/user-service.ts` `updateProfile`; one save (`updateUserProfile`) carries the email, names, username and, for a root admin only, `isRootAdmin`, all written in one unit of work; the authority rule is `requireWritableUser`, and a caller who is neither gets 403 `USER_WRITE_FORBIDDEN`. A person's own new email needs their current password (422 `CURRENT_PASSWORD_REQUIRED` or `INVALID_CURRENT_PASSWORD`) and ends every other session of the account, as a password change does (#4619); a root admin's change to another account does neither |
 | Read / set email notifications | `self`, `rootAdmin` | A6 · `GET` and `PUT /users/:userId/email-preferences` (#844 slice 5): one switch per category a member can turn off, and whether the address is suppressed. Read through the read rule, written through `UserService.writableUser` |
 | Unsubscribe from one category by an email's link | `public` | `POST /email/unsubscribe?token=` (#844 slice 5). **No session: the token is its whole authority**, and it can only turn off the one category it names for the one user it names. Repeating it changes nothing; a token this app did not issue is 400 `EMAIL_UNSUBSCRIBE_LINK_INVALID` |
 | Change own password | `self` | A6 · requires the current password |
@@ -608,7 +610,7 @@ Never a sports team. Unique on `(leagueId, name)`.
 | List for a league | `member`, `commissioner` | **A4** · takes a league; owners carry `leagueRole` as above |
 | Update name, icon | `member:own`, `commissioner` | **A5 + A7** · `updateLeagueSquad`. An inactive team is refused with 409 `SQUAD_INACTIVE` (#4384), the reason every read of the team gives as `changeRefusal` |
 | Inactivate *(soft)* | `commissioner` | `inactivateSquad` · `status` `INACTIVE` (`SQUAD_STATUS_MOVES`). The normal path. A team also goes inactive when its last owner leaves, and active again when an owner is seated on it; its seats and its status take the team's row lock, so no seat begins on a team going inactive, and an invitation that would seat an owner on an inactive team answers 409 `SQUAD_INACTIVE` (#3024). Ends every owner's league membership, so it is league administration, not an owner's button (#219). Undone by inviting an owner back |
-| Delete permanently *(hard)* | `rootAdmin` | `deleteInactiveSquad` (#292) — **gated: throws unless already inactive** (409 `SQUAD_DELETE_REQUIRES_INACTIVE`, also when an owner was seated on it between the check and the delete: the cascade re-reads the status under the team's row lock), and refused for a squad with a place in a `COMPLETED` contest (409 `SQUAD_DELETE_HAS_RESULTS`, #841), or that any closed championship year or crowned cup names, one that only entered a contest there included (#4017), whose results cups and championships keep; it stays inactive instead. Otherwise cascades to its entries, picks, owner invitations and memberships. QA-residue cleanup. See the note below |
+| Delete permanently *(hard)* | `rootAdmin` | `deleteInactiveSquad` (#292) — **gated: throws unless already inactive** (409 `SQUAD_DELETE_REQUIRES_INACTIVE`, also when an owner was seated on it between the check and the delete: the cascade re-reads the status under the team's row lock), and refused for a squad with a place in a `COMPLETED` contest (409 `SQUAD_DELETE_HAS_RESULTS`, #841), or that any closed championship year or crowned cup names, one that only entered a contest there included (#4017), whose results cups and championships keep; it stays inactive instead. Otherwise cascades to its entries, picks, owner invitations and memberships. For clearing a team out of a test site by calling the API: no screen calls it (`noScreen`). See the note below |
 
 ### SquadMembership — the User↔Squad edge, and ownership
 

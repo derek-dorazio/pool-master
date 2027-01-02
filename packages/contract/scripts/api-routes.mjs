@@ -54,6 +54,7 @@ const MANIFEST = {
     password: 'changeUserPassword',
     disable: 'disableUser',
     enable: 'enableUser',
+    deletion: 'getUserDeletion',
   },
   leagues: {
     $comment: 'Leagues',
