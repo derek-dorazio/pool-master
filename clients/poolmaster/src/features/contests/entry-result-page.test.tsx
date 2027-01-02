@@ -96,8 +96,7 @@ describe('An entry\'s page once its picks have closed', () => {
     expect(screen.getByTestId('entry-result-max')).toHaveTextContent('20');
     expect(screen.getByTestId('entry-result-champion')).toHaveTextContent('Duke');
     expect(within(screen.getByTestId('bracket-board')).queryByRole('button', { pressed: false })).not.toBeInTheDocument();
-    // Radix tabs switch on the press, as a tap does.
-    fireEvent.mouseDown(screen.getByRole('tab', { name: 'National Championship' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'National Championship' }));
     expect(screen.getByTestId('bracket-champion')).toHaveTextContent('Duke');
     expect(screen.getByTestId('bracket-champion')).not.toHaveTextContent('Your champion');
     expect(screen.getByTestId('bracket-view-tiebreaker')).toHaveTextContent('Tiebreaker: 141 total points in the final.');
@@ -127,7 +126,7 @@ describe('An entry\'s page once its picks have closed', () => {
     expect(await screen.findByTestId('entry-result-place')).toHaveTextContent('T2');
     expect(screen.getByText('Yours')).toBeInTheDocument();
     expect(screen.getByTestId('entry-result-champion')).toHaveAttribute('data-mark', 'wrong');
-    fireEvent.mouseDown(screen.getByRole('tab', { name: 'National Championship' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'National Championship' }));
     expect(screen.getByTestId('bracket-champion')).toHaveAttribute('data-out', 'true');
   });
 
