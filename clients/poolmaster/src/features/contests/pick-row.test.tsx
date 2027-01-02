@@ -95,6 +95,8 @@ describe('PickRow: one compact line for a participant a member picks from', () =
     fireEvent.click(screen.getByRole('button', { name: spoken, expanded: false }));
 
     expect(within(screen.getByRole('group', { name: 'Tier 1' })).getByTestId('aberg')).toBeInTheDocument();
+    // This list has no columns, so no empty heading line stands above its rows.
+    expect(screen.queryByTestId('tier-heading')).not.toBeInTheDocument();
   });
 
   it('says its title and progress only in the row it folds behind, and its column headings in the open list', () => {
