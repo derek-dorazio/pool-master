@@ -5,6 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
+import { dismissAllToasts, Toaster } from '@/features/shared/ui';
 import type { BillingConfig, PlanConfig, SettingsGroup } from '@/lib/api';
 import { bindApiMocks } from '@/test/msw-api';
 import { RootAdminPricingPage } from './root-admin-pricing-page';
@@ -65,6 +66,7 @@ const PLANS: PlanConfig = {
 const SAVED_AT = '2026-11-12T15:00:00.000Z';
 /** A version later than the one the page first read. */
 const NEWER = '2027-01-02T10:00:00.000Z';
+const BAND_CHANGED = 'That band has changed. The list shows the bands as they are now.';
 
 function billingGroup(value: BillingConfig = BILLING, saved = true): SettingsGroup {
   return {
@@ -105,6 +107,7 @@ function renderPage(path = '/manage/pricing') {
     <QueryClientProvider client={queryClient}>
       <MemoryRouter initialEntries={[path]}>
         <RootAdminPricingPage />
+        <Toaster />
       </MemoryRouter>
     </QueryClientProvider>,
   );
@@ -157,6 +160,7 @@ async function saveTwiceAgainstANewerVersion(form: string) {
 describe('RootAdminPricingPage', () => {
   afterEach(() => {
     mocks.getSettingsGroup.mockReset();
+    dismissAllToasts();
     mocks.updateSettingsGroup.mockReset();
   });
 
@@ -304,6 +308,37 @@ describe('RootAdminPricingPage', () => {
     expect(await screen.findByTestId('root-admin-bands-PRO-120')).toBeInTheDocument();
     expect(screen.queryByTestId('root-admin-bands-PRO-100')).not.toBeInTheDocument();
     expect(mocks.updateSettingsGroup).toHaveBeenCalledTimes(1);
+    expect(await screen.findByText(BAND_CHANGED)).toBeInTheDocument();
+  });
+
+  it('closes a band\'s form and says the band has changed when its save is refused because another admin removed that band', async () => {
+    seed();
+    renderPage();
+    await userEvent.click(await screen.findByTestId('root-admin-bands-PRO-100-edit'));
+    await type(`${BAND}-priceCents`, '16');
+    const without = { ...billingGroup({ ...BILLING, expansionPrices: { ...BILLING.expansionPrices, PRO: [{ entriesPerContest: 200, priceCents: 2000 }] } }), updatedAt: NEWER };
+    mocks.updateSettingsGroup.mockImplementation(() => {
+      seed({ billing: without });
+      return Promise.resolve({ error: { error: { code: 'SETTINGS_CONFLICT', kind: 'CONFLICT', message: 'Changed.' } }, status: 409 });
+    });
+
+    await userEvent.click(screen.getByTestId(`${BAND}-save`));
+
+    await waitFor(() => expect(screen.queryByTestId(`${BAND}-dialog`)).not.toBeInTheDocument());
+    expect(await screen.findByText(BAND_CHANGED)).toBeInTheDocument();
+    expect(screen.queryByTestId('root-admin-bands-PRO-100')).not.toBeInTheDocument();
+  });
+
+  it('says nothing about a changed band when a band\'s form is closed by Cancel', async () => {
+    seed();
+    renderPage();
+    await userEvent.click(await screen.findByTestId('root-admin-bands-PRO-100-edit'));
+    await screen.findByTestId(`${BAND}-priceCents`);
+
+    await userEvent.click(within(screen.getByTestId(`${BAND}-dialog`)).getByRole('button', { name: 'Cancel' }));
+
+    await waitFor(() => expect(screen.queryByTestId(`${BAND}-dialog`)).not.toBeInTheDocument());
+    expect(screen.queryByText(BAND_CHANGED)).not.toBeInTheDocument();
   });
 
   it('asks before removing a band, then saves the settings without it', async () => {

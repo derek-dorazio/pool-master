@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { LeaguePlan } from '@poolmaster/contract';
 import { displayString, enumLabel } from '@poolmaster/contract/display-strings';
 import { zExpansionPriceList } from '@poolmaster/contract/sdk/schemas';
@@ -13,6 +13,7 @@ import {
   SectionEmpty,
   SectionRow,
   SectionRows,
+  showToast,
   useDisplayPreferences,
 } from '@/features/shared/ui';
 import type { ExpansionPrice } from '@/lib/api';
@@ -30,8 +31,19 @@ export function ExpansionBandsSection({ plan }: { plan: LeaguePlan }) {
   const group = useSettingsGroupQuery('BILLING_CONFIG').data;
   // The size of the band whose form is open, `new` for one not made yet.
   const [open, setOpen] = useState<ExpansionPrice['entriesPerContest'] | 'new' | null>(null);
-  // A band that is no longer among the settings has no form: the row it was opened from is gone.
-  if (group && typeof open === 'number' && !group.value.expansionPrices[plan].some((band) => band.entriesPerContest === open)) setOpen(null);
+  // A band that is no longer among the settings has no form: the row it was opened from is gone,
+  // by this admin's last save or by someone else's. The form closes, whatever it held or was
+  // refused, and the app says why, since a form that shuts without a word reads as a fault.
+  const isGone = group !== undefined && typeof open === 'number' && !group.value.expansionPrices[plan].some((band) => band.entriesPerContest === open);
+  // How many forms have closed this way: each one is said once, after the draw that closed it.
+  const [closedAsGone, setClosedAsGone] = useState(0);
+  if (isGone) {
+    setOpen(null);
+    setClosedAsGone(closedAsGone + 1);
+  }
+  useEffect(() => {
+    if (closedAsGone > 0) showToast({ title: displayString('page.billing.bandChanged') });
+  }, [closedAsGone]);
   const testId = `root-admin-bands-${plan}`;
 
   return (
