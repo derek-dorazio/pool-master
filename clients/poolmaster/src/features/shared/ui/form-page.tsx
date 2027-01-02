@@ -11,9 +11,9 @@ import { HelpTip } from "./help-tip";
 import { Page, type PageFacts } from "./page";
 import type { StatedRefusal } from "./refusal";
 import { SectionCard } from "./section-card";
-import { ErrorState, LoadingState } from "./state";
-import { failedLineText } from "./state-copy";
+import { LoadingState } from "./state";
 import { StickyActionBar } from "./sticky-action-bar";
+import { Text } from "./text";
 import { TileFrame } from "./tile";
 
 type FormPageFrame = {
@@ -147,9 +147,9 @@ function WaitingForLatest<Schema extends FormSchema, TAnswer, TRequest extends W
   answers: Exclude<FrameAnswers, { status: "latest" }>;
   form: FormPageProps<Schema, TAnswer, TRequest>;
 }) {
-  // Failed, the page's own notice above holds the one Try again; here only what did not load is said.
+  // Failed, the page's own notice above holds the one Try again; here it is said, quietly, what is missing.
   const line = answers.status === "failed"
-    ? <ErrorState body={failedLineText(answers.failure)} size="plain" testId={`${form.testId}-latest-error`} />
+    ? <Text data-testid={`${form.testId}-latest-error`} tone="muted">{displayString('page.shared.formLatestNotLoaded')}</Text>
     : <LoadingState size="plain" testId={`${form.testId}-latest-loading`} />;
   if (form.inSection) return <SectionCard help={form.help} padded testId={`${form.testId}-section`} title={form.title}>{line}</SectionCard>;
   return (

@@ -415,13 +415,20 @@ describe("FormPage under a page that reads", () => {
     expect(await screen.findByLabelText(/^Team name/)).toHaveValue("After the save");
   });
 
-  it("says what did not load under the page's one Try again, and never shows the earlier values, when reading again fails", async () => {
-    showTeamName(() => Promise.reject(new Error("offline")), cacheFromBeforeTheSave());
+  it("says quietly that the latest values are missing, under the page's one Try again, never shows the earlier values, and opens once Try again lands", async () => {
+    let isOnline = false;
+    showTeamName(() => (isOnline ? Promise.resolve({ name: "After the save" }) : Promise.reject(new Error("offline"))), cacheFromBeforeTheSave());
 
-    expect(await screen.findByTestId("team-name-latest-error")).toBeVisible();
+    expect(await screen.findByTestId("team-name-latest-error")).toHaveTextContent("The latest values could not be loaded.");
     // One Try again, the page's own.
     expect(screen.getAllByRole("button", { name: "Try again" })).toHaveLength(1);
     expect(screen.queryByLabelText(/^Team name/)).not.toBeInTheDocument();
+
+    isOnline = true;
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+
+    // The page's Try again reads what the form waits on, and the form opens with no further press.
+    expect(await screen.findByLabelText(/^Team name/)).toHaveValue("After the save");
   });
 
   it("keeps what is being typed, and Save on, when the page's read answers again after the form has opened", async () => {

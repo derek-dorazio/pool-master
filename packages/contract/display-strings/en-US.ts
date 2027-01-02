@@ -2845,6 +2845,7 @@ export const enUS = {
       formFieldOptional: '(optional)',
       formFieldShowPassword: 'Show password',
       formHowThisForm: 'How this form works',
+      formLatestNotLoaded: 'The latest values could not be loaded.',
       modalTemplatesSaveFailed: 'Save failed',
       modalTemplatesDetails: 'Details',
       modalTemplatesClose: 'Close',
