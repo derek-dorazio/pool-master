@@ -58,9 +58,8 @@ function PointsPage({ locked, send, values }: { locked?: string; send: (request:
   );
 }
 
-function show(props: Parameters<typeof PointsPage>[0]) {
-  const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
-  return render(
+function pageOf(props: Parameters<typeof PointsPage>[0], client: QueryClient) {
+  return (
     <QueryClientProvider client={client}>
       <DataMemoryRouter initialEntries={["/points"]}>
         <Routes>
@@ -69,8 +68,13 @@ function show(props: Parameters<typeof PointsPage>[0]) {
         </Routes>
       </DataMemoryRouter>
       <Toaster />
-    </QueryClientProvider>,
+    </QueryClientProvider>
   );
+}
+function show(props: Parameters<typeof PointsPage>[0]) {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
+  const { rerender } = render(pageOf(props, client));
+  return { answersNow: (values: Values) => rerender(pageOf({ ...props, values }, client)) };
 }
 const pick = (name: RegExp) => fireEvent.click(within(screen.getByRole("radiogroup", { name: "Points" })).getByRole("radio", { name }));
 const type = (testId: string, text: string) => fireEvent.change(screen.getByTestId(testId), { target: { value: text } });
@@ -173,6 +177,25 @@ describe("a form whose request is one of several cases", () => {
     save();
     await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
     expect(send.mock.calls[0]?.[0].body).toEqual({ cupName: "Silver cup", ...kept });
+  });
+
+  it.each([
+    { from: "one profile", to: "another profile", opened: FROM_PROFILE, now: { ...FROM_PROFILE, pricingProfile: STEEP }, named: "Steep", typed: null, sent: { source: "PROFILE", pricingProfile: STEEP } },
+    { from: "a profile", to: "custom points", opened: FROM_PROFILE, now: TYPED, named: "Custom", typed: "9, 5", sent: { source: "CUSTOM", points: [9, 5] } },
+    { from: "custom points", to: "a profile", opened: TYPED, now: { ...FROM_PROFILE, pricingProfile: STEEP }, named: "Steep", typed: null, sent: { source: "PROFILE", pricingProfile: STEEP } },
+  ])("names and sends locked points as the API answers them now when they went from $from to $to after the page opened", async ({ named, now, opened, sent, typed }) => {
+    const send = lands();
+    const { answersNow } = show({ locked: "Picks are in.", send, values: opened });
+    type("points-cupName", "Silver cup");
+    answersNow(now);
+
+    expect(screen.getByTestId("points-source")).toHaveTextContent(named);
+    // The typed points are drawn in the custom case alone.
+    expect(screen.queryByTestId("points-points")?.textContent ?? null).toBe(typed);
+    save();
+
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
+    expect(send.mock.calls[0]?.[0].body).toEqual({ cupName: "Silver cup", ...sent });
   });
 
   it("does not compile an option that sets a key the case it picks does not have", () => {

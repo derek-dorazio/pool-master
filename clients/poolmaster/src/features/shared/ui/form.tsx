@@ -815,10 +815,10 @@ export function useFormEngine<Schema extends FormSchema, TAnswer, TRequest exten
   };
   const fieldsFor = (held: FormValues<Schema>) => fieldsIn(entriesFor(held));
   const answeredNow = values as Record<string, unknown>;
-  /** What the form checks and sends: what was typed, with each locked field as the API answers it now, which is what it shows. */
+  /** What the form checks and sends: what was typed, with each locked field as the API answers it now, which is what it shows. Every case's fields, since that answer can be in another case than the one the form opened in. */
   const withAnswered = (typed: FormValues<Schema>): FormValues<Schema> => ({
     ...typed,
-    ...Object.fromEntries(fieldsFor(typed).flatMap((field) => (field.kind !== "icon" && field.locked !== undefined ? [field.key, ...(field.kind === "choice" ? setBy(field) : [])].map((key) => [key, answeredNow[key]] as const) : []))),
+    ...Object.fromEntries(fieldsIn(allFor(typed)).flatMap((field) => (field.kind !== "icon" && field.locked !== undefined ? [field.key, ...(field.kind === "choice" ? setBy(field) : [])].map((key) => [key, answeredNow[key]] as const) : []))),
   });
   const form = useForm<FormValues<Schema>, unknown, z.output<Schema>>({
     defaultValues: values as DefaultValues<FormValues<Schema>>,
@@ -830,14 +830,14 @@ export function useFormEngine<Schema extends FormSchema, TAnswer, TRequest exten
       return resolverOf(schema, fieldsFor(held), () => typedAgain.current)(held, context, options);
     },
   });
-  const asHeld = entriesFor(form.getValues());
+  const asHeld = entriesFor(withAnswered(form.getValues()));
   // Only a form with a field that follows its values, or a request of several cases, is drawn again as they change.
-  const entries = casesOf(schema).length > 1 || fieldsIn(asHeld).some((field) => field.kind !== "icon" && field.live === true) ? entriesFor(form.watch()) : asHeld;
+  const entries = casesOf(schema).length > 1 || fieldsIn(asHeld).some((field) => field.kind !== "icon" && field.live === true) ? entriesFor(withAnswered(form.watch())) : asHeld;
   const fields = fieldsIn(entries);
   // Once, as the form is set up: a code field must follow the rule its schema was built from.
   const [everyField] = useState(() => fieldsIn(allFor(form.getValues())));
   useState(() => assertCodeFields(schema, everyField));
-  const { object: inForce } = caseOf(schema, form.getValues());
+  const { object: inForce } = caseOf(schema, withAnswered(form.getValues()));
   // The fields the person has set themselves; a proposal never replaces what they chose, even the starting value chosen again.
   // A code that is proposed and already holds something when the form opens is theirs too.
   const setByPerson = useRef(new Set<string>(everyField.filter((field) => field.kind === "text" && field.proposedFrom !== undefined && textOf((values as FieldValues)[field.key]) !== "").map((field) => field.key)));
