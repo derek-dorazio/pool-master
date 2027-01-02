@@ -318,8 +318,8 @@ const NOT_SYNCED: SportLeagueSyncListResponse = {
   provider: null,
   syncs: [{ ...sync('EVENTS'), ...OFF_ROW }, { ...sync('FIELD'), ...OFF_ROW }, { ...sync('SCORES'), ...OFF_ROW }],
 };
-function renderLeaguePage(path: string, seasons: SportLeagueSeasonDto[] = SEASONS, syncs: SportLeagueSyncListResponse = SYNCED, overviews: SportLeagueOverviewDto[] = OVERVIEWS) {
-  listSportLeaguesMock.mockResolvedValue({ data: { sportLeagues: [NBA, SUMMER] } });
+function renderLeaguePage(path: string, seasons: SportLeagueSeasonDto[] = SEASONS, syncs: SportLeagueSyncListResponse = SYNCED, overviews: SportLeagueOverviewDto[] = OVERVIEWS, sportLeagues = [NBA, SUMMER]) {
+  listSportLeaguesMock.mockResolvedValue({ data: { sportLeagues } });
   listSportLeagueOverviewsMock.mockResolvedValue({ data: { sportLeagues: overviews } });
   listProvidersMock.mockResolvedValue({ data: { providers: [{ providerCode: 'BALLDONTLIE', providerName: 'BALLDONTLIE' }] } });
   listSportLeagueSyncsMock.mockResolvedValue({ data: syncs });
@@ -468,6 +468,16 @@ describe('League page', () => {
     expect(await screen.findByTestId('root-admin-league-events-row-evt-old')).toBeInTheDocument();
     await userEvent.click(within(screen.getByTestId('root-admin-league-events-row-evt-1')).getByText('NBA Cup 2027'));
     await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/manage/sports/basketball/events/evt-1'));
+  });
+
+  it('opens the Events list on every season when the league has no current one, and names an event\'s issues', async () => {
+    listSportLeagueEventOverviewsMock.mockResolvedValue({
+      data: { events: [event({ id: 'evt-old', sportLeagueSeasonId: 's2026' }), event({ issues: [{ type: 'FINDINGS', count: 1 }] })] },
+    });
+    renderLeaguePage('/manage/sports/basketball/leagues/nba/events', SEASONS, SYNCED, OVERVIEWS, [{ ...NBA, currentSeasonId: null }, SUMMER]);
+
+    expect(await screen.findByTestId('root-admin-league-events-row-evt-1')).toHaveTextContent('Findings');
+    expect(screen.getByTestId('root-admin-league-events-row-evt-old')).toBeInTheDocument();
   });
 
   it('gives a team league\'s Participants list Short name, never Country, and saves a changed short name alone from the row\'s form', async () => {

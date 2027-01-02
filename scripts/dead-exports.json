@@ -6,7 +6,6 @@
   "own:clients/poolmaster/src/features/leagues/league-routing.ts": 2,
   "own:clients/poolmaster/src/features/root-admin/email-send-result.ts": 1,
   "own:clients/poolmaster/src/features/root-admin/event-field-rows.ts": 1,
-  "own:clients/poolmaster/src/features/root-admin/sport-admin-utils.ts": 1,
   "own:clients/poolmaster/src/features/root-admin/sport-league-overview-columns.tsx": 1,
   "own:clients/poolmaster/src/features/root-admin/sync-schedule-rows.ts": 1,
   "own:clients/poolmaster/src/features/shared/ui/data-grid-column-filter.tsx": 1,

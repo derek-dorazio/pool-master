@@ -113,6 +113,21 @@ describe('EventSlotDialog, a slot\'s tiebreaker game', () => {
     await waitFor(() => expect(chooseMock).toHaveBeenCalledWith(expect.objectContaining({ path: { eventId: 'evt-1', seasonSlotId: WEEK.id }, body: { gameId: 'g-1' } })));
   });
 
+  it('puts the game back when an edit is cancelled, sending nothing', async () => {
+    listTiebreakersMock.mockResolvedValue({ data: { slots: [tiebreaker()] } });
+    renderDialog();
+
+    await waitFor(() => expect(screen.getByTestId(`${testId}-tiebreaker`)).toHaveTextContent('Doves @ Crows'));
+    await userEvent.click(screen.getByTestId(`${testId}-edit`));
+    await userEvent.selectOptions(screen.getByTestId(`${testId}-tiebreaker-input`), 'g-1');
+    await userEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+
+    expect(await screen.findByTestId(`${testId}-tiebreaker`)).toHaveTextContent('Doves @ Crows');
+    await userEvent.click(screen.getByTestId(`${testId}-edit`));
+    expect(screen.getByTestId(`${testId}-tiebreaker-input`)).toHaveValue('g-2');
+    expect(chooseMock).not.toHaveBeenCalled();
+  });
+
   it('offers only the games the API says can be chosen', async () => {
     listTiebreakersMock.mockResolvedValue({ data: { slots: [tiebreaker({ games: tiebreaker().games.map((game) => (game.id === 'g-1' ? { ...game, choosable: false } : game)) })] } });
     renderDialog();
