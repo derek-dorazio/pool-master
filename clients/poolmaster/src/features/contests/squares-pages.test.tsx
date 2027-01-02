@@ -8,6 +8,7 @@ import { listContestEntriesQueryKey } from '@/lib/api';
 import { bindApiMocks } from '@/test/msw-api';
 import { ContestEntryPage } from './contest-entry-page';
 import { ContestPage } from './contest-page';
+import { Toaster } from '@/features/shared/ui';
 import {
   DRAWN_DIGITS,
   squaresBoardFixture,
@@ -90,6 +91,7 @@ function renderPage(path: string) {
           <Route element={<ContestPageStandIn />} path="/league/:leagueCode/contests/:contestId" />
         </Routes>
       </MemoryRouter>
+      <Toaster />
     </QueryClientProvider>,
   );
   return { ...view, queryClient };
@@ -368,7 +370,7 @@ describe('Squares board', () => {
     expect(screen.queryByTestId('squares-entry-lines')).not.toBeInTheDocument();
   });
 
-  it('says why a refused draw was refused inside its question, and starts clean when the commissioner cancels and asks again', async () => {
+  it('closes its question when a draw is refused and says why in the app message, as the board is read again, and asks clean the next time', async () => {
     primeMocks({ role: 'COMMISSIONER' });
     drawSquaresNumbersMock.mockResolvedValue({
       error: { error: { code: 'SQUARES_DRAW_CLOSED', kind: 'CONFLICT', message: 'The draw is closed.' } },
@@ -378,12 +380,10 @@ describe('Squares board', () => {
 
     fireEvent.click(await screen.findByTestId('squares-draw'));
     fireEvent.click(await screen.findByTestId('squares-draw-confirm'));
-    const dialog = screen.getByTestId('squares-draw-dialog');
-    expect(await within(dialog).findByText(errorCodeMessage('SQUARES_DRAW_CLOSED'))).toBeInTheDocument();
+    expect(await screen.findByText(errorCodeMessage('SQUARES_DRAW_CLOSED'))).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByTestId('squares-draw-dialog')).not.toBeInTheDocument());
     expect(screen.getByTestId('squares-column-digit-0')).toHaveTextContent('?');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-    await waitFor(() => expect(screen.queryByTestId('squares-draw-dialog')).not.toBeInTheDocument());
     fireEvent.click(screen.getByTestId('squares-draw'));
     expect(await screen.findByTestId('squares-draw-dialog')).not.toHaveTextContent(errorCodeMessage('SQUARES_DRAW_CLOSED'));
   });

@@ -373,7 +373,7 @@ describe('Commissioner tools › Edit team', () => {
 
     expect(await screen.findByTestId('edit-team-page-not-found')).toHaveTextContent("This member isn't in this league");
     fireEvent.click(screen.getByTestId('edit-team-page-not-found-back'));
-    expect(await screen.findByTestId('admin-teams-page')).toBeInTheDocument();
+    expect(await screen.findByTestId('admin-teams')).toBeInTheDocument();
   });
 });
 

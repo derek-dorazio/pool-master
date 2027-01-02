@@ -1832,7 +1832,7 @@
   "findSlotDefinitions": 0,
   "HandWiredFormPage": 32,
   "FormPageRefusal": 7,
-  "PendingPage": 9,
+  "PendingPage": 0,
   "FormModal": 32,
   "DetailEditModal": 67,
   "PanelTabbedCard": 8,
