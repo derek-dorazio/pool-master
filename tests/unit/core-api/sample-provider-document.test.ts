@@ -104,8 +104,8 @@ describe('ProviderDocumentScopes.downloadsOf', () => {
     const before = await none.scopes.downloadsOf(row);
     const after = await loaded.scopes.downloadsOf(row);
 
-    expect(Object.fromEntries(before)).toEqual({ EVENTS: [ProviderDocumentDownload.SAMPLE], ROSTER: [ProviderDocumentDownload.SAMPLE] });
-    expect(Object.fromEntries(after)).toEqual({ EVENTS: [ProviderDocumentDownload.LAST_LOADED], ROSTER: [ProviderDocumentDownload.SAMPLE] });
+    expect(Object.fromEntries(before)).toEqual({ EVENTS: ProviderDocumentDownload.SAMPLE, ROSTER: ProviderDocumentDownload.SAMPLE });
+    expect(Object.fromEntries(after)).toEqual({ EVENTS: ProviderDocumentDownload.LAST_LOADED, ROSTER: ProviderDocumentDownload.SAMPLE });
     expect(loaded.deps.documents.findLoadedScopes).toHaveBeenCalledTimes(1);
     expect(loaded.deps.documents.findLoadedScopes).toHaveBeenCalledWith([
       { kind: ProviderSyncKind.EVENTS, providerLeagueId: 'pl-tour', scope: { syncKind: ProviderSyncKind.EVENTS, providerSeasonId: 'tour-2026' } },
@@ -118,7 +118,7 @@ describe('ProviderDocumentScopes.downloadsOf', () => {
 
     const downloads = await scopes.downloadsOf({ sportLeagueId: LEAGUE.id, sportEventId: EVENT.id, kinds: [ProviderSyncKind.FIELD, ProviderSyncKind.SCORES] });
 
-    expect(Object.fromEntries(downloads)).toEqual({ FIELD: [ProviderDocumentDownload.SAMPLE], SCORES: [ProviderDocumentDownload.LAST_LOADED] });
+    expect(Object.fromEntries(downloads)).toEqual({ FIELD: ProviderDocumentDownload.SAMPLE, SCORES: ProviderDocumentDownload.LAST_LOADED });
   });
 
   it('offers nothing for a kind read from a provider that syncs on the schedule, nor for a scope with no id at its provider', async () => {

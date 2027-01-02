@@ -63,13 +63,13 @@ export class ProviderDocumentScopes {
   }
 
   /**
-   * The downloads each of a sync row's kinds offers (#3283): the last loaded document where one is
+   * The one download each of a sync row's kinds offers (#3283): the last loaded document where one is
    * loaded for the row's scope, a sample of the kind where none is yet, and nothing where the
    * kind's provider is not one whose syncs start on load or the scope has no id at it. The kinds
    * are those whose scope the row names: an event's row names its event, a league's row the
    * league's current Season. Reads each kind's scope, then one read of which are loaded.
    */
-  async downloadsOf(row: { sportLeagueId: string; sportEventId: string | null; kinds: readonly ProviderSyncKind[] }): Promise<ReadonlyMap<ProviderSyncKind, readonly ProviderDocumentDownload[]>> {
+  async downloadsOf(row: { sportLeagueId: string; sportEventId: string | null; kinds: readonly ProviderSyncKind[] }): Promise<ReadonlyMap<ProviderSyncKind, ProviderDocumentDownload>> {
     if (row.kinds.length === 0) return new Map();
     const league = await this.deps.sportLeagues.findSyncProvidersOf(row.sportLeagueId);
     if (league === null) return new Map();
@@ -83,7 +83,7 @@ export class ProviderDocumentScopes {
     }
     const loaded = await this.deps.documents.findLoadedScopes(scopes);
     const isLoaded = (entry: (typeof scopes)[number]) => loaded.some((each) => each.providerLeagueId === entry.providerLeagueId && sameScope(each.scope, entry.scope));
-    return new Map(scopes.map((entry) => [entry.kind, [isLoaded(entry) ? ProviderDocumentDownload.LAST_LOADED : ProviderDocumentDownload.SAMPLE]]));
+    return new Map(scopes.map((entry) => [entry.kind, isLoaded(entry) ? ProviderDocumentDownload.LAST_LOADED : ProviderDocumentDownload.SAMPLE]));
   }
 
   private async scopeAt(league: SportLeagueSyncProviders, mapping: SportLeagueProviderMapping, query: ProviderDocumentQuery): Promise<ProviderDocumentScope | null> {

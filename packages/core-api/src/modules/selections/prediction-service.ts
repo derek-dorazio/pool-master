@@ -470,7 +470,7 @@ export interface PreviewGamesInput {
 }
 
 /** One game of a pick preview, with the trial pick that stands on it. */
-export interface GamePreview extends Omit<GamePickGame, 'revealed' | 'pick' | 'pickScore' | 'survivorOutcome'> {
+export interface GamePreview extends Omit<GamePickGame, 'pick' | 'pickScore' | 'survivorOutcome'> {
   pick: WeekPrediction | null;
 }
 
@@ -484,6 +484,8 @@ export interface GamesPreview {
   /** The contest type definition's two facts that say how the screen is drawn. */
   entryMethod: ContestEntryMethod;
   onePickPerRound: boolean;
+  /** The trial picks are the caller's own. */
+  ownEntry: true;
   mode: PickEmMode | null;
   againstTheSpread: boolean;
   slate: GamePicksSlate | null;
@@ -859,7 +861,7 @@ function gameRow(
   /** The viewer's own picking: whether the week takes their changes, and the season of a survivor entry. */
   picking: { takesChanges: boolean; season: PredictionSeason | null },
   now: Date,
-): Omit<GamePreview, 'pick'> {
+): Omit<GamePreview, 'pick' | 'revealed'> {
   const shownSides = sides ?? realSides(match);
   const locked = !areMatchPicksOpen(setup.pickWindow, contest, setup.window, match, now);
   const inSlate = setup.games.some((game) => game.id === match.id);
@@ -1944,6 +1946,8 @@ export class PredictionService {
     // In the order the pick screen lists them (#3140), as an entry's week is.
     const previewed = weekGames.map((match): GamePreview => ({
       ...gameRow(setup, OPENED_CONTEST, teams, match, resolved.sides.get(match.id), { takesChanges: true, season: null }, now),
+      // A setup's trial picks are shown to no league.
+      revealed: false,
       pick: pickByMatchId.get(match.id) ?? null,
     })).sort(engine.compareGames);
 
@@ -1952,6 +1956,7 @@ export class PredictionService {
       contestType: setup.contestType,
       entryMethod: typeDefinition.entryMethod,
       onePickPerRound: typeDefinition.onePickPerRound,
+      ownEntry: true,
       mode: setup.mode,
       againstTheSpread: setup.againstTheSpread,
       slate: slateView(setup.slate),

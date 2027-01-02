@@ -92,7 +92,7 @@ function LeaguePage({ overview, sportLeague }: { overview: SportLeagueOverviewDt
       />
       <SlotDatesNotice seasonPath={pathTo('manageLeagueSeason', { sport: overview.sportUrlSegment, leagueId: sportLeague.id })} sportLeagueId={sportLeague.id} />
       <Outlet context={{ sportLeague } satisfies LeaguePageContext} />
-      {isSettingsOpen ? <SportLeagueSettingsDialog onClose={() => setIsSettingsOpen(false)} sportLeagueId={sportLeague.id} /> : null}
+      {isSettingsOpen ? <SportLeagueSettingsDialog onClose={() => setIsSettingsOpen(false)} sportLeague={sportLeague} /> : null}
     </Page>
   );
 }
