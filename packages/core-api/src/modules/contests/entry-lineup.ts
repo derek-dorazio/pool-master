@@ -1,45 +1,25 @@
-import { ContestType, LineupValue, lineupSpent, pricedRosterSizeOf, type Contest } from '@poolmaster/shared/domain';
+import { LineupValue, lineupSpent, pricedRosterSizeOf, type Contest } from '@poolmaster/shared/domain';
 import type { ContestConfigurationRepository, ContestEntryPickWithParticipant } from '@poolmaster/shared/db';
 import type { ContestEntryParticipantRow, ContestEntrySpendRow } from '../../mappers/contests.mapper';
 import type { EventPickValues } from '../events/sport-event-tier-service';
 
 /** An entry's shown picks as its lineup shows them (#3140), and a budget entry's spend in each event it has picks in. */
 export interface EntryLineup {
-  /** The value each pick shows (`lineupValueShown`), so a client heads the column without knowing contest types. */
+  /** The value each pick shows (`ContestTypeDefinition.lineupValueShown`), so a client heads the column without knowing contest types. */
   lineupValue: LineupValue | null;
   participants: ContestEntryParticipantRow[];
   spends: ContestEntrySpendRow[];
 }
 
 /**
- * What a pick shows beside its name, by how the contest is picked (#1740): a tiered pick its tier,
- * a budget pick its price, and any other pick nothing, since a draw dealt it or it is no lineup.
- */
-export function lineupValueShown(contestType: ContestType): LineupValue | null {
-  switch (contestType) {
-    case ContestType.TIERED:
-      return LineupValue.TIER;
-    case ContestType.BUDGET_PICK:
-      return LineupValue.PRICE;
-    case ContestType.RANDOM_DRAW:
-    case ContestType.CLUTCH_CARD:
-    case ContestType.PICK_EM:
-    case ContestType.BRACKET:
-    case ContestType.SQUARES:
-    case ContestType.SURVIVOR:
-      return null;
-  }
-}
-
-/**
  * The number of picks a contest's shown prices are for (#4428), read from its rules; null, and no
  * read, for a contest whose picks show no price.
  */
-export async function shownPriceRosterSize(configurations: Pick<ContestConfigurationRepository, 'findRulesByContest'>, contest: Pick<Contest, 'id' | 'contestType'>): Promise<number | null> {
-  return lineupValueShown(contest.contestType) === LineupValue.PRICE ? pricedRosterSizeOf(await configurations.findRulesByContest(contest.id)) : null;
+export async function shownPriceRosterSize(configurations: Pick<ContestConfigurationRepository, 'findRulesByContest'>, contest: Pick<Contest, 'id' | 'typeDefinition'>): Promise<number | null> {
+  return contest.typeDefinition.lineupValueShown === LineupValue.PRICE ? pricedRosterSizeOf(await configurations.findRulesByContest(contest.id)) : null;
 }
 
-/** A pick's tier or price as its contest type shows it (`lineupValueShown`), from the event's values: one of the two, or neither. */
+/** A pick's tier or price as its contest type shows it (`ContestTypeDefinition.lineupValueShown`), from the event's values: one of the two, or neither. */
 export function shownPickValue(
   shown: LineupValue | null,
   values: EventPickValues | undefined,
@@ -59,11 +39,11 @@ export function shownPickValue(
  * cap (`lineupSpent`, the sum the pick room judges it by).
  */
 export function entryLineup(
-  contest: Pick<Contest, 'contestType' | 'sportEventIds'>,
+  contest: Pick<Contest, 'typeDefinition' | 'sportEventIds'>,
   picks: readonly ContestEntryPickWithParticipant[],
   values: ReadonlyMap<string, EventPickValues>,
 ): EntryLineup {
-  const shown = lineupValueShown(contest.contestType);
+  const shown = contest.typeDefinition.lineupValueShown;
   const participants = picks
     .map((pick): ContestEntryParticipantRow => ({
       pickId: pick.id,

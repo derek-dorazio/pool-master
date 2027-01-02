@@ -1,6 +1,5 @@
 import { displayString } from '@poolmaster/contract/display-strings';
-import type { ReactNode } from 'react';
-import { DateDisplay, SectionRow } from '@/features/shared/ui';
+import { DateDisplay, FactValue, SectionRow, type StatusFact } from '@/features/shared/ui';
 
 /**
  * One contest in a list (#1279), drawn the same way on the contests page, a cup, a championship
@@ -26,7 +25,7 @@ export function ContestRow({
   /** When the contest finished; shown in place of its start once set. */
   completedAt?: string | null;
   /** What kind of contest it is, such as its format or sports league, after the date. */
-  details?: ReactNode;
+  details?: string | null;
   /** The contest the viewer came from, tinted and scrolled into view. */
   isHighlighted?: boolean;
   name: string;
@@ -34,13 +33,13 @@ export function ContestRow({
   note?: string;
   /** When it starts, or null when it has no event yet. */
   startsAt: string | null;
-  /** The contest's status badge. */
-  status?: ReactNode;
+  /** The status the API sent for this list, drawn as its badge. */
+  status?: StatusFact | null;
   testId: string;
   /** Where the row goes; null for a contest that no longer exists. */
   to: string | null;
   /** The list's own figure, shown beside the status badge. */
-  trailing?: ReactNode;
+  trailing?: string | null;
 }) {
   const date = completedAt ? (
     <span data-testid={`${testId}-date`}>
@@ -61,7 +60,7 @@ export function ContestRow({
 
   return (
     <SectionRow
-      aside={status}
+      aside={status ? <FactValue fact={status} testId={`${testId}-status`} /> : undefined}
       facts={facts}
       isHighlighted={isHighlighted}
       name={name}

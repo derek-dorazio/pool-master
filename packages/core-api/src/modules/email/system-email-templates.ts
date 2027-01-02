@@ -2208,88 +2208,98 @@ function renderEventStillDraftEmail(
   data: EventStillDraftEmailData,
   context: EmailRenderContext,
 ): SystemEmailMessage {
-  const startsIn = data.daysLeft === 1 ? 'within a day' : `in ${data.daysLeft} days`;
-  const intro = `${data.eventName} starts ${startsIn} (${formatDay(data.startsAt, context)}) and is still a draft, so no league can set up a contest on it.`;
-  const neededTitle = 'Still needed before release';
-  const ready = 'It has everything it needs: release it.';
+  const { language } = context;
+  const intro = displayString('email.eventStillDraft.intro', { count: data.daysLeft, event: data.eventName, day: formatDay(data.startsAt, context) }, language);
+  const neededTitle = displayString('email.eventStillDraft.stillNeeded', undefined, language);
+  const ready = displayString('email.eventStillDraft.ready', undefined, language);
+  const openEvent = displayString('email.eventStillDraft.openEvent', undefined, language);
   return buildMessage(context, {
     templateKey: 'EVENT_STILL_DRAFT',
-    subject: `Still in draft: ${data.eventName}`,
+    subject: displayString('email.eventStillDraft.subject', { event: data.eventName }, language),
     preheader: intro,
-    title: 'Event still in draft',
+    title: displayString('email.eventStillDraft.title', undefined, language),
     bodyBlocks: [
-      paragraph(`Hi ${escapeHtml(data.firstName)},`),
+      paragraph(greeting(data.firstName, language, escapeHtml)),
       paragraph(escapeHtml(intro)),
       ...(data.stillNeeded.length > 0
         ? [sectionTitle(neededTitle), `<ul style="margin:0 0 20px;padding-left:20px;font-size:16px;line-height:1.55;color:${EMAIL_THEME.ink};">${data.stillNeeded.map((item) => `<li style="margin:0 0 8px;">${escapeHtml(item)}</li>`).join('')}</ul>`]
         : [paragraph(escapeHtml(ready))]),
-      button('Open event', data.eventAdminUrl),
+      button(openEvent, data.eventAdminUrl),
     ].join(''),
     textLines: [
-      `Hi ${data.firstName},`,
+      greeting(data.firstName, language),
       '',
       intro,
       ...(data.stillNeeded.length > 0 ? ['', `${neededTitle}:`, ...data.stillNeeded.map((item) => `- ${item}`)] : [ready]),
       '',
-      `Open event: ${data.eventAdminUrl}`,
+      `${openEvent}: ${data.eventAdminUrl}`,
     ],
   });
 }
 
-const CONTEST_STATE_WORDS: Readonly<Record<SlotResettleContestLine['state'], string>> = {
-  RESETTLED: 'settled again',
-  NOT_RESETTLED: 'not settled again',
-};
+/** The display strings of each way an automatic Re-settle can end. */
+const SLOT_RESETTLE_OUTCOME_KEYS = {
+  RESETTLED: {
+    subject: 'email.slotResettledAutomatically.subject_RESETTLED',
+    title: 'email.slotResettledAutomatically.title_RESETTLED',
+    intro: 'email.slotResettledAutomatically.intro_RESETTLED',
+  },
+  CONTESTS_NOT_RESETTLED: {
+    subject: 'email.slotResettledAutomatically.subject_CONTESTS_NOT_RESETTLED',
+    title: 'email.slotResettledAutomatically.title_CONTESTS_NOT_RESETTLED',
+    intro: 'email.slotResettledAutomatically.intro_CONTESTS_NOT_RESETTLED',
+  },
+  SLOT_NOT_COMPLETE: {
+    subject: 'email.slotResettledAutomatically.subject_SLOT_NOT_COMPLETE',
+    title: 'email.slotResettledAutomatically.title_SLOT_NOT_COMPLETE',
+    intro: 'email.slotResettledAutomatically.intro_SLOT_NOT_COMPLETE',
+  },
+  YEAR_CLOSED: {
+    subject: 'email.slotResettledAutomatically.subject_YEAR_CLOSED',
+    title: 'email.slotResettledAutomatically.title_YEAR_CLOSED',
+    intro: 'email.slotResettledAutomatically.intro_YEAR_CLOSED',
+  },
+} as const satisfies Record<SlotResettleOutcome, object>;
+
+/** The display string of a contest line's state. */
+const SLOT_RESETTLE_STATE_KEYS = {
+  RESETTLED: 'email.slotResettledAutomatically.state_RESETTLED',
+  NOT_RESETTLED: 'email.slotResettledAutomatically.state_NOT_RESETTLED',
+} as const satisfies Record<SlotResettleContestLine['state'], string>;
 
 function renderSlotResettledAutomaticallyEmail(
   data: SlotResettledAutomaticallyEmailData,
   context: EmailRenderContext,
 ): SystemEmailMessage {
-  const what = `${data.slotName} of ${data.eventName}`;
-  const { subject, title, intro } = {
-    RESETTLED: {
-      subject: `Re-settled automatically: ${what}`,
-      title: 'Slot re-settled automatically',
-      intro: `A result or a player's stats in ${what} changed after its contests settled, so the slot was settled again from the results stored now. The commissioners of any contest whose results changed were told.`,
-    },
-    CONTESTS_NOT_RESETTLED: {
-      subject: `Re-settle needs you: ${what}`,
-      title: 'Automatic Re-settle not finished',
-      intro: `A correction to ${what} started an automatic Re-settle, but some of its contests were not settled again within a day. Its findings stay open: re-settle the slot from them once the cause is fixed.`,
-    },
-    SLOT_NOT_COMPLETE: {
-      subject: `Re-settle needs you: ${what}`,
-      title: 'Automatic Re-settle waiting',
-      intro: `A correction to ${what} started an automatic Re-settle, but the slot's games have not completed it again for a day, so nothing was settled again. Its findings stay open.`,
-    },
-    YEAR_CLOSED: {
-      subject: `Not re-settled: ${what}`,
-      title: 'Automatic Re-settle not made',
-      intro: `A result or a player's stats in ${what} changed after its contests settled, but its championship year closed before the slot could be settled again. The results its contests settled on stand.`,
-    },
-  }[data.outcome];
-  const contestsTitle = 'Contests on the slot';
-  const lineOf = (contest: SlotResettleContestLine) => `${contest.contestName} (${contest.leagueName}): ${CONTEST_STATE_WORDS[contest.state]}`;
+  const { language } = context;
+  const keys = SLOT_RESETTLE_OUTCOME_KEYS[data.outcome];
+  const what = displayString('email.slotResettledAutomatically.slotOfEvent', { slot: data.slotName, event: data.eventName }, language);
+  const subject = displayString(keys.subject, { what }, language);
+  const title = displayString(keys.title, undefined, language);
+  const intro = displayString(keys.intro, { what }, language);
+  const contestsTitle = displayString('email.slotResettledAutomatically.contestsOnSlot', undefined, language);
+  const openEvent = displayString('email.slotResettledAutomatically.openEvent', undefined, language);
+  const lineOf = (contest: SlotResettleContestLine) => `${contest.contestName} (${contest.leagueName}): ${displayString(SLOT_RESETTLE_STATE_KEYS[contest.state], undefined, language)}`;
   return buildMessage(context, {
     templateKey: 'SLOT_RESETTLED_AUTOMATICALLY',
     subject,
     preheader: intro,
     title,
     bodyBlocks: [
-      paragraph(`Hi ${escapeHtml(data.firstName)},`),
+      paragraph(greeting(data.firstName, language, escapeHtml)),
       paragraph(escapeHtml(intro)),
       ...(data.contests.length > 0
         ? [sectionTitle(contestsTitle), `<ul style="margin:0 0 20px;padding-left:20px;font-size:16px;line-height:1.55;color:${EMAIL_THEME.ink};">${data.contests.map((contest) => `<li style="margin:0 0 8px;">${escapeHtml(lineOf(contest))}</li>`).join('')}</ul>`]
         : []),
-      button('Open event', data.eventAdminUrl),
+      button(openEvent, data.eventAdminUrl),
     ].join(''),
     textLines: [
-      `Hi ${data.firstName},`,
+      greeting(data.firstName, language),
       '',
       intro,
       ...(data.contests.length > 0 ? ['', `${contestsTitle}:`, ...data.contests.map((contest) => `- ${lineOf(contest)}`)] : []),
       '',
-      `Open event: ${data.eventAdminUrl}`,
+      `${openEvent}: ${data.eventAdminUrl}`,
     ],
   });
 }

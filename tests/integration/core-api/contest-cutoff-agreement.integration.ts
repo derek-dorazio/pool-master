@@ -16,6 +16,7 @@ import { sportRowKeys } from '../../support/sport-rows';
 import { testSlotIdIn, undatedSyncedSlotIdIn } from '../../support/test-slots';
 import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
 import { refreshEventLockRows } from '../../support/lock-rows';
+import { contestTypeDefinitions } from '../../support/contest-type-definitions';
 
 beforeAll(() => setupIntegrationTests());
 afterAll(async () => {
@@ -96,8 +97,8 @@ describe('the computed cutoff and the never-opening draft SQL agree (#2015)', ()
     const sportEvent = (await integrationOwners().events.sportEvents.findContestEvents([sportEventId])).at(0);
     if (sportEvent === undefined) throw new Error('The draft\'s event was not read back.');
 
-    const pastCutoff = hasSportEventStarted(cutoffTiming(contestCutoff(undefined, contest), sportEvent, []), NOW);
-    const hiddenBySql = await getPrisma().contest.count({ where: { id: contestId, ...neverOpeningDraft(NOW, leagueId) } });
+    const pastCutoff = hasSportEventStarted(cutoffTiming(contestCutoff(contest), sportEvent, []), NOW);
+    const hiddenBySql = await getPrisma().contest.count({ where: { id: contestId, ...neverOpeningDraft(NOW, leagueId, contestTypeDefinitions) } });
 
     expect(pastCutoff).toBe(draft.pastCutoff);
     expect(hiddenBySql === 1).toBe(draft.pastCutoff);
@@ -109,7 +110,7 @@ describe('the computed cutoff and the never-opening draft SQL agree (#2015)', ()
     const answers: boolean[] = [];
     for (const draft of CASES) {
       const { contestId, leagueId } = await draftCovering(draft);
-      answers.push((await getPrisma().contest.count({ where: { id: contestId, ...neverOpeningDraft(NOW, leagueId) } })) === 1);
+      answers.push((await getPrisma().contest.count({ where: { id: contestId, ...neverOpeningDraft(NOW, leagueId, contestTypeDefinitions) } })) === 1);
     }
 
     expect(new Set(answers)).toEqual(new Set([true, false]));

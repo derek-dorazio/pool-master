@@ -11,11 +11,10 @@ import { useGamePickPreviewQuery, useRosterPickPreviewQuery } from './use-pick-p
 import { Button, ErrorState, HelpTip, LoadingState, Notice, ReadOnlyDetailModal, StatStrip } from '@/features/shared/ui';
 import { TiebreakerNumberField } from './tiebreaker-number-field';
 import { parseTiebreakerGuess } from './contest-tiebreaker';
-import { BracketView } from './components';
+import { BracketView, PickEmGames } from './components';
 import { getNextIncompleteGroupId, rosterProgressItems } from './contest-entry-helpers';
 import type { ContestRulesDraft } from './contest-rules/rules-module';
 import { contestScoreUnit } from './contest-sport';
-import { PickEmGames } from './pick-em-games';
 import {
   nextTrialIds,
   pickPreviewUnavailableReason,
