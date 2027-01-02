@@ -569,9 +569,7 @@ describe('SquaresService drawing the numbers', () => {
     const board = await context.service.draw(context.contest.id, context.actor('Carol'));
     await expectRefused(context.service.draw(context.contest.id, context.actor('Carol')), 'SQUARES_ALREADY_DRAWN');
 
-    // Once, with the grid every viewer sees, which the answer holds beside its viewer's own default.
-    expect(context.receipts).toHaveLength(1);
-    expect(board).toMatchObject(context.receipts[0].board);
+    expect(context.receipts.map((drawn) => drawn.board)).toEqual([board]);
     expect(context.receipts[0].board.digits).not.toBeNull();
   });
 
@@ -687,9 +685,7 @@ describe('SquaresService drawing the numbers automatically', () => {
     expect(board.drawOpen).toBe(false);
     expect(context.squares.draws.get(context.contest.id)).toMatchObject({ drawnByUserId: null });
     expect(context.entryStatus(context.alice)).toBe(ContestEntryStatus.SUBMITTED);
-    // Once, with the grid every viewer sees, which the answer holds beside its viewer's own default.
-    expect(context.receipts).toHaveLength(1);
-    expect(board).toMatchObject(context.receipts[0].board);
+    expect(context.receipts.map((drawn) => drawn.board)).toEqual([board]);
   });
 
   it('keeps a claim that filled the board when its draw then fails, and the next sweep draws the full board long before kickoff', async () => {
