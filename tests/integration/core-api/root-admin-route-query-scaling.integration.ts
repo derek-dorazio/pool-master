@@ -28,7 +28,7 @@ import {
   PositionProviderCodeMeaning,
 } from '@poolmaster/shared/domain';
 import {
-  IngestionScheduleConfigSchema,
+  IngestionScheduleSchema,
   SportLeagueParticipantProviderMappingListResponseSchema,
   ProviderListResponseSchema,
   ProviderSyncFindingCountsResponseSchema,
@@ -1070,7 +1070,7 @@ describe('fixed-length root admin lists cost the same statements every time', ()
       route: 'GET /api/v1/platform/ingestion-schedule',
       fixedBy: 'the sync kinds',
       call: () => get('/api/v1/platform/ingestion-schedule', rootAdmin),
-      rowsShown: (response) => Object.keys(okBody(response, IngestionScheduleConfigSchema)).length,
+      rowsShown: (response) => Object.keys(okBody(response, IngestionScheduleSchema)).length,
       statements: 0,
     });
   });
