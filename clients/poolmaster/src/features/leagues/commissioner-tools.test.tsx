@@ -491,20 +491,20 @@ describe('League settings in the setup guide (issue 2705)', () => {
     primeMocks();
     getLeagueSetupGuideMock.mockResolvedValue(apiSuccess({ guide: guide(true) }));
     const { unmount } = renderCommissionerTools();
-    expect(await screen.findByTestId('league-settings-general-section')).toBeInTheDocument();
+    expect(await screen.findByTestId('league-settings-general-form')).toBeInTheDocument();
     expect(screen.queryByTestId('league-settings-setup-step')).not.toBeInTheDocument();
     unmount();
 
     getLeagueSetupGuideMock.mockResolvedValue(apiSuccess({ guide: { ...guide(false), isShown: false } }));
     renderCommissionerTools();
-    expect(await screen.findByTestId('league-settings-general-section')).toBeInTheDocument();
+    expect(await screen.findByTestId('league-settings-general-form')).toBeInTheDocument();
     expect(screen.queryByTestId('league-settings-setup-step')).not.toBeInTheDocument();
   });
 
   it('never reads the guide for a root admin looking in, who is not one of the league\'s commissioners', async () => {
     primeMocks({ isRootAdmin: true, leagueRole: 'MEMBER' });
     renderCommissionerTools();
-    expect(await screen.findByTestId('league-settings-general-section')).toBeInTheDocument();
+    expect(await screen.findByTestId('league-settings-general-form')).toBeInTheDocument();
     expect(getLeagueSetupGuideMock).not.toHaveBeenCalled();
   });
 
@@ -515,7 +515,7 @@ describe('League settings in the setup guide (issue 2705)', () => {
       { membership: buildLeagueMembership({ role: 'COMMISSIONER', status: 'INACTIVE' }), managesLeague: true },
     )));
     renderCommissionerTools();
-    expect(await screen.findByTestId('league-settings-general-section')).toBeInTheDocument();
+    expect(await screen.findByTestId('league-settings-general-form')).toBeInTheDocument();
     expect(getLeagueSetupGuideMock).not.toHaveBeenCalled();
     expect(screen.queryByTestId('league-settings-setup-step')).not.toBeInTheDocument();
   });
