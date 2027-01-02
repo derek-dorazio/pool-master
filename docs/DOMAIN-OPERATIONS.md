@@ -307,7 +307,7 @@ it reads the route's declared `access` (#3161) and gives the route the limit of 
 typed table, `REQUEST_LIMIT_PROFILE` (a new `AccessRole` does not compile without a limit); a route
 of several roles takes the tightest. A route may name a tighter profile with its access
 (`access.limit`; Activity's Run again and Close take `sensitive`, and every league and co-owner
-invitation route that sends an email takes `mailTrigger`). A looser one stops the app from
+route that emails an address its caller names takes `mailTrigger`; a resend does not, as the league's 500 invitation emails a day bound it, #4628). A looser one stops the app from
 starting, no route opts out (webhooks included), and no module registers a limiter of its own.
 
 The profiles and their requests a minute, loosest first (#4468; the numbers live only in the system

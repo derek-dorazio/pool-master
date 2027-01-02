@@ -519,6 +519,31 @@ describe('Commissioner tools › Invites: invite people', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
+  it('holds Send invites and every Resend with the reason the API states once the league has sent the day\'s invitation emails, and keeps the join link', async () => {
+    listLeagueInvitationsMock.mockResolvedValue({ data: { joinLinkId: null, sendRefusal: 'DAILY_LIMIT_REACHED', invitations: [emailInvite()] } });
+    renderInvitations();
+    const reason = 'This league has sent all the invitation emails it can today. Try again tomorrow.';
+
+    fireEvent.change(await screen.findByRole('textbox', { name: 'Invite by email' }), { target: { value: 'friend@example.com' } });
+    const send = await screen.findByRole('button', { name: 'Send invites', description: reason });
+    await userEvent.click(send);
+    await openRowActions('email-1');
+
+    expect(send).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByTestId('league-waiting-invites-actions-email-1-resend')).toHaveTextContent(reason);
+    expect(sendLeagueInvitationsMock).not.toHaveBeenCalled();
+    expect(screen.getByTestId('league-create-join-url')).toBeEnabled();
+  });
+
+  it('says how many more invites the league can send today when a paste asks for more, keeping the pasted list', async () => {
+    sendLeagueInvitationsMock.mockResolvedValue({ error: { error: { code: 'LEAGUE_INVITATION_DAILY_LIMIT_REACHED', kind: 'CONFLICT', message: 'Past the day\'s limit', details: { leftToday: 3 } } }, status: 409 });
+
+    await sendInviteTo('friend@example.com');
+
+    expect(await screen.findByTestId('league-invite-error')).toHaveTextContent('That is more invites than this league can still send today. Left today: 3.');
+    expect(screen.getByRole('textbox', { name: 'Invite by email' })).toHaveValue('friend@example.com');
+  });
+
   it('sends an email invite, clears the field and refreshes the list', async () => {
     sendLeagueInvitationsMock.mockResolvedValue({ data: { sent: [emailInvite()], skippedMembers: [], skippedDuplicates: [] } });
 

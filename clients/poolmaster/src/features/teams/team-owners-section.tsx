@@ -1,7 +1,7 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import type { SquadDto } from '@/lib/api';
 import { useAuth } from '@/features/auth/auth-context';
-import { Notice, SectionCard } from '@/features/shared/ui';
+import { Notice, SectionCard, refusalOf } from '@/features/shared/ui';
 import { MyTeamOwnersPanel } from './my-team-owners-panel';
 import { getActiveOwners } from './team-directory';
 import { useTeamOwnerInvitationsQuery } from './use-team-owner-invitations-query';
@@ -35,8 +35,7 @@ export function TeamOwnersSection({
   const auth = useAuth();
   const invitationsQuery = useTeamOwnerInvitationsQuery(leagueId);
   const activeMembers = getActiveOwners(team);
-  // poolmaster-allow-list-lookup: one league's co-owner invitations, one cached read shared by every team on the page
-  const teamOwnerInvitations = (invitationsQuery.data ?? []).filter((invitation) => invitation.squadId === team.id);
+  const teamOwnerInvitations = (invitationsQuery.data?.invitations ?? []).filter((invitation) => invitation.squadId === team.id);
 
   return (
     <SectionCard bare testId={testId} title={displayString('page.teams.teamOwnersOwners')}>
@@ -59,6 +58,7 @@ export function TeamOwnersSection({
         leagueId={leagueId}
         owners={owners}
         selectedTeam={team}
+        sendRefusal={refusalOf('InvitationSendRefusal', invitationsQuery.data?.sendRefusal ?? null)}
         teamOwnerInvitations={teamOwnerInvitations}
         viewerUserId={auth.user?.id}
       />

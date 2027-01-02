@@ -197,7 +197,6 @@ describe('email subjects: every kind recorded once', () => {
       ['LEAGUE_MEMBER_INVITE', { kind: EmailSubjectKind.LEAGUE_INVITATION_CODE, leagueInvitationId: rows.invitationId, inviteCode: 'KINDS' }, { leagueId, invitationId: rows.invitationId }],
       ['LEAGUE_JOIN_SUCCESS', { kind: EmailSubjectKind.LEAGUE_INVITATION, leagueInvitationId: rows.invitationId }, { leagueId, invitationId: rows.invitationId }],
       ['SQUAD_OWNER_INVITE', { kind: EmailSubjectKind.OWNER_INVITATION_CODE, squadOwnerInvitationId: rows.ownerInvitationId, inviteCode: 'KINDS' }, { leagueId }],
-      ['SQUAD_OWNER_ADDED', { kind: EmailSubjectKind.OWNER_INVITATION, squadOwnerInvitationId: rows.ownerInvitationId }, { leagueId }],
       ['PASSWORD_RESET', { kind: EmailSubjectKind.PASSWORD_RESET_TOKEN, passwordResetTokenId: rows.resetTokenId }, {}],
       ['EMAIL_CHANGED', { kind: EmailSubjectKind.EMAIL_CHANGE_UNDO_TOKEN, emailChangeUndoTokenId: rows.undoTokenId }, {}],
       ['YEAR_IN_REVIEW', yearOf(leagueId), { leagueId }],

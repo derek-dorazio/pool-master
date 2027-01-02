@@ -8,7 +8,7 @@
 import type { ZodType } from 'zod';
 import { isDetailedErrorCode, type ApiErrorDetails, type ApiErrorDetailsByCode, type DetailedErrorCode, type RefusedField } from './api-error-details';
 import type { RefusalOffer } from './enums';
-import { zAccountEmailRefusalDetails, zAccountUsernameRefusalDetails, zAdminOverrideNoteRefusalDetails, zClutchCardsRunningDetails, zEntryNameRefusalDetails, zEntryTiebreakerRefusalDetails, zLeagueCodeRefusalDetails, zLeagueMemberRefusalDetails, zLocaleRefusalDetails, zPlanFeatureRefusalDetails, zPlanLimitRefusalDetails, zPlayoffTierTooSmallDetails, zProfileFirstSourcesRefusalDetails, zProviderSwitchNotReadyDetails, zSquadNameRefusalDetails, zSyncFindingWaiveNoteRefusalDetails, zTierProfileLayoutRefusalDetails, zTimeZoneRefusalDetails } from './generated/hey-api/zod.gen';
+import { zAccountEmailRefusalDetails, zAccountUsernameRefusalDetails, zAdminOverrideNoteRefusalDetails, zClutchCardsRunningDetails, zEntryNameRefusalDetails, zEntryTiebreakerRefusalDetails, zInvitationDailyLimitDetails, zLeagueCodeRefusalDetails, zLeagueMemberRefusalDetails, zLocaleRefusalDetails, zPlanFeatureRefusalDetails, zPlanLimitRefusalDetails, zPlayoffTierTooSmallDetails, zProfileFirstSourcesRefusalDetails, zProviderSwitchNotReadyDetails, zSquadNameRefusalDetails, zSyncFindingWaiveNoteRefusalDetails, zTierProfileLayoutRefusalDetails, zTimeZoneRefusalDetails } from './generated/hey-api/zod.gen';
 
 /** Each listed code's schema; the type keeps it to the codes `ApiErrorDetailsByCode` lists, every one. */
 const API_ERROR_DETAILS: { [C in DetailedErrorCode]: ZodType<ApiErrorDetailsByCode[C]> } = {
@@ -23,6 +23,7 @@ const API_ERROR_DETAILS: { [C in DetailedErrorCode]: ZodType<ApiErrorDetailsByCo
   LEAGUE_CODE_CONFLICT: zLeagueCodeRefusalDetails,
   LEAGUE_CODE_RESERVED: zLeagueCodeRefusalDetails,
   LEAGUE_FEATURE_SWITCHED_OFF: zPlanFeatureRefusalDetails,
+  LEAGUE_INVITATION_DAILY_LIMIT_REACHED: zInvitationDailyLimitDetails,
   LOCALE_UNKNOWN: zLocaleRefusalDetails,
   PLAN_FEATURE_NOT_INCLUDED: zPlanFeatureRefusalDetails,
   PLAN_SPORTS_LEAGUE_LIMIT_REACHED: zPlanLimitRefusalDetails,

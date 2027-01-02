@@ -15,7 +15,6 @@ export interface EmailSubjectByTemplate {
   /** The invitation the person joined by. */
   LEAGUE_JOIN_SUCCESS: Of<'LEAGUE_INVITATION'>;
   SQUAD_OWNER_INVITE: Of<'OWNER_INVITATION_CODE'>;
-  SQUAD_OWNER_ADDED: Of<'OWNER_INVITATION'>;
   /** The token the email carries: each reset asked for is its own email. */
   PASSWORD_RESET: Of<'PASSWORD_RESET_TOKEN'>;
   /** Sent once by the request that changed the password: nothing to dedupe. */

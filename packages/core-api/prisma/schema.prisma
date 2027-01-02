@@ -218,7 +218,6 @@ enum PrismaEmailTemplateKey {
   CONTEST_NOT_OPEN
   EVENT_STILL_DRAFT
   SQUAD_OWNER_INVITE
-  SQUAD_OWNER_ADDED
   EMAIL_TEST
   YEAR_IN_REVIEW
   LEAGUE_MEMBER_JOINED
@@ -336,7 +335,6 @@ enum PrismaEmailSubjectKind {
   LEAGUE_INVITATION_CODE
   LEAGUE_INVITATION
   OWNER_INVITATION_CODE
-  OWNER_INVITATION
   PASSWORD_RESET_TOKEN
   EMAIL_CHANGE_UNDO_TOKEN
   LEAGUE_YEAR
@@ -1758,7 +1756,6 @@ model EmailMessage {
   subjectLeagueInvitationCodes   EmailSubjectLeagueInvitationCode[]
   subjectLeagueInvitations       EmailSubjectLeagueInvitation[]
   subjectOwnerInvitationCodes    EmailSubjectOwnerInvitationCode[]
-  subjectOwnerInvitations        EmailSubjectOwnerInvitation[]
   subjectPasswordResetTokens     EmailSubjectPasswordResetToken[]
   subjectEmailChangeUndoTokens   EmailSubjectEmailChangeUndoToken[]
   subjectLeagueYears             EmailSubjectLeagueYear[]
@@ -1879,31 +1876,6 @@ model EmailSubjectOwnerInvitationCode {
   @@unique([templateKey, recipientKey, squadOwnerInvitationId, inviteCode])
   @@index([squadOwnerInvitationId])
   @@map("email_subject_owner_invitation_codes")
-}
-
-/// An email about a squad owner invitation alone (#2418), such as the owner-added notice.
-/// Definitive for: which team owner invitation an owner-added email to its recipient was about; the unique key says once.
-model EmailSubjectOwnerInvitation {
-  /// Source: FK (EmailMessage). Write: ONCE.
-  emailMessageId         String                 @id @map("email_message_id") @db.Uuid
-  /// Always OWNER_INVITATION (a check holds it): with the template and the recipient, the email's own scoped key, which the
-  /// unique below hangs from, as SquadMembership.leagueId does.
-  /// Source: COPY (EmailMessage.subjectKind). Write: ONCE.
-  subjectKind            PrismaEmailSubjectKind @map("subject_kind")
-  /// Source: COPY (EmailMessage.templateKey). Write: ONCE.
-  templateKey            PrismaEmailTemplateKey @map("template_key")
-  /// Source: COPY (EmailMessage.recipientKey). Write: ONCE.
-  recipientKey           String                 @map("recipient_key") @db.VarChar(255)
-  /// The invitation.
-  /// Source: FK (SquadOwnerInvitation). Write: ONCE.
-  squadOwnerInvitationId String                 @map("squad_owner_invitation_id") @db.Uuid
-
-  emailMessage         EmailMessage         @relation(fields: [emailMessageId, subjectKind, templateKey, recipientKey], references: [id, subjectKind, templateKey, recipientKey], onDelete: Cascade, map: "email_subject_owner_invitations_email_message_fkey")
-  squadOwnerInvitation SquadOwnerInvitation @relation(fields: [squadOwnerInvitationId], references: [id], onDelete: Cascade)
-
-  @@unique([templateKey, recipientKey, squadOwnerInvitationId])
-  @@index([squadOwnerInvitationId])
-  @@map("email_subject_owner_invitations")
 }
 
 /// A password reset email's subject (#2418): the token it carries, so each reset asked for is one email.
@@ -2704,7 +2676,6 @@ model SquadOwnerInvitation {
   replacedFor User?  @relation("SquadOwnerReplacementFor", fields: [replacementForUserId], references: [id], onDelete: SetNull)
 
   emailSubjectCodes EmailSubjectOwnerInvitationCode[]
-  emailSubjects     EmailSubjectOwnerInvitation[]
 
   /// One PENDING co-owner invitation per address in a league, whichever team it is for: the partial
   /// unique index `squad_owner_invitations_one_pending_per_email` on (league_id, email) WHERE

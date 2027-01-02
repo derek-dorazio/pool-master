@@ -22,14 +22,14 @@ function wrapper({ children }: { children: ReactNode }) {
 }
 
 describe('a league\'s invitation reads', () => {
-  it('reads the league\'s member and co-owner invitations, the co-owner ones as the list the API sends', async () => {
+  it('reads the league\'s member and co-owner invitations, each as the API sends it', async () => {
     listLeagueInvitationsMock.mockResolvedValue({ data: { invitations: [], joinLink: null } });
-    listSquadOwnerInvitationsMock.mockResolvedValue({ data: { invitations: [{ id: 'invite-1' }] } });
+    listSquadOwnerInvitationsMock.mockResolvedValue({ data: { invitations: [{ id: 'invite-1' }], sendRefusal: null } });
 
     const { result: members } = renderHook(() => useLeagueInvitationsQuery('league-1'), { wrapper });
     const { result: coOwners } = renderHook(() => useTeamOwnerInvitationsQuery('league-1'), { wrapper });
 
-    await waitFor(() => expect(coOwners.current.data).toEqual([{ id: 'invite-1' }]));
+    await waitFor(() => expect(coOwners.current.data).toEqual({ invitations: [{ id: 'invite-1' }], sendRefusal: null }));
     await waitFor(() => expect(members.current.isSuccess).toBe(true));
     expect(listLeagueInvitationsMock).toHaveBeenCalledWith(expect.objectContaining({ path: { id: 'league-1' } }));
     expect(listSquadOwnerInvitationsMock).toHaveBeenCalledWith(expect.objectContaining({ path: { id: 'league-1' } }));

@@ -95,15 +95,6 @@ export async function writeEmailSubjects(db: Db, kind: TypedEmailSubjectKind, ro
         skipDuplicates: true,
         select: WRITTEN,
       }));
-    case EmailSubjectKind.OWNER_INVITATION:
-      return ids(await db.emailSubjectOwnerInvitation.createManyAndReturn({
-        data: rows.map((row) => {
-          const s = subjectOf(EmailSubjectKind.OWNER_INVITATION, row.about);
-          return { ...keyOf(row, kind), squadOwnerInvitationId: s.squadOwnerInvitationId };
-        }),
-        skipDuplicates: true,
-        select: WRITTEN,
-      }));
     case EmailSubjectKind.PASSWORD_RESET_TOKEN:
       return ids(await db.emailSubjectPasswordResetToken.createManyAndReturn({
         data: rows.map((row) => {
@@ -351,14 +342,6 @@ export async function findEmailsBySubject(db: Db, kind: TypedEmailSubjectKind, k
         }) },
         select: { ...FOUND, squadOwnerInvitationId: true, inviteCode: true },
       })).map((row) => ({ ...foundOf(row), about: { kind, squadOwnerInvitationId: row.squadOwnerInvitationId, inviteCode: row.inviteCode } }));
-    case EmailSubjectKind.OWNER_INVITATION:
-      return (await db.emailSubjectOwnerInvitation.findMany({
-        where: { OR: keys.map((key) => {
-          const s = subjectOf(EmailSubjectKind.OWNER_INVITATION, key.about);
-          return { templateKey: key.templateKey, recipientKey: key.recipientKey, squadOwnerInvitationId: s.squadOwnerInvitationId };
-        }) },
-        select: { ...FOUND, squadOwnerInvitationId: true },
-      })).map((row) => ({ ...foundOf(row), about: { kind, squadOwnerInvitationId: row.squadOwnerInvitationId } }));
     case EmailSubjectKind.PASSWORD_RESET_TOKEN:
       return (await db.emailSubjectPasswordResetToken.findMany({
         where: { OR: keys.map((key) => {
@@ -595,15 +578,6 @@ export async function findSubjectsTold(
         distinct: ['squadOwnerInvitationId', 'inviteCode'],
         select: { squadOwnerInvitationId: true, inviteCode: true },
       })).map((row) => ({ kind, squadOwnerInvitationId: row.squadOwnerInvitationId, inviteCode: row.inviteCode }));
-    case EmailSubjectKind.OWNER_INVITATION:
-      return (await db.emailSubjectOwnerInvitation.findMany({
-        where: { templateKey, OR: abouts.map((about) => {
-          const s = matchOf(EmailSubjectKind.OWNER_INVITATION, about);
-          return { squadOwnerInvitationId: s.squadOwnerInvitationId };
-        }) },
-        distinct: ['squadOwnerInvitationId'],
-        select: { squadOwnerInvitationId: true },
-      })).map((row) => ({ kind, squadOwnerInvitationId: row.squadOwnerInvitationId }));
     case EmailSubjectKind.PASSWORD_RESET_TOKEN:
       return (await db.emailSubjectPasswordResetToken.findMany({
         where: { templateKey, OR: abouts.map((about) => {

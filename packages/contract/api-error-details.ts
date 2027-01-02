@@ -10,7 +10,7 @@
  */
 import type { ApiErrorCode } from './api-error-codes';
 import type { AssertTrue } from './assert-never';
-import type { AccountEmailRefusalDetails, AccountUsernameRefusalDetails, AdminOverrideNoteRefusalDetails, ClutchCardsRunningDetails, EntryNameRefusalDetails, EntryTiebreakerRefusalDetails, LeagueCodeRefusalDetails, LeagueMemberRefusalDetails, LocaleRefusalDetails, PlanFeatureRefusalDetails, PlanLimitRefusalDetails, PlayoffTierTooSmallDetails, ProfileFirstSourcesRefusalDetails, ProviderSwitchNotReadyDetails, SquadNameRefusalDetails, SyncFindingWaiveNoteRefusalDetails, TierProfileLayoutRefusalDetails, TimeZoneRefusalDetails } from './generated/hey-api/types.gen';
+import type { AccountEmailRefusalDetails, AccountUsernameRefusalDetails, AdminOverrideNoteRefusalDetails, ClutchCardsRunningDetails, EntryNameRefusalDetails, EntryTiebreakerRefusalDetails, InvitationDailyLimitDetails, LeagueCodeRefusalDetails, LeagueMemberRefusalDetails, LocaleRefusalDetails, PlanFeatureRefusalDetails, PlanLimitRefusalDetails, PlayoffTierTooSmallDetails, ProfileFirstSourcesRefusalDetails, ProviderSwitchNotReadyDetails, SquadNameRefusalDetails, SyncFindingWaiveNoteRefusalDetails, TierProfileLayoutRefusalDetails, TimeZoneRefusalDetails } from './generated/hey-api/types.gen';
 
 export interface ApiErrorDetailsByCode {
   ACCOUNT_EMAIL_TAKEN: AccountEmailRefusalDetails;
@@ -24,6 +24,7 @@ export interface ApiErrorDetailsByCode {
   LEAGUE_CODE_CONFLICT: LeagueCodeRefusalDetails;
   LEAGUE_CODE_RESERVED: LeagueCodeRefusalDetails;
   LEAGUE_FEATURE_SWITCHED_OFF: PlanFeatureRefusalDetails;
+  LEAGUE_INVITATION_DAILY_LIMIT_REACHED: InvitationDailyLimitDetails;
   LOCALE_UNKNOWN: LocaleRefusalDetails;
   PLAN_FEATURE_NOT_INCLUDED: PlanFeatureRefusalDetails;
   PLAN_SPORTS_LEAGUE_LIMIT_REACHED: PlanLimitRefusalDetails;
@@ -71,6 +72,7 @@ const DETAILED_ERROR_CODES: Readonly<Record<DetailedErrorCode, true>> = {
   LEAGUE_CODE_CONFLICT: true,
   LEAGUE_CODE_RESERVED: true,
   LEAGUE_FEATURE_SWITCHED_OFF: true,
+  LEAGUE_INVITATION_DAILY_LIMIT_REACHED: true,
   LOCALE_UNKNOWN: true,
   PLAN_FEATURE_NOT_INCLUDED: true,
   PLAN_SPORTS_LEAGUE_LIMIT_REACHED: true,

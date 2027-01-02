@@ -1,3 +1,4 @@
+import { refusalOf } from '@/features/shared/ui';
 import { useLeagueInvitationsQuery } from './use-league-invitations-query';
 import { InvitesPageInvitePeopleSection } from './invites-page-invite-people-section';
 import { InvitesPageWaitingInvitesSection } from './invites-page-waiting-invites-section';
@@ -25,6 +26,7 @@ export function LeagueInvitations({ isInactiveLeague, leagueId }: LeagueInvitati
   // The invitations arrive newest first, and the API names the join link to share (#3140).
   const invitations = invitationsQuery.data?.invitations;
   const joinLinkId = invitationsQuery.data?.joinLinkId ?? null;
+  const sendRefusal = refusalOf('InvitationSendRefusal', invitationsQuery.data?.sendRefusal ?? null);
   const joinLink = invitations?.find((invitation) => invitation.id === joinLinkId);
 
   return (
@@ -33,10 +35,12 @@ export function LeagueInvitations({ isInactiveLeague, leagueId }: LeagueInvitati
         isInactiveLeague={isInactiveLeague}
         joinLink={joinLink}
         leagueId={leagueId}
+        sendRefusal={sendRefusal}
       />
       <InvitesPageWaitingInvitesSection
         isInactiveLeague={isInactiveLeague}
         leagueId={leagueId}
+        sendRefusal={sendRefusal}
       />
     </div>
   );

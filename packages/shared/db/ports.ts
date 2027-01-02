@@ -34,7 +34,6 @@ import type {
   LeagueStatus,
   SquadMembership,
   SquadOwnerInvitation,
-  SquadOwnerInvitationCreatedIn,
   User, EventEmailDelivery, LeagueFeatureSwitch, TimeFormat, ColorScheme, UserStatus, UserStatusMove, PredictionVoidReason, ContestType,
   ContestReach,
   SlotFinishReach,
@@ -943,10 +942,11 @@ export interface SquadOwnerInvitationRepository {
     email: string,
   ): Promise<SquadOwnerInvitation | null>;
   /**
-   * Writes a new owner invitation in the status it starts in, for sending an invite or a replacement.
+   * Writes a new owner invitation in `SQUAD_OWNER_INVITATION_INITIAL_STATUS` (PENDING), for sending an
+   * invite or a replacement.
    */
   create(
-    invitation: Omit<SquadOwnerInvitation, 'id' | 'createdAt' | 'updatedAt' | 'status'> & { status: SquadOwnerInvitationCreatedIn },
+    invitation: Omit<SquadOwnerInvitation, 'id' | 'createdAt' | 'updatedAt' | 'status' | 'acceptedAt' | 'acceptedBy'>,
   ): Promise<SquadOwnerInvitation>;
   /**
    * Moves a PENDING invitation to REVOKED in one guarded write (#2981). Null when it is no longer

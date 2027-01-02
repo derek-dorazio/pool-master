@@ -6,6 +6,7 @@ import { bindApiMocks } from '@/test/msw-api';
 import type { SquadDto } from '@/lib/api';
 import { useMyTeamOwners } from './use-my-team-owners';
 import { teamReads } from './use-league-squads-query';
+import { leagueInvitationReads } from './use-league-invitations-query';
 import { teamOwnerInvitationReads } from './use-team-owner-invitations-query';
 import { leagueContextReadsOfEveryLeague } from '@/features/leagues/league-cache';
 import { leagueMemberReads } from '@/features/leagues/use-league-members-query';
@@ -60,7 +61,7 @@ describe('useMyTeamOwners', () => {
     revokeSquadOwnerInvitationMock.mockReset();
   });
 
-  it('clears the invite email after a co-owner invite and refreshes the league\'s members and context, since an existing user joins at once', async () => {
+  it('clears the invite email after a co-owner invite and refreshes the league\'s two invitation lists only, since nobody joins until they accept', async () => {
     createSquadOwnerInvitationMock.mockResolvedValue(invitation);
     const { result, invalidatedKeys } = renderOwners();
 
@@ -70,14 +71,7 @@ describe('useMyTeamOwners', () => {
     });
 
     expect(result.current.coOwnerEmail).toBe('');
-    expect(invalidatedKeys()).toEqual(
-      expect.arrayContaining([
-        ...leagueContextReadsOfEveryLeague(),
-        ...leagueMemberReads('league-1'),
-        ...teamReads('league-1'),
-        ...teamOwnerInvitationReads('league-1'),
-      ]),
-    );
+    expect(invalidatedKeys()).toEqual([...teamOwnerInvitationReads('league-1'), ...leagueInvitationReads('league-1')]);
   });
 
   it('closes the replace form after replacing an owner and refreshes the league\'s members and context, since the replaced owner leaves the league', async () => {

@@ -34,6 +34,7 @@ export const EMAIL_TEMPLATE_DEFINITIONS = {
     keepsContent: true,
     sendWithinMs: null,
     scope: EmailTemplateScope.LEAGUE,
+    countsTowardsInvitationLimit: true,
   },
   [EmailTemplateKey.LEAGUE_JOIN_SUCCESS]: {
     code: EmailTemplateKey.LEAGUE_JOIN_SUCCESS,
@@ -44,26 +45,18 @@ export const EMAIL_TEMPLATE_DEFINITIONS = {
     keepsContent: true,
     sendWithinMs: null,
     scope: EmailTemplateScope.LEAGUE,
+    countsTowardsInvitationLimit: false,
   },
   [EmailTemplateKey.SQUAD_OWNER_INVITE]: {
     code: EmailTemplateKey.SQUAD_OWNER_INVITE,
-    description: 'Invites someone with no account to co-own a team.',
+    description: 'Invites someone to co-own a team, or to own one.',
     category: EmailCategory.MEMBERSHIP,
     planFeature: null,
     settingsSwitch: true,
     keepsContent: true,
     sendWithinMs: null,
     scope: EmailTemplateScope.LEAGUE,
-  },
-  [EmailTemplateKey.SQUAD_OWNER_ADDED]: {
-    code: EmailTemplateKey.SQUAD_OWNER_ADDED,
-    description: 'Tells someone with an account they now own or co-own a team.',
-    category: EmailCategory.MEMBERSHIP,
-    planFeature: null,
-    settingsSwitch: true,
-    keepsContent: true,
-    sendWithinMs: null,
-    scope: EmailTemplateScope.LEAGUE,
+    countsTowardsInvitationLimit: true,
   },
   [EmailTemplateKey.CONTEST_ENTRY_COMPLETED]: {
     code: EmailTemplateKey.CONTEST_ENTRY_COMPLETED,
@@ -74,6 +67,7 @@ export const EMAIL_TEMPLATE_DEFINITIONS = {
     keepsContent: true,
     sendWithinMs: null,
     scope: EmailTemplateScope.LEAGUE,
+    countsTowardsInvitationLimit: false,
     bracketRoundsShown: 3,
   },
   [EmailTemplateKey.CONTEST_STARTED_SUMMARY]: {
@@ -85,6 +79,7 @@ export const EMAIL_TEMPLATE_DEFINITIONS = {
     keepsContent: true,
     sendWithinMs: null,
     scope: EmailTemplateScope.LEAGUE,
+    countsTowardsInvitationLimit: false,
   },
   [EmailTemplateKey.CONTEST_ENTRY_REMINDER]: {
     code: EmailTemplateKey.CONTEST_ENTRY_REMINDER,
@@ -95,6 +90,7 @@ export const EMAIL_TEMPLATE_DEFINITIONS = {
     keepsContent: true,
     sendWithinMs: null,
     scope: EmailTemplateScope.LEAGUE,
+    countsTowardsInvitationLimit: false,
     graceMinutes: 60,
     quietHoursAfterOpened: 6,
     closingTimeGivenWithinHours: 24,
@@ -110,6 +106,7 @@ export const EMAIL_TEMPLATE_DEFINITIONS = {
     keepsContent: true,
     sendWithinMs: null,
     scope: EmailTemplateScope.LEAGUE,
+    countsTowardsInvitationLimit: false,
   },
   [EmailTemplateKey.CONTEST_OPENED]: {
     code: EmailTemplateKey.CONTEST_OPENED,
@@ -120,6 +117,7 @@ export const EMAIL_TEMPLATE_DEFINITIONS = {
     keepsContent: true,
     sendWithinMs: null,
     scope: EmailTemplateScope.LEAGUE,
+    countsTowardsInvitationLimit: false,
   },
   [EmailTemplateKey.CONTEST_STANDINGS]: {
     code: EmailTemplateKey.CONTEST_STANDINGS,
@@ -130,6 +128,7 @@ export const EMAIL_TEMPLATE_DEFINITIONS = {
     keepsContent: true,
     sendWithinMs: null,
     scope: EmailTemplateScope.LEAGUE,
+    countsTowardsInvitationLimit: false,
     graceMinutes: 60,
     leadersShown: 10,
   },
@@ -142,6 +141,7 @@ export const EMAIL_TEMPLATE_DEFINITIONS = {
     keepsContent: true,
     sendWithinMs: null,
     scope: EmailTemplateScope.LEAGUE,
+    countsTowardsInvitationLimit: false,
     leadersShown: 10,
   },
   [EmailTemplateKey.CONTEST_EVENT_CHANGED]: {
@@ -154,6 +154,7 @@ export const EMAIL_TEMPLATE_DEFINITIONS = {
     keepsContent: true,
     sendWithinMs: null,
     scope: EmailTemplateScope.LEAGUE,
+    countsTowardsInvitationLimit: false,
   },
   [EmailTemplateKey.EVENT_NOTICE]: {
     code: EmailTemplateKey.EVENT_NOTICE,
@@ -164,6 +165,7 @@ export const EMAIL_TEMPLATE_DEFINITIONS = {
     keepsContent: true,
     sendWithinMs: null,
     scope: EmailTemplateScope.LEAGUE,
+    countsTowardsInvitationLimit: false,
     comingUpDays: 10,
     readyDays: 7,
   },
@@ -176,6 +178,7 @@ export const EMAIL_TEMPLATE_DEFINITIONS = {
     keepsContent: true,
     sendWithinMs: null,
     scope: EmailTemplateScope.LEAGUE,
+    countsTowardsInvitationLimit: false,
     hoursBeforeClose: 48,
     quietHoursAfterCreated: 6,
   },
@@ -188,6 +191,7 @@ export const EMAIL_TEMPLATE_DEFINITIONS = {
     keepsContent: true,
     sendWithinMs: null,
     scope: EmailTemplateScope.PLATFORM,
+    countsTowardsInvitationLimit: false,
     daysBefore: 7,
   },
   [EmailTemplateKey.SLOT_RESETTLED_AUTOMATICALLY]: {
@@ -199,6 +203,7 @@ export const EMAIL_TEMPLATE_DEFINITIONS = {
     keepsContent: true,
     sendWithinMs: null,
     scope: EmailTemplateScope.PLATFORM,
+    countsTowardsInvitationLimit: false,
   },
   [EmailTemplateKey.PASSWORD_RESET]: {
     code: EmailTemplateKey.PASSWORD_RESET,
@@ -210,6 +215,7 @@ export const EMAIL_TEMPLATE_DEFINITIONS = {
     // A reset email is never sent after its link is dead.
     sendWithinMs: RESET_LINK_MINUTES * MINUTE_MS,
     scope: EmailTemplateScope.PLATFORM,
+    countsTowardsInvitationLimit: false,
     linkMinutes: RESET_LINK_MINUTES,
   },
   [EmailTemplateKey.PASSWORD_CHANGED]: {
@@ -221,6 +227,7 @@ export const EMAIL_TEMPLATE_DEFINITIONS = {
     keepsContent: true,
     sendWithinMs: null,
     scope: EmailTemplateScope.PLATFORM,
+    countsTowardsInvitationLimit: false,
   },
   [EmailTemplateKey.EMAIL_CHANGED]: {
     code: EmailTemplateKey.EMAIL_CHANGED,
@@ -233,6 +240,7 @@ export const EMAIL_TEMPLATE_DEFINITIONS = {
     keepsContent: false,
     sendWithinMs: UNDO_LINK_DAYS * DAY_MS,
     scope: EmailTemplateScope.PLATFORM,
+    countsTowardsInvitationLimit: false,
     undoLinkDays: UNDO_LINK_DAYS,
   },
   [EmailTemplateKey.EMAIL_TEST]: {
@@ -244,6 +252,7 @@ export const EMAIL_TEMPLATE_DEFINITIONS = {
     keepsContent: true,
     sendWithinMs: null,
     scope: EmailTemplateScope.PLATFORM,
+    countsTowardsInvitationLimit: false,
   },
   [EmailTemplateKey.YEAR_IN_REVIEW]: {
     code: EmailTemplateKey.YEAR_IN_REVIEW,
@@ -254,6 +263,7 @@ export const EMAIL_TEMPLATE_DEFINITIONS = {
     keepsContent: true,
     sendWithinMs: null,
     scope: EmailTemplateScope.LEAGUE,
+    countsTowardsInvitationLimit: false,
   },
   [EmailTemplateKey.EVENT_WEEKLY_DIGEST]: {
     code: EmailTemplateKey.EVENT_WEEKLY_DIGEST,
@@ -265,6 +275,7 @@ export const EMAIL_TEMPLATE_DEFINITIONS = {
     keepsContent: true,
     sendWithinMs: null,
     scope: EmailTemplateScope.LEAGUE,
+    countsTowardsInvitationLimit: false,
     windowDays: 14,
     weekDays: 7,
   },
@@ -277,6 +288,7 @@ export const EMAIL_TEMPLATE_DEFINITIONS = {
     keepsContent: true,
     sendWithinMs: null,
     scope: EmailTemplateScope.LEAGUE,
+    countsTowardsInvitationLimit: false,
     atOncePerDay: 3,
   },
   [EmailTemplateKey.CONTEST_EXPANDED]: {
@@ -289,6 +301,7 @@ export const EMAIL_TEMPLATE_DEFINITIONS = {
     keepsContent: true,
     sendWithinMs: null,
     scope: EmailTemplateScope.LEAGUE,
+    countsTowardsInvitationLimit: false,
   },
   [EmailTemplateKey.LEAGUE_PLAN_PREVIEW_ENDING]: {
     code: EmailTemplateKey.LEAGUE_PLAN_PREVIEW_ENDING,
@@ -300,6 +313,7 @@ export const EMAIL_TEMPLATE_DEFINITIONS = {
     keepsContent: true,
     sendWithinMs: null,
     scope: EmailTemplateScope.LEAGUE,
+    countsTowardsInvitationLimit: false,
     reminderDaysBefore: [30, 7, 1],
   },
   [EmailTemplateKey.CONTEST_RESULTS_CORRECTED]: {
@@ -312,5 +326,6 @@ export const EMAIL_TEMPLATE_DEFINITIONS = {
     keepsContent: true,
     sendWithinMs: null,
     scope: EmailTemplateScope.LEAGUE,
+    countsTowardsInvitationLimit: false,
   },
 } as const satisfies { [Code in EmailTemplateKey]: EmailTemplateDefinitionOf<Code> };

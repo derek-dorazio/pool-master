@@ -66,7 +66,6 @@ export interface ModelOwners {
   EmailSubjectLeagueInvitationCode: 'email';
   EmailSubjectLeagueInvitation: 'email';
   EmailSubjectOwnerInvitationCode: 'email';
-  EmailSubjectOwnerInvitation: 'email';
   EmailSubjectPasswordResetToken: 'email';
   EmailSubjectEmailChangeUndoToken: 'email';
   EmailSubjectLeagueYear: 'email';

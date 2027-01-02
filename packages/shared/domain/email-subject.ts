@@ -11,7 +11,6 @@ export type EmailSubject =
   | { kind: typeof EmailSubjectKind.LEAGUE_INVITATION_CODE; leagueInvitationId: string; inviteCode: string }
   | { kind: typeof EmailSubjectKind.LEAGUE_INVITATION; leagueInvitationId: string }
   | { kind: typeof EmailSubjectKind.OWNER_INVITATION_CODE; squadOwnerInvitationId: string; inviteCode: string }
-  | { kind: typeof EmailSubjectKind.OWNER_INVITATION; squadOwnerInvitationId: string }
   | { kind: typeof EmailSubjectKind.PASSWORD_RESET_TOKEN; passwordResetTokenId: string }
   | { kind: typeof EmailSubjectKind.EMAIL_CHANGE_UNDO_TOKEN; emailChangeUndoTokenId: string }
   | { kind: typeof EmailSubjectKind.LEAGUE_YEAR; leagueId: string; championshipYear: number }

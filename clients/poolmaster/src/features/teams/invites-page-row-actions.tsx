@@ -6,12 +6,15 @@ import {
   showToast,
   actionOf,
   type ActionData,
+  type StatedRefusal,
 } from '@/features/shared/ui';
 import type { InviteRow } from './invites-page-helpers';
 import { leagueInvitationReads } from './use-league-invitations-query';
+import { teamOwnerInvitationReads } from './use-team-owner-invitations-query';
 
 const resendInviteWrite = apiWrite(resendLeagueInvitationMutation, {
-  invalidates: (_answer, request) => leagueInvitationReads(request.path.id),
+  // A resend counts towards the one limit both lists state.
+  invalidates: (_answer, request) => [...leagueInvitationReads(request.path.id), ...teamOwnerInvitationReads(request.path.id)],
   // A refused resend can still have replaced the code: it is replaced before the email is sent.
   rereadsWhenRefused: (request) => leagueInvitationReads(request.path.id),
   saved: (_answer, _request, shown: { inviteLabel: string }) => ({
@@ -40,7 +43,7 @@ async function copyInviteLink({ id, link }: InviteRow) {
  * The "⋯" on an invite's row: copy its link (not once it has expired, as it no longer works),
  * resend an email invite with a new link, or cancel the invite after asking. Each ends in a toast.
  */
-export function inviteRowActions(row: InviteRow, { isInactiveLeague, leagueId, onCancel }: { isInactiveLeague: boolean; leagueId: string; onCancel: (row: InviteRow) => void }): ActionData[] {
+export function inviteRowActions(row: InviteRow, { isInactiveLeague, leagueId, onCancel, sendRefusal }: { isInactiveLeague: boolean; leagueId: string; onCancel: (row: InviteRow) => void; sendRefusal: StatedRefusal | null }): ActionData[] {
   const { id, invitation, label } = row;
   const testPrefix = `league-waiting-invites-actions-${id}`;
   return [
@@ -50,6 +53,7 @@ export function inviteRowActions(row: InviteRow, { isInactiveLeague, leagueId, o
       ? [actionOf.runs({
           action: { write: resendInviteWrite, request: { path: { id: leagueId, invitationId: id } }, shown: { inviteLabel: label } },
           label: displayString('page.teams.rowActionsResend'),
+          refusal: sendRefusal,
           testId: `${testPrefix}-resend`,
         })]
       : []),
