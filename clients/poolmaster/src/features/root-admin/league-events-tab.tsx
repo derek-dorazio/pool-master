@@ -1,67 +1,119 @@
-import { useMemo, useState } from 'react';
-import { DataGrid, QueryState, SectionCard } from '@/features/shared/ui';
-import { extractErrorMessage } from '@/lib/errors';
-import { defaultSeasonId, leagueEventColumns } from './league-event-columns';
+import { SportEventReleaseModeOrder, SportEventStatusOrder, SportLeagueIssueTypeOrder, type SportEventReleaseMode, type SportLeagueIssueType } from '@poolmaster/contract';
+import { displayString, enumLabel, eventNameLabel } from '@poolmaster/contract/display-strings';
 import { useSportLeagueSeasonsQuery } from '@/features/contests/use-sport-league-seasons';
+import { ListSection, QueryState, type DataGridColumns } from '@/features/shared/ui';
+import { listSportLeagueEventOverviewsOptions, type ListSportLeagueEventOverviewsResponse, type SportLeagueDto, type SportLeagueEventOverviewDto, type SportLeagueSeasonDto } from '@/lib/api';
 import { useLeaguePage } from './league-page-context';
 import { LeagueSyncsCard } from './league-syncs-card';
 import { buildSportEventPath } from './manage-navigation';
-import { SyncRunByIdDialog } from './sync-run-by-id-dialog';
-import { useSportLeagueEventOverviewsQuery } from './use-sport-league-page';
+
+/** The Events list's columns: Season lists the league's Seasons by name and opens on the current one. */
+function columnsFor(seasons: readonly SportLeagueSeasonDto[], currentSeasonId: string | null): DataGridColumns<SportLeagueEventOverviewDto> {
+  return [
+    {
+      id: 'name',
+      accessorFn: (event) => eventNameLabel(event),
+      header: displayString('page.rootAdmin.leagueEventsName'),
+      meta: { info: displayString('page.rootAdmin.leagueEventsNameInfo'), pinned: 'start', type: { kind: 'name' } },
+    },
+    {
+      id: 'issues',
+      accessorFn: ({ issues }) => issues.map(({ type }) => type),
+      header: displayString('page.rootAdmin.leagueEventsIssues'),
+      enableSorting: false,
+      meta: {
+        info: displayString('page.rootAdmin.leagueEventsIssuesInfo'),
+        type: { kind: 'enum', manyPerCell: true, order: SportLeagueIssueTypeOrder, label: (type) => enumLabel('SportLeagueIssueType', type as SportLeagueIssueType) },
+      },
+    },
+    {
+      accessorKey: 'status',
+      header: displayString('page.rootAdmin.leagueEventsStatus'),
+      meta: { info: displayString('page.rootAdmin.leagueEventsStatusInfo'), type: { kind: 'status', enumName: 'SportEventStatus', order: SportEventStatusOrder } },
+    },
+    {
+      accessorKey: 'startDate',
+      header: displayString('page.rootAdmin.leagueEventsStarts'),
+      meta: { info: displayString('page.rootAdmin.leagueEventsStartsInfo'), type: { kind: 'datetime', direction: 'both' } },
+    },
+    {
+      id: 'season',
+      accessorKey: 'sportLeagueSeasonId',
+      header: displayString('page.rootAdmin.leagueEventsSeason'),
+      meta: {
+        info: displayString('page.rootAdmin.leagueEventsSeasonInfo'),
+        type: {
+          kind: 'enum',
+          values: seasons.map(({ id, name }) => ({ value: id, label: name })),
+          initial: currentSeasonId === null ? undefined : [currentSeasonId],
+        },
+      },
+    },
+    {
+      accessorKey: 'releaseMode',
+      header: displayString('page.rootAdmin.leagueEventsRelease'),
+      meta: {
+        info: displayString('page.rootAdmin.leagueEventsReleaseInfo'),
+        type: { kind: 'enum', order: SportEventReleaseModeOrder, label: (mode) => enumLabel('SportEventReleaseMode', mode as SportEventReleaseMode, { form: 'short' }) },
+      },
+    },
+    {
+      accessorKey: 'releaseAt',
+      header: displayString('page.rootAdmin.leagueEventsReleaseDate'),
+      meta: { info: displayString('page.rootAdmin.leagueEventsReleaseDateInfo'), type: { kind: 'datetime', direction: 'both' } },
+    },
+    {
+      accessorKey: 'fieldSize',
+      header: displayString('page.rootAdmin.leagueEventsField'),
+      meta: { info: displayString('page.rootAdmin.leagueEventsFieldInfo'), type: { kind: 'number' } },
+    },
+    {
+      accessorKey: 'lastSyncedAt',
+      header: displayString('page.rootAdmin.leagueEventsLastSynced'),
+      meta: { info: displayString('page.rootAdmin.leagueEventsLastSyncedInfo'), type: { kind: 'datetime', direction: 'past' } },
+    },
+  ];
+}
 
 /**
- * The League page's Events tab (#1866): the syncs that feed the league's events, then every event
- * of every Season in one grid, opening on the current Season. A row opens its event page; New test
- * event makes one on a test slot (#2004).
+ * The League page's Events view (#1866): the syncs that feed the league's events, then every event
+ * of every Season, opening on the current one. A row opens its event page.
  */
 export function LeagueEventsTab() {
   const { sportLeague } = useLeaguePage();
-  const eventsQuery = useSportLeagueEventOverviewsQuery(sportLeague.id);
-  const [openSyncRunId, setOpenSyncRunId] = useState<string | null>(null);
   const seasonsQuery = useSportLeagueSeasonsQuery(sportLeague.id);
-  const events = eventsQuery.data;
-  const columns = useMemo(
-    () => leagueEventColumns({
-      initialSeasonId: defaultSeasonId(events ?? [], sportLeague.currentSeasonId),
-      onOpenSyncRun: setOpenSyncRunId,
-      seasons: seasonsQuery.data ?? [],
-      sportUrlSegment: sportLeague.sportUrlSegment,
-    }),
-    [events, seasonsQuery.data, sportLeague.currentSeasonId, sportLeague.sportUrlSegment],
-  );
-
   return (
-    <div className="space-y-6" data-testid="root-admin-league-events-tab">
+    <>
       <LeagueSyncsCard sportLeagueId={sportLeague.id} />
-      <SectionCard
-        headingLevel={3}
-        padded
-        testId="root-admin-league-events"
-        title="Events"
+      <QueryState
+        error={displayString('page.rootAdmin.leagueEventsFailed')}
+        loading={displayString('page.rootAdmin.leagueEventsLoading')}
+        query={seasonsQuery}
+        size="tile"
+        testId="root-admin-league-events-seasons"
       >
-        <QueryState
-          error={extractErrorMessage(eventsQuery.error, { fallback: 'We could not load the events right now.' })}
-          loading="Loading events..."
-          query={eventsQuery}
-          testId="root-admin-league-events-state"
-        >
-          {(loaded) => (
-            <DataGrid
-              columns={columns}
-              data={loaded}
-              emptyMessage="No events yet."
-              rowNoun="page.shared.gridRowEvent"
-              filterTestIdPrefix="root-admin-league-events-filter"
-              getRowId={(event) => event.id}
-              getRowLink={(event) => buildSportEventPath(sportLeague.sportUrlSegment, event.id)}
-              rowTestId={(event) => `root-admin-league-event-${event.id}`}
-              tableTestId="root-admin-league-events-table"
-              urlKey="events"
-            />
-          )}
-        </QueryState>
-      </SectionCard>
-      {openSyncRunId === null ? null : <SyncRunByIdDialog onClose={() => setOpenSyncRunId(null)} syncRunId={openSyncRunId} />}
-    </div>
+        {(seasons) => <EventsSection seasons={seasons} sportLeague={sportLeague} />}
+      </QueryState>
+    </>
+  );
+}
+
+function EventsSection({ seasons, sportLeague }: { seasons: readonly SportLeagueSeasonDto[]; sportLeague: SportLeagueDto }) {
+  return (
+    <ListSection
+      columns={columnsFor(seasons, sportLeague.currentSeasonId)}
+      empty={displayString('page.rootAdmin.leagueEventsNone')}
+      failed={displayString('page.rootAdmin.leagueEventsFailed')}
+      loading={displayString('page.rootAdmin.leagueEventsLoading')}
+      read={{
+        ...listSportLeagueEventOverviewsOptions({ path: { sportLeagueId: sportLeague.id } }),
+        select: ({ events }: ListSportLeagueEventOverviewsResponse) => events,
+      }}
+      row={{ to: ({ id }) => buildSportEventPath(sportLeague.sportUrlSegment, id) }}
+      rowNoun="page.shared.gridRowEvent"
+      testId="root-admin-league-events"
+      title={displayString('page.rootAdmin.leagueEventsTitle')}
+      urlKey="events"
+    />
   );
 }

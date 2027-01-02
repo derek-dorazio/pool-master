@@ -406,31 +406,6 @@ describe('useActivity', () => {
     expect(mocks.listActivity).toHaveBeenCalledTimes(3);
   });
 
-  it('keeps its jobs but reads nothing while its tab is closed, and reads once when the tab opens again', async () => {
-    seed();
-    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    const { result, rerender } = renderHook(({ open }) => useActivity(null, { open }), {
-      initialProps: { open: true },
-      wrapper: ({ children }) => <QueryClientProvider client={client}>{children}</QueryClientProvider>,
-    });
-    const span = { kind: 'calendar', period: 'yesterday' } as const;
-    const filters = [{ id: 'started', value: { kind: 'date', span, from: Date.parse('2026-11-18T00:00:00.000Z'), to: Date.parse('2026-11-18T23:59:59.999Z'), timeZone: 'UTC', match: 'overlaps' } }];
-    act(() => result.current.onFiltersChange(filters));
-    await waitFor(() => expect(result.current.query.isSuccess).toBe(true));
-    const jobs = result.current.query.data?.jobs;
-
-    rerender({ open: false });
-    act(() => { window.dispatchEvent(new Event('visibilitychange')); });
-    expect(result.current.query.data?.jobs).toEqual(jobs);
-    expect(mocks.listActivity).toHaveBeenCalledTimes(1);
-
-    rerender({ open: true });
-    act(() => result.current.onFiltersChange(filters));
-    await waitFor(() => expect(mocks.listActivity).toHaveBeenCalledTimes(2));
-    await waitFor(() => expect(client.isFetching()).toBe(0));
-    expect(mocks.listActivity).toHaveBeenCalledTimes(2);
-  });
-
   it('reads to the Started filter\'s last instant, and does not read again when the same window is reported twice', async () => {
     seed();
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });

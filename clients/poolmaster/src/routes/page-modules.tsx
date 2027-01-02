@@ -97,6 +97,7 @@ export const PAGE_MODULES: Record<PageKey, () => Promise<LoadedRoute>> = {
   manageEventRounds: () => import('@/features/root-admin/event-rounds-tab').then((module) => ({ Component: module.EventRoundsTab })),
   manageEventContests: () => import('@/features/root-admin/event-contests-tab').then((module) => ({ Component: module.EventContestsTab })),
   manageEventActivity: () => import('@/features/root-admin/event-activity-tab').then((module) => ({ Component: module.EventActivityTab })),
+  manageEventSettings: () => import('@/features/root-admin/event-settings-tab').then((module) => ({ Component: module.EventSettingsTab })),
   manageParticipantLink: () => import('@/features/root-admin/participant-link-redirect').then((module) => ({ Component: module.ParticipantLinkRedirect })),
   manageCustomerLeagues: () => import('@/features/root-admin/root-admin-customer-leagues-page').then((module) => ({ Component: module.RootAdminCustomerLeaguesPage })),
   manageCustomerUsers: () => import('@/features/root-admin/root-admin-customer-users-page').then((module) => ({ Component: module.RootAdminCustomerUsersPage })),

@@ -57,6 +57,7 @@ export type SharedEnums = {
   PickWindow: Enums.PickWindow;
   LeagueChangeRefusal: Enums.LeagueChangeRefusal;
   LeagueDeleteRefusal: Enums.LeagueDeleteRefusal;
+  EventChangeRefusal: Enums.EventChangeRefusal;
   SlotWindowRefusal: Enums.SlotWindowRefusal;
   SquadChangeRefusal: Enums.SquadChangeRefusal;
   SlotPicksRefusal: Enums.SlotPicksRefusal;

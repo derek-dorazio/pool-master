@@ -1,21 +1,5 @@
-import { enumLabel } from '@poolmaster/contract/display-strings';
-import type { SportLeagueParticipantDto, SportEventDto } from '@/lib/api';
+import type { SportLeagueParticipantDto } from '@/lib/api';
 import type { AssertTrue } from '@poolmaster/contract';
-
-/**
- * plans/124 §6.3 / §6.4 — shared, pure helpers for the golf admin hub, tournament
- * list, create, and Tournament Home screens. All functions here are pure and
- * unit-tested in sport-admin-utils.test.ts, mirroring root-admin-sync-utils.ts.
- */
-
-// #236: the golf screens read the shared SportEvent and its rounds, not golf projections.
-export type SportEventDtoStatus = SportEventDto['status'];
-
-// --- Status (SportEventStatus) ---
-
-export function formatSportEventStatus(status: SportEventDtoStatus): string {
-  return enumLabel('SportEventStatus', status);
-}
 
 // --- Player status (Participant.status) ---
 

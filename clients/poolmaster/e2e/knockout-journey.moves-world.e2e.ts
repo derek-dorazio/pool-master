@@ -176,7 +176,8 @@ test('act 1: the root admin finds the loaded NBA playoffs released for contests,
   await test.step('the playoffs are released for contests and their automatic tiers are locked', async () => {
     const { eventId, field } = requireJourney();
     await page.goto(`/manage/sports/basketball/events/${eventId}`);
-    await expect(page.getByTestId('root-admin-event-release-chip')).toHaveCount(0);
+    await expect(page.getByTestId('root-admin-event-page-header-status')).toBeVisible();
+    await expect(page.getByTestId('root-admin-event-release')).toHaveCount(0);
     await page.goto(`/manage/sports/basketball/events/${eventId}/field`);
     for (const row of field) await expect(page.getByTestId(`root-admin-event-field-row-${row.id}`)).toBeVisible();
     await expect(page.getByTestId('root-admin-tier-auto-tiers')).toHaveCount(0);

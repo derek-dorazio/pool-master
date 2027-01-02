@@ -5,19 +5,23 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Navigate, Route, Routes, useLocation } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
-import { EventNameSetBy } from '@poolmaster/contract';
+import { EventChangeRefusal, EventNameSetBy } from '@poolmaster/contract';
+import { enumLabel } from '@poolmaster/contract/display-strings';
+import { listContestEventsQueryKey, listSportLeagueEventOverviewsQueryKey } from '@/lib/api';
 import type {
   ActivityJobDto,
   SportEventContestDto,
   SportEventOverviewDto,
-  SportLeagueOverviewDto,
 } from '@/lib/api';
+import { Toaster } from '@/features/shared/ui';
+import { errorCodeMessage } from '@/lib/errors';
 import { bindApiMocks } from '@/test/msw-api';
 import { EventActivityTab } from './event-activity-tab';
 import { EventContestsTab } from './event-contests-tab';
 import { EventFieldTab } from './event-field-tab';
 import { EventPageLayout } from './event-page-layout';
 import { EventRoundsTab } from './event-rounds-tab';
+import { EventSettingsTab } from './event-settings-tab';
 import { EventSlotsTab } from './event-slots-tab';
 import {
   passingReleaseChecks,
@@ -25,13 +29,12 @@ import {
   sportEventFixture,
   sportEventOverviewFixture,
   sportEventRoundFixture,
-  syncProvidersFixture,
-  sportLeagueFixture,
   tierFixture,
 } from './sport-test-fixtures';
 
-// The root admin's Event page (#1890): the header and its chips, the tab set, the ⚙ and Release
-// checks dialogs, and the Contests, Activity and Rounds and matches tabs' grids.
+// The root admin's Event page (#1890, #4232): the header, what needs a root admin, the views, the
+// Settings view's release, details and automatic lifecycle, and the Contests, Activity and Rounds
+// and matches views' lists.
 
 const {
   getEventMock,
@@ -42,9 +45,6 @@ const {
   listEventRoundsMock,
   listEventSlotTiersMock,
   listEventPlayerFieldMock,
-  listSportLeagueOverviewsMock,
-  listSportLeaguesMock,
-  listPlatformTierProfilesMock,
   mockLogger,
   refreshEventParticipantsMock,
   releaseEventMock,
@@ -63,9 +63,6 @@ const {
     listEventRoundsMock: vi.fn(),
     listEventSlotTiersMock: vi.fn(),
     listEventPlayerFieldMock: vi.fn(),
-    listSportLeagueOverviewsMock: vi.fn(),
-    listSportLeaguesMock: vi.fn(),
-    listPlatformTierProfilesMock: vi.fn(),
     mockLogger: logger,
     refreshEventParticipantsMock: vi.fn(),
     releaseEventMock: vi.fn(),
@@ -84,9 +81,6 @@ bindApiMocks({
   listEventRounds: listEventRoundsMock,
   listEventSlotTiers: listEventSlotTiersMock,
   listEventPlayerField: listEventPlayerFieldMock,
-  listSportLeagueOverviews: listSportLeagueOverviewsMock,
-  listSportLeagues: listSportLeaguesMock,
-  listPlatformTierProfiles: listPlatformTierProfilesMock,
   refreshEventParticipants: refreshEventParticipantsMock,
   releaseEvent: releaseEventMock,
   submitEventSync: submitEventSyncMock,
@@ -99,8 +93,6 @@ vi.mock('@/lib/logger', () => ({
   logger: mockLogger,
   getLogger: () => mockLogger,
 }));
-
-const PGA = sportLeagueFixture({ id: 'league-1', name: 'PGA Tour' });
 
 function tournament(overrides: Parameters<typeof sportEventFixture>[0] = {}) {
   return sportEventFixture({
@@ -123,29 +115,6 @@ function tournament(overrides: Parameters<typeof sportEventFixture>[0] = {}) {
 }
 
 const eventOverview = sportEventOverviewFixture;
-
-function leagueOverview(overrides: Partial<SportLeagueOverviewDto> = {}): SportLeagueOverviewDto {
-  return {
-    id: 'league-1',
-    sport: 'GOLF',
-    sportUrlSegment: 'golf',
-    sportDisplayOrder: 5,
-    name: 'PGA Tour',
-    providerCode: null,
-    providerName: null,
-    syncProviders: [],
-    hasOneSyncProvider: false,
-    isActive: true,
-    syncHealth: 'OFF',
-    issues: [],
-    season: null,
-    nextEventStartsAt: null,
-    nextEventStartsAtPrecision: null,
-    issueCount: 0,
-    eventCount: 1,
-    ...overrides,
-  };
-}
 
 function contest(overrides: Partial<SportEventContestDto> = {}): SportEventContestDto {
   return {
@@ -207,20 +176,16 @@ function renderEventPage(path: string, {
   event = tournament(),
   overview = eventOverview(),
   synced = false,
-}: { event?: ReturnType<typeof tournament>; overview?: SportEventOverviewDto; synced?: boolean } = {}) {
+  queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+}: { event?: ReturnType<typeof tournament>; overview?: SportEventOverviewDto; synced?: boolean; queryClient?: QueryClient } = {}) {
   // A synced league's own event carries its provider (the API's `providerName`).
   getEventMock.mockResolvedValue({ data: { event: synced ? { ...event, providerName: 'BALLDONTLIE' } : event } });
   getEventOverviewMock.mockResolvedValue({ data: { overview } });
-  listSportLeaguesMock.mockResolvedValue({ data: { sportLeagues: [synced ? { ...PGA, syncProviders: syncProvidersFixture() } : PGA] } });
-  listSportLeagueOverviewsMock.mockResolvedValue({ data: { sportLeagues: [leagueOverview(synced ? { providerCode: 'BALLDONTLIE' } : {})] } });
-  listPlatformTierProfilesMock.mockResolvedValue({ data: { platformTierProfiles: [{ id: PGA.platformTierProfileId, name: 'Six tiers', tiers: [], sportLeagueCount: 1, createdAt: '2026-01-01T00:00:00.000Z', updatedAt: '2026-01-01T00:00:00.000Z' }] } });
   listActivityMock.mockResolvedValue({ data: { view: 'ATTENTION', jobs: [] } });
   listEventSlotParticipantsMock.mockResolvedValue({ data: { participants: [] } });
   listEventRoundsMock.mockResolvedValue({ data: { rounds: [] } });
-  // Out of tier order, as a read may answer: the ⚙ lists them by tier number.
   listEventPlayerFieldMock.mockResolvedValue({ data: { players: [] } });
   listEventSlotTiersMock.mockResolvedValue({ data: { tiers: [tierFixture({ id: 'tier-2', tierKey: 'tier-2', tierNumber: 2 }), tierFixture({ id: 'tier-1', tierKey: 'tier-1', tierNumber: 1 })] } });
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={queryClient}>
       <MemoryRouter initialEntries={[path]}>
@@ -233,6 +198,7 @@ function renderEventPage(path: string, {
             <Route element={<EventRoundsTab />} path="rounds" />
             <Route element={<EventContestsTab />} path="contests" />
             <Route element={<EventActivityTab />} path="activity" />
+            <Route element={<EventSettingsTab />} path="settings" />
             <Route element={<Navigate replace to="../field" relative="path" />} path="edit" />
             <Route element={<Navigate replace to="../field" relative="path" />} path="tiers" />
             <Route element={<Navigate replace to="../rounds" relative="path" />} path="results" />
@@ -241,6 +207,7 @@ function renderEventPage(path: string, {
         </Routes>
         <LocationProbe />
       </MemoryRouter>
+      <Toaster />
     </QueryClientProvider>,
   );
 }
@@ -252,15 +219,18 @@ function tabLabels(): string[] {
     .map((link) => link.textContent);
 }
 
-async function openSettings() {
-  await userEvent.click(await screen.findByTestId('root-admin-event-settings', {}, { timeout: 5_000 }));
-  return screen.findByTestId('root-admin-event-settings-dialog');
+const SETTINGS = '/manage/sports/golf/events/tour-1/settings';
+
+/** Opens the Settings view and waits for its details. */
+async function renderSettings(given: Parameters<typeof renderEventPage>[1] = {}) {
+  const view = renderEventPage(SETTINGS, given);
+  await screen.findByTestId('root-admin-event-details', {}, { timeout: 5_000 });
+  return view;
 }
 
-async function openSettingsEdit() {
-  const dialog = await openSettings();
-  await userEvent.click(within(dialog).getByTestId('root-admin-event-settings-dialog-edit'));
-  return dialog;
+async function openDetailsEdit() {
+  await userEvent.click(screen.getByTestId('root-admin-event-details-edit'));
+  return screen.findByTestId('root-admin-event-details-form-dialog');
 }
 
 describe('Event page header and tabs', () => {
@@ -274,20 +244,34 @@ describe('Event page header and tabs', () => {
 
     // The first render loads the page's modules, which is slow on a loaded runner.
     expect(await screen.findByRole('heading', { level: 1, name: 'Rolling Weekend Invitational' }, { timeout: 5_000 })).toBeInTheDocument();
-    expect(screen.getByTestId('root-admin-event-header-status-slot')).toHaveTextContent('Scheduled');
-    expect(screen.getByTestId('root-admin-event-dates')).toHaveTextContent('Mock Golf Club');
+    expect(screen.getByTestId('root-admin-event-page-header-status')).toHaveTextContent('Scheduled');
+    expect(screen.getByTestId('root-admin-event-page-header')).toHaveTextContent('Mock Golf Club');
+    expect(screen.getByTestId('root-admin-event-page-header')).toHaveTextContent(/May 7.*10/);
     expect(await screen.findByTestId('navigation-way-back')).toHaveAttribute('href', '/manage/sports/golf/leagues/league-1/events');
     expect(screen.getByTestId('navigation-way-back')).toHaveAccessibleName('PGA Tour events');
     expect(screen.getByTestId('root-admin-manage-menu-sports')).toHaveAttribute('aria-current', 'true');
     await waitFor(() => expect(screen.getByTestId('root-admin-event-tab-field')).toHaveAttribute('aria-current', 'page'));
   });
 
-  it('shows Field, Rounds and matches, Contests and Activity on an event of any league, with no Tools tab', async () => {
+  it('reads the event again on a visit that finds a fresh copy, since its slots move it while a root admin looks at it', async () => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
+    const { unmount } = renderEventPage('/manage/sports/golf/events/tour-1/settings', { queryClient });
+    await screen.findByTestId('root-admin-event-details', {}, { timeout: 5_000 });
+    unmount();
+    const reads = getEventMock.mock.calls.length;
+
+    renderEventPage('/manage/sports/golf/events/tour-1/settings', { queryClient, event: tournament({ status: 'IN_PROGRESS' }) });
+
+    await waitFor(() => expect(screen.getByTestId('root-admin-event-page-header-status')).toHaveTextContent('In progress'));
+    expect(getEventMock.mock.calls.length).toBeGreaterThan(reads);
+  });
+
+  it('shows Field, Slots, Rounds and matches, Contests, Activity and Settings on an event of any league, with no Tools tab', async () => {
     renderEventPage('/manage/sports/golf/events/tour-1/contests');
     listEventContestsMock.mockResolvedValue({ data: { contests: [] } });
 
-    await screen.findByTestId('root-admin-event-header', {}, { timeout: 5_000 });
-    await waitFor(() => expect(tabLabels()).toEqual(['Field', 'Slots', 'Rounds and matches', 'Contests', 'Activity']));
+    await screen.findByTestId('root-admin-event-page-header', {}, { timeout: 5_000 });
+    await waitFor(() => expect(tabLabels()).toEqual(['Field', 'Slots', 'Rounds and matches', 'Contests', 'Activity', 'Settings']));
   });
 
   it('sends the old edit and results links to Field and to Rounds and matches', async () => {
@@ -308,37 +292,48 @@ describe('Event page header and tabs', () => {
     await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/manage/sports/golf/events/tour-1/field'), { timeout: 5_000 });
   });
 
-  it('shows the server\'s reason in place of the page when the event cannot be loaded', async () => {
+  it('says the event is not there, with a way back to Sports, when the API answers that it does not exist', async () => {
     renderEventPage('/manage/sports/golf/events/tour-1/field');
-    getEventMock.mockResolvedValue(refusal('SPORT_EVENT_NOT_FOUND', 'Sport event tour-1 was not found.', 404));
+    getEventMock.mockResolvedValue({ error: { error: { code: 'SPORT_EVENT_NOT_FOUND', kind: 'NOT_FOUND', message: 'No such event.' } }, status: 404 });
 
-    expect(await screen.findByText('Event not found.', {}, { timeout: 5_000 })).toBeInTheDocument();
-    expect(screen.queryByTestId('root-admin-event-settings')).not.toBeInTheDocument();
+    const dead = await screen.findByTestId('root-admin-event-page-not-found', {}, { timeout: 5_000 });
+    expect(within(dead).getByRole('link')).toHaveAttribute('href', '/manage/sports');
   });
 
-  it('chips the event\'s sync health and its sync issues, leaving the release issue to the Release chip', async () => {
-    renderEventPage('/manage/sports/golf/events/tour-1/field', {
-      event: tournament({ status: 'DRAFT', tiersLocked: false, lastAutoReleaseCheck: { checkedAt: '2026-05-01T10:00:00.000Z', outcome: 'HELD', failedChecks: ['TIERS_ASSIGNED'] } }),
+  it('leads each of its issues to where it is put right: a failed sync to its run, and a held release to Settings', async () => {
+    renderEventPage('/manage/sports/golf/events/tour-1/contests', {
+      event: tournament({ status: 'DRAFT', tiersLocked: false, releaseChecks: passingReleaseChecks() }),
       overview: eventOverview({
         syncHealth: 'ERROR',
         issues: [
-          { type: 'SYNC', count: 1, items: [{ label: 'Field sync failed', occurredAt: '2026-05-01T09:00:00.000Z', target: { type: 'SYNC_RUN', id: 'run-1' }, syncKind: 'FIELD' }] },
+          { type: 'SYNC', count: 1, items: [{ label: 'The provider did not answer.', occurredAt: '2026-05-01T09:00:00.000Z', target: { type: 'SYNC_RUN', id: 'run-1' }, syncKind: 'FIELD' }] },
           { type: 'RELEASE', count: 1, items: [{ name: 'Rolling Weekend Invitational', weekName: null, occurredAt: '2026-05-01T10:00:00.000Z', target: { type: 'SPORT_EVENT', id: 'tour-1' }, failedChecks: ['TIERS_ASSIGNED'] }] },
         ],
       }),
     });
 
-    const facts = await screen.findByTestId('root-admin-event-facts', {}, { timeout: 5_000 });
-    expect(await within(facts).findByText('Sync 1')).toBeInTheDocument();
-    expect(within(facts).queryByText('Release 1')).not.toBeInTheDocument();
-    expect(within(facts).getByTestId('root-admin-event-release-chip')).toHaveTextContent('Release held ⤢');
+    const sync = await screen.findByTestId('root-admin-event-issues-sync-run-1', {}, { timeout: 5_000 });
+    expect(sync).toHaveTextContent('Field sync failed');
+    expect(sync).toHaveTextContent('The provider did not answer.');
+    const release = screen.getByTestId('root-admin-event-issues-release-tour-1');
+    expect(release).toHaveTextContent('Every participant in a tier');
+    expect(release).toHaveAttribute('href', SETTINGS);
+    await userEvent.click(screen.getByTestId('root-admin-event-issues-run-run-1'));
+    expect(await screen.findByTestId('root-admin-sync-run-by-id')).toBeInTheDocument();
   });
 
-  it('shows no Release chip once the event is released', async () => {
-    renderEventPage('/manage/sports/golf/events/tour-1/field');
+  it('draws no Issues on an event with none, and no Release action once it is released', async () => {
+    renderEventPage('/manage/sports/golf/events/tour-1/field', { event: tournament({ releaseChecks: null, releaseConsequence: null }) });
 
-    await screen.findByTestId('root-admin-event-facts', {}, { timeout: 5_000 });
-    expect(screen.queryByTestId('root-admin-event-release-chip')).not.toBeInTheDocument();
+    await screen.findByTestId('root-admin-event-page-header', {}, { timeout: 5_000 });
+    expect(screen.queryByTestId('root-admin-event-issues')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('root-admin-event-release')).not.toBeInTheDocument();
+  });
+
+  it('leads a draft\'s Release action to its Settings view', async () => {
+    renderEventPage('/manage/sports/golf/events/tour-1/field', { event: tournament({ status: 'DRAFT', releaseChecks: passingReleaseChecks() }) });
+
+    expect(await screen.findByTestId('root-admin-event-release', {}, { timeout: 5_000 })).toHaveAttribute('href', SETTINGS);
   });
 
   it('shows the event\'s jobs on the Activity tab, read for the event alone', async () => {
@@ -514,27 +509,26 @@ describe('Event page Contests tab', () => {
     mockLogger.child.mockReturnValue(mockLogger);
   });
 
-  it('lists every contest on the event with its league, template, status and entries, and ⤢ opens one with links to it and its league', async () => {
+  it('lists every contest on the event with its league, template, status and entries, a row leading to the contest and its menu to the league in Customers', async () => {
     renderEventPage('/manage/sports/golf/events/tour-1/contests');
     listEventContestsMock.mockResolvedValue({
       data: { contests: [contest(), contest({ id: '00000000-0000-4000-8000-0000000000c2', name: 'Pick 6', status: 'DRAFT', contestTemplateId: '00000000-0000-4000-8000-0000000000t1', contestTemplateName: 'Pick 6', entryCount: 0 })] },
     });
 
-    const row = await screen.findByTestId('root-admin-event-contest-00000000-0000-4000-8000-0000000000c1', {}, { timeout: 5_000 });
+    const row = await screen.findByTestId('root-admin-event-contests-row-00000000-0000-4000-8000-0000000000c1', {}, { timeout: 5_000 });
     expect(row).toHaveTextContent('Office Hoops');
     expect(row).toHaveTextContent('Open');
     expect(row).toHaveTextContent('None');
-    expect(screen.getByTestId('root-admin-event-contest-00000000-0000-4000-8000-0000000000c2')).toHaveTextContent('Set up');
+    expect(row).toHaveTextContent('12');
+    expect(screen.getByTestId('root-admin-event-contests-row-00000000-0000-4000-8000-0000000000c2')).toHaveTextContent('Set up');
     expect(screen.getByTestId('root-admin-event-contests-table-row-count')).toHaveTextContent(/^2 contests$/);
 
-    await userEvent.click(within(row).getByRole('button', { name: 'Open details' }));
-    const dialog = await screen.findByTestId('root-admin-event-contest-dialog');
-    expect(within(dialog).getByTestId('root-admin-event-contest-dialog-entries')).toHaveTextContent('12');
-    expect(within(dialog).getByTestId('root-admin-event-contest-dialog-open-contest'))
-      .toHaveAttribute('href', '/league/HOOPS/contests/00000000-0000-4000-8000-0000000000c1');
-    expect(within(dialog).getByTestId('root-admin-event-contest-dialog-open-league'))
+    await userEvent.click(within(row).getByRole('button', { name: /Office Majors Pool/ }));
+    expect(await screen.findByTestId('root-admin-event-contest-00000000-0000-4000-8000-0000000000c1-league'))
       .toHaveAttribute('href', '/manage/customers/leagues?leagues-row=00000000-0000-4000-8000-0000000000l1');
-    expect(within(dialog).queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
+    await userEvent.keyboard('{Escape}');
+    await userEvent.click(within(row).getByText('Office Majors Pool'));
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/league/HOOPS/contests/00000000-0000-4000-8000-0000000000c1'));
   });
 
   it('says so when no contest runs on the event', async () => {
@@ -545,7 +539,7 @@ describe('Event page Contests tab', () => {
   });
 });
 
-describe('Event page Release checks dialog', () => {
+describe('Event page Settings: release', () => {
   afterEach(() => {
     vi.clearAllMocks();
     mockLogger.child.mockReturnValue(mockLogger);
@@ -554,13 +548,8 @@ describe('Event page Release checks dialog', () => {
   const draft = (overrides: Parameters<typeof tournament>[0] = {}) =>
     tournament({ status: 'DRAFT', tiersLocked: false, releaseChecks: passingReleaseChecks(), ...overrides });
 
-  async function openReleaseChecks() {
-    await userEvent.click(await screen.findByTestId('root-admin-event-release-chip', {}, { timeout: 5_000 }));
-    return screen.findByTestId('root-admin-event-release-checks');
-  }
-
-  it('shows the release mode, when automatic release tries, its last try, and each check with its value', async () => {
-    renderEventPage('/manage/sports/golf/events/tour-1/field', {
+  it('shows the release mode, when automatic release tries, its last try, and each check with its result, and offers no release the API does not', async () => {
+    await renderSettings({
       event: draft({
         releaseChecks: passingReleaseChecks({ key: 'TIERS_ASSIGNED', passed: false, holds: 'EVERY_RELEASE', value: 3 }),
         // The API offers no release while a check that holds every release fails.
@@ -570,327 +559,249 @@ describe('Event page Release checks dialog', () => {
       overview: eventOverview({ releaseMode: 'AUTO', releaseAt: '2026-04-30T12:00:00.000Z', releaseAtKind: 'PLANNED' }),
     });
 
-    const dialog = await openReleaseChecks();
-    expect(dialog).toHaveTextContent('Automatic');
-    expect(dialog).toHaveTextContent('Hourly from');
-    expect(dialog).toHaveTextContent('held');
-    expect(within(dialog).getByTestId('root-admin-event-release-check-TIERS_ASSIGNED')).toHaveTextContent('3 active participant(s) have no tier');
-    expect(within(dialog).getByTestId('root-admin-event-release-check-TIERS_ASSIGNED')).toContainElement(within(dialog).getByLabelText('Failed'));
-    expect(within(dialog).getByTestId('root-admin-event-release-check-FIELD_LOADED')).toContainElement(
-      within(within(dialog).getByTestId('root-admin-event-release-check-FIELD_LOADED')).getByLabelText('Passed'),
-    );
-    // A check the manual release needs fails, so the API offers no release and Release now waits for it.
-    expect(within(dialog).getByTestId('root-admin-sport-event-release')).toBeDisabled();
+    expect(screen.getByTestId('root-admin-event-release-mode')).toHaveTextContent('Automatic');
+    expect(screen.getByTestId('root-admin-event-release-tries')).toHaveTextContent(/Hourly from Apr 30/);
+    expect(screen.getByTestId('root-admin-event-release-last-try')).toHaveTextContent(/held/i);
+    const tiers = screen.getByTestId('root-admin-event-release-check-TIERS_ASSIGNED');
+    expect(tiers).toHaveTextContent('3 active participant(s) have no tier');
+    expect(tiers).toHaveTextContent('Failed');
+    expect(screen.getByTestId('root-admin-event-release-check-FIELD_LOADED')).toHaveTextContent('Passed');
+    expect(screen.queryByTestId('root-admin-event-release-now')).not.toBeInTheDocument();
   });
 
-  it('lets an admin release a draft only the automatic release still waits on, after confirming', async () => {
+  it('releases a draft only the automatic release still waits on, after saying what the API answers the release will do', async () => {
     releaseEventMock.mockResolvedValue({ data: { eventId: 'tour-1', consequence: releaseConsequenceFixture() } });
-    renderEventPage('/manage/sports/golf/events/tour-1/field', {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    // Two lists other screens hold, which a released event now changes.
+    const lists = [listContestEventsQueryKey({ path: { id: 'customer-1', sportLeagueId: 'league-1' } }), listSportLeagueEventOverviewsQueryKey({ path: { sportLeagueId: 'league-1' } })];
+    for (const key of lists) queryClient.setQueryData(key, { events: [] });
+    await renderSettings({
+      queryClient,
       event: draft({ releaseChecks: passingReleaseChecks({ key: 'CONTEST_SETUPS_ON', passed: false, holds: 'AUTOMATIC_RELEASE', value: 0 }) }),
     });
 
-    const dialog = await openReleaseChecks();
-    expect(within(dialog).getByTestId('root-admin-event-release-check-CONTEST_SETUPS_ON')).toHaveTextContent('Automatic release only');
-    expect(dialog).toHaveTextContent('Manual');
-    expect(dialog).toHaveTextContent('Never');
-    await userEvent.click(within(dialog).getByTestId('root-admin-sport-event-release'));
-    const modal = await screen.findByTestId('root-admin-sport-event-release-modal');
-    // The confirm says what the API answers the release will do, once the event is read again.
-    await waitFor(() => expect(within(modal).getByTestId('root-admin-sport-event-release-consequence')).toHaveTextContent(
+    expect(screen.getByTestId('root-admin-event-release-check-CONTEST_SETUPS_ON')).toHaveTextContent('Automatic release only');
+    expect(screen.getByTestId('root-admin-event-release-mode')).toHaveTextContent('Manual');
+    expect(screen.queryByTestId('root-admin-event-release-tries')).not.toBeInTheDocument();
+    expect(screen.getByTestId('root-admin-event-release-last-try')).toHaveTextContent('Never');
+    await userEvent.click(screen.getByTestId('root-admin-event-release-now'));
+    const question = await screen.findByRole('dialog', { name: 'Release this event for contests?' });
+    expect(await within(question).findByText(
       'Commissioners can make contests on its 1 slot still to start. Its tiers and prices lock for good. The event becomes Scheduled. It cannot be returned to a draft.',
-    ));
-    expect(within(modal).getByRole('button', { name: 'Keep as a draft' })).toBeInTheDocument();
-    await waitFor(() => expect(within(modal).getByTestId('root-admin-sport-event-release-confirm')).toBeEnabled());
-    await userEvent.click(within(modal).getByTestId('root-admin-sport-event-release-confirm'));
+    )).toBeInTheDocument();
+    await userEvent.click(within(question).getByRole('button', { name: 'Release for contests' }));
 
     await waitFor(() => expect(releaseEventMock).toHaveBeenCalledWith(expect.objectContaining({ path: { eventId: 'tour-1' } })));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(lists.map((key) => queryClient.getQueryState(key)?.isInvalidated)).toEqual([true, true]);
   });
 
-  it('lets an admin release a draft whose only failing check is a seats warning, and notes the warning', async () => {
-    releaseEventMock.mockResolvedValue({ data: { eventId: 'tour-1', consequence: releaseConsequenceFixture() } });
-    renderEventPage('/manage/sports/golf/events/tour-1/field', {
+  it('takes Release now away, releasing nothing, when opening it finds the event has stopped taking a release, and shows the check that now fails', async () => {
+    await renderSettings({ event: draft() });
+    getEventMock.mockResolvedValue({ data: { event: draft({ releaseConsequence: null, releaseChecks: passingReleaseChecks({ key: 'TIERS_ASSIGNED', passed: false, holds: 'EVERY_RELEASE', value: 1 }) }) } });
+
+    await userEvent.click(screen.getByTestId('root-admin-event-release-now'));
+
+    await waitFor(() => expect(screen.queryByTestId('root-admin-event-release-now')).not.toBeInTheDocument());
+    expect(screen.getByTestId('root-admin-event-release-check-TIERS_ASSIGNED')).toHaveTextContent('Failed');
+    expect(screen.queryByRole('button', { name: 'Release for contests' })).not.toBeInTheDocument();
+    expect(releaseEventMock).not.toHaveBeenCalled();
+  });
+
+  it('releases a draft whose only failing check is a seats warning, and notes the warning', async () => {
+    await renderSettings({
       event: draft({ releaseChecks: passingReleaseChecks({ key: 'SEATS_FILLED', passed: false, holds: 'NOTHING', value: { emptySeats: 2, unnamedSeedGroups: [] } }) }),
     });
 
-    const dialog = await openReleaseChecks();
-    const seats = within(dialog).getByTestId('root-admin-event-release-check-SEATS_FILLED');
+    const seats = screen.getByTestId('root-admin-event-release-check-SEATS_FILLED');
     expect(seats).toHaveTextContent('Every bracket seat filled');
     expect(seats).toHaveTextContent('2 bracket seat(s) have no team');
     expect(seats).toHaveTextContent('Warning only');
-    expect(within(dialog).getByTestId('root-admin-sport-event-release')).toBeEnabled();
+    expect(screen.getByTestId('root-admin-event-release-now')).toBeInTheDocument();
   });
 
-  it('keeps Release now off when the read offers no release', async () => {
-    renderEventPage('/manage/sports/golf/events/tour-1/field', { event: draft({ releaseChecks: null, releaseConsequence: null }) });
-
-    const dialog = await openReleaseChecks();
-    expect(within(dialog).getByTestId('root-admin-sport-event-release')).toBeDisabled();
-  });
-
-  it('closes the checks with Escape, without releasing', async () => {
-    renderEventPage('/manage/sports/golf/events/tour-1/field', { event: draft() });
-
-    await openReleaseChecks();
-    await userEvent.keyboard('{Escape}');
-
-    await waitFor(() => expect(screen.queryByTestId('root-admin-event-release-checks')).not.toBeInTheDocument());
-    expect(releaseEventMock).not.toHaveBeenCalled();
-  });
-
-  it('keeps Release now off while the seats check holds every release inside the window', async () => {
-    renderEventPage('/manage/sports/golf/events/tour-1/field', {
-      event: draft({ releaseChecks: passingReleaseChecks({ key: 'SEATS_FILLED', passed: false, holds: 'EVERY_RELEASE', value: { emptySeats: 1, unnamedSeedGroups: [] } }), releaseConsequence: null }),
-    });
-
-    const dialog = await openReleaseChecks();
-    expect(within(dialog).getByTestId('root-admin-event-release-check-SEATS_FILLED')).not.toHaveTextContent('Warning only');
-    expect(within(dialog).getByTestId('root-admin-sport-event-release')).toBeDisabled();
-  });
-
-  it('explains a refused release in plain domain words, naming an event rather than the sport word', async () => {
+  it('explains a refused release in plain domain words, and keeps the draft when the question is declined', async () => {
     releaseEventMock.mockResolvedValue(refusal('SPORT_EVENT_NOT_DRAFT', 'Sport event tour-1 has already been released.'));
-    renderEventPage('/manage/sports/golf/events/tour-1/field', { event: draft() });
+    await renderSettings({ event: draft() });
 
-    const dialog = await openReleaseChecks();
-    await userEvent.click(within(dialog).getByTestId('root-admin-sport-event-release'));
-    await userEvent.click(await screen.findByTestId('root-admin-sport-event-release-confirm'));
+    await userEvent.click(screen.getByTestId('root-admin-event-release-now'));
+    await userEvent.click(await screen.findByRole('button', { name: 'Keep as a draft' }));
+    expect(releaseEventMock).not.toHaveBeenCalled();
 
+    await userEvent.click(screen.getByTestId('root-admin-event-release-now'));
+    await userEvent.click(await screen.findByRole('button', { name: 'Release for contests' }));
     expect(await screen.findByText('This event has already been released.')).toBeInTheDocument();
   });
 
-  it('returns from the release confirmation\'s close button to the checks, without releasing', async () => {
-    renderEventPage('/manage/sports/golf/events/tour-1/field', { event: draft() });
+  it('draws no Release section on an event that is no longer a draft', async () => {
+    await renderSettings({ event: tournament({ releaseChecks: null, releaseConsequence: null }) });
 
-    const dialog = await openReleaseChecks();
-    await userEvent.click(within(dialog).getByTestId('root-admin-sport-event-release'));
-    const modal = await screen.findByTestId('root-admin-sport-event-release-modal');
-    await userEvent.click(within(modal).getByRole('button', { name: /^Close / }));
-
-    expect(await screen.findByTestId('root-admin-event-release-checks')).toBeInTheDocument();
-    expect(releaseEventMock).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('root-admin-event-release-section')).not.toBeInTheDocument();
   });
 });
 
-describe('Event page ⚙ dialog', () => {
+describe('Event page Settings: details', () => {
   afterEach(() => {
     vi.clearAllMocks();
     mockLogger.child.mockReturnValue(mockLogger);
   });
 
-  it('shows the event\'s details with its league\'s tier and pricing profiles and the value its tiers are ordered by', async () => {
-    renderEventPage('/manage/sports/golf/events/tour-1/field', { overview: eventOverview({ tierOrderBasis: 'RANKING', tierOrderCoversField: false }) });
+  it('shows the event\'s details, with its feed ids by provider, the value its tiers are ordered by, its cap and its public page', async () => {
+    await renderSettings({
+      event: tournament({ salaryCap: 60000, tierCount: 2 }),
+      overview: eventOverview({ tierOrderBasis: 'RANKING', tierOrderCoversField: false, eventPagePath: '/play/golf/the-masters' }),
+    });
 
-    const dialog = await openSettings();
-    expect(within(dialog).getByTestId('root-admin-event-settings-dialog-league')).toHaveTextContent('PGA Tour');
-    // The ids each provider gave the event, with the provider's name.
-    expect(within(dialog).getByTestId('root-admin-event-settings-dialog-feed-id')).toHaveTextContent('feed-401 (BALLDONTLIE)');
-    expect(await within(dialog).findByText('Six tiers')).toBeInTheDocument();
-    expect(await within(dialog).findByText('Standard')).toBeInTheDocument();
-    expect(within(dialog).getByTestId('root-admin-event-settings-dialog-tier-order')).toHaveTextContent('Rank');
-    expect(within(dialog).getByTestId('root-admin-event-settings-dialog-tier-order')).toHaveTextContent('those without go last');
+    const row = (name: string) => screen.getByTestId(`root-admin-event-details-${name}`);
+    expect(within(row('league')).getByRole('link')).toHaveAttribute('href', '/manage/sports/golf/leagues/league-1');
+    expect(row('feed-id-BALLDONTLIE')).toHaveTextContent('feed-401');
+    expect(row('rounds')).toHaveTextContent('4');
+    expect(row('tiers')).toHaveTextContent('2');
+    expect(row('tier-order')).toHaveTextContent('Rank');
+    expect(row('tier-order')).toHaveTextContent('those without go last');
+    expect(row('salary-cap')).toHaveTextContent('$60,000');
+    expect(row('public-page-open')).toHaveAttribute('href', '/play/golf/the-masters');
   });
 
-  it('offers Open event page › to the event page that offers its series, and no such action when none does', async () => {
-    renderEventPage('/manage/sports/golf/events/tour-1/field', { overview: eventOverview({ eventPagePath: '/play/golf/the-masters' }) });
+  it('says what is not set yet, and offers no public page when no event page offers the event', async () => {
+    await renderSettings({ event: tournament({ venue: null, location: null, endDate: null, salaryCap: null }), overview: eventOverview({ tierOrderBasis: null, eventPagePath: null }) });
 
-    const dialog = await openSettings();
-    expect(await within(dialog).findByTestId('root-admin-event-settings-dialog-open-event-page')).toHaveAttribute('href', '/play/golf/the-masters');
+    for (const name of ['venue', 'location', 'ends']) {
+      expect(screen.getByTestId(`root-admin-event-details-${name}`)).toHaveTextContent('Not set');
+    }
+    expect(screen.getByTestId('root-admin-event-details-salary-cap')).toHaveTextContent('Not priced yet');
+    expect(screen.getByTestId('root-admin-event-details-tier-order')).toHaveTextContent('Nothing to order by yet');
+    expect(screen.queryByTestId('root-admin-event-details-public-page')).not.toBeInTheDocument();
   });
 
-  it('leaves Open event page › off when no event page offers the event', async () => {
-    renderEventPage('/manage/sports/golf/events/tour-1/field');
-
-    const dialog = await openSettings();
-    expect(within(dialog).queryByTestId('root-admin-event-settings-dialog-open-event-page')).not.toBeInTheDocument();
-  });
-
-  it('shows the salary cap the event was priced under, and "Not priced yet" before it is priced', async () => {
-    const { unmount } = renderEventPage('/manage/sports/golf/events/tour-1/field', { event: tournament({ salaryCap: 60000 }) });
-    expect(within(await openSettings()).getByTestId('root-admin-event-settings-dialog-salary-cap')).toHaveTextContent('$60,000');
+  it('opens the event\'s tiers while they can be edited, and offers no edit once they are locked', async () => {
+    const { unmount } = await renderSettings();
+    expect(screen.queryByTestId('root-admin-event-details-edit-tiers')).not.toBeInTheDocument();
     unmount();
 
-    renderEventPage('/manage/sports/golf/events/tour-1/field', { event: tournament({ salaryCap: null }) });
-    expect(within(await openSettings()).getByTestId('root-admin-event-settings-dialog-salary-cap')).toHaveTextContent('Not priced yet');
-  });
-
-  it('lists the event\'s tiers in tier order and opens the Tiers dialog from ⚙ while they are editable, but offers no edit once released', async () => {
-    const { unmount } = renderEventPage('/manage/sports/golf/events/tour-1/field');
-    const released = await openSettings();
-    expect(await within(released).findByTestId('root-admin-event-settings-dialog-tiers')).toHaveTextContent('Tier 1 · Tier 2');
-    expect(within(released).queryByTestId('root-admin-event-settings-dialog-edit-tiers')).not.toBeInTheDocument();
-    unmount();
-
-    renderEventPage('/manage/sports/golf/events/tour-1/field', { event: tournament({ status: 'DRAFT', tiersLocked: false }) });
-    const draft = await openSettings();
-    await userEvent.click(await within(draft).findByTestId('root-admin-event-settings-dialog-edit-tiers'));
-
+    await renderSettings({ event: tournament({ status: 'DRAFT', tiersLocked: false }) });
+    await userEvent.click(await screen.findByTestId('root-admin-event-details-edit-tiers'));
     expect(await screen.findByTestId('root-admin-event-tiers-dialog')).toBeInTheDocument();
-    expect(screen.getByTestId('root-admin-event-tiers-dialog-label-1')).toHaveTextContent('Tier 2');
-    expect(screen.queryByTestId('root-admin-event-settings-dialog')).not.toBeInTheDocument();
   });
 
-  it('reads "Not set" for a missing venue, location and round count, and a synced event\'s feed id', async () => {
-    renderEventPage('/manage/sports/golf/events/tour-1/field', { event: tournament({ venue: null, location: null, roundCount: 0, isTestData: false }) });
+  it('saves only the name an admin changed on an event no feed states, asking for no note, and reads the event again', async () => {
+    updateEventMock.mockResolvedValue({ data: { event: tournament({ name: 'Renamed Invitational' }) } });
+    await renderSettings();
 
-    const dialog = await openSettings();
-    expect(within(dialog).getByTestId('root-admin-event-settings-dialog-venue')).toHaveTextContent('Not set');
-    expect(within(dialog).getByTestId('root-admin-event-settings-dialog-location')).toHaveTextContent('Not set');
-    expect(within(dialog).getByTestId('root-admin-event-settings-dialog-rounds')).toHaveTextContent('Not set');
-    expect(within(dialog).getByTestId('root-admin-event-settings-dialog-feed-id')).toHaveTextContent('feed-401');
+    const dialog = await openDetailsEdit();
+    expect(within(dialog).queryByTestId('root-admin-event-details-form-note')).not.toBeInTheDocument();
+    await userEvent.clear(within(dialog).getByTestId('root-admin-event-details-form-name'));
+    await userEvent.type(within(dialog).getByTestId('root-admin-event-details-form-name'), 'Renamed Invitational');
+    const reads = getEventMock.mock.calls.length;
+    await userEvent.click(within(dialog).getByTestId('root-admin-event-details-form-save'));
+
+    await waitFor(() => expect(updateEventMock).toHaveBeenCalledTimes(1));
+    expect(updateEventMock.mock.calls[0]?.[0]).toMatchObject({ path: { eventId: 'tour-1' } });
+    expect(updateEventMock.mock.calls[0]?.[0]).toHaveProperty('body', { name: 'Renamed Invitational' });
+    await waitFor(() => expect(screen.queryByTestId('root-admin-event-details-form-dialog')).not.toBeInTheDocument());
+    await waitFor(() => expect(getEventMock.mock.calls.length).toBeGreaterThan(reads));
   });
 
-  it('offers no status move of its own in the settings, only the automatic lifecycle switch: an event moves with its slots', async () => {
-    renderEventPage('/manage/sports/golf/events/tour-1/field');
+  it('clears the venue and location an admin blanks, rather than keeping the old ones', async () => {
+    updateEventMock.mockResolvedValue({ data: { event: tournament({ venue: null, location: null }) } });
+    await renderSettings();
 
-    const dialog = await openSettings();
-    expect(within(dialog).queryByTestId(/root-admin-sport-event-transition-/)).not.toBeInTheDocument();
-    expect(within(dialog).getByTestId('root-admin-sport-event-auto-toggle')).toBeInTheDocument();
+    const dialog = await openDetailsEdit();
+    await userEvent.clear(within(dialog).getByTestId('root-admin-event-details-form-venue'));
+    await userEvent.type(within(dialog).getByTestId('root-admin-event-details-form-venue'), '   ');
+    await userEvent.clear(within(dialog).getByTestId('root-admin-event-details-form-location'));
+    await userEvent.click(within(dialog).getByTestId('root-admin-event-details-form-save'));
+
+    await waitFor(() => expect(updateEventMock).toHaveBeenCalledTimes(1));
+    expect(updateEventMock.mock.calls[0]?.[0]).toHaveProperty('body', { venue: null, location: null });
   });
 
-  it('turns automatic lifecycle off after confirming', async () => {
-    updateEventMock.mockResolvedValue({ data: { event: tournament({ autoLifecycleEnabled: false }) } });
-    renderEventPage('/manage/sports/golf/events/tour-1/field');
+  it('locks a name the event\'s competition sets, saying why, and saves a fed event\'s changed location as a correction only with its note', async () => {
+    updateEventMock.mockResolvedValue({ data: { event: tournament({ location: 'Hoylake' }) } });
+    const fed = { refusal: null, noteRequired: true, clearable: false };
+    await renderSettings({
+      event: tournament({ nameSetBy: EventNameSetBy.COMPETITION, factEntries: { name: { refusal: 'EVENT_NAME_SET_BY_COMPETITION', noteRequired: false, clearable: false }, venue: fed, location: fed } }),
+    });
 
-    const dialog = await openSettings();
-    expect(within(dialog).getByTestId('root-admin-sport-event-auto-toggle')).toHaveTextContent('Turn off');
-    await userEvent.click(within(dialog).getByTestId('root-admin-sport-event-auto-toggle'));
-    await userEvent.click(await screen.findByTestId('root-admin-sport-event-auto-confirm'));
+    const dialog = await openDetailsEdit();
+    expect(within(dialog).queryByRole('textbox', { name: 'Name' })).not.toBeInTheDocument();
+    expect(dialog).toHaveTextContent(errorCodeMessage('EVENT_NAME_SET_BY_COMPETITION'));
+    await userEvent.clear(within(dialog).getByTestId('root-admin-event-details-form-location'));
+    await userEvent.type(within(dialog).getByTestId('root-admin-event-details-form-location'), 'Hoylake');
+    await userEvent.click(within(dialog).getByTestId('root-admin-event-details-form-save'));
+    expect(await within(dialog).findByText('Why you are correcting it is required.')).toBeInTheDocument();
+    expect(updateEventMock).not.toHaveBeenCalled();
+    await userEvent.type(within(dialog).getByTestId('root-admin-event-details-form-note'), 'The feed names last year\'s town');
+    await userEvent.click(within(dialog).getByTestId('root-admin-event-details-form-save'));
 
-    await waitFor(() => expect(updateEventMock).toHaveBeenCalledWith(expect.objectContaining({
-      path: { eventId: 'tour-1' },
-      body: { autoLifecycleEnabled: false },
-    })));
+    await waitFor(() => expect(updateEventMock).toHaveBeenCalledTimes(1));
+    expect(updateEventMock.mock.calls[0]?.[0]).toHaveProperty('body', { location: 'Hoylake', note: 'The feed names last year\'s town' });
   });
 
-  it('offers to turn automatic lifecycle back on when it is off, and shows the server\'s reason when that is refused', async () => {
+  it('locks a venue the API takes no entry of, saying why, and leaves the location open', async () => {
+    const open = { refusal: null, noteRequired: false, clearable: true };
+    await renderSettings({ event: tournament({ factEntries: { name: open, venue: { ...open, refusal: 'CHAMPIONSHIP_YEAR_CLOSED' }, location: open } }) });
+
+    const dialog = await openDetailsEdit();
+
+    expect(within(dialog).queryByRole('textbox', { name: /Venue/ })).not.toBeInTheDocument();
+    expect(dialog).toHaveTextContent(errorCodeMessage('CHAMPIONSHIP_YEAR_CLOSED'));
+    expect(within(dialog).getByRole('textbox', { name: /Location/ })).toBeEnabled();
+  });
+
+  it('stays on the form with the reason when the API refuses the save', async () => {
+    updateEventMock.mockResolvedValue(refusal('BAD_REQUEST', 'The end date must be after the start date.'));
+    await renderSettings();
+
+    const dialog = await openDetailsEdit();
+    await userEvent.type(within(dialog).getByTestId('root-admin-event-details-form-location'), ' North');
+    await userEvent.click(within(dialog).getByTestId('root-admin-event-details-form-save'));
+
+    expect(await within(dialog).findByText('The request is not valid. Check the details and try again.')).toBeInTheDocument();
+    expect(within(dialog).getByTestId('root-admin-event-details-form-location')).toHaveValue('Augusta, GA North');
+  });
+});
+
+describe('Event page Settings: automatic lifecycle', () => {
+  afterEach(() => {
+    vi.clearAllMocks();
+    mockLogger.child.mockReturnValue(mockLogger);
+  });
+
+  it('turns it off in one press, says what that means, and offers to turn it back on once the event is read again', async () => {
+    await renderSettings();
+    updateEventMock.mockImplementation(() => {
+      getEventMock.mockResolvedValue({ data: { event: tournament({ autoLifecycleEnabled: false }) } });
+      return { data: { event: tournament({ autoLifecycleEnabled: false }) } };
+    });
+
+    expect(screen.getByTestId('root-admin-event-lifecycle-toggle')).toHaveTextContent('Turn off');
+    await userEvent.click(screen.getByTestId('root-admin-event-lifecycle-toggle'));
+
+    await waitFor(() => expect(updateEventMock).toHaveBeenCalledWith(expect.objectContaining({ path: { eventId: 'tour-1' }, body: { autoLifecycleEnabled: false } })));
+    await waitFor(() => expect(screen.getByTestId('root-admin-event-lifecycle-toggle')).toHaveTextContent('Turn on'));
+    expect(screen.getByTestId('root-admin-event-lifecycle')).toHaveTextContent('It stays where it is while its slots move');
+  });
+
+  it('shows the API\'s reason when turning it back on is refused', async () => {
     updateEventMock.mockResolvedValue(refusal('SPORT_EVENT_NOT_DRAFT', 'This tournament is locked.', 409));
-    renderEventPage('/manage/sports/golf/events/tour-1/field', { event: tournament({ autoLifecycleEnabled: false }) });
+    await renderSettings({ event: tournament({ autoLifecycleEnabled: false }) });
 
-    const dialog = await openSettings();
-    expect(dialog).toHaveTextContent('The event stays where it is while its slots move, until a root admin sets a slot on the Slots tab.');
-    await userEvent.click(within(dialog).getByTestId('root-admin-sport-event-auto-toggle'));
-    const confirm = await screen.findByTestId('root-admin-sport-event-auto-confirm');
-    expect(confirm).toHaveTextContent('Turn on automatic lifecycle');
-    await userEvent.click(confirm);
+    await userEvent.click(screen.getByTestId('root-admin-event-lifecycle-toggle'));
 
     expect(await screen.findByText('This event has already been released.')).toBeInTheDocument();
     expect(updateEventMock).toHaveBeenCalledWith(expect.objectContaining({ body: { autoLifecycleEnabled: true } }));
   });
 
-  it('returns from the automatic lifecycle confirmation\'s close button without saving', async () => {
-    renderEventPage('/manage/sports/golf/events/tour-1/field');
+  it('holds Edit and the automatic lifecycle with the API\'s reason on an event whose championship year is closed', async () => {
+    await renderSettings({ event: tournament({ changeRefusal: EventChangeRefusal.CHAMPIONSHIP_YEAR_CLOSED }) });
 
-    const dialog = await openSettings();
-    await userEvent.click(within(dialog).getByTestId('root-admin-sport-event-auto-toggle'));
-    const modal = await screen.findByTestId('root-admin-sport-event-auto-modal');
-    await userEvent.click(within(modal).getByRole('button', { name: /^Close / }));
-
-    expect(await screen.findByTestId('root-admin-event-settings-dialog')).toBeInTheDocument();
-    expect(updateEventMock).not.toHaveBeenCalled();
-  });
-});
-
-describe('Event page ⚙ dialog Edit', () => {
-  afterEach(() => {
-    vi.clearAllMocks();
-    mockLogger.child.mockReturnValue(mockLogger);
-  });
-
-  it('saves only the details an admin changed on an event no provider syncs, and returns to the details', async () => {
-    updateEventMock.mockResolvedValue({ data: { event: tournament({ name: 'Renamed Invitational' }) } });
-    renderEventPage('/manage/sports/golf/events/tour-1/field');
-
-    const dialog = await openSettingsEdit();
-    await userEvent.clear(within(dialog).getByTestId('root-admin-sport-event-edit-name'));
-    await userEvent.type(within(dialog).getByTestId('root-admin-sport-event-edit-name'), 'Renamed Invitational');
-    await userEvent.click(within(dialog).getByTestId('root-admin-event-settings-dialog-save'));
-
-    await waitFor(() => expect(updateEventMock).toHaveBeenCalledTimes(1));
-    expect(updateEventMock.mock.calls[0][0]).toMatchObject({ path: { eventId: 'tour-1' }, body: { name: 'Renamed Invitational' } });
-    expect(await within(dialog).findByTestId('root-admin-event-settings-dialog-facts')).toBeInTheDocument();
-  });
-
-  it('leaves a synced event\'s dates, and a name its competition sets, out of the form, and saves a changed location as a correction only once it has a note', async () => {
-    updateEventMock.mockResolvedValue({ data: { event: tournament({ isTestData: false, nameSetBy: EventNameSetBy.COMPETITION, location: 'Hoylake' }) } });
-    renderEventPage('/manage/sports/golf/events/tour-1/field', { event: tournament({ isTestData: false, nameSetBy: EventNameSetBy.COMPETITION }) });
-
-    const dialog = await openSettingsEdit();
-    for (const field of ['name', 'start', 'end', 'note']) {
-      expect(within(dialog).queryByTestId(`root-admin-sport-event-edit-${field}`)).not.toBeInTheDocument();
-    }
-    await userEvent.clear(within(dialog).getByTestId('root-admin-sport-event-edit-location'));
-    await userEvent.type(within(dialog).getByTestId('root-admin-sport-event-edit-location'), 'Hoylake');
-    expect(within(dialog).getByTestId('root-admin-event-settings-dialog-save')).toBeDisabled();
-    await userEvent.type(within(dialog).getByTestId('root-admin-sport-event-edit-note'), 'The feed names last year\'s town');
-    await userEvent.click(within(dialog).getByTestId('root-admin-event-settings-dialog-save'));
-
-    await waitFor(() => expect(updateEventMock).toHaveBeenCalledTimes(1));
-    expect(updateEventMock.mock.calls[0][0]).toHaveProperty('body', { location: 'Hoylake', note: 'The feed names last year\'s town' });
-  });
-
-  it('saves a synced event\'s changed name and venue as a correction only once it has a note, where the feed sets the name', async () => {
-    updateEventMock.mockResolvedValue({ data: { event: tournament({ isTestData: false, nameSetBy: EventNameSetBy.FEED, venue: 'Royal Troon' }) } });
-    renderEventPage('/manage/sports/golf/events/tour-1/field', { event: tournament({ isTestData: false, nameSetBy: EventNameSetBy.FEED }) });
-
-    const dialog = await openSettingsEdit();
-    await userEvent.clear(within(dialog).getByTestId('root-admin-sport-event-edit-venue'));
-    await userEvent.type(within(dialog).getByTestId('root-admin-sport-event-edit-venue'), 'Royal Troon');
-    expect(within(dialog).getByTestId('root-admin-event-settings-dialog-save')).toBeDisabled();
-    await userEvent.type(within(dialog).getByTestId('root-admin-sport-event-edit-note'), 'The feed has last year\'s course');
-    await userEvent.click(within(dialog).getByTestId('root-admin-event-settings-dialog-save'));
-
-    await waitFor(() => expect(updateEventMock).toHaveBeenCalledTimes(1));
-    expect(updateEventMock.mock.calls[0][0]).toHaveProperty('body', { venue: 'Royal Troon', note: 'The feed has last year\'s course' });
-  });
-
-  it('refuses a blank name before saving, and offers no rounds or par: they are the event\'s slots\' and its scores\'', async () => {
-    renderEventPage('/manage/sports/golf/events/tour-1/field');
-
-    const dialog = await openSettingsEdit();
-    expect(within(dialog).queryByLabelText('Rounds')).not.toBeInTheDocument();
-    expect(within(dialog).queryByLabelText('Par per round')).not.toBeInTheDocument();
-    await userEvent.clear(within(dialog).getByTestId('root-admin-sport-event-edit-name'));
-
-    expect(await within(dialog).findByText('Name is required')).toBeInTheDocument();
-    expect(within(dialog).getByTestId('root-admin-event-settings-dialog-save')).toBeDisabled();
-    expect(updateEventMock).not.toHaveBeenCalled();
-  });
-
-  it('clears the venue when the admin blanks it, rather than keeping the old one, and offers no dates: they are the event\'s slots\'', async () => {
-    updateEventMock.mockResolvedValue({ data: { event: tournament({ venue: null }) } });
-    renderEventPage('/manage/sports/golf/events/tour-1/field');
-
-    const dialog = await openSettingsEdit();
-    expect(within(dialog).queryByLabelText('Starts')).not.toBeInTheDocument();
-    expect(within(dialog).queryByLabelText('Ends')).not.toBeInTheDocument();
-    await userEvent.clear(within(dialog).getByLabelText('Venue'));
-    await userEvent.type(within(dialog).getByLabelText('Venue'), '   ');
-    await userEvent.click(within(dialog).getByTestId('root-admin-event-settings-dialog-save'));
-
-    await waitFor(() => expect(updateEventMock).toHaveBeenCalledTimes(1));
-    expect(updateEventMock.mock.calls[0][0]).toHaveProperty('body', { venue: null });
-  });
-
-  it('shows the server\'s reason when saving is refused, and stays on the form', async () => {
-    updateEventMock.mockResolvedValue(refusal('BAD_REQUEST', 'The end date must be after the start date.'));
-    renderEventPage('/manage/sports/golf/events/tour-1/field');
-
-    const dialog = await openSettingsEdit();
-    await userEvent.type(within(dialog).getByTestId('root-admin-sport-event-edit-location'), ' North');
-    await userEvent.click(within(dialog).getByTestId('root-admin-event-settings-dialog-save'));
-
-    expect(await within(dialog).findByText('The request is not valid. Check the details and try again.')).toBeInTheDocument();
-    expect(within(dialog).getByTestId('root-admin-sport-event-edit-location')).toBeInTheDocument();
-  });
-
-  it('goes back to the details from Cancel without saving', async () => {
-    renderEventPage('/manage/sports/golf/events/tour-1/field');
-
-    const dialog = await openSettingsEdit();
-    await userEvent.type(within(dialog).getByTestId('root-admin-sport-event-edit-location'), ' North');
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
-
-    expect(await within(dialog).findByTestId('root-admin-event-settings-dialog-location')).toHaveTextContent('Augusta, GA');
+    const reason = enumLabel('EventChangeRefusal', EventChangeRefusal.CHAMPIONSHIP_YEAR_CLOSED);
+    expect(screen.getByTestId('root-admin-event-details')).toHaveTextContent(reason);
+    expect(screen.getByTestId('root-admin-event-lifecycle')).toHaveTextContent(reason);
+    await userEvent.click(screen.getByTestId('root-admin-event-details-edit'));
+    await userEvent.click(screen.getByTestId('root-admin-event-lifecycle-toggle'));
+    expect(screen.queryByTestId('root-admin-event-details-form-dialog')).not.toBeInTheDocument();
     expect(updateEventMock).not.toHaveBeenCalled();
   });
 });

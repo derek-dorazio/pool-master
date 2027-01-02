@@ -15,20 +15,18 @@ export function activityReads(): QueryKey[] {
 
 /**
  * The jobs one Activity grid shows (#1887): read for the window its Started filter covers, so
- * widening the filter reads further back. The page holding the grid reads the same jobs for its
- * header's counts, and says whether the grid is `open`. The jobs are read when the grid opens, after
+ * widening the filter reads further back. A page holding the grid may read the same jobs for its
+ * header's counts. The jobs are read when the grid opens, after
  * the admin queues or retries one, and when they come back to the browser tab: nothing repeats on a
  * timer. On a grid left open, "Past 1 day" still reads from the day before it was chosen, so the
  * counts over the jobs read then cover a little more than the rows the grid lists. No paging: the window bounds the read.
  */
-export function useActivity(scope: ActivityScope, { open = true }: { open?: boolean } = {}) {
+export function useActivity(scope: ActivityScope) {
   // Unset until the grid's first render reports its filters, which may come from the link.
   const [reading, setReading] = useState<ActivityReading | null>(null);
   const onFiltersChange = useCallback((filters: ColumnFiltersState) => {
     setReading((current) => activityReading(current, filters));
   }, []);
-  // Closing the grid forgets its window, so opening it again reads once, for the filters it then reports.
-  if (!open && reading !== null) setReading(null);
   // Unset until the admin picks one: the API answers its default view, and says which it was.
   const [view, setView] = useState<ActivityView | null>(null);
 

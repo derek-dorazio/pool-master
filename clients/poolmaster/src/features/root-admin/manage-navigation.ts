@@ -42,11 +42,16 @@ export const CUSTOMER_LEAGUES_PATH = pathTo('manageCustomerLeagues');
 const CUSTOMER_USERS_PATH = pathTo('manageCustomerUsers');
 
 /** The search parameters that open one league's and one user's row, as their `ListPage` names them (`<urlKey>-row`). */
-export const CUSTOMER_LEAGUE_PARAM = 'leagues-row';
+const CUSTOMER_LEAGUE_PARAM = 'leagues-row';
 const CUSTOMER_USER_PARAM = 'users-row';
 
 /** Where `/manage` itself lands (#3308): Findings, what needs the root admin now. */
 export const MANAGE_LANDING_PATH = FINDINGS_PATH;
+
+/** One league, opened in its form on Customers › Leagues (#1883). */
+export function buildCustomerLeaguePath(leagueId: string) {
+  return `${CUSTOMER_LEAGUES_PATH}?${new URLSearchParams({ [CUSTOMER_LEAGUE_PARAM]: leagueId }).toString()}`;
+}
 
 /** One user, opened in their form on Customers › Users (#1883). */
 export function buildManageUserPath(userId: string) {

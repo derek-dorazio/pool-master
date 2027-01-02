@@ -1,19 +1,15 @@
 import { useOutletContext } from 'react-router';
-import type { SportEventDto, SportEventOverviewDto, SportLeagueDto } from '@/lib/api';
-import type { ActivityState } from './use-activity';
+import type { SportEventDto, SportEventOverviewDto } from '@/lib/api';
 
-/** What every tab of the Event page is about: the event, its overview once read, and its league. */
+/** What every view of the Event page is about: the event and its overview. */
 export type EventPageContext = {
   event: SportEventDto;
-  overview: SportEventOverviewDto | undefined;
-  sportLeague: SportLeagueDto | undefined;
-  /** Whether a provider syncs the event's league. */
+  overview: SportEventOverviewDto;
+  /** Whether a provider syncs the event: the API names the provider of one it does. */
   isSynced: boolean;
-  /** The event's jobs, read once for the Activity tab's grid and the failed count on its tab. */
-  activity: ActivityState;
 };
 
-/** The Event page context, for a tab under `EventPageLayout`. */
+/** The Event page context, for a view under `EventPageLayout`. */
 export function useEventPage(): EventPageContext {
   return useOutletContext<EventPageContext>();
 }

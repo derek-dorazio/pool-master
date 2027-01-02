@@ -1,5 +1,6 @@
+import { Sport } from '@poolmaster/contract';
 import { describe, expect, it } from 'vitest';
-import { eventReleaseText } from './event-release-text';
+import { eventReleaseText, releaseCheckText } from './event-release-text';
 
 // The words for what a release will do: every number and fact in the sentence is the API's, so
 // each test words one answer and expects exactly that.
@@ -23,5 +24,26 @@ describe('eventReleaseText', () => {
 
   it('says it can be undone only when the answer says so', () => {
     expect(eventReleaseText({ ...BASE, undoable: true })).toContain('This can be undone.');
+  });
+});
+
+describe('releaseCheckText', () => {
+  it('reads a passed check\'s value as data, and a failed check\'s reasons in words', () => {
+    expect(releaseCheckText({ key: 'ROUNDS_SCHEDULED', passed: true, holds: 'AUTOMATIC_RELEASE', value: 1 }, Sport.GOLF)).toBe('1 round');
+    expect(releaseCheckText({ key: 'FIELD_LOADED', passed: true, holds: 'EVERY_RELEASE', value: 80 }, Sport.GOLF)).toBe('80 participants active');
+    expect(releaseCheckText({ key: 'TIERS_ASSIGNED', passed: false, holds: 'EVERY_RELEASE', value: 1 }, Sport.GOLF)).toBe('1 active participant(s) have no tier');
+    expect(releaseCheckText({ key: 'TIERS_ASSIGNED', passed: true, holds: 'EVERY_RELEASE', value: 0 }, Sport.GOLF)).toBe('Every active participant has a tier');
+    expect(releaseCheckText({ key: 'PRICES_ASSIGNED', passed: true, holds: 'EVERY_RELEASE', value: 0 }, Sport.GOLF)).toBe('Every active participant has a price');
+    expect(releaseCheckText({ key: 'FORMAT_SCORED', passed: true, holds: 'EVERY_RELEASE', value: 'TEAM_SCORE' }, Sport.GOLF)).toBe('Team stroke play');
+    expect(releaseCheckText({ key: 'TIERS_FILLED', passed: true, holds: 'EVERY_RELEASE', value: [] }, Sport.GOLF)).toBe('None empty');
+    expect(releaseCheckText({ key: 'TIERS_FILLED', passed: false, holds: 'EVERY_RELEASE', value: [5, 6] }, Sport.GOLF)).toBe('Tier 5 has no golfers, Tier 6 has no golfers');
+    expect(releaseCheckText({ key: 'PRICES_ASSIGNED', passed: false, holds: 'EVERY_RELEASE', value: null }, Sport.GOLF)).toBe('its prices have not been assigned');
+    expect(releaseCheckText({ key: 'PRICES_ASSIGNED', passed: false, holds: 'EVERY_RELEASE', value: 2 }, Sport.GOLF)).toBe('2 active participant(s) have no price');
+    expect(releaseCheckText({ key: 'BRACKET_COMPLETE', passed: true, holds: 'EVERY_RELEASE', value: [] }, Sport.GOLF)).toBe('Complete');
+    expect(releaseCheckText({ key: 'BRACKET_COMPLETE', passed: false, holds: 'EVERY_RELEASE', value: [{ kind: 'NOT_LOADED' }] }, Sport.GOLF)).toBe('its bracket is not loaded');
+    expect(releaseCheckText({ key: 'CONTEST_SETUPS_ON', passed: true, holds: 'AUTOMATIC_RELEASE', value: 2 }, Sport.GOLF)).toBe('2 contest templates on');
+    expect(releaseCheckText({ key: 'SEATS_FILLED', passed: true, holds: 'EVERY_RELEASE', value: { emptySeats: 0, unnamedSeedGroups: [] } }, Sport.GOLF)).toBe('None empty');
+    expect(releaseCheckText({ key: 'SEATS_FILLED', passed: false, holds: 'EVERY_RELEASE', value: { emptySeats: 2, unnamedSeedGroups: ['Region 1'] } }, Sport.GOLF)).toBe('2 bracket seat(s) have no team, Region 1 has no name this season');
+    expect(releaseCheckText({ key: 'FORMAT_SCORED', passed: false, holds: 'EVERY_RELEASE', value: 'TEAM_SCORE' }, Sport.GOLF)).toBe('its provider does not score team stroke play');
   });
 });
