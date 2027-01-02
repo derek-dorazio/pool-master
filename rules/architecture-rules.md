@@ -848,7 +848,7 @@ family, never by finding guards scattered through the code:
   default round count, round labels and round-name arrays, period layouts, pick'em and
   shoot-out flags, contest types and scoring definitions. Each is a model column or row in
   the league model plan, and the slice that owns it deletes it from the registry
-  (`scripts/retired-names.json` names the owner of each). Until then **nothing is added**: no
+  (its retired names entry, in `scripts/retired-names.json` or a ticket's file in `scripts/retired-names/`, names the owner of each). Until then **nothing is added**: no
   `SportDefinition` field and no new export from the folder (`rules:check:sport-registry-frozen`
   fails on either), and no new reader of a retired one (`rules:check:retired-names`). A fact a
   new feature needs about a sport or league goes in the model and comes from the API. What a
