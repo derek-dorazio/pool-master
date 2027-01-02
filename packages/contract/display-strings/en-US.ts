@@ -211,6 +211,11 @@ export const enUS = {
     LeagueDeleteRefusal: {
       LEAGUE_ACTIVE: 'Inactivate the league first.',
     },
+    SlotWindowRefusal: {
+      CHAMPIONSHIP_YEAR_CLOSED: 'Its championship year is over, so its window is locked.',
+      SEASON_SLOT_TAKES_NO_WINDOW: 'It is not placed by a date window.',
+      SEASON_SLOT_WINDOW_LOCKED: 'It has finished, so its window is locked.',
+    },
     SquadChangeRefusal: {
       SQUAD_INACTIVE: 'This team is inactive, so it takes no changes until an owner joins it again.',
     },
@@ -2960,6 +2965,7 @@ export const enUS = {
       formNotWhole: '{{label}} must be a whole number.',
       formItemNotWhole: '{{item}} is not a whole number.',
       formNumbersExample: 'Separate the numbers with commas, for example 5, 3, 1.',
+      formNotDateTime: '{{label}} needs a full date and time.',
       formNotMoney: '{{label}} must be an amount in dollars and cents, like 25.00.',
       formMoneyDecimals: "{{label}} can't have more than two decimal places.",
       formMoneyTooSmall: '{{label}} must be at least {{min}}.',
