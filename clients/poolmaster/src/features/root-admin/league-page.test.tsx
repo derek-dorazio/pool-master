@@ -387,9 +387,9 @@ describe('League page', () => {
     const user = userEvent.setup();
 
     await user.click(await screen.findByTestId('root-admin-league-settings', {}, { timeout: 5_000 }));
-    expect(await screen.findByTestId('root-admin-sport-league-settings-dialog')).toBeInTheDocument();
+    expect(await screen.findByTestId('root-admin-sport-league-settings')).toBeInTheDocument();
     await user.keyboard('{Escape}');
-    await waitFor(() => expect(screen.queryByTestId('root-admin-sport-league-settings-dialog')).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByTestId('root-admin-sport-league-settings')).not.toBeInTheDocument());
 
     await user.click(await screen.findByTestId('root-admin-sports-issue-nba-SYNC-popover'));
     await user.click(screen.getByTestId('root-admin-sports-issue-run-run-field'));

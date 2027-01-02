@@ -2208,6 +2208,8 @@ export const enUS = {
     // Round labels where no proper name is kept for the round.
     roundNumber: { name: 'Round {{n}}', short: 'R{{n}}' },
     // How many games a slot's meeting is played over, beside its series format.
+    playoffTierTooSmall_one: 'Tier {{tierNumber}} would hold {{count}} team when the playoff field is full. A playoff tier holds at least {{minTeamCount}}.',
+    playoffTierTooSmall_other: 'Tier {{tierNumber}} would hold {{count}} teams when the playoff field is full. A playoff tier holds at least {{minTeamCount}}.',
     seriesGames_one: '{{count}} game',
     seriesGames_other: '{{count}} games',
     // A live contest's progress line, one per unit the API counts in (#1782, #2479).
@@ -5069,17 +5071,6 @@ export const enUS = {
       leagueParticipantNote: 'Why you are correcting it',
       leagueParticipantNoteHelp: "Needed to correct a feed's name or country.",
       leagueParticipantNotSaved: 'We could not save this participant.',
-      leagueSettingsTitle: '{{league}} settings',
-      leagueSettingsFailed: 'We could not load these settings right now.',
-      leagueSettingsOn: 'This sport league is on',
-      leagueSettingsAutoRelease: 'Release events this many days before they start',
-      leagueSettingsAutoReleaseBlank: 'Leave it blank to release by hand.',
-      leagueSettingsTierProfile: 'Tier profile',
-      leagueSettingsPricingProfile: 'Pricing profile',
-      leagueSettingsScoringProfile: 'Scoring profile',
-      leagueSettingsRatingProfile: 'Rating profile',
-      leagueSettingsSaved: "Saved {{league}}'s settings",
-      leagueSettingsNotSaved: 'We could not save these settings.',
       leagueSeasonsTitle: 'Seasons',
       leagueSeasonsHelp: 'The league plays in the {{timeZone}} time zone.',
       leagueSeasonsNone: 'No Seasons for this league.',

@@ -6,10 +6,12 @@ import {
   listPlatformScoringProfilesOptions,
   listPlatformTierProfilesOptions,
   listPlatformTierProfilesQueryKey,
+  listPricingProfilesOptions,
   type ListPlatformChampionshipProfilesResponse,
   type ListPlatformPointsProfilesResponse,
   type ListPlatformScoringProfilesResponse,
   type ListPlatformTierProfilesResponse,
+  type ListPricingProfilesResponse,
 } from '@/lib/api';
 
 /** The tier profiles: what a tier profile's save or delete, or a sport league naming one, makes stale. */
@@ -22,6 +24,15 @@ export function usePlatformTierProfilesQuery() {
   return useQuery({
     ...listPlatformTierProfilesOptions(),
     select: (answer: ListPlatformTierProfilesResponse) => answer.platformTierProfiles,
+    retry: false,
+  });
+}
+
+/** The pricing profiles (#4427), the default first: what a sport league can name. */
+export function usePricingProfilesQuery() {
+  return useQuery({
+    ...listPricingProfilesOptions(),
+    select: (answer: ListPricingProfilesResponse) => answer.pricingProfiles,
     retry: false,
   });
 }

@@ -72,7 +72,7 @@ function LoadedLeaguePage({ sportLeague }: { sportLeague: SportLeagueDto }) {
       />
       <SlotDatesNotice sportLeagueId={sportLeague.id} seasonPath={`${basePath}/season`} />
       <Outlet context={context} />
-      {settingsOpen ? <SportLeagueSettingsDialog onClose={() => setSettingsOpen(false)} sportLeague={sportLeague} /> : null}
+      {settingsOpen ? <SportLeagueSettingsDialog onClose={() => setSettingsOpen(false)} sportLeagueId={sportLeague.id} /> : null}
       {openSyncRunId === null ? null : <SyncRunByIdDialog onClose={() => setOpenSyncRunId(null)} syncRunId={openSyncRunId} />}
     </div>
   );

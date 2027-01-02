@@ -164,9 +164,9 @@ test('act 1: the root admin finds the loaded NBA playoffs released for contests,
     // #2027, #2030), as every basketball league now does, and a rating profile for each league
     // offering a player-pick template (#2028, #2828), as this league does with its Clutch Cards.
     await page.getByTestId(`root-admin-sports-settings-${event().sportLeagueId}`).click();
-    await expect(page.getByTestId('root-admin-sport-league-settings-platformScoringProfileId').locator('option:checked')).toHaveText('Triple Threat');
-    await expect(page.getByTestId('root-admin-sport-league-settings-platformRatingProfileId').locator('option:checked')).toHaveText('Standard');
-    await page.getByTestId('root-admin-sport-league-settings-dialog').getByRole('button', { name: 'Cancel', exact: true }).click();
+    await expect(page.getByTestId('root-admin-sport-league-settings-scoring-profile')).toContainText('Triple Threat');
+    await expect(page.getByTestId('root-admin-sport-league-settings-rating-profile')).toContainText('Standard');
+    await page.getByTestId('root-admin-sport-league-settings').getByRole('button', { name: 'Close', exact: true }).click();
     await page.getByTestId('root-admin-sports-tab-profiles').click();
     const scoringProfiles = page.getByTestId('root-admin-scoring-profiles');
     await expect(scoringProfiles.getByRole('row', { name: /Triple Threat/ })).toContainText('1 per Points');

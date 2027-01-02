@@ -1,10 +1,11 @@
 import type { ReactNode } from 'react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { renderHook, waitFor } from '@testing-library/react';
+import { act, renderHook, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { bindApiMocks } from '@/test/msw-api';
-import { getEventScheduleQueryKey, getEventQueryKey, getGameResultQueryKey, listEventBracketTeamsQueryKey, listEventFieldTeamsQueryKey, listEventParticipantsQueryKey, listEventRoundsQueryKey, listEventSlotParticipantsQueryKey, listEventSlotTiersQueryKey, countProviderSyncFindingsQueryKey } from '@/lib/api';
+import { getEventScheduleQueryKey, getEventQueryKey, getGameResultQueryKey, listEventBracketTeamsQueryKey, listEventFieldTeamsQueryKey, listEventParticipantsQueryKey, listEventRoundsQueryKey, listEventSlotParticipantsQueryKey, listEventSlotTiersQueryKey, listSportLeagueOverviewsQueryKey, countProviderSyncFindingsQueryKey } from '@/lib/api';
 import { useProvidersQuery } from './use-providers-query';
+import { useUpdateSportLeague } from './use-update-sport-league';
 import {
   eventWriteKeys,
   fieldWriteKeys,
@@ -15,8 +16,9 @@ import {
   valuationWriteKeys,
 } from './use-sport-event';
 
-const { listProvidersMock, listEventSlotTiebreakersMock, getEventMock, listEventSlotParticipantsMock, listEventSlotTiersMock } = vi.hoisted(() => ({
+const { listProvidersMock, updateSportLeagueMock, listEventSlotTiebreakersMock, getEventMock, listEventSlotParticipantsMock, listEventSlotTiersMock } = vi.hoisted(() => ({
   listProvidersMock: vi.fn(),
+  updateSportLeagueMock: vi.fn(),
   listEventSlotTiebreakersMock: vi.fn(),
   getEventMock: vi.fn(),
   listEventSlotParticipantsMock: vi.fn(),
@@ -25,6 +27,7 @@ const { listProvidersMock, listEventSlotTiebreakersMock, getEventMock, listEvent
 
 bindApiMocks({
   listProviders: listProvidersMock,
+  updateSportLeague: updateSportLeagueMock,
   listEventSlotTiebreakers: listEventSlotTiebreakersMock,
   getEvent: getEventMock,
   listEventSlotParticipants: listEventSlotParticipantsMock,
@@ -82,6 +85,32 @@ describe('useSportEventSlotTiebreakersQuery', () => {
 
     expect(result.current.fetchStatus).toBe('idle');
     expect(listEventSlotTiebreakersMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('useUpdateSportLeague', () => {
+  beforeEach(() => updateSportLeagueMock.mockReset());
+
+  it('sends the change the page builds from what it saves, then refreshes the sport\'s leagues', async () => {
+    updateSportLeagueMock.mockResolvedValue({ data: { sportLeague: { id: 'pga' } } });
+    const queryClient = newClient();
+    const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
+    const onSuccess = vi.fn();
+    const { result } = renderHook(() => useUpdateSportLeague({
+      failedAction: 'test.failed',
+      onSuccess,
+      refusedMessage: 'Refused',
+      sportLeagueId: 'pga',
+      toBody: (name: string) => ({ name }),
+    }), { wrapper: wrapperFor(queryClient) });
+
+    await act(() => result.current.mutateAsync('PGA TOUR'));
+
+    expect(updateSportLeagueMock).toHaveBeenCalledWith(expect.objectContaining({ path: { sportLeagueId: 'pga' }, body: { name: 'PGA TOUR' } }));
+    expect(onSuccess).toHaveBeenCalledTimes(1);
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: listSportLeagueOverviewsQueryKey() });
+    // Leaving a provider resolves findings, so the menu's count is read again.
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: countProviderSyncFindingsQueryKey() });
   });
 });
 

@@ -44,7 +44,7 @@ export function sportLeagueOverviewColumns({
 }: {
   /** The sports' display order, from the rows' `sportDisplayOrder`. */
   sportOrder: ExplicitEnumOrder<string>;
-  onOpenSettings: (sportLeague: Pick<SportLeagueOverviewDto, 'id' | 'name'>) => void;
+  onOpenSettings: (sportLeagueId: string) => void;
   onOpenSyncRun: (syncRunId: string) => void;
 }) {
   return [
@@ -71,7 +71,7 @@ export function sportLeagueOverviewColumns({
           <Button
             aria-label={`${row.original.name} settings`}
             data-testid={`root-admin-sports-settings-${row.original.id}`}
-            onClick={() => onOpenSettings(row.original)}
+            onClick={() => onOpenSettings(row.original.id)}
             size="xs"
             variant="icon"
           >
