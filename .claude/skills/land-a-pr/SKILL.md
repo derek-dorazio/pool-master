@@ -64,7 +64,9 @@ the head is green, do this once:
    migration number or anything else the trial's checks fail on, push main into the branch, let all
    of CI run on the new head, then do step 3. Otherwise don't push, because a push restarts all of
    CI.
-2. If the PR's opening season run is green on the exact head being merged, skip to step 4. Check
+2. If a season run is already green on the exact head being merged, skip to step 4. For now the
+   rows do not play when a PR opens, so that is a head whose change touches nothing the suite
+   covers, or one already toggled. Check
    it by SHA: `season-suite` on the PR's current head SHA came from that run and passed. "Nothing
    meaningful changed since" doesn't count.
 3. Otherwise convert the PR to a draft, then mark it ready for review. Marking it ready is the
@@ -72,7 +74,7 @@ the head is green, do this once:
    GitHub computed at the head's last push. So it plays the PR merged with main as of that push,
    the same main the head's other required checks ran against, not main as it stands now. GitHub
    doesn't recompute a PR's test merge when main moves. Step 1's trial merge covers the gap, and so
-   does the season run on main after the merge:
+   does the scheduled season run on main:
 
    ```sh
    gh api -X POST repos/derek-dorazio/pool-master/pulls/<n>/ccr/convert_to_draft
@@ -80,7 +82,9 @@ the head is green, do this once:
    ```
 
    Wait for `season-suite` on that head. Check that every `season / season-rows (i/N)` job ran
-   and passed, because a run whose plan listed no shard would prove nothing.
+   and passed, because a run whose plan listed no shard would prove nothing. If rows fail, look
+   first for an open "Scheduled run failing: Full-season suite" issue: main's own season run may
+   be red, and then the fault is not this PR's.
 4. Squash (Step 3). A push after step 3 leaves the new head with no `season-suite`, so the toggle
    is done again.
 

@@ -54,6 +54,11 @@ const DOC_ONLY_FILES = [
   // suites because of it. Scripts that are code stay in EVERYTHING_PREFIXES below.
   'scripts/text-style-baseline.json',
   'scripts/titled-tile-baseline.json',
+  'scripts/page-sections-baseline.json',
+  'scripts/retired-names.json',
+  'scripts/dead-exports.json',
+  // The record of sanctioned baseline raises: only rules:check:baseline-ratchet acts on it.
+  'scripts/baseline-raises.json',
   'AGENTS.md',
   'CLAUDE.md',
   'README.md',
@@ -111,11 +116,29 @@ const SEASON_PREFIXES = [
   'tests/season/',
 ];
 
+// FOR NOW (Derek 2027-01-02, #3260), while the rebuilt pages land: the display strings count as
+// web-app words. Nearly every page PR adds its words to this folder, and as a shared file it ran
+// the integration shards, the functional suite and the season suite on each of them. The API's
+// emails read the same strings, so this gives something up, and what still runs on such a PR is:
+// the service typecheck and lint (a removed or renamed string the API uses fails to compile), the
+// service unit tests (they run for every code change), and every web job. What no longer runs
+// before merge is an integration, functional or season test that asserts a string's exact words;
+// main's run after the merge still plays the first two, and main's scheduled season run the
+// third. To go back, empty this list (#4650).
+const WEB_WORDS_FOR_NOW_PREFIXES = [
+  'packages/contract/display-strings/',
+];
+const isWebWordsForNow = (file) => WEB_WORDS_FOR_NOW_PREFIXES.some((p) => file.startsWith(p));
+
+// A test of a script runs in `npm run test:scripts` alone, which all-contract-gates runs on every
+// pull request whatever this script decides; no suite, build or lint reads it.
+const isScriptTest = (file) => file.startsWith('scripts/') && file.endsWith('.test.mjs');
+
 function matches(file, prefixes, files) {
   return prefixes.some((p) => file.startsWith(p)) || files.includes(file);
 }
 
-const isDocOnly = (file) => matches(file, DOC_ONLY_PREFIXES, DOC_ONLY_FILES);
+const isDocOnly = (file) => matches(file, DOC_ONLY_PREFIXES, DOC_ONLY_FILES) || isScriptTest(file);
 // A doc-only file under an everything prefix (a rule baseline in scripts/) stays doc-only.
 const forcesEverything = (file) => !isDocOnly(file) && matches(file, EVERYTHING_PREFIXES, EVERYTHING_FILES);
 // A doc-only file under a service prefix stays doc-only.
@@ -124,8 +147,8 @@ const isClient = (file) => matches(file, CLIENT_PREFIXES, []);
 const isSeason = (file) => !isDocOnly(file) && matches(file, SEASON_PREFIXES, []);
 
 /**
- * Returns { code, service, client, season, reason }. `code` gates lint, typecheck and build;
- * `service` and `client` gate the test suites.
+ * Returns { code, service, client, season, reason }. `code` gates lint, typecheck, build and the
+ * service unit tests; `service` and `client` gate the other test suites.
  *
  * An empty list means we could not determine what changed, which is not the same as "nothing
  * changed" — it runs everything.
@@ -151,9 +174,9 @@ function classifyFiles(files) {
     return { code: true, service: true, client: true, season: true, reason: 'shared build input changed' };
   }
 
-  let service = files.some(isService);
+  let service = files.some((f) => isService(f) && !isWebWordsForNow(f));
   let client = files.some(isClient);
-  let season = files.some(isSeason);
+  let season = files.some((f) => isSeason(f) && !isWebWordsForNow(f));
 
   // A path that is neither documentation nor anything we classified is unknown, and unknown runs
   // everything. This is the branch that keeps a new top-level directory from silently skipping
