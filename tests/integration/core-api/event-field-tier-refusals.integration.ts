@@ -4,6 +4,8 @@
  * a draft PGA TOUR golf event with one ranked golfer on its field and its one slot, inserted as the
  * sync would make it; every save goes through the routes.
  */
+import { refusedFieldOf } from '@poolmaster/contract/error-details';
+import type { ErrorEnvelope } from '@poolmaster/shared/dto';
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import { ContestStatus, ContestType, TierSetKind } from '@poolmaster/shared/domain';
@@ -49,7 +51,9 @@ describe('a root admin\'s field saves refused (#2683)', () => {
 
     expect(errorOf(await patch({ note: 'The league reseeded him.', participants: [{ sportEventParticipantId: entryId, seedNumber: 2 }] }))).toEqual([409, 'FIELD_ROW_VALUE_FROM_FEED']);
     expect(errorOf(await patch({ note: 'The league dropped his seed.', participants: [{ sportEventParticipantId: entryId, seedNumber: null }] }))).toEqual([422, 'ADMIN_OVERRIDE_REMOVE_TO_CLEAR']);
-    expect(errorOf(await patch({ note: null, participants: [{ sportEventParticipantId: entryId, oddsToWin: 25 }] }))).toEqual([422, 'ADMIN_OVERRIDE_NOTE_REQUIRED']);
+    const unnoted = await patch({ note: null, participants: [{ sportEventParticipantId: entryId, oddsToWin: 25 }] });
+    expect(errorOf(unnoted)).toEqual([422, 'ADMIN_OVERRIDE_NOTE_REQUIRED']);
+    expect(refusedFieldOf(unnoted.json<ErrorEnvelope>().error)).toBe('note');
     await expect(fieldAndTiers(event.id)).resolves.toEqual(before);
     await expect(getPrisma().adminOverride.count({ where: { sportEventParticipantId: entryId } })).resolves.toBe(0);
   });
@@ -114,6 +118,18 @@ describe('a root admin\'s tier saves refused (#2683)', () => {
 
     expect(errorOf(await assign([{ sportEventParticipantId: entryId, tierKey: 'Z', tierOrderIndex: 0 }]))).toEqual([422, 'UNKNOWN_TIER_KEY']);
     expect(errorOf(await assign([{ sportEventParticipantId: randomUUID(), tierKey: 'A', tierOrderIndex: 0 }]))).toEqual([404, 'EVENT_PARTICIPANT_NOT_FOUND']);
+    await expect(fieldAndTiers(event.id)).resolves.toEqual(before);
+  });
+
+  it('refuses a drag-and-drop move to another tier with no note with 422 ADMIN_OVERRIDE_NOTE_REQUIRED, naming the request\'s note, writing nothing (#4637)', async () => {
+    const admin = await createTestUser({ isRootAdmin: true });
+    const { event, entryId, slotRoute } = await draftGolfEvent(admin);
+    const before = await fieldAndTiers(event.id);
+
+    const unnoted = await getApp().inject({ method: 'PUT', url: slotRoute('tiers/assignments'), headers: admin.headers, payload: { note: null, assignments: [{ sportEventParticipantId: entryId, tierKey: 'B', tierOrderIndex: 0 }] } });
+
+    expect(errorOf(unnoted)).toEqual([422, 'ADMIN_OVERRIDE_NOTE_REQUIRED']);
+    expect(refusedFieldOf(unnoted.json<ErrorEnvelope>().error)).toBe('note');
     await expect(fieldAndTiers(event.id)).resolves.toEqual(before);
   });
 

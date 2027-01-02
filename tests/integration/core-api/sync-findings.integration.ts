@@ -1,3 +1,5 @@
+import { refusedFieldOf } from '@poolmaster/contract/error-details';
+import type { ErrorEnvelope } from '@poolmaster/shared/dto';
 import { asTestLaidJob } from '../../support/in-memory-background-jobs';
 import { executeFeedRun } from '../../support/fetch-then-write';
 import type { AppDatabase } from '../../../packages/core-api/src/core/unit-of-work';
@@ -857,6 +859,7 @@ describe('the sync findings routes (contract)', () => {
 
     expect(noNoteRes.statusCode).toBe(422);
     expect(zErrorEnvelope.parse(noNoteRes.json()).error.code).toBe('SYNC_FINDING_WAIVE_NOTE_REQUIRED');
+    expect(refusedFieldOf(noNoteRes.json<ErrorEnvelope>().error)).toBe('waiveNote');
     expect(ProviderSyncFindingResponseSchema.parse(waivedRes.json()).finding).toMatchObject({
       status: ProviderSyncFindingStatus.WAIVED,
       waiveNote: 'An amateur the feed lists; never scored',
