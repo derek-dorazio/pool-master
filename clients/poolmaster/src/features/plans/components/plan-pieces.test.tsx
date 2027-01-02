@@ -1,8 +1,12 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
-import { LeaguePlan, PlanFeature, PlanFeatureGroup } from '@poolmaster/contract';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { LeagueChangeRefusal, LeaguePlan, PlanFeature, PlanFeatureGroup } from '@poolmaster/contract';
 import type { ReactNode } from 'react';
 import { MemoryRouter } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
+import { buildLeague, updateLeagueDetailsData } from '@/features/leagues/test/fixtures';
+import { refusalOf } from '@/features/shared/ui';
+import { apiWrite } from '@/lib/api-writes';
 import { buildPlanEntitlements, buildPlanFeatureGroups } from '../test/fixtures';
 import { PlanCards, PlanComparisonTable, PlanLockedNotice, PlanNote, type PlanCard } from './index';
 
@@ -87,6 +91,51 @@ describe('PlanCards', () => {
     expect(opens).not.toHaveBeenCalled();
     fireEvent.click(screen.getByTestId('opens'));
     expect(opens).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('PlanCards, a card that moves the league', () => {
+  /** Two cards, the move to Pro live and the move to Premium as given. */
+  function drawMoves(refusal: ReturnType<typeof refusalOf<'LeagueChangeRefusal'>>) {
+    const send = vi.fn(() => Promise.resolve(updateLeagueDetailsData(buildLeague())));
+    const write = apiWrite(() => ({ mutationFn: send }), {
+      invalidates: () => [],
+      asks: { title: () => 'Move?', confirmLabel: (request: { path: { id: string }; body: { plan: LeaguePlan } }) => `Move to ${request.body.plan}` },
+      log: { feature: 'plan-pieces-test', action: 'league.plan.move' },
+    });
+    const moves = (plan: LeaguePlan): PlanCard['action'] => ({
+      kind: 'moves', label: `To ${plan}`, action: { write, request: { path: { id: 'league-1' }, body: { plan } } }, isMain: false, refusal, testId: `to-${plan}`,
+    });
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter>
+          <PlanCards cards={[on(LeaguePlan.PRO, moves(LeaguePlan.PRO)), on(LeaguePlan.PREMIUM, moves(LeaguePlan.PREMIUM))]} featureGroups={groups} />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    return send;
+  }
+
+  it('asks first, naming its own plan on the button that goes ahead, then sends its one request', async () => {
+    const send = drawMoves(null);
+
+    fireEvent.click(screen.getByTestId('to-PREMIUM'));
+    expect(send).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Move to PREMIUM' }));
+
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
+    expect(send).toHaveBeenCalledWith({ path: { id: 'league-1' }, body: { plan: 'PREMIUM' } }, expect.anything());
+  });
+
+  it('is held with the API\'s reason under it, and then asks nothing and sends nothing', () => {
+    const send = drawMoves(refusalOf('LeagueChangeRefusal', LeagueChangeRefusal.LEAGUE_INACTIVE));
+
+    const held = screen.getByTestId('to-PRO');
+    expect(held).toHaveAccessibleDescription(/inactive/);
+    fireEvent.click(held);
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(send).not.toHaveBeenCalled();
   });
 });
 
