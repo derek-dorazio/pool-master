@@ -1,6 +1,6 @@
 import { expect } from '@jest/globals';
 import type { BackgroundJobRepository } from '@poolmaster/shared/db';
-import { JobItemStatus, JobRetryRuns, JobStartedAs, activityAttention, backgroundJobTypesNeedingAdmin, BackgroundJobKind, BackgroundJobStatus, BackgroundJobType, JobTrigger, type BackgroundJob, type JobItem } from '@poolmaster/shared/domain';
+import { JobItemStatus, JobRetryRuns, JobStartedAs, activityAttention, backgroundJobTypesNeedingAdmin, BackgroundJobKind, BackgroundJobStatus, BackgroundJobType, JobTrigger, ActivityWindow, type BackgroundJob, type JobItem } from '@poolmaster/shared/domain';
 import { ActivityService } from '../../../packages/core-api/src/modules/activity/activity-service';
 import { buildSportEvent } from '../../factories';
 import { sportEventRowOf } from '../../support/sport-event-reads';
@@ -59,6 +59,7 @@ function build(jobs: BackgroundJob[] = []) {
     sportLeagues: { findNames: findLeagues },
     now: () => NOW,
     finishedJobsKeptDays: TEST_TUNING.kept.operatorRowsDays,
+    windowLengths: TEST_TUNING.activityWindow,
   });
   return { service, findItemWaits, findActivity, findAttentionActivity, findOpenFailedOfTypes, countOpenFailedOfTypesByScope, closeFailed, countItemsByStatus, findItems, findByBackgroundJobIds, findEvents, findEventRows, findLeagues, findIdsOfSportLeague };
 }
@@ -69,7 +70,7 @@ describe('ActivityService', () => {
 
     const attention = activityAttention(backgroundJobTypeDefinitions.allDefinitions());
 
-    const listed = await service.listAttention({ sportLeagueId: 'league-1' });
+    const { jobs: listed } = await service.listAttention({ sportLeagueId: 'league-1' });
 
     expect(findActivity).not.toHaveBeenCalled();
     expect(findAttentionActivity).toHaveBeenCalledWith(
@@ -82,30 +83,22 @@ describe('ActivityService', () => {
     expect(listed.map((row) => row.job.id)).toEqual(['job-1']);
   });
 
-  it('refuses an attention read whose from is after its to with ACTIVITY_WINDOW_INVALID, reading nothing', async () => {
-    const { service, findAttentionActivity } = build();
+  it.each([
+    { asked: undefined, scope: {}, window: ActivityWindow.PAST_DAY, hours: 24 },
+    { asked: undefined, scope: { sportLeagueId: 'league-1' }, window: ActivityWindow.ALL_KEPT, hours: 30 * 24 },
+    { asked: undefined, scope: { sportEventId: 'event-1' }, window: ActivityWindow.ALL_KEPT, hours: 30 * 24 },
+    { asked: ActivityWindow.PAST_WEEK, scope: {}, window: ActivityWindow.PAST_WEEK, hours: 7 * 24 },
+    { asked: ActivityWindow.ALL_KEPT, scope: {}, window: ActivityWindow.ALL_KEPT, hours: 30 * 24 },
+    { asked: ActivityWindow.PAST_DAY, scope: { sportLeagueId: 'league-1' }, window: ActivityWindow.PAST_DAY, hours: 24 },
+  ])('asked for the window $asked with the scope $scope, reads the last $hours hours up to now in both views, and answers $window', async ({ asked, scope, window, hours }) => {
+    const { service, findActivity, findAttentionActivity } = build();
+    const times = { createdFrom: new Date(NOW.getTime() - hours * HOUR), createdTo: NOW };
 
-    await expect(service.listAttention({ from: NOW, to: new Date(NOW.getTime() - HOUR) })).rejects.toMatchObject({ code: 'ACTIVITY_WINDOW_INVALID' });
-    expect(findAttentionActivity).not.toHaveBeenCalled();
-  });
+    await expect(service.list({ ...scope, window: asked })).resolves.toEqual({ window, jobs: [] });
+    await expect(service.listAttention({ ...scope, window: asked })).resolves.toEqual({ window, jobs: [] });
 
-  it('reads the last 24 hours when no league or event narrows the read', async () => {
-    const { service, findActivity } = build();
-
-    await service.list({});
-
-    expect(findActivity).toHaveBeenCalledWith(expect.objectContaining({ createdFrom: new Date(NOW.getTime() - 24 * HOUR), createdTo: NOW }));
-  });
-
-  it('reads every job kept, 30 days, when a league or an event narrows the read', async () => {
-    const { service, findActivity } = build();
-
-    await service.list({ sportLeagueId: 'league-1' });
-    await service.list({ sportEventId: 'event-1' });
-
-    for (const [filter] of findActivity.mock.calls) {
-      expect(filter).toMatchObject({ createdFrom: new Date(NOW.getTime() - 30 * 24 * HOUR), createdTo: NOW });
-    }
+    expect(findActivity).toHaveBeenCalledWith(expect.objectContaining(times));
+    expect(findAttentionActivity).toHaveBeenCalledWith(expect.objectContaining(times), expect.anything());
   });
 
   it('reads a league\'s jobs by the league and the ids of its events, asked of the events\' owner, and asks for none when no league narrows the read', async () => {
@@ -122,32 +115,10 @@ describe('ActivityService', () => {
     ]);
   });
 
-  it('keeps a window the caller gives', async () => {
-    const { service, findActivity } = build();
-    const from = new Date('2026-11-01T00:00:00.000Z');
-    const to = new Date('2026-11-02T00:00:00.000Z');
-
-    await service.list({ from, to });
-
-    expect(findActivity).toHaveBeenCalledWith({
-      sportLeague: undefined,
-      sportEventId: undefined,
-      createdFrom: from,
-      createdTo: to,
-    });
-  });
-
-  it('refuses a window whose from is after its to with ACTIVITY_WINDOW_INVALID, reading nothing', async () => {
-    const { service, findActivity } = build();
-
-    await expect(service.list({ from: NOW, to: new Date(NOW.getTime() - HOUR) })).rejects.toMatchObject({ code: 'ACTIVITY_WINDOW_INVALID' });
-    expect(findActivity).not.toHaveBeenCalled();
-  });
-
   it('names each job\'s sync runs, read in one call for every job, and none for a job that ran none', async () => {
     const { service, findByBackgroundJobIds } = build([job('job-1'), job('job-2')]);
 
-    const listed = await service.list({});
+    const { jobs: listed } = await service.list({});
 
     expect(findByBackgroundJobIds).toHaveBeenCalledTimes(1);
     expect(findByBackgroundJobIds).toHaveBeenCalledWith(['job-1', 'job-2']);
@@ -159,7 +130,7 @@ describe('ActivityService', () => {
     const { service, findItemWaits } = build([{ ...job('job-1'), status: BackgroundJobStatus.RUNNING }, { ...job('job-2'), status: BackgroundJobStatus.RUNNING }, job('job-3')]);
     findItemWaits.mockResolvedValue(new Map([['job-1', until]]));
 
-    const listed = await service.list({});
+    const { jobs: listed } = await service.list({});
 
     expect(findItemWaits.mock.calls).toEqual([[['job-1', 'job-2'], NOW]]);
     expect(listed.map(({ job: listedJob, waitingUntil }) => [listedJob.id, waitingUntil])).toEqual([['job-1', until], ['job-2', null], ['job-3', null]]);
@@ -168,7 +139,7 @@ describe('ActivityService', () => {
   it('names each job\'s league and event in one read of each, a job on an event taking its event\'s league, and reads neither when no job names one', async () => {
     const { service, findEvents, findLeagues } = build([job('job-1', { sportLeagueId: 'league-1' }), job('job-2', { sportEventId: 'event-1' }), job('job-3')]);
 
-    const listed = await service.list({});
+    const { jobs: listed } = await service.list({});
 
     expect(findEvents).toHaveBeenCalledTimes(1);
     expect(findEvents).toHaveBeenCalledWith(['event-1']);

@@ -17,8 +17,8 @@ export function buildRunEvidenceRows(details: ProviderSyncRunDetails | null | un
     return [];
   }
 
-  return writeRows.map((row, position) => ({
-    position,
+  return writeRows.map((row) => ({
+    position: row.position,
     disposition: row.disposition,
     failureReason: row.failureReason ?? null,
     entityType: row.entityType,

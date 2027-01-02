@@ -356,6 +356,7 @@ async function buildIngestionApp(provider: SportDataProvider | null): Promise<Fa
   await app.register(requestLimitPlugin, { requestLimits: TEST_TUNING.requestLimits });
   const activity = new ActivityService({ now: () => new Date(),
     finishedJobsKeptDays: TEST_TUNING.kept.operatorRowsDays,
+    windowLengths: TEST_TUNING.activityWindow,
     jobs: integrationOwners().jobQueue.backgroundJobs,
     backgroundJobTypeDefinitions,
     syncRuns: integrationOwners().ingestion.providerSyncRuns,

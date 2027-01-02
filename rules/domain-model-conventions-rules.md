@@ -934,9 +934,10 @@ a retention policy, not a page parameter.
   and returns `Participant[]`.
 
 **Append-only history is bounded by a window, not a page.** The background job history grows
-without bound, so `listActivity` takes a queue-time window instead: `from` and `to`,
-defaulting to the last day, backed by indexes on `created_at`. That is a filter, not a page —
-the caller asks for a time range and gets everything in it. Reach for the same shape for any
+without bound, so `listActivity` takes a queue-time `window` instead (`ActivityWindow`: the
+past day, the past week, or everything kept), defaulting to the past day, backed by indexes on
+`created_at`. The API owns how long each window is, and the answer names the one it read. That is a
+filter, not a page: the caller names a window and gets everything in it. Reach for the same shape for any
 future log-like read.
 
 **A platform-wide list requires its filter.** The lists that cross leagues — every sport

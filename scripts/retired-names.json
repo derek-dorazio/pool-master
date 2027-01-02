@@ -1873,7 +1873,7 @@
   "useMinuteClock": 0,
   "CONTEST_POLL_INTERVAL_MS": 0,
   "shouldPollContestEntries": 0,
-  "JOBS_KEPT_DAYS": 2,
+  "JOBS_KEPT_DAYS": 0,
   "CONTEST_FORMAT_BY_CONTEST_TYPE": 0,
   "contestFormatForContestType": 0,
   "BOARD_BY_CONTEST_TYPE": 0,

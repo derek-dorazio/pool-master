@@ -388,6 +388,7 @@ export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges
   // Activity's one read of background jobs (#1819), and the failed jobs Findings lists (#3309).
   const activity = new ActivityService({ now: now,
     finishedJobsKeptDays: tuning.kept.operatorRowsDays,
+    windowLengths: tuning.activityWindow,
     jobs: ports.backgroundJobs,
     backgroundJobTypeDefinitions: ports.backgroundJobTypeDefinitions,
     syncRuns: ports.providerSyncRuns,

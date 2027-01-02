@@ -14,7 +14,7 @@ export function RootAdminActivityPage() {
   return (
     <section className="space-y-6" data-testid="root-admin-activity-page">
       <ManagePageHeader
-        help="Every background job in the Started window, newest first: syncs, settling and emails. A failed job shows its error in its dialog, and one that can run again has Retry there."
+        help="Every background job queued in the time you pick, newest first: syncs, settling and emails. A failed job shows its error in its dialog, and one that can run again has Retry there."
         helpLabel="About activity"
         meta={countLine ? <span data-testid="root-admin-activity-counts">{countLine}</span> : undefined}
         testId="root-admin-activity-header"

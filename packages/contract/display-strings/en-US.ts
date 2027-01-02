@@ -1341,6 +1341,11 @@ export const enUS = {
       ATTENTION: 'Failures, syncs and jobs people started',
       ALL: 'Every job',
     },
+    ActivityWindow: {
+      PAST_DAY: 'Past day',
+      PAST_WEEK: 'Past week',
+      ALL_KEPT: 'All kept',
+    },
     BackgroundJobStatus: {
       QUEUED: 'Queued',
       RUNNING: 'Running',
@@ -1721,7 +1726,6 @@ export const enUS = {
     ACCOUNT_STATUS_CHANGED: 'This account\'s status changed meanwhile. Refresh to see where it is now.',
     ACCOUNT_SUSPENDED: 'This account is suspended.',
     ACCOUNT_USERNAME_TAKEN: 'Username is already in use.',
-    ACTIVITY_WINDOW_INVALID: 'Choose a valid date range.',
     ACTIVITY_JOB_ITEM_NOT_FAILED: 'Only a failed item of a finished job can be run again. Refresh to see where it is now.',
     ACTIVITY_JOB_ITEM_NOT_FOUND: 'That item no longer exists.',
     ACTIVITY_JOB_NOT_FAILED: 'This job has nothing to run again or close. Refresh to see where it is now.',

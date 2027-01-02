@@ -230,6 +230,7 @@ export const ProviderSyncWriteDispositionSchema = z.enum(SyncWriteDisposition);
 export type ProviderSyncWriteDisposition = z.infer<typeof ProviderSyncWriteDispositionSchema>;
 
 export const ProviderSyncWriteDetailRowDtoSchema = z.object({
+  position: z.number().int().min(0).describe('The row\'s place in the list this run stored, from 0. It only tells one row of this answer from another, since a row has no id of its own: no route takes it, and it names nothing outside the answer.'),
   entityType: z.enum(SyncWriteSubject).describe('The kind of row this change row is about, named by its model.'),
   disposition: ProviderSyncWriteDispositionSchema.describe('Write effect for the normalized row; FAILED for a row the provider sent that could not be used, so nothing of it was written.'),
   failureReason: z.enum(SyncRowFailureReason).optional().describe('On a FAILED row, which kind of problem it was. Absent on every other row.'),
@@ -245,7 +246,7 @@ export const ProviderSyncWriteDetailRowDtoSchema = z.object({
   // The diagnostics page only diffs and prints them; nothing reads a field out of one.
   before: JsonObjectSchema.optional().describe('Normalized before-state of the entity `entityType` names, for UPDATED or DELETED rows; shaped by that entity and shown only as a diff.'),
   after: JsonObjectSchema.optional().describe('Normalized after-state of the entity `entityType` names, for CREATED or UPDATED rows; shaped by that entity and shown only as a diff.'),
-}).describe('Single normalized write diagnostic row for a provider sync run. A row carries no id of its own: it is named by the ids of what it is about, and a run\'s rows are shown in the order the run stored them.');
+}).describe('Single normalized write diagnostic row for a provider sync run. A row carries no id of its own: `position` tells it from the run\'s other rows, and the rows come in the order the run stored them.');
 export type ProviderSyncWriteDetailRowDto = z.infer<typeof ProviderSyncWriteDetailRowDtoSchema>;
 
 export const ProviderSyncWriteSummaryDtoSchema = z.object({

@@ -37,7 +37,6 @@ export const API_ERROR_DEFINITIONS = {
   ACTIVITY_JOB_ITEM_NOT_FOUND: { code: 'ACTIVITY_JOB_ITEM_NOT_FOUND', description: 'The background job has no item with the id.', kind: ApiErrorKind.NOT_FOUND, retryable: false },
   ACTIVITY_JOB_NOT_FAILED: { code: 'ACTIVITY_JOB_NOT_FAILED', description: 'Only a background job that failed, or finished with failed items, can be run again or closed, and this one did neither.', kind: ApiErrorKind.CONFLICT, retryable: false },
   ACTIVITY_JOB_NOT_FOUND: { code: 'ACTIVITY_JOB_NOT_FOUND', description: 'No background job has the id.', kind: ApiErrorKind.NOT_FOUND, retryable: false },
-  ACTIVITY_WINDOW_INVALID: { code: 'ACTIVITY_WINDOW_INVALID', description: 'The activity read\'s date range is not a valid window.', kind: ApiErrorKind.VALIDATION, retryable: false },
   ADMIN_OVERRIDE_ACTION_NOT_OFFERED: { code: 'ADMIN_OVERRIDE_ACTION_NOT_OFFERED', description: 'The action is not one the admin override offers in its current status.', kind: ApiErrorKind.CONFLICT, retryable: false },
   ADMIN_OVERRIDE_NOTE_REQUIRED: { code: 'ADMIN_OVERRIDE_NOTE_REQUIRED', description: 'A root admin\'s value entered over a fed value needs a note saying why.', kind: ApiErrorKind.VALIDATION, retryable: false },
   ADMIN_OVERRIDE_NOTE_UNUSED: { code: 'ADMIN_OVERRIDE_NOTE_UNUSED', description: 'A note was sent with no value it can be kept on, so nothing was saved.', kind: ApiErrorKind.VALIDATION, retryable: false },

@@ -222,7 +222,8 @@ export async function awaitMail(sink: SmtpSinkServer, address: string, matches: 
 export async function awaitJobsIdle(admin: Client, since: Date, timeoutMs = 300_000): Promise<void> {
   const started = Date.now();
   for (;;) {
-    const { jobs } = await must(listActivity({ client: admin, query: { from: since.toISOString(), view: 'ALL' } }), 'Read Activity');
+    const activity = await must(listActivity({ client: admin, query: { window: 'PAST_DAY', view: 'ALL' } }), 'Read Activity');
+    const jobs = activity.jobs.filter((job) => Date.parse(job.createdAt) >= since.getTime());
     const failed = jobs.filter((job) => job.status === 'FAILED');
     if (failed.length > 0) throw new Error(`Background jobs failed: ${failed.map((job) => `${job.type} ${job.id}`).join(', ')}`);
     const now = Date.now();
