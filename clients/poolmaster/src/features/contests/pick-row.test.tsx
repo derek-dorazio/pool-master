@@ -197,6 +197,8 @@ describe("PickList's name search: a long list narrowed by name", () => {
     expect(box).toHaveValue('');
     for (const [id] of NAMES) expect(screen.getByTestId(id)).toBeVisible();
     expect(screen.queryByRole('button', { name: 'Clear search' })).not.toBeInTheDocument();
+    // The button went as it was pressed, so the keyboard is back in the box.
+    expect(box).toHaveFocus();
   });
 
   it('ignores case, accents and spaces at the ends of what was typed, and Escape clears the box', () => {
@@ -213,6 +215,26 @@ describe("PickList's name search: a long list narrowed by name", () => {
     expect(screen.getByTestId('morikawa')).toBeVisible();
   });
 
+  it('finds a name by its plain letters where the name has a letter of its own, and by a curly apostrophe', () => {
+    within1(
+      <PickList
+        rows={[['hojgaard', 'Nicolai Højgaard'], ['olawrence', "Thriston O'Lawrence"]].map(([id, name]) => ({ id, name, row: <PickRow isPicked={false} name={name} press={trial()} testId={id} /> }))}
+        search={{ label: 'Find a golfer' }}
+        testId="field"
+        title="The field"
+      />,
+    );
+    const box = screen.getByRole('searchbox', { name: 'Find a golfer' });
+
+    fireEvent.change(box, { target: { value: 'hojgaard' } });
+    expect(screen.getByTestId('hojgaard')).toBeVisible();
+    expect(screen.getByTestId('olawrence')).not.toBeVisible();
+
+    fireEvent.change(box, { target: { value: 'O’Law' } });
+    expect(screen.getByTestId('olawrence')).toBeVisible();
+    expect(screen.getByTestId('hojgaard')).not.toBeVisible();
+  });
+
   it('says that no names match, naming what was typed, in the rows\' place', () => {
     const { type } = showField();
 
@@ -220,6 +242,16 @@ describe("PickList's name search: a long list narrowed by name", () => {
 
     expect(screen.getByTestId('field-search-none')).toHaveTextContent('No names match “woods”.');
     for (const [id] of NAMES) expect(screen.getByTestId(id)).not.toBeVisible();
+  });
+
+  it('keeps the rows\' place a screen tall while something is typed, so the page is never too short to hold the box where it is', () => {
+    const { type } = showField();
+    expect(screen.getByTestId('field-rows')).not.toHaveClass('min-h-svh');
+
+    type('aberg');
+
+    expect(screen.getByTestId('field-rows')).toHaveClass('min-h-svh');
+    expect(screen.getByTestId('field-rows')).toContainElement(screen.getByTestId('aberg'));
   });
 
   it('keeps a picked row picked and the progress words unmoved while the search hides it', () => {
@@ -239,8 +271,11 @@ describe("PickList's name search: a long list narrowed by name", () => {
       type('m');
       type('ma');
       expect(screen.getByTestId('field-search-spoken')).toBeEmptyDOMElement();
+      // A short pause between keys is not a rest.
+      act(() => { vi.advanceTimersByTime(300); });
+      expect(screen.getByTestId('field-search-spoken')).toBeEmptyDOMElement();
 
-      act(() => { vi.advanceTimersByTime(600); });
+      act(() => { vi.advanceTimersByTime(300); });
       expect(screen.getByTestId('field-search-spoken')).toHaveTextContent('Names that match: 1');
 
       type('woods');
@@ -286,10 +321,11 @@ describe("PickList's name search: a long list narrowed by name", () => {
     const { type } = showField();
     type('m');
 
-    screen.getByTestId('morikawa').focus();
-    fireEvent.keyDown(screen.getByTestId('morikawa'), { key: 'ArrowDown' });
+    // Down from the last match goes round to the first match, past the row the search hides.
+    screen.getByTestId('matsuyama').focus();
+    fireEvent.keyDown(screen.getByTestId('matsuyama'), { key: 'ArrowDown' });
 
-    expect(screen.getByTestId('matsuyama')).toHaveFocus();
+    expect(screen.getByTestId('morikawa')).toHaveFocus();
   });
 
   it('cannot be given on a locked list, by type', () => {

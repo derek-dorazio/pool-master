@@ -367,7 +367,7 @@ export function matchesFilter<TData>(row: Row<TData>, columnId: string, filter: 
   switch (filter.kind) {
     case "text":
       return filter.match === "startsWith"
-        ? !isBlankValue(value) && asText(value).toLowerCase().startsWith(filter.term.toLowerCase())
+        ? !isBlankValue(value) && foldedForSearch(asText(value)).startsWith(foldedForSearch(filter.term))
         : filterFns.includesString(row, columnId, filter.term, () => undefined);
     case "number":
       return matchesNumber(value, filter);
@@ -488,9 +488,12 @@ export function hasTypedText(words: string, typed: string): boolean {
   return foldedForSearch(words).includes(foldedForSearch(typed.trim()));
 }
 
+/** Letters that are not a plain letter with a mark, and the apostrophe a phone types, as what a person types for them. */
+const TYPED_AS: Readonly<Record<string, string>> = { "ø": "o", "ł": "l", "đ": "d", "æ": "ae", "œ": "oe", "ß": "ss", "’": "'", "‘": "'" };
+
 /** Lower case, with each accented letter as its plain letter. */
 function foldedForSearch(text: string): string {
-  return text.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
+  return text.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase().replace(/[øłđæœß’‘]/g, (letter) => TYPED_AS[letter] ?? letter);
 }
 
 /** A name or text column's filter: Contains looks through all its words, Starts with at its value alone. */

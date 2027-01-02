@@ -1,6 +1,6 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import { Lock, X } from 'lucide-react';
-import { Fragment, useEffect, useState, type ReactNode } from 'react';
+import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { WriteRequest } from '@/lib/api-writes';
 import { Button, FactValue, FormField, hasTypedText, Input, PickChoice, PickChoiceSet, Text, type FactByKind, type PickAction, type StatedRefusal } from '@/features/shared/ui';
 
@@ -172,6 +172,12 @@ export function PickList({ children, columns = [], locked = false, progress, row
     const timer = setTimeout(() => setSpoken(saying), SPOKEN_AFTER_MS);
     return () => clearTimeout(timer);
   }, [matchCount, search, typed]);
+  const box = useRef<HTMLInputElement>(null);
+  // The button goes as it is pressed, so the keyboard is put back in the box.
+  const clear = () => {
+    setTyped('');
+    box.current?.focus();
+  };
   const heading = (
     <div aria-hidden="true" className="border-b border-border px-3 py-2" data-testid={`${testId}-heading`}>
     <Text as="div" variant="label">
@@ -191,6 +197,7 @@ export function PickList({ children, columns = [], locked = false, progress, row
         <FormField label={search.label}>
           <Input
             data-testid={`${testId}-search`}
+            ref={box}
             onChange={(event) => setTyped(event.target.value)}
             onKeyDown={(event) => {
               if (event.key === 'Escape' && typed !== '') setTyped('');
@@ -204,8 +211,8 @@ export function PickList({ children, columns = [], locked = false, progress, row
       </div>
       {typed === '' ? null : (
         // A full-height target on a phone, beside the box.
-        <span className="flex-none max-sm:[&>button]:min-h-11">
-          <Button aria-label={displayString('page.contests.pickListSearchClear')} data-testid={`${testId}-search-clear`} onClick={() => setTyped('')} size="sm" type="button" variant="ghost">
+        <span className="flex-none max-sm:[&>button]:min-h-11 max-sm:[&>button]:min-w-11">
+          <Button aria-label={displayString('page.contests.pickListSearchClear')} data-testid={`${testId}-search-clear`} onClick={clear} size="sm" type="button" variant="ghost">
             <X aria-hidden="true" size={16} />
           </Button>
         </span>
@@ -224,7 +231,13 @@ export function PickList({ children, columns = [], locked = false, progress, row
         : (
           <PickChoiceSet label={title} selects="several">
             {searched === undefined ? <div className={rows}>{children}</div> : (
-              <div>
+              // While something is typed the rows' place stays a screen tall, so the page never gets too short to keep the box where it is.
+              <div className={typed === '' ? undefined : 'min-h-svh'} data-testid={`${testId}-rows`}>
+                {shown?.length === 0 ? (
+                  <p className="px-3 py-4 [overflow-wrap:anywhere]" data-testid={`${testId}-search-none`}>
+                    <Text as="span" size="sm" tone="muted">{displayString('page.contests.pickListSearchNoMatch', { search: typed.trim() })}</Text>
+                  </p>
+                ) : null}
                 {/* Hidden, not gone: a press in flight keeps its place, and a picked row stays picked. */}
                 {searched.map((row) => {
                   const isShown = shown?.includes(row) ?? true;
@@ -234,11 +247,6 @@ export function PickList({ children, columns = [], locked = false, progress, row
             )}
           </PickChoiceSet>
         )}
-      {searched !== undefined && shown?.length === 0 ? (
-        <p className="px-3 py-4" data-testid={`${testId}-search-none`}>
-          <Text as="span" size="sm" tone="muted">{displayString('page.contests.pickListSearchNoMatch', { search: typed.trim() })}</Text>
-        </p>
-      ) : null}
     </div>
   );
 }
