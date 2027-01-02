@@ -393,7 +393,7 @@ export interface GamePicksView {
   /** When the entry's picks for the event close as a whole: its first covered Game's start; null while that slot is not scheduled yet (#2013). */
   picksCloseAt: Date | null;
   ownEntry: boolean;
-  /** Why the caller cannot submit the week now, by the rules a submit refuses by; null when they can. A tiebreaker still to give is not among them: the submit can carry it. */
+  /** Why the caller cannot submit the week now, by the rules a submit refuses by; null when they can. A missing tiebreaker guess is among them only when none can be given now: otherwise the submit can carry it. */
   submitRefusal: PicksSubmitRefusal | null;
   /** Whether the caller can still change the entry's picks for the week (#2633). */
   /** The caller's own entry was still in draft at the week's first kickoff (#2633). */
@@ -546,6 +546,14 @@ const SUBMIT_REFUSAL_OF_ISSUE: Record<PickIssue['kind'], PicksSubmitRefusal> = {
   [PredictionIssueKind.ONE_PICK_REQUIRED]: PicksSubmitRefusal.ONE_PICK_REQUIRED,
   [PredictionIssueKind.TEAM_ALREADY_USED]: PicksSubmitRefusal.TEAM_ALREADY_USED,
   [PredictionIssueKind.ENTRY_ELIMINATED]: PicksSubmitRefusal.PICKS_CLOSED,
+};
+
+/** What a missing guess that cannot be given says of the submit: nothing where the contest has no tiebreaker, or where the picks are closed and say so themselves. */
+const SUBMIT_REFUSAL_OF_CLOSED_GUESS: Record<TiebreakerGuessRefusal, PicksSubmitRefusal | null> = {
+  [TiebreakerGuessRefusal.NO_TIEBREAKER]: null,
+  [TiebreakerGuessRefusal.PICKS_CLOSED]: null,
+  [TiebreakerGuessRefusal.GAME_NOT_SET]: PicksSubmitRefusal.TIEBREAKER_NOT_SET,
+  [TiebreakerGuessRefusal.LOCKED]: PicksSubmitRefusal.TIEBREAKER_LOCKED,
 };
 
 /**
@@ -1444,15 +1452,22 @@ export class PredictionService {
 
   /**
    * Why the caller cannot submit the week now: the rules `submitGamePicks` refuses by, in one
-   * answer for the pick screen (#4323). Null when they can. It says nothing of the tiebreaker, which
-   * the submit itself can carry.
+   * answer for the pick screen (#4323). Null when they can. A missing tiebreaker guess stops it only
+   * when none can be given now (#4753): a guess that can is the submit's own to carry.
    */
   private submitRefusal(context: PickPageWeek): PicksSubmitRefusal | null {
     if (this.weekClosedError(context) !== null) return PicksSubmitRefusal.PICKS_CLOSED;
     if (isEntrySubmittedOn(context.entry, context.entrySlotId)) return PicksSubmitRefusal.ALREADY_SUBMITTED;
     if (context.slate?.waiting === true) return PicksSubmitRefusal.SLATE_NOT_SET;
     const issue = this.findPickIssues(context, context.predictions).at(0);
-    return issue === undefined ? null : SUBMIT_REFUSAL_OF_ISSUE[issue.kind];
+    return issue === undefined ? this.closedGuessRefusal(context) : SUBMIT_REFUSAL_OF_ISSUE[issue.kind];
+  }
+
+  /** Why picks that are complete cannot be submitted for want of a guess the entry has not saved and cannot give (`tiebreakerRefusal`); null when it has one, can give one or needs none. */
+  private closedGuessRefusal(context: PickPageWeek): PicksSubmitRefusal | null {
+    if (contestEntrySlotTiebreaker(context.entry, context.entrySlotId) !== null) return null;
+    const refusal = this.tiebreakerRefusal(context);
+    return refusal === null ? null : SUBMIT_REFUSAL_OF_CLOSED_GUESS[refusal];
   }
 
   /** Refuses a week the entry cannot change at all (`weekClosedError`). */

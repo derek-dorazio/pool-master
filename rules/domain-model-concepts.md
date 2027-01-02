@@ -192,8 +192,9 @@ Two readings of this chain have both been held at once, so it is worth stating p
     (`tiebreakerTotalOf`): a single game's combined score, the last Game played of a best-of
     series (a Game 7 that was never needed has no score), every leg of a tie over legs.
   An entry of any type needs one to submit where the contest has a tiebreaker (#4323); a random
-  draw, which submits every entry itself, asks for none. A roster contest's guess stays on its
-  one slot row too.
+  draw, which submits every entry itself, asks for none. A closed guess is not waived: an entry
+  with none waits for it to open, as in a polled week until its poll arrives, and the picks read
+  says so (#4753). A roster contest's guess stays on its one slot row too.
 - **A pick'em pick scores by the pool's mode** (#717), not by a scoring definition: 1 point
   straight up, its confidence value in a confidence pool, nothing for a loss or a tie.
 - **There are no tie picks** (#2016). Every game pick names a side and the team on it, in every
