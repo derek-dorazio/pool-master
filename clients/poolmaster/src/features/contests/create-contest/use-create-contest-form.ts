@@ -41,7 +41,7 @@ export interface WaitingFormat {
  * the draft (format, preset). Nothing is chosen until the commissioner picks a
  * format, unless the link names one (`?format=`) or a template (`?template=`, its format). Where
  * it starts is kept in the address (`?slot=`), which its cards change. A preset is applied when the format's presets arrive, and the name
- * follows the chosen start until the commissioner types their own. The page draws it and owns the save.
+ * follows the chosen game, else the chosen start, until the commissioner types their own. The page draws it and owns the save.
  */
 export function useCreateContestForm(league: Pick<LeagueDto, 'id' | 'planEntitlements'> | null, sportEventId: string) {
   const form = useForm<CreateContestFormValues>({
