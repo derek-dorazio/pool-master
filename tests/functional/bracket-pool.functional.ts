@@ -8,6 +8,7 @@ import {
   getContestEntryStanding,
   getContest,
   getContestLeaderboard,
+  getContestTopStandings,
   getEventSchedule,
   getGamePicks,
   openContest,
@@ -43,7 +44,7 @@ import {
 } from './setup';
 import { entrySlotIdOf } from '../support/entry-slots';
 import { expectDefined } from '../support/expect-defined';
-import { bracketLeaderboardSchema, expectEntryStanding } from '../support/registered-schema';
+import { bracketLeaderboardSchema, expectEntryStanding, topStandingsSchema } from '../support/registered-schema';
 import { expectMatchesSchema } from '../support/expect-matches-schema';
 import { readHomeAway } from '../support/match-requests';
 import { AWAY_SIDE, HOME_SIDE, pickSideOf, predictedHomeAndAway, type PickSides } from '../support/match-sides';
@@ -269,6 +270,14 @@ describe('SDK Functional: a bracket pool (#721)', () => {
       [entries.alice]: ['T1', 0, 32],
       [entries.bob]: ['T1', 0, 32],
       [entries.cara]: ['T1', 0, 32],
+    });
+    // League Home's hero shows the top of this board as it stands, the reader's own row marked.
+    const top = expectMatchesSchema(topStandingsSchema, (await getContestTopStandings({ client: cara.client, path: { contestId } })).data);
+    expect(top.ranksEntries).toBe(true);
+    expect(Object.fromEntries(top.entries.map((entry) => [entry.entryId, [entry.displayPosition, entry.totalText, entry.isMine]]))).toEqual({
+      [entries.alice]: ['T1', '0', false],
+      [entries.bob]: ['T1', '0', false],
+      [entries.cara]: ['T1', '0', true],
     });
 
     // --- The results go in, round by round ------------------------------------------------------

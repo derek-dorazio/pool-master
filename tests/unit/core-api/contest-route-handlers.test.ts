@@ -13,13 +13,14 @@ import {
   createCreateContestHandler,
   createGetLeaguePlanUsageHandler,
 } from '../../../packages/core-api/src/modules/contests/handler';
-import { ContestService, type ContestDetail, type MyLeagueEntry } from '../../../packages/core-api/src/modules/contests/service';
+import { ContestService, type ContestDetail, type ContestTopStandingsView, type MyLeagueEntry } from '../../../packages/core-api/src/modules/contests/service';
 import type { EntryReminderOffer } from '../../../packages/core-api/src/modules/notifications/entry-reminder-sends';
 import { buildBracketLeaderboard, buildContest, buildLeague, buildContestEntryDto, buildContestLeaderboard, buildCoveredSlot, buildPickEmLeaderboard, buildSportEvent, buildSurvivorLeaderboard } from '../../factories';
 import { expectDefined } from '../../support/expect-defined';
 import { planEntitlementsOver } from '../../support/plan-entitlements';
 import { authUser, callHandler, stubRequest } from '../../support/handler-call';
 import { refusal } from '../../support/refusal';
+import { leagueHomeContestsSchema, topStandingsSchema } from '../../support/registered-schema';
 import { stubInstance } from '../../support/stub-instance';
 import { statusOf } from '../../support/api-error-definitions';
 
@@ -79,6 +80,12 @@ const LIST_TIMES = { answeredAt: new Date('2026-04-01T12:00:00.000Z'), checkAgai
 function contestService(overrides: Partial<ContestService> = {}) {
   const defaults = {
     listCurrentContests: jest.fn((..._args: unknown[]) => Promise.resolve({ contests: [{ contest, locksAt: CONTEST_LOCK, startsAt: CONTEST_START, eventName: MASTERS_NAME, entriesOpen: true, canOpen: false, canDelete: false }], noneInAnyView: false, times: LIST_TIMES })),
+    getLeagueHomeContests: jest.fn((..._args: unknown[]) => Promise.resolve({
+      leading: [{ contest, locksAt: CONTEST_LOCK, startsAt: CONTEST_START, eventName: MASTERS_NAME, entriesOpen: true, canOpen: false, canDelete: false }],
+      others: [{ contest: buildContest({ id: 'contest-2', leagueId: 'league-1', status: ContestStatus.DRAFT }), locksAt: null, startsAt: null, eventName: null, entriesOpen: false, canOpen: false, canDelete: false }],
+      times: LIST_TIMES,
+    })),
+    getTopStandings: jest.fn((..._args: unknown[]) => Promise.resolve<ContestTopStandingsView>({ contestId: 'contest-1', ranksEntries: true, standings: [], times: LIST_TIMES })),
     getContestDetail: jest.fn((..._args: unknown[]) => Promise.resolve<ContestDetail | null>(contestDetail())),
     getCreatedContestDetail: jest.fn((..._args: unknown[]) => Promise.resolve<ContestDetail | null>(contestDetail())),
     listMyLeagueEntries: jest.fn((..._args: unknown[]) => Promise.resolve({ entries: [mine], times: LIST_TIMES })),
@@ -141,6 +148,27 @@ describe('contest read handlers', () => {
       'board', 'canDelete', 'canOpen', 'championshipYear', 'contestFormat', 'contestType', 'drawnAt', 'entriesOpen', 'eventName', 'id', 'leagueId', 'locksAt', 'membersPick', 'name', 'sport', 'sportUrlSegment', 'startsAt', 'status',
     ]);
     expect(fake.getContestDetail).not.toHaveBeenCalled();
+  });
+
+  it('answers League Home its leading contests and its others apart, as the service splits them, with when to read them again', async () => {
+    const fake = contestService();
+
+    const answer = leagueHomeContestsSchema.parse(await callHandler(handlersOver(fake).getLeagueHomeContests, stubRequest({ params: { id: 'league-1' }, authUser: me })).then((reply) => reply.body));
+
+    expect(fake.getLeagueHomeContests).toHaveBeenCalledWith('league-1', { userId: 'user-1', isRootAdmin: false });
+    expect([answer.leading, answer.others].map((rows) => rows.map(({ id }) => id))).toEqual([['contest-1'], ['contest-2']]);
+    expect([answer.answeredAt, answer.checkAgainAt]).toEqual([LIST_TIMES.answeredAt.toISOString(), LIST_TIMES.checkAgainAt.toISOString()]);
+  });
+
+  it('answers a contest whose board ranks no entries as one with no standings, apart from a ranked one nobody has entered', async () => {
+    const answerFor = async (given: boolean) => {
+      const fake = contestService({ getTopStandings: jest.fn((..._args: unknown[]) => Promise.resolve<ContestTopStandingsView>({ contestId: 'contest-1', ranksEntries: given, standings: [], times: LIST_TIMES })) });
+      const { ranksEntries, entries } = topStandingsSchema.parse((await callHandler(handlersOver(fake).getTopStandings, stubRequest({ params: contestParams, authUser: me }))).body);
+      return { ranksEntries, entries };
+    };
+
+    expect(await answerFor(false)).toEqual({ ranksEntries: false, entries: [] });
+    expect(await answerFor(true)).toEqual({ ranksEntries: true, entries: [] });
   });
 
   it('lists the caller\'s own entries in a league\'s contests as flat rows, each with its status, open pick slot, place and whether it is its contest\'s best', async () => {

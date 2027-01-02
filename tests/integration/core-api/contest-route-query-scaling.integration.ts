@@ -44,7 +44,7 @@ import { randomUUID } from 'crypto';
 import type { z } from 'zod';
 import { setUpStartsOf } from '../../support/set-up-starts';
 import { expectDefined } from '../../support/expect-defined';
-import { bracketLeaderboardSchema, expectEntryStanding, lineupLeaderboardSchema, pickEmLeaderboardSchema, survivorLeaderboardSchema } from '../../support/registered-schema';
+import { bracketLeaderboardSchema, expectEntryStanding, lineupLeaderboardSchema, pickEmLeaderboardSchema, survivorLeaderboardSchema, topStandingsSchema } from '../../support/registered-schema';
 import { insertTestSportLeague } from '../../support/test-sport-league';
 import { writePicks } from '../../support/prediction-writes';
 import { REQUEST_QUERY_BUDGET } from '../../../packages/core-api/src/core/request-query-usage';
@@ -68,7 +68,7 @@ import { DAY, HOUR, get, okBody, seedEventWithField, seedFootballWeek, seedLeagu
 import { readsBeyondEntry } from '../one-entry-reads';
 import { expectConstantQueries, expectSameStatementCount } from '../query-scaling';
 import { homePicks, seedSeasonOfTwoWeeks } from '../season-of-two-weeks';
-import { expectCountsWithin, recordStatements, type RecordedStatement, statementCounts, statementParams, statementsNamingScores, statementsOn, StatementVerb } from '../statement-log';
+import { expectCountsWithin, recordStatements, type RecordedStatement, statementCounts, statementParams, statementShape, statementsNamingScores, statementsOn, StatementVerb } from '../statement-log';
 import { finishSlotsAndSettle } from '../finish-slots';
 import { createContestSettlementService } from '../../../packages/core-api/src/modules/contests/wiring';
 import { setEventSlotsStatusByHand } from '../../support/slot-status-by-hand';
@@ -835,6 +835,37 @@ describe('contest reads cost the same statements for 2 rows as for 20', () => {
       call: ({ contest, commissioner }) => get(`/api/v1/contests/${contest.id}/leaderboard`, commissioner),
       rowsShown: (response) => okBody(response, lineupLeaderboardSchema).events.length,
     });
+  });
+
+  it("GET the top of a roster contest's leaderboard: the same statements for 2 entries as for 20 (#4267)", async () => {
+    await expectConstantQueries({
+      route: 'GET /api/v1/contests/{contestId}/top-standings',
+      seed: async (entries) => {
+        const seeded = await seedRosterContest({ entries, events: 2 });
+        return { ...seeded, entryCount: entries };
+      },
+      call: async ({ contest, commissioner, entryCount }) => ({ response: await get(`/api/v1/contests/${contest.id}/top-standings`, commissioner), entryCount }),
+      // The answer is never more than the top three for a viewer with no team, so the entries behind it are what grow.
+      rowsShown: ({ response, entryCount }) => {
+        expect(okBody(response, topStandingsSchema).entries).toHaveLength(Math.min(entryCount, 3));
+        return entryCount;
+      },
+    });
+  });
+
+  it("GET the top of a contest's leaderboard once the board is kept: computes nothing, reading beside what the leaderboard's own poll reads only the viewer's team membership (#4267)", async () => {
+    const { contest, commissioner } = await seedRosterContest({ entries: 4, events: 2 });
+    const board = okBody(await get(`/api/v1/contests/${contest.id}/leaderboard`, commissioner), lineupLeaderboardSchema);
+    const shapesOf = (statements: readonly RecordedStatement[]) => statements.map(({ sql }) => statementShape(sql));
+
+    const poll = await recordStatements(() => get(`/api/v1/contests/${contest.id}/leaderboard`, commissioner));
+    const top = await recordStatements(() => get(`/api/v1/contests/${contest.id}/top-standings`, commissioner));
+
+    expect(okBody(top.result, topStandingsSchema).entries).toEqual(board.entries.slice(0, 3).map(({ id, name, displayPosition, totalText }) => ({ entryId: id, name, displayPosition, totalText, isMine: false })));
+    const pollShapes = shapesOf(poll.statements);
+    const added = shapesOf(top.statements).filter((shape) => !pollShapes.includes(shape));
+    expect(added).toHaveLength(1);
+    expect(added[0]).toContain('squad_memberships');
   });
 
   it("GET a team contest's leaderboard: the same statements for a field of 4 teams as for 40, scored from its games' winners without reading a score (#3985, #4052)", async () => {

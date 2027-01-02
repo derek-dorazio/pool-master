@@ -4,6 +4,7 @@
  */
 
 import type { FastifyInstance } from 'fastify';
+import { LEADING_CONTESTS_MAX, TOP_STANDINGS_MAX } from '@poolmaster/shared/domain';
 import { schemaRef } from '@poolmaster/shared/dto/schema-registry';
 import { listResponseRef } from '@poolmaster/shared/dto/summary-detail';
 import { ContestEntryListResponseSchema, ContestListResponseSchema, MyContestEntryListResponseSchema } from '@poolmaster/shared/dto/contests.dto';
@@ -70,6 +71,23 @@ export function contestsModule(fastify: FastifyInstance, opts: ContestsModuleOpt
     },
     access: { roles: [AccessRole.LEAGUE_MEMBER], scope: leagueScope(membershipRepo, leagueFromPath) },
     handler: handlers.listCurrentContests,
+  });
+
+  routes.get('/home', {
+    schema: {
+      tags: ['Contests'],
+      summary: 'Get the contests League Home shows',
+      description:
+        `Purpose: a league's current contests as League Home shows them, its only screen: the few it leads with, and every other. Returns: \`ContestSummaryDto\` rows in two lists, \`leading\` (live contests, then those taking entries, soonest closing first, at most ${String(LEADING_CONTESTS_MAX)}) and \`others\` (the rest, in the order of \`listCurrentContests\`), each contest in exactly one. Which contests are current, and who is shown one in Set up, is as \`listCurrentContests\` says. No place or total of a live contest is on it. Read it again at \`checkAgainAt\`. Detail: \`getContest\`. Don't use for: a list of every current contest (use \`listCurrentContests\`), a live contest's standings (use \`getContestTopStandings\`), or the viewer's own entries (use \`listMyContestEntries\`). Loads: what \`listCurrentContests\` loads, and nothing more. Active members of the league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise.`,
+      operationId: 'getLeagueHomeContests',
+      response: {
+        200: schemaRef('LeagueHomeContestsResponse'),
+        401: schemaRef('ErrorEnvelope'),
+        403: schemaRef('ErrorEnvelope'),
+      },
+    },
+    access: { roles: [AccessRole.LEAGUE_MEMBER], scope: leagueScope(membershipRepo, leagueFromPath) },
+    handler: handlers.getLeagueHomeContests,
   });
 
   routes.get('/my-entries', {
@@ -285,6 +303,33 @@ export function contestsByIdModule(fastify: FastifyInstance, opts: ContestsByIdM
     },
     access: { roles: [AccessRole.LEAGUE_MEMBER], scope: contestLeague },
     handler: handlers.getLeaderboard,
+  });
+
+  routes.get('/:contestId/top-standings', {
+    schema: {
+      tags: ['Contests'],
+      summary: "Get the top of a contest's leaderboard, with the viewer's own entries",
+      description:
+        `Purpose: what League Home shows of a live contest it leads with, whatever the contest type. Returns: the first ${String(TOP_STANDINGS_MAX)} rows of the contest's leaderboard and each of the viewer's own entries below them, in the leaderboard's order, each with its place and total as the leaderboard shows them. Nothing is worked out for it: the rows are cut from the leaderboard the server already keeps. A contest whose board ranks no entries (squares) answers \`ranksEntries\` false and no rows. Read it again at \`checkAgainAt\`. Don't use for: a leaderboard (use \`getContestLeaderboard\`, \`getBracketLeaderboard\`, \`getPickEmLeaderboard\` or \`getSurvivorLeaderboard\`), or one entry opened (use \`getContestEntryStanding\`). Loads: beside the kept leaderboard, the viewer's own membership row, to mark their entries. Active members of the contest's league only (root admins bypass): 403 LEAGUE_MEMBERSHIP_REQUIRED or LEAGUE_MEMBERSHIP_INACTIVE otherwise.`,
+      operationId: 'getContestTopStandings',
+      response: {
+        200: schemaRef('ContestTopStandingsResponse'),
+        400: schemaRef('ErrorEnvelope'),
+        401: schemaRef('ErrorEnvelope'),
+        403: schemaRef('ErrorEnvelope'),
+        404: schemaRef('ErrorEnvelope'),
+        409: {
+          ...schemaRef('ErrorEnvelope'),
+          description: 'CONTEST_LEADERBOARD_PICKS_HIDDEN (no picks are revealed yet).',
+        },
+        422: {
+          ...schemaRef('ErrorEnvelope'),
+          description: 'CONTEST_LEADERBOARD_SCORING_MISMATCH (its scoring definition scores no participant).',
+        },
+      },
+    },
+    access: { roles: [AccessRole.LEAGUE_MEMBER], scope: contestLeague },
+    handler: handlers.getTopStandings,
   });
 
   routes.get('/:contestId/leaderboard/entries/:entryId', {

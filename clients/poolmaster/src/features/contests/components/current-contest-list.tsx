@@ -33,7 +33,7 @@ export function CurrentContestList({
   myEntries,
   testIdPrefix,
 }: {
-  /** The contests in the order they show, as `splitHomeContests` lists them. */
+  /** The contests in the order they show, as the API lists them. */
   contests: readonly ContestSummaryDto[];
   emptyBody: string;
   focusContestId?: string | null;

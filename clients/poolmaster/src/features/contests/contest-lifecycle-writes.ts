@@ -5,6 +5,7 @@ import {
   getContestConfigurationOptions,
   getCreateContestMenuQueryKey,
   listContestFinishedYearsQueryKey,
+  getLeagueHomeContestsQueryKey,
   listCurrentContestsQueryKey,
   listYearFinishedContestsQueryKey,
   openContestMutation,
@@ -61,6 +62,7 @@ export const deleteContestWrite = apiWrite(deleteContestMutation, {
   invalidates: (_answer, request) => [
     ...managedContestReads(request.path.contestId),
     readsOf(listCurrentContestsQueryKey),
+    readsOf(getLeagueHomeContestsQueryKey),
     readsOf(listContestFinishedYearsQueryKey),
     readsOf(listYearFinishedContestsQueryKey),
     readsOf(getCreateContestMenuQueryKey),

@@ -1,5 +1,7 @@
 import { queryOptions, useQuery } from '@tanstack/react-query';
 import {
+  getLeagueHomeContestsOptions,
+  getLeagueHomeContestsQueryKey,
   listContestFinishedYearsOptions,
   listContestFinishedYearsQueryKey,
   listCurrentContestsOptions,
@@ -17,6 +19,7 @@ import { timedRead } from '@/lib/timed-read';
 export function leagueContestReads(leagueId: string) {
   return [
     readsOf(listCurrentContestsQueryKey, { path: { id: leagueId } }),
+    readsOf(getLeagueHomeContestsQueryKey, { path: { id: leagueId } }),
     readsOf(listContestFinishedYearsQueryKey, { path: { id: leagueId } }),
     readsOf(listYearFinishedContestsQueryKey, { path: { id: leagueId } }),
   ];
@@ -43,9 +46,12 @@ export function currentContestRowsQueryOptions(leagueId: string) {
   });
 }
 
-/** The same read whole, for League Home, whose countdowns count from when the list was answered (`asOfRead`). */
-export function useLeagueContestsQuery(leagueId: string) {
-  return useQuery({ ...timedRead(listCurrentContestsOptions({ path: { id: leagueId } })), enabled: Boolean(leagueId) });
+/**
+ * A league's current contests as League Home shows them (#4267): the ones it leads with and every
+ * other, as the API splits them. Whole, because its countdowns count from when it was answered (`asOfRead`).
+ */
+export function useLeagueHomeContestsQuery(leagueId: string) {
+  return useQuery({ ...timedRead(getLeagueHomeContestsOptions({ path: { id: leagueId } })), enabled: Boolean(leagueId) });
 }
 
 /**

@@ -71,6 +71,8 @@ describe('SportLeagueRepository — what each read answers', () => {
     await getPrisma().sportLeague.update({ where: { id: off.id }, data: { isActive: false } });
 
     const names = await leagues().findActiveNames();
+    // The suites' shared clean-up keeps every league that has a place, as a seeded one does, so these give theirs up.
+    await getPrisma().sportLeague.updateMany({ where: { id: { in: ours } }, data: { displayOrder: null } });
 
     expect(names.filter(({ id }) => ours.includes(id))).toEqual([first, second, last].map(({ id, name }) => ({ id, name })));
   });

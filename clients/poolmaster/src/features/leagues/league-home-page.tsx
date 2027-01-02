@@ -3,7 +3,7 @@ import { useEffect, useMemo } from 'react';
 import { useParams, useSearchParams } from 'react-router';
 import { LeagueStatus } from '@poolmaster/contract';
 import { useMyContestEntries } from '@/features/contests/use-contest-entries';
-import { useLeagueContestsQuery } from '@/features/contests/use-league-contests-query';
+import { useLeagueHomeContestsQuery } from '@/features/contests/use-league-contests-query';
 import {
   LeagueIcon,
   Notice,
@@ -14,7 +14,6 @@ import {
 import { getLogger } from '@/lib/logger';
 import { asOfRead } from '@/lib/timed-read';
 import { useLeagueContextGuard } from './league-context-guard';
-import { splitHomeContests } from './league-home';
 import { useRecentlyFinalContests } from './use-recently-final-contests';
 import { MoreContestsCard } from './league-home-cards';
 import { ContestHeroes } from './league-home-heroes';
@@ -38,7 +37,7 @@ export function LeagueHomePage() {
 
   const { query: leagueQuery, league, viewer } = useLeagueContext(leagueCode);
   const leagueId = league?.id ?? '';
-  const contestsQuery = useLeagueContestsQuery(leagueId);
+  const contestsQuery = useLeagueHomeContestsQuery(leagueId);
 
   useEffect(() => {
     if (leagueQuery.isError) {
@@ -61,8 +60,8 @@ export function LeagueHomePage() {
     return leagueContext.element;
   }
 
-  const showDrafts = viewer.managesLeague;
-  const { heroes, more } = splitHomeContests(contestsQuery.data?.contests ?? [], { showDrafts });
+  const heroes = contestsQuery.data?.leading ?? [];
+  const more = contestsQuery.data?.others ?? [];
   const focusContestId = searchParams.get('focus');
   const hasTeam = viewer.mySquadId !== null;
 
@@ -97,7 +96,6 @@ export function LeagueHomePage() {
               hasTeam={hasTeam}
               leagueCode={leagueCode}
               myEntries={myEntries}
-              mySquadId={viewer.mySquadId}
             />
           ) : null}
           {/* The guide replaces the empty contests line while it shows; with contests, both show. */}

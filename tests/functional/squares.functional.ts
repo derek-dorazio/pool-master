@@ -11,6 +11,7 @@ import {
   generateInviteLink,
   getContest,
   getEventSchedule,
+  getContestTopStandings,
   getSquaresBoard,
   listContestConfigTemplates,
   getContestConfiguration,
@@ -28,6 +29,7 @@ import { buildLeagueWithCommissioner, buildRegisteredUser, contestTemplateFor, c
 import { cleanupFunctionalData, disconnectFunctionalPrisma, expectFunctionalError, getFunctionalPrisma } from './setup';
 import { expectDefined } from '../support/expect-defined';
 import { expectMatchesSchema } from '../support/expect-matches-schema';
+import { topStandingsSchema } from '../support/registered-schema';
 import { sportRowKeys } from '../support/sport-rows';
 import { sideLinesOf, withHomeAwayRead } from '../support/match-requests';
 import { squaresGameIdOf } from './squares-games';
@@ -261,6 +263,9 @@ describe('SDK Functional: Super Bowl squares', () => {
     expect([live.game.isNeutralSite, live.game.sideResults.map((side) => side.homeAway)]).toEqual([false, [HomeAway.AWAY, HomeAway.HOME]]);
     expect(live.scoringMoments).toEqual([1, 2, 3, 4].map((periodNumber) => ({ periodNumber, isFinal: periodNumber === 4 })));
     expect(live.contestStatus).toBe(ContestStatus.ACTIVE);
+    // Its grid ranks no entries, so League Home is told there are no standings to show, now or later.
+    const top = expectMatchesSchema(topStandingsSchema, (await getContestTopStandings({ client: bob.client, path: { contestId } })).data);
+    expect(top).toMatchObject({ ranksEntries: false, entries: [], checkAgainAt: null });
     // The grid's size is the API's, one row and one column for each last digit: the web draws it from this.
     expect(live.gridSize).toBe(10);
     expect(live.winners.map((winner) => [winner.periodNumber, winner.rowIndex, winner.columnIndex, winner.contestEntryId]))

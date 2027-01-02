@@ -3,12 +3,22 @@
     "PointsProfileDto": "epic #4236: #4267: PointsProfileOptionDto for a platform profile, LeaguePointsDto for the points a league is on",
     "isPickableByLeague": "epic #4236: #4267: isPlatformProfile: a league's own points are sent as points, never by id",
     "customPointsProblem": "epic #4236: #4267: the request's schema, and areCustomPointsInOrder",
+    "splitHomeContests": "epic #4236: #4267: splitLeadingContests, answered by getLeagueHomeContests",
+    "MAX_HOME_HEROES": "epic #4236: #4267: LEADING_CONTESTS_MAX",
+    "buildTopStandings": "epic #4236: #4267: topStandingsOf, answered by getContestTopStandings",
+    "useHeroStandings": "epic #4236: #4267: useContestTopStandingsQuery",
+    "useLeagueContestsQuery": "epic #4236: #4267: useLeagueHomeContestsQuery",
     "parseCustomPoints": "epic #4236: #4267: the shared form's numbers field",
     "CustomPointsLimits": "epic #4236: #4267: the request schema"
   },
   "PointsProfileDto": 0,
   "isPickableByLeague": 0,
   "customPointsProblem": 0,
+  "splitHomeContests": 0,
+  "MAX_HOME_HEROES": 0,
+  "buildTopStandings": 0,
+  "useHeroStandings": 0,
+  "useLeagueContestsQuery": 0,
   "parseCustomPoints": 0,
   "CustomPointsLimits": 0
 }
