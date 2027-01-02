@@ -58,6 +58,7 @@ function eventFieldsOf({
   tiersLocked,
   syncKinds,
   slotStatusMoves,
+  changeRefusal,
 }: SportEventView): Omit<SportEventDto, 'adminCounts'> {
   return {
     id: event.id,
@@ -111,6 +112,7 @@ function eventFieldsOf({
     releaseConsequence: releaseConsequence == null ? null : toEventReleaseConsequenceDto(releaseConsequence),
     nameSetBy: nameSetBy ?? null,
     factEntries: factEntries ?? null,
+    changeRefusal,
     syncKinds,
     createdAt: event.createdAt.toISOString(),
     updatedAt: event.updatedAt.toISOString(),

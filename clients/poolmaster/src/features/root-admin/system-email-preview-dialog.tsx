@@ -9,6 +9,10 @@ import { useSystemEmailLatestSendQuery } from './use-system-emails';
  * email width in a sandboxed frame, which runs no script and reaches nothing of the page. The
  * server has already made the links that act for the recipient dead. Only Close. An email with no
  * send kept says so, and reads nothing.
+ *
+ * An approved in-page exception (#4233): the frame keeps its own sizing classes, because no shared
+ * piece shows an email and one screen is its only user. A second screen that previews an email
+ * makes it a shared piece instead.
  */
 export function SystemEmailPreviewDialog({ email, onClose }: { email: SystemEmailDto; onClose: () => void }) {
   const title = displayString('page.rootAdmin.emailPreviewTitle', { name: enumLabel('EmailTemplateKey', email.templateKey) });

@@ -639,6 +639,18 @@ export const LeagueDeleteRefusal = {
 export type LeagueDeleteRefusal = (typeof LeagueDeleteRefusal)[keyof typeof LeagueDeleteRefusal];
 export const LeagueDeleteRefusalOrder = alphabeticalOrder('LeagueDeleteRefusal');
 
+/**
+ * The reasons that stop every root admin change to an event (#4053), as a root admin's read of the
+ * event answers them. Each value is the API error code those writes send. A reason that stops one
+ * write only is that write's own fact and never joins this list.
+ */
+export const EventChangeRefusal = {
+  /** Its championship year is closing or settled. */
+  CHAMPIONSHIP_YEAR_CLOSED: 'CHAMPIONSHIP_YEAR_CLOSED',
+} as const;
+export type EventChangeRefusal = (typeof EventChangeRefusal)[keyof typeof EventChangeRefusal];
+export const EventChangeRefusalOrder = alphabeticalOrder('EventChangeRefusal');
+
 /** Why a league can send no more invitation emails now (#4628), as both invitation lists answer it and every send and resend refuses by. */
 export const InvitationSendRefusal = {
   /** The league has sent the most invitation emails it may in one US Eastern day. */

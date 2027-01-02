@@ -680,10 +680,12 @@ administration area (root admin included), reusing the same shared components.
    pick the highest number still free, and exchanges a number chosen with the pick
    that holds it. An
    event's page in Manage is one `EventPageLayout` whatever its sport, laid out as
-   a league's: its header (trail to its league, status, sync health, issues, a
-   Release chip while it is a draft, ⚙) over the tabs Field, Rounds and matches,
-   Contests, Activity, and Tools only when no provider syncs its league. Its
-   scoring family's results panel sits on Rounds and matches.
+   a league's: its header (status, dates, venue, sync health, and Release while it
+   is a draft), then an Issues section while the API lists an issue, each row
+   leading to where it is put right, over the views Field, Slots, Rounds and
+   matches, Contests, Activity and Settings. Settings holds its release and ready
+   checks, its details with one Edit, and its automatic lifecycle. Its scoring
+   family's results panel sits on Rounds and matches.
 10. **Actions are named for what they do, never "draft".** "Draft" is a contest
     status and also the snake-draft contest type, so no button or link uses
     it as a verb or noun: **Create contest**, **Save**, **Delete contest**,

@@ -9,7 +9,6 @@ import { EventTabOutlet } from './test/event-tab-outlet';
 import {
   fieldEntryFixture,
   participantFixture,
-  sportLeagueFixture,
   sportEventFixture,
   sportEventOverviewFixture,
   tierFixture,
@@ -129,7 +128,7 @@ function seed(overrides: { tournament?: Parameters<typeof tournament>[0] } = {})
   });
 }
 
-function renderPage(sportLeague = sportLeagueFixture()) {
+function renderPage() {
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
@@ -137,7 +136,7 @@ function renderPage(sportLeague = sportLeagueFixture()) {
     <QueryClientProvider client={queryClient}>
       <MemoryRouter initialEntries={['/manage/sports/golf/events/evt-1/field']}>
         <Routes>
-          <Route element={<EventTabOutlet overview={sportEventOverviewFixture()} sportLeague={sportLeague} />} path="/manage/sports/:sport/events/:eventId">
+          <Route element={<EventTabOutlet overview={sportEventOverviewFixture()} />} path="/manage/sports/:sport/events/:eventId">
             <Route element={<EventFieldTab />} path="field" />
           </Route>
         </Routes>

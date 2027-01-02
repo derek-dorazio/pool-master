@@ -4,6 +4,7 @@
  * (`FROZEN_CHAMPIONSHIP_YEAR_STATUSES`, read by `ChampionshipYearRepository.isFrozen`). Every root admin
  * write to one of them asks here first, in the unit of work that would write.
  */
+import { EventChangeRefusal } from '@poolmaster/contract';
 import type { ChampionshipYearPlace, ChampionshipYearRepository } from '@poolmaster/shared/db';
 import { CodedError } from '@poolmaster/shared/domain';
 
@@ -26,6 +27,14 @@ function placeNameOf(place: ChampionshipYearPlace): string {
 }
 
 /**
+ * Why a place takes no change at all now, from its one fact `isFrozen`: the reason `requireYearOpen`
+ * refuses with and a read of an event answers (#4053). Null where its championship year stops nothing.
+ */
+export function yearChangeRefusalOf(isFrozen: boolean): EventChangeRefusal | null {
+  return isFrozen ? EventChangeRefusal.CHAMPIONSHIP_YEAR_CLOSED : null;
+}
+
+/**
  * Refuses a root admin's write to a Season, a Season slot or an event whose championship year is
  * over: 409 CHAMPIONSHIP_YEAR_CLOSED. Called after the write's own lock, where it takes one, and
  * before it writes anything. A place that does not exist passes: the write answers that itself.
@@ -33,7 +42,7 @@ function placeNameOf(place: ChampionshipYearPlace): string {
  * an overridable fact, which `AdminOverrideEntries.lockFor` refuses with its lock.
  */
 export async function requireYearOpen(years: ChampionshipYearFrozenRead, place: ChampionshipYearPlace): Promise<void> {
-  if (await years.isFrozen(place)) throw yearClosedRefusal(placeNameOf(place));
+  if (yearChangeRefusalOf(await years.isFrozen(place)) !== null) throw yearClosedRefusal(placeNameOf(place));
 }
 
 /** What the API description of each route that asks `requireYearOpen`, or an entry's lock, says of the refusal. */

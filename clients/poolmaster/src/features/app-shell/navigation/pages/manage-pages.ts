@@ -41,6 +41,13 @@ export const MANAGE_PAGES = {
   manageEventRounds: { path: `${EVENT}/rounds`, guard: 'rootAdmin', frame: 'manageEvent', title: 'page.pageNames.manageEventRounds' },
   manageEventContests: { path: `${EVENT}/contests`, guard: 'rootAdmin', frame: 'manageEvent', title: 'page.pageNames.manageEventContests' },
   manageEventActivity: { path: `${EVENT}/activity`, guard: 'rootAdmin', frame: 'manageEvent', title: 'page.pageNames.manageEventActivity' },
+  manageEventSettings: {
+    path: `${EVENT}/settings`,
+    guard: 'rootAdmin',
+    frame: 'manageEvent',
+    title: 'page.pageNames.manageEventSettings',
+    purpose: 'One event\'s release, details and automatic lifecycle, to release it, correct its name, venue or location, and change its tiers.',
+  },
   // A participant's old page; its page moves the link on to the league's Participants view.
   manageParticipantLink: { path: `${SPORT}/participants/:participantId/*`, guard: 'rootAdmin', frame: 'manageSport', title: 'page.pageNames.manageParticipantLink' },
   manageCustomerLeagues: {
@@ -60,6 +67,7 @@ export const MANAGE_PAGES = {
   managePlans: { path: `${MANAGE}/plans`, guard: 'rootAdmin', title: 'page.pageNames.managePlans' },
   manageActivity: { path: `${MANAGE}/activity`, guard: 'rootAdmin', title: 'page.pageNames.manageActivity' },
   manageNotifications: { path: `${MANAGE}/notifications`, guard: 'rootAdmin', title: 'page.pageNames.manageNotifications' },
+  manageEmailSettings: { path: `${MANAGE}/notifications/email-settings`, guard: 'rootAdmin', title: 'page.pageNames.manageEmailSettings' },
   manageProviders: { path: `${MANAGE}/providers`, guard: 'rootAdmin', title: 'page.pageNames.manageProviders' },
   manageLoadDocument: { path: `${MANAGE}/providers/load-document`, guard: 'rootAdmin', title: 'page.pageNames.manageLoadDocument' },
   managePricing: { path: `${MANAGE}/pricing`, guard: 'rootAdmin', title: 'page.pageNames.managePricing' },

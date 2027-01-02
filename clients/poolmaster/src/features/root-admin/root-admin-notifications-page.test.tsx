@@ -7,9 +7,7 @@ import type { SettingsGroup, SystemEmailDto, UserDto } from '@/lib/api';
 import { bindApiMocks } from '@/test/msw-api';
 import { AuthContext } from '@/features/auth/auth-context';
 import { dismissAllToasts, Toaster } from '@/features/shared/ui';
-import { zEmailConfig } from '@poolmaster/contract/sdk/schemas';
 import { RootAdminNotificationsPage } from './root-admin-notifications-page';
-import { z } from 'zod';
 
 const {
   getSettingsGroupMock,
@@ -160,16 +158,6 @@ async function pressRowAction(templateKey: string, action: 'preview' | 'send-to-
   const row = await screen.findByTestId(`root-admin-system-emails-row-${templateKey}`);
   await userEvent.click(within(row).getByTestId(`root-admin-system-emails-actions-${templateKey}`));
   await userEvent.click(await screen.findByTestId(`root-admin-system-emails-${action}-${templateKey}`));
-}
-
-/** Opens Email settings once the settings have loaded, which is when the header offers it. */
-async function openEmailSettings() {
-  fireEvent.click(await screen.findByTestId('root-admin-email-settings-open'));
-  return screen.findByTestId('root-admin-email-settings-dialog');
-}
-
-async function openEmailSettingsEdit() {
-  fireEvent.click(within(await openEmailSettings()).getByTestId('root-admin-email-settings-dialog-edit'));
 }
 
 function footerButtons(dialog: HTMLElement): string[] {
@@ -341,25 +329,17 @@ describe('Notifications page: an email\'s latest send', () => {
   });
 });
 
-describe('Notifications page: Email settings', () => {
-  it('opens in view with the settings every email obeys and who last changed them, and Close · Change sending settings', async () => {
+describe('Notifications page: the header', () => {
+  it('says email is off and who last changed the settings, and leads to Email settings', async () => {
     getSettingsGroupMock.mockResolvedValue({
-      data: { ...DEFAULT_EMAIL, source: 'stored', updatedAt: '2026-11-18T12:00:00.000Z', updatedBy: ADMIN, value: { ...EMAIL_DEFAULTS, allowedRecipients: ['@example.com'] } },
+      data: { ...DEFAULT_EMAIL, source: 'stored', updatedAt: '2026-11-18T12:00:00.000Z', updatedBy: ADMIN, value: { ...EMAIL_DEFAULTS, enabled: false } },
     });
     renderPage();
 
-    const dialog = await openEmailSettings();
-
-    expect(within(dialog).getByTestId('root-admin-email-settings-dialog-enabled')).toHaveTextContent('On');
-    expect(within(dialog).getByTestId('root-admin-email-settings-dialog-allowedRecipients')).toHaveTextContent('@example.com');
-    expect(within(dialog).getByTestId('root-admin-email-settings-dialog-sendRatePerSecond')).toHaveTextContent('10');
-    expect(within(dialog).getByTestId('root-admin-email-settings-dialog-entryReminderHours')).toHaveTextContent('48, 24, 3 hours before picks close');
-    expect(within(dialog).getByTestId('root-admin-email-settings-dialog-manualEntryReminderWaitHours')).toHaveTextContent('At most one every 24 hours');
-    expect(within(dialog).getByTestId('root-admin-email-settings-dialog-standingsBufferMinutes')).toHaveTextContent('30 minutes');
-    expect(within(dialog).getByTestId('root-admin-email-settings-dialog-rescheduleNoticeGapHours')).toHaveTextContent('At most one every 24 hours');
-    expect(within(dialog).getByTestId('root-admin-email-settings-dialog-weeklyDigestHour')).toHaveTextContent('Mondays at 3:00 AM Eastern');
-    expect(within(dialog).getByTestId('root-admin-email-settings-dialog-last-changed')).toHaveTextContent('Ada Admin on');
-    expect(footerButtons(dialog)).toEqual(['Close', 'Change sending settings']);
+    const header = await screen.findByTestId('root-admin-system-emails-header');
+    await waitFor(() => expect(header).toHaveTextContent('Email is off'));
+    expect(header).toHaveTextContent('Last changed by Ada Admin on');
+    expect(screen.getByTestId('root-admin-email-settings-open')).toHaveAttribute('href', '/manage/notifications/email-settings');
   });
 
   it('Check delivery sends the test email to the admin\'s own address and says how it went', async () => {
@@ -388,268 +368,5 @@ describe('Notifications page: Email settings', () => {
     fireEvent.click(await screen.findByTestId('root-admin-check-delivery'));
 
     expect(await screen.findByText('Not sent. The email provider said: Email address is not verified.')).toBeInTheDocument();
-  });
-
-  it('saves email switched off and an allow list, keeping each email\'s own switch, sending the version it was read at', async () => {
-    updateSettingsGroupMock.mockImplementation(({ body }: { body: { value: typeof EMAIL_DEFAULTS } }) => Promise.resolve({
-      data: { ...DEFAULT_EMAIL, source: 'stored', updatedAt: '2026-10-07T13:00:00.000Z', updatedBy: ADMIN, value: body.value },
-    }));
-    renderPage();
-
-    await openEmailSettingsEdit();
-    fireEvent.change(screen.getByTestId('root-admin-email-settings-allowed-recipients'), { target: { value: 'tester@gmail.com' } });
-    fireEvent.click(screen.getByTestId('root-admin-email-settings-enabled'));
-    expect(screen.getByTestId('root-admin-email-settings-off-warning')).toHaveTextContent('No system email is sent');
-    fireEvent.click(screen.getByTestId('root-admin-email-settings-save'));
-
-    await waitFor(() => expect(updateSettingsGroupMock).toHaveBeenCalledTimes(1));
-    expect(updateSettingsGroupMock.mock.calls[0][0]).toEqual(expect.objectContaining({
-      path: { key: 'EMAIL_CONFIG' },
-      body: {
-        key: 'EMAIL_CONFIG',
-        expectedUpdatedAt: null,
-        value: {
-          enabled: false,
-          allowedRecipients: ['tester@gmail.com'],
-          sendRatePerSecond: 10,
-          entryReminderHours: [48, 24, 3],
-          manualEntryReminderWaitHours: 24,
-          standingsBufferMinutes: 30,
-          rescheduleNoticeGapHours: 24,
-          weeklyDigestHour: 3,
-          templates: EMAIL_DEFAULTS.templates,
-        },
-      },
-    }));
-  });
-
-  it('saves the allow list one address or @domain per line, trimmed and in the case typed (the API lower-cases it), skipping blank lines', async () => {
-    updateSettingsGroupMock.mockResolvedValue({ data: DEFAULT_EMAIL });
-    renderPage();
-    await openEmailSettingsEdit();
-
-    fireEvent.change(screen.getByTestId('root-admin-email-settings-allowed-recipients'), {
-      target: { value: 'Derek+Alice@Gmail.com\n\n  @simulator.amazonses.com  \n' },
-    });
-    fireEvent.click(screen.getByTestId('root-admin-email-settings-save'));
-
-    await waitFor(() => expect(updateSettingsGroupMock).toHaveBeenCalledTimes(1));
-    const request = z.object({ body: z.object({ value: z.object({ allowedRecipients: z.array(z.string()) }) }) }).parse(updateSettingsGroupMock.mock.calls[0]?.[0]);
-    expect(request.body.value.allowedRecipients).toEqual(['Derek+Alice@Gmail.com', '@simulator.amazonses.com']);
-  });
-
-  it('saves the send rate as a number', async () => {
-    updateSettingsGroupMock.mockResolvedValue({ data: DEFAULT_EMAIL });
-    renderPage();
-    await openEmailSettingsEdit();
-
-    fireEvent.change(screen.getByTestId('root-admin-email-settings-send-rate'), { target: { value: '5' } });
-    fireEvent.click(screen.getByTestId('root-admin-email-settings-save'));
-
-    await waitFor(() => expect(updateSettingsGroupMock).toHaveBeenCalledTimes(1));
-    const request = z.object({ body: z.object({ value: z.object({ sendRatePerSecond: z.number() }) }) }).parse(updateSettingsGroupMock.mock.calls[0]?.[0]);
-    expect(request.body.value.sendRatePerSecond).toBe(5);
-  });
-
-  it.each([
-    ['send-rate', zEmailConfig.shape.sendRatePerSecond],
-    ['manual-reminder-wait', zEmailConfig.shape.manualEntryReminderWaitHours],
-    ['standings-buffer', zEmailConfig.shape.standingsBufferMinutes],
-    ['reschedule-gap', zEmailConfig.shape.rescheduleNoticeGapHours],
-    ['digest-hour', zEmailConfig.shape.weeklyDigestHour],
-  ])('takes the range of %s from the API\'s own schema, in the field and in its help', async (field, schema) => {
-    renderPage();
-    await openEmailSettingsEdit();
-
-    const input = screen.getByTestId(`root-admin-email-settings-${field}`);
-    const [min, max] = [String(schema.minValue), String(schema.maxValue)];
-    expect(input).toHaveAttribute('min', min);
-    expect(input).toHaveAttribute('max', max);
-    expect(input).toHaveAccessibleDescription(expect.stringContaining(`from ${min} to ${max}`));
-  });
-
-  it('refuses to save a send rate below one email a second', async () => {
-    renderPage();
-    await openEmailSettingsEdit();
-
-    fireEvent.change(screen.getByTestId('root-admin-email-settings-send-rate'), { target: { value: '0' } });
-    fireEvent.click(screen.getByTestId('root-admin-email-settings-save'));
-
-    expect(await screen.findByText('From 1 to 100 emails a second.')).toBeInTheDocument();
-    expect(updateSettingsGroupMock).not.toHaveBeenCalled();
-  });
-
-  it('says a send rate must be whole when it is a fraction inside the range', async () => {
-    renderPage();
-    await openEmailSettingsEdit();
-
-    fireEvent.change(screen.getByTestId('root-admin-email-settings-send-rate'), { target: { value: '2.5' } });
-    fireEvent.click(screen.getByTestId('root-admin-email-settings-save'));
-
-    expect(await screen.findByText('Whole emails a second only.')).toBeInTheDocument();
-    expect(updateSettingsGroupMock).not.toHaveBeenCalled();
-  });
-
-  it('saves the standings email delay as a number of minutes', async () => {
-    updateSettingsGroupMock.mockResolvedValue({ data: DEFAULT_EMAIL });
-    renderPage();
-    await openEmailSettingsEdit();
-
-    const field = screen.getByTestId('root-admin-email-settings-standings-buffer');
-    expect(field).toHaveValue(30);
-    fireEvent.change(field, { target: { value: '45' } });
-    fireEvent.click(screen.getByTestId('root-admin-email-settings-save'));
-
-    await waitFor(() => expect(updateSettingsGroupMock).toHaveBeenCalledTimes(1));
-    const request = z.object({ body: z.object({ value: z.object({ standingsBufferMinutes: z.number() }) }) }).parse(updateSettingsGroupMock.mock.calls[0]?.[0]);
-    expect(request.body.value.standingsBufferMinutes).toBe(45);
-  });
-
-  it('saves the gap between moved start emails as a number of hours, and refuses none', async () => {
-    updateSettingsGroupMock.mockResolvedValue({ data: DEFAULT_EMAIL });
-    renderPage();
-    await openEmailSettingsEdit();
-
-    const field = screen.getByTestId('root-admin-email-settings-reschedule-gap');
-    expect(field).toHaveValue(24);
-    fireEvent.change(field, { target: { value: '0' } });
-    fireEvent.click(screen.getByTestId('root-admin-email-settings-save'));
-    expect(await screen.findByText('From 1 to 168 hours.')).toBeInTheDocument();
-    expect(updateSettingsGroupMock).not.toHaveBeenCalled();
-
-    fireEvent.change(field, { target: { value: '12' } });
-    fireEvent.click(screen.getByTestId('root-admin-email-settings-save'));
-    await waitFor(() => expect(updateSettingsGroupMock).toHaveBeenCalledTimes(1));
-    const request = z.object({ body: z.object({ value: z.object({ rescheduleNoticeGapHours: z.number() }) }) }).parse(updateSettingsGroupMock.mock.calls[0]?.[0]);
-    expect(request.body.value.rescheduleNoticeGapHours).toBe(12);
-  });
-
-  it('saves the wait between two reminders sent by hand as a number of hours, and refuses none', async () => {
-    updateSettingsGroupMock.mockResolvedValue({ data: DEFAULT_EMAIL });
-    renderPage();
-    await openEmailSettingsEdit();
-
-    const field = screen.getByTestId('root-admin-email-settings-manual-reminder-wait');
-    expect(field).toHaveValue(24);
-    fireEvent.change(field, { target: { value: '0' } });
-    fireEvent.click(screen.getByTestId('root-admin-email-settings-save'));
-    expect(await screen.findByText('From 1 to 168 hours.')).toBeInTheDocument();
-    expect(updateSettingsGroupMock).not.toHaveBeenCalled();
-
-    fireEvent.change(field, { target: { value: '48' } });
-    fireEvent.click(screen.getByTestId('root-admin-email-settings-save'));
-    await waitFor(() => expect(updateSettingsGroupMock).toHaveBeenCalledTimes(1));
-    const request = z.object({ body: z.object({ value: z.object({ manualEntryReminderWaitHours: z.number() }) }) }).parse(updateSettingsGroupMock.mock.calls[0]?.[0]);
-    expect(request.body.value.manualEntryReminderWaitHours).toBe(48);
-  });
-
-  it('saves the weekly event digest hour, and refuses one past 23', async () => {
-    updateSettingsGroupMock.mockResolvedValue({ data: DEFAULT_EMAIL });
-    renderPage();
-    await openEmailSettingsEdit();
-
-    const field = screen.getByTestId('root-admin-email-settings-digest-hour');
-    expect(field).toHaveValue(3);
-    fireEvent.change(field, { target: { value: '24' } });
-    fireEvent.click(screen.getByTestId('root-admin-email-settings-save'));
-    expect(await screen.findByText('An hour from 0 to 23.')).toBeInTheDocument();
-    expect(updateSettingsGroupMock).not.toHaveBeenCalled();
-
-    fireEvent.change(field, { target: { value: '5' } });
-    fireEvent.click(screen.getByTestId('root-admin-email-settings-save'));
-    await waitFor(() => expect(updateSettingsGroupMock).toHaveBeenCalledTimes(1));
-    const request = z.object({ body: z.object({ value: z.object({ weeklyDigestHour: z.number() }) }) }).parse(updateSettingsGroupMock.mock.calls[0]?.[0]);
-    expect(request.body.value.weeklyDigestHour).toBe(5);
-  });
-
-  it('refuses to save a standings email delay over 240 minutes', async () => {
-    renderPage();
-    await openEmailSettingsEdit();
-
-    fireEvent.change(screen.getByTestId('root-admin-email-settings-standings-buffer'), { target: { value: '300' } });
-    fireEvent.click(screen.getByTestId('root-admin-email-settings-save'));
-
-    expect(await screen.findByText('From 0 to 240 minutes.')).toBeInTheDocument();
-    expect(updateSettingsGroupMock).not.toHaveBeenCalled();
-  });
-
-  it('saves the entry reminder hours typed with commas as a list of numbers', async () => {
-    updateSettingsGroupMock.mockResolvedValue({ data: DEFAULT_EMAIL });
-    renderPage();
-    await openEmailSettingsEdit();
-
-    const field = screen.getByTestId('root-admin-email-settings-reminder-hours');
-    expect(field).toHaveValue('48, 24, 3');
-    fireEvent.change(field, { target: { value: '72, 24,, 2 ' } });
-    fireEvent.click(screen.getByTestId('root-admin-email-settings-save'));
-
-    await waitFor(() => expect(updateSettingsGroupMock).toHaveBeenCalledTimes(1));
-    const request = z.object({ body: z.object({ value: z.object({ entryReminderHours: z.array(z.number()) }) }) }).parse(updateSettingsGroupMock.mock.calls[0]?.[0]);
-    expect(request.body.value.entryReminderHours).toEqual([72, 24, 2]);
-  });
-
-  it('refuses to save entry reminder hours that are not whole numbers from 1 to 168', async () => {
-    renderPage();
-    await openEmailSettingsEdit();
-
-    fireEvent.change(screen.getByTestId('root-admin-email-settings-reminder-hours'), { target: { value: '48, soon' } });
-    fireEvent.click(screen.getByTestId('root-admin-email-settings-save'));
-
-    expect(await screen.findByText('List up to 5 whole numbers of hours from 1 to 168, separated by commas.')).toBeInTheDocument();
-    expect(updateSettingsGroupMock).not.toHaveBeenCalled();
-  });
-
-  it('shows the saved allow list one per line', async () => {
-    getSettingsGroupMock.mockResolvedValue({ data: { ...DEFAULT_EMAIL, value: { ...EMAIL_DEFAULTS, allowedRecipients: ['a@gmail.com', '@b.com'] } } });
-    renderPage();
-    await openEmailSettingsEdit();
-
-    expect(screen.getByTestId('root-admin-email-settings-allowed-recipients')).toHaveValue('a@gmail.com\n@b.com');
-  });
-
-  it('refuses to save an allow list line that is not an address or @domain, naming the line', async () => {
-    renderPage();
-    await openEmailSettingsEdit();
-
-    fireEvent.change(screen.getByTestId('root-admin-email-settings-allowed-recipients'), {
-      target: { value: 'a@gmail.com\ngmail.com' },
-    });
-    fireEvent.click(screen.getByTestId('root-admin-email-settings-save'));
-
-    expect(await screen.findByText('"gmail.com" is not an email address or @domain.')).toBeInTheDocument();
-    expect(updateSettingsGroupMock).not.toHaveBeenCalled();
-  });
-
-  it('when another admin saved first, loads their newer settings on request and saves against that newer version', async () => {
-    const theirs: SettingsGroup = {
-      ...DEFAULT_EMAIL,
-      source: 'stored',
-      updatedAt: '2026-10-07T14:00:00.000Z',
-      updatedBy: ADMIN,
-      value: { ...EMAIL_DEFAULTS, allowedRecipients: ['theirs@gmail.com'] },
-    };
-    updateSettingsGroupMock.mockResolvedValueOnce({
-      error: { error: { code: 'SETTINGS_CONFLICT', kind: 'CONFLICT', message: 'Settings group EMAIL_CONFIG was changed by someone else; reload and try again.' } },
-    });
-    updateSettingsGroupMock.mockResolvedValueOnce({ data: theirs });
-    renderPage();
-    await openEmailSettingsEdit();
-
-    fireEvent.click(screen.getByTestId('root-admin-email-settings-enabled'));
-    fireEvent.click(screen.getByTestId('root-admin-email-settings-save'));
-
-    const error = await screen.findByTestId('root-admin-email-settings-error');
-    expect(error).toHaveTextContent('Someone else changed these settings.');
-    getSettingsGroupMock.mockResolvedValue({ data: theirs });
-    fireEvent.click(within(error).getByRole('button', { name: 'Load the latest settings' }));
-
-    await waitFor(() => expect(screen.getByTestId('root-admin-email-settings-allowed-recipients')).toHaveValue('theirs@gmail.com'));
-    expect(screen.queryByTestId('root-admin-email-settings-error')).not.toBeInTheDocument();
-    expect(screen.getByTestId('root-admin-email-settings-enabled')).toBeChecked();
-    fireEvent.click(screen.getByTestId('root-admin-email-settings-save'));
-
-    await waitFor(() => expect(updateSettingsGroupMock).toHaveBeenCalledTimes(2));
-    const retry = z.object({ body: z.object({ expectedUpdatedAt: z.string().nullable() }) }).parse(updateSettingsGroupMock.mock.calls[1]?.[0]);
-    expect(retry.body.expectedUpdatedAt).toBe('2026-10-07T14:00:00.000Z');
   });
 });

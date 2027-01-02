@@ -177,6 +177,7 @@ export function buildSportEvent(overrides: Partial<SportEventDto> = {}): SportEv
     releaseChecks: null,
     releaseConsequence: null,
     nameSetBy: null,
+    changeRefusal: null,
     factEntries: null,
     lastAutoReleaseCheck: null,
     syncKinds: [],

@@ -10,6 +10,9 @@ import { readsOf } from '@/lib/api-reads';
 import { ApiUnexpectedAnswerError } from '@/lib/errors';
 import { systemEmailReads } from './use-system-emails';
 
+/** The settings every system email obeys, and each email's own switch. */
+export type EmailSettingsGroup = Extract<SettingsGroup, { key: 'EMAIL_CONFIG' }>;
+
 /** The status a settings group read answers with: the read itself succeeded. */
 const READ_OK = 200;
 

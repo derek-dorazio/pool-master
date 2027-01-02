@@ -26,7 +26,7 @@ type TierSet = SportEventDto['tierSets'][number];
  * is never edited by hand, so it offers no tools.
  */
 export function EventFieldTab() {
-  const { event, isSynced, overview, sportLeague } = useEventPage();
+  const { event, isSynced, overview } = useEventPage();
   const [chosenSlotId, setChosenSlotId] = useState<string | null>(null);
   const [chosenPlayerSlotId, setChosenPlayerSlotId] = useState<string | null>(null);
   // Held here, so a read again for another slot's player tiers keeps the Players view open.
@@ -74,7 +74,7 @@ export function EventFieldTab() {
 
   return (
     <div className="space-y-6" data-testid="root-admin-event-field-tab">
-      <EventSyncsCard event={event} kind={ProviderSyncKind.FIELD} sportLeagueId={sportLeague?.id} />
+      <EventSyncsCard event={event} kind={ProviderSyncKind.FIELD} sportLeagueId={event.sportLeagueId} />
 
       {teamSets.length > 1 ? (
         <FormField help="Each slot a tiered or budget contest can start at has its own tiers and prices." label="Tiers and prices for">

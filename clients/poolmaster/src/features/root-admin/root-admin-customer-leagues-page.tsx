@@ -61,7 +61,7 @@ const COLUMNS: DataGridColumns<CustomerLeagueDto> = [
 
 /**
  * Manage › Customers › Leagues: every league on the platform in one list. A row opens the form that
- * changes its plan or its preview's end, named in the link (`CUSTOMER_LEAGUE_PARAM`); its "⋯" opens
+ * changes its plan or its preview's end, named in the link (`buildCustomerLeaguePath`); its "⋯" opens
  * the league itself. Root admin, desktop only.
  */
 export function RootAdminCustomerLeaguesPage() {

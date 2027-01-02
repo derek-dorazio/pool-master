@@ -58,7 +58,7 @@ export const MANAGE_MENU: Menu = {
       label: 'page.menus.manageSettingsViews',
       items: [
         { page: 'manageProviders', testId: 'root-admin-manage-menu-providers' },
-        { page: 'manageNotifications', testId: 'root-admin-manage-menu-notifications' },
+        { page: 'manageNotifications', testId: 'root-admin-manage-menu-notifications', alsoLitBy: ['manageEmailSettings'] },
         { page: 'managePlans', testId: 'root-admin-manage-menu-plans' },
         { page: 'managePricing', testId: 'root-admin-manage-menu-pricing' },
         { page: 'manageActivity', testId: 'root-admin-manage-menu-activity' },
@@ -85,7 +85,7 @@ export const MANAGE_MENU: Menu = {
       ],
     },
     recordWithRead({
-      pages: ['manageEventField', 'manageEventSlots', 'manageEventRounds', 'manageEventContests', 'manageEventActivity'],
+      pages: ['manageEventField', 'manageEventSlots', 'manageEventRounds', 'manageEventContests', 'manageEventActivity', 'manageEventSettings'],
       lights: 'sports',
       label: 'page.menus.manageEventViews',
       // An event's list is its sport league's Events view, and the address does not name the
@@ -106,6 +106,7 @@ export const MANAGE_MENU: Menu = {
         { page: 'manageEventRounds', testId: 'root-admin-event-tab-rounds' },
         { page: 'manageEventContests', testId: 'root-admin-event-tab-contests' },
         { page: 'manageEventActivity', testId: 'root-admin-event-tab-activity' },
+        { page: 'manageEventSettings', testId: 'root-admin-event-tab-settings' },
       ],
     }),
   ],

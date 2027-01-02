@@ -241,7 +241,8 @@ test.describe('the member journey, acts 1-3', () => {
     const [firstFieldEntryId] = read.fieldEntryIds;
     await test.step('the tournament is released for contests, and its automatic tiers are locked', async () => {
       await page.goto(`/manage/sports/golf/events/${eventId}`);
-      await expect(page.getByTestId('root-admin-event-release-chip')).toHaveCount(0);
+      await expect(page.getByTestId('root-admin-event-page-header-status')).toBeVisible();
+      await expect(page.getByTestId('root-admin-event-release')).toHaveCount(0);
       // Released, automatic tiers leave the Field section and a golfer's tier is no longer editable.
       await page.goto(`/manage/sports/golf/events/${eventId}/field`);
       await expect(page.getByTestId(`root-admin-event-field-row-${firstFieldEntryId}`)).toBeVisible();

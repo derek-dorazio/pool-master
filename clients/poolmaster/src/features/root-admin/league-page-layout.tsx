@@ -1,79 +1,98 @@
+import { sportLeagueNounOf } from '@poolmaster/contract';
+import { displayString, enumLabel } from '@poolmaster/contract/display-strings';
 import { useState } from 'react';
-import { Outlet, useLocation } from 'react-router';
-import { OnOffBadge, Text } from '@/features/shared/ui';
-import type { SportLeagueDto } from '@/lib/api';
-import { HeaderSyncHealth } from './header-sync-health';
-import { isSyncedLeague, type LeaguePageContext } from './league-page-context';
-import { buildSportLeaguePath } from './manage-navigation';
-import { SportLeagueIssueChips } from './sport-league-issue-chips';
-import { providerText } from './sport-league-overview-columns';
-import { SportLeaguePage } from './sport-league-page';
-import { PageSettingsButton } from './page-settings-button';
-import { SportLeagueSettingsDialog } from './sport-league-settings-dialog';
+import { Outlet, useParams } from 'react-router';
+import { pathTo } from '@/features/app-shell/navigation/pages';
+import { actionOf, HelpTip, Page, PageByRead, StatusPage } from '@/features/shared/ui';
+import {
+  listSportLeagueOverviewsOptions,
+  listSportLeaguesOptions,
+  type ListSportLeagueOverviewsResponse,
+  type ListSportLeaguesResponse,
+  type SportLeagueDto,
+  type SportLeagueOverviewDto,
+} from '@/lib/api';
+import { IssuesSection } from './issues-section';
+import type { LeaguePageContext } from './league-page-context';
+import { buildSportEventPath, SPORTS_PATH } from './manage-navigation';
 import { SlotDatesNotice } from './slot-dates-notice';
-import { SyncRunByIdDialog } from './sync-run-by-id-dialog';
-import { useActivity } from './use-activity';
+import { providerText } from './sport-league-overview-columns';
+import { SportLeagueSettingsDialog } from './sport-league-settings-dialog';
 import { useManagedSport } from './use-managed-sport';
-import { useSportLeagueOverviewsQuery } from './use-sport-league-overviews';
-import { ManagePageHeader } from './manage-page-header';
+
+const TO_SPORTS = { back: { label: displayString('page.pageNames.manageSportsInMenu'), to: SPORTS_PATH } };
 
 /**
- * /manage/sports/:sport/leagues/:leagueId, a sport league's own page (#1866): the breadcrumb back
- * to Sports, the header with the league's chips and provider, its ⚙, then the tab row
- * over the open tab, with a banner while any Season's slots need dates (#1924). The Activity tab counts the league's failed jobs once they are read.
+ * /manage/sports/:sport/leagues/:leagueId, a sport league's own page (#1866): its header with
+ * whether it is on, its sync health and its provider, what needs a root admin, then the open view.
  */
 export function LeaguePageLayout() {
+  const { leagueId = '' } = useParams<{ leagueId: string }>();
+  const { sport } = useManagedSport();
   return (
-    <SportLeaguePage testId="root-admin-league-page">
-      {(sportLeague) => <LoadedLeaguePage sportLeague={sportLeague} />}
-    </SportLeaguePage>
+    <PageByRead
+      failed={displayString('page.rootAdmin.leagueFailed')}
+      loading={displayString('page.rootAdmin.leagueLoading')}
+      reads={{
+        sportLeague: {
+          ...listSportLeaguesOptions({ query: { sport } }),
+          select: ({ sportLeagues }: ListSportLeaguesResponse) => sportLeagues.find(({ id }) => id === leagueId) ?? null,
+        },
+        overview: {
+          ...listSportLeagueOverviewsOptions(),
+          select: ({ sportLeagues }: ListSportLeagueOverviewsResponse) => sportLeagues.find(({ id }) => id === leagueId) ?? null,
+        },
+      }}
+      testId="root-admin-league-page"
+      wayBack={{ sportLeague: TO_SPORTS, overview: TO_SPORTS }}
+    >
+      {({ overview, sportLeague }) => (sportLeague === null || overview === null ? (
+        <StatusPage
+          action={actionOf.back(TO_SPORTS.back)}
+          body={displayString('page.rootAdmin.leagueNotFoundBody')}
+          kind="notFound"
+          testId="root-admin-league-page-not-found"
+          title={displayString('page.rootAdmin.leagueNotFound')}
+        />
+      ) : <LeaguePage overview={overview} sportLeague={sportLeague} />)}
+    </PageByRead>
   );
 }
 
-function LoadedLeaguePage({ sportLeague }: { sportLeague: SportLeagueDto }) {
-  const { sportUrlSegment } = useManagedSport();
-  const { pathname } = useLocation();
-  const overviewsQuery = useSportLeagueOverviewsQuery();
-  const [settingsOpen, setSettingsOpen] = useState(false);
-  const [openSyncRunId, setOpenSyncRunId] = useState<string | null>(null);
-  const basePath = buildSportLeaguePath(sportUrlSegment, sportLeague.id);
-  const openSegment = pathname.slice(basePath.length + 1).split('/')[0];
-  // Held here, not in the Activity tab, so the jobs read stays with the page; read only while the tab is open.
-  const activity = useActivity({ sportLeagueId: sportLeague.id }, { open: openSegment === 'activity' });
-
-  const overviews = overviewsQuery.data ?? [];
-  // poolmaster-allow-list-lookup: sport leagues are reference data, a few dozen rows that do not grow with history
-  const overview = overviews.find((candidate) => candidate.id === sportLeague.id);
-  const isSynced = isSyncedLeague(sportLeague, overview);
-  const context: LeaguePageContext = { sportLeague, overview, isSynced, activity };
-
+function LeaguePage({ overview, sportLeague }: { overview: SportLeagueOverviewDto; sportLeague: SportLeagueDto }) {
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   return (
-    <div className="space-y-6">
-      <ManagePageHeader
-        help="One sport league: its events, participants, Season structure, contest templates and jobs. The chips say whether its syncs run and what needs a root admin."
-        helpLabel="About this sport league"
-        actions={<PageSettingsButton name={sportLeague.name} onClick={() => setSettingsOpen(true)} testId="root-admin-league-settings" />}
-        meta={overview === undefined ? undefined : (
-          <span className="inline-flex flex-wrap items-center gap-2" data-testid="root-admin-league-facts">
-            <SportLeagueIssueChips onOpenSyncRun={setOpenSyncRunId} overview={overview} />
-            <Text tone="muted">
-              {providerText(overview)}
-            </Text>
-          </span>
-        )}
-        status={(
-          <span className="inline-flex items-center gap-2" data-testid="root-admin-league-status">
-            <OnOffBadge on={sportLeague.isActive} />
-            <HeaderSyncHealth health={overview?.syncHealth} />
-          </span>
-        )}
-        testId="root-admin-league-header"
-        title={sportLeague.name}
+    <Page
+      header={{
+        title: sportLeague.name,
+        titleAside: (
+          <HelpTip label={displayString('page.rootAdmin.leagueHelpLabel', { league: sportLeagueNounOf(sportLeague.sport, sportLeague.noun).one })} testId="root-admin-league-help">
+            {displayString('page.rootAdmin.leagueHelp')}
+          </HelpTip>
+        ),
+        facts: [
+          { kind: 'text', text: displayString(sportLeague.isActive ? 'page.rootAdmin.leagueOn' : 'page.rootAdmin.leagueOff') },
+          { kind: 'text', text: displayString('page.rootAdmin.syncHealth', { health: enumLabel('SportLeagueSyncHealth', overview.syncHealth) }) },
+          { kind: 'text', text: providerText(overview) },
+          ...(overview.issueCount === 0 ? [] : [{ kind: 'text' as const, text: displayString('page.rootAdmin.issueCount', { count: overview.issueCount }) }]),
+        ],
+        actions: [actionOf.opens({
+          label: displayString('page.rootAdmin.leagueSettings'),
+          opens: () => setIsSettingsOpen(true),
+          testId: 'root-admin-league-settings',
+        })],
+      }}
+      testId="root-admin-league-page"
+    >
+      <IssuesSection
+        issues={overview.issues}
+        releasePath={(eventId) => buildSportEventPath(overview.sportUrlSegment, eventId)}
+        sportLeagueId={sportLeague.id}
+        testId="root-admin-league-issues"
       />
-      <SlotDatesNotice sportLeagueId={sportLeague.id} seasonPath={`${basePath}/season`} />
-      <Outlet context={context} />
-      {settingsOpen ? <SportLeagueSettingsDialog onClose={() => setSettingsOpen(false)} sportLeague={sportLeague} /> : null}
-      {openSyncRunId === null ? null : <SyncRunByIdDialog onClose={() => setOpenSyncRunId(null)} syncRunId={openSyncRunId} />}
-    </div>
+      <SlotDatesNotice seasonPath={pathTo('manageLeagueSeason', { sport: overview.sportUrlSegment, leagueId: sportLeague.id })} sportLeagueId={sportLeague.id} />
+      <Outlet context={{ sportLeague } satisfies LeaguePageContext} />
+      {isSettingsOpen ? <SportLeagueSettingsDialog onClose={() => setIsSettingsOpen(false)} sportLeague={sportLeague} /> : null}
+    </Page>
   );
 }
