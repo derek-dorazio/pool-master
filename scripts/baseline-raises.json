@@ -6251,6 +6251,18 @@
       "key": "isAddressLeadingNowhere",
       "now": 0,
       "reason": "retired by #4436"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "listProviderSyncFindings",
+      "now": 0,
+      "reason": "retired by #3309"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "ProviderSyncFindingListResponse",
+      "now": 0,
+      "reason": "retired by #3309"
     }
   ]
 }

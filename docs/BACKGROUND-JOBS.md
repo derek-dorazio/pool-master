@@ -220,7 +220,7 @@ of the sport league and event it is about (`sportLeague`, `sportEvent`; a job on
 its event's league), read in one batched query each (#1887). Sync now's 202 answers its job the
 same way. There is no paging: the read is bounded
 by its window instead, `from` to `to`, which defaults to the last 24 hours, or the whole 30 days
-kept when a league or event narrows it; a `from` after `to` answers 422 `ACTIVITY_WINDOW_INVALID`. It has the request limit every root admin route has (`docs/DOMAIN-OPERATIONS.md` A10), and Run again declares a tighter one, 20 a minute; more answer 429 `RATE_LIMITED`. It costs the same statements for any number of jobs
+kept when a league or event narrows it; a `from` after `to` answers 422 `ACTIVITY_WINDOW_INVALID`. It has the request limit every root admin route has (`docs/DOMAIN-OPERATIONS.md` A10), and Retry declares a tighter one, 20 a minute; more answer 429 `RATE_LIMITED`. It costs the same statements for any number of jobs
 (pinned in `root-admin-route-query-scaling.integration.ts`).
 
 `POST /api/v1/activity/jobs/:jobId/retry` (`retryActivityJob`, root admin, #2432) runs a `FAILED`
@@ -233,7 +233,7 @@ queue wakes the runner after the requeue. Two retries at once write once: a job 
 answers 409 `ACTIVITY_JOB_NOT_FAILED`, and one that does not exist 404 `ACTIVITY_JOB_NOT_FOUND`.
 The retry is logged (`activity.job.retried`, with the root admin), not stored. One address may ask
 20 times a minute. Each row's `canRetry` says whether the route takes it, and the job dialog's
-**Run again** button reads that flag, then asks for a yes.
+**Retry** button reads that flag, then asks for a yes, as does Retry in a failed job's "⋯" on Findings, beside **Close job**.
 
 **A job that failed for good, on Findings (#3309).** Each type declares what its final failure
 means (`finalFailure` on its `BackgroundJobTypeDefinition`, exhaustive over the type, so

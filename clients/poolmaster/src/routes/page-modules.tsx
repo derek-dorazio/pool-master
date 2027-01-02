@@ -80,7 +80,7 @@ export const PAGE_MODULES: Record<PageKey, () => Promise<LoadedRoute>> = {
   contestTypes: () => import('@/features/contest-types/league-contest-types-page').then((module) => ({ Component: module.LeagueContestTypesPage })),
   manageContest: () => import('@/features/contests/manage-contest-page').then((module) => ({ Component: module.ManageContestPage })),
   editContest: () => import('@/features/contests/edit-contest-page').then((module) => ({ Component: module.EditContestPage })),
-  manageFindings: () => import('@/features/root-admin/root-admin-sync-findings-page').then((module) => ({ Component: module.RootAdminSyncFindingsPage })),
+  manageFindings: () => import('@/features/root-admin/root-admin-findings-page').then((module) => ({ Component: module.RootAdminFindingsPage })),
   manageStartingSoon: () => import('@/features/root-admin/root-admin-starting-soon-page').then((module) => ({ Component: module.RootAdminStartingSoonPage })),
   manageMapFindingParticipant: () => import('@/features/root-admin/root-admin-map-finding-participant-page').then((module) => ({ Component: module.RootAdminMapFindingParticipantPage })),
   manageSports: () => import('@/features/root-admin/root-admin-sports-page').then((module) => ({ Component: module.RootAdminSportsPage })),

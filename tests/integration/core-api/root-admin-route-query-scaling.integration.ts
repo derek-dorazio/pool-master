@@ -31,7 +31,6 @@ import {
   SportLeagueParticipantProviderMappingListResponseSchema,
   ProviderListResponseSchema,
   ProviderSyncFindingCountsResponseSchema,
-  ProviderSyncFindingListResponseSchema,
   ProviderSyncFindingResponseSchema,
   ProviderSyncFindingSlotChoiceListResponseSchema,
   ProviderSyncRunDetailDtoSchema,
@@ -91,6 +90,7 @@ import { insertTestSportLeague } from '../../support/test-sport-league';
 import { createEventOnSlots, createSlottedEvent, createEventRounds } from '../../support/slotted-events';
 import { ResettleOf, resettleSlotContestsJob } from '../../../packages/core-api/src/modules/events/slot-resettle-job-requests';
 import type { ProviderLiveScores } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
+import { syncFindingsIn } from '../../support/findings-rows';
 
 // No mocks. The providers below are the test's own catalogs, registered on the shared app.
 
@@ -890,19 +890,19 @@ describe('root admin reads cost the same statements for 2 rows as for 20', () =>
 
   it('GET the sync findings: the same statements for 2 findings as for 20, each with its league and sport, event, Provider and the admin who set its status', async () => {
     await expectConstantQueries({
-      route: 'GET /api/v1/ingestion/sync-findings/',
+      route: 'GET /api/v1/ingestion/findings/',
       seed: seedSyncFindings,
-      call: (rootAdmin) => get('/api/v1/ingestion/sync-findings/', rootAdmin),
-      rowsShown: (response) => okBody(response, ProviderSyncFindingListResponseSchema).findings.length,
+      call: (rootAdmin) => get('/api/v1/ingestion/findings/', rootAdmin),
+      rowsShown: (response) => syncFindingsIn(okBody(response, zFindingsListResponse)).length,
     });
   });
 
   it('GET the sync findings: the same statements for 2 Re-settle findings as for 20, each saying when its slot\'s waiting Re-settle is due (#3088)', async () => {
     await expectConstantQueries({
-      route: 'GET /api/v1/ingestion/sync-findings/',
+      route: 'GET /api/v1/ingestion/findings/',
       seed: seedQueuedResettleFindings,
-      call: (rootAdmin) => get('/api/v1/ingestion/sync-findings/', rootAdmin),
-      rowsShown: (response) => okBody(response, ProviderSyncFindingListResponseSchema).findings.filter((finding) => finding.resettleQueuedAt !== null).length,
+      call: (rootAdmin) => get('/api/v1/ingestion/findings/', rootAdmin),
+      rowsShown: (response) => syncFindingsIn(okBody(response, zFindingsListResponse)).filter((finding) => finding.resettleQueuedAt !== null).length,
     });
   });
 

@@ -2,7 +2,7 @@ import type { QueryKey } from '@tanstack/react-query';
 import {
   countProviderSyncFindingsQueryKey,
   getProviderSyncFindingQueryKey,
-  listProviderSyncFindingsQueryKey,
+  listFindingsQueryKey,
   listProviderSyncFindingSlotChoicesQueryKey,
 } from '@/lib/api';
 import { readsOf } from '@/lib/api-reads';
@@ -13,7 +13,7 @@ import { readsOf } from '@/lib/api-reads';
  */
 export function syncFindingReads(): QueryKey[] {
   return [
-    listProviderSyncFindingsQueryKey(),
+    listFindingsQueryKey(),
     countProviderSyncFindingsQueryKey(),
     readsOf(getProviderSyncFindingQueryKey),
     readsOf(listProviderSyncFindingSlotChoicesQueryKey),

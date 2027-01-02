@@ -13,7 +13,9 @@ import {
   groupFindingsIntoRows,
   providerSyncFindingNeedsAction,
   ProviderSyncFindingSeverityOrder,
+  ProviderSyncFindingStatus,
   type AdminOverrideSubjectRef,
+  type EventNameFields,
   type ProviderSyncFindingSeverity,
 } from '@poolmaster/shared/domain';
 import type { EmailMessageRepository, FailedEmailKind, ProviderSyncFindingLeagueCount } from '@poolmaster/shared/db';
@@ -22,6 +24,14 @@ import type { ProviderSyncFindingService, ProviderSyncFindingView } from './prov
 
 /** One row of the Findings list: a sync finding, a job that failed for good, or a kind of email we failed to send. */
 export type FindingsRow = {
+  /** The list's key, unique within one answer: the finding's id, the job's, the id of the row the overrides hang on, or the kind of email. */
+  rowId: string;
+  /** Where it stands on this list: a finding's own status. A failed job or kind of failed email is listed only while it is open. */
+  status: ProviderSyncFindingStatus;
+  /** The sport league it is about; null for a job about none, and for email. */
+  sportLeague: { id: string; name: string } | null;
+  /** The event it is about; null when it names none. */
+  sportEvent: ({ id: string } & EventNameFields) | null;
   severity: ProviderSyncFindingSeverity;
   /** Whether it needs a root admin's action now: what Issues and the Findings menu count. */
   needsAction: boolean;
@@ -59,13 +69,19 @@ export class FindingsService {
     const grouped = groupFindingsIntoRows(findings.map((view) => ({ view, adminOverride: view.finding.adminOverride })));
     const rows: FindingsRow[] = [
       ...grouped.map(({ overrideRow, findings: [first, ...rest] }): FindingsRow => {
+        const { id, sportEvent, sportLeague, status } = first.view.finding;
         if (overrideRow === null) {
           const { view } = first;
-          return { source: FindingsRowSource.SYNC_FINDING, severity: view.finding.severity, needsAction: providerSyncFindingNeedsAction(view.finding), at: view.finding.lastSeenAt, finding: view };
+          return { source: FindingsRowSource.SYNC_FINDING, rowId: id, status, sportLeague, sportEvent, severity: view.finding.severity, needsAction: providerSyncFindingNeedsAction(view.finding), at: view.finding.lastSeenAt, finding: view };
         }
         const views: [ProviderSyncFindingView, ...ProviderSyncFindingView[]] = [first.view, ...rest.map(({ view }) => view)];
         return {
           source: FindingsRowSource.ADMIN_OVERRIDE_ROW,
+          rowId: overrideRow.subjectId,
+          status: views.some((view) => view.finding.status === ProviderSyncFindingStatus.OPEN) ? ProviderSyncFindingStatus.OPEN : status,
+          // One row of ours is in one sport league and, where it is in an event, in one.
+          sportLeague,
+          sportEvent,
           // The list is most serious first, so the row's first finding is its most serious.
           severity: first.view.finding.severity,
           needsAction: views.some((view) => providerSyncFindingNeedsAction(view.finding)),
@@ -74,10 +90,10 @@ export class FindingsService {
         };
       }),
       ...failures.map((failure): FindingsRow => ({
-        source: FindingsRowSource.FAILED_JOB, severity: FAILED_JOB_FINDING_SEVERITY, needsAction: true, at: failure.job.completedAt ?? failure.job.createdAt, failedJob: failure,
+        source: FindingsRowSource.FAILED_JOB, rowId: failure.job.id, status: ProviderSyncFindingStatus.OPEN, sportLeague: failure.sportLeague, sportEvent: failure.sportEvent, severity: FAILED_JOB_FINDING_SEVERITY, needsAction: true, at: failure.job.completedAt ?? failure.job.createdAt, failedJob: failure,
       })),
       ...failedEmails.map((failedEmail): FindingsRow => ({
-        source: FindingsRowSource.FAILED_EMAIL, severity: FAILED_EMAIL_FINDING_SEVERITY, needsAction: true, at: failedEmail.newestQueuedAt, failedEmail,
+        source: FindingsRowSource.FAILED_EMAIL, rowId: failedEmail.templateKey, status: ProviderSyncFindingStatus.OPEN, sportLeague: null, sportEvent: null, severity: FAILED_EMAIL_FINDING_SEVERITY, needsAction: true, at: failedEmail.newestQueuedAt, failedEmail,
       })),
     ];
     const bySeverity = compareByEnumOrder(ProviderSyncFindingSeverityOrder);

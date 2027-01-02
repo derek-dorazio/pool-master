@@ -4,14 +4,18 @@
  * DTOs ahead of their place in the index (which would reorder every generated component).
  */
 import { z } from 'zod';
-import { AdminOverrideSubject, EmailTemplateKey, FindingsRowSource, ProviderSyncFindingSeverity } from '@poolmaster/shared/domain';
+import { AdminOverrideSubject, EmailTemplateKey, FindingsRowSource, ProviderSyncFindingSeverity, ProviderSyncFindingStatus } from '@poolmaster/shared/domain';
 import { ActivityJobDtoSchema } from './activity.dto';
-import { DateTimeSchema } from './common.dto';
+import { DateTimeSchema, EVENT_NAME_FIELDS } from './common.dto';
 import { registerSchema } from './schema-registry';
 import { ProviderSyncFindingDtoSchema } from './sync-findings.dto';
 
 const FindingsRowDtoSchema = z.object({
+  rowId: z.string().describe('The list\'s key for the row, unique within one answer: its source\'s own key as it is (a sync finding\'s id, a failed job\'s id, the subjectId of a row of overrides, the templateKey of a kind of email). Never parsed and never sent back: every action addresses the source by its own id (`finding.id`, `failedJob.id`, `overrideRow.subjectId`).'),
   source: z.enum(FindingsRowSource).describe('Where the row comes from: a sync finding (`finding`), a background job that failed for good and needs a root admin (`failedJob`, #3309), the findings about the overrides of one of our rows (`overrideRow`, #3284 slices 7+8), or the emails of one kind that failed on our side (`failedEmail`, #4595).'),
+  status: z.enum(ProviderSyncFindingStatus).describe('Where the row stands, as this list shows and filters it; a failed job and an email store no such status: a sync finding\'s own status; OPEN for a row of overrides while any of its findings is; always OPEN for a failed job and for failed emails, which are listed only while they are.'),
+  sportLeague: z.object({ id: z.uuid(), name: z.string() }).nullable().describe('The sport league it is about: every sync finding has one; null for a job about none, and for emails.'),
+  sportEvent: z.object({ id: z.uuid(), ...EVENT_NAME_FIELDS }).nullable().describe('The event it is about; null when it names none.'),
   severity: z.enum(ProviderSyncFindingSeverity).describe('How serious it is: a sync finding\'s own severity; ERROR for a failed job and for failed emails.'),
   needsAction: z.boolean().describe('Whether it needs a root admin\'s action now: a sync finding\'s needsAction, and true for every failed job and every kind of failed email here. countProviderSyncFindings counts these.'),
   at: DateTimeSchema.describe('When it was last seen: a sync finding\'s lastSeenAt, when the job failed, or when the newest of the failed emails was queued.'),

@@ -1022,7 +1022,9 @@
     "recheckEventRemindersJobHandler": "epic #4476: #4551: BackgroundJobType.RECHECK_REMINDERS, its payload saying which contests",
     "recheckAllRemindersJobHandler": "epic #4476: #4551: BackgroundJobType.RECHECK_REMINDERS, its payload saying which contests",
     "RecheckEventRemindersJobPayloadSchema": "epic #4476: #4551: BackgroundJobType.RECHECK_REMINDERS, its payload saying which contests",
-    "RecheckAllRemindersJobPayloadSchema": "epic #4476: #4551: BackgroundJobType.RECHECK_REMINDERS, its payload saying which contests"
+    "RecheckAllRemindersJobPayloadSchema": "epic #4476: #4551: BackgroundJobType.RECHECK_REMINDERS, its payload saying which contests",
+    "listProviderSyncFindings": "epic #3280: #3309: listFindings (one list over sync findings, failed jobs and failed emails)",
+    "ProviderSyncFindingListResponse": "epic #3280: #3309: FindingsListResponse"
   },
   "ROUND_NAMES_FROM_FINAL": 0,
   "roundLabel": 0,
@@ -1833,11 +1835,11 @@
   "FormPageRefusal": 7,
   "PendingPage": 32,
   "FormModal": 35,
-  "DetailEditModal": 78,
+  "DetailEditModal": 76,
   "PanelTabbedCard": 9,
   "TabbedCard": 13,
-  "useInvalidatingMutation": 103,
-  "useMutationActionWorkflow": 13,
+  "useInvalidatingMutation": 99,
+  "useMutationActionWorkflow": 11,
   "finishSteps": 0,
   "renameEntryWrite": 0,
   "PREDICTION_TIEBREAKER_MISSING": 0,
@@ -2045,5 +2047,7 @@
   "recheckEventRemindersJobHandler": 0,
   "recheckAllRemindersJobHandler": 0,
   "RecheckEventRemindersJobPayloadSchema": 0,
-  "RecheckAllRemindersJobPayloadSchema": 0
+  "RecheckAllRemindersJobPayloadSchema": 0,
+  "listProviderSyncFindings": 0,
+  "ProviderSyncFindingListResponse": 0
 }
