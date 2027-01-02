@@ -289,7 +289,7 @@ export function sportLeaguesModule(fastify: FastifyInstance, opts: SportLeaguesM
     schema: {
       tags: TAGS,
       summary: 'List a sport league\'s positions with their provider codes',
-      description: 'The League page\'s Structure tab (#2001): every playing position of the sport league, by display order, never paged, '
+      description: 'The League page\'s Definitions tab (#2001): every playing position of the sport league, by display order, never paged, '
         + 'with whether its players can be picked into a field and each provider\'s codes for it. Set by migration; read-only. '
         + 'Read in a fixed number of queries. Root admin only.',
       operationId: 'listSportLeaguePositions',
@@ -304,7 +304,7 @@ export function sportLeaguesModule(fastify: FastifyInstance, opts: SportLeaguesM
     schema: {
       tags: TAGS,
       summary: 'List a sport league\'s conferences and divisions with their provider codes',
-      description: 'The League page\'s Structure tab (#2052): every conference of the sport league, by display order, never paged, '
+      description: 'The League page\'s Definitions tab (#2052): every conference of the sport league, by display order, never paged, '
         + 'each with its divisions and each provider\'s codes for both. Set by migration; read-only. Which conference a team is in is '
         + 'kept per Season by the events sync. Read in a fixed number of queries. Root admin only.',
       operationId: 'listSportLeagueConferences',
@@ -319,7 +319,7 @@ export function sportLeaguesModule(fastify: FastifyInstance, opts: SportLeaguesM
     schema: {
       tags: TAGS,
       summary: 'Get a sport league\'s phases, competitions and slot definitions with their provider mappings',
-      description: 'The League page\'s Structure tab (#2002): the sport league\'s timeless phases, in the order a Season plays them, '
+      description: 'The League page\'s Definitions tab (#2002): the sport league\'s timeless phases, in the order a Season plays them, '
         + 'each with its competitions in order (#2153) and each competition\'s slot definitions in play order with their provider mappings. Set by migration, so there is no write. '
         + 'Read from a fixed number of queries, however many slots. Root admin only.',
       operationId: 'getSportLeagueStructure',
@@ -336,7 +336,7 @@ export function sportLeaguesModule(fastify: FastifyInstance, opts: SportLeaguesM
       summary: 'List a sport league\'s Seasons with their provider ids, phases, competitions and slots',
       description: 'Every Season of the sport league (#2003), latest first, each with whether it is current, each provider\'s id for it, '
         + 'and its phases with their status, each phase\'s competitions with their status and champion (#2153), and each competition\'s slots in play order, test slots included. A root admin adds the next Season (createSportLeagueSeason). '
-        + 'What the Structure tab lists and every Season picker offers, labelled by name. Read from a fixed number of queries, however many Seasons and slots. '
+        + 'What the Season tab lists and every Season picker offers, labelled by name. Read from a fixed number of queries, however many Seasons and slots. '
         + 'Any signed-in user may read it.',
       operationId: 'listSportLeagueSeasons',
       params: SPORT_LEAGUE_PARAMS,

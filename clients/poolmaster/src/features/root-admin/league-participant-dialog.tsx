@@ -26,6 +26,8 @@ export function LeagueParticipantDialog({ onClose, participantId, sportLeagueId 
   const { data: participant } = useQuery({
     ...listSportLeagueParticipantOverviewsOptions({ path: { sportLeagueId } }),
     select: ({ participants }) => participants.find(({ id }) => id === participantId),
+    // The list already holds it, so opening a row does not read the whole list again.
+    staleTime: Number.POSITIVE_INFINITY,
   });
   if (participant === undefined) return null;
   return (

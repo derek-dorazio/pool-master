@@ -57,6 +57,13 @@ describe('the page registry', () => {
   });
 });
 
+describe('the league page\'s old Structure address', () => {
+  it('opens the Season tab, which holds what the Structure tab showed of each year (#3477)', () => {
+    const forward = Object.values(FORWARDS).find((each) => each.path.endsWith('/leagues/:leagueId/structure'));
+    expect(forward?.opens).toBe('manageLeagueSeason');
+  });
+});
+
 describe('the menus over the registry', () => {
   const everyone = { mayOpen: () => true, nameFacts: [], counts: {} };
   const unread = { answer: undefined, failed: false };

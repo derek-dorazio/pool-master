@@ -72,6 +72,8 @@ function ConferenceDialog({ conferenceId, onClose, sportLeagueId }: { conference
   const { data: conference } = useQuery({
     ...conferencesOf(sportLeagueId),
     select: ({ conferences }) => conferences.find(({ id }) => id === conferenceId),
+    // The list already holds it, so opening a row does not read the whole list again.
+    staleTime: Number.POSITIVE_INFINITY,
   });
   if (conference === undefined) return null;
   return (

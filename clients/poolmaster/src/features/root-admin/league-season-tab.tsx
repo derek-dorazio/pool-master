@@ -1,5 +1,5 @@
 import { useSportLeagueSeasonsQuery } from '@/features/contests/use-sport-league-seasons';
-import { QueryState } from '@/features/shared/ui';
+import { QueryState, Stack } from '@/features/shared/ui';
 import { extractErrorMessage } from '@/lib/errors';
 import { useLeaguePage } from './league-page-context';
 import { LeagueStructureSeasonSlotsSection, LeagueStructureSeasonsSection } from './league-structure-seasons-section';
@@ -20,11 +20,11 @@ export function LeagueSeasonTab() {
       testId="root-admin-league-structure-seasons-state"
     >
       {(seasons) => (
-        <div className="space-y-6" data-testid="root-admin-league-seasons">
+        <Stack gap="section" testId="root-admin-league-seasons">
           <LeagueStructureSeasonsSection seasons={seasons} sportLeagueId={sportLeague.id} timeZone={sportLeague.timeZone} />
           {sportLeague.syncProviders.length === 0 ? null : <NextSeasonCreateForm sportLeagueId={sportLeague.id} timeZone={sportLeague.timeZone} />}
           <LeagueStructureSeasonSlotsSection seasons={seasons} sportLeagueId={sportLeague.id} timeZone={sportLeague.timeZone} />
-        </div>
+        </Stack>
       )}
     </QueryState>
   );

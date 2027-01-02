@@ -22,6 +22,8 @@ export function LeagueContestTemplateDialog({ onClose, sportLeagueId, templateId
   const { data: template } = useQuery({
     ...listContestConfigTemplatesOptions({ query: { sportLeagueId } }),
     select: ({ templates }) => templates.find(({ id }) => id === templateId),
+    // The list already holds it, so opening a row does not read the whole list again.
+    staleTime: Number.POSITIVE_INFINITY,
   });
   if (template === undefined) return null;
   return (

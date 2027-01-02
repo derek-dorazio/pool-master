@@ -27,7 +27,7 @@ describe('seasonsNeedingDatesText', () => {
 });
 
 describe('SlotDatesNotice', () => {
-  it('warns while a Season has slots that need dates, naming it, with a link to the Structure tab', () => {
+  it('warns while a Season has slots that need dates, naming it, with a link to the Season tab', () => {
     renderNotice([season('2027-28', 2)]);
 
     expect(screen.getByTestId('root-admin-league-slot-dates-notice')).toHaveTextContent('2027-28 (2)');

@@ -1,6 +1,7 @@
 import { LeaguePhaseOrder, MatchFormatOrder, SlotKindOrder, SlotPairingOrder, type LeaguePhase, type MatchFormat, type SlotKind, type SlotPairing } from '@poolmaster/contract';
 import { displayString, enumLabel, slotLabel } from '@poolmaster/contract/display-strings';
-import { ListSection, type DataGridColumns } from '@/features/shared/ui';
+import { useQuery } from '@tanstack/react-query';
+import { ListSection, PlainList, ReadOnlyDetailModal, type DataGridColumns } from '@/features/shared/ui';
 import { getSportLeagueStructureOptions, type GetSportLeagueStructureResponse } from '@/lib/api';
 import { mappingText, periodsText, seriesText, slotRowsOf, type SlotDefinitionRow } from './league-structure-rows';
 
@@ -81,7 +82,14 @@ const COLUMNS: DataGridColumns<SlotDefinitionRow> = [
   },
 ];
 
-/** The Definitions tab's Slot definitions section (#2002): every phase's slots in play order, set by migration, so a row opens nothing. */
+function structureOf(sportLeagueId: string) {
+  return getSportLeagueStructureOptions({ path: { sportLeagueId } });
+}
+
+/**
+ * The Definitions tab's Slot definitions section (#2002): every phase's slots in play order, set by
+ * migration; the grid is wider than the screen, so a row opens one slot to read in full.
+ */
 export function LeagueStructureSlotsSection({ sportLeagueId }: { sportLeagueId: string }) {
   return (
     <ListSection
@@ -90,13 +98,54 @@ export function LeagueStructureSlotsSection({ sportLeagueId }: { sportLeagueId: 
       failed={displayString('page.rootAdmin.leagueSlotsFailed')}
       loading={displayString('page.rootAdmin.leagueSlotsLoading')}
       read={{
-        ...getSportLeagueStructureOptions({ path: { sportLeagueId } }),
+        ...structureOf(sportLeagueId),
         select: ({ phases }: GetSportLeagueStructureResponse) => slotRowsOf(phases),
       }}
+      row={{ dialog: (slotId, close) => <SlotDialog key={slotId} onClose={close} slotId={slotId} sportLeagueId={sportLeagueId} /> }}
       rowNoun="page.shared.gridRowSlot"
       testId="root-admin-league-structure-slots"
       title={displayString('page.rootAdmin.leagueSlotsTitle')}
       urlKey="slots"
+    />
+  );
+}
+
+const yesNo = (value: boolean) => displayString(value ? 'page.shared.factYes' : 'page.shared.factNo');
+
+/** A slot definition to read, with no Edit: migrations own these rows. */
+function SlotDialog({ onClose, slotId, sportLeagueId }: { onClose: () => void; slotId: string; sportLeagueId: string }) {
+  const { data: slot } = useQuery({
+    ...structureOf(sportLeagueId),
+    select: ({ phases }) => slotRowsOf(phases).find(({ id }) => id === slotId),
+    // The list already holds it, so opening a row does not read the whole structure again.
+    staleTime: Number.POSITIVE_INFINITY,
+  });
+  if (slot === undefined) return null;
+  return (
+    <ReadOnlyDetailModal
+      detailContent={slot.providerMappings.length === 0
+        ? undefined
+        : <PlainList items={slot.providerMappings.map(mappingText)} marker="none" testId="root-admin-league-structure-slot-mappings" />}
+      details={[
+        { id: 'phase', label: displayString('page.rootAdmin.leaguePhasesPhase'), value: enumLabel('LeaguePhase', slot.phase) },
+        { id: 'competition', label: displayString('page.rootAdmin.leagueSlotsCompetition'), value: slot.competitionCode },
+        { id: 'kind', label: displayString('page.rootAdmin.leagueSlotsKind'), value: enumLabel('SlotKind', slot.slotKind) },
+        { id: 'key', label: displayString('page.rootAdmin.leagueSlotsKey'), value: slot.key },
+        { id: 'series', label: displayString('page.rootAdmin.leagueSlotsSeries'), value: seriesText(slot) },
+        { id: 'format', label: displayString('page.rootAdmin.leagueSlotsFormat'), value: enumLabel('MatchFormat', slot.matchFormat) },
+        { id: 'can-tie', label: displayString('page.rootAdmin.leagueSlotsCanTie'), value: yesNo(slot.canEndTied) },
+        { id: 'periods', label: displayString('page.rootAdmin.leagueSlotsPeriods'), value: periodsText(slot) },
+        { id: 'pairing', label: displayString('page.rootAdmin.leagueSlotsPairing'), value: enumLabel('SlotPairing', slot.pairing) },
+        { id: 'trophy', label: displayString('page.rootAdmin.leagueSlotsTrophy'), value: yesNo(slot.awardsTrophy) },
+        { id: 'squares', label: displayString('page.rootAdmin.leagueSlotsSquares'), value: yesNo(slot.squaresEligible) },
+        { id: 'neutral-site', label: displayString('page.rootAdmin.leagueSlotsNeutralSite'), value: yesNo(slot.isNeutralSite) },
+      ]}
+      onCancel={onClose}
+      onOpenChange={(open) => (open ? undefined : onClose())}
+      open
+      size="sm"
+      testId="root-admin-league-structure-slot"
+      title={slotLabel(slot)}
     />
   );
 }
