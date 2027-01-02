@@ -47,9 +47,8 @@ export function ProfileFormModal<TValues extends FieldValues, TSaved, TProfile e
       mode={dialog.mode}
       onCancel={dismiss}
       onCancelEdit={dismiss}
-      onOpenChange={(isOpen) => {
-        if (!isOpen) dismiss();
-      }}
+      // The dialog is mounted open and has no trigger, so the only change asked of it is to close.
+      onOpenChange={dismiss}
       // A failed save shows its reason in the dialog, so the rejection is already handled.
       onSave={() => void form.handleSubmit((values) => save.run(values).catch(() => undefined))()}
       open
