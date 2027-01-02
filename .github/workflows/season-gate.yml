@@ -14,7 +14,7 @@
 #   pushed into the branch only when a local trial merge with current main conflicts or fails a check. An opening run that
 #   is green on the exact head being merged counts, and the toggle is skipped. A PR opened as a draft gets its
 #   first run here too, when it is marked ready.
-# - A push to main: nothing for now. season.yml's scheduled run plays main every four hours.
+# - A push to main: nothing here for now. season.yml plays main at most every four hours.
 # - workflow_dispatch: a manual re-run for diagnosis only. Its `season-suite` check does NOT clear
 #   protect-main (PR 3736's proof, docs/CI-AND-QUALITY-GATES.md), so nothing relies on it.
 #
@@ -24,11 +24,11 @@ name: Season suite gate
 
 on:
   # FOR NOW (Derek 2027-01-02, #3260), until the refactor's PRs have landed: the rows play once
-  # per pull request, when it is marked ready before merge, and on main every four hours
-  # (season.yml's schedule) in place of a run after every merge. The suite was 48% of all runner
+  # per pull request, when it is marked ready before merge, and on main at most every four hours
+  # (season.yml, started by a push or its schedule) in place of a run after every merge. The suite was 48% of all runner
   # time, and PRs waited up to 100 minutes for runners. To go back to a run when a PR opens and
   # after every merge: set ROWS_PLAY_WHEN_A_PR_OPENS below to 'true', put `push: branches: [main]`
-  # back here, and set season.yml's cron back to nightly (#4650).
+  # back here, take it out of season.yml, and set season.yml's cron back to nightly (#4650).
   pull_request:
     types: [opened, ready_for_review]
     branches: [main]

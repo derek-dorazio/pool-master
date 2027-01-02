@@ -1520,13 +1520,15 @@ It runs from `.github/workflows/season-gate.yml`, and its `season-suite` job is 
   reports `season-suite` green when the change touches nothing the suite covers, and red
   otherwise, saying that marking the PR ready runs the rows. A season failure is therefore found
   at merge time and costs one more full run then, so run the rows the change reaches locally
-  first (§3). `main` is played by `season.yml`'s schedule every four hours, at `main`'s head,
-  skipped when `main` has not moved since the last green scheduled run. The run's commit is the
+  first (§3). `main` is played by `season.yml` at most every four hours, at `main`'s head: a
+  push to `main` starts the run, and it plays its rows only when the last run that played them
+  began more than four hours ago, or failed (`scripts/season-main-due.mjs`). Its schedule is the
+  net for a `main` nobody pushes to. The run's commit is the
   record of what it played, and a red one opens "Scheduled run failing: Full-season suite". What
-  this gives up: two PRs that each pass and fail together are found by the next scheduled run, not
+  this gives up: two PRs that each pass and fail together are found by main's next season run, up to four hours on, not
   by a run after the second merge, and until then a later PR's run before merge can fail for a
   fault that is not its own. So when a PR's season run fails, look first at whether that issue is
-  open. GitHub starts scheduled runs late, by hours on some days; a run started by hand on `main`
+  open. A run started by hand on `main`
   (`workflow_dispatch` of `season.yml`) plays the same rows and reports the same way. To go back:
   the note under `on:` in `season-gate.yml` names the three edits.
 - **Opening run.** Opening a PR into `main` starts it. A PR opened as a draft gets no run when
