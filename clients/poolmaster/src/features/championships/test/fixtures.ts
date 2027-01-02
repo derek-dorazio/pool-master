@@ -415,8 +415,6 @@ export function buildChampionshipProfiles(overrides: Partial<ChampionshipProfile
     ],
     finalContestCount: 5,
     previewEntryCount: 12,
-    customPointsMaxPlaces: 50,
-    customPointsMax: 1000,
     ...overrides,
   };
 }

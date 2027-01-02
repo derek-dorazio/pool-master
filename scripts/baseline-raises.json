@@ -6263,6 +6263,30 @@
       "key": "extendLeaguePlanRenewal",
       "now": 0,
       "reason": "retired by #4603"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "customPointsMax",
+      "now": 0,
+      "reason": "retired by #4267"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "customPointsMaxPlaces",
+      "now": 0,
+      "reason": "retired by #4267"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "parseCustomPoints",
+      "now": 0,
+      "reason": "retired by #4267"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "CustomPointsLimits",
+      "now": 0,
+      "reason": "retired by #4267"
     }
   ]
 }

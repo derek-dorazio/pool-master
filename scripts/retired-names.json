@@ -1025,7 +1025,11 @@
     "extendLeaguePlanRenewal": "epic #4236: #4603: updateCustomerLeaguePlan, the one save of a league's plan and preview end",
     "PointsProfileDto": "epic #4236: #4267: PointsProfileOptionDto for a platform profile, LeaguePointsDto for the points a league is on",
     "isPickableByLeague": "epic #4236: #4267: isPlatformProfile: a league's own points are sent as points, never by id",
-    "customPointsProblem": "epic #4236: #4267: the request's schema, and areCustomPointsInOrder"
+    "customPointsProblem": "epic #4236: #4267: the request's schema, and areCustomPointsInOrder",
+    "customPointsMax": "epic #4236: #4267: the request schema's bounds on customPoints",
+    "customPointsMaxPlaces": "epic #4236: #4267: the request schema's bounds on customPoints",
+    "parseCustomPoints": "epic #4236: #4267: the shared form's numbers field",
+    "CustomPointsLimits": "epic #4236: #4267: the request schema"
   },
   "ROUND_NAMES_FROM_FINAL": 0,
   "roundLabel": 0,
@@ -1832,7 +1836,7 @@
   "GamePicksUsedTeamDto": 0,
   "GamePicksUsedTeamDtoSchema": 0,
   "findSlotDefinitions": 0,
-  "HandWiredFormPage": 32,
+  "HandWiredFormPage": 27,
   "FormPageRefusal": 7,
   "PendingPage": 32,
   "FormModal": 35,
@@ -2051,5 +2055,9 @@
   "extendLeaguePlanRenewal": 0,
   "PointsProfileDto": 0,
   "isPickableByLeague": 0,
-  "customPointsProblem": 0
+  "customPointsProblem": 0,
+  "customPointsMax": 0,
+  "customPointsMaxPlaces": 0,
+  "parseCustomPoints": 0,
+  "CustomPointsLimits": 0
 }

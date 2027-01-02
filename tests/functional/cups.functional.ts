@@ -301,7 +301,6 @@ describe('SDK Functional: sports league cups and the league championship (#841, 
       [ALL_CONTESTS_PROFILE.id, choices.finalContestCount],
       [CUP_CONTESTS_PROFILE.id, choices.finalContestCount],
     ]);
-    expect([choices.customPointsMaxPlaces, choices.customPointsMax]).toEqual([50, 1000]);
     // Profiles are never edited: no route changes one.
     expect((await commissioner.client.put({ throwOnError: false, url: `/api/v1/leagues/${league.id}/championship/profiles/${STANDARD_PROFILE.id}`, body: {} })).response?.status).toBe(404);
     const rescored = await seasonCup(member.client, league.id, cupId);
