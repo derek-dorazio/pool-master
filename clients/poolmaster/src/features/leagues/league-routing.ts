@@ -22,16 +22,8 @@ export function buildLeagueTeamPath(leagueCode: string) {
   return pathTo('leagueMyTeam', { leagueCode });
 }
 
-export function buildLeagueTeamEditPath(leagueCode: string) {
-  return pathTo('leagueMyTeamEdit', { leagueCode });
-}
-
 export function buildLeagueTeamHomePath(leagueCode: string, teamId: string) {
   return pathTo('leagueTeam', { leagueCode, teamId });
-}
-
-export function buildLeagueTeamsPath(leagueCode: string) {
-  return pathTo('leagueTeams', { leagueCode });
 }
 
 /** A team's history over every year (#4122), beside All years. */
@@ -149,10 +141,6 @@ export function buildLeagueAdminTeamsPath(leagueCode: string) {
 
 export function buildLeagueAdminTeamPath(leagueCode: string, teamId: string) {
   return pathTo('manageTeam', { leagueCode, teamId });
-}
-
-export function buildLeagueAdminTeamEditPath(leagueCode: string, teamId: string) {
-  return pathTo('manageTeamEdit', { leagueCode, teamId });
 }
 
 export function buildLeagueAdminInvitesPath(leagueCode: string) {

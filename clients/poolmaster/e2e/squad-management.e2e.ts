@@ -246,7 +246,7 @@ test('an owner renames their squad, changes its icon and adds a co-owner by invi
         `/api/v1/leagues/${leagueId}/squads/${squadId}/inactivate`,
       );
       await expect(commissioner.getByTestId('manage-team-page-header')).toContainText('Inactive');
-      await expect(commissioner.getByTestId('manage-team-inactivate')).toHaveCount(0);
+      await expect(commissioner.getByTestId('manage-team-inactivate')).toBeDisabled();
 
       await commissioner.goto(`/league/${run.leagueCode}/teams`);
       await expect(commissioner.getByTestId(`teams-row-${squadId}`)).toContainText('Inactive');

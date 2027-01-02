@@ -1,10 +1,6 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import { Navigate, useParams } from 'react-router';
-import {
-  buildLeagueAdminTeamPath,
-  buildLeagueTeamPath,
-  buildLeagueTeamsPath,
-} from '@/features/leagues/league-routing';
+import { pathTo } from '@/features/app-shell/navigation/pages';
 import { leagueContextQueryOptions, useLeagueContext } from '@/features/leagues/use-league-context';
 import {
   Page,
@@ -29,7 +25,7 @@ export function TeamPage() {
   const { leagueCode = '', teamId = '' } = useParams<{ leagueCode: string; teamId: string }>();
   const { league, viewer } = useLeagueContext(leagueCode);
   if (teamId === viewer.mySquadId) {
-    return <Navigate replace to={buildLeagueTeamPath(leagueCode)} />;
+    return <Navigate replace to={pathTo('leagueMyTeam', { leagueCode })} />;
   }
 
   return (
@@ -37,7 +33,7 @@ export function TeamPage() {
       failed={displayString('page.teams.manageTeamWeCouldnT')}
       header={({ team }) => ({
         actions: viewer.managesLeague
-          ? [actionOf.goes({ label: displayString('page.teams.teamManage'), testId: 'team-page-manage', to: buildLeagueAdminTeamPath(leagueCode, team.id) })]
+          ? [actionOf.goes({ label: displayString('page.teams.teamManage'), testId: 'team-page-manage', to: pathTo('manageTeam', { leagueCode, teamId: team.id }) })]
           : undefined,
         avatar: <TeamAvatar iconKey={team.iconKey} label={displayString('page.teams.teamIcon', { team: team.name })} size="md" />,
         facts: [
@@ -53,7 +49,7 @@ export function TeamPage() {
       wayBack={{
         league: { back: { label: displayString('page.leagues.contextGuardBackToWelcome'), to: '/welcome' } },
         team: {
-          back: { label: displayString('page.teams.manageTeamAllMembers'), to: buildLeagueTeamsPath(leagueCode) },
+          back: { label: displayString('page.teams.manageTeamAllMembers'), to: pathTo('leagueTeams', { leagueCode }) },
           notFound: { title: displayString('page.teams.manageTeamThisMemberIsn'), body: displayString('page.teams.manageTeamTheyMayHave') },
         },
       }}

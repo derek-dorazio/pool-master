@@ -2,11 +2,11 @@ import type { ReactNode } from 'react';
 import { ContestEntryStatus, ContestStatus } from '@poolmaster/contract';
 import { enumLabel, displayString } from '@poolmaster/contract/display-strings';
 import type { ContestSummaryDto, MyContestEntrySummaryDto } from '@/lib/api';
+import { pathTo } from '@/features/app-shell/navigation/pages';
 import { describeOpenSlotPicks } from '@/features/contests/my-contest-entry';
 import { shownCurrentContests } from '@/features/contests/current-contests';
 import { myContestEntriesOf, myContestEntriesQueryOptions } from '@/features/contests/use-contest-entries';
 import { leagueContestsQueryOptions } from '@/features/contests/use-league-contests-query';
-import { buildLeagueContestEntryPath, buildLeagueContestPath } from '@/features/leagues/league-routing';
 import {
   DateDisplay,
   SectionCard,
@@ -58,7 +58,7 @@ function EntryRows({ leagueCode, rows }: { leagueCode: string; rows: readonly En
         // The slot asking for picks is the API's answer, and it names one only on a live contest (#2641).
         const weekPicks = describeOpenSlotPicks(leagueCode, contest.id, [entry]);
         // Whether the entry can still change is the API's answer (#2881).
-        const picks = contest.entriesOpen ? PICKS_ACTION[entry.status](buildLeagueContestEntryPath(leagueCode, contest.id, entry.id), `${testId}-edit-picks`) : null;
+        const picks = contest.entriesOpen ? PICKS_ACTION[entry.status](pathTo('contestEntry', { leagueCode, contestId: contest.id, entryId: entry.id }), `${testId}-edit-picks`) : null;
         return (
           <SectionRow
             actions={picks
@@ -68,7 +68,7 @@ function EntryRows({ leagueCode, rows }: { leagueCode: string; rows: readonly En
             key={entry.id}
             name={`${entry.name} · ${contest.name}`}
             testId={testId}
-            to={buildLeagueContestPath(leagueCode, contest.id)}
+            to={pathTo('contest', { leagueCode, contestId: contest.id })}
           />
         );
       })}

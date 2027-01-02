@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AuthProvider } from '@/features/auth/auth-provider';
+import { leagueContextReadsOfEveryLeague } from '@/features/leagues/league-cache';
 import {
   apiSuccess,
   buildCurrentUser,
@@ -10,10 +11,15 @@ import {
   buildLeagueSquadMember,
   buildMemberUser,
 } from '@/features/leagues/test/fixtures';
+import { leagueMemberReads } from '@/features/leagues/use-league-members-query';
+import { leagueListReads } from '@/features/leagues/use-leagues-query';
 import { Toaster, refusalOf, type StatedRefusal } from '@/features/shared/ui';
 import type { SquadDto } from '@/lib/api';
 import { DataMemoryRouter } from '@/test/data-memory-router';
 import { bindApiMocks } from '@/test/msw-api';
+import { leagueInvitationReads } from '../use-league-invitations-query';
+import { teamReads } from '../use-league-squads-query';
+import { teamOwnerInvitationReads } from '../use-team-owner-invitations-query';
 import { TeamOwnersSection } from './team-owners-section';
 
 const getUserMock = vi.fn();
@@ -86,7 +92,18 @@ function renderOwners({ team = twoOwners, managesLeague = false, leagueRefusal =
       </AuthProvider>
     </QueryClientProvider>,
   );
+  const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
+  return { invalidatedKeys: () => invalidate.mock.calls.map(([filters]) => (filters as { queryKey?: unknown }).queryKey) };
 }
+
+/** What a change to an owner makes stale: the viewer's role and league counts, members, teams and invitations. */
+const OWNER_VIEW_READS = [
+  ...leagueContextReadsOfEveryLeague(),
+  ...leagueListReads(),
+  ...leagueMemberReads('league-1'),
+  ...teamReads('league-1'),
+  ...teamOwnerInvitationReads('league-1'),
+];
 
 async function choose(ownerName: string, action: string) {
   const user = userEvent.setup();
@@ -195,7 +212,7 @@ describe('Team owners', () => {
     const dialog = within(await screen.findByRole('dialog', { name: 'Remove owner' }));
     fireEvent.click(dialog.getByRole('button', { name: 'Remove' }));
 
-    expect(await dialog.findByText('The only active owner cannot be removed. Make the team inactive instead.')).toBeInTheDocument();
+    expect(await dialog.findByText('The only active owner cannot be removed. Leave the league, or have a commissioner make the team inactive.')).toBeInTheDocument();
   });
 
   it('invites an owner from a dialog and says the invite was sent', async () => {
@@ -272,7 +289,86 @@ describe('Team owners', () => {
     renderOwners();
     listSquadOwnerInvitationsMock.mockRejectedValue(new Error('Invitations unavailable'));
 
-    expect(await screen.findByTestId('owners-invitations-error')).toHaveTextContent('pending owner invitations for Casey Crushers could not be loaded');
+    expect(await screen.findByTestId('owners-invitations-error')).toHaveTextContent('invitations for Casey Crushers could not be loaded');
     expect(screen.getByText('Jordan Rivers')).toBeInTheDocument();
+  });
+
+  it('reads the viewer\'s own role, the leagues, members, teams and invitations again after a commissioner steps down', async () => {
+    changeMemberRoleMock.mockResolvedValue(apiSuccess({ membership: { role: 'MEMBER' } }));
+    const { invalidatedKeys } = renderOwners({ managesLeague: true, team: buildLeagueSquad({ members: [buildLeagueSquadMember({ canDemote: true }), coOwner] }) });
+
+    await choose(viewerOwner.user.name, 'Remove as commissioner');
+    fireEvent.click(within(await screen.findByRole('dialog', { name: 'Remove as commissioner' })).getByRole('button', { name: 'Remove as commissioner' }));
+
+    await waitFor(() => expect(invalidatedKeys()).toEqual(expect.arrayContaining(OWNER_VIEW_READS)));
+  });
+
+  it('reads the viewer\'s own role, the leagues, members, teams and invitations again after making a commissioner', async () => {
+    changeMemberRoleMock.mockResolvedValue(apiSuccess({ membership: { role: 'COMMISSIONER' } }));
+    const { invalidatedKeys } = renderOwners({ managesLeague: true, team: buildLeagueSquad({ members: [viewerOwner, { ...coOwner, canPromote: true }] }) });
+
+    await choose('Jordan Rivers', 'Make commissioner');
+
+    await waitFor(() => expect(invalidatedKeys()).toEqual(expect.arrayContaining(OWNER_VIEW_READS)));
+  });
+
+  it('reads the viewer\'s own role, the leagues, members, teams and invitations again after removing an owner', async () => {
+    removeSquadOwnerMock.mockResolvedValue(apiSuccess({ membership: coOwner }));
+    const { invalidatedKeys } = renderOwners();
+
+    await choose('Jordan Rivers', 'Remove owner');
+    fireEvent.click(within(await screen.findByRole('dialog', { name: 'Remove owner' })).getByRole('button', { name: 'Remove' }));
+
+    await waitFor(() => expect(invalidatedKeys()).toEqual(expect.arrayContaining(OWNER_VIEW_READS)));
+  });
+
+  it('reads the owner views and the league\'s invitations again after inviting an owner', async () => {
+    createSquadOwnerInvitationMock.mockResolvedValue(apiSuccess({ invitation: pendingInvite }));
+    const { invalidatedKeys } = renderOwners();
+
+    fireEvent.click(screen.getByTestId('owners-invite'));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Invite an owner' }));
+    fireEvent.change(dialog.getByRole('textbox', { name: /^Co-owner email/ }), { target: { value: 'friend@example.com' } });
+    fireEvent.click(dialog.getByRole('button', { name: 'Invite' }));
+
+    await waitFor(() => expect(invalidatedKeys()).toEqual(expect.arrayContaining([...OWNER_VIEW_READS, ...leagueInvitationReads('league-1')])));
+  });
+
+  it('reads the owner views and the league\'s invitations again after replacing an owner', async () => {
+    replaceSquadOwnerMock.mockResolvedValue(apiSuccess({ invitation: pendingInvite }));
+    const { invalidatedKeys } = renderOwners();
+    await waitFor(() => expect(getUserMock).toHaveBeenCalled());
+
+    await choose('Jordan Rivers', 'Replace owner');
+    const dialog = within(await screen.findByRole('dialog', { name: 'Replace Jordan Rivers' }));
+    fireEvent.change(dialog.getByRole('textbox', { name: /^Replacement owner email/ }), { target: { value: 'new@example.com' } });
+    fireEvent.click(dialog.getByRole('button', { name: 'Replace' }));
+    fireEvent.click(within(await screen.findByRole('dialog', { name: 'Replace owner' })).getByRole('button', { name: 'Replace' }));
+
+    await waitFor(() => expect(invalidatedKeys()).toEqual(expect.arrayContaining([...OWNER_VIEW_READS, ...leagueInvitationReads('league-1')])));
+  });
+
+  it.each([
+    ['saved', apiSuccess({ invitation: { ...pendingInvite, status: 'REVOKED' } })],
+    ['refused', { error: { error: { code: 'SQUAD_OWNER_INVITATION_NOT_PENDING', kind: 'CONFLICT', message: 'x' } } }],
+  ])('reads the invitations again after a revoke is %s', async (_outcome, answer) => {
+    revokeSquadOwnerInvitationMock.mockResolvedValue(answer);
+    const { invalidatedKeys } = renderOwners({ invitations: [pendingInvite] });
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Revoke' }));
+
+    await waitFor(() => expect(invalidatedKeys()).toEqual(expect.arrayContaining(teamOwnerInvitationReads('league-1'))));
+  });
+
+  it.each([
+    ['a viewer who does not manage the league', false, true],
+    ['a manager, when the API says the seat takes neither', true, false],
+  ])('offers no role change to %s', async (_who, managesLeague, seatTakesChange) => {
+    renderOwners({ managesLeague, team: buildLeagueSquad({ members: [viewerOwner, { ...coOwner, canPromote: seatTakesChange, canDemote: seatTakesChange }] }) });
+    await waitFor(() => expect(getUserMock).toHaveBeenCalled());
+
+    const items = await openMenuItems('Jordan Rivers');
+
+    expect(items.join()).not.toMatch(/commissioner/i);
   });
 });
