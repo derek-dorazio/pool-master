@@ -4,7 +4,6 @@ import type { GamePickPreviewResponse } from '@/lib/api';
 import type { SelectionGroup } from './contest-entry-selection';
 import {
   nextTrialIds,
-  pickPreviewUnavailableReason,
   previewRulesFor,
   toPreviewWeek,
   trialAfter,
@@ -92,18 +91,19 @@ const previewPickOf = (team: typeof bills, confidence?: number | null) => ({
 });
 
 describe('previewRulesFor', () => {
+  const GOLF = { scoringDefinition: 'STROKES_TO_PAR_TOTAL', settings: { unplayedRoundToPar: 8 } } as const;
   const STRAIGHT_UP_PICK_EM = { scoringDefinition: 'CORRECT_PICK', settings: { pointsPerWin: 1, pickBasis: 'STRAIGHT_UP' } } as const;
   const ATS_PICK_EM = { scoringDefinition: 'CORRECT_PICK', settings: { pointsPerWin: 1, pickBasis: 'AGAINST_THE_SPREAD' } } as const;
 
   it('sends a tiered setup\'s pick rules without its entry limit', () => {
-    expect(previewRulesFor({ contestType: 'TIERED', picksPerTier: 2, countedScores: 4, maxEntriesPerSquad: 2 }, null)).toEqual({
+    expect(previewRulesFor({ contestType: 'TIERED', picksPerTier: 2, countedScores: 4, maxEntriesPerSquad: 2 }, GOLF)).toEqual({
       kind: 'roster',
       rules: { contestType: 'TIERED', picksPerTier: 2, countedScores: 4 },
     });
   });
 
   it('sends a budget setup as a roster preview and pick\'em, bracket and survivor as game previews, with a pick\'em\'s stored pick basis', () => {
-    expect(previewRulesFor({ maxEntriesPerSquad: null, contestType: 'BUDGET_PICK', rosterSize: 6, countedScores: 4 }, null)?.kind).toBe('roster');
+    expect(previewRulesFor({ maxEntriesPerSquad: null, contestType: 'BUDGET_PICK', rosterSize: 6, countedScores: 4 }, GOLF)?.kind).toBe('roster');
     expect(previewRulesFor({ maxEntriesPerSquad: null, contestType: 'PICK_EM', mode: 'CONFIDENCE', rankedTopN: null }, ATS_PICK_EM)).toEqual({
       kind: 'games',
       rules: { contestType: 'PICK_EM', mode: 'CONFIDENCE', rankedTopN: null },
@@ -122,40 +122,10 @@ describe('previewRulesFor', () => {
     });
   });
 
-  it('sends no pick basis while the setup has no scoring yet, leaving it to the server', () => {
-    expect(previewRulesFor({ maxEntriesPerSquad: null, contestType: 'PICK_EM', mode: 'STRAIGHT_UP', rankedTopN: null }, null)).toEqual({
-      kind: 'games',
-      rules: { contestType: 'PICK_EM', mode: 'STRAIGHT_UP', rankedTopN: null },
-      pickBasis: undefined,
-    });
-  });
-
-  it('has no preview for a random draw or squares, which have no picks page', () => {
-    expect(previewRulesFor({ maxEntriesPerSquad: null, contestType: 'RANDOM_DRAW', picksPerEntry: 4, countedScores: 4 }, null)).toBeNull();
-    expect(previewRulesFor({ maxEntriesPerSquad: 1, contestType: 'SQUARES', maxSquaresPerEntry: 10 }, null)).toBeNull();
-  });
-});
-
-describe('pickPreviewUnavailableReason', () => {
-  const reason = (overrides: Partial<Parameters<typeof pickPreviewUnavailableReason>[0]>) => pickPreviewUnavailableReason({
-    hasEvent: true,
-    previewRefusal: null,
-    rulesError: null,
-    ...overrides,
-  });
-
-  it('lets a setup the API can preview, with readable rules, open the preview', () => {
-    expect(reason({})).toBeNull();
-  });
-
-  it('says the API\'s reason where it gives one, before any rule still to finish', () => {
-    expect(reason({ previewRefusal: 'PICKS_DEALT' })).toBe('The draw deals the picks, so there are none to preview.');
-    expect(reason({ previewRefusal: 'FIELD_NOT_PRICED', rulesError: 'Picks per tier must be at least 1.' })).toBe('You can preview the picks once the field is priced.');
-  });
-
-  it('turns the preview off until an event is chosen and the rules read', () => {
-    expect(reason({ hasEvent: false })).toBe('Choose an event to preview its picks page.');
-    expect(reason({ rulesError: 'Picks per tier must be at least 1.' })).toBe('Finish the rules to preview the picks page.');
+  it('has no preview for a random draw, squares or a Clutch Card, which have no picks page to draw', () => {
+    expect(previewRulesFor({ maxEntriesPerSquad: 1, contestType: 'CLUTCH_CARD', picksPerTier: 1, countedScores: 4 }, { scoringDefinition: 'COMPOSITE_TOTAL', settings: {} })).toBeNull();
+    expect(previewRulesFor({ maxEntriesPerSquad: null, contestType: 'RANDOM_DRAW', picksPerEntry: 4, countedScores: 4 }, GOLF)).toBeNull();
+    expect(previewRulesFor({ maxEntriesPerSquad: 1, contestType: 'SQUARES', maxSquaresPerEntry: 10 }, GOLF)).toBeNull();
   });
 });
 

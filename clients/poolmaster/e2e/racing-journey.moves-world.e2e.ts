@@ -199,14 +199,14 @@ test('act 2: a new commissioner creates a tiered racing contest on the race with
   await test.step(`choose tiers, one driver a tier, all of them count, nothing for not finishing, the points table ${POINTS_TABLE.join(', ')}, name the contest, and create it`, async () => {
     // No format is chosen until the commissioner picks one; this contest is tiered.
     await page.getByTestId('contest-format-TIERED').click();
-    await page.getByTestId('contest-tiered-picks-per-tier').fill('1');
-    await page.getByTestId('contest-tiered-counted-scores').fill(String(state.picks.length));
-    await page.getByTestId('contest-scoring-did-not-finish-points').fill('0');
-    await page.getByTestId('contest-scoring-place-points').fill(POINTS_TABLE.join(', '));
-    await page.getByTestId('contest-name').fill(run.contestName);
+    await page.getByTestId('create-contest-picksPerTier').fill('1');
+    await page.getByTestId('create-contest-countedScores').fill(String(state.picks.length));
+    await page.getByTestId('create-contest-didNotFinishPoints').fill('0');
+    await page.getByTestId('create-contest-placePoints').fill(POINTS_TABLE.join(', '));
+    await page.getByTestId('create-contest-name').fill(run.contestName);
     const created = await submitAndRead<{ contest: { id: string; sport?: string | null } }>(
       page,
-      'create-contest-submit',
+      'create-contest-save',
       'POST',
       `/api/v1/leagues/${state.leagueId}/contests`,
     );

@@ -1,6 +1,6 @@
-import { PicksSubmitRefusal, formatSpread, sportVocabulary, type Sport } from '@poolmaster/contract';
+import { formatSpread } from '@poolmaster/contract';
 import type { ContestDetailDto, GamePicksResponse, SaveGamePicksRequest } from '@/lib/api';
-import { displayString, enumLabel } from '@poolmaster/contract/display-strings';
+import { displayString } from '@poolmaster/contract/display-strings';
 import { gameNameLine, teamLabel } from '@/lib/game-names';
 import { weekTiebreakerLabel } from './tiebreaker-words';
 
@@ -118,29 +118,6 @@ export function confidenceOptions(gamePicks: Pick<PickEmWeek, 'confidenceValues'
     const holder = holders.get(value);
     return holder === undefined ? { value } : { value, note: displayString('page.contests.gamesSwapsWith', { team: teamLabel(holder) }) };
   });
-}
-
-/** The words for the API's reason the week cannot be submitted: with how many games or ranks are left where the reason is those, else the reason's own. */
-export function weekSubmitRefusalHint(gamePicks: GamePicksResponse, refusal: PicksSubmitRefusal, sport: Sport): string {
-  switch (refusal) {
-    case PicksSubmitRefusal.PICKS_INCOMPLETE:
-      return displayString('page.contests.weekPickEvery', { match: sportVocabulary(sport).match.one, n: gamePicks.gameCount - gamePicks.pickedCount });
-    case PicksSubmitRefusal.CONFIDENCE_MISSING:
-      return displayString('page.contests.weekRankEvery', {
-        total: gamePicks.confidenceCount ?? gamePicks.gameCount,
-        missing: gamePicks.games.filter((game) => game.pick?.confidence === null).length,
-      });
-    case PicksSubmitRefusal.CONFIDENCE_INVALID:
-      return displayString('page.contests.weekUseOnce', { total: gamePicks.confidenceCount ?? gamePicks.gameCount });
-    case PicksSubmitRefusal.ONE_PICK_REQUIRED:
-      return displayString('page.contests.weekPickOne', { participant: sportVocabulary(sport).participant.one });
-    case PicksSubmitRefusal.PICKS_CLOSED:
-    case PicksSubmitRefusal.ALREADY_SUBMITTED:
-    case PicksSubmitRefusal.SLATE_NOT_SET:
-    case PicksSubmitRefusal.TEAM_ALREADY_USED:
-    case PicksSubmitRefusal.OVER_BUDGET:
-      return enumLabel('PicksSubmitRefusal', refusal);
-  }
 }
 
 /**

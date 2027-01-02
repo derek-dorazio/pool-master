@@ -1,87 +1,146 @@
+import { sportVocabulary } from '@poolmaster/contract';
 import { displayString } from '@poolmaster/contract/display-strings';
-import { type Sport, sportVocabulary } from '@poolmaster/contract';
-import type { ReactElement } from 'react';
-import { FormSection, InlineError, LoadingState } from '@/features/shared/ui';
-import { ContestRulesFields } from '../contest-rules-fields';
-import type { ContestRulesBounds } from '../contest-rules/rules-module';
-import type { ContestScoringBoundsDto } from '@/lib/api';
-import type { ScoringSettingsFieldsProps } from '../contest-scoring-settings';
-import type { CreatableContestType, CreateContestFormValues } from './create-contest-helpers';
+import { zCreateContestRequest } from '@poolmaster/contract/sdk/schemas';
+import { useQuery } from '@tanstack/react-query';
+import { useState } from 'react';
+import { useNavigate } from 'react-router';
+import { z } from 'zod';
+import { pathTo } from '@/features/app-shell/navigation/pages';
+import { buildRefusalOfferPath } from '@/features/leagues/league-routing';
+import { FormPage, QueryState, refusalOf, type StatedRefusal } from '@/features/shared/ui';
+import type { ContestConfigTemplateChoiceDto, CreateContestSetUpStartDto, CreateContestSetUpTypeDto, LeagueDto, SportEventDto } from '@/lib/api';
+import { contestNamePart, contestSetupPart } from '../contest-form';
+import { contestFormPart, joinFormParts, type ContestFormPart } from '../contest-form-part';
+import { createContestWrite } from '../contest-setup-writes';
+import { contestTemplateChoiceQueryOptions } from '../contest-template-reads';
+import { PickPreviewDialog } from '../pick-preview-dialog';
+import { SquaresGamesState, type SquaresGames } from '../squares-games-state';
+import { sportEventQueryOptions } from '../use-contest-schedule';
+
+/** What is being set up: the format, the preset's start and the event, as the API offers them. */
+type SettingUp = {
+  /** Why the league takes no change now, the API's. */
+  changeRefusal: StatedRefusal | null;
+  league: LeagueDto;
+  start: CreateContestSetUpStartDto;
+  type: CreateContestSetUpTypeDto;
+};
 
 /**
- * Create contest, step 3: the chosen format's rules, then its scoring settings when the scoring
- * takes any, each with the first thing wrong under it. Any change leaves the preset for Custom.
- * While the event's presets are loading the rules wait for them, so the default preset that lands
- * never replaces what the commissioner typed (#3228).
+ * Set up, the one form (#3960): the chosen preset's rules and scoring to change, then the name,
+ * which starts as the API suggests it. It waits for the preset's rules, and for a contest made on
+ * one game, for the games.
  */
-export function CreateContestRulesSection({
-  bounds,
-  contestType,
-  isLoadingPresets,
-  onChange,
-  rulesError,
-  salaryCap,
-  ScoringFields,
-  scoringBounds,
-  scoringError,
-  scoresPicks,
-  sport,
-  tierCount,
-  values,
-}: {
-  bounds: ContestRulesBounds;
-  contestType: CreatableContestType;
-  /** The chosen event's presets are still loading. */
-  isLoadingPresets: boolean;
-  onChange: (next: Partial<CreateContestFormValues>) => void;
-  rulesError: string | null;
-  /** The event's salary cap, or null while its field is unpriced. */
-  salaryCap: number | null;
-  /** The scoring definition's own inputs, or null when it takes none. */
-  ScoringFields: ((props: ScoringSettingsFieldsProps) => ReactElement) | null;
-  /** The range of each scoring setting, from the chosen template; null before one is chosen. */
-  scoringBounds: ContestScoringBoundsDto | null;
-  scoringError: string | null;
-  /** Whether the contest type scores an entry's picks, as the API says (`contestFormat`). */
-  scoresPicks: boolean;
-  /** The contest's sport, or null while none is on offer. */
-  sport: Sport | null;
-  tierCount: number;
-  values: CreateContestFormValues;
-}) {
+export function CreateContestRulesSection({ sportEventId, templateId, ...settingUp }: SettingUp & { sportEventId: string; templateId: string }) {
+  const eventQuery = useQuery(sportEventQueryOptions(sportEventId));
+  const waiting = { error: displayString('page.contests.createLoadFailed'), loading: displayString('page.contests.createLoadingRules'), size: 'tile', testId: 'create-contest-rules' } as const;
   return (
-    <FormSection
-      help={displayString('page.contests.createRulesHelp')}
-      step={2}
-      testId="create-contest-rules"
-      title={displayString('page.contests.createRulesTitle')}
-    >
-      {isLoadingPresets ? (
-        <LoadingState body={displayString('page.contests.createLoadingRules')} rows={2} testId="create-contest-rules-loading" />
-      ) : (
-        <>
-          <ContestRulesFields
-            bounds={bounds}
-            onChange={onChange}
-            participant={sportVocabulary(sport).participant}
-            salaryCap={salaryCap}
-            contestType={contestType}
-            tierCount={tierCount}
-            values={values}
-          />
-          {rulesError !== null ? <InlineError testId="contest-rules-error">{rulesError}</InlineError> : null}
-          {ScoringFields ? (
-            <ScoringFields
-              bounds={scoringBounds}
-              onChange={onChange}
-              scoresPicks={scoresPicks}
-              values={values}
-              vocabulary={sportVocabulary(sport)}
-            />
-          ) : null}
-          {scoringError !== null ? <InlineError testId="contest-scoring-error">{scoringError}</InlineError> : null}
-        </>
+    <QueryState {...waiting} query={eventQuery}>
+      {(event) => <PresetState {...settingUp} event={event} templateId={templateId} waiting={waiting} />}
+    </QueryState>
+  );
+}
+
+/** The preset's own read, asked by the event's sport league and slots. */
+function PresetState({ templateId, waiting, ...settingUp }: SettingUp & {
+  event: SportEventDto;
+  templateId: string;
+  waiting: { error: string; loading: string; size: 'tile'; testId: string };
+}) {
+  const presetQuery = useQuery(contestTemplateChoiceQueryOptions(settingUp.event, templateId));
+  return (
+    <QueryState {...waiting} empty={waiting.error} isEmpty={(preset) => preset === null} query={presetQuery}>
+      {(preset) => {
+        if (preset === null) return null;
+        if (!settingUp.type.needsGame) return <CreateContestForm {...settingUp} games={null} preset={preset} />;
+        return <SquaresGamesState sportEventId={settingUp.event.id}>{(games) => <CreateContestForm {...settingUp} games={games} preset={preset} />}</SquaresGamesState>;
+      }}
+    </QueryState>
+  );
+}
+
+/** The game a contest is made on, for a format that needs one. */
+function gamePart(games: SquaresGames | null): ContestFormPart<{ sportEventRoundMatchGameId?: string }> {
+  if (games === null) return contestFormPart({ shape: {}, values: {}, fields: () => [], said: () => ({}) });
+  return contestFormPart({
+    shape: { sportEventRoundMatchGameId: zCreateContestRequest.shape.sportEventRoundMatchGameId.unwrap() },
+    values: { sportEventRoundMatchGameId: games.defaultGameId },
+    fields: (field) => [field.select('sportEventRoundMatchGameId', { label: displayString('page.contests.squaresGame'), helperText: displayString('page.contests.squaresGameHelp'), options: games.options })],
+    said: (checked) => checked,
+  });
+}
+
+/** The form itself, once all it starts from is there. */
+function CreateContestForm({ changeRefusal, event, games, league, preset, start, type }: SettingUp & { event: SportEventDto; games: SquaresGames | null; preset: ContestConfigTemplateChoiceDto }) {
+  const navigate = useNavigate();
+  const [previewed, setPreviewed] = useState<Record<string, unknown> | null>(null);
+  const vocabulary = sportVocabulary(event.sport);
+  const game = gamePart(games);
+  const setup = contestSetupPart({
+    byeCountsAsWin: preset.byeCountsAsWin,
+    configuration: preset.configuration,
+    fixedEntryLimit: preset.fixedEntryLimit,
+    games: start.games,
+    rules: {
+      limits: preset.rulesLimits,
+      participant: vocabulary.participant,
+      salaryCap: event.salaryCap,
+      tierCount: start.tierSet?.tierCount ?? 0,
+      tieredRosterChoices: start.tierSet?.tieredRosterChoices ?? [],
+    },
+    scoring: { contestFormat: preset.contestFormat, vocabulary },
+  });
+  const name = contestNamePart(start.suggestedName, setup);
+  const form = joinFormParts(joinFormParts(game, setup), name);
+  const typed = previewed === null ? null : form.read(previewed);
+  return (
+    <>
+      <FormPage
+        cancelTo={pathTo('createContest', { leagueCode: league.leagueCode })}
+        check={{ label: displayString('page.contests.previewOpen'), opens: setPreviewed, refusal: refusalOf('PickPreviewRefusal', type.previewRefusal) }}
+        creates={displayString('page.contests.createSubmit')}
+        fields={(field) => [
+          field.section({ title: displayString('page.contests.createRulesTitle'), help: displayString('page.contests.createRulesHelp'), step: 1 }, [...game.fields(field), ...setup.fields(field)]),
+          field.section({ title: displayString('page.contests.createNameTitle'), help: displayString('page.contests.createNameHelp'), step: 2 }, name.fields(field)),
+        ]}
+        inSection
+        offerTo={(offer) => buildRefusalOfferPath(offer, league.leagueCode)}
+        refusal={changeRefusal}
+        request={(checked) => {
+          const { configuration, name: called, sportEventRoundMatchGameId } = form.said(checked);
+          return {
+            path: { id: league.id },
+            body: {
+              name: called,
+              // The slots the contest covers are its start's own (#2020).
+              sportEventIds: [event.id],
+              contestType: type.contestType,
+              sportEventRoundMatchGameId,
+              templateId: preset.id,
+              startingSlotId: start.startingSlotId,
+              configuration,
+            },
+          };
+        }}
+        schema={z.object(form.shape)}
+        testId="create-contest"
+        then={({ contest }) => void navigate(pathTo('manageContest', { leagueCode: league.leagueCode, contestId: contest.id }))}
+        title={displayString('page.contests.createSetUp')}
+        values={form.values}
+        write={createContestWrite}
+      />
+      {typed === null ? null : (
+        <PickPreviewDialog
+          configuration={typed.rules}
+          contestName={typed.name}
+          event={event}
+          leagueId={league.id}
+          onClose={() => setPreviewed(null)}
+          open
+          scoring={typed.scoring}
+          tiebreaker={preset.tiebreaker}
+        />
       )}
-    </FormSection>
+    </>
   );
 }

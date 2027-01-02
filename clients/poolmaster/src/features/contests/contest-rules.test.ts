@@ -1,13 +1,6 @@
 import { describeSurvivorRules, formatContestRules, formatEntriesPerTeam, formatEntriesPerTeamSentence, formatContestTypeName, GamePickBasis, PeriodUnit, PickEmMode, ScoringDefinition, ContestType, Sport, sportVocabulary } from '@poolmaster/contract';
 import { describe, expect, it } from 'vitest';
-import { RULES_LIMITS, tieredChoices } from '@/test/rules-bounds';
-import { parseContestRules } from './contest-rules-form';
-import { EMPTY_CONTEST_RULES, type ContestRulesBounds } from './contest-rules/rules-module';
-import { SETUP_RULES_VALUES } from './test/contest-rules-values';
-
-/** The API's bounds for an event with no tiers yet, and for six tiers of five. */
-const NO_TIERS: ContestRulesBounds = { limits: RULES_LIMITS, fixedEntryLimit: null, tieredRosterChoices: [] };
-const SIX_TIERS: ContestRulesBounds = { limits: RULES_LIMITS, fixedEntryLimit: null, tieredRosterChoices: tieredChoices(6, 5) };
+import { bestOf } from './contest-rules/rules-module';
 
 const GOLFER = sportVocabulary(Sport.GOLF).participant;
 const HORSE = sportVocabulary(Sport.HORSE_RACING).participant;
@@ -25,8 +18,6 @@ describe('contest rules sentence', () => {
       .toBe('Pick 1 horse from each of 3 tiers. Every score counts.');
     expect(formatContestRules({ contestType: ContestType.RANDOM_DRAW, picksPerEntry: 2, countedScores: 1, scoring: FINISH_SCORING }, { tierCount: 3, rosterSize: null }, HORSE, null, GAMES))
       .toBe('The draw deals each entry 2 horses at random. The best score counts.');
-    expect(parseContestRules({ ...SETUP_RULES_VALUES, rosterSize: '13' }, ContestType.BUDGET_PICK, NO_TIERS, HORSE).error)
-      .toMatch(/^Horses per entry must be between 3 and/);
   });
 
   it('names every contest type in plain words, so a new type without a name fails', () => {
@@ -69,25 +60,6 @@ describe('contest rules sentence', () => {
     expect(formatEntriesPerTeam(null)).toBe('No limit');
     expect(formatEntriesPerTeam(undefined)).toBe('No limit');
     expect(formatEntriesPerTeam(3)).toBe('3');
-  });
-});
-
-describe('contest rules form', () => {
-  const valid = { ...SETUP_RULES_VALUES, picksPerTier: '1', countedScores: '4', maxEntriesPerTeam: '2' };
-
-  it('sends the entry limit as null (no limit) when No limit is ticked, so a saved limit is cleared', () => {
-    expect(parseContestRules({ ...valid, unlimitedEntries: true, maxEntriesPerTeam: '' }, ContestType.TIERED, SIX_TIERS, GOLFER).configuration)
-      .toEqual({ contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4, maxEntriesPerSquad: null });
-  });
-
-  it('refuses an entry limit that is not a positive whole number', () => {
-    expect(parseContestRules({ ...valid, maxEntriesPerTeam: '1.5' }, ContestType.TIERED, SIX_TIERS, GOLFER).error).toBe('Entries per member must be a whole number of at least 1.');
-  });
-
-  it('starts every count field blank, holding no rule value of its own, until a setup\'s rules from the API fill it', () => {
-    const { countedScores, maxEntriesPerTeam, picksPerEntry, picksPerTier, rosterSize, maxSquaresPerEntry, pickEmRankedTopN, survivorLives } = EMPTY_CONTEST_RULES;
-    expect([countedScores, maxEntriesPerTeam, picksPerEntry, picksPerTier, rosterSize, maxSquaresPerEntry, pickEmRankedTopN]).toEqual(['', '', '', '', '', '', '']);
-    expect(survivorLives).toBeNull();
   });
 });
 
@@ -163,5 +135,12 @@ describe('Create contest wording', () => {
     expect(formatEntriesPerTeamSentence(1)).toBe('1 entry per member');
     expect(formatEntriesPerTeamSentence(3)).toBe('3 entries per member');
     expect(formatEntriesPerTeamSentence(null)).toBe('No limit on entries per member');
+  });
+});
+
+describe('the line under scores that count', () => {
+  it('reads both numbers once typed, and a question mark for one still blank', () => {
+    expect(bestOf(4, 6)).toBe('Best 4 of 6');
+    expect(bestOf('', '')).toBe('Best ? of ?');
   });
 });

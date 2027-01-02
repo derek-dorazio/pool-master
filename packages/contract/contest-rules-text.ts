@@ -276,7 +276,7 @@ export function describeSquaresRules(maxSquaresPerEntry: number, periods: Contes
 export type RoundName = (roundNumber: number) => string;
 
 /** A bracket contest's rules (#721): every winner picked to the final before play starts. */
-export function describeBracketRules(locale?: string | null) {
+function describeBracketRules(locale?: string | null) {
   return displayString('word.rulesBracket', undefined, locale);
 }
 

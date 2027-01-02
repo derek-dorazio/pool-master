@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MemoryRouter, Route, Routes } from 'react-router';
+import { Route, Routes } from 'react-router';
+import { DataMemoryRouter } from '@/test/data-memory-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { getContestQueryKey, getGamePicksQueryKey } from '@/lib/api';
 import { getShownToasts } from '@/lib/toast-store';
@@ -89,12 +90,12 @@ function renderPickEmEntry(entryId = 'entry-1') {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(
     <QueryClientProvider client={queryClient}>
-      <MemoryRouter initialEntries={[`/league/BIGDAWGS/contests/contest-1/entries/${entryId}`]}>
+      <DataMemoryRouter initialEntries={[`/league/BIGDAWGS/contests/contest-1/entries/${entryId}`]}>
         <Routes>
           <Route element={<ContestEntryPage />} path="/league/:leagueCode/contests/:contestId/entries/:entryId" />
           <Route element={<div data-testid="contest-page" />} path="/league/:leagueCode/contests/:contestId" />
         </Routes>
-      </MemoryRouter>
+      </DataMemoryRouter>
     </QueryClientProvider>,
   );
   return { queryClient };
@@ -124,17 +125,17 @@ describe('Pick\'em contest entry page', () => {
     }
   });
 
-  it('ends the week with one Name and submit card holding the name, the tiebreaker naming its game, and Submit week, after the games', async () => {
+  it('ends the week with one Name and submit section holding the name, the tiebreaker naming its game, and Submit week, after the games', async () => {
     primeMocks();
     renderPickEmEntry();
 
-    const card = await screen.findByTestId('pick-em-finish');
+    const card = await screen.findByTestId('pick-em-finish-section');
     expect(within(card).getByRole('heading', { name: 'Name and submit' })).toBeInTheDocument();
-    expect(within(card).getByTestId('contest-entry-name-input')).toBeInTheDocument();
-    expect(within(card).getByLabelText('Tiebreaker · total points, Bears at Packers')).toBe(screen.getByTestId('pick-em-tiebreaker-input'));
-    expect(within(card).getByTestId('pick-em-submit')).toHaveTextContent('Submit week');
+    expect(within(card).getByTestId('pick-em-finish-entryName')).toBeInTheDocument();
+    expect(within(card).getByLabelText(/^Tiebreaker · total points, Bears at Packers/)).toBe(screen.getByTestId('pick-em-finish-tiebreakerValue'));
+    expect(within(card).getByTestId('pick-em-finish-save')).toHaveTextContent('Submit week');
     expect(screen.getByTestId('pick-em-picks').compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(within(screen.getByTestId('pick-em-games')).queryByTestId('pick-em-tiebreaker-input')).not.toBeInTheDocument();
+    expect(within(screen.getByTestId('pick-em-games')).queryByTestId('pick-em-finish-tiebreakerValue')).not.toBeInTheDocument();
   });
 
   it('keeps how to pick behind the section title\'s (?), with a link to How to Play, and no sentence above the games', async () => {
@@ -146,6 +147,53 @@ describe('Pick\'em contest entry page', () => {
     expect(screen.getByTestId('contest-entry-builder-heading-help-callout')).toHaveTextContent('Tap the team you think wins each game. Each correct pick scores 1 point.');
     expect(screen.getByTestId('contest-entry-builder-heading-help-link')).toHaveAttribute('href', expect.stringContaining('format=PICK_EM'));
     expect(within(screen.getByTestId('pick-em-picks-body')).queryByText(/Tap the team/)).not.toBeInTheDocument();
+  });
+
+  it('tells a confidence pool how to rank its picks behind the (?), not the straight pool\'s help', async () => {
+    primeMocks({ week: pickEmWeekFixture({ mode: 'CONFIDENCE' }) });
+    renderPickEmEntry();
+
+    fireEvent.click(await screen.findByTestId('contest-entry-builder-heading-help'));
+
+    expect(screen.getByTestId('contest-entry-builder-heading-help-callout')).toHaveTextContent('Tap the team you think wins each game, then rank your picks from 3, the one you\'re surest of, down to 1.');
+  });
+
+  it('takes no press on a pick while a submitted week\'s Save of its name is on its way', async () => {
+    const picked = week1Games({
+      1: { pick: weekPick(NFL_TEAMS.packers) },
+      2: { pick: weekPick(NFL_TEAMS.chiefs) },
+      3: { pick: weekPick(NFL_TEAMS.eagles) },
+    });
+    const submitted = pickEmWeekFixture({ games: picked, tiebreakerValue: 44, status: 'SUBMITTED' });
+    primeMocks({ week: submitted });
+    let answerTheSave: () => void = () => undefined;
+    saveGamePicksMock.mockReturnValue(new Promise((resolve) => {
+      answerTheSave = () => resolve({ data: { ...submitted, entryName: 'Sunday Charge', returnedToDraft: false } });
+    }));
+    renderPickEmEntry();
+
+    fireEvent.change(await screen.findByTestId('pick-em-finish-entryName'), { target: { value: 'Sunday Charge' } });
+    fireEvent.click(screen.getByTestId('pick-em-finish-save'));
+
+    await waitFor(() => expect(saveGamePicksMock).toHaveBeenCalledTimes(1));
+    expect(team(1, 2, NFL_TEAMS.bills.sportEventParticipantId)).toHaveAttribute('aria-disabled', 'true');
+    fireEvent.click(team(1, 2, NFL_TEAMS.bills.sportEventParticipantId));
+    expect(saveGamePicksMock).toHaveBeenCalledTimes(1);
+
+    answerTheSave();
+    await waitFor(() => expect(team(1, 2, NFL_TEAMS.bills.sportEventParticipantId)).not.toHaveAttribute('aria-disabled'));
+  });
+
+  it('leaves a week no event plays out of the week picker', async () => {
+    primeMocks();
+    const contest = pickEmContestFixture();
+    const [first] = contest.coveredSlots;
+    const unplayed = { ...first, contestSeasonSlotId: 'contest-slot-week-3', entrySlotId: 'contest-slot-week-3', seasonSlotId: 'slot-week-3', sportEventId: null };
+    getContestMock.mockResolvedValue({ data: { contest: { ...contest, coveredSlots: [...contest.coveredSlots, unplayed] } } });
+    renderPickEmEntry();
+
+    const switcher = await screen.findByTestId('pick-em-week-switcher');
+    expect(within(switcher).getAllByRole('option').map((option) => option.getAttribute('value'))).toEqual(['contest-slot-week-1', 'contest-slot-week-2']);
   });
 
   it('opens on the week being picked, lists its games in the order the API sends them, never re-sorted by kickoff, with the away team first, and never reads the roster selection room', async () => {
@@ -186,14 +234,14 @@ describe('Pick\'em contest entry page', () => {
     expect(screen.getByTestId('pick-em-entry-page-header-meta')).not.toHaveTextContent(/submit by/);
   });
 
-  it('says under the name that a draft week is not submitted and when to submit by, with no warning notice, and on the card what is left before it can be', async () => {
+  it('says under the name that a draft week is not submitted and when to submit by, with no warning notice, and beside a held Submit week the API\'s reason it cannot be submitted yet', async () => {
     primeMocks();
     renderPickEmEntry();
 
     expect(await screen.findByTestId('pick-em-entry-page-header-meta')).toHaveTextContent(/^Not submitted · submit by /);
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-    expect(screen.getByTestId('pick-em-finish-status')).toHaveTextContent('Pick every game to submit: 3 still to pick.');
-    expect(screen.getByTestId('pick-em-submit')).toBeDisabled();
+    expect(screen.getByTestId('pick-em-finish-section')).toHaveTextContent('Make every pick before you submit.');
+    expect(screen.getByTestId('pick-em-finish-save')).toHaveAttribute('aria-disabled', 'true');
   });
 
   it.each([
@@ -275,14 +323,16 @@ describe('Pick\'em contest entry page', () => {
     }));
     renderPickEmEntry();
 
-    await waitFor(() => expect(screen.getByTestId('pick-em-submit')).toBeEnabled());
+    await waitFor(() => expect(screen.getByTestId('pick-em-finish-save')).not.toHaveAttribute('aria-disabled'));
     fireEvent.click(team(1, 2, NFL_TEAMS.bills.sportEventParticipantId));
 
     await waitFor(() => expect(saveGamePicksMock).toHaveBeenCalledTimes(1));
-    expect(screen.getByTestId('pick-em-submit')).toBeDisabled();
+    expect(screen.getByTestId('pick-em-finish-save')).toHaveAttribute('aria-disabled', 'true');
+    fireEvent.click(screen.getByTestId('pick-em-finish-save'));
+    expect(submitGamePicksMock).not.toHaveBeenCalled();
 
     answerTheSave();
-    await waitFor(() => expect(screen.getByTestId('pick-em-submit')).toBeEnabled());
+    await waitFor(() => expect(screen.getByTestId('pick-em-finish-save')).not.toHaveAttribute('aria-disabled'));
   });
 
   it('takes no press on a pick while the submit is running, so two answers are never on their way at once', async () => {
@@ -298,9 +348,9 @@ describe('Pick\'em contest entry page', () => {
     }));
     renderPickEmEntry();
 
-    fireEvent.change(await screen.findByTestId('pick-em-tiebreaker-input'), { target: { value: '44' } });
+    fireEvent.change(await screen.findByTestId('pick-em-finish-tiebreakerValue'), { target: { value: '44' } });
     expect(team(1, 2, NFL_TEAMS.bills.sportEventParticipantId)).toBeEnabled();
-    fireEvent.click(screen.getByTestId('pick-em-submit'));
+    fireEvent.click(screen.getByTestId('pick-em-finish-save'));
 
     await waitFor(() => expect(submitGamePicksMock).toHaveBeenCalledTimes(1));
     expect(team(1, 2, NFL_TEAMS.bills.sportEventParticipantId)).toHaveAttribute('aria-disabled', 'true');
@@ -321,12 +371,10 @@ describe('Pick\'em contest entry page', () => {
     renderPickEmEntry();
 
     expect(within(await screen.findByTestId('pick-em-game-1-1')).getByText('Tiebreaker game')).toBeInTheDocument();
-    expect(screen.getByTestId('pick-em-finish-status')).toHaveTextContent('Enter your tiebreaker to submit.');
-    expect(screen.getByTestId('pick-em-submit')).toBeDisabled();
 
-    fireEvent.change(screen.getByTestId('pick-em-tiebreaker-input'), { target: { value: '44' } });
-    fireEvent.change(screen.getByTestId('contest-entry-name-input'), { target: { value: 'Sunday Charge' } });
-    fireEvent.click(screen.getByTestId('pick-em-submit'));
+    fireEvent.change(screen.getByTestId('pick-em-finish-tiebreakerValue'), { target: { value: '44' } });
+    fireEvent.change(screen.getByTestId('pick-em-finish-entryName'), { target: { value: 'Sunday Charge' } });
+    fireEvent.click(screen.getByTestId('pick-em-finish-save'));
 
     expect(await screen.findByTestId('contest-page')).toBeInTheDocument();
     expect(submitGamePicksMock).toHaveBeenCalledTimes(1);
@@ -344,51 +392,39 @@ describe('Pick\'em contest entry page', () => {
     primeMocks({ week: pickEmWeekFixture({ games: picked, submitRefusal: null, tiebreakerValue: 44 }) });
     submitGamePicksMock.mockResolvedValue({ data: pickEmWeekFixture({ games: picked, tiebreakerValue: 44, status: 'SUBMITTED' }) });
     const { queryClient } = renderPickEmEntry();
-    fireEvent.change(await screen.findByTestId('contest-entry-name-input'), { target: { value: 'Sunday Charge' } });
+    fireEvent.change(await screen.findByTestId('pick-em-finish-entryName'), { target: { value: 'Sunday Charge' } });
 
     getContestMock.mockResolvedValue({ data: { contest: pickEmContestFixture({ entriesOpen: false }) } });
     await queryClient.refetchQueries({ queryKey: getContestQueryKey({ path: { contestId: 'contest-1' } }) });
-    await waitFor(() => expect(screen.queryByTestId('contest-entry-name-input')).not.toBeInTheDocument());
-    fireEvent.click(screen.getByTestId('pick-em-submit'));
+    await waitFor(() => expect(screen.queryByTestId('pick-em-finish-entryName')).not.toBeInTheDocument());
+    fireEvent.click(screen.getByTestId('pick-em-finish-save'));
 
     expect(await screen.findByTestId('contest-page')).toBeInTheDocument();
     expect(submitGamePicksMock).toHaveBeenCalledWith(expect.objectContaining({ body: {} }));
   });
 
-  it('offers no Save for a tiebreaker typed before its game started, as its field has gone and the server takes no change to it', async () => {
-    const week = (tiebreakerGameLocked: boolean) => pickEmWeekFixture({
+  it('drops the tiebreaker box, and the guess typed in it, once the API says the week can no longer change, leaving Save waiting for a change', async () => {
+    const week = (canEdit: boolean) => pickEmWeekFixture({
       games: week1Games({
-        1: { pick: weekPick(NFL_TEAMS.packers), locked: tiebreakerGameLocked },
+        1: { pick: weekPick(NFL_TEAMS.packers) },
         2: { pick: weekPick(NFL_TEAMS.chiefs) },
         3: { pick: weekPick(NFL_TEAMS.eagles) },
       }),
+      canEdit,
       tiebreakerValue: 44,
       status: 'SUBMITTED',
     });
-    primeMocks({ week: week(false) });
+    primeMocks({ week: week(true) });
     const { queryClient } = renderPickEmEntry();
-    fireEvent.change(await screen.findByTestId('pick-em-tiebreaker-input'), { target: { value: '51' } });
-    expect(screen.getByTestId('pick-em-save')).toBeEnabled();
+    fireEvent.change(await screen.findByTestId('pick-em-finish-tiebreakerValue'), { target: { value: '51' } });
+    expect(screen.getByTestId('pick-em-finish-save')).toBeEnabled();
 
-    getGamePicksMock.mockResolvedValue({ data: week(true) });
+    getGamePicksMock.mockResolvedValue({ data: week(false) });
     await queryClient.refetchQueries({ queryKey: getGamePicksQueryKey({ path: { contestId: 'contest-1', entryId: 'entry-1', contestSeasonSlotId: 'contest-slot-week-1' } }) });
 
-    await waitFor(() => expect(screen.queryByTestId('pick-em-tiebreaker-input')).not.toBeInTheDocument());
-    expect(screen.queryByTestId('pick-em-save')).not.toBeInTheDocument();
-  });
-
-  it('keeps Submit week off once the tiebreaker\'s game has started with no tiebreaker given, as there is no field left to give it in', async () => {
-    const picked = week1Games({
-      1: { pick: weekPick(NFL_TEAMS.packers), locked: true },
-      2: { pick: weekPick(NFL_TEAMS.chiefs) },
-      3: { pick: weekPick(NFL_TEAMS.eagles) },
-    });
-    primeMocks({ week: pickEmWeekFixture({ games: picked, canEdit: true, submitRefusal: null }) });
-    renderPickEmEntry();
-
-    expect(await screen.findByTestId('pick-em-submit')).toBeDisabled();
-    expect(screen.queryByTestId('pick-em-tiebreaker-input')).not.toBeInTheDocument();
-    expect(screen.getByTestId('pick-em-finish-status')).toHaveTextContent('Submitting is closed.');
+    await waitFor(() => expect(screen.queryByTestId('pick-em-finish-tiebreakerValue')).not.toBeInTheDocument());
+    expect(screen.getByTestId('pick-em-finish-save')).toBeDisabled();
+    expect(saveGamePicksMock).not.toHaveBeenCalled();
   });
 
   it.each([
@@ -405,11 +441,11 @@ describe('Pick\'em contest entry page', () => {
     saveGamePicksMock.mockResolvedValue({ data: pickEmWeekFixture({ games: picked, tiebreakerValue: 51, status: 'SUBMITTED' }) });
     renderPickEmEntry();
 
-    expect(await screen.findByTestId('pick-em-finish-status')).toHaveTextContent('✓ Submitted · each pick locks at the time on its game');
-    expect(screen.queryByTestId('pick-em-save')).not.toBeInTheDocument();
-    if (tiebreaker !== null) fireEvent.change(screen.getByTestId('pick-em-tiebreaker-input'), { target: { value: tiebreaker } });
-    if (name !== null) fireEvent.change(screen.getByTestId('contest-entry-name-input'), { target: { value: name } });
-    fireEvent.click(screen.getByTestId('pick-em-save'));
+    expect(await screen.findByTestId('pick-em-finish-save')).toHaveTextContent('Save');
+    expect(screen.getByTestId('pick-em-finish-save')).toBeDisabled();
+    if (tiebreaker !== null) fireEvent.change(screen.getByTestId('pick-em-finish-tiebreakerValue'), { target: { value: tiebreaker } });
+    if (name !== null) fireEvent.change(screen.getByTestId('pick-em-finish-entryName'), { target: { value: name } });
+    fireEvent.click(screen.getByTestId('pick-em-finish-save'));
 
     await waitFor(() => expect(saveGamePicksMock).toHaveBeenCalledTimes(1));
     expect(savedBody()).toEqual({ picks: [], ...body });
@@ -430,9 +466,8 @@ describe('Pick\'em contest entry page', () => {
     });
     renderPickEmEntry();
 
-    expect(await screen.findByTestId('pick-em-submit')).toBeEnabled();
-    expect(screen.getByTestId('pick-em-finish-status')).toHaveTextContent(/^Submit by /);
-    fireEvent.click(screen.getByTestId('pick-em-submit'));
+    expect(await screen.findByTestId('pick-em-finish-save')).not.toHaveAttribute('aria-disabled');
+    fireEvent.click(screen.getByTestId('pick-em-finish-save'));
 
     expect(await screen.findByTestId('contest-page')).toBeInTheDocument();
     expect(submitGamePicksMock).toHaveBeenCalledWith(expect.objectContaining({
@@ -452,8 +487,8 @@ describe('Pick\'em contest entry page', () => {
     primeMocks({ week: pickEmWeekFixture({ games: picked, tiebreakerValue: 44, submitRefusal }) });
     renderPickEmEntry();
 
-    expect(await screen.findByTestId('pick-em-submit')).toBeDisabled();
-    expect(screen.getByTestId('pick-em-finish-status')).toHaveTextContent(words);
+    expect(await screen.findByTestId('pick-em-finish-save')).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByTestId('pick-em-finish-section')).toHaveTextContent(words);
   });
 
   it('stays on the week with the refusal shown when its submit is refused', async () => {
@@ -466,10 +501,10 @@ describe('Pick\'em contest entry page', () => {
     submitGamePicksMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'Boom' } }, status: 500 });
     renderPickEmEntry();
 
-    fireEvent.click(await screen.findByTestId('pick-em-submit'));
+    fireEvent.click(await screen.findByTestId('pick-em-finish-save'));
 
     await waitFor(() => expect(submitGamePicksMock).toHaveBeenCalled());
-    expect(await screen.findByTestId('pick-em-submit')).toBeInTheDocument();
+    expect(await screen.findByTestId('pick-em-finish-save')).toBeInTheDocument();
     expect(screen.queryByTestId('contest-page')).not.toBeInTheDocument();
   });
 
@@ -483,7 +518,7 @@ describe('Pick\'em contest entry page', () => {
     saveGamePicksMock.mockResolvedValue({ data: ranked(1, 3) });
     renderPickEmEntry();
 
-    expect(await screen.findByTestId('pick-em-finish-status')).toHaveTextContent('Rank every pick from 1 to 3: 1 still to rank.');
+    expect(await screen.findByTestId('pick-em-finish-section')).toHaveTextContent('Give every pick a confidence value before you submit.');
     const rank = screen.getByTestId('pick-em-game-1-2-confidence');
     // Named by its team, so a screen reader tells the week's numbers apart.
     expect(rank).toHaveAccessibleName('Confidence, Chiefs');
@@ -573,8 +608,8 @@ describe('Pick\'em contest entry page', () => {
     expect(within(screen.getByTestId('pick-em-game-1-1')).getAllByRole('radio').length).toBeGreaterThan(0);
     expect(screen.getByTestId('pick-em-points')).toHaveTextContent('1 pt');
     expect(screen.getByTestId('pick-em-entry-page-header-meta')).toHaveTextContent('Submitted · each pick locks at the time on its game');
-    expect(screen.getByTestId('pick-em-finish-status')).toHaveTextContent('✓ Submitted · each pick locks at the time on its game');
-    expect(screen.queryByTestId('pick-em-submit')).not.toBeInTheDocument();
+    // Submitted, so the section's button is Save, waiting for a change to the name or the guess.
+    expect(screen.getByTestId('pick-em-finish-save')).toBeDisabled();
   });
 
   it('in a ranked week, shows each ranked team\'s poll rank, marks a game with no ranked team as outside the slate with no pick to make, and says which games count', async () => {
@@ -628,8 +663,11 @@ describe('Pick\'em contest entry page', () => {
     ] }) });
     renderPickEmEntry();
 
-    expect(await screen.findByTestId('pick-em-voided-pick-game-moved')).toHaveTextContent('Voided: your pick of Bills. Game moved to Week 15, so it doesn\'t count.');
-    expect(screen.getByTestId('pick-em-voided-pick-game-postponed')).toHaveTextContent('Voided: your pick of Cowboys. Game postponed, so it doesn\'t count.');
+    const lines = within(await screen.findByTestId('pick-em-voided-picks')).getAllByRole('listitem').map((line) => line.textContent);
+    expect(lines).toEqual([
+      'Voided: your pick of Bills. Game moved to Week 15, so it doesn\'t count.',
+      'Voided: your pick of Cowboys. Game postponed, so it doesn\'t count.',
+    ]);
   });
 
   it('shows no voided-picks notice on a week with none', async () => {
@@ -665,14 +703,24 @@ describe('Pick\'em contest entry page', () => {
     expect(screen.queryByTestId(`pick-em-game-1-2-spread-${NFL_TEAMS.chiefs.sportEventParticipantId}`)).not.toBeInTheDocument();
   });
 
+  it('shows no week picker in a contest of one week, which has no other week to turn to', async () => {
+    primeMocks();
+    const oneWeek = pickEmContestFixture();
+    getContestMock.mockResolvedValue({ data: { contest: { ...oneWeek, coveredSlots: oneWeek.coveredSlots.slice(0, 1), sportEvents: oneWeek.sportEvents.slice(0, 1) } } });
+    renderPickEmEntry();
+
+    await screen.findByTestId('pick-em-games');
+    expect(screen.queryByTestId('pick-em-week-switcher')).not.toBeInTheDocument();
+  });
+
   it('switches weeks, reading the chosen week\'s picks, and notes each week\'s status in the switcher', async () => {
     primeMocks();
     renderPickEmEntry();
 
     const switcher = await screen.findByTestId('pick-em-week-switcher');
     expect(within(switcher).getAllByRole('option').map((option) => option.textContent)).toEqual([
-      expect.stringMatching(/^Week 1 · .* · Not submitted$/),
-      expect.stringMatching(/^Week 2 · .* · Submitted$/),
+      'Week 1, Not submitted',
+      'Week 2, Submitted',
     ]);
     fireEvent.change(switcher, { target: { value: 'contest-slot-week-2' } });
 
@@ -723,8 +771,8 @@ describe('Survivor contest entry page', () => {
     expect(team(1, 2, NFL_TEAMS.chiefs.sportEventParticipantId)).toBeEnabled();
     expect(screen.getByTestId('survivor-pick')).toHaveTextContent('None yet');
     expect(screen.getByTestId('survivor-status')).toHaveTextContent('In');
-    expect(screen.getByTestId('pick-em-finish-status')).toHaveTextContent('Pick one team to submit.');
-    expect(screen.queryByTestId('pick-em-tiebreaker-input')).not.toBeInTheDocument();
+    expect(screen.getByTestId('pick-em-finish-section')).toHaveTextContent('Make your one pick before you submit.');
+    expect(screen.queryByTestId('pick-em-finish-tiebreakerValue')).not.toBeInTheDocument();
     expect(screen.queryByTestId('pick-em-points')).not.toBeInTheDocument();
     expect(screen.getByTestId('pick-em-entry-page-header-meta')).toHaveTextContent(/^Not submitted · submit by /);
   });
@@ -743,7 +791,7 @@ describe('Survivor contest entry page', () => {
     await waitFor(() => expect(screen.getByTestId('survivor-pick')).toHaveTextContent('Eagles'));
     await waitFor(() => expect(screen.getByTestId('pick-em-picks-saved')).toHaveTextContent('Saved'));
     expect(getShownToasts()).toHaveLength(0);
-    expect(screen.getByTestId('pick-em-submit')).toBeEnabled();
+    expect(screen.getByTestId('pick-em-finish-save')).not.toHaveAttribute('aria-disabled');
   });
 
   it.each([
@@ -813,8 +861,8 @@ describe('Playoff survivor entry page', () => {
 
     const switcher = await screen.findByTestId('pick-em-week-switcher');
     expect(within(switcher).getAllByRole('option').map((option) => option.textContent)).toEqual([
-      expect.stringMatching(/^Conference Championship · /),
-      expect.stringMatching(/^Super Bowl · /),
+      expect.stringMatching(/^Conference Championship, /),
+      expect.stringMatching(/^Super Bowl, /),
     ]);
     expect(listEventRoundsMock).not.toHaveBeenCalled();
   });
@@ -825,8 +873,8 @@ describe('Playoff survivor entry page', () => {
 
     const switcher = await screen.findByTestId('pick-em-week-switcher');
     expect(within(switcher).getAllByRole('option').map((option) => option.textContent)).toEqual([
-      expect.stringMatching(/^Conference Championship · /),
-      expect.stringMatching(/^Super Bowl · /),
+      expect.stringMatching(/^Conference Championship, /),
+      expect.stringMatching(/^Super Bowl, /),
     ]);
     expect(switcher).toHaveValue('slot-round-2');
     const bills = team(2, 1, NFL_TEAMS.bills.sportEventParticipantId);
@@ -855,6 +903,7 @@ describe('Playoff survivor entry page', () => {
     await screen.findByTestId('pick-em-week-switcher');
     expect(screen.getByLabelText('Round')).toHaveAttribute('data-testid', 'pick-em-week-switcher');
     expect(screen.queryByLabelText('Week')).not.toBeInTheDocument();
+    expect(screen.getByTestId('pick-em-finish-save')).toHaveTextContent('Submit round');
   });
 
   // #704: a tennis survivor pool picks players to win matches.
@@ -866,8 +915,9 @@ describe('Playoff survivor entry page', () => {
     expect(await screen.findByTestId('pick-em-entry-page-header-meta')).toHaveTextContent(/^Not submitted · submit by /);
     fireEvent.click(screen.getByTestId('contest-entry-builder-heading-help'));
     expect(screen.getByTestId('contest-entry-builder-heading-help-callout')).toHaveTextContent(/^Tap the one player you think wins this round\..*Your pick locks when its match starts\./);
-    expect(screen.getByTestId('pick-em-submit')).toBeDisabled();
-    expect(screen.getByTestId('pick-em-finish-status')).toHaveTextContent('Pick one player to submit.');
+    expect(screen.getByTestId('pick-em-finish-save')).toHaveAttribute('aria-disabled', 'true');
+    expect(screen.getByTestId('pick-em-finish-section')).toHaveTextContent('Make your one pick before you submit.');
+    expect(screen.getByTestId('pick-em-finish-section')).not.toHaveTextContent(/\bgames?\b|\bteams?\b/);
   });
 
   it('never says game or team in the reason a tennis pick\'em week cannot be submitted', async () => {
@@ -875,7 +925,7 @@ describe('Playoff survivor entry page', () => {
     getContestMock.mockResolvedValue({ data: { contest: pickEmContestFixture({ sport: 'TENNIS' }) } });
     renderPickEmEntry();
 
-    expect(await screen.findByTestId('pick-em-finish-status')).toHaveTextContent('Pick every match to submit: 3 still to pick.');
-    expect(screen.getByTestId('pick-em-finish-status')).not.toHaveTextContent(/\bgames?\b|\bteams?\b/);
+    expect(await screen.findByTestId('pick-em-finish-section')).toHaveTextContent('Make every pick before you submit.');
+    expect(screen.getByTestId('pick-em-finish-section')).not.toHaveTextContent(/\bgames?\b|\bteams?\b/);
   });
 });

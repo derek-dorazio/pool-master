@@ -86,6 +86,7 @@ describe('Commissioner tools › Contests › one contest › status', () => {
     primeMocks({
       contest: buildContest({ contestType: ContestType.RANDOM_DRAW, membersPick: false }),
       managedContest: buildManagedContest({
+        previewRefusal: 'PICKS_DEALT',
         configuration: {
           id: 'config-contest-1',
           contestId: 'contest-1',

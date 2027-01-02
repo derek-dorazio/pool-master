@@ -1,4 +1,4 @@
-import { eventNameLabel, displayString } from '@poolmaster/contract/display-strings';
+import { eventNameLabel, displayString, enumLabel } from '@poolmaster/contract/display-strings';
 import { assertNever, ContestEntryMethod, PickEmMode, type PickPreviewRefusal, type Sport, type SportNoun } from '@poolmaster/contract';
 import type { ContestScoringDto,
   ContestTiebreakerDto,
@@ -16,9 +16,9 @@ import { BracketView, PickEmGames } from './components';
 import { getNextIncompleteGroupId, rosterProgressItems } from './contest-entry-helpers';
 import type { ContestRulesDraft } from './contest-rules/rules-module';
 import type { PickEmWeek } from './pick-em-week';
+import { contestParticipantNoun } from './contest-sport';
 import {
   nextTrialIds,
-  pickPreviewUnavailableReason,
   previewRulesFor,
   toPreviewWeek,
   trialAfter,
@@ -89,6 +89,7 @@ function RosterPickPreview({
           onExpandGroup={setChosenGroupId}
           // A preview's budget rows and tier rows both try a pick the same way; nothing is saved.
           onPick={({ participantId }) => { tryPick(participantId); return Promise.resolve(); }}
+          // A tap whose own answer fails has no screen to draw, so it reads as the first answer's failure does.
           pickError={null}
           selectionGroups={selectionGroups}
           sport={sport}
@@ -183,91 +184,71 @@ function GamePickPreview({
   return <QueryState {...drawingWords()} query={previewQuery} size="plain" testId="pick-preview">{draw}</QueryState>;
 }
 
-/**
- * "Preview contest entry" (#1612), beside a setup form's buttons and on a set-up contest's status
- * panel: the page members pick from, drawn from the event's real field and the rules as they
- * stand (the form's, unsaved, or the contest's saved ones), in a large dialog
- * (the whole screen on a phone). The commissioner can tap picks to try it; nothing is saved. A
- * format with no pick screen, or an event with nothing to pick from yet, leaves the button off,
- * with why behind a (?) beside it.
- */
-export function PickPreviewAction({
-  configuration,
-  contestName,
-  event,
-  leagueId,
-  participant,
-  previewRefusal,
-  rulesError,
-  scoring,
-  surface = 'default',
-  tiebreaker,
-}: {
-  /** The rules as they stand, or null while they don't read. */
-  configuration: ContestRulesDraft | null;
+/** What a preview draws: the rules as they stand, and the event they are picked from. */
+export type PickPreviewSetup = {
+  /** The rules, unsaved from a form or the contest's own. */
+  configuration: ContestRulesDraft;
   contestName: string;
-  event: PickPreviewEvent | null;
+  event: PickPreviewEvent;
   leagueId: string;
-  participant: SportNoun;
-  /** Why the API says the picks cannot be previewed now; null when they can. */
-  previewRefusal: PickPreviewRefusal | null;
-  rulesError: string | null;
-  /** The setup's scoring, from its template or its contest: whether its picks count against the spread; null before a template is chosen. */
-  scoring: ContestScoringDto | null;
-  /** `inverse` on a navy panel, such as a set-up contest's status panel. */
-  surface?: 'default' | 'inverse';
+  /** The setup's scoring, from its template or its contest: whether its picks count against the spread. */
+  scoring: ContestScoringDto;
   /** The setup's tiebreaker, from its template or its contest: the range a trial guess takes; null when it has none. */
   tiebreaker: ContestTiebreakerDto | null;
+};
+
+/**
+ * "Preview contest entry" (#1612): the page members pick from, drawn from the event's real field
+ * and the rules as they stand, in a large dialog (the whole screen on a phone). The commissioner
+ * can tap picks to try it; nothing is saved. Draws nothing for a format with no pick screen,
+ * which the API's `previewRefusal` keeps from being opened.
+ */
+export function PickPreviewDialog({ configuration, contestName, event, leagueId, onClose, open, scoring, tiebreaker }: PickPreviewSetup & { onClose: () => void; open: boolean }) {
+  const previewRules = previewRulesFor(configuration, scoring);
+  if (previewRules === null) return null;
+  const shownName = contestName.trim() || displayString('page.contests.previewUntitled');
+  const title = shownName.toLowerCase().includes(eventNameLabel(event).trim().toLowerCase()) ? shownName : `${shownName} · ${eventNameLabel(event)}`;
+  return (
+    <ReadOnlyDetailModal
+      detailContent={(
+        <Stack>
+          <Notice data-testid="pick-preview-ribbon">{displayString('page.contests.previewRibbon')}</Notice>
+          {previewRules.kind === 'roster' ? (
+            <RosterPickPreview leagueId={leagueId} noun={contestParticipantNoun(event.sport)} rules={previewRules.rules} sport={event.sport} sportEventId={event.id} />
+          ) : (
+            <GamePickPreview event={event} leagueId={leagueId} pickBasis={previewRules.pickBasis} rules={previewRules.rules} tiebreaker={tiebreaker} />
+          )}
+        </Stack>
+      )}
+      isFullScreenOnPhone
+      onCancel={onClose}
+      onOpenChange={onClose}
+      open={open}
+      size="xl"
+      testId="pick-preview-dialog"
+      title={title}
+    />
+  );
+}
+
+/**
+ * The button that opens the preview on a set-up contest's status panel, whose navy it is drawn
+ * for. An event with nothing to pick from yet, or a format with no pick screen, leaves it off,
+ * with the API's reason behind a (?) beside it. A form opens the dialog from its own check button.
+ */
+export function PickPreviewAction({ previewRefusal, ...setup }: PickPreviewSetup & {
+  /** Why the API says the picks cannot be previewed now; null when they can. */
+  previewRefusal: PickPreviewRefusal | null;
 }) {
   const [isOpen, setIsOpen] = useState(false);
-  const previewRules = configuration ? previewRulesFor(configuration, scoring) : null;
-  const reason = pickPreviewUnavailableReason({ hasEvent: event !== null, previewRefusal, rulesError })
-    ?? (previewRules === null ? displayString('page.contests.previewFinishRules') : null);
-  const shownName = contestName.trim() || displayString('page.contests.previewUntitled');
-  const title = event === null || shownName.toLowerCase().includes(eventNameLabel(event).trim().toLowerCase())
-    ? shownName
-    : `${shownName} · ${eventNameLabel(event)}`;
   return (
     <InlinePair>
-      <Button
-        data-testid="pick-preview-open"
-        disabled={reason !== null}
-        onClick={() => setIsOpen(true)}
-        type="button"
-        variant={surface === 'inverse' ? 'inverse' : 'secondary'}
-      >
+      <Button data-testid="pick-preview-open" disabled={previewRefusal !== null} onClick={() => setIsOpen(true)} type="button" variant="inverse">
         {displayString('page.contests.previewOpen')}
       </Button>
-      {reason === null ? null : (
-        <HelpTip label={displayString('page.contests.previewWhyOff')} surface={surface} testId="pick-preview-unavailable">{reason}</HelpTip>
-      )}
-      {event !== null && previewRules !== null ? (
-        <ReadOnlyDetailModal
-          detailContent={(
-            <Stack>
-              <Notice data-testid="pick-preview-ribbon">{displayString('page.contests.previewRibbon')}</Notice>
-              {previewRules.kind === 'roster' ? (
-                <RosterPickPreview
-                  leagueId={leagueId}
-                  noun={participant}
-                  rules={previewRules.rules}
-                  sport={event.sport}
-                  sportEventId={event.id}
-                />
-              ) : (
-                <GamePickPreview event={event} leagueId={leagueId} pickBasis={previewRules.pickBasis} rules={previewRules.rules} tiebreaker={tiebreaker} />
-              )}
-            </Stack>
-          )}
-          isFullScreenOnPhone
-          onCancel={() => setIsOpen(false)}
-          onOpenChange={setIsOpen}
-          open={isOpen && reason === null}
-          size="xl"
-          testId="pick-preview-dialog"
-          title={title}
-        />
-      ) : null}
+      {previewRefusal === null
+        ? <PickPreviewDialog {...setup} onClose={() => setIsOpen(false)} open={isOpen} />
+        : <HelpTip label={displayString('page.contests.previewWhyOff')} surface="inverse" testId="pick-preview-unavailable">{enumLabel('PickPreviewRefusal', previewRefusal)}</HelpTip>}
     </InlinePair>
   );
 }
