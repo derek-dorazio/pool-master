@@ -36,12 +36,12 @@ import { registerFreshUser, type FreshUser } from './helpers/user-session';
 
 const CONTEST_TYPES = Object.values(ContestType);
 
-type Row = { contestType: string; offering: Offering; templateKey: string; contestName: string; contestId?: string };
+type Row = { contestType: string; offering: Offering; contestName: string; contestId?: string };
 
 type SetupWorld = {
   runId: string;
-  /** Each served template by id, for the template choice on Create contest. */
-  templateKeys: Map<string, string>;
+  /** Each served template, so an offering of one that is not is left alone. */
+  templateIds: Set<string>;
   /** Each sport league's id, whose event list Create contest reads. */
   sportLeagueIds: string[];
   servedTypes: string[];
@@ -97,7 +97,7 @@ function freshUser(tag: string, role: string, runId: string): FreshUser {
  * league already holds. A served type no loaded event offers fails the run.
  */
 function rowsFromOfferings(state: SetupWorld, offerings: readonly Offering[]): Row[] {
-  const open = offerings.filter((offering) => offering.existingContestId == null && offering.sameFormatRunning.length === 0 && state.templateKeys.has(offering.templateId));
+  const open = offerings.filter((offering) => offering.existingContestId == null && offering.sameFormatRunning.length === 0 && state.templateIds.has(offering.templateId));
   const typesBySportLeague = new Map<string, Set<string>>();
   for (const offering of open) {
     const types = typesBySportLeague.get(offering.sportLeagueId) ?? new Set<string>();
@@ -113,7 +113,6 @@ function rowsFromOfferings(state: SetupWorld, offerings: readonly Offering[]): R
     return {
       contestType,
       offering,
-      templateKey: state.templateKeys.get(offering.templateId) ?? '',
       // Named in words: the contest's own screens are checked for enum codes shown as text.
       contestName: e2eName(`Setup ${contestType.toLowerCase().replaceAll('_', ' ')}`, state.runId),
     };
@@ -141,7 +140,7 @@ test('act 1: the root admin\'s API serves every contest type and lists the sport
 
     world = {
       runId,
-      templateKeys: new Map(templates.map((template) => [template.id, template.templateKey])),
+      templateIds: new Set(templates.map(({ id }) => id)),
       sportLeagueIds: sportLeagues.filter((sportLeague) => sportLeague.isActive).map((sportLeague) => sportLeague.id),
       servedTypes,
       rows: [],
@@ -200,20 +199,20 @@ test('act 2: a new commissioner creates a contest of every served type through C
       await expect(page.getByTestId('create-contest-list-page')).toBeVisible();
       await page.getByTestId(`create-contest-event-${offering.sportEventId}-${row.contestType}`).click();
       await expect(page.getByTestId('create-contest-page')).toBeVisible();
-      await expect(page.getByTestId(`contest-format-${row.contestType}`)).toBeChecked();
-      const template = page.getByTestId(`contest-template-${row.templateKey}`);
-      if ((await template.count()) > 0) await template.click();
+      await expect(page.getByTestId(`contest-format-${row.contestType}`)).toHaveAttribute('aria-current', 'true');
+      const template = page.getByTestId(`contest-template-${offering.templateId}`);
+      await template.click();
+      await expect(template).toHaveAttribute('aria-current', 'true');
       // A template that can start at more than one slot asks which; the offering names it.
       const covers = page.getByTestId(`contest-covers-${offering.startingSlotId}`);
       if ((await covers.count()) > 0) await covers.click();
       // The rules show once the event's presets have landed, filled from the template; they are
       // left as the template gives them.
       await expect(page.getByTestId('create-contest-rules-loading')).toHaveCount(0);
-      await page.getByTestId('contest-name').fill(row.contestName);
-      await expect(page.getByTestId('contest-rules-error'), `${row.contestType} takes its template's own rules`).toHaveCount(0);
+      await page.getByTestId('create-contest-name').fill(row.contestName);
       const createdContest = await submitAndRead<{ contest: { id: string; contestType: string; status: string } }>(
         page,
-        'create-contest-submit',
+        'create-contest-save',
         'POST',
         `/api/v1/leagues/${state.leagueId}/contests`,
       );

@@ -46,6 +46,24 @@ describe('Commissioner tools › Contests › one contest › Preview contest en
 });
 
 describe('Commissioner tools › Contests › one contest › Edit', () => {
+  it('holds the whole form with the API\'s reason while the league takes no changes', async () => {
+    primeMocks({ isLeagueInactive: true });
+
+    renderAt('/league/BIGDAWGS/admin/contests/contest-1/edit');
+
+    const save = await screen.findByTestId('edit-contest-save');
+    expect(save).toHaveAccessibleDescription(/This league is inactive/);
+    expect(screen.getByTestId('edit-contest-name')).toBeDisabled();
+  });
+
+  it('counts the golfers each entry picks over the contest\'s own tiers, as the API counts them', async () => {
+    primeMocks();
+
+    renderAt('/league/BIGDAWGS/admin/contests/contest-1/edit');
+
+    expect(await screen.findByText('6 tiers × 1 = 6 golfers per entry')).toBeInTheDocument();
+  });
+
   it('saves the name and rules in one request, unlimited entries sent as unlimited, previewing what members will see as they change, then returns to the contest page', async () => {
     primeMocks({
       managedContest: buildManagedContest({

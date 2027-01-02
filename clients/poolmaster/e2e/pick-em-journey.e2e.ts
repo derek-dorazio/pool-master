@@ -162,14 +162,14 @@ test('act 2: a new commissioner creates a Pick\'em contest on week 1, opens it, 
     await expect(page.getByTestId('create-contest-page')).toBeVisible();
     await expect(page.getByRole('heading', { name: new RegExp(`Week ${state.week1Number}`) })).toBeVisible();
     await page.getByTestId('contest-format-PICK_EM').click();
-    await expect(page.getByTestId('contest-pick-em-mode-STRAIGHT_UP')).toBeChecked();
-    await page.getByTestId('contest-name').fill(run.contestName);
+    await expect(page.getByTestId('create-contest-mode-STRAIGHT_UP')).toBeChecked();
+    await page.getByTestId('create-contest-name').fill(run.contestName);
   });
 
   await test.step('create the contest as a prediction contest with the pick\'em contest type', async () => {
     const created = await submitAndRead<{ contest: { id: string; contestFormat: string; contestType: string } }>(
       page,
-      'create-contest-submit',
+      'create-contest-save',
       'POST',
       `/api/v1/leagues/${state.leagueId}/contests`,
     );

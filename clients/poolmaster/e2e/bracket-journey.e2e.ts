@@ -171,20 +171,20 @@ test('act 2: a new commissioner creates a Bracket contest on the tournament with
     await expect(page.getByTestId('create-contest-page')).toBeVisible();
     await expect(page.getByRole('heading', { name: state.eventName })).toBeVisible();
     // Bracket starts from the league's default bracket setup (#2014).
-    const startFrom = page.getByRole('radiogroup', { name: 'Start from' });
+    const startFrom = page.getByRole('group', { name: 'Start from' });
     await page.getByTestId('contest-format-BRACKET').click();
-    await expect(page.getByTestId('contest-format-BRACKET')).toBeChecked();
-    await expect(page.getByTestId('contest-bracket-rules')).toBeVisible();
-    await expect(startFrom.locator('[aria-checked="true"]')).toHaveCount(1);
-    await page.getByTestId('contest-scoring-points-per-win').fill(SCORING.pointsPerWin);
-    await page.getByTestId('contest-scoring-round-multiplier').fill(SCORING.roundMultiplier);
-    await page.getByTestId('contest-name').fill(run.contestName);
+    await expect(page.getByTestId('contest-format-BRACKET')).toHaveAttribute('aria-current', 'true');
+    await expect(page.getByTestId('create-contest-pointsPerWin')).toBeVisible();
+    await expect(startFrom.locator('[aria-current="true"]')).toHaveCount(1);
+    await page.getByTestId('create-contest-pointsPerWin').fill(SCORING.pointsPerWin);
+    await page.getByTestId('create-contest-roundMultiplier').fill(SCORING.roundMultiplier);
+    await page.getByTestId('create-contest-name').fill(run.contestName);
   });
 
   await test.step('create the contest as a prediction contest with the bracket contest type', async () => {
     const created = await submitAndRead<{ contest: { id: string; contestFormat: string; contestType: string } }>(
       page,
-      'create-contest-submit',
+      'create-contest-save',
       'POST',
       `/api/v1/leagues/${state.leagueId}/contests`,
     );

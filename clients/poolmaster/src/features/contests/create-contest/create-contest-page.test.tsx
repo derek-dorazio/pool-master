@@ -9,6 +9,7 @@ import { bindApiMocks } from '@/test/msw-api';
 import { RULES_LIMITS, SCORING_BOUNDS, tieredChoices } from '@/test/rules-bounds';
 import { buildPlanEntitlements } from '@/features/plans/test/fixtures';
 import { CreateContestPage } from './create-contest-page';
+import { createContestMenuQueryOptions } from './use-create-contest-menu-query';
 import { eventRoundsResponse, roundSlot, TOURNAMENT_ROUND_SLOTS } from '../test/round-slots';
 import { homeAwayMatchFixture, type HomeAwayMatchFixture } from '../test/match-fixtures';
 import type { CreateContestSetUpResponse, SportEventRoundSlotDto } from '@/lib/api';
@@ -155,17 +156,19 @@ function renderCreateContestPage(path = setUpPath('event-1')) {
     { path: '/league/:leagueCode/admin/contests/new/:sportEventId', element: <CreateContestPage /> },
     { path: '/league/:leagueCode/admin/contests/:contestId', element: <AdminContestDestination /> },
   ], { initialEntries: [path] });
-  return render(
+  render(
     <QueryClientProvider client={queryClient}>
       <RouterProvider router={router} />
     </QueryClientProvider>,
   );
+  return { queryClient };
 }
 
 /** The golf reads, for a league on Platinum with no limit unless told otherwise. */
-function primeCommonMocks({ sportLeaguesPerYear = null, plan = 'PLATINUM' }: { sportLeaguesPerYear?: number | null; plan?: 'PRO' | 'PLATINUM' } = {}) {
+function primeCommonMocks({ changeRefusal = null, sportLeaguesPerYear = null, plan = 'PLATINUM' }: { changeRefusal?: 'LEAGUE_INACTIVE' | null; sportLeaguesPerYear?: number | null; plan?: 'PRO' | 'PLATINUM' } = {}) {
   getLeagueByCodeMock.mockResolvedValue({
     data: {
+      changeRefusal,
       league: {
         id: 'league-1',
         leagueCode: 'BIGDAWGS',
@@ -610,6 +613,32 @@ describe('Commissioner tools › Contests › Create contest', () => {
       templateId: '11111111-1111-4111-8111-111111111111',
       configuration: { contestType: 'TIERED', picksPerTier: 1, countedScores: 4, maxEntriesPerSquad: 1 },
     });
+  });
+
+  it('has Create contest\'s menu read again after a contest is created, as its used marks have changed', async () => {
+    primeCommonMocks();
+    createContestMock.mockResolvedValue({ data: { contest: { id: 'contest-90' } } });
+    const { queryClient } = renderCreateContestPage();
+    queryClient.setQueryData(createContestMenuQueryOptions('league-1').queryKey, { yourLeagues: [], openingSportLeagueId: null, sports: [], years: [] });
+
+    await waitForStartingChoices();
+    await submitOnceReady();
+
+    expect(await screen.findByTestId('admin-contest-destination')).toBeInTheDocument();
+    expect(queryClient.getQueryState(createContestMenuQueryOptions('league-1').queryKey)?.isInvalidated).toBe(true);
+  });
+
+  it('holds the whole form with the API\'s reason while the league takes no changes', async () => {
+    primeCommonMocks({ changeRefusal: 'LEAGUE_INACTIVE' });
+    renderCreateContestPage();
+
+    await chooseFormat(ContestType.TIERED);
+
+    const create = await screen.findByTestId('create-contest-save');
+    expect(create).toHaveAccessibleDescription(/This league is inactive/);
+    expect(screen.getByTestId('create-contest-name')).toBeDisabled();
+    fireEvent.click(create);
+    expect(createContestMock).not.toHaveBeenCalled();
   });
 
   it('suggests the name and offers the tiers of the event its address names', async () => {
@@ -1916,6 +1945,17 @@ describe('Commissioner tools › Contests › Create contest › Squares format'
     await waitFor(() => expect(screen.getByTestId('contest-format-SQUARES')).toHaveAttribute('aria-current', 'true'));
     await waitFor(() => expect(screen.getByTestId('contest-covers-slot-super-bowl')).toHaveAttribute('aria-current', 'true'));
     await waitFor(() => expect(screen.getByTestId('create-contest-name')).toHaveValue('Super Bowl Squares'));
+  });
+
+  it('says every game has kicked off, and draws no form, when the event has no game left to make squares on', async () => {
+    primeFootballMocks();
+    listEventSquaresGamesMock.mockResolvedValue({ data: { games: [], defaultSportEventRoundMatchGameId: null } });
+    renderCreateContestPage(setUpPath('nfl-playoffs'));
+
+    await chooseFormat(ContestType.SQUARES);
+
+    expect(await screen.findByText('Every game of this event has kicked off. Choose another event for a squares contest.')).toBeInTheDocument();
+    expect(screen.queryByTestId('create-contest-save')).not.toBeInTheDocument();
   });
 
   it('says the games could not load, in red with Try again, and offers them once Try again succeeds', async () => {
