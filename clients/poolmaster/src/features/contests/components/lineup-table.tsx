@@ -47,8 +47,10 @@ const PINNED_CELL_SURFACE =
  */
 function LineupColumns({ children }: { children: ReactNode }) {
   return (
-    <div className={`overflow-x-auto [container-type:inline-size] ${POS_WIDTH}`} data-testid="entry-standing-lineup">
-      <div className="min-w-min">{children}</div>
+    <div className="focus-ring-over">
+      <div className={`overflow-x-auto [container-type:inline-size] ${POS_WIDTH}`} data-testid="entry-standing-lineup">
+        <div className="min-w-min">{children}</div>
+      </div>
     </div>
   );
 }

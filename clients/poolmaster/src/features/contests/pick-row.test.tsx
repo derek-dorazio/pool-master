@@ -82,6 +82,54 @@ describe('PickRow: one compact line for a participant a member picks from', () =
     expect(screen.getByRole('list', { name: 'Tier 3, 2 of 2 saved' })).toBeInTheDocument();
   });
 
+  it.each([
+    { picked: 0, says: 'picked', drawn: 'Tier 1 · 0/2 picked', spoken: 'Tier 1, 0 of 2 picked' },
+    { picked: 1, says: 'picked', drawn: 'Tier 1 · 1/2 picked', spoken: 'Tier 1, 1 of 2 picked' },
+    { picked: 2, says: 'saved', drawn: 'Tier 1 · 2/2 saved', spoken: 'Tier 1, 2 of 2 saved' },
+  ] as const)('starts closed when it folds, behind a button spoken as "$spoken" that opens its rows', ({ drawn, picked, says, spoken }) => {
+    within1(<PickList folds progress={{ picked, picksFromGroup: 2, says }} testId="tier" title="Tier 1"><PickRow isPicked={false} name="Ludvig Åberg" press={trial()} testId="aberg" /></PickList>);
+
+    expect(screen.getByTestId('tier-fold-row')).toHaveTextContent(drawn);
+    expect(screen.queryByTestId('aberg')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: spoken, expanded: false }));
+
+    expect(within(screen.getByRole('group', { name: 'Tier 1' })).getByTestId('aberg')).toBeInTheDocument();
+    // This list has no columns, so no empty heading line stands above its rows.
+    expect(screen.queryByTestId('tier-heading')).not.toBeInTheDocument();
+  });
+
+  it('says its title and progress only in the row it folds behind, and its column headings in the open list', () => {
+    within1(<PickList columns={['Rank', 'Odds']} folds progress={{ picked: 1, picksFromGroup: 2, says: 'saved' }} testId="tier" title="Tier 1"><PickRow isPicked name="Ludvig Åberg" press={trial()} testId="aberg" /></PickList>);
+    fireEvent.click(screen.getByTestId('tier-fold-toggle'));
+
+    expect(screen.getByTestId('tier-heading')).toHaveTextContent(/^RankOdds$/);
+    expect(screen.getAllByText(/Tier 1/)).toHaveLength(1);
+  });
+
+  it('never folds a locked list: its picks are read with nothing to open', () => {
+    within1(<PickList folds locked progress={{ picked: 1, picksFromGroup: 1, says: 'saved' }} testId="tier" title="Tier 1"><LockedPickRow name="Ludvig Åberg" testId="aberg" /></PickList>);
+
+    expect(screen.getByTestId('aberg')).toBeVisible();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    expect(screen.getByTestId('tier-heading')).toHaveTextContent('Tier 1 · 1/1 saved');
+  });
+
+  it('stays open when a pick in it moves its progress, and says the progress once', () => {
+    const list = (picked: number) => (
+      <QueryClientProvider client={new QueryClient()}>
+        <PickList folds progress={{ picked, picksFromGroup: 2, says: 'saved' }} testId="tier" title="Tier 1"><PickRow isPicked={picked > 0} name="Ludvig Åberg" press={trial()} testId="aberg" /></PickList>
+      </QueryClientProvider>
+    );
+    const { rerender } = render(list(0));
+    fireEvent.click(screen.getByTestId('tier-fold-toggle'));
+
+    rerender(list(1));
+
+    expect(screen.getByTestId('aberg')).toBeVisible();
+    expect(screen.getAllByText(/1\/2 saved/)).toHaveLength(1);
+  });
+
   it('shows the status it is given as a badge in the row, and none otherwise', () => {
     within1(
       <PickList testId="tier" title="Tier 1">
