@@ -22,7 +22,7 @@ const RECORD_WORDING: Record<RecordType, { value: (value: number) => string }> =
 };
 
 /** A holder as a record names it: "Eagles", "Eagles (2025)", "Eagles, Masters Pick 6 (2025)". */
-export function describeRecordHolder(holder: RecordHolderDto): string {
+function describeRecordHolder(holder: RecordHolderDto): string {
   const name = holder.contestName === null ? holder.squad.squadName : `${holder.squad.squadName}, ${holder.contestName}`;
   return holder.year === null ? name : `${name} (${holder.year})`;
 }

@@ -4,10 +4,12 @@ import { fetchSnsCertificate, visitSubscribeUrl } from '../../../packages/core-a
 import { insideUnitOfWork } from '../../support/unit-of-work';
 import { TEST_TUNING } from '../../support/system-config';
 
+const VERIFIER_TUNING = { maxAgeMs: TEST_TUNING.email.noticeMaxAgeMs, failedFetchKeptMs: TEST_TUNING.email.failedCertificateKeptMs };
+
 describe('SNS message verifier', () => {
   it('accepts a notification and a subscription confirmation signed with the certificate at an SNS URL, under SHA256 and SHA1', async () => {
     const signer = snsSigner();
-    const verifier = new SnsMessageVerifier({ maxAgeMs: TEST_TUNING.email.noticeMaxAgeMs, now: () => new Date(), fetchCertificate: signer.fetchCertificate });
+    const verifier = new SnsMessageVerifier({ ...VERIFIER_TUNING, now: () => new Date(), fetchCertificate: signer.fetchCertificate });
 
     const results = await Promise.all([
       verifier.verify(signer.sign({ Type: 'Notification', Message: '{"eventType":"Delivery"}' })),
@@ -25,7 +27,7 @@ describe('SNS message verifier', () => {
   it('refuses to fetch a certificate inside a unit of work (#3005), as a defect rather than a bad signature', async () => {
     const signer = snsSigner();
     const fetchCertificate = jest.fn(signer.fetchCertificate);
-    const verifier = new SnsMessageVerifier({ maxAgeMs: TEST_TUNING.email.noticeMaxAgeMs, now: () => new Date(), fetchCertificate });
+    const verifier = new SnsMessageVerifier({ ...VERIFIER_TUNING, now: () => new Date(), fetchCertificate });
 
     await expect(insideUnitOfWork(() => verifier.verify(signer.sign({ Type: 'Notification', Message: '{}' }))))
       .rejects.toMatchObject({ code: 'OUTBOUND_CALL_IN_UNIT_OF_WORK', message: expect.stringContaining('(sns.fetchCertificate)') as unknown });
@@ -34,7 +36,7 @@ describe('SNS message verifier', () => {
 
   it('refuses a message whose signed fields were changed after signing', async () => {
     const signer = snsSigner();
-    const verifier = new SnsMessageVerifier({ maxAgeMs: TEST_TUNING.email.noticeMaxAgeMs, now: () => new Date(), fetchCertificate: signer.fetchCertificate });
+    const verifier = new SnsMessageVerifier({ ...VERIFIER_TUNING, now: () => new Date(), fetchCertificate: signer.fetchCertificate });
     const message = signer.sign({ Type: 'Notification', Message: '{"eventType":"Delivery"}' });
 
     const results = await Promise.all([
@@ -47,7 +49,7 @@ describe('SNS message verifier', () => {
   });
 
   it('refuses a message signed by a key other than the certificate\'s', async () => {
-    const verifier = new SnsMessageVerifier({ maxAgeMs: TEST_TUNING.email.noticeMaxAgeMs, now: () => new Date(), fetchCertificate: snsSigner().fetchCertificate });
+    const verifier = new SnsMessageVerifier({ ...VERIFIER_TUNING, now: () => new Date(), fetchCertificate: snsSigner().fetchCertificate });
 
     expect(await verifier.verify(snsSigner().sign({ Type: 'Notification' }))).toBe(false);
   });
@@ -55,7 +57,7 @@ describe('SNS message verifier', () => {
   it('refuses a certificate URL that is not https on an SNS host, without fetching it', async () => {
     const signer = snsSigner();
     const fetchCertificate = jest.fn(signer.fetchCertificate);
-    const verifier = new SnsMessageVerifier({ maxAgeMs: TEST_TUNING.email.noticeMaxAgeMs, now: () => new Date(), fetchCertificate });
+    const verifier = new SnsMessageVerifier({ ...VERIFIER_TUNING, now: () => new Date(), fetchCertificate });
 
     const results = await Promise.all([
       'https://evil.example.com/cert.pem',
@@ -76,7 +78,7 @@ describe('SNS message verifier', () => {
   it('refuses a genuinely signed message more than an hour old, as a replay rather than an SNS retry', async () => {
     const signer = snsSigner();
     const now = new Date('2026-10-22T12:00:00.000Z');
-    const verifier = new SnsMessageVerifier({ maxAgeMs: TEST_TUNING.email.noticeMaxAgeMs, fetchCertificate: signer.fetchCertificate, now: () => now });
+    const verifier = new SnsMessageVerifier({ ...VERIFIER_TUNING, fetchCertificate: signer.fetchCertificate, now: () => now });
 
     const results = await Promise.all([
       verifier.verify(signer.sign({ Type: 'Notification', Timestamp: '2026-10-22T11:05:00.000Z' })),
@@ -87,19 +89,36 @@ describe('SNS message verifier', () => {
     expect(results).toEqual([true, false, false]);
   });
 
-  it('fetches each certificate once, and again after a failed fetch', async () => {
+  it('fetches each certificate once, and after a failed fetch refuses with no new one until the kept time is over', async () => {
     const signer = snsSigner();
+    let now = new Date('2026-10-22T12:00:00.000Z');
+    const message = signer.sign({ Type: 'Notification', Timestamp: now.toISOString() });
     const fetchCertificate = jest.fn<Promise<string>, [string]>()
       .mockRejectedValueOnce(new Error('network down'))
       .mockResolvedValue(signer.certificate);
-    const verifier = new SnsMessageVerifier({ maxAgeMs: TEST_TUNING.email.noticeMaxAgeMs, now: () => new Date(), fetchCertificate });
+    const verifier = new SnsMessageVerifier({ ...VERIFIER_TUNING, now: () => now, fetchCertificate });
 
-    const first = await verifier.verify(signer.sign({ Type: 'Notification' }));
-    const second = await verifier.verify(signer.sign({ Type: 'Notification' }));
-    const third = await verifier.verify(signer.sign({ Type: 'Notification' }));
+    const failed = await verifier.verify(message);
+    now = new Date(now.getTime() + VERIFIER_TUNING.failedFetchKeptMs - 1);
+    const withinKeptTime = await verifier.verify(message);
+    expect([failed, withinKeptTime]).toEqual([false, false]);
+    expect(fetchCertificate).toHaveBeenCalledTimes(1);
 
-    expect([first, second, third]).toEqual([false, true, true]);
+    now = new Date(now.getTime() + 1);
+    const fetchedAgain = await verifier.verify(message);
+    const keptCertificate = await verifier.verify(message);
+    expect([fetchedAgain, keptCertificate]).toEqual([true, true]);
     expect(fetchCertificate).toHaveBeenCalledTimes(2);
+  });
+
+  it('remembers a failed fetch for its own address only, so one missing certificate never refuses a message signed with another', async () => {
+    const signer = snsSigner();
+    const missing = 'https://sns.us-east-2.amazonaws.com/SimpleNotificationService-missing.pem';
+    const fetchCertificate = jest.fn((url: string) => (url === missing ? Promise.reject(new Error('404')) : signer.fetchCertificate(url)));
+    const verifier = new SnsMessageVerifier({ ...VERIFIER_TUNING, now: () => new Date(), fetchCertificate });
+
+    expect(await verifier.verify(signer.sign({ Type: 'Notification', SigningCertURL: missing }))).toBe(false);
+    expect(await verifier.verify(signer.sign({ Type: 'Notification' }))).toBe(true);
   });
 
   it('treats only https URLs on sns.<region>.amazonaws.com as SNS URLs', () => {

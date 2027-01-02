@@ -3,6 +3,7 @@ import jwt from 'jsonwebtoken';
 import { authGuard } from '../../../packages/core-api/src/plugins/auth-guard';
 import { AccessRole, PublicReason, REQUEST_LIMIT_PROFILE, RequestLimitProfile, ScopeKind } from '../../../packages/core-api/src/plugins/route-access';
 import { requestLimitPlugin } from '../../../packages/core-api/src/plugins/request-limit';
+import { CodedError } from '@poolmaster/shared/domain';
 import '@poolmaster/shared/dto/errors.dto';
 import { schemaComponentsPlugin } from '../../../packages/core-api/src/plugins/schema-components';
 import { buildTestFastify } from '../../support/test-fastify';
@@ -93,6 +94,22 @@ describe('requestLimitPlugin', () => {
 
     const otherUser = await app.inject({ method: 'GET', url: '/tighter', headers: bearer('user-2') });
     expect(otherUser.statusCode).toBe(200);
+    await app.close();
+  });
+
+  it('counts a request to a per-address route before its signature is checked or its body is read: refused ones past the limit answer 429 with no more checks', async () => {
+    const perMinute = 3;
+    const limits = Object.fromEntries(Object.values(RequestLimitProfile).map((profile) => [profile, { perMinute }])) as typeof LIMITS;
+    const verify = jest.fn(() => Promise.reject(new CodedError('PROVIDER_WEBHOOK_UNVERIFIED', 'Not signed.')));
+    const { app } = await buildApp((declare) => {
+      declare.post('/deliveries', { access: { roles: [AccessRole.WEBHOOK_SIGNED], verify: { verify } } }, async () => ({}));
+    }, limits);
+    const deliver = (payload: string) => app.inject({ method: 'POST', url: '/deliveries', headers: { 'content-type': 'application/json' }, payload });
+
+    const statuses = [await deliver('{}'), await deliver('{ not json'), await deliver('{}'), await deliver('{}'), await deliver('{ not json')].map((answer) => answer.statusCode);
+
+    expect(statuses).toEqual([403, 400, 403, 429, 429]);
+    expect(verify).toHaveBeenCalledTimes(2);
     await app.close();
   });
 

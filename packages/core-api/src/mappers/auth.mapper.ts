@@ -9,19 +9,20 @@ import type { AuthResponse, PasswordResetRequestedResponse, TokenRefreshResponse
 import type { User } from '@poolmaster/shared/domain';
 import { toUserDto } from './users.mapper';
 
-interface TokenPair {
+/**
+ * The tokens an answer's body may carry. The refresh token is not among them (#4619): it travels
+ * only in its cookie, which no script on the page can read.
+ */
+interface AnsweredTokens {
   accessToken: string;
-  refreshToken: string;
   csrfToken: string;
-  sessionId: string;
 }
 
-export function toAuthResponse(user: User, tokens: TokenPair): AuthResponse {
+export function toAuthResponse(user: User, tokens: AnsweredTokens): AuthResponse {
   return {
     user: toUserDto(user),
     tokens: {
       accessToken: tokens.accessToken,
-      refreshToken: tokens.refreshToken,
       csrfToken: tokens.csrfToken,
     },
   };
@@ -30,10 +31,9 @@ export function toAuthResponse(user: User, tokens: TokenPair): AuthResponse {
 // #206 — `tokens.sessionId` is deliberately not mapped out. It lives in the access token's
 // `sid` claim, which the browser cannot read (httpOnly) and does not need: the client-log
 // ingest route reads it from the token server-side.
-export function toTokenRefreshResponse(tokens: TokenPair): TokenRefreshResponse {
+export function toTokenRefreshResponse(tokens: AnsweredTokens): TokenRefreshResponse {
   return {
     accessToken: tokens.accessToken,
-    refreshToken: tokens.refreshToken,
     csrfToken: tokens.csrfToken,
   };
 }

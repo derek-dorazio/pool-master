@@ -128,6 +128,7 @@ export type {
   SquadWithSeats,
   LeagueUser,
   NamedPerson,
+  SentLeagueInvitation,
   SquadMembershipWithSquadName,
   SquadMembershipRepository,
   SeatMove,
@@ -423,6 +424,7 @@ export type {
   EmailTemplateDefinitionReader,
   ScoringFamilyDefinitionReader,
   SlotKindDefinitionReader,
+  SyncWriteDispositionDefinitionReader,
 } from './definition-ports';
 export type {
   ContestEntrySquareClaim,

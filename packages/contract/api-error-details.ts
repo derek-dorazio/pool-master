@@ -10,11 +10,12 @@
  */
 import type { ApiErrorCode } from './api-error-codes';
 import type { AssertTrue } from './assert-never';
-import type { AccountEmailRefusalDetails, AccountUsernameRefusalDetails, ClutchCardsRunningDetails, EntryNameRefusalDetails, EntryTiebreakerRefusalDetails, LeagueCodeRefusalDetails, LeagueMemberRefusalDetails, LocaleRefusalDetails, PlanFeatureRefusalDetails, PlanLimitRefusalDetails, PlayoffTierTooSmallDetails, ProfileFirstSourcesRefusalDetails, ProviderSwitchNotReadyDetails, SquadNameRefusalDetails, TierProfileLayoutRefusalDetails, TimeZoneRefusalDetails, LeaguePlanRefusalDetails, CustomPointsRefusalDetails, PointsProfileRefusalDetails } from './generated/hey-api/types.gen';
+import type { AccountEmailRefusalDetails, AccountUsernameRefusalDetails, ClutchCardsRunningDetails, EntryNameRefusalDetails, EntryTiebreakerRefusalDetails, LeagueCodeRefusalDetails, LeagueMemberRefusalDetails, LocaleRefusalDetails, PlanFeatureRefusalDetails, PlanLimitRefusalDetails, PlayoffTierTooSmallDetails, ProfileFirstSourcesRefusalDetails, ProviderSwitchNotReadyDetails, SquadNameRefusalDetails, TierProfileLayoutRefusalDetails, TimeZoneRefusalDetails, LeaguePlanRefusalDetails, CustomPointsRefusalDetails, PointsProfileRefusalDetails, AdminOverrideNoteRefusalDetails, SyncFindingWaiveNoteRefusalDetails } from './generated/hey-api/types.gen';
 
 export interface ApiErrorDetailsByCode {
   ACCOUNT_EMAIL_TAKEN: AccountEmailRefusalDetails;
   ACCOUNT_USERNAME_TAKEN: AccountUsernameRefusalDetails;
+  ADMIN_OVERRIDE_NOTE_REQUIRED: AdminOverrideNoteRefusalDetails;
   CONTEST_ENTRY_NAME_DUPLICATE: EntryNameRefusalDetails;
   CONTEST_TIEBREAKER_MISSING: EntryTiebreakerRefusalDetails;
   CONTEST_TIEBREAKER_NOT_TAKEN: EntryTiebreakerRefusalDetails;
@@ -36,6 +37,7 @@ export interface ApiErrorDetailsByCode {
   PROVIDER_SWITCH_NOT_READY: ProviderSwitchNotReadyDetails;
   SPORT_LEAGUE_CLUTCH_CARD_RUNNING: ClutchCardsRunningDetails;
   SQUAD_NAME_TAKEN: SquadNameRefusalDetails;
+  SYNC_FINDING_WAIVE_NOTE_REQUIRED: SyncFindingWaiveNoteRefusalDetails;
   TIME_ZONE_UNKNOWN: TimeZoneRefusalDetails;
 }
 
@@ -63,6 +65,7 @@ export type ErrorDetailsArgs<C extends ApiErrorCode> = [C] extends [never] ? [] 
 const DETAILED_ERROR_CODES: Readonly<Record<DetailedErrorCode, true>> = {
   ACCOUNT_EMAIL_TAKEN: true,
   ACCOUNT_USERNAME_TAKEN: true,
+  ADMIN_OVERRIDE_NOTE_REQUIRED: true,
   CONTEST_ENTRY_NAME_DUPLICATE: true,
   CONTEST_TIEBREAKER_MISSING: true,
   CONTEST_TIEBREAKER_NOT_TAKEN: true,
@@ -84,6 +87,7 @@ const DETAILED_ERROR_CODES: Readonly<Record<DetailedErrorCode, true>> = {
   PROVIDER_SWITCH_NOT_READY: true,
   SPORT_LEAGUE_CLUTCH_CARD_RUNNING: true,
   SQUAD_NAME_TAKEN: true,
+  SYNC_FINDING_WAIVE_NOTE_REQUIRED: true,
   TIME_ZONE_UNKNOWN: true,
 };
 

@@ -35,6 +35,12 @@ export interface BackgroundJobItemsAnswer {
   failed: readonly BackgroundJobItemError[];
 }
 
+/** How many items a run did, and how many it could not. */
+export interface ItemCounts {
+  done: number;
+  failed: number;
+}
+
 /** How a run of items ends. */
 export const ItemsEnd = {
   /** Every item was done, or there were none. */
@@ -51,7 +57,7 @@ export type ItemsEnd = (typeof ItemsEnd)[keyof typeof ItemsEnd];
  * Completed with item errors; none done and at least one failed is Failed; no failed item is
  * Completed, a run with no items at all included.
  */
-export function endOfItems(items: { done: number; failed: number }): ItemsEnd {
+export function endOfItems(items: ItemCounts): ItemsEnd {
   if (items.failed === 0) return ItemsEnd.COMPLETED;
   return items.done > 0 ? ItemsEnd.COMPLETED_WITH_ITEM_ERRORS : ItemsEnd.FAILED;
 }
@@ -72,14 +78,15 @@ export function errorTypeOfNoItemDone(failed: readonly Pick<BackgroundJobItemErr
 }
 
 /**
- * How many failed items a job's result or a run's details keeps. The count beside the status
+ * How many failed items a job's result or a run's details keeps, and how many FAILED change rows a
+ * sync run keeps (#4494). The count beside the status
  * (`BackgroundJob.itemErrorCount`, `ProviderSyncRun.errorCount`) carries the rest, so one bad feed
  * cannot write a megabyte row.
  */
-const ITEM_ERRORS_KEPT = 50;
+export const ITEM_ERRORS_KEPT = 50;
 
 /** How many characters of one item's error text are kept. */
-const ITEM_ERROR_TEXT_KEPT = 500;
+export const ITEM_ERROR_TEXT_KEPT = 500;
 
 /** The failed items as kept: how many there were in all, and the first `ITEM_ERRORS_KEPT` of them. */
 export interface KeptItemErrors {

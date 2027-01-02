@@ -13,6 +13,7 @@ export { EntryStandingBody } from './entry-standing-body';
 export { GameCard, type GameSidePress } from './game-card';
 export { Leaderboard, type LeaderboardRead } from './leaderboard';
 export { LeaderboardFrame } from './leaderboard-frame';
+export { LifecyclePanel, type LifecycleStat } from './lifecycle-panel';
 export { LineupTable } from './lineup-table';
 export { PickEmGames } from './pick-em-games';
 export { SquaresBoard, type SquaresBoardData } from './squares-board';

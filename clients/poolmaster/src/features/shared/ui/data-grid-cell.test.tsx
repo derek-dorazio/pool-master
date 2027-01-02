@@ -70,13 +70,33 @@ describe("enum column", () => {
   });
 });
 
+/** A date with a one-digit day, under a name or a text. */
+const startsOn = () => ({ kind: "date", value: "2027-04-08" } as const);
+
 describe("name column", () => {
+  it("pads the day of a date in the line under the name, as the grid's own date columns do", () => {
+    renderGrid([nameColumn({ detail: startsOn })]);
+
+    expect(screen.getByTestId("board-name-a-detail")).toHaveTextContent(/^Apr 08, 2027$/);
+  });
+
   it("links the name to its page and draws its supporting fact under it, and no line for a row with none", () => {
     renderGrid([nameColumn({ detail: teamLine, to: (row) => `/entries/${row.id}` })]);
 
     expect(screen.getByRole("link", { name: "Birdie Machine" })).toHaveAttribute("href", "/entries/a");
     expect(screen.getByTestId("board-name-a-detail")).toHaveTextContent("Casey Crushers");
     expect(screen.queryByTestId("board-name-b-detail")).not.toBeInTheDocument();
+  });
+
+  it.each(["name", "text"] as const)("draws the line under a %s as a problem only when the API says it is one", (kind) => {
+    const detail = (row: Row) => ({ kind: "text" as const, isProblem: row.id === "a", text: `Email for ${row.id}` });
+    renderGrid([kind === "name" ? nameColumn({ detail }) : { accessorFn: (row) => row.id, id: "name", header: "Id", meta: { type: { kind, detail } } }]);
+
+    const problem = screen.getByTestId("board-name-a-detail");
+    const ordinary = screen.getByTestId("board-name-b-detail");
+    expect(problem).toHaveTextContent("Email for a");
+    expect(problem).toHaveAttribute("data-problem", "true");
+    expect(ordinary).not.toHaveAttribute("data-problem");
   });
 
   it("draws a plain name when the column gives it nowhere to go", () => {
@@ -337,6 +357,12 @@ describe("a column list that asks for two things at once", () => {
 });
 
 describe("text column with a line under it", () => {
+  it("pads the day of a date in that line, as the grid's own date columns do", () => {
+    renderGrid([{ accessorFn: () => "Row", id: "note", header: "Note", meta: { type: { kind: "text", detail: startsOn } } }]);
+
+    expect(screen.getByTestId("board-note-a-detail")).toHaveTextContent(/^Apr 08, 2027$/);
+  });
+
   const placedAt = "2027-04-08T12:35:00.000Z";
   const team: ColumnDef<Row> = {
     accessorFn: (row) => row.team ?? "No team",

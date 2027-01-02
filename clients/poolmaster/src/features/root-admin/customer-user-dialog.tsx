@@ -1,147 +1,46 @@
-import { zodResolver } from '@hookform/resolvers/zod';
-import { useState } from 'react';
-import { useForm } from 'react-hook-form';
-import { updateUserProfile, type CustomerUserDto } from '@/lib/api';
-import { useAuth } from '@/features/auth/auth-context';
-import { ConfirmDialog, DateDisplay, DetailEditModal, EnumBadge, FormField, Input, Select, showToast } from '@/features/shared/ui';
-import { useInvalidatingMutation } from '@/lib/mutation-hooks';
-import { useCustomerUserActions } from './customer-user-actions';
-import {
-  customerUserChange,
-  customerUserFormSchema,
-  customerUserFormValues,
-  type CustomerUserChange,
-  type CustomerUserFormValues,
-} from './customer-user-edit';
-import { customerUserName, customerUserRole } from './customer-user-facts';
+import { displayString } from '@poolmaster/contract/display-strings';
+import { zUserProfileUpdateRequest } from '@poolmaster/contract/sdk/schemas';
+import { useQuery } from '@tanstack/react-query';
+import { FormDialog } from '@/features/shared/ui';
+import { listCustomerUsersOptions, updateUserProfileMutation } from '@/lib/api';
+import { apiWrite } from '@/lib/api-writes';
 import { customerUserReads } from './use-customers-query';
 
-const TEST_ID = 'root-admin-customer-user-dialog';
+const saveCustomerUserWrite = apiWrite(updateUserProfileMutation, {
+  invalidates: () => customerUserReads(),
+  refused: { fallback: displayString('page.rootAdmin.customerUserNotSaved') },
+  log: { feature: 'root-admin-customer-users', action: 'customer-user.save' },
+});
+
+const customerUserSchema = zUserProfileUpdateRequest.pick({ firstName: true, lastName: true });
 
 /**
- * One user on Customers › Users (#1883): Details, Actions (each behind its own confirm), and Close
- * and Edit. Edit changes the name and the role; a root admin cannot change their own role here.
+ * Edits one user's name on Customers › Users. The list's own read answers every user with all this
+ * form shows, so the form takes its user from there; a link to a user who is gone opens nothing.
  */
-export function CustomerUserDialog({ onClose, user }: { onClose: () => void; user: CustomerUserDto }) {
-  const auth = useAuth();
-  const isSelf = auth.user?.id === user.id;
-  const [mode, setMode] = useState<'view' | 'edit'>('view');
-  // A save that grants or removes root admin waits here for its own confirm.
-  const [roleChange, setRoleChange] = useState<CustomerUserChange | null>(null);
-  const name = customerUserName(user);
-  const form = useForm<CustomerUserFormValues>({
-    resolver: zodResolver(customerUserFormSchema),
-    defaultValues: customerUserFormValues(user),
-    mode: 'onChange',
+export function CustomerUserDialog({ onClose, userId }: { onClose: () => void; userId: string }) {
+  const { data: user } = useQuery({
+    ...listCustomerUsersOptions(),
+    // The list beside the form has just read every one; opening a row does not read them all again.
+    staleTime: Number.POSITIVE_INFINITY,
+    select: ({ users }) => users.find(({ id }) => id === userId),
   });
-  const { actions, dialogs } = useCustomerUserActions({ isSelf, onDeleted: onClose, user });
-
-  const saveMutation = useInvalidatingMutation({
-    // One request (#3132): the name and the role are saved together or not at all.
-    mutationFn: async ({ isRootAdmin, name: newName }: CustomerUserChange) => {
-      // The profile write takes the email too; the account's own is sent unchanged.
-      await updateUserProfile({
-        path: { userId: user.id },
-        body: {
-          email: user.email,
-          ...(newName ?? { firstName: user.firstName, lastName: user.lastName }),
-          ...(isRootAdmin !== null ? { isRootAdmin } : {}),
-        },
-      });
-    },
-    onSuccess: () => {
-      showToast({ title: `Saved ${name}`, tone: 'success' });
-      setMode('view');
-    },
-    invalidates: customerUserReads(),
-  });
-
-  const cancelEdit = () => {
-    form.reset(customerUserFormValues(user));
-    saveMutation.reset();
-    setMode('view');
-  };
-
+  if (user === undefined) return null;
   return (
-    <>
-      <DetailEditModal
-        editLabel="Change name or role"
-        actions={actions}
-        canSave={form.formState.isValid && form.formState.isDirty}
-        error={saveMutation.error}
-        errorFallback="We could not save this user."
-        facts={[
-          { id: 'name', label: 'Name', value: name, testId: `${TEST_ID}-name` },
-          { id: 'email', label: 'Email', value: user.email, testId: `${TEST_ID}-email` },
-          { id: 'role', label: 'Role', value: customerUserRole(user), testId: `${TEST_ID}-role` },
-          { id: 'status', label: 'Status', value: <EnumBadge enum="UserStatus" value={user.status} />, testId: `${TEST_ID}-status` },
-          {
-            id: 'leagues',
-            label: 'Leagues',
-            value: user.leagues.length === 0 ? 'None' : user.leagues.map((league) => league.name).join(', '),
-            testId: `${TEST_ID}-leagues`,
-          },
-          { id: 'joined', label: 'Joined', value: <DateDisplay timeStyle={null} value={user.joinedAt} />, testId: `${TEST_ID}-joined` },
-          {
-            id: 'last-sign-in',
-            label: 'Last sign-in',
-            value: user.lastSignInAt === null ? 'Not recorded yet' : <DateDisplay value={user.lastSignInAt} />,
-            testId: `${TEST_ID}-last-sign-in`,
-          },
-        ]}
-        isPending={saveMutation.isPending}
-        mode={mode}
-        onCancel={onClose}
-        onCancelEdit={cancelEdit}
-        onEdit={() => {
-          form.reset(customerUserFormValues(user));
-          setMode('edit');
-        }}
-        onOpenChange={(open) => (open ? undefined : onClose())}
-        onSave={() => void form.handleSubmit((values) => {
-          const change = customerUserChange(user, values);
-          if (change.isRootAdmin === null) saveMutation.mutate(change);
-          else setRoleChange(change);
-        })()}
-        open
-        pendingLabel="Saving..."
-        saveLabel="Save"
-        testId={TEST_ID}
-        title={mode === 'view' ? name : `${name} · Edit`}
-      >
-        <div className="grid gap-4">
-          <FormField error={form.formState.errors.firstName?.message} label="First name">
-            <Input data-testid={`${TEST_ID}-first-name-input`} {...form.register('firstName')} />
-          </FormField>
-          <FormField error={form.formState.errors.lastName?.message} label="Last name">
-            <Input data-testid={`${TEST_ID}-last-name-input`} {...form.register('lastName')} />
-          </FormField>
-          <FormField help={isSelf ? 'You cannot change your own role.' : undefined} label="Role">
-            <Select data-testid={`${TEST_ID}-role-input`} disabled={isSelf} {...form.register('role')}>
-              <option value="MEMBER">Member</option>
-              <option value="ROOT_ADMIN">Root admin</option>
-            </Select>
-          </FormField>
-        </div>
-      </DetailEditModal>
-      {dialogs}
-      <ConfirmDialog
-        confirmLabel={roleChange?.isRootAdmin === true ? 'Make root admin' : 'Remove root admin'}
-        confirmTestId={`${TEST_ID}-submit-role`}
-        description={roleChange?.isRootAdmin === true
-          ? 'Root admins can use every Manage page: every league, user and sport.'
-          : 'They lose the Manage pages and are signed out everywhere.'}
-        onCancel={() => setRoleChange(null)}
-        onConfirm={() => {
-          if (roleChange !== null) saveMutation.mutate(roleChange);
-          setRoleChange(null);
-        }}
-        onOpenChange={(next) => (next ? undefined : setRoleChange(null))}
-        open={roleChange !== null}
-        testId={`${TEST_ID}-role-confirm`}
-        title={roleChange?.isRootAdmin === true ? `Make ${name} a root admin?` : `Remove root admin from ${name}?`}
-        tone={roleChange?.isRootAdmin === true ? 'default' : 'danger'}
-      />
-    </>
+    <FormDialog
+      fields={(field) => [
+        field.text('firstName', { label: displayString('page.rootAdmin.customerUserFirstName') }),
+        field.text('lastName', { label: displayString('page.rootAdmin.customerUserLastName') }),
+      ]}
+      onClose={onClose}
+      open
+      // The profile write takes the email too; the account's own is sent unchanged.
+      request={(name) => ({ path: { userId: user.id }, body: { ...name, email: user.email } })}
+      schema={customerUserSchema}
+      testId="root-admin-customer-user"
+      title={user.name}
+      values={{ firstName: user.firstName, lastName: user.lastName }}
+      write={saveCustomerUserWrite}
+    />
   );
 }

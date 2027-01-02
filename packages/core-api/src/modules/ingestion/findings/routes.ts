@@ -89,7 +89,7 @@ export function syncFindingsModule(fastify: FastifyInstance, opts: SyncFindingsM
       tags: ['Ingestion'],
       summary: 'Resolve, waive or reopen a sync finding',
       description: 'Takes one of the finding\'s offered actions: RESOLVE, WAIVE with a note, or REOPEN (#1999). '
-        + '404 SYNC_FINDING_NOT_FOUND. 409 SYNC_FINDING_STATUS_CHANGED when the finding no longer holds seenStatus, as when a sync resolved it after the admin\'s read (#3022); 409 SYNC_FINDING_ACTION_NOT_OFFERED when the finding does not offer the action now. 422 SYNC_FINDING_WAIVE_NOTE_REQUIRED for WAIVE with no note.',
+        + '404 SYNC_FINDING_NOT_FOUND. 409 SYNC_FINDING_STATUS_CHANGED when the finding no longer holds seenStatus, as when a sync resolved it after the admin\'s read (#3022); 409 SYNC_FINDING_ACTION_NOT_OFFERED when the finding does not offer the action now. 422 SYNC_FINDING_WAIVE_NOTE_REQUIRED, its `details` a `SyncFindingWaiveNoteRefusalDetails` naming the field `waiveNote`, for WAIVE with no note.',
       operationId: 'changeProviderSyncFindingStatus',
       params: FINDING_PARAMS,
       body: schemaRef('ChangeProviderSyncFindingStatusRequest'),

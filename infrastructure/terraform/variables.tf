@@ -107,8 +107,8 @@ variable "jwt_secret" {
   sensitive   = true
 
   validation {
-    condition     = length(trimspace(var.jwt_secret)) > 0
-    error_message = "jwt_secret is required and must be non-empty. Generate with: openssl rand -base64 48 | tr -d '\\n'. Recommended minimum 32 characters for production. Do NOT commit the value — set it via TF_VAR_jwt_secret or an untracked tfvars file."
+    condition     = length(trimspace(var.jwt_secret)) >= 32
+    error_message = "jwt_secret is required and must be at least 32 characters; the core-api refuses to start on a shorter one. Generate with: openssl rand -base64 48 | tr -d '\\n'. Do NOT commit the value — set it via TF_VAR_jwt_secret or an untracked tfvars file."
   }
 }
 

@@ -1,4 +1,4 @@
-import { ContestType, entryOnlySlotOf, eventOfCoveredSlot, firstCoveredSlotOfEvent, startingSlotOf, type ContestCoveredSlot } from '@poolmaster/shared/domain';
+import { ContestType, entryOnlySlotOf, eventOfCoveredSlot, firstCoveredSlotOfEvent, hasSeveralResults, startingSlotOf, type ContestCoveredSlot } from '@poolmaster/shared/domain';
 import { buildCoveredSlot } from '../../factories';
 import { typeDefinitionOf } from '../../support/contest-type-definitions';
 
@@ -29,6 +29,21 @@ describe('startingSlotOf', () => {
     const coveredSlots: ContestCoveredSlot[] = [];
 
     expect(startingSlotOf({ coveredSlots })).toBeUndefined();
+  });
+});
+
+describe('hasSeveralResults', () => {
+  const [wildCard, divisional, week18] = contest.coveredSlots;
+  const unplayed = buildCoveredSlot({ seasonSlotId: 'later' });
+
+  it.each([
+    { name: 'a pick\'em over two slots of one event, each ranked on its own', type: ContestType.PICK_EM, coveredSlots: [wildCard, divisional], several: true },
+    { name: 'a pick\'em over one slot', type: ContestType.PICK_EM, coveredSlots: [wildCard], several: false },
+    { name: 'a lineup over two slots of one event, ranked over them together', type: ContestType.TIERED, coveredSlots: [wildCard, divisional], several: false },
+    { name: 'a lineup over two events', type: ContestType.TIERED, coveredSlots: [divisional, week18], several: true },
+    { name: 'a lineup whose second slot no event plays yet', type: ContestType.TIERED, coveredSlots: [wildCard, unplayed], several: false },
+  ])('answers $several for $name', ({ type, coveredSlots, several }) => {
+    expect(hasSeveralResults({ typeDefinition: typeDefinitionOf(type), coveredSlots })).toBe(several);
   });
 });
 

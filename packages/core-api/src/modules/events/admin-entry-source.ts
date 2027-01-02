@@ -36,6 +36,6 @@ export async function handFactSourceOf(
 ): Promise<AdminFactSource> {
   await handEntryStateOf(sportEvents, sportEventId);
   // HAND_ENTRY_NOTE_REQUIRED states this refusal for the offers.
-  if (admin.note === null) throw new CodedError('ADMIN_OVERRIDE_NOTE_REQUIRED', noNoteMessage);
+  if (admin.note === null) throw new CodedError('ADMIN_OVERRIDE_NOTE_REQUIRED', noNoteMessage, { field: 'note' });
   return { kind: 'ADMIN', userId: admin.userId, note: admin.note };
 }

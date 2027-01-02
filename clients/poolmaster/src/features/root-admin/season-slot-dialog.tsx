@@ -14,7 +14,7 @@ import { useDetailEditDialog } from './use-detail-edit-dialog';
 const logger = getLogger().child({ feature: 'root-admin-season-slot' });
 
 /**
- * A Season slot from the Structure tab's Season slots (⤢, #2149): all of it to read. A slot the
+ * A Season slot from the Season tab's Season slots (⤢, #2149): all of it to read. A slot the
  * league's selected provider places by date window (`placedByWindow`) offers Edit for its window:
  * from, to and whether it is the published dates, read off the league's published schedule. The
  * next events sync places by it; Sync now runs it at once. Its times read and are typed in the

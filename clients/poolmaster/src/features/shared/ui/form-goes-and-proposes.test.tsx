@@ -157,18 +157,20 @@ describe("a code field and its schema", () => {
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     expect(() => render(
       <QueryClientProvider client={client()}>
-        <FormDialog
-          fields={(field) => [field.text("name", { label: "Name", as: "code", codeKind: CodeKind.PROFILE })]}
-          goes={() => "/"}
-          onClose={() => undefined}
-          open
-          schema={zJoin.extend({ name: z.string() })}
-          testId="wrong"
-          title="Wrong"
-          values={{ name: "", inviteCode: "" }}
-        />
+        <MemoryRouter>
+          <FormDialog
+            fields={(field) => [field.text("name", { label: "Name", as: "code", codeKind: CodeKind.PROFILE })]}
+            goes={() => "/"}
+            onClose={() => undefined}
+            open
+            schema={zJoin.extend({ name: z.string() })}
+            testId="wrong"
+            title="Wrong"
+            values={{ name: "", inviteCode: "" }}
+          />
+        </MemoryRouter>
       </QueryClientProvider>,
-    )).toThrow();
+    )).toThrow('The field "name" is not a PROFILE code by its request schema.');
     vi.restoreAllMocks();
   });
 });

@@ -7,15 +7,23 @@
 import { z } from 'zod';
 import { PlanFeature, RefusalOffer, SyncProviderChangeBlocker, SyncProviderChangeState } from '@poolmaster/contract';
 import type { RegisterRequest } from './auth.dto';
+import type { EnterGameStatusRequest, SaveGameSideLineRequest } from './bracket.dto';
 import type { UpdateContestEntryRequest } from './contests.dto';
 import type { AcceptInvitationRequest, CreateLeagueRequest, UpdateLeagueChampionshipSettingsRequest } from './leagues.dto';
 import type { UpdateCustomerLeaguePlanRequest } from './plans.dto';
+import type { ReplaceSportEventTierAssignmentsRequest, SetFieldRowStatusRequest, UpdateSportEventParticipantsRequest, UpdateSportEventRequest } from './events.dto';
+import type { PlayerGameStatsRequest } from './game-box-score.dto';
+import type { UpdateGolfRoundScoreRequest } from './golf-scores.dto';
+import type { UpdateParticipantRequest } from './participants.dto';
 import type { SaveGamePicksRequest } from './predictions.dto';
+import type { EnterRaceResultRequest } from './race-results.dto';
+import type { CallOffEventRoundRequest } from './round-call-off.dto';
 import { registerSchema } from './schema-registry';
 import type { SubmitContestEntryRequest } from './selections.dto';
 import type { PlatformTierProfileWriteRequest } from './profiles.dto';
 import { StrandedClutchCardsShape, type UpdateSportLeagueRequest } from './sport-catalog.dto';
 import type { CreateSquadRequest, UpdateSquadRequest } from './squads.dto';
+import type { ChangeProviderSyncFindingStatusRequest } from './sync-findings.dto';
 import type { RegisterWithTeamOwnerInvitationRequest } from './team-owner-invitations.dto';
 import type { UserPreferencesUpdateRequest, UserProfileUpdateRequest } from './users.dto';
 
@@ -100,6 +108,19 @@ const EntryTiebreakerRefusalDetailsSchema = z.object({
   ...refusedFieldShape('tiebreakerValue' satisfies keyof (UpdateContestEntryRequest | SubmitContestEntryRequest | SaveGamePicksRequest)),
 }).describe('The details of CONTEST_TIEBREAKER_MISSING, CONTEST_TIEBREAKER_NOT_TAKEN and CONTEST_TIEBREAKER_OUT_OF_RANGE.');
 
+/** 422 ADMIN_OVERRIDE_NOTE_REQUIRED, on every write of a root admin's value over a fed one (#4637). */
+const AdminOverrideNoteRefusalDetailsSchema = z.object({
+  ...refusedFieldShape('note' satisfies keyof (
+    | CallOffEventRoundRequest | EnterGameStatusRequest | EnterRaceResultRequest | PlayerGameStatsRequest | ReplaceSportEventTierAssignmentsRequest | SaveGameSideLineRequest
+    | SetFieldRowStatusRequest | UpdateGolfRoundScoreRequest | UpdateParticipantRequest | UpdateSportEventParticipantsRequest | UpdateSportEventRequest
+  )),
+}).describe('The details of 422 ADMIN_OVERRIDE_NOTE_REQUIRED.');
+
+/** 422 SYNC_FINDING_WAIVE_NOTE_REQUIRED, on a finding's status change (#4637). */
+const SyncFindingWaiveNoteRefusalDetailsSchema = z.object({
+  ...refusedFieldShape('waiveNote' satisfies keyof ChangeProviderSyncFindingStatusRequest),
+}).describe('The details of 422 SYNC_FINDING_WAIVE_NOTE_REQUIRED.');
+
 /** 422 TIME_ZONE_UNKNOWN, on signing up and on a display preferences save. */
 const TimeZoneRefusalDetailsSchema = z.object({
   ...refusedFieldShape('timezone' satisfies keyof (RegisterRequest | RegisterWithTeamOwnerInvitationRequest | UserPreferencesUpdateRequest)),
@@ -156,6 +177,8 @@ registerSchema('AccountUsernameRefusalDetails', AccountUsernameRefusalDetailsSch
 registerSchema('SquadNameRefusalDetails', SquadNameRefusalDetailsSchema);
 registerSchema('EntryNameRefusalDetails', EntryNameRefusalDetailsSchema);
 registerSchema('EntryTiebreakerRefusalDetails', EntryTiebreakerRefusalDetailsSchema);
+registerSchema('AdminOverrideNoteRefusalDetails', AdminOverrideNoteRefusalDetailsSchema);
+registerSchema('SyncFindingWaiveNoteRefusalDetails', SyncFindingWaiveNoteRefusalDetailsSchema);
 registerSchema('TimeZoneRefusalDetails', TimeZoneRefusalDetailsSchema);
 registerSchema('LocaleRefusalDetails', LocaleRefusalDetailsSchema);
 registerSchema('ProfileFirstSourcesRefusalDetails', ProfileFirstSourcesRefusalDetailsSchema);
@@ -176,6 +199,8 @@ export type AccountUsernameRefusalDetails = z.infer<typeof AccountUsernameRefusa
 export type SquadNameRefusalDetails = z.infer<typeof SquadNameRefusalDetailsSchema>;
 export type EntryNameRefusalDetails = z.infer<typeof EntryNameRefusalDetailsSchema>;
 export type EntryTiebreakerRefusalDetails = z.infer<typeof EntryTiebreakerRefusalDetailsSchema>;
+export type AdminOverrideNoteRefusalDetails = z.infer<typeof AdminOverrideNoteRefusalDetailsSchema>;
+export type SyncFindingWaiveNoteRefusalDetails = z.infer<typeof SyncFindingWaiveNoteRefusalDetailsSchema>;
 export type TimeZoneRefusalDetails = z.infer<typeof TimeZoneRefusalDetailsSchema>;
 export type LocaleRefusalDetails = z.infer<typeof LocaleRefusalDetailsSchema>;
 export type ProfileFirstSourcesRefusalDetails = z.infer<typeof ProfileFirstSourcesRefusalDetailsSchema>;

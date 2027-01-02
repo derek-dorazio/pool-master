@@ -11,10 +11,12 @@ type OfSharedEnums<E extends SharedEnumName> = E;
 export type RefusalEnumName = OfSharedEnums<
   | 'LeagueChangeRefusal'
   | 'LeagueDeleteRefusal'
+  | 'SlotWindowRefusal'
   | 'SquadChangeRefusal'
   | 'SlotPicksRefusal'
   | 'PicksSubmitRefusal'
   | 'GameSidePickRefusal'
+  | 'TiebreakerGuessRefusal'
   | 'ParticipantPickRefusal'
   | 'ContestEntryRefusal'
   | 'ContestOpeningReason'

@@ -538,7 +538,7 @@ export interface ContestSquadFinish {
   contestId: string;
   /** The squad's best entry's place, 1 best. */
   place: number;
-  /** Entries sharing the place, the squad's own included. */
+  /** Squads tied at the place, this one included; a squad's own entries never count twice (#4624). */
   tiedCount: number;
   rankedEntryCount: number;
 }

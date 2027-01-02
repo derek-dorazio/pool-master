@@ -998,7 +998,9 @@ describe('Contract verification (web)', () => {
     expect(saveRes.json()).toMatchObject({ returnedToDraft: false });
     const saved = GamePicksResponseSchema.safeParse(saveRes.json());
     expect(saved.data?.games[0]?.pick).toMatchObject({ sportEventParticipantId: away.id, confidence: 1 });
-    expect(saved.data).toMatchObject({ tiebreakerValue: 41, tiebreakerMatchId: game.id });
+    // The guess can still change, and a pool not against the spread shows no side a spread (#4613).
+    expect(saved.data).toMatchObject({ tiebreakerValue: 41, tiebreakerMatchId: game.id, tiebreakerRefusal: null });
+    expect(saved.data?.games[0]?.sides.map((side) => side.spread)).toEqual([null, null]);
 
     const readRes = await getApp().inject({ method: 'GET', url, headers: owner.headers });
     expect(readRes.statusCode).toBe(200);

@@ -1114,6 +1114,10 @@ export class InMemoryContestWorld {
         [...this.standings.values()].filter((row) => row.contestId === contestId).sort(bestFirst),
       countFinishedPlacesOfSquad: unexercised('ContestEntryStandingRepository.countFinishedPlacesOfSquad'),
       findOfEntry: unexercised('ContestEntryStandingRepository.findOfEntry'),
+      findPlacesOfEntries: async (entryIds) => [...this.standings.values()]
+        .filter((row) => entryIds.includes(row.contestEntryId))
+        .flatMap(({ position }) => position ?? [])
+        .sort((left, right) => left - right),
       findSettledChampionOfEntry: unexercised('ContestEntryStandingRepository.findSettledChampionOfEntry'),
       findSettledSurvivorSeasonOfEntry: unexercised('ContestEntryStandingRepository.findSettledSurvivorSeasonOfEntry'),
       findSettledSurvivorStandings: async (contestId) => [...this.standings.values()]

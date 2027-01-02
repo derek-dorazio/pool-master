@@ -639,6 +639,18 @@ export const LeagueDeleteRefusal = {
 export type LeagueDeleteRefusal = (typeof LeagueDeleteRefusal)[keyof typeof LeagueDeleteRefusal];
 export const LeagueDeleteRefusalOrder = alphabeticalOrder('LeagueDeleteRefusal');
 
+/** Why a Season slot's date window cannot be set now (#4053), as the Seasons read answers it and the write refuses by; each value is the API error code the write sends. */
+export const SlotWindowRefusal = {
+  /** Its championship year is closing or settled. */
+  CHAMPIONSHIP_YEAR_CLOSED: 'CHAMPIONSHIP_YEAR_CLOSED',
+  /** The league's provider does not place it by date window. */
+  SEASON_SLOT_TAKES_NO_WINDOW: 'SEASON_SLOT_TAKES_NO_WINDOW',
+  /** It has completed: moving its window could unplace its played games. */
+  SEASON_SLOT_WINDOW_LOCKED: 'SEASON_SLOT_WINDOW_LOCKED',
+} as const;
+export type SlotWindowRefusal = (typeof SlotWindowRefusal)[keyof typeof SlotWindowRefusal];
+export const SlotWindowRefusalOrder = alphabeticalOrder('SlotWindowRefusal');
+
 /** Why a team takes no changes now (#4384), as every read of a team answers it and the team's own writes refuse by. The league's own reason is on the league. */
 export const SquadChangeRefusal = {
   /** Its last owner left, or a commissioner inactivated it. */
@@ -733,6 +745,29 @@ export type GameSidePickRefusal = (typeof GameSidePickRefusal)[keyof typeof Game
 export const GameSidePickRefusalOrder = explicitOrder<GameSidePickRefusal>({
   [GameSidePickRefusal.TEAM_WITHDRAWN]: 0,
   [GameSidePickRefusal.TEAM_USED]: 1,
+});
+
+/**
+ * Why the caller cannot give or change an entry's tiebreaker guess for a slot of a game-picked
+ * contest now (#4613), as the API's game picks answer it and a save of a guess refuses by.
+ */
+export const TiebreakerGuessRefusal = {
+  /** The contest has no tiebreaker, so it takes no guess. */
+  NO_TIEBREAKER: 'NO_TIEBREAKER',
+  /** The slot's picks take no changes from the caller, the guess included; why is `SlotPicksRefusal`'s to say. */
+  PICKS_CLOSED: 'PICKS_CLOSED',
+  /** The slot has no tiebreaker game yet, or the game has no lock yet. */
+  GAME_NOT_SET: 'GAME_NOT_SET',
+  /** The tiebreaker game's pick has locked. */
+  LOCKED: 'LOCKED',
+} as const;
+export type TiebreakerGuessRefusal = (typeof TiebreakerGuessRefusal)[keyof typeof TiebreakerGuessRefusal];
+/** The order the reasons are checked in; the first that applies is the answer. */
+export const TiebreakerGuessRefusalOrder = explicitOrder<TiebreakerGuessRefusal>({
+  [TiebreakerGuessRefusal.NO_TIEBREAKER]: 0,
+  [TiebreakerGuessRefusal.PICKS_CLOSED]: 1,
+  [TiebreakerGuessRefusal.GAME_NOT_SET]: 2,
+  [TiebreakerGuessRefusal.LOCKED]: 3,
 });
 
 /**
@@ -831,6 +866,22 @@ export type LineupValue = (typeof LineupValue)[keyof typeof LineupValue];
 export const LineupValueOrder = explicitOrder<LineupValue>({
   [LineupValue.TIER]: 0,
   [LineupValue.PRICE]: 1,
+});
+
+/**
+ * When a contest type's picks close, and are revealed to the league (#716): at the start of the
+ * event (every lineup, and a bracket filled in before it starts), or each at its own game's start
+ * (weekly pick'em and survivor).
+ */
+export const PickWindow = {
+  UNTIL_EVENT_START: 'UNTIL_EVENT_START',
+  UNTIL_MATCH_START: 'UNTIL_MATCH_START',
+} as const;
+export type PickWindow = (typeof PickWindow)[keyof typeof PickWindow];
+/** The order the values are declared in. */
+export const PickWindowOrder = explicitOrder<PickWindow>({
+  [PickWindow.UNTIL_EVENT_START]: 0,
+  [PickWindow.UNTIL_MATCH_START]: 1,
 });
 
 /**
@@ -1468,6 +1519,8 @@ export const SyncWriteDisposition = {
   ENTRY_AGREED: 'ENTRY_AGREED',
   /** A row the provider sent that was not written: its championship year is closing or settled, so nothing in it changes (#4017). Its row names what the provider sent. */
   YEAR_CLOSED: 'YEAR_CLOSED',
+  /** A row the provider sent that could not be used, so it was set aside before the write and the rest were written (#4494). Its row says why (`SyncRowFailureReason`). */
+  FAILED: 'FAILED',
 } as const;
 export type SyncWriteDisposition = (typeof SyncWriteDisposition)[keyof typeof SyncWriteDisposition];
 /** The order the values are declared in. */
@@ -1482,6 +1535,21 @@ export const SyncWriteDispositionOrder = explicitOrder<SyncWriteDisposition>({
   [SyncWriteDisposition.ENTRY_REPLACED]: 7,
   [SyncWriteDisposition.ENTRY_AGREED]: 8,
   [SyncWriteDisposition.YEAR_CLOSED]: 9,
+  [SyncWriteDisposition.FAILED]: 10,
+});
+
+/** Why a sync could not use a row the provider sent (#4494): what its FAILED change row says. */
+export const SyncRowFailureReason = {
+  /** The row does not read as what the feed sends there: a value is missing, or is not of its kind. */
+  UNREADABLE: 'UNREADABLE',
+  /** The game states a round its slot does not have; nothing may be worked out in its place. */
+  ROUND_NOT_IN_SLOT: 'ROUND_NOT_IN_SLOT',
+} as const;
+export type SyncRowFailureReason = (typeof SyncRowFailureReason)[keyof typeof SyncRowFailureReason];
+/** The order the values are declared in. */
+export const SyncRowFailureReasonOrder = explicitOrder<SyncRowFailureReason>({
+  [SyncRowFailureReason.UNREADABLE]: 0,
+  [SyncRowFailureReason.ROUND_NOT_IN_SLOT]: 1,
 });
 
 /**
@@ -1955,6 +2023,16 @@ export const ProviderSyncFindingKind = {
    * same subject resolves it. The Sports page's Sync chip lists these.
    */
   SYNC_FAILED: 'SYNC_FAILED',
+  /**
+   * A sync run completed, but could not use some of the rows the provider sent (#4494): each is a
+   * FAILED change row of the run with its reason, and every other row was written. ERROR, since
+   * what the row is about stays as it was: a slot cannot finish on a golfer or game whose row cannot
+   * be read. The way out is the feed's corrected row at the next sync, or a root admin entering
+   * that golfer's or game's result by hand, which the slot finishes on. Subject and sync kind as
+   * SYNC_FAILED's; it names the latest such run and counts its failed rows. The next run of the
+   * same subject that fails no row resolves it.
+   */
+  SYNC_ROWS_FAILED: 'SYNC_ROWS_FAILED',
   /**
    * A field sync's feed put a team in a conference code the league's provider mapping has no row
    * for (#2052): the team gets no conference for the Season. WARNING, since a conference the league

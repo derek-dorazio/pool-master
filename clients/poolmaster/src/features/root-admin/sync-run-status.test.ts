@@ -47,6 +47,7 @@ describe('buildRunEvidenceRows', () => {
       providerCode: 'BALLDONTLIE',
       eventId: 'masters-2026',
       participantId: 'golfer-1',
+      failureReason: null,
       detailsPayload: {
         disposition: 'UPDATED',
         entityType: 'SportEventParticipant',
@@ -92,5 +93,19 @@ describe('buildRunEvidenceRows', () => {
     });
     expect(rows[2]?.detailsPayload).not.toHaveProperty('before');
     expect(rows[2]?.detailsPayload).not.toHaveProperty('after');
+  });
+
+  it('keeps why a row could not be used, and the error beside it in the row\'s details', () => {
+    const details: ProviderSyncRunDetails = {
+      writeDiagnostics: {
+        summary: { total: 1, unchanged: 0, created: 0, updated: 0, deleted: 0 },
+        rows: [{ entityType: 'SportEventRoundMatchGame', disposition: 'FAILED', failureReason: 'ROUND_NOT_IN_SLOT', error: 'The game states round 3', externalId: 'g2' }],
+      },
+    };
+
+    expect(buildRunEvidenceRows(details)).toEqual([expect.objectContaining({
+      disposition: 'FAILED', identifier: 'g2', failureReason: 'ROUND_NOT_IN_SLOT',
+      detailsPayload: expect.objectContaining({ failureReason: 'ROUND_NOT_IN_SLOT', error: 'The game states round 3' }) as unknown,
+    })]);
   });
 });

@@ -241,11 +241,10 @@ export const OnAPhone: Story = { args: { write: saves }, globals: { viewport: { 
  * where it goes. Type in the name and the line under it follows; choose Confidence points and
  * Top points appears.
  */
-export const WithAnotherWayOn: Story = { render: () => <AccountSection />, args: { write: saves } };
-
-export const WithAnotherWayOnAPhone: Story = { ...WithAnotherWayOn, globals: { viewport: { value: "phone", isRotated: false } } };
-
 export const InSection: Story = { render: () => <EntrySection />, args: { write: saves } };
+/** A form with one other way on: a quiet link beside its button, above it on a phone. */
+export const WithAnotherWayOn: Story = { render: () => <AccountSection />, args: { write: saves } };
+export const WithAnotherWayOnAPhone: Story = { ...WithAnotherWayOn, globals: { viewport: { value: "phone", isRotated: false } } };
 /**
  * The last card of a pick screen, on a draft: Submit is on from the start and sends the name and
  * the tiebreaker with it. Press a team, then Submit while the pick is still saving: the button is

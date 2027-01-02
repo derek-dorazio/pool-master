@@ -631,6 +631,12 @@ export interface ContestEntryStandingRepository {
    */
   findOfEntry(contestEntryId: string): Promise<ContestEntryStandingResult | null>;
   /**
+   * The places several entries finished in, best first, one for each that settlement placed (#4270):
+   * where the viewer's own entries finished, on a final contest's page. None before the contest settles.
+   * Don't use for: which entry holds which place, or its total (`findOfEntry`, `findByContest`).
+   */
+  findPlacesOfEntries(contestEntryIds: readonly string[]): Promise<number[]>;
+  /**
    * `findSettledChampions` for one entry (#4096), for its opened row in a settled bracket contest.
    * Null with no pick on the final, or one never decided.
    * Don't use for: every entry of the contest (`findSettledChampions`).
