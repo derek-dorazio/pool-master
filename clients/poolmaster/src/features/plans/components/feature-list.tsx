@@ -32,7 +32,7 @@ export function FeatureList({
         {features.map((feature) => (
           <li className="flex gap-2" key={feature}>
             <span className="mt-0.5 flex shrink-0">
-              <Icon data-testid={testId ? `${testId}-mark` : undefined} icon={removed ? Minus : Check} size={16} tone={removed ? 'muted' : 'primary'} />
+              <Icon data-testid={testId ? `${testId}-mark` : undefined} icon={removed ? Minus : Check} size={16} tone={removed ? 'muted' : 'accent'} />
             </span>
             <Text tone={removed ? 'muted' : 'default'}>{feature}</Text>
           </li>

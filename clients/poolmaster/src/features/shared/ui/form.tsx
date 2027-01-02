@@ -176,8 +176,8 @@ type IconField = {
   label: string;
   /** Each option with its icon already drawn. */
   options: readonly (IconPaletteOption<string> & { icon: ReactNode })[];
-  /** `primary` for line icons that take the text colour. */
-  iconTone?: "primary";
+  /** `accent` for line icons that take the text colour. */
+  iconTone?: "accent";
   /** The accessible name of the row that opens the set, when the field shows only the chosen icon until opened. */
   opensWith?: string;
 };
@@ -239,7 +239,7 @@ export type FormFieldBuilder<Values> = {
     label: string;
     options: readonly IconPaletteOption<Values[Key] & string>[];
     drawIcon: (key: Values[Key] & string) => ReactNode;
-    iconTone?: "primary";
+    iconTone?: "accent";
     opensWith?: string;
   }) => FormFieldEntry;
 };

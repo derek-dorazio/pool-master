@@ -1,4 +1,4 @@
-import { EmailMessageStatus, EmailSkipReason, OptionalEmailCategory, type EmailCategory } from '@poolmaster/contract';
+import { EmailMessageStatus, EmailSkipReason, OptionalEmailCategory, ProviderSyncFindingSeverity, type EmailCategory } from '@poolmaster/contract';
 import type { AnyStatusMove, FromsInto, StatusMove, StatusMoves } from './status-moves';
 
 /**
@@ -69,6 +69,12 @@ const STATUS_IS_PROBLEM = {
 export function emailHasProblem(email: { status: EmailMessageStatus; skipReason?: EmailSkipReason } | null): boolean {
   return email !== null && (STATUS_IS_PROBLEM[email.status] || email.skipReason === EmailSkipReason.SUPPRESSED);
 }
+
+/**
+ * How serious a kind of email we failed to send is on Findings (#4595): an ERROR, as the people it
+ * was for were not told. It needs action while open, so it counts in the Findings menu.
+ */
+export const FAILED_EMAIL_FINDING_SEVERITY = ProviderSyncFindingSeverity.ERROR;
 
 /** Whether a member can turn this email category off. */
 export function isOptionalEmailCategory(category: EmailCategory): category is OptionalEmailCategory {

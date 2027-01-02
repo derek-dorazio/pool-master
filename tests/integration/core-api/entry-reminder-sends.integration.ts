@@ -101,7 +101,7 @@ async function offerOn(contestId: string, headers: Record<string, string>) {
 }
 
 const sendsOf = (contestId: string) => getPrisma().contestEntryReminderSend.findMany({ where: { contestId } });
-const remindersTo = (leagueId: string) => getPrisma().emailMessage.findMany({ where: { leagueId, templateKey: 'CONTEST_ENTRY_REMINDER' }, select: { recipientUserId: true, status: true, subjectEntryReminderSends: { select: { contestEntryReminderSendId: true } } } });
+const remindersTo = (leagueId: string) => getPrisma().emailMessage.findMany({ where: { leagueId, templateKey: 'CONTEST_ENTRY_REMINDER_SEND' }, select: { recipientUserId: true, status: true, subjectEntryReminderSends: { select: { contestEntryReminderSendId: true } } } });
 const reminderJobs = async (contestId: string) => {
   const ids = (await sendsOf(contestId)).map(({ id }) => id);
   const jobs = await getPrisma().backgroundJob.findMany({ where: { type: 'SEND_CONTEST_ENTRY_REMINDER' }, select: { payload: true } });
@@ -195,6 +195,66 @@ describe('POST /leagues/:id/contest-management/contests/:contestId/entry-reminde
     const { statements } = await recordStatements(() => offerOn(contestId, commissioner.headers));
 
     expect(statements.filter((statement) => statement.sql.includes('contest_entry_reminder_sends'))).toHaveLength(1);
+  });
+});
+
+describe('the two entry reminders by plan (#4545)', () => {
+  /** The automatic reminder of the contest, checked a day before it closes, as its job does. */
+  async function remindAutomatically(contestId: string): Promise<void> {
+    const prisma = getPrisma();
+    const { lockAt, now } = await dayBeforeClose(contestId);
+    expect(lockAt.getTime()).toBeGreaterThan(now.getTime());
+    await prisma.contest.update({ where: { id: contestId }, data: { nextReminderAt: new Date(now.getTime() - HOUR) } });
+    const readConfig = () => EMAIL_SETTINGS.defaults('prod');
+    const logger = fakeLogger();
+    const { email } = createEmailOutbox({ ...integrationEmailOutboxDeps(getAppPrisma()), readConfig, planEntitlements: integrationPlanEntitlements(prisma), logger, wakesSender: false });
+    const reminders = createEntryReminders(integrationAdapters(), { tiers: integrationTiers(), sends: integrationOwners().contests.contestEntryReminderSends, email, readConfig, appBaseUrl: 'https://app.example.test', logger });
+    await asWriteRoute(() => reminders.remindContest(contestId, now));
+  }
+
+  async function dayBeforeClose(contestId: string) {
+    const contest = expectDefined(await integrationAdapters().contests.findWithDrawById(contestId), 'the contest');
+    const event = await getPrisma().sportEvent.findUniqueOrThrow({ where: { id: expectDefined(contest.sportEventIds[0]) }, select: { startDate: true } });
+    return { lockAt: event.startDate, now: new Date(event.startDate.getTime() - 24 * HOUR + 60_000) };
+  }
+
+  /** Each reminder of the league's contest, as the outbox kept it. */
+  const outboxOf = (leagueId: string) => getPrisma().emailMessage.findMany({
+    where: { leagueId, templateKey: { in: ['CONTEST_ENTRY_REMINDER', 'CONTEST_ENTRY_REMINDER_SEND'] } },
+    select: { templateKey: true, skipReason: true },
+    orderBy: { templateKey: 'asc' },
+  });
+
+  it.each([
+    ['only the one sent by hand on Pro, the automatic one kept as not in the plan', LeaguePlan.PRO, 'NOT_IN_PLAN'],
+    ['both on Premium', LeaguePlan.PREMIUM, null],
+  ])('emails %s', async (_case, plan, automaticSkipReason) => {
+    const { leagueId, commissioner } = await newLeague();
+    await getPrisma().league.update({ where: { id: leagueId }, data: { plan } });
+    const contestId = await openContest(leagueId, 'Reminded By Plan');
+    await expect(offerOn(contestId, commissioner.headers)).resolves.toEqual({ block: null, availableAgainAt: null, unlockedBy: null });
+
+    const pressed = await runningEveryBackgroundJob(() => press(leagueId, contestId, commissioner.headers));
+    await remindAutomatically(contestId);
+
+    expect(pressed.statusCode).toBe(200);
+    await expect(outboxOf(leagueId)).resolves.toEqual([
+      { templateKey: 'CONTEST_ENTRY_REMINDER', skipReason: automaticSkipReason },
+      { templateKey: 'CONTEST_ENTRY_REMINDER_SEND', skipReason: null },
+    ]);
+  });
+
+  it('offers Free neither: the page names Pro as the plan with the button, and a press is refused naming the feature', async () => {
+    const { leagueId, commissioner } = await newLeague();
+    await getPrisma().league.update({ where: { id: leagueId }, data: { plan: LeaguePlan.FREE } });
+    const contestId = await openContest(leagueId, 'Free Reminder');
+
+    await expect(offerOn(contestId, commissioner.headers)).resolves.toEqual({ block: 'NOT_IN_PLAN', availableAgainAt: null, unlockedBy: LeaguePlan.PRO });
+    const refused = await press(leagueId, contestId, commissioner.headers);
+
+    expect(refused.statusCode).toBe(403);
+    expect(refused.json<ErrorEnvelope>().error).toMatchObject({ code: 'PLAN_FEATURE_NOT_INCLUDED', details: { feature: 'EMAIL_CONTEST_ENTRY_REMINDER_SEND' } });
+    await expect(outboxOf(leagueId)).resolves.toEqual([]);
   });
 });
 

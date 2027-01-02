@@ -6,10 +6,14 @@ import { AuthContext } from '@/features/auth/auth-context';
 import { buildCurrentUser, buildLeagueSquad } from '@/features/leagues/test/fixtures';
 import {
   getContestEntryStandingOptions,
+  getContestEntryOptions,
   getLeagueOptions,
+  listContestEntriesOptions,
   getLeagueSquadOptions,
   listEventRoundsOptions,
   type ContestDetailDto,
+  type ContestEntryDetailDto,
+  type ContestEntrySummaryDto,
   type ContestEntryStandingDetailDto,
   type ContestEntryStandingSummaryDto,
 } from '@/lib/api';
@@ -24,7 +28,7 @@ const SESSION = { isAuthenticated: true, isLoading: false, isRootAdmin: false, u
 const NUMBERED_ROUNDS = [1, 2, 3, 4].map(() => roundSlot(SlotKind.TOURNAMENT, 'The Masters'));
 
 /** What the API answers the pieces of one contest's page, so a piece opens with nothing left to read. */
-function answeredReads({ contest, entries, picks }: { contest: ContestDetailDto; entries: readonly ContestEntryStandingSummaryDto[]; picks: ContestEntryStandingDetailDto['picks'] | null }) {
+function answeredReads({ contest, entries, listed, ownEntry, picks }: { contest: ContestDetailDto; listed: readonly ContestEntrySummaryDto[] | null; ownEntry: ContestEntryDetailDto | null; entries: readonly ContestEntryStandingSummaryDto[]; picks: ContestEntryStandingDetailDto['picks'] | null }) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
   const { league } = LEAGUE;
   // Only a lineup of teams has its rounds named, each for the stage it is.
@@ -33,7 +37,13 @@ function answeredReads({ contest, entries, picks }: { contest: ContestDetailDto;
   for (const { sportEventId } of contest.sportEvents) {
     client.setQueryData(listEventRoundsOptions({ path: { eventId: sportEventId } }).queryKey, eventRoundsResponse(sportEventId, namesStages ? TOURNAMENT_ROUND_SLOTS : NUMBERED_ROUNDS).data);
   }
-  for (const { id: entryId, squad } of entries) {
+  if (listed !== null) {
+    client.setQueryData(listContestEntriesOptions({ path: { contestId: contest.id } }).queryKey, { entries: [...listed], enteredTeamCount: new Set(listed.map(({ squad }) => squad.id)).size, leagueTeamCount: 10 });
+  }
+  if (ownEntry !== null) {
+    client.setQueryData(getContestEntryOptions({ path: { contestId: contest.id, entryId: ownEntry.id } }).queryKey, { contestId: contest.id, entry: ownEntry });
+  }
+  for (const { id: entryId, squad } of [...entries, ...(listed ?? [])]) {
     client.setQueryData(getLeagueSquadOptions({ path: { id: league.id, squadId: squad.id } }).queryKey, { squad: buildLeagueSquad({ ...squad, leagueId: league.id }) });
     if (picks === null) continue;
     for (const { contestSeasonSlotId } of contest.coveredSlots) {
@@ -47,15 +57,19 @@ function answeredReads({ contest, entries, picks }: { contest: ContestDetailDto;
 }
 
 /** A contest page for a gallery story or a piece's test: a signed-in member of the league, at the contest's address, every read answered. */
-export function ContestPageScene({ children, contest, entries = [], picks = null }: {
+export function ContestPageScene({ children, contest, entries = [], listed = null, ownEntry = null, picks = null }: {
   children: ReactNode;
   contest: ContestDetailDto;
   /** The entries whose team and picks a viewer can open. */
   entries?: readonly ContestEntryStandingSummaryDto[];
+  /** Who has entered, as the entry list answers it before the lock. */
+  listed?: readonly ContestEntrySummaryDto[] | null;
+  /** One of the viewer's own entries whole, as opening its row before the lock reads it. */
+  ownEntry?: ContestEntryDetailDto | null;
   /** What each of those entries picked, in whichever slot is shown. */
   picks?: ContestEntryStandingDetailDto['picks'] | null;
 }) {
-  const [client] = useState(() => answeredReads({ contest, entries, picks }));
+  const [client] = useState(() => answeredReads({ contest, entries, listed, ownEntry, picks }));
   return (
     <AuthContext.Provider value={SESSION}>
       <QueryClientProvider client={client}>

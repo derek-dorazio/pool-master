@@ -249,7 +249,7 @@ export const ReadsTryAgain: StoryObj = {
 /** One icon before the title, and before a row's name; a row's (?) says how it works. */
 export const WithIcons: Story = {
   args: {
-    icon: { icon: Award, tone: "primary" },
+    icon: { icon: Award, tone: "accent" },
     title: "Champions Cup",
     children: (
       <SectionRows>
