@@ -7,7 +7,7 @@ import {
 } from './helpers/admin-session';
 import { expectOk } from './helpers/admin-api';
 import { closeFieldParticipant, openFieldParticipant } from './helpers/event-field';
-import { readCsrfToken, submitAndRead } from './helpers/browser-writes';
+import { readCsrfToken, shownJoinUrl, submitAndRead } from './helpers/browser-writes';
 import { entrySlotRoute } from './helpers/entry-slots';
 import { readOpenedLineup } from './helpers/opened-lineup';
 import { removeJourneyRun, type JourneyRun } from './helpers/journey-teardown';
@@ -271,7 +271,6 @@ test.describe('the member journey, acts 1-3', () => {
     });
 
     await test.step('create a league from the welcome page', async () => {
-      await page.getByTestId('welcome-choice-start').click();
       await page.getByTestId('welcome-create-league').click();
       // Code before name: leaving the name field suggests a code from it, and that suggestion
       // lands after a fill that moved focus away. Typing the code first marks it user-edited,
@@ -454,10 +453,8 @@ test.describe('the member journey, acts 1-3', () => {
         'POST',
         `/api/v1/leagues/${state.leagueId}/invite-link`,
       );
-      const joinUrl = page.getByTestId('league-join-url');
-      await expect(joinUrl).toHaveValue(new RegExp(`/invite/${created.invitation.inviteCode}$`));
       // The hand-off to act 3: the string a commissioner would copy and send.
-      state.joinUrl = await joinUrl.inputValue();
+      state.joinUrl = await shownJoinUrl(page, created.invitation.inviteCode);
       await expect(page.getByTestId(`league-waiting-invites-row-${created.invitation.id}`)).toContainText('Join link');
     });
 

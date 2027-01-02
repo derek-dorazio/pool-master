@@ -1,7 +1,6 @@
-import { useQuery } from '@tanstack/react-query';
+import { useQueries, useQuery } from '@tanstack/react-query';
 import type { ContestType, Sport } from '@poolmaster/contract';
 import { getEventPageAtSportAddressOptions, getEventPageOptions, getEventPageScoringProfilesOptions, listEventPagesOptions, type EventPageDto } from '@/lib/api';
-import { readWhenKnown } from '@/lib/api-reads';
 import { timedRead } from '@/lib/timed-read';
 
 /** An event page's address as its web address spells it (#2466): sport, sport league, page. */
@@ -10,15 +9,18 @@ export type EventPageSegments = Pick<EventPageDto, 'sportUrlSegment' | 'sportLea
 /**
  * One event page by its address (#1007, #2466); public: active or retired, with its offers' next
  * slots and the page the API names as next up (#3140). An address naming another league than the
- * page's finds nothing.
+ * page's finds nothing. For a page's own `reads`.
  */
-export function useEventPageQuery(segments: EventPageSegments | undefined) {
-  return useQuery({
-    ...readWhenKnown(getEventPageOptions, segments ? {
-      path: { sportUrlSegment: segments.sportUrlSegment, sportLeagueUrlSegment: segments.sportLeagueUrlSegment, urlSegment: segments.urlSegment },
-    } : null),
-    retry: false,
-  });
+export function eventPageRead({ sportUrlSegment, sportLeagueUrlSegment, urlSegment }: EventPageSegments) {
+  return getEventPageOptions({ path: { sportUrlSegment, sportLeagueUrlSegment, urlSegment } });
+}
+
+/**
+ * One event page by its sport's URL segment and its own, which is unique site-wide: an address
+ * from before the league was in it (#2466).
+ */
+export function eventPageAtSportAddressRead(sportUrlSegment: string, urlSegment: string) {
+  return getEventPageAtSportAddressOptions({ path: { sportUrlSegment, urlSegment } });
 }
 
 /** An address that may come from before the sport league was in it (#2466): then its league is null. */
@@ -26,25 +28,20 @@ export type EventPageAnyAddress = Omit<EventPageSegments, 'sportLeagueUrlSegment
 
 /**
  * One event page by whatever address a link carries: its full address when the link names the
- * sport league, else by sport and page, which is unique site-wide (a `/start` link from before
- * #2466). A `/start` link made now names the league, so it never reads the old shape.
+ * sport league, else by sport and page (a `/start` link from before #2466). A `/start` link made
+ * now names the league, so it never reads the old shape.
  */
-export function useEventPageAtAnyAddressQuery(address: EventPageAnyAddress | undefined) {
-  const full = address?.sportLeagueUrlSegment ? { ...address, sportLeagueUrlSegment: address.sportLeagueUrlSegment } : undefined;
-  const fullQuery = useEventPageQuery(full);
-  const oldQuery = useEventPageAtSportAddressQuery(full ? undefined : address?.sportUrlSegment, full ? undefined : address?.urlSegment);
-  return full ? fullQuery : oldQuery;
+export function eventPageAtAnyAddressRead({ sportUrlSegment, sportLeagueUrlSegment, urlSegment }: EventPageAnyAddress) {
+  return sportLeagueUrlSegment === null
+    ? eventPageAtSportAddressRead(sportUrlSegment, urlSegment)
+    : eventPageRead({ sportUrlSegment, sportLeagueUrlSegment, urlSegment });
 }
 
-/**
- * One event page by its sport's URL segment and its own, which is unique site-wide: an address
- * from before the league was in it (#2466).
- */
-export function useEventPageAtSportAddressQuery(sportUrlSegment: string | undefined, urlSegment: string | undefined) {
-  return useQuery({
-    ...readWhenKnown(getEventPageAtSportAddressOptions, sportUrlSegment !== undefined && urlSegment !== undefined ? { path: { sportUrlSegment, urlSegment } } : null),
-    retry: false,
-  });
+/** `eventPageAtAnyAddressRead`, run: for a card that is drawn only once its page is there. */
+export function useEventPageAtAnyAddressQuery(address: EventPageAnyAddress) {
+  // `useQueries` because the two addresses are two reads, and `useQuery` takes the options of one.
+  const [query] = useQueries({ queries: [eventPageAtAnyAddressRead(address)] });
+  return query;
 }
 
 /**

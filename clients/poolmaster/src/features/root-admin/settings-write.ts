@@ -2,8 +2,10 @@ import { displayString, type ErrorContext } from '@poolmaster/contract/display-s
 import type { FactByKind } from '@/features/shared/ui';
 import {
   updateSettingsGroupMutation,
+  type Options,
   type SettingsGroup,
   type UpdateSettingsGroupData,
+  type UpdateSettingsGroupResponse,
 } from '@/lib/api';
 import { apiWrite } from '@/lib/api-writes';
 import { settingsReads } from './use-settings-groups';
@@ -37,6 +39,20 @@ const settingsWrite = (action: string, contexts: ErrorContext[] = []) => apiWrit
 
 export const savePlanCapWrite = settingsWrite('plan-cap.save', ['planCaps']);
 export const savePlanFeatureWrite = settingsWrite('plan-feature.save');
+export const saveEmailStatusWrite = settingsWrite('email-status.save');
+export const savePaymentsWrite = settingsWrite('payments.save');
+export const savePlanPriceWrite = settingsWrite('plan-price.save');
+export const saveExpansionBandWrite = settingsWrite('expansion-band.save', ['expansionBands']);
+/** The same save without a band, asked first because it takes the band away. */
+export const removeExpansionBandWrite = apiWrite<UpdateSettingsGroupResponse, Options<UpdateSettingsGroupData>, { size: string }>(updateSettingsGroupMutation, {
+  ...settingsWriteOf('expansion-band.remove', []),
+  asks: {
+    title: (_request, { size }) => displayString('page.billing.bandRemoveTitle', { size }),
+    sentence: () => displayString('page.billing.bandRemoveSentence'),
+    confirmLabel: displayString('page.shared.buttonRemove'),
+    tone: 'danger',
+  },
+});
 
 /** Who last saved a settings group and when, as a page header's fact. */
 export function lastSavedFact({ updatedAt, updatedBy }: SettingsGroup): FactByKind {

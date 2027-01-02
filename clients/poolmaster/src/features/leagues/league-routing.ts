@@ -22,21 +22,8 @@ export function buildLeagueTeamPath(leagueCode: string) {
   return pathTo('leagueMyTeam', { leagueCode });
 }
 
-export function buildLeagueTeamEditPath(leagueCode: string) {
-  return pathTo('leagueMyTeamEdit', { leagueCode });
-}
-
 export function buildLeagueTeamHomePath(leagueCode: string, teamId: string) {
   return pathTo('leagueTeam', { leagueCode, teamId });
-}
-
-export function buildLeagueTeamsPath(leagueCode: string) {
-  return pathTo('leagueTeams', { leagueCode });
-}
-
-/** All years (#837): every year's champions, under Championships. */
-export function buildLeagueHistoryPath(leagueCode: string) {
-  return pathTo('allYears', { leagueCode });
 }
 
 /** A team's history over every year (#4122), beside All years. */
@@ -48,31 +35,6 @@ export function buildLeagueTeamAllTimePath(leagueCode: string, teamId: string) {
 export function buildLeagueTeamYearPath(leagueCode: string, year: number, teamId: string, place: number | null = null) {
   const path = pathTo('teamYear', { leagueCode, year, teamId });
   return place === null ? path : `${path}?place=${place}`;
-}
-
-/** Championships (#841, #863): the year's page, which lands on its current tab. */
-export function buildLeagueChampionshipsPath(leagueCode: string, year?: number) {
-  return year === undefined ? pathTo('leagueChampionships', { leagueCode }) : pathTo('championship', { leagueCode, year });
-}
-
-/** The Trophy case: a card per sports league cup of the year. */
-export function buildLeagueTrophyCasePath(leagueCode: string, year: number) {
-  return pathTo('trophyCase', { leagueCode, year });
-}
-
-/** The Points race, which opens the year's first cup on show. */
-export function buildLeaguePointsRaceIndexPath(leagueCode: string, year: number) {
-  return pathTo('pointsRace', { leagueCode, year });
-}
-
-/** The Points race of one cup of the year, by its id (#2036). */
-export function buildLeaguePointsRacePath(leagueCode: string, year: number, cupId: string) {
-  return pathTo('cupPointsRace', { leagueCode, year, cupId });
-}
-
-/** One squad's points in a cup, contest by contest. */
-export function buildLeagueCupSquadPath(leagueCode: string, year: number, cupId: string, squadId: string) {
-  return pathTo('cupSquadPoints', { leagueCode, year, cupId, squadId });
 }
 
 /** The query keys My team's Past contests reads (#1763): its full list, its year, the contest in focus. */
@@ -167,22 +129,6 @@ export function buildLeagueAdminContestCreateFromTemplatePath(leagueCode: string
 
 export function buildLeagueAdminContestPath(leagueCode: string, contestId: string) {
   return pathTo('manageContest', { leagueCode, contestId });
-}
-
-export function buildLeagueAdminContestEditPath(leagueCode: string, contestId: string) {
-  return pathTo('editContest', { leagueCode, contestId });
-}
-
-export function buildLeagueAdminTeamsPath(leagueCode: string) {
-  return pathTo('manageTeams', { leagueCode });
-}
-
-export function buildLeagueAdminTeamPath(leagueCode: string, teamId: string) {
-  return pathTo('manageTeam', { leagueCode, teamId });
-}
-
-export function buildLeagueAdminTeamEditPath(leagueCode: string, teamId: string) {
-  return pathTo('manageTeamEdit', { leagueCode, teamId });
 }
 
 export function buildLeagueAdminInvitesPath(leagueCode: string) {

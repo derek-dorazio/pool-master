@@ -77,9 +77,18 @@ describe('survivorResultLine', () => {
   });
 
   it('says a lost week was lost, and that it cost a life or put the entry out', () => {
-    expect(survivorResultLine(pick({ outcome: 'LIFE_LOST', game: game({ teamScore: 20, opponentScore: 24 }) }), kickoff)).toBe('✗ Lost 20–⁠24 · Life lost');
-    expect(survivorResultLine(pick({ outcome: 'ELIMINATED', game: game({ teamScore: 20, opponentScore: 24 }) }), kickoff)).toBe('✗ Lost 20–⁠24 · Out');
-    expect(survivorResultLine(pick({ outcome: 'ELIMINATED', game: game({ teamScore: 20, opponentScore: 20 }) }), kickoff)).toBe('✗ Tied 20–⁠20 · Out');
+    expect(survivorResultLine(pick({ outcome: 'LIFE_LOST', game: game({ outcome: 'LOST', teamScore: 20, opponentScore: 24 }) }), kickoff)).toBe('✗ Lost 20–⁠24 · Life lost');
+    expect(survivorResultLine(pick({ outcome: 'ELIMINATED', game: game({ outcome: 'LOST', teamScore: 20, opponentScore: 24 }) }), kickoff)).toBe('✗ Lost 20–⁠24 · Out');
+  });
+
+  it('still says a week settled as lost was lost when its game has been corrected to a win since, until the week is settled again', () => {
+    expect(survivorResultLine(pick({ outcome: 'ELIMINATED', game: game({ outcome: 'WON', teamScore: null, opponentScore: null }) }), kickoff)).toBe('✗ Lost · Out');
+  });
+
+  it('says a lost week whose game ended level was tied by the API\'s own result, in a settled week too, where it sends no scores', () => {
+    expect(survivorResultLine(pick({ outcome: 'ELIMINATED', game: game({ outcome: 'TIED', teamScore: 20, opponentScore: 20 }) }), kickoff)).toBe('✗ Tied 20–⁠20 · Out');
+    expect(survivorResultLine(pick({ outcome: 'ELIMINATED', game: game({ outcome: 'TIED', teamScore: null, opponentScore: null }) }), kickoff)).toBe('✗ Tied · Out');
+    expect(survivorResultLine(pick({ outcome: 'ELIMINATED', game: game({ outcome: 'LOST', teamScore: null, opponentScore: null }) }), kickoff)).toBe('✗ Lost · Out');
   });
 
   it('says a week with no pick cost a life or put the entry out', () => {
