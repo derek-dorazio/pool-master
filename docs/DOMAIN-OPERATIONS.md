@@ -783,7 +783,7 @@ scoring, rating or player tier profile) is refused with 409 `SPORT_LEAGUE_CLUTCH
 both hold the sport league's row, so one waits for the other. The same Clutch Card holds the
 league's box scores sync to a provider that sends player stats (#3536): a change of that sync to
 a provider sending none, or turning it off, is BLOCKED with `CLUTCH_CARD_RUNNING` (409
-`PROVIDER_SWITCH_NOT_READY`, the preview listing the cards as `strandedClutchCards`), and turning
+`PROVIDER_SWITCH_NOT_READY`, the preview and the refusal naming the first few as `strandedClutchCards`, with how many more), and turning
 a provider's player stats off while such a card reads them is 409 `PROVIDER_CLUTCH_CARD_RUNNING`. Mounted at `/api/v1/rating-profiles`, root admin only, with the root
 admin rate limit (A10). Manage › Sports › Profiles lists them, each row opening its view and Edit.
 

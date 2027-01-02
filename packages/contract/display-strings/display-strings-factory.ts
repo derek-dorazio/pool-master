@@ -9,7 +9,7 @@
 import { createInstance, type i18n } from 'i18next';
 import type { CupName, Sport } from '../enums';
 import type { ApiErrorCode } from '../api-error-codes';
-import type { ApiErrorDetailsKey, ErrorFactKey } from '../api-error-details';
+import type { ApiErrorDetailsKey, ErrorFact, ErrorFactKey } from '../api-error-details';
 import type { AssertTrue } from '../assert-never';
 import type { RefusalEnumName } from '../refusals';
 import type {
@@ -217,8 +217,12 @@ export type DisplayStrings = {
   readonly enumLabel: <E extends SharedEnumName>(enumName: E, code: SharedEnums[E], options?: EnumLabelOptions) => string;
   readonly refusalWords: <E extends RefusalEnumName>(enumName: E, code: SharedEnums[E], ...args: RefusalWordsArgs<E>) => string;
   readonly enumLine: <E extends EnumWithLines>(enumName: E, code: SharedEnums[E], locale?: string | null) => string;
-  /** An error's words filled with `values`; undefined when they name a value that is missing, never a sentence with a hole in it. */
-  readonly errorWords: (key: ErrorKey | ErrorContextKey, values: DisplayStringValues, locale?: string | null) => string | undefined;
+  /**
+   * An error's words filled with `values`; undefined when they name a value that is missing, never
+   * a sentence with a hole in it. A few names and how many more read as one list in the reader's
+   * language: "A, B, C, and 5 more".
+   */
+  readonly errorWords: (key: ErrorKey | ErrorContextKey, values: Readonly<Record<string, ErrorFact>>, locale?: string | null) => string | undefined;
   /** Whether a key has words in the reader's language or the source language's. */
   readonly hasDisplayString: (key: string, locale?: string | null) => boolean;
   readonly sportWord: SportWordLookup;
@@ -312,6 +316,12 @@ export function createDisplayStrings(modules: Readonly<Record<string, DisplayStr
     return holds(moduleLocaleFor(options.locale), own) || holds(SOURCE_LOCALE, own) ? own : label;
   };
 
+  /** A few names and how many more there are, as one list: the count is its last item. */
+  const namedFewText = ({ names, more }: Extract<ErrorFact, object>, locale: string | null | undefined): string => {
+    const items = more === 0 ? names : [...names, lookup('word.moreInList', { count: more }, locale, undefined)];
+    return new Intl.ListFormat(moduleLocaleFor(locale), { style: 'long', type: 'conjunction' }).format(items);
+  };
+
   return {
     moduleLocaleFor,
     displayString: (key, ...[values, locale, options]) => lookup(key, values as DisplayStringValues | undefined, locale, options?.form),
@@ -325,7 +335,9 @@ export function createDisplayStrings(modules: Readonly<Record<string, DisplayStr
     errorWords: (key, values, locale) => {
       const template = instance.t(key, { lng: moduleLocaleFor(locale), skipInterpolation: true });
       const isFilled = [...template.matchAll(/\{\{(\w+)\}\}/g)].every(([, name]) => name !== undefined && Object.hasOwn(values, name));
-      return isFilled ? lookup(key, values, locale, undefined) : undefined;
+      if (!isFilled) return undefined;
+      const texts = Object.fromEntries(Object.entries(values).map(([name, value]) => [name, typeof value === 'object' ? namedFewText(value, locale) : value]));
+      return lookup(key, texts, locale, undefined);
     },
     hasDisplayString: (key, locale) => instance.exists(key, { lng: moduleLocaleFor(locale) }),
     sportWord,

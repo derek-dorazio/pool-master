@@ -16,7 +16,6 @@ import { enumLabel } from '@poolmaster/contract/display-strings';
 import { OnOffField } from './on-off-field';
 import type { ProviderSettingRangesDto, ProviderSettingsDto, ProviderSummaryDto } from '@/lib/api';
 import { NO_RUNS_TEXT, errorRateText, requestsPerMinuteText, webhooksText } from './provider-facts';
-import { StrandedClutchCardsRefusal } from './stranded-clutch-cards';
 import { useUpdateProviderSettings } from './use-update-provider';
 import { wholeNumberIn } from './whole-number-field';
 import { useDetailEditState } from './detail-edit-state';
@@ -182,7 +181,6 @@ export function ProviderDialog({
             <option value="no">Not in its plan</option>
           </Select>
         </FormField>
-        <StrandedClutchCardsRefusal error={updateMutation.error} showSportLeague testId={`${testId}-clutch-cards`} />
       </div>
     </DetailEditModal>
   );

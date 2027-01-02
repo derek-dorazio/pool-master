@@ -437,16 +437,16 @@ describe('RootAdminSportsPage', () => {
   });
 
   it.each([
-    ['a league that would be on with no feed', 'SPORT_LEAGUE_NOT_SYNCED', undefined],
-    ['a change a running Clutch Card stands in the way of', 'SPORT_LEAGUE_CLUTCH_CARD_RUNNING', { strandedClutchCards: [], strandedClutchCardTotal: 1 }],
-  ] as const)('stays open and says why when the API refuses %s', async (_what, code, details) => {
+    ['a league that would be on with no feed', 'SPORT_LEAGUE_NOT_SYNCED', undefined, displayString('error.SPORT_LEAGUE_NOT_SYNCED')],
+    ['a change running Clutch Cards stand in the way of', 'SPORT_LEAGUE_CLUTCH_CARD_RUNNING', { strandedClutchCards: { names: ['Masters Clutch Card'], more: 0 } }, 'Clutch Cards still running in this league: Masters Clutch Card. Its'],
+  ] as const)('stays open and says why when the API refuses %s', async (_what, code, details, words) => {
     await openSettings({ ...MLB, isActive: false });
     updateSportLeagueMock.mockResolvedValue({ error: { error: { code, kind: 'CONFLICT', message: 'Refused.', ...(details !== undefined && { details }) } } });
 
     await userEvent.click(await field('isActive'));
     await save();
 
-    await waitFor(() => expect(screen.getByTestId(`${SETTINGS}-message`)).toHaveTextContent(displayString(`error.${code}`)));
+    await waitFor(() => expect(screen.getByTestId(`${SETTINGS}-message`)).toHaveTextContent(words));
     expect(updateSportLeagueMock).toHaveBeenCalledWith(expect.objectContaining({ body: { isActive: true } }));
     expect(await field('isActive')).toBeChecked();
   });

@@ -45,7 +45,7 @@ const OTHER_FEED = { providerLeagueId: '00000000-0000-4000-8000-0000000000d1', p
 function preview(overrides: Partial<SyncProviderChangeDto> = {}) {
   const data: SyncProviderChangeDto = {
     state: 'READY', syncKinds: ['SCORES'], switching: ['SCORES'], covered: ['EVENTS', 'FIELD', 'SCORES'], uncovered: ['ROSTER', 'BOX_SCORES'],
-    blockers: [], openErrorFindings: 0, strandedRankedContests: [], strandedClutchCards: [], strandedClutchCardTotal: 0, remapOffered: false, overrides: [], ...overrides,
+    blockers: [], openErrorFindings: 0, strandedRankedContests: [], strandedClutchCards: { names: [], more: 0 }, remapOffered: false, overrides: [], ...overrides,
   };
   mocks.previewSyncProviderChange.mockResolvedValue({ data });
 }
@@ -245,7 +245,7 @@ describe('A change of provider', () => {
     preview({
       state: 'BLOCKED', blockers: ['REMAP_NOT_FINISHED', 'CLUTCH_CARD_RUNNING'],
       strandedRankedContests: [{ contestId: '00000000-0000-4000-8000-0000000000f1', name: 'Top 25 Saturdays', rankedTopN: 25 }],
-      strandedClutchCards: [{ contestId: '00000000-0000-4000-8000-0000000000f2', name: 'Masters Clutch Card', sportLeagueId: '00000000-0000-4000-8000-0000000000a2', sportLeagueName: 'PGA Tour' }], strandedClutchCardTotal: 4,
+      strandedClutchCards: { names: ['Masters Clutch Card'], more: 3 },
     });
     renderCard();
 

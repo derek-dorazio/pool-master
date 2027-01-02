@@ -220,7 +220,7 @@ export class ApiUnexpectedAnswerError extends Error {
 }
 
 /**
- * A refusal as `errorDetailsOf` (`@poolmaster/contract/error-details`) reads it: its code and
+ * A refusal as `@poolmaster/contract/error-details` reads it: its code and
  * details, from the SDK's `ApiError` or an error envelope; undefined for anything else (#3557).
  */
 export function errorAnswerOf(error: unknown): { code?: string; details?: unknown } | undefined {

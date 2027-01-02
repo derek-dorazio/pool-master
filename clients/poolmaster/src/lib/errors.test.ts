@@ -110,6 +110,15 @@ describe('words filled from the facts a refusal states', () => {
   });
 
   it.each([
+    [{ names: ['Masters Clutch Card'], more: 0 }, 'Masters Clutch Card'],
+    [{ names: ['Masters Clutch Card', 'Open Clutch Card'], more: 0 }, 'Masters Clutch Card and Open Clutch Card'],
+    [{ names: ['A', 'B', 'C'], more: 5 }, 'A, B, C, and 5 more'],
+  ])('joins the names a refusal states into its sentence, with how many more only where there are more: %j', (strandedClutchCards, list) => {
+    const running = new ApiError({ error: { code: 'SPORT_LEAGUE_CLUTCH_CARD_RUNNING', kind: 'CONFLICT', message: 'Refused.', details: { strandedClutchCards } } });
+    expect(extractErrorMessage(running)).toBe(`Clutch Cards still running in this league: ${list}. Its scoring, rating and player tier profiles stay until they finish.`);
+  });
+
+  it.each([
     ['carries no details', undefined],
     ['carries details that do not parse', { ...DETAILS, teamCount: 'one' }],
   ])('says the caller\'s fallback and logs it, never a sentence with a gap, when the answer %s', (_what, details) => {

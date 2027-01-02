@@ -13,7 +13,6 @@ import { createSlottedEvent } from '../../support/slotted-events';
 import { insertTestSportLeague } from '../../support/test-sport-league';
 import { recordStatements } from '../statement-log';
 import { holdTransaction, waitUntilBlockedBy } from '../contest-lock';
-import { errorDetailsOf } from '@poolmaster/contract/error-details';
 import { zErrorEnvelope } from '@poolmaster/contract/sdk/schemas';
 import { STRANDED_CLUTCH_CARDS_NAMED } from '@poolmaster/shared/domain';
 import { asWriteRoute, cleanupTestData, createTestUser, getApp, getAppPrisma, getPrisma, integrationAdapters, integrationOwners, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
@@ -209,7 +208,7 @@ describe('a running Clutch Card and an edit of its league\'s profiles (#3520)', 
 
     const name = (await getPrisma().sportLeague.findUniqueOrThrow({ where: { id: own }, select: { name: true } })).name;
     expect(unfinished).toEqual({
-      contests: [draft, live].sort((a, b) => a.name.localeCompare(b.name)).map((contest) => ({ ...contest, sportLeagueId: own, sportLeagueName: name })),
+      contests: [draft, live].sort((a, b) => a.name.localeCompare(b.name)).map((contest) => ({ ...contest, sportLeagueName: name })),
       total: 2,
     });
   });
@@ -236,7 +235,7 @@ describe('a running Clutch Card and an edit of its league\'s profiles (#3520)', 
 
     const { error } = zErrorEnvelope.parse(response.json());
     expect([response.statusCode, error.code]).toEqual([409, 'SPORT_LEAGUE_CLUTCH_CARD_RUNNING']);
-    expect(errorDetailsOf('SPORT_LEAGUE_CLUTCH_CARD_RUNNING', error)).toEqual({ strandedClutchCards: [expect.objectContaining({ contestId: running.id, name: running.name, sportLeagueId: own })], strandedClutchCardTotal: 1 });
+    expect(error.details).toEqual({ strandedClutchCards: { names: [running.name], more: 0 } });
     expect(await getPrisma().sportLeague.findUniqueOrThrow({ where: { id: own }, select: { platformRatingProfileId: true } })).toEqual(before);
   });
 
@@ -331,7 +330,7 @@ describe('a running Clutch Card and its box scores provider\'s player stats (#35
 
     const { error } = zErrorEnvelope.parse(response.json());
     expect([response.statusCode, error.code]).toEqual([409, 'PROVIDER_CLUTCH_CARD_RUNNING']);
-    expect(errorDetailsOf('PROVIDER_CLUTCH_CARD_RUNNING', error)).toEqual({ strandedClutchCards: [expect.objectContaining({ contestId: running.id, name: running.name, sportLeagueId: own })], strandedClutchCardTotal: 1 });
+    expect(error.details).toEqual({ strandedClutchCards: { names: [running.name], more: 0 } });
     expect(await getPrisma().provider.findFirstOrThrow({ where: { code: ProviderCode.BALLDONTLIE }, select: { hasPlayerStats: true } })).toEqual({ hasPlayerStats: true });
   });
 
@@ -345,9 +344,9 @@ describe('a running Clutch Card and its box scores provider\'s player stats (#35
 
     const { error } = zErrorEnvelope.parse(response.json());
     expect([response.statusCode, error.code]).toEqual([409, 'PROVIDER_SWITCH_NOT_READY']);
-    expect(errorDetailsOf('PROVIDER_SWITCH_NOT_READY', error)).toEqual({
+    expect(error.details).toEqual({
       state: 'BLOCKED', blockers: ['CLUTCH_CARD_RUNNING'],
-      strandedClutchCards: [expect.objectContaining({ contestId: running.id, name: running.name, sportLeagueId: own })], strandedClutchCardTotal: 1,
+      strandedClutchCards: { names: [running.name], more: 0 },
     });
     expect(await getPrisma().sportLeagueSyncProvider.count({ where: { sportLeagueId: own, syncKind: 'BOX_SCORES' } })).toBe(1);
   });

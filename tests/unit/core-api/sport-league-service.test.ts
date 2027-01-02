@@ -413,7 +413,7 @@ describe('SportLeagueService — a running Clutch Card keeps the profiles it nee
     await expect(service.updateSportLeague('sl-pga', { platformRatingProfileId: null }))
       .rejects.toMatchObject({
         code: 'SPORT_LEAGUE_CLUTCH_CARD_RUNNING', message: expect.stringContaining('Masters Clutch Card'),
-        details: { strandedClutchCards: [{ contestId: 'contest-clutch', name: 'Masters Clutch Card', sportLeagueId: 'sl-pga', sportLeagueName: 'PGA Tour' }], strandedClutchCardTotal: 1 },
+        details: { strandedClutchCards: { names: ['Masters Clutch Card'], more: 0 } },
       });
     expect(deps.clutchCards.holdUnfinishedPlayerPickContests).toHaveBeenCalledWith('sl-pga');
     expect(deps.sportLeagues.edit).not.toHaveBeenCalled();

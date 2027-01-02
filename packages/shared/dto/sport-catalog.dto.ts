@@ -65,7 +65,7 @@ import {
 import { ADMIN_SLOT_STATUS_TARGETS } from '../domain/slot-status';
 import { AUTO_RELEASE_DAYS_RANGE } from '../domain/release-checks';
 import { STRANDED_CLUTCH_CARDS_NAMED } from '../domain/clutch-card';
-import { DateTimeSchema, EVENT_NAME_FIELDS } from './common.dto';
+import { DateTimeSchema, EVENT_NAME_FIELDS, NamedFewDtoSchema } from './common.dto';
 import { ProviderLoadExpectationDtoSchema } from './ingestion.dto';
 import { AdminOverrideNamedWhereDtoSchema } from './admin-overrides.dto';
 import { LockProfileChangeConsequenceDtoSchema, SeasonScheduleCompleteConsequenceDtoSchema, SeasonScheduleEntryConsequenceDtoSchema } from './admin-consequence.dto';
@@ -225,21 +225,12 @@ const SyncProviderChangeRankedContestDtoSchema = z.object({
   rankedTopN: z.number().int().min(1).describe('How many ranked teams its games count.'),
 }).describe('A ranked pick\'em contest not yet final that a provider change would leave waiting for a poll that never comes.');
 
-/** A Clutch Card not yet final that a change would leave with no player stats, ratings or tiers (#3536). */
-const StrandedClutchCardDtoSchema = registerSchema('StrandedClutchCardDto', z.object({
-  contestId: z.uuid().describe('The contest (ContestSummaryDto id).'),
-  name: z.string().describe('Its name.'),
-  sportLeagueId: z.uuid().describe('The sport league it is played in.'),
-  sportLeagueName: z.string().describe('That sport league\'s name.'),
-}).describe('A Clutch Card not yet final that a change would leave unable to score, rate or tier its players.'));
-
 /**
  * The Clutch Cards a change would strand (#3557), bounded: the preview of a sync change answers it,
  * and so does each refusal of a change that would strand one, worked out by the same function.
  */
 export const StrandedClutchCardsShape = {
-  strandedClutchCards: z.array(StrandedClutchCardDtoSchema).max(STRANDED_CLUTCH_CARDS_NAMED).describe(`The Clutch Cards not yet final that would lose the player stats, ratings or tiers they need, the first ${String(STRANDED_CLUTCH_CARDS_NAMED)} by name.`),
-  strandedClutchCardTotal: z.number().int().nonnegative().describe('How many such Clutch Cards there are in all, those listed included.'),
+  strandedClutchCards: NamedFewDtoSchema.describe(`The Clutch Cards not yet final that would lose the player stats, ratings or tiers they need: the first ${String(STRANDED_CLUTCH_CARDS_NAMED)} by name, and how many more there are. No names where none would.`),
 };
 
 const SyncProviderChangeDtoSchema = z.object({

@@ -27,7 +27,6 @@ export interface UnfinishedPlayerPickContests {
 export interface UnfinishedPlayerPickContest {
   id: string;
   name: string;
-  sportLeagueId: string;
   sportLeagueName: string;
 }
 
@@ -84,7 +83,7 @@ export class ClutchCardOfferingReader {
     return {
       contests: contests.flatMap(({ id, name, sportLeagueSeasonId }) => {
         const season = seasons.get(sportLeagueSeasonId);
-        return season === undefined ? [] : [{ id, name, sportLeagueId: season.sportLeagueId, sportLeagueName: season.sportLeagueName }];
+        return season === undefined ? [] : [{ id, name, sportLeagueName: season.sportLeagueName }];
       }),
       total,
     };

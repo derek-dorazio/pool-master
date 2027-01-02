@@ -1,6 +1,6 @@
 /**
  * The typed `details` of the error codes that carry them (#3557), each a published component, so
- * the generated contract types them and `errorDetailsOf` (`@poolmaster/contract/error-details`)
+ * the generated contract types them and `@poolmaster/contract/error-details`
  * parses them by code. A code carries details only with a reader of them
  * (`rules/service-rules.md` §7 *Error Handling*); a 400's validation issues are not in this table.
  */

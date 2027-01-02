@@ -425,8 +425,7 @@ describe('sport league handlers', () => {
     expect(preview.body).toMatchObject({
       state: SyncProviderChangeState.BLOCKED, blockers: [SyncProviderChangeBlocker.RANKED_POLL_TOO_SHORT],
       strandedRankedContests: [{ contestId: 'contest-1', name: 'Top 25', rankedTopN: 25 }],
-      strandedClutchCards: [],
-      strandedClutchCardTotal: 0,
+      strandedClutchCards: { names: [], more: 0 },
       overrides: [{ adminOverrideId: 'ov-1', where: { subject: AdminOverrideSubject.GAME, sportEvent: { id: 'e1', name: 'Opening Night', weekName: null }, gameId: 'g1' }, outcome: SyncSwitchOverrideOutcome.FILL_GIVES_WAY_TO_FULL_FEED_VALUE, newProviderValue: SyncSwitchNewProviderValue.AGREES }],
       remapOffered: false,
     });

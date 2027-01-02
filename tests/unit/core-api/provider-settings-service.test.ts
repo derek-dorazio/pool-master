@@ -175,7 +175,7 @@ describe('ProviderSettingsService (#1997)', () => {
       const refused: unknown = await service.updateProvider(PROVIDER_ID, { hasPlayerStats: false }).catch((error: unknown) => error);
       expect(refused).toMatchObject({ code: 'PROVIDER_CLUTCH_CARD_RUNNING'});
       expect(refused instanceof Error ? refused.message : '').toContain('Masters Clutch Card (PGA Tour)');
-      expect(refused).toMatchObject({ details: { strandedClutchCards: [{ contestId: 'c1', name: 'Masters Clutch Card', sportLeagueId: 'sl-PGA Tour', sportLeagueName: 'PGA Tour' }], strandedClutchCardTotal: 1 } });
+      expect(refused).toMatchObject({ details: { strandedClutchCards: { names: ['Masters Clutch Card'], more: 0 } } });
       expect(clutchCards.findUnfinishedPlayerPickContests).toHaveBeenCalledWith(['sl-PGA Tour']);
       expect(clutchCards.holdLeaguesReadingStatsFrom).toHaveBeenCalledWith(PROVIDER_ID);
       expect(table.byCode(ProviderCode.BALLDONTLIE)?.hasPlayerStats).toBe(true);

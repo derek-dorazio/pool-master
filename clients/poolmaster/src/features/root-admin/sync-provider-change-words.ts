@@ -40,11 +40,10 @@ function kindNames(kinds: readonly ProviderSyncKind[]): string {
 }
 
 /** The contests a change would strand, by name, and how many more there are. */
-function strandedLines({ strandedClutchCardTotal, strandedClutchCards, strandedRankedContests }: SyncProviderChangeDto): string[] {
-  const more = strandedClutchCardTotal - strandedClutchCards.length;
+function strandedLines({ strandedClutchCards: { more, names }, strandedRankedContests }: SyncProviderChangeDto): string[] {
   return [
     ...strandedRankedContests.map(({ name, rankedTopN }) => displayString('page.rootAdmin.syncStrandedRanked', { name, top: rankedTopN })),
-    ...strandedClutchCards.map(({ name }) => name),
+    ...names,
     ...(more > 0 ? [displayString('page.rootAdmin.syncStrandedMore', { count: more })] : []),
   ];
 }
