@@ -134,8 +134,8 @@ with a ten-minute floor:
 
 | Job | Usual | Limit |
 |---|---|---|
-| `service-lint (<pass>)` ×5, `service-typecheck`, `service-typecheck-tests (<part>)` ×3 | lint passes not yet measured apart (the five together took 4.6 to 7.9 min in one job); each part of the tests typecheck 0.9 to 1.5 min, each plus ~2 to 3 min of setup (#3674) | 15 |
-| `changes`, `contract-output`, `all-contract-gates`, `service-lint-typecheck` (the aggregate of the jobs above, #3674), `service-unit-tests`, `schema-migration-drift`, `service-build`, `service-mock-provider-build`, health-issue jobs | under 2 min | 10 |
+| `service-lint` (the five lint passes, one step each), `service-typecheck` (the service and browser spec typechecks and the three parts of the tests typecheck, one step each) | lint 6 to 10 min, typecheck 7 to 9 min, each plus about 1 min of setup (35 runs read on 2027-01-01) | 30 |
+| `changes`, `contract-output`, `all-contract-gates`, `service-lint-typecheck` (the aggregate of the two jobs above), `service-unit-tests`, `schema-migration-drift`, `service-build`, `service-mock-provider-build`, health-issue jobs | under 2 min | 10 |
 | `poolmaster-unit-tests` | 2 min | 15 |
 | `service-image-smoke` | not yet measured | 15 |
 | `service-integration-tests (1/6)`–`(6/6)` shards | about 13 min projected (#2441; four hash-split shards reached 22 min by 2026-12-03); re-measure after a few runs | 25 |
@@ -338,11 +338,9 @@ flowchart TD
   CH --> PB
   CH --> EL
   CH --> SD
-  CG --> SL[service-lint ×5]
+  CG --> SL[service-lint]
   CG --> ST[service-typecheck]
-  CG --> STT[service-typecheck-tests ×3]
   SL --> LT[service-lint-typecheck]
-  STT --> LT
   ST --> LT
   CG --> SU[service-unit-tests]
   CG --> SI[service-integration-tests]
@@ -351,9 +349,9 @@ flowchart TD
   CG --> PU[poolmaster-unit-tests]
   CG --> PB[poolmaster-build]
   CG --> EL[poolmaster-browser-e2e-local]
-  LT --> SB[service-build]
-  LT --> MB[service-mock-provider-build]
-  LT --> IS[service-image-smoke]
+  CG --> SB[service-build]
+  CG --> MB[service-mock-provider-build]
+  CG --> IS[service-image-smoke]
 
   SU -->|deploy run only| PI[deploy-publish-images]
   SI --> PI
@@ -384,28 +382,38 @@ flowchart TD
   class DH report
 ```
 
-`contract-output` builds the contract output once and every other job depends on it, directly
-or through `service-lint-typecheck`, so if it fails nothing else runs; `all-contract-gates` then
+`contract-output` builds the contract output once and every other job depends on it, so if it fails nothing else runs; `all-contract-gates` then
 fails in its first step, so the skipped jobs (which a required check counts as passing) cannot let
 a merge through. `all-contract-gates` (`rules:check`, `api:validate`, `test:scripts`) runs beside
 the test jobs rather than ahead of them: on 2026-12-21 to 12-23, 16 PR runs failed in it while it
 still gated everything, skipped every test, and the next push found the test failures. It is
 still a required check, so the merge needs it and the tests alike.
 
-`service-lint-typecheck` is no longer one job's chain of lint then typecheck (#3674). On one
-runner the five ESLint passes and then the three typechecks took 7.7 to 13.1 min (35 runs on
-2026-12-23; lint alone 4.6 to 7.9 min, varying about 1.7x by runner), and PR 3649's run hit the
-15-minute limit mid-typecheck with nothing wrong. Now `service-lint` runs each pass of
-`npm run lint:service` (`lint:service:core-api`, `:packages`, `:tests-unit`,
-`:tests-integration`, `:tests-rest`) as a matrix job of its own, `service-typecheck` runs
-`typecheck:service` and `typecheck:e2e`, `service-typecheck-tests` runs each part of
-`npm run typecheck:tests` (`typecheck:tests:integration`, `:unit`, `:rest`) as a matrix job of its
-own, all in parallel, and
-`service-lint-typecheck` is the job that needs them and is green only when every one succeeded:
-a failed, cancelled or skipped pass fails it (`scripts/service-lint-typecheck.test.mjs`). It
-keeps its name, so it is still the required check in `protect-main` and what the gated jobs
-need. Locally, `npm run lint:service` still runs the five passes in turn, and
+`service-lint-typecheck` is the required check over two jobs that run side by side:
+`service-lint` and `service-typecheck`. It has been through three shapes. As one job's chain of
+lint then typecheck it took 7.7 to 13.1 min on one runner (35 runs on 2026-12-23; lint alone 4.6
+to 7.9 min, varying about 1.7x by runner), and PR 3649's run hit the 15-minute limit
+mid-typecheck with nothing wrong. #3674 made every lint pass and every typecheck part a job of
+its own, nine in all. That was fast on a quiet day and slow on a busy one: the account runs a
+fixed number of jobs at once, each of the nine paid about a minute of setup and waited for a
+runner of its own, and on 2027-01-01 a job waited 15 to 45 min for a runner at busy hours. Now
+`service-lint` runs each pass of `npm run lint:service` (`lint:service:core-api`, `:packages`,
+`:tests-unit`, `:tests-integration`, `:tests-rest`) as a step of its own, and `service-typecheck`
+runs `typecheck:service`, `typecheck:e2e` and each part of `npm run typecheck:tests`
+(`typecheck:tests:integration`, `:unit`, `:rest`) as a step of its own. Each pass is still its
+own process, because each needs most of the heap. Each step runs even when an earlier one
+failed, so one red pass does not hide another, and the job summary names every result. Both
+jobs have a 30-minute limit. `service-lint-typecheck` needs the two jobs and is green only when
+both succeeded: a failed, cancelled or skipped job fails it
+(`scripts/service-lint-typecheck.test.mjs`). It keeps its name, so it is still the required
+check in `protect-main`. Locally, `npm run lint:service` still runs the five passes in turn, and
 `npm run typecheck:tests` the three parts.
+
+`service-build`, `service-image-smoke` and `service-mock-provider-build` start with the test
+suites, as soon as `contract-output` passes. They used to wait on `service-lint-typecheck`,
+which made them a fourth round of waiting for a runner: in two busy runs on 2027-01-01 the tests
+were done at minute 60 and 72 and the run ended at minute 85 and 88. A lint failure no longer
+stops them, which costs about 7 runner minutes on such a run.
 
 The three service test suites run as separate jobs in parallel, each with its own
 Postgres where it needs one, and start as soon as `contract-output` passes —
@@ -443,10 +451,30 @@ documentation-only PR runs `all-contract-gates` and `changes` and nothing else.
 
 | Output | Gates |
 |---|---|
-| `code` | `service-lint-typecheck`, `poolmaster-build`, `poolmaster-browser-e2e-local` |
-| `service` | `service-unit-tests`, `service-integration-tests`, `service-functional-api-tests`, `schema-migration-drift`, and `service-build` / `service-image-smoke` / `service-mock-provider-build` (which also need lint) |
+| `code` | `service-lint-typecheck`, `service-unit-tests`, `poolmaster-build`, `poolmaster-browser-e2e-local` |
+| `service` | `service-integration-tests`, `service-functional-api-tests`, `schema-migration-drift`, and `service-build` / `service-image-smoke` / `service-mock-provider-build` |
 | `client` | `poolmaster-unit-tests` |
 | `batch` | `poolmaster-browser-e2e-local` skips when it is `true` |
+
+`service-unit-tests` runs for every code change, a web-app-only one included (about 4 minutes, no
+database): some of its tests read web-app files (`tests/unit/poolmaster`), and a web-app-only
+change used to skip them.
+
+What a rebuilt page carries beside its web-app files does not turn the service suites on: the web
+rule baselines and the record of baseline raises (`scripts/*-baseline.json`,
+`scripts/retired-names.json`, `scripts/dead-exports.json`, `scripts/baseline-raises.json`), which
+only `rules:check` reads, and a test of a script (`scripts/**.test.mjs`), which only
+`test:scripts` runs; `all-contract-gates` runs both on every pull request.
+
+**For now (Derek 2027-01-02, #3260), the display strings count as web-app words.** A change to
+`packages/contract/display-strings/en-US.ts` or `display-strings-module.ts` (the words and their
+type; the folder's other files are functions the API runs, and still run everything) runs the web jobs, the service lint and typecheck and the
+service unit tests, and not the integration shards, the functional suite or the season suite.
+Nearly every page PR adds its words there. The API's emails read the same strings, so this gives
+something up: a test in one of those three suites that asserts a string's exact words is no longer
+run before the merge. Main's run after the merge plays the first two, and main's next season run
+the third (for now no pull request plays the season suite at all). `WEB_WORDS_FOR_NOW_FILES` in `scripts/ci-changed-areas.mjs` is the one list;
+emptying it goes back.
 
 The rule-scanner baselines listed in `DOC_ONLY_FILES` count as documentation: only `rules:check`
 reads them, and `all-contract-gates` runs that on every PR. A web-app sweep that shrinks one runs
@@ -559,11 +587,11 @@ Adding **files** is a different matter, and #345 Phase 2 PR 1 added 120 of them.
 Measured locally, same machine, back to back: `npm run lint` went from **82.1s**
 (mean of 2 runs) to **92.6s** (mean of 3), **+10.5s / +13%**. The whole of that
 lands on `lint:service`, which is where `tests/**` was added; `lint:webapp` is
-untouched. The cost is on the critical path: four jobs declare
-`service-lint-typecheck` in `needs:` — `service-build`,
+untouched. The cost was on the critical path when this was measured: four jobs declared
+`service-lint-typecheck` in `needs:` (`service-build`,
 `service-mock-provider-build`, `deploy-publish-images` and
-`main-ci-health-issue` — counted from `ci.yml` rather than carried over from
-#345, which cites five on #160's older measurement. It is the price of the test
+`main-ci-health-issue`). The two build jobs no longer do; the deploy and the health
+issue job still do. It is the price of the test
 tree being linted at all; #345 Phase 0 records the incremental-program options
 considered for clawing it back.
 
@@ -1155,7 +1183,7 @@ tests cover service logic in isolation, integration tests exercise
 real database interactions, functional API tests verify the full
 backend stack through the generated SDK, webapp unit tests cover React
 components and hooks, browser E2E tests verify the deployed
-release, the mock contest feed provider has its own suite, and the full-season suite plays a whole season through the API nightly.
+release, the mock contest feed provider has its own suite, and the full-season suite plays a whole season through the API (for now on main, once for every three backend merges).
 
 ### 1. Backend unit (`tests/unit/**/*.test.ts`)
 
@@ -1279,7 +1307,7 @@ release, the mock contest feed provider has its own suite, and the full-season s
 - **Environment:** its own fresh database (`SEASON_DATABASE_URL`, default `poolmaster_season_test`; it refuses any but a local `*_test` one), the real app in a child process, a fake provider vendor over TLS that checks every request and reply against the vendored vendor documents, and an SMTP sink. How it works is [`tests/season/README.md`](../tests/season/README.md).
 - **Scope:** a whole season per contest type, through the API: league, email invites, contests from setups, picks, results through the sync, settlement, a correction's re-settle and the championship year's close. Wiring only; the cases stay in unit suites (`rules/testing-rules.md` §2).
 - **Local command:** `npm run test:season` (builds `@poolmaster/shared` first). Takes several minutes of real time: kickoffs and pick locks run on the clock.
-- **CI:** the stability gate (`rules/architecture-principles.md` §5, move A). The **Season suite gate** workflow (`.github/workflows/season-gate.yml`, calling `.github/workflows/season.yml`) runs it when a pull request into main is opened (not as a draft), again when it is marked ready for review (the pre-merge run: the implementer converts the PR to a draft and marks it ready; like any pull_request run it plays the PR's test merge from the head's last push, so main is pushed in only when a local trial merge with current main conflicts or fails a check), and on each push to main; a push to a pull request starts nothing, so the new head has no `season-suite` check and the ruleset holds the merge until that run (Derek 2026-12-23, #3260; `rules/workflow-rules.md` §6 *The season suite before merge*). It plays the rows when the change touches `packages/core-api/`, `packages/shared/` or `tests/season/` (the classifier's `season` output in `scripts/ci-changed-areas.mjs`; a shared build input or an unclassified path runs it too), and its one summary check, `season-suite`, is required on `main`: green when every row passed or when no row had to run. The row files run in shards (`season-rows (i/N)`), split by each file's measured time in `tests/support/test-file-durations.json` through the same duration sequencer as the integration and functional suites; `scripts/season-shards.mjs` picks the fewest shards whose slowest one holds at most about 12 minutes of rows, so a new row file joins on its own and adds a shard only when the others are full, and a failure names its row in Jest's FAIL line. One job per file, as before, made a PR run about 40 jobs, the account's limit of jobs running at once, so PRs queued behind each other. Rows bring kickoffs forward rather than waiting for them, so the gate takes about as long as its slowest shard, about 12 minutes after `npm ci`. `node scripts/update-test-durations.mjs` measures the season files with the other suites. The **Full-season suite** workflow also runs nightly at 07:17 UTC (about 2:17 AM Eastern; GitHub may start a scheduled run late or skip it) and by hand (`workflow_dispatch`). Run one row locally with `npm run test:season -- tests/season/<row>.season.ts`.
+- **CI:** the stability gate (`rules/architecture-principles.md` §5, move A). The **Season suite gate** workflow (`.github/workflows/season-gate.yml`, calling `.github/workflows/season.yml`) for now (Derek 2027-01-02, #3260; the workflow's opening note names the edits that go back) plays no rows on any pull request: it is one short job whose `season-suite` check reports green on every head and says so. Main plays the rows, below. Before that it ran when a pull request into main was opened (not as a draft), again when it is marked ready for review (the pre-merge run: the implementer converts the PR to a draft and marks it ready; like any pull_request run it plays the PR's test merge from the head's last push, so main is pushed in only when a local trial merge with current main conflicts or fails a check), and on each push to main; a push to a pull request starts nothing, so the new head has no `season-suite` check and the ruleset holds the merge until that run (Derek 2026-12-23, #3260; `rules/workflow-rules.md` §6 *The season suite before merge*). It plays the rows when the change touches `packages/core-api/`, `packages/shared/` or `tests/season/` (the classifier's `season` output in `scripts/ci-changed-areas.mjs`; a shared build input or an unclassified path runs it too), and its one summary check, `season-suite`, is required on `main`: green when every row passed or when no row had to run. The row files run in shards (`season-rows (i/N)`), split by each file's measured time in `tests/support/test-file-durations.json` through the same duration sequencer as the integration and functional suites; `scripts/season-shards.mjs` picks the fewest shards whose slowest one holds at most about 12 minutes of rows, so a new row file joins on its own and adds a shard only when the others are full, and a failure names its row in Jest's FAIL line. One job per file, as before, made a PR run about 40 jobs, the account's limit of jobs running at once, so PRs queued behind each other. Rows bring kickoffs forward rather than waiting for them, so the gate takes about as long as its slowest shard, about 12 minutes after `npm ci`. `node scripts/update-test-durations.mjs` measures the season files with the other suites. The **Full-season suite** workflow is for now the only season run: a push to main starts it, and so does a four-hourly schedule (nightly at 07:17 UTC before; GitHub starts this repository's scheduled runs hours late). Its `main-moved` job (`scripts/season-main-due.mjs`) plays the rows once for every three backend merges (merges whose files the suite covers), after four hours when at least one waits, and always when the last run failed; a newer merge never cancels a run that has started. A failed one raises the scheduled-run alarm whether a push or the schedule started it, and its issue lists the merges since the last green run, newest first. It also runs by hand (`workflow_dispatch`). Run one row locally with `npm run test:season -- tests/season/<row>.season.ts`.
 
 **A dispatched gate run does not clear the merge check.** PR 3736 (2026-12-23) proved it. A `workflow_dispatch` run of `season-gate.yml` on the PR's branch passed every row, and its `season-suite` check run was green on the PR's head commit, in a check suite from GitHub Actions linked to the PR. All 14 required contexts read success and no review thread was open, yet `protect-main` still held the PR as blocked. A PR whose `season-suite` came from a pull_request run read clean. The cause is unknown, and GitHub documents none. So don't retry a dispatch, or a commit status written from a dispatched run, as the pre-merge run. The pre-merge run is the draft and ready-for-review toggle, and the dispatch stays only for diagnosis.
 

@@ -3,7 +3,7 @@ import { Navigate, useParams } from 'react-router';
 import { useAuth } from '@/features/auth/auth-context';
 import { buildManageUserPath } from '@/features/root-admin/manage-navigation';
 import { LoadingState } from '@/features/shared/ui';
-import { MY_ACCOUNT_PATH } from './user-routing';
+import { pathTo } from '@/features/app-shell/navigation/pages';
 
 /**
  * `/users/:userId`: a member's own page is My account, and so is anyone else's, since members
@@ -20,5 +20,5 @@ export function UserPageRedirect() {
   if (user.isRootAdmin && userId !== user.id) {
     return <Navigate replace to={buildManageUserPath(userId)} />;
   }
-  return <Navigate replace to={MY_ACCOUNT_PATH} />;
+  return <Navigate replace to={pathTo('myAccount')} />;
 }

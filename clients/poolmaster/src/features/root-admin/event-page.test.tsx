@@ -518,7 +518,7 @@ describe('Event page Contests tab', () => {
     expect(within(dialog).getByTestId('root-admin-event-contest-dialog-open-contest'))
       .toHaveAttribute('href', '/league/HOOPS/contests/00000000-0000-4000-8000-0000000000c1');
     expect(within(dialog).getByTestId('root-admin-event-contest-dialog-open-league'))
-      .toHaveAttribute('href', '/manage/customers/leagues?league=00000000-0000-4000-8000-0000000000l1');
+      .toHaveAttribute('href', '/manage/customers/leagues?leagues-row=00000000-0000-4000-8000-0000000000l1');
     expect(within(dialog).queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
   });
 

@@ -10,8 +10,8 @@ import { contestReads } from './use-contest-query';
 /**
  * "Send reminder": the commissioner emails the members of teams not entered yet, once. Whether
  * they may now is the contest read's `entryReminder`: the button is held with its reason, which
- * just after one was sent names when the next may go, and beside a plan without entry reminders
- * stands the plan that has them. The API answers how many people it went to, and a refusal shows inside the dialog.
+ * just after one was sent names when the next may go, and beside a plan without this button
+ * stands the plan that has it. The API answers how many people it went to, and a refusal shows inside the dialog.
  */
 export function SendReminderAction({ contest, leagueCode, offer }: {
   contest: Pick<ContestDetailDto, 'id' | 'leagueId'>;

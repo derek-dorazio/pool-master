@@ -49,7 +49,7 @@ describe('EmailUnsubscribePage', () => {
     expect(await screen.findByText('No more live standings emails from any of your leagues.')).toBeInTheDocument();
     expect(screen.getByTestId('email-unsubscribe-done')).toHaveAttribute('data-kind', 'done');
     expect(unsubscribeFromEmailMock).toHaveBeenCalledWith(expect.objectContaining({ query: { token: 'link-token-123' } }));
-    expect(screen.getByRole('link', { name: 'Email notifications' })).toHaveAttribute('href', '/my-account');
+    expect(screen.getByRole('link', { name: 'Email notifications' })).toHaveAttribute('href', '/my-account/emails');
   });
 
   it('says the link doesn\'t work when the API refuses its token', async () => {

@@ -57,8 +57,3 @@ export function useContestTypesCatalogQuery() {
     retry: false,
   });
 }
-
-/** How many contest types sport league sections list together: the number beside a sport on Contest types. */
-export function contestTypeCount(leagues: readonly Pick<ContestTypesCatalogLeague, 'tiles'>[]) {
-  return leagues.reduce((count, league) => count + league.tiles.length, 0);
-}

@@ -168,7 +168,7 @@ export function ManageContestsPage() {
         rowActions={(contest) => finishedContestRowActions(contest, leagueCode)}
         // History's season sits beside History, the view it narrows.
         viewFilter={years.length > 0
-          ? yearPickerProps({ param: HISTORY_YEAR_PARAM, testId: 'manage-contests-history-year', years })
+          ? yearPickerProps({ param: HISTORY_YEAR_PARAM, testId: 'manage-contests-history-year', years: years.map((year) => ({ year })) })
           : undefined}
       />
     );

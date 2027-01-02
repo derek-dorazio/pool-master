@@ -20,10 +20,10 @@ host but the local one and any name not ending `_test`. A run takes several minu
 time. Set `SEASON_LOG_LEVEL=info` to see the app's logs.
 
 The season suite gate (`.github/workflows/season-gate.yml`) runs it on a pull request when it is
-opened and again when it is marked ready before merge, and on each push to main, when the change touches
+opened and again when it is marked ready before merge, and on each push to main (for now: on no pull request, and on main once for every three backend merges; `rules/workflow-rules.md` §6 *The season suite before merge*), when the change touches
 the API, the shared package or the suite (its `season-suite` check is required). It does not run
 on the pushes in between: run the rows your change reaches locally then
-(`rules/workflow-rules.md` §3). It also runs nightly and by hand: the **Full-season suite**
+(`rules/workflow-rules.md` §3). It also runs on that schedule and by hand: the **Full-season suite**
 workflow (`.github/workflows/season.yml`).
 The pre-merge run starts when the PR is converted to a draft and marked ready again (the
 `land-a-pr` skill, Step 2b). Like any pull_request run, it plays the PR merged with main as of the head's last push. CI splits the row files into shards of about 12 minutes each by

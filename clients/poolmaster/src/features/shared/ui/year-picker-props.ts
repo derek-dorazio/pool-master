@@ -1,12 +1,17 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import type { FilterPickerProps } from "./filter-picker";
 
+/** One season the picker offers. */
+export type YearPickerYear = {
+  year: number;
+  /** Whether the league has closed the year, as the API says (#2021): an open one is marked Open. Left out, nothing is said of it. */
+  isClosed?: boolean;
+};
+
 export type YearPickerProps = {
-  /** The years still open, from the API (#2021): each is marked Open. */
-  openYears?: readonly number[];
   testId?: string;
   /** The years offered, in the order shown (newest first). */
-  years: readonly number[];
+  years: readonly YearPickerYear[];
 } & (
   | {
       onChange: (year: number) => void;
@@ -24,9 +29,9 @@ export type YearPickerProps = {
  * the years gives `SectionCard`'s `trailing`.
  */
 export function yearPickerProps(props: YearPickerProps): FilterPickerProps {
-  const { openYears = [], testId, years } = props;
+  const { testId, years } = props;
   const label = displayString('page.shared.yearPickerSeason');
-  const offered = years.map((year) => ({ label: openYears.includes(year) ? `${String(year)} · Open` : String(year), value: String(year) }));
+  const offered = years.map(({ isClosed, year }) => ({ label: isClosed === false ? `${String(year)} · Open` : String(year), value: String(year) }));
   if (props.param !== undefined) {
     return { label, options: offered, param: props.param, testId };
   }
@@ -35,7 +40,7 @@ export function yearPickerProps(props: YearPickerProps): FilterPickerProps {
     label,
     onChange: (year) => onChange(Number(year)),
     options: [
-      ...(years.includes(value) ? [] : [{ label: String(value), value: String(value), hidden: true }]),
+      ...(years.some(({ year }) => year === value) ? [] : [{ label: String(value), value: String(value), hidden: true }]),
       ...offered,
     ],
     testId,

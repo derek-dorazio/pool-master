@@ -20,9 +20,9 @@ import type { StatedRefusal } from "./refusal";
  */
 type Opens =
   /** Another page. `state` is the router's, for a page that needs to know where it was opened from. */
-  | { to: LinkProps["to"]; state?: unknown; onClick?: undefined }
-  /** Something on this page: a dialog it opens, a step it shows. */
-  | { onClick: () => void; to?: undefined; state?: undefined };
+  | { to: LinkProps["to"]; state?: unknown; onClick?: undefined; "aria-expanded"?: undefined }
+  /** Something on this page: a dialog it opens, a step it shows. `aria-expanded` where that is a part of the page, and says whether it is open. */
+  | { onClick: () => void; to?: undefined; state?: undefined; "aria-expanded"?: boolean };
 
 export type NamedButtonProps = Opens & {
   /** The words, where the default one alone does not say enough for the place: "Edit picks", "Create contest", "Back to the league". Keep the button's own word first. */
@@ -40,11 +40,11 @@ export type NamedButtonProps = Opens & {
 type Named = NamedButtonProps & { variant: "primary" | "secondary"; word: string };
 
 /** One drawing for all three, so a link and a press cannot drift apart in look or in what a `refusal` does. */
-function NamedButton({ label, onClick, refusal, state, to, word, ...look }: Named) {
+function NamedButton({ "aria-expanded": isExpanded, label, onClick, refusal, state, to, word, ...look }: Named) {
   const words = label ?? word;
   if (refusal) return <Button {...look} refusal={refusal}>{words}</Button>;
   if (to !== undefined) return <LinkButton {...look} state={state} to={to}>{words}</LinkButton>;
-  return <Button {...look} onClick={onClick}>{words}</Button>;
+  return <Button {...look} aria-expanded={isExpanded} onClick={onClick}>{words}</Button>;
 }
 
 /**

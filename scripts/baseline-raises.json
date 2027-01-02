@@ -6122,6 +6122,12 @@
     },
     {
       "file": "scripts/retired-names.json",
+      "key": "EMAIL_CONTEST_EVENT_CHANGED",
+      "now": 0,
+      "reason": "retired by #4545"
+    },
+    {
+      "file": "scripts/retired-names.json",
       "key": "needsGameChosen",
       "now": 0,
       "reason": "retired by #4419"

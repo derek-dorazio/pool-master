@@ -3819,15 +3819,17 @@ export const LeaguePlanPricingOrder = alphabeticalOrder('LeaguePlanPricing');
  * What a plan can switch on or off (#944), each with the first plan that gets it in
  * PLAN_CONFIG. One per optional email and one per championship or history view.
  * What every league always has (account, security and membership
- * emails, contest results and places) is not here, because no plan can take it away.
+ * emails, a contest's event moved or cancelled, contest results and places) is not here, because no plan can take it away.
  */
 export const PlanFeature = {
   EMAIL_CONTEST_OPENED: 'EMAIL_CONTEST_OPENED',
   EMAIL_CONTEST_ENTRY_COMPLETED: 'EMAIL_CONTEST_ENTRY_COMPLETED',
   EMAIL_CONTEST_RESULTS: 'EMAIL_CONTEST_RESULTS',
-  EMAIL_CONTEST_EVENT_CHANGED: 'EMAIL_CONTEST_EVENT_CHANGED',
   EMAIL_CONTEST_STARTED_SUMMARY: 'EMAIL_CONTEST_STARTED_SUMMARY',
+  /** The reminders that go by themselves before entries close. */
   EMAIL_CONTEST_ENTRY_REMINDER: 'EMAIL_CONTEST_ENTRY_REMINDER',
+  /** The reminder a commissioner sends by hand, with its button (#4545). */
+  EMAIL_CONTEST_ENTRY_REMINDER_SEND: 'EMAIL_CONTEST_ENTRY_REMINDER_SEND',
   EMAIL_CONTEST_STANDINGS: 'EMAIL_CONTEST_STANDINGS',
   EMAIL_EVENT_COMING_UP: 'EMAIL_EVENT_COMING_UP',
   EMAIL_EVENT_READY_FOR_CONTESTS: 'EMAIL_EVENT_READY_FOR_CONTESTS',
@@ -3978,7 +3980,10 @@ export const EmailTemplateKey = {
   SQUAD_OWNER_ADDED: 'SQUAD_OWNER_ADDED',
   CONTEST_ENTRY_COMPLETED: 'CONTEST_ENTRY_COMPLETED',
   CONTEST_STARTED_SUMMARY: 'CONTEST_STARTED_SUMMARY',
+  /** An entry reminder that goes by itself before entries close. */
   CONTEST_ENTRY_REMINDER: 'CONTEST_ENTRY_REMINDER',
+  /** The same reminder sent by a commissioner by hand (#4109), its own email so a plan can have one without the other (#4545). */
+  CONTEST_ENTRY_REMINDER_SEND: 'CONTEST_ENTRY_REMINDER_SEND',
   CONTEST_OPENED: 'CONTEST_OPENED',
   CONTEST_STANDINGS: 'CONTEST_STANDINGS',
   CONTEST_RESULTS: 'CONTEST_RESULTS',
@@ -4562,7 +4567,7 @@ export const EmailSubjectKindOrder = explicitOrder<EmailSubjectKind>({
 export const EntryReminderBlock = {
   /** The contest takes no entries: it has not opened, or its entries have closed. */
   ENTRIES_CLOSED: 'ENTRIES_CLOSED',
-  /** The league's plan leaves entry reminders out. */
+  /** The league's plan leaves the reminder sent by hand out. */
   NOT_IN_PLAN: 'NOT_IN_PLAN',
   /** One was sent for the same slot, and the wait before the next has not passed. */
   SENT_RECENTLY: 'SENT_RECENTLY',
@@ -5352,4 +5357,32 @@ export type EventPageOfferState = (typeof EventPageOfferState)[keyof typeof Even
 export const EventPageOfferStateOrder = explicitOrder<EventPageOfferState>({
   [EventPageOfferState.OPEN]: 0,
   [EventPageOfferState.NOT_YET]: 1,
+});
+
+/** Why an event page's offer cannot be set up as a contest now (#4566), as the event page reads answer it beside the offer's state. */
+export const EventPageOfferRefusal = {
+  /** Its slot has no lock yet, such as a playoff round whose game time is not set. */
+  GAME_TIME_NOT_SET: 'GAME_TIME_NOT_SET',
+  /** Its event is still to open: not released, its field not in, or a bracket's teams not set. */
+  NOT_OPEN_YET: 'NOT_OPEN_YET',
+} as const;
+export type EventPageOfferRefusal = (typeof EventPageOfferRefusal)[keyof typeof EventPageOfferRefusal];
+/** The order the reasons are checked in; the first that applies is the answer. */
+export const EventPageOfferRefusalOrder = explicitOrder<EventPageOfferRefusal>({
+  [EventPageOfferRefusal.GAME_TIME_NOT_SET]: 0,
+  [EventPageOfferRefusal.NOT_OPEN_YET]: 1,
+});
+
+/** Why one league cannot set up an offer it is asked about (#4566): what belongs to the league, as `getContestOfferingAtSlot` answers it and `createContest` refuses by. */
+export const LeagueOfferRefusal = {
+  /** The league runs a contest of the same type and setup on the same slots already. */
+  ALREADY_RUNNING: 'ALREADY_RUNNING',
+  /** The championship year uses all the sports leagues the league's plan allows, and the offer's is not one of them. */
+  SPORTS_LEAGUE_LIMIT_REACHED: 'SPORTS_LEAGUE_LIMIT_REACHED',
+} as const;
+export type LeagueOfferRefusal = (typeof LeagueOfferRefusal)[keyof typeof LeagueOfferRefusal];
+/** The order the reasons are checked in; the first that applies is the answer. */
+export const LeagueOfferRefusalOrder = explicitOrder<LeagueOfferRefusal>({
+  [LeagueOfferRefusal.ALREADY_RUNNING]: 0,
+  [LeagueOfferRefusal.SPORTS_LEAGUE_LIMIT_REACHED]: 1,
 });

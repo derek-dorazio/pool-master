@@ -2,7 +2,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { LeagueRole, LeagueStatus } from '@poolmaster/contract';
+import { LeagueOfferRefusal, LeagueRole, LeagueStatus } from '@poolmaster/contract';
 import { bindApiMocks } from '@/test/msw-api';
 import { buildLeague, buildLeagueMembership, listLeaguesData } from '@/features/leagues/test/fixtures';
 import { buildPlanEntitlements } from '@/features/plans/test/fixtures';
@@ -72,7 +72,7 @@ function primeLeagues(leagues: ReturnType<typeof buildLeague>[], role: LeagueRol
   listLeaguesMock.mockResolvedValue({
     data: listLeaguesData(leagues, leagues.map((league) => buildLeagueMembership({ id: `m-${league.id}`, leagueId: league.id, role }))),
   });
-  getContestOfferingAtSlotMock.mockResolvedValue({ data: { existingContestId: null, sameFormatRunning: [], overPlanCap: false } });
+  getContestOfferingAtSlotMock.mockResolvedValue({ data: { existingContestId: null, sameFormatRunning: [], setUpRefusal: null } });
 }
 
 afterEach(() => {
@@ -138,13 +138,16 @@ describe('Start from an event page', () => {
     primeLeagues([leagueRun('OFFICE'), leagueRun('FAMILY'), capped]);
     // The API answers that FAMILY already has a contest on exactly the offer's slots, and that
     // GOLF's year uses its plan's five, so createContest would refuse it.
-    getContestOfferingAtSlotMock.mockImplementation(({ path, query }: { path: { id: string }; query: { templateId: string; seasonSlotId: string } }) => Promise.resolve({
-      data: {
-        existingContestId: path.id === 'league-FAMILY' && query.templateId === 'template-nfl-squares' && query.seasonSlotId === 'season-slot-nfl-squares' ? 'contest-sq' : null,
-        sameFormatRunning: [],
-        overPlanCap: path.id === 'league-GOLF',
-      },
-    }));
+    getContestOfferingAtSlotMock.mockImplementation(({ path, query }: { path: { id: string }; query: { templateId: string; seasonSlotId: string } }) => {
+      const runsIt = path.id === 'league-FAMILY' && query.templateId === 'template-nfl-squares' && query.seasonSlotId === 'season-slot-nfl-squares';
+      return Promise.resolve({
+        data: {
+          existingContestId: runsIt ? 'contest-sq' : null,
+          sameFormatRunning: [],
+          setUpRefusal: runsIt ? LeagueOfferRefusal.ALREADY_RUNNING : path.id === 'league-GOLF' ? LeagueOfferRefusal.SPORTS_LEAGUE_LIMIT_REACHED : null,
+        },
+      });
+    });
 
     renderStart(SQUARES);
 

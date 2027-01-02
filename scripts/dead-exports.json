@@ -1,6 +1,5 @@
 {
   "$comment": "#2111 -- production exports nothing else uses (dead:<file>#<name>: unused, or read only by tests, stories or fixtures) and, per file, how many exports only their own file uses (own:<file>). Read by scripts/check-dead-exports.mjs in rules:check. Entries only fall: a PR that removes one runs the check with --update, and rules:check:baseline-ratchet refuses a new or raised entry unless scripts/baseline-raises.json declares it. The dead entries are owned by slice tickets (#2004, #2006, #2008, #2014, #2050, #2101); own-file entries drop `export` as files are tidied.",
-  "own:clients/poolmaster/src/features/account/my-account/my-account-page.tsx": 1,
   "own:clients/poolmaster/src/features/billing/plan-price-rows.ts": 1,
   "own:clients/poolmaster/src/features/championships/cup-view.ts": 1,
   "own:clients/poolmaster/src/features/championships/record-book-view.ts": 1,
@@ -47,7 +46,6 @@
   "own:packages/core-api/src/modules/contests/contest-leaderboard-reads.ts": 1,
   "own:packages/core-api/src/modules/contests/leaderboard-etag.ts": 1,
   "own:packages/core-api/src/modules/contests/settle-game-job-requests.ts": 1,
-  "own:packages/core-api/src/modules/customers/customer-service.ts": 1,
   "own:packages/core-api/src/modules/domain-events/domain-event-table.ts": 2,
   "own:packages/core-api/src/modules/email/mail-delivery.ts": 3,
   "own:packages/core-api/src/modules/email/member-link-redaction.ts": 2,
@@ -111,7 +109,7 @@
   "own:packages/shared/dto/email-events.dto.ts": 1,
   "own:packages/shared/dto/email-preferences.dto.ts": 6,
   "own:packages/shared/dto/email-test.dto.ts": 2,
-  "own:packages/shared/dto/event-pages.dto.ts": 6,
+  "own:packages/shared/dto/event-pages.dto.ts": 3,
   "own:packages/shared/dto/events.dto.ts": 31,
   "own:packages/shared/dto/golf-scores.dto.ts": 2,
   "own:packages/shared/dto/history.dto.ts": 22,

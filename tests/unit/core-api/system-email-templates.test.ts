@@ -1,6 +1,7 @@
 import {
   BRAND_COLORS,
   EmailTemplateKey,
+  PRODUCT_NAME,
   ContestResultsKind,
   EntryReceiptKind,
   EntryReminderKind,
@@ -772,12 +773,16 @@ describe('pool-master-98i system email templates', () => {
       const line = 'commissioner sent you this reminder.';
       const data = { ...base, standing: { kind: EntryReminderKind.NOT_ENTERED } } as const;
 
-      const manual = renderSystemEmailTemplate('CONTEST_ENTRY_REMINDER', { ...data, sentByCommissioner: true }, UTC);
+      const manual = renderSystemEmailTemplate('CONTEST_ENTRY_REMINDER_SEND', { ...data, sentByCommissioner: true }, UTC);
+      expect(manual.templateKey).toBe('CONTEST_ENTRY_REMINDER_SEND');
       expect(manual.text).toContain(line);
       expect(manual.html).toContain(line);
 
       const automatic = renderSystemEmailTemplate('CONTEST_ENTRY_REMINDER', data, UTC);
+      expect(automatic.templateKey).toBe('CONTEST_ENTRY_REMINDER');
       expect(automatic.text).not.toContain(line);
+      // The same email but for that one line: nothing else is written twice.
+      expect(manual.subject).toBe(automatic.subject);
       expect(automatic.html).not.toContain(line);
     });
 
@@ -1390,4 +1395,17 @@ describe('the root admin event emails read their words from the display strings'
       expect(message.text).toContain(`${displayString('email.slotResettledAutomatically.openEvent')}: ${resettled.eventAdminUrl}`);
     },
   );
+});
+
+describe('the root admin test email reads its words from the display strings', () => {
+  it('writes the subject, title and both sentences in the display strings\' words', () => {
+    const data = EMAIL_TEMPLATE_FIXTURES.EMAIL_TEST;
+    const message = renderSystemEmailTemplate('EMAIL_TEST', data, UTC);
+    const words = { environment: data.environment };
+
+    expect(message.subject).toBe(displayString('email.emailTest.subject', { product: PRODUCT_NAME, ...words }));
+    expect(message.html).toContain(displayString('email.emailTest.title'));
+    expect(message.text).toContain(displayString('email.emailTest.sent', { name: data.requestedBy, when: 'Oct 23, 2026, 4:20 PM UTC', ...words }));
+    expect(message.text).toContain(displayString('email.emailTest.working'));
+  });
 });
