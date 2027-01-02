@@ -362,6 +362,8 @@ describe('AuthService', () => {
       expect(compare.mock.calls).toHaveLength(1);
       const [password, hash] = expectDefined(compare.mock.calls[0]);
       expect(password).toBe('Password123!');
+      // A whole hash: bcrypt answers a malformed one at once, without doing the work.
+      expect(hash).toHaveLength(60);
       expect(bcrypt.getRounds(hash)).toBe(TEST_PASSWORD_HASH_COST);
       compare.mockRestore();
     });
