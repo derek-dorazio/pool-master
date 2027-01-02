@@ -1,6 +1,7 @@
 /** What a sync write changed, counted for the run ledger and the Activity grid. */
 
-import { SyncWriteDisposition, type ProviderCode, type SyncWriteSubject, AutoWriteDecision } from '@poolmaster/shared/domain';
+import type { ZodError } from 'zod';
+import { SyncRowFailureReason, SyncWriteDisposition, type ProviderCode, type SyncWriteSubject, AutoWriteDecision } from '@poolmaster/shared/domain';
 
 /** The change row of a value whose standing override an automatic write met, by what the write decided. */
 export const OVERRIDE_DISPOSITIONS = {
@@ -10,9 +11,9 @@ export const OVERRIDE_DISPOSITIONS = {
   [AutoWriteDecision.CLOSE_ENTRY_AGREED]: SyncWriteDisposition.ENTRY_AGREED,
 } as const satisfies { readonly [Decision in AutoWriteDecision]: SyncWriteDisposition };
 
-/** What every change row carries, whatever its kind. */
+/** What every change row of a row the sync used carries, whatever its kind. */
 interface SyncWriteRowFacts {
-  disposition: SyncWriteDisposition;
+  disposition: Exclude<SyncWriteDisposition, typeof SyncWriteDisposition.FAILED>;
   providerCode?: ProviderCode;
   externalId?: string;
   participantExternalId?: string;
@@ -23,12 +24,50 @@ interface SyncWriteRowFacts {
 }
 
 /**
+ * A row the provider sent that the sync could not use (#4494), set aside before the write, so the
+ * rest are written. It is made where the row is checked (a provider's adapter, or the check of a
+ * model rule) and becomes the run's FAILED change row as it is.
+ */
+export interface FailedSyncRow {
+  entityType: Exclude<SyncWriteSubject, typeof SyncWriteSubject.ADMIN_OVERRIDE>;
+  disposition: typeof SyncWriteDisposition.FAILED;
+  /** Which kind of problem it was; the web words it. */
+  failureReason: SyncRowFailureReason;
+  /** What was wrong, for a root admin: audit text, never shown as the reason's wording. */
+  error: string;
+  providerCode: ProviderCode;
+  /** The provider's id for the row, where the row could be read that far. */
+  externalId?: string;
+  name?: string;
+}
+
+/** The FAILED row of one that does not read as its schema says: each value that is wrong, and how. */
+export function unreadableRow(row: Pick<FailedSyncRow, 'entityType' | 'externalId' | 'name'>, error: ZodError, providerCode: ProviderCode): FailedSyncRow {
+  return {
+    ...row,
+    disposition: SyncWriteDisposition.FAILED,
+    failureReason: SyncRowFailureReason.UNREADABLE,
+    error: error.issues.map((issue) => `${issue.path.join('.') || 'the row'}: ${issue.message}`).join('; '),
+    providerCode,
+  };
+}
+
+/** What a provider's read of rows answers: the rows that read, and beside them those that did not. */
+export interface FeedRows<Row> {
+  rows: Row[];
+  failedRows: FailedSyncRow[];
+}
+
+/**
  * One row a sync read (#3283 slice 3a): what it did with it, and the row's kind. A NOT_MATCHED row
  * is the provider's alone: it names the provider's id and name, and no row of ours. A row about a
  * root admin's override names the override by its own id beside the row it stands on
  * (`internalId`); no row carries an id of its own, and none is built from its parts.
  */
-export type SyncWriteDetailRow = SyncWriteRowFacts & (
+export type SyncWriteDetailRow = FailedSyncRow | WrittenSyncRow;
+
+/** The change row of a provider's row the sync used, whatever came of it. */
+export type WrittenSyncRow = SyncWriteRowFacts & (
   | { entityType: Exclude<SyncWriteSubject, typeof SyncWriteSubject.ADMIN_OVERRIDE> }
   | { entityType: typeof SyncWriteSubject.ADMIN_OVERRIDE; adminOverrideId: string }
 );
@@ -82,6 +121,9 @@ export function summarizeSyncWriteRows(rows: SyncWriteDetailRow[]): SyncWriteDia
       case 'DELETED':
         summary.deleted += 1;
         break;
+      // Set aside before the write, so it changed nothing; the run's own error count is how many.
+      case 'FAILED':
+        break;
     }
   }
 
@@ -108,4 +150,9 @@ export function syncWriteStats(diagnostics: SyncWriteDiagnostics): Record<string
 export function syncChangedRows(diagnostics: SyncWriteDiagnostics): number {
   const { created, updated, deleted } = diagnostics.summary;
   return created + updated + deleted;
+}
+
+/** The rows of a write that the sync could not use. */
+export function failedRowsOf(diagnostics: SyncWriteDiagnostics): FailedSyncRow[] {
+  return diagnostics.rows.filter((row) => row.disposition === SyncWriteDisposition.FAILED);
 }

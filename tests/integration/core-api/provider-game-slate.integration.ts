@@ -29,6 +29,7 @@ import { dateSyncedSlot } from '../../support/test-slots';
 import { UpcomingStartsService } from '../../../packages/core-api/src/modules/ingestion/upcoming-starts-service';
 import { FED_FACTS } from '../../support/fed-facts';
 import { adaptersOver, seedUnit } from '../../support/adapters-over';
+import { writtenRowsOf } from '../../support/feed-rows';
 
 /** The seeded BALLDONTLIE Provider row the syncs' findings are raised under (#3406). */
 let PROVIDER_ROW_ID: string;
@@ -400,7 +401,7 @@ describe('Provider game slate (#1728)', () => {
     const { event, externalId, game } = await syncedWeek();
     const { providerGames } = integrationSportEventServices();
     const sync = (games: ProviderScheduledGame[]) => providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games });
-    const rowsOf = (written: Awaited<ReturnType<typeof sync>>) => written.writeDiagnostics.rows.map(({ entityType, disposition, externalId: gameExternalId, before, after }) => ({
+    const rowsOf = (written: Awaited<ReturnType<typeof sync>>) => writtenRowsOf(written.writeDiagnostics).map(({ entityType, disposition, externalId: gameExternalId, before, after }) => ({
       entityType, disposition, externalId: gameExternalId, before: before?.['scheduledDate'], after: after?.['scheduledDate'],
     }));
 
@@ -431,7 +432,7 @@ describe('Provider game slate (#1728)', () => {
 
     const dropped = await sync([game('g1', 'Bears', 'Lions', 0)]);
 
-    const rows = dropped.writeDiagnostics.rows.map(({ disposition, externalId: gameExternalId, before }) => [disposition, gameExternalId, before?.['scheduledDate']]);
+    const rows = writtenRowsOf(dropped.writeDiagnostics).map(({ disposition, externalId: gameExternalId, before }) => [disposition, gameExternalId, before?.['scheduledDate']]);
     expect(rows).toEqual(expect.arrayContaining([
       [SyncWriteDisposition.CREATED, 'g1', undefined],
       [SyncWriteDisposition.DELETED, 'g1', KICKOFF.toISOString()],
@@ -891,7 +892,7 @@ describe('Provider game slate (#1728)', () => {
       const listed = new Map<string, ProviderScheduledGame[]>();
       beforeAll(() => getProviderRegistry().register(fakeSportDataProvider({
         providerCode: PROVIDER,
-        getEventDetails: (eventId) => Promise.resolve({ providerCode: PROVIDER, externalId: eventId, sport: Sport.FOOTBALL, idKind: ProviderEventIdKind.EVENT, name: 'Playoffs', startDate: KICKOFF, providerSlots: [], participants: [], games: listed.get(eventId) ?? [] }),
+        getEventDetails: (eventId) => Promise.resolve({ failedRows: [], providerCode: PROVIDER, externalId: eventId, sport: Sport.FOOTBALL, idKind: ProviderEventIdKind.EVENT, name: 'Playoffs', startDate: KICKOFF, providerSlots: [], participants: [], games: listed.get(eventId) ?? [] }),
       })));
       const read = (sportEventId: string, viewer: Parameters<typeof get>[1]) => get(`/api/v1/events/${sportEventId}/unplaced-games`, viewer);
 

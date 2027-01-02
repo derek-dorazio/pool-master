@@ -249,9 +249,9 @@ function WaiveChosenFindingDialog({ row, first, onClose }: { row: UpcomingStartR
 }
 
 /**
- * The Structure tab's own slot dialogs, opened from a slot's line: Set window opens the slot to
+ * The Season tab's own slot dialogs, opened from a slot's line: Set window opens the slot to
  * read with Edit for its window, Confirm games its feed games to tick. Each reads the league's
- * Seasons for the slot as the Structure tab shows it; the watch's own row carries the league's time
+ * Seasons for the slot as the Season tab shows it; the watch's own row carries the league's time
  * zone. Closing reads the watch again.
  */
 export function UpcomingSlotDialog({ kind, onClose, slot }: { kind: 'window' | 'games'; onClose: () => void; slot: UpcomingStartSlot }) {

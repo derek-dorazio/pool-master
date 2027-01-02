@@ -15,7 +15,7 @@ import {
   formatNumber,
   useDisplayPreferences,
 } from '@/features/shared/ui';
-import { LifecyclePanel, type LifecycleStat } from './lifecycle-panel';
+import { LifecyclePanel, type LifecycleStat } from './components';
 import { OpenContestAction } from './open-contest-action';
 import { PickPreviewAction } from './pick-preview-dialog';
 import { getContestReadinessChecks } from './contest-readiness';

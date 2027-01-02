@@ -16,7 +16,7 @@ function renderNotice(seasons: Array<Pick<SportLeagueSeasonDto, 'name' | 'slotsN
   const wrapper = ({ children }: { children: ReactNode }) => (
     <QueryClientProvider client={queryClient}><MemoryRouter>{children}</MemoryRouter></QueryClientProvider>
   );
-  return render(<SlotDatesNotice sportLeagueId="league-1" structurePath="/manage/sports/football/leagues/league-1/structure" />, { wrapper });
+  return render(<SlotDatesNotice sportLeagueId="league-1" seasonPath="/manage/sports/football/leagues/league-1/season" />, { wrapper });
 }
 
 describe('seasonsNeedingDatesText', () => {
@@ -27,11 +27,11 @@ describe('seasonsNeedingDatesText', () => {
 });
 
 describe('SlotDatesNotice', () => {
-  it('warns while a Season has slots that need dates, naming it, with a link to the Structure tab', () => {
+  it('warns while a Season has slots that need dates, naming it, with a link to the Season tab', () => {
     renderNotice([season('2027-28', 2)]);
 
     expect(screen.getByTestId('root-admin-league-slot-dates-notice')).toHaveTextContent('2027-28 (2)');
-    expect(screen.getByTestId('root-admin-league-slot-dates-open')).toHaveAttribute('href', '/manage/sports/football/leagues/league-1/structure');
+    expect(screen.getByTestId('root-admin-league-slot-dates-open')).toHaveAttribute('href', '/manage/sports/football/leagues/league-1/season');
   });
 
   it('shows nothing once no Season has slots that need dates', () => {

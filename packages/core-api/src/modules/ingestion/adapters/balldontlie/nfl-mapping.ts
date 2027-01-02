@@ -141,6 +141,7 @@ export function toNflSlotDetail(sport: Sport, eventId: string, games: readonly N
     ...toNflGamesEvent(sport, eventId, games),
     participants: toNflFieldParticipants(sport, games),
     games: toNflScheduledGames(games),
+    failedRows: [],
   };
 }
 
@@ -154,6 +155,7 @@ export function toNflPostseasonDetail(sport: Sport, eventId: string, games: read
     ...toNflGamesEvent(sport, eventId, games),
     participants,
     games: toNflPostseasonGames(games, new Set(participants.map((team) => team.externalId))),
+    failedRows: [],
   };
 }
 

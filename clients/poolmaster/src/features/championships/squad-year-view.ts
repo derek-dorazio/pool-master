@@ -1,6 +1,6 @@
 import { type CupTrophy, TrophyKind } from '@poolmaster/contract';
 import { displayString, enumLabel, type DisplayStringKey } from '@poolmaster/contract/display-strings';
-import type { ChampionshipPlaceDto, SquadChampionshipDto, SquadCupDto, SquadTrophyDto, SquadYearLineDto } from '@/lib/api';
+import type { ChampionshipPlaceDto, SquadChampionshipDto, SquadCupDto, SquadYearLineDto } from '@/lib/api';
 import { historyYearTitle } from './championship-view';
 import { formatCupPoints, formatCupPointsCount, formatPlace } from '@/features/shared/ui';
 
@@ -42,9 +42,17 @@ export function describeSquadCup(cup: SquadCupDto, locale: string): string {
   return cup.standing.trophy === null ? line : `${line} · ${enumLabel('CupTrophy', cup.standing.trophy)}`;
 }
 
-/** Whether a trophy is a league championship's, for its icon and link. */
-export function isChampionshipTrophy(trophy: SquadTrophyDto): boolean {
-  return trophy.kind === TrophyKind.CHAMPIONSHIP;
+/** A trophy's icon tone: a league championship's stands out from a cup's. */
+export const TROPHY_TONE: Readonly<Record<TrophyKind, 'muted' | 'accent'>> = {
+  [TrophyKind.CHAMPIONSHIP]: 'accent',
+  [TrophyKind.CUP]: 'muted',
+};
+
+/** The place the address narrows a team's year to (`?place=`), only one its finish matrix row has; else null. */
+export function parseTeamPlace(search: URLSearchParams, championship: SquadChampionshipDto | null): number | null {
+  const place = Number(search.get('place'));
+  // The API sends one count per place of the finish matrix.
+  return Number.isInteger(place) && place >= 1 && place <= (championship?.standing.finishes.length ?? 0) ? place : null;
 }
 
 /** A cup won with a trophy, as the year line says it: one sentence per trophy, so no label's case is changed (#1993). */

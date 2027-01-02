@@ -34,8 +34,8 @@ import { toLeaguePlanUsageResponse } from '../../mappers/plans.mapper';
 import { planChangePreviews } from '../plans/plan-change-preview';
 import type { PlanEntitlementsService } from '../plans/plan-entitlements-service';
 import type { ContestEntryStandingService } from './entry-standing';
-import type { ContestDetail, ContestService, ContestViewer } from './service';
-import type { EntryReminderOffer, EntryReminderSends } from '../notifications/entry-reminder-sends';
+import type { ContestService, ContestViewer } from './service';
+import type { EntryReminderSends } from '../notifications/entry-reminder-sends';
 import {
   type ContestManagementService,
 } from '../contest-management/service';
@@ -61,11 +61,6 @@ export function createGetContestEntryStandingHandler(entryStandings: ContestEntr
     logger.info({ contestId, entryId, contestSeasonSlotId, viewerUserId }, 'contest entry standing route completed');
     return standing;
   };
-}
-
-/** A commissioner's offer of the contest's entry reminder (#4109); null for a viewer who does not manage it, for whom nothing is read. */
-function entryReminderOfferOf(entryReminderSends: Pick<EntryReminderSends, 'offerOf'>, detail: ContestDetail): Promise<EntryReminderOffer | null> {
-  return detail.canManage ? entryReminderSends.offerOf(detail.contest, detail.entriesOpen) : Promise.resolve(null);
 }
 
 /** The contest route handlers; each calls `ContestService`, and the contest page `EntryReminderSends` for its commissioner's offer, and holds no rule of its own. */
@@ -126,7 +121,7 @@ export function createContestHandlers(contestService: ContestService, entryRemin
       myEntryCount: detail.myEntryIds.length,
     }, 'contest get route completed');
     // A commissioner's offer of the entry reminder (#4109): a member's page asks nothing about it.
-    return reply.send(toContestResponse(detail, await entryReminderOfferOf(entryReminderSends, detail)));
+    return reply.send(toContestResponse(detail, await entryReminderSends.offerOf(detail)));
   }
 
   async function getContestStatus(
@@ -355,7 +350,7 @@ export function createCreateContestHandler(
       }
       logger.info({ contestId, leagueId: request.params.id }, 'contest create route completed');
       reply.code(201);
-      return toContestResponse(created, await entryReminderOfferOf(entryReminderSends, created));
+      return toContestResponse(created, await entryReminderSends.offerOf(created));
     } catch (error) {
       logger.error({ leagueId: request.params.id, err: error }, 'contest create route failed');
       throw error;

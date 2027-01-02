@@ -11,7 +11,7 @@ import type {
   SportLeagueSlotDefinitionDto,
 } from '@/lib/api';
 
-/** One slot definition on the Structure tab's grid, with the phase and competition it is in (#2153). */
+/** One slot definition on its grid, with the phase and competition it is in (#2153). */
 export type SlotDefinitionRow = SportLeagueSlotDefinitionDto & { phase: LeaguePhase; competitionCode: string };
 
 /**
@@ -50,7 +50,7 @@ export function mappingText(mapping: SlotProviderMappingDto): string {
   return `${mapping.providerName} ${mapping.providerLeagueCode} · ${on}`;
 }
 
-/** One Season slot on the Structure tab's grid, with its Season, phase and competition. */
+/** One Season slot on its grid, with its Season, phase and competition. */
 export type SeasonSlotRow = SportLeagueSeasonCompetitionSlotDto & { seasonId: string; seasonName: string; phase: LeaguePhase; competitionCode: string };
 
 /** Every Season's slots, in the order the API gave them: Seasons latest first, then phases, competitions and slots in play order. */

@@ -6,17 +6,11 @@ import {
   type HowToPlayCatalogResponse,
 } from '@/lib/api';
 
-/**
- * How to Play's sports (#3977), as the API groups and orders them: each sport with its formats,
- * then each of its sport leagues with its own, one setup per format. The page shows it as sent.
- */
-export type HowToPlayCatalogSport = HowToPlayCatalogResponse['sports'][number];
-
-/** A sport league on How to Play: its name, URL segment (`?sport=golf&league=pga`) and formats. */
-export type HowToPlayCatalogLeague = HowToPlayCatalogSport['leagues'][number];
+/** One way to play across every sport: the setup that shows it, and the sports and leagues that offer it. */
+export type HowToPlayWay = HowToPlayCatalogResponse['waysToPlay'][number];
 
 /** One format on How to Play, a sport's or a sport league's: the setup that shows it. */
-export type HowToPlayTile = HowToPlayCatalogSport['tiles'][number];
+export type HowToPlayTile = HowToPlayCatalogResponse['sports'][number]['tiles'][number];
 
 /**
  * Contest types' sports (#3977), as the API groups and orders them: each sport's sport leagues,
@@ -34,17 +28,23 @@ export type ContestTypeTile = ContestTypesCatalogLeague['tiles'][number];
 export type ContestCatalogSetup = HowToPlayTile['featured'];
 
 /**
- * How to Play's contest types: one read for everyone, signed in or not. Don't use for: a league's
- * Contest types page, which lists every setup (`useContestTypesCatalogQuery`), or what a contest
- * is made from (Create contest reads its event's choices).
+ * How to Play's contest types: one read for everyone, signed in or not. Each sport's number of ways
+ * to play is the sport chooser's `count`. Don't use for: a league's Contest types page, which lists
+ * every setup (`useContestTypesCatalogQuery`), or what a contest is made from (Create contest reads
+ * its event's choices).
  */
 export function useHowToPlayCatalogQuery() {
   return useQuery({
     ...getHowToPlayCatalogOptions(),
-    select: (answer: HowToPlayCatalogResponse) => answer.sports,
-    retry: false,
+    select: ({ sports, waysToPlay }: HowToPlayCatalogResponse) => ({
+      sports: sports.map((sport) => ({ ...sport, count: sport.contestTypeCount })),
+      waysToPlay,
+    }),
   });
 }
+
+/** How to Play's answer as the page takes it. */
+export type HowToPlayCatalog = NonNullable<ReturnType<typeof useHowToPlayCatalogQuery>['data']>;
 
 /**
  * A league's Contest types page: every setup of every switched-on sport league, one read for

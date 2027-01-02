@@ -36,7 +36,7 @@ import type {
 import type { ProviderRegistry } from './core/provider-registry';
 import type { SportDataProvider } from './core/provider-interface';
 import { SyncOrchestrator, type EventSyncKind } from './core/sync-orchestrator';
-import { ProviderSyncRunLedger } from './persistence/provider-sync-run-ledger';
+import type { ProviderSyncRunLedger } from './persistence/provider-sync-run-ledger';
 import type { JobWake, OwnRequestJobs } from '../background-jobs/background-job-queue';
 import { eventSyncJob, EventSyncOf } from './event-sync-job-requests';
 import type { ProviderWebhookSwitch } from './provider-webhook-switch';
@@ -135,7 +135,8 @@ export interface IngestionServiceDependencies {
   jobHistory: Pick<BackgroundJobRepository, 'countByScope'>;
   now: Clock;
   syncOrchestrator?: Pick<SyncOrchestrator, 'normalizeRequest'>;
-  syncRunLedger?: ProviderSyncRunLedger;
+  /** Records the runs a Sync now submits. */
+  syncRunLedger: Pick<ProviderSyncRunLedger, 'createSubmissionsWithJob'>;
   /** Queues the job that runs a manual event sync's submitted runs (#1441). */
   syncNowJobs: OwnRequestJobs & JobWake;
   logger?: FastifyBaseLogger;
@@ -156,7 +157,7 @@ export class IngestionService {
   private readonly jobHistory: Pick<BackgroundJobRepository, 'countByScope'>;
   private readonly now: Clock;
   private readonly syncOrchestrator: Pick<SyncOrchestrator, 'normalizeRequest'>;
-  private readonly syncRunLedger: ProviderSyncRunLedger;
+  private readonly syncRunLedger: Pick<ProviderSyncRunLedger, 'createSubmissionsWithJob'>;
   private readonly syncNowJobs: OwnRequestJobs & JobWake;
   private readonly logger?: FastifyBaseLogger;
 
@@ -173,7 +174,7 @@ export class IngestionService {
     this.syncNowJobs = deps.syncNowJobs;
     this.logger = deps.logger;
     this.syncOrchestrator = deps.syncOrchestrator ?? new SyncOrchestrator({ now: deps.now });
-    this.syncRunLedger = deps.syncRunLedger ?? new ProviderSyncRunLedger(deps.syncRuns, deps.now, deps.logger);
+    this.syncRunLedger = deps.syncRunLedger;
   }
 
   // -------------------------------------------------------------------------

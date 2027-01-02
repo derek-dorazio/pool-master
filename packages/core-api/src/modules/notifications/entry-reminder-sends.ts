@@ -53,11 +53,12 @@ export class EntryReminderSends {
 
   /**
    * Whether the contest page offers its commissioner "Send reminder": what is cheap to know, so not
-   * whether anyone is left to remind, which the send answers. `entriesOpen` is the page's own answer.
-   * Don't use for: a member's page, which offers no reminder and so asks nothing.
+   * whether anyone is left to remind, which the send answers. Null, with nothing read, for a viewer
+   * who does not manage the contest and while it takes no entries, when there is nothing to offer.
    */
-  offerOf(contest: ContestWithCoverage, entriesOpen: boolean): Promise<EntryReminderOffer> {
-    return this.offerFor(contest, entriesOpen ? manualReminderSlotOf(contest, this.deps.now()) : null);
+  async offerOf({ contest, canManage, entriesOpen }: { contest: ContestWithCoverage; canManage: boolean; entriesOpen: boolean }): Promise<EntryReminderOffer | null> {
+    if (!canManage || !entriesOpen) return null;
+    return this.offerFor(contest, manualReminderSlotOf(contest, this.deps.now()));
   }
 
   /**

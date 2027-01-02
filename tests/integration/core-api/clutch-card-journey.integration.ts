@@ -50,6 +50,7 @@ import { integrationOwners,
   withoutJsonBodyHeaders, integrationAdapters, integrationBoxScoreScoring, integrationSyncFindings } from '../helpers';
 import { createSlottedEvent } from '../../support/slotted-events';
 import { JOB_UNIT_OF_WORK } from '../../support/system-config';
+import { allRead } from '../../support/feed-rows';
 
 const YEAR = 2026;
 const TEAMS = 4;
@@ -202,7 +203,7 @@ async function feedBoxScores(playoff: Playoff, boxScores: readonly [StatGame, St
     now: () => new Date(),
     sportLeagues: integrationAdapters(appPrisma).sportLeagueSyncs,
     sportEvents: eventsReadBy(playoff.feedTag),
-    boxScoreSource: { listBoxScores: async () => lines },
+    boxScoreSource: { listBoxScores: async () => allRead(lines) },
     stats: integrationOwners(appPrisma).events.gamePlayerStats,
     overrides: integrationAdapters(appPrisma).adminOverrides,
     findings: integrationSyncFindings(appPrisma),

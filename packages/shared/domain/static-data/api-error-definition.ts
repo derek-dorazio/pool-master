@@ -184,7 +184,6 @@ export const API_ERROR_DEFINITIONS = {
   GAME_KICKOFF_FED: { code: 'GAME_KICKOFF_FED', description: 'The feed already sends the game\'s kickoff with a time, so one cannot be filled in.', kind: ApiErrorKind.CONFLICT, retryable: false },
   GAME_KICKOFF_GAME_NOT_FOUND: { code: 'GAME_KICKOFF_GAME_NOT_FOUND', description: 'The game a kickoff entry names is not in the event.', kind: ApiErrorKind.NOT_FOUND, retryable: false },
   GAME_NOT_UNDER_WAY: { code: 'GAME_NOT_UNDER_WAY', description: 'The game has not started, so it takes no score.', kind: ApiErrorKind.CONFLICT, retryable: false },
-  GAME_ROUND_NOT_IN_SLOT: { code: 'GAME_ROUND_NOT_IN_SLOT', description: 'A provider game names a round its slot does not have, so the provider\'s games were not written.', kind: ApiErrorKind.VALIDATION, retryable: false },
   GAME_STATUS_INVALID: { code: 'GAME_STATUS_INVALID', description: 'The status is not one a root admin may set on the game.', kind: ApiErrorKind.VALIDATION, retryable: false },
   INTERNAL_ERROR: { code: 'INTERNAL_ERROR', description: 'An unexpected failure inside the API. The cause is in the log, never in the answer.', kind: ApiErrorKind.INTERNAL, retryable: true },
   INVALID_CREDENTIALS: { code: 'INVALID_CREDENTIALS', description: 'The sign-in\'s username, email or password does not match an account.', kind: ApiErrorKind.NOT_SIGNED_IN, retryable: false },
