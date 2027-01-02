@@ -46,7 +46,7 @@ export interface MatchRowCreate {
   /** The Game's id at a provider, under its league's mapping of the provider (#2678). */
   providerMapping?: { providerCode: ProviderCode; externalId: string };
   /**
-   * `'queued'` leaves the lock-time job queued rather than run, so the Game and its slot hold no
+   * `'queued'` leaves the locks not worked out, so the Game and its slot hold no
    * lock yet: for a test of that job's first run. Left out, the job runs and they lock.
    */
   locks?: 'queued';
@@ -107,7 +107,7 @@ export async function createMatchRow(prisma: PrismaClient, input: MatchRowCreate
   }])));
   const game = await prisma.sportEventRoundMatchGame.findFirstOrThrow({ where: { sportEventRoundMatchId: id, gameNumber: 1 } });
   if (providerMapping) await mapGameAtProvider(prisma, game, providerMapping.externalId, providerMapping.providerCode);
-  // The Game and its slot lock from its kickoff, as the lock-time job a Game write queues locks them (#3078).
+  // The Game and its slot lock from its kickoff, as the lock-time step of a Game write locks them (#3078).
   if (locks !== 'queued') await refreshEventLockRows(prisma, [sportEventId]);
   if (inProgress && !result) {
     await seedUnit(prisma, async () => matches.applyStatuses([{ id, status: MatchStatus.IN_PROGRESS }]));
