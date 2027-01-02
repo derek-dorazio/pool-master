@@ -3789,7 +3789,6 @@ export const enUS = {
       howToPlayWays_other: '{{n}} ways to play',
       howToPlayWaysIn_one: '{{n}} way to play {{playing}}',
       howToPlayWaysIn_other: '{{n}} ways to play {{playing}}',
-      contestTypesLoading: 'Loading contest types...',
       headlineSignIn: 'Make every game day count.',
       headlineHowToPlayClosing: 'Every game day, done right.',
       headlineJoinLeague: 'Join {{league}}',
