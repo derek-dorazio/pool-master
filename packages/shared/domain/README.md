@@ -39,7 +39,8 @@ are covered by the `sports/` row, not one row each.
 | An account's status: whether it is active (A9), and who may move it to which status | `user-status.ts` | `isActiveAccount`, `isSuspendedAccount`, `userStatusMoveAllowed`; never a status comparison in core-api |
 | What an account that is not active is limited to, and whether its own user can inactivate, reactivate or delete it (#4385, #4392) | `user-status.ts` | `accountLimitOf`, `canInactivateOwnAccount`, `canReactivateOwnAccount`, `isDeletableAccount`; the web app reads `accountLimit`, `canInactivate`, `canReactivate` and `canDelete` off `UserDto` |
 | A league's structure (phase and slot definitions) in order | `sport-league-structure.ts` | `orderSportLeagueStructure`, `compareSlotDefinitions` |
-| Seasons: the current Season, the previous Season ("last year's"), which to sync, event dates from slots | `sport-league-seasons.ts` | `currentSeasonOf`, `previousSeasonIds`, `seasonsToSync`, `eventDatesFromSlots` |
+| Seasons: the current Season, the previous Season ("last year's"), which to sync, event dates from slots, which slots still need their dates | `sport-league-seasons.ts` | `currentSeasonOf`, `previousSeasonIds`, `seasonsToSync`, `eventDatesFromSlots`, `slotNeedsDates`, `slotDatesNeededOf` |
+| How often a sync runs, read from what the schedule stores: its unit, how many of it, and the same in seconds | `sync-interval.ts` | `syncIntervalOf`; the scheduler waits by it and the schedule's answer says it, never a second reading of `intervalMinutes` or `intervalSeconds` |
 | A sport league's setup checks: each check's verdict, action and target, judged by its one function before switch-on and by the open findings of its home kinds after | `sport-league-setup-checks.ts` | `sportLeagueSetupChecksOf`; which check a finding kind is, and the action that fixes it, is the kind's own (`ProviderSyncFindingKindDefinition.setupCheck`) |
 | A slot's periods (quarters, innings) | `slot-periods.ts` | `slotPeriodsOf` |
 | What the games a contest covers are like, for its rules sentence: whether a match can finish level, and the periods they share | `contest-games.ts` | `canMatchEndTied`, `contestGamesOf` |
@@ -99,7 +100,7 @@ are covered by the `sports/` row, not one row each.
 | A called-off round (counts for nobody): a field round's FIELD Match, any round by its Matches | `match-status.ts` | `isRoundCalledOff`, `isRoundOfMatchesCalledOff` (#3679) |
 | A Game that is overdue | `game-overdue.ts` | `gameOverdueExpectedEnd` |
 | A start that is missing or late (slot with no start, Game with no kickoff, slot started with no games) | `start-watch.ts` | `slotStartDueAt`, `isNextGameToPlay`, `slotGamesNotPlacedHolds` |
-| Where a start on Upcoming starts stands, and what a root admin can do about it | `start-watch.ts` | `startWatchStateOf`, `slotStartWatchActionsOf`, `gameStartWatchActionsOf`, `startWatchWindowOf` |
+| Where a start on Upcoming starts stands, and what a root admin can do about it | `start-watch.ts` | `startWatchStateOf`, `slotStartWatchActionsOf`, `gameStartWatchActionsOf`, `startWatchWindowOf`, `needsLookNow`, `startWatchStateCountsOf` |
 | A participant's current round | `latest-participant-round.ts` | `latestParticipantRound` |
 | An event's opening round (lowest round among its games) | `opening-round.ts` | `openingRoundNumber` |
 | The round a set of games is on (lowest with a game still to be decided, #4389) | `opening-round.ts` | `currentRoundNumber` |
