@@ -75,7 +75,7 @@ export {
   type PlaceRow,
 } from "./format";
 export { rowCountText } from "./row-count-text";
-export { browserLocale, browserTimeZone, timeZoneLabel } from "./time-zone-options";
+export { browserLocale, browserTimeZone } from "./time-zone-options";
 export { TimeZoneSelect } from "./time-zone-select";
 export { EnumBadge } from "./enum-badge";
 export { FactValue } from "./fact-kinds";

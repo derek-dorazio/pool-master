@@ -31,7 +31,7 @@ export function timeZoneOptions(current?: string | null): { us: TimeZoneOption[]
 }
 
 /** A zone's name on screen: a US zone's everyday name, such as "Eastern (New York)", else its id spaced out. */
-export function timeZoneLabel(zone: string): string {
+function timeZoneLabel(zone: string): string {
   return US_TIME_ZONES.find((option) => option.value === zone)?.label ?? zone.replaceAll("_", " ");
 }
 

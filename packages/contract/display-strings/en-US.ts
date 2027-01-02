@@ -3546,7 +3546,6 @@ export const enUS = {
       preferencesPreferencesSaved: 'Preferences saved',
       profileProfileSaved: 'Profile saved',
       signInPasswordChanged: 'Password changed',
-      useSectionSaving: 'Saving...',
       accountEnterEmailToConfirm: 'Enter {{email}} exactly to confirm.',
       profileFirstName: 'First name',
       profileLastName: 'Last name',

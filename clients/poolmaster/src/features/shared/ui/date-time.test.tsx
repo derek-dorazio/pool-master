@@ -13,7 +13,7 @@ import {
   toDateTimeLocalValue,
   type DisplayPreferences,
 } from "./date-time-format";
-import { timeZoneLabel } from "./time-zone-options";
+import { timeZoneOptions } from "./time-zone-options";
 import { DisplayPreferencesContext } from "./display-preferences";
 
 /** A member in US Eastern writing en-US with the locale's clock, as the API answers a member with no zone or locale set. */
@@ -169,9 +169,10 @@ describe("localeDisplayName", () => {
   });
 });
 
-describe("timeZoneLabel", () => {
+describe("timeZoneOptions", () => {
   it("calls a US zone by its everyday name and spaces out any other zone's id", () => {
-    expect(timeZoneLabel("America/Chicago")).toBe("Central (Chicago)");
-    expect(timeZoneLabel("America/Argentina/Buenos_Aires")).toBe("America/Argentina/Buenos Aires");
+    const { us, other } = timeZoneOptions("America/Argentina/Buenos_Aires");
+    expect(us).toContainEqual(expect.objectContaining({ value: "America/Chicago", label: "Central (Chicago)" }));
+    expect(other).toContainEqual({ value: "America/Argentina/Buenos_Aires", label: "America/Argentina/Buenos Aires" });
   });
 });
