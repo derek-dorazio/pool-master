@@ -430,6 +430,27 @@ describe('SquaresService claiming boxes', () => {
     expect(board.entries.map((entry) => entry.entryName)).toContain('Erin');
   });
 
+  it('states whom each viewer claims for: their own entry, else the grid\'s first for a commissioner, else none (#4683)', async () => {
+    const context = setup();
+    const carol = context.actor('Carol');
+    const opensOn = async (actor: SquaresActor) => (await context.service.getBoard(context.contest.id, actor)).claimOpensOnEntryId;
+
+    // A member with an entry claims for it, not for the grid's first (Alice's).
+    expect(await opensOn(context.actor('Bob'))).toBe(context.bob.id);
+    // A commissioner with no entry starts on the grid's first; a member with none is offered none.
+    expect(await opensOn(carol)).toBe(context.alice.id);
+    const dana = context.world.addUser({ email: 'dana@example.com' });
+    context.world.addMember(context.contest.leagueId, dana.id);
+    expect(await opensOn({ userId: dana.id, isRootAdmin: false })).toBeNull();
+
+    // With an entry of their own, a commissioner starts there, on a claim's answer too.
+    const squad = context.world.addSquad(context.contest.leagueId, 'Carol\'s Squares');
+    context.world.addSquadMember(squad.id, carol.userId);
+    context.world.entries.set('entry-carol', { ...context.bob, id: 'entry-carol', squadId: squad.id, name: 'Carol' });
+    expect(await opensOn(carol)).toBe('entry-carol');
+    expect((await context.service.claim(context.contest.id, 0, 0, context.bob.id, carol)).claimOpensOnEntryId).toBe('entry-carol');
+  });
+
   it('hides a draft contest from members, as if it did not exist, but shows it to the commissioner', async () => {
     const context = setup({ status: ContestStatus.DRAFT });
     await expectRefused(context.service.getBoard(context.contest.id, context.actor('Alice')), 'CONTEST_NOT_FOUND');
@@ -548,7 +569,9 @@ describe('SquaresService drawing the numbers', () => {
     const board = await context.service.draw(context.contest.id, context.actor('Carol'));
     await expectRefused(context.service.draw(context.contest.id, context.actor('Carol')), 'SQUARES_ALREADY_DRAWN');
 
-    expect(context.receipts.map((drawn) => drawn.board)).toEqual([board]);
+    // Once, with the grid every viewer sees, which the answer holds beside its viewer's own default.
+    expect(context.receipts).toHaveLength(1);
+    expect(board).toMatchObject(context.receipts[0].board);
     expect(context.receipts[0].board.digits).not.toBeNull();
   });
 
@@ -664,7 +687,9 @@ describe('SquaresService drawing the numbers automatically', () => {
     expect(board.drawOpen).toBe(false);
     expect(context.squares.draws.get(context.contest.id)).toMatchObject({ drawnByUserId: null });
     expect(context.entryStatus(context.alice)).toBe(ContestEntryStatus.SUBMITTED);
-    expect(context.receipts.map((drawn) => drawn.board)).toEqual([board]);
+    // Once, with the grid every viewer sees, which the answer holds beside its viewer's own default.
+    expect(context.receipts).toHaveLength(1);
+    expect(board).toMatchObject(context.receipts[0].board);
   });
 
   it('keeps a claim that filled the board when its draw then fails, and the next sweep draws the full board long before kickoff', async () => {

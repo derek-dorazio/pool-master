@@ -1021,7 +1021,11 @@
     "recheckEventRemindersJobHandler": "epic #4476: #4551: BackgroundJobType.RECHECK_REMINDERS, its payload saying which contests",
     "recheckAllRemindersJobHandler": "epic #4476: #4551: BackgroundJobType.RECHECK_REMINDERS, its payload saying which contests",
     "RecheckEventRemindersJobPayloadSchema": "epic #4476: #4551: BackgroundJobType.RECHECK_REMINDERS, its payload saying which contests",
-    "RecheckAllRemindersJobPayloadSchema": "epic #4476: #4551: BackgroundJobType.RECHECK_REMINDERS, its payload saying which contests"
+    "RecheckAllRemindersJobPayloadSchema": "epic #4476: #4551: BackgroundJobType.RECHECK_REMINDERS, its payload saying which contests",
+    "nextTrialIds": "epic #4683: #4683: the roster preview takes `change` (SelectionService.previewLineup)",
+    "trialPickedAtById": "epic #4683: #4683: the roster preview answers the picks that stand in order",
+    "toPreviewWeek": "epic #4683: #4683: GamePickPreviewResponse is a week as the pick screen reads it",
+    "getNextSelectedParticipantIds": "epic #4683: #4683: placeSelection, the selection engine"
   },
   "ROUND_NAMES_FROM_FINAL": 0,
   "roundLabel": 0,
@@ -2043,5 +2047,9 @@
   "recheckEventRemindersJobHandler": 0,
   "recheckAllRemindersJobHandler": 0,
   "RecheckEventRemindersJobPayloadSchema": 0,
-  "RecheckAllRemindersJobPayloadSchema": 0
+  "RecheckAllRemindersJobPayloadSchema": 0,
+  "nextTrialIds": 0,
+  "trialPickedAtById": 0,
+  "toPreviewWeek": 0,
+  "getNextSelectedParticipantIds": 0
 }

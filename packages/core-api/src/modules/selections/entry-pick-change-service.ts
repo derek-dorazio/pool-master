@@ -35,7 +35,6 @@ import {
   rosterSubmitRefusal,
   SelectionRejectCode,
   ParticipantPickRefusal,
-  participantPickRefusal,
   ContestEntryMethod,
   pricedRosterSizeOf,
 } from '@poolmaster/shared/domain';
@@ -71,7 +70,7 @@ import {
 } from './selection-checks';
 import { selectionErrors } from './selection-errors';
 import { getSelectionEngine } from './selection-engines/registry';
-import { SelectionOutcomeKind, type EntryPick, type SelectionEngine, type SelectionRejection } from './selection-engines/selection-engine';
+import { placeSelection, SelectionOutcomeKind, type EntryPick, type SelectionEngine, type SelectionRejection } from './selection-engines/selection-engine';
 import { buildTierByParticipantId } from './selection-rules';
 import type { PickSheetParticipant, SelectionPickResult, SelectionTierConfig } from './types';
 import type { RosterPicks } from '../contest-entry-picks/roster-picks';
@@ -184,14 +183,13 @@ export class EntryPickChangeService {
         if (picks.some((pick) => pick.sportEventParticipantId === sportEventParticipantId)) return null;
         const selectionParticipant = values.selectionParticipants.find((row) => row.sportEventParticipantId === sportEventParticipantId)
           ?? change.selectionParticipant;
-        const refusal = participantPickRefusal(selectionParticipant, { needsPrice: showsPrice(change.contest.typeDefinition) });
-        if (refusal !== null) throw participantRefusedError(refusal, sportEventParticipantId);
-        const outcome = engine.evaluate({
+        const outcome = placeSelection(engine, {
           participant: selectionParticipant,
           existingPicks: picks.map(toEntryPick),
           tiers: values.tiers,
           rosterSize,
-        });
+        }, { needsPrice: showsPrice(change.contest.typeDefinition) });
+        if ('participantRefusal' in outcome) throw participantRefusedError(outcome.participantRefusal, sportEventParticipantId);
         if (outcome.kind === SelectionOutcomeKind.REJECT) {
           throw rejectionError(outcome, { contestId, entryId, participantId: sportEventParticipantId, rosterSize });
         }

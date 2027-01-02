@@ -308,14 +308,14 @@ describe('Squares board', () => {
     await waitFor(() => expect(clearSquaresBoxMock).toHaveBeenCalledWith(expect.objectContaining({ path: { contestId: 'contest-1', rowIndex: '1', columnIndex: '1' } })));
   });
 
-  it('claims for a commissioner\'s own entry first, not the board\'s first, when no link names one', async () => {
-    primeMocks({ role: 'COMMISSIONER' });
+  it('claims for the entry the board names when no link names one', async () => {
+    primeMocks({ role: 'COMMISSIONER', board: squaresBoardFixture({ claimOpensOnEntryId: 'entry-2' }) });
     claimSquaresBoxMock.mockResolvedValue({ data: squaresBoardFixture() });
     renderPage('/league/BIGDAWGS/contests/contest-1/leaderboard');
 
-    expect(await screen.findByTestId('squares-claim-for')).toHaveValue('entry-1');
+    expect(await screen.findByTestId('squares-claim-for')).toHaveValue('entry-2');
     fireEvent.click(box(6, 3));
-    await waitFor(() => expect(claimSquaresBoxMock).toHaveBeenCalledWith(expect.objectContaining({ body: { contestEntryId: 'entry-1' } })));
+    await waitFor(() => expect(claimSquaresBoxMock).toHaveBeenCalledWith(expect.objectContaining({ body: { contestEntryId: 'entry-2' } })));
   });
 
   it('reads the contest\'s entries again after the numbers are drawn', async () => {
@@ -445,7 +445,7 @@ describe('Squares board', () => {
   });
 
   it('tells a viewer with no entry to enter first, and lets no empty box be tapped', async () => {
-    primeMocks({ contest: squaresContestFixture({ myEntryIds: [] }) });
+    primeMocks({ contest: squaresContestFixture({ myEntryIds: [] }), board: squaresBoardFixture({ claimOpensOnEntryId: null }) });
     renderPage('/league/BIGDAWGS/contests/contest-1/leaderboard');
 
     expect(await screen.findByTestId('squares-claim-help')).toBeInTheDocument();

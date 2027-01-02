@@ -69,14 +69,12 @@ function SquaresSections({ board, canManage, contest, linkedEntryId = null, myEn
   const landOn = useLandOnEntry();
   const shownLinkedEntryId = board.entries.some((entry) => entry.contestEntryId === linkedEntryId) ? linkedEntryId : null;
   landOn(shownLinkedEntryId);
-  const myEntryId = myEntryIds.at(0) ?? null;
   // A commissioner claims for the entry a link names (?entry=) until they choose another.
   const claimingEntryId = canManage
     ? claimForEntryId
       ?? shownLinkedEntryId
-      ?? myEntryId
       ?? board.claimOpensOnEntryId
-    : myEntryId;
+    : board.claimOpensOnEntryId;
   const canChooseEntry = canManage && board.claimsOpen && claimingEntryId !== null;
   const canDraw = canManage && board.drawOpen;
 
