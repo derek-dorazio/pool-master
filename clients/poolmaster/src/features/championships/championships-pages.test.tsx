@@ -638,6 +638,16 @@ describe('Championships › Trophy case', () => {
     expect(card).not.toHaveTextContent('Crowned after');
   });
 
+  it('says nothing about when a cup crowns while the API does not know when its last event ends', async () => {
+    primeViewer([{ ...buildRunningCup(), crownedAt: null, isOver: false, expectedCrowningAt: null, expectedCrowningDay: null, expectedCrowningEvent: null }]);
+
+    renderChampionships('/league/BIGDAWGS/championships/2026/trophies');
+
+    const card = await screen.findByTestId('cup-card-cup-pga');
+    expect(card).toHaveTextContent('Birdie Bandits leads · you are 2nd');
+    expect(card).not.toHaveTextContent(/crown/i);
+  });
+
   it('leaves off a cup the API does not show yet, explaining when cups show', async () => {
     primeViewer([NHL_CUP]);
 
