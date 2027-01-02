@@ -651,6 +651,21 @@ export const EventChangeRefusal = {
 export type EventChangeRefusal = (typeof EventChangeRefusal)[keyof typeof EventChangeRefusal];
 export const EventChangeRefusalOrder = alphabeticalOrder('EventChangeRefusal');
 
+/**
+ * Why an event slot's tiers cannot be set now (#3289), as the read of their values answers it and
+ * the write refuses by; each value is the API error code the write sends.
+ */
+export const EventTiersRefusal = {
+  /** Its championship year is closing or settled. */
+  CHAMPIONSHIP_YEAR_CLOSED: 'CHAMPIONSHIP_YEAR_CLOSED',
+  /** Its sport league's tier profile places the field by seeds or ranks, so there is nothing to set. */
+  SPORT_EVENT_TIERS_BY_RANGES: 'SPORT_EVENT_TIERS_BY_RANGES',
+  /** The set is locked: the event is released, or the slot has started. */
+  SPORT_EVENT_TIERS_LOCKED: 'SPORT_EVENT_TIERS_LOCKED',
+} as const;
+export type EventTiersRefusal = (typeof EventTiersRefusal)[keyof typeof EventTiersRefusal];
+export const EventTiersRefusalOrder = alphabeticalOrder('EventTiersRefusal');
+
 /** Why a Season slot's date window cannot be set now (#4053), as the Seasons read answers it and the write refuses by; each value is the API error code the write sends. */
 export const SlotWindowRefusal = {
   /** Its championship year is closing or settled. */

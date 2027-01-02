@@ -7,7 +7,6 @@ import { deleteTestDataLeagues, headToHeadSeason, loadedEventId, testDataCalenda
 import {
   acceptInvitation,
   autoAssignEventSlotPrices,
-  autoAssignEventSlotTiers,
   createContest,
   enterContest,
   generateInviteLink,
@@ -46,7 +45,7 @@ import { expectDefined } from '../support/expect-defined';
 import { expectMatchesSchema } from '../support/expect-matches-schema';
 import { sportRowKeys } from '../support/sport-rows';
 import { sideLineBody, withHomeAwayRead } from '../support/match-requests';
-import { tierSetSlotPath } from './tier-set-slot';
+import { sizeTiers, tierSetSlotPath } from './tier-set-slot';
 import { scoreOfText } from '../support/score-text';
 import { openedLineupBoard } from '../support/opened-lineups';
 
@@ -129,7 +128,7 @@ describe('SDK Functional: Basketball knockout scoring', () => {
     const eventId = await loadedEventId(a, conference, classic.externalId);
     // The suite moves the tournament's status by hand.
     expect((await updateEvent({ throwOnError: false, client: a, path: { eventId }, body: { autoLifecycleEnabled: false } })).response?.status).toBe(200);
-    expect((await autoAssignEventSlotTiers({ throwOnError: false, client: a, path: await tierSetSlotPath(a, eventId), body: { tierSize: 1 } })).response?.status).toBe(200);
+    expect((await sizeTiers(a, await tierSetSlotPath(a, eventId), 1)).response?.status).toBe(200);
     expect((await autoAssignEventSlotPrices({ throwOnError: false, client: a, path: await tierSetSlotPath(a, eventId) })).response?.status).toBe(200);
 
     const field = expectDefined((await listEventParticipants({ client: a, path: { eventId } })).data).participants;

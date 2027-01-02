@@ -214,6 +214,11 @@ export const enUS = {
     EventChangeRefusal: {
       CHAMPIONSHIP_YEAR_CLOSED: 'Its championship year is over, so it takes no changes.',
     },
+    EventTiersRefusal: {
+      CHAMPIONSHIP_YEAR_CLOSED: 'Its championship year is over, so it takes no changes.',
+      SPORT_EVENT_TIERS_BY_RANGES: 'Seeds or ranks decide the tiers in this sport league, so there is nothing to set here.',
+      SPORT_EVENT_TIERS_LOCKED: 'These tiers are locked.',
+    },
     SlotWindowRefusal: {
       CHAMPIONSHIP_YEAR_CLOSED: 'Its championship year is over, so its window is locked.',
       SEASON_SLOT_TAKES_NO_WINDOW: 'It is not placed by a date window.',
@@ -2062,6 +2067,7 @@ export const enUS = {
     SPORT_EVENT_TAKES_NO_SCORES: 'This event takes no more scores: it is cancelled, or past its correction window.',
     SPORT_EVENT_SEEDS_FROM_SEATS: 'This event takes its seeds from its bracket seats. Set them with the slot\'s Seeds button.',
     SPORT_EVENT_SEEDS_LOCKED: 'This event has been released, so its seeds are locked.',
+    SPORT_EVENT_TIERS_BY_RANGES: 'Seeds or ranks decide the tiers in this sport league, so there is nothing to set here.',
     SPORT_EVENT_TIERS_LOCKED: 'This event has been released, so its tiers and prices are locked.',
     SPORT_LEAGUE_CLUTCH_CARD_RUNNING: 'A Clutch Card in this league is still running, so it keeps its scoring, rating and player tier profiles until that contest finishes.',
     SPORT_LEAGUE_HAS_NO_SEASON: 'This league has no Season yet.',
@@ -2111,7 +2117,6 @@ export const enUS = {
     TIEBREAKER_GAME_NOT_IN_SLOT: 'That game is not played in this slot.',
     TIEBREAKER_GAME_STARTED: 'The tiebreaker game has started, so it can no longer be changed.',
     TIER_MISSING: 'A participant has no tier yet.',
-    TIER_SIZE_NOT_FOR_RANGES: 'This league places the field in tiers by ranges, so a tier size cannot be set.',
     TIME_ZONE_UNKNOWN: 'That time zone is not known.',
     UNKNOWN_TIER_KEY: 'That tier is not known.',
     USER_NOT_FOUND: 'User not found.',
@@ -2192,9 +2197,6 @@ export const enUS = {
     },
     CONTEST_SQUARES_SINGLE_EVENT: {
       contestSetup: 'A squares contest is played on one game, so it can’t take another event.',
-    },
-    INTERNAL_ERROR: {
-      eventTiers: 'The tiers may have saved, but placing the field in them failed. Save again to finish.',
     },
     PREDICTION_CONFIDENCE_INVALID: {
       pickEm: 'Give each pick a different confidence value, from 1 up to the number of {{matches}}.',
@@ -5140,6 +5142,19 @@ export const enUS = {
       eventFeedId: 'Feed id ({{provider}})',
       eventTiers: 'Tiers',
       eventTiersEdit: 'Edit tiers',
+      eventTiersTitle: '{{event}}: tiers',
+      eventTiersCount: 'Number of tiers',
+      eventTiersSize: 'Participants in each tier',
+      eventTiersSizeHelp: 'In each tier but the last.',
+      eventTiersLast: 'Last tier takes',
+      eventTiersLastMax: 'Most in the last tier',
+      eventTiersLastMaxHelp: 'Anyone beyond it is in no tier and cannot be picked.',
+      eventTiersAsk: 'Place the field in these tiers?',
+      eventTiersPlaces: 'Every participant is placed again in the order the tiers use. Anyone placed by hand stays where they are.',
+      eventTiersDrops_one: 'Every participant is placed again in the order the tiers use. {{count}} participant placed by hand is in a tier that goes, so that placement ends.',
+      eventTiersDrops_other: 'Every participant is placed again in the order the tiers use. {{count}} participants placed by hand are in tiers that go, so those placements end.',
+      eventTiersConfirm: 'Change tiers',
+      eventTiersNotSaved: 'The tiers were not changed.',
       eventTierOrder: 'Tier order from',
       eventTierOrderNone: 'Nothing to order by yet',
       eventTierOrderPartial: 'Not every participant has it; those without go last',

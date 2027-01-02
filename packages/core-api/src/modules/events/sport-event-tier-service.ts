@@ -20,6 +20,7 @@
  * picked.
  */
 
+import { EventTiersRefusal } from '@poolmaster/contract';
 import { OWN_TEAM_SET, type ContestSetAsk, type ContestSetChoice, type EventSetSlotReads } from './event-set-slot-reader';
 import { EventFieldVersions } from './event-derivations';
 import type { Clock } from '../../core/clock';
@@ -69,7 +70,11 @@ import {
   type SportEventSlotTier,
   type ContestSetSlot,
   setSalaryCap,
-  slotTierLayoutOf,
+  slotLayoutOf,
+  lastTierMaxOf,
+  ownGroupsOf,
+  tiersOfCount,
+  type SlotTiers,
   type SportEventShownTierSlot,
   type SportEventTierSlot,
   type SportLeagueSeasonSlot,
@@ -77,7 +82,6 @@ import {
   type PricingProfile,
   type PricingProfileDefinition,
   type PlatformTierProfile,
-  TierSpread,
   isInField,
   itemAt,
   hasSlotLeftToStart,
@@ -96,7 +100,7 @@ import { standingOverridesToWrite } from '../admin-overrides/scope-locks';
 import type { OverrideFindings } from '../ingestion/findings/override-findings';
 import { handFactSourceOf } from './admin-entry-source';
 import { ValuationOverrides } from './valuation-overrides';
-import { requireYearOpen, type ChampionshipYearFrozenRead } from '../championship/year-open';
+import { requireYearOpen, yearChangeRefusalOf, type ChampionshipYearFrozenRead } from '../championship/year-open';
 
 /** One field row's place in a tier. */
 export interface TierPlacement {
@@ -533,7 +537,7 @@ export class SportEventTierService {
       throw new CodedError('PLATFORM_TIER_PROFILE_NOT_FOUND', `Tier profile ${sportLeague.platformTierProfileId} of sport league ${sportLeague.id} was not found.`);
     }
     const tierCount = tierCountOf(profile);
-    const tiers = Array.from({ length: tierCount }, (_, index) => ({ tierKey: `tier-${index + 1}`, tierNumber: index + 1 }));
+    const tiers = tiersOfCount([], tierCount);
     // Every slot holding a set gets the defaults (`eventSlotSets`), a later one too (#2044).
     const holding = [...slotsByEvent.values()].flat().filter((slot) => slot.holdsTierSet);
     await this.deps.tiers.createMany(holding.flatMap((slot) => tiers.map((tier) => ({ sportEventSlotId: slot.id, ...tier }))));
@@ -737,22 +741,20 @@ export class SportEventTierService {
 
   /**
    * Puts the active field in its one order (#1807, `orderField`: odds, then seed, then rank,
-   * decided for the whole field, then name), then fills the tiers in tier order by its sport
-   * league's tier profile (#1844, `placeInTiers`): each tier but the last takes the profile's size,
-   * or the `tierSize` sent, and the last tier takes the rest, or up to its cap, with anyone beyond
-   * in no tier. An event whose tier count is not the profile's, or whose field is too small for
-   * it, gets the field spread evenly, larger tiers first (22 drivers on four tiers is 6/6/5/5).
-   * Recomputed from the current tiers and field every run, and the profile and tier size used are
-   * recorded on the event's tier-set slot with the tiers (#2044).
+   * decided for the whole field, then name), then fills the tiers in tier order by the layout in
+   * force for the slot (`slotLayoutOf`, #3289): its own where a root admin gave it one
+   * (`replaceTiers`), else its sport league's tier profile (#1844). Each tier but the last takes
+   * the layout's size, and the last tier takes the rest, or up to its cap, with anyone beyond
+   * in no tier. On the profile's layout, an event whose tier count is not the profile's, or whose
+   * field is too small for it, gets the field spread evenly, larger tiers first (22 drivers on four
+   * tiers is 6/6/5/5). Recomputed from the current tiers and field every run; the profile and how
+   * the field was filled are recorded on the event's tier-set slot with the tiers (#2044).
    */
-  async autoAssignTiers(input: { sportEventId: string; seasonSlotId?: string; tierSize?: number }): Promise<void> {
+  async autoAssignTiers(input: { sportEventId: string; seasonSlotId?: string }): Promise<void> {
     const { event, slot, standing } = await this.requireEditableSetWithOverrides(input.sportEventId, input.seasonSlotId);
     const profile = await this.requirePlatformTierProfile(event);
-    if (input.tierSize !== undefined && profile.type === TierProfileType.RANGES) {
-      throw new CodedError('TIER_SIZE_NOT_FOR_RANGES', `Sport event ${event.id}'s league lays its tiers out by ranges, which have no tier size.`);
-    }
     const field = await this.deps.field.findBySportEvent(event.id);
-    if (await this.placeFieldInTiers(event, slot, field, standing, { unordered: 'REFUSE', tierSize: input.tierSize, profile })) await this.fieldVersions.record([slot.sportEventId]);
+    if (await this.placeFieldInTiers(event, slot, field, standing, { unordered: 'REFUSE', profile })) await this.fieldVersions.record([slot.sportEventId]);
   }
 
   /**
@@ -762,8 +764,8 @@ export class SportEventTierService {
    * standing tier overrides, read under its lock as the write began. `profile`: the
    * tier profile of the event's league, which the caller reads.
    */
-  private async placeFieldInTiers(event: SportEventRow, slot: SportEventTierSlot, field: readonly SportEventParticipant[], standing: readonly StandingAdminOverride[], options: { unordered: 'REFUSE' | 'LEAVE'; tierSize?: number; profile: PlatformTierProfile }): Promise<boolean> {
-    const { tierSize, profile } = options;
+  private async placeFieldInTiers(event: SportEventRow, slot: SportEventTierSlot, field: readonly SportEventParticipant[], standing: readonly StandingAdminOverride[], options: { unordered: 'REFUSE' | 'LEAVE'; profile: PlatformTierProfile }): Promise<boolean> {
+    const { profile } = options;
     const tiers = await this.deps.tiers.findBySlot(slot.id, TierSetKind.FIELD);
     if (tiers.length === 0) {
       this.deps.logger?.warn({ sportEventId: event.id }, 'Cannot auto-assign tiers — the event has no tiers yet');
@@ -780,7 +782,7 @@ export class SportEventTierService {
       return false;
     }
     const { ordered, source, firstSource } = requireFieldOrder(order, event.id);
-    const { placements: calculated, tierSettings } = tierPlacements(profile, tiers, ordered, firstSource, source, tierSize);
+    const { placements: calculated, tierSettings } = tierPlacements(profile, slot, tiers, ordered, firstSource, source);
     const { spread } = tierSettings;
     // A hand-placed row keeps its tier and place (#3287); every other row takes the calculation's.
     const overrides = await this.valuationOverridesOf(slot, standing, tiers);
@@ -793,7 +795,7 @@ export class SportEventTierService {
         sportEventSlotId: slot.id,
         source,
         platformTierProfileId: profile.id,
-        tierSize: profile.type === TierProfileType.EQUAL_GROUPS && spread !== TierSpread.EVEN ? tierSize ?? profile.tierSize : null,
+        ownGroups: slot.ownGroups,
         spread,
         tierCount: tiers.length,
         assignedCount: placements.filter((placement) => placement.sportEventSlotTierId !== null).length,
@@ -804,31 +806,68 @@ export class SportEventTierService {
   }
 
   /**
-   * What replacing the slot's tiers with `tiers` does to the hand placements (#3287, #3300): each
-   * row a root admin placed in a tier the new list drops, by row, which the replace returns to the
-   * tiering calculation. Read before the replace, so its confirm says what it drops. Nothing is
-   * written, so a locked set may be read too.
+   * What a root admin may set of a slot's tiers, as they are now (#3289): what the Tiers form opens
+   * with. How many tiers the slot has, and the size and last-tier rule of the layout in force
+   * (`slotLayoutOf`), null where its league's ranges place the field; with the reason `replaceTiers`
+   * would refuse, null when it takes a change. 404 and 409 as `requireSet`.
+   * Don't use for: the tiers by name (`listTiers`), or how the field was last placed (the event's
+   * `tierLayout`).
    */
-  async replaceTiersConsequence(input: { sportEventId: string; seasonSlotId?: string; tierKeys: readonly string[] }): Promise<DroppedHandPlacement[]> {
-    const { slot } = await this.requireSet(input.sportEventId, input.seasonSlotId);
-    return (await this.droppedHandPlacements(slot, input.tierKeys)).map(({ dropped }) => dropped);
+  async getTierSettings(sportEventId: string, seasonSlotId: string): Promise<SlotTierValues> {
+    const { event, slot } = await this.requireSet(sportEventId, seasonSlotId);
+    const [profile, tiers, yearFrozen] = await Promise.all([
+      this.requirePlatformTierProfile(event),
+      this.deps.tiers.findBySlot(slot.id, TierSetKind.FIELD),
+      this.deps.years.isFrozen({ sportEventId }),
+    ]);
+    const changeRefusal = yearChangeRefusalOf(yearFrozen)
+      ?? (isTierSetEditable(event, slot, this.deps.now()) ? null : EventTiersRefusal.SPORT_EVENT_TIERS_LOCKED)
+      ?? (profile.type === TierProfileType.RANGES ? EventTiersRefusal.SPORT_EVENT_TIERS_BY_RANGES : null);
+    const { layout } = slotLayoutOf(profile, slot.ownGroups);
+    return {
+      tierCount: tiers.length,
+      changeRefusal,
+      ...(layout.type === TierProfileType.RANGES
+        ? { tierSize: null, lastTier: null, lastTierMax: null }
+        : { tierSize: layout.tierSize, lastTier: layout.lastTier, lastTierMax: lastTierMaxOf(layout) }),
+    };
   }
 
   /**
-   * Replaces the event's tier definitions, its optional override of the tiers it copied from its
-   * sport league's tier profile, and places the field in the new tiers at once, as Auto-assign
-   * tiers would (#3287). A hand placement in a tier the new list keeps holds; one in a tier it
-   * drops closes in the admin's name (`replaceTiersConsequence` says which), and its row is placed
-   * by the calculation with the rest.
+   * What leaving the slot with `tierCount` tiers does to the hand placements (#3287, #3300): each
+   * row a root admin placed in a tier the replace drops, by row, which it returns to the
+   * tiering calculation. Read before the replace, so its confirm says what it drops. The number of
+   * tiers alone decides it: a hand placement holds whatever the tiers' size. Nothing is
+   * written, so a locked set may be read too.
+   */
+  async replaceTiersConsequence(input: { sportEventId: string; seasonSlotId?: string; tierCount: number }): Promise<DroppedHandPlacement[]> {
+    const { slot } = await this.requireSet(input.sportEventId, input.seasonSlotId);
+    const tiers = tiersOfCount(await this.deps.tiers.findBySlot(slot.id, TierSetKind.FIELD), input.tierCount);
+    return (await this.droppedHandPlacements(slot, tiers)).map(({ dropped }) => dropped);
+  }
+
+  /**
+   * Gives the slot tiers of its own (#3289), its optional override of its sport league's tier
+   * profile, and places the field in them at once, as Auto-assign tiers would (#3287). Tiers are
+   * added and dropped at the end (`tiersOfCount`). The three values are kept on the slot and
+   * every later placing follows them; the profile's own three values leave it following its
+   * league (`ownGroupsOf`). A hand placement in a tier that stays holds; one in a tier that is
+   * dropped closes in the admin's name (`replaceTiersConsequence` says which), and its row is placed
+   * by the calculation with the rest. 409 SPORT_EVENT_TIERS_BY_RANGES for a league whose tier
+   * profile is RANGES: its seeds or ranks place the field, so there is nothing to set.
    */
   async replaceTiers(input: {
     sportEventId: string;
     seasonSlotId?: string;
-    tiers: readonly SportEventSlotTierDefinition[];
+    tiers: SlotTiers;
     admin: { userId: string };
   }): Promise<void> {
     const { event, slot, standing } = await this.requireEditableSetWithOverrides(input.sportEventId, input.seasonSlotId);
-    const dropped = await this.droppedHandPlacements(slot, input.tiers.map((tier) => tier.tierKey));
+    const profile = await this.requirePlatformTierProfile(event);
+    if (profile.type === TierProfileType.RANGES) throw new CodedError('SPORT_EVENT_TIERS_BY_RANGES', `Sport event ${event.id}'s league places its field in tiers by ranges, so its tiers have nothing to set.`);
+    const ownGroups = ownGroupsOf(profile, input.tiers);
+    const tiers = tiersOfCount(await this.deps.tiers.findBySlot(slot.id, TierSetKind.FIELD), input.tiers.tierCount);
+    const dropped = await this.droppedHandPlacements(slot, tiers);
     // A save that ends no hand placement closes nothing and resolves nothing.
     if (dropped.length > 0) {
       const at = this.deps.now();
@@ -838,23 +877,22 @@ export class SportEventTierService {
       })));
       await this.deps.overrideFindings.resolveOfClosedOverrides(dropped.map(({ overrideId }) => overrideId));
     }
-    await this.deps.tiers.replace(slot.id, input.tiers);
+    await this.deps.tiers.replace(slot.id, tiers, ownGroups);
     // The new tiers, any closed hand placement and the placing below move the field once.
     await this.fieldVersions.record([slot.sportEventId]);
     this.deps.logger?.info(
-      { sportEventId: input.sportEventId, sportEventSlotId: slot.id, tierCount: input.tiers.length, droppedHandPlacements: dropped.length },
-      'Replaced tier definitions',
+      { sportEventId: input.sportEventId, sportEventSlotId: slot.id, tierCount: tiers.length, ownGroups, droppedHandPlacements: dropped.length },
+      'Replaced a slot\'s tiers',
     );
-    // A second write: should it fail, the new tiers stand with the field partly untiered, which the
-    // next Auto-assign tiers or field sync places again. A field with no order is left as it is.
+    // A second write in the same unit of work. A field with no order is left as it is.
     const closed = new Set(dropped.map(({ overrideId }) => overrideId));
     const field = await this.deps.field.findBySportEvent(event.id);
-    await this.placeFieldInTiers(event, slot, field, standing.filter((override) => !closed.has(override.id)), { unordered: 'LEAVE', profile: await this.requirePlatformTierProfile(event) });
+    await this.placeFieldInTiers(event, { ...slot, ownGroups }, field, standing.filter((override) => !closed.has(override.id)), { unordered: 'LEAVE', profile });
   }
 
-  /** The standing hand placements of the slot's set in a tier `tierKeys` no longer names, each with its override: one read. */
-  private async droppedHandPlacements(slot: SportEventTierSlot, tierKeys: readonly string[]): Promise<Array<{ overrideId: string; dropped: DroppedHandPlacement }>> {
-    const kept = new Set(tierKeys);
+  /** The standing hand placements of the slot's set in a tier `tiers` no longer holds, each with its override: one read. */
+  private async droppedHandPlacements(slot: SportEventTierSlot, tiers: readonly SportEventSlotTierDefinition[]): Promise<Array<{ overrideId: string; dropped: DroppedHandPlacement }>> {
+    const kept = new Set(tiers.map(({ tierKey }) => tierKey));
     // Read without a lock, so the preview reads it too: the replace holds the event's lock already.
     const placements = await this.deps.overrides.standingTierPlacementsIn(slot.sportEventId, slot.id);
     return placements.flatMap(({ overrideId, sportEventParticipantId, tierKey }) => (kept.has(tierKey) ? [] : [{ overrideId, dropped: { sportEventParticipantId, tierKey } }]));
@@ -1061,9 +1099,9 @@ export class SportEventTierService {
     } else {
       // A hand-placed row keeps its tier (#3287): the calculation is decided against its override, row by row.
       const tierOverrides = new ValuationOverrides(standing, valuations, tiers);
-      const { placements: calculated, tierSettings } = tierPlacements(platformTierProfile, tiers, ordered, tierOrder.firstSource, source);
+      const { placements: calculated, tierSettings } = tierPlacements(platformTierProfile, slot, tiers, ordered, tierOrder.firstSource, source);
       const placements = tierOverrides.tierPlacements(calculated);
-      const unchanged = tieredWithProfileAlone(slot, platformTierProfile, tierSettings.spread) && tierOverrides.effects.length === 0 && placements.every((placement) => {
+      const unchanged = isTieredWith(slot, tierSettings) && tierOverrides.effects.length === 0 && placements.every((placement) => {
         const current = stored.get(placement.sportEventParticipantId);
         return (current?.sportEventSlotTierId ?? null) === placement.sportEventSlotTierId
           && current?.tierOrderIndex === placement.tierOrderIndex
@@ -1094,8 +1132,8 @@ export class SportEventTierService {
   /**
    * Calculates one row's tier again (#3287): what follows the removal of the override that
    * held it by hand, in the removal's unit of work and under the event's lock it took. The tier is
-   * the one the tiering calculation places the row in with the layout the set was last tiered
-   * with; only this row is written. A row the calculation does not place (out of the active field, or a field with no
+   * the one the tiering calculation places the row in with the layout in force for the
+   * slot; only this row is written. A row the calculation does not place (out of the active field, or a field with no
    * order) keeps the value it holds.
    */
   async recalculateTier(where: ValuationAt, at: Date): Promise<void> {
@@ -1106,15 +1144,6 @@ export class SportEventTierService {
     await this.fieldVersions.record([slot.sportEventId]);
   }
 
-  /** The tier size the slot's set was last tiered with: the one it records, else its profile's own; none for ranges, an even spread or a set never tiered. */
-  private async recordedTierSize(settings: SlotTierSettings | null, leagueProfile: PlatformTierProfile): Promise<number | undefined> {
-    if (settings === null) return undefined;
-    const profile = settings.platformTierProfileId === leagueProfile.id ? leagueProfile : await this.deps.platformTierProfiles.findById(settings.platformTierProfileId);
-    if (profile === null) return undefined;
-    const layout = slotTierLayoutOf(profile, settings.tierSize, settings.spread);
-    return layout.type === TierProfileType.EQUAL_GROUPS ? layout.tierSize ?? undefined : undefined;
-  }
-
   /** `recalculateTier`'s write: the row's calculated tier, or nothing when the calculation does not place it. */
   private async recalculateRow(event: SportEventRow, slot: SportEventTierSlot, where: ValuationAt, at: Date): Promise<void> {
     const [knockedOut, field] = await Promise.all([this.knockedOutEntering(event.id, slot), this.deps.field.findBySportEvent(event.id)]);
@@ -1122,8 +1151,7 @@ export class SportEventTierService {
     const [profile, tiers] = await Promise.all([this.requirePlatformTierProfile(event), this.deps.tiers.findBySlot(slot.id, TierSetKind.FIELD)]);
     const order = await this.orderedActiveField(event.id, field, profile.sources, knockedOut);
     if (order === 'NO_FIELD' || order === 'NO_ORDER' || tiers.length === 0) return;
-    const tierSize = await this.recordedTierSize(slot.tierSettings, profile);
-    const { placements, tierSettings } = tierPlacements(profile, tiers, order.ordered, order.firstSource, order.source, tierSize);
+    const { placements, tierSettings } = tierPlacements(profile, slot, tiers, order.ordered, order.firstSource, order.source);
     const placement = placements.find((each) => each.sportEventParticipantId === where.sportEventParticipantId);
     if (placement !== undefined) await this.deps.valuations.assignSlotTiers({ slot, tierSettings, assignments: [placement], write });
   }
@@ -1289,6 +1317,16 @@ export interface ValuationAt {
   seasonSlotId: string;
 }
 
+/** An event slot's tiers as the Tiers form opens with them (`getTierSettings`, #3289): the three values, and why they take no change. */
+export interface SlotTierValues {
+  tierCount: number;
+  /** These three are null where the league's ranges place the field. */
+  tierSize: number | null;
+  lastTier: SlotTiers['lastTier'] | null;
+  lastTierMax: number | null;
+  changeRefusal: EventTiersRefusal | null;
+}
+
 /** A hand placement a tier replace drops (#3287): the row, and the tier it was placed in. */
 export interface DroppedHandPlacement {
   sportEventParticipantId: string;
@@ -1328,20 +1366,22 @@ function requireFieldOrder(order: FieldOrder | 'NO_ORDER', sportEventId: string)
 }
 
 /**
- * Each ordered field row's tier by the tier profile, and the layout as the event records it.
- * EQUAL_GROUPS (`placeInTiers`) fills the tiers in order, none beyond a capped last tier; RANGES
- * (`placeInRanges`) puts each row in the tier whose range holds its value of the profile's first
- * source, so ties stay together, and a row with no such value, or one in no range, is in no tier.
+ * Each ordered field row's tier by the layout in force for the slot (`slotLayoutOf`), and what the
+ * slot records of it. EQUAL_GROUPS (`placeInTiers`) fills the tiers in order, none beyond a capped
+ * last tier; RANGES (`placeInRanges`) puts each row in the tier whose range holds its value of the
+ * profile's first source, so ties stay together, and a row with no such value, or one in no range,
+ * is in no tier.
  */
 function tierPlacements(
   profile: PlatformTierProfile,
+  slot: Pick<SportEventTierSlot, 'ownGroups'>,
   tiers: readonly SportEventSlotTier[],
   ordered: readonly SportEventParticipant[],
   firstSource: FieldOrderBasis,
   source: ValuationSource,
-  requestedTierSize?: number,
 ): { placements: TierAssignment[]; tierSettings: SlotTierSettings } {
-  const { tierIndexes, spread } = placeByLayout(profile, tiers.length, ordered.map((entry) => fieldOrderValue({ ...entry, name: '' }, firstSource)), requestedTierSize);
+  const { layout, isSlotsOwn } = slotLayoutOf(profile, slot.ownGroups);
+  const { tierIndexes, spread } = placeByLayout(layout, tiers.length, ordered.map((entry) => fieldOrderValue({ ...entry, name: '' }, firstSource)), isSlotsOwn);
   return {
     placements: ordered.map((entry, index) => {
       const tierIndex = itemAt(tierIndexes, index, 'tier placement');
@@ -1352,21 +1392,13 @@ function tierPlacements(
         source,
       };
     }),
-    tierSettings: { platformTierProfileId: profile.id, tierSize: requestedTierSize ?? null, spread },
+    tierSettings: { platformTierProfileId: profile.id, spread },
   };
 }
 
-/**
- * Whether the slot records `profile` with no tier size of an admin's (#2044), and the spread this
- * placement used (#1867), the settings a sync tiers with, so a re-run that places the same writes
- * nothing.
- */
-function tieredWithProfileAlone(slot: SportEventTierSlot, profile: PlatformTierProfile, spread: TierSpread | null): boolean {
-  if (slot.tierSettings === null || slot.tierSettings.platformTierProfileId !== profile.id) return false;
-  const layout = slotTierLayoutOf(profile, slot.tierSettings.tierSize, slot.tierSettings.spread);
-  if (layout.type === TierProfileType.RANGES || profile.type !== TierProfileType.EQUAL_GROUPS) return true;
-  if (layout.spread !== spread) return false;
-  return spread === TierSpread.EVEN || layout.tierSize === profile.tierSize;
+/** Whether the slot already records being tiered this way, so a re-run that places the same writes nothing. */
+function isTieredWith({ tierSettings }: Pick<SportEventTierSlot, 'tierSettings'>, { platformTierProfileId, spread }: SlotTierSettings): boolean {
+  return tierSettings?.platformTierProfileId === platformTierProfileId && tierSettings.spread === spread;
 }
 
 /** Each ordered field row's price for every number of picks a budget contest may have (#4428). */

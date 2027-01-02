@@ -126,7 +126,7 @@ async function createEvent(name = 'Repository Open', championshipYear?: number, 
 /** Tier settings a calculated write records: any platform tier profile, as the slot's FK needs one. */
 async function anyTierSettings() {
   const profile = await getPrisma().platformTierProfile.findFirstOrThrow({ select: { id: true } });
-  return { platformTierProfileId: profile.id, tierSize: 4, spread: TierSpread.FIXED_SIZE };
+  return { platformTierProfileId: profile.id, spread: TierSpread.FIXED_SIZE };
 }
 
 async function createParticipants(names: string[]) {
@@ -621,7 +621,7 @@ describe('SportEventSlotTierRepository and valuations', () => {
     await tiers.replace((await slotOf(event)).id, [
       { tierKey: 'tier-1', tierNumber: 2 },
       { tierKey: 'tier-2', tierNumber: 1 },
-    ]);
+    ], null);
 
     const after = await tiers.findBySlot((await slotOf(event)).id, TierSetKind.FIELD);
     expect(after.map((tier) => [tier.tierKey, tier.tierNumber])).toEqual([['tier-2', 1], ['tier-1', 2]]);
@@ -639,7 +639,7 @@ describe('SportEventSlotTierRepository and valuations', () => {
     const [, tier2] = await tiers.findBySlot((await slotOf(event)).id, TierSetKind.FIELD);
     await valuations.assignTiers(await slotOf(event), [{ sportEventParticipantId: entry.id, sportEventSlotTierId: tier2.id, tierOrderIndex: 1 }]);
 
-    await tiers.replace((await slotOf(event)).id, [TIERS[0]]);
+    await tiers.replace((await slotOf(event)).id, [TIERS[0]], null);
 
     await expect(valuations.findBySlot((await slotOf(event)).id, TierSetKind.FIELD)).resolves.toEqual([expect.objectContaining({ sportEventSlotTierId: null, tierAssignedSource: null })]);
     await expect(repos().events.countUntieredActiveParticipants(await slotOf(event))).resolves.toBe(1);
@@ -749,7 +749,7 @@ describe('SportEventSlotTierRepository and valuations', () => {
     await expect(valuations.findSlotPrices([{ sportEventSlotId: (await slotOf(event)).id, rosterSize: 3 }])).resolves.toEqual([expect.objectContaining({ sportEventParticipantId: entry.id, price: 15 })]);
   });
 
-  it('tiers a field and records the tier profile, size and spread on its slot in one write, read back typed (#1844, #1867)', async () => {
+  it('tiers a field and records the tier profile and spread on its slot in one write, read back typed with the slot\'s own groups (#1844, #1867, #3289)', async () => {
     const { tiers, valuations, field } = repos();
     const event = await createEvent();
     const [ana, ben] = await createParticipants(['Ana', 'Ben']);
@@ -759,9 +759,11 @@ describe('SportEventSlotTierRepository and valuations', () => {
     const [tier1] = await tiers.findBySlot((await slotOf(event)).id, TierSetKind.FIELD);
     const profile = await getPrisma().platformTierProfile.findFirstOrThrow({ where: { type: 'EQUAL_GROUPS' }, orderBy: { code: 'asc' } });
 
+    await tiers.replace((await slotOf(event)).id, TIERS, { tierSize: 1, lastTier: 'CAPPED', lastTierMax: 7 });
+
     await valuations.assignSlotTiers({ write: CALCULATED_TIERS,
       slot: await slotOf(event),
-      tierSettings: { platformTierProfileId: profile.id, tierSize: 1, spread: TierSpread.FIXED_SIZE },
+      tierSettings: { platformTierProfileId: profile.id, spread: TierSpread.FIXED_SIZE },
       assignments: [
         { sportEventParticipantId: first.id, sportEventSlotTierId: tier1.id, tierOrderIndex: 1, source: 'AUTO_ODDS' },
         { sportEventParticipantId: second.id, sportEventSlotTierId: null, tierOrderIndex: 2, source: 'AUTO_ODDS' },
@@ -770,7 +772,7 @@ describe('SportEventSlotTierRepository and valuations', () => {
 
     const seasonSlots = await integrationAdapters().sportEvents.findSlots([event.id]);
     const [read] = expectDefined((await integrationAdapters().eventSetSlots.findShownTierSlots(seasonSlots)).get(event.id), 'the event\'s slots');
-    expect(read.tierLayout).toMatchObject({ platformTierProfileId: profile.id, type: 'EQUAL_GROUPS', tierSize: 1, spread: TierSpread.FIXED_SIZE });
+    expect(read.tierLayout).toMatchObject({ platformTierProfileId: profile.id, type: 'EQUAL_GROUPS', tierSize: 1, lastTier: 'CAPPED', lastTierMax: 7, spread: TierSpread.FIXED_SIZE });
     await expect(valuations.findBySlot((await slotOf(event)).id, TierSetKind.FIELD)).resolves.toEqual(expect.arrayContaining([
       expect.objectContaining({ sportEventParticipantId: first.id, sportEventSlotTierId: tier1.id }),
       expect.objectContaining({ sportEventParticipantId: second.id, sportEventSlotTierId: null, tierAssignedSource: 'AUTO_ODDS' }),

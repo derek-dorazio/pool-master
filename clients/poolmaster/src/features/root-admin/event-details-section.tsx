@@ -1,18 +1,18 @@
 import { formatDollars } from '@poolmaster/contract';
 import { displayString, enumLabel } from '@poolmaster/contract/display-strings';
 import { useState } from 'react';
-import { actionOf, refusalOf, SectionCard, SectionRow, SectionRows, type ActionData } from '@/features/shared/ui';
+import { actionOf, refusalOf, SectionCard, SectionRow, SectionRows } from '@/features/shared/ui';
 import type { SportEventDto, SportEventOverviewDto } from '@/lib/api';
 import { EventDetailsDialog } from './event-details-dialog';
 import { EventTiersDialog } from './event-tiers-dialog';
 import { buildSportLeaguePath } from './manage-navigation';
-import { useSportEventSlotTiersQuery } from './use-sport-event';
+import { useSportEventSlotTierSettingsQuery } from './use-sport-event';
 
 const TEST_ID = 'root-admin-event-details';
 
 /**
  * What an event is: its sport league, place, dates, rounds, feed ids, tiers and prices. Edit
- * changes its name, venue and location; its tiers have a dialog of their own until they lock. Its
+ * changes its name, venue and location; its tiers have a form of their own. Its
  * tier and pricing profiles are its sport league's, which the league's row leads to.
  */
 export function EventDetailsSection({ event, overview }: { event: SportEventDto; overview: SportEventOverviewDto }) {
@@ -86,28 +86,27 @@ export function EventDetailsSection({ event, overview }: { event: SportEventDto;
   );
 }
 
-/** How many tiers the event has, with their dialog until its release locks them. A later slot's tiers are edited on the Field view. */
+/** How many tiers the event has, with the form that changes them, held with the API's reason while they take no change. A later slot's tiers are edited on the Field view. */
 function TiersRow({ event }: { event: SportEventDto }) {
   const [isOpen, setIsOpen] = useState(false);
   // The set released with the event (#2044).
-  const tierSet = event.tierSets.find(({ isTierSetSlot }) => isTierSetSlot);
-  const editable = tierSet === undefined || tierSet.tiersLocked ? null : tierSet;
-  const { data: tiers } = useSportEventSlotTiersQuery(event.id, editable?.seasonSlotId ?? '');
-  const actions: ActionData[] = tiers === undefined
-    ? []
-    : [actionOf.opens({ label: displayString('page.rootAdmin.eventTiersEdit'), opens: () => setIsOpen(true), testId: `${TEST_ID}-edit-tiers` })];
+  const seasonSlotId = event.tierSets.find(({ isTierSetSlot }) => isTierSetSlot)?.seasonSlotId ?? '';
+  const { data: settings } = useSportEventSlotTierSettingsQuery(event.id, seasonSlotId);
   return (
     <>
       <SectionRow
-        aside={actions}
+        aside={settings === undefined ? [] : [actionOf.opens({
+          label: displayString('page.rootAdmin.eventTiersEdit'),
+          opens: () => setIsOpen(true),
+          refusal: refusalOf('EventTiersRefusal', settings.changeRefusal),
+          testId: `${TEST_ID}-edit-tiers`,
+        })]}
         layout="setting"
         name={displayString('page.rootAdmin.eventTiers')}
         testId={`${TEST_ID}-tiers`}
         value={{ kind: 'text', text: String(event.tierCount) }}
       />
-      {isOpen && editable !== null && tiers !== undefined ? (
-        <EventTiersDialog event={event} onClose={() => setIsOpen(false)} seasonSlotId={editable.seasonSlotId} tiers={tiers} />
-      ) : null}
+      {isOpen && settings !== undefined ? <EventTiersDialog event={event} onClose={() => setIsOpen(false)} seasonSlotId={seasonSlotId} settings={settings} /> : null}
     </>
   );
 }

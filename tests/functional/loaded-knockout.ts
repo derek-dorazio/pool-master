@@ -1,6 +1,5 @@
 import {
   autoAssignEventSlotPrices,
-  autoAssignEventSlotTiers,
   getEvent,
   getEventSchedule,
   listEventParticipants,
@@ -13,7 +12,7 @@ import { buildRegisteredUser, promoteToRootAdmin } from './builders';
 import { getFunctionalPrisma } from './setup';
 import { expectDefined } from '../support/expect-defined';
 import { expectMatchesSchema } from '../support/expect-matches-schema';
-import { tierSetSlotPath } from './tier-set-slot';
+import { sizeTiers, tierSetSlotPath } from './tier-set-slot';
 import { unmappedRoundSlotsFor, type TestRoundDefinition } from '../support/sync-slots';
 import { headToHeadSeason, loadedEventId, testDataCalendar, testDataLeague } from '../support/test-data-league';
 
@@ -106,7 +105,7 @@ export async function loadedKnockout(options: {
   const eventId = await loadedEventId(a, league, knockout.externalId);
   // The suite moves the knockout's status by hand.
   expect((await updateEvent({ throwOnError: false, client: a, path: { eventId }, body: { autoLifecycleEnabled: false } })).response?.status).toBe(200);
-  expect((await autoAssignEventSlotTiers({ throwOnError: false, client: a, path: await tierSetSlotPath(a, eventId), body: { tierSize: options.tierSize } })).response?.status).toBe(200);
+  expect((await sizeTiers(a, await tierSetSlotPath(a, eventId), options.tierSize)).response?.status).toBe(200);
   expect((await autoAssignEventSlotPrices({ throwOnError: false, client: a, path: await tierSetSlotPath(a, eventId) })).response?.status).toBe(200);
 
   const field = expectDefined((await listEventParticipants({ client: a, path: { eventId } })).data).participants;

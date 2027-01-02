@@ -2,7 +2,6 @@ import type { FastifyReply, FastifyRequest } from 'fastify';
 import type {
   SportEventTiersReplacePreviewQuery,
   SportEventTiersReplacePreviewResponse,
-  AutoAssignSportEventTiersRequest,
   ReplaceSportEventTierAssignmentsRequest,
   ReplaceSportEventTiersRequest,
   SportEventsAtProviderIdQuery,
@@ -19,6 +18,7 @@ import type {
   SportEventResponse,
   SportEventContestListResponse,
   SportEventRoundListResponse,
+  SportEventSlotTierSettingsResponse,
   SportEventTierListResponse,
   SetFieldRowStatusRequest,
   UpdateSportEventParticipantsRequest,
@@ -57,6 +57,7 @@ import {
   toRoundMatchupsResponse,
   toRoundSchedules,
   toSquaresGameChoicesResponse,
+  toSlotTierSettingsResponse,
   toTiersReplacePreviewResponse,
 } from '../../mappers';
 import type { IngestionService } from '../ingestion/ingestion-service';
@@ -306,11 +307,16 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
       return { tiers: (await tiers.listTiers(eventId, { seasonSlotId })).map(mapSportEventTierToDto) };
     },
 
+    getEventSlotTierSettings: async (request: FastifyRequest<SlotParams>): Promise<SportEventSlotTierSettingsResponse> => {
+      const { eventId, seasonSlotId } = request.params;
+      return toSlotTierSettingsResponse(await tiers.getTierSettings(eventId, seasonSlotId));
+    },
+
     replaceEventSlotTiers: async (
       request: FastifyRequest<SlotParams & { Body: ReplaceSportEventTiersRequest }>,
     ): Promise<SportEventTierListResponse> => {
       const { eventId, seasonSlotId } = request.params;
-      await tiers.replaceTiers({ sportEventId: eventId, seasonSlotId, tiers: request.body.tiers, admin: { userId: rootAdminUserId(request) } });
+      await tiers.replaceTiers({ sportEventId: eventId, seasonSlotId, tiers: request.body, admin: { userId: rootAdminUserId(request) } });
       return { tiers: (await tiers.listTiers(eventId, { seasonSlotId })).map(mapSportEventTierToDto) };
     },
 
@@ -318,15 +324,15 @@ export function createEventHandlers({ services, ingestion, eventOverviews, slotT
       request: FastifyRequest<SlotParams & { Querystring: SportEventTiersReplacePreviewQuery }>,
     ): Promise<SportEventTiersReplacePreviewResponse> => {
       const { eventId, seasonSlotId } = request.params;
-      const droppedHandPlacements = await tiers.replaceTiersConsequence({ sportEventId: eventId, seasonSlotId, tierKeys: request.query.tierKeys });
+      const droppedHandPlacements = await tiers.replaceTiersConsequence({ sportEventId: eventId, seasonSlotId, tierCount: request.query.tierCount });
       return toTiersReplacePreviewResponse(droppedHandPlacements);
     },
 
     autoAssignEventSlotTiers: async (
-      request: FastifyRequest<SlotParams & { Body: AutoAssignSportEventTiersRequest }>,
+      request: FastifyRequest<SlotParams>,
     ): Promise<SportEventParticipantListResponse> => {
       const { eventId, seasonSlotId } = request.params;
-      await tiers.autoAssignTiers({ sportEventId: eventId, seasonSlotId, ...request.body });
+      await tiers.autoAssignTiers({ sportEventId: eventId, seasonSlotId });
       return slotFieldResponse(eventId, seasonSlotId);
     },
 

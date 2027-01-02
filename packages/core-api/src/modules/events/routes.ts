@@ -460,13 +460,26 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
     handler: handler.listEventSlotTiers,
   });
 
+  fastify.get('/:eventId/slots/:seasonSlotId/tiers/settings', {
+    ...write,
+    schema: {
+      tags: TAGS,
+      summary: 'Get what a root admin may set of a sport event slot\'s tiers',
+      description: `How many tiers the slot has, how many go in each and what the last takes, as they are now, with why they take no change (#3289): what the form for replaceEventSlotTiers opens with. Don't use for: the tiers by name (use listEventSlotTiers), or how the field was last placed (the event's tierLayout). 404 EVENT_NOT_FOUND or SPORT_EVENT_SLOT_NOT_FOUND. ${SLOT_SET} 409 SLOT_HOLDS_NO_TIER_SET for a slot holding no set. Root admin only.`,
+      operationId: 'getEventSlotTierSettings',
+      params: SLOT_PARAMS,
+      response: { 200: schemaRef('SportEventSlotTierSettingsResponse'), ...errors(401, 403, 404, 409) },
+    },
+    handler: handler.getEventSlotTierSettings,
+  });
+
   fastify.put('/:eventId/slots/:seasonSlotId/tiers', {
     ...write,
     queryCeiling: { statements: 27, why: 'The field placed in the new tiers is rewritten in a fixed number of statements, and its prices for each number of picks, which a rewritten row takes with it, are put back with them (#4428).' },
     schema: {
       tags: TAGS,
       summary: 'Replace a sport event slot\'s tiers',
-      description: `The slot's optional override of the tiers it copied from its sport league's tier profile. The field is placed in the new tiers at once, as auto-assign does (#3287): a participant placed by hand in a tier the new list keeps stays there; one placed by hand in a tier it drops has its override closed in the admin's name and is placed with the rest. previewEventSlotTiersReplace says which first. ${SLOT_SET} ${SLOT_LOCK} Root admin only.` + ' ' + YEAR_CLOSED_REFUSAL,
+      description: `Gives the slot tiers of its own in place of its sport league's tier profile's (#3289): how many there are, how many go in each but the last, and what the last takes. Tiers are added and dropped at the end, so a tier that stays keeps its key. Every later placing follows these values (auto-assign, a field sync); the profile's own three values leave the slot following its league again. The field is placed in the new tiers at once, as auto-assign does (#3287): a participant placed by hand in a tier that stays keeps it; one placed by hand in a tier that is dropped has its override closed in the admin's name and is placed with the rest. previewEventSlotTiersReplace says which first. 409 SPORT_EVENT_TIERS_BY_RANGES for a league whose tier profile is RANGES: its seeds or ranks place the field. ${SLOT_SET} ${SLOT_LOCK} Root admin only.` + ' ' + YEAR_CLOSED_REFUSAL,
       operationId: 'replaceEventSlotTiers',
       params: SLOT_PARAMS,
       body: schemaRef('ReplaceSportEventTiersRequest'),
@@ -480,7 +493,7 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
     schema: {
       tags: TAGS,
       summary: 'Preview what replacing a sport event slot\'s tiers does to its hand placements',
-      description: `Each participant a root admin placed by hand in a tier the new list drops (#3287): replaceEventSlotTiers closes those overrides and places the participants with the rest. A read: nothing is written, so a locked set may be read. 404 EVENT_NOT_FOUND or SPORT_EVENT_SLOT_NOT_FOUND. ${SLOT_SET} 409 SLOT_HOLDS_NO_TIER_SET for a slot holding no set. Root admin only.`,
+      description: `Each participant a root admin placed by hand in a tier that leaving the slot with this many tiers drops (#3287): replaceEventSlotTiers closes those overrides and places the participants with the rest. A read: nothing is written, so a locked set may be read. 404 EVENT_NOT_FOUND or SPORT_EVENT_SLOT_NOT_FOUND. ${SLOT_SET} 409 SLOT_HOLDS_NO_TIER_SET for a slot holding no set. Root admin only.`,
       operationId: 'previewEventSlotTiersReplace',
       params: SLOT_PARAMS,
       querystring: schemaRef('SportEventTiersReplacePreviewQuery'),
@@ -494,11 +507,10 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
     schema: {
       tags: TAGS,
       summary: 'Fill a sport event slot\'s tiers from its active field',
-      description: `Fills the slot's tiers from the field still active when it starts: a later slot's set leaves out the participants who lost a decided match in an earlier slot. Returns the field with the slot's valuations. 409 FIELD_HAS_NO_ORDER when no active participant has a value for any source the league's tier profile lists: a field is never ordered by name. 422 TIER_SIZE_NOT_FOR_RANGES when a tier size is sent for a league whose tier profile is RANGES. ${SLOT_LOCK} Root admin only.` + ' ' + YEAR_CLOSED_REFUSAL,
+      description: `Places the field in the slot's tiers again, by the slot's own tier values where replaceEventSlotTiers gave it them, else its sport league's tier profile's, from the field still active when it starts: a later slot's set leaves out the participants who lost a decided match in an earlier slot. Returns the field with the slot's valuations. 409 FIELD_HAS_NO_ORDER when no active participant has a value for any source the league's tier profile lists: a field is never ordered by name. ${SLOT_LOCK} Root admin only.` + ' ' + YEAR_CLOSED_REFUSAL,
       operationId: 'autoAssignEventSlotTiers',
       params: SLOT_PARAMS,
-      body: schemaRef('AutoAssignSportEventTiersRequest'),
-      response: { 200: schemaRef('SportEventParticipantListResponse'), ...errors(401, 403, 404, 409, 422) },
+      response: { 200: schemaRef('SportEventParticipantListResponse'), ...errors(401, 403, 404, 409) },
     },
     handler: handler.autoAssignEventSlotTiers,
   });

@@ -92,49 +92,116 @@ const ProfileOfLayoutSchema = {
 const SlotGroupsShape = {
   ...ProfileOfLayoutSchema,
   tierSize: z.number().int().min(1).max(PLATFORM_TIER_PROFILE_TIER_SIZE_MAX).nullable()
-    .describe('How many participants each tier before the last took: the profile\'s size, or the one an admin sent. Null when the field was spread evenly, so no one size applies.'),
+    .describe('How many participants each tier before the last took: the slot\'s own size, or the profile\'s where the slot has no tiers of its own. Null when the field was spread evenly, so no one size applies.'),
   spread: z.enum(TierSpread).nullable()
     .describe('How the field was filled (#1867): FIXED_SIZE, each tier but the last at tierSize; EVEN, spread evenly, larger tiers first, because the event\'s tier count is not the profile\'s or its field is too small for that size. Null for a set last auto-tiered before this was recorded.'),
 };
 
 /**
- * The tier layout an event's field was last auto-tiered with: its sport league's profile at the
- * time, with the tier size an admin sent instead, if any, and how the field was actually filled
- * (#1867). Stored on the event with the tiers.
+ * The tier layout an event's field was last auto-tiered with: the slot's own, else its sport
+ * league's profile at the time (`slotLayoutOf`), and how the field was actually filled (#1867).
  */
 export const SlotTierLayoutSchema = z.discriminatedUnion('type', [
   z.discriminatedUnion('lastTier', [CappedGroupsLayoutSchema.extend(SlotGroupsShape), AllRemainingGroupsLayoutSchema.extend(SlotGroupsShape)]),
   RangesLayoutSchema.extend(ProfileOfLayoutSchema),
-]).describe('The tier layout an event slot\'s set was last auto-tiered with: its tier profile\'s, with any tier size an admin sent instead, and how the field was filled.');
+]).describe('The tier layout an event slot\'s set was last auto-tiered with: the slot\'s own where a root admin gave it one, else its tier profile\'s, and how the field was filled.');
 export type SlotTierLayout = z.infer<typeof SlotTierLayoutSchema>;
 
+const TierCountShape = {
+  tierCount: EqualGroupsShape.tierCount.describe('How many tiers the slot has.'),
+  tierSize: EqualGroupsShape.tierSize.describe('How many participants each tier but the last takes.'),
+};
+
 /**
- * What an event slot keeps of the layout it was tiered with (#2044): the profile, any tier size an
- * admin sent instead (EQUAL_GROUPS only), and how the field was filled (#1867).
+ * The three values a root admin gives an event slot's tiers (#3289): how many there are, how many
+ * go in each but the last, and what the last takes, a cap there exactly when it is capped. Bounds
+ * and words are a tier profile's, so the two forms ask alike.
  */
+export const SlotTiersSchema = z.discriminatedUnion('lastTier', [
+  CappedGroupsLayoutSchema.omit({ type: true }).extend(TierCountShape),
+  AllRemainingGroupsLayoutSchema.omit({ type: true }).extend(TierCountShape),
+]).describe('An event slot\'s tiers: how many, how many participants go in each but the last, and what the last takes.');
+export type SlotTiers = z.infer<typeof SlotTiersSchema>;
+
+/**
+ * An event slot's own equal groups (#3289), kept in place of its league's profile's: the size and
+ * the last tier's rule, whole or not at all. How many tiers there are is the slot's tier rows.
+ */
+export type SlotOwnGroups = Omit<Extract<SlotTiers, { lastTier: 'CAPPED' }>, 'tierCount'> | Omit<Extract<SlotTiers, { lastTier: 'ALL_REMAINING' }>, 'tierCount'>;
+
+/** What an event slot records of how its set was last auto-tiered (#2044). */
 export interface SlotTierSettings {
+  /** Its sport league's tier profile at the time. */
   platformTierProfileId: string;
-  tierSize: number | null;
   /** EQUAL_GROUPS only; null for a RANGES layout, where each tier holds its range and no spread applies. */
   spread: TierSpread | null;
 }
 
 /**
- * The layout a slot was tiered with: its profile's own, with the slot's tier size where one was
- * sent, and the spread the placement recorded. An evenly spread field has no tier size.
+ * The layout in force for an event slot (#3289): its own equal groups, else its tier profile's, as
+ * a whole and never a mix. The one place that is decided: the placing, a slot's shown layout and
+ * the values the Tiers form opens with all read this answer. A RANGES profile's seeds or ranks place the
+ * field whatever the slot holds.
  */
-export function slotTierLayoutOf(profile: TierProfileLayout, tierSize: number | null, spread: TierSpread | null): SlotTierLayout {
+export function slotLayoutOf(profile: TierLayout, own: SlotOwnGroups | null): SlotLayoutInForce {
+  if (profile.type === TierProfileType.RANGES) {
+    return { layout: { type: profile.type, ranges: profile.ranges }, isSlotsOwn: false };
+  }
+  const { type, tierCount } = profile;
+  return own === null
+    ? { layout: { type, tierCount, tierSize: profile.tierSize, ...lastTierOf(profile) }, isSlotsOwn: false }
+    : { layout: { type, tierCount, ...own }, isSlotsOwn: true };
+}
+
+/** A slot's layout, and whether it is the slot's own: its own size is always used, where a profile's gives way to an even spread. */
+export interface SlotLayoutInForce {
+  layout: TierLayout;
+  isSlotsOwn: boolean;
+}
+
+/**
+ * What a slot keeps of the three values a root admin gave its tiers: nothing when they are its
+ * league's profile's own, so the slot goes on following its league, else its own groups.
+ */
+export function ownGroupsOf(profile: EqualGroupsLayout, { tierCount, ...groups }: SlotTiers): SlotOwnGroups | null {
+  const isProfiles = tierCount === profile.tierCount
+    && groups.tierSize === profile.tierSize
+    && groups.lastTier === profile.lastTier
+    && lastTierMaxOf(groups) === lastTierMaxOf(profile);
+  return isProfiles ? null : groups;
+}
+
+/** The most the last tier takes, or null where it takes everyone left. */
+export function lastTierMaxOf(layout: SlotOwnGroups | EqualGroupsLayout): number | null {
+  return layout.lastTier === PlatformTierProfileLastTier.CAPPED ? layout.lastTierMax : null;
+}
+
+/**
+ * A set's tiers once there are `tierCount` of them: the first of those it has, in order, and a new
+ * key for each one added at the end. A kept tier keeps its key, so whoever is in it stays, and a
+ * new key is none the set has had taken.
+ */
+export function tiersOfCount(existing: ReadonlyArray<{ tierKey: string }>, tierCount: number): Array<{ tierKey: string; tierNumber: number }> {
+  const keys = existing.map(({ tierKey }) => tierKey);
+  const taken = new Set(keys);
+  const kept = keys.slice(0, tierCount);
+  for (let number = kept.length + 1; kept.length < tierCount; number += 1) {
+    const key = `tier-${number}`;
+    if (!taken.has(key)) kept.push(key);
+  }
+  return kept.map((tierKey, index) => ({ tierKey, tierNumber: index + 1 }));
+}
+
+/**
+ * The layout a slot was tiered with, as it is shown: the one in force (`slotLayoutOf`), by the
+ * profile it came from, and the spread the placement recorded. An evenly spread field has no tier size.
+ */
+export function slotTierLayoutOf(profile: TierProfileLayout, own: SlotOwnGroups | null, spread: TierSpread | null): SlotTierLayout {
   const of = { platformTierProfileId: profile.id };
-  return profile.type === TierProfileType.RANGES
-    ? { type: TierProfileType.RANGES, ...of, ranges: profile.ranges.map(({ tierNumber, fromValue, toValue }) => ({ tierNumber, fromValue, toValue })) }
-    : {
-      type: TierProfileType.EQUAL_GROUPS,
-      ...of,
-      tierCount: profile.tierCount,
-      tierSize: spread === TierSpread.EVEN ? null : tierSize ?? profile.tierSize,
-      spread,
-      ...lastTierOf(profile),
-    };
+  const { layout } = slotLayoutOf(profile, own);
+  return layout.type === TierProfileType.RANGES
+    ? { ...layout, ...of }
+    : { ...layout, ...of, tierSize: spread === TierSpread.EVEN ? null : layout.tierSize, spread };
 }
 
 /** A tier profile's layout alone, by its id: what a slot tiered with it is shown by. */
@@ -211,8 +278,8 @@ function placeInRanges(
  * beyond a capped last tier. `tierCount` is how many tiers the event has, which an admin may
  * have changed from the layout's.
  *
- * With `requestedTierSize` (the admin's correction), each tier but the last takes that many.
- * Otherwise an event that still has the layout's tier count gets the layout's size while the
+ * A layout of the slot's own (`isSlotsOwn`) gives each tier but the last its size, whatever the
+ * field. A profile's gives an event that still has its tier count its size while the
  * field reaches the last tier. Either way the last tier takes the rest, or up to its cap. Any
  * other tier count, or a field too small for the layout, is spread evenly, larger tiers first
  * (22 on four tiers is 6/6/5/5), with no cap, so no tier is left empty unless the field is
@@ -222,18 +289,17 @@ function placeInTiers(
   layout: EqualGroupsLayout,
   tierCount: number,
   fieldSize: number,
-  requestedTierSize?: number,
+  isSlotsOwn: boolean,
 ): { tierIndexes: Array<number | null>; spread: TierSpread; tierSize: number | null } {
   const fitsLayout = tierCount === layout.tierCount && fieldSize > (tierCount - 1) * layout.tierSize;
-  const tierSize = requestedTierSize ?? (fitsLayout ? layout.tierSize : undefined);
-  if (tierSize === undefined) {
+  const { tierSize } = layout;
+  if (!isSlotsOwn && !fitsLayout) {
     const tierIndexAt = evenSpreadTierIndex(fieldSize, tierCount);
     return { tierIndexes: Array.from({ length: fieldSize }, (_, index) => tierIndexAt(index)), spread: TierSpread.EVEN, tierSize: null };
   }
   const beforeLastTier = (tierCount - 1) * tierSize;
-  const placesInTiers = layout.lastTier === PlatformTierProfileLastTier.CAPPED
-    ? beforeLastTier + layout.lastTierMax
-    : Number.POSITIVE_INFINITY;
+  const lastTierMax = lastTierMaxOf(layout);
+  const placesInTiers = lastTierMax === null ? Number.POSITIVE_INFINITY : beforeLastTier + lastTierMax;
   return {
     tierIndexes: Array.from({ length: fieldSize }, (_, index) => (index < placesInTiers
       ? Math.min(Math.floor(index / tierSize), tierCount - 1)
@@ -246,18 +312,19 @@ function placeInTiers(
 /**
  * Each place in an ordered field's tier by a profile's layout (#2160): RANGES by each place's value
  * of the profile's first source (`placeInRanges`), EQUAL_GROUPS in order (`placeInTiers`). The one
- * choice between the two, for team and player sets alike (#2030).
+ * choice between the two, for team and player sets alike (#2030). `isSlotsOwn`: the layout is an
+ * event slot's own (`slotLayoutOf`), so its size holds however small the field.
  */
 export function placeByLayout(
   layout: TierLayout,
   tierCount: number,
   firstSourceValues: ReadonlyArray<number | null | undefined>,
-  requestedTierSize?: number,
+  isSlotsOwn = false,
 ): { tierIndexes: Array<number | null>; spread: TierSpread | null; tierSize: number | null } {
   if (layout.type === TierProfileType.RANGES) {
     return { tierIndexes: placeInRanges(layout.ranges, tierCount, firstSourceValues), spread: null, tierSize: null };
   }
-  return placeInTiers(layout, tierCount, firstSourceValues.length, requestedTierSize);
+  return placeInTiers(layout, tierCount, firstSourceValues.length, isSlotsOwn);
 }
 
 /**

@@ -68,7 +68,7 @@ async function seedScheduledGolfEvent(eventName: string): Promise<{
   await copyOfDefaultTemplate(tournament, await seededSportLeagueId(getFunctionalPrisma(), 'GOLF', 'PGA TOUR'), ContestType.TIERED);
   const [golfer] = tournament.participants;
   createdSportEventParticipantIds.push(golfer.sportEventParticipantId);
-  await tierByHand(tournament, [{ tierKey: 'A', tierNumber: 1 }], [{ sportEventParticipantId: golfer.sportEventParticipantId, tierKey: 'A', tierOrderIndex: 1 }]);
+  await tierByHand(tournament, 1, [{ sportEventParticipantId: golfer.sportEventParticipantId, tierKey: 'tier-1', tierOrderIndex: 1 }]);
   // A contest is created only on a released event.
   await releaseTournament(tournament);
 

@@ -51,7 +51,7 @@ const PROFILE: PlatformTierProfile = {
 const EVENT = { id: 'event-1', sportLeagueId: 'league-1', status: SportEventStatus.SCHEDULED } as SportEvent;
 
 function slot(id: string, seasonSlotStatus: SeasonSlotStatus, holdsPlayerSet = true): SportEventTierSlot {
-  return { id, sportEventId: EVENT.id, seasonSlotId: `season-${id}`, slotDefinitionId: `definition-${id}`, seasonSlotStatus, locksAt: null, holdsTierSet: false, isTierSetSlot: false, holdsPlayerSet, tierSettings: null, salaryCap: null };
+  return { id, sportEventId: EVENT.id, seasonSlotId: `season-${id}`, slotDefinitionId: `definition-${id}`, seasonSlotStatus, locksAt: null, holdsTierSet: false, isTierSetSlot: false, holdsPlayerSet, tierSettings: null, ownGroups: null, salaryCap: null };
 }
 
 /** A player of a team, as the event's field holds them. */

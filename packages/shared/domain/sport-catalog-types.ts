@@ -9,7 +9,7 @@ import { ProviderSyncKind } from '@poolmaster/contract';
 import type { ScoringFamily, ProviderCode, ProviderSyncStart, HomeAway, MatchEnding, MatchSideOutcome, MatchStatus, PeriodKind, ParticipantType, PricingProfile, ParticipantStandingStatus, GameSideStatus, SeasonSlotStatus, SeriesFormat, SlotKind, SlotPairing, SportLeagueNoun, ValuationSource, StartPrecision } from '@poolmaster/contract';
 import type { DomainEntity } from './types';
 import type { ProviderLeagueWithProvider } from './provider-settings';
-import type { SlotTierLayout, SlotTierSettings } from './tier-profiles';
+import type { SlotOwnGroups, SlotTierLayout, SlotTierSettings } from './tier-profiles';
 import type { SlotKindDefinition } from './slot-kind-definition';
 import type { SlotPeriods } from './slot-periods';
 
@@ -358,19 +358,21 @@ export interface SportEventTierSlot {
   holdsPlayerSet: boolean;
   /** What the slot keeps of how its set was last auto-tiered; null until it first is. The layout shown is `SportEventShownTierSlot`'s. */
   tierSettings: SlotTierSettings | null;
+  /** The slot's own tier size and last-tier rule, where a root admin gave it them (#3289); null while it follows its league's tier profile (`slotLayoutOf`). */
+  ownGroups: SlotOwnGroups | null;
   /** The budget the set's prices were last worked out from, and the cap of a contest picking from it; null until it is priced. */
   salaryCap: number | null;
 }
 
 /** An event slot as the event's summary shows its set: with the layout it was last auto-tiered with, from its tier profile; null until it first is. */
-export type SportEventShownTierSlot = Omit<SportEventTierSlot, 'tierSettings'> & { tierLayout: SlotTierLayout | null };
+export type SportEventShownTierSlot = Omit<SportEventTierSlot, 'tierSettings' | 'ownGroups'> & { tierLayout: SlotTierLayout | null };
 
 /**
  * An event slot as the choice of the set a contest picks from reads it (#3988): which slot it is,
  * which sets it holds, and the salary cap its prices were worked out from. `SportEventTierSlot`
  * adds how the set was tiered and what its lock rule reads.
  */
-export type SportEventPickSetSlot = Omit<SportEventTierSlot, 'tierSettings' | 'seasonSlotStatus' | 'locksAt'>;
+export type SportEventPickSetSlot = Omit<SportEventTierSlot, 'tierSettings' | 'ownGroups' | 'seasonSlotStatus' | 'locksAt'>;
 
 /** The event slot whose set a contest picks from (#2044), with the salary cap its prices were worked out from. */
 export type ContestSetSlot = Pick<SportEventTierSlot, 'id' | 'sportEventId' | 'seasonSlotId' | 'salaryCap'>;

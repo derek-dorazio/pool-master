@@ -78,7 +78,7 @@ describe('SDK Functional: Horse racing Win/Place/Show', () => {
     const horseByFieldRow = new Map(field.map((row) => [row.id, row.participant.name]));
     // Release needs every runner tiered and priced and no tier empty: tiers and prices follow from
     // the rankings the field states.
-    expect((await autoAssignEventSlotTiers({ throwOnError: false, client: a, path: await tierSetSlotPath(a, eventId), body: {} })).response?.status).toBe(200);
+    expect((await autoAssignEventSlotTiers({ throwOnError: false, client: a, path: await tierSetSlotPath(a, eventId) })).response?.status).toBe(200);
     expect((await autoAssignEventSlotPrices({ throwOnError: false, client: a, path: await tierSetSlotPath(a, eventId) })).response?.status).toBe(200);
     await releaseEvent({ client: a, path: { eventId } });
     expect((await getEvent({ client: a, path: { eventId } })).data.event.status).toBe('SCHEDULED');

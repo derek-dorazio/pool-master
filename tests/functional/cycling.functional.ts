@@ -2,7 +2,6 @@ import { entrySlotPath } from '../support/entry-slots';
 import {
   acceptInvitation,
   autoAssignEventSlotPrices,
-  autoAssignEventSlotTiers,
   createContest,
   enterContest,
   generateInviteLink,
@@ -25,7 +24,7 @@ import {
   getFunctionalPrisma,
 } from './setup';
 import { expectDefined } from '../support/expect-defined';
-import { tierSetSlotPath } from './tier-set-slot';
+import { sizeTiers, tierSetSlotPath } from './tier-set-slot';
 import { committedEventLeague, deleteTestDataLeagues, loadedEventId, sendCommittedSet } from '../support/test-data-league';
 import { scoreOfText } from '../support/score-text';
 
@@ -78,7 +77,7 @@ describe('SDK Functional: Cycling UCI WorldTour Top 10 points', () => {
     // A one-day race is one round: its result is the official order.
     expect(expectDefined((await getEvent({ client: a, path: { eventId } })).data).event.roundCount).toBe(1);
 
-    expect((await autoAssignEventSlotTiers({ throwOnError: false, client: a, path: await tierSetSlotPath(a, eventId), body: { tierSize: 2 } })).response?.status).toBe(200);
+    expect((await sizeTiers(a, await tierSetSlotPath(a, eventId), 2)).response?.status).toBe(200);
     expect((await autoAssignEventSlotPrices({ throwOnError: false, client: a, path: await tierSetSlotPath(a, eventId) })).response?.status).toBe(200);
     await releaseEvent({ client: a, path: { eventId } });
     expect((await getEvent({ client: a, path: { eventId } })).data.event.status).toBe('SCHEDULED');

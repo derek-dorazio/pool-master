@@ -1,7 +1,6 @@
 import {
   acceptInvitation,
   autoAssignEventSlotPrices,
-  autoAssignEventSlotTiers,
   createContest,
   enterContest,
   generateInviteLink,
@@ -40,7 +39,7 @@ import { AWAY_SIDE, HOME_SIDE } from '../support/match-sides';
 import { rowSideTeam } from '../support/match-rows';
 import { unmappedSlotFor } from '../support/sync-slots';
 import { deleteTestDataLeagues, headToHeadSeason, loadedEventId, testDataCalendar, testDataLeague } from '../support/test-data-league';
-import { tierSetSlotPath } from './tier-set-slot';
+import { sizeTiers, tierSetSlotPath } from './tier-set-slot';
 
 // A confidence pick'em week end to end over HTTP (#716). An admin builds a four-team basketball
 // event of one round and releases it; the week is its two games. A commissioner creates a CONFIDENCE pick'em contest on it
@@ -113,7 +112,7 @@ describe('SDK Functional: a pick\'em week (#716)', () => {
     // The admin holds the event's automatic lifecycle: the test starts it by status.
     expect((await updateEvent({ throwOnError: false, client: a, path: { eventId }, body: { autoLifecycleEnabled: false } })).response?.status).toBe(200);
     // Release asks every event for its roster setup too: four tiers of one team, and prices.
-    expect((await autoAssignEventSlotTiers({ throwOnError: false, client: a, path: await tierSetSlotPath(a, eventId), body: { tierSize: 1 } })).response?.status).toBe(200);
+    expect((await sizeTiers(a, await tierSetSlotPath(a, eventId), 1)).response?.status).toBe(200);
     expect((await autoAssignEventSlotPrices({ throwOnError: false, client: a, path: await tierSetSlotPath(a, eventId) })).response?.status).toBe(200);
     await releaseEvent({ client: a, path: { eventId } });
     expect((await getEvent({ client: a, path: { eventId } })).data.event.status).toBe('SCHEDULED');

@@ -41,7 +41,6 @@ export function TierAutoAssignActions({
     mutationFn: async () => {
       const response = await autoAssignEventSlotTiers({
         path: { eventId, seasonSlotId },
-        body: {},
       });
       return response.data;
     },

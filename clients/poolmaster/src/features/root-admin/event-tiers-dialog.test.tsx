@@ -1,143 +1,110 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { PlatformTierProfileLastTier } from '@poolmaster/contract';
 import { describe, expect, it, vi } from 'vitest';
 import { bindApiMocks } from '@/test/msw-api';
+import type { SportEventSlotTierSettingsResponse } from '@/lib/api';
 import { EventTiersDialog } from './event-tiers-dialog';
-import { eventTiersRequestBody, eventTiersValuesOf, nextTierKey } from './event-tiers-form';
-import { sportEventFixture, tierFixture } from './sport-test-fixtures';
+import { sportEventFixture } from './sport-test-fixtures';
 
-// The tier-set slot's tiers, edited from ⚙ (#1890, #2044): reorder, add and remove, each named by its place
-// (Tier 1 first). A removed tier's hand placements end on Save, and the dialog says how many the API counts (#3287).
+// An event slot's own tiers (#3289): three values, and a question that says which hand placements end.
 
-const { mockLogger, previewMock, replaceEventSlotTiersMock } = vi.hoisted(() => {
-  const logger = { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn(), fatal: vi.fn(), child: vi.fn() };
-  logger.child.mockReturnValue(logger);
-  return { mockLogger: logger, previewMock: vi.fn(), replaceEventSlotTiersMock: vi.fn() };
-});
+const { previewMock, replaceMock } = vi.hoisted(() => ({ previewMock: vi.fn(), replaceMock: vi.fn() }));
 
-bindApiMocks({ previewEventSlotTiersReplace: previewMock, replaceEventSlotTiers: replaceEventSlotTiersMock });
+bindApiMocks({ previewEventSlotTiersReplace: previewMock, replaceEventSlotTiers: replaceMock });
 
-vi.mock('@/lib/logger', () => ({
-  getOrCreateClientTraceId: () => 'test-trace-id',
-  logger: mockLogger,
-  getLogger: () => mockLogger,
-}));
+const TEST_ID = 'root-admin-event-tiers';
+const PATH = { eventId: 'evt-1', seasonSlotId: 'slot-1' };
+const SIX_OF_TEN: SportEventSlotTierSettingsResponse = { tierCount: 6, tierSize: 10, lastTier: PlatformTierProfileLastTier.ALL_REMAINING, lastTierMax: null, changeRefusal: null };
 
-const TIERS = [tierFixture({ tierNumber: 1 }), tierFixture({ tierNumber: 2 }), tierFixture({ tierNumber: 3 })];
-const TEST_ID = 'root-admin-event-tiers-dialog';
-
-function renderDialog(droppedHandPlacements: Array<{ sportEventParticipantId: string; tierKey: string }> = []) {
+function renderDialog({ dropped = 0, settings = SIX_OF_TEN }: { dropped?: number; settings?: SportEventSlotTierSettingsResponse } = {}) {
   const onClose = vi.fn();
-  replaceEventSlotTiersMock.mockResolvedValue({ data: { tiers: [] } });
-  previewMock.mockResolvedValue({ data: { droppedHandPlacements } });
+  replaceMock.mockReset().mockResolvedValue({ data: { tiers: [] } });
+  previewMock.mockReset().mockResolvedValue({ data: { droppedHandPlacements: Array.from({ length: dropped }, (_, index) => ({ sportEventParticipantId: `row-${String(index)}`, tierKey: 'tier-6' })) } });
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
-      <EventTiersDialog event={sportEventFixture({ id: 'evt-1', name: 'Open' })} onClose={onClose} seasonSlotId="slot-1" tiers={TIERS} />
+      <EventTiersDialog event={sportEventFixture({ id: 'evt-1', name: 'Open' })} onClose={onClose} seasonSlotId="slot-1" settings={settings} />
     </QueryClientProvider>,
   );
   return { onClose };
 }
 
-describe('the event tiers form', () => {
-  it('reads the tiers in tier order and gives a new tier a key none has, so it never takes another\'s participants', () => {
-    expect(eventTiersValuesOf([TIERS[1], TIERS[0]]).tiers.map((tier) => tier.tierKey)).toEqual(['TIER_1', 'TIER_2']);
-    expect(nextTierKey(['TIER_1', 'TIER_2'])).toBe('TIER_3');
-    expect(nextTierKey(['TIER_1', 'TIER_3'])).toBe('TIER_4');
-  });
+const field = (key: string) => screen.getByTestId(`${TEST_ID}-${key}`);
 
-  it('numbers the tiers in list order', () => {
-    expect(eventTiersRequestBody({ tiers: [{ tierKey: 'TIER_2' }, { tierKey: 'TIER_1' }] })).toEqual({
-      tiers: [{ tierKey: 'TIER_2', tierNumber: 1 }, { tierKey: 'TIER_1', tierNumber: 2 }],
-    });
-  });
-});
+async function type(key: string, value: string) {
+  await userEvent.clear(field(key));
+  await userEvent.type(field(key), value);
+}
 
 describe('the event tiers dialog', () => {
-  it('saves reordered, added and removed tiers in list order, each named by its place, a new tier never reusing a removed tier\'s key, then closes', async () => {
+  it('opens with the tiers the API says the slot has, and asks for the last tier\'s most only while it is capped', async () => {
+    renderDialog();
+
+    expect(field('tierCount')).toHaveValue('6');
+    expect(field('tierSize')).toHaveValue('10');
+    expect(screen.queryByTestId(`${TEST_ID}-lastTierMax`)).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('radio', { name: 'Capped' }));
+
+    expect(field('lastTierMax')).toHaveValue('');
+  });
+
+  it('asks before it saves, sends the three values with no cap for a last tier that takes everyone left, and closes', async () => {
     const { onClose } = renderDialog();
 
-    await userEvent.click(screen.getByTestId(`${TEST_ID}-down-0`));
-    expect(screen.getByTestId(`${TEST_ID}-label-0`)).toHaveTextContent('Tier 1');
-    await userEvent.click(screen.getByTestId(`${TEST_ID}-remove-2`));
-    await userEvent.click(screen.getByTestId(`${TEST_ID}-add`));
-    expect(screen.queryByTestId(`${TEST_ID}-dropped`)).not.toBeInTheDocument();
-    await waitFor(() => expect(screen.getByTestId(`${TEST_ID}-save`)).toBeEnabled());
+    await type('tierCount', '4');
+    await type('tierSize', '8');
     await userEvent.click(screen.getByTestId(`${TEST_ID}-save`));
 
-    await waitFor(() => expect(replaceEventSlotTiersMock).toHaveBeenCalledWith(expect.objectContaining({
-      path: { eventId: 'evt-1', seasonSlotId: 'slot-1' },
-      body: {
-        tiers: [
-          { tierKey: 'TIER_2', tierNumber: 1 },
-          { tierKey: 'TIER_1', tierNumber: 2 },
-          { tierKey: 'TIER_4', tierNumber: 3 },
-        ],
-      },
-    })));
+    expect(await screen.findByText(/Anyone placed by hand stays where they are/)).toBeInTheDocument();
+    expect(previewMock).toHaveBeenCalledWith(expect.objectContaining({ path: PATH, query: { tierCount: 4 } }));
+    expect(replaceMock).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: 'Change tiers' }));
+
     await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(replaceMock).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ path: PATH, body: { tierCount: 4, tierSize: 8, lastTier: 'ALL_REMAINING' } }));
   });
 
-  it('leaves the last tier unremovable', async () => {
-    renderDialog();
+  it('sends the most a capped last tier takes', async () => {
+    renderDialog({ settings: { ...SIX_OF_TEN, lastTier: PlatformTierProfileLastTier.CAPPED, lastTierMax: 10 } });
 
-    await userEvent.click(screen.getByTestId(`${TEST_ID}-remove-2`));
-    await userEvent.click(screen.getByTestId(`${TEST_ID}-remove-1`));
-
-    expect(screen.getByTestId(`${TEST_ID}-remove-0`)).toBeDisabled();
-  });
-
-  it('asks the API which hand placements a removed tier ends, says how many, and saves without asking where they go', async () => {
-    renderDialog([{ sportEventParticipantId: 'sep-b', tierKey: 'TIER_3' }]);
-
-    await userEvent.click(screen.getByTestId(`${TEST_ID}-remove-2`));
-
-    expect(await screen.findByTestId(`${TEST_ID}-dropped`)).toHaveTextContent('1 placed by hand is in a removed tier.');
-    expect(previewMock).toHaveBeenCalledWith(expect.objectContaining({ path: { eventId: 'evt-1', seasonSlotId: 'slot-1' } }));
-    await waitFor(() => expect(screen.getByTestId(`${TEST_ID}-save`)).toBeEnabled());
+    await type('lastTierMax', '12');
     await userEvent.click(screen.getByTestId(`${TEST_ID}-save`));
-    await waitFor(() => expect(replaceEventSlotTiersMock).toHaveBeenCalledWith(expect.objectContaining({
-      body: { tiers: [{ tierKey: 'TIER_1', tierNumber: 1 }, { tierKey: 'TIER_2', tierNumber: 2 }] },
-    })));
+    await userEvent.click(await screen.findByRole('button', { name: 'Change tiers' }));
+
+    await waitFor(() => expect(replaceMock).toHaveBeenCalledWith(expect.objectContaining({ body: { tierCount: 6, tierSize: 10, lastTier: 'CAPPED', lastTierMax: 12 } })));
   });
 
-  it('does not ask the API for a preview while no tier is removed', async () => {
+  it('says how many hand placements the API counts in the tiers that go, before anything is saved', async () => {
+    renderDialog({ dropped: 2 });
+
+    await type('tierCount', '5');
+    await userEvent.click(screen.getByTestId(`${TEST_ID}-save`));
+
+    expect(await screen.findByText(/2 participants placed by hand are in tiers that go/)).toBeInTheDocument();
+    expect(replaceMock).not.toHaveBeenCalled();
+  });
+
+  it('refuses more tiers than the API takes, under the field, and asks nothing', async () => {
     renderDialog();
 
-    await userEvent.click(screen.getByTestId(`${TEST_ID}-down-0`));
+    await type('tierCount', '21');
+    await userEvent.click(screen.getByTestId(`${TEST_ID}-save`));
 
-    await waitFor(() => expect(screen.getByTestId(`${TEST_ID}-save`)).toBeEnabled());
+    expect(field('tierCount')).toBeInvalid();
     expect(previewMock).not.toHaveBeenCalled();
   });
 
-  it('closes unsaved on Escape', async () => {
+  it('stays open with the API\'s reason when the tiers locked in the meantime', async () => {
     const { onClose } = renderDialog();
+    replaceMock.mockResolvedValue({ error: { error: { code: 'SPORT_EVENT_TIERS_LOCKED', kind: 'CONFLICT', message: 'Locked.' } }, response: { status: 409 } });
 
-    await userEvent.keyboard('{Escape}');
-
-    expect(onClose).toHaveBeenCalled();
-    expect(replaceEventSlotTiersMock).not.toHaveBeenCalled();
-  });
-
-  it('shows the refusal and stays open when the save is rejected', async () => {
-    const { onClose } = renderDialog();
-    replaceEventSlotTiersMock.mockResolvedValue({ error: { error: { code: 'SPORT_EVENT_TIERS_LOCKED', kind: 'CONFLICT', message: 'Tiers are locked.' } } });
-
-    await userEvent.click(screen.getByTestId(`${TEST_ID}-down-0`));
+    await type('tierSize', '9');
     await userEvent.click(screen.getByTestId(`${TEST_ID}-save`));
+    await userEvent.click(await screen.findByRole('button', { name: 'Change tiers' }));
 
     expect(await screen.findByText('This event has been released, so its tiers and prices are locked.')).toBeInTheDocument();
-    expect(onClose).not.toHaveBeenCalled();
-  });
-
-  it('says the tiers may have saved and to Save again when the save fails unexpectedly, as when placing the field fails', async () => {
-    const { onClose } = renderDialog();
-    replaceEventSlotTiersMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'Internal server error' } } });
-
-    await userEvent.click(screen.getByTestId(`${TEST_ID}-down-0`));
-    await userEvent.click(screen.getByTestId(`${TEST_ID}-save`));
-
-    expect(await screen.findByText('The tiers may have saved, but placing the field in them failed. Save again to finish.')).toBeInTheDocument();
     expect(onClose).not.toHaveBeenCalled();
   });
 });

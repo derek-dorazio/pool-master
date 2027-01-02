@@ -34,6 +34,7 @@ import {
   ActivityJobResponseSchema,
   ActivityListResponseSchema,
   SportEventRoundListResponseSchema,
+  SportEventSlotTierSettingsResponseSchema,
   SportEventTierListResponseSchema,
   SportLeagueListResponseSchema,
   SportLeagueSettingsResponseSchema,
@@ -1481,34 +1482,38 @@ describe('Contract verification (root admin)', () => {
       expect(zErrorEnvelope.safeParse(releaseRefusedRes.json()).success).toBe(true);
       expect(releaseRefusedRes.json<ErrorEnvelope>().error.code).toBe('SPORT_EVENT_NOT_READY');
 
+      // --- getEventSlotTierSettings (200): a slot with no tiers yet, its size and last tier the league's ---
+      const settingsOf = () => getApp().inject({ method: 'GET', url: slotRoute('tiers/settings'), headers: withoutJsonBodyHeaders(rootAdmin.headers) });
+      const settingsRes = await settingsOf();
+      expect(settingsRes.statusCode).toBe(200);
+      expect(SportEventSlotTierSettingsResponseSchema.parse(settingsRes.json())).toEqual({ tierCount: 0, tierSize: 10, lastTier: 'ALL_REMAINING', lastTierMax: null, changeRefusal: null });
+
+      // --- previewEventSlotTiersReplace (200) / replaceEventSlotTiers (200) ---
       // Two golfers can't fill six tiers, and release refuses an empty tier: play two.
+      const previewRes = await getApp().inject({ method: 'GET', url: slotRoute('tiers/replace-preview?tierCount=2'), headers: withoutJsonBodyHeaders(rootAdmin.headers) });
+      expect([previewRes.statusCode, previewRes.json()]).toEqual([200, { droppedHandPlacements: [] }]);
       const twoTiersRes = await getApp().inject({
         method: 'PUT',
         url: slotRoute('tiers'),
         headers: rootAdmin.headers,
-        payload: {
-          tiers: [
-            { tierKey: 'tier-1', tierNumber: 1 },
-            { tierKey: 'tier-2', tierNumber: 2 },
-          ],
-        },
+        payload: { tierCount: 2, tierSize: 1, lastTier: 'CAPPED', lastTierMax: 3 },
       });
       expect(twoTiersRes.statusCode).toBe(200);
+      expect(SportEventTierListResponseSchema.parse(twoTiersRes.json()).tiers.map((tier) => tier.tierKey)).toEqual(['tier-1', 'tier-2']);
+      expect((await settingsOf()).json()).toEqual({ tierCount: 2, tierSize: 1, lastTier: 'CAPPED', lastTierMax: 3, changeRefusal: null });
 
       const autoTierRes = await getApp().inject({
         method: 'POST',
         url: slotRoute('tiers/auto-assign'),
-        headers: rootAdmin.headers,
-        payload: {},
+        headers: withoutJsonBodyHeaders(rootAdmin.headers),
       });
       expect(autoTierRes.statusCode).toBe(200);
 
-      // Two golfers on two tiers is not the profile's six: the event records the field as spread
-      // evenly, with no tier size (#1867), and the response parses with the new field.
+      // The event shows the slot's own tiers, not the profile's six of ten (#3289), filled at their size.
       const tieredEventRes = await getApp().inject({ method: 'GET', url: `/api/v1/events/${eventId}`, headers: rootAdmin.headers });
       expect(tieredEventRes.statusCode).toBe(200);
       expect(SportEventResponseSchema.safeParse(tieredEventRes.json()).success).toBe(true);
-      expect(tieredEventRes.json<SportEventResponse>().event.tierLayout).toMatchObject({ type: 'EQUAL_GROUPS', tierSize: null, spread: 'EVEN' });
+      expect(tieredEventRes.json<SportEventResponse>().event.tierLayout).toMatchObject({ type: 'EQUAL_GROUPS', tierSize: 1, lastTier: 'CAPPED', lastTierMax: 3, spread: 'FIXED_SIZE' });
 
       // --- autoAssignEventSlotPrices: release also needs every active golfer priced (#93) ---
       const autoPriceRes = await getApp().inject({
@@ -1538,7 +1543,7 @@ describe('Contract verification (root admin)', () => {
       expect(slotField.success).toBe(true);
       const someEntryId = slotField.data?.participants[0]?.id ?? randomUUID();
       const slotWrites = [
-        { method: 'PUT', path: 'tiers', payload: { tiers: [{ tierKey: 'tier-1', tierNumber: 1 }] } },
+        { method: 'PUT', path: 'tiers', payload: { tierCount: 1, tierSize: 10, lastTier: 'ALL_REMAINING' } },
         { method: 'POST', path: 'tiers/auto-assign', payload: {} },
         { method: 'PUT', path: 'tiers/assignments', payload: { assignments: [{ sportEventParticipantId: someEntryId, tierKey: 'tier-1', tierOrderIndex: 1 }], note: null } },
         { method: 'POST', path: 'prices/auto-assign', payload: {} },

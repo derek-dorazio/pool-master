@@ -82,19 +82,19 @@ export async function copyOfDefaultTemplate(tournament: LoadedGolfTournament, so
 }
 
 /**
- * The tournament's tiers as a root admin sets them by hand: `tiers` replaces its tier list, then
+ * The tournament's tiers as a root admin sets them by hand: its slot is given `tierCount` tiers, then
  * each golfer is placed as `placements` says, with the admin's note where the save moves one.
  */
 export async function tierByHand(
   tournament: LoadedGolfTournament,
-  tiers: ReadonlyArray<{ tierKey: string; tierNumber: number }>,
+  tierCount: number,
   placements: ReadonlyArray<{ sportEventParticipantId: string; tierKey: string; tierOrderIndex: number }>,
 ): Promise<void> {
   const path = await tierSetSlotPath(tournament.admin, tournament.sportEventId);
-  const replaced = await replaceEventSlotTiers({ throwOnError: false, client: tournament.admin, path, body: { tiers: [...tiers] } });
+  const replaced = await replaceEventSlotTiers({ throwOnError: false, client: tournament.admin, path, body: { tierCount, tierSize: 1, lastTier: 'ALL_REMAINING' } });
   if (replaced.response?.status !== 200) throw new Error(`Replacing the tiers failed: ${JSON.stringify(replaced.error)}`);
   const place = (note: string | null) => replaceEventSlotTierAssignments({ throwOnError: false, client: tournament.admin, path, body: { assignments: [...placements], note } });
-  // A note is owed only where the save moves a golfer: the new tier list may already hold each one where asked (#4653).
+  // A note is owed only where the save moves a golfer: the new tiers may already hold each one where asked (#4653).
   let placed = await place(null);
   if (placed.response?.status === 422) placed = await place('Tiered by hand for the suite.');
   if (placed.response?.status !== 200) throw new Error(`Placing the golfers failed: ${JSON.stringify(placed.error)}`);

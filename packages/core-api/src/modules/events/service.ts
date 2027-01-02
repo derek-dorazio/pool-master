@@ -1705,7 +1705,7 @@ export class SportEventService {
     return events.map((event, index): CreatedEventSummary => {
       const made = tiersByEvent.get(event.id);
       // A new event's sets hold the default tiers, laid out by no profile yet.
-      const shown = ({ tierSettings: _tierSettings, ...slot }: SportEventTierSlot): SportEventShownTierSlot => ({ ...slot, tierLayout: null });
+      const shown = ({ tierSettings: _tierSettings, ownGroups: _ownGroups, ...slot }: SportEventTierSlot): SportEventShownTierSlot => ({ ...slot, tierLayout: null });
       const tiers = made?.tiers ?? [];
       return {
         // Its round count is the rounds just written (#2008), as a read back would count them.

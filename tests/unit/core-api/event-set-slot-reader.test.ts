@@ -24,13 +24,14 @@ function seasonSlot(id: string, week: number): SetChoiceSeasonSlot {
 const SEASON_SLOTS = new Map([['season-1', seasonSlot('season-1', 1)], ['season-2', seasonSlot('season-2', 2)]]);
 
 function setSlot(id: string, seasonSlotId: string, over: Partial<SportEventSetSlot> = {}): SportEventSetSlot {
-  return { id, sportEventId: 'event-1', seasonSlotId, eventStatus: SportEventStatus.DRAFT, tierSettings: null, salaryCap: null, ...over };
+  return { id, sportEventId: 'event-1', seasonSlotId, eventStatus: SportEventStatus.DRAFT, tierSettings: null, ownGroups: null, salaryCap: null, ...over };
 }
 
 const TIERED: SetTemplateListing = { templateId: 'tiered', coverageMode: TemplateCoverageMode.ONE_SLOT, typeDefinition: typeDefinitionOf(ContestType.TIERED) };
 const CARD_WEEK_1: SetTemplateListing = { templateId: 'card', coverageMode: TemplateCoverageMode.ONE_SLOT, typeDefinition: typeDefinitionOf(ContestType.CLUTCH_CARD) };
 const SALARY_CAP = 50_000;
 const PROFILE: TierProfileLayout = { id: 'profile', type: TierProfileType.EQUAL_GROUPS, tierCount: 6, tierSize: 10, lastTier: PlatformTierProfileLastTier.ALL_REMAINING };
+const GROUPS_OF_FOUR = { tierSize: 4, lastTier: PlatformTierProfileLastTier.ALL_REMAINING };
 
 /** A Season slot whole, as an event's summary holds it. */
 function shownSeasonSlot(id: string): SportLeagueSeasonSlot {
@@ -54,7 +55,7 @@ describe('EventSetSlotReader', () => {
   it('answers an event\'s slots in play order, each holding the sets the templates that list its definition give it, with its salary cap', async () => {
     const { reader } = setup([setSlot('slot-2', 'season-2', { salaryCap: SALARY_CAP }), setSlot('slot-1', 'season-1')]);
 
-    const held = { seasonSlotStatus: SeasonSlotStatus.SCHEDULED, locksAt: LOCK, tierSettings: null };
+    const held = { seasonSlotStatus: SeasonSlotStatus.SCHEDULED, locksAt: LOCK, tierSettings: null, ownGroups: null };
     expect((await reader.findTierSlots(['event-1'])).get('event-1')).toEqual([
       { id: 'slot-1', sportEventId: 'event-1', seasonSlotId: 'season-1', slotDefinitionId: 'definition-1', holdsTierSet: false, isTierSetSlot: false, holdsPlayerSet: true, salaryCap: null, ...held },
       { id: 'slot-2', sportEventId: 'event-1', seasonSlotId: 'season-2', slotDefinitionId: 'definition-2', holdsTierSet: true, isTierSetSlot: true, holdsPlayerSet: false, salaryCap: SALARY_CAP, ...held },
@@ -62,7 +63,7 @@ describe('EventSetSlotReader', () => {
   });
 
   it('answers a release its event\'s slots on the Season slots it is handed, with each salary cap and lock, asking for no Season slot and no layout', async () => {
-    const { reader, findSetChoiceSlots, findLayoutsByIds } = setup([setSlot('slot-1', 'season-1'), setSlot('slot-2', 'season-2', { salaryCap: SALARY_CAP, tierSettings: { platformTierProfileId: 'profile', tierSize: 4, spread: TierSpread.FIXED_SIZE } })]);
+    const { reader, findSetChoiceSlots, findLayoutsByIds } = setup([setSlot('slot-1', 'season-1'), setSlot('slot-2', 'season-2', { salaryCap: SALARY_CAP, tierSettings: { platformTierProfileId: 'profile', spread: TierSpread.FIXED_SIZE }, ownGroups: GROUPS_OF_FOUR })]);
 
     const slots = await reader.findReleaseTierSlots('event-1', [shownSeasonSlot('season-1'), shownSeasonSlot('season-2')]);
 
@@ -71,20 +72,20 @@ describe('EventSetSlotReader', () => {
   });
 
   it('answers a tier slot\'s status and lock from its Season slot and how its set was last tiered, reading no tier profile, null for a slot never tiered', async () => {
-    const tierSettings = { platformTierProfileId: 'profile', tierSize: 4, spread: TierSpread.FIXED_SIZE };
-    const { reader, findLayoutsByIds } = setup([setSlot('slot-1', 'season-1'), setSlot('slot-2', 'season-2', { tierSettings })]);
+    const tierSettings = { platformTierProfileId: 'profile', spread: TierSpread.FIXED_SIZE };
+    const { reader, findLayoutsByIds } = setup([setSlot('slot-1', 'season-1'), setSlot('slot-2', 'season-2', { tierSettings, ownGroups: GROUPS_OF_FOUR })]);
 
     const slots = (await reader.findTierSlots(['event-1'])).get('event-1') ?? [];
 
-    expect(slots.map((slot) => [slot.id, slot.seasonSlotStatus, slot.locksAt, slot.tierSettings])).toEqual([
-      ['slot-1', SeasonSlotStatus.SCHEDULED, LOCK, null],
-      ['slot-2', SeasonSlotStatus.SCHEDULED, LOCK, tierSettings],
+    expect(slots.map((slot) => [slot.id, slot.seasonSlotStatus, slot.locksAt, slot.tierSettings, slot.ownGroups])).toEqual([
+      ['slot-1', SeasonSlotStatus.SCHEDULED, LOCK, null, null],
+      ['slot-2', SeasonSlotStatus.SCHEDULED, LOCK, tierSettings, GROUPS_OF_FOUR],
     ]);
     expect(findLayoutsByIds).not.toHaveBeenCalled();
   });
 
-  it('shows each slot\'s layout from the profile it was tiered with and the size it was given, null for a slot never tiered, on the Season slots it is handed, reading none itself', async () => {
-    const { reader, findSetChoiceSlots } = setup([setSlot('slot-2', 'season-2', { tierSettings: { platformTierProfileId: 'profile', tierSize: 4, spread: TierSpread.FIXED_SIZE } }), setSlot('slot-1', 'season-1')]);
+  it('shows each slot\'s layout from the profile it was tiered with and the slot\'s own groups, null for a slot never tiered, on the Season slots it is handed, reading none itself', async () => {
+    const { reader, findSetChoiceSlots } = setup([setSlot('slot-2', 'season-2', { tierSettings: { platformTierProfileId: 'profile', spread: TierSpread.FIXED_SIZE }, ownGroups: GROUPS_OF_FOUR }), setSlot('slot-1', 'season-1')]);
 
     const shown = await reader.findShownTierSlots(new Map([['event-1', [shownSeasonSlot('season-1'), shownSeasonSlot('season-2')]], ['slotless', []]]));
 
@@ -95,7 +96,7 @@ describe('EventSetSlotReader', () => {
   });
 
   it('keeps a released event\'s built slot as its tier-set slot over the listed one, by the status the slot\'s own row carries', async () => {
-    const built = { tierSettings: { platformTierProfileId: 'profile', tierSize: null, spread: null }, eventStatus: SportEventStatus.SCHEDULED };
+    const built = { tierSettings: { platformTierProfileId: 'profile', spread: null }, eventStatus: SportEventStatus.SCHEDULED };
     const { reader } = setup([setSlot('slot-1', 'season-1', built), setSlot('slot-2', 'season-2', { eventStatus: SportEventStatus.SCHEDULED })]);
 
     expect((await reader.findTierSlots(['event-1'])).get('event-1')?.map((slot) => [slot.id, slot.isTierSetSlot])).toEqual([['slot-1', true], ['slot-2', false]]);

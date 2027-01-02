@@ -84,8 +84,8 @@ const REQUESTS: Readonly<Partial<Record<string, (world: World) => RouteRequest>>
   setEventParticipantStatus: () => ({ on: 'golf', body: { toStatus: SportEventParticipantStatus.WITHDRAWN, note: NOTE } }),
   enterEventParticipantPlace: () => ({ on: 'golf', body: { position: 1, tied: false, note: NOTE } }),
   removeEventParticipant: () => ({ on: 'golf' }),
-  replaceEventSlotTiers: () => ({ on: 'golf', body: { tiers: [{ tierKey: 'T1', tierNumber: 1 }] } }),
-  autoAssignEventSlotTiers: () => ({ on: 'golf', body: {} }),
+  replaceEventSlotTiers: () => ({ on: 'golf', body: { tierCount: 1, tierSize: 10, lastTier: 'ALL_REMAINING' } }),
+  autoAssignEventSlotTiers: () => ({ on: 'golf' }),
   replaceEventSlotTierAssignments: ({ golf }) => ({ on: 'golf', body: { assignments: [{ sportEventParticipantId: golf.sportEventParticipantId, tierKey: 'T2', tierOrderIndex: 1 }], note: NOTE } }),
   autoAssignEventSlotPrices: () => ({ on: 'golf' }),
   updateEventParticipantGolfRoundScore: () => ({ on: 'golf', ids: { roundNumber: 1 }, body: { strokes: 70, scoreToPar: -2, status: 'FINISHED', note: NOTE } }),
@@ -174,6 +174,10 @@ const OFFERS: ReadonlyArray<{ change: string; url: (world: World) => string; off
     offered: ({ seasons }: { seasons: SportLeagueSeasonDto[] }) => seasons.flatMap(({ phases }) => phases.flatMap(({ competitions }) => competitions.flatMap(({ slots }) => slots)))
       .filter(({ event }) => event !== null).map(({ allowedStatusMoves, windowRefusal }) => [allowedStatusMoves.length > 0, windowRefusal === 'CHAMPIONSHIP_YEAR_CLOSED']),
     open: [[true, false]], closed: [[false, true]],
+  },
+  {
+    change: 'a slot\'s own tiers', url: ({ golf }) => `/api/v1/events/${golf.id}/slots/${golf.seasonSlotId}/tiers/settings`,
+    offered: ({ changeRefusal }: { changeRefusal: string | null }) => changeRefusal, open: null, closed: 'CHAMPIONSHIP_YEAR_CLOSED',
   },
   {
     change: 'a slot\'s tiers and prices', url: ({ golf }) => `/api/v1/events/${golf.id}`,

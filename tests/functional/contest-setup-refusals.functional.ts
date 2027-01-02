@@ -32,7 +32,7 @@ afterAll(async () => {
 async function releaseGames(client: Client, eventId: string): Promise<void> {
   expect((await updateEvent({ throwOnError: false, client, path: { eventId }, body: { autoLifecycleEnabled: false } })).response?.status).toBe(200);
   const slotPath = await tierSetSlotPath(client, eventId);
-  expect((await autoAssignEventSlotTiers({ throwOnError: false, client, path: slotPath, body: {} })).response?.status).toBe(200);
+  expect((await autoAssignEventSlotTiers({ throwOnError: false, client, path: slotPath })).response?.status).toBe(200);
   expect((await autoAssignEventSlotPrices({ throwOnError: false, client, path: slotPath })).response?.status).toBe(200);
   const released = await releaseEvent({ throwOnError: false, client, path: { eventId } });
   expect([released.error, released.response?.status]).toEqual([undefined, 200]);

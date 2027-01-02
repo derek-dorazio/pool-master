@@ -217,7 +217,7 @@ async function seedTieredDraftFixture(options: {
   const event = { id: tournament.sportEventId };
   createdSportEventIds.push(event.id);
   const eventParticipantIds = tournament.participants.map((golfer) => golfer.sportEventParticipantId);
-  await tierByHand(tournament, [{ tierKey: 'tier-1', tierNumber: 1 }], eventParticipantIds.map((sportEventParticipantId, index) => ({ sportEventParticipantId, tierKey: 'tier-1', tierOrderIndex: index + 1 })));
+  await tierByHand(tournament, 1, eventParticipantIds.map((sportEventParticipantId, index) => ({ sportEventParticipantId, tierKey: 'tier-1', tierOrderIndex: index + 1 })));
 
   await attachContestEvent(contestId, event.id);
 
@@ -244,7 +244,7 @@ async function seedMultiTierGolfEvent(options: { tierCount: number; golfersPerTi
   const tierFieldRowIds = names.map((tier) => tier.map(rowOf));
   await tierByHand(
     tournament,
-    Array.from({ length: options.tierCount }, (_, tierIndex) => ({ tierKey: tierKeyOf(tierIndex), tierNumber: tierIndex + 1 })),
+    options.tierCount,
     tierFieldRowIds.flatMap((tier, tierIndex) => tier.map((sportEventParticipantId, golferIndex) => ({ sportEventParticipantId, tierKey: tierKeyOf(tierIndex), tierOrderIndex: golferIndex + 1 }))),
   );
   // A contest is created only on a released event.

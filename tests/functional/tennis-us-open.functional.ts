@@ -56,7 +56,7 @@ async function loadDraw(client: Client, tour: 'atp' | 'wta', label: string): Pro
   await sendCommittedSet(client, set, 'BEFORE_PLAY');
   const eventId = await loadedEventId(client, league, `${tour}-us-open-2026`);
   await updateEvent({ client, path: { eventId }, body: { autoLifecycleEnabled: false } });
-  expect((await autoAssignEventSlotTiers({ throwOnError: false, client, path: await tierSetSlotPath(client, eventId), body: {} })).response?.status).toBe(200);
+  expect((await autoAssignEventSlotTiers({ throwOnError: false, client, path: await tierSetSlotPath(client, eventId) })).response?.status).toBe(200);
   expect((await releaseEvent({ throwOnError: false, client, path: { eventId } })).response?.status).toBe(200);
   await sendCommittedSet(client, set, 'AFTER_PLAY');
   return { league, eventId };

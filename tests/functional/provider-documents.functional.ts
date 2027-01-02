@@ -2,7 +2,6 @@ import { randomUUID } from 'node:crypto';
 import {
   addSportLeagueSeasonProviderId,
   autoAssignEventSlotPrices,
-  autoAssignEventSlotTiers,
   createProviderLeague,
   getSampleProviderDocument,
   loadProviderDocument,
@@ -15,7 +14,7 @@ import { ProviderDocumentSchema, ProviderLeagueResponseSchema, type ProviderDocu
 import { BackgroundJobStatus, EventGrouping, ProviderCode, Sport, StartPrecision } from '@poolmaster/shared/domain';
 import { buildRegisteredUser, promoteToRootAdmin } from './builders';
 import { cleanupFunctionalData, disconnectFunctionalPrisma, expectFunctionalError, getFunctionalPrisma, getFunctionalRunId } from './setup';
-import { tierSetSlotPath } from './tier-set-slot';
+import { sizeTiers, tierSetSlotPath } from './tier-set-slot';
 import { expectDefined } from '../support/expect-defined';
 import type { EventWire } from '../support/provider-documents';
 import { expectMatchesSchema } from '../support/expect-matches-schema';
@@ -150,7 +149,7 @@ async function load(client: Client, sportLeagueId: string, document: ProviderDoc
 /** Releases a draft event as a root admin does: its field tiered one to a tier and priced by the Standard profile. */
 async function release(client: Client, eventId: string): Promise<void> {
   const slotPath = await tierSetSlotPath(client, eventId);
-  const tiered = await autoAssignEventSlotTiers({ throwOnError: false, client, path: slotPath, body: { tierSize: 1 } });
+  const tiered = await sizeTiers(client, slotPath, 1);
   expect([tiered.response?.status, tiered.error]).toEqual([200, undefined]);
   expect((await autoAssignEventSlotPrices({ throwOnError: false, client, path: slotPath })).response?.status).toBe(200);
   const released = await releaseEvent({ throwOnError: false, client, path: { eventId } });

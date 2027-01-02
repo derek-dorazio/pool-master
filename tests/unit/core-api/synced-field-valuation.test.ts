@@ -213,12 +213,24 @@ describe('SyncedFieldValuationService — what a field sync leaves alone', () =>
 
   it('re-makes tiers an admin made with the auto-assign button, since a button press is not a hand edit', async () => {
     const { store, event, tiers, valuation } = await setup();
-    await tiers.autoAssignTiers({ sportEventId: event.id, tierSize: 3 });
+    await tiers.autoAssignTiers({ sportEventId: event.id });
+    Object.assign(expectDefined(store.field.find((row) => row.participantId === 'p-04')), { oddsToWin: 1 });
 
     const outcome = await valuation.value(event.id);
 
     expect(outcome).toMatchObject({ tiers: { result: 'MADE' } });
-    expect(tierOf(store, 'p-03')).toBe('tier-2');
+    expect(tierOf(store, 'p-04')).toBe('tier-1');
+  });
+
+  it('keeps placing by the tiers a root admin gave the slot, not its league\'s profile, when a later sync moves the odds (#3289)', async () => {
+    const { store, event, tiers, valuation } = await setup();
+    await calledVia(tiers, viaAdmin()).replaceTiers({ sportEventId: event.id, admin: ADMIN, tiers: { tierCount: 2, tierSize: 3, lastTier: 'ALL_REMAINING' } });
+    Object.assign(expectDefined(store.field.find((row) => row.participantId === 'p-04')), { oddsToWin: 1 });
+
+    await valuation.value(event.id);
+
+    // Three in the first tier: the profile, whose tier count is not two, would spread them two and two.
+    expect(['p-04', 'p-01', 'p-02', 'p-03'].map((id) => tierOf(store, id))).toEqual(['tier-1', 'tier-1', 'tier-1', 'tier-2']);
   });
 
   it('skips an event with no active field and an event that no longer exists', async () => {

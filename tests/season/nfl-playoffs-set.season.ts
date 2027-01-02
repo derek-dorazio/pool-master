@@ -10,8 +10,8 @@
  */
 import { gameResultOf } from '../support/game-results';
 import {
-  autoAssignEventSlotTiers, getContest, getContestLeaderboard, getEvent, getEventSchedule, listContestConfigTemplates, listEventParticipants, listSportLeagues,
-  releaseEvent, saveGameSideLine, selectContestPick, submitContestEntry, updateEventParticipantGolfRoundScore,
+  getContest, getContestLeaderboard, getEvent, getEventSchedule, getEventSlotTierSettings, listContestConfigTemplates, listEventParticipants, listSportLeagues,
+  releaseEvent, replaceEventSlotTiers, saveGameSideLine, selectContestPick, submitContestEntry, updateEventParticipantGolfRoundScore,
 } from '@poolmaster/contract/sdk';
 import { ContestFormat, ContestStatus, ContestType, Sport } from '@poolmaster/shared/domain';
 import { loadedOffsetOf, playedThrough, readCommittedSet, sendDocumentSet, SendOutcome, WEEK_MS } from '@poolmaster/test-data-documents';
@@ -69,10 +69,12 @@ test('scores and settles an entry on the played NFL playoffs from the NFL\'s def
   // The postseason is one event of its competition, which names it (#3747): never its first slot's name.
   expect([draft.name, draft.weekName]).toEqual(['NFL Playoffs', null]);
 
-  // --- The NFL's tiers are seed ranges (#2160): a per-event tier size has no meaning there -------
+  // --- The NFL's tiers are seed ranges (#2160): its tiers have nothing to set ---------------------
   const slotId = (await must(getEvent({ client: a, path: { eventId } }), 'Read the draft')).event.tierSets.find((each) => each.isTierSetSlot)?.seasonSlotId ?? '';
-  const sized = await autoAssignEventSlotTiers({ throwOnError: false, client: a, path: { eventId, seasonSlotId: slotId }, body: { tierSize: 4 } });
-  expect([sized.response?.status, sized.error?.error.code]).toEqual([422, 'TIER_SIZE_NOT_FOR_RANGES']);
+  const slotPath = { eventId, seasonSlotId: slotId };
+  expect(await must(getEventSlotTierSettings({ client: a, path: slotPath }), 'Read the tier settings')).toEqual({ tierCount: 3, tierSize: null, lastTier: null, lastTierMax: null, changeRefusal: 'SPORT_EVENT_TIERS_BY_RANGES' });
+  const sized = await replaceEventSlotTiers({ throwOnError: false, client: a, path: slotPath, body: { tierCount: 3, tierSize: 4, lastTier: 'ALL_REMAINING' } });
+  expect([sized.response?.status, sized.error?.error.code]).toEqual([409, 'SPORT_EVENT_TIERS_BY_RANGES']);
 
   await must(releaseEvent({ client: a, path: { eventId } }), 'Release the playoffs');
   const event = (await must(getEvent({ client: a, path: { eventId } }), 'Read the playoffs')).event;

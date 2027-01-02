@@ -31,7 +31,7 @@ import { expectMatchesSchema } from '../support/expect-matches-schema';
 import { sportRowKeys } from '../support/sport-rows';
 import { sideLinesOf, withHomeAwayRead } from '../support/match-requests';
 import { squaresGameIdOf } from './squares-games';
-import { tierSetSlotPath } from './tier-set-slot';
+import { sizeTiers, tierSetSlotPath } from './tier-set-slot';
 import { unmappedSlotFor, type TestSlotPeriods } from '../support/sync-slots';
 import { deleteTestDataLeagues, headToHeadSeason, loadedEventId, testDataCalendar, testDataLeague, weekGameKey, weekOfGames } from '../support/test-data-league';
 
@@ -76,7 +76,8 @@ async function titleGame(a: Client, sport: Sport, periods: TestSlotPeriods, { ga
   const eventId = await loadedEventId(a, league, title.externalId);
   expect((await updateEvent({ throwOnError: false, client: a, path: { eventId }, body: { autoLifecycleEnabled: false } })).response?.status).toBe(200);
   // Release asks every event for its roster setup too: tiers and prices.
-  expect((await autoAssignEventSlotTiers({ throwOnError: false, client: a, path: await tierSetSlotPath(a, eventId), body: tierSize === undefined ? {} : { tierSize } })).response?.status).toBe(200);
+  const slotPath = await tierSetSlotPath(a, eventId);
+  expect((tierSize === undefined ? await autoAssignEventSlotTiers({ throwOnError: false, client: a, path: slotPath }) : await sizeTiers(a, slotPath, tierSize)).response?.status).toBe(200);
   expect((await autoAssignEventSlotPrices({ throwOnError: false, client: a, path: await tierSetSlotPath(a, eventId) })).response?.status).toBe(200);
   const released = await releaseEvent({ throwOnError: false, client: a, path: { eventId } });
   expect([released.error, released.response?.status]).toEqual([undefined, 200]);

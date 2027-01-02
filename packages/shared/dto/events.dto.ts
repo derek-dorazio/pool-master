@@ -6,12 +6,16 @@ import {
   AutoReleaseCheckOutcome,
   BracketBlockerKind,
   EventChangeRefusal,
+  EventTiersRefusal,
+  PlatformTierProfileLastTier,
   EventNameSetBy,
   CompetitionFormat,
   ContestOpening,
   ContestOpeningReason,
   ContestStatus,
+  PLATFORM_TIER_PROFILE_TIER_COUNT_MAX,
   SlotTierLayoutSchema,
+  SlotTiersSchema,
   SportEventParticipantStatus,
   ParticipantType,
   ParticipantStandingStatus,
@@ -184,7 +188,7 @@ export const SportEventDtoSchema = z.object({
   roundCount: z.number().int().describe('How many rounds the event has (#2008): the count of its rounds (SportEventRoundDto), read on each request and never stored. A bracket has a round in each slot, so its count is its FINAL slot\'s round. 0 until the sync, or a test event, gives it any.'),
   participantCount: z.number().int().describe('The event\'s field size: the teams or players on its field, counted on each read. 0 until the field loads.'),
   salaryCap: z.number().int().nullable().describe('Whole dollars: the budget the prices of the event\'s first slot\'s set were last worked out from (#2044), and the cap of every budget contest picking from that set. Null until it is priced. Locked at release.'),
-  tierLayout: SlotTierLayoutSchema.nullable().describe('The tier layout the event\'s first slot\'s set was last auto-tiered with (#2044): its tier profile\'s, with any tier size an admin sent instead. Null until the set is first auto-tiered. Hand placements do not change it.'),
+  tierLayout: SlotTierLayoutSchema.nullable().describe('The tier layout the event\'s first slot\'s set was last auto-tiered with (#2044): the slot\'s own where a root admin gave it one, else its tier profile\'s. Null until the set is first auto-tiered. Hand placements do not change it.'),
   readinessStatus: EventReadinessStatusDtoSchema.describe('Contest-setup readiness right now.'),
   contestEligible: z.boolean().describe('Whether a contest can be created on the event right now: it is released, its field is loaded, and it has not started.'),
   contestOpenings: z.array(SportEventContestOpeningDtoSchema).describe('One row per contest type the event\'s sport league offers, in the order it offers them: whether that contest type can start a contest on the event now. Contest setup lists an event under a contest type only when its row is OPEN.'),
@@ -313,17 +317,21 @@ export const SportEventTierListResponseSchema = z.object({
 }).describe('An event\'s tiers.');
 export type SportEventTierListResponse = z.infer<typeof SportEventTierListResponseSchema>;
 
-export const ReplaceSportEventTiersRequestSchema = z.object({
-  tiers: z.array(z.object({
-    tierKey: z.string().min(1),
-    tierNumber: z.number().int().min(1),
-  })).min(1),
-}).describe('The event\'s full tier list, replacing the current one.');
+export const SportEventSlotTierSettingsResponseSchema = z.object({
+  tierCount: z.number().int().describe('How many tiers the slot has; 0 until it is given any.'),
+  tierSize: z.number().int().nullable().describe('How many participants each tier but the last takes: the slot\'s own, or its sport league\'s tier profile\'s where the slot has none of its own. Null with changeRefusal SPORT_EVENT_TIERS_BY_RANGES.'),
+  lastTier: z.enum(PlatformTierProfileLastTier).nullable().describe('What the last tier takes: everyone left, or at most lastTierMax. From the same place as tierSize, and null with it.'),
+  lastTierMax: z.number().int().nullable().describe('The most the last tier takes; null unless lastTier is CAPPED.'),
+  changeRefusal: z.enum(EventTiersRefusal).nullable().describe('Why replaceEventSlotTiers would refuse a change now; null when it takes one. SPORT_EVENT_TIERS_BY_RANGES: the league\'s tier profile is RANGES, so seeds or ranks place the field and there is nothing to set.'),
+}).describe('An event slot\'s tiers as a root admin sets them (#3289): what the form to change them opens with.');
+export type SportEventSlotTierSettingsResponse = z.infer<typeof SportEventSlotTierSettingsResponseSchema>;
+
+const ReplaceSportEventTiersRequestSchema = SlotTiersSchema;
 export type ReplaceSportEventTiersRequest = z.infer<typeof ReplaceSportEventTiersRequestSchema>;
 
 const SportEventTiersReplacePreviewQuerySchema = z.object({
-  tierKeys: z.array(z.string().min(1)).min(1).describe('The tier keys the replace would keep (ReplaceSportEventTiersRequest tiers). Repeat the parameter for several.'),
-}).describe('The tiers a replace would leave the slot\'s set with.');
+  tierCount: z.number().int().min(1).max(PLATFORM_TIER_PROFILE_TIER_COUNT_MAX).describe('How many tiers the replace would leave the slot with (ReplaceSportEventTiersRequest tierCount). Its other values move no one placed by hand.'),
+}).describe('The number of tiers a replace would leave the slot\'s set with.');
 export type SportEventTiersReplacePreviewQuery = z.infer<typeof SportEventTiersReplacePreviewQuerySchema>;
 
 const SportEventTiersReplacePreviewResponseSchema = z.object({
@@ -333,11 +341,6 @@ const SportEventTiersReplacePreviewResponseSchema = z.object({
   })).describe('Each row a root admin placed by hand in a tier the replace drops: its override closes, and the tiering calculation places it with the rest. Empty when every hand placement holds.'),
 }).describe('What replacing the slot\'s tiers does to its hand placements (#3287).');
 export type SportEventTiersReplacePreviewResponse = z.infer<typeof SportEventTiersReplacePreviewResponseSchema>;
-
-export const AutoAssignSportEventTiersRequestSchema = z.object({
-  tierSize: z.number().int().min(1).optional().describe('Participants per tier but the last, instead of the sport league\'s tier profile\'s; the last tier takes the rest, or up to the profile\'s cap. Omitted: an event with its profile\'s tier count gets the profile\'s tier size (10 for golf\'s six tiers of ten) while the field reaches the last tier; any other tier count, or a smaller field, gets the active field spread evenly over its tiers, larger tiers first (22 on four tiers is 6/6/5/5). 422 TIER_SIZE_NOT_FOR_RANGES when the league\'s tier profile is RANGES: its ranges place the field, so a tier size has nothing to set.'),
-}).describe('Fills the event\'s tiers from the active field, in the order auto-assigned prices use too (#1807): odds, then seed, then rank, decided for the whole field by the first value every participant has, then name.');
-export type AutoAssignSportEventTiersRequest = z.infer<typeof AutoAssignSportEventTiersRequestSchema>;
 
 export const ReplaceSportEventTierAssignmentsRequestSchema = z.object({
   assignments: z.array(z.object({
@@ -538,7 +541,7 @@ registerSchema('SportEventContestListResponse', SportEventContestListResponseSch
 registerSchema('SportEventTierDto', SportEventTierDtoSchema);
 registerSchema('SportEventTierListResponse', SportEventTierListResponseSchema);
 registerSchema('ReplaceSportEventTiersRequest', ReplaceSportEventTiersRequestSchema);
-registerSchema('AutoAssignSportEventTiersRequest', AutoAssignSportEventTiersRequestSchema);
+registerSchema('SportEventSlotTierSettingsResponse', SportEventSlotTierSettingsResponseSchema);
 registerSchema('ReplaceSportEventTierAssignmentsRequest', ReplaceSportEventTierAssignmentsRequestSchema);
 registerSchema('SlotTierLayout', SlotTierLayoutSchema);
 registerSchema('SportEventTiersReplacePreviewQuery', SportEventTiersReplacePreviewQuerySchema);

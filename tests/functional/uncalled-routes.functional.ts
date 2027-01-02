@@ -1,4 +1,4 @@
-import { autoAssignEventSlotPrices, autoAssignEventSlotTiers, getEvent, getProviderSyncRun, previewGamePicks, previewRosterPicks, refreshEventParticipants, releaseEvent, replaceEventSlotTiers, updateEvent, type Client } from '@poolmaster/contract/sdk';
+import { autoAssignEventSlotPrices, getEvent, getProviderSyncRun, previewGamePicks, previewRosterPicks, refreshEventParticipants, releaseEvent, updateEvent, type Client } from '@poolmaster/contract/sdk';
 import { ContestType, Sport } from '@poolmaster/shared/domain';
 import { awaitJobsIdle } from '@poolmaster/test-data-documents';
 import { GamePickPreviewResponseSchema, ProviderManualSyncSubmissionResponseSchema, RosterPickPreviewResponseSchema } from '@poolmaster/shared/dto';
@@ -10,7 +10,7 @@ import { unlinkContestsFromSportEvents } from '../support/contest-event-links';
 import { unmappedSlotFor } from '../support/sync-slots';
 import { deleteTestDataLeagues, headToHeadSeason, loadedEventId, testDataCalendar, testDataLeague, weekOfGames } from '../support/test-data-league';
 import { loadedRaces, releaseRace } from './loaded-race';
-import { tierSetSlotPath } from './tier-set-slot';
+import { sizeTiers, tierSetSlotPath } from './tier-set-slot';
 import { loadedGolfTournament } from './loaded-golf';
 
 // Routes no API test called (#2687), each called once through the generated SDK with its answer
@@ -84,8 +84,7 @@ describe('A commissioner\'s pick screen previews (#2687)', () => {
     // Released as a root admin releases a week: its lifecycle held, set to two tiers on its Tiers card for its two teams, one team a tier, and priced.
     expect((await updateEvent({ throwOnError: false, client: admin.client, path: { eventId }, body: { autoLifecycleEnabled: false } })).response?.status).toBe(200);
     const slotPath = await tierSetSlotPath(admin.client, eventId);
-    expect((await replaceEventSlotTiers({ throwOnError: false, client: admin.client, path: slotPath, body: { tiers: [1, 2].map((n) => ({ tierKey: `tier-${String(n)}`, tierNumber: n })) } })).response?.status).toBe(200);
-    expect((await autoAssignEventSlotTiers({ throwOnError: false, client: admin.client, path: slotPath, body: { tierSize: 1 } })).response?.status).toBe(200);
+    expect((await sizeTiers(admin.client, slotPath, 1, 2)).response?.status).toBe(200);
     expect((await autoAssignEventSlotPrices({ throwOnError: false, client: admin.client, path: slotPath })).response?.status).toBe(200);
     await releaseEvent({ client: admin.client, path: { eventId } });
     expect((await getEvent({ client: admin.client, path: { eventId } })).data.event.status).toBe('SCHEDULED');

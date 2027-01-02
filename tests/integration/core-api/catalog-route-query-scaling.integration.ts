@@ -19,6 +19,7 @@ import {
   SportEventRoundMatchupsResponseSchema,
   SportEventSlotTiebreakersResponseSchema,
   SportEventParticipantListResponseSchema,
+  SportEventSlotTierSettingsResponseSchema,
   SportEventTierListResponseSchema,
   SportLeagueListResponseSchema,
   SportListResponseSchema,
@@ -28,6 +29,7 @@ import {
 import {
   cleanupTestData,
   createTestUser,
+  withoutJsonBodyHeaders,
   getApp,
   getPrisma,
   setupIntegrationTests,
@@ -173,16 +175,31 @@ async function seedReseededRound(matchups: number) {
 /** A draft head-to-head week of `games` games, its teams seeded and its slot holding two tiers with no one placed. */
 async function seedTierableWeek(games: number) {
   const { event } = await seedFootballWeek({ games, startDate: new Date(Date.now() + 7 * DAY), status: SportEventStatus.DRAFT });
+  return tierable(event);
+}
+
+/** The event with its field seeded and its slot holding `tierCount` tiers with no one placed, and who sets them. */
+async function tierable<Event extends { id: string }>(event: Event, tierCount = 2) {
   const field = await getPrisma().sportEventParticipant.findMany({ where: { sportEventId: event.id }, orderBy: { id: 'asc' } });
   await getPrisma().$transaction(field.map((row, index) => getPrisma().sportEventParticipant.update({ where: { id: row.id }, data: { seedNumber: index + 1 } })));
-  await defineTiersByHand(getPrisma(), await tierSetSlot(getPrisma(), event.id), [{ tierKey: 'T1', tierNumber: 1 }, { tierKey: 'T2', tierNumber: 2 }]);
+  await defineTiersByHand(getPrisma(), await tierSetSlot(getPrisma(), event.id), Array.from({ length: tierCount }, (_, index) => ({ tierKey: `T${index + 1}`, tierNumber: index + 1 })));
   const { sportLeagueSeasonCompetitionSlotId: seasonSlotId } = await getPrisma().sportEventSlot.findFirstOrThrow({ where: { sportEventId: event.id }, select: { sportLeagueSeasonCompetitionSlotId: true } });
   return { event, seasonSlotId, rootAdmin: await createTestUser({ isRootAdmin: true }) };
 }
 
 /** That week with its field priced, as the two tier saves that rewrite priced rows find it (#4428). */
 async function seedPricedWeek(games: number) {
-  const week = await seedTierableWeek(games);
+  return pricedField(await seedTierableWeek(games));
+}
+
+/** A draft golf event of two golfers a tier, its field priced: a league whose tiers a root admin may set, as a football league's are its seeds' (#3289). */
+async function seedPricedOpen(tiers: number) {
+  const { event } = await seedEventWithField(tiers * 2, { status: SportEventStatus.DRAFT });
+  // One tier to start with, so a save adds tiers however many it asks for.
+  return pricedField(await tierable(event, 1));
+}
+
+async function pricedField<Week extends Awaited<ReturnType<typeof tierable<{ id: string }>>>>(week: Week) {
   const priced = await getApp().inject({ method: 'POST', url: `/api/v1/events/${week.event.id}/slots/${week.seasonSlotId}/prices/auto-assign`, headers: week.rootAdmin.headers, payload: {} });
   return { ...week, rowIds: okBody(priced, SportEventParticipantListResponseSchema).participants.map((row) => row.id) };
 }
@@ -283,9 +300,23 @@ describe('sport catalog reads cost the same statements for 2 rows as for 20', ()
     });
   });
 
+  it("GET a slot's tier settings: the same statements for 2 tiers as for 20 (#3289)", async () => {
+    await expectConstantQueries({
+      route: 'GET /api/v1/events/{eventId}/slots/{seasonSlotId}/tiers/settings',
+      seed: async (tiers) => {
+        const { event, field } = await seedEventWithField(tiers);
+        await seedTiers(event.id, field, tiers);
+        const { sportLeagueSeasonCompetitionSlotId: seasonSlotId } = await getPrisma().sportEventSlot.findFirstOrThrow({ where: { sportEventId: event.id }, select: { sportLeagueSeasonCompetitionSlotId: true } });
+        return { event, seasonSlotId, rootAdmin: await createTestUser({ isRootAdmin: true }) };
+      },
+      call: ({ event, seasonSlotId, rootAdmin }) => get(`/api/v1/events/${event.id}/slots/${seasonSlotId}/tiers/settings`, rootAdmin),
+      rowsShown: (response) => okBody(response, SportEventSlotTierSettingsResponseSchema).tierCount,
+    });
+  });
+
   it("POST a slot's tier auto-assign: the same statements for a head-to-head field of 4 teams as for 40, answering the field without reading a game's result (#3985)", async () => {
     const autoAssign = async ({ event, seasonSlotId, rootAdmin }: Awaited<ReturnType<typeof seedTierableWeek>>) => getApp().inject({
-      method: 'POST', url: `/api/v1/events/${event.id}/slots/${seasonSlotId}/tiers/auto-assign`, headers: rootAdmin.headers, payload: {},
+      method: 'POST', url: `/api/v1/events/${event.id}/slots/${seasonSlotId}/tiers/auto-assign`, headers: withoutJsonBodyHeaders(rootAdmin.headers),
     });
 
     await expectSameStatementCount({ seed: seedTierableWeek, call: autoAssign, rowsShown: (response) => okBody(response, SportEventParticipantListResponseSchema).participants.filter((row) => row.valuation?.sportEventTierId).length });
@@ -308,14 +339,14 @@ describe('sport catalog reads cost the same statements for 2 rows as for 20', ()
     });
   });
 
-  it("PUT a slot's tiers: the same statements for a priced field of 4 teams placed in 2 new tiers as for 40 in 20 (#4428)", async () => {
+  it("PUT a slot's tiers: the same statements for a priced field of 4 golfers placed in 2 tiers as for 40 in 20 (#4428)", async () => {
     await expectSameStatementCount({
       route: 'PUT /api/v1/events/{eventId}/slots/{seasonSlotId}/tiers',
-      seed: seedPricedWeek,
+      seed: seedPricedOpen,
       call: async ({ event, seasonSlotId, rootAdmin, rowIds }) => getApp().inject({
         method: 'PUT', url: `/api/v1/events/${event.id}/slots/${seasonSlotId}/tiers`, headers: rootAdmin.headers,
-        // A tier of two teams each.
-        payload: { tiers: Array.from({ length: rowIds.length / 2 }, (_, index) => ({ tierKey: `N${index + 1}`, tierNumber: index + 1 })) },
+        // A tier of two golfers each.
+        payload: { tierCount: rowIds.length / 2, tierSize: 2, lastTier: 'ALL_REMAINING' },
       }),
       rowsShown: (response) => okBody(response, SportEventTierListResponseSchema).tiers.length,
     });
@@ -333,7 +364,7 @@ describe('sport catalog reads cost the same statements for 2 rows as for 20', ()
         const { sportLeagueSeasonCompetitionSlotId: seasonSlotId } = await getPrisma().sportEventSlot.findFirstOrThrow({ where: { sportEventId: event.id }, select: { sportLeagueSeasonCompetitionSlotId: true } });
         return { event, seasonSlotId, rootAdmin: await createTestUser({ isRootAdmin: true }) };
       },
-      call: ({ event, seasonSlotId, rootAdmin }) => get(`/api/v1/events/${event.id}/slots/${seasonSlotId}/tiers/replace-preview?tierKeys=T1`, rootAdmin),
+      call: ({ event, seasonSlotId, rootAdmin }) => get(`/api/v1/events/${event.id}/slots/${seasonSlotId}/tiers/replace-preview?tierCount=1`, rootAdmin),
       rowsShown: (response) => okBody(response, zSportEventTiersReplacePreviewResponse).droppedHandPlacements.length,
     });
   });

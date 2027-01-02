@@ -101,7 +101,7 @@ async function loadWeek(week: Week, copy: string, tag: string): Promise<{ eventI
   const eventId = await loadedEventId(a, league, week.eventExternalId);
   // The lifecycle is held, so the week starts and completes only when the suite moves it.
   await updateEvent({ client: a, path: { eventId }, body: { autoLifecycleEnabled: false } });
-  await autoAssignEventSlotTiers({ client: a, path: await tierSetSlotPath(a, eventId), body: {} });
+  await autoAssignEventSlotTiers({ client: a, path: await tierSetSlotPath(a, eventId) });
   await autoAssignEventSlotPrices({ client: a, path: await tierSetSlotPath(a, eventId) });
   expect((await releaseEvent({ throwOnError: false, client: a, path: { eventId } })).error).toBeUndefined();
   return { eventId, set };

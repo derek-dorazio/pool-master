@@ -1,6 +1,6 @@
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { EventGrouping, ProviderCode, Sport, SportEventStatus, ProviderEventIdKind, type ProviderPlace, StartPrecision } from '@poolmaster/shared/domain';
+import { EventGrouping, PlatformTierProfileLastTier, ProviderCode, Sport, SportEventStatus, ProviderEventIdKind, type ProviderPlace, StartPrecision } from '@poolmaster/shared/domain';
 import { cleanupTestData, getPrisma, setupIntegrationTests, teardownIntegrationTests, integrationSportEventServices, asWriteRoute } from '../helpers';
 import { recordStatements, statementCounts } from '../statement-log';
 import { expectDefined } from '../../support/expect-defined';
@@ -220,24 +220,24 @@ describe('Importing a provider\'s Season of events (#1253, #2003)', () => {
 });
 
 describe('Editing an event\'s tiers (#1253)', () => {
-  /** A root admin saving a test event's tier list: a test event's own write asks no note. */
+  /** A root admin saving a test event's tiers: a test event's own write asks no note. */
   const ADMIN = { userId: randomUUID(), note: null };
-  const tier = (index: number) => ({ tierKey: `tier-${index}`, tierNumber: index });
+  const tiersOfTen = (tierCount: number) => ({ tierCount, tierSize: 10, lastTier: PlatformTierProfileLastTier.ALL_REMAINING });
 
-  it('saves a tier list in the same number of queries however many tiers stay as they were', async () => {
+  it('saves a slot\'s tiers in the same number of queries however many tiers stay as they were', async () => {
     const tour = await golfTour();
     const { tiers } = integrationSportEventServices();
     const six = await testEvent(tour.id, new Date('2087-05-06T12:00:00.000Z'), 'Six Tier Open');
     const two = await testEvent(tour.id, new Date('2087-05-13T12:00:00.000Z'), 'Two Tier Open');
-    await asWriteRoute(() => tiers.replaceTiers({ sportEventId: six.id, admin: ADMIN, tiers: [1, 2, 3, 4, 5, 6].map(tier) }));
-    await asWriteRoute(() => tiers.replaceTiers({ sportEventId: two.id, admin: ADMIN, tiers: [tier(1), tier(2)] }));
+    await asWriteRoute(() => tiers.replaceTiers({ sportEventId: six.id, admin: ADMIN, tiers: tiersOfTen(6) }));
+    await asWriteRoute(() => tiers.replaceTiers({ sportEventId: two.id, admin: ADMIN, tiers: tiersOfTen(2) }));
 
     const counts = [];
     for (const [event, size] of [[two, 2], [six, 6]] as const) {
       const { statements } = await recordStatements(() => asWriteRoute(() => integrationSportEventServices().tiers.replaceTiers({
         sportEventId: event.id,
         admin: ADMIN,
-        tiers: [...Array.from({ length: size }, (_, index) => tier(index + 1)), tier(size + 1)],
+        tiers: tiersOfTen(size + 1),
       })));
       counts.push(statementCounts(statements));
     }
@@ -245,27 +245,21 @@ describe('Editing an event\'s tiers (#1253)', () => {
     expect(counts[1]).toEqual(counts[0]);
   });
 
-  it('reverses, removes and adds tiers in one save, a new tier taking a removed one\'s number and kept tiers keeping their rows', async () => {
+  it('drops tiers from the end and adds them back there, the tiers that stay keeping their rows', async () => {
     const tour = await golfTour();
     const { tiers } = integrationSportEventServices();
     const created = await testEvent(tour.id, new Date('2087-05-06T12:00:00.000Z'), 'Shuffle Open');
-    await asWriteRoute(() => tiers.replaceTiers({ sportEventId: created.id, admin: ADMIN, tiers: [1, 2, 3, 4, 5, 6].map(tier) }));
+    await asWriteRoute(() => tiers.replaceTiers({ sportEventId: created.id, admin: ADMIN, tiers: tiersOfTen(6) }));
     const before = await getPrisma().sportEventSlotTier.findMany({ where: { slot: { sportEventId: created.id } } });
     const idByKey = new Map(before.map((row) => [row.tierKey, row.id]));
 
-    await asWriteRoute(() => tiers.replaceTiers({
-      sportEventId: created.id,
-      admin: ADMIN,
-      tiers: [
-        ...[1, 2, 3, 4, 5].map((index) => ({ ...tier(index), tierNumber: 6 - index })),
-        { tierKey: 'tier-new', tierNumber: 6 },
-      ],
-    }));
+    await asWriteRoute(() => tiers.replaceTiers({ sportEventId: created.id, admin: ADMIN, tiers: tiersOfTen(4) }));
+    await asWriteRoute(() => tiers.replaceTiers({ sportEventId: created.id, admin: ADMIN, tiers: tiersOfTen(5) }));
 
     const after = await getPrisma().sportEventSlotTier.findMany({ where: { slot: { sportEventId: created.id } }, orderBy: { tierNumber: 'asc' } });
     expect(after.map((row) => [row.tierKey, row.tierNumber])).toEqual([
-      ['tier-5', 1], ['tier-4', 2], ['tier-3', 3], ['tier-2', 4], ['tier-1', 5], ['tier-new', 6],
+      ['tier-1', 1], ['tier-2', 2], ['tier-3', 3], ['tier-4', 4], ['tier-5', 5],
     ]);
-    expect(after.filter((row) => row.tierKey !== 'tier-new').every((row) => row.id === idByKey.get(row.tierKey))).toBe(true);
+    expect(after.map((row) => row.id === idByKey.get(row.tierKey))).toEqual([true, true, true, true, false]);
   });
 });

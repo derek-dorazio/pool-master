@@ -19,13 +19,14 @@ import {
   type SportEventDto,
   type SportEventRoundDto,
   type SportEventTierDto,
+  type SportEventSlotTierSettingsResponse,
   type SportEventTiersReplacePreviewResponse,
   type UpdateSportEventRoundsRequest,
 } from '@poolmaster/shared/dto/events.dto';
 import type { SportEventRoundSchedule } from '@poolmaster/shared/db';
 import { mapRoundSlotToDto } from './sport-event-matches.mapper';
 import { mapSportLeagueSeasonSlotToDto, slotStatusMovesOf } from './sport-catalog.mapper';
-import type { DroppedHandPlacement, SetTier } from '../modules/events/sport-event-tier-service';
+import type { DroppedHandPlacement, SetTier, SlotTierValues } from '../modules/events/sport-event-tier-service';
 import type { SportEventView } from '../modules/events/event-standing';
 import { toEventReleaseConsequenceDto } from './admin-consequence.mapper';
 import type { SportEventRoundView } from '../modules/events/sport-event-round-service';
@@ -162,6 +163,11 @@ export function mapSportEventTierToDto(tier: SetTier): SportEventTierDto {
     tierKey: tier.tierKey,
     tierNumber: tier.tierNumber,
   };
+}
+
+/** A slot's tiers as a root admin sets them, for the form that changes them (#3289). */
+export function toSlotTierSettingsResponse({ tierCount, tierSize, lastTier, lastTierMax, changeRefusal }: SlotTierValues): SportEventSlotTierSettingsResponse {
+  return { tierCount, tierSize, lastTier, lastTierMax, changeRefusal };
 }
 
 /** The hand placements a tier replace would drop, for its confirm (#3287). */

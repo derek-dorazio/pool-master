@@ -75,7 +75,7 @@ export class EventSetSlotReader {
       locksAt: seasonSlot.locksAt,
       tierLayout: row.tierSettings === null
         ? null
-        : slotTierLayoutOf(requireOf(layoutById, row.tierSettings.platformTierProfileId, 'tier profile'), row.tierSettings.tierSize, row.tierSettings.spread),
+        : slotTierLayoutOf(requireOf(layoutById, row.tierSettings.platformTierProfileId, 'tier profile'), row.ownGroups, row.tierSettings.spread),
     }))]));
   }
 
@@ -162,7 +162,7 @@ export class EventSetSlotReader {
 
 /** An event slot as a write to its set, or a release, reads it. */
 function tierSlotOf({ row, seasonSlot, pickSet }: ReadSetSlot): SportEventTierSlot {
-  return { ...pickSet, seasonSlotStatus: seasonSlot.status, locksAt: seasonSlot.locksAt, tierSettings: row.tierSettings };
+  return { ...pickSet, seasonSlotStatus: seasonSlot.status, locksAt: seasonSlot.locksAt, tierSettings: row.tierSettings, ownGroups: row.ownGroups };
 }
 
 /** A row the event slot's own key names, so it is always there: its absence is a broken read, not a slot with no set. */

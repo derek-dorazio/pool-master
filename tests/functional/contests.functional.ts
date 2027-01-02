@@ -75,10 +75,10 @@ async function seedImportedGolfEvent(options: {
   // draft/pick flow requires every selectable golfer to have a real tier
   // assignment (TIER_MISSING otherwise), so the field is tiered by hand, round-robin.
   const tierCount = options.tierCount ?? 1;
-  const tierKeyOf = (tierIndex: number) => String.fromCharCode(65 + tierIndex);
+  const tierKeyOf = (tierIndex: number) => `tier-${tierIndex + 1}`;
   await tierByHand(
     tournament,
-    Array.from({ length: tierCount }, (_, tierIndex) => ({ tierKey: tierKeyOf(tierIndex), tierNumber: tierIndex + 1 })),
+    tierCount,
     tournament.participants.map((golfer, index) => ({ sportEventParticipantId: golfer.sportEventParticipantId, tierKey: tierKeyOf(index % tierCount), tierOrderIndex: Math.floor(index / tierCount) + 1 })),
   );
   // A contest is created only on a released event.
@@ -965,7 +965,7 @@ describe('SDK Functional: Contests and Entries', () => {
 
     // Tiers are event-owned (plans/124 §4.5/§4.6): the pick-submission flow requires a real
     // tier assignment (TIER_MISSING otherwise), so this fixture needs a SportEventSlotTier.
-    await tierByHand(tournament, [{ tierKey: 'tier-1', tierNumber: 1 }], [{ sportEventParticipantId: sportEventParticipant.id, tierKey: 'tier-1', tierOrderIndex: 1 }]);
+    await tierByHand(tournament, 1, [{ sportEventParticipantId: sportEventParticipant.id, tierKey: 'tier-1', tierOrderIndex: 1 }]);
 
     await attachContestEvent(selectableContestId, sportEvent.id);
 

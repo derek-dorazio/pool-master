@@ -1,7 +1,7 @@
-import { getEvent, autoAssignEventSlotPrices, autoAssignEventSlotTiers, releaseEvent, updateEvent, type Client } from '@poolmaster/contract/sdk';
+import { getEvent, autoAssignEventSlotPrices, releaseEvent, updateEvent, type Client } from '@poolmaster/contract/sdk';
 import type { PrismaClient } from '@prisma/client';
 import { Sport } from '@poolmaster/shared/domain';
-import { capTierSet, tierSetSlotPath } from './tier-set-slot';
+import { capTierSet, sizeTiers, tierSetSlotPath } from './tier-set-slot';
 import { raceSeason, type DescribedRunner, type TestRaceSeason } from '../support/test-data-races';
 import { testDataLeague } from '../support/test-data-league';
 
@@ -41,7 +41,7 @@ export async function loadedRaces(
 export async function releaseRace(client: Client, eventId: string, salaryCap?: number): Promise<void> {
   expect((await updateEvent({ throwOnError: false, client, path: { eventId }, body: { autoLifecycleEnabled: false } })).response?.status).toBe(200);
   const slotPath = await tierSetSlotPath(client, eventId);
-  expect((await autoAssignEventSlotTiers({ throwOnError: false, client, path: slotPath, body: { tierSize: 1 } })).response?.status).toBe(200);
+  expect((await sizeTiers(client, slotPath, 1)).response?.status).toBe(200);
   expect((await autoAssignEventSlotPrices({ throwOnError: false, client, path: slotPath })).response?.status).toBe(200);
   if (salaryCap !== undefined) await capTierSet(slotPath, salaryCap);
   await releaseEvent({ client, path: { eventId } });

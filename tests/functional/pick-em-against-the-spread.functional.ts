@@ -2,7 +2,6 @@ import { readEntrySlotId } from '../support/entry-slots';
 import {
   acceptInvitation,
   autoAssignEventSlotPrices,
-  autoAssignEventSlotTiers,
   createContest,
   enterContest,
   generateInviteLink,
@@ -51,7 +50,7 @@ import { pickEmLeaderboardSchema } from '../support/registered-schema';
 import { unmappedSlotFor } from '../support/sync-slots';
 import { deleteTestDataLeagues, headToHeadSeason, loadedEventId, testDataCalendar, testDataLeague, weekGameKey, weekOfGames } from '../support/test-data-league';
 import { dtoSideTeam, homeSpreadRequest, readHomeAway } from '../support/match-requests';
-import { tierSetSlotPath } from './tier-set-slot';
+import { sizeTiers, tierSetSlotPath } from './tier-set-slot';
 import { adaptersOver, seedUnit } from '../support/adapters-over';
 import { systemJobRequests } from '../support/failed-jobs';
 import { settleFinishedSlotContestsHandler } from '../../packages/core-api/src/modules/contests/settle-slot-job-requests';
@@ -107,7 +106,7 @@ describe('SDK Functional: a pick\'em week against the spread (#720)', () => {
     // The suite moves the week's status by hand.
     expect((await updateEvent({ throwOnError: false, client: a, path: { eventId }, body: { autoLifecycleEnabled: false } })).response?.status).toBe(200);
     // Release asks every event for its roster setup too: tiers and prices.
-    expect((await autoAssignEventSlotTiers({ throwOnError: false, client: a, path: await tierSetSlotPath(a, eventId), body: { tierSize: 2 } })).response?.status).toBe(200);
+    expect((await sizeTiers(a, await tierSetSlotPath(a, eventId), 2)).response?.status).toBe(200);
     expect((await autoAssignEventSlotPrices({ throwOnError: false, client: a, path: await tierSetSlotPath(a, eventId) })).response?.status).toBe(200);
     const released = await releaseEvent({ throwOnError: false, client: a, path: { eventId } });
     expect([released.error, (await getEvent({ client: a, path: { eventId } })).data.event.status]).toEqual([undefined, 'SCHEDULED']);

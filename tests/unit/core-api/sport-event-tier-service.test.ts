@@ -1,4 +1,4 @@
-import { budgetRosterSizes, ContestType, FieldOrderBasis, MatchStatus, PricingProfile, SlotKind, Sport, SportEventStatus, SportEventParticipantStatus, TemplateCoverageMode, TierSetKind, type SportEventParticipant } from '@poolmaster/shared/domain';
+import { budgetRosterSizes, ContestType, FieldOrderBasis, MatchStatus, PlatformTierProfileLastTier, PricingProfile, SlotKind, Sport, SportEventStatus, SportEventParticipantStatus, TemplateCoverageMode, TierSetKind, type SlotOwnGroups, type SlotTiers, type SportEventParticipant } from '@poolmaster/shared/domain';
 import type { ContestSetAsk } from '../../../packages/core-api/src/modules/events/event-set-slot-reader';
 import { pickSheetTierGroups, seasonPoolValues, SportEventTierService } from '../../../packages/core-api/src/modules/events/sport-event-tier-service';
 import { IN_MEMORY_PLATFORM_TIER_PROFILE_ID, InMemorySportEvents, UNCONTENDED_EVENT_ROWS } from '../../support/in-memory-sport-events';
@@ -7,7 +7,7 @@ import { expectDefined } from '../../support/expect-defined';
 import { legacyMatch, MatchSide } from '../../support/match-sides';
 import { roundSlot } from '../../support/round-slots';
 import { overrideDepsOf } from '../../support/tier-overrides';
-import { OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
+import { FROZEN_CHAMPIONSHIP_YEARS, OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
 import type { SportEventParticipantRepository } from '@poolmaster/shared/db';
 import { typeDefinitionOf } from '../../support/contest-type-definitions';
 
@@ -23,6 +23,16 @@ const TWO_TIERS = [
 
 function tierDefinitions(count: number) {
   return Array.from({ length: count }, (_, index) => ({ tierKey: `tier-${index + 1}`, tierNumber: index + 1 }));
+}
+
+/** A slot's own groups of `tierSize`, the last tier taking everyone left. */
+function groupsOf(tierSize: number): SlotOwnGroups {
+  return { tierSize, lastTier: PlatformTierProfileLastTier.ALL_REMAINING };
+}
+
+/** The three values a root admin gives a slot's tiers, the last taking everyone left. */
+function slotTiers(tierCount: number, tierSize: number): SlotTiers {
+  return { tierCount, ...groupsOf(tierSize) };
 }
 
 /** `count` active participants, p-01 the shortest odds. */
@@ -136,14 +146,15 @@ describe('SportEventTierService — tiers', () => {
     expect(store.slotTierSettings.get(store.tierSetSlotOf(playoff.id).id)?.spread).toBeNull();
   });
 
-  it('refuses (422 TIER_SIZE_NOT_FOR_RANGES) a tier size sent for a league whose tier profile is ranges, placing no one', async () => {
+  it('refuses with 409 SPORT_EVENT_TIERS_BY_RANGES to give a slot tiers of its own in a league whose tier profile is ranges, changing no tier and placing no one', async () => {
     const { store, service } = setup();
     const league = store.addLeagueWithRangesTierProfile([{ tierNumber: 1, fromValue: 1, toValue: 2 }, { tierNumber: 2, fromValue: 3, toValue: null }], [FieldOrderBasis.SEED]);
     const playoff = store.addSlottedEvent({ status: SportEventStatus.DRAFT, sport: Sport.FOOTBALL, sportLeagueId: league.id });
     await service.createDefaultTiers(league, [playoff.id]);
     store.addToField(playoff.id, 'p-1', { seedNumber: 1 });
 
-    await expect(service.autoAssignTiers({ sportEventId: playoff.id, tierSize: 3 })).rejects.toMatchObject({ code: 'TIER_SIZE_NOT_FOR_RANGES' });
+    await expect(service.replaceTiers({ sportEventId: playoff.id, admin: ADMIN, tiers: slotTiers(3, 3) })).rejects.toMatchObject({ code: 'SPORT_EVENT_TIERS_BY_RANGES' });
+    expect(store.tierRows.map((tier) => tier.tierKey)).toEqual(['tier-1', 'tier-2']);
     expect(store.valuationRows.filter((valuation) => valuation.tierAssignedSource !== null)).toEqual([]);
   });
 
@@ -159,23 +170,19 @@ describe('SportEventTierService — tiers', () => {
     expect(groups[0]?.participants.map((placement) => placement.participantId)).toEqual(['p-01', 'p-02', 'p-03', 'p-04', 'p-05', 'p-06', 'p-07', 'p-08', 'p-09', 'p-10']);
   });
 
-  it('places the field in the new tiers at once when no tier was placed by hand, moving those in a removed tier without asking', async () => {
+  it('places the field in the new tiers at once when no tier was placed by hand, keeping the tiers it has and adding one at the end', async () => {
     const { store, event, service } = setup();
     await store.addTiers(event.id, TWO_TIERS);
     addFieldByOdds(store, event.id, 6);
     await service.autoAssignTiers({ sportEventId: event.id });
 
-    await service.replaceTiers({ sportEventId: event.id, admin: ADMIN, tiers: [
-      { tierKey: 'tier-1', tierNumber: 1 },
-      { tierKey: 'tier-3', tierNumber: 2 },
-      { tierKey: 'tier-4', tierNumber: 3 },
-    ] });
+    await service.replaceTiers({ sportEventId: event.id, admin: ADMIN, tiers: slotTiers(3, 2) });
     const groups = await tiersNow(service, store, event.id);
 
-    expect(groups.map((group) => [group.tierNumber, group.participants.map((placement) => placement.participantId)])).toEqual([
-      [1, ['p-01', 'p-02']],
-      [2, ['p-03', 'p-04']],
-      [3, ['p-05', 'p-06']],
+    expect(groups.map((group) => [group.tierKey, group.participants.map((placement) => placement.participantId)])).toEqual([
+      ['tier-1', ['p-01', 'p-02']],
+      ['tier-2', ['p-03', 'p-04']],
+      ['tier-3', ['p-05', 'p-06']],
     ]);
     expect(store.valuationRows.every((valuation) => valuation.tierAssignedSource === 'AUTO_ODDS')).toBe(true);
   });
@@ -188,10 +195,7 @@ describe('SportEventTierService — tiers', () => {
     const shortest = expectDefined(store.field.find((row) => row.participantId === 'p-01'), 'p-01');
     await service.replaceTierAssignments({ sportEventId: event.id, admin: ADMIN, assignments: [{ sportEventParticipantId: shortest.id, tierKey: 'tier-2', tierOrderIndex: 9 }] });
 
-    await service.replaceTiers({ sportEventId: event.id, admin: ADMIN, tiers: [
-      { tierKey: 'tier-1', tierNumber: 1 },
-      { tierKey: 'tier-2', tierNumber: 2 },
-    ] });
+    await service.replaceTiers({ sportEventId: event.id, admin: ADMIN, tiers: slotTiers(2, 2) });
     const groups = await tiersNow(service, store, event.id);
 
     expect(groups.find((group) => group.tierKey === 'tier-2')?.participants.map((placement) => placement.participantId)).toContain('p-01');
@@ -244,9 +248,9 @@ describe('SportEventTierService — tiers', () => {
 
   it('writes a held tier back by hand with the row last in it, refusing a tier key the slot lacks with 422 UNKNOWN_TIER_KEY (#3287)', async () => {
     const { store, event, service } = setup();
-    await store.addTiers(event.id, TWO_TIERS);
+    await store.addTiers(event.id, TWO_TIERS, groupsOf(1));
     addFieldByOdds(store, event.id, 3);
-    await service.autoAssignTiers({ sportEventId: event.id, tierSize: 1 });
+    await service.autoAssignTiers({ sportEventId: event.id });
     const favourite = expectDefined(store.field.find((row) => row.participantId === 'p-01'), 'p-01');
     const row = expectDefined(store.valuationRows.find((each) => each.sportEventParticipantId === favourite.id));
     const where = { sportEventId: event.id, sportEventParticipantId: favourite.id, seasonSlotId: row.sportEventSlotId, valuationId: row.id };
@@ -261,9 +265,9 @@ describe('SportEventTierService — tiers', () => {
 
   it('opens no override and asks no note for a drag-and-drop save that leaves every row in its tier, only reordering it (#3287)', async () => {
     const { store, event, service, overrides } = setup();
-    await store.addTiers(event.id, TWO_TIERS);
+    await store.addTiers(event.id, TWO_TIERS, groupsOf(1));
     addFieldByOdds(store, event.id, 2);
-    await service.autoAssignTiers({ sportEventId: event.id, tierSize: 1 });
+    await service.autoAssignTiers({ sportEventId: event.id });
     const [first, second] = store.field;
     const keyOf = (rowId: string) => store.tierRows.find((tier) => tier.id === store.valuationRows.find((each) => each.sportEventParticipantId === rowId)?.sportEventSlotTierId)?.tierKey ?? '';
 
@@ -299,9 +303,9 @@ describe('SportEventTierService — tiers', () => {
     await service.replaceTierAssignments({ sportEventId: event.id, admin: ADMIN, assignments: [{ sportEventParticipantId: shortest.id, tierKey: 'tier-2', tierOrderIndex: 0 }] });
     const [placed] = overrides.rows;
 
-    expect(await service.replaceTiersConsequence({ sportEventId: event.id, tierKeys: ['tier-1'] })).toEqual([{ sportEventParticipantId: shortest.id, tierKey: 'tier-2' }]);
+    expect(await service.replaceTiersConsequence({ sportEventId: event.id, tierCount: 1 })).toEqual([{ sportEventParticipantId: shortest.id, tierKey: 'tier-2' }]);
 
-    await service.replaceTiers({ sportEventId: event.id, admin: ADMIN, tiers: [TWO_TIERS[0]] });
+    await service.replaceTiers({ sportEventId: event.id, admin: ADMIN, tiers: slotTiers(1, 10) });
     const groups = await tiersNow(service, store, event.id);
 
     expect(groups).toEqual([expect.objectContaining({ tierKey: 'tier-1', participants: [expect.objectContaining({ participantId: 'p-01' }), expect.objectContaining({ participantId: 'p-02' })] })]);
@@ -311,16 +315,119 @@ describe('SportEventTierService — tiers', () => {
   });
 });
 
+describe('SportEventTierService — a slot\'s own tiers (#3289)', () => {
+  /** A slot of a league of three tiers of two, its field of nine placed by the profile. */
+  async function threeOfTwo(layout: Parameters<InMemorySportEvents['addLeagueWithPlatformTierProfile']>[0] = { tierCount: 3, tierSize: 2 }) {
+    const { store, service } = setup();
+    const league = store.addLeagueWithPlatformTierProfile(layout);
+    const event = store.addSlottedEvent({ status: SportEventStatus.DRAFT, sportLeagueId: league.id });
+    await service.createDefaultTiers(league, [event.id]);
+    addFieldByOdds(store, event.id, 9);
+    await service.autoAssignTiers({ sportEventId: event.id });
+    const { seasonSlotId } = store.tierSetSlotOf(event.id);
+    return {
+      store, service, event, seasonSlotId,
+      replace: (tiers: SlotTiers) => service.replaceTiers({ sportEventId: event.id, admin: ADMIN, tiers }),
+      sizes: async () => (await tiersNow(service, store, event.id)).map((group) => group.participants.length),
+      settings: () => service.getTierSettings(event.id, seasonSlotId),
+    };
+  }
+
+  it('opens with the league\'s profile\'s own size and last tier until a root admin gives the slot its own, then with those, taking a change either time', async () => {
+    const { replace, settings } = await threeOfTwo({ tierCount: 3, tierSize: 2, lastTier: PlatformTierProfileLastTier.CAPPED, lastTierMax: 4 });
+
+    expect(await settings()).toEqual({ tierCount: 3, tierSize: 2, lastTier: 'CAPPED', lastTierMax: 4, changeRefusal: null });
+    await replace(slotTiers(2, 5));
+
+    // The last tier's cap was the profile's, so it goes with the profile's size.
+    expect(await settings()).toEqual({ tierCount: 2, tierSize: 5, lastTier: 'ALL_REMAINING', lastTierMax: null, changeRefusal: null });
+  });
+
+  it.each([
+    { what: 'more tiers', tiers: slotTiers(4, 2), expected: [2, 2, 2, 3] },
+    { what: 'fewer tiers', tiers: slotTiers(2, 2), expected: [2, 7] },
+    { what: 'a new size', tiers: slotTiers(3, 3), expected: [3, 3, 3] },
+    { what: 'a size that leaves the last tier empty', tiers: slotTiers(3, 5), expected: [5, 4, 0] },
+    { what: 'a capped last tier, those beyond it in no tier', tiers: { tierCount: 3, tierSize: 2, lastTier: PlatformTierProfileLastTier.CAPPED, lastTierMax: 3 }, expected: [2, 2, 3] },
+  ])('places the field by the slot\'s own values at once, and the same again on auto-assign: $what', async ({ tiers, expected }) => {
+    const { service, event, replace, sizes } = await threeOfTwo();
+
+    await replace(tiers);
+    expect(await sizes()).toEqual(expected);
+
+    await service.autoAssignTiers({ sportEventId: event.id });
+    expect(await sizes()).toEqual(expected);
+  });
+
+  it('follows its league\'s profile again once the three values are set back to the profile\'s own, so a field too small for it is spread evenly', async () => {
+    const { store, event, replace, sizes } = await threeOfTwo({ tierCount: 3, tierSize: 5 });
+    await replace(slotTiers(3, 4));
+    expect(await sizes()).toEqual([4, 4, 1]);
+
+    await replace(slotTiers(3, 5));
+
+    expect(await sizes()).toEqual([3, 3, 3]);
+    expect(store.tierSetSlotOf(event.id).tierLayout).toMatchObject({ tierSize: null, spread: 'EVEN' });
+  });
+
+  it('takes its own tiers before its field is first placed, and the first placing follows them', async () => {
+    const { store, service } = setup();
+    const league = store.addLeagueWithPlatformTierProfile({ tierCount: 3, tierSize: 2 });
+    const event = store.addSlottedEvent({ status: SportEventStatus.DRAFT, sportLeagueId: league.id });
+    await service.createDefaultTiers(league, [event.id]);
+    await service.replaceTiers({ sportEventId: event.id, admin: ADMIN, tiers: slotTiers(2, 4) });
+    addFieldByOdds(store, event.id, 5);
+
+    await service.autoAssignTiers({ sportEventId: event.id });
+
+    expect((await tiersNow(service, store, event.id)).map((group) => group.participants.length)).toEqual([4, 1]);
+  });
+
+  it('ends exactly the hand placements the preview names for that many tiers, and none when every tier stays', async () => {
+    const { store, service, event, replace } = await threeOfTwo();
+    const rowOf = (participantId: string) => expectDefined(store.field.find((row) => row.participantId === participantId)).id;
+    await service.replaceTierAssignments({ sportEventId: event.id, admin: ADMIN, assignments: [
+      { sportEventParticipantId: rowOf('p-01'), tierKey: 'tier-2', tierOrderIndex: 1 },
+      { sportEventParticipantId: rowOf('p-02'), tierKey: 'tier-3', tierOrderIndex: 1 },
+    ] });
+    const previewed = (tierCount: number) => service.replaceTiersConsequence({ sportEventId: event.id, tierCount });
+
+    expect([await previewed(3), await previewed(4)]).toEqual([[], []]);
+    expect(await previewed(2)).toEqual([{ sportEventParticipantId: rowOf('p-02'), tierKey: 'tier-3' }]);
+
+    await replace(slotTiers(3, 4));
+    expect(await previewed(1)).toHaveLength(2);
+    await replace(slotTiers(2, 4));
+    expect(await previewed(1)).toEqual([{ sportEventParticipantId: rowOf('p-01'), tierKey: 'tier-2' }]);
+  });
+
+  it('answers why its tiers take no change: locked once released, its championship year closed, or a league whose ranges place the field, which has no size to show', async () => {
+    const released = setup(SportEventStatus.SCHEDULED);
+    const closed = setup();
+    const { store, service } = setup();
+    const league = store.addLeagueWithRangesTierProfile([{ tierNumber: 1, fromValue: 1, toValue: 2 }, { tierNumber: 2, fromValue: 3, toValue: null }], [FieldOrderBasis.SEED]);
+    const playoff = store.addSlottedEvent({ status: SportEventStatus.DRAFT, sport: Sport.FOOTBALL, sportLeagueId: league.id });
+    await service.createDefaultTiers(league, [playoff.id]);
+    const settingsOf = (from: SportEventTierService, inStore: InMemorySportEvents, eventId: string) => from.getTierSettings(eventId, inStore.tierSetSlotOf(eventId).seasonSlotId);
+    const closedYear = new SportEventTierService({ years: FROZEN_CHAMPIONSHIP_YEARS, ...overrideDepsOf(closed.store).wiring,
+      now: () => new Date(), sportEvents: closed.store.sportEventRepo(), tiers: closed.store.tierRepo(), setSlots: closed.store.setSlots(), valuations: closed.store.valuationRepo(), seasonTeams: closed.store.seasonTeams(), ...UNCONTENDED_EVENT_ROWS, field: closed.store.fieldRepo(), eventGames: closed.store.eventGames(), participants: closed.store.participantRepo(), platformTierProfiles: closed.store.platformTierProfileRepo(), sportLeagues: closed.store.sportLeagueRepo(), pricingProfileDefinitions, ratings: closed.store.ratingRepo() });
+
+    expect(await settingsOf(released.service, released.store, released.event.id)).toMatchObject({ tierSize: 10, changeRefusal: 'SPORT_EVENT_TIERS_LOCKED' });
+    expect(await settingsOf(closedYear, closed.store, closed.event.id)).toMatchObject({ tierSize: 10, changeRefusal: 'CHAMPIONSHIP_YEAR_CLOSED' });
+    expect(await settingsOf(service, store, playoff.id)).toEqual({ tierCount: 2, tierSize: null, lastTier: null, lastTierMax: null, changeRefusal: 'SPORT_EVENT_TIERS_BY_RANGES' });
+  });
+});
+
 describe('SportEventTierService — assignment', () => {
   it('fills tiers in order by odds, tierSize each, the last tier taking the rest, and skips inactive participants', async () => {
     const { store, event, service } = setup();
-    await store.addTiers(event.id, TWO_TIERS);
+    await store.addTiers(event.id, TWO_TIERS, groupsOf(1));
     store.addToField(event.id, 'p-long', { oddsToWin: 50 });
     store.addToField(event.id, 'p-fav', { oddsToWin: 5 });
     store.addToField(event.id, 'p-mid', { oddsToWin: 20 });
     store.addToField(event.id, 'p-out', { oddsToWin: 1, status: SportEventParticipantStatus.WITHDRAWN });
 
-    await service.autoAssignTiers({ sportEventId: event.id, tierSize: 1 });
+    await service.autoAssignTiers({ sportEventId: event.id });
     const groups = await tiersNow(service, store, event.id);
 
     expect(groups.map((group) => group.participants.map((placement) => placement.participantId))).toEqual([
@@ -465,9 +572,9 @@ describe('SportEventTierService — assignment', () => {
   it('answers each event\'s tier sizes in tier order, an empty tier as 0 and an event with no tiers as none, so a contest can cap picks per tier at the smallest tier', async () => {
     const { store, service } = setup();
     const race = store.addSlottedEvent({ status: SportEventStatus.DRAFT, sport: Sport.HORSE_RACING, sportLeagueId: store.addLeagueWithPlatformTierProfile({ tierCount: 3, tierSize: 3 }).id });
-    await store.addTiers(race.id, tierDefinitions(4));
+    await store.addTiers(race.id, tierDefinitions(4), groupsOf(3));
     addFieldByOdds(store, race.id, 7);
-    await service.autoAssignTiers({ sportEventId: race.id, tierSize: 3 });
+    await service.autoAssignTiers({ sportEventId: race.id });
     const untiered = store.addSlottedEvent({ status: SportEventStatus.DRAFT });
 
     const choice = contestSetOf(store, race.id, untiered.id);
@@ -478,9 +585,9 @@ describe('SportEventTierService — assignment', () => {
   it('sizes the tiers from tier counts the caller already has, reading no tiers, and answers an unplaced slot\'s tiers as all empty', async () => {
     const { store, service } = setup();
     const race = store.addSlottedEvent({ status: SportEventStatus.DRAFT, sport: Sport.HORSE_RACING, sportLeagueId: store.addLeagueWithPlatformTierProfile({ tierCount: 3, tierSize: 3 }).id });
-    await store.addTiers(race.id, tierDefinitions(3));
+    await store.addTiers(race.id, tierDefinitions(3), groupsOf(3));
     addFieldByOdds(store, race.id, 5);
-    await service.autoAssignTiers({ sportEventId: race.id, tierSize: 3 });
+    await service.autoAssignTiers({ sportEventId: race.id });
     const unplaced = store.addSlottedEvent({ status: SportEventStatus.DRAFT });
     await store.addTiers(unplaced.id, tierDefinitions(2));
     const [raceSlot, unplacedSlot] = [store.tierSetSlotOf(race.id), store.tierSetSlotOf(unplaced.id)];
@@ -541,13 +648,13 @@ describe('SportEventTierService — assignment', () => {
     expect(groups.map((group) => group.participants.length)).toEqual([1, 1, 1, 0, 0]);
   });
 
-  it('fills a sent tier size exactly as before, even when that leaves the last tier empty (22 drivers in fours of 8 is 8/8/6/0)', async () => {
+  it('fills the slot\'s own tier size, even when that leaves the last tier empty (22 drivers in fours of 8 is 8/8/6/0)', async () => {
     const { store, service } = setup();
     const race = store.addSlottedEvent({ status: SportEventStatus.DRAFT, sport: Sport.AUTO_RACING, sportLeagueId: store.addLeagueWithPlatformTierProfile({ tierCount: 5, tierSize: 8 }).id });
-    await store.addTiers(race.id, tierDefinitions(4));
+    await store.addTiers(race.id, tierDefinitions(4), groupsOf(8));
     addFieldByOdds(store, race.id, 22);
 
-    await service.autoAssignTiers({ sportEventId: race.id, tierSize: 8 });
+    await service.autoAssignTiers({ sportEventId: race.id });
     const groups = await tiersNow(service, store, race.id);
 
     expect(groups.map((group) => group.participants.length)).toEqual([8, 8, 6, 0]);
@@ -625,12 +732,12 @@ describe('SportEventTierService — assignment', () => {
     expect(asked).toEqual([]);
   });
 
-  it('records the tier size an admin sent on the event\'s layout, with the league\'s profile', async () => {
+  it('shows the slot\'s own tier size on the event\'s layout, with the league\'s profile', async () => {
     const { store, event, service } = setup();
-    await store.addTiers(event.id, TWO_TIERS);
+    await store.addTiers(event.id, TWO_TIERS, groupsOf(3));
     addFieldByOdds(store, event.id, 4);
 
-    await service.autoAssignTiers({ sportEventId: event.id, tierSize: 3 });
+    await service.autoAssignTiers({ sportEventId: event.id });
 
     expect(store.tierSetSlotOf(event.id).tierLayout).toMatchObject({ platformTierProfileId: IN_MEMORY_PLATFORM_TIER_PROFILE_ID, tierSize: 3 });
   });
@@ -675,12 +782,12 @@ describe('SportEventTierService — assignment', () => {
 describe('SportEventTierService — one order for tiers and prices', () => {
   it('tiers and prices the same field in the same order, odds deciding over seeds, and records odds as the source of both', async () => {
     const { store, event, service } = setup();
-    await store.addTiers(event.id, tierDefinitions(3));
+    await store.addTiers(event.id, tierDefinitions(3), groupsOf(1));
     store.addToField(event.id, 'p-seed-1', { seedNumber: 1, oddsToWin: 10, ranking: 1 });
     store.addToField(event.id, 'p-seed-2', { seedNumber: 2, oddsToWin: 3, ranking: 5 });
     store.addToField(event.id, 'p-seed-3', { seedNumber: 3, oddsToWin: 25, ranking: 2 });
 
-    await service.autoAssignTiers({ sportEventId: event.id, tierSize: 1 });
+    await service.autoAssignTiers({ sportEventId: event.id });
     const groups = await tiersNow(service, store, event.id);
     await service.autoAssignPrices({ sportEventId: event.id });
     const views = await valuationsNow(service, store, event.id);
@@ -694,11 +801,11 @@ describe('SportEventTierService — one order for tiers and prices', () => {
 
   it('orders a field with seeds and no odds by seed for both, recording seed as the source', async () => {
     const { store, event, service } = setup();
-    await store.addTiers(event.id, tierDefinitions(2));
+    await store.addTiers(event.id, tierDefinitions(2), groupsOf(1));
     store.addToField(event.id, 'p-b', { seedNumber: 2, ranking: 1 });
     store.addToField(event.id, 'p-a', { seedNumber: 1, ranking: 9 });
 
-    await service.autoAssignTiers({ sportEventId: event.id, tierSize: 1 });
+    await service.autoAssignTiers({ sportEventId: event.id });
     const groups = await tiersNow(service, store, event.id);
     await service.autoAssignPrices({ sportEventId: event.id });
 
@@ -708,13 +815,13 @@ describe('SportEventTierService — one order for tiers and prices', () => {
 
   it('refuses to tier or price a field with nothing but names with 409 FIELD_HAS_NO_ORDER, writing nothing, since a name orders nothing', async () => {
     const { store, event, service } = setup();
-    await store.addTiers(event.id, tierDefinitions(2));
+    await store.addTiers(event.id, tierDefinitions(2), groupsOf(1));
     const sportId = 'sport-golf';
     for (const name of ['Charlie', 'Alpha', 'Bravo']) {
       store.addToField(event.id, store.addParticipant(sportId, name).id);
     }
 
-    await expect(service.autoAssignTiers({ sportEventId: event.id, tierSize: 1 })).rejects.toMatchObject({ code: 'FIELD_HAS_NO_ORDER' });
+    await expect(service.autoAssignTiers({ sportEventId: event.id })).rejects.toMatchObject({ code: 'FIELD_HAS_NO_ORDER' });
     await expect(service.autoAssignPrices({ sportEventId: event.id })).rejects.toMatchObject({ code: 'FIELD_HAS_NO_ORDER' });
     expect(store.valuationRows).toEqual([]);
   });
@@ -1050,7 +1157,7 @@ describe('SportEventTierService — locked once the event is released (#431)', (
     const entry = store.addToField(event.id, 'participant-a', { ranking: 1, seedNumber: 1 });
     const locked = { code: 'SPORT_EVENT_TIERS_LOCKED' };
 
-    await expect(service.replaceTiers({ sportEventId: event.id, admin: ADMIN, tiers: TWO_TIERS.slice(0, 1) })).rejects.toMatchObject(locked);
+    await expect(service.replaceTiers({ sportEventId: event.id, admin: ADMIN, tiers: slotTiers(1, 10) })).rejects.toMatchObject(locked);
     await expect(service.replaceTierAssignments({
       sportEventId: event.id,
       admin: ADMIN,
@@ -1087,14 +1194,14 @@ describe('SportEventTierService — the field changing between assignments', () 
 
   it('keeps a golfer who withdrew after an earlier assignment in their old tier when tiers are re-run, so picks of them still show in a tier', async () => {
     const { store, event, service } = setup();
-    await store.addTiers(event.id, TWO_TIERS);
+    await store.addTiers(event.id, TWO_TIERS, groupsOf(1));
     const withdrawn = store.addToField(event.id, 'p-withdrawn', { oddsToWin: 2 });
     store.addToField(event.id, 'p-fav', { oddsToWin: 5 });
     store.addToField(event.id, 'p-long', { oddsToWin: 50 });
-    await service.autoAssignTiers({ sportEventId: event.id, tierSize: 1 });
+    await service.autoAssignTiers({ sportEventId: event.id });
 
     withdrawn.status = SportEventParticipantStatus.WITHDRAWN;
-    await service.autoAssignTiers({ sportEventId: event.id, tierSize: 1 });
+    await service.autoAssignTiers({ sportEventId: event.id });
     const groups = await tiersNow(service, store, event.id);
 
     expect(groups[0].participants.map((placement) => placement.participantId)).toEqual(['p-withdrawn', 'p-fav']);
@@ -1103,10 +1210,10 @@ describe('SportEventTierService — the field changing between assignments', () 
 
   it('refuses a hand move of a golfer out of the field to another tier with 409 FIELD_ROW_NOT_IN_FIELD, writing nothing, while a save that lists them where they already are goes through (#3708)', async () => {
     const { store, event, service } = setup();
-    await store.addTiers(event.id, TWO_TIERS);
+    await store.addTiers(event.id, TWO_TIERS, groupsOf(1));
     const withdrawn = store.addToField(event.id, 'p-withdrawn', { oddsToWin: 2 });
     const fav = store.addToField(event.id, 'p-fav', { oddsToWin: 5 });
-    await service.autoAssignTiers({ sportEventId: event.id, tierSize: 1 });
+    await service.autoAssignTiers({ sportEventId: event.id });
     withdrawn.status = SportEventParticipantStatus.WITHDRAWN;
     const before = store.valuationRows.map((row) => ({ ...row }));
 
@@ -1123,11 +1230,11 @@ describe('SportEventTierService — the field changing between assignments', () 
 
   it('counts only the golfers still in the field in a tier\'s size, though a golfer who withdrew keeps their place in the tier (#3708)', async () => {
     const { store, event, service } = setup();
-    await store.addTiers(event.id, TWO_TIERS);
+    await store.addTiers(event.id, TWO_TIERS, groupsOf(2));
     const withdrawn = store.addToField(event.id, 'p-withdrawn', { oddsToWin: 2 });
     store.addToField(event.id, 'p-fav', { oddsToWin: 5 });
     store.addToField(event.id, 'p-long', { oddsToWin: 50 });
-    await service.autoAssignTiers({ sportEventId: event.id, tierSize: 2 });
+    await service.autoAssignTiers({ sportEventId: event.id });
 
     withdrawn.status = SportEventParticipantStatus.WITHDRAWN;
 
@@ -1161,7 +1268,7 @@ describe('SportEventTierService — the field changing between assignments', () 
     const [tier1] = store.tierRows;
     await store.valuationRepo().assignTiers(store.tierSetSlotOf(event.id), [{ sportEventParticipantId: entry.id, sportEventSlotTierId: tier1.id, tierOrderIndex: 1 }]);
 
-    await service.replaceTiers({ sportEventId: event.id, admin: ADMIN, tiers: [TWO_TIERS[0]] });
+    await service.replaceTiers({ sportEventId: event.id, admin: ADMIN, tiers: slotTiers(1, 10) });
     const groups = await tiersNow(service, store, event.id);
 
     expect(groups.map((group) => [group.tierKey, group.participants.map((p) => p.participantId)])).toEqual([['tier-1', ['p-1']]]);
@@ -1288,7 +1395,7 @@ describe('SportEventTierService — a set on each slot a tiered or budget templa
   it('refuses a write on the play-in with 409 SLOT_HOLDS_NO_TIER_SET, and on a Season slot the event is not played in with 404 SPORT_EVENT_SLOT_NOT_FOUND', async () => {
     const { event, service, playIn } = await knockout();
 
-    await expect(service.replaceTiers({ sportEventId: event.id, admin: ADMIN, seasonSlotId: playIn, tiers: TWO_TIERS })).rejects.toMatchObject({ code: 'SLOT_HOLDS_NO_TIER_SET' });
+    await expect(service.replaceTiers({ sportEventId: event.id, admin: ADMIN, seasonSlotId: playIn, tiers: slotTiers(2, 10) })).rejects.toMatchObject({ code: 'SLOT_HOLDS_NO_TIER_SET' });
     await expect(service.autoAssignTiers({ sportEventId: event.id, seasonSlotId: 'season-slot-elsewhere' })).rejects.toMatchObject({ code: 'SPORT_EVENT_SLOT_NOT_FOUND' });
   });
 
@@ -1333,7 +1440,7 @@ describe('SportEventTierService — a set on each slot a tiered or budget templa
 
   it('counts the tiers of the first slot a contest covers holding a set, the event\'s own set when it covers none, and none for an event with no player set or no slot, reading no tier rows (#3988)', async () => {
     const { store, event, service, roundOf32 } = await knockout();
-    await service.replaceTiers({ sportEventId: event.id, admin: ADMIN, seasonSlotId: roundOf32, tiers: TWO_TIERS });
+    await service.replaceTiers({ sportEventId: event.id, admin: ADMIN, seasonSlotId: roundOf32, tiers: slotTiers(2, 10) });
     const tiers = store.tierRepo();
     const setSlots = store.setSlots();
     const tierRowReads = [jest.spyOn(tiers, 'findBySlot'), jest.spyOn(tiers, 'findBySlots'), jest.spyOn(setSlots, 'findTierSlots')];
@@ -1361,7 +1468,7 @@ describe('SportEventTierService — a set on each slot a tiered or budget templa
 
   it('answers each setup\'s set with how many each tier holds and whether it is priced, in one read of the slots, one count of the tiers and one of who is placed, no tiers and no price where the event has no such set, and reads nothing for no ask (#4378)', async () => {
     const { store, event, service, roundOf32 } = await knockout();
-    await service.replaceTiers({ sportEventId: event.id, admin: ADMIN, seasonSlotId: roundOf32, tiers: TWO_TIERS });
+    await service.replaceTiers({ sportEventId: event.id, admin: ADMIN, seasonSlotId: roundOf32, tiers: slotTiers(2, 10) });
     const tiers = store.tierRepo();
     const setSlots = store.setSlots();
     const sportEvents = store.sportEventRepo();

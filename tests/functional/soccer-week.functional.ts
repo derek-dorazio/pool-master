@@ -39,7 +39,7 @@ describe('SDK Functional: a soccer week with postponed games', () => {
     await sendCommittedSet(a, set, 'BEFORE_PLAY');
     const eventId = await loadedEventId(a, league, 'premier-league-2025-26-matchweek-31');
     await updateEvent({ client: a, path: { eventId }, body: { autoLifecycleEnabled: false } });
-    await autoAssignEventSlotTiers({ client: a, path: await tierSetSlotPath(a, eventId), body: {} });
+    await autoAssignEventSlotTiers({ client: a, path: await tierSetSlotPath(a, eventId) });
     await autoAssignEventSlotPrices({ client: a, path: await tierSetSlotPath(a, eventId) });
     await releaseEvent({ client: a, path: { eventId } });
     await sendCommittedSet(a, set, 'AFTER_PLAY');

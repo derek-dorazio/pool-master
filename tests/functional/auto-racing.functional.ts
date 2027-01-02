@@ -2,7 +2,6 @@ import { entrySlotPath } from '../support/entry-slots';
 import {
   acceptInvitation,
   autoAssignEventSlotPrices,
-  autoAssignEventSlotTiers,
   createContest,
   enterContest,
   generateInviteLink,
@@ -13,7 +12,6 @@ import {
   openContest,
   getEvent,
   releaseEvent,
-  replaceEventSlotTiers,
   submitContestEntry,
   selectContestPick,
   getContestConfiguration,
@@ -29,7 +27,7 @@ import {
 } from './setup';
 import { expectDefined } from '../support/expect-defined';
 import { expectEntryStanding } from '../support/registered-schema';
-import { tierSetSlotPath } from './tier-set-slot';
+import { sizeTiers, tierSetSlotPath } from './tier-set-slot';
 import { committedEventLeague, deleteTestDataLeagues, loadedEventId, sendCommittedSet } from '../support/test-data-league';
 import { scoreOfText } from '../support/score-text';
 
@@ -84,7 +82,7 @@ describe('SDK Functional: Auto racing NASCAR Cup Series points', () => {
     const { set, eventId } = await loadedRace(a, { setFolder: 'auto-racing-2026/nascar', eventExternalId: 'brickyard-400', slotKey: 'BRICKYARD_400', name: `NASCAR Cup Series ${RUN}` });
     // A race is one round, with the sport's five tiers.
     expect(expectDefined((await getEvent({ client: a, path: { eventId } })).data).event.roundCount).toBe(1);
-    expect((await autoAssignEventSlotTiers({ throwOnError: false, client: a, path: await tierSetSlotPath(a, eventId), body: { tierSize: 1 } })).response?.status).toBe(200);
+    expect((await sizeTiers(a, await tierSetSlotPath(a, eventId), 1)).response?.status).toBe(200);
     expect((await autoAssignEventSlotPrices({ throwOnError: false, client: a, path: await tierSetSlotPath(a, eventId) })).response?.status).toBe(200);
     await releaseEvent({ client: a, path: { eventId } });
     expect((await getEvent({ client: a, path: { eventId } })).data.event.status).toBe('SCHEDULED');
@@ -200,15 +198,9 @@ describe('SDK Functional: Auto racing Formula 1 points', () => {
     const { set, eventId } = await loadedRace(a, { setFolder: 'auto-racing-2026/f1', eventExternalId: 'austrian-grand-prix', slotKey: 'AUSTRIAN_GRAND_PRIX', name: `Formula 1 ${RUN}` });
 
     // A Formula 1 race is set to four tiers on the event's Tiers card, over the sport's five.
-    const fourTiers = await replaceEventSlotTiers({
-      throwOnError: false,
-      client: a,
-      path: await tierSetSlotPath(a, eventId),
-      body: { tiers: [1, 2, 3, 4].map((n) => ({ tierKey: `tier-${n}`, tierNumber: n })) },
-    });
+    const fourTiers = await sizeTiers(a, await tierSetSlotPath(a, eventId), 2, 4);
     expect(fourTiers.response?.status).toBe(200);
     expect(expectDefined(fourTiers.data).tiers).toHaveLength(4);
-    expect((await autoAssignEventSlotTiers({ throwOnError: false, client: a, path: await tierSetSlotPath(a, eventId), body: { tierSize: 2 } })).response?.status).toBe(200);
     expect((await autoAssignEventSlotPrices({ throwOnError: false, client: a, path: await tierSetSlotPath(a, eventId) })).response?.status).toBe(200);
     await releaseEvent({ client: a, path: { eventId } });
     expect((await getEvent({ client: a, path: { eventId } })).data.event.status).toBe('SCHEDULED');

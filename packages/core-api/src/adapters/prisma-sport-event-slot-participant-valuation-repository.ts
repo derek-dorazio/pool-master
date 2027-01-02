@@ -143,7 +143,7 @@ export class PrismaSportEventSlotParticipantValuationRepository implements Sport
       await this.overrides.applySyncEffects(input.write.overrideEffects, input.write.at);
       await tx.sportEventSlot.update({
         where: { id: input.slot.id },
-        data: { platformTierProfileId: input.tierSettings.platformTierProfileId, tierSize: input.tierSettings.tierSize, tierSpread: input.tierSettings.spread },
+        data: { platformTierProfileId: input.tierSettings.platformTierProfileId, tierSpread: input.tierSettings.spread },
       });
     }));
   }

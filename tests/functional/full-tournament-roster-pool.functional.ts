@@ -119,7 +119,7 @@ async function seasonPool(label: string, openerTeams: readonly string[], unplace
   for (const each of [eventId, classicId]) {
     expect((await updateEvent({ throwOnError: false, client: a, path: { eventId: each }, body: { autoLifecycleEnabled: false } })).response?.status).toBe(200);
     const slotPath = await tierSetSlotPath(a, each);
-    expect((await autoAssignEventSlotTiers({ throwOnError: false, client: a, path: slotPath, body: {} })).response?.status).toBe(200);
+    expect((await autoAssignEventSlotTiers({ throwOnError: false, client: a, path: slotPath })).response?.status).toBe(200);
     expect((await autoAssignEventSlotPrices({ throwOnError: false, client: a, path: slotPath })).response?.status).toBe(200);
     const released = await releaseEvent({ throwOnError: false, client: a, path: { eventId: each } });
     expect([released.error, released.response?.status]).toEqual([undefined, 200]);

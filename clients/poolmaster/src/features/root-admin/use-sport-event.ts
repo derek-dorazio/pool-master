@@ -3,6 +3,8 @@ import {
   getEventOverviewQueryKey,
   getEventScheduleOptions,
   getGameResultOptions,
+  getEventSlotTierSettingsOptions,
+  getEventSlotTierSettingsQueryKey,
   getSeasonSlotBracketSeatsOptions,
   getSeasonSlotGamesOptions,
   listEventBracketTeamsOptions,
@@ -64,6 +66,7 @@ function eventAdminReads(eventId: string): QueryKey[] {
     readsOf(listEventBracketTeamsQueryKey, asked),
     readsOf(listEventSlotTiebreakersQueryKey, asked),
     readsOf(listEventSlotStatusMovesQueryKey, asked),
+    readsOf(getEventSlotTierSettingsQueryKey, asked),
     ...syncFindingReads(),
   ];
 }
@@ -129,6 +132,11 @@ export function useSportEventSlotFieldQuery(eventId: string, seasonSlotId: strin
 /** One slot's tiers (#2044), in tier order; the shared read (#2635). */
 export function useSportEventSlotTiersQuery(eventId: string, seasonSlotId: string) {
   return useQuery({ ...slotTiersQueryOptions(eventId, seasonSlotId), staleTime: 0 });
+}
+
+/** What a root admin may set of one slot's tiers (#3289), as they are now; not read while no slot is named. */
+export function useSportEventSlotTierSettingsQuery(eventId: string, seasonSlotId: string) {
+  return useQuery({ ...readWhenKnown(getEventSlotTierSettingsOptions, seasonSlotId === '' ? null : { path: { eventId, seasonSlotId } }), staleTime: 0 });
 }
 
 export function useSportEventRoundsQuery(eventId: string) {

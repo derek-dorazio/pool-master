@@ -4,7 +4,11 @@ import {
   CappedGroupsLayoutSchema,
   SlotTierLayoutSchema,
   slotTierLayoutOf,
+  ownGroupsOf,
+  slotLayoutOf,
+  tiersOfCount,
   type PlatformTierProfile,
+  type SlotOwnGroups,
   FieldOrderBasis,
   PlatformTierProfileLastTier,
   TierProfileType,
@@ -24,6 +28,9 @@ import {
 
 const SIX_OF_TEN: EqualGroupsLayout = { type: TierProfileType.EQUAL_GROUPS, tierCount: 6, tierSize: 10, lastTier: PlatformTierProfileLastTier.ALL_REMAINING };
 const SIX_OF_TEN_CAPPED: EqualGroupsLayout = { ...SIX_OF_TEN, lastTier: PlatformTierProfileLastTier.CAPPED, lastTierMax: 15 };
+
+/** A slot's own groups (#3289): tiers of eight, the last taking at most eight. */
+const CAPPED_EIGHTS: SlotOwnGroups = { tierSize: 8, lastTier: PlatformTierProfileLastTier.CAPPED, lastTierMax: 8 };
 
 const PROFILE_ID = '00000000-0000-4000-8000-0000000000a1';
 
@@ -95,9 +102,9 @@ describe('placeByLayout, equal groups — a field in its league\'s tier layout',
     expect(spread).toBe('EVEN');
   });
 
-  it('fills the tier size an admin sends instead of the profile\'s, even on a changed tier count, the cap still holding the last tier', () => {
-    expect(sizes(placeByLayout(SIX_OF_TEN, 4, unvalued(22), 8).tierIndexes, 4).inTier).toEqual([8, 8, 6, 0]);
-    const capped = placeByLayout(SIX_OF_TEN_CAPPED, 6, unvalued(72), 5);
+  it('holds a slot\'s own tier size however few are in the field, where a profile\'s gives way to an even spread, the slot\'s own cap still holding the last tier', () => {
+    expect(sizes(placeByLayout({ ...SIX_OF_TEN, tierSize: 8 }, 4, unvalued(22), true).tierIndexes, 4).inTier).toEqual([8, 8, 6, 0]);
+    const capped = placeByLayout({ ...SIX_OF_TEN_CAPPED, tierSize: 5 }, 6, unvalued(72), true);
 
     expect(sizes(capped.tierIndexes, 6)).toEqual({ inTier: [5, 5, 5, 5, 5, 15], inNone: 32 });
     expect([capped.spread, capped.tierSize]).toEqual(['FIXED_SIZE', 5]);
@@ -195,10 +202,10 @@ describe('the equal-groups layout schemas and SlotTierLayoutSchema', () => {
 describe('slotTierLayoutOf', () => {
   const stamps = { code: 'TIERS_6_OF_10', name: '6 tiers of 10', description: 'Six tiers of ten.', sources: ODDS_FIRST, createdAt: new Date(0), updatedAt: new Date(0) };
 
-  it('lays a slot out by its profile, with the tier size an admin sent in place of the profile\'s', () => {
+  it('lays a slot out by its profile, or by the slot\'s own size and last tier in place of both of the profile\'s', () => {
     const profile: PlatformTierProfile = { id: PROFILE_ID, ...stamps, ...SIX_OF_TEN };
 
-    expect(slotTierLayoutOf(profile, 8, TierSpread.FIXED_SIZE)).toEqual({ platformTierProfileId: PROFILE_ID, ...SIX_OF_TEN, tierSize: 8, spread: TierSpread.FIXED_SIZE });
+    expect(slotTierLayoutOf(profile, CAPPED_EIGHTS, TierSpread.FIXED_SIZE)).toEqual({ platformTierProfileId: PROFILE_ID, ...SIX_OF_TEN, ...CAPPED_EIGHTS, spread: TierSpread.FIXED_SIZE });
     expect(slotTierLayoutOf(profile, null, TierSpread.FIXED_SIZE)).toEqual({ platformTierProfileId: PROFILE_ID, ...SIX_OF_TEN, spread: TierSpread.FIXED_SIZE });
   });
 
@@ -211,7 +218,9 @@ describe('slotTierLayoutOf', () => {
   it('lays a slot out by a ranges profile\'s own ranges, which take no tier size', () => {
     const profile: PlatformTierProfile = { id: PROFILE_ID, ...stamps, name: 'Seeds', type: TierProfileType.RANGES, ranges: SEED_RANGES.ranges };
 
-    expect(slotTierLayoutOf(profile, null, null)).toEqual({ platformTierProfileId: PROFILE_ID, type: TierProfileType.RANGES, ranges: SEED_RANGES.ranges });
+    for (const own of [null, CAPPED_EIGHTS]) {
+      expect(slotTierLayoutOf(profile, own, null)).toEqual({ platformTierProfileId: PROFILE_ID, type: TierProfileType.RANGES, ranges: SEED_RANGES.ranges });
+    }
   });
 });
 
@@ -230,5 +239,46 @@ describe('placeByLayout — the one choice between a ranges and an equal-groups 
     const stars: EqualGroupsLayout = { type: TierProfileType.EQUAL_GROUPS, tierCount: 6, tierSize: 5, lastTier: PlatformTierProfileLastTier.ALL_REMAINING };
 
     expect(sizes(placeByLayout(stars, 6, unvalued(32)).tierIndexes, 6)).toEqual({ inTier: [5, 5, 5, 5, 5, 7], inNone: 0 });
+  });
+});
+
+describe('slotLayoutOf — the one layout in force for an event slot', () => {
+  it('answers the slot\'s own groups whole, never the profile\'s cap beside the slot\'s size, and the profile\'s whole when the slot has none', () => {
+    const own: SlotOwnGroups = { tierSize: 4, lastTier: PlatformTierProfileLastTier.ALL_REMAINING };
+
+    expect(slotLayoutOf(SIX_OF_TEN_CAPPED, own)).toEqual({ layout: { type: TierProfileType.EQUAL_GROUPS, tierCount: 6, ...own }, isSlotsOwn: true });
+    expect(slotLayoutOf(SIX_OF_TEN_CAPPED, null)).toEqual({ layout: SIX_OF_TEN_CAPPED, isSlotsOwn: false });
+  });
+});
+
+describe('ownGroupsOf — what a slot keeps of the three values it is given', () => {
+  const given = { tierCount: 6, tierSize: 10, lastTier: PlatformTierProfileLastTier.CAPPED, lastTierMax: 15 } as const;
+
+  it('keeps nothing when all three are its league\'s profile\'s, so the slot goes on following its league', () => {
+    expect(ownGroupsOf(SIX_OF_TEN_CAPPED, given)).toBeNull();
+  });
+
+  it.each([
+    ['how many tiers there are', { ...given, tierCount: 5 }],
+    ['the tier size', { ...given, tierSize: 9 }],
+    ['the last tier\'s cap', { ...given, lastTierMax: 14 }],
+    ['what the last tier takes', { tierCount: 6, tierSize: 10, lastTier: PlatformTierProfileLastTier.ALL_REMAINING } as const],
+  ])('keeps the size and the last tier\'s rule when only %s differs from the profile', (_what, tiers) => {
+    const { tierCount: _count, ...groups } = tiers;
+
+    expect(ownGroupsOf(SIX_OF_TEN_CAPPED, tiers)).toEqual(groups);
+  });
+});
+
+describe('tiersOfCount — a slot\'s tiers once there are more or fewer', () => {
+  const keyed = (...tierKeys: string[]) => tierKeys.map((tierKey) => ({ tierKey }));
+
+  it('keeps the first tiers by their keys and drops from the end, numbering from 1', () => {
+    expect(tiersOfCount(keyed('tier-1', 'tier-3', 'tier-2'), 2)).toEqual([{ tierKey: 'tier-1', tierNumber: 1 }, { tierKey: 'tier-3', tierNumber: 2 }]);
+  });
+
+  it('adds new tiers at the end under keys no tier has, and makes them all for a slot with none', () => {
+    expect(tiersOfCount(keyed('tier-1', 'tier-3'), 4).map(({ tierKey }) => tierKey)).toEqual(['tier-1', 'tier-3', 'tier-4', 'tier-5']);
+    expect(tiersOfCount([], 2)).toEqual([{ tierKey: 'tier-1', tierNumber: 1 }, { tierKey: 'tier-2', tierNumber: 2 }]);
   });
 });

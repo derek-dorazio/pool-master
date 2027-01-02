@@ -68,6 +68,7 @@ import type {
   SportEventSlotTier,
   PlayOrderSlot,
   SportEventTierSlot,
+  SlotOwnGroups,
   SlotTierSettings,
   SportLeague,
   SportLeagueSyncProviders,
@@ -1982,6 +1983,8 @@ export interface SportEventSetSlot {
   eventStatus: SportEventStatus;
   /** What its set was last tiered with; null until it first is. */
   tierSettings: SlotTierSettings | null;
+  /** Its own tier size and last-tier rule (#3289); null while it follows its league's tier profile. */
+  ownGroups: SlotOwnGroups | null;
   /** The budget its set's prices were last worked out from; null until it is priced. */
   salaryCap: number | null;
 }
@@ -2022,10 +2025,11 @@ export interface SportEventSlotTierRepository {
   /** Creates the given tiers, of one slot or several, in one insert (#1253). */
   createMany(tiers: readonly SportEventSlotTierCreate[]): Promise<void>;
   /**
-   * Replaces a slot's tiers with `tiers`, keyed by tierKey, all or none. Valuations on a removed
-   * tier lose their tier, which the tiering calculation then places again.
+   * Replaces a slot's tiers with `tiers`, keyed by tierKey, and its own tier size and last-tier
+   * rule with `ownGroups` (#3289; null to follow its league's tier profile), all or none.
+   * Valuations on a removed tier lose their tier, which the tiering calculation then places again.
    */
-  replace(sportEventSlotId: string, tiers: readonly SportEventSlotTierDefinition[]): Promise<void>;
+  replace(sportEventSlotId: string, tiers: readonly SportEventSlotTierDefinition[], ownGroups: SlotOwnGroups | null): Promise<void>;
   /** Valuations placed in each tier of these slots' sets of the kinds asked, with the tier's slot and set kind, in one grouped read; a tier with none is left out. */
   countValuations(sportEventSlotIds: readonly string[], setKinds: readonly TierSetKind[]): Promise<TierPlacementCount[]>;
   /**
@@ -2187,8 +2191,8 @@ export interface SportEventSlotParticipantValuationRepository {
    */
   assignTiers(slot: ValuedSlot, placements: readonly HandTierPlacement[]): Promise<void>;
   /**
-   * The tiering calculation's placements, and on the slot the profile and tier size they were
-   * tiered with, all or none (#1844, #2044), with what the calculation does to the overrides it
+   * The tiering calculation's placements, and on the slot the profile they were tiered with and how
+   * the field was filled, all or none (#1844, #2044), with what the calculation does to the overrides it
    * met (`write.overrideEffects`, #3287) in the same transaction. A row an override was ever kept
    * on is written in place, so the override's key holds. Prices are untouched.
    */

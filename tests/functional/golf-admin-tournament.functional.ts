@@ -11,7 +11,6 @@ import {
   resettleEventSlot,
   releaseEvent,
   replaceEventSlotTierAssignments,
-  replaceEventSlotTiers,
   updateEventParticipantGolfRoundScore,
   updateEventParticipants,
   listEventParticipantAdminActions,
@@ -30,7 +29,7 @@ import { sportRowKeys } from '../support/sport-rows';
 import { Sport } from '@poolmaster/shared/domain';
 import { expectMatchesSchema } from '../support/expect-matches-schema';
 import { SportEventParticipantResponseSchema } from '@poolmaster/shared/dto';
-import { pricesInOrder, tierSetSlotPath } from './tier-set-slot';
+import { pricesInOrder, sizeTiers, tierSetSlotPath } from './tier-set-slot';
 import { unmappedSlotFor } from '../support/sync-slots';
 import { committedEventLeague, deleteTestDataLeagues, loadedEventId, sendCommittedSet, strokePlaySeason, testDataCalendar, testDataLeague } from '../support/test-data-league';
 
@@ -183,18 +182,11 @@ describe('SDK Functional: Golf tournament admin (pool-master-z3l, plans/124 §8;
     expect(expectDefined(expectDefined(unchangedField.data).participants.find((e) => e.id === oversizedTarget.id)).ranking).toBe(oversizedTarget.ranking);
 
     // --- Reshape to 4 tiers, then auto-assign in the field's order ---------------
-    const fourTiers = await replaceEventSlotTiers({
-      throwOnError: false,
-      client: c,
-      path: await tierSetSlotPath(c, eventId),
-      body: {
-        tiers: [1, 2, 3, 4].map((n) => ({ tierKey: `tier-${n}`, tierNumber: n })),
-      },
-    });
+    const fourTiers = await sizeTiers(c, await tierSetSlotPath(c, eventId), 6, 4);
     expect(fourTiers.response?.status).toBe(200);
     const tierKeyById = new Map(expectDefined(fourTiers.data).tiers.map((tier) => [tier.id, tier.tierKey]));
 
-    const autoTiers = await autoAssignEventSlotTiers({ throwOnError: false, client: c, path: await tierSetSlotPath(c, eventId), body: { tierSize: 6 } });
+    const autoTiers = await autoAssignEventSlotTiers({ throwOnError: false, client: c, path: await tierSetSlotPath(c, eventId) });
     expect(autoTiers.response?.status).toBe(200);
 
     // --- Auto-assign prices; tier placement must be untouched ------------------
@@ -244,7 +236,7 @@ describe('SDK Functional: Golf tournament admin (pool-master-z3l, plans/124 §8;
     expect(released.response?.status).toBe(200);
     expect((await getEvent({ client: c, path: { eventId } })).data.event.status).toBe('SCHEDULED');
     expectFunctionalError(
-      await autoAssignEventSlotTiers({ throwOnError: false, client: c, path: await tierSetSlotPath(c, eventId), body: { tierSize: 6 } }),
+      await sizeTiers(c, await tierSetSlotPath(c, eventId), 6),
       { status: 409, code: 'SPORT_EVENT_TIERS_LOCKED' },
     );
 
@@ -330,7 +322,7 @@ describe('SDK Functional: Golf tournament admin (pool-master-z3l, plans/124 §8;
     // Deliberately malformed ids and bodies: the refusal must not depend on — or reveal — the input's shape.
     expectFunctionalError(await updateSportLeague({ throwOnError: false, client: c, path: { sportLeagueId: 'x' }, body: { name: 'x' } }), deny);
     expectFunctionalError(await resettleEventSlot({ throwOnError: false, client: c, path: { eventId: 'x', seasonSlotId: 'x' } }), deny);
-    expectFunctionalError(await autoAssignEventSlotTiers({ throwOnError: false, client: c, path: { eventId: 'x', seasonSlotId: 'x' }, body: {} }), deny);
+    expectFunctionalError(await autoAssignEventSlotTiers({ throwOnError: false, client: c, path: { eventId: 'x', seasonSlotId: 'x' } }), deny);
     expectFunctionalError(await autoAssignEventSlotPrices({ throwOnError: false, client: c, path: { eventId: 'x', seasonSlotId: 'x' } }), deny);
     expectFunctionalError(await replaceEventSlotTierAssignments({ throwOnError: false, client: c, path: { eventId: 'x', seasonSlotId: 'x' }, body: { note: null, assignments: [] } }), deny);
     expectFunctionalError(await updateEventParticipantGolfRoundScore({ throwOnError: false, client: c, path: { eventId: 'x', roundNumber: 1, sportEventParticipantId: 'x' }, body: { strokes: 70, note: null } }), deny);

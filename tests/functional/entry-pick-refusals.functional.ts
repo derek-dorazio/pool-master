@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { SquadStatus } from '@poolmaster/shared/domain';
-import { acceptInvitation, autoAssignEventSlotPrices, autoAssignEventSlotTiers, clearSquaresBox, createContest, createSquadOwnerInvitation, drawSquaresNumbers, enterContest, generateInviteLink, getContestEntry, getEvent, getSelectionState, listEventParticipants, openContest, releaseEvent, removeEventParticipant, replaceEventSlotTiers, runContestDraw, saveGamePicks, selectContestPick, submitContestEntry, updateContestEntry, updateEvent, setEventParticipantStatus, type Client, type CreateContestData } from '@poolmaster/contract/sdk';
+import { acceptInvitation, autoAssignEventSlotPrices, clearSquaresBox, createContest, createSquadOwnerInvitation, drawSquaresNumbers, enterContest, generateInviteLink, getContestEntry, getEvent, getSelectionState, listEventParticipants, openContest, releaseEvent, removeEventParticipant, runContestDraw, saveGamePicks, selectContestPick, submitContestEntry, updateContestEntry, updateEvent, setEventParticipantStatus, type Client, type CreateContestData } from '@poolmaster/contract/sdk';
 import { ContestEntryStatus, ContestStatus, ContestType, PeriodUnit, Sport, SportEventStatus } from '@poolmaster/shared/domain';
 import {
   buildLeagueWithCommissioner,
@@ -14,7 +14,7 @@ import { cleanupFunctionalData, disconnectFunctionalPrisma, expectFunctionalErro
 import { RACE_DRIVERS, loadedRaces, releaseRace } from './loaded-race';
 import { deleteTestDataLeagues, headToHeadSeason, loadedEventId, testDataCalendar, testDataLeague, weekOfGames } from '../support/test-data-league';
 import { unmappedSlotFor } from '../support/sync-slots';
-import { tierSetSlotPath } from './tier-set-slot';
+import { sizeTiers, tierSetSlotPath } from './tier-set-slot';
 import { unlinkContestsFromSportEvents } from '../support/contest-event-links';
 import { entrySlotPath } from '../support/entry-slots';
 import { expectDefined } from '../support/expect-defined';
@@ -62,8 +62,7 @@ async function openedContest(commissioner: Client, leagueId: string, body: Creat
 async function releaseGameEvent(client: Client, eventId: string): Promise<void> {
   expect((await updateEvent({ throwOnError: false, client, path: { eventId }, body: { autoLifecycleEnabled: false } })).response?.status).toBe(200);
   const slotPath = await tierSetSlotPath(client, eventId);
-  expect((await replaceEventSlotTiers({ throwOnError: false, client, path: slotPath, body: { tiers: [1, 2].map((n) => ({ tierKey: `tier-${String(n)}`, tierNumber: n })) } })).response?.status).toBe(200);
-  expect((await autoAssignEventSlotTiers({ throwOnError: false, client, path: slotPath, body: { tierSize: 1 } })).response?.status).toBe(200);
+  expect((await sizeTiers(client, slotPath, 1, 2)).response?.status).toBe(200);
   expect((await autoAssignEventSlotPrices({ throwOnError: false, client, path: slotPath })).response?.status).toBe(200);
   await releaseEvent({ client, path: { eventId } });
   expect((await getEvent({ client, path: { eventId } })).data.event.status).toBe(SportEventStatus.SCHEDULED);

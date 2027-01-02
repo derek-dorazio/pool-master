@@ -1,7 +1,6 @@
 import {
   acceptInvitation,
   autoAssignEventSlotPrices,
-  autoAssignEventSlotTiers,
   createContest,
   enterGameStatus,
   enterContest,
@@ -56,7 +55,7 @@ import { sportRowKeys } from '../support/sport-rows';
 import { dtoSideTeam } from '../support/match-requests';
 import { unmappedSlotFor } from '../support/sync-slots';
 import { deleteTestDataLeagues, headToHeadSeason, loadedEventId, testDataCalendar, testDataLeague, weekGameKey, weekOfGames, type TestDataLeague, type TestHeadToHeadSeason } from '../support/test-data-league';
-import { tierSetSlotPath } from './tier-set-slot';
+import { sizeTiers, tierSetSlotPath } from './tier-set-slot';
 import { weekPlaceOf } from './survivor-week-place';
 
 // A two-week survivor season end to end over HTTP (#719). An admin releases two weeks, each four
@@ -166,7 +165,7 @@ async function releasedWeek(a: Client, conference: TestDataLeague, season: TestH
   // The admin holds the week's automatic lifecycle, and starts and completes it by status.
   expect((await updateEvent({ throwOnError: false, client: a, path: { eventId }, body: { autoLifecycleEnabled: false } })).response?.status).toBe(200);
   // Release asks every event for its roster setup too: tiers and prices.
-  expect((await autoAssignEventSlotTiers({ throwOnError: false, client: a, path: await tierSetSlotPath(a, eventId), body: { tierSize: 2 } })).response?.status).toBe(200);
+  expect((await sizeTiers(a, await tierSetSlotPath(a, eventId), 2)).response?.status).toBe(200);
   expect((await autoAssignEventSlotPrices({ throwOnError: false, client: a, path: await tierSetSlotPath(a, eventId) })).response?.status).toBe(200);
   const released = await releaseEvent({ throwOnError: false, client: a, path: { eventId } });
   expect([released.error, (await getEvent({ client: a, path: { eventId } })).data.event.status]).toEqual([undefined, 'SCHEDULED']);

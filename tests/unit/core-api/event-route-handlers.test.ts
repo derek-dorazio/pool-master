@@ -528,12 +528,13 @@ describe('rounds, field and tiers', () => {
   it('reads and writes the set of the slot a slot route names, its FIELD set, answering each write with the field valued in that slot (#2044)', async () => {
     const { services, handlers } = fakes();
     const slotParams = { eventId: EVENT_ID, seasonSlotId: 'season-slot-r32' };
+    const tiers = { tierCount: 3, tierSize: 4, lastTier: 'CAPPED', lastTierMax: 6 };
 
     expect((await callHandler(handlers.listEventSlotTiers, stubRequest({ params: slotParams }))).body).toEqual({ tiers: [] });
-    expect((await callHandler(handlers.replaceEventSlotTiers, stubRequest({ params: slotParams, body: { tiers: [] }, authUser: admin }))).body).toEqual({ tiers: [] });
+    expect((await callHandler(handlers.replaceEventSlotTiers, stubRequest({ params: slotParams, body: tiers, authUser: admin }))).body).toEqual({ tiers: [] });
     for (const [handler, body] of [
       [handlers.listEventSlotParticipants, undefined],
-      [handlers.autoAssignEventSlotTiers, { tierSize: 3 }],
+      [handlers.autoAssignEventSlotTiers, undefined],
       [handlers.replaceEventSlotTierAssignments, { note: 'From the league', assignments: [] }],
       [handlers.autoAssignEventSlotPrices, undefined],
     ] as const) {
@@ -542,21 +543,21 @@ describe('rounds, field and tiers', () => {
     // Read for the tier list and the tier list's save alone: the field read checks its slot without it (#3988).
     expect(services.tiers.listTiers.mock.calls).toEqual([[EVENT_ID, { seasonSlotId: 'season-slot-r32' }], [EVENT_ID, { seasonSlotId: 'season-slot-r32' }]]);
     expect(services.tiers.requirePlayedInSlot.mock.calls).toEqual([[EVENT_ID, 'season-slot-r32']]);
-    expect(services.tiers.replaceTiers).toHaveBeenCalledWith({ sportEventId: EVENT_ID, seasonSlotId: 'season-slot-r32', tiers: [], admin: { userId: admin.userId } });
-    expect(services.tiers.autoAssignTiers).toHaveBeenCalledWith({ sportEventId: EVENT_ID, seasonSlotId: 'season-slot-r32', tierSize: 3 });
+    expect(services.tiers.replaceTiers).toHaveBeenCalledWith({ sportEventId: EVENT_ID, seasonSlotId: 'season-slot-r32', tiers, admin: { userId: admin.userId } });
+    expect(services.tiers.autoAssignTiers).toHaveBeenCalledWith({ sportEventId: EVENT_ID, seasonSlotId: 'season-slot-r32' });
     expect(services.tiers.replaceTierAssignments).toHaveBeenCalledWith({ sportEventId: EVENT_ID, seasonSlotId: 'season-slot-r32', assignments: [], admin: { userId: admin.userId, note: 'From the league' } });
     expect(services.tiers.autoAssignPrices).toHaveBeenCalledWith({ sportEventId: EVENT_ID, seasonSlotId: 'season-slot-r32' });
     expect(services.field.slotField).toHaveBeenLastCalledWith(EVENT_ID, 'season-slot-r32');
   });
 
-  it('answers a tier list preview with the hand placements a save of the kept tier keys would end (#3287)', async () => {
+  it('answers a tier list preview with the hand placements a save leaving that many tiers would end (#3287)', async () => {
     const { services, handlers } = fakes();
     const params = { eventId: EVENT_ID, seasonSlotId: 'season-slot-r32' };
 
-    const previewed = await callHandler(handlers.previewEventSlotTiersReplace, stubRequest({ params, query: { tierKeys: ['tier-1', 'tier-2'] }, authUser: admin }));
+    const previewed = await callHandler(handlers.previewEventSlotTiersReplace, stubRequest({ params, query: { tierCount: 2 }, authUser: admin }));
 
     expect(previewed.body).toEqual({ droppedHandPlacements: [{ sportEventParticipantId: 'sep-1', tierKey: 'tier-3' }] });
-    expect(services.tiers.replaceTiersConsequence).toHaveBeenCalledWith({ sportEventId: EVENT_ID, seasonSlotId: 'season-slot-r32', tierKeys: ['tier-1', 'tier-2'] });
+    expect(services.tiers.replaceTiersConsequence).toHaveBeenCalledWith({ sportEventId: EVENT_ID, seasonSlotId: 'season-slot-r32', tierCount: 2 });
   });
 });
 

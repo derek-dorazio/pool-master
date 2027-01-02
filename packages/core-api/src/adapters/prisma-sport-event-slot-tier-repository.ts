@@ -7,7 +7,7 @@
 
 import type { Prisma } from '@prisma/client';
 import type { SportEventSetSlot, SportEventSlotTierCreate, SportEventSlotTierDefinition, SportEventSlotTierRepository, TierPlacementCount } from '@poolmaster/shared/db';
-import { IN_FIELD_STATUS, TierSetKind, type SportEventSlotTier } from '@poolmaster/shared/domain';
+import { IN_FIELD_STATUS, lastTierMaxOf, PlatformTierProfileLastTier, TierSetKind, type SlotOwnGroups, type SportEventSlotTier } from '@poolmaster/shared/domain';
 import type { ClientFor } from '../composition/model-owners';
 import { forgettingReads, memoizedReadGroups, memoizedReadMany, ReadMemoKey, type ReadMemoPrefix } from '../core/request-read-memo';
 import { FIELD_SET } from './field-tier-set';
@@ -25,6 +25,8 @@ const SET_SLOT_SELECT = {
   sportLeagueSeasonCompetitionSlotId: true,
   platformTierProfileId: true,
   tierSize: true,
+  lastTier: true,
+  lastTierMax: true,
   tierSpread: true,
   salaryCap: true,
   sportEvent: { select: { status: true } },
@@ -38,9 +40,18 @@ function toSetSlot(row: SetSlotRow): SportEventSetSlot {
     sportEventId: row.sportEventId,
     seasonSlotId: row.sportLeagueSeasonCompetitionSlotId,
     eventStatus: row.sportEvent.status,
-    tierSettings: row.platformTierProfileId === null ? null : { platformTierProfileId: row.platformTierProfileId, tierSize: row.tierSize, spread: row.tierSpread },
+    tierSettings: row.platformTierProfileId === null ? null : { platformTierProfileId: row.platformTierProfileId, spread: row.tierSpread },
+    ownGroups: ownGroupsOfRow(row),
     salaryCap: row.salaryCap,
   };
+}
+
+/** The slot's own groups: whole or not at all, as the table's checks keep the three columns. */
+function ownGroupsOfRow({ id, tierSize, lastTier, lastTierMax }: Pick<SetSlotRow, 'id' | 'tierSize' | 'lastTier' | 'lastTierMax'>): SlotOwnGroups | null {
+  if (tierSize === null || lastTier === null) return null;
+  if (lastTier === PlatformTierProfileLastTier.ALL_REMAINING) return { tierSize, lastTier };
+  if (lastTierMax === null) throw new Error(`Event slot ${id} caps its last tier without the most it takes.`);
+  return { tierSize, lastTier, lastTierMax };
 }
 
 export class PrismaSportEventSlotTierRepository implements SportEventSlotTierRepository {
@@ -94,9 +105,15 @@ export class PrismaSportEventSlotTierRepository implements SportEventSlotTierRep
     }));
   }
 
-  async replace(sportEventSlotId: string, tiers: readonly SportEventSlotTierDefinition[]): Promise<void> {
+  async replace(sportEventSlotId: string, tiers: readonly SportEventSlotTierDefinition[], ownGroups: SlotOwnGroups | null): Promise<void> {
     const keep = new Set(tiers.map((tier) => tier.tierKey));
-    await forgettingReads(ReadMemoKey.sportEventSlotTiers, () => this.prisma.$transaction(async (tx) => {
+    await forgettingReads([ReadMemoKey.sportEventSlotTiers, ReadMemoKey.sportEventSetSlots], () => this.prisma.$transaction(async (tx) => {
+      await tx.sportEventSlot.update({
+        where: { id: sportEventSlotId },
+        data: ownGroups === null
+          ? { tierSize: null, lastTier: null, lastTierMax: null }
+          : { tierSize: ownGroups.tierSize, lastTier: ownGroups.lastTier, lastTierMax: lastTierMaxOf(ownGroups) },
+      });
       const existing = await tx.sportEventSlotTier.findMany({ where: { sportEventSlotId, ...FIELD_SET } });
       const existingByKey = new Map(existing.map((tier) => [tier.tierKey, tier]));
       const removed = existing.filter((tier) => !keep.has(tier.tierKey));

@@ -31,13 +31,16 @@ afterAll(async () => {
 });
 
 
+/** One tier of the slot's own, holding its whole field. */
+const ONE_TIER = { tierCount: 1, tierSize: 10, lastTier: 'ALL_REMAINING' };
+
 /**
  * Makes the event's first slot's set through the route while the event is a draft, then releases
  * it through the lifecycle (the release route's readiness checks are not this file's subject):
  * a released event's tier-set slot already holds its set, as one released in production does.
  */
 async function releaseWithFirstSetMade(admin: { headers: Record<string, string>; user: { id: string } }, sportEventId: string, firstSeasonSlotId: string): Promise<void> {
-  const made = await getApp().inject({ method: 'PUT', url: `/api/v1/events/${sportEventId}/slots/${firstSeasonSlotId}/tiers`, headers: admin.headers, payload: { tiers: [{ tierKey: 'A', tierNumber: 1 }] } });
+  const made = await getApp().inject({ method: 'PUT', url: `/api/v1/events/${sportEventId}/slots/${firstSeasonSlotId}/tiers`, headers: admin.headers, payload: ONE_TIER });
   expect(made.statusCode).toBe(200);
   // The root admin's release request moves the event.
   await viaAdmin(admin.user.id)(() => integrationEventLifecycle().applySportEventStatusTransition({ sportEventId, toStatus: 'SCHEDULED', actor: { type: 'ROOT_ADMIN' }, release: { autoReleaseCheck: null } }));
@@ -202,11 +205,7 @@ describe('events routes', () => {
       return eventId;
     }
 
-    const tierPayload = {
-      tiers: [{ tierKey: 'A', tierNumber: 1 }],
-    };
-
-    it("refuses a tier size on an event of a league whose tier profile lays tiers out by ranges, with 422 TIER_SIZE_NOT_FOR_RANGES", async () => {
+    it("offers no tiers to set on an event of a league whose tier profile lays tiers out by ranges, and refuses them with 409, for the same reason", async () => {
       const prisma = getPrisma();
       const admin = await createTestUser({ displayName: 'Range Tier Admin', isRootAdmin: true });
       // The NFL's own tier profile is seed ranges (#2160); the draft is a test event of this test's own on it.
@@ -215,8 +214,10 @@ describe('events routes', () => {
         ...(await freshEventEdition(prisma, { sport: Sport.FOOTBALL, sportLeagueId: nfl.id })), name: 'Range Tier Open', status: 'DRAFT', slots: [{ startsAt: new Date('2099-04-20T15:00:00.000Z') }], isTestData: true,
       });
       try {
-        const sized = await getApp().inject({ method: 'POST', url: await tierSetSlotRoute(prisma, eventId, 'tiers/auto-assign'), headers: admin.headers, payload: { tierSize: 4 } });
-        expect([sized.statusCode, sized.json<{ error: { code: string } }>().error.code]).toEqual([422, 'TIER_SIZE_NOT_FOR_RANGES']);
+        const offered = await getApp().inject({ method: 'GET', url: await tierSetSlotRoute(prisma, eventId, 'tiers/settings'), headers: admin.headers });
+        expect([offered.statusCode, offered.json<{ changeRefusal: string | null }>().changeRefusal]).toEqual([200, 'SPORT_EVENT_TIERS_BY_RANGES']);
+        const refused = await getApp().inject({ method: 'PUT', url: await tierSetSlotRoute(prisma, eventId, 'tiers'), headers: admin.headers, payload: ONE_TIER });
+        expect([refused.statusCode, refused.json<{ error: { code: string } }>().error.code]).toEqual([409, 'SPORT_EVENT_TIERS_BY_RANGES']);
       } finally {
         await prisma.sportEvent.delete({ where: { id: eventId } });
       }
@@ -230,7 +231,7 @@ describe('events routes', () => {
         method: 'PUT',
         url: await tierSetSlotRoute(getPrisma(), eventId, 'tiers'),
         headers: admin.headers,
-        payload: tierPayload,
+        payload: ONE_TIER,
       });
       expect(draftTierRes.statusCode).toBe(200);
 
@@ -284,7 +285,7 @@ describe('events routes', () => {
         method: 'PUT',
         url: await tierSetSlotRoute(getPrisma(), eventId, 'tiers'),
         headers: admin.headers,
-        payload: tierPayload,
+        payload: ONE_TIER,
       });
       expect(lockedTierRes.statusCode).toBe(409);
       expect(lockedTierRes.json()).toMatchObject({ error: { code: 'SPORT_EVENT_TIERS_LOCKED' } });
@@ -437,7 +438,7 @@ describe('each slot a tiered or budget template lists holds its own tier set (#2
 
     try {
       const later = roundOf32.sportLeagueSeasonCompetitionSlotId;
-      const replaced = await inject('PUT', slotUrl(later, 'tiers'), { tiers: [{ tierKey: 'A', tierNumber: 1 }, { tierKey: 'B', tierNumber: 2 }] });
+      const replaced = await inject('PUT', slotUrl(later, 'tiers'), { ...ONE_TIER, tierCount: 2 });
       expect(replaced.statusCode).toBe(200);
       const assigned = await inject('POST', slotUrl(later, 'tiers/auto-assign'), {});
       expect(assigned.statusCode).toBe(200);
@@ -452,12 +453,12 @@ describe('each slot a tiered or budget template lists holds its own tier set (#2
         inject('GET', `/api/v1/events/${event.id}/participants`),
       ]);
       const laterTierList = laterTiers.json<{ tiers: Array<{ id: string; tierKey: string }> }>().tiers;
-      expect(laterTierList.map((tier) => tier.tierKey)).toEqual(['A', 'B']);
+      expect(laterTierList.map((tier) => tier.tierKey)).toEqual(['tier-1', 'tier-2']);
       expect(tierSetTiers.json<{ tiers: unknown[] }>().tiers).not.toHaveLength(2);
       expect(laterField.json()).toMatchObject({ participants: [{ valuation: { priceAssignedSource: 'AUTO_RANKING', sportEventTierId: laterTierList[0]?.id } }] });
       expect(tierSetField.json<{ participants: Array<{ valuation?: { priceAssignedSource?: string | null } | null }> }>().participants[0]?.valuation?.priceAssignedSource ?? null).toBeNull();
       expect(await prisma.sportEventSlotTier.count({ where: { sportEventSlotId: roundOf32.id } })).toBe(2);
-      expect(await prisma.sportEventSlotTier.count({ where: { sportEventSlotId: roundOf64.id, tierKey: 'B', tierNumber: 2 } })).toBe(0);
+      expect(await prisma.sportEventSlotTier.count({ where: { sportEventSlotId: roundOf64.id, tierKey: 'tier-2', tierNumber: 2 } })).toBe(0);
 
       const unknown = await inject('GET', slotUrl(randomUUID(), 'tiers'));
       expect(unknown.statusCode).toBe(404);
@@ -465,7 +466,7 @@ describe('each slot a tiered or budget template lists holds its own tier set (#2
       const unknownField = await inject('GET', slotUrl(randomUUID(), 'participants'));
       expect(unknownField.statusCode).toBe(404);
       expect(unknownField.json()).toMatchObject({ error: { code: 'SPORT_EVENT_SLOT_NOT_FOUND' } });
-      const noSet = await inject('PUT', slotUrl(playIn.sportLeagueSeasonCompetitionSlotId, 'tiers'), { tiers: [{ tierKey: 'A', tierNumber: 1 }] });
+      const noSet = await inject('PUT', slotUrl(playIn.sportLeagueSeasonCompetitionSlotId, 'tiers'), ONE_TIER);
       expect(noSet.statusCode).toBe(409);
       expect(noSet.json()).toMatchObject({ error: { code: 'SLOT_HOLDS_NO_TIER_SET' } });
       expect(await prisma.sportEventSlotTier.count({ where: { sportEventSlotId: playIn.id } })).toBe(0);
@@ -520,7 +521,7 @@ describe('each slot a tiered or budget template lists holds its own tier set (#2
     const slotRoute = (path: string) => `/api/v1/events/${event.id}/slots/${later.sportLeagueSeasonCompetitionSlotId}/${path}`;
 
     try {
-      expect((await getApp().inject({ method: 'PUT', url: slotRoute('tiers'), headers: admin.headers, payload: { tiers: [{ tierKey: 'A', tierNumber: 1 }] } })).statusCode).toBe(200);
+      expect((await getApp().inject({ method: 'PUT', url: slotRoute('tiers'), headers: admin.headers, payload: ONE_TIER })).statusCode).toBe(200);
       expect((await getApp().inject({ method: 'POST', url: slotRoute('tiers/auto-assign'), headers: admin.headers, payload: {} })).statusCode).toBe(200);
 
       const tiered = await prisma.sportEventSlotParticipantValuation.findMany({
@@ -576,7 +577,7 @@ describe('each slot a tiered or budget template lists holds its own tier set (#2
             });
           }
           const slotRoute = (path: string) => `/api/v1/events/${event.id}/slots/${later.sportLeagueSeasonCompetitionSlotId}/${path}`;
-          expect((await getApp().inject({ method: 'PUT', url: slotRoute('tiers'), headers: admin.headers, payload: { tiers: [{ tierKey: 'A', tierNumber: 1 }] } })).statusCode).toBe(200);
+          expect((await getApp().inject({ method: 'PUT', url: slotRoute('tiers'), headers: admin.headers, payload: ONE_TIER })).statusCode).toBe(200);
           return slotRoute('tiers/auto-assign');
         },
         call: (url) => getApp().inject({ method: 'POST', url, headers: admin.headers, payload: {} }),
@@ -611,8 +612,7 @@ describe('each slot a tiered or budget template lists holds its own tier set (#2
       },
       select: { id: true },
     });
-    const payload = { tiers: [{ tierKey: 'A', tierNumber: 1 }] };
-    const put = (seasonSlotId: string) => getApp().inject({ method: 'PUT', url: `/api/v1/events/${event.id}/slots/${seasonSlotId}/tiers`, headers: admin.headers, payload });
+    const put = (seasonSlotId: string) => getApp().inject({ method: 'PUT', url: `/api/v1/events/${event.id}/slots/${seasonSlotId}/tiers`, headers: admin.headers, payload: ONE_TIER });
 
     try {
       const [lockedRes, laterRes] = [await put(first.sportLeagueSeasonCompetitionSlotId), await put(later.sportLeagueSeasonCompetitionSlotId)];

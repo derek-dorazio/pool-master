@@ -1,4 +1,4 @@
-import { getEvent, type Client } from '@poolmaster/contract/sdk';
+import { getEvent, getEventSlotTierSettings, replaceEventSlotTiers, type Client } from '@poolmaster/contract/sdk';
 import { getFunctionalPrisma } from './setup';
 import { expectDefined } from '../support/expect-defined';
 import { tierSetSlot, valueByHand } from '../support/event-tier-sets';
@@ -13,6 +13,16 @@ export async function tierSetSlotPath(client: Client, eventId: string): Promise<
   const set = data.event.tierSets.find((each) => each.isTierSetSlot);
   if (set === undefined) throw new Error(`Event ${eventId} lists no tier-set slot.`);
   return { eventId, seasonSlotId: set.seasonSlotId };
+}
+
+/**
+ * Gives an event slot's tiers a size, as a root admin does on the event page's Tiers form (#3289):
+ * the number of tiers it opens with, or `tierCount`, each but the last taking `tierSize` and the last
+ * everyone left. The field is placed in them at once.
+ */
+export async function sizeTiers(client: Client, path: { eventId: string; seasonSlotId: string }, tierSize: number, tierCount?: number) {
+  const settings = (await getEventSlotTierSettings({ client, path })).data;
+  return replaceEventSlotTiers({ throwOnError: false, client, path, body: { tierCount: tierCount ?? settings.tierCount, tierSize, lastTier: 'ALL_REMAINING' } });
 }
 
 /**

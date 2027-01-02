@@ -88,6 +88,7 @@ import type {
   SportEventSlotTier,
   SportEventShownTierSlot,
   SportEventTierSlot,
+  SlotOwnGroups,
   SlotTierSettings,
   PlatformTierProfile,
   SportLeagueSeasonSlot,
@@ -558,6 +559,8 @@ export class InMemorySportEvents {
   priceRows: SlotPrice[] = [];
   /** What each event slot's set was last tiered and priced with, by slot id; absent until it is. */
   slotTierSettings = new Map<string, SlotTierSettings>();
+  /** A slot's own tier size and last-tier rule (#3289), by the slot's id. */
+  slotOwnGroups = new Map<string, SlotOwnGroups>();
   slotSalaryCaps = new Map<string, number>();
   standingRows: SportEventParticipantStanding[] = [];
   /** When the feed called each event's play final (`FieldResultsApply.feedFinalAt`), by event id; first call kept, as the adapter keeps it. */
@@ -746,8 +749,9 @@ export class InMemorySportEvents {
   }
 
   /** Gives an event's first slot these tiers (#2044), through the tier repository's one insert. */
-  async addTiers(sportEventId: string, tiers: readonly SportEventSlotTierDefinition[]): Promise<void> {
+  async addTiers(sportEventId: string, tiers: readonly SportEventSlotTierDefinition[], ownGroups?: SlotOwnGroups): Promise<void> {
     const slot = this.tierSetSlotOf(sportEventId);
+    if (ownGroups !== undefined) this.slotOwnGroups.set(slot.id, ownGroups);
     return this.tierRepo().createMany(tiers.map((tier) => ({ sportEventSlotId: slot.id, ...tier })));
   }
 
@@ -784,7 +788,8 @@ export class InMemorySportEvents {
         isTierSetSlot,
         holdsPlayerSet,
         tierSettings: tierSettings ?? null,
-        tierLayout: tierProfile ? slotTierLayoutOf(tierProfile, tierSettings.tierSize, tierSettings.spread) : null,
+        ownGroups: this.slotOwnGroups.get(slot.id) ?? null,
+        tierLayout: tierProfile ? slotTierLayoutOf(tierProfile, this.slotOwnGroups.get(slot.id) ?? null, tierSettings.spread) : null,
         salaryCap: this.slotSalaryCaps.get(slot.id) ?? null,
       };
     });
@@ -1302,7 +1307,7 @@ export class InMemorySportEvents {
   setSlots(): EventSetSlotReads {
     return {
       findTierSlots: async (sportEventIds) => new Map(sportEventIds.map((id) => [id, this.events.some((event) => event.id === id) ? this.tierSlotsOf(id).map(({ tierLayout: _tierLayout, ...slot }) => slot) : []])),
-      findShownTierSlots: async (slotsByEvent) => new Map([...slotsByEvent.keys()].map((id) => [id, this.tierSlotsOf(id).map(({ tierSettings: _tierSettings, ...slot }) => slot)])),
+      findShownTierSlots: async (slotsByEvent) => new Map([...slotsByEvent.keys()].map((id) => [id, this.tierSlotsOf(id).map(({ tierSettings: _tierSettings, ownGroups: _ownGroups, ...slot }) => slot)])),
       findReleaseTierSlots: async (sportEventId) => this.tierSlotsOf(sportEventId).map(({ tierLayout: _tierLayout, ...slot }) => slot),
       findContestSetSlots: async (sportEventIds, choice) => new Map(sportEventIds.flatMap((sportEventId) => {
         const slot = this.contestSetSlotOf({ sportEventId, ...choice });
@@ -1336,6 +1341,7 @@ export class InMemorySportEvents {
         seasonSlotId: slot.id,
         eventStatus: expectDefined(this.events.find((event) => event.id === id), 'the slot\'s event').status,
         tierSettings: this.slotTierSettings.get(slot.id) ?? null,
+        ownGroups: this.slotOwnGroups.get(slot.id) ?? null,
         salaryCap: this.slotSalaryCaps.get(slot.id) ?? null,
       }))])),
       findSlotId: async (sportEventId, seasonSlotId) => (this.events.some((event) => event.id === sportEventId) ? this.tierSlotsOf(sportEventId) : [])
@@ -1346,7 +1352,9 @@ export class InMemorySportEvents {
       createMany: async (tiers) => {
         for (const tier of tiers) this.tierRows.push(stamp({ id: this.id('tier'), ...tier }));
       },
-      replace: async (sportEventSlotId, tiers) => {
+      replace: async (sportEventSlotId, tiers, ownGroups) => {
+        if (ownGroups === null) this.slotOwnGroups.delete(sportEventSlotId);
+        else this.slotOwnGroups.set(sportEventSlotId, ownGroups);
         const existing = this.tierRows.filter((row) => row.sportEventSlotId === sportEventSlotId);
         const keep = new Set(tiers.map((tier) => tier.tierKey));
         for (const tier of tiers) {
