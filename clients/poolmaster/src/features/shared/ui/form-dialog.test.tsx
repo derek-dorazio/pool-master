@@ -1,12 +1,14 @@
 import { displayString } from "@poolmaster/contract/display-strings";
 import { QueryClient, QueryClientProvider, queryOptions } from "@tanstack/react-query";
-import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { useState, type ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
 import { apiWrite } from "@/lib/api-writes";
 import { dismissAllToasts, getShownToasts } from "@/lib/toast-store";
+import { DataMemoryRouter } from "@/test/data-memory-router";
 import { FormDialog } from "./form-dialog";
+import { Page } from "./page";
 import { Toaster } from "./toaster";
 import { refusedByTheApi } from "@/test/refused-by-the-api";
 import { refusalOf } from "./refusal";
@@ -583,5 +585,100 @@ describe("FormDialog that reads what it offers when it opens", () => {
       </>,
     );
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+});
+
+describe("FormDialog that takes its values from the page", () => {
+  type Team = { name: string };
+  const zName = z.object({ name: z.string().min(1).max(40) });
+
+  /** A page that reads a team, with an Edit button whose dialog starts from what the page read. */
+  function showTeamPage(read: () => Promise<Team>, client: QueryClient) {
+    const write = apiWrite(() => ({ mutationFn: (request: { body: Team }) => Promise.resolve(request.body) }), { invalidates: () => [], log });
+    function TeamPage() {
+      const [open, setOpen] = useState(false);
+      return (
+        <Page header={() => ({ title: "Team" })} reads={queryOptions({ queryKey: ["team"], queryFn: read, retry: false })} testId="team-page" wayBack={{ back: { label: "Back", to: "/" } }}>
+          {(team) => (
+            <>
+              <button onClick={() => setOpen(true)} type="button">Edit name</button>
+              <FormDialog
+                fields={(field) => [field.text("name", { label: "Team name" })]}
+                onClose={() => setOpen(false)}
+                open={open}
+                request={(body) => ({ body })}
+                schema={zName}
+                testId="rename"
+                title="Edit name"
+                values={{ name: team.name }}
+                write={write}
+              />
+            </>
+          )}
+        </Page>
+      );
+    }
+    render(<QueryClientProvider client={client}><DataMemoryRouter><TeamPage /></DataMemoryRouter></QueryClientProvider>);
+  }
+
+  it("opened while the page is reading again, stands open with the loading line and Save off, then starts from the latest answer with the keyboard on its first field", async () => {
+    const answers: ((team: Team) => void)[] = [];
+    const client = new QueryClient();
+    showTeamPage(() => new Promise<Team>((resolve) => { answers.push(resolve); }), client);
+    await waitFor(() => expect(answers).toHaveLength(1));
+    act(() => answers[0]({ name: "Before the save" }));
+    const edit = await screen.findByRole("button", { name: "Edit name" });
+
+    act(() => void client.invalidateQueries({ queryKey: ["team"] }));
+    await waitFor(() => expect(answers).toHaveLength(2));
+    fireEvent.click(edit);
+
+    expect(screen.getByTestId("rename-loading")).toBeVisible();
+    expect(screen.queryByLabelText("Team name")).not.toBeInTheDocument();
+    expect(screen.getByTestId("rename-save")).toBeDisabled();
+
+    act(() => answers[1]({ name: "After the save" }));
+
+    const box = await screen.findByLabelText("Team name");
+    expect(box).toHaveValue("After the save");
+    await waitFor(() => expect(box).toHaveFocus());
+  });
+
+  it("keeps what is being typed when the page reads again after the dialog has opened", async () => {
+    const answers: ((team: Team) => void)[] = [];
+    const client = new QueryClient();
+    showTeamPage(() => new Promise<Team>((resolve) => { answers.push(resolve); }), client);
+    await waitFor(() => expect(answers).toHaveLength(1));
+    act(() => answers[0]({ name: "Big Dawgs" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Edit name" }));
+    fireEvent.change(screen.getByLabelText("Team name"), { target: { value: "Bigger Dawgs" } });
+
+    act(() => void client.invalidateQueries({ queryKey: ["team"] }));
+    await waitFor(() => expect(answers).toHaveLength(2));
+
+    expect(screen.getByLabelText("Team name")).toHaveValue("Bigger Dawgs");
+
+    await act(async () => { answers[1]({ name: "Renamed elsewhere" }); await Promise.resolve(); });
+
+    expect(screen.getByLabelText("Team name")).toHaveValue("Bigger Dawgs");
+  });
+
+  it("says the page's read failed in the fields' place, and opens on the answer once its Try again lands", async () => {
+    let isOnline = true;
+    const client = new QueryClient();
+    showTeamPage(() => (isOnline ? Promise.resolve({ name: "After the save" }) : Promise.reject(new Error("offline"))), client);
+    const edit = await screen.findByRole("button", { name: "Edit name" });
+    isOnline = false;
+    await act(() => client.invalidateQueries({ queryKey: ["team"] }));
+    fireEvent.click(edit);
+
+    const dialog = within(screen.getByRole("dialog"));
+    expect(dialog.getByTestId("rename-error")).toBeVisible();
+    expect(dialog.queryByLabelText("Team name")).not.toBeInTheDocument();
+
+    isOnline = true;
+    fireEvent.click(dialog.getByRole("button", { name: "Try again" }));
+
+    expect(await dialog.findByLabelText("Team name")).toHaveValue("After the save");
   });
 });

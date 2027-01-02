@@ -1,13 +1,16 @@
 import { displayString } from '@poolmaster/contract/display-strings';
-import { useEffect, useId, useImperativeHandle, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from "react";
+import { use, useEffect, useId, useImperativeHandle, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from "react";
 import { useNavigate } from "react-router";
 import type { z } from "zod";
 import type { WriteRequest } from "@/lib/api-writes";
 import { DialogActions } from "./dialog-actions";
 import { useFormEngine, type FormFieldEntry, type FormOf, type FormSchema, type FormStart } from "./form";
 import { RefusableFields } from "./form-refusal";
+import { FrameReads, type FrameAnswers } from "./frame-reads";
 import { Modal, ModalFooter } from "./modal-templates";
 import { ReadStates } from "./read-states";
+import { ErrorState, LoadingState } from "./state";
+import { failedLineText } from "./state-copy";
 import type { StatedRefusal } from "./refusal";
 import { useReads, type Reads, type ReadsData } from "./use-reads";
 
@@ -108,6 +111,11 @@ type FormDialogProps<Schema extends FormSchema, TAnswer, TRequest extends WriteR
  *   checks and sends only the fields of the shape its values are in, and reads "(optional)" and
  *   "is required" from it. The screen gives no `shownWhen` and no rule for that; `values` names
  *   every shape's keys. What was typed for another shape is kept until the form closes, never sent.
+ * - Without `reads`, its values are the page's. Opened while the page around it is reading again,
+ *   it stands open with the same loading line, or the failed line with Try again, until the page's
+ *   answers are the latest, and starts from those: never from an answer left from before a save.
+ *   A screen does nothing for this and cannot turn it off. It covers the reads of the page frame
+ *   (`Page`, `PageByRead`); values from a read the screen makes any other way are not waited for.
  * - A refusal's details: a refusal the API says is about one field the form draws is said under
  *   that field (the form reads `refusedFieldOf`, never a code); a step the refusal offers is the
  *   message's one link when the screen gives `offerTo`, its route for the step.
@@ -144,10 +152,56 @@ function waitsOnReads<Schema extends FormSchema, TAnswer, TRequest extends Write
 }
 
 function PlainFormDialog<Schema extends FormSchema, TAnswer, TRequest extends WriteRequest>({ description, onClose, refusal = null, size, title, ...formOf }: PlainFormDialogProps<Schema, TAnswer, TRequest>) {
+  // Its values are the page's: it opens only once the page's answers are the latest, as a form page does.
+  const answers = use(FrameReads);
+  // Set by the first draw on the latest answers, so nothing typed is ever lost to a later read.
+  const [hasOpened, setHasOpened] = useState(answers.status === "latest");
+  if (!hasOpened && answers.status === "latest") setHasOpened(true);
+  const waitsOn = hasOpened || answers.status === "latest" ? null : answers;
+  // The fields arrive after the dialog opened only if it has waited.
+  const [hasWaited] = useState(waitsOn !== null);
   return (
     <DialogFrame description={description} onClose={onClose} size={size} testId={formOf.testId} title={title}>
-      {(frame) => <FormInDialog {...frame} formOf={formOf} onClose={onClose} refusal={refusal} />}
+      {(frame) => (waitsOn === null
+        ? <FormInDialog {...frame} formOf={formOf} onClose={onClose} refusal={refusal} takesKeyboard={hasWaited} />
+        : <WaitingForThePage actionLabel={formOf.creates ?? formOf.submits} answers={waitsOn} onLeave={onClose} testId={formOf.testId} />)}
     </DialogFrame>
+  );
+}
+
+/** The fields' place while the page behind the dialog reads again: the same line and buttons as a dialog waiting on its own reads. */
+function WaitingForThePage({ actionLabel, answers, onLeave, testId }: {
+  actionLabel: string | undefined;
+  answers: Exclude<FrameAnswers, { status: "latest" }>;
+  onLeave: () => void;
+  testId: string;
+}) {
+  const lineId = useId();
+  return (
+    <>
+      {answers.status === "failed"
+        ? <ErrorState body={failedLineText(answers.failure)} isRetrying={answers.isRetrying} lineId={lineId} onRetry={answers.retry} size="plain" testId={`${testId}-error`} />
+        : <LoadingState lineId={lineId} size="plain" testId={`${testId}-loading`} />}
+      <WaitingFooter actionLabel={actionLabel} lineId={lineId} onLeave={onLeave} testId={testId} />
+    </>
+  );
+}
+
+/** Cancel live and the form's button off, under the line that says why. */
+function WaitingFooter({ actionLabel, lineId, onLeave, testId }: { actionLabel: string | undefined; lineId: string; onLeave: () => void; testId: string }) {
+  return (
+    <ModalFooter>
+      <DialogActions
+        actionLabel={actionLabel ?? displayString('page.shared.buttonSave')}
+        actionTestId={`${testId}-save`}
+        cancelLabel={displayString('page.shared.buttonCancel')}
+        describedBy={lineId}
+        isActionDisabled
+        isPending={false}
+        onAction={() => undefined}
+        onCancel={onLeave}
+      />
+    </ModalFooter>
   );
 }
 
@@ -229,18 +283,7 @@ function WaitingForReads<TReads extends Reads>({ actionLabel, failed, loading, o
   return (
     <>
       <ReadStates failed={failed} lineId={lineId} loading={loading} size="plain" state={state} testId={testId}>{() => null}</ReadStates>
-      <ModalFooter>
-        <DialogActions
-          actionLabel={actionLabel ?? displayString('page.shared.buttonSave')}
-          actionTestId={`${testId}-save`}
-          cancelLabel={displayString('page.shared.buttonCancel')}
-          describedBy={lineId}
-          isActionDisabled
-          isPending={false}
-          onAction={() => undefined}
-          onCancel={onLeave}
-        />
-      </ModalFooter>
+      <WaitingFooter actionLabel={actionLabel} lineId={lineId} onLeave={onLeave} testId={testId} />
     </>
   );
 }
