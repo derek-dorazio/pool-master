@@ -77,7 +77,7 @@ const FIRST_CELL_HIGHLIGHTED: Record<Surface, string> = {
 };
 
 // On a phone a column still grows to its heading, such as "Total", so none is cut at the edge.
-const LABEL_THEN_EVEN = "sm:table-fixed [&_tr>*]:w-[12%] [&_tr>*:first-child]:w-2/5 [&_tr>*:first-child]:wrap-anywhere";
+const LABEL_THEN_EVEN = "sm:table-fixed [&_tr>*]:w-[12%] [&_tr>*:first-child]:w-2/5 [&_tr>*:first-child]:[overflow-wrap:anywhere]";
 
 const ALIGN: Record<Align, string> = {
   left: "text-left",
