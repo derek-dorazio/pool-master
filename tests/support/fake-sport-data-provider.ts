@@ -1,3 +1,4 @@
+import { allReadSlate } from './feed-rows';
 import { ProviderCode } from '@poolmaster/shared/domain';
 import type { SportDataProvider } from '../../packages/core-api/src/modules/ingestion/core/provider-interface';
 import { ProviderRegistry } from '../../packages/core-api/src/modules/ingestion/core/provider-registry';
@@ -22,7 +23,7 @@ export function fakeSportDataProvider(overrides: Partial<SportDataProvider> = {}
   return {
     providerCode: ProviderCode.BALLDONTLIE,
     hasReaderFor: jest.fn().mockReturnValue(true),
-    getUpcomingEvents: jest.fn().mockResolvedValue([]),
+    getUpcomingEvents: jest.fn().mockResolvedValue(allReadSlate([])),
     getEventDetails: jest.fn().mockResolvedValue(null),
     getLiveScores: jest.fn().mockResolvedValue({ category: 'GOLF', notStartedExternalIds: [], failedRows: [], externalEventId: 'evt-ext', rounds: [] } satisfies ProviderLiveScores),
     ...overrides,

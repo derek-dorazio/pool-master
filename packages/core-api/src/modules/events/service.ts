@@ -120,6 +120,7 @@ import { eventViewOf, type SportEventView } from './event-standing';
 import { eventFactEntryOffersOf, type EventFactAdmin, type EventFactEntries } from './event-fact-entries';
 import type { PlayedSessionsReads } from '../sport-catalog/played-sessions-reader';
 import type { SeasonSlotDatesService, SeasonSlotDatesWrite } from './season-slot-dates-service';
+import { slotWaitsOnUnread } from '../ingestion/core/short-game-list';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
 import { standingOverridesToWrite } from '../admin-overrides/scope-locks';
 import { fedSlotStarts, fedSlotStartsWritten, type FedSlotStart, type FedSlotStarts } from './season-slot-start-service';
@@ -298,9 +299,10 @@ export interface ProviderEventDetail {
  * a Season's slate whose games reach a competition with no name and plays the feed names none of
  * (#2442): the model names a slate's events (`SportLeagueCompetition.name`), so nothing is made,
  * or it would play several head-to-head slots, a round in each, and its feed states another round
- * count (#3653): raised as EVENT_ROUNDS_MISMATCH, never reconciled.
+ * count (#3653): raised as EVENT_ROUNDS_MISMATCH, never reconciled, or a game that may be one of its
+ * slots' could not be read (#4602), so it is made once the slate reads whole.
  */
-export type ProviderEventSkipReason = 'ALREADY_LINKED' | 'ALREADY_STARTED' | 'NO_SLOT' | 'NO_TEMPLATE' | 'SLOT_TAKEN' | 'NO_PLAYED_SESSION' | 'NO_ROUNDS_LISTED' | 'FORMAT_NOT_SCORED' | 'NO_EVENT_NAME' | 'SLOT_FINISHED' | 'ROUND_COUNT_MISMATCH';
+export type ProviderEventSkipReason = 'ALREADY_LINKED' | 'ALREADY_STARTED' | 'NO_SLOT' | 'NO_TEMPLATE' | 'SLOT_TAKEN' | 'NO_PLAYED_SESSION' | 'NO_ROUNDS_LISTED' | 'FORMAT_NOT_SCORED' | 'NO_EVENT_NAME' | 'SLOT_FINISHED' | 'ROUND_COUNT_MISMATCH' | 'GAMES_NOT_READ';
 
 /** What a provider Season import (#385, #2003, #2005) created, what it left alone and why, and the codes it could not place. */
 /**
@@ -623,6 +625,12 @@ export class SportEventService {
      * give are taken. Absent where the sync reads none.
      */
     timedStarts?: readonly ProviderTimedStart[];
+    /**
+     * The place of each game of the slate that could not be read (#4602), null where that much of it
+     * did not read: a slot one of them may belong to takes no dates and no new event
+     * (`slotWaitsOnUnread`). Absent for a slate read whole.
+     */
+    unreadPlaces?: ReadonlyArray<ProviderPlace | null>;
   }): Promise<ProviderSeasonImport> {
     const sportLeague = await this.requireEventDefaults(input.sportLeagueId);
     const now = this.now();
@@ -641,6 +649,7 @@ export class SportEventService {
       namesFormats ? this.deps.seasons.findScoredFormats(input.sportLeagueProviderMappingId) : [],
     ]);
     const ratingSlotIds = input.ratingSlotIds ?? new Set<string>();
+    const waits = (play: ProviderSlotPlay) => slotWaitsOnUnread(input.unreadPlaces ?? [], play.place);
     const scored = new Set<CompetitionFormat>(scoredFormats);
     const named = await this.placeByName(input, seasonSlots, namePatterns);
     // Names and bracket seats place only synced slots: a test slot is reached by its own id alone.
@@ -732,6 +741,8 @@ export class SportEventService {
         if (!slot.testSlot) placed.push({ ...play, eventName: name });
         // A window holding no game of the event's own teams is no evidence of its dates (#2012).
         if (!fromGames) continue;
+        // Dates worked out from a part of a slot's games are not its dates (#4602).
+        if (waits(play)) continue;
         if (!slot.datedByGames) fedStarts.push({ slot, play });
         const change = slotDatesChange(slot, playKeepingTimedStart(slot, play, sportLeague.timeZone));
         // A COMPLETED slot keeps its dates (#2351): its event's root admin hears of the late game instead.
@@ -774,7 +785,8 @@ export class SportEventService {
         }
         const inGroup = matched.filter(({ slot }) => groupOf(slot) === groupId);
         const freeSlots = freeInGroup.map(({ slot }) => slot);
-        const reason = unplayableReason(providerEvent, inGroup, freeSlots, oneEventSlotsBeside(freeSlots, slots, taken), now, ratingSlotIds);
+        const reason = unplayableReason(providerEvent, inGroup, freeSlots, oneEventSlotsBeside(freeSlots, slots, taken), now, ratingSlotIds)
+          ?? (inGroup.some(({ play }) => waits(play)) ? 'GAMES_NOT_READ' as const : null);
         if (finishedInGroup.length === 0) return [{ plays: freeInGroup, reason }];
         // A finished slot is reported only where the event would have been made with it free: one
         // whose start had passed, or that no template lists, was never to be made there (#3505).

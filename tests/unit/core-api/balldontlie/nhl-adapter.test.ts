@@ -70,7 +70,7 @@ describe('BalldontlieAdapter (NHL)', () => {
       const harness = setup();
       restore = harness.restore;
 
-      const events = await harness.adapter.getUpcomingEvents(Sport.HOCKEY, undefined, { providerLeague: balldontlieLeague('nhl'), seasonTypes: mappedSeasonTypes('nhl'), providerSeasonId: '2024' });
+      const events = (await harness.adapter.getUpcomingEvents(Sport.HOCKEY, undefined, { providerLeague: balldontlieLeague('nhl'), seasonTypes: mappedSeasonTypes('nhl'), providerSeasonId: '2024' })).rows;
 
       expect(events.map((event) => [event.externalId, event.name, event.startDate.toISOString()])).toEqual([['2024', undefined, '2025-04-19T23:00:00.000Z']]);
       expect(requestLine(harness.api)).toEqual(['/nhl/v1/games?seasons=2024&postseason=true&per_page=100']);
@@ -88,7 +88,7 @@ describe('BalldontlieAdapter (NHL)', () => {
       const harness = setup(defaultRoutes, Date.UTC(2026, 4, 1));
       restore = harness.restore;
 
-      const events = await harness.adapter.getUpcomingEvents(Sport.HOCKEY, undefined, { providerLeague: balldontlieLeague('nhl'), seasonTypes: mappedSeasonTypes('nhl'), providerSeasonId: '2025' });
+      const events = (await harness.adapter.getUpcomingEvents(Sport.HOCKEY, undefined, { providerLeague: balldontlieLeague('nhl'), seasonTypes: mappedSeasonTypes('nhl'), providerSeasonId: '2025' })).rows;
 
       expect(events.map((event) => event.externalId)).toEqual(['2025']);
       expect(requestLine(harness.api).map((line) => /seasons=(\d+)/.exec(line)?.[1])).toEqual(['2025']);
@@ -137,7 +137,7 @@ describe('BalldontlieAdapter (NHL)', () => {
     const harness = setup();
     restore = harness.restore;
 
-    const teams = await harness.adapter.getLeagueParticipants(Sport.HOCKEY, { providerLeague: balldontlieLeague('nhl'), providerSeasonId: '2025' });
+    const teams = (await harness.adapter.getLeagueParticipants(Sport.HOCKEY, { providerLeague: balldontlieLeague('nhl'), providerSeasonId: '2025' })).rows;
 
     expect(teams).toHaveLength(17);
     expect(teams.map((team) => team.externalId)).toContain('45');

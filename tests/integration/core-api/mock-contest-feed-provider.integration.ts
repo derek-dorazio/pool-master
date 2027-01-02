@@ -173,7 +173,7 @@ async function cleanupMockProviderImportData(): Promise<void> {
  */
 async function linkProviderGolfEvents(from: Date, to: Date): Promise<number> {
   const adapter = new MockContestFeedAdapter(mockProvider.baseUrl);
-  const events = (await adapter.getUpcomingEvents(Sport.GOLF, { from, to }))
+  const events = (await adapter.getUpcomingEvents(Sport.GOLF, { from, to })).rows
     .filter((event) => adapter.scenarioIdOf(event.externalId) === 'golf-major-2026');
   for (const event of events) {
     await linkedProviderEvent(getPrisma(), {
@@ -601,10 +601,10 @@ describe('mock contest feed provider event-first verification', () => {
     const adapter = new MockContestFeedAdapter(mockProvider.baseUrl);
     const persistence = calledVia(new IngestionPersistence(integrationAdapters(getAppPrisma()), testDomainEvents(), () => new Date()), viaFieldSyncUnit);
 
-    const events = await adapter.getUpcomingEvents(Sport.GOLF, {
+    const events = (await adapter.getUpcomingEvents(Sport.GOLF, {
       from: new Date('2026-04-01T00:00:00.000Z'),
       to: new Date('2026-04-30T23:59:59.999Z'),
-    });
+    })).rows;
     const mastersEvent = events.find((event) => event.externalId === eventExternalId);
 
     expect(mastersEvent).toBeDefined();

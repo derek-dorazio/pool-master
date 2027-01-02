@@ -1,5 +1,6 @@
 import { refusedFieldOf } from '@poolmaster/contract/error-details';
 import type { ErrorEnvelope } from '@poolmaster/shared/dto';
+import { allRead, allReadSlate } from '../../support/feed-rows';
 import { apiErrorDefinitions } from '../../support/api-error-definitions';
 import { DomainEventType } from '../../../packages/core-api/src/modules/domain-events';
 import { inPartsWithItems } from '../../support/fetch-then-write';
@@ -107,7 +108,7 @@ async function runEventsSync(sportLeagueId: string, events: Array<ProviderEventD
     errorDefinitions: apiErrorDefinitions,
     years: integrationAdapters().championshipYears,
     sportLeagues: integrationAdapters(prisma).sportLeagueSyncs,
-    seasonSchedule: { listSeasonEvents: async () => events, listLeagueTeams: async () => [], listRegularSeasonGames: async () => [], listTimedStarts: async () => [], readSeasonScheduleState: async () => null },
+    seasonSchedule: { listSeasonEvents: async () => allReadSlate(events), listLeagueTeams: async () => allRead([]), listRegularSeasonGames: async () => allRead([]), listTimedStarts: async () => [], readSeasonScheduleState: async () => null },
     firstGames: { read: async () => [], write: async () => [] },
     // No feed here states whether a Season's schedule is whole (#2644).
     seasonScheduleStates: { fromFeed: async () => null },

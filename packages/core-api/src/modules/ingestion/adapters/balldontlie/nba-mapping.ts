@@ -41,14 +41,6 @@ export function toNbaPlayoffTeam(team: NbaTeam, path: string): PlayoffTeam {
   };
 }
 
-/**
- * Every team of the teams list, defunct franchises included (#2907): who plays a Season is the
- * Season's games, never the list, so none is left out here by its conference.
- */
-export function toNbaPlayoffTeams(teams: readonly NbaTeam[], path: string): PlayoffTeam[] {
-  return teams.map((team) => toNbaPlayoffTeam(team, path));
-}
-
 /** A game with both its teams, or none while the league lists it before they are known (#3252). */
 export function toNbaPlayoffGame(game: NbaGame, path: string): ListedPlayoffGame {
   const row = `game ${game.id === undefined ? '(no id)' : String(game.id)}`;
@@ -92,8 +84,8 @@ export function nbaPlayoffsSource(client: BalldontlieClient, paths: SeriesLeague
       (game) => toNbaPlayoffGame(game, paths.games),
     ),
     async teams() {
-      const page = await client.get(paths.teams, {}, nbaTeamListSchema);
-      return toNbaPlayoffTeams(page.data, paths.teams);
+      // Every team of the list, defunct franchises included (#2907): who plays a Season is the Season's games, never the list.
+      return readEachRow(await client.getRows(paths.teams, {}, nbaTeamListSchema.shape.data.element), (team) => toNbaPlayoffTeam(team, paths.teams));
     },
     // The vendor states an NBA player's position code in `position`.
     roster: () => readRoster(client, paths.activePlayers, {}, nbaPlayerListSchema, (player) => ({

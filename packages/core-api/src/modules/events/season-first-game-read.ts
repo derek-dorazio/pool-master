@@ -27,6 +27,7 @@ import type { FirstGameCompetition, SportLeagueSeasonRepository } from '@poolmas
 import { ProviderSyncFindingKind, ProviderSyncFindingSeverity, DAY_MS, FIRST_GAME_READ_WEEKS } from '@poolmaster/shared/domain';
 import type { ChampionshipYearFrozenRead } from '../championship/year-open';
 import type { ProviderRegularSeasonGame } from '../ingestion/core/provider-interface';
+import type { FailedSyncRow } from '../ingestion/core/sync-write-diagnostics';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
 import type { ProviderSeasonScheduleReader } from './provider-season-schedule-reader';
 
@@ -51,7 +52,9 @@ type FirstGameReadOutcome = 'RECORDED' | 'WAITING' | 'NOT_FOUND' | 'YEAR_CLOSED'
  */
 export interface FirstGameRead {
   competition: FirstGameCompetition;
-  found: ProviderRegularSeasonGame[] | 'WAITING' | 'NONE';
+  found: readonly ProviderRegularSeasonGame[] | 'WAITING' | 'NONE';
+  /** The games its weeks' reads could not read, as their FAILED rows (#4602). */
+  failedRows: readonly FailedSyncRow[];
 }
 
 /**
@@ -67,7 +70,7 @@ export class SeasonFirstGameRead {
     const competitions = await this.deps.seasons.findCompetitionsAwaitingFirstGame(sportLeagueId, sportLeagueProviderMappingId);
     const reads: FirstGameRead[] = [];
     for (const competition of competitions) {
-      reads.push({ competition, found: await this.firstWeekWithGames(sportLeagueId, competition) });
+      reads.push({ competition, ...await this.firstWeekWithGames(sportLeagueId, competition) });
     }
     return reads;
   }
@@ -114,18 +117,20 @@ export class SeasonFirstGameRead {
   /**
    * The games of the first week from the Season's start that holds any, asked for one week a
    * request: WAITING when a week not yet begun is reached first, NONE when no week of the read
-   * holds a game.
+   * holds a game. A week with a game that could not be read is WAITING too (#4602): that game may be
+   * the first, and its start is written once.
    */
-  private async firstWeekWithGames(sportLeagueId: string, competition: FirstGameCompetition): Promise<ProviderRegularSeasonGame[] | 'WAITING' | 'NONE'> {
+  private async firstWeekWithGames(sportLeagueId: string, competition: FirstGameCompetition): Promise<Pick<FirstGameRead, 'found' | 'failedRows'>> {
     const now = this.deps.now();
     for (let week = 0; week < FIRST_GAME_READ_WEEKS; week += 1) {
       const startsAt = new Date(competition.seasonStartsAt.getTime() + week * WEEK_MS);
       // A week not begun has no game to show yet.
-      if (startsAt > now) return 'WAITING';
+      if (startsAt > now) return { found: 'WAITING', failedRows: [] };
       // One provider request a week, at most FIRST_GAME_READ_WEEKS, stopping at the first week with a game.
-      const games = await this.deps.schedule.listRegularSeasonGames(sportLeagueId, competition.providerSeasonId, { startsAt, endsAt: new Date(startsAt.getTime() + WEEK_MS) });
-      if (games.length > 0) return games;
+      const { rows: games, failedRows } = await this.deps.schedule.listRegularSeasonGames(sportLeagueId, competition.providerSeasonId, { startsAt, endsAt: new Date(startsAt.getTime() + WEEK_MS) });
+      if (failedRows.length > 0) return { found: 'WAITING', failedRows };
+      if (games.length > 0) return { found: games, failedRows };
     }
-    return 'NONE';
+    return { found: 'NONE', failedRows: [] };
   }
 }

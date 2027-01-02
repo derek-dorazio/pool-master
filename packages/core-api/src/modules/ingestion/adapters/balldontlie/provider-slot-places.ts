@@ -9,8 +9,9 @@
 
 import { earliestStart, latestStart, ProviderSeasonType, samePlace, seasonPlace, type ProviderDateSpan, type ProviderPlace, type ProviderSlotPlay, soleItem, type StartWithPrecision, DAY_MS } from '@poolmaster/shared/domain';
 import type { z } from 'zod';
-import type { BalldontlieClient, BalldontlieQuery, VendorRows } from './balldontlie-client';
-import { fieldsOf } from './vendor-row';
+import type { BalldontlieClient, BalldontlieQuery, UnreadVendorRow, VendorRows } from './balldontlie-client';
+import { fieldsOf, unreadGame } from './vendor-row';
+import type { UnreadSlateGame } from '../../core/provider-interface';
 
 /**
  * How a games endpoint is asked for the games of some season types (#2442): the parameter, whether
@@ -163,6 +164,12 @@ export async function readSeasonGames<Row>(client: BalldontlieClient, endpoint: 
 /** Several reads of one list as one. */
 export function joinedRows<Row>(reads: readonly VendorRows<Row>[]): VendorRows<Row> {
   return { rows: reads.flatMap(({ rows }) => rows), unread: reads.flatMap(({ unread }) => unread) };
+}
+
+/** A season's games that could not be read, each with its place where that much of it reads (#4602). */
+export function unreadSlateGames<Row>(endpoint: GamesEndpoint<Row>, unread: readonly UnreadVendorRow[]): UnreadSlateGame[] {
+  // A row's fields are read as a game's are: the place reader takes a value of any kind.
+  return unread.map((row) => ({ failedRow: unreadGame(row).failedRow, place: gamePlaceOf(endpoint, fieldsOf(row.raw) as Row) }));
 }
 
 /** One game as the reduction reads it: its place, and its start as precisely as the feed states it (#3097). */

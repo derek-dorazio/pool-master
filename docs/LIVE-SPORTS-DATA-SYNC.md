@@ -1469,8 +1469,22 @@ closed in its row with the actions the API offers, and shows the information-onl
   `FAILED` row with the reason `SERIES_NOT_WHOLE` and its Games keep the numbers they have; an unread
   game that is a stored Game holds up its own series alone, and one that names neither a stored Game
   nor both teams holds up every series in the list. A list in which no game reads is a failed read.
-  The events sync and a Season's first games still read their lists whole (`everyRow`): one unread
-  row fails that read.
+- **A Season's lists with a row that could not be read (#4602).** The events sync's three reads, a
+  Season's slate (`getUpcomingEvents`), its league's teams, drivers or golfers
+  (`getLeagueParticipants`) and a week's regular-season games (`getRegularSeasonGames`), each answer
+  what read beside what did not. Every row that did not read is a `FAILED` row of the run, kept once
+  however many of the run's reads met it, and the run ends Completed with item errors; a list in
+  which no row reads is a failed read, so its Season is a failed Season. A tour's event that did not
+  read is set aside alone, a race weekend with the session of its own that did not (its rounds are
+  its sessions). A slate's unread game names the place its row still gives, or none, and the slot it
+  may be of waits (`slotWaitsOnUnread`): that slot takes no dates and confirms no window, and its
+  event is not made (skipped as `GAMES_NOT_READ`) until the slate reads whole, while an event
+  already made keeps its dates. An unread game that names no place holds up every slot of the
+  Season, as it may be any one's. Nothing is concluded from what such a slate lacks: no covered event
+  is raised as unlisted, no finding of the Season's games, names or dates is resolved, and no played week is cancelled.
+  An unread team leaves out only what needs the whole list: no conference is said to have no
+  teams, nor the Season's teams to be unsourced. A Season's first game is not taken from a week with
+  an unread game, which may be the first; that read waits for the next run.
 - **Unknown conferences (#2052).** A field sync's team in a conference code the league's mapping
   has no row for gets no Season conference row and raises `CONFERENCE_UNMAPPED`; one in a division
   code its conference has no row for is written with its conference alone and raises

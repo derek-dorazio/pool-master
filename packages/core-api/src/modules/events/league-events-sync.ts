@@ -19,6 +19,12 @@
  * provider's plan refuses, or one that is no longer synced, fails the job at once, since a retry
  * would fail alike; anything else (the provider unreachable) is tried again by the runner. A try
  * that stopped mid-run leaves its run IN_PROGRESS; the next try marks it FAILED as interrupted.
+ *
+ * An event, game or team the provider sent that could not be read is a FAILED row of the run, and
+ * the rest of its Season is synced (#4602): the run then ends COMPLETED_WITH_ITEM_ERRORS. A slate
+ * missing one says nothing of what it does not list, so no finding is raised or resolved by absence
+ * from it; what a slot's dates and event may take from it is `slotWaitsOnUnread`'s. A list of which
+ * nothing read fails its Season.
  */
 
 import {
@@ -60,20 +66,20 @@ import { errorMessage } from '../../core/error-message';
 import type { JobRequests, OwnRequestJobs } from '../background-jobs/background-job-queue';
 import { PermanentBackgroundJobError, QueuesJobs, type BackgroundJobAnswer, type BackgroundJobContext, type FailedJobPart, type JobPart, type JobParts } from '../background-jobs/background-job-runner';
 import { itemErrorOf } from '../background-jobs/job-item-errors';
-import { type ProviderSeasonScheduleReader } from './provider-season-schedule-reader';
+import type { ProviderSeasonScheduleReader } from './provider-season-schedule-reader';
 import { SyncLeagueEventsOf, syncLeagueEventsJob, type SyncLeagueEventsJobPayload } from './league-events-sync-job';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
 import { eventSyncJob, EventSyncOf } from '../ingestion/event-sync-job-requests';
 import type { IngestionPersistence } from '../ingestion/persistence/ingestion-persistence';
 import type { ChampionshipYearFrozenRead } from '../championship/year-open';
 import type { FetchingJobRunMarks, ProviderSyncRunLedger, StartedRun } from '../ingestion/persistence/provider-sync-run-ledger';
-import { OVERRIDE_DISPOSITIONS, summarizeSyncWriteRows, syncChangedRows, syncWriteStats, type SyncWriteDetailRow, type SyncWriteDiagnostics } from '../ingestion/core/sync-write-diagnostics';
+import { OVERRIDE_DISPOSITIONS, summarizeSyncWriteRows, syncChangedRows, syncWriteStats, type FailedSyncRow, type FeedRows, type SyncWriteDetailRow, type SyncWriteDiagnostics } from '../ingestion/core/sync-write-diagnostics';
 import type { ProviderParticipant, ProviderRegularSeasonGame } from '../ingestion/core/provider-interface';
 import type { PlayerRatingService } from '../player-ratings/player-rating-service';
 import type { RatingWeekSlot } from '../player-ratings/rating-facts-reader';
 import { seasonTeamIdsOfGames } from '../ingestion/persistence/season-teams';
 import { regularSeasonPlays, withRegularSeasonPlays } from './rating-window-weeks';
-import type { SeasonFirstGameRead } from './season-first-game-read';
+import type { FirstGameRead, SeasonFirstGameRead } from './season-first-game-read';
 import type { SlotStatusService } from './slot-status-service';
 import type { SeasonScheduleStateService } from '../sport-catalog/season-schedule-state-service';
 import type { CoveredEventUnlisted, ProviderEventsKeptCurrent, ProviderSeasonImport, SlotCheck, SportEventService } from './service';
@@ -137,6 +143,8 @@ interface SeasonSync {
   skipped: ProviderSeasonImport['skipped'];
   /** What the Season's sync wrote, a change row for each event and Season team it read (#3283). */
   rows: SyncWriteDetailRow[];
+  /** Whether every event and game of its slate was read (#4602): a finding settles by absence only from such a slate. */
+  slateWhole: boolean;
   /** The events whose held-back start the feed left where it was (#1735): each is told in a job of its own (#3150). */
   settledStartEventIds: ProviderEventsKeptCurrent['settledStartEventIds'];
 }
@@ -295,15 +303,19 @@ export class LeagueEventsSync {
         },
       }];
     });
+    let firstGames: readonly FirstGameRead[] = [];
     const parts: JobPart[] = [
       { name: 'season-missing', write: () => this.checkSeasonMissing(sportLeague, providerRow, leagueSeasons) },
       // Each calendar-week competition's first game, once it is played: each Season's slot read dates
       // its weeks from it (#2142).
       {
-        name: 'first-games',
+        name: FIRST_GAMES_PART,
         fetch: async () => {
           const reads = await this.permanentWhereFinal(this.options.firstGames.read(sportLeague.id, selected.id));
-          return async () => { await this.options.firstGames.write(sportLeague.id, reads); };
+          return async () => {
+            await this.options.firstGames.write(sportLeague.id, reads);
+            firstGames = reads;
+          };
         },
       },
       ...seasonParts,
@@ -323,7 +335,7 @@ export class LeagueEventsSync {
       close: async (failed) => {
         const failedNames = new Set(failed.map(({ name }) => name));
         const synced = [...syncedByPart].filter(([name]) => !failedNames.has(name)).map(([, done]) => done);
-        if (failed.length === 0) return this.completeRun(sportLeague, selected, payload, { run, startedAt }, seasons, synced, ratingWeeks, context.trigger);
+        if (failed.length === 0) return this.completeRun(sportLeague, selected, payload, { run, startedAt }, seasons, synced, firstGames, ratingWeeks, context.trigger);
         // One item per Season or other part that failed, of the first error it failed of.
         const failedItems = new Map<string, BackgroundJobItemError>();
         for (const part of failed) {
@@ -332,7 +344,7 @@ export class LeagueEventsSync {
           if (!failedItems.has(key)) failedItems.set(key, itemErrorOf(item, sourceErrorOf(part.error)));
         }
         const items = { done: seasons.filter((season) => !failedItems.has(season.id)).length, failed: [...failedItems.values()] };
-        return this.endRunWithItemErrors(sportLeague, selected, marked, synced, ratingWeeks, failed, items);
+        return this.endRunWithItemErrors(sportLeague, selected, marked, synced, failedNames.has(FIRST_GAMES_PART) ? [] : firstGames, ratingWeeks, failed, items);
       },
     };
   }
@@ -350,6 +362,7 @@ export class LeagueEventsSync {
     selected: SportLeagueProviderMapping & { providerCode: ProviderCode; providerRowId: string },
     marked: StartedRun,
     synced: readonly SeasonSync[],
+    firstGames: readonly FirstGameRead[],
     ratingWeeks: readonly RatingWeekSlot[],
     failed: readonly FailedJobPart[],
     items: BackgroundJobItemsAnswer,
@@ -357,7 +370,7 @@ export class LeagueEventsSync {
     const errors = failed.map(({ error }) => sourceErrorOf(error));
     const [first] = errors;
     const counts = countsOf(synced);
-    const writeDiagnostics = writtenOf(synced);
+    const writeDiagnostics = writtenOf(synced, firstGames);
     const end = await this.options.runLedger.endRunWithItemErrors(marked.run, marked.startedAt, {
       stats: counts,
       writeDiagnostics,
@@ -382,7 +395,10 @@ export class LeagueEventsSync {
     return new QueuesJobs(this.jobsOfSynced(selected, synced, ratingWeeks), () => outcome);
   }
 
-  /** The closing write of a run every part of which wrote: the findings a whole run settles, and the run COMPLETED. */
+  /**
+   * The closing write of a run every part of which wrote: the findings a whole run settles, and the run
+   * ended by its rows (`endOfItems`): COMPLETED, or with item errors where a row could not be read.
+   */
   private async completeRun(
     sportLeague: SportLeagueSyncProviders,
     selected: SportLeagueProviderMapping & { providerCode: ProviderCode; providerRowId: string },
@@ -390,16 +406,18 @@ export class LeagueEventsSync {
     { run, startedAt }: StartedRun,
     seasons: ReadonlyArray<{ id: string }>,
     synced: readonly SeasonSync[],
+    firstGames: readonly FirstGameRead[],
     ratingWeeks: readonly RatingWeekSlot[],
     trigger: BackgroundJobContext['trigger'],
-  ): Promise<BackgroundJobAnswer> {
+  ): Promise<BackgroundJobAnswer<BackgroundJobOutcomeWithItems>> {
     const providerCode = selected.providerCode;
     // The league's provider league code is read again: an earlier unknown-code finding resolves.
     await this.options.findings.resolveOfLeagueOfProvider(providerRowOf(selected), { kind: ProviderSyncFindingKind.PROVIDER_LEAGUE_UNKNOWN, sportLeagueId: sportLeague.id });
     // A completed run of every Season it syncs raised again each place still outside its Season
     // (#2537): the rest resolve, those about a past Season it no longer reads too. A run of one named
-    // Season resolves none, since another Season may still hold the place.
-    if (payload.of === SyncLeagueEventsOf.ALL_SEASONS) {
+    // Season resolves none, since another Season may still hold the place, nor does a run a slate of
+    // which could not be read whole (#4602).
+    if (payload.of === SyncLeagueEventsOf.ALL_SEASONS && synced.every((season) => season.slateWhole)) {
       await this.options.findings.resolveOfLeagueOfProviderNotSeenSince(providerRowOf(selected), { kind: ProviderSyncFindingKind.SLOT_OUTSIDE_SEASON, sportLeagueId: sportLeague.id, lastSeenBefore: startedAt });
       // Each event whose start this run did not move again within the gap stops flapping (#1735).
       await this.options.findings.resolveOfLeagueOfProviderNotSeenSince(providerRowOf(selected), { kind: ProviderSyncFindingKind.EVENT_START_FLAPPING, sportLeagueId: sportLeague.id, lastSeenBefore: startedAt });
@@ -409,14 +427,15 @@ export class LeagueEventsSync {
       await this.options.findings.resolveOfLeagueOfProviderNotSeenSince(providerRowOf(selected), { kind: ProviderSyncFindingKind.EVENT_ROUNDS_MISMATCH, sportLeagueId: sportLeague.id, lastSeenBefore: startedAt });
     }
     const counts = countsOf(synced);
-    const writeDiagnostics = writtenOf(synced);
-    await this.options.runLedger.completeRun(run, startedAt, {
+    const writeDiagnostics = writtenOf(synced, firstGames);
+    const feedRows = await this.options.runLedger.completeRun(run, startedAt, {
       // No Season mapped to the provider from the current one on: it read nothing (#2095).
       outcomeCode: seasons.length === 0 ? ProviderSyncRunOutcomeCode.NOTHING_MAPPED : null,
       stats: counts,
       writeDiagnostics,
-      // Its rows are its Seasons: every one of them was read and written.
-      usedRows: seasons.length,
+      // What it used is its Seasons and the competitions it asked a first game for: each was read, and
+      // a Season's part with nothing it could read fails.
+      usedRows: seasons.length + firstGames.length,
       details: { seasons: synced.map(seasonDetails) },
     });
     this.options.logger?.info({
@@ -429,6 +448,7 @@ export class LeagueEventsSync {
     // queue its week syncs: one that starts on load syncs a week's field and scores when their
     // documents are loaded (#3393).
     return new QueuesJobs(this.jobsOfSynced(selected, synced, ratingWeeks), () => ({
+      feedRows,
       changedCount: syncChangedRows(writeDiagnostics),
       result: { syncRunId: run.id, sportLeagueSeasonIds: seasons.map((season) => season.id), ...counts, written: writeDiagnostics.summary },
     }));
@@ -516,11 +536,11 @@ export class LeagueEventsSync {
       this.options.seasonSchedule.listSeasonEvents(sportLeagueId, season.providerSeasonId),
       ratingWeek === undefined ? null : this.options.seasonSchedule.listRegularSeasonGames(sportLeagueId, season.providerSeasonId, ratingWeek.week),
       this.options.seasonSchedule.readSeasonScheduleState(sportLeagueId, season.providerSeasonId),
-      isCurrent ? this.options.seasonSchedule.listLeagueTeams(sportLeagueId, season.providerSeasonId) : [],
+      isCurrent ? this.options.seasonSchedule.listLeagueTeams(sportLeagueId, season.providerSeasonId) : NOTHING_READ,
       this.options.sportEvents.timedStartCodesOf({ timeZone, sportLeagueSeasonId: season.id, sportLeagueProviderMappingId: provider.sportLeagueProviderMappingId }),
     ]);
     const [regularSeason, timedStarts, weekPolls] = await Promise.all([
-      this.regularSeasonForTeams(sportLeagueId, provider.providerRowId, season, teams, seasonGamesOf(slate, weekGames)),
+      this.regularSeasonForTeams(sportLeagueId, provider.providerRowId, season, teams.rows, seasonGamesOf(slate, weekGames)),
       codes.length === 0 ? [] : this.options.seasonSchedule.listTimedStarts(sportLeagueId, provider.providerCode, season.providerSeasonId, codes),
       this.options.weekPolls.read(sportLeagueId, provider, season),
     ]);
@@ -546,12 +566,14 @@ export class LeagueEventsSync {
     sportLeagueId: string,
     provider: { providerCode: ProviderCode; providerRowId: string },
     season: SyncableSportLeagueSeason & { providerSeasonId: string },
-    { slate, weekGames, teams, regularSeason }: SeasonRead,
+    { slate, weekGames, teams: { rows: teams, failedRows: unreadTeams }, regularSeason }: SeasonRead,
   ): Promise<SyncWriteDiagnostics> {
     if (await this.options.years.isFrozen({ sportLeagueSeasonId: season.id })) {
       return summarizeSyncWriteRows(teams.map((team) => ({ entityType: SyncWriteSubject.SPORT_LEAGUE_SEASON_TEAM, disposition: SyncWriteDisposition.YEAR_CLOSED, providerCode: provider.providerCode, externalId: team.externalId, name: team.name })));
     }
-    const playing = await this.seasonTeamsPlaying(sportLeagueId, providerRowOf(provider), season, teams, seasonGamesOf(slate, weekGames), regularSeason);
+    // A team or game that could not be read may be the one that names a team of the Season (#4602).
+    const readWhole = slateReadWhole(slate) && unreadTeams.length === 0 && (regularSeason?.failedRows.length ?? 0) === 0;
+    const playing = await this.seasonTeamsPlaying(sportLeagueId, providerRowOf(provider), season, teams, seasonGamesOf(slate, weekGames), regularSeason?.rows ?? null, readWhole);
     return this.options.seasonTeams.persistSeasonTeams(teams, { sportLeagueSeasonId: season.id, providerCode: provider.providerCode, providerRowId: provider.providerRowId, playing });
   }
 
@@ -571,20 +593,23 @@ export class LeagueEventsSync {
     sportLeagueId: string,
     provider: { providerCode: ProviderCode; providerRowId: string; sportLeagueProviderMappingId: string },
     season: SyncableSportLeagueSeason & { providerSeasonId: string },
-    { slate, weekGames, scheduleState, timedStarts, weekPolls }: SeasonRead,
+    read: SeasonRead,
     seasonTeams: SyncWriteDiagnostics,
     ratingWeek: RatingWeekSlot | undefined,
   ): Promise<SeasonSync> {
+    const { slate, weekGames, scheduleState, timedStarts, weekPolls } = read;
     const { providerCode, sportLeagueProviderMappingId } = provider;
     const providerRow = providerRowOf(provider);
     await this.lockSeason(season.id);
     if (await this.options.years.isFrozen({ sportLeagueSeasonId: season.id })) {
-      return unwrittenOfClosedYear(season, [...seasonTeams.rows, ...slate.map((event) => yearClosedEventRow(providerCode, event.externalId, event.name))]);
+      return unwrittenOfClosedYear(season, [...seasonTeams.rows, ...slate.rows.map((event) => yearClosedEventRow(providerCode, event.externalId, event.name))]);
     }
-    const providerEvents = withRegularSeasonPlays(slate, season.providerSeasonId, regularSeasonPlays(weekGames ?? []));
+    const slateWhole = slateReadWhole(slate);
+    const providerEvents = withRegularSeasonPlays(slate.rows, season.providerSeasonId, ratingWeekPlays(weekGames));
     const imported = await this.options.sportEvents.importProviderSeason({
       sportLeagueId, sportLeagueSeasonId: season.id, providerCode, sportLeagueProviderMappingId, providerEvents,
       timedStarts,
+      unreadPlaces: slate.unreadGames.map(({ place }) => place),
       ...(ratingWeek !== undefined && { ratingSlotIds: new Set([ratingWeek.seasonSlotId]) }),
     });
     if (imported.unmatched.length > 0) await this.options.findings.raiseOfProvider(providerRow, imported.unmatched.map((value) => ({
@@ -605,7 +630,7 @@ export class LeagueEventsSync {
       providerValueName: value.name,
     })));
     await this.raiseSlotsOutsideSeason(sportLeagueId, providerRow, season, imported.placed);
-    await this.raiseGamesUnplaced(sportLeagueId, providerRow, season, imported.unplaced);
+    await this.raiseGamesUnplaced(sportLeagueId, providerRow, season, imported.unplaced, slateWhole);
     // A confirmed game a seat would also take stays where it was confirmed (#2349): one finding a game.
     const conflictedGames = imported.conflicted.flatMap((game) => (game.gameIds ?? []).map((gameId) => ({ gameId, eventName: game.eventName })));
     if (conflictedGames.length > 0) await this.options.findings.raiseOfProvider(providerRow, conflictedGames.map(({ gameId, eventName }) => ({
@@ -632,12 +657,12 @@ export class LeagueEventsSync {
       seasonSlotId,
     })));
     await this.checkRoundsListed(sportLeagueId, providerRow, providerEvents, imported.skipped);
-    await this.checkEventsNamed(sportLeagueId, providerRow, season, imported.unnamedSlots);
-    await this.checkFinishedSlotsListed(sportLeagueId, providerRow, season, imported.finishedSlotsListed);
+    await this.checkEventsNamed(sportLeagueId, providerRow, season, imported.unnamedSlots, slateWhole);
+    await this.checkFinishedSlotsListed(sportLeagueId, providerRow, season, imported.finishedSlotsListed, slateWhole);
     // Only a feed that names formats has them judged (#2430); any other league reads nothing more.
     await this.checkFormatsScored(sportLeagueId, providerRow, providerEvents, imported.unscoredFormats);
-    await this.checkSlotDates(sportLeagueId, providerRow, season, imported.slotsNeedingDates);
-    await this.checkConferenceTeams(sportLeagueId, providerRow, season, imported.slotsWithoutConferenceTeams);
+    await this.checkSlotDates(sportLeagueId, providerRow, season, imported.slotsNeedingDates, slateWhole);
+    await this.checkConferenceTeams(sportLeagueId, providerRow, season, imported.slotsWithoutConferenceTeams, unreadRowsOf(read).length === 0);
     const { changes: updated, unchanged, settledStartEventIds, roundCounts } = await this.options.sportEvents.keepProviderEventsCurrent({ sportLeagueId, providerCode, providerEvents, eventNames: imported.eventNames, slateEvents: imported.slateEvents });
     await this.checkRoundCounts(sportLeagueId, providerRow, imported.roundCountMismatches, roundCounts);
     // A start the feed moved again so soon after members were told that it sent no email (#1735):
@@ -651,7 +676,8 @@ export class LeagueEventsSync {
       providerValue: change.externalId,
       providerValueName: null,
     })));
-    await this.checkCoveredEventsListed(sportLeagueId, providerRow, season, providerEvents.length === 0, await this.options.sportEvents.findCoveredEventsUnlisted({ sportLeagueSeasonId: season.id, sportLeagueProviderMappingId, providerEvents }));
+    // An event a slate missing a row does not list may be that row's.
+    if (slateWhole) await this.checkCoveredEventsListed(sportLeagueId, providerRow, season, providerEvents.length === 0, await this.options.sportEvents.findCoveredEventsUnlisted({ sportLeagueSeasonId: season.id, sportLeagueProviderMappingId, providerEvents }));
     // Whether the Season's schedule is whole, as the feed states it (#2644), written after its events
     // are, so a document's new events have their slots before its COMPLETE can crown a cup.
     const scheduleRows = await this.writeScheduleState(sportLeagueId, season, providerCode, scheduleState);
@@ -660,6 +686,7 @@ export class LeagueEventsSync {
     const polls = await this.options.weekPolls.write(sportLeagueId, providerRow, weekPolls);
     await this.cancelWeekWithoutGames(ratingWeek, weekGames);
     const rows = [
+      ...unreadRowsOf(read),
       ...seasonTeams.rows,
       ...scheduleRows,
       ...startFillRows,
@@ -682,7 +709,7 @@ export class LeagueEventsSync {
         after: { place },
       })),
     ];
-    return { sportLeagueSeasonId: season.id, seasonName: season.name, skipped: imported.skipped, rows, settledStartEventIds };
+    return { sportLeagueSeasonId: season.id, seasonName: season.name, skipped: imported.skipped, rows, slateWhole, settledStartEventIds };
   }
 
   /**
@@ -740,7 +767,7 @@ export class LeagueEventsSync {
     season: SyncableSportLeagueSeason & { providerSeasonId: string },
     teams: readonly ProviderParticipant[],
     games: ReadonlyArray<{ teams: readonly string[] }>,
-  ): Promise<ProviderRegularSeasonGame[] | null> {
+  ): Promise<FeedRows<ProviderRegularSeasonGame> | null> {
     if (teams.length === 0) return null;
     const playing = seasonTeamIdsOfGames(games);
     if (teams.some((team) => playing.has(team.externalId))) return null;
@@ -748,7 +775,7 @@ export class LeagueEventsSync {
     const regularSeason = await this.options.seasonSchedule.listRegularSeasonGames(sportLeagueId, season.providerSeasonId, { startsAt: season.startsAt, endsAt: season.endsAt });
     this.options.logger?.info({
       action: 'events.leagueSync.seasonTeamsRead',
-      data: { sportLeagueId, providerRowId, sportLeagueSeasonId: season.id, games: regularSeason.length },
+      data: { sportLeagueId, providerRowId, sportLeagueSeasonId: season.id, games: regularSeason.rows.length, unreadGames: regularSeason.failedRows.length },
     }, 'Read a Season\'s regular-season games for its teams');
     return regularSeason;
   }
@@ -761,7 +788,8 @@ export class LeagueEventsSync {
    * postseason, which has no game before its playoffs, while its seats need the Season's teams.
    * Nothing to read, or nothing read, leaves the Season with no rows and raises one
    * SEASON_TEAMS_UNSOURCED warning per league, Provider and Season, never a guess from the teams
-   * list; it resolves once the Season has rows. A Season the run lists no teams for writes no rows.
+   * list; it resolves once the Season has rows. A read that could not read every row raises none
+   * (`readWhole`, #4602). A Season the run lists no teams for writes no rows.
    */
   private async seasonTeamsPlaying(
     sportLeagueId: string,
@@ -770,6 +798,7 @@ export class LeagueEventsSync {
     teams: readonly ProviderParticipant[],
     games: ReadonlyArray<{ teams: readonly string[] }>,
     regularSeason: readonly ProviderRegularSeasonGame[] | null,
+    readWhole: boolean,
   ): Promise<Set<string>> {
     const playing = seasonTeamIdsOfGames(games);
     if (teams.length === 0) return playing;
@@ -796,6 +825,7 @@ export class LeagueEventsSync {
       }, 'No game names a team of a Season that has not started yet');
       return playing;
     }
+    if (!readWhole) return playing;
     await this.options.findings.raiseOfProvider(providerRow, [{
       kind: ProviderSyncFindingKind.SEASON_TEAMS_UNSOURCED,
       severity: ProviderSyncFindingSeverity.WARNING,
@@ -834,10 +864,10 @@ export class LeagueEventsSync {
    * (#3005). The window names only weeks that have ended, so such a week was not played (a week
    * after the regular season ends, a break): the next run names the next week rather than this one
    * again. After the import, which may still put an event on the slot from the slate: a slot an
-   * event plays is not cancelled.
+   * event plays is not cancelled, and neither is a week with a game that could not be read (#4602).
    */
-  private async cancelWeekWithoutGames(ratingWeek: RatingWeekSlot | undefined, games: readonly ProviderRegularSeasonGame[] | null): Promise<void> {
-    if (ratingWeek === undefined || games === null || games.length > 0) return;
+  private async cancelWeekWithoutGames(ratingWeek: RatingWeekSlot | undefined, games: FeedRows<ProviderRegularSeasonGame> | null): Promise<void> {
+    if (ratingWeek === undefined || games === null || games.rows.length + games.failedRows.length > 0) return;
     await this.options.slotStatuses.cancelUnplayedWeek(ratingWeek.seasonSlotId);
   }
 
@@ -852,18 +882,18 @@ export class LeagueEventsSync {
     provider: { providerCode: ProviderCode; sportLeagueProviderMappingId: string },
     season: SyncableSportLeagueSeason & { providerSeasonId: string },
     ratingWeek: RatingWeekSlot,
-    games: readonly ProviderRegularSeasonGame[],
+    games: FeedRows<ProviderRegularSeasonGame>,
   ): Promise<SeasonSync> {
     await this.lockSeason(season.id);
     if (await this.options.years.isFrozen({ sportLeagueSeasonId: season.id })) {
-      return unwrittenOfClosedYear(season, games.map((game) => yearClosedEventRow(provider.providerCode, game.providerGameId, null)));
+      return unwrittenOfClosedYear(season, games.rows.map((game) => yearClosedEventRow(provider.providerCode, game.providerGameId, null)));
     }
-    const providerEvents = withRegularSeasonPlays([], season.providerSeasonId, regularSeasonPlays(games));
+    const providerEvents = withRegularSeasonPlays([], season.providerSeasonId, ratingWeekPlays(games));
     const imported = await this.options.sportEvents.importProviderSeason({
       sportLeagueId, sportLeagueSeasonId: season.id, providerCode: provider.providerCode, sportLeagueProviderMappingId: provider.sportLeagueProviderMappingId, providerEvents, ratingSlotIds: new Set([ratingWeek.seasonSlotId]),
     });
     await this.cancelWeekWithoutGames(ratingWeek, games);
-    return { sportLeagueSeasonId: season.id, seasonName: season.name, skipped: imported.skipped, rows: createdEventRows(provider.providerCode, imported.created), settledStartEventIds: [] };
+    return { sportLeagueSeasonId: season.id, seasonName: season.name, skipped: imported.skipped, rows: [...games.failedRows, ...createdEventRows(provider.providerCode, imported.created)], slateWhole: true, settledStartEventIds: [] };
   }
 
   /**
@@ -944,6 +974,7 @@ export class LeagueEventsSync {
     providerRow: ProviderRowRef,
     season: { providerSeasonId: string },
     unnamed: ProviderSeasonImport['unnamedSlots'],
+    slateWhole: boolean,
   ): Promise<void> {
     if (unnamed.length > 0) await this.options.findings.raiseOfProvider(providerRow, unnamed.map(({ seasonSlotId, externalId }) => ({
       kind: ProviderSyncFindingKind.EVENT_NAME_MISSING,
@@ -954,7 +985,7 @@ export class LeagueEventsSync {
       providerValueName: null,
       seasonSlotId,
     })));
-    await this.options.findings.resolveSeasonValueOfProviderExceptSlots(providerRow, {
+    if (slateWhole) await this.options.findings.resolveSeasonValueOfProviderExceptSlots(providerRow, {
       kind: ProviderSyncFindingKind.EVENT_NAME_MISSING,
       sportLeagueId,
       providerValue: season.providerSeasonId,
@@ -974,6 +1005,7 @@ export class LeagueEventsSync {
     providerRow: ProviderRowRef,
     season: { providerSeasonId: string },
     listed: ProviderSeasonImport['finishedSlotsListed'],
+    slateWhole: boolean,
   ): Promise<void> {
     if (listed.length > 0) await this.options.findings.raiseOfProvider(providerRow, listed.map(({ seasonSlotId, externalId }) => ({
       kind: ProviderSyncFindingKind.EVENT_LISTED_FOR_FINISHED_SLOT,
@@ -984,7 +1016,7 @@ export class LeagueEventsSync {
       providerValueName: externalId,
       seasonSlotId,
     })));
-    await this.options.findings.resolveSeasonValueOfProviderExceptSlots(providerRow, {
+    if (slateWhole) await this.options.findings.resolveSeasonValueOfProviderExceptSlots(providerRow, {
       kind: ProviderSyncFindingKind.EVENT_LISTED_FOR_FINISHED_SLOT,
       sportLeagueId,
       providerValue: season.providerSeasonId,
@@ -1113,11 +1145,12 @@ export class LeagueEventsSync {
     providerRow: ProviderRowRef,
     season: { startsAt: Date; endsAt: Date; providerSeasonId: string },
     unplaced: ProviderSeasonImport['unplaced'],
+    slateWhole: boolean,
   ): Promise<void> {
     const outside = new Set(playsOutsideSeason(unplaced, season));
     const inSeason = unplaced.filter((game) => !outside.has(game));
     if (inSeason.length === 0) {
-      await this.options.findings.resolveValuesOfProvider(providerRow, { kind: ProviderSyncFindingKind.GAMES_UNPLACED, sportLeagueId, providerValues: [season.providerSeasonId] });
+      if (slateWhole) await this.options.findings.resolveValuesOfProvider(providerRow, { kind: ProviderSyncFindingKind.GAMES_UNPLACED, sportLeagueId, providerValues: [season.providerSeasonId] });
       return;
     }
     await this.options.findings.raiseOfProvider(providerRow, [{
@@ -1137,8 +1170,8 @@ export class LeagueEventsSync {
    * resolves once its window is confirmed. A Season with no slot placed by date window has nothing
    * to check. The Seasons the sync reads are the open and upcoming ones, so an ended Season raises none.
    */
-  private async checkSlotDates(sportLeagueId: string, providerRow: ProviderRowRef, season: { providerSeasonId: string }, slots: readonly SlotCheck[] | null): Promise<void> {
-    await this.checkSlots(ProviderSyncFindingKind.SLOT_DATES_NEEDED, sportLeagueId, providerRow, season, slots);
+  private async checkSlotDates(sportLeagueId: string, providerRow: ProviderRowRef, season: { providerSeasonId: string }, slots: readonly SlotCheck[] | null, readWhole: boolean): Promise<void> {
+    await this.checkSlots(ProviderSyncFindingKind.SLOT_DATES_NEEDED, sportLeagueId, providerRow, season, slots, readWhole);
   }
 
   /**
@@ -1147,20 +1180,24 @@ export class LeagueEventsSync {
    * slot's finding resolves once its conference has teams. A Season with no conference slot has
    * nothing to check.
    */
-  private async checkConferenceTeams(sportLeagueId: string, providerRow: ProviderRowRef, season: { providerSeasonId: string }, slots: readonly SlotCheck[] | null): Promise<void> {
-    await this.checkSlots(ProviderSyncFindingKind.CONFERENCE_TEAMS_MISSING, sportLeagueId, providerRow, season, slots);
+  private async checkConferenceTeams(sportLeagueId: string, providerRow: ProviderRowRef, season: { providerSeasonId: string }, slots: readonly SlotCheck[] | null, readWhole: boolean): Promise<void> {
+    await this.checkSlots(ProviderSyncFindingKind.CONFERENCE_TEAMS_MISSING, sportLeagueId, providerRow, season, slots, readWhole);
   }
 
-  /** A per-slot check's findings: each failing slot's raised, each passing slot's resolved. */
+  /**
+   * A per-slot check's findings: each failing slot's raised, where every row the check reads was read
+   * (#4602), and each passing slot's resolved.
+   */
   private async checkSlots(
     kind: typeof ProviderSyncFindingKind.SLOT_DATES_NEEDED | typeof ProviderSyncFindingKind.CONFERENCE_TEAMS_MISSING,
     sportLeagueId: string,
     providerRow: ProviderRowRef,
     season: { providerSeasonId: string },
     slots: readonly SlotCheck[] | null,
+    readWhole: boolean,
   ): Promise<void> {
     if (slots === null) return;
-    const failing = slots.filter((slot) => slot.failing);
+    const failing = readWhole ? slots.filter((slot) => slot.failing) : [];
     if (failing.length > 0) {
       await this.options.findings.raiseOfProvider(providerRow, failing.map((slot) => ({
         kind,
@@ -1180,10 +1217,42 @@ export class LeagueEventsSync {
   }
 }
 
-/** What a sync changed; `alreadyStarted` counts the skipped provider events whose start had passed (#1821). */
-/** What a run's Seasons wrote, together (#3283). */
-function writtenOf(seasons: readonly SeasonSync[]): SyncWriteDiagnostics {
-  return summarizeSyncWriteRows(seasons.flatMap((season) => season.rows));
+/** What a run's Seasons wrote, together (#3283), and what it could not read of them and of its first-game reads. */
+function writtenOf(seasons: readonly SeasonSync[], firstGames: readonly FirstGameRead[] = []): SyncWriteDiagnostics {
+  return summarizeSyncWriteRows(eachUnreadOnce([...seasons.flatMap((season) => season.rows), ...firstGames.flatMap((read) => read.failedRows)]));
+}
+
+/** The rows, with a provider row two reads could not read counted once (#4602): a game both a slate and a week's games list. One that names no id is its own. */
+function eachUnreadOnce(rows: readonly SyncWriteDetailRow[]): SyncWriteDetailRow[] {
+  const seen = new Set<string>();
+  return rows.filter((row) => {
+    if (row.disposition !== SyncWriteDisposition.FAILED || row.externalId === undefined) return true;
+    const key = `${row.entityType}:${row.externalId}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
+/** Whether every event and game of a Season's slate was read (#4602). */
+function slateReadWhole(slate: SeasonRead['slate']): boolean {
+  return slate.failedRows.length + slate.unreadGames.length === 0;
+}
+
+/** Every row of a Season's reads that could not be read (#4602). */
+function unreadRowsOf({ slate, weekGames, teams, regularSeason }: SeasonRead): FailedSyncRow[] {
+  return [
+    ...slate.failedRows,
+    ...slate.unreadGames.map(({ failedRow }) => failedRow),
+    ...weekGames?.failedRows ?? [],
+    ...teams.failedRows,
+    ...regularSeason?.failedRows ?? [],
+  ];
+}
+
+/** A rating window week's plays: none while one of its games could not be read (#4602), so its event waits for the whole week. */
+function ratingWeekPlays(games: SeasonRead['weekGames']): ReturnType<typeof regularSeasonPlays> {
+  return games === null || games.failedRows.length > 0 ? [] : regularSeasonPlays(games.rows);
 }
 
 /** An event's change row, its disposition and values aside. */
@@ -1198,7 +1267,7 @@ function yearClosedEventRow(providerCode: ProviderCode, externalId: string, name
 
 /** What the events sync of a Season whose championship year is over answers (#4017): its rows, each saying so, and nothing to follow. */
 function unwrittenOfClosedYear(season: Pick<SyncableSportLeagueSeason, 'id' | 'name'>, rows: SyncWriteDetailRow[]): SeasonSync {
-  return { sportLeagueSeasonId: season.id, seasonName: season.name, skipped: [], rows, settledStartEventIds: [] };
+  return { sportLeagueSeasonId: season.id, seasonName: season.name, skipped: [], rows, slateWhole: true, settledStartEventIds: [] };
 }
 
 /** The events an import created, as change rows. */
@@ -1239,19 +1308,25 @@ function seasonDetails(season: SeasonSync): Record<string, unknown> {
 interface SeasonRead {
   slate: Awaited<ReturnType<ProviderSeasonScheduleReader['listSeasonEvents']>>;
   /** A rating window's week's regular-season games, null with no week. */
-  weekGames: ProviderRegularSeasonGame[] | null;
+  weekGames: FeedRows<ProviderRegularSeasonGame> | null;
   scheduleState: SeasonScheduleState | null;
   /** The league's teams as the provider lists them, for the current Season only. */
-  teams: ProviderParticipant[];
+  teams: FeedRows<ProviderParticipant>;
   /** The regular season its teams are read from, null where none was asked for. */
-  regularSeason: ProviderRegularSeasonGame[] | null;
+  regularSeason: FeedRows<ProviderRegularSeasonGame> | null;
   timedStarts: readonly ProviderTimedStart[];
   /** The Season's weeks waiting for a poll and the provider's answers (#2165). */
   weekPolls: WeekPollRead;
 }
 
+/** A read not asked for. */
+const NOTHING_READ = { rows: [], failedRows: [] };
+
 /** The name of a Season's item in the job's item errors: its Season is the item's subject. */
 const SEASON_ITEM = 'season';
+
+/** The name of the part that reads the first games of the league's calendar-week competitions. */
+const FIRST_GAMES_PART = 'first-games';
 
 /** The name of the part that syncs a short rating window's week. */
 function ratingWeekPart(week: RatingWeekSlot): string {
@@ -1265,6 +1340,6 @@ function sourceErrorOf(error: unknown): unknown {
 
 /** The teams of each game a Season's read names: its slate's, and a rating window week's regular-season plays (#2907). */
 function seasonGamesOf(slate: SeasonRead['slate'], weekGames: SeasonRead['weekGames']): Array<{ teams: readonly string[] }> {
-  const weekPlays = weekGames === null ? [] : regularSeasonPlays(weekGames);
-  return [...slate.map((event) => ({ teams: event.teams ?? [] })), ...weekPlays.map((play) => ({ teams: play.teams ?? [] }))];
+  const weekPlays = weekGames === null ? [] : regularSeasonPlays(weekGames.rows);
+  return [...slate.rows.map((event) => ({ teams: event.teams ?? [] })), ...weekPlays.map((play) => ({ teams: play.teams ?? [] }))];
 }

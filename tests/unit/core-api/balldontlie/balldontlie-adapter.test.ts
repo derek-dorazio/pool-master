@@ -105,7 +105,7 @@ describe('BalldontlieAdapter (PGA TOUR)', () => {
       const harness = setup();
       restore = harness.restore;
 
-      const events = await harness.adapter.getUpcomingEvents(Sport.GOLF, undefined, { providerLeague: balldontlieLeague('pga'), seasonTypes: mappedSeasonTypes('pga'), providerSeasonId: '2026' });
+      const events = (await harness.adapter.getUpcomingEvents(Sport.GOLF, undefined, { providerLeague: balldontlieLeague('pga'), seasonTypes: mappedSeasonTypes('pga'), providerSeasonId: '2026' })).rows;
 
       expect(events.map((event) => [event.externalId, event.name])).toEqual([
         ['40', 'Wyndham Championship'],
@@ -255,7 +255,7 @@ describe('BalldontlieAdapter (PGA TOUR)', () => {
       const harness = setup();
       restore = harness.restore;
 
-      const golfers = await harness.adapter.getLeagueParticipants(Sport.GOLF, { providerLeague: balldontlieLeague('pga'), providerSeasonId: '2025' });
+      const golfers = (await harness.adapter.getLeagueParticipants(Sport.GOLF, { providerLeague: balldontlieLeague('pga'), providerSeasonId: '2025' })).rows;
 
       expect(golfers.map((golfer) => golfer.externalId).sort()).toEqual(['10', '185', '3', '75']);
       expect(requestLine(harness.api)).toEqual(['/pga/v1/players?active=true&per_page=100']);
