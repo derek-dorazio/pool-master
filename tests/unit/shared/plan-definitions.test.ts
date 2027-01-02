@@ -24,8 +24,8 @@ describe('plan feature definitions', () => {
     expect(codesWhere((feature) => feature.leagueSwitch === 'cupsSwitch')).toEqual([PlanFeature.CUP_STANDINGS, PlanFeature.TROPHY_SHELF]);
   });
 
-  it('sends only the two upcoming-event emails for favorite sports', () => {
-    expect(codesWhere((feature) => feature.sentForFavoriteSports)).toEqual([PlanFeature.EMAIL_EVENT_COMING_UP, PlanFeature.EMAIL_EVENT_READY_FOR_CONTESTS]);
+  it('sends only the event notices for favorite sports', () => {
+    expect(codesWhere((feature) => feature.sentForFavoriteSports)).toEqual([PlanFeature.EMAIL_EVENT_NOTICES]);
   });
 });
 

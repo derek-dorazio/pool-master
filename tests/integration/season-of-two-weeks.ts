@@ -109,23 +109,7 @@ export async function seedSeasonOfTwoWeeks({ teams = 1 }: { teams?: 1 | 2 } = {}
 
   const seeded = await seedLeagueWithTeams(teams);
   const squad = expectDefined(seeded.squads[0]);
-  const created = await prisma.contest.create({
-    data: {
-      leagueId: seeded.league.id,
-      ...(await contestOnEvents(prisma, [event.id])),
-      name: `Season weeks ${suffix}`,
-      status: ContestStatus.OPEN,
-      contestType: ContestType.PICK_EM,
-    },
-  });
-  await prisma.contestConfiguration.create({
-    data: {
-      scoringConfigurationId: await templateScoringConfigurationId(prisma, await contestTemplateId(prisma, created.id)),
-      contestId: created.id,
-      templateId: await contestTemplateId(prisma, created.id),
-      rulesConfigurationId: await newRulesConfigurationId(prisma, { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, rankedTopN: null }),
-    },
-  });
+  const created = await createPickEmContest({ leagueId: seeded.league.id, sportEventId: event.id, name: `Season weeks ${suffix}`, status: ContestStatus.OPEN });
   const contest = expectDefined(await integrationAdapters(getAppPrisma()).contests.findWithDrawById(created.id));
   const entry = await prisma.contestEntry.create({
     data: { contestId: contest.id, squadId: squad.id, entryNumber: 1, name: squad.name, slots: { create: entrySlotIdsOf(contest).map((contestSeasonSlotId) => ({ contestSeasonSlotId })) } },
@@ -146,6 +130,51 @@ export async function seedSeasonOfTwoWeeks({ teams = 1 }: { teams?: 1 | 2 } = {}
     return contest.coveredSlots.map((slot) => contestEntrySlotStatus(stored, slot.contestSeasonSlotId));
   };
   return { event, contest, entry, commissioner: seeded.commissioner, rivalOf, week1: { input: weekInput(week1Slot), ...expectDefined(weeks[0]) }, week2: { input: weekInput(week2Slot), ...expectDefined(weeks[1]) }, statuses };
+}
+
+/**
+ * A second contest on the season's event, of the same kind, in a league of its own: one entry with
+ * home picks submitted for both weeks. What settling a slot with two contests needs.
+ */
+async function secondContestOn(season: Awaited<ReturnType<typeof seedSeasonOfTwoWeeks>>, name: string): Promise<{ id: string; name: string }> {
+  const prisma = getPrisma();
+  const seeded = await seedLeagueWithTeams(1);
+  const created = await createPickEmContest({ leagueId: seeded.league.id, sportEventId: season.event.id, name, status: ContestStatus.OPEN });
+  const contest = expectDefined(await integrationAdapters(getAppPrisma()).contests.findWithDrawById(created.id));
+  const squad = expectDefined(seeded.squads[0]);
+  const entry = await prisma.contestEntry.create({
+    data: { contestId: contest.id, squadId: squad.id, entryNumber: 1, name: squad.name, slots: { create: entrySlotIdsOf(contest).map((contestSeasonSlotId) => ({ contestSeasonSlotId })) } },
+  });
+  const { userId: actorUserId } = await prisma.squadMembership.findFirstOrThrow({ where: { squadId: squad.id } });
+  for (const [index, week] of [season.week1, season.week2].entries()) {
+    const input = { contestId: contest.id, entryId: entry.id, contestSeasonSlotId: expectDefined(contest.coveredSlots[index]).contestSeasonSlotId, actorUserId };
+    await predictionService().saveGamePicks({ ...input, picks: homePicks(week.games), tiebreakerValue: 37 });
+    await predictionService().submitGamePicks(input);
+  }
+  return { id: created.id, name };
+}
+
+/** A straight-up pick'em contest on the event's slots, with its configuration. */
+async function createPickEmContest({ leagueId, sportEventId, name, status }: { leagueId: string; sportEventId: string; name: string; status: ContestStatus }) {
+  const prisma = getPrisma();
+  const created = await prisma.contest.create({
+    data: {
+      leagueId,
+      ...(await contestOnEvents(prisma, [sportEventId])),
+      name,
+      status,
+      contestType: ContestType.PICK_EM,
+    },
+  });
+  await prisma.contestConfiguration.create({
+    data: {
+      scoringConfigurationId: await templateScoringConfigurationId(prisma, await contestTemplateId(prisma, created.id)),
+      contestId: created.id,
+      templateId: await contestTemplateId(prisma, created.id),
+      rulesConfigurationId: await newRulesConfigurationId(prisma, { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, rankedTopN: null }),
+    },
+  });
+  return created;
 }
 
 /** Home on every game of the week. */
@@ -170,9 +199,10 @@ export async function playGames(sportEventId: string, gameIds: readonly string[]
 /**
  * The season with the entry's home picks submitted for both weeks and every game played, home
  * winning each, each game final at `completedAt`. With two teams, the second picked week 1's first game
- * away and the rest home, so it finishes second until that game is corrected.
+ * away and the rest home, so it finishes second until that game is corrected. With `secondContest`, a
+ * contest of that name in another league covers the same weeks.
  */
-export async function seasonPlayed(completedAt = new Date(), { teams = 1 }: { teams?: 1 | 2 } = {}) {
+export async function seasonPlayed(completedAt = new Date(), { teams = 1, secondContest }: { teams?: 1 | 2; secondContest?: string } = {}) {
   const season = await seedSeasonOfTwoWeeks({ teams });
   const service = predictionService();
   for (const week of [season.week1, season.week2]) {
@@ -183,6 +213,7 @@ export async function seasonPlayed(completedAt = new Date(), { teams = 1 }: { te
     await service.saveGamePicks({ ...rival, picks: week === season.week1 ? withFirstGameAway(week.games) : homePicks(week.games), tiebreakerValue: 37 });
     await service.submitGamePicks(rival);
   }
+  const second = secondContest === undefined ? null : await secondContestOn(season, secondContest);
   // The clock passes both weeks' kickoffs before their games are played, so each week locks and its
   // contest goes live before it settles (#3078); a lock the clock has not reached never goes live.
   for (const slot of season.contest.coveredSlots) {
@@ -213,7 +244,7 @@ export async function seasonPlayed(completedAt = new Date(), { teams = 1 }: { te
     ]);
     return { slotStandings, totals, contestStatus: contest.status, eventStatus: event.status };
   };
-  return { ...season, completeWeek, settled };
+  return { ...season, second, completeWeek, settled };
 }
 
 

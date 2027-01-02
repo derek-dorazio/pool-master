@@ -23,6 +23,8 @@ import {
   type SportLeagueSeasonSlot,
   type TieredRosterChoice,
   slotToLockNext,
+  contestGamesOf,
+  type ContestGames,
   NOT_OVER_SEASON_SLOT_STATUSES,
   isLocked,
   firstAndLastBy,
@@ -64,6 +66,8 @@ export interface ContestOffering {
   seasonSlotIds: string[];
   /** Those slots' definitions, each once: what its create checks its rules, its games and its set by (#4416). */
   coveredSlotDefinitionIds: readonly string[];
+  /** What its games are like, from those slots (`contestGamesOf`): what its rules sentence says of them (#4623). */
+  games: ContestGames;
   /** What it covers, from the covered slots' names: "Super Bowl", "Weeks 1–18". */
   label: string;
   /** The contest name Create contest starts from: "Super Bowl Bracket". */
@@ -273,6 +277,7 @@ export function eventLevelOfferingsOf(
       const startRow = slotsById.get(start.id);
       if (startRow === undefined) return [];
       const label = offeringLabel(covered.map((row) => row.slot));
+      const { slotDefinitionIds } = seasonSlotsRoundCoverage(covered.map((row) => row.slot), resolved.seasonSlotIds);
       const offering: ContestOffering = {
         templateId: template.id,
         contestType: template.contestType,
@@ -282,7 +287,8 @@ export function eventLevelOfferingsOf(
         sportEventId,
         startingSlotId: start.id,
         seasonSlotIds: resolved.seasonSlotIds,
-        coveredSlotDefinitionIds: seasonSlotsRoundCoverage(covered.map((row) => row.slot), resolved.seasonSlotIds).slotDefinitionIds,
+        coveredSlotDefinitionIds: slotDefinitionIds,
+        games: contestGamesOf(template.slots.filter((slot) => slotDefinitionIds.includes(slot.id))),
         label,
         suggestedName: offeringSuggestedName(label, template.contestType),
         startsAt: startDateOf(covered.map((row) => row.slot)),

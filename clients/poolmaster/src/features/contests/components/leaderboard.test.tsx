@@ -348,7 +348,7 @@ describe('Leaderboard of a survivor contest', () => {
 
   it.each([
     ['a two-life contest\'s rules as a loss costing a life and a second putting the entry out', { lives: 2, reuseTeamsOnceAllUsed: false }, 'Pick one team to win each week, and never the same team twice. A loss, a tie or a week not submitted before entries close costs a life. You can lose once and stay in; a second loss puts you out.'],
-    ['a one-life contest\'s rules as a loss putting the entry out, with teams picked again once every team is used', { lives: 1, reuseTeamsOnceAllUsed: true }, 'Pick one team to win each week, and never the same team twice until every team has been picked. A loss, a tie or a week not submitted before entries close puts the entry out; the last entries standing win.'],
+    ['a one-life contest\'s rules as a loss putting the entry out, with teams picked again once every team is used', { lives: 1, reuseTeamsOnceAllUsed: true }, 'Pick one team to win each week, and never the same team twice until every team has been picked. A loss, a tie or a week not submitted before entries close puts the entry out. The contest ends after its last week, or sooner if one entry or none is left. The last entries standing win.'],
   ])('reads %s, from the rules the API sends with the board', (_, rules, words) => {
     renderBoard(contest, readOf(survivorLeaderboardFixture({ rules: { contestType: 'SURVIVOR', ...rules } })));
 
@@ -455,6 +455,12 @@ describe('Leaderboard of a bracket contest', () => {
     renderBoard(contest, readOf(bracketLeaderboardFixture({ finalTotalPoints: 138 })));
 
     expect(screen.getByTestId('bracket-leaderboard-final-total')).toHaveTextContent('The final scored 138 total points');
+  });
+
+  it('says the last game\'s score is the one measured when the final is a best-of series, never the final\'s games won', () => {
+    renderBoard(contest, readOf(bracketLeaderboardFixture({ finalTotalPoints: 212, tiebreakerSeriesFormat: 'BEST_OF' })));
+
+    expect(screen.getByTestId('bracket-leaderboard-final-total')).toHaveTextContent('The last game of the final scored 212 total points: tiebreakers are measured against it.');
   });
 
   it('says a cancelled event scores nothing, with no settled note and no winners, once the contest is final', () => {

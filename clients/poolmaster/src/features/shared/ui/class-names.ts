@@ -3,10 +3,11 @@ import { extendTailwindMerge } from "tailwind-merge";
 
 /**
  * Knows the theme's own names: a letter spacing, so `tracking-normal` replaces `tracking-eyebrow`,
- * and the headline size, which a text colour beside it would otherwise replace.
+ * the headline size, which a text colour beside it would otherwise replace, and the focus ring's
+ * forms, so a piece drawn on another's look can take the form its own place needs.
  */
-const twMerge = extendTailwindMerge({
-  extend: { classGroups: { "font-size": [{ text: ["headline"] }], tracking: [{ tracking: ["eyebrow", "label", "button"] }] } },
+const twMerge = extendTailwindMerge<"focus-ring">({
+  extend: { classGroups: { "focus-ring": [{ "focus-ring": ["", "around", "inset", "over", "spaced"] }], "font-size": [{ text: ["headline"] }], tracking: [{ tracking: ["eyebrow", "label", "button"] }] } },
 });
 
 /**

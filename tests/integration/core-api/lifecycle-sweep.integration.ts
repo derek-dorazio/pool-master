@@ -7,7 +7,7 @@ import { calledVia, viaJobHandler } from '../../support/in-memory-background-job
  */
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
-import { JobSchedule, ContestEntryStatus, ContestStatus, PickEmMode, ContestType, SportEventStatus, SeasonSlotStatus } from '@poolmaster/shared/domain';
+import { EmailMessageStatus, EventEmailDelivery, EventNoticeStage, JobSchedule, LeaguePlan, ContestEntryStatus, ContestStatus, PickEmMode, ContestType, SportEventStatus, SeasonSlotStatus } from '@poolmaster/shared/domain';
 import { recheckRemindersJobHandler, RecheckRemindersOf } from '../../../packages/core-api/src/modules/notifications/recheck-reminders-job';
 import { expectDefined } from '../../support/expect-defined';
 import { passSlotKickoffs } from '../../support/clock-passes';
@@ -314,13 +314,13 @@ describe('event lifecycle sweep through the app client (#1303)', () => {
     await expect(told(league.id, commissioner.user.id)).resolves.toEqual([
       `CONTEST_ENTRY_REMINDER:CONTEST_SLOT_COUNTDOWN:${reminded.id}`,
       `CONTEST_STANDINGS:CONTEST_SLOT:${season.id}`,
-      'EVENT_COMING_UP:LEAGUE_SLOT_SET:',
-      'EVENT_READY_FOR_CONTESTS:LEAGUE_SLOT_SET:',
+      'EVENT_NOTICE:LEAGUE_SLOT_SET:',
+      'EVENT_NOTICE:LEAGUE_SLOT_SET:',
       'LEAGUE_MEMBER_JOINED:LEAGUE_DAY:',
       'LEAGUE_PLAN_PREVIEW_ENDING:LEAGUE_PLAN_RENEWAL:',
     ]);
-    await expect(getPrisma().emailSubjectLeagueSlotSet.findMany({ where: { leagueId: league.id, recipientKey: commissioner.user.id }, select: { templateKey: true, seasonSlotIds: true }, orderBy: { templateKey: 'asc' } }))
-      .resolves.toEqual([{ templateKey: 'EVENT_COMING_UP', seasonSlotIds: [comingUpSlot] }, { templateKey: 'EVENT_READY_FOR_CONTESTS', seasonSlotIds: [readySlot] }]);
+    await expect(getPrisma().emailSubjectLeagueSlotSet.findMany({ where: { leagueId: league.id, recipientKey: commissioner.user.id }, select: { stage: true, seasonSlotIds: true }, orderBy: { stage: 'asc' } }))
+      .resolves.toEqual([{ stage: EventNoticeStage.COMING_UP, seasonSlotIds: [comingUpSlot] }, { stage: EventNoticeStage.READY, seasonSlotIds: [readySlot] }]);
     // The standings go to the commissioner alone, as no member has an entry placed on the week's
     // board; the reminder goes to every member too, as no squad has an entry in that contest yet.
     // The season's first week has closed and its second's games are known, so each entry's owner,
@@ -337,6 +337,53 @@ describe('event lifecycle sweep through the app client (#1303)', () => {
     await expect(getPrisma().emailSubjectEventCountdown.findMany({ where: { recipientKey: rootAdmin.user.id }, select: { sportEventId: true } }))
       .resolves.toEqual([{ sportEventId: stillDraft.event.id }]);
     await expect(getPrisma().league.findUniqueOrThrow({ where: { id: digest.league.id } })).resolves.toMatchObject({ plan: 'FREE' });
+  });
+
+  it('tells a league of one slot set when it is coming up and again when it is ready, each once however often the sweep runs, as being told the first leaves the second still to tell (#4562)', async () => {
+    const monday = nextMonday();
+    const { commissioner, league } = await seedLeagueWithTeams(0);
+    const event = await seedEventWithField(2, { startsInDays: daysFromNow(monday) + 8.5, ownSportLeague: true });
+    const slotId = await offerDefaultSetup(event.event);
+    const told = async () => (await getPrisma().emailSubjectLeagueSlotSet.findMany({
+      where: { leagueId: league.id, recipientKey: commissioner.user.id }, select: { stage: true, seasonSlotIds: true }, orderBy: { stage: 'asc' },
+    }));
+    const comingUp = { stage: EventNoticeStage.COMING_UP, seasonSlotIds: [slotId] };
+
+    await lifecycleSweep(monday).sweep();
+    await lifecycleSweep(new Date(monday.getTime() + HOUR)).sweep();
+    await expect(told()).resolves.toEqual([comingUp]);
+
+    const inItsLastWeek = new Date(monday.getTime() + 4 * DAY);
+    await lifecycleSweep(inItsLastWeek).sweep();
+    await lifecycleSweep(new Date(inItsLastWeek.getTime() + HOUR)).sweep();
+
+    await expect(told()).resolves.toEqual([comingUp, { stage: EventNoticeStage.READY, seasonSlotIds: [slotId] }]);
+  });
+
+  it('sends both stages of the event notice, and the weekly digest in their place, on a plan with that one feature, and none of the three on a plan without it (#4562)', async () => {
+    const monday = nextMonday();
+    const seedOn = async (plan: LeaguePlan, eventEmailDelivery: EventEmailDelivery) => {
+      const { league } = await seedLeagueWithTeams(0);
+      await getPrisma().league.update({ where: { id: league.id }, data: { plan, eventEmailDelivery } });
+      return league.id;
+    };
+    const withNotices = await seedOn(LeaguePlan.PRO, EventEmailDelivery.PER_EVENT);
+    const withDigest = await seedOn(LeaguePlan.PRO, EventEmailDelivery.WEEKLY_DIGEST);
+    const withoutNotices = await seedOn(LeaguePlan.FREE, EventEmailDelivery.PER_EVENT);
+    const withoutDigest = await seedOn(LeaguePlan.FREE, EventEmailDelivery.WEEKLY_DIGEST);
+    for (const daysAhead of [3, 8.5]) {
+      await offerDefaultSetup((await seedEventWithField(2, { startsInDays: daysFromNow(monday) + daysAhead, ownSportLeague: true })).event);
+    }
+
+    await lifecycleSweep(monday).sweep();
+
+    const sent = async (leagueId: string) => (await getPrisma().emailMessage.findMany({
+      where: { leagueId, status: { not: EmailMessageStatus.SKIPPED } }, select: { templateKey: true, subjectLeagueSlotSets: { select: { stage: true } } },
+    })).map((message) => message.subjectLeagueSlotSets.at(0)?.stage ?? message.templateKey).sort();
+    await expect(sent(withNotices)).resolves.toEqual([EventNoticeStage.COMING_UP, EventNoticeStage.READY]);
+    await expect(sent(withDigest)).resolves.toEqual(['EVENT_WEEKLY_DIGEST']);
+    await expect(sent(withoutNotices)).resolves.toEqual([]);
+    await expect(sent(withoutDigest)).resolves.toEqual([]);
   });
 
   it('finds what each of the six kinds of clock-driven email has due and writes nothing but the jobs that act on it: no email, no plan move, no contest change (#3415)', async () => {

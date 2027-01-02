@@ -1,10 +1,11 @@
 /**
- * Activity module (#1819) — one grid over every background job. Mounted at /api/v1/activity.
+ * Activity module (#1819) — one grid over every background job. Mounted at /api/v1/activity. One
+ * job opened, and its items, are `job-routes.ts`.
  * Root admin only.
  */
 
 import type { FastifyInstance, FastifyRequest } from 'fastify';
-import type { ActivityJobParams, ActivityJobResponse, ActivityListQuery, ActivityListResponse } from '@poolmaster/shared/dto';
+import type { ActivityJobParams, ActivityJobResponse, ActivityJobRetryResponse, ActivityListQuery, ActivityListResponse } from '@poolmaster/shared/dto';
 // Registers ErrorEnvelope, which this module's error responses $ref (#192).
 import '@poolmaster/shared/dto/errors.dto';
 // Registers the named components this module's routes $ref (#192).
@@ -20,7 +21,7 @@ import type { JobStarter } from '../background-jobs/background-job-queue';
 
 export interface ActivityModuleOptions {
   activity: ActivityService;
-  /** Queues a FAILED job again and wakes the runner (#2432): the retry route starts it (#3152). */
+  /** Queues a job's failed items, or a FAILED job, again and wakes the runner (#2432): the retry route starts it (#3152). */
   jobs: Pick<JobStarter, 'requeueFailed'>;
 }
 
@@ -60,21 +61,22 @@ export function activityModule(fastify: FastifyInstance, opts: ActivityModuleOpt
     access: { roles: [AccessRole.ROOT_ADMIN], limit: RequestLimitProfile.SENSITIVE },
     schema: {
       tags: ['Activity'],
-      summary: 'Run a failed background job again',
-      description: 'Queues a FAILED job again (#2432): due now, its tries reset so it gets the runner\'s automatic retries once more, with its own payload, trigger and starter unchanged. '
-        + 'Its last error stays until its next try. Every job type may be run again, as the runner already re-runs a failed try with the same payload. The job answers as its Activity row; canRetry on a row says whether this route takes it. '
-        + 'A job that is not FAILED answers 409 ACTIVITY_JOB_NOT_FAILED, and one that does not exist 404 ACTIVITY_JOB_NOT_FOUND.',
+      summary: 'Run a background job, or its failed items, again',
+      description: 'Runs again what a job did not do, and nothing it did. A job with failed items (it ended COMPLETED_WITH_ITEM_ERRORS, or FAILED with not one item done) runs those items again on the same job (#4495): each is due now with its tries reset, the job is RUNNING until they end, and it then ends again by how all its items stand. Its items that are done are not run again, and none is added or dropped. '
+        + 'Any other FAILED job is queued again whole (#2432): due now, its tries reset so it gets the runner\'s automatic retries once more, with its own payload, trigger and starter unchanged. '
+        + 'A last error stays until the next try. Answers the job as its Activity row, and as `consequence` what the retry did, which getActivityJob offers beforehand as retryConsequence; canRetry on a row says whether this route takes it. One item alone: retryActivityJobItem. '
+        + 'Any other job, one still running included, answers 409 ACTIVITY_JOB_NOT_FAILED, and one that does not exist 404 ACTIVITY_JOB_NOT_FOUND.',
       operationId: 'retryActivityJob',
       params: schemaRef('ActivityJobParams'),
-      response: { 200: schemaRef('ActivityJobResponse'), 401: envelope, 403: envelope, 404: envelope, 409: envelope, 429: envelope },
+      response: { 200: schemaRef('ActivityJobRetryResponse'), 401: envelope, 403: envelope, 404: envelope, 409: envelope, 429: envelope },
     },
-    handler: async (request: FastifyRequest<{ Params: ActivityJobParams }>): Promise<ActivityJobResponse> => {
-      const retried = await opts.activity.retried(request.params.jobId, await opts.jobs.requeueFailed(request.params.jobId));
+    handler: async (request: FastifyRequest<{ Params: ActivityJobParams }>): Promise<ActivityJobRetryResponse> => {
+      const { row: retried, consequence } = await opts.activity.retried(request.params.jobId, await opts.jobs.requeueFailed(request.params.jobId));
       request.log.info(
-        { action: 'activity.job.retried', data: { jobId: retried.job.id, type: retried.job.type, userId: request.authUser?.userId ?? null } },
-        'A root admin queued a failed background job again',
+        { action: 'activity.job.retried', data: { jobId: retried.job.id, type: retried.job.type, consequence, userId: request.authUser?.userId ?? null } },
+        'A root admin ran a background job, or its failed items, again',
       );
-      return { job: toActivityJobDto(retried) };
+      return { job: toActivityJobDto(retried), consequence };
     },
   });
 
@@ -84,9 +86,9 @@ export function activityModule(fastify: FastifyInstance, opts: ActivityModuleOpt
     schema: {
       tags: ['Activity'],
       summary: 'Close a failed background job without running it again',
-      description: 'Closes a FAILED job (#3309): its failure is known and needs nothing more, so it leaves Findings. The job becomes CLOSED, which is final, and records the root admin who closed it and when; nothing runs. '
+      description: 'Closes a job that FAILED, or ended COMPLETED_WITH_ITEM_ERRORS (#3309, #4495): its failure is known and needs nothing more, so it leaves Findings. The job becomes CLOSED, which is final, and records the root admin who closed it and when; nothing runs, and its items stay as they ended. '
         + 'The job answers as its Activity row; canClose on a row says whether this route takes it. '
-        + 'A job that is not FAILED answers 409 ACTIVITY_JOB_NOT_FAILED, and one that does not exist 404 ACTIVITY_JOB_NOT_FOUND.',
+        + 'Any other job answers 409 ACTIVITY_JOB_NOT_FAILED, and one that does not exist 404 ACTIVITY_JOB_NOT_FOUND.',
       operationId: 'closeActivityJob',
       params: schemaRef('ActivityJobParams'),
       response: { 200: schemaRef('ActivityJobResponse'), 401: envelope, 403: envelope, 404: envelope, 409: envelope, 429: envelope },

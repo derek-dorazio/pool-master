@@ -7,7 +7,7 @@ import { midTournamentBracket, tournamentBracket } from '../test/bracket-tournam
 import { BracketView, type BracketMode } from './bracket-view';
 
 function renderView(facts: BracketFacts = midTournamentBracket(), mode?: BracketMode) {
-  render(<BracketView {...facts} isOwnEntry mode={mode} tiebreaker={{ value: 148, unit: 'points' }} />);
+  render(<BracketView {...facts} isOwnEntry mode={mode} tiebreaker={{ value: 148, format: 'SINGLE_GAME', sport: 'BASKETBALL' }} />);
 }
 
 /** A pick mode whose presses are a setup preview's trials, which save nothing. */
@@ -260,8 +260,18 @@ describe('what a bracket is told of itself', () => {
     expect(screen.getByTestId('bracket-champion-name')).toHaveTextContent('Vermont / Akron');
   });
 
+  it.each([
+    ['BEST_OF', 'Tiebreaker: 212 total points in the last game of the final.'],
+    ['AGGREGATE', 'Tiebreaker: 212 total points over every leg of the final.'],
+  ] as const)('says what a guess counts of a final won as %s: "%s"', (format, guess) => {
+    render(<BracketView {...midTournamentBracket()} isOwnEntry tiebreaker={{ value: 212, format, sport: 'BASKETBALL' }} />);
+    openPart('Final Four');
+
+    expect(screen.getByTestId('bracket-view-tiebreaker')).toHaveTextContent(guess);
+  });
+
   it('says no tiebreaker was saved where the entry gave none', () => {
-    render(<BracketView {...midTournamentBracket()} isOwnEntry tiebreaker={{ value: null, unit: 'points' }} />);
+    render(<BracketView {...midTournamentBracket()} isOwnEntry tiebreaker={{ value: null, format: 'SINGLE_GAME', sport: 'BASKETBALL' }} />);
     openPart('Final Four');
 
     expect(screen.getByTestId('bracket-view-tiebreaker')).toHaveTextContent('No tiebreaker was saved.');

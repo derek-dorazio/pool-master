@@ -28,6 +28,7 @@ function renderRules(configuration: Configuration) {
   const vocabulary = sportVocabulary(Sport.GOLF);
   const setup = contestSetupPart({
     byeCountsAsWin: false,
+    games: { canEndTied: false, periods: null },
     configuration,
     fixedEntryLimit: null,
     rules: { limits: LIMITS, participant: vocabulary.participant, salaryCap: null, tierCount: 0, tieredRosterChoices: [] },
