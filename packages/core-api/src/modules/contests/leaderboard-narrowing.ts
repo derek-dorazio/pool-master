@@ -29,3 +29,12 @@ export function narrowedEntries<Entry extends LeaderboardRow>(entries: readonly 
   if (needle === '') return shown;
   return shown.filter(({ name, squad }) => name.toLowerCase().includes(needle) || squad.name.toLowerCase().includes(needle));
 }
+
+/**
+ * The team's entry placed highest on the board, by its id: the first of theirs with a place, as the
+ * rows come best first. Null when the team has none placed, or there is no team.
+ */
+export function bestPlacedEntryId(entries: readonly (LeaderboardRow & Pick<ContestEntryStandingSummaryDto, 'position'>)[], squadId: string | null): string | null {
+  if (squadId === null) return null;
+  return entries.find(({ squad, position }) => squad.id === squadId && position !== null)?.id ?? null;
+}

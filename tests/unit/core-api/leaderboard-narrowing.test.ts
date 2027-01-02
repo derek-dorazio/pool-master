@@ -1,5 +1,5 @@
 import { describe, expect, it } from '@jest/globals';
-import { narrowedEntries } from '../../../packages/core-api/src/modules/contests/leaderboard-narrowing';
+import { bestPlacedEntryId, narrowedEntries } from '../../../packages/core-api/src/modules/contests/leaderboard-narrowing';
 
 /** A board's entries best first: Eagle Eye (team A), Birdie Kings (team B, the viewer's), Bogey Club (team C). */
 const board = [
@@ -33,5 +33,18 @@ describe('narrowedEntries: the leaderboard narrowed to My entries and a search (
   it('searches only within the viewer\'s entries when both are asked', () => {
     expect(ids(narrowedEntries(board, { mineOf: 'team-b', search: 'b' }))).toEqual(['e2']);
     expect(narrowedEntries(board, { mineOf: 'team-b', search: 'eagle' })).toEqual([]);
+  });
+});
+
+describe('bestPlacedEntryId: the team\'s entry placed highest (#4270)', () => {
+  const placed = board.map((entry, index) => ({ ...entry, squad: { id: index === 0 ? 'team-a' : 'team-b', name: 'A team' }, position: [1, null, 2][index] ?? null }));
+
+  it('names the first of the team\'s with a place, passing one with none', () => {
+    expect(bestPlacedEntryId(placed, 'team-b')).toBe('e3');
+  });
+
+  it('names none for a team with no placed entry, and for a viewer with no team', () => {
+    expect(bestPlacedEntryId(placed.slice(0, 2), 'team-b')).toBeNull();
+    expect(bestPlacedEntryId(placed, null)).toBeNull();
   });
 });

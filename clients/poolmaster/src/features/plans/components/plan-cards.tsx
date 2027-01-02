@@ -1,8 +1,8 @@
 import type { LinkProps } from 'react-router';
 import { LeaguePlanPricing } from '@poolmaster/contract';
 import { displayString, enumLabel, enumLine } from '@poolmaster/contract/display-strings';
-import type { ComparedPlanDto, PlanFeatureGroupDto } from '@/lib/api';
-import { Button, Chip, Heading, LinkButton, Row, Text, Tile, useDisplayPreferences } from '@/features/shared/ui';
+import type { ComparedPlanDto, Options, PlanFeatureGroupDto, UpdateLeaguePlanData, UpdateLeaguePlanResponse } from '@/lib/api';
+import { Button, Chip, Heading, LinkButton, Row, Text, Tile, useDisplayPreferences, type ButtonAction, type StatedRefusal } from '@/features/shared/ui';
 import { formatPlanCapHighlight } from '../plan-labels';
 import { FeatureList } from './feature-list';
 import { planFeatureLines } from './plan-feature-lines';
@@ -14,7 +14,12 @@ export type PlanCardAction =
   /** A page to go to. `state` is the router's. */
   | { kind: 'goes'; label: string; to: LinkProps['to']; state?: unknown; testId: string }
   /** Something the page opens, such as its question about the move. `isMain` is the gold button; `isHeld` while a move is being saved. */
-  | { kind: 'opens'; label: string; opens: () => void; isMain: boolean; isHeld: boolean; testId: string };
+  | { kind: 'opens'; label: string; opens: () => void; isMain: boolean; isHeld: boolean; testId: string }
+  /** The move itself, which asks first. `isMain` is the gold button; `refusal` is why the API says the league takes no move now. */
+  | { kind: 'moves'; label: string; action: PlanMove; isMain: boolean; refusal: StatedRefusal | null; testId: string };
+
+/** The write that moves a league to a plan, with its request, as the page defines it. */
+type PlanMove = ButtonAction<UpdateLeaguePlanResponse, Options<UpdateLeaguePlanData>, undefined>;
 
 /** One plan's card: the plan as the API sends it, and what its page says of it. */
 export interface PlanCard {
@@ -54,6 +59,8 @@ function CardAction({ action }: { action: PlanCardAction }) {
       return <LinkButton data-testid={action.testId} state={action.state} to={action.to}>{action.label}</LinkButton>;
     case 'opens':
       return <Button data-testid={action.testId} disabled={action.isHeld} onClick={action.opens} variant={action.isMain ? 'primary' : 'secondary'}>{action.label}</Button>;
+    case 'moves':
+      return <Button action={action.action} data-testid={action.testId} refusal={action.refusal} variant={action.isMain ? 'primary' : 'secondary'}>{action.label}</Button>;
   }
 }
 

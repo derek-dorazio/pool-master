@@ -9,13 +9,13 @@
 
 import type { FastifyBaseLogger } from 'fastify';
 import type { ProviderDefinitionMappingRepository, SlotPlayReader, SportLeagueSeasonRepository } from '@poolmaster/shared/db';
-import { CodedError, SeasonSlotStatus, type SlotWindow } from '@poolmaster/shared/domain';
+import { CodedError, slotWindowRefusalOf, type SlotWindow } from '@poolmaster/shared/domain';
 import { EventWrite, type EventDerivations } from './event-derivations';
 import { DomainEventType, type DomainEvents } from '../domain-events';
-import { requireYearOpen, type ChampionshipYearFrozenRead } from '../championship/year-open';
+import { yearClosedRefusal, type ChampionshipYearFrozenRead } from '../championship/year-open';
 
 export interface SeasonSlotWindowServiceDeps {
-  /** Whether the row's championship year takes no change any more (#4017): each root admin write here is refused then (`requireYearOpen`). */
+  /** Whether the row's championship year takes no change any more (#4017): each root admin write here is refused then (`slotWindowRefusalOf`). */
   years: ChampionshipYearFrozenRead;
   seasons: Pick<SportLeagueSeasonRepository, 'findSlotWindowTarget' | 'setSlotWindow'>;
   /** Which slots the league's provider places by date window: only those take one. */
@@ -47,16 +47,16 @@ export class SeasonSlotWindowService {
     }
     const target = await this.deps.seasons.findSlotWindowTarget(seasonSlotId);
     if (target === null) throw new CodedError('SEASON_SLOT_NOT_FOUND', `Season slot ${seasonSlotId} was not found.`);
-    await requireYearOpen(this.deps.years, { seasonSlotId });
+    const yearClosed = await this.deps.years.isFrozen({ seasonSlotId });
     const byWindow = target.eventsMappingId === null
       ? new Set<string>()
       : await this.deps.placements.findPlacedByWindow(target.eventsMappingId, [target.slotDefinitionId, ...target.otherWindows.map((other) => other.slotDefinitionId)]);
-    if (!byWindow.has(target.slotDefinitionId)) {
+    const refusal = slotWindowRefusalOf({ placedByWindow: byWindow.has(target.slotDefinitionId), status: target.status, yearClosed });
+    if (refusal === 'CHAMPIONSHIP_YEAR_CLOSED') throw yearClosedRefusal(`Season slot ${seasonSlotId}`);
+    if (refusal === 'SEASON_SLOT_TAKES_NO_WINDOW') {
       throw new CodedError('SEASON_SLOT_TAKES_NO_WINDOW', `Season slot ${seasonSlotId} is not placed by a date window, so it takes none.`);
     }
-    // The sync re-places a slot's games by its window on every run: narrowing a finished slot's
-    // could unplace its played games and set off a re-settle.
-    if (target.status === SeasonSlotStatus.COMPLETED) {
+    if (refusal === 'SEASON_SLOT_WINDOW_LOCKED') {
       throw new CodedError('SEASON_SLOT_WINDOW_LOCKED', `Season slot ${seasonSlotId} has completed, so its window is locked.`);
     }
     // The sync places a game in the first window holding it, so a competition's windows never overlap.

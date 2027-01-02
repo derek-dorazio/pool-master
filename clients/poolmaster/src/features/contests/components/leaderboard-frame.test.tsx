@@ -27,14 +27,14 @@ function renderFrame(props: Partial<Parameters<typeof LeaderboardFrame>[0]> = {}
   );
 }
 
-/** One entry on a final board: its place, its total, and whether it is the viewer's. */
-function standing(name: string, position: number | null, totalText: string | null, isMine = false): ContestEntryStandingSummaryDto {
-  return { ...rosterRowFixture(position ?? 0, name), id: name, squad: { id: isMine ? 'mine' : 'theirs', name: 'A team' }, position, totalText };
+/** One entry on a final board: its place and its total. */
+function standing(name: string, position: number | null, totalText: string | null): ContestEntryStandingSummaryDto {
+  return { ...rosterRowFixture(position ?? 0, name), id: name, position, totalText };
 }
 
 const standingsOf = (entries: ContestEntryStandingSummaryDto[]): FinalStandings => ({
   entries: finalBoard({ entries }).entries,
-  isMine: (entry) => entry.squad.id === 'mine',
+  entryCount: entries.length,
   scoreOf: (totalText) => `${totalText} pts`,
 });
 
@@ -99,11 +99,11 @@ describe('LeaderboardFrame', () => {
 
   it('opens a final board on its winners banner, with the viewer\'s finish', () => {
     renderFrame({
-      contest: { ...contest, status: ContestStatus.COMPLETED },
+      contest: { ...contest, status: ContestStatus.COMPLETED, myFinishes: [3] },
       standings: standingsOf([
         standing('Big Hitters', 1, '11'),
         standing('Lakers 2', 2, '10'),
-        standing('Sharks 1', 3, '9', true),
+        standing('Sharks 1', 3, '9'),
       ]),
     });
 
@@ -115,13 +115,13 @@ describe('LeaderboardFrame', () => {
 
   it('shows the entry in 3rd beside a tie for 1st, and every finish of the viewer\'s own entries', () => {
     renderFrame({
-      contest: { ...contest, status: ContestStatus.COMPLETED },
+      contest: { ...contest, status: ContestStatus.COMPLETED, myFinishes: [1, 4] },
       standings: standingsOf([
         standing('Big Hitters', 1, '11'),
-        standing('Lakers 2', 1, '11', true),
+        standing('Lakers 2', 1, '11'),
         standing('Sharks 1', 3, '9'),
-        standing('Bears Den', 4, '8', true),
-        standing('Never Submitted', null, null, true),
+        standing('Bears Den', 4, '8'),
+        standing('Never Submitted', null, null),
       ]),
     });
 

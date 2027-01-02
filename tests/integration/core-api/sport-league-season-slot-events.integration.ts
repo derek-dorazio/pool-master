@@ -43,7 +43,7 @@ async function openFinding(input: { sportLeagueId: string; seasonSlotId: string;
 }
 
 describe('GET /api/v1/sport-leagues/:sportLeagueId/seasons: each slot\'s covering event and findings (#3409)', () => {
-  it('sends an event across two slots alike on both with its findings count, no event on a free slot, and each slot\'s own open findings that need action', async () => {
+  it('sends an event across two slots alike on both with its findings count, no event and no status move on a free slot, and each slot\'s own open findings that need action', async () => {
     const prisma = getPrisma();
     const rootAdmin = await createTestUser({ isRootAdmin: true });
     const league = await golfLeague();
@@ -68,6 +68,8 @@ describe('GET /api/v1/sport-leagues/:sportLeagueId/seasons: each slot\'s coverin
     expect(slotOf(first)).toMatchObject({ sportEventId: event.id, event: covering, openFindingCount: 2 });
     expect(slotOf(second)).toMatchObject({ sportEventId: event.id, event: covering, openFindingCount: 0 });
     expect(slotOf(free)).toMatchObject({ sportEventId: null, event: null, openFindingCount: 0 });
+    // A status move is made through the slot's event, so a slot no event plays is offered none.
+    expect([slotOf(first).allowedStatusMoves, slotOf(free).allowedStatusMoves]).toEqual([['IN_PROGRESS', 'COMPLETED', 'CANCELLED'], []]);
   });
 });
 

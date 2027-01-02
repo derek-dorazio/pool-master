@@ -71,7 +71,7 @@ export interface ContestPorts {
   readonly contestEntryRoundMatchPredictions: Pick<ContestEntryRoundMatchPredictionRepository, 'findByEntriesAndEvent' | 'findByEntryAndEvent' | 'saveSettled'>;
   readonly gamePicks: GamePickReads;
   readonly contestEntrySlotStandings: ContestEntrySlotStandingRepository;
-  readonly contestEntryStandings: Pick<ContestEntryStandingRepository, 'findByContest' | 'findOfEntry' | 'findSettledChampionOfEntry' | 'findSettledChampions' | 'findSettledSurvivorSeasonOfEntry' | 'findSettledSurvivorStandings' | 'upsertMany'>;
+  readonly contestEntryStandings: Pick<ContestEntryStandingRepository, 'findByContest' | 'findOfEntry' | 'findPlacesOfEntries' | 'findSettledChampionOfEntry' | 'findSettledChampions' | 'findSettledSurvivorSeasonOfEntry' | 'findSettledSurvivorStandings' | 'upsertMany'>;
   readonly contestExpansions: Pick<ContestExpansionRepository, 'findHighestBands'>;
   readonly fieldGames: Pick<FieldGameRepository, 'findFieldRounds'>;
   readonly contests: Pick<ContestRepository, 'delete' | 'hasAnyInLeague' | 'findCurrentByLeague' | 'findCurrentEnteredBySquad' | 'findCoveringSeasonSlot' | 'findLeaderboardInputVersions' | 'findOpenWindowsByLeague' | 'findRowById' | 'findSquaresOnGames' | 'findStatusSourceById' | 'findWithCoverageById' | 'findWithDrawById' | 'findWithDrawByIds' | 'findWithSportById' | 'moveStatus'>;

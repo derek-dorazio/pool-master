@@ -26,14 +26,15 @@ export const withdrawEntryWrite = apiWrite(withdrawContestEntryMutation, {
 /**
  * Withdrawing one of the viewer's own entries (#2673), as an action: on its row of the entry list,
  * or in the header of a squares contest, whose entries have no row. Null once the API says it is
- * too late (`canWithdraw`), so it is then not offered.
+ * too late (`canWithdraw`), so it is then not offered. `naming` puts the entry's name in the label,
+ * for a header that offers one for each of the team's entries; a row already names its entry.
  */
-export function withdrawEntryAction(contest: Pick<ContestDetailDto, 'canWithdraw' | 'id'>, entry: Pick<ContestEntrySummaryDto, 'id' | 'name'>): ActionData | null {
+export function withdrawEntryAction(contest: Pick<ContestDetailDto, 'canWithdraw' | 'id'>, entry: Pick<ContestEntrySummaryDto, 'id' | 'name'>, { naming = false }: { naming?: boolean } = {}): ActionData | null {
   if (!contest.canWithdraw) return null;
   return actionOf.remove({
     action: { write: withdrawEntryWrite, request: { path: { contestId: contest.id, entryId: entry.id } }, shown: { entryName: entry.name } },
     apiAction: 'withdraw',
-    label: displayString('page.contests.withdrawEntry'),
+    label: naming ? displayString('page.contests.withdrawEntryOf', { name: entry.name }) : displayString('page.contests.withdrawEntry'),
     testId: `contest-board-withdraw-entry-${entry.id}`,
   });
 }

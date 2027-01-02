@@ -5251,6 +5251,12 @@
       "reason": "#4480: plans/plan-cards.tsx moved here; the same 1, a plan card is a tile with its plan as the title"
     },
     {
+      "file": "scripts/titled-tile-baseline.json",
+      "key": "clients/poolmaster/src/features/contests/components/lifecycle-panel.tsx",
+      "now": 1,
+      "reason": "#4584: contests/lifecycle-panel.tsx moved here; the same 1, the panel's title says where the contest stands"
+    },
+    {
       "file": "scripts/retired-names.json",
       "key": "DrawReceiptsSweep",
       "now": 0,

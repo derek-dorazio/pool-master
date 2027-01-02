@@ -7,6 +7,7 @@ import { DomainEventType } from '../../../packages/core-api/src/modules/domain-e
 import { RecordingDomainEvents } from '../../support/recording-domain-events';
 import { calledVia, viaAdmin } from '../../support/in-memory-background-jobs';
 import { SeasonSlotWindowService } from '../../../packages/core-api/src/modules/events/season-slot-window-service';
+import type { ChampionshipYearFrozenRead } from '../../../packages/core-api/src/modules/championship/year-open';
 import { OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
 
 // A root admin's date window on a Season slot, with the slot as a test fake: what is refused, and
@@ -21,14 +22,14 @@ const targetOf = (overrides: Partial<SeasonSlotWindowTarget> = {}): SeasonSlotWi
 /** The slot definitions the provider places by date window: every one but a bowl's, which it places by confirmed games. */
 const notByWindow = new Set(['bowl-definition']);
 
-function serviceOver(target: SeasonSlotWindowTarget | null, sportEventId: string | null = null) {
+function serviceOver(target: SeasonSlotWindowTarget | null, sportEventId: string | null = null, years: ChampionshipYearFrozenRead = OPEN_CHAMPIONSHIP_YEARS) {
   const writes: Array<[string, SlotWindow]> = [];
   const derivations = recordingDerivations();
   const domainEvents = new RecordingDomainEvents();
   const jobs: BackgroundJobRequest[][] = [];
   // A root admin's request sets a window in the app (#3152).
   const service = calledVia(new SeasonSlotWindowService({
-    years: OPEN_CHAMPIONSHIP_YEARS,
+    years,
     derivations,
     domainEvents,
     placements: { findPlacedByWindow: async (_mappingId, slotDefinitionIds) => new Set(slotDefinitionIds.filter((id) => !notByWindow.has(id))) },
@@ -71,6 +72,13 @@ describe('SeasonSlotWindowService', () => {
     const refused = serviceOver(targetOf({ seasonSlotId: 'bowl', slotDefinitionId: 'bowl-definition' }));
     await expect(refused.service.setWindow('bowl', WINDOW, 'admin')).rejects.toMatchObject({ code: 'SEASON_SLOT_TAKES_NO_WINDOW' });
     expect(refused.domainEvents.collected).toEqual([]);
+  });
+
+  it('refuses a window in a closed championship year, before anything else about the slot, and writes nothing (#4017)', async () => {
+    const { service, writes } = serviceOver(targetOf({ status: SeasonSlotStatus.COMPLETED }), null, { isFrozen: async () => true });
+
+    await expect(service.setWindow('first-round', WINDOW, 'admin')).rejects.toMatchObject({ code: 'CHAMPIONSHIP_YEAR_CLOSED' });
+    expect(writes).toEqual([]);
   });
 
   it('refuses a window on a slot its provider does not place by date window with 409 and writes nothing', async () => {

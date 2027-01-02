@@ -17,6 +17,8 @@ import {
   ProviderSyncFindingSeverity,
   ProviderSyncFindingStatus,
   RoundStatus,
+  SeasonCompetitionStatus,
+  SeasonSlotStatus,
   SportEventParticipantStatus,
   SportEventStatus,
   SportLeagueSyncHealth,
@@ -150,6 +152,18 @@ export const ENUM_TONES = {
     [RoundStatus.SCHEDULED]: "neutral",
     [RoundStatus.IN_PROGRESS]: "live",
     [RoundStatus.COMPLETED]: "completed",
+  },
+  // A phase, a competition, a slot and a round are each not started, under way or finished, and look the same.
+  SeasonCompetitionStatus: {
+    [SeasonCompetitionStatus.SCHEDULED]: "neutral",
+    [SeasonCompetitionStatus.IN_PROGRESS]: "live",
+    [SeasonCompetitionStatus.COMPLETED]: "completed",
+  },
+  SeasonSlotStatus: {
+    [SeasonSlotStatus.SCHEDULED]: "neutral",
+    [SeasonSlotStatus.IN_PROGRESS]: "live",
+    [SeasonSlotStatus.COMPLETED]: "completed",
+    [SeasonSlotStatus.CANCELLED]: "neutral",
   },
   SportEventParticipantStatus: {
     [SportEventParticipantStatus.ACTIVE]: "active",

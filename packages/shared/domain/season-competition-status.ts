@@ -92,3 +92,8 @@ export function seasonChampionOf(finalSlots: readonly FinalSlot[]): SeasonChampi
     ? { kind: 'UNDETERMINED', seasonSlotIds: [only.seasonSlotId] }
     : { kind: 'CHAMPION', participantId, seasonSlotId: only.seasonSlotId };
 }
+
+/** Whether nothing of a Season's phase is left to play: every real slot of it is completed or cancelled, as its status says. */
+export function isSeasonPhaseOver(status: SeasonCompetitionStatus): boolean {
+  return status === SeasonCompetitionStatus.COMPLETED;
+}
