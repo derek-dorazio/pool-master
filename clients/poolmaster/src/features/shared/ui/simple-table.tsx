@@ -42,7 +42,7 @@ const LABEL_EDGE: Record<Density, string> = {
 const HEADER_TONE: Record<HeaderTone, string> = {
   default: "bg-[var(--table-header-surface)] text-xs uppercase text-muted-foreground",
   /** A leaderboard's navy header with gold column names, as `DataGrid` draws it. */
-  scoreboard: "bg-surface-inverse text-xs uppercase text-primary",
+  scoreboard: "bg-surface-inverse text-xs uppercase text-accent",
   /** On a navy panel: no fill of its own, and the panel's muted text. */
   inverse: "text-xs uppercase text-on-inverse-muted",
   /** Column names that are the content (plan names, a board's digits): the cells style them. */
@@ -197,7 +197,7 @@ export type TableHeadProps = Unstyled<ComponentProps<"thead">> & {
 export function TableHead({ tone, ...props }: TableHeadProps) {
   const { firstColumn, surface } = useContext(TableContext);
   const headerTone = tone ?? (surface === "inverse" ? "inverse" : "default");
-  return <thead className={cn(HEADER_TONE[headerTone], firstColumn === "stays" ? FIRST_CELL_IN_HEADER[headerTone] : null)} {...props} />;
+  return <thead className={cn(HEADER_TONE[headerTone], firstColumn === "stays" ? FIRST_CELL_IN_HEADER[headerTone] : null)} data-surface={headerTone === "scoreboard" ? "inverse" : undefined} {...props} />;
 }
 
 /**
@@ -339,7 +339,7 @@ export function TableCheckCell({ included, isHighlighted, note }: {
 }) {
   return (
     <TableCell align="center" isHighlighted={isHighlighted} note={note}>
-      <IconFrame className="mx-auto" icon={included ? Check : Minus} size={16} tone={included ? "primary" : "muted"} />
+      <IconFrame className="mx-auto" icon={included ? Check : Minus} size={16} tone={included ? "accent" : "muted"} />
       <span className="sr-only">{included ? displayString("page.shared.tableCheckIncluded") : displayString("page.shared.tableCheckNotIncluded")}</span>
     </TableCell>
   );

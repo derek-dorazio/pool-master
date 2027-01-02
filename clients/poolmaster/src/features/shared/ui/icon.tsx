@@ -9,7 +9,8 @@ const iconVariants = cva("shrink-0", {
       inherit: "",
       default: "text-foreground",
       muted: "text-muted-foreground",
-      primary: "text-primary",
+      /** The full yellow, on any surface (`AccentMark` is its like for a numeral). Pale on white, so words beside it say the same. */
+      accent: "accent-mark",
       danger: "text-destructive",
       /** Done or won: the status green, such as the tick on a squares quarter the viewer won. */
       done: "text-done",
