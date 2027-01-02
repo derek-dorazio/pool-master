@@ -25,6 +25,7 @@ import { ColorScheme, PasswordResetLinkOutcome, TimeFormat, type User, UserStatu
 import { stubInstance } from '../../support/stub-instance';
 import { PasswordChangedNotifier } from '../../../packages/core-api/src/modules/auth/password-changed-notifier';
 import type { EmailChange } from '../../../packages/core-api/src/modules/auth/email-change-undo-service';
+import { hashRefreshToken } from '../../../packages/core-api/src/modules/auth/refresh-token-hash';
 import { UniqueKey } from '../../../packages/core-api/src/core/unique-key-taken';
 import { takenKeyError } from '../../support/unique-key-taken';
 
@@ -65,6 +66,11 @@ const stranger = { userId: 'other-1', isRootAdmin: false };
 /** buildUser's own name and email, with a new username: a profile save that only renames. */
 const renamingTo = (username: string) => ({ firstName: 'Derek', lastName: 'Dorazio', email: 'user@example.com', username });
 
+/** The password of the account under test, and its hash where a test changes the account's own email. */
+const PASSWORD = 'CurrentPass123!';
+const ownAccount = (extra: Parameters<typeof fakeUserRepo>[0] = {}, user = buildUser()) =>
+  serviceFor(user, extra, [], undefined, bcrypt.hashSync(PASSWORD, TEST_PASSWORD_HASH_COST));
+
 /**
  * The ports beside the user repository, each method a mock a test can script or inspect.
  * `passwordHash` is the stored hash the credentials read answers.
@@ -88,7 +94,7 @@ function userServiceOver(users: UserRepository, ports: ReturnType<typeof createP
 }
 
 /** `activeRootAdminIds` are the active root admins the root admins' lock answers. */
-function serviceFor(user: User | null, extra: Parameters<typeof fakeUserRepo>[0] = {}, activeRootAdminIds: readonly string[] = [], dependents = fakeUserDependents()) {
+function serviceFor(user: User | null, extra: Parameters<typeof fakeUserRepo>[0] = {}, activeRootAdminIds: readonly string[] = [], dependents = fakeUserDependents(), passwordHash: string | null = null) {
   const lockActiveRootAdmins = jest.fn().mockResolvedValue([...activeRootAdminIds]);
   // A status write matches while the account still has the status read (#3020): the user as moved.
   const moveStatus = jest.fn().mockImplementation(async (_id: string, move: UserStatusMove) => ({ ...(user ?? buildUser()), status: move.to }));
@@ -103,7 +109,7 @@ function serviceFor(user: User | null, extra: Parameters<typeof fakeUserRepo>[0]
     holdForDelete,
     ...extra,
   });
-  const ports = createPorts();
+  const ports = createPorts(passwordHash);
   const emailChanged = quietEmailChanged();
   const resetLinks = recordingResetLinks();
   return { users, ports, lockActiveRootAdmins, holdForDelete, emailChanged, service: userServiceOver(users, ports, emailChanged, resetLinks, dependents), resetLinks };
@@ -161,12 +167,13 @@ describe('A6 — every User write is by the subject, or by a root admin', () => 
   it('writes an INACTIVE account, because INACTIVE is a read filter, not a write lock (A9)', async () => {
     // The old account path rejected this with 409 ACCOUNT_INACTIVE_READ_ONLY, which made the
     // obvious recovery — fix your details, then reactivate — impossible.
-    const { emailChanged, service } = serviceFor(buildUser({ status: 'INACTIVE' }));
+    const { emailChanged, service } = ownAccount({}, buildUser({ status: 'INACTIVE' }));
 
     await expect(service.updateProfile(self, 'user-1', {
       firstName: 'Derek',
       lastName: 'Dorazio',
       email: 'fixed@example.com',
+      currentPassword: PASSWORD,
     })).resolves.toMatchObject({ email: 'fixed@example.com' });
     expect(emailChanged.changeEmail).toHaveBeenCalled();
   });
@@ -250,12 +257,13 @@ describe('one profile save writes every field together (#3132)', () => {
 
 describe('profile, username and preferences', () => {
   it('trims the names and lowercases the email before writing, through the email change when the address is new', async () => {
-    const { users, emailChanged, service } = serviceFor(buildUser());
+    const { users, emailChanged, service } = ownAccount();
 
     await service.updateProfile(self, 'user-1', {
       firstName: '  Derek  ',
       lastName: '  Dorazio  ',
       email: '  Updated@Example.COM  ',
+      currentPassword: PASSWORD,
     });
     await service.updateProfile(self, 'user-1', { firstName: '  Dee ', lastName: 'Dorazio', email: ' USER@example.com ' });
 
@@ -268,7 +276,7 @@ describe('profile, username and preferences', () => {
   it('rejects an identifier another account holds — including as their EMAIL', async () => {
     // One check for both columns: login accepts either, so a username matching somebody
     // else's email address is just as unusable as a duplicate username.
-    const { users, service } = serviceFor(buildUser(), {
+    const { users, service } = ownAccount({
       findHolderOtherThan: jest.fn((identifier: string) => Promise.resolve(identifier === 'taken@example.com' ? buildUser({ id: 'someone-else' }) : null)),
     });
 
@@ -278,6 +286,7 @@ describe('profile, username and preferences', () => {
       firstName: 'Derek',
       lastName: 'Dorazio',
       email: 'taken@example.com',
+      currentPassword: PASSWORD,
     })).rejects.toMatchObject({ code: 'ACCOUNT_EMAIL_TAKEN', details: { field: 'email' } });
     expect(users.editProfile).not.toHaveBeenCalled();
   });
@@ -297,9 +306,9 @@ describe('profile, username and preferences', () => {
   });
 
   it('tells the old address when the account owner changes their email, naming the owner as who changed it', async () => {
-    const { emailChanged, service } = serviceFor(buildUser());
+    const { emailChanged, service } = ownAccount();
 
-    await service.updateProfile(self, 'user-1', { firstName: 'Derek', lastName: 'Dorazio', email: 'New@Example.com' });
+    await service.updateProfile(self, 'user-1', { firstName: 'Derek', lastName: 'Dorazio', email: 'New@Example.com', currentPassword: PASSWORD });
 
     expect(emailChanged.changeEmail).toHaveBeenCalledTimes(1);
     expect(emailChanged.changeEmail).toHaveBeenCalledWith(expect.objectContaining({
@@ -372,6 +381,54 @@ describe('profile, username and preferences', () => {
   });
 });
 
+describe('a person changing their own email', () => {
+  const toNewEmail = { firstName: 'Derek', lastName: 'Dorazio', email: 'new@example.com' };
+
+  it('saves the new email with the right current password, then ends every session but the one that sent it', async () => {
+    const { ports, emailChanged, service } = ownAccount();
+
+    await expect(service.updateProfile(self, 'user-1', { ...toNewEmail, currentPassword: PASSWORD }, 'this-session'))
+      .resolves.toMatchObject({ email: 'new@example.com' });
+
+    expect(ports.revokeAllOfUser).toHaveBeenCalledTimes(1);
+    expect(ports.revokeAllOfUser).toHaveBeenCalledWith('user-1', expect.any(Date), hashRefreshToken('this-session'));
+    // The address's write holds the account's row before its sessions end, as a refresh takes them.
+    expect(emailChanged.changeEmail.mock.invocationCallOrder[0]).toBeLessThan(ports.revokeAllOfUser.mock.invocationCallOrder[0] ?? 0);
+  });
+
+  it.each([
+    ['no password', undefined, 'CURRENT_PASSWORD_REQUIRED'],
+    ['a wrong password', 'WrongPass123!', 'INVALID_CURRENT_PASSWORD'],
+  ])('refuses a new email sent with %s, naming the password field, before looking up who holds the address and with nothing saved or ended', async (_sent, currentPassword, code) => {
+    const { users, ports, emailChanged, service } = ownAccount();
+
+    await expect(service.updateProfile(self, 'user-1', { ...toNewEmail, currentPassword }, 'this-session'))
+      .rejects.toMatchObject({ code, details: { field: 'currentPassword' } });
+
+    expect(users.findHolderOtherThan).not.toHaveBeenCalled();
+    expect(emailChanged.changeEmail).not.toHaveBeenCalled();
+    expect(users.editProfile).not.toHaveBeenCalled();
+    expect(ports.revokeAllOfUser).not.toHaveBeenCalled();
+  });
+
+  it('asks a root admin for their own password too when the email is their own', async () => {
+    const { service } = ownAccount({}, buildUser({ isRootAdmin: true }));
+
+    await expect(service.updateProfile({ userId: 'user-1', isRootAdmin: true }, 'user-1', toNewEmail))
+      .rejects.toMatchObject({ code: 'CURRENT_PASSWORD_REQUIRED' });
+  });
+
+  it.each([
+    ['a name saved with the email as it is, typed in capitals', self, { ...toNewEmail, email: 'USER@Example.com' }],
+    ['another account\'s email saved by a root admin', rootAdmin, toNewEmail],
+  ])('asks for no password and ends no session for %s', async (_save, actor, updates) => {
+    const { ports, service } = ownAccount();
+
+    await expect(service.updateProfile(actor, 'user-1', updates, 'this-session')).resolves.toMatchObject({ id: 'user-1' });
+    expect(ports.revokeAllOfUser).not.toHaveBeenCalled();
+  });
+});
+
 describe('passwords', () => {
   it('refuses to let even a root admin change somebody else’s password this way', async () => {
     // A6 separates the two by SUBJECT: changing your own requires the current password,
@@ -393,7 +450,7 @@ describe('passwords', () => {
       .changeOwnPassword(self, 'user-1', {
         currentPassword: 'WrongPass123!',
         newPassword: 'NewPass456!',
-      })).rejects.toMatchObject({ code: 'INVALID_CURRENT_PASSWORD' });
+      })).rejects.toMatchObject({ code: 'INVALID_CURRENT_PASSWORD', details: { field: 'currentPassword' } });
 
     await expect(userServiceOver(users, createPorts(null))
       .changeOwnPassword(self, 'user-1', {

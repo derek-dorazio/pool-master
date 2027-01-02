@@ -64,6 +64,8 @@ export interface UserProfileUpdate {
   username?: string;
   /** Root admin only; left out, unchanged. */
   isRootAdmin?: boolean;
+  /** Needed when a person changes their own email (#4619). */
+  currentPassword?: string;
 }
 
 export interface UserPreferencesUpdate {
@@ -127,16 +129,23 @@ export class UserService {
    * written; each identifier is checked before the first write. A save sent at the same moment as
    * another account's that took the same email or username first passed the check too (#3211): it
    * answers as the check does, by running it again, email first, as register does.
+   *
+   * A person's own new email address needs their current password and ends their other sessions, as
+   * their new password does (#4619): either one changes how the account signs in. The session of
+   * `currentRefreshToken` stays. A root admin's change to another account asks for neither.
    * Don't use for: how the site shows things to them. Use `updatePreferences`.
    */
   async updateProfile(
     actor: UserWriteActor,
     targetUserId: string,
     updates: UserProfileUpdate,
+    currentRefreshToken?: string | null,
   ): Promise<User> {
     if (updates.isRootAdmin !== undefined) this.requireRootAdmin(actor, 'change a root-admin role');
     const user = await this.requireWritableUser(actor, targetUserId);
     const email = updates.email.trim().toLowerCase();
+    const changesOwnEmail = actor.userId === user.id && email !== user.email;
+    if (changesOwnEmail) await this.requireCurrentPassword(user.id, updates.currentPassword);
     await this.assertIdentifierAvailable(email, user.id, 'ACCOUNT_EMAIL_TAKEN');
     const username = updates.username?.trim().toLowerCase();
     const renames = username !== undefined && username !== user.username;
@@ -165,6 +174,8 @@ export class UserService {
       if (renames) await this.assertIdentifierAvailable(username, user.id, 'ACCOUNT_USERNAME_TAKEN');
       throw identifierTakenError(taken === UniqueKey.USER_EMAIL ? 'ACCOUNT_EMAIL_TAKEN' : 'ACCOUNT_USERNAME_TAKEN');
     }
+    // After the address, whose write holds the account's row: a refresh in flight is revoked with the rest (#1264).
+    if (changesOwnEmail) await this.revokeSessions(user.id, currentRefreshToken);
     this.logger?.info({
       action: 'userService.updateProfile.success',
       data: { userId: updated.id, actorUserId: actor.userId, renamed: renames, roleChanged: changesRole },
@@ -214,21 +225,7 @@ export class UserService {
   ): Promise<void> {
     const refusal = userAccessRefusal(UserAccess.OWN_ACCOUNT, actor, targetUserId);
     if (refusal) throw refusal;
-    const credentials = await this.requireCredentials(targetUserId);
-
-    // Every account signs up with a password; provider sign-in, which would make one without, is
-    // not built. A missing hash is a broken row (a 500), not a refusal a caller can get.
-    if (!credentials.passwordHash) {
-      throw new Error(`Account ${targetUserId} has no password hash.`);
-    }
-
-    if (!await isPasswordOf(request.currentPassword, credentials.passwordHash)) {
-      this.logger?.warn({
-        action: 'userService.changePassword.invalidCurrentPassword',
-        data: { userId: targetUserId },
-      }, 'Rejected password change due to invalid current password');
-      throw new CodedError('INVALID_CURRENT_PASSWORD', 'Current password is incorrect.');
-    }
+    await this.requireCurrentPassword(targetUserId, request.currentPassword);
 
     const passwordHash = await hashPassword(request.newPassword, this.passwordHashCost);
     const changedAt = this.now();
@@ -624,9 +621,33 @@ export class UserService {
     throw identifierTakenError(code);
   }
 
+  /** Refuses a change to how an account signs in, its password or its email, unless it is sent with the current password. */
+  private async requireCurrentPassword(userId: string, currentPassword: string | undefined): Promise<void> {
+    if (currentPassword === undefined) {
+      this.logger?.warn({
+        action: 'userService.currentPassword.missing',
+        data: { userId },
+      }, 'Rejected an account change sent without the current password');
+      throw new CodedError('CURRENT_PASSWORD_REQUIRED', 'Enter your current password.', { field: 'currentPassword' });
+    }
+    const credentials = await this.requireCredentials(userId);
+    // Every account signs up with a password; provider sign-in, which would make one without, is
+    // not built. A missing hash is a broken row (a 500), not a refusal a caller can get.
+    if (!credentials.passwordHash) {
+      throw new Error(`Account ${userId} has no password hash.`);
+    }
+    if (!await isPasswordOf(currentPassword, credentials.passwordHash)) {
+      this.logger?.warn({
+        action: 'userService.currentPassword.wrong',
+        data: { userId },
+      }, 'Rejected an account change sent with a wrong current password');
+      throw new CodedError('INVALID_CURRENT_PASSWORD', 'Current password is incorrect.', { field: 'currentPassword' });
+    }
+  }
+
   /**
    * Revokes the user's live refresh tokens, all but the one `keepRefreshToken` names: the
-   * caller's own, when they change their password or inactivate themselves and stay signed in.
+   * caller's own, when they change their password or email or inactivate themselves and stay signed in.
    */
   private revokeSessions(userId: string, keepRefreshToken: string | null | undefined): Promise<number> {
     return this.refreshTokens.revokeAllOfUser(userId, this.now(), keepRefreshToken ? hashRefreshToken(keepRefreshToken) : null);

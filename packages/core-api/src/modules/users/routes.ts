@@ -90,11 +90,11 @@ export function usersModule(fastify: FastifyInstance, opts: UsersModuleOptions):
       tags: ['Users'],
       summary: 'Update a user profile',
       description:
-        'Updates every field of one profile save together (#3132): email, first name and last name, and optionally the login username and the root-admin role, written in one transaction so a refused part leaves nothing written. One operation for either caller — the subject themselves or a root admin (A6). The email and username must each be unique across account emails and usernames, because login accepts either (409 ACCOUNT_EMAIL_TAKEN, its `details` an `AccountEmailRefusalDetails` naming the field `email`; 409 ACCOUNT_USERNAME_TAKEN, its `details` an `AccountUsernameRefusalDetails` naming the field `username`). `isRootAdmin` is root admin only (403 ROOT_ADMIN_ACCESS_REQUIRED); self-demotion is permitted, the platform keeps an administrator (409 ACCOUNT_LAST_ROOT_ADMIN), and a demotion revokes the user\'s sessions so the removed authority cannot be used until re-login.',
+        'Updates every field of one profile save together (#3132): email, first name and last name, and optionally the login username and the root-admin role, written in one transaction so a refused part leaves nothing written. One operation for either caller — the subject themselves or a root admin (A6). The email and username must each be unique across account emails and usernames, because login accepts either (409 ACCOUNT_EMAIL_TAKEN, its `details` an `AccountEmailRefusalDetails` naming the field `email`; 409 ACCOUNT_USERNAME_TAKEN, its `details` an `AccountUsernameRefusalDetails` naming the field `username`). A person who changes their own email sends `currentPassword` too, and every other session of the account ends while the caller stays signed in: left out, 422 CURRENT_PASSWORD_REQUIRED; wrong, 422 INVALID_CURRENT_PASSWORD; the `details` of each a `CurrentPasswordRefusalDetails` naming the field `currentPassword`, and nothing is saved. An email that differs only in capitals is no change, and a root admin changing another account\'s email sends none. `isRootAdmin` is root admin only (403 ROOT_ADMIN_ACCESS_REQUIRED); self-demotion is permitted, the platform keeps an administrator (409 ACCOUNT_LAST_ROOT_ADMIN), and a demotion revokes the user\'s sessions so the removed authority cannot be used until re-login.',
       operationId: 'updateUserProfile',
       params: USER_ID_PARAMS,
       body: schemaRef('UserProfileUpdateRequest'),
-      response: withUserErrorResponses({ 200: schemaRef('UserResponse') }, [400, 409]),
+      response: withUserErrorResponses({ 200: schemaRef('UserResponse') }, [400, 409, 422]),
     },
     handler: handlers.updateProfile,
   });
@@ -163,11 +163,11 @@ export function usersModule(fastify: FastifyInstance, opts: UsersModuleOptions):
       tags: ['Users'],
       summary: 'Change your own password',
       description:
-        'Changes the password after validating the current one. Self only (A6): a root admin resetting somebody else uses the reset operation, which has a different subject rather than merely a different precondition. Other sessions are revoked while the caller stays signed in.',
+        'Changes the password after validating the current one. Self only (A6): a root admin resetting somebody else uses the reset operation, which has a different subject rather than merely a different precondition. Other sessions are revoked while the caller stays signed in. A wrong current password answers 422 INVALID_CURRENT_PASSWORD, its `details` a `CurrentPasswordRefusalDetails` naming the field `currentPassword`.',
       operationId: 'changeUserPassword',
       params: USER_ID_PARAMS,
       body: schemaRef('UserPasswordChangeRequest'),
-      response: withUserErrorResponses({ 200: schemaRef('SuccessResponse') }, [400, 409]),
+      response: withUserErrorResponses({ 200: schemaRef('SuccessResponse') }, [400, 409, 422]),
     },
     handler: handlers.changePassword,
   });

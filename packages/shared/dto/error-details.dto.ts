@@ -23,7 +23,7 @@ import { StrandedClutchCardsShape } from './sport-catalog.dto';
 import type { CreateSquadRequest, UpdateSquadRequest } from './squads.dto';
 import type { ChangeProviderSyncFindingStatusRequest } from './sync-findings.dto';
 import type { RegisterWithTeamOwnerInvitationRequest } from './team-owner-invitations.dto';
-import type { UserProfileUpdateRequest } from './users.dto';
+import type { UserPasswordChangeRequest, UserProfileUpdateRequest } from './users.dto';
 
 /**
  * The member a refusal about one field of the request it refused carries (#4312): `field`, the
@@ -75,6 +75,11 @@ const AccountEmailRefusalDetailsSchema = z.object({
 const AccountUsernameRefusalDetailsSchema = z.object({
   ...refusedFieldShape('username' satisfies keyof (RegisterRequest | RegisterWithTeamOwnerInvitationRequest | UserProfileUpdateRequest)),
 }).describe('The details of 409 ACCOUNT_USERNAME_TAKEN.');
+
+/** 422 INVALID_CURRENT_PASSWORD, on a password change and on a person's change of their own email, and CURRENT_PASSWORD_REQUIRED on the second. */
+const CurrentPasswordRefusalDetailsSchema = z.object({
+  ...refusedFieldShape('currentPassword' satisfies keyof (UserPasswordChangeRequest | UserProfileUpdateRequest)),
+}).describe('The details of 422 INVALID_CURRENT_PASSWORD and CURRENT_PASSWORD_REQUIRED.');
 
 /** 409 SQUAD_NAME_TAKEN, on creating and renaming a team (`name`) and on joining a league (`teamName`). */
 const SquadNameRefusalDetailsSchema = z.object({
@@ -134,6 +139,7 @@ registerSchema('LeagueMemberRefusalDetails', LeagueMemberRefusalDetailsSchema);
 registerSchema('LeagueCodeRefusalDetails', LeagueCodeRefusalDetailsSchema);
 registerSchema('AccountEmailRefusalDetails', AccountEmailRefusalDetailsSchema);
 registerSchema('AccountUsernameRefusalDetails', AccountUsernameRefusalDetailsSchema);
+registerSchema('CurrentPasswordRefusalDetails', CurrentPasswordRefusalDetailsSchema);
 registerSchema('SquadNameRefusalDetails', SquadNameRefusalDetailsSchema);
 registerSchema('EntryNameRefusalDetails', EntryNameRefusalDetailsSchema);
 registerSchema('EntryTiebreakerRefusalDetails', EntryTiebreakerRefusalDetailsSchema);
@@ -150,6 +156,7 @@ export type LeagueMemberRefusalDetails = z.infer<typeof LeagueMemberRefusalDetai
 export type LeagueCodeRefusalDetails = z.infer<typeof LeagueCodeRefusalDetailsSchema>;
 export type AccountEmailRefusalDetails = z.infer<typeof AccountEmailRefusalDetailsSchema>;
 export type AccountUsernameRefusalDetails = z.infer<typeof AccountUsernameRefusalDetailsSchema>;
+export type CurrentPasswordRefusalDetails = z.infer<typeof CurrentPasswordRefusalDetailsSchema>;
 export type SquadNameRefusalDetails = z.infer<typeof SquadNameRefusalDetailsSchema>;
 export type EntryNameRefusalDetails = z.infer<typeof EntryNameRefusalDetailsSchema>;
 export type EntryTiebreakerRefusalDetails = z.infer<typeof EntryTiebreakerRefusalDetailsSchema>;

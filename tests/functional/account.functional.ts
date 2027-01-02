@@ -46,6 +46,7 @@ describe('SDK Functional: Account Lifecycle', () => {
         firstName: 'Updated',
         lastName: 'Person',
         username: updatedUsername,
+        currentPassword: user.password,
       },
     });
 

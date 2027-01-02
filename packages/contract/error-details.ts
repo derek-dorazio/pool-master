@@ -8,7 +8,7 @@
 import type { ZodType } from 'zod';
 import { isDetailedErrorCode, type ApiErrorDetails, type ApiErrorDetailsByCode, type DetailedErrorCode, type RefusedField } from './api-error-details';
 import type { RefusalOffer } from './enums';
-import { zAccountEmailRefusalDetails, zAccountUsernameRefusalDetails, zAdminOverrideNoteRefusalDetails, zClutchCardsRunningDetails, zEntryNameRefusalDetails, zEntryTiebreakerRefusalDetails, zInvitationDailyLimitDetails, zLeagueCodeRefusalDetails, zLeagueMemberRefusalDetails, zPlanFeatureRefusalDetails, zPlanLimitRefusalDetails, zPlayoffTierTooSmallDetails, zProviderSwitchNotReadyDetails, zSquadNameRefusalDetails, zSyncFindingWaiveNoteRefusalDetails } from './generated/hey-api/zod.gen';
+import { zAccountEmailRefusalDetails, zAccountUsernameRefusalDetails, zAdminOverrideNoteRefusalDetails, zClutchCardsRunningDetails, zCurrentPasswordRefusalDetails, zEntryNameRefusalDetails, zEntryTiebreakerRefusalDetails, zInvitationDailyLimitDetails, zLeagueCodeRefusalDetails, zLeagueMemberRefusalDetails, zPlanFeatureRefusalDetails, zPlanLimitRefusalDetails, zPlayoffTierTooSmallDetails, zProviderSwitchNotReadyDetails, zSquadNameRefusalDetails, zSyncFindingWaiveNoteRefusalDetails } from './generated/hey-api/zod.gen';
 
 /** Each listed code's schema; the type keeps it to the codes `ApiErrorDetailsByCode` lists, every one. */
 const API_ERROR_DETAILS: { [C in DetailedErrorCode]: ZodType<ApiErrorDetailsByCode[C]> } = {
@@ -19,6 +19,8 @@ const API_ERROR_DETAILS: { [C in DetailedErrorCode]: ZodType<ApiErrorDetailsByCo
   CONTEST_TIEBREAKER_MISSING: zEntryTiebreakerRefusalDetails,
   CONTEST_TIEBREAKER_NOT_TAKEN: zEntryTiebreakerRefusalDetails,
   CONTEST_TIEBREAKER_OUT_OF_RANGE: zEntryTiebreakerRefusalDetails,
+  CURRENT_PASSWORD_REQUIRED: zCurrentPasswordRefusalDetails,
+  INVALID_CURRENT_PASSWORD: zCurrentPasswordRefusalDetails,
   LEAGUE_ALREADY_MEMBER: zLeagueMemberRefusalDetails,
   LEAGUE_CODE_CONFLICT: zLeagueCodeRefusalDetails,
   LEAGUE_CODE_RESERVED: zLeagueCodeRefusalDetails,

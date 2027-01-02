@@ -100,6 +100,7 @@ const UserProfileUpdateRequestSchema = z.object({
     .describe('Updated last name.'),
   username: UsernameInputSchema.optional().describe('Updated login username, unique across usernames AND emails because login accepts either (409 ACCOUNT_USERNAME_TAKEN). Left out, it is unchanged.'),
   isRootAdmin: z.boolean().optional().describe('Whether the user holds the platform root-admin role after the save. Root admin only (403 otherwise); the platform keeps at least one root admin (409 ACCOUNT_LAST_ROOT_ADMIN), and a demotion revokes the user\'s sessions. Left out, it is unchanged.'),
+  currentPassword: z.string().min(1).max(PASSWORD_MAX_LENGTH).optional().describe('The caller\'s current password. Needed when they change their own email (422 CURRENT_PASSWORD_REQUIRED when left out, 422 INVALID_CURRENT_PASSWORD when wrong); read for nothing else.'),
 }).describe("Profile update payload: every field of one save, written together or not at all (#3132). Sent by the user themselves or by a root admin (access rule A6).");
 export type UserProfileUpdateRequest = z.infer<typeof UserProfileUpdateRequestSchema>;
 

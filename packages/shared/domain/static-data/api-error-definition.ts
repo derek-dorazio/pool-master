@@ -153,6 +153,7 @@ export const API_ERROR_DEFINITIONS = {
   CUP_CROWNED: { code: 'CUP_CROWNED', description: 'The cup has been crowned, so it takes no change.', kind: ApiErrorKind.CONFLICT, retryable: false },
   CUP_CUSTOM_POINTS_INVALID: { code: 'CUP_CUSTOM_POINTS_INVALID', description: 'The league\'s custom cup points are not a valid points table.', kind: ApiErrorKind.VALIDATION, retryable: false },
   CUP_NOT_FOUND: { code: 'CUP_NOT_FOUND', description: 'No cup of the league has the id.', kind: ApiErrorKind.NOT_FOUND, retryable: false },
+  CURRENT_PASSWORD_REQUIRED: { code: 'CURRENT_PASSWORD_REQUIRED', description: 'A person changing their own email sent no current password.', kind: ApiErrorKind.VALIDATION, retryable: false },
   EMAIL_CHANGE_UNDO_ADDRESS_TAKEN: { code: 'EMAIL_CHANGE_UNDO_ADDRESS_TAKEN', description: 'Another account now uses the address an email change would be put back to.', kind: ApiErrorKind.CONFLICT, retryable: false },
   EMAIL_CHANGE_UNDO_LINK_INVALID: { code: 'EMAIL_CHANGE_UNDO_LINK_INVALID', description: 'The email change undo link is unknown, expired or already used.', kind: ApiErrorKind.INVALID_LINK, retryable: false },
   EMAIL_CHANGE_UNDO_RATE_LIMITED: { code: 'EMAIL_CHANGE_UNDO_RATE_LIMITED', description: 'Too many email change undo attempts came from the caller in the window.', kind: ApiErrorKind.RATE_LIMIT, retryable: true },

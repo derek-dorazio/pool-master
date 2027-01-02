@@ -87,16 +87,16 @@ describe('user handlers: the actor and the subject', () => {
 });
 
 describe('user handlers: reads and profile writes', () => {
-  it('updates the caller\'s profile (username and role riding with it) and preferences, answering with the user', async () => {
+  it('updates the caller\'s profile (username and role riding with it) and preferences, answering with the user, and passes the caller\'s own session to the profile save, which keeps it', async () => {
     const fake = userService();
     const handlers = handlersOver(fake);
-    const request = (body: unknown) => stubRequest({ params: { userId: 'me' }, body, authUser: me });
+    const request = (body: unknown) => stubRequest({ params: { userId: 'me' }, body, headers: { cookie }, authUser: me });
 
     const profile = await callHandler(handlers.updateProfile, request({ firstName: 'Ada', username: 'ada', isRootAdmin: false }));
     await callHandler(handlers.updatePreferences, request({ colorScheme: 'DARK' }));
 
     expect(profile.body).toMatchObject({ user: { id: 'user-1' } });
-    expect(fake.updateProfile).toHaveBeenCalledWith(actorOf(me), 'user-1', { firstName: 'Ada', username: 'ada', isRootAdmin: false });
+    expect(fake.updateProfile).toHaveBeenCalledWith(actorOf(me), 'user-1', { firstName: 'Ada', username: 'ada', isRootAdmin: false }, 'refresh-1');
     expect(fake.updatePreferences).toHaveBeenCalledWith(actorOf(me), 'user-1', { colorScheme: 'DARK' });
   });
 

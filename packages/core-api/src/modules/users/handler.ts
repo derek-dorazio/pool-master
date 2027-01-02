@@ -86,6 +86,8 @@ export function createUserHandlers(
         actor,
         subjectOf(actor, request.params.userId),
         request.body,
+        // The caller's own session survives an email change; every other one is revoked.
+        readRefreshCookie(request.headers.cookie),
       );
       return reply.send({ user: toUserDto(user) });
     });

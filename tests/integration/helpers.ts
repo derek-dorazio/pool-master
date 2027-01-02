@@ -1201,6 +1201,9 @@ export const viaMemberWriteRoute: AsyncTestEntryPoint = (work) => viaMemberReque
 /** A job's handler in its one unit of work, as the runner opens it, for a job that takes a row lock (#3555). */
 export const viaJobUnit: AsyncTestEntryPoint = (work) => viaJobHandler(() => asJobUnit(work));
 
+/** The password of a user `createTestUser` made without one of its own. */
+export const TEST_USER_PASSWORD = 'TestPass123';
+
 export async function createTestUser(overrides: {
   email?: string;
   username?: string;
@@ -1218,7 +1221,7 @@ export async function createTestUser(overrides: {
   const [fallbackFirstName = 'Test', ...fallbackLastParts] = fallbackName.split(/\s+/);
   const firstName = overrides.firstName ?? fallbackFirstName;
   const lastName = overrides.lastName ?? (fallbackLastParts.join(' ').trim() || 'User');
-  const passwordHash = await bcrypt.hash(overrides.password ?? 'TestPass123', 10);
+  const passwordHash = await bcrypt.hash(overrides.password ?? TEST_USER_PASSWORD, 10);
 
   const user = await prisma.user.create({
     data: {

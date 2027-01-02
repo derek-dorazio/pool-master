@@ -1779,6 +1779,7 @@ export const enUS = {
     CUP_CROWNED: 'This cup has been crowned, so it can no longer change.',
     CUP_CUSTOM_POINTS_INVALID: 'The custom points are not valid.',
     CUP_NOT_FOUND: 'Cup not found.',
+    CURRENT_PASSWORD_REQUIRED: 'Enter your current password.',
     EMAIL_CHANGE_UNDO_ADDRESS_TAKEN: 'Another account uses that email address now, so it can\'t be put back.',
     EMAIL_CHANGE_UNDO_LINK_INVALID: 'This link has expired or has already been used.',
     EMAIL_CHANGE_UNDO_RATE_LIMITED: 'Too many tries. Wait a minute and try again.',

@@ -10,7 +10,7 @@
  */
 import type { ApiErrorCode } from './api-error-codes';
 import type { AssertTrue } from './assert-never';
-import type { AccountEmailRefusalDetails, AccountUsernameRefusalDetails, AdminOverrideNoteRefusalDetails, ClutchCardsRunningDetails, EntryNameRefusalDetails, EntryTiebreakerRefusalDetails, InvitationDailyLimitDetails, LeagueCodeRefusalDetails, LeagueMemberRefusalDetails, PlanFeatureRefusalDetails, PlanLimitRefusalDetails, PlayoffTierTooSmallDetails, ProviderSwitchNotReadyDetails, SquadNameRefusalDetails, SyncFindingWaiveNoteRefusalDetails } from './generated/hey-api/types.gen';
+import type { AccountEmailRefusalDetails, AccountUsernameRefusalDetails, AdminOverrideNoteRefusalDetails, ClutchCardsRunningDetails, CurrentPasswordRefusalDetails, EntryNameRefusalDetails, EntryTiebreakerRefusalDetails, InvitationDailyLimitDetails, LeagueCodeRefusalDetails, LeagueMemberRefusalDetails, PlanFeatureRefusalDetails, PlanLimitRefusalDetails, PlayoffTierTooSmallDetails, ProviderSwitchNotReadyDetails, SquadNameRefusalDetails, SyncFindingWaiveNoteRefusalDetails } from './generated/hey-api/types.gen';
 
 export interface ApiErrorDetailsByCode {
   ACCOUNT_EMAIL_TAKEN: AccountEmailRefusalDetails;
@@ -20,6 +20,8 @@ export interface ApiErrorDetailsByCode {
   CONTEST_TIEBREAKER_MISSING: EntryTiebreakerRefusalDetails;
   CONTEST_TIEBREAKER_NOT_TAKEN: EntryTiebreakerRefusalDetails;
   CONTEST_TIEBREAKER_OUT_OF_RANGE: EntryTiebreakerRefusalDetails;
+  CURRENT_PASSWORD_REQUIRED: CurrentPasswordRefusalDetails;
+  INVALID_CURRENT_PASSWORD: CurrentPasswordRefusalDetails;
   LEAGUE_ALREADY_MEMBER: LeagueMemberRefusalDetails;
   LEAGUE_CODE_CONFLICT: LeagueCodeRefusalDetails;
   LEAGUE_CODE_RESERVED: LeagueCodeRefusalDetails;
@@ -64,6 +66,8 @@ const DETAILED_ERROR_CODES: Readonly<Record<DetailedErrorCode, true>> = {
   CONTEST_TIEBREAKER_MISSING: true,
   CONTEST_TIEBREAKER_NOT_TAKEN: true,
   CONTEST_TIEBREAKER_OUT_OF_RANGE: true,
+  CURRENT_PASSWORD_REQUIRED: true,
+  INVALID_CURRENT_PASSWORD: true,
   LEAGUE_ALREADY_MEMBER: true,
   LEAGUE_CODE_CONFLICT: true,
   LEAGUE_CODE_RESERVED: true,
