@@ -2153,10 +2153,6 @@ export const enUS = {
     CONTEST_SQUARES_SINGLE_EVENT: {
       contestSetup: 'A squares contest is played on one game, so it can’t take another event.',
     },
-    CONTEST_TIEBREAKER_MISSING: {
-      bracketEntry: 'Enter your tiebreaker, the total {{scoreUnit}} of the final, before you submit.',
-      pickEm: 'Enter your tiebreaker, the total {{scoreUnit}} of the tiebreaker {{match}}, before you submit.',
-    },
     INTERNAL_ERROR: {
       eventTiers: 'The tiers may have saved, but placing the field in them failed. Save again to finish.',
     },
@@ -2174,10 +2170,6 @@ export const enUS = {
     },
     PREDICTION_TEAM_NOT_IN_GAME: {
       bracketEntry: 'That {{participant}} can’t reach this {{match}} in your bracket any more. Your bracket has been refreshed.',
-    },
-    PREDICTION_WEEK_INCOMPLETE: {
-      bracketEntry: 'Every {{match}} needs a pick before your bracket can be submitted.',
-      pickEm: 'Every {{match}} needs a pick before this week can be submitted.',
     },
   },
   word: {
@@ -4511,7 +4503,6 @@ export const enUS = {
       picksSubmitted: 'Picks submitted',
       tiebreakerSaved: 'Tiebreaker saved',
       entryNameSaved: 'Entry name saved',
-      pickEmSubmitFailed: 'We could not submit this week. Please try again.',
       pickEmYourPickLocks: 'your pick locks at the time on its game',
       pickEmEachPickLocks: 'each pick locks at the time on its game',
       pickEmMissedNothing: 'Not submitted before entries closed · scores nothing',
@@ -4544,8 +4535,6 @@ export const enUS = {
       // A bracket entry.
       bracketLoading: 'Loading bracket...',
       bracketLoadFailed: "We couldn't load this bracket.",
-      bracketSubmitFailed: 'We could not submit this bracket. Please try again.',
-      bracketPickEvery: 'Pick every {{match}} to submit: {{n}} still to pick.',
       bracketOpenUntil: 'Open until {{closes}}',
       bracketHelp: 'Pick the winner of each {{match}}. A later {{match}} offers the {{participants}} you picked to get there, and changing a pick clears the later picks that depended on it. Picks lock at {{closes}}.',
       bracketEmptySeat: 'Empty seat',
@@ -4760,9 +4749,6 @@ export const enUS = {
       drawTitle: 'Run the draw?',
       drawFailed: 'We could not run the draw. Please try again.',
       nameLabel: 'Entry name',
-      nameSaving: 'Saving...',
-      nameSave: 'Save name',
-      nameCancel: 'Cancel',
       // The picks page preview.
       previewFailed: 'We could not draw the picks page. Please try again.',
       previewDrawing: 'Drawing the picks page...',
@@ -4842,13 +4828,7 @@ export const enUS = {
       scoringCorrectPickRange: 'Points for a correct pick must be a whole number in range.',
       // A pick'em week's lines.
       weekTiebreakerLabel: 'Tiebreaker · total {{unit}}, {{matchup}}',
-      weekRankEvery: 'Rank every pick from 1 to {{total}}: {{missing}} still to rank.',
-      weekUseOnce: 'Use each value from 1 to {{total}} once.',
-      weekPickOne: 'Pick one team to submit.',
-      weekPickEvery: 'Pick every game to submit: {{n}} still to pick.',
       previewChooseEvent: 'Choose an event to preview its picks page.',
-      finishEnterTiebreaker: 'Enter your tiebreaker to submit.',
-      finishSubmitClosed: 'Submitting is closed.',
       roundsComplete: '{{round}} — Complete',
       roundsInProgress: '{{round}} — In Progress',
       // Creating a contest: its formats and form errors.
