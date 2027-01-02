@@ -65,6 +65,7 @@ describe('League › Contest types', () => {
     expect(within(football).getByText('Football')).toBeInTheDocument();
     expect(within(football).getByText('NFL')).toBeInTheDocument();
     const tiered = within(football).getByTestId('contest-type-nfl-nfl-tiered-doubling');
+    expect(within(tiered).getByText('Tiered')).toBeInTheDocument();
     expect(tiered).toHaveTextContent('nfl-tiered-doubling name');
     expect(tiered).toHaveTextContent('nfl-tiered-doubling description.');
     expect(within(tiered).getByTestId('contest-type-nfl-nfl-tiered-doubling-variations')).toHaveTextContent('nfl-tiered-doubling-upset-bonus name');
