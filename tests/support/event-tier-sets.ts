@@ -55,7 +55,10 @@ export interface TierByHand {
  * profile's (`createDefaultTiers`), never a fixture's own. Answers each tier's id by its key.
  */
 export async function defineTiersByHand(prisma: PrismaClient, slot: TierSetSlot, tiers: readonly TierByHand[]): Promise<Map<string, string>> {
-  await seedUnit(prisma, async () => adaptersOver(prisma).sportEventSlotTiers.replace(slot.id, tiers, null));
+  await seedUnit(prisma, async () => {
+    const { sportEventSlotTiers } = adaptersOver(prisma);
+    await sportEventSlotTiers.replace(slot.id, { existing: await sportEventSlotTiers.findBySlot(slot.id, TierSetKind.FIELD), tiers, ownGroups: null });
+  });
   const rows = await prisma.sportEventSlotTier.findMany({ where: { sportEventSlotId: slot.id, setKind: TierSetKind.FIELD }, select: { id: true, tierKey: true } });
   return new Map(rows.map((row) => [row.tierKey, row.id]));
 }

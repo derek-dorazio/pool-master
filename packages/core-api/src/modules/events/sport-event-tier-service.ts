@@ -100,7 +100,7 @@ import { standingOverridesToWrite } from '../admin-overrides/scope-locks';
 import type { OverrideFindings } from '../ingestion/findings/override-findings';
 import { handFactSourceOf } from './admin-entry-source';
 import { ValuationOverrides } from './valuation-overrides';
-import { requireYearOpen, yearChangeRefusalOf, type ChampionshipYearFrozenRead } from '../championship/year-open';
+import { requireYearOpen, yearChangeRefusalOf, yearClosedRefusal, type ChampionshipYearFrozenRead } from '../championship/year-open';
 
 /** One field row's place in a tier. */
 export interface TierPlacement {
@@ -190,12 +190,22 @@ export type SyncedFieldValuation =
  * The field grid's tier moves go through this too, so there is one lock rule.
  */
 export function assertTierSetEditable(event: SportEventRow, slot: Pick<SportEventTierSlot, 'isTierSetSlot' | 'locksAt'>, now: Date): void {
-  if (!isTierSetEditable(event, slot, now)) {
-    throw new CodedError('SPORT_EVENT_TIERS_LOCKED', slot.isTierSetSlot
-        ? `Sport event ${event.id} has been released for contests, so its tiers and prices are locked.`
-        : `Sport event ${event.id}'s slot has locked, so its tiers and prices are fixed.`);
-  }
+  if (!isTierSetEditable(event, slot, now)) throw tierSetLocked(event, slot);
 }
+
+/** The 409 SPORT_EVENT_TIERS_LOCKED refusal of a locked set, in its log's words. */
+function tierSetLocked(event: SportEventRow, slot: Pick<SportEventTierSlot, 'isTierSetSlot'>): CodedError<'SPORT_EVENT_TIERS_LOCKED'> {
+  return new CodedError('SPORT_EVENT_TIERS_LOCKED', slot.isTierSetSlot
+    ? `Sport event ${event.id} has been released for contests, so its tiers and prices are locked.`
+    : `Sport event ${event.id}'s slot has locked, so its tiers and prices are fixed.`);
+}
+
+/** The error `replaceTiers` refuses with, for each reason `SlotTierChange.changeRefusal` gives. */
+const TIERS_REFUSAL_ERROR: Record<EventTiersRefusal, (at: { event: SportEventRow; slot: SportEventTierSlot }) => CodedError> = {
+  [EventTiersRefusal.CHAMPIONSHIP_YEAR_CLOSED]: ({ event }) => yearClosedRefusal(`sport event ${event.id}`),
+  [EventTiersRefusal.SPORT_EVENT_TIERS_LOCKED]: ({ event, slot }) => tierSetLocked(event, slot),
+  [EventTiersRefusal.SPORT_EVENT_TIERS_BY_RANGES]: ({ event }) => new CodedError('SPORT_EVENT_TIERS_BY_RANGES', `Sport event ${event.id}'s league places its field in tiers by ranges, so its tiers have nothing to set.`),
+};
 
 /** 409 SPORT_EVENT_HAS_NO_SLOT: an event covering no Season slot has no set to tier or price. */
 export function requireTierSetSlot(sportEventId: string, slot: SportEventTierSlot | undefined): SportEventTierSlot {
@@ -814,16 +824,9 @@ export class SportEventTierService {
    * `tierLayout`).
    */
   async getTierSettings(sportEventId: string, seasonSlotId: string): Promise<SlotTierValues> {
-    const { event, slot } = await this.requireSet(sportEventId, seasonSlotId);
-    const [profile, tiers, yearFrozen] = await Promise.all([
-      this.requirePlatformTierProfile(event),
-      this.deps.tiers.findBySlot(slot.id, TierSetKind.FIELD),
-      this.deps.years.isFrozen({ sportEventId }),
-    ]);
-    const changeRefusal = yearChangeRefusalOf(yearFrozen)
-      ?? (isTierSetEditable(event, slot, this.deps.now()) ? null : EventTiersRefusal.SPORT_EVENT_TIERS_LOCKED)
-      ?? (profile.type === TierProfileType.RANGES ? EventTiersRefusal.SPORT_EVENT_TIERS_BY_RANGES : null);
-    const { layout } = slotLayoutOf(profile, slot.ownGroups);
+    const { slot, profile, changeRefusal } = await this.tierChangeOf(sportEventId, seasonSlotId);
+    const tiers = await this.deps.tiers.findBySlot(slot.id, TierSetKind.FIELD);
+    const layout = slotLayoutOf(profile, slot.ownGroups);
     return {
       tierCount: tiers.length,
       changeRefusal,
@@ -831,6 +834,22 @@ export class SportEventTierService {
         ? { tierSize: null, lastTier: null, lastTierMax: null }
         : { tierSize: layout.tierSize, lastTier: layout.lastTier, lastTierMax: lastTierMaxOf(layout) }),
     };
+  }
+
+  /**
+   * The slot's set with its league's tier profile, and whether its tiers take a change now: the one
+   * check the form's read answers and `replaceTiers` refuses by, so neither says what the other
+   * does not (#3289). The closed year first, then the lock, then ranges. 404 and 409 as `requireSet`.
+   */
+  private async tierChangeOf(sportEventId: string, seasonSlotId?: string): Promise<SlotTierChange> {
+    const { event, slot } = await this.requireSet(sportEventId, seasonSlotId);
+    const [profile, yearFrozen] = await Promise.all([this.requirePlatformTierProfile(event), this.deps.years.isFrozen({ sportEventId })]);
+    const changeRefusal = yearChangeRefusalOf(yearFrozen)
+      ?? (isTierSetEditable(event, slot, this.deps.now()) ? null : EventTiersRefusal.SPORT_EVENT_TIERS_LOCKED);
+    if (changeRefusal !== null) return { event, slot, profile, changeRefusal };
+    return profile.type === TierProfileType.RANGES
+      ? { event, slot, profile, changeRefusal: EventTiersRefusal.SPORT_EVENT_TIERS_BY_RANGES }
+      : { event, slot, profile, changeRefusal: null };
   }
 
   /**
@@ -862,11 +881,16 @@ export class SportEventTierService {
     tiers: SlotTiers;
     admin: { userId: string };
   }): Promise<void> {
-    const { event, slot, standing } = await this.requireEditableSetWithOverrides(input.sportEventId, input.seasonSlotId);
-    const profile = await this.requirePlatformTierProfile(event);
-    if (profile.type === TierProfileType.RANGES) throw new CodedError('SPORT_EVENT_TIERS_BY_RANGES', `Sport event ${event.id}'s league places its field in tiers by ranges, so its tiers have nothing to set.`);
+    // Takes the event's lock first, so nothing read below moves before the write.
+    const standing = await standingOverridesToWrite(this.deps.overrides, VALUATION_FACTS, { sportEventId: input.sportEventId });
+    const { event, slot, profile, changeRefusal } = await this.tierChangeOf(input.sportEventId, input.seasonSlotId);
+    if (changeRefusal !== null) {
+      this.deps.logger?.warn({ sportEventId: event.id, sportEventSlotId: slot.id, changeRefusal }, 'Refused a change to a slot\'s tiers');
+      throw TIERS_REFUSAL_ERROR[changeRefusal]({ event, slot });
+    }
     const ownGroups = ownGroupsOf(profile, input.tiers);
-    const tiers = tiersOfCount(await this.deps.tiers.findBySlot(slot.id, TierSetKind.FIELD), input.tiers.tierCount);
+    const existing = await this.deps.tiers.findBySlot(slot.id, TierSetKind.FIELD);
+    const tiers = tiersOfCount(existing, input.tiers.tierCount);
     const dropped = await this.droppedHandPlacements(slot, tiers);
     // A save that ends no hand placement closes nothing and resolves nothing.
     if (dropped.length > 0) {
@@ -877,7 +901,7 @@ export class SportEventTierService {
       })));
       await this.deps.overrideFindings.resolveOfClosedOverrides(dropped.map(({ overrideId }) => overrideId));
     }
-    await this.deps.tiers.replace(slot.id, tiers, ownGroups);
+    await this.deps.tiers.replace(slot.id, { existing, tiers, ownGroups });
     // The new tiers, any closed hand placement and the placing below move the field once.
     await this.fieldVersions.record([slot.sportEventId]);
     this.deps.logger?.info(
@@ -1327,6 +1351,12 @@ export interface SlotTierValues {
   changeRefusal: EventTiersRefusal | null;
 }
 
+/** A slot's set as a change to its tiers meets it (`tierChangeOf`): what it is laid out by, and why it takes no change now, null when it does. */
+type SlotTierChange = { event: SportEventRow; slot: SportEventTierSlot } & (
+  | { profile: Extract<PlatformTierProfile, { type: 'EQUAL_GROUPS' }>; changeRefusal: null }
+  | { profile: PlatformTierProfile; changeRefusal: EventTiersRefusal }
+);
+
 /** A hand placement a tier replace drops (#3287): the row, and the tier it was placed in. */
 export interface DroppedHandPlacement {
   sportEventParticipantId: string;
@@ -1380,8 +1410,7 @@ function tierPlacements(
   firstSource: FieldOrderBasis,
   source: ValuationSource,
 ): { placements: TierAssignment[]; tierSettings: SlotTierSettings } {
-  const { layout, isSlotsOwn } = slotLayoutOf(profile, slot.ownGroups);
-  const { tierIndexes, spread } = placeByLayout(layout, tiers.length, ordered.map((entry) => fieldOrderValue({ ...entry, name: '' }, firstSource)), isSlotsOwn);
+  const { tierIndexes, spread } = placeByLayout(slotLayoutOf(profile, slot.ownGroups), tiers.length, ordered.map((entry) => fieldOrderValue({ ...entry, name: '' }, firstSource)));
   return {
     placements: ordered.map((entry, index) => {
       const tierIndex = itemAt(tierIndexes, index, 'tier placement');

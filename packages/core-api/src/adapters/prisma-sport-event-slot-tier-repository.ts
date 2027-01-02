@@ -10,7 +10,6 @@ import type { SportEventSetSlot, SportEventSlotTierCreate, SportEventSlotTierDef
 import { IN_FIELD_STATUS, lastTierMaxOf, PlatformTierProfileLastTier, TierSetKind, type SlotOwnGroups, type SportEventSlotTier } from '@poolmaster/shared/domain';
 import type { ClientFor } from '../composition/model-owners';
 import { forgettingReads, memoizedReadGroups, memoizedReadMany, ReadMemoKey, type ReadMemoPrefix } from '../core/request-read-memo';
-import { FIELD_SET } from './field-tier-set';
 
 /** Where a set's tier rows are remembered for the request, by its kind: the player rows under the team rows' prefix. */
 const SLOT_TIERS_MEMO_KEY = {
@@ -105,7 +104,7 @@ export class PrismaSportEventSlotTierRepository implements SportEventSlotTierRep
     }));
   }
 
-  async replace(sportEventSlotId: string, tiers: readonly SportEventSlotTierDefinition[], ownGroups: SlotOwnGroups | null): Promise<void> {
+  async replace(sportEventSlotId: string, { existing, tiers, ownGroups }: Parameters<SportEventSlotTierRepository['replace']>[1]): Promise<void> {
     const keep = new Set(tiers.map((tier) => tier.tierKey));
     await forgettingReads([ReadMemoKey.sportEventSlotTiers, ReadMemoKey.sportEventSetSlots], () => this.prisma.$transaction(async (tx) => {
       await tx.sportEventSlot.update({
@@ -114,7 +113,6 @@ export class PrismaSportEventSlotTierRepository implements SportEventSlotTierRep
           ? { tierSize: null, lastTier: null, lastTierMax: null }
           : { tierSize: ownGroups.tierSize, lastTier: ownGroups.lastTier, lastTierMax: lastTierMaxOf(ownGroups) },
       });
-      const existing = await tx.sportEventSlotTier.findMany({ where: { sportEventSlotId, ...FIELD_SET } });
       const existingByKey = new Map(existing.map((tier) => [tier.tierKey, tier]));
       const removed = existing.filter((tier) => !keep.has(tier.tierKey));
       const changed = tiers.flatMap((tier) => {

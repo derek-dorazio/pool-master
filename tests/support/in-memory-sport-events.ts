@@ -1352,13 +1352,12 @@ export class InMemorySportEvents {
       createMany: async (tiers) => {
         for (const tier of tiers) this.tierRows.push(stamp({ id: this.id('tier'), ...tier }));
       },
-      replace: async (sportEventSlotId, tiers, ownGroups) => {
+      replace: async (sportEventSlotId, { existing, tiers, ownGroups }) => {
         if (ownGroups === null) this.slotOwnGroups.delete(sportEventSlotId);
         else this.slotOwnGroups.set(sportEventSlotId, ownGroups);
-        const existing = this.tierRows.filter((row) => row.sportEventSlotId === sportEventSlotId);
         const keep = new Set(tiers.map((tier) => tier.tierKey));
         for (const tier of tiers) {
-          const row = existing.find((candidate) => candidate.tierKey === tier.tierKey);
+          const row = this.tierRows.find((candidate) => candidate.sportEventSlotId === sportEventSlotId && candidate.tierKey === tier.tierKey);
           if (row) Object.assign(row, tier);
           else this.tierRows.push(stamp({ id: this.id('tier'), sportEventSlotId, ...tier }));
         }

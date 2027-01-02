@@ -7,7 +7,7 @@
 import { CALCULATED_TIERS } from '../../support/calculated-writes';
 import { samePriceForEverySize } from '../../support/budget-pricing';
 import { randomUUID } from 'node:crypto';
-import { PlatformTierProfileLastTier, SportEventParticipantStatus, TierSetKind, TierSpread, ValuationSource, type SportEventTierSlot } from '@poolmaster/shared/domain';
+import { PlatformTierProfileLastTier, SportEventParticipantStatus, TierSetKind, TierSpread, ValuationSource, type SlotOwnGroups, type SportEventTierSlot } from '@poolmaster/shared/domain';
 import { ADMIN_FIELD_FACTS } from '../../support/fed-facts';
 import { InMemorySportEvents } from '../../support/in-memory-sport-events';
 import { setupIntegrationTests, teardownIntegrationTests } from '../helpers';
@@ -471,6 +471,9 @@ describeRepositoryContract<SportEventsWorld>(
 
     describe('SportEventSlotTierRepository.replace', () => {
       const groupsOfFour = { tierSize: 4, lastTier: PlatformTierProfileLastTier.ALL_REMAINING };
+      /** As the service calls it: with the tiers the slot has, read first. */
+      const replaceTiers = async (w: SportEventsWorld, slotId: string, tiers: Parameters<SportEventsWorld['tiers']['replace']>[1]['tiers'], ownGroups: SlotOwnGroups | null) =>
+        w.tiers.replace(slotId, { existing: await w.tiers.findBySlot(slotId, TierSetKind.FIELD), tiers, ownGroups });
 
       it('keeps the slot\'s own tier size and last-tier rule as given, a cap only with a capped last tier, and keeps none when given none (#3289)', async () => {
         const w = world();
@@ -479,7 +482,7 @@ describeRepositoryContract<SportEventsWorld>(
         const capped = { tierSize: 3, lastTier: PlatformTierProfileLastTier.CAPPED, lastTierMax: 6 };
         const kept = [];
         for (const groups of [capped, groupsOfFour, null]) {
-          await w.tiers.replace(slot.id, [{ tierKey: 'T1', tierNumber: 1 }], groups);
+          await replaceTiers(w, slot.id, [{ tierKey: 'T1', tierNumber: 1 }], groups);
           kept.push((await setSlotOf(w, event)).ownGroups);
         }
         expect(kept).toEqual([capped, groupsOfFour, null]);
@@ -492,7 +495,7 @@ describeRepositoryContract<SportEventsWorld>(
         const slot = await setSlotOf(w, event);
         const before = await tiersIn(w, slot.id, 3);
         await w.valuations.assignTiers(slot, [handPlace(rowOf('Amy'), before.get('T3') ?? '', 1), handPlace(rowOf('Bob'), before.get('T1') ?? '', 1)]);
-        await w.tiers.replace(slot.id, [{ tierKey: 'T1', tierNumber: 2 }, { tierKey: 'NEW', tierNumber: 1 }], null);
+        await replaceTiers(w, slot.id, [{ tierKey: 'T1', tierNumber: 2 }, { tierKey: 'NEW', tierNumber: 1 }], null);
         const after = await w.tiers.findBySlot(slot.id, TierSetKind.FIELD);
         expect(after.map((tier) => [tier.tierKey, tier.tierNumber])).toEqual([['NEW', 1], ['T1', 2]]);
         expect(after.find((tier) => tier.tierKey === 'T1')?.id).toBe(before.get('T1'));
@@ -513,7 +516,7 @@ describeRepositoryContract<SportEventsWorld>(
         await tiersIn(w, slot.id, 2);
         const otherTiers = await tiersIn(w, otherSlot.id, 2);
         await w.valuations.assignTiers(otherSlot, [handPlace(other.rowOf('Bob'), otherTiers.get('T2') ?? '', 1)]);
-        await w.tiers.replace(slot.id, [{ tierKey: 'NEW', tierNumber: 1 }], groupsOfFour);
+        await replaceTiers(w, slot.id, [{ tierKey: 'NEW', tierNumber: 1 }], groupsOfFour);
         expect((await w.tiers.findBySlot(otherSlot.id, TierSetKind.FIELD)).map((tier) => [tier.tierKey, tier.tierNumber, tier.id])).toEqual([['T1', 1, otherTiers.get('T1')], ['T2', 2, otherTiers.get('T2')]]);
         expect((await w.valuations.findBySlot(otherSlot.id, TierSetKind.FIELD)).map((row) => [row.sportEventParticipantId, row.sportEventSlotTierId, row.tierOrderIndex])).toEqual([[other.rowOf('Bob'), otherTiers.get('T2'), 1]]);
         expect([(await setSlotOf(w, mine.event)).ownGroups, (await setSlotOf(w, other.event)).ownGroups]).toEqual([groupsOfFour, null]);
@@ -526,7 +529,7 @@ describeRepositoryContract<SportEventsWorld>(
         const slot = await setSlotOf(w, event);
         const before = await tiersIn(w, slot.id, 2);
         await w.valuations.assignTiers(slot, [handPlace(rowOf('Amy'), before.get('T2') ?? '', 1)]);
-        await w.tiers.replace(slot.id, [{ tierKey: 'T1', tierNumber: 1 }], null);
+        await replaceTiers(w, slot.id, [{ tierKey: 'T1', tierNumber: 1 }], null);
         const [row] = await w.valuations.findBySlot(slot.id, TierSetKind.FIELD);
         expect({ tier: row.sportEventSlotTierId, order: row.tierOrderIndex, source: row.tierAssignedSource }).toEqual({ tier: null, order: null, source: null });
       });

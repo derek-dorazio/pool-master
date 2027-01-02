@@ -401,14 +401,19 @@ describe('SportEventTierService — a slot\'s own tiers (#3289)', () => {
     expect(await previewed(1)).toEqual([{ sportEventParticipantId: rowOf('p-01'), tierKey: 'tier-2' }]);
   });
 
-  it('answers why its tiers take no change: locked once released, its championship year closed, or a league whose ranges place the field, which has no size to show', async () => {
+  it('refuses a change with the very reason the settings read gives: its championship year closed, then locked once released, then a league whose ranges place the field, which has no size to show', async () => {
     const released = setup(SportEventStatus.SCHEDULED);
-    const closed = setup();
+    const closed = setup(SportEventStatus.SCHEDULED);
     const { store, service } = setup();
     const league = store.addLeagueWithRangesTierProfile([{ tierNumber: 1, fromValue: 1, toValue: 2 }, { tierNumber: 2, fromValue: 3, toValue: null }], [FieldOrderBasis.SEED]);
     const playoff = store.addSlottedEvent({ status: SportEventStatus.DRAFT, sport: Sport.FOOTBALL, sportLeagueId: league.id });
     await service.createDefaultTiers(league, [playoff.id]);
-    const settingsOf = (from: SportEventTierService, inStore: InMemorySportEvents, eventId: string) => from.getTierSettings(eventId, inStore.tierSetSlotOf(eventId).seasonSlotId);
+    const settingsOf = async (from: SportEventTierService, inStore: InMemorySportEvents, sportEventId: string) => {
+      const settings = await from.getTierSettings(sportEventId, inStore.tierSetSlotOf(sportEventId).seasonSlotId);
+      await expect(from.replaceTiers({ sportEventId, admin: ADMIN, tiers: slotTiers(3, 3) })).rejects.toMatchObject({ code: settings.changeRefusal });
+      return settings;
+    };
+    // Released as well as in a closed year: the year is the reason given.
     const closedYear = new SportEventTierService({ years: FROZEN_CHAMPIONSHIP_YEARS, ...overrideDepsOf(closed.store).wiring,
       now: () => new Date(), sportEvents: closed.store.sportEventRepo(), tiers: closed.store.tierRepo(), setSlots: closed.store.setSlots(), valuations: closed.store.valuationRepo(), seasonTeams: closed.store.seasonTeams(), ...UNCONTENDED_EVENT_ROWS, field: closed.store.fieldRepo(), eventGames: closed.store.eventGames(), participants: closed.store.participantRepo(), platformTierProfiles: closed.store.platformTierProfileRepo(), sportLeagues: closed.store.sportLeagueRepo(), pricingProfileDefinitions, ratings: closed.store.ratingRepo() });
 
@@ -677,7 +682,7 @@ describe('SportEventTierService — assignment', () => {
     expect(outOfTiers).toHaveLength(3);
     expect(outOfTiers.every((row) => row.tierAssignedSource === 'AUTO_ODDS')).toBe(true);
     expect(store.tierSetSlotOf(event.id).tierLayout).toEqual({
-      platformTierProfileId: league.platformTierProfileId, type: 'EQUAL_GROUPS', tierCount: 3, tierSize: 2, spread: 'FIXED_SIZE', lastTier: 'CAPPED', lastTierMax: 2,
+      platformTierProfileId: league.platformTierProfileId, type: 'EQUAL_GROUPS', tierSize: 2, spread: 'FIXED_SIZE', lastTier: 'CAPPED', lastTierMax: 2,
     });
     const slot = store.tierSetSlotOf(event.id);
     await expect(store.sportEventRepo().countUntieredActiveParticipants(slot)).resolves.toBe(0);

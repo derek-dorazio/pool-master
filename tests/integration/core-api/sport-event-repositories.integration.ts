@@ -615,13 +615,14 @@ describe('SportEventSlotTierRepository and valuations', () => {
     await createTierRows(tiers, (await slotOf(event)).id, [...TIERS, { tierKey: 'tier-3', tierNumber: 3 }]);
     await field.createMany(event.id, [{ participantId: ana.id }]);
     const [entry] = await field.findBySportEvent(event.id);
-    const tier3 = (await tiers.findBySlot((await slotOf(event)).id, TierSetKind.FIELD))[2];
+    const existing = await tiers.findBySlot((await slotOf(event)).id, TierSetKind.FIELD);
+    const tier3 = existing[2];
     await valuations.assignTiers(await slotOf(event), [{ sportEventParticipantId: entry.id, sportEventSlotTierId: tier3.id, tierOrderIndex: 4 }]);
 
-    await tiers.replace((await slotOf(event)).id, [
+    await tiers.replace((await slotOf(event)).id, { existing, tiers: [
       { tierKey: 'tier-1', tierNumber: 2 },
       { tierKey: 'tier-2', tierNumber: 1 },
-    ], null);
+    ], ownGroups: null });
 
     const after = await tiers.findBySlot((await slotOf(event)).id, TierSetKind.FIELD);
     expect(after.map((tier) => [tier.tierKey, tier.tierNumber])).toEqual([['tier-2', 1], ['tier-1', 2]]);
@@ -636,10 +637,10 @@ describe('SportEventSlotTierRepository and valuations', () => {
     await createTierRows(tiers, (await slotOf(event)).id, TIERS);
     await field.createMany(event.id, [{ participantId: ana.id }]);
     const [entry] = await field.findBySportEvent(event.id);
-    const [, tier2] = await tiers.findBySlot((await slotOf(event)).id, TierSetKind.FIELD);
-    await valuations.assignTiers(await slotOf(event), [{ sportEventParticipantId: entry.id, sportEventSlotTierId: tier2.id, tierOrderIndex: 1 }]);
+    const existing = await tiers.findBySlot((await slotOf(event)).id, TierSetKind.FIELD);
+    await valuations.assignTiers(await slotOf(event), [{ sportEventParticipantId: entry.id, sportEventSlotTierId: existing[1].id, tierOrderIndex: 1 }]);
 
-    await tiers.replace((await slotOf(event)).id, [TIERS[0]], null);
+    await tiers.replace((await slotOf(event)).id, { existing, tiers: [TIERS[0]], ownGroups: null });
 
     await expect(valuations.findBySlot((await slotOf(event)).id, TierSetKind.FIELD)).resolves.toEqual([expect.objectContaining({ sportEventSlotTierId: null, tierAssignedSource: null })]);
     await expect(repos().events.countUntieredActiveParticipants(await slotOf(event))).resolves.toBe(1);
@@ -756,10 +757,11 @@ describe('SportEventSlotTierRepository and valuations', () => {
     await createTierRows(tiers, (await slotOf(event)).id, TIERS);
     await field.createMany(event.id, [{ participantId: ana.id }, { participantId: ben.id }]);
     const [first, second] = await field.findBySportEvent(event.id);
-    const [tier1] = await tiers.findBySlot((await slotOf(event)).id, TierSetKind.FIELD);
+    const existing = await tiers.findBySlot((await slotOf(event)).id, TierSetKind.FIELD);
+    const [tier1] = existing;
     const profile = await getPrisma().platformTierProfile.findFirstOrThrow({ where: { type: 'EQUAL_GROUPS' }, orderBy: { code: 'asc' } });
 
-    await tiers.replace((await slotOf(event)).id, TIERS, { tierSize: 1, lastTier: 'CAPPED', lastTierMax: 7 });
+    await tiers.replace((await slotOf(event)).id, { existing, tiers: TIERS, ownGroups: { tierSize: 1, lastTier: 'CAPPED', lastTierMax: 7 } });
 
     await valuations.assignSlotTiers({ write: CALCULATED_TIERS,
       slot: await slotOf(event),

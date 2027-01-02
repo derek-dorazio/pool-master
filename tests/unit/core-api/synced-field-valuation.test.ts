@@ -154,7 +154,7 @@ describe('SyncedFieldValuationService — a field sync makes tiers and prices on
     await valuation.value(event.id);
 
     expect(store.tierSetSlotOf(event.id).tierLayout).toEqual({
-      platformTierProfileId: IN_MEMORY_PLATFORM_TIER_PROFILE_ID, type: 'EQUAL_GROUPS', tierCount: 6, tierSize: null, spread: 'EVEN', lastTier: 'ALL_REMAINING',
+      platformTierProfileId: IN_MEMORY_PLATFORM_TIER_PROFILE_ID, type: 'EQUAL_GROUPS', tierSize: null, spread: 'EVEN', lastTier: 'ALL_REMAINING',
     });
   });
 

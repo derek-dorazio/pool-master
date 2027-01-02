@@ -2028,8 +2028,10 @@ export interface SportEventSlotTierRepository {
    * Replaces a slot's tiers with `tiers`, keyed by tierKey, and its own tier size and last-tier
    * rule with `ownGroups` (#3289; null to follow its league's tier profile), all or none.
    * Valuations on a removed tier lose their tier, which the tiering calculation then places again.
+   * `existing`: the slot's tiers as the caller read them under the event's lock (`findBySlot`), so
+   * they are not read again.
    */
-  replace(sportEventSlotId: string, tiers: readonly SportEventSlotTierDefinition[], ownGroups: SlotOwnGroups | null): Promise<void>;
+  replace(sportEventSlotId: string, change: { existing: readonly SportEventSlotTier[]; tiers: readonly SportEventSlotTierDefinition[]; ownGroups: SlotOwnGroups | null }): Promise<void>;
   /** Valuations placed in each tier of these slots' sets of the kinds asked, with the tier's slot and set kind, in one grouped read; a tier with none is left out. */
   countValuations(sportEventSlotIds: readonly string[], setKinds: readonly TierSetKind[]): Promise<TierPlacementCount[]>;
   /**

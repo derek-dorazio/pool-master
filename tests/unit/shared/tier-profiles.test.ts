@@ -103,8 +103,8 @@ describe('placeByLayout, equal groups — a field in its league\'s tier layout',
   });
 
   it('holds a slot\'s own tier size however few are in the field, where a profile\'s gives way to an even spread, the slot\'s own cap still holding the last tier', () => {
-    expect(sizes(placeByLayout({ ...SIX_OF_TEN, tierSize: 8 }, 4, unvalued(22), true).tierIndexes, 4).inTier).toEqual([8, 8, 6, 0]);
-    const capped = placeByLayout({ ...SIX_OF_TEN_CAPPED, tierSize: 5 }, 6, unvalued(72), true);
+    expect(sizes(placeByLayout(slotLayoutOf(SIX_OF_TEN, { tierSize: 8, lastTier: PlatformTierProfileLastTier.ALL_REMAINING }), 4, unvalued(22)).tierIndexes, 4).inTier).toEqual([8, 8, 6, 0]);
+    const capped = placeByLayout(slotLayoutOf(SIX_OF_TEN, { tierSize: 5, lastTier: PlatformTierProfileLastTier.CAPPED, lastTierMax: 15 }), 6, unvalued(72));
 
     expect(sizes(capped.tierIndexes, 6)).toEqual({ inTier: [5, 5, 5, 5, 5, 15], inNone: 32 });
     expect([capped.spread, capped.tierSize]).toEqual(['FIXED_SIZE', 5]);
@@ -183,7 +183,7 @@ describe('the equal-groups layout schemas and SlotTierLayoutSchema', () => {
   });
 
   it('reads back a slot\'s recorded layout with the profile it came from, by id', () => {
-    const recorded = { platformTierProfileId: PROFILE_ID, ...SIX_OF_TEN_CAPPED, spread: TierSpread.FIXED_SIZE };
+    const recorded = { platformTierProfileId: PROFILE_ID, type: TierProfileType.EQUAL_GROUPS, ...CAPPED_EIGHTS, spread: TierSpread.FIXED_SIZE };
 
     expect(SlotTierLayoutSchema.parse(recorded)).toEqual(recorded);
   });
@@ -201,18 +201,19 @@ describe('the equal-groups layout schemas and SlotTierLayoutSchema', () => {
 
 describe('slotTierLayoutOf', () => {
   const stamps = { code: 'TIERS_6_OF_10', name: '6 tiers of 10', description: 'Six tiers of ten.', sources: ODDS_FIRST, createdAt: new Date(0), updatedAt: new Date(0) };
+  const SHOWN_SIX_OF_TEN = { type: SIX_OF_TEN.type, tierSize: SIX_OF_TEN.tierSize, lastTier: SIX_OF_TEN.lastTier };
 
-  it('lays a slot out by its profile, or by the slot\'s own size and last tier in place of both of the profile\'s', () => {
+  it('lays a slot out by its profile, or by the slot\'s own size and last tier in place of both of the profile\'s, and never shows the profile\'s number of tiers as the slot\'s', () => {
     const profile: PlatformTierProfile = { id: PROFILE_ID, ...stamps, ...SIX_OF_TEN };
 
-    expect(slotTierLayoutOf(profile, CAPPED_EIGHTS, TierSpread.FIXED_SIZE)).toEqual({ platformTierProfileId: PROFILE_ID, ...SIX_OF_TEN, ...CAPPED_EIGHTS, spread: TierSpread.FIXED_SIZE });
-    expect(slotTierLayoutOf(profile, null, TierSpread.FIXED_SIZE)).toEqual({ platformTierProfileId: PROFILE_ID, ...SIX_OF_TEN, spread: TierSpread.FIXED_SIZE });
+    expect(slotTierLayoutOf(profile, CAPPED_EIGHTS, TierSpread.FIXED_SIZE)).toEqual({ platformTierProfileId: PROFILE_ID, type: TierProfileType.EQUAL_GROUPS, ...CAPPED_EIGHTS, spread: TierSpread.FIXED_SIZE });
+    expect(slotTierLayoutOf(profile, null, TierSpread.FIXED_SIZE)).toEqual({ platformTierProfileId: PROFILE_ID, ...SHOWN_SIX_OF_TEN, spread: TierSpread.FIXED_SIZE });
   });
 
   it('records an evenly spread field as spread evenly, with no tier size, since no tier took the profile\'s size', () => {
     const profile: PlatformTierProfile = { id: PROFILE_ID, ...stamps, ...SIX_OF_TEN };
 
-    expect(slotTierLayoutOf(profile, null, TierSpread.EVEN)).toEqual({ platformTierProfileId: PROFILE_ID, ...SIX_OF_TEN, tierSize: null, spread: TierSpread.EVEN });
+    expect(slotTierLayoutOf(profile, null, TierSpread.EVEN)).toEqual({ platformTierProfileId: PROFILE_ID, ...SHOWN_SIX_OF_TEN, tierSize: null, spread: TierSpread.EVEN });
   });
 
   it('lays a slot out by a ranges profile\'s own ranges, which take no tier size', () => {
@@ -246,8 +247,8 @@ describe('slotLayoutOf — the one layout in force for an event slot', () => {
   it('answers the slot\'s own groups whole, never the profile\'s cap beside the slot\'s size, and the profile\'s whole when the slot has none', () => {
     const own: SlotOwnGroups = { tierSize: 4, lastTier: PlatformTierProfileLastTier.ALL_REMAINING };
 
-    expect(slotLayoutOf(SIX_OF_TEN_CAPPED, own)).toEqual({ layout: { type: TierProfileType.EQUAL_GROUPS, tierCount: 6, ...own }, isSlotsOwn: true });
-    expect(slotLayoutOf(SIX_OF_TEN_CAPPED, null)).toEqual({ layout: SIX_OF_TEN_CAPPED, isSlotsOwn: false });
+    expect(slotLayoutOf(SIX_OF_TEN_CAPPED, own)).toEqual({ type: TierProfileType.EQUAL_GROUPS, ...own });
+    expect(slotLayoutOf(SIX_OF_TEN_CAPPED, null)).toEqual(SIX_OF_TEN_CAPPED);
   });
 });
 

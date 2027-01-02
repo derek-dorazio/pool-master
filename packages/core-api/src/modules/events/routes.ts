@@ -475,7 +475,7 @@ export function eventsModule(fastify: FastifyInstance, opts: EventsModuleOptions
 
   fastify.put('/:eventId/slots/:seasonSlotId/tiers', {
     ...write,
-    queryCeiling: { statements: 29, why: 'The tiers the slot has are read to keep the first of them, and its own tier values are written with them (#3289). The field placed in the new tiers is rewritten in a fixed number of statements, and its prices for each number of picks, which a rewritten row takes with it, are put back with them (#4428).' },
+    queryCeiling: { statements: 28, why: 'The slot\'s own tier values are written with its tiers (#3289). The field placed in the new tiers is rewritten in a fixed number of statements, and its prices for each number of picks, which a rewritten row takes with it, are put back with them (#4428).' },
     schema: {
       tags: TAGS,
       summary: 'Replace a sport event slot\'s tiers',
