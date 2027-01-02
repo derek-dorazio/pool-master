@@ -15,10 +15,10 @@ const NCAAF = buildSportLeague({ id: 'sl-ncaaf', sportId: FOOTBALL.id, name: 'NC
 const PGA = buildSportLeague({ id: 'sl-pga', sportId: GOLF.id, name: 'PGA TOUR', urlSegment: 'pga-tour' });
 const LPGA = buildSportLeague({ id: 'sl-lpga', sportId: GOLF.id, name: 'LPGA Tour', urlSegment: 'lpga-tour' });
 
-function reader({ favorites = [], years = [] }: { favorites?: string[]; years?: { championshipYear: number; sportLeagueIds: string[] }[] } = {}) {
+function reader({ favorites = [], sportLeagues = [NFL, NCAAF, PGA, LPGA], years = [] }: { favorites?: string[]; sportLeagues?: (typeof NFL)[]; years?: { championshipYear: number; sportLeagueIds: string[] }[] } = {}) {
   const deps = {
     sports: { findAll: jest.fn(async () => [FOOTBALL, GOLF]) },
-    sportLeagues: { findAll: jest.fn(async () => [NFL, NCAAF, PGA, LPGA]) },
+    sportLeagues: { findAll: jest.fn(async () => sportLeagues) },
     favorites: { findByLeague: jest.fn(async (_leagueId: string) => favorites) },
     openYears: { listOpenYearSportLeagues: jest.fn(async (_leagueId: string) => years) },
   };
@@ -26,13 +26,14 @@ function reader({ favorites = [], years = [] }: { favorites?: string[]; years?: 
 }
 
 describe('CreateContestMenuReader.menuOf', () => {
-  it('lists every active sport league under its sport in the platform\'s order, leaving a switched-off league out', async () => {
+  it('lists every active sport league under its sport in the platform\'s order, leaving a switched-off league out, each sport opening on its first', async () => {
     const { deps, menu } = reader();
 
     const read = await menu.menuOf('league-1');
 
     expect(read.sports.map((sport) => [sport.sport, sport.leagues.map((league) => league.urlSegment)])).toEqual([[Sport.FOOTBALL, ['nfl']], [Sport.GOLF, ['pga-tour', 'lpga-tour']]]);
     expect(read.sports[1]?.leagues[1]).toEqual({ sportLeagueId: LPGA.id, name: 'LPGA Tour', urlSegment: 'lpga-tour', sportUrlSegment: 'golf', isUsed: false });
+    expect(read.sports.map((sport) => sport.openingSportLeagueId)).toEqual([NFL.id, PGA.id]);
     expect(deps.sportLeagues.findAll).toHaveBeenCalledWith({});
     expect(deps.openYears.listOpenYearSportLeagues).toHaveBeenCalledWith('league-1');
   });
@@ -74,11 +75,17 @@ describe('CreateContestMenuReader.menuOf', () => {
     expect(usedOnly.yourLeagues.map((league) => league.sportLeagueId)).toEqual([LPGA.id]);
   });
 
-  it('gives no "Your leagues" and no opening league with neither, and leaves a switched-off favorite out', async () => {
+  it('gives no "Your leagues" with neither, leaves a switched-off favorite out, and opens on the first league of the full menu', async () => {
     const neither = await reader().menu.menuOf('league-1');
     const offFavorite = await reader({ favorites: [NCAAF.id] }).menu.menuOf('league-1');
 
-    expect([neither.yourLeagues, neither.openingSportLeagueId]).toEqual([[], null]);
-    expect([offFavorite.yourLeagues, offFavorite.openingSportLeagueId]).toEqual([[], null]);
+    expect([neither.yourLeagues, neither.openingSportLeagueId]).toEqual([[], NFL.id]);
+    expect([offFavorite.yourLeagues, offFavorite.openingSportLeagueId]).toEqual([[], NFL.id]);
+  });
+
+  it('names no opening league when no sport league is active, since the menu then has none to open on', async () => {
+    const read = await reader({ sportLeagues: [NCAAF] }).menu.menuOf('league-1');
+
+    expect([read.sports, read.openingSportLeagueId]).toEqual([[], null]);
   });
 });

@@ -28,6 +28,8 @@ const PRESETS = [
   { value: "classic", label: "Classic", description: "Six tiers, best four count." },
   { value: "short", label: "Short card", description: "Four tiers, every golfer counts." },
 ];
+// The setup the API marks as the default, which is not always the first in its order.
+const PRESET_DEFAULT = { value: "short" };
 const golfers = (count: number) => queryOptions({
   queryKey: ["gallery-choice-cards", count],
   queryFn: (): Promise<Golfer[]> => Promise.resolve(Array.from({ length: count }, (_, index) => ({ name: `Golfer ${String(index + 1)}` }))),
@@ -98,14 +100,14 @@ function SetUpForm() {
 /** A page that reads the same choices as its cards and draws the rest from them. */
 function SetUpAContest() {
   const format = useChosenCard("format", FORMATS, "nothing");
-  const preset = useChosenCard("preset", PRESETS);
+  const preset = useChosenCard("preset", PRESETS, PRESET_DEFAULT);
   const start = useChosenCard("start", STARTS);
   return (
     <Page header={{ title: "The Masters" }} testId="gallery-set-up-page">
       <ChoiceCards label="Format" opensOn="nothing" options={FORMATS} param="format" testId="format" />
       {format === null ? null : (
         <>
-          <ChoiceCards label="Setup" options={PRESETS} param="preset" testId="preset" />
+          <ChoiceCards label="Setup" opensOn={PRESET_DEFAULT} options={PRESETS} param="preset" testId="preset" />
           <ChoiceCards label="Starts" options={STARTS} param="start" testId="start" />
           <SetUpForm key={`${format}:${preset ?? ""}:${start ?? ""}`} />
         </>
