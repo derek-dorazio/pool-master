@@ -68,6 +68,8 @@ export function useAskedWrite<TAnswer, TRequest extends WriteRequest, TShown>(
     isSent.current = false;
     if (asks === undefined) onRunEnd?.();
     if (!outcome.saved) {
+      // The page is turning into its dead-link state, which says why.
+      if (outcome.isSaidByPage) return;
       // With no question open, or one the reread may take away with its row, there is nowhere in place
       // to say it: the app-level message does, and stays.
       const outlivesItsQuestion = asks !== undefined && action.write.effects.rereadsWhenRefused !== undefined;

@@ -1,12 +1,18 @@
 import { displayString } from '@poolmaster/contract/display-strings';
-import { undoEmailChange } from "@/lib/api";
-import { extractErrorMessage, isDeadLink } from "@/lib/errors";
-import { getLogger } from "@/lib/logger";
-import { useInvalidatingMutation } from "@/lib/mutation-hooks";
-import { Button, LinkButton, Notice, StatusPage } from "@/features/shared/ui";
-import { useAuth } from "./auth-context";
-import { FORGOT_PASSWORD_PATH } from "./auth-paths";
-import { useLinkToken } from "./use-link-token";
+import { useState } from 'react';
+import { actionOf, EmailedLinkPage, StatusPage } from '@/features/shared/ui';
+import { undoEmailChangeMutation } from '@/lib/api';
+import { apiStep } from '@/lib/api-writes';
+import { useAuth } from './auth-context';
+import { FORGOT_PASSWORD_PATH } from './auth-paths';
+import { useLinkToken } from './use-link-token';
+
+// A step: the page itself turns into the answer, so there is no toast. The session cache is
+// cleared by the page; nothing else cached is shown signed out.
+const undoEmailChangeStep = apiStep(undoEmailChangeMutation, {
+  invalidates: () => [],
+  log: { feature: 'undo-email-change-page', action: 'auth.emailChangeUndo' },
+});
 
 /**
  * Puts back an account's old email address from the link in the "your email address was changed"
@@ -16,49 +22,18 @@ import { useLinkToken } from "./use-link-token";
  * password, which now reaches their address.
  */
 export function UndoEmailChangePage() {
-  const logger = getLogger().child({ feature: "undo-email-change-page" });
   const auth = useAuth();
   const token = useLinkToken();
+  const [isDone, setIsDone] = useState(false);
 
-  const undoMutation = useInvalidatingMutation({
-    mutationFn: async (linkToken: string) => {
-      const response = await undoEmailChange({ body: { token: linkToken } });
-      return response.data;
-    },
-    onSuccess: async () => {
-      // The undo signed out every session; end this browser's too, so its cached user and
-      // cookies match.
-      if (auth.user) {
-        await auth.clearSession();
-      }
-    },
-    onError: (error) => {
-      logger.warn({ action: "auth.emailChangeUndo.failed", err: error }, "Email change undo failed");
-    },
-    // The session cache is cleared above; nothing else cached is shown signed out.
-    invalidates: [],
-  });
-
-  if (!token || isDeadLink(undoMutation.error)) {
+  if (isDone) {
     return (
       <StatusPage
-        body={displayString('page.auth.undoEmailChangeLinksToPut')}
-        bodyTestId="undo-email-change-link-invalid"
-        kind="expired"
-        testId="undo-email-change-dead-link"
-        title={displayString('page.auth.resetPasswordThisLinkHas')}
-      />
-    );
-  }
-
-  if (undoMutation.isSuccess) {
-    return (
-      <StatusPage
-        action={(
-          <LinkButton data-testid="undo-email-change-reset-password" to={FORGOT_PASSWORD_PATH}>
-            {displayString('page.auth.undoEmailChangeSetANew')}
-          </LinkButton>
-        )}
+        action={actionOf.goes({
+          label: displayString('page.auth.undoEmailChangeSetANew'),
+          testId: 'undo-email-change-reset-password',
+          to: FORGOT_PASSWORD_PATH,
+        })}
         body={displayString('page.auth.undoEmailChangeEveryoneIsSigned')}
         bodyTestId="undo-email-change-done"
         kind="done"
@@ -68,27 +43,36 @@ export function UndoEmailChangePage() {
     );
   }
 
+  const endSession = () => {
+    setIsDone(true);
+    // The undo signed out every session; end this browser's too, so its cached user and cookies match.
+    if (auth.user) void auth.clearSession();
+  };
+
   return (
-    <StatusPage
-      action={(
-        <Button
-          data-testid="undo-email-change-submit"
-          disabled={undoMutation.isPending}
-          onClick={() => undoMutation.mutate(token)}
-        >
-          {undoMutation.isPending ? displayString('page.auth.undoEmailChangePuttingItBack') : displayString('page.auth.undoEmailChangePutMyAddress')}
-        </Button>
-      )}
-      body={displayString('page.auth.undoEmailChangeEveryoneIsSigned2')}
-      kind="confirm"
-      testId="undo-email-change-confirm"
-      title={displayString('page.auth.undoEmailChangePutYourEmail')}
+    <EmailedLinkPage
+      deadLink={{
+        body: displayString('page.auth.undoEmailChangeLinksToPut'),
+        bodyTestId: 'undo-email-change-link-invalid',
+        kind: 'expired',
+        testId: 'undo-email-change-dead-link',
+        title: displayString('page.auth.resetPasswordThisLinkHas'),
+      }}
+      token={token}
     >
-      {undoMutation.isError ? (
-        <Notice data-testid="undo-email-change-error" tone="danger">
-          {extractErrorMessage(undoMutation.error)}
-        </Notice>
-      ) : null}
-    </StatusPage>
+      {(linkToken) => (
+        <StatusPage
+          action={actionOf.runs({
+            label: displayString('page.auth.undoEmailChangePutMyAddress'),
+            testId: 'undo-email-change-submit',
+            action: { write: undoEmailChangeStep, request: { body: { token: linkToken } }, then: endSession },
+          })}
+          body={displayString('page.auth.undoEmailChangeEveryoneIsSigned2')}
+          kind="confirm"
+          testId="undo-email-change-confirm"
+          title={displayString('page.auth.undoEmailChangePutYourEmail')}
+        />
+      )}
+    </EmailedLinkPage>
   );
 }

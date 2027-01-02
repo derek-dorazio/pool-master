@@ -1,5 +1,6 @@
 export { Notice } from "./notice";
 export { StatusPage } from "./status-page";
+export { EmailedLinkPage } from "./emailed-link-page";
 export { WebAddressBox } from "./web-address-box";
 export type { StatusPageKind } from "./status-page";
 export { NavigationBar } from "./navigation-bar";
