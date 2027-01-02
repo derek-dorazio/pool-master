@@ -113,6 +113,17 @@ describe('check-retired-names', () => {
     assert.match(problems[0], /a in scripts\/retired-names\/40\.json is not owned by ticket #40/);
   });
 
+  it('refuses a count that is neither a whole number of 0 or more nor null, which no comparison would hold to anything', () => {
+    for (const bad of ['any', -1, 1.5, true, [], {}]) {
+      const { problems } = readBaselines([{ file: BASELINE_FILE, text: JSON.stringify({ $owners: { a: 'epic #1: #2: home' }, a: bad }) }]);
+      assert.equal(problems.length, 1, JSON.stringify(bad));
+      assert.match(problems[0], /a in scripts\/retired-names\.json has .* for its count/);
+    }
+    for (const good of [0, 12, null]) {
+      assert.deepEqual(readBaselines([{ file: BASELINE_FILE, text: JSON.stringify({ $owners: { a: 'epic #1: #2: home' }, a: good }) }]).problems, []);
+    }
+  });
+
   it('writes a newly listed name\'s first count from what is measured, and flags it until then', () => {
     assert.deepEqual(uncounted({ a: null, b: 2 }), ['a']);
     assert.deepEqual(ratchetBaseline({ a: 5, b: 2 }, { a: null, b: 2 }), { a: 5, b: 2 });

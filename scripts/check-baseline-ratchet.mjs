@@ -77,7 +77,9 @@ export const BASELINES = [
   { file: 'scripts/page-sections-baseline.json', read: countsPerFile },
   // The retired names are one set in two places: the old single file, and a folder of one file per
   // ticket (scripts/check-retired-names.mjs). They are compared as one, so a name moved from one
-  // place to the other is the same name.
+  // place to the other is the same name. The comparison hangs on the old file: a baseline the base
+  // does not have is skipped, so when the old file is deleted this row must name the folder as the
+  // thing compared, or the folder would silently stop being checked.
   { file: 'scripts/retired-names.json', read: countsPerFile, folder: 'scripts/retired-names' },
   { file: 'scripts/sport-registry-frozen.json', read: listedFiles },
   { file: 'scripts/coverage-floors.json', read: coverageFloors },

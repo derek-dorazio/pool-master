@@ -64,7 +64,8 @@ export function ticketOf(owner) {
 /**
  * Every listed file read as one set: the counts and owners together, which file holds each name,
  * and what is wrong with how they are listed (a name in two files, a file in the folder not named
- * for a ticket, an owner line in a ticket's file that names another ticket). `files` is
+ * for a ticket, an owner line in a ticket's file that names another ticket, a count that is not a
+ * whole number or null). `files` is
  * `[{ file, text }]`, the old single file and each file of the folder.
  */
 export function readBaselines(files) {
@@ -83,6 +84,9 @@ export function readBaselines(files) {
     for (const [name, count] of Object.entries(own)) {
       if (name in fileOf) problems.push(`${name} is listed in ${fileOf[name]} and in ${file}. A retired name is listed once.`);
       else fileOf[name] = file;
+      if (count !== null && !(Number.isInteger(count) && count >= 0)) {
+        problems.push(`${name} in ${file} has ${JSON.stringify(count)} for its count. A count is a whole number of 0 or more, or null until --update measures it.`);
+      }
       counts[name] = count;
       owners[name] = ownOwners[name];
       if (ticket !== undefined && ticketOf(ownOwners[name]) !== ticket) {
