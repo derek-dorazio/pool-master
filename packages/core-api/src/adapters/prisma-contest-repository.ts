@@ -548,9 +548,14 @@ export class PrismaContestRepository implements ContestRepository {
     return rows.flatMap(({ id, squaresGame }) => (squaresGame === null ? [] : [{ id, sportEventRoundMatchGameId: squaresGame.sportEventRoundMatchGameId }]));
   }
 
+  /** The one filter of the list and its count, so the two can never differ: a finished slot's contests never taken in, and any taken in below its revision. */
+  private dueOnSeasonSlotWhere(slot: SeasonSlotDue): Prisma.ContestWhereInput {
+    return contestsWithSlotRowWhere(slot.seasonSlotId, slot.finished ? { OR: [takenInBelow(slot.resultsRevision), NEVER_TAKEN_IN] } : takenInBelow(slot.resultsRevision));
+  }
+
   async findDueOnSeasonSlot(slot: SeasonSlotDue): Promise<{ id: string; name: string }[]> {
     return this.prisma.contest.findMany({
-      where: contestsWithSlotRowWhere(slot.seasonSlotId, slot.finished ? { OR: [takenInBelow(slot.resultsRevision), NEVER_TAKEN_IN] } : takenInBelow(slot.resultsRevision)),
+      where: this.dueOnSeasonSlotWhere(slot),
       orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
       select: { id: true, name: true },
     });
@@ -558,7 +563,7 @@ export class PrismaContestRepository implements ContestRepository {
 
   async countDueOnSeasonSlot(slot: SeasonSlotDue): Promise<number> {
     return this.prisma.contest.count({
-      where: contestsWithSlotRowWhere(slot.seasonSlotId, slot.finished ? { OR: [takenInBelow(slot.resultsRevision), NEVER_TAKEN_IN] } : takenInBelow(slot.resultsRevision)),
+      where: this.dueOnSeasonSlotWhere(slot),
     });
   }
 

@@ -217,6 +217,8 @@ function world({
     }
   });
 
+  /** The read with a contest's draw and squares Game, which no contest here has: only a squares contest's settle asks it. */
+  const drawReads = mockFn<ContestRepository['findWithDrawById']>(async () => null);
   const dueReads = mockFn<ContestRepository['findDueOnSeasonSlot']>(async () => [...contests.values()].map((contest) => ({ id: contest.id, name: contest.name })));
   const dueCounts = mockFn<ContestRepository['countDueOnSeasonSlot']>(async () => contests.size);
   // Each Season slot's results revision, the revision each covered slot was last taken in at, and what each slot's event has played (#4553).
@@ -255,6 +257,7 @@ function world({
     contests: fakeContestRepo({
       findWithSportById: mockFn<ContestRepository['findWithSportById']>(async (id) => contests.get(id) ?? null),
       findDueOnSeasonSlot: dueReads,
+      findWithDrawById: drawReads,
       countDueOnSeasonSlot: dueCounts,
       findBySportEvent: mockFn<ContestRepository['findBySportEvent']>(async (sportEventId, statuses) =>
         [...contests.values()].filter((contest) => contest.sportEventIds.includes(sportEventId) && statuses.includes(contest.status))),
@@ -336,6 +339,7 @@ function world({
     recorded,
     championship,
     dueReads,
+    drawReads,
     dueCounts,
     resultsRevisions,
     settledRevisions,
@@ -548,6 +552,14 @@ describe('ContestSettlementService.settleContest — a field contest on one even
     expect(waitingOn).toHaveBeenCalledWith([SLOT]);
     // Nothing was taken in while it waits, so the slot stays due.
     expect(w.revisionWrites).not.toHaveBeenCalled();
+  });
+
+  it('settles a contest that is not squares from its covered slots alone, never reading its draw or squares Game', async () => {
+    const w = world();
+    w.finish(SLOT);
+
+    await expect(settle(w)).resolves.toMatchObject({ completed: true });
+    expect(w.drawReads).not.toHaveBeenCalled();
   });
 
   it('never waits on box scores for a contest that picks no players', async () => {

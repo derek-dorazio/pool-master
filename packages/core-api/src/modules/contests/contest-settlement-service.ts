@@ -36,7 +36,6 @@ import {
   squaresWinners,
   type ContestRow,
   type ContestWithCoverage,
-  type ContestWithDraw,
   type ContestCoveredSlot,
   type SportEvent,
   entryOnlySlotOf,
@@ -332,7 +331,7 @@ export class ContestSettlementService {
   private async settleFound(contestId: string, input: { settleAt: Date }, { waitsToGoLive }: { waitsToGoLive: boolean }): Promise<ContestSettlementSummary> {
     // Before any result is read, and before the wait for the teams' locks: what is saved is never newer than this.
     const revisions = await this.deps.slotStandings.findSlotRevisions(contestId);
-    const contest = await this.deps.contests.findWithDrawById(contestId);
+    const contest = await this.deps.contests.findWithCoverageById(contestId);
     if (!contest || contest.status === ContestStatus.DRAFT) return { contestId, ...NOTHING_SETTLED };
     if (waitsToGoLive && isContestStillToGoLive(contest.status)) return { contestId, ...NOTHING_SETTLED, notLive: true };
     if (!(await this.lockTeams(contestId))) return { contestId, ...NOTHING_SETTLED };
@@ -359,12 +358,15 @@ export class ContestSettlementService {
    * a contest that settled on its Game before is settled here, when a slot it took in is due again;
    * its first settle is its Game's own job.
    */
-  private async resettleSquares(contest: ContestWithDraw, input: SettleInput): Promise<ContestSettlementSummary> {
-    const none = { contestId: contest.id, ...NOTHING_SETTLED };
+  private async resettleSquares(covered: ContestWithCoverage, input: SettleInput): Promise<ContestSettlementSummary> {
+    const none = { contestId: covered.id, ...NOTHING_SETTLED };
     // Whatever its slot's status: the contest settled with its Game, which a slot still being played may hold (#2019).
     const due = input.revisions.filter((slot) => slot.settledResultsRevision !== null && isResultsRevisionDue(slot.settledResultsRevision, slot.resultsRevision));
     if (due.length === 0) return none;
-    if (await this.deps.years.isFrozen({ sportLeagueSeasonId: contest.sportLeagueSeasonId })) return { ...none, yearClosed: true };
+    if (await this.deps.years.isFrozen({ sportLeagueSeasonId: covered.sportLeagueSeasonId })) return { ...none, yearClosed: true };
+    // Only now, and only a squares contest: its draw and its Game, which no other settle reads.
+    const contest = await this.deps.contests.findWithDrawById(covered.id);
+    if (!contest) return none;
     const gameId = contest.squaresGame?.sportEventRoundMatchGameId;
     const played = gameId === undefined ? null : await this.deps.gameResults.gameResult(gameId);
     if (played === null || !isMatchDecided(played.game.status)) {
@@ -382,7 +384,7 @@ export class ContestSettlementService {
    * its covered slots (`settleSlots`). Squares settle on their Game, decided in a job of its own
    * (`settleGameContest`), so here one is only settled again, on that Game.
    */
-  private async settleByType(contest: ContestWithDraw, input: SettleInput): Promise<ContestSettlementSummary> {
+  private async settleByType(contest: ContestWithCoverage, input: SettleInput): Promise<ContestSettlementSummary> {
     switch (contest.contestType) {
       case ContestType.PICK_EM:
         return this.settleSlots(contest, input, (run) => this.settlePickEmWeeks(run));

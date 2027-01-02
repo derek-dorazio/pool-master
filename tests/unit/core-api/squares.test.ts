@@ -1295,9 +1295,12 @@ describe('ContestSettlementService settling a squares contest with its game', ()
     context.squares.addBox(context.contest.id, context.alice.id, 0, 7);
     context.drawInOrder();
 
+    const drawReads = jest.spyOn(context.repos.contests, 'findWithDrawById');
     await expect(settleCorrected(context.world, context.settlement, context.contest.id, { settleAt: later(KICKOFF, 30) })).resolves.toMatchObject({ slotsSettled: 0, standingsUpserted: 0 });
     expect(context.contestStatus()).toBe(ContestStatus.ACTIVE);
     expect(context.squares.winners.has(context.contest.id)).toBe(false);
+    // With no slot due, its draw and Game are never read.
+    expect(drawReads).not.toHaveBeenCalled();
   });
 
   it('settles a settled squares contest again on nothing while its Game is no longer decided, or when it names no Game, keeping its saved winners (18.B, #4553)', async () => {
