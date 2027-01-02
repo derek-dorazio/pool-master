@@ -121,12 +121,8 @@ export type PickListRow = {
 type PickListFrame = {
   /** The fact columns' headings, in the rows' own order: each row's `facts[n].label`. */
   columns?: readonly string[];
-  /**
-   * How far along the list is, which the list words itself ("2/3 picked"): how many of the rows it
-   * draws are picked, the group's own `picksFromGroup`, and whether the picks are only made or
-   * already handed in.
-   */
-  progress?: { picked: number; picksFromGroup: number; says: 'picked' | 'saved' };
+  /** How far along the list is, from the API's answer: "2 of 3 picked". */
+  progress?: string;
   testId: string;
   /** What the list is: "Tier 1", "Your picks". */
   title: string;
@@ -143,9 +139,6 @@ type PickListProps = PickListFrame & (
       search: { label: string; placeholder?: string };
     }
 );
-
-/** The progress in words, by what it says of the picks. */
-const PROGRESS_WORDS = { picked: 'page.contests.tierPicked', saved: 'page.contests.tierSaved' } as const;
 
 /** How long typing rests before a screen reader is told how many names match. */
 const SPOKEN_AFTER_MS = 600;
@@ -185,7 +178,6 @@ export function PickList({ children, columns = [], locked = false, progress, row
     setTyped('');
     box.current?.focus();
   };
-  const progressWords = progress === undefined ? undefined : displayString(PROGRESS_WORDS[progress.says], { picked: progress.picked, total: progress.picksFromGroup });
   const heading = (
     <div aria-hidden="true" className="border-b border-border px-3 py-2" data-testid={`${testId}-heading`}>
     <Text as="div" variant="label">
@@ -193,7 +185,7 @@ export function PickList({ children, columns = [], locked = false, progress, row
     <span className="flex items-center gap-x-3 gap-y-1 max-sm:flex-wrap max-sm:justify-end">
       {/* Stands where a row's check box or padlock is, so the title starts above the names. */}
       <span className={locked ? 'w-4 flex-none' : 'w-5 flex-none'} />
-      <span className="min-w-0 flex-1 sm:truncate max-sm:basis-[calc(100%-2rem)] max-sm:[overflow-wrap:anywhere]">{progressWords === undefined ? title : displayString('page.contests.pickListTitleProgress', { title, progress: progressWords })}</span>
+      <span className="min-w-0 flex-1 sm:truncate max-sm:basis-[calc(100%-2rem)] max-sm:[overflow-wrap:anywhere]">{progress === undefined ? title : displayString('page.contests.pickListTitleProgress', { title, progress })}</span>
       {columns.slice(0, 3).map((column, at) => <span className={factColumn(at)} key={column}>{column}</span>)}
     </span>
     </Text>
