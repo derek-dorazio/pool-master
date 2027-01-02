@@ -62,10 +62,10 @@ type PluralSuffix = 'zero' | 'one' | 'two' | 'few' | 'many' | 'other';
 type Placeholders<S> = S extends `${string}{{${infer Name}}}${infer Rest}` ? Name | Placeholders<Rest> : never;
 /** The strings an entry can read as: its name and its short form. */
 type EntryText<E> = E extends string ? E : E extends { readonly name: infer Name; readonly short: infer Short } ? Name | Short : never;
-/** The entries a base key reads in one section: itself, or its plural forms. */
-type SectionEntries<Section, Base extends string> = Section[Extract<keyof Section, Base | `${Base}_${PluralSuffix}`>];
+/** The entries a base key reads in one section: itself, or its plural forms. Intersected, not filtered with `Extract`, which walks the whole section for every key and passed the compiler's limit as the strings grew. */
+type SectionEntries<Section, Base extends string> = Section[keyof Section & (Base | `${Base}_${PluralSuffix}`)];
 /** Whether a base key is a plural, so its lookup takes a `count`. */
-type IsPlural<Section, Base extends string> = [Extract<keyof Section, `${Base}_${PluralSuffix}`>] extends [never] ? false : true;
+type IsPlural<Section, Base extends string> = [keyof Section & `${Base}_${PluralSuffix}`] extends [never] ? false : true;
 type ValuesIn<Section, Base extends string> = { readonly [P in Placeholders<EntryText<SectionEntries<Section, Base>>>]: string | number }
   & (IsPlural<Section, Base> extends true ? { readonly count: number } : unknown);
 
@@ -312,14 +312,9 @@ export function createDisplayStrings(modules: Readonly<Record<string, DisplayStr
     return holds(moduleLocaleFor(options.locale), own) || holds(SOURCE_LOCALE, own) ? own : label;
   };
 
-  // Typed by its plain arguments: checking a key's own facts here, over every key, is more than the
-  // compiler will work out. `DisplayStrings` checks them where a word is asked for.
-  const displayString = ((key: string, values?: DisplayStringValues, locale?: string | null, options?: DisplayStringOptions) =>
-    lookup(key, values, locale, options?.form)) as DisplayStrings['displayString'];
-
   return {
     moduleLocaleFor,
-    displayString,
+    displayString: (key, ...[values, locale, options]) => lookup(key, values as DisplayStringValues | undefined, locale, options?.form),
     enumLabel: (enumName, code, options) => lookup(enumLabelKey(enumName, code, options), undefined, options?.locale, options?.form),
     refusalWords: (enumName, code, ...[facts, locale]) => {
       const { sport, ...values }: { sport?: Sport | null; [name: string]: string | null | undefined } = { ...facts };
