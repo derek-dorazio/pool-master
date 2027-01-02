@@ -5,7 +5,7 @@ import { YearPicker } from "./year-picker";
 
 describe("YearPicker", () => {
   it("shows a visible Season label naming the select, with the years offered in the order given and the current one chosen", () => {
-    render(<YearPicker onChange={() => undefined} testId="picker" value={2025} years={[2026, 2025, 2024]} />);
+    render(<YearPicker onChange={() => undefined} testId="picker" value={2025} years={[{ year: 2026 }, { year: 2025 }, { year: 2024 }]} />);
 
     const picker = screen.getByRole("combobox", { name: "Season" });
     expect(screen.getByText("Season")).toBeVisible();
@@ -15,15 +15,21 @@ describe("YearPicker", () => {
   });
 
   it("marks each year the API says is still open as Open, and leaves the closed years plain", () => {
-    render(<YearPicker onChange={() => undefined} openYears={[2026, 2025]} value={2025} years={[2026, 2025, 2024]} />);
+    render(<YearPicker onChange={() => undefined} value={2025} years={[{ year: 2026, isClosed: false }, { year: 2025, isClosed: false }, { year: 2024, isClosed: true }]} />);
 
     const picker = screen.getByRole("combobox", { name: "Season" });
     expect(within(picker).getAllByRole("option").map((option) => option.textContent)).toEqual(["2026 · Open", "2025 · Open", "2024"]);
     expect(picker).toHaveValue("2025");
   });
 
+  it("marks no year whose row does not say whether it is closed, rather than reading it as open", () => {
+    render(<YearPicker onChange={() => undefined} value={2026} years={[{ year: 2026 }, { year: 2025, isClosed: false }]} />);
+
+    expect(within(screen.getByRole("combobox", { name: "Season" })).getAllByRole("option").map((option) => option.textContent)).toEqual(["2026", "2025 · Open"]);
+  });
+
   it("shows a year being read that the years offered leave out as its value, without offering it in the list", () => {
-    render(<YearPicker onChange={() => undefined} value={2023} years={[2026, 2025]} />);
+    render(<YearPicker onChange={() => undefined} value={2023} years={[{ year: 2026 }, { year: 2025 }]} />);
 
     const picker = screen.getByRole("combobox", { name: "Season" });
     expect(picker).toHaveValue("2023");
@@ -32,7 +38,7 @@ describe("YearPicker", () => {
 
   it("hands the chosen year back as a number", () => {
     const onChange = vi.fn();
-    render(<YearPicker onChange={onChange} value={2026} years={[2026, 2025]} />);
+    render(<YearPicker onChange={onChange} value={2026} years={[{ year: 2026 }, { year: 2025 }]} />);
 
     fireEvent.change(screen.getByRole("combobox", { name: "Season" }), { target: { value: "2025" } });
 
@@ -40,7 +46,7 @@ describe("YearPicker", () => {
   });
 
   it("keeps the year in the address itself when given a parameter, opening on the newest", () => {
-    render(<MemoryRouter initialEntries={["/history"]}><YearPicker openYears={[2026]} param="year" years={[2026, 2025]} /></MemoryRouter>);
+    render(<MemoryRouter initialEntries={["/history"]}><YearPicker param="year" years={[{ year: 2026, isClosed: false }, { year: 2025, isClosed: true }]} /></MemoryRouter>);
     const picker = screen.getByRole("combobox", { name: "Season" });
     expect(picker).toHaveDisplayValue("2026 · Open");
 
@@ -52,8 +58,8 @@ describe("YearPicker", () => {
   it("gives two pickers on one page their own label links, so each label names only its own select", () => {
     render(
       <>
-        <YearPicker onChange={() => undefined} testId="first" value={2026} years={[2026]} />
-        <YearPicker onChange={() => undefined} testId="second" value={2025} years={[2025]} />
+        <YearPicker onChange={() => undefined} testId="first" value={2026} years={[{ year: 2026 }]} />
+        <YearPicker onChange={() => undefined} testId="second" value={2025} years={[{ year: 2025 }]} />
       </>,
     );
 

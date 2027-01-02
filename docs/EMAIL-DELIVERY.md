@@ -805,8 +805,8 @@ in one email listing every default setup covering exactly it, named as the offer
 C1 and C2 go to every active commissioner of every active league, each league sending its own; a
 league that joins after the others were told is told on the next sweep. A league with favorite
 sport leagues (#2709, `LeagueFavoriteSportLeague`, set with
-`PUT /api/v1/leagues/{id}/event-email-settings` from Commissioner tools › League settings ›
-Favorite sports) hears only about its favorites; a league with none, the default, hears about
+`PUT /api/v1/leagues/{id}/event-email-settings` from Commissioner tools › Settings ›
+Event emails) hears only about its favorites; a league with none, the default, hears about
 every sport league (#851). Favorites never restrict anything else. A slot set of week slots is told of only when it
 holds its competition's first week (`findFirstSetUpWeekSlotIds`, on the slot's kind), so a weekly league
 hears of its season's first week only. Its subject (the slot set and league, per person; for C4,

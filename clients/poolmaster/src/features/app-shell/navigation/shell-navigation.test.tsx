@@ -1,3 +1,4 @@
+import { PRODUCT_NAME } from '@poolmaster/contract';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -175,10 +176,27 @@ describe('ShellNavigation', () => {
     expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
   });
 
-  it.each(['/welcome', '/my-account', '/manage/findings'])('draws nothing at %s, outside a league', (path) => {
+  it.each(['/welcome', '/manage/findings'])('draws nothing at %s, outside a league', (path) => {
     showShellAt(path);
 
     expect(screen.queryByRole('navigation')).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['/my-account', 'Profile', 'My account'],
+    ['/my-account/preferences', 'Preferences', 'Preferences'],
+    ['/my-account/sign-in', 'Sign in and security', 'Sign in and security'],
+    ['/my-account/emails', 'Email notifications', 'Email notifications'],
+    ['/my-account/payments', 'Payments', 'Payments'],
+    ['/my-account/account', 'Account', 'Account'],
+  ])('draws the My account bar at %s with its row\'s %s item lit, and titles the tab', async (path, item, tabTitle) => {
+    showShellAt(path);
+
+    const bar = await screen.findByRole('navigation', { name: 'My account' });
+    expect(bar).toHaveAttribute('data-mode', 'light');
+    expect(within(bar).getByRole('link', { name: item, current: 'page' })).toHaveAttribute('href', path);
+    expect(within(bar).queryByTestId('navigation-way-back')).not.toBeInTheDocument();
+    expect(document.title).toBe(`${tabTitle} · ${PRODUCT_NAME}`);
   });
 
   it('draws no Manage bar for a signed-in user who is not a root admin, whom the route sends away', async () => {

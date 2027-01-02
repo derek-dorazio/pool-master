@@ -56,8 +56,8 @@ export type FilterPickerProps = FilterPickerHeldProps | FilterPickerInAddressPro
 /**
  * The one filter picker: one box holding a quiet label, the chosen value in bold and a down
  * arrow, gold-edged while it has the focus. It is for a filter that changes what a whole page or
- * section shows, such as a season or a sport. On a page it goes in the header's
- * `tabsEnd`; inside a section, at the end of the section's title row.
+ * section shows, such as a season or a sport. On a page it is the
+ * header's `picker`; inside a section, at the end of the section's title row.
  *
  * It takes one of three forms: `param` keeps the choice in the address by itself; options with a
  * `to` each go to their own address; `value` with `onChange` leaves the choice to the page.
@@ -66,8 +66,8 @@ export type FilterPickerProps = FilterPickerHeldProps | FilterPickerInAddressPro
  * group ("Your leagues") goes first, and one choice may stand in two groups: it shows as chosen
  * once, where it is listed first.
  *
- * - Where it goes: a filter that changes every tab or the whole page goes in the header's
- *   `tabsEnd`; one that narrows a grid's chosen view goes in its `viewFilter`; else at the end of
+ * - Where it goes: a filter that changes every tab or the whole page is the page
+ *   header's `picker`; one that narrows a grid's chosen view goes in its `viewFilter`; else at the end of
  *   its section's title row. On a phone it stands in for a side column of sports and leagues
  *   (`ChoiceList`).
  * - Props that matter: `label`, `options` (flat, or in named groups), and one of three ways to

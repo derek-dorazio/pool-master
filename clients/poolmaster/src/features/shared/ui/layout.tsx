@@ -89,8 +89,12 @@ export function Row({ align = "center", children, gap = "tight", justify = "star
   return <div className={rowVariants({ align, gap, justify, onPhone })} data-testid={testId}>{children}</div>;
 }
 
-const gridVariants = cva("grid grid-cols-1", {
+const gridVariants = cva("grid", {
   variants: {
+    onPhone: {
+      one: "grid-cols-1",
+      two: "grid-cols-2",
+    },
     columns: {
       2: "sm:grid-cols-2",
       3: "sm:grid-cols-2 lg:grid-cols-3",
@@ -108,6 +112,8 @@ type GridProps = {
   columns?: 2 | 3;
   /** 8px between small tiles, 16px between cards. */
   gap?: "normal" | "tight";
+  /** Tiles across on a phone: one, or two for small tiles led by a picture. */
+  onPhone?: "one" | "two";
   testId?: string;
 };
 
@@ -117,10 +123,11 @@ type GridProps = {
  *
  * - Don't: build unequal columns with it. A side panel is the page frame's: raise it.
  * - Props that matter: `columns` (`2`, or `3`, which passes through two); `gap` (`tight` 8px,
- *   `normal` 16px and the default).
+ *   `normal` 16px and the default); `onPhone="two"` for small tiles led by a picture, whose line
+ *   reads at half a phone's width, and for nothing else.
  */
-export function Grid({ children, columns = 2, gap = "normal", testId }: GridProps) {
-  return <div className={gridVariants({ columns, gap })} data-testid={testId}>{children}</div>;
+export function Grid({ children, columns = 2, gap = "normal", onPhone = "one", testId }: GridProps) {
+  return <div className={gridVariants({ columns, gap, onPhone })} data-testid={testId}>{children}</div>;
 }
 
 type InlinePairProps = {

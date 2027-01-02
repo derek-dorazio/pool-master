@@ -59,7 +59,7 @@ export const WithIconAndActions: Story = {
     facts: [{ kind: "text", text: "Every season's winners" }],
     actions: <Button size="sm" variant="secondary">Edit</Button>,
     status: <Chip tone="brandTint">3 seasons</Chip>,
-    tabsEnd: <YearPicker onChange={() => undefined} value={2026} years={[2026, 2025, 2024]} />,
+    tabsEnd: <YearPicker onChange={() => undefined} value={2026} years={[{ year: 2026 }, { year: 2025 }, { year: 2024 }]} />,
   },
 };
 
