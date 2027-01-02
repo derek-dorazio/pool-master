@@ -32,7 +32,7 @@ const CURRENT = season(2026, {
   isCurrent: true,
   slotsNeedingDates: 2,
   providerMappings: [{ id: 'm1', providerId: '6f1e9a52-0000-4000-8000-000000000001', providerName: 'BALLDONTLIE', providerLeagueId: 'pl-nfl', providerLeagueCode: 'nfl', providerSeasonId: '2026' }],
-  phases: [{ id: 'p-post', phase: 'POSTSEASON', isSynced: true, status: 'IN_PROGRESS', competitions: [
+  phases: [{ id: 'p-post', phase: 'POSTSEASON', isSynced: true, status: 'IN_PROGRESS', isOver: false, competitions: [
     competition('CFP', { status: 'COMPLETED', championParticipantId: 'osu', championName: 'Ohio State' }),
     competition('BOWLS', { status: 'IN_PROGRESS', slotsNeedingDates: 2 }),
   ] }],

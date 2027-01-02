@@ -1,4 +1,4 @@
-import { adminSlotStatusMoves, isMatchFinal, offeredSlotStatusMoves, hasSlotPlayBegun, isSlotChangedAfterCompleted, isSlotPlayComplete, isSlotPlayedNotSettled, sportEventStatusStepsOfSlots, MatchStatus, ScoringFamily, SeasonSlotStatus, SportEventStatus, seasonSlotStatusOf } from '@poolmaster/shared/domain';
+import { adminSlotStatusMoves, isMatchFinal, offeredSlotStatusMoves, slotWindowRefusalOf, isSeasonPhaseOver, SeasonCompetitionStatus, hasSlotPlayBegun, isSlotChangedAfterCompleted, isSlotPlayComplete, isSlotPlayedNotSettled, sportEventStatusStepsOfSlots, MatchStatus, ScoringFamily, SeasonSlotStatus, SportEventStatus, seasonSlotStatusOf } from '@poolmaster/shared/domain';
 
 const facts = (matchStatuses: MatchStatus[], overrides: { current?: SeasonSlotStatus; feedFinal?: boolean } = {}) => ({
   current: overrides.current ?? SeasonSlotStatus.SCHEDULED,
@@ -175,13 +175,37 @@ describe('isSlotPlayedNotSettled (#3301)', () => {
 
 describe('offeredSlotStatusMoves', () => {
   it('offers the moves of a slot an event plays while its championship year takes changes', () => {
-    const offered = offeredSlotStatusMoves(SeasonSlotStatus.SCHEDULED, { yearClosed: false });
+    const offered = offeredSlotStatusMoves(SeasonSlotStatus.SCHEDULED, { playedByEvent: true, yearClosed: false });
     expect(offered.length).toBeGreaterThan(0);
     expect(offered).toEqual(adminSlotStatusMoves(SeasonSlotStatus.SCHEDULED, { playedByEvent: true }));
   });
 
   it('offers no move once the championship year takes no change', () => {
-    expect(offeredSlotStatusMoves(SeasonSlotStatus.SCHEDULED, { yearClosed: true })).toEqual([]);
+    expect(offeredSlotStatusMoves(SeasonSlotStatus.SCHEDULED, { playedByEvent: true, yearClosed: true })).toEqual([]);
+  });
+
+  it('offers no move on a slot no event plays, since each is made through the slot\'s event', () => {
+    expect(offeredSlotStatusMoves(SeasonSlotStatus.SCHEDULED, { playedByEvent: false, yearClosed: false })).toEqual([]);
+  });
+});
+
+describe('slotWindowRefusalOf', () => {
+  const open = { placedByWindow: true, status: SeasonSlotStatus.SCHEDULED, yearClosed: false };
+
+  it('takes a window on a slot placed by date window until it has completed', () => {
+    expect([SeasonSlotStatus.SCHEDULED, SeasonSlotStatus.IN_PROGRESS, SeasonSlotStatus.CANCELLED].map((status) => slotWindowRefusalOf({ ...open, status }))).toEqual([null, null, null]);
+    expect(slotWindowRefusalOf({ ...open, status: SeasonSlotStatus.COMPLETED })).toBe('SEASON_SLOT_WINDOW_LOCKED');
+  });
+
+  it('says the closed championship year first, then that the slot takes no window', () => {
+    expect(slotWindowRefusalOf({ placedByWindow: false, status: SeasonSlotStatus.COMPLETED, yearClosed: true })).toBe('CHAMPIONSHIP_YEAR_CLOSED');
+    expect(slotWindowRefusalOf({ placedByWindow: false, status: SeasonSlotStatus.COMPLETED, yearClosed: false })).toBe('SEASON_SLOT_TAKES_NO_WINDOW');
+  });
+});
+
+describe('isSeasonPhaseOver', () => {
+  it('is over only once the phase is completed', () => {
+    expect(Object.values(SeasonCompetitionStatus).filter(isSeasonPhaseOver)).toEqual([SeasonCompetitionStatus.COMPLETED]);
   });
 });
 

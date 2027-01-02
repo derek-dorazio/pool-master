@@ -22,7 +22,7 @@ function slot(id: string, overrides: Partial<Slot> = {}): Slot {
   return {
     id, slotDefinitionId: `def-${id}`, key: 'ROSE_BOWL', slotKind: 'TOURNAMENT', weekNumber: null, name: 'Rose Bowl',
     startsAt: null, endsAt: null, status: 'SCHEDULED', statusSetAt: null, allowedStatusMoves: [], seriesFormat: 'SINGLE_GAME', seriesGames: 1, pairing: 'FIXED',
-    isTestData: false, label: null, window: null, sportEventId: null, placedByWindow: false, placedByConfirmedGames: true, needsDates: false, bracketSeatCount: 0, event: null, openFindingCount: 0, ...overrides,
+    isTestData: false, label: null, window: null, sportEventId: null, placedByWindow: false, placedByConfirmedGames: true, windowRefusal: null, needsDates: false, bracketSeatCount: 0, event: null, openFindingCount: 0, ...overrides,
   };
 }
 
@@ -30,7 +30,7 @@ function seasonWith(slots: Slot[]): SportLeagueSeasonDto {
   return {
     id: 's2026', name: '2026', championshipYear: 2026, startsAt: '2026-01-01T00:00:00.000Z', endsAt: '2026-12-31T23:59:59.999Z',
     isCurrent: true, providerMappings: [], slotsNeedingDates: 0, scheduleState: null,
-    phases: [{ id: 'p-post', phase: 'POSTSEASON', isSynced: true, status: 'SCHEDULED', competitions: [{
+    phases: [{ id: 'p-post', phase: 'POSTSEASON', isSynced: true, status: 'SCHEDULED', isOver: false, competitions: [{
       id: 'sc-bowls', sportLeagueCompetitionId: 'c-bowls', code: 'BOWLS', orderIndex: 1, status: 'SCHEDULED', championParticipantId: null, championName: null, slots, slotsNeedingDates: 0,
     }] }],
   };

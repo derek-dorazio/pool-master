@@ -36,14 +36,14 @@ function slot(id: string, overrides: Partial<Slot> = {}): Slot {
   return {
     id, slotDefinitionId: `def-${id}`, key: 'WEEK_1', slotKind: 'WEEK', weekNumber: 1, name: null,
     startsAt: null, endsAt: null, status: 'SCHEDULED', statusSetAt: null, allowedStatusMoves: ['IN_PROGRESS', 'COMPLETED', 'CANCELLED'], seriesFormat: 'SINGLE_GAME', seriesGames: 1, pairing: 'FIXED',
-    isTestData: false, label: null, window: null, sportEventId: null, placedByWindow: false, placedByConfirmedGames: false, needsDates: false, bracketSeatCount: 0, event: null, openFindingCount: 0, ...overrides,
+    isTestData: false, label: null, window: null, sportEventId: null, placedByWindow: false, placedByConfirmedGames: false, windowRefusal: null, needsDates: false, bracketSeatCount: 0, event: null, openFindingCount: 0, ...overrides,
   };
 }
 
 const CURRENT = season('s2026', 2026, {
   isCurrent: true,
   providerMappings: [{ id: 'm1', providerId: '6f1e9a52-0000-4000-8000-000000000001', providerName: 'BALLDONTLIE', providerLeagueId: 'pl-nfl', providerLeagueCode: 'nfl', providerSeasonId: '2026' }],
-  phases: [{ id: 'p-reg', phase: 'REGULAR', isSynced: true, status: 'IN_PROGRESS', competitions: [competition('REGULAR', [slot('synced'), slot('test', { isTestData: true, label: 'QA A' })], { status: 'IN_PROGRESS' })] }],
+  phases: [{ id: 'p-reg', phase: 'REGULAR', isSynced: true, status: 'IN_PROGRESS', isOver: false, competitions: [competition('REGULAR', [slot('synced'), slot('test', { isTestData: true, label: 'QA A' })], { status: 'IN_PROGRESS' })] }],
 });
 const EARLIER = season('s2025', 2025);
 
@@ -59,11 +59,11 @@ const WINDOWED = season('s2027', 2027, {
   isCurrent: true,
   slotsNeedingDates: 2,
   phases: [{
-    id: 'p-post', phase: 'POSTSEASON', isSynced: true, status: 'SCHEDULED',
+    id: 'p-post', phase: 'POSTSEASON', isSynced: true, status: 'SCHEDULED', isOver: false,
     competitions: [competition('CFP', [
-      slot('first', { placedByWindow: true, needsDates: true, window: { startsAt: '2026-12-18T10:00:00.000Z', endsAt: '2026-12-20T12:00:00.000Z', status: 'TENTATIVE' } }),
+      slot('first', { placedByWindow: true, windowRefusal: null, needsDates: true, window: { startsAt: '2026-12-18T10:00:00.000Z', endsAt: '2026-12-20T12:00:00.000Z', status: 'TENTATIVE' } }),
       slot('quarter', { placedByWindow: true, window: { startsAt: '2026-12-30T10:00:00.000Z', endsAt: '2027-01-02T12:00:00.000Z', status: 'CONFIRMED' } }),
-      slot('final', { placedByWindow: true, needsDates: true }),
+      slot('final', { placedByWindow: true, windowRefusal: null, needsDates: true }),
     ])],
   }],
 });
@@ -103,7 +103,7 @@ describe('LeagueStructureSeasonSlotsSection', () => {
 describe('LeagueStructureSeasonSlotsSection, a slot\'s seeds', () => {
   const seeded = season('s2026', 2026, {
     isCurrent: true,
-    phases: [{ id: 'p-post', phase: 'POSTSEASON', isSynced: true, status: 'SCHEDULED', competitions: [competition('PLAYOFFS', [
+    phases: [{ id: 'p-post', phase: 'POSTSEASON', isSynced: true, status: 'SCHEDULED', isOver: false, competitions: [competition('PLAYOFFS', [
       slot('round-1', { key: 'ROUND_1', slotKind: 'QUARTERFINAL', weekNumber: null, bracketSeatCount: 2 }),
       slot('final', { key: 'FINAL', slotKind: 'FINAL', weekNumber: null }),
     ])] }],

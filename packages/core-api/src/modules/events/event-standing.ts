@@ -39,6 +39,6 @@ export function eventViewOf(summary: SportEventSummary, now: Date): SportEventVi
     tierSets: tierSets.map((set) => ({ ...set, tiersLocked: yearClosed || !isSlotSetEditable(event, set.slot, set.setKind, now) })),
     // A sync of a closed championship year would write nothing (#4017).
     syncKinds: yearClosed ? [] : [...eventSyncKindsOf(sync, now)],
-    slotStatusMoves: new Map(slots.map((slot) => [slot.id, offeredSlotStatusMoves(slot.status, { yearClosed })])),
+    slotStatusMoves: new Map(slots.map((slot) => [slot.id, offeredSlotStatusMoves(slot.status, { playedByEvent: true, yearClosed })])),
   };
 }

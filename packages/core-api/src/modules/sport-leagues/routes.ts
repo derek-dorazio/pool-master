@@ -336,7 +336,7 @@ export function sportLeaguesModule(fastify: FastifyInstance, opts: SportLeaguesM
       summary: 'List a sport league\'s Seasons with their provider ids, phases, competitions and slots',
       description: 'Every Season of the sport league (#2003), latest first, each with whether it is current, each provider\'s id for it, '
         + 'and its phases with their status, each phase\'s competitions with their status and champion (#2153), and each competition\'s slots in play order, test slots included. A root admin adds the next Season (createSportLeagueSeason). '
-        + 'What the Structure tab lists and every Season picker offers, labelled by name. Read from a fixed number of queries, however many Seasons and slots. '
+        + 'What the league page\'s Season tab lists and every Season picker offers, labelled by name. Read from a fixed number of queries, however many Seasons and slots. '
         + 'Any signed-in user may read it.',
       operationId: 'listSportLeagueSeasons',
       params: SPORT_LEAGUE_PARAMS,
