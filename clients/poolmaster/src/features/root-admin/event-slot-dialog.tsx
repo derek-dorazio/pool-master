@@ -169,8 +169,8 @@ export function EventSlotDialog({ eventId, onClose, slot }: { eventId: string; o
         </Select>
       </FormField>
     </DetailEditModal>
-    {seatsOpen && seats.data !== undefined ? (
-      <SeasonSlotSeatsDialog invalidates={eventWriteKeys(eventId)} onClose={() => setSeatsOpen(false)} seats={seats.data} slotName={slotLabel(slot)} />
+    {seatsOpen ? (
+      <SeasonSlotSeatsDialog invalidates={eventWriteKeys(eventId)} onClose={() => setSeatsOpen(false)} query={seats} seasonSlotId={slot.id} slotName={slotLabel(slot)} />
     ) : null}
     <ConfirmDialog
       cancelLabel={statusTarget ? SLOT_STATUS_MOVE_WORDS[statusTarget].dismiss : undefined}

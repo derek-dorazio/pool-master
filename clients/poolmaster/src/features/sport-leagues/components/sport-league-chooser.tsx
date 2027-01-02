@@ -21,6 +21,16 @@ interface SportLeagueChooserProps {
 
 type ChooserListProps = Omit<SportLeagueChooserProps, 'children' | 'lead'>;
 
+/** What a used sport's or league's tick says on hover, in the column. */
+function usedMark(isUsed: boolean | undefined) {
+  return isUsed === true ? displayString('page.contestTypes.sportLeagueUsed') : undefined;
+}
+
+/** The same in a word or two, which a phone's closed picker has room for after the longest league name. */
+function usedWord(isUsed: boolean | undefined) {
+  return isUsed === true ? displayString('page.contestTypes.sportLeagueUsedShort') : undefined;
+}
+
 /** With every sport shown, how many of a sport's leagues the column lists before "+ N more", which opens the sport and so every league. Layout only. */
 const LINES_PER_SPORT = 4;
 
@@ -36,13 +46,13 @@ function sportLeagueColumnItems(
   withAllSports = true,
 ): ChoiceListItem[] {
   const all: ChoiceListItem = { isChosen: choice.sport === null, label: displayString('page.contestTypes.allSports'), onClick: onPick, testId: `${testId}-all`, to: '?', tone: 'heading' };
-  return [...(withAllSports ? [all] : []), ...sports.flatMap(({ sport, urlSegment, name, leagues, count, mark }) => {
+  return [...(withAllSports ? [all] : []), ...sports.flatMap(({ sport, urlSegment, name, leagues, count, isUsed }) => {
     const isOpen = choice.sport?.sport === sport;
     const heading: ChoiceListItem = {
       count,
       isChosen: isOpen && choice.league === null,
       label: name,
-      mark: mark?.name,
+      mark: usedMark(isUsed),
       onClick: onPick,
       testId: `${testId}-${urlSegment}`,
       to: sportLeagueChoiceSearch(urlSegment),
@@ -55,7 +65,7 @@ function sportLeagueColumnItems(
       depth: 1,
       isChosen: isOpen && choice.league?.urlSegment === league.urlSegment,
       label: league.name,
-      mark: league.mark?.name,
+      mark: usedMark(league.isUsed),
       onClick: onPick,
       testId: `${testId}-${urlSegment}-${league.urlSegment}`,
       to: sportLeagueChoiceSearch(urlSegment, league.urlSegment),
@@ -81,7 +91,7 @@ function pinnedItems(pinned: PinnedLeagueGroup | undefined, choice: Pick<SportLe
       depth: 1,
       isChosen: choice.sport?.urlSegment === league.sportUrlSegment && choice.league?.urlSegment === league.urlSegment,
       label: league.name,
-      mark: league.mark?.name,
+      mark: usedMark(league.isUsed),
       onClick: onPick,
       testId: `${testId}-pinned-${league.sportUrlSegment}-${league.urlSegment}`,
       to: sportLeagueChoiceSearch(league.sportUrlSegment, league.urlSegment),
@@ -122,7 +132,7 @@ function PhonePicker({ choice, onPick, pinned, sports, testId, withAllSports = t
             options: pinned.leagues.map((league) => ({
               isChosen: isShown(league.sportUrlSegment, league.urlSegment),
               label: league.name,
-              mark: league.mark?.short,
+              mark: usedWord(league.isUsed),
               to: sportLeagueChoiceSearch(league.sportUrlSegment, league.urlSegment),
             })),
           }]),
@@ -137,7 +147,7 @@ function PhonePicker({ choice, onPick, pinned, sports, testId, withAllSports = t
               ...sport.leagues.map((league) => ({
                 isChosen: isShown(sport.urlSegment, league.urlSegment),
                 label: league.name,
-                mark: league.mark?.short,
+                mark: usedWord(league.isUsed),
                 to: sportLeagueChoiceSearch(sport.urlSegment, league.urlSegment),
               })),
             ],
@@ -160,7 +170,8 @@ function PhonePicker({ choice, onPick, pinned, sports, testId, withAllSports = t
  *   the same two columns.
  * - Props that matter: `children`; `lead`, for a line that stands above the phone's picker;
  *   `pinned`, a short group listed first ("Your leagues"); `withAllSports={false}` for a page that
- *   always shows one league.
+ *   always shows one league, which it reads with `useOneSportLeague`. A sport or league the API
+ *   marks `isUsed` has a tick in the list and "in use" in the picker.
  */
 export function SportLeagueChooser({ children, lead, testId, ...list }: SportLeagueChooserProps) {
   return (

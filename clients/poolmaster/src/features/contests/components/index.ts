@@ -5,6 +5,7 @@
  */
 export { BracketView } from './bracket-view';
 export type { BracketTeam } from './bracket-drawing';
+export { ContestEventTile } from './contest-event-tile';
 export { ContestRow } from './contest-row';
 export { CurrentContestList } from './current-contest-list';
 export { EntryList } from './entry-list';

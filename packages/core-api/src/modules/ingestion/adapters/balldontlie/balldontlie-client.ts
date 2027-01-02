@@ -177,8 +177,8 @@ export class BalldontlieClient {
   /**
    * Every page of a cursor-paginated list, each page parsed against `schema` and its rows
    * concatenated. A row that does not match fails the whole read.
-   * Don't use for: a list whose rows stand alone (a roster's players, a tournament's golfers). Use
-   * `getAllRows`.
+   * Don't use for: a list whose rows are results or games (a roster's players, a tournament's
+   * golfers, an event's games). Use `getAllRows`.
    */
   async getAllPages<Row>(
     path: string,
@@ -194,8 +194,8 @@ export class BalldontlieClient {
    * Every page of a cursor-paginated list, each row read on its own against `rowSchema` (#4494), so
    * one that does not match is answered beside the rest. A page that is no list of rows still fails
    * the read: it says nothing of any row.
-   * Don't use for: a list whose every row is needed (an event's games, a league's teams), where a
-   * missing row would be read as one the vendor does not have. Use `getAllPages`.
+   * Don't use for: a list whose reader cannot say a row is missing (a league's teams). Use
+   * `getAllPages`. Where one reader of a games list needs it whole, `everyRow` refuses a short one.
    */
   async getAllRows<Row>(path: string, query: BalldontlieQuery, rowSchema: z.ZodType<Row>): Promise<VendorRows<Row>> {
     const raw: unknown[] = [];

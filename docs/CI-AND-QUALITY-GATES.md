@@ -138,7 +138,7 @@ with a ten-minute floor:
 | `changes`, `contract-output`, `all-contract-gates`, `service-lint-typecheck` (the aggregate of the two jobs above), `service-unit-tests`, `schema-migration-drift`, `service-build`, `service-mock-provider-build`, health-issue jobs | under 2 min | 10 |
 | `poolmaster-unit-tests` | 2 min | 15 |
 | `service-image-smoke` | not yet measured | 15 |
-| `service-integration-tests (1/6)`–`(6/6)` shards | about 13 min projected (#2441; four hash-split shards reached 22 min by 2026-12-03); re-measure after a few runs | 25 |
+| `service-integration-tests (1/3)`–`(3/3)` shards | about 13 min projected (#4705: two files at a time, three shards; six one-at-a-time shards ran 9.5 to 17.5 min); re-measure after a few runs | 25 |
 | `service-functional-api-tests (1/3)`–`(3/3)` shards | about 8 min projected (#2441; the hash split ran 4 / 7.5 / 12 min on 2026-12-03) | 20 |
 | `poolmaster-browser-e2e-local` | 4–9 min | 25 |
 | `poolmaster-build` | 1–12 min | 30 |
@@ -462,7 +462,7 @@ change used to skip them.
 
 What a rebuilt page carries beside its web-app files does not turn the service suites on: the web
 rule baselines and the record of baseline raises (`scripts/*-baseline.json`,
-`scripts/retired-names.json`, `scripts/dead-exports.json`, `scripts/baseline-raises.json`), which
+`scripts/retired-names.json` and the per-ticket files in `scripts/retired-names/`, `scripts/dead-exports.json`, `scripts/baseline-raises.json`), which
 only `rules:check` reads, and a test of a script (`scripts/**.test.mjs`), which only
 `test:scripts` runs; `all-contract-gates` runs both on every pull request.
 
@@ -1208,16 +1208,16 @@ release, the mock contest feed provider has its own suite, and the full-season s
 - **Config:** [`tests/integration/jest.config.js`](../tests/integration/jest.config.js).
 - **Environment:** Node + a real Postgres test database (`poolmaster_test`). Tests typically use Fastify's `app.inject` to drive routes end-to-end through Prisma into Postgres without an HTTP listener.
 - **Test count today:** ~17 files.
-- **Concurrency:** `maxWorkers: 1` (serial). Tests share a database; running in parallel would corrupt fixtures.
+- **Concurrency:** two test files at a time (#4705). Each Jest worker has a test database and an index check plan database of its own, `<test database>_w<n>` and `<test database>_index_plan_w<n>`, copied in global setup from the migrated database and the built plan database on every run; a `setupFiles` entry (`tests/integration/worker-database.cjs`) points the worker at its copy before any module loads. The count is in `tests/integration/workers.cjs` with its reason: a worker grows to about 4.4 GB with coverage on and the runner has 16 GB, so three is near the limit and four was killed. Measured on one shard (1,069 tests): one worker 13.0 min, two 6.6, three 5.1. Files in one worker still share its database and run one after another, so the cleanup rules are unchanged.
 - **Test timeout:** 30s.
 - **Local commands:**
   - `npm run test:service:integration` — run the suite (requires `DATABASE_URL` and a fresh DB)
   - `npm run test:service:integration:fresh` — reset DB then run
   - `npm run test:coverage:service:integration` — coverage variant
-- **CI job:** six shards, `service-integration-tests (1/6)` to `(6/6)`, each with its own Postgres service container, run `npm run test:integration -- --shard=k/6 --coverage` with Jest's default Babel provider and upload `coverage-final.json` (#302, #295, #778, #1483, #2441). Shards split by file, so every integration file must pass whichever other files share its shard (§9A isolation). The `service-integration-tests` job turns the shard results into the one verdict branch protection and `deploy-publish-images` depend on, then merges the shards' coverage reports and checks the per-file floors; it skips when the shards skip. How files are split is *Shards split by recorded duration* below.
+- **CI job:** three shards (six until #4705), `service-integration-tests (1/3)` to `(3/3)`, each with its own Postgres service container, run `npm run test:integration -- --shard=k/3 --coverage` with Jest's default Babel provider and upload `coverage-final.json` (#302, #295, #778, #1483, #2441). Shards split by file, so every integration file must pass whichever other files share its shard (§9A isolation). The `service-integration-tests` job turns the shard results into the one verdict branch protection and `deploy-publish-images` depend on, then merges the shards' coverage reports and checks the per-file floors; it skips when the shards skip. How files are split is *Shards split by recorded duration* below.
 - **No type-checking at test time:** `tests/tsconfig.json` sets `isolatedModules`, so ts-jest compiles each file on its own without type-checking, which makes the integration and functional suites about a fifth faster (#778). `npm run typecheck:tests`, a required CI step and pre-push gate, type-checks the same files, and with the flag it also refuses the patterns that can't be compiled file by file. Run it alongside a suite locally.
 - **Missing-index check (#1243):** the app runs on a Prisma client of its own, and when each file ends `teardownIntegrationTests` asks Postgres to plan every distinct statement that client sent, with `enable_seqscan = off` and a generic plan, on a plan database of its own (#3070): the integration lane's Jest global setup (`tests/integration/global-setup.cjs`) migrates `<test database>_migrated` once (`tests/integration/migrated-database.ts`, #3034: read-only, where `migration-queued-jobs.integration.ts` checks the jobs the migrations leave queued), copies it as `<test database>_index_plan`, fills every growing table to the fixed row count `tests/integration/index-plan-database.ts` sets for it, and analyzes it once. Nothing writes there after, so the plans no longer follow what earlier files in the shard left or when autovacuum ran (which made this check fail main at random on 2026-12-10). Locally the database is kept between runs and rebuilt when a migration, that file or the set of bounded tables changes. A plan that reads a table whole, by a sequential scan, an index walked by a column it does not lead on, or an index walked in order with every row filtered, fails the file, unless another index on the table could serve the read, the table's model declares it bounded (a `/// Bounded:` line, read by `tests/integration/bounded-tables.ts`; the plan database leaves such a table at its migrations' rows), or the statement was sent only while a request of a root admin GET declaring `readsWhole` for that table was open (#2825; a declaring route the file called whose statements never read its table whole fails the file). Rule: `rules/model-change-rules.md` *Indexes Follow The Reads And The Foreign Keys*.
-- **Reproduce one shard locally:** `npm run test:integration -- --shard=1/6` (not the `test:service:integration` alias, which drops the flag: npm reads it as its own config).
+- **Reproduce one shard locally:** `npm run test:integration -- --shard=1/3` (not the `test:service:integration` alias, which drops the flag: npm reads it as its own config).
 - **Pre-push gate:** only the integration files the change touches (`npm run test:integration -- <files>`); the full suite and the coverage floor are CI's gate (`rules/workflow-rules.md` §3). An unsharded full run takes about an hour in an agent container.
 - **Coverage policy:** **Per-file floors on the merged shard reports**, not in `tests/integration/jest.config.js`: every repository file under `packages/core-api/src/adapters/` reaches 90% lines and 80% branches. See *Repository coverage floor* below.
 - **Database setup:** `npm run db:test:reset` recreates the test DB (empty schema, every migration applied); `npm run db:test:migrate` applies pending migrations only.
@@ -1333,14 +1333,14 @@ release, the mock contest feed provider has its own suite, and the full-season s
 ### Repository coverage floor (#1483)
 
 - **What it checks:** every file matched by a floor in `scripts/coverage-floors.json` reaches that floor's lines and branches percentage. Today there is one floor, `repositories`: `packages/core-api/src/adapters/**/*.ts` at 90% lines and 80% branches. A file may sit lower only as a named exception in the same file, with its own floor and a reason. A floor whose glob matches nothing, an exception with no reason, or an exception naming a file the floor does not cover fails the check, so the config cannot quietly go stale. Routes can be added as a further entry.
-- **Why not Jest's `coverageThreshold`:** `jest --shard k/6` runs a sixth of the files but measures every source file, so in each shard a repository whose tests ran elsewhere shows a few percent and a per-file threshold would fail every shard. Only the merged report has true per-file numbers.
-- **In CI:** each `service-integration-tests (k/4)` shard uploads `coverage-service-integration-shard-k`. `service-integration-tests` downloads the four, merges them with `scripts/merge-service-coverage.mjs` into `coverage/service-integration-merged/`, runs `scripts/check-coverage-floors.mjs`, writes the per-file table (lowest first) to the step summary, and uploads the merged report as `coverage-service-integration`. A file under its floor fails the job with an annotation naming it.
+- **Why not Jest's `coverageThreshold`:** `jest --shard k/3` runs a third of the files but measures every source file, so in each shard a repository whose tests ran elsewhere shows a few percent and a per-file threshold would fail every shard. Only the merged report has true per-file numbers.
+- **In CI:** each `service-integration-tests (k/3)` shard uploads `coverage-service-integration-shard-k`. `service-integration-tests` downloads them all, merges them with `scripts/merge-service-coverage.mjs` into `coverage/service-integration-merged/`, runs `scripts/check-coverage-floors.mjs`, writes the per-file table (lowest first) to the step summary, and uploads the merged report as `coverage-service-integration`. A file under its floor fails the job with an annotation naming it.
 - **Reproduce locally:** an unsharded run gives the same per-file numbers as the merged shards: `npm run test:coverage:service:integration`, then `npm run coverage:floors:check`. To reproduce the sharded path exactly, run each shard into its own directory and merge them:
   ```
-  for k in 1 2 3 4 5 6; do
-    npm run test:integration -- --shard=$k/6 --coverage --coverageDirectory=coverage/shard-$k --coverageReporters=json
+  for k in 1 2 3; do
+    npm run test:integration -- --shard=$k/3 --coverage --coverageDirectory=coverage/shard-$k --coverageReporters=json
   done
-  node scripts/merge-service-coverage.mjs --out coverage/service-integration-merged coverage/shard-{1,2,3,4,5,6}/coverage-final.json
+  node scripts/merge-service-coverage.mjs --out coverage/service-integration-merged coverage/shard-{1,2,3}/coverage-final.json
   node scripts/check-coverage-floors.mjs coverage/service-integration-merged/coverage-final.json
   ```
   Use the Babel provider (the default). A V8 run counts per line, so its numbers are not comparable.
@@ -1359,7 +1359,7 @@ Query Runs In A Repository Test*.
   `PrismaClient._request` and reads the call-site stack Prisma captures, writing per test file the
   query calls whose stack reaches the test's own code. Each shard uploads
   `coverage/query-call-sites` as `query-call-sites-shard-k`; `service-integration-tests` downloads
-  all six and runs `scripts/check-query-call-sites.mjs`. It fails on any untested call; there
+  all three and runs `scripts/check-query-call-sites.mjs`. It fails on any untested call; there
   is no baseline. The recorder reads `PrismaClient._request`, a Prisma internal: a Prisma upgrade that
   removes it fails the integration run at once with a message naming the recorder.
 - **Named cases:** `npm run rules:check:query-cases` (in `rules:check`) fails a query method whose

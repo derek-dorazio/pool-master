@@ -18,12 +18,12 @@ describe('weekEventDetail', () => {
   it('dates a week event from the first to the last start of its games, leaving a game with no start out of the dates but keeping it in the event', () => {
     const games = [game('g-2', FRIDAY), game('g-tbd', null), game('g-1', MONDAY)];
 
-    const detail = weekEventDetail({ providerSeasonId: '2025', sport: Sport.BASKETBALL, participants: [], games });
+    const detail = weekEventDetail({ providerSeasonId: '2025', sport: Sport.BASKETBALL, participants: [], unreadGames: [], games });
 
     expect(detail).toMatchObject({ externalId: '2025', idKind: ProviderEventIdKind.SEASON_SLATE, startDate: MONDAY, end: { at: FRIDAY, precision: StartPrecision.DATE_TIME }, providerSlots: [], games });
   });
 
   it('reads nothing for a week whose only game has no start yet, since it has no dates to stand on', () => {
-    expect(weekEventDetail({ providerSeasonId: '2025', sport: Sport.BASKETBALL, participants: [], games: [game('g-tbd', null)] })).toBeNull();
+    expect(weekEventDetail({ providerSeasonId: '2025', sport: Sport.BASKETBALL, participants: [], unreadGames: [], games: [game('g-tbd', null)] })).toBeNull();
   });
 });

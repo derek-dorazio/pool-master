@@ -180,7 +180,7 @@ function publish(sportEventId: string, games: GameScoreUpdate[]) {
   const { queue } = integrationBackgroundJobs();
   const domainEvents = testDomainEvents({ queue });
   return viaJobHandler(() => asJobUnit(() => publishLiveScoreUpdate(
-    { category: 'GAME', games },
+    { category: 'GAME', unreadGames: [], games },
     { sportEventId },
     {
       years: integrationAdapters().championshipYears,

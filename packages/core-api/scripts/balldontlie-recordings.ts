@@ -9,7 +9,7 @@
  * ones wait for a paid key (tests/fixtures/balldontlie/README.md lists them).
  */
 
-import type { z } from 'zod';
+import { z } from 'zod';
 import { BALLDONTLIE_PATHS } from '../src/modules/ingestion/adapters/balldontlie/balldontlie-endpoints';
 import type { BalldontlieQuery } from '../src/modules/ingestion/adapters/balldontlie/balldontlie-client';
 import { NFL_GAMES_ENDPOINT, nflPlayerListSchema, nflTeamListSchema } from '../src/modules/ingestion/adapters/balldontlie/nfl-contract';
@@ -47,7 +47,7 @@ export const BALLDONTLIE_RECORDINGS: readonly BalldontlieRecording[] = [
     file: 'nfl/recorded-games-2025-postseason.json',
     path: BALLDONTLIE_PATHS.nfl.games,
     query: { 'seasons[]': [2025], 'season_types[]': [3], per_page: 100 },
-    schema: NFL_GAMES_ENDPOINT.schema,
+    schema: z.object({ data: z.array(NFL_GAMES_ENDPOINT.schema) }),
     codes: GAME_CODES,
     covers: 'the whole 2025 postseason: 13 finals, two of them in overtime, and scoreless quarters sent as null',
   },

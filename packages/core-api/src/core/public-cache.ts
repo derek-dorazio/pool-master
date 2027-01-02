@@ -46,6 +46,7 @@ export const PUBLIC_CACHED_READS: ReadonlySet<string> = new Set([
   '/api/v1/event-pages',
   '/api/v1/event-pages/:sportUrlSegment/:sportLeagueUrlSegment/:urlSegment',
   '/api/v1/event-pages/:sportUrlSegment/:urlSegment',
+  '/api/v1/event-pages/next',
   '/api/v1/event-pages/scoring-profiles',
   '/api/v1/sport-leagues',
   '/api/v1/contest-config-templates',

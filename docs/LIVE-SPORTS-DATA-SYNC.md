@@ -567,7 +567,7 @@ code. Such a game goes to the Season slot whose definition has a `DATE_WINDOW` m
 whose window (`window_starts_at` inclusive to `window_ends_at` exclusive on the Season slot, kept
 apart from the dates its games give) holds its start; a Season's windows do not overlap. The
 windows are data: migrations loaded the first Seasons' (2026 and 2027), and a root admin sets
-each later Season's from the published schedule on the Structure tab's Season slots (#2149,
+each later Season's from the published schedule on the League page's Season tab (#2149,
 `PATCH /events/season-slots/:seasonSlotId/window`, only on a slot placed by date window); the
 next events sync places by them, and nothing runs on the write. A window is `TENTATIVE` (a best guess while the
 shape is known and the games are not) or `CONFIRMED`. The adapter sends each game's two teams'
@@ -1459,6 +1459,20 @@ closed in its row with the actions the API offers, and shows the information-onl
   The way out is the feed's corrected row, or a root admin entering the golfer's or the game's result,
   or marking a golfer who was cut or withdrew so on the field: what is stored is what is asked, whoever
   sent it.
+- **A list of games with one that could not be read (#4602).** A vendor's games list is read row by
+  row: a game that does not read is an `UnreadGame`, its `FAILED` row with the provider's id and the
+  two teams where those read, beside the games that did (`unreadGames` on an event's detail and on
+  its game scores; a World Cup team that does not read is a failed row, and its matches are unread).
+  A Game already stored is found by its provider id, so it is dated and scored whatever happened to
+  its neighbour. What only the whole list can say waits, and `short-game-list.ts` is the one place
+  that says what does: no stored id is re-issued, no match dropped, no pairing rebuilt, no team
+  withdrawn or reported as left without a game, and no `GAMES_UNPLACED` resolved. A series' games are
+  numbered from all of them, so while an unread game may be of a series its new games are each a
+  `FAILED` row with the reason `SERIES_NOT_WHOLE` and its Games keep the numbers they have; an unread
+  game that is a stored Game holds up its own series alone, and one that names neither a stored Game
+  nor both teams holds up every series in the list. A list in which no game reads is a failed read.
+  The events sync and a Season's first games still read their lists whole (`everyRow`): one unread
+  row fails that read.
 - **Unknown conferences (#2052).** A field sync's team in a conference code the league's mapping
   has no row for gets no Season conference row and raises `CONFERENCE_UNMAPPED`; one in a division
   code its conference has no row for is written with its conference alone and raises
@@ -1927,7 +1941,7 @@ the switch waits on it.
 1. **Add the new provider league's data by migration.** Its mapping row, and the same data rows the
    current one has: position, conference, division and seed group codes, Season ids, slot values,
    scored formats, session types, and each team's id. The re-map checks these and derives none.
-2. **Run re-mapping** (a Syncs row's Details, Provider, or Choose provider on the Syncs card; `POST
+2. **Run re-mapping** (Re-map in a Syncs row's menu; `POST
    /api/v1/ingestion/sport-leagues/{id}/provider-remap` with the provider league and, for some of
    the syncs only, their `syncKinds`, which must all read the same provider league now, or 422
    `PROVIDER_REMAP_KINDS_DIFFER`). It queues one
@@ -1961,7 +1975,7 @@ the switch waits on it.
    next run maps only what is still missing.
 3. **Fix and run again** until no ERROR is left. Each run raises what it still finds and resolves
    the rest.
-4. **Switch** by choosing the provider league for one sync (its Syncs row's Details) or for every
+4. **Switch** by choosing the provider league for one sync (Change provider on its Syncs row) or for every
    sync it offers (Choose provider on the card; `selectSyncProviders`, with `syncKinds` for some of
    them). The preview (`previewSyncProviderChange`, `GET .../sync-providers/change`) is the same
    service function as the save: it answers READY, CHECKING while the re-map is queued or running,

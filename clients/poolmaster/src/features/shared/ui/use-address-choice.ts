@@ -1,8 +1,18 @@
 import { useSearchParams } from "react-router";
 import type { StatedRefusal } from "./refusal";
 
-/** What is chosen while the address names nothing: the first option, or nothing until someone chooses. */
-export type OpensOn = "first" | "nothing";
+/**
+ * What is chosen while the address names nothing: the first option, nothing until someone chooses,
+ * or the one the API names as the default, which gives way to the first when it is not on offer.
+ */
+export type OpensOn = "first" | "nothing" | { value: string };
+
+/** The option chosen while the address names none, by `opensOn`. */
+export function fallbackOf<TValue extends string>(values: readonly TValue[], opensOn: OpensOn): TValue | null {
+  if (opensOn === "nothing") return null;
+  const named = opensOn === "first" ? undefined : values.find((value) => value === opensOn.value);
+  return named ?? values.at(0) ?? null;
+}
 
 /** The page's address with one choice changed and every other parameter kept. The default is left out. */
 export function addressWith(search: string | URLSearchParams, param: string, value: string, fallback: string | null | undefined): string {
@@ -28,7 +38,7 @@ export function useAddressChoice<TValue extends string>(param: string, values: r
 export function useAddressChoice<TValue extends string>(param: string, values: readonly TValue[], opensOn: OpensOn = "first"): [TValue | null, (value: string) => void] {
   const [searchParams, setSearchParams] = useSearchParams();
   const named = searchParams.get(param);
-  const fallback = opensOn === "first" ? values.at(0) ?? null : null;
+  const fallback = fallbackOf(values, opensOn);
   const choose = (value: string) => setSearchParams((current) => addressWith(current, param, value, fallback), { replace: true });
   return [values.find((value) => value === named) ?? fallback, choose];
 }

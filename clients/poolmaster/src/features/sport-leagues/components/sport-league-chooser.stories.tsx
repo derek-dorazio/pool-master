@@ -7,7 +7,6 @@ import { SportLeagueChooser } from './sport-league-chooser';
 const league = (name: string) => ({ name, urlSegment: name.toLowerCase().replaceAll(' ', '-') });
 const football: FilterableSport = { sport: 'FOOTBALL', urlSegment: 'football', name: 'Football', count: 6, leagues: [league('NFL'), league('College Football')] };
 const golf: FilterableSport = { sport: 'GOLF', urlSegment: 'golf', name: 'Golf', count: 3, leagues: ['PGA Tour', 'LPGA Tour', 'DP World Tour', 'LIV Golf', 'Champions Tour'].map(league) };
-const inUse = { name: 'Used this year', short: 'Used' };
 
 const meta = {
   title: 'Sport leagues/SportLeagueChooser',
@@ -46,8 +45,8 @@ export const OneLeague: Story = { args: { choice: { sport: golf, league: golf.le
 export const WithYourLeagues: Story = {
   args: {
     choice: { sport: football, league: football.leagues[0] },
-    pinned: { title: 'Your leagues', leagues: [{ ...league('NFL'), mark: inUse, sportUrlSegment: 'football' }] },
-    sports: [{ ...football, count: undefined, leagues: [{ ...league('NFL'), mark: inUse }, league('College Football')] }, { ...golf, count: undefined }],
+    pinned: { title: 'Your leagues', leagues: [{ ...league('NFL'), isUsed: true, sportUrlSegment: 'football' }] },
+    sports: [{ ...football, count: undefined, leagues: [{ ...league('NFL'), isUsed: true }, league('College Football')] }, { ...golf, count: undefined }],
     withAllSports: false,
   },
 };

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { describe, it } from 'node:test';
 
-import { BASELINES, declaredRaises, duplicateKeys, findRaises, RAISES_FILE, resolveBaseRef, undeclared } from './check-baseline-ratchet.mjs';
+import { BASELINES, declaredRaises, duplicateKeys, findRaises, mergeEntries, RAISES_FILE, resolveBaseRef, undeclared, withoutNewTicketNames } from './check-baseline-ratchet.mjs';
 
 const read = (file) => BASELINES.find((baseline) => baseline.file === file).read;
 
@@ -98,5 +98,49 @@ describe('check-baseline-ratchet (#1619)', () => {
     assert.equal(resolveBaseRef({ CI: 'true' }, () => 'abc'), 'HEAD^1');
     assert.equal(resolveBaseRef({}, (ref) => (ref === 'origin/main' ? 'abc' : null)), 'abc');
     assert.equal(resolveBaseRef({ CI: 'true', BASELINE_BASE_REF: 'v1' }, () => 'abc'), 'v1');
+  });
+
+  describe('the retired names, one set across the old file and a file per ticket', () => {
+    /** The undeclared raises of a head against a base, each given as [old file, ...ticket files]. */
+    const raisesOf = (baseFiles, headFiles, declared = new Map()) => {
+      const base = mergeEntries(baseFiles.map((file) => new Map(Object.entries(file))));
+      const [, ...headTickets] = headFiles.map((file) => new Map(Object.entries(file)));
+      const head = mergeEntries(headFiles.map((file) => new Map(Object.entries(file))));
+      return undeclared(withoutNewTicketNames(findRaises(base, head), base, mergeEntries(headTickets)), declared);
+    };
+
+    it('lets a name new to the whole set through when its ticket\'s own file lists it, with no declared raise', () => {
+      assert.deepEqual(raisesOf([{ old: 3 }], [{ old: 3 }, { fresh: 7 }]), []);
+    });
+
+    it('still asks a declared raise of a new name added to the old single file', () => {
+      assert.deepEqual(raisesOf([{ old: 3 }], [{ old: 3, fresh: 7 }]), [{ key: 'fresh', was: 0, now: 7 }]);
+    });
+
+    it('refuses a raised count of a name a ticket\'s file already listed, and lets it through only when declared', () => {
+      assert.deepEqual(raisesOf([{}, { fresh: 7 }], [{}, { fresh: 8 }]), [{ key: 'fresh', was: 7, now: 8 }]);
+      assert.deepEqual(raisesOf([{}, { fresh: 7 }], [{}, { fresh: 8 }], new Map([['fresh', 8]])), []);
+    });
+
+    it('treats a name the base lists in the old file, taken out and listed in a ticket\'s file with more uses, as a raise and not as new', () => {
+      assert.deepEqual(raisesOf([{ old: 3 }], [{}, { old: 5 }]), [{ key: 'old', was: 3, now: 5 }]);
+    });
+
+    it('treats a name moved from one ticket\'s file to another with more uses as a raise', () => {
+      assert.deepEqual(raisesOf([{}, { a: 1 }], [{}, {}, { a: 2 }]), [{ key: 'a', was: 1, now: 2 }]);
+    });
+
+    it('passes a name moved between files at the same or a lower count', () => {
+      assert.deepEqual(raisesOf([{ old: 3 }], [{}, { old: 3 }]), []);
+      assert.deepEqual(raisesOf([{ old: 3 }], [{}, { old: 1 }]), []);
+    });
+
+    it('reads a name listed with no count yet as no raise: the retired names check refuses it until it is measured', () => {
+      assert.deepEqual([...mergeEntries([new Map([['a', null]])])], [['a', 0]]);
+    });
+
+    it('names the folder beside the old file in BASELINES', () => {
+      assert.equal(BASELINES.find(({ file }) => file === 'scripts/retired-names.json').folder, 'scripts/retired-names');
+    });
   });
 });

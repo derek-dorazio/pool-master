@@ -72,10 +72,10 @@ the page then agree. Follow
 page on a local build with the API running to see the cards in order.
 
 Every event page renders through the one event page component, so a new page is copy and seed
-data only. A page that needs a layout of its own is built from
-the kit in `clients/poolmaster/src/features/event-pages/components` (start button, section,
-photo hero, sticky start bar, next-up card, disclaimer) and the shared `NumberedSteps`,
-`FaqList`, `ExpandableTile` and `TimeUntil`. It is never copied from another page.
+data only. A page that needs a layout of its own is a `LandingPage`, which draws the photo hero,
+the phone's start bar and the disclaimer, with the sections in
+`clients/poolmaster/src/features/event-pages/components` and the shared `NumberedSteps`,
+`FaqList`, `ExpandableTile` and `TimeUntil` inside it. It is never copied from another page.
 
 ## Step 5 — the preview image
 

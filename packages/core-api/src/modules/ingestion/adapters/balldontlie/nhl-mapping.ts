@@ -11,6 +11,7 @@
 
 import { BalldontlieContractError, type BalldontlieClient } from './balldontlie-client';
 import { nhlGameListSchema, nhlPlayerListSchema, nhlStartInstantSchema, nhlTeamListSchema, type NhlGame, type NhlPlayer, type NhlTeam } from './nhl-contract';
+import { readEachRow } from './vendor-row';
 import { readRoster, type VendorRosterRow } from './roster-read';
 import { listedPlayoffGame, type ListedPlayoffGame, type PlayoffGame, type PlayoffTeam } from './series-playoffs';
 import type { PlayoffsSource, SeriesLeaguePaths } from './series-playoffs-reader';
@@ -98,10 +99,10 @@ export function nhlPlayoffsSource(client: BalldontlieClient, paths: SeriesLeague
   return {
     seasonTypeRequest: POSTSEASON_FLAG_REQUEST,
     dateRequest: { kind: 'DATES', param: 'dates' },
-    async games(season, filter) {
-      const games = await client.getAllPages(paths.games, { seasons: [season], ...filter }, nhlGameListSchema);
-      return games.map((game) => toNhlPlayoffGame(game, paths.games));
-    },
+    games: async (season, filter) => readEachRow(
+      await client.getAllRows(paths.games, { seasons: [season], ...filter }, nhlGameListSchema.shape.data.element),
+      (game) => toNhlPlayoffGame(game, paths.games),
+    ),
     async teams() {
       const teams = await client.getAllPages(paths.teams, {}, nhlTeamListSchema);
       return teams.map((team) => toNhlPlayoffTeam(team, paths.teams));

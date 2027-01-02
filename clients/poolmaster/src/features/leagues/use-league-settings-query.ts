@@ -19,7 +19,7 @@ export function leagueSettingsQueryOptions(leagueId: string) {
  * What the League settings pages show beyond the league itself (#4390): its commissioners by name,
  * in the order they joined, its favorite sport leagues, in the platform's order, and why it cannot be deleted. Commissioners
  * only, so pass `enabled: false` for anyone else. Create contest's menu has its own read
- * (`useCreateContestMenuQuery`).
+ * (`createContestMenuQueryOptions`).
  */
 export function useLeagueSettingsQuery(leagueId: string, options: { enabled?: boolean } = {}) {
   return useQuery({

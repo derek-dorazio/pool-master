@@ -1,4 +1,3 @@
-import { ProviderDocumentDownload } from '@poolmaster/contract';
 import { fillPath, FORWARDS, pathTo } from '@/features/app-shell/navigation/pages';
 import type { SportLeagueSyncDto } from '@/lib/api';
 
@@ -60,16 +59,18 @@ export const LOAD_DOCUMENT_PATH = pathTo('manageLoadDocument');
 export const LOAD_DOCUMENT_LEAGUE_PARAM = 'sportLeagueId';
 export const LOAD_DOCUMENT_KIND_PARAM = 'kind';
 export const LOAD_DOCUMENT_EVENT_PARAM = 'sportEventId';
+export const LOAD_DOCUMENT_DOWNLOAD_PARAM = 'download';
 
 /**
- * The load screen opened from one sync's row. What it names only chooses the last loaded document
- * the screen offers to download: the document loaded states its own league, kind and event. A row
- * the API says that document cannot be fetched from opens the screen naming no sync, so it offers
- * no download.
+ * The load screen opened from one sync's row. What it names only chooses the document the screen
+ * offers to download (the last one loaded, or a sample while nothing is loaded): the document
+ * loaded states its own league, kind and event. A row the API offers no download for opens the
+ * screen naming no sync, so it offers none.
  */
 export function buildLoadDocumentPath(sync: Pick<SportLeagueSyncDto, 'kind' | 'documentDownloads'>, from: { sportLeagueId: string; sportEventId?: string }) {
-  if (!sync.documentDownloads.includes(ProviderDocumentDownload.LAST_LOADED)) return LOAD_DOCUMENT_PATH;
-  const params = new URLSearchParams({ [LOAD_DOCUMENT_LEAGUE_PARAM]: from.sportLeagueId, [LOAD_DOCUMENT_KIND_PARAM]: sync.kind });
+  const download = sync.documentDownloads.at(0);
+  if (download === undefined) return LOAD_DOCUMENT_PATH;
+  const params = new URLSearchParams({ [LOAD_DOCUMENT_LEAGUE_PARAM]: from.sportLeagueId, [LOAD_DOCUMENT_KIND_PARAM]: sync.kind, [LOAD_DOCUMENT_DOWNLOAD_PARAM]: download });
   if (from.sportEventId !== undefined) params.set(LOAD_DOCUMENT_EVENT_PARAM, from.sportEventId);
   return `${LOAD_DOCUMENT_PATH}?${params.toString()}`;
 }

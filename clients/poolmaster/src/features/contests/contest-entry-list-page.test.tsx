@@ -2,6 +2,7 @@ import { DisplayPreferencesContext, Toaster } from '@/features/shared/ui';
 import { withCoverage } from './test/covered-slots';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { getShownToasts } from '@/lib/toast-store';
 import { MemoryRouter, Route, Routes, useLocation, useNavigationType } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -9,7 +10,7 @@ import { type LineupValue, type ContestEntryRefusal } from '@poolmaster/contract
 import type { ContestDetailDto, ContestEntryDetailDto, ContestEntrySummaryDto } from '@/lib/api';
 import { bindApiMocks } from '@/test/msw-api';
 import { buildPlanEntitlements } from '@/features/plans/test/fixtures';
-import { ContestEntryListPage } from './contest-entry-list-page';
+import { ContestPage } from './contest-page';
 import { FIXTURE_BOARD, FIXTURE_ENTRY_METHOD } from './test/contest-admin-fixtures';
 import { squaresBoardFixture } from './test/squares-fixtures';
 
@@ -135,6 +136,8 @@ function renderContestBoard(search = '') {
   const queryClient = new QueryClient({
     defaultOptions: {
       queries: {
+        // As the app's own client: looking at the tab again reads nothing by itself but the status check.
+        refetchOnWindowFocus: false,
         retry: false,
       },
     },
@@ -148,7 +151,7 @@ function renderContestBoard(search = '') {
         initialEntries={[{ pathname: '/league/BIGDAWGS/contests/contest-1', search }]}
       >
         <Routes>
-          <Route element={<><ContestEntryListPage /><AddressProbe /></>} path="/league/:leagueCode/contests/:contestId" />
+          <Route element={<><ContestPage /><AddressProbe /></>} path="/league/:leagueCode/contests/:contestId" />
           <Route
             element={<div data-testid="contest-entry-page" />}
             path="/league/:leagueCode/contests/:contestId/entries/:entryId"
@@ -257,6 +260,7 @@ function primeMocks(opts?: {
         // The API's answer (#2881): an Open contest whose start is still ahead takes entries.
         entriesOpen: opts?.entriesOpen ?? (contestStatus === 'OPEN' && Date.now() < new Date(opts?.eventStartDate ?? '2099-04-09T12:40:00.000Z').getTime()),
         canManage: opts?.canManage ?? opts?.role === 'COMMISSIONER',
+        isBeingSetUp: contestStatus === 'DRAFT',
         entryReminder: opts?.entryReminder ?? null,
         sportEvents: [{
           sportEventId: 'event-1',
@@ -351,7 +355,7 @@ const MINE = buildEntry({ id: 'entry-1', squadId: 'squad-1', name: 'Birdie Hunte
 const MY_DRAFT = buildEntry({ id: 'entry-2', squadId: 'squad-1', name: 'Birdie Hunters 2', picksCount: 1, status: 'DRAFT' });
 const THEIRS = buildEntry({ id: 'entry-3', squadId: 'squad-other', squadName: 'Other Team', name: 'Other Team 1', picksCount: 6 });
 
-describe('ContestEntryListPage — a contest\'s page while entries are open', () => {
+describe('ContestPage — a contest\'s page while entries are open', () => {
   afterEach(() => {
     enterContestMock.mockReset();
     withdrawContestEntryMock.mockReset();
@@ -377,8 +381,8 @@ describe('ContestEntryListPage — a contest\'s page while entries are open', ()
 
     renderContestBoard();
 
-    expect(await screen.findByTestId('contest-page-pending-header')).toHaveAttribute('aria-hidden', 'true');
-    expect(screen.queryByTestId('contest-page-pending-header-tabs')).not.toBeInTheDocument();
+    expect(await screen.findByTestId('contest-page-header')).toHaveAttribute('aria-hidden', 'true');
+    expect(screen.queryByTestId('contest-page-header-tabs')).not.toBeInTheDocument();
   });
 
   it('names the way to play in words in the fact line, with a (?) beside it linking to How to Play on that format at its sport', async () => {
@@ -442,6 +446,8 @@ describe('ContestEntryListPage — a contest\'s page while entries are open', ()
     expect(rows.map((row) => row.getAttribute('data-testid'))).toEqual(['contest-board-entry-entry-1', 'contest-board-entry-entry-2', 'contest-board-entry-entry-3']);
     expect(rows[0]).toHaveAttribute('data-mine', 'true');
     expect(entriesReadWhole).toEqual([]);
+    // The page's frame reads the contest and the list goes by that answer, so it is asked once.
+    expect(getContestMock).toHaveBeenCalledTimes(1);
   });
 
   it('counts down in the header to the contest\'s lock while entries are open', async () => {
@@ -558,11 +564,13 @@ describe('ContestEntryListPage — a contest\'s page while entries are open', ()
 
     renderContestBoard();
 
-    fireEvent.click(await screen.findByTestId('contest-board-create-entry'));
+    const start = await screen.findByTestId('contest-board-create-entry');
+    const readsBefore = getContestMock.mock.calls.length;
+    fireEvent.click(start);
 
     expect(await screen.findByTestId('contest-entry-page')).toBeInTheDocument();
     expect(enterContestMock).toHaveBeenCalledWith(expect.objectContaining({ path: { contestId: 'contest-1' } }));
-    await waitFor(() => expect(getContestMock).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(getContestMock).toHaveBeenCalledTimes(readsBefore + 1));
   });
 
   it('shows why a new entry was refused and stays on the page', async () => {
@@ -622,12 +630,20 @@ describe('ContestEntryListPage — a contest\'s page while entries are open', ()
     expect(screen.queryByTestId('contest-board-edit-entry-entry-1')).not.toBeInTheDocument();
   });
 
-  it('offers Manage contest on a contest being set up only when the API says the viewer manages it, whatever their league role reads', async () => {
-    primeMocks({ contestStatus: 'DRAFT', role: 'COMMISSIONER', canManage: false });
+  it('offers Manage contest on a contest being set up to whoever the API says manages it, whatever their league role reads, and neither it nor the Set up note once it is open', async () => {
+    primeMocks({ contestStatus: 'OPEN', role: 'COMMISSIONER' });
     const { unmount } = renderContestBoard();
+    expect(await screen.findByText(/have entered/)).toBeInTheDocument();
+    expect(screen.queryByTestId('contest-board-manage')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('contest-draft-note')).not.toBeInTheDocument();
+    unmount();
+
+    // A commissioner by league role whom the API says does not manage this contest is offered nothing.
+    primeMocks({ contestStatus: 'DRAFT', role: 'COMMISSIONER', canManage: false });
+    const view = renderContestBoard();
     expect(await screen.findByTestId('contest-draft-note')).toBeInTheDocument();
     expect(screen.queryByTestId('contest-board-manage')).not.toBeInTheDocument();
-    unmount();
+    view.unmount();
 
     // A root admin manages every league's contests without a commissioner's membership.
     primeMocks({ contestStatus: 'DRAFT', role: 'MEMBER', canManage: true });
@@ -657,6 +673,17 @@ describe('ContestEntryListPage — a contest\'s page while entries are open', ()
       fireEvent.click(await screen.findByTestId('contest-board-withdraw-entry-entry-1-confirm'));
 
       await waitFor(() => expect(withdrawContestEntryMock).toHaveBeenCalledWith(expect.objectContaining({ path: { contestId: 'contest-1', entryId: 'entry-1' } })));
+    });
+
+    it('names each entry in Withdraw on a squares contest the team has two entries in, so the two are told apart', async () => {
+      primeMocks({ contestType: 'SQUARES', entries: [MINE, MY_DRAFT], canWithdraw: true });
+      getSquaresBoardMock.mockResolvedValue({ data: squaresBoardFixture() });
+
+      renderContestBoard();
+
+      await userEvent.click(await screen.findByRole('button', { name: /^More actions/ }));
+      expect(await screen.findByRole('menuitem', { name: 'Withdraw Birdie Hunters 1' })).toBeInTheDocument();
+      expect(screen.getByRole('menuitem', { name: 'Withdraw Birdie Hunters 2' })).toBeInTheDocument();
     });
 
     it('offers no Withdraw on a squares entry once the API says the team can no longer withdraw', async () => {
@@ -713,7 +740,7 @@ describe('ContestEntryListPage — a contest\'s page while entries are open', ()
 
       renderContestBoard();
 
-      await waitFor(() => expect(screen.getByTestId('contest-board-full')).toHaveTextContent('This contest is full · it takes 2 entries Expand contest'));
+      await waitFor(() => expect(screen.getByTestId('contest-board-full')).toHaveTextContent('This contest is full · it takes 2 entriesExpand contest'));
       expect(screen.getByTestId('contest-board-full-expand-link')).toHaveAttribute('href', '/league/BIGDAWGS/admin/contests/contest-1');
     });
 
@@ -738,22 +765,13 @@ describe('ContestEntryListPage — a contest\'s page while entries are open', ()
 
   // How many of the league's teams are in: both numbers are the entry list's own answer.
   describe('how many members have entered', () => {
-    it('says above the list how many of the league\'s members have entered, as the entry list answers it and not by counting rows', async () => {
-      primeMocks({ entries: [MINE, THEIRS], enteredTeamCount: 8, leagueTeamCount: 30 });
+    it.each(['TIERED', 'SQUARES'] as const)('says in the header of a %s contest how many of the league\'s teams have entered, as the entry list answers it and not by counting rows', async (contestType) => {
+      getSquaresBoardMock.mockResolvedValue({ data: squaresBoardFixture() });
+      primeMocks({ contestType, entries: [MINE, THEIRS], enteredTeamCount: 8, leagueTeamCount: 30 });
 
       renderContestBoard();
 
-      const line = await screen.findByTestId('contest-board-members-entered');
-      expect(line).toHaveTextContent(/^8 of 30 members have entered$/);
-      expect(line.compareDocumentPosition(screen.getByTestId('contest-board-entries')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    });
-
-    it('says it above a squares board too, which lists no entries of its own', async () => {
-      primeMocks({ contestType: 'SQUARES', entries: [MINE], enteredTeamCount: 1, leagueTeamCount: 4 });
-
-      renderContestBoard();
-
-      expect(await screen.findByTestId('contest-board-members-entered')).toHaveTextContent(/^1 of 4 members have entered$/);
+      expect(within(await screen.findByTestId('contest-board-header-meta')).getByText('8 of 30 teams have entered')).toBeInTheDocument();
     });
 
     it('leaves it out once the contest takes no more entries', async () => {
@@ -762,7 +780,7 @@ describe('ContestEntryListPage — a contest\'s page while entries are open', ()
       renderContestBoard();
 
       expect(within(await screen.findByTestId('contest-board-header-meta')).getByText(/^1 entered$/)).toBeInTheDocument();
-      expect(screen.queryByTestId('contest-board-members-entered')).not.toBeInTheDocument();
+      expect(screen.queryByText(/have entered/)).not.toBeInTheDocument();
     });
 
     it('gives neither number while the entry list cannot be read, rather than a zero', async () => {
@@ -772,8 +790,7 @@ describe('ContestEntryListPage — a contest\'s page while entries are open', ()
       renderContestBoard();
 
       expect(await screen.findByText("We couldn't load the current contest entries.")).toBeInTheDocument();
-      expect(screen.queryByTestId('contest-board-members-entered')).not.toBeInTheDocument();
-      expect(screen.getByTestId('contest-board-header-meta')).not.toHaveTextContent(/entered/);
+      expect(screen.queryByText(/entered/)).not.toBeInTheDocument();
     });
   });
 
@@ -830,22 +847,39 @@ describe('ContestEntryListPage — a contest\'s page while entries are open', ()
       await waitFor(() => expect(screen.getByTestId('contest-board-send-reminder-plan')).toHaveTextContent(/^Included with Pro\..*See plans/));
     });
 
-    it('is not shown to a member, whom the contest read answers no reminder', async () => {
+    it('is not shown to a member, or to a commissioner once entries are closed, whom the contest read answers no reminder', async () => {
+      primeMocks({ entries: [THEIRS], role: 'COMMISSIONER', entriesOpen: false, entryReminder: null });
+      const { unmount } = renderContestBoard();
+      await screen.findByTestId('contest-board-entry-entry-3');
+      expect(screen.queryByTestId('contest-board-send-reminder')).not.toBeInTheDocument();
+      unmount();
+
       primeMocks({ entries: [THEIRS] });
       renderContestBoard();
-      expect(await screen.findByTestId('contest-board-members-entered')).toBeInTheDocument();
+      expect(await screen.findByText(/have entered/)).toBeInTheDocument();
       expect(screen.queryByTestId('contest-board-send-reminder')).not.toBeInTheDocument();
     });
   });
 
-  it('shows the load error when the contest cannot be read, and logs it', async () => {
-    primeMocks();
-    getContestMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'Boom' } }, status: 500 });
-
+  // A squares contest: its board reads no entry list of its own, so only the page itself can read the entries again.
+  it('reads its entries again when the contest it is open on changes status, and not for a change that leaves the status', async () => {
+    primeMocks({ contestStatus: 'DRAFT', role: 'COMMISSIONER', contestType: 'SQUARES' });
+    getSquaresBoardMock.mockResolvedValue({ data: squaresBoardFixture() });
+    const changedAt = (status: 'DRAFT' | 'OPEN', answeredAt: string) => ({ data: { contestStatus: { status, answeredAt, checkAgainAt: null, updatedAt: answeredAt, locksAt: null, startsAt: null, drawnAt: null } } });
+    getContestStatusMock.mockResolvedValue(changedAt('DRAFT', '2099-04-07T12:35:00.000Z'));
     renderContestBoard();
+    await screen.findByTestId('contest-draft-note');
+    await waitFor(() => expect(getContestMock.mock.calls.length).toBeGreaterThan(1));
+    expect(listContestEntriesMock).toHaveBeenCalledTimes(1);
 
-    expect(await screen.findByText("We couldn't load this contest.")).toBeInTheDocument();
-    expect(mockLogger.warn).toHaveBeenCalledWith(expect.objectContaining({ action: 'contestPage.contest.failed' }), expect.any(String));
+    primeMocks({ contestStatus: 'OPEN', role: 'COMMISSIONER', contestType: 'SQUARES', entries: [THEIRS] });
+    getSquaresBoardMock.mockResolvedValue({ data: squaresBoardFixture() });
+    getContestStatusMock.mockResolvedValue(changedAt('OPEN', '2099-04-07T12:40:00.000Z'));
+    window.dispatchEvent(new Event('visibilitychange'));
+
+    expect(await screen.findByTestId('squares-grid')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByTestId('contest-board-header-meta')).toHaveTextContent('1 entered'));
+    expect(screen.queryByTestId('contest-draft-note')).not.toBeInTheDocument();
   });
 
   it('shows an entries error, not an empty list, when the entries cannot be read', async () => {
