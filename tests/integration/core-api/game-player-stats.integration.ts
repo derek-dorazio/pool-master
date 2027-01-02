@@ -32,10 +32,12 @@ import {
   Sport,
   SportStat,
   SeasonSlotStatus,
+  SyncRowFailureReason,
   SyncWriteDisposition,
   SyncWriteSubject,
 } from '@poolmaster/shared/domain';
 import type { ProviderPlayerGameStats } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
+import type { FailedSyncRow } from '../../../packages/core-api/src/modules/ingestion/core/sync-write-diagnostics';
 import { GameBoxScoreSync } from '../../../packages/core-api/src/modules/ingestion/stats/game-box-score-sync';
 import { GamePlayerScoreService } from '../../../packages/core-api/src/modules/player-scores/game-player-score-service';
 import { createContestRow, fixtureTemplateId } from '../../support/contest-rows';
@@ -91,6 +93,8 @@ const EVENT_READ_ID = '2026';
 let providerHadPlayerStats = false;
 import { resultsVersionsSince } from '../results-version';
 import { JOB_UNIT_OF_WORK } from '../../support/system-config';
+import { syncWriteDispositionDefinitions } from '../../../packages/core-api/src/composition/definitions';
+import { allRead } from '../../support/feed-rows';
 beforeAll(async () => {
   await setupIntegrationTests();
   const prisma = getPrisma();
@@ -178,7 +182,7 @@ function boxScoreSync(lines: () => ProviderPlayerGameStats[]) {
     now: () => new Date(),
     sportLeagues: integrationAdapters(getAppPrisma()).sportLeagueSyncs,
     sportEvents: eventsReadBy(EVENT_READ_ID),
-    boxScoreSource: { listBoxScores: async () => lines() },
+    boxScoreSource: { listBoxScores: async () => allRead(lines()) },
     stats: integrationOwners().events.gamePlayerStats,
     findings,
     ...integrationBoxScoreScoring(getAppPrisma()),
@@ -540,7 +544,7 @@ describe('a provider plan with no player stats (#2686)', () => {
       boxScoreSource: {
         listBoxScores: async () => {
           if (refused) throw new CodedError('PROVIDER_LEAGUE_REFUSED', 'The provider refused the league\'s box scores.');
-          return [];
+          return allRead([]);
         },
       },
       stats: integrationOwners().events.gamePlayerStats,
@@ -1146,7 +1150,7 @@ describe('SYNC_EVENT_BOX_SCORES job', () => {
    * A football week whose three Games are final (the Chiefs play in 7001 and 7003), and the box
    * score job over them, reading whatever `lines` answers.
    */
-  async function finalWeek(lines: () => ProviderPlayerGameStats[]) {
+  async function finalWeek(lines: () => ProviderPlayerGameStats[], failedRows: () => FailedSyncRow[] = () => []) {
     const week = await footballWeek(2, ['7001', '7002', '7003']);
     const gameIds = week.games.map((game) => game.id);
     await getPrisma().sportEventRoundMatchGame.updateMany({ where: { id: { in: gameIds } }, data: { status: 'COMPLETED', completedAt: FINAL_AT } });
@@ -1154,7 +1158,7 @@ describe('SYNC_EVENT_BOX_SCORES job', () => {
     const appPrisma = getAppPrisma();
     const findings = integrationSyncFindings(appPrisma);
     const domainEvents = testDomainEvents({ queue: integrationBackgroundJobs(appPrisma).queue });
-    const runLedger = new ProviderSyncRunLedger(integrationOwners(appPrisma).ingestion.providerSyncRuns, () => new Date(), undefined, findings);
+    const runLedger = new ProviderSyncRunLedger(integrationOwners(appPrisma).ingestion.providerSyncRuns, syncWriteDispositionDefinitions, () => new Date(), undefined, findings);
     const sync = calledVia(new EventBoxScoreSync({
       sportLeagues: integrationAdapters(appPrisma).sportLeagueSyncs,
       boxScores: calledVia(new GameBoxScoreSync({
@@ -1164,7 +1168,7 @@ describe('SYNC_EVENT_BOX_SCORES job', () => {
         now: () => new Date(),
         sportLeagues: integrationAdapters(appPrisma).sportLeagueSyncs,
         sportEvents: eventsReadBy(EVENT_READ_ID),
-        boxScoreSource: { listBoxScores: async () => lines() },
+        boxScoreSource: { listBoxScores: async () => ({ ...allRead(lines()), failedRows: failedRows() }) },
         stats: integrationOwners(appPrisma).events.gamePlayerStats,
         findings,
         ...integrationBoxScoreScoring(appPrisma, domainEvents),
@@ -1187,6 +1191,29 @@ describe('SYNC_EVENT_BOX_SCORES job', () => {
   /** The Games marked as having had their final box score read, which the read's scoring marks in its unit of work (#2670, #3118). */
   const markedFinal = async (gameIds: readonly string[]) => (await getPrisma().sportEventRoundMatchGame.findMany({ where: { id: { in: [...gameIds] }, finalBoxScoreAt: { not: null } }, select: { id: true } }))
     .map((game) => game.id).sort();
+
+  it('writes the box scores it can read beside one that could not be, whose Game stays unread: a FAILED row on a run completed with item errors, and one SYNC_ROWS_FAILED the next clean read resolves (#4494)', async () => {
+    const unread: FailedSyncRow = { disposition: SyncWriteDisposition.FAILED, failureReason: SyncRowFailureReason.UNREADABLE, entityType: SyncWriteSubject.SPORT_EVENT_ROUND_MATCH_GAME, externalId: '7003', error: 'stats: expected array', providerCode: ProviderCode.BALLDONTLIE };
+    let lines = [passing(291)];
+    let failedRows = [unread];
+    const { league, gameIds, sportEventId, run } = await finalWeek(() => lines, () => failedRows);
+    const findings = async () => (await getPrisma().providerSyncFinding.findMany({ where: { sportEventId, kind: ProviderSyncFindingKind.SYNC_ROWS_FAILED }, select: { status: true, reasonCount: true } })).map(({ status, reasonCount }) => [status, reasonCount]);
+
+    await run();
+
+    await expect(statCount(league.id)).resolves.toBe(1);
+    expect(await markedFinal(gameIds)).toEqual([gameIds[0]]);
+    const syncRun = await getPrisma().providerSyncRun.findFirstOrThrow({ where: { sportEventId, kind: 'BOX_SCORES' }, select: { status: true, errorCount: true, detailsJson: true } });
+    expect(syncRun).toMatchObject({ status: 'COMPLETED_WITH_ITEM_ERRORS', errorCount: 1, detailsJson: { writeDiagnostics: { rows: expect.arrayContaining([expect.objectContaining(unread)]) } } });
+    expect(await findings()).toEqual([[ProviderSyncFindingStatus.OPEN, 1]]);
+
+    lines = [passing(291), receiving];
+    failedRows = [];
+    await run();
+
+    expect(await markedFinal(gameIds)).toEqual([gameIds[0], gameIds[2]].sort());
+    expect(await findings()).toEqual([[ProviderSyncFindingStatus.RESOLVED, 1]]);
+  });
 
   it('marks a Game that went final between the job\'s fetch and its write as read after its final, since the write reads the Games again', async () => {
     const { gameIds, run } = await finalWeek(() => [passing(291), receiving]);

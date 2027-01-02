@@ -1,17 +1,23 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import type { ColumnDef } from '@tanstack/react-table';
 import type { CupStandingRowDto } from '@/lib/api';
-import { formatCupPoints, Text } from '@/features/shared/ui';
-import { TeamName } from '@/features/teams/team-name';
+import { type DetailFact, formatCupPoints } from '@/features/shared/ui';
 import { SquadStatus } from '@poolmaster/contract';
 
 /** A standings row: one squad, placed, with its points. Cup and championship rows both carry these. */
 export type SquadStandingRow = Pick<
   CupStandingRowDto,
-  'displayPosition' | 'points' | 'position' | 'squadIconKey' | 'squadId' | 'squadStatus' | 'squadName'
+  'displayPosition' | 'points' | 'position' | 'squadId' | 'squadStatus' | 'squadName'
 >;
 
+/** One column of a squad standings grid, over whichever row the grid shows. */
 export type SquadStandingColumn<Row> = ColumnDef<Row, string | number>;
+
+/** What the line under a squad's name says of its status: nothing for a squad still playing. */
+const STATUS_LINE: Readonly<Record<SquadStatus, DetailFact | null>> = {
+  [SquadStatus.ACTIVE]: null,
+  [SquadStatus.INACTIVE]: { kind: 'status', enumName: 'SquadStatus', value: SquadStatus.INACTIVE },
+};
 
 /**
  * The columns every squad standings grid starts with: Place, the squad (the focused one marked,
@@ -23,42 +29,33 @@ export function squadStandingColumns<Row extends SquadStandingRow>({
   focusSquadId,
   locale,
   squadPath,
-  testIdPrefix,
 }: {
   afterPlace?: SquadStandingColumn<Row>[];
   focusSquadId: string | null;
   /** The viewer's locale, for the points. */
   locale: string;
   squadPath?: (squadId: string) => string;
-  /** As the grid's: the squad's link is `<prefix>-standing-squad-<squadId>`. */
-  testIdPrefix: string;
 }): SquadStandingColumn<Row>[] {
   return [
     {
       id: 'place',
-      meta: { type: { kind: 'number' } },
+      meta: { type: { kind: 'figure', text: (row) => row.displayPosition } },
       header: displayString('page.championships.standingColumnsPlace'),
       accessorFn: (row) => row.position,
       enableGlobalFilter: false,
-      cell: ({ row }) => <Text variant="value" weight="semibold">{row.original.displayPosition}</Text>,
     },
     pointsColumn<Row>('points-phone', 'phone', locale),
     ...afterPlace,
     {
       id: 'squad',
-      meta: { type: { kind: 'text' } },
+      meta: { type: {
+        kind: 'name',
+        detail: (row) => STATUS_LINE[row.squadStatus],
+        isMine: (row) => row.squadId === focusSquadId,
+        to: squadPath && ((row) => squadPath(row.squadId)),
+      } },
       header: displayString('page.championships.standingColumnsTeam'),
       accessorFn: (row) => row.squadName,
-      cell: ({ row }) => (
-        <TeamName
-          iconKey={row.original.squadIconKey}
-          isActive={row.original.squadStatus === SquadStatus.ACTIVE}
-          isMine={row.original.squadId === focusSquadId}
-          name={row.original.squadName}
-          testId={`${testIdPrefix}-standing-squad-${row.original.squadId}`}
-          to={squadPath?.(row.original.squadId)}
-        />
-      ),
     },
     pointsColumn<Row>('points', 'wide', locale),
   ];
@@ -71,10 +68,9 @@ export function squadStandingColumns<Row extends SquadStandingRow>({
 function pointsColumn<Row extends SquadStandingRow>(id: string, screen: 'wide' | 'phone', locale: string): SquadStandingColumn<Row> {
   return {
     id,
-    meta: { type: { kind: 'number' }, screen },
+    meta: { type: { kind: 'figure', text: (row) => formatCupPoints(row.points, locale) }, screen },
     header: displayString('page.championships.championshipSettingsPoints'),
     accessorFn: (row) => row.points,
     enableGlobalFilter: false,
-    cell: ({ row }) => <span className="score-total">{formatCupPoints(row.original.points, locale)}</span>,
   };
 }

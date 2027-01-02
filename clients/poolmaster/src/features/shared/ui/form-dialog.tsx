@@ -1,10 +1,14 @@
 import { displayString } from '@poolmaster/contract/display-strings';
+import { useEffect, useId, useImperativeHandle, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from "react";
+import type { z } from "zod";
 import type { WriteRequest } from "@/lib/api-writes";
 import { DialogActions } from "./dialog-actions";
-import { useFormEngine, type FormOf, type FormSchema } from "./form";
+import { useFormEngine, type FormFieldBuilder, type FormFieldEntry, type FormOf, type FormSchema, type FormStart, type FormValues } from "./form";
 import { RefusableFields } from "./form-refusal";
-import { Modal } from "./modal-templates";
+import { Modal, ModalFooter } from "./modal-templates";
+import { ReadStates } from "./read-states";
 import type { StatedRefusal } from "./refusal";
+import { useReads, type Reads, type ReadsData } from "./use-reads";
 
 type FormDialogFrame = {
   open: boolean;
@@ -18,7 +22,29 @@ type FormDialogFrame = {
   refusal?: StatedRefusal | null;
 };
 
-export type FormDialogProps<Schema extends FormSchema, TAnswer, TRequest extends WriteRequest> = FormDialogFrame & FormOf<Schema, TAnswer, TRequest>;
+/** A dialog whose page already holds what the form offers and starts from. */
+type PlainFormDialogProps<Schema extends FormSchema, TAnswer, TRequest extends WriteRequest> = FormDialogFrame & FormOf<Schema, TAnswer, TRequest> & { failed?: never; loading?: never; reads?: never };
+
+/** `Omit` that keeps each side of the form's either-or props. */
+type EachWithout<TProps, TKey extends PropertyKey> = TProps extends unknown ? Omit<TProps, TKey> : never;
+
+/** A dialog that reads what the form offers when it opens: what the form takes is then a function of the data. */
+type ReadingFormDialogProps<Schema extends FormSchema, TAnswer, TRequest extends WriteRequest, TReads extends Reads> = FormDialogFrame & EachWithout<FormOf<Schema, TAnswer, TRequest>, "fields" | "request" | "values"> & {
+  /** One read's generated query options, or several by name. They run only while the dialog is open. */
+  reads: TReads;
+  fields: (field: FormFieldBuilder<FormValues<Schema>>, data: ReadsData<TReads>) => readonly FormFieldEntry[];
+  /** What the form starts from, as the read states it. It places what the read answered, and decides nothing. */
+  values: (data: ReadsData<TReads>) => FormStart<Schema>;
+  request: (values: z.output<Schema>, data: ReadsData<TReads>) => TRequest;
+  /** What did not load, when the shared sentence is too little. */
+  failed?: string;
+  /** What is loading, when the shared "Loading..." is too little. */
+  loading?: string;
+};
+
+type FormDialogProps<Schema extends FormSchema, TAnswer, TRequest extends WriteRequest, TReads extends Reads> =
+  | PlainFormDialogProps<Schema, TAnswer, TRequest>
+  | ReadingFormDialogProps<Schema, TAnswer, TRequest, TReads>;
 
 /**
  * The form in a dialog, for editing: up to three simple fields, opened from an Edit button, with
@@ -65,6 +91,14 @@ export type FormDialogProps<Schema extends FormSchema, TAnswer, TRequest extends
  *     field, is }` (shown only for those values of another field; unsent and unchecked while
  *     hidden). On `select`, `number`, `money` and `choice`: `proposes`, which fills another field
  *     from rows an API read gave until the person sets that field themselves.
+ * - `reads`: only for a dialog whose choices are not on the page, because most visits never open
+ *   it. Give it the read's generated query options, as `Page` takes them, and `fields`, `values`
+ *   and `request` are handed the data. The reads run only while the dialog is open. Until they
+ *   answer, the dialog stands open with the loading line, or the failed line with Try again, in the
+ *   fields' place; Save is off and leaving asks nothing. The form then starts once from that
+ *   answer with the keyboard on its first field, and no later answer touches it: the dialog closes
+ *   after a save, so the next opening reads again. Not for something the page already holds, nor
+ *   for a dialog that only shows a read (`ReadOnlyDetailModal`).
  * - A refusal's details: a refusal the API says is about one field the form draws is said under
  *   that field (the form reads `refusedFieldOf`, never a code); a step the refusal offers is the
  *   message's one link when the screen gives `offerTo`, its route for the step.
@@ -84,23 +118,155 @@ export type FormDialogProps<Schema extends FormSchema, TAnswer, TRequest extends
  * - A field kind that is missing is raised and added to the builder in `form.tsx` first. It is
  *   never drawn on the screen beside the form.
  */
-export function FormDialog<Schema extends FormSchema, TAnswer, TRequest extends WriteRequest>(props: FormDialogProps<Schema, TAnswer, TRequest>) {
+export function FormDialog<Schema extends FormSchema, TAnswer, TRequest extends WriteRequest>(props: PlainFormDialogProps<Schema, TAnswer, TRequest>): ReactNode;
+export function FormDialog<Schema extends FormSchema, TAnswer, TRequest extends WriteRequest, TReads extends Reads>(props: ReadingFormDialogProps<Schema, TAnswer, TRequest, TReads>): ReactNode;
+export function FormDialog<Schema extends FormSchema, TAnswer, TRequest extends WriteRequest, TReads extends Reads>(props: FormDialogProps<Schema, TAnswer, TRequest, TReads>) {
   // Mounted only while open, so each opening starts from the thing as it is now.
-  return props.open ? <OpenFormDialog {...props} /> : null;
+  if (!props.open) return null;
+  return waitsOnReads(props) ? <ReadingFormDialog {...props} /> : <PlainFormDialog {...props} />;
 }
 
-function OpenFormDialog<Schema extends FormSchema, TAnswer, TRequest extends WriteRequest>({ description, onClose, refusal = null, size = "md", title, ...formOf }: FormDialogProps<Schema, TAnswer, TRequest>) {
+function waitsOnReads<Schema extends FormSchema, TAnswer, TRequest extends WriteRequest, TReads extends Reads>(props: FormDialogProps<Schema, TAnswer, TRequest, TReads>): props is ReadingFormDialogProps<Schema, TAnswer, TRequest, TReads> {
+  return props.reads !== undefined;
+}
+
+function PlainFormDialog<Schema extends FormSchema, TAnswer, TRequest extends WriteRequest>({ description, onClose, refusal = null, size, title, ...formOf }: PlainFormDialogProps<Schema, TAnswer, TRequest>) {
+  return (
+    <DialogFrame description={description} onClose={onClose} size={size} testId={formOf.testId} title={title}>
+      {(frame) => <FormInDialog {...frame} formOf={formOf} onClose={onClose} refusal={refusal} />}
+    </DialogFrame>
+  );
+}
+
+function ReadingFormDialog<Schema extends FormSchema, TAnswer, TRequest extends WriteRequest, TReads extends Reads>({ description, failed, fields, loading, onClose, reads, refusal = null, request, size, title, values, ...formOf }: ReadingFormDialogProps<Schema, TAnswer, TRequest, TReads>) {
+  // The first answer since the dialog opened. Nothing reads on once it is here, so nothing typed is ever lost to a later one.
+  const [answer, setAnswer] = useState<{ is: ReadsData<TReads> } | null>(null);
+  return (
+    <DialogFrame description={description} onClose={onClose} size={size} testId={formOf.testId} title={title}>
+      {(frame) => (answer === null ? (
+        <WaitingForReads actionLabel={formOf.creates ?? formOf.submits} failed={failed} loading={loading} onAnswer={setAnswer} onLeave={onClose} reads={reads} testId={formOf.testId} />
+      ) : (
+        <FormInDialog
+          {...frame}
+          formOf={{
+            ...formOf,
+            fields: (field) => fields(field, answer.is),
+            request: (checked) => request(checked, answer.is),
+            values: values(answer.is),
+          }}
+          onClose={onClose}
+          refusal={refusal}
+          takesKeyboard
+        />
+      ))}
+    </DialogFrame>
+  );
+}
+
+/** What the dialog's X and Escape ask of the form inside it, once there is one. */
+type FormHold = { leave: () => void };
+type HeldBy = { hold: Ref<FormHold>; onBusy: (isBusy: boolean) => void };
+
+/**
+ * The dialog around the form, or around the wait for it: one dialog through both, so it opens once
+ * and hands the keyboard back once.
+ */
+function DialogFrame({ children, description, onClose, size = "md", testId, title }: Pick<FormDialogFrame, "description" | "onClose" | "size" | "title"> & {
+  children: (heldBy: HeldBy) => ReactNode;
+  testId: string;
+}) {
+  const hold = useRef<FormHold>(null);
+  const [isBusy, setIsBusy] = useState(false);
+  return (
+    <Modal
+      description={description}
+      isCloseDisabled={isBusy}
+      // The X and Escape leave as Cancel does, asking first when something was changed.
+      onOpenChange={(isOpen) => {
+        if (isOpen) return;
+        if (hold.current === null) onClose();
+        else hold.current.leave();
+      }}
+      open
+      size={size}
+      testId={`${testId}-dialog`}
+      title={title}
+    >
+      {children({ hold, onBusy: setIsBusy })}
+    </Modal>
+  );
+}
+
+/** The fields' place until the reads answer, with Cancel live and the form's button off. */
+function WaitingForReads<TReads extends Reads>({ actionLabel, failed, loading, onAnswer, onLeave, reads, testId }: {
+  actionLabel: string | undefined;
+  failed?: string;
+  loading?: string;
+  onAnswer: (answer: { is: ReadsData<TReads> }) => void;
+  onLeave: () => void;
+  reads: TReads;
+  testId: string;
+}) {
+  const state = useReads(reads, { waitsForLatest: true });
+  const lineId = useId();
+  // Before the screen is painted, so no empty dialog shows between the line and the fields.
+  useLayoutEffect(() => {
+    if (state.status === "ready") onAnswer({ is: state.data });
+  });
+  return (
+    <>
+      <ReadStates failed={failed} lineId={lineId} loading={loading} size="plain" state={state} testId={testId}>{() => null}</ReadStates>
+      <ModalFooter>
+        <DialogActions
+          actionLabel={actionLabel ?? displayString('page.shared.buttonSave')}
+          actionTestId={`${testId}-save`}
+          cancelLabel={displayString('page.shared.buttonCancel')}
+          describedBy={lineId}
+          isActionDisabled
+          isPending={false}
+          onAction={() => undefined}
+          onCancel={onLeave}
+        />
+      </ModalFooter>
+    </>
+  );
+}
+
+function FormInDialog<Schema extends FormSchema, TAnswer, TRequest extends WriteRequest>({ formOf, hold, onBusy, onClose, refusal, takesKeyboard = false }: HeldBy & {
+  formOf: FormOf<Schema, TAnswer, TRequest>;
+  onClose: () => void;
+  refusal: StatedRefusal | null;
+  /** The fields arrived after the dialog opened, so the first one takes the keyboard. */
+  takesKeyboard?: boolean;
+}) {
   const engine = useFormEngine(formOf, { onLeft: onClose, onSaved: onClose });
   const reasonId = `${formOf.testId}-save-reason`;
+  const { isBusy } = engine;
+  useImperativeHandle(hold, () => ({ leave: engine.leave }));
+  useLayoutEffect(() => onBusy(isBusy), [isBusy, onBusy]);
+  // Once, as the form arrives.
+  const arrive = useRef(takesKeyboard ? engine.focusFirstField : null);
+  useEffect(() => {
+    arrive.current?.();
+    arrive.current = null;
+  }, []);
   // A submit from Enter in a field passes the button, so the refusal is asked here too.
   const submit = () => {
     if (refusal === null) engine.submit();
   };
   return (
     <>
-      <Modal
-        description={description}
-        footer={(<>
+      <form
+        noValidate
+        onSubmit={(event) => {
+          event.preventDefault();
+          submit();
+        }}
+      >
+        <RefusableFields message={engine.message} reasonId={reasonId} refusal={refusal} staysLive={formOf.submits !== undefined} testId={formOf.testId}>
+          {engine.fields}
+        </RefusableFields>
+        <ModalFooter>
           {engine.checkButton}
           <DialogActions
             actionLabel={engine.actionLabel ?? displayString('page.shared.buttonSave')}
@@ -115,22 +281,8 @@ function OpenFormDialog<Schema extends FormSchema, TAnswer, TRequest extends Wri
             onCancel={engine.leave}
             submitsForm
           />
-        </>)}
-        isCloseDisabled={engine.isBusy}
-        // The X and Escape leave as Cancel does, asking first when something was changed.
-        onOpenChange={(isOpen) => {
-          if (!isOpen) engine.leave();
-        }}
-        onSubmit={submit}
-        open
-        size={size}
-        testId={`${formOf.testId}-dialog`}
-        title={title}
-      >
-        <RefusableFields message={engine.message} reasonId={reasonId} refusal={refusal} staysLive={formOf.submits !== undefined} testId={formOf.testId}>
-          {engine.fields}
-        </RefusableFields>
-      </Modal>
+        </ModalFooter>
+      </form>
       {engine.questions}
     </>
   );

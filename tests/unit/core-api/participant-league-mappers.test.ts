@@ -3,7 +3,8 @@
  * picks: dates become ISO strings, a value not there becomes null (or is left out where the
  * schema makes it optional), and nested extensions appear only when the row has them.
  */
-import type { LeagueInvitation, SportEventParticipant } from '@poolmaster/shared/domain';
+import type { SentLeagueInvitation } from '@poolmaster/shared/db';
+import type { SportEventParticipant } from '@poolmaster/shared/domain';
 import { EmailMessageStatus, EmailSkipReason, InvitationStatus, InviteType } from '@poolmaster/shared/domain';
 import { buildInvitation, buildMembership, buildParticipant, buildUser } from '../../factories';
 import { mapContestEntryPickRowToDomain, type ContestEntryPickRow } from '../../../packages/core-api/src/mappers/contest-entry-picks.mapper';
@@ -195,8 +196,15 @@ describe('league membership and invitation mappers', () => {
     });
   });
 
+  it('names who sent an invitation by id and name only, and nobody once their account is gone', () => {
+    const sender = { id: 'user-1', firstName: 'Riley', lastName: 'Quinn', username: 'riley', email: 'riley@example.test' };
+
+    expect(mapLeagueInvitationToDto({ ...joinLink, sender }, null, new Date()).sentBy).toEqual({ id: 'user-1', name: 'Riley Quinn' });
+    expect(mapLeagueInvitationToDto({ ...joinLink, invitedBy: null, sender: null }, null, new Date()).sentBy).toBeNull();
+  });
+
   it('shows an accepted email invitation with its address, expiry, status and where its email stands', () => {
-    const accepted: LeagueInvitation = {
+    const accepted: SentLeagueInvitation = {
       ...joinLink,
       email: 'sam@example.test',
       inviteType: InviteType.EMAIL,
@@ -226,14 +234,14 @@ describe('league membership and invitation mappers', () => {
     [EmailMessageStatus.SKIPPED, EmailSkipReason.OPTED_OUT, false],
     [EmailMessageStatus.SKIPPED, EmailSkipReason.EMAIL_DISABLED, false],
   ])('says whether an invitation whose email is %s (skip reason %s) has an email problem: %s (#4391)', (status, skipReason, hasEmailProblem) => {
-    const invitation: LeagueInvitation = { ...joinLink, email: 'sam@example.test', inviteType: InviteType.EMAIL };
+    const invitation: SentLeagueInvitation = { ...joinLink, email: 'sam@example.test', inviteType: InviteType.EMAIL };
 
     expect(mapLeagueInvitationToDto(invitation, { status, skipReason }, new Date()).hasEmailProblem).toBe(hasEmailProblem);
   });
 
   it('lists the invitations as read with each state and what it allows as of the read, and passes the join link and the send refusal the service named', () => {
     const asOf = new Date('2026-02-01T00:00:00.000Z');
-    const expired: LeagueInvitation = { ...joinLink, id: 'link-expired', expiresAt: new Date('2026-01-20T00:00:00.000Z') };
+    const expired: SentLeagueInvitation = { ...joinLink, id: 'link-expired', expiresAt: new Date('2026-01-20T00:00:00.000Z') };
 
     const response = mapLeagueInvitationListToDto({ invitations: [{ invitation: expired, emailState: null }, { invitation: joinLink, emailState: null }], joinLinkId: joinLink.id, sendRefusal: 'DAILY_LIMIT_REACHED', asOf });
 

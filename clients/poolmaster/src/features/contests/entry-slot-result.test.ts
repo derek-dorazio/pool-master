@@ -33,11 +33,7 @@ describe('slotResultOf: an entry\'s place and total in the one week or event sho
     expect(resultIn(pickEmContestFixture(), { displayPosition: null, totalText: '0' })?.standing).toBe('0');
   });
 
-  it('says nothing for a contest of one event, whose place and total are the contest\'s own', () => {
-    expect(resultIn(pickEmContestFixture({ sportEvents: [WEEK_1] }), { displayPosition: '1', totalText: '3' })).toBeNull();
-  });
-
-  it('says nothing while the API gives the entry no result in the week', () => {
+  it('says nothing while the API gives the entry no result of its own in the week', () => {
     expect(resultIn(pickEmContestFixture(), null)).toBeNull();
   });
 });

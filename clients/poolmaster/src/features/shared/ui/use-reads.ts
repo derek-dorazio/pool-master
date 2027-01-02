@@ -109,15 +109,19 @@ export function isOneRead(reads: Reads): reads is Read {
 
 /**
  * Runs the reads a shared piece is given and says where they stand together. Only for the shared
- * pieces that take `reads` (`SectionCard`, `Page`, `ListPage` and `ListSection`), which draw the
+ * pieces that take `reads` (`SectionCard`, `Page`, `ListPage`, `ListSection` and `FormDialog`), which draw the
  * answer with `ReadStates`; a page hands its options to one of them and never sees a loading or
  * error flag. A sibling that names the same read shares its cache entry, so nothing is read twice.
+ *
+ * `waitsForLatest` is for a piece that takes the answer once (`FormDialog`): an earlier answer
+ * still in the cache counts as loading while it is read again, and as failed when that goes wrong.
  */
-export function useReads<TReads extends Reads>(reads: TReads): ReadsState<ReadsData<TReads>> {
+export function useReads<TReads extends Reads>(reads: TReads, { waitsForLatest = false }: { waitsForLatest?: boolean } = {}): ReadsState<ReadsData<TReads>> {
   const named: [string, Read][] = isOneRead(reads) ? [["", reads]] : Object.entries<Read>(reads);
   // Each read keeps its own answer type in `ReadsData`; the list React Query runs has one type for all.
   const results = useQueries({ queries: named.map(([, read]) => read as UseQueryOptions) });
-  return readsState(results, () => {
+  const queries = waitsForLatest ? results.map((result) => (result.isFetching || result.isError ? { ...result, data: undefined } : result)) : results;
+  return readsState(queries, () => {
     const data: unknown = isOneRead(reads)
       ? results[0]?.data
       : Object.fromEntries(named.map(([name], index) => [name, results[index]?.data]));

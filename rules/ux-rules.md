@@ -463,8 +463,8 @@ administration area (root admin included), reusing the same shared components.
    7 days as the API reads them. Its overrides tab joins them with the
    override work.
    A sport league's page under Sports is a record page: its second row is the
-   way back to Sports, then its views (Events, Participants, Activity, Contest
-   templates, Structure). An event's page is the same, with its way back to
+   way back to Sports, then its views (Events, Participants, Season,
+   Definitions, Contest templates, Activity). An event's page is the same, with its way back to
    its sport league's Events (#1866, #1890). A view carries no count of failed
    jobs: the Activity grid under it shows them.
    Each page in an area opens with one `PageHeader`
@@ -818,8 +818,8 @@ administration area (root admin included), reusing the same shared components.
     content holds the page's level 1 title. Its baseline,
     `scripts/titled-tile-baseline.json`, lists the member and event pages still waiting for their cleanup and only ever
     shrinks; a new titled tile fails. Billing and site admin are not in it.
-    Commissioner tools has one exception, `contests/contest-status-card.tsx`,
-    the contest lifecycle panel that #1609 replaces; no other Commissioner
+    Commissioner tools has one exception, `contests/components/lifecycle-panel.tsx`,
+    the panel at the top of Manage contest; no other Commissioner
     tools file may be added.
 
     Pages never draw their own rounded box (#1591). A box that holds content

@@ -25,6 +25,7 @@
 import { unexercised } from './unexercised';
 import type {
   LeagueInvitationRepository,
+  SentLeagueInvitation,
   LeagueMembershipRepository,
   LeagueRepository,
   SquadMembershipRepository,
@@ -478,14 +479,19 @@ export function inMemoryLeagueWorld(): InMemoryLeagueWorld {
     }),
   };
 
+  /** The adapter's join to who sent it: their id and name parts, null without an account. */
+  const withSender = (invitation: LeagueInvitation): SentLeagueInvitation => {
+    const sender = invitation.invitedBy === null ? null : users.get(invitation.invitedBy);
+    return { ...invitation, sender: sender && { id: sender.id, firstName: sender.firstName, lastName: sender.lastName, username: sender.username, email: sender.email } };
+  };
   const leagueInvitationRepo: LeagueInvitationRepository = {
     findById: async (id) => leagueInvitations.get(id),
     findOutstandingByLeague: unexercised('LeagueInvitationRepository.findOutstandingByLeague'),
     findByCode: async (code) => one(leagueInvitations.where((row) => row.inviteCode === code)),
     findPendingByEmails: async (leagueId, emails) => leagueInvitations.where((row) =>
       row.leagueId === leagueId && row.email !== undefined && emails.includes(row.email) && row.status === InvitationStatus.PENDING),
-    create: async (row) => leagueInvitations.insert({ ...row, status: LEAGUE_INVITATION_INITIAL_STATUS }),
-    createMany: async (rows) => rows.map(({ id, ...row }) => leagueInvitations.insert({ ...row, status: LEAGUE_INVITATION_INITIAL_STATUS }, id)),
+    create: async (row) => withSender(leagueInvitations.insert({ ...row, status: LEAGUE_INVITATION_INITIAL_STATUS })),
+    createMany: async (rows) => rows.map(({ id, ...row }) => withSender(leagueInvitations.insert({ ...row, status: LEAGUE_INVITATION_INITIAL_STATUS }, id))),
     revokePending: async (id) => leagueInvitations.get(id)?.status === InvitationStatus.PENDING
       ? leagueInvitations.patch(id, { status: InvitationStatus.REVOKED })
       : null,

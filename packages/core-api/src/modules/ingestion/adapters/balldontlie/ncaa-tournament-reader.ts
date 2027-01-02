@@ -7,8 +7,8 @@
 
 import type { ProviderDateSpan, ProviderEventScope, ProviderSeasonType, Sport } from '@poolmaster/shared/domain';
 import { StartPrecision, DAY_MS } from '@poolmaster/shared/domain';
-import type { LiveScoreResult } from '@poolmaster/shared/dto';
-import type { ProviderParticipant, ProviderRegularSeasonGame, ProviderRosterPlayer, SportEvent, SportEventDetail } from '../../core/provider-interface';
+import type { ProviderLiveScores, ProviderParticipant, ProviderRegularSeasonGame, ProviderRosterPlayer, SportEvent, SportEventDetail } from '../../core/provider-interface';
+import type { FeedRows } from '../../core/sync-write-diagnostics';
 import type { BalldontlieClient } from './balldontlie-client';
 import { CompetitionStatusState } from './competition-status';
 import { calendarDate, dateSpanQuery, START_END_DATE_REQUEST, startsInSpan } from './provider-slot-places';
@@ -63,6 +63,7 @@ export class NcaaTournamentReader {
         ...toNcaaTournamentEvent(this.league, this.sport, providerSeasonId, [], listed),
         participants: toNcaaListedParticipants(this.league, this.sport, listed),
         games: toNcaaListedScheduledGames(this.league, listed),
+        failedRows: [],
       };
     }
     const games = await this.bracketOf(season);
@@ -73,6 +74,7 @@ export class NcaaTournamentReader {
       ...toNcaaTournamentEvent(this.league, this.sport, providerSeasonId, games),
       participants: toNcaaFieldParticipants(this.league, this.sport, games),
       games: toNcaaScheduledGames(games),
+      failedRows: [],
     };
   }
 
@@ -82,7 +84,7 @@ export class NcaaTournamentReader {
    * season, so it answers for the league's current Season, the only one the roster sync reads. A
    * property, not a method, so the season-slate reader can hand it on unbound.
    */
-  readonly roster = (): Promise<ProviderRosterPlayer[]> =>
+  readonly roster = (): Promise<FeedRows<ProviderRosterPlayer>> =>
     // The vendor states a college basketball player's position code in `position`.
     readRoster(this.client, this.league.paths.activePlayers, {}, ncaaPlayerListSchema, (player) => ({
       id: player.id,
@@ -105,7 +107,7 @@ export class NcaaTournamentReader {
    * writer links each only to the match whose teams it has. Any other takes every bracket game
    * with its teams decided, each from its games list row where it has one.
    */
-  async liveScores(season: number, _seasonTypes: readonly ProviderSeasonType[], dateWindow: ProviderEventScope['dateWindow']): Promise<LiveScoreResult> {
+  async liveScores(season: number, _seasonTypes: readonly ProviderSeasonType[], dateWindow: ProviderEventScope['dateWindow']): Promise<ProviderLiveScores> {
     const now = this.now();
     const dates = [now - DAY_MS, now, now + DAY_MS].map((moment) => calendarDate(new Date(moment)));
     const listed = this.client.getAllPages(this.league.paths.games, { 'dates[]': dates }, this.league.gameListSchema);
@@ -153,7 +155,7 @@ export class NcaaTournamentReader {
   }
 
   /** The scores of a rating window's week event's games (26.4d): every game of its weeks. */
-  async weekScores(season: number, weeks: readonly ProviderDateSpan[]): Promise<LiveScoreResult> {
+  async weekScores(season: number, weeks: readonly ProviderDateSpan[]): Promise<ProviderLiveScores> {
     return { category: 'GAME', games: toNcaaListedGameScoreUpdates(this.league, await this.weekGames(season, weeks)) };
   }
 

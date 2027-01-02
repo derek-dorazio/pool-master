@@ -357,6 +357,20 @@ describe('BalldontlieClient', () => {
     ]);
   });
 
+  it('answers each row of a list that does not match beside those that do, from every page, and fails the read whole for a page that is no list (#4494)', async () => {
+    const full = Array.from({ length: 100 }, (_, index) => index + 1);
+    const rowSchema = rowsSchema.shape.data.element;
+    const bad = Response.json({ data: [{ id: 'x' }, { id: 101 }], meta: {} });
+    const harness = setup([page(full, 100), bad, Response.json({ rows: [] })]);
+    restore = harness.restore;
+
+    const read = await harness.client.getAllRows('/a', {}, rowSchema);
+
+    expect(read.rows.map((row) => row.id)).toEqual([...full, 101]);
+    expect(read.unread).toEqual([{ raw: { id: 'x' }, issues: [expect.stringMatching(/^id: /)] }]);
+    await expect(harness.client.getAllRows('/a', {}, rowSchema)).rejects.toThrow(BalldontlieContractError);
+  });
+
   it('stops at a short page even when it carries a next cursor, as the vendor\'s documented example does', async () => {
     const harness = setup([page([1, 2], 2)]);
     restore = harness.restore;

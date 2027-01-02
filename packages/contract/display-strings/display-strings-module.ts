@@ -94,6 +94,7 @@ export type SharedEnums = {
   ProviderSyncRunOutcomeCode: Enums.ProviderSyncRunOutcomeCode;
   ProviderSyncKind: Enums.ProviderSyncKind;
   SyncWriteDisposition: Enums.SyncWriteDisposition;
+  SyncRowFailureReason: Enums.SyncRowFailureReason;
   SyncWriteSubject: Enums.SyncWriteSubject;
   ProviderSyncStart: Enums.ProviderSyncStart;
   SyncSeasonState: Enums.SyncSeasonState;
