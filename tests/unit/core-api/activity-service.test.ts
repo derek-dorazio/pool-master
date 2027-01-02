@@ -1,6 +1,6 @@
 import { expect } from '@jest/globals';
 import type { BackgroundJobRepository } from '@poolmaster/shared/db';
-import { JobStartedAs, activityAttention, backgroundJobTypesNeedingAdmin, BackgroundJobKind, BackgroundJobStatus, BackgroundJobType, JobTrigger, type BackgroundJob } from '@poolmaster/shared/domain';
+import { JobItemStatus, JobRetryRuns, JobStartedAs, activityAttention, backgroundJobTypesNeedingAdmin, BackgroundJobKind, BackgroundJobStatus, BackgroundJobType, JobTrigger, type BackgroundJob, type JobItem } from '@poolmaster/shared/domain';
 import { ActivityService } from '../../../packages/core-api/src/modules/activity/activity-service';
 import { buildSportEvent } from '../../factories';
 import { sportEventRowOf } from '../../support/sport-event-reads';
@@ -19,6 +19,14 @@ function job(id: string, scope: Pick<BackgroundJob, 'sportLeagueId' | 'sportEven
   return { id, type: BackgroundJobType.SYNC_LEAGUE_EVENTS, payload: {}, status: BackgroundJobStatus.SUCCEEDED, runAt: NOW, attempts: 1, itemErrorCount: 0, trigger: JobTrigger.SCHEDULE, startedAs: JobStartedAs.SCHEDULE_RUN, createdAt: NOW, ...scope };
 }
 
+/** How the items of a slot's settle stand: 198 contests settled, two not. */
+const ITEM_COUNTS = { QUEUED: 0, RUNNING: 0, SUCCEEDED: 198, FAILED: 2 };
+
+/** A slot's settle that ended with two contests not settled. */
+const partlyFailed = (): BackgroundJob => ({ ...job('job-1'), type: BackgroundJobType.SETTLE_SLOT_CONTESTS, status: BackgroundJobStatus.COMPLETED_WITH_ITEM_ERRORS, itemCount: 200, itemErrorCount: 2 });
+
+const item = (id: string, status: JobItemStatus): JobItem => ({ id, jobId: 'job-1', subject: { code: id }, name: id, status, runAt: NOW, attempts: 1, createdAt: NOW });
+
 function build(jobs: BackgroundJob[] = []) {
   const findActivity = jest.fn().mockResolvedValue(jobs);
   const findAttentionActivity = jest.fn().mockResolvedValue(jobs);
@@ -26,6 +34,9 @@ function build(jobs: BackgroundJob[] = []) {
   const findItemWaits = jest.fn<ReturnType<BackgroundJobRepository['findItemWaits']>, Parameters<BackgroundJobRepository['findItemWaits']>>().mockResolvedValue(new Map());
   const closeFailed = jest.fn<ReturnType<BackgroundJobRepository['closeFailed']>, Parameters<BackgroundJobRepository['closeFailed']>>();
   const countOpenFailedOfTypesByScope = jest.fn<ReturnType<BackgroundJobRepository['countOpenFailedOfTypesByScope']>, Parameters<BackgroundJobRepository['countOpenFailedOfTypesByScope']>>();
+  const findJob = jest.fn((jobId: string) => Promise.resolve(jobs.find((each) => each.id === jobId) ?? null));
+  const countItemsByStatus = jest.fn().mockResolvedValue(ITEM_COUNTS);
+  const findItems = jest.fn<Promise<JobItem[]>, Parameters<BackgroundJobRepository['findItems']>>();
   const findByBackgroundJobIds = jest.fn().mockResolvedValue([
     { id: 'run-2', providerId: 'p', sport: 'GOLF', eventId: null, ...SCHEDULED_SCORES_RUN, backgroundJobId: 'job-1', status: 'COMPLETED', startedAt: null, completedAt: null, createdAt: NOW, payload: {} },
     { id: 'run-3', providerId: 'p', sport: 'GOLF', eventId: null, ...SCHEDULED_SCORES_RUN, backgroundJobId: 'job-1', status: 'FAILED', startedAt: null, completedAt: null, createdAt: NOW, payload: {} },
@@ -41,7 +52,7 @@ function build(jobs: BackgroundJob[] = []) {
   ));
   const findIdsOfSportLeague = jest.fn((sportLeagueId: string) => Promise.resolve(sportLeagueId === 'league-1' ? ['event-a', 'event-b'] : []));
   const service = new ActivityService({
-    jobs: { findActivity, findAttentionActivity, findItemWaits, findOpenFailedOfTypes, countOpenFailedOfTypesByScope, closeFailed },
+    jobs: { findActivity, findAttentionActivity, findItemWaits, findOpenFailedOfTypes, countOpenFailedOfTypesByScope, closeFailed, findJob, countItemsByStatus, findItems },
     backgroundJobTypeDefinitions,
     syncRuns: { findByBackgroundJobIds },
     sportEvents: { findNames: findEvents, findRowsByIds: findEventRows, findIdsOfSportLeague },
@@ -49,7 +60,7 @@ function build(jobs: BackgroundJob[] = []) {
     now: () => NOW,
     finishedJobsKeptDays: TEST_TUNING.kept.operatorRowsDays,
   });
-  return { service, findItemWaits, findActivity, findAttentionActivity, findOpenFailedOfTypes, countOpenFailedOfTypesByScope, closeFailed, findByBackgroundJobIds, findEvents, findEventRows, findLeagues, findIdsOfSportLeague };
+  return { service, findItemWaits, findActivity, findAttentionActivity, findOpenFailedOfTypes, countOpenFailedOfTypesByScope, closeFailed, countItemsByStatus, findItems, findByBackgroundJobIds, findEvents, findEventRows, findLeagues, findIdsOfSportLeague };
 }
 
 describe('ActivityService', () => {
@@ -175,24 +186,68 @@ describe('ActivityService', () => {
     expect(none.findLeagues).not.toHaveBeenCalled();
   });
 
-  it('lets a root admin retry a FAILED job and no other, deciding it once for every row (#2432)', async () => {
+  it('lets a root admin retry a FAILED job and one that ended with failed items it holds, and no other, deciding it once for every row (#2432, #4495)', async () => {
     const { service } = build();
     const statuses = [BackgroundJobStatus.QUEUED, BackgroundJobStatus.RUNNING, BackgroundJobStatus.SUCCEEDED, BackgroundJobStatus.FAILED];
 
-    const rows = await service.present(statuses.map((status) => ({ ...job(`job-${status}`), status })));
+    const rows = await service.present([
+      ...statuses.map((status) => ({ ...job(`job-${status}`), status })),
+      partlyFailed(),
+      // A job in parts keeps no item rows, so there is nothing to run again on it.
+      { ...job('job-parts'), status: BackgroundJobStatus.COMPLETED_WITH_ITEM_ERRORS, itemErrorCount: 1 },
+    ]);
 
     expect(rows.map((row) => [row.job.status, row.canRetry])).toEqual([
       [BackgroundJobStatus.QUEUED, false], [BackgroundJobStatus.RUNNING, false], [BackgroundJobStatus.SUCCEEDED, false], [BackgroundJobStatus.FAILED, true],
+      [BackgroundJobStatus.COMPLETED_WITH_ITEM_ERRORS, true], [BackgroundJobStatus.COMPLETED_WITH_ITEM_ERRORS, false],
     ]);
   });
 
-  it('answers a retried job as its Activity row, queued again (#2432)', async () => {
+  it('answers a job retried whole as its Activity row, queued again, without counting items (#2432)', async () => {
     const requeued = { ...job('job-1', { sportLeagueId: 'league-1' }), status: BackgroundJobStatus.QUEUED, attempts: 0 };
-    const { service } = build([]);
+    const { service, countItemsByStatus } = build([]);
 
     const retried = await service.retried('job-1', { outcome: 'REQUEUED', job: requeued });
 
-    expect(retried).toMatchObject({ job: requeued, sportLeague: { id: 'league-1', name: 'NBA' }, canRetry: false });
+    expect(retried).toMatchObject({ row: { job: requeued, sportLeague: { id: 'league-1', name: 'NBA' }, canRetry: false }, consequence: { runs: JobRetryRuns.WHOLE_JOB } });
+    expect(countItemsByStatus).not.toHaveBeenCalled();
+  });
+
+  it('answers a retry of failed items, or of one, with how many run again and how many done ones do not (#4495)', async () => {
+    const running = { ...partlyFailed(), status: BackgroundJobStatus.RUNNING };
+    const { service } = build([]);
+
+    expect(await service.retried('job-1', { outcome: 'REQUEUED', job: running, itemsToRun: 2 })).toMatchObject({ row: { job: running, canRetry: false }, consequence: { runs: JobRetryRuns.FAILED_ITEMS, itemsToRun: 2, itemsDone: 198 } });
+    expect(await service.retriedItem('item-1', { outcome: 'REQUEUED', job: running, itemsToRun: 1 })).toMatchObject({ consequence: { runs: JobRetryRuns.FAILED_ITEMS, itemsToRun: 1, itemsDone: 198 } });
+  });
+
+  it('refuses to retry an item that is not a failed one of a finished job with 409 ACTIVITY_JOB_ITEM_NOT_FAILED, and one the job does not have with 404 ACTIVITY_JOB_ITEM_NOT_FOUND (#4495)', async () => {
+    await expect(build([]).service.retriedItem('item-1', { outcome: 'NOT_FAILED' })).rejects.toMatchObject({ code: 'ACTIVITY_JOB_ITEM_NOT_FAILED' });
+    await expect(build([]).service.retriedItem('item-1', { outcome: 'NOT_FOUND' })).rejects.toMatchObject({ code: 'ACTIVITY_JOB_ITEM_NOT_FOUND' });
+  });
+
+  it('opens a job with items on how they stand and what a retry would run, and one without items on neither count, offering a retry only where canRetry does (#4495)', async () => {
+    const { service, countItemsByStatus } = build([partlyFailed(), { ...job('job-failed'), status: BackgroundJobStatus.FAILED }, job('job-done')]);
+
+    expect(await service.get('job-1')).toMatchObject({ row: { canRetry: true }, items: ITEM_COUNTS, retryConsequence: { runs: JobRetryRuns.FAILED_ITEMS, itemsToRun: 2, itemsDone: 198 } });
+    expect(await service.get('job-failed')).toMatchObject({ row: { canRetry: true }, items: null, retryConsequence: { runs: JobRetryRuns.WHOLE_JOB } });
+    expect(await service.get('job-done')).toMatchObject({ row: { canRetry: false }, items: null, retryConsequence: null });
+    expect(countItemsByStatus.mock.calls).toEqual([['job-1']]);
+    await expect(service.get('job-gone')).rejects.toMatchObject({ code: 'ACTIVITY_JOB_NOT_FOUND' });
+  });
+
+  it('lists a job\'s items not done, or its done ones, each asked for by status, and offers a retry only of a failed item whose job has ended (#4495)', async () => {
+    const ended = build([partlyFailed()]);
+    ended.findItems.mockResolvedValueOnce([item('failed', JobItemStatus.FAILED)]).mockResolvedValueOnce([item('done', JobItemStatus.SUCCEEDED)]);
+    const running = build([{ ...partlyFailed(), status: BackgroundJobStatus.RUNNING }]);
+    running.findItems.mockResolvedValueOnce([item('failed', JobItemStatus.FAILED), item('waiting', JobItemStatus.QUEUED)]);
+    const canRetry = (rows: { item: JobItem; canRetry: boolean }[]) => rows.map((row) => [row.item.id, row.canRetry]);
+
+    expect(canRetry(await ended.service.listItemsNotDone('job-1'))).toEqual([['failed', true]]);
+    expect(canRetry(await ended.service.listItemsDone('job-1'))).toEqual([['done', false]]);
+    expect(canRetry(await running.service.listItemsNotDone('job-1'))).toEqual([['failed', false], ['waiting', false]]);
+    expect(ended.findItems.mock.calls.map(([, statuses]) => [...statuses].sort())).toEqual([[JobItemStatus.FAILED, JobItemStatus.QUEUED, JobItemStatus.RUNNING], [JobItemStatus.SUCCEEDED]]);
+    await expect(ended.service.listItemsDone('job-gone')).rejects.toMatchObject({ code: 'ACTIVITY_JOB_NOT_FOUND' });
   });
 
   it('refuses to retry a job that is not FAILED with 409 ACTIVITY_JOB_NOT_FAILED, and one that does not exist with 404 ACTIVITY_JOB_NOT_FOUND (#2432)', async () => {
@@ -200,14 +255,14 @@ describe('ActivityService', () => {
     await expect(build([]).service.retried('job-1', { outcome: 'NOT_FOUND' })).rejects.toMatchObject({ code: 'ACTIVITY_JOB_NOT_FOUND' });
   });
 
-  it('lets a root admin close a FAILED job and no other, deciding it once for every row (#3309)', async () => {
+  it('lets a root admin close a FAILED job, or one that ended with failed items, and no other, deciding it once for every row (#3309)', async () => {
     const { service } = build();
-    const statuses = [BackgroundJobStatus.QUEUED, BackgroundJobStatus.RUNNING, BackgroundJobStatus.SUCCEEDED, BackgroundJobStatus.FAILED, BackgroundJobStatus.CLOSED];
+    const statuses = [BackgroundJobStatus.QUEUED, BackgroundJobStatus.RUNNING, BackgroundJobStatus.SUCCEEDED, BackgroundJobStatus.FAILED, BackgroundJobStatus.COMPLETED_WITH_ITEM_ERRORS, BackgroundJobStatus.CLOSED];
 
     const rows = await service.present(statuses.map((status) => ({ ...job(`job-${status}`), status })));
 
     expect(rows.map((row) => [row.job.status, row.canClose])).toEqual([
-      [BackgroundJobStatus.QUEUED, false], [BackgroundJobStatus.RUNNING, false], [BackgroundJobStatus.SUCCEEDED, false], [BackgroundJobStatus.FAILED, true], [BackgroundJobStatus.CLOSED, false],
+      [BackgroundJobStatus.QUEUED, false], [BackgroundJobStatus.RUNNING, false], [BackgroundJobStatus.SUCCEEDED, false], [BackgroundJobStatus.FAILED, true], [BackgroundJobStatus.COMPLETED_WITH_ITEM_ERRORS, true], [BackgroundJobStatus.CLOSED, false],
     ]);
   });
 

@@ -294,7 +294,7 @@ describe('Bracket contest entry page', () => {
   });
 
   it.each([
-    ['unpicked games', undefined, 'Pick every game before you submit.'],
+    ['unpicked games', undefined, 'Make every pick before you submit.'],
     ['picks that have closed', 'PICKS_CLOSED', 'These picks can’t be submitted any more.'],
   ] as const)('holds Submit bracket for %s and says the API\'s own reason beside it', async (_, submitRefusal, words) => {
     primeMocks(submitRefusal === undefined ? {} : { gamePicks: gamePicksFixture({ games: filledBracketGames(), tiebreakerValue: 141, submitRefusal }) });
@@ -376,7 +376,7 @@ describe('Bracket contest entry page', () => {
   });
 
   it.each([
-    ['PREDICTION_WEEK_INCOMPLETE', 'Pick every game before you submit.'],
+    ['PREDICTION_WEEK_INCOMPLETE', 'Make every pick before you submit.'],
     ['CONTEST_TIEBREAKER_MISSING', 'Enter a tiebreaker before you submit.'],
   ])('explains a submit refused with 409 %s in plain words', async (code, message) => {
     const filled = filledBracketGames();
@@ -398,6 +398,15 @@ describe('Bracket contest entry page', () => {
     fireEvent.click(screen.getByTestId('contest-entry-builder-heading-help'));
     expect(screen.getByTestId('contest-entry-builder-heading-help-callout')).toHaveTextContent(/^Pick the winner of each match\. A later match offers the players you picked/);
     expect(screen.getByLabelText(/^Tiebreaker · total sets in the final/)).toBeInTheDocument();
+    expect(screen.getByTestId('bracket-finish-section')).toHaveTextContent('Make every pick before you submit.');
+    expect(screen.getByTestId('bracket-finish-section')).not.toHaveTextContent(/\bgames?\b/);
+  });
+
+  it('asks for the last game\'s total when the final is a best-of series, the score the board measures the guess against', async () => {
+    primeMocks({ gamePicks: gamePicksFixture({ tiebreakerSeriesFormat: 'BEST_OF' }) });
+    renderBracketEntry();
+
+    expect(await screen.findByLabelText('Tiebreaker · total points in the last game of the final')).toBe(screen.getByTestId('bracket-finish-tiebreakerValue'));
   });
 
   it('says at the field that a tiebreaker above the highest guess the API gave is too big, and submits nothing', async () => {

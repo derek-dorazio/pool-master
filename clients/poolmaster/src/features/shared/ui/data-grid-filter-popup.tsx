@@ -68,7 +68,7 @@ export function DataGridFilterPopup({
       <RadixPopover.Trigger
         aria-label={isFiltered ? displayString('page.shared.filterLabelFiltered', { label }) : displayString('page.shared.filterLabel', { label })}
         className={cn(
-          "inline-grid size-5 flex-none place-items-center rounded transition-opacity focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+          "inline-grid size-5 flex-none place-items-center rounded transition-opacity focus-visible:opacity-100 focus-ring",
           isFiltered || open
             ? "bg-[var(--status-active-surface)] text-selected opacity-100"
             : "opacity-40 group-hover/header:opacity-100",

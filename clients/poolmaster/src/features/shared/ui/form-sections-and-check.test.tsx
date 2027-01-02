@@ -23,10 +23,11 @@ type Request = { path: { id: string }; body: Body };
 const log = { feature: "form-sections-test", action: "contest.create" };
 const START = { name: "Masters Pool", scoring: "STANDARD" as const, topPoints: "" as const, entriesPerMember: 2, payouts: [60, 40], bonuses: [] };
 
-function SetUp({ opens = vi.fn(), refusal, send = vi.fn(() => Promise.resolve({})), values }: { opens?: (body: Body) => void; refusal?: StatedRefusal | null; send?: (request: Request) => Promise<object>; values?: Partial<typeof START> }) {
+function SetUp({ held, opens = vi.fn(), refusal, send = vi.fn(() => Promise.resolve({})), values }: { /** Why the API refuses the form itself, drawn as one section of a page. */ held?: StatedRefusal | null; opens?: (body: Body) => void; refusal?: StatedRefusal | null; send?: (request: Request) => Promise<object>; values?: Partial<typeof START> }) {
   const [write] = useState(() => apiWrite(() => ({ mutationFn: send }), { invalidates: () => [], log }));
   return (
     <FormPage
+      {...(held === undefined ? { inSection: false as const } : { inSection: true as const, refusal: held })}
       cancelTo="/"
       check={{ label: "Preview picks", opens, refusal }}
       creates="Create contest"
@@ -82,6 +83,14 @@ describe("a form page in titled parts", () => {
     expect(within(name).getByLabelText(/^Contest name/)).toHaveValue("Masters Pool");
     expect(within(name).getByTestId("set-up-part-1-step")).toHaveTextContent("1");
     expect(within(name).getByTestId("set-up-part-1-help")).toBeInTheDocument();
+  });
+
+  it("says why it is held beside its button as well as at its top when it is one section of a page, since its parts put the two far apart", () => {
+    show({ held: refusalOf("PicksSubmitRefusal", "PICKS_INCOMPLETE") });
+    const words = "Make every pick before you submit.";
+
+    expect(screen.getByTestId("set-up-refused")).toHaveTextContent(words);
+    expect(screen.getByTestId("set-up-save-refused")).toHaveTextContent(words);
   });
 
   it("does not draw a part while every field in it is hidden, and draws it once one shows", async () => {

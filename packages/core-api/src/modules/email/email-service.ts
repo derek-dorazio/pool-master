@@ -8,6 +8,7 @@
  */
 
 import type { Clock } from '../../core/clock';
+import { easternDateOf, easternDayBounds } from '../../core/eastern-day';
 import type { FastifyBaseLogger } from 'fastify';
 import type { EmailConfig } from '@poolmaster/shared/dto';
 import type {
@@ -21,6 +22,7 @@ import type {
   SentEmailContent,
 } from '@poolmaster/shared/db';
 import {
+  CodedError,
   DEFAULT_DISPLAY_LOCALE,
   displayTimeZoneOf,
   EmailMessageStatus,
@@ -34,6 +36,9 @@ import {
   emailSubjectEntryId,
   emailSubjectLeagueId,
   NO_EMAIL_SUBJECT,
+  invitationEmailsLeft,
+  invitationSendRefusalOf,
+  type InvitationSendRefusal,
   type EmailLeagueSubjectQuery,
   type EmailMessage,
   type EmailSubject,
@@ -123,8 +128,8 @@ interface PreparedEmail {
 
 export interface EmailServiceOptions {
   /** What each system email is (#4441). */
-  emailTemplateDefinitions: Pick<EmailTemplateDefinitionReader, 'definitionOf'>;
-  messages: Pick<EmailMessageRepository, 'record' | 'recordMany' | 'findTold' | 'findLeaguesTold' | 'findLatestStateByInvitations'>;
+  emailTemplateDefinitions: Pick<EmailTemplateDefinitionReader, 'definitionOf' | 'allDefinitions'>;
+  messages: Pick<EmailMessageRepository, 'record' | 'recordMany' | 'findTold' | 'findLeaguesTold' | 'findLatestStateByInvitations' | 'countRecordedByLeagueSince'>;
   /** Addresses that bounced for good or complained: their email is skipped, not queued. */
   suppressions: Pick<EmailSuppressionRepository, 'findByEmail' | 'findSuppressedEmails'>;
   /** Categories each user turned off: their email in one is skipped, not queued. */
@@ -379,6 +384,34 @@ export class EmailService {
       pageUrl: `${base}${UNSUBSCRIBE_PAGE_PATH}?token=${token}`,
       oneClickUrl: `${base}${ONE_CLICK_UNSUBSCRIBE_PATH}?token=${token}`,
     };
+  }
+
+  /**
+   * Refuses, 409 LEAGUE_INVITATION_DAILY_LIMIT_REACHED, a send of `sending` invitation emails that
+   * would take the league past the most it may send in a day (#4628), its details saying how many
+   * are left. Ask it behind the league's row lock (`lockLeague`), in the unit of work that records
+   * the emails, so two sends at once cannot both take the last place.
+   */
+  async requireInvitationEmailsLeft(leagueId: string, sending: number): Promise<void> {
+    const leftToday = await this.invitationEmailsLeftToday(leagueId);
+    if (invitationSendRefusalOf(leftToday, sending) === null) return;
+    throw new CodedError('LEAGUE_INVITATION_DAILY_LIMIT_REACHED', `League ${leagueId} asked to send ${String(sending)} invitation emails with ${String(leftToday)} left today`, { leftToday });
+  }
+
+  /** Why the league can send no more invitation emails now, or null while it can send one: what its invitation lists state (#4628). */
+  async invitationSendRefusal(leagueId: string): Promise<InvitationSendRefusal | null> {
+    return invitationSendRefusalOf(await this.invitationEmailsLeftToday(leagueId), 1);
+  }
+
+  /** How many more invitation emails the league may send today, US Eastern time, counted from the emails recorded since the day began. */
+  private async invitationEmailsLeftToday(leagueId: string): Promise<number> {
+    return invitationEmailsLeft(await this.options.messages.countRecordedByLeagueSince({
+      leagueId,
+      templateKeys: this.options.emailTemplateDefinitions.allDefinitions()
+        .filter((definition) => definition.countsTowardsInvitationLimit)
+        .map((definition) => definition.code),
+      since: easternDayBounds(easternDateOf(this.options.now())).from,
+    }));
   }
 
   /** Where each invitation's latest invite email stands, by invitation id. */

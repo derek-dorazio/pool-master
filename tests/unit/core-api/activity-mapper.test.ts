@@ -3,9 +3,10 @@
  * sport league and event it is about, as the Activity read answers it.
  */
 import { backgroundJobTypeDefinitions } from '../../support/background-job-type-definitions';
-import { JobStartedAs, BackgroundJobKind, BackgroundJobStatus, BackgroundJobType, JobErrorType, JobTrigger, type BackgroundJob } from '@poolmaster/shared/domain';
+import { JobStartedAs, BackgroundJobKind, BackgroundJobStatus, BackgroundJobSubjectKind, BackgroundJobType, JobErrorType, JobItemStatus, JobRetryRuns, JobTrigger, type BackgroundJob, type JobItem } from '@poolmaster/shared/domain';
 import { ActivityJobDtoSchema } from '@poolmaster/shared/dto';
-import { toActivityJobDto } from '../../../packages/core-api/src/mappers/activity.mapper';
+import { ActivityJobItemListResponseSchema } from '@poolmaster/shared/dto/activity.dto';
+import { toActivityJobDetailDto, toActivityJobDto, toActivityJobItemDto } from '../../../packages/core-api/src/mappers/activity.mapper';
 import type { ActivityJob } from '../../../packages/core-api/src/modules/activity/activity-service';
 
 const JOB_ID = '00000000-0000-4000-8000-000000000001';
@@ -69,6 +70,8 @@ describe('toActivityJobDto', () => {
       durationSeconds: 48,
       changedCount: 2,
       errorType: null,
+      itemCount: null,
+      itemErrorCount: 0,
       result: { created: 2 },
       syncRunIds: [RUN_1, RUN_2],
       canRetry: false,
@@ -134,5 +137,52 @@ describe('toActivityJobDto', () => {
     })));
     expect(failed).toMatchObject({ durationSeconds: 9, changedCount: null, errorType: JobErrorType.RATE_LIMITED });
     expect(() => ActivityJobDtoSchema.parse(failed)).not.toThrow();
+  });
+});
+
+describe('toActivityJobDetailDto', () => {
+  const partlyDone = presented(buildJob({ type: BackgroundJobType.SETTLE_SLOT_CONTESTS, status: BackgroundJobStatus.COMPLETED_WITH_ITEM_ERRORS, itemCount: 3, itemErrorCount: 1, completedAt: CREATED_AT }));
+
+  it('answers the row with how many items stand in each status and what a retry would run, and no canRetry beside it', () => {
+    const retryConsequence = { runs: JobRetryRuns.FAILED_ITEMS, itemsToRun: 1, itemsDone: 2 };
+    const dto = toActivityJobDetailDto({
+      row: { ...partlyDone, canRetry: true },
+      items: { [JobItemStatus.QUEUED]: 4, [JobItemStatus.RUNNING]: 3, [JobItemStatus.SUCCEEDED]: 2, [JobItemStatus.FAILED]: 1 },
+      retryConsequence,
+    });
+
+    expect(dto).toMatchObject({ id: JOB_ID, itemCount: 3, itemErrorCount: 1, items: { queued: 4, running: 3, done: 2, failed: 1 }, retryConsequence });
+    expect(dto).not.toHaveProperty('canRetry');
+  });
+
+  it('answers null items for a job that lists none, and a null consequence for one that cannot be retried', () => {
+    expect(toActivityJobDetailDto({ row: presented(buildJob()), items: null, retryConsequence: null })).toMatchObject({ itemCount: null, items: null, retryConsequence: null });
+  });
+});
+
+describe('toActivityJobItemDto', () => {
+  const item: JobItem = {
+    id: RUN_1, jobId: JOB_ID, subject: { kind: BackgroundJobSubjectKind.CONTEST, id: EVENT_ID }, name: 'Bravo pool',
+    status: JobItemStatus.QUEUED, runAt: CREATED_AT, attempts: 0, createdAt: CREATED_AT,
+  };
+
+  it('answers a failed item about a row with its tries, its times and why it failed, and the answer passes the contract schema', () => {
+    const dto = toActivityJobItemDto({
+      item: { ...item, status: JobItemStatus.FAILED, attempts: 4, startedAt: CREATED_AT, completedAt: new Date('2026-11-18T03:00:09.000Z'), errorType: JobErrorType.TIMEOUT, lastError: 'connection lost' },
+      canRetry: true,
+    });
+
+    expect(dto).toEqual({
+      id: RUN_1, subjectKind: BackgroundJobSubjectKind.CONTEST, subjectId: EVENT_ID, code: null, name: 'Bravo pool', status: JobItemStatus.FAILED, attempts: 4,
+      runAt: '2026-11-18T03:00:00.000Z', startedAt: '2026-11-18T03:00:00.000Z', completedAt: '2026-11-18T03:00:09.000Z',
+      changedCount: null, errorType: JobErrorType.TIMEOUT, lastError: 'connection lost', canRetry: true,
+    });
+    expect(() => ActivityJobItemListResponseSchema.parse({ items: [dto] })).not.toThrow();
+  });
+
+  it('answers an item of a fixed set by its code with no subject, and null for what an untried item has not got yet', () => {
+    expect(toActivityJobItemDto({ item: { ...item, subject: { code: 'NIGHTLY' } }, canRetry: false })).toMatchObject({
+      subjectKind: null, subjectId: null, code: 'NIGHTLY', startedAt: null, completedAt: null, changedCount: null, errorType: null, lastError: null, canRetry: false,
+    });
   });
 });

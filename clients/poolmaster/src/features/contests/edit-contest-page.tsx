@@ -65,6 +65,7 @@ function EditContestForm({ changeRefusal, contest, event, leagueCode, managed }:
     byeCountsAsWin: managed.byeCountsAsWin,
     configuration: managed.configuration,
     fixedEntryLimit: managed.fixedEntryLimit,
+    games: managed.games,
     rules: {
       limits: managed.rulesLimits,
       participant: vocabulary.participant,

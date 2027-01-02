@@ -14,6 +14,7 @@ import {
   isEntrySubmittedOn,
   contestEntrySlotTiebreaker,
   tiebreakerActual,
+  tiebreakerTotalOf,
   standingPicks,
   pollsBySeasonSlot,
   rankedSlate,
@@ -26,7 +27,7 @@ import {
 } from '@poolmaster/shared/domain';
 import { contestPickedGames } from '../selections/prediction-engines/registry';
 import { rankPredictionStandings, type BracketScore } from '../scoring-families/head-to-head/bracket-picks';
-import { gameTotalPoints, scoreGamePicks, slotTiebreakerGame, weeklySeasonTeamPicks, type GamePickScoring, type TeamPick } from '../scoring-families/head-to-head/game-picks';
+import { scoreGamePicks, slotTiebreakerGame, weeklySeasonTeamPicks, type GamePickScoring, type TeamPick } from '../scoring-families/head-to-head/game-picks';
 import type { LeaderboardResultsReads } from '../events/game-results-reader';
 import type { GamePicks } from '../contest-entry-picks/game-picks';
 
@@ -182,7 +183,7 @@ export async function loadPickEmWeekStandings<Entry extends ContestEntry>(
     tiebreakerValue: contestEntrySlotTiebreaker(entry, entrySlotId),
   }));
   // A pick'em week reads Games, not a field, so a winning score against par is not among its facts.
-  const actual = tiebreakerActual(scoring.tiebreaker, { winningScoreToPar: null, tiebreakerGameTotalPoints: gameTotalPoints(tiebreakerGame) });
+  const actual = tiebreakerActual(scoring.tiebreaker, { winningScoreToPar: null, tiebreakerGameTotalPoints: tiebreakerGame === null ? null : tiebreakerTotalOf(tiebreakerGame) });
   const ranked = rankPredictionStandings(
     scored.map((standing) => ({ ...standing, entryId: standing.entry.id, points: standing.score.points })),
     actual,

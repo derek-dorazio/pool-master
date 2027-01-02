@@ -5,7 +5,7 @@
  */
 import { expect } from '@jest/globals';
 import {
-  ContestEntryStatus, ContestStatus, ContestType, HomeAway, LeaderboardKind, MatchSideOutcome, MatchStatus, ParticipantStandingStatus, PickOutcome, ScoringDefinition, ScoringFamily, SeasonSlotStatus, SportEventStatus, SurvivorWeekOutcome, TemplateCoverageMode, PodiumPlace,
+  ContestEntryStatus, ContestStatus, ContestType, HomeAway, LeaderboardKind, MatchSideOutcome, MatchStatus, ParticipantStandingStatus, PickOutcome, ScoringDefinition, ScoringFamily, SeasonSlotStatus, SeriesFormat, SlotKind, SportEventStatus, SurvivorWeekOutcome, TemplateCoverageMode, PodiumPlace,
   type Contest, type ContestCoveredSlot, type ContestEntryRoundMatchPrediction, type ContestScoring, type ContestWithDraw,
 } from '@poolmaster/shared/domain';
 import type { ContestEntrySlotStandingResult, ContestEntryStandingResult, ContestEntryWithSquad, PickedFieldRow, SportEventParticipantView } from '@poolmaster/shared/db';
@@ -369,11 +369,18 @@ describe('a bracket', () => {
   };
   const boardRow: ContestEntryStandingSummaryDto = { ...SECOND, ...PLACE, totalText: '5', standing: { kind: LeaderboardKind.BRACKET, maxPossiblePoints: 9, champion: null } };
 
+  it('says the guess is of a best-of series\' last game when the slot its final is played in is won that way', async () => {
+    const live: LiveBracket = { bracket: { games: matches, matches, teams, seedOf: EIGHT_SEEDS, withdrawn: new Set<string>(), fedSeats: [], reseedByes: [] }, picksByEntry: new Map() };
+    const detail = await open(contestOf(ContestType.BRACKET, [{ ...bracketSlot, slotKind: SlotKind.FINAL, seriesFormat: SeriesFormat.BEST_OF }]), { boards: keptBoards({ BRACKET: { board: buildBracketLeaderboard({ entries: [boardRow] }), detail: live } }).boards });
+
+    expect(detail.picks).toMatchObject({ kind: LeaderboardKind.BRACKET, tiebreakerSeriesFormat: SeriesFormat.BEST_OF });
+  });
+
   it('in play, is a slice of the kept board and the picks kept with it', async () => {
     const live: LiveBracket = { bracket: { games: matches, matches, teams, seedOf: EIGHT_SEEDS, withdrawn: new Set<string>(), fedSeats: [], reseedByes: [] }, picksByEntry: new Map() };
     const detail = await open(contestOf(ContestType.BRACKET, [bracketSlot]), { boards: keptBoards({ BRACKET: { board: buildBracketLeaderboard({ entries: [boardRow] }), detail: live } }).boards });
 
-    expect(detail).toMatchObject({ ...SECOND, ...PLACE, totalText: '5', standing: { maxPossiblePoints: 9, champion: null }, slotResult: null, picks: { tiebreakerValue: 41 } });
+    expect(detail).toMatchObject({ ...SECOND, ...PLACE, totalText: '5', standing: { maxPossiblePoints: 9, champion: null }, slotResult: null, picks: { tiebreakerValue: 41, tiebreakerSeriesFormat: SeriesFormat.SINGLE_GAME } });
     expect(detail.picks.kind === LeaderboardKind.BRACKET && detail.picks.games.map((game) => game.pick)).toEqual(Array.from({ length: 7 }, () => null));
   });
 

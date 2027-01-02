@@ -767,6 +767,8 @@ type FormEnd = () => void;
 export type FormEngine = {
   /** The fields, drawn. A frame places this once. */
   fields: ReactNode;
+  /** Whether the form stands in titled parts (`field.section`), so its button can be a long way below its top. */
+  hasParts: boolean;
   /** Why the last save was refused, at the top of the form. A frame places this once, above the fields. */
   message: ReactNode;
   /** The screen's `check` button, or null. A frame places this once, at the start of its button row. */
@@ -1229,6 +1231,7 @@ export function useFormEngine<Schema extends FormSchema, TAnswer, TRequest exten
     isChanged,
     actionLabel,
     canSave: actionLabel !== undefined || isChanged,
+    hasParts: entries.some((entry) => entry.kind === "section"),
     isBusy: save.isPending,
     isHeld: group.isWaitedOn && !save.isPending,
     leave,
@@ -1237,7 +1240,7 @@ export function useFormEngine<Schema extends FormSchema, TAnswer, TRequest exten
     submit,
     message: (
       // Always there, so it can take the keyboard the moment a refusal fills it.
-      <div className="rounded-lg outline-none" data-testid={`${testId}-message`} ref={message} tabIndex={-1}>
+      <div className="rounded-lg focus-ring" data-testid={`${testId}-message`} ref={message} tabIndex={-1}>
         {save.refusal === null || refusedField !== undefined ? null : (
           <div className="mb-4">
             <Notice

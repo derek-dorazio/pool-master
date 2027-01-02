@@ -32,7 +32,7 @@ const ROW_CLASS_NAME = "relative flex min-w-0 gap-6 overflow-x-auto";
 
 // The selected-tab blue underline, one level below the league menu's gold one.
 const TAB_CLASS_NAME =
-  "whitespace-nowrap border-b-2 border-transparent pb-2.5 pt-2 text-sm font-semibold text-muted-foreground transition hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring";
+  "whitespace-nowrap border-b-2 border-transparent pb-2.5 pt-2 text-sm font-semibold text-muted-foreground transition hover:text-foreground focus-ring-inset";
 const ACTIVE_TAB_CLASS_NAME = "border-selected text-foreground";
 
 function TabLabel({ count, countHint, label }: Pick<PageTabBase, "count" | "countHint" | "label">) {

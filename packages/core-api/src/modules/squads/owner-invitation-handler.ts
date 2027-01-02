@@ -22,8 +22,7 @@ export function createSquadOwnerInvitationHandlers(service: SquadOwnerInvitation
     request: FastifyRequest<{ Params: { id: string } }>,
     reply: FastifyReply,
   ): Promise<void> {
-    const invitations = await service.listInvitationsForViewer(request.params.id, requireSquadActor(request));
-    return reply.send({ invitations });
+    return reply.send(await service.listInvitationsForViewer(request.params.id, requireSquadActor(request)));
   }
 
   async function inviteOwner(

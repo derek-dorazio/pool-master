@@ -358,8 +358,8 @@ describe('League settings', () => {
     renderCommissionerTools();
 
     expect(await screen.findByLabelText('League name')).toBeDisabled();
-    // Said above the fields and again beside the button it holds.
-    expect(within(screen.getByTestId('league-settings-general-section')).getAllByText(/^This league is inactive, so it takes no changes/)).toHaveLength(2);
+    // Said once, above the fields: the form is one section, so its button is beside it already.
+    expect(within(screen.getByTestId('league-settings-general-section')).getAllByText(/^This league is inactive, so it takes no changes/)).toHaveLength(1);
     fireEvent.submit(screen.getByLabelText('League name'));
     expect(updateLeagueDetailsMock).not.toHaveBeenCalled();
   });
@@ -1528,15 +1528,17 @@ describe('Favorite sports and event emails', () => {
     })));
   });
 
-  it('locks the delivery choice at what is saved on a plan without "Coming up soon", naming the plan that has it, and sends it back unchanged', async () => {
-    primeMocks({ league: { eventEmailDelivery: 'WEEKLY_DIGEST', planEntitlements: buildPlanEntitlements({ features: ['EMAIL_EVENT_READY_FOR_CONTESTS'] }) } });
+  it('locks the delivery choice at what is saved on a plan without the event notices, naming the plan that has it, and sends it back unchanged', async () => {
+    primeMocks({ league: { eventEmailDelivery: 'WEEKLY_DIGEST', planEntitlements: buildPlanEntitlements({ features: ['EMAIL_CONTEST_OPENED'] }) } });
     updateLeagueEventEmailSettingsMock.mockResolvedValue(savedAnswer([NBA.id]));
 
     renderCommissionerTools(PAGE);
 
     await screen.findByRole('group', { name: 'Sport leagues' });
     expect(screen.getByTestId('edit-event-emails-eventEmailDelivery')).toHaveTextContent('Weekly digest');
-    expect(screen.getByText('Included with Platinum.')).toBeInTheDocument();
+    // The plan is named twice: under the locked choice, and in the locked Event emails section below it.
+    expect(screen.getAllByText('Included with Platinum.')).toHaveLength(2);
+    expect(within(screen.getByTestId('edit-event-emails-locked')).getAllByText('Included with Platinum.')).toHaveLength(1);
     expect(screen.queryByRole('radio')).not.toBeInTheDocument();
     fireEvent.click(tick(NBA.id));
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
@@ -1572,7 +1574,7 @@ describe('Favorite sports and event emails', () => {
     expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument();
   });
 
-  it('keeps Favorite sports on every plan, and shows Event emails beneath as a locked section naming the lowest plan with either email, linking to the plans', async () => {
+  it('keeps Favorite sports on every plan, and shows Event emails beneath as a locked section naming the lowest plan with them, linking to the plans', async () => {
     primeMocks({ league: { planEntitlements: buildPlanEntitlements({ features: ['EMAIL_CONTEST_OPENED'], favoriteSportEmailsUnlockedBy: 'PRO' }) } });
 
     renderCommissionerTools(PAGE);
@@ -1585,17 +1587,13 @@ describe('Favorite sports and event emails', () => {
     expect(screen.getByTestId('edit-event-emails-section-help-callout')).not.toHaveTextContent('email');
   });
 
-  it.each([
-    { has: 'only "Ready for contests"', features: ['EMAIL_EVENT_READY_FOR_CONTESTS'] as const, promises: 'commissioners get an email once each of their events is ready for contests' },
-    { has: 'only "Coming up soon"', features: ['EMAIL_EVENT_COMING_UP'] as const, promises: 'commissioners get an email about 12 days before each of their events. With no favorites' },
-    { has: 'both emails', features: ['EMAIL_EVENT_COMING_UP', 'EMAIL_EVENT_READY_FOR_CONTESTS'] as const, promises: 'commissioners get an email about 12 days before each of their events and another once it\'s ready for contests' },
-  ])('promises, behind the (?), exactly the emails a plan with $has sends', async ({ features, promises }) => {
-    primeMocks({ league: { planEntitlements: buildPlanEntitlements({ features: [...features] }) } });
+  it('promises both event emails, behind the (?), on a plan with the event notices', async () => {
+    primeMocks();
 
     renderCommissionerTools(PAGE);
 
     fireEvent.click(await screen.findByTestId('edit-event-emails-section-help'));
-    expect(screen.getByTestId('edit-event-emails-section-help-callout')).toHaveTextContent(promises);
+    expect(screen.getByTestId('edit-event-emails-section-help-callout')).toHaveTextContent('commissioners get an email about 12 days before each of their events and another once it\'s ready for contests');
   });
 
   it('holds the form of an inactive league with the API\'s reason', async () => {

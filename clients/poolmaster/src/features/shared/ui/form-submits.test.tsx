@@ -7,6 +7,7 @@ import { apiSaveOnPress, apiWrite, writesThatWait } from "@/lib/api-writes";
 import { ApiError } from "@/lib/errors";
 import { dismissAllToasts } from "@/lib/toast-store";
 import { DataMemoryRouter } from "@/test/data-memory-router";
+import { stubIntersectionObserver } from "@/test/intersection-observer";
 import { FormDialog } from "./form-dialog";
 import { FormPage } from "./form-page";
 import { PickChoice, PickChoiceSet } from "./pick-choice";
@@ -162,7 +163,7 @@ describe("a form that submits", () => {
     const sendSubmit = vi.fn((_request: SubmitRequest) => Promise.resolve<Entry>({ entryId: "entry-1" }));
     const { rerender } = show({ sendSubmit, refusal: refusalOf("PicksSubmitRefusal", "PICKS_INCOMPLETE") });
     expect(button()).toHaveAttribute("aria-disabled", "true");
-    expect(button()).toHaveAccessibleDescription("Pick every game before you submit.");
+    expect(button()).toHaveAccessibleDescription("Make every pick before you submit.");
     expect(screen.getByLabelText(/^Entry name/)).toBeEnabled();
     fireEvent.change(screen.getByLabelText(/^Entry name/), { target: { value: "Mad Dawgs" } });
     fireEvent.submit(screen.getByTestId("finish-form"));
@@ -174,6 +175,23 @@ describe("a form that submits", () => {
     fireEvent.click(button());
     await waitFor(() => expect(sendSubmit).toHaveBeenCalledTimes(1));
     expect(sendSubmit.mock.calls[0]?.[0].body.entryName).toBe("Mad Dawgs");
+  });
+});
+
+describe("the same card held by a refusal, beside its own button and in the phone's bar", () => {
+  it("says why once in the section, at its top, and in the bar while the section is out of view", () => {
+    const { scroll } = stubIntersectionObserver();
+    show({ refusal: refusalOf("PicksSubmitRefusal", "PICKS_INCOMPLETE") });
+    const words = "Make every pick before you submit.";
+
+    expect(screen.getAllByText(words)).toHaveLength(1);
+    expect(screen.getByTestId("finish-refused")).toHaveTextContent(words);
+    expect(button()).toHaveAccessibleDescription(words);
+
+    scroll(false);
+
+    expect(screen.getByTestId("finish-save-sticky-refused")).toHaveTextContent(words);
+    expect(screen.getAllByText(words)).toHaveLength(2);
   });
 });
 

@@ -1,6 +1,6 @@
 import { CodedError, AdminEntryReach, ProviderSyncKind } from '@poolmaster/shared/domain';
 import { jest } from '@jest/globals';
-import { AdminOverrideFact, AdminOverrideKind, AdminOverrideLockScope, gameNumbered, MatchStatus, PeriodKind, type AdminOverrideScope, type AdminOverrideStoredValue, type AdminOverrideKey, type SportEventRoundMatchResults, type StandingAdminOverride } from '@poolmaster/shared/domain';
+import { AdminOverrideFact, AdminOverrideKind, AdminOverrideLockScope, gameNumbered, MatchStatus, SeriesFormat, PeriodKind, type AdminOverrideScope, type AdminOverrideStoredValue, type AdminOverrideKey, type SportEventRoundMatchResults, type StandingAdminOverride } from '@poolmaster/shared/domain';
 import { AdminOverrideEntries } from '../../../packages/core-api/src/modules/admin-overrides/admin-entry';
 import { GameSideLineEntry } from '../../../packages/core-api/src/modules/events/game-side-line-entry';
 import type { SideLineWrite } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/match-result-service';
@@ -46,13 +46,15 @@ function bracketWith({ firstPeriod, score }: SideHolds): SportEventRoundMatchRes
 }
 
 /** The entry over a bracket whose side 1 holds `before`, with the facts in `standing` already the admin's. */
-function entry({ isTest = false, before = { firstPeriod: null, score: null }, standing = [], consequence = NOTHING_SETTLED, completed = false, refusal }: {
+function entry({ isTest = false, before = { firstPeriod: null, score: null }, standing = [], consequence = NOTHING_SETTLED, completed = false, tiebreakerSeries = false, refusal }: {
   isTest?: boolean | null;
   before?: SideHolds;
   standing?: readonly AdminOverrideFact[];
   consequence?: SettledResultEntryConsequence;
   /** Whether match 1 and its Game are COMPLETED, so a change to them is one the settled rule asks about. */
   completed?: boolean;
+  /** Whether match 1 is a best of three its slot's tiebreakers are measured against. */
+  tiebreakerSeries?: boolean;
   /** What the settled-slot step refuses the entry with, before it writes (a closed year). */
   refusal?: Error;
 } = {}) {
@@ -82,7 +84,8 @@ function entry({ isTest = false, before = { firstPeriod: null, score: null }, st
   const settled: { consequences: Pick<AdminEntryConsequences, 'beforeWrite' | 'afterWrite' | 'resolveFeedCorrection'> } = refusal === undefined
     ? recording
     : { consequences: { ...recording.consequences, beforeWrite: async () => { throw refusal; } } };
-  const bracketBefore = completed ? completeMatchOne(bracketWith(before)) : bracketWith(before);
+  const played = completed ? completeMatchOne(bracketWith(before)) : bracketWith(before);
+  const bracketBefore = tiebreakerSeries ? matchOneAsTiebreakerSeries(played) : played;
   // The event's games as stored: the line's write leaves `written`.
   let stored = bracketBefore;
   const lineEntry = new GameSideLineEntry({
@@ -107,6 +110,13 @@ const subjectOf = (fact: AdminOverrideFact) => ({ fact, subjectId: 'side-result-
 function completeMatchOne(bracket: SportEventRoundMatchResults[]): SportEventRoundMatchResults[] {
   return bracket.map((match) => (match.matchNumber !== 1 || match.roundNumber !== 1 ? match : {
     ...match, status: MatchStatus.COMPLETED, games: match.games.map((game) => ({ ...game, status: MatchStatus.COMPLETED })),
+  }));
+}
+
+/** The bracket with match 1 a best of three its slot's tiebreakers are measured against. */
+function matchOneAsTiebreakerSeries(bracket: SportEventRoundMatchResults[]): SportEventRoundMatchResults[] {
+  return bracket.map((match) => (match.matchNumber !== 1 || match.roundNumber !== 1 ? match : {
+    ...match, slot: { ...match.slot, seriesGames: 3, seriesFormat: SeriesFormat.BEST_OF, tiebreakerMatchId: match.id },
   }));
 }
 
@@ -193,7 +203,16 @@ describe('GameSideLineEntry', () => {
 
     await expect(enter({ periodScores: PERIODS, final: FINAL })).resolves.toEqual({ match: scheduleOf(writtenMatch), entry: RESETTLE });
 
-    expect(asked).toEqual([[sidePeriodScoresChangeOf(match, expectDefined(gameNumbered(match, 1))), sideFinalChangeOf(match, expectDefined(gameNumbered(match, 1)))]]);
+    expect(asked).toEqual([[sidePeriodScoresChangeOf(match, expectDefined(gameNumbered(match, 1))), sideFinalChangeOf(match, expectDefined(gameNumbered(match, 1)), [])]]);
+  });
+
+  it('tells the settled-slot step that the last Game of a decided series moves the slot its tiebreakers were measured on, from the series\' own Games (#4622)', async () => {
+    const { enter, asked, bracketBefore } = entry({ completed: true, tiebreakerSeries: true, consequence: RESETTLE });
+    const match = expectDefined(bracketBefore.find((each) => each.matchNumber === 1 && each.roundNumber === 1), 'match 1');
+
+    await enter({ final: FINAL });
+
+    expect(asked).toEqual([[{ sportEventId: EVENT_ID, seasonSlotIds: [match.slot.seasonSlotId], changedGames: [expect.objectContaining({ id: expectDefined(gameNumbered(match, 1)).id })] }]]);
   });
 
   it('refuses a synced line the settled-slot step refuses (a closed championship year), saving nothing and opening no override', async () => {

@@ -60,6 +60,7 @@ import {
   ContestFormat,
   TemplateCoverageMode,
   SeasonSlotStatus,
+  SeriesFormat,
   SlotKind,
   ProviderCode,
   ProviderSyncStart,
@@ -261,6 +262,9 @@ export function buildCoveredSlot(overrides: Partial<ContestCoveredSlot> = {}): C
     key: 'TOURNAMENT',
     name: null,
     slotKind: SlotKind.TOURNAMENT,
+    seriesFormat: SeriesFormat.SINGLE_GAME,
+    canEndTied: false,
+    periods: null,
     weekNumber: null,
     status: SeasonSlotStatus.SCHEDULED,
     startsAt: null,
@@ -268,6 +272,7 @@ export function buildCoveredSlot(overrides: Partial<ContestCoveredSlot> = {}): C
     isTestData: false,
     sportEventId: null,
     gamesSettled: false,
+    isAfterEnd: false,
     competitionCode: 'REGULAR',
     competitionName: null,
     playOrder: coveredSlotsBuilt++,
@@ -420,7 +425,7 @@ export function buildBracketLeaderboard(overrides: Partial<BracketBoard> = {}): 
   return {
     contestId: 'contest-1', contestStatus: ContestStatus.ACTIVE, entryCount: overrides.entries?.length ?? 0, standsLevel: true,
     events: [{ sportEventId: 'event-1', name: 'March Madness', weekName: null, startDate: '2026-03-19T16:15:00.000Z', status: SportEventStatus.IN_PROGRESS, isRevealed: true }],
-    eventCancelled: false, finalTotalPoints: null, entries: [], ...overrides,
+    eventCancelled: false, finalTotalPoints: null, tiebreakerSeriesFormat: SeriesFormat.SINGLE_GAME, entries: [], ...overrides,
   };
 }
 
@@ -535,6 +540,7 @@ export function buildContestManagementDetailDto(overrides: Partial<ContestManage
     picksByTier: true,
     tierCount: 0,
     rosterSize: null,
+    games: { canEndTied: false, periods: null },
     name: 'Masters Pool 2026',
     status: ContestStatus.DRAFT,
     configuration: { id: `config-${id}`, contestId: id, maxEntriesPerSquad: 1, contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4, scoring: { scoringDefinition: 'STROKES_TO_PAR_TOTAL', settings: { unplayedRoundToPar: 8 } } },
@@ -686,6 +692,7 @@ export function buildContestOffering(overrides: Partial<LeagueContestOffering> =
     needsGame: false,
     previewRefusal: null,
     tierSet: { tierCount: 0, tieredRosterChoices: [] },
+    games: { canEndTied: false, periods: null },
     participantCount: null,
     existingContestId: null,
     sameFormatRunning: [],

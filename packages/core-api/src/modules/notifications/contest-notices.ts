@@ -39,7 +39,7 @@ import {
   type SportEventWithRoundCount,
   ContestResultsKind,
 } from '@poolmaster/shared/domain';
-import { easternDateOf } from './overnight-day';
+import { easternDateOf } from '../../core/eastern-day';
 import type { EmailSubjectByTemplate } from '../email/email-subjects';
 import { eventNameLabel, slotLabel } from '@poolmaster/shared/display-strings';
 import { contestPickWindows } from '../contests/entry-window';

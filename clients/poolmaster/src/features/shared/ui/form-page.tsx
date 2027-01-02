@@ -105,7 +105,9 @@ export type OnceSaved<Schema extends FormSchema, TAnswer> =
  *   in the submit's one request. Once the thing is submitted the page passes the write that saves
  *   the fields and no `submits`, so the button is Save and waits for a change: the page chooses by
  *   the API's status, and the form knows nothing of entries. A form that cannot be submitted yet
- *   passes the API's reason as `refusal`: its button is off with the reason shown at the top and again beside the button, in the row and in the phone's bar,
+ *   passes the API's reason as `refusal`: its button is off with the reason shown at the top and again
+ *   beside the button, in the phone's bar and in the row (a short form, `inSection` with no `field.section`,
+ *   does not repeat it in the row; a form with sections does),
  *   and its fields stay live, since "pick every game first" is a pick screen's ordinary state and
  *   the name is typed meanwhile. On any other form `refusal` is for
  *   a form that cannot be saved at all (an inactive league): the frame says it above
@@ -257,7 +259,8 @@ function OpenFormPage<Schema extends FormSchema, TAnswer, TRequest extends Write
             <LinkButton data-testid={`${formOf.testId}-other-way`} state={otherWay.state} to={otherWay.to} variant="link">{otherWay.label}</LinkButton>
           </span>
         )}
-        <RefusalReason place="button" refusal={refusal} testId={`${formOf.testId}-save-refused`} />
+        {/* A short form (one section of a page, with no titled parts) does not repeat it; a form with sections does. */}
+        {inSection && !engine.hasParts ? null : <RefusalReason place="button" refusal={refusal} testId={`${formOf.testId}-save-refused`} />}
         {engine.checkButton}
         {inSection && cancelTo === undefined ? null : <CancelButton disabled={engine.isBusy} onClick={leave} type="button" />}
         <SaveButton data-testid={`${formOf.testId}-save`} {...save} />

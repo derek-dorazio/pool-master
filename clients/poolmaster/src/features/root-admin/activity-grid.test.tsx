@@ -43,6 +43,8 @@ function job(overrides: Partial<ActivityJobDto> = {}): ActivityJobDto {
     runAt: new Date(Date.now() - 60_000).toISOString(),
     createdAt: new Date(Date.now() - 60_000).toISOString(),
     completedAt: new Date(Date.now() - 50_000).toISOString(),
+    itemCount: null,
+    itemErrorCount: 0,
     lastError: null,
     trigger: 'SCHEDULE',
     startedBy: null,
@@ -298,7 +300,7 @@ describe('Activity grid', () => {
     const confirm = within(await screen.findByRole('dialog', { name: /^Retry .+\?$/ }));
     await userEvent.click(confirm.getByRole('button', { name: 'Retry' }));
 
-    expect(await confirm.findByText(/Only a failed job can be run again/)).toBeInTheDocument();
+    expect(await confirm.findByText(/This job has nothing to run again or close/)).toBeInTheDocument();
   });
 
   it('names the admin in a job\'s dialog, and opens the sync run it ran in the dialog\'s place', async () => {
