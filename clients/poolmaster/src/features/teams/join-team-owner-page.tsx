@@ -1,29 +1,18 @@
 import { displayString } from '@poolmaster/contract/display-strings';
+import { zRegisterWithTeamOwnerInvitationRequest } from '@poolmaster/contract/sdk/schemas';
 import { useNavigate, useParams } from 'react-router';
-import { acceptTeamOwnerInvitationMutation } from '@/lib/api';
-import { apiWrite } from '@/lib/api-writes';
 import { useAuth } from '@/features/auth/auth-context';
-import { SignUpForm } from '@/features/auth/sign-up-form';
 import { InvitationCard } from '@/features/leagues/invitation-card';
 import { buildLeaguePath, buildLeagueTeamPath, buildTeamInvitePath, rememberRecentLeagueCode } from '@/features/leagues/league-routing';
 import { endedInvitation, invitationWayBack } from '@/features/leagues/unusable-invitation';
-import { leagueListReads } from '@/features/leagues/use-leagues-query';
-import { actionOf, LinkButton, PublicInviteJoinPage, SectionCard } from '@/features/shared/ui';
-import { teamReads } from './use-league-squads-query';
+import { actionOf, browserTimeZone, joinForm, PublicInviteJoinPage } from '@/features/shared/ui';
+import { acceptTeamInviteWrite, registerWithTeamInviteWrite } from './join-team-writes';
 import { teamOwnerInvitationPreviewQueryOptions } from './use-team-owner-invitation-preview-query';
-import { teamOwnerInvitationReads } from './use-team-owner-invitations-query';
 
-const acceptTeamInviteWrite = apiWrite(acceptTeamOwnerInvitationMutation, {
-  // The invitee joins the invitation's league and its team, and the invitation is accepted.
-  invalidates: (answer) => [
-    ...leagueListReads(),
-    ...teamReads(answer.invitation.leagueId),
-    ...teamOwnerInvitationReads(answer.invitation.leagueId),
-  ],
-  saved: (answer) => ({ title: displayString('page.teams.joinTeamJoined', { team: answer.invitation.team.name }), tone: 'success' }),
-  refused: { fallback: displayString('page.teams.joinTeamWeCouldNot2') },
-  log: { feature: 'join-team-owner-page', action: 'teamInvite.accept' },
-});
+/** The account the form asks for. Its email is the invited one, which only the API knows, and the invite code is the page's own. */
+const zNewAccount = zRegisterWithTeamOwnerInvitationRequest
+  .pick({ firstName: true, lastName: true, username: true, password: true, timezone: true })
+  .required({ timezone: true });
 
 type Invitation = { league: { leagueCode: string; name: string }; team: Parameters<typeof InvitationCard>[0]['team'] & { name: string } };
 
@@ -51,35 +40,35 @@ export function JoinTeamOwnerPage() {
   };
   const card = ({ league, team }: Invitation) => <InvitationCard inviteCode={inviteCode} leagueName={league.name} team={team} />;
 
+  // Both pages have the code as their key: another invite starts again with nothing typed, and signing in does not.
   if (!isAuthenticated) {
     return (
       <PublicInviteJoinPage
         {...page}
-        handWiredForm={({ league }) => (
-          <>
-            <SectionCard
-              help={displayString('page.teams.joinTeamYourAccountUses')}
-              padded
-              testId="team-invite-register"
-              title={displayString('page.teams.joinTeamCreateYourAccount')}
-            >
-              <SignUpForm
-                onRegistered={() => openTeam(league.leagueCode, { replace: true })}
-                pendingLabel={displayString('page.teams.joinTeamCreatingYourAccount')}
-                submitLabel={displayString('page.teams.joinTeamCreateAccountAnd')}
-                mode={{ kind: 'teamInvite', inviteCode }}
-              />
-            </SectionCard>
-            <LinkButton
-              data-testid="team-invite-sign-in"
-              state={{ from: buildTeamInvitePath(inviteCode) }}
-              to="/"
-              variant="secondary"
-            >
-              {displayString('page.teams.joinTeamIAlreadyHave')}
-            </LinkButton>
-          </>
-        )}
+        form={({ league }) => joinForm({
+          schema: zNewAccount,
+          write: registerWithTeamInviteWrite,
+          creates: displayString('page.teams.joinTeamCreateAccountAnd'),
+          fields: (field) => [
+            field.text('firstName', { label: displayString('page.auth.signUpFirstName'), autoComplete: 'given-name' }),
+            field.text('lastName', { label: displayString('page.auth.signUpLastName'), autoComplete: 'family-name' }),
+            field.text('username', { label: displayString('page.auth.signUpUsername'), autoComplete: 'username' }),
+            field.password('password', {
+              label: displayString('page.auth.authHomePassword'),
+              autoComplete: 'new-password',
+              confirm: { label: displayString('page.auth.signUpConfirmPassword') },
+            }),
+            field.timeZone('timezone', { label: displayString('page.auth.signUpTimeZone'), help: displayString('page.auth.signUpDatesAndTimes') }),
+          ],
+          help: displayString('page.teams.joinTeamYourAccountUses'),
+          otherWay: { label: displayString('page.teams.joinTeamIAlreadyHave'), to: '/', state: { from: buildTeamInvitePath(inviteCode) } },
+          request: (values) => ({ body: { ...values, inviteCode } }),
+          testId: 'team-invite-register',
+          then: () => openTeam(league.leagueCode, { replace: true }),
+          title: displayString('page.teams.joinTeamCreateYourAccount'),
+          values: { firstName: '', lastName: '', username: '', password: '', timezone: browserTimeZone() },
+        })}
+        key={inviteCode}
       >
         {card}
       </PublicInviteJoinPage>
@@ -96,6 +85,7 @@ export function JoinTeamOwnerPage() {
         }),
         actionOf.goes({ label: displayString('page.teams.joinTeamNotNow'), testId: 'team-invite-not-now', to: buildLeaguePath(league.leagueCode) }),
       ]}
+      key={inviteCode}
     >
       {card}
     </PublicInviteJoinPage>
