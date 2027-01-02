@@ -224,5 +224,7 @@ export const InSection: Story = { render: () => <EntrySection />, args: { write:
 export const NameAndSubmit: Story = { render: () => <NameAndSubmitCard />, args: { write: saves } };
 /** The API says the entry cannot be submitted yet: the page passes its reason in words, the frame says it above the fields and the button is off. */
 export const SubmitRefused: Story = { render: () => <NameAndSubmitCard refusal={refusalOf("PicksSubmitRefusal", "PICKS_INCOMPLETE")} />, args: { write: saves } };
+/** The same on a phone: scroll so the card's own row is out of view, and the bar at the bottom says why Submit is held. */
+export const SubmitRefusedOnAPhone: Story = { ...SubmitRefused, globals: { viewport: { value: "phone", isRotated: false } } };
 /** The same card once the entry is submitted: the page gives it the save of the name and tiebreaker, so the button says Save and waits for a change. */
 export const SubmittedEntrySaves: Story = { render: () => <NameAndSubmitCard isSubmitted />, args: { write: saves } };
