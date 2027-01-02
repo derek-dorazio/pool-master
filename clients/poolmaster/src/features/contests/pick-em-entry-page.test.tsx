@@ -403,7 +403,7 @@ describe('Pick\'em contest entry page', () => {
     expect(submitGamePicksMock).toHaveBeenCalledWith(expect.objectContaining({ body: {} }));
   });
 
-  it('drops the tiebreaker box, and the guess typed in it, once the API says the week can no longer change, leaving Save waiting for a change', async () => {
+  it('holds the tiebreaker on the saved guess with the API\'s reason, dropping the guess typed in its box, once the API says the week can no longer change, leaving Save waiting for a change', async () => {
     const week = (canEdit: boolean) => pickEmWeekFixture({
       games: week1Games({
         1: { pick: weekPick(NFL_TEAMS.packers) },
@@ -422,7 +422,9 @@ describe('Pick\'em contest entry page', () => {
     getGamePicksMock.mockResolvedValue({ data: week(false) });
     await queryClient.refetchQueries({ queryKey: getGamePicksQueryKey({ path: { contestId: 'contest-1', entryId: 'entry-1', contestSeasonSlotId: 'contest-slot-week-1' } }) });
 
-    await waitFor(() => expect(screen.queryByTestId('pick-em-finish-tiebreakerValue')).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.getByTestId('pick-em-finish-tiebreakerValue')).not.toBeInstanceOf(HTMLInputElement));
+    expect(screen.getByTestId('pick-em-finish-tiebreakerValue')).toHaveTextContent('44');
+    expect(screen.getByText('These picks are closed, so the tiebreaker can’t change.')).toBeInTheDocument();
     expect(screen.getByTestId('pick-em-finish-save')).toBeDisabled();
     expect(saveGamePicksMock).not.toHaveBeenCalled();
   });

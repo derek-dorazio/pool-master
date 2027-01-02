@@ -4523,6 +4523,7 @@ export const enUS = {
       // The last card on every pick screen.
       finishEntryName: 'Entry name',
       finishNameAndSubmit: 'Name and submit',
+      finishNoGuess: 'No guess',
       // A bracket entry.
       bracketLoading: 'Loading bracket...',
       bracketLoadFailed: "We couldn't load this bracket.",

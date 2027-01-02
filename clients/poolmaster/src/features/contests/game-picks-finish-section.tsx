@@ -5,9 +5,10 @@ import { EntryFinishSection } from './entry-finish-section';
 import { saveGameEntryDetailsWrite, submitGamePicksWrite } from './use-game-picks';
 
 /**
- * The last section of a game pick screen, a pick'em or survivor week's or a bracket's: the entry's
- * name while the contest still takes entries, the tiebreaker guess while the API says one is
- * taken, and the one button (`EntryFinishSection`), on the game picks' own submit and save.
+ * The last section of a game pick screen, a pick'em or survivor week's or a bracket's, on the
+ * caller's own entry: the entry's name while the contest still takes entries, the tiebreaker
+ * guess (held with the API's reason once it can no longer change), and the one button
+ * (`EntryFinishSection`), on the game picks' own submit and save.
  *
  * The screen gives the contest, the entry's slot, the picks read, and its own words: the submit
  * button's, and the tiebreaker's label (null where the screen asks for no guess).
@@ -24,15 +25,17 @@ export function GamePicksFinishSection({ contest, contestSeasonSlotId, entryId, 
   tiebreakerLabel: string | null;
 }) {
   const path = { contestId: contest.id, entryId, contestSeasonSlotId };
+  // Another team's entry has no name or guess of the caller's to give, and nothing to submit.
+  if (!gamePicks.ownEntry) return null;
   return (
     <EntryFinishSection
       contestId={contest.id}
-      // The guess is asked for while the API says it can be given or changed (`tiebreakerRefusal`, #4613),
-      // which is the rule the save refuses by, so the box is never one the API would refuse.
-      guess={gamePicks.tiebreaker !== null && gamePicks.tiebreakerRefusal === null && tiebreakerLabel !== null
-        ? { label: tiebreakerLabel, min: gamePicks.tiebreaker.min, max: gamePicks.tiebreaker.max }
+      // The guess is the API's to take or hold (`tiebreakerRefusal`, #4613): held, it is shown with the
+      // API's reason and never sent (#4704). A contest with no tiebreaker has none to show.
+      guess={gamePicks.tiebreaker !== null && tiebreakerLabel !== null
+        ? { label: tiebreakerLabel, min: gamePicks.tiebreaker.min, max: gamePicks.tiebreaker.max, locked: refusalOf('TiebreakerGuessRefusal', gamePicks.tiebreakerRefusal)?.words }
         : null}
-      nameLabel={contest.entriesOpen ? displayString('page.contests.nameLabel') : null}
+      name={{ label: displayString('page.contests.nameLabel'), canChange: contest.entriesOpen }}
       save={{ write: saveGameEntryDetailsWrite, request: (changed) => ({ path, body: { picks: [], ...changed } }), saved: (answer) => answer }}
       saved={gamePicks}
       status={gamePicks.status}

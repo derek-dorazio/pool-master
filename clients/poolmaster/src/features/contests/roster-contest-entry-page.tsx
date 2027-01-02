@@ -119,7 +119,7 @@ function SelectionRoom({ contest, entry, onChangeEvent, room }: {
         guess={room.tiebreaker !== null && contest.entriesOpen && contest.membersPick
           ? { label: enumLabel('TiebreakerKind', room.tiebreaker.kind), min: room.tiebreaker.min, max: room.tiebreaker.max }
           : null}
-        nameLabel={contest.entriesOpen ? displayString('page.contests.nameLabel') : null}
+        name={{ label: displayString('page.contests.nameLabel'), canChange: contest.entriesOpen }}
         save={{
           write: saveLineupDetailsWrite,
           request: ({ entryName, tiebreakerValue }) => ({ path: ofEntry, body: { ...(entryName !== undefined && { name: entryName }), ...(tiebreakerValue !== undefined && { tiebreakerValue }) } }),

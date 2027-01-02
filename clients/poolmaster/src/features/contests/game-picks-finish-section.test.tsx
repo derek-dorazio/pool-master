@@ -20,9 +20,11 @@ function week(overrides: Partial<GamePicksResponse> = {}): GamePicksResponse {
   return pickEmWeekFixture({ canEdit: true, submitRefusal: null, ...overrides });
 }
 
-function renderSection(gamePicks: GamePicksResponse, { entriesOpen = true, tiebreakerLabel = 'Tiebreaker' }: { entriesOpen?: boolean; tiebreakerLabel?: string | null } = {}) {
-  render(
-    <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+type SectionOptions = { entriesOpen?: boolean; tiebreakerLabel?: string | null };
+
+function sectionWith(queryClient: QueryClient, gamePicks: GamePicksResponse, { entriesOpen = true, tiebreakerLabel = 'Tiebreaker' }: SectionOptions = {}) {
+  return (
+    <QueryClientProvider client={queryClient}>
       <DataMemoryRouter initialEntries={['/league/BIGDAWGS/contests/contest-1/entries/entry-1']}>
         <Routes>
           <Route
@@ -42,8 +44,15 @@ function renderSection(gamePicks: GamePicksResponse, { entriesOpen = true, tiebr
           <Route element={<div data-testid="contest-page" />} path="/league/:leagueCode/contests/:contestId" />
         </Routes>
       </DataMemoryRouter>
-    </QueryClientProvider>,
+    </QueryClientProvider>
   );
+}
+
+/** Draws the section, and gives `shows` to draw it again on a later read of the picks. */
+function renderSection(gamePicks: GamePicksResponse, options: SectionOptions = {}) {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const { rerender } = render(sectionWith(queryClient, gamePicks, options));
+  return { shows: (next: GamePicksResponse) => rerender(sectionWith(queryClient, next, options)) };
 }
 
 const nameBox = () => screen.getByTestId<HTMLInputElement>('finish-entryName');
@@ -188,9 +197,78 @@ describe('the Name and submit section of a game pick screen', () => {
     expect(screen.queryByTestId('finish-tiebreakerValue')).not.toBeInTheDocument();
   });
 
-  it.each(['PICKS_CLOSED', 'GAME_NOT_SET', 'LOCKED'] as const)('draws no guess box when the API says the guess cannot change (%s), though the picks still can', (tiebreakerRefusal) => {
-    renderSection(week({ canEdit: true, tiebreakerRefusal }));
+  it.each([
+    ['PICKS_CLOSED', 'These picks are closed, so the tiebreaker can’t change.'],
+    ['GAME_NOT_SET', 'Opens once the tiebreaker’s game and its time are set.'],
+    ['LOCKED', 'The tiebreaker is locked.'],
+  ] as const)('shows the saved guess held, with the API\'s reason (%s) under it and no box to type in, while the name can still change', (tiebreakerRefusal, words) => {
+    renderSection(week({ tiebreakerRefusal, tiebreakerValue: 41 }));
+
+    expect(screen.getByTestId('finish-tiebreakerValue')).toHaveTextContent('41');
+    expect(screen.getByTestId('finish-tiebreakerValue')).not.toBeInstanceOf(HTMLInputElement);
+    expect(screen.getByText(words)).toBeInTheDocument();
+    expect(nameBox()).toHaveValue(week().entryName);
+  });
+
+  it('submits a draft whose held guess is empty, sending the changed name and no guess', async () => {
+    renderSection(week({ tiebreakerRefusal: 'GAME_NOT_SET', tiebreakerValue: null }));
+
+    type(nameBox(), 'Sunday Best');
+    fireEvent.click(button());
+
+    await screen.findByTestId('contest-page');
+    expect(submitGamePicksMock).toHaveBeenCalledWith(expect.objectContaining({ body: { entryName: 'Sunday Best' } }));
+  });
+
+  it('keeps Submit, with the guess held and no box, on a draft whose name is closed, and sends neither', async () => {
+    renderSection(week({ tiebreakerRefusal: 'LOCKED', tiebreakerValue: 41 }), { entriesOpen: false });
+
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+    expect(screen.getByTestId('finish-tiebreakerValue')).toHaveTextContent('41');
+    fireEvent.click(button());
+
+    await screen.findByTestId('contest-page');
+    expect(submitGamePicksMock).toHaveBeenCalledWith(expect.objectContaining({ body: {} }));
+  });
+
+  it('on a submitted entry with the guess held, saves a changed name alone', async () => {
+    saveGamePicksMock.mockResolvedValue({ data: { ...week({ status: 'SUBMITTED', entryName: 'Sunday Best', tiebreakerRefusal: 'LOCKED', tiebreakerValue: 41 }), returnedToDraft: false } });
+    renderSection(week({ status: 'SUBMITTED', tiebreakerRefusal: 'LOCKED', tiebreakerValue: 41 }));
+
+    type(nameBox(), 'Sunday Best');
+    fireEvent.click(button());
+
+    await waitFor(() => expect(saveGamePicksMock).toHaveBeenCalledWith(expect.objectContaining({ path: PATH, body: { picks: [], entryName: 'Sunday Best' } })));
+  });
+
+  it('holds the guess with the API\'s reason as soon as a later read says it can no longer change, and drops what was typed in its box', () => {
+    const { shows } = renderSection(week({ tiebreakerValue: 41 }));
+    type(guessBox(), '38');
+
+    shows(week({ tiebreakerRefusal: 'LOCKED', tiebreakerValue: 41 }));
+
+    expect(screen.getByTestId('finish-tiebreakerValue')).not.toBeInstanceOf(HTMLInputElement);
+    expect(screen.getByTestId('finish-tiebreakerValue')).toHaveTextContent('41');
+    expect(screen.getByText('The tiebreaker is locked.')).toBeInTheDocument();
+  });
+
+  it('gives the box back, on the saved guess, when a later read says the guess can change again', () => {
+    const { shows } = renderSection(week({ tiebreakerRefusal: 'GAME_NOT_SET', tiebreakerValue: null }));
+    expect(screen.getByTestId('finish-tiebreakerValue')).not.toBeInstanceOf(HTMLInputElement);
+
+    shows(week({ tiebreakerRefusal: null, tiebreakerValue: null }));
+
+    expect(guessBox()).toBeInstanceOf(HTMLInputElement);
+    expect(guessBox()).toHaveValue('');
+    expect(screen.queryByText('Opens once the tiebreaker’s game and its time are set.')).not.toBeInTheDocument();
+  });
+
+  it('draws nothing on another team\'s entry: no name, no guess and no button', () => {
+    renderSection(week({ ownEntry: false, tiebreakerValue: 41 }));
+
+    expect(screen.queryByRole('heading', { name: 'Name and submit' })).not.toBeInTheDocument();
     expect(screen.queryByTestId('finish-tiebreakerValue')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('finish-save')).not.toBeInTheDocument();
   });
 
   it('draws no guess box on a screen that names no tiebreaker to guess', () => {
@@ -225,8 +303,25 @@ describe('the Name and submit section of a game pick screen', () => {
     await waitFor(() => expect(button()).toBeDisabled());
   });
 
-  it('draws nothing on a submitted entry whose name and guess can no longer change', () => {
-    renderSection(week({ status: 'SUBMITTED', canEdit: false }), { entriesOpen: false });
+  it('on a submitted entry whose name is closed and guess is held, shows both as plain rows with the API\'s reason, and no box or button', () => {
+    renderSection(week({ status: 'SUBMITTED', canEdit: false, tiebreakerValue: 41 }), { entriesOpen: false });
+
+    expect(screen.getByRole('heading', { name: 'Name and submit' })).toBeInTheDocument();
+    expect(screen.getByTestId('finish-entryName')).toHaveTextContent(week().entryName);
+    expect(screen.getByTestId('finish-tiebreakerValue')).toHaveTextContent('41');
+    expect(screen.getByTestId('finish-tiebreakerValue-note')).toHaveTextContent('These picks are closed, so the tiebreaker can’t change.');
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  it('says "No guess" on that plain row when the entry gave none', () => {
+    renderSection(week({ status: 'SUBMITTED', canEdit: false, tiebreakerValue: null }), { entriesOpen: false });
+
+    expect(screen.getByTestId('finish-tiebreakerValue')).toHaveTextContent('No guess');
+  });
+
+  it('draws nothing on a submitted entry whose name is closed in a contest with no tiebreaker', () => {
+    renderSection(week({ status: 'SUBMITTED', canEdit: false, tiebreaker: null }), { entriesOpen: false });
 
     expect(screen.queryByTestId('finish-save')).not.toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Name and submit' })).not.toBeInTheDocument();
