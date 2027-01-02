@@ -121,7 +121,7 @@ describe('SDK Functional: Super Bowl squares', () => {
 
     // The API lists the Games a squares contest can be played on, the Super Bowl's first and its default (#2050).
     const choices = expectMatchesSchema(chosenGameChoicesSchema, (await getChosenGameChoices({ client: commissioner.client, path: { id: league.id }, query: { sportEventId: event.id, templateId: preset.id } })).data);
-    const [firstChoice] = choices.games;
+    const [{ game: firstChoice }] = choices.games;
     expect(firstChoice).toMatchObject({ sportEventRoundMatchGameId: expectDefined(superBowl.games[0]).id, gameNumber: 1, roundNumber: superBowl.roundNumber });
     expect(choices.defaultSportEventRoundMatchGameId).toBe(firstChoice.sportEventRoundMatchGameId);
     expect(firstChoice.sides.map((side) => side.sportEventParticipantId)).toEqual(superBowl.sides.map((side) => side.sportEventParticipantId));
@@ -294,10 +294,11 @@ describe('SDK Functional: Super Bowl squares', () => {
     const starts = setUpStartsOf(expectDefined((await getCreateContestSetUp({ client, path: { id: league.id }, query: { sportEventId: eventId } })).data));
     const { startingSlotId } = expectDefined(starts.find((start) => start.templateId === templateId));
     const choices = async () => expectMatchesSchema(chosenGameChoicesSchema, (await getChosenGameChoices({ client, path: { id: league.id }, query: { sportEventId: eventId, templateId } })).data);
-    const gameIds = (await choices()).games.map((game) => game.sportEventRoundMatchGameId);
+    const first = (await choices()).games;
+    const gameIds = first.map(({ game }) => game.sportEventRoundMatchGameId);
     expect(gameIds).toHaveLength(4);
     const atSlot = async () => expectMatchesSchema(ContestOfferingAtSlotResponseSchema, (await getContestOfferingAtSlot({ client, path: { id: league.id }, query: { templateId, seasonSlotId: startingSlotId } })).data);
-    const names = new Map((await choices()).games.map((game) => [game.sportEventRoundMatchGameId, game.suggestedName]));
+    const names = new Map(first.map(({ game, suggestedName }) => [game.sportEventRoundMatchGameId, suggestedName]));
     // No two games of the slot suggest one name (#4681).
     expect(new Set(names.values()).size).toBe(4);
     const create = (sportEventRoundMatchGameId: string) => createContest({
@@ -308,7 +309,7 @@ describe('SDK Functional: Super Bowl squares', () => {
     });
 
     // Before each game's contest Start offers the setup, and Create contest starts on the first game
-    // still free, which createContest takes; the one just used stays listed, naming its contest.
+    // still free, which createContest takes; the one just used is listed apart, naming its contest.
     for (const gameId of gameIds) {
       expect((await atSlot()).setUpRefusal).toBeNull();
       const before = await choices();
@@ -316,19 +317,21 @@ describe('SDK Functional: Super Bowl squares', () => {
       const created = await create(gameId);
       expect(created.response?.status).toBe(201);
       expect(expectDefined(created.data).contest.name).toBe(names.get(gameId));
-      const after = (await choices()).games;
-      expect(after.map((game) => game.sportEventRoundMatchGameId)).toEqual(gameIds);
-      expect(expectDefined(after.find((game) => game.sportEventRoundMatchGameId === gameId)).existingContestId).toBe(expectDefined(created.data).contest.id);
+      const { games, usedGames } = await choices();
+      const takenSoFar = gameIds.indexOf(gameId) + 1;
+      expect(games.map(({ game }) => game.sportEventRoundMatchGameId)).toEqual(gameIds.slice(takenSoFar));
+      expect(usedGames.map(({ game }) => game.sportEventRoundMatchGameId)).toEqual(gameIds.slice(0, takenSoFar));
+      expect(expectDefined(usedGames.at(-1)).existingContestId).toBe(expectDefined(created.data).contest.id);
     }
 
     const full = await atSlot();
     expect(full.setUpRefusal).toBe(LeagueOfferRefusal.ALREADY_RUNNING);
     expect(full.existingContestId).not.toBeNull();
-    // Every game marked used is one createContest refuses, and no game is left to start on.
+    // Every game listed as used is one createContest refuses, and no game is left to start on.
     const used = await choices();
     expect([used.defaultSportEventRoundMatchGameId, used.setUpRefusal]).toEqual([null, LeagueOfferRefusal.ALREADY_RUNNING]);
-    for (const game of used.games) {
-      expect(game.existingContestId).not.toBeNull();
+    expect(used.usedGames).toHaveLength(4);
+    for (const { game } of used.usedGames) {
       const again = await create(game.sportEventRoundMatchGameId);
       expect([again.response?.status, again.error?.error.code]).toEqual([409, 'CONTEST_ALREADY_RUNNING']);
     }

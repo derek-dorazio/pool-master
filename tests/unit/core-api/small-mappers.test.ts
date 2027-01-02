@@ -277,7 +277,7 @@ describe('one game on every answer that carries it', () => {
     const row = played(isNeutralSite);
     const game = expectDefined(row.games[0]);
     const schedule = mapSportEventRoundMatchToDto(row);
-    const choice = expectDefined(toChosenGameChoicesResponse({ games: [{ game, match: row, existingContestId: null, suggestedName: 'Final Squares' }], defaultGameId: null, setUpRefusal: null }).games[0]);
+    const choice = expectDefined(toChosenGameChoicesResponse({ games: [{ game, match: row, suggestedName: 'Final Squares' }], usedGames: [], defaultGameId: null, setUpRefusal: null }).games[0]).game;
     const board = mapMatchGameToDto(game, row);
     const week = weekGameSidesOf(row)(() => null);
 

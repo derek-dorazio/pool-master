@@ -135,11 +135,11 @@ test('act 2: a new commissioner creates a bowls Pick\'em from the straight-up pr
     await expect(page.getByTestId('create-contest-page')).toBeVisible();
     await expect(page.getByRole('heading', { name: state.eventName })).toBeVisible();
     await page.getByTestId('contest-format-PICK_EM').click();
-    await expect(page.getByTestId('contest-pick-em-mode-STRAIGHT_UP')).toBeChecked();
-    await page.getByTestId('contest-name').fill(run.contestName);
+    await expect(page.getByTestId('create-contest-mode-STRAIGHT_UP')).toBeChecked();
+    await page.getByTestId('create-contest-name').fill(run.contestName);
     const created = await submitAndRead<{ contest: { contestFormat: string; contestType: string } }>(
       page,
-      'create-contest-submit',
+      'create-contest-save',
       'POST',
       `/api/v1/leagues/${state.leagueId}/contests`,
     );
@@ -152,14 +152,14 @@ test('act 2: a new commissioner creates a bowls Pick\'em from the straight-up pr
     await page.goto(`/league/${run.leagueCode}/admin/contests/new/${state.eventId}`);
     await expect(page.getByTestId('create-contest-page')).toBeVisible();
     await page.getByTestId('contest-format-SQUARES').click();
-    const game = page.getByTestId('contest-squares-game');
+    const game = page.getByTestId('create-contest-sportEventRoundMatchGameId');
     await game.selectOption(first.gameId);
     await expect(game).toHaveValue(first.gameId);
     await expect(game).toContainText(first.teams);
-    await page.getByTestId('contest-name').fill(e2eName('Bowl Squares', run.runId));
+    await page.getByTestId('create-contest-name').fill(e2eName('Bowl Squares', run.runId));
     const created = await submitAndRead<{ contest: { contestFormat: string; contestType: string } }>(
       page,
-      'create-contest-submit',
+      'create-contest-save',
       'POST',
       `/api/v1/leagues/${state.leagueId}/contests`,
     );

@@ -1,5 +1,5 @@
-import { getEventPage, getEventPageAtSportAddress, getEventPageScoringProfiles, listEventPages, type Client } from '@poolmaster/contract/sdk';
-import { ContestType, EventPageOfferState, PeriodUnit, Sport } from '@poolmaster/shared/domain';
+import { getEventPage, getEventPageAtSportAddress, getEventPageScoringProfiles, listEventPages, listNextEventPages, type Client } from '@poolmaster/contract/sdk';
+import { ContestType, EventPageOfferState, NEXT_EVENT_PAGES, PeriodUnit, Sport } from '@poolmaster/shared/domain';
 import { EventPageListResponseSchema, EventPageResponseSchema, EventPageScoringProfilesResponseSchema } from '@poolmaster/shared/dto';
 import { buildRegisteredUser, copyOfSeededTemplate, promoteToRootAdmin } from './builders';
 import { cleanupFunctionalData, disconnectFunctionalPrisma, getFunctionalPrisma, getSdkClient } from './setup';
@@ -73,6 +73,12 @@ describe('SDK Functional: event pages (#1007)', () => {
     expect(upcoming.eventPages.map((listed) => listed.primaryOfferId)).toEqual(upcoming.eventPages.map((listed) => listed.offers.find((offer) => offer.isPrimary)?.id ?? null));
     const starts = upcoming.eventPages.map((listed) => expectDefined(listed.offers.find((offer) => offer.isPrimary)).nextSlot.startDate);
     expect(starts).toEqual([...starts].sort((left, right) => (left ?? '\uffff').localeCompare(right ?? '\uffff')));
+
+    // --- What a visitor of every sport is shown next: the first of every sport's list, no more (#4674)
+    const next = EventPageListResponseSchema.parse((await listNextEventPages({ client: visitor })).data);
+    const everySport = EventPageListResponseSchema.parse((await listEventPages({ client: visitor })).data);
+    expect(next.eventPages.length).toBeGreaterThan(0);
+    expect(next.eventPages).toEqual(everySport.eventPages.slice(0, NEXT_EVENT_PAGES));
 
     // --- Next up (#3140): the soonest other football page whose slot starts after this one's (any
     // other, while this page's slot has no date), or none

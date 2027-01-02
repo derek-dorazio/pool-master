@@ -260,6 +260,18 @@ describe('EntryList — an entry\'s actions', () => {
     expect(mocks.withdraw).toHaveBeenCalledTimes(1);
     expect(mocks.withdraw).toHaveBeenCalledWith(expect.objectContaining({ path: { contestId: 'contest-1', entryId: 'entry-2' } }));
   });
+
+  it('gives the keyboard to the words that say nobody is in once the only entry is withdrawn', async () => {
+    mocks.withdraw.mockResolvedValue({ data: undefined, status: 204 });
+    const user = drawList({ listed: openEntriesFixture().filter(({ id }) => id === 'entry-1') });
+
+    await user.click(await screen.findByTestId('contest-board-withdraw-entry-entry-1'));
+    mocks.list.mockResolvedValue({ data: { entries: [], enteredTeamCount: 0, leagueTeamCount: 10 } });
+    await user.click(await screen.findByTestId('contest-board-withdraw-entry-entry-1-confirm'));
+
+    expect(await screen.findByText('No entries yet')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByTestId('contest-board-entries-empty')).toHaveFocus());
+  });
 });
 
 describe('EntryList — a withdrawal not made', () => {

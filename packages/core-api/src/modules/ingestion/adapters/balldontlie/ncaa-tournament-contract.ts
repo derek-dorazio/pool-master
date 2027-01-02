@@ -16,7 +16,7 @@
  */
 
 import { z } from 'zod';
-import { balldontliePaginationSchema, type BalldontliePage } from './balldontlie-client';
+import { balldontliePaginationSchema } from './balldontlie-client';
 import { competitionStatusStateSchema, feedGameScoreSchema } from './competition-status';
 import { BALLDONTLIE_PATHS } from './balldontlie-endpoints';
 import type { FeedPeriod } from './period-scores';
@@ -74,11 +74,6 @@ export const ncaaBracketGameSchema = z.object({
   away_team: ncaaBracketTeamSchema.nullable().optional(),
 });
 
-export const ncaaBracketListSchema = z.object({
-  data: z.array(ncaaBracketGameSchema),
-  meta: balldontliePaginationSchema.optional(),
-});
-
 /**
  * `NCAABBracket`: the men's bracket also names each game's region (#1728), which the women's
  * document (`NCAAWBracket`) does not, so the men's bracket is read with this schema.
@@ -89,11 +84,6 @@ export const ncaabBracketGameSchema = ncaaBracketGameSchema.extend({
 });
 /** A bracket game of either league; a women's game never has a region. */
 export type NcaaBracketGame = z.infer<typeof ncaabBracketGameSchema>;
-
-export const ncaabBracketListSchema = z.object({
-  data: z.array(ncaabBracketGameSchema),
-  meta: balldontliePaginationSchema.optional(),
-});
 
 /** A period's points as both documents send them: null while the period has none. */
 const periodPoints = z.number().int().nullable().optional();
@@ -185,16 +175,6 @@ const ncaawGameSchema = z.object({
   };
 });
 
-const ncaabGameListSchema = z.object({
-  data: z.array(ncaabGameSchema),
-  meta: balldontliePaginationSchema.optional(),
-});
-
-const ncaawGameListSchema = z.object({
-  data: z.array(ncaawGameSchema),
-  meta: balldontliePaginationSchema.optional(),
-});
-
 /**
  * Each NCAA tournament league as the vendor serves it: its row of the endpoint table and whether its
  * bracket document names regions, the vendor's knowledge, kept with its contract (#2442).
@@ -204,8 +184,6 @@ export interface NcaaTournamentLeague {
   paths: { bracket: string; teams: string; games: string; activePlayers: string };
   /** One game of its games list, its periods read from its own document's fields (#2476). */
   gameSchema: z.ZodType<NcaaGame>;
-  /** Its games list, of `gameSchema`'s games. */
-  gameListSchema: z.ZodType<BalldontliePage<NcaaGame>>;
   /**
    * Whether its bracket names each game's region (`region_id`, `region_label`). The men's does;
    * the women's document has no region, so its bracket's shape cannot be read (#1728).
@@ -216,13 +194,11 @@ export interface NcaaTournamentLeague {
 export const NCAA_MEN: NcaaTournamentLeague = {
   paths: BALLDONTLIE_PATHS.ncaab,
   gameSchema: ncaabGameSchema,
-  gameListSchema: ncaabGameListSchema,
   bracketRegions: true,
 };
 
 export const NCAA_WOMEN: NcaaTournamentLeague = {
   paths: BALLDONTLIE_PATHS.ncaaw,
   gameSchema: ncaawGameSchema,
-  gameListSchema: ncaawGameListSchema,
   bracketRegions: false,
 };

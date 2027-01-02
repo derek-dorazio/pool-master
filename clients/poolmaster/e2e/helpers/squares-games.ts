@@ -2,7 +2,7 @@ import { expect, type APIRequestContext } from '@playwright/test';
 import type { ChosenGameChoicesResponse, CreateContestSetUpResponse } from '@poolmaster/contract/sdk';
 import { expectOk } from './admin-api';
 
-type SquaresGameChoice = ChosenGameChoicesResponse['games'][number];
+type SquaresGameChoice = ChosenGameChoicesResponse['games'][number]['game'];
 
 /** The league and event a squares contest is set up in, read as the page's signed-in commissioner. */
 export type SquaresSetUp = { leagueId: string; eventId: string };
@@ -23,9 +23,9 @@ async function firstChoiceThroughApi(api: APIRequestContext, { leagueId, eventId
   }, { message: `GET ${setUpPath} offers squares once the event's games have locks`, timeout: 30_000 }).toBeDefined();
   const choicesPath = `${base}/offerings/chosen-game-choices?sportEventId=${eventId}&templateId=${String(templateId)}`;
   const { games, defaultSportEventRoundMatchGameId } = (await (await expectOk(api.get(choicesPath), `GET ${choicesPath}`)).json()) as ChosenGameChoicesResponse;
-  const first = games.find((game) => game.sportEventRoundMatchGameId === defaultSportEventRoundMatchGameId);
+  const first = games.find(({ game }) => game.sportEventRoundMatchGameId === defaultSportEventRoundMatchGameId);
   if (!first) throw new Error(`GET ${choicesPath} names no game to start on`);
-  return first;
+  return first.game;
 }
 
 /** The first Game a loaded event offers squares on, which the picker starts on, and how the picker bills its teams. */

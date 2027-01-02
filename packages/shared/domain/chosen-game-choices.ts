@@ -7,20 +7,27 @@ import type { SquaresGameChoice } from './squares';
 import { resolveCoveredSeasonSlots, type CoverableSeasonSlot } from './template-coverage';
 import { NAME_MAX_LENGTH } from './text-lengths';
 
-/** A Game a contest of a preset can be played on, and the league's contest of the preset already on it. */
-export interface ChosenGameChoice extends SquaresGameChoice {
-  /** The contest createContest would refuse a second of on this Game; null while the Game is free. */
-  existingContestId: string | null;
+/** A free Game a contest of a preset can be played on. */
+interface FreeGameChoice extends SquaresGameChoice {
   /** The contest name Create contest starts from on this Game (`chosenGameSuggestedName`). */
   suggestedName: string;
 }
 
+/** A Game the league already has a contest of the preset on. */
+interface UsedGame extends SquaresGameChoice {
+  /** The contest createContest refuses a second of on this Game. */
+  existingContestId: string;
+}
+
 /** The Games a contest played on one chosen Game can be set up on, for one league, event and preset (#4655). */
 export interface ChosenGameChoices {
-  games: ChosenGameChoice[];
-  /** The first Game the league has not used, in choice order; null when none is left. */
+  /** Those the league has not used, in choice order. */
+  games: FreeGameChoice[];
+  /** Those it has, in the same order: never to be chosen, each naming its contest. */
+  usedGames: UsedGame[];
+  /** The first of `games`; null when none is left. */
   defaultGameId: string | null;
-  /** Why no listed Game can be chosen; null while one can, or none is listed. */
+  /** Why no Game can be chosen; null while one can, or the event has none left. */
   setUpRefusal: LeagueOfferRefusal | null;
 }
 
@@ -51,11 +58,11 @@ function chosenGameSuggestedName(
 }
 
 /**
- * Marks each Game a preset's contest can be played on with the league's contest already on it, and
- * picks the one Create contest starts on (#4655): the one owner of that default. A Game is covered
+ * Parts the Games a preset's contest can be played on into the free ones and those the league
+ * already has it on, and picks the one Create contest starts on (#4655): the one owner of that default. A Game is covered
  * as createContest covers it (from its own slot, `resolveCoveredSeasonSlots`), and is used by the
  * rule it refuses by (`contestsRunningOnSlots`: the same preset, slots and Game), so every Game
- * marked used is refused there and the default is not. A Game in a slot the preset does not cover
+ * listed as used is refused there and the default is not. A Game in a slot the preset does not cover
  * is left out. `games` come in choice order (`inSquaresChoiceOrder`) and keep it.
  * Don't use for: whether an event page's offer on a slot is taken (use `isOfferingTaken`).
  */
@@ -73,22 +80,25 @@ export function chosenGameChoicesOf(
   },
 ): ChosenGameChoices {
   const coverage = { coverageMode: template.coverageMode, slotDefinitionIds: template.slots.map((slot) => slot.id) };
-  const choices = games.flatMap((choice): ChosenGameChoice[] => {
+  const free: FreeGameChoice[] = [];
+  const usedGames: UsedGame[] = [];
+  for (const choice of games) {
     const covered = resolveCoveredSeasonSlots(coverage, { sportEventIds: [sportEventId], seasonSlots: coverable, startingSlotId: choice.match.slot.seasonSlotId });
     const slot = coverable.find((each) => each.id === choice.match.slot.seasonSlotId);
-    if ('problem' in covered || slot === undefined) return [];
+    if ('problem' in covered || slot === undefined) continue;
     const { samePreset } = contestsRunningOnSlots(contests, {
       contestType: template.contestType,
       templateId: template.id,
       seasonSlotIds: covered.seasonSlotIds,
       sportEventRoundMatchGameId: choice.game.id,
     });
-    return [{ ...choice, existingContestId: samePreset?.id ?? null, suggestedName: chosenGameSuggestedName(choice, { contestType: template.contestType, slotName: testSlotName(slot), teamNames }) }];
-  });
-  const free = choices.find((choice) => choice.existingContestId === null);
+    if (samePreset) usedGames.push({ ...choice, existingContestId: samePreset.id });
+    else free.push({ ...choice, suggestedName: chosenGameSuggestedName(choice, { contestType: template.contestType, slotName: testSlotName(slot), teamNames }) });
+  }
   return {
-    games: choices,
-    defaultGameId: free?.game.id ?? null,
-    setUpRefusal: choices.length > 0 && free === undefined ? LeagueOfferRefusal.ALREADY_RUNNING : null,
+    games: free,
+    usedGames,
+    defaultGameId: free.at(0)?.game.id ?? null,
+    setUpRefusal: usedGames.length > 0 && free.length === 0 ? LeagueOfferRefusal.ALREADY_RUNNING : null,
   };
 }

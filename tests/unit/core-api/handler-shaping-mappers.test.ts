@@ -35,17 +35,15 @@ describe('toContestStartDto', () => {
 });
 
 describe('toChosenGameChoicesResponse', () => {
-  it('sends each Game with its round, who plays where in that Game, the side playing away in it first, and its kickoff, Game 1 at its match\'s date and a later Game at its own, and no score, with the league\'s contest on it and the default it is given', () => {
+  it('sends each Game with its round, who plays where in that Game, the side playing away in it first, and its kickoff, Game 1 at its match\'s date and a later Game at its own, and no score, the free ones with their suggested names apart from the used one with its contest, and the default it is given', () => {
     const match = seriesMatch();
     const gameOne = expectDefined(match.games[0]);
     const gameTwo: SportEventRoundMatchGame = { ...gameOne, id: 'game-2', gameNumber: 2, scheduledDate: GAME_2_START, sides: gameOne.sides.map((side) => ({ ...side, homeAway: side.homeAway === HomeAway.HOME ? HomeAway.AWAY : HomeAway.HOME })) };
     const sides = match.sides.map(({ sideNumber, sportEventParticipantId }) => ({ sideNumber, sportEventParticipantId, homeAway: sportEventParticipantId === 'home' ? HomeAway.HOME : HomeAway.AWAY }));
 
-    expect(toChosenGameChoicesResponse({ games: [{ game: gameOne, match, existingContestId: 'contest-1', suggestedName: 'One Squares' }, { game: gameTwo, match, existingContestId: null, suggestedName: 'Two Squares' }], defaultGameId: 'game-2', setUpRefusal: null })).toEqual({
-      games: [
-        { sportEventRoundMatchGameId: gameOne.id, gameNumber: 1, scheduledDate: KICKOFF.toISOString(), roundNumber: 1, isNeutralSite: false, sides, existingContestId: 'contest-1', suggestedName: 'One Squares' },
-        { sportEventRoundMatchGameId: 'game-2', gameNumber: 2, scheduledDate: GAME_2_START.toISOString(), roundNumber: 1, isNeutralSite: false, sides: [...sides].reverse().map((side) => ({ ...side, homeAway: side.homeAway === HomeAway.HOME ? HomeAway.AWAY : HomeAway.HOME })), existingContestId: null, suggestedName: 'Two Squares' },
-      ],
+    expect(toChosenGameChoicesResponse({ games: [{ game: gameTwo, match, suggestedName: 'Two Squares' }], usedGames: [{ game: gameOne, match, existingContestId: 'contest-1' }], defaultGameId: 'game-2', setUpRefusal: null })).toEqual({
+      games: [{ game: { sportEventRoundMatchGameId: 'game-2', gameNumber: 2, scheduledDate: GAME_2_START.toISOString(), roundNumber: 1, isNeutralSite: false, sides: [...sides].reverse().map((side) => ({ ...side, homeAway: side.homeAway === HomeAway.HOME ? HomeAway.AWAY : HomeAway.HOME })) }, suggestedName: 'Two Squares' }],
+      usedGames: [{ game: { sportEventRoundMatchGameId: gameOne.id, gameNumber: 1, scheduledDate: KICKOFF.toISOString(), roundNumber: 1, isNeutralSite: false, sides }, existingContestId: 'contest-1' }],
       defaultSportEventRoundMatchGameId: 'game-2',
       setUpRefusal: null,
     });
@@ -55,13 +53,13 @@ describe('toChosenGameChoicesResponse', () => {
     const match = { ...seriesMatch(), scheduledDate: null };
     const game: SportEventRoundMatchGame = { ...expectDefined(match.games[0]), scheduledDate: null };
 
-    const answer = toChosenGameChoicesResponse({ games: [{ game, match, existingContestId: null, suggestedName: 'Three Squares' }], defaultGameId: game.id, setUpRefusal: null });
+    const answer = toChosenGameChoicesResponse({ games: [{ game, match, suggestedName: 'Three Squares' }], usedGames: [], defaultGameId: game.id, setUpRefusal: null });
 
-    expect(answer.games.map((choice) => choice.scheduledDate)).toEqual([null]);
+    expect(answer.games.map((choice) => choice.game.scheduledDate)).toEqual([null]);
   });
 
   it('sends no default and why none can be chosen when every Game is used', () => {
-    expect(toChosenGameChoicesResponse({ games: [], defaultGameId: null, setUpRefusal: LeagueOfferRefusal.ALREADY_RUNNING })).toEqual({ games: [], defaultSportEventRoundMatchGameId: null, setUpRefusal: LeagueOfferRefusal.ALREADY_RUNNING });
+    expect(toChosenGameChoicesResponse({ games: [], usedGames: [], defaultGameId: null, setUpRefusal: LeagueOfferRefusal.ALREADY_RUNNING })).toEqual({ games: [], usedGames: [], defaultSportEventRoundMatchGameId: null, setUpRefusal: LeagueOfferRefusal.ALREADY_RUNNING });
   });
 });
 

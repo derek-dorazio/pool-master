@@ -23,6 +23,7 @@ function build(jobs: BackgroundJob[] = []) {
   const findActivity = jest.fn().mockResolvedValue(jobs);
   const findAttentionActivity = jest.fn().mockResolvedValue(jobs);
   const findOpenFailedOfTypes = jest.fn().mockResolvedValue(jobs);
+  const findItemWaits = jest.fn<ReturnType<BackgroundJobRepository['findItemWaits']>, Parameters<BackgroundJobRepository['findItemWaits']>>().mockResolvedValue(new Map());
   const closeFailed = jest.fn<ReturnType<BackgroundJobRepository['closeFailed']>, Parameters<BackgroundJobRepository['closeFailed']>>();
   const countOpenFailedOfTypesByScope = jest.fn<ReturnType<BackgroundJobRepository['countOpenFailedOfTypesByScope']>, Parameters<BackgroundJobRepository['countOpenFailedOfTypesByScope']>>();
   const findByBackgroundJobIds = jest.fn().mockResolvedValue([
@@ -40,7 +41,7 @@ function build(jobs: BackgroundJob[] = []) {
   ));
   const findIdsOfSportLeague = jest.fn((sportLeagueId: string) => Promise.resolve(sportLeagueId === 'league-1' ? ['event-a', 'event-b'] : []));
   const service = new ActivityService({
-    jobs: { findActivity, findAttentionActivity, findOpenFailedOfTypes, countOpenFailedOfTypesByScope, closeFailed },
+    jobs: { findActivity, findAttentionActivity, findItemWaits, findOpenFailedOfTypes, countOpenFailedOfTypesByScope, closeFailed },
     backgroundJobTypeDefinitions,
     syncRuns: { findByBackgroundJobIds },
     sportEvents: { findNames: findEvents, findRowsByIds: findEventRows, findIdsOfSportLeague },
@@ -48,7 +49,7 @@ function build(jobs: BackgroundJob[] = []) {
     now: () => NOW,
     finishedJobsKeptDays: TEST_TUNING.kept.operatorRowsDays,
   });
-  return { service, findActivity, findAttentionActivity, findOpenFailedOfTypes, countOpenFailedOfTypesByScope, closeFailed, findByBackgroundJobIds, findEvents, findEventRows, findLeagues, findIdsOfSportLeague };
+  return { service, findItemWaits, findActivity, findAttentionActivity, findOpenFailedOfTypes, countOpenFailedOfTypesByScope, closeFailed, findByBackgroundJobIds, findEvents, findEventRows, findLeagues, findIdsOfSportLeague };
 }
 
 describe('ActivityService', () => {
@@ -140,6 +141,17 @@ describe('ActivityService', () => {
     expect(findByBackgroundJobIds).toHaveBeenCalledTimes(1);
     expect(findByBackgroundJobIds).toHaveBeenCalledWith(['job-1', 'job-2']);
     expect(listed.map(({ job: listedJob, syncRunIds }) => [listedJob.id, syncRunIds])).toEqual([['job-1', ['run-2', 'run-3']], ['job-2', []]]);
+  });
+
+  it('says until when a running job only waits on its items, asking in one read for the running jobs alone, and null for every other job', async () => {
+    const until = new Date(NOW.getTime() + HOUR);
+    const { service, findItemWaits } = build([{ ...job('job-1'), status: BackgroundJobStatus.RUNNING }, { ...job('job-2'), status: BackgroundJobStatus.RUNNING }, job('job-3')]);
+    findItemWaits.mockResolvedValue(new Map([['job-1', until]]));
+
+    const listed = await service.list({});
+
+    expect(findItemWaits.mock.calls).toEqual([[['job-1', 'job-2'], NOW]]);
+    expect(listed.map(({ job: listedJob, waitingUntil }) => [listedJob.id, waitingUntil])).toEqual([['job-1', until], ['job-2', null], ['job-3', null]]);
   });
 
   it('names each job\'s league and event in one read of each, a job on an event taking its event\'s league, and reads neither when no job names one', async () => {

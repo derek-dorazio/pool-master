@@ -58,12 +58,24 @@ export function eventPagesModule(fastify: FastifyInstance, opts: EventPagesModul
     schema: {
       tags: TAGS,
       summary: 'List event pages',
-      description: `Purpose: which events are coming up that a contest can be played on, for a visitor on How to Play, the welcome page or the Clutch Card page's calendar. Returns: the active event pages with a slot coming, of one sport or every sport, soonest first, each with its offers, their next Season slots and the offer that heads it. Detail: getEventPage. Don't use for: one page at its address. Use getEventPage. An event page's next up, which comes with the page (#3140). The ways a contest type scores players. Use getEventPageScoringProfiles. ${PUBLIC}`,
+      description: `Purpose: which events are coming up that a contest can be played on, for a visitor on one sport's How to Play or the Clutch Card page's calendar. Returns: the active event pages with a slot coming, of one sport or every sport, soonest first, each with its offers, their next Season slots and the offer that heads it. Detail: getEventPage. Don't use for: the few to show a visitor of every sport as coming up next. Use listNextEventPages. One page at its address. Use getEventPage. An event page's next up, which comes with the page (#3140). The ways a contest type scores players. Use getEventPageScoringProfiles. ${PUBLIC}`,
       operationId: 'listEventPages',
       querystring: schemaRef('EventPageListQuery'),
       response: { 200: schemaRef('EventPageListResponse') },
     },
     handler: handlers.listEventPages,
+  });
+
+  fastify.get('/next', {
+    access: { roles: [AccessRole.PUBLIC], reason: PublicReason.REFERENCE_DATA },
+    schema: {
+      tags: TAGS,
+      summary: 'List the next event pages',
+      description: `Purpose: the next events to show a visitor of every sport, for the Coming up row of the welcome page and of How to Play with no sport chosen. Returns: the soonest active event pages with a slot coming, whatever their sport, soonest first, at most as many as the row shows, each as listEventPages answers it. Show every one; never cut or sort it. It costs the same ordering question as listEventPages, and less after it: which pages come first follows from every page's offers. Detail: getEventPage. Don't use for: every page coming up, one sport's or a contest type's. Use listEventPages. ${PUBLIC}`,
+      operationId: 'listNextEventPages',
+      response: { 200: schemaRef('EventPageListResponse') },
+    },
+    handler: handlers.listNextEventPages,
   });
 
   fastify.get('/scoring-profiles', {

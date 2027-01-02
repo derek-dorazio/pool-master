@@ -498,8 +498,10 @@ describe('pool-master-rop.78.3 / plans/117 §10.3 — publishLiveScoreUpdate', (
   describe('game scores (#1496)', () => {
     const games: ProviderLiveScores = {
       category: 'GAME',
+      unreadGames: [],
       games: [{ providerGameId: 'g1', homeTeamExternalId: '1', awayTeamExternalId: '2', state: 'FINAL', homeScore: 27, awayScore: 24 }],
     };
+    const batch = { category: games.category, games: games.games };
     const persisted = { updatesReturned: 1, updatesPersisted: 1, updatesSkipped: 0, writeDiagnostics: { summary: { total: 0, unchanged: 0, created: 0, updated: 0, deleted: 0 }, rows: [] }, changed: [{ sportEventId: 'evt-1', wrote: [EventWrite.MATCH_STATUS_MOVED] }] };
     const inProgressEvent = () => ({ findUnique: jest.fn().mockResolvedValue(storedEvent({ id: 'evt-1', status: 'IN_PROGRESS', sportLeagueSeason: { sportLeague: { id: 'league-1', scoringFamily: 'HEAD_TO_HEAD', sport: { sport: 'NFL' } } } })) });
 
@@ -513,7 +515,7 @@ describe('pool-master-rop.78.3 / plans/117 §10.3 — publishLiveScoreUpdate', (
       });
 
       expect(result).toEqual({ ...persisted, usedRows: 1 });
-      expect(persist).toHaveBeenCalledWith(expect.objectContaining({ providerCode: ProviderCode.BALLDONTLIE }), expect.objectContaining({ id: 'evt-1' }), games, { providerGameIds: [] });
+      expect(persist).toHaveBeenCalledWith(expect.objectContaining({ providerCode: ProviderCode.BALLDONTLIE }), expect.objectContaining({ id: 'evt-1' }), batch, { games: [] });
     });
 
     it('hands a draft week of games\' batch to the family writer, since its pairings are the feed\'s own games (#3278)', async () => {
@@ -598,7 +600,7 @@ describe('pool-master-rop.78.3 / plans/117 §10.3 — publishLiveScoreUpdate', (
       });
 
       expect(result).toEqual({ ...persisted, usedRows: 1 });
-      expect(persist).toHaveBeenCalledWith(expect.objectContaining({ providerCode: ProviderCode.BALLDONTLIE }), expect.objectContaining({ id: 'evt-1' }), games, { providerGameIds: [] });
+      expect(persist).toHaveBeenCalledWith(expect.objectContaining({ providerCode: ProviderCode.BALLDONTLIE }), expect.objectContaining({ id: 'evt-1' }), batch, { games: [] });
     });
 
     it('warns and writes nothing when the event\'s family takes golf scores, not game scores', async () => {

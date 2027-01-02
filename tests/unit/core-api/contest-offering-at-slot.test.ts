@@ -438,35 +438,35 @@ describe('ContestManagementService.chosenGameChoices', () => {
   async function choicesOf(contests: RunningContestShape[], games = GAMES) {
     const { deps, service: management } = service(contests, [SQUARES_ON_LATE_ROUNDS]);
     Object.assign(deps.sportEventReader, { findSquaresGameChoices: jest.fn(async (_sportEventId: string, _now: Date) => games) });
-    const { games: listed, defaultGameId, setUpRefusal } = await management.chosenGameChoices({ leagueId: 'league-1', sportEventId: PLAYOFFS, templateId: SQUARES_ON_LATE_ROUNDS.id });
-    return { used: listed.map(({ game, existingContestId }) => [game.id, existingContestId]), defaultGameId, setUpRefusal };
+    const { games: free, usedGames, defaultGameId, setUpRefusal } = await management.chosenGameChoices({ leagueId: 'league-1', sportEventId: PLAYOFFS, templateId: SQUARES_ON_LATE_ROUNDS.id });
+    return { free: free.map(({ game }) => game.id), used: usedGames.map(({ game, existingContestId }) => [game.id, existingContestId]), defaultGameId, setUpRefusal };
   }
 
   it('starts on the first game of the list while the league has used none', async () => {
-    expect(await choicesOf([])).toEqual({ used: [['game-final', null], ['game-afc', null], ['game-nfc', null]], defaultGameId: 'game-final', setUpRefusal: null });
+    expect(await choicesOf([])).toEqual({ free: ['game-final', 'game-afc', 'game-nfc'], used: [], defaultGameId: 'game-final', setUpRefusal: null });
   });
 
-  it('keeps a game the league has the preset on in the list, naming its contest, and starts on the next free one', async () => {
+  it('lists a game the league has the preset on apart from the free ones, naming its contest, and starts on the next free one', async () => {
     expect(await choicesOf([squaresOnGame('game-final', SUPER_BOWL), squaresOnGame('game-afc', CHAMPIONSHIP)]))
-      .toEqual({ used: [['game-final', 'contest-game-final'], ['game-afc', 'contest-game-afc'], ['game-nfc', null]], defaultGameId: 'game-nfc', setUpRefusal: null });
+      .toEqual({ free: ['game-nfc'], used: [['game-final', 'contest-game-final'], ['game-afc', 'contest-game-afc']], defaultGameId: 'game-nfc', setUpRefusal: null });
   });
 
   it('starts on no game, and says the league already has the contest, once every game is used', async () => {
     const all = [squaresOnGame('game-final', SUPER_BOWL), squaresOnGame('game-afc', CHAMPIONSHIP), squaresOnGame('game-nfc', CHAMPIONSHIP)];
 
-    expect(await choicesOf(all)).toMatchObject({ defaultGameId: null, setUpRefusal: LeagueOfferRefusal.ALREADY_RUNNING });
+    expect(await choicesOf(all)).toMatchObject({ free: [], defaultGameId: null, setUpRefusal: LeagueOfferRefusal.ALREADY_RUNNING });
   });
 
   it('leaves a game free that only another preset\'s contest is on, which createContest takes once confirmed', async () => {
-    expect(await choicesOf([squaresOnGame('game-final', SUPER_BOWL, 'squares-other')])).toMatchObject({ defaultGameId: 'game-final' });
+    expect(await choicesOf([squaresOnGame('game-final', SUPER_BOWL, 'squares-other')])).toMatchObject({ used: [], defaultGameId: 'game-final' });
   });
 
   it('leaves out a game in a slot the preset does not cover, which createContest refuses', async () => {
-    expect((await choicesOf([], [gameIn(WILD_CARD, 'game-wild-card'), ...GAMES])).used.map(([id]) => id)).toEqual(['game-final', 'game-afc', 'game-nfc']);
+    expect((await choicesOf([], [gameIn(WILD_CARD, 'game-wild-card'), ...GAMES])).free).toEqual(['game-final', 'game-afc', 'game-nfc']);
   });
 
   it('gives no reason when the event has no game left, since the league\'s contests are not why', async () => {
-    expect(await choicesOf([], [])).toEqual({ used: [], defaultGameId: null, setUpRefusal: null });
+    expect(await choicesOf([], [])).toEqual({ free: [], used: [], defaultGameId: null, setUpRefusal: null });
   });
 
   it.each([

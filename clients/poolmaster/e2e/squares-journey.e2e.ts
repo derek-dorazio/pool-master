@@ -139,15 +139,15 @@ test('act 2: a new commissioner creates a Squares contest on the game, opens it,
     await page.goto(`/league/${run.leagueCode}/admin/contests/new/${state.eventId}`);
     await expect(page.getByTestId('create-contest-page')).toBeVisible();
     await page.getByTestId('contest-format-SQUARES').click();
-    await expect(page.getByTestId('contest-squares-game')).toHaveValue(first.gameId);
-    await expect(page.getByTestId('contest-squares-game')).toContainText(first.teams);
-    await page.getByTestId('contest-name').fill(run.contestName);
+    await expect(page.getByTestId('create-contest-sportEventRoundMatchGameId')).toHaveValue(first.gameId);
+    await expect(page.getByTestId('create-contest-sportEventRoundMatchGameId')).toContainText(first.teams);
+    await page.getByTestId('create-contest-name').fill(run.contestName);
   });
 
   await test.step('create the squares contest on that game', async () => {
     const created = await submitAndRead<{ contest: { id: string; contestFormat: string; contestType: string } }>(
       page,
-      'create-contest-submit',
+      'create-contest-save',
       'POST',
       `/api/v1/leagues/${state.leagueId}/contests`,
     );

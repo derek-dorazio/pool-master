@@ -1,6 +1,6 @@
-import { useQuery, type QueryKey } from '@tanstack/react-query';
+import type { QueryKey } from '@tanstack/react-query';
 import { getChosenGameChoicesQueryKey, getContestOfferingAtSlotQueryKey, getCreateContestSetUpOptions, getCreateContestSetUpQueryKey, listContestEventsQueryKey, listContestStartsQueryKey } from '@/lib/api';
-import { readsOf, readWhenKnown } from '@/lib/api-reads';
+import { readsOf } from '@/lib/api-reads';
 import { timedRead } from '@/lib/timed-read';
 
 /**
@@ -20,9 +20,9 @@ export function contestStartReads(leagueId: string): QueryKey[] {
 /**
  * What the league can set a contest up as on one event (#2020, #3960, #4569): the contest types in
  * the API's order, each refused with its reason or with its presets and their starts, and the event
- * as the header shows it. The API groups and decides them; Set up shows them as they come. Read once both
- * the league and the event are known, and again when the API says to, as a start closes.
+ * as the header shows it. The API groups and decides them; Set up shows them as they come. Read
+ * again when the API says to, as a start closes.
  */
-export function useCreateContestSetUpQuery(leagueId: string | undefined, sportEventId: string | undefined) {
-  return useQuery(timedRead(readWhenKnown(getCreateContestSetUpOptions, leagueId === undefined || sportEventId === undefined ? null : { path: { id: leagueId }, query: { sportEventId } })));
+export function createContestSetUpQueryOptions(leagueId: string, sportEventId: string) {
+  return timedRead(getCreateContestSetUpOptions({ path: { id: leagueId }, query: { sportEventId } }));
 }

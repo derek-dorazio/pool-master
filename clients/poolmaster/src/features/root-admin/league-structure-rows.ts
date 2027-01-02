@@ -50,18 +50,9 @@ export function mappingText(mapping: SlotProviderMappingDto): string {
   return `${mapping.providerName} ${mapping.providerLeagueCode} · ${on}`;
 }
 
-/** One Season slot on its grid, with its Season, phase and competition. */
-export type SeasonSlotRow = SportLeagueSeasonCompetitionSlotDto & { seasonId: string; seasonName: string; phase: LeaguePhase; competitionCode: string };
-
 /** Every Season's slots, in the order the API gave them: Seasons latest first, then phases, competitions and slots in play order. */
-export function seasonSlotRowsOf(seasons: readonly SportLeagueSeasonDto[]): SeasonSlotRow[] {
-  return seasons.flatMap((season) => season.phases.flatMap((phase) => phase.competitions.flatMap((competition) => competition.slots.map((slot) => ({
-    ...slot,
-    seasonId: season.id,
-    seasonName: season.name,
-    phase: phase.phase,
-    competitionCode: competition.code,
-  })))));
+export function seasonSlotsOf(seasons: readonly SportLeagueSeasonDto[]): SportLeagueSeasonCompetitionSlotDto[] {
+  return seasons.flatMap((season) => season.phases.flatMap((phase) => phase.competitions.flatMap((competition) => competition.slots)));
 }
 
 /** One Season's competition, as the Season dialog lists it, with its phase. */
@@ -91,4 +82,29 @@ export function periodsText(slot: Pick<SportLeagueSlotDefinitionDto, 'periodUnit
 export function seasonsNeedingDatesText(seasons: readonly Pick<SportLeagueSeasonDto, 'name' | 'slotsNeedingDates'>[]): string | null {
   const needing = seasons.filter((season) => season.slotsNeedingDates > 0);
   return needing.length === 0 ? null : needing.map((season) => `${season.name} (${String(season.slotsNeedingDates)})`).join(', ');
+}
+
+/** One slot's row on the Season tab: its competition's code, and the event cell it starts, spanning as many rows as the event covers in a run; null in a row an earlier one's cell spans. */
+export type SeasonPhaseRow = { slot: SportLeagueSeasonCompetitionSlotDto; competitionCode: string; eventCell: { rows: number } | null };
+
+/**
+ * A phase's slots in the order the API gave them, competition by competition, each run of slots one
+ * event covers sharing one event cell (#3409). Runs are of the event's id, which the API sends on
+ * every slot it covers; a slot no event plays has a cell of its own.
+ */
+export function seasonPhaseRowsOf(phase: Pick<SportLeagueSeasonDto['phases'][number], 'competitions'>): SeasonPhaseRow[] {
+  const rows: SeasonPhaseRow[] = [];
+  let run: { eventId: string; cell: { rows: number } } | null = null;
+  for (const competition of phase.competitions) {
+    for (const slot of competition.slots) {
+      const isSpanned = run !== null && run.eventId === slot.sportEventId;
+      if (run !== null && isSpanned) {
+        run.cell.rows += 1;
+      } else {
+        run = slot.sportEventId === null ? null : { eventId: slot.sportEventId, cell: { rows: 1 } };
+      }
+      rows.push({ slot, competitionCode: competition.code, eventCell: isSpanned ? null : run?.cell ?? { rows: 1 } });
+    }
+  }
+  return rows;
 }

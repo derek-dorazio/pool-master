@@ -9,5 +9,5 @@ import { expectDefined } from '../support/expect-defined';
 export async function squaresGameIdOf(client: Client, setUp: { leagueId: string; sportEventId: string; templateId: string }, match: Pick<SportEventRoundMatchDto, 'id' | 'games'>): Promise<string> {
   const choices = expectDefined((await getChosenGameChoices({ client, path: { id: setUp.leagueId }, query: { sportEventId: setUp.sportEventId, templateId: setUp.templateId } })).data, 'squares game choices').games;
   const gameOneId = expectDefined(match.games.find((game) => game.gameNumber === 1), `Game 1 of match ${match.id}`).id;
-  return expectDefined(choices.find((choice) => choice.sportEventRoundMatchGameId === gameOneId), `squares Game 1 of match ${match.id}`).sportEventRoundMatchGameId;
+  return expectDefined(choices.find((choice) => choice.game.sportEventRoundMatchGameId === gameOneId), `squares Game 1 of match ${match.id}`).game.sportEventRoundMatchGameId;
 }

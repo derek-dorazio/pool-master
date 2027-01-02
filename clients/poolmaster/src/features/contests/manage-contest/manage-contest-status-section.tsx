@@ -73,11 +73,8 @@ function NotOpenCard({
             contestName={contest.name}
             event={event}
             leagueId={contest.leagueId}
-            participant={sportVocabulary(event.sport).participant}
             previewRefusal={previewRefusal}
-            rulesError={null}
             scoring={configuration.scoring}
-            surface="inverse"
             tiebreaker={tiebreaker}
           />
         </>

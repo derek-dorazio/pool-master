@@ -16,6 +16,7 @@ import {
   type CheckTimes,
   type ContestConfigTemplate,
   type ChosenGameChoices,
+  type SquaresGameChoice,
   type TemplateChoice,
   type ContestRules,
   type ContestScoring,
@@ -99,22 +100,24 @@ export function mapContestTemplateChoiceDto(
   };
 }
 
-/** The Games a contest can be played on (#4655), each with its kickoff (`gameKickoffOf`), its round, who plays where and the league's contest on it. */
-export function toChosenGameChoicesResponse({ games, defaultGameId, setUpRefusal }: ChosenGameChoices): ChosenGameChoicesResponse {
+/** A Game a contest can be played on, with its kickoff (`gameKickoffOf`), its round and who plays where. */
+function toChosenGameDto({ game, match }: SquaresGameChoice): ChosenGameChoicesResponse['games'][number]['game'] {
+  const { isNeutralSite, sides } = gameScheduleNaming(game, match.sides);
   return {
-    games: games.map(({ game, match, existingContestId, suggestedName }) => {
-      const { isNeutralSite, sides } = gameScheduleNaming(game, match.sides);
-      return {
-        sportEventRoundMatchGameId: game.id,
-        gameNumber: game.gameNumber,
-        scheduledDate: gameKickoffOf(game, match)?.toISOString() ?? null,
-        roundNumber: match.roundNumber,
-        isNeutralSite,
-        sides: sides.map(({ sideNumber, sportEventParticipantId }) => ({ sideNumber, sportEventParticipantId, homeAway: homeAwayOf(game, sideNumber) })),
-        existingContestId,
-        suggestedName,
-      };
-    }),
+    sportEventRoundMatchGameId: game.id,
+    gameNumber: game.gameNumber,
+    scheduledDate: gameKickoffOf(game, match)?.toISOString() ?? null,
+    roundNumber: match.roundNumber,
+    isNeutralSite,
+    sides: sides.map(({ sideNumber, sportEventParticipantId }) => ({ sideNumber, sportEventParticipantId, homeAway: homeAwayOf(game, sideNumber) })),
+  };
+}
+
+/** The Games a contest can be played on (#4655): the free ones with the name each suggests, and the used ones with the league's contest on each. */
+export function toChosenGameChoicesResponse({ games, usedGames, defaultGameId, setUpRefusal }: ChosenGameChoices): ChosenGameChoicesResponse {
+  return {
+    games: games.map((choice) => ({ game: toChosenGameDto(choice), suggestedName: choice.suggestedName })),
+    usedGames: usedGames.map((used) => ({ game: toChosenGameDto(used), existingContestId: used.existingContestId })),
     defaultSportEventRoundMatchGameId: defaultGameId,
     setUpRefusal,
   };

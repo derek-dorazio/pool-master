@@ -104,7 +104,7 @@ test('a synced postseason\'s bracket, playoff survivor, rosters, squares and Clu
   }
   // Squares opens on the Super Bowl from the start: its one match takes the kickoff the vendor posted
   // before its teams are known, so its Game has a lock and is the default, the final's coming first (#3252).
-  const { defaultGameId: squaresGameId, games: [superBowlChoice] } = await chosenGames(cast[0].commissioner.client, cast[0].leagueId, league.id, 'nfl-squares', playoffEventId);
+  const { defaultGameId: squaresGameId, games: [{ game: superBowlChoice }] } = await chosenGames(cast[0].commissioner.client, cast[0].leagueId, league.id, 'nfl-squares', playoffEventId);
   expect([superBowlChoice.sportEventRoundMatchGameId, superBowlChoice.scheduledDate, superBowlChoice.roundNumber, superBowlChoice.sides.map((side) => side.sportEventParticipantId)])
     .toEqual([squaresGameId, superBowlKickoff.toISOString(), postseason.length, [null, null]]);
 

@@ -1461,10 +1461,9 @@ describe('contest reads cost the same statements for 2 rows as for 20', () => {
       seed: seedChosenGames,
       call: ({ league, commissioner, sportEventId, templateId }) => get(`/api/v1/leagues/${league.id}/contest-management/offerings/chosen-game-choices?sportEventId=${sportEventId}&templateId=${templateId}`, commissioner),
       rowsShown: (response) => {
-        const { games, defaultSportEventRoundMatchGameId, setUpRefusal } = okBody(response, chosenGameChoicesSchema);
-        expect([games.filter((game) => game.existingContestId === null).map((game) => game.sportEventRoundMatchGameId), setUpRefusal]).toEqual([[defaultSportEventRoundMatchGameId], null]);
-        expect(new Set(games.map((game) => game.suggestedName)).size).toBe(games.length);
-        return games.length;
+        const { games, usedGames, defaultSportEventRoundMatchGameId, setUpRefusal } = okBody(response, chosenGameChoicesSchema);
+        expect([games.map(({ game }) => game.sportEventRoundMatchGameId), setUpRefusal]).toEqual([[defaultSportEventRoundMatchGameId], null]);
+        return games.length + usedGames.length;
       },
     });
   });

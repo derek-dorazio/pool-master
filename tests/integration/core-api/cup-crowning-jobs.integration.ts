@@ -271,9 +271,7 @@ describe('an all-slots cup whose Season\'s schedule is not yet stated complete (
     await expect(prisma.contest.findUniqueOrThrow({ where: { id: contestId }, select: { status: true } })).resolves.toEqual({ status: ContestStatus.COMPLETED });
     await expect(prisma.contestEntryStanding.count({ where: { contestId } })).resolves.toBe(0);
     expect(await entriesOpen()).toBe(false);
-    await expectJobQueuedAgainWritesNothing(BackgroundJobType.SETTLE_SLOT_CONTESTS, { payload: { path: ['seasonSlotId'], equals: unplayed } }, {
-      mayQueue: { [BackgroundJobType.SETTLE_CONTEST]: 'a settle of the slot queues each covering contest\'s settle, which finds it COMPLETED and writes nothing' },
-    });
+    await expectJobQueuedAgainWritesNothing(BackgroundJobType.SETTLE_SLOT_CONTESTS, { payload: { path: ['seasonSlotId'], equals: unplayed } });
   });
 
   it('settles nothing on a contest covering a slot no event plays and a later slot an event plays when a root admin completes the first: it stays OPEN and goes live through the later slot\'s event (#3625)', async () => {

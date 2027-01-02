@@ -678,7 +678,7 @@ const GetChosenGameChoicesQuerySchema = z.object({
 }).describe('Names the event and the preset whose game is being chosen.');
 export type GetChosenGameChoicesQuery = z.infer<typeof GetChosenGameChoicesQuerySchema>;
 
-const ChosenGameChoiceDtoSchema = z.object({
+const ChosenGameDtoSchema = z.object({
   sportEventRoundMatchGameId: z.uuid().describe('The Game: what CreateContestRequest.sportEventRoundMatchGameId takes.'),
   gameNumber: z.number().int().min(1).describe('Its number in its match: 1 for a single game, a series\' games in the order they are played.'),
   scheduledDate: z.iso.datetime().nullable().describe('The Game\'s kickoff; null while it is to be announced.'),
@@ -689,14 +689,23 @@ const ChosenGameChoiceDtoSchema = z.object({
     sportEventParticipantId: z.uuid().nullable().describe('The field row playing the side; null until it is decided.'),
     homeAway: HomeAwayDtoSchema,
   })).describe('The Game\'s two sides, in the order a schedule names them, which is this list\'s order: a client draws them as sent, joined by "vs" where `isNeutralSite` and "at" otherwise, gives a place in the list no meaning of its own (the first is not "the away side": read `homeAway`), and finds a particular side by `sideNumber`.'),
-  existingContestId: z.uuid().nullable().describe('The league\'s current contest (ContestSummaryDto.id) of this preset already on the Game (#4655), for which createContest refuses a second (409 CONTEST_ALREADY_RUNNING): a client shows the Game marked "Already running" and does not let it be chosen. Null while the Game is free. Another preset\'s contest on the Game does not mark it.'),
+}).describe('A Game of the event a contest of the preset can be played on.');
+
+const FreeChosenGameDtoSchema = z.object({
+  game: ChosenGameDtoSchema,
   suggestedName: z.string().describe('The contest name Create contest starts from once the Game is chosen (#4681), in place of the start\'s `suggestedName`: the Game\'s two teams, then the contest type ("Buffalo Bills at Kansas City Chiefs Squares"), a series\' later Games with their number. The final, and a Game with a team not known yet, are named by the slot ("Super Bowl Squares").'),
-}).describe('A Game a contest of the preset can be played on, and whether the league already has it there.');
+}).describe('A Game the league has no contest of the preset on yet, with the name one there starts from. Another preset\'s contest on the Game leaves it free.');
+
+const UsedChosenGameDtoSchema = z.object({
+  game: ChosenGameDtoSchema,
+  existingContestId: z.uuid().describe('The league\'s current contest (ContestSummaryDto.id) of this preset on the Game (#4655), for which createContest refuses a second (409 CONTEST_ALREADY_RUNNING): what a client links to.'),
+}).describe('A Game the league already has a contest of the preset on.');
 
 const ChosenGameChoicesResponseSchema = z.object({
-  games: z.array(ChosenGameChoiceDtoSchema).describe('The Games of the event the preset\'s contest can be played on now: each a Game of a slot the preset covers that takes such a contest, its lock still ahead, with no period score in; those the league already uses stay listed. The final\'s first, then by lock, round, match and game number. Empty when none is left.'),
-  defaultSportEventRoundMatchGameId: z.uuid().nullable().describe('The Game Create contest starts on (#4655): the first of `games` the league has no contest of the preset on. Null when there is none. Never read a default from the list\'s order.'),
-  setUpRefusal: z.enum(LeagueOfferRefusal).nullable().describe('Why none of the listed Games can be chosen, null while one can or none is listed: ALREADY_RUNNING when the league has a contest of the preset on every one. The plan\'s limit is not asked here: createContest refuses by it.'),
+  games: z.array(FreeChosenGameDtoSchema).describe('The Games to choose from: each a Game of a slot the preset covers that takes such a contest, its lock still ahead, with no period score in, and not in `usedGames`. The final\'s first, then by lock, round, match and game number. Empty when none is left.'),
+  usedGames: z.array(UsedChosenGameDtoSchema).describe('The Games that could be chosen but for the league\'s own contest of the preset on them (#4655), in the same order: a client shows each as already running, with a link to its contest, and never as a choice. Empty when the league has none.'),
+  defaultSportEventRoundMatchGameId: z.uuid().nullable().describe('The Game Create contest starts on (#4655): the first of `games`. Null when there is none. Never read a default from the list\'s order.'),
+  setUpRefusal: z.enum(LeagueOfferRefusal).nullable().describe('Why no Game can be chosen, null while one can or the event has none left (both lists empty): ALREADY_RUNNING when the league has a contest of the preset on every one. The plan\'s limit is not asked here: createContest refuses by it.'),
 }).describe('The Games a contest played on one chosen game can be set up on, for one league, event and preset (#4655).');
 export type ChosenGameChoicesResponse = z.infer<typeof ChosenGameChoicesResponseSchema>;
 
@@ -768,7 +777,7 @@ registerSchema('ContestEventGroupDto', ContestEventGroupDtoSchema);
 registerSchema('ContestEventListResponse', ContestEventListResponseSchema);
 registerSchema('GetChosenGameChoicesQuery', GetChosenGameChoicesQuerySchema);
 registerSchema('ChosenGameChoicesResponse', ChosenGameChoicesResponseSchema);
-registerSchema('ChosenGameChoiceDto', ChosenGameChoiceDtoSchema);
+registerSchema('ChosenGameDto', ChosenGameDtoSchema);
 registerSchema('GetContestOfferingAtSlotQuery', GetContestOfferingAtSlotQuerySchema);
 registerSchema('ContestOfferingAtSlotResponse', ContestOfferingAtSlotResponseSchema);
 registerSchema('CreateContestMenuLeagueDto', CreateContestMenuLeagueDtoSchema);

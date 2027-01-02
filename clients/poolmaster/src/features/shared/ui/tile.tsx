@@ -5,6 +5,7 @@ import { ActionSlot } from "./action-slot";
 import { cn, type Unstyled } from "./class-names";
 import { Eyebrow, type EyebrowProps } from "./eyebrow";
 import { HeadingFrame } from "./heading";
+import { FOCUS_FRAME } from "./row-focus";
 import { TILE_PADDING } from "./tile-styles";
 
 const tileVariants = cva("border", {
@@ -80,6 +81,7 @@ export function TileFrame({ as: Tag = "div", className, edge, emphasis, padding,
     <Tag
       className={cn(tileVariants({ edge, emphasis, padding, radius, variant }), className)}
       {...props}
+      {...FOCUS_FRAME}
       data-edge={edge === "none" ? undefined : edge ?? undefined}
       data-emphasis={emphasis === "none" ? undefined : emphasis ?? undefined}
       data-surface={variant === "inverse" || variant === "inverseDeep" ? "inverse" : "default"}

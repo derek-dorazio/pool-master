@@ -31,6 +31,7 @@ describe('readSystemConfig', () => {
       pollMs: 10_000,
       leaseMs: 300_000,
       concurrency: 2,
+      itemConcurrency: 2,
       shutdownGraceMs: 10_000,
     });
   });
@@ -65,6 +66,23 @@ describe('readSystemConfig', () => {
     expect(refusalOf({ ...REQUIRED, SYSTEM_CONFIG_JOBS_CONCURRENCY: value })).toContain(`SYSTEM_CONFIG_JOBS_CONCURRENCY must be a whole number from 1 to 20; got "${value}"`);
   });
 
+  it.each(['0', '21', 'two'])('refuses to start with an item slot count of "%s" where a whole number from 1 to 20 belongs', (value) => {
+    expect(refusalOf({ ...REQUIRED, SYSTEM_CONFIG_JOBS_ITEM_CONCURRENCY: value })).toContain(`SYSTEM_CONFIG_JOBS_ITEM_CONCURRENCY must be a whole number from 1 to 20; got "${value}"`);
+  });
+
+  it('refuses to start when the job slots and item slots together would not leave requests their connections of the pool the database address states, and starts when they just fit', () => {
+    const pooled = { ...REQUIRED, DATABASE_URL: 'postgresql://app@db:5432/poolmaster?schema=public&connection_limit=8' };
+
+    expect(refusalOf({ ...pooled, SYSTEM_CONFIG_JOBS_ITEM_CONCURRENCY: '3' }))
+      .toContain('jobs.concurrency and jobs.itemConcurrency together (5) must leave database.requestConnections (4) of the 8 connections DATABASE_URL\'s connection_limit allows');
+    expect(read({ ...pooled, SYSTEM_CONFIG_JOBS_ITEM_CONCURRENCY: '2' }).tuning.jobs).toMatchObject({ concurrency: 2, itemConcurrency: 2 });
+    expect(read({ ...pooled, SYSTEM_CONFIG_JOBS_ITEM_CONCURRENCY: '3', SYSTEM_CONFIG_DATABASE_REQUEST_CONNECTIONS: '3' }).tuning.jobs.itemConcurrency).toBe(3);
+  });
+
+  it('refuses no slot count where the database address states no pool size, since the client then chooses it', () => {
+    expect(read({ SYSTEM_CONFIG_JOBS_CONCURRENCY: '20', SYSTEM_CONFIG_JOBS_ITEM_CONCURRENCY: '20' }).tuning.jobs).toMatchObject({ concurrency: 20, itemConcurrency: 20 });
+  });
+
   it('refuses to start when one wait in a list of waits is out of range', () => {
     expect(refusalOf({ ...REQUIRED, SYSTEM_CONFIG_RERUN_QUEUED_WORK_MS: '1000,,2000' })).toContain('SYSTEM_CONFIG_RERUN_QUEUED_WORK_MS must be whole numbers');
   });
@@ -78,6 +96,13 @@ describe('readSystemConfig', () => {
 
     expect(refusalOf({ ...REQUIRED, SYSTEM_CONFIG_TIMEOUT_LEASE_MS: '130000' })).toContain(lease);
     expect(read({ SYSTEM_CONFIG_TIMEOUT_LEASE_MS: '130001' }).tuning.timeout.leaseMs).toBe(130_001);
+  });
+
+  it('refuses to start when a stopping task would end before its jobs in flight have had their grace', () => {
+    const grace = 'jobs.shutdownGraceMs must be shorter than timeout.stopMs';
+
+    expect(refusalOf({ ...REQUIRED, SYSTEM_CONFIG_TIMEOUT_STOP_MS: '10000' })).toContain(grace);
+    expect(read({ SYSTEM_CONFIG_TIMEOUT_STOP_MS: '10001' }).tuning.timeout.stopMs).toBe(10_001);
   });
 
   it('refuses a password hash cost below 12, which would make a leaked password quicker to guess', () => {
