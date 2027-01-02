@@ -12,7 +12,8 @@ const READING_AGAIN: FrameAnswers = { status: "readingAgain" };
  * built on `PageOverReads`), for a piece that takes an answer once. `FormPage` reads it: a form
  * starts from its values one time, so it opens only on answers that are the latest. The frame
  * states it in the same draw that hands its body the data, so the two never disagree. `latest`
- * outside a frame that reads. Internal to shared UI.
+ * outside a frame that reads, so a `FormPage` under no frame that reads is the only one that opens
+ * at once. Internal to shared UI: it is not in the index, and no page reads or sets it.
  */
 export const FrameReads = createContext<FrameAnswers>(LATEST);
 
