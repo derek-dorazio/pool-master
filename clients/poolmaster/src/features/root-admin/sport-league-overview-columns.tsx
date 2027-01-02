@@ -97,7 +97,7 @@ export function sportLeagueOverviewColumns({
     columnHelper.accessor('syncHealth', {
       header: 'Sync health',
       meta: {
-        info: 'OK: the last run of every sync (event list, field, live scores and results) worked. ERROR: at least one failed; Issues says which. NOT RUN YET: on, but no run so far. OFF: the league is off or has no provider.',
+        info: 'OK: the last run of every sync (event list, field, live scores and results) worked. Error: at least one failed; Issues says which. Not run yet: on, but no run so far. Off: the league is off or has no provider.',
         type: { kind: 'enum', order: SportLeagueSyncHealthOrder, label: (health) => enumLabel('SportLeagueSyncHealth', health as SportLeagueSyncHealth) },
       },
       cell: ({ getValue }) => <EnumBadge enum="SportLeagueSyncHealth" value={getValue()} />,

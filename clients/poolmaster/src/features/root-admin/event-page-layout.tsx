@@ -32,7 +32,7 @@ export function EventPageLayout() {
         // The API sends the ready checks only while the event can still be released.
         actions: event.releaseChecks === null
           ? []
-          : [actionOf.goes({ label: displayString('page.rootAdmin.eventRelease'), to: settingsPathOf(event), testId: 'root-admin-event-release' })],
+          : [actionOf.goes({ label: displayString('page.rootAdmin.eventReleaseChecks'), to: settingsPathOf(event), testId: 'root-admin-event-release' })],
       })}
       loading={displayString('page.rootAdmin.eventLoading')}
       reads={{

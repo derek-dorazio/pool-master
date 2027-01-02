@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { EventChangeRefusal, EventNameSetBy } from '@poolmaster/contract';
 import { enumLabel } from '@poolmaster/contract/display-strings';
+import { listContestEventsQueryKey, listSportLeagueEventOverviewsQueryKey } from '@/lib/api';
 import type {
   ActivityJobDto,
   SportEventContestDto,
@@ -175,7 +176,8 @@ function renderEventPage(path: string, {
   event = tournament(),
   overview = eventOverview(),
   synced = false,
-}: { event?: ReturnType<typeof tournament>; overview?: SportEventOverviewDto; synced?: boolean } = {}) {
+  queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+}: { event?: ReturnType<typeof tournament>; overview?: SportEventOverviewDto; synced?: boolean; queryClient?: QueryClient } = {}) {
   // A synced league's own event carries its provider (the API's `providerName`).
   getEventMock.mockResolvedValue({ data: { event: synced ? { ...event, providerName: 'BALLDONTLIE' } : event } });
   getEventOverviewMock.mockResolvedValue({ data: { overview } });
@@ -184,7 +186,6 @@ function renderEventPage(path: string, {
   listEventRoundsMock.mockResolvedValue({ data: { rounds: [] } });
   listEventPlayerFieldMock.mockResolvedValue({ data: { players: [] } });
   listEventSlotTiersMock.mockResolvedValue({ data: { tiers: [tierFixture({ id: 'tier-2', tierKey: 'tier-2', tierNumber: 2 }), tierFixture({ id: 'tier-1', tierKey: 'tier-1', tierNumber: 1 })] } });
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={queryClient}>
       <MemoryRouter initialEntries={[path]}>
@@ -229,7 +230,7 @@ async function renderSettings(given: Parameters<typeof renderEventPage>[1] = {})
 
 async function openDetailsEdit() {
   await userEvent.click(screen.getByTestId('root-admin-event-details-edit'));
-  return screen.findByTestId('root-admin-event-details-dialog');
+  return screen.findByTestId('root-admin-event-details-form-dialog');
 }
 
 describe('Event page header and tabs', () => {
@@ -245,10 +246,24 @@ describe('Event page header and tabs', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'Rolling Weekend Invitational' }, { timeout: 5_000 })).toBeInTheDocument();
     expect(screen.getByTestId('root-admin-event-page-header-status')).toHaveTextContent('Scheduled');
     expect(screen.getByTestId('root-admin-event-page-header')).toHaveTextContent('Mock Golf Club');
+    expect(screen.getByTestId('root-admin-event-page-header')).toHaveTextContent(/May 7.*10/);
     expect(await screen.findByTestId('navigation-way-back')).toHaveAttribute('href', '/manage/sports/golf/leagues/league-1/events');
     expect(screen.getByTestId('navigation-way-back')).toHaveAccessibleName('PGA Tour events');
     expect(screen.getByTestId('root-admin-manage-menu-sports')).toHaveAttribute('aria-current', 'true');
     await waitFor(() => expect(screen.getByTestId('root-admin-event-tab-field')).toHaveAttribute('aria-current', 'page'));
+  });
+
+  it('reads the event again on a visit that finds a fresh copy, since its slots move it while a root admin looks at it', async () => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
+    const { unmount } = renderEventPage('/manage/sports/golf/events/tour-1/settings', { queryClient });
+    await screen.findByTestId('root-admin-event-details', {}, { timeout: 5_000 });
+    unmount();
+    const reads = getEventMock.mock.calls.length;
+
+    renderEventPage('/manage/sports/golf/events/tour-1/settings', { queryClient, event: tournament({ status: 'IN_PROGRESS' }) });
+
+    await waitFor(() => expect(screen.getByTestId('root-admin-event-page-header-status')).toHaveTextContent('In progress'));
+    expect(getEventMock.mock.calls.length).toBeGreaterThan(reads);
   });
 
   it('shows Field, Slots, Rounds and matches, Contests, Activity and Settings on an event of any league, with no Tools tab', async () => {
@@ -545,7 +560,7 @@ describe('Event page Settings: release', () => {
     });
 
     expect(screen.getByTestId('root-admin-event-release-mode')).toHaveTextContent('Automatic');
-    expect(screen.getByTestId('root-admin-event-release-tries')).toHaveTextContent('Hourly from');
+    expect(screen.getByTestId('root-admin-event-release-tries')).toHaveTextContent(/Hourly from Apr 30/);
     expect(screen.getByTestId('root-admin-event-release-last-try')).toHaveTextContent(/held/i);
     const tiers = screen.getByTestId('root-admin-event-release-check-TIERS_ASSIGNED');
     expect(tiers).toHaveTextContent('3 active participant(s) have no tier');
@@ -556,7 +571,12 @@ describe('Event page Settings: release', () => {
 
   it('releases a draft only the automatic release still waits on, after saying what the API answers the release will do', async () => {
     releaseEventMock.mockResolvedValue({ data: { eventId: 'tour-1', consequence: releaseConsequenceFixture() } });
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    // Two lists other screens hold, which a released event now changes.
+    const lists = [listContestEventsQueryKey({ path: { id: 'customer-1', sportLeagueId: 'league-1' } }), listSportLeagueEventOverviewsQueryKey({ path: { sportLeagueId: 'league-1' } })];
+    for (const key of lists) queryClient.setQueryData(key, { events: [] });
     await renderSettings({
+      queryClient,
       event: draft({ releaseChecks: passingReleaseChecks({ key: 'CONTEST_SETUPS_ON', passed: false, holds: 'AUTOMATIC_RELEASE', value: 0 }) }),
     });
 
@@ -573,6 +593,7 @@ describe('Event page Settings: release', () => {
 
     await waitFor(() => expect(releaseEventMock).toHaveBeenCalledWith(expect.objectContaining({ path: { eventId: 'tour-1' } })));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(lists.map((key) => queryClient.getQueryState(key)?.isInvalidated)).toEqual([true, true]);
   });
 
   it('takes Release now away, releasing nothing, when opening it finds the event has stopped taking a release, and shows the check that now fails', async () => {
@@ -668,16 +689,16 @@ describe('Event page Settings: details', () => {
     await renderSettings();
 
     const dialog = await openDetailsEdit();
-    expect(within(dialog).queryByTestId('root-admin-event-details-note')).not.toBeInTheDocument();
-    await userEvent.clear(within(dialog).getByTestId('root-admin-event-details-name'));
-    await userEvent.type(within(dialog).getByTestId('root-admin-event-details-name'), 'Renamed Invitational');
+    expect(within(dialog).queryByTestId('root-admin-event-details-form-note')).not.toBeInTheDocument();
+    await userEvent.clear(within(dialog).getByTestId('root-admin-event-details-form-name'));
+    await userEvent.type(within(dialog).getByTestId('root-admin-event-details-form-name'), 'Renamed Invitational');
     const reads = getEventMock.mock.calls.length;
-    await userEvent.click(within(dialog).getByTestId('root-admin-event-details-save'));
+    await userEvent.click(within(dialog).getByTestId('root-admin-event-details-form-save'));
 
     await waitFor(() => expect(updateEventMock).toHaveBeenCalledTimes(1));
     expect(updateEventMock.mock.calls[0]?.[0]).toMatchObject({ path: { eventId: 'tour-1' } });
     expect(updateEventMock.mock.calls[0]?.[0]).toHaveProperty('body', { name: 'Renamed Invitational' });
-    await waitFor(() => expect(screen.queryByTestId('root-admin-event-details-dialog')).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByTestId('root-admin-event-details-form-dialog')).not.toBeInTheDocument());
     await waitFor(() => expect(getEventMock.mock.calls.length).toBeGreaterThan(reads));
   });
 
@@ -686,10 +707,10 @@ describe('Event page Settings: details', () => {
     await renderSettings();
 
     const dialog = await openDetailsEdit();
-    await userEvent.clear(within(dialog).getByTestId('root-admin-event-details-venue'));
-    await userEvent.type(within(dialog).getByTestId('root-admin-event-details-venue'), '   ');
-    await userEvent.clear(within(dialog).getByTestId('root-admin-event-details-location'));
-    await userEvent.click(within(dialog).getByTestId('root-admin-event-details-save'));
+    await userEvent.clear(within(dialog).getByTestId('root-admin-event-details-form-venue'));
+    await userEvent.type(within(dialog).getByTestId('root-admin-event-details-form-venue'), '   ');
+    await userEvent.clear(within(dialog).getByTestId('root-admin-event-details-form-location'));
+    await userEvent.click(within(dialog).getByTestId('root-admin-event-details-form-save'));
 
     await waitFor(() => expect(updateEventMock).toHaveBeenCalledTimes(1));
     expect(updateEventMock.mock.calls[0]?.[0]).toHaveProperty('body', { venue: null, location: null });
@@ -705,16 +726,27 @@ describe('Event page Settings: details', () => {
     const dialog = await openDetailsEdit();
     expect(within(dialog).queryByRole('textbox', { name: 'Name' })).not.toBeInTheDocument();
     expect(dialog).toHaveTextContent(errorCodeMessage('EVENT_NAME_SET_BY_COMPETITION'));
-    await userEvent.clear(within(dialog).getByTestId('root-admin-event-details-location'));
-    await userEvent.type(within(dialog).getByTestId('root-admin-event-details-location'), 'Hoylake');
-    await userEvent.click(within(dialog).getByTestId('root-admin-event-details-save'));
+    await userEvent.clear(within(dialog).getByTestId('root-admin-event-details-form-location'));
+    await userEvent.type(within(dialog).getByTestId('root-admin-event-details-form-location'), 'Hoylake');
+    await userEvent.click(within(dialog).getByTestId('root-admin-event-details-form-save'));
     expect(await within(dialog).findByText('Why you are correcting it is required.')).toBeInTheDocument();
     expect(updateEventMock).not.toHaveBeenCalled();
-    await userEvent.type(within(dialog).getByTestId('root-admin-event-details-note'), 'The feed names last year\'s town');
-    await userEvent.click(within(dialog).getByTestId('root-admin-event-details-save'));
+    await userEvent.type(within(dialog).getByTestId('root-admin-event-details-form-note'), 'The feed names last year\'s town');
+    await userEvent.click(within(dialog).getByTestId('root-admin-event-details-form-save'));
 
     await waitFor(() => expect(updateEventMock).toHaveBeenCalledTimes(1));
     expect(updateEventMock.mock.calls[0]?.[0]).toHaveProperty('body', { location: 'Hoylake', note: 'The feed names last year\'s town' });
+  });
+
+  it('locks a venue the API takes no entry of, saying why, and leaves the location open', async () => {
+    const open = { refusal: null, noteRequired: false, clearable: true };
+    await renderSettings({ event: tournament({ factEntries: { name: open, venue: { ...open, refusal: 'CHAMPIONSHIP_YEAR_CLOSED' }, location: open } }) });
+
+    const dialog = await openDetailsEdit();
+
+    expect(within(dialog).queryByRole('textbox', { name: /Venue/ })).not.toBeInTheDocument();
+    expect(dialog).toHaveTextContent(errorCodeMessage('CHAMPIONSHIP_YEAR_CLOSED'));
+    expect(within(dialog).getByRole('textbox', { name: /Location/ })).toBeEnabled();
   });
 
   it('stays on the form with the reason when the API refuses the save', async () => {
@@ -722,11 +754,11 @@ describe('Event page Settings: details', () => {
     await renderSettings();
 
     const dialog = await openDetailsEdit();
-    await userEvent.type(within(dialog).getByTestId('root-admin-event-details-location'), ' North');
-    await userEvent.click(within(dialog).getByTestId('root-admin-event-details-save'));
+    await userEvent.type(within(dialog).getByTestId('root-admin-event-details-form-location'), ' North');
+    await userEvent.click(within(dialog).getByTestId('root-admin-event-details-form-save'));
 
     expect(await within(dialog).findByText('The request is not valid. Check the details and try again.')).toBeInTheDocument();
-    expect(within(dialog).getByTestId('root-admin-event-details-location')).toHaveValue('Augusta, GA North');
+    expect(within(dialog).getByTestId('root-admin-event-details-form-location')).toHaveValue('Augusta, GA North');
   });
 });
 
@@ -769,7 +801,7 @@ describe('Event page Settings: automatic lifecycle', () => {
     expect(screen.getByTestId('root-admin-event-lifecycle')).toHaveTextContent(reason);
     await userEvent.click(screen.getByTestId('root-admin-event-details-edit'));
     await userEvent.click(screen.getByTestId('root-admin-event-lifecycle-toggle'));
-    expect(screen.queryByTestId('root-admin-event-details-dialog')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('root-admin-event-details-form-dialog')).not.toBeInTheDocument();
     expect(updateEventMock).not.toHaveBeenCalled();
   });
 });

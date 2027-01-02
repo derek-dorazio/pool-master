@@ -507,9 +507,9 @@ export const enUS = {
     },
     SportLeagueSyncHealth: {
       OK: 'OK',
-      ERROR: 'ERROR',
-      NOT_RUN_YET: 'NOT RUN YET',
-      OFF: 'OFF',
+      ERROR: 'Error',
+      NOT_RUN_YET: 'Not run yet',
+      OFF: 'Off',
     },
     SportLeagueIssueType: {
       FINDINGS: 'Findings',
@@ -5092,6 +5092,7 @@ export const enUS = {
       eventHelpLabel: 'About this event',
       eventHelp: 'One event of a sport league: its field, slots, rounds, matches, contests, jobs and settings. The line under its name says when and where it is played and whether its syncs run.',
       eventRelease: 'Release',
+      eventReleaseChecks: 'Release checks',
       eventReleaseHelp: 'Releasing an event opens it for contests. A failed check holds every release unless it says otherwise.',
       eventReleaseNow: 'Release now',
       eventReleaseAsk: 'Release this event for contests?',

@@ -216,7 +216,7 @@ describe('RootAdminSportsPage', () => {
     expect(screen.getByTestId('root-admin-sports-issue-nba-SYNC')).toHaveTextContent('Sync 2');
     expect(screen.getByTestId('root-admin-sports-issue-nba-RELEASE')).toHaveTextContent('Release 1');
     expect(screen.queryByTestId('root-admin-sports-issue-mlb-SYNC')).not.toBeInTheDocument();
-    expect(within(screen.getByTestId('root-admin-sports-row-nba')).getByText('ERROR')).toBeInTheDocument();
+    expect(within(screen.getByTestId('root-admin-sports-row-nba')).getByText('Error')).toBeInTheDocument();
   });
 
   it('shows each league\'s Issues number as the API counts it, never adding up its chips, and sorts by that number', async () => {

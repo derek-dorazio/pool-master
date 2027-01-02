@@ -49,7 +49,7 @@ export function EventDetailsDialog({ entries, event, onClose }: { entries: FactE
   const frame = {
     onClose,
     open: true,
-    testId: 'root-admin-event-details',
+    testId: 'root-admin-event-details-form',
     title: displayString('page.rootAdmin.eventDetailsEdit', { event: name }),
   };
   const takesNote = Object.values(entries).some(({ noteRequired }) => noteRequired);

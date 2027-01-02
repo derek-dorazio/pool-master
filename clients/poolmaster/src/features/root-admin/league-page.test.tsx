@@ -455,6 +455,8 @@ describe('League page', () => {
     expect(screen.getByTestId('root-admin-league-events-table-row-count')).toHaveTextContent(/^1 of 2 events$/);
     // A test event comes from its loaded documents (#3290), so the grid offers no New test event.
     expect(screen.queryByTestId('root-admin-league-events-new-test-event')).not.toBeInTheDocument();
+    // The release date the API answers, not the event's start.
+    expect(row).toHaveTextContent('Nov 2');
     expect(columnHeaders('root-admin-league-events-table')).toEqual(
       expect.arrayContaining(['Event', 'Season', 'Starts', 'Status', 'Release', 'Release date', 'Field', 'Issues', 'Last synced']),
     );
