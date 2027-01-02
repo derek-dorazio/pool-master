@@ -1479,7 +1479,7 @@ wrote for its `COMPLETED` contests (`ContestSquadFinish`, the league championshi
 squad's best entry's place). A contest that went final with nobody placed counts for nothing. A squad scores on the
 league's points profile as it stands (`League.platformPointsProfileId`, Standard by default: a
 `PlatformPointsProfile` row, a seeded platform one keyed by `code` or the league's own custom
-points, #2035), tied entries splitting the points of the places they cover. Profiles never
+points, #2035), squads tied at a place splitting the points of the places they cover (a squad's own entries at one place count once, #4624). Profiles never
 change, so a change of points is a pick of another profile. Points travel in tenths. Squads rank on points, then wins,
 then podiums, and share a place when equal on all three. The pure rules are
 `@poolmaster/shared/domain/cup-points.ts`.

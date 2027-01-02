@@ -3769,7 +3769,7 @@ model CupStandingContest {
   /// The squad's best entry's place, 1 best.
   /// Source: COPY (ContestSquadFinish.place at crowning). Write: ONCE.
   place         Int
-  /// Entries sharing the place, the squad's own included.
+  /// Squads tied at the place, this one included; a squad's own entries never count twice (#4624).
   /// Source: COPY (ContestSquadFinish.tiedCount at crowning). Write: ONCE.
   tiedCount     Int      @map("tied_count")
   /// Tenths of a point, under the points profile the cup was crowned on.
@@ -3808,7 +3808,7 @@ model ContestSquadFinish {
   /// The squad's best entry's place, 1 best. These are rewritten only by a Re-settle; its points are worked out on read from the profile in force (#2035).
   /// Source: COMPUTED (settlement, from ContestEntryStanding). Write: UPDATED.
   place            Int
-  /// Entries sharing the place, the squad's own included.
+  /// Squads tied at the place, this one included; a squad's own entries never count twice (#4624).
   /// Source: COMPUTED (settlement, from ContestEntryStanding). Write: UPDATED.
   tiedCount        Int      @map("tied_count")
   /// Entries ranked in the contest.
@@ -4076,7 +4076,7 @@ model LeagueChampionshipYearContestFinish {
   /// The squad's best entry's place, 1 best.
   /// Source: COPY (ContestSquadFinish.place at the close). Write: ONCE.
   place                           Int?
-  /// Entries sharing the place, the squad's own included.
+  /// Squads tied at the place, this one included; a squad's own entries never count twice (#4624).
   /// Source: COPY (ContestSquadFinish.tiedCount at the close). Write: ONCE.
   tiedCount                       Int?                          @map("tied_count")
   /// Tenths of a point the place earns under the points profile the close froze, whether or not
