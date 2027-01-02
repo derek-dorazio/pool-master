@@ -14,8 +14,8 @@ describe('How to Play copy', () => {
     expect(lines.filter((line) => !isWritten(line))).toEqual([]);
   });
 
-  it('gives every way to play a written summary and three written steps', () => {
+  it('gives every way to play a written summary and three written steps, with a written note where it has one', () => {
     const guides = Object.values(ContestType).map((contestType) => FORMAT_GUIDES[contestType]);
-    expect(guides.flatMap((guide) => [guide.summary, ...guide.steps]).filter((text) => !isWritten(text))).toEqual([]);
+    expect(guides.flatMap((guide) => [guide.summary, ...guide.steps, ...(guide.note === null ? [] : [guide.note])]).filter((text) => !isWritten(text))).toEqual([]);
   });
 });

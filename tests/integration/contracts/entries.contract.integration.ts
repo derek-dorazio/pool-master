@@ -673,6 +673,25 @@ describeRepositoryContract<EntriesWorld>(
       });
     });
 
+    describe('ContestEntryRepository.countNeverSubmitted', () => {
+      it('counts only the entries of one contest that submitted none of its slots, leaving out another contest\'s and answering zero for one with none', async () => {
+        const w = world();
+        const league = await w.league();
+        const { contest } = await w.contest(league);
+        const { contest: other } = await w.contest(league);
+        const { contest: empty } = await w.contest(league);
+        const squad = await w.squad(league);
+        // One in on its first slot alone is in; the same team's entry in the other contest never submitted.
+        await w.submit(await enter(w, contest, squad), expectDefined(entrySlotIdsOf(contest)[0]));
+        await enter(w, contest, await w.squad(league));
+        await enter(w, contest, await w.squad(league));
+        await enter(w, other, squad);
+        expect(await w.entries.countNeverSubmitted(contest.id)).toBe(2);
+        expect(await w.entries.countNeverSubmitted(other.id)).toBe(1);
+        expect(await w.entries.countNeverSubmitted(empty.id)).toBe(0);
+      });
+    });
+
     describe('RosterPicks.findByEntriesWithParticipant', () => {
       it('answers the entries\' picks in the order picked, narrowed to one event when asked', async () => {
         const w = world();

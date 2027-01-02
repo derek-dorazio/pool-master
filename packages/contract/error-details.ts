@@ -66,6 +66,19 @@ function anyErrorDetailsOf(error: ErrorWithDetails | null | undefined): ApiError
 }
 
 /**
+ * The numbers and plain strings a refusal's details state, by name: what fills its sentence's
+ * placeholders (#4729). An enum value comes with them as its code, which no sentence may name
+ * (`ErrorFactKey`) and no screen may pass (`ErrorContextValues`). Undefined where its code carries
+ * details and these do not parse; nothing in it for a code that carries none.
+ */
+export function errorFactsOf(error: ErrorWithDetails | null | undefined): Readonly<Record<string, string | number>> | undefined {
+  if (error?.code === undefined || !isDetailedErrorCode(error.code)) return {};
+  const details = anyErrorDetailsOf(error);
+  if (details === undefined) return undefined;
+  return Object.fromEntries(Object.entries(details).filter((entry): entry is [string, string | number] => typeof entry[1] === 'string' || typeof entry[1] === 'number'));
+}
+
+/**
  * The property of the refused request body this refusal is about, if it names one (#4312): where a
  * form shows the refusal's words. Any other refusal is about the whole form.
  */

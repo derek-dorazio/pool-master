@@ -156,28 +156,17 @@ export const EMAIL_TEMPLATE_DEFINITIONS = {
     scope: EmailTemplateScope.LEAGUE,
     countsTowardsInvitationLimit: false,
   },
-  [EmailTemplateKey.EVENT_COMING_UP]: {
-    code: EmailTemplateKey.EVENT_COMING_UP,
-    description: 'Tells commissioners an event their league plays starts soon.',
+  [EmailTemplateKey.EVENT_NOTICE]: {
+    code: EmailTemplateKey.EVENT_NOTICE,
+    description: 'Tells commissioners an event their league plays starts soon, then that it is ready for contests.',
     category: EmailCategory.COMMISSIONER_UPDATES,
-    planFeature: PlanFeature.EMAIL_EVENT_COMING_UP,
+    planFeature: PlanFeature.EMAIL_EVENT_NOTICES,
     settingsSwitch: true,
     keepsContent: true,
     sendWithinMs: null,
     scope: EmailTemplateScope.LEAGUE,
     countsTowardsInvitationLimit: false,
     comingUpDays: 10,
-  },
-  [EmailTemplateKey.EVENT_READY_FOR_CONTESTS]: {
-    code: EmailTemplateKey.EVENT_READY_FOR_CONTESTS,
-    description: 'Tells commissioners an event is ready for contests.',
-    category: EmailCategory.COMMISSIONER_UPDATES,
-    planFeature: PlanFeature.EMAIL_EVENT_READY_FOR_CONTESTS,
-    settingsSwitch: true,
-    keepsContent: true,
-    sendWithinMs: null,
-    scope: EmailTemplateScope.LEAGUE,
-    countsTowardsInvitationLimit: false,
     readyDays: 7,
   },
   [EmailTemplateKey.CONTEST_NOT_OPEN]: {
@@ -280,8 +269,8 @@ export const EMAIL_TEMPLATE_DEFINITIONS = {
     code: EmailTemplateKey.EVENT_WEEKLY_DIGEST,
     description: 'Gives commissioners a Monday list of the events coming up.',
     category: EmailCategory.COMMISSIONER_UPDATES,
-    // It replaces "Coming up soon" for a league that chose it, so it starts on the same plan.
-    planFeature: PlanFeature.EMAIL_EVENT_COMING_UP,
+    // It replaces the event notices for a league that chose it, so it starts on the same plan.
+    planFeature: PlanFeature.EMAIL_EVENT_NOTICES,
     settingsSwitch: true,
     keepsContent: true,
     sendWithinMs: null,

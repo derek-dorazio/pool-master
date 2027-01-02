@@ -31,6 +31,8 @@ import {
   atMostOne,
   ContestStatus,
   gameKickoffWithPrecisionOf,
+  isDecidedTiebreakerSeries,
+  seriesGameStateOf,
   ProviderSyncKind,
   MATCH_INITIAL_STATUS,
   SPORT_EVENT_PARTICIPANT_UNSTATED_STATUS,
@@ -42,6 +44,7 @@ import {
   type GameResult,
   type MatchStatus,
   type NamedScheduledGame,
+  type SeriesGameState,
   type SportLeagueParticipant,
   type SportEventParticipant,
   type SportEventRoundMatchStructure,
@@ -87,7 +90,7 @@ export interface AdminOverrideFactReadDeps extends Pick<SettledSlotCorrectionsDe
   /** The kickoff, status and slot of the Games the overrides name, many in one read. */
   eventGames: Pick<EventGamesReads, 'scheduledGames'>;
   /** The scores and period scores of the Games the overrides name, many in one read. */
-  gameResults: Pick<GameResultsReads, 'gameResults'>;
+  gameResults: Pick<GameResultsReads, 'gameResults' | 'resultsOfMatches'>;
   /** A field row's facts are read from its row, many in one read. */
   fieldRows: Pick<SportEventParticipantRepository, 'findByIds'>;
   /** A golfer's round is read from its side result in the round's FIELD Game, and a field row's place from its standing, many in one read. */
@@ -235,15 +238,27 @@ function requireGameOf<Game>(found: Game | undefined, { where }: AdminOverrideRe
  * none): its Games in one read, then what the write would change (`changeOf`, the writer's own
  * rule) answered for them all by the one settled rule (`settledSlotsOf`), in two reads at most.
  */
-async function settledSlotsOfChanges(deps: AdminOverrideFactReadDeps, overrides: readonly GameWhere[], changeOf: (match: SportEventRoundMatchStructure, game: NamedScheduledGame['game']) => ResultChange | null): Promise<ReadonlyMap<string, EventSlotState | null>> {
-  const changing = (await gamesOf((gameIds) => deps.eventGames.scheduledGames(gameIds), overrides)).flatMap(({ override, found: { match, game } }) => {
-    const change = changeOf(match, game);
+async function settledSlotsOfChanges(deps: AdminOverrideFactReadDeps, overrides: readonly GameWhere[], changeOf: (match: SportEventRoundMatchStructure, game: NamedScheduledGame['game'], seriesGames: readonly SeriesGameState[]) => ResultChange | null): Promise<ReadonlyMap<string, EventSlotState | null>> {
+  const games = await gamesOf((gameIds) => deps.eventGames.scheduledGames(gameIds), overrides);
+  const seriesGames = await tiebreakerSeriesGamesOf(deps, games.map(({ found }) => found.match));
+  const changing = games.flatMap(({ override, found: { match, game } }) => {
+    const change = changeOf(match, game, seriesGames.get(match.id) ?? []);
     return change === null ? [] : [{ override, match, change }];
   });
   const settled = await settledSlotsOf(deps, changing.map(({ change }) => change));
   const slotOf = new Map(changing.map(({ override, match }, index) => [override.id, settled[index]?.find((slot) => slot.seasonSlotId === match.slot.seasonSlotId) ?? null] as const));
   // Every override asked is answered, a null for one whose write changes nothing settled.
   return new Map(overrides.map((override) => [override.id, slotOf.get(override.id) ?? null] as const));
+}
+
+/**
+ * The Games of each decided series its slot's tiebreakers were measured against (#4622), by match:
+ * what `sideFinalChangeOf` asks of them. Every other match is left out, and nothing is read when
+ * there is none.
+ */
+async function tiebreakerSeriesGamesOf(deps: Pick<AdminOverrideFactReadDeps, 'gameResults'>, matches: readonly SportEventRoundMatchStructure[]): Promise<ReadonlyMap<string, readonly SeriesGameState[]>> {
+  const seriesIds = [...new Set(matches.filter(isDecidedTiebreakerSeries).map((match) => match.id))];
+  return new Map((await deps.gameResults.resultsOfMatches(seriesIds)).map((match) => [match.id, match.games.map(seriesGameStateOf)]));
 }
 
 /** The settled slot a write to the Game's value leaves behind, from the Game a read already holds: the same rule as `settledSlotsOfChanges`. */
@@ -712,7 +727,7 @@ export function createAdminOverrideFactAccesses(deps: AdminOverrideFactAccessDep
       ...reads[AdminOverrideFact.GAME_SIDE_SCORE],
       read: async (override) => {
         const { match, game } = await gameResultOf(deps, override);
-        return { value: sideFinalScoreOf(game, override.where.sideNumber), settledSlot: () => settledSlotOfChange(deps, sideFinalChangeOf(match, game), match) };
+        return { value: sideFinalScoreOf(game, override.where.sideNumber), settledSlot: async () => settledSlotOfChange(deps, sideFinalChangeOf(match, game, (await tiebreakerSeriesGamesOf(deps, [match])).get(match.id) ?? []), match) };
       },
       write: async ({ where }, final, source) => {
         await deps.results.saveSideFinal(where.sportEventId, where.gameId, where.sideNumber, final, source);

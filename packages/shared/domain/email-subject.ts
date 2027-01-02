@@ -1,4 +1,4 @@
-import { EmailSubjectKind } from '@poolmaster/contract';
+import { EmailSubjectKind, type EventNoticeStage } from '@poolmaster/contract';
 
 /**
  * What one system email is about (#2418), typed by its kind: with the template and the recipient
@@ -35,7 +35,8 @@ export type EmailSubject =
   | { kind: typeof EmailSubjectKind.CONTEST_SLOT_COUNTDOWN; contestId: string; contestSeasonSlotId: string; hoursBefore: number }
   | { kind: typeof EmailSubjectKind.CONTEST_EVENT_COUNTDOWN; contestId: string; sportEventId: string; hoursBefore: number }
   | { kind: typeof EmailSubjectKind.CONTEST_SLOT; contestId: string; contestSeasonSlotId: string }
-  | { kind: typeof EmailSubjectKind.LEAGUE_SLOT_SET; leagueId: string; seasonSlotIds: EmailSlotSet }
+  /** A set of Season slots at one stage of its event notice (#4562): each stage is told once. */
+  | { kind: typeof EmailSubjectKind.LEAGUE_SLOT_SET; leagueId: string; stage: EventNoticeStage; seasonSlotIds: EmailSlotSet }
   | { kind: typeof EmailSubjectKind.LEAGUE_DAY; leagueId: string; day: Date }
   | { kind: typeof EmailSubjectKind.LEAGUE_MEMBERSHIP; leagueMembershipId: string; joinedAt: Date }
   | { kind: typeof EmailSubjectKind.LEAGUE_PLAN_RENEWAL; leagueId: string; renewsAt: Date; reminderDays: number }

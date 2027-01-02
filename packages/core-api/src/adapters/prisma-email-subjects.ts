@@ -267,7 +267,7 @@ export async function writeEmailSubjects(db: Db, kind: TypedEmailSubjectKind, ro
       return ids(await db.emailSubjectLeagueSlotSet.createManyAndReturn({
         data: rows.map((row) => {
           const s = subjectOf(EmailSubjectKind.LEAGUE_SLOT_SET, row.about);
-          return { ...keyOf(row, kind), leagueId: s.leagueId, seasonSlotIds: [...s.seasonSlotIds] };
+          return { ...keyOf(row, kind), leagueId: s.leagueId, stage: s.stage, seasonSlotIds: [...s.seasonSlotIds] };
         }),
         skipDuplicates: true,
         select: WRITTEN,
@@ -499,10 +499,10 @@ export async function findEmailsBySubject(db: Db, kind: TypedEmailSubjectKind, k
       return (await db.emailSubjectLeagueSlotSet.findMany({
         where: { OR: keys.map((key) => {
           const s = subjectOf(EmailSubjectKind.LEAGUE_SLOT_SET, key.about);
-          return { templateKey: key.templateKey, recipientKey: key.recipientKey, leagueId: s.leagueId, seasonSlotIds: { equals: [...s.seasonSlotIds] } };
+          return { templateKey: key.templateKey, recipientKey: key.recipientKey, leagueId: s.leagueId, stage: s.stage, seasonSlotIds: { equals: [...s.seasonSlotIds] } };
         }) },
-        select: { ...FOUND, leagueId: true, seasonSlotIds: true },
-      })).map((row) => ({ ...foundOf(row), about: { kind, leagueId: row.leagueId, seasonSlotIds: emailSlotSet(row.seasonSlotIds) } }));
+        select: { ...FOUND, leagueId: true, stage: true, seasonSlotIds: true },
+      })).map((row) => ({ ...foundOf(row), about: { kind, leagueId: row.leagueId, stage: row.stage, seasonSlotIds: emailSlotSet(row.seasonSlotIds) } }));
     case EmailSubjectKind.LEAGUE_DAY:
       return (await db.emailSubjectLeagueDay.findMany({
         where: { OR: keys.map((key) => {
@@ -750,11 +750,11 @@ export async function findSubjectsTold(
       return (await db.emailSubjectLeagueSlotSet.findMany({
         where: { templateKey, OR: abouts.map((about) => {
           const s = matchOf(EmailSubjectKind.LEAGUE_SLOT_SET, about);
-          return { ...('leagueId' in s ? { leagueId: s.leagueId } : {}), seasonSlotIds: { equals: [...s.seasonSlotIds] } };
+          return { ...('leagueId' in s ? { leagueId: s.leagueId } : {}), stage: s.stage, seasonSlotIds: { equals: [...s.seasonSlotIds] } };
         }) },
-        distinct: ['leagueId', 'seasonSlotIds'],
-        select: { leagueId: true, seasonSlotIds: true },
-      })).map((row) => ({ kind, leagueId: row.leagueId, seasonSlotIds: emailSlotSet(row.seasonSlotIds) }));
+        distinct: ['leagueId', 'stage', 'seasonSlotIds'],
+        select: { leagueId: true, stage: true, seasonSlotIds: true },
+      })).map((row) => ({ kind, leagueId: row.leagueId, stage: row.stage, seasonSlotIds: emailSlotSet(row.seasonSlotIds) }));
     case EmailSubjectKind.LEAGUE_DAY:
       return (await db.emailSubjectLeagueDay.findMany({
         where: { templateKey, OR: abouts.map((about) => {

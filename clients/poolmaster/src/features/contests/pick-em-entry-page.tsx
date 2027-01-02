@@ -16,7 +16,7 @@ import { buildHowToPlayFormatPath } from '@/features/event-pages/event-page-path
 import type { ContestCoveredSlot } from './contest-events';
 import { ContestEntryFrame } from './contest-header';
 import { entryStatusLine } from './entry-status-line';
-import { contestMatchNoun, contestParticipantNoun, contestScoreUnit } from './contest-sport';
+import { contestMatchNoun, contestParticipantNoun } from './contest-sport';
 import { GamePicksFinishSection } from './game-picks-finish-section';
 import { PickEmGames } from './components';
 import {
@@ -168,7 +168,7 @@ function WeekPicks({ contest, entryId, gamePicks, slot, switcher }: {
         gamePicks={gamePicks}
         submitLabel={isPlayoff ? displayString('page.contests.pickEmSubmitRound') : displayString('page.contests.pickEmSubmitWeek')}
         testId="pick-em-finish"
-        tiebreakerLabel={tiebreakerLabel(gamePicks, contestScoreUnit(contest.sport))}
+        tiebreakerLabel={tiebreakerLabel(gamePicks, contest.sport)}
       />
     </>
   );

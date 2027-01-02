@@ -6212,18 +6212,6 @@
     },
     {
       "file": "scripts/retired-names.json",
-      "key": "SQUAD_OWNER_ADDED",
-      "now": 0,
-      "reason": "retired by #4627"
-    },
-    {
-      "file": "scripts/retired-names.json",
-      "key": "SquadOwnerInvitationCreatedIn",
-      "now": 0,
-      "reason": "retired by #4627"
-    },
-    {
-      "file": "scripts/retired-names.json",
       "key": "SETTLE_CONTEST",
       "now": 0,
       "reason": "retired by #4552"

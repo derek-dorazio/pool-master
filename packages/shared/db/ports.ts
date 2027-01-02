@@ -1794,6 +1794,8 @@ export interface ContestStatusMoveTimes {
   endsAt?: Date;
   /** When settlement completed the contest (18.B): set with its move to COMPLETED. */
   settledAt?: Date;
+  /** The contest's own covered slot it ended early on (#4625): set by settlement with its move to COMPLETED, left out when it ran its whole coverage. */
+  endedEarlyOnContestSeasonSlotId?: string;
 }
 
 /** A declared move of a contest's status, as `moveStatus` writes it: its moments and the jobs it causes. */
@@ -2144,6 +2146,15 @@ export interface ContestEntryRepository {
    * entered teams (`findListedTo`); several contests (`countByContests`).
    */
   countAllOfContest(contestId: string): Promise<number>;
+  /**
+   * How many entries of the contest never submitted any of its slots (#4625): entered, and in none
+   * of its weeks.
+   * Returns: the number alone; 0 when every entry submitted one, or the contest has none or is gone.
+   * Called by: `ContestSettlementService`, for whether a survivor contest still has an entry left
+   * that `findSubmitted` does not answer.
+   * Don't use for: every entry (`countAllOfContest`), or whom to remind (`findToRemind`).
+   */
+  countNeverSubmitted(contestId: string): Promise<number>;
   /**
    * Every entry each contest holds, drafts included, by contest id (#972); 0 for one with none.
    * Don't use for: one contest's own number (`countAllOfContest`), or how many teams have entered a

@@ -323,7 +323,7 @@ export function planGroupFixture(): Extract<SettingsGroup, { key: 'PLAN_CONFIG' 
     features: {
       EMAIL_CONTEST_OPENED: 'FREE', EMAIL_CONTEST_ENTRY_COMPLETED: 'PRO', EMAIL_CONTEST_RESULTS: 'FREE',
       EMAIL_CONTEST_STARTED_SUMMARY: 'PREMIUM', EMAIL_CONTEST_ENTRY_REMINDER: 'PREMIUM', EMAIL_CONTEST_ENTRY_REMINDER_SEND: 'PRO',
-      EMAIL_CONTEST_STANDINGS: 'PREMIUM', EMAIL_EVENT_COMING_UP: 'PRO', EMAIL_EVENT_READY_FOR_CONTESTS: 'PRO',
+      EMAIL_CONTEST_STANDINGS: 'PREMIUM', EMAIL_EVENT_NOTICES: 'PRO',
       EMAIL_CONTEST_NOT_OPEN: 'PRO', EMAIL_YEAR_IN_REVIEW: 'PRO', EMAIL_LEAGUE_MEMBER_JOINED: 'PRO', CUP_STANDINGS: 'PRO', CHAMPIONSHIP: 'PRO',
       TROPHY_SHELF: 'PRO', CUP_SETTINGS: 'PRO', PAST_YEARS: 'PRO', ALL_TIME_SUMMARY: 'PREMIUM', RECORD_BOOK: 'PREMIUM',
     },
@@ -416,8 +416,8 @@ export function sportEventOverviewFixture(overrides: Partial<SportEventOverviewD
   return {
     syncHealth: 'OFF',
     syncs: [
-      { kind: 'FIELD', health: 'OFF', mode: 'SCHEDULE', offReason: 'NO_PROVIDER', providerName: null, action: null, expectedGapMinutes: null, documentDownloads: [], lastRun: null },
-      { kind: 'SCORES', health: 'OFF', mode: 'SCHEDULE', offReason: 'NO_PROVIDER', providerName: null, action: null, expectedGapMinutes: null, documentDownloads: [], lastRun: null },
+      { kind: 'FIELD', health: 'OFF', mode: 'SCHEDULE', offReason: 'NO_PROVIDER', providerName: null, action: null, expectedGapMinutes: null, documentDownload: null, lastRun: null },
+      { kind: 'SCORES', health: 'OFF', mode: 'SCHEDULE', offReason: 'NO_PROVIDER', providerName: null, action: null, expectedGapMinutes: null, documentDownload: null, lastRun: null },
     ],
     issues: [],
     releaseMode: 'MANUAL',

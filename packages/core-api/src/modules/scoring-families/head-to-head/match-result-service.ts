@@ -66,10 +66,13 @@ import {
   gameNumbered,
   gameScoreOf,
   matchScoreOf,
+  isGameInTiebreakerTotal,
   seriesGameStateOf,
+  type SeriesGameState,
   shootoutScoreOf,
   getSportDefinition,
   periodNoun,
+  canMatchEndTied,
   rankSortedScores,
   eventPlaysMatches,
   eventTakesAdminResults,
@@ -598,9 +601,8 @@ export class MatchResultService {
       // tournament's group matchday plays none (`SlotKindDefinition.playsKnockoutRounds`, #2241), so its games end level
       // where their slot lets them.
       inBracket: match.slot.kindDefinition.playsKnockoutRounds && !formsNoBracket(bracket, linksOn),
-      // A slot's canEndTied is its games'. A match of more Games never ends level as a whole: a
-      // best-of series has a winner, and a tie level on goals goes to its last leg's shoot-out (#3839).
-      canEndTied: match.slot.seriesGames === 1 && match.slot.canEndTied,
+      // A best-of series has a winner, and a tie level on goals goes to its last leg's shoot-out (#3839).
+      canEndTied: canMatchEndTied(match.slot),
     }) ?? describeWalkoverPeriods(match, ending);
     if (scoreProblem) {
       this.deps.logger?.warn({ sportEventId, ...place, scoreProblem }, 'Refused a match result with invalid scores');
@@ -861,11 +863,13 @@ export class MatchResultService {
       await this.enterWithFacts(sportEventId, matchPlaceOf(match), { winnerSideNumber: winnerOfSides(sides), sides, ending: match.ending }, unheldFactsWriteOf(source, this.deps.now()));
       return;
     }
-    const series = match.slot.seriesGames === 1 ? null : this.seriesResultAfter(sportEventId, await this.requireMatchResults(match.id), game, sideNumber, written);
+    const seriesMatch = match.slot.seriesGames === 1 ? null : await this.requireMatchResults(match.id);
+    const series = seriesMatch === null ? null : this.seriesResultAfter(sportEventId, seriesMatch, game, sideNumber, written);
     const decided = game.status === MatchStatus.COMPLETED;
     // The side's score as it stands already changes no result: written again, with nothing after it (#3113).
     const same = gameScoreOf(game, sideNumber) === written.score && shootoutScoreOf(game, sideNumber) === written.shootoutScore;
-    if (decided && !same) await this.deps.settledSlots.raiseIfSettled(sportEventId, [], periodsChangedOn(match, game));
+    const change = same ? null : sideFinalChangeOf(match, game, seriesMatch?.games.map(seriesGameStateOf) ?? []);
+    if (change !== null) await this.deps.settledSlots.raiseIfSettled(sportEventId, change.seasonSlotIds, change.changedGames);
     const now = this.deps.now();
     const jobs = await this.gamesDecided(sportEventId, decided && !same ? [gameId] : [], now);
     await this.deps.games.applySync({
@@ -1283,12 +1287,14 @@ export function sidePeriodScoresChangeOf(match: SportEventRoundMatchStructure, g
 
 /**
  * What a write of a side's final score of the Game changes of settled play (#3284, #3346), or null
- * for nothing: a decided single game's result names its slot; any other decided Game names itself;
- * the slot is the Game's own. What `saveSideFinal` raises by, and what a root admin is told before
- * the write.
+ * for nothing: a decided single game's result names its slot, as does a Game the slot's tiebreaker
+ * total is read from in a decided series (`isGameInTiebreakerTotal`, #4622); any other decided Game
+ * names itself; the slot is the Game's own. What `saveSideFinal` raises by, and what a root admin
+ * is told before the write. `seriesGames` are the match's Games, read where
+ * `isDecidedTiebreakerSeries` says so and empty for any other match.
  */
-export function sideFinalChangeOf(match: SportEventRoundMatchStructure, game: Pick<SportEventRoundMatchScheduledGame, 'id' | 'status'>): ResultChange | null {
-  const decidesSlot = match.slot.seriesGames === 1 && match.status === MatchStatus.COMPLETED;
+export function sideFinalChangeOf(match: SportEventRoundMatchStructure, game: Pick<SportEventRoundMatchScheduledGame, 'id' | 'status'>, seriesGames: readonly SeriesGameState[]): ResultChange | null {
+  const decidesSlot = (match.slot.seriesGames === 1 && match.status === MatchStatus.COMPLETED) || isGameInTiebreakerTotal(match, seriesGames, game.id);
   if (!decidesSlot && game.status !== MatchStatus.COMPLETED) return null;
   return { sportEventId: match.sportEventId, seasonSlotIds: decidesSlot ? [match.slot.seasonSlotId] : [], changedGames: periodsChangedOn(match, game) };
 }

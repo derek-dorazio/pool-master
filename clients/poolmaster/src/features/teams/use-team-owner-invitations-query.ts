@@ -7,10 +7,15 @@ export function teamOwnerInvitationReads(leagueId: string) {
   return [readsOf(listSquadOwnerInvitationsQueryKey, { path: { id: leagueId } })];
 }
 
+/** The one read both questions below ask: it waits until the league is known. */
+function ownerInvitationsRead(leagueId: string) {
+  return readWhenKnown(listSquadOwnerInvitationsOptions, leagueId ? { path: { id: leagueId } } : null);
+}
+
 /** Every co-owner invitation in the league, whatever its status. One query, shared by the team pages. */
 export function teamOwnerInvitationsQueryOptions(leagueId: string) {
   return queryOptions({
-    ...readWhenKnown(listSquadOwnerInvitationsOptions, leagueId ? { path: { id: leagueId } } : null),
+    ...ownerInvitationsRead(leagueId),
     select: (answer) => answer.invitations,
     retry: false,
   });
@@ -19,7 +24,7 @@ export function teamOwnerInvitationsQueryOptions(leagueId: string) {
 /** The same read for why no more invitation emails can be sent today, as the API states it, or null while they can. */
 export function ownerInvitationSendRefusalQueryOptions(leagueId: string) {
   return queryOptions({
-    ...readWhenKnown(listSquadOwnerInvitationsOptions, leagueId ? { path: { id: leagueId } } : null),
+    ...ownerInvitationsRead(leagueId),
     select: ({ sendRefusal }) => sendRefusal,
     retry: false,
   });

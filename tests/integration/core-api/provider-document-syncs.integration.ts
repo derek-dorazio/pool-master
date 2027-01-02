@@ -836,7 +836,7 @@ describe('the syncs a loaded provider document starts (#3282)', () => {
       { kind: 'SCORES', mode: 'ON_LOAD', action: 'LOAD_DOCUMENT', expectedGapMinutes: 15, named: true },
     ]);
     // Only a Season kind's document can be fetched from a league's row: an event kind's needs its event. Nothing loaded yet, so a sample.
-    expect(syncs.map((sync) => [sync.kind, sync.documentDownloads])).toEqual([['EVENTS', ['SAMPLE']], ['FIELD', []], ['SCORES', []]]);
+    expect(syncs.map((sync) => [sync.kind, sync.documentDownload])).toEqual([['EVENTS', 'SAMPLE'], ['FIELD', null], ['SCORES', null]]);
   });
 
   it('GET a sample: a fixed number of statements, the example\'s rows being fixed by its schema (#3283)', async () => {
@@ -864,7 +864,7 @@ describe('the syncs a loaded provider document starts (#3282)', () => {
     const externalId = `open-${randomUUID().slice(0, 8)}`;
     await syncSlotsFor(getPrisma(), { sportLeagueId: league.sportLeagueId, sportLeagueProviderMappingId: league.sportLeagueProviderMappingId, place: vendor(externalId), seasonIds: [league.sportLeagueSeasonId] });
     const read = (url: string) => getApp().inject({ method: 'GET', url, headers: withoutJsonBodyHeaders(admin.headers) });
-    const downloadsOf = (syncs: readonly { kind: string; documentDownloads: readonly string[] }[]) => syncs.map((sync) => [sync.kind, sync.documentDownloads]);
+    const downloadOf = (syncs: readonly { kind: string; documentDownload: string | null }[]) => syncs.map((sync) => [sync.kind, sync.documentDownload]);
 
     await load(tournamentDocuments(providerLeague.code, externalId, externalId).events, admin.headers);
     const event = await getPrisma().sportEvent.findFirstOrThrow({ where: { sportLeagueId: league.sportLeagueId }, select: { id: true } });
@@ -872,8 +872,8 @@ describe('the syncs a loaded provider document starts (#3282)', () => {
     const leagueRows = SportLeagueSyncListResponseSchema.parse((await read(`/api/v1/sport-leagues/${league.sportLeagueId}/syncs`)).json()).syncs;
     const eventRows = SportEventOverviewResponseSchema.parse((await read(`/api/v1/events/${event.id}/overview`)).json()).overview.syncs;
 
-    expect(downloadsOf(leagueRows)).toEqual([['EVENTS', ['LAST_LOADED']], ['FIELD', []], ['SCORES', []]]);
-    expect(downloadsOf(eventRows)).toEqual([['FIELD', ['SAMPLE']], ['SCORES', ['SAMPLE']]]);
+    expect(downloadOf(leagueRows)).toEqual([['EVENTS', 'LAST_LOADED'], ['FIELD', null], ['SCORES', null]]);
+    expect(downloadOf(eventRows)).toEqual([['FIELD', 'SAMPLE'], ['SCORES', 'SAMPLE']]);
   });
 
   it('answer a sample of each kind with the scope\'s header, which a load refuses unchanged and takes once edited (#3283)', async () => {

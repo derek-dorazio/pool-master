@@ -74,13 +74,9 @@ export const SYSTEM_EMAIL_LABELS: Record<EmailTemplateKey, SystemEmailLabel> = {
     audience: EmailAudience.COMMISSIONERS,
     when: 'A root admin re-settles a slot of a contest after a result in it was corrected',
   },
-  [EmailTemplateKey.EVENT_COMING_UP]: {
+  [EmailTemplateKey.EVENT_NOTICE]: {
     audience: EmailAudience.COMMISSIONERS,
-    when: 'An event starts in 7 to 10 days',
-  },
-  [EmailTemplateKey.EVENT_READY_FOR_CONTESTS]: {
-    audience: EmailAudience.COMMISSIONERS,
-    when: 'A released event starts within 7 days and the league has no contest on it',
+    when: 'An event starts in 7 to 10 days, and again once a released event starts within 7 days and the league has no contest on it',
   },
   [EmailTemplateKey.EVENT_WEEKLY_DIGEST]: {
     audience: EmailAudience.COMMISSIONERS,
