@@ -1,6 +1,6 @@
 import type { StoryObj } from "@storybook/react-vite";
 import { useState } from "react";
-import { PanelTabbedCard, TabbedCard } from "./tabbed-card";
+import { PanelTabbedCard } from "./tabbed-card";
 import { Text } from "./text";
 import { PageTabs } from "./page-tabs";
 import { SegmentedControl } from "./tabs";
@@ -29,10 +29,10 @@ const meta = {
   parameters: {
     inventory: [
       {
-        piece: { TabbedCard },
+        piece: { PanelTabbedCard },
         kind: "composite",
-        job: "A card whose views switch by quiet tabs along its top, such as Sign in and Create account (PanelTabbedCard is the same as a panel standing apart from the page).",
-        useWhen: "One card has two or three views of its own.",
+        job: "A panel whose views switch by quiet tabs along its top, such as Sign in and Create account.",
+        useWhen: "One panel standing apart from the page has two or three views of its own.",
         notWhen: [
           { when: "the views are the page's", use: { PageTabs } },
           { when: "it chooses a value inside a form or panel", use: { SegmentedControl } },
