@@ -67,7 +67,7 @@ describe('ClutchCardOfferingReader', () => {
   it('holds the league before it reads the contests a profile edit would strand, and names the sport league each is on', async () => {
     const { reads, calls } = reader([league('nba')]);
 
-    await expect(reads.holdUnfinishedPlayerPickContests('nba')).resolves.toEqual({ contests: [{ id: 'contest-1', name: 'Card', sportLeagueName: 'NBA' }], total: 7 });
+    await expect(reads.holdUnfinishedPlayerPickContests('nba')).resolves.toEqual({ contests: [{ id: 'contest-1', name: 'Card', sportLeagueName: 'NBA' }], more: 6, total: 7 });
     expect(calls).toEqual(['hold nba for an edit', 'read contests of nba']);
   });
 

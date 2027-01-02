@@ -104,8 +104,7 @@ export class ProviderSettingsService {
       { action: 'ingestion.providerSettings.clutchCardRunning', providerId, sportLeagueIds: stranded.map((league) => league.id), unfinishedTotal: contests.total },
       'Refused to turn a provider\'s player stats off while a Clutch Card reading them runs',
     );
-    const more = contests.total - contests.contests.length;
-    throw new CodedError('PROVIDER_CLUTCH_CARD_RUNNING', `The provider's player stats cannot be turned off while these Clutch Cards need them: ${contests.contests.map((contest) => `${contest.name} (${contest.sportLeagueName})`).join(', ')}${more > 0 ? ` and ${String(more)} more` : ''}.`, toStrandedClutchCards(contests));
+    throw new CodedError('PROVIDER_CLUTCH_CARD_RUNNING', `The provider's player stats cannot be turned off while these Clutch Cards need them: ${contests.contests.map((contest) => `${contest.name} (${contest.sportLeagueName})`).join(', ')}${contests.more > 0 ? ` and ${String(contests.more)} more` : ''}.`, toStrandedClutchCards(contests));
   }
 
   /**

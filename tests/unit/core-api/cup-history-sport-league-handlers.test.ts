@@ -272,7 +272,7 @@ describe('sport league handlers', () => {
       state: SyncProviderChangeState.BLOCKED, syncKinds: [ProviderSyncKind.EVENTS], switching: [ProviderSyncKind.EVENTS], covered: [ProviderSyncKind.EVENTS], uncovered: [],
       blockers: [SyncProviderChangeBlocker.RANKED_POLL_TOO_SHORT], openErrorFindings: 0, providersLeft: [], remapOffered: false,
       strandedRankedContests: [{ id: 'contest-1', name: 'Top 25', rankedTopN: 25 }],
-      strandedClutchCards: { contests: [], total: 0 },
+      strandedClutchCards: { contests: [], more: 0, total: 0 },
       overrides: [{ adminOverrideId: 'ov-1', fact: AdminOverrideFact.GAME_KICKOFF, named: { subject: AdminOverrideSubject.GAME, sportEventId: 'e1', gameId: 'g1', sportEventName: { name: 'Opening Night', weekName: null } }, outcome: SyncSwitchOverrideOutcome.FILL_GIVES_WAY_TO_FULL_FEED_VALUE, newProviderValue: SyncSwitchNewProviderValue.AGREES }],
     })),
   } satisfies Partial<SportLeagueService>;

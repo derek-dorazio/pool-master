@@ -24,11 +24,11 @@ import { sportLeagueReadsOf, type SportLeagueReads, type WholeSportLeague } from
 import { expectDefined } from '../../support/expect-defined';
 import { pricingProfileDefinitions } from '../../support/budget-pricing';
 
-const NO_CONTESTS: UnfinishedPlayerPickContests = { contests: [], total: 0 };
+const NO_CONTESTS: UnfinishedPlayerPickContests = { contests: [], more: 0, total: 0 };
 
 /** A PGA Tour's unfinished player-pick contests, every one listed. */
 function unfinishedOf(contests: Array<{ id: string; name: string }>): UnfinishedPlayerPickContests {
-  return { contests: contests.map((contest) => ({ ...contest, sportLeagueId: 'sl-pga', sportLeagueName: 'PGA Tour' })), total: contests.length };
+  return { contests: contests.map((contest) => ({ ...contest, sportLeagueName: 'PGA Tour' })), more: 0, total: contests.length };
 }
 
 // SportLeagueService's own logic: resolving the sport, merging counts, the duplicate

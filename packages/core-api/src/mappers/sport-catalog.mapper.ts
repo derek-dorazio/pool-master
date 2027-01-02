@@ -552,7 +552,7 @@ export function toSeasonSlotWindowResponse(seasonSlotId: string, window: SlotWin
  */
 export function toStrandedClutchCards(stranded: UnfinishedPlayerPickContests): ClutchCardsRunningDetails {
   return {
-    strandedClutchCards: { names: stranded.contests.map(({ name }) => name), more: stranded.total - stranded.contests.length },
+    strandedClutchCards: { names: stranded.contests.map(({ name }) => name), more: stranded.more },
   };
 }
 

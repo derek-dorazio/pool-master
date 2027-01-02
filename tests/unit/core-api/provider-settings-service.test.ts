@@ -88,8 +88,8 @@ async function setup({ secret, rows = [balldontlieTestProvider({ webhooksEnabled
   const clutchCards = {
     holdLeaguesReadingStatsFrom: jest.fn().mockResolvedValue(readingStats.map(({ contests, ...league }) => ({ ...league, unfinishedCount: contests.length }))),
     findUnfinishedPlayerPickContests: jest.fn((ids: readonly string[]) => {
-      const contests = readingStats.filter((league) => ids.includes(league.id)).flatMap((league) => league.contests.map((contest) => ({ ...contest, sportLeagueId: league.id, sportLeagueName: league.name })));
-      return Promise.resolve({ contests, total: contests.length });
+      const contests = readingStats.filter((league) => ids.includes(league.id)).flatMap((league) => league.contests.map((contest) => ({ ...contest, sportLeagueName: league.name })));
+      return Promise.resolve({ contests, more: 0, total: contests.length });
     }),
   };
   return { service: new ProviderSettingsService({ repository, webhooks, allowsTestData, logger, clutchCards, sports: { findBySport } }), table, logger, repository, clutchCards };

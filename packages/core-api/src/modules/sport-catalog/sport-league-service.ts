@@ -248,12 +248,11 @@ export interface SyncProviderChange {
 }
 
 /** The contests a message names: the first few by name, and how many more there are. */
-function namedContests(stranded: UnfinishedPlayerPickContests): string {
-  const more = stranded.total - stranded.contests.length;
-  return stranded.contests.map((contest) => contest.name).join(', ') + (more > 0 ? ` and ${String(more)} more` : '');
+function namedContests({ contests, more }: UnfinishedPlayerPickContests): string {
+  return contests.map((contest) => contest.name).join(', ') + (more > 0 ? ` and ${String(more)} more` : '');
 }
 
-const NO_UNFINISHED: UnfinishedPlayerPickContests = { contests: [], total: 0 };
+const NO_UNFINISHED: UnfinishedPlayerPickContests = { contests: [], more: 0, total: 0 };
 
 /** The stranded ranked contests a refusal names, each with its top N. */
 function strandedText(change: Pick<SyncProviderChange, 'strandedRankedContests' | 'strandedClutchCards'>): string {
