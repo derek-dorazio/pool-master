@@ -64,11 +64,27 @@ ALTER TABLE "job_items" ADD CONSTRAINT "job_items_completed_when_finished" CHECK
 );
 ALTER TABLE "job_items" ADD CONSTRAINT "job_items_attempts_check" CHECK ("attempts" >= 0);
 
+-- A slot settle queued or running before this migration has no step and would never list: it
+-- starts at its list, as one queued after does. A finished one keeps none.
+UPDATE "background_jobs" SET "step" = 'LIST' WHERE "type" = 'SETTLE_SLOT_CONTESTS' AND "status" IN ('QUEUED', 'RUNNING');
+
 -- The per-contest settle job retires (#4552): a slot's settle is one job with an item per contest.
 -- Its rows go with it; a contest one of them had not settled is settled by a Re-settle of its slot.
 DELETE FROM "background_jobs" WHERE "type" = 'SETTLE_CONTEST';
 
-ALTER TYPE "PrismaBackgroundJobType" RENAME TO "PrismaBackgroundJobType_old";
-CREATE TYPE "PrismaBackgroundJobType" AS ENUM ('SYNC_EVENT_FIELD', 'SYNC_EVENT_SCORES', 'CONTEST_STARTED_EMAILS', 'CONTEST_SETTLED_EMAILS', 'CONTEST_EVENT_CHANGED_EMAILS', 'SETTLE_GAME_CONTESTS', 'SYNC_LEAGUE_EVENTS', 'RELEASE_SPORT_EVENT', 'VALUE_SYNCED_FIELD', 'ACTIVATE_EVENT_CONTESTS', 'RESOLVE_MAPPED_PARTICIPANT_FINDINGS', 'REFRESH_SLOT_TIEBREAKERS', 'RECHECK_EVENT_REMINDERS', 'SYNC_LEAGUE_ROSTER', 'CLOSE_LEAGUE_CHAMPIONSHIP_YEAR', 'YEAR_IN_REVIEW_EMAILS', 'SCORE_GAME_PLAYERS', 'SYNC_EVENT_BOX_SCORES', 'RATE_LEAGUE_PLAYERS', 'VOID_UNPLAYED_GAME_PICKS', 'BACKFILL_RATING_BOX_SCORES', 'SETTLE_SLOT_CONTESTS', 'RESETTLE_SLOT_CONTESTS', 'RESETTLE_CONTEST', 'CLOSE_RESETTLED_SLOT_FINDINGS', 'CONTEST_RESULTS_CORRECTED_EMAILS', 'BUILD_PLAYER_TIER_SETS', 'CROWN_DUE_CUPS', 'FLAG_CROWNED_CUP_CORRECTION', 'REMAP_PROVIDER', 'DRAW_SQUARES_BOARD', 'RECHECK_ALL_REMINDERS', 'REFRESH_SEASON_SLOT_DATES', 'REFRESH_EVENT_LOCKS', 'SETTLE_GAME_CONTEST', 'DRAW_SWEEPSTAKES', 'CONTEST_ENTRY_REMINDERS', 'SEND_CONTEST_ENTRY_REMINDER', 'CHECK_PROVIDER_FINDINGS', 'SWEEPSTAKES_DRAW_RECEIPTS', 'REOPEN_VOIDED_ENTRY_WEEKS', 'TELL_SETTLED_EVENT_START', 'CHECK_CHAMPIONSHIP_YEAR', 'LEAGUE_PLAN_PREVIEW_ENDING_EMAILS', 'LEAGUE_MEMBER_JOINED_EMAILS', 'LEAGUE_MEMBER_JOINED_EMAIL', 'LEAGUE_JOIN_SUCCESS_EMAIL', 'LEAGUE_COMMISSIONER_NOTICES', 'SPORT_EVENT_LIVE_STANDINGS', 'CONTEST_LIVE_STANDINGS', 'SPORT_EVENT_STILL_DRAFT_EMAILS', 'MOVE_ENDED_PLANS_TO_FREE', 'CONTEST_STANDINGS_MOMENT', 'LEAGUE_COMMISSIONER_NOTICE', 'CLEAR_EVENT_PAGES', 'RAISE_PARTICIPANT_EVENT_VERSIONS', 'COMMISSIONER_NOTICES_PAGE');
-ALTER TABLE "background_jobs" ALTER COLUMN "type" TYPE "PrismaBackgroundJobType" USING ("type"::text::"PrismaBackgroundJobType");
-DROP TYPE "PrismaBackgroundJobType_old";
+-- Postgres drops no enum value, so the type is rebuilt from the values it holds now, less the one.
+-- Read from the database, not listed here, so other changes to the job types apply in either order.
+DO $$
+DECLARE
+  kept text;
+BEGIN
+  SELECT string_agg(quote_literal(enumlabel), ', ' ORDER BY enumsortorder) INTO kept
+  FROM pg_enum
+  WHERE enumtypid = '"PrismaBackgroundJobType"'::regtype AND enumlabel <> 'SETTLE_CONTEST';
+
+  ALTER TYPE "PrismaBackgroundJobType" RENAME TO "PrismaBackgroundJobType_old";
+  EXECUTE format('CREATE TYPE "PrismaBackgroundJobType" AS ENUM (%s)', kept);
+  ALTER TABLE "background_jobs"
+    ALTER COLUMN "type" TYPE "PrismaBackgroundJobType" USING ("type"::text::"PrismaBackgroundJobType");
+  DROP TYPE "PrismaBackgroundJobType_old";
+END $$;

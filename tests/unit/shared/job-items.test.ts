@@ -5,7 +5,8 @@
 import {
   BackgroundJobStep,
   ContestStatus,
-  hasFinalBoxScoreWaitEnded,
+  finalBoxScoreWaitEndsAt,
+  goLiveWaitEndsAt,
   hasGoLiveWaitEnded,
   initialBackgroundJobStep,
   isContestStillToGoLive,
@@ -105,8 +106,8 @@ describe('the waits of a slot\'s settle', () => {
     expect(hasGoLiveWaitEnded(finishedAt, after(DAY_MS))).toBe(true);
   });
 
-  it('ends the final box score wait a day after it began, and not a millisecond before', () => {
-    expect(hasFinalBoxScoreWaitEnded(finishedAt, after(DAY_MS - 1))).toBe(false);
-    expect(hasFinalBoxScoreWaitEnded(finishedAt, after(DAY_MS))).toBe(true);
+  it('ends the final box score wait a day after it began, and the go-live wait a day after the slot finished, each as a moment an item\'s wait states', () => {
+    expect(finalBoxScoreWaitEndsAt(finishedAt)).toEqual(after(DAY_MS));
+    expect(goLiveWaitEndsAt(finishedAt)).toEqual(after(DAY_MS));
   });
 });

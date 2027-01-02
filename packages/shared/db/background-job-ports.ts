@@ -26,8 +26,13 @@ export type BackgroundJobScopeCount = {
   count: number;
 };
 
-/** One claim of a job: the job and the attempt the claim counted. */
-export type BackgroundJobClaim = Pick<BackgroundJob, 'id' | 'attempts'>;
+/**
+ * One claim of a job: the job, the attempt the claim counted, and the step it was claimed at
+ * (#4552). A job's list and its close count their tries apart, so an attempt number is unique only
+ * within a step: every write fenced to a claim checks all three, and a list try that outlived its
+ * lease can never end the job's close.
+ */
+export type BackgroundJobClaim = Pick<BackgroundJob, 'id' | 'attempts' | 'step'>;
 
 /** One claim of a job item: the item and the attempt the claim counted. */
 export type JobItemClaim = Pick<JobItem, 'id' | 'attempts'>;
@@ -201,6 +206,9 @@ export interface BackgroundJobDelivery extends TryDelivery<BackgroundJobClaim> {
   /**
    * Deletes the job its try ran, leaving no row (#1865): for a try that did nothing worth showing
    * in Activity, such as a release check that held an event for the same reason as before.
+   * Cases:
+   * - plain: a job with no steps is deleted while its claim holds
+   * - step: a job with items is deleted only while it is at the step the claim was made at
    */
   deleteClaimed(claim: BackgroundJobClaim): Promise<boolean>;
 }

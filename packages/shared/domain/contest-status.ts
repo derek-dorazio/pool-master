@@ -104,9 +104,14 @@ export function isContestStillToGoLive(status: ContestStatus): boolean {
   return CONTEST_GOES_LIVE_FROM.some((from) => from === status);
 }
 
-/** Whether a settle's wait for a contest to go live has reached its end: `GO_LIVE_WAIT_MS` since the slot or Game finished. */
+/** When a settle's wait for a contest to go live ends: `GO_LIVE_WAIT_MS` after the slot or Game finished. */
+export function goLiveWaitEndsAt(finishedAt: Date): Date {
+  return new Date(finishedAt.getTime() + GO_LIVE_WAIT_MS);
+}
+
+/** Whether a settle's wait for a contest to go live has reached its end. */
 export function hasGoLiveWaitEnded(finishedAt: Date, now: Date): boolean {
-  return now.getTime() - finishedAt.getTime() >= GO_LIVE_WAIT_MS;
+  return now.getTime() >= goLiveWaitEndsAt(finishedAt).getTime();
 }
 
 /**
@@ -115,9 +120,9 @@ export function hasGoLiveWaitEnded(finishedAt: Date, now: Date): boolean {
  */
 const FINAL_BOX_SCORE_WAIT_MS = DAY_MS;
 
-/** Whether a settle's wait on final box scores has reached its end: `FINAL_BOX_SCORE_WAIT_MS` of waiting. */
-export function hasFinalBoxScoreWaitEnded(waitingSince: Date, now: Date): boolean {
-  return now.getTime() - waitingSince.getTime() >= FINAL_BOX_SCORE_WAIT_MS;
+/** When a settle's wait on final box scores ends: `FINAL_BOX_SCORE_WAIT_MS` after it began. */
+export function finalBoxScoreWaitEndsAt(waitingSince: Date): Date {
+  return new Date(waitingSince.getTime() + FINAL_BOX_SCORE_WAIT_MS);
 }
 /** How many days a contest stays on League Home's More contests once it is final (#1763), before only My team lists it. */
 export const RECENTLY_FINAL_DAYS = 3;

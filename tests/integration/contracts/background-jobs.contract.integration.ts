@@ -285,7 +285,7 @@ describeRepositoryContract<JobsWorld>(
         expect(await state(claim.id)).toMatchObject({ status: BackgroundJobStatus.SUCCEEDED, itemErrorCount: 0, changedCount: 3 });
       });
 
-      it('writes only on the claim of the try that runs: a late mark of an older attempt changes nothing', async () => {
+      it('[plain] PrismaBackgroundJobRepository.markClaimed writes only on the claim of the try that runs: a late mark of an older attempt changes nothing', async () => {
         const { delivery, state } = world();
         const stale = await claimed(world());
         const [current] = await delivery.claimDue({ now: minutesFromNow(11), limit: 1, leaseUntil: minutesFromNow(20) });
@@ -436,7 +436,7 @@ describeRepositoryContract<JobsWorld>(
     });
 
     describe('BackgroundJobDelivery.deleteClaimed', () => {
-      it('[leaves-others] deletes the job its running try claimed and nothing else, and refuses a stale claim', async () => {
+      it('[plain] [leaves-others] deletes the job its running try claimed and nothing else, and refuses a stale claim', async () => {
         const { delivery, state } = world();
         const stale = await claimed(world());
         const other = await claimed(world());
@@ -478,7 +478,9 @@ describeRepositoryContract<JobsWorld>(
 
         expect(await step(claim.id)).toEqual({ status: BackgroundJobStatus.RUNNING, step: BackgroundJobStep.CLOSE, itemCount: 0, attempts: 1, leased: true });
         expect(await itemsOf(claim.id)).toEqual([]);
-        expect(await delivery.markSucceeded(claim, NOW, { changedCount: 0 })).toBe(true);
+        // The try goes on to its close: its claim is the same attempt, at the step the list moved it to.
+        expect(await delivery.markSucceeded(claim, NOW, { changedCount: 0 })).toBe(false);
+        expect(await delivery.markSucceeded({ ...claim, step: BackgroundJobStep.CLOSE }, NOW, { changedCount: 0 })).toBe(true);
       });
 
       it('saves nothing on a claim that is no longer the running try, and lists a job once: a second list adds no item', async () => {
@@ -534,6 +536,28 @@ describeRepositoryContract<JobsWorld>(
         expect(lapsed.map((job) => [job.id, job.step, job.attempts])).toEqual([[jobId, BackgroundJobStep.CLOSE, 2]]);
         // The first close's claim is stale now: it can no longer end the job.
         expect(await delivery.markSucceeded(expectDefined(first[0]), NOW, { changedCount: 1 })).toBe(false);
+      });
+
+      it('[step] PrismaBackgroundJobRepository.markClaimed and BackgroundJobDelivery.deleteClaimed refuse every mark of a list try that outlived its lease once the job is at its close, though the close\'s try carries the same attempt number: a late list can never fail, requeue, hold or delete the close', async () => {
+        const { jobs, delivery, step } = world();
+        // The first list try stalls past its lease; a second try lists, and the item ends.
+        const stale = await claimed({ jobs, delivery }, withItems());
+        const [second] = await delivery.claimDue({ now: minutesFromNow(11), limit: 1, leaseUntil: minutesFromNow(21) });
+        expect(await delivery.markListed(expectDefined(second), itemsNamed('Alpha pool'), minutesFromNow(11))).toBe(true);
+        const [item] = await claimItems(delivery, minutesFromNow(11));
+        await delivery.items.markSucceeded(expectDefined(item).item, minutesFromNow(11), { changedCount: 1 });
+        const [close] = await delivery.claimDue({ now: minutesFromNow(12), limit: 1, leaseUntil: minutesFromNow(22) });
+        expect([stale.attempts, expectDefined(close).attempts]).toEqual([1, 1]);
+
+        expect(await delivery.markFailed(stale, { error: 'the stale list threw', errorType: JobErrorType.OTHER, completedAt: minutesFromNow(12) })).toBe(false);
+        expect(await delivery.markRetry(stale, { runAt: minutesFromNow(13), error: 'the stale list threw', errorType: JobErrorType.OTHER })).toBe(false);
+        expect(await delivery.markWaiting(stale, { runAt: minutesFromNow(13) })).toBe(false);
+        expect(await delivery.renewLease(stale, minutesFromNow(60))).toBe(false);
+        expect(await delivery.markSucceeded(stale, minutesFromNow(12), { changedCount: 0 })).toBe(false);
+        expect(await delivery.deleteClaimed(stale)).toBe(false);
+
+        expect(await step(stale.id)).toEqual({ status: BackgroundJobStatus.RUNNING, step: BackgroundJobStep.CLOSE, itemCount: 1, attempts: 1, leased: true });
+        expect(await delivery.markSucceeded(expectDefined(close), minutesFromNow(12), { changedCount: 1 })).toBe(true);
       });
 
       it('queues a close that threw again at its close step, so its retry closes and never lists a second time', async () => {

@@ -106,10 +106,12 @@ function jobDueFor(now: Date): Prisma.Sql {
 
 /**
  * The jobs a claim takes at `now`: those `jobDueFor` says are due for a try or their close. The
- * status test only narrows the read to unfinished jobs, on their index; the rule is `jobDueFor`'s.
+ * first test only narrows the read, so it uses the status and run-time index and never reads the
+ * jobs queued for later: every job `jobDueFor` can answer for is QUEUED and due, or RUNNING. The
+ * rule is `jobDueFor`'s.
  */
 function claimable(now: Date): Prisma.Sql {
-  return Prisma.sql`j."status" IN ('QUEUED', 'RUNNING') AND ${jobDueFor(now)} IN ('TRY', 'CLOSE')`;
+  return Prisma.sql`((j."status" = 'QUEUED' AND j."run_at" <= ${now}) OR j."status" = 'RUNNING') AND ${jobDueFor(now)} IN ('TRY', 'CLOSE')`;
 }
 
 /** The items (`i`) an item slot claims at `now`: queued and due, or running with a lapsed lease. */

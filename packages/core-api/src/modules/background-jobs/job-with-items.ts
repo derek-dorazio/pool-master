@@ -91,11 +91,25 @@ export interface JobItemDone {
 }
 
 /**
- * How an item's try ends: done, or waiting on work not done yet (`RunAgainLater`), which is no
- * failure and does not count as a try. A wait must have a stated end: the handler that answers it
- * fails the item (`PermanentBackgroundJobError`) once its bound has passed, so no item waits forever.
+ * What an item answers when what it waits on is not done yet: it runs again at `at`, and the try
+ * does not count. Every wait states its end (`endsAt`) and the words it fails with then
+ * (`failsWith`), so a wait with no end does not compile. The runner holds the end, not the handler:
+ * a wait answered at or past `endsAt` fails the item for good with those words, and a wait never
+ * runs later than its end. A job's own wait (`RunAgainLater`) is not an item's answer.
  */
-export type JobItemEnd = JobItemDone | RunAgainLater;
+export class JobItemWait {
+  constructor(
+    /** When the item runs again. */
+    readonly at: Date,
+    /** What it is still waiting on, for the log. */
+    readonly reason: string,
+    /** When the wait ends, and what the item then fails with: words a root admin reads. */
+    readonly bound: { readonly endsAt: Date; readonly failsWith: string },
+  ) {}
+}
+
+/** How an item's try ends: done, or waiting on work not done yet (`JobItemWait`), which is no failure and does not count as a try. */
+export type JobItemEnd = JobItemDone | JobItemWait;
 
 /**
  * What an item answers when its try queues jobs: the requests, built through a door it was handed,
@@ -189,6 +203,9 @@ export class JobItemSteps {
     const context: JobListContext = { jobId: job.id, logger, trigger: job.trigger };
     const listed = await unitOfWork.run(async () => {
       const items = await starts.runJobHandler(() => handler.list(payload, context));
+      // An item is named by its subject, once: a list naming one twice would save fewer rows than it counts.
+      const subjects = new Set(items.map(({ subject }) => `${subject.kind ?? ''}:${subject.id ?? ''}:${subject.code ?? ''}`));
+      if (subjects.size !== items.length) throw new PermanentBackgroundJobError(`The list of job ${job.id} names a subject more than once`);
       if (!await jobs.markListed(job, items, this.options.now())) throw new ClaimLostError();
       return items.length;
     });
@@ -282,15 +299,18 @@ export class JobItemSteps {
       const end = await unitOfWork.run(async () => {
         const answer = await starts.runJobHandler(write);
         const ended = answer instanceof JobItemQueues ? answer.end : answer;
+        // A wait that has reached its stated end fails the item for good, with its words: nothing it wrote or queued stays.
+        if (ended instanceof JobItemWait && this.options.now().getTime() >= ended.bound.endsAt.getTime()) throw new PermanentBackgroundJobError(ended.bound.failsWith);
         if (answer instanceof JobItemQueues && answer.jobs.length > 0) await jobs.enqueueAll(answer.jobs);
-        const held = ended instanceof RunAgainLater
-          ? await this.tries.waiting(tried, ended)
+        const held = ended instanceof JobItemWait
+          // It looks again at its time, and never later than its wait's end.
+          ? await this.tries.waiting(tried, new RunAgainLater(new Date(Math.min(ended.at.getTime(), ended.bound.endsAt.getTime())), ended.reason))
           : await jobs.items.markSucceeded(tried, this.options.now(), { changedCount: ended.changedCount });
         if (!held) throw new ClaimLostError();
         return ended;
       });
-      if (end instanceof RunAgainLater) {
-        this.tries.logWaiting(tried, end);
+      if (end instanceof JobItemWait) {
+        this.tries.logWaiting(tried, new RunAgainLater(end.at, end.reason));
         return;
       }
       logger?.info({ action: 'backgroundJobs.item.succeeded', data: { itemId: item.id, jobId: job.id, type: job.type, item: item.name, attempt: item.attempts, durationMs: this.options.now().getTime() - startedAt } }, 'Job item succeeded');

@@ -77,7 +77,7 @@ import { expectSecondRunWritesNothing, SYNC_RUN_PER_TRY } from '../run-twice';
 import { createContestSettlementService } from '../../../packages/core-api/src/modules/contests/wiring';
 import { createSlottedEvent, createEventRounds } from '../../support/slotted-events';
 import { setSlotStatusByHand } from '../../support/slot-status-by-hand';
-import { RunAgainLater } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
+import { JobItemWait } from '../../../packages/core-api/src/modules/background-jobs/job-with-items';
 import { recordStatements } from '../statement-log';
 import { eventsReadBy } from '../../support/event-read-id';
 import { playerStatOnAnotherMatchSide } from '../../support/unreachable-states';
@@ -709,7 +709,7 @@ describe('a Clutch Card settles only after its Games\' box scores are read after
       { listedAt: new Date() },
     ));
 
-    expect(waiting).toBeInstanceOf(RunAgainLater);
+    expect(waiting).toBeInstanceOf(JobItemWait);
     expect((await getPrisma().contest.findUniqueOrThrow({ where: { id: contest.id }, select: { status: true } })).status).toBe(ContestStatus.ACTIVE);
     const reads = await getPrisma().backgroundJob.findMany({ where: { type: BackgroundJobType.SYNC_EVENT_BOX_SCORES, sportEventId }, select: { payload: true } });
     expect(reads.map((job) => job.payload)).toEqual([{ sportLeagueId: league.id, sportEventId, sportEventRoundMatchGameIds: [...gameIds].sort() }]);

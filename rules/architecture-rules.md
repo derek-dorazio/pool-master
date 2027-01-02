@@ -700,7 +700,7 @@ provider loops, the email sender), and prod runs more than one task. So that a j
     lease, tries and waits; when every item has ended the runner closes the job. The job's `step`
     (`BackgroundJobStep`) says where it is, and only the claim (`jobDueFor` in `DueRowClaims`) reads it.
   - **An item never writes a job's row and never lists items.** It answers what it did, the jobs
-    it queues (`JobItemQueues`) or that it waits (`RunAgainLater`), and the runner writes the item's
+    it queues (`JobItemQueues`) or that it waits (`JobItemWait`), and the runner writes the item's
     end. Items have no items.
   - **Nothing reads the items to work out a job's end.** The runner writes the end once, at the
     close, from one grouped count of the job's own items (`jobEndOfItems`): every item done is
@@ -708,9 +708,11 @@ provider loops, the email sender), and prod runs more than one task. So that a j
     counter on the job that items raise, and no reader works the end out from item rows.
   - **One try mechanism.** Jobs and items share `JobTries` (what a throw, a wait, a lapsed lease
     and a permanent failure do); a second copy of those rules is refused in review.
-  - **Every wait has a stated end.** An item that waits on something outside it names when the
-    wait ends and fails then with words a person can read ("The contest never went live"). The
-    bound is a product value beside the rule it belongs to (`contest-status.ts`), not environment tuning.
+  - **Every wait has a stated end, held by a type.** An item that waits answers `JobItemWait`,
+    which carries when the wait ends and the words the item fails with then ("The contest never
+    went live"): a wait with no end does not compile, and the runner, not the handler, fails the
+    item at that end. The bound is a product value beside the rule it belongs to
+    (`contest-status.ts`), not environment tuning.
   - **A close may run twice.** A lapsed lease or a throw runs it again, so a handler's `close`
     is safe to repeat, like every handler.
 - **A job never calls the queue** (#3152). A handler whose run queues jobs (its own next run, or
@@ -1464,8 +1466,10 @@ when it answers and roll back together when it throws, so no failure leaves half
   place for follow-up work before a commit (§4 *Follow-up work is a domain event handler*), and a
   second use of it goes to an architecture review first (`workflow-rules.md` §2 *Architecture review
   before a cross-cutting change*).
-- **Independent items in a job are one job each** (a fan-out answer, #3069); a loop never catches
-  an item's error and carries on writing. `runOrUndo` is for one step a typed refusal may undo.
+- **Independent subjects of one job are its items, each in a unit of work of its own** (§4 *One
+  cause on one subject is one job, and a set of subjects under it is its items*, #4552; before it,
+  a job queued one job each, #3069); a loop never catches an item's error and carries on writing.
+  `runOrUndo` is for one step a typed refusal may undo.
 - **Connections.** A write route keeps one pooled connection for its whole handler, and a job one
   for up to its limit; a lease renewal takes a second. The pool size is in
   `infrastructure/terraform/README.md` *Database Connection Pool*.

@@ -328,7 +328,7 @@ export class PrismaBackgroundJobRepository implements BackgroundJobRepository, B
 
   async deleteClaimed(claim: BackgroundJobClaim): Promise<boolean> {
     const { count } = await this.prisma.backgroundJob.deleteMany({
-      where: { id: claim.id, status: BackgroundJobStatus.RUNNING, attempts: claim.attempts },
+      where: { id: claim.id, status: BackgroundJobStatus.RUNNING, attempts: claim.attempts, step: claim.step ?? null },
     });
     return count === 1;
   }
@@ -469,7 +469,11 @@ export class PrismaBackgroundJobRepository implements BackgroundJobRepository, B
   /**
    * The one writer of a claimed job (#3160): `move` (a declared move from RUNNING, or none to only
    * renew the lease) and the columns that go with it, only while the job is still RUNNING on the
-   * claim's attempt.
+   * claim's attempt and, for a job with items, at the claim's step: a list try and a close try count
+   * their attempts apart, so the attempt alone does not tell them apart (#4552).
+   * Cases:
+   * - plain: a job with no steps is written while its claim's attempt holds
+   * - step: a job with items is written only while it is at the step the claim was made at
    */
   private async markClaimed(
     claim: BackgroundJobClaim,
@@ -477,7 +481,7 @@ export class PrismaBackgroundJobRepository implements BackgroundJobRepository, B
     riders: Omit<WithoutStatus<Prisma.BackgroundJobUpdateManyMutationInput>, 'step'>,
   ): Promise<boolean> {
     const { count } = await this.prisma.backgroundJob.updateMany({
-      where: { id: claim.id, status: BackgroundJobStatus.RUNNING, attempts: claim.attempts },
+      where: { id: claim.id, status: BackgroundJobStatus.RUNNING, attempts: claim.attempts, step: claim.step ?? null },
       data: { ...riders, ...(move === null ? {} : { status: move.to }) },
     });
     return count === 1;

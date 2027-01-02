@@ -859,7 +859,7 @@ export function createEventLifecycleService(
     domainEvents: Pick<DomainEvents, 'collect' | 'collectEach' | 'collectAll'>;
     logger?: FastifyBaseLogger;
     contestSettlement: FinishedSportEventSettlement;
-    /** Where a finished slot's job queues a settle job per contest covering it (18.A). */
+    /** Where a settle's item queues what it waits on: a go-live job, a box score read (18.A, #4552). */
     jobs: EventSettlementDeps['jobs'];
     /** Where a draft field contest that can never open is raised (#2015). */
     findings: Pick<ProviderSyncFindingService, 'raise' | 'resolveOfEvent' | 'resolveCompetitionValuesExceptOfProvider'>;

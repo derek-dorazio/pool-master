@@ -19,8 +19,8 @@ import {
   BackgroundJobQueue,
   BackgroundJobRunner,
   JobItemQueues,
+  JobItemWait,
   PermanentBackgroundJobError,
-  RunAgainLater,
   type BackgroundJobPayload,
   type JobItemAnswer,
   type JobItemContext,
@@ -28,6 +28,7 @@ import {
 } from '../../../packages/core-api/src/modules/background-jobs';
 import { fakeLogger, loggedEntries } from '../../support/fake-logger';
 import { inMemoryBackgroundJobs, jobHandlers, TEST_JOB_START, testJobStarts, type InMemoryBackgroundJobs } from '../../support/in-memory-background-jobs';
+import type { UnitOfWork } from '@poolmaster/shared/db';
 import { passThroughUnitOfWork } from '../../support/unit-of-work';
 import { enqueueOne } from '../../support/enqueue-one';
 import { backgroundJobTypeDefinitions } from '../../support/background-job-type-definitions';
@@ -54,6 +55,25 @@ function contests(count: number): JobItemRequest[] {
   return Array.from({ length: count }, (_, index) => ({ subject: { kind: BackgroundJobSubjectKind.CONTEST, id: contestId(index + 1) }, name: `Pool ${String(index + 1)}` }));
 }
 
+/** A unit of work that runs its work at once and records how each unit ended: 'committed', or the name of the error that undid it. */
+function recordingUnitOfWork(): { unitOfWork: UnitOfWork; ends: string[] } {
+  const ends: string[] = [];
+  const unitOfWork: UnitOfWork = {
+    ...passThroughUnitOfWork,
+    run: async (work) => {
+      try {
+        const result = await work();
+        ends.push('committed');
+        return result;
+      } catch (err) {
+        ends.push(err instanceof Error ? err.constructor.name : 'unknown');
+        throw err;
+      }
+    },
+  };
+  return { unitOfWork, ends };
+}
+
 function clock() {
   let now = START;
   return { now: () => new Date(now), advance: (ms: number) => { now += ms; } };
@@ -67,6 +87,7 @@ function setup(options: {
   close?: Handler['close'];
   itemConcurrency?: number;
   concurrency?: number;
+  unitOfWork?: UnitOfWork;
 } = {}) {
   const time = clock();
   const jobs = inMemoryBackgroundJobs(time.now);
@@ -83,7 +104,7 @@ function setup(options: {
     backgroundJobTypeDefinitions,
     tuning: { ...TEST_JOB_RUNNER_TUNING, ...(options.itemConcurrency !== undefined && { itemConcurrency: options.itemConcurrency }), ...(options.concurrency !== undefined && { concurrency: options.concurrency }) },
     starts: testJobStarts,
-    unitOfWork: passThroughUnitOfWork,
+    unitOfWork: options.unitOfWork ?? passThroughUnitOfWork,
     jobs,
     handlers,
     abandonedRuns: { failRunsOfJob: () => Promise.resolve(0) },
@@ -290,7 +311,7 @@ describe('a job with items: an item that waits (#4552)', () => {
     const context = setup({ items: contests(2), item: async (_payload, item) => {
       if (item.name !== 'Pool 2') return { changedCount: 1 };
       asked += 1;
-      return asked === 1 ? new RunAgainLater(until, 'waits on final box scores') : { changedCount: 2 };
+      return asked === 1 ? new JobItemWait(until, 'waits on final box scores', { endsAt: new Date(START + 24 * 60 * MINUTE), failsWith: 'Final box scores never arrived' }) : { changedCount: 2 };
     } });
     await context.queueSettle();
 
@@ -310,7 +331,7 @@ describe('a job with items: an item that waits (#4552)', () => {
 
   it('queues the jobs an item answers, with its wait or with its count', async () => {
     const context = setup({ items: contests(2), item: async (_payload, item) => (item.name === 'Pool 1'
-      ? new JobItemQueues([context.seed.request(BackgroundJobType.RELEASE_SPORT_EVENT, { sportEventId: contestId(901) }, { dedupeKey: null })], new RunAgainLater(new Date(START + MINUTE), 'waits'))
+      ? new JobItemQueues([context.seed.request(BackgroundJobType.RELEASE_SPORT_EVENT, { sportEventId: contestId(901) }, { dedupeKey: null })], new JobItemWait(new Date(START + MINUTE), 'waits', { endsAt: new Date(START + 24 * 60 * MINUTE), failsWith: 'Final box scores never arrived' }))
       : new JobItemQueues([context.seed.request(BackgroundJobType.RELEASE_SPORT_EVENT, { sportEventId: contestId(902) }, { dedupeKey: null })], { changedCount: 1 })) });
     await context.queueSettle();
 
@@ -321,23 +342,35 @@ describe('a job with items: an item that waits (#4552)', () => {
     expect(itemNamed(context.jobs, 'Pool 2')).toMatchObject({ status: JobItemStatus.SUCCEEDED, changedCount: 1 });
   });
 
-  it('ends a wait by the item\'s own answer: an item that fails for good once its bound has passed ends its job, which waits no longer', async () => {
-    const bound = START + 24 * 60 * MINUTE;
-    const context = setup({ items: contests(1), item: async () => {
-      if (context.time.now().getTime() >= bound) throw new PermanentBackgroundJobError('Final box scores never arrived');
-      return new RunAgainLater(new Date(context.time.now().getTime() + 12 * 60 * MINUTE), 'waits on final box scores');
-    } });
+  it('fails an item for good with its wait\'s words once the wait reaches its stated end, keeping nothing that try wrote or queued, and ends its job, which waits no longer', async () => {
+    const context = setup({ items: contests(1), item: async () => new JobItemQueues(
+      [context.seed.request(BackgroundJobType.RELEASE_SPORT_EVENT, { sportEventId: contestId(903) }, { dedupeKey: null })],
+      new JobItemWait(new Date(context.time.now().getTime() + 12 * 60 * MINUTE), 'waits on final box scores', { endsAt: new Date(START + 24 * 60 * MINUTE), failsWith: 'Final box scores never arrived' }),
+    ) });
     await context.queueSettle();
 
     await context.runner.drain();
     context.time.advance(12 * 60 * MINUTE);
     await context.runner.drain();
     expect(settleJob(context.jobs).status).toBe(BackgroundJobStatus.RUNNING);
+    const queuedWhileWaiting = context.releases.mock.calls.length;
     context.time.advance(12 * 60 * MINUTE);
     await context.runner.drain();
 
     expect(itemNamed(context.jobs, 'Pool 1')).toMatchObject({ status: JobItemStatus.FAILED, attempts: 1, lastError: 'Final box scores never arrived' });
     expect(settleJob(context.jobs)).toMatchObject({ status: BackgroundJobStatus.FAILED, lastError: 'Not one item was done: 1 failed, the first Pool 1: Final box scores never arrived' });
+    // The try that reached the end queued nothing: each earlier wait queued its one job.
+    expect([queuedWhileWaiting, context.releases.mock.calls.length]).toEqual([2, 2]);
+  });
+
+  it('never looks again later than a wait\'s end: a wait asking for a time past it is due at the end', async () => {
+    const endsAt = new Date(START + 10 * MINUTE);
+    const context = setup({ items: contests(1), item: async () => new JobItemWait(new Date(START + 60 * MINUTE), 'waits', { endsAt, failsWith: 'It never came' }) });
+    await context.queueSettle();
+
+    await context.runner.drain();
+
+    expect(itemNamed(context.jobs, 'Pool 1')).toMatchObject({ status: JobItemStatus.QUEUED, attempts: 0, runAt: endsAt });
   });
 });
 
@@ -445,6 +478,57 @@ describe('a job with items: a task that stops part way (#4552)', () => {
 });
 
 describe('a job with items: slots and tasks (#4552)', () => {
+  it('throws an item\'s whole unit of work away, its writes and the jobs it queued with it, when its try outlived its lease and another task claimed the item', async () => {
+    const units = recordingUnitOfWork();
+    const lease = TEST_JOB_RUNNER_TUNING.leaseMs;
+    const context = setup({ items: contests(1), unitOfWork: units.unitOfWork, item: async () => {
+      // The try runs past its lease, and another task claims the item before this one writes its end.
+      context.time.advance(lease);
+      await context.jobs.items.claimDue({ now: context.time.now(), limit: 1, leaseUntil: new Date(context.time.now().getTime() + lease) });
+      return new JobItemQueues([context.seed.request(BackgroundJobType.RELEASE_SPORT_EVENT, { sportEventId: contestId(904) }, { dedupeKey: null })], { changedCount: 1 });
+    } });
+    await context.queueSettle();
+
+    await context.runner.drain();
+
+    // The unit holding the handler's work, the queued job and the mark ended in the lost claim, so the database keeps none of it.
+    expect(units.ends.filter((end) => end !== 'committed')).toEqual(['ClaimLostError']);
+    expect(itemNamed(context.jobs, 'Pool 1')).toMatchObject({ status: JobItemStatus.RUNNING, attempts: 2 });
+    expect(settleJob(context.jobs).status).toBe(BackgroundJobStatus.RUNNING);
+    expect(context.logger.warn).toHaveBeenCalledWith(expect.objectContaining({ action: 'backgroundJobs.item.claimLost' }), expect.any(String));
+  });
+
+  it('throws a close\'s whole unit of work away, the handler\'s close writes with it, when its try outlived its lease and another task claimed the job', async () => {
+    const units = recordingUnitOfWork();
+    const lease = TEST_JOB_RUNNER_TUNING.leaseMs;
+    const context = setup({ items: contests(1), unitOfWork: units.unitOfWork, close: async () => {
+      // The close runs past its lease, and another task claims the job for its close before this one writes the end.
+      context.time.advance(lease);
+      await context.jobs.claimDue({ now: context.time.now(), limit: 1, leaseUntil: new Date(context.time.now().getTime() + lease) });
+    } });
+    await context.queueSettle();
+
+    await context.runner.drain();
+
+    expect(units.ends.filter((end) => end !== 'committed')).toEqual(['ClaimLostError']);
+    // The job is the other task's to end: this try wrote no end on it.
+    expect(settleJob(context.jobs)).toMatchObject({ status: BackgroundJobStatus.RUNNING, step: BackgroundJobStep.CLOSE, attempts: 2 });
+  });
+
+  it('fails a job for good, saving no item, when its list names one subject twice', async () => {
+    const [pool] = contests(1);
+    const context = setup({ items: [expectDefined(pool), { ...expectDefined(pool), name: 'Pool 1 again' }] });
+    await context.queueSettle();
+
+    await context.runner.drain();
+
+    expect(context.jobs.itemRows).toEqual([]);
+    const job = settleJob(context.jobs);
+    expect(job.status).toBe(BackgroundJobStatus.FAILED);
+    expect(job.lastError).toContain('names a subject more than once');
+    expect(context.item).not.toHaveBeenCalled();
+  });
+
   it('never runs one item twice or closes twice when two runners work the same job at once', async () => {
     const context = setup({ items: contests(40), itemConcurrency: 4 });
     const second = context.runnerOver();

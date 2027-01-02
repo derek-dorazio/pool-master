@@ -28,7 +28,8 @@ import { type AutoReleaseCheck, type BackgroundJobOutcome, type BackgroundJobReq
 import {
   CodedError, BackgroundJobType, BackgroundJobSubjectKind,
   hasGoLiveWaitEnded,
-  hasFinalBoxScoreWaitEnded,
+  finalBoxScoreWaitEndsAt,
+  goLiveWaitEndsAt,
   CONTEST_GOES_LIVE_FROM,
   NOT_BEGUN_CONTEST_STATUSES,
   CONTEST_STATUS_MOVES,
@@ -54,7 +55,7 @@ import type { ProviderSyncFindingService } from '../ingestion/findings/provider-
 import { ContestLifecycle } from '../contests/contest-lifecycle';
 import type { SettleSlotContestsJobPayload } from '../contests/settle-slot-job-requests';
 import type { ContestSettlementSummary } from '../contests/contest-settlement-service';
-import { JobItemQueues, type JobItemAnswer, type JobItemContext } from '../background-jobs/job-with-items';
+import { JobItemQueues, JobItemWait, type JobItemAnswer, type JobItemContext } from '../background-jobs/job-with-items';
 import type { JobRequests } from '../background-jobs/background-job-queue';
 import { PermanentBackgroundJobError } from '../background-jobs/background-job-runner';
 import { settleGameContestJob, type SettleGameContestJobPayload, type SettleGameContestsJobPayload } from '../contests/settle-game-job-requests';
@@ -332,9 +333,9 @@ export class EventLifecycleService {
    *   otherwise it raises CONTEST_NOT_LIVE_AT_SETTLE, asks for a go-live job and looks again in
    *   `goLiveRecheckMs`. Once live it settles; a contest that reached a status never settled
    *   settles nothing and is done; one still expected to go live when the wait ends
-   *   (`hasGoLiveWaitEnded`, from the slot's finish) fails, "The contest never went live".
+   *   (`goLiveWaitEndsAt`, from the slot's finish) fails, "The contest never went live".
    * - Its Games' final box scores (#2670), for a contest picking players. Once the stats are in it
-   *   settles; when the wait ends (`hasFinalBoxScoreWaitEnded`, from when the item was listed) it
+   *   settles; when the wait ends (`finalBoxScoreWaitEndsAt`, from when the item was listed) it
    *   fails, "Final box scores never arrived".
    *
    * A cancelled slot waits for no go-live (it voids its contests, live or not), and neither does a
@@ -354,9 +355,10 @@ export class EventLifecycleService {
       : this.settlement.contestSettlement.settleContest(contestId, { settleAt }));
     let settled = await settle();
     if (settled.notLive && sportEventId !== null) {
-      if (hasGoLiveWaitEnded(settleAt, now)) throw new PermanentBackgroundJobError('The contest never went live');
+      // The wait's stated end, which the runner holds: a contest still expected to go live then fails.
+      const goLiveWait = { endsAt: goLiveWaitEndsAt(settleAt), failsWith: 'The contest never went live' };
       if (await this.settlement.activeJobs.hasActiveJob({ type: BackgroundJobType.ACTIVATE_EVENT_CONTESTS, sportEventId, now })) {
-        return new RunAgainLater(now, `contest ${contestId} is not live yet; its go-live job runs or is due`);
+        return new JobItemWait(now, `contest ${contestId} is not live yet; its go-live job runs or is due`, goLiveWait);
       }
       // No go-live job is left. One that ended since the contest was read may have taken it live
       // (a go-live job's row leaves RUNNING only after its write), so the contest is read again.
@@ -366,7 +368,7 @@ export class EventLifecycleService {
         await this.raiseContestNotLiveAtSettle(sportEventId);
         return new JobItemQueues(
           [activateEventContestsJob(this.settlement.jobs, sportEventId)],
-          new RunAgainLater(new Date(now.getTime() + this.goLiveRecheckMs), `contest ${contestId} is not live yet`),
+          new JobItemWait(new Date(now.getTime() + this.goLiveRecheckMs), `contest ${contestId} is not live yet`, goLiveWait),
         );
       }
     }
@@ -374,8 +376,10 @@ export class EventLifecycleService {
     // unseen stats, and a root admin is told meanwhile.
     const { waiting } = settled;
     if (waiting !== null) {
-      if (hasFinalBoxScoreWaitEnded(context.listedAt, now)) throw new PermanentBackgroundJobError('Final box scores never arrived');
-      return new JobItemQueues(waiting.readJobs, new RunAgainLater(waiting.recheckAt, `contest ${contestId} waits on final box scores`));
+      return new JobItemQueues(waiting.readJobs, new JobItemWait(waiting.recheckAt, `contest ${contestId} waits on final box scores`, {
+        endsAt: finalBoxScoreWaitEndsAt(context.listedAt),
+        failsWith: 'Final box scores never arrived',
+      }));
     }
     return { changedCount: settled.slotsSettled + (settled.completed ? 1 : 0) };
   }

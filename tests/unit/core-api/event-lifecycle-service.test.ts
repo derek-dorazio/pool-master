@@ -27,7 +27,7 @@ import {
 import { testDomainEvents } from '../../support/domain-events';
 import type { SportEventChangedNotice } from '../../../packages/core-api/src/modules/notifications/contest-notices';
 import { eventChangedJob, recordingSportEventChangedNotice } from '../../support/sport-event-changed-notice';
-import { BackgroundJobQueue, JobItemQueues, PermanentBackgroundJobError } from '../../../packages/core-api/src/modules/background-jobs';
+import { BackgroundJobQueue, JobItemQueues, JobItemWait, PermanentBackgroundJobError } from '../../../packages/core-api/src/modules/background-jobs';
 import type { ContestSettlementService, ContestSettlementSummary } from '../../../packages/core-api/src/modules/contests/contest-settlement-service';
 import { inMemoryBackgroundJobs, SYSTEM_START, testCurrentJobStart, calledVia, viaJobHandler } from '../../support/in-memory-background-jobs';
 import { buildContest, buildCoveredSlot } from '../../factories';
@@ -553,7 +553,7 @@ describe('EventLifecycleService — one contest\'s item of the job that settles 
     clockAt = now;
     const answer = await lifecycleService(contests, completedEvent(), fakeLogger(), jobs, settlement).settleSlotContest(payload(), item(), { listedAt });
 
-    expect(answer).toEqual(new RunAgainLater(now, 'contest contest-1 is not live yet; its go-live job runs or is due'));
+    expect(answer).toEqual(new JobItemWait(now, 'contest contest-1 is not live yet; its go-live job runs or is due', { endsAt: new Date(settleAt.getTime() + DAY_MS), failsWith: 'The contest never went live' }));
     expect(hasActiveJob.mock.calls).toEqual([[{ type: BackgroundJobType.ACTIVATE_EVENT_CONTESTS, sportEventId: 'sport-event-1', now }]]);
     expect(settlement.settleContestOnceLive).toHaveBeenCalledTimes(1);
     expect(contests.contests.moveStatus).not.toHaveBeenCalled();
@@ -571,7 +571,7 @@ describe('EventLifecycleService — one contest\'s item of the job that settles 
     clockAt = now;
     const answer = await lifecycleService(contests, completedEvent(), fakeLogger(), jobs, settlement).settleSlotContest(payload(), item(), { listedAt });
 
-    expect(answer).toEqual(new JobItemQueues([activateJob], new RunAgainLater(new Date(now.getTime() + 60_000), 'contest contest-1 is not live yet')));
+    expect(answer).toEqual(new JobItemQueues([activateJob], new JobItemWait(new Date(now.getTime() + 60_000), 'contest contest-1 is not live yet', { endsAt: new Date(settleAt.getTime() + DAY_MS), failsWith: 'The contest never went live' })));
     expect(contests.contests.moveStatus).not.toHaveBeenCalled();
     expect(contests.findings.raise).toHaveBeenCalledWith([expect.objectContaining({
       kind: ProviderSyncFindingKind.CONTEST_NOT_LIVE_AT_SETTLE,
@@ -596,20 +596,20 @@ describe('EventLifecycleService — one contest\'s item of the job that settles 
     expect(contests.findings.raise).not.toHaveBeenCalled();
   });
 
-  it('fails the item for good, "The contest never went live", once the go-live wait has ended with the contest still expected to go live, and not a moment before (#2927)', async () => {
+  it('states the end of its go-live wait, a day after the slot finished whenever it is asked, and the words the item fails with then, "The contest never went live" (#2927)', async () => {
     const settlement = fakeSettlement();
     settlement.settleContestOnceLive.mockResolvedValue(NOT_LIVE);
     const jobs = startedJobs();
     jest.spyOn(jobTableOf(jobs), 'hasActiveJob').mockResolvedValue(true);
     const service = lifecycleService(contestDeps(), completedEvent(), fakeLogger(), jobs, settlement);
 
-    clockAt = new Date(settleAt.getTime() + DAY_MS - 1);
-    await expect(service.settleSlotContest(payload(), item(), { listedAt })).resolves.toBeInstanceOf(RunAgainLater);
-    clockAt = new Date(settleAt.getTime() + DAY_MS);
-    const failed = service.settleSlotContest(payload(), item(), { listedAt });
+    clockAt = new Date(settleAt.getTime() + 5_000);
+    const early = await service.settleSlotContest(payload(), item(), { listedAt });
+    clockAt = new Date(settleAt.getTime() + DAY_MS + 5_000);
+    const late = await service.settleSlotContest(payload(), item(), { listedAt });
 
-    await expect(failed).rejects.toBeInstanceOf(PermanentBackgroundJobError);
-    await expect(failed).rejects.toThrow('The contest never went live');
+    // The runner holds the end (`JobItemWait`): the handler states it and never throws for it.
+    expect([early, late].map((wait) => wait instanceof JobItemWait && wait.bound)).toEqual([{ endsAt: new Date(settleAt.getTime() + DAY_MS), failsWith: 'The contest never went live' }, { endsAt: new Date(settleAt.getTime() + DAY_MS), failsWith: 'The contest never went live' }]);
   });
 
   it('queues the box score reads it waits on and looks again when they are due, settling nothing, while a contest picking players waits on its Games\' final box scores (#2670)', async () => {
@@ -620,21 +620,18 @@ describe('EventLifecycleService — one contest\'s item of the job that settles 
     clockAt = new Date(listedAt.getTime() + 60_000);
     const answer = await lifecycleService(contestDeps(), completedEvent(), fakeLogger(), startedJobs(), settlement).settleSlotContest(payload(), item(), { listedAt });
 
-    expect(answer).toEqual(new JobItemQueues([BOX_SCORE_READ], new RunAgainLater(recheckAt, 'contest contest-1 waits on final box scores')));
+    expect(answer).toEqual(new JobItemQueues([BOX_SCORE_READ], new JobItemWait(recheckAt, 'contest contest-1 waits on final box scores', { endsAt: new Date(listedAt.getTime() + DAY_MS), failsWith: 'Final box scores never arrived' })));
   });
 
-  it('fails the item for good, "Final box scores never arrived", once the box score wait has ended counted from the item\'s listing, and not a moment before (#2670)', async () => {
+  it('states the end of its box score wait, a day after the item was listed and not after the slot finished, and the words the item fails with then, "Final box scores never arrived" (#2670)', async () => {
     const settlement = fakeSettlement();
     settlement.settleContestOnceLive.mockResolvedValue({ contestId: 'contest-1', slotsSettled: 0, standingsUpserted: 0, completed: false, waiting: { games: 1, recheckAt: new Date('2026-06-01T22:00:00.000Z'), readJobs: [BOX_SCORE_READ] }, notLive: false });
     const service = lifecycleService(contestDeps(), completedEvent(), fakeLogger(), startedJobs(), settlement);
 
-    clockAt = new Date(listedAt.getTime() + DAY_MS - 1);
-    await expect(service.settleSlotContest(payload(), item(), { listedAt })).resolves.toBeInstanceOf(JobItemQueues);
-    clockAt = new Date(listedAt.getTime() + DAY_MS);
-    const failed = service.settleSlotContest(payload(), item(), { listedAt });
+    clockAt = new Date(listedAt.getTime() + DAY_MS + 5_000);
+    const answer = await service.settleSlotContest(payload(), item(), { listedAt });
 
-    await expect(failed).rejects.toBeInstanceOf(PermanentBackgroundJobError);
-    await expect(failed).rejects.toThrow('Final box scores never arrived');
+    expect(answer instanceof JobItemQueues && answer.end instanceof JobItemWait && answer.end.bound).toEqual({ endsAt: new Date(listedAt.getTime() + DAY_MS), failsWith: 'Final box scores never arrived' });
   });
 
   it('settles a contest covering a finished slot no event plays as it stands, live or still open, waiting on no go-live job, since none can take it live (#2644, #3625)', async () => {

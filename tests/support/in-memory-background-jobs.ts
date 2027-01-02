@@ -43,7 +43,7 @@ export function inMemoryBackgroundJobs(now: () => Date = () => new Date()): InMe
   function markClaimed(claim: BackgroundJobClaim, changes: Partial<InMemoryBackgroundJobs['rows'][number]>): boolean {
     const row = rows.find((candidate) => candidate.id === claim.id);
     if (!row) throw new Error(`No background job ${claim.id}`);
-    if (row.status !== BackgroundJobStatus.RUNNING || row.attempts !== claim.attempts) return false;
+    if (row.status !== BackgroundJobStatus.RUNNING || row.attempts !== claim.attempts || row.step !== claim.step) return false;
     Object.assign(row, changes);
     return true;
   }
@@ -214,7 +214,7 @@ export function inMemoryBackgroundJobs(now: () => Date = () => new Date()): InMe
     deleteClaimed: (claim) => {
       const row = rows.find((candidate) => candidate.id === claim.id);
       if (!row) throw new Error(`No background job ${claim.id}`);
-      if (row.status !== BackgroundJobStatus.RUNNING || row.attempts !== claim.attempts) return Promise.resolve(false);
+      if (row.status !== BackgroundJobStatus.RUNNING || row.attempts !== claim.attempts || row.step !== claim.step) return Promise.resolve(false);
       rows.splice(rows.indexOf(row), 1);
       return Promise.resolve(true);
     },
