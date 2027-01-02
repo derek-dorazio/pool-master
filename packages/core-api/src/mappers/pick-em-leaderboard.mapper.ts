@@ -78,6 +78,7 @@ export function toPickEmBoard(model: PickEmLeaderboardModel): PickEmBoard {
   return {
     contestId: model.contestId,
     contestStatus: model.contestStatus,
+    entryCount: model.entries.length,
     standsLevel: model.standsLevel,
     currentWeekId: model.currentWeekId,
     mode: model.mode,

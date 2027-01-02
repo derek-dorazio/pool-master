@@ -253,6 +253,10 @@ describe('areMatchPicksRevealed — who may see one game\'s pick', () => {
     expect(areMatchPicksRevealed(PickWindow.UNTIL_EVENT_START, active, weekUnderway, sundayGame, NOW)).toBe(true);
     expect(areMatchPicksRevealed(PickWindow.UNTIL_EVENT_START, active, weekAhead, game(-1), NOW)).toBe(false);
   });
+
+  it('reveals nothing for a contest type that has no picks, even once its contest is completed', () => {
+    expect(areMatchPicksRevealed(null, { status: ContestStatus.COMPLETED, drawnAt: undefined }, weekUnderway, thursdayGame, NOW)).toBe(false);
+  });
 });
 
 describe('contestCutoff — where a contest\'s window closes', () => {

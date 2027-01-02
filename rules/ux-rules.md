@@ -463,8 +463,8 @@ administration area (root admin included), reusing the same shared components.
    7 days as the API reads them. Its overrides tab joins them with the
    override work.
    A sport league's page under Sports is a record page: its second row is the
-   way back to Sports, then its views (Events, Participants, Activity, Contest
-   templates, Structure). An event's page is the same, with its way back to
+   way back to Sports, then its views (Events, Participants, Season,
+   Definitions, Contest templates, Activity). An event's page is the same, with its way back to
    its sport league's Events (#1866, #1890). A view carries no count of failed
    jobs: the Activity grid under it shows them.
    Each page in an area opens with one `PageHeader`
@@ -573,8 +573,10 @@ administration area (root admin included), reusing the same shared components.
    §2): its filter ticks values, matching exactly, and it sorts in that order. Numbers sit
    right-aligned in even-width figures. A date column states its direction (past, future or
    both), which decides its quick list, and its format (month as a word, the default, or as a
-   number); dates follow the member's locale, zone and clock, padded so the rows line up, and a
-   date range shows both ends with both years. A line above the grid names each filter in force
+   number); dates follow the member's locale, zone and clock, and a date range shows both ends
+   with both years. Only a grid pads a date's parts ("Jan 09, 2027"), so its rows line up.
+   Anywhere else a date reads as words do, "Jan 9, 2027", and a time names its zone,
+   "Jan 9, 2027, 8:00 PM EST". The shared pieces write both; a page formats neither. A line above the grid names each filter in force
    with Clear all filters.
 8. **Summary first.** A landing page leads with what needs the member now (the
    next contest to enter, with its cutoff), then live standings, then their own
@@ -818,8 +820,8 @@ administration area (root admin included), reusing the same shared components.
     content holds the page's level 1 title. Its baseline,
     `scripts/titled-tile-baseline.json`, lists the member and event pages still waiting for their cleanup and only ever
     shrinks; a new titled tile fails. Billing and site admin are not in it.
-    Commissioner tools has one exception, `contests/contest-status-card.tsx`,
-    the contest lifecycle panel that #1609 replaces; no other Commissioner
+    Commissioner tools has one exception, `contests/components/lifecycle-panel.tsx`,
+    the panel at the top of Manage contest; no other Commissioner
     tools file may be added.
 
     Pages never draw their own rounded box (#1591). A box that holds content

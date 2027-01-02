@@ -1,14 +1,15 @@
 import { displayString } from '@poolmaster/contract/display-strings';
+import { pathTo } from '@/features/app-shell/navigation/pages';
 import type { SquadYearHistoryDto } from '@/lib/api';
-import { buildLeagueCupSquadPath } from '@/features/leagues/league-routing';
 import { SectionCard, SectionEmpty, SectionRow, SectionRows, useDisplayPreferences } from '@/features/shared/ui';
-import { describeMovement } from './cup-view';
+import type { ChampionshipYearView } from './championship-year-page';
 import { describeSquadCup } from './squad-year-view';
-import { useChampionshipsRoute } from './use-championships-route';
 
 /** A team's place in each cup on show in one year (#4122), each opening its points in that cup. */
-export function TeamYearCupsSection({ cups, squadId }: { cups: SquadYearHistoryDto['cups']['places']; squadId: string }) {
-  const { leagueCode, year } = useChampionshipsRoute();
+export function TeamYearCupsSection({ cups, leagueCode, squadId, year }: ChampionshipYearView & {
+  cups: SquadYearHistoryDto['cups']['places'];
+  squadId: string;
+}) {
   const { locale } = useDisplayPreferences();
   return (
     <SectionCard headingLevel={3} title={displayString('page.championships.yearCups')}>
@@ -16,11 +17,12 @@ export function TeamYearCupsSection({ cups, squadId }: { cups: SquadYearHistoryD
         <SectionRows testId="team-year-cups">
           {cups.map((cup) => (
             <SectionRow
-              facts={cup.standing.movement === null ? describeSquadCup(cup, locale) : `${describeSquadCup(cup, locale)} · ${describeMovement(cup.standing.movement).label}`}
+              facts={describeSquadCup(cup, locale)}
               key={cup.cupId}
               name={cup.name}
               testId={`team-year-cup-${cup.cupId}`}
-              to={buildLeagueCupSquadPath(leagueCode, year, cup.cupId, squadId)}
+              to={pathTo('cupSquadPoints', { leagueCode, year, cupId: cup.cupId, squadId })}
+              value={cup.standing.movement === null ? undefined : { kind: 'movement', places: cup.standing.movement }}
             />
           ))}
         </SectionRows>

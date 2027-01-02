@@ -4,7 +4,9 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { ChampionshipYearAdminDto } from '@/lib/api';
+import { displayPreferencesOf, formatDateTimeDisplay } from '@/features/shared/ui';
 import { bindApiMocks } from '@/test/msw-api';
+
 import { RootAdminChampionshipYearsPage } from './root-admin-championship-years-page';
 
 // /manage/sports/championship-years (#2666): the global championship years, read-only, each row
@@ -16,6 +18,7 @@ const mocks = vi.hoisted(() => ({
 
 bindApiMocks(mocks);
 
+const NO_PREFERENCES = displayPreferencesOf(null);
 const LIVE_ID = '00000000-0000-4000-8000-0000000000b1';
 const LEAGUE_ID = '00000000-0000-4000-8000-0000000000b2';
 
@@ -35,11 +38,11 @@ const SETTLED_YEAR: ChampionshipYearAdminDto = {
   waitingOn: [],
 };
 
-function renderPage() {
+function renderPage(address = '/manage/sports/championship-years') {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   return render(
     <QueryClientProvider client={queryClient}>
-      <MemoryRouter initialEntries={['/manage/sports/championship-years']}>
+      <MemoryRouter initialEntries={[address]}>
         <RootAdminChampionshipYearsPage />
       </MemoryRouter>
     </QueryClientProvider>,
@@ -53,10 +56,10 @@ describe('RootAdminChampionshipYearsPage', () => {
     mocks.listPlatformChampionshipYears.mockResolvedValue({ data: { championshipYears: [OPEN_YEAR, SETTLED_YEAR] } });
     renderPage();
 
-    const open = await screen.findByTestId('root-admin-championship-year-2026');
+    const open = await screen.findByTestId('root-admin-championship-years-row-2026');
     expect(within(open).getByText('In progress')).toBeInTheDocument();
     expect(within(open).getByText('1')).toBeInTheDocument();
-    const settled = screen.getByTestId('root-admin-championship-year-2025');
+    const settled = screen.getByTestId('root-admin-championship-years-row-2025');
     expect(within(settled).getByText('Final')).toBeInTheDocument();
     expect(within(settled).getByText('0')).toBeInTheDocument();
     expect(screen.getByRole('heading', { level: 1, name: 'Championship years' })).toBeInTheDocument();
@@ -66,10 +69,11 @@ describe('RootAdminChampionshipYearsPage', () => {
     mocks.listPlatformChampionshipYears.mockResolvedValue({ data: { championshipYears: [OPEN_YEAR] } });
     renderPage();
 
-    await userEvent.click(await screen.findByTestId('root-admin-championship-year-2026'));
+    await userEvent.click(await screen.findByTestId('root-admin-championship-years-row-2026'));
     const dialog = await screen.findByTestId('root-admin-championship-year-dialog');
-    expect(within(dialog).getByTestId('root-admin-championship-year-dialog-status')).toHaveTextContent('In progress');
-    expect(within(dialog).getByTestId('root-admin-championship-year-dialog-settled')).toHaveTextContent('Not yet');
+    expect(dialog).toHaveTextContent('Championship year 2026');
+    expect(within(dialog).getByText('In progress')).toBeInTheDocument();
+    expect(within(dialog).getByText('Not yet')).toBeInTheDocument();
     const waiting = within(dialog).getByTestId(`root-admin-championship-year-dialog-waiting-${LIVE_ID}`);
     expect(waiting).toHaveTextContent('Super Bowl pool');
     expect(waiting).toHaveTextContent('Office League');
@@ -84,16 +88,42 @@ describe('RootAdminChampionshipYearsPage', () => {
     mocks.listPlatformChampionshipYears.mockResolvedValue({ data: { championshipYears: [{ ...OPEN_YEAR, settlesAt: null, waitingOn: [] }] } });
     renderPage();
 
-    await userEvent.click(await screen.findByTestId('root-admin-championship-year-2026'));
+    await userEvent.click(await screen.findByTestId('root-admin-championship-years-row-2026'));
     const dialog = await screen.findByTestId('root-admin-championship-year-dialog');
-    expect(within(dialog).getByTestId('root-admin-championship-year-dialog-settles')).toHaveTextContent('Not known yet');
+    expect(within(dialog).getByText('Not known yet')).toBeInTheDocument();
     expect(within(dialog).queryByTestId('root-admin-championship-year-dialog-waiting')).not.toBeInTheDocument();
+  });
+
+  it('shows when a settled year settles and was settled, in the list and in its dialog', async () => {
+    mocks.listPlatformChampionshipYears.mockResolvedValue({ data: { championshipYears: [SETTLED_YEAR] } });
+    renderPage();
+
+    const row = await screen.findByTestId('root-admin-championship-years-row-2025');
+    expect(row).toHaveTextContent(/Feb 1[01], 2026.*Feb 1[01], 2026/);
+    await userEvent.click(row);
+    const dialog = await screen.findByTestId('root-admin-championship-year-dialog');
+    expect(within(dialog).getByText(formatDateTimeDisplay(SETTLED_YEAR.settlesAt, NO_PREFERENCES))).toBeInTheDocument();
+    expect(within(dialog).getByText(formatDateTimeDisplay(SETTLED_YEAR.settledAt, NO_PREFERENCES))).toBeInTheDocument();
+  });
+
+  it('opens the year a link names', async () => {
+    mocks.listPlatformChampionshipYears.mockResolvedValue({ data: { championshipYears: [OPEN_YEAR, SETTLED_YEAR] } });
+    renderPage('/manage/sports/championship-years?platformChampionshipYears-row=2025');
+
+    expect(await screen.findByTestId('root-admin-championship-year-dialog')).toHaveTextContent('Championship year 2025');
+  });
+
+  it('opens nothing for a link to a year that is not there', async () => {
+    mocks.listPlatformChampionshipYears.mockResolvedValue({ data: { championshipYears: [OPEN_YEAR] } });
+    renderPage('/manage/sports/championship-years?platformChampionshipYears-row=1999');
+    await screen.findByTestId('root-admin-championship-years-row-2026');
+    expect(screen.queryByTestId('root-admin-championship-year-dialog')).not.toBeInTheDocument();
   });
 
   it('says the years could not be loaded when the request fails', async () => {
     mocks.listPlatformChampionshipYears.mockResolvedValue({ error: { message: 'boom' } });
     renderPage();
 
-    expect(await screen.findByText(/could not load the championship years|boom/)).toBeInTheDocument();
+    expect(await screen.findByText(/could not load the championship years/)).toBeInTheDocument();
   });
 });

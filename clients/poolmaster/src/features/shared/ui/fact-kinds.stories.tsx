@@ -3,6 +3,7 @@ import { ContestStatus, PickOutcome } from "@poolmaster/contract";
 import { DataGrid } from "./data-grid";
 import { PeekCard } from "./details-peek";
 import { FactValue, type Fact } from "./fact-kinds";
+import { LinedUpDates } from "./lined-up-dates";
 import { SimpleTable, TableBody, TableCell, TableRow } from "./simple-table";
 import { TeamLine } from "./team-line";
 import type { GalleryMeta } from "../../../../.storybook/inventory";
@@ -23,10 +24,14 @@ const FACTS: readonly Fact[] = [
   { kind: "status", enumName: "ContestStatus", value: ContestStatus.ACTIVE },
   { kind: "figure", text: "T2" },
   { kind: "figure", text: null },
+  { kind: "movement", places: 2 },
+  { kind: "movement", places: -1 },
+  { kind: "movement", places: 0 },
   { kind: "team", name: "Gonzaga", outcome: PickOutcome.PENDING, seed: 3 },
   { kind: "team", name: "Duke", outcome: PickOutcome.CORRECT, seed: 1 },
   { kind: "team", name: "Houston", outcome: PickOutcome.BUSTED },
   { kind: "team", name: null },
+  { kind: "name", detail: { kind: "text", isProblem: true, text: "Email bounced. Check the address." }, name: "sam@example.com" },
   {
     kind: "name",
     detail: { kind: "text", text: "Birdie Bandits" },
@@ -46,7 +51,7 @@ const meta = {
       {
         piece: { FactValue },
         kind: "primitive",
-        job: "Draws one fact by its kind (text, yes or no, date, time left, status, figure, picked team, name): the one place a kind gets its look. A kind is added here once, never drawn by the piece that shows it.",
+        job: "Draws one fact by its kind (text, yes or no, date, time left, status, figure, movement, picked team, name): the one place a kind gets its look. The line under a name or a text is muted, or in the danger tone when the API says it is a problem: a sentence that names the problem, never a bare value turned red; a state with a badge is a status. A kind is added here once, never drawn by the piece that shows it.",
         useWhen: "A shared piece takes facts as data and has to draw them, as DataGrid's cells do. A labelledDate shows its day and time; `shows: \"month\"` is only for a date whose day does not matter to the reader, such as how long someone has been a member, never for one they act on or plan by.",
         notWhen: [
           { when: "it is a page, which gives its facts to the shared piece that shows them", use: { DataGrid } },
@@ -66,9 +71,26 @@ export const EveryKind: Story = {
     <SimpleTable>
       <TableBody>
         {FACTS.map((fact) => (
-          <TableRow key={JSON.stringify([fact.kind, "text" in fact ? fact.text : "", "name" in fact ? fact.name : "", "blank" in fact, "shows" in fact])}>
+          <TableRow key={JSON.stringify([fact.kind, "text" in fact ? fact.text : "", "name" in fact ? fact.name : "", "blank" in fact, "shows" in fact, "places" in fact ? fact.places : ""])}>
             <TableCell>{fact.kind}</TableCell>
             <TableCell><FactValue fact={fact} /></TableCell>
+          </TableRow>
+        ))}
+      </TableBody>
+    </SimpleTable>
+  ),
+};
+
+/** A date in a line of words, and in a grid, which pads each part so its rows line up. `DataGrid` provides that to its cells; a page has no way to ask for it. */
+export const DatesInALineAndInAGrid: Story = {
+  render: () => (
+    <SimpleTable>
+      <TableBody>
+        {FACTS.filter((fact) => (fact.kind === "date" || fact.kind === "datetime" || fact.kind === "dateRange") && fact.value !== null).map((fact) => (
+          <TableRow key={fact.kind}>
+            <TableCell>{fact.kind}</TableCell>
+            <TableCell><FactValue fact={fact} /></TableCell>
+            <TableCell><LinedUpDates.Provider value><FactValue fact={fact} /></LinedUpDates.Provider></TableCell>
           </TableRow>
         ))}
       </TableBody>

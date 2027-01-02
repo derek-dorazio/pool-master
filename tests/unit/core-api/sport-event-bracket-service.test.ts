@@ -17,7 +17,7 @@ import { expectDefined } from '../../support/expect-defined';
 import { InMemorySportEvents, NO_BRACKET_SEATS, UNCONTENDED_EVENT_ROWS, NO_HELD_MATCHES, UTC_BRACKET_LOCK_RULE, NO_PICKS_ON_EVENT } from '../../support/in-memory-sport-events';
 import { eventLiveStandingsJob } from '../../support/live-standings-jobs';
 import { eventPagesClearJob } from '../../support/event-pages-jobs';
-import { eventLocksRefreshJob, remindersRecheckJob, slotDatesRefreshJob, slotTiebreakersRefreshJob } from '../../support/slot-tiebreaker-jobs';
+import { eventDerivationsRefreshJob, remindersRecheckJob } from '../../support/slot-tiebreaker-jobs';
 import { DomainEventType } from '../../../packages/core-api/src/modules/domain-events';
 import { RecordingDomainEvents } from '../../support/recording-domain-events';
 import { recordingDerivations } from '../../support/event-derivations';
@@ -754,11 +754,11 @@ describe('SportEventBracketService — leaderboard rebuild (#1466)', () => {
   }
   const mark = (context: ReturnType<typeof setup>) => ({ jobs: context.store.backgroundJobs.length, woken: context.domainEvents.changedSportEventIds.length });
   /**
-   * A write of the event's games also runs its slots' tiebreaker rule again (#2048) and dates its
-   * slots from their Games (#2689); the results step then gives the event a new results version
+   * A write of the event's games also works out its slots' dates, locks and tiebreaker games again
+   * by one job (#4550); the results step then gives the event a new results version
    * with its board rebuild (#3113). The event pages are cleared too, as their offers count the games (#3896).
    */
-  const gamesWritten = (sportEventId: string) => ({ jobs: [remindersRecheckJob(sportEventId, adminStart()), eventPagesClearJob(adminStart()), slotDatesRefreshJob(sportEventId, adminStart()), eventLocksRefreshJob(sportEventId, adminStart()), slotTiebreakersRefreshJob(sportEventId, adminStart()), eventLiveStandingsJob(sportEventId, adminStart())], woken: [sportEventId] });
+  const gamesWritten = (sportEventId: string) => ({ jobs: [remindersRecheckJob(sportEventId, adminStart()), eventPagesClearJob(adminStart()), eventDerivationsRefreshJob(sportEventId, adminStart()), eventLiveStandingsJob(sportEventId, adminStart())], woken: [sportEventId] });
 
   it('writes the event\'s rebuild and tiebreaker jobs with a loaded bracket and with a match edit, waking the runner after each', async () => {
     const context = setup();

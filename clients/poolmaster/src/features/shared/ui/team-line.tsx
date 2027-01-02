@@ -32,7 +32,9 @@ const MARK_CLASS_NAMES: Record<TeamLineMark, string> = {
 /**
  * One team on one line of a bracket (#1753): its seed in a navy square, its name, and once its
  * game is decided a green ✓ or a red ✗ with the name struck through and the real winner in grey.
- * A name too long for its line is cut short and shown whole on hover. The line saves nothing: a
+ * A name too long for its line is cut short and shown whole on hover. On a phone a line that is
+ * pressed (inside a `PickChoice`, or with `opens`) is a 44px tap target and wraps its names,
+ * since a phone has no hover. The line saves nothing: a
  * line the entry can still pick is what is inside a `PickChoice`, and a line given `opens` is a
  * button that only opens its chooser.
  */
@@ -50,22 +52,28 @@ export function TeamLine({
     "flex h-7 w-full min-w-0 items-center gap-1 rounded-md border bg-card px-1.5 text-xs",
     isMirrored && "flex-row-reverse text-right",
     isOpen ? "border-dashed text-muted-foreground" : MARK_CLASS_NAMES[mark],
+    // Pressed on a phone (`rules/ux-rules.md` §3): inside a pick choice here, and as its own button below.
+    "max-sm:[[data-pick-choice]_&]:h-auto max-sm:[[data-pick-choice]_&]:min-h-11 max-sm:[[data-pick-choice]_&]:py-1 max-sm:[[data-pick-choice]_&]:leading-tight",
+  );
+  const nameClassName = cn(
+    "min-w-0 truncate max-sm:[[data-pick-choice]_&]:whitespace-normal max-sm:[[data-pick-choice]_&]:break-words",
+    opens && "max-sm:whitespace-normal max-sm:break-words",
   );
   const content = (
     <>
       {seed === null || isOpen ? null : <SeedChip seed={seed} />}
-      <span className={cn("min-w-0 truncate", mark === "wrong" && "line-through")} title={name}>{name}</span>
+      <span className={cn(nameClassName, mark === "wrong" && "line-through")} title={name}>{name}</span>
       {mark === "right" ? <Check aria-label={displayString('page.shared.teamLineRight')} className="shrink-0" size={12} strokeWidth={3} /> : null}
       {mark === "wrong" ? <X aria-label={displayString('page.shared.teamLineWrong')} className="shrink-0" size={12} strokeWidth={3} /> : null}
       {mark === "wrong" && actualName ? (
-        <span className="min-w-0 truncate font-normal text-muted-foreground" data-actual="" title={actualName}>{actualName}</span>
+        <span className={cn(nameClassName, "font-normal text-muted-foreground")} data-actual="" title={actualName}>{actualName}</span>
       ) : null}
     </>
   );
   if (opens) {
     return (
       <button
-        className={cn(buttonVariants({ size: "xs", variant: "secondary" }), lineClassName, "justify-start font-normal normal-case tracking-normal hover:bg-muted/40", isMirrored && "justify-start")}
+        className={cn(buttonVariants({ size: "xs", variant: "secondary" }), lineClassName, "max-sm:h-auto max-sm:min-h-11 max-sm:py-1 max-sm:leading-tight justify-start font-normal normal-case tracking-normal hover:bg-muted/40", isMirrored && "justify-start")}
         data-mark={isOpen ? undefined : mark}
         data-mirrored={isMirrored || undefined}
         data-open={isOpen || undefined}

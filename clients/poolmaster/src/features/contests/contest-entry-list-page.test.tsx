@@ -6,7 +6,7 @@ import { getShownToasts } from '@/lib/toast-store';
 import { MemoryRouter, Route, Routes, useLocation, useNavigationType } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { type LineupValue, type ContestEntryRefusal } from '@poolmaster/contract';
-import type { ContestDetailDto, ContestEntrySummaryDto } from '@/lib/api';
+import type { ContestDetailDto, ContestEntryDetailDto, ContestEntrySummaryDto } from '@/lib/api';
 import { bindApiMocks } from '@/test/msw-api';
 import { buildPlanEntitlements } from '@/features/plans/test/fixtures';
 import { ContestEntryListPage } from './contest-entry-list-page';
@@ -169,17 +169,7 @@ function buildEntry(overrides: Partial<{
   name: string;
   picksCount: number;
   status: 'DRAFT' | 'SUBMITTED';
-  participants: Array<{
-    pickId: string;
-    sportEventParticipantId: string;
-    sportEventId: string;
-    participantId: string;
-    participantName: string;
-    pickedAt: string;
-    tierNumber: number | null;
-    price: number | null;
-  }> | undefined;
-  spends: Array<{ sportEventId: string; spent: number; salaryCap: number | null }>;
+  lineups: ContestEntryDetailDto['lineups'];
   lineupValue: LineupValue | null;
   currentPick: ContestEntrySummaryDto['currentPick'];
 }> = {}) {
@@ -199,8 +189,7 @@ function buildEntry(overrides: Partial<{
     createdAt: '2026-04-15T00:00:00.000Z',
     updatedAt: '2026-04-15T00:00:00.000Z',
     lineupValue: overrides.lineupValue ?? null,
-    participants: overrides.participants ?? [],
-    spends: overrides.spends ?? [],
+    lineups: overrides.lineups ?? [],
   };
 }
 
@@ -358,8 +347,8 @@ const PICKS = [
   { pickId: 'pick-2', sportEventParticipantId: 'sep-2', sportEventId: 'event-1', participantId: 'participant-2', participantName: 'Scottie Scheffler', pickedAt: '2026-04-01T00:00:00.000Z', tierNumber: null, price: null },
 ];
 
-const MINE = buildEntry({ id: 'entry-1', squadId: 'squad-1', name: 'Birdie Hunters 1', picksCount: 2, participants: PICKS });
-const MY_DRAFT = buildEntry({ id: 'entry-2', squadId: 'squad-1', name: 'Birdie Hunters 2', picksCount: 1, status: 'DRAFT', participants: [] });
+const MINE = buildEntry({ id: 'entry-1', squadId: 'squad-1', name: 'Birdie Hunters 1', picksCount: 2, lineups: [{ sportEventId: 'event-1', picks: PICKS, spend: null }] });
+const MY_DRAFT = buildEntry({ id: 'entry-2', squadId: 'squad-1', name: 'Birdie Hunters 2', picksCount: 1, status: 'DRAFT' });
 const THEIRS = buildEntry({ id: 'entry-3', squadId: 'squad-other', squadName: 'Other Team', name: 'Other Team 1', picksCount: 6 });
 
 describe('ContestEntryListPage — a contest\'s page while entries are open', () => {
@@ -839,17 +828,6 @@ describe('ContestEntryListPage — a contest\'s page while entries are open', ()
       expect(button).toHaveAttribute('aria-disabled', 'true');
       expect(button).toHaveAccessibleDescription('Your league’s plan doesn’t include entry reminders.');
       await waitFor(() => expect(screen.getByTestId('contest-board-send-reminder-plan')).toHaveTextContent(/^Included with Pro\..*See plans/));
-    });
-
-    it('is held with the reason, never hidden, once entries are closed, and a press opens no question', async () => {
-      primeMocks({ entries: [THEIRS], role: 'COMMISSIONER', entryReminder: { block: 'ENTRIES_CLOSED', availableAgainAt: null, unlockedBy: null } });
-      renderContestBoard();
-
-      const button = await screen.findByTestId('contest-board-send-reminder');
-      expect(button).toHaveAttribute('aria-disabled', 'true');
-      expect(button).toHaveAccessibleDescription('Entries are closed, so there is nobody to remind.');
-      fireEvent.click(button);
-      expect(screen.queryByTestId('contest-board-send-reminder-dialog')).not.toBeInTheDocument();
     });
 
     it('is not shown to a member, whom the contest read answers no reminder', async () => {

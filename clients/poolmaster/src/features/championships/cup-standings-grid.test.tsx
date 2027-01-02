@@ -34,9 +34,9 @@ describe('CupStandingsGrid', () => {
   it('shows each squad\'s movement since the latest counted contest', () => {
     renderGrid();
 
-    expect(screen.getByLabelText('Up 2 places')).toHaveTextContent('▲2');
-    expect(screen.getByLabelText('No movement yet')).toHaveTextContent('–');
-    expect(screen.getByLabelText('Down 1 place')).toHaveTextContent('▼1');
+    expect(screen.getByRole('cell', { name: 'Up 2 places' })).toHaveTextContent('▲2');
+    expect(screen.getByRole('cell', { name: 'No movement yet' })).toHaveTextContent('–');
+    expect(screen.getByRole('cell', { name: 'Down 1 place' })).toHaveTextContent('▼1');
   });
 
   it('leaves movement out for a season that is over', () => {

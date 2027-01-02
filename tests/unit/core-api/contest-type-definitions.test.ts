@@ -5,7 +5,7 @@ import {
   ContestFormat,
   ContestType,
   LeaderboardKind,
-  LineupValue,
+  LineupValue, PickWindow,
   TiebreakerKind,
   isPredictionContestType,
   isRosterContestType,
@@ -130,6 +130,15 @@ describe('the contest type definitions, read through their reader', () => {
 
   it('voids a pick on a postponed or moved game in pick\'em and survivor only, as a bracket\'s postponed game is still played', () => {
     expect(new Set(typesWith((definition) => definition.voidsPicksOfUnplayedGames))).toEqual(new Set([ContestType.PICK_EM, ContestType.SURVIVOR]));
+  });
+
+  it('closes each pick at its own game\'s start in pick\'em and survivor, closes every other type\'s picks together at the event\'s start, and gives squares, which has no picks, no window', () => {
+    expect(new Set(typesWith((definition) => definition.pickWindow === PickWindow.UNTIL_MATCH_START))).toEqual(new Set([ContestType.PICK_EM, ContestType.SURVIVOR]));
+    expect(typesWith((definition) => definition.pickWindow === null)).toEqual([ContestType.SQUARES]);
+  });
+
+  it('carries an entry\'s earlier weeks into this one in survivor only, as a pick\'em week stands alone', () => {
+    expect(typesWith((definition) => definition.readsEarlierWeeks)).toEqual([ContestType.SURVIVOR]);
   });
 
   it('narrows a definition to a roster type or a prediction type by its format, and squares to neither', () => {

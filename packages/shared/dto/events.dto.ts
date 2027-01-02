@@ -240,7 +240,7 @@ export const UpdateSportEventRequestSchema = z.object({
   venue: z.string().nullable().optional().describe('On an event its league\'s sync keeps, a correction of the feed\'s venue, or a fill where it sends none (#3285); null clears it on an event made by hand that no provider feeds, whose venue is the admin\'s (#3870), and is refused on any other (422 ADMIN_OVERRIDE_REMOVE_TO_CLEAR: remove the override instead).'),
   location: z.string().nullable().optional().describe('null clears it.'),
   autoLifecycleEnabled: z.boolean().optional(),
-  note: z.string().min(1).optional().describe('Why a root admin changes the name or venue of an event its league\'s sync keeps: recorded on the override that holds the value over the feed. Required only when one of them changes there (422 ADMIN_OVERRIDE_NOTE_REQUIRED); an event made by hand that no provider feeds needs none, its name and venue being the admin\'s (#3870).'),
+  note: z.string().trim().min(1).optional().describe('Why a root admin changes the name or venue of an event its league\'s sync keeps: recorded on the override that holds the value over the feed. Required only when one of them changes there (422 ADMIN_OVERRIDE_NOTE_REQUIRED); an event made by hand that no provider feeds needs none, its name and venue being the admin\'s (#3870).'),
 }).describe('Changes to an event; omitted fields are left alone. Its dates are its Season slots\', so none is here.');
 export type UpdateSportEventRequest = z.infer<typeof UpdateSportEventRequestSchema>;
 

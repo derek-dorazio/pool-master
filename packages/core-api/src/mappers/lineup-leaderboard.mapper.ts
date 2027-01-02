@@ -25,8 +25,10 @@ export function toLineupBoard(model: ContestLeaderboardModel): LineupBoard {
     contestId: model.contestId,
     contestStatus: model.contestStatus,
     events: model.events.map(toContestLeaderboardEvent),
+    entryCount: model.entries.length,
     standsLevel: model.standsLevel,
     sportEventId: model.sportEventId,
+    contestSeasonSlotId: model.contestSeasonSlotId,
     countingRule: model.countingRule,
     currentRound: model.currentRound,
     entries: markSharedPlaces(model.entries).map(({ entryId, entryName, squadId, squadName, position, tied, displayPosition, podiumPlace, score }) => ({

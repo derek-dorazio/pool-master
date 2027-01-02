@@ -42,6 +42,15 @@ export class PrismaContestEntryStandingRepository implements ContestEntryStandin
     return row === null ? null : toStandingResult(row);
   }
 
+  async findPlacesOfEntries(contestEntryIds: readonly string[]): Promise<number[]> {
+    const rows = await this.prisma.contestEntryStanding.findMany({
+      where: { contestEntryId: { in: [...contestEntryIds] }, position: { not: null } },
+      orderBy: { position: 'asc' },
+      select: { position: true },
+    });
+    return rows.flatMap(({ position }) => position ?? []);
+  }
+
   async findSettledChampionOfEntry(contestEntryId: string): Promise<SettledChampion | null> {
     const row = await this.prisma.contestEntryBracketStanding.findFirst({
       where: { standing: { contestEntryId }, championPick: { settledResult: { not: null } } },

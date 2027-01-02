@@ -4,12 +4,13 @@
  *
  * `PredictionService` is the one shared handler. It owns what every prediction type does the same
  * way: auth and entry ownership, which games an event has, that a pick names a team in its game,
- * the week's draft and submitted status, and persistence. An engine supplies its pick window, which
- * teams each game offers the entry, the rules on the values a pick carries, and on a week that may
- * be submitted.
+ * the week's draft and submitted status, and persistence. An engine is code only: which teams
+ * each game offers the entry, the rules on the values a pick carries, and on a week that may be
+ * submitted. A value that is true of a type (when its picks close, whether earlier weeks bear on
+ * this one) is a fact of its `ContestTypeDefinition`.
  */
 
-import { compareMatchPlaces, type ContestScoring, type ContestRules, type PredictionContestType, type SportEventRoundMatchResults, type SportEventRoundMatchStructure, type SurvivorWeekOutcome, type PickWindow, type PredictionIssueKind } from '@poolmaster/shared/domain';
+import { compareMatchPlaces, type ContestScoring, type ContestRules, type SportEventRoundMatchResults, type SportEventRoundMatchStructure, type SurvivorWeekOutcome, type PredictionIssueKind } from '@poolmaster/shared/domain';
 import type { BracketScore, FedSeat, PredictedSides } from '../../scoring-families/head-to-head/bracket-picks';
 import type { ReseedBye } from '../../events/bracket-reseed';
 
@@ -43,7 +44,7 @@ export type PickIssue = Exclude<PredictionIssue, { kind: typeof PredictionIssueK
 
 /**
  * What the entry's earlier weeks leave it for this one (#719): the teams it has used, by
- * participant, and whether it is already out. Read only for an engine that `readsEarlierWeeks`.
+ * participant, and whether it is already out. Read only for a contest type that `readsEarlierWeeks`.
  */
 export interface PredictionSeason {
   /** The teams, by participant, the entry picked in the other weeks it submitted, each to the week (its covered slot) it was picked in. */
@@ -95,13 +96,13 @@ export interface ResolvedPicks<Pick extends WeekPrediction> {
 /** How an entry's picks score against the results so far: its points and each pick's outcome. */
 export type PicksScore = BracketScore;
 
-export interface PredictionEngine {
-  readonly contestType: PredictionContestType;
-  /** When a pick closes and is revealed to the league: at its game's kickoff, or at the event's start. */
-  readonly pickWindow: PickWindow;
-  /** Whether the week's rules read the entry's earlier weeks of the contest (survivor's used teams and elimination). */
-  readonly readsEarlierWeeks: boolean;
+/** An engine whose every member is a function: a member that is data fails to compile here, and belongs on `ContestTypeDefinition` (#4573). */
+type CodeOnly<Engine extends Record<keyof Engine, (...input: never[]) => unknown>> = Engine;
 
+/** What differs in code between the prediction contest types: functions only, one engine a type (`getPredictionEngine`). */
+export type PredictionEngine = CodeOnly<PredictionEngineFunctions>;
+
+interface PredictionEngineFunctions {
   /**
    * The order the pick screen lists a week's games in (#3140), which the API sends and a client
    * keeps: a bracket by its place (round, then match), a weekly pool by kickoff, then place.

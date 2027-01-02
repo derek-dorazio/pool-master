@@ -61,6 +61,18 @@ type Story = StoryObj<typeof meta>;
 /** A small table; `isHighlighted` marks the viewer's row. */
 export const Default: Story = {};
 export const Compact: Story = { args: { density: "compact" } };
+/** A group that folds and says its own status: a season's phases. */
+export const GroupStatus: Story = {
+  render: () => (
+    <SimpleTable>
+      <TableBody>
+        <TableGroupRow colSpan={2} isOpen={false} label="Preseason" onToggle={() => undefined} status={{ enum: "SeasonCompetitionStatus", value: "COMPLETED" }} />
+        <TableGroupRow colSpan={2} label="Regular season" onToggle={() => undefined} status={{ enum: "SeasonCompetitionStatus", value: "IN_PROGRESS" }} />
+        <TableRow><TableCell>Sep 10 to Sep 14</TableCell><TableCell>Week 1</TableCell></TableRow>
+      </TableBody>
+    </SimpleTable>
+  ),
+};
 export const Inverse: Story = {
   args: { surface: "inverse" },
   decorators: [(Story) => <div className="bg-surface-inverse p-4"><Story /></div>],

@@ -29,6 +29,7 @@ import { dateSyncedSlot } from '../../support/test-slots';
 import { UpcomingStartsService } from '../../../packages/core-api/src/modules/ingestion/upcoming-starts-service';
 import { FED_FACTS } from '../../support/fed-facts';
 import { adaptersOver, seedUnit } from '../../support/adapters-over';
+import { writtenRowsOf } from '../../support/feed-rows';
 
 /** The seeded BALLDONTLIE Provider row the syncs' findings are raised under (#3406). */
 let PROVIDER_ROW_ID: string;
@@ -400,7 +401,7 @@ describe('Provider game slate (#1728)', () => {
     const { event, externalId, game } = await syncedWeek();
     const { providerGames } = integrationSportEventServices();
     const sync = (games: ProviderScheduledGame[]) => providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games });
-    const rowsOf = (written: Awaited<ReturnType<typeof sync>>) => written.writeDiagnostics.rows.map(({ entityType, disposition, externalId: gameExternalId, before, after }) => ({
+    const rowsOf = (written: Awaited<ReturnType<typeof sync>>) => writtenRowsOf(written.writeDiagnostics).map(({ entityType, disposition, externalId: gameExternalId, before, after }) => ({
       entityType, disposition, externalId: gameExternalId, before: before?.['scheduledDate'], after: after?.['scheduledDate'],
     }));
 
@@ -431,7 +432,7 @@ describe('Provider game slate (#1728)', () => {
 
     const dropped = await sync([game('g1', 'Bears', 'Lions', 0)]);
 
-    const rows = dropped.writeDiagnostics.rows.map(({ disposition, externalId: gameExternalId, before }) => [disposition, gameExternalId, before?.['scheduledDate']]);
+    const rows = writtenRowsOf(dropped.writeDiagnostics).map(({ disposition, externalId: gameExternalId, before }) => [disposition, gameExternalId, before?.['scheduledDate']]);
     expect(rows).toEqual(expect.arrayContaining([
       [SyncWriteDisposition.CREATED, 'g1', undefined],
       [SyncWriteDisposition.DELETED, 'g1', KICKOFF.toISOString()],
@@ -891,7 +892,7 @@ describe('Provider game slate (#1728)', () => {
       const listed = new Map<string, ProviderScheduledGame[]>();
       beforeAll(() => getProviderRegistry().register(fakeSportDataProvider({
         providerCode: PROVIDER,
-        getEventDetails: (eventId) => Promise.resolve({ providerCode: PROVIDER, externalId: eventId, sport: Sport.FOOTBALL, idKind: ProviderEventIdKind.EVENT, name: 'Playoffs', startDate: KICKOFF, providerSlots: [], participants: [], games: listed.get(eventId) ?? [] }),
+        getEventDetails: (eventId) => Promise.resolve({ failedRows: [], providerCode: PROVIDER, externalId: eventId, sport: Sport.FOOTBALL, idKind: ProviderEventIdKind.EVENT, name: 'Playoffs', startDate: KICKOFF, providerSlots: [], participants: [], games: listed.get(eventId) ?? [] }),
       })));
       const read = (sportEventId: string, viewer: Parameters<typeof get>[1]) => get(`/api/v1/events/${sportEventId}/unplaced-games`, viewer);
 
@@ -1211,7 +1212,7 @@ describe('Provider game slate (#1728)', () => {
     // That sync, reading the same games again (no further document), links the final's Game and gives it its kickoff and lock.
     await providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games: slate });
     // Game 1's kickoff is its match's (`gameKickoffOf`); the lock follows it in the event's lock refresh, as for any kickoff.
-    await integrationLockTimes().refreshEventLocks([event.id]);
+    await integrationLockTimes().refreshHeldEventLocks([event.id], []);
     expect(await finalGame()).toEqual({ locksAt: expect.any(Date), match: { scheduledDate: finalKickoff }, providerMappings: [{ externalId: 'f1' }] });
   });
 
@@ -1246,7 +1247,7 @@ describe('Provider game slate (#1728)', () => {
 
     // That sync reads the provider's field, which lists the final again under a new id, between the corrected teams.
     await providerGames.syncGames({ sportEventId: event.id, providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, externalId, games: [...semifinals, { ...series('f2', 1, 4), scheduledAt: timed(reissuedKickoff) }] });
-    await integrationLockTimes().refreshEventLocks([event.id]);
+    await integrationLockTimes().refreshHeldEventLocks([event.id], []);
     expect(await finalGame()).toEqual({ locksAt: expect.any(Date), match: { scheduledDate: reissuedKickoff }, providerMappings: [{ externalId: 'f2' }] });
   });
 
@@ -1547,7 +1548,7 @@ describe('Provider game slate (#1728)', () => {
       expect([final.scheduledDate, final.scheduledDatePrecision, final.sides.map((side) => side.sportEventParticipantId)]).toEqual([FINAL_KICKOFF, 'DATE_TIME', [null, null]]);
       // The teamless game's id is not mapped: the vendor may list the final under a new id once its teams are known.
       expect(final.games.flatMap((game) => game.providerMappings)).toEqual([]);
-      await integrationLockTimes().refreshEventLocks([event.id]);
+      await integrationLockTimes().refreshHeldEventLocks([event.id], []);
       const [finalGame] = (await finalOf(event.id)).games;
       expect(finalGame.locksAt).not.toBeNull();
       const choices = await integrationEventGames(getAppPrisma()).squaresGameChoices(event.id, new Date());

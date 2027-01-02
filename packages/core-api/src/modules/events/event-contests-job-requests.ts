@@ -61,7 +61,7 @@ export const timeOpenedContestGoLiveHandler: DomainEventHandler<typeof DomainEve
 
 /**
  * Locks set or moved (#3078): a contest goes live at its lock, so the go-live job works out its
- * time again. The lock-time job says so in the write that moves them; a feed's status, a slot's
+ * time again. The lock-time writer says so in the write that moves them; a feed's status, a slot's
  * start or a scored period takes no contest live.
  */
 export const timeMovedLocksGoLiveHandler: DomainEventHandler<typeof DomainEventType.CONTEST_LOCKS_MOVED> = {
