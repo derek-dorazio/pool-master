@@ -19,7 +19,12 @@ export const TOOLS_PAGES = {
     menuTitle: 'page.pageNames.championshipSettingsInMenu',
   },
   eventEmails: { path: `${TOOLS}/event-emails/edit`, guard: 'commissioner', title: 'page.pageNames.eventEmails' },
-  leaguePlan: { path: `${TOOLS}/plan`, guard: 'commissioner', title: 'page.pageNames.leaguePlan' },
+  leaguePlan: {
+    path: `${TOOLS}/plan`,
+    guard: 'commissioner',
+    title: 'page.pageNames.leaguePlan',
+    purpose: "A commissioner sees the league's plan and what it uses of it, compares every plan, moves the league to another, and sees the league's payments.",
+  },
   leagueStatus: {
     path: `${TOOLS}/status`,
     guard: 'commissioner',
