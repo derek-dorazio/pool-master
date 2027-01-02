@@ -1,18 +1,14 @@
-import { enumLabel } from '@poolmaster/contract/display-strings';
 import { useState } from 'react';
-import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { EmailTemplateStatus, type EmailTemplateKey } from '@poolmaster/contract';
-import { Button, Checkbox, DetailEditModal, EnumBadge, Notice, showToast, Text, type Fact } from '@/features/shared/ui';
+import type { EmailTemplateKey } from '@poolmaster/contract';
+import { displayString, enumLabel } from '@poolmaster/contract/display-strings';
+import { FormDialog } from '@/features/shared/ui';
 import type { EmailConfig, SystemEmailDto } from '@/lib/api';
-import { extractErrorMessage } from '@/lib/errors';
-import { emailSendResultToast } from './email-send-result';
-import type { EmailSettingsGroup } from './use-email-settings-form';
-import { SettingsSaveError } from './settings-save-error';
-import { planText, SYSTEM_EMAIL_LABELS } from './system-email-labels';
+import { saveEmailStatusWrite, settingsSave } from './settings-write';
 import { SystemEmailPreviewDialog } from './system-email-preview-dialog';
-import { useSendLatestToMe } from './use-system-emails';
-import { useSettingsGroupForm } from './use-settings-group-form';
+import type { EmailSettingsGroup } from './use-email-settings-form';
+import { useSettingsGroupQuery } from './use-settings-groups';
+import { useSystemEmailsQuery } from './use-system-emails';
 
 type SwitchableKey = keyof EmailConfig['templates'];
 
@@ -21,128 +17,39 @@ function isSwitchable(templateKey: EmailTemplateKey, templates: EmailConfig['tem
   return Object.hasOwn(templates, templateKey);
 }
 
-const StatusFormSchema = z.object({ on: z.boolean() });
-type StatusFormValues = z.infer<typeof StatusFormSchema>;
-
-const TEST_ID = 'root-admin-system-email-dialog';
-const SEND_TO_ME = 'Send me this email';
+const statusSchema = z.object({ on: z.boolean() });
 
 /**
- * One system email's dialog (#1872), on the shared `DetailEditModal`: who gets it, when, its plan,
- * status and sends, with Preview and Send me this email between Close and Edit, both disabled
- * until a send keeps its content. Edit changes its status only, through its switch in the email
- * settings; an email with no switch (Always on) has no Edit. Preview opens the latest send in a
- * dialog of its own, and closing it comes back here.
+ * What a row of the system emails opens (#1872): the form that turns the email on or off. An email
+ * with no switch is always on and has nothing to change, so its row opens its latest send instead. A link naming
+ * no email opens nothing.
  */
-export function SystemEmailDialog({ email, group, onClose }: { email: SystemEmailDto; group: EmailSettingsGroup; onClose: () => void }) {
-  const [mode, setMode] = useState<'view' | 'edit'>('view');
-  const [previewing, setPreviewing] = useState(false);
-  const { templateKey } = email;
-  const label = SYSTEM_EMAIL_LABELS[templateKey];
-  const name = enumLabel('EmailTemplateKey', templateKey);
-  const switchKey = isSwitchable(templateKey, group.value.templates) ? templateKey : null;
-  const toForm = (value: EmailConfig): StatusFormValues => ({ on: switchKey === null ? true : value.templates[switchKey] });
-  const settings = useSettingsGroupForm({
-    group,
-    resolver: zodResolver(StatusFormSchema),
-    toForm,
-    toValue: (values: StatusFormValues): EmailConfig => (switchKey === null
-      ? group.value
-      : { ...group.value, templates: { ...group.value.templates, [switchKey]: values.on } }),
-  });
-  const sendToMe = useSendLatestToMe();
+export function SystemEmailDialog({ templateKey, onClose }: { templateKey: string; onClose: () => void }) {
+  // poolmaster-allow-list-lookup: one row per system email, a couple of dozen
+  const email = useSystemEmailsQuery().data?.find((each) => each.templateKey === templateKey);
+  const group = useSettingsGroupQuery('EMAIL_CONFIG').data;
+  if (!email || !group) return null;
+  const key = email.templateKey;
+  return isSwitchable(key, group.value.templates)
+    ? <StatusDialog email={email} group={group} onClose={onClose} switchKey={key} />
+    : <SystemEmailPreviewDialog email={email} onClose={onClose} />;
+}
 
-  if (previewing) {
-    return <SystemEmailPreviewDialog email={email} onClose={() => setPreviewing(false)} />;
-  }
-
-  const hasPreview = email.previewSentAt !== null;
-  const canEdit = switchKey !== null && email.status !== EmailTemplateStatus.ALWAYS_ON;
-  const cancelEdit = () => {
-    settings.saveMutation.reset();
-    setMode('view');
-  };
-  const dismiss = mode === 'edit' ? cancelEdit : onClose;
-  const facts: Fact[] = [
-    { id: 'audience', label: 'Audience', value: enumLabel('EmailAudience', label.audience), testId: `${TEST_ID}-audience` },
-    { id: 'when', label: 'When', value: label.when, testId: `${TEST_ID}-when` },
-    { id: 'plan', label: 'Plan', value: planText(email.planStartsAt), testId: `${TEST_ID}-plan` },
-    { id: 'status', label: 'Status', value: <EnumBadge enum="EmailTemplateStatus" value={email.status} />, testId: `${TEST_ID}-status` },
-    { id: 'sent', label: 'Sent (30 days)', value: email.sentLast30Days, testId: `${TEST_ID}-sent` },
-    ...(hasPreview ? [] : [{
-      id: 'preview',
-      label: 'Preview',
-      value: email.lastSentAt === null ? 'Not sent yet' : 'None kept from the last 30 days',
-      testId: `${TEST_ID}-not-sent`,
-    }]),
-  ];
-
+function StatusDialog({ email, group, onClose, switchKey }: { email: SystemEmailDto; group: EmailSettingsGroup; onClose: () => void; switchKey: SwitchableKey }) {
+  // The version the form opened with, which its save is checked against.
+  const [opened] = useState(group);
   return (
-    <DetailEditModal
-      editLabel="Turn on or off"
-      facts={facts}
-      isPending={settings.saveMutation.isPending}
-      mode={mode}
-      onCancel={dismiss}
-      onCancelEdit={cancelEdit}
-      onEdit={canEdit
-        ? () => {
-          settings.saveMutation.reset();
-          settings.form.reset(toForm(group.value));
-          setMode('edit');
-        }
-        : undefined}
-      onOpenChange={(isOpen) => {
-        if (!isOpen) dismiss();
-      }}
-      onSave={() => void settings.form.handleSubmit((values) => settings.saveMutation.mutate(values, { onSuccess: () => setMode('view') }))()}
+    <FormDialog
+      description={opened.value.enabled ? undefined : displayString('page.rootAdmin.emailOffNote')}
+      fields={(field) => [field.yesNo('on', { label: displayString('page.rootAdmin.emailSendThis') })]}
+      onClose={onClose}
       open
-      pendingLabel="Saving..."
-      saveLabel="Save"
-      testId={TEST_ID}
-      title={mode === 'edit' ? `${name} · Edit` : name}
-      viewActions={(
-        <>
-          <Button data-testid={`${TEST_ID}-preview`} disabled={!hasPreview} onClick={() => setPreviewing(true)} type="button" variant="secondary">
-            Preview
-          </Button>
-          <Button
-            data-testid={`${TEST_ID}-send-to-me`}
-            disabled={!hasPreview || sendToMe.isPending}
-            onClick={() => sendToMe.mutate(templateKey, {
-              onSuccess: (result) => showToast(emailSendResultToast(SEND_TO_ME, result)),
-              onError: (error) => showToast({
-                title: SEND_TO_ME,
-                description: extractErrorMessage(error, { fallback: 'We could not send you this email.' }),
-                tone: 'danger',
-              }),
-            })}
-            type="button"
-            variant="secondary"
-          >
-            {sendToMe.isPending ? 'Sending...' : SEND_TO_ME}
-          </Button>
-        </>
-      )}
-    >
-      <div className="space-y-4">
-        {group.value.enabled ? null : (
-          <Notice data-testid={`${TEST_ID}-email-off`} tone="warning">
-            &quot;Send system email&quot; is off in Email settings, so no email is sent whatever its status.
-          </Notice>
-        )}
-        <label className="flex items-center gap-2">
-          <Checkbox data-testid={`${TEST_ID}-status-on`} {...settings.form.register('on')} />
-          <Text>On: send this email</Text>
-        </label>
-        <SettingsSaveError
-          conflicted={settings.conflicted}
-          error={settings.saveMutation.error}
-          fallback="We could not save this email's status."
-          onLoadLatest={settings.loadLatest}
-          testId={`${TEST_ID}-error`}
-        />
-      </div>
-    </DetailEditModal>
+      request={({ on }) => settingsSave(opened, { ...opened.value, templates: { ...opened.value.templates, [switchKey]: on } })}
+      schema={statusSchema}
+      testId="root-admin-system-email"
+      title={enumLabel('EmailTemplateKey', email.templateKey)}
+      values={{ on: opened.value.templates[switchKey] }}
+      write={saveEmailStatusWrite}
+    />
   );
 }
