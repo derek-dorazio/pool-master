@@ -6,7 +6,7 @@
  * (`HistoryContest`).
  */
 
-import type { ContestType, EventNameFields, TrophyKey } from '../domain';
+import type { ContestType, ContestTypeDefinition, EventNameFields, TrophyKey } from '../domain';
 
 /**
  * A final contest named with its entry counts and nothing about who won it: a row of a year's
@@ -20,6 +20,8 @@ export interface FinishedContest {
   contestId: string | null;
   name: string;
   contestType: ContestType;
+  /** What its contest type is. */
+  typeDefinition: ContestTypeDefinition;
   /** The sports league its events are in, such as "PGA Tour". */
   sportLeagueName: string;
   /** When it went final: its end, or for a contest with no end the time it settled. */

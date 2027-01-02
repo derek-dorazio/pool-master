@@ -7,6 +7,7 @@ import { ContestType, TemplateCoverageMode, trophyKeyOf, type TrophyKeySource } 
 import type { HistoryContest, HistoryContestTrophy } from '@poolmaster/shared/db';
 import { buildPerpetualTrophies, plateWinnersOf } from '../../../packages/core-api/src/modules/history/perpetual-trophies';
 import { buildHistoryContest as contest } from '../../support/in-memory-championship';
+import { typeDefinitionOf } from '../../support/contest-type-definitions';
 
 /** A contest's 1st places, read with every finish. */
 const winnersOf = (row: HistoryContest) => row.finishes.filter((finish) => finish.place === 1).map((finish) => finish.squadId);
@@ -20,7 +21,7 @@ function shape(trophies: ReturnType<typeof buildPerpetualTrophies<HistoryContest
 const source = (overrides: Partial<TrophyKeySource> = {}): TrophyKeySource => ({
   templateId: 'masters-tiered',
   coverageMode: TemplateCoverageMode.ONE_SLOT,
-  contestType: ContestType.TIERED,
+  typeDefinition: typeDefinitionOf(ContestType.TIERED),
   slotDefinitions: [{ id: 'masters', awardsTrophy: true }],
   ...overrides,
 });
@@ -50,7 +51,7 @@ describe('perpetual trophy key', () => {
   });
 
   it('gives a squares contest no trophy, as it names no winner in History', () => {
-    expect(trophyKeyOf(source({ contestType: ContestType.SQUARES }))).toBeNull();
+    expect(trophyKeyOf(source({ typeDefinition: typeDefinitionOf(ContestType.SQUARES) }))).toBeNull();
   });
 });
 

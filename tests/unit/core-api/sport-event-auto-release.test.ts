@@ -30,7 +30,7 @@ import { SportEventTierService } from '../../../packages/core-api/src/modules/ev
 import { pricingProfileDefinitions, samePriceForEverySize, STANDARD_PRICING } from '../../support/budget-pricing';
 import { inMemoryBackgroundJobs, testCurrentJobStart, calledVia, viaSweep, viaAdmin, viaJobHandler } from '../../support/in-memory-background-jobs';
 import { eventOwnFacts, slotDatesOver, InMemorySportEvents, NO_BRACKET_SEATS, UNCONTENDED_EVENT_ROWS, NO_HELD_MATCHES, UTC_BRACKET_LOCK_RULE, NO_PICKS_ON_EVENT } from '../../support/in-memory-sport-events';
-import { fakeContestConfigurationRepo, fakeContestRepo } from '../../support/repo-fakes';
+import { fakeContestRepo } from '../../support/repo-fakes';
 import { NO_SETTLE_JOBS } from '../../support/event-settlement';
 
 import { buildProviderMapping } from '../../factories';
@@ -54,7 +54,7 @@ function setup() {
   sportLeague.syncProviders = syncedBy(buildProviderMapping({ providerCode: PROVIDER }));
   const sportEvents = store.sportEventRepo();
   const lifecycle = new EventLifecycleService(
-    { contests: fakeContestRepo(), configurations: fakeContestConfigurationRepo(), eventGames: store.eventGames(), findings: { raise: jest.fn(async () => undefined), resolveOfEvent: jest.fn(async () => 0) }, goLiveJobs: NO_SETTLE_JOBS.jobs },
+    { contests: fakeContestRepo(), eventGames: store.eventGames(), findings: { raise: jest.fn(async () => undefined), resolveOfEvent: jest.fn(async () => 0) }, goLiveJobs: NO_SETTLE_JOBS.jobs },
     sportEvents,
     testDomainEvents(),
     NO_SETTLE_JOBS,

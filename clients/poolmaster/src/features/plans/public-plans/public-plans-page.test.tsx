@@ -7,28 +7,17 @@ import { LeaguePlan, PlanFeature } from '@poolmaster/contract';
 import { apiSuccess, buildLeague, buildLeagueMembership, listLeaguesData } from '@/features/leagues/test/fixtures';
 import { bindApiMocks } from '@/test/msw-api';
 import { PublicPlansPage } from './public-plans-page';
-import { buildPlanEntitlements, buildPlanListResponse } from './test/fixtures';
+import { buildPlanEntitlements, buildPlanListResponse } from '../test/fixtures';
 
-const { authState, listLeaguePlansMock, listLeaguesMock, mockLogger } = vi.hoisted(() => {
-  const logger = { debug: vi.fn(), info: vi.fn(), warn: vi.fn(), error: vi.fn(), fatal: vi.fn(), child: vi.fn() };
-  logger.child.mockImplementation(() => logger);
-  return {
-    authState: { isAuthenticated: false, isLoading: false, isRootAdmin: false, user: null },
-    listLeaguePlansMock: vi.fn(),
-    listLeaguesMock: vi.fn(),
-    mockLogger: logger,
-  };
-});
+const { authState, listLeaguePlansMock, listLeaguesMock } = vi.hoisted(() => ({
+  authState: { isAuthenticated: false, isLoading: false, isRootAdmin: false, user: null },
+  listLeaguePlansMock: vi.fn(),
+  listLeaguesMock: vi.fn(),
+}));
 
 bindApiMocks({ listLeaguePlans: listLeaguePlansMock, listLeagues: listLeaguesMock });
 
 vi.mock('@/features/auth/auth-context', () => ({ useAuth: () => authState }));
-
-vi.mock('@/lib/logger', () => ({
-  getOrCreateClientTraceId: () => 'test-trace-id',
-  logger: mockLogger,
-  getLogger: () => mockLogger,
-}));
 
 const FREE_FEATURES = [
   PlanFeature.EMAIL_CONTEST_OPENED,
@@ -84,7 +73,7 @@ describe('PublicPlansPage', () => {
     expect(pro.getByText('Everything in Free, plus')).toBeInTheDocument();
     expect(pro.getByTestId('plan-card-PRO-highlights')).toHaveTextContent('7 more emails');
     expect(screen.getByTestId('plan-card-PREMIUM-highlights')).toHaveTextContent('All years');
-    expect(screen.getByTestId('public-plans-header')).toHaveTextContent(`Premium free for 6 months · ${displayString('page.plans.publicPlansEveryPlan')}`);
+    expect(screen.getByTestId('public-plans-page-header')).toHaveTextContent(`Premium free for 6 months${displayString('page.plans.publicPlansEveryPlan')}`);
     expect(listLeaguesMock).not.toHaveBeenCalled();
   });
 
@@ -107,7 +96,7 @@ describe('PublicPlansPage', () => {
     expect(within(screen.getByTestId('plan-comparison-row-ENTRIES_PER_CONTEST')).getAllByRole('cell').map((cell) => cell.hasAttribute('data-highlighted'))).toEqual([false, true, false, false]);
     expect(within(screen.getByTestId('plan-comparison-row-contest-types')).getAllByRole('cell').map((cell) => cell.hasAttribute('data-highlighted'))).toEqual([false, true, false, false]);
     expect(screen.getByTestId('plan-comparison-column-PREMIUM')).not.toHaveAttribute('data-highlighted');
-    expect(screen.getByTestId('public-plans-header')).toHaveTextContent('Pro free for 3 months · Every plan');
+    expect(screen.getByTestId('public-plans-page-header')).toHaveTextContent('Pro free for 3 monthsEvery plan');
   });
 
   it('shows no offer and tints no column while no preview is offered, keeping Start free and the fact line', async () => {
@@ -116,8 +105,8 @@ describe('PublicPlansPage', () => {
     renderPage();
 
     await screen.findByTestId('plan-comparison-table');
-    expect(screen.getByTestId('public-plans-header')).not.toHaveTextContent(/free for/);
-    expect(screen.getByTestId('public-plans-header')).toHaveTextContent(displayString('page.plans.publicPlansEveryPlan'));
+    expect(screen.getByTestId('public-plans-page-header')).not.toHaveTextContent(/free for/);
+    expect(screen.getByTestId('public-plans-page-header')).toHaveTextContent(displayString('page.plans.publicPlansEveryPlan'));
     expect(screen.getByTestId('public-plans-start')).toHaveTextContent('Start free');
     for (const plan of Object.values(LeaguePlan)) {
       expect(screen.getByTestId(`plan-comparison-column-${plan}`)).not.toHaveAttribute('data-highlighted');
@@ -216,13 +205,19 @@ describe('PublicPlansPage', () => {
     expect(choose).toHaveAttribute('href', '/welcome');
   });
 
-  it('says the plans could not load, and shows no plan, when the plan list fails', async () => {
-    listLeaguePlansMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'boom' } } });
+  it('says the plans could not load under the page\'s own title, and shows every plan after Try again', async () => {
+    listLeaguePlansMock.mockResolvedValueOnce({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'boom' } } });
 
     renderPage();
 
     expect(await screen.findByText("We couldn't load the plans.")).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'Plans' })).toBeInTheDocument();
+    expect(screen.getByTestId('public-plans-start')).toBeInTheDocument();
     expect(screen.queryByTestId('plan-cards')).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+
+    expect(await screen.findByTestId('plan-card-PLATINUM')).toBeInTheDocument();
+    expect(screen.getByTestId('public-plans-compare')).toBeInTheDocument();
   });
 });

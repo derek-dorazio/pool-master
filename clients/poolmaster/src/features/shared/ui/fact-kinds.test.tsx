@@ -34,6 +34,17 @@ describe("FactValue, away from any table", () => {
     expect(screen.getByRole("link", { name: /How to Play/ })).toHaveAttribute("href", "/how-to-play");
   });
 
+  it("writes a labelled date with its day and time, unless it says to show only the month", () => {
+    const value = "2027-02-01T02:00:00.000Z";
+
+    expect(textOf({ kind: "labelledDate", label: "Entries close", value })).toBe("Entries close Jan 31, 2027, 9:00 PM EST");
+    expect(textOf({ kind: "labelledDate", label: "Entries close", shows: "dayAndTime", value })).toBe("Entries close Jan 31, 2027, 9:00 PM EST");
+  });
+
+  it("writes only the month and year of a labelled date in the member's zone, so a late-night date keeps its own month", () => {
+    expect(textOf({ kind: "labelledDate", label: "Member since", shows: "month", value: "2027-02-01T02:00:00.000Z" })).toBe("Member since Jan 2027");
+  });
+
   it("writes a yes or no, and nothing while it is unknown", () => {
     expect(textOf({ kind: "boolean", value: true })).toBe("Yes");
     expect(textOf({ kind: "boolean", value: false })).toBe("No");

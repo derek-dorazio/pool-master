@@ -1,8 +1,9 @@
 /**
  * A commissioner's "Send reminder" on a contest (#4109, Derek 2026-12-29): the entry reminder, sent
  * once by hand to the members of teams not entered yet, as an email and a plan feature of its own
- * (`CONTEST_ENTRY_REMINDER_SEND`, #4545). This class says whether they may send one now, for the contest page's offer and the send alike, and writes the
- * press with the job that emails it. Who is told is `EntryReminders`'.
+ * (`CONTEST_ENTRY_REMINDER_SEND`, #4545). This class says whether they may send one now, for the
+ * contest page's offer and the send alike, and writes the press with the job that emails it. Who is
+ * told is `EntryReminders`'.
  * Don't use for: the automatic reminders (`EntryRemindersSweep`), which no press starts or stops.
  */
 

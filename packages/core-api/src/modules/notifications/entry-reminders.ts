@@ -357,11 +357,11 @@ export class EntryReminders {
     const rosterRules = await deps.configurations.findRosterRulesByContest(contest.id);
     const rules = rosterRules?.rules;
     const pool = rosterPickPoolOf(rosterRules?.coverageMode ?? null);
-    const cutoff = contestCutoff(rules, contest);
+    const cutoff = contestCutoff(contest);
     // Each window closes at the contest's cutoff on it: a squares grid's is its game's kickoff. A
     // contest picked slot by slot has a window per covered slot, its week (18.A0); any other one per
     // event.
-    const windows = contestPickWindows(contest, rules, contestEvents, await readCutoffLocks(deps.eventGames, [cutoff]));
+    const windows = contestPickWindows(contest, contestEvents, await readCutoffLocks(deps.eventGames, [cutoff]));
     const entriesOpen = areContestEntriesOpen(contest, windows.map(({ window }) => window), now);
     // A window with no start yet (its slot not scheduled, #2013) has no reminder until it has one.
     const open = windows.flatMap(({ window, ...scope }) => (
@@ -595,7 +595,7 @@ export class EntryReminders {
           .map((slot) => slot.seasonSlotId);
         const allGames = await deps.eventGames.slotSchedules([sportEvent.id], seasonSlotIds);
         // The games the entry picks, as its pick screen has them (#2014, #2016), and its picks that stand.
-        const games = contestPickedGames(rules.contestType, allGames, due.coverage);
+        const games = contestPickedGames(due.contest.typeDefinition, allGames, due.coverage);
         const gameIds = new Set(games.map((game) => game.id));
         const predictions = standingPicks(await this.deps.predictions.findByEntriesAndEvent(ids, sportEvent.id))
           .filter((prediction) => gameIds.has(prediction.sportEventRoundMatchId));

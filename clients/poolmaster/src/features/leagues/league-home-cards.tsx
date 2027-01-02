@@ -1,6 +1,6 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import type { ContestSummaryDto, ContestResultSummaryDto } from '@/lib/api';
-import { CurrentContestList } from '@/features/contests/current-contest-list';
+import { CurrentContestList } from '@/features/contests/components';
 import type { MyContestEntries } from '@/features/contests/use-contest-entries';
 import { SectionCard, SectionRow, SectionRows, useDisplayPreferences } from '@/features/shared/ui';
 import { buildLeagueContestPath } from './league-routing';

@@ -80,14 +80,6 @@ export function buildLeagueCupSquadPath(leagueCode: string, year: number, cupId:
   return pathTo('cupSquadPoints', { leagueCode, year, cupId, squadId });
 }
 
-/**
- * Every contest type the league could run (#803), with create links: in Commissioner tools
- * beside Create contest (#1392). Members learn the contest types from How to Play.
- */
-export function buildLeagueContestTypesPath(leagueCode: string) {
-  return pathTo('contestTypes', { leagueCode });
-}
-
 /** The query keys My team's Past contests reads (#1763): its full list, its year, the contest in focus. */
 export const PAST_CONTESTS_PARAMS = { all: 'past', focus: 'focus', year: 'pastYear' } as const;
 

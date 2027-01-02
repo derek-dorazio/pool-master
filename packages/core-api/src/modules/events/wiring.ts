@@ -71,7 +71,6 @@ import type {
   BackgroundJobRepository,
   BracketSeatRepository,
   ContestSetupRepository,
-  ContestConfigurationRepository,
   ContestEntryRoundMatchPredictionRepository,
   ContestRepository,
   CupRepository,
@@ -156,7 +155,6 @@ export interface EventPorts {
   /** A league's unfinished player-pick contests, which a profile edit may not strand (#3520). */
   readonly clutchCardOfferings: ClutchCardOfferingReader;
   readonly contestSetups: Pick<ContestSetupRepository, 'countSetups' | 'countSetupsOfSportLeague' | 'findContestTypesOfSetups' | 'findSlotDefinitionIdsOfTieredSetups' | 'hasSetupPickingPlayers'>;
-  readonly contestConfigurations: Pick<ContestConfigurationRepository, 'findRulesByContests'>;
   readonly contestEntryRoundMatchPredictions: Pick<ContestEntryRoundMatchPredictionRepository, 'hasAnyOnMatch'>;
   readonly contests: Pick<ContestRepository, 'countCancellationReach' | 'countOnEvent' | 'findBySportEvent' | 'findIdsCoveringSeasonSlot' | 'findRankedWeeksPastRemoval' | 'findSquaresOnGames' | 'findUnfinishedRankedContests' | 'lockRankedContestsOfWeek' | 'moveStatus' | 'recheckRemindersOnEvent'>;
   /** The contests on an event that have a board, whose boards show a field row's status move (#3300). */
@@ -855,7 +853,7 @@ function buildSportLeagueService(
  * contest modules build them from this one.
  */
 export function createEventLifecycleService(
-  ports: Pick<EventPorts, 'backgroundJobs' | 'contestConfigurations' | 'contests' | 'slotStatuses' | 'sportEventRoundMatches' | 'sportEventRoundMatchGames' | 'sportEvents'>,
+  ports: Pick<EventPorts, 'backgroundJobs' | 'contests' | 'slotStatuses' | 'sportEventRoundMatches' | 'sportEventRoundMatchGames' | 'sportEvents'>,
   options: {
     /** What follows a status change or a moved start (#1946): the app's one map, built in index.ts. */
     domainEvents: Pick<DomainEvents, 'collect' | 'collectEach' | 'collectAll'>;
@@ -876,7 +874,6 @@ export function createEventLifecycleService(
   return new EventLifecycleService(
     {
       contests: ports.contests,
-      configurations: ports.contestConfigurations,
       eventGames: createEventGamesReader(ports),
       findings: options.findings,
       goLiveJobs: options.goLiveJobs,

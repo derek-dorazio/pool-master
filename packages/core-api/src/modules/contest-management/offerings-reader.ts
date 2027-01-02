@@ -5,7 +5,7 @@
  * `checkedAgainstEvents`), so what a commissioner is told of and what Create contest offers cannot
  * differ.
  */
-import { ContestOpening, ContestOpeningReason, offeredTemplates, picksByPrice, picksFromSeasonPool, playerPickLeagueIds, type ContestConfigTemplate, type OfferedTemplate, type SportEventRoundMatchStructure, type SportLeagueSeasonSlot } from '@poolmaster/shared/domain';
+import { ContestOpening, ContestOpeningReason, LineupValue, offeredTemplates, picksFromSeasonPool, playerPickLeagueIds, type ContestConfigTemplate, type OfferedTemplate, type SportEventRoundMatchStructure, type SportLeagueSeasonSlot } from '@poolmaster/shared/domain';
 import type { Clock } from '../../core/clock';
 import type { ContestSetupRepository } from '@poolmaster/shared/db';
 import type { CurrentSeasonSlot, SeasonSlotEventsReads } from '../events/season-slot-events-reader';
@@ -91,7 +91,7 @@ export async function checkedAgainstEvents(deps: OfferingStepDeps, offered: Cont
  * the salary cap of, by the slots it covers, is not priced (`areSetsPriced`).
  */
 async function withPricedSets(deps: OfferingStepDeps, offerings: ContestOffering[]): Promise<ContestOffering[]> {
-  const asked = offerings.filter((offering) => offering.opening === ContestOpening.OPEN && picksByPrice(offering.contestType));
+  const asked = offerings.filter((offering) => offering.opening === ContestOpening.OPEN && offering.typeDefinition.picksBy === LineupValue.PRICE);
   if (asked.length === 0) return offerings;
   const priced = await deps.sportEvents.areSetsPriced(asked.map(({ sportEventId, coveredSlotDefinitionIds }) => ({ sportEventId, coveredSlotDefinitionIds })));
   const unpriced = new Set(asked.filter((_offering, index) => priced.at(index) !== true));
@@ -102,8 +102,8 @@ async function withValuedSeasonPools(deps: OfferingStepDeps, offerings: ContestO
   const templatesById = new Map(templates.map((template) => [template.id, template]));
   const asked = offerings.flatMap((offering) => {
     const template = templatesById.get(offering.templateId);
-    return template !== undefined && picksFromSeasonPool(template.coverageMode, template.contestType)
-      ? [{ offering, sportEventId: offering.sportEventId, coveredSlotDefinitionIds: template.slots.map((slot) => slot.id), contestType: template.contestType }]
+    return template !== undefined && picksFromSeasonPool(template.coverageMode, template.typeDefinition)
+      ? [{ offering, sportEventId: offering.sportEventId, coveredSlotDefinitionIds: template.slots.map((slot) => slot.id), typeDefinition: template.typeDefinition }]
       : [];
   });
   if (asked.length === 0) return offerings;

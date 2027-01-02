@@ -23,8 +23,7 @@ import { buildLeagueContestPath } from '@/features/leagues/league-routing';
 import { contestEntryReads, contestEntryWriteReads } from './use-contest-entries';
 import { useContestLeagueCode } from './use-contest-league';
 import { gamePickErrorValues } from './contest-sport';
-import type { BracketTeam } from './components';
-import type { GameSidePress } from './game-card';
+import type { BracketTeam, GameSidePress } from './components';
 import { confidenceOptions, teamPick, type PickEmGame, type PickEmTeam } from './pick-em-week';
 import { useEntryName } from './use-entry-name';
 
