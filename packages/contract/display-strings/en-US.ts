@@ -2740,9 +2740,9 @@ export const enUS = {
       joinCodeHelp: 'Your commissioner can read it to you from their Invites page.',
       joinCodeSubmit: 'Join',
       joinEmailHint: 'No code? Look for the invite email from your commissioner and open the join link in it.',
-      // The league menu's Join a league dialog (#3436), for someone already in a league.
-      joinTitle: 'Join another league',
-      joinAnotherBody: 'Type the invite code for the league you are joining. You stay in your other leagues.',
+      // The Join a league dialog (#3436), opened from the league menu and from Welcome.
+      joinTitle: 'Join a league',
+      joinBody: 'Type the invite code for the league you are joining.',
       startBody: 'You\'ll be the commissioner. Next we\'ll help you invite members, check your settings and set up your first contest.',
     },
     shared: {

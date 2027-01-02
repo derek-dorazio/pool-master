@@ -166,7 +166,6 @@ test('act 2: a new commissioner creates a contest of every served type through C
     await page.goto('/');
     await page.getByTestId('auth-mode-register').click();
     await registerFreshUser(page, state.commissioner);
-    await page.getByTestId('welcome-choice-start').click();
     await page.getByTestId('welcome-create-league').click();
     await page.getByTestId('create-league-code').fill(state.leagueCode);
     await page.getByTestId('create-league-name').fill(state.leagueName);

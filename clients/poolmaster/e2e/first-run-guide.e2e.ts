@@ -74,10 +74,11 @@ test('a newcomer with no link starts a league from Welcome, and its setup guide 
     await registerFreshUser(page, run.commissioner);
     await expect(page.getByTestId('welcome-first-run')).toBeVisible();
 
-    await page.getByTestId('welcome-choice-join').click();
-    await expect(page.getByTestId('welcome-join-email-hint')).toBeVisible();
+    await page.getByTestId('welcome-join-league').click();
+    await expect(page.getByTestId('join-league-email-hint')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('join-league-modal')).toBeHidden();
 
-    await page.getByTestId('welcome-choice-start').click();
     await page.getByTestId('welcome-create-league').click();
     await page.getByTestId('create-league-code').fill(run.leagueCode);
     await page.getByTestId('create-league-name').fill(run.leagueName);
