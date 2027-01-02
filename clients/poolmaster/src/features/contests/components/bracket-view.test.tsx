@@ -164,7 +164,8 @@ describe('BracketView on a phone', () => {
     renderView(beforeStart(games), trialMode(choose));
 
     const vermont = screen.getByTestId(`bracket-game-1-1-team-${TEAMS.vermont.sportEventParticipantId}`);
-    expect(vermont).toHaveTextContent('Withdrawn');
+    // The line itself draws the reason, marked unread since the choice around it speaks it.
+    expect(within(vermont).getByText('Withdrawn', { selector: '[aria-hidden="true"]' })).toBeInTheDocument();
     expect(vermont).toHaveAccessibleDescription('Withdrawn');
     fireEvent.click(vermont);
     expect(choose).not.toHaveBeenCalled();
