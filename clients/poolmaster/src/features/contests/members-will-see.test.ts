@@ -5,14 +5,14 @@ import { membersWillSeeRules } from './members-will-see';
 const NO_TIERS = { tierCount: 0, rosterSize: null };
 const TEAM = sportVocabulary(Sport.FOOTBALL).participant;
 const GOLFER = sportVocabulary(Sport.GOLF).participant;
-const context = (participant = TEAM) => ({ participant, salaryCap: null, tiers: NO_TIERS, byeCountsAsWin: false });
+const context = (participant = TEAM) => ({ participant, salaryCap: null, tiers: NO_TIERS, games: { canEndTied: false, periods: null }, byeCountsAsWin: false });
 const PICK_EM = { contestType: ContestType.PICK_EM, mode: PickEmMode.STRAIGHT_UP, rankedTopN: null, maxEntriesPerSquad: 1 } as const;
 
 describe('membersWillSeeRules', () => {
-  it('reads a roster contest\'s rules and entry limit, whatever its scoring', () => {
+  it('reads a stroke-play contest\'s rules, what a round not played adds from its own scoring, and its entry limit', () => {
     const golf = { scoringDefinition: ScoringDefinition.STROKES_TO_PAR_TOTAL, settings: { unplayedRoundToPar: 8 } } as const;
     expect(membersWillSeeRules({ contestType: ContestType.TIERED, picksPerTier: 1, countedScores: 4, maxEntriesPerSquad: 1 }, { scoring: null, draft: golf }, context(GOLFER)))
-      .toBe('Pick 1 golfer from each of the event\'s tiers. The best 4 scores count. 1 entry per member.');
+      .toBe('Pick 1 golfer from each of the event\'s tiers. The best 4 scores count. Each round a golfer does not play, after a missed cut or a withdrawal, counts as 8 over par. 1 entry per member.');
   });
 
   it('words a pick\'em with the scoring it will have, its pick basis and its points for a correct pick', () => {
@@ -29,6 +29,6 @@ describe('membersWillSeeRules', () => {
   it('adds the sent scoring settings in words after the rules, as a bracket\'s round points', () => {
     const knockout = { scoringDefinition: ScoringDefinition.KNOCKOUT_ROUND_POINTS, settings: { pointsPerWin: 1, roundMultiplier: 1, upsetBonusPerSeed: 0 } } as const;
     expect(membersWillSeeRules({ contestType: ContestType.BRACKET, maxEntriesPerSquad: null }, { scoring: knockout, draft: knockout }, context()))
-      .toBe('Fill in the whole bracket before the first game: pick the winner of every game, all the way to the final. A win scores 1 point in the first round, the same in every round. No limit on entries per member.');
+      .toBe('Fill in the whole bracket before play starts: pick every winner, all the way to the final. A win scores 1 point in the first round, the same in every round. No limit on entries per member.');
   });
 });

@@ -1,3 +1,4 @@
+import { allReadSlate } from '../../support/feed-rows';
 import { backgroundJobTypeDefinitions } from '../../support/background-job-type-definitions';
 import { apiErrorDefinitions } from '../../support/api-error-definitions';
 import { zEventBracketTeamListResponse, zEventFieldTeamListResponse } from '@poolmaster/contract/sdk/schemas';
@@ -31,6 +32,7 @@ import {
   SportLeagueSeasonSlotDtoSchema,
   SportLeagueSeasonListResponseSchema,
   ActivityJobResponseSchema,
+  ActivityJobItemListResponseSchema,
   ActivityListResponseSchema,
   SportEventRoundListResponseSchema,
   SportEventTierListResponseSchema,
@@ -66,7 +68,7 @@ import type {
   UserResetPasswordResponse,
   UserResponse,
 } from '@poolmaster/shared/dto';
-import { zErrorEnvelope, zFindingsListResponse } from '@poolmaster/contract/sdk/schemas';
+import { zActivityJobDetailResponse, zActivityJobRetryResponse, zErrorEnvelope, zFindingsListResponse } from '@poolmaster/contract/sdk/schemas';
 import type { AddedSportLeagueSeasonProviderIdResponse, CreatedSportLeagueSeasonResponse, NextSportLeagueSeasonProposalResponse, SportLeagueSeasonListResponse } from '@poolmaster/shared/dto';
 import { ingestionModule } from '../../../packages/core-api/src/modules/ingestion/routes';
 import { participantsModule } from '../../../packages/core-api/src/modules/participants/routes';
@@ -83,7 +85,7 @@ import { ActivityService } from '../../../packages/core-api/src/modules/activity
 import { ProviderRegistry } from '../../../packages/core-api/src/modules/ingestion/core/provider-registry';
 import { emptySyncWriteDiagnostics } from '../../../packages/core-api/src/modules/ingestion/core/sync-write-diagnostics';
 import { ProviderPayloadRecorder } from '../../../packages/core-api/src/modules/ingestion/adapters/provider-payload-recorder';
-import {
+import { holdingBackgroundJobs,
   cleanupTestData,
   createTestUser,
   getApp,
@@ -102,6 +104,7 @@ import {
 import type {
   ProviderPayloadCaptureSession,
   ProviderPayloadDiagnostics,
+  ProviderSeasonEvents,
   SportDataProvider,
   SportEvent,
   SportEventDetail,
@@ -159,8 +162,8 @@ class OperationalContractProvider implements SportDataProvider {
     return true;
   }
 
-  async getUpcomingEvents(): Promise<SportEvent[]> {
-    return [
+  async getUpcomingEvents(): Promise<ProviderSeasonEvents> {
+    return allReadSlate([
       {
         externalId: 'event-1',
         idKind: ProviderEventIdKind.EVENT,
@@ -174,7 +177,7 @@ class OperationalContractProvider implements SportDataProvider {
         rounds: 4,
         providerSlots: [],
       },
-    ];
+    ]);
   }
 
   async getEventDetails(eventId: string): Promise<SportEventDetail | null> {
@@ -257,18 +260,18 @@ class TourSlateContractProvider extends OperationalContractProvider {
     this.providerCode = SYNCED_PROVIDER_CODE;
   }
 
-  override async getUpcomingEvents(): Promise<SportEvent[]> {
+  override async getUpcomingEvents(): Promise<ProviderSeasonEvents> {
     const event = (externalId: string, name: string, providerLeagueCode: string, day: string): SportEvent => {
       const startDate = new Date(`${day}T12:00:00.000Z`);
       const endDate = new Date(`${day.slice(0, 8)}${String(Number(day.slice(8)) + 3).padStart(2, '0')}T23:00:00.000Z`);
       // A tournament's code is its own id, which the test league's slots map (#2005).
       return { externalId, idKind: ProviderEventIdKind.EVENT, providerCode: this.providerCode, sport: 'GOLF', name, startDate, end: { at: endDate, precision: StartPrecision.DATE_TIME }, rounds: 4, providerSlots: [{ place: vendor(externalId), startsAt: startDate, startsAtPrecision: StartPrecision.DATE_TIME, endsAt: endDate, endsAtPrecision: StartPrecision.DATE_TIME }], providerLeagueCode };
     };
-    return [
+    return allReadSlate([
       event(`${this.tour}-alpha`, `${this.tour} Alpha Open`, 'pga', '2085-03-05'),
       event(`${this.tour}-bravo`, `${this.tour} Bravo Classic`, 'pga', '2085-04-09'),
       event(`${this.tour}-other`, `${this.tour} Other Tour Event`, 'lpga', '2085-05-07'),
-    ];
+    ]);
   }
 }
 
@@ -1824,9 +1827,10 @@ describe('Contract verification (root admin)', () => {
 
       const retried = await retry(failed.id);
       expect(retried.statusCode).toBe(200);
-      const parsed = ActivityJobResponseSchema.safeParse(retried.json());
+      const parsed = zActivityJobRetryResponse.safeParse(retried.json());
       expect(parsed.success).toBe(true);
       expect(parsed.data?.job).toMatchObject({ id: failed.id, status: 'QUEUED', canRetry: false });
+      expect(parsed.data?.consequence).toEqual({ runs: 'WHOLE_JOB' });
 
       const notFailed = await retry(succeeded.id);
       expect(notFailed.statusCode).toBe(409);
@@ -1837,6 +1841,59 @@ describe('Contract verification (root admin)', () => {
       expect(zErrorEnvelope.parse(missing.json()).error.code).toBe('ACTIVITY_JOB_NOT_FOUND');
     } finally {
       await prisma.backgroundJob.deleteMany({ where: { id: { in: [failed.id, succeeded.id] } } });
+    }
+  });
+
+  it('getActivityJob, listActivityJobItemsNotDone and listActivityJobItemsDone answer one job with its items (200), and retryActivityJobItem runs one failed item again (200), refusing one not failed with 409; each answers an unknown job or item with 404 and a non-root-admin with 403 (#4495)', async () => {
+    const prisma = getPrisma();
+    const rootAdmin = await createTestUser({ displayName: 'Root Admin Job Items Contract User', isRootAdmin: true });
+    const member = await createTestUser({ displayName: 'Job Items Contract Member' });
+    const completedAt = new Date();
+    const contestId = randomUUID();
+    const job = await prisma.backgroundJob.create({
+      data: {
+        type: 'SETTLE_SLOT_CONTESTS', trigger: 'SYSTEM', startedAs: 'FOLLOW_UP', payload: { seasonSlotId: randomUUID(), settleAt: completedAt.toISOString() },
+        status: 'COMPLETED_WITH_ITEM_ERRORS', step: 'CLOSE', itemCount: 2, itemErrorCount: 1, attempts: 1, changedCount: 1, completedAt,
+        items: { create: [
+          { subjectKind: 'CONTEST', subjectId: randomUUID(), name: 'Alpha pool', status: 'SUCCEEDED', attempts: 1, changedCount: 1, completedAt },
+          { subjectKind: 'CONTEST', subjectId: contestId, name: 'Bravo pool', status: 'FAILED', attempts: 4, errorType: 'OTHER', lastError: 'connection lost', completedAt },
+        ] },
+      },
+      include: { items: { orderBy: { name: 'asc' } } },
+    });
+    const [doneItem, failedItem] = job.items.map((item) => item.id);
+    const call = (method: 'GET' | 'POST', path: string, user = rootAdmin) => getApp().inject({ method, url: `/api/v1/activity/jobs/${path}`, headers: withoutJsonBodyHeaders(user.headers), remoteAddress: '10.0.2.3' });
+    const refusal = (res: Awaited<ReturnType<typeof call>>) => [res.statusCode, zErrorEnvelope.parse(res.json()).error.code];
+    const unknown = randomUUID();
+
+    try {
+      for (const [method, path] of [['GET', job.id], ['GET', `${job.id}/items/not-done`], ['GET', `${job.id}/items/done`], ['POST', `${job.id}/items/${failedItem}/retry`]] as const) {
+        expect((await call(method, path, member)).statusCode).toBe(403);
+      }
+
+      const opened = await call('GET', job.id);
+      expect(opened.statusCode).toBe(200);
+      expect(zActivityJobDetailResponse.parse(opened.json()).job).toMatchObject({ id: job.id, items: { queued: 0, running: 0, done: 1, failed: 1 }, retryConsequence: { runs: 'FAILED_ITEMS', itemsToRun: 1, itemsDone: 1 } });
+
+      const notDone = await call('GET', `${job.id}/items/not-done`);
+      expect(notDone.statusCode).toBe(200);
+      expect(ActivityJobItemListResponseSchema.parse(notDone.json()).items).toEqual([expect.objectContaining({ id: failedItem, subjectKind: 'CONTEST', subjectId: contestId, code: null, name: 'Bravo pool', status: 'FAILED', lastError: 'connection lost', canRetry: true })]);
+      const done = await call('GET', `${job.id}/items/done`);
+      expect(ActivityJobItemListResponseSchema.parse(done.json()).items.map((item) => [item.id, item.changedCount, item.canRetry])).toEqual([[doneItem, 1, false]]);
+
+      expect(refusal(await call('GET', unknown))).toEqual([404, 'ACTIVITY_JOB_NOT_FOUND']);
+      for (const which of ['not-done', 'done']) expect(refusal(await call('GET', `${unknown}/items/${which}`))).toEqual([404, 'ACTIVITY_JOB_NOT_FOUND']);
+      expect(refusal(await call('POST', `${job.id}/items/${doneItem}/retry`))).toEqual([409, 'ACTIVITY_JOB_ITEM_NOT_FAILED']);
+      expect(refusal(await call('POST', `${job.id}/items/${unknown}/retry`))).toEqual([404, 'ACTIVITY_JOB_ITEM_NOT_FOUND']);
+
+      await holdingBackgroundJobs(async () => {
+        const retried = await call('POST', `${job.id}/items/${failedItem}/retry`);
+        expect(retried.statusCode).toBe(200);
+        expect(zActivityJobRetryResponse.parse(retried.json())).toMatchObject({ job: { id: job.id, status: 'RUNNING', canRetry: false }, consequence: { runs: 'FAILED_ITEMS', itemsToRun: 1, itemsDone: 1 } });
+        await prisma.backgroundJob.delete({ where: { id: job.id } });
+      });
+    } finally {
+      await prisma.backgroundJob.deleteMany({ where: { id: job.id } });
     }
   });
 

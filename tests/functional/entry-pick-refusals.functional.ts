@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { SquadStatus } from '@poolmaster/shared/domain';
-import { acceptInvitation, autoAssignEventSlotPrices, autoAssignEventSlotTiers, clearSquaresBox, createContest, createSquadOwnerInvitation, drawSquaresNumbers, enterContest, generateInviteLink, getContestEntry, getEvent, getSelectionState, listEventParticipants, openContest, releaseEvent, removeEventParticipant, replaceEventSlotTiers, runContestDraw, saveGamePicks, selectContestPick, submitContestEntry, updateContestEntry, updateEvent, setEventParticipantStatus, type Client, type CreateContestData } from '@poolmaster/contract/sdk';
+import { acceptInvitation, acceptTeamOwnerInvitation, autoAssignEventSlotPrices, autoAssignEventSlotTiers, clearSquaresBox, createContest, createSquadOwnerInvitation, drawSquaresNumbers, enterContest, generateInviteLink, getContestEntry, getEvent, getSelectionState, listEventParticipants, openContest, releaseEvent, removeEventParticipant, replaceEventSlotTiers, runContestDraw, saveGamePicks, selectContestPick, submitContestEntry, updateContestEntry, updateEvent, setEventParticipantStatus, type Client, type CreateContestData } from '@poolmaster/contract/sdk';
 import { ContestEntryStatus, ContestStatus, ContestType, PeriodUnit, Sport, SportEventStatus } from '@poolmaster/shared/domain';
 import {
   buildLeagueWithCommissioner,
@@ -118,10 +118,11 @@ describe('SDK Functional: a team\'s entries and the roster rooms\' refusals', ()
     [alice, bob, carol] = await Promise.all(['Room Alice', 'Room Bob', 'Room Carol'].map((displayName) => buildRegisteredUser({ displayName })));
     await joinLeague(commissioner, leagueId, alice);
     await joinLeague(commissioner, leagueId, carol);
-    // Alice asks Bob, who already has an account, to own her team with her: he is seated on it at once.
+    // Alice asks Bob, who already has an account, to own her team with her, and he accepts.
     const aliceSquad = await getFunctionalPrisma().squad.findFirstOrThrow({ where: { leagueId, createdBy: alice.userId, status: SquadStatus.ACTIVE }, select: { id: true } });
     const invitation = await createSquadOwnerInvitation({ throwOnError: false, client: alice.client, path: { id: leagueId, squadId: aliceSquad.id }, body: { email: bob.email } });
-    expect(expectDefined(invitation.data, `co-owner invite: ${JSON.stringify(invitation.error)}`).invitation.status).toBe('ACCEPTED');
+    const { inviteCode } = expectDefined(invitation.data, `co-owner invite: ${JSON.stringify(invitation.error)}`).invitation;
+    await acceptTeamOwnerInvitation({ client: bob.client, body: { inviteCode } });
 
     // The series' contest types as a migration gives a new league: copies of a seeded series' listing its races.
     const allRaces = Object.values(races);

@@ -110,7 +110,7 @@ export enum RequestLimitProfile {
    * far more than a mistyped password needs, and far fewer than a password list.
    */
   SENSITIVE = 'sensitive',
-  /** A request that sends an email to an address its caller names. */
+  /** A request that sends an email to an address its caller names. A resend goes to one already named, so the league's daily limit alone holds it. */
   MAIL_TRIGGER = 'mailTrigger',
 }
 

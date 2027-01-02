@@ -82,6 +82,7 @@ import {
 import {
   type BudgetContestRules,
   type Contest,
+  type GamesSlot,
   type ContestRow,
   type ContestWithCoverage,
   type ContestWithDraw,
@@ -152,6 +153,7 @@ import {
   storedContestRules,
   contestRulesProblem,
   byeCountsAsWin,
+  contestGamesOf,
   hasSportEventStarted,
   tiebreakerKindIsRead,
   contestSetChoice,
@@ -2231,6 +2233,7 @@ function buildContestManagementDetail(
     contestType: ContestType;
     typeDefinition: ContestTypeDefinition;
     status: ContestManagementDetailDto['status'];
+    coveredSlots: readonly GamesSlot[];
     drawnAt?: Date;
     createdAt: Date;
     updatedAt: Date;
@@ -2265,6 +2268,7 @@ function buildContestManagementDetail(
     scoringBounds: contestScoringBounds(),
     byeCountsAsWin: byeCountsAsWin(contest.typeDefinition),
     salaryCap,
+    games: contestGamesOf(contest.coveredSlots),
     openBlockedBy,
     previewRefusal,
     squadsYetToEnter: squadsYetToEnter.map(({ squadId, name, hasUnsubmittedEntry }) => ({ squadId, name, hasUnsubmittedEntry })),

@@ -101,11 +101,6 @@ export const fifaMatchSchema = z.object({
 });
 export type FifaMatch = z.infer<typeof fifaMatchSchema>;
 
-export const fifaMatchListSchema = z.object({
-  data: z.array(fifaMatchSchema),
-  meta: balldontliePaginationSchema.optional(),
-});
-
 /**
  * The World Cup's row of the games endpoint table (#2182, 10h.3a): an edition's matches, each
  * knockout match's code its stage's place in the vendor's order of the edition's stages (`POST:n`),

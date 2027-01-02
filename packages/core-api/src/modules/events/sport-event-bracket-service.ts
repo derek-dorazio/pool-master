@@ -39,10 +39,11 @@ import type {
   SlotKindDefinitionReader,
 } from '@poolmaster/shared/db';
 import {
+  BracketBlockerKind,
+  type BracketBlocker,
   CodedError, eventPlaysMatches,
   type FactSource,
   type StartWithPrecision,
-  eventSportDefinition,
   getSportDefinition,
   describeMatchPlace,
   type MatchPlace,
@@ -62,7 +63,6 @@ import {
   type SportEventRoundMatchScheduledGame,
   type SportEventRoundMatchStructure,
   type SportEventStatus,
-  sportVocabulary,
   isInField,
   StartPrecision,
   MATCH_INITIAL_STATUS,
@@ -74,7 +74,7 @@ import {
   ProviderSyncKind,
   isEventReleased,
 } from '@poolmaster/shared/domain';
-import { roundLabels } from '@poolmaster/shared/display-strings';
+import { roundLabelSources } from '@poolmaster/shared/display-strings';
 import type { EventGamesReads } from './event-games-reader';
 import { combineJobsForWrite, NO_JOBS_FOR_WRITE, type JobsForWrite } from '../background-jobs/background-job-queue';
 import type { EventDerivations } from './event-derivations';
@@ -574,7 +574,7 @@ export class SportEventBracketService {
   }
 
   /**
-   * What still stops the event's release on its bracket's account (design Q3.6), in words an
+   * What still stops the event's release on its bracket's account (design Q3.6), as facts an
    * admin can act on: every side of every match named or filled by an earlier winner, nobody
    * withdrawn left in it, and on a seated bracket every active field member in it. A seated bracket
    * states every place before play; a fed draw states a round's places only once the feed sends its
@@ -583,7 +583,7 @@ export class SportEventBracketService {
    * per match of the round before that links nowhere (a bye team left out shows here). Empty for an
    * event whose sport plays no bracket.
    */
-  async releaseBlockers(event: SportEvent): Promise<string[]> {
+  async releaseBlockers(event: SportEvent): Promise<BracketBlocker[]> {
     if (!eventPlaysMatches(event)) {
       return [];
     }
@@ -592,7 +592,7 @@ export class SportEventBracketService {
       this.deps.field.findTeamRows(event.id),
     ]);
     if (bracket.length === 0) {
-      return ['its bracket is not loaded'];
+      return [{ kind: BracketBlockerKind.NOT_LOADED }];
     }
     // A reseeded round's teams are placed after the round before it is played: read off the
     // matches' own slots, so the rounds are read only to name a gap.
@@ -612,32 +612,37 @@ export class SportEventBracketService {
       }
     }
 
-    const { participant } = sportVocabulary(eventSportDefinition(event));
-    const blockers: string[] = [];
+    const blockers: BracketBlocker[] = [];
     if (emptySides > 0) {
-      blockers.push(`${emptySides} bracket place(s) have no ${participant.one} and no earlier match to fill them`);
+      blockers.push({ kind: BracketBlockerKind.EMPTY_PLACES, count: emptySides });
     }
     const gaps = reseeds ? findReseededPlaceGaps(bracket, byes) : [];
     const uneven = reseeds ? findUnevenReseedGroups(bracket, byes) : [];
     if (gaps.length > 0 || uneven.length > 0) {
-      const nameOfRound = roundLabels(await this.deps.rounds.findBySportEvent(event.id));
+      const roundOf = roundLabelSources(await this.deps.rounds.findBySportEvent(event.id));
       for (const gap of gaps) {
-        const where = gap.seedGroupName === null ? nameOfRound(gap.roundNumber) : `${nameOfRound(gap.roundNumber)} in ${gap.seedGroupName}`;
-        blockers.push(`${where} has ${gap.openPlaces} open place(s) for ${gap.winnersToCome} ${nameOfRound(gap.roundNumber - 1)} winner(s) still to come`);
+        blockers.push({
+          kind: BracketBlockerKind.RESEED_OPEN_PLACES,
+          round: roundOf(gap.roundNumber),
+          previousRound: roundOf(gap.roundNumber - 1),
+          seedGroupName: gap.seedGroupName,
+          openPlaces: gap.openPlaces,
+          winnersToCome: gap.winnersToCome,
+        });
       }
       for (const group of uneven) {
-        blockers.push(`${nameOfRound(group.roundNumber)} has ${group.teamsToCome} ${group.seedGroupName ?? 'group'} team(s) to come, but a group's teams meet in pairs until one is left`);
+        blockers.push({ kind: BracketBlockerKind.RESEED_UNEVEN_GROUP, round: roundOf(group.roundNumber), seedGroupName: group.seedGroupName, teamsToCome: group.teamsToCome });
       }
     }
     // Whether the bracket is seated is read only when a team is off every match, so a full bracket reads no more.
     const unplaced = field.filter((entry) => isInField(entry) && !named.has(entry.id)).length;
     const missing = unplaced > 0 && (await this.deps.field.isSeated(event.id)) ? unplaced : 0;
     if (missing > 0) {
-      blockers.push(`${missing} active ${participant.many} are not in the bracket`);
+      blockers.push({ kind: BracketBlockerKind.TEAMS_NOT_PLACED, count: missing });
     }
     const withdrawn = field.filter((entry) => !isInField(entry) && named.has(entry.id)).length;
     if (withdrawn > 0) {
-      blockers.push(`${withdrawn} withdrawn ${participant.many} are still in the bracket`);
+      blockers.push({ kind: BracketBlockerKind.WITHDRAWN_TEAMS_PLACED, count: withdrawn });
     }
     return blockers;
   }

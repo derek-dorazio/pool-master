@@ -132,6 +132,7 @@ function toSetUpStartDto(start: LeagueContestOffering): CreateContestSetUpStartD
     suggestedName: start.suggestedName,
     startsAt: start.startsAt?.toISOString() ?? null,
     endsAt: start.endsAt?.toISOString() ?? null,
+    games: start.games,
     participantCount: start.participantCount,
     tierSet: start.tierSet === null ? null : { tierCount: start.tierSet.tierCount, tieredRosterChoices: start.tierSet.tieredRosterChoices.map((choice) => ({ ...choice })) },
     sameFormatRunning: start.sameFormatRunning.map((running) => ({ contestId: running.contestId, templateId: running.templateId })),

@@ -319,7 +319,8 @@ describe('a synced field valuation and another writer of the event at once (#350
     const saved = asWriteRoute(() => integrationTiers().replaceTierAssignments({
       sportEventId: event.id,
       admin: { userId: admin.id, note: HAND_ENTRY.note },
-      assignments: [{ sportEventParticipantId: expectDefined(field[0]).id, tierKey: 'tier-2', tierOrderIndex: 0 }],
+      // The job runs first and turns the field round, so this golfer is not in the top tier it left: a move.
+      assignments: [{ sportEventParticipantId: expectDefined(field[0]).id, tierKey: 'tier-1', tierOrderIndex: 0 }],
     }));
     // The save is the second writer waiting behind the holder, directly or behind the job.
     const saveWaited = await waitUntilBlockedThrough(getPrisma(), pid, 2).then(() => true, () => false);
@@ -370,7 +371,7 @@ describe('a synced field valuation and another writer of the event at once (#350
     const setupId = await readyToRelease(event);
     try {
       const services = integrationSportEventServices();
-      expect(await services.sportEvents.releaseBlockersOf(event.id)).toEqual([]);
+      expect((await services.sportEvents.releaseBlockersOf(event.id)).failed).toEqual([]);
       const releasedSet = await valuationsOf(event.id);
 
       // The job holds the event as `valueSyncedField` takes it first; the release is the status owner's real move.

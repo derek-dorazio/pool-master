@@ -22,7 +22,7 @@ import {
   updateIngestionSchedule,
 } from '@poolmaster/contract/sdk';
 import { awaitJobsIdle, must } from './harness';
-import { addSyncedSeason, asksAboutSchedule, awaitJob, awaitOpenFinding, awaitPickRoom, championshipYearOfItsOwn, chosenGames, contestFromSetup, coveredSlots, enter, entrySlotOf, keysLeaning, kickOffNow, lateTomorrowUtc, openFindings, pickBySeed, pickRoster, seasonCast, seasonSlots, settledWinners, syncAndRelease, syncEvents, syncField, syncScores, type CastLeague, type Member, type SeasonSlot } from './journey';
+import { addSyncedSeason, asksAboutSchedule, awaitJob, awaitOpenFinding, awaitPickRoom, championshipYearOfItsOwn, chosenGames, contestFromSetup, coveredSlots, enter, entrySlotOf, keysLeaning, kickOffNow, lateTomorrowUtc, openFindings, pickBySeed, pickRoster, seasonCast, seasonSlots, settledWinners, syncAndRelease, syncEvents, syncField, syncScores, type CastLeague, type Member, type SeasonSlot, survivorEndedOnFirstSlot } from './journey';
 import { SeasonRun } from './run';
 import { runAutoReleaseSweep } from './sweeps';
 import { NcaafWorld, type NcaafGameRow, type NcaafTeam } from './world/ncaaf-world';
@@ -176,6 +176,7 @@ test('a synced fixed playoff with first-round byes, placed by date windows, is s
   }
   const pickSurvivorRound = async (round: number) => {
     for (const { castLeague, survivor, survivorSlots, survivorEntries } of plays) {
+      if (round > 0 && await survivorEndedOnFirstSlot(castLeague, survivor.id)) continue;
       for (const [member, lean] of castLeague.leans) {
         const picking = pickBySeed(member, survivor.id, survivorEntries.get(member) ?? '', survivorSlots[round].contestSeasonSlotId, lean);
         // A WORST member picks the worse seed, who loses, so they go out in the first round and pick no later one.

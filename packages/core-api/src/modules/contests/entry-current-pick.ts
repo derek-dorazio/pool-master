@@ -3,7 +3,7 @@
  * rows of the entry list and their own entry: a survivor entry's team of the week. The picks and who
  * they stand for are their owner's join (`GamePicks`), as the pick screen and the boards read them.
  */
-import { currentCoveredSlot, standingPicks, type ContestWithDraw } from '@poolmaster/shared/domain';
+import { currentCoveredSlot, slotsPlayed, standingPicks, type ContestWithDraw } from '@poolmaster/shared/domain';
 import type { SportLeagueParticipantRepository } from '@poolmaster/shared/db';
 import type { ContestEntrySummaryDto } from '@poolmaster/shared/dto';
 import type { GamePicks } from '../contest-entry-picks/game-picks';
@@ -36,7 +36,7 @@ export async function currentPicksOf(
   now: Date,
 ): Promise<ReadonlyMap<string, EntryCurrentPick>> {
   if (ownEntryIds.length === 0 || !contest.typeDefinition.onePickPerRound) return new Map();
-  const slot = currentCoveredSlot(contest.coveredSlots, now);
+  const slot = currentCoveredSlot(slotsPlayed(contest.coveredSlots), now);
   if (slot === undefined) return new Map();
   const stored = await deps.gamePicks.findInSeasonSlots(ownEntryIds, [slot.seasonSlotId]);
   const picks = weeklySeasonTeamPicks(standingPicks(stored));

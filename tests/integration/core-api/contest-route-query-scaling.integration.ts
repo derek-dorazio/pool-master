@@ -1637,7 +1637,8 @@ describe('contest reads cost the same statements for 2 rows as for 20', () => {
     await expectConstantQueries({
       route: 'GET /api/v1/selections/{contestId}/entries/{entryId}/slots/{contestSeasonSlotId}/game-picks',
       seed: async (weeks) => {
-        const seeded = await seedPredictionContest(ContestType.SURVIVOR, { entries: 1, weeks });
+        // Two entries still in: with one left the contest would have ended after its first week (#4625).
+        const seeded = await seedPredictionContest(ContestType.SURVIVOR, { entries: 2, weeks });
         return { ...seeded, weekSlotId: expectDefined((await entrySlotIdsOfRow(getPrisma(), seeded.contest.id)).at(-1)) };
       },
       call: ({ contest, entries, weekSlotId, commissioner }) => get(
@@ -1728,7 +1729,9 @@ describe('squares actions read what each one checks (#3989)', () => {
     ['SELECT sport_event_round_match_games', 1],
     ['SELECT sport_league_participants', 1],
     ['SELECT sport_league_season_competition_slot_bracket_seats', 1],
-    ['SELECT squad_memberships', 1],
+    // One read checks the claim or clear against the entry's squad; the other finds the viewer's
+    // team, whose entry the answered board opens claiming on (#4683).
+    ['SELECT squad_memberships', 2],
   ] as const;
 
   it('claims a box reading the one entry it is for, and the grid only once, after the write', async () => {

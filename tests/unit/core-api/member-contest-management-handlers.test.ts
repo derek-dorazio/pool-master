@@ -206,7 +206,7 @@ describe('contest management handlers', () => {
         presets: [{
           ...preset,
           // What the type and preset already say, and what only the API uses, is not repeated on a start.
-          starts: [{ startingSlotId: start.startingSlotId, seasonSlotIds: ['slot-1'], label: start.label, suggestedName: start.suggestedName, startsAt: '2027-04-08T12:00:00.000Z', endsAt: null, participantCount: 12, tierSet: start.tierSet, sameFormatRunning: [] }],
+          starts: [{ startingSlotId: start.startingSlotId, seasonSlotIds: ['slot-1'], label: start.label, suggestedName: start.suggestedName, startsAt: '2027-04-08T12:00:00.000Z', endsAt: null, games: start.games, participantCount: 12, tierSet: start.tierSet, sameFormatRunning: [] }],
         }],
       }],
       event: { ...event, startDate: '2027-01-09T18:00:00.000Z' }, answeredAt: '2027-01-01T00:00:00.000Z', checkAgainAt: '2027-01-02T00:00:00.000Z',

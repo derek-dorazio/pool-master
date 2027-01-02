@@ -126,7 +126,7 @@ describe('League settings refusals (#2687)', () => {
       throwOnError: false,
       client: commissioner.client,
       path: { id: league.id },
-      body: { championshipSwitch: 'ON', cupsSwitch: 'ON', cupName: 'No Such Cup', platformPointsProfileId: null, customPoints: [{ place: 1, points: 10 }], platformChampionshipProfileId: randomUUID(), hallOfLameVisible: true },
+      body: { championshipSwitch: 'ON', cupsSwitch: 'ON', cupName: 'No Such Cup', pointsSource: 'CUSTOM', customPoints: [10], platformChampionshipProfileId: randomUUID(), hallOfLameVisible: true },
     });
 
     expectFunctionalError(saved, { status: 422, code: 'CHAMPIONSHIP_PROFILE_NOT_FOUND' });
@@ -143,7 +143,7 @@ describe('Root admin platform refusals (#2687)', () => {
     const tierCopy = await createPlatformTierProfile({
       throwOnError: false,
       client: admin.client,
-      body: { type: 'EQUAL_GROUPS', tierCount: 4, tierSize: 5, lastTier: 'ALL_REMAINING', lastTierMax: null, code: tier.code, name, description: 'A copy of a taken code.', sources: ['ODDS'] },
+      body: { type: 'EQUAL_GROUPS', tierCount: 4, tierSize: 5, lastTier: 'ALL_REMAINING', code: tier.code, name, description: 'A copy of a taken code.', sources: ['ODDS'] },
     });
 
     expectFunctionalError(tierCopy, { status: 409, code: 'PLATFORM_TIER_PROFILE_CODE_TAKEN' });

@@ -31,6 +31,7 @@ export function createPickPreviewHandlers(selections: SelectionService, predicti
       viewer: { isRootAdmin: request.authUser?.isRootAdmin === true },
       rules: request.body.rules,
       sportEventParticipantIds: request.body.sportEventParticipantIds,
+      change: request.body.change,
     })),
     previewGamePicks: async (request) => toGamePickPreviewResponse(await predictions.previewGames({
       sportEventId: request.body.sportEventId,

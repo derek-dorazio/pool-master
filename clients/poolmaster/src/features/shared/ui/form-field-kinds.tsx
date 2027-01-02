@@ -4,7 +4,7 @@ import { useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { ChoiceCard, ChoiceCardText } from "./choice-card";
 import { addressesIn } from "./email-addresses";
 import { cn } from "./class-names";
-import { Checkbox, Input, InputFrame } from "./form-field";
+import { Checkbox, Input, InputFrame, Textarea } from "./form-field";
 import { DateTimeField } from "./date-time";
 import { dateTimeLocalValueToIso, toDateTimeLocalValue } from "./date-time-format";
 import { formatMoneyTyped } from "./format";
@@ -14,7 +14,7 @@ import { SegmentedControl } from "./tabs";
 import { Text } from "./text";
 
 /**
- * What the form's group kinds draw (`form.tsx`): a choice, a set of ticks, many emails, a few numbers, an amount of money, a date and time, and a
+ * What the form's group kinds draw (`form.tsx`): a choice, a set of ticks, many emails, a few numbers, a list of lines, an amount of money, a date and time, and a
  * value that cannot change. Used by the form engine only. A screen names a kind through a frame's
  * `fields` and never draws one of these.
  */
@@ -172,7 +172,7 @@ export function FormEmails({ label, notValid, onChange, testId, value, ...link }
                 <button
                   aria-label={displayString('page.shared.formRemoveItem', { item: address })}
                   // Drawn small; on a phone its press target reaches 44px without moving the items apart.
-                  className="relative grid size-6 shrink-0 place-items-center rounded-full after:absolute after:-inset-2.5 hover:bg-foreground/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:after:inset-0"
+                  className="relative grid size-6 shrink-0 place-items-center rounded-full after:absolute after:-inset-2.5 hover:bg-foreground/10 focus-ring sm:after:inset-0"
                   onClick={() => remove(address)}
                   ref={(button) => {
                     removes.current[address] = button;
@@ -310,6 +310,34 @@ export function LockedValue({ testId, value, ...link }: FieldLink & { testId: st
       <span className="sr-only">{displayString('page.shared.formLocked')}</span>
       <Text>{value}</Text>
     </div>
+  );
+}
+
+/** What is typed one entry a line: blank lines and spaces at the ends are left out, and nothing else is changed. */
+function linesIn(text: string): string[] {
+  return text.split("\n").map((line) => line.trim()).filter((line) => line !== "");
+}
+
+/**
+ * A list of short texts, one a line. The text stays as typed. How many, how long and what an entry
+ * may be is the API's check, said after Save with the entry named.
+ */
+export function FormLines({ onChange, testId, value, ...link }: FieldLink & { onChange: (value: string[]) => void; testId: string; value: readonly string[] }) {
+  const [typed, setTyped] = useState(value.join("\n"));
+  return (
+    <Textarea
+      autoCapitalize="none"
+      autoComplete="off"
+      autoCorrect="off"
+      data-testid={testId}
+      onChange={(event) => {
+        setTyped(event.target.value);
+        onChange(linesIn(event.target.value));
+      }}
+      spellCheck={false}
+      value={typed}
+      {...link}
+    />
   );
 }
 

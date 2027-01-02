@@ -10,5 +10,5 @@ export const tieredRules: ContestRulesModule<typeof ContestType.TIERED> = {
     kind: 'roster',
     rules: { contestType: ContestType.TIERED, picksPerTier: configuration.picksPerTier, countedScores: configuration.countedScores },
   }),
-  words: (configuration) => configuration,
+  words: (configuration, scoring) => ({ ...configuration, scoring }),
 };

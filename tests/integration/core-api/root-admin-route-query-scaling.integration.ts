@@ -6,6 +6,7 @@
  * Some read a provider, so the case registers one whose participants and events it sets
  * per seed. `rules/testing-rules.md` §9B *Query Scaling Tests* says when a route needs one.
  */
+import { allReadSlate } from '../../support/feed-rows';
 import { createMatches } from '../../../packages/core-api/src/adapters/match-status';
 import { BALLDONTLIE_TEST_PROVIDER_ID } from '../../support/balldontlie-provider-rows';
 import { randomUUID } from 'crypto';
@@ -31,7 +32,6 @@ import {
   SportLeagueParticipantProviderMappingListResponseSchema,
   ProviderListResponseSchema,
   ProviderSyncFindingCountsResponseSchema,
-  ProviderSyncFindingListResponseSchema,
   ProviderSyncFindingResponseSchema,
   ProviderSyncFindingSlotChoiceListResponseSchema,
   ProviderSyncRunDetailDtoSchema,
@@ -54,6 +54,7 @@ import {
 } from '@poolmaster/shared/dto';
 import type {
   ProviderParticipant,
+  ProviderSeasonEvents,
   SportDataProvider,
   SportEvent,
   SportEventDetail,
@@ -74,8 +75,8 @@ import {
   integrationAdapters,
   asWriteRoute, integrationOwners } from '../helpers';
 import { DAY, get, okBody } from '../list-route-seeds';
-import { zFindingsListResponse } from '@poolmaster/contract/sdk/schemas';
-import { failedJob, succeededJob, systemJobRequests } from '../../support/failed-jobs';
+import { zActivityJobDetailResponse, zActivityJobItemListResponse, zFindingsListResponse } from '@poolmaster/contract/sdk/schemas';
+import { failedJob, partlyFailedJob, succeededJob, systemJobRequests } from '../../support/failed-jobs';
 import { rateLeaguePlayersRequest } from '../../../packages/core-api/src/modules/player-ratings/rate-league-players-job';
 import { expectConstantQueries, expectFixedQueries } from '../query-scaling';
 import { zSportLeagueSetupCheckListResponse } from '@poolmaster/contract/sdk/schemas';
@@ -91,6 +92,7 @@ import { insertTestSportLeague } from '../../support/test-sport-league';
 import { createEventOnSlots, createSlottedEvent, createEventRounds } from '../../support/slotted-events';
 import { ResettleOf, resettleSlotContestsJob } from '../../../packages/core-api/src/modules/events/slot-resettle-job-requests';
 import type { ProviderLiveScores } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
+import { syncFindingsIn } from '../../support/findings-rows';
 
 // No mocks. The providers below are the test's own catalogs, registered on the shared app.
 
@@ -105,8 +107,8 @@ class ScalingProvider implements SportDataProvider {
     return true;
   }
 
-  async getUpcomingEvents(): Promise<SportEvent[]> {
-    return this.events;
+  async getUpcomingEvents(): Promise<ProviderSeasonEvents> {
+    return allReadSlate(this.events);
   }
 
   async getEventDetails(): Promise<SportEventDetail | null> {
@@ -372,8 +374,19 @@ async function seedFindingsRows(rows: number) {
     await failedJob(getAppPrisma(), request, JobErrorType.BAD_DATA, new Date(Date.now() - 2 * DAY));
     await succeededJob(getAppPrisma(), request, new Date(Date.now() - DAY));
     await failedJob(getAppPrisma(), request, JobErrorType.BAD_DATA);
+    await partlyFailedJob(getAppPrisma(), slotSettleRequest());
   }
   return rootAdmin;
+}
+
+/** A slot's settle, whose contests are its items (#4552). */
+const slotSettleRequest = () => systemJobRequests(getAppPrisma()).request(BackgroundJobType.SETTLE_SLOT_CONTESTS, { seasonSlotId: randomUUID(), settleAt: new Date().toISOString() }, { dedupeKey: null });
+
+/** A root admin, and a slot's settle that finished with `items` failed items and one done. */
+async function seedJobItems(items: number) {
+  const jobId = await partlyFailedJob(getAppPrisma(), slotSettleRequest());
+  await getPrisma().jobItem.createMany({ data: Array.from({ length: items - 1 }, (_, index) => ({ jobId, code: `FAILED_${String(index)}`, name: `Failed item ${String(index)}`, status: 'FAILED' as const, attempts: 4, completedAt: new Date(), errorType: JobErrorType.BAD_DATA, lastError: 'failed in a test' })) });
+  return { jobId, rootAdmin: await createTestUser({ isRootAdmin: true }) };
 }
 
 /**
@@ -879,6 +892,31 @@ describe('root admin reads cost the same statements for 2 rows as for 20', () =>
     });
   });
 
+  it('GET one background job, its items not done and its items done: the same statements for a job with 2 items as for 20 (#4495)', async () => {
+    await expectConstantQueries({
+      route: 'GET /api/v1/activity/jobs/{jobId}/items/not-done',
+      seed: seedJobItems,
+      call: ({ jobId, rootAdmin }) => get(`/api/v1/activity/jobs/${jobId}/items/not-done`, rootAdmin),
+      rowsShown: (response) => okBody(response, zActivityJobItemListResponse).items.length,
+    });
+    await expectConstantQueries({
+      route: 'GET /api/v1/activity/jobs/{jobId}/items/done',
+      seed: async (items: number) => {
+        const seeded = await seedJobItems(items + 1);
+        await getPrisma().jobItem.updateMany({ where: { jobId: seeded.jobId, code: { startsWith: 'FAILED_' } }, data: { status: 'SUCCEEDED', changedCount: 1, errorType: null, lastError: null } });
+        return seeded;
+      },
+      call: ({ jobId, rootAdmin }) => get(`/api/v1/activity/jobs/${jobId}/items/done`, rootAdmin),
+      rowsShown: (response) => okBody(response, zActivityJobItemListResponse).items.length,
+    });
+    await expectConstantQueries({
+      route: 'GET /api/v1/activity/jobs/{jobId}',
+      seed: seedJobItems,
+      call: ({ jobId, rootAdmin }) => get(`/api/v1/activity/jobs/${jobId}`, rootAdmin),
+      rowsShown: (response) => okBody(response, zActivityJobDetailResponse).job.items?.failed ?? 0,
+    });
+  });
+
   it("GET a sync run: the same statements for 2 diagnostic rows as for 20", async () => {
     await expectConstantQueries({
       route: 'GET /api/v1/ingestion/sync-runs/{syncRunId}',
@@ -890,23 +928,23 @@ describe('root admin reads cost the same statements for 2 rows as for 20', () =>
 
   it('GET the sync findings: the same statements for 2 findings as for 20, each with its league and sport, event, Provider and the admin who set its status', async () => {
     await expectConstantQueries({
-      route: 'GET /api/v1/ingestion/sync-findings/',
+      route: 'GET /api/v1/ingestion/findings/',
       seed: seedSyncFindings,
-      call: (rootAdmin) => get('/api/v1/ingestion/sync-findings/', rootAdmin),
-      rowsShown: (response) => okBody(response, ProviderSyncFindingListResponseSchema).findings.length,
+      call: (rootAdmin) => get('/api/v1/ingestion/findings/', rootAdmin),
+      rowsShown: (response) => syncFindingsIn(okBody(response, zFindingsListResponse)).length,
     });
   });
 
   it('GET the sync findings: the same statements for 2 Re-settle findings as for 20, each saying when its slot\'s waiting Re-settle is due (#3088)', async () => {
     await expectConstantQueries({
-      route: 'GET /api/v1/ingestion/sync-findings/',
+      route: 'GET /api/v1/ingestion/findings/',
       seed: seedQueuedResettleFindings,
-      call: (rootAdmin) => get('/api/v1/ingestion/sync-findings/', rootAdmin),
-      rowsShown: (response) => okBody(response, ProviderSyncFindingListResponseSchema).findings.filter((finding) => finding.resettleQueuedAt !== null).length,
+      call: (rootAdmin) => get('/api/v1/ingestion/findings/', rootAdmin),
+      rowsShown: (response) => syncFindingsIn(okBody(response, zFindingsListResponse)).filter((finding) => finding.resettleQueuedAt !== null).length,
     });
   });
 
-  it('GET every Findings row: the same statements for 2 sync findings and 2 open failed jobs, one a newer success did, and 2 failed emails of each of two kinds, as for 20 of each (#3309, #4595)', async () => {
+  it('GET every Findings row: the same statements for 2 sync findings, 2 open jobs that failed and 2 that finished with failed items, and 2 a newer success did, and 2 failed emails of each of two kinds, as for 20 of each (#3309, #4495, #4595)', async () => {
     await expectConstantQueries({
       route: 'GET /api/v1/ingestion/findings/',
       seed: seedFindingsRows,

@@ -673,6 +673,8 @@ describe('ContestPage — a contest\'s page while entries are open', () => {
       fireEvent.click(await screen.findByTestId('contest-board-withdraw-entry-entry-1-confirm'));
 
       await waitFor(() => expect(withdrawContestEntryMock).toHaveBeenCalledWith(expect.objectContaining({ path: { contestId: 'contest-1', entryId: 'entry-1' } })));
+      // The board states which entry is claimed for, so it is read again without the one withdrawn.
+      await waitFor(() => expect(getSquaresBoardMock).toHaveBeenCalledTimes(2));
     });
 
     it('names each entry in Withdraw on a squares contest the team has two entries in, so the two are told apart', async () => {

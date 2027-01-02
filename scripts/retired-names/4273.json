@@ -1,0 +1,8 @@
+{
+  "$owners": {
+    "HOW_TO_PLAY_PATH": "epic #4236: #4273: pathTo('howToPlay')",
+    "buildHowToPlaySportPath": "epic #4236: #4273: pathTo('howToPlay') with sportLeagueChoiceSearch"
+  },
+  "HOW_TO_PLAY_PATH": 0,
+  "buildHowToPlaySportPath": 0
+}

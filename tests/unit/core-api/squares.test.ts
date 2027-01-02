@@ -430,6 +430,27 @@ describe('SquaresService claiming boxes', () => {
     expect(board.entries.map((entry) => entry.entryName)).toContain('Erin');
   });
 
+  it('states whom each viewer claims for: their own entry, else the grid\'s first for a commissioner, else none (#4683)', async () => {
+    const context = setup();
+    const carol = context.actor('Carol');
+    const opensOn = async (actor: SquaresActor) => (await context.service.getBoard(context.contest.id, actor)).claimOpensOnEntryId;
+
+    // A member with an entry claims for it, not for the grid's first (Alice's).
+    expect(await opensOn(context.actor('Bob'))).toBe(context.bob.id);
+    // A commissioner with no entry starts on the grid's first; a member with none is offered none.
+    expect(await opensOn(carol)).toBe(context.alice.id);
+    const dana = context.world.addUser({ email: 'dana@example.com' });
+    context.world.addMember(context.contest.leagueId, dana.id);
+    expect(await opensOn({ userId: dana.id, isRootAdmin: false })).toBeNull();
+
+    // With an entry of their own, a commissioner starts there, on a claim's answer too.
+    const squad = context.world.addSquad(context.contest.leagueId, 'Carol\'s Squares');
+    context.world.addSquadMember(squad.id, carol.userId);
+    context.world.entries.set('entry-carol', { ...context.bob, id: 'entry-carol', squadId: squad.id, name: 'Carol' });
+    expect(await opensOn(carol)).toBe('entry-carol');
+    expect((await context.service.claim(context.contest.id, 0, 0, context.bob.id, carol)).claimOpensOnEntryId).toBe('entry-carol');
+  });
+
   it('hides a draft contest from members, as if it did not exist, but shows it to the commissioner', async () => {
     const context = setup({ status: ContestStatus.DRAFT });
     await expectRefused(context.service.getBoard(context.contest.id, context.actor('Alice')), 'CONTEST_NOT_FOUND');

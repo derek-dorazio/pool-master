@@ -4,6 +4,7 @@
  * its failures.
  */
 
+import { allReadSlate } from '../../support/feed-rows';
 import { runEventFeeds, readThenWritten } from '../../support/fetch-then-write';
 import { expect } from '@jest/globals';
 import { emptySyncWriteDiagnostics } from '../../../packages/core-api/src/modules/ingestion/core/sync-write-diagnostics';
@@ -108,7 +109,7 @@ class DeferredPayloadCaptureProvider implements SportDataProvider, ProviderPaylo
     this.releaseResolvers.get(label)?.();
   }
 
-  getUpcomingEvents = jest.fn().mockResolvedValue([]);
+  getUpcomingEvents = jest.fn().mockResolvedValue(allReadSlate([]));
 
   async getLiveScores(eventId: string): Promise<ProviderLiveScores> {
     this.callCount += 1;

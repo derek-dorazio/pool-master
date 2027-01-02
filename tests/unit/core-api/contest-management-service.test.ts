@@ -15,7 +15,7 @@ import {
   type ContestScoringSettings,
   ScoringDefinition,
   GamePickBasis,
-  SlotKind,
+  SlotKind, SeriesFormat,
   MatchStatus,
   type ParticipantType,
   PickEmMode,
@@ -298,6 +298,7 @@ const EVENT_SLOT: ContestTemplateSlot = {
   competitionOrderIndex: 0,
   phase: LeaguePhase.REGULAR,
   matchFormat: MatchFormat.FIELD,
+  seriesFormat: SeriesFormat.SINGLE_GAME, canEndTied: false, periods: null,
 };
 
 /** The fixture template of each contest type (#2014: every contest is made from one). */

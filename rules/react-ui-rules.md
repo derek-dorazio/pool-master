@@ -79,7 +79,11 @@ Examples:
   `lib/errors.ts` (`isRefusal`, `isNotThere`, `isNoAccess`, `isDeadLink`, `isConflict`), which
   sort the error's `kind` in one switch. A screen compares no kind, code or status number. What a
   refusal is about or offers is in its typed details (`refusedFieldOf`, `refusalOfferOf`,
-  `errorDetailsOf`). A piece given `reads` needs none of these.
+  `errorDetailsOf`). A code's sentence may name the numbers and plain strings of its own details,
+  which `lib/errors.ts` fills in for every form (`ErrorWordsNameOnlyTheirDetails` refuses any other
+  name); no screen passes them. A count stands as a label and its number, so it reads right for any
+  number, and the web does no sum with it. An answer that lacks one shows the write's own sentence.
+  A piece given `reads` needs none of these.
 - An auth-lifecycle call (login, logout, register, the session refresh) passes
   `meta: AUTH_LIFECYCLE`, so its 401 is its answer and never starts a refresh. Nothing matches
   request URLs.
@@ -766,6 +770,9 @@ Everything else has one home, and it is never a second copy:
   a form has moved onto its frame it stays as the bullets below describe.
   New code does not call `useForm` beside a frame that has moved. What a screen gives and
   cannot give is in the comment on `FormDialog` in `features/shared/ui/form-dialog.tsx`.
+  A request that is one of several shapes is given to the form as the generated union: the form
+  reads which fields there are, and which are required, from the shape its values are in, and a
+  screen writes no rule for it.
 - Use React Hook Form for any form with more than two fields, multi-step forms,
   forms with conditional validation, or forms with server-returned field errors.
 - Reuse shared Zod schemas or generated request types where they match the

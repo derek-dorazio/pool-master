@@ -30,8 +30,7 @@ type ContestTypeRow<Type extends ContestType> = {
  * contest type.
  *
  * Adding a contest type on the web is one row here and one file in `contest-rules/`, and today
- * also what `contest-rules/rules-module.ts` lists: the form's shared values, and the type's
- * picture and How to Play guide, which are keyed by contest type in their own files.
+ * also the type's picture and How to Play guide, which are keyed by contest type in their own files.
  */
 const CONTEST_TYPE_TABLE: { [Type in ContestType]: ContestTypeRow<Type> } = {
   [ContestType.TIERED]: {

@@ -23,43 +23,34 @@ describe('points profiles (#2035)', () => {
     const repo = eachCallAsWriteRoute(integrationOwners().profiles.pointsProfiles, ['findOrCreateForLeague', 'deleteUnlessUsed']);
     const league = await seedLeague();
 
-    const pickable = await repo.findForLeague(league.id);
+    const platform = await repo.findPlatform();
 
     expect([league.platformPointsProfileId, league.platformChampionshipProfileId]).toEqual([STANDARD_PROFILE.id, ALL_CONTESTS_PROFILE.id]);
-    expect(pickable).toEqual([FIELD_BEATEN_PROFILE, STANDARD_PROFILE, TOP_TEN_PROFILE]);
+    expect(platform).toEqual([FIELD_BEATEN_PROFILE, STANDARD_PROFILE, TOP_TEN_PROFILE]);
   });
 
-  it('makes a league its own custom points once, reuses them for the same places, and lists them only to that league while it is on them', async () => {
+  it('makes a league its own custom points once, reuses them for the same places, and makes others when the places change', async () => {
     const repo = eachCallAsWriteRoute(integrationOwners().profiles.pointsProfiles, ['findOrCreateForLeague', 'deleteUnlessUsed']);
     const league = await seedLeague();
-    const other = await seedLeague();
 
     const own = await repo.findOrCreateForLeague(league.id, placesOf([10, 6, 3]));
     const again = await repo.findOrCreateForLeague(league.id, placesOf([10, 6, 3]));
     const changed = await repo.findOrCreateForLeague(league.id, placesOf([12, 6]));
-    const beforePicking = await repo.findForLeague(league.id);
-    await getPrisma().league.update({ where: { id: league.id }, data: { platformPointsProfileId: own.id } });
 
     expect(own).toMatchObject({ code: null, kind: PointsProfileKind.TABLE, pointsAfterTable: 0, ownerLeagueId: league.id, places: placesOf([10, 6, 3]) });
     expect(again.id).toBe(own.id);
     expect(changed.id).not.toBe(own.id);
-    expect(beforePicking.map((profile) => profile.id)).not.toContain(own.id);
-    expect((await repo.findForLeague(league.id)).map((profile) => profile.id)).toEqual([FIELD_BEATEN_PROFILE.id, STANDARD_PROFILE.id, TOP_TEN_PROFILE.id, own.id]);
-    expect((await repo.findForLeague(other.id)).map((profile) => profile.id)).not.toContain(own.id);
   });
 
-  it('PrismaPointsProfileRepository.isPickableByLeague says yes to a platform profile and the league\'s own one it is on, and no to its own one it is not on, another league\'s and an unknown id', async () => {
+  it('PrismaPointsProfileRepository.isPlatformProfile says yes to a platform profile, and no to a league\'s own one, though the league is on it, and to an unknown id', async () => {
     const repo = eachCallAsWriteRoute(integrationOwners().profiles.pointsProfiles, ['findOrCreateForLeague', 'deleteUnlessUsed']);
     const league = await seedLeague();
-    const other = await seedLeague();
-    const on = await repo.findOrCreateForLeague(league.id, placesOf([10, 6, 3]));
-    const unnamed = await repo.findOrCreateForLeague(league.id, placesOf([12, 6]));
-    await getPrisma().league.update({ where: { id: league.id }, data: { platformPointsProfileId: on.id } });
+    const own = await repo.findOrCreateForLeague(league.id, placesOf([10, 6, 3]));
+    await getPrisma().league.update({ where: { id: league.id }, data: { platformPointsProfileId: own.id } });
 
-    const answers = await Promise.all([TOP_TEN_PROFILE.id, on.id, unnamed.id, randomUUID()].map((id) => repo.isPickableByLeague(league.id, id)));
+    const answers = await Promise.all([TOP_TEN_PROFILE.id, own.id, randomUUID()].map((id) => repo.isPlatformProfile(id)));
 
-    expect(answers).toEqual([true, true, false, false]);
-    await expect(repo.isPickableByLeague(other.id, on.id)).resolves.toBe(false);
+    expect(answers).toEqual([true, false, false]);
   });
 
   it('lists the platform points profiles by code and leaves out a league\'s own', async () => {

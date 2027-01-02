@@ -8,7 +8,7 @@ import {
   SquaresScoringDtoSchema,
   SurvivorScoringDtoSchema,
 } from './contest-scoring.dto';
-import { HomeAwayDtoSchema } from './bracket.dto';
+import { HomeAwayDtoSchema, SlotPeriodsDtoSchema } from './bracket.dto';
 import { registerSchema } from './schema-registry';
 import { TieredRosterChoiceDtoSchema } from './events.dto';
 import { EVENT_NAME_FIELDS } from './common.dto';
@@ -516,6 +516,12 @@ const ContestManagementSportEventDtoSchema = z.object({
 }).describe('One event of a managed contest, with the tiers it inherits from it (#713).');
 export type ContestManagementSportEventDto = z.infer<typeof ContestManagementSportEventDtoSchema>;
 
+const ContestGamesDtoSchema = z.object({
+  canEndTied: z.boolean().describe('Whether a match a contest covers can finish level. The rules sentence of a contest picking winners then says such a match scores for nobody.'),
+  periods: SlotPeriodsDtoSchema.nullable().describe('What its games are played in, as on SportEventRoundSlotDto.periods: a squares contest\'s sentence names its winning moments by it. Null where its slots differ or keep no periods.'),
+}).describe('What the games a contest covers are like, read from the slots it covers (#4623), for its rules sentence. A client works out neither from the sport or league.');
+export type ContestGamesDto = z.infer<typeof ContestGamesDtoSchema>;
+
 const ContestSquadYetToEnterDtoSchema = z.object({
   squadId: z.uuid().describe('The team.'),
   name: z.string().describe('The team\'s name.'),
@@ -542,6 +548,7 @@ const ContestManagementDetailDtoSchema = z.object({
   scoringBounds: ContestScoringBoundsDtoSchema.describe('The bounds of each scoring setting the commissioner may set on the contest (#2018).'),
   byeCountsAsWin: z.boolean().describe('Whether a bye counts as a win under its knockout round points (#2170): true where it scores the teams an entry holds, false for a contest scoring picks, where a bye is never a pick.'),
   salaryCap: z.number().int().nullable().describe("A budget contest's salary cap in whole dollars: the pricing of the first slot it covers holding a set (#2050), read there and never copied into the rules. Null for any other contest type, and for a budget contest whose slot is not priced yet."),
+  games: ContestGamesDtoSchema.describe('What the games it covers are like, for its rules sentence (#4623).'),
   openBlockedBy: z.enum([ContestOpeningReason.EVENT_STARTED, ContestOpeningReason.EVENT_NOT_RELEASED, ContestOpeningReason.FIELD_NOT_LOADED, ContestOpeningReason.FIELD_NOT_DECIDED, ContestOpeningReason.PICKS_NOT_TIERED, ContestOpeningReason.RULES_DO_NOT_FIT_TIERS]).nullable().describe('Why "Open to league" would be refused now (#2015, #2672), by the rule the Open action applies, and the only reason a client shows: EVENT_STARTED when the contest\'s cutoff on one of its events has passed, EVENT_NOT_RELEASED when one of its events is still a draft, FIELD_NOT_LOADED when one has no field loaded yet, FIELD_NOT_DECIDED when it picks from the field and the games feeding its first slot have a team still to decide, PICKS_NOT_TIERED when it picks by tier and its first slot\'s set, of teams or of players, is not built yet or has a tier with nobody in it (#2030, #4337), RULES_DO_NOT_FIT_TIERS when its picks per tier or counted scores are more than those tiers allow, so its rules must be edited first (#4337). Null when Open would succeed, and for a contest that is no longer a draft.'),
   previewRefusal: z.enum(PickPreviewRefusal).nullable().describe('For a contest in Set up, why its picks cannot be previewed now on its first event, by the rule `CreateContestSetUpTypeDto.previewRefusal` answers by (#4376); null when they can. A client shows the reason beside its preview button and works out none of its own from the contest type, the tiers or the prices. Always null for a contest past Set up, whose entry pages are there to open.'),
   squadsYetToEnter: z.array(ContestSquadYetToEnterDtoSchema).describe('For an Open contest, the league\'s active teams that have not entered (#3437), by name: the teams the commissioner may chase. Entered is the rule the entry list\'s `enteredTeamCount` counts by: an entry submitted for one of the contest\'s slots, a box held in a squares contest, or any entry in a random draw. A client shows these names and their number and works out neither. Empty for a contest in any other status, where nobody can enter.'),
@@ -608,6 +615,7 @@ const CreateContestSetUpStartDtoSchema = z.object({
   suggestedName: z.string().describe('The contest name Create contest starts from: the label, then the contest type ("Super Bowl Bracket").'),
   startsAt: z.iso.datetime().nullable().describe('The covered slots\' earliest start; null until one has its games.'),
   endsAt: z.iso.datetime().nullable().describe('The covered slots\' latest end; null until one has its games.'),
+  games: ContestGamesDtoSchema.describe('What the games a contest from it covers are like, for its rules sentence (#4623).'),
   participantCount: z.number().int().min(1).nullable().describe('How many teams, golfers or drivers a contest from it covers (#3453): on an event that plays matches, those playing in its covered Season slots or entering one on a bye, so a contest starting at a later round counts the teams still in, not the event\'s field; on any other event, its field. Null until everyone it covers is known (every team of its starting slot, and every bye into a later one of the same event), so it never grows: a client then shows no count. Their names are listContestOfferingParticipants\'. Don\'t use for: the field of the event itself (SportEventDto).'),
   tierSet: ContestOfferingTierSetDtoSchema.nullable().describe('The tiers a contest from it picks from: those of the slots it covers, players\' for a Clutch Card (#4378). Null for a contest type that does not pick by tier.'),
   sameFormatRunning: z.array(SameFormatRunningContestDtoSchema).describe('The league\'s current contests of the contest type from other presets on exactly its Season slots (#3468), oldest first: Create contest warns of them before making a second preset ("You already have a Pick’em contest for Week 3, with straight up"), and createContest takes their ids as confirmedSameFormatContestIds (409 CONTEST_SAME_FORMAT_RUNNING without). Empty when there are none.'),
@@ -787,6 +795,7 @@ registerSchema('ContestStartDto', ContestStartDtoSchema);
 registerSchema('ContestStartListResponse', ContestStartListResponseSchema);
 registerSchema('EffectiveTierDto', EffectiveTierDtoSchema);
 registerSchema('ContestManagementSportEventDto', ContestManagementSportEventDtoSchema);
+registerSchema('ContestGamesDto', ContestGamesDtoSchema);
 registerSchema('ContestManagementDetailDto', ContestManagementDetailDtoSchema);
 registerSchema('ContestTemplateSlotDto', ContestTemplateSlotDtoSchema);
 registerSchema('ContestConfigTemplateDto', ContestConfigTemplateDtoSchema);

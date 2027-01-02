@@ -468,7 +468,7 @@ contest or league raises a domain event or returns the fan-out; it does not call
 
 The types hold it (#3152): a service is given `JobRequests` at most, which builds a job and
 queues nothing, and answers the job to the route or runner that starts it; only the composition
-root hands `JobStarter` (`enqueueAll`, `enqueueRequestReturning`, `requeueFailed`), to the sweeps,
+root hands `JobStarter` (`enqueueAll`, `enqueueRequestReturning`, `requeueFailed`, `requeueFailedItem`), to the sweeps,
 the admin and webhook routes and the runner. No lint rule or marker stands in for this. The one
 service still handed a queue, the contest service's stale-board rebuild, waits on #3114.
 
@@ -692,7 +692,8 @@ provider loops, the email sender), and prod runs more than one task. So that a j
     is `OwnRequestJobs` and the handler map's is the follow-up door, so handing any of them another
     door does not compile. There is no default and nothing is taken from the job that queued it.
     Only the composition root hands out doors. **A job that completed with item errors is not run again by itself**: a scheduled
-    job's next run takes the same items again, and the rest wait for a root admin's Retry.
+    job's next run takes the same items again, and the rest are on Findings until a root admin's
+    Retry, which runs the failed items on the same job, or Close.
   - **Every job type is safe to run again.** `safeToRerun` is required on every definition and its
     type is the literal `true`: a type that is not safe does not compile, and the runner has no path
     for one. The first that is not widens the type, builds that path, and comes to architecture
@@ -723,8 +724,11 @@ provider loops, the email sender), and prod runs more than one task. So that a j
     went live"): a wait with no end does not compile, and the runner, not the handler, fails the
     item at that end. The bound is a product value beside the rule it belongs to
     (`contest-status.ts`), not environment tuning.
-  - **A close may run twice.** A lapsed lease or a throw runs it again, so a handler's `close`
-    is safe to repeat, like every handler.
+  - **A close may run twice.** A lapsed lease or a throw runs it again, and so does a root
+    admin's Retry of the job's failed items (#4495), so a handler's `close` is safe to repeat,
+    like every handler.
+  - **A failed item is run again on its own job** (#4495): Retry queues the failed items and no
+    other, and the job closes again. Nothing queues a second job for them.
 - **A job never calls the queue** (#3152). A handler whose run queues jobs (its own next run, or
   one job per contest, cup or league of its subject) builds the requests with `JobRequests` and
   answers them in `QueuesJobs`; the runner writes them with the job's outcome in one unit of
@@ -812,7 +816,9 @@ Building toward the sync owning a synced league's events:
   null turns it off; #2049), and the job
   releases through the same path as the manual button. The ready checks are judged on the server
   only (`modules/events/release-checks.ts`) and carried on the event read as `releaseChecks`; the
-  web app words them and never recomputes them. Each attempt's checks and values are the job's
+  web app words them and never recomputes them. A failed check's words come from
+  `releaseBlockerWords` in the contract package, for the email and the event page alike; write no
+  second wording. Each attempt's checks and values are the job's
   result, released or held. The manual "Release for contests" stays, refused by the same checks
   less those each check marks as holding only the automatic release (`holds`: rounds, provider
   links, contest setups) and the warnings that hold nothing (missing seeds before the window).

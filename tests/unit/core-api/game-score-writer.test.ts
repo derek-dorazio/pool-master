@@ -958,6 +958,35 @@ describe('writeGameScores', () => {
       expect(result.writeDiagnostics.rows).toEqual([expect.objectContaining({ internalId: 'm2', disposition: 'UNCHANGED' })]);
     });
 
+    it('first checks for settled contests on the slot when the last game of a decided series their tiebreakers were measured against is rescored with the same winner, and not when an earlier game is', async () => {
+      const decidedSeries = () => {
+        const [m1, ...rest] = series();
+        const first = expectDefined(m1.games.at(0));
+        const scores = [[90, 100], [95, 98], [97, 101], [99, 104]];
+        const match: SportEventRoundMatchResults = {
+          ...withHomeAway(m1, { status: MatchStatus.COMPLETED, winnerSide: MatchSide.HOME, homeScore: 4, awayScore: 0 }),
+          slot: { ...m1.slot, seriesFormat: SeriesFormat.BEST_OF, tiebreakerMatchId: m1.id },
+          games: scores.map((score, index) => ({
+            ...first, id: `m1-g${String(index + 1)}`, gameNumber: index + 1, status: MatchStatus.COMPLETED,
+            sideResults: score.map((points, side) => ({ sportEventRoundMatchSideId: `m1-s${String(side + 1)}`, sideNumber: side + 1, score: points, position: null, startPosition: null, scoreToPar: null, periodsCompleted: null, status: null, periodScores: [] })),
+          })),
+        };
+        return writer([match, ...rest]);
+      };
+      // Buffalo is side 1, and Kansas City won all four.
+      const sweep = (third: number, fourth: number) => [nth(1, game('s1', 'KC', 'BUF', 100, 90)), nth(2, game('s2', 'KC', 'BUF', 98, 95)), nth(3, game('s3', 'KC', 'BUF', third, 97)), nth(4, game('s4', 'KC', 'BUF', fourth, 99))];
+      const last = decidedSeries();
+      const earlier = decidedSeries();
+      const [{ slot: { seasonSlotId } }] = series();
+
+      await writeGameScores(last.deps, EVENT, sweep(101, 109));
+      await writeGameScores(earlier.deps, EVENT, sweep(120, 104));
+
+      expect(last.raiseIfSettled.mock.calls.map(([, slotIds]) => [...slotIds])).toEqual([[seasonSlotId]]);
+      expect(earlier.raiseIfSettled.mock.calls.map(([, slotIds]) => [...slotIds])).toEqual([[]]);
+      expect(last.recordResult).not.toHaveBeenCalled();
+    });
+
     it('puts the wins so far on the series\' match as its live score while no side has four, a game under way adding none', async () => {
       const { deps, recordResult, applyStatuses } = writer(series());
 

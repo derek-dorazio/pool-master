@@ -7,7 +7,6 @@ import { expect } from '@jest/globals';
 import { GamePickBasis, MatchEnding, MatchStatus, PickEmMode, PickOutcome, type SportEventRoundMatchResults } from '@poolmaster/shared/domain';
 import { rankPredictionStandings } from '../../../packages/core-api/src/modules/scoring-families/head-to-head/bracket-picks';
 import {
-  gameTotalPoints,
   isPickWinningNow,
   scoreGamePicks,
   slotTiebreakerGame,
@@ -288,19 +287,6 @@ describe('slotTiebreakerGame', () => {
   it('has none while no game\'s slot names it, or when games of two slots each name one', () => {
     expect(slotTiebreakerGame([naming(1, null), naming(2, null)])).toBeNull();
     expect(slotTiebreakerGame([naming(1, 'game-1', 'slot-week-1'), naming(2, 'game-2', 'slot-week-2')])).toBeNull();
-  });
-});
-
-describe('gameTotalPoints', () => {
-  it('adds both teams\' points of a played game, and has none for a game still to play', () => {
-    expect(gameTotalPoints(played(1, MatchSide.HOME, 24, 17))).toBe(41);
-    expect(gameTotalPoints(game(4))).toBeNull();
-    expect(gameTotalPoints(null)).toBeNull();
-  });
-
-  it('has no total for a completed game missing a team\'s score, or one with no teams', () => {
-    expect(gameTotalPoints(game(5, { status: MatchStatus.COMPLETED, winnerSide: MatchSide.HOME, homeScore: 21, awayScore: null }))).toBeNull();
-    expect(gameTotalPoints({ ...played(6, MatchSide.HOME, 24, 17), sides: [] })).toBeNull();
   });
 });
 

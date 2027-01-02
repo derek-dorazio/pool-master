@@ -1,5 +1,5 @@
 /** The contest name suggested for a contest played on one chosen Game (`chosenGameChoicesOf`, #4681). */
-import { chosenGameChoicesOf, ContestType, LeaguePhase, MatchFormat, SlotKind, TemplateCoverageMode, type SquaresGameChoice } from '@poolmaster/shared/domain';
+import { chosenGameChoicesOf, ContestType, LeaguePhase, MatchFormat, SeriesFormat, SlotKind, TemplateCoverageMode, type SquaresGameChoice } from '@poolmaster/shared/domain';
 import { expectDefined } from '../../support/expect-defined';
 import { legacyMatch } from '../../support/match-sides';
 import { roundSlot } from '../../support/round-slots';
@@ -16,7 +16,7 @@ function gameOf({ slotKind = SlotKind.QUARTERFINAL, away = 'bills', home = 'chie
 function nameOf(choice: SquaresGameChoice, { slotName = 'Wild Card', teamNames = TEAM_NAMES }: { slotName?: string; teamNames?: ReadonlyMap<string, string> } = {}) {
   const { slot } = choice.match;
   const place = { key: 'ROUND', slotKind: slot.slotKind, weekNumber: null, phase: LeaguePhase.POSTSEASON, competitionOrderIndex: 0 };
-  const listed = { ...place, id: slot.slotDefinitionId, name: slotName, sportLeagueCompetitionId: 'competition-1', competitionCode: 'PLAYOFFS', matchFormat: MatchFormat.HEAD_TO_HEAD };
+  const listed = { ...place, id: slot.slotDefinitionId, name: slotName, sportLeagueCompetitionId: 'competition-1', competitionCode: 'PLAYOFFS', matchFormat: MatchFormat.HEAD_TO_HEAD, seriesFormat: SeriesFormat.SINGLE_GAME, canEndTied: false, periods: null };
   const coverable = [{
     ...place, id: slot.seasonSlotId, slotDefinitionId: slot.slotDefinitionId, seasonCompetitionId: 'season-competition-1', sportEventId: 'event-1',
     isTestData: false, startsAt: null, name: slotName, label: null,

@@ -1,4 +1,7 @@
 import {
+  ReleaseCheckHold,
+  ReleaseCheckKey,
+  Sport,
   ContestEventChangeKind,
   CupTrophy,
   DigestEventState,
@@ -6,6 +9,7 @@ import {
   EmailChangedBy,
   EntryReceiptKind,
   EntryReminderKind,
+  EventNoticeStage,
   MemberJoinedTiming,
   StandingsMomentKind,
 } from '@poolmaster/shared/domain';
@@ -70,6 +74,31 @@ const ENTRY_REMINDER: SystemEmailTemplateDataByKey['CONTEST_ENTRY_REMINDER'] = {
  * One filled-in example of every system email, for `npm run email:preview` and the template
  * tests. A template key without an example here doesn't compile.
  */
+/** The event notice at its first stage: the Masters is coming up, and not released yet. */
+export const COMING_UP_NOTICE = {
+  stage: EventNoticeStage.COMING_UP,
+  userName: 'Casey Commissioner',
+  leagueName: 'Office League',
+  event: MASTERS_HEADER,
+  released: false,
+  setups: MASTERS_SETUPS.map((setup) => ({ ...setup, url: MASTERS_PAGE_URL })),
+  lastYear: [{ contestName: 'Masters Pick 6', winners: ['Green Jackets'] }],
+  contestsUrl: `${QA_HOST}/league/OFFICE24/admin/contests`,
+} satisfies SystemEmailTemplateDataByKey['EVENT_NOTICE'];
+
+/** The event notice at its second stage: the Masters is ready for contests. */
+export const READY_NOTICE = {
+  stage: EventNoticeStage.READY,
+  userName: 'Casey Commissioner',
+  leagueName: 'Office League',
+  event: MASTERS_HEADER,
+  field: '89 golfers',
+  setups: MASTERS_SETUPS,
+  lastYear: [{ contestName: 'Masters Pick 6', winners: ['Green Jackets'] }],
+  eventPageUrl: MASTERS_PAGE_URL,
+  contestTypesUrl: `${QA_HOST}/league/OFFICE24/admin/contest-types`,
+} satisfies SystemEmailTemplateDataByKey['EVENT_NOTICE'];
+
 export const EMAIL_TEMPLATE_FIXTURES: { [Key in SystemEmailTemplateKey]: SystemEmailTemplateDataByKey[Key] } = {
   LEAGUE_MEMBER_INVITE: {
     recipientEmail: 'morgan@example.com',
@@ -96,15 +125,6 @@ export const EMAIL_TEMPLATE_FIXTURES: { [Key in SystemEmailTemplateKey]: SystemE
     leagueCode: 'OFFICE24',
     inviteUrl: `${QA_HOST}/team-invite/abc123def456`,
     expiresAt: '2026-04-04T18:30:00.000Z',
-    soleOwner: false,
-  },
-  SQUAD_OWNER_ADDED: {
-    userName: 'Jordan Player',
-    inviterName: 'Morgan Member',
-    squadName: 'Morgan\'s Squad',
-    leagueName: 'Office League',
-    leagueCode: 'OFFICE24',
-    leagueHomeUrl: `${QA_HOST}/league/OFFICE24`,
     soleOwner: false,
   },
   CONTEST_ENTRY_COMPLETED: {
@@ -212,25 +232,7 @@ export const EMAIL_TEMPLATE_FIXTURES: { [Key in SystemEmailTemplateKey]: SystemE
     slotName: 'Week 12',
     leaderboardUrl: `${QA_HOST}/league/OFFICE24/contests/contest-1`,
   },
-  EVENT_COMING_UP: {
-    userName: 'Casey Commissioner',
-    leagueName: 'Office League',
-    event: MASTERS_HEADER,
-    released: false,
-    setups: MASTERS_SETUPS.map((setup) => ({ ...setup, url: MASTERS_PAGE_URL })),
-    lastYear: [{ contestName: 'Masters Pick 6', winners: ['Green Jackets'] }],
-    contestsUrl: `${QA_HOST}/league/OFFICE24/admin/contests`,
-  },
-  EVENT_READY_FOR_CONTESTS: {
-    userName: 'Casey Commissioner',
-    leagueName: 'Office League',
-    event: MASTERS_HEADER,
-    field: '89 golfers',
-    setups: MASTERS_SETUPS,
-    lastYear: [{ contestName: 'Masters Pick 6', winners: ['Green Jackets'] }],
-    eventPageUrl: MASTERS_PAGE_URL,
-    contestTypesUrl: `${QA_HOST}/league/OFFICE24/admin/contest-types`,
-  },
+  EVENT_NOTICE: READY_NOTICE,
   EVENT_WEEKLY_DIGEST: {
     userName: 'Casey Commissioner',
     leagueName: 'Office League',
@@ -255,7 +257,8 @@ export const EMAIL_TEMPLATE_FIXTURES: { [Key in SystemEmailTemplateKey]: SystemE
     eventName: 'The Masters',
     startsAt: new Date('2027-04-08T12:00:00.000Z'),
     daysLeft: 6,
-    stillNeeded: ['its prices have not been assigned'],
+    sport: Sport.GOLF,
+    stillNeeded: [{ key: ReleaseCheckKey.PRICES_ASSIGNED, passed: false, holds: ReleaseCheckHold.EVERY_RELEASE, value: null }],
     eventAdminUrl: `${QA_HOST}/manage/sports/golf/events/event-1`,
   },
   SLOT_RESETTLED_AUTOMATICALLY: {

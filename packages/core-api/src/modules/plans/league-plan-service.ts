@@ -18,7 +18,7 @@ import type { Clock } from '../../core/clock';
 import { addCalendarMonths } from '../../core/calendar';
 import type { FastifyBaseLogger } from 'fastify';
 import type { LeagueRepository } from '@poolmaster/shared/db';
-import { CodedError, type LeaguePlan, type League, isLeagueReadOnly } from '@poolmaster/shared/domain';
+import { CodedError, type LeaguePlan, type League, isLeagueReadOnly, planOnGiftExtended } from '@poolmaster/shared/domain';
 import { leagueNotFoundError } from '../leagues/service';
 import type { PlanEntitlementsService } from './plan-entitlements-service';
 import { mayPickPlan } from './plan-change-preview';
@@ -79,9 +79,14 @@ export class LeaguePlanService {
   /**
    * A root admin's one save of a league on Customers › Leagues (#3132): the plan, then the gifted
    * plan's end, each only when sent. The caller's unit of work holds both, so a refused part leaves
-   * the league as it was. Answers the league as the save leaves it; 404 for a missing league.
+   * the league as it was. A plan the extension would move the league off is refused, never saved and
+   * then dropped (#4617). Answers the league as the save leaves it; 404 for a missing league.
    */
   async saveAsRootAdmin(leagueId: string, save: { plan?: LeaguePlan; extendRenewalMonths?: number }, userId: string): Promise<League> {
+    if (save.plan !== undefined && save.extendRenewalMonths !== undefined && planOnGiftExtended(save.plan, this.deps.planEntitlements.signupGift().plan) !== null) {
+      this.deps.logger?.warn({ action: 'leaguePlan.saveAsRootAdmin.planBelowPreview', data: { leagueId, plan: save.plan } }, 'Rejected a plan the preview extension sent with it would replace');
+      throw new CodedError('LEAGUE_PLAN_BELOW_PREVIEW', 'Extending the preview moves the league up to the preview plan. Choose that plan or a higher one, or leave the preview as it is.', { field: 'plan' });
+    }
     let league = save.plan === undefined ? null : await this.changePlan(leagueId, save.plan, { userId, isRootAdmin: true });
     if (save.extendRenewalMonths !== undefined) league = await this.extendRenewal(leagueId, save.extendRenewalMonths, userId);
     if (league !== null) return league;
@@ -93,9 +98,9 @@ export class LeaguePlanService {
   /**
    * Moves one league's renewal date out to `months` from now, unless it is already later. A league
    * below the gift plan moves up to it, as the gift runs again (#1026, #2417); one at or above it
-   * keeps its plan. Root admin only.
+   * keeps its plan.
    */
-  async extendRenewal(leagueId: string, months: number, changedById: string): Promise<League> {
+  private async extendRenewal(leagueId: string, months: number, changedById: string): Promise<League> {
     const { leagues, logger } = this.deps;
     const renewsAt = addCalendarMonths(this.now(), months);
     logger?.debug({ action: 'leaguePlan.extend.enter', data: { leagueId, months } }, 'Extending league plan renewal');

@@ -6,7 +6,7 @@
  */
 import { MatchSideOutcome, PickOutcome } from '@poolmaster/contract';
 import { displayString, roundLabels } from '@poolmaster/contract/display-strings';
-import type { TeamLineMark } from '@/features/shared/ui';
+import { refusalOf, type StatedRefusal, type TeamLineMark } from '@/features/shared/ui';
 import type { GamePicksResponse } from '@/lib/api';
 
 type AnswerGame = GamePicksResponse['games'][number];
@@ -21,7 +21,7 @@ interface FedSeat {
   candidates: ReadonlyArray<{ name: string }>;
 }
 
-interface BracketSide extends Pick<AnswerSide, 'sideNumber' | 'outcome'> {
+interface BracketSide extends Pick<AnswerSide, 'sideNumber' | 'outcome'>, Partial<Pick<AnswerSide, 'pickRefusal' | 'usedInSlot'>> {
   team: AnswerTeam | null;
   predictedTeam: AnswerTeam | null;
   predictedFedSeat: FedSeat | null;
@@ -72,6 +72,8 @@ export interface BracketLine {
   openLabel: string;
   /** Whether the line still takes a pick: the API's `canPick` of its game, on a line that holds a team. */
   canPick: boolean;
+  /** Why the API says the line's team cannot be picked ("Withdrawn"); null where it can, and where nothing is picked. */
+  refusal: StatedRefusal | null;
   choosableSeatId: string | null;
 }
 
@@ -144,6 +146,7 @@ function winnerLine({ pick, sides }: BracketGame): BracketLine | null {
     isPicked: false,
     openLabel: '',
     canPick: false,
+    refusal: null,
     choosableSeatId: null,
   };
 }
@@ -172,6 +175,7 @@ export function drawBracket(games: readonly BracketGame[]): BracketDrawing {
         ? displayString('page.contests.layoutWinnerOf', { round: nameOfRound(game.roundNumber - 1) })
         : displayString('page.contests.layoutToBeDecided'),
       canPick: team !== null && game.canPick === true,
+      refusal: refusalOf('GameSidePickRefusal', side.pickRefusal ?? null, { where: side.usedInSlot?.name ?? null }),
       choosableSeatId: side.choosableSeatId ?? null,
     };
   };

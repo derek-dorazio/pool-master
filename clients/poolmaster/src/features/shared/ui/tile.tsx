@@ -11,17 +11,17 @@ import { TILE_PADDING } from "./tile-styles";
 const tileVariants = cva("border", {
     variants: {
       variant: {
-        default: "border-border bg-card",
-        section: "border-border bg-card",
-        subtle: "border-border bg-background",
+        default: "border-border bg-card focus-ring",
+        section: "border-border bg-card focus-ring",
+        subtle: "border-border bg-background focus-ring",
         warning:
-          "border-[color:var(--status-warning-border)] bg-[var(--status-warning-surface)] [--surface-fill:var(--status-warning-surface)] [color:var(--status-warning-text)]",
+          "border-[color:var(--status-warning-border)] bg-[var(--status-warning-surface)] [--surface-fill:var(--status-warning-surface)] [color:var(--status-warning-text)] focus-ring",
         danger:
-          "border-[color:var(--status-danger-border)] bg-[var(--status-danger-surface)] [--surface-fill:var(--status-danger-surface)] [color:var(--status-danger-text)]",
-        /** The navy panel: a hero, a featured card, the next thing to do. */
-        inverse: "border-inverse-border bg-surface-inverse text-on-inverse",
+          "border-[color:var(--status-danger-border)] bg-[var(--status-danger-surface)] [--surface-fill:var(--status-danger-surface)] [color:var(--status-danger-text)] focus-ring",
+        /** The navy panel: a hero, a featured card, the next thing to do. Its ring is inside, on its own navy, whose colours it has. */
+        inverse: "border-inverse-border bg-surface-inverse text-on-inverse focus-ring-inset",
         /** The darker navy, for a panel inside a navy panel or a strip that sits apart. */
-        inverseDeep: "border-inverse-border bg-surface-inverse-deep text-on-inverse",
+        inverseDeep: "border-inverse-border bg-surface-inverse-deep text-on-inverse focus-ring-inset",
       },
     padding: TILE_PADDING,
     /** The colour of the whole border, for the one tile that is not like its neighbours. */

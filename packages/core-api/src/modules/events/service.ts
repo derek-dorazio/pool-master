@@ -44,12 +44,12 @@ import {
   AdminOverrideFact,
   type ProviderCode,
   type AutoReleaseCheck,
+  type Sport,
   AutoReleaseCheckOutcome,
   eventDatesFromSlots,
   type StartPrecision,
   type StartWithPrecision,
   eventPlaysMatches,
-  eventSportDefinition,
   isProviderSyncedEvent,
   isWithinAutoReleaseWindow,
   nextSlotToStart,
@@ -85,7 +85,6 @@ import {
   timedStartCodes,
   withTimedStart,
   type ProviderTimedStart,
-  sportVocabulary,
   type SlotNamePattern,
   type SyncSeasonSlot,
   EventGrouping,
@@ -120,13 +119,14 @@ import { eventViewOf, type SportEventView } from './event-standing';
 import { eventFactEntryOffersOf, type EventFactAdmin, type EventFactEntries } from './event-fact-entries';
 import type { PlayedSessionsReads } from '../sport-catalog/played-sessions-reader';
 import type { SeasonSlotDatesService, SeasonSlotDatesWrite } from './season-slot-dates-service';
+import { slotWaitsOnUnread } from '../ingestion/core/short-game-list';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
 import { standingOverridesToWrite } from '../admin-overrides/scope-locks';
 import { fedSlotStarts, fedSlotStartsWritten, type FedSlotStart, type FedSlotStarts } from './season-slot-start-service';
 import { decideAutoWrite, type AutoWriteOutcome } from '../admin-overrides/decide-auto-write';
 import { ADMIN_OVERRIDE_FACT_POLICIES } from '../admin-overrides/fact-policies';
 import { EventWrite, type EventDerivations } from './event-derivations';
-import { describeFailedReleaseCheck, evaluateReleaseChecks, failedReleaseChecks, manualReleaseBlockers } from './release-checks';
+import { evaluateReleaseChecks, failedReleaseChecks, manualReleaseBlockers } from './release-checks';
 import type { EventLifecycleService, SportEventStatusTransitionActor } from './event-lifecycle-service';
 import type { BracketSeatService } from './bracket-seat-service';
 import type { SportEventBracketService } from './sport-event-bracket-service';
@@ -298,9 +298,10 @@ export interface ProviderEventDetail {
  * a Season's slate whose games reach a competition with no name and plays the feed names none of
  * (#2442): the model names a slate's events (`SportLeagueCompetition.name`), so nothing is made,
  * or it would play several head-to-head slots, a round in each, and its feed states another round
- * count (#3653): raised as EVENT_ROUNDS_MISMATCH, never reconciled.
+ * count (#3653): raised as EVENT_ROUNDS_MISMATCH, never reconciled, or a game that may be one of its
+ * slots' could not be read (#4602), so it is made once the slate reads whole.
  */
-export type ProviderEventSkipReason = 'ALREADY_LINKED' | 'ALREADY_STARTED' | 'NO_SLOT' | 'NO_TEMPLATE' | 'SLOT_TAKEN' | 'NO_PLAYED_SESSION' | 'NO_ROUNDS_LISTED' | 'FORMAT_NOT_SCORED' | 'NO_EVENT_NAME' | 'SLOT_FINISHED' | 'ROUND_COUNT_MISMATCH';
+export type ProviderEventSkipReason = 'ALREADY_LINKED' | 'ALREADY_STARTED' | 'NO_SLOT' | 'NO_TEMPLATE' | 'SLOT_TAKEN' | 'NO_PLAYED_SESSION' | 'NO_ROUNDS_LISTED' | 'FORMAT_NOT_SCORED' | 'NO_EVENT_NAME' | 'SLOT_FINISHED' | 'ROUND_COUNT_MISMATCH' | 'GAMES_NOT_READ';
 
 /** What a provider Season import (#385, #2003, #2005) created, what it left alone and why, and the codes it could not place. */
 /**
@@ -623,6 +624,12 @@ export class SportEventService {
      * give are taken. Absent where the sync reads none.
      */
     timedStarts?: readonly ProviderTimedStart[];
+    /**
+     * The place of each game of the slate that could not be read (#4602), null where that much of it
+     * did not read: a slot one of them may belong to takes no dates and no new event
+     * (`slotWaitsOnUnread`). Absent for a slate read whole.
+     */
+    unreadPlaces?: ReadonlyArray<ProviderPlace | null>;
   }): Promise<ProviderSeasonImport> {
     const sportLeague = await this.requireEventDefaults(input.sportLeagueId);
     const now = this.now();
@@ -641,6 +648,7 @@ export class SportEventService {
       namesFormats ? this.deps.seasons.findScoredFormats(input.sportLeagueProviderMappingId) : [],
     ]);
     const ratingSlotIds = input.ratingSlotIds ?? new Set<string>();
+    const waits = (play: ProviderSlotPlay) => slotWaitsOnUnread(input.unreadPlaces ?? [], play.place);
     const scored = new Set<CompetitionFormat>(scoredFormats);
     const named = await this.placeByName(input, seasonSlots, namePatterns);
     // Names and bracket seats place only synced slots: a test slot is reached by its own id alone.
@@ -732,6 +740,8 @@ export class SportEventService {
         if (!slot.testSlot) placed.push({ ...play, eventName: name });
         // A window holding no game of the event's own teams is no evidence of its dates (#2012).
         if (!fromGames) continue;
+        // Dates worked out from a part of a slot's games are not its dates (#4602).
+        if (waits(play)) continue;
         if (!slot.datedByGames) fedStarts.push({ slot, play });
         const change = slotDatesChange(slot, playKeepingTimedStart(slot, play, sportLeague.timeZone));
         // A COMPLETED slot keeps its dates (#2351): its event's root admin hears of the late game instead.
@@ -774,12 +784,13 @@ export class SportEventService {
         }
         const inGroup = matched.filter(({ slot }) => groupOf(slot) === groupId);
         const freeSlots = freeInGroup.map(({ slot }) => slot);
-        const reason = unplayableReason(providerEvent, inGroup, freeSlots, oneEventSlotsBeside(freeSlots, slots, taken), now, ratingSlotIds);
+        const reasonWith = (open: typeof freeSlots) => unplayableReason(providerEvent, inGroup, open, oneEventSlotsBeside(open, slots, taken), now, ratingSlotIds)
+          ?? (inGroup.some(({ play }) => waits(play)) ? 'GAMES_NOT_READ' as const : null);
+        const reason = reasonWith(freeSlots);
         if (finishedInGroup.length === 0) return [{ plays: freeInGroup, reason }];
         // A finished slot is reported only where the event would have been made with it free: one
-        // whose start had passed, or that no template lists, was never to be made there (#3505).
-        const withFinished = [...freeSlots, ...finishedInGroup];
-        const reasonIfFree = unplayableReason(providerEvent, inGroup, withFinished, oneEventSlotsBeside(withFinished, slots, taken), now, ratingSlotIds);
+        // whose start had passed, that no template lists, or that waits on an unread game was not to be made there (#3505).
+        const reasonIfFree = reasonWith([...freeSlots, ...finishedInGroup]);
         if (reasonIfFree === null) listFinished();
         return [{ plays: freeInGroup, reason: reason !== null && reasonIfFree === null ? 'SLOT_FINISHED' as const : reason }];
       });
@@ -1384,7 +1395,7 @@ export class SportEventService {
         { sportEventId, failedChecks: failed.map((check) => ({ key: check.key, value: check.value })) },
         'Refused to release a sport event that is not ready',
       );
-      throw new CodedError('SPORT_EVENT_NOT_READY', `Sport event ${sportEventId} is not ready to release: ${this.describeFailed(event, failed).join('; ')}.`);
+      throw new CodedError('SPORT_EVENT_NOT_READY', `Sport event ${sportEventId} is not ready to release: ${failed.map((check) => check.key).join(', ')}.`);
     }
     // The admin's judgement replaces the automatic one: no stored hold outlives the release, which
     // clears it with the status. A release moves the status and then its event follows its slots in
@@ -1512,13 +1523,12 @@ export class SportEventService {
   }
 
   /**
-   * What a draft event still needs before it can be released, in the words the release refusal
-   * uses ("its field is not loaded"); empty when it is ready. The "event still in draft" email
-   * lists them.
+   * The failed checks that still hold a draft event's release, with its sport, which words them;
+   * none when it is ready. The "event still in draft" email lists them.
    */
-  async releaseBlockersOf(sportEventId: string): Promise<string[]> {
+  async releaseBlockersOf(sportEventId: string): Promise<{ sport: Sport; failed: ReleaseCheck[] }> {
     const subject = await this.requireReleaseSubject(sportEventId);
-    return this.describeFailed(subject.event, failedReleaseChecks(await this.releaseChecksFor(subject)));
+    return { sport: subject.event.sport, failed: failedReleaseChecks(await this.releaseChecksFor(subject)) };
   }
 
   /** What a release of the event is judged from (`releaseSubjectOf`); 404 for an event that does not exist. */
@@ -1588,11 +1598,6 @@ export class SportEventService {
       rosterSetupCount: facts.rosterSetupCount,
       format: event.format === undefined || facts.formatScored === null ? null : { format: event.format, scored: facts.formatScored },
     });
-  }
-
-  private describeFailed(event: SportEvent, failed: readonly ReleaseCheck[]): string[] {
-    const { participant } = sportVocabulary(eventSportDefinition(event));
-    return failed.flatMap((check) => describeFailedReleaseCheck(check, participant));
   }
 
   /** A root admin's summary, with a DRAFT event's ready checks. */

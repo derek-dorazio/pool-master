@@ -508,7 +508,7 @@ describe('Commissioner tools › Contests › Create contest', () => {
     expect(screen.getByTestId(presetCard('golf-tiered-pick-6'))).toHaveTextContent('Select one from each tier, 4 count');
     await waitFor(() => expect(screen.getByTestId('create-contest-name')).toHaveValue('Masters Tournament Tiered'));
     expect(screen.getByTestId('create-contest-part-2')).toHaveTextContent(
-      'Members will see: Pick 1 golfer from each of 6 tiers. The best 4 scores count. 1 entry per member.',
+      'Members will see: Pick 1 golfer from each of 6 tiers. The best 4 scores count. Each round a golfer does not play, after a missed cut or a withdrawal, counts as 8 over par. 1 entry per member.',
     );
     expect(screen.getByTestId('create-contest-save')).toHaveTextContent('Create contest');
   });
@@ -752,7 +752,7 @@ describe('Commissioner tools › Contests › Create contest', () => {
     fireEvent.change(screen.getByTestId('create-contest-maxEntriesPerSquad'), { target: { value: '' } });
 
     expect(screen.getByTestId(presetCard('golf-tiered-pick-6'))).toHaveAttribute('aria-current', 'true');
-    expect(screen.getByTestId('create-contest-part-2')).toHaveTextContent('The best 5 scores count. No limit on entries per member.');
+    expect(screen.getByTestId('create-contest-part-2')).toHaveTextContent('The best 5 scores count. Each round a golfer does not play, after a missed cut or a withdrawal, counts as 8 over par. No limit on entries per member.');
     await submitOnceReady();
 
     await waitFor(() => expect(createContestMock).toHaveBeenCalledTimes(1));
@@ -944,7 +944,7 @@ describe('Commissioner tools › Contests › Create contest', () => {
     fireEvent.change(screen.getByTestId('create-contest-pointsPerWin'), { target: { value: '10' } });
     await waitFor(() => expect(screen.getByTestId('create-contest-name')).toHaveValue('March Madness Bracket'));
     expect(screen.getByTestId('create-contest-part-2')).toHaveTextContent(
-      'Fill in the whole bracket before the first game: pick the winner of every game, all the way to the final. A win scores 10 points in the first round, doubled each round after. 1 entry per member.',
+      'Fill in the whole bracket before play starts: pick every winner, all the way to the final. A win scores 10 points in the first round, doubled each round after. 1 entry per member.',
     );
     await submitOnceReady();
 
@@ -1366,7 +1366,7 @@ describe('Commissioner tools › Contests › Create contest › Budget format (
     expect(screen.getByText(/\$50,000 salary cap/, { selector: '#create-contest-rosterSize-helper' })).toBeInTheDocument();
     await waitFor(() => expect(screen.getByTestId('create-contest-name')).toHaveValue('Masters Tournament Budget'));
     expect(screen.getByTestId('create-contest-part-2')).toHaveTextContent(
-      'Pick 6 golfers whose prices fit under the $50,000 salary cap. The best 4 scores count. 1 entry per member.',
+      'Pick 6 golfers whose prices fit under the $50,000 salary cap. The best 4 scores count. Each round a golfer does not play, after a missed cut or a withdrawal, counts as 8 over par. 1 entry per member.',
     );
 
     fireEvent.change(screen.getByTestId('create-contest-rosterSize'), { target: { value: '5' } });
@@ -1510,7 +1510,7 @@ describe('Commissioner tools › Contests › Create contest › Sweepstakes for
     expect(screen.getByLabelText('Scores that count')).toHaveValue('2');
     await waitFor(() => expect(screen.getByTestId('create-contest-name')).toHaveValue('Masters Tournament Sweepstakes'));
     expect(screen.getByTestId('create-contest-part-2')).toHaveTextContent(
-      'The draw deals each entry 3 golfers at random. The best 2 scores count. 1 entry per member.',
+      'The draw deals each entry 3 golfers at random. The best 2 scores count. Each round a golfer does not play, after a missed cut or a withdrawal, counts as 8 over par. 1 entry per member.',
     );
 
     await submitOnceReady();

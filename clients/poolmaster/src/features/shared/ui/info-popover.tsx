@@ -190,7 +190,7 @@ export function InfoPopover({
         aria-expanded={isOpen}
         aria-label={label}
         className={cn(
-          "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+          "focus-ring",
           TRIGGER_LOOK[trigger],
         )}
         data-testid={testId}

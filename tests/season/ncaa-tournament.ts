@@ -32,7 +32,7 @@ import {
   type SeasonSlotBracketSeatsResponse,
 } from '@poolmaster/contract/sdk';
 import { automaticResettleDueNow, awaitJobsIdle, must } from './harness';
-import { addSyncedSeason, awaitJob, awaitPickRoom, championshipYearOfItsOwn, chosenGames, contestFromSetup, coveredSlots, enter, entrySlotOf, keysLeaning, kickOffNow, openFindings, pickBySeed, pickRoster, SCHEDULE_AHEAD_MS, seasonCast, seasonSlots, settledWinners, syncAndRelease, syncEvents, syncField, syncScores, type CastLeague, type Member, type SeasonSlot } from './journey';
+import { addSyncedSeason, awaitJob, awaitPickRoom, championshipYearOfItsOwn, chosenGames, contestFromSetup, coveredSlots, enter, entrySlotOf, keysLeaning, kickOffNow, openFindings, pickBySeed, pickRoster, SCHEDULE_AHEAD_MS, seasonCast, seasonSlots, settledWinners, syncAndRelease, syncEvents, syncField, syncScores, type CastLeague, type Member, type SeasonSlot, survivorEndedOnFirstSlot } from './journey';
 import { SeasonRun } from './run';
 import { scoreOfText } from '../support/score-text';
 import { runAutoReleaseSweep } from './sweeps';
@@ -394,6 +394,7 @@ async function survivorOf(survivorSetup: string, castLeague: CastLeague, sportLe
 /** A survivor's picks for a slot it covers, the first time a wave plays it: a member out after the first is refused. */
 async function pickSurvivor(castLeague: CastLeague, survivor: LeaguePlay['survivors'][number], seasonSlotId: string): Promise<void> {
   if (survivor.picked.has(seasonSlotId)) return;
+  if (survivor.picked.size > 0 && await survivorEndedOnFirstSlot(castLeague, survivor.id)) return;
   const covered = (await coveredSlots(castLeague.commissioner.client, survivor.id)).find((slot) => slot.seasonSlotId === seasonSlotId);
   if (!covered) return;
   const first = survivor.picked.size === 0;

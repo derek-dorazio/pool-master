@@ -7,7 +7,7 @@
  */
 import { claimSquaresBox, drawSquaresNumbers, getSeasonSlotBracketSeats, getSquaresBoard, listCups, loadSeasonSlotProviderSeeds, runContestDraw, updateIngestionSchedule } from '@poolmaster/contract/sdk';
 import { awaitJobsIdle, must } from './harness';
-import { addSyncedSeason, asksAboutSchedule, awaitJob, finishSlotNoEventPlays, awaitPickRoom, championshipYearOfItsOwn, chosenGames, contestFromSetup, coveredSlots, enter, entrySlotOf, keysLeaning, kickOffNow, openFindings, pickBySeed, pickRoster, SCHEDULE_AHEAD_MS, seasonCast, seasonSlots, settledWinners, syncAndRelease, syncEvents, syncField, syncScores, type CastLeague, type Member } from './journey';
+import { addSyncedSeason, asksAboutSchedule, awaitJob, finishSlotNoEventPlays, awaitPickRoom, championshipYearOfItsOwn, chosenGames, contestFromSetup, coveredSlots, enter, entrySlotOf, keysLeaning, kickOffNow, openFindings, pickBySeed, pickRoster, SCHEDULE_AHEAD_MS, seasonCast, seasonSlots, settledWinners, syncAndRelease, syncEvents, syncField, syncScores, type CastLeague, type Member, survivorEndedOnFirstSlot } from './journey';
 import { SeasonRun } from './run';
 import { runAutoReleaseSweep } from './sweeps';
 import { NflWorld, type NflGameRow, type NflTeam } from './world/nfl-world';
@@ -164,6 +164,7 @@ test('a synced postseason\'s bracket, playoff survivor, rosters, squares and Clu
   }
   const pickSurvivorRound = async (index: number) => {
     for (const { castLeague, survivor, survivorSlots, survivorEntries } of plays) {
+      if (index > 0 && await survivorEndedOnFirstSlot(castLeague, survivor.id)) continue;
       for (const [member, lean] of castLeague.leans) {
         const picking = pickBySeed(member, survivor.id, survivorEntries.get(member) ?? '', survivorSlots[index].contestSeasonSlotId, lean);
         // A WORST member picks the worse seed, who loses, so they go out in the first round and pick no later one.

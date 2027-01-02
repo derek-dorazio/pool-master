@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { primaryOffer, withPrimaryOffer } from './event-page-offers';
-import { championshipWeekendFixture, offerFixture } from './event-page-test-fixtures';
+import { championshipWeekendFixture, offerFixture } from './test/event-page-fixtures';
 
 describe('a page\'s primary offer', () => {
   it('pairs each page with its primary offer, in the order given, and leaves out a page between seasons with none', () => {

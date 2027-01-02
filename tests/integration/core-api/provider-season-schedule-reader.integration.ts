@@ -34,7 +34,7 @@ const boxScores = allRead([{ providerGameId: 'g-1', playerExternalId: 'p-1', pla
 const provider = fakeSportDataProvider({
   providerCode: SYNCED_PROVIDER_CODE,
   getPlayoffSeeds: jest.fn().mockResolvedValue(seeds),
-  getRegularSeasonGames: jest.fn().mockResolvedValue(games),
+  getRegularSeasonGames: jest.fn().mockResolvedValue(allRead(games)),
   getRoster: jest.fn().mockResolvedValue(roster),
   getBoxScores: jest.fn().mockResolvedValue(boxScores),
 });
@@ -69,7 +69,7 @@ describe('ProviderSeasonScheduleReader.listRegularSeasonGames', () => {
   it('asks the league\'s selected provider league for the Season\'s games in the span, and refuses a league that does not exist', async () => {
     const sportLeagueId = await syncedLeague();
 
-    await expect(reader().listRegularSeasonGames(sportLeagueId, '2026', SPAN)).resolves.toEqual(games);
+    await expect(reader().listRegularSeasonGames(sportLeagueId, '2026', SPAN)).resolves.toEqual(allRead(games));
     expect(provider.getRegularSeasonGames).toHaveBeenLastCalledWith(Sport.BASKETBALL, SPAN, { providerLeague: seededBalldontlieLeague('nba'), providerSeasonId: '2026' });
     await expect(reader().listRegularSeasonGames(randomUUID(), '2026', SPAN)).rejects.toMatchObject({ code: 'SPORT_LEAGUE_NOT_FOUND' });
   });

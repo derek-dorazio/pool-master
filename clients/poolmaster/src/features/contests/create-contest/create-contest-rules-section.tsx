@@ -94,6 +94,7 @@ function CreateContestForm({ changeRefusal, event, games, league, preset, start,
     byeCountsAsWin: preset.byeCountsAsWin,
     configuration: preset.configuration,
     fixedEntryLimit: preset.fixedEntryLimit,
+    games: start.games,
     rules: {
       limits: preset.rulesLimits,
       participant: vocabulary.participant,
