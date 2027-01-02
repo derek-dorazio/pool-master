@@ -6212,27 +6212,45 @@
     },
     {
       "file": "scripts/retired-names.json",
-      "key": "PointsProfileDto",
+      "key": "SETTLE_CONTEST",
       "now": 0,
-      "reason": "retired by #4267"
+      "reason": "retired by #4552"
     },
     {
       "file": "scripts/retired-names.json",
-      "key": "isPickableByLeague",
+      "key": "settleContestJob",
       "now": 0,
-      "reason": "retired by #4267"
+      "reason": "retired by #4552"
     },
     {
       "file": "scripts/retired-names.json",
-      "key": "customPointsProblem",
+      "key": "settleContestJobHandler",
       "now": 0,
-      "reason": "retired by #4267"
+      "reason": "retired by #4552"
     },
     {
       "file": "scripts/retired-names.json",
-      "key": "extendLeaguePlanRenewal",
+      "key": "contestIdsToSettleOnSlot",
       "now": 0,
-      "reason": "retired by #4603"
+      "reason": "retired by #4552"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "findIdsCoveringSeasonSlot",
+      "now": 0,
+      "reason": "retired by #4552"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "settleSlotContests",
+      "now": 0,
+      "reason": "retired by #4552"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "settleUnplayedSlotContests",
+      "now": 0,
+      "reason": "retired by #4552"
     },
     {
       "file": "scripts/retired-names.json",

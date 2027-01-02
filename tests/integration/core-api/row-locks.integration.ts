@@ -382,7 +382,8 @@ describe('DueRowClaims', () => {
   it('refuses to claim with no unit of work open, where the rows would be unlocked before they were marked', async () => {
     const claims = dueRowClaimsOver(getAppPrisma());
 
-    await expect(claims.dueBackgroundJobIds(NOW, 1)).rejects.toThrow(/outside a unit of work/);
+    await expect(claims.dueBackgroundJobs(NOW, 1)).rejects.toThrow(/outside a unit of work/);
+    await expect(claims.dueJobItemIds(NOW, 1)).rejects.toThrow(/outside a unit of work/);
     await expect(claims.dueEmailMessageIds(NOW, 1, [])).rejects.toThrow(/outside a unit of work/);
   });
 });

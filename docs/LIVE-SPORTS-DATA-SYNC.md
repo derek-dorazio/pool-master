@@ -567,7 +567,7 @@ code. Such a game goes to the Season slot whose definition has a `DATE_WINDOW` m
 whose window (`window_starts_at` inclusive to `window_ends_at` exclusive on the Season slot, kept
 apart from the dates its games give) holds its start; a Season's windows do not overlap. The
 windows are data: migrations loaded the first Seasons' (2026 and 2027), and a root admin sets
-each later Season's from the published schedule on the Structure tab's Season slots (#2149,
+each later Season's from the published schedule on the League page's Season tab (#2149,
 `PATCH /events/season-slots/:seasonSlotId/window`, only on a slot placed by date window); the
 next events sync places by them, and nothing runs on the write. A window is `TENTATIVE` (a best guess while the
 shape is known and the games are not) or `CONFIRMED`. The adapter sends each game's two teams'
@@ -979,11 +979,13 @@ league's box scores for the Games it is given, by each Game's provider id, and t
   the Game was final, written and its players scored: the composite score writer stamps
   `SportEventRoundMatchGame.finalBoxScoreAt` once, in the same write as the scores (the box score
   writer scores such a Game in its unit of work even when its rows did not change, #3118). Until
-  then `SETTLE_CONTEST` answers *run again later* (every 2 minutes, every 30 once overdue) and asks
+  then the contest's item of `SETTLE_SLOT_CONTESTS` answers *run again later* (every 2 minutes, every 30 once overdue) and asks
   for an immediate `SYNC_EVENT_BOX_SCORES` of each waiting event, so the wait is usually a minute
   or two. Past the provider league's `finalBoxScoreWaitMinutes` (120, set by migration) after the
   final, one `FINAL_BOX_SCORE_MISSING` ERROR per Game tells a root admin, and the contest keeps
-  waiting: it never settles on unseen stats. A league whose plan has no player stats has
+  waiting: it never settles on unseen stats. The wait ends 24 hours after the contest's item was
+  listed (`FINAL_BOX_SCORE_WAIT_MS`, #4552): the item then fails, "Final box scores never arrived",
+  and its job ends done with item errors, or failed when no contest of the slot settled. A league whose plan has no player stats has
   `PROVIDER_PLAN_HAS_NO_STATS` open too, which is the cause. The findings resolve once the Games
   are read. A test event's Games are not waited on: a root admin enters their box scores. A
   Re-settle never waits. Contests of every other type settle as before.
@@ -1939,7 +1941,7 @@ the switch waits on it.
 1. **Add the new provider league's data by migration.** Its mapping row, and the same data rows the
    current one has: position, conference, division and seed group codes, Season ids, slot values,
    scored formats, session types, and each team's id. The re-map checks these and derives none.
-2. **Run re-mapping** (a Syncs row's Details, Provider, or Choose provider on the Syncs card; `POST
+2. **Run re-mapping** (Re-map in a Syncs row's menu; `POST
    /api/v1/ingestion/sport-leagues/{id}/provider-remap` with the provider league and, for some of
    the syncs only, their `syncKinds`, which must all read the same provider league now, or 422
    `PROVIDER_REMAP_KINDS_DIFFER`). It queues one
@@ -1973,7 +1975,7 @@ the switch waits on it.
    next run maps only what is still missing.
 3. **Fix and run again** until no ERROR is left. Each run raises what it still finds and resolves
    the rest.
-4. **Switch** by choosing the provider league for one sync (its Syncs row's Details) or for every
+4. **Switch** by choosing the provider league for one sync (Change provider on its Syncs row) or for every
    sync it offers (Choose provider on the card; `selectSyncProviders`, with `syncKinds` for some of
    them). The preview (`previewSyncProviderChange`, `GET .../sync-providers/change`) is the same
    service function as the save: it answers READY, CHECKING while the re-map is queued or running,

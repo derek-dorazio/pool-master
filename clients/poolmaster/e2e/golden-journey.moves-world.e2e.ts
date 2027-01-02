@@ -306,18 +306,17 @@ test.describe('the member journey, acts 1-3', () => {
       // The tournament's Tiered picture opens its Set up page on that format.
       await page.getByTestId(`create-contest-event-${state.eventId}-TIERED`).click();
       await expect(page.getByTestId('create-contest-page')).toBeVisible();
-      await expect(page.getByTestId('contest-format-TIERED')).toBeChecked();
+      await expect(page.getByTestId('contest-format-TIERED')).toHaveAttribute('aria-current', 'true');
       // The page names the contest for the event once it is chosen; the run's name replaces that.
-      await expect(page.getByTestId('contest-name')).not.toHaveValue('');
-      await page.getByTestId('contest-name').fill(run.contestName);
-      await expect(page.getByTestId('contest-name')).toHaveValue(run.contestName);
-      await page.getByTestId('contest-max-entries-unlimited').uncheck();
-      await page.getByTestId('contest-max-entries').fill('1');
-      await page.getByTestId('contest-tiered-picks-per-tier').fill('1');
-      await page.getByTestId('contest-tiered-counted-scores').fill('4');
+      await expect(page.getByTestId('create-contest-name')).not.toHaveValue('');
+      await page.getByTestId('create-contest-name').fill(run.contestName);
+      await expect(page.getByTestId('create-contest-name')).toHaveValue(run.contestName);
+      await page.getByTestId('create-contest-maxEntriesPerSquad').fill('1');
+      await page.getByTestId('create-contest-picksPerTier').fill('1');
+      await page.getByTestId('create-contest-countedScores').fill('4');
       const created = await submitAndRead<{ contest: { id: string; name: string } }>(
         page,
-        'create-contest-submit',
+        'create-contest-save',
         'POST',
         `/api/v1/leagues/${state.leagueId}/contests`,
       );
@@ -377,13 +376,13 @@ test.describe('the member journey, acts 1-3', () => {
       await page.goto(`/league/${run.leagueCode}/admin/contests/new/${state.eventId}`);
       await expect(page.getByTestId('create-contest-page')).toBeVisible();
       await page.getByTestId('contest-format-BUDGET_PICK').click();
-      await expect(page.getByTestId('contest-budget-salary-cap')).toContainText(`${dollars(state.salaryCap)} salary cap`);
-      await page.getByTestId('contest-name').fill(e2eName('Budget', run.runId));
-      await page.getByTestId('contest-budget-roster-size').fill(String(BUDGET_ROSTER_SIZE));
-      await page.getByTestId('contest-budget-counted-scores').fill(String(BUDGET_ROSTER_SIZE));
+      await expect(page.getByTestId('create-contest-part-1')).toContainText(`${dollars(state.salaryCap)} salary cap`);
+      await page.getByTestId('create-contest-name').fill(e2eName('Budget', run.runId));
+      await page.getByTestId('create-contest-rosterSize').fill(String(BUDGET_ROSTER_SIZE));
+      await page.getByTestId('create-contest-countedScores').fill(String(BUDGET_ROSTER_SIZE));
       const created = await submitAndRead<{ contest: { id: string; contestType: string } }>(
         page,
-        'create-contest-submit',
+        'create-contest-save',
         'POST',
         `/api/v1/leagues/${state.leagueId}/contests`,
       );

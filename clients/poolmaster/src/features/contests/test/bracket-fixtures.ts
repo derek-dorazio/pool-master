@@ -204,7 +204,8 @@ export function gamePicksFixture(overrides: Partial<GamePicksResponse> = {}): Ga
     tiebreakerMatchId: null,
     tiebreaker: { kind: 'GAME_TOTAL_POINTS', min: 0, max: 999 },
     tiebreakerValue: null,
-    tiebreakerRefusal: null,
+    // As the API answers it (#4613): no tiebreaker, or picks the caller cannot change, take no guess.
+    tiebreakerRefusal: overrides.tiebreaker === null ? 'NO_TIEBREAKER' : (overrides.canEdit ?? overrides.ownEntry ?? true) ? null : 'PICKS_CLOSED',
     points: 0,
     maxPossiblePoints: 0,
     games,

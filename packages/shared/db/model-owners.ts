@@ -249,6 +249,7 @@ export interface ModelOwners {
 
   // Infrastructure: the job queue.
   BackgroundJob: 'jobQueue';
+  JobItem: 'jobQueue';
 }
 
 /** A model's name: what a list row that loads from another table names (`dto/summary-detail.ts`). */
