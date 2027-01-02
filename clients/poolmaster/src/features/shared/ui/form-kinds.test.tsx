@@ -40,7 +40,7 @@ function CreateAccount({ send, tiebreakerRange }: { send: (request: Request) => 
         field.text("nickname", { label: "Nickname" }),
         field.password("password", { label: "Password", autoComplete: "new-password", confirm: { label: "Confirm password" } }),
         field.select("timeFormat", { label: "Time format", options: TIME_FORMATS }),
-        field.select("colorScheme", { label: "Colour scheme", options: COLOR_SCHEMES }),
+        field.select("colorScheme", { label: "Colour scheme", options: COLOR_SCHEMES, noChoice: "Match my device" }),
         field.number("entriesPerMember", { label: "Entries per member" }),
         field.number("tiebreaker", { label: "Tiebreaker", ...tiebreakerRange }),
         field.yesNo("allowsLateEntries", { label: "Allow late entries", helperText: "Members can enter after the first game starts." }),
@@ -220,6 +220,7 @@ describe("the form's field kinds", () => {
 
     expect(within(screen.getByTestId("account-timeFormat")).getAllByRole("option")).toHaveLength(2);
     expect(within(screen.getByTestId("account-colorScheme")).getAllByRole("option")).toHaveLength(3);
+    expect(screen.getByTestId("account-colorScheme")).toHaveDisplayValue("Match my device");
     fillRequired();
     create();
 
@@ -268,5 +269,79 @@ describe("the form's field kinds", () => {
     const box = screen.getByRole("checkbox", { name: "Allow late entries" });
     expect(box).not.toBeChecked();
     expect(box).toHaveAccessibleDescription("Members can enter after the first game starts.");
+  });
+});
+
+describe("a locked select left empty", () => {
+  function Locked({ noChoice }: { noChoice?: string }) {
+    const [write] = useState(() => apiWrite(() => ({ mutationFn: (_request: { path: { id: string }; body: { colorScheme?: "LIGHT" | "DARK" } }) => Promise.resolve({ id: "account-1" }) }), { invalidates: () => [], log }));
+    const [client] = useState(() => new QueryClient());
+    return (
+      <QueryClientProvider client={client}>
+        <FormDialog
+          fields={(field) => [field.select("colorScheme", { label: "Colour scheme", options: COLOR_SCHEMES, noChoice, locked: "Set by your league." })]}
+          onClose={() => undefined}
+          open
+          request={(values) => ({ path: { id: "league-1" }, body: values })}
+          schema={zCreateAccountRequest.pick({ colorScheme: true })}
+          testId="locked"
+          title="Colour"
+          values={{ colorScheme: "" }}
+          write={write}
+        />
+      </QueryClientProvider>
+    );
+  }
+
+  it.each([[undefined, "None"], ["Match my device", "Match my device"]])("shows the words of its empty choice (%s shows %s)", (noChoice, shown) => {
+    render(<Locked noChoice={noChoice} />);
+
+    expect(screen.getByTestId("locked-colorScheme")).toHaveTextContent(shown);
+  });
+});
+
+describe("a select's empty choice", () => {
+  const zTheme = z.object({ colorScheme: z.enum(["LIGHT", "DARK"]).optional(), tiebreak: z.enum(["LIGHT", "DARK"]).nullable().optional() });
+
+  function Theme({ start }: { start: "" | "LIGHT" }) {
+    const [write] = useState(() => apiWrite(() => ({ mutationFn: (_request: { body: z.output<typeof zTheme> }) => Promise.resolve({ id: "account-1" }) }), { invalidates: () => [], log }));
+    const [client] = useState(() => new QueryClient());
+    return (
+      <QueryClientProvider client={client}>
+        <FormDialog
+          fields={(field) => [
+            field.select("colorScheme", { label: "Theme", options: COLOR_SCHEMES }),
+            field.select("tiebreak", { label: "Tiebreak", options: COLOR_SCHEMES }),
+          ]}
+          onClose={() => undefined}
+          open
+          request={(values) => ({ body: values })}
+          schema={zTheme}
+          testId="theme"
+          title="Theme"
+          values={{ colorScheme: start, tiebreak: start }}
+          write={write}
+        />
+      </QueryClientProvider>
+    );
+  }
+  const optionsOf = (testId: string) => within(screen.getByTestId(testId)).getAllByRole("option").map((option) => option.textContent);
+
+  it("is not listed on a field with a value that may only be left out, since leaving it out means unchanged", () => {
+    render(<Theme start="LIGHT" />);
+
+    expect(optionsOf("theme-colorScheme")).toEqual(["Light", "Dark"]);
+  });
+
+  it("is listed where the value can be cleared, even once one is chosen", () => {
+    render(<Theme start="LIGHT" />);
+
+    expect(optionsOf("theme-tiebreak")).toEqual(["None", "Light", "Dark"]);
+  });
+
+  it("is listed on a field that may be left out and opens empty, so the box shows what it holds", () => {
+    render(<Theme start="" />);
+
+    expect(screen.getByTestId("theme-colorScheme")).toHaveDisplayValue("None");
   });
 });

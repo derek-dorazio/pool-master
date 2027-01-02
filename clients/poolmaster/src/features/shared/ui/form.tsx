@@ -181,7 +181,7 @@ type PasswordField = FieldWords & {
 };
 /** One option of a list, as data: an enum's values with their display strings, or rows from an API read. */
 export type FormOption<Value extends string = string> = { value: Value; label: string };
-type SelectField = FieldWords & { kind: "select"; key: string; options: readonly FormOption[] };
+type SelectField = FieldWords & { kind: "select"; key: string; options: readonly FormOption[]; noChoice?: string };
 type NumberField = FieldWords & { kind: "number"; key: string; min?: number; max?: number };
 type MoneyField = FieldWords & { kind: "money"; key: string };
 type YesNoField = FieldWords & { kind: "yesNo"; key: string };
@@ -258,7 +258,10 @@ type ChoiceBuilder<Values> = {
  *   value is never sent. It is not a precedent: every other check is the API's schema.
  * - `select`: one of a list, as a drop-down. `options` are every value of a contract enum with
  *   its display string, or rows from an API read. A subset or an order that means something is
- *   a fact from the API, never a filter written on the screen.
+ *   a fact from the API, never a filter written on the screen. A field whose value can be cleared
+ *   (the schema takes null) offers "None", as does one that may be left out and opens empty; one
+ *   left out only to mean "unchanged" offers none once it has a value. Give `noChoice` other words
+ *   only where empty means something ("Match my device").
  * - `number`: a whole or decimal number. Its bounds are the schema's; `min` and `max` are given
  *   only where the bound comes from an API read, never as a literal.
  * - `money`: an amount in US dollars. The key holds **cents**, and so do the form's value and what
@@ -294,7 +297,7 @@ type ChoiceBuilder<Values> = {
 export type FormFieldBuilder<Values> = {
   text: (key: TextKey<Values>, field: Asked<Values> & { autoComplete?: string } & TextLook<TextKey<Values>>) => FormFieldEntry;
   password: (key: TextKey<Values>, field: Asked<Values> & { autoComplete: "current-password" | "new-password"; confirm?: { label: string } }) => FormFieldEntry;
-  select: <Key extends StringKey<Values>>(key: Key, field: Asked<Values, Key> & { options: readonly FormOption<Values[Key] & string>[] }) => FormFieldEntry;
+  select: <Key extends StringKey<Values>>(key: Key, field: Asked<Values, Key> & { options: readonly FormOption<Values[Key] & string>[]; noChoice?: string }) => FormFieldEntry;
   number: <Key extends NumberKey<Values>>(key: Key, field: Asked<Values, Key> & { min?: number; max?: number }) => FormFieldEntry;
   money: <Key extends NumberKey<Values>>(key: Key, field: Asked<Values, Key>) => FormFieldEntry;
   yesNo: (key: YesNoKey<Values>, field: Asked<Values>) => FormFieldEntry;
@@ -474,6 +477,15 @@ function takes(schema: FormSchema, key: string, value: unknown): boolean {
   return field !== undefined && safeParse(field, value).success;
 }
 
+/**
+ * Whether a select lists its empty choice. Only a null clears a value: absent in an update means
+ * "not changing this". So the choice is there where the schema takes null, and, where it only lets
+ * the field be left out, while the form opened with nothing chosen, which the box then shows.
+ */
+function offersNoChoice(schema: FormSchema, key: string, opened: unknown): boolean {
+  return takes(schema, key, null) || (takes(schema, key, undefined) && textOf(opened) === "");
+}
+
 /** Whether the API takes the write with no value here: absent, or null. */
 function isOptional(schema: FormSchema, key: string): boolean {
   return takes(schema, key, null) || takes(schema, key, undefined);
@@ -650,7 +662,9 @@ function listOf(held: unknown): string[] {
 }
 
 /** A locked field's value in words: an option by its label, a list joined, anything else as typed. */
-function shownValue(field: Exclude<FormFieldEntry, { kind: "icon" }>, held: unknown): string {
+function shownValue(field: Exclude<FormFieldEntry, { kind: "icon" }>, held: unknown, optional: boolean): string {
+  // Left empty where the API lets it be: the same words its list offers.
+  if (field.kind === "select" && optional && textOf(held) === "") return field.noChoice ?? displayString('page.shared.formNoChoice');
   if (field.kind === "select" || field.kind === "choice") return field.options.find((option) => option.value === textOf(held))?.label ?? "";
   if (field.kind === "checks") return field.options.filter((option) => listOf(held).includes(option.value)).map((option) => option.label).join(", ");
   if (field.kind === "emails" || field.kind === "numbers") return listOf(held).join(", ");
@@ -990,7 +1004,7 @@ export function useFormEngine<Schema extends FormSchema, TAnswer, TRequest exten
       form.setValue(name, value as PathValue<FormValues<Schema>, typeof name>, { shouldDirty: true, shouldValidate: error !== undefined });
     };
     if (field.locked !== undefined && field.kind !== "yesNo") {
-      return <FormField key={field.key} {...shared} error={undefined} helperText={field.locked} optional={false}><LockedValue testId={id} value={shownValue(field, held)} /></FormField>;
+      return <FormField key={field.key} {...shared} error={undefined} helperText={field.locked} optional={false}><LockedValue testId={id} value={shownValue(field, held, shared.optional)} /></FormField>;
     }
     if (field.kind === "choice") {
       return <FormField key={field.key} {...shared}><FormChoice label={field.label} look={field.look} onChange={(value) => set(field.holdsNumber ? Number(value) : value)} options={field.options} testId={id} value={textOf(held)} /></FormField>;
@@ -1049,7 +1063,7 @@ export function useFormEngine<Schema extends FormSchema, TAnswer, TRequest exten
       return (
         <FormField key={field.key} {...shared}>
           <Select data-testid={id} {...form.register(name)}>
-            {shared.optional ? <option value="">{displayString('page.shared.formNoChoice')}</option> : null}
+            {offersNoChoice(schema, field.key, (values as FieldValues)[field.key]) ? <option value="">{field.noChoice ?? displayString('page.shared.formNoChoice')}</option> : null}
             {field.options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
           </Select>
         </FormField>

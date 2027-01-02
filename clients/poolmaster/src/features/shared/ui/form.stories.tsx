@@ -50,10 +50,12 @@ const zSignUpRequest = z.object({
   inviteCode: z.string().regex(codePatternOf("LEAGUE_ADDRESS")).optional(),
   password: z.string().min(8),
   timeFormat: z.enum(["H12", "H24"]),
+  colorScheme: z.enum(["LIGHT", "DARK"]).optional(),
   entriesPerMember: z.number().int().min(1).max(5),
   allowsLateEntries: z.boolean(),
 });
 const TIME_FORMATS = [{ value: "H12", label: "12-hour" }, { value: "H24", label: "24-hour" }] as const;
+const COLOR_SCHEMES = [{ value: "LIGHT", label: "Light" }, { value: "DARK", label: "Dark" }] as const;
 
 /**
  * The kinds added for sign-in and settings screens, in a dialog that creates: its button is on
@@ -68,6 +70,7 @@ function MoreFieldKinds() {
         field.text("inviteCode", { label: "Invite code", as: "code", codeKind: "LEAGUE_ADDRESS", helperText: "From your commissioner's invite." }),
         field.password("password", { label: "Password", autoComplete: "new-password", confirm: { label: "Confirm password" } }),
         field.select("timeFormat", { label: "Time format", options: TIME_FORMATS }),
+        field.select("colorScheme", { label: "Colour scheme", options: COLOR_SCHEMES, noChoice: "Match my device" }),
         field.number("entriesPerMember", { label: "Entries per member" }),
         field.yesNo("allowsLateEntries", { label: "Allow late entries", helperText: "Members can enter after the first game starts." }),
       ]}
@@ -78,7 +81,7 @@ function MoreFieldKinds() {
       size="lg"
       testId="more-kinds"
       title="More field kinds"
-      values={{ email: "", inviteCode: "", password: "", timeFormat: "H12", entriesPerMember: 1, allowsLateEntries: false }}
+      values={{ email: "", inviteCode: "", password: "", timeFormat: "H12", colorScheme: "", entriesPerMember: 1, allowsLateEntries: false }}
       write={gallerySaves}
     />
   );
