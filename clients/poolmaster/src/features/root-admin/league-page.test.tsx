@@ -1061,7 +1061,7 @@ describe('League page', () => {
     expect(screen.getByTestId('root-admin-league-structure-seasons-facts')).toHaveTextContent('America/New_York');
     expect(within(seasonsTable).getAllByTestId(/^root-admin-league-structure-season-\d+$/).map((row) => row.getAttribute('data-testid')))
       .toEqual(['root-admin-league-structure-season-2027', 'root-admin-league-structure-season-2026']);
-    expect(within(screen.getByTestId('root-admin-league-structure-season-slots-table')).getByTestId('root-admin-league-structure-season-slot-slot-week-1')).toHaveTextContent('Week 1');
+    expect(within(screen.getByTestId('root-admin-league-season-slots-table')).getByTestId('root-admin-league-season-slot-slot-week-1')).toHaveTextContent('Week 1');
 
     await userEvent.click(within(screen.getByTestId('root-admin-league-structure-season-2027')).getByRole('button', { name: 'Open details' }));
     const dialog = await screen.findByTestId('root-admin-league-structure-season');

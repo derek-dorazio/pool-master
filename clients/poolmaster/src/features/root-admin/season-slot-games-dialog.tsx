@@ -1,142 +1,106 @@
-import type { QueryKey } from '@tanstack/react-query';
-import { useState } from 'react';
-import { slotLabel } from '@poolmaster/contract/display-strings';
-import { setSeasonSlotGames, type SeasonSlotGamesDto, type SportLeagueSeasonCompetitionSlotDto } from '@/lib/api';
-import { Checkbox, Chip, EnumBadge, formatDateTimeDisplay, FormModal, LinkButton, QueryState, Text, useDisplayPreferences } from '@/features/shared/ui';
-import { getLogger } from '@/lib/logger';
-import { useInvalidatingMutation } from '@/lib/mutation-hooks';
-import { confirmedGameIds, gameTeamsLabel, gamesChanged } from './season-slot-games-form';
-import { syncFindingTitle } from './sync-finding-labels';
-import { buildLeagueOpenFindingsPath } from './sync-findings-links';
-import { eventWriteKeys, useSeasonSlotGamesQuery } from './use-sport-event';
-import { getSeasonSlotGamesQueryKey } from '@/lib/api';
+import { displayString, testSlotName } from '@poolmaster/contract/display-strings';
+import { zSetSeasonSlotGamesRequest } from '@poolmaster/contract/sdk/schemas';
+import { FormDialog, formatDateTimeDisplay, PlainList, QueryState, ReadOnlyDetailModal, useDisplayPreferences, type DisplayPreferences } from '@/features/shared/ui';
+import { getSeasonSlotGamesQueryKey, setSeasonSlotGamesMutation, type SeasonSlotGamesDto, type SportLeagueSeasonCompetitionSlotDto } from '@/lib/api';
 import { readsOf } from '@/lib/api-reads';
+import { apiWrite } from '@/lib/api-writes';
+import { syncFindingReads } from './sync-finding-reads';
+import { useSeasonSlotGamesQuery } from './use-sport-event';
 
-const logger = getLogger().child({ feature: 'root-admin-season-slot-games' });
+const saveGamesWrite = apiWrite(setSeasonSlotGamesMutation, {
+  // Every slot's games, since a ticked game may have moved here from another slot. The slot's event
+  // changes only when the next sync places them.
+  invalidates: () => [readsOf(getSeasonSlotGamesQueryKey), ...syncFindingReads()],
+  refused: { fallback: displayString('page.rootAdmin.seasonSlotGamesNotSaved') },
+  log: { feature: 'root-admin-season-slots', action: 'season.slot.games.set' },
+});
+
+type SlotGame = SeasonSlotGamesDto['games'][number];
+
+/** A game in the list: when it starts and its teams, each by its Season team's name where it is one, with where it stands. */
+function gameLabel(game: SlotGame, seasonSlotId: string, preferences: DisplayPreferences): string {
+  const facts = {
+    start: formatDateTimeDisplay(game.startsAt, preferences),
+    teams: game.teams.map(({ feedId, name }) => name ?? feedId).join(` ${displayString('word.matchupVs')} `),
+  };
+  if (game.seasonSlotId !== null && game.seasonSlotId !== seasonSlotId) return displayString('page.rootAdmin.seasonSlotGameElsewhere', facts);
+  return displayString(game.proposed ? 'page.rootAdmin.seasonSlotGameProposed' : 'page.rootAdmin.seasonSlotGame', facts);
+}
 
 /**
- * A Season slot's games from the Season tab (#2375), for a slot its provider places by confirmed
- * games (a bowl or a conference title game): the Season's feed games with no place of their own,
- * read from the provider when opened, the slot's own ticked.
+ * A Season slot's games (#2375), for a slot its provider places by confirmed games (a bowl or a
+ * conference title game): the Season's feed games with no place of their own, read from the
+ * provider when opened, the slot's own ticked.
  */
-export function SeasonSlotGamesDialog({ onClose, slot, sportLeagueId }: { onClose: () => void; slot: SportLeagueSeasonCompetitionSlotDto; sportLeagueId: string }) {
+export function SeasonSlotGamesDialog({ onClose, slot }: {
+  onClose: () => void;
+  slot: Pick<SportLeagueSeasonCompetitionSlotDto, 'id' | 'name' | 'slotKind' | 'weekNumber' | 'label'>;
+}) {
   const games = useSeasonSlotGamesQuery(slot.id);
+  const title = displayString('page.rootAdmin.seasonSlotGamesTitle', { slot: testSlotName(slot) });
   return (
-    <QueryState error="We could not load the slot's games from the provider." query={games} testId="root-admin-season-slot-games">
-      {(data) => (
-        <SeasonSlotGamesForm
-          invalidates={slot.sportEventId === null ? [] : eventWriteKeys(slot.sportEventId)}
-          onClose={onClose}
-          slot={data}
-          slotName={slotLabel(slot)}
-          sportLeagueId={sportLeagueId}
-        />
-      )}
+    <QueryState
+      error={displayString('page.rootAdmin.seasonSlotGamesFailed')}
+      loading={displayString('page.rootAdmin.seasonSlotGamesLoading')}
+      query={games}
+      testId="root-admin-season-slot-games"
+    >
+      {(read) => (read.editable && read.games.length > 0
+        ? <SlotGamesForm onClose={onClose} read={read} title={title} />
+        : <SlotGamesToRead onClose={onClose} read={read} title={title} />)}
     </QueryState>
+  );
+}
+
+type SlotGamesProps = { onClose: () => void; read: SeasonSlotGamesDto; title: string };
+
+/** The games the slot holds, in the feed's order. */
+function gamesHeld({ games, seasonSlotId }: SeasonSlotGamesDto): SlotGame[] {
+  return games.flatMap((game) => (game.seasonSlotId === seasonSlotId ? [game] : []));
+}
+
+/** The slot's games where nothing can be ticked: they are locked, or the provider lists none. */
+function SlotGamesToRead({ onClose, read, title }: SlotGamesProps) {
+  const preferences = useDisplayPreferences();
+  return (
+    <ReadOnlyDetailModal
+      description={displayString(read.editable ? 'page.rootAdmin.seasonSlotGamesNone' : 'page.rootAdmin.seasonSlotGamesLocked')}
+      detailContent={<PlainList items={gamesHeld(read).map((game) => gameLabel(game, read.seasonSlotId, preferences))} marker="none" testId="root-admin-season-slot-games-held" />}
+      onCancel={onClose}
+      onOpenChange={onClose}
+      open
+      size="sm"
+      testId="root-admin-season-slot-games-dialog"
+      title={title}
+    />
   );
 }
 
 /**
  * Ticks the games the slot holds and saves them as one list: the slot keeps exactly those, and a
- * ticked game confirmed on another slot moves here. The next events sync places them; Sync now runs
- * it at once. Once the slot's event is released its games are locked and shown read-only. The open
- * findings these games settle sit above the list, each linking to the Findings page.
+ * ticked game confirmed on another slot moves here. The next events sync places them.
  */
-function SeasonSlotGamesForm({
-  invalidates,
-  onClose,
-  slot,
-  slotName,
-  sportLeagueId,
-}: {
-  /** What else the games change: the event playing the slot, where one does. */
-  invalidates: readonly QueryKey[];
-  onClose: () => void;
-  slot: SeasonSlotGamesDto;
-  slotName: string;
-  sportLeagueId: string;
-}) {
-  const testId = 'root-admin-season-slot-games-dialog';
-  const displayPreferences = useDisplayPreferences();
-  const confirmed = confirmedGameIds(slot);
-  const [ticked, setTicked] = useState<ReadonlySet<string>>(() => new Set(confirmed));
-
-  const saveMutation = useInvalidatingMutation({
-    mutationFn: async (gameIds: string[]) => {
-      await setSeasonSlotGames({ path: { seasonSlotId: slot.seasonSlotId }, body: { gameIds } });
-    },
-    invalidates: [readsOf(getSeasonSlotGamesQueryKey, { path: { seasonSlotId: slot.seasonSlotId } }), ...invalidates],
-    onSuccess: onClose,
-    onError: (error) =>
-      logger.warn({ action: 'season.slot.games.set.failed', data: { seasonSlotId: slot.seasonSlotId }, err: error }, 'Confirming the slot\'s games was rejected'),
-  });
-
-  const toggle = (gameId: string) => setTicked((current) => {
-    const next = new Set(current);
-    if (next.has(gameId)) next.delete(gameId);
-    else next.add(gameId);
-    return next;
-  });
-
+function SlotGamesForm({ onClose, read, title }: SlotGamesProps) {
+  const preferences = useDisplayPreferences();
+  const { games, seasonSlotId } = read;
   return (
-    <FormModal
-      canSave={slot.editable && gamesChanged(ticked, confirmed)}
-      error={saveMutation.error}
-      errorFallback="We could not save the slot's games."
-      isPending={saveMutation.isPending}
-      onCancel={onClose}
-      onOpenChange={(open) => !open && onClose()}
-      onSave={() => saveMutation.mutate(slot.games.filter((game) => ticked.has(game.gameId)).map((game) => game.gameId))}
+    <FormDialog
+      fields={(field) => [
+        field.checks('gameIds', {
+          label: displayString('page.rootAdmin.seasonSlotGamesField'),
+          help: displayString('page.rootAdmin.seasonSlotGamesHelp'),
+          options: games.map((game) => ({ value: game.gameId, label: gameLabel(game, seasonSlotId, preferences) })),
+        }),
+      ]}
+      onClose={onClose}
       open
-      pendingLabel="Saving..."
-      saveLabel="Save games"
-      testId={testId}
-      help={{
-        label: "About confirming a slot's games",
-        testId: `${testId}-help`,
-        text: "Tick the games this slot holds, from the league's published schedule. The next events sync places exactly these and builds the slot's event from them; Sync now runs it at once. Proposed marks a game starting inside the slot's dates.",
-      }}
-      title={`${slotName} · Games`}
-    >
-      <div className="grid gap-4">
-        {slot.editable ? null : (
-          <Text data-testid={`${testId}-locked`} tone="muted">This slot&apos;s event has been released, so its games are locked.</Text>
-        )}
-        {slot.findings.length === 0 ? null : (
-          <ul className="grid gap-2" data-testid={`${testId}-findings`}>
-            {slot.findings.map((finding) => (
-              <li className="flex flex-wrap items-center gap-2" data-testid={`${testId}-finding-${finding.id}`} key={finding.id}>
-                <EnumBadge enum="ProviderSyncFindingSeverity" value={finding.severity} />
-                <Text>{syncFindingTitle(finding)}</Text>
-                <LinkButton size="sm" to={buildLeagueOpenFindingsPath(sportLeagueId, finding.severity)} variant="ghost">See in Findings</LinkButton>
-              </li>
-            ))}
-          </ul>
-        )}
-        {slot.games.length === 0 ? (
-          <Text data-testid={`${testId}-empty`} tone="muted">The provider lists no games without a place for this season.</Text>
-        ) : (
-          <ul className="grid gap-2">
-            {slot.games.map((game) => (
-              <li className="flex flex-wrap items-center gap-2" key={game.gameId}>
-                <label className="flex items-center gap-2">
-                  <Checkbox
-                    checked={ticked.has(game.gameId)}
-                    data-testid={`${testId}-game-${game.gameId}`}
-                    disabled={!slot.editable}
-                    onChange={() => toggle(game.gameId)}
-                  />
-                  <Text>{`${formatDateTimeDisplay(game.startsAt, displayPreferences)} · ${gameTeamsLabel(game)}`}</Text>
-                </label>
-                {game.proposed ? <Chip data-testid={`${testId}-game-${game.gameId}-proposed`}>Proposed</Chip> : null}
-                {game.seasonSlotId !== null && game.seasonSlotId !== slot.seasonSlotId
-                  ? <Chip data-testid={`${testId}-game-${game.gameId}-elsewhere`}>On another slot</Chip>
-                  : null}
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
-    </FormModal>
+      request={(body) => ({ path: { seasonSlotId }, body })}
+      schema={zSetSeasonSlotGamesRequest}
+      size="lg"
+      testId="root-admin-season-slot-games"
+      title={title}
+      values={{ gameIds: gamesHeld(read).map(({ gameId }) => gameId) }}
+      write={saveGamesWrite}
+    />
   );
 }

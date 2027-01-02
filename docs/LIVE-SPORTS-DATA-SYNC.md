@@ -567,7 +567,7 @@ code. Such a game goes to the Season slot whose definition has a `DATE_WINDOW` m
 whose window (`window_starts_at` inclusive to `window_ends_at` exclusive on the Season slot, kept
 apart from the dates its games give) holds its start; a Season's windows do not overlap. The
 windows are data: migrations loaded the first Seasons' (2026 and 2027), and a root admin sets
-each later Season's from the published schedule on the Structure tab's Season slots (#2149,
+each later Season's from the published schedule on the League page's Season tab (#2149,
 `PATCH /events/season-slots/:seasonSlotId/window`, only on a slot placed by date window); the
 next events sync places by them, and nothing runs on the write. A window is `TENTATIVE` (a best guess while the
 shape is known and the games are not) or `CONFIRMED`. The adapter sends each game's two teams'
