@@ -1326,6 +1326,16 @@ describe('ContestSettlementService settling a squares contest with its game', ()
     expect(context.squares.winners.get(context.contest.id)).toEqual(winners);
   });
 
+  it('settles a settled squares contest again on nothing when the contest is gone by the time its draw is read, keeping its saved winners (#4553)', async () => {
+    const { context, winners } = await settledOnItsGame();
+    const contests = context.world.contestRepo();
+    jest.spyOn(contests, 'findWithDrawById').mockResolvedValue(null);
+    const settlement = calledVia(new ContestSettlementService({ years: OPEN_CHAMPIONSHIP_YEARS, finalBoxScores: NO_FINAL_BOX_SCORE_WAIT, domainEvents: testDomainEvents(), ...context.deps, predictions: context.games.predictionRepo(), gamePicks: context.games.gamePicks(), ...context.games.gameReaders(), contests, squares: context.squares.repo(), championship: { recordContestFinishes: async () => 0 } }), viaJobHandler);
+
+    await expect(settleCorrected(context.world, settlement, context.contest.id, { settleAt: later(KICKOFF, 30) })).resolves.toMatchObject({ slotsSettled: 0, standingsUpserted: 0 });
+    expect(context.squares.winners.get(context.contest.id)).toEqual(winners);
+  });
+
   it('refuses to settle a settled squares contest again in a championship year that has begun to close, keeping its saved winners and saying so (#4017, #4553)', async () => {
     const { context, winners } = await settledOnItsGame();
     context.updateGame({ homeScore: 24, awayScore: 13, periodScores: [period(1, 7, 0), period(2, 14, 3), period(3, 21, 13), period(4, 24, 13)] });
