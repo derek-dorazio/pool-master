@@ -1,8 +1,8 @@
 import { displayString } from '@poolmaster/contract/display-strings';
-import { Lock } from 'lucide-react';
-import { Fragment, type ReactNode } from 'react';
+import { Lock, X } from 'lucide-react';
+import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
 import type { WriteRequest } from '@/lib/api-writes';
-import { FactValue, PickChoice, PickChoiceSet, Text, type FactByKind, type PickAction, type StatedRefusal } from '@/features/shared/ui';
+import { Button, FactValue, FormField, hasTypedText, Input, PickChoice, PickChoiceSet, Text, type FactByKind, type PickAction, type StatedRefusal } from '@/features/shared/ui';
 
 /**
  * One fact the API sent for a row of the list, in the list's own order (world rank, odds, price).
@@ -110,43 +110,157 @@ export function LockedPickRow(line: PickRowLine & {
   );
 }
 
+/** One row of a list that can be searched: the row as drawn, and the name the search finds it by. */
+export type PickListRow = {
+  id: string;
+  /** The participant's name, as the API sent it: the same `name` the row is given. */
+  name: string;
+  row: ReactNode;
+};
+
+type PickListFrame = {
+  /** The fact columns' headings, in the rows' own order: each row's `facts[n].label`. */
+  columns?: readonly string[];
+  /**
+   * How far along the list is, which the list words itself ("2/3 picked"): how many of the rows it
+   * draws are picked, the group's own `picksFromGroup`, and whether the picks are only made or
+   * already handed in.
+   */
+  progress?: { picked: number; picksFromGroup: number; says: 'picked' | 'saved' };
+  testId: string;
+  /** What the list is: "Tier 1", "Your picks". */
+  title: string;
+};
+
+type PickListProps = PickListFrame & (
+  | { children: ReactNode; locked?: boolean; rows?: never; search?: never }
+  | {
+      children?: never;
+      locked?: false;
+      /** The rows as data, in the API's order, in place of `children`: the list narrows them by `name`. */
+      rows: readonly PickListRow[];
+      /** Turns the name search on, for a list too long to scan. `label` names the box; `placeholder` is its hint. */
+      search: { label: string; placeholder?: string };
+    }
+);
+
+/** The progress in words, by what it says of the picks: as drawn after the title, and as spoken in the list's name. */
+const PROGRESS_WORDS = {
+  picked: { drawn: 'page.contests.tierPicked', spoken: 'page.contests.pickListSpokenPicked' },
+  saved: { drawn: 'page.contests.tierSaved', spoken: 'page.contests.pickListSpokenSaved' },
+} as const;
+
+/** How long typing rests before a screen reader is told how many names match. */
+const SPOKEN_AFTER_MS = 600;
+
 /**
  * The list a member picks from: a heading line that names the list and its fact columns, then
  * its rows, each ruled off from the next. Open, it is the set its `PickRow`s stand in, where
  * several can be picked; `locked`, it is a plain list of `LockedPickRow`s.
+ *
+ * `search`, with `rows` in place of `children`, puts a name search above the rows of a long list
+ * (a budget lineup's whole field). The list owns the box, the narrowing and the words when nothing
+ * matches. Narrowing is a view only: a row that does not match is hidden and stays mounted, so a
+ * pick being saved keeps its place and a picked row stays picked; `progress` and every count come
+ * from the API and never move. It matches the name alone, by the one rule a grid's search uses.
+ * Not for a list of a few rows, nor for a filter by anything but the name.
  */
-export function PickList({ children, columns = [], locked = false, progress, testId, title }: {
-  children: ReactNode;
-  /** The fact columns' headings, in the rows' own order: each row's `facts[n].label`. */
-  columns?: readonly string[];
-  locked?: boolean;
-  /** How far along the list is, from the API's answer: "2 of 3 picked". */
-  progress?: string;
-  testId: string;
-  /** What the list is: "Tier 1", "Your picks". */
-  title: string;
-}) {
+export function PickList({ children, columns = [], locked = false, progress, rows: searched, search, testId, title }: PickListProps) {
+  const [typed, setTyped] = useState('');
+  const shown = searched?.filter((row) => hasTypedText(row.name, typed));
+  const firstShown = shown?.[0]?.id;
+  // Said once typing rests, never on each key.
+  const [spoken, setSpoken] = useState('');
+  const matchCount = shown?.length ?? 0;
+  useEffect(() => {
+    if (search === undefined) return undefined;
+    const saying = typed.trim() === ''
+      ? ''
+      : matchCount === 0
+        ? displayString('page.contests.pickListSearchNoMatch', { search: typed.trim() })
+        : displayString('page.contests.pickListSearchMatches', { count: matchCount });
+    const timer = setTimeout(() => setSpoken(saying), SPOKEN_AFTER_MS);
+    return () => clearTimeout(timer);
+  }, [matchCount, search, typed]);
+  const box = useRef<HTMLInputElement>(null);
+  // The button goes as it is pressed, so the keyboard is put back in the box.
+  const clear = () => {
+    setTyped('');
+    box.current?.focus();
+  };
+  const progressWords = progress === undefined ? undefined : displayString(PROGRESS_WORDS[progress.says].drawn, { picked: progress.picked, total: progress.picksFromGroup });
+  // The heading line is drawn only, so the list's name is where a screen reader hears how far along it is.
+  const spokenName = progress === undefined ? title : displayString(PROGRESS_WORDS[progress.says].spoken, { title, picked: progress.picked, total: progress.picksFromGroup });
   const heading = (
     <div aria-hidden="true" className="border-b border-border px-3 py-2" data-testid={`${testId}-heading`}>
     <Text as="div" variant="label">
-    <span className="flex items-center gap-3">
+    {/* On a phone the title has a line of its own, whole, and the columns' headings stand under it. */}
+    <span className="flex items-center gap-x-3 gap-y-1 max-sm:flex-wrap max-sm:justify-end">
       {/* Stands where a row's check box or padlock is, so the title starts above the names. */}
       <span className={locked ? 'w-4 flex-none' : 'w-5 flex-none'} />
-      <span className="min-w-0 flex-1 truncate">{progress === undefined ? title : displayString('page.contests.pickListTitleProgress', { title, progress })}</span>
+      <span className="min-w-0 flex-1 sm:truncate max-sm:basis-[calc(100%-2rem)] max-sm:[overflow-wrap:anywhere]">{progressWords === undefined ? title : displayString('page.contests.pickListTitleProgress', { title, progress: progressWords })}</span>
       {columns.slice(0, 3).map((column, at) => <span className={factColumn(at)} key={column}>{column}</span>)}
     </span>
     </Text>
     </div>
   );
   const rows = 'divide-y divide-border';
+  const searchBox = search === undefined ? null : (
+    <div className="flex items-end gap-2 border-b border-border p-3">
+      <div className="min-w-0 flex-1">
+        <FormField label={search.label}>
+          <Input
+            data-testid={`${testId}-search`}
+            ref={box}
+            onChange={(event) => setTyped(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Escape' && typed !== '') setTyped('');
+            }}
+            placeholder={search.placeholder}
+            role="searchbox"
+            type="text"
+            value={typed}
+          />
+        </FormField>
+      </div>
+      {typed === '' ? null : (
+        // A full-height target on a phone, beside the box.
+        <span className="flex-none max-sm:[&>button]:min-h-11 max-sm:[&>button]:min-w-11">
+          <Button aria-label={displayString('page.contests.pickListSearchClear')} data-testid={`${testId}-search-clear`} onClick={clear} size="sm" type="button" variant="ghost">
+            <X aria-hidden="true" size={16} />
+          </Button>
+        </span>
+      )}
+      <span aria-live="polite" className="sr-only" data-testid={`${testId}-search-spoken`} role="status">{spoken}</span>
+    </div>
+  );
   return (
     <div className="overflow-hidden rounded-lg border border-border bg-background" data-testid={testId}>
+      {searchBox}
       {heading}
       {/* The padlocks are silent: the list says once that it is locked. */}
       {locked ? <p className="sr-only">{displayString('page.contests.pickRowLocked')}</p> : null}
       {locked
-        ? <ul aria-label={title} className={rows}>{children}</ul>
-        : <PickChoiceSet label={title} selects="several"><div className={rows}>{children}</div></PickChoiceSet>}
+        ? <ul aria-label={spokenName} className={rows}>{children}</ul>
+        : (
+          <PickChoiceSet label={spokenName} selects="several">
+            {searched === undefined ? <div className={rows}>{children}</div> : (
+              // While something is typed the rows' place stays a screen tall, so the page never gets too short to keep the box where it is.
+              <div className={typed === '' ? undefined : 'min-h-svh'} data-testid={`${testId}-rows`}>
+                {shown?.length === 0 ? (
+                  <p className="px-3 py-4 [overflow-wrap:anywhere]" data-testid={`${testId}-search-none`}>
+                    <Text as="span" size="sm" tone="muted">{displayString('page.contests.pickListSearchNoMatch', { search: typed.trim() })}</Text>
+                  </p>
+                ) : null}
+                {/* Hidden, not gone: a press in flight keeps its place, and a picked row stays picked. */}
+                {searched.map((row) => {
+                  const isShown = shown?.includes(row) ?? true;
+                  return <div className={row.id === firstShown ? undefined : 'border-t border-border'} hidden={!isShown} key={row.id}>{row.row}</div>;
+                })}
+              </div>
+            )}
+          </PickChoiceSet>
+        )}
     </div>
   );
 }
