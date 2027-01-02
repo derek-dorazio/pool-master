@@ -312,9 +312,14 @@ export function createDisplayStrings(modules: Readonly<Record<string, DisplayStr
     return holds(moduleLocaleFor(options.locale), own) || holds(SOURCE_LOCALE, own) ? own : label;
   };
 
+  // Typed by its plain arguments: checking a key's own facts here, over every key, is more than the
+  // compiler will work out. `DisplayStrings` checks them where a word is asked for.
+  const displayString = ((key: string, values?: DisplayStringValues, locale?: string | null, options?: DisplayStringOptions) =>
+    lookup(key, values, locale, options?.form)) as DisplayStrings['displayString'];
+
   return {
     moduleLocaleFor,
-    displayString: (key, ...[values, locale, options]) => lookup(key, values as DisplayStringValues | undefined, locale, options?.form),
+    displayString,
     enumLabel: (enumName, code, options) => lookup(enumLabelKey(enumName, code, options), undefined, options?.locale, options?.form),
     refusalWords: (enumName, code, ...[facts, locale]) => {
       const { sport, ...values }: { sport?: Sport | null; [name: string]: string | null | undefined } = { ...facts };
