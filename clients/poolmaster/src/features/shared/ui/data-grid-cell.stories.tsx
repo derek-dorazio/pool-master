@@ -177,6 +177,28 @@ export const CountsThatOpenWhatTheyCount: Story = {
 /** The same counts at phone width, each with a 44px reach. */
 export const CountsOnAPhone: Story = { ...CountsThatOpenWhatTheyCount, globals: { viewport: { value: "phone", isRotated: false } } };
 
+/** `movement`: how far each team moved, its words said to a screen reader; the column offers no sort. */
+export const MovementColumn: Story = {
+  render: () => (
+    <DataGrid
+      columns={[
+        { accessorKey: "movement", header: "Move", meta: { type: { kind: "movement" } } },
+        { accessorKey: "name", header: "Team", meta: { type: { kind: "name" } } },
+      ] satisfies ColumnDef<{ id: string; name: string; movement: number | null }>[]}
+      data={[
+        { id: "crushers", name: "Casey Crushers", movement: 2 },
+        { id: "bandits", name: "Birdie Bandits", movement: -1 },
+        { id: "riders", name: "Rough Riders", movement: 0 },
+        { id: "aces", name: "Aces", movement: null },
+      ]}
+      emptyMessage="No teams."
+      getRowId={(team) => team.id}
+      rowNoun="page.shared.gridRowTeam"
+      showColumnFilters={false}
+    />
+  ),
+};
+
 /** A leaderboard: `figure` for the place and total the API writes, `team` for each entry's champion (won, undecided, out with no seed, not picked), and the viewer's own entry marked. */
 export const LeaderboardColumns: Story = {};
 

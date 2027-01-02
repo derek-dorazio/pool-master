@@ -353,8 +353,9 @@ type GridUrlBinding = { value: string | null; write: (next: string | null) => vo
  *   under it, such as a `labelledDate` ("Entries close Apr 9"). Or a kind the grid draws whole: `name` (what the
  *   row is, with its link, one line under it, "Yours" and an (i)), `status` (an enum's badge),
  *   `figure` (a place, points or total in the API's own text), `count` (a number that opens
- *   what it counts) or `team` (a team picked in a bracket, marked right or wrong). The accessor returns the real value, and the grid writes
- *   number and date cells itself, and the whole of a `name`, `status`, `figure`, `count` or `team` cell,
+ *   what it counts), `team` (a team picked in a bracket, marked right or wrong) or `movement` (places
+ *   gained or lost, said in words to a screen reader; not sorted). The accessor returns the real value, and the grid writes
+ *   number and date cells itself, and the whole of a `name`, `status`, `figure`, `count`, `team` or `movement` cell,
  *   whose column gives no `cell`; a column without a type neither sorts nor filters. An `enum`
  *   column gives its shared enum's `order` and `label`, or `values` in their natural order, plus
  *   `initial` for a starting filter and `manyPerCell` for a cell holding a list. The list gets a

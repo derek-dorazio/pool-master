@@ -95,6 +95,29 @@ describe("a column with no type", () => {
   });
 });
 
+describe("a movement column", () => {
+  const moved = [
+    { accessorKey: "name", header: "Name", meta: { type: { kind: "text" as const } } },
+    // Asked for on the column, and still not offered: the kind has no sort and no filter.
+    { accessorKey: "members", header: "Move", enableSorting: true, enableColumnFilter: true, meta: { type: { kind: "movement" as const } } },
+  ] satisfies DataGridColumns<Row>;
+
+  it("draws the row's number as its movement, and offers no sort or filter even where the column asks", () => {
+    renderGrid(moved);
+
+    expect(screen.getByRole("cell", { name: "Up 9 places" })).toHaveTextContent("▲9");
+    expect(screen.getByRole("cell", { name: "No movement yet" })).toHaveTextContent("–");
+    expect(screen.queryByTestId("data-grid-sort-members")).not.toBeInTheDocument();
+    expect(screen.queryByTestId("data-grid-filter-members")).not.toBeInTheDocument();
+  });
+
+  it("refuses, while developing, a cell of its own", () => {
+    vi.spyOn(console, "error").mockImplementation(() => undefined);
+
+    expect(() => renderGrid([{ ...moved[1], cell: () => "▲" }])).toThrow('The grid draws a "movement" column, so "members" gives no cell of its own.');
+  });
+});
+
 describe("text columns", () => {
   it("match Contains by default, or Starts with from the match button, ignoring case", () => {
     renderGrid();

@@ -867,10 +867,10 @@ describe('Championships › Points race', () => {
     renderChampionships('/league/BIGDAWGS/championships/2026/race/cups/cup-pga');
 
     const leader = await screen.findByTestId('cup-standing-team-2');
-    expect(within(leader).getByLabelText('Up 1 place')).toHaveTextContent('▲1');
+    expect(within(leader).getByRole('cell', { name: 'Up 1 place' })).toHaveTextContent('▲1');
     expect(leader).toHaveTextContent('180');
     const mine = screen.getByTestId('cup-standing-team-1');
-    expect(within(mine).getByLabelText('Down 1 place')).toBeInTheDocument();
+    expect(within(mine).getByText('Down 1 place')).toBeInTheDocument();
     expect(within(mine).getByText('Yours')).toBeInTheDocument();
     expect(within(mine).getByRole('link', { name: 'Casey Crushers' })).toHaveAttribute(
       'href',

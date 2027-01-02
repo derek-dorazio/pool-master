@@ -23,6 +23,9 @@ const FACTS: readonly Fact[] = [
   { kind: "status", enumName: "ContestStatus", value: ContestStatus.ACTIVE },
   { kind: "figure", text: "T2" },
   { kind: "figure", text: null },
+  { kind: "movement", places: 2 },
+  { kind: "movement", places: -1 },
+  { kind: "movement", places: 0 },
   { kind: "team", name: "Gonzaga", outcome: PickOutcome.PENDING, seed: 3 },
   { kind: "team", name: "Duke", outcome: PickOutcome.CORRECT, seed: 1 },
   { kind: "team", name: "Houston", outcome: PickOutcome.BUSTED },
@@ -46,7 +49,7 @@ const meta = {
       {
         piece: { FactValue },
         kind: "primitive",
-        job: "Draws one fact by its kind (text, yes or no, date, time left, status, figure, picked team, name): the one place a kind gets its look. A kind is added here once, never drawn by the piece that shows it.",
+        job: "Draws one fact by its kind (text, yes or no, date, time left, status, figure, movement, picked team, name): the one place a kind gets its look. A kind is added here once, never drawn by the piece that shows it.",
         useWhen: "A shared piece takes facts as data and has to draw them, as DataGrid's cells do. A labelledDate shows its day and time; `shows: \"month\"` is only for a date whose day does not matter to the reader, such as how long someone has been a member, never for one they act on or plan by.",
         notWhen: [
           { when: "it is a page, which gives its facts to the shared piece that shows them", use: { DataGrid } },
@@ -66,7 +69,7 @@ export const EveryKind: Story = {
     <SimpleTable>
       <TableBody>
         {FACTS.map((fact) => (
-          <TableRow key={JSON.stringify([fact.kind, "text" in fact ? fact.text : "", "name" in fact ? fact.name : "", "blank" in fact, "shows" in fact])}>
+          <TableRow key={JSON.stringify([fact.kind, "text" in fact ? fact.text : "", "name" in fact ? fact.name : "", "blank" in fact, "shows" in fact, "places" in fact ? fact.places : ""])}>
             <TableCell>{fact.kind}</TableCell>
             <TableCell><FactValue fact={fact} /></TableCell>
           </TableRow>

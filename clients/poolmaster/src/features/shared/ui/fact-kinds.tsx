@@ -81,6 +81,8 @@ export type Fact =
   | { kind: "status"; enumName: TonedEnum; value: SharedEnums[TonedEnum] | null }
   /** A place, points or total in the API's own text ("T2", "+3"); a dash while there is none. */
   | { kind: "figure"; text: string | null }
+  /** How far something moved among the places: the API's own number, above 0 up, below 0 down, 0 no change, null none yet. */
+  | { kind: "movement"; places: number | null }
   | TeamFact
   | NameFact;
 
@@ -151,6 +153,8 @@ export function FactValue({ fact, isOneLine = false, linkProps, testId }: FactVa
       return fact.value === null ? null : <EnumBadge enum={fact.enumName} testId={testId} value={fact.value} />;
     case "figure":
       return <Text data-testid={testId} size="inherit" weight="semibold">{fact.text ?? NOTHING_YET}</Text>;
+    case "movement":
+      return <Movement places={fact.places} testId={testId} />;
     case "team":
       return fact.name === null ? <span data-testid={testId}>{NOTHING_YET}</span> : (
         // One width, so every row's line ends at the same place and a long name is cut short.
@@ -161,6 +165,21 @@ export function FactValue({ fact, isOneLine = false, linkProps, testId }: FactVa
     case "name":
       return <Name fact={fact} isOneLine={isOneLine} linkProps={linkProps} testId={testId} />;
   }
+}
+
+/** The mark for a movement, and in its place for a screen reader the words: the one place the number's sign is read. */
+function Movement({ places, testId }: { places: number | null; testId: string | undefined }) {
+  const moved = places === null || places === 0
+    ? { mark: "–", tone: "muted" as const, words: displayString(places === null ? "page.championships.cupNoMovement" : "page.championships.cupNoChange") }
+    : places > 0
+      ? { mark: `▲${places}`, tone: "default" as const, words: displayString("page.championships.cupUp", { count: places }) }
+      : { mark: `▼${-places}`, tone: "danger" as const, words: displayString("page.championships.cupDown", { count: -places }) };
+  return (
+    <Text data-testid={testId} tone={moved.tone} variant="caption" weight="bold">
+      <span aria-hidden="true">{moved.mark}</span>
+      <span className="sr-only">{moved.words}</span>
+    </Text>
+  );
 }
 
 /** The name, its (i) and "Yours", with the line under them. On one line, "Yours" drops under the name on a phone. */
