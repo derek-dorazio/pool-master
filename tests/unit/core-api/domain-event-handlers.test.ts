@@ -148,9 +148,7 @@ describe('DOMAIN_EVENT_HANDLERS, the one map of what follows each change', () =>
         'clear-event-pages-on-games-changed',
       ],
       SPORT_EVENT_BRACKET_WRITTEN: [
-        'refresh-bracket-written-slot-dates',
-        'refresh-bracket-written-locks',
-        'refresh-bracket-written-slot-tiebreakers',
+        'refresh-bracket-written-derivations',
       ],
       GAMES_PLACED_PAST_SCORES_WINDOW: [
         'sync-scores-of-late-placed-games',
@@ -225,7 +223,7 @@ describe('DOMAIN_EVENT_HANDLERS, the one map of what follows each change', () =>
         'resettle-corrected-slot',
       ],
       SPORT_LEAGUE_LOCK_PROFILE_CHANGED: [
-        'refresh-lock-profile-locks',
+        'refresh-lock-profile-derivations',
       ],
       SPORT_LEAGUE_SEASON_CREATED: [
         'sync-created-season',
@@ -384,13 +382,13 @@ describe('SPORT_LEAGUE_LOCK_PROFILE_CHANGED handlers (#3080)', () => {
   const [refresh] = DOMAIN_EVENT_HANDLERS.SPORT_LEAGUE_LOCK_PROFILE_CHANGED;
   const changed = (sportEventIds: readonly string[]) => ({ type: DomainEventType.SPORT_LEAGUE_LOCK_PROFILE_CHANGED, sportLeagueId: 'league-1', fromPlatformLockProfileId: 'standard', toPlatformLockProfileId: 'early-start', sportEventIds } as const);
 
-  it('queues one lock refresh for each event the new profile moves, by id only, each held to one waiting per event, and none for a change that moves no event', async () => {
+  it('queues one refresh for each event the new profile moves, by id only, each held to one waiting per event, and none for a change that moves no event', async () => {
     const context = { queue: watchedQueue(), sportEventChanged: NOBODY_TOLD };
 
     const jobs = await refresh.jobs(changed(['event-1', 'event-2']), context);
     expect(jobs.map(({ type, payload, dedupeKey }) => ({ type, payload, dedupeKey }))).toEqual([
-      { type: BackgroundJobType.REFRESH_EVENT_LOCKS, payload: { sportEventId: 'event-1' }, dedupeKey: `${BackgroundJobType.REFRESH_EVENT_LOCKS}:event-1` },
-      { type: BackgroundJobType.REFRESH_EVENT_LOCKS, payload: { sportEventId: 'event-2' }, dedupeKey: `${BackgroundJobType.REFRESH_EVENT_LOCKS}:event-2` },
+      { type: BackgroundJobType.REFRESH_EVENT_DERIVATIONS, payload: { sportEventId: 'event-1' }, dedupeKey: `${BackgroundJobType.REFRESH_EVENT_DERIVATIONS}:event-1` },
+      { type: BackgroundJobType.REFRESH_EVENT_DERIVATIONS, payload: { sportEventId: 'event-2' }, dedupeKey: `${BackgroundJobType.REFRESH_EVENT_DERIVATIONS}:event-2` },
     ]);
     expect(await refresh.jobs(changed([]), context)).toEqual([]);
   });
@@ -610,16 +608,14 @@ describe('Rescheduled slot handlers (#2689)', () => {
 });
 
 describe('Status derivations are not follow-ups (#3111)', () => {
-  it('no write queues a derived fact of its event but a root admin\'s bracket write, whose slot dates, locks and tiebreaker games alone still follow by job, and a sport league\'s new lock profile, whose events\' locks follow by job, one per event (#3080); every event writer derives them and every status in its own unit of work (#3111)', () => {
+  it('no write queues a derived fact of its event but a bracket write and a sport league\'s new lock profile (#3080), whose events are each worked out again by one job (#4550); every event writer derives them and every status in its own unit of work (#3111)', () => {
     const derivedJobs: ReadonlySet<string> = new Set([
-      BackgroundJobType.REFRESH_SEASON_SLOT_DATES, BackgroundJobType.REFRESH_SLOT_TIEBREAKERS, BackgroundJobType.REFRESH_EVENT_LOCKS,
+      BackgroundJobType.REFRESH_EVENT_DERIVATIONS,
     ]);
     const queuedBy = Object.entries(DOMAIN_EVENT_HANDLERS).flatMap(([type, handlers]: [string, readonly { queues: readonly string[] }[]]) => handlers.flatMap((handler) => handler.queues.filter((job) => derivedJobs.has(job)).map((job) => [type, job])));
     expect(queuedBy).toEqual([
-      [DomainEventType.SPORT_EVENT_BRACKET_WRITTEN, BackgroundJobType.REFRESH_SEASON_SLOT_DATES],
-      [DomainEventType.SPORT_EVENT_BRACKET_WRITTEN, BackgroundJobType.REFRESH_EVENT_LOCKS],
-      [DomainEventType.SPORT_EVENT_BRACKET_WRITTEN, BackgroundJobType.REFRESH_SLOT_TIEBREAKERS],
-      [DomainEventType.SPORT_LEAGUE_LOCK_PROFILE_CHANGED, BackgroundJobType.REFRESH_EVENT_LOCKS],
+      [DomainEventType.SPORT_EVENT_BRACKET_WRITTEN, BackgroundJobType.REFRESH_EVENT_DERIVATIONS],
+      [DomainEventType.SPORT_LEAGUE_LOCK_PROFILE_CHANGED, BackgroundJobType.REFRESH_EVENT_DERIVATIONS],
     ]);
   });
 });
@@ -767,15 +763,13 @@ describe('SPORT_EVENT_GAMES_CHANGED handlers', () => {
 });
 
 describe('SPORT_EVENT_BRACKET_WRITTEN handlers', () => {
-  it('dates the slots, works out the locks and runs the tiebreaker rule again by job, one of each waiting per event however many bracket writes', async () => {
+  it('works out the slots\' dates, locks and tiebreaker games again by one job, one waiting per event however many bracket writes', async () => {
     const { events } = domainEvents();
     const bracketWritten = { type: DomainEventType.SPORT_EVENT_BRACKET_WRITTEN, sportEventId: 'sport-event-1' } as const;
     const job = (type: BackgroundJobType): unknown => expect.objectContaining({ type, payload: { sportEventId: 'sport-event-1' }, dedupeKey: `${type}:sport-event-1` });
 
     expect((await events.collect(bracketWritten)).jobs).toEqual([
-      job(BackgroundJobType.REFRESH_SEASON_SLOT_DATES),
-      job(BackgroundJobType.REFRESH_EVENT_LOCKS),
-      job(BackgroundJobType.REFRESH_SLOT_TIEBREAKERS),
+      job(BackgroundJobType.REFRESH_EVENT_DERIVATIONS),
     ]);
   });
 });
@@ -997,9 +991,7 @@ describe('The generated domain event table in docs/BACKGROUND-JOBS.md', () => {
       '| `SPORT_EVENT_RESULTS_CHANGED` | `tell-live-standings-for-changed-results` | `SPORT_EVENT_LIVE_STANDINGS` |',
       '| `SPORT_EVENT_GAMES_CHANGED` | `recheck-event-reminders` | `RECHECK_REMINDERS` |',
       '| `SPORT_EVENT_GAMES_CHANGED` | `clear-event-pages-on-games-changed` | `CLEAR_EVENT_PAGES` |',
-      '| `SPORT_EVENT_BRACKET_WRITTEN` | `refresh-bracket-written-slot-dates` | `REFRESH_SEASON_SLOT_DATES` |',
-      '| `SPORT_EVENT_BRACKET_WRITTEN` | `refresh-bracket-written-locks` | `REFRESH_EVENT_LOCKS` |',
-      '| `SPORT_EVENT_BRACKET_WRITTEN` | `refresh-bracket-written-slot-tiebreakers` | `REFRESH_SLOT_TIEBREAKERS` |',
+      '| `SPORT_EVENT_BRACKET_WRITTEN` | `refresh-bracket-written-derivations` | `REFRESH_EVENT_DERIVATIONS` |',
       '| `GAMES_PLACED_PAST_SCORES_WINDOW` | `sync-scores-of-late-placed-games` | `SYNC_EVENT_SCORES` |',
       '| `MATCHES_PLACEABLE` | `sync-field-of-placeable-matches` | `SYNC_EVENT_FIELD` |',
       '| `GAME_DECIDED` | `recheck-event-reminders-for-decided-game` | `RECHECK_REMINDERS` |',
@@ -1034,7 +1026,7 @@ describe('The generated domain event table in docs/BACKGROUND-JOBS.md', () => {
       '| `CONTEST_RESULTS_CORRECTED` | `tell-commissioners-results-corrected` | `CONTEST_RESULTS_CORRECTED_EMAILS` |',
       '| `CONTEST_RESULTS_CORRECTED` | `flag-crowned-cup-correction` | `FLAG_CROWNED_CUP_CORRECTION` |',
       '| `SETTLED_SLOT_CORRECTED` | `resettle-corrected-slot` | `RESETTLE_SLOT_CONTESTS` |',
-      '| `SPORT_LEAGUE_LOCK_PROFILE_CHANGED` | `refresh-lock-profile-locks` | `REFRESH_EVENT_LOCKS` |',
+      '| `SPORT_LEAGUE_LOCK_PROFILE_CHANGED` | `refresh-lock-profile-derivations` | `REFRESH_EVENT_DERIVATIONS` |',
       '| `SPORT_LEAGUE_SEASON_CREATED` | `sync-created-season` | `SYNC_LEAGUE_EVENTS` |',
       '| `SEASON_SCHEDULE_STATE_CHANGED` | `crown-season-cups` | `CROWN_DUE_CUPS` |',
       '| `ENTRY_REMINDER_HOURS_CHANGED` | `recheck-all-reminders` | `RECHECK_REMINDERS` |',
