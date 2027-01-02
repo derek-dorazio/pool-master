@@ -11,6 +11,7 @@ import {
   GameSideStatus,
   gameNumbered,
   MatchStatus,
+  SeriesFormat,
   ParticipantStandingStatus,
   ParticipantStatus,
   PeriodKind,
@@ -108,8 +109,16 @@ function feedOf<Value, Fact extends AdminOverrideFact>(access: AdminOverrideFact
   return access.afterRemoval.kind === 'FEED' ? access.afterRemoval : null;
 }
 
-function setup() {
-  const matches = bracket();
+/** The bracket with match 1 a best of three its slot's tiebreakers were measured against, its Games 1 to `played` played. */
+function seriesBracket(played: number): SportEventRoundMatchResults[] {
+  return bracket().map((match) => (match.matchNumber !== 1 || match.roundNumber !== 1 ? match : {
+    ...match,
+    slot: { ...match.slot, seriesGames: 3, seriesFormat: SeriesFormat.BEST_OF, tiebreakerMatchId: match.id },
+    games: match.games.map((game) => ({ ...game, status: game.gameNumber <= played ? MatchStatus.COMPLETED : MatchStatus.SCHEDULED })),
+  }));
+}
+
+function setup(matches: SportEventRoundMatchResults[] = bracket()) {
   const match = expectDefined(matches.find((each) => each.roundNumber === 1 && each.matchNumber === 1), 'match 1');
   const gameOneId = expectDefined(gameNumbered(match, 1), 'game 1').id;
   const updateMatch = jest.fn<SportEventBracketService['updateMatch']>().mockResolvedValue(undefined);
@@ -561,6 +570,22 @@ describe('a side\'s final score, for the override actions (#3284)', () => {
 
     expect([...values]).toEqual([['override-1', { score: 17, shootoutScore: 4 }], ['override-2', null]]);
     expect(findResultsByGameIds).toHaveBeenCalledTimes(1);
+  });
+
+  it('says correcting a final leaves the settled slot behind when its Game is the last one played of the series the tiebreakers were measured against, and not when a later Game was played (#4622)', async () => {
+    const settledBy = async (played: number) => {
+      const { accesses, atSideFinal, squaresOn } = setup(seriesBracket(played));
+      // No squares contest was played on the Game, so only its slot's own contests can be left behind.
+      squaresOn.mockResolvedValue([]);
+      const finals = accesses[AdminOverrideFact.GAME_SIDE_SCORE];
+      const override = atSideFinal(1);
+      const fromRead = await (await finals.read(override)).settledSlot();
+      const fromBatch = (await finals.settledSlotsOf([override])).get(override.id) ?? null;
+      return [fromRead, fromBatch].map((slot) => slot?.status ?? null);
+    };
+
+    expect(await settledBy(1)).toEqual([SeasonSlotStatus.COMPLETED, SeasonSlotStatus.COMPLETED]);
+    expect(await settledBy(2)).toEqual([null, null]);
   });
 
   it('writes the side\'s final through the match results\' one-side final write, null clearing it', async () => {

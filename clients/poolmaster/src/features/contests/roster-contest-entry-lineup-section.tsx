@@ -9,7 +9,7 @@ import { DrawPending } from './contest-entry-draw';
 
 type LineupSummary = NonNullable<SelectionStateResponse['lineupSummary']>;
 
-/** How far along a list is, in the page's words for a saved pick or a preview's trial one. */
+/** A folded tier's progress in words. Goes when the list folds itself (`PickList` `folds`, ruled on #4271): the list then words its own head. */
 function progressOf(group: SelectionGroup, isPreview: boolean): string {
   const counts = { picked: group.selectedParticipantIds.length, total: group.picksFromGroup };
   return isPreview ? displayString('page.contests.tierPicked', counts) : displayString('page.contests.tierSaved', counts);
@@ -87,7 +87,7 @@ export function RosterContestEntryLineupSection({ drawRosterSize, howToPlay = nu
                 testId="contest-entry-spend"
               />
             )}
-            {selectionGroups.map((group) => (isEditable ? <LineupPickList group={group} key={group.groupId} pressOf={pressOf} progress={progressOf(group, isPreview)} sport={sport} /> : <LockedLineupPickList group={group} key={group.groupId} noun={noun} sport={sport} />))}
+            {selectionGroups.map((group) => (isEditable ? <LineupPickList group={group} key={group.groupId} pressOf={pressOf} says={isPreview ? 'picked' : 'saved'} sport={sport} /> : <LockedLineupPickList group={group} key={group.groupId} noun={noun} sport={sport} />))}
           </Stack>
         )}
     </SectionCard>

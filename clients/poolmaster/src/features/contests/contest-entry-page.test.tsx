@@ -494,7 +494,7 @@ describe('ContestEntryPage', () => {
     // The tiebreaker waits in the Name and submit section from the start, and the held Submit says the API's reason.
     expect(within(screen.getByTestId('contest-entry-finish-section')).getByTestId('contest-entry-finish-tiebreakerValue')).toBeInTheDocument();
     expect(screen.getByTestId('contest-entry-finish-save')).toHaveAttribute('aria-disabled', 'true');
-    expect(screen.getByTestId('contest-entry-finish-save')).toHaveAccessibleDescription('Pick every game before you submit.');
+    expect(screen.getByTestId('contest-entry-finish-save')).toHaveAccessibleDescription('Make every pick before you submit.');
 
     const scottieButton = await inOpenTiers('contest-entry-participant-sep-1');
     expect(scottieButton).toHaveAttribute('aria-pressed', 'false');
@@ -1344,7 +1344,7 @@ describe('ContestEntryPage — selection rules the server enforces', () => {
         expect(screen.getByTestId('contest-entry-status')).toHaveAccessibleName('Entry status: Not submitted'));
       expect(screen.getByTestId('roster-entry-page-header-meta')).toHaveTextContent(/^Not submitted · submit by /);
       expect(screen.getByTestId('contest-entry-finish-save')).toHaveTextContent('Submit');
-      expect(screen.getByTestId('contest-entry-finish-save')).toHaveAccessibleDescription('Pick every game before you submit.');
+      expect(screen.getByTestId('contest-entry-finish-save')).toHaveAccessibleDescription('Make every pick before you submit.');
     });
 
     it('keeps Submit off with the server\'s reason though every tier on screen is filled, as the page judges no lineup itself', async () => {
@@ -1354,7 +1354,8 @@ describe('ContestEntryPage — selection rules the server enforces', () => {
       renderContestEntryPage();
       fireEvent.change(await screen.findByTestId('contest-entry-finish-tiebreakerValue'), { target: { value: '-12' } });
 
-      expect(screen.getByTestId('contest-entry-finish-save')).toHaveAccessibleDescription('Pick every game before you submit.');
+      expect(screen.getByTestId('contest-entry-finish-save')).toHaveAccessibleDescription('Make every pick before you submit.');
+      expect(screen.getByTestId('contest-entry-finish-save')).not.toHaveAccessibleDescription(/\bgames?\b/);
       expect(screen.getByTestId('contest-entry-finish-save')).toHaveAttribute('aria-disabled', 'true');
       fireEvent.click(screen.getByTestId('contest-entry-finish-save'));
       expect(submitContestEntryMock).not.toHaveBeenCalled();
@@ -1685,7 +1686,7 @@ describe('ContestEntryPage — a contest of two events', () => {
     expect(screen.queryByTestId('contest-entry-finish-entryName')).not.toBeInTheDocument();
     expect(screen.queryByTestId('contest-entry-finish-tiebreakerValue')).not.toBeInTheDocument();
     expect(screen.getByTestId('contest-entry-finish-save')).toHaveAttribute('aria-disabled', 'true');
-    expect(screen.getByTestId('contest-entry-finish-save')).toHaveAccessibleDescription('Pick every game before you submit.');
+    expect(screen.getByTestId('contest-entry-finish-save')).toHaveAccessibleDescription('Make every pick before you submit.');
   });
 
 

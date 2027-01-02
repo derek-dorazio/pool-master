@@ -37,7 +37,7 @@ import {
 } from '@poolmaster/shared/domain';
 import { SportLeaguePositionDtoSchema } from '@poolmaster/shared/dto';
 import { buildBracketLeaderboard, buildContest, buildEmailMessage, buildLeague, buildProviderMapping, buildSportLeague, buildUser } from '../../factories';
-import { ALL_CONTESTS_PROFILE, STANDARD_PROFILE } from '../../support/points-profiles';
+import { ALL_CONTESTS_PROFILE } from '../../support/points-profiles';
 import { toAuthResponse, toTokenRefreshResponse } from '../../../packages/core-api/src/mappers/auth.mapper';
 import { toLeaguePaymentListResponse, toUserPaymentListResponse } from '../../../packages/core-api/src/mappers/billing.mapper';
 import { toBoardReadResponse } from '../../../packages/core-api/src/mappers/contest-board.mapper';
@@ -225,6 +225,7 @@ describe('toSquaresBoardResponse', () => {
     columnTeamName: 'Home',
     claimsOpen: true,
     drawOpen: false,
+    claimOpensOnEntryId: null,
     boxes: [],
     digits,
     winners: [],
@@ -437,9 +438,10 @@ describe('toLeagueDto', () => {
     expect(toLeagueDto(league(undefined), entitlements, null).description).toBeNull();
   });
 
-  it('sends the points and championship profiles the league is on, by id', () => {
+  it('sends the championship profile the league is on by id, and no points profile, which the championship profiles read answers', () => {
     const dto = toLeagueDto(league(undefined), entitlements, null);
-    expect([dto.platformPointsProfileId, dto.platformChampionshipProfileId]).toEqual([STANDARD_PROFILE.id, ALL_CONTESTS_PROFILE.id]);
+    expect(dto.platformChampionshipProfileId).toBe(ALL_CONTESTS_PROFILE.id);
+    expect(dto).not.toHaveProperty('platformPointsProfileId');
   });
 });
 
@@ -581,6 +583,7 @@ describe('toGamePicksResponse', () => {
     pickedCount: 1,
     gameCount: 3,
     tiebreakerMatchId: null,
+    tiebreakerSeriesFormat: null,
     tiebreakerValue: null,
     tiebreaker: { kind: 'GAME_TOTAL_POINTS', min: 0, max: 999 },
     tiebreakerRefusal: 'LOCKED',
@@ -650,12 +653,14 @@ describe('toGamePickPreviewResponse', () => {
       sportEventId: 'e1',
       contestType: 'PICK_EM',
       entryMethod: 'GAME_PICKS',
+      ownEntry: true,
       onePickPerRound: false,
       mode: null,
       againstTheSpread: false,
       pickedCount: 0,
       gameCount: 0,
       tiebreakerMatchId: null,
+    tiebreakerSeriesFormat: null,
       bracket: null,
       games: [],
       slate: null,

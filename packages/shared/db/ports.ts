@@ -34,7 +34,6 @@ import type {
   LeagueStatus,
   SquadMembership,
   SquadOwnerInvitation,
-  SquadOwnerInvitationCreatedIn,
   User, EventEmailDelivery, LeagueFeatureSwitch, TimeFormat, ColorScheme, UserStatus, UserStatusMove, PredictionVoidReason, ContestType,
   ContestReach,
   SlotFinishReach,
@@ -291,7 +290,7 @@ export interface LeagueSetupFacts {
   hasEmailInvitation: boolean;
   /** Whether a join link was ever made, shared or not. */
   hasJoinLink: boolean;
-  /** Whether the league has a favorite sport league (#2709). */
+  /** Whether the league has a favorite sport league (#2709) that is on; one turned off is kept but not counted (#4267). */
   hasFavorite: boolean;
   /** When a commissioner first saved the championship and cups switches (#2667). */
   championshipsChosenAt: Date | null;
@@ -328,7 +327,9 @@ export interface LeagueFeatureSwitchRepository {
 
 /**
  * A league's favorite sport leagues (#2709): never a restriction, only an order and the event
- * emails' targets. A league with none favors nothing and hears about every sport league.
+ * emails' targets. A league with none favors nothing and hears about every sport league. A favorite
+ * whose sport league is turned off is kept but sleeps (#4267): no read answers it and no save drops
+ * it, and it is a favorite again once the sport league is back on.
  */
 export interface LeagueFavoriteSportLeagueRepository {
   /**
@@ -339,7 +340,10 @@ export interface LeagueFavoriteSportLeagueRepository {
   findByLeague(leagueId: string): Promise<string[]>;
   /** Each league's favorite sport league ids, in one read; a league with none is left out. */
   findByLeagues(leagueIds: readonly string[]): Promise<Map<string, Set<string>>>;
-  /** Replaces the league's favorites whole and sets how its commissioners hear about events, in one transaction. */
+  /**
+   * Replaces the league's favorites among the sport leagues that are on, leaving those turned off as
+   * they are, and sets how its commissioners hear about events, in one transaction.
+   */
   saveEventEmailSettings(leagueId: string, settings: { favoriteSportLeagueIds: readonly string[]; eventEmailDelivery: EventEmailDelivery }): Promise<void>;
 }
 
@@ -943,10 +947,11 @@ export interface SquadOwnerInvitationRepository {
     email: string,
   ): Promise<SquadOwnerInvitation | null>;
   /**
-   * Writes a new owner invitation in the status it starts in, for sending an invite or a replacement.
+   * Writes a new owner invitation in `SQUAD_OWNER_INVITATION_INITIAL_STATUS` (PENDING), for sending an
+   * invite or a replacement.
    */
   create(
-    invitation: Omit<SquadOwnerInvitation, 'id' | 'createdAt' | 'updatedAt' | 'status'> & { status: SquadOwnerInvitationCreatedIn },
+    invitation: Omit<SquadOwnerInvitation, 'id' | 'createdAt' | 'updatedAt' | 'status' | 'acceptedAt' | 'acceptedBy'>,
   ): Promise<SquadOwnerInvitation>;
   /**
    * Moves a PENDING invitation to REVOKED in one guarded write (#2981). Null when it is no longer
@@ -1779,6 +1784,8 @@ export interface ContestStatusMoveTimes {
   endsAt?: Date;
   /** When settlement completed the contest (18.B): set with its move to COMPLETED. */
   settledAt?: Date;
+  /** The contest's own covered slot it ended early on (#4625): set by settlement with its move to COMPLETED, left out when it ran its whole coverage. */
+  endedEarlyOnContestSeasonSlotId?: string;
 }
 
 /** A declared move of a contest's status, as `moveStatus` writes it: its moments and the jobs it causes. */
@@ -2129,6 +2136,15 @@ export interface ContestEntryRepository {
    * entered teams (`findListedTo`); several contests (`countByContests`).
    */
   countAllOfContest(contestId: string): Promise<number>;
+  /**
+   * How many entries of the contest never submitted any of its slots (#4625): entered, and in none
+   * of its weeks.
+   * Returns: the number alone; 0 when every entry submitted one, or the contest has none or is gone.
+   * Called by: `ContestSettlementService`, for whether a survivor contest still has an entry left
+   * that `findSubmitted` does not answer.
+   * Don't use for: every entry (`countAllOfContest`), or whom to remind (`findToRemind`).
+   */
+  countNeverSubmitted(contestId: string): Promise<number>;
   /**
    * Every entry each contest holds, drafts included, by contest id (#972); 0 for one with none.
    * Don't use for: one contest's own number (`countAllOfContest`), or how many teams have entered a

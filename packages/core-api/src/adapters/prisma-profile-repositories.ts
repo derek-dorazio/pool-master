@@ -10,7 +10,7 @@ import type {
   ProfileDeletion,
   ProfileTaken,
 } from '@poolmaster/shared/db';
-import { TierProfileType, type FieldOrderBasis, type PlatformTierProfile, type TierLayout, type TierProfileLayout } from '@poolmaster/shared/domain';
+import { PlatformTierProfileLastTier, TierProfileType, type FieldOrderBasis, type PlatformTierProfile, type TierLayout, type TierProfileLayout } from '@poolmaster/shared/domain';
 import { mayFailOnConstraint } from '../core/unit-of-work';
 import { memoizedReadMany, ReadMemoKey } from '../core/request-read-memo';
 import type { ClientFor } from '../composition/model-owners';
@@ -54,7 +54,10 @@ function tierLayoutOf(row: TierLayoutRow): TierLayout {
   if (row.tierCount === null || row.tierSize === null || row.lastTier === null) {
     throw new Error(`Tier profile ${row.id} is EQUAL_GROUPS without its tier count, size or last tier.`);
   }
-  return { type: TierProfileType.EQUAL_GROUPS, tierCount: row.tierCount, tierSize: row.tierSize, lastTier: row.lastTier, lastTierMax: row.lastTierMax };
+  const groups = { type: TierProfileType.EQUAL_GROUPS, tierCount: row.tierCount, tierSize: row.tierSize };
+  if (row.lastTier === PlatformTierProfileLastTier.ALL_REMAINING) return { ...groups, lastTier: row.lastTier };
+  if (row.lastTierMax === null) throw new Error(`Tier profile ${row.id} caps its last tier without the most it takes.`);
+  return { ...groups, lastTier: row.lastTier, lastTierMax: row.lastTierMax };
 }
 
 /** A source list as its rows, each at its place. */
@@ -141,7 +144,7 @@ export class PrismaPlatformTierProfileRepository implements PlatformTierProfileR
 /** The profile's own columns: the EQUAL_GROUPS ones set on EQUAL_GROUPS, null on RANGES (the database check). */
 function platformTierProfileData(input: PlatformTierProfileWrite) {
   const equalGroups = input.type === TierProfileType.EQUAL_GROUPS
-    ? { tierCount: input.tierCount, tierSize: input.tierSize, lastTier: input.lastTier, lastTierMax: input.lastTierMax }
+    ? { tierCount: input.tierCount, tierSize: input.tierSize, lastTier: input.lastTier, lastTierMax: input.lastTier === PlatformTierProfileLastTier.CAPPED ? input.lastTierMax : null }
     : { tierCount: null, tierSize: null, lastTier: null, lastTierMax: null };
   return { code: input.code, name: input.name, description: input.description, type: input.type, ...equalGroups };
 }

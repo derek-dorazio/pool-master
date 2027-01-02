@@ -20,6 +20,10 @@ export type TeamLineProps = {
   isMirrored?: boolean;
   /** What a press on the line opens on the page (a bracket seat's chooser); it writes nothing. Without it the line is not a button. A line that is picked stands inside a `PickChoice` instead. */
   opens?: () => void;
+  /** Why the team cannot be picked, in the API's words ("Withdrawn"), muted at the line's end. It is never cut short or wrapped: the name gives way. */
+  reason?: string;
+  /** The pick choice around the line already speaks the reason as its description, so the drawing of it is not read twice. */
+  reasonIsSpokenElsewhere?: boolean;
   testId?: string;
 };
 
@@ -45,6 +49,8 @@ export function TeamLine({
   mark = "none",
   name,
   opens,
+  reason,
+  reasonIsSpokenElsewhere = false,
   seed = null,
   testId,
 }: TeamLineProps) {
@@ -68,6 +74,9 @@ export function TeamLine({
       {mark === "wrong" && actualName ? (
         <span className={cn(nameClassName, "font-normal text-muted-foreground")} data-actual="" title={actualName}>{actualName}</span>
       ) : null}
+      {reason === undefined ? null : (
+        <>{" "}<span aria-hidden={reasonIsSpokenElsewhere || undefined} className={cn("shrink-0 whitespace-nowrap font-normal text-muted-foreground", isMirrored ? "me-auto" : "ms-auto")}>{reason}</span></>
+      )}
     </>
   );
   if (opens) {

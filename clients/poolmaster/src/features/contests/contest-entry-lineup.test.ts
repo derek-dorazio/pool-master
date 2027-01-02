@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { SelectionPickResponse, SelectionStateResponse } from '@/lib/api';
 
 type PickHistoryDto = SelectionPickResponse['picks'][number];
-import { getNextBudgetSelectedParticipantIds, getNextSelectedParticipantIds, mergePickChange } from './contest-entry-lineup';
+import { mergePickChange } from './contest-entry-lineup';
 import { buildSelectionState } from './test/contest-admin-fixtures';
 
 function golfer(id: string, price: number, isSelected: boolean) {
@@ -135,30 +135,5 @@ describe('merging one pick change\'s answer into the room', () => {
     expect(merged.selectionGroups?.[0]?.selectedParticipantIds).toEqual(['a']);
     expect(merged.pickHistories.some((row) => row.entryId === 'entry-2')).toBe(false);
     expect(merged.entries.find((entry) => entry.id === 'entry-2')?.status).toBe('DRAFT');
-  });
-});
-
-describe('a preview\'s trial picks after a tap', () => {
-  const groupHolding = (selected: string[]) => {
-    const group = budgetRoom(selected).selectionGroups?.[0];
-    if (!group) throw new Error('the room has no group');
-    return group;
-  };
-
-  it('gives back a golfer a tier holds, and adds one while the tier has room', () => {
-    expect(getNextSelectedParticipantIds(groupHolding(['a']), 'a', new Map())).toEqual([]);
-    expect(getNextSelectedParticipantIds(groupHolding(['a']), 'b', new Map())).toEqual(['a', 'b']);
-  });
-
-  it('swaps out the newest pick of a full tier, treating a pick with no time as the oldest', () => {
-    const pickedAt = new Map([['a', '2026-04-01T10:00:00.000Z'], ['b', '2026-04-01T11:00:00.000Z']]);
-    expect(getNextSelectedParticipantIds(groupHolding(['a', 'b']), 'c', pickedAt)).toEqual(['a', 'c']);
-    expect(getNextSelectedParticipantIds(groupHolding(['a', 'b']), 'c', new Map([['a', '2026-04-01T10:00:00.000Z']]))).toEqual(['b', 'c']);
-  });
-
-  it('gives back a golfer a budget roster holds, adds one while it has room, and takes no one new once full', () => {
-    expect(getNextBudgetSelectedParticipantIds(groupHolding(['a']), 'a')).toEqual([]);
-    expect(getNextBudgetSelectedParticipantIds(groupHolding(['a']), 'c')).toEqual(['a', 'c']);
-    expect(getNextBudgetSelectedParticipantIds(groupHolding(['a', 'b']), 'c')).toEqual(['a', 'b']);
   });
 });

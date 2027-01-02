@@ -3,36 +3,6 @@ import type { SelectionGroup } from './contest-entry-selection';
 
 type SelectionState = SelectionStateResponse;
 
-/** A tiered group's picks after a tap, for a setup preview's trial picks: unselect a held golfer, swap the newest on a full tier. */
-export function getNextSelectedParticipantIds(
-  group: SelectionGroup,
-  participantId: string,
-  pickedAtById: ReadonlyMap<string, string>,
-) {
-  if (group.selectedParticipantIds.includes(participantId)) {
-    return group.selectedParticipantIds.filter((selectedParticipantId) => selectedParticipantId !== participantId);
-  }
-
-  if (group.selectedParticipantIds.length >= group.picksFromGroup) {
-    // A golfer with no pick time is treated as the oldest, so it is never the one displaced.
-    const newest = group.selectedParticipantIds.reduce((latest, candidate) =>
-      (pickedAtById.get(candidate) ?? '') >= (pickedAtById.get(latest) ?? '') ? candidate : latest);
-    return [...group.selectedParticipantIds.filter((selectedParticipantId) => selectedParticipantId !== newest), participantId];
-  }
-
-  return Array.from(new Set([...group.selectedParticipantIds, participantId]));
-}
-
-/** A budget roster's picks after a tap: unselect a held golfer; a full roster takes no one new. */
-export function getNextBudgetSelectedParticipantIds(group: SelectionGroup, participantId: string) {
-  if (group.selectedParticipantIds.includes(participantId)) {
-    return group.selectedParticipantIds.filter((selectedParticipantId) => selectedParticipantId !== participantId);
-  }
-  return group.selectedParticipantIds.length >= group.picksFromGroup
-    ? group.selectedParticipantIds
-    : [...group.selectedParticipantIds, participantId];
-}
-
 /** A group with exactly `isSelected` picked, listed in the group's own order as the server lists them. */
 function withSelected(group: SelectionGroup, isSelected: (participantId: string) => boolean): SelectionGroup {
   const participants = group.participants.map((participant) => ({

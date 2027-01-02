@@ -1042,7 +1042,9 @@
     "refreshBracketWrittenLocksHandler": "epic #4476: #4550: the REFRESH_EVENT_DERIVATIONS job, which calls EventDerivations",
     "refreshBracketWrittenSlotTiebreakersHandler": "epic #4476: #4550: the REFRESH_EVENT_DERIVATIONS job, which calls EventDerivations",
     "refreshLockProfileLocksHandler": "epic #4476: #4550: the REFRESH_EVENT_DERIVATIONS job, which calls EventDerivations",
-    "refreshEventLocks": "epic #4476: #4550: EventDerivations, whose lock step is LockTimeService.refreshHeldEventLocks"
+    "refreshEventLocks": "epic #4476: #4550: EventDerivations, whose lock step is LockTimeService.refreshHeldEventLocks",
+    "describeFailedReleaseCheck": "epic #4543: #4630: releaseBlockerWords, the one wording of a failed release check",
+    "describeFailed": "epic #4543: #4630: releaseBlockerWords, the one wording of a failed release check"
   },
   "ROUND_NAMES_FROM_FINAL": 0,
   "roundLabel": 0,
@@ -1853,11 +1855,11 @@
   "FormPageRefusal": 0,
   "PendingPage": 0,
   "FormModal": 29,
-  "DetailEditModal": 62,
+  "DetailEditModal": 57,
   "PanelTabbedCard": 8,
   "TabbedCard": 1,
-  "useInvalidatingMutation": 63,
-  "useMutationActionWorkflow": 13,
+  "useInvalidatingMutation": 61,
+  "useMutationActionWorkflow": 11,
   "finishSteps": 0,
   "renameEntryWrite": 0,
   "PREDICTION_TIEBREAKER_MISSING": 0,
@@ -2085,5 +2087,7 @@
   "refreshBracketWrittenLocksHandler": 0,
   "refreshBracketWrittenSlotTiebreakersHandler": 0,
   "refreshLockProfileLocksHandler": 0,
-  "refreshEventLocks": 0
+  "refreshEventLocks": 0,
+  "describeFailedReleaseCheck": 0,
+  "describeFailed": 0
 }

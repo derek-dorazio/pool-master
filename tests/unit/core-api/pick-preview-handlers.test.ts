@@ -4,7 +4,7 @@
  */
 import { AWAY_SIDE, HOME_SIDE, legacyMatch } from '../../support/match-sides';
 import { expect } from '@jest/globals';
-import { ContestEntryMethod, HomeAway, MatchSideOutcome, MatchStatus, PickEmMode, ContestType, SportEventParticipantStatus } from '@poolmaster/shared/domain';
+import { ContestEntryMethod, HomeAway, MatchSideOutcome, MatchStatus, SeriesFormat, PickEmMode, ContestType, SportEventParticipantStatus } from '@poolmaster/shared/domain';
 import { GamePickPreviewResponseSchema, RosterPickPreviewResponseSchema } from '@poolmaster/shared/dto';
 import { createPickPreviewHandlers } from '../../../packages/core-api/src/modules/selections/preview-handler';
 import { PredictionService, type GamesPreview } from '../../../packages/core-api/src/modules/selections/prediction-service';
@@ -35,6 +35,7 @@ const LINEUP: LineupPreview = {
       sportEventParticipantId: HOME, participantId: HOME, participantName: 'Golfer', status: SportEventParticipantStatus.ACTIVE, isAvailable: true, pickRefusal: null, isSelected: true, seedNumber: null,
     }],
   }],
+  sportEventParticipantIds: [HOME],
   pickCount: 1,
   isComplete: true,
   lineupSummary: null,
@@ -45,6 +46,7 @@ function gamesPreview(withPick: boolean): GamesPreview {
     sportEventId: EVENT,
     contestType: ContestType.PICK_EM,
     entryMethod: ContestEntryMethod.GAME_PICKS,
+    ownEntry: true,
     onePickPerRound: false,
     mode: PickEmMode.STRAIGHT_UP,
     againstTheSpread: false,
@@ -54,6 +56,7 @@ function gamesPreview(withPick: boolean): GamesPreview {
     confidenceCount: null,
     confidenceValues: [],
     tiebreakerMatchId: GAME,
+    tiebreakerSeriesFormat: SeriesFormat.SINGLE_GAME,
     bracket: null,
     games: [{
       match: legacyMatch({ id: GAME, matchNumber: 1, roundNumber: 1, slot: slotOfRound(1), status: MatchStatus.SCHEDULED, isNeutralSite: false, homeSpread: null }),
@@ -68,6 +71,7 @@ function gamesPreview(withPick: boolean): GamesPreview {
       locked: false,
       inSlate: true,
       canPick: true,
+      revealed: false,
       pick: withPick ? { sportEventRoundMatchId: GAME, sportEventParticipantId: AWAY, fedSeasonSeatId: null, confidence: null } : null,
     }],
   };
@@ -87,10 +91,10 @@ describe('pick preview handlers', () => {
 
     const reply = await callHandler(handlers.previewRosterPicks, stubRequest({
       params: { id: 'league-1' },
-      body: { sportEventId: EVENT, rules, sportEventParticipantIds: [HOME] },
+      body: { sportEventId: EVENT, rules, sportEventParticipantIds: [HOME], change: AWAY },
     }));
 
-    expect(selections.previewLineup.mock.calls).toEqual([[{ sportEventId: EVENT, viewer: { isRootAdmin: false }, rules, sportEventParticipantIds: [HOME] }]]);
+    expect(selections.previewLineup.mock.calls).toEqual([[{ sportEventId: EVENT, viewer: { isRootAdmin: false }, rules, sportEventParticipantIds: [HOME], change: AWAY }]]);
     expect(RosterPickPreviewResponseSchema.parse(reply.body)).toMatchObject({ rosterSize: 1, pickCount: 1, isComplete: true });
   });
 
@@ -110,7 +114,8 @@ describe('pick preview handlers', () => {
       picks: [{ sportEventRoundMatchId: GAME, sportEventParticipantId: AWAY, fedSeasonSeatId: null, confidence: null }],
     }]]);
     const body = GamePickPreviewResponseSchema.parse(reply.body);
-    expect(body.games[0]).toMatchObject({ kickoff: KICKOFF.toISOString(), locksAt: new Date(KICKOFF.getTime() - 5 * 60_000).toISOString(), locked: false, pick: { sportEventParticipantId: AWAY, fedSeasonSeatId: null, confidence: null } });
+    expect(body.games[0]).toMatchObject({ kickoff: KICKOFF.toISOString(), locksAt: new Date(KICKOFF.getTime() - 5 * 60_000).toISOString(), locked: false, revealed: false, pick: { sportEventParticipantId: AWAY, fedSeasonSeatId: null, confidence: null, outcome: null, points: null, survivorOutcome: null } });
+    expect(body.ownEntry).toBe(true);
   });
 
   it('hands on the one tapped pick beside the picks that stand, its omitted confidence left out so the pick keeps its own', async () => {

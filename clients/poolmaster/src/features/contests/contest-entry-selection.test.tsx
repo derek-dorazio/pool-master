@@ -73,7 +73,7 @@ function withdrawnIn(selectedParticipantIds: string[]): SelectionGroup {
 }
 
 function renderOpen(group: SelectionGroup, press: LineupRowPress = trialOf(vi.fn()), sport: Sport = Sport.GOLF) {
-  render(<LineupPickList group={group} pressOf={press} progress="1/2 saved" sport={sport} />);
+  render(<LineupPickList group={group} pressOf={press} says="saved" sport={sport} />);
 }
 
 describe("a lineup's list while its picks are open", () => {

@@ -696,6 +696,17 @@ describe('a root admin\'s correction of a synced event\'s own name and venue mee
     expect(await overrides()).toEqual([]);
   });
 
+  it('refuses a synced event\'s settings save whose note comes with no new name, venue or location with 422 ADMIN_OVERRIDE_NOTE_UNUSED, opening no override (#4653)', async () => {
+    const { patch, overrides, stored } = await releasedSyncedEvent({ shiftDays: 0 });
+    const held = await stored();
+
+    const noted = await patch({ note: NOTE });
+
+    expect([noted.statusCode, zErrorEnvelope.parse(noted.json()).error.code]).toEqual([422, 'ADMIN_OVERRIDE_NOTE_UNUSED']);
+    expect(await overrides()).toEqual([]);
+    expect(await stored()).toEqual(held);
+  });
+
   it('refuses a synced event\'s location change without a note with 422 ADMIN_OVERRIDE_NOTE_REQUIRED and a cleared location with 422 ADMIN_OVERRIDE_REMOVE_TO_CLEAR, opening no override (#3710)', async () => {
     const { patch, overrides, stored, event, admin } = await releasedSyncedEvent({ shiftDays: 0 });
 

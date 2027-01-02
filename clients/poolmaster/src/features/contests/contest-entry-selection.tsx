@@ -38,19 +38,19 @@ function factsOf(participant: SelectionParticipant, columns: readonly Column[]):
 /**
  * One list a lineup is picked from while its picks are open: a tier, or a budget's whole field.
  * Every row is the shared pick row on the room's pick write (or a preview's trial), and the list
- * says how far along it is in the caller's words.
+ * says how far along it is: how many of the API's own picks the group holds, worded by the list.
  */
-export function LineupPickList({ group, pressOf, progress, sport }: {
+export function LineupPickList({ group, pressOf, says, sport }: {
   group: SelectionGroup;
   pressOf: LineupRowPress;
-  /** How far along the list is, in words from the API's answer; left out where the tier's folding head already says it. */
-  progress?: string;
+  /** Whether the picks counted are saved or a preview's trial ones; left out where the tier's folding head already says the progress. */
+  says?: 'picked' | 'saved';
   /** The contest's sport, whose words name a participant's status. */
   sport: Sport | null;
 }) {
   const columns = columnsOf(group);
   return (
-    <PickList columns={columns.map((column) => column.label)} progress={progress} testId={`contest-entry-group-list-${group.groupId}`} title={group.groupName}>
+    <PickList columns={columns.map((column) => column.label)} progress={says === undefined ? undefined : { picked: group.selectedParticipantIds.length, picksFromGroup: group.picksFromGroup, says }} testId={`contest-entry-group-list-${group.groupId}`} title={group.groupName}>
       {group.participants.map((participant) => {
         const isSelected = group.selectedParticipantIds.includes(participant.sportEventParticipantId);
         return (

@@ -3,7 +3,7 @@
  * for the code asked about, and only when they parse as that code's published component. The two
  * members read whatever the code (#4312): the request field a refusal is about, and the step it offers.
  */
-import { errorDetailsOf, refusalOfferOf, refusedFieldOf } from '@poolmaster/contract/error-details';
+import { errorDetailsOf, errorFactsOf, refusalOfferOf, refusedFieldOf } from '@poolmaster/contract/error-details';
 
 const stranded = {
   strandedClutchCards: [{ contestId: '6f1c1a8e-3b5d-4c2a-9e7f-0a1b2c3d4e5f', name: 'Week 1 Clutch Card', sportLeagueId: '7a2d2b9f-4c6e-4d3b-8f80-1b2c3d4e5f60', sportLeagueName: 'NFL' }],
@@ -45,10 +45,12 @@ describe('refusedFieldOf', () => {
     ['CONTEST_TIEBREAKER_MISSING', 'tiebreakerValue'],
     ['LEAGUE_CODE_CONFLICT', 'leagueCode'],
     ['LEAGUE_CODE_RESERVED', 'leagueCode'],
+    ['LEAGUE_PLAN_BELOW_PREVIEW', 'plan'],
+    ['CUP_CUSTOM_POINTS_INVALID', 'customPoints'],
+    ['POINTS_PROFILE_NOT_ALLOWED', 'platformPointsProfileId'],
     ['TIME_ZONE_UNKNOWN', 'timezone'],
     ['LOCALE_UNKNOWN', 'locale'],
     ['PROFILE_FIRST_SOURCES_DIFFER', 'pricingProfile'],
-    ['PLATFORM_TIER_PROFILE_INVALID', 'lastTierMax'],
     ['PLATFORM_TIER_PROFILE_INVALID', 'ranges'],
     ['PLATFORM_TIER_PROFILE_INVALID', 'sources'],
   ])('answers the request field a %s refusal is about, %s', (code, field) => {
@@ -60,6 +62,20 @@ describe('refusedFieldOf', () => {
     expect(refusedFieldOf({ code: 'PLAN_SPORTS_LEAGUE_LIMIT_REACHED', details: { offers: 'SEE_PLANS' } })).toBeUndefined();
     expect(refusedFieldOf({ code: 'SQUAD_NAME_TAKEN', details: { field: 'leagueCode' } })).toBeUndefined();
     expect(refusedFieldOf(null)).toBeUndefined();
+  });
+});
+
+describe('errorFactsOf', () => {
+  it('answers a refusal\'s numbers and plain strings by name, and no list', () => {
+    expect(errorFactsOf({ code: 'PLATFORM_TIER_PROFILE_TIER_TOO_SMALL', details: { field: 'platformTierProfileId', tierNumber: 3, teamCount: 1, minTeamCount: 2 } }))
+      .toEqual({ field: 'platformTierProfileId', tierNumber: 3, teamCount: 1, minTeamCount: 2 });
+    expect(errorFactsOf({ code: 'SPORT_LEAGUE_CLUTCH_CARD_RUNNING', details: { strandedClutchCards: [], strandedClutchCardTotal: 4 } })).toEqual({ strandedClutchCardTotal: 4 });
+  });
+
+  it('answers no facts for a code that carries none, and undefined where details a code carries are missing or malformed', () => {
+    expect(errorFactsOf({ code: 'CONTEST_FULL' })).toEqual({});
+    expect(errorFactsOf({ code: 'PLATFORM_TIER_PROFILE_TIER_TOO_SMALL' })).toBeUndefined();
+    expect(errorFactsOf({ code: 'PLATFORM_TIER_PROFILE_TIER_TOO_SMALL', details: { tierNumber: 'three' } })).toBeUndefined();
   });
 });
 

@@ -5,6 +5,7 @@
 import type { PlatformScoringProfile } from '@poolmaster/shared/db';
 import type { PlatformChampionshipProfileDto, PlatformLockProfileDto, PlatformPointsProfileDto, PlatformRatingProfileDto, PlatformScoringProfileDto, PlatformTierProfileDto } from '@poolmaster/shared/dto';
 import {
+  lastTierOf,
   TierProfileType,
   type ChampionshipProfile,
   type PlatformLockProfile,
@@ -31,8 +32,7 @@ export function toPlatformTierProfileDto(profile: PlatformTierProfile, sportLeag
       type: TierProfileType.EQUAL_GROUPS,
       tierCount: profile.tierCount,
       tierSize: profile.tierSize,
-      lastTier: profile.lastTier,
-      lastTierMax: profile.lastTierMax,
+      ...lastTierOf(profile),
     };
 }
 

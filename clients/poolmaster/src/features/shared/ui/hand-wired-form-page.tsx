@@ -112,7 +112,7 @@ export function HandWiredFormPage({
       />
       <TileFrame className="space-y-5 p-5" data-testid={testId ? `${testId}-fields` : undefined} padding="none">{children}</TileFrame>
       {preview}
-      {errorMessage ? <div className="rounded-lg" ref={refusal} tabIndex={-1}><Notice tone="danger">{errorMessage}</Notice></div> : null}
+      {errorMessage ? <div className="rounded-lg focus-ring" ref={refusal} tabIndex={-1}><Notice tone="danger">{errorMessage}</Notice></div> : null}
       <div ref={footer}>
         <div className="flex flex-wrap items-center justify-end gap-3">
           {extraAction}

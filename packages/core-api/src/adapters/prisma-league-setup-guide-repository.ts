@@ -25,7 +25,7 @@ export class PrismaLeagueSetupGuideRepository implements LeagueSetupGuideReposit
         setupGuideDismissedAt: true,
         setupGuideChampionshipsChosenAt: true,
         memberships: { where: { status: LeagueMembershipStatus.ACTIVE }, select: { id: true }, take: 2 },
-        favoriteSportLeagues: { select: { sportLeagueId: true }, take: 1 },
+        favoriteSportLeagues: { where: { sportLeague: { isActive: true } }, select: { sportLeagueId: true }, take: 1 },
       },
     });
     if (!league) return null;

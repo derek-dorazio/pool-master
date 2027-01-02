@@ -11,6 +11,8 @@ import {
   ScoringFamily,
   Sport,
   assertNever,
+  canMatchEndTied,
+  SeriesFormat,
   knockoutRoundPoints,
   ScoringDefinition,
   findThinPlayoffTier,
@@ -764,6 +766,28 @@ describe('Seeded soccer week templates', () => {
       expect(template.slots.every((slot) => slot.definition.slotKind === SlotKind.WEEK && slot.definition.competition.code === 'REGULAR')).toBe(true);
     }
     expect(templates.filter((template) => template.contestType === ContestType.SURVIVOR && template.isDefault).map((template) => template.templateKey)).toEqual(['mls-knockout-survivor']);
+  });
+
+  it('says in every survivor description that a missed pick puts the entry out, and a tie or a draw where a game it covers can end level and only there (#4623)', async () => {
+    const templates = await getPrisma().contestConfigTemplate.findMany({
+      where: { contestType: ContestType.SURVIVOR },
+      select: { templateKey: true, description: true, slots: { select: { definition: { select: { canEndTied: true, seriesFormat: true } } } } },
+    });
+
+    expect(templates.length).toBeGreaterThan(20);
+    expect(templates.filter(({ description }) => !description.includes('or a missed pick puts the entry out')).map(({ templateKey }) => templateKey)).toEqual([]);
+    const wrong = templates.filter(({ description, slots }) => /\ba (?:tie|draw)\b/.test(description) !== slots.some(({ definition }) => canMatchEndTied(definition)));
+    expect(wrong.map(({ templateKey }) => templateKey)).toEqual([]);
+  });
+
+  it('asks for every winner, never every game, in the description of a bracket that covers a match of more than one game (#4623)', async () => {
+    const overSeries = await getPrisma().contestConfigTemplate.findMany({
+      where: { contestType: ContestType.BRACKET, slots: { some: { definition: { seriesFormat: { not: SeriesFormat.SINGLE_GAME } } } } },
+      select: { templateKey: true, description: true },
+    });
+
+    expect(overSeries.length).toBeGreaterThan(10);
+    expect(overSeries.filter(({ description }) => /every (?:game|match)\b/.test(description)).map(({ templateKey }) => templateKey)).toEqual([]);
   });
 
   it('offers a draw pick in no pick\'em description, every game pick naming a team (#2016)', async () => {

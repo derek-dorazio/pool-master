@@ -1,16 +1,20 @@
 import { displayString } from '@poolmaster/contract/display-strings';
-import { useEffect, useRef } from "react";
-import { useBlocker, useNavigate, type Blocker } from "react-router";
+import { use, useEffect, useRef, useState } from "react";
+import { useBlocker, useNavigate, type Blocker, type To } from "react-router";
 import type { WriteRequest } from "@/lib/api-writes";
+import { LinkButton } from "./button";
 import { cn, TOP_EDGE_WHEN_REFUSED } from "./class-names";
 import { useFormEngine, type FormPageOf, type FormSchema, type FormStart } from "./form";
 import { RefusableFields, RefusalReason } from "./form-refusal";
+import { FrameReads, type FrameAnswers } from "./frame-reads";
 import { CancelButton, SaveButton } from "./frame-buttons";
 import { HelpTip } from "./help-tip";
 import { Page, type PageFacts } from "./page";
 import type { StatedRefusal } from "./refusal";
 import { SectionCard } from "./section-card";
+import { LoadingState } from "./state";
 import { StickyActionBar } from "./sticky-action-bar";
+import { Text } from "./text";
 import { TileFrame } from "./tile";
 
 type FormPageFrame = {
@@ -19,6 +23,11 @@ type FormPageFrame = {
   help?: string;
   /** Why the API says the form cannot be saved now. The page says so above the fields, which are held, and the button is off. */
   refusal?: StatedRefusal | null;
+  /**
+   * The one other way on for a person this form is not for, as a quiet link at the start of the
+   * button row: "I already have an account". Words and where it goes, never a second action.
+   */
+  otherWay?: { label: string; to: To; state?: unknown };
 } & (
   | {
       inSection?: false;
@@ -96,7 +105,9 @@ export type OnceSaved<Schema extends FormSchema, TAnswer> =
  *   in the submit's one request. Once the thing is submitted the page passes the write that saves
  *   the fields and no `submits`, so the button is Save and waits for a change: the page chooses by
  *   the API's status, and the form knows nothing of entries. A form that cannot be submitted yet
- *   passes the API's reason as `refusal`: its button is off with the reason shown at the top and again beside the button, in the row and in the phone's bar,
+ *   passes the API's reason as `refusal`: its button is off with the reason shown at the top and again
+ *   beside the button, in the phone's bar and in the row (a short form, `inSection` with no `field.section`,
+ *   does not repeat it in the row; a form with sections does),
  *   and its fields stay live, since "pick every game first" is a pick screen's ordinary state and
  *   the name is typed meanwhile. On any other form `refusal` is for
  *   a form that cannot be saved at all (an inactive league): the frame says it above
@@ -107,6 +118,8 @@ export type OnceSaved<Schema extends FormSchema, TAnswer> =
  *   header (sign in, a join page, the entry box on a pick screen): no page header or trail,
  *   `title` is the section's heading, and Cancel is drawn only when `cancelTo` is given. Still one
  *   form per page.
+ *   `otherWay` is one quiet link beside the buttons, for someone the form is not for (sign in, from
+ *   a form that makes an account). It is a link like any other: with changes it asks first.
  * - A screen cannot give: a busy flag, a refusal or where it shows, its own Save, Cancel or sticky
  *   bar, a "leave without saving?" question, a reset.
  * - What it does: everything `FormDialog` does, and: on an edit, Save is off until something has
@@ -117,16 +130,55 @@ export type OnceSaved<Schema extends FormSchema, TAnswer> =
  *   the API answered, so Save waits for the next change and leaving with it asks; at phone width Save
  *   stays in the `StickyActionBar` while the footer is out of view; a refused save says why at the
  *   top of the form, which takes the keyboard.
+ * - Under a page that reads (`Page` or `PageByRead` given `reads`): the form starts from its
+ *   `values` once, so it waits until those reads have answered again before it opens. An answer
+ *   left in the cache from before a save is never what the form starts from: the title stays up
+ *   with the loading line where the fields will be, or what did not load under the page's own
+ *   notice and its Try again. Once open,
+ *   no later answer touches what is being typed. The page does nothing for this and cannot turn it off.
+ *   It covers the reads of the page frames around the form and nothing else: starting values from
+ *   a read made any other way (a query hook of the page's own) are not waited for, and review
+ *   refuses them. That read goes in the page's `reads`.
  * - Needs: a data router (`createBrowserRouter`), which the app has; a test or story wraps the
  *   page in `DataMemoryRouter` from `@/test/data-memory-router`.
  * - An icon field with `opensWith` shows the chosen icon folded, with Change to open the list.
  */
-export function FormPage<Schema extends FormSchema, TAnswer, TRequest extends WriteRequest>({
+export function FormPage<Schema extends FormSchema, TAnswer, TRequest extends WriteRequest>(props: FormPageProps<Schema, TAnswer, TRequest>) {
+  const answers = use(FrameReads);
+  // Set by the first draw on the latest answers. Nothing is waited for after it, so nothing typed is ever lost to a later read.
+  const [hasOpened, setHasOpened] = useState(answers.status === "latest");
+  if (!hasOpened && answers.status === "latest") setHasOpened(true);
+  if (!hasOpened && answers.status !== "latest") return <WaitingForLatest answers={answers} form={props} />;
+  return <OpenFormPage {...props} />;
+}
+
+/**
+ * The form's place while its page's reads answer again: the title stays up, with the loading line
+ * where the fields will be, or what did not load.
+ */
+function WaitingForLatest<Schema extends FormSchema, TAnswer, TRequest extends WriteRequest>({ answers, form }: {
+  answers: Exclude<FrameAnswers, { status: "latest" }>;
+  form: FormPageProps<Schema, TAnswer, TRequest>;
+}) {
+  // Failed, the page's own notice above holds the one Try again; here it is said, quietly, what is missing.
+  const line = answers.status === "failed"
+    ? <Text data-testid={`${form.testId}-latest-error`} tone="muted">{displayString('page.shared.formLatestNotLoaded')}</Text>
+    : <LoadingState size="plain" testId={`${form.testId}-latest-loading`} />;
+  if (form.inSection) return <SectionCard help={form.help} padded testId={`${form.testId}-section`} title={form.title}>{line}</SectionCard>;
+  return (
+    <Page header={{ breadcrumbs: form.breadcrumbs, facts: form.facts, title: form.title }} testId={`${form.testId}-page`}>
+      <TileFrame className="p-5" padding="none">{line}</TileFrame>
+    </Page>
+  );
+}
+
+function OpenFormPage<Schema extends FormSchema, TAnswer, TRequest extends WriteRequest>({
   breadcrumbs,
   cancelTo,
   facts,
   help,
   inSection = false,
+  otherWay,
   refusal = null,
   savedValues,
   title,
@@ -157,15 +209,12 @@ export function FormPage<Schema extends FormSchema, TAnswer, TRequest extends Wr
       if (stopped.current?.state === "blocked") stopped.current.reset();
     },
   });
-  const { form } = engine;
-  const { isBusy } = engine;
-  const { isDirty } = form.formState;
+  const { isBusy, isChanged } = engine;
   useEffect(() => {
-    if (!isDirty && !isBusy) isDone.current = false;
-  }, [isDirty, isBusy]);
-  // Asked at the moment of leaving, so it sees a change made since the last draw. A link pressed
-  // while the save is running is held like every other control.
-  const blocker = useBlocker(() => !isDone.current && (isBusy || form.formState.isDirty));
+    if (!isChanged && !isBusy) isDone.current = false;
+  }, [isChanged, isBusy]);
+  // Every change draws the form again, so this knows of the last one. A link pressed while the save is running is held like every other control.
+  const blocker = useBlocker(() => !isDone.current && (isBusy || isChanged));
   useEffect(() => {
     stopped.current = blocker;
   }, [blocker]);
@@ -205,7 +254,13 @@ export function FormPage<Schema extends FormSchema, TAnswer, TRequest extends Wr
   const actions = (
     <div ref={footer}>
       <div className={cn("flex flex-wrap items-center justify-end gap-3", TOP_EDGE_WHEN_REFUSED)}>
-        <RefusalReason place="button" refusal={refusal} testId={`${formOf.testId}-save-refused`} />
+        {otherWay === undefined ? null : (
+          <span className="mr-auto">
+            <LinkButton data-testid={`${formOf.testId}-other-way`} state={otherWay.state} to={otherWay.to} variant="link">{otherWay.label}</LinkButton>
+          </span>
+        )}
+        {/* A short form (one section of a page, with no titled parts) does not repeat it; a form with sections does. */}
+        {inSection && !engine.hasParts ? null : <RefusalReason place="button" refusal={refusal} testId={`${formOf.testId}-save-refused`} />}
         {engine.checkButton}
         {inSection && cancelTo === undefined ? null : <CancelButton disabled={engine.isBusy} onClick={leave} type="button" />}
         <SaveButton data-testid={`${formOf.testId}-save`} {...save} />

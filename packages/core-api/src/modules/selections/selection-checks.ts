@@ -11,6 +11,7 @@ import {
   LineupValue,
   type LineupIssue,
   currentCoveredSlot,
+  slotsPlayed,
   eventOfCoveredSlot,
   isPicksByTierRules,
   type Contest,
@@ -154,7 +155,7 @@ export function roomEventIdOf(
     }
     return choice.requestedSportEventId;
   }
-  return currentCoveredSlot(contest.coveredSlots, choice.now)?.sportEventId ?? undefined;
+  return currentCoveredSlot(slotsPlayed(contest.coveredSlots), choice.now)?.sportEventId ?? undefined;
 }
 
 /**

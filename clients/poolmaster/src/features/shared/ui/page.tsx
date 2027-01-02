@@ -1,4 +1,4 @@
-import type { ComponentProps, ReactNode } from "react";
+import { use, type ComponentProps, type ReactNode } from "react";
 import { FilterPicker, type FilterPickerProps } from "./filter-picker";
 import { BackButton } from "./named-buttons";
 import { Stack } from "./layout";
@@ -8,6 +8,7 @@ import { ReadStates } from "./read-states";
 import type { StateSize } from "./state";
 import { readFailureText } from "./state-copy";
 import { StatusPage } from "./status-page";
+import { frameAnswers, FrameReads } from "./frame-reads";
 import { isOneRead, useReads, type Read, type Reads, type ReadsData } from "./use-reads";
 
 /** `Omit` that keeps each side of `PageHeader`'s either-or props. */
@@ -197,6 +198,8 @@ export function PageOverReads<TReads extends Reads>({ children, ended, failed, f
   size: StateSize;
 }) {
   const state = useReads(reads);
+  // The same reads, counted as loading while any is read again: what a form in the body waits on.
+  const answers = frameAnswers(use(FrameReads), useReads(reads, { waitsForLatest: true }));
   if (state.status === "failed" && "read" in state.failure) {
     const { kind, read } = state.failure;
     const { back, notFound } = wayBackOf(reads, wayBack, read);
@@ -207,7 +210,10 @@ export function PageOverReads<TReads extends Reads>({ children, ended, failed, f
   if (end !== null) return <DeadEnd {...end} back={wayBackOf(reads, wayBack, 0).back} testId={`${testId}-ended`} />;
   return frame(
     state.status === "ready" ? { is: state.data } : undefined,
-    <ReadStates failed={failed} loading={loading} rows={rows} size={size} state={state} testId={testId}>{children}</ReadStates>,
+    // A form in the body starts from this answer once, so it is told whether it is the latest.
+    <FrameReads value={answers}>
+      <ReadStates failed={failed} loading={loading} rows={rows} size={size} state={state} testId={testId}>{children}</ReadStates>
+    </FrameReads>,
   );
 }
 

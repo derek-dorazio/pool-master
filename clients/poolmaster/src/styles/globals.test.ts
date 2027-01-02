@@ -6,7 +6,8 @@ import tailwindConfig from '../../tailwind.config';
 import themeCss from './globals.css?raw';
 
 const definedTokens = new Set([...themeCss.matchAll(/(--[\w-]+):/g)].map(([, name]) => name));
-const referencedTokens = new Set([...themeCss.matchAll(/var\((--[\w-]+)/g)].map(([, name]) => name));
+/** Without Tailwind's own (`--tw-…`), which it defines on every element. */
+const referencedTokens = new Set([...themeCss.matchAll(/var\((--(?!tw-)[\w-]+)/g)].map(([, name]) => name));
 
 /** The tokens a block sets, by name, with each one's value. */
 function tokensIn(block: string): Map<string, string> {
@@ -84,8 +85,8 @@ function colourOf(value: string, mode: 'light' | 'dark', ground: string): string
   if (reference) {
     return colourOf((mode === 'dark' ? darkTokens.get(reference) : undefined) ?? lightTokens.get(reference) ?? '', mode, ground);
   }
-  const mix = /^color-mix\(in srgb, (.+) (\d+)%, transparent\)$/.exec(value);
-  return mix ? over(ground, colourOf(mix[1], mode, ground), Number(mix[2]) / 100) : value;
+  const mix = /^color-mix\(in srgb, (.+) (\d+)%, (transparent|var\(--[\w-]+\))\)$/.exec(value);
+  return mix ? over(mix[3] === 'transparent' ? ground : colourOf(mix[3], mode, ground), colourOf(mix[1], mode, ground), Number(mix[2]) / 100) : value;
 }
 
 /** The rules Tailwind writes for some classes under the app's own theme. */
@@ -296,6 +297,32 @@ describe('theme file', () => {
       const setBack = tokensIn(themeCss.slice(themeCss.indexOf(LIGHT_SELECTOR) + LIGHT_SELECTOR.length).split('}')[0] ?? '');
 
       expect([...navyTokens.keys()].sort()).toEqual([...setBack.keys()].sort());
+    });
+  });
+
+  describe('the focus ring', () => {
+    /** Every block that says which surface a panel is, with the fills that panel is painted in. */
+    const blocks = [...themeCss.matchAll(/\[data-surface="([\w-]+)"\] \{([^}]*)\}/g)].map(([, surface, block]) => ({ surface, tokens: tokensIn(block) }));
+    const named = (pattern: RegExp) => [...lightTokens.keys()].filter((name) => pattern.test(name));
+    const fills: Partial<Record<string, string[]>> = {
+      default: ['--background', '--card', '--popover', '--muted', '--surface-row-alt', '--nav-row-league', ...named(/^--status-(active|danger|warning)-surface$/)],
+      inverse: ['--color-ink', ...named(/^--(surface-inverse|nav-row-(tools|manage))/)],
+    };
+
+    it.each(['light', 'dark'] as const)('has an edge that clears 3:1 in %s mode on every fill of every surface, so the keyboard\'s place shows where gold is too pale', (mode) => {
+      const tooFaint = blocks.flatMap(({ surface, tokens }) => (fills[surface] ?? []).filter((name) => {
+        const fill = colourOf(`var(${name})`, mode, colourOf(surface === 'inverse' ? 'var(--surface-inverse)' : 'var(--card)', mode, ''));
+        return !(contrast(colourOf(tokens.get('--ring-edge') ?? '', mode, fill), fill) >= 3);
+      }).map((name) => `${surface} ${name}`));
+
+      expect(blocks.map(({ surface }) => surface).sort()).toEqual(Object.keys(fills).sort());
+      expect(blocks.filter(({ surface, tokens }) => fills[surface]?.length === 0 || !tokens.has('--ring'))).toEqual([]);
+      expect(tooFaint).toEqual([]);
+    });
+
+    it('has no ring colour for a class of its own, so a piece cannot draw a second focus ring', async () => {
+      expect(await cssFor('ring-ring focus-visible:ring-ring shadow-focus')).toBe('');
+      expect(await cssFor('ring-primary')).toContain('var(--primary)');
     });
   });
 

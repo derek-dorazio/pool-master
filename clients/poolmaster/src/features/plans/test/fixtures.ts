@@ -7,7 +7,7 @@ import type { ComparedPlanDto, LeaguePlanListResponse, PlanEntitlementsDto, Plan
  */
 export function buildPlanEntitlements(overrides: Partial<PlanEntitlementsDto> = {}): PlanEntitlementsDto {
   const inPlan = [...overrides.features ?? Object.values(PlanFeature), ...overrides.switchedOff ?? []];
-  const hasEventEmail = inPlan.includes(PlanFeature.EMAIL_EVENT_COMING_UP) || inPlan.includes(PlanFeature.EMAIL_EVENT_READY_FOR_CONTESTS);
+  const hasEventEmail = inPlan.includes(PlanFeature.EMAIL_EVENT_NOTICES);
   return {
     plan: LeaguePlan.PLATINUM,
     caps: { ENTRIES_PER_CONTEST: null, SPORTS_LEAGUES_PER_YEAR: null },
@@ -57,7 +57,7 @@ const FEATURE_GROUPS: readonly Pick<PlanFeatureGroupDto, 'group' | 'features'>[]
     features: [
       PlanFeature.EMAIL_CONTEST_OPENED, PlanFeature.EMAIL_CONTEST_ENTRY_COMPLETED, PlanFeature.EMAIL_CONTEST_RESULTS,
       PlanFeature.EMAIL_CONTEST_STARTED_SUMMARY, PlanFeature.EMAIL_CONTEST_ENTRY_REMINDER, PlanFeature.EMAIL_CONTEST_ENTRY_REMINDER_SEND,
-      PlanFeature.EMAIL_CONTEST_STANDINGS, PlanFeature.EMAIL_EVENT_COMING_UP, PlanFeature.EMAIL_EVENT_READY_FOR_CONTESTS,
+      PlanFeature.EMAIL_CONTEST_STANDINGS, PlanFeature.EMAIL_EVENT_NOTICES,
       PlanFeature.EMAIL_CONTEST_NOT_OPEN, PlanFeature.EMAIL_YEAR_IN_REVIEW, PlanFeature.EMAIL_LEAGUE_MEMBER_JOINED,
     ],
   },

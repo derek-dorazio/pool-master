@@ -17,6 +17,7 @@
  */
 import type { FastifyBaseLogger } from 'fastify';
 import {
+  slotsPlayed,
   CodedError,
   ContestStatus,
   LeaderboardKind,
@@ -37,6 +38,7 @@ import {
   contestPodiumPlace,
   countedForContest,
   currentRoundNumber,
+  finalSlotOf,
   isActiveSquadMembership,
   lineupSpent,
   scoreRankOf,
@@ -174,8 +176,8 @@ export class ContestEntryStandingService {
     if (kind === null) {
       throw new CodedError('CONTEST_FORMAT_MISMATCH', 'A squares contest\'s entries claim boxes: its grid is its leaderboard, and has no rows to open.');
     }
-    const slot = contest.coveredSlots.find((covered) => covered.contestSeasonSlotId === contestSeasonSlotId);
-    if (slot === undefined) throw new CodedError('CONTEST_SLOT_NOT_IN_CONTEST', 'That slot is not one this contest covers.');
+    const slot = slotsPlayed(contest.coveredSlots).find((covered) => covered.contestSeasonSlotId === contestSeasonSlotId);
+    if (slot === undefined) throw new CodedError('CONTEST_SLOT_NOT_IN_CONTEST', 'That slot is not one this contest plays.');
     const entry = await this.deps.entriesWithSquads.findByIdWithSquad(entryId);
     if (entry?.contestId !== contestId) throw new CodedError('CONTEST_ENTRY_NOT_FOUND', `Contest entry not found for contest ${contestId} and squad ${entryId}`);
 
@@ -353,7 +355,7 @@ export class ContestEntryStandingService {
     const { contest, entry, slot, completed } = opened;
     const shownOf = (bracket: BracketGames, picks: readonly ShownBracketPick[]): EntrySlotDetail => ({
       slotResult: null,
-      picks: { kind: LeaderboardKind.BRACKET, currentRoundNumber: currentRoundNumber(bracket.games), games: bracketSheetOf(bracket, picks).map(toEntryBracketGame), tiebreakerValue: contestEntrySlotTiebreaker(entry, entryOnlySlotOf(contest)) },
+      picks: { kind: LeaderboardKind.BRACKET, currentRoundNumber: currentRoundNumber(bracket.games), games: bracketSheetOf(bracket, picks).map(toEntryBracketGame), tiebreakerSeriesFormat: finalSlotOf(contest.coveredSlots)?.seriesFormat ?? null, tiebreakerValue: contestEntrySlotTiebreaker(entry, entryOnlySlotOf(contest)) },
     });
     if (!completed) {
       const { board, detail } = await this.deps.boards.keptBoardOf(contest.id, LeaderboardKind.BRACKET, DEFAULT_BOARD);

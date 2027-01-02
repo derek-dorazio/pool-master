@@ -20,6 +20,7 @@ import {
   contestSetChoice,
   LineupValue,
   contestTierCounts,
+  contestGamesOf,
   isPicksByTierRules,
   type SportEventWithRoundCount,
 } from '@poolmaster/shared/domain';
@@ -90,7 +91,7 @@ export async function summarizeContest(deps: ContestSummaryDeps, contest: Contes
   return {
     sportEvents,
     firstEvent: first,
-    rules: (locale) => formatContestRules(withScoringOfType(rules, scoring, `Contest ${contest.id}`), contestTierCounts(tierCount, isPicksByTierRules(rules) ? rules.picksPerTier : null), sportVocabulary(sportDefinition, locale).participant, salaryCap, locale),
+    rules: (locale) => formatContestRules(withScoringOfType(rules, scoring, `Contest ${contest.id}`), contestTierCounts(tierCount, isPicksByTierRules(rules) ? rules.picksPerTier : null), sportVocabulary(sportDefinition, locale).participant, salaryCap, contestGamesOf(contest.coveredSlots), locale),
     entriesPerMember: (locale) => formatEntriesPerTeamSentence(maxEntriesPerSquad, locale),
     cutoff: contestCutoff(contest),
   };

@@ -34,8 +34,9 @@ export class LeagueEventEmailSettingsService {
 
   /**
    * Replaces the league's favorite sport leagues and delivery. Each id must be a sport league;
-   * repeats count once. The weekly digest stands in for "Coming up soon", so turning it on needs
-   * that email in the league's plan; one email per event, or a digest the league already has, is
+   * repeats count once. A favorite whose sport league is turned off is not on the form, so it is
+   * kept whatever is sent (#4267). The weekly digest stands in for the event notices, so turning it on needs
+   * those emails in the league's plan; one email per event, or a digest the league already has, is
    * saved on every plan. Answers the league and its favorites as saved, in the platform's order.
    */
   async update(leagueId: string, updates: UpdateLeagueEventEmailSettingsRequest): Promise<SavedEventEmailSettings> {
@@ -47,13 +48,13 @@ export class LeagueEventEmailSettingsService {
     if (
       updates.eventEmailDelivery === EventEmailDelivery.WEEKLY_DIGEST
       && league.eventEmailDelivery !== EventEmailDelivery.WEEKLY_DIGEST
-      && !this.deps.planEntitlements.forLeagueRow(league).features.has(PlanFeature.EMAIL_EVENT_COMING_UP)
+      && !this.deps.planEntitlements.forLeagueRow(league).features.has(PlanFeature.EMAIL_EVENT_NOTICES)
     ) {
       this.deps.logger?.warn({
         action: 'league.updateEventEmailSettings.notInPlan',
-        data: { leagueId, feature: PlanFeature.EMAIL_EVENT_COMING_UP },
+        data: { leagueId, feature: PlanFeature.EMAIL_EVENT_NOTICES },
       }, 'Refused the weekly digest on a plan without its emails');
-      throw planFeatureNotIncludedError(PlanFeature.EMAIL_EVENT_COMING_UP);
+      throw planFeatureNotIncludedError(PlanFeature.EMAIL_EVENT_NOTICES);
     }
     const favorites = [...new Set(updates.favoriteSportLeagueIds)];
     const known = new Set(await this.deps.sportLeagues.findExistingIds(favorites));

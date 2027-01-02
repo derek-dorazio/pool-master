@@ -157,7 +157,7 @@ const SEASONS = [
 ];
 
 function sync(kind: SportLeagueSyncDto['kind']): SportLeagueSyncDto {
-  return { kind, health: 'OK', mode: 'SCHEDULE', offReason: null, providerName: 'BALLDONTLIE', action: kind === 'EVENTS' ? 'SYNC_NOW' : null, expectedGapMinutes: null, documentDownloads: [], lastRun: null };
+  return { kind, health: 'OK', mode: 'SCHEDULE', offReason: null, providerName: 'BALLDONTLIE', action: kind === 'EVENTS' ? 'SYNC_NOW' : null, expectedGapMinutes: null, documentDownload: null, lastRun: null };
 }
 
 function event(overrides: Partial<SportLeagueEventOverviewDto>): SportLeagueEventOverviewDto {
@@ -192,6 +192,7 @@ function participant(overrides: Partial<SportLeagueParticipantOverviewDto>): Spo
     feedId: '2',
     lastInFeedAt: '2027-01-01T00:00:00.000Z',
     addedBy: 'FEED',
+    correctionTakesNote: true,
     createdAt: '2026-01-01T00:00:00.000Z',
     roster: null,
     ...overrides,
@@ -237,6 +238,8 @@ function job(overrides: Partial<ActivityJobDto>): ActivityJobDto {
     runAt: at,
     createdAt: at,
     completedAt: at,
+    itemCount: null,
+    itemErrorCount: 0,
     lastError: null,
     trigger: 'SCHEDULE',
     startedBy: null,
@@ -388,9 +391,9 @@ describe('League page', () => {
     const user = userEvent.setup();
 
     await user.click(await screen.findByTestId('root-admin-league-settings', {}, { timeout: 5_000 }));
-    expect(await screen.findByTestId('root-admin-sport-league-settings')).toBeInTheDocument();
+    expect(await screen.findByTestId('root-admin-sport-league-settings-dialog')).toBeInTheDocument();
     await user.keyboard('{Escape}');
-    await waitFor(() => expect(screen.queryByTestId('root-admin-sport-league-settings')).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByTestId('root-admin-sport-league-settings-dialog')).not.toBeInTheDocument());
 
     await user.click(await screen.findByTestId('root-admin-sports-issue-nba-SYNC-popover'));
     await user.click(screen.getByTestId('root-admin-sports-issue-run-run-field'));
@@ -506,6 +509,16 @@ describe('League page', () => {
     await waitFor(() => expect(updateParticipantMock).toHaveBeenCalledWith(expect.objectContaining({
       body: { name: 'Boston', shortName: '', nationality: 'CAN', ranking: null, note: 'Renamed.' },
     })));
+  });
+
+  it('draws no note field for a participant whose correction takes none, such as one added by hand', async () => {
+    listSportLeagueParticipantOverviewsMock.mockResolvedValue({ data: { participants: [participant({ addedBy: 'ADMIN', correctionTakesNote: false, feedId: null })] } });
+    renderLeaguePage('/manage/sports/basketball/leagues/nba/participants?participants-row=p-bos');
+
+    const dialog = await screen.findByTestId('root-admin-league-participant-dialog');
+
+    expect(within(dialog).getByTestId('root-admin-league-participant-name')).toBeInTheDocument();
+    expect(within(dialog).queryByTestId('root-admin-league-participant-note')).not.toBeInTheDocument();
   });
 
   it('gives a league\'s Participants grid an Abbreviation column when a team has one', async () => {

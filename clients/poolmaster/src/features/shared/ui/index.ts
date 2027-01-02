@@ -39,6 +39,7 @@ export {
   type DataGridColumnType,
   type DataGridFilter,
   type DataGridOption,
+  hasTypedText,
 } from "./data-grid-filters";
 export { Eyebrow } from "./eyebrow";
 export { FormSection } from "./form-section";
@@ -124,7 +125,6 @@ export { refetchFailed } from "./refetch-failed";
 export { loadingText } from "./state-copy";
 export { ProgressIndicator } from "./progress";
 export {
-  SegmentedControl,
   Tabs,
   TabsContent,
 } from "./tabs";

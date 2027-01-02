@@ -65,16 +65,9 @@ export const PLAN_FEATURE_DEFINITIONS = {
     leagueSwitch: null,
     sentForFavoriteSports: false,
   },
-  [PlanFeature.EMAIL_EVENT_COMING_UP]: {
-    code: PlanFeature.EMAIL_EVENT_COMING_UP,
-    description: 'The email about an event of a favorite sport that is coming up soon.',
-    group: PlanFeatureGroup.EMAILS,
-    leagueSwitch: null,
-    sentForFavoriteSports: true,
-  },
-  [PlanFeature.EMAIL_EVENT_READY_FOR_CONTESTS]: {
-    code: PlanFeature.EMAIL_EVENT_READY_FOR_CONTESTS,
-    description: 'The email about an event of a favorite sport that contests can now be created for.',
+  [PlanFeature.EMAIL_EVENT_NOTICES]: {
+    code: PlanFeature.EMAIL_EVENT_NOTICES,
+    description: 'The emails about an event of a favorite sport: coming up soon, then ready for contests, or the weekly digest of them.',
     group: PlanFeatureGroup.EMAILS,
     leagueSwitch: null,
     sentForFavoriteSports: true,

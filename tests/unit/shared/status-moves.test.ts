@@ -14,6 +14,9 @@ import type {
 import {
   BACKGROUND_JOB_STATUS_MOVES,
   BackgroundJobStatus,
+  CLOSE_FAILED_JOB,
+  REQUEUE_FAILED_JOB,
+  RETRY_FAILED_ITEMS_OF_JOB,
   PROVIDER_SYNC_RUN_STATUS_MOVES,
   ProviderSyncRunStatus,
   SYNC_RUN_COMPLETE_WITH_ITEM_ERRORS,
@@ -220,11 +223,14 @@ describe('the event, slot, competition and Match status tables (#3160, E3)', () 
 });
 
 describe('the third end of a job and of a sync run (#4476)', () => {
-  it('lets only a running job end completed with item errors, and keeps that end final: no retry, requeue or close leaves it', () => {
+  it('lets only a running job end completed with item errors, and lets a root admin alone move it on: its failed items run again, or it is closed (#4495)', () => {
     const into = Object.entries(BACKGROUND_JOB_STATUS_MOVES).filter(([, to]) => (to as readonly string[]).includes(BackgroundJobStatus.COMPLETED_WITH_ITEM_ERRORS)).map(([from]) => from);
 
     expect(into).toEqual([BackgroundJobStatus.RUNNING]);
-    expect(BACKGROUND_JOB_STATUS_MOVES[BackgroundJobStatus.COMPLETED_WITH_ITEM_ERRORS]).toEqual([]);
+    expect(BACKGROUND_JOB_STATUS_MOVES[BackgroundJobStatus.COMPLETED_WITH_ITEM_ERRORS]).toEqual([BackgroundJobStatus.RUNNING, BackgroundJobStatus.CLOSED]);
+    expect([RETRY_FAILED_ITEMS_OF_JOB, CLOSE_FAILED_JOB].every((move) => (move.from as readonly string[]).includes(BackgroundJobStatus.COMPLETED_WITH_ITEM_ERRORS))).toBe(true);
+    // The whole job is queued again only from FAILED: done items never run twice.
+    expect(REQUEUE_FAILED_JOB.from).toEqual([BackgroundJobStatus.FAILED]);
   });
 
   it('lets only an in-progress sync run end completed with item errors, by the ledger\'s one move, and keeps that end final', () => {

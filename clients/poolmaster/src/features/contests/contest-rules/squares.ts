@@ -1,6 +1,6 @@
 import { zSquaresContestRules } from '@poolmaster/contract/sdk/schemas';
 import { displayString } from '@poolmaster/contract/display-strings';
-import { ContestType } from '@poolmaster/contract';
+import { ContestType, assertNever } from '@poolmaster/contract';
 import type { SquaresContestRules } from '@/lib/api';
 import { contestFormPart } from '../contest-form-part';
 import type { ContestRulesDraft, ContestRulesModule } from './rules-module';
@@ -34,7 +34,18 @@ export const squaresRules: ContestRulesModule<typeof ContestType.SQUARES> = {
  * squares contest has.
  */
 export function squaresBoxLimitRulesOf(configuration: ContestRulesDraft): SquaresContestRules | null {
-  return configuration.contestType === ContestType.SQUARES
-    ? { contestType: ContestType.SQUARES, maxSquaresPerEntry: configuration.maxSquaresPerEntry }
-    : null;
+  switch (configuration.contestType) {
+    case ContestType.SQUARES:
+      return { contestType: ContestType.SQUARES, maxSquaresPerEntry: configuration.maxSquaresPerEntry };
+    case ContestType.TIERED:
+    case ContestType.BUDGET_PICK:
+    case ContestType.RANDOM_DRAW:
+    case ContestType.PICK_EM:
+    case ContestType.BRACKET:
+    case ContestType.SURVIVOR:
+    case ContestType.CLUTCH_CARD:
+      return null;
+    default:
+      return assertNever(configuration);
+  }
 }

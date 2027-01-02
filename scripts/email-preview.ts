@@ -22,7 +22,7 @@ import {
 } from '../packages/core-api/src/modules/email';
 import { emailTemplateDefinitions } from '../packages/core-api/src/composition/definitions';
 import { readMailSettings } from '../packages/core-api/src/core/config';
-import { EMAIL_TEMPLATE_FIXTURES } from '../tests/support/email-template-fixtures';
+import { COMING_UP_NOTICE, EMAIL_TEMPLATE_FIXTURES } from '../tests/support/email-template-fixtures';
 import { TEST_TUNING } from '../tests/support/system-config';
 
 const OUTPUT_DIR = path.resolve('tmp/email-preview');
@@ -94,23 +94,28 @@ async function main(): Promise<void> {
     .map((template) => template.code);
   await mkdir(OUTPUT_DIR, { recursive: true });
 
-  for (const templateKey of templateKeys) {
-    const message = renderSystemEmailTemplate(templateKey, EMAIL_TEMPLATE_FIXTURES[templateKey], {
+  // One of each email, and the event notice's other stage, which reads nothing like its first.
+  const previews = templateKeys.flatMap((templateKey) => [
+    { templateKey, name: templateKey, data: EMAIL_TEMPLATE_FIXTURES[templateKey] },
+    ...(templateKey === 'EVENT_NOTICE' ? [{ templateKey, name: `${templateKey}-${COMING_UP_NOTICE.stage}`, data: COMING_UP_NOTICE }] : []),
+  ]);
+  for (const { templateKey, name, data } of previews) {
+    const message = renderSystemEmailTemplate(templateKey, data, {
       timeZone: DEFAULT_DISPLAY_TIME_ZONE,
     });
-    await writeFile(path.join(OUTPUT_DIR, `${templateKey}.html`), message.html);
-    await writeFile(path.join(OUTPUT_DIR, `${templateKey}.txt`), `${message.subject}\n\n${message.text}\n`);
+    await writeFile(path.join(OUTPUT_DIR, `${name}.html`), message.html);
+    await writeFile(path.join(OUTPUT_DIR, `${name}.txt`), `${message.subject}\n\n${message.text}\n`);
     await target?.transport.send({
       from: { name: 'Email preview', address: target.fromAddress },
       to: target.to,
-      subject: `[${templateKey}] ${message.subject}`,
+      subject: `[${name}] ${message.subject}`,
       text: message.text,
       html: message.html,
       metadata: { templateKey },
     }, AbortSignal.timeout(TEST_TUNING.timeout.mailSendMs));
-    console.log(`${templateKey}: ${message.subject}`);
+    console.log(`${name}: ${message.subject}`);
   }
-  console.log(`Wrote ${String(templateKeys.length)} emails to ${OUTPUT_DIR}${target ? ` and sent each to ${target.label}` : ''}`);
+  console.log(`Wrote ${String(previews.length)} emails to ${OUTPUT_DIR}${target ? ` and sent each to ${target.label}` : ''}`);
 }
 
 void main();

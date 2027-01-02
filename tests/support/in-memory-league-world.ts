@@ -44,7 +44,7 @@ import type {
   SquadOwnerInvitation,
   User,
 } from '@poolmaster/shared/domain';
-import { type BackgroundJobRequest, LEAGUE_INITIAL_STATUS, LeagueStatus, isActiveLeague, LEAGUE_INVITATION_INITIAL_STATUS, LEAGUE_MEMBERSHIP_INITIAL_STATUS, SQUAD_INITIAL_STATUS, SQUAD_MEMBERSHIP_INITIAL_STATUS, USER_INITIAL_STATUS } from '@poolmaster/shared/domain';
+import { type BackgroundJobRequest, LEAGUE_INITIAL_STATUS, LeagueStatus, isActiveLeague, LEAGUE_INVITATION_INITIAL_STATUS, SQUAD_OWNER_INVITATION_INITIAL_STATUS, LEAGUE_MEMBERSHIP_INITIAL_STATUS, SQUAD_INITIAL_STATUS, SQUAD_MEMBERSHIP_INITIAL_STATUS, USER_INITIAL_STATUS } from '@poolmaster/shared/domain';
 import { ALL_CONTESTS_PROFILE, STANDARD_PROFILE } from './points-profiles';
 import {
   EventEmailDelivery,
@@ -522,7 +522,7 @@ export function inMemoryLeagueWorld(): InMemoryLeagueWorld {
       }
       return pending.length;
     },
-    create: async (row) => ownerInvitations.insert(row),
+    create: async (row) => ownerInvitations.insert({ ...row, status: SQUAD_OWNER_INVITATION_INITIAL_STATUS }),
     revokePending: async (id) => ownerInvitations.get(id)?.status === SquadOwnerInvitationStatus.PENDING
       ? ownerInvitations.patch(id, { status: SquadOwnerInvitationStatus.REVOKED })
       : null,
