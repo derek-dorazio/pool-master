@@ -5,7 +5,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Controller, useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
-import { AUTH_LIFECYCLE, registerUser, registerWithTeamOwnerInvitation } from "@/lib/api";
+import { AUTH_LIFECYCLE, registerUser } from "@/lib/api";
 import { ApiError, extractErrorMessage } from "@/lib/errors";
 import { getLogger } from "@/lib/logger";
 import { useInvalidatingMutation } from "@/lib/mutation-hooks";
@@ -29,67 +29,39 @@ const FIRST_NAME_MAX = requestMaxLength(zRegisterRequest.shape.firstName);
 const LAST_NAME_MAX = requestMaxLength(zRegisterRequest.shape.lastName);
 const PASSWORD_MIN = requestMinLength(zRegisterRequest.shape.password);
 
-const accountFields = {
+const signUpSchema = z.object({
   firstName: formText()
     .min(1, { error: () => displayString('page.auth.signUpFirstNameRequired') })
     .max(FIRST_NAME_MAX, { error: () => displayString('page.auth.signUpFirstNameTooLong') }),
   lastName: formText()
     .min(1, { error: () => displayString('page.auth.signUpLastNameRequired') })
     .max(LAST_NAME_MAX, { error: () => displayString('page.auth.signUpLastNameTooLong') }),
+  email: formText(zRegisterRequest.shape.email),
   username: formText(zRegisterRequest.shape.username),
   password: zRegisterRequest.shape.password,
   confirmPassword: z.string().min(PASSWORD_MIN, { error: () => displayString('page.auth.signUpConfirmYourPassword') }),
   timezone: z.string().min(1, { error: () => displayString('page.auth.signUpTimeZoneRequired') }),
-};
+}).refine((values) => values.password === values.confirmPassword, {
+  path: ["confirmPassword"],
+  error: () => displayString('page.auth.passwordsMustMatch'),
+});
 
-function passwordsMatch(values: { password: string; confirmPassword: string }) {
-  return values.password === values.confirmPassword;
-}
-
-const PASSWORDS_MUST_MATCH = { path: ["confirmPassword"], error: () => displayString('page.auth.passwordsMustMatch') };
-
-/** Signing up on your own: the email is yours to type. */
-const accountSignUpSchema = z
-  .object({ ...accountFields, email: formText(zRegisterRequest.shape.email) })
-  .refine(passwordsMatch, PASSWORDS_MUST_MATCH);
-
-/** Signing up on a co-owner invitation: the invitation names the email, so the form's stays empty and unchecked. */
-const invitedSignUpSchema = z
-  .object({ ...accountFields, email: z.string() })
-  .refine(passwordsMatch, PASSWORDS_MUST_MATCH);
-
-type SignUpFormValues = z.infer<typeof accountSignUpSchema>;
-
-/**
- * Whom the account is for. A co-owner invitation (#217) asks no email, because the account takes
- * the address the commissioner invited, and the same request joins the league and the team; a
- * forwarded invite link must not admit whoever typed a different address.
- */
-export type SignUpMode = { kind: "account" } | { kind: "teamInvite"; inviteCode: string };
+type SignUpFormValues = z.infer<typeof signUpSchema>;
 
 export type SignUpFormProps = {
   /** Called with the new account once it exists and its session is cached; the page decides where to go. */
   onRegistered: (user: AuthSessionUser) => void;
-  submitLabel?: string;
-  pendingLabel?: string;
-  mode?: SignUpMode;
 };
 
 /**
  * Creating an account: name, email, username, password twice and time zone, then one request
- * that also sends the browser's locale. Used by the sign-in home and the co-owner invitation.
+ * that also sends the browser's locale.
  */
-export function SignUpForm({
-  mode = { kind: "account" },
-  onRegistered,
-  pendingLabel = displayString('page.auth.signUpCreatingAccount'),
-  submitLabel = displayString('page.auth.authHomeCreateAccount'),
-}: SignUpFormProps) {
+export function SignUpForm({ onRegistered }: SignUpFormProps) {
   const logger = useMemo(() => getLogger().child({ feature: "sign-up-form" }), []);
   const queryClient = useQueryClient();
-  const asksForEmail = mode.kind === "account";
   const form = useForm<SignUpFormValues>({
-    resolver: zodResolver(asksForEmail ? accountSignUpSchema : invitedSignUpSchema),
+    resolver: zodResolver(signUpSchema),
     defaultValues: {
       email: "",
       username: "",
@@ -105,14 +77,14 @@ export function SignUpForm({
 
   // The username follows the email until the member types one of their own.
   useEffect(() => {
-    if (!asksForEmail || hasEditedUsername) {
+    if (hasEditedUsername) {
       return;
     }
     form.setValue("username", watchedEmail, {
       shouldDirty: false,
       shouldValidate: false,
     });
-  }, [asksForEmail, form, hasEditedUsername, watchedEmail]);
+  }, [form, hasEditedUsername, watchedEmail]);
 
   const mutation = useInvalidatingMutation({
     mutationFn: async (values: SignUpFormValues): Promise<AuthSessionUser> => {
@@ -123,14 +95,12 @@ export function SignUpForm({
         lastName: values.lastName,
       };
       const response = await signUpWithDisplayPreferences(values.timezone, (preferences) =>
-        mode.kind === "account"
-          ? registerUser({ body: { ...account, email: values.email, ...preferences }, meta: AUTH_LIFECYCLE })
-          : registerWithTeamOwnerInvitation({ body: { ...account, inviteCode: mode.inviteCode, ...preferences } }));
+        registerUser({ body: { ...account, email: values.email, ...preferences }, meta: AUTH_LIFECYCLE }));
       return response.data.user;
     },
     onMutate: () => {
       logger.debug(
-        { action: "auth.register.started", data: { hasTeamInvitation: !asksForEmail } },
+        { action: "auth.register.started" },
         "Submitting registration request",
       );
     },
@@ -139,16 +109,14 @@ export function SignUpForm({
       // member's first action a round trip to discover who they are.
       setAuthSessionUser(queryClient, user);
       logger.info(
-        { action: "auth.register.succeeded", data: { userId: user.id, hasTeamInvitation: !asksForEmail } },
+        { action: "auth.register.succeeded", data: { userId: user.id } },
         "Registered a new account",
       );
       onRegistered(user);
     },
-    // A co-owner invitation joins a league and a team in the same request. Nothing read before
-    // sign-up holds that league's teams (they need a session), so only the leagues list goes stale.
     invalidates: leagueListReads(),
     onError: (error) => {
-      const payload = { action: "auth.register.failed", data: { hasTeamInvitation: !asksForEmail }, err: error };
+      const payload = { action: "auth.register.failed", err: error };
       if (error instanceof ApiError) {
         logger.warn(payload, "Registration request was rejected");
       } else {
@@ -183,11 +151,9 @@ export function SignUpForm({
         </FormField>
       </div>
 
-      {asksForEmail ? (
-        <FormField error={form.formState.errors.email?.message} label={displayString('page.auth.signUpEmail')}>
-          <Input {...form.register("email")} autoComplete="email" data-testid="sign-up-email" placeholder={displayString('page.auth.forgotPasswordYouExampleCom')} type="email" />
-        </FormField>
-      ) : null}
+      <FormField error={form.formState.errors.email?.message} label={displayString('page.auth.signUpEmail')}>
+        <Input {...form.register("email")} autoComplete="email" data-testid="sign-up-email" placeholder={displayString('page.auth.forgotPasswordYouExampleCom')} type="email" />
+      </FormField>
 
       <FormField error={form.formState.errors.username?.message} label={displayString('page.auth.signUpUsername')}>
         <Input
@@ -234,7 +200,7 @@ export function SignUpForm({
       </FormField>
 
       <Button placement={{ width: "full" }} data-testid="sign-up-submit" disabled={mutation.isPending} type="submit">
-        {mutation.isPending ? pendingLabel : submitLabel}
+        {mutation.isPending ? displayString('page.auth.signUpCreatingAccount') : displayString('page.auth.authHomeCreateAccount')}
       </Button>
     </form>
   );
