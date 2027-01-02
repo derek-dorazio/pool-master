@@ -14,9 +14,11 @@ import {
   HandWiredFormPage,
   FormSection,
   Icon,
+  LockedSection,
   QueryState,
   SectionRow,
   SectionRows,
+  Stack,
   Text,
   formatNumber,
   useDisplayPreferences,
@@ -29,7 +31,8 @@ import {
   weeklyDigestUnlockedBy,
   type EventEmailSport,
 } from './event-emails-view';
-import { PlanNote } from '@/features/plans/components';
+import { IncludedWithPlan, PlanNote } from '@/features/plans/components';
+import { pathTo } from '@/features/app-shell/navigation/pages';
 import { leagueReads } from './league-cache';
 import { buildLeagueAdminPath } from './league-routing';
 import { useLeagueContext } from './use-league-context';
@@ -67,10 +70,12 @@ export function EditEventEmailsPage() {
   if (!league) {
     return null;
   }
-  // An inactive league is read-only; its settings page says why Edit is unavailable.
+  // An inactive league is read-only; General says why and holds its form.
   if (league.status !== LeagueStatus.ACTIVE) {
     return <Navigate replace to={buildLeagueAdminPath(league.leagueCode)} />;
   }
+  // The plan that has the event emails, when the league's has none.
+  const eventEmailsUnlockedBy = league.planEntitlements.favoriteSportEmailsUnlockedBy;
   // Keyed by the league so a background refetch never overwrites the draft
   // (rules/react-ui-rules.md §5 Server Data Form-State Hazard). Nothing to save until the sport
   // leagues and the favorites are in.
@@ -90,7 +95,16 @@ export function EditEventEmailsPage() {
           query={settingsQuery}
           testId="edit-event-emails-favorites"
         >
-          {(settings) => <FavoriteSportsForm comingUpEmailLeadDays={settings.comingUpEmailLeadDays} favoriteSportLeagueIds={settings.favoriteSportLeagueIds} key={league.id} league={league} sports={sports} />}
+          {(settings) => (
+            <Stack gap="section">
+              <FavoriteSportsForm comingUpEmailLeadDays={settings.comingUpEmailLeadDays} favoriteSportLeagueIds={settings.favoriteSportLeagueIds} key={league.id} league={league} sports={sports} />
+              {eventEmailsUnlockedBy === null ? null : (
+                <LockedSection plansTo={pathTo('leaguePlan', { leagueCode })} testId="edit-event-emails-locked" title={displayString('page.leagues.editEventEventEmails')}>
+                  <IncludedWithPlan plan={eventEmailsUnlockedBy} />
+                </LockedSection>
+              )}
+            </Stack>
+          )}
         </QueryState>
       )}
     </QueryState>

@@ -1,130 +1,56 @@
-import { zodResolver } from '@hookform/resolvers/zod';
-import { useState } from 'react';
-import { useForm } from 'react-hook-form';
 import { explicitOrderValues, LeaguePlanOrder } from '@poolmaster/contract';
-import { enumLabel } from '@poolmaster/contract/display-strings';
-import { updateCustomerLeaguePlan, type CustomerLeagueDto } from '@/lib/api';
-import { buildLeaguePath } from '@/features/leagues/league-routing';
-import { commissionerNames } from './customer-league-columns';
-import { DateDisplay, DetailEditModal, FormField, LinkButton, Select, showToast } from '@/features/shared/ui';
-import { useInvalidatingMutation } from '@/lib/mutation-hooks';
-import { PREVIEW_EXTEND_MONTHS, previewExtendMonthsLabel } from '@/features/plans/preview-extend-months';
-import {
-  customerLeagueChange,
-  customerLeagueFormSchema,
-  customerLeagueFormValues,
-  type CustomerLeagueChange,
-  type CustomerLeagueFormValues,
-} from './customer-league-edit';
+import { displayString, enumLabel } from '@poolmaster/contract/display-strings';
+import { zUpdateCustomerLeaguePlanRequest } from '@poolmaster/contract/sdk/schemas';
+import { useQuery } from '@tanstack/react-query';
 import { leagueListReads } from '@/features/leagues/use-leagues-query';
+import { FormDialog } from '@/features/shared/ui';
+import { listCustomerLeaguesOptions, updateCustomerLeaguePlanMutation } from '@/lib/api';
+import { apiWrite } from '@/lib/api-writes';
 import { customerLeagueReads } from './use-customers-query';
 
+const saveCustomerLeagueWrite = apiWrite(updateCustomerLeaguePlanMutation, {
+  invalidates: () => [...customerLeagueReads(), ...leagueListReads()],
+  refused: { fallback: displayString('page.rootAdmin.customerLeagueNotSaved') },
+  log: { feature: 'root-admin-customer-leagues', action: 'customer-league.save' },
+});
+
+// The API reads an absent plan as "leave it as it is"; the form always shows one, so it requires it.
+const customerLeagueSchema = zUpdateCustomerLeaguePlanRequest.required({ plan: true });
+
+const PLANS = explicitOrderValues(LeaguePlanOrder).map((plan) => ({ value: plan, label: enumLabel('LeaguePlan', plan) }));
+
 /**
- * One league on Customers › Leagues (#1883): its Details, an Actions section that opens the league
- * itself, and Close and Edit. Edit changes the plan and moves the gifted preview's end, then comes
- * back to the view (rules/ux-rules.md §12 item 14).
+ * Edits one league on Customers › Leagues: its plan, and how far its free preview runs, saved in
+ * one request or not at all (#3132). The list's own read answers every league with all this form
+ * shows, so the form takes its league from there; a link to a league that is gone opens nothing.
  */
-export function CustomerLeagueDialog({ league, onClose }: { league: CustomerLeagueDto; onClose: () => void }) {
-  const [mode, setMode] = useState<'view' | 'edit'>('view');
-  const testId = 'root-admin-customer-league-dialog';
-  const form = useForm<CustomerLeagueFormValues>({
-    resolver: zodResolver(customerLeagueFormSchema),
-    defaultValues: customerLeagueFormValues(league),
-    mode: 'onChange',
+export function CustomerLeagueDialog({ leagueId, onClose }: { leagueId: string; onClose: () => void }) {
+  const { data: league } = useQuery({
+    ...listCustomerLeaguesOptions(),
+    select: ({ leagues }) => leagues.find(({ id }) => id === leagueId),
   });
-
-  const saveMutation = useInvalidatingMutation({
-    // One request (#3132): the plan and the preview's end are saved together or not at all.
-    mutationFn: async ({ extendMonths, plan }: CustomerLeagueChange) => {
-      await updateCustomerLeaguePlan({
-        path: { id: league.id },
-        body: {
-          ...(plan !== null ? { plan } : {}),
-          ...(extendMonths !== null ? { extendRenewalMonths: extendMonths } : {}),
-        },
-      });
-    },
-    onSuccess: () => {
-      showToast({ title: `Saved ${league.name}`, tone: 'success' });
-      setMode('view');
-    },
-    invalidates: [...customerLeagueReads(), ...leagueListReads()],
-  });
-
-  const cancelEdit = () => {
-    form.reset(customerLeagueFormValues(league));
-    saveMutation.reset();
-    setMode('view');
-  };
-
+  if (league === undefined) return null;
   return (
-    <DetailEditModal
-      editLabel="Change plan or preview"
-      actions={[{
-        id: 'open-league',
-        name: 'Open league',
-        description: 'Goes to the league itself, as root admin.',
-        control: (
-          <LinkButton data-testid={`${testId}-open-league`} size="sm" to={buildLeaguePath(league.leagueCode)} variant="secondary">
-            Open league ›
-          </LinkButton>
-        ),
-        testId: `${testId}-action-open-league`,
-      }]}
-      canSave={form.formState.isValid && form.formState.isDirty}
-      error={saveMutation.error}
-      errorFallback="We could not save this league."
-      facts={[
-        { id: 'code', label: 'Code', value: league.leagueCode, testId: `${testId}-code` },
-        { id: 'plan', label: 'Plan', value: enumLabel('LeaguePlan', league.plan), testId: `${testId}-plan` },
-        {
-          id: 'commissioners',
-          label: 'Commissioners',
-          value: commissionerNames(league),
-          testId: `${testId}-commissioners`,
-        },
-        { id: 'members', label: 'Members', value: league.memberCount, testId: `${testId}-members` },
-        { id: 'active-contests', label: 'Active contests', value: league.activeContestCount, testId: `${testId}-active-contests` },
-        {
-          id: 'preview',
-          label: 'Preview',
-          value: league.giftEndsAt === null ? 'None' : <>Ends <DateDisplay timeStyle={null} value={league.giftEndsAt} /></>,
-          testId: `${testId}-preview`,
-        },
+    <FormDialog
+      fields={(field) => [
+        field.select('plan', { label: displayString('page.rootAdmin.customerLeaguesPlan'), options: PLANS }),
+        field.number('extendRenewalMonths', {
+          label: displayString('page.rootAdmin.customerLeagueExtend'),
+          help: displayString('page.rootAdmin.customerLeagueExtendHelp'),
+        }),
       ]}
-      isPending={saveMutation.isPending}
-      mode={mode}
-      onCancel={onClose}
-      onCancelEdit={cancelEdit}
-      onEdit={() => {
-        form.reset(customerLeagueFormValues(league));
-        setMode('edit');
-      }}
-      onOpenChange={(open) => (open ? undefined : onClose())}
-      onSave={() => void form.handleSubmit((values) => saveMutation.mutate(customerLeagueChange(league, values)))()}
+      onClose={onClose}
       open
-      pendingLabel="Saving..."
-      saveLabel="Save"
-      testId={testId}
-      title={mode === 'view' ? league.name : `${league.name} · Edit`}
-    >
-      <div className="grid gap-4">
-        <FormField label="Plan">
-          <Select data-testid={`${testId}-plan-input`} {...form.register('plan')}>
-            {explicitOrderValues(LeaguePlanOrder).map((plan) => <option key={plan} value={plan}>{enumLabel('LeaguePlan', plan)}</option>)}
-          </Select>
-        </FormField>
-        <FormField help="Moves the end of the free preview to the months picked from today, and moves a league below the gifted plan up to it. An end already later stays as it is." label="Preview ends">
-          <Select data-testid={`${testId}-extend-input`} {...form.register('extendMonths')}>
-            <option value="">Keep as it is</option>
-            {PREVIEW_EXTEND_MONTHS.map((months) => (
-              <option key={months} value={String(months)}>
-                {previewExtendMonthsLabel(months)}
-              </option>
-            ))}
-          </Select>
-        </FormField>
-      </div>
-    </DetailEditModal>
+      // The API refuses a plan sent for an inactive league, even its own, so an unchanged one is left out.
+      request={({ plan, ...extension }) => ({
+        path: { id: league.id },
+        body: plan === league.plan ? extension : { ...extension, plan },
+      })}
+      schema={customerLeagueSchema}
+      testId="root-admin-customer-league"
+      title={league.name}
+      values={{ plan: league.plan, extendRenewalMonths: '' }}
+      write={saveCustomerLeagueWrite}
+    />
   );
 }
