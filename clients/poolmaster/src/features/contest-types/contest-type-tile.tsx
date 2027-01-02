@@ -15,7 +15,10 @@ interface ContestTypeTileCardProps {
   createPathFor: (setup: ContestCatalogSetup) => string;
 }
 
-/** A contest type: its format, its default template by name and description, and its variations. */
+/**
+ * A contest type: its format, its default template by name and description with the card's one
+ * button, and its variations as rows that each link to set it up.
+ */
 export function ContestTypeTileCard({ tile, createPathFor, testId }: ContestTypeTileCardProps) {
   const { featured, variations } = tile;
   return (
@@ -35,10 +38,11 @@ export function ContestTypeTileCard({ tile, createPathFor, testId }: ContestType
             <SectionRows>
               {variations.map((variation) => (
                 <SectionRow
-                  actions={actionOf.create({ label: displayString('page.contestTypes.tileCreate'), testId: `${testId}-create-${variation.templateKey}`, to: createPathFor(variation) })}
-                  help={{ label: displayString('page.contestTypes.tileHowItWorks', { name: variation.name }), testId: `${testId}-${variation.templateKey}-help`, text: variation.description }}
+                  facts={variation.description}
                   key={variation.id}
                   name={variation.name}
+                  testId={`${testId}-create-${variation.templateKey}`}
+                  to={createPathFor(variation)}
                 />
               ))}
             </SectionRows>

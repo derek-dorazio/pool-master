@@ -3724,7 +3724,6 @@ export const enUS = {
     },
     contestTypes: {
       tileAlsoTry: 'Also try',
-      tileCreate: 'Create',
       tileCreateThisContest: 'Create this contest',
       createContestCreate: '+ Create',
       createContestCreateContest: 'Create contest',
@@ -3779,7 +3778,6 @@ export const enUS = {
       guideClutchCardSteps1: 'The stars of the teams still in are ranked into tiers. Picks close just before the first game your card covers starts.',
       guideClutchCardSteps2: 'Pick one star from every tier.',
       guideClutchCardSteps3: 'Every game, your stars score from their real box scores, and your best stars count on the live leaderboard.',
-      tileHowItWorks: 'How {{name}} works',
       createContestIn: 'Create contest in',
       createContestNamed: 'Create a {{type}} contest',
       howItWorksStartLeague: 'Start a league',
