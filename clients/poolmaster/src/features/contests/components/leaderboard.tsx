@@ -62,24 +62,23 @@ type BracketRead = BoardReads<typeof LeaderboardKind.BRACKET, BracketLeaderboard
 /** A ranked board's read, by the kind of board the contest's answer names. */
 export type LeaderboardRead = RosterRead | PickEmRead | SurvivorRead | BracketRead;
 
-/** What a board is drawn from: its contest, its read and the viewer's place in the league. */
+/** What a board is drawn from: its contest and its read. */
 interface BoardProps<Read extends LeaderboardRead> {
   contest: ContestDetailDto;
   leagueCode: string;
-  mySquadId: string | null;
   read: Read;
 }
 
-/** Whether an entry is the viewer's: any entry of their team's. */
-function isMineFor(mySquadId: string | null) {
-  return ({ squad }: Pick<ContestEntryStandingSummaryDto, 'squad'>) => mySquadId !== null && squad.id === mySquadId;
+/** Whether an entry is the viewer's: one the API lists as theirs. */
+function isMineIn({ myEntryIds }: ContestDetailDto) {
+  return ({ id }: Pick<ContestEntryStandingSummaryDto, 'id'>) => myEntryIds.includes(id);
 }
 
 /** The total as the API writes it, where the banner has no words to add. */
 const asWritten = (totalText: string) => totalText;
 
 /** A contest that picks a lineup: tiered, budget, random draw or a Clutch Card (#110, #111, #112). */
-function RosterBoard({ contest, leagueCode, mySquadId, read }: BoardProps<RosterRead>) {
+function RosterBoard({ contest, leagueCode, read }: BoardProps<RosterRead>) {
   const displayPreferences = useDisplayPreferences();
   const currentRound = read.whole.data?.currentRound ?? null;
   // Only a board that says a round names one, so no other reads them.
@@ -92,7 +91,7 @@ function RosterBoard({ contest, leagueCode, mySquadId, read }: BoardProps<Roster
   }
 
   const board = read.whole.data;
-  const isMine = isMineFor(mySquadId);
+  const isMine = isMineIn(contest);
   const shownRound = formatCurrentRoundLabel(currentRound, rounds.nameOfRound);
   // #1740 — the counting rule shows once, in the header, rather than on every entry's bar. M is
   // what a full entry holds under the contest's rules, so a short entry cannot shrink it; where
@@ -115,7 +114,7 @@ function RosterBoard({ contest, leagueCode, mySquadId, read }: BoardProps<Roster
       // stays live, so a late correction can make the two disagree on this very page. Say so
       // rather than let it read as a bug.
       settledNote={displayString('page.contests.boardSettledNote', { when: formatDateTimeDisplay(contest.endsAt, displayPreferences, displayString('page.contests.boardAtEventEnd')) })}
-      standings={{ entries: board.entries, isMine, scoreOf: asWritten }}
+      standings={{ entries: board.entries, entryCount: board.entryCount, scoreOf: asWritten }}
     >
       <ContestEventSwitcher
         events={board.events.filter((event) => event.isRevealed)}
@@ -132,8 +131,7 @@ function RosterBoard({ contest, leagueCode, mySquadId, read }: BoardProps<Roster
         onSearch={read.onSearch}
         search={read.search}
         shownEntries={read.shown.data.entries}
-        // An event's picks are opened on its first covered slot, as its standings are kept (#2016).
-        slot={contest.coveredSlots.find((slot) => slot.sportEventId === board.sportEventId)}
+        slot={contest.coveredSlots.find((slot) => slot.contestSeasonSlotId === board.contestSeasonSlotId)}
       />
     </LeaderboardFrame>
   );
@@ -157,12 +155,11 @@ interface WeeklyWords {
  * A contest played by week, or by round in a playoff (#4097): an entry opens on the week shown,
  * the latest under way unless the viewer turns to an earlier one.
  */
-function WeeklyBoard<Board extends PickEmLeaderboardResponse | SurvivorLeaderboardResponse>({ action, contest, leagueCode, mySquadId, read, testId, wordsOf }: {
+function WeeklyBoard<Board extends PickEmLeaderboardResponse | SurvivorLeaderboardResponse>({ action, contest, leagueCode, read, testId, wordsOf }: {
   /** The log action of a board that does not load. */
   action: string;
   contest: ContestDetailDto;
   leagueCode: string;
-  mySquadId: string | null;
   read: Pick<BoardReads<LeaderboardKind, Board>, 'shown' | 'whole'> & BoardSearch;
   testId: string;
   wordsOf: (board: Board) => WeeklyWords;
@@ -176,7 +173,7 @@ function WeeklyBoard<Board extends PickEmLeaderboardResponse | SurvivorLeaderboa
 
   const board = read.whole.data;
   const words = wordsOf(board);
-  const isMine = isMineFor(mySquadId);
+  const isMine = isMineIn(contest);
   const shownWeekId = requestedWeekId ?? board.currentWeekId;
   // The weeks come from the board, the page's one repeating read, so a live page sees the next one start (#4095).
   const startedWeekIds = new Set(board.weeks.filter((week) => week.started).map((week) => week.contestSeasonSlotId));
@@ -188,7 +185,7 @@ function WeeklyBoard<Board extends PickEmLeaderboardResponse | SurvivorLeaderboa
       isUnscored={board.standsLevel}
       notes={words.notes(startedWeekIds.size > 0)}
       scheduledEvents={board.weeks.map(({ name, status }) => ({ name, status, weekName: null }))}
-      standings={{ entries: board.entries, isMine, scoreOf: words.scoreOf }}
+      standings={{ entries: board.entries, entryCount: board.entryCount, scoreOf: words.scoreOf }}
       rules={words.rules}
     >
       <ContestSlotSwitcher
@@ -270,13 +267,13 @@ function SurvivorBoard(props: BoardProps<SurvivorRead>) {
       action="survivorLeaderboard.load.failed"
       testId="survivor-leaderboard"
       wordsOf={(board) => {
-        const stillIn = board.entries.filter(({ standing }) => standing.kind === LeaderboardKind.SURVIVOR && standing.alive).length;
+        const { entryCount, stillInCount } = board;
         return {
           rules: describeSurvivorRules(board.rules),
           notes: (isUnderWay) => (
             <>
-              {board.entries.length ? (
-                <p data-testid="survivor-leaderboard-still-in">{displayString('page.contests.lbStillIn', { count: stillIn, n: formatNumber(stillIn, locale) })}</p>
+              {entryCount > 0 ? (
+                <p data-testid="survivor-leaderboard-still-in">{displayString('page.contests.lbStillIn', { count: stillInCount, n: formatNumber(stillInCount, locale) })}</p>
               ) : null}
               {isUnderWay ? null : <p data-testid="survivor-leaderboard-not-started">{displayString('page.contests.lbSurvivorNotStarted')}</p>}
             </>
@@ -295,7 +292,7 @@ function SurvivorBoard(props: BoardProps<SurvivorRead>) {
  * entry's page (#4105) from its name or View bracket in its "⋯", and so does a link naming one
  * (`?entry=`, #1762) once the board shows it.
  */
-function BracketBoard({ contest, leagueCode, mySquadId, read }: BoardProps<BracketRead>) {
+function BracketBoard({ contest, leagueCode, read }: BoardProps<BracketRead>) {
   const fallback = useLeaderboardFallback(bothReads(read.whole, read.shown), { action: 'bracketLeaderboard.load.failed', contestId: contest.id });
   const linkedEntry = useLinkedEntry();
   const myEntriesFilter = useMyEntriesFilter();
@@ -305,15 +302,14 @@ function BracketBoard({ contest, leagueCode, mySquadId, read }: BoardProps<Brack
   }
 
   const board = read.whole.data;
-  const isMine = isMineFor(mySquadId);
+  const isMine = isMineIn(contest);
   const entryPath = (entryId: string) => buildLeagueContestEntryPath(leagueCode, contest.id, entryId);
   const shownRows = toBracketRows(read.shown.data.entries);
   const linkedRow = shownRows.find((row) => row.id === linkedEntry.entryId);
   if (linkedRow) {
     return <Navigate replace to={entryPath(linkedRow.id)} />;
   }
-  // The viewer's best placed entry: the first of theirs, in the order the API ranked them.
-  const myBest = board.entries.find((entry) => isMine(entry) && entry.displayPosition !== null);
+  const myBest = board.entries.find(({ id }) => id === board.myBestEntryId);
 
   return (
     <LeaderboardFrame
@@ -327,7 +323,7 @@ function BracketBoard({ contest, leagueCode, mySquadId, read }: BoardProps<Brack
       scheduledEvents={board.events}
       // A cancelled event scored nobody, so there are no winners to name and nothing to freeze; its own notice says so.
       settledNote={board.eventCancelled ? null : undefined}
-      standings={board.eventCancelled ? undefined : { entries: board.entries, isMine, scoreOf: asWritten }}
+      standings={board.eventCancelled ? undefined : { entries: board.entries, entryCount: board.entryCount, scoreOf: asWritten }}
     >
       <SectionCard
         bare
@@ -380,8 +376,8 @@ export function Leaderboard({ contest, read }: {
   /** The board's read, in the kind the contest's `board` names. */
   read: LeaderboardRead;
 }) {
-  const { leagueCode, viewer: { mySquadId } } = useContestLeague(contest.leagueId);
-  const shared = { contest, leagueCode, mySquadId };
+  const { leagueCode } = useContestLeague(contest.leagueId);
+  const shared = { contest, leagueCode };
   switch (read.kind) {
     case LeaderboardKind.ROSTER:
       return <RosterBoard {...shared} read={read} />;

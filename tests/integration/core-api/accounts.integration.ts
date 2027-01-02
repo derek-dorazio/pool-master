@@ -11,7 +11,7 @@
 import { randomUUID } from 'node:crypto';
 import type { LightMyRequestResponse } from 'fastify';
 import { PasswordResetLinkOutcome } from '@poolmaster/shared/domain';
-import type { AuthResponse, UserResponse } from '@poolmaster/shared/dto';
+import type { AuthResponse, ErrorEnvelope, UserResponse } from '@poolmaster/shared/dto';
 import { API_ROUTES } from '@poolmaster/shared/api-routes';
 import { zUserDeletionResponse } from '@poolmaster/contract/sdk/schemas';
 import {
@@ -24,6 +24,7 @@ import {
   teardownIntegrationTests,
   withoutJsonBodyHeaders,
 } from '../helpers';
+import { refusedFieldOf } from '@poolmaster/contract/error-details';
 import { whileTableRefuses } from '../refused-writes';
 import { recordStatements } from '../statement-log';
 import { expectDefined } from '../../support/expect-defined';
@@ -177,6 +178,7 @@ describe('registration', () => {
     expect(created.json<AuthResponse>().user).toMatchObject({ timezone: 'America/Denver', locale: 'en-CA' });
     expect(unknown.statusCode).toBe(422);
     expect(errorCode(unknown)).toBe('TIME_ZONE_UNKNOWN');
+    expect(refusedFieldOf(unknown.json<ErrorEnvelope>().error)).toBe('timezone');
     expect(await getPrisma().user.count({ where: { email: refused.email } })).toBe(0);
   });
 

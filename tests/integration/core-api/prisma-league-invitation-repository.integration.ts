@@ -35,8 +35,8 @@ describe('PrismaLeagueInvitationRepository', () => {
 
     const created = await repo.create({ ...linkInvitation(league.id, commissioner.id, 5), email: 'invited@integration.test' });
 
-    expect(created).toMatchObject({ leagueId: league.id, email: 'invited@integration.test', inviteType: InviteType.LINK, status: InvitationStatus.PENDING, maxUses: 5, currentUses: 0, invitedBy: commissioner.id });
-    await expect(repo.findByCode(created.inviteCode)).resolves.toEqual(created);
+    expect(created).toMatchObject({ leagueId: league.id, email: 'invited@integration.test', inviteType: InviteType.LINK, status: InvitationStatus.PENDING, maxUses: 5, currentUses: 0, invitedBy: commissioner.id, sender: { id: commissioner.id } });
+    await expect(repo.findByCode(created.inviteCode)).resolves.toEqual({ ...created, sender: undefined });
   });
 
   it('revokes a pending invitation and leaves another alone, and answers null for one already accepted or revoked without changing it', async () => {
@@ -65,7 +65,7 @@ describe('PrismaLeagueInvitationRepository', () => {
     const neighbour = await repo.create(linkInvitation(league.id, commissioner.id, 5));
     const terms = { inviteCode: `RENEW${league.id.slice(0, 7)}`, expiresAt: new Date('2030-01-01T00:00:00.000Z') };
 
-    await expect(repo.renewPending(pending.id, terms)).resolves.toMatchObject({ id: pending.id, status: InvitationStatus.PENDING, maxUses: 5, ...terms });
+    await expect(repo.renewPending(pending.id, terms)).resolves.toMatchObject({ id: pending.id, status: InvitationStatus.PENDING, maxUses: 5, sender: { id: commissioner.id }, ...terms });
     await expect(repo.renewPending(revoked.id, { ...terms, inviteCode: `RENEX${league.id.slice(0, 7)}` })).resolves.toBeNull();
     await expect(repo.findById(revoked.id)).resolves.toMatchObject({ status: InvitationStatus.REVOKED, inviteCode: revoked.inviteCode });
     await expect(repo.findById(neighbour.id)).resolves.toMatchObject({ status: InvitationStatus.PENDING, inviteCode: neighbour.inviteCode, expiresAt: neighbour.expiresAt });

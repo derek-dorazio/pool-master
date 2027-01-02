@@ -254,7 +254,7 @@ describe('SportLeagueService — tier and pricing profiles', () => {
     const { service, deps } = buildService();
 
     await expect(service.updateSportLeague('sl-pga', { pricingProfile: PricingProfile.STANDARD_BY_SEED }))
-      .rejects.toMatchObject({ code: 'PROFILE_FIRST_SOURCES_DIFFER' });
+      .rejects.toMatchObject({ code: 'PROFILE_FIRST_SOURCES_DIFFER', details: { field: 'pricingProfile' } });
     expect(deps.sportLeagues.edit).not.toHaveBeenCalled();
   });
 
@@ -270,7 +270,7 @@ describe('SportLeagueService — tier and pricing profiles', () => {
     });
 
     await expect(service.updateSportLeague('sl-pga', { platformTierProfileId: 'seed-ranges' }))
-      .rejects.toMatchObject({ code: 'PROFILE_FIRST_SOURCES_DIFFER' });
+      .rejects.toMatchObject({ code: 'PROFILE_FIRST_SOURCES_DIFFER', details: { field: 'pricingProfile' } });
     expect(deps.sportLeagues.edit).not.toHaveBeenCalled();
   });
 
@@ -469,8 +469,8 @@ describe('SportLeagueService — the lock profile a league locks by (#3080)', ()
     const [, details, options] = jest.mocked(deps.sportLeagues.edit).mock.calls[0];
     expect(details).toMatchObject({ platformLockProfileId: EARLY_START.id });
     expect((options?.jobs ?? []).map(({ type, payload }) => [type, payload])).toEqual([
-      [BackgroundJobType.REFRESH_EVENT_LOCKS, { sportEventId: 'event-1' }],
-      [BackgroundJobType.REFRESH_EVENT_LOCKS, { sportEventId: 'event-2' }],
+      [BackgroundJobType.REFRESH_EVENT_DERIVATIONS, { sportEventId: 'event-1' }],
+      [BackgroundJobType.REFRESH_EVENT_DERIVATIONS, { sportEventId: 'event-2' }],
     ]);
   });
 

@@ -341,9 +341,9 @@ describe('profile, username and preferences', () => {
     const { users, service } = serviceFor(buildUser());
 
     await expect(service.updatePreferences(self, 'user-1', { timezone: 'Mars/Olympus' }))
-      .rejects.toMatchObject({ code: 'TIME_ZONE_UNKNOWN' });
+      .rejects.toMatchObject({ code: 'TIME_ZONE_UNKNOWN', details: { field: 'timezone' } });
     await expect(service.updatePreferences(self, 'user-1', { locale: 'not a locale' }))
-      .rejects.toMatchObject({ code: 'LOCALE_UNKNOWN' });
+      .rejects.toMatchObject({ code: 'LOCALE_UNKNOWN', details: { field: 'locale' } });
     expect(users.setPreferences).not.toHaveBeenCalled();
   });
 

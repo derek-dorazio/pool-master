@@ -96,10 +96,10 @@ export class AuthService {
     const normalizedUsername = normalizeUsername(username);
     const normalizedEmail = normalizeEmail(email);
     if (preferences.timezone !== undefined && !isKnownTimeZone(preferences.timezone)) {
-      throw new CodedError('TIME_ZONE_UNKNOWN', `Unknown time zone: ${preferences.timezone}.`);
+      throw new CodedError('TIME_ZONE_UNKNOWN', `Unknown time zone: ${preferences.timezone}.`, { field: 'timezone' });
     }
     if (preferences.locale !== undefined && !isKnownLocale(preferences.locale)) {
-      throw new CodedError('LOCALE_UNKNOWN', `Unknown locale: ${preferences.locale}.`);
+      throw new CodedError('LOCALE_UNKNOWN', `Unknown locale: ${preferences.locale}.`, { field: 'locale' });
     }
     this.logger?.debug({
       action: 'authService.register.start',

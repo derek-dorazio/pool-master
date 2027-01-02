@@ -21,6 +21,7 @@ describe('the email template definitions', () => {
       CONTEST_ENTRY_COMPLETED: EmailCategory.RECEIPTS,
       CONTEST_STARTED_SUMMARY: EmailCategory.LIVE_STANDINGS,
       CONTEST_ENTRY_REMINDER: EmailCategory.CONTEST_UPDATES,
+      CONTEST_ENTRY_REMINDER_SEND: EmailCategory.CONTEST_UPDATES,
       CONTEST_OPENED: EmailCategory.CONTEST_UPDATES,
       CONTEST_STANDINGS: EmailCategory.LIVE_STANDINGS,
       CONTEST_RESULTS: EmailCategory.RESULTS,
@@ -44,17 +45,18 @@ describe('the email template definitions', () => {
     });
   });
 
-  it('gives every optional email its own plan feature and leaves account, membership and root admin email to every league, so a plan can stop only the optional ones', () => {
+  it('gives every optional email its own plan feature and leaves account, membership and root admin email, and a contest\'s event moved or cancelled, to every league, so a plan can stop only the optional ones', () => {
     expect(factByCode((template) => template.planFeature)).toEqual({
       LEAGUE_MEMBER_INVITE: null,
       LEAGUE_JOIN_SUCCESS: null,
       CONTEST_ENTRY_COMPLETED: PlanFeature.EMAIL_CONTEST_ENTRY_COMPLETED,
       CONTEST_STARTED_SUMMARY: PlanFeature.EMAIL_CONTEST_STARTED_SUMMARY,
       CONTEST_ENTRY_REMINDER: PlanFeature.EMAIL_CONTEST_ENTRY_REMINDER,
+      CONTEST_ENTRY_REMINDER_SEND: PlanFeature.EMAIL_CONTEST_ENTRY_REMINDER_SEND,
       CONTEST_OPENED: PlanFeature.EMAIL_CONTEST_OPENED,
       CONTEST_STANDINGS: PlanFeature.EMAIL_CONTEST_STANDINGS,
       CONTEST_RESULTS: PlanFeature.EMAIL_CONTEST_RESULTS,
-      CONTEST_EVENT_CHANGED: PlanFeature.EMAIL_CONTEST_EVENT_CHANGED,
+      CONTEST_EVENT_CHANGED: null,
       EVENT_COMING_UP: PlanFeature.EMAIL_EVENT_COMING_UP,
       EVENT_READY_FOR_CONTESTS: PlanFeature.EMAIL_EVENT_READY_FOR_CONTESTS,
       EVENT_WEEKLY_DIGEST: PlanFeature.EMAIL_EVENT_COMING_UP,

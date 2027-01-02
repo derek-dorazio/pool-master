@@ -1,8 +1,12 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
-import { LeaguePlan, PlanFeature, PlanFeatureGroup } from '@poolmaster/contract';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { LeagueChangeRefusal, LeaguePlan, PlanFeature, PlanFeatureGroup } from '@poolmaster/contract';
 import type { ReactNode } from 'react';
 import { MemoryRouter } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
+import { buildLeague, updateLeagueDetailsData } from '@/features/leagues/test/fixtures';
+import { refusalOf } from '@/features/shared/ui';
+import { apiWrite } from '@/lib/api-writes';
 import { buildPlanEntitlements, buildPlanFeatureGroups } from '../test/fixtures';
 import { PlanCards, PlanComparisonTable, PlanLockedNotice, PlanNote, type PlanCard } from './index';
 
@@ -14,7 +18,6 @@ const FREE_EMAILS = [
   PlanFeature.EMAIL_CONTEST_OPENED,
   PlanFeature.EMAIL_CONTEST_ENTRY_COMPLETED,
   PlanFeature.EMAIL_CONTEST_RESULTS,
-  PlanFeature.EMAIL_CONTEST_EVENT_CHANGED,
 ];
 const groups = buildPlanFeatureGroups();
 const FREE: PlanCard = {
@@ -56,20 +59,20 @@ describe('PlanCards', () => {
   it('lists everything the lowest plan has: its limits, every contest type, and three or more emails as one counted line', () => {
     inApp(<PlanCards cards={[FREE]} featureGroups={groups} />);
 
-    expect(linesOn(LeaguePlan.FREE)).toEqual(['Up to 20 entries per contest', '1 sports league a year', 'Every contest type', '4 emails', 'Past years']);
+    expect(linesOn(LeaguePlan.FREE)).toEqual(['Up to 20 entries per contest', '1 sports league a year', 'Every contest type', '3 emails', 'Past years']);
   });
 
   it('lists on a higher plan only what the API says it adds, under the plan it is compared with, fewer than three of a group by name', () => {
     inApp(<PlanCards cards={[PRO]} featureGroups={groups} />);
 
     expect(screen.getByTestId('plan-card-PRO-highlights-label')).toHaveTextContent('Everything in Free, plus');
-    expect(linesOn(LeaguePlan.PRO)).toEqual(['Unlimited entries per contest', 'Entry reminder email', 'Standings email', 'League championship']);
+    expect(linesOn(LeaguePlan.PRO)).toEqual(['Unlimited entries per contest', 'Automatic reminder email', 'Standings email', 'League championship']);
   });
 
   it('counts the emails a higher plan adds as more of them', () => {
     inApp(<PlanCards cards={[{ ...PRO, plan: { ...PRO.plan, adds: { ...PRO.plan.adds, caps: [], features: FREE_EMAILS } } }]} featureGroups={groups} />);
 
-    expect(linesOn(LeaguePlan.PRO)).toEqual(['4 more emails']);
+    expect(linesOn(LeaguePlan.PRO)).toEqual(['3 more emails']);
   });
 
   it('draws each kind of action: a mark with no button, a link to its page, and a button that opens what the page holds', () => {
@@ -88,6 +91,58 @@ describe('PlanCards', () => {
     expect(opens).not.toHaveBeenCalled();
     fireEvent.click(screen.getByTestId('opens'));
     expect(opens).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('PlanCards, a card that moves the league', () => {
+  /** Two cards, the move to Premium the main one, both held when a refusal is given. */
+  function drawMoves(refusal: ReturnType<typeof refusalOf<'LeagueChangeRefusal'>>) {
+    const send = vi.fn(() => Promise.resolve(updateLeagueDetailsData(buildLeague())));
+    const write = apiWrite(() => ({ mutationFn: send }), {
+      invalidates: () => [],
+      asks: { title: () => 'Move?', confirmLabel: (request: { path: { id: string }; body: { plan: LeaguePlan } }) => `Move to ${request.body.plan}` },
+      log: { feature: 'plan-pieces-test', action: 'league.plan.move' },
+    });
+    const moves = (plan: LeaguePlan): PlanCard['action'] => ({
+      kind: 'moves', label: `To ${plan}`, action: { write, request: { path: { id: 'league-1' }, body: { plan } } }, isMain: plan === LeaguePlan.PREMIUM, refusal, testId: `to-${plan}`,
+    });
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MemoryRouter>
+          <PlanCards cards={[on(LeaguePlan.PRO, moves(LeaguePlan.PRO)), on(LeaguePlan.PREMIUM, moves(LeaguePlan.PREMIUM))]} featureGroups={groups} />
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+    return send;
+  }
+
+  it('asks first, naming its own plan on the button that goes ahead, then sends its one request', async () => {
+    const send = drawMoves(null);
+
+    fireEvent.click(screen.getByTestId('to-PREMIUM'));
+    expect(send).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Move to PREMIUM' }));
+
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
+    expect(send).toHaveBeenCalledWith({ path: { id: 'league-1' }, body: { plan: 'PREMIUM' } }, expect.anything());
+  });
+
+  it('has the yellow button only where its page says it is the main move', () => {
+    drawMoves(null);
+
+    expect(screen.getByTestId('to-PREMIUM')).toHaveAttribute('data-variant', 'primary');
+    expect(screen.getByTestId('to-PRO')).toHaveAttribute('data-variant', 'secondary');
+  });
+
+  it('is held with the API\'s reason under it, and then asks nothing and sends nothing', () => {
+    const send = drawMoves(refusalOf('LeagueChangeRefusal', LeagueChangeRefusal.LEAGUE_INACTIVE));
+
+    const held = screen.getByTestId('to-PRO');
+    expect(held).toHaveAccessibleDescription(/inactive/);
+    fireEvent.click(held);
+
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(send).not.toHaveBeenCalled();
   });
 });
 

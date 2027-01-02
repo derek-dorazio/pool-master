@@ -5,7 +5,6 @@ import {
   championshipYears,
   championshipsTitle,
   describeYearClose,
-  championshipsYearTabPaths,
   isChampionshipYearClosed,
   parseChampionshipYearParam,
 } from './championship-year';
@@ -78,15 +77,6 @@ describe('championship year', () => {
     expect([isChampionshipYearClosed(calendar, 2024), isChampionshipYearClosed(calendar, 2025), isChampionshipYearClosed(calendar, 2019), isChampionshipYearClosed(undefined, 2024)]).toEqual([true, false, false, false]);
     expect(championshipYears(calendar)).toEqual([{ year: 2026, isClosed: false }, { year: 2025, isClosed: false }, { year: 2024, isClosed: true }]);
     expect(championshipYears(undefined)).toEqual([]);
-  });
-
-  it('opens each year-based Championships tab at its own address for the year', () => {
-    expect(championshipsYearTabPaths('BIGDAWGS', 2025)).toEqual({
-      championship: '/league/BIGDAWGS/championships/2025',
-      trophies: '/league/BIGDAWGS/championships/2025/trophies',
-      race: '/league/BIGDAWGS/championships/2025/race',
-      teams: '/league/BIGDAWGS/championships/2025/teams',
-    });
   });
 
   it('reads a four-digit year from the route and nothing else', () => {

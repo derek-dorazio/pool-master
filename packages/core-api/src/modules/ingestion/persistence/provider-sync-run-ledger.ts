@@ -8,9 +8,13 @@ import { type ProviderCode,
   type JobTrigger,
   type BackgroundJobRequest,
   type ProviderSyncRun,
+  ITEM_ERRORS_KEPT,
+  ITEM_ERROR_TEXT_KEPT,
   ItemsEnd,
+  SyncWriteDisposition,
   endOfItems,
   keptItemErrors,
+  type ItemCounts,
   type BackgroundJobItemsAnswer,
   SYNC_RUN_COMPLETE,
   SYNC_RUN_COMPLETE_WITH_ITEM_ERRORS,
@@ -20,11 +24,11 @@ import { type ProviderCode,
   SYNC_RUN_START } from '@poolmaster/shared/domain';
 import type { Clock } from '../../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
-import type { ProviderSyncRunCreate, ProviderSyncRunRepository, ProviderSyncRunMoveWrite, ProviderSyncRunOfJob, UnitOfWork } from '@poolmaster/shared/db';
+import type { ProviderSyncRunCreate, ProviderSyncRunRepository, ProviderSyncRunMoveWrite, ProviderSyncRunOfJob, SyncWriteDispositionDefinitionReader, UnitOfWork } from '@poolmaster/shared/db';
 import { keepWhateverTheOutcome } from '../../../core/unit-of-work';
 import type { IngestionJobRecord } from '../core/event-feed-sync';
 import type { NormalizedSyncRequest } from '../core/sync-orchestrator';
-import { syncChangedRows, syncWriteStats, type SyncWriteDiagnostics } from '../core/sync-write-diagnostics';
+import { syncChangedRows, syncWriteStats, type FailedSyncRow, type SyncWriteDetailRow, type SyncWriteDiagnostics } from '../core/sync-write-diagnostics';
 import type { ProviderSyncFindingService } from '../findings/provider-sync-finding-service';
 import { jobDeferredUntilOf } from '../../background-jobs/job-error-type';
 
@@ -95,9 +99,19 @@ export interface SyncWriteWithItemErrors {
 export interface CompletedSyncWrite {
   outcomeCode: ProviderSyncRunOutcomeCode | null;
   stats: Record<string, number>;
+  /** The rows it read: what it did with each it used, and a FAILED row for each it could not. */
   writeDiagnostics: SyncWriteDiagnostics;
+  /**
+   * How many of the provider's rows passed their checks and went to the write, whatever came of
+   * them: one left out on purpose (nothing of ours holds it, its year is closed) was used. With the
+   * FAILED rows it decides how the run ends.
+   */
+  usedRows: number;
   details?: Record<string, unknown>;
 }
+
+/** The counts of a run that read no row: a read the provider failed. */
+const NO_ROWS: ItemCounts = { done: 0, failed: 0 };
 
 const NO_OUTCOME: ProviderSyncRunOutcome = { outcomeCode: null, errorMessage: null, stats: {}, changedCount: null, errorCount: 0 };
 
@@ -114,11 +128,13 @@ export class ProviderSyncRunLedger {
   /**
    * `findings` takes each completed run's check of its event (#1999): a field with no
    * participants, or a scores sync with no updates; and every run's outcome (#2092): a FAILED
-   * run opens its SYNC_FAILED finding, a COMPLETED one resolves it, and one that completed with
-   * item errors opens it too until item errors have a finding of their own (#4494).
+   * run opens its SYNC_FAILED finding, one that completed with item errors its SYNC_ROWS_FAILED
+   * finding (#4494), and a COMPLETED one resolves both. `dispositions` says which change rows count
+   * as failed.
    */
   constructor(
     private readonly syncRuns: Pick<ProviderSyncRunRepository, 'create' | 'createWithJob' | 'failInterrupted' | 'findByBackgroundJobIds' | 'findInProgressOfJob' | 'findManyByIds' | 'findSubmittedOfJob' | 'move'>,
+    private readonly dispositions: Pick<SyncWriteDispositionDefinitionReader, 'definitionOf'>,
     private readonly now: Clock,
     private readonly logger?: FastifyBaseLogger,
     private readonly findings?: Pick<ProviderSyncFindingService, 'checkEvent' | 'checkRunOutcome'>,
@@ -160,69 +176,78 @@ export class ProviderSyncRunLedger {
   }
 
   /**
-   * A run that finished: COMPLETED with its outcome, which resolves its SYNC_FAILED finding. A run
-   * another writer already ended (the interrupted-run sweep failed it) keeps that outcome, and its
-   * finding is left as that outcome set it.
+   * A run that finished its write, ended by its provider rows through the one rule (`endOfItems`,
+   * #4494): COMPLETED when it set none aside, COMPLETED_WITH_ITEM_ERRORS when it used some and set
+   * some aside, and FAILED when not one could be used. Answers the counts, so the run's job ends the
+   * same way. A run another writer already ended (the interrupted-run sweep failed it) keeps that
+   * outcome, and its findings are left as that outcome set them.
    */
-  async completeRun(run: ProviderSyncRunOfJob, startedAt: Date, outcome: CompletedSyncWrite): Promise<void> {
-    const { outcomeCode, stats, writeDiagnostics, details } = outcome;
+  async completeRun(run: ProviderSyncRunOfJob, startedAt: Date, outcome: CompletedSyncWrite): Promise<ItemCounts> {
+    const { stats, writeDiagnostics } = outcome;
     // What it wrote is its rows (#3283): its changed count and write stats are read off them, as a feed run's are.
-    const moved = await this.moveRun(run, {
-      move: SYNC_RUN_COMPLETE,
-      startedAt,
-      completedAt: this.now(),
-      outcomeCode,
-      errorMessage: null,
-      stats: { ...stats, ...syncWriteStats(writeDiagnostics) },
-      changedCount: syncChangedRows(writeDiagnostics),
-      errorCount: 0,
-      details: { ...details, writeDiagnostics: keepChangedRows(writeDiagnostics) },
-    });
-    if (!moved) return;
-    await this.findings?.checkRunOutcome(run, ProviderSyncRunStatus.COMPLETED);
+    const { rows } = await this.endByRows(run, startedAt, { ...outcome, stats: { ...stats, ...syncWriteStats(writeDiagnostics) } });
+    return rows;
   }
 
   /**
-   * A run that finished with items failed (#4476), ended by the one rule (`endOfItems`), which the
-   * job runner applies to the run's job too. Some done and some failed is COMPLETED_WITH_ITEM_ERRORS:
+   * Ends a run by its provider rows: how many were used, and its FAILED change rows, which are the
+   * one count of what it set aside. Answers both, and how the run ended: null when another writer
+   * had moved it first.
+   */
+  private async endByRows(run: ProviderSyncRunOfJob, startedAt: Date, ended: CompletedSyncWrite): Promise<{ rows: ItemCounts; end: ItemsEnd | null }> {
+    const { writeDiagnostics, usedRows, outcomeCode, stats, details } = ended;
+    const failedRows = writeDiagnostics.rows.filter((row): row is FailedSyncRow => this.dispositions.definitionOf(row.disposition).isFailedRow);
+    const rows = { done: usedRows, failed: failedRows.length };
+    const end = endOfItems(rows);
+    const kept = { ...details, writeDiagnostics: keepChangedRows(writeDiagnostics) };
+    if (end === ItemsEnd.FAILED) {
+      const first = failedRows.slice(0, 1).map((row) => `, the first: ${row.error}`).join('');
+      const moved = await this.failRun(run, startedAt, new Error(`Not one of the ${rows.failed} rows the provider sent could be used${first}`), { stats, details: kept, errorCount: rows.failed });
+      return { rows, end: moved ? end : null };
+    }
+    const moved = await this.moveToCompleted(run, end, { startedAt, outcomeCode, stats, changedCount: syncChangedRows(writeDiagnostics), errorCount: rows.failed, details: kept });
+    return { rows, end: moved ? end : null };
+  }
+
+  /** The move of a run whose work finished, with or without item errors, and the check of its outcome. Answers whether it moved. */
+  private async moveToCompleted(
+    run: ProviderSyncRunOfJob,
+    end: typeof ItemsEnd.COMPLETED | typeof ItemsEnd.COMPLETED_WITH_ITEM_ERRORS,
+    ended: { startedAt: Date; outcomeCode: ProviderSyncRunOutcomeCode | null; stats: Record<string, number>; changedCount: number; errorCount: number; details: Record<string, unknown> },
+  ): Promise<boolean> {
+    const withItemErrors = end === ItemsEnd.COMPLETED_WITH_ITEM_ERRORS;
+    const moved = await this.moveRun(run, { move: withItemErrors ? SYNC_RUN_COMPLETE_WITH_ITEM_ERRORS : SYNC_RUN_COMPLETE, completedAt: this.now(), errorMessage: null, ...ended });
+    if (!moved) return false;
+    if (withItemErrors) {
+      this.logger?.warn(
+        { action: 'ingestion.syncRun.completedWithItemErrors', data: { syncRunId: run.id, providerId: run.providerId, kind: run.kind, itemErrorCount: ended.errorCount } },
+        'A sync run completed with item errors',
+      );
+    }
+    await this.findings?.checkRunOutcome(run, withItemErrors ? ProviderSyncRunStatus.COMPLETED_WITH_ITEM_ERRORS : ProviderSyncRunStatus.COMPLETED, ended.errorCount);
+    return true;
+  }
+
+  /**
+   * A run in parts that finished with items failed (#4476), ended by the same rule, which the job
+   * runner applies to the run's job too. Some done and some failed is COMPLETED_WITH_ITEM_ERRORS:
    * what it wrote is kept, `errorCount` is how many items failed, and the failed items are in its
    * details (capped; the count carries the rest). Not one done is FAILED, as `failRun` fails a run,
    * of the first failed item's error. Answers the end, so the run's job reports the same one.
    */
   async endRunWithItemErrors(run: ProviderSyncRunOfJob, startedAt: Date, write: SyncWriteWithItemErrors): Promise<ItemsEnd> {
-    const { stats, writeDiagnostics, details, items } = write;
+    const { writeDiagnostics, items } = write;
     const end = endOfItems({ done: items.done, failed: items.failed.length });
-    if (end === ItemsEnd.COMPLETED) {
-      await this.completeRun(run, startedAt, { outcomeCode: null, stats, writeDiagnostics, details });
-      return end;
-    }
-    const kept = { ...details, ...keptItemErrors(items.failed) };
+    const stats = { ...write.stats, ...syncWriteStats(writeDiagnostics) };
+    const details = { ...write.details, ...(items.failed.length > 0 && keptItemErrors(items.failed)) };
     if (end === ItemsEnd.FAILED) {
-      await this.failRun(run, startedAt, write.cause, {
-        stats: { ...stats, ...syncWriteStats(writeDiagnostics) },
-        details: kept,
-        errorCount: items.failed.length,
-        ...(write.errorCode !== undefined && { errorCode: write.errorCode }),
-      });
+      await this.failRun(run, startedAt, write.cause, { stats, details, errorCount: items.failed.length, ...(write.errorCode !== undefined && { errorCode: write.errorCode }) });
       return end;
     }
-    const moved = await this.moveRun(run, {
-      move: SYNC_RUN_COMPLETE_WITH_ITEM_ERRORS,
-      startedAt,
-      completedAt: this.now(),
-      outcomeCode: null,
-      errorMessage: null,
-      stats: { ...stats, ...syncWriteStats(writeDiagnostics) },
-      changedCount: syncChangedRows(writeDiagnostics),
-      errorCount: items.failed.length,
-      details: { ...kept, writeDiagnostics: keepChangedRows(writeDiagnostics) },
+    await this.moveToCompleted(run, end, {
+      startedAt, outcomeCode: null, stats, changedCount: syncChangedRows(writeDiagnostics), errorCount: items.failed.length,
+      details: { ...details, writeDiagnostics: keepChangedRows(writeDiagnostics) },
     });
-    if (!moved) return end;
-    this.logger?.warn(
-      { action: 'ingestion.syncRun.completedWithItemErrors', data: { syncRunId: run.id, providerId: run.providerId, kind: run.kind, itemErrorCount: items.failed.length } },
-      'A sync run completed with item errors',
-    );
-    await this.findings?.checkRunOutcome(run, ProviderSyncRunStatus.COMPLETED_WITH_ITEM_ERRORS);
     return end;
   }
 
@@ -248,15 +273,16 @@ export class ProviderSyncRunLedger {
    * counted, and opens its SYNC_FAILED finding. A run whose outcome cannot be written is left as it
    * was, and `SyncRunOutcomeUnrecordedError` says so (#1445), so the job fails and its retry marks it.
    * A run another writer already ended keeps that outcome, and its finding is left as it was.
+   * Answers whether it marked the run FAILED.
    */
-  async failRun(run: ProviderSyncRunOfJob, startedAt: Date | null, error: unknown, failure: RunFailure = {}): Promise<void> {
+  async failRun(run: ProviderSyncRunOfJob, startedAt: Date | null, error: unknown, failure: RunFailure = {}): Promise<boolean> {
     if (jobDeferredUntilOf(error) !== null) {
       try {
         await this.deferRun(run, error);
       } catch (recordError) {
         throw new SyncRunOutcomeUnrecordedError(run.id, recordError);
       }
-      return;
+      return false;
     }
     let moved: boolean;
     try {
@@ -277,12 +303,13 @@ export class ProviderSyncRunLedger {
     } catch (recordError) {
       throw new SyncRunOutcomeUnrecordedError(run.id, recordError);
     }
-    if (!moved) return;
+    if (!moved) return false;
     this.logger?.error(
       { syncRunId: run.id, providerId: run.providerId, sport: run.sport, kind: run.kind, error: toJsonSafeErrorPayload(error) },
       'Provider sync feed run failed unexpectedly.',
     );
     await this.findings?.checkRunOutcome(run, ProviderSyncRunStatus.FAILED);
+    return true;
   }
 
   /** Puts a run the provider turned away back to SUBMITTED, as it was before the try began. */
@@ -350,34 +377,45 @@ export class ProviderSyncRunLedger {
   }
 
   /**
-   * Records what a started run's feed did: COMPLETED with its rows, or FAILED where the feed's own
-   * record says so, then the run's findings (its outcome, and its event's check when it completed).
-   * A run another writer ended while the feed ran keeps that outcome, with no finding checked.
-   * A record that cannot be written throws: its caller fails the run, after its unit of work has
-   * rolled back where it wrote in one.
+   * Records what a started run's feed did: ended by its provider rows, as `completeRun` ends a run,
+   * or FAILED where the feed's own record says so, then the run's findings (its outcome, and its
+   * event's check when it finished). A run another writer ended while the feed ran keeps that
+   * outcome, with no finding checked. A record that cannot be written throws: its caller fails the
+   * run, after its unit of work has rolled back where it wrote in one. Answers the rows it used and
+   * could not, so the run's job ends the same way.
    */
-  async recordFeedRun(syncRun: ProviderSyncRunOfJob, startedAt: Date, job: IngestionJobRecord): Promise<void> {
-    const recorded = await this.moveRun(syncRun, {
-      ...completedOutcome(job),
-      startedAt,
-      completedAt: this.now(),
-      details: {
-        providerPayload: job.providerPayload ?? uncapturedProviderPayload(syncRun.kind),
-        jobPayload: toSerializableJob(job),
-        // A failed run's rows are not a write set anyone can trust (see `failFeedRun`).
-        ...(job.status !== IngestionJobStatus.FAILED && { writeDiagnostics: keepChangedRows(job.writeDiagnostics) }),
-      },
-    });
-    if (!recorded) return;
+  async recordFeedRun(syncRun: ProviderSyncRunOfJob, startedAt: Date, job: IngestionJobRecord): Promise<ItemCounts> {
+    const details = {
+      providerPayload: job.providerPayload ?? uncapturedProviderPayload(syncRun.kind),
+      jobPayload: toSerializableJob(job),
+    };
     const logEntry = { syncRunId: syncRun.id, providerId: syncRun.providerId, sport: syncRun.sport, kind: syncRun.kind, job: toSerializableJob(job) };
     if (job.status === IngestionJobStatus.FAILED) {
-      this.logger?.error(logEntry, 'Provider sync feed run failed.');
-      await this.findings?.checkRunOutcome(syncRun, ProviderSyncRunStatus.FAILED);
-    } else {
+      const recorded = await this.moveRun(syncRun, {
+        move: SYNC_RUN_FAIL,
+        startedAt,
+        completedAt: this.now(),
+        outcomeCode: null,
+        errorMessage: job.errorLog[0]?.error ?? 'Unknown ingestion failure',
+        stats: job.stats ?? {},
+        changedCount: null,
+        errorCount: Math.max(job.errors, 1),
+        // A failed run's rows are not a write set anyone can trust (see `failFeedRun`).
+        details,
+      });
+      if (recorded) {
+        this.logger?.error(logEntry, 'Provider sync feed run failed.');
+        await this.findings?.checkRunOutcome(syncRun, ProviderSyncRunStatus.FAILED);
+      }
+      return NO_ROWS;
+    }
+    const { rows, end } = await this.endByRows(syncRun, startedAt, { outcomeCode: null, stats: job.stats ?? {}, writeDiagnostics: job.writeDiagnostics, usedRows: job.usedRows, details });
+    // A feed none of whose rows could be used says nothing of whether the event has a field or scores.
+    if (end !== null && end !== ItemsEnd.FAILED) {
       this.logger?.info(logEntry, 'Provider sync feed run completed.');
-      await this.findings?.checkRunOutcome(syncRun, ProviderSyncRunStatus.COMPLETED);
       await this.checkEvent(syncRun, job);
     }
+    return rows;
   }
 
   /**
@@ -465,19 +503,6 @@ export class ProviderSyncRunLedger {
   }
 }
 
-/** The outcome of a run whose feed answered: COMPLETED with what it changed, or FAILED as the feed's job failed. */
-function completedOutcome(job: IngestionJobRecord): ProviderSyncRunMoveWrite {
-  const failed = job.status === IngestionJobStatus.FAILED;
-  return {
-    move: failed ? SYNC_RUN_FAIL : SYNC_RUN_COMPLETE,
-    outcomeCode: null,
-    errorMessage: failed ? job.errorLog[0]?.error ?? 'Unknown ingestion failure' : null,
-    stats: job.stats ?? {},
-    changedCount: failed ? null : syncChangedRows(job.writeDiagnostics),
-    errorCount: failed ? Math.max(job.errors, 1) : job.errors,
-  };
-}
-
 /** The provider payload a run records until the provider call captures the raw one. */
 function uncapturedProviderPayload(kind: ProviderSyncKind): Record<string, unknown> | undefined {
   // A league's EVENTS sync calls no event feed, so it has no payload to capture.
@@ -491,12 +516,19 @@ function uncapturedProviderPayload(kind: ProviderSyncKind): Record<string, unkno
 /**
  * The write diagnostics a run stores (#1174): the summary still counts every row, but only the
  * rows a sync changed, or could not match (#3283), are kept. A live tick over an unchanged field would
- * otherwise store one row per golfer every few minutes.
+ * otherwise store one row per golfer every few minutes. Its FAILED rows are capped and their text
+ * cut (#4494), so one bad feed cannot write a megabyte row: the run's `errorCount` carries the rest.
  */
 function keepChangedRows(diagnostics: SyncWriteDiagnostics): SyncWriteDiagnostics {
+  let failedKept = 0;
   return {
     summary: diagnostics.summary,
-    rows: diagnostics.rows.filter((row) => row.disposition !== 'UNCHANGED'),
+    rows: diagnostics.rows.flatMap((row): SyncWriteDetailRow[] => {
+      if (row.disposition === SyncWriteDisposition.UNCHANGED) return [];
+      if (row.disposition !== SyncWriteDisposition.FAILED) return [row];
+      failedKept += 1;
+      return failedKept > ITEM_ERRORS_KEPT ? [] : [{ ...row, error: row.error.slice(0, ITEM_ERROR_TEXT_KEPT) }];
+    }),
   };
 }
 
@@ -597,7 +629,7 @@ export interface MarkedFeedRun extends StartedRun {
   /** As `MarkedRun.fail`: for a feed that threw (the provider turned it away for now, or its write failed). */
   fail(error: unknown): Promise<void>;
   /** Records, at once, the FAILED record of a read the provider failed: nothing was written for it. */
-  failedReading(job: IngestionJobRecord): Promise<void>;
+  failedReading(job: IngestionJobRecord): Promise<unknown>;
 }
 
 /**

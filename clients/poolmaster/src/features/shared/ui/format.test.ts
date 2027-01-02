@@ -5,6 +5,8 @@ import {
   formatScoredPoints,
   formatEntryInitials,
   formatMoneyCents,
+  formatMoneyTyped,
+  formatMoneyTypedWithMark,
   formatNumber,
   formatNumberList,
   formatAndList,
@@ -87,6 +89,13 @@ describe('formatCupPointsCount', () => {
   it('says one point in the singular and any other amount in the plural', () => {
     expect([formatCupPointsCount(10, 'en-US'), formatCupPointsCount(15, 'en-US'), formatCupPointsCount(0, 'en-US'), formatCupPointsCount(12345, 'en-DE')])
       .toEqual(['1 point', '1.5 points', '0 points', '1.234,5 points']);
+  });
+});
+
+describe('formatMoneyTyped', () => {
+  it('always writes both digits of cents, with the mark only where the box does not draw its own', () => {
+    expect([formatMoneyTyped(0), formatMoneyTyped(2500), formatMoneyTyped(125_050)]).toEqual(['0.00', '25.00', '1,250.50']);
+    expect([formatMoneyTypedWithMark(500), formatMoneyTypedWithMark(200_000)]).toEqual(['$5.00', '$2,000.00']);
   });
 });
 

@@ -27,6 +27,8 @@ const PLANS = explicitOrderValues(LeaguePlanOrder).map((plan) => ({ value: plan,
 export function CustomerLeagueDialog({ leagueId, onClose }: { leagueId: string; onClose: () => void }) {
   const { data: league } = useQuery({
     ...listCustomerLeaguesOptions(),
+    // The list beside the form has just read every one; opening a row does not read them all again.
+    staleTime: Number.POSITIVE_INFINITY,
     select: ({ leagues }) => leagues.find(({ id }) => id === leagueId),
   });
   if (league === undefined) return null;

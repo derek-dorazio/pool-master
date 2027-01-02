@@ -101,6 +101,8 @@ export const actionOf = {
   create(given: Line & Place & { label: string; spokenName?: string }): ActionData {
     return new ActionData({
       label: given.spokenName ?? given.label,
+      words: given.spokenName === undefined ? undefined : given.label,
+      isOpen: given.isOpen,
       testId: given.testId,
       apiAction: given.apiAction,
       tone: "default",

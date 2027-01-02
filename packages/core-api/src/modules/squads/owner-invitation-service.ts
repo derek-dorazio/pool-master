@@ -137,10 +137,12 @@ export class SquadOwnerInvitationService {
     const now = this.now();
     const normalizedEmail = normalizeInviteEmail(input.email);
     const actorUserId = input.actor.userId;
-    await this.requireActiveLeague(input.leagueId);
-    const squad = await this.requireActiveSquad(input.leagueId, input.squadId);
     // Every send of the league's invitations takes turns on its row lock, so the day's limit counts them all (#4628).
     await this.membershipRepo.lockLeague(input.leagueId);
+    // Read behind the lock, which an inactivate of the league or the team takes too: one that went
+    // first has revoked the team's invitations, and a new one would outlive it (#4627).
+    await this.requireActiveLeague(input.leagueId);
+    const squad = await this.requireActiveSquad(input.leagueId, input.squadId);
 
     const duplicate = await this.invitationRepo.findPendingByLeagueAndEmail(
       input.leagueId,

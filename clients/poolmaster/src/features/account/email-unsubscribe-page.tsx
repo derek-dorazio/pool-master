@@ -4,7 +4,7 @@ import { enumLabel, displayString } from '@poolmaster/contract/display-strings';
 import { pathTo } from '@/features/app-shell/navigation/pages';
 import { unsubscribeFromEmailMutation, type UnsubscribeFromEmailResponse } from '@/lib/api';
 import { apiStep, useWrite } from '@/lib/api-writes';
-import { extractErrorMessage, hasErrorCode } from '@/lib/errors';
+import { extractErrorMessage, isDeadLink } from '@/lib/errors';
 import { Button, LinkButton, Notice, StatusPage } from '@/features/shared/ui';
 import { ownEmailPreferenceReads } from './email-preferences';
 
@@ -34,7 +34,7 @@ export function EmailUnsubscribePage() {
     if (outcome.saved) setStopped(outcome.answer);
   };
 
-  if (!token || hasErrorCode(unsubscribe.error, 'EMAIL_UNSUBSCRIBE_LINK_INVALID')) {
+  if (!token || isDeadLink(unsubscribe.error)) {
     return (
       <StatusPage
         action={<LinkButton to={pathTo('myAccountEmails')} variant="secondary">{displayString('page.account.emailUnsubscribeEmailNotifications')}</LinkButton>}

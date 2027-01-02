@@ -698,11 +698,11 @@ export class UserService {
 function assertKnownDisplayPreferences(preferences: { timezone?: string | null; locale?: string | null }): void {
   const timezone = preferences.timezone?.trim();
   if (timezone && !isKnownTimeZone(timezone)) {
-    throw new CodedError('TIME_ZONE_UNKNOWN', `Unknown time zone: ${timezone}.`);
+    throw new CodedError('TIME_ZONE_UNKNOWN', `Unknown time zone: ${timezone}.`, { field: 'timezone' });
   }
   const locale = preferences.locale?.trim();
   if (locale && !isKnownLocale(locale)) {
-    throw new CodedError('LOCALE_UNKNOWN', `Unknown locale: ${locale}.`);
+    throw new CodedError('LOCALE_UNKNOWN', `Unknown locale: ${locale}.`, { field: 'locale' });
   }
 }
 

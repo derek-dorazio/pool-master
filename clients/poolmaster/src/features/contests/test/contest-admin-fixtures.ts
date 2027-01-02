@@ -12,9 +12,12 @@ import type {
   MyContestEntryListResponse,
   MyContestEntrySummaryDto,
   ContestManagementDetailDto,
-  ContestOfferingDto,
   ContestOfferingEventDto,
   ContestSportEventDto,
+  CreateContestSetUpPresetDto,
+  CreateContestSetUpResponse,
+  CreateContestSetUpStartDto,
+  CreateContestSetUpTypeDto,
   EffectiveTierDto,
   ErrorEnvelope,
   SelectionStateResponse,
@@ -233,6 +236,7 @@ export function buildContest(overrides: Partial<ContestDetailDto> = {}): Contest
     // As the API answers them for the contest's status (#4386).
     canOpen: status === 'DRAFT',
     canDelete: status === 'DRAFT',
+    isBeingSetUp: status === 'DRAFT',
     resultsShown: status === 'ACTIVE' || status === 'COMPLETED',
     historyYear: status === 'COMPLETED' ? championshipYear : null,
     membersPick: true,
@@ -260,6 +264,7 @@ export function buildContest(overrides: Partial<ContestDetailDto> = {}): Contest
     entryReminder: null,
     isPickingOver: false,
     myEntryIds: [],
+    myFinishes: [],
     endsAt: null,
     createdAt: '2026-04-01T00:00:00.000Z',
     updatedAt: '2026-04-01T00:00:00.000Z',
@@ -338,6 +343,7 @@ export function buildContestEntry(overrides: Partial<ContestEntryDetailDto> = {}
     contestId: 'contest-1',
     squad: { id: 'team-1', name: 'Team One' },
     currentPick: null,
+    currentSlotStatus: null,
     name: 'Entry 1',
     slots: [{ contestSeasonSlotId: 'contest-slot-event-1', status: 'SUBMITTED', editRefusal: 'LOCKED' as const }],
     shownSlotId: 'contest-slot-event-1',
@@ -346,16 +352,15 @@ export function buildContestEntry(overrides: Partial<ContestEntryDetailDto> = {}
     picksCount: 6,
     createdAt: '2026-04-02T00:00:00.000Z',
     updatedAt: '2026-04-02T00:00:00.000Z',
-    participants: [],
+    lineups: [],
     lineupValue: null,
-    spends: [],
     ...overrides,
   };
 }
 
 /** An entry as the contest's entry list answers it: its name and its team, nothing it holds. */
 export function buildContestEntrySummary(overrides: Partial<ContestEntrySummaryDto> = {}): ContestEntrySummaryDto {
-  return { id: 'entry-1', name: 'Entry 1', squad: { id: 'team-1', name: 'Team One' }, currentPick: null, ...overrides };
+  return { id: 'entry-1', name: 'Entry 1', squad: { id: 'team-1', name: 'Team One' }, currentPick: null, currentSlotStatus: null, ...overrides };
 }
 
 /** A contest's room as the commissioner reads it, no entry named: what the draw state comes from. */
@@ -386,88 +391,102 @@ type MockRead = ((options: Record<string, unknown>) => unknown) | undefined;
 type ServedEvent = Pick<SportEventDto, 'id' | 'name' | 'weekName' | 'sport' | 'sportLeagueId' | 'slotDefinitionIds' | 'contestOpenings' | 'startDate'> & Partial<Pick<SportEventDto, 'championshipYear' | 'salaryCap' | 'readinessStatus'>> & { endDate?: string | null };
 type ServedTemplate = Pick<ContestConfigTemplateDto, 'id' | 'contestType' | 'sportLeagueId'>;
 
+type SetUpEvent = Pick<ServedEvent, 'id' | 'name' | 'weekName' | 'startDate'> & { endDate?: string | null };
+
 /**
- * An offering (#2020) of the template on the event, as the API sends it: covering the event as one
- * slot named for the event, and suggesting the event's name and the contest type.
+ * A start a contest of the type can be set up from on the event, as the API sends it (#4569):
+ * covering the event as one slot named for the event, and suggesting the event's name and the
+ * contest type.
  */
-export function offeringFixture(
-  event: Pick<ServedEvent, 'id' | 'name' | 'weekName' | 'startDate'> & { endDate?: string | null },
-  template: ServedTemplate,
-  opening: typeof ContestOpening.OPEN | typeof ContestOpening.NOT_YET = ContestOpening.OPEN,
-): ContestOfferingDto {
+export function setUpStartFixture(event: SetUpEvent, contestType: ContestType, overrides: Partial<CreateContestSetUpStartDto> = {}): CreateContestSetUpStartDto {
   return {
-    templateId: template.id,
-    contestType: template.contestType,
-    sportLeagueId: template.sportLeagueId,
-    sportLeagueSeasonId: 'season-current',
-    sportEventId: event.id,
     startingSlotId: `season-slot-${event.id}`,
     seasonSlotIds: [`season-slot-${event.id}`],
     label: eventNameLabel(event),
-    suggestedName: `${eventNameLabel(event)} ${formatContestTypeName(template.contestType)}`,
+    suggestedName: `${eventNameLabel(event)} ${formatContestTypeName(contestType)}`,
     startsAt: event.startDate,
     endsAt: event.endDate ?? null,
-    opening,
-    // A not-yet offering waits for its event's release unless a test says otherwise.
-    openingReason: opening === ContestOpening.OPEN ? null : ContestOpeningReason.EVENT_NOT_RELEASED,
-    // Its contest type's one offering, needing a game where it is a squares contest's, with a preview and no tiers stated, unless a test says otherwise.
-    isDefault: opening === ContestOpening.OPEN,
-    needsGame: template.contestType === ContestType.SQUARES,
-    previewRefusal: null,
-    tierSet: null,
-    // Nobody counted unless a test says so.
+    // Nobody counted, no tiers stated and no contest running on it unless a test says so.
     participantCount: null,
-    // The league runs no contest of it unless a test says so.
-    existingContestId: null,
+    tierSet: null,
     sameFormatRunning: [],
+    ...overrides,
   };
 }
 
+/** A preset a contest of the type can be set up from, with these starts, as the API sends it (#4569). */
+export function setUpPresetFixture(template: ServedTemplate, starts: CreateContestSetUpStartDto[]): CreateContestSetUpPresetDto {
+  return { templateId: template.id, templateKey: template.id, name: template.id, description: '', isDefault: false, starts };
+}
+
 /**
- * A league's offerings on one event (#2020, #3960) as the API would answer them for the events and
- * templates a test serves: each template its event's slot read returns, while the event opens to
- * its contest type now or later. Read through the mocks' own implementations, so deriving them
- * records no call of either. Each offering covers its event as one slot named for the event, and
- * suggests the event's name and the contest type. The event is the offerings read's own
- * (`asked`, `{ query: { sportEventId } }`), looked for in each of the sports' event lists, which
+ * A contest type on Set up as the API sends it (#4569): one a contest can be set up of, needing a
+ * game where it is squares, with a preview and no contest running, unless a test says otherwise.
+ * A test of one that waits names its `setUpRefusal` and no presets.
+ */
+export function setUpTypeFixture(contestType: ContestType, presets: CreateContestSetUpPresetDto[], overrides: Partial<CreateContestSetUpTypeDto> = {}): CreateContestSetUpTypeDto {
+  return {
+    contestType,
+    setUpRefusal: null,
+    existingContestId: null,
+    needsGame: contestType === ContestType.SQUARES,
+    previewRefusal: null,
+    presets,
+    ...overrides,
+  };
+}
+
+/** What a contest type waits for on a served event, as the API answers it, or null when a contest of it can be set up now. */
+function setUpRefusalOf(event: ServedEvent, contestType: ContestType, opening: ContestOpening): ContestOpeningReason | null {
+  if (opening === ContestOpening.NOT_YET) return ContestOpeningReason.EVENT_NOT_RELEASED;
+  // As the API answers it (#4378): a budget contest waits for its event's prices.
+  return contestType === ContestType.BUDGET_PICK && event.salaryCap === null ? ContestOpeningReason.FIELD_NOT_PRICED : null;
+}
+
+/**
+ * What a league can set up on one event (#2020, #3960, #4569) as the API would answer it for the
+ * events and templates a test serves: a type for each template its event's slot read returns, while
+ * the event opens to that type now or later. Read through the mocks' own implementations, so
+ * deriving them records no call of either. The event is the read's own (`asked`,
+ * `{ query: { sportEventId } }`), looked for in each of the sports' event lists, which
  * `eventSource` answers by sport: a test's own events, not an API read.
  */
-export async function offeringsServedFrom(
+export async function setUpServedFrom(
   { eventSource, listTemplates, sports, asked }: {
     eventSource: MockRead;
     listTemplates: MockRead;
     sports: readonly SportEventDto['sport'][];
-    /** The offerings read's options, `{ query: { sportEventId } }`: the one event served. */
+    /** The set up read's options, `{ query: { sportEventId } }`: the one event served. */
     asked: unknown;
   },
-): Promise<{ data: { offerings: ContestOfferingDto[]; event: ContestOfferingEventDto } & CheckTimes }> {
+): Promise<{ data: CreateContestSetUpResponse }> {
   const sportEventId = (asked as { query: { sportEventId: string } }).query.sportEventId;
   const event = await servedEvent({ eventSource, sports, sportEventId });
-  const offerings: ContestOfferingDto[] = [];
+  const types = new Map<ContestType, CreateContestSetUpTypeDto>();
   if (event !== undefined) {
     const read = await listTemplates?.({ query: { sportLeagueId: event.sportLeagueId, slotDefinitionIds: event.slotDefinitionIds } }) as { data?: { templates?: ServedTemplate[] } } | undefined;
     // A template is one sport league's, and offered only on its own league's events: a test event
     // that names its league takes only that league's templates.
     for (const template of (read?.data?.templates ?? []).filter((each) => (event.sportLeagueId as string | undefined) === undefined || each.sportLeagueId === event.sportLeagueId)) {
-      const opening = event.contestOpenings.find((row) => row.contestType === template.contestType);
-      if (opening === undefined || opening.opening === ContestOpening.CLOSED) continue;
-      // As the API answers it (#4378): a budget contest waits for its event's prices.
-      offerings.push(opening.opening === ContestOpening.OPEN && template.contestType === ContestType.BUDGET_PICK && event.salaryCap === null
-        ? { ...offeringFixture(event, template, ContestOpening.NOT_YET), openingReason: ContestOpeningReason.FIELD_NOT_PRICED }
-        : offeringFixture(event, template, opening.opening));
+      const { contestType } = template;
+      const row = event.contestOpenings.find((each) => each.contestType === contestType);
+      if (row === undefined || row.opening === ContestOpening.CLOSED) continue;
+      const setUpRefusal = setUpRefusalOf(event, contestType, row.opening);
+      const presets = setUpRefusal === null ? [setUpPresetFixture(template, [setUpStartFixture(event, contestType)])] : [];
+      types.set(contestType, setUpTypeFixture(contestType, [...(types.get(contestType)?.presets ?? []), ...presets], { setUpRefusal }));
     }
   }
-  return { data: { ...OFFERINGS_ANSWERED, offerings, event: offeringEventFixture(sportEventId, event) } };
+  return { data: { ...SET_UP_ANSWERED, contestTypes: [...types.values()], event: setUpEventFixture(sportEventId, event) } };
 }
 
-/** When an offerings answer was made, before any event the fixtures serve, with nothing ahead to ask again for. */
-export const OFFERINGS_ANSWERED: CheckTimes = { answeredAt: '2026-04-01T12:00:00.000Z', checkAgainAt: null };
+/** When a set up answer was made, before any event the fixtures serve, with nothing ahead to ask again for. */
+export const SET_UP_ANSWERED: CheckTimes = { answeredAt: '2026-04-01T12:00:00.000Z', checkAgainAt: null };
 
 /**
- * The event as the offerings read names it (#3960): the served event's name, sport, start and year,
+ * The event as the set up read names it (#3960): the served event's name, sport, start and year,
  * started only once its readiness says so. An event no list serves gets a placeholder name.
  */
-export function offeringEventFixture(sportEventId: string, event: ServedEvent | undefined, overrides: Partial<ContestOfferingEventDto> = {}): ContestOfferingEventDto {
+export function setUpEventFixture(sportEventId: string, event: ServedEvent | undefined, overrides: Partial<ContestOfferingEventDto> = {}): ContestOfferingEventDto {
   return {
     sportEventId,
     name: event?.name ?? `Event ${sportEventId}`,

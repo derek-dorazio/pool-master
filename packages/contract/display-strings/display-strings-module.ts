@@ -59,6 +59,7 @@ export type SharedEnums = {
   LeagueDeleteRefusal: Enums.LeagueDeleteRefusal;
   AccountDeleteRefusal: Enums.AccountDeleteRefusal;
   InvitationSendRefusal: Enums.InvitationSendRefusal;
+  SlotWindowRefusal: Enums.SlotWindowRefusal;
   SquadChangeRefusal: Enums.SquadChangeRefusal;
   SlotPicksRefusal: Enums.SlotPicksRefusal;
   PicksSubmitRefusal: Enums.PicksSubmitRefusal;
@@ -95,6 +96,7 @@ export type SharedEnums = {
   ProviderSyncRunOutcomeCode: Enums.ProviderSyncRunOutcomeCode;
   ProviderSyncKind: Enums.ProviderSyncKind;
   SyncWriteDisposition: Enums.SyncWriteDisposition;
+  SyncRowFailureReason: Enums.SyncRowFailureReason;
   SyncWriteSubject: Enums.SyncWriteSubject;
   ProviderSyncStart: Enums.ProviderSyncStart;
   SyncSeasonState: Enums.SyncSeasonState;

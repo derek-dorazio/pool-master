@@ -39,7 +39,20 @@ type Story = StoryObj<typeof meta>;
 
 /** Title and fact line: the shape almost every page uses. */
 export const WithFacts: Story = {
-  args: { facts: [{ kind: "text", text: "Weekend Warriors" }, { kind: "text", text: "3 active contests" }] },
+  args: { facts: [{ kind: "text", text: "Weekend Warriors" }, { kind: "text", text: "3 active contests" }, { kind: "date", value: "2027-01-09" }] },
+};
+
+/** A time counted down among the facts, and beside it one that has passed: it takes no room and no dot. */
+export const WithTimeLeft: Story = {
+  args: {
+    title: "Masters Pick 6",
+    facts: [
+      { kind: "text", text: "Tiered" },
+      { kind: "timeUntil", asOf: { answeredAt: "2027-04-05T22:35:00.000Z", receivedAt: Date.now() }, label: "Entries close in", until: "2027-04-08T12:35:30.000Z" },
+      { kind: "timeUntil", asOf: { answeredAt: "2027-04-05T22:35:00.000Z", receivedAt: Date.now() }, label: "Opens in", until: "2027-04-01T12:00:00.000Z" },
+      { kind: "text", text: "12 entered" },
+    ],
+  },
 };
 
 /** The status slot at the far right of the first line: Live, Final or a count. */

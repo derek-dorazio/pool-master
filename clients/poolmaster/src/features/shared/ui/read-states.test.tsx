@@ -34,6 +34,23 @@ describe("QueryState", () => {
     expect(failedRefetch).toHaveBeenCalledTimes(1);
   });
 
+  it("says the given not-found words, with no Try again, when the API answers that the thing is not there", () => {
+    render(
+      <QueryState notFound="This entry has no results." query={{ data: undefined, isError: true, error: refusedByTheApi("NOT_FOUND"), refetch }} testId="standing">
+        {renderRows}
+      </QueryState>,
+    );
+
+    expect(screen.getByTestId("standing-error")).toHaveTextContent("This entry has no results.");
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  });
+
+  it("keeps its own words for a refusal other than not found, whatever the not-found words are", () => {
+    render(<QueryState notFound="This entry has no results." query={{ data: undefined, isError: true, error: refusedByTheApi("NO_ACCESS"), refetch }}>{renderRows}</QueryState>);
+
+    expect(screen.queryByText("This entry has no results.")).not.toBeInTheDocument();
+  });
+
   it("says the shared failure words when the page gives none", () => {
     render(<QueryState query={{ data: undefined, isError: true, error: new Error("Failed to fetch"), refetch }}>{renderRows}</QueryState>);
 

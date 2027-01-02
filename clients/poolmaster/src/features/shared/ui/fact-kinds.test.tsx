@@ -4,12 +4,15 @@ import { MemoryRouter } from "react-router";
 import { describe, expect, it } from "vitest";
 import { DisplayPreferencesContext } from "./display-preferences";
 import { FactValue, type Fact } from "./fact-kinds";
+import { LinedUpDates } from "./lined-up-dates";
 
 /** The fact as a member in US Eastern reads it. */
-function textOf(fact: Fact) {
+function textOf(fact: Fact, isLinedUp = false) {
   const { container, unmount } = render(
     <DisplayPreferencesContext.Provider value={{ timeZone: "America/New_York", locale: "en-US", hour12: undefined }}>
-      <MemoryRouter><FactValue fact={fact} /></MemoryRouter>
+      <MemoryRouter>
+        <LinedUpDates.Provider value={isLinedUp}><FactValue fact={fact} /></LinedUpDates.Provider>
+      </MemoryRouter>
     </DisplayPreferencesContext.Provider>,
   );
   const { textContent } = container;
@@ -34,6 +37,15 @@ describe("FactValue, away from any table", () => {
     expect(screen.getByRole("link", { name: /How to Play/ })).toHaveAttribute("href", "/how-to-play");
   });
 
+  it("counts down from the API's clock after its words, and writes nothing, words included, once the time has passed or before the API has answered", () => {
+    const until = "2027-04-08T12:35:30.000Z";
+    const answered = (answeredAt: string) => ({ answeredAt, receivedAt: Date.now() });
+    const fact = { kind: "timeUntil", label: "Entries close in", until } as const;
+    expect(textOf({ ...fact, asOf: answered("2027-04-05T22:35:00.000Z") })).toMatch(/^Entries close in 2d 14h/);
+    expect(textOf({ ...fact, asOf: answered("2027-04-08T12:35:30.000Z") })).toBe("");
+    expect(textOf({ ...fact, asOf: null })).toBe("");
+  });
+
   it("writes a labelled date with its day and time, unless it says to show only the month", () => {
     const value = "2027-02-01T02:00:00.000Z";
 
@@ -52,13 +64,22 @@ describe("FactValue, away from any table", () => {
   });
 
   it("writes a date in the member's zone, with the time only where it is asked for, and its own words for none", () => {
-    expect(textOf({ kind: "date", value: "2027-03-06T02:04:00.000Z" })).toBe("Mar 05, 2027");
-    expect(textOf({ kind: "datetime", value: "2027-03-06T02:04:00.000Z" })).toMatch(/^Mar 05, 2027, 09:04\sPM$/);
+    expect(textOf({ kind: "date", value: "2027-03-06T02:04:00.000Z" })).toBe("Mar 5, 2027");
+    expect(textOf({ kind: "datetime", value: "2027-03-06T02:04:00.000Z" })).toMatch(/^Mar 5, 2027, 9:04\sPM EST$/);
     expect(textOf({ kind: "date", blank: "Never", value: null })).toBe("Never");
   });
 
+  it("writes a date's day and time as the labelled date beside it does, and pads both only in a grid, in a name's line under it too", () => {
+    const value = "2027-03-06T02:04:00.000Z";
+    expect(`Closes ${textOf({ kind: "datetime", value })}`).toBe(textOf({ kind: "labelledDate", label: "Closes", value }));
+
+    const named: Fact = { kind: "name", name: "Spring Cup, ", detail: { kind: "date", value } };
+    expect(textOf(named)).toBe("Spring Cup, Mar 5, 2027");
+    expect(textOf(named, true)).toBe("Spring Cup, Mar 05, 2027");
+  });
+
   it("writes a range's open end as …, and its own words when both ends are open", () => {
-    expect(textOf({ kind: "dateRange", value: { start: "2027-03-05", end: null } })).toBe("Mar 05, 2027 – …");
+    expect(textOf({ kind: "dateRange", value: { start: "2027-03-05", end: null } })).toBe("Mar 5, 2027 – …");
     expect(textOf({ kind: "dateRange", blank: "Any time", value: { start: null, end: null } })).toBe("Any time");
   });
 
@@ -77,6 +98,26 @@ describe("FactValue, away from any table", () => {
 
     expect(screen.getByTestId("team")).toHaveTextContent("1Duke");
     expect(screen.getByTestId("team")).toHaveAttribute("data-mark", mark);
+  });
+
+  it.each([
+    [2, "▲2", "Up 2 places"],
+    [-1, "▼1", "Down 1 place"],
+    [0, "–", "No change"],
+    [null, "–", "No movement yet"],
+  ])("draws a movement of %s as %s, which a screen reader does not hear, and says \"%s\" to it instead", (places, mark, words) => {
+    render(<FactValue fact={{ kind: "movement", places }} />);
+
+    expect(screen.getByText(mark)).toHaveAttribute("aria-hidden", "true");
+    expect(screen.getByText(words)).toHaveClass("sr-only");
+  });
+
+  it("colours a movement down as danger, up as ordinary text and no change muted", () => {
+    render(<>{[-1, 2, 0].map((places) => <FactValue fact={{ kind: "movement", places }} key={places} testId={`moved-${places}`} />)}</>);
+
+    expect(screen.getByTestId("moved--1")).toHaveAttribute("data-tone", "danger");
+    expect(screen.getByTestId("moved-2")).toHaveAttribute("data-tone", "default");
+    expect(screen.getByTestId("moved-0")).toHaveAttribute("data-tone", "muted");
   });
 
   it("draws a team without a seed as its name alone, and a dash for no team", () => {

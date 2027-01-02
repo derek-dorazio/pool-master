@@ -83,7 +83,7 @@ export const EMAIL_TEMPLATE_DEFINITIONS = {
   },
   [EmailTemplateKey.CONTEST_ENTRY_REMINDER]: {
     code: EmailTemplateKey.CONTEST_ENTRY_REMINDER,
-    description: 'Reminds a member who has not finished an entry that entries close soon.',
+    description: 'Reminds a member who has not finished an entry, by itself, that entries close soon.',
     category: EmailCategory.CONTEST_UPDATES,
     planFeature: PlanFeature.EMAIL_CONTEST_ENTRY_REMINDER,
     settingsSwitch: true,
@@ -94,6 +94,19 @@ export const EMAIL_TEMPLATE_DEFINITIONS = {
     graceMinutes: 60,
     quietHoursAfterOpened: 6,
     closingTimeGivenWithinHours: 24,
+  },
+  // The same email as the automatic reminder (one renderer, one category, so a member's one switch
+  // covers both), on a plan feature of its own.
+  [EmailTemplateKey.CONTEST_ENTRY_REMINDER_SEND]: {
+    code: EmailTemplateKey.CONTEST_ENTRY_REMINDER_SEND,
+    description: 'The entry reminder a commissioner sends by hand to the members who have not finished an entry.',
+    category: EmailCategory.CONTEST_UPDATES,
+    planFeature: PlanFeature.EMAIL_CONTEST_ENTRY_REMINDER_SEND,
+    settingsSwitch: true,
+    keepsContent: true,
+    sendWithinMs: null,
+    scope: EmailTemplateScope.LEAGUE,
+    countsTowardsInvitationLimit: false,
   },
   [EmailTemplateKey.CONTEST_OPENED]: {
     code: EmailTemplateKey.CONTEST_OPENED,
@@ -135,7 +148,8 @@ export const EMAIL_TEMPLATE_DEFINITIONS = {
     code: EmailTemplateKey.CONTEST_EVENT_CHANGED,
     description: 'Says a contest\'s event moved, was postponed or was called off.',
     category: EmailCategory.CONTEST_UPDATES,
-    planFeature: PlanFeature.EMAIL_CONTEST_EVENT_CHANGED,
+    // Every league hears of a change to its contest's event, whatever its plan.
+    planFeature: null,
     settingsSwitch: true,
     keepsContent: true,
     sendWithinMs: null,

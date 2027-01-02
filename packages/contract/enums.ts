@@ -659,6 +659,18 @@ export const InvitationSendRefusal = {
 export type InvitationSendRefusal = (typeof InvitationSendRefusal)[keyof typeof InvitationSendRefusal];
 export const InvitationSendRefusalOrder = alphabeticalOrder('InvitationSendRefusal');
 
+/** Why a Season slot's date window cannot be set now (#4053), as the Seasons read answers it and the write refuses by; each value is the API error code the write sends. */
+export const SlotWindowRefusal = {
+  /** Its championship year is closing or settled. */
+  CHAMPIONSHIP_YEAR_CLOSED: 'CHAMPIONSHIP_YEAR_CLOSED',
+  /** The league's provider does not place it by date window. */
+  SEASON_SLOT_TAKES_NO_WINDOW: 'SEASON_SLOT_TAKES_NO_WINDOW',
+  /** It has completed: moving its window could unplace its played games. */
+  SEASON_SLOT_WINDOW_LOCKED: 'SEASON_SLOT_WINDOW_LOCKED',
+} as const;
+export type SlotWindowRefusal = (typeof SlotWindowRefusal)[keyof typeof SlotWindowRefusal];
+export const SlotWindowRefusalOrder = alphabeticalOrder('SlotWindowRefusal');
+
 /** Why a team takes no changes now (#4384), as every read of a team answers it and the team's own writes refuse by. The league's own reason is on the league. */
 export const SquadChangeRefusal = {
   /** Its last owner left, or a commissioner inactivated it. */
@@ -1527,6 +1539,8 @@ export const SyncWriteDisposition = {
   ENTRY_AGREED: 'ENTRY_AGREED',
   /** A row the provider sent that was not written: its championship year is closing or settled, so nothing in it changes (#4017). Its row names what the provider sent. */
   YEAR_CLOSED: 'YEAR_CLOSED',
+  /** A row the provider sent that could not be used, so it was set aside before the write and the rest were written (#4494). Its row says why (`SyncRowFailureReason`). */
+  FAILED: 'FAILED',
 } as const;
 export type SyncWriteDisposition = (typeof SyncWriteDisposition)[keyof typeof SyncWriteDisposition];
 /** The order the values are declared in. */
@@ -1541,6 +1555,21 @@ export const SyncWriteDispositionOrder = explicitOrder<SyncWriteDisposition>({
   [SyncWriteDisposition.ENTRY_REPLACED]: 7,
   [SyncWriteDisposition.ENTRY_AGREED]: 8,
   [SyncWriteDisposition.YEAR_CLOSED]: 9,
+  [SyncWriteDisposition.FAILED]: 10,
+});
+
+/** Why a sync could not use a row the provider sent (#4494): what its FAILED change row says. */
+export const SyncRowFailureReason = {
+  /** The row does not read as what the feed sends there: a value is missing, or is not of its kind. */
+  UNREADABLE: 'UNREADABLE',
+  /** The game states a round its slot does not have; nothing may be worked out in its place. */
+  ROUND_NOT_IN_SLOT: 'ROUND_NOT_IN_SLOT',
+} as const;
+export type SyncRowFailureReason = (typeof SyncRowFailureReason)[keyof typeof SyncRowFailureReason];
+/** The order the values are declared in. */
+export const SyncRowFailureReasonOrder = explicitOrder<SyncRowFailureReason>({
+  [SyncRowFailureReason.UNREADABLE]: 0,
+  [SyncRowFailureReason.ROUND_NOT_IN_SLOT]: 1,
 });
 
 /**
@@ -2014,6 +2043,16 @@ export const ProviderSyncFindingKind = {
    * same subject resolves it. The Sports page's Sync chip lists these.
    */
   SYNC_FAILED: 'SYNC_FAILED',
+  /**
+   * A sync run completed, but could not use some of the rows the provider sent (#4494): each is a
+   * FAILED change row of the run with its reason, and every other row was written. ERROR, since
+   * what the row is about stays as it was: a slot cannot finish on a golfer or game whose row cannot
+   * be read. The way out is the feed's corrected row at the next sync, or a root admin entering
+   * that golfer's or game's result by hand, which the slot finishes on. Subject and sync kind as
+   * SYNC_FAILED's; it names the latest such run and counts its failed rows. The next run of the
+   * same subject that fails no row resolves it.
+   */
+  SYNC_ROWS_FAILED: 'SYNC_ROWS_FAILED',
   /**
    * A field sync's feed put a team in a conference code the league's provider mapping has no row
    * for (#2052): the team gets no conference for the Season. WARNING, since a conference the league
@@ -3851,15 +3890,17 @@ export const LeaguePlanPricingOrder = alphabeticalOrder('LeaguePlanPricing');
  * What a plan can switch on or off (#944), each with the first plan that gets it in
  * PLAN_CONFIG. One per optional email and one per championship or history view.
  * What every league always has (account, security and membership
- * emails, contest results and places) is not here, because no plan can take it away.
+ * emails, a contest's event moved or cancelled, contest results and places) is not here, because no plan can take it away.
  */
 export const PlanFeature = {
   EMAIL_CONTEST_OPENED: 'EMAIL_CONTEST_OPENED',
   EMAIL_CONTEST_ENTRY_COMPLETED: 'EMAIL_CONTEST_ENTRY_COMPLETED',
   EMAIL_CONTEST_RESULTS: 'EMAIL_CONTEST_RESULTS',
-  EMAIL_CONTEST_EVENT_CHANGED: 'EMAIL_CONTEST_EVENT_CHANGED',
   EMAIL_CONTEST_STARTED_SUMMARY: 'EMAIL_CONTEST_STARTED_SUMMARY',
+  /** The reminders that go by themselves before entries close. */
   EMAIL_CONTEST_ENTRY_REMINDER: 'EMAIL_CONTEST_ENTRY_REMINDER',
+  /** The reminder a commissioner sends by hand, with its button (#4545). */
+  EMAIL_CONTEST_ENTRY_REMINDER_SEND: 'EMAIL_CONTEST_ENTRY_REMINDER_SEND',
   EMAIL_CONTEST_STANDINGS: 'EMAIL_CONTEST_STANDINGS',
   EMAIL_EVENT_COMING_UP: 'EMAIL_EVENT_COMING_UP',
   EMAIL_EVENT_READY_FOR_CONTESTS: 'EMAIL_EVENT_READY_FOR_CONTESTS',
@@ -4009,7 +4050,10 @@ export const EmailTemplateKey = {
   SQUAD_OWNER_INVITE: 'SQUAD_OWNER_INVITE',
   CONTEST_ENTRY_COMPLETED: 'CONTEST_ENTRY_COMPLETED',
   CONTEST_STARTED_SUMMARY: 'CONTEST_STARTED_SUMMARY',
+  /** An entry reminder that goes by itself before entries close. */
   CONTEST_ENTRY_REMINDER: 'CONTEST_ENTRY_REMINDER',
+  /** The same reminder sent by a commissioner by hand (#4109), its own email so a plan can have one without the other (#4545). */
+  CONTEST_ENTRY_REMINDER_SEND: 'CONTEST_ENTRY_REMINDER_SEND',
   CONTEST_OPENED: 'CONTEST_OPENED',
   CONTEST_STANDINGS: 'CONTEST_STANDINGS',
   CONTEST_RESULTS: 'CONTEST_RESULTS',
@@ -4168,14 +4212,10 @@ export const BackgroundJobType = {
   ACTIVATE_EVENT_CONTESTS: 'ACTIVATE_EVENT_CONTESTS',
   /** Resolves the OPEN unmapped participant findings of feed ids a mapping now names, however it was made (#2069). */
   RESOLVE_MAPPED_PARTICIPANT_FINDINGS: 'RESOLVE_MAPPED_PARTICIPANT_FINDINGS',
-  /** Runs the tiebreaker game rule for each slot of one event after a write to its games (#2048). */
-  REFRESH_SLOT_TIEBREAKERS: 'REFRESH_SLOT_TIEBREAKERS',
+  /** Brings one event's worked-out facts up to date: its slot dates, lock times, tiebreaker games and statuses, after a bracket write or its league's new lock profile (#4550). */
+  REFRESH_EVENT_DERIVATIONS: 'REFRESH_EVENT_DERIVATIONS',
   /** Looks again at the entry reminders of open and live contests: one event's after a write that may have opened a slot's pick window (18.C), or every one after a root admin changed the entry reminder hours (#1366). */
   RECHECK_REMINDERS: 'RECHECK_REMINDERS',
-  /** Dates each Season slot of one event from its placed Games' kickoffs, after a write to its games (#2689). */
-  REFRESH_SEASON_SLOT_DATES: 'REFRESH_SEASON_SLOT_DATES',
-  /** Works out the lock time of each Season slot and Game of one event that has not locked, after a write to its starts (#3077). */
-  REFRESH_EVENT_LOCKS: 'REFRESH_EVENT_LOCKS',
   /** Syncs one sport league's roster for its current Season from its provider: queued by the sync tick (#2025). */
   SYNC_LEAGUE_ROSTER: 'SYNC_LEAGUE_ROSTER',
   /** The year end of one league's championship year (#2021, #2666): queued by the year's CHECK_CHAMPIONSHIP_YEAR job once the year is past its settle date and every counted contest is final. */
@@ -4438,12 +4478,14 @@ export const BackgroundJobSubjectKindOrder = explicitOrder<BackgroundJobSubjectK
   [BackgroundJobSubjectKind.SPORT_LEAGUE_SEASON]: 6,
 });
 
-/** Where a row of the Findings list comes from (#3309): a sync finding, or a job that failed for good and needs a root admin. */
+/** Where a row of the Findings list comes from (#3309): a sync finding, a job that failed for good and needs a root admin, or a system email we could not send. */
 export const FindingsRowSource = {
   SYNC_FINDING: 'SYNC_FINDING',
   FAILED_JOB: 'FAILED_JOB',
   /** The sync findings about the overrides of one of our rows (#3284 slices 7+8): one row however many of its facts have findings. */
   ADMIN_OVERRIDE_ROW: 'ADMIN_OVERRIDE_ROW',
+  /** The emails of one kind that failed on our side (#4595): one row a kind, however many failed. */
+  FAILED_EMAIL: 'FAILED_EMAIL',
 } as const;
 export type FindingsRowSource = (typeof FindingsRowSource)[keyof typeof FindingsRowSource];
 /** The order the values are declared in. */
@@ -4451,6 +4493,7 @@ export const FindingsRowSourceOrder = explicitOrder<FindingsRowSource>({
   [FindingsRowSource.SYNC_FINDING]: 0,
   [FindingsRowSource.FAILED_JOB]: 1,
   [FindingsRowSource.ADMIN_OVERRIDE_ROW]: 2,
+  [FindingsRowSource.FAILED_EMAIL]: 3,
 });
 
 /** Why an email was skipped rather than queued. */
@@ -4516,7 +4559,6 @@ export const EmailSubjectKind = {
   LEAGUE_INVITATION: 'LEAGUE_INVITATION',
   /** A squad owner invitation and the invite code it carries: a new code sends again. */
   OWNER_INVITATION_CODE: 'OWNER_INVITATION_CODE',
-  /** A squad owner invitation alone. */
   /** A password reset token. */
   PASSWORD_RESET_TOKEN: 'PASSWORD_RESET_TOKEN',
   /** An email-change undo token. */
@@ -4591,7 +4633,7 @@ export const EmailSubjectKindOrder = explicitOrder<EmailSubjectKind>({
 export const EntryReminderBlock = {
   /** The contest takes no entries: it has not opened, or its entries have closed. */
   ENTRIES_CLOSED: 'ENTRIES_CLOSED',
-  /** The league's plan leaves entry reminders out. */
+  /** The league's plan leaves the reminder sent by hand out. */
   NOT_IN_PLAN: 'NOT_IN_PLAN',
   /** One was sent for the same slot, and the wait before the next has not passed. */
   SENT_RECENTLY: 'SENT_RECENTLY',

@@ -49,6 +49,10 @@ export const SYSTEM_EMAIL_LABELS: Record<EmailTemplateKey, SystemEmailLabel> = {
     audience: EmailAudience.MEMBERS,
     when: 'Picks close soon and the member has nothing submitted',
   },
+  [EmailTemplateKey.CONTEST_ENTRY_REMINDER_SEND]: {
+    audience: EmailAudience.MEMBERS,
+    when: 'A commissioner presses Send reminder and the member has nothing submitted',
+  },
   [EmailTemplateKey.CONTEST_STARTED_SUMMARY]: {
     audience: EmailAudience.MEMBERS,
     when: 'A contest\'s event starts and the contest goes live',

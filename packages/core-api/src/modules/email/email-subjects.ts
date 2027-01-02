@@ -33,8 +33,10 @@ export interface EmailSubjectByTemplate {
   CONTEST_NOT_OPEN: Of<'CONTEST'>;
   /** A golf or bracket round's standings, a season contest's after an event settled, or a pick'em or survivor week's after its slot settled. */
   CONTEST_STANDINGS: Of<'CONTEST_ROUND'> | Of<'CONTEST_EVENT'> | Of<'CONTEST_SLOT'>;
-  /** Each reminder offset before a slot's or an event's picks close, a slot opening for picks (CONTEST_SLOT), or a commissioner's manual send. */
-  CONTEST_ENTRY_REMINDER: Of<'CONTEST_SLOT_COUNTDOWN'> | Of<'CONTEST_EVENT_COUNTDOWN'> | Of<'CONTEST_SLOT'> | Of<'CONTEST_ENTRY_REMINDER_SEND'>;
+  /** Each reminder offset before a slot's or an event's picks close, or a slot opening for picks (CONTEST_SLOT). */
+  CONTEST_ENTRY_REMINDER: Of<'CONTEST_SLOT_COUNTDOWN'> | Of<'CONTEST_EVENT_COUNTDOWN'> | Of<'CONTEST_SLOT'>;
+  /** A commissioner's manual send: each press is its own email. */
+  CONTEST_ENTRY_REMINDER_SEND: Of<'CONTEST_ENTRY_REMINDER_SEND'>;
   /** A move (from and to), a cancellation (at its start), a slot's tiebreaker game replaced, or a contest's lock moved. */
   CONTEST_EVENT_CHANGED: Of<'CONTEST_EVENT_RESCHEDULED'> | Of<'CONTEST_EVENT_START'> | Of<'CONTEST_TIEBREAKER_GAME'> | Of<'CONTEST_LOCK_MOVED'>;
   EVENT_COMING_UP: Of<'LEAGUE_SLOT_SET'>;

@@ -230,6 +230,86 @@ describeRepositoryContract<OutboxWorld>(
       });
     });
 
+    describe('EmailMessageRepository.findKindsWithOpenFailure and EmailMessageRepository.countKindsWithOpenFailure', () => {
+      // Both reads look at every email kept, so the ones other files left go first.
+      beforeEach(() => getPrisma().emailMessage.deleteMany());
+
+      type Outcome = 'FAILED' | 'REJECTED' | 'SENT' | 'BOUNCED' | 'QUEUED';
+      /** An email about nothing, queued so many minutes after the window's start, brought to an outcome by the sender's own marks. */
+      async function email(templateKey: 'EMAIL_TEST' | 'PASSWORD_CHANGED', minutes: number, outcome: Outcome, options: { error?: string; copyOf?: string } = {}): Promise<string> {
+        const { delivery, messages, recordedAt } = world();
+        const id = await recordedAt(minutesAfterCreatedFrom(minutes), queued(world(), { templateKey, about: NO_EMAIL_SUBJECT, leagueId: undefined, ...(options.copyOf === undefined ? {} : { adminCopyOfEmailMessageId: options.copyOf }) }));
+        if (outcome === 'QUEUED') return id;
+        await delivery.claimDue({ now: DUE, limit: 50, claimUntil: minutesAfterDue(5), firstTemplateKeys: [] });
+        if (outcome === 'FAILED') {
+          await delivery.markFailed(firstClaim(id), { error: options.error ?? 'Refused', clearContent: false });
+          return id;
+        }
+        const providerMessageId = `ses-${randomUUID()}`;
+        await delivery.markSent(firstClaim(id), { providerMessageId, sentAt: DUE, clearContent: false });
+        if (outcome === 'REJECTED') await messages.recordDeliveryOutcome(providerMessageId, { status: EmailMessageStatus.FAILED });
+        if (outcome === 'BOUNCED') await messages.recordDeliveryOutcome(providerMessageId, { status: EmailMessageStatus.BOUNCED });
+        return id;
+      }
+
+      it('[open] answers each kind with a failure no later send followed, newest first, with how many failed since its last send and the newest error, and counts each kind once', async () => {
+        const { messages } = world();
+        await email('EMAIL_TEST', 1, 'FAILED', { error: 'Before the last send' });
+        await email('EMAIL_TEST', 2, 'SENT');
+        await email('EMAIL_TEST', 3, 'FAILED', { error: 'Access denied' });
+        await email('EMAIL_TEST', 4, 'FAILED', { error: 'Access denied' });
+        await email('EMAIL_TEST', 5, 'FAILED', { error: 'Timed out' });
+        await email('PASSWORD_CHANGED', 6, 'REJECTED');
+
+        expect(await messages.findKindsWithOpenFailure()).toEqual([
+          { templateKey: 'PASSWORD_CHANGED', failedCount: 1, newestQueuedAt: minutesAfterCreatedFrom(6), newestError: null },
+          { templateKey: 'EMAIL_TEST', failedCount: 3, newestQueuedAt: minutesAfterCreatedFrom(5), newestError: 'Timed out' },
+        ]);
+        expect(await messages.countKindsWithOpenFailure()).toBe(2);
+      });
+
+      it('[open] keeps a failure of emails queued together and only partly sent', async () => {
+        const { messages } = world();
+        await email('EMAIL_TEST', 1, 'SENT');
+        await email('EMAIL_TEST', 1, 'FAILED');
+
+        expect((await messages.findKindsWithOpenFailure()).map((kind) => [kind.templateKey, kind.failedCount])).toEqual([['EMAIL_TEST', 1]]);
+        expect(await messages.countKindsWithOpenFailure()).toBe(1);
+      });
+
+      it('[open] answers, for emails queued together that failed with different errors, the error most failures share, then the first by its text', async () => {
+        const { messages } = world();
+        for (const error of ['Refused b', 'Timed out', 'Timed out']) await email('EMAIL_TEST', 1, 'FAILED', { error });
+        for (const error of ['Refused b', 'Refused a']) await email('PASSWORD_CHANGED', 1, 'FAILED', { error });
+
+        const kinds = await messages.findKindsWithOpenFailure();
+
+        expect(Object.fromEntries(kinds.map((kind) => [kind.templateKey, [kind.failedCount, kind.newestError]]))).toEqual({ EMAIL_TEST: [3, 'Timed out'], PASSWORD_CHANGED: [2, 'Refused a'] });
+      });
+
+      it('[leaves-others] leaves out a kind once a later email of it is sent, even one that bounced, and keeps it while a later one only waits or is a root admin\'s copy', async () => {
+        const { messages } = world();
+        await email('EMAIL_TEST', 1, 'FAILED');
+        await email('PASSWORD_CHANGED', 1, 'FAILED');
+        await email('PASSWORD_CHANGED', 2, 'BOUNCED');
+        const waiting = await email('EMAIL_TEST', 3, 'QUEUED');
+        await email('EMAIL_TEST', 4, 'SENT', { copyOf: waiting });
+
+        expect((await messages.findKindsWithOpenFailure()).map((kind) => kind.templateKey)).toEqual(['EMAIL_TEST']);
+        expect(await messages.countKindsWithOpenFailure()).toBe(1);
+      });
+
+      it('[leaves-others] answers nothing for emails that only bounced or wait, and a root admin\'s copy that failed', async () => {
+        const { messages } = world();
+        const bounced = await email('EMAIL_TEST', 1, 'BOUNCED');
+        await email('EMAIL_TEST', 2, 'FAILED', { copyOf: bounced });
+        await email('PASSWORD_CHANGED', 2, 'QUEUED');
+
+        expect(await messages.findKindsWithOpenFailure()).toEqual([]);
+        expect(await messages.countKindsWithOpenFailure()).toBe(0);
+      });
+    });
+
     describe('EmailMessageDelivery.markSent', () => {
       it('marks the email sent, clearing its content when asked, and leaves another email as it was', async () => {
         const w = world();

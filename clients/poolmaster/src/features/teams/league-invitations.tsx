@@ -1,4 +1,3 @@
-import type { LeagueMembershipDto } from '@/lib/api';
 import { refusalOf } from '@/features/shared/ui';
 import { useLeagueInvitationsQuery } from './use-league-invitations-query';
 import { InvitesPageInvitePeopleSection } from './invites-page-invite-people-section';
@@ -19,10 +18,9 @@ import { InvitesPageWaitingInvitesSection } from './invites-page-waiting-invites
 type LeagueInvitationsProps = {
   isInactiveLeague: boolean;
   leagueId: string;
-  membersByUserId: Map<string, LeagueMembershipDto>;
 };
 
-export function LeagueInvitations({ isInactiveLeague, leagueId, membersByUserId }: LeagueInvitationsProps) {
+export function LeagueInvitations({ isInactiveLeague, leagueId }: LeagueInvitationsProps) {
   const invitationsQuery = useLeagueInvitationsQuery(leagueId);
 
   // The invitations arrive newest first, and the API names the join link to share (#3140).
@@ -42,7 +40,6 @@ export function LeagueInvitations({ isInactiveLeague, leagueId, membersByUserId 
       <InvitesPageWaitingInvitesSection
         isInactiveLeague={isInactiveLeague}
         leagueId={leagueId}
-        membersByUserId={membersByUserId}
         sendRefusal={sendRefusal}
       />
     </div>

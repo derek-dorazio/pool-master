@@ -19,11 +19,12 @@ import type { EnterRaceResultRequest } from './race-results.dto';
 import type { CallOffEventRoundRequest } from './round-call-off.dto';
 import { registerSchema } from './schema-registry';
 import type { SubmitContestEntryRequest } from './selections.dto';
-import { StrandedClutchCardsShape } from './sport-catalog.dto';
+import type { PlatformTierProfileWriteRequest } from './profiles.dto';
+import { StrandedClutchCardsShape, type UpdateSportLeagueRequest } from './sport-catalog.dto';
 import type { CreateSquadRequest, UpdateSquadRequest } from './squads.dto';
 import type { ChangeProviderSyncFindingStatusRequest } from './sync-findings.dto';
 import type { RegisterWithTeamOwnerInvitationRequest } from './team-owner-invitations.dto';
-import type { UserPasswordChangeRequest, UserProfileUpdateRequest } from './users.dto';
+import type { UserPasswordChangeRequest, UserPreferencesUpdateRequest, UserProfileUpdateRequest } from './users.dto';
 
 /**
  * The member a refusal about one field of the request it refused carries (#4312): `field`, the
@@ -109,6 +110,32 @@ const SyncFindingWaiveNoteRefusalDetailsSchema = z.object({
   ...refusedFieldShape('waiveNote' satisfies keyof ChangeProviderSyncFindingStatusRequest),
 }).describe('The details of 422 SYNC_FINDING_WAIVE_NOTE_REQUIRED.');
 
+/** 422 TIME_ZONE_UNKNOWN, on signing up and on a display preferences save. */
+const TimeZoneRefusalDetailsSchema = z.object({
+  ...refusedFieldShape('timezone' satisfies keyof (RegisterRequest | RegisterWithTeamOwnerInvitationRequest | UserPreferencesUpdateRequest)),
+}).describe('The details of 422 TIME_ZONE_UNKNOWN.');
+
+/** 422 LOCALE_UNKNOWN, on signing up and on a display preferences save. */
+const LocaleRefusalDetailsSchema = z.object({
+  ...refusedFieldShape('locale' satisfies keyof (RegisterRequest | RegisterWithTeamOwnerInvitationRequest | UserPreferencesUpdateRequest)),
+}).describe('The details of 422 LOCALE_UNKNOWN.');
+
+/** 422 PROFILE_FIRST_SOURCES_DIFFER, on a sport league's settings save: a rule about the pair of profiles, which names the pricing profile whichever of the two the save changed. */
+const ProfileFirstSourcesRefusalDetailsSchema = z.object({
+  ...refusedFieldShape('pricingProfile' satisfies keyof UpdateSportLeagueRequest),
+}).describe('The details of 422 PROFILE_FIRST_SOURCES_DIFFER: always the pricing profile, the second of the pair that disagrees.');
+
+type TierProfileWriteOf<T extends PlatformTierProfileWriteRequest['type']> = Extract<PlatformTierProfileWriteRequest, { type: T }>;
+
+/** 422 PLATFORM_TIER_PROFILE_INVALID, on making a tier profile: the cap of an equal-groups layout, or the ranges or sources of a ranges one. */
+const TierProfileLayoutRefusalDetailsSchema = z.object({
+  ...refusedFieldShape(
+    'lastTierMax' satisfies keyof TierProfileWriteOf<'EQUAL_GROUPS'>,
+    'ranges' satisfies keyof TierProfileWriteOf<'RANGES'>,
+    'sources' satisfies keyof TierProfileWriteOf<'RANGES'>,
+  ),
+}).describe('The details of 422 PLATFORM_TIER_PROFILE_INVALID: `lastTierMax` on an EQUAL_GROUPS layout, `ranges` or `sources` on a RANGES one.');
+
 /** 409 SPORT_LEAGUE_CLUTCH_CARD_RUNNING and PROVIDER_CLUTCH_CARD_RUNNING: the Clutch Cards the change would strand. */
 const ClutchCardsRunningDetailsSchema = z.object({
   ...StrandedClutchCardsShape,
@@ -145,6 +172,10 @@ registerSchema('EntryNameRefusalDetails', EntryNameRefusalDetailsSchema);
 registerSchema('EntryTiebreakerRefusalDetails', EntryTiebreakerRefusalDetailsSchema);
 registerSchema('AdminOverrideNoteRefusalDetails', AdminOverrideNoteRefusalDetailsSchema);
 registerSchema('SyncFindingWaiveNoteRefusalDetails', SyncFindingWaiveNoteRefusalDetailsSchema);
+registerSchema('TimeZoneRefusalDetails', TimeZoneRefusalDetailsSchema);
+registerSchema('LocaleRefusalDetails', LocaleRefusalDetailsSchema);
+registerSchema('ProfileFirstSourcesRefusalDetails', ProfileFirstSourcesRefusalDetailsSchema);
+registerSchema('TierProfileLayoutRefusalDetails', TierProfileLayoutRefusalDetailsSchema);
 registerSchema('ClutchCardsRunningDetails', ClutchCardsRunningDetailsSchema);
 registerSchema('ProviderSwitchNotReadyDetails', ProviderSwitchNotReadyDetailsSchema);
 registerSchema('PlayoffTierTooSmallDetails', PlayoffTierTooSmallDetailsSchema);
@@ -162,5 +193,9 @@ export type EntryNameRefusalDetails = z.infer<typeof EntryNameRefusalDetailsSche
 export type EntryTiebreakerRefusalDetails = z.infer<typeof EntryTiebreakerRefusalDetailsSchema>;
 export type AdminOverrideNoteRefusalDetails = z.infer<typeof AdminOverrideNoteRefusalDetailsSchema>;
 export type SyncFindingWaiveNoteRefusalDetails = z.infer<typeof SyncFindingWaiveNoteRefusalDetailsSchema>;
+export type TimeZoneRefusalDetails = z.infer<typeof TimeZoneRefusalDetailsSchema>;
+export type LocaleRefusalDetails = z.infer<typeof LocaleRefusalDetailsSchema>;
+export type ProfileFirstSourcesRefusalDetails = z.infer<typeof ProfileFirstSourcesRefusalDetailsSchema>;
+export type TierProfileLayoutRefusalDetails = z.infer<typeof TierProfileLayoutRefusalDetailsSchema>;
 export type ClutchCardsRunningDetails = z.infer<typeof ClutchCardsRunningDetailsSchema>;
 export type ProviderSwitchNotReadyDetails = z.infer<typeof ProviderSwitchNotReadyDetailsSchema>;

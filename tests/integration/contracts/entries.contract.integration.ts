@@ -1203,6 +1203,16 @@ describe('one entry\'s settled standings', () => {
     expect(await w.standings.findOfEntry(unsettled)).toBeNull();
   });
 
+  it('ContestEntryStandingRepository.findPlacesOfEntries answers the asked entries\' places best first, not another entry\'s, not one settlement left unplaced, and none before the contest settles or for no entry', async () => {
+    const { w, contest, mine, other, unsettled } = await twoEntries();
+    expect(await w.standings.findPlacesOfEntries([mine, other])).toEqual([]);
+    await w.standings.upsertMany(contest.id, [standing(contest.id, other, 1), standing(contest.id, mine, 7), { ...standing(contest.id, unsettled, 9), position: null, displayPosition: null }]);
+
+    expect(await w.standings.findPlacesOfEntries([mine, other, unsettled])).toEqual([1, 7]);
+    expect(await w.standings.findPlacesOfEntries([mine])).toEqual([7]);
+    expect(await w.standings.findPlacesOfEntries([])).toEqual([]);
+  });
+
   it('ContestEntryStandingRepository.findSettledSurvivorSeasonOfEntry answers the entry\'s weeks survived and the week that put it out, not another entry\'s, and none for an entry with no survivor season', async () => {
     const { w, contest, mine, other, unsettled, first } = await twoEntries();
     await w.standings.upsertMany(contest.id, [

@@ -142,6 +142,8 @@ describe("NavigationBar", () => {
     expect(links.map((link) => link.textContent)).toEqual(["League", "Settings", "Members"]);
     expect(links[0]).toHaveAttribute("href", "/league/abc");
     expect(screen.getByTestId("navigation-bar-mode")).toHaveTextContent("Commissioner tools");
+    // Its gold reads on the dark bar only while it says it is on one.
+    expect(screen.getByTestId("navigation-bar-mode")).toHaveAttribute("data-surface", "inverse");
   });
 
   it("holds the way out and the mode's mark outside the scrolling items, and draws the mode's name from the sm width up while still reading it out", () => {
@@ -182,6 +184,7 @@ describe("NavigationBar", () => {
 
     expect(nav).toHaveAttribute("data-mode", "manage");
     expect(screen.getByTestId("navigation-bar-mode")).toHaveTextContent("Manage");
+    expect(screen.getByTestId("navigation-bar-mode")).toHaveAttribute("data-surface", "inverse");
     expect(within(nav).getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual(["/findings", "/sports", "/customers"]);
   });
 

@@ -65,7 +65,8 @@ import { SquadOwnerInvitationService } from '../modules/squads/owner-invitation-
 import { YearReviewService } from '../modules/history/year-review-service';
 import { contestManagementModule } from '../modules/contest-management/routes';
 import { ReadCache, type KeptRead } from '../core/read-cache';
-import type { ContestConfigTemplateChoiceDto, ContestConfigTemplateDto, LiveScoreResult } from '@poolmaster/shared/dto';
+import type { ProviderLiveScores } from '../modules/ingestion/core/provider-interface';
+import type { ContestConfigTemplateChoiceDto, ContestConfigTemplateDto } from '@poolmaster/shared/dto';
 import type { SportLeagueListResponse, SportListResponse } from '@poolmaster/shared/dto/sport-catalog.dto';
 import type { EventPageReadView, EventPageView } from '../modules/event-pages/service';
 import { contestConfigTemplatesModule } from '../modules/contest-config-templates/routes';
@@ -77,6 +78,7 @@ import { eventsModule } from '../modules/events/routes';
 import { SeasonSlotDatesService } from '../modules/events/season-slot-dates-service';
 import { SlotTiebreakerService } from '../modules/events/slot-tiebreaker-service';
 import { EventDerivations, EventResults } from '../modules/events/event-derivations';
+import { refreshEventDerivationsJobHandler } from '../modules/events/event-derivations-job';
 import { ChampionshipYearCloseService } from '../modules/championship/year-close-service';
 import { ChampionshipYearSettleScheduler } from '../modules/championship/year-settle-service';
 import { ChampionshipYearCheck } from '../modules/championship/year-check-service';
@@ -392,8 +394,8 @@ export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges
     sportEvents: owners.events.sportEvents,
     sportLeagues: owners.sportCatalog.sportLeagues,
   });
-  // The Findings list and its one count over sync findings and failed jobs (#3309).
-  const findings = new FindingsService({ syncFindings, failedJobs: activity });
+  // The Findings list and its one count over sync findings, failed jobs (#3309) and failed emails (#4595).
+  const findings = new FindingsService({ syncFindings, failedJobs: activity, failedEmails: ports.emailMessages });
   // Each event slot's tiebreaker game (#2048): the rule's job and the Slots tab both write through it.
   // Voids the picks on games postponed or moved away (#2016): the void job's handler.
   const entryReceipts = createEntryReceipts(ports, { email, appBaseUrl, logger: app.log });
@@ -829,7 +831,7 @@ export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges
       app.log.info({ persisted: persisted.value }, 'Persisted event detail');
       return persisted;
     },
-    async onLiveScores(result: LiveScoreResult, { providerCode, providerRowId, sportEventId }) {
+    async onLiveScores(result: ProviderLiveScores, { providerCode, providerRowId, sportEventId }) {
       app.log.info({
         category: result.category,
         providerCode,
@@ -1055,6 +1057,7 @@ export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges
     jobHistory: ports.backgroundJobs,
     boxScores: gameBoxScoreSync,
     jobs: followUpJobs,
+    logger: app.log,
   });
   // A league's identity rows at a provider naming our keys (#3282): the root admin's action, and a re-map onto such a provider (#3288).
   const providerIdentityMappings = new ProviderIdentityMappingService({
@@ -1103,9 +1106,7 @@ export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges
     VALUE_SYNCED_FIELD: (payload) => syncedFieldValuation.run(payload),
     ACTIVATE_EVENT_CONTESTS: (payload) => eventLifecycleService.activateEventContests(payload),
     RESOLVE_MAPPED_PARTICIPANT_FINDINGS: resolveMappedParticipantFindingsJobHandler(syncFindings),
-    REFRESH_SLOT_TIEBREAKERS: (payload) => slotTiebreakers.refresh([payload.sportEventId]),
-    REFRESH_SEASON_SLOT_DATES: (payload) => seasonSlotDates.refreshFromGames([payload.sportEventId]),
-    REFRESH_EVENT_LOCKS: (payload) => lockTimes.refreshEventLocks([payload.sportEventId]),
+    REFRESH_EVENT_DERIVATIONS: refreshEventDerivationsJobHandler(eventDerivations),
     RECHECK_REMINDERS: recheckRemindersJobHandler(ports.contests, now),
     VOID_UNPLAYED_GAME_PICKS: voidUnplayedGamePicksJobHandler(gamePickVoids),
     REOPEN_VOIDED_ENTRY_WEEKS: reopenVoidedEntryWeeksJobHandler(gamePickVoids),

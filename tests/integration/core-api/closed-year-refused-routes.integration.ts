@@ -6,6 +6,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import { AdminOverrideSubject, ProviderCode, Sport, SportEventParticipantStatus, SportEventStatus } from '@poolmaster/shared/domain';
+import type { SportLeagueSeasonDto } from '@poolmaster/shared/dto';
 import { beginClosingYearOf } from '../../support/championship-years';
 import { RUN_SEASON_YEAR, freshEventEdition, linkedProviderEvent, withCurrentSeason } from '../../support/event-edition';
 import { expectDefined } from '../../support/expect-defined';
@@ -163,6 +164,12 @@ const OFFERS: ReadonlyArray<{ change: string; url: (world: World) => string; off
   {
     change: 'a slot\'s status, as its event\'s own read lists the moves', url: ({ week }) => `/api/v1/events/${week.id}`,
     offered: ({ event }: { event: { slots: Array<{ allowedStatusMoves: string[] }> } }) => event.slots.map(({ allowedStatusMoves }) => allowedStatusMoves.length > 0), open: [true], closed: [false],
+  },
+  {
+    change: 'a slot\'s status and its date window, as its Season\'s list of slots offers them', url: ({ week }) => `/api/v1/sport-leagues/${week.sportLeagueId}/seasons`,
+    offered: ({ seasons }: { seasons: SportLeagueSeasonDto[] }) => seasons.flatMap(({ phases }) => phases.flatMap(({ competitions }) => competitions.flatMap(({ slots }) => slots)))
+      .filter(({ event }) => event !== null).map(({ allowedStatusMoves, windowRefusal }) => [allowedStatusMoves.length > 0, windowRefusal === 'CHAMPIONSHIP_YEAR_CLOSED']),
+    open: [[true, false]], closed: [[false, true]],
   },
   {
     change: 'a slot\'s tiers and prices', url: ({ golf }) => `/api/v1/events/${golf.id}`,

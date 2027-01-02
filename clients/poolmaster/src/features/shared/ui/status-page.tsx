@@ -1,6 +1,7 @@
 import { CircleAlert, CircleCheck, CircleHelp, Info, Lock, Timer, type LucideIcon } from "lucide-react";
 import type { ReactNode } from "react";
 import { Heading } from "./heading";
+import { IconFrame, type IconProps } from "./icon";
 import { Text } from "./text";
 import { TileFrame } from "./tile";
 import { hasActions, type OneActionSlotValue } from "./action-data";
@@ -9,13 +10,13 @@ import { ActionSlot } from "./action-slot";
 /** What the page is saying, which picks its symbol. */
 export type StatusPageKind = "notFound" | "noAccess" | "error" | "expired" | "done" | "confirm";
 
-const SYMBOLS: Record<StatusPageKind, { icon: LucideIcon; tone: string }> = {
-  notFound: { icon: CircleHelp, tone: "text-muted-foreground" },
-  noAccess: { icon: Lock, tone: "text-muted-foreground" },
-  error: { icon: CircleAlert, tone: "text-destructive" },
-  expired: { icon: Timer, tone: "text-muted-foreground" },
-  done: { icon: CircleCheck, tone: "[color:var(--status-active-text)]" },
-  confirm: { icon: Info, tone: "text-primary" },
+const SYMBOLS: Record<StatusPageKind, { icon: LucideIcon; tone: IconProps["tone"] }> = {
+  notFound: { icon: CircleHelp, tone: "muted" },
+  noAccess: { icon: Lock, tone: "muted" },
+  error: { icon: CircleAlert, tone: "danger" },
+  expired: { icon: Timer, tone: "muted" },
+  done: { icon: CircleCheck, tone: "default" },
+  confirm: { icon: Info, tone: "accent" },
 };
 
 type StatusPageProps = {
@@ -41,7 +42,7 @@ type StatusPageProps = {
  *   centred in the 8px card; a failed try's `Notice` goes in as children above the action.
  */
 export function StatusPage({ action, body, bodyTestId, children, kind, testId, title }: StatusPageProps) {
-  const { icon: Icon, tone } = SYMBOLS[kind];
+  const { icon, tone } = SYMBOLS[kind];
   return (
     <TileFrame
       as="section"
@@ -50,7 +51,7 @@ export function StatusPage({ action, body, bodyTestId, children, kind, testId, t
       data-kind={kind}
       data-testid={testId}
     >
-      <Icon aria-hidden className={`size-10 ${tone}`} data-testid={testId ? `${testId}-symbol` : undefined} />
+      <IconFrame className="size-10" data-testid={testId ? `${testId}-symbol` : undefined} icon={icon} tone={tone} />
       <Heading id={testId ? `${testId}-title` : undefined} level={1} variant="section">{title}</Heading>
       {body ? <Text as="p" data-testid={bodyTestId} variant="meta">{body}</Text> : null}
       {children}

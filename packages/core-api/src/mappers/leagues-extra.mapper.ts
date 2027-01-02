@@ -1,5 +1,5 @@
-import type { EmailMessageState } from '@poolmaster/shared/db';
-import type { InvitationSendRefusal, LeagueInvitation, LeagueMembership, User } from '@poolmaster/shared/domain';
+import type { EmailMessageState, SentLeagueInvitation } from '@poolmaster/shared/db';
+import type { InvitationSendRefusal, LeagueMembership, User } from '@poolmaster/shared/domain';
 import { canAcceptInvitation, canResendInvitation, canRevokeInvitation, emailHasProblem, invitationStateOf } from '@poolmaster/shared/domain';
 import type { LeagueInvitationDto, LeagueMembershipDto, ListLeagueInvitationsResponse } from '@poolmaster/shared/dto';
 import { toMemberUserDto } from './users.mapper';
@@ -33,11 +33,11 @@ export function mapLeagueMembershipToDto(
 }
 
 /**
- * A league invitation → DTO, with where its latest invite email stands (null for a join link).
+ * A league invitation → DTO, with who sent it and where its latest invite email stands (null for a join link).
  * Email and join-link invitations share the one shape.
  */
 export function mapLeagueInvitationToDto(
-  invitation: LeagueInvitation,
+  invitation: SentLeagueInvitation,
   emailState: EmailMessageState | null,
   now: Date,
 ): LeagueInvitationDto {
@@ -54,7 +54,7 @@ export function mapLeagueInvitationToDto(
     canResend: canResendInvitation(status, invitation.inviteType),
     canRevoke: canRevokeInvitation(status),
     currentUses: invitation.currentUses,
-    invitedBy: invitation.invitedBy,
+    sentBy: invitation.sender === null ? null : toMemberUserDto(invitation.sender),
     expiresAt: invitation.expiresAt?.toISOString() ?? null,
     emailStatus: emailState?.status ?? null,
     emailSkipReason: emailState?.skipReason ?? null,
@@ -69,7 +69,7 @@ export function mapLeagueInvitationToDto(
  * state as of the read, and the join link the service named to share (#3140).
  */
 export function mapLeagueInvitationListToDto(outstanding: {
-  invitations: readonly { invitation: LeagueInvitation; emailState: EmailMessageState | null }[];
+  invitations: readonly { invitation: SentLeagueInvitation; emailState: EmailMessageState | null }[];
   joinLinkId: string | null;
   sendRefusal: InvitationSendRefusal | null;
   asOf: Date;

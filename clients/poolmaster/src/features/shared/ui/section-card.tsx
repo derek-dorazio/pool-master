@@ -1,10 +1,10 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import { ChevronRight } from "lucide-react";
-import { useEffect, useId, useRef, type ReactNode, type RefObject } from "react";
+import { useContext, useEffect, useId, useRef, type ReactNode, type RefObject } from "react";
 import { Link } from "react-router";
 import { Button } from "./button";
-import { cn, TOP_EDGE_WHEN_REFUSED } from "./class-names";
-import { FactValue } from "./fact-kinds";
+import { cn, HELD_AT_END, TOP_EDGE_WHEN_REFUSED } from "./class-names";
+import { AlignedFactValue } from "./fact-kinds";
 import { FilterPicker, type FilterPickerProps } from "./filter-picker";
 import { HeadingFrame } from "./heading";
 import { HelpTip, type WordsHelp } from "./help-tip";
@@ -14,6 +14,7 @@ import { SectionFooterLink } from "./section-footer-link";
 import { EmptyState, PlaceholderBar, type StateSize } from "./state";
 import { useListView, type ListView, type ListViews, type TwoToFour } from "./list-views";
 import { isFact } from "./is-fact";
+import { RowFocusContext, useRowFocus } from "./row-focus";
 import type { RowNoun } from "./row-count-text";
 import type { RowValue } from "./row-value";
 import { Text } from "./text";
@@ -91,7 +92,7 @@ export function SectionTitle({
           </HelpTip>
         ) : null}
       </span>
-      {trailing ? <div className={cn("ml-auto flex flex-wrap items-center gap-2 text-xs text-muted-foreground", TOP_EDGE_WHEN_REFUSED)}>{trailing}</div> : null}
+      {trailing ? <div className={cn("ml-auto flex flex-wrap items-center gap-2 text-xs text-muted-foreground", TOP_EDGE_WHEN_REFUSED, HELD_AT_END)}>{trailing}</div> : null}
     </div>
   );
 }
@@ -365,7 +366,9 @@ export function SectionStack({ children, testId }: { children: ReactNode; testId
 
 /** A section's rows: divided, every other one lightly shaded. */
 export function SectionRows({ children, testId }: { children: ReactNode; testId?: string }) {
-  return <ul className="divide-y divide-border" data-testid={testId}>{children}</ul>;
+  const listRef = useRef<HTMLUListElement>(null);
+  const rowFocus = useRowFocus(listRef);
+  return <RowFocusContext value={rowFocus}><ul className="divide-y divide-border" data-testid={testId} ref={listRef}>{children}</ul></RowFocusContext>;
 }
 
 /** Every SectionRow layout but `stacked`. */
@@ -407,11 +410,11 @@ interface LinkableSectionRowProps {
 }
 
 /** The value as the row draws it, in every layout; null for a row with none. The row keeps its height whichever it is. */
-function drawnValue({ value, valueNone, valueState }: RowValue): ReactNode {
+function drawnValue({ value, valueNone, valueState }: RowValue, align: "start" | "end"): ReactNode {
   if (valueState === "loading") return <span className="inline-flex h-5 items-center align-top"><PlaceholderBar className="w-24" testId="section-row-value-loading" /></span>;
   const quietWords = valueState === "failed" ? displayString("page.shared.sectionRowValueFailed") : valueNone;
   if (quietWords !== undefined) return <span className="font-normal text-muted-foreground" data-value-state={valueState ?? "none"}>{quietWords}</span>;
-  return isFact(value) ? <FactValue fact={value} /> : value;
+  return isFact(value) ? <AlignedFactValue align={align} fact={value} /> : value;
 }
 
 /**
@@ -475,7 +478,8 @@ export function SectionRow({
   valueState,
   valueTestId,
 }: SectionRowProps) {
-  const value = drawnValue({ value: givenValue, valueNone, valueState } as RowValue);
+  const rowFocus = useContext(RowFocusContext);
+  const value = drawnValue({ value: givenValue, valueNone, valueState } as RowValue, layout === "setting" ? "end" : "start");
   const linkRef = useRef<HTMLAnchorElement>(null);
   const rowRef = useRef<HTMLElement>(null);
   const nameId = useId();
@@ -512,7 +516,7 @@ export function SectionRow({
   const ariaCurrent = isSelected ? "true" : undefined;
   if (layout === "action") {
     return (
-      <li className="even:bg-row-alt">
+      <li className="even:bg-row-alt" {...rowFocus}>
         <div className="flex flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between sm:gap-4" data-testid={testId}>
           <div className="min-w-0 max-w-xl">
             <Text as="div" size="base" variant="strong" weight="semibold">{words}{tip}</Text>
@@ -525,7 +529,7 @@ export function SectionRow({
   }
   if (layout === "stacked") {
     return (
-      <li className="even:bg-row-alt">
+      <li className="even:bg-row-alt" {...rowFocus}>
         <div className="min-w-0 px-4 py-3" data-testid={testId}>
           <Text as="div" size="base" variant="strong" weight="semibold">{words}{tip}</Text>
           {value !== undefined && value !== null ? <div className="block break-words text-sm font-semibold tabular-nums text-foreground" data-testid={valueTestId}>{value}</div> : null}
@@ -536,13 +540,14 @@ export function SectionRow({
   }
   if (layout === "setting") {
     return (
-      <li className="even:bg-row-alt">
+      <li className="even:bg-row-alt" {...rowFocus}>
         {/* Wraps: a value too long to share the line drops under its name, still at the right. */}
         <div className="flex min-h-12 flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-2" data-testid={testId}>
           <div className="min-w-0"><Text as="div" variant="meta"><div className="flex min-w-0 items-center gap-1">{words}{tip}</div></Text></div>
-          <div className="ml-auto flex min-w-0 items-center justify-end gap-3 text-right">
+          {/* On a phone an action held with its reason takes the line under the value. */}
+          <div className="ml-auto flex min-w-0 items-center justify-end gap-3 text-right max-sm:has-[[data-refused]]:flex-wrap">
             {value !== undefined && value !== null ? <div className="min-w-0 break-words"><Text as="div" data-testid={valueTestId} variant="strong" weight="semibold">{value}</Text></div> : null}
-            {aside ? <span className="flex flex-none items-center">{aside}</span> : null}
+            {aside ? <span className={cn("flex flex-none items-center justify-end max-sm:has-[[data-refused]]:basis-full", HELD_AT_END)}>{aside}</span> : null}
           </div>
         </div>
       </li>
@@ -577,7 +582,7 @@ export function SectionRow({
     // own targets (a button is never inside a link) and a tap anywhere else opens `to`: the space
     // around the buttons, and the arrow, let a press through to the link.
     return (
-      <li className="even:bg-row-alt">
+      <li className="even:bg-row-alt" {...rowFocus}>
         <div
           className={cn(className, "relative flex-wrap")}
           {...look}
@@ -595,7 +600,7 @@ export function SectionRow({
   }
 
   return (
-    <li className="even:bg-row-alt">
+    <li className="even:bg-row-alt" {...rowFocus}>
       {to ? (
         <Link aria-current={ariaCurrent} className={className} {...look} data-testid={testId} ref={linkRef} to={to}>
           {content}

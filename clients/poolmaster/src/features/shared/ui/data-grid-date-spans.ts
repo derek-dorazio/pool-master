@@ -1,7 +1,7 @@
 import { displayString } from "@poolmaster/contract/display-strings";
 import {
   dateTimeLocalValueToIso,
-  formatGridDate,
+  formatFactDate,
   startOfZonedDay,
   zonedDay,
   type DisplayPreferences,
@@ -213,7 +213,7 @@ export function resolveSpan(span: DateSpan, now: number, preferences: DisplayPre
 export function describeSpan(span: DateSpan, preferences: DisplayPreferences, withTime: boolean): string {
   if (span.kind === "relative") return relativeLabel(span.toward, span.amount, span.unit);
   if (span.kind === "calendar") return calendarPeriodLabel(span.period);
-  const write = (iso: string) => formatGridDate(iso, { format: "words", withTime }, preferences);
+  const write = (iso: string) => formatFactDate(iso, { format: "words", isLinedUp: true, withTime }, preferences);
   if (span.from !== null && span.to !== null) return `${write(span.from)} – ${write(span.to)}`;
   if (span.from !== null) return displayString('page.shared.spanFrom', { date: write(span.from) });
   return span.to !== null ? displayString('page.shared.spanThrough', { date: write(span.to) }) : displayString("word.anyTime");

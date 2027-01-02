@@ -1238,7 +1238,7 @@ describe('ContestService', () => {
       const membershipRepo = createMockMembershipRepo({
         findByLeagueAndUser: jest.fn().mockResolvedValue(membership),
       });
-      const entries = createMockEntryRepo();
+      const entries = createMockEntryRepo({ findBySquadAndContests: jest.fn().mockResolvedValue([{ id: 'entry-1', slots: [] }]) });
       const picks = fakeRosterPicks({ findByEntriesWithParticipant: jest.fn() });
       const service = buildService({
         contests: contestRepo,
@@ -1264,11 +1264,12 @@ describe('ContestService', () => {
       const result = await service.listEntries('contest-1', 'user-1');
 
       expect(result).toEqual({
-        entries: [{ id: 'entry-1', name: "Derek's Squad 1", squadId: 'squad-1', squadName: "Derek's Squad", hasEntered: true, currentPick: null }],
+        entries: [{ id: 'entry-1', name: "Derek's Squad 1", squadId: 'squad-1', squadName: "Derek's Squad", hasEntered: true, currentPick: null, currentSlotStatus: 'DRAFT' }],
         enteredTeamCount: 1,
         leagueTeamCount: 0,
       });
       expect(entries.findSummariesListedTo).toHaveBeenCalledWith('contest-1', 'squad-1');
+      expect(entries.findBySquadAndContests).toHaveBeenCalledWith('squad-1', ['contest-1']);
       expect(picks.findByEntriesWithParticipant).not.toHaveBeenCalled();
     });
 
@@ -2127,8 +2128,8 @@ describe('ContestService', () => {
 
       const { entry } = await service.getEntryDetail('contest-1', 'entry-1', 'user-1');
 
-      expect(entry.participants.map((pick) => [pick.participantName, pick.tierNumber])).toEqual([['Scottie Scheffler', 1], ['Rory McIlroy', 2]]);
-      expect(entry.spends).toEqual([]);
+      expect(entry.lineups.flatMap(({ picks }) => picks).map((pick) => [pick.participantName, pick.tierNumber])).toEqual([['Scottie Scheffler', 1], ['Rory McIlroy', 2]]);
+      expect(entry.lineups.map(({ spend }) => spend)).toEqual([null]);
       expect(pickValuesForSportEvents).toHaveBeenCalledTimes(1);
       expect(pickValuesForSportEvents).toHaveBeenCalledWith(['event-1'], { coveredSlotDefinitionIds: ['def-1'], setKind: TierSetKind.FIELD }, null);
     });
@@ -2144,8 +2145,8 @@ describe('ContestService', () => {
 
       const { entry } = await service.getEntryDetail('contest-1', 'entry-1', 'user-1');
 
-      expect(entry.participants.map((pick) => [pick.participantName, pick.price])).toEqual([['Rory McIlroy', 12_000], ['Scottie Scheffler', 9_500]]);
-      expect(entry.spends).toEqual([{ sportEventId: 'event-1', spent: 21_500, salaryCap: 50_000 }]);
+      expect(entry.lineups.flatMap(({ picks }) => picks).map((pick) => [pick.participantName, pick.price])).toEqual([['Rory McIlroy', 12_000], ['Scottie Scheffler', 9_500]]);
+      expect(entry.lineups.map(({ sportEventId, spend }) => [sportEventId, spend])).toEqual([['event-1', { spent: 21_500, salaryCap: 50_000 }]]);
       // The prices of the contest's own number of picks (#4428).
       expect(pickValuesForSportEvents.mock.calls).toEqual([[['event-1'], { coveredSlotDefinitionIds: ['def-1'], setKind: TierSetKind.FIELD }, 4]]);
     });
@@ -2156,7 +2157,7 @@ describe('ContestService', () => {
 
       const { entry } = await service.getEntryDetail('contest-1', 'entry-1', 'user-1');
 
-      expect(entry.participants.map((pick) => [pick.participantName, pick.tierNumber, pick.price])).toEqual([['Rory McIlroy', null, null], ['Scottie Scheffler', null, null]]);
+      expect(entry.lineups.flatMap(({ picks }) => picks).map((pick) => [pick.participantName, pick.tierNumber, pick.price])).toEqual([['Rory McIlroy', null, null], ['Scottie Scheffler', null, null]]);
       expect(pickValuesForSportEvents).not.toHaveBeenCalled();
     });
   });
@@ -2695,7 +2696,7 @@ describe('ContestService entry reads after a write, and readers with no team', (
 
     expect(entry.id).toBe('entry-1');
     // Revealed: the entry lists its picks (none here) rather than leaving them out.
-    expect(entry.participants).toEqual([]);
+    expect(entry.lineups).toEqual([]);
   });
 });
 
@@ -2815,7 +2816,7 @@ describe('ContestService boards read for emails and my entries', () => {
       eventField: fieldReads(leaderboardField),
     });
 
-    const leaderboard = await service.leaderboardOf(activeContest());
+    const leaderboard = await service.leaderboardOf(activeContest({ coveredSlots: [coveredSlotOfEvent('event-1', LOCKED_BEFORE_THE_TEST)] }));
 
     expect(leaderboard.sportEventId).toBe('event-1');
     expect(leaderboardField).toHaveBeenCalledWith('event-1');
@@ -3146,7 +3147,7 @@ describe('a squares contest\'s entry window, which closes at its game\'s kickoff
       now: () => KICKOFF,
     }).getEntryDetail(contest.id, 'entry-1', 'user-1');
 
-    expect(entry.participants).toEqual([]);
+    expect(entry.lineups).toEqual([]);
     expect(findByEntriesWithParticipant).not.toHaveBeenCalled();
   });
 

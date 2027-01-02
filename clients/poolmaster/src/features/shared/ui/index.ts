@@ -21,13 +21,15 @@ export { Page, PageByRead, type PageFacts, type PageReads, type WayBack, type Wa
 export type { Read, Reads, ReadsData } from "./use-reads";
 export { PendingPage } from "./pending-page";
 export { PageTabs, type PageLinkTab, type PageStateTab } from "./page-tabs";
+export { PartPicker, type PartPickerOption } from "./part-picker";
 export { PanelTabbedCard, TabbedCard, type TabbedCardTab } from "./tabbed-card";
 export { FilterPicker, type FilterPickerGroup, type FilterPickerLink, type FilterPickerOption } from "./filter-picker";
 export { useListView, type ListView, type ListViews } from "./list-views";
-export { useAddressChoice } from "./use-address-choice";
+export { useAddressChoice, useChosenCard } from "./use-address-choice";
 export { YearPicker } from "./year-picker";
 export { yearPickerProps, type YearPickerYear } from "./year-picker-props";
 export { ChoiceCard, ChoiceCardText } from "./choice-card";
+export { ChoiceCards, type ChoiceCardsOption } from "./choice-cards";
 export { ChoiceList, type ChoiceListItem } from "./choice-list";
 export { LockedChoice } from "./locked-choice";
 export { ConfirmDialog, type ConfirmationInput, type ConfirmDialogProps } from "./modal-templates";
@@ -134,7 +136,6 @@ export {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuItemText,
-  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
   DropdownMenuTriggerSlot,

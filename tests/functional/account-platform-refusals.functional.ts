@@ -62,6 +62,7 @@ describe('Account refusals (#2687)', () => {
     const saved = await updateUserPreferences({ throwOnError: false, client: user.client, path: { userId: user.userId }, body: { locale: 'no such!' } });
 
     expectFunctionalError(saved, { status: 422, code: 'LOCALE_UNKNOWN' });
+    expect(saved.error?.error.details).toEqual({ field: 'locale' });
     expect(await getFunctionalPrisma().user.findUniqueOrThrow({ where: { id: user.userId }, select: { locale: true } })).toEqual(before);
   });
 });

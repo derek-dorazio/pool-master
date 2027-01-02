@@ -3,34 +3,16 @@ import type { ColumnDef } from '@tanstack/react-table';
 import { useMemo } from 'react';
 import type { CupProjectedStandingDto, CupStandingRowDto } from '@/lib/api';
 import { Text, useDisplayPreferences } from '@/features/shared/ui';
-import { describeMovement, formatProjectedStanding } from './cup-view';
+import { formatProjectedStanding } from './cup-view';
 import { squadStandingColumns } from './squad-standing-columns';
 import { SquadStandingsGrid } from './squad-standings-grid';
 
-const MOVEMENT_TONE = {
-  up: 'default',
-  down: 'danger',
-  none: 'muted',
-} as const;
-
 /** How far a squad moved since the latest counted contest. */
-function movementColumn(): ColumnDef<CupStandingRowDto, string | number> {
-  return {
-    id: 'movement',
-    header: displayString('page.championships.cupGridMove'),
-    // Neither sorted nor searched, so the column reads nothing of its own: the cell draws the row's movement.
-    enableGlobalFilter: false,
-    enableSorting: false,
-    cell: ({ row }) => {
-      const movement = describeMovement(row.original.movement);
-      return (
-        <Text aria-label={movement.description} tone={MOVEMENT_TONE[movement.direction]} variant="caption" weight="bold">
-          {movement.label}
-        </Text>
-      );
-    },
-  };
-}
+const MOVEMENT_COLUMN: ColumnDef<CupStandingRowDto, string | number> = {
+  accessorKey: 'movement',
+  header: displayString('page.championships.cupGridMove'),
+  meta: { type: { kind: 'movement' } },
+};
 
 /**
  * A cup's standings: place, movement since the latest counted contest, squad, points, wins and
@@ -58,11 +40,10 @@ export function CupStandingsGrid({
   const columns = useMemo<ColumnDef<CupStandingRowDto, string | number>[]>(
     () => [
       ...squadStandingColumns<CupStandingRowDto>({
-        afterPlace: showMovement ? [movementColumn()] : [],
+        afterPlace: showMovement ? [MOVEMENT_COLUMN] : [],
         focusSquadId,
         locale,
         squadPath,
-        testIdPrefix: 'cup',
       }),
       {
         id: 'wins',

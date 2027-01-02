@@ -7,7 +7,7 @@
 import { randomUUID } from 'node:crypto';
 import { calledVia } from '../../support/in-memory-background-jobs';
 import { expect } from '@jest/globals';
-import { BackgroundJobType, ContestEventChangeKind, ContestStatus, ContestType, PickEmMode, PickWindowScope, SportEventStatus } from '@poolmaster/shared/domain';
+import { BackgroundJobType, ContestEventChangeKind, ContestStatus, ContestType, LeaguePlan, PickEmMode, PickWindowScope, SportEventStatus } from '@poolmaster/shared/domain';
 import { buildLockTimeService } from '../../../packages/core-api/src/composition/services';
 import { RunAgainLater } from '../../../packages/core-api/src/modules/background-jobs/background-job-outcome';
 import { DomainEvents } from '../../../packages/core-api/src/modules/domain-events';
@@ -98,7 +98,7 @@ describe('CONTEST_EVENT_CHANGED_EMAILS job: a contest\'s entry deadline moved (#
     const prisma = getPrisma();
 
     await moveWeek(week.event.id, DAY);
-    await locks.refreshEventLocks([week.event.id]);
+    await locks.refreshHeldEventLocks([week.event.id], []);
     const [first] = await lockJobs();
     const job = expectDefined(first);
     expect(job.payload).toMatchObject({ contestId: contest.id, sportEventId: week.event.id, change: { kind: ContestEventChangeKind.LOCK_MOVED } });
@@ -120,7 +120,7 @@ describe('CONTEST_EVENT_CHANGED_EMAILS job: a contest\'s entry deadline moved (#
 
     // A second move inside the gap waits for it to end rather than telling twice in a day.
     await moveWeek(week.event.id, DAY);
-    await locks.refreshEventLocks([week.event.id]);
+    await locks.refreshHeldEventLocks([week.event.id], []);
     const second = expectDefined((await lockJobs()).find(({ id }) => id !== job.id));
     expect(await emailJobs.contestEventChanged(second.payload, { jobId: second.id })).toBeInstanceOf(RunAgainLater);
     expect(await toldEmails()).toHaveLength(sent.length);
@@ -131,19 +131,34 @@ describe('CONTEST_EVENT_CHANGED_EMAILS job: a contest\'s entry deadline moved (#
     expect(await toldEmails()).toHaveLength(sent.length * 2);
   });
 
+  it('tells a Free league\'s members too, since no plan leaves out a change to a contest\'s event (#4545)', async () => {
+    const { week, seeded } = await openPoolOnWeek();
+    await getPrisma().league.update({ where: { id: seeded.league.id }, data: { plan: LeaguePlan.FREE } });
+    const { locks, runner } = app();
+
+    await moveWeek(week.event.id, DAY);
+    await locks.refreshHeldEventLocks([week.event.id], []);
+    await runner.drain();
+
+    const members = await getPrisma().leagueMembership.count({ where: { leagueId: seeded.league.id, status: 'ACTIVE' } });
+    const queued = await getPrisma().emailMessage.findMany({ where: { leagueId: seeded.league.id, templateKey: 'CONTEST_EVENT_CHANGED' }, select: { skipReason: true } });
+    expect(queued).toEqual(Array.from({ length: members }, () => ({ skipReason: null })));
+    expect(members).toBeGreaterThan(0);
+  });
+
   it('tells a move to an earlier deadline inside the notice gap at once, since held it could pass before the gap ends (#3471)', async () => {
     const { week } = await openPoolOnWeek();
     const { locks, emailJobs, runner } = app();
 
     await moveWeek(week.event.id, DAY);
-    await locks.refreshEventLocks([week.event.id]);
+    await locks.refreshHeldEventLocks([week.event.id], []);
     const [first] = await lockJobs();
     const job = expectDefined(first);
     await runner.drain();
     const sent = await toldEmails();
 
     await moveWeek(week.event.id, -2 * DAY);
-    await locks.refreshEventLocks([week.event.id]);
+    await locks.refreshHeldEventLocks([week.event.id], []);
     const earlier = expectDefined((await lockJobs()).find(({ id }) => id !== job.id));
     expect(await emailJobs.contestEventChanged(earlier.payload, { jobId: earlier.id })).not.toBeInstanceOf(RunAgainLater);
     expect(await toldEmails()).toHaveLength(sent.length * 2);
@@ -155,20 +170,20 @@ describe('CONTEST_EVENT_CHANGED_EMAILS job: a contest\'s entry deadline moved (#
     const prisma = getPrisma();
 
     await moveWeek(week.event.id, DAY);
-    await locks.refreshEventLocks([week.event.id]);
+    await locks.refreshHeldEventLocks([week.event.id], []);
     await runner.drain();
     const sent = await toldEmails();
 
     // A later lock inside the gap is held.
     await moveWeek(week.event.id, DAY);
-    await locks.refreshEventLocks([week.event.id]);
+    await locks.refreshHeldEventLocks([week.event.id], []);
     const told = new Set((await lockJobs()).slice(0, 1).map(({ id }) => id));
     const later = expectDefined((await lockJobs()).find(({ id }) => !told.has(id)));
     expect(await emailJobs.contestEventChanged(later.payload, { jobId: later.id })).toBeInstanceOf(RunAgainLater);
 
     // The lock then moves earlier than the one last told: its own job tells it at once.
     await moveWeek(week.event.id, -3 * DAY);
-    await locks.refreshEventLocks([week.event.id]);
+    await locks.refreshHeldEventLocks([week.event.id], []);
     const earlier = expectDefined((await lockJobs()).find(({ id }) => !told.has(id) && id !== later.id));
     expect(await emailJobs.contestEventChanged(earlier.payload, { jobId: earlier.id })).not.toBeInstanceOf(RunAgainLater);
     expect(await toldEmails()).toHaveLength(sent.length * 2);
@@ -204,7 +219,7 @@ describe('CONTEST_EVENT_CHANGED_EMAILS job: a contest\'s entry deadline moved (#
     }
     await prisma.sportEvent.update({ where: { id: week.event.id }, data: { status: SportEventStatus.SCHEDULED } });
 
-    // The week moved into the past while the lock-time job ran before it, so its lock is written: by
+    // The week moved into the past while the lock-time writer ran before it, so its lock is written: by
     // the time the email job runs, that lock has passed.
     await moveWeek(week.event.id, new Date('2001-01-01T00:00:00.000Z').getTime() - WEEK.getTime());
     await refreshEventLocks([week.event.id]);
