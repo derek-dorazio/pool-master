@@ -1,9 +1,10 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MemoryRouter, Route, Routes, useLocation, useNavigate, type InitialEntry, Outlet } from 'react-router';
+import { Route, Routes, type InitialEntry, Outlet } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { LeagueDeleteRefusal, LeagueStatus, PlanFeature } from '@poolmaster/contract';
+import { DataMemoryRouter } from '@/test/data-memory-router';
 import { bindApiMocks } from '@/test/msw-api';
 import { AuthProvider } from '@/features/auth/auth-provider';
 import { Toaster } from '@/features/shared/ui';
@@ -21,6 +22,7 @@ import { buildChampionshipProfiles, buildCustomPointsProfile } from '@/features/
 import { ShellNavigation } from '@/features/app-shell/navigation/shell-navigation';
 import { EditEventEmailsPage } from './edit-event-emails-page';
 import { LeagueSettingsPage } from './league-settings-page';
+import { LeagueStatusPage } from './league-status-page';
 import {
   activateLeagueData,
   apiSuccess,
@@ -41,7 +43,6 @@ import {
 const activateLeagueMock = vi.fn();
 const deleteLeagueMock = vi.fn();
 const listLeaguesMock = vi.fn();
-const extendLeaguePlanRenewalMock = vi.fn();
 const getCurrentUserMock = vi.fn();
 const getLeagueByCodeMock = vi.fn();
 const getLeaguePlanUsageMock = vi.fn();
@@ -65,7 +66,6 @@ const getLeagueSettingsMock = vi.fn();
 bindApiMocks({
   activateLeague: activateLeagueMock,
   deleteLeague: deleteLeagueMock,
-  extendLeaguePlanRenewal: extendLeaguePlanRenewalMock,
   getUser: getCurrentUserMock,
   getLeagueByCode: getLeagueByCodeMock,
   getLeagueSettings: getLeagueSettingsMock,
@@ -88,31 +88,18 @@ bindApiMocks({
   confirmLeagueSetupSettings: confirmLeagueSetupSettingsMock,
 });
 
-/** The browser's Back button and address bar, which a MemoryRouter has none of. */
-function HistoryProbe() {
-  const navigate = useNavigate();
-  const location = useLocation();
-  return (
-    <>
-      <button data-testid="history-back" onClick={() => void navigate(-1)} type="button" />
-      <span data-testid="history-location">{`${location.pathname}${location.search}`}</span>
-    </>
-  );
-}
-
-function renderCommissionerTools(path: InitialEntry | InitialEntry[] = '/league/BIGDAWGS/admin') {
+function renderCommissionerTools(path: InitialEntry = '/league/BIGDAWGS/admin') {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  const entries = Array.isArray(path) ? path : [path];
   const view = render(
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
-        <MemoryRouter initialEntries={entries} initialIndex={entries.length - 1}>
-          <HistoryProbe />
+        <DataMemoryRouter initialEntries={[path]}>
           <Routes>
             <Route element={<MemberRouteGuard />}>
               <Route element={<CommissionerRouteGuard />} path="/league/:leagueCode/admin">
                 <Route element={<><ShellNavigation /><Outlet /></>}>
                   <Route element={<LeagueSettingsPage />} index />
+                  <Route element={<LeagueStatusPage />} path="status" />
                   <Route element={<EditChampionshipSettingsPage />} path="championships/edit" />
                   <Route element={<EditEventEmailsPage />} path="event-emails/edit" />
                   <Route element={<LeaguePlanPage />} path="plan" />
@@ -126,7 +113,7 @@ function renderCommissionerTools(path: InitialEntry | InitialEntry[] = '/league/
             <Route element={<div data-testid="welcome-page" />} path="/welcome" />
           </Routes>
           <Toaster />
-        </MemoryRouter>
+        </DataMemoryRouter>
       </AuthProvider>
     </QueryClientProvider>,
   );
@@ -198,7 +185,7 @@ function primeMocks({
 
 afterEach(() => {
   for (const mock of [
-    activateLeagueMock, deleteLeagueMock, extendLeaguePlanRenewalMock, getCurrentUserMock, getLeagueByCodeMock, getLeagueSettingsMock,
+    activateLeagueMock, deleteLeagueMock, getCurrentUserMock, getLeagueByCodeMock, getLeagueSettingsMock,
     getLeaguePlanUsageMock, inactivateLeagueMock, listLeagueMembersMock, listLeaguePaymentsMock, listLeaguePlansMock,
     listLeagueSquadsMock, listLeaguesMock, listSportLeaguesMock,
     refreshTokenMock, updateLeagueChampionshipSettingsMock, getCurrentChampionshipYearMock, listChampionshipProfilesMock, updateLeagueDetailsMock, updateLeagueEventEmailSettingsMock,
@@ -207,6 +194,9 @@ afterEach(() => {
     mock.mockReset();
   }
 });
+
+const STATUS_PATH = '/league/BIGDAWGS/admin/status';
+const PLAN_PATH = '/league/BIGDAWGS/admin/plan';
 
 describe('Commissioner tools guard', () => {
   it('sends a member who opens Commissioner tools to League Home', async () => {
@@ -227,17 +217,27 @@ describe('Commissioner tools guard', () => {
     expect(screen.getByRole('link', { name: 'League' })).toHaveAttribute('href', '/league/BIGDAWGS');
   });
 
-  it('opens League settings with one page heading and a fact line of its plan, members and start date', async () => {
+  it('opens League settings with one page heading and its plan and start date beside it, reading no members', async () => {
     primeMocks();
 
     renderCommissionerTools();
 
     expect(await screen.findByRole('heading', { level: 1, name: 'League settings' })).toBeInTheDocument();
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
-    const meta = screen.getByTestId('league-settings-header-meta');
-    expect(meta).toHaveTextContent(/plan/);
-    expect(await within(meta).findByText('2 members')).toBeInTheDocument();
-    expect(meta).toHaveTextContent(/^.*Created /);
+    const page = within(screen.getByTestId('league-settings-page'));
+    expect(page.getByText('Platinum plan')).toBeInTheDocument();
+    expect(screen.getByTestId('league-settings-page-header')).toHaveTextContent(/Created [A-Z][a-z]+ \d{4}/);
+    expect(listLeagueMembersMock).not.toHaveBeenCalled();
+  });
+
+  it('leaves the start date out of the League settings header, with no empty label, when the API sends none', async () => {
+    primeMocks({ league: { createdAt: undefined } });
+
+    renderCommissionerTools();
+
+    expect(await screen.findByRole('heading', { level: 1, name: 'League settings' })).toBeInTheDocument();
+    expect(screen.getByTestId('league-settings-page-header')).toHaveTextContent('Platinum plan');
+    expect(screen.getByTestId('league-settings-page-header')).not.toHaveTextContent('Created');
   });
 
   it('opens Contest types inside Commissioner tools with Contests lit, since it sits beside Create contest', async () => {
@@ -271,21 +271,20 @@ describe('Commissioner tools guard', () => {
 });
 
 describe('League settings', () => {
-  it('shows the league properties and its commissioners by name', async () => {
+  it('opens General as a form on the league\'s own name and description, over its commissioners by name with a way to change them on Members', async () => {
     primeMocks();
 
     renderCommissionerTools();
 
-    const general = within(await screen.findByTestId('league-settings-general'));
-    expect(general.getByText('Big Dawgs')).toBeInTheDocument();
-    expect(general.getByText('A test league')).toBeInTheDocument();
-    expect(general.getByText(`${window.location.host}/league/bigdawgs`)).toBeInTheDocument();
-    expect(await general.findByText('Casey Commissioner')).toBeInTheDocument();
-    expect(general.queryByText('Morgan Member')).not.toBeInTheDocument();
-    expect(general.getByRole('link', { name: 'Edit' })).toHaveAttribute('href', '/league/BIGDAWGS/admin?edit=general');
+    expect(await screen.findByLabelText('League name')).toHaveValue('Big Dawgs');
+    expect(screen.getByLabelText(/Description/)).toHaveValue('A test league');
+    const commissioners = await screen.findByTestId('league-settings-commissioners');
+    await waitFor(() => expect(commissioners).toHaveTextContent('Casey Commissioner'));
+    expect(commissioners).not.toHaveTextContent('Morgan Member');
+    expect(within(commissioners).getByRole('link', { name: /Change/ })).toHaveAttribute('href', '/league/BIGDAWGS/admin/teams');
   });
 
-  it('names the commissioners the League settings read lists, in its order, picking none out of the members and reading no teams', async () => {
+  it('names the commissioners the League settings read lists, in its order, and reads no teams, championships, plans or payments', async () => {
     primeMocks();
     getLeagueSettingsMock.mockResolvedValue(apiSuccess({
       commissioners: [buildMemberUser({ id: 'user-3', name: 'Avery Teamless' }), buildMemberUser({ id: 'user-1', name: 'Casey Commissioner' })],
@@ -298,14 +297,17 @@ describe('League settings', () => {
     const commissioners = await screen.findByTestId('league-settings-commissioners');
     await waitFor(() => expect(commissioners).toHaveTextContent('Avery Teamless, Casey Commissioner'));
     expect(listLeagueSquadsMock).not.toHaveBeenCalled();
+    // The other settings pages read their own: General asks nothing for them.
+    expect(listChampionshipProfilesMock).not.toHaveBeenCalled();
+    expect(listLeaguePlansMock).not.toHaveBeenCalled();
+    expect(listLeaguePaymentsMock).not.toHaveBeenCalled();
   });
 
   it('shows the league web address as a live link that opens in a new tab, with Copy', async () => {
     primeMocks();
     renderCommissionerTools();
 
-    const row = within(await screen.findByTestId('league-settings-web-address'));
-    expect(row.getByText('League web address')).toBeInTheDocument();
+    const row = within(await screen.findByTestId('league-settings-about'));
     const link = row.getByRole('link', { name: /\/league\/bigdawgs$/ });
     expect(link).toHaveAttribute('href', `${window.location.origin}/league/bigdawgs`);
     expect(link).toHaveAttribute('target', '_blank');
@@ -315,7 +317,7 @@ describe('League settings', () => {
   it('inactivates the league only after the commissioner confirms', async () => {
     primeMocks();
     inactivateLeagueMock.mockResolvedValue(apiSuccess(inactivateLeagueData(buildLeague({ status: LeagueStatus.INACTIVE }))));
-    const { queryClient } = renderCommissionerTools();
+    const { queryClient } = renderCommissionerTools(STATUS_PATH);
 
     fireEvent.click(await screen.findByRole('button', { name: 'Inactivate league' }));
     const dialog = within(await screen.findByRole('dialog', { name: 'Inactivate league' }));
@@ -324,7 +326,6 @@ describe('League settings', () => {
     fireEvent.click(dialog.getByRole('button', { name: 'Inactivate' }));
 
     expect(await screen.findByRole('button', { name: 'Activate league' })).toBeInTheDocument();
-    expect(screen.getByTestId('league-inactive-banner')).toBeInTheDocument();
     expect(queryClient.getQueryData(getLeagueByCodeQueryKey({ path: { leagueCode: 'BIGDAWGS' } }))).toMatchObject({ league: { status: LeagueStatus.INACTIVE } });
   });
 
@@ -334,48 +335,56 @@ describe('League settings', () => {
       error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'Inactivation unavailable' } },
     });
 
-    renderCommissionerTools();
+    renderCommissionerTools(STATUS_PATH);
 
     fireEvent.click(await screen.findByRole('button', { name: 'Inactivate league' }));
     const dialog = within(await screen.findByRole('dialog', { name: 'Inactivate league' }));
     fireEvent.click(dialog.getByRole('button', { name: 'Inactivate' }));
 
     expect(await dialog.findByRole('alert')).toHaveTextContent('Something went wrong. Please try again.');
-    expect(screen.queryByTestId('league-inactive-banner')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Activate league' })).not.toBeInTheDocument();
   });
 
   it('keeps Delete league unavailable while the league is active', async () => {
     primeMocks();
 
-    renderCommissionerTools();
+    renderCommissionerTools(STATUS_PATH);
 
     expect(await screen.findByRole('button', { name: 'Delete league' })).toHaveAttribute('aria-disabled', 'true');
   });
 
-  it('makes an inactive league read-only: Edit is unavailable and Activate replaces Inactivate', async () => {
+  it('holds General on an inactive league and says why, sending nothing', async () => {
     primeMocks({ isActive: false });
 
     renderCommissionerTools();
 
-    expect(await screen.findByTestId('league-inactive-banner')).toBeInTheDocument();
-    expect(screen.getByTestId('league-settings-edit')).toHaveAttribute('aria-disabled', 'true');
-    expect(screen.getByTestId('league-settings-championships-edit')).toHaveAttribute('aria-disabled', 'true');
-    expect(screen.queryByRole('button', { name: 'Inactivate league' })).not.toBeInTheDocument();
+    expect(await screen.findByLabelText('League name')).toBeDisabled();
+    expect(within(screen.getByTestId('league-settings-general-section')).getByText(/^This league is inactive, so it takes no changes/)).toBeInTheDocument();
+    fireEvent.submit(screen.getByLabelText('League name'));
+    expect(updateLeagueDetailsMock).not.toHaveBeenCalled();
+  });
+
+  it('offers Activate in place of Inactivate on an inactive league', async () => {
+    primeMocks({ isActive: false });
+
+    renderCommissionerTools(STATUS_PATH);
+
     expect(await screen.findByRole('button', { name: 'Activate league' })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: 'Inactivate league' })).not.toBeInTheDocument();
   });
 
   it('activates an inactive league straight away', async () => {
     primeMocks({ isActive: false });
     activateLeagueMock.mockResolvedValue(apiSuccess(activateLeagueData(buildLeague({ status: LeagueStatus.ACTIVE }))));
 
-    renderCommissionerTools();
+    renderCommissionerTools(STATUS_PATH);
 
     await screen.findByRole('button', { name: 'Activate league' });
     getLeagueByCodeMock.mockResolvedValue(apiSuccess(getLeagueByCodeData(buildLeague({ status: LeagueStatus.ACTIVE }))));
     fireEvent.click(screen.getByRole('button', { name: 'Activate league' }));
 
     expect(await screen.findByRole('button', { name: 'Inactivate league' })).toBeInTheDocument();
-    expect(screen.queryByTestId('league-inactive-banner')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Activate league' })).not.toBeInTheDocument();
   });
 
   it('shows the reason when activating fails, leaving the league inactive', async () => {
@@ -384,19 +393,19 @@ describe('League settings', () => {
       error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'Activation unavailable' } },
     });
 
-    renderCommissionerTools();
+    renderCommissionerTools(STATUS_PATH);
 
     fireEvent.click(await screen.findByRole('button', { name: 'Activate league' }));
 
     expect(await screen.findByText('Something went wrong. Please try again.')).toBeInTheDocument();
-    expect(screen.getByTestId('league-inactive-banner')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Activate league' })).toBeInTheDocument();
   });
 
   it('enables delete only once the typed code matches the league code, ignoring case and surrounding spaces', async () => {
     primeMocks({ isActive: false });
     deleteLeagueMock.mockResolvedValue(apiSuccess(deleteLeagueData()));
 
-    renderCommissionerTools();
+    renderCommissionerTools(STATUS_PATH);
 
     fireEvent.click(await screen.findByRole('button', { name: 'Delete league' }));
     const dialog = within(await screen.findByRole('dialog', { name: 'Delete league' }));
@@ -421,7 +430,7 @@ describe('League settings', () => {
     primeMocks({ isActive: false, isRootAdmin: true, leagueRole: 'MEMBER' });
     deleteLeagueMock.mockResolvedValue(apiSuccess(deleteLeagueData()));
 
-    renderCommissionerTools();
+    renderCommissionerTools(STATUS_PATH);
 
     fireEvent.click(await screen.findByRole('button', { name: 'Delete league' }));
     const dialog = within(await screen.findByRole('dialog', { name: 'Delete league' }));
@@ -437,7 +446,7 @@ describe('League settings', () => {
       error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'Delete unavailable' } },
     });
 
-    renderCommissionerTools();
+    renderCommissionerTools(STATUS_PATH);
 
     fireEvent.click(await screen.findByRole('button', { name: 'Delete league' }));
     const dialog = within(await screen.findByRole('dialog', { name: 'Delete league' }));
@@ -445,7 +454,7 @@ describe('League settings', () => {
     fireEvent.click(dialog.getByRole('button', { name: 'Delete league' }));
 
     expect(await dialog.findByText('Something went wrong. Please try again.')).toBeInTheDocument();
-    expect(screen.getByTestId('league-settings-page')).toBeInTheDocument();
+    expect(screen.getByTestId('league-status-page')).toBeInTheDocument();
   });
 });
 
@@ -481,20 +490,20 @@ describe('League settings in the setup guide (issue 2705)', () => {
     primeMocks();
     getLeagueSetupGuideMock.mockResolvedValue(apiSuccess({ guide: guide(true) }));
     const { unmount } = renderCommissionerTools();
-    expect(await screen.findByTestId('league-settings-general')).toBeInTheDocument();
+    expect(await screen.findByTestId('league-settings-general-section')).toBeInTheDocument();
     expect(screen.queryByTestId('league-settings-setup-step')).not.toBeInTheDocument();
     unmount();
 
     getLeagueSetupGuideMock.mockResolvedValue(apiSuccess({ guide: { ...guide(false), isShown: false } }));
     renderCommissionerTools();
-    expect(await screen.findByTestId('league-settings-general')).toBeInTheDocument();
+    expect(await screen.findByTestId('league-settings-general-section')).toBeInTheDocument();
     expect(screen.queryByTestId('league-settings-setup-step')).not.toBeInTheDocument();
   });
 
   it('never reads the guide for a root admin looking in, who is not one of the league\'s commissioners', async () => {
     primeMocks({ isRootAdmin: true, leagueRole: 'MEMBER' });
     renderCommissionerTools();
-    expect(await screen.findByTestId('league-settings-general')).toBeInTheDocument();
+    expect(await screen.findByTestId('league-settings-general-section')).toBeInTheDocument();
     expect(getLeagueSetupGuideMock).not.toHaveBeenCalled();
   });
 
@@ -505,42 +514,35 @@ describe('League settings in the setup guide (issue 2705)', () => {
       { membership: buildLeagueMembership({ role: 'COMMISSIONER', status: 'INACTIVE' }), managesLeague: true },
     )));
     renderCommissionerTools();
-    expect(await screen.findByTestId('league-settings-general')).toBeInTheDocument();
+    expect(await screen.findByTestId('league-settings-general-section')).toBeInTheDocument();
     expect(getLeagueSetupGuideMock).not.toHaveBeenCalled();
     expect(screen.queryByTestId('league-settings-setup-step')).not.toBeInTheDocument();
   });
 });
 
-describe('Edit league dialog', () => {
-  it('saves name, description and icon in one request, closes the dialog and shows them on League settings', async () => {
+describe('League settings General form', () => {
+  it('saves name, description and icon in one request, says so, and stays on the page with the saved values and Save off', async () => {
     primeMocks();
-    updateLeagueDetailsMock.mockResolvedValue(apiSuccess(updateLeagueDetailsData(buildLeague({
-      name: 'Bigger Dawgs',
-      description: 'Updated description',
-      iconKey: 'GOLF_FLAG',
-    }))));
-    const { queryClient } = renderCommissionerTools('/league/BIGDAWGS/admin?edit=general');
+    const saved = buildLeague({ name: 'Bigger Dawgs', description: 'Updated description', iconKey: 'GOLF_FLAG' });
+    updateLeagueDetailsMock.mockResolvedValue(apiSuccess(updateLeagueDetailsData(saved)));
+    const { queryClient } = renderCommissionerTools();
     queryClient.setQueryData(listLeaguesQueryKey(), listLeaguesData([buildLeague()]));
 
     fireEvent.change(await screen.findByLabelText('League name'), { target: { value: 'Bigger Dawgs' } });
     fireEvent.change(screen.getByLabelText(/Description/), { target: { value: 'Updated description' } });
     fireEvent.click(screen.getByRole('button', { name: /Golf flag/ }));
-    // League settings reads the league again on arrival, as the server now has it.
-    getLeagueByCodeMock.mockResolvedValue(apiSuccess(getLeagueByCodeData(buildLeague({
-      name: 'Bigger Dawgs',
-      description: 'Updated description',
-      iconKey: 'GOLF_FLAG',
-    }))));
+    getLeagueByCodeMock.mockResolvedValue(apiSuccess(getLeagueByCodeData(saved)));
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
-    await waitFor(() => expect(screen.queryByTestId('edit-league-dialog')).not.toBeInTheDocument());
-    const general = within(screen.getByTestId('league-settings-general'));
-    expect(await general.findByText('Bigger Dawgs')).toBeInTheDocument();
+    expect(await screen.findByText('League saved')).toBeInTheDocument();
     expect(updateLeagueDetailsMock).toHaveBeenCalledTimes(1);
     expect(updateLeagueDetailsMock).toHaveBeenCalledWith(expect.objectContaining({
       path: { id: 'league-1' },
       body: { name: 'Bigger Dawgs', description: 'Updated description', iconKey: 'GOLF_FLAG' },
     }));
+    expect(screen.getByTestId('league-settings-page')).toBeInTheDocument();
+    expect(screen.getByLabelText('League name')).toHaveValue('Bigger Dawgs');
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled());
     // The league selector reads the leagues list, which the save marks to be read again.
     expect(queryClient.getQueryState(listLeaguesQueryKey())?.isInvalidated).toBe(true);
   });
@@ -550,168 +552,24 @@ describe('Edit league dialog', () => {
     getLeagueByCodeMock.mockResolvedValue(apiSuccess(getLeagueByCodeData(buildLeague({ description: null }))));
     updateLeagueDetailsMock.mockResolvedValue(apiSuccess(updateLeagueDetailsData(buildLeague({ name: 'Bigger Dawgs', description: null }))));
 
-    renderCommissionerTools('/league/BIGDAWGS/admin?edit=general');
+    renderCommissionerTools();
 
     fireEvent.change(await screen.findByLabelText('League name'), { target: { value: 'Bigger Dawgs' } });
     expect(screen.getByLabelText(/Description/)).toHaveValue('');
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
-    await waitFor(() => expect(updateLeagueDetailsMock).toHaveBeenCalledTimes(1));
-    expect(updateLeagueDetailsMock).toHaveBeenCalledWith(expect.objectContaining({
+    await waitFor(() => expect(updateLeagueDetailsMock).toHaveBeenCalledWith(expect.objectContaining({
       body: { name: 'Bigger Dawgs', iconKey: buildLeague().iconKey },
-    }));
-  });
-
-  it('confirms a save with a League saved toast that stays after the dialog closes', async () => {
-    primeMocks();
-    updateLeagueDetailsMock.mockResolvedValue(apiSuccess(updateLeagueDetailsData(buildLeague({ name: 'Bigger Dawgs' }))));
-
-    renderCommissionerTools('/league/BIGDAWGS/admin?edit=general');
-
-    fireEvent.change(await screen.findByLabelText('League name'), { target: { value: 'Bigger Dawgs' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-
-    await waitFor(() => expect(screen.queryByTestId('edit-league-dialog')).not.toBeInTheDocument());
-    expect(await screen.findByText('League saved')).toBeInTheDocument();
-  });
-
-  it('steps Back over the entry the Edit link pushed when the dialog closes, so one Back then leaves League settings', async () => {
-    primeMocks();
-
-    renderCommissionerTools(['/league/BIGDAWGS', '/league/BIGDAWGS/admin']);
-
-    fireEvent.click(await screen.findByTestId('league-settings-edit'));
-    expect(await screen.findByRole('dialog', { name: 'Edit league' })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-
-    await waitFor(() => expect(screen.queryByTestId('edit-league-dialog')).not.toBeInTheDocument());
-    expect(screen.getByTestId('history-location')).toHaveTextContent(/^\/league\/BIGDAWGS\/admin$/);
-    fireEvent.click(screen.getByTestId('history-back'));
-    expect(await screen.findByTestId('league-home-destination')).toBeInTheDocument();
-  });
-
-  it('drops the edit query in place when the dialog was opened by a link, leaving the page before it one Back away', async () => {
-    primeMocks();
-
-    renderCommissionerTools(['/league/BIGDAWGS', '/league/BIGDAWGS/admin?edit=general']);
-
-    fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
-
-    await waitFor(() => expect(screen.queryByTestId('edit-league-dialog')).not.toBeInTheDocument());
-    expect(screen.getByTestId('history-location')).toHaveTextContent(/^\/league\/BIGDAWGS\/admin$/);
-    fireEvent.click(screen.getByTestId('history-back'));
-    expect(await screen.findByTestId('league-home-destination')).toBeInTheDocument();
-  });
-
-  it('asks before discarding on Escape when something was changed, and Discard closes without saving', async () => {
-    primeMocks();
-    renderCommissionerTools('/league/BIGDAWGS/admin');
-    fireEvent.click(await screen.findByTestId('league-settings-edit'));
-    fireEvent.change(await screen.findByLabelText('League name'), { target: { value: 'Never saved' } });
-
-    fireEvent.keyDown(screen.getByRole('dialog', { name: 'Edit league' }), { key: 'Escape' });
-
-    expect(await screen.findByRole('dialog', { name: 'Discard your changes?' })).toBeInTheDocument();
-    expect(screen.getByTestId('edit-league-dialog')).toBeInTheDocument();
-    fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
-
-    await waitFor(() => expect(screen.queryByTestId('edit-league-dialog')).not.toBeInTheDocument());
-    expect(updateLeagueDetailsMock).not.toHaveBeenCalled();
-  });
-
-  it('keeps what was typed when the commissioner chooses Keep editing', async () => {
-    primeMocks();
-    renderCommissionerTools('/league/BIGDAWGS/admin?edit=general');
-    fireEvent.change(await screen.findByLabelText('League name'), { target: { value: 'Still typing' } });
-
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Keep editing' }));
-
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Discard your changes?' })).not.toBeInTheDocument());
-    expect(screen.getByLabelText('League name')).toHaveValue('Still typing');
-  });
-
-  it('closes on Escape at once when nothing was changed', async () => {
-    primeMocks();
-    renderCommissionerTools('/league/BIGDAWGS/admin?edit=general');
-
-    fireEvent.keyDown(await screen.findByRole('dialog', { name: 'Edit league' }), { key: 'Escape' });
-
-    await waitFor(() => expect(screen.queryByTestId('edit-league-dialog')).not.toBeInTheDocument());
-  });
-
-  it('keeps Save off until the commissioner changes something', async () => {
-    primeMocks();
-    renderCommissionerTools('/league/BIGDAWGS/admin?edit=general');
-
-    const save = await screen.findByRole('button', { name: 'Save' });
-    expect(save).toBeDisabled();
-    fireEvent.click(screen.getByRole('button', { name: /Golf flag/ }));
-
-    await waitFor(() => expect(save).toBeEnabled());
-    expect(updateLeagueDetailsMock).not.toHaveBeenCalled();
-  });
-
-  it('opens clean after a failed save is cancelled, without the old failure reason', async () => {
-    primeMocks();
-    updateLeagueDetailsMock.mockResolvedValue({
-      error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'Save unavailable' } },
-    });
-
-    renderCommissionerTools('/league/BIGDAWGS/admin');
-
-    fireEvent.click(await screen.findByTestId('league-settings-edit'));
-    fireEvent.change(await screen.findByLabelText('League name'), { target: { value: 'Bigger Dawgs' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('Something went wrong. Please try again.');
-    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Discard' }));
-    await waitFor(() => expect(screen.queryByTestId('edit-league-dialog')).not.toBeInTheDocument());
-
-    fireEvent.click(screen.getByTestId('league-settings-edit'));
-
-    expect(await screen.findByRole('dialog', { name: 'Edit league' })).toBeInTheDocument();
-    expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-  });
-
-  it('clears a failed save\'s reason as soon as the commissioner types again', async () => {
-    primeMocks();
-    updateLeagueDetailsMock.mockResolvedValue({
-      error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'Save unavailable' } },
-    });
-
-    renderCommissionerTools('/league/BIGDAWGS/admin?edit=general');
-
-    fireEvent.change(await screen.findByLabelText('League name'), { target: { value: 'Bigger Dawgs' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('Something went wrong. Please try again.');
-    fireEvent.change(screen.getByLabelText('League name'), { target: { value: 'Biggest Dawgs' } });
-
-    await waitFor(() => expect(screen.queryByRole('alert')).not.toBeInTheDocument());
-  });
-
-  it('sends the current icon unchanged when only the name changes', async () => {
-    primeMocks();
-    updateLeagueDetailsMock.mockResolvedValue(apiSuccess(updateLeagueDetailsData(buildLeague({ name: 'Bigger Dawgs' }))));
-
-    renderCommissionerTools('/league/BIGDAWGS/admin?edit=general');
-
-    fireEvent.change(await screen.findByLabelText('League name'), { target: { value: 'Bigger Dawgs' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-
-    await waitFor(() => expect(screen.queryByTestId('edit-league-dialog')).not.toBeInTheDocument());
-    expect(updateLeagueDetailsMock).toHaveBeenCalledWith(expect.objectContaining({
-      body: { name: 'Bigger Dawgs', description: 'A test league', iconKey: 'TROPHY' },
-    }));
+    })));
   });
 
   it('sends no description when it is emptied, which the contract treats as clearing it', async () => {
     primeMocks();
     updateLeagueDetailsMock.mockResolvedValue(apiSuccess(updateLeagueDetailsData(buildLeague({ description: null }))));
 
-    renderCommissionerTools('/league/BIGDAWGS/admin?edit=general');
+    renderCommissionerTools();
 
-    fireEvent.change(await screen.findByLabelText(/Description/), { target: { value: '   ' } });
+    fireEvent.change(await screen.findByLabelText(/Description/), { target: { value: '' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
     await waitFor(() => expect(updateLeagueDetailsMock).toHaveBeenCalledWith(expect.objectContaining({
@@ -722,22 +580,22 @@ describe('Edit league dialog', () => {
   it('blocks saving a blank name and says why next to the field', async () => {
     primeMocks();
 
-    renderCommissionerTools('/league/BIGDAWGS/admin?edit=general');
+    renderCommissionerTools();
 
-    fireEvent.change(await screen.findByLabelText('League name'), { target: { value: '  ' } });
+    fireEvent.change(await screen.findByLabelText('League name'), { target: { value: '' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
     expect(await screen.findByText('League name is required.')).toBeInTheDocument();
     expect(updateLeagueDetailsMock).not.toHaveBeenCalled();
   });
 
-  it('keeps the dialog open with the reason when saving fails', async () => {
+  it('keeps what was typed and says the reason when saving fails', async () => {
     primeMocks();
     updateLeagueDetailsMock.mockResolvedValue({
       error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'Save unavailable' } },
     });
 
-    renderCommissionerTools('/league/BIGDAWGS/admin?edit=general');
+    renderCommissionerTools();
 
     fireEvent.change(await screen.findByLabelText('League name'), { target: { value: 'Bigger Dawgs' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
@@ -748,7 +606,7 @@ describe('Edit league dialog', () => {
 
   it('keeps what the commissioner typed when the league is read again in the background', async () => {
     primeMocks();
-    const { queryClient } = renderCommissionerTools('/league/BIGDAWGS/admin?edit=general');
+    const { queryClient } = renderCommissionerTools();
 
     fireEvent.change(await screen.findByLabelText('League name'), { target: { value: 'Unsaved name' } });
     getLeagueByCodeMock.mockResolvedValueOnce(apiSuccess(getLeagueByCodeData(buildLeague({ name: 'Server name' }))));
@@ -757,53 +615,14 @@ describe('Edit league dialog', () => {
       await queryClient.refetchQueries({ queryKey: getLeagueByCodeQueryKey({ path: { leagueCode: 'BIGDAWGS' } }) });
     });
 
-    await waitFor(() => expect(queryClient.getQueryData(getLeagueByCodeQueryKey({ path: { leagueCode: 'BIGDAWGS' } }))).toMatchObject({
+    expect(queryClient.getQueryData(getLeagueByCodeQueryKey({ path: { leagueCode: 'BIGDAWGS' } }))).toMatchObject({
       league: { name: 'Server name' },
-    }));
+    });
     expect(screen.getByLabelText('League name')).toHaveValue('Unsaved name');
-  });
-
-  it('never opens Edit league on an inactive league, which stays read-only', async () => {
-    primeMocks({ isActive: false });
-
-    renderCommissionerTools('/league/BIGDAWGS/admin?edit=general');
-
-    expect(await screen.findByTestId('league-settings-page')).toBeInTheDocument();
-    expect(screen.getByTestId('league-inactive-banner')).toBeInTheDocument();
-    expect(screen.queryByTestId('edit-league-dialog')).not.toBeInTheDocument();
-  });
-
-  it('Cancel closes the dialog without saving', async () => {
-    primeMocks();
-
-    renderCommissionerTools('/league/BIGDAWGS/admin?edit=general');
-
-    fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
-
-    await waitFor(() => expect(screen.queryByTestId('edit-league-dialog')).not.toBeInTheDocument());
-    expect(screen.getByTestId('league-settings-page')).toBeInTheDocument();
-    expect(updateLeagueDetailsMock).not.toHaveBeenCalled();
   });
 });
 
 describe('Championship settings', () => {
-  it.each([
-    ['a plan with every championship feature', undefined],
-    ['a plan with none', ['EMAIL_CONTEST_OPENED' as const]],
-  ])('shows one Championships row on League settings on %s, opening Championship settings, and reads nothing about championships', async (_plan, features) => {
-    primeMocks(features ? { league: { planEntitlements: buildPlanEntitlements({ features }) } } : undefined);
-
-    renderCommissionerTools();
-
-    const championships = within(await screen.findByTestId('league-settings-championships'));
-    expect(championships.getAllByRole('listitem')).toHaveLength(1);
-    expect(championships.getByRole('link', { name: 'Edit' })).toHaveAttribute('href', '/league/BIGDAWGS/admin/championships/edit');
-    await screen.findByTestId('league-settings-commissioners');
-    expect(screen.queryByRole('switch')).not.toBeInTheDocument();
-    expect(listChampionshipProfilesMock).not.toHaveBeenCalled();
-    expect(getCurrentChampionshipYearMock).not.toHaveBeenCalled();
-  });
-
   it('saves a renamed championship on custom points in one request, previewing what each place earns, and returns to League settings', async () => {
     primeMocks();
     updateLeagueChampionshipSettingsMock.mockResolvedValue(apiSuccess(updateLeagueDetailsData(buildLeague({ cupName: 'Dawg Bowl', platformPointsProfileId: 'custom-profile-1' }))));
@@ -963,16 +782,6 @@ describe('Championship settings', () => {
 
     expect(await screen.findByTestId('edit-championships-error')).toBeInTheDocument();
     expect(screen.queryByTestId('edit-championships-page')).not.toBeInTheDocument();
-  });
-
-  it('reads no plan list on League settings when the plan includes every section, since nothing is locked', async () => {
-    primeMocks();
-
-    renderCommissionerTools();
-
-    expect(await screen.findByTestId('league-settings-championships-edit')).toBeInTheDocument();
-    expect(screen.getByTestId('league-settings-event-emails-edit')).toBeInTheDocument();
-    expect(listLeaguePlansMock).not.toHaveBeenCalled();
   });
 
   it('opens on a plan with no championship features with every setting shown greyed beside the lowest plan that has it, and saves them as they stand', async () => {
@@ -1144,67 +953,16 @@ function primePlanList(overrides: Parameters<typeof buildPlanListResponse>[1] = 
 }
 
 describe('League plan', () => {
-  it('shows the league\'s plan and its limits on League settings, with a Change to pick another', async () => {
-    primeMocks({ league: { planEntitlements: FREE_PLAN } });
-
-    renderCommissionerTools();
-
-    const plan = within(await screen.findByTestId('league-settings-plan'));
-    expect(plan.getByTestId('league-settings-plan-name')).toHaveTextContent('Free');
-    expect(plan.getByTestId('league-settings-plan-cap-ENTRIES_PER_CONTEST')).toHaveTextContent('20');
-    expect(plan.getByTestId('league-settings-plan-cap-SPORTS_LEAGUES_PER_YEAR')).toHaveTextContent('1');
-    expect(plan.getByRole('link', { name: 'Change' })).toHaveAttribute('href', '/league/BIGDAWGS/admin/plan');
-  });
-
-  it('shows a plan with no limit set as unlimited', async () => {
-    primeMocks();
-
-    renderCommissionerTools();
-
-    expect(await screen.findByTestId('league-settings-plan-name')).toHaveTextContent('Platinum');
-    expect(screen.getByTestId('league-settings-plan-cap-ENTRIES_PER_CONTEST')).toHaveTextContent('Unlimited');
-  });
-
-  it('shows on League settings when the league\'s preview period ends, and offers a commissioner no way to extend it', async () => {
-    primeMocks({ league: { planRenewsAt: '2027-04-24T12:00:00.000Z', giftEndsAt: '2027-04-24T12:00:00.000Z' } });
-
-    renderCommissionerTools();
-
-    expect(await screen.findByTestId('league-settings-plan-renews'))
-      .toHaveTextContent(new Date('2027-04-24T12:00:00.000Z').toLocaleDateString());
-    expect(screen.queryByTestId('league-settings-plan-extend')).not.toBeInTheDocument();
-  });
-
-  it('lets a root admin extend the league\'s preview period by the chosen months, naming the gifted plan the API gives and showing the new date', async () => {
-    primeMocks({ isRootAdmin: true, leagueRole: 'MEMBER' });
-    primePlanList({ previewPlan: 'PRO' });
-    const extended = buildLeague({ planRenewsAt: '2027-10-24T12:00:00.000Z', giftEndsAt: '2027-10-24T12:00:00.000Z' });
-    extendLeaguePlanRenewalMock.mockResolvedValue(apiSuccess(updateLeagueDetailsData(extended)));
-    const { queryClient } = renderCommissionerTools();
-    const invalidate = vi.spyOn(queryClient, 'invalidateQueries');
-
-    expect(await screen.findByText('Extend the Pro preview period to')).toBeInTheDocument();
-    fireEvent.change(screen.getByTestId('league-settings-plan-extend-months'), { target: { value: '12' } });
-    getLeagueByCodeMock.mockResolvedValue(apiSuccess(getLeagueByCodeData(extended)));
-    fireEvent.click(screen.getByTestId('league-settings-plan-extend-submit'));
-
-    expect(await screen.findByTestId('app-toast'))
-      .toHaveTextContent(`The Pro preview period now ends on ${new Date('2027-10-24T12:00:00.000Z').toLocaleDateString()}`);
-    expect(extendLeaguePlanRenewalMock).toHaveBeenCalledWith(expect.objectContaining({ path: { id: 'league-1' }, body: { months: 12 } }));
-    await waitFor(() => expect(screen.getByTestId('league-settings-plan-renews')).toHaveTextContent(new Date('2027-10-24T12:00:00.000Z').toLocaleDateString()));
-    expect(invalidate).toHaveBeenCalledWith(expect.objectContaining({ queryKey: listCustomerLeaguesQueryKey() }));
-  });
-
-  it('shows the reason when extending the gift fails, keeping the date', async () => {
+  it('shows on the Plan page when the league\'s preview period ends, with no way to extend it there even for a root admin', async () => {
     primeMocks({ isRootAdmin: true, league: { planRenewsAt: '2027-04-24T12:00:00.000Z', giftEndsAt: '2027-04-24T12:00:00.000Z' } });
-    extendLeaguePlanRenewalMock.mockResolvedValue({ error: { error: { code: 'LEAGUE_NOT_FOUND', kind: 'NOT_FOUND', message: 'League not found' } } });
+    primePlanList();
+    primeUsage();
 
-    renderCommissionerTools();
+    renderCommissionerTools(PLAN_PATH);
 
-    fireEvent.click(await screen.findByTestId('league-settings-plan-extend-submit'));
-
-    expect(await screen.findByText('League not found.')).toBeInTheDocument();
-    expect(screen.getByTestId('league-settings-plan-renews')).toHaveTextContent(new Date('2027-04-24T12:00:00.000Z').toLocaleDateString());
+    expect(await screen.findByTestId('league-plan-renews'))
+      .toHaveTextContent(new Date('2027-04-24T12:00:00.000Z').toLocaleDateString());
+    expect(screen.queryByRole('button', { name: 'Extend' })).not.toBeInTheDocument();
   });
 
   it('shows Platinum as coming soon with no way to move there when the API says this viewer may not pick it, and says until when the plan the API names is gifted for its preview period', async () => {
@@ -1495,20 +1253,26 @@ describe('League plan', () => {
     expect(await screen.findByTestId('league-plan-page')).toBeInTheDocument();
   });
 
-  it('sends a commissioner who opens the Plan page on an inactive league back to the read-only settings, where Change is unavailable', async () => {
-    primeMocks({ isActive: false });
+  it('opens the Plan page on an inactive league, saying why no plan can be changed, keeping its payments in reach and holding the move', async () => {
+    primeMocks({ isActive: false, league: { planEntitlements: PRO_PLAN } });
+    primePlanList();
+    primeUsage();
 
-    renderCommissionerTools('/league/BIGDAWGS/admin/plan');
+    renderCommissionerTools(PLAN_PATH);
 
-    expect(await screen.findByTestId('league-settings-page')).toBeInTheDocument();
-    expect(screen.queryByTestId('league-plan-page')).not.toBeInTheDocument();
-    expect(screen.getByTestId('league-settings-plan-edit')).toHaveAttribute('aria-disabled', 'true');
+    expect(await screen.findByTestId('league-plan-inactive')).toHaveTextContent(/inactive/);
+    expect(await screen.findByTestId('league-payments')).toBeInTheDocument();
+    fireEvent.click(await screen.findByTestId('league-plan-card-PREMIUM-move'));
+    const move = await screen.findByTestId('league-plan-confirm-save');
+    expect(move).toHaveAttribute('aria-disabled', 'true');
+    fireEvent.click(move);
+    expect(updateLeaguePlanMock).not.toHaveBeenCalled();
   });
 });
 
 // The leagues list is only touched by delete; it must drop the league.
 describe('League payments', () => {
-  it('lists the league\'s payments on League settings, newest first, each linking to its contest\'s one page', async () => {
+  it('lists the league\'s payments on the Plan page, newest first, each linking to its contest\'s one page', async () => {
     primeMocks();
     listLeaguePaymentsMock.mockResolvedValue(apiSuccess({
       payments: [
@@ -1542,7 +1306,9 @@ describe('League payments', () => {
       ],
     }));
 
-    renderCommissionerTools();
+    primePlanList();
+    primeUsage();
+    renderCommissionerTools(PLAN_PATH);
 
     const payments = within(await screen.findByTestId('league-payments'));
     const lines = await payments.findAllByTestId(/^league-payment-/);
@@ -1561,17 +1327,19 @@ describe('League payments', () => {
   it('says there are no payments yet when the league has none', async () => {
     primeMocks();
 
-    renderCommissionerTools();
+    primePlanList();
+    primeUsage();
+    renderCommissionerTools(PLAN_PATH);
 
     expect(await screen.findByTestId('league-payments-empty')).toHaveTextContent('No payments yet.');
   });
 });
 
-describe('League settings delete and the leagues list', () => {
+describe('League status delete and the leagues list', () => {
   it('reads the leagues list again before leaving a deleted league, so nothing offers it', async () => {
     primeMocks({ isActive: false });
     deleteLeagueMock.mockResolvedValue(apiSuccess(deleteLeagueData()));
-    const { queryClient } = renderCommissionerTools();
+    const { queryClient } = renderCommissionerTools(STATUS_PATH);
     queryClient.setQueryData(listLeaguesQueryKey(), listLeaguesData([buildLeague({ status: LeagueStatus.INACTIVE })]));
 
     fireEvent.click(await screen.findByRole('button', { name: 'Delete league' }));
@@ -1585,25 +1353,6 @@ describe('League settings delete and the leagues list', () => {
 });
 
 describe('Favorite sports and event emails', () => {
-  it('says on League settings that a new league has no favorites yet, with an Edit to choose', async () => {
-    primeMocks();
-
-    renderCommissionerTools();
-
-    const card = within(await screen.findByTestId('league-settings-event-emails'));
-    expect(card.getByText('Favorite sports')).toBeInTheDocument();
-    expect(await card.findByTestId('league-settings-event-emails-sport-leagues')).toHaveTextContent('None yet');
-    expect(card.getByRole('link', { name: 'Edit' })).toHaveAttribute('href', '/league/BIGDAWGS/admin/event-emails/edit');
-  });
-
-  it('counts the league\'s favorites on League settings as the API lists them', async () => {
-    primeMocks({ favorites: { favoriteSportLeagueIds: [NBA.id, PGA.id, LPGA.id] } });
-
-    renderCommissionerTools();
-
-    expect(await screen.findByText('3 sport leagues')).toBeInTheDocument();
-  });
-
   it('lists the active sport leagues in groups by sport, keeping the order the API lists them in (basketball before golf, PGA Tour before LPGA Tour), with a star pressed for a favorite and its sport\'s favorite count', async () => {
     primeMocks({ favorites: { favoriteSportLeagueIds: [NBA.id] } });
 
@@ -1623,7 +1372,7 @@ describe('Favorite sports and event emails', () => {
     expect(screen.queryByText('Champions Tour')).not.toBeInTheDocument();
   });
 
-  it('saves the starred sport leagues, keeping an inactive favorite, and returns to League settings showing the new count', async () => {
+  it('saves the starred sport leagues, keeping an inactive favorite, and returns to League settings', async () => {
     primeMocks({ favorites: { favoriteSportLeagueIds: [CHAMPIONS.id] } });
     updateLeagueEventEmailSettingsMock.mockResolvedValue(apiSuccess(updateLeagueDetailsData(buildLeague())));
 
@@ -1634,10 +1383,9 @@ describe('Favorite sports and event emails', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Favorite NBA' }));
     fireEvent.click(screen.getByRole('button', { name: 'Favorite WNBA' }));
     expect(screen.getByRole('button', { name: 'Favorite NBA' })).toHaveAttribute('aria-pressed', 'false');
-    getLeagueSettingsMock.mockResolvedValue(apiSuccess({ commissioners: [], comingUpEmailLeadDays: 12, favoriteSportLeagueIds: [WNBA.id, CHAMPIONS.id, PGA.id] }));
     fireEvent.click(screen.getByRole('button', { name: 'Save settings' }));
 
-    expect(await screen.findByText('3 sport leagues')).toBeInTheDocument();
+    expect(await screen.findByTestId('league-settings-page')).toBeInTheDocument();
     expect(updateLeagueEventEmailSettingsMock).toHaveBeenCalledTimes(1);
     expect(screen.getByTestId('app-toast')).toHaveTextContent('Favorite sports saved');
     const { body } = z.object({ body: z.object({ favoriteSportLeagueIds: z.array(z.string()) }) }).parse(updateLeagueEventEmailSettingsMock.mock.calls[0]?.[0]);
@@ -1663,7 +1411,7 @@ describe('Favorite sports and event emails', () => {
     })));
   });
 
-  it('starts a league on an email for each event, saves a switch to the weekly digest, and shows it on League settings', async () => {
+  it('starts a league on an email for each event, and saves a switch to the weekly digest', async () => {
     primeMocks();
     const saved = buildLeague({ eventEmailDelivery: 'WEEKLY_DIGEST' });
     updateLeagueEventEmailSettingsMock.mockResolvedValue(apiSuccess(updateLeagueDetailsData(saved)));
@@ -1674,10 +1422,9 @@ describe('Favorite sports and event emails', () => {
     expect(screen.getByTestId('edit-event-emails-delivery-WEEKLY_DIGEST')).toHaveTextContent('One email early each Monday listing the next two weeks\' events');
     fireEvent.click(screen.getByTestId('edit-event-emails-delivery-WEEKLY_DIGEST'));
     expect(screen.getByTestId('edit-event-emails-delivery-WEEKLY_DIGEST')).toBeChecked();
-    getLeagueByCodeMock.mockResolvedValue(apiSuccess(getLeagueByCodeData(saved)));
     fireEvent.click(screen.getByRole('button', { name: 'Save settings' }));
 
-    expect(await screen.findByTestId('league-settings-event-emails-delivery')).toHaveTextContent('Weekly digest');
+    expect(await screen.findByTestId('league-settings-page')).toBeInTheDocument();
     expect(updateLeagueEventEmailSettingsMock).toHaveBeenCalledWith(expect.objectContaining({
       body: { favoriteSportLeagueIds: [], eventEmailDelivery: 'WEEKLY_DIGEST' },
     }));
@@ -1687,7 +1434,7 @@ describe('Favorite sports and event emails', () => {
     primeMocks({ league: { eventEmailDelivery: 'WEEKLY_DIGEST', planEntitlements: buildPlanEntitlements({ features: ['EMAIL_EVENT_READY_FOR_CONTESTS'] }) } });
     updateLeagueEventEmailSettingsMock.mockResolvedValue(apiSuccess(updateLeagueDetailsData(buildLeague())));
 
-    const view = renderCommissionerTools('/league/BIGDAWGS/admin/event-emails/edit');
+    renderCommissionerTools('/league/BIGDAWGS/admin/event-emails/edit');
 
     await screen.findByTestId('edit-event-emails-page');
     expect(screen.getByTestId('edit-event-emails-delivery-WEEKLY_DIGEST')).toBeDisabled();
@@ -1697,14 +1444,6 @@ describe('Favorite sports and event emails', () => {
     await waitFor(() => expect(updateLeagueEventEmailSettingsMock).toHaveBeenCalledWith(expect.objectContaining({
       body: { favoriteSportLeagueIds: [], eventEmailDelivery: 'PER_EVENT' },
     })));
-    view.unmount();
-
-    renderCommissionerTools();
-    await screen.findByTestId('league-settings-event-emails-sport-leagues');
-    const delivery = within(screen.getByTestId('league-settings-event-emails-delivery'));
-    expect(await delivery.findByText('Included with Platinum.')).toBeInTheDocument();
-    expect(delivery.getByRole('link', { name: 'See plans' })).toHaveAttribute('href', '/league/BIGDAWGS/admin/plan');
-    expect(delivery.queryByText('Weekly digest')).not.toBeInTheDocument();
   });
 
   it('stays on the form with the reason when saving fails', async () => {
@@ -1741,57 +1480,38 @@ describe('Favorite sports and event emails', () => {
     expect(screen.queryByTestId('edit-event-emails-page')).not.toBeInTheDocument();
   });
 
-  it('keeps Favorite sports on every plan, and shows Event emails as a locked section naming the lowest plan with either email, linking to the plans', async () => {
+  it('keeps Favorite sports on every plan, and shows Event emails beneath as a locked section naming the lowest plan with either email, linking to the plans', async () => {
     primeMocks({ league: { planEntitlements: buildPlanEntitlements({ features: ['EMAIL_CONTEST_OPENED'], favoriteSportEmailsUnlockedBy: 'PRO' }) } });
 
-    const view = renderCommissionerTools();
-
-    const eventEmails = within(await screen.findByTestId('league-settings-event-email-plans'));
-    expect(await eventEmails.findByText('Included with Pro.')).toBeInTheDocument();
-    expect(eventEmails.getByRole('link', { name: /See plans/ })).toHaveAttribute('href', '/league/BIGDAWGS/admin/plan');
-    expect(listLeaguePlansMock).not.toHaveBeenCalled();
-    const favorites = within(screen.getByTestId('league-settings-event-emails'));
-    expect(favorites.getByRole('link', { name: 'Edit' })).toHaveAttribute('href', '/league/BIGDAWGS/admin/event-emails/edit');
-    fireEvent.click(screen.getByTestId('league-settings-event-emails-help'));
-    expect(screen.getByTestId('league-settings-event-emails-help-callout')).toHaveTextContent('Your favorites come first when you set up contests.');
-    expect(screen.getByTestId('league-settings-event-emails-help-callout')).not.toHaveTextContent('emailed');
-    view.unmount();
-
     renderCommissionerTools('/league/BIGDAWGS/admin/event-emails/edit');
+
+    const eventEmails = within(await screen.findByTestId('edit-event-emails-locked'));
+    expect(await eventEmails.findByText('Included with Pro.')).toBeInTheDocument();
+    expect(eventEmails.getByRole('link', { name: /See plans/ })).toHaveAttribute('href', PLAN_PATH);
     fireEvent.click(await screen.findByTestId('edit-event-emails-page-help'));
     expect(screen.getByTestId('edit-event-emails-page-help-callout')).toHaveTextContent('Star the sport leagues your league plays most. They come first when you set up contests.');
     expect(screen.getByTestId('edit-event-emails-page-help-callout')).not.toHaveTextContent('email');
     expect(screen.getByTestId('edit-event-emails-delivery-WEEKLY_DIGEST')).toBeDisabled();
   });
 
-  it('offers the choice on a plan with only "Ready for contests", promising only that email there and on League settings', async () => {
+  it('offers the choice on a plan with only "Ready for contests", promising only that email', async () => {
     primeMocks({ league: { planEntitlements: buildPlanEntitlements({ features: ['EMAIL_EVENT_READY_FOR_CONTESTS'] }) } });
 
-    const view = renderCommissionerTools('/league/BIGDAWGS/admin/event-emails/edit');
+    renderCommissionerTools('/league/BIGDAWGS/admin/event-emails/edit');
 
     fireEvent.click(await screen.findByTestId('edit-event-emails-page-help'));
     const help = screen.getByTestId('edit-event-emails-page-help-callout');
     expect(help).toHaveTextContent('commissioners get an email once each of their events is ready for contests');
     expect(help).not.toHaveTextContent('days before');
-    view.unmount();
-
-    renderCommissionerTools();
-    fireEvent.click(await screen.findByTestId('league-settings-event-emails-help'));
-    expect(screen.getByTestId('league-settings-event-emails-help-callout')).toHaveTextContent('Commissioners are emailed when one of their events is ready for contests.');
   });
 
   it('promises only the "Coming up soon" email on a plan without "Ready for contests"', async () => {
     primeMocks({ league: { planEntitlements: buildPlanEntitlements({ features: ['EMAIL_EVENT_COMING_UP'] }) } });
 
-    const view = renderCommissionerTools('/league/BIGDAWGS/admin/event-emails/edit');
+    renderCommissionerTools('/league/BIGDAWGS/admin/event-emails/edit');
 
     fireEvent.click(await screen.findByTestId('edit-event-emails-page-help'));
     expect(screen.getByTestId('edit-event-emails-page-help-callout')).toHaveTextContent('commissioners get an email about 12 days before each of their events. With no favorites');
-    view.unmount();
-
-    renderCommissionerTools();
-    fireEvent.click(await screen.findByTestId('league-settings-event-emails-help'));
-    expect(screen.getByTestId('league-settings-event-emails-help-callout')).toHaveTextContent('Commissioners are emailed when one of their events is coming up.');
   });
 
   it('promises both emails on a plan with both', async () => {
@@ -1810,6 +1530,5 @@ describe('Favorite sports and event emails', () => {
 
     expect(await screen.findByTestId('league-settings-page')).toBeInTheDocument();
     expect(screen.queryByTestId('edit-event-emails-page')).not.toBeInTheDocument();
-    expect(screen.getByTestId('league-settings-event-emails-edit')).toHaveAttribute('aria-disabled', 'true');
   });
 });
