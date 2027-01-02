@@ -7,7 +7,7 @@ import { errorCodeMessage } from '@/lib/errors';
 import { listContestEntriesQueryKey } from '@/lib/api';
 import { bindApiMocks } from '@/test/msw-api';
 import { ContestEntryPage } from './contest-entry-page';
-import { ContestLeaderboardPage } from './contest-leaderboard-page';
+import { ContestPage } from './contest-page';
 import {
   DRAWN_DIGITS,
   squaresBoardFixture,
@@ -86,7 +86,7 @@ function renderPage(path: string) {
       <MemoryRouter initialEntries={[path]}>
         <Routes>
           <Route element={<ContestEntryPage />} path="/league/:leagueCode/contests/:contestId/entries/:entryId" />
-          <Route element={<ContestLeaderboardPage />} path="/league/:leagueCode/contests/:contestId/leaderboard" />
+          <Route element={<ContestPage />} path="/league/:leagueCode/contests/:contestId/leaderboard" />
           <Route element={<ContestPageStandIn />} path="/league/:leagueCode/contests/:contestId" />
         </Routes>
       </MemoryRouter>
@@ -104,7 +104,8 @@ function primeMocks({
   contest?: ReturnType<typeof squaresContestFixture>;
   role?: 'MEMBER' | 'COMMISSIONER';
 } = {}) {
-  getContestMock.mockResolvedValue({ data: { contest } });
+  // The API says the contest's page shows its board, and whether this viewer manages it.
+  getContestMock.mockResolvedValue({ data: { contest: { ...contest, resultsShown: true, canManage: role === 'COMMISSIONER' } } });
   getSquaresBoardMock.mockResolvedValue({ data: board });
   getLeagueMock.mockResolvedValue({ data: squaresLeagueContextFixture(role) });
 }

@@ -4394,11 +4394,10 @@ export const enUS = {
       listEnds: 'Ends',
       listEnteredCount: '{{entered}} entered',
       listCommissionersOnly: 'Only commissioners can see this contest.',
-      listMembersEntered: '{{entered}} of {{total}} members have entered',
+      listMembersEntered: '{{entered}} of {{total}} teams have entered',
       sendReminder: 'Send reminder',
       sendReminderTitle: 'Send a reminder?',
       sendReminderFacts: 'We’ll email everyone whose team hasn’t entered yet, once.',
-      sendReminderSending: 'Sending…',
       sendReminderDone_one: 'Reminder on its way to {{count}} person.',
       sendReminderDone_other: 'Reminder on its way to {{count}} people.',
       sendReminderFailed: 'We couldn’t send the reminder. Please try again.',
@@ -4512,7 +4511,6 @@ export const enUS = {
       boardNoScoredPicks: 'This entry has no scored picks yet.',
       boardPicksFor: 'Picks for {{name}}',
       boardLoading: 'Loading contest leaderboard...',
-      boardLoadFailed: "We couldn't load this contest.",
       boardCountingRule: 'Best {{counted}} of {{total}} {{participants}} count',
       boardSettledNote: "Final result, settled {{when}}. Entry standings are frozen at settlement; each pick's score shows current event data and can differ after a late score correction.",
       boardAtEventEnd: 'at the end of the event',
@@ -4679,6 +4677,7 @@ export const enUS = {
       // A contest page while it loads.
       pendingLoadFailed: "We couldn't load this contest.",
       // A member's link to a contest still in Set up reads the same as one to no contest at all.
+      pendingNotFoundTitle: 'No contest here',
       pendingNotFound: "This contest isn't open yet, or it doesn't exist.",
       pendingBackToLeague: 'Back to the league',
       pendingLoading: 'Loading contest...',
