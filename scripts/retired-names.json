@@ -1010,7 +1010,13 @@
     "SystemEmailRequesterNotFoundError": "epic #4437: #4456: CodedError with its code's ApiErrorDefinition",
     "EntryReminderSendError": "epic #4437: #4456: CodedError with its code's ApiErrorDefinition",
     "SQUAD_OWNER_ADDED": "epic #4627: #4627: SQUAD_OWNER_INVITE, the one co-owner email",
-    "SquadOwnerInvitationCreatedIn": "epic #4627: #4627: SQUAD_OWNER_INVITATION_INITIAL_STATUS"
+    "SquadOwnerInvitationCreatedIn": "epic #4627: #4627: SQUAD_OWNER_INVITATION_INITIAL_STATUS",
+    "RECHECK_EVENT_REMINDERS": "epic #4476: #4551: BackgroundJobType.RECHECK_REMINDERS, its payload saying which contests",
+    "RECHECK_ALL_REMINDERS": "epic #4476: #4551: BackgroundJobType.RECHECK_REMINDERS, its payload saying which contests",
+    "recheckEventRemindersJobHandler": "epic #4476: #4551: BackgroundJobType.RECHECK_REMINDERS, its payload saying which contests",
+    "recheckAllRemindersJobHandler": "epic #4476: #4551: BackgroundJobType.RECHECK_REMINDERS, its payload saying which contests",
+    "RecheckEventRemindersJobPayloadSchema": "epic #4476: #4551: BackgroundJobType.RECHECK_REMINDERS, its payload saying which contests",
+    "RecheckAllRemindersJobPayloadSchema": "epic #4476: #4551: BackgroundJobType.RECHECK_REMINDERS, its payload saying which contests"
   },
   "ROUND_NAMES_FROM_FINAL": 0,
   "roundLabel": 0,
@@ -2021,5 +2027,11 @@
   "SystemEmailRequesterNotFoundError": 0,
   "EntryReminderSendError": 0,
   "SQUAD_OWNER_ADDED": 0,
-  "SquadOwnerInvitationCreatedIn": 0
+  "SquadOwnerInvitationCreatedIn": 0,
+  "RECHECK_EVENT_REMINDERS": 0,
+  "RECHECK_ALL_REMINDERS": 0,
+  "recheckEventRemindersJobHandler": 0,
+  "recheckAllRemindersJobHandler": 0,
+  "RecheckEventRemindersJobPayloadSchema": 0,
+  "RecheckAllRemindersJobPayloadSchema": 0
 }

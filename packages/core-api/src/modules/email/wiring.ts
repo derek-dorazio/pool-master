@@ -7,7 +7,7 @@
 import { systemClock } from '../../core/clock';
 import type { FastifyBaseLogger } from 'fastify';
 import type { EmailConfig } from '@poolmaster/shared/dto';
-import type { EmailMessageRepository, EmailOptOutRepository, EmailSuppressionRepository, EmailTemplateDefinitionReader, UserRepository } from '@poolmaster/shared/db';
+import type { EmailMessageDelivery, EmailMessageRepository, EmailOptOutRepository, EmailSuppressionRepository, EmailTemplateDefinitionReader, UserRepository } from '@poolmaster/shared/db';
 import type { Credential, Deployment, SmtpLogin } from '../../core/config';
 import type { PlanEntitlementsService } from '../plans/plan-entitlements-service';
 import { EmailDeliveryEvents } from './email-delivery-events';
@@ -39,7 +39,7 @@ export interface EmailOutbox {
 export interface EmailPorts {
   /** What each system email is (#4441). */
   readonly emailTemplateDefinitions: EmailTemplateDefinitionReader;
-  readonly emailMessages: Pick<EmailMessageRepository, 'claimDue' | 'clearContentCreatedBetween' | 'countRecordedByLeagueSince' | 'deleteBatchCreatedBefore' | 'findById' | 'findLatestSentWithContent' | 'findLatestStateByInvitations' | 'findLeaguesTold' | 'findTold' | 'markFailed' | 'markRetry' | 'markSent' | 'markSkipped' | 'markThrottled' | 'record' | 'recordDeliveryOutcome' | 'recordMany' | 'summarizeSentSince'>;
+  readonly emailMessages: Pick<EmailMessageRepository, 'clearContentCreatedBetween' | 'countRecordedByLeagueSince' | 'deleteBatchCreatedBefore' | 'findById' | 'findLatestSentWithContent' | 'findLatestStateByInvitations' | 'findLeaguesTold' | 'findTold' | 'record' | 'recordDeliveryOutcome' | 'recordMany' | 'summarizeSentSince'>;
   readonly emailOptOuts: EmailOptOutRepository;
   readonly emailSuppressions: EmailSuppressionRepository;
   readonly users: Pick<UserRepository, 'findById'>;
@@ -56,6 +56,8 @@ export interface EmailOutboxTuning {
 
 export function createEmailOutbox(options: {
   ports: EmailPorts;
+  /** The sender's side of the outbox, handed on to the sender and nothing else. */
+  delivery: EmailMessageDelivery;
   /** The unit of work a root admin's test email is recorded in: the composition root's, over the app's client. */
   unitOfWork: EmailTestServiceOptions['unitOfWork'];
   readConfig: () => EmailConfig;
@@ -81,6 +83,7 @@ export function createEmailOutbox(options: {
   const unsubscribeTokens = new UnsubscribeTokens(options.jwtSecret);
   const sender = new EmailSender({ now: systemClock,
     emailTemplateDefinitions,
+    delivery: options.delivery,
     messages,
     transport,
     readConfig: options.readConfig,
