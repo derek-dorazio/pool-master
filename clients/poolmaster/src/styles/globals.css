@@ -481,6 +481,8 @@
 
   .focus-ring-over {
     position: relative;
+    /* In a grid or a row of pieces the box still scrolls, and not the page. */
+    min-width: 0;
   }
 
   .focus-ring-over:has(> :focus-visible)::after {
