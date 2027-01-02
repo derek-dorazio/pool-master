@@ -639,6 +639,18 @@ export const LeagueDeleteRefusal = {
 export type LeagueDeleteRefusal = (typeof LeagueDeleteRefusal)[keyof typeof LeagueDeleteRefusal];
 export const LeagueDeleteRefusalOrder = alphabeticalOrder('LeagueDeleteRefusal');
 
+/** Why a Season slot's date window cannot be set now (#4053), as the Seasons read answers it and the write refuses by; each value is the API error code the write sends. */
+export const SlotWindowRefusal = {
+  /** Its championship year is closing or settled. */
+  CHAMPIONSHIP_YEAR_CLOSED: 'CHAMPIONSHIP_YEAR_CLOSED',
+  /** The league's provider does not place it by date window. */
+  SEASON_SLOT_TAKES_NO_WINDOW: 'SEASON_SLOT_TAKES_NO_WINDOW',
+  /** It has completed: moving its window could unplace its played games. */
+  SEASON_SLOT_WINDOW_LOCKED: 'SEASON_SLOT_WINDOW_LOCKED',
+} as const;
+export type SlotWindowRefusal = (typeof SlotWindowRefusal)[keyof typeof SlotWindowRefusal];
+export const SlotWindowRefusalOrder = alphabeticalOrder('SlotWindowRefusal');
+
 /** Why a team takes no changes now (#4384), as every read of a team answers it and the team's own writes refuse by. The league's own reason is on the league. */
 export const SquadChangeRefusal = {
   /** Its last owner left, or a commissioner inactivated it. */
@@ -4181,14 +4193,10 @@ export const BackgroundJobType = {
   ACTIVATE_EVENT_CONTESTS: 'ACTIVATE_EVENT_CONTESTS',
   /** Resolves the OPEN unmapped participant findings of feed ids a mapping now names, however it was made (#2069). */
   RESOLVE_MAPPED_PARTICIPANT_FINDINGS: 'RESOLVE_MAPPED_PARTICIPANT_FINDINGS',
-  /** Runs the tiebreaker game rule for each slot of one event after a write to its games (#2048). */
-  REFRESH_SLOT_TIEBREAKERS: 'REFRESH_SLOT_TIEBREAKERS',
+  /** Brings one event's worked-out facts up to date: its slot dates, lock times, tiebreaker games and statuses, after a bracket write or its league's new lock profile (#4550). */
+  REFRESH_EVENT_DERIVATIONS: 'REFRESH_EVENT_DERIVATIONS',
   /** Looks again at the entry reminders of open and live contests: one event's after a write that may have opened a slot's pick window (18.C), or every one after a root admin changed the entry reminder hours (#1366). */
   RECHECK_REMINDERS: 'RECHECK_REMINDERS',
-  /** Dates each Season slot of one event from its placed Games' kickoffs, after a write to its games (#2689). */
-  REFRESH_SEASON_SLOT_DATES: 'REFRESH_SEASON_SLOT_DATES',
-  /** Works out the lock time of each Season slot and Game of one event that has not locked, after a write to its starts (#3077). */
-  REFRESH_EVENT_LOCKS: 'REFRESH_EVENT_LOCKS',
   /** Syncs one sport league's roster for its current Season from its provider: queued by the sync tick (#2025). */
   SYNC_LEAGUE_ROSTER: 'SYNC_LEAGUE_ROSTER',
   /** The year end of one league's championship year (#2021, #2666): queued by the year's CHECK_CHAMPIONSHIP_YEAR job once the year is past its settle date and every counted contest is final. */

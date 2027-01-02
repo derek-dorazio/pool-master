@@ -112,7 +112,7 @@ function service(slots: StoredSlot[], event: WholeSportEvent | null = eventOf(),
     refreshCompetition: jest.fn(async (_seasonCompetitionId: string) => undefined),
   };
   const tiebreakers = {
-    refreshHeld: jest.fn(async (_sportEventIds: readonly string[], _options?: { recordsResults?: boolean }) => ({ changedCount: 0, replacedCount: 0, changedEventIds: [] as string[] })),
+    refreshHeld: jest.fn(async (_sportEventIds: readonly string[]) => ({ changedCount: 0, replacedCount: 0, changedEventIds: [] as string[] })),
     refreshHeldSlot: jest.fn(async (_sportEventId: string, _seasonSlotId: string) => ({ changedCount: 0, replacedCount: 0, changedEventIds: [] as string[] })),
   };
   const contests = {
@@ -429,7 +429,7 @@ describe('AdminSlotStatusService.setSlotStatus', () => {
 
     expect(test.store.written[0].startsNow).toEqual(SET_AT);
     expect(test.store.playsStarted.map((each) => each.startsNow)).toEqual([SET_AT]);
-    expect(test.store.written[0].jobs.map((job) => job.type)).not.toContain(BackgroundJobType.REFRESH_EVENT_LOCKS);
+    expect(test.store.written[0].jobs.map((job) => job.type)).not.toContain(BackgroundJobType.REFRESH_EVENT_DERIVATIONS);
     expect(test.locks.refreshHeldSlotLocks).toHaveBeenCalledWith(EVENT_ID, 'slot-1');
     expect(test.tiebreakers.refreshHeldSlot).toHaveBeenCalledWith(EVENT_ID, 'slot-1');
     expect(test.locks.refreshHeldEventLocks).not.toHaveBeenCalled();
@@ -441,7 +441,7 @@ describe('AdminSlotStatusService.setSlotStatus', () => {
     await set(real.admin, 'slot-1', SeasonSlotStatus.IN_PROGRESS);
     expect(real.store.written[0].startsNow).toBeUndefined();
     expect(real.store.playsStarted).toEqual([]);
-    expect(real.store.written[0].jobs.map((job) => job.type)).not.toContain(BackgroundJobType.REFRESH_EVENT_LOCKS);
+    expect(real.store.written[0].jobs.map((job) => job.type)).not.toContain(BackgroundJobType.REFRESH_EVENT_DERIVATIONS);
     expect(real.locks.refreshHeldSlotLocks).not.toHaveBeenCalled();
     expect(real.locks.refreshHeldEventLocks).not.toHaveBeenCalled();
 

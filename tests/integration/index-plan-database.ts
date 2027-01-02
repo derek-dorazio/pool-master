@@ -9,15 +9,17 @@
  *
  * No test reads these rows, and nothing writes them after setup: the app and the tests use the test
  * database, and only `index-check.ts` connects here, to plan. The one exception is the index
- * check's own test, which creates a probe index here and drops it in the same test; that is safe
- * only because the integration lane runs one file at a time (`maxWorkers: 1`), so no other file
- * plans while the probe exists. The rows are not valid data (check
+ * check's own test, which creates a probe index here and drops it in the same test. That is safe
+ * because each Jest worker plans on a copy of its own (`<plan database>_w<worker number>`, copied
+ * from the built one at the start of every run) and a worker runs one file at a time, so no other
+ * file plans while the probe exists. The rows are not valid data (check
  * constraints are dropped and foreign keys go unchecked while they are written); they exist only to
  * give every table a size and its columns a spread of values.
  *
  * Built once per Jest run by `global-setup.cjs`, as a copy of the migrated database
  * (`migrated-database.ts`) filled here, and kept between local runs while the migrations and this
- * file are unchanged.
+ * file are unchanged. Nothing connects to the built database after setup: it is the template the
+ * workers' copies are made from.
  */
 import { createHash } from 'node:crypto';
 import { PrismaClient } from '@prisma/client';
@@ -30,6 +32,8 @@ import {
   remakeDatabase,
   scratchDatabaseUrl,
   testDatabaseUrl,
+  thisWorkerSuffix,
+  workerSuffix,
 } from './migrated-database';
 import { BOUNDED_TABLES } from './bounded-tables';
 
@@ -263,20 +267,27 @@ async function fill(plan: PrismaClient): Promise<string[]> {
  * migrations and this same file. It is a copy of the migrated database (`migrated-database.ts`),
  * which `prepareMigratedDatabase` builds first, so the migrations run once for both.
  */
-export async function preparePlanDatabase(): Promise<void> {
+export async function preparePlanDatabase(workers: number): Promise<void> {
   const testUrl = testDatabaseUrl();
   const planUrl = planDatabaseUrl(testUrl);
   const key = buildKey();
-  if (!(await remakeDatabase(planUrl, key, migratedDatabaseUrl(testUrl)))) return;
-  const plan = new PrismaClient({ datasourceUrl: planUrl });
-  try {
-    const short = await fill(plan);
-    // Logged, not failed: these tables are as full as their unique keys allow, the same on every run.
-    if (short.length > 0) console.log(`Index check plan database: ${String(short.length)} tables below their row count, capped by unique keys: ${short.join(', ')}`);
-    // Written last, so a build that failed part way is rebuilt by the next run.
-    await markDatabase(plan, planUrl, key);
-  } finally {
-    await plan.$disconnect();
+  if (await remakeDatabase(planUrl, key, migratedDatabaseUrl(testUrl))) {
+    const plan = new PrismaClient({ datasourceUrl: planUrl });
+    try {
+      const short = await fill(plan);
+      // Logged, not failed: these tables are as full as their unique keys allow, the same on every run.
+      if (short.length > 0) console.log(`Index check plan database: ${String(short.length)} tables below their row count, capped by unique keys: ${short.join(', ')}`);
+      // Written last, so a build that failed part way is rebuilt by the next run.
+      await markDatabase(plan, planUrl, key);
+    } finally {
+      await plan.$disconnect();
+    }
+  }
+  // Each worker plans on a copy of its own, made fresh on every run: a file copy, so the rows and
+  // the statistics, and with them the plans, are the built database's exactly.
+  const run = `plan database copy ${new Date().toISOString()}`;
+  for (let worker = 1; worker <= workers; worker += 1) {
+    await remakeDatabase(scratchDatabaseUrl(planUrl, workerSuffix(worker)), run, planUrl);
   }
 }
 
@@ -284,7 +295,7 @@ let planClient: PrismaClient | undefined;
 
 /** The client the index check plans with. Plans only: nothing may write through it. */
 export function getPlanPrisma(): PrismaClient {
-  planClient ??= new PrismaClient({ datasourceUrl: planDatabaseUrl(testDatabaseUrl()) });
+  planClient ??= new PrismaClient({ datasourceUrl: scratchDatabaseUrl(planDatabaseUrl(testDatabaseUrl()), thisWorkerSuffix()) });
   return planClient;
 }
 

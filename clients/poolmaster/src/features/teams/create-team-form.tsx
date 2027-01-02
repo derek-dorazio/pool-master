@@ -3,7 +3,7 @@ import { TeamIconKey, type LeagueChangeRefusal } from '@poolmaster/contract';
 import { zCreateSquadRequest } from '@poolmaster/contract/sdk/schemas';
 import { createLeagueSquadMutation } from '@/lib/api';
 import { apiWrite } from '@/lib/api-writes';
-import { buildLeaguePath } from '@/features/leagues/league-routing';
+import { pathTo } from '@/features/app-shell/navigation/pages';
 import { FormPage, refusalOf } from '@/features/shared/ui';
 import { teamFields } from './team-form';
 import { teamReads } from './use-league-squads-query';
@@ -34,7 +34,7 @@ export function CreateTeamForm({
 }) {
   return (
     <FormPage
-      cancelTo={buildLeaguePath(leagueCode)}
+      cancelTo={pathTo('leagueHome', { leagueCode })}
       creates={displayString('page.teams.createTeamCreate')}
       fields={(field) => teamFields(field, { isViewerOwn: true, nameHelperText: displayString('page.teams.createTeamNameBlank') })}
       help={displayString('page.teams.createTeamEveryMemberPlays')}

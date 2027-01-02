@@ -41,7 +41,7 @@ function app() {
   const notices = createContestNotices(integrationAdapters(prisma), { tiers: integrationTiers(), email, jobs: jobs.queue, appBaseUrl: 'https://app.example.test', logger });
   const domainEvents = new DomainEvents({ queue: jobs.queue, sportEventChanged: notices });
   return {
-    tiebreakers: calledVia(new SlotTiebreakerService({ years: integrationAdapters().championshipYears, eventResults: integrationEventResults(), now: () => new Date(), slots: createSlotTiebreakerReader(integrationAdapters(prisma)), games: integrationOwners(prisma).events.slotTiebreakers, eventRows: integrationAdapters(prisma).sportEvents, findings: integrationSyncFindings(prisma), domainEvents, logger }), { refresh: viaJobUnit }),
+    tiebreakers: calledVia(new SlotTiebreakerService({ years: integrationAdapters().championshipYears, eventResults: integrationEventResults(), now: () => new Date(), slots: createSlotTiebreakerReader(integrationAdapters(prisma)), games: integrationOwners(prisma).events.slotTiebreakers, eventRows: integrationAdapters(prisma).sportEvents, findings: integrationSyncFindings(prisma), domainEvents, logger }), { refreshHeld: viaJobUnit }),
     emailJobs: createContestEmailJobs(integrationAdapters(prisma), { readEmailConfig: () => ({ rescheduleNoticeGapHours: 24 }), notices, logger }),
     predictions: integrationPredictionService(prisma, { logger: logger, domainEvents }),
     /** Resolves once every email queued has reached the transport. */
@@ -73,7 +73,7 @@ describe('CONTEST_EVENT_CHANGED_EMAILS job: a slot\'s tiebreaker game replaced b
     const { tiebreakers, emailJobs, predictions, delivered } = app();
 
     // The rule's first choice was no guess's game: nobody is told.
-    await tiebreakers.refresh([week.event.id]);
+    await tiebreakers.refreshHeld([week.event.id]);
     const first = expectDefined((await tiebreakers.listSlotTiebreakers(week.event.id))[0]);
     const changeJobs = () => prisma.backgroundJob.findMany({ where: { type: BackgroundJobType.CONTEST_EVENT_CHANGED_EMAILS }, select: { id: true, payload: true } });
     expect(await changeJobs()).toEqual([]);

@@ -59,8 +59,8 @@ export type ButtonProps<TAnswer = never, TRequest = never, TShown = undefined> =
  *   `link`, `count` for a count that opens what it counts, `choice` with `isSelected` for a picked
  *   option row), `size` (`sm`, `smIconOnPhone`, `md`, `lg`, `icon`, `iconSm`), `layout="row"` for
  *   a button drawn as a line of content (a list row, a card toggle, a pick), and `placement` for
- *   where it sits (`width`, `spaceAbove`, `spaceAfter`, `atRowEnd`, `noShrink`, `inLine`). A button
- *   meant to fill what it stands in says `width: "full"`: held, it otherwise keeps its own width.
+ *   where it sits (`width`, `atRowEnd`, `noShrink`). A button meant to fill what it stands in says
+ *   `width: "full"`: held, it otherwise keeps its own width.
  * - Don't: look for `className`: it has none. A new look is a variant here, a new placement a
  *   `placement` field. A button `shared/ui` draws itself (a tile's face) uses `buttonVariants`.
  *   Don't call `useWrite` beside a button, swap its words while it works, or draw its refusal or

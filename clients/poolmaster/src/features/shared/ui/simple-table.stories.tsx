@@ -61,6 +61,18 @@ type Story = StoryObj<typeof meta>;
 /** A small table; `isHighlighted` marks the viewer's row. */
 export const Default: Story = {};
 export const Compact: Story = { args: { density: "compact" } };
+/** A group that folds and says its own status: a season's phases. */
+export const GroupStatus: Story = {
+  render: () => (
+    <SimpleTable>
+      <TableBody>
+        <TableGroupRow colSpan={2} isOpen={false} label="Preseason" onToggle={() => undefined} status={{ enum: "SeasonCompetitionStatus", value: "COMPLETED" }} />
+        <TableGroupRow colSpan={2} label="Regular season" onToggle={() => undefined} status={{ enum: "SeasonCompetitionStatus", value: "IN_PROGRESS" }} />
+        <TableRow><TableCell>Sep 10 to Sep 14</TableCell><TableCell>Week 1</TableCell></TableRow>
+      </TableBody>
+    </SimpleTable>
+  ),
+};
 export const Inverse: Story = {
   args: { surface: "inverse" },
   decorators: [(Story) => <div className="bg-surface-inverse p-4"><Story /></div>],
@@ -120,28 +132,34 @@ export const FoldedGroupWithSummary: Story = { render: () => <div className="bg-
 
 const SCORE = [{ team: "Kansas City Chiefs", points: ["7", "7", "3", "–"], total: "17" }, { team: "Eagles", points: ["3", "7", "0", "–"], total: "10" }];
 
+const scoreByPeriod = (lines: typeof SCORE) => (
+  <div className="max-w-md bg-card">
+    <SimpleTable columns="labelThenEven" density="compact">
+      <TableHead>
+        <tr>
+          <TableHeaderCell>Team</TableHeaderCell>
+          {["1", "2", "3", "4"].map((period) => <TableHeaderCell isLive={period === "3"} key={period} numeric>{period}</TableHeaderCell>)}
+          <TableHeaderCell numeric>Total</TableHeaderCell>
+        </tr>
+      </TableHead>
+      <TableBody>
+        {lines.map((line) => (
+          <TableRow key={line.team}>
+            <TableHeaderCell scope="row">{line.team}</TableHeaderCell>
+            {line.points.map((points, index) => <TableCell isLive={index === 2} key={index} numeric>{points}</TableCell>)}
+            <TableCell numeric>{line.total}</TableCell>
+          </TableRow>
+        ))}
+      </TableBody>
+    </SimpleTable>
+  </div>
+);
+
 /** `columns="labelThenEven"` with `isLive`: the name wraps in its own share and the period being played is tinted. */
-export const ScoreByPeriod: Story = {
-  render: () => (
-    <div className="max-w-md bg-card">
-      <SimpleTable columns="labelThenEven" density="compact">
-        <TableHead>
-          <tr>
-            <TableHeaderCell>Team</TableHeaderCell>
-            {["1", "2", "3", "4"].map((period) => <TableHeaderCell isLive={period === "3"} key={period} numeric>{period}</TableHeaderCell>)}
-            <TableHeaderCell numeric>Total</TableHeaderCell>
-          </tr>
-        </TableHead>
-        <TableBody>
-          {SCORE.map((line) => (
-            <TableRow key={line.team}>
-              <TableHeaderCell scope="row">{line.team}</TableHeaderCell>
-              {line.points.map((points, index) => <TableCell isLive={index === 2} key={index} numeric>{points}</TableCell>)}
-              <TableCell numeric>{line.total}</TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </SimpleTable>
-    </div>
-  ),
+export const ScoreByPeriod: Story = { render: () => scoreByPeriod(SCORE) };
+
+/** A name that is one long word, on a phone: it breaks inside its own column, so the figures stay in view. */
+export const LongWordOnAPhone: Story = {
+  render: () => scoreByPeriod([{ team: "Llanfairpwllgwyngyllgogerych", points: ["1", "0", "2", "–"], total: "3" }, { team: "Wolverhampton", points: ["0", "1", "0", "–"], total: "1" }]),
+  globals: { viewport: { value: "phone", isRotated: false } },
 };

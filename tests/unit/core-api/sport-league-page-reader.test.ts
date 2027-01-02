@@ -64,6 +64,7 @@ function readerOf(given: { [Dep in keyof SportLeaguePageReaderDeps]?: Partial<Sp
     tierProfiles: { findSources: jest.fn().mockResolvedValue(['ODDS', 'SEED']), ...given.tierProfiles },
     templates: { hasSetupPickingPlayers: jest.fn().mockResolvedValue(false), ...given.templates },
     eventPages: { findActiveOfEvents: none(), ...given.eventPages },
+    years: { findFrozen: jest.fn().mockResolvedValue({ seasonSlotIds: new Set(), sportLeagueSeasonIds: new Set() }), ...given.years },
   });
 }
 

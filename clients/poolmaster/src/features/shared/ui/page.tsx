@@ -3,7 +3,7 @@ import { FilterPicker, type FilterPickerProps } from "./filter-picker";
 import { BackButton } from "./named-buttons";
 import { Stack } from "./layout";
 import { PageHeader, type PageHeaderProps } from "./page-header";
-import { PageHeaderPlaceholder } from "./pending-page";
+import { PageHeaderPlaceholder } from "./header-placeholder";
 import { ReadStates } from "./read-states";
 import type { StateSize } from "./state";
 import { readFailureText } from "./state-copy";

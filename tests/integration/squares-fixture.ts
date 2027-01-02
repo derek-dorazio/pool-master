@@ -2,7 +2,7 @@
  * A squares contest on a football event's first game, with two entries of their own squads and a
  * commissioner, written straight to Postgres: what the squares repository tests and its contract
  * suite start from. The game is Game 1 of its match, which kicks off at KICKOFF; its lock is the one
- * the lock-time job works out from that kickoff (#3078), until a test moves the match and runs the
+ * the lock-time writer works out from that kickoff (#3078), until a test moves the match and runs the
  * job again.
  */
 import { randomUUID } from 'node:crypto';
@@ -25,7 +25,7 @@ export interface SquaresFixture {
   gameId: string;
   /** The match's Game 1, the contest's Game. */
   gameOneId: string;
-  /** Game 1's lock, as the lock-time job wrote it from the kickoff: when its numbers draw. */
+  /** Game 1's lock, as the lock-time writer wrote it from the kickoff: when its numbers draw. */
   locksAt: Date;
   userId: string;
   entryIds: [string, string];

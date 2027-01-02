@@ -1,86 +1,45 @@
-import { displayString } from '@poolmaster/contract/display-strings';
-import { useParams } from 'react-router';
 import { PlanFeature } from '@poolmaster/contract';
-import { buildLeagueContestPath, buildLeaguePointsRacePath } from '@/features/leagues/league-routing';
-import {
-  Breadcrumbs,
-  ErrorState,
-  LoadingState,
-  SectionCard,
-  SectionEmpty,
-  SectionRows,
-  formatCupPoints,
-  useDisplayPreferences,
-} from '@/features/shared/ui';
-import { hasPlanFeature } from '@/features/plans/plan-features';
+import { displayString } from '@poolmaster/contract/display-strings';
+import { useQuery } from '@tanstack/react-query';
+import { useParams } from 'react-router';
+import { pathTo } from '@/features/app-shell/navigation/pages';
 import { PlanLockedNotice } from '@/features/plans/components';
-import { isNotThere } from '@/lib/errors';
-import { ContestRow } from '@/features/contests/components';
-import { useChampionshipsRoute } from './use-championships-route';
-import { useCupSquadPointsQuery } from './use-cups-query';
+import { hasPlanFeature } from '@/features/plans/plan-features';
+import { QueryState, SectionCard } from '@/features/shared/ui';
+import { ChampionshipYearPage, type ChampionshipYearView } from './championship-year-page';
+import { CupSquadContests } from './cup-squad-contests';
+import { cupSquadPointsQueryOptions } from './use-cups-query';
 
 /**
  * One squad's points in a cup, counted contest by counted contest, each opening its leaderboard.
  * On a plan without cups, the locked note instead (#948).
  */
 export function CupSquadPointsPage() {
-  const { cupId = '', squadId = '' } = useParams<{ cupId: string; squadId: string }>();
-  const { league, leagueCode, leagueId, viewer, year } = useChampionshipsRoute();
-  const { locale } = useDisplayPreferences();
-  const isInPlan = hasPlanFeature(league, PlanFeature.CUP_STANDINGS);
-  const pointsQuery = useCupSquadPointsQuery(isInPlan ? leagueId : '', cupId, squadId);
-
-  if (!isInPlan) {
-    return <PlanLockedNotice league={league} feature={PlanFeature.CUP_STANDINGS} managesLeague={viewer.managesLeague} leagueCode={leagueCode} />;
-  }
-  if (pointsQuery.isLoading) {
-    return <LoadingState body={displayString('page.championships.cupSquadLoadingCupPoints')} />;
-  }
-  if (pointsQuery.isError && !isNotThere(pointsQuery.error)) {
-    return <ErrorState body={displayString('page.championships.cupSquadWeCouldnT')} onRetry={() => void pointsQuery.refetch()} testId="cup-squad-points-error" />;
-  }
-  if (!pointsQuery.data) {
-    return (
-      <SectionCard testId="cup-squad-points-no-cup" title={displayString('page.championships.cupSquadCupNotFound')}>
-        <SectionEmpty>{displayString('word.noSuchCup', { year })}</SectionEmpty>
-      </SectionCard>
-    );
-  }
-  const squadPoints = pointsQuery.data;
-
+  const { leagueCode = '' } = useParams<{ leagueCode: string }>();
   return (
-    <div className="space-y-4" data-testid="cup-squad-points">
-      <Breadcrumbs
-        items={[
-          { href: buildLeaguePointsRacePath(leagueCode, year, cupId), label: squadPoints.cupName },
-          { label: squadPoints.squadName },
-        ]}
-      />
-      <SectionCard
-        title={squadPoints.squadName}
-        trailing={<span data-testid="cup-squad-points-total">{displayString('page.championships.cupPoints', { points: formatCupPoints(squadPoints.points, locale) })}</span>}
+    <ChampionshipYearPage testId="cup-squad-points" yearPath={(year) => pathTo('pointsRace', { leagueCode, year })}>
+      {(view) => (hasPlanFeature(view.league, PlanFeature.CUP_STANDINGS)
+        ? <SquadPoints {...view} />
+        : <PlanLockedNotice feature={PlanFeature.CUP_STANDINGS} league={view.league} leagueCode={view.leagueCode} managesLeague={view.viewer.managesLeague} />)}
+    </ChampionshipYearPage>
+  );
+}
+
+function SquadPoints({ league, leagueCode, year }: ChampionshipYearView) {
+  const { cupId = '', squadId = '' } = useParams<{ cupId: string; squadId: string }>();
+  const query = useQuery(cupSquadPointsQueryOptions(league.id, cupId, squadId));
+  return (
+    <SectionCard bare testId="cup-squad-points-section" title={displayString('page.pageNames.cupSquadPoints')}>
+      <QueryState
+        error={displayString('page.championships.cupSquadWeCouldnT')}
+        loading={displayString('page.championships.cupSquadLoadingCupPoints')}
+        notFound={displayString('word.noSuchCupOrTeam', { year })}
+        query={query}
+        size="tile"
+        testId="cup-squad-points-section"
       >
-        {squadPoints.contests.length ? (
-          <SectionRows>
-            {squadPoints.contests.map((contest) => (
-              <ContestRow
-                completedAt={contest.completedAt}
-                key={contest.id}
-                name={contest.name}
-                note={contest.displayPlace
-                  ? displayString('page.championships.placeOf', { place: contest.displayPlace, n: contest.rankedEntryCount })
-                  : displayString('page.championships.cupSquadNoEntry')}
-                startsAt={null}
-                testId={`cup-squad-contest-${contest.id}`}
-                to={contest.contestId === null ? null : buildLeagueContestPath(leagueCode, contest.contestId)}
-                trailing={displayString('page.championships.cupPoints', { points: formatCupPoints(contest.points, locale) })}
-              />
-            ))}
-          </SectionRows>
-        ) : (
-          <SectionEmpty>{displayString('page.championships.cupSquadNoContestIn')}</SectionEmpty>
-        )}
-      </SectionCard>
-    </div>
+        {(squadPoints) => <CupSquadContests leagueCode={leagueCode} squadPoints={squadPoints} />}
+      </QueryState>
+    </SectionCard>
   );
 }
