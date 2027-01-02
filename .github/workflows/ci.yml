@@ -1237,9 +1237,9 @@ jobs:
           echo "- Specs: all, on the test data the load step sends (#3291): first the specs that only add rows, then the world-moving ones (\`*.moves-world.e2e.ts\`: golden, racing and knockout journeys, screens match the API)" >> $GITHUB_STEP_SUMMARY
 
   # The full-season suite and its required check `season-suite` are not run here: they run from
-  # .github/workflows/season-gate.yml when a pull request is opened, again when it is marked ready
-  # before merge, and on each push to main, not on every push to a pull request (Derek 2026-12-23,
-  # #3260).
+  # .github/workflows/season-gate.yml when a pull request is marked ready before merge, and main's
+  # run from .github/workflows/season.yml at most every four hours (Derek 2027-01-02, #3260; for
+  # now, the note under `on:` in season-gate.yml).
 
   # =========================================================================
   # QA deploy: publish images -> migrate -> roll out -> browser e2e.

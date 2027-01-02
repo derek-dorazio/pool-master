@@ -26,6 +26,13 @@ on:
     branches: [main]
   workflow_dispatch:
   workflow_call:
+    inputs:
+      # The season gate sets it: a called run always plays its rows. Without it, a gate run that a
+      # push to main started would run `main-moved`, could skip its rows, and the gate's required
+      # check would read the call's success as "rows passed".
+      called-by-the-gate:
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -54,7 +61,7 @@ jobs:
   # run, never the same green commit twice; any doubt plays the rows.
   main-moved:
     name: main's season rows are due
-    if: ${{ contains(fromJSON('["push","schedule"]'), github.event_name) }}
+    if: ${{ contains(fromJSON('["push","schedule"]'), github.event_name) && !inputs.called-by-the-gate }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     outputs:

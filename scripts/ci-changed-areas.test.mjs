@@ -206,6 +206,7 @@ describe('ci-changed-areas: what a rebuilt page carries beside its web-app files
     const r = classifyChanges([
       'clients/poolmaster/src/features/leagues/league-detail-page.tsx',
       'packages/contract/display-strings/en-US.ts',
+      'packages/contract/display-strings/display-strings-module.ts',
     ]);
     assert.deepEqual({ code: r.code, service: r.service, client: r.client, season: r.season },
       { code: true, service: false, client: true, season: false });
@@ -215,6 +216,13 @@ describe('ci-changed-areas: what a rebuilt page carries beside its web-app files
     const r = classifyChanges(['packages/contract/display-strings/en-US.ts', 'packages/contract/brand.ts']);
     assert.deepEqual({ code: r.code, service: r.service, client: r.client, season: r.season },
       { code: true, service: true, client: true, season: true });
+  });
+
+  it('still runs the service and season suites when a display-strings function the API runs changes', () => {
+    for (const file of ['slot-label.ts', 'tier-label.ts', 'display-strings-factory.ts']) {
+      const r = classifyChanges(['clients/poolmaster/src/main.tsx', `packages/contract/display-strings/${file}`]);
+      assert.deepEqual({ service: r.service, season: r.season }, { service: true, season: true }, file);
+    }
   });
 
   it('still refuses display strings in a UI batch pull request, whose quick check runs no service job', () => {

@@ -454,6 +454,7 @@ documentation-only PR runs `all-contract-gates` and `changes` and nothing else.
 | `code` | `service-lint-typecheck`, `service-unit-tests`, `poolmaster-build`, `poolmaster-browser-e2e-local` |
 | `service` | `service-integration-tests`, `service-functional-api-tests`, `schema-migration-drift`, and `service-build` / `service-image-smoke` / `service-mock-provider-build` |
 | `client` | `poolmaster-unit-tests` |
+| `batch` | `poolmaster-browser-e2e-local` skips when it is `true` |
 
 `service-unit-tests` runs for every code change, a web-app-only one included (about 4 minutes, no
 database): some of its tests read web-app files (`tests/unit/poolmaster`), and a web-app-only
@@ -465,15 +466,15 @@ rule baselines and the record of baseline raises (`scripts/*-baseline.json`,
 only `rules:check` reads, and a test of a script (`scripts/**.test.mjs`), which only
 `test:scripts` runs; `all-contract-gates` runs both on every pull request.
 
-**For now (Derek 2027-01-02, #3260), the display strings count as web-app words.** A change under
-`packages/contract/display-strings/` runs the web jobs, the service lint and typecheck and the
+**For now (Derek 2027-01-02, #3260), the display strings count as web-app words.** A change to
+`packages/contract/display-strings/en-US.ts` or `display-strings-module.ts` (the words and their
+type; the folder's other files are functions the API runs, and still run everything) runs the web jobs, the service lint and typecheck and the
 service unit tests, and not the integration shards, the functional suite or the season suite.
 Nearly every page PR adds its words there. The API's emails read the same strings, so this gives
 something up: a test in one of those three suites that asserts a string's exact words is no longer
-run before the merge. Main's run after the merge plays the first two, and main's scheduled season
-run the third. `WEB_WORDS_FOR_NOW_PREFIXES` in `scripts/ci-changed-areas.mjs` is the one list;
+run before the merge. Main's run after the merge plays the first two, and main's next season run
+the third. `WEB_WORDS_FOR_NOW_FILES` in `scripts/ci-changed-areas.mjs` is the one list;
 emptying it goes back.
-| `batch` | `poolmaster-browser-e2e-local` skips when it is `true` |
 
 The rule-scanner baselines listed in `DOC_ONLY_FILES` count as documentation: only `rules:check`
 reads them, and `all-contract-gates` runs that on every PR. A web-app sweep that shrinks one runs
@@ -1182,7 +1183,7 @@ tests cover service logic in isolation, integration tests exercise
 real database interactions, functional API tests verify the full
 backend stack through the generated SDK, webapp unit tests cover React
 components and hooks, browser E2E tests verify the deployed
-release, the mock contest feed provider has its own suite, and the full-season suite plays a whole season through the API nightly.
+release, the mock contest feed provider has its own suite, and the full-season suite plays a whole season through the API (for now before each merge and on main at most every four hours).
 
 ### 1. Backend unit (`tests/unit/**/*.test.ts`)
 

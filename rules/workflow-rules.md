@@ -1525,8 +1525,10 @@ It runs from `.github/workflows/season-gate.yml`, and its `season-suite` job is 
   began more than four hours ago, or failed (`scripts/season-main-due.mjs`). Its schedule is the
   net for a `main` nobody pushes to. The run's commit is the
   record of what it played, and a red one opens "Scheduled run failing: Full-season suite". What
-  this gives up: two PRs that each pass and fail together are found by main's next season run, up to four hours on, not
-  by a run after the second merge, and until then a later PR's run before merge can fail for a
+  this gives up: two PRs that each pass and fail together are found by main's next season run, not
+  by a run after the second merge. That is up to four hours on while merges keep coming; after
+  the last merge of a day nothing starts it but the schedule, which GitHub runs hours late.
+  Until main's run, a later PR's run before merge can fail for a
   fault that is not its own. So when a PR's season run fails, look first at whether that issue is
   open. A run started by hand on `main`
   (`workflow_dispatch` of `season.yml`) plays the same rows and reports the same way. To go back:

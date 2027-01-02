@@ -100,6 +100,8 @@ jobs:
     # so in its `plays` output.
     if: ${{ !cancelled() && needs.season-changes.result != 'skipped' && needs.season-changes.outputs.season != 'false' && needs.season-changes.outputs.plays != 'false' }}
     uses: ./.github/workflows/season.yml
+    with:
+      called-by-the-gate: true
 
   # The required check. `always()`, so it reports on every run and is never a skipped job (a skipped
   # required check counts as passing). Green only when the rows passed, or when `changes` finished
