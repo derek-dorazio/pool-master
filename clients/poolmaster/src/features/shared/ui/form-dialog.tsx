@@ -41,7 +41,7 @@ export type FormDialogProps<Schema extends FormSchema, TAnswer, TRequest extends
  *   `onClose`, and one `testId` (the dialog is `-dialog`, Save is `-save`, the message is
  *   `-message`, each field is `-<key>`).
  * - The form's field kinds (`field.<kind>(key, { label, ... })`):
- *   - `text`: one line. `as: "email"` and `as: "code"` set the keyboard and the lettering only.
+ *   - `text`: one line. `as: "email"` and `as: "code"` set the keyboard; a code also holds capitals as typed.
  *   - `longText`: a description or a message.
  *   - `password`: with show and hide. `confirm` adds the box it is typed into again. That the two
  *     match is the only check the form itself owns; every other check is the API's request schema.

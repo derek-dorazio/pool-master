@@ -11,7 +11,7 @@ import { Toaster } from "./toaster";
 /** Stands in for a generated request schema: every limit below is the API's, read by the form. */
 const zCreateAccountRequest = z.object({
   email: z.email(),
-  inviteCode: z.string().min(4).max(8).optional(),
+  inviteCode: z.string().min(4).max(8).regex(/^[A-Z0-9]+$/).optional(),
   password: z.string().min(8),
   timeFormat: z.enum(["H12", "H24"]),
   colorScheme: z.enum(["LIGHT", "DARK"]).optional(),
@@ -77,7 +77,7 @@ describe("the form's field kinds", () => {
 
     expect(screen.getByRole("button", { name: "Create account" })).toBeEnabled();
     fillRequired();
-    type("account-inviteCode", "abcd");
+    type("account-inviteCode", "ABCD");
     type("account-timeFormat", "H24");
     type("account-entriesPerMember", "3");
     fireEvent.click(screen.getByTestId("account-allowsLateEntries"));
@@ -86,8 +86,34 @@ describe("the form's field kinds", () => {
     await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
     expect(send.mock.calls[0]?.[0]).toEqual({
       path: { id: "league-1" },
-      body: { email: "pat@example.com", inviteCode: "abcd", password: "long enough", timeFormat: "H24", entriesPerMember: 3, tiebreaker: null, allowsLateEntries: true },
+      body: { email: "pat@example.com", inviteCode: "ABCD", password: "long enough", timeFormat: "H24", entriesPerMember: 3, tiebreaker: null, allowsLateEntries: true },
     });
+  });
+
+  it("turns small letters typed into a code field into the capitals it shows, and sends those", async () => {
+    const send = lands();
+    show({ send });
+
+    fillRequired();
+    type("account-inviteCode", "ab12cd");
+    expect(screen.getByTestId("account-inviteCode")).toHaveValue("AB12CD");
+    create();
+
+    await waitFor(() => expect(send).toHaveBeenCalledTimes(1));
+    expect(send.mock.calls[0]?.[0].body.inviteCode).toBe("AB12CD");
+  });
+
+  it("says to check a field under it, and takes the keyboard there, when the failed check has no words of its own", async () => {
+    const send = lands();
+    show({ send });
+
+    fillRequired();
+    type("account-inviteCode", "AB!D");
+    create();
+
+    expect(await screen.findByText("Check Invite code.")).toBeInTheDocument();
+    expect(screen.getByTestId("account-inviteCode")).toHaveFocus();
+    expect(send).not.toHaveBeenCalled();
   });
 
   it("says an email is not valid from the schema's own check, and gives the email box the email keyboard", async () => {

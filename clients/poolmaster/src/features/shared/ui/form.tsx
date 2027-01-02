@@ -1,7 +1,7 @@
 import { displayString, enumLabel } from '@poolmaster/contract/display-strings';
 import type { RefusalOffer } from '@poolmaster/contract';
 import { refusalOfferOf, refusedFieldOf } from '@poolmaster/contract/error-details';
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode, type ChangeEvent } from "react";
 import { useForm, type DefaultValues, type FieldError, type FieldErrors, type FieldValues, type Path, type PathValue, type Resolver, type UseFormReturn } from "react-hook-form";
 import { safeParse, type z } from "zod";
 import { useWaitingGroupOf, useWrite, type ApiWrite, type WriteRequest } from "@/lib/api-writes";
@@ -157,7 +157,10 @@ function settled<Values, Key extends keyof Values, Field extends Asked<Values, K
   };
 }
 
-/** `email` and `code` are looks of a text: the keyboard and the lettering. The API still owns what is valid. */
+/**
+ * `email` and `code` are kinds of a text. Both set the keyboard; a `code` also holds capitals,
+ * changed as they are typed, so what the box shows is what is sent. The API still owns what is valid.
+ */
 type TextLook = "email" | "code";
 type TextField = FieldWords & { kind: "text"; key: string; autoComplete?: string; as?: TextLook };
 type PasswordField = FieldWords & {
@@ -237,8 +240,8 @@ type ChoiceBuilder<Values> = {
  * Makes a form's fields. Each kind takes the key it edits and its words. A kind that is not here
  * is raised and built here first, never drawn on a screen.
  *
- * - `text`: a name, an email, a code. One line. `as: "email"` and `as: "code"` set the keyboard
- *   and the lettering only: `code` is the `Input`'s even-width letters, here also in capitals.
+ * - `text`: a name, an email, a code. One line. `as: "email"` and `as: "code"` set the
+ *   keyboard; `code` is the `Input`'s even-width letters, and turns what is typed to capitals.
  * - `password`: a password, with its show and hide button. `confirm` adds the box it is typed
  *   into again; that the two match is the one check the form itself owns, because the second
  *   value is never sent. It is not a precedent: every other check is the API's schema.
@@ -566,6 +569,15 @@ function numberTyped(typed: unknown): unknown {
   const text = typeof typed === "string" ? typed.trim() : "";
   if (text === "") return "";
   return Number.isFinite(Number(text)) ? Number(text) : text;
+}
+
+/** Turns what is in a code's box to capitals, leaving the caret where the person is typing. */
+function holdCapitals(box: HTMLInputElement) {
+  const capitals = box.value.toUpperCase();
+  if (capitals === box.value) return;
+  const { selectionEnd, selectionStart } = box;
+  box.value = capitals;
+  box.setSelectionRange(selectionStart, selectionEnd);
 }
 
 /** The request field the API says an error is about, if it names one. */
@@ -934,8 +946,10 @@ export function useFormEngine<Schema extends FormSchema, TAnswer, TRequest exten
     if (field.kind === "text") {
       const look = field.as === "email"
         ? { autoCapitalize: "none", autoCorrect: "off", inputMode: "email", spellCheck: false } as const
-        : field.as === "code" ? { autoCapitalize: "characters", autoCorrect: "off", as: "code", className: "uppercase tracking-widest", spellCheck: false } as const : {};
-      return <FormField key={field.key} {...shared}><InputFrame autoComplete={field.autoComplete ?? (field.as === "email" ? "email" : undefined)} data-testid={id} type="text" {...look} {...form.register(name)} /></FormField>;
+        : field.as === "code" ? { autoCapitalize: "characters", autoCorrect: "off", as: "code", className: "tracking-widest", spellCheck: false } as const : {};
+      const registered = form.register(name);
+      const box = field.as === "code" ? { ...registered, onChange: (event: ChangeEvent<HTMLInputElement>) => { holdCapitals(event.target); return registered.onChange(event); } } : registered;
+      return <FormField key={field.key} {...shared}><InputFrame autoComplete={field.autoComplete ?? (field.as === "email" ? "email" : undefined)} data-testid={id} type="text" {...look} {...box} /></FormField>;
     }
     if (field.kind === "password") {
       const differs = (errors as Record<string, FieldError | undefined>)[field.key]?.type === TYPED_AGAIN_DIFFERS;
