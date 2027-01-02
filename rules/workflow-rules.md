@@ -876,7 +876,7 @@ how auth, transactions, jobs, events, caching, the clock, errors or logging work
 Check the relevant CI status before starting implementation, so an inherited red build is
 not mistaken for a regression the new slice introduced.
 
-- Do not stack new slices on a red `main` unless fixing that red is the work. The nightly
+- Do not stack new slices on a red `main` unless fixing that red is the work. The scheduled
   full-season suite (`season.yml`) counts: it is the one run that plays the real path, so a red
   night is a defect ticketed that day and fixed before other API work merges
   (`architecture-principles.md` §5 *In transition*, move A).
@@ -1210,7 +1210,7 @@ Rules:
   before push even if the user-facing feature is primarily in the webapp.
 - **The season rows between the PR's two season runs.** CI runs the full-season suite
   (`tests/season`) only when a PR opens and again before merge (§6 *The season suite before
-  merge*), so it no longer runs on a review-fix push. On every push in between, run locally the
+  merge*; for now on no PR at all, only on `main`), so it no longer runs on a review-fix push. On every push, run locally the
   season rows the change can reach, `npm run test:season -- tests/season/<row>.season.ts`: each
   row whose league shape, contest type or path the change touches (the rows table in
   `tests/season/README.md`), and when unsure, each row of a league the change touches.
@@ -1513,6 +1513,23 @@ Derek 2026-12-23 (#3260): the full-season suite runs on a pull request twice, wh
 and again before merge, but not on each review-fix push. Everything else in CI runs on every push.
 It runs from `.github/workflows/season-gate.yml`, and its `season-suite` job is a required check.
 
+- **For now (Derek 2027-01-02, #3260): no PR plays the rows; main plays them once for every
+  three backend merges.** Until the refactor's PRs have landed, everything below this point is
+  switched off. The suite was 48% of all runner time and PRs waited up to 100 minutes for runners,
+  and with no production a fault found a few merges late costs less than a season run on every
+  PR. On a pull request the gate is one short job: `season-suite` reports green on every head
+  and says it played nothing, so no toggle is needed and the check stays required. A push to
+  `main` starts `season.yml`, and it plays the rows when three backend merges have landed since
+  they last played (`scripts/season-main-due.mjs`; a backend merge is one whose files the suite
+  covers, so a web-app-only or documentation-only merge does not count), when at least one has
+  waited four hours (the schedule is that backstop, and GitHub starts it hours late), and always
+  when the last run was red. A newer merge never cancels a run that has started. What this gives
+  up: a fault the season suite would have caught now reaches `main`, and is found up to three
+  backend merges later. A red run opens "Scheduled run failing: Full-season suite" with the
+  merges since the last green run, newest first; the fault is among them. A red season run on
+  `main` is a red `main`: fix it before other API work merges (§1). Before pushing, still run
+  locally the rows your change reaches (§3). To go back: the opening note of
+  `season-gate.yml` names the edits.
 - **Opening run.** Opening a PR into `main` starts it. A PR opened as a draft gets no run when
   it opens, and its `season-suite` check reports red until the PR is marked ready, which starts
   the run.
@@ -1539,7 +1556,7 @@ It runs from `.github/workflows/season-gate.yml`, and its `season-suite` job is 
   A branch cut before `season-gate.yml` reached `main` keeps a green `season-suite` it already
   has on its head. Otherwise it merges `main` in, which brings the gate, and takes the toggle.
 - **After merge.** Each push to `main` runs the gate too, and a red one is read like any red main
-  (the `fix-broken-ci` skill).
+  (the `fix-broken-ci` skill). Not for now: see the first point.
 
 ### Slice closeout protocol
 

@@ -8,7 +8,7 @@ import {
 import { useLeagueContext } from '@/features/leagues/use-league-context';
 import { Heading, PageHeader, QueryState, SectionCard, Text } from '@/features/shared/ui';
 import { getLogger } from '@/lib/logger';
-import { contestTypeCount, useContestTypesCatalogQuery, type ContestCatalogSetup } from './contest-catalog';
+import { useContestTypesCatalogQuery, type ContestCatalogSetup } from './contest-catalog';
 import { ContestTypeTileCard } from './contest-type-tile';
 import { SportLeagueChooser, useSportLeagueChoice } from '@/features/sport-leagues/components';
 
@@ -31,7 +31,7 @@ export function LeagueContestTypesPage() {
   // The switch offers each sport's leagues (#1701), and counts the contest types the sport lists (#1716).
   const filterable = useMemo(() => (catalogQuery.data ?? []).map((sport) => ({
     ...sport,
-    count: contestTypeCount(sport.leagues),
+    count: sport.contestTypeCount,
     leagues: sport.leagues.map(({ urlSegment, name }) => ({ urlSegment, name })),
     sections: sport.leagues,
   })), [catalogQuery.data]);
@@ -68,29 +68,29 @@ export function LeagueContestTypesPage() {
         testId="contest-types-catalog"
       >
         {() => (
-        <div className="md:grid md:grid-cols-[200px_minmax(0,1fr)] md:items-start md:gap-6">
-          <SportLeagueChooser choice={choice} shownOn="computer" sports={filterable} testId="contest-types-leagues-column" />
-          <div className="min-w-0 space-y-6">
-            <Text as="p" data-testid="contest-types-full-set" variant="meta">{displayString('page.contestTypes.contestTypesFullSet')}</Text>
-            <SportLeagueChooser choice={choice} shownOn="phone" sports={filterable} testId="contest-types-league-picker" />
-            <div className="space-y-10">
-              {shownSports.map((sport) => (
-                <SectionCard bare help={sportWord(sport.sport, 'blurb')} key={sport.sport} testId={`contest-types-sport-${sport.sport}`} title={sport.name}>
-                  {sport.sections.map((section) => (
-                    <div className="space-y-3" key={section.sportLeagueId}>
-                      <Heading level={4} variant="eyebrow">{section.name}</Heading>
-                      <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
-                        {section.tiles.map((tile) => (
-                          <ContestTypeTileCard createPathFor={createPathFor(section.sportLeagueId)} key={tile.contestType} testId={`contest-type-${section.urlSegment}`} tile={tile} />
-                        ))}
-                      </div>
+        <SportLeagueChooser
+          choice={choice}
+          lead={<Text as="p" data-testid="contest-types-full-set" variant="meta">{displayString('page.contestTypes.contestTypesFullSet')}</Text>}
+          sports={filterable}
+          testId="contest-types-leagues"
+        >
+          <div className="space-y-10">
+            {shownSports.map((sport) => (
+              <SectionCard bare help={sportWord(sport.sport, 'blurb')} key={sport.sport} testId={`contest-types-sport-${sport.sport}`} title={sport.name}>
+                {sport.sections.map((section) => (
+                  <div className="space-y-3" key={section.sportLeagueId}>
+                    <Heading level={4} variant="eyebrow">{section.name}</Heading>
+                    <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+                      {section.tiles.map((tile) => (
+                        <ContestTypeTileCard createPathFor={createPathFor(section.sportLeagueId)} key={tile.contestType} testId={`contest-type-${section.urlSegment}`} tile={tile} />
+                      ))}
                     </div>
-                  ))}
-                </SectionCard>
-              ))}
-            </div>
+                  </div>
+                ))}
+              </SectionCard>
+            ))}
           </div>
-        </div>
+        </SportLeagueChooser>
         )}
       </QueryState>
     </section>
