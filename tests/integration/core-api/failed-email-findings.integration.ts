@@ -8,20 +8,15 @@ import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import { EmailMessageStatus, EmailTemplateKey, FindingsRowSource, NO_EMAIL_SUBJECT } from '@poolmaster/shared/domain';
 import { zFindingsListResponse, zProviderSyncFindingCountsResponse } from '@poolmaster/contract/sdk/schemas';
-import { asWriteRoute, cleanupTestData, createTestUser, getApp, getPrisma, integrationOwners, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
+import { asWriteRoute, cleanupTestData, createTestUser, getApp, integrationOwners, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 
 const MINUTE = 60_000;
 /** Due long ago, so a claim by then takes only this file's emails. */
 const DUE = new Date('2000-01-01T00:00:00.000Z');
 
 beforeAll(() => setupIntegrationTests());
-beforeEach(async () => {
-  await cleanupTestData();
-  await getPrisma().emailMessage.deleteMany();
-  await getPrisma().backgroundJob.deleteMany();
-});
+beforeEach(() => cleanupTestData());
 afterAll(async () => {
-  await getPrisma().emailMessage.deleteMany();
   await cleanupTestData();
   await teardownIntegrationTests();
 });

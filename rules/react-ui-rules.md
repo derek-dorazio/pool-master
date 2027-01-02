@@ -768,6 +768,9 @@ Everything else has one home, and it is never a second copy:
   a form has moved onto its frame it stays as the bullets below describe.
   New code does not call `useForm` beside a frame that has moved. What a screen gives and
   cannot give is in the comment on `FormDialog` in `features/shared/ui/form-dialog.tsx`.
+  A request that is one of several shapes is given to the form as the generated union: the form
+  reads which fields there are, and which are required, from the shape its values are in, and a
+  screen writes no rule for it.
 - Use React Hook Form for any form with more than two fields, multi-step forms,
   forms with conditional validation, or forms with server-returned field errors.
 - Reuse shared Zod schemas or generated request types where they match the

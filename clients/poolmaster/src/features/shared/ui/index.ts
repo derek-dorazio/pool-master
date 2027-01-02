@@ -125,7 +125,6 @@ export { refetchFailed } from "./refetch-failed";
 export { loadingText } from "./state-copy";
 export { ProgressIndicator } from "./progress";
 export {
-  SegmentedControl,
   Tabs,
   TabsContent,
 } from "./tabs";

@@ -1,7 +1,8 @@
 import { zUpdateLeagueChampionshipSettingsRequest } from '@poolmaster/contract/sdk/schemas';
 import { displayString } from '@poolmaster/contract/display-strings';
-import { LeagueFeatureSwitch, PointsProfileKind, PlanFeature } from '@poolmaster/contract';
+import { LeagueFeatureSwitch, PointsProfileKind, PointsSource, PlanFeature } from '@poolmaster/contract';
 import { zodResolver } from '@hookform/resolvers/zod';
+import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useLocation, useNavigate } from 'react-router';
 import { z } from 'zod';
@@ -31,7 +32,7 @@ import {
 /** The form's choice for the league's own custom points, beside the platform profiles' ids. */
 const CUSTOM_CHOICE = 'custom';
 
-const CUP_NAME_MAX = requestMaxLength(zUpdateLeagueChampionshipSettingsRequest.shape.cupName);
+const CUP_NAME_MAX = requestMaxLength(zUpdateLeagueChampionshipSettingsRequest.options[0].shape.cupName);
 
 /** The form's checks, with the custom points bounds the profiles read sent. */
 function championshipSettingsFormSchema(limits: CustomPointsLimits) {
@@ -89,7 +90,13 @@ export function EditChampionshipSettingsPage() {
 function ChampionshipSettingsLoader({ league }: { league: LeagueDto }) {
   // The year the counts are for, and shown in front of the name, is the league's current one (#2021).
   const currentYear = useCurrentChampionshipYear(league.id);
-  const profilesQuery = useChampionshipProfilesQuery(league.id, currentYear);
+  const { data, error, errorUpdatedAt, isError, isFetching, isSuccess, refetch } = useChampionshipProfilesQuery(league.id, currentYear);
+  // The form takes the league's points once, as it opens, so it opens on the API's latest answer:
+  // after a save, the one still in the cache names the points the league was on before.
+  const [isOpen, setIsOpen] = useState(false);
+  const isLatest = !isFetching && isSuccess;
+  if (isLatest && !isOpen) setIsOpen(true);
+  const profilesQuery = { data: isOpen || isLatest ? data : undefined, error, errorUpdatedAt, isError, isFetching, refetch };
   return (
     <QueryState error={displayString('page.championships.championshipSettingsWeCouldNot')} loading={displayString('page.championships.championshipSettingsLoadingTheChampionship')} query={profilesQuery} testId="edit-championships">
       {(profiles) => (
@@ -152,17 +159,15 @@ function ChampionshipSettingsForm({ currentYear, league, profiles }: { currentYe
   const location = useLocation();
   // Save and Cancel go back to where the page was opened: League Home's setup guide, or League settings.
   const returnPath = isOpenedFromSetupGuide(location.state) ? buildLeaguePath(league.leagueCode) : buildLeagueAdminPath(league.leagueCode);
-  // The platform profiles are offered by name; the league's own custom points are the Custom choice.
-  const platformProfiles = profiles.pointsProfiles.filter((profile) => profile.code !== null);
-  const current = profileById(profiles.pointsProfiles, league.platformPointsProfileId);
+  const { currentPoints, pointsProfiles } = profiles;
   const form = useForm<ChampionshipSettingsFormValues>({
     resolver: zodResolver(championshipSettingsFormSchema(profiles)),
     defaultValues: {
       isChampionshipOn: league.championshipSwitch === LeagueFeatureSwitch.ON,
       areCupsOn: league.cupsSwitch === LeagueFeatureSwitch.ON,
       cupName: league.cupName,
-      pointsChoice: current?.code === null ? CUSTOM_CHOICE : league.platformPointsProfileId,
-      customPoints: current?.code === null ? formatNumberList(current.places.map((row) => row.points)) : '',
+      pointsChoice: currentPoints.pointsSource === PointsSource.CUSTOM ? CUSTOM_CHOICE : currentPoints.platformPointsProfileId,
+      customPoints: currentPoints.pointsSource === PointsSource.CUSTOM ? formatNumberList(currentPoints.customPoints) : '',
       platformChampionshipProfileId: league.platformChampionshipProfileId,
       hallOfLameVisible: league.hallOfLameVisible,
     },
@@ -180,24 +185,26 @@ function ChampionshipSettingsForm({ currentYear, league, profiles }: { currentYe
   const cupSettingsNote = (testId: string) => (cupSettingsUnlockedBy === null
     ? null
     : <PlanNote leagueCode={league.leagueCode} plan={cupSettingsUnlockedBy} testId={testId} />);
-  const chosenProfile = profileById(platformProfiles, pointsChoice);
+  const chosenProfile = profileById(pointsProfiles, pointsChoice);
   const typed = pointsChoice === CUSTOM_CHOICE ? parseCustomPoints(customPoints, profiles) : null;
   const previewPlaces = typed === null ? chosenProfile?.preview ?? null : typed.points === null ? null : customPlaces(typed.points);
   const chosenCounting = profileById(profiles.championshipProfiles, championshipChoice);
 
   const save = useWrite(championshipSettingsWrite);
   const requestOf = (values: ChampionshipSettingsFormValues) => {
-    // Points the plan locks go back as the league has them, its own custom points included.
-    const isCustom = values.pointsChoice === CUSTOM_CHOICE && !isCupSettingsLocked;
+    // Points the plan locks go back as the league has them. The resolver has checked custom points.
+    const points = isCupSettingsLocked
+      ? currentPoints
+      : values.pointsChoice === CUSTOM_CHOICE
+        ? { pointsSource: PointsSource.CUSTOM, customPoints: parseCustomPoints(values.customPoints, profiles).points ?? [] }
+        : { pointsSource: PointsSource.PROFILE, platformPointsProfileId: values.pointsChoice };
     return {
       path: { id: league.id },
       body: {
         championshipSwitch: values.isChampionshipOn ? LeagueFeatureSwitch.ON : LeagueFeatureSwitch.OFF,
         cupsSwitch: values.areCupsOn ? LeagueFeatureSwitch.ON : LeagueFeatureSwitch.OFF,
         cupName: values.cupName,
-        platformPointsProfileId: isCupSettingsLocked ? league.platformPointsProfileId : isCustom ? null : values.pointsChoice,
-        // The resolver has checked the custom points; a picked profile sends none.
-        customPoints: isCustom ? customPlaces(parseCustomPoints(values.customPoints, profiles).points ?? []) : null,
+        ...points,
         platformChampionshipProfileId: values.platformChampionshipProfileId,
         hallOfLameVisible: values.hallOfLameVisible,
       },
@@ -272,7 +279,7 @@ function ChampionshipSettingsForm({ currentYear, league, profiles }: { currentYe
       >
         {cupSettingsNote('edit-championships-points-plan')}
         <div aria-label={displayString('page.championships.championshipSettingsPoints')} className="grid gap-2" role="radiogroup">
-          {platformProfiles.map((profile) => {
+          {pointsProfiles.map((profile) => {
             const words = pointsProfileWords(profile);
             return (
               <ChoiceCard
@@ -280,7 +287,7 @@ function ChampionshipSettingsForm({ currentYear, league, profiles }: { currentYe
                 isSelected={profile.id === pointsChoice}
                 key={profile.id}
                 onSelect={() => form.setValue('pointsChoice', profile.id, { shouldDirty: true })}
-                testId={`edit-championships-points-${profile.code ?? profile.id}`}
+                testId={`edit-championships-points-${profile.code}`}
               >
                 <ChoiceCardText description={words.description ?? undefined} label={words.name} />
               </ChoiceCard>

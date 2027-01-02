@@ -17,7 +17,8 @@ describe('the tier profile request', () => {
     const allRemaining = requestOf({ ...named, lastTier: PlatformTierProfileLastTier.ALL_REMAINING, lastTierMax: 12 });
 
     expect(capped).toMatchObject({ type: TierProfileType.EQUAL_GROUPS, lastTier: PlatformTierProfileLastTier.CAPPED, lastTierMax: 12 });
-    expect(allRemaining).toMatchObject({ lastTier: PlatformTierProfileLastTier.ALL_REMAINING, lastTierMax: null });
+    expect(allRemaining).toMatchObject({ lastTier: PlatformTierProfileLastTier.ALL_REMAINING });
+    expect(allRemaining).not.toHaveProperty('lastTierMax');
   });
 });
 
@@ -33,6 +34,14 @@ describe('the tier profile form check', () => {
 
     expect(result.values).toEqual({});
     expect(result.errors).toHaveProperty('code');
+  });
+
+  it('asks for the most in a capped last tier under that field, and not for one that takes everyone left', async () => {
+    const capped = await resolve({ ...named, lastTier: PlatformTierProfileLastTier.CAPPED, lastTierMax: null });
+    const allRemaining = await resolve({ ...named, lastTier: PlatformTierProfileLastTier.ALL_REMAINING, lastTierMax: null });
+
+    expect(capped.errors.lastTierMax?.message).toBe('Enter the most the last tier takes.');
+    expect(allRemaining.errors).toEqual({});
   });
 
   it('keeps a range row\'s error on that row\'s field when the form names its mounted fields', async () => {
