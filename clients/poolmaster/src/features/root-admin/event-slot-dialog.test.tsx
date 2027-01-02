@@ -249,6 +249,7 @@ describe('EventSlotDialog, a postseason slot\'s seeds', () => {
   const seats = (editable: boolean) => ({
     seasonSlotId: 'sf',
     editable,
+    seatsWithTeamCount: 1,
     groups: [{ id: 'west', name: 'West', conferenceId: 'conf-west' }],
     teams: [{ participantId: 'p-owls', name: 'Owls' }, { participantId: 'p-hawks', name: 'Hawks' }],
     seats: [

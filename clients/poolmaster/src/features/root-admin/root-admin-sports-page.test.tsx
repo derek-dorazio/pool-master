@@ -158,7 +158,7 @@ const save = () => userEvent.click(screen.getByTestId(`${SETTINGS}-save`));
 
 /** Opens MLB's settings from its ⚙, as the API answers them, or with the read broken for null. */
 async function openSettings(settings: SportLeagueSettingsDto | null = MLB, queryClient?: QueryClient) {
-  listSportLeagueOverviewsMock.mockResolvedValue({ data: { sportLeagues: overviews() } });
+  listSportLeagueOverviewsMock.mockResolvedValue({ data: { sportLeagues: overviews(), sportCount: 3, activeSportLeagueCount: 3 } });
   getSportLeagueSettingsMock.mockResolvedValue(settings === null
     ? { error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'Broken.' } } }
     : { data: { sportLeague: settings } });
@@ -192,7 +192,7 @@ describe('RootAdminSportsPage', () => {
   });
 
   it('lists the sport leagues in the order read and names each sport on its first row only', async () => {
-    listSportLeagueOverviewsMock.mockResolvedValue({ data: { sportLeagues: overviews() } });
+    listSportLeagueOverviewsMock.mockResolvedValue({ data: { sportLeagues: overviews(), sportCount: 3, activeSportLeagueCount: 3 } });
     renderPage();
     await screen.findByTestId('root-admin-sports-row-mlb');
 
@@ -203,7 +203,7 @@ describe('RootAdminSportsPage', () => {
   });
 
   it('heads the page Sports with its two tabs, Sport leagues marked and Profiles beside it', async () => {
-    listSportLeagueOverviewsMock.mockResolvedValue({ data: { sportLeagues: overviews() } });
+    listSportLeagueOverviewsMock.mockResolvedValue({ data: { sportLeagues: overviews(), sportCount: 3, activeSportLeagueCount: 3 } });
     renderPage();
 
     expect(await screen.findByRole('heading', { level: 1, name: 'Sports' })).toBeInTheDocument();
@@ -213,7 +213,7 @@ describe('RootAdminSportsPage', () => {
   });
 
   it('shows the count line of sports and sport leagues on, and each league\'s provider', async () => {
-    listSportLeagueOverviewsMock.mockResolvedValue({ data: { sportLeagues: overviews() } });
+    listSportLeagueOverviewsMock.mockResolvedValue({ data: { sportLeagues: overviews(), sportCount: 3, activeSportLeagueCount: 3 } });
     renderPage();
 
     expect(await screen.findByTestId('root-admin-sports-counts')).toHaveTextContent('3 sports · 3 sport leagues on');
@@ -221,7 +221,7 @@ describe('RootAdminSportsPage', () => {
   });
 
   it('starts filtered to On, hiding an Off sport league until Off is ticked, and says so above the grid', async () => {
-    listSportLeagueOverviewsMock.mockResolvedValue({ data: { sportLeagues: overviews() } });
+    listSportLeagueOverviewsMock.mockResolvedValue({ data: { sportLeagues: overviews(), sportCount: 3, activeSportLeagueCount: 3 } });
     renderPage();
     await screen.findByTestId('root-admin-sports-row-mlb');
 
@@ -234,7 +234,7 @@ describe('RootAdminSportsPage', () => {
   });
 
   it('shows a chip per issue type with its count, and nothing for a league with none', async () => {
-    listSportLeagueOverviewsMock.mockResolvedValue({ data: { sportLeagues: overviews() } });
+    listSportLeagueOverviewsMock.mockResolvedValue({ data: { sportLeagues: overviews(), sportCount: 3, activeSportLeagueCount: 3 } });
     renderPage();
     await screen.findByTestId('root-admin-sports-row-nba');
 
@@ -263,7 +263,7 @@ describe('RootAdminSportsPage', () => {
   });
 
   it('lists a held release behind its chip with the failed checks, linking to its event', async () => {
-    listSportLeagueOverviewsMock.mockResolvedValue({ data: { sportLeagues: overviews() } });
+    listSportLeagueOverviewsMock.mockResolvedValue({ data: { sportLeagues: overviews(), sportCount: 3, activeSportLeagueCount: 3 } });
     renderPage();
 
     await userEvent.click(await screen.findByTestId('root-admin-sports-issue-nba-RELEASE-popover'));
@@ -275,7 +275,7 @@ describe('RootAdminSportsPage', () => {
   });
 
   it('shows only the Sync and Release chips the read gives, with no Overdue chip, since an overdue Game is a finding', async () => {
-    listSportLeagueOverviewsMock.mockResolvedValue({ data: { sportLeagues: overviews() } });
+    listSportLeagueOverviewsMock.mockResolvedValue({ data: { sportLeagues: overviews(), sportCount: 3, activeSportLeagueCount: 3 } });
     renderPage();
 
     expect(await screen.findByTestId('root-admin-sports-issue-nba-SYNC')).toBeInTheDocument();
@@ -301,7 +301,7 @@ describe('RootAdminSportsPage', () => {
   });
 
   it('opens a failed sync\'s run from behind its chip, staying on the page, and closes it again', async () => {
-    listSportLeagueOverviewsMock.mockResolvedValue({ data: { sportLeagues: overviews() } });
+    listSportLeagueOverviewsMock.mockResolvedValue({ data: { sportLeagues: overviews(), sportCount: 3, activeSportLeagueCount: 3 } });
     getProviderSyncRunMock.mockResolvedValue({
       data: {
         id: 'run-field', providerId: '6f1e9a52-0000-4000-8000-000000000001', sport: 'BASKETBALL', eventId: null, status: 'FAILED',
@@ -324,7 +324,7 @@ describe('RootAdminSportsPage', () => {
   });
 
   it('opens a sport league\'s page from its row', async () => {
-    listSportLeagueOverviewsMock.mockResolvedValue({ data: { sportLeagues: overviews() } });
+    listSportLeagueOverviewsMock.mockResolvedValue({ data: { sportLeagues: overviews(), sportCount: 3, activeSportLeagueCount: 3 } });
     renderPage();
 
     await userEvent.click(within(await screen.findByTestId('root-admin-sports-row-mlb')).getByText('BALLDONTLIE'));
@@ -459,7 +459,7 @@ describe('RootAdminSportsPage', () => {
   });
 
   it('shows the empty line when there are no sport leagues', async () => {
-    listSportLeagueOverviewsMock.mockResolvedValue({ data: { sportLeagues: [] } });
+    listSportLeagueOverviewsMock.mockResolvedValue({ data: { sportLeagues: [], sportCount: 0, activeSportLeagueCount: 0 } });
     renderPage();
 
     expect(await screen.findByText('No sport leagues yet.')).toBeInTheDocument();
@@ -475,8 +475,8 @@ describe('RootAdminSportsPage', () => {
 });
 
 describe('sportsCountLine', () => {
-  it('counts distinct sports and the sport leagues that are on', () => {
-    expect(sportsCountLine(overviews())).toBe('3 sports · 3 sport leagues on');
-    expect(sportsCountLine([overview()])).toBe('1 sport · 1 sport league on');
+  it('says the API\'s count of sports and of sport leagues on, one in the singular', () => {
+    expect(sportsCountLine({ sportCount: 3, activeSportLeagueCount: 4 })).toBe('3 sports · 4 sport leagues on');
+    expect(sportsCountLine({ sportCount: 1, activeSportLeagueCount: 1 })).toBe('1 sport · 1 sport league on');
   });
 });

@@ -22,7 +22,7 @@ export function RootAdminSportsPage() {
   const [settingsLeague, setSettingsLeague] = useState<Pick<SportLeagueOverviewDto, 'id' | 'name'> | null>(null);
   const [openSyncRunId, setOpenSyncRunId] = useState<string | null>(null);
 
-  const overviews = overviewsQuery.data;
+  const overviews = overviewsQuery.data?.sportLeagues;
   const columns = useMemo(() => sportLeagueOverviewColumns({
     onOpenSettings: setSettingsLeague,
     onOpenSyncRun: setOpenSyncRunId,
@@ -34,7 +34,7 @@ export function RootAdminSportsPage() {
       <ManagePageHeader
         help="Every sport league, its provider, sync health and what needs a root admin. › opens a league's page; Issues says what to look at first."
         helpLabel="About sports"
-        meta={overviews ? <span data-testid="root-admin-sports-counts">{sportsCountLine(overviews)}</span> : undefined}
+        meta={overviewsQuery.data ? <span data-testid="root-admin-sports-counts">{sportsCountLine(overviewsQuery.data)}</span> : undefined}
         testId="root-admin-sports-header"
         title="Sports"
       />
@@ -47,7 +47,7 @@ export function RootAdminSportsPage() {
         {(loaded) => (
           <DataGrid
             columns={columns}
-            data={loaded}
+            data={loaded.sportLeagues}
             emptyMessage="No sport leagues yet."
             rowNoun="page.shared.gridRowSportLeague"
             filterTestIdPrefix="root-admin-sports-filter"

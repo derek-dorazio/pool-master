@@ -55,6 +55,7 @@ const SeasonSlotBracketSeatsDtoSchema = z.object({
   groups: z.array(SeasonSlotSeatGroupDtoSchema).describe('The seed groups of its seats, in bracket order: every group of the competition where a seat\'s group is set each Season, since such a seat can take any of them.'),
   teams: z.array(SeasonSlotSeatTeamDtoSchema).describe('Every team of the Season, by name: what a seat can take. A seat of a conference group takes a team of that conference this Season (422 BRACKET_SEAT_TEAM_NOT_IN_GROUP otherwise).'),
   seats: z.array(SeasonSlotSeatDtoSchema).describe('Its seats, by group and seed; a seat with no seed line (a play-in seat, an unseeded place) by its match and side.'),
+  seatsWithTeamCount: z.number().int().min(0).describe('How many of `seats` hold a team: the "12" of "12 of 16 set".'),
   playInLinks: z.array(PlayInLinkDtoSchema).describe('Where a PLAY_IN slot\'s matches send their winners and losers this Season, set by PUT .../play-in-links; empty for any other slot.'),
   providerSeeds: z.enum(ProviderPlayoffSeeds).describe('Whether the league\'s provider sends its playoff seeds: SENT seeds a root admin can load with one press (POST .../bracket-seats/provider-seeds), then review; NOT_SENT seeds are keyed in or pasted.'),
 }).describe('A Season slot\'s bracket seats, set before or after its event exists.');

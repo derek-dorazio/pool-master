@@ -685,7 +685,7 @@ describe('Contract verification (root admin)', () => {
     });
     expect(ingestionUpdateRes.statusCode).toBe(200);
     expect(IngestionScheduleSchema.safeParse(ingestionUpdateRes.json()).success).toBe(true);
-    expect(ingestionUpdateRes.json<IngestionSchedule>().SCORES.intervals.IN_SEASON.intervalSeconds).toBe(45);
+    expect(ingestionUpdateRes.json<IngestionSchedule>().SCORES.intervals.IN_SEASON).toEqual({ unit: 'SECONDS', every: 45, everySeconds: 45 });
 
     // The Season lead (#2259): a change of the lead alone saves, and a lead past its cap is refused.
     expect(read.seasonLeadDays).toBe(14);
@@ -698,7 +698,7 @@ describe('Contract verification (root admin)', () => {
     const leadRes = await leadOnly(21);
     expect(leadRes.statusCode).toBe(200);
     expect(IngestionScheduleSchema.safeParse(leadRes.json()).success).toBe(true);
-    expect(leadRes.json<IngestionSchedule>()).toEqual(expect.objectContaining({ seasonLeadDays: 21, SCORES: expect.objectContaining({ intervals: expect.objectContaining({ IN_SEASON: { intervalSeconds: 45 } }) }) }));
+    expect(leadRes.json<IngestionSchedule>()).toEqual(expect.objectContaining({ seasonLeadDays: 21, SCORES: expect.objectContaining({ intervals: expect.objectContaining({ IN_SEASON: { unit: 'SECONDS', every: 45, everySeconds: 45 } }) }) }));
     expect([(await leadOnly(61)).statusCode, (await leadOnly(-1)).statusCode]).toEqual([400, 400]);
     expect((await leadOnly(14)).statusCode).toBe(200);
 
@@ -1770,14 +1770,16 @@ describe('Contract verification (root admin)', () => {
           patch(`/api/v1/ingestion/provider-settings/${randomUUID()}`, { connection: { requestsPerMinute: 10 } }),
           patch(`/api/v1/ingestion/provider-settings/${before.id}/leagues/${randomUUID()}`, { typicalGameMinutes: 10 }),
           patch(`/api/v1/ingestion/provider-settings/${before.id}`, { connection: { requestsPerMinute: 0 } }),
+          // The API key goes with every call, so the address must be https.
+          patch(`/api/v1/ingestion/provider-settings/${before.id}`, { connection: { baseUrl: 'http://api.balldontlie.io' } }),
           patch(`/api/v1/ingestion/provider-settings/${before.id}`, { connection: { requestsPerMinute: 10 } }, member.headers),
         ]);
-        expect(refusals.map((res) => res.statusCode)).toEqual([404, 404, 400, 403]);
+        expect(refusals.map((res) => res.statusCode)).toEqual([404, 404, 400, 400, 403]);
         for (const res of refusals) expect(zErrorEnvelope.safeParse(res.json()).success).toBe(true);
         expect(refusals.slice(0, 2).map((res) => zErrorEnvelope.parse(res.json()).error.code)).toEqual(['PROVIDER_NOT_FOUND', 'PROVIDER_LEAGUE_NOT_FOUND']);
       } finally {
         // Put the seeded row back as it was, for every test after this one.
-        await patch(`/api/v1/ingestion/provider-settings/${before.id}`, { connection: { requestsPerMinute: before.requestsPerMinute, webhookPollMinutes: before.webhookPollMinutes } });
+        await patch(`/api/v1/ingestion/provider-settings/${before.id}`, { connection: { baseUrl: before.baseUrl, requestsPerMinute: before.requestsPerMinute, webhookPollMinutes: before.webhookPollMinutes } });
         await patch(`/api/v1/ingestion/provider-settings/${before.id}/leagues/${mlb.id}`, { typicalGameMinutes: mlb.typicalGameMinutes, quietAfterMinutes: mlb.quietAfterMinutes });
       }
     });

@@ -550,6 +550,42 @@ describe('SportLeaguePageService', () => {
     });
   });
 
+  it('states which slots still need dates, how many each competition and Season has, latest Season first, and none for a Season the events sync no longer reads', async () => {
+    const slotOf = (id: string, placedByWindow: boolean): SportLeagueSeasonCompetitionSlot => ({
+      id, slotDefinitionId: `def-${id}`, key: id, slotKind: SlotKind.WEEK, weekNumber: null, name: null,
+      startsAt: null, startsAtPrecision: null, endsAt: null, endsAtPrecision: null, locksAt: null, status: SeasonSlotStatus.SCHEDULED, statusSetAt: null, seriesFormat: SeriesFormat.SINGLE_GAME, seriesGames: 1,
+      pairing: SlotPairing.FIXED, isTestData: false, label: null, window: null, sportEventId: null, placedByWindow, placedByConfirmedGames: false, bracketSeatCount: 0,
+    });
+    const seasonOf = (year: number, readBySync: boolean, bowls: SportLeagueSeasonCompetitionSlot[], cfp: SportLeagueSeasonCompetitionSlot[]): SportLeagueSeasonDetail => ({
+      id: `s${String(year)}`, sportLeagueId: 'mlb', name: String(year), championshipYear: year, startsAt: new Date(Date.UTC(year, 2, 1)), endsAt: new Date(Date.UTC(year, 10, 1)), isCurrent: false, readBySync, scheduleState: null, providerMappings: [],
+      phases: [{
+        id: `p${String(year)}`, phase: LeaguePhase.POSTSEASON, isSynced: true, status: SeasonCompetitionStatus.SCHEDULED,
+        competitions: [['BOWLS', bowls] as const, ['CFP', cfp] as const].map(([code, slots], orderIndex) => ({ id: `${code}-${String(year)}`, sportLeagueCompetitionId: code, code, orderIndex, status: SeasonCompetitionStatus.SCHEDULED, championParticipantId: null, championName: null, slots })),
+      }],
+    });
+    const list = expectDefined(await new SportLeaguePageService({
+      ...noSeasonListCounts(), documentScopes: { downloadsOf: () => Promise.resolve(new Map()) }, now: () => NOW, webhooks: { isOn: () => false },
+      reader: {
+        ...makeReader([]),
+        readSeasons: () => Promise.resolve([
+          seasonOf(2025, false, [slotOf('old', true)], []),
+          seasonOf(2026, true, [slotOf('rose', true), slotOf('by-code', false)], [slotOf('semi', true), slotOf('final', true)]),
+          seasonOf(2027, true, [slotOf('sugar', false)], []),
+          seasonOf(2028, true, [], [slotOf('next', true)]),
+        ]),
+      },
+    }).listSeasons('mlb'));
+
+    expect(list.datesNeeded).toEqual({
+      slotIds: new Set(['next', 'rose', 'semi', 'final']),
+      countByCompetition: new Map([['CFP-2028', 1], ['BOWLS-2026', 1], ['CFP-2026', 2]]),
+      seasons: [
+        { sportLeagueSeasonId: 's2028', name: '2028', slotsNeedingDates: 1 },
+        { sportLeagueSeasonId: 's2026', name: '2026', slotsNeedingDates: 3 },
+      ],
+    });
+  });
+
   it('answers null for every read of a sport league that does not exist', async () => {
     const missing = service(null);
 
@@ -567,7 +603,7 @@ describe('SportLeaguePageService', () => {
     await expect(found.listSyncs('mlb')).resolves.toMatchObject({ provider: { name: 'BALLDONTLIE', providerLeagueId: 'provider-league-1' }, syncs: [{ kind: ProviderSyncKind.EVENTS }, { kind: ProviderSyncKind.FIELD }, { kind: ProviderSyncKind.SCORES }] });
     await expect(found.listEvents('mlb')).resolves.toHaveLength(1);
     await expect(found.getStructure('mlb')).resolves.toEqual({ phases: [] });
-    await expect(found.listSeasons('mlb')).resolves.toEqual({ seasons: [], events: new Map(), openFindingsBySlot: new Map(), slotStatusMoves: new Map(), windowRefusals: new Map() });
+    await expect(found.listSeasons('mlb')).resolves.toEqual({ seasons: [], events: new Map(), openFindingsBySlot: new Map(), slotStatusMoves: new Map(), windowRefusals: new Map(), datesNeeded: { slotIds: new Set(), countByCompetition: new Map(), seasons: [] } });
     await expect(found.getEventOverview('e1')).resolves.toMatchObject({ syncs: [{ kind: ProviderSyncKind.FIELD }, { kind: ProviderSyncKind.SCORES }] });
   });
 });

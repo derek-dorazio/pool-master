@@ -61,6 +61,15 @@ export interface SportLeagueKindProvider {
   providerName: string;
 }
 
+/** Every sport league's overview, with what the Sports page's header counts of them (#4402). */
+export interface SportLeagueOverviewList {
+  sportLeagues: SportLeagueOverview[];
+  /** How many different sports they play. */
+  sportCount: number;
+  /** How many of them are on. */
+  activeSportLeagueCount: number;
+}
+
 export interface SportLeagueOverview {
   id: string;
   sport: Sport;

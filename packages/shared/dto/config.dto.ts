@@ -7,6 +7,7 @@ import {
   EmailTemplateKey,
   LeaguePlan,
   ProviderSyncKind,
+  SyncIntervalUnit,
   SyncSeasonState,
   type PlanCap,
   type PlanFeature,
@@ -135,9 +136,18 @@ export const IngestionScheduleConfigPatchSchema = z.object({
 }).describe('Partial ingestion schedule update: only the sync kinds, states and properties it names, and each lead when given, change.');
 export type IngestionScheduleConfigPatch = z.infer<typeof IngestionScheduleConfigPatchSchema>;
 
+const IngestionSyncIntervalSchema = z.object({
+  unit: z.enum(SyncIntervalUnit).describe('The unit the interval is set in; a change is sent back in it, as intervalSeconds or intervalMinutes.'),
+  every: z.number().int().min(1).describe('How many of the unit pass between two runs.'),
+  everySeconds: z.number().int().min(1).describe('The same interval in seconds, whichever unit it is set in, to sort and to word it by.'),
+}).describe('How often a sync runs in one Season state, as the schedule read answers it.');
+
 export const IngestionSyncScheduleSchema = z.object({
   enabled: z.boolean().optional().describe('The sync\'s switch; absent for a sync with none.'),
-  intervals: IngestionSeasonIntervalsSchema,
+  intervals: z.object({
+    [SyncSeasonState.IN_SEASON]: IngestionSyncIntervalSchema.describe('How often the sync runs for a league in season.'),
+    [SyncSeasonState.OFFSEASON]: IngestionSyncIntervalSchema.describe('How often the sync runs for a league off season.'),
+  }).describe('The sync\'s interval for each Season state.'),
   runs: z.boolean().describe('Whether the sync runs on its interval now.'),
   switchable: z.boolean().describe('Whether the sync has a switch an admin can turn off; a sync with none always runs.'),
 }).describe('One sync kind\'s schedule as the read answers it: its intervals per Season state, whether it runs, and whether it has a switch.');

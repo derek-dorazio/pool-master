@@ -356,6 +356,8 @@ export type SportLeagueOverviewDto = z.infer<typeof SportLeagueOverviewDtoSchema
 
 export const SportLeagueOverviewListResponseSchema = z.object({
   sportLeagues: z.array(SportLeagueOverviewDtoSchema).describe('Every sport league, on or off, never paged: by sport, most popular first, then by name.'),
+  sportCount: z.number().int().min(0).describe('How many different sports these sport leagues play.'),
+  activeSportLeagueCount: z.number().int().min(0).describe('How many of these sport leagues are on (isActive).'),
 }).describe('The root admin\'s Sports page.');
 export type SportLeagueOverviewListResponse = z.infer<typeof SportLeagueOverviewListResponseSchema>;
 
@@ -817,6 +819,11 @@ export type SportLeagueSeasonDto = z.infer<typeof SportLeagueSeasonDtoSchema>;
 
 export const SportLeagueSeasonListResponseSchema = z.object({
   seasons: z.array(SportLeagueSeasonDtoSchema).describe('Every Season of the sport league, latest first, never paged.'),
+  seasonsNeedingDates: z.array(z.object({
+    sportLeagueSeasonId: z.uuid().describe('One of `seasons`.'),
+    name: z.string().describe('Its name, as in `seasons`.'),
+    slotsNeedingDates: z.number().int().min(1).describe('How many of its slots need dates, as in `seasons`.'),
+  })).describe('The Seasons with at least one slot that needs dates, latest first: what the League page warns about. Empty when none has.'),
 }).describe('A sport league\'s Seasons.');
 export type SportLeagueSeasonListResponse = z.infer<typeof SportLeagueSeasonListResponseSchema>;
 

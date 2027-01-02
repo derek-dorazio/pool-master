@@ -34,14 +34,6 @@ export const START_WATCH_ROW_TONES: Record<StartWatchState, DataGridRowTone | un
   [StartWatchState.FINAL]: 'muted',
 };
 
-/** The header badges, in order: the states counted above the grid. */
-export const START_WATCH_BADGE_STATES = [
-  StartWatchState.NOT_LIVE_AFTER_START,
-  StartWatchState.START_MISSING,
-  StartWatchState.STARTS_WITHIN_HOUR,
-  StartWatchState.LIVE,
-] as const;
-
 function slotRow(slot: UpcomingStartSlot): UpcomingStartRow {
   return {
     id: slot.seasonSlotId,
@@ -66,22 +58,9 @@ function gameRow(slot: UpcomingStartSlot, game: UpcomingStartGame): UpcomingStar
   };
 }
 
-/**
- * The grid's lines: each slot, then its Games under it, in the API's order, with every slot whose
- * line or a Game's line is red moved to the top (keeping their order), so an alarm never sits below
- * the fold.
- */
+/** The grid's lines: each slot, then its Games under it, in the API's order, which puts the slots that need a look now first. */
 export function upcomingStartRowsOf(slots: readonly UpcomingStartSlot[]): UpcomingStartRow[] {
-  const groups = slots.map((slot) => [slotRow(slot), ...slot.games.map((game) => gameRow(slot, game))]);
-  const alarming = (group: UpcomingStartRow[]) => group.some((row) => START_WATCH_ROW_TONES[row.watchState] === 'danger');
-  return [...groups.filter(alarming), ...groups.filter((group) => !alarming(group))].flat();
-}
-
-/** How many lines are in each header badge's state. */
-export function startWatchCounts(rows: readonly UpcomingStartRow[]): Map<StartWatchState, number> {
-  const counts = new Map<StartWatchState, number>();
-  for (const row of rows) counts.set(row.watchState, (counts.get(row.watchState) ?? 0) + 1);
-  return counts;
+  return slots.flatMap((slot) => [slotRow(slot), ...slot.games.map((game) => gameRow(slot, game))]);
 }
 
 /** The line's name: the event and slot on a slot's line ("NBA 2026-27 · Dec 10 slate"), the sides on a Game's ("Celtics v Knicks · Game 2"). */

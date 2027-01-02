@@ -6,6 +6,7 @@ import type {
   SportLeaguePhaseDefinitionDto,
   SportLeaguePositionProviderCodeDto,
   SportLeagueSeasonDto,
+  SportLeagueSeasonListResponse,
   SportLeagueSeasonCompetitionSlotDto,
   SportLeagueSeasonProviderMappingDto,
   SportLeagueSlotDefinitionDto,
@@ -79,8 +80,7 @@ export function periodsText(slot: Pick<SportLeagueSlotDefinitionDto, 'periodUnit
 }
 
 /** Each Season with slots that need dates, as "2026-27 (2)", in the API's order: latest first. */
-export function seasonsNeedingDatesText(seasons: readonly Pick<SportLeagueSeasonDto, 'name' | 'slotsNeedingDates'>[]): string | null {
-  const needing = seasons.filter((season) => season.slotsNeedingDates > 0);
+export function seasonsNeedingDatesText(needing: SportLeagueSeasonListResponse['seasonsNeedingDates']): string | null {
   return needing.length === 0 ? null : needing.map((season) => `${season.name} (${String(season.slotsNeedingDates)})`).join(', ');
 }
 

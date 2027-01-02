@@ -44,7 +44,7 @@ import {
   mapSportLeagueParticipantOverviewToDto,
   mapSportLeagueSeasonSlotToDto,
   mapSyncableProviderLeagueToDto,
-  mapSportLeagueSeasonToDto,
+  mapSportLeagueSeasonListToDto,
   mapSportLeagueConferenceToDto,
   mapSportLeaguePositionToDto,
   mapSportLeagueStructureToDto,
@@ -139,7 +139,7 @@ export function buildSportLeagueHandlers(
     listSeasons: async (request: FastifyRequest<SportLeagueParams>) => {
       const list = await page.listSeasons(request.params.sportLeagueId);
       if (list === null) throw notFound(request.params.sportLeagueId);
-      return { seasons: list.seasons.map((season) => mapSportLeagueSeasonToDto(season, list)) } satisfies SportLeagueSeasonListResponse;
+      return mapSportLeagueSeasonListToDto(list) satisfies SportLeagueSeasonListResponse;
     },
 
     getNextSeasonProposal: async (request: FastifyRequest<SportLeagueParams>): Promise<NextSportLeagueSeasonProposalResponse> => {
@@ -201,8 +201,8 @@ export function buildSportLeagueHandlers(
     },
 
     listSportLeagueOverviews: async (): Promise<SportLeagueOverviewListResponse> => {
-      const rows = await overviews.listOverviews();
-      return { sportLeagues: rows.map(mapSportLeagueOverviewToDto) };
+      const { sportLeagues: rows, ...counts } = await overviews.listOverviews();
+      return { sportLeagues: rows.map(mapSportLeagueOverviewToDto), ...counts };
     },
 
     listSportLeagues: async (request: FastifyRequest<{ Querystring: SportLeagueListQuery }>): Promise<SportLeagueListResponse> => {

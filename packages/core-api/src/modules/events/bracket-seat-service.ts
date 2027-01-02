@@ -118,6 +118,8 @@ export interface SeasonSlotSeats {
     /** On a seat whose group the Season sets (#3363), each group's choices, which save with that group; empty on every other seat. */
     groupChoices: { seedGroupId: string; choices: { participantId: string; name: string }[] }[];
   }[];
+  /** How many of `seats` hold a team (#4402). */
+  seatsWithTeamCount: number;
   /** Where the slot's play-in matches send their winners and losers this Season (10h.2f.2); empty for any other slot. */
   playInLinks: PlayInLink[];
 }
@@ -506,6 +508,7 @@ function seasonViewOf(data: SeasonSlotBracketSeats): SeasonSlotSeats {
       choices: (choicesOf.get(seat.seatId)?.choices ?? []).map(seatTeamOf),
       groupChoices: (choicesOf.get(seat.seatId)?.groupChoices ?? []).map((group) => ({ seedGroupId: group.seedGroupId, choices: group.choices.map(seatTeamOf) })),
     })),
+    seatsWithTeamCount: seats.filter((seat) => seat.participantId !== null).length,
     playInLinks: data.playInLinks.filter((link) => link.slotId === data.seasonSlotId),
   };
 }

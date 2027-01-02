@@ -12,6 +12,7 @@ import type {
   SportLeagueParticipantOverviewDto,
   SportLeaguePhaseDefinitionDto,
   SportLeagueSeasonDto,
+  SportLeagueSeasonListResponse,
   SportLeagueConferenceDto,
   SportLeaguePositionDto,
   SportLeagueSyncDto,
@@ -317,12 +318,12 @@ const NOT_SYNCED: SportLeagueSyncListResponse = {
   provider: null,
   syncs: [{ ...sync('EVENTS'), ...OFF_ROW }, { ...sync('FIELD'), ...OFF_ROW }, { ...sync('SCORES'), ...OFF_ROW }],
 };
-function renderLeaguePage(path: string, seasons: SportLeagueSeasonDto[] = SEASONS, syncs: SportLeagueSyncListResponse = SYNCED, overviews: SportLeagueOverviewDto[] = OVERVIEWS) {
+function renderLeaguePage(path: string, seasons: SportLeagueSeasonDto[] = SEASONS, syncs: SportLeagueSyncListResponse = SYNCED, overviews: SportLeagueOverviewDto[] = OVERVIEWS, seasonsNeedingDates: SportLeagueSeasonListResponse['seasonsNeedingDates'] = []) {
   listSportLeaguesMock.mockResolvedValue({ data: { sportLeagues: [NBA, SUMMER] } });
   listSportLeagueOverviewsMock.mockResolvedValue({ data: { sportLeagues: overviews } });
   listProvidersMock.mockResolvedValue({ data: { providers: [{ providerCode: 'BALLDONTLIE', providerName: 'BALLDONTLIE' }] } });
   listSportLeagueSyncsMock.mockResolvedValue({ data: syncs });
-  listSportLeagueSeasonsMock.mockResolvedValue({ data: { seasons } });
+  listSportLeagueSeasonsMock.mockResolvedValue({ data: { seasons, seasonsNeedingDates } });
   const queryClient = sportsQueryClient();
   return render(
     <QueryClientProvider client={queryClient}>
@@ -402,7 +403,7 @@ describe('League page', () => {
 
   it('warns above every tab while a Season has slots that need dates, and leads to the Season tab', async () => {
     listSportLeagueEventOverviewsMock.mockResolvedValue({ data: { events: [] } });
-    renderLeaguePage('/manage/sports/basketball/leagues/nba/events', [{ ...SEASONS[0], slotsNeedingDates: 1 }, SEASONS[1]]);
+    renderLeaguePage('/manage/sports/basketball/leagues/nba/events', SEASONS, SYNCED, OVERVIEWS, [{ sportLeagueSeasonId: SEASONS[0].id, name: '2026-27', slotsNeedingDates: 1 }]);
 
     expect(await screen.findByTestId('root-admin-league-slot-dates-notice')).toHaveTextContent('2026-27 (1)');
     await userEvent.click(screen.getByTestId('root-admin-league-slot-dates-open'));

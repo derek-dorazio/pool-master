@@ -1,4 +1,3 @@
-import { ProviderHealthStatus } from '@poolmaster/contract';
 import type { ProviderSummaryDto } from '@/lib/api';
 
 /** What a provider's status reads as when no sync run of it finished in the last hour, so it has none (#1999). */
@@ -27,8 +26,7 @@ export function webhooksText(provider: Pick<ProviderSummaryDto, 'webhooksEnabled
   return 'Off';
 }
 
-/** The header's line: how many of the providers are up; the grid counts the providers. */
-export function providersCountLine(providers: readonly ProviderSummaryDto[]): string {
-  const up = providers.filter((provider) => provider.status === ProviderHealthStatus.HEALTHY).length;
-  return `${String(up)} up`;
+/** The header's line: how many of the providers are up, as the API counts them; the grid counts the providers. */
+export function providersCountLine(healthyProviderCount: number): string {
+  return `${String(healthyProviderCount)} up`;
 }

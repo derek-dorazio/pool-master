@@ -234,6 +234,42 @@ export function slotNeedsDates(slot: { placedByWindow: boolean; window: SlotWind
   return slot.placedByWindow && (slot.window === null || slot.window.status === SlotWindowStatus.TENTATIVE);
 }
 
+/** A Season with at least one slot that needs its dates, and how many of its slots do. */
+export interface SeasonNeedingDates {
+  sportLeagueSeasonId: string;
+  name: string;
+  slotsNeedingDates: number;
+}
+
+/** The slots of a league's Seasons that still need their dates, counted where the Season list shows them. */
+export interface SlotDatesNeeded {
+  slotIds: ReadonlySet<string>;
+  /** How many slots of each competition need dates, by competition id; one with none is left out. */
+  countByCompetition: ReadonlyMap<string, number>;
+  /** The Seasons with such a slot (#4402), in the order given. */
+  seasons: readonly SeasonNeedingDates[];
+}
+
+/** Which slots of `seasons` still need their dates: `slotNeedsDates`, for the Seasons the events sync reads. */
+export function slotDatesNeededOf(seasons: readonly SportLeagueSeasonDetail[]): SlotDatesNeeded {
+  const slotIds = new Set<string>();
+  const countByCompetition = new Map<string, number>();
+  const needing: SeasonNeedingDates[] = [];
+  for (const season of seasons) {
+    if (!season.readBySync) continue;
+    let slotsNeedingDates = 0;
+    for (const competition of season.phases.flatMap((phase) => phase.competitions)) {
+      const slots = competition.slots.filter(slotNeedsDates);
+      if (slots.length === 0) continue;
+      slots.forEach((slot) => slotIds.add(slot.id));
+      countByCompetition.set(competition.id, slots.length);
+      slotsNeedingDates += slots.length;
+    }
+    if (slotsNeedingDates > 0) needing.push({ sportLeagueSeasonId: season.id, name: season.name, slotsNeedingDates });
+  }
+  return { slotIds, countByCompetition, seasons: needing };
+}
+
 const byPhase = compareByEnumOrder(LeaguePhaseOrder);
 
 /** What the play order of a Season's slots reads. */
@@ -350,6 +386,8 @@ export interface SportLeagueSeasonList {
   slotStatusMoves: ReadonlyMap<string, readonly AdminSlotStatusTarget[]>;
   /** Why each slot's date window cannot be set now (`slotWindowRefusalOf`), by slot id; null where it can. */
   windowRefusals: ReadonlyMap<string, SlotWindowRefusal | null>;
+  /** Which slots still need their dates, and how many each competition and Season has (`slotDatesNeededOf`). */
+  datesNeeded: SlotDatesNeeded;
 }
 
 /** The schedule states that say a Season's every event is listed (#2644): COMPLETE alone. */

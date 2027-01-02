@@ -15,7 +15,7 @@ import { CodedError, isCodedError, type ProviderCode,
   JobErrorType,
   JobTrigger,
   SportEventStatus,
-  type ProviderHealthStatus,
+  ProviderHealthStatus,
   type Sport,
   type ProviderSyncRun,
   type ProviderSyncRunWithDetails,
@@ -46,6 +46,12 @@ import type { SportLeagueSyncReads } from '../sport-catalog/sport-league-sync-re
 // ---------------------------------------------------------------------------
 // Types
 // ---------------------------------------------------------------------------
+
+/** Every provider, by name, and how many of them are up (HEALTHY) (#4402). */
+export interface ProviderSummaryList {
+  providers: ProviderSummary[];
+  healthyProviderCount: number;
+}
 
 export interface ProviderSummary {
   providerCode: ProviderCode;
@@ -185,7 +191,7 @@ export class IngestionService {
    * Every provider that has a row, with its health from its own sync runs of the last hour (#1999):
    * no route calls a provider live.
    */
-  async listProviders(): Promise<ProviderSummary[]> {
+  async listProviders(): Promise<ProviderSummaryList> {
     // Each provider is listed from its row, read now (#3383); an adapter built without a row is not a provider here.
     const rows = await this.providerSettings.findAll();
     const providerCodes = rows.map((row) => row.code);
@@ -215,7 +221,10 @@ export class IngestionService {
         settings: { ...row, webhookSecretSet: this.webhooks.isSecretSet(row.code) },
       };
     });
-    return summaries.sort((a, b) => a.providerName.localeCompare(b.providerName));
+    return {
+      providers: summaries.sort((a, b) => a.providerName.localeCompare(b.providerName)),
+      healthyProviderCount: summaries.filter((summary) => summary.status === ProviderHealthStatus.HEALTHY).length,
+    };
   }
 
   /**

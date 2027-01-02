@@ -44,6 +44,7 @@ import {
   type SportLeagueSyncs,
   isEventReleased,
   offeredSlotStatusMoves,
+  slotDatesNeededOf,
   slotWindowRefusalOf,
   EVENT_SYNC_KINDS,
 } from '@poolmaster/shared/domain';
@@ -165,8 +166,9 @@ export class SportLeaguePageService {
     if (gone.length > 0) this.deps.logger.warn({ sportLeagueId, sportEventIds: gone }, 'sportLeague.seasons.coveringEventGone');
     const slots = seasons.flatMap((season) => season.phases.flatMap((phase) => phase.competitions.flatMap((competition) => competition.slots))
       .map((slot) => ({ ...slot, yearClosed: closedSeasonIds.has(season.id) })));
+    const ordered = orderSportLeagueSeasons(seasons);
     return {
-      seasons: orderSportLeagueSeasons(seasons),
+      seasons: ordered,
       events: new Map(events.map((event) => [event.id, {
         ...event,
         // A contest that covers several of the event's slots counts once.
@@ -176,6 +178,7 @@ export class SportLeaguePageService {
       openFindingsBySlot: findings.bySeasonSlot,
       slotStatusMoves: new Map(slots.map((slot) => [slot.id, offeredSlotStatusMoves(slot.status, { playedByEvent: slot.sportEventId !== null && readEventIds.has(slot.sportEventId), yearClosed: slot.yearClosed })])),
       windowRefusals: new Map(slots.map((slot) => [slot.id, slotWindowRefusalOf(slot)])),
+      datesNeeded: slotDatesNeededOf(ordered),
     };
   }
 

@@ -355,6 +355,7 @@ describe('BracketSeatService', () => {
       seats: [1, 2, 3, 4].map((seed) => ({ id: `SF-LEAGUE-${String(seed)}`, seedGroupId: 'LEAGUE', groupSetPerSeason: false, seed, matchNumber: seed === 1 || seed === 4 ? 1 : 2, startingSideNumber: seed <= 2 ? 1 : 2, participantId: null,
         // A league-wide group's seat, every seat empty: each offers every Season team (#3295).
         choices: TEAMS.map((team) => ({ participantId: team.participantId, name: team.name })), groupChoices: [] })),
+      seatsWithTeamCount: 0,
       playInLinks: [],
       providerSeeds: ProviderPlayoffSeeds.NOT_SENT,
     });
@@ -365,6 +366,7 @@ describe('BracketSeatService', () => {
     // Changed seats are what an offer's bracket checks read: the event pages' clear rides with them (#3896).
     expect(writtenJobs).toEqual([[BackgroundJobType.CLEAR_EVENT_PAGES]]);
     expect(slot.seats.find((each) => each.id === 'SF-LEAGUE-1')?.participantId).toBe('a');
+    expect(slot.seatsWithTeamCount).toBe(1);
     expect([...raised, ...resolved]).toEqual([]);
   });
 

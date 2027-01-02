@@ -477,6 +477,10 @@ export const enUS = {
       IN_SEASON: 'In season',
       OFFSEASON: 'Off season',
     },
+    SyncIntervalUnit: {
+      SECONDS: 'seconds',
+      MINUTES: 'minutes',
+    },
     AutoReleaseCheckOutcome: {
       RELEASED: 'Released',
       HELD: 'Held',

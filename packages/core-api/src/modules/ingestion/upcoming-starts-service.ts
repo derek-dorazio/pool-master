@@ -13,6 +13,8 @@ import {
   gameStartWatchActionsOf,
   slotStartWatchActionsOf,
   StartWatchHorizon,
+  needsLookNow,
+  startWatchStateCountsOf,
   startWatchStateOf,
   startWatchWindowOf,
   MatchStatus,
@@ -20,6 +22,7 @@ import {
   type SportEventStatus,
   type StartWatchAction,
   type StartWatchState,
+  type StartWatchStateCount,
   MINUTE_MS,
 } from '@poolmaster/shared/domain';
 
@@ -48,6 +51,9 @@ export interface UpcomingStarts {
   horizon: StartWatchHorizon;
   /** The posted starts it lists, besides the rows holding an open start finding. */
   window: { from: Date; to: Date };
+  /** How many slots and Games alike are in each state the screen counts, in its order (#4402). */
+  stateCounts: StartWatchStateCount[];
+  /** Those needing a look now first (`needsLookNow`), each part by posted start. */
   slots: UpcomingStartSlot[];
 }
 
@@ -72,7 +78,9 @@ export class UpcomingStartsService {
     const views = await this.options.reader.findUpcomingStarts(window);
     const standing = await this.options.overrides.standingOverridesForGames(views.flatMap((view) => view.games.map((game) => game.id)), [AdminOverrideFact.GAME_KICKOFF]);
     const entered = new Map(standing.flatMap(({ where, id }) => (where.subject === AdminOverrideSubject.GAME ? [[where.gameId, id] as const] : [])));
-    return { asOf, horizon, window, slots: views.map((view) => slotRowOf(view, asOf, entered)) };
+    const slots = views.map((view) => slotRowOf(view, asOf, entered));
+    // The sort is stable, so each part keeps the reader's order: earliest posted start first.
+    return { asOf, horizon, window, stateCounts: startWatchStateCountsOf(slots), slots: slots.sort((left, right) => Number(needsLookNow(right)) - Number(needsLookNow(left))) };
   }
 }
 

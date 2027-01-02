@@ -21,9 +21,7 @@ import { buildSportEventPath } from './manage-navigation';
 import { EnterKickoffDialog, UpcomingSlotDialog, WaiveStartFindingDialog } from './upcoming-start-dialogs';
 import { upcomingStartColumns, upcomingStartLeagueOptions } from './upcoming-starts-columns';
 import {
-  START_WATCH_BADGE_STATES,
   START_WATCH_ROW_TONES,
-  startWatchCounts,
   upcomingStartName,
   upcomingStartRowsOf,
   type UpcomingStartRow,
@@ -62,7 +60,6 @@ export function RootAdminStartingSoonPage() {
   const [dialog, setDialog] = useState<OpenDialog | null>(null);
   const rows = useMemo(() => upcomingStartRowsOf(startsQuery.data?.slots ?? []), [startsQuery.data]);
   const columns = useMemo(() => upcomingStartColumns(upcomingStartLeagueOptions(rows)), [rows]);
-  const counts = startWatchCounts(rows);
   const queued = (what: string) => () => showToast({ title: `${what} queued`, tone: 'success' });
   const refused = (error: Error) => showToast({ title: extractErrorMessage(error, { fallback: 'We could not queue the sync right now.' }), tone: 'danger' });
   const syncScores = useSyncEventScores({ onSuccess: queued('Live scores sync'), onError: refused });
@@ -129,10 +126,10 @@ export function RootAdminStartingSoonPage() {
           {(starts) => (
             <div className="space-y-4">
               <div className="flex flex-wrap items-center gap-2" data-testid="root-admin-starting-soon-counts">
-                {START_WATCH_BADGE_STATES.map((state) => (
-                  <span className="inline-flex items-center gap-1" data-testid={`root-admin-starting-soon-count-${state}`} key={state}>
-                    <Text variant="strong">{counts.get(state) ?? 0}</Text>
-                    <EnumBadge enum="StartWatchState" value={state} />
+                {starts.stateCounts.map(({ count, watchState }) => (
+                  <span className="inline-flex items-center gap-1" data-testid={`root-admin-starting-soon-count-${watchState}`} key={watchState}>
+                    <Text variant="strong">{count}</Text>
+                    <EnumBadge enum="StartWatchState" value={watchState} />
                   </span>
                 ))}
                 <Text as="span" data-testid="root-admin-starting-soon-as-of" tone="muted">

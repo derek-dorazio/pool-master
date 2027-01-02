@@ -1,6 +1,6 @@
 import { enumLabel } from '@poolmaster/contract/display-strings';
 import type { ProviderSyncKind } from '@poolmaster/contract';
-import type { SportLeagueOverviewDto } from '@/lib/api';
+import type { ListSportLeagueOverviewsResponse, SportLeagueOverviewDto } from '@/lib/api';
 import { plural } from '@/lib/plural';
 
 export type SportLeagueIssue = SportLeagueOverviewDto['issues'][number];
@@ -10,10 +10,8 @@ export function syncFailedText(kind: ProviderSyncKind): string {
   return `${enumLabel('ProviderSyncKind', kind)} sync failed`;
 }
 
-/** The header's line: how many sports, and how many of their leagues are on; the grid counts the leagues. */
-export function sportsCountLine(overviews: readonly SportLeagueOverviewDto[]): string {
-  const sports = new Set(overviews.map((overview) => overview.sport)).size;
-  const on = overviews.filter((overview) => overview.isActive).length;
-  return `${plural(sports, 'sport')} · ${plural(on, 'sport league')} on`;
+/** The header's line: how many sports, and how many of their leagues are on, as the API counts them; the grid counts the leagues. */
+export function sportsCountLine(counts: Pick<ListSportLeagueOverviewsResponse, 'activeSportLeagueCount' | 'sportCount'>): string {
+  return `${plural(counts.sportCount, 'sport')} · ${plural(counts.activeSportLeagueCount, 'sport league')} on`;
 }
 

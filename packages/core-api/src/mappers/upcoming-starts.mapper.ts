@@ -10,6 +10,7 @@ export function toUpcomingStartsResponse(starts: UpcomingStarts): UpcomingStarts
     asOf: starts.asOf.toISOString(),
     horizon: starts.horizon,
     window: { from: starts.window.from.toISOString(), to: starts.window.to.toISOString() },
+    stateCounts: starts.stateCounts.map(({ watchState, count }) => ({ watchState, count })),
     slots: starts.slots.map(toUpcomingStartSlotDto),
   };
 }

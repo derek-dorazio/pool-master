@@ -41,8 +41,7 @@ function LoadedLeaguePage({ sportLeague }: { sportLeague: SportLeagueDto }) {
   // Held here, not in the Activity tab, so the jobs read stays with the page; read only while the tab is open.
   const activity = useActivity({ sportLeagueId: sportLeague.id }, { open: openSegment === 'activity' });
 
-  const overviews = overviewsQuery.data ?? [];
-  // poolmaster-allow-list-lookup: sport leagues are reference data, a few dozen rows that do not grow with history
+  const overviews = overviewsQuery.data?.sportLeagues ?? [];
   const overview = overviews.find((candidate) => candidate.id === sportLeague.id);
   const isSynced = isSyncedLeague(sportLeague, overview);
   const context: LeaguePageContext = { sportLeague, overview, isSynced, activity };

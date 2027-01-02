@@ -27,12 +27,14 @@ import {
 import type {
   ProviderManualSyncSubmissionResult,
   ProviderSummary,
+  ProviderSummaryList,
 } from '../modules/ingestion/ingestion-service';
 
 /** The provider list, with the ranges each setting may take, from the constants the API checks against. */
-export function toProviderListResponse(providers: readonly ProviderSummary[]): ProviderListResponse {
+export function toProviderListResponse({ healthyProviderCount, providers }: ProviderSummaryList): ProviderListResponse {
   return {
     providers: providers.map(toProviderSummaryDto),
+    healthyProviderCount,
     settingRanges: {
       requestsPerMinute: { ...PROVIDER_REQUESTS_PER_MINUTE_RANGE },
       pollMinutes: { ...PROVIDER_POLL_MINUTES_RANGE },

@@ -23,6 +23,7 @@ import {
   AutoReleaseCheckOutcome,
   SlotKind,
   SlotPairing,
+  slotDatesNeededOf,
   slotNeedsDates,
   SlotWindowStatus,
   syncSeasonStateOf,
@@ -30,12 +31,13 @@ import {
   type CurrentSeasonCandidate,
   type SportLeagueSeasonCompetition,
   type SportLeagueSeasonDetail,
+  type SportLeagueSeasonList,
   type SportLeagueSeasonPhase,
   type SportLeagueSeasonCompetitionSlot,
 } from '@poolmaster/shared/domain';
 import type { SportLeagueCurrentSeasonFacts } from '@poolmaster/shared/db';
 import { SportLeagueSeasonListResponseSchema } from '@poolmaster/shared/dto/sport-catalog.dto';
-import { mapSportLeagueSeasonToDto } from '../../../packages/core-api/src/mappers';
+import { mapSportLeagueSeasonListToDto } from '../../../packages/core-api/src/mappers';
 import { CurrentSeasonRecompute } from '../../../packages/core-api/src/modules/sport-catalog/current-season-recompute';
 
 const at = (iso: string) => new Date(iso);
@@ -228,12 +230,19 @@ function slotCounts(eventIds: readonly string[] = [], openFindingsBySlot: Readon
 }
 
 /** The Season mapped as the list answers it: every slot has its decided status moves, none here. */
-function toSeasonDto(detail: Parameters<typeof mapSportLeagueSeasonToDto>[0], counts: Omit<Parameters<typeof mapSportLeagueSeasonToDto>[1], 'slotStatusMoves' | 'windowRefusals'>) {
+function toSeasonDto(detail: SportLeagueSeasonList['seasons'][number], counts: Pick<SportLeagueSeasonList, 'events' | 'openFindingsBySlot'>) {
   const slots = detail.phases.flatMap((phase) => phase.competitions).flatMap((each) => each.slots);
-  return mapSportLeagueSeasonToDto(detail, { ...counts, slotStatusMoves: new Map(slots.map((each) => [each.id, []])), windowRefusals: new Map(slots.map((each) => [each.id, null])) });
+  const [dto] = mapSportLeagueSeasonListToDto({
+    seasons: [detail],
+    ...counts,
+    slotStatusMoves: new Map(slots.map((each) => [each.id, []])),
+    windowRefusals: new Map(slots.map((each) => [each.id, null])),
+    datesNeeded: slotDatesNeededOf([detail]),
+  }).seasons;
+  return dto;
 }
 
-describe('mapSportLeagueSeasonToDto', () => {
+describe('mapSportLeagueSeasonListToDto', () => {
   it('sends dates as ISO strings, an undated slot\'s dates as null, and every field the contract declares', () => {
     const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
     const dto = toSeasonDto(season(id(1), 2026, {
@@ -245,7 +254,7 @@ describe('mapSportLeagueSeasonToDto', () => {
         ], 1, id(10))])],
     }), slotCounts());
 
-    expect(SportLeagueSeasonListResponseSchema.parse({ seasons: [dto] })).toEqual({ seasons: [dto] });
+    expect(SportLeagueSeasonListResponseSchema.parse({ seasons: [dto], seasonsNeedingDates: [] })).toEqual({ seasons: [dto], seasonsNeedingDates: [] });
     expect(dto).toMatchObject({
       name: '2026', championshipYear: 2026, startsAt: '2026-01-01T00:00:00.000Z', isCurrent: true,
       providerMappings: [{ providerSeasonId: '2026', providerLeagueId: id(20), providerLeagueCode: 'nfl' }],
@@ -279,7 +288,7 @@ describe('the slots that still need dates (#2012, #1924)', () => {
     });
 
     const open = toSeasonDto(playoff(true), slotCounts());
-    expect(SportLeagueSeasonListResponseSchema.parse({ seasons: [open] })).toEqual({ seasons: [open] });
+    expect(SportLeagueSeasonListResponseSchema.parse({ seasons: [open], seasonsNeedingDates: [] })).toEqual({ seasons: [open], seasonsNeedingDates: [] });
     expect(open.slotsNeedingDates).toBe(2);
     expect(open.phases[0].competitions[0].slotsNeedingDates).toBe(2);
     expect(open.phases[0].competitions[0].slots.map((each) => [each.key, each.needsDates])).toEqual([['ROUND_OF_16', true], ['QUARTERFINAL', false], ['FINAL', true]]);
@@ -292,6 +301,27 @@ describe('the slots that still need dates (#2012, #1924)', () => {
 });
 
 describe('the slots that still need dates, across competitions', () => {
+  it('names apart only the Seasons with a slot that needs dates, with how many each has, in the list\'s order', () => {
+    const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+    const withUndated = (year: number, undated: number) => season(id(year), year, {
+      readBySync: true,
+      phases: [phaseOf(id(year + 1000), LeaguePhase.POSTSEASON, [], [
+        competition('BOWLS', [0, 1].map((n) => ({ ...slot(`BOWL_${String(n)}`, { placedByWindow: n < undated }), id: id(year * 10 + n), slotDefinitionId: id(year * 100 + n) })), 1, id(year + 2000)),
+      ])],
+    });
+    const seasons = [withUndated(2028, 2), withUndated(2027, 0), withUndated(2026, 1)];
+    const slots = seasons.flatMap((each) => each.phases).flatMap((phase) => phase.competitions).flatMap((each) => each.slots);
+
+    const list = mapSportLeagueSeasonListToDto({ seasons, ...slotCounts(), slotStatusMoves: new Map(slots.map((each) => [each.id, []])), windowRefusals: new Map(slots.map((each) => [each.id, null])), datesNeeded: slotDatesNeededOf(seasons) });
+
+    expect(SportLeagueSeasonListResponseSchema.parse(list)).toEqual(list);
+    expect(list.seasons).toHaveLength(3);
+    expect(list.seasonsNeedingDates).toEqual([
+      { sportLeagueSeasonId: id(2028), name: '2028', slotsNeedingDates: 2 },
+      { sportLeagueSeasonId: id(2026), name: '2026', slotsNeedingDates: 1 },
+    ]);
+  });
+
   it('counts each competition\'s needing slots on that competition and sums every competition\'s on the Season', () => {
     const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
     const needing = (key: string, n: number) => ({ ...slot(key, { placedByWindow: true }), id: id(n), slotDefinitionId: id(n + 50) });
@@ -303,7 +333,7 @@ describe('the slots that still need dates, across competitions', () => {
       ])],
     }), slotCounts());
 
-    expect(SportLeagueSeasonListResponseSchema.parse({ seasons: [dto] })).toEqual({ seasons: [dto] });
+    expect(SportLeagueSeasonListResponseSchema.parse({ seasons: [dto], seasonsNeedingDates: [] })).toEqual({ seasons: [dto], seasonsNeedingDates: [] });
     expect(dto.phases[0].competitions.map((each) => [each.code, each.slotsNeedingDates])).toEqual([['BOWLS', 1], ['CFP', 2]]);
     expect(dto.slotsNeedingDates).toBe(3);
   });
@@ -352,7 +382,7 @@ describe('eventDatesFromSlots', () => {
   });
 });
 
-describe('mapSportLeagueSeasonToDto: the event covering each slot (#3409)', () => {
+describe('mapSportLeagueSeasonListToDto: the event covering each slot (#3409)', () => {
   it('sends an event across two slots alike on both, its counts with it, each slot\'s own findings count, and no event on a free slot', () => {
     const counts = {
       events: new Map([['final', {

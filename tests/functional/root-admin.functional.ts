@@ -373,12 +373,12 @@ describe('SDK Functional: Root Admin', () => {
         },
       },
     });
-    expect(ingestionUpdate.data.SCORES.intervals.IN_SEASON.intervalSeconds).toBe(45);
+    expect(ingestionUpdate.data.SCORES.intervals.IN_SEASON).toEqual({ unit: 'SECONDS', every: 45, everySeconds: 45 });
 
     const ingestionRead = await getIngestionSchedule({
       client: user.client,
     });
-    expect(ingestionRead.data.SCORES.intervals.IN_SEASON.intervalSeconds).toBe(45);
+    expect(ingestionRead.data.SCORES.intervals.IN_SEASON).toEqual({ unit: 'SECONDS', every: 45, everySeconds: 45 });
 
     const eventListUpdate = await updateIngestionSchedule({
       client: user.client,
@@ -386,11 +386,11 @@ describe('SDK Functional: Root Admin', () => {
     });
     expect(eventListUpdate.data.EVENTS).toEqual({
       enabled: true,
-      intervals: { IN_SEASON: { intervalMinutes: 360 }, OFFSEASON: { intervalMinutes: 720 } },
+      intervals: { IN_SEASON: { unit: 'MINUTES', every: 360, everySeconds: 21_600 }, OFFSEASON: { unit: 'MINUTES', every: 720, everySeconds: 43_200 } },
       runs: true,
       switchable: true,
     });
-    expect(eventListUpdate.data.SCORES.intervals.IN_SEASON.intervalSeconds).toBe(45);
+    expect(eventListUpdate.data.SCORES.intervals.IN_SEASON).toEqual({ unit: 'SECONDS', every: 45, everySeconds: 45 });
   });
 
   it('allows a promoted root-admin user to find, inactivate, and delete a league they do not belong to', async () => {

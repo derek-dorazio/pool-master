@@ -108,6 +108,7 @@ export * from './calendar-weeks';
 export * from './lock-time';
 export * from './game-overdue';
 export * from './start-watch';
+export * from './sync-interval';
 export * from './release-checks';
 export * from './customers';
 export * from './sport-league-overview';

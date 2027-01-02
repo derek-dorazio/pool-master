@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { upcomingGame, upcomingSlot } from './test/upcoming-starts-fixtures';
-import { startsInText, startWatchCounts, upcomingStartName, upcomingStartRowsOf } from './upcoming-starts-rows';
+import { startsInText, upcomingStartName, upcomingStartRowsOf } from './upcoming-starts-rows';
 
 describe('upcomingStartRowsOf', () => {
   it('draws each slot then its Games under it, in the order the API gave', () => {
@@ -11,29 +11,6 @@ describe('upcomingStartRowsOf', () => {
 
     expect(rows.map((row) => row.id)).toEqual(['slot-a', 'game-a1', 'game-a2', 'slot-b']);
     expect(rows[1]?.game?.id).toBe('game-a1');
-  });
-
-  it('moves a slot whose Game is not live after its start to the top with its Games, keeping the rest in order', () => {
-    const rows = upcomingStartRowsOf([
-      upcomingSlot({ seasonSlotId: 'slot-a' }),
-      upcomingSlot({ seasonSlotId: 'slot-b', games: [upcomingGame({ id: 'game-b1', watchState: 'NOT_LIVE_AFTER_START' })] }),
-      upcomingSlot({ seasonSlotId: 'slot-c', watchState: 'START_MISSING', startsAt: null }),
-      upcomingSlot({ seasonSlotId: 'slot-d' }),
-    ]);
-
-    expect(rows.map((row) => row.id)).toEqual(['slot-b', 'game-b1', 'slot-c', 'slot-a', 'slot-d']);
-  });
-});
-
-describe('startWatchCounts', () => {
-  it('counts slot and Game lines alike by their own state', () => {
-    const rows = upcomingStartRowsOf([
-      upcomingSlot({ watchState: 'LIVE', games: [upcomingGame({ id: 'g1', watchState: 'LIVE' }), upcomingGame({ id: 'g2', watchState: 'NOT_LIVE_AFTER_START' })] }),
-    ]);
-
-    expect(startWatchCounts(rows).get('LIVE')).toBe(2);
-    expect(startWatchCounts(rows).get('NOT_LIVE_AFTER_START')).toBe(1);
-    expect(startWatchCounts(rows).get('START_MISSING')).toBeUndefined();
   });
 });
 

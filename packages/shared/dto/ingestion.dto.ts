@@ -116,7 +116,7 @@ export type ProviderSummaryDto = z.infer<typeof ProviderSummaryDtoSchema>;
 
 export const UpdateProviderRequestSchema = z.object({
   connection: z.object({
-    baseUrl: z.url({ protocol: /^https$/ }).optional().describe('An https URL.'),
+    baseUrl: z.url().regex(/^https:/).optional().describe('An https URL: the API key goes with every call.'),
     requestsPerMinute: RequestsPerMinuteSchema.optional(),
     webhookPollMinutes: PollMinutesSchema.optional(),
     webhookRoundPollMinutes: PollMinutesSchema.optional(),
@@ -181,6 +181,7 @@ export type ProviderSettingRangesDto = z.infer<typeof ProviderSettingRangesDtoSc
 
 export const ProviderListResponseSchema = z.object({
   providers: z.array(ProviderSummaryDtoSchema),
+  healthyProviderCount: z.number().int().min(0).describe('How many of these providers are up: their `status` is HEALTHY. One whose status is null, as no run of it finished in the last hour, is not counted.'),
   settingRanges: ProviderSettingRangesDtoSchema,
 }).describe('Every registered provider, and the ranges their settings may take.');
 export type ProviderListResponse = z.infer<typeof ProviderListResponseSchema>;

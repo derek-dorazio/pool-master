@@ -27,6 +27,16 @@ export function useProvidersQuery({ enabled = true }: { enabled?: boolean } = {}
   });
 }
 
+/** How many providers are up, from the same read as the provider list; undefined until it has loaded. */
+export function useHealthyProviderCount(): number | undefined {
+  const countQuery = useQuery({
+    ...listProvidersOptions(),
+    select: (answer: ListProvidersResponse) => answer.healthyProviderCount,
+    retry: false,
+  });
+  return countQuery.data;
+}
+
 /**
  * The ranges the API holds each provider setting to, from the same read as the provider list;
  * undefined until it has loaded.

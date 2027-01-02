@@ -154,6 +154,8 @@ registered provider covers is scheduled. Its keys are the sync kinds, `ProviderS
 and each kind has an interval per Season state, `SyncSeasonState` (#2009): `IN_SEASON` from
 `seasonLeadDays` before one of the league's Seasons starts until it ends, `OFFSEASON` otherwise
 (`syncSeasonStateOf`, read from the league's Seasons on every tick and by the box-score backfill).
+An interval is set in minutes or in seconds. `syncIntervalOf` is its one reading (#4402): the
+scheduler waits that long, and the schedule read answers it as its `unit`, `every` and `everySeconds`.
 
 **The season lead** (`seasonLeadDays`, #2259) is one value for every league and every sync kind:
 an integer from 0 to 60, default 14, edited on the Providers page above the Sync schedules table.
@@ -1316,8 +1318,9 @@ feed's real time replaces a day the next time it is sent. Starting soon shows a 
 once Manage › Sports › Upcoming starts, whose old link now opens it) shows `listUpcomingStarts` as
 one grid, for the next 2 days or, once chosen, the next 7 (`horizon` NEXT_2_DAYS or NEXT_7_DAYS: the
 API owns how far each reads, `startWatchWindowOf`): each synced Season slot with its Games under it, highlighted
-by the API's `watchState` (red for `NOT_LIVE_AFTER_START` and `START_MISSING`, pinned to the top with
-their slot; amber within the hour; green live; grey once over), with counts above it. The page
+by the API's `watchState` (red for `NOT_LIVE_AFTER_START` and `START_MISSING`, whose slots
+the API sends first (`needsLookNow`); amber within the hour; green live; grey once over), with the API's
+counts above it (`stateCounts`). The page
 reads when it opens, after the admin's own action and when they come back to the browser tab;
 nothing repeats on a timer. Each line's ⋯ offers exactly the API's `actions`: Sync scores and Sync schedule
 queue the event's live scores sync and the league's events sync; Enter kickoff writes

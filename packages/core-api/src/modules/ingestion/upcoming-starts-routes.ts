@@ -29,7 +29,7 @@ export function upcomingStartsModule(fastify: FastifyInstance, opts: UpcomingSta
       tags: ['Ingestion'],
       summary: 'List upcoming starts',
       description: 'Every Season slot of a synced league whose posted start is from 12 hours ago to the end of the horizon (48 hours ahead, or 7 days for horizon NEXT_7_DAYS, #3308), and every Game whose own kickoff is, grouped under its slot; plus every slot or Game holding an open start finding (START_TIME_MISSING, GAME_KICKOFF_MISSING, SLOT_GAMES_NOT_PLACED_AT_START) at any age (#3065). '
-        + 'Each row carries where it stands against its posted start (watchState) and the actions it offers, both decided here. Test slots are left out. Never paged. Root admin only.',
+        + 'Each row carries where it stands against its posted start (watchState) and the actions it offers, both decided here; the slots that need a look now come first, and stateCounts says how many rows are in each state shown above the list. Test slots are left out. Never paged. Root admin only.',
       operationId: 'listUpcomingStarts',
       querystring: schemaRef('UpcomingStartsQuery'),
       response: { 200: schemaRef('UpcomingStartsResponse'), 400: envelope, 401: envelope, 403: envelope, 429: envelope },

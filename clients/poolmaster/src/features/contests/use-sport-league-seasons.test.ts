@@ -12,6 +12,6 @@ describe('sportLeagueSeasonsQueryOptions', () => {
 
     expect(options.queryFn).not.toBe(skipToken);
     expect(options.queryKey).toEqual(expect.arrayContaining([expect.objectContaining({ path: { sportLeagueId: 'league-1' } })]));
-    expect(options.select({ seasons: [] })).toEqual([]);
+    expect(options.select({ seasons: [], seasonsNeedingDates: [] })).toEqual([]);
   });
 });

@@ -17,6 +17,7 @@ import { type ProviderCode,
   type SportLeagueFindingsIssueItem,
   type SportLeagueIssue,
   type SportLeagueOverview,
+  type SportLeagueOverviewList,
   type SportLeagueSyncIssueItem,
   compareEventNames } from '@poolmaster/shared/domain';
 import type { Clock } from '../../core/clock';
@@ -43,10 +44,15 @@ export class SportLeagueOverviewService {
    * event, for the root admin's Sports page.
    * Don't use for: choosing or naming a sport league. Use `SportLeagueService.listSportLeagues`.
    */
-  async listOverviews(): Promise<SportLeagueOverview[]> {
+  async listOverviews(): Promise<SportLeagueOverviewList> {
     const now = this.deps.now();
     const [facts, needingAction] = await Promise.all([this.deps.reader.readFacts(now), this.deps.findings.countNeedingAction()]);
-    return buildSportLeagueOverviews(facts, needingAction.sportLeagues);
+    const sportLeagues = buildSportLeagueOverviews(facts, needingAction.sportLeagues);
+    return {
+      sportLeagues,
+      sportCount: new Set(sportLeagues.map((league) => league.sport)).size,
+      activeSportLeagueCount: sportLeagues.filter((league) => league.isActive).length,
+    };
   }
 }
 
