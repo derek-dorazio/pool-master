@@ -472,7 +472,7 @@ describe('League page', () => {
 
   it('opens the Events list on every season when the league has no current one, and names an event\'s issues', async () => {
     listSportLeagueEventOverviewsMock.mockResolvedValue({
-      data: { events: [event({ id: 'evt-old', sportLeagueSeasonId: 's2026' }), event({ issues: [{ type: 'FINDINGS', count: 1 }] })] },
+      data: { events: [event({ id: 'evt-old', sportLeagueSeasonId: 's2026' }), event({ issues: [{ type: 'FINDINGS', count: 1, items: [] }] })] },
     });
     renderLeaguePage('/manage/sports/basketball/leagues/nba/events', SEASONS, SYNCED, OVERVIEWS, [{ ...NBA, currentSeasonId: null }, SUMMER]);
 
