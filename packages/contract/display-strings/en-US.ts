@@ -3927,7 +3927,6 @@ export const enUS = {
       teamFormIcon: 'Icon',
       teamFormChangeYourIcon: 'Change your icon',
       teamFormChangeIcon: 'Change icon',
-      teamNameInactive: 'Inactive',
       teamOwnerMakeCommissioner: 'Make commissioner',
       teamOwnerRemoveAsCommissioner: 'Remove as commissioner',
       teamOwnerRemove: 'Remove',

@@ -1,6 +1,6 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { SquadStatus, TeamIconKey, LeagueStatus } from '@poolmaster/contract';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes, Outlet } from 'react-router';
 import { DataMemoryRouter } from '@/test/data-memory-router';
@@ -32,6 +32,7 @@ import { ManageTeamsPage } from './manage-teams-page';
 const getCurrentUserMock = vi.fn();
 const getLeagueByCodeMock = vi.fn();
 const getLeagueSquadMock = vi.fn();
+const inactivateLeagueSquadMock = vi.fn();
 const listLeagueInvitationsMock = vi.fn();
 const listLeagueMembersMock = vi.fn();
 const listLeagueSquadsMock = vi.fn();
@@ -43,6 +44,7 @@ bindApiMocks({
   getUser: getCurrentUserMock,
   getLeagueByCode: getLeagueByCodeMock,
   getLeagueSquad: getLeagueSquadMock,
+  inactivateLeagueSquad: inactivateLeagueSquadMock,
   listLeagueInvitations: listLeagueInvitationsMock,
   listLeagueMembers: listLeagueMembersMock,
   listLeagueSquads: listLeagueSquadsMock,
@@ -117,7 +119,7 @@ function primeMocks({
 afterEach(() => {
   for (const mock of [
     getCurrentUserMock, getLeagueByCodeMock, getLeagueSquadMock,
-    listLeagueInvitationsMock, listLeagueMembersMock, listLeagueSquadsMock, listSquadOwnerInvitationsMock,
+    inactivateLeagueSquadMock, listLeagueInvitationsMock, listLeagueMembersMock, listLeagueSquadsMock, listSquadOwnerInvitationsMock,
     refreshTokenMock, updateLeagueSquadMock,
   ]) {
     mock.mockReset();

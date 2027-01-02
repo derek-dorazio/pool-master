@@ -131,14 +131,6 @@ export function buildLeagueAdminContestPath(leagueCode: string, contestId: strin
   return pathTo('manageContest', { leagueCode, contestId });
 }
 
-export function buildLeagueAdminTeamsPath(leagueCode: string) {
-  return pathTo('manageTeams', { leagueCode });
-}
-
-export function buildLeagueAdminTeamPath(leagueCode: string, teamId: string) {
-  return pathTo('manageTeam', { leagueCode, teamId });
-}
-
 export function buildLeagueAdminInvitesPath(leagueCode: string) {
   return pathTo('invites', { leagueCode });
 }
