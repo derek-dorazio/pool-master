@@ -52,8 +52,9 @@ type FactKeyOf<D> = D extends unknown
   : never;
 /** The facts of a code's details its sentence may name (#4729); none for a code without details. */
 export type ErrorFactKey<C extends ApiErrorCode> = C extends DetailedErrorCode ? FactKeyOf<ApiErrorDetailsByCode[C]> : never;
-/** Every fact some refusal states. */
-export type ApiErrorFactKey = ErrorFactKey<DetailedErrorCode>;
+type KeyOf<D> = D extends unknown ? Extract<keyof D, string> : never;
+/** Every key some refusal's details state, whether or not a sentence can name it. */
+export type ApiErrorDetailsKey = KeyOf<ApiErrorDetailsByCode[DetailedErrorCode]>;
 
 /** The one request field each code that names one is about. */
 type RefusedFieldOf<D> = D extends { field: infer F } ? F : never;

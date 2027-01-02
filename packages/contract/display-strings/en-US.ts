@@ -1950,7 +1950,7 @@ export const enUS = {
     PLATFORM_TIER_PROFILE_IN_USE: 'This tier profile is in use, so it cannot be deleted.',
     PLATFORM_TIER_PROFILE_NAME_TAKEN: 'A tier profile already uses that name.',
     PLATFORM_TIER_PROFILE_NOT_FOUND: 'Tier profile not found.',
-    PLATFORM_TIER_PROFILE_TIER_TOO_SMALL: 'Tier {{tierNumber}} would hold too few teams when the playoff field is full: {{teamCount}}, where a playoff tier holds at least {{minTeamCount}}.',
+    PLATFORM_TIER_PROFILE_TIER_TOO_SMALL: 'Tier {{tierNumber}} would hold too few teams when the playoff field is full. Teams: {{teamCount}}. A playoff tier holds at least {{minTeamCount}}.',
     PLAYER_TIER_PROFILE_NOT_BY_RATING: 'A player tier profile must order players by rating first.',
     PROFILE_FIRST_SOURCES_DIFFER: 'The tier profile and the pricing profile must start with the same order source.',
     PROVIDER_LEAGUE_DISABLED: 'This provider league is switched off. Enable it on the Providers page first.',

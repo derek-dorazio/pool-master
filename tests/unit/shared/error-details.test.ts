@@ -66,7 +66,7 @@ describe('refusedFieldOf', () => {
 describe('errorFactsOf', () => {
   it('answers a refusal\'s numbers and plain strings by name, and no list', () => {
     expect(errorFactsOf({ code: 'PLATFORM_TIER_PROFILE_TIER_TOO_SMALL', details: { field: 'platformTierProfileId', tierNumber: 3, teamCount: 1, minTeamCount: 2 } }))
-      .toMatchObject({ tierNumber: 3, teamCount: 1, minTeamCount: 2 });
+      .toEqual({ field: 'platformTierProfileId', tierNumber: 3, teamCount: 1, minTeamCount: 2 });
     expect(errorFactsOf({ code: 'SPORT_LEAGUE_CLUTCH_CARD_RUNNING', details: { strandedClutchCards: [], strandedClutchCardTotal: 4 } })).toEqual({ strandedClutchCardTotal: 4 });
   });
 

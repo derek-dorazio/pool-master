@@ -9,7 +9,7 @@
 import { createInstance, type i18n } from 'i18next';
 import type { CupName, Sport } from '../enums';
 import type { ApiErrorCode } from '../api-error-codes';
-import type { ApiErrorFactKey, ErrorFactKey } from '../api-error-details';
+import type { ApiErrorDetailsKey, ErrorFactKey } from '../api-error-details';
 import type { AssertTrue } from '../assert-never';
 import type { RefusalEnumName } from '../refusals';
 import type {
@@ -98,7 +98,7 @@ export type ErrorWordsNameOnlyTheirDetails = AssertTrue<[UnstatedErrorPlaceholde
  * What a screen passes for its own wording of a code: never a name some refusal's details state,
  * since those come from the refusal.
  */
-export type ErrorContextValues = DisplayStringValues & { readonly [K in ApiErrorFactKey]?: never };
+export type ErrorContextValues = DisplayStringValues & { readonly [K in ApiErrorDetailsKey]?: never };
 
 /** `displayString`'s arguments after the key: values required exactly when the key has placeholders. */
 export type DisplayStringArgs<K extends DisplayStringKey> = keyof DisplayStringValuesFor<K> extends never

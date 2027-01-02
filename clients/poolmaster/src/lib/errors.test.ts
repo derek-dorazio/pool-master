@@ -105,8 +105,8 @@ describe('words filled from the facts a refusal states', () => {
   const DETAILS = { field: 'platformTierProfileId', tierNumber: 3, teamCount: 1, minTeamCount: 2 };
 
   it('says the refusal\'s own numbers with nothing passed by the screen, a zero included', () => {
-    expect(extractErrorMessage(short(DETAILS))).toBe('Tier 3 would hold too few teams when the playoff field is full: 1, where a playoff tier holds at least 2.');
-    expect(extractErrorMessage(short({ ...DETAILS, teamCount: 0 }))).toBe('Tier 3 would hold too few teams when the playoff field is full: 0, where a playoff tier holds at least 2.');
+    expect(extractErrorMessage(short(DETAILS))).toBe('Tier 3 would hold too few teams when the playoff field is full. Teams: 1. A playoff tier holds at least 2.');
+    expect(extractErrorMessage(short({ ...DETAILS, teamCount: 0 }))).toBe('Tier 3 would hold too few teams when the playoff field is full. Teams: 0. A playoff tier holds at least 2.');
   });
 
   it.each([
@@ -119,7 +119,9 @@ describe('words filled from the facts a refusal states', () => {
 
   it('refuses at typecheck a screen that passes a value only a refusal states', () => {
     // @ts-expect-error -- a refusal's own fact, never a screen's
-    expect(extractErrorMessage(short(DETAILS), { values: { teamCount: 9 } })).toContain('is full: 1,');
+    expect(extractErrorMessage(short(DETAILS), { values: { teamCount: 9 } })).toContain('Teams: 1.');
+    // @ts-expect-error -- an enum code a refusal states has words of its own; a screen cannot pass it either
+    expect(extractErrorMessage(short(DETAILS), { values: { feature: 'x' } })).toContain('Teams: 1.');
   });
 });
 

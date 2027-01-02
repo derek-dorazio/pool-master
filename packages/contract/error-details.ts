@@ -60,8 +60,9 @@ function anyErrorDetailsOf(error: ErrorWithDetails | null | undefined): ApiError
 
 /**
  * The numbers and plain strings a refusal's details state, by name: what fills its sentence's
- * placeholders (#4729). Undefined where its code carries details and these do not parse; nothing in
- * it for a code that carries none.
+ * placeholders (#4729). An enum value comes with them as its code, which no sentence may name
+ * (`ErrorFactKey`) and no screen may pass (`ErrorContextValues`). Undefined where its code carries
+ * details and these do not parse; nothing in it for a code that carries none.
  */
 export function errorFactsOf(error: ErrorWithDetails | null | undefined): Readonly<Record<string, string | number>> | undefined {
   if (error?.code === undefined || !isDetailedErrorCode(error.code)) return {};

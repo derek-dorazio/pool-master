@@ -424,7 +424,7 @@ describe('RootAdminSportsPage', () => {
 
   it.each([
     ['profiles that start with different sources', 'PROFILE_FIRST_SOURCES_DIFFER', { field: 'pricingProfile' }, 'pricingProfile', displayString('error.PROFILE_FIRST_SOURCES_DIFFER')],
-    ['a tier profile that leaves a playoff tier short', 'PLATFORM_TIER_PROFILE_TIER_TOO_SMALL', { field: 'platformTierProfileId', tierNumber: 3, teamCount: 2, minTeamCount: 4 }, 'platformTierProfileId', 'Tier 3 would hold too few teams when the playoff field is full: 2, where a playoff tier holds at least 4.'],
+    ['a tier profile that leaves a playoff tier short', 'PLATFORM_TIER_PROFILE_TIER_TOO_SMALL', { field: 'platformTierProfileId', tierNumber: 3, teamCount: 2, minTeamCount: 4 }, 'platformTierProfileId', 'Tier 3 would hold too few teams when the playoff field is full. Teams: 2. A playoff tier holds at least 4.'],
   ] as const)('says a refusal of %s under the field the API names, and not above the form', async (_what, code, details, key, words) => {
     await openSettings();
     updateSportLeagueMock.mockResolvedValue({ error: { error: { code, kind: 'CONFLICT', message: 'Refused.', details } } });
