@@ -193,7 +193,7 @@ describe('SportEventService.updateEvent by a root admin (#2625)', () => {
     const context = setup();
     const { event } = testEventOn(context, MANUAL_INPUT);
 
-    const edited = await context.service.updateEvent(event.id, { name: 'Renamed Open' }, ADMIN_EDIT);
+    const edited = await context.service.updateEvent(event.id, { name: 'Renamed Open' }, { ...ADMIN_EDIT, note: null });
 
     expect(edited.event.name).toBe('Renamed Open');
   });
@@ -1663,11 +1663,11 @@ describe('SportEventService — read, update, delete', () => {
     const { store, service, derivations } = setup();
     const off = store.addEvent({ autoLifecycleEnabled: false });
 
-    await service.updateEvent(off.id, { autoLifecycleEnabled: true }, ADMIN_EDIT);
+    await service.updateEvent(off.id, { autoLifecycleEnabled: true }, { ...ADMIN_EDIT, note: null });
     expect(derivations.calls).toEqual([{ sportEventId: off.id, wrote: [EventWrite.LIFECYCLE_RESUMED] }]);
 
-    await service.updateEvent(off.id, { autoLifecycleEnabled: true }, ADMIN_EDIT);
-    await service.updateEvent(off.id, { autoLifecycleEnabled: false }, ADMIN_EDIT);
+    await service.updateEvent(off.id, { autoLifecycleEnabled: true }, { ...ADMIN_EDIT, note: null });
+    await service.updateEvent(off.id, { autoLifecycleEnabled: false }, { ...ADMIN_EDIT, note: null });
     expect(derivations.calls).toHaveLength(1);
   });
 
@@ -1783,7 +1783,7 @@ describe('SportEventService — a start the feed moves keeps the round schedule 
     built.store.backgroundJobs.length = 0;
     domainEvents.changedSportEventIds.length = 0;
 
-    await built.service.updateEvent(built.eventId, { autoLifecycleEnabled: false }, ADMIN_EDIT);
+    await built.service.updateEvent(built.eventId, { autoLifecycleEnabled: false }, { ...ADMIN_EDIT, note: null });
     await feedMovesStart(built, 1);
 
     // The moved start and its slot's moved dates also clear the event pages, which show them (#3884);

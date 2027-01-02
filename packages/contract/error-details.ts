@@ -15,6 +15,7 @@ const API_ERROR_DETAILS: { [C in DetailedErrorCode]: ZodType<ApiErrorDetailsByCo
   ACCOUNT_EMAIL_TAKEN: zAccountEmailRefusalDetails,
   ACCOUNT_USERNAME_TAKEN: zAccountUsernameRefusalDetails,
   ADMIN_OVERRIDE_NOTE_REQUIRED: zAdminOverrideNoteRefusalDetails,
+  ADMIN_OVERRIDE_NOTE_UNUSED: zAdminOverrideNoteRefusalDetails,
   CONTEST_ENTRY_NAME_DUPLICATE: zEntryNameRefusalDetails,
   CONTEST_TIEBREAKER_MISSING: zEntryTiebreakerRefusalDetails,
   CONTEST_TIEBREAKER_NOT_TAKEN: zEntryTiebreakerRefusalDetails,

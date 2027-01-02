@@ -475,6 +475,7 @@ export const SportLeagueParticipantOverviewDtoSchema = z.object({
   feedId: z.string().nullable().describe('Its provider\'s id for it in the sport league; null when it has no provider mapping.'),
   lastInFeedAt: DateTimeSchema.nullable().describe('When a sync last saw it in its provider\'s feed; null when none has.'),
   addedBy: z.enum(ParticipantAddedBy).describe('FEED when it has a provider mapping, so a sync found it; ADMIN otherwise.'),
+  correctionTakesNote: z.boolean().describe('Whether a root admin\'s correction of its name, nationality or status keeps a note. False for one no feed writes, where a note is refused (ADMIN_OVERRIDE_NOTE_UNUSED).'),
   createdAt: DateTimeSchema,
   roster: SportLeagueRosterRowDtoSchema.nullable().describe('A player\'s team and position in the league\'s current Season, from their roster row; null for a team and for a player on no roster.'),
 }).describe('One participant on the League page\'s Participants grid.');

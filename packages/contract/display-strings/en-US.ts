@@ -1710,6 +1710,7 @@ export const enUS = {
     ACTIVITY_JOB_NOT_FOUND: 'That job no longer exists.',
     ADMIN_OVERRIDE_ACTION_NOT_OFFERED: 'That is no longer possible for this entry. Reload to see where it stands.',
     ADMIN_OVERRIDE_NOTE_REQUIRED: 'Add a note saying why you are entering this over the feed.',
+    ADMIN_OVERRIDE_NOTE_UNUSED: 'A note is kept only with a value you are correcting. Change one, or clear the note.',
     ADMIN_OVERRIDE_NOT_FOUND: 'That entry was not found.',
     ADMIN_OVERRIDE_REMOVE_TO_CLEAR: 'Remove the entry to clear its value.',
     ADMIN_OVERRIDE_REMOVE_TO_RESTORE: 'That is the value removing your entry puts back. Remove the entry instead.',
