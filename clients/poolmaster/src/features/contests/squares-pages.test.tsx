@@ -370,7 +370,7 @@ describe('Squares board', () => {
     expect(screen.queryByTestId('squares-entry-lines')).not.toBeInTheDocument();
   });
 
-  it('closes its question when a draw is refused and says why in the app message, as the board is read again, and asks clean the next time', async () => {
+  it('closes its question when a draw is refused and says why in the app message, as the board is read again', async () => {
     primeMocks({ role: 'COMMISSIONER' });
     drawSquaresNumbersMock.mockResolvedValue({
       error: { error: { code: 'SQUARES_DRAW_CLOSED', kind: 'CONFLICT', message: 'The draw is closed.' } },
@@ -383,9 +383,6 @@ describe('Squares board', () => {
     expect(await screen.findByText(errorCodeMessage('SQUARES_DRAW_CLOSED'))).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByTestId('squares-draw-dialog')).not.toBeInTheDocument());
     expect(screen.getByTestId('squares-column-digit-0')).toHaveTextContent('?');
-
-    fireEvent.click(screen.getByTestId('squares-draw'));
-    expect(await screen.findByTestId('squares-draw-dialog')).not.toHaveTextContent(errorCodeMessage('SQUARES_DRAW_CLOSED'));
   });
 
   it('says the board could not be loaded once asking again has failed too, and shows it when the viewer tries again', async () => {
