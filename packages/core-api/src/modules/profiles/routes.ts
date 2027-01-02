@@ -69,7 +69,7 @@ export function platformTierProfilesModule(fastify: FastifyInstance, opts: Platf
     schema: {
       tags,
       summary: 'Create a tier profile',
-      description: '409 PLATFORM_TIER_PROFILE_CODE_TAKEN or PLATFORM_TIER_PROFILE_NAME_TAKEN when another tier profile has the code or the name; 422 PLATFORM_TIER_PROFILE_INVALID when the layout can\'t be used, its `details` a `TierProfileLayoutRefusalDetails` naming the field: `ranges` when they do not follow on from each other, `sources` when a ranges profile orders by neither seed nor rank first. Root admin only.',
+      description: '409 PLATFORM_TIER_PROFILE_CODE_TAKEN or PLATFORM_TIER_PROFILE_NAME_TAKEN when another tier profile has the code or the name; 422 PLATFORM_TIER_PROFILE_INVALID when the layout can\'t be used, its `details` a `TierProfileLayoutRefusalDetails` naming the field: `ranges` when they do not follow on from each other, `sources` when a source is listed twice, or a ranges profile orders by neither seed nor rank first. Root admin only.',
       operationId: 'createPlatformTierProfile',
       body: schemaRef('PlatformTierProfileWriteRequest'),
       response: { 201: schemaRef('PlatformTierProfileResponse'), ...errors(400, 401, 403, 409, 422) },

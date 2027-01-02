@@ -43,7 +43,7 @@ const PlatformTierProfileWriteRequestSchema = z.discriminatedUnion('type', [
     AllRemainingGroupsLayoutSchema.extend(TierProfileIdentity),
   ]),
   RangesLayoutSchema.extend(TierProfileIdentity),
-]).describe('A tier profile\'s code, name, description, sources and layout, the whole of it. On EQUAL_GROUPS, lastTierMax is required when lastTier is CAPPED and has no place when it is ALL_REMAINING. 422 PLATFORM_TIER_PROFILE_INVALID when a RANGES layout can\'t be used: ranges out of tier order, with a gap or an overlap, open before the last tier, or ordered by ODDS first.');
+]).describe('A tier profile\'s code, name, description, sources and layout, the whole of it. On EQUAL_GROUPS, lastTierMax is required when lastTier is CAPPED and has no place when it is ALL_REMAINING. 422 PLATFORM_TIER_PROFILE_INVALID when a source is listed twice, or a RANGES layout can\'t be used: ranges out of tier order, with a gap or an overlap, open before the last tier, or ordered by ODDS first.');
 export type PlatformTierProfileWriteRequest = z.infer<typeof PlatformTierProfileWriteRequestSchema>;
 
 export const PlatformTierProfileDtoSchema = z.discriminatedUnion('type', [

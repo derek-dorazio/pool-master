@@ -118,6 +118,13 @@ describe('findTierLayoutProblem — a tier layout\'s values agree', () => {
   });
 
   it.each([
+    ['equal groups', SIX_OF_TEN],
+    ['ranges', SEED_RANGES],
+  ])('refuses %s that lists a source twice, naming sources', (_case, layout) => {
+    expect(findTierLayoutProblem({ ...layout, sources: [FieldOrderBasis.SEED, FieldOrderBasis.ODDS, FieldOrderBasis.SEED] })).toEqual({ field: 'sources', problem: 'List each source once.' });
+  });
+
+  it.each([
     ['takes seed 1, seeds 2 to 4 and the rest, by seed first', SEED_RANGES, null],
     ['orders by odds first, which no range holds', { ...SEED_RANGES, sources: ODDS_FIRST }, { field: 'sources', problem: 'Ranges are seeds or ranks, so a ranges profile orders by seed or rank first.' }],
     ['orders by player rating first, which no range holds', { ...SEED_RANGES, sources: [FieldOrderBasis.RATING, FieldOrderBasis.SEED] }, { field: 'sources', problem: 'Ranges are seeds or ranks, so a ranges profile orders by seed or rank first.' }],
