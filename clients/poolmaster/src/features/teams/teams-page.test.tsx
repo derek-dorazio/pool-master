@@ -127,14 +127,14 @@ describe('Members directory', () => {
     const first = within(await screen.findByTestId('teams-row-team-1'));
     expect(screen.getByRole('heading', { name: 'Members' })).toBeInTheDocument();
     expect(first.getByRole('link', { name: 'Casey Crushers' })).toHaveAttribute('href', '/league/BIGDAWGS/teams/team-1');
-    expect(first.getByText('Casey Commissioner, Riley Cowner')).toBeInTheDocument();
+    expect(first.getAllByText('Casey Commissioner, Riley Cowner').length).toBeGreaterThan(0);
     expect(first.getByText('Active')).toBeInTheDocument();
 
     expect(first.getByText('Apr 14, 2026')).toBeInTheDocument();
 
     const second = within(screen.getByTestId('teams-row-team-2'));
     expect(second.getByText('Inactive')).toBeInTheDocument();
-    expect(second.getByText('No owners')).toBeInTheDocument();
+    expect(second.getAllByText('No owners').length).toBeGreaterThan(0);
   });
 
   it('heads the page with the title alone and counts the teams on the list', async () => {

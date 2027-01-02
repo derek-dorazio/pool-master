@@ -147,7 +147,8 @@ describe('Commissioner tools › Teams', () => {
     expect(teamLinks).toHaveLength(1);
     expect(teamLinks[0]).toHaveAttribute('href', '/league/BIGDAWGS/admin/teams/team-1');
     expect(first.queryByRole('link', { name: 'Manage' })).not.toBeInTheDocument();
-    expect(await first.findByText('Commissioner')).toBeInTheDocument();
+    // The line is drawn under the owners, and again under the name for a phone.
+    expect(first.getAllByText('Commissioner').length).toBeGreaterThan(0);
     expect(within(screen.getByTestId('admin-teams-row-team-2')).queryByText('Commissioner')).not.toBeInTheDocument();
     expect(screen.getByTestId('commissioner-tools-menu-teams')).toHaveAttribute('aria-current', 'page');
     expect(screen.getByTestId('commissioner-tools-menu-teams')).toHaveTextContent('Members');
@@ -160,7 +161,7 @@ describe('Commissioner tools › Teams', () => {
 
     renderAdmin('/league/BIGDAWGS/admin/teams');
     const row = await screen.findByTestId('admin-teams-row-team-1');
-    await userEvent.click(await within(row).findByText('Commissioner'));
+    await userEvent.click(within(row).getByTestId('admin-teams-table-status-team-1'));
 
     expect(await screen.findByTestId('manage-team-page')).toBeInTheDocument();
   });
@@ -213,7 +214,7 @@ describe('Commissioner tools › Teams', () => {
     primeMocks();
 
     renderAdmin('/league/BIGDAWGS/admin/teams');
-    await within(await screen.findByTestId('admin-teams-row-team-1')).findByText('Commissioner');
+    await screen.findByTestId('admin-teams-row-team-1');
 
     expect(screen.getByRole('radio', { name: 'All, 3 teams' })).toBeChecked();
     expect(screen.getByTestId('admin-teams-table-row-count')).toHaveTextContent(/^3 teams$/);
