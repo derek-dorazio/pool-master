@@ -1,14 +1,18 @@
 import { screen, waitFor, within } from '@testing-library/react';
+import { useQuery } from '@tanstack/react-query';
 import userEvent from '@testing-library/user-event';
+import type { ReactNode } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SeasonSlotGamesDto } from '@/lib/api';
 import { bindApiMocks } from '@/test/msw-api';
 import { chooseSlotAction, competition, phase, renderSeasonSlots, season, slot } from './test/season-slot-fixtures';
+import { seasonSlotGamesQueryOptions } from './use-sport-event';
+import { useSyncFindingCountsQuery } from './use-sync-findings';
 
 // Confirming a bowl or title-game slot's feed games from its row's menu on the Season tab (#2375).
 
-const { getGamesMock, listSeasonsMock, setGamesMock } = vi.hoisted(() => ({ getGamesMock: vi.fn(), listSeasonsMock: vi.fn(), setGamesMock: vi.fn() }));
-bindApiMocks({ getSeasonSlotGames: getGamesMock, listSportLeagueSeasons: listSeasonsMock, setSeasonSlotGames: setGamesMock });
+const { countFindingsMock, getGamesMock, listSeasonsMock, setGamesMock } = vi.hoisted(() => ({ countFindingsMock: vi.fn(), getGamesMock: vi.fn(), listSeasonsMock: vi.fn(), setGamesMock: vi.fn() }));
+bindApiMocks({ countProviderSyncFindings: countFindingsMock, getSeasonSlotGames: getGamesMock, listSportLeagueSeasons: listSeasonsMock, setSeasonSlotGames: setGamesMock });
 
 const FORM = 'root-admin-season-slot-games';
 const BOWL_ID = '11111111-1111-4111-8111-111111111111';
@@ -27,18 +31,26 @@ function games(overrides: Partial<SeasonSlotGamesDto> = {}): SeasonSlotGamesDto 
   };
 }
 
-async function openGames(read?: SeasonSlotGamesDto) {
+/** On-screen readers of what a save makes stale: Manage's bar counts the findings, and another dialog may hold the games. */
+function FindingsCount() {
+  return <span>{useSyncFindingCountsQuery().data}</span>;
+}
+function SlotGamesReader() {
+  return <span>{useQuery(seasonSlotGamesQueryOptions(BOWL_ID)).data?.seasonSlotId}</span>;
+}
+
+async function openGames(read?: SeasonSlotGamesDto, beside?: ReactNode) {
   if (read !== undefined) getGamesMock.mockImplementation(() => ({ data: { slot: read } }));
   listSeasonsMock.mockImplementation(() => ({ data: { seasons: [season('s2026', 2026, {
     isCurrent: true, phases: [phase('POSTSEASON', [competition('BOWLS', [slot(BOWL_ID, { slotKind: 'TOURNAMENT', weekNumber: null, name: 'Rose Bowl', placedByConfirmedGames: true })])])],
   })] } }));
-  renderSeasonSlots();
+  renderSeasonSlots(beside);
   await chooseSlotAction(BOWL_ID, 'games');
 }
 const dialog = () => screen.findByTestId(`${FORM}-dialog`);
 const save = () => screen.getByTestId(`${FORM}-save`);
 
-beforeEach(() => [getGamesMock, listSeasonsMock, setGamesMock].forEach((mock) => mock.mockReset()));
+beforeEach(() => [countFindingsMock, getGamesMock, listSeasonsMock, setGamesMock].forEach((mock) => mock.mockReset()));
 
 describe('A Season slot\'s confirmed games', () => {
   it('ticks the slot\'s own games, says which are proposed or on another slot, and saves the ticked list then closes', async () => {
@@ -81,29 +93,70 @@ describe('A Season slot\'s confirmed games', () => {
     expect(await within(form).findByText('This event has been released, so its games are locked.')).toBeInTheDocument();
   });
 
-  it('shows a locked slot its own games to read, says why, and offers nothing to tick or save', async () => {
+  it('shows a locked slot its own games, says why, and offers nothing to tick or save', async () => {
     await openGames(games({ editable: false }));
 
     const shown = await dialog();
-    expect(shown).toHaveTextContent('These games are locked');
-    expect(within(shown).getByTestId(`${FORM}-held`)).toHaveTextContent('Owls vs t-2');
+    expect(await within(shown).findByText(/These games are locked/)).toBeInTheDocument();
+    expect(screen.getByTestId(`${FORM}-gameIds`)).toHaveTextContent('Owls vs t-2');
     expect(shown).not.toHaveTextContent('Hawks');
     expect(within(shown).queryByRole('checkbox')).not.toBeInTheDocument();
-    expect(screen.queryByTestId(`${FORM}-save`)).not.toBeInTheDocument();
+    expect(save()).toBeDisabled();
+  });
+
+  it('says why where a locked slot holds no games', async () => {
+    await openGames(games({ editable: false, games: [] }));
+    expect(await within(await dialog()).findByText(/These games are locked/)).toBeInTheDocument();
   });
 
   it('says the provider lists no games without a place when it lists none, and closes', async () => {
     await openGames(games({ games: [] }));
 
-    expect(await dialog()).toHaveTextContent('The provider lists no games without a place for this Season.');
+    expect(await within(await dialog()).findByText('The provider lists no games without a place for this Season.')).toBeInTheDocument();
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByTestId(`${FORM}-dialog`)).not.toBeInTheDocument());
   });
 
-  it('shows the read\'s failure in place of the dialog', async () => {
-    getGamesMock.mockImplementation(() => ({ error: { error: { code: 'SEASON_SLOT_NOT_FOUND', kind: 'NOT_FOUND', message: 'Season slot was not found.' } }, response: { status: 404 } }));
+  it('opens at once and says it is loading inside, then hands the keyboard back to the row\'s menu on closing the form', async () => {
+    let answer: (value: unknown) => void = () => undefined;
+    getGamesMock.mockImplementation(() => new Promise((resolve) => { answer = resolve; }));
     await openGames();
 
-    expect(await screen.findByTestId(`${FORM}-error`)).toHaveTextContent('We could not load the slot\'s games from the provider.');
+    const waiting = await screen.findByRole('dialog', { name: 'Rose Bowl: games' });
+    expect(within(waiting).getByText('Loading the slot\'s games from the provider...')).toBeInTheDocument();
+
+    answer({ data: { slot: games() } });
+    await dialog();
+    expect(screen.getAllByRole('dialog')).toHaveLength(1);
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.getByTestId(`root-admin-league-season-slot-${BOWL_ID}-actions`)).toHaveFocus());
+  });
+
+  it('says inside the dialog that the read failed, and Try again there shows the games', async () => {
+    getGamesMock.mockImplementation(() => ({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'No.' } }, response: { status: 500 } }));
+    await openGames();
+
+    const waiting = await screen.findByRole('dialog', { name: 'Rose Bowl: games' });
+    expect(await within(waiting).findByText(/We could not load the slot's games from the provider\./)).toBeInTheDocument();
+    getGamesMock.mockImplementation(() => ({ data: { slot: games() } }));
+    await userEvent.click(within(waiting).getByRole('button', { name: 'Try again' }));
+
+    expect(within(await dialog()).getByRole('checkbox', { name: /Owls/ })).toBeChecked();
+  });
+
+  it('reads the games and the findings again once a save lands', async () => {
+    setGamesMock.mockImplementation(() => ({ data: { slot: games() } }));
+    countFindingsMock.mockImplementation(() => ({ data: { all: 3, needsAction: 3 } }));
+    await openGames(games(), <><FindingsCount /><SlotGamesReader /></>);
+    const form = await dialog();
+    await waitFor(() => expect(countFindingsMock).toHaveBeenCalledTimes(1));
+    const readsBefore = getGamesMock.mock.calls.length;
+
+    await userEvent.click(within(form).getByRole('checkbox', { name: /Wolves/ }));
+    await userEvent.click(save());
+
+    await waitFor(() => expect(countFindingsMock).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(getGamesMock.mock.calls.length).toBeGreaterThan(readsBefore));
   });
 });
