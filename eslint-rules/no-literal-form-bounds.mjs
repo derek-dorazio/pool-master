@@ -3,7 +3,7 @@
  * the web app. Sign-up once capped first and last name at 50 while `RegisterRequestSchema` took
  * 100, so the screen refused names the API accepts. A form schema reads its limits from the shared
  * request schema: reuse the field (`RegisterRequestSchema.shape.firstName`), `pick`/`extend` the
- * request schema, or read a bound through `requestMaxLength` / `requestWholeNumbers`
+ * request schema, or read a bound through `requestMaxLength` / `requestNumberRange`
  * (`features/shared/ui/request-bounds.ts`).
  *
  * Flagged: `.min(N)`, `.max(N)`, `.length(N)`, `.gt(N)`, `.gte(N)`, `.lt(N)`, `.lte(N)`,
@@ -111,7 +111,7 @@ export default {
     messages: {
       literalBound:
         '.{{method}}({{value}}) types a bound the API owns. Read it from the request schema '
-        + '(reuse the field, pick/extend the schema, or requestMaxLength / requestWholeNumbers); '
+        + '(reuse the field, pick/extend the schema, or requestMaxLength / requestNumberRange); '
         + 'see rules/react-ui-rules.md §5 Form State Discipline.',
     },
   },

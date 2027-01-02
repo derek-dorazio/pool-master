@@ -1,56 +1,104 @@
-import { DataGrid, QueryState, SectionCard } from '@/features/shared/ui';
-import { extractErrorMessage } from '@/lib/errors';
+import { useState } from 'react';
+import { LeaguePlanOrder, type LeaguePlan } from '@poolmaster/contract';
+import { displayString, enumLabel } from '@poolmaster/contract/display-strings';
+import { buildLeaguePath } from '@/features/leagues/league-routing';
+import { actionOf, HelpTip, ListPage, type DataGridColumns } from '@/features/shared/ui';
+import { listCustomerLeaguesOptions, type CustomerLeagueDto, type ListCustomerLeaguesResponse } from '@/lib/api';
 import { CustomerLeagueDialog } from './customer-league-dialog';
-import { customerLeagueColumns } from './customer-league-columns';
-import { CUSTOMER_LEAGUE_PARAM } from './manage-navigation';
-import { useDialogSearchParam } from './use-dialog-search-param';
-import { ExtendPreviewsButton } from './extend-previews-dialog';
-import { useCustomerLeaguesQuery } from './use-customers-query';
-import { ManagePageHeader } from './manage-page-header';
+import { ExtendPreviewsDialog } from './extend-previews-dialog';
+
+const customerLeagues = {
+  ...listCustomerLeaguesOptions(),
+  select: ({ leagues }: ListCustomerLeaguesResponse) => leagues,
+};
+
+/** A league's active commissioners in the API's order, or that it has none. */
+function commissionersOf({ commissioners }: CustomerLeagueDto): string {
+  return commissioners.map(({ name }) => name).join(', ') || displayString('page.rootAdmin.customerLeaguesNoCommissioner');
+}
+
+const COLUMNS: DataGridColumns<CustomerLeagueDto> = [
+  {
+    accessorKey: 'name',
+    header: displayString('page.rootAdmin.customerLeaguesName'),
+    meta: { info: displayString('page.rootAdmin.customerLeaguesNameInfo'), type: { kind: 'name' } },
+  },
+  {
+    accessorKey: 'leagueCode',
+    header: displayString('page.rootAdmin.customerLeaguesCode'),
+    meta: { info: displayString('page.rootAdmin.customerLeaguesCodeInfo'), type: { kind: 'text' } },
+  },
+  {
+    accessorKey: 'plan',
+    header: displayString('page.rootAdmin.customerLeaguesPlan'),
+    meta: {
+      info: displayString('page.rootAdmin.customerLeaguesPlanInfo'),
+      type: { kind: 'enum', order: LeaguePlanOrder, label: (plan) => enumLabel('LeaguePlan', plan as LeaguePlan) },
+    },
+  },
+  {
+    id: 'commissioners',
+    accessorFn: commissionersOf,
+    header: displayString('page.rootAdmin.customerLeaguesCommissioners'),
+    meta: { info: displayString('page.rootAdmin.customerLeaguesCommissionersInfo'), type: { kind: 'text' } },
+  },
+  {
+    accessorKey: 'memberCount',
+    header: displayString('page.rootAdmin.customerLeaguesMembers'),
+    meta: { info: displayString('page.rootAdmin.customerLeaguesMembersInfo'), type: { kind: 'number' } },
+  },
+  {
+    accessorKey: 'activeContestCount',
+    header: displayString('page.rootAdmin.customerLeaguesContests'),
+    meta: { info: displayString('page.rootAdmin.customerLeaguesContestsInfo'), type: { kind: 'number' } },
+  },
+  {
+    accessorKey: 'giftEndsAt',
+    header: displayString('page.rootAdmin.customerLeaguesPreviewEnds'),
+    meta: { info: displayString('page.rootAdmin.customerLeaguesPreviewEndsInfo'), type: { kind: 'date', direction: 'future' } },
+  },
+];
 
 /**
- * /manage/customers/leagues (#1883): every league on the platform in one grid, filtered from its
- * headers, each row opening its dialog, named in the address (?league=). Root admin, desktop only.
+ * Manage › Customers › Leagues: every league on the platform in one list. A row opens the form that
+ * changes its plan or its preview's end, named in the link (`CUSTOMER_LEAGUE_PARAM`); its "⋯" opens
+ * the league itself. Root admin, desktop only.
  */
 export function RootAdminCustomerLeaguesPage() {
-  const leaguesQuery = useCustomerLeaguesQuery();
-  const [openId, setOpenId] = useDialogSearchParam(CUSTOMER_LEAGUE_PARAM);
-  // poolmaster-allow-list-lookup: the dialog's league, found in the rows the grid already holds
-  const openLeague = openId === null ? undefined : leaguesQuery.data?.find((league) => league.id === openId);
-
+  const [isExtending, setIsExtending] = useState(false);
   return (
-    <section className="space-y-6" data-testid="root-admin-customer-leagues-page">
-      <ManagePageHeader
-        help="Every user account and every customer league. A row's dialog shows its facts and what can be done to it, such as resetting a user's password."
-        helpLabel="About customers"
-        actions={<ExtendPreviewsButton />}
-        testId="root-admin-customers-header"
-        title="Customers"
+    <>
+      <ListPage
+        columns={COLUMNS}
+        empty={displayString('page.rootAdmin.customerLeaguesNone')}
+        failed={displayString('page.rootAdmin.customerLeaguesFailed')}
+        header={{
+          title: displayString('page.rootAdmin.customerLeaguesTitle'),
+          titleAside: (
+            <HelpTip label={displayString('page.rootAdmin.customerLeaguesHelpLabel')} testId="root-admin-customer-leagues-help">
+              {displayString('page.rootAdmin.customerLeaguesHelp')}
+            </HelpTip>
+          ),
+          actions: [actionOf.opens({
+            label: displayString('page.rootAdmin.extendPreviews'),
+            opens: () => setIsExtending(true),
+            testId: 'root-admin-extend-previews-open',
+          })],
+        }}
+        loading={displayString('page.rootAdmin.customerLeaguesLoading')}
+        read={customerLeagues}
+        row={{ dialog: (leagueId, close) => <CustomerLeagueDialog key={leagueId} leagueId={leagueId} onClose={close} /> }}
+        rowActions={(league) => [actionOf.goes({
+          label: displayString('page.rootAdmin.customerLeaguesOpenLeague'),
+          to: buildLeaguePath(league.leagueCode),
+          testId: `root-admin-customer-leagues-open-${league.id}`,
+        })]}
+        rowName={(league) => league.name}
+        rowNoun="page.shared.gridRowLeague"
+        testId="root-admin-customer-leagues"
+        urlKey="leagues"
       />
-      <SectionCard padded testId="root-admin-customer-leagues" title="Leagues">
-        <QueryState
-          error={extractErrorMessage(leaguesQuery.error, { fallback: 'We could not load the leagues right now.' })}
-          loading="Loading leagues..."
-          query={leaguesQuery}
-          testId="root-admin-customer-leagues-state"
-        >
-          {(leagues) => (
-            <DataGrid
-              columns={customerLeagueColumns}
-              data={leagues}
-              emptyMessage="No leagues."
-              rowNoun="page.shared.gridRowLeague"
-              filterTestIdPrefix="root-admin-customer-leagues-filter"
-              getRowId={(league) => league.id}
-              openRowDialog={(league) => setOpenId(league.id)}
-              rowTestId={(league) => `root-admin-customer-league-${league.id}`}
-              tableTestId="root-admin-customer-leagues-table"
-              urlKey="leagues"
-            />
-          )}
-        </QueryState>
-      </SectionCard>
-      {openLeague ? <CustomerLeagueDialog key={openLeague.id} league={openLeague} onClose={() => setOpenId(null)} /> : null}
-    </section>
+      <ExtendPreviewsDialog onClose={() => setIsExtending(false)} open={isExtending} />
+    </>
   );
 }
