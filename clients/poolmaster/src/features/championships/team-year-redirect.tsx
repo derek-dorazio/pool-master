@@ -19,7 +19,7 @@ export function TeamYearRedirect() {
 }
 
 function FirstTeam({ league, leagueCode, viewer, year }: ChampionshipYearView) {
-  const open = (teamId: string) => <Navigate replace to={pathTo('teamYear', { leagueCode, year, teamId })} />;
+  const open = (teamId: string) => <Navigate key={teamId} replace to={pathTo('teamYear', { leagueCode, year, teamId })} />;
   if (viewer.mySquadId !== null) return open(viewer.mySquadId);
   return (
     <SectionCard
@@ -30,7 +30,7 @@ function FirstTeam({ league, leagueCode, viewer, year }: ChampionshipYearView) {
       testId="team-history-teams"
       title={displayString('page.championships.teamHistoryTab')}
     >
-      {(squads) => squads.slice(0, 1).map((team) => <Navigate key={team.id} replace to={pathTo('teamYear', { leagueCode, year, teamId: team.id })} />)}
+      {(squads) => squads.slice(0, 1).map((team) => open(team.id))}
     </SectionCard>
   );
 }

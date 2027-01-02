@@ -136,6 +136,8 @@ describe('Team history › one year', () => {
     expect(listLeagueSquadNamesMock).toHaveBeenCalledTimes(1);
     expect(listLeagueSquadsMock).not.toHaveBeenCalled();
     expect(screen.getByTestId('team-history-view-all-time')).toHaveAttribute('href', MY_ALL_TIME);
+    expect(screen.getByTestId('team-history-view-year')).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByTestId('team-history-view-all-time')).not.toHaveAttribute('aria-current');
   });
 
   it('opens the league\'s first team for a viewer with no team', async () => {
@@ -154,7 +156,7 @@ describe('Team history › one year', () => {
     prime({ mySquadId: null });
     listLeagueSquadNamesMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'Down' } } });
     renderHistory(`${LEAGUE}/championships/2026/teams`);
-    expect(await screen.findByTestId('team-history-teams-error')).toBeInTheDocument();
+    expect(await screen.findByTestId('team-history-teams-error')).toHaveTextContent("We couldn't load the league's teams.");
   });
 
   it('changes the address when a team or a year is picked, keeping the other, and reads only the team and year picked', async () => {
@@ -230,7 +232,7 @@ describe('Team history › one year', () => {
 
     renderHistory(`${MY_YEAR}?place=1`);
 
-    expect(await screen.findByTestId('team-year-contests-section-error')).toBeInTheDocument();
+    expect(await screen.findByTestId('team-year-contests-section-error')).toHaveTextContent("We couldn't load this team's contests.");
     expect(screen.getByTestId('team-year-championship')).toBeInTheDocument();
   });
 
@@ -291,7 +293,7 @@ describe('Team history › one year', () => {
 
     renderHistory(MY_YEAR);
 
-    expect(await screen.findByTestId('team-year-error')).toBeInTheDocument();
+    expect(await screen.findByTestId('team-year-error')).toHaveTextContent("We couldn't load this team's year.");
     expect(screen.getByTestId('team-history-picker')).toHaveValue('team-1');
   });
 });
@@ -312,6 +314,8 @@ describe('Team history › All time', () => {
     expect(year).toHaveAttribute('href', `${LEAGUE}/championships/2025/teams/team-1`);
     expect(screen.getByTestId('championships-tab-teams')).toHaveAttribute('aria-current', 'true');
     await waitFor(() => expect(screen.getByTestId('team-history-view-year')).toHaveAttribute('href', MY_YEAR));
+    expect(screen.getByTestId('team-history-view-all-time')).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByTestId('team-history-view-year')).not.toHaveAttribute('aria-current');
     expect(getSquadYearHistoryMock).not.toHaveBeenCalled();
     expect(listRecordsMock).not.toHaveBeenCalled();
     await waitFor(() => expect(listLeagueSquadNamesMock).toHaveBeenCalledTimes(1));
@@ -413,13 +417,33 @@ describe('Team history › All time', () => {
     expect(screen.getByTestId('plan-locked-PAST_YEARS')).toHaveTextContent('All years');
   });
 
+  it('locks the records under their own name by the plan feature the API names for them', async () => {
+    prime();
+    getSquadAllTimeHistoryMock.mockResolvedValue(apiSuccess({ squadAllTimeHistory: buildSquadAllTimeHistory({ records: { lockedBy: PlanFeature.PAST_YEARS, held: [] } }) }));
+
+    renderHistory(MY_ALL_TIME);
+
+    expect(await screen.findByTestId('plan-locked-PAST_YEARS')).toHaveTextContent('Records');
+    expect(screen.queryByTestId('plan-locked-RECORD_BOOK')).not.toBeInTheDocument();
+  });
+
+  it('leads back to Welcome from a league that is not there', async () => {
+    prime();
+    getLeagueByCodeMock.mockResolvedValue({ error: { error: { code: 'LEAGUE_NOT_FOUND', kind: 'NOT_FOUND', message: 'Gone' } }, response: { status: 404 } });
+
+    renderHistory(MY_ALL_TIME);
+
+    expect(await screen.findByTestId('team-all-time-page-not-found-back')).toHaveAttribute('href', '/welcome');
+    expect(getSquadAllTimeHistoryMock).not.toHaveBeenCalled();
+  });
+
   it('says the history could not load, with a retry', async () => {
     prime();
     getSquadAllTimeHistoryMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'Down' } } });
 
     renderHistory(MY_ALL_TIME);
 
-    expect(await screen.findByTestId('team-history-error')).toBeInTheDocument();
+    expect(await screen.findByTestId('team-history-error')).toHaveTextContent("We couldn't load this team's trophies and past years.");
   });
 
   it('offers no year view in a league with no championship year', async () => {
