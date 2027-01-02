@@ -9,6 +9,7 @@ import { ClosedYearFinishOutcome, ContestResultCount, ContestType, markSharedPla
 import { yearCloseRecordOf } from '../../packages/core-api/src/modules/championship/year-close-record';
 import { squadTrophyRunOf, trophyRunOf, type InMemoryChampionship } from './in-memory-championship';
 import { ALL_CONTESTS_PROFILE, STANDARD_PROFILE } from './points-profiles';
+import { typeDefinitionOf, withTypeDefinition } from './contest-type-definitions';
 
 /** One closed year: whose, the championship's name at its close, and what the close wrote. */
 interface InMemoryClosedYear extends LeagueChampionshipYearKey {
@@ -146,6 +147,7 @@ function finishedContestOf(contest: ClosedYearContestRecord): FinishedContest {
     contestId: contest.contestId,
     name: contest.contestName,
     contestType: contest.contestType,
+    typeDefinition: typeDefinitionOf(contest.contestType),
     sportLeagueName: contest.sportLeagueName,
     completedAt: contest.endedAt ?? contest.settledAt,
     entryCount: contest.entryCount,
@@ -228,7 +230,7 @@ export function closeInMemoryYear(closedYears: InMemoryClosedYears, championship
   const finishes = championship.finishes.filter((finish) => finish.leagueId === key.leagueId && finish.championshipYear === key.championshipYear);
   const contests = [...new Set(finishes.map((finish) => finish.contestId))].map((id): YearCloseContest => {
     const ofContest = finishes.filter((finish) => finish.contestId === id);
-    return {
+    return withTypeDefinition({
       id,
       name: id,
       contestType: ContestType.TIERED,
@@ -245,7 +247,7 @@ export function closeInMemoryYear(closedYears: InMemoryClosedYears, championship
       enteredSquadIds: ofContest.map((finish) => finish.squadId),
       finishes: ofContest,
       ...close.contests?.[id],
-    };
+    });
   });
   closedYears.years.push({
     ...key,

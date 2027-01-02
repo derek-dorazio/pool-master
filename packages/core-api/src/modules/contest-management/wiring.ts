@@ -21,6 +21,7 @@ import { createEventGamesReader } from '../events/wiring';
 import { ContestManagementService, type ContestManagementServiceDeps } from './service';
 import type {
   ContestTypeDefinitionReader,
+  ScoringFamilyDefinitionReader,
   BracketSeatRepository,
   ClosedYearReader,
   ContestSetupRepository,
@@ -50,6 +51,7 @@ export interface ContestManagementPorts {
   readonly bracketSeats: Pick<BracketSeatRepository, 'findSeasonTeamParticipantIds' | 'findSlotSeats'>;
   readonly clutchCardOfferings: ClutchCardOfferingReader;
   readonly contestTypeDefinitions: Pick<ContestTypeDefinitionReader, 'allDefinitions'>;
+  readonly scoringFamilyDefinitions: ScoringFamilyDefinitionReader;
   readonly contestSetups: Pick<ContestSetupRepository, 'findActiveSetupsOfLeagues' | 'findDefaultSetupsListing' | 'findSetupById'>;
   readonly contestConfigurations: Pick<ContestConfigurationRepository, 'editSettings' | 'findForEditByContest'>;
   readonly contests: Pick<ContestRepository, 'create' | 'findRowById' | 'findRunningShapesByLeague' | 'findSportLeagueIdsByYear' | 'findSportLeagueIdsOfEveryYear' | 'findSquadsHoldingEntries' | 'findWithCoverageById' | 'findWithDrawById' | 'moveStatus' | 'replaceCoveredSlots'>;
@@ -75,7 +77,7 @@ export interface ContestManagementPorts {
 }
 
 export function createContestManagementService(
-  ports: Pick<ContestManagementPorts, 'contestTypeDefinitions' | 'bracketSeats' | 'participants' | 'eventBracketSeats' | 'eventSetSlots' | 'clutchCardOfferings' | 'contestSetups' | 'contestConfigurations' | 'contests' | 'closedYears' | 'leagues' | 'squads' | 'playerTierSets' | 'leaguePollSizes' | 'sportEventParticipants' | 'sportEventRoundMatches' | 'sportEventRoundMatchGames' | 'sportEventRounds' | 'sportEventSlotParticipantValuations' | 'sportEventSlotTiers' | 'sportEvents' | 'seasonSlotEvents'>,
+  ports: Pick<ContestManagementPorts, 'contestTypeDefinitions' | 'scoringFamilyDefinitions' | 'bracketSeats' | 'participants' | 'eventBracketSeats' | 'eventSetSlots' | 'clutchCardOfferings' | 'contestSetups' | 'contestConfigurations' | 'contests' | 'closedYears' | 'leagues' | 'squads' | 'playerTierSets' | 'leaguePollSizes' | 'sportEventParticipants' | 'sportEventRoundMatches' | 'sportEventRoundMatchGames' | 'sportEventRounds' | 'sportEventSlotParticipantValuations' | 'sportEventSlotTiers' | 'sportEvents' | 'seasonSlotEvents'>,
   logger: FastifyBaseLogger,
   planEntitlements: PlanEntitlementsService,
   options: {
@@ -100,6 +102,7 @@ export function createContestManagementService(
     squadsYetToEnter: new SquadsYetToEnterReader({ contests: ports.contests, squads: ports.squads }),
     contestSetups: ports.contestSetups,
     contestTypeDefinitions: ports.contestTypeDefinitions,
+    scoringFamilyDefinitions: ports.scoringFamilyDefinitions,
     configurations: ports.contestConfigurations,
     tiers: options.tiers,
     logger,

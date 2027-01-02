@@ -5,7 +5,7 @@ import { MemoryRouter } from 'react-router';
 import { ContestEntryStatus, ContestStatus, ContestType } from '@poolmaster/contract';
 import { describe, expect, it } from 'vitest';
 import type { MyContestEntrySummaryDto } from '@/lib/api';
-import { buildContest, buildContestSportEvent, myContestEntriesData } from './test/contest-admin-fixtures';
+import { buildContest, buildContestSportEvent, myContestEntriesData } from '../test/contest-admin-fixtures';
 import { CurrentContestList } from './current-contest-list';
 
 const CLOSES = '2026-04-10T12:00:00.000Z';

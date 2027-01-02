@@ -318,7 +318,7 @@ describe('ContestRepository', () => {
       expect(statementCounts(statements)).toEqual([['SELECT contests', 1]]);
       expect(statements.map(({ sql }) => sql).join()).not.toMatch(/"sport_events"|"contest_entries"|"contest_entry_/);
       expect(result).toEqual({
-        contestType: ContestType.TIERED,
+        typeDefinition: typeDefinitionOf(ContestType.TIERED),
         drawnAt: undefined,
         squaresGame: undefined,
         coveredSlots: stored.coveredSlots.map(({ seasonSlotId, sportEventId, status, startsAt, locksAt, playOrder }) => ({ seasonSlotId, sportEventId, status, startsAt, locksAt, playOrder })),
@@ -765,7 +765,7 @@ describe('ContestRepository', () => {
     const { result, sql } = await selectsOf(() => repos().contests.findOpenWindowsByLeague(league.id));
 
     expect(result).toEqual([{
-      id: open.id, name: 'Open', status: ContestStatus.OPEN, contestType: whole.contestType,
+      id: open.id, name: 'Open', status: ContestStatus.OPEN, typeDefinition: whole.typeDefinition,
       leagueStatus: whole.leagueStatus, drawnAt: undefined, squaresGame: undefined, sportEventIds: [event.id],
       coveredSlots: whole.coveredSlots.map(({ seasonSlotId, sportEventId, status, locksAt }) => ({ seasonSlotId, sportEventId, status, locksAt })),
     }]);

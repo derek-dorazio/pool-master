@@ -85,9 +85,9 @@ import {
   AdminOverrideFact,
   FactCalculation,
   type AdminFactSource,
-  type ContestType,
   isEventReleased,
   VALUATION_FACTS,
+  type ContestTypeDefinition,
 } from '@poolmaster/shared/domain';
 import { notInFieldError } from './errors';
 import { decideAdminEntry, type AdminEntryDecision, type AdminOverrideEntries } from '../admin-overrides/admin-entry';
@@ -208,7 +208,7 @@ export interface SlotSetChoice { seasonSlotId: string; setKind?: TierSetKind }
 export interface SeasonPoolRequest {
   sportEventId: string;
   coveredSlotDefinitionIds: readonly string[];
-  contestType: ContestType;
+  typeDefinition: Pick<ContestTypeDefinition, 'picksBy'>;
 }
 
 /**
@@ -253,7 +253,7 @@ export async function seasonPoolValues<Request extends SeasonPoolRequest>(
     const set = slot === undefined ? undefined : sets.get(slot.id);
     // No set to pick from: the pool holds no value at all.
     if (set === undefined) return { request, valued: false, unvaluedParticipantIds: [], outsideSeasonParticipantIds: [] };
-    return { request, ...seasonPoolOf({ seasonTeamIds: teamsBySeason.get(set.sportLeagueSeasonId) ?? [], rows: set.rows }, request.contestType) };
+    return { request, ...seasonPoolOf({ seasonTeamIds: teamsBySeason.get(set.sportLeagueSeasonId) ?? [], rows: set.rows }, request.typeDefinition) };
   });
 }
 

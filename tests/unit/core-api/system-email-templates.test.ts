@@ -1350,3 +1350,44 @@ describe('the root admins\' automatic Re-settle email', () => {
     expect(notComplete.text).not.toContain('Contests on the slot');
   });
 });
+
+describe('the root admin event emails read their words from the display strings', () => {
+  const draft = EMAIL_TEMPLATE_FIXTURES.EVENT_STILL_DRAFT;
+  const resettled = EMAIL_TEMPLATE_FIXTURES.SLOT_RESETTLED_AUTOMATICALLY;
+
+  it.each([
+    { daysLeft: 1, stillNeeded: ['its prices have not been assigned'] },
+    { daysLeft: 6, stillNeeded: [] },
+  ])('writes the Still in draft email with $daysLeft day(s) left and $stillNeeded.length thing(s) needed in the display strings\' words', ({ daysLeft, stillNeeded }) => {
+    const data = { ...draft, daysLeft, stillNeeded };
+    const message = renderSystemEmailTemplate('EVENT_STILL_DRAFT', data, UTC);
+    const intro = displayString('email.eventStillDraft.intro', { count: daysLeft, event: data.eventName, day: 'Thu, Apr 8, 2027' });
+    const needed = stillNeeded.length > 0
+      ? `${displayString('email.eventStillDraft.stillNeeded')}:`
+      : displayString('email.eventStillDraft.ready');
+
+    expect(message.subject).toBe(displayString('email.eventStillDraft.subject', { event: data.eventName }));
+    expect(message.html).toContain(displayString('email.eventStillDraft.title'));
+    expect(message.text).toContain(intro);
+    expect(message.text).toContain(needed);
+    expect(message.text).toContain(`${displayString('email.eventStillDraft.openEvent')}: ${data.eventAdminUrl}`);
+  });
+
+  it.each(['RESETTLED', 'CONTESTS_NOT_RESETTLED', 'SLOT_NOT_COMPLETE', 'YEAR_CLOSED'] as const)(
+    'writes the automatic re-settle email for the %s outcome in the display strings\' words',
+    (outcome) => {
+      const message = renderSystemEmailTemplate('SLOT_RESETTLED_AUTOMATICALLY', { ...resettled, outcome }, UTC);
+      const what = displayString('email.slotResettledAutomatically.slotOfEvent', { slot: resettled.slotName, event: resettled.eventName });
+
+      expect(message.subject).toBe(displayString(`email.slotResettledAutomatically.subject_${outcome}`, { what }));
+      expect(message.html).toContain(displayString(`email.slotResettledAutomatically.title_${outcome}`));
+      expect(message.text).toContain(displayString(`email.slotResettledAutomatically.intro_${outcome}`, { what }));
+      expect(message.text).toContain(`${displayString('email.slotResettledAutomatically.contestsOnSlot')}:`);
+      for (const contest of resettled.contests) {
+        const state = displayString(`email.slotResettledAutomatically.state_${contest.state}`);
+        expect(message.text).toContain(`${contest.contestName} (${contest.leagueName}): ${state}`);
+      }
+      expect(message.text).toContain(`${displayString('email.slotResettledAutomatically.openEvent')}: ${resettled.eventAdminUrl}`);
+    },
+  );
+});

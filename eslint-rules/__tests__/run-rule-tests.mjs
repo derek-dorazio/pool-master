@@ -698,36 +698,36 @@ ruleTester.run('no-bare-enum-literals', noBareEnumLiterals, {
 
 ruleTester.run('no-unawaited-send-error', noUnawaitedSendError, {
   valid: [
-    'async function gate(reply) { await sendError(reply, 403, "X", "x"); return; }',
-    'function handler(reply) { return sendError(reply, 404, "X", "x"); }',
-    'const handler = (reply) => sendError(reply, 400, "X", "x");',
-    'async function gate(reply) { const sent = sendError(reply, 403, "X", "x"); await sent; }',
+    'async function gate(reply) { await sendError(reply, "X"); return; }',
+    'function handler(reply) { return sendError(reply, "X"); }',
+    'const handler = (reply) => sendError(reply, "X");',
+    'async function gate(reply) { const sent = sendError(reply, "X"); await sent; }',
     // A different function with a similar name is not this rule's concern.
     'async function gate(reply) { void sendErrorLater(reply); }',
     // The last operand of a sequence is its value.
-    'function handler(reply) { return (log(), sendError(reply, 400, "X", "x")); }',
+    'function handler(reply) { return (log(), sendError(reply, "X")); }',
   ],
   invalid: [
     {
       // The #193 shape: the hook resolves before the reply has finished.
-      code: 'async function gate(reply) { void sendError(reply, 403, "X", "x"); return; }',
+      code: 'async function gate(reply) { void sendError(reply, "X"); return; }',
       errors: [{ messageId: 'unawaitedSendError' }],
     },
     {
-      code: 'async function gate(reply) { sendError(reply, 403, "X", "x"); }',
+      code: 'async function gate(reply) { sendError(reply, "X"); }',
       errors: [{ messageId: 'unawaitedSendError' }],
     },
     {
-      code: 'async function gate(reply) { void errors.sendError(reply, 403, "X", "x"); }',
+      code: 'async function gate(reply) { void errors.sendError(reply, "X"); }',
       errors: [{ messageId: 'unawaitedSendError' }],
     },
     {
       // A cast does not change that the value is thrown away.
-      code: 'async function gate(reply) { void (sendError(reply, 403, "X", "x") as unknown); }',
+      code: 'async function gate(reply) { void (sendError(reply, "X") as unknown); }',
       errors: [{ messageId: 'unawaitedSendError' }],
     },
     {
-      code: 'async function gate(reply) { sendError(reply, 403, "X", "x"), log(); }',
+      code: 'async function gate(reply) { sendError(reply, "X"), log(); }',
       errors: [{ messageId: 'unawaitedSendError' }],
     },
   ],

@@ -44,7 +44,7 @@ import {
 } from '../../support/repo-fakes';
 import { stubInstance } from '../../support/stub-instance';
 import { sportEventPlayOf, sportEventRowOf } from '../../support/sport-event-reads';
-import { withTypeDefinition } from '../../support/contest-type-definitions';
+import { contestTypeDefinitions, withTypeDefinition } from '../../support/contest-type-definitions';
 import { statusOf } from '../../support/api-error-definitions';
 
 // #324 — SelectionService over port fakes.
@@ -328,6 +328,7 @@ function setup(options: SetupOptions = {}) {
   });
   const deps: SelectionServiceDeps = {
     now: () => new Date(),
+    contestTypeDefinitions,
     seasonTeams: { findSeasonTeamIds: jest.fn().mockResolvedValue(options.seasonTeamIds ?? []) },
     contests: fakeContestRepo({
       // Its test slot locked at the event's start as the test has it now (`testSlotsLockedAtEventStart`).
@@ -686,6 +687,14 @@ describe('#324 SelectionService.getSelectionState', () => {
 
     expect(view.selectionGroups.flatMap((group) => group.participants).map((row) => row.price)).toEqual([undefined, undefined, undefined, undefined]);
     expect(view.picks.map((row) => row.price)).toEqual([undefined]);
+  });
+
+  it('reads which teams hold a bracket seat only for a draw that deals them, never for a room whose members pick', async () => {
+    const { service, deps } = setup();
+
+    await service.getSelectionState({ contestId: CONTEST_ID, actorUserId: OWNER_USER_ID });
+
+    expect(deps.field.findSeatedTeams).not.toHaveBeenCalled();
   });
 
   it('sends each golfer\'s salary in a budget room, on its field rows and its pick history', async () => {
