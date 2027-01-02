@@ -16,19 +16,22 @@ import {
 import type { ApiErrorCode } from '@poolmaster/contract';
 import { withSportLeagueCounts, type ProfileUse } from './profile-use';
 
-/** What differs between the two kinds: their words, their error codes and their values' check. */
+/** What differs between the two kinds: their words, their error codes and their values' refusal. */
 export interface ProfileKind<TWrite> {
   /** As a sentence names it: "Tier profile". */
   label: string;
-  codes: { notFound: ApiErrorCode; codeTaken: ApiErrorCode; nameTaken: ApiErrorCode; inUse: ApiErrorCode; invalid: ApiErrorCode };
-  /** Why the values can't be used, or null when they can. */
-  findProblem: (values: TWrite) => string | null;
+  codes: { notFound: ApiErrorCode; codeTaken: ApiErrorCode; nameTaken: ApiErrorCode; inUse: ApiErrorCode };
+  /** The refusal of values that can't be used, or null when they can. */
+  findRefusal: (values: TWrite) => CodedError | null;
 }
 
 export const PLATFORM_TIER_PROFILE_KIND: ProfileKind<PlatformTierProfileWrite> = {
   label: 'Tier profile',
-  codes: { notFound: 'PLATFORM_TIER_PROFILE_NOT_FOUND', codeTaken: 'PLATFORM_TIER_PROFILE_CODE_TAKEN', nameTaken: 'PLATFORM_TIER_PROFILE_NAME_TAKEN', inUse: 'PLATFORM_TIER_PROFILE_IN_USE', invalid: 'PLATFORM_TIER_PROFILE_INVALID' },
-  findProblem: findTierLayoutProblem,
+  codes: { notFound: 'PLATFORM_TIER_PROFILE_NOT_FOUND', codeTaken: 'PLATFORM_TIER_PROFILE_CODE_TAKEN', nameTaken: 'PLATFORM_TIER_PROFILE_NAME_TAKEN', inUse: 'PLATFORM_TIER_PROFILE_IN_USE' },
+  findRefusal: (values) => {
+    const invalid = findTierLayoutProblem(values);
+    return invalid === null ? null : new CodedError('PLATFORM_TIER_PROFILE_INVALID', invalid.problem, { field: invalid.field });
+  },
 };
 
 export interface ProfileServiceDeps<TProfile, TWrite> {
@@ -77,8 +80,8 @@ export class ProfileService<TProfile extends { id: string; code: string; name: s
   }
 
   private assertValid(input: TWrite): void {
-    const problem = this.deps.kind.findProblem(input);
-    if (problem) throw new CodedError(this.deps.kind.codes.invalid, problem);
+    const refusal = this.deps.kind.findRefusal(input);
+    if (refusal) throw refusal;
   }
 
   /** The code's and the name's unique indexes decide, so two writes racing for one get 409, not a 500. */

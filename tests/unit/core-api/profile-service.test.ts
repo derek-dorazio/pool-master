@@ -83,9 +83,9 @@ describe('ProfileService — tier profiles', () => {
     const { service, rows } = tierService();
 
     await expect(service.create({ ...SIX_OF_TEN, lastTier: PlatformTierProfileLastTier.CAPPED }))
-      .rejects.toMatchObject({ code: 'PLATFORM_TIER_PROFILE_INVALID'});
+      .rejects.toMatchObject({ code: 'PLATFORM_TIER_PROFILE_INVALID', details: { field: 'lastTierMax' } });
     await expect(service.create({ ...SIX_OF_TEN, lastTierMax: 12 }))
-      .rejects.toMatchObject({ code: 'PLATFORM_TIER_PROFILE_INVALID'});
+      .rejects.toMatchObject({ code: 'PLATFORM_TIER_PROFILE_INVALID', details: { field: 'lastTierMax' } });
     expect(rows).toEqual([]);
   });
 
@@ -120,7 +120,7 @@ describe('ProfileService — tier profiles', () => {
     const ranges = [{ tierNumber: 1, fromValue: 1, toValue: 1 }, { tierNumber: 2, fromValue: 3, toValue: null }];
 
     await expect(service.create({ code: 'GAPPED', name: 'Gapped', description: 'A profile for this test.', sources: SEED_FIRST, type: TierProfileType.RANGES, ranges }))
-      .rejects.toMatchObject({ code: 'PLATFORM_TIER_PROFILE_INVALID'});
+      .rejects.toMatchObject({ code: 'PLATFORM_TIER_PROFILE_INVALID', details: { field: 'ranges' } });
     expect(rows).toEqual([]);
   });
 

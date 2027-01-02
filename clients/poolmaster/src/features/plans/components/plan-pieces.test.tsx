@@ -14,7 +14,6 @@ const FREE_EMAILS = [
   PlanFeature.EMAIL_CONTEST_OPENED,
   PlanFeature.EMAIL_CONTEST_ENTRY_COMPLETED,
   PlanFeature.EMAIL_CONTEST_RESULTS,
-  PlanFeature.EMAIL_CONTEST_EVENT_CHANGED,
 ];
 const groups = buildPlanFeatureGroups();
 const FREE: PlanCard = {
@@ -56,20 +55,20 @@ describe('PlanCards', () => {
   it('lists everything the lowest plan has: its limits, every contest type, and three or more emails as one counted line', () => {
     inApp(<PlanCards cards={[FREE]} featureGroups={groups} />);
 
-    expect(linesOn(LeaguePlan.FREE)).toEqual(['Up to 20 entries per contest', '1 sports league a year', 'Every contest type', '4 emails', 'Past years']);
+    expect(linesOn(LeaguePlan.FREE)).toEqual(['Up to 20 entries per contest', '1 sports league a year', 'Every contest type', '3 emails', 'Past years']);
   });
 
   it('lists on a higher plan only what the API says it adds, under the plan it is compared with, fewer than three of a group by name', () => {
     inApp(<PlanCards cards={[PRO]} featureGroups={groups} />);
 
     expect(screen.getByTestId('plan-card-PRO-highlights-label')).toHaveTextContent('Everything in Free, plus');
-    expect(linesOn(LeaguePlan.PRO)).toEqual(['Unlimited entries per contest', 'Entry reminder email', 'Standings email', 'League championship']);
+    expect(linesOn(LeaguePlan.PRO)).toEqual(['Unlimited entries per contest', 'Automatic reminder email', 'Standings email', 'League championship']);
   });
 
   it('counts the emails a higher plan adds as more of them', () => {
     inApp(<PlanCards cards={[{ ...PRO, plan: { ...PRO.plan, adds: { ...PRO.plan.adds, caps: [], features: FREE_EMAILS } } }]} featureGroups={groups} />);
 
-    expect(linesOn(LeaguePlan.PRO)).toEqual(['4 more emails']);
+    expect(linesOn(LeaguePlan.PRO)).toEqual(['3 more emails']);
   });
 
   it('draws each kind of action: a mark with no button, a link to its page, and a button that opens what the page holds', () => {

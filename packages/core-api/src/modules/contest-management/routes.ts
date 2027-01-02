@@ -251,14 +251,14 @@ export function contestManagementModule(fastify: FastifyInstance, opts: ContestM
       tags: ['Contest Management'],
       summary: 'Send a contest\'s entry reminder by hand',
       description:
-        'Purpose: a commissioner emails the members of teams that have not entered the contest yet, once (decided 2026-12-29, #4109). It sends the automatic entry reminder\'s email, with a line saying a commissioner sent it, to the people that reminder would tell for the slot whose entries close next: one email to a person however many teams they own. Returns: the send\'s id and how many people it was queued for at the press. The email goes in a background job, which works out who is left again as it runs, so someone who enters in between gets nothing, and a member who turned contest updates off is counted but not emailed. Don\'t use for: the automatic reminders before entries close, which go by themselves, or anything that repeats: each press is one email, and the next waits the hours the platform sets (`manualEntryReminderWaitHours`). Whether a press is allowed now is the contest\'s `entryReminder` on `getContest`, by the same rule. Commissioner only.',
+        'Purpose: a commissioner emails the members of teams that have not entered the contest yet, once (decided 2026-12-29, #4109). It sends the entry reminder email, with a line saying a commissioner sent it, to the people that reminder would tell for the slot whose entries close next: one email to a person however many teams they own. Returns: the send\'s id and how many people it was queued for at the press. The email goes in a background job, which works out who is left again as it runs, so someone who enters in between gets nothing, and a member who turned contest updates off is counted but not emailed. Don\'t use for: the automatic reminders before entries close, which go by themselves, or anything that repeats: each press is one email, and the next waits the hours the platform sets (`manualEntryReminderWaitHours`). Whether a press is allowed now is the contest\'s `entryReminder` on `getContest`, by the same rule. The reminder sent by hand and the automatic ones are two plan features, so a plan can have this one alone. Commissioner only.',
       operationId: 'sendContestEntryReminder',
       response: {
         200: schemaRef('SendContestEntryReminderResponse'),
         401: schemaRef('ErrorEnvelope'),
         403: {
           ...schemaRef('ErrorEnvelope'),
-          description: 'PLAN_FEATURE_NOT_INCLUDED, its `details` a `PlanFeatureRefusalDetails` naming EMAIL_CONTEST_ENTRY_REMINDER: the league\'s plan leaves entry reminders out (root admins too). Also the league access refusals.',
+          description: 'PLAN_FEATURE_NOT_INCLUDED, its `details` a `PlanFeatureRefusalDetails` naming EMAIL_CONTEST_ENTRY_REMINDER_SEND: the league\'s plan leaves the reminder sent by hand out (root admins too). Also the league access refusals.',
         },
         404: {
           ...schemaRef('ErrorEnvelope'),
