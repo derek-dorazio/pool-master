@@ -118,7 +118,7 @@ describe('RootAdminKickoffEntry', () => {
     const [sync, jobs] = expectDefined(applySync.mock.calls[0], 'the Game write');
     expect(sync.rescheduled).toEqual([{ id: 'game-2', scheduledDate: KICKOFF, scheduledDatePrecision: StartPrecision.DATE_TIME }]);
     expect(sync.enterableFacts).toEqual({ source: ADMIN, at: NOW, overrideEffects: [] });
-    expect((jobs ?? []).map((job) => job.type)).not.toContain('REFRESH_SEASON_SLOT_DATES');
+    expect((jobs ?? []).map((job) => job.type)).not.toContain('REFRESH_EVENT_DERIVATIONS');
     expect(derivations.calls).toEqual([{ sportEventId: EVENT_ID, wrote: [EventWrite.GAMES_CHANGED] }]);
     expect(opened.map((each) => each.subject.subjectId)).toEqual(['game-2']);
   });

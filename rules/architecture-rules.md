@@ -526,12 +526,14 @@ holding an event as its write left it passes it in, and no step reads it again.
 - **Actions stay jobs.** The domain events the derivations raise (`SEASON_SLOT_STATUS_CHANGED`,
   `SPORT_EVENT_STATUS_CHANGED`, ...) still queue their actions through the handler map: settling,
   rating, crowning, going live, email. League-wide, cross-contest and provider work is a job too.
-- **In transition.** A root admin's bracket write (`SportEventBracketService`) writes each new
-  Game's lock in its insert (`gameLockOf`, the owner `refreshEventLocks` also uses, #3376), but
+- **In transition.** A bracket write (`SportEventBracketService`) writes each new
+  Game's lock in its insert (`gameLockOf`, the owner `refreshHeldEventLocks` also uses, #3376), but
   still dates its slots, works out its slot locks and tiebreaker games, and moves the locks of
-  Games it re-times, by job (`SPORT_EVENT_BRACKET_WRITTEN`): those are writes per round, which the
-  request budget cannot hold; #2833 owns them. No status is moved by a job:
-  #3119 dropped the status refresh job types.
+  Games it re-times, by one job (`SPORT_EVENT_BRACKET_WRITTEN`, `REFRESH_EVENT_DERIVATIONS`), which
+  calls `EventDerivations` as every other writer does (#4550): those are writes per round, which the
+  request budget cannot hold; #2833 owns them. This one job also
+  brings the event's statuses up to date, through `EventDerivations`; no other job does (#3119
+  dropped the status refresh job types).
 
 ### Status bubbles up in the writer's unit of work
 
@@ -578,7 +580,7 @@ owner, all in the writer's unit of work (*Derived facts are not follow-ups*):
   other way to set an event's status: `/transition` is gone, and an event follows its slots.
 - **Season slot → contests**: a contest's window closes at its first covered slot's lock
   (`cutoffTiming`'s `FIRST_COVERED_GAME`: the earliest lock of the slots it covers on the event,
-  #3078), never at a status. No status change queues `ACTIVATE_EVENT_CONTESTS`: the lock-time job
+  #3078), never at a status. No status change queues `ACTIVATE_EVENT_CONTESTS`: the lock-time writer
   says `CONTEST_LOCKS_MOVED` when it sets or moves a lock, naming each lock written beside the one it
   replaced, and the go-live job then times itself for the next lock; a moved lock that had a value
   also tells the contests whose closing time it moved (#3440). A contest on a later slot of an event already under way still takes entries until

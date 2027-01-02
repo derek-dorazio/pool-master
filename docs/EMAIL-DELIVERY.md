@@ -754,7 +754,7 @@ Its subject names the slot and its new game, so a later replacement is told agai
 
 The same email tells a contest that its entries close at a new time (kind `LOCK_MOVED`, #3440).
 Entries close at the contest's lock (#3078), and a lock follows its start until it passes. When the
-lock-time job moves a lock that already had a value (`CONTEST_LOCKS_MOVED`, which names each lock
+lock-time writer moves a lock that already had a value (`CONTEST_LOCKS_MOVED`, which names each lock
 written beside the one it replaced), each open or live contest on the event gets one job per pick
 window whose closing time moved and is still ahead: the contest's one window, or for a contest
 picked week by week, that week's ("New Week 5 deadline: Office Pick'em"). A lock set for the first
