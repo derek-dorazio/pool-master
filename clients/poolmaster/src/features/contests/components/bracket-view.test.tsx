@@ -153,6 +153,23 @@ describe('BracketView on a phone', () => {
     expect(within(screen.getByTestId('bracket-game-1-2')).getAllByRole('radio')).toHaveLength(2);
   });
 
+  it('says on the line why the API refuses a team, and takes no press on it', () => {
+    const games = emptyBracketGames().map((game) => ({
+      ...game,
+      sides: game.sides.map((side) => (side.predictedTeam?.sportEventParticipantId === TEAMS.vermont.sportEventParticipantId
+        ? { ...side, pickRefusal: 'TEAM_WITHDRAWN' as const }
+        : side)),
+    }));
+    const choose = vi.fn();
+    renderView(beforeStart(games), trialMode(choose));
+
+    const vermont = screen.getByTestId(`bracket-game-1-1-team-${TEAMS.vermont.sportEventParticipantId}`);
+    expect(vermont).toHaveTextContent('Withdrawn');
+    expect(vermont).toHaveAccessibleDescription('Withdrawn');
+    fireEvent.click(vermont);
+    expect(choose).not.toHaveBeenCalled();
+  });
+
   it('holds every pick while the page says a press cannot be taken', () => {
     const choose = vi.fn();
     renderView(beforeStart(emptyBracketGames()), trialMode(choose, true));
