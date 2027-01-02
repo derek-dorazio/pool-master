@@ -211,6 +211,11 @@ export const enUS = {
     LeagueDeleteRefusal: {
       LEAGUE_ACTIVE: 'Inactivate the league first.',
     },
+    SlotWindowRefusal: {
+      CHAMPIONSHIP_YEAR_CLOSED: 'Its championship year is over, so its window is locked.',
+      SEASON_SLOT_TAKES_NO_WINDOW: 'It is not placed by a date window.',
+      SEASON_SLOT_WINDOW_LOCKED: 'It has finished, so its window is locked.',
+    },
     SquadChangeRefusal: {
       SQUAD_INACTIVE: 'This team is inactive, so it takes no changes until an owner joins it again.',
     },

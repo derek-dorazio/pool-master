@@ -155,7 +155,8 @@ export class SportLeaguePageService {
       this.deps.reader.readYearClosedSeasonIds(seasons.map((season) => season.id)),
     ]);
     // An event deleted after the Seasons were read leaves its slots free in this answer.
-    const gone = eventIds.filter((id) => !events.some((event) => event.id === id));
+    const readEventIds = new Set(events.map((event) => event.id));
+    const gone = eventIds.filter((id) => !readEventIds.has(id));
     if (gone.length > 0) this.deps.logger.warn({ sportLeagueId, sportEventIds: gone }, 'sportLeague.seasons.coveringEventGone');
     const slots = seasons.flatMap((season) => season.phases.flatMap((phase) => phase.competitions.flatMap((competition) => competition.slots))
       .map((slot) => ({ ...slot, yearClosed: closedSeasonIds.has(season.id) })));
@@ -168,7 +169,7 @@ export class SportLeaguePageService {
         openFindingCount: findings.bySportEvent.get(event.id) ?? 0,
       }])),
       openFindingsBySlot: findings.bySeasonSlot,
-      slotStatusMoves: new Map(slots.map((slot) => [slot.id, offeredSlotStatusMoves(slot.status, { playedByEvent: events.some((event) => event.id === slot.sportEventId), yearClosed: slot.yearClosed })])),
+      slotStatusMoves: new Map(slots.map((slot) => [slot.id, offeredSlotStatusMoves(slot.status, { playedByEvent: slot.sportEventId !== null && readEventIds.has(slot.sportEventId), yearClosed: slot.yearClosed })])),
       windowRefusals: new Map(slots.map((slot) => [slot.id, slotWindowRefusalOf(slot)])),
     };
   }

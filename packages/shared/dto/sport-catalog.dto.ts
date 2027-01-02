@@ -60,9 +60,9 @@ import {
   AdminOverrideFact,
   FieldOrderBasis,
   ReleaseCheckKey, ScoringFamily,
-  PricingProfile,
+  PricingProfile, SlotWindowRefusal,
 } from '@poolmaster/contract';
-import { ADMIN_SLOT_STATUS_TARGETS, SLOT_WINDOW_REFUSALS } from '../domain/slot-status';
+import { ADMIN_SLOT_STATUS_TARGETS } from '../domain/slot-status';
 import { AUTO_RELEASE_DAYS_RANGE } from '../domain/release-checks';
 import { STRANDED_CLUTCH_CARDS_NAMED } from '../domain/clutch-card';
 import { DateTimeSchema, EVENT_NAME_FIELDS } from './common.dto';
@@ -770,7 +770,7 @@ const SportLeagueSeasonCompetitionSlotDtoSchema = SportLeagueSeasonSlotDtoSchema
   sportEventId: z.uuid().nullable().describe('The event covering it; null while it is free, as a test slot is before its test event is made on it.'),
   placedByWindow: z.boolean().describe('Whether the league\'s selected provider places its games by date window (DATE_WINDOW).'),
   placedByConfirmedGames: z.boolean().describe('Whether the league\'s selected provider places its games by confirmation (REST_OF_PHASE, #2349): a root admin confirms them through getSeasonSlotGames and setSeasonSlotGames (#2375).'),
-  windowRefusal: z.enum(SLOT_WINDOW_REFUSALS).nullable().describe('Why its date window cannot be set now, the code setSeasonSlotWindow refuses with (#4053): CHAMPIONSHIP_YEAR_CLOSED once its championship year is closing or settled; SEASON_SLOT_TAKES_NO_WINDOW when it is not placed by date window (placedByWindow); SEASON_SLOT_WINDOW_LOCKED once it has completed. Null when it can be set to a window that is right in itself: one that ends before it starts, or overlaps another of its competition, is refused whatever the slot. (Admin-only: operational detail no member surface reads.)'),
+  windowRefusal: z.enum(SlotWindowRefusal).nullable().describe('Why its date window cannot be set now, the code setSeasonSlotWindow refuses with (#4053): CHAMPIONSHIP_YEAR_CLOSED once its championship year is closing or settled; SEASON_SLOT_TAKES_NO_WINDOW when it is not placed by date window (placedByWindow); SEASON_SLOT_WINDOW_LOCKED once it has completed. Null when it can be set to a window that is right in itself: one that ends before it starts, or overlaps another of its competition, is refused whatever the slot. (Admin-only: operational detail no member surface reads.)'),
   needsDates: z.boolean().describe('Whether it still needs its dates (#1924): placed by date window, with no window or only a tentative one, in a Season the sync reads (the current one or a later one).'),
   bracketSeatCount: z.number().int().min(0).describe('How many bracket seats it has this Season (#2053); 0 for a slot whose bracket has none. A slot with seats has them set through setSeasonSlotBracketSeats.'),
   event: SeasonSlotEventDtoSchema.nullable().describe('The event covering it (#3409), the same event as sportEventId; null while it is free.'),

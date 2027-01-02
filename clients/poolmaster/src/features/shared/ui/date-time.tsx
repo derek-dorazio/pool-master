@@ -33,6 +33,9 @@ export function DateDisplay({
   return <span className={tone === "default" ? "text-foreground" : undefined}>{formatted}</span>;
 }
 
+/** A year box without a last date takes six digits in Chrome, so a time typed straight after the date would run into the year. */
+const LAST_TYPED = "9999-12-31T23:59";
+
 type DateTimeFieldProps = Unstyled<Omit<ComponentProps<"input">, "type">> & {
   /** The zone the wall clock is in, where it is not the member's own: a league's, from the API. */
   timeZone?: string;
@@ -49,7 +52,7 @@ export function DateTimeField({ timeZone, ...props }: DateTimeFieldProps) {
   const preferences = useDisplayPreferences();
   return (
     <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-      <InputFrame className="flex-1" type="datetime-local" {...props} />
+      <InputFrame className="flex-1" max={LAST_TYPED} type="datetime-local" {...props} />
       <span className="shrink-0 text-sm text-muted-foreground">{timeZoneGenericName(timeZone === undefined ? preferences : { ...preferences, timeZone })}</span>
     </div>
   );

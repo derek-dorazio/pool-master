@@ -3,7 +3,7 @@
  * status from its slots. Pure, so the refresh jobs and their tests read the same rule.
  */
 
-import { MatchStatus, SeasonSlotStatus, SlotWindowStatus, SportEventStatus, ScoringFamily } from '@poolmaster/contract';
+import { MatchStatus, SeasonSlotStatus, SlotWindowRefusal, SlotWindowStatus, SportEventStatus, ScoringFamily } from '@poolmaster/contract';
 import { DAY_MS, MINUTE_MS } from './durations';
 import { isMatchDecided, isMatchUnplayed } from './match-status';
 import { DAY_ONLY_SLOT_STARTED_STATUSES, SPORT_EVENT_STATUS_MOVES } from './sport-event-status';
@@ -250,10 +250,6 @@ export function offeredSlotStatusMoves(status: SeasonSlotStatus, { playedByEvent
   return yearClosed || !playedByEvent ? [] : adminSlotStatusMoves(status, { playedByEvent });
 }
 
-/** Why a slot's date window cannot be set now: each the API error code its refusal sends. */
-export const SLOT_WINDOW_REFUSALS = ['CHAMPIONSHIP_YEAR_CLOSED', 'SEASON_SLOT_TAKES_NO_WINDOW', 'SEASON_SLOT_WINDOW_LOCKED'] as const;
-export type SlotWindowRefusal = (typeof SLOT_WINDOW_REFUSALS)[number];
-
 /**
  * Why a root admin cannot set a slot's date window now, or null when they can: the one rule of the
  * write and of every read that offers it (#4053). Its championship year is closing or settled, its
@@ -261,9 +257,9 @@ export type SlotWindowRefusal = (typeof SLOT_WINDOW_REFUSALS)[number];
  * games by its window on every run, so moving a finished one's could unplace its played games.
  */
 export function slotWindowRefusalOf({ placedByWindow, status, yearClosed }: { placedByWindow: boolean; status: SeasonSlotStatus; yearClosed: boolean }): SlotWindowRefusal | null {
-  if (yearClosed) return 'CHAMPIONSHIP_YEAR_CLOSED';
-  if (!placedByWindow) return 'SEASON_SLOT_TAKES_NO_WINDOW';
-  return status === SeasonSlotStatus.COMPLETED ? 'SEASON_SLOT_WINDOW_LOCKED' : null;
+  if (yearClosed) return SlotWindowRefusal.CHAMPIONSHIP_YEAR_CLOSED;
+  if (!placedByWindow) return SlotWindowRefusal.SEASON_SLOT_TAKES_NO_WINDOW;
+  return status === SeasonSlotStatus.COMPLETED ? SlotWindowRefusal.SEASON_SLOT_WINDOW_LOCKED : null;
 }
 
 /** Why a Re-settle of the slot is refused, or null when it is allowed. */

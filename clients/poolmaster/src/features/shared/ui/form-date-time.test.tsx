@@ -83,6 +83,21 @@ describe("a form's date and time field", () => {
     expect(box()).toHaveValue(toShown(typed));
   });
 
+  it("keeps a time the clocks skip as it was typed until the save moves it", () => {
+    show();
+
+    type("2027-03-14T02:30");
+    fireEvent.blur(box());
+
+    expect(box()).toHaveValue("2027-03-14T02:30");
+  });
+
+  it("holds the year to four digits, so a time typed straight after the date does not run into it", () => {
+    show();
+
+    expect(box()).toHaveAttribute("max", "9999-12-31T23:59");
+  });
+
   it("sends nothing for a blank box: no value where the API takes none, and null where it takes null", async () => {
     const send = show({ values: { endsAt: "2027-12-21T12:00:00.000Z", publishedAt: "2027-12-01T12:00:00.000Z" } });
 

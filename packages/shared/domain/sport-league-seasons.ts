@@ -8,8 +8,8 @@
 import { DAY_MS } from './durations';
 import { compareSlotDefinitions } from './sport-league-structure';
 import { latestStart, type StartWithPrecision } from './slot-matching';
-import { compareByEnumOrder, LeaguePhaseOrder, SlotKind, SlotWindowStatus, SyncSeasonState, type AutoReleaseCheckOutcome, type EventName, type LeaguePhase, type SportEventStatus, type SeasonCompetitionStatus, SeasonScheduleState, type SeasonSlotStatus, type SeriesFormat, type SlotPairing, type StartPrecision } from '@poolmaster/contract';
-import type { AdminSlotStatusTarget, SlotWindowRefusal } from './slot-status';
+import { compareByEnumOrder, LeaguePhaseOrder, SlotKind, SlotWindowStatus, SyncSeasonState, type AutoReleaseCheckOutcome, type EventName, type LeaguePhase, type SportEventStatus, type SeasonCompetitionStatus, SeasonScheduleState, type SeasonSlotStatus, type SeriesFormat, type SlotPairing, type SlotWindowRefusal, type StartPrecision } from '@poolmaster/contract';
+import type { AdminSlotStatusTarget } from './slot-status';
 
 /** A provider's own id for a Season: how the sync asks that feed for it. */
 export interface SportLeagueSeasonProviderMapping {
