@@ -13,8 +13,6 @@ export type PlanCardAction =
   | { kind: 'mark'; words: string; isCurrent?: boolean; testId: string }
   /** A page to go to. `state` is the router's. */
   | { kind: 'goes'; label: string; to: LinkProps['to']; state?: unknown; testId: string }
-  /** Something the page opens, such as its question about the move. `isMain` is the gold button; `isHeld` while a move is being saved. */
-  | { kind: 'opens'; label: string; opens: () => void; isMain: boolean; isHeld: boolean; testId: string }
   /** The move itself, which asks first. `isMain` is the gold button; `refusal` is why the API says the league takes no move now. */
   | { kind: 'moves'; label: string; action: PlanMove; isMain: boolean; refusal: StatedRefusal | null; testId: string };
 
@@ -57,10 +55,8 @@ function CardAction({ action }: { action: PlanCardAction }) {
       return <Row><Chip data-testid={action.testId} tone={action.isCurrent ? 'active' : undefined}>{action.words}</Chip></Row>;
     case 'goes':
       return <LinkButton data-testid={action.testId} state={action.state} to={action.to}>{action.label}</LinkButton>;
-    case 'opens':
-      return <Button data-testid={action.testId} disabled={action.isHeld} onClick={action.opens} variant={action.isMain ? 'primary' : 'secondary'}>{action.label}</Button>;
     case 'moves':
-      return <Button action={action.action} data-testid={action.testId} refusal={action.refusal} variant={action.isMain ? 'primary' : 'secondary'}>{action.label}</Button>;
+      return <Button action={action.action} data-testid={action.testId} placement={{ width: 'full' }} refusal={action.refusal} variant={action.isMain ? 'primary' : 'secondary'}>{action.label}</Button>;
   }
 }
 
