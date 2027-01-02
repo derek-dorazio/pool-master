@@ -131,4 +131,51 @@ describe("the keyboard's place when section rows lose a row", () => {
     rerender(rows(["Ann"]));
     expect(document.body).toHaveFocus();
   });
+
+  it("goes past a neighbour that left at the same moment", () => {
+    const { rerender } = render(rows(OWNERS));
+    screen.getByRole("button", { name: "Remove Ann" }).focus();
+
+    rerender(rows(["Cy"]));
+
+    expect(screen.getByRole("button", { name: "Remove Cy" })).toHaveFocus();
+  });
+
+  it("goes past a button that is off to one that can be used", () => {
+    const withEdit = (names: readonly string[]) => (
+      <MemoryRouter>
+        <SectionRows>
+          {names.map((name) => (
+            <SectionRow aside={<><button disabled type="button">{`Edit ${name}`}</button><button type="button">{`Remove ${name}`}</button></>} key={name} name={name} />
+          ))}
+        </SectionRows>
+      </MemoryRouter>
+    );
+    const { rerender } = render(withEdit(OWNERS));
+    screen.getByRole("button", { name: "Remove Ann" }).focus();
+
+    rerender(withEdit(["Bo", "Cy"]));
+
+    expect(screen.getByRole("button", { name: "Remove Bo" })).toHaveFocus();
+  });
+
+  it("stays on a row's link, not its menu, when the rows are read again or another row leaves", () => {
+    const withLink = (names: readonly string[]) => (
+      <MemoryRouter>
+        <SectionRows>
+          {names.map((name) => (
+            <SectionRow aside={<><a href={`/${name}`}>{`Open ${name}`}</a><RowActionsMenu actions={[actionOf.opens({ label: "Remove", opens: () => undefined })]} label={`Actions for ${name}`} /></>} key={name} name={name} />
+          ))}
+        </SectionRows>
+      </MemoryRouter>
+    );
+    const { rerender } = render(withLink(OWNERS));
+    screen.getByRole("link", { name: "Open Bo" }).focus();
+
+    rerender(withLink(OWNERS));
+    expect(screen.getByRole("link", { name: "Open Bo" })).toHaveFocus();
+
+    rerender(withLink(["Bo", "Cy"]));
+    expect(screen.getByRole("link", { name: "Open Bo" })).toHaveFocus();
+  });
 });
