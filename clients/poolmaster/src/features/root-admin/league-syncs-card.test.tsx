@@ -24,7 +24,7 @@ const mocks = vi.hoisted(() => ({
 bindApiMocks(mocks);
 
 function sync(kind: SportLeagueSyncDto['kind'], overrides: Partial<SportLeagueSyncDto> = {}): SportLeagueSyncDto {
-  return { kind, health: 'OK', mode: 'SCHEDULE', offReason: null, providerName: 'BALLDONTLIE', action: kind === 'EVENTS' ? 'SYNC_NOW' : null, expectedGapMinutes: null, documentDownloads: [], lastRun: null, ...overrides };
+  return { kind, health: 'OK', mode: 'SCHEDULE', offReason: null, providerName: 'BALLDONTLIE', action: kind === 'EVENTS' ? 'SYNC_NOW' : null, expectedGapMinutes: null, documentDownload: null, lastRun: null, ...overrides };
 }
 
 const SYNCED: SportLeagueSyncListResponse = {
@@ -36,7 +36,7 @@ const NOT_SYNCED: SportLeagueSyncListResponse = { provider: null, syncs: [sync('
 const ON_LOAD = { mode: 'ON_LOAD', providerName: 'Poolmaster', action: 'LOAD_DOCUMENT' } as const;
 const LOADED: SportLeagueSyncListResponse = {
   provider: { providerId: 'provider-2', providerLeagueId: 'provider-league-2', name: 'Poolmaster', loadExpectations: [{ syncKind: 'EVENTS', expectedGapMinutes: 30 }, { syncKind: 'ROSTER', expectedGapMinutes: 1440 }], offersIdentityMappings: true },
-  syncs: [sync('EVENTS', { ...ON_LOAD, expectedGapMinutes: 30, documentDownloads: ['LAST_LOADED'] }), sync('FIELD', ON_LOAD), sync('SCORES', ON_LOAD)],
+  syncs: [sync('EVENTS', { ...ON_LOAD, expectedGapMinutes: 30, documentDownload: 'LAST_LOADED' }), sync('FIELD', ON_LOAD), sync('SCORES', ON_LOAD)],
 };
 
 const OTHER_FEED = { providerLeagueId: '00000000-0000-4000-8000-0000000000d1', providerLeagueName: 'NBA', providerName: 'Other Feed', remapTarget: true };
