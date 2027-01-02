@@ -103,6 +103,11 @@ const OUTCOME_MARK: Record<PickOutcome, TeamLineMark> = {
   [PickOutcome.BUSTED]: "wrong",
 };
 
+/** A date, a time or a figure: read at a glance, so it stays on one line while the words around it wrap. */
+function Unbroken({ children }: { children: ReactNode }) {
+  return <span className="whitespace-nowrap" data-unbroken="">{children}</span>;
+}
+
 type FactValueProps = {
   fact: Fact;
   /** A name in a place of fixed width: cut short to one line, whole on hover and to a screen reader. */
@@ -148,7 +153,7 @@ export function AlignedFactValue({ align, fact, isOneLine = false, linkProps, te
       return (
         <>
           {fact.label}{" "}
-          {fact.shows === "month" ? formatMonthYearDisplay(fact.value, preferences) : <DateDisplay tone="inherit" value={fact.value} />}
+          <Unbroken>{fact.shows === "month" ? formatMonthYearDisplay(fact.value, preferences) : <DateDisplay tone="inherit" value={fact.value} />}</Unbroken>
         </>
       );
     case "timeUntil":
@@ -156,18 +161,20 @@ export function AlignedFactValue({ align, fact, isOneLine = false, linkProps, te
     case "boolean":
       return fact.value === null ? null : displayString(fact.value ? "page.shared.factYes" : "page.shared.factNo");
     case "date":
-    case "datetime":
-      return formatFactDate(fact.value, { format: fact.format ?? "words", isLinedUp, withTime: fact.kind === "datetime" }, preferences) || fact.blank;
+    case "datetime": {
+      const date = formatFactDate(fact.value, { format: fact.format ?? "words", isLinedUp, withTime: fact.kind === "datetime" }, preferences);
+      return date ? <Unbroken>{date}</Unbroken> : fact.blank;
+    }
     case "dateRange": {
       const { blank, format = "words", value } = fact;
       if (!value?.start && !value?.end) return blank;
       const end = (date: string | null) => formatFactDate(date, { format, isLinedUp, withTime: false }, preferences) || "…";
-      return `${end(value.start)} – ${end(value.end)}`;
+      return <><Unbroken>{end(value.start)}</Unbroken> – <Unbroken>{end(value.end)}</Unbroken></>;
     }
     case "status":
       return fact.value === null ? null : <EnumBadge enum={fact.enumName} testId={testId} value={fact.value} />;
     case "figure":
-      return <Text data-testid={testId} size="inherit" weight="semibold">{fact.text ?? NOTHING_YET}</Text>;
+      return <Unbroken><Text data-testid={testId} size="inherit" weight="semibold">{fact.text ?? NOTHING_YET}</Text></Unbroken>;
     case "team":
       return fact.name === null ? <span data-testid={testId}>{NOTHING_YET}</span> : (
         // One width, so every row's line ends at the same place and a long name is cut short.

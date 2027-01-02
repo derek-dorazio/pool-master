@@ -1,6 +1,6 @@
 import type { StoryObj } from "@storybook/react-vite";
 import type { ColumnDef } from "@tanstack/react-table";
-import { ContestStatus, ContestStatusOrder, LeaguePlan, LeaguePlanOrder, PickOutcome } from "@poolmaster/contract";
+import { ContestStatus, ContestStatusOrder, InvitationState, LeaguePlan, LeaguePlanOrder, PickOutcome } from "@poolmaster/contract";
 import { enumLabel } from "@poolmaster/contract/display-strings";
 import { LinkButton } from "./button";
 import { DataGrid } from "./data-grid";
@@ -199,4 +199,34 @@ export const EnumInWords: StoryObj = {
       rowNoun="page.shared.gridRowLeague"
     />
   ),
+};
+
+type SentInvite = { id: string; email: string; status: InvitationState; sentBy: string; sentAt: string; expires: string };
+
+const SENT_INVITES: SentInvite[] = [
+  { id: "1", email: "jordan.whitfield@example.com", status: InvitationState.PENDING, sentBy: "Sam Rivera", sentAt: "2027-01-01T17:00:00.000Z", expires: "2027-01-31T17:00:00.000Z" },
+  { id: "2", email: "casey@example.com", status: InvitationState.EXPIRED, sentBy: "Al Oh", sentAt: "2026-11-09T17:00:00.000Z", expires: "2026-12-09T17:00:00.000Z" },
+];
+
+const SENT_INVITE_COLUMNS: ColumnDef<SentInvite>[] = [
+  { accessorKey: "email", header: "Invited", meta: { type: { kind: "name" } } },
+  { accessorKey: "status", header: "Status", meta: { type: { kind: "status", enumName: "InvitationState" } } },
+  { accessorKey: "sentBy", header: "Sent by", meta: { type: { kind: "text", detail: ({ sentAt }) => ({ kind: "date", value: sentAt }) } } },
+  { accessorKey: "expires", header: "Expires", meta: { type: { kind: "date", direction: "future" } } },
+];
+
+/** A date in the line under a text, at phone width: the date stays on one line, and the words around it wrap. */
+export const DateUnderATextOnAPhone: Story = {
+  render: () => (
+    <DataGrid
+      columns={SENT_INVITE_COLUMNS}
+      data={SENT_INVITES}
+      emptyMessage="No invites."
+      getRowId={(invite) => invite.id}
+      rowActions={(invite) => <RowActionsMenu actions={[actionOf.goes({ label: "Open", to: `/invites/${invite.id}` })]} label={`Actions for ${invite.email}`} />}
+      rowNoun="page.shared.gridRowInvite"
+      showColumnFilters={false}
+    />
+  ),
+  globals: { viewport: { value: "phone", isRotated: false } },
 };
