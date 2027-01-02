@@ -253,7 +253,7 @@ export function squadsModule(fastify: FastifyInstance, opts: SquadsModuleOptions
       tags: ['Squads'],
       summary: 'Invite a co-owner by email',
       description:
-        'Starts the co-owner invite flow for a squad. Existing PoolMaster users outside the league may be provisioned immediately; current league members are rejected. An inactive league refuses with 409 `LEAGUE_INACTIVE`. Active squad owners, league commissioners, and root admins may start this flow.',
+        'Invites an email address to co-own a squad and emails it the link to accept. The invitation is PENDING until it is accepted, whether or not the address has an account. A current league member\'s address is refused with 409 `SQUAD_OWNER_INVITATION_LEAGUE_MEMBER_CONFLICT`. An inactive league refuses with 409 `LEAGUE_INACTIVE`. Active squad owners, league commissioners, and root admins may start this flow.',
       operationId: 'createSquadOwnerInvitation',
       body: schemaRef('CreateSquadOwnerInvitationRequest'),
       response: {
@@ -274,7 +274,7 @@ export function squadsModule(fastify: FastifyInstance, opts: SquadsModuleOptions
       tags: ['Squads'],
       summary: 'Replace an active squad owner',
       description:
-        'Guided replacement flow that removes the selected current owner (ending their squad and league membership, as removing an owner does) and starts the same co-owner invite/provisioning flow for the replacement email. Refused when the owner being replaced is the league\'s last active commissioner, and in an inactive league (409 `LEAGUE_INACTIVE`). A squad owner may replace a co-owner; a league commissioner or root admin may also replace a squad\'s only owner, and the squad stays active for the replacement.',
+        'Guided replacement flow that removes the selected current owner (ending their squad and league membership, as removing an owner does) and invites the replacement\'s email address as `createSquadOwnerInvitation` does: PENDING until accepted through the emailed link. Refused when the owner being replaced is the league\'s last active commissioner, and in an inactive league (409 `LEAGUE_INACTIVE`). A squad owner may replace a co-owner; a league commissioner or root admin may also replace a squad\'s only owner, and the squad stays active for the replacement.',
       operationId: 'replaceSquadOwner',
       body: schemaRef('ReplaceSquadOwnerRequest'),
       response: {

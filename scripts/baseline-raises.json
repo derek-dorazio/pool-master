@@ -6197,6 +6197,18 @@
       "key": "EntryReminderSendError",
       "now": 0,
       "reason": "retired by #4456"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "SQUAD_OWNER_ADDED",
+      "now": 0,
+      "reason": "retired by #4627"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "SquadOwnerInvitationCreatedIn",
+      "now": 0,
+      "reason": "retired by #4627"
     }
   ]
 }

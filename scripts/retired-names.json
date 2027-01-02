@@ -1008,7 +1008,9 @@
     "EmailUnsubscribeLinkInvalidError": "epic #4437: #4456: CodedError with its code's ApiErrorDefinition",
     "SystemEmailNotSentError": "epic #4437: #4456: CodedError with its code's ApiErrorDefinition",
     "SystemEmailRequesterNotFoundError": "epic #4437: #4456: CodedError with its code's ApiErrorDefinition",
-    "EntryReminderSendError": "epic #4437: #4456: CodedError with its code's ApiErrorDefinition"
+    "EntryReminderSendError": "epic #4437: #4456: CodedError with its code's ApiErrorDefinition",
+    "SQUAD_OWNER_ADDED": "epic #4627: #4627: SQUAD_OWNER_INVITE, the one co-owner email",
+    "SquadOwnerInvitationCreatedIn": "epic #4627: #4627: SQUAD_OWNER_INVITATION_INITIAL_STATUS"
   },
   "ROUND_NAMES_FROM_FINAL": 0,
   "roundLabel": 0,
@@ -2017,5 +2019,7 @@
   "EmailUnsubscribeLinkInvalidError": 0,
   "SystemEmailNotSentError": 0,
   "SystemEmailRequesterNotFoundError": 0,
-  "EntryReminderSendError": 0
+  "EntryReminderSendError": 0,
+  "SQUAD_OWNER_ADDED": 0,
+  "SquadOwnerInvitationCreatedIn": 0
 }

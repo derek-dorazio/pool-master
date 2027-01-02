@@ -47,17 +47,7 @@ export const EMAIL_TEMPLATE_DEFINITIONS = {
   },
   [EmailTemplateKey.SQUAD_OWNER_INVITE]: {
     code: EmailTemplateKey.SQUAD_OWNER_INVITE,
-    description: 'Invites someone with no account to co-own a team.',
-    category: EmailCategory.MEMBERSHIP,
-    planFeature: null,
-    settingsSwitch: true,
-    keepsContent: true,
-    sendWithinMs: null,
-    scope: EmailTemplateScope.LEAGUE,
-  },
-  [EmailTemplateKey.SQUAD_OWNER_ADDED]: {
-    code: EmailTemplateKey.SQUAD_OWNER_ADDED,
-    description: 'Tells someone with an account they now own or co-own a team.',
+    description: 'Invites someone to co-own a team, or to own one.',
     category: EmailCategory.MEMBERSHIP,
     planFeature: null,
     settingsSwitch: true,

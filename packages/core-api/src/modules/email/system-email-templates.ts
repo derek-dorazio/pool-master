@@ -56,18 +56,6 @@ export interface SquadOwnerInviteEmailData {
   soleOwner: boolean;
 }
 
-/** B5: someone with an account was made a co-owner of a squad straight away. */
-export interface SquadOwnerAddedEmailData {
-  userName: string;
-  inviterName: string;
-  squadName: string;
-  leagueName: string;
-  leagueCode: string;
-  leagueHomeUrl: string;
-  /** They are the squad's only owner: they replaced its sole owner. */
-  soleOwner: boolean;
-}
-
 export interface ContestEntryCompletedTierSelection {
   tierName: string;
   participantNames: string[];
@@ -724,7 +712,6 @@ export interface SystemEmailTemplateDataByKey {
   LEAGUE_MEMBER_INVITE: LeagueMemberInviteEmailData;
   LEAGUE_JOIN_SUCCESS: LeagueJoinSuccessEmailData;
   SQUAD_OWNER_INVITE: SquadOwnerInviteEmailData;
-  SQUAD_OWNER_ADDED: SquadOwnerAddedEmailData;
   CONTEST_ENTRY_COMPLETED: ContestEntryCompletedEmailData;
   CONTEST_STARTED_SUMMARY: ContestStartedSummaryEmailData;
   CONTEST_ENTRY_REMINDER: ContestEntryReminderEmailData;
@@ -841,7 +828,6 @@ const EMAIL_RENDERERS: EmailRendererRegistry = {
   LEAGUE_MEMBER_INVITE: renderLeagueMemberInviteEmail,
   LEAGUE_JOIN_SUCCESS: renderLeagueJoinSuccessEmail,
   SQUAD_OWNER_INVITE: renderSquadOwnerInviteEmail,
-  SQUAD_OWNER_ADDED: renderSquadOwnerAddedEmail,
   CONTEST_ENTRY_COMPLETED: renderContestEntryCompletedEmail,
   CONTEST_STARTED_SUMMARY: renderContestStartedSummaryEmail,
   CONTEST_ENTRY_REMINDER: renderContestEntryReminderEmail,
@@ -1113,40 +1099,6 @@ function renderSquadOwnerInviteEmail(
       ...shared,
       ...details.map(([label, value]) => `${label}: ${value}`),
       `${accept}: ${data.inviteUrl}`,
-    ],
-  });
-}
-
-function renderSquadOwnerAddedEmail(
-  data: SquadOwnerAddedEmailData,
-  context: EmailRenderContext,
-): SystemEmailMessage {
-  const { language } = context;
-  const addedKey = data.soleOwner ? 'email.squadOwnerAdded.madeOwner' : 'email.squadOwnerAdded.addedCoOwner';
-  const added = displayString(addedKey, { inviter: data.inviterName, team: data.squadName, league: data.leagueName }, language);
-  const shared = data.soleOwner ? [] : [displayString('email.squadOwnerAdded.shared', undefined, language)];
-  const leagueCode = displayString('email.common.leagueCode', undefined, language);
-  const openLeague = displayString('email.common.openLeague', undefined, language);
-  return buildMessage(context, {
-    templateKey: 'SQUAD_OWNER_ADDED',
-    leagueName: data.leagueName,
-    subject: displayString(data.soleOwner ? 'email.squadOwnerAdded.subjectOwn' : 'email.squadOwnerAdded.subjectCoOwn', { team: data.squadName }, language),
-    preheader: added,
-    title: displayString(data.soleOwner ? 'email.squadOwnerAdded.titleOwn' : 'email.squadOwnerAdded.titleCoOwn', undefined, language),
-    bodyBlocks: [
-      paragraph(greeting(data.userName, language, escapeHtml)),
-      paragraph(displayString(addedKey, { inviter: escapeHtml(data.inviterName), team: strong(data.squadName), league: strong(data.leagueName) }, language)),
-      ...shared.map((line) => paragraph(escapeHtml(line))),
-      detailList([[leagueCode, data.leagueCode]]),
-      button(openLeague, data.leagueHomeUrl),
-    ].join(''),
-    textLines: [
-      greeting(data.userName, language),
-      '',
-      added,
-      ...shared,
-      `${leagueCode}: ${data.leagueCode}`,
-      `${openLeague}: ${data.leagueHomeUrl}`,
     ],
   });
 }

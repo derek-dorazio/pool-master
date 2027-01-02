@@ -2,10 +2,9 @@ import type { Prisma, SquadOwnerInvitation as PrismaSquadOwnerInvitation } from 
 import type { SquadOwnerInvitationRepository } from '@poolmaster/shared/db';
 import type {
   SquadOwnerInvitation,
-  SquadOwnerInvitationCreatedIn,
   SquadOwnerInvitationStatusMove,
 } from '@poolmaster/shared/domain';
-import { SquadOwnerInvitationStatus as SharedSquadOwnerInvitationStatus } from '@poolmaster/shared/domain';
+import { SQUAD_OWNER_INVITATION_INITIAL_STATUS, SquadOwnerInvitationStatus as SharedSquadOwnerInvitationStatus } from '@poolmaster/shared/domain';
 import { refusingTakenKeys, UniqueKey, type UniqueIndexKey } from '../core/unique-key-taken';
 import type { ClientFor } from '../composition/model-owners';
 
@@ -73,7 +72,7 @@ export class PrismaSquadOwnerInvitationRepository
   }
 
   async create(
-    invitation: Omit<SquadOwnerInvitation, 'id' | 'createdAt' | 'updatedAt' | 'status'> & { status: SquadOwnerInvitationCreatedIn },
+    invitation: Omit<SquadOwnerInvitation, 'id' | 'createdAt' | 'updatedAt' | 'status' | 'acceptedAt' | 'acceptedBy'>,
   ): Promise<SquadOwnerInvitation> {
     const row = await refusingTakenKeys(PENDING_INVITATION_KEYS, () => this.prisma.squadOwnerInvitation.create({
       data: {
@@ -81,11 +80,9 @@ export class PrismaSquadOwnerInvitationRepository
         squadId: invitation.squadId,
         email: invitation.email,
         inviteCode: invitation.inviteCode,
-        status: invitation.status,
+        status: SQUAD_OWNER_INVITATION_INITIAL_STATUS,
         invitedBy: invitation.invitedBy,
         expiresAt: invitation.expiresAt ?? null,
-        acceptedAt: invitation.acceptedAt ?? null,
-        acceptedBy: invitation.acceptedBy ?? null,
         replacementForUserId: invitation.replacementForUserId ?? null,
       },
     }));

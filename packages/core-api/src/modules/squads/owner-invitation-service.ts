@@ -14,7 +14,6 @@ import type {
   LeagueMembership,
   Squad,
   SquadOwnerInvitation,
-  User,
 } from '@poolmaster/shared/domain';
 import {
   SquadActorRole,
@@ -30,7 +29,6 @@ import {
   invitationStateOf,
   InviteType,
   LeagueRole,
-  SquadOwnerInvitationStatus as SharedSquadOwnerInvitationStatus,
   isLeagueReadOnly,
   squadChangeRefusal,
   acceptRefusalOf,
@@ -43,12 +41,10 @@ import {
   requireCommissionerLeft,
 } from '../leagues/member-lifecycle';
 import {
-  emailRecipientOf,
-  buildLeagueHomeUrl,
   buildSquadOwnerInviteUrl,
   type EmailService,
 } from '../email';
-import { DomainEventType, type DomainEvents, type JobsForBatchWrite } from '../domain-events';
+import { DomainEventType, type DomainEvents } from '../domain-events';
 import { answeringAsRepeat } from '../../core/pending-invitation-race';
 import { takenKeyOf, UniqueKey } from '../../core/unique-key-taken';
 import type { SquadActor } from './squad-actor';
@@ -81,7 +77,7 @@ export interface SquadOwnerInvitationServiceDeps {
   squadOwnerInvitations: Pick<SquadOwnerInvitationRepository, 'findById' | 'findByLeague' | 'findBySquad' | 'findByCode' | 'findPendingByLeagueAndEmail' | 'create' | 'revokePending' | 'acceptPending'>;
   users: Pick<UserRepository, 'findById' | 'findByEmail'>;
   leagues: Pick<LeagueRepository, 'findById'>;
-  /** Sends the co-owner invitation (#845 B4) and "you were added as a co-owner" (B5). */
+  /** Sends the co-owner invitation (#845 B4). */
   email: Pick<EmailService, 'send'>;
   /** A join's follow-ups (#3446): its commissioners' at-once email, written with the membership that joins. */
   domainEvents: Pick<DomainEvents, 'collectEach'>;
@@ -148,35 +144,18 @@ export class SquadOwnerInvitationService {
       throw new CodedError('SQUAD_OWNER_INVITATION_DUPLICATE', 'A pending co-owner invitation already exists for this email in the league');
     }
 
-    // An account that is already a member is refused later in this unit of work, under the league's
-    // row lock (`provisionOwnerOnSquad`), not read here first as well: that one read is the
-    // check, and it sees a member the same invitation sent at the same moment just seated (#2896).
-    const existingUser = await this.findUserByEmail(normalizedEmail);
-
-    // One unit of work, the request's, so a failure part way never leaves an existing account back in the league
-    // with no team, or seated on the team while the invitation is still pending. An existing
-    // account is seated first and its invitation written already accepted, in one write (#2685:
-    // writing it pending and then accepting it put the route over the per-request query budget).
-    const followUps = await this.joinFollowUps(input.leagueId, existingUser?.id);
-    // An existing account is seated now, so the league's row lock comes first: of the same
-    // invitation sent twice at once, the second waits here, then finds the account a member in
-    // `provisionOwnerOnSquad` and is refused as a repeat is (#2896). An address with no account
-    // writes a pending invitation instead.
-    if (existingUser) await this.membershipRepo.lockLeague(input.leagueId);
-    if (existingUser) await this.provisionOwnerOnSquad(input.leagueId, input.squadId, existingUser.id, followUps.jobsFor([existingUser.id]));
+    // An account outside the league is invited like any other address: whoever holds the mailbox
+    // accepts through the emailed link, and joins then (#4627).
+    await this.rejectIfCurrentLeagueMember(input.leagueId, normalizedEmail);
     const invitation = await this.invitationRepo.create({
       leagueId: input.leagueId,
       squadId: input.squadId,
       email: normalizedEmail,
       ...freshInviteTerms(now),
       invitedBy: actorUserId,
-      ...(existingUser
-        ? { status: SharedSquadOwnerInvitationStatus.ACCEPTED, acceptedAt: now, acceptedBy: existingUser.id }
-        : { status: SharedSquadOwnerInvitationStatus.PENDING }),
     });
-    followUps.queued();
 
-    await this.emailInvitee(invitation, squad, actorUserId, existingUser);
+    await this.emailInvitee(invitation, squad, actorUserId);
     // The team as read above: the reply shows its name and icon, which nothing here changes.
     return toInvitationDto(invitation, squad, this.now());
   }
@@ -221,11 +200,9 @@ export class SquadOwnerInvitationService {
       throw new CodedError('SQUAD_OWNER_INVITATION_DUPLICATE', 'A pending co-owner invitation already exists for this email in the league');
     }
 
-    const existingUser = await this.findUserByEmail(normalizedEmail);
-    await this.rejectIfCurrentLeagueMember(input.leagueId, existingUser?.id);
+    await this.rejectIfCurrentLeagueMember(input.leagueId, normalizedEmail);
     // One unit of work, the request's, so a failure part way never leaves the outgoing owner removed with no
     // invitation for their replacement, or the team inactive while it is being handed on.
-    const followUps = await this.joinFollowUps(input.leagueId, existingUser?.id);
     // Takes the league's row lock first, so a replacement already under way commits before this
     // one reads on.
     await requireCommissionerLeft({
@@ -240,12 +217,11 @@ export class SquadOwnerInvitationService {
     if (!isActiveSquadMembership(seat)) {
       throw new CodedError('SQUAD_OWNER_INVITATION_NOT_FOUND', `Active owner not found for user ${input.targetUserId}`);
     }
-    const created = await this.invitationRepo.create({
+    const invitation = await this.invitationRepo.create({
       leagueId: input.leagueId,
       squadId: input.squadId,
       email: normalizedEmail,
       ...freshInviteTerms(now),
-      status: SharedSquadOwnerInvitationStatus.PENDING,
       invitedBy: actorUserId,
       replacementForUserId: input.targetUserId,
     });
@@ -264,27 +240,22 @@ export class SquadOwnerInvitationService {
       whenLastOwnerLeaves: 'KEEP_TEAM',
     });
 
-    if (existingUser) await this.provisionOwnerOnSquad(input.leagueId, input.squadId, existingUser.id, followUps.jobsFor([existingUser.id]));
-    const invitation = existingUser ? await acceptJustCreated(this.invitationRepo, created.id, existingUser.id, now) : created;
-    followUps.queued();
-
-    await this.emailInvitee(invitation, squad, actorUserId, existingUser);
+    await this.emailInvitee(invitation, squad, actorUserId);
     // The team as read above: the reply shows its name and icon, which nothing here changes.
     return toInvitationDto(invitation, squad, now);
   }
 
   /**
-   * Tells the invitee, in the invitation's own unit of work: an address with no account gets the
-   * invitation to accept (B4), and an account seated on the squad straight away is told it was
-   * added (B5). The email is a row in the same transaction, so a failure throws and the invitation
-   * rolls back with it, and the inviter is told (#3646): on Postgres a failed write inside the
-   * transaction aborts it, so catching one would answer success for an invitation never saved.
+   * Emails the invitee the link to accept, in the invitation's own unit of work: the same email
+   * whether or not the address has an account. The email is a row in the same transaction, so a
+   * failure throws and the invitation rolls back with it, and the inviter is told (#3646): on
+   * Postgres a failed write inside the transaction aborts it, so catching one would answer success
+   * for an invitation never saved.
    */
   private async emailInvitee(
     invitation: SquadOwnerInvitation,
     squad: Squad,
     actorUserId: string,
-    addedUser: User | null,
   ): Promise<void> {
     const [league, inviter, owners] = await Promise.all([
       this.leagues.findById(invitation.leagueId),
@@ -294,40 +265,20 @@ export class SquadOwnerInvitationService {
     if (!league || !inviter) {
       throw new Error(league ? `Inviter not found: ${actorUserId}` : `League not found: ${invitation.leagueId}`);
     }
-    const emailLeague = { id: league.id, name: league.name, leagueCode: league.leagueCode, plan: league.plan };
-    const inviterName = formatPersonName(inviter);
-    // Replacing a squad's sole owner leaves the invitee as its only owner, not a co-owner.
-    const soleOwner = owners.every((owner) => owner.userId === addedUser?.id);
-    if (addedUser) {
-      await this.email.send('SQUAD_OWNER_ADDED', {
-        to: emailRecipientOf(addedUser),
-        about: { kind: EmailSubjectKind.OWNER_INVITATION, squadOwnerInvitationId: invitation.id },
-        league: emailLeague,
-        data: {
-          userName: formatPersonName(addedUser),
-          inviterName,
-          squadName: squad.name,
-          leagueName: league.name,
-          leagueCode: league.leagueCode,
-          leagueHomeUrl: buildLeagueHomeUrl(this.appBaseUrl, league.leagueCode),
-          soleOwner,
-        },
-      });
-      return;
-    }
     await this.email.send('SQUAD_OWNER_INVITE', {
       to: { email: invitation.email },
       about: { kind: EmailSubjectKind.OWNER_INVITATION_CODE, squadOwnerInvitationId: invitation.id, inviteCode: invitation.inviteCode },
-      league: emailLeague,
+      league: { id: league.id, name: league.name, leagueCode: league.leagueCode, plan: league.plan },
       data: {
         recipientEmail: invitation.email,
-        inviterName,
+        inviterName: formatPersonName(inviter),
         squadName: squad.name,
         leagueName: league.name,
         leagueCode: league.leagueCode,
         inviteUrl: buildSquadOwnerInviteUrl(this.appBaseUrl, invitation.inviteCode),
         expiresAt: invitation.expiresAt,
-        soleOwner,
+        // Replacing a squad's sole owner leaves the invitee as its only owner, not a co-owner.
+        soleOwner: owners.length === 0,
       },
     });
   }
@@ -397,10 +348,8 @@ export class SquadOwnerInvitationService {
    * `userId` to key acceptance on. The route validates first, registers with the email this
    * returns, then calls `acceptInvitation` with the new user's id.
    *
-   * It refuses an email that already has an account, because that case never produces a pending
-   * invitation: `inviteOwner` provisions an existing user immediately and marks the invitation
-   * ACCEPTED. Reaching here with one means the account was created between the invite and the
-   * acceptance, and the right answer is "sign in and accept", not "register again".
+   * It refuses an email that already has an account: that invitee signs in and accepts, and does
+   * not register again.
    */
   async requireInvitationForRegistration(inviteCode: string): Promise<PendingOwnerInvitation & { email: string }> {
     const { invitation, squad } = await this.requirePendingInvitation(inviteCode);
@@ -472,7 +421,12 @@ export class SquadOwnerInvitationService {
     // An account already a member is refused under the league's row lock
     // (`provisionOwnerOnSquad`), not read here first as well (#2926).
     // One unit of work, the request's, so the user is seated on the team exactly when the invitation is accepted.
-    const followUps = await this.joinFollowUps(invitation.leagueId, userId);
+    // The join's follow-ups (#3446), collected before its write: the commissioners' at-once email,
+    // which the membership write queues.
+    const followUps = await this.domainEvents.collectEach(
+      [{ type: DomainEventType.LEAGUE_MEMBER_JOINED, leagueId: invitation.leagueId, userId, leagueInvitationId: null }],
+      (event) => event.userId,
+    );
     const acceptSeated = async (): Promise<SquadOwnerInvitation> => {
       // The league's row lock first, then the invitation read again behind it: of the same accept
       // sent twice at once, both passed the pending check above, and the second waits here and
@@ -532,24 +486,15 @@ export class SquadOwnerInvitationService {
     return this.users.findByEmail(email);
   }
 
-  private async rejectIfCurrentLeagueMember(leagueId: string, userId?: string) {
-    if (!userId) {
-      return;
-    }
+  private async rejectIfCurrentLeagueMember(leagueId: string, email: string) {
+    const account = await this.findUserByEmail(email);
+    if (!account) return;
     // Fresh, not the task's membership cache (#1438): someone removed on another task moments ago
     // can be invited back at once.
-    const existingMembership = await this.membershipRepo.findByLeagueAndUser(leagueId, userId, { fresh: true });
+    const existingMembership = await this.membershipRepo.findByLeagueAndUser(leagueId, account.id, { fresh: true });
     if (isActiveMembership(existingMembership)) {
-      throw new CodedError('SQUAD_OWNER_INVITATION_LEAGUE_MEMBER_CONFLICT', 'That email already belongs to a current league member');
+      throw leagueMemberConflictError();
     }
-  }
-
-  /**
-   * A join's follow-ups (#3446), collected before its write: the commissioners' at-once email, which
-   * the membership write queues when the account joins. None when no account joins.
-   */
-  private async joinFollowUps(leagueId: string, userId: string | undefined): Promise<JobsForBatchWrite> {
-    return this.domainEvents.collectEach(userId === undefined ? [] : [{ type: DomainEventType.LEAGUE_MEMBER_JOINED, leagueId, userId, leagueInvitationId: null }], (event) => event.userId);
   }
 
   /** Seats `userId` on the squad, bringing them into the league; returns their league membership. */
@@ -668,18 +613,6 @@ function toInvitationDto(
 /** A membership read INACTIVE that was ACTIVE by the time of the write: the user is a member already. */
 function alreadyMember(): never {
   throw leagueMemberConflictError();
-}
-
-/** Accepts the invitation this unit of work just wrote PENDING, which nothing else can have moved yet. */
-async function acceptJustCreated(
-  invitations: Pick<SquadOwnerInvitationRepository, 'acceptPending'>,
-  invitationId: string,
-  acceptedBy: string,
-  acceptedAt: Date,
-): Promise<SquadOwnerInvitation> {
-  const accepted = await invitations.acceptPending(invitationId, { acceptedBy, acceptedAt });
-  if (!accepted) throw new Error(`Co-owner invitation ${invitationId} was written PENDING in this unit of work but is no longer PENDING.`);
-  return accepted;
 }
 
 /** A refusal from the shared accept guard, as this module's error. */

@@ -488,13 +488,12 @@ another way. Resend gives
 the invitation a new invite code and a fresh seven-day expiry and queues a new email, so the
 old link stops working.
 
-Co-owner emails (#845 B4, B5) are queued when a commissioner or squad owner invites a co-owner,
-or replaces an owner. An address with no account gets the invitation (`SQUAD_OWNER_INVITE`): who
+The co-owner email (#845 B4) is queued when a commissioner or squad owner invites a co-owner,
+or replaces an owner: the invitation (`SQUAD_OWNER_INVITE`), whether or not the address has an
+account (#4627). It says who
 invited them, the squad, the league and its code, the expiry and an Accept invitation button to
-`/team-invite/:code`. An account that is seated on the squad straight away is told it was added
-(`SQUAD_OWNER_ADDED`), with an Open league button, and gets no invitation. Both come from the
-league. A replacement for a squad's only owner is invited to own it, or told they now own it,
-with no mention of other owners. Either is written in the invitation's own transaction, so a
+`/team-invite/:code`. It comes from the league. A replacement for a squad's only owner is invited
+to own it, with no mention of other owners. It is written in the invitation's own transaction, so a
 failure to write it refuses the invitation with a server error and saves nothing (#3646).
 
 Contest entry confirmation emails ("Entry submitted") are receipts, queued when a member
@@ -830,8 +829,7 @@ only on that plan. Its subject (the league and Monday's date, per person) sends 
 
 **New member joined** (`LEAGUE_MEMBER_JOINED`, #903 B6, category Commissioner updates, plan
 feature `EMAIL_LEAGUE_MEMBER_JOINED`) tells a league's commissioners when someone joins: by
-accepting a league invitation, or as a squad's co-owner (added straight away, or accepting a
-co-owner invitation). It says who joined, their squad, how many members the league has now, and
+accepting a league invitation, or a co-owner invitation. It says who joined, their squad, how many members the league has now, and
 links to Members and owners. The first three joins of a league's day (US Eastern) are each told
 at once by a `LEAGUE_MEMBER_JOINED_EMAIL` job the join queues in its own transaction (#3446),
 so a failed email fails that job alone, which the runner tries again, and never the join. The rest of a
