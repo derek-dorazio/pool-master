@@ -1,4 +1,4 @@
-import { TierProfileType } from '@poolmaster/contract';
+import { assertNever, TierProfileType } from '@poolmaster/contract';
 import { displayString, enumLabel } from '@poolmaster/contract/display-strings';
 import { useQuery } from '@tanstack/react-query';
 import type { PlatformTierProfileDto } from '@/lib/api';
@@ -9,14 +9,18 @@ import { LeagueProfileModal } from './league-profile-modal';
 
 /** What the profile's layout says: its ranges, or its tier count, size and last tier. */
 function layoutFacts(profile: PlatformTierProfileDto) {
-  if (profile.type === TierProfileType.RANGES) {
-    return [{ id: 'ranges', label: displayString('page.rootAdmin.profilesRanges'), value: describeRanges(profile.ranges) }];
+  switch (profile.type) {
+    case TierProfileType.RANGES:
+      return [{ id: 'ranges', label: displayString('page.rootAdmin.profilesRanges'), value: describeRanges(profile.ranges) }];
+    case TierProfileType.EQUAL_GROUPS:
+      return [
+        { id: 'tiers', label: displayString('page.rootAdmin.profilesTiers'), value: profile.tierCount },
+        { id: 'per-tier', label: displayString('page.rootAdmin.profilesPerTier'), value: profile.tierSize },
+        { id: 'last-tier', label: displayString('page.rootAdmin.profilesLastTier'), value: describeLastTier(profile) },
+      ];
+    default:
+      return assertNever(profile);
   }
-  return [
-    { id: 'tiers', label: displayString('page.rootAdmin.profilesTiers'), value: profile.tierCount },
-    { id: 'per-tier', label: displayString('page.rootAdmin.profilesPerTier'), value: profile.tierSize },
-    { id: 'last-tier', label: displayString('page.rootAdmin.profilesLastTier'), value: describeLastTier(profile) },
-  ];
 }
 
 /**

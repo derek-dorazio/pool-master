@@ -140,11 +140,13 @@ export type PlatformTierProfile = DomainEntity & TierLayout & {
 export type TierProfileValues = TierLayout & { sources: readonly FieldOrderBasis[] };
 
 /**
- * Why a tier profile's layout and sources can't lay out a field, or null when they can: a cap
+ * Why a tier profile's layout and sources can't lay out a field, or null when they can: a source
+ * listed twice; a cap
  * that doesn't match its last tier; ranges out of tier order, with a gap or an overlap, or open
  * before the last; ranges ordered by odds, which have no seed-like values.
  */
 export function findTierLayoutProblem(values: TierProfileValues): string | null {
+  if (new Set(values.sources).size !== values.sources.length) return 'List each source once.';
   if (values.type === TierProfileType.EQUAL_GROUPS) {
     if (values.lastTier === PlatformTierProfileLastTier.CAPPED && values.lastTierMax === null) {
       return 'A capped last tier needs the most it takes.';

@@ -118,6 +118,10 @@ describe('findTierLayoutProblem — a tier layout\'s values agree', () => {
     expect(findTierLayoutProblem({ ...layout, sources: ODDS_FIRST })).toBe(problem);
   });
 
+  it('refuses a layout that lists a source twice, since each source orders the field once', () => {
+    expect(findTierLayoutProblem({ ...SIX_OF_TEN, sources: [FieldOrderBasis.SEED, FieldOrderBasis.SEED] })).toBe('List each source once.');
+  });
+
   it.each([
     ['takes seed 1, seeds 2 to 4 and the rest, by seed first', SEED_RANGES, null],
     ['orders by odds first, which no range holds', { ...SEED_RANGES, sources: ODDS_FIRST }, 'Ranges are seeds or ranks, so a ranges profile orders by seed or rank first.'],

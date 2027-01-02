@@ -118,6 +118,16 @@ describe('Contract verification (tier profiles)', () => {
     expect(await listedTierProfile(unused.id, rootAdmin)).toBeUndefined();
   });
 
+  it('refuses a tier profile that lists a source twice with 422 PLATFORM_TIER_PROFILE_INVALID, never as a name already taken, and saves nothing', async () => {
+    const rootAdmin = await createTestUser({ displayName: 'Repeated Source Admin', isRootAdmin: true });
+    const write = tierWrite(`Twice ${randomUUID().slice(0, 8)}`, { sources: [FieldOrderBasis.SEED, FieldOrderBasis.SEED] });
+
+    const refused = await send('POST', '/api/v1/tier-profiles/', rootAdmin, write);
+
+    expect([refused.statusCode, errorCode(refused)]).toEqual([422, 'PLATFORM_TIER_PROFILE_INVALID']);
+    expect(await getPrisma().platformTierProfile.count({ where: { code: write.code } })).toBe(0);
+  });
+
   it('refuses a tier profile create or delete with its stable codes: 404 unknown, 409 name taken, 409 in use, 422 a capped last tier with no maximum', async () => {
     const rootAdmin = await createTestUser({ displayName: 'Tier Profile Refusals Admin', isRootAdmin: true });
     const name = `Refused ${randomUUID().slice(0, 8)}`;

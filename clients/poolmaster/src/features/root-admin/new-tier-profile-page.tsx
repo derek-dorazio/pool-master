@@ -65,7 +65,7 @@ export function RootAdminNewTierProfilePage() {
           ...layout,
           type: TierProfileType.EQUAL_GROUPS,
           sources: [orderBy, thenBySecond, thenByThird, thenByFourth].filter((value) => value !== undefined),
-          lastTierMax: layout.lastTier === PlatformTierProfileLastTier.CAPPED ? lastTierMax ?? null : null,
+          lastTierMax: lastTierMax ?? null,
         },
       })}
       schema={newTierProfileSchema}

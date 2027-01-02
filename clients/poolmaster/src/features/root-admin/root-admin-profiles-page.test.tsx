@@ -198,6 +198,7 @@ describe('RootAdminProfilesPage', () => {
     const dialog = await screen.findByTestId('root-admin-rating-profile-dialog');
     expect(within(dialog).getByText('100% of the position baseline')).toBeInTheDocument();
     expect(await within(dialog).findByTestId('root-admin-rating-profile-dialog-leagues-nfl')).toHaveTextContent('NFL');
+    expect(within(dialog).queryByTestId('root-admin-rating-profile-dialog-leagues-pga')).not.toBeInTheDocument();
     expect(within(dialog).queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
 
     await userEvent.keyboard('{Escape}');
@@ -220,6 +221,7 @@ describe('RootAdminProfilesPage', () => {
     expect(within(dialog).getByText('100 for 1st, 80 for 2nd, 65 for 3rd, down to 7 for 20th, then 5 for every place after.')).toBeInTheDocument();
     expect(within(dialog).getByTestId('root-admin-points-profile-dialog-place-2nd')).toHaveTextContent('80');
     expect(within(dialog).getByText('Every place after')).toBeInTheDocument();
+    expect(within(dialog).getByText('5')).toBeInTheDocument();
     expect(within(dialog).queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
 
     await userEvent.keyboard('{Escape}');
@@ -344,13 +346,15 @@ describe('RootAdminProfilesPage', () => {
     renderPage();
 
     await fillNewTierProfile();
+    await userEvent.selectOptions(screen.getByTestId('root-admin-tier-profile-thenByFourth'), 'RATING');
     await userEvent.selectOptions(screen.getByTestId('root-admin-tier-profile-lastTier'), 'ALL_REMAINING');
     await userEvent.click(screen.getByTestId('root-admin-tier-profile-save'));
 
     await waitFor(() => expect(mocks.createPlatformTierProfile).toHaveBeenCalledWith(expect.objectContaining({
-      body: { type: 'EQUAL_GROUPS', code: 'TIERS_5_OF_5_CAPPED', name: '5 of 5, capped', description: 'Five tiers of five, the last capped.', sources: ['SEED', 'ODDS', 'RANKING'], tierCount: 5, tierSize: 5, lastTier: 'ALL_REMAINING', lastTierMax: null },
+      body: { type: 'EQUAL_GROUPS', code: 'TIERS_5_OF_5_CAPPED', name: '5 of 5, capped', description: 'Five tiers of five, the last capped.', sources: ['SEED', 'ODDS', 'RANKING', 'RATING'], tierCount: 5, tierSize: 5, lastTier: 'ALL_REMAINING', lastTierMax: null },
     })));
     expect(await screen.findByTestId('root-admin-tier-profiles')).toBeInTheDocument();
+    await waitFor(() => expect(mocks.listPlatformTierProfiles).toHaveBeenCalledTimes(2));
   });
 
   it('asks for the most in the last tier once Capped is chosen, keeps the form on the server\'s refusal of a cap left blank, and creates it with that cap', async () => {
@@ -366,7 +370,7 @@ describe('RootAdminProfilesPage', () => {
     await fillNewTierProfile();
     await userEvent.selectOptions(screen.getByTestId('root-admin-tier-profile-lastTier'), 'CAPPED');
     await userEvent.click(screen.getByTestId('root-admin-tier-profile-save'));
-    expect(await screen.findByText('A capped last tier needs the most it takes, and one that takes everyone left has no cap.')).toBeInTheDocument();
+    expect(await screen.findByText('List each source once. A capped last tier needs the most it takes, and one that takes everyone left has no cap.')).toBeInTheDocument();
 
     await userEvent.type(screen.getByTestId('root-admin-tier-profile-lastTierMax'), '9');
     await userEvent.click(screen.getByTestId('root-admin-tier-profile-save'));
@@ -374,6 +378,26 @@ describe('RootAdminProfilesPage', () => {
     await waitFor(() => expect(mocks.createPlatformTierProfile).toHaveBeenLastCalledWith(expect.objectContaining({
       body: { type: 'EQUAL_GROUPS', code: 'TIERS_5_OF_5_CAPPED', name: '5 of 5, capped', description: 'Five tiers of five, the last capped.', sources: ['SEED', 'ODDS', 'RANKING'], tierCount: 5, tierSize: 5, lastTier: 'CAPPED', lastTierMax: 9 },
     })));
+  });
+
+  it('shows an equal groups profile\'s order sources, tier count, size and last tier in its view', async () => {
+    seed();
+    renderPage(`/manage/sports/profiles?platformTierProfiles-row=${CAPPED_ID}`);
+
+    const view = await screen.findByTestId('root-admin-tier-profile-dialog');
+    expect(within(view).getByText('Odds, Seed, Rank')).toBeInTheDocument();
+    expect(within(view).getByText('4')).toBeInTheDocument();
+    expect(within(view).getByText('8')).toBeInTheDocument();
+    expect(within(view).getByText('Capped at 12')).toBeInTheDocument();
+  });
+
+  it('shows a ranges profile\'s order sources and ranges in its view', async () => {
+    seed([seedRangesProfile()]);
+    renderPage(`/manage/sports/profiles?platformTierProfiles-row=${RANGES_ID}`);
+
+    const view = await screen.findByTestId('root-admin-tier-profile-dialog');
+    expect(within(view).getByText('Seed, Odds, Rank')).toBeInTheDocument();
+    expect(within(view).getByText('1–2 · 3–4 · 5+')).toBeInTheDocument();
   });
 
   it('opens a profile named in the link', async () => {
@@ -398,7 +422,20 @@ describe('RootAdminProfilesPage', () => {
     await userEvent.click(within(question).getByRole('button', { name: 'Delete' }));
 
     expect(await screen.findByText('This tier profile is in use, so it cannot be deleted.')).toBeInTheDocument();
+    expect(mocks.listPlatformTierProfiles).toHaveBeenCalledTimes(1);
     expect(mocks.deletePlatformTierProfile).toHaveBeenCalledWith(expect.objectContaining({ path: { profileId: GOLF_ID } }));
     expect(screen.getByRole('dialog', { name: 'Delete 6 tiers of 10?' })).toBeInTheDocument();
+  });
+
+  it('reads the tier profiles again once one is deleted', async () => {
+    seed();
+    mocks.deletePlatformTierProfile.mockResolvedValue({ data: undefined, response: { status: 204 } });
+    renderPage();
+
+    await userEvent.click(await screen.findByTestId(`root-admin-tier-profiles-actions-${CAPPED_ID}`));
+    await userEvent.click(await screen.findByTestId(`root-admin-tier-profiles-delete-${CAPPED_ID}`));
+    await userEvent.click(within(await screen.findByRole('dialog', { name: 'Delete 4 tiers of 8, capped?' })).getByRole('button', { name: 'Delete' }));
+
+    await waitFor(() => expect(mocks.listPlatformTierProfiles).toHaveBeenCalledTimes(2));
   });
 });
