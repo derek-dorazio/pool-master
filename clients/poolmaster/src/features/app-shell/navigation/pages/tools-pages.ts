@@ -48,7 +48,12 @@ export const TOOLS_PAGES = {
     title: 'page.pageNames.manageContests',
     purpose: "Every contest the league runs or has finished, where a commissioner opens one to manage it, creates one, opens one to the league or deletes one still in setup.",
   },
-  createContest: { path: `${TOOLS}/contests/new`, guard: 'commissioner', title: 'page.pageNames.createContest' },
+  createContest: {
+    path: `${TOOLS}/contests/new`,
+    guard: 'commissioner',
+    title: 'page.pageNames.createContest',
+    purpose: 'Where a commissioner browses the events of one sport league to set up a contest on, those ready now and those coming soon.',
+  },
   setUpContest: { path: `${TOOLS}/contests/new/:sportEventId`, guard: 'commissioner', title: 'page.pageNames.setUpContest' },
   contestTypes: { path: `${TOOLS}/contest-types`, guard: 'commissioner', title: 'page.pageNames.contestTypes', purpose: 'Every contest the league could run all year, by sport and league, for a commissioner choosing one to create.' },
   manageContest: {

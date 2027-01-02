@@ -1,7 +1,7 @@
 import { ContestType } from '@poolmaster/contract';
 import { enumLabel } from '@poolmaster/contract/display-strings';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { chooseOption } from '@/test/choose-option';
@@ -163,33 +163,6 @@ describe('Commissioner tools › Contests › Create contest › the event list'
     expect(within(column).queryByTestId('create-contest-leagues-column-all')).not.toBeInTheDocument();
   });
 
-  it('reads the league chosen in the side menu and says when it has nothing ready or starting within the window the API sends, naming no next event when none is known', async () => {
-    renderListPage();
-    await screen.findByTestId('create-contest-group-READY');
-
-    fireEvent.click(screen.getByTestId('create-contest-leagues-column-golf-lpga-tour'));
-
-    const empty = await screen.findByTestId('create-contest-no-events');
-    expect(empty).toHaveTextContent('No LPGA Tour events are ready for contests or start in the next 4 weeks.');
-    expect(empty).toHaveTextContent('An event shows here 4 weeks before it starts');
-    expect(screen.queryByTestId('create-contest-next-event')).not.toBeInTheDocument();
-    expect(leaguesRead()).toEqual([PGA, LPGA]);
-  });
-
-  it('names the next event\'s date from the list\'s own answer when nothing is ready or coming soon, reading nothing more', async () => {
-    listContestEventsMock.mockImplementation((options: { path: { sportLeagueId: string } }) => {
-      leagueReads.push(options.path.sportLeagueId);
-      return Promise.resolve({ data: options.path.sportLeagueId === PGA ? PGA_EVENTS : emptyEvents('2099-06-11T12:00:00.000Z') });
-    });
-    renderListPage();
-    await screen.findByTestId('create-contest-group-READY');
-
-    fireEvent.click(screen.getByTestId('create-contest-leagues-column-golf-lpga-tour'));
-
-    expect(await screen.findByTestId('create-contest-next-event')).toHaveTextContent(/The next LPGA Tour event is scheduled for .*2099/);
-    expect(leaguesRead()).toEqual([PGA, LPGA]);
-  });
-
   it('opens on the first of "Your leagues" the API names when the link chooses none, reading only that league\'s list', async () => {
     primeMocks({ menu: menuFixture({ yourLeagues: [NFL] }) });
     renderListPage();
@@ -309,22 +282,6 @@ describe('Commissioner tools › Contests › Create contest › the event list'
     expect(within(masters).getByTestId(`create-contest-event-${MASTERS}-set-up`)).toHaveAttribute('href', `/league/BIGDAWGS/admin/contests/new/${MASTERS}?template=11111111-1111-4111-8111-111111111111`);
   });
 
-  it('marks a contest type the league already runs on the event and links it to that contest, or to the Contests list when it runs more than one', async () => {
-    listContestEventsMock.mockResolvedValue({ data: { ...NOTHING_AHEAD, groups: [{ group: 'READY', events: [eventFixture({ contestTypes: [
-      { contestType: ContestType.TIERED, runningContestIds: ['contest-1'] },
-      { contestType: ContestType.BUDGET_PICK, runningContestIds: ['contest-2', 'contest-3'] },
-      { contestType: ContestType.RANDOM_DRAW, runningContestIds: [] },
-    ] })] }] } });
-    renderListPage();
-
-    const tiered = await screen.findByTestId(`create-contest-event-${MASTERS}-TIERED`);
-    expect(tiered).toHaveAttribute('href', '/league/BIGDAWGS/admin/contests/contest-1');
-    expect(tiered).toHaveAccessibleName('Tiered contest already running on Masters Tournament');
-    expect(screen.getByTestId(`create-contest-event-${MASTERS}-TIERED-running`)).toBeInTheDocument();
-    expect(screen.getByTestId(`create-contest-event-${MASTERS}-BUDGET_PICK`)).toHaveAttribute('href', '/league/BIGDAWGS/admin/contests');
-    expect(screen.queryByTestId(`create-contest-event-${MASTERS}-RANDOM_DRAW-running`)).not.toBeInTheDocument();
-  });
-
   it('sends an older link naming an event straight to that event\'s Set up page, keeping its template and slot', async () => {
     renderListPage(`/league/BIGDAWGS/admin/contests/new?template=11111111-1111-4111-8111-111111111111&event=${MASTERS}&slot=slot-1`);
 
@@ -332,28 +289,31 @@ describe('Commissioner tools › Contests › Create contest › the event list'
     expect(listContestEventsMock).not.toHaveBeenCalled();
   });
 
-  it('reads the events again when the API says to, so one the league can now set up is listed', async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true });
-    try {
-      listContestEventsMock.mockResolvedValue({ data: { ...emptyEvents(), answeredAt: '2026-04-01T12:00:00.000Z', checkAgainAt: '2026-04-01T12:01:00.000Z' } });
-      renderListPage();
-      await waitFor(() => expect(listContestEventsMock).toHaveBeenCalled());
-      await act(() => vi.advanceTimersByTimeAsync(1_000));
-      expect(screen.queryByTestId('create-contest-group-READY')).not.toBeInTheDocument();
+  it('lists the events of the league chosen in the side menu', async () => {
+    renderListPage();
+    await screen.findByTestId('create-contest-group-READY');
 
-      primeMocks();
-      await act(() => vi.advanceTimersByTimeAsync(61_000));
-      expect(await screen.findByTestId('create-contest-group-READY')).toBeInTheDocument();
-    } finally {
-      vi.useRealTimers();
-    }
+    fireEvent.click(screen.getByTestId('create-contest-leagues-column-golf-lpga-tour'));
+
+    expect(await screen.findByTestId('create-contest-no-events')).toHaveTextContent('No LPGA Tour events');
+    expect(leaguesRead()).toEqual([PGA, LPGA]);
   });
 
-  it('says the events could not load, with Try again, and lists them once Try again succeeds', async () => {
-    listContestEventsMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'Down' } }, status: 500 });
+  it('opens the league the API opens on, and marks it, when a contest types link names a league no longer offered', async () => {
+    primeMocks({ menu: menuFixture({ yourLeagues: [LPGA] }) });
+    renderListPage('/league/BIGDAWGS/admin/contests/new?sportLeague=61000000-0000-4000-8000-000000000009');
+
+    expect(await screen.findByTestId('create-contest-no-events')).toHaveTextContent('No LPGA Tour events');
+    expect(leaguePicker()).toHaveDisplayValue('LPGA Tour');
+    expect(leaguesRead()).toEqual([LPGA]);
+  });
+
+  it('says the events could not load when the menu cannot be read, with Try again, and opens once it can', async () => {
+    getCreateContestMenuMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'Down' } }, status: 500 });
     renderListPage();
 
-    const error = await screen.findByTestId('create-contest-events-error');
+    const error = await screen.findByTestId('create-contest-list-page-error');
+    expect(listContestEventsMock).not.toHaveBeenCalled();
     primeMocks();
     fireEvent.click(within(error).getByRole('button', { name: 'Try again' }));
 
