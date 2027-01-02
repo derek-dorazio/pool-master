@@ -1,9 +1,9 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import { PlanFeature } from '@poolmaster/contract';
 import { useEffect, useMemo } from 'react';
-import { Navigate, Outlet, useLocation, useNavigate, useParams } from 'react-router';
+import { Navigate, Outlet, useNavigate, useParams } from 'react-router';
 import { useLeagueContextGuard } from '@/features/leagues/league-context-guard';
-import { buildLeagueChampionshipsPath, buildLeagueHistoryPath } from '@/features/leagues/league-routing';
+import { buildLeagueChampionshipsPath, buildLeagueHistoryPath, buildLeaguePointsRaceIndexPath } from '@/features/leagues/league-routing';
 import { useLeagueContext } from '@/features/leagues/use-league-context';
 import { hasPlanFeature } from '@/features/plans/plan-features';
 import { PlanLockedNotice } from '@/features/plans/components';
@@ -11,9 +11,7 @@ import { ErrorState, LoadingState } from '@/features/shared/ui';
 import { getLogger } from '@/lib/logger';
 import { ChampionshipsHeader } from './championships-header';
 import {
-  type ChampionshipsYearTab,
   championshipsTitle,
-  championshipsYearTabPaths,
   championshipYears,
   isChampionshipYearClosed,
   parseChampionshipYearParam,
@@ -39,17 +37,15 @@ export function ChampionshipsRedirect() {
 }
 
 /**
- * Championships (#841, #863, #1543): the shared Championships header over the year's pages.
- * Championship, where every year lands, is the league championship
- * across every sport; Trophy case has a card per sports league cup; Points race is one cup's
- * standings, race chart and contests. The year picker (#837) changes every tab to another year
- * the league has a championship or a cup in; the year is in the path, so a year can be shared.
+ * The frame of the Points race and a squad's cup points (#841, #863, #1543), the last pages on it:
+ * the Championships header over one cup's standings, race chart and contests. The year picker
+ * (#837) opens the Points race of another year the league has a championship or a cup in; the year
+ * is in the path, so a year can be shared.
  * Each year the league has not closed is marked Open (#2021). It lists every year whatever the
  * league's plan: without PAST_YEARS a closed one shows the locked note in place of its page (#948).
  */
 export function ChampionshipsLayout() {
   const { leagueCode = '', year: yearParam } = useParams<{ leagueCode: string; year: string }>();
-  const { pathname } = useLocation();
   const navigate = useNavigate();
   const logger = useMemo(() => getLogger().child({ feature: 'championships-layout' }), []);
   const { league, query: leagueQuery, viewer } = useLeagueContext(leagueCode);
@@ -83,15 +79,13 @@ export function ChampionshipsLayout() {
   const calendar = calendarQuery.data;
   const isClosed = isChampionshipYearClosed(calendar, year);
 
-  const paths = championshipsYearTabPaths(leagueCode, year);
-  const tab: ChampionshipsYearTab = pathname.startsWith(paths.race) ? 'race' : 'trophies';
   const isPastYearLocked = isClosed && !hasPastYears;
 
   return (
     <section className="space-y-6" data-testid="championships-page">
       <ChampionshipsHeader
         season={{
-          onChange: (nextYear) => void navigate(championshipsYearTabPaths(leagueCode, nextYear)[tab]),
+          onChange: (nextYear) => void navigate(buildLeaguePointsRaceIndexPath(leagueCode, nextYear)),
           year,
           years: championshipYears(calendar),
         }}

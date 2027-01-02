@@ -291,6 +291,35 @@ describe('Championships', () => {
     expect(screen.getByTestId('location')).not.toHaveTextContent('sport-league-pga');
   });
 
+  it('says the league\'s years could not load on the Points race, and opens it when they are asked for again', async () => {
+    primeViewer();
+    getChampionshipCalendarMock.mockResolvedValueOnce({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'Down' } } });
+
+    renderChampionships('/league/BIGDAWGS/championships/2026/race/cups/cup-pga');
+
+    expect(await screen.findByTestId('championships-calendar-error')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByRole('heading', { name: '2026 Championship Race' })).toBeInTheDocument();
+  });
+
+  it('sends the Points race of a year that is not a year to the current year\'s Championship', async () => {
+    primeViewer();
+
+    renderChampionships('/league/BIGDAWGS/championships/latest/race');
+
+    expect(await screen.findByRole('heading', { name: '2026 Championship Race' })).toBeInTheDocument();
+    expect(screen.getByTestId('location')).toHaveTextContent(/^\/league\/BIGDAWGS\/championships\/2026$/);
+  });
+
+  it('opens All years from the menu link for a league with no championship year at all', async () => {
+    primeViewer();
+    getChampionshipCalendarMock.mockResolvedValue(apiSuccess({ ...buildChampionshipCalendar(), currentYear: null }));
+
+    renderChampionships('/league/BIGDAWGS/championships');
+
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent(/^\/league\/BIGDAWGS\/history$/));
+  });
+
   it('sends a year that is not a year back to the current one', async () => {
     primeViewer();
 
@@ -1427,6 +1456,16 @@ describe('Championships › on a plan without them', () => {
     const picker = screen.getByTestId('championships-year');
     expect(picker).toHaveValue('2025');
     expect(within(picker).getAllByRole('option').map((option) => option.textContent)).toEqual(['2026 · Open', '2025', '2024']);
+  });
+
+  it('shows the plan notice in place of a closed year\'s Points race on a plan without past years', async () => {
+    primeViewer(undefined, undefined, 'MEMBER', featuresWithout(PlanFeature.PAST_YEARS));
+
+    renderChampionships('/league/BIGDAWGS/championships/2025/race');
+
+    expect(await screen.findByTestId('plan-locked-PAST_YEARS')).toHaveTextContent('Past years');
+    expect(screen.queryByTestId('points-race')).not.toBeInTheDocument();
+    expect(screen.getByTestId('championships-year')).toHaveValue('2025');
   });
 
   it('locks the Trophy case\'s cups and perpetual trophies each on its own', async () => {
