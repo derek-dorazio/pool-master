@@ -1,139 +1,53 @@
-import { enumLabel } from '@poolmaster/contract/display-strings';
+import { displayString } from '@poolmaster/contract/display-strings';
 import { useState } from 'react';
-import { SportLeagueSyncAction } from '@poolmaster/contract';
-import {
-  Button,
-  EnumBadge,
-  LinkButton,
-  QueryState,
-  ReadOnlyDetailModal,
-  SectionCard,
-  SectionRow,
-  SectionRows,
-  showToast,
-  useDisplayPreferences,
-} from '@/features/shared/ui';
-import { syncLeagueEvents } from '@/lib/api';
-import { extractErrorMessage } from '@/lib/errors';
-import { getLogger } from '@/lib/logger';
-import { useInvalidatingMutation } from '@/lib/mutation-hooks';
-import type { ProviderSyncKind } from '@poolmaster/contract';
-import { LeagueSyncDialog } from './league-sync-dialog';
-import { lastRunText, syncModeText } from './league-syncs-text';
-import { buildLoadDocumentPath } from './manage-navigation';
-import { SyncProviderChangeSection } from './sync-provider-change';
-import { useSportLeagueSyncsQuery, leagueSyncReads } from './use-sport-league-page';
-
-const logger = getLogger().child({ feature: 'root-admin-league-page' });
+import { actionOf, SectionCard, SectionRows, type ActionData } from '@/features/shared/ui';
+import { listSportLeagueSyncsOptions, type SportLeagueSyncListResponse } from '@/lib/api';
+import { SyncProviderForm } from './league-sync-forms';
+import { LeagueSyncRow } from './league-sync-row';
+import { addMappingsWrite } from './league-sync-writes';
+import { useSportLeagueSyncsQuery } from './use-sport-league-page';
 
 /**
- * The Events tab's Syncs card (#1866): one row per sync that feeds the league's events, with its
- * provider, health, last run and what runs it next. Each row shows the one action the API sends
- * for it (#3282): Sync now, a load of a document, or none. A league no provider syncs chooses one
- * for every sync it offers from the card's title bar (#3288).
+ * The Events tab's Syncs card (#1866): one row per sync that feeds the league's events. A league no
+ * provider syncs chooses one for every sync it offers from the title bar (#3288); a league whose
+ * provider's documents name our own keys adds the mappings it is missing there.
  */
 export function LeagueSyncsCard({ sportLeagueId }: { sportLeagueId: string }) {
-  const preferences = useDisplayPreferences();
-  const syncsQuery = useSportLeagueSyncsQuery(sportLeagueId);
-  // The row whose dialog is open, by kind, so the dialog shows the row as the latest read has it.
-  const [openKind, setOpenKind] = useState<ProviderSyncKind | null>(null);
-  // A league no provider syncs chooses one for every sync it offers at once (#3288, N3).
-  const [choosing, setChoosing] = useState(false);
-  const unsynced = syncsQuery.data !== undefined && syncsQuery.data.provider === null;
-  const syncNow = useInvalidatingMutation({
-    mutationFn: async () => {
-      const response = await syncLeagueEvents({ path: { sportLeagueId }, body: {} });
-      return response.data.job;
-    },
-    invalidates: leagueSyncReads(sportLeagueId),
-    onSuccess: () => showToast({ title: 'Event list sync queued', tone: 'success' }),
-    onError: (error) => {
-      logger.warn({ action: 'leaguePage.syncNow.failed', data: { sportLeagueId }, err: error }, 'Sync now was refused');
-      showToast({ title: extractErrorMessage(error, { fallback: 'We could not queue the sync right now.' }), tone: 'danger' });
-    },
-  });
+  const [isChoosing, setIsChoosing] = useState(false);
+  // The card's own read, for the title bar's actions, which depend on the provider it answers.
+  const { data: answer } = useSportLeagueSyncsQuery(sportLeagueId);
 
   return (
     <SectionCard
+      failed={displayString('page.rootAdmin.syncsFailed')}
       headingLevel={3}
+      loading={displayString('page.rootAdmin.syncsLoading')}
+      reads={listSportLeagueSyncsOptions({ path: { sportLeagueId } })}
       testId="root-admin-league-syncs"
-      title="Syncs"
-      trailing={unsynced ? (
-        <Button data-testid="root-admin-league-syncs-choose-provider" onClick={() => setChoosing(true)} size="sm" variant="secondary">
-          Choose provider
-        </Button>
-      ) : undefined}
+      title={displayString('page.rootAdmin.syncsTitle')}
+      trailing={answer === undefined ? undefined : titleActions(answer.provider, { sportLeagueId, choose: () => setIsChoosing(true) })}
     >
-      {choosing ? (
-        <ReadOnlyDetailModal
-          detailContent={(
-            <SyncProviderChangeSection
-              isSynced={false}
-              onChanged={() => setChoosing(false)}
-              sportLeagueId={sportLeagueId}
-              testId="root-admin-league-syncs-provider"
-            />
-          )}
-          onCancel={() => setChoosing(false)}
-          onOpenChange={(open) => { if (!open) setChoosing(false); }}
-          open
-          testId="root-admin-league-syncs-provider-dialog"
-          title="Use a provider for every sync it offers"
-        />
-      ) : null}
-      <QueryState
-        error={extractErrorMessage(syncsQuery.error, { fallback: 'We could not load the syncs right now.' })}
-        loading="Loading syncs..."
-        query={syncsQuery}
-        size="inline"
-        testId="root-admin-league-syncs-state"
-      >
-        {({ provider, syncs }) => (
+      {({ provider, syncs }) => (
+        <>
           <SectionRows>
-            {syncs.filter((sync) => sync.kind === openKind).map((sync) => (
-              <LeagueSyncDialog key={sync.kind} onClose={() => setOpenKind(null)} provider={provider} sportLeagueId={sportLeagueId} sync={sync} />
-            ))}
-            {syncs.map((sync) => (
-              <SectionRow
-                actions={(
-                  <>
-                    <Button data-testid={`root-admin-league-sync-open-${sync.kind}`} onClick={() => setOpenKind(sync.kind)} size="sm" variant="ghost">
-                      Details
-                    </Button>
-                    {sync.action === SportLeagueSyncAction.SYNC_NOW ? (
-                      <Button
-                        data-testid="root-admin-league-sync-now"
-                        disabled={syncNow.isPending}
-                        onClick={() => syncNow.mutate()}
-                        size="sm"
-                        variant="secondary"
-                      >
-                        {enumLabel('SportLeagueSyncAction', sync.action)}
-                      </Button>
-                    ) : null}
-                    {sync.action === SportLeagueSyncAction.LOAD_DOCUMENT ? (
-                      <LinkButton
-                        data-testid={`root-admin-league-load-document-${sync.kind}`}
-                        size="sm"
-                        to={buildLoadDocumentPath(sync, { sportLeagueId })}
-                        variant="secondary"
-                      >
-                        {enumLabel('SportLeagueSyncAction', sync.action)}
-                      </LinkButton>
-                    ) : null}
-                  </>
-                )}
-                aside={<EnumBadge enum="SportLeagueSyncHealth" value={sync.health} />}
-                facts={lastRunText(sync, preferences)}
-                key={sync.kind}
-                name={enumLabel('ProviderSyncKind', sync.kind)}
-                note={syncModeText(sync)}
-                testId={`root-admin-league-sync-${sync.kind}`}
-              />
-            ))}
+            {syncs.map((sync) => <LeagueSyncRow key={sync.kind} provider={provider} sportLeagueId={sportLeagueId} sync={sync} />)}
           </SectionRows>
-        )}
-      </QueryState>
+          {isChoosing ? <SyncProviderForm onClose={() => setIsChoosing(false)} sportLeagueId={sportLeagueId} testId="root-admin-league-syncs-provider" /> : null}
+        </>
+      )}
     </SectionCard>
   );
+}
+
+function titleActions(provider: SportLeagueSyncListResponse['provider'], { choose, sportLeagueId }: { choose: () => void; sportLeagueId: string }): ActionData[] {
+  if (provider === null) {
+    return [actionOf.opens({ label: displayString('page.rootAdmin.syncProviderChoose'), opens: choose, testId: 'root-admin-league-syncs-choose-provider' })];
+  }
+  return provider.offersIdentityMappings
+    ? [actionOf.runs({
+        label: displayString('page.rootAdmin.syncMappingsAdd'),
+        action: { write: addMappingsWrite, request: { path: { sportLeagueId } } },
+        testId: 'root-admin-league-syncs-add-mappings',
+      })]
+    : [];
 }

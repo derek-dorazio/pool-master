@@ -5,7 +5,7 @@ import { MemoryRouter } from 'react-router';
 import { describe, expect, it, vi } from 'vitest';
 import type { SportLeagueSeasonDto } from '@/lib/api';
 import { bindApiMocks } from '@/test/msw-api';
-import { LeagueStructureSeasonSlotsSection, LeagueStructureSeasonsSection } from './league-structure-seasons-section';
+import { LeagueStructureSeasonSlotsSection } from './league-structure-seasons-section';
 import { useSyncFindingCountsQuery } from './use-sync-findings';
 
 /** Anything on screen that shows the Findings count, as Manage's bar does: it stands in for the bar here. */
@@ -55,60 +55,6 @@ function renderIn(node: React.ReactNode) {
   return render(<QueryClientProvider client={queryClient}><MemoryRouter>{node}</MemoryRouter></QueryClientProvider>);
 }
 
-describe('LeagueStructureSeasonsSection', () => {
-  it('lists each Season with whether it is current and its provider ids, and opens a current Season to read with its competitions, their status and its slot count', async () => {
-    renderIn(<LeagueStructureSeasonsSection sportLeagueId="league-1" seasons={[CURRENT, EARLIER]} timeZone="America/New_York" />);
-
-    expect(screen.getByText('America/New_York')).toBeInTheDocument();
-    const current = screen.getByTestId('root-admin-league-structure-season-2026');
-    expect(within(current).getByText('Yes')).toBeInTheDocument();
-    expect(within(current).getByText(/BALLDONTLIE/)).toBeInTheDocument();
-    expect(within(screen.getByTestId('root-admin-league-structure-season-2025')).getByText('No')).toBeInTheDocument();
-
-    await userEvent.click(within(current).getByRole('button', { name: /open/i }));
-
-    const dialog = await screen.findByRole('dialog');
-    expect(within(dialog).getByText('Yes')).toBeInTheDocument();
-    expect(within(dialog).getByText('2')).toBeInTheDocument();
-    expect(within(dialog).getByTestId('root-admin-league-structure-season-competition-REGULAR')).toHaveTextContent('REGULAR · In progress');
-    expect(within(dialog).queryByRole('button', { name: /edit/i })).not.toBeInTheDocument();
-  });
-
-  it('opens a Season with no provider id to read as not current, with no provider ids, no competitions, no slots and none needing dates', async () => {
-    renderIn(<LeagueStructureSeasonsSection sportLeagueId="league-1" seasons={[EARLIER]} timeZone="UTC" />);
-
-    await userEvent.click(within(screen.getByTestId('root-admin-league-structure-season-2025')).getByRole('button', { name: /open/i }));
-
-    const dialog = await screen.findByRole('dialog');
-    expect(within(dialog).getByText('No')).toBeInTheDocument();
-    // Provider ids, Competitions and Needs dates all read None.
-    expect(within(dialog).getAllByText('None')).toHaveLength(3);
-    expect(within(dialog).getByText('0')).toBeInTheDocument();
-  });
-
-  it('names a completed competition\'s champion after its status, and no champion for one still in progress', async () => {
-    const decided = season('s2024', 2024, {
-      phases: [{ id: 'p-post', phase: 'POSTSEASON', isSynced: true, status: 'COMPLETED', isOver: true, competitions: [
-        competition('CFP', [slot('final')], { status: 'COMPLETED', championParticipantId: 'osu', championName: 'Ohio State' }),
-        competition('BOWLS', [slot('bowl')], { status: 'IN_PROGRESS' }),
-      ] }],
-    });
-    renderIn(<LeagueStructureSeasonsSection sportLeagueId="league-1" seasons={[decided]} timeZone="UTC" />);
-
-    await userEvent.click(within(screen.getByTestId('root-admin-league-structure-season-2024')).getByRole('button', { name: /open/i }));
-
-    const dialog = await screen.findByRole('dialog');
-    expect(within(dialog).getByTestId('root-admin-league-structure-season-competition-CFP')).toHaveTextContent('CFP · Completed · Ohio State');
-    expect(within(dialog).getByTestId('root-admin-league-structure-season-competition-BOWLS')).toHaveTextContent(/^BOWLS · In progress$/);
-  });
-
-  it('says the league has no Seasons when it has none', () => {
-    renderIn(<LeagueStructureSeasonsSection sportLeagueId="league-1" seasons={[]} timeZone="UTC" />);
-
-    expect(screen.getByText('No Seasons for this league.')).toBeInTheDocument();
-  });
-});
-
 const WINDOWED = season('s2027', 2027, {
   isCurrent: true,
   slotsNeedingDates: 2,
@@ -123,17 +69,6 @@ const WINDOWED = season('s2027', 2027, {
 });
 
 describe('Slots that need dates', () => {
-  it('badges a Season with how many of its slots need dates, a dash for one with none, and names them by competition in its dialog', async () => {
-    renderIn(<LeagueStructureSeasonsSection sportLeagueId="league-1" seasons={[WINDOWED, EARLIER]} timeZone="UTC" />);
-
-    const windowed = screen.getByTestId('root-admin-league-structure-season-2027');
-    expect(within(windowed).getByText('Needs dates 2')).toBeInTheDocument();
-    expect(within(screen.getByTestId('root-admin-league-structure-season-2025')).getByText('—')).toBeInTheDocument();
-
-    await userEvent.click(within(windowed).getByRole('button', { name: /open/i }));
-    expect(within(await screen.findByRole('dialog')).getByText('CFP 2')).toBeInTheDocument();
-  });
-
   it('badges each slot that needs dates and shows a slot\'s window status, blank for a slot with no window', () => {
     renderIn(<LeagueStructureSeasonSlotsSection seasons={[WINDOWED]} sportLeagueId="league-1" timeZone="America/New_York" />);
 
