@@ -109,6 +109,16 @@ describe('EntryList — opening one of the viewer\'s own entries', () => {
     expect(await screen.findByTestId('contest-board-entry-held-entry-2')).toHaveTextContent(/^2 picks$/);
   });
 
+  it('gives the spend of the event shown, in a contest with more than one', async () => {
+    const contest = openContestFixture();
+    mocks.entry.mockResolvedValue({ data: { contestId: 'contest-1', entry: ownEntryFixture(contest, { spends: [{ sportEventId: 'event-0', spent: 48000, salaryCap: 60000 }, { sportEventId: 'event-1', spent: 23000, salaryCap: 50000 }] }) } });
+    const user = drawList({ contest });
+
+    await user.click(await toggle('entry-1'));
+
+    expect(await screen.findByTestId('contest-board-entry-held-entry-1')).toHaveTextContent(/^2 picks · \$23,000 of \$50,000$/);
+  });
+
   it('shows a lineup in the API\'s order with the value the API says it shows, and leaves out picks in the contest\'s other events', async () => {
     const contest = openContestFixture();
     const whole = ownEntryFixture(contest);
@@ -125,13 +135,14 @@ describe('EntryList — opening one of the viewer\'s own entries', () => {
     expect(screen.queryByText('Jon Rahm')).not.toBeInTheDocument();
   });
 
-  it('says an entry opened before any pick is made has none yet', async () => {
+  it('says once that an entry opened before any pick is made has none yet, with no count above it', async () => {
     mocks.entry.mockResolvedValue({ data: { contestId: 'contest-1', entry: ownEntryFixture(openContestFixture(), { picksCount: 0, participants: [], spends: [], lineupValue: null }) } });
     const user = drawList();
 
     await user.click(await toggle('entry-1'));
 
     expect(await screen.findByText('No picks yet.')).toBeInTheDocument();
+    expect(screen.queryByText('0 picks')).not.toBeInTheDocument();
   });
 
   it('says an entry could not be read, with Try again, rather than that it has no picks', async () => {

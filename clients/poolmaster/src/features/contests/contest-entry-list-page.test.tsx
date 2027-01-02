@@ -227,6 +227,8 @@ function primeMocks(opts?: {
   leagueTeamCount?: number;
   /** The API's isFull answer: every team's drafts count, so the listed rows do not decide it; room unless given. */
   isFull?: boolean;
+  /** Whether the API says entries are open; while the contest is open and its event's start is ahead unless given. */
+  entriesOpen?: boolean;
   /** Why the API says the viewer cannot start an entry; unless given, none while the contest is open and has room. */
   entryRefusal?: ContestEntryRefusal | null;
   /** Whether the API says the viewer can withdraw or rename their entries; while the contest is open and the team holds one unless given. */
@@ -264,7 +266,7 @@ function primeMocks(opts?: {
             : opts?.isFull === true ? 'CONTEST_FULL' : null,
         canWithdraw: opts?.canWithdraw ?? (contestStatus === 'OPEN' && myEntries.length > 0),
         // The API's answer (#2881): an Open contest whose start is still ahead takes entries.
-        entriesOpen: contestStatus === 'OPEN' && Date.now() < new Date(opts?.eventStartDate ?? '2099-04-09T12:40:00.000Z').getTime(),
+        entriesOpen: opts?.entriesOpen ?? (contestStatus === 'OPEN' && Date.now() < new Date(opts?.eventStartDate ?? '2099-04-09T12:40:00.000Z').getTime()),
         canManage: opts?.canManage ?? opts?.role === 'COMMISSIONER',
         entryReminder: opts?.entryReminder ?? null,
         sportEvents: [{
@@ -474,11 +476,13 @@ describe('ContestEntryListPage — a contest\'s page while entries are open', ()
     expect(screen.queryByText(/Entries close in/)).not.toBeInTheDocument();
   });
 
-  it('counts down to nothing once the API says entries are closed', async () => {
-    primeMocks({ entries: [], eventStartDate: '2020-04-09T12:40:00.000Z' });
+  it('counts down to nothing when the API says entries are closed, though the lock is still ahead', async () => {
+    primeMocks({ entries: [], entriesOpen: false });
+    getContestStatusMock.mockResolvedValue({ data: { contestStatus: { status: 'OPEN', answeredAt: '2099-04-07T12:35:00.000Z', checkAgainAt: null } } });
 
     renderContestBoard();
 
+    await waitFor(() => expect(getContestStatusMock).toHaveBeenCalled());
     expect(await screen.findByText('No entries yet')).toBeInTheDocument();
     expect(screen.queryByText(/Entries close in/)).not.toBeInTheDocument();
   });

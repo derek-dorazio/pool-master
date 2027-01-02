@@ -39,12 +39,15 @@ function OwnLineup({ contest, entryId, sportEventId }: { contest: ContestDetailD
   const entryQuery = useContestEntryQuery(contest.id, entryId);
   return (
     <QueryState error={displayString('page.contests.listLoadOwnEntryFailed')} loading={displayString('page.contests.listLoadingOwnEntry')} query={entryQuery} testId={`contest-board-entry-picks-${entryId}`}>
-      {({ entry }) => (
-        <>
-          <div className="px-4 pt-3"><SectionNote testId={`contest-board-entry-held-${entryId}`}>{picksHeld(entry, sportEventId)}</SectionNote></div>
-          <EntryLineupPicks entryId={entryId} lineupValue={entry.lineupValue} noun={contestRosterParticipantNoun(contest)} picks={entry.participants.filter((pick) => pick.sportEventId === sportEventId)} />
-        </>
-      )}
+      {({ entry }) => {
+        const picks = entry.participants.filter((pick) => pick.sportEventId === sportEventId);
+        return (
+          <>
+            {picks.length === 0 ? null : <div className="px-4 pt-3"><SectionNote testId={`contest-board-entry-held-${entryId}`}>{picksHeld(entry, sportEventId)}</SectionNote></div>}
+            <EntryLineupPicks entryId={entryId} lineupValue={entry.lineupValue} noun={contestRosterParticipantNoun(contest)} picks={picks} />
+          </>
+        );
+      }}
     </QueryState>
   );
 }
