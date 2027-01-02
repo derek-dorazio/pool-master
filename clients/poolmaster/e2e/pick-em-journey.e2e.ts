@@ -162,14 +162,14 @@ test('act 2: a new commissioner creates a Pick\'em contest on week 1, opens it, 
     await expect(page.getByTestId('create-contest-page')).toBeVisible();
     await expect(page.getByRole('heading', { name: new RegExp(`Week ${state.week1Number}`) })).toBeVisible();
     await page.getByTestId('contest-format-PICK_EM').click();
-    await expect(page.getByTestId('contest-pick-em-mode-STRAIGHT_UP')).toBeChecked();
-    await page.getByTestId('contest-name').fill(run.contestName);
+    await expect(page.getByTestId('create-contest-mode-STRAIGHT_UP')).toBeChecked();
+    await page.getByTestId('create-contest-name').fill(run.contestName);
   });
 
   await test.step('create the contest as a prediction contest with the pick\'em contest type', async () => {
     const created = await submitAndRead<{ contest: { id: string; contestFormat: string; contestType: string } }>(
       page,
-      'create-contest-submit',
+      'create-contest-save',
       'POST',
       `/api/v1/leagues/${state.leagueId}/contests`,
     );
@@ -249,11 +249,10 @@ test('act 3: a new member joins, picks every game of week 1, submits the week wi
   });
 
   await test.step(`type a tiebreaker of ${TIEBREAKER} total points and submit the week with the tiebreaker, in one request`, async () => {
-    await expect(page.getByTestId('pick-em-submit')).toBeDisabled();
-    await page.getByTestId('pick-em-tiebreaker-input').fill(String(TIEBREAKER));
-    await expect(page.getByTestId('pick-em-submit')).toBeEnabled();
+    await page.getByTestId('pick-em-finish-tiebreakerValue').fill(String(TIEBREAKER));
+    await expect(page.getByTestId('pick-em-finish-save')).toBeEnabled();
     const picksPath = await gamePicksPath();
-    const submitted = await submitAndRead<{ status: string; tiebreakerValue: number | null }>(page, 'pick-em-submit', 'POST', `${picksPath}/submit`);
+    const submitted = await submitAndRead<{ status: string; tiebreakerValue: number | null }>(page, 'pick-em-finish-save', 'POST', `${picksPath}/submit`);
     expect(submitted).toMatchObject({ status: 'SUBMITTED', tiebreakerValue: TIEBREAKER });
   });
 
