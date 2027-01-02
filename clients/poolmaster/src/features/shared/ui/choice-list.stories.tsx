@@ -1,4 +1,5 @@
 import type { StoryObj } from "@storybook/react-vite";
+import { ChoiceCards } from "./choice-cards";
 import { ChoiceList } from "./choice-list";
 import { FilterPicker } from "./filter-picker";
 import { PageTabs } from "./page-tabs";
@@ -31,6 +32,7 @@ const meta = {
         useWhen: "One page is filtered by a nested list too long to show at once.",
         notWhen: [
           { when: "it moves between the pages of an area", use: { PageTabs } },
+          { when: "each option needs a line to choose by, and the choice decides what the page below is", use: { ChoiceCards } },
           { when: "the screen is a phone, or the choices are flat", use: { FilterPicker } },
         ],
       },

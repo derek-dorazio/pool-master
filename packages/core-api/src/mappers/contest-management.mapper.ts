@@ -1,4 +1,4 @@
-import type { ContestConfigTemplateDto, ContestEventListResponse, CreateContestMenuResponse, ContestOfferingDto, ContestOfferingListResponse, ContestOfferingParticipantListResponse, ContestStartDto, ContestTemplateConfigurationDto, ContestConfigTemplateChoiceDto, ContestTypesCatalogResponse, EffectiveTierDto, HowToPlayCatalogResponse } from '@poolmaster/shared/dto';
+import type { ContestConfigTemplateDto, ContestEventListResponse, CreateContestMenuResponse, CreateContestSetUpResponse, CreateContestSetUpStartDto, ContestOfferingParticipantListResponse, ContestStartDto, ContestTemplateConfigurationDto, ContestConfigTemplateChoiceDto, ContestTypesCatalogResponse, EffectiveTierDto, HowToPlayCatalogResponse } from '@poolmaster/shared/dto';
 import {
   byeCountsAsWin,
   contestScoringBounds,
@@ -19,6 +19,7 @@ import {
 import { toCheckTimes } from './contest-board.mapper';
 import type { SportEventTierGroup } from '../modules/events/sport-event-tier-service';
 import type { LeagueContestOffering } from '../modules/contest-management/offerings';
+import type { SetUpContestType } from '../modules/contest-management/set-up-offerings';
 import type { OfferingParticipant } from '../modules/contest-management/offering-participants-reader';
 import type { ContestStart, LeagueContestEventList, OfferingsEvent } from '../modules/contest-management/service';
 import type { CreateContestMenu } from '../modules/contest-management/create-contest-menu';
@@ -94,40 +95,40 @@ export function mapContestTemplateChoiceDto(
   };
 }
 
-/**
- * An offering as Create contest reads it (#2020): the facts `eventLevelOfferingsOf`, `OfferingParticipantsReader` and `setUpOfferingsOf` computed that a screen
- * shows, and the league's contest already running it (#3460).
- */
-function toContestOfferingDto(offering: LeagueContestOffering): ContestOfferingDto {
+/** A start of a preset as Set up shows it (#4569): what `eventLevelOfferingsOf`, `OfferingParticipantsReader` and `setUpOfferingsOf` computed of its offering. */
+function toSetUpStartDto(start: LeagueContestOffering): CreateContestSetUpStartDto {
   return {
-    templateId: offering.templateId,
-    contestType: offering.contestType,
-    sportLeagueId: offering.sportLeagueId,
-    sportLeagueSeasonId: offering.sportLeagueSeasonId,
-    sportEventId: offering.sportEventId,
-    startingSlotId: offering.startingSlotId,
-    seasonSlotIds: [...offering.seasonSlotIds],
-    label: offering.label,
-    suggestedName: offering.suggestedName,
-    startsAt: offering.startsAt?.toISOString() ?? null,
-    endsAt: offering.endsAt?.toISOString() ?? null,
-    opening: offering.opening,
-    openingReason: offering.openingReason,
-    isDefault: offering.isDefault,
-    needsGame: offering.needsGame,
-    previewRefusal: offering.previewRefusal,
-    tierSet: offering.tierSet === null ? null : { tierCount: offering.tierSet.tierCount, tieredRosterChoices: offering.tierSet.tieredRosterChoices.map((choice) => ({ ...choice })) },
-    participantCount: offering.participantCount,
-    existingContestId: offering.existingContestId,
-    sameFormatRunning: offering.sameFormatRunning.map((running) => ({ contestId: running.contestId, templateId: running.templateId })),
+    startingSlotId: start.startingSlotId,
+    seasonSlotIds: [...start.seasonSlotIds],
+    label: start.label,
+    suggestedName: start.suggestedName,
+    startsAt: start.startsAt?.toISOString() ?? null,
+    endsAt: start.endsAt?.toISOString() ?? null,
+    participantCount: start.participantCount,
+    tierSet: start.tierSet === null ? null : { tierCount: start.tierSet.tierCount, tieredRosterChoices: start.tierSet.tieredRosterChoices.map((choice) => ({ ...choice })) },
+    sameFormatRunning: start.sameFormatRunning.map((running) => ({ contestId: running.contestId, templateId: running.templateId })),
   };
 }
 
-/** Create contest's Set up answer (#3960): one event's offerings, and the event as the header shows it. */
-export function toContestOfferingListResponse(offerings: readonly LeagueContestOffering[], event: OfferingsEvent, times: CheckTimes): ContestOfferingListResponse {
+/** Create contest's Set up answer (#4569): one event's contest types with their presets and starts, and the event as the header shows it. */
+export function toCreateContestSetUpResponse(contestTypes: readonly SetUpContestType[], event: OfferingsEvent, times: CheckTimes): CreateContestSetUpResponse {
   return {
     ...toCheckTimes(times),
-    offerings: offerings.map(toContestOfferingDto),
+    contestTypes: contestTypes.map((type) => ({
+      contestType: type.contestType,
+      setUpRefusal: type.setUpRefusal,
+      existingContestId: type.existingContestId,
+      needsGame: type.needsGame,
+      previewRefusal: type.previewRefusal,
+      presets: type.presets.map((preset) => ({
+        templateId: preset.templateId,
+        templateKey: preset.templateKey,
+        name: preset.name,
+        description: preset.description,
+        isDefault: preset.isDefault,
+        starts: preset.starts.map(toSetUpStartDto),
+      })),
+    })),
     event: {
       sportEventId: event.sportEventId,
       name: event.name,
