@@ -5,7 +5,6 @@ import {
   buildLeagueContestEntryLinkPath,
   buildLeagueAdminContestsPath,
   buildLeagueTeamPastContestsPath,
-  buildLeagueHistoryPath,
   buildLeagueTeamHomePath,
 } from './league-routing';
 
@@ -16,7 +15,6 @@ describe('pool-master-rop.23: league routing generated DTO fixtures', () => {
     expect(buildLeagueTeamHomePath('BIGDOGS', 'team-1')).toBe(
       '/league/BIGDOGS/teams/team-1',
     );
-    expect(buildLeagueHistoryPath('BIGDOGS')).toBe('/league/BIGDOGS/history');
     expect(buildLeagueAdminContestsPath('BIGDOGS')).toBe(
       '/league/BIGDOGS/admin/contests',
     );

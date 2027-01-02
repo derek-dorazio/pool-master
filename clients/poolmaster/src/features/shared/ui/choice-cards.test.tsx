@@ -7,7 +7,7 @@ import { apiWrite } from "@/lib/api-writes";
 import { ChoiceCards } from "./choice-cards";
 import { FormPage } from "./form-page";
 import { refusalOf } from "./refusal";
-import { useChosenCard } from "./use-address-choice";
+import { useChosenCard, type OpensOn } from "./use-address-choice";
 
 const readNames = vi.fn(() => Promise.resolve([{ name: "Rory" }, { name: "Scottie" }]));
 const FORMATS = [
@@ -17,7 +17,7 @@ const FORMATS = [
 ];
 const write = apiWrite(() => ({ mutationFn: (_request: { path: { id: string }; body: { name: string } }) => Promise.resolve({}) }), { invalidates: () => [], log: { feature: "choice-cards-test", action: "contest.create" } });
 
-function SetUp({ formats = FORMATS, opensOn = "first" }: { formats?: typeof FORMATS; opensOn?: "first" | "nothing" }) {
+function SetUp({ formats = FORMATS, opensOn = "first" }: { formats?: typeof FORMATS; opensOn?: OpensOn }) {
   const format = useChosenCard("format", formats, opensOn);
   return (
     <>
@@ -41,7 +41,7 @@ function SetUp({ formats = FORMATS, opensOn = "first" }: { formats?: typeof FORM
   );
 }
 
-function open(address: string, opensOn?: "first" | "nothing", formats?: typeof FORMATS) {
+function open(address: string, opensOn?: OpensOn, formats?: typeof FORMATS) {
   const router = createMemoryRouter([{ element: <SetUp formats={formats} opensOn={opensOn} />, path: "/set-up" }, { element: <p>Home</p>, path: "/" }], { initialEntries: ["/", address], initialIndex: 1 });
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   render(<QueryClientProvider client={client}><RouterProvider router={router} /></QueryClientProvider>);
@@ -51,6 +51,20 @@ function open(address: string, opensOn?: "first" | "nothing", formats?: typeof F
 const card = (value: string) => screen.getByTestId(`format-${value}`);
 
 describe("ChoiceCards, a choice in the page's address that decides what the page below is", () => {
+  it("opens on the card the API names as the default, and leaves it out of the address", () => {
+    open("/set-up", { value: "BUDGET" });
+
+    expect(card("BUDGET")).toHaveAttribute("aria-current", "true");
+    expect(card("BUDGET")).toHaveAttribute("href", "/set-up");
+    expect(card("TIERED")).toHaveAttribute("href", "/set-up?format=TIERED");
+  });
+
+  it("opens on the first card when the one named as the default can't be chosen", () => {
+    open("/set-up", { value: "BRACKET" });
+
+    expect(card("TIERED")).toHaveAttribute("aria-current", "true");
+  });
+
   it("marks the first card while the address names none, and the page reads the same choice", () => {
     open("/set-up");
 

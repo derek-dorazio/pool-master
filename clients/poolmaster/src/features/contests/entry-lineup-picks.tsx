@@ -1,19 +1,12 @@
 import { displayString, enumLabel } from '@poolmaster/contract/display-strings';
-import { formatDollars, type LineupValue, type SportNoun } from '@poolmaster/contract';
+import type { LineupValue, SportNoun } from '@poolmaster/contract';
 import type { ContestEntryParticipantDetailDto } from '@/lib/api';
 import { Text } from '@/features/shared/ui';
 import { upperFirst } from '@/lib/upper-first';
+import { pickValue } from './pick-value';
 
 /** The name track takes the slack; the value track is the leaderboard's total track. */
 const GRID_COLUMNS = 'minmax(6rem,1fr) minmax(48px,auto)';
-
-
-/** A pick's value as the API gives it: its tier in a tiered contest, its price in a budget one, else nothing. */
-function pickValue(pick: ContestEntryParticipantDetailDto) {
-  if (pick.tierNumber !== null) return String(pick.tierNumber);
-  if (pick.price !== null) return formatDollars(pick.price);
-  return null;
-}
 
 /**
  * A lineup entry's picks, opened under the viewer's own row on the contest page before it goes

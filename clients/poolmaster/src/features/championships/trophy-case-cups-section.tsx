@@ -1,8 +1,9 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import { pathTo } from '@/features/app-shell/navigation/pages';
-import { formatCupPointsCount, SectionCard, SectionRow, SectionRows, useDisplayPreferences, WinnersBanner } from '@/features/shared/ui';
+import { SectionCard, SectionRow, SectionRows, useDisplayPreferences } from '@/features/shared/ui';
 import type { ChampionshipYearView } from './championship-year-page';
 import { cupLeaders, cupsOnShow, describeCupCrowning, describeCupStanding, recentlyCrownedCups } from './cup-view';
+import { StandingsWinners } from './standings-winners';
 import { seasonCupsQueryOptions, useSeasonCupsQuery } from './use-cups-query';
 
 /**
@@ -16,24 +17,11 @@ export function TrophyCaseCupsSection({ league, leagueCode, viewer, year }: Cham
   const crowned = recentlyCrownedCups(useSeasonCupsQuery(league.id, year).data ?? []).filter((cup) => cupLeaders(cup).length);
   return (
     <>
-      {crowned.map((cup) => {
-        const mine = cup.standings.find(({ squadId }) => squadId === viewer.mySquadId);
-        return (
-          <SectionCard bare key={cup.id} testId={`crowned-cup-${cup.id}`} title={cup.name}>
-            <WinnersBanner
-              kind="cup"
-              rows={cup.standings.map((row) => ({
-                id: row.squadId,
-                name: row.squadName,
-                podiumPlace: row.podiumPlace,
-                score: { kind: 'text', text: formatCupPointsCount(row.points, preferences.locale) },
-              }))}
-              testId={`crowned-cup-winners-${cup.id}`}
-              yourFinish={mine ? { entryCount: cup.standings.length, rows: [mine] } : null}
-            />
-          </SectionCard>
-        );
-      })}
+      {crowned.map((cup) => (
+        <SectionCard bare key={cup.id} testId={`crowned-cup-${cup.id}`} title={cup.name}>
+          <StandingsWinners kind="cup" mySquadId={viewer.mySquadId} standings={cup.standings} testId={`crowned-cup-winners-${cup.id}`} />
+        </SectionCard>
+      ))}
       <SectionCard
         empty={{ when: (cups) => !cupsOnShow(cups).length, words: displayString('word.noCupsYet') }}
         failed={displayString('page.championships.pointsRaceWeCouldnT')}

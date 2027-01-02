@@ -1,9 +1,6 @@
-import { displayString } from '@poolmaster/contract/display-strings';
-import { useState, type ComponentType } from 'react';
-import { useParams } from 'react-router';
-import { ContestBoard, LeaderboardKind } from '@poolmaster/contract';
+import { useState } from 'react';
+import { ContestBoard, LeaderboardKind, assertNever } from '@poolmaster/contract';
 import type { ContestDetailDto } from '@/lib/api';
-import { ErrorState, LoadingState, PendingPage } from '@/features/shared/ui';
 import { Leaderboard } from './components';
 import { SquaresLeaderboard } from './squares-pages';
 import {
@@ -13,7 +10,7 @@ import {
   usePickEmLeaderboardQuery,
   useSurvivorLeaderboardQuery,
 } from './use-contest-leaderboard';
-import { useLiveContestQuery } from './use-contest-query';
+import { useLiveContest } from './use-contest-query';
 import { useMyEntriesFilter } from './use-my-entries-filter';
 
 /** What a board says whose rows the API searches (#3173): the viewer's entries alone, those a search finds, or both. */
@@ -54,45 +51,31 @@ function BracketLeaderboard({ contest }: { contest: ContestDetailDto }) {
   return <Leaderboard contest={contest} read={{ kind: LeaderboardKind.BRACKET, whole, shown }} />;
 }
 
-/** The read each board the API names is drawn from (#4377). */
-const BOARDS: Record<ContestBoard, ComponentType<{ contest: ContestDetailDto }>> = {
-  [ContestBoard.ROSTER]: RosterLeaderboard,
-  [ContestBoard.PICK_EM]: PickEmLeaderboard,
-  [ContestBoard.SURVIVOR]: SurvivorLeaderboard,
-  [ContestBoard.BRACKET]: BracketLeaderboard,
-  [ContestBoard.SQUARES]: SquaresLeaderboard,
-};
-
 /**
- * The member-facing contest leaderboard (#110, #111, #112).
- *
- * A contest's page once it is live or final (#1739); before then the same address lists its
- * entries (`ContestEntryListPage`). The contest's answer names its board; this page makes that
- * board's read and `Leaderboard` draws it, or the squares page its grid (#711).
+ * A contest's page once the API says its results are shown, live or final (#1739); before then the
+ * same address lists its entries (`ContestEntryListPage`). The contest's answer names its board:
+ * this page makes that board's read and `Leaderboard` draws it, or the squares page its grid (#711).
  *
  * Each board says when it is read again (#4097), and the contest is read again when its status
  * check or its board says its status changed (#4095), so a live page follows the contest to its
  * end, and each status change reads the leaderboard once more, which is how the final standings
- * land. Once the contest is COMPLETED the same read serves the standings frozen at settlement, so
- * there is no separate final mode to render.
+ * land. Once the contest is final the same read serves the standings settlement saved, so there is
+ * no separate final mode to draw.
  */
-export function ContestLeaderboardPage() {
-  const { contestId = '' } = useParams<{ contestId: string }>();
-  const { contestQuery } = useLiveContestQuery(contestId, () => leaderboardReads(contestId));
-
-  if (contestQuery.isLoading) {
-    return <PendingPage testId="contest-leaderboard-pending"><LoadingState body={displayString('page.contests.boardLoading')} /></PendingPage>;
+export function ContestLeaderboardPage({ contest }: { contest: ContestDetailDto }) {
+  useLiveContest(contest.id, contest, () => leaderboardReads(contest.id));
+  switch (contest.board) {
+    case ContestBoard.ROSTER:
+      return <RosterLeaderboard contest={contest} />;
+    case ContestBoard.PICK_EM:
+      return <PickEmLeaderboard contest={contest} />;
+    case ContestBoard.SURVIVOR:
+      return <SurvivorLeaderboard contest={contest} />;
+    case ContestBoard.BRACKET:
+      return <BracketLeaderboard contest={contest} />;
+    case ContestBoard.SQUARES:
+      return <SquaresLeaderboard contest={contest} />;
+    default:
+      return assertNever(contest.board);
   }
-  if (!contestQuery.data) {
-    return (
-      <PendingPage testId="contest-leaderboard-pending">
-        <ErrorState
-          body={displayString('page.contests.boardLoadFailed')}
-          onRetry={() => void contestQuery.refetch()}
-        />
-      </PendingPage>
-    );
-  }
-  const Board = BOARDS[contestQuery.data.board];
-  return <Board contest={contestQuery.data} />;
 }
