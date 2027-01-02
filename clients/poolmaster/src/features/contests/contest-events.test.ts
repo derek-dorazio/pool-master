@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
+  currentSlot,
   entryEventStatus,
   entrySlotStatus,
-  eventOfCurrentSlot,
   eventOfFirstSlot,
   eventOfLastSlot,
   eventOfSlot,
@@ -15,19 +15,18 @@ const week1 = buildContestSportEvent({ sportEventId: 'week-1', name: 'Week 1', s
 const week2 = buildContestSportEvent({ sportEventId: 'week-2', name: 'Week 2', startDate: '2026-09-20T17:00:00.000Z' });
 const week3 = buildContestSportEvent({ sportEventId: 'week-3', name: 'Week 3', startDate: '2026-09-27T17:00:00.000Z' });
 
-describe('the contest\'s current slot and its event', () => {
-  it('opens on the event that plays the covered slot the API names current', () => {
+describe('currentSlot', () => {
+  it('is the covered slot the API names current', () => {
     const sportEvents = [week1, week2, week3];
-    const contest = { sportEvents, ...coverageOfEvents({ sportEvents }), currentSlotId: 'slot-week-2' };
+    const contest = { ...coverageOfEvents({ sportEvents }), currentSlotId: 'slot-week-2' };
 
-    expect(eventOfCurrentSlot(contest)?.sportEventId).toBe('week-2');
+    expect(currentSlot(contest)?.sportEventId).toBe('week-2');
   });
 
-  it('names no current event when the API names no current slot', () => {
+  it('is none when the API names none', () => {
     const sportEvents = [week1];
-    const contest = { sportEvents, ...coverageOfEvents({ sportEvents }), currentSlotId: null };
 
-    expect(eventOfCurrentSlot(contest)).toBeNull();
+    expect(currentSlot({ ...coverageOfEvents({ sportEvents }), currentSlotId: null })).toBeNull();
   });
 });
 

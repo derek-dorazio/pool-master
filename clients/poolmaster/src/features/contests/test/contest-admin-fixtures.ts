@@ -338,6 +338,7 @@ export function buildContestEntry(overrides: Partial<ContestEntryDetailDto> = {}
     contestId: 'contest-1',
     squad: { id: 'team-1', name: 'Team One' },
     currentPick: null,
+    currentSlotStatus: null,
     name: 'Entry 1',
     slots: [{ contestSeasonSlotId: 'contest-slot-event-1', status: 'SUBMITTED', editRefusal: 'LOCKED' as const }],
     shownSlotId: 'contest-slot-event-1',
@@ -355,7 +356,7 @@ export function buildContestEntry(overrides: Partial<ContestEntryDetailDto> = {}
 
 /** An entry as the contest's entry list answers it: its name and its team, nothing it holds. */
 export function buildContestEntrySummary(overrides: Partial<ContestEntrySummaryDto> = {}): ContestEntrySummaryDto {
-  return { id: 'entry-1', name: 'Entry 1', squad: { id: 'team-1', name: 'Team One' }, currentPick: null, ...overrides };
+  return { id: 'entry-1', name: 'Entry 1', squad: { id: 'team-1', name: 'Team One' }, currentPick: null, currentSlotStatus: null, ...overrides };
 }
 
 /** A contest's room as the commissioner reads it, no entry named: what the draw state comes from. */
