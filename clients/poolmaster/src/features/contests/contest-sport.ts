@@ -57,6 +57,5 @@ export function gamePickErrorValues(sport: Sport | null | undefined): ErrorScree
     match: match.one,
     matches: match.many,
     participant: contestParticipantNoun(sport).one,
-    scoreUnit: contestScoreUnit(sport),
   };
 }
