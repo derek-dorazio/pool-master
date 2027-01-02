@@ -8,12 +8,13 @@
 import type { ZodType } from 'zod';
 import { isDetailedErrorCode, type ApiErrorDetails, type ApiErrorDetailsByCode, type DetailedErrorCode, type RefusedField } from './api-error-details';
 import type { RefusalOffer } from './enums';
-import { zAccountEmailRefusalDetails, zAccountUsernameRefusalDetails, zClutchCardsRunningDetails, zEntryNameRefusalDetails, zEntryTiebreakerRefusalDetails, zLeagueCodeRefusalDetails, zLeagueMemberRefusalDetails, zLocaleRefusalDetails, zPlanFeatureRefusalDetails, zPlanLimitRefusalDetails, zPlayoffTierTooSmallDetails, zProfileFirstSourcesRefusalDetails, zProviderSwitchNotReadyDetails, zSquadNameRefusalDetails, zTierProfileLayoutRefusalDetails, zTimeZoneRefusalDetails } from './generated/hey-api/zod.gen';
+import { zAccountEmailRefusalDetails, zAccountUsernameRefusalDetails, zAdminOverrideNoteRefusalDetails, zClutchCardsRunningDetails, zEntryNameRefusalDetails, zEntryTiebreakerRefusalDetails, zLeagueCodeRefusalDetails, zLeagueMemberRefusalDetails, zLocaleRefusalDetails, zPlanFeatureRefusalDetails, zPlanLimitRefusalDetails, zPlayoffTierTooSmallDetails, zProfileFirstSourcesRefusalDetails, zProviderSwitchNotReadyDetails, zSquadNameRefusalDetails, zSyncFindingWaiveNoteRefusalDetails, zTierProfileLayoutRefusalDetails, zTimeZoneRefusalDetails } from './generated/hey-api/zod.gen';
 
 /** Each listed code's schema; the type keeps it to the codes `ApiErrorDetailsByCode` lists, every one. */
 const API_ERROR_DETAILS: { [C in DetailedErrorCode]: ZodType<ApiErrorDetailsByCode[C]> } = {
   ACCOUNT_EMAIL_TAKEN: zAccountEmailRefusalDetails,
   ACCOUNT_USERNAME_TAKEN: zAccountUsernameRefusalDetails,
+  ADMIN_OVERRIDE_NOTE_REQUIRED: zAdminOverrideNoteRefusalDetails,
   CONTEST_ENTRY_NAME_DUPLICATE: zEntryNameRefusalDetails,
   CONTEST_TIEBREAKER_MISSING: zEntryTiebreakerRefusalDetails,
   CONTEST_TIEBREAKER_NOT_TAKEN: zEntryTiebreakerRefusalDetails,
@@ -32,6 +33,7 @@ const API_ERROR_DETAILS: { [C in DetailedErrorCode]: ZodType<ApiErrorDetailsByCo
   PROVIDER_SWITCH_NOT_READY: zProviderSwitchNotReadyDetails,
   SPORT_LEAGUE_CLUTCH_CARD_RUNNING: zClutchCardsRunningDetails,
   SQUAD_NAME_TAKEN: zSquadNameRefusalDetails,
+  SYNC_FINDING_WAIVE_NOTE_REQUIRED: zSyncFindingWaiveNoteRefusalDetails,
   TIME_ZONE_UNKNOWN: zTimeZoneRefusalDetails,
 };
 

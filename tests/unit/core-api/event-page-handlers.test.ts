@@ -159,6 +159,16 @@ describe('event page routes (#1181)', () => {
     await app.close();
   });
 
+  it('answers EVENT_PAGE_NOT_FOUND for an address whose league is empty, never the page kept from the address with no league in it (#4657)', async () => {
+    const { app } = await appClosingAt([inSeconds(7200)]);
+
+    const kept = await app.inject({ method: 'GET', url: '/api/v1/event-pages/football/championship-weekend' });
+    const empty = await app.inject({ method: 'GET', url: '/api/v1/event-pages/football//championship-weekend' });
+
+    expect([kept.statusCode, empty.statusCode, empty.json<{ error: { code: string } }>().error.code]).toEqual([200, 404, 'EVENT_PAGE_NOT_FOUND']);
+    await app.close();
+  });
+
   it('reads a page afresh, rather than answering from this task\'s copy, once an offer in the copy has closed', async () => {
     let now = new Date();
     const closesFirst = new Date(now.getTime() + 20_000);

@@ -233,6 +233,8 @@ test('a page opened from the foot of a long page opens at the top, and Back retu
   await page.getByTestId('app-shell-footer-how-to-play').tap();
   // The contest types are read from the API and fill most of the page: its foot is not in place before them.
   await expect(page.locator('[data-testid^="how-to-play-format-"]').first()).toBeVisible();
+  // The events coming up are a second read under them: a row arriving after the position is noted moves the foot down.
+  await page.waitForLoadState('networkidle');
   const plansLink = page.getByTestId('app-shell-footer-plans');
   await plansLink.scrollIntoViewIfNeeded();
   const leftAt = await scrolledTo();

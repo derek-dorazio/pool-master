@@ -1,24 +1,14 @@
 import { useQuery, type QueryKey } from '@tanstack/react-query';
 import {
-  getSportLeagueStructureOptions,
   getSportLeagueStructureQueryKey,
-  listContestConfigTemplatesOptions,
-  listSportLeagueConferencesOptions,
   listSportLeagueConferencesQueryKey,
   listSportLeagueEventOverviewsOptions,
   listSportLeagueEventOverviewsQueryKey,
-  listSportLeagueParticipantOverviewsOptions,
   listSportLeagueParticipantOverviewsQueryKey,
-  listSportLeaguePositionsOptions,
   listSportLeaguePositionsQueryKey,
   listSportLeagueSyncsOptions,
   listSportLeagueSyncsQueryKey,
-  type ContestConfigTemplateListResponse,
-  type GetSportLeagueStructureResponse,
-  type ListSportLeagueConferencesResponse,
   type ListSportLeagueEventOverviewsResponse,
-  type ListSportLeagueParticipantOverviewsResponse,
-  type ListSportLeaguePositionsResponse,
 } from '@/lib/api';
 import { readsOf } from '@/lib/api-reads';
 import { sportLeagueListReads } from '@/features/contest-types/use-sport-leagues-query';
@@ -45,7 +35,7 @@ export function leagueParticipantOverviewReads(sportLeagueId?: string): QueryKey
 
 /**
  * What a change to a sport league makes stale on the Manage sport screens: the sport league lists,
- * the Sports page's overview rows, and the league's Syncs card and Structure tab (its phases,
+ * the Sports page's overview rows, and the league's Syncs card and Definitions tab (its phases,
  * positions and conferences), or with no `sportLeagueId` every league's.
  */
 export function sportLeagueAdminReads(sportLeagueId?: string): QueryKey[] {
@@ -73,54 +63,6 @@ export function useSportLeagueEventOverviewsQuery(sportLeagueId: string) {
   return useQuery({
     ...listSportLeagueEventOverviewsOptions({ path: { sportLeagueId } }),
     select: (answer: ListSportLeagueEventOverviewsResponse) => answer.events,
-    retry: false,
-  });
-}
-
-/** The League page's Participants grid (#1866): every participant of the league, by name. */
-export function useSportLeagueParticipantOverviewsQuery(sportLeagueId: string) {
-  return useQuery({
-    ...listSportLeagueParticipantOverviewsOptions({ path: { sportLeagueId } }),
-    select: (answer: ListSportLeagueParticipantOverviewsResponse) => answer.participants,
-    retry: false,
-  });
-}
-
-/**
- * The League page's Contest templates grid (#1866): the league's own templates, on or off, in the
- * API's order (defaults first).
- */
-export function useSportLeagueContestTemplatesQuery(sportLeagueId: string) {
-  return useQuery({
-    ...listContestConfigTemplatesOptions({ query: { sportLeagueId } }),
-    select: (answer: ContestConfigTemplateListResponse) => answer.templates,
-    retry: false,
-  });
-}
-
-/** The League page's Structure tab (#2002): the league's phases in Season order, each with its slots in play order. */
-export function useSportLeagueStructureQuery(sportLeagueId: string) {
-  return useQuery({
-    ...getSportLeagueStructureOptions({ path: { sportLeagueId } }),
-    select: (answer: GetSportLeagueStructureResponse) => answer.phases,
-    retry: false,
-  });
-}
-
-/** The League page's Structure tab (#2001): the league's playing positions by display order, each with its provider codes. */
-export function useSportLeaguePositionsQuery(sportLeagueId: string) {
-  return useQuery({
-    ...listSportLeaguePositionsOptions({ path: { sportLeagueId } }),
-    select: (answer: ListSportLeaguePositionsResponse) => answer.positions,
-    retry: false,
-  });
-}
-
-/** The League page's Structure tab (#2052): the league's conferences by display order, each with its divisions and provider codes. */
-export function useSportLeagueConferencesQuery(sportLeagueId: string) {
-  return useQuery({
-    ...listSportLeagueConferencesOptions({ path: { sportLeagueId } }),
-    select: (answer: ListSportLeagueConferencesResponse) => answer.conferences,
     retry: false,
   });
 }

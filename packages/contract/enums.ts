@@ -736,6 +736,29 @@ export const GameSidePickRefusalOrder = explicitOrder<GameSidePickRefusal>({
 });
 
 /**
+ * Why the caller cannot give or change an entry's tiebreaker guess for a slot of a game-picked
+ * contest now (#4613), as the API's game picks answer it and a save of a guess refuses by.
+ */
+export const TiebreakerGuessRefusal = {
+  /** The contest has no tiebreaker, so it takes no guess. */
+  NO_TIEBREAKER: 'NO_TIEBREAKER',
+  /** The slot's picks take no changes from the caller, the guess included; why is `SlotPicksRefusal`'s to say. */
+  PICKS_CLOSED: 'PICKS_CLOSED',
+  /** The slot has no tiebreaker game yet, or the game has no lock yet. */
+  GAME_NOT_SET: 'GAME_NOT_SET',
+  /** The tiebreaker game's pick has locked. */
+  LOCKED: 'LOCKED',
+} as const;
+export type TiebreakerGuessRefusal = (typeof TiebreakerGuessRefusal)[keyof typeof TiebreakerGuessRefusal];
+/** The order the reasons are checked in; the first that applies is the answer. */
+export const TiebreakerGuessRefusalOrder = explicitOrder<TiebreakerGuessRefusal>({
+  [TiebreakerGuessRefusal.NO_TIEBREAKER]: 0,
+  [TiebreakerGuessRefusal.PICKS_CLOSED]: 1,
+  [TiebreakerGuessRefusal.GAME_NOT_SET]: 2,
+  [TiebreakerGuessRefusal.LOCKED]: 3,
+});
+
+/**
  * Why a participant of a roster contest's field cannot be picked now (#4404): every reason that is
  * about the participant, as the selection room answers it and the pick refuses by. A reason about
  * the entry or the slot (a full roster, picks that have closed) is not one of these.
@@ -831,6 +854,22 @@ export type LineupValue = (typeof LineupValue)[keyof typeof LineupValue];
 export const LineupValueOrder = explicitOrder<LineupValue>({
   [LineupValue.TIER]: 0,
   [LineupValue.PRICE]: 1,
+});
+
+/**
+ * When a contest type's picks close, and are revealed to the league (#716): at the start of the
+ * event (every lineup, and a bracket filled in before it starts), or each at its own game's start
+ * (weekly pick'em and survivor).
+ */
+export const PickWindow = {
+  UNTIL_EVENT_START: 'UNTIL_EVENT_START',
+  UNTIL_MATCH_START: 'UNTIL_MATCH_START',
+} as const;
+export type PickWindow = (typeof PickWindow)[keyof typeof PickWindow];
+/** The order the values are declared in. */
+export const PickWindowOrder = explicitOrder<PickWindow>({
+  [PickWindow.UNTIL_EVENT_START]: 0,
+  [PickWindow.UNTIL_MATCH_START]: 1,
 });
 
 /**

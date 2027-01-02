@@ -92,9 +92,8 @@ export type EmailChangeUndoRequest = z.infer<typeof EmailChangeUndoRequestSchema
 
 const AuthTokensDtoSchema = z.object({
   accessToken: z.string().describe('Short-lived bearer token used for authenticated API requests.'),
-  refreshToken: z.string().describe('Longer-lived token that can be exchanged for a fresh access token.'),
   csrfToken: z.string().describe('Anti-CSRF token that must be echoed on state-changing browser requests.'),
-}).describe('Authentication token bundle returned after login or registration.');
+}).describe('Authentication tokens returned after login or registration. The refresh token is not among them: it is set as a cookie no script can read.');
 export type AuthTokensDto = z.infer<typeof AuthTokensDtoSchema>;
 
 // --- Responses ---
@@ -112,7 +111,7 @@ export type AuthResponse = z.infer<typeof AuthResponseSchema>;
 // `sid` claim; the browser never receives it and never needs to, because the only
 // consumer was the client logger and the ingest route now reads it from the token.
 export const TokenRefreshResponseSchema = AuthTokensDtoSchema.describe(
-  'Token refresh response carrying the rotated access, refresh and CSRF tokens.',
+  'Token refresh response carrying the new access and CSRF tokens. The rotated refresh token is set as a cookie.',
 );
 export type TokenRefreshResponse = z.infer<typeof TokenRefreshResponseSchema>;
 

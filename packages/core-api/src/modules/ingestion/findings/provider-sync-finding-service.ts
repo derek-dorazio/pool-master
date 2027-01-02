@@ -805,7 +805,7 @@ export class ProviderSyncFindingService {
     const status = this.deps.actionDefinitions.definitionOf(input.action).setsStatus;
     const waiveNote = input.waiveNote?.trim() ?? '';
     if (status === ProviderSyncFindingStatus.WAIVED && waiveNote === '') {
-      throw new CodedError('SYNC_FINDING_WAIVE_NOTE_REQUIRED', 'Say why the finding is waived.');
+      throw new CodedError('SYNC_FINDING_WAIVE_NOTE_REQUIRED', 'Say why the finding is waived.', { field: 'waiveNote' });
     }
     const saved = await this.setStatusFrom(finding, {
       status,

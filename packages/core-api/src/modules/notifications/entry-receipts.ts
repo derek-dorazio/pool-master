@@ -32,12 +32,9 @@ import {
   PickEmMode,
   ContestType,
   type SportEvent,
-  type SportEventRoundMatchStructure,
   sportVocabulary,
   type SquadMembership,
   type User,
-  matchSpread,
-  sideOfParticipant,
   itemAt,
   PickHolderKind,
   type EmailTemplateDefinitionOf,
@@ -266,7 +263,7 @@ export class EntryReceipts implements GamePicksReceiptNotice, SquaresDrawnNotice
           eventName: eventNameLabel(sportEvent),
           games: picked.flatMap((game): GamePickLine[] => {
             const confidence = view.mode === PickEmMode.CONFIDENCE ? game.pick?.confidence ?? undefined : undefined;
-            const pick = describePick(game, view.againstTheSpread);
+            const pick = describePick(game);
             return pick === null ? [] : [{
               matchup: describeMatchup(game),
               pick,
@@ -287,7 +284,7 @@ export class EntryReceipts implements GamePicksReceiptNotice, SquaresDrawnNotice
           kind: EntryReceiptKind.SURVIVOR,
           eventName: eventNameLabel(sportEvent),
           picks: picked.flatMap((game) => {
-            const team = describePick(game, false);
+            const team = describePick(game);
             return team === null ? [] : [{ team, matchup: describeMatchup(game), kickoff: game.kickoff }];
           }),
         };
@@ -304,7 +301,7 @@ function bracketRounds(picked: GamePickGame[], { bracketRoundsShown }: EmailTemp
     picks: picked
       .filter((game) => game.match.roundNumber === roundNumber)
       .sort((left, right) => left.match.matchNumber - right.match.matchNumber)
-      .flatMap((game) => describePick(game, false) ?? []),
+      .flatMap((game) => describePick(game) ?? []),
   }));
 }
 
@@ -322,19 +319,12 @@ function pickedTeam(game: GamePickGame): GamePickTeam | null {
   return game.sides.map((side) => side.team).find((team) => team?.sportEventParticipantId === holder.participantId) ?? null;
 }
 
-/** "Bears", or "Bears -3.5" against the spread; null when the game no longer shows the team picked. */
-function describePick(game: GamePickGame, againstTheSpread: boolean): string | null {
+/** "Bears", or "Bears -3.5" in a pool against the spread, the only one whose sides carry one; null when the game no longer shows the team picked. */
+function describePick(game: GamePickGame): string | null {
   const team = pickedTeam(game);
   if (team === null) return null;
-  const spread = againstTheSpread ? teamSpread(game.match, team) : null;
+  const spread = game.pick === null ? null : pickedSideOf(game.sides, game.pick)?.spread ?? null;
   return spread === null ? team.name : `${team.name} ${formatSpread(spread)}`;
-}
-
-/** The spread the team plays the game at: side 1's spread for side 1's team, its opposite for the other (#2046). */
-function teamSpread(match: SportEventRoundMatchStructure, team: GamePickTeam): number | null {
-  const spread = matchSpread(match);
-  if (spread === null) return null;
-  return sideOfParticipant(match, team.sportEventParticipantId)?.spread === spread ? spread : 0 - spread;
 }
 
 /**
