@@ -20,7 +20,7 @@ host but the local one and any name not ending `_test`. A run takes several minu
 time. Set `SEASON_LOG_LEVEL=info` to see the app's logs.
 
 The season suite gate (`.github/workflows/season-gate.yml`) runs it on a pull request when it is
-marked ready before merge (for now: not when it is opened, and main is played every four hours by the schedule, not on each push; `rules/workflow-rules.md` §6 *The season suite before merge*), when the change touches
+opened and again when it is marked ready before merge, and on each push to main (for now: on no pull request, and on main once for every three backend merges; `rules/workflow-rules.md` §6 *The season suite before merge*), when the change touches
 the API, the shared package or the suite (its `season-suite` check is required). It does not run
 on the pushes in between: run the rows your change reaches locally then
 (`rules/workflow-rules.md` §3). It also runs on that schedule and by hand: the **Full-season suite**

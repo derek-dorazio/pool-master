@@ -3,12 +3,11 @@
 # by email, contests are made from its setups, picks are made, results come in through the
 # sync, contests settle, a correction is re-settled and the championship year closes.
 #
-# On main at most every four hours for now, started by a push or the schedule (nightly at 07:17 UTC
-# before 2027-01-02), by hand, and from CI
+# On main once for every three backend merges for now, started by a push, with a four-hourly
+# schedule as the backstop (nightly at 07:17 UTC before 2027-01-02), by hand, and from CI
 # (`workflow_call`): the stability gate on the API (rules/architecture-principles.md §5, move A).
-# The season suite gate (season-gate.yml) runs it when a pull request is marked ready before
-# merge, when the change touches the API, the shared package or the suite; its
-# `season-suite` check is required. Rows bring kickoffs forward rather than waiting for them, and run in shards of
+# For now no pull request plays it; the season suite gate (season-gate.yml) calls it only when run
+# by hand, and the gate's `season-suite` check is required. Rows bring kickoffs forward rather than waiting for them, and run in shards of
 # about 12 minutes each, split by measured time, so a run takes about as long as its slowest shard.
 # See tests/season/README.md and docs/CI-AND-QUALITY-GATES.md.
 name: Full-season suite
@@ -16,12 +15,13 @@ name: Full-season suite
 on:
   schedule:
     # Off the hour and half hour, when GitHub's scheduler is busiest and delays or drops runs.
-    # Every four hours FOR NOW (Derek 2027-01-02, #3260): this is main's season run while the
-    # gate plays none after a merge (season-gate.yml's note under `on:`). Nightly is '17 7 * * *'.
+    # Every four hours FOR NOW (Derek 2027-01-02, #3260): the backstop for main's season run
+    # (season-gate.yml's opening note). Nightly is '17 7 * * *'.
     - cron: '17 3-23/4 * * *'
-  # Also for now: a push to main starts it, and `main-moved` plays the rows at most every four
-  # hours. GitHub starts this repository's scheduled runs 6 to 20 hours late, so the schedule is
-  # only the net for a main nobody pushes to.
+  # Also for now: a push to main starts it, and `main-moved` plays the rows once for every three
+  # backend merges. This is the only season run: no pull request plays the rows. GitHub starts this
+  # repository's scheduled runs 6 to 20 hours late, so the schedule only catches the merges left
+  # over when fewer than three landed.
   push:
     branches: [main]
   workflow_dispatch:
@@ -57,8 +57,8 @@ jobs:
   # once on its own: on 2026-12-23 one PR run was 40 jobs, 19 of them season rows, and PRs queued
   # behind each other. A failure still names its row: Jest's FAIL line gives the file.
   # A pushed or scheduled run plays main's head, and the run's own commit is the record of what it
-  # played. scripts/season-main-due.mjs has the rule: at most every four hours, always after a red
-  # run, never the same green commit twice; any doubt plays the rows.
+  # played. scripts/season-main-due.mjs has the rule: once for every three backend merges, after
+  # four hours when at least one waits, always after a red run; any doubt plays the rows.
   main-moved:
     name: main's season rows are due
     if: ${{ contains(fromJSON('["push","schedule"]'), github.event_name) && !inputs.called-by-the-gate }}
@@ -68,6 +68,9 @@ jobs:
       moved: ${{ steps.moved.outputs.moved }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          # The backend merges since the rows last played are counted from history.
+          fetch-depth: 0
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc

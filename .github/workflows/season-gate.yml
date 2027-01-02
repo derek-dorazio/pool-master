@@ -1,36 +1,26 @@
 # The season suite gate: the full-season suite (tests/season) and its required check
-# `season-suite`. Derek 2026-12-23 (#3260): the suite runs when a pull request is opened, and again
-# before merge once review is done, but not on each review-fix push; everything else in CI still
-# runs on every push (ci.yml). FOR NOW (Derek 2027-01-02, the note under `on:`) it plays before
-# merge only, and main's run is season.yml's four-hourly schedule.
+# `season-suite`.
 #
-# - Opened into main (not as a draft): no rows for now. `season-suite` is green when the change
-#   touches nothing the suite covers, and red otherwise, saying that marking the PR ready runs them.
-# - Marked ready for review: the pre-merge run. Once review has approved and the head is green, the
-#   implementer converts the PR to a draft, marks it ready, waits for `season-suite` on that head,
-#   and squashes (the land-a-pr skill). The run is an ordinary pull_request run, the kind
-#   protect-main counts. It plays the PR's test merge from the head's last push (GitHub doesn't
-#   recompute it when main moves), the same main the head's other checks ran against; main is
-#   pushed into the branch only when a local trial merge with current main conflicts or fails a check. An opening run that
-#   is green on the exact head being merged counts, and the toggle is skipped. A PR opened as a draft gets its
-#   first run here too, when it is marked ready.
-# - A push to main: nothing here for now. season.yml plays main at most every four hours.
-# - workflow_dispatch: a manual re-run for diagnosis only. Its `season-suite` check does NOT clear
-#   protect-main (PR 3736's proof, docs/CI-AND-QUALITY-GATES.md), so nothing relies on it.
+# FOR NOW (Derek 2027-01-02, #3260; #4650 puts it back): no pull request plays the season rows.
+# Main plays them once for every three backend merges, from season.yml, which a push to main
+# starts (scripts/season-main-due.mjs). The suite was 48% of all runner time and PRs waited up to
+# 100 minutes for runners; with no production, a fault found a few merges late costs less. On a
+# pull request this workflow is one short job: `season-suite` reports green on every head and says
+# that it played nothing. Run by hand (`workflow_dispatch`) it still plays every row a branch's
+# change touches, for diagnosis; a dispatched run's check does not count for protect-main
+# (PR 3736's proof, docs/CI-AND-QUALITY-GATES.md).
 #
-# A push to a pull request starts nothing here, so its new head has no `season-suite` check, and the
-# protect-main ruleset holds the merge as waiting for it. It never counts a missing run as a pass.
+# Before: Derek 2026-12-23 (#3260), the suite ran when a pull request was opened and again when it
+# was marked ready before merge, and on each push to main. To go back: undo the two places marked
+# FOR NOW in the jobs below, set the pull_request types back to [opened, ready_for_review],
+# put `push: branches: [main]` back under `on:` here and take it out of season.yml, and set
+# season.yml's cron back to nightly. The history of this file has the text that described it.
 name: Season suite gate
 
 on:
-  # FOR NOW (Derek 2027-01-02, #3260), until the refactor's PRs have landed: the rows play once
-  # per pull request, when it is marked ready before merge, and on main at most every four hours
-  # (season.yml, started by a push or its schedule) in place of a run after every merge. The suite was 48% of all runner
-  # time, and PRs waited up to 100 minutes for runners. To go back to a run when a PR opens and
-  # after every merge: set ROWS_PLAY_WHEN_A_PR_OPENS below to 'true', put `push: branches: [main]`
-  # back here, take it out of season.yml, and set season.yml's cron back to nightly (#4650).
   pull_request:
-    types: [opened, ready_for_review]
+    # Every head gets its `season-suite` check, so a push never leaves a merge waiting for one.
+    types: [opened, synchronize, reopened, ready_for_review]
     branches: [main]
   workflow_dispatch:
 
@@ -53,27 +43,14 @@ jobs:
   # this workflow could stand in for it on a head.
   season-changes:
     name: season-changes
-    # A draft's opened event plays nothing: the draft gets its run when it is marked ready.
-    if: ${{ !(github.event_name == 'pull_request' && github.event.pull_request.draft) }}
+    # FOR NOW: not on a pull request, which plays no rows. (Before: a draft's opened event played
+    # nothing, `!(github.event_name == 'pull_request' && github.event.pull_request.draft)`.)
+    if: ${{ github.event_name != 'pull_request' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
       season: ${{ steps.classify.outputs.season }}
-      plays: ${{ steps.plays.outputs.plays }}
-    env:
-      # The one switch for the run at open (the note under `on:`).
-      ROWS_PLAY_WHEN_A_PR_OPENS: 'false'
     steps:
-      - name: Say whether this event plays the rows
-        id: plays
-        env:
-          OPENED: ${{ github.event_name == 'pull_request' && github.event.action == 'opened' }}
-        run: |
-          if [ "$OPENED" = true ] && [ "$ROWS_PLAY_WHEN_A_PR_OPENS" != true ]; then
-            echo "plays=false" >> "$GITHUB_OUTPUT"
-          else
-            echo "plays=true" >> "$GITHUB_OUTPUT"
-          fi
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
@@ -96,9 +73,7 @@ jobs:
     # An unfinished `changes` leaves `season` empty, and `!= 'false'` runs the rows (#778).
     # A skipped `season-changes` (a draft's opened event) plays nothing; a failed one still runs the
     # rows, so this tests for `skipped`, not `success`.
-    # An opened pull request plays no rows for now (the note under `on:`): `season-changes` says
-    # so in its `plays` output.
-    if: ${{ !cancelled() && needs.season-changes.result != 'skipped' && needs.season-changes.outputs.season != 'false' && needs.season-changes.outputs.plays != 'false' }}
+    if: ${{ !cancelled() && needs.season-changes.result != 'skipped' && needs.season-changes.outputs.season != 'false' }}
     uses: ./.github/workflows/season.yml
     with:
       called-by-the-gate: true
@@ -118,17 +93,18 @@ jobs:
           DRAFT: ${{ github.event_name == 'pull_request' && github.event.pull_request.draft }}
           CHANGES: ${{ needs.season-changes.result }}
           SEASON: ${{ needs.season-changes.outputs.season }}
-          PLAYS: ${{ needs.season-changes.outputs.plays }}
+          PULL_REQUEST: ${{ github.event_name == 'pull_request' }}
           ROWS: ${{ needs.season-rows.result }}
         run: |
+          # FOR NOW: a pull request plays no rows, and its check says so and passes.
+          if [ "$PULL_REQUEST" = true ]; then
+            echo "::notice::For now no pull request plays the season rows. Main plays them once for every three backend merges (season.yml)."
+            exit 0
+          fi
           if [ "$DRAFT" = true ]; then
             echo "::error::A draft plays no season rows; marking it ready for review runs them."
             exit 1
           fi
           echo "changes: $CHANGES (season: ${SEASON:-unknown}), season rows: $ROWS"
           if [ "$ROWS" = success ]; then exit 0; fi
-          if [ "$PLAYS" = false ] && [ "$SEASON" != false ]; then
-            echo "::error::The season rows play before merge, not when a pull request opens: converting it to a draft and marking it ready for review runs them."
-            exit 1
-          fi
           [ "$ROWS" = skipped ] && [ "$CHANGES" = success ] && [ "$SEASON" = false ]

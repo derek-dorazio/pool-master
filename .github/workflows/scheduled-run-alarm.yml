@@ -49,9 +49,19 @@ jobs:
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
+      # A red season run on main: the commit of the last green run that played its rows, so the
+      # issue lists the merges since it. Main's season run plays once for every three backend merges for now,
+      # so several merges can stand between a green run and a red one.
+      - id: green
+        if: ${{ github.event.workflow_run.name == 'Full-season suite' && github.event.workflow_run.conclusion != 'success' }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPORTED_RUN_ID: ${{ github.event.workflow_run.id }}
+        run: echo "sha=$(node scripts/season-main-due.mjs --last-green)" >> "$GITHUB_OUTPUT"
       - name: Report the finished run
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          SINCE_GREEN: ${{ steps.green.outputs.sha }}
           # Passed through the environment, not written into the script, as GitHub advises for event values.
           WORKFLOW_NAME: ${{ github.event.workflow_run.name }}
           RUN_ID: ${{ github.event.workflow_run.id }}
@@ -61,4 +71,5 @@ jobs:
             --title "Scheduled run failing: $WORKFLOW_NAME" \
             --run-id "$RUN_ID" \
             --sha "$RUN_SHA" \
+            ${SINCE_GREEN:+--since-green "$SINCE_GREEN"} \
             --managed-note "This issue is managed by the \`Scheduled run alarm\` workflow: it is commented on, with log excerpts, for every further failed run of \`$WORKFLOW_NAME\` on main and closed automatically by the next green one."

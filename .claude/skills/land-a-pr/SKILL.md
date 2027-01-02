@@ -55,6 +55,13 @@ while passing on both sides. If the merge changed anything, push it and wait for
 
 ## Step 2b — the season suite on the head that merges
 
+**For now this step is skipped.** No pull request plays the season rows: `season-suite` reports
+green on every head by itself, and main plays the rows once for every three backend merges
+(`rules/workflow-rules.md` §6 *The season suite before merge*, its first point). Before you
+squash, look for an open "Scheduled run failing: Full-season suite" issue. If there is one, main's
+season run is red: do not merge API work on top of it unless your PR is the fix. The rest of this
+step is how it works when the rows play on pull requests again.
+
 A push to a PR starts no season run, so its head has no `season-suite` check and the merge waits
 for it (`rules/workflow-rules.md` §6 *The season suite before merge*). Once the approval is in and
 the head is green, do this once:

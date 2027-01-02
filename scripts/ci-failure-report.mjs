@@ -30,7 +30,7 @@
  * Usage:
  *   node scripts/ci-failure-report.mjs --title "<issue title>" --jobs a,b,c \
  *     [--issue <number>] [--max-lines 80] [--managed-note "<footer>"] [--dry-run] \
- *     [--run-id <id> --sha <sha>]
+ *     [--run-id <id> --sha <sha>] [--since-green <sha of the last green run's commit>]
  *
  * Environment: GITHUB_TOKEN (issues: write, actions: read), GITHUB_REPOSITORY, GITHUB_RUN_ID,
  * GITHUB_SERVER_URL, GITHUB_SHA. `--run-id` and `--sha` report on another run than this job's
@@ -159,7 +159,21 @@ export function failedStepNames(job) {
     .map((step) => step.name);
 }
 
-export function composeReport({ sha, runUrl, jobs, managedNote }) {
+/**
+ * The commits between the last green run and the failed one, as a section of the report: the
+ * fault is among them. `since` is `{ sha, commits: [{ sha, title }] }`, newest first.
+ */
+export function mergesSinceGreen(since) {
+  if (!since) return [];
+  const lines = since.commits.map((commit) => `- \`${commit.sha.slice(0, 8)}\` ${commit.title}`);
+  return [
+    `**Merged since the last green run (\`${since.sha.slice(0, 8)}\`): ${since.commits.length}.** The fault is among these, newest first:`,
+    ...(lines.length > 0 ? lines : ['- none: the same commit passed before, so look at the run itself']),
+    '',
+  ];
+}
+
+export function composeReport({ sha, runUrl, jobs, managedNote, since }) {
   const names = jobs.map((job) => `\`${job.name}\``).join(', ');
   const sections = jobs.map((job) => {
     const steps = failedStepNames(job);
@@ -180,6 +194,7 @@ export function composeReport({ sha, runUrl, jobs, managedNote }) {
       + 'public, so values that look like credentials, endpoints or addresses are masked; the '
       + 'run page has the unredacted log.',
     '',
+    ...mergesSinceGreen(since),
     ...sections,
   ].join('\n');
 
@@ -227,6 +242,7 @@ export function parseArgs(argv) {
     else if (arg === '--dry-run') options.dryRun = true;
     else if (arg === '--run-id') options.runId = next();
     else if (arg === '--sha') options.sha = next();
+    else if (arg === '--since-green') options.sinceGreen = next();
     else throw new Error(`Unknown argument ${arg}.`);
   }
   if (!options.title && !options.issue) {
@@ -341,6 +357,18 @@ async function readJobLog(repo, jobId, token) {
  * issue it just created and open a duplicate. Listing is immediately consistent. The issues
  * endpoint also returns pull requests, which are not candidates.
  */
+/** The commits after `base` up to `head`, newest first; nothing when no green commit was named or it cannot be read. */
+async function readCommitsSince(repo, base, head, token) {
+  if (!base) return undefined;
+  try {
+    const comparison = await api(`/repos/${repo}/compare/${base}...${head}`, { token });
+    const commits = comparison.commits.map((commit) => ({ sha: commit.sha, title: commit.commit.message.split('\n')[0] })).reverse();
+    return { sha: base, commits };
+  } catch {
+    return undefined;
+  }
+}
+
 async function findIssueByTitle(repo, title, token) {
   for (let page = 1; page <= 5; page += 1) {
     const items = await api(`/repos/${repo}/issues?state=open&per_page=100&page=${page}`, { token });
@@ -410,6 +438,7 @@ async function main() {
     sha,
     runUrl,
     jobs: failed,
+    since: await readCommitsSince(repo, options.sinceGreen, sha, token),
     managedNote: issue ? undefined : options.managedNote,
   }));
 
