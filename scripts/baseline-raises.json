@@ -6212,18 +6212,6 @@
     },
     {
       "file": "scripts/retired-names.json",
-      "key": "SQUAD_OWNER_ADDED",
-      "now": 0,
-      "reason": "retired by #4627"
-    },
-    {
-      "file": "scripts/retired-names.json",
-      "key": "SquadOwnerInvitationCreatedIn",
-      "now": 0,
-      "reason": "retired by #4627"
-    },
-    {
-      "file": "scripts/retired-names.json",
       "key": "SETTLE_CONTEST",
       "now": 0,
       "reason": "retired by #4552"
@@ -6329,72 +6317,6 @@
       "key": "refreshEventLocks",
       "now": 0,
       "reason": "retired by #4550"
-    },
-    {
-      "file": "scripts/retired-names.json",
-      "key": "EVENT_COMING_UP",
-      "now": 0,
-      "reason": "retired by #4562"
-    },
-    {
-      "file": "scripts/retired-names.json",
-      "key": "EVENT_READY_FOR_CONTESTS",
-      "now": 0,
-      "reason": "retired by #4562"
-    },
-    {
-      "file": "scripts/retired-names.json",
-      "key": "EMAIL_EVENT_COMING_UP",
-      "now": 0,
-      "reason": "retired by #4562"
-    },
-    {
-      "file": "scripts/retired-names.json",
-      "key": "EMAIL_EVENT_READY_FOR_CONTESTS",
-      "now": 0,
-      "reason": "retired by #4562"
-    },
-    {
-      "file": "scripts/retired-names.json",
-      "key": "renderEventComingUpEmail",
-      "now": 0,
-      "reason": "retired by #4562"
-    },
-    {
-      "file": "scripts/retired-names.json",
-      "key": "renderEventReadyForContestsEmail",
-      "now": 0,
-      "reason": "retired by #4562"
-    },
-    {
-      "file": "scripts/retired-names.json",
-      "key": "EventComingUpEmailData",
-      "now": 0,
-      "reason": "retired by #4562"
-    },
-    {
-      "file": "scripts/retired-names.json",
-      "key": "EventReadyForContestsEmailData",
-      "now": 0,
-      "reason": "retired by #4562"
-    },
-    {
-      "file": "scripts/retired-names.json",
-      "key": "EventNoticeKey",
-      "now": 0,
-      "reason": "retired by #4562"
-    },
-    {
-      "file": "scripts/retired-names.json",
-      "key": "email.eventComingUp",
-      "now": 0,
-      "reason": "retired by #4562"
-    },
-    {
-      "file": "scripts/retired-names.json",
-      "key": "email.eventReadyForContests",
-      "now": 0,
-      "reason": "retired by #4562"
     },
     {
       "file": "scripts/retired-names.json",
