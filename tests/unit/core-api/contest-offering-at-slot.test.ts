@@ -471,6 +471,7 @@ describe('ContestManagementService.chosenGameChoices', () => {
 
   it.each([
     ['a preset of a contest type not played on one game', SUPER_BOWL_CARD, {}, 'CONTEST_SQUARES_GAME_INVALID'],
+    ['a preset no longer offered, as createContest does', { ...SQUARES_ON_LATE_ROUNDS, active: false }, {}, 'CONTEST_CONFIGURATION_INVALID'],
     ['a preset of another sport league', { ...SQUARES_ON_LATE_ROUNDS, sportLeagueId: 'sport-league-nba' }, {}, 'CONTEST_CONFIG_TEMPLATE_LEAGUE_MISMATCH'],
     ['an event not released yet', SQUARES_ON_LATE_ROUNDS, { eventStatus: SportEventStatus.DRAFT }, 'SPORT_EVENT_NOT_RELEASED'],
   ])('refuses %s rather than answering no games', async (_what, asked, options, code) => {

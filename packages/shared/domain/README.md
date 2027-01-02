@@ -147,7 +147,7 @@ are covered by the `sports/` row, not one row each.
 | The current covered slot | `current-covered-slot.ts` | `currentCoveredSlot` |
 | Contests on one event (root admin) | `sport-event-contests.ts` | |
 | What a league already runs on a contest's slots: the same contest type on exactly the same Season slots, a squares contest on the same Game (#3460), split by preset; a second of the same preset is refused, of another preset confirmed first (#3468); and whether that leaves nothing of an offering to set up (#4611) | `contest-already-running.ts` | `contestsRunningOnSlots`, `isOfferingTaken`, `unconfirmedOtherPresets` |
-| The Games a contest played on one chosen Game can be set up on for a league and preset: which the league already uses, the one default, and why none is left (#4655) | `contest-management/chosen-game-choices.ts` in core-api, over `contestsRunningOnSlots` | `chosenGameChoicesOf` |
+| The Games a contest played on one chosen Game can be set up on for a league and preset: which the league already uses, the one default, and why none is left (#4655) | `chosen-game-choices.ts`, over `contestsRunningOnSlots` | `chosenGameChoicesOf` |
 | Squares grid, scoring moments, winners and score lines | `squares.ts` | `squaresScoringMoments`, `squaresWinners`, `squaresScoreLines` |
 | Whether a squares entry has room for another box (#4295), which the claim refuses by and the board's `claimRefusal` answers from | `squares.ts` | `hasRoomForSquare` |
 | Whether an entry missed a slot, and whether it went out before one (#4381) | `missed-slot.ts` | `isSlotMissed`, `hasMissedCoveredSlot`, `isOutBeforeSlot` |

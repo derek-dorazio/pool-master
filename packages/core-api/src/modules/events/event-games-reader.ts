@@ -78,9 +78,8 @@ export interface EventGamesReads {
    * the games Create contest offers a league (#4655), which marks those it already uses.
    *
    * Don't use for: whether one named Game is among them (use `squaresGameSlot`); which are in one
-   * slot (use `squaresGameIdsInSlot`); only when the next
-   * one locks (use `nextSquaresLocks`); the Game a squares contest is already on (use `gameLocks`,
-   * or the results reads).
+   * slot (use `squaresGameIdsInSlot`); only when the next one locks (use `nextSquaresLocks`); the
+   * Game a squares contest is already on (use `gameLocks`, or the results reads).
    */
   squaresGameChoices(sportEventId: string, now: Date): Promise<SquaresGameChoice[]>;
   /**

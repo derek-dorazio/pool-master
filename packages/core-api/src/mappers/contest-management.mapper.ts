@@ -15,13 +15,13 @@ import {
   ScoringDefinition,
   type CheckTimes,
   type ContestConfigTemplate,
+  type ChosenGameChoices,
   type TemplateChoice,
   type ContestRules,
   type ContestScoring,
 } from '@poolmaster/shared/domain';
 import { toCheckTimes } from './contest-board.mapper';
 import type { SportEventTierGroup } from '../modules/events/sport-event-tier-service';
-import type { ChosenGameChoices } from '../modules/contest-management/chosen-game-choices';
 import type { LeagueContestOffering } from '../modules/contest-management/offerings';
 import type { SetUpContestType } from '../modules/contest-management/set-up-offerings';
 import type { OfferingParticipant } from '../modules/contest-management/offering-participants-reader';

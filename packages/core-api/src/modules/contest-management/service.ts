@@ -18,7 +18,6 @@ import { OWN_TEAM_SET, type ContestPriceAsk, type ContestSetAsk } from '../event
 import type { SportEventTierGroup, SportEventTierService } from '../events/sport-event-tier-service';
 import type { ContestOpenedNotice, OpeningFacts } from '../notifications/contest-notices';
 import type { DomainEvents } from '../domain-events';
-import { chosenGameChoicesOf, type ChosenGameChoices } from './chosen-game-choices';
 import type { ContestTurnout, SquadsYetToEnterReader } from './squads-yet-to-enter';
 import {
   offeringAtSlot,
@@ -86,6 +85,7 @@ import {
   type ContestRow,
   type ContestWithCoverage,
   type ContestWithDraw,
+  type ChosenGameChoices,
   type ContestConfigTemplate,
   type ContestConfiguration,
   type ContestTypeDefinition,
@@ -163,6 +163,7 @@ import {
   previewsFromTeamSet,
   contestTierCounts,
   isPicksByTierRules,
+  chosenGameChoicesOf,
   contestsRunningOnSlots,
   isOfferingTaken,
   formatContestTypeName,
@@ -735,6 +736,10 @@ export class ContestManagementService {
     if (template === null) {
       this.logger.warn({ ...input }, 'contest management game choices asked for a missing template');
       throw new CodedError('CONTEST_CONFIG_TEMPLATE_NOT_FOUND', 'Contest configuration template not found');
+    }
+    if (!template.active) {
+      this.logger.warn({ ...input }, 'contest management game choices refused for a preset no longer offered');
+      throw new CodedError('CONTEST_CONFIGURATION_INVALID', 'Contest configuration template not found');
     }
     if (!template.typeDefinition.playedOnOneGame) {
       this.logger.warn({ ...input, contestType: template.contestType }, 'contest management game choices refused for a contest type not played on one game');

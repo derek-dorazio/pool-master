@@ -1,12 +1,8 @@
-import {
-  contestsRunningOnSlots,
-  LeagueOfferRefusal,
-  resolveCoveredSeasonSlots,
-  type ContestConfigTemplate,
-  type CoverableSeasonSlot,
-  type RunningContestShape,
-  type SquaresGameChoice,
-} from '@poolmaster/shared/domain';
+import { LeagueOfferRefusal } from '@poolmaster/contract';
+import { contestsRunningOnSlots, type RunningContestShape } from './contest-already-running';
+import type { ContestConfigTemplate } from './contest-management-types';
+import type { SquaresGameChoice } from './squares';
+import { resolveCoveredSeasonSlots, type CoverableSeasonSlot } from './template-coverage';
 
 /** A Game a contest of a preset can be played on, and the league's contest of the preset already on it. */
 export interface ChosenGameChoice extends SquaresGameChoice {
