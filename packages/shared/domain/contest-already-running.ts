@@ -7,7 +7,7 @@
  * having been told which contests of the format already run there. A commissioner who wants a
  * true second runs it in another league. The one rule for "the league already runs this"
  * (#2693): Create contest and Change event check it under the league's row lock, an offering
- * names what it finds, and an event page's Start shows View for the same preset. A contest
+ * names what it finds, and an event page's Start shows View once none is left to make (`isOfferingTaken`). A contest
  * covers exactly its slots, whatever event they sit in, so a whole-playoff contest is not one on
  * the Super Bowl, and pick'em's week 2 is not its week 1.
  */
@@ -66,6 +66,23 @@ export function contestsRunningOnSlots<C extends Omit<RunningContestShape, 'id'>
     samePreset: onSlots.find((contest) => contest.templateId === target.templateId) ?? null,
     otherPresets: onSlots.filter((contest) => contest.templateId !== target.templateId),
   };
+}
+
+/**
+ * Whether the league's own contests leave nothing of an offering to set up (#4611): it runs one of
+ * the preset on the offering's slots and, for a contest type played on one Game, on every Game of
+ * them a contest can still be made on (`openGameIds`; null for any other type). Each Game is asked
+ * as creating a contest on it asks (`contestsRunningOnSlots`), so while one is free it is not taken.
+ * With no Game left to choose, the contest it runs is the answer.
+ * Don't use for: which contest the league runs there (use `contestsRunningOnSlots`).
+ */
+export function isOfferingTaken(
+  contests: readonly RunningContestShape[],
+  offering: Omit<ContestLikeTarget, 'sportEventRoundMatchGameId'>,
+  openGameIds: readonly string[] | null,
+): boolean {
+  const isRunOn = (sportEventRoundMatchGameId?: string) => contestsRunningOnSlots(contests, { ...offering, sportEventRoundMatchGameId }).samePreset !== null;
+  return isRunOn() && (openGameIds === null || openGameIds.every((gameId) => isRunOn(gameId)));
 }
 
 /**

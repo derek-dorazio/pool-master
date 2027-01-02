@@ -162,6 +162,7 @@ import {
   contestTierCounts,
   isPicksByTierRules,
   contestsRunningOnSlots,
+  isOfferingTaken,
   formatContestTypeName,
   itemAt,
   RefusalOffer,
@@ -291,6 +292,8 @@ export interface ContestCreateSportEventReader {
   findEventShapes(sportEventIds: readonly string[]): Promise<SportEventRoundMatchStructure[]>;
   /** The Season slot of the Game a squares contest names, or null when none can be played on it at `now` (the event games reader's `squaresGameSlot`, #2050, #4064). */
   findSquaresGameSlot(sportEventIds: readonly string[], gameId: string, now: Date): Promise<string | null>;
+  /** The Games of an event's slot a squares contest can be made on at `now`, by id (the event games reader's `squaresGameIdsInSlot`, #4611). */
+  findSquaresGameIdsInSlot(sportEventId: string, seasonSlotId: string, now: Date): Promise<string[]>;
   /**
    * When a contest with this cutoff closes on each event, in the order given (#721): at its start,
    * or at its squares game's kickoff. One read of the events' games however many (#3738), and none
@@ -678,7 +681,8 @@ export class ContestManagementService {
    * other slots of the same event is not it: a whole-playoff Clutch Card is not the Super Bowl's.
    * The offerings' event checks and games are read for this template's offerings on the slot alone
    * (#3960). `setUpRefusal` is why this league cannot set it up, by the two reasons createContest
-   * refuses by (`leagueOfferRefusal`). The template, the offerings' reads, and the league's current contests.
+   * refuses by (`leagueOfferRefusal`): a contest played on one Game is taken only once every Game
+   * of the slot is, so an `existingContestId` can come with no refusal (#4611). The template, the offerings' reads, and the league's current contests.
    */
   async offeringAtSlot(input: { leagueId: string; templateId: string; seasonSlotId: string }): Promise<{ offering: ContestOffering | null; setUpRefusal: LeagueOfferRefusal | null } & OfferingRunning> {
     const template = await this.contestConfigTemplateRepo.findSetupById(input.templateId);
@@ -693,13 +697,27 @@ export class ContestManagementService {
       this.logger.debug({ ...input }, 'contest management offering at slot: none on the slot');
       return { offering: null, setUpRefusal: null, ...NOTHING_RUNNING };
     }
-    const [running, isOverPlanCap] = await Promise.all([
-      this.contestRepo.findRunningShapesByLeague(input.leagueId, now).then((contests) => offeringRunning(contests, offering)),
+    const [{ isTaken, ...running }, isOverPlanCap] = await Promise.all([
+      this.runningAtSlot(input.leagueId, offering, now),
       this.overPlanCap(input.leagueId, offering.sportLeagueId, events.find((event) => event.sportEventId === offering.sportEventId)?.championshipYear ?? null),
     ]);
-    const setUpRefusal = leagueOfferRefusal({ existingContestId: running.existingContestId, isOverPlanCap });
+    const setUpRefusal = leagueOfferRefusal({ isAlreadyRunning: isTaken, isOverPlanCap });
     this.logger.debug({ ...input, existingContestId: running.existingContestId, sameFormatCount: running.sameFormatRunning.length, setUpRefusal }, 'contest management offering at slot read');
     return { offering, setUpRefusal, ...running };
+  }
+
+  /**
+   * What the league runs on one offering's slots (`offeringRunning`), and whether that leaves no
+   * contest of it to make (`isOfferingTaken`, #4611). The slot's Games are read only for a contest
+   * type played on one Game (`playedOnOneGame`) that the league already runs there.
+   */
+  private async runningAtSlot(leagueId: string, offering: ContestOffering, now: Date): Promise<OfferingRunning & { isTaken: boolean }> {
+    const contests = await this.contestRepo.findRunningShapesByLeague(leagueId, now);
+    const running = offeringRunning(contests, offering);
+    const openGameIds = offering.typeDefinition.playedOnOneGame && running.existingContestId !== null
+      ? await this.sportEventReader.findSquaresGameIdsInSlot(offering.sportEventId, offering.startingSlotId, now)
+      : null;
+    return { ...running, isTaken: isOfferingTaken(contests, offering, openGameIds) };
   }
 
   /**

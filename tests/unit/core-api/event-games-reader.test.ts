@@ -118,6 +118,10 @@ function reader(matches: readonly SportEventRoundMatchResults[] = STORED) {
         reads.push(`squaresSlot:${sportEventIds.join(',')}:${gameId}`);
         return stored.findSquaresGameSlot(sportEventIds, gameId, now);
       },
+      findSquaresGameIdsInSlot: async (sportEventId, seasonSlotId, now) => {
+        reads.push(`squaresInSlot:${sportEventId}:${seasonSlotId}`);
+        return stored.findSquaresGameIdsInSlot(sportEventId, seasonSlotId, now);
+      },
       findNextSquaresLocks: async (sportEventIds, now) => {
         reads.push(`squaresLocks:${sportEventIds.join(',')}`);
         return stored.findNextSquaresLocks(sportEventIds, now);
@@ -325,6 +329,14 @@ describe('EventGamesReader', () => {
     expect(await games.squaresGameSlot(['event-1', 'event-2'], 'open-g1', now)).toBe(DIVISIONAL.seasonSlotId);
     expect(await games.squaresGameSlot(['event-1'], expectDefined(WON.games.at(0)).id, now)).toBeNull();
     expect(reads).toEqual(['squaresSlot:event-1,event-2:open-g1', `squaresSlot:event-1:${expectDefined(WON.games.at(0)).id}`]);
+  });
+
+  it('names the Games of one slot a squares contest can be made on, leaving out the event\'s other slots and a Game already played', async () => {
+    const open = (id: string, slot: typeof WILD_CARD, matchNumber: number) => legacyMatch({ id, sportEventId: 'event-1', matchNumber, slot, scheduledDate: new Date('2099-01-10T18:00:00.000Z') });
+    const { games, reads } = reader([WON, open('first', WILD_CARD, 1), open('second', WILD_CARD, 2), open('next-round', DIVISIONAL, 1)]);
+
+    expect(await games.squaresGameIdsInSlot('event-1', WILD_CARD.seasonSlotId, new Date('2099-01-01T00:00:00.000Z'))).toEqual(['first-g1', 'second-g1']);
+    expect(reads).toEqual([`squaresInSlot:event-1:${WILD_CARD.seasonSlotId}`]);
   });
 
   it('names a slot while its last game is still to lock, passing over one postponed or cancelled and a slot with no lock', async () => {

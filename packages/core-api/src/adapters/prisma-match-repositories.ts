@@ -315,6 +315,15 @@ export class PrismaSportEventRoundMatchRepository implements SportEventRoundMatc
     return game?.match.sportEventRound.eventSlot.sportLeagueSeasonCompetitionSlotId ?? null;
   }
 
+  async findSquaresGameIdsInSlot(sportEventId: string, seasonSlotId: string, now: Date): Promise<string[]> {
+    const games = await this.prisma.sportEventRoundMatchGame.findMany({
+      where: { AND: [squaresGamesWhere([sportEventId], now), { match: { sportEventRound: { eventSlot: { sportLeagueSeasonCompetitionSlotId: seasonSlotId } } } }] },
+      select: { id: true },
+      orderBy: { id: 'asc' },
+    });
+    return games.map((game) => game.id);
+  }
+
   async findNextSquaresLocks(sportEventIds: readonly string[], now: Date): Promise<NextSquaresLock[]> {
     if (sportEventIds.length === 0) return [];
     const rows = await this.prisma.sportEventRoundMatchGame.groupBy({

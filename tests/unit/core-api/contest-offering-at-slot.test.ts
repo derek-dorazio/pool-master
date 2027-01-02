@@ -347,14 +347,40 @@ describe('ContestManagementService.offeringAtSlot', () => {
     expect(deps.contests.findRunningShapesByLeague).not.toHaveBeenCalled();
   });
 
-  it('for now answers that the league already has squares when it has them on any one game of the slot, though createContest would take another game', async () => {
+  /** A league with squares on the named games of Championship Weekend, `openGameIds` of them still to lock, asked about its squares offering there. */
+  function squaresOn(takenGameIds: readonly string[], openGameIds: string[]) {
     const squares = { ...template('squares-round', ContestType.SQUARES, TemplateCoverageMode.ONE_SLOT, [CHAMPIONSHIP]), rules: testRules(ContestType.SQUARES) };
-    const onOneGame = { ...contest('contest-squares', ContestType.SQUARES, ['slot-championship'], squares.id), squaresGame: { sportEventRoundMatchGameId: 'game-1' } };
-    const { service: management } = service([onOneGame], [squares]);
+    const taken = takenGameIds.map((gameId) => ({ ...contest(`contest-${gameId}`, ContestType.SQUARES, ['slot-championship'], squares.id), squaresGame: { sportEventRoundMatchGameId: gameId } }));
+    const { deps, service: management } = service(taken, [squares]);
+    const findSquaresGameIdsInSlot = jest.fn(async (_sportEventId: string, _seasonSlotId: string, _now: Date) => openGameIds);
+    Object.assign(deps.sportEventReader, { findSquaresGameIdsInSlot });
+    return { findSquaresGameIdsInSlot, read: () => management.offeringAtSlot({ leagueId: 'league-1', templateId: squares.id, seasonSlotId: 'slot-championship' }) };
+  }
 
-    const read = await management.offeringAtSlot({ leagueId: 'league-1', templateId: squares.id, seasonSlotId: 'slot-championship' });
+  it('lets a league with squares on one game of the slot set up another while one of its games is free, still naming the contest it has', async () => {
+    const { findSquaresGameIdsInSlot, read } = squaresOn(['game-1'], ['game-1', 'game-2']);
 
-    expect([read.setUpRefusal, read.existingContestId]).toEqual([LeagueOfferRefusal.ALREADY_RUNNING, 'contest-squares']);
+    const { setUpRefusal, existingContestId } = await read();
+
+    expect([setUpRefusal, existingContestId]).toEqual([null, 'contest-game-1']);
+    expect(findSquaresGameIdsInSlot).toHaveBeenCalledWith(PLAYOFF_EVENT.id, 'slot-championship', NOW);
+  });
+
+  it.each([
+    ['every game of the slot still to lock has the league\'s squares', ['game-1', 'game-2'], ['game-1', 'game-2']],
+    ['the only games without its squares have locked', ['game-1'], ['game-1']],
+    ['no game of the slot is left to choose', ['game-1'], []],
+  ])('answers that the league already has squares when %s', async (_when, taken, open) => {
+    const { setUpRefusal, existingContestId } = await squaresOn(taken, open).read();
+
+    expect([setUpRefusal, existingContestId]).toEqual([LeagueOfferRefusal.ALREADY_RUNNING, 'contest-game-1']);
+  });
+
+  it('lets a league with no squares on the slot set them up, reading none of its games', async () => {
+    const { findSquaresGameIdsInSlot, read } = squaresOn([], ['game-1']);
+
+    expect((await read()).setUpRefusal).toBeNull();
+    expect(findSquaresGameIdsInSlot).not.toHaveBeenCalled();
   });
 
   it('answers that the league already has the contest, before its plan\'s limit, when both would stop it', async () => {
