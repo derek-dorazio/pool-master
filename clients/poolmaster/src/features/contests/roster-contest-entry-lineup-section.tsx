@@ -2,7 +2,7 @@ import { displayString } from '@poolmaster/contract/display-strings';
 import type { ReactNode } from 'react';
 import type { SelectionStateResponse } from '@/lib/api';
 import { formatDollars, type Sport, type SportNoun } from '@poolmaster/contract';
-import { FactList, SectionCard, Stack } from '@/features/shared/ui';
+import { ExpandableRow, FactList, SectionCard, SectionStack, Stack, Text } from '@/features/shared/ui';
 import { upperFirst } from '@/lib/upper-first';
 import { LineupPickList, LockedLineupPickList, type LineupRowPress, type SelectionGroup } from './contest-entry-selection';
 import { DrawPending } from './contest-entry-draw';
@@ -18,7 +18,8 @@ function progressOf(group: SelectionGroup, isPreview: boolean): string {
 /**
  * The roster entry's lineup: what a random draw will deal it, or each list to pick from (a tier,
  * or a budget's one field), open for picks while the API says the event takes them and locked
- * after. Under a salary cap the API's spend stands above the list as facts.
+ * after. Tiers fold, each behind its name and progress; under a salary cap the API's spend stands
+ * above the one list as facts.
  */
 export function RosterContestEntryLineupSection({ drawRosterSize, howToPlay = null, isEditable, isPreview = false, lineupSummary, noun, picksSaved, pressOf, selectionGroups, sport }: {
   /** How many a random draw will deal the entry, in place of picking; null for every other format. */
@@ -41,13 +42,17 @@ export function RosterContestEntryLineupSection({ drawRosterSize, howToPlay = nu
   const title = drawRosterSize !== null
     ? upperFirst(noun.many)
     : isEditable ? displayString('page.contests.rosterBuild') : displayString('page.contests.rosterSaved');
+  // Tiers to pick from fold (the owner, 2 January 2027): each starts closed, named with how far along
+  // it is, and the member opens the ones they want. Which one to open is never chosen here. A
+  // lineup under a salary cap is one list, and a closed lineup is only its held picks: neither folds.
+  const folds = drawRosterSize === null && isEditable && lineupSummary === null;
 
   return (
     <SectionCard
       headingLevel={3}
       help={howToPlay?.help}
       helpLink={howToPlay?.link}
-      padded
+      padded={!folds}
       testId="contest-entry-lineup"
       title={title}
       titleTestId="contest-entry-builder-heading"
@@ -55,6 +60,20 @@ export function RosterContestEntryLineupSection({ drawRosterSize, howToPlay = nu
     >
         {drawRosterSize !== null ? (
           <DrawPending noun={noun} rosterSize={drawRosterSize} />
+        ) : folds ? (
+          <SectionStack>
+            {selectionGroups.map((group) => (
+              <ExpandableRow
+                key={group.groupId}
+                label={group.groupName}
+                look="card"
+                summary={<Text variant="strong">{displayString('page.contests.pickListTitleProgress', { title: group.groupName, progress: progressOf(group, isPreview) })}</Text>}
+                testId={`contest-entry-group-${group.groupId}`}
+              >
+                <LineupPickList group={group} pressOf={pressOf} sport={sport} />
+              </ExpandableRow>
+            ))}
+          </SectionStack>
         ) : (
           <Stack>
             {lineupSummary === null ? null : (
@@ -68,9 +87,7 @@ export function RosterContestEntryLineupSection({ drawRosterSize, howToPlay = nu
                 testId="contest-entry-spend"
               />
             )}
-            {selectionGroups.map((group) => (isEditable
-              ? <LineupPickList group={group} key={group.groupId} pressOf={pressOf} progress={progressOf(group, isPreview)} sport={sport} />
-              : <LockedLineupPickList group={group} key={group.groupId} noun={noun} sport={sport} />))}
+            {selectionGroups.map((group) => (isEditable ? <LineupPickList group={group} key={group.groupId} pressOf={pressOf} progress={progressOf(group, isPreview)} sport={sport} /> : <LockedLineupPickList group={group} key={group.groupId} noun={noun} sport={sport} />))}
           </Stack>
         )}
     </SectionCard>

@@ -8,7 +8,7 @@ import {
 import { expectOk } from './helpers/admin-api';
 import { closeFieldParticipant, openFieldParticipant } from './helpers/event-field';
 import { readCsrfToken, shownJoinUrl, submitAndRead } from './helpers/browser-writes';
-import { entrySlotRoute, lowestTiebreaker } from './helpers/entry-slots';
+import { entrySlotRoute, lowestTiebreaker, openLineupTiers } from './helpers/entry-slots';
 import { readOpenedLineup } from './helpers/opened-lineup';
 import { removeJourneyRun, type JourneyRun } from './helpers/journey-teardown';
 import { goldenEventName, loadedEvent, playLoadedSet, refusedRows, scoresDueOf, setOf } from './helpers/loaded-world';
@@ -507,8 +507,9 @@ test.describe('the member journey, acts 1-3', () => {
     });
 
     await test.step('pick one golfer from each tier, set the tiebreaker, submit', async () => {
+      // Each tier starts folded; opened, it is a list of its golfers.
+      await openLineupTiers(page);
       for (const fieldEntryId of state.fieldEntryIds) {
-        // Every tier is open, each a list of its golfers.
         await expect(page.getByTestId(`contest-entry-participant-${fieldEntryId}`)).toBeVisible();
         await submitAndRead(
           page,
@@ -540,6 +541,8 @@ test.describe('the member journey, acts 1-3', () => {
     await test.step('the entry page shows its picks', async () => {
       await page.getByTestId(`contest-board-edit-entry-${state.entryId}`).click();
       await expect(page.getByTestId('contest-entry-builder-heading')).toBeVisible();
+      await expect(page.locator('[data-testid^="contest-entry-group-"]').first()).toBeVisible();
+      await openLineupTiers(page);
       for (const fieldEntryId of state.fieldEntryIds) {
         await expect(page.getByTestId(`contest-entry-participant-${fieldEntryId}`)).toHaveAttribute('aria-pressed', 'true');
       }

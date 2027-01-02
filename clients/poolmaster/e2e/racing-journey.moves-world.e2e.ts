@@ -7,7 +7,7 @@ import {
 } from './helpers/admin-session';
 import { expectOk } from './helpers/admin-api';
 import { shownJoinUrl, submitAndRead } from './helpers/browser-writes';
-import { entrySlotRoute } from './helpers/entry-slots';
+import { entrySlotRoute, openLineupTiers } from './helpers/entry-slots';
 import { removeJourneyRun, type JourneyRun } from './helpers/journey-teardown';
 import { loadedEvent, loadedFieldOf, playLoadedSet, refusedRows, scoresDueOf, setOf, type LoadedEventName } from './helpers/loaded-world';
 import { chooseTeamIcon } from './helpers/team-icon';
@@ -272,6 +272,7 @@ test('act 3: a new member joins by the link and submits one driver from each tie
   });
 
   await test.step('pick one driver from each tier and submit', async () => {
+    await openLineupTiers(page);
     for (const { fieldEntryId } of state.picks) {
       await expect(page.getByTestId(`contest-entry-participant-${fieldEntryId}`)).toBeVisible();
       await submitAndRead(page, `contest-entry-participant-${fieldEntryId}`, 'PUT', `/api/v1/selections/${state.contestId}/entries/${state.entryId}/picks/${fieldEntryId}`);

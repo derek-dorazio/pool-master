@@ -3,6 +3,7 @@ import { ContestType } from '@poolmaster/contract';
 import type { ContestConfigTemplateDto, ContestEventListResponse, CreateContestSetUpResponse } from '@poolmaster/contract/sdk';
 import { adminApiHeaders, attempt, type Log } from './helpers/admin-api';
 import { logOut, readAdminCredentials, type AdminCredentials } from './helpers/admin-session';
+import { openLineupTiers } from './helpers/entry-slots';
 import { isCall, shownJoinUrl, submitAndRead, WRITE_TIMEOUT_MS } from './helpers/browser-writes';
 import { offeringsOf, servedTemplates, signedCalls, type Offering } from './helpers/contest-type-world';
 import { removeLeague, removeUser } from './helpers/journey-teardown';
@@ -327,8 +328,8 @@ async function roomFacts(page: Page, contestId: string, entryId: string): Promis
 async function completeEntry(page: Page, contestId: string, entryId: string): Promise<void> {
   const selections = `/api/v1/selections/${contestId}`;
   // Each screen is known by a control only its loaded content shows, never a frame that renders
-  // before its data: a lineup by its first list, a squares board by its first box.
-  const lineup = page.locator('[data-testid^="contest-entry-group-list-"]').first();
+  // before its data: a lineup by its first list or folded tier, a squares board by its first box.
+  const lineup = page.locator('[data-testid^="contest-entry-group-"]').first();
   const gamePicks = page.getByTestId('pick-em-finish-save').or(page.getByTestId('bracket-finish-save'));
   const draw = page.getByTestId('contest-entry-draw-pending');
   const squares = page.getByTestId('squares-box-0-0');
@@ -386,7 +387,7 @@ async function completeEntry(page: Page, contestId: string, entryId: string): Pr
     return;
   }
 
-  // A lineup: every list is open, so the next field member to take is the first offered one not
+  // A lineup: its tiers are opened first, so the next field member to take is the first offered one not
   // taken yet, until the entry can be submitted. The
   // template's own counts decide how many; the loop ends when the field offers none untaken. Under
   // a salary cap the cheapest offered goes first: the dearest together never fit it (#4428).
@@ -394,6 +395,7 @@ async function completeEntry(page: Page, contestId: string, entryId: string): Pr
   const submit = page.getByTestId('contest-entry-finish-save');
   const taken = new Set<string>();
   while (!(await submit.isEnabled())) {
+    await openLineupTiers(page);
     const offered = page.locator('[data-testid^="contest-entry-participant-"]');
     await expect(offered.first()).toBeVisible();
     const testIds = await offered.evaluateAll((elements) => elements.map((element) => element.getAttribute('data-testid') ?? ''));

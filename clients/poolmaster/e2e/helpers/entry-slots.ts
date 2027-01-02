@@ -1,4 +1,4 @@
-import { expect, type APIRequestContext } from '@playwright/test';
+import { expect, type APIRequestContext, type Page } from '@playwright/test';
 
 /**
  * The covered slot an entry picks and submits an event of its contest on (#2016), as the contest
@@ -25,4 +25,14 @@ export async function lowestTiebreaker(request: APIRequestContext, contestId: st
   const { tiebreaker } = await response.json() as { tiebreaker: { min: number } | null };
   if (tiebreaker === null) throw new Error(`contest ${contestId} asks for no tiebreaker`);
   return String(tiebreaker.min);
+}
+
+/**
+ * Opens every tier of a lineup that is still folded. Tiers start folded behind their name and
+ * progress, so a journey opens them before it reads or presses a row; a lineup under a salary cap
+ * is one open list, and this does nothing there.
+ */
+export async function openLineupTiers(page: Page): Promise<void> {
+  const folded = page.locator('[data-testid^="contest-entry-group-"][data-testid$="-toggle"][aria-expanded="false"]');
+  while (await folded.count() > 0) await folded.first().click();
 }

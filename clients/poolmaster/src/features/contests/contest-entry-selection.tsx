@@ -43,8 +43,8 @@ function factsOf(participant: SelectionParticipant, columns: readonly Column[]):
 export function LineupPickList({ group, pressOf, progress, sport }: {
   group: SelectionGroup;
   pressOf: LineupRowPress;
-  /** How far along the list is, in words from the API's answer. */
-  progress: string;
+  /** How far along the list is, in words from the API's answer; left out where the tier's folding head already says it. */
+  progress?: string;
   /** The contest's sport, whose words name a participant's status. */
   sport: Sport | null;
 }) {

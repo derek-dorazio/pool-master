@@ -4,7 +4,7 @@ import { adminApiHeaders, expectOk } from './helpers/admin-api';
 import { readOpenedLineup, type OpenedPick } from './helpers/opened-lineup';
 import { adminSignIn, logOut, readAdminCredentials, type AdminCredentials } from './helpers/admin-session';
 import { shownJoinUrl, submitAndRead } from './helpers/browser-writes';
-import { entrySlotRoute } from './helpers/entry-slots';
+import { entrySlotRoute, openLineupTiers } from './helpers/entry-slots';
 import { removeJourneyRun, type JourneyRun } from './helpers/journey-teardown';
 import { loadedEvent, loadedFieldOf, playLoadedSet, refusedRows, scoresDueOf, setOf, type LoadedEventName } from './helpers/loaded-world';
 import { chooseTeamIcon } from './helpers/team-icon';
@@ -291,6 +291,7 @@ test('act 3: a new member joins by the link and submits one team from each tier,
   });
 
   await test.step(`pick seeds ${state.picks.map((pick) => String(pick.seedNumber)).join(', ')}, one from each tier, and submit`, async () => {
+    await openLineupTiers(page);
     for (const pick of state.picks) {
       const choice = page.getByTestId(`contest-entry-participant-${pick.id}`);
       await expect(choice).toContainText(`(${String(pick.seedNumber)}) ${pick.participant.name}`);

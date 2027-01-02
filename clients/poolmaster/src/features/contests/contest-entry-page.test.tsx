@@ -148,6 +148,23 @@ function renderContestEntryPage() {
   };
 }
 
+/** Opens every tier still folded (a budget lineup has none). */
+function openTiers() {
+  for (const toggle of screen.queryAllByRole('button', { expanded: false })) {
+    if (toggle.getAttribute('data-testid')?.startsWith('contest-entry-group-')) fireEvent.click(toggle);
+  }
+}
+
+/** Finds an element of the lineup, opening every tier as it is drawn. */
+function inOpenTiers(testId: string) {
+  return waitFor(() => { openTiers(); return screen.getByTestId(testId); });
+}
+
+/** Finds words in the lineup, opening every tier as it is drawn. */
+function textInOpenTiers(text: string) {
+  return waitFor(() => { openTiers(); return screen.getByText(text); });
+}
+
 /** Far enough ahead that "has not started" holds whatever day the suite runs. */
 const FUTURE_START = '2099-04-09T12:40:00.000Z';
 
@@ -359,7 +376,7 @@ describe('ContestEntryPage', () => {
   });
 
   // pool-master-08k — guided entry selection advances through tiers and submits the completed lineup.
-  it('draws every tier open with its progress, saves each pick on its press, and submits the completed entry with its name and tiebreaker in one request', async () => {
+  it('draws every tier folded behind its name and progress, opens one on its press, saves each pick on its press, and submits the completed entry with its name and tiebreaker in one request', async () => {
     primeCommonMocks();
     const selectedParticipantIdsByTier = new Map<string, string[]>([
       ['tier-1', []],
@@ -464,10 +481,14 @@ describe('ContestEntryPage', () => {
 
     expect(await screen.findByText('Build your lineup')).toBeInTheDocument();
     expect(screen.queryByText('Selection progress')).not.toBeInTheDocument();
-    // Each tier's list says how far along it is, and every tier is open from the start.
-    expect(screen.getByTestId('contest-entry-group-list-tier-1-heading')).toHaveTextContent('Tier 1 · 0/1 saved');
-    expect(screen.getByTestId('contest-entry-group-list-tier-2-heading')).toHaveTextContent('Tier 2 · 0/1 saved');
+    // Each tier starts folded behind its name and how far along it is, and opens on its own press.
+    expect(screen.getByTestId('contest-entry-group-tier-1-row')).toHaveTextContent('Tier 1 · 0/1 saved');
+    expect(screen.getByTestId('contest-entry-group-tier-2-row')).toHaveTextContent('Tier 2 · 0/1 saved');
+    expect(screen.getByRole('button', { name: 'Tier 1' })).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByText('Rory McIlroy')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Tier 2' }));
     expect(screen.getByText('Rory McIlroy')).toBeInTheDocument();
+    expect(screen.queryByTestId('contest-entry-participant-sep-1')).not.toBeInTheDocument();
     expect(screen.queryByTestId('contest-menu-entries')).not.toBeInTheDocument();
     expect(screen.queryByTestId('contest-entry-view-team-link')).not.toBeInTheDocument();
     // The tiebreaker waits in the Name and submit section from the start, and the held Submit says the API's reason.
@@ -475,14 +496,14 @@ describe('ContestEntryPage', () => {
     expect(screen.getByTestId('contest-entry-finish-save')).toHaveAttribute('aria-disabled', 'true');
     expect(screen.getByTestId('contest-entry-finish-save')).toHaveAccessibleDescription('Pick every game before you submit.');
 
-    const scottieButton = await screen.findByTestId('contest-entry-participant-sep-1');
+    const scottieButton = await inOpenTiers('contest-entry-participant-sep-1');
     expect(scottieButton).toHaveAttribute('aria-pressed', 'false');
     fireEvent.click(scottieButton);
 
     await waitFor(() =>
       expect(selectContestPickMock).toHaveBeenCalledWith(expect.objectContaining(pickPath('sep-1'))),
     );
-    await waitFor(() => expect(screen.getByTestId('contest-entry-group-list-tier-1-heading')).toHaveTextContent('Tier 1 · 1/1 saved'));
+    await waitFor(() => expect(screen.getByTestId('contest-entry-group-tier-1-row')).toHaveTextContent('Tier 1 · 1/1 saved'));
     expect(screen.getByTestId('contest-entry-participant-sep-2')).toHaveTextContent('Rank 2');
 
     fireEvent.click(screen.getByTestId('contest-entry-participant-sep-2'));
@@ -731,7 +752,7 @@ describe('ContestEntryPage', () => {
 
     renderContestEntryPage();
 
-    const jordanButton = await screen.findByTestId('contest-entry-participant-sep-3');
+    const jordanButton = await inOpenTiers('contest-entry-participant-sep-3');
     expect(jordanButton).not.toHaveAttribute('aria-disabled');
 
     fireEvent.click(jordanButton);
@@ -751,7 +772,7 @@ describe('ContestEntryPage', () => {
       expect(unselectContestPickMock).toHaveBeenCalledWith(expect.objectContaining(pickPath('sep-1'))),
     );
     expect(selectContestPickMock).not.toHaveBeenCalledWith(expect.objectContaining(pickPath('sep-1')));
-    await waitFor(() => expect(screen.getByTestId('contest-entry-group-list-tier-1-heading')).toHaveTextContent('Tier A · 1/2 saved'));
+    await waitFor(() => expect(screen.getByTestId('contest-entry-group-tier-1-row')).toHaveTextContent('Tier A · 1/2 saved'));
     expect(screen.getByTestId('contest-entry-participant-sep-1')).toHaveAttribute('aria-pressed', 'false');
   });
 
@@ -780,12 +801,12 @@ describe('ContestEntryPage', () => {
 
     renderContestEntryPage();
 
-    fireEvent.click(await screen.findByTestId('contest-entry-participant-sep-1'));
+    fireEvent.click(await inOpenTiers('contest-entry-participant-sep-1'));
 
     // The row shows where it is going before the server answers; the tier's count is still the server's.
     await waitFor(() => expect(screen.getByTestId('contest-entry-participant-sep-1')).toHaveAttribute('aria-pressed', 'true'));
     expect(screen.getByTestId('contest-entry-participant-sep-1')).toHaveAttribute('aria-busy', 'true');
-    expect(screen.getByTestId('contest-entry-group-list-tier-1-heading')).toHaveTextContent('Tier A · 0/1 saved');
+    expect(screen.getByTestId('contest-entry-group-tier-1-row')).toHaveTextContent('Tier A · 0/1 saved');
     expect(screen.getByTestId('contest-entry-finish-save')).toHaveAttribute('aria-disabled', 'true');
 
     selectedParticipantIds = ['sep-1'];
@@ -795,7 +816,7 @@ describe('ContestEntryPage', () => {
     });
 
     // The answer fills the tier: its list counts the pick, and the row stays where it was.
-    await waitFor(() => expect(screen.getByTestId('contest-entry-group-list-tier-1-heading')).toHaveTextContent('Tier A · 1/1 saved'));
+    await waitFor(() => expect(screen.getByTestId('contest-entry-group-tier-1-row')).toHaveTextContent('Tier A · 1/1 saved'));
     expect(screen.getByTestId('contest-entry-participant-sep-1')).toHaveAttribute('aria-pressed', 'true');
   });
 
@@ -856,7 +877,7 @@ describe('ContestEntryPage', () => {
 
     renderContestEntryPage();
 
-    const scottie = await screen.findByTestId('contest-entry-participant-sep-1');
+    const scottie = await inOpenTiers('contest-entry-participant-sep-1');
     fireEvent.click(scottie);
 
     await waitFor(() => expect(getShownToasts()).toEqual([
@@ -930,7 +951,7 @@ describe('ContestEntryPage — selection rules the server enforces', () => {
 
     renderContestEntryPage();
 
-    fireEvent.click(await screen.findByTestId('contest-entry-participant-sep-3'));
+    fireEvent.click(await inOpenTiers('contest-entry-participant-sep-3'));
 
     await waitFor(() => expect(screen.getByTestId('contest-entry-participant-sep-3')).toHaveAttribute('aria-pressed', 'true'));
     expect(screen.getByTestId('contest-entry-participant-sep-1')).toHaveAttribute('aria-pressed', 'true');
@@ -958,7 +979,7 @@ describe('ContestEntryPage — selection rules the server enforces', () => {
     renderContestEntryPage();
 
     // An unfinished tier opens on its own.
-    fireEvent.click(await screen.findByTestId('contest-entry-participant-sep-2'));
+    fireEvent.click(await inOpenTiers('contest-entry-participant-sep-2'));
 
     await waitFor(() => expect(getShownToasts()).toEqual([
       expect.objectContaining({ title: 'Rory McIlroy', description: 'Contest entries can only be changed before the contest starts.' }),
@@ -975,7 +996,7 @@ describe('ContestEntryPage — selection rules the server enforces', () => {
 
     renderContestEntryPage();
 
-    const rory = await screen.findByTestId('contest-entry-participant-sep-2');
+    const rory = await inOpenTiers('contest-entry-participant-sep-2');
     const readsBefore = [getSelectionStateMock, getContestMock, getContestEntryMock].map((mock) => mock.mock.calls.length);
     fireEvent.click(rory);
 
@@ -984,7 +1005,7 @@ describe('ContestEntryPage — selection rules the server enforces', () => {
       expect.any(String),
     ));
     await waitFor(() => expect(screen.getByTestId('contest-entry-participant-sep-2')).toHaveAttribute('aria-pressed', 'true'));
-    expect(screen.getByTestId('contest-entry-group-list-tier-1-heading')).toHaveTextContent('Tier A · 2/2 saved');
+    expect(screen.getByTestId('contest-entry-group-tier-1-row')).toHaveTextContent('Tier A · 2/2 saved');
     // The landed pick says so once, beside the lineup's title, with no toast.
     expect(screen.getByTestId('contest-entry-picks-saved')).toHaveTextContent('Saved');
     expect(getShownToasts()).toHaveLength(0);
@@ -1001,7 +1022,7 @@ describe('ContestEntryPage — selection rules the server enforces', () => {
 
     renderContestEntryPage();
 
-    fireEvent.click(await screen.findByTestId('contest-entry-participant-sep-3'));
+    fireEvent.click(await inOpenTiers('contest-entry-participant-sep-3'));
 
     await waitFor(() => expect(screen.getByTestId('contest-entry-participant-sep-2')).toHaveAttribute('aria-pressed', 'false'));
     expect(screen.getByTestId('contest-entry-participant-sep-1')).toHaveAttribute('aria-pressed', 'true');
@@ -1018,13 +1039,13 @@ describe('ContestEntryPage — selection rules the server enforces', () => {
 
     renderContestEntryPage();
 
-    fireEvent.click(await screen.findByTestId('contest-entry-participant-sep-2'));
+    fireEvent.click(await inOpenTiers('contest-entry-participant-sep-2'));
 
     await waitFor(() => expect(getShownToasts()).toEqual([
       expect.objectContaining({ title: 'Rory McIlroy', description: 'They are no longer available to pick.' }),
     ]));
-    expect(await screen.findByTestId('contest-entry-participant-sep-2')).toHaveAttribute('aria-pressed', 'false');
-    expect(screen.getByTestId('contest-entry-group-list-tier-1-heading')).toHaveTextContent('Tier A · 1/2 saved');
+    expect(await inOpenTiers('contest-entry-participant-sep-2')).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.getByTestId('contest-entry-group-tier-1-row')).toHaveTextContent('Tier A · 1/2 saved');
   });
 
   it('still says why when the second of two quick taps in a tier is refused after the first landed', async () => {
@@ -1043,7 +1064,7 @@ describe('ContestEntryPage — selection rules the server enforces', () => {
     renderContestEntryPage();
 
     // Both taps land before the first save answers: the second waits its turn, then is refused.
-    fireEvent.click(await screen.findByTestId('contest-entry-participant-sep-2'));
+    fireEvent.click(await inOpenTiers('contest-entry-participant-sep-2'));
     fireEvent.click(screen.getByTestId('contest-entry-participant-sep-3'));
 
     await waitFor(() => expect(selectContestPickMock).toHaveBeenCalledTimes(2));
@@ -1051,7 +1072,7 @@ describe('ContestEntryPage — selection rules the server enforces', () => {
       expect.objectContaining({ title: 'Jordan Spieth', description: 'They are no longer available to pick.' }),
     ]));
     // The first pick stays saved; only the refused one went back.
-    await waitFor(() => expect(screen.getByTestId('contest-entry-group-list-tier-1-heading')).toHaveTextContent('Tier A · 2/2 saved'));
+    await waitFor(() => expect(screen.getByTestId('contest-entry-group-tier-1-row')).toHaveTextContent('Tier A · 2/2 saved'));
   });
 
   /** Two one-pick tiers, the first holding Scottie Scheffler and the second Rory McIlroy. */
@@ -1127,7 +1148,7 @@ describe('ContestEntryPage — selection rules the server enforces', () => {
     renderContestEntryPage();
 
     expect(await screen.findByTestId('contest-entry-builder-heading')).toHaveTextContent('Build your lineup');
-    expect(screen.getByTestId('contest-entry-participant-sep-2')).toBeInTheDocument();
+    expect(await inOpenTiers('contest-entry-participant-sep-2')).toBeInTheDocument();
   });
 
   it('shows a live contest\'s lineup locked: only the picks it holds, none to press', async () => {
@@ -1209,7 +1230,7 @@ describe('ContestEntryPage — selection rules the server enforces', () => {
 
       // A full lineup: Submit is free until a pick is on its way.
       expect(await screen.findByTestId('contest-entry-finish-save')).not.toHaveAttribute('aria-disabled');
-      fireEvent.click(screen.getByTestId('contest-entry-participant-sep-2'));
+      fireEvent.click(await inOpenTiers('contest-entry-participant-sep-2'));
       await waitFor(() => expect(screen.getByTestId('contest-entry-finish-save')).toHaveAttribute('aria-disabled', 'true'));
       fireEvent.click(screen.getByTestId('contest-entry-finish-save'));
       expect(submitContestEntryMock).not.toHaveBeenCalled();
@@ -1233,7 +1254,7 @@ describe('ContestEntryPage — selection rules the server enforces', () => {
 
       fireEvent.change(await screen.findByTestId('contest-entry-finish-entryName'), { target: { value: 'Sunday Charge' } });
       expect(screen.getByTestId('contest-entry-finish-save')).toBeEnabled();
-      fireEvent.click(screen.getByTestId('contest-entry-participant-sep-1'));
+      fireEvent.click(await inOpenTiers('contest-entry-participant-sep-1'));
       await waitFor(() => expect(screen.getByTestId('contest-entry-participant-sep-1')).toHaveAttribute('aria-busy', 'true'));
       fireEvent.click(screen.getByTestId('contest-entry-finish-save'));
       expect(updateContestEntryMock).not.toHaveBeenCalled();
@@ -1317,7 +1338,7 @@ describe('ContestEntryPage — selection rules the server enforces', () => {
       renderContestEntryPage();
 
       expect(await screen.findByTestId('contest-entry-status')).toHaveAccessibleName('Entry status: Submitted');
-      fireEvent.click(await screen.findByTestId('contest-entry-participant-sep-1'));
+      fireEvent.click(await inOpenTiers('contest-entry-participant-sep-1'));
 
       await waitFor(() =>
         expect(screen.getByTestId('contest-entry-status')).toHaveAccessibleName('Entry status: Not submitted'));
@@ -1447,7 +1468,7 @@ describe('ContestEntryPage — a budget entry (#93)', () => {
     const deferred = createDeferred<unknown>();
     selectContestPickMock.mockReturnValue(deferred.promise);
     renderContestEntryPage();
-    fireEvent.click(await screen.findByTestId('contest-entry-participant-sep-1'));
+    fireEvent.click(await inOpenTiers('contest-entry-participant-sep-1'));
     // Before the server answers, the spend is still the server's last summary: the web does not re-count it.
     await waitFor(() => expect(selectContestPickMock).toHaveBeenCalledWith(expect.objectContaining(pickPath('sep-1'))));
     expect(screen.getByTestId('contest-entry-spent')).toHaveTextContent('$7,000');
@@ -1467,7 +1488,7 @@ describe('ContestEntryPage — a budget entry (#93)', () => {
     primeBudgetMocks(['sep-1', 'sep-2']);
     unselectContestPickMock.mockResolvedValue(pickAnswer(['sep-1'], { lineupSummary: budgetState(['sep-1']).lineupSummary }));
     renderContestEntryPage();
-    fireEvent.click(await screen.findByTestId('contest-entry-participant-sep-2'));
+    fireEvent.click(await inOpenTiers('contest-entry-participant-sep-2'));
     await waitFor(() => expect(unselectContestPickMock).toHaveBeenCalledWith(expect.objectContaining(pickPath('sep-2'))));
     await waitFor(() => expect(screen.getByTestId('contest-entry-participant-sep-2')).toHaveAttribute('aria-pressed', 'false'));
     expect(screen.getByTestId('contest-entry-spent')).toHaveTextContent('$9,000');
@@ -1642,7 +1663,7 @@ describe('ContestEntryPage — a contest of two events', () => {
     const options = within(switcher).getAllByRole('option').map((option) => option.textContent);
     expect(options).toHaveLength(2);
     expect(options).toEqual(['Week 1, Submitted', 'Week 2, Not submitted']);
-    expect(screen.getByText('Scottie Scheffler')).toBeInTheDocument();
+    expect(await textInOpenTiers('Scottie Scheffler')).toBeInTheDocument();
   });
 
 
@@ -1698,7 +1719,7 @@ describe('ContestEntryPage — a contest of two events', () => {
       path: { contestId: 'contest-1' },
       query: { entryId: 'entry-1', sportEventId: 'event-2' },
     })));
-    expect(await screen.findByText('Xander Schauffele')).toBeInTheDocument();
+    expect(await textInOpenTiers('Xander Schauffele')).toBeInTheDocument();
     expect(screen.getByTestId('contest-entry-event-switcher')).toHaveValue('event-2');
     expect(screen.getByTestId('contest-entry-status')).toHaveAccessibleName('Entry status: Not submitted');
   });
@@ -1729,7 +1750,7 @@ describe('ContestEntryPage — a contest of two events', () => {
     }));
 
     fireEvent.change(await screen.findByTestId('contest-entry-event-switcher'), { target: { value: 'event-2' } });
-    expect(await screen.findByText('Xander Schauffele')).toBeInTheDocument();
+    expect(await textInOpenTiers('Xander Schauffele')).toBeInTheDocument();
     fireEvent.change(screen.getByTestId('contest-entry-finish-tiebreakerValue'), { target: { value: '-12' } });
     fireEvent.click(screen.getByTestId('contest-entry-finish-save'));
     expect(await screen.findByTestId('contest-page')).toBeInTheDocument();
@@ -1747,7 +1768,7 @@ describe('ContestEntryPage — a contest of two events', () => {
     renderContestEntryPage();
 
     fireEvent.change(await screen.findByTestId('contest-entry-event-switcher'), { target: { value: 'event-2' } });
-    expect(await screen.findByText('Xander Schauffele')).toBeInTheDocument();
+    expect(await textInOpenTiers('Xander Schauffele')).toBeInTheDocument();
     fireEvent.change(screen.getByTestId('contest-entry-finish-tiebreakerValue'), { target: { value: '-12' } });
     fireEvent.click(screen.getByTestId('contest-entry-finish-save'));
 
@@ -1763,7 +1784,7 @@ describe('ContestEntryPage — a contest of two events', () => {
     submitContestEntryMock.mockResolvedValue({ data: { ...eventRoom('event-2'), entries: [{ id: 'entry-1', userId: 'user-1', name: 'Birdie Hunters Entry 1', status: 'SUBMITTED' }] } });
     const { queryClient } = renderContestEntryPage();
     fireEvent.change(await screen.findByTestId('contest-entry-event-switcher'), { target: { value: 'event-2' } });
-    expect(await screen.findByText('Xander Schauffele')).toBeInTheDocument();
+    expect(await textInOpenTiers('Xander Schauffele')).toBeInTheDocument();
     fireEvent.change(screen.getByTestId('contest-entry-finish-entryName'), { target: { value: 'Sunday Charge' } });
     fireEvent.change(screen.getByTestId('contest-entry-finish-tiebreakerValue'), { target: { value: '-12' } });
 

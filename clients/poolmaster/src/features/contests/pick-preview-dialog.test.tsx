@@ -129,6 +129,16 @@ function renderAction(overrides: Partial<ActionProps> = {}) {
   );
 }
 
+/** Finds a golfer's row in the previewed lineup, opening every folded tier as it is drawn. */
+function rowInOpenTiers(testId: string) {
+  return waitFor(() => {
+    for (const toggle of screen.queryAllByRole('button', { expanded: false })) {
+      if (toggle.getAttribute('data-testid')?.startsWith('contest-entry-group-')) fireEvent.click(toggle);
+    }
+    return screen.getByTestId(testId);
+  });
+}
+
 const openPreview = () => fireEvent.click(screen.getByRole('button', { name: 'Preview contest entry' }));
 
 describe('Preview contest entry', () => {
@@ -147,7 +157,7 @@ describe('Preview contest entry', () => {
     const dialog = await screen.findByTestId('pick-preview-dialog');
     expect(within(dialog).getByRole('heading', { name: 'Masters Pool · The Masters' })).toBeInTheDocument();
     expect(within(dialog).getByTestId('pick-preview-ribbon')).toHaveTextContent('Preview · this is what members pick from. Nothing is saved.');
-    expect(await within(dialog).findByText('Scottie Scheffler')).toBeInTheDocument();
+    expect(await rowInOpenTiers('contest-entry-participant-sep-scheffler')).toHaveTextContent('Scottie Scheffler');
     expect(previewRosterPicksMock).toHaveBeenCalledWith({
       path: { id: 'league-1' },
       body: { sportEventId: golfEvent.id, rules: { contestType: 'TIERED', picksPerTier: 1, countedScores: 2 }, sportEventParticipantIds: [] },
@@ -177,7 +187,7 @@ describe('Preview contest entry', () => {
     const failed = await screen.findByTestId('pick-preview-error');
     expect(failed).toHaveTextContent('We could not draw the picks page. Please try again.');
     fireEvent.click(within(failed).getByRole('button', { name: 'Try again' }));
-    expect(await screen.findByTestId('contest-entry-participant-sep-scheffler')).toBeInTheDocument();
+    expect(await rowInOpenTiers('contest-entry-participant-sep-scheffler')).toBeInTheDocument();
   });
 
   it('closes the preview from its Close button, leaving the setup form as it was', async () => {
@@ -199,13 +209,13 @@ describe('Preview contest entry', () => {
     renderAction();
     openPreview();
 
-    fireEvent.click(await screen.findByTestId('contest-entry-participant-sep-scheffler'));
+    fireEvent.click(await rowInOpenTiers('contest-entry-participant-sep-scheffler'));
 
     await waitFor(() => expect(previewRosterPicksMock).toHaveBeenLastCalledWith(expect.objectContaining({
       body: expect.objectContaining({ sportEventParticipantIds: ['sep-scheffler'] }) as unknown,
     })));
     // The ribbon says nothing is saved, so the tier counts what is picked, never "saved".
-    await waitFor(() => expect(screen.getByTestId('contest-entry-group-list-tier-1-heading')).toHaveTextContent('1/1 picked'));
+    await waitFor(() => expect(screen.getByTestId('contest-entry-group-tier-1-row')).toHaveTextContent('1/1 picked'));
     expect(createContestMock).not.toHaveBeenCalled();
     expect(selectContestPickMock).not.toHaveBeenCalled();
     expect(saveGamePicksMock).not.toHaveBeenCalled();
@@ -274,7 +284,7 @@ describe('Preview contest entry', () => {
     renderAction();
     openPreview();
 
-    fireEvent.click(await screen.findByTestId('contest-entry-participant-sep-scheffler'));
+    fireEvent.click(await rowInOpenTiers('contest-entry-participant-sep-scheffler'));
     await waitFor(() => expect(screen.queryByTestId('contest-entry-participant-sep-scheffler')).not.toBeInTheDocument());
     fireEvent.click(await screen.findByTestId('contest-entry-participant-sep-mcilroy'));
 
@@ -290,12 +300,12 @@ describe('Preview contest entry', () => {
     openPreview();
     expect(await screen.findByRole('heading', { name: 'Untitled contest · The Masters' })).toBeInTheDocument();
 
-    fireEvent.click(await screen.findByTestId('contest-entry-participant-sep-scheffler'));
+    fireEvent.click(await rowInOpenTiers('contest-entry-participant-sep-scheffler'));
 
     const failed = await screen.findByTestId('pick-preview-error');
     previewRosterPicksMock.mockResolvedValue({ data: rosterPreview(['sep-scheffler']) });
     fireEvent.click(within(failed).getByRole('button', { name: 'Try again' }));
-    await waitFor(() => expect(screen.getByTestId('contest-entry-group-list-tier-1-heading')).toHaveTextContent('1/1 picked'));
+    await waitFor(() => expect(screen.getByTestId('contest-entry-group-tier-1-row')).toHaveTextContent('1/1 picked'));
   });
 
   it('tries a confidence value on a picked team', async () => {
