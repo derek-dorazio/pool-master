@@ -1593,6 +1593,7 @@ model SquadMembership {
 /// sport menu and event list, #2722), the first one's sport is where Create contest opens, and the
 /// commissioners' event emails ("Coming up soon", "Ready for contests", the weekly digest) go for
 /// favorites only while the league has any; a league with none hears about every sport league.
+/// A favorite whose sport league is turned off is kept and counts for nothing until it is on again.
 /// Not the plan's sport league cap, which counts the sport leagues the league's contests use.
 /// Definitive for: which sport leagues a league favors.
 model LeagueFavoriteSportLeague {

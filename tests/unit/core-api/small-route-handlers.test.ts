@@ -122,7 +122,7 @@ describe('championship handlers', () => {
 
 describe('league event email settings handler', () => {
   const league = buildLeague({ id: 'league-1' });
-  const handlersWith = (update: LeagueEventEmailSettingsService['update'], settingsOf: LeagueSettingsService['settingsOf'] = () => Promise.resolve({ commissioners: [], favoriteSportLeagueIds: [], comingUpEmailLeadDays: 12, deleteRefusal: null })) => createLeagueEventEmailSettingsHandlers(
+  const handlersWith = (update: LeagueEventEmailSettingsService['update'], settingsOf: LeagueSettingsService['settingsOf'] = () => Promise.resolve({ commissioners: [], choosableSportLeagues: [], favoriteSportLeagueIds: [], comingUpEmailLeadDays: 12, deleteRefusal: null })) => createLeagueEventEmailSettingsHandlers(
     stubInstance(LeagueSettingsService, { settingsOf }),
     stubInstance(LeagueEventEmailSettingsService, { update }),
     platinumEntitlements(),
@@ -152,12 +152,13 @@ describe('league event email settings handler', () => {
     await expect(callHandler(handlerWith(() => Promise.reject(boom)), request())).rejects.toBe(boom);
   });
 
-  it('answers the settings read with each commissioner\'s id and name only, the favorites in the order the service gives, and why it cannot be deleted', async () => {
+  it('answers the settings read with each commissioner\'s id and name only, the sport leagues to choose from and the favorites in the order the service gives, and why it cannot be deleted', async () => {
     const settingsOf = jest.fn((_leagueId: string) => Promise.resolve({
       commissioners: [
         { id: 'user-2', firstName: 'Avery', lastName: 'First', username: 'avery', email: 'avery@example.test' },
         { id: 'user-1', firstName: '', lastName: '', username: 'casey', email: 'casey@example.test' },
       ],
+      choosableSportLeagues: [{ id: 'sl-nfl', name: 'NFL' }, { id: 'sl-pga', name: 'PGA Tour' }],
       favoriteSportLeagueIds: ['sl-nfl', 'sl-pga'],
       comingUpEmailLeadDays: 12,
       deleteRefusal: LeagueDeleteRefusal.LEAGUE_ACTIVE,
@@ -166,6 +167,7 @@ describe('league event email settings handler', () => {
 
     expect((await callHandler(read, stubRequest({ params: { id: 'league-1' } }))).body).toEqual({
       commissioners: [{ id: 'user-2', name: 'Avery First' }, { id: 'user-1', name: 'casey' }],
+      choosableSportLeagues: [{ id: 'sl-nfl', name: 'NFL' }, { id: 'sl-pga', name: 'PGA Tour' }],
       favoriteSportLeagueIds: ['sl-nfl', 'sl-pga'],
       comingUpEmailLeadDays: 12,
       deleteRefusal: 'LEAGUE_ACTIVE',
