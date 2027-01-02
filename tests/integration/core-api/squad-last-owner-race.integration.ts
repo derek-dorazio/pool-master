@@ -12,7 +12,7 @@
 import { expect } from '@jest/globals';
 import { randomUUID } from 'node:crypto';
 import { API_ROUTES } from '@poolmaster/shared/api-routes';
-import type { ErrorEnvelope, LeagueContextResponse } from '@poolmaster/shared/dto';
+import type { ErrorEnvelope, LeagueContextResponse, TeamOwnerInvitationResponse } from '@poolmaster/shared/dto';
 import type { Response } from 'light-my-request';
 import {
   buildCreateLeaguePayload,
@@ -45,6 +45,16 @@ const leave = (user: TestUserResult, leagueId: string) =>
 const inviteOwner = (user: TestUserResult, leagueId: string, squadId: string, email: string) =>
   getApp().inject({ method: 'POST', url: `${squadsUrl(leagueId)}/${squadId}/owner-invitations`, headers: user.headers, payload: { email } });
 
+const acceptAsOwner = (user: TestUserResult, inviteCode: string) =>
+  getApp().inject({ method: 'POST', url: '/api/v1/team-invitations/accept', headers: user.headers, payload: { inviteCode } });
+
+/** Invites `invitee` onto the team; answers the code their emailed link carries. */
+async function ownerInviteCode(inviter: TestUserResult, leagueId: string, squadId: string, invitee: TestUserResult): Promise<string> {
+  const invited = await inviteOwner(inviter, leagueId, squadId, invitee.user.email);
+  expect(invited.statusCode).toBe(201);
+  return invited.json<TeamOwnerInvitationResponse>().invitation.inviteCode;
+}
+
 /**
  * A league run by its commissioner, with a join link, and team S: U1 joined by the link and owns
  * it, and U2, invited onto it as a co-owner, has left the league again, so S is active for U1
@@ -62,7 +72,7 @@ async function teamWithFormerCoOwner(name: string) {
   });
   expect((await accept(u1, link.inviteCode)).statusCode).toBe(201);
   const { squadId } = await getPrisma().squadMembership.findFirstOrThrow({ where: { leagueId, userId: u1.user.id } });
-  expect((await inviteOwner(u1, leagueId, squadId, u2.user.email)).statusCode).toBe(201);
+  expect((await acceptAsOwner(u2, await ownerInviteCode(u1, leagueId, squadId, u2))).statusCode).toBe(201);
   expect((await leave(u2, leagueId)).statusCode).toBe(200);
   // The joins' at-once emails are jobs (#3446) whose outbox rows take a key-share lock on the
   // league: run them now, so none is still waiting behind a test's held league row and counted
@@ -126,41 +136,42 @@ describe('an active seat is only ever on an active team', () => {
   });
 
   /**
-   * A commissioner's inactivate and a co-owner invitation of an account, both waiting on the
+   * A commissioner's inactivate and an invited co-owner's accept, both waiting on the
    * league's row; `first` waits first, so it takes the row first.
    */
-  async function inactivateAndInvite(name: string, first: 'INACTIVATE' | 'INVITE') {
+  async function inactivateAndAccept(name: string, first: 'INACTIVATE' | 'ACCEPT') {
     const { commissioner, u1, leagueId, squadId } = await teamWithFormerCoOwner(name);
     const invitee = await createTestUser({ displayName: `${name} Invitee` });
+    const ownerCode = await ownerInviteCode(u1, leagueId, squadId, invitee);
     // Both take the league's row lock first; holding it lets each make its reads before it.
     const holder = holdRow((tx) => tx.$queryRaw`SELECT id FROM "leagues" WHERE id = ${leagueId}::uuid FOR UPDATE`);
     const pid = await holder.ready;
     const inactivate = () => getApp().inject({ method: 'POST', url: `${squadsUrl(leagueId)}/${squadId}/inactivate`, headers: withoutJsonBodyHeaders(commissioner.headers) });
-    const invite = () => inviteOwner(u1, leagueId, squadId, invitee.user.email);
+    const acceptSeat = () => acceptAsOwner(invitee, ownerCode);
 
-    const firstAnswer = first === 'INACTIVATE' ? inactivate() : invite();
+    const firstAnswer = first === 'INACTIVATE' ? inactivate() : acceptSeat();
     await waitUntilBlocked(pid, 1);
-    const secondAnswer = first === 'INACTIVATE' ? invite() : inactivate();
+    const secondAnswer = first === 'INACTIVATE' ? acceptSeat() : inactivate();
     await waitUntilBlocked(pid, 2);
     await holder.release();
     const [one, two] = await Promise.all([firstAnswer, secondAnswer]);
-    return { leagueId, squadId, inactivated: first === 'INACTIVATE' ? one : two, invited: first === 'INACTIVATE' ? two : one };
+    return { leagueId, squadId, inactivated: first === 'INACTIVATE' ? one : two, accepted: first === 'INACTIVATE' ? two : one };
   }
 
-  it('refuses a co-owner invitation of an account with 409 SQUAD_INACTIVE, seating nobody, when a commissioner inactivated the team first', async () => {
-    const { leagueId, squadId, inactivated, invited } = await inactivateAndInvite('Inactivate Then Invite', 'INACTIVATE');
+  it('refuses an invited co-owner\'s accept with SQUAD_OWNER_INVITATION_REVOKED, seating nobody, when a commissioner inactivated the team first', async () => {
+    const { leagueId, squadId, inactivated, accepted } = await inactivateAndAccept('Inactivate Then Accept', 'INACTIVATE');
 
     expect(inactivated.statusCode).toBe(200);
-    expect(statusAndCode(invited)).toBe('409 SQUAD_INACTIVE');
+    expect(statusAndCode(accepted)).toBe('400 SQUAD_OWNER_INVITATION_REVOKED');
     await expect(activeSeatsOnInactiveTeams(leagueId)).resolves.toBe(0);
     await expect(squadStatusOf(squadId)).resolves.toBe('INACTIVE');
     await expect(getPrisma().squadMembership.count({ where: { squadId, status: 'ACTIVE' } })).resolves.toBe(0);
   });
 
   it('ends the seat of a co-owner seated just before a commissioner inactivates the team, with every other owner\'s', async () => {
-    const { leagueId, squadId, inactivated, invited } = await inactivateAndInvite('Invite Then Inactivate', 'INVITE');
+    const { leagueId, squadId, inactivated, accepted } = await inactivateAndAccept('Accept Then Inactivate', 'ACCEPT');
 
-    expect(statusAndCode(invited)).toBe('201');
+    expect(statusAndCode(accepted)).toBe('201');
     expect(inactivated.statusCode).toBe(200);
     await expect(activeSeatsOnInactiveTeams(leagueId)).resolves.toBe(0);
     await expect(squadStatusOf(squadId)).resolves.toBe('INACTIVE');

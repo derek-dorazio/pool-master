@@ -195,7 +195,7 @@ describe('Team refusals and owner routes (#2687)', () => {
     const coOwner = await buildRegisteredUser();
     const invited = await createSquadOwnerInvitation({ client: member.client, path: { id: league.id, squadId: memberTeamId }, body: { email: coOwner.email } });
     expectMatchesSchema(TeamOwnerInvitationResponseSchema, invited.data);
-    expect(invited.data.invitation.status).toBe('ACCEPTED');
+    await acceptTeamOwnerInvitation({ client: coOwner.client, body: { inviteCode: invited.data.invitation.inviteCode } });
 
     const removed = await removeSquadOwner({ throwOnError: false, client: member.client, path: { id: league.id, squadId: memberTeamId, userId: coOwner.userId } });
     const last = await removeSquadOwner({ throwOnError: false, client: commissioner.client, path: { id: league.id, squadId: memberTeamId, userId: member.userId } });
@@ -251,6 +251,7 @@ describe('Team owner invitation refusals (#2687)', () => {
     const { league, commissioner, commissionerTeamId } = await leagueWithMember();
     const coOwner = await buildRegisteredUser();
     const invited = await createSquadOwnerInvitation({ client: commissioner.client, path: { id: league.id, squadId: commissionerTeamId }, body: { email: coOwner.email } });
+    await acceptTeamOwnerInvitation({ client: coOwner.client, body: { inviteCode: invited.data.invitation.inviteCode } });
 
     const revoked = await revokeSquadOwnerInvitation({ throwOnError: false, client: commissioner.client, path: { id: league.id, invitationId: invited.data.invitation.id } });
 

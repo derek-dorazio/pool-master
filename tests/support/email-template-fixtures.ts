@@ -80,15 +80,6 @@ export const EMAIL_TEMPLATE_FIXTURES: { [Key in SystemEmailTemplateKey]: SystemE
     expiresAt: '2026-04-04T18:30:00.000Z',
     soleOwner: false,
   },
-  SQUAD_OWNER_ADDED: {
-    userName: 'Jordan Player',
-    inviterName: 'Morgan Member',
-    squadName: 'Morgan\'s Squad',
-    leagueName: 'Office League',
-    leagueCode: 'OFFICE24',
-    leagueHomeUrl: `${QA_HOST}/league/OFFICE24`,
-    soleOwner: false,
-  },
   CONTEST_ENTRY_COMPLETED: {
     userName: 'Morgan Member',
     leagueName: 'Office League',

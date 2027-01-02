@@ -3,7 +3,7 @@
  * leave out, and each write with the rows it must change and leave alone (#2816).
  */
 import { randomUUID } from 'node:crypto';
-import { SquadOwnerInvitationStatus, type SquadOwnerInvitationCreatedIn } from '@poolmaster/shared/domain';
+import { SquadOwnerInvitationStatus } from '@poolmaster/shared/domain';
 import { cleanupTestData, eachCallAsWriteRoute, getPrisma, integrationAdapters, setupIntegrationTests, teardownIntegrationTests } from '../helpers';
 import { createLeague } from '../league-fixture';
 
@@ -25,8 +25,8 @@ describe('PrismaSquadOwnerInvitationRepository', () => {
     return { league, commissioner, squad, other, otherSquad };
   }
 
-  function invitationTo(leagueId: string, squadId: string, invitedBy: string, email: string, status: SquadOwnerInvitationCreatedIn = SquadOwnerInvitationStatus.PENDING) {
-    return { leagueId, squadId, email, inviteCode: `SOI-${randomUUID()}`, status, invitedBy };
+  function invitationTo(leagueId: string, squadId: string, invitedBy: string, email: string) {
+    return { leagueId, squadId, email, inviteCode: `SOI-${randomUUID()}`, invitedBy };
   }
 
   it('creates an invitation with the fields given, its optional dates unset, and reads it back by id', async () => {
@@ -77,7 +77,8 @@ describe('PrismaSquadOwnerInvitationRepository', () => {
     const repo = eachCallAsWriteRoute(integrationAdapters().squadOwnerInvitations, ['create', 'revokePending', 'acceptPending']);
     const pending = await repo.create(invitationTo(league.id, squad.id, commissioner.id, 'revoke-me@integration.test'));
     const untouched = await repo.create(invitationTo(league.id, squad.id, commissioner.id, 'leave-me@integration.test'));
-    const accepted = await repo.create(invitationTo(league.id, squad.id, commissioner.id, 'accepted@integration.test', SquadOwnerInvitationStatus.ACCEPTED));
+    const accepted = await repo.create(invitationTo(league.id, squad.id, commissioner.id, 'accepted@integration.test'));
+    await repo.acceptPending(accepted.id, { acceptedBy: commissioner.id, acceptedAt: new Date() });
 
     await expect(repo.revokePending(pending.id)).resolves.toMatchObject({ id: pending.id, status: SquadOwnerInvitationStatus.REVOKED });
     await expect(repo.findById(untouched.id)).resolves.toMatchObject({ status: SquadOwnerInvitationStatus.PENDING });
