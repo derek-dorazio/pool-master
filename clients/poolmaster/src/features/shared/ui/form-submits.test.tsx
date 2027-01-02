@@ -182,7 +182,7 @@ describe("the same card held by a refusal, beside its own button and in the phon
   it("says why once in the section, at its top, and in the bar while the section is out of view", () => {
     const { scroll } = stubIntersectionObserver();
     show({ refusal: refusalOf("PicksSubmitRefusal", "PICKS_INCOMPLETE") });
-    const words = "Pick every game before you submit.";
+    const words = "Make every pick before you submit.";
 
     expect(screen.getAllByText(words)).toHaveLength(1);
     expect(screen.getByTestId("finish-refused")).toHaveTextContent(words);
