@@ -4,7 +4,8 @@
  * in a league offering a contest that picks players, in a slot such a contest covers, in play or
  * final until that contest settles. The job reads those Games' box scores through
  * `GameBoxScoreSync` and records one BOX_SCORES sync run through the sync run ledger, COMPLETED
- * with what it wrote or FAILED with why. The job carries its provider's code, so it shares the
+ * with what it wrote, COMPLETED_WITH_ITEM_ERRORS when a Game's box score could not be read and the
+ * rest were written (#4494), or FAILED with why. The job carries its provider's code, so it shares the
  * provider's one rate budget.
  *
  * It fetches, then writes (#3005). The fetch starts the run and reads the provider with no unit of
@@ -79,12 +80,12 @@ export class EventBoxScoreSync {
   private async write(read: GameBoxScoreRead, run: ProviderSyncRunOfJob, startedAt: Date): Promise<BackgroundJobOutcome> {
     const result = await this.options.boxScores.write(read);
     if (!result.planHasStats) {
-      await this.options.runLedger.completeRun(run, startedAt, { outcomeCode: ProviderSyncRunOutcomeCode.NO_PLAYER_STATS, stats: {}, writeDiagnostics: emptySyncWriteDiagnostics() });
+      await this.options.runLedger.completeRun(run, startedAt, { outcomeCode: ProviderSyncRunOutcomeCode.NO_PLAYER_STATS, stats: {}, writeDiagnostics: emptySyncWriteDiagnostics(), usedRows: 0 });
       return { changedCount: 0, result: { syncRunId: run.id, planHasStats: false } };
     }
-    const { gamesRead, playersNotInGame, playersNotInGameTeamUnmapped, playersUnmapped, gamesChangedAfterSettlement, writeDiagnostics } = result;
+    const { usedRows, gamesRead, playersNotInGame, playersNotInGameTeamUnmapped, playersUnmapped, gamesChangedAfterSettlement, writeDiagnostics } = result;
     const counts: GamePlayerStatWriteCounts = { gamesRead, playersNotInGame, playersNotInGameTeamUnmapped, playersUnmapped, gamesChangedAfterSettlement };
-    await this.options.runLedger.completeRun(run, startedAt, { outcomeCode: null, stats: { ...counts }, writeDiagnostics });
-    return { changedCount: syncChangedRows(writeDiagnostics), result: { syncRunId: run.id, ...counts, written: writeDiagnostics.summary } };
+    const feedRows = await this.options.runLedger.completeRun(run, startedAt, { outcomeCode: null, stats: { ...counts }, writeDiagnostics, usedRows });
+    return { feedRows, changedCount: syncChangedRows(writeDiagnostics), result: { syncRunId: run.id, ...counts, written: writeDiagnostics.summary } };
   }
 }

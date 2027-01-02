@@ -94,7 +94,7 @@ export function buildApp(options: BuildAppOptions = {}) {
     cdn: createCdnInvalidator(deployment.cloudFrontDistributionId, app.log, systemClock, cdnInvalidatorTuning(config.tuning)),
     emailEvents: {
       // A message whose certificate could not be fetched is refused, and SNS delivers it again.
-      verifier: new SnsMessageVerifier({ now: systemClock, maxAgeMs: config.tuning.email.noticeMaxAgeMs, fetchCertificate: (url) => fetchSnsCertificate(url, { retryWaitsMs: retry.failFastMs, timeoutMs: timeout.outboundCallMs }) }),
+      verifier: new SnsMessageVerifier({ now: systemClock, maxAgeMs: config.tuning.email.noticeMaxAgeMs, failedFetchKeptMs: config.tuning.email.failedCertificateKeptMs, fetchCertificate: (url) => fetchSnsCertificate(url, { retryWaitsMs: retry.failFastMs, timeoutMs: timeout.outboundCallMs }) }),
       topicArn: deployment.sesEventsTopicArn,
       // SNS confirms a subscription a few times only, and with none confirmed no delivery report ever arrives.
       confirmSubscription: (url) => visitSubscribeUrl(url, { retryWaitsMs: retry.tryHardMs, timeoutMs: timeout.outboundCallMs }),

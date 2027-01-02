@@ -13,8 +13,8 @@ import {
   expectFunctionalError,
   getFunctionalPrisma,
   getSdkClient,
+  refreshCookieOf,
 } from './setup';
-import { expectDefined } from '../support/expect-defined';
 import { hashRefreshToken } from '../../packages/core-api/src/modules/auth/refresh-token-hash';
 
 afterEach(async () => {
@@ -35,7 +35,8 @@ describe('SDK Functional: Auth', () => {
     expect(user.registration.user.username).toBe(user.username);
     expect(user.login.user.id).toBe(user.userId);
     expect(user.registration.tokens.accessToken).toBeTruthy();
-    expect(user.login.tokens.refreshToken).toBeTruthy();
+    expect(user.refreshToken).toBeTruthy();
+    expect(user.login.tokens).not.toHaveProperty('refreshToken');
 
     const { data: currentUser } = await getUser({
       client: user.client,
@@ -56,9 +57,9 @@ describe('SDK Functional: Auth', () => {
     });
     const prisma = getFunctionalPrisma();
 
-    const cookieClient = createCookieSessionClient(user.login.tokens);
+    const cookieClient = createCookieSessionClient({ ...user.login.tokens, refreshToken: user.refreshToken });
     const originalRefreshToken = await prisma.refreshToken.findUniqueOrThrow({
-      where: { tokenHash: hashRefreshToken(user.login.tokens.refreshToken) },
+      where: { tokenHash: hashRefreshToken(user.refreshToken) },
       select: {
         sessionId: true,
         revokedAt: true,
@@ -80,21 +81,22 @@ describe('SDK Functional: Auth', () => {
 
     expect(refreshResponse.data).toBeDefined();
     expect(refreshResponse.data.accessToken).toBeTruthy();
-    expect(refreshResponse.data.refreshToken).toBeTruthy();
+    expect(refreshResponse.data).not.toHaveProperty('refreshToken');
     expect(refreshResponse.data.csrfToken).toBeTruthy();
     // #206 — no session id in the response body. Continuity across rotation is asserted
     // below against refresh_tokens.session_id, which is the authoritative record.
-    expect(refreshResponse.data.refreshToken).not.toBe(user.login.tokens.refreshToken);
+    const rotatedCookie = refreshCookieOf(refreshResponse.response);
+    expect(rotatedCookie).not.toBe(user.refreshToken);
 
     const rotatedOriginalRefreshToken = await prisma.refreshToken.findUniqueOrThrow({
-      where: { tokenHash: hashRefreshToken(user.login.tokens.refreshToken) },
+      where: { tokenHash: hashRefreshToken(user.refreshToken) },
       select: {
         sessionId: true,
         revokedAt: true,
       },
     });
     const rotatedRefreshToken = await prisma.refreshToken.findUniqueOrThrow({
-      where: { tokenHash: hashRefreshToken(expectDefined(refreshResponse.data).refreshToken) },
+      where: { tokenHash: hashRefreshToken(rotatedCookie) },
       select: {
         sessionId: true,
         revokedAt: true,
@@ -113,7 +115,7 @@ describe('SDK Functional: Auth', () => {
       displayName: 'Cookie CSRF User',
     });
 
-    const cookieClientWithoutCsrf = createCookieSessionClient(user.login.tokens, {
+    const cookieClientWithoutCsrf = createCookieSessionClient({ ...user.login.tokens, refreshToken: user.refreshToken }, {
       includeCsrfHeader: false,
     });
 
@@ -131,7 +133,7 @@ describe('SDK Functional: Auth', () => {
       code: 'AUTH_CSRF_INVALID',
     });
 
-    const cookieClient = createCookieSessionClient(user.login.tokens);
+    const cookieClient = createCookieSessionClient({ ...user.login.tokens, refreshToken: user.refreshToken });
     const successfulCreate = await createLeague({
       client: cookieClient,
       body: {
@@ -147,7 +149,7 @@ describe('SDK Functional: Auth', () => {
     const user = await buildRegisteredUser({
       displayName: 'Logout Session User',
     });
-    const cookieClient = createCookieSessionClient(user.login.tokens);
+    const cookieClient = createCookieSessionClient({ ...user.login.tokens, refreshToken: user.refreshToken });
 
     const logoutResponse = await logoutUser({
       client: cookieClient,

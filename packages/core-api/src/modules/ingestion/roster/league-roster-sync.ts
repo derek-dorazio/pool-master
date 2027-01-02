@@ -29,7 +29,8 @@
  * roster's rows, their findings and the run's COMPLETED are one unit of work with the job's
  * outcome, in which the players' row locks are held (#3285), never across the read.
  *
- * Each try records one ROSTER sync run, COMPLETED with what it wrote or FAILED with why. A league
+ * Each try records one ROSTER sync run, COMPLETED with what it wrote, COMPLETED_WITH_ITEM_ERRORS when
+ * a player could not be read and the rest were written (#4494), or FAILED with why. A league
  * the provider's plan refuses, or one no longer synced, fails the job at once; anything else is
  * tried again by the runner.
  */
@@ -49,6 +50,7 @@ import {
   ProviderSyncRunOutcomeCode,
   SyncWriteDisposition,
   SyncWriteSubject,
+  type ItemCounts,
   type ProviderCode,
 } from '@poolmaster/shared/domain';
 import { errorMessage } from '../../../core/error-message';
@@ -60,7 +62,7 @@ import type { ChampionshipYearFrozenRead } from '../../championship/year-open';
 import type { ProviderRosterPlayer } from '../core/provider-interface';
 import type { ProviderSyncFindingService } from '../findings/provider-sync-finding-service';
 import type { FetchingJobRunMarks, ProviderSyncRunLedger } from '../persistence/provider-sync-run-ledger';
-import { emptySyncWriteDiagnostics, summarizeSyncWriteRows, syncChangedRows, type SyncWriteDetailRow, type SyncWriteDiagnostics } from '../core/sync-write-diagnostics';
+import { emptySyncWriteDiagnostics, summarizeSyncWriteRows, syncChangedRows, type FeedRows, type SyncWriteDetailRow, type SyncWriteDiagnostics } from '../core/sync-write-diagnostics';
 import type { SyncLeagueRosterJobPayload } from './league-roster-sync-job';
 import type { SportLeagueSyncReads } from '../../sport-catalog/sport-league-sync-reader';
 import { isCodedError } from '@poolmaster/shared/domain';
@@ -96,7 +98,7 @@ export interface LeagueRosterSyncOptions {
  * it wrote is its rows (`RosterSyncWrite`).
  */
 export interface RosterSyncCounts {
-  /** Players the feed listed. */
+  /** Players the feed listed, each read whole. */
   listed: number;
   /** Players on the roster: a row of theirs written or seen. */
   rostered: number;
@@ -158,7 +160,7 @@ export class LeagueRosterSync {
       };
     }
 
-    let roster: ProviderRosterPlayer[];
+    let roster: FeedRows<ProviderRosterPlayer>;
     try {
       roster = await this.options.rosterSource.listSeasonRoster(sportLeague.id, current.providerSeasonId);
     } catch (error) {
@@ -172,9 +174,10 @@ export class LeagueRosterSync {
     const league = { sportLeagueId: sportLeague.id, sportLeagueSeasonId: current.id, providerCode: selected.providerCode, providerRowId: selected.providerRowId, sportLeagueProviderMappingId: selected.id };
     return async () => {
       let written: RosterSyncWrite;
+      let feedRows: ItemCounts;
       try {
         written = await this.writeRoster(league, roster);
-        await this.complete(run, startedAt, null, written);
+        feedRows = await this.complete(run, startedAt, null, written);
       } catch (error) {
         // Marked once the job's unit of work has rolled back: the run was started before it, and still stands.
         await failed(error);
@@ -185,7 +188,7 @@ export class LeagueRosterSync {
         action: 'ingestion.rosterSync.completed',
         data: { sportLeagueId: sportLeague.id, sportLeague: sportLeague.name, sportLeagueSeasonId: current.id, syncRunId: run.id, ...counts, written: writeDiagnostics.summary },
       }, 'A sport league\'s roster sync finished');
-      return { changedCount: syncChangedRows(writeDiagnostics), result: { syncRunId: run.id, sportLeagueSeasonId: current.id, ...counts, written: writeDiagnostics.summary } };
+      return { feedRows, changedCount: syncChangedRows(writeDiagnostics), result: { syncRunId: run.id, sportLeagueSeasonId: current.id, ...counts, written: writeDiagnostics.summary } };
     };
   }
 
@@ -195,10 +198,15 @@ export class LeagueRosterSync {
    * moved or seen unchanged, or NOT_MATCHED where nothing of ours holds the player or their team.
    * A Season whose championship year is closing or settled has none written (#4017): each player is a
    * YEAR_CLOSED row.
+   *
+   * A player the provider sent that could not be read (`failedRows`, #4494) is a FAILED row beside the
+   * rest. The roster is then not known whole, so no warning is resolved because its player, team or
+   * code is not among the rows that read (`resolvesByAbsence`); a roster with no row that read
+   * writes nothing.
    */
   private async writeRoster(
     league: { sportLeagueId: string; sportLeagueSeasonId: string; providerCode: ProviderCode; providerRowId: string; sportLeagueProviderMappingId: string },
-    roster: readonly ProviderRosterPlayer[],
+    { rows: roster, failedRows }: FeedRows<ProviderRosterPlayer>,
   ): Promise<RosterSyncWrite> {
     const provider = { id: league.providerRowId, code: league.providerCode };
     // A provider naming the same player twice is taken at its last word.
@@ -206,11 +214,13 @@ export class LeagueRosterSync {
     if (await this.options.years.isFrozen({ sportLeagueSeasonId: league.sportLeagueSeasonId })) {
       return {
         counts: { ...emptyCounts(), listed: players.length },
-        writeDiagnostics: summarizeSyncWriteRows(players.map((player) => ({
+        writeDiagnostics: summarizeSyncWriteRows([...players.map((player): SyncWriteDetailRow => ({
           entityType: SyncWriteSubject.SPORT_LEAGUE_SEASON_TEAM_ROSTER_PLAYER, disposition: SyncWriteDisposition.YEAR_CLOSED, providerCode: league.providerCode, externalId: player.externalId, name: player.name,
-        }))),
+        })), ...failedRows]),
       };
     }
+    const resolvesByAbsence = failedRows.length === 0;
+    if (players.length === 0 && !resolvesByAbsence) return { counts: emptyCounts(), writeDiagnostics: summarizeSyncWriteRows(failedRows) };
     // What each of the feed's position codes means for the league (#3602): a position, pickable or
     // not, or the feed's spelling of none. A code with no row is unknown, and named in a warning.
     const codes = new Map((await this.options.positionCodes.findPositionCodes(league.sportLeagueProviderMappingId)).map((code) => [code.providerCode, code]));
@@ -380,7 +390,7 @@ export class LeagueRosterSync {
     })));
     // A team the Season now lists, or the feed no longer names, has its warning resolved. This runs
     // only on a pass the feed answered: a failed read throws before the roster is written.
-    await this.options.findings.resolveOfLeague({
+    if (resolvesByAbsence) await this.options.findings.resolveOfLeague({
       kind: ProviderSyncFindingKind.ROSTER_TEAM_NOT_IN_SEASON,
       sportLeagueId: league.sportLeagueId,
       exceptParticipantIds: [...teamsNotInSeason],
@@ -395,7 +405,7 @@ export class LeagueRosterSync {
       providerValueName: player.name,
     })));
     // A player the feed now lists on one team, or no longer lists, has their warning resolved.
-    await this.options.findings.resolveOfProviderExceptValues(provider, {
+    if (resolvesByAbsence) await this.options.findings.resolveOfProviderExceptValues(provider, {
       kind: ProviderSyncFindingKind.ROSTER_PLAYER_TEAMS_UNSTATED,
       sportLeagueId: league.sportLeagueId,
       exceptProviderValues: teamsUnstated.map((player) => player.externalId),
@@ -410,7 +420,7 @@ export class LeagueRosterSync {
       providerValueName: player.name,
     })));
     // A player the feed now gives a position, or no longer lists, has their warning resolved.
-    await this.options.findings.resolveOfProviderExceptValues(provider, {
+    if (resolvesByAbsence) await this.options.findings.resolveOfProviderExceptValues(provider, {
       kind: ProviderSyncFindingKind.ROSTER_PLAYER_POSITION_UNSTATED,
       sportLeagueId: league.sportLeagueId,
       exceptProviderValues: positionUnstated.map((player) => player.externalId),
@@ -426,7 +436,7 @@ export class LeagueRosterSync {
     })));
     // A code now mapped, or no longer sent, has its warning resolved: only on a whole roster the
     // feed answered, since a failed read throws before the roster is written.
-    await this.options.findings.resolveOfProviderExceptValues(provider, {
+    if (resolvesByAbsence) await this.options.findings.resolveOfProviderExceptValues(provider, {
       kind: ProviderSyncFindingKind.POSITION_UNMAPPED,
       sportLeagueId: league.sportLeagueId,
       exceptProviderValues: [...unmappedCodes.keys()],
@@ -441,12 +451,12 @@ export class LeagueRosterSync {
         teamNotInSeason,
         heldForMapping,
       },
-      writeDiagnostics: summarizeSyncWriteRows(rows),
+      writeDiagnostics: summarizeSyncWriteRows([...rows, ...failedRows]),
     };
   }
 
-  private async complete(run: ProviderSyncRunOfJob, startedAt: Date, outcomeCode: ProviderSyncRunOutcomeCode | null, written: RosterSyncWrite): Promise<void> {
-    await this.options.runLedger.completeRun(run, startedAt, { outcomeCode, stats: { ...written.counts }, writeDiagnostics: written.writeDiagnostics });
+  private async complete(run: ProviderSyncRunOfJob, startedAt: Date, outcomeCode: ProviderSyncRunOutcomeCode | null, written: RosterSyncWrite): Promise<ItemCounts> {
+    return this.options.runLedger.completeRun(run, startedAt, { outcomeCode, stats: { ...written.counts }, writeDiagnostics: written.writeDiagnostics, usedRows: written.counts.listed });
   }
 }
 

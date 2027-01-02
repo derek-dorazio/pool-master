@@ -325,7 +325,7 @@ async function feedOrder(
     startsAt: event.startDate.toISOString(),
     isOfficial: order.isOfficial,
     runners: order.rows.map((row) => ({ participantExternalId: row.participantId, status: row.resultStatus, position: row.finishPosition })),
-  }], ProviderCode.BALLDONTLIE);
+  }], [], ProviderCode.BALLDONTLIE);
   // What the score publisher runs once the batch is written.
   for (const change of changed) await derivations.afterWrite([change.sportEventId], change.wrote, change.results);
 }

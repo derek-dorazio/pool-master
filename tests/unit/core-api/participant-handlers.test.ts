@@ -88,7 +88,7 @@ describe('participant detail, update and delete', () => {
     const update = jest.fn((..._args: unknown[]) => Promise.resolve(buildParticipant({ id: 'p1' })));
     await callHandler(handlersOver(service({ update })).updateParticipant, stubRequest({ params: { id: 'p1' }, body: { nationality: 'DEN', note: 'Official bio says Denmark.' }, authUser: authUser('admin-1') }));
     const refused = callHandler(
-      handlersOver(service({ update: () => Promise.reject(new CodedError('ADMIN_OVERRIDE_NOTE_REQUIRED', 'needs a note')) })).updateParticipant,
+      handlersOver(service({ update: () => Promise.reject(new CodedError('ADMIN_OVERRIDE_NOTE_REQUIRED', 'needs a note', { field: 'note' })) })).updateParticipant,
       stubRequest({ params: { id: 'p1' }, body: { nationality: 'DEN' }, authUser: authUser('admin-1') }),
     );
 

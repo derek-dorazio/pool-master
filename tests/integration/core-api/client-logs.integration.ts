@@ -18,7 +18,7 @@ let app: FastifyInstance;
 // The real app (`buildApp`), as the deployed task runs it: the client log route is registered there.
 beforeAll(async () => {
   Object.assign(process.env, {
-    JWT_SECRET: process.env.JWT_SECRET ?? 'integration-client-logs-secret',
+    JWT_SECRET: process.env.JWT_SECRET ?? 'integration-client-logs-jwt-secret',
     POOLMASTER_ENVIRONMENT: 'test',
     APP_BASE_URL: 'http://localhost:5173',
     AUTO_START_SCHEDULER: 'false',

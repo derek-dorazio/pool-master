@@ -10,6 +10,7 @@ import {
   createFunctionalEmail,
   getFunctionalPrisma,
   getSdkClient,
+  refreshCookieOf,
 } from './setup';
 import { insertTestSportLeague } from '../support/test-sport-league';
 import { inPlayOrder } from '../../packages/core-api/src/adapters/covered-slot-order';
@@ -38,7 +39,6 @@ export interface RegisteredUserContext {
   login: {
     tokens: {
       accessToken: string;
-      refreshToken: string;
       csrfToken: string;
     };
     user: {
@@ -49,11 +49,12 @@ export interface RegisteredUserContext {
       lastName: string;
     };
   };
+  /** The refresh token sign-in set as a cookie, for `createCookieSessionClient`. */
+  refreshToken: string;
   password: string;
   registration: {
     tokens: {
       accessToken: string;
-      refreshToken: string;
       csrfToken: string;
     };
     user: {
@@ -115,6 +116,7 @@ export async function buildRegisteredUser(overrides?: {
     email,
     username,
     login: login.data,
+    refreshToken: refreshCookieOf(login.response),
     password,
     registration: registration.data,
     token,

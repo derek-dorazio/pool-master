@@ -22,6 +22,7 @@ import type { CompetitionFieldSource, ContestRoundCoverage, ContestScoringSettin
 import type { LiveScoreResult } from '@poolmaster/shared/dto';
 import type { ParticipantScore, ParticipantScoreDetail } from '../contests/contest-leaderboard-calculator';
 import type { LiveScorePersistenceResult } from '../ingestion/core/score-publisher';
+import type { UnreadScores } from '../ingestion/core/usable-live-scores';
 import type { ProviderSyncFindingService } from '../ingestion/findings/provider-sync-finding-service';
 import type {
   ContestRepository,
@@ -127,11 +128,16 @@ export type LiveScoreCategory = LiveScoreResult['category'];
 export type LiveScoreWriter = {
   [Category in LiveScoreCategory]: {
     category: Category;
-    /** Writes a provider's live-score batch into the family's result rows. */
+    /**
+     * Writes a provider's live-score batch into the family's result rows. `unread` names
+     * the rows of the batch that could not be read (#4494): they are not in `result`, and the writer
+     * never reads their absence as the feed having nothing to say of them.
+     */
     persist(
       deps: LiveScoreWriteDeps,
       event: LiveScoreTargetEvent,
       result: Extract<LiveScoreResult, { category: Category }>,
+      unread: UnreadScores[Category],
     ): Promise<LiveScorePersistenceResult>;
     /**
      * How many of a batch's results differ from the stored ones, for a batch the publisher refuses

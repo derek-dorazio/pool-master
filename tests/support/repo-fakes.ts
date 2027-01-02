@@ -867,6 +867,7 @@ export function fakeContestEntryStandingRepo(
     findWinnersByContests: many(),
     findSettledChampions: many(),
     findOfEntry: one(),
+    findPlacesOfEntries: many(),
     findSettledChampionOfEntry: one(),
     findSettledSurvivorSeasonOfEntry: one(),
     findSettledSurvivorStandings: many(),

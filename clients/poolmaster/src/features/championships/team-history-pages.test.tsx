@@ -16,7 +16,6 @@ import {
   getLeagueByCodeData,
 } from '@/features/leagues/test/fixtures';
 import { buildPlanEntitlements } from '@/features/plans/test/fixtures';
-import { ChampionshipsLayout } from './championships-layout';
 import { TeamAllTimePage } from './team-all-time-page';
 import { TeamYearPage } from './team-year-page';
 import { TeamYearRedirect } from './team-year-redirect';
@@ -76,10 +75,8 @@ function renderHistory(path: string) {
           {/* The app shell draws the Championships views over every page (#4309). */}
           <ShellNavigation />
           <Routes>
-            <Route element={<ChampionshipsLayout />} path="/league/:leagueCode/championships/:year">
-              <Route element={<TeamYearRedirect />} path="teams" />
-              <Route element={<TeamYearPage />} path="teams/:teamId" />
-            </Route>
+            <Route element={<TeamYearRedirect />} path="/league/:leagueCode/championships/:year/teams" />
+            <Route element={<TeamYearPage />} path="/league/:leagueCode/championships/:year/teams/:teamId" />
             <Route element={<TeamAllTimePage />} path="/league/:leagueCode/history/teams/:teamId" />
           </Routes>
         </MemoryRouter>
@@ -139,6 +136,8 @@ describe('Team history › one year', () => {
     expect(listLeagueSquadNamesMock).toHaveBeenCalledTimes(1);
     expect(listLeagueSquadsMock).not.toHaveBeenCalled();
     expect(screen.getByTestId('team-history-view-all-time')).toHaveAttribute('href', MY_ALL_TIME);
+    expect(screen.getByTestId('team-history-view-year')).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByTestId('team-history-view-all-time')).not.toHaveAttribute('aria-current');
   });
 
   it('opens the league\'s first team for a viewer with no team', async () => {
@@ -150,14 +149,14 @@ describe('Team history › one year', () => {
   it('says the league has no teams rather than opening an empty page', async () => {
     prime({ mySquadId: null, teams: [] });
     renderHistory(`${LEAGUE}/championships/2026/teams`);
-    expect(await screen.findByTestId('team-history-no-teams')).toHaveTextContent('No teams in this league yet.');
+    expect(await screen.findByTestId('team-history-teams-empty')).toHaveTextContent('No teams in this league yet.');
   });
 
   it('says the teams could not load, with a retry, for a viewer with no team', async () => {
     prime({ mySquadId: null });
     listLeagueSquadNamesMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'Down' } } });
     renderHistory(`${LEAGUE}/championships/2026/teams`);
-    expect(await screen.findByTestId('team-history-teams-error')).toBeInTheDocument();
+    expect(await screen.findByTestId('team-history-teams-error')).toHaveTextContent("We couldn't load the league's teams.");
   });
 
   it('changes the address when a team or a year is picked, keeping the other, and reads only the team and year picked', async () => {
@@ -176,16 +175,18 @@ describe('Team history › one year', () => {
   it('shows the place alone in an open year, the gap and movement, the medal counts, each cup, and the contests the answer carries', async () => {
     prime();
     getSquadYearHistoryMock.mockResolvedValue(apiSuccess({ squadYearHistory: buildSquadYearHistory({
+      championship: { lockedBy: null, place: buildSquadChampionship({}, { finishes: [3, 4, 5, 0, 0, 0, 0, 0, 0, 0], podiums: 12, topTens: 15, played: 17 }) },
       cups: { lockedBy: null, places: [buildSquadCup({}, { movement: 2 })] },
       contests: { areCounted: true, results: [buildContestResult({ squadFinish: { place: 2, tied: false, displayPlace: '2', points: 800 } })] },
     }) }));
 
     renderHistory(MY_YEAR);
 
-    expect(await screen.findByTestId('team-year-championship-standing')).toHaveTextContent('2nd · 180 points · 6 behind 1st');
+    expect(await screen.findByTestId('team-year-championship')).toHaveTextContent('2nd · 180 points · 6 behind 1st');
     expect(screen.getByTestId('team-year-championship')).toHaveAttribute('href', `${LEAGUE}/championships/2026`);
     expect(screen.getByTestId('team-year-championship')).toHaveTextContent('▲1');
-    expect(screen.getByTestId('team-year-tile-played')).toHaveTextContent('2');
+    // Every tile reads its own count, so each number here differs.
+    expect(screen.getByTestId('team-year-tiles')).toHaveTextContent('1sts32nds43rds5Podiums12Top tens15Played17');
     expect(screen.getByText('Yours')).toBeInTheDocument();
     expect(screen.getByTestId('team-year-cup-cup-1')).toHaveTextContent('1st · 160 points · ▲2');
     expect(screen.getByTestId('team-year-cup-cup-1')).toHaveAttribute('href', `${LEAGUE}/championships/2026/race/cups/cup-1/squads/team-1`);
@@ -204,8 +205,8 @@ describe('Team history › one year', () => {
 
     renderHistory(`${LEAGUE}/championships/2025/teams/team-1`);
 
-    expect(await screen.findByTestId('team-year-championship-standing')).toHaveTextContent('3rd of 14');
-    expect(screen.getByTestId('team-year-championship')).not.toHaveTextContent('–');
+    expect(await screen.findByTestId('team-year-championship')).toHaveTextContent('3rd of 14');
+    expect(screen.getByTestId('team-year-championship')).not.toHaveTextContent(/[▲▼–]/);
     expect(screen.getByTestId('team-year-cup-cup-1')).toHaveTextContent('3rd of 14');
     expect(screen.getByTestId('team-year-cup-cup-1')).not.toHaveTextContent('–');
     expect(screen.getByTestId('team-year-contests-empty')).toHaveTextContent("Casey Crushers didn't place in a counted contest in 2025.");
@@ -215,7 +216,7 @@ describe('Team history › one year', () => {
     prime();
     renderHistory(MY_YEAR);
 
-    fireEvent.click(await screen.findByTestId('championship-cell-team-1-2'));
+    fireEvent.click(await screen.findByTestId('championship-standings-finish-2-team-1'));
 
     await waitFor(() => expect(location()).toBe(`${MY_YEAR}?place=2`));
     expect(screen.getByTestId('team-year-contests-heading')).toHaveTextContent('Contests Casey Crushers finished 2nd in 2026');
@@ -231,7 +232,7 @@ describe('Team history › one year', () => {
 
     renderHistory(`${MY_YEAR}?place=1`);
 
-    expect(await screen.findByTestId('team-year-contests-error')).toBeInTheDocument();
+    expect(await screen.findByTestId('team-year-contests-section-error')).toHaveTextContent("We couldn't load this team's contests.");
     expect(screen.getByTestId('team-year-championship')).toBeInTheDocument();
   });
 
@@ -292,7 +293,7 @@ describe('Team history › one year', () => {
 
     renderHistory(MY_YEAR);
 
-    expect(await screen.findByTestId('team-year-error')).toBeInTheDocument();
+    expect(await screen.findByTestId('team-year-error')).toHaveTextContent("We couldn't load this team's year.");
     expect(screen.getByTestId('team-history-picker')).toHaveValue('team-1');
   });
 });
@@ -303,8 +304,7 @@ describe('Team history › All time', () => {
 
     renderHistory(MY_ALL_TIME);
 
-    expect(await screen.findByTestId('team-history-medal-firsts')).toHaveTextContent('4');
-    expect(screen.getByTestId('team-history-medal-top-tens')).toHaveTextContent('9');
+    expect(await screen.findByTestId('team-history-medals')).toHaveTextContent('Contest 1sts4Contest 2nds2Contest 3rds1Contest top 10s9');
     expect(screen.getByTestId('team-history-medals-scope')).toHaveTextContent('All contests');
     expect(screen.getByTestId('team-history-trophy-2025-championship')).toHaveTextContent('2025 Derek\'s Pool CupRunner-up');
     expect(screen.getByTestId('team-history-trophy-2025-championship')).toHaveAttribute('href', `${LEAGUE}/championships/2025`);
@@ -314,6 +314,8 @@ describe('Team history › All time', () => {
     expect(year).toHaveAttribute('href', `${LEAGUE}/championships/2025/teams/team-1`);
     expect(screen.getByTestId('championships-tab-teams')).toHaveAttribute('aria-current', 'true');
     await waitFor(() => expect(screen.getByTestId('team-history-view-year')).toHaveAttribute('href', MY_YEAR));
+    expect(screen.getByTestId('team-history-view-all-time')).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByTestId('team-history-view-year')).not.toHaveAttribute('aria-current');
     expect(getSquadYearHistoryMock).not.toHaveBeenCalled();
     expect(listRecordsMock).not.toHaveBeenCalled();
     await waitFor(() => expect(listLeagueSquadNamesMock).toHaveBeenCalledTimes(1));
@@ -415,13 +417,33 @@ describe('Team history › All time', () => {
     expect(screen.getByTestId('plan-locked-PAST_YEARS')).toHaveTextContent('All years');
   });
 
+  it('locks the records under their own name by the plan feature the API names for them', async () => {
+    prime();
+    getSquadAllTimeHistoryMock.mockResolvedValue(apiSuccess({ squadAllTimeHistory: buildSquadAllTimeHistory({ records: { lockedBy: PlanFeature.PAST_YEARS, held: [] } }) }));
+
+    renderHistory(MY_ALL_TIME);
+
+    expect(await screen.findByTestId('plan-locked-PAST_YEARS')).toHaveTextContent('Records');
+    expect(screen.queryByTestId('plan-locked-RECORD_BOOK')).not.toBeInTheDocument();
+  });
+
+  it('leads back to Welcome from a league that is not there', async () => {
+    prime();
+    getLeagueByCodeMock.mockResolvedValue({ error: { error: { code: 'LEAGUE_NOT_FOUND', kind: 'NOT_FOUND', message: 'Gone' } }, response: { status: 404 } });
+
+    renderHistory(MY_ALL_TIME);
+
+    expect(await screen.findByTestId('team-all-time-page-not-found-back')).toHaveAttribute('href', '/welcome');
+    expect(getSquadAllTimeHistoryMock).not.toHaveBeenCalled();
+  });
+
   it('says the history could not load, with a retry', async () => {
     prime();
     getSquadAllTimeHistoryMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'Down' } } });
 
     renderHistory(MY_ALL_TIME);
 
-    expect(await screen.findByTestId('team-history-error')).toBeInTheDocument();
+    expect(await screen.findByTestId('team-history-error')).toHaveTextContent("We couldn't load this team's trophies and past years.");
   });
 
   it('offers no year view in a league with no championship year', async () => {
@@ -430,7 +452,7 @@ describe('Team history › All time', () => {
 
     renderHistory(MY_ALL_TIME);
 
-    expect(await screen.findByTestId('team-history-medal-firsts')).toBeInTheDocument();
+    expect(await screen.findByTestId('team-history-medals')).toBeInTheDocument();
     expect(screen.queryByTestId('team-history-view-year')).not.toBeInTheDocument();
   });
 });

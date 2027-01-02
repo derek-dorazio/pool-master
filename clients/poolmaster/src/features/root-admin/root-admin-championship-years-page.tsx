@@ -1,134 +1,74 @@
-import { createColumnHelper } from '@tanstack/react-table';
-import { ChampionshipYearStatusOrder, type ChampionshipYearStatus } from '@poolmaster/contract';
-import { enumLabel } from '@poolmaster/contract/display-strings';
-import { useState } from 'react';
-import type { ChampionshipYearAdminDto } from '@/lib/api';
-import {
-  DataGrid,
-  DetailEditModal,
-  EnumBadge,
-  formatDateTimeDisplay,
-  QueryState,
-  SectionCard,
-  Text,
-  useDisplayPreferences,
-} from '@/features/shared/ui';
-import { extractErrorMessage } from '@/lib/errors';
-import { usePlatformChampionshipYearsQuery } from './use-championship-years';
-import { ManagePageHeader } from './manage-page-header';
+import { ChampionshipYearStatusOrder } from '@poolmaster/contract';
+import { displayString } from '@poolmaster/contract/display-strings';
+import { HelpTip, ListPage, type DataGridColumns } from '@/features/shared/ui';
+import { listPlatformChampionshipYearsOptions, type ChampionshipYearAdminDto, type ListPlatformChampionshipYearsResponse } from '@/lib/api';
+import { ChampionshipYearDialog } from './championship-year-dialog';
 
-const columnHelper = createColumnHelper<ChampionshipYearAdminDto>();
+const championshipYears = {
+  ...listPlatformChampionshipYearsOptions(),
+  select: (answer: ListPlatformChampionshipYearsResponse) => answer.championshipYears,
+};
 
-const columns = [
-  columnHelper.accessor('year', {
-    header: 'Year',
-    meta: { info: 'The championship year every league\'s championship and cups count in. Each Season names one. ⤢ opens its details.', type: { kind: 'number' } },
-    cell: ({ getValue }) => <Text variant="strong">{getValue()}</Text>,
-  }),
-  columnHelper.accessor('status', {
-    header: 'Status',
+const COLUMNS: DataGridColumns<ChampionshipYearAdminDto> = [
+  {
+    id: 'year',
+    accessorFn: ({ year }) => String(year),
+    header: displayString('page.rootAdmin.championshipYearsYear'),
+    meta: { info: displayString('page.rootAdmin.championshipYearsYearInfo'), type: { kind: 'name' } },
+  },
+  {
+    accessorKey: 'status',
+    header: displayString('page.rootAdmin.championshipYearsStatus'),
     meta: {
-      info: 'In progress until its contests are final. Closing while each league\'s year end runs: from then on nothing changes its events or results. Final once every league with a final contest in it has closed it.',
-      type: { kind: 'enum', order: ChampionshipYearStatusOrder, label: (status) => enumLabel('ChampionshipYearStatus', status as ChampionshipYearStatus) },
+      info: displayString('page.rootAdmin.championshipYearsStatusInfo'),
+      type: { kind: 'status', enumName: 'ChampionshipYearStatus', order: ChampionshipYearStatusOrder },
     },
-    cell: ({ getValue }) => <EnumBadge enum="ChampionshipYearStatus" value={getValue()} />,
-  }),
-  columnHelper.accessor('settlesAt', {
-    header: 'Settles',
-    meta: {
-      info: 'When it settles, in your time zone: its latest game end plus that league\'s stat correction window. Blank while a game of it has no end date.',
-      type: { kind: 'datetime', direction: 'both' },
-    },
-  }),
-  columnHelper.accessor('settledAt', {
-    header: 'Settled',
-    meta: { info: 'When the year check settled it and sent each league\'s year in review. Blank while in progress.', type: { kind: 'datetime', direction: 'past' } },
-  }),
-  columnHelper.accessor((year) => year.waitingOn.length, {
+  },
+  {
+    accessorKey: 'settlesAt',
+    header: displayString('page.rootAdmin.championshipYearsSettles'),
+    meta: { info: displayString('page.rootAdmin.championshipYearsSettlesInfo'), type: { kind: 'datetime', direction: 'both' } },
+  },
+  {
+    accessorKey: 'settledAt',
+    header: displayString('page.rootAdmin.championshipYearsSettled'),
+    meta: { info: displayString('page.rootAdmin.championshipYearsSettledInfo'), type: { kind: 'datetime', direction: 'past' } },
+  },
+  {
     id: 'waitingOn',
-    header: 'Contests not final',
-    meta: {
-      info: 'How many counted contests of an in-progress year are not final yet. Past the settle date they hold the year open, and a finding names it.',
-      type: { kind: 'number' },
-    },
-  }),
+    accessorFn: ({ waitingOn }) => waitingOn.length,
+    header: displayString('page.rootAdmin.championshipYearsWaiting'),
+    meta: { info: displayString('page.rootAdmin.championshipYearsWaitingInfo'), type: { kind: 'number' } },
+  },
 ];
 
 /**
- * /manage/sports/championship-years (#2666): the global championship years, read-only. Each row
- * opens its view, listing the contests not final yet. The hourly year check settles a year; nothing
- * here changes one. Root admin, desktop only.
+ * Manage › Sports › Championship years (#2666): the global championship years in one read-only
+ * list. A row opens its details, with the contests not final yet that hold it open; the link names
+ * the row. The hourly year check settles a year, and nothing here changes one. Root admin, desktop
+ * only.
  */
 export function RootAdminChampionshipYearsPage() {
-  const yearsQuery = usePlatformChampionshipYearsQuery();
-  const [viewing, setViewing] = useState<ChampionshipYearAdminDto | null>(null);
-
   return (
-    <section className="space-y-6" data-testid="root-admin-championship-years-page">
-      <ManagePageHeader
-        help="The years every league's championship and cups count in. The hourly year check settles each year once its contests are final; nothing here changes one."
-        helpLabel="About championship years"
-        testId="root-admin-championship-years-header"
-        title="Championship years"
-      />
-      <SectionCard padded testId="root-admin-championship-years" title="Championship years">
-        <QueryState
-          error={extractErrorMessage(yearsQuery.error, { fallback: 'We could not load the championship years right now.' })}
-          loading="Loading championship years..."
-          query={yearsQuery}
-          testId="root-admin-championship-years-state"
-        >
-          {(years) => (
-            <DataGrid
-              columns={columns}
-              data={years}
-              emptyMessage="No championship years yet."
-              rowNoun="page.shared.gridRowYear"
-              filterTestIdPrefix="root-admin-championship-years-filter"
-              getRowId={(year) => String(year.year)}
-              openRowDialog={(year) => setViewing(year)}
-              rowTestId={(year) => `root-admin-championship-year-${year.year}`}
-              tableTestId="root-admin-championship-years-table"
-              urlKey="platformChampionshipYears"
-            />
-          )}
-        </QueryState>
-      </SectionCard>
-      {viewing === null ? null : <ChampionshipYearDialog onClose={() => setViewing(null)} year={viewing} />}
-    </section>
-  );
-}
-
-function ChampionshipYearDialog({ year, onClose }: { year: ChampionshipYearAdminDto; onClose: () => void }) {
-  const preferences = useDisplayPreferences();
-  const testId = 'root-admin-championship-year-dialog';
-  return (
-    <DetailEditModal
-      facts={[
-        { id: 'status', label: 'Status', value: enumLabel('ChampionshipYearStatus', year.status), testId: `${testId}-status` },
-        { id: 'settles', label: 'Settles', value: formatDateTimeDisplay(year.settlesAt, preferences, 'Not known yet'), testId: `${testId}-settles` },
-        { id: 'settled', label: 'Settled', value: formatDateTimeDisplay(year.settledAt, preferences, 'Not yet'), testId: `${testId}-settled` },
-      ]}
-      mode="view"
-      onCancel={onClose}
-      // Always open while shown, so the only change it can ask for is to close.
-      onOpenChange={onClose}
-      open
-      testId={testId}
-      title={`Championship year ${year.year}`}
-      viewContent={year.waitingOn.length === 0 ? null : (
-        <ul className="space-y-1" data-testid={`${testId}-waiting`}>
-          {year.waitingOn.map((contest) => (
-            <li className="flex items-center justify-between gap-3" data-testid={`${testId}-waiting-${contest.contestId}`} key={contest.contestId}>
-              <span>
-                <Text as="span" variant="strong">{contest.name}</Text>
-                <Text as="span" tone="muted">{` · ${contest.leagueName}`}</Text>
-              </span>
-              <EnumBadge enum="ContestStatus" value={contest.status} />
-            </li>
-          ))}
-        </ul>
-      )}
+    <ListPage
+      columns={COLUMNS}
+      empty={displayString('page.rootAdmin.championshipYearsNone')}
+      failed={displayString('page.rootAdmin.championshipYearsFailed')}
+      header={{
+        title: displayString('page.rootAdmin.championshipYearsTitle'),
+        titleAside: (
+          <HelpTip label={displayString('page.rootAdmin.championshipYearsHelpLabel')} testId="root-admin-championship-years-help">
+            {displayString('page.rootAdmin.championshipYearsHelp')}
+          </HelpTip>
+        ),
+      }}
+      loading={displayString('page.rootAdmin.championshipYearsLoading')}
+      read={championshipYears}
+      row={{ dialog: (year, close) => <ChampionshipYearDialog key={year} onClose={close} year={year} /> }}
+      rowId={({ year }) => String(year)}
+      rowNoun="page.shared.gridRowYear"
+      testId="root-admin-championship-years"
+      urlKey="platformChampionshipYears"
     />
   );
 }

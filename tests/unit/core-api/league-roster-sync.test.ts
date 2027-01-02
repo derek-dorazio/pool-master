@@ -2,7 +2,7 @@ import { expect } from '@jest/globals';
 import { apiErrorDefinitions } from '../../support/api-error-definitions';
 import { randomUUID } from 'node:crypto';
 import type { RosterIds, RosterPositionCode, RosterWrite, SportLeagueRosterRepository, SyncableSportLeagueSeason } from '@poolmaster/shared/db';
-import {
+import { SyncRowFailureReason,
   CodedError,
   type BackgroundJobOutcome,
   JobTrigger,
@@ -31,6 +31,9 @@ import { type ProviderSyncFindingService } from '../../../packages/core-api/src/
 import { syncedBy, eventsMappingOf } from '../../support/selected-mapping';
 import { FROZEN_CHAMPIONSHIP_YEARS, OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
 import type { WholeSportLeague } from '../../support/sport-league-reads';
+import { syncWriteDispositionDefinitions } from '../../../packages/core-api/src/composition/definitions';
+import { allRead } from '../../support/feed-rows';
+import type { FailedSyncRow } from '../../../packages/core-api/src/modules/ingestion/core/sync-write-diagnostics';
 
 // A sport league's roster sync (#2025): which players its current Season's roster rows name, with
 // their team and position, read by the Season's provider id. That the rows land, one per Season and
@@ -107,7 +110,7 @@ function build(options: {
   };
   const findSeasonTeamIdsOf = jest.fn(async (_sportLeagueSeasonId: string, participantIds: readonly string[]) => new Map([...(options.seasonTeams ?? new Map([['participant-kc', KC]]))].filter(([participantId]) => participantIds.includes(participantId))));
   const findOurKeysProviderIds = jest.fn(async () => ['our-keys-provider']);
-  const listSeasonRoster = options.listSeasonRoster ?? jest.fn(async () => options.roster ?? []);
+  const listSeasonRoster = options.listSeasonRoster ?? jest.fn(async () => allRead(options.roster ?? []));
   const findings = {
     raiseUnmappedParticipants: jest.fn(async (..._input: unknown[]) => undefined),
     raise: jest.fn(async (..._input: unknown[]) => undefined),
@@ -120,7 +123,7 @@ function build(options: {
   };
   const syncRuns = inMemorySyncRuns();
   const collectAll = jest.fn(async (..._input: unknown[]) => ({ jobs: [], queued: jest.fn() }));
-  const runLedger = new ProviderSyncRunLedger(syncRuns, () => NOW, undefined, { ...findings, checkEvent: jest.fn(async () => undefined) });
+  const runLedger = new ProviderSyncRunLedger(syncRuns, syncWriteDispositionDefinitions, () => NOW, undefined, { ...findings, checkEvent: jest.fn(async () => undefined) });
   const sync = new LeagueRosterSync({
     errorDefinitions: apiErrorDefinitions,
     years: options.years ?? OPEN_CHAMPIONSHIP_YEARS,
@@ -142,6 +145,9 @@ function build(options: {
   const run = (context: { jobId?: string; attempt?: number } = {}) => fetchThenWrite(sync.fetch({ sportLeagueId: league.id }, { jobId: context.jobId ?? randomUUID(), attempt: context.attempt ?? 1, trigger: JobTrigger.SCHEDULE })) as Promise<BackgroundJobOutcome>;
   return { run, findOurKeysProviderIds, league, seasons, writes, rosters, listSeasonRoster, findings, syncRuns, collectAll };
 }
+
+/** A player the provider sent that could not be read. */
+const UNREAD_PLAYER: FailedSyncRow = { entityType: SyncWriteSubject.SPORT_LEAGUE_SEASON_TEAM_ROSTER_PLAYER, disposition: SyncWriteDisposition.FAILED, failureReason: SyncRowFailureReason.UNREADABLE, error: 'a player has no name', providerCode: ProviderCode.BALLDONTLIE, externalId: '48' };
 
 describe('LeagueRosterSync', () => {
   it('on a retry, fails the run an earlier try left IN_PROGRESS as interrupted before recording its own (#1828)', async () => {
@@ -310,6 +316,28 @@ describe('LeagueRosterSync', () => {
       sportLeagueId: league.id,
       exceptParticipantIds: ['participant-buf'],
     });
+  });
+
+  it('writes the players that read beside one that could not be, completing its run with item errors, and resolves no warning because a player, team or code is missing from what it read (#4494)', async () => {
+    const { run, writes, findings, syncRuns } = build({ listSeasonRoster: jest.fn(async () => ({ rows: [player('47')], failedRows: [UNREAD_PLAYER] })) });
+
+    const outcome = await run();
+
+    expect(writes[0].newPlayers.map((each) => each.externalId)).toEqual(['47']);
+    expect(findings.resolveOfLeague).not.toHaveBeenCalled();
+    expect(findings.resolveOfProviderExceptValues).not.toHaveBeenCalled();
+    expect(syncRuns.rows).toEqual([expect.objectContaining({ status: ProviderSyncRunStatus.COMPLETED_WITH_ITEM_ERRORS, errorCount: 1 })]);
+    expect(outcome).toMatchObject({ feedRows: { done: 1, failed: 1 } });
+  });
+
+  it('writes nothing and fails its run when not one player could be read, taking no stored player off the roster (#4494)', async () => {
+    const { run, rosters, syncRuns } = build({ listSeasonRoster: jest.fn(async () => ({ rows: [], failedRows: [UNREAD_PLAYER] })) });
+
+    const outcome = await run();
+
+    expect(rosters.applyRoster).not.toHaveBeenCalled();
+    expect(syncRuns.rows).toEqual([expect.objectContaining({ status: ProviderSyncRunStatus.FAILED, errorCount: 1, errorMessage: 'Not one of the 1 rows the provider sent could be used, the first: a player has no name' })]);
+    expect(outcome).toMatchObject({ feedRows: { done: 0, failed: 1 } });
   });
 
   it('leaves off a player the feed lists on several teams without stating which is theirs now, raising one warning naming each whose code names a position, pickable or not (#3715)', async () => {

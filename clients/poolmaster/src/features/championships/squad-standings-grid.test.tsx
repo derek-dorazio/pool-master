@@ -1,4 +1,4 @@
-import { SquadStatus, TeamIconKey } from '@poolmaster/contract';
+import { SquadStatus } from '@poolmaster/contract';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter } from 'react-router';
 import { describe, expect, it } from 'vitest';
@@ -6,17 +6,17 @@ import { squadStandingColumns, type SquadStandingRow } from './squad-standing-co
 import { SquadStandingsGrid } from './squad-standings-grid';
 
 const rows: SquadStandingRow[] = [
-  { displayPosition: '1', points: 425, position: 1, squadIconKey: TeamIconKey.CAPTAIN_SMILE_OCEAN, squadId: 'squad-1', squadStatus: SquadStatus.ACTIVE, squadName: 'Casey Crushers' },
-  { displayPosition: 'T2', points: 100, position: 2, squadIconKey: TeamIconKey.CAPTAIN_SMILE_OCEAN, squadId: 'squad-2', squadStatus: SquadStatus.ACTIVE, squadName: 'Birdie Bandits' },
+  { displayPosition: '1', points: 425, position: 1, squadId: 'squad-1', squadStatus: SquadStatus.ACTIVE, squadName: 'Casey Crushers' },
+  { displayPosition: 'T2', points: 100, position: 2, squadId: 'squad-2', squadStatus: SquadStatus.ACTIVE, squadName: 'Birdie Bandits' },
 ];
 
-function renderGrid({ focusSquadId = null, searchable, squadPath }: { focusSquadId?: string | null; searchable?: boolean; squadPath?: (squadId: string) => string } = {}) {
+function renderGrid({ focusSquadId = null, inactiveSquadId, searchable, squadPath }: { focusSquadId?: string | null; inactiveSquadId?: string; searchable?: boolean; squadPath?: (squadId: string) => string } = {}) {
   render(
     <MemoryRouter>
       <SquadStandingsGrid
-        columns={squadStandingColumns<SquadStandingRow>({ focusSquadId, locale: 'en-US', squadPath, testIdPrefix: 'board' })}
+        columns={squadStandingColumns<SquadStandingRow>({ focusSquadId, locale: 'en-US', squadPath })}
         focusSquadId={focusSquadId}
-        rows={rows}
+        rows={rows.map((row) => (row.squadId === inactiveSquadId ? { ...row, squadStatus: SquadStatus.INACTIVE } : row))}
         searchable={searchable}
         testIdPrefix="board"
       />
@@ -30,7 +30,7 @@ describe('SquadStandingsGrid', () => {
 
     expect(screen.getByTestId('board-standings')).toBeInTheDocument();
     expect(screen.getByTestId('board-standing-squad-2')).toHaveTextContent('T2');
-    expect(screen.getByTestId('board-standing-squad-squad-1')).toHaveTextContent('Casey Crushers');
+    expect(screen.getByTestId('board-standings-squad-squad-1')).toHaveTextContent('Casey Crushers');
     expect(screen.getByTestId('board-standing-squad-1')).toHaveTextContent('42.5');
   });
 
@@ -70,11 +70,13 @@ describe('SquadStandingsGrid', () => {
     expect(screen.queryByTestId('board-standings-jump')).not.toBeInTheDocument();
   });
 
-  it('shows no squad icon beside a place, since the placeholder icons read as a second badge', () => {
-    renderGrid();
+  it('marks the focused squad as the viewer\'s, and says under an inactive squad\'s name that it is', () => {
+    renderGrid({ focusSquadId: 'squad-1', inactiveSquadId: 'squad-2' });
 
-    expect(screen.getByText('Casey Crushers')).toBeInTheDocument();
-    expect(screen.queryByLabelText('Casey Crushers icon')).not.toBeInTheDocument();
+    expect(screen.getByTestId('board-standing-squad-1')).toHaveTextContent('Yours');
+    expect(screen.getByTestId('board-standing-squad-1')).not.toHaveTextContent('Inactive');
+    expect(screen.getByTestId('board-standing-squad-2')).toHaveTextContent('Inactive');
+    expect(screen.getByTestId('board-standing-squad-2')).not.toHaveTextContent('Yours');
   });
 
   it('sorts by place and by points as numbers', () => {

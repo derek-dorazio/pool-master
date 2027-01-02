@@ -50,7 +50,7 @@ export const NothingScored: Story = { args: { isUnscored: true } };
 /** Final, with the winners of the standings it is given. */
 export const Final: Story = {
   args: {
-    contest: rosterContestFixture({ status: 'COMPLETED' }),
-    standings: { entries, isMine: (entry) => entry.id === 'entry-1', scoreOf: (totalText) => totalText },
+    contest: rosterContestFixture({ status: 'COMPLETED', myFinishes: [1] }),
+    standings: { entries, entryCount: entries.length, scoreOf: (totalText) => totalText },
   },
 };
