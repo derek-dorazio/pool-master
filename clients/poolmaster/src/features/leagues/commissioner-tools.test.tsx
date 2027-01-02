@@ -3,7 +3,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { Route, Routes, type InitialEntry, Outlet } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
-import { LeagueDeleteRefusal, LeagueStatus } from '@poolmaster/contract';
+import { LeagueDeleteRefusal, LeagueStatus, type PlanFeature } from '@poolmaster/contract';
 import { DataMemoryRouter } from '@/test/data-memory-router';
 import { bindApiMocks } from '@/test/msw-api';
 import { AuthProvider } from '@/features/auth/auth-provider';
@@ -649,7 +649,7 @@ describe('Championship settings', () => {
     fireEvent.change(screen.getByLabelText('Championship name'), { target: { value: 'Dawg Bowl' } });
     fireEvent.click(field('pointsSource-CUSTOM'));
     fireEvent.change(field('customPoints'), { target: { value: '10, 6, 3' } });
-    expect(screen.getByText('1st 10 · 2nd 6 · 3rd 3')).toBeInTheDocument();
+    expect(screen.getByText('What each place earns: 1st 10 · 2nd 6 · 3rd 3')).toBeInTheDocument();
     save();
 
     await saved();
@@ -693,7 +693,7 @@ describe('Championship settings', () => {
     expect(field('customPoints')).toHaveValue('5, 2');
     fireEvent.click(field(`pointsSource-${TOP_TEN_ID}`));
     expect(screen.queryByTestId('edit-championships-customPoints')).not.toBeInTheDocument();
-    expect(screen.getByText(/^1st 25 · 2nd 18 .* 10th 1$/)).toBeInTheDocument();
+    expect(screen.getByText(/^What each place earns: 1st 25 · 2nd 18 .* 10th 1$/)).toBeInTheDocument();
     save();
 
     await saved();
@@ -831,6 +831,91 @@ describe('Championship settings', () => {
 
     expect(screen.getByTestId('edit-championships-refused')).toBeInTheDocument();
     expect(screen.getByLabelText('Championship name')).toBeDisabled();
+  });
+
+  it('shows a championship that is switched off as off, not locked, and lets it be turned on again', async () => {
+    primeMocks({ league: { championshipSwitch: 'OFF' } });
+    answers();
+    await open();
+
+    expect(field('championshipSwitch-OFF')).toBeChecked();
+    expect(screen.queryByText(/Included with/)).not.toBeInTheDocument();
+    fireEvent.click(field('championshipSwitch-ON'));
+    save();
+
+    await saved();
+    expect(sent()).toMatchObject({ body: { championshipSwitch: 'ON' } });
+  });
+
+  it.each([
+    ['CHAMPIONSHIP', 'championshipSwitch', 'cupsSwitch'],
+    ['CUP_STANDINGS', 'cupsSwitch', 'championshipSwitch'],
+  ] as const)('locks only the switch of %s when the plan leaves out that feature alone', async (feature, locked, open_) => {
+    primeMocks({
+      league: {
+        planEntitlements: buildPlanEntitlements({
+          features: ['CHAMPIONSHIP', 'CUP_STANDINGS', 'CUP_SETTINGS', 'RECORD_BOOK'].filter((each) => each !== feature) as PlanFeature[],
+          lockedFeatures: [{ feature, unlockedBy: 'PLATINUM' }],
+        }),
+      },
+    });
+    await open();
+
+    expect(screen.queryByTestId(`edit-championships-${locked}-ON`)).not.toBeInTheDocument();
+    expect(field(`${open_}-ON`)).toBeInTheDocument();
+  });
+
+  it('offers no way to the plans when nothing is locked', async () => {
+    primeMocks();
+    await open();
+
+    expect(screen.queryByRole('link', { name: 'See plans' })).not.toBeInTheDocument();
+  });
+
+  it('says what size of contest the Field beaten points are for', async () => {
+    primeMocks();
+    await open();
+
+    fireEvent.click(field('pointsSource-a0000000-0000-4000-8000-000000000003'));
+
+    expect(screen.getByText(/^What each place earns in a contest of 12 entries: 1st 12 · 2nd 11 /)).toBeInTheDocument();
+  });
+
+  it('asks for the points when Custom is chosen and nothing is typed', async () => {
+    primeMocks();
+    await open();
+
+    fireEvent.click(field('pointsSource-CUSTOM'));
+
+    expect(screen.getByText('Enter the custom points to see what each place earns.')).toBeInTheDocument();
+  });
+
+  it('warns of no choice that counts none while the year has no final contest', async () => {
+    const profiles = buildChampionshipProfiles();
+    primeMocks({ profiles: { ...profiles, finalContestCount: 0, championshipProfiles: profiles.championshipProfiles.map((profile) => ({ ...profile, countedContestCount: 0 })) } });
+    await open();
+
+    expect(screen.queryByText(/This choice counts none/)).not.toBeInTheDocument();
+  });
+
+  it('says so, with a way back, when the league has no championship year', async () => {
+    primeMocks();
+    getCurrentChampionshipYearMock.mockResolvedValue(apiSuccess({ currentYear: null }));
+    renderCommissionerTools(PAGE);
+
+    expect(await screen.findByTestId('edit-championships-no-year')).toHaveTextContent('No championship year yet');
+    expect(listChampionshipProfilesMock).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('link', { name: 'Back' }));
+    expect(await screen.findByTestId('league-settings-page')).toBeInTheDocument();
+  });
+
+  it('says the settings could not load, with Try again, when the championship year cannot be read', async () => {
+    primeMocks();
+    getCurrentChampionshipYearMock.mockResolvedValue({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'boom' } } });
+    renderCommissionerTools(PAGE);
+
+    expect(await screen.findByTestId('edit-championships-error')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
   });
 });
 

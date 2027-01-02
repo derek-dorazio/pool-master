@@ -75,11 +75,15 @@ export function useChampionshipCalendarQuery(leagueId: string) {
 
 /** The championship year the league is in now (#3979), for a screen that shows no calendar; null until it answers, and for a league with none. */
 export function useCurrentChampionshipYear(leagueId: string): number | null {
-  return useQuery({
-    ...getCurrentChampionshipYearOptions({ path: { id: leagueId } }),
-    enabled: Boolean(leagueId),
+  return useQuery(currentChampionshipYearQueryOptions(leagueId)).data?.currentYear ?? null;
+}
+
+/** The same read as a page waits on it (`PageByRead` with `reads`). */
+export function currentChampionshipYearQueryOptions(leagueId: string) {
+  return queryOptions({
+    ...readWhenKnown(getCurrentChampionshipYearOptions, leagueId ? { path: { id: leagueId } } : null),
     retry: false,
-  }).data?.currentYear ?? null;
+  });
 }
 
 /**

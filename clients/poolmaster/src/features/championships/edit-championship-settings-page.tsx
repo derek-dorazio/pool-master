@@ -1,6 +1,6 @@
 import { zUpdateLeagueChampionshipSettingsRequest } from '@poolmaster/contract/sdk/schemas';
 import { displayString, enumLabel } from '@poolmaster/contract/display-strings';
-import { LeagueFeatureSwitch, PointsProfileKind, PointsSource, PlanFeature } from '@poolmaster/contract';
+import { assertNever, LeagueFeatureSwitch, PointsProfileKind, PointsSource, PlanFeature } from '@poolmaster/contract';
 import { useLocation, useNavigate, useParams } from 'react-router';
 import { getLeagueQueryKey, listLeaguesQueryKey, updateLeagueChampionshipSettingsMutation, type ChampionshipProfilesResponse, type LeagueDto } from '@/lib/api';
 import { readsOf } from '@/lib/api-reads';
@@ -11,9 +11,9 @@ import { buildLeagueAdminPath, buildLeaguePath, isOpenedFromSetupGuide } from '@
 import { setupGuideReads } from '@/features/leagues/components';
 import { leagueContextQueryOptions, useLeagueContext } from '@/features/leagues/use-league-context';
 import { planUnlocking } from '@/features/plans/plan-features';
-import { FormPage, PageByRead, refusalOf } from '@/features/shared/ui';
+import { actionOf, FormPage, PageByRead, refusalOf, StatusPage } from '@/features/shared/ui';
 import type { StatedRefusal } from '@/features/shared/ui';
-import { championshipProfilesQueryOptions, championshipReads, useCurrentChampionshipYear } from './use-championship-query';
+import { championshipProfilesQueryOptions, championshipReads, currentChampionshipYearQueryOptions } from './use-championship-query';
 import { cupReads } from './use-cups-query';
 import { championshipProfileWords, pointsProfileWords, previewRows } from './cup-settings-view';
 
@@ -41,6 +41,17 @@ const SWITCH_OPTIONS = [LeagueFeatureSwitch.ON, LeagueFeatureSwitch.OFF].map((va
   },
 }));
 
+/** What each switch says under itself, by where it stands. */
+const CHAMPIONSHIP_SWITCH_WORDS: Record<LeagueFeatureSwitch, (cup: string) => string> = {
+  [LeagueFeatureSwitch.ON]: (cup) => displayString('page.leagues.switchesChampionshipPitch', { cup }),
+  [LeagueFeatureSwitch.OFF]: () => displayString('page.leagues.switchesOffNote'),
+};
+
+const CUPS_SWITCH_WORDS: Record<LeagueFeatureSwitch, () => string> = {
+  [LeagueFeatureSwitch.ON]: () => displayString('page.leagues.switchesCupsPitch'),
+  [LeagueFeatureSwitch.OFF]: () => displayString('page.leagues.switchesOffNote'),
+};
+
 /** The line naming the plan that has a setting the league's plan leaves out; undefined when it has it. */
 function lockedBy(league: LeagueDto, feature: PlanFeature): string | undefined {
   const plan = planUnlocking(league, feature);
@@ -62,30 +73,49 @@ function placesLine(places: readonly { place: number; points: number | string }[
 export function EditChampionshipSettingsPage() {
   const { leagueCode = '' } = useParams<{ leagueCode: string }>();
   const leagueId = useLeagueContext(leagueCode).league?.id ?? '';
-  // The year the counts are for, and shown in front of the name, is the league's current one (#2021).
-  const currentYear = useCurrentChampionshipYear(leagueId);
+  const location = useLocation();
   const back = { back: { label: displayString('page.leagues.contextGuardBackToWelcome'), to: pathTo('welcome') } };
+  const words = {
+    failed: displayString('page.championships.championshipSettingsWeCouldNot'),
+    loading: displayString('page.championships.championshipSettingsLoadingTheChampionship'),
+    testId: 'edit-championships',
+  };
   return (
     <PageByRead
-      failed={displayString('page.championships.championshipSettingsWeCouldNot')}
-      loading={displayString('page.championships.championshipSettingsLoadingTheChampionship')}
-      reads={{ context: leagueContextQueryOptions(leagueCode), profiles: championshipProfilesQueryOptions(leagueId, currentYear) }}
-      testId="edit-championships"
-      wayBack={{ context: back, profiles: back }}
+      {...words}
+      // The year the counts are for, and shown in front of the name, is the league's current one (#2021).
+      reads={{ context: leagueContextQueryOptions(leagueCode), year: currentChampionshipYearQueryOptions(leagueId) }}
+      wayBack={{ context: back, year: back }}
     >
-      {({ context: { changeRefusal, league }, profiles }) => (
-        // Keyed by the league so another league starts its own form.
-        <ChampionshipSettingsForm currentYear={currentYear} key={league.id} league={league} profiles={profiles} refusal={refusalOf('LeagueChangeRefusal', changeRefusal)} />
-      )}
+      {({ context: { changeRefusal, league }, year: { currentYear } }) => (currentYear === null ? (
+        <StatusPage
+          action={actionOf.goes({ label: displayString('page.shared.buttonBack'), to: returnPathOf(league, location.state) })}
+          body={displayString('page.championships.settingsNoYearBody')}
+          kind="notFound"
+          testId="edit-championships-no-year"
+          title={displayString('page.championships.settingsNoYearTitle')}
+        />
+      ) : (
+        <PageByRead {...words} reads={{ profiles: championshipProfilesQueryOptions(league.id, currentYear) }} wayBack={{ profiles: back }}>
+          {({ profiles }) => (
+            // Keyed by the league so another league starts its own form.
+            <ChampionshipSettingsForm currentYear={currentYear} key={league.id} league={league} profiles={profiles} refusal={refusalOf('LeagueChangeRefusal', changeRefusal)} />
+          )}
+        </PageByRead>
+      ))}
     </PageByRead>
   );
 }
 
-function ChampionshipSettingsForm({ currentYear, league, profiles, refusal }: { currentYear: number | null; league: LeagueDto; profiles: ChampionshipProfilesResponse; refusal: StatedRefusal | null }) {
+/** Save and Cancel go back to where the page was opened: League Home's setup guide, or League settings. */
+function returnPathOf(league: LeagueDto, state: unknown): string {
+  return isOpenedFromSetupGuide(state) ? buildLeaguePath(league.leagueCode) : buildLeagueAdminPath(league.leagueCode);
+}
+
+function ChampionshipSettingsForm({ currentYear, league, profiles, refusal }: { currentYear: number; league: LeagueDto; profiles: ChampionshipProfilesResponse; refusal: StatedRefusal | null }) {
   const navigate = useNavigate();
   const location = useLocation();
-  // Save and Cancel go back to where the page was opened: League Home's setup guide, or League settings.
-  const returnPath = isOpenedFromSetupGuide(location.state) ? buildLeaguePath(league.leagueCode) : buildLeagueAdminPath(league.leagueCode);
+  const returnPath = returnPathOf(league, location.state);
   const { championshipProfiles, currentPoints, finalContestCount, pointsProfiles, previewEntryCount } = profiles;
   // The name, the points and the contests counted are one feature of the plan.
   const cupSettingsLocked = lockedBy(league, PlanFeature.CUP_SETTINGS);
@@ -95,17 +125,35 @@ function ChampionshipSettingsForm({ currentYear, league, profiles, refusal }: { 
   const isAnyLocked = [cupSettingsLocked, championshipLocked, cupsLocked, recordBookLocked].some((line) => line !== undefined);
 
   /** The line under Points: what the chosen profile, or the points typed, pay each place. */
-  const pointsLine = (profileId: string, isCustom: boolean, typed: readonly (number | string)[]): string => {
-    if (isCustom) {
-      return typed.length === 0
-        ? displayString('page.championships.championshipSettingsEnterTheCustom')
-        : placesLine(typed.map((points, index) => ({ place: index + 1, points })));
+  const pointsLine = (source: PointsSource | '', profileId: string, typed: readonly (number | string)[]): string => {
+    switch (source) {
+      case PointsSource.CUSTOM:
+        return typed.length === 0
+          ? displayString('page.championships.championshipSettingsEnterTheCustom')
+          : displayString('page.championships.pointsPreview', { line: placesLine(typed.map((points, index) => ({ place: index + 1, points }))) });
+      case PointsSource.PROFILE: {
+        const chosen = pointsProfiles.find((profile) => profile.id === profileId);
+        return chosen === undefined ? '' : profileLine(chosen);
+      }
+      // No choice yet: a form's choice can stand empty.
+      case '':
+        return '';
+      default:
+        return assertNever(source);
     }
-    const chosen = pointsProfiles.find((profile) => profile.id === profileId);
-    if (chosen === undefined) return '';
-    const line = placesLine(chosen.preview);
-    // Field-beaten points depend on how many entered, so the line says the field it is for.
-    return chosen.kind === PointsProfileKind.FIELD_BEATEN ? displayString('page.championships.pointsPreviewOfField', { n: previewEntryCount, line }) : line;
+  };
+
+  const profileLine = ({ kind, preview }: ChampionshipProfilesResponse['pointsProfiles'][number]): string => {
+    const line = placesLine(preview);
+    switch (kind) {
+      case PointsProfileKind.TABLE:
+        return displayString('page.championships.pointsPreview', { line });
+      // Field-beaten points depend on how many entered, so the line says the field it is for.
+      case PointsProfileKind.FIELD_BEATEN:
+        return displayString('page.championships.pointsPreviewOfField', { n: previewEntryCount, line });
+      default:
+        return assertNever(kind);
+    }
   };
 
   return (
@@ -117,22 +165,18 @@ function ChampionshipSettingsForm({ currentYear, league, profiles, refusal }: { 
             label: displayString('page.leagues.switchesChampionship'),
             locked: championshipLocked,
             options: SWITCH_OPTIONS,
-            helperText: ({ championshipSwitch }) => (championshipSwitch === LeagueFeatureSwitch.OFF
-              ? displayString('page.leagues.switchesOffNote')
-              : displayString('page.leagues.switchesChampionshipPitch', { cup: league.cupName })),
+            helperText: ({ championshipSwitch }) => (championshipSwitch === '' ? '' : CHAMPIONSHIP_SWITCH_WORDS[championshipSwitch](league.cupName)),
           }),
           field.choice('cupsSwitch', {
             label: displayString('page.leagues.switchesCups'),
             locked: cupsLocked,
             options: SWITCH_OPTIONS,
-            helperText: ({ cupsSwitch }) => displayString(cupsSwitch === LeagueFeatureSwitch.OFF ? 'page.leagues.switchesOffNote' : 'page.leagues.switchesCupsPitch'),
+            helperText: ({ cupsSwitch }) => (cupsSwitch === '' ? '' : CUPS_SWITCH_WORDS[cupsSwitch]()),
           }),
         ]),
         field.section({
           title: displayString('page.championships.championshipSettingsName'),
-          help: currentYear !== null
-            ? displayString('page.championships.settingsNameHelpExample', { year: currentYear, cup: league.cupName })
-            : displayString('page.championships.settingsNameHelp'),
+          help: displayString('page.championships.settingsNameHelpExample', { year: currentYear, cup: league.cupName }),
         }, [
           field.text('cupName', { label: displayString('page.championships.championshipSettingsChampionshipName'), locked: cupSettingsLocked }),
         ]),
@@ -148,15 +192,13 @@ function ChampionshipSettingsForm({ currentYear, league, profiles, refusal }: { 
               }),
               { value: PointsSource.CUSTOM, label: displayString('page.championships.championshipSettingsCustom'), description: displayString('page.championships.championshipSettingsYourOwnPoints') },
             ],
-            helperText: ({ customPoints, platformPointsProfileId, pointsSource }) => pointsLine(platformPointsProfileId, pointsSource === PointsSource.CUSTOM, customPoints),
+            helperText: ({ customPoints, platformPointsProfileId, pointsSource }) => pointsLine(pointsSource, platformPointsProfileId, customPoints),
           }),
           field.numbers('customPoints', { label: displayString('page.championships.championshipSettingsCustomPoints'), locked: cupSettingsLocked }),
         ]),
         field.section({
           title: displayString('page.championships.championshipSettingsContestsCounted'),
-          help: currentYear === null
-            ? displayString('page.championships.settingsCountedHelp')
-            : displayString('page.championships.settingsCountedHelpYear', { year: currentYear }),
+          help: displayString('page.championships.settingsCountedHelpYear', { year: currentYear }),
         }, [
           field.choice('platformChampionshipProfileId', {
             label: displayString('page.championships.settingsCountedLabel'),
