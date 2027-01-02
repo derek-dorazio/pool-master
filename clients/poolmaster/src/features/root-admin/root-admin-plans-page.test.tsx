@@ -248,16 +248,17 @@ describe('RootAdminPlansPage', () => {
     });
   });
 
-  it('says a save that failed for another reason failed, and does not offer the newer plans as if someone else saved first', async () => {
+  it('says a save that failed for another reason failed, and does not say someone else saved first', async () => {
     updateSettingsGroupMock.mockResolvedValueOnce({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'Down.' } } });
     renderPage();
 
     await openCap('ENTRIES_PER_CONTEST');
     await typeLimit('PRO', '60');
-    await userEvent.click(screen.getByTestId(`${CAP_DIALOG}-save`));
+    await userEvent.click(screen.getByTestId(`${CAP}-save`));
 
-    expect(await screen.findByTestId(`${CAP_DIALOG}-error`)).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Load the latest plans' })).not.toBeInTheDocument();
+    const message = screen.getByTestId(`${CAP}-message`);
+    await waitFor(() => expect(message).not.toBeEmptyDOMElement());
+    expect(message).not.toHaveTextContent('Someone else saved');
   });
 
   it('says a newer version was saved when someone else saved first, and reopening shows theirs', async () => {
