@@ -18,6 +18,7 @@ import {
   type NbaTeam,
 } from './nba-contract';
 import { START_END_DATE_REQUEST } from './provider-slot-places';
+import { readEachRow } from './vendor-row';
 import { readRoster } from './roster-read';
 import { listedPlayoffGame, type ListedPlayoffGame, type PlayoffTeam } from './series-playoffs';
 import type { PlayoffsSource, SeriesLeaguePaths } from './series-playoffs-reader';
@@ -86,7 +87,10 @@ export function nbaPlayoffsSource(client: BalldontlieClient, paths: SeriesLeague
       ],
     },
     dateRequest: START_END_DATE_REQUEST,
-    games: async (season, filter) => (await client.getAllPages(paths.games, { 'seasons[]': [season], ...filter }, nbaGameListSchema)).map((game) => toNbaPlayoffGame(game, paths.games)),
+    games: async (season, filter) => readEachRow(
+      await client.getAllRows(paths.games, { 'seasons[]': [season], ...filter }, nbaGameListSchema.shape.data.element),
+      (game) => toNbaPlayoffGame(game, paths.games),
+    ),
     async teams() {
       const page = await client.get(paths.teams, {}, nbaTeamListSchema);
       return toNbaPlayoffTeams(page.data, paths.teams);

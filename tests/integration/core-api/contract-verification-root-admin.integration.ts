@@ -183,7 +183,7 @@ class OperationalContractProvider implements SportDataProvider {
     }
 
     return {
-      failedRows: [],
+      failedRows: [], unreadGames: [],
       externalId: 'event-1',
       idKind: ProviderEventIdKind.EVENT,
       providerCode: this.providerCode,

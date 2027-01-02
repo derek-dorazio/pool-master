@@ -86,11 +86,6 @@ export const ncaafGameSchema = z.object({
 });
 export type NcaafGame = z.infer<typeof ncaafGameSchema>;
 
-export const ncaafGameListSchema = z.object({
-  data: z.array(ncaafGameSchema),
-  meta: balldontliePaginationSchema.optional(),
-});
-
 /**
  * College football's row of the games endpoint table (#2182, #2165): a season's games, asked for by
  * `seasons[]` with no season-type filter, each game's place the vendor's `week`. The week is
@@ -99,7 +94,7 @@ export const ncaafGameListSchema = z.object({
  */
 export const NCAAF_GAMES_ENDPOINT: GamesEndpoint<NcaafGame> = {
   path: BALLDONTLIE_PATHS.ncaaf.games,
-  schema: ncaafGameListSchema,
+  schema: ncaafGameSchema,
   season: { param: 'seasons[]', list: true },
   query: {},
   placeSeasonType: ProviderSeasonType.WHOLE_SEASON,

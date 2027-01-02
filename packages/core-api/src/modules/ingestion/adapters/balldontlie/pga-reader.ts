@@ -114,6 +114,7 @@ export class PgaReader {
     return {
       ...toSportEvent(tournament, this.sport, this.paths.tournaments),
       participants: golfers.rows.filter((golfer) => !rankings.unread.has(golfer.id)).map((golfer) => toFieldParticipant(golfer, rankings.owgrOf.get(golfer.id), this.sport)),
+      unreadGames: [],
       failedRows: [
         ...golfers.unread.map((unread) => failedPlayerRow(SyncWriteSubject.SPORT_EVENT_PARTICIPANT, unread, ({ player }) => player)),
         ...golfers.rows.flatMap((golfer) => {

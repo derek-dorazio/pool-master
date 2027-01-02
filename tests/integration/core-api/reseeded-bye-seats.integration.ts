@@ -154,7 +154,7 @@ describe('a seated NFL playoff whose 1 seeds wait out Wild Card weekend (#2749)'
     const { event, externalId, wildCardGames } = await nflPlayoff();
     const { providerGames, bracket } = integrationSportEventServices();
 
-    await expect(providerGames.syncGames({ sportEventId: event.id, providerCode: SYNCED_PROVIDER_CODE, providerRowId: PROVIDER_ROW_ID, externalId, games: wildCardGames }))
+    await expect(providerGames.syncGames({ sportEventId: event.id, providerCode: SYNCED_PROVIDER_CODE, providerRowId: PROVIDER_ROW_ID, externalId, unreadGames: [], games: wildCardGames }))
       .resolves.toMatchObject({ outcome: 'LOADED', sportEventId: event.id, matchCount: 13 });
 
     const groups = await getPrisma().sportEventRoundMatch.findMany({
@@ -174,7 +174,7 @@ describe('a seated NFL playoff whose 1 seeds wait out Wild Card weekend (#2749)'
   it('proposes the Divisional round within each conference once Wild Card weekend is played, and saves that proposal', async () => {
     const { event, externalId, rowOf, wildCardGames } = await nflPlayoff();
     const { providerGames, bracket } = integrationSportEventServices();
-    await providerGames.syncGames({ sportEventId: event.id, providerCode: SYNCED_PROVIDER_CODE, providerRowId: PROVIDER_ROW_ID, externalId, games: wildCardGames });
+    await providerGames.syncGames({ sportEventId: event.id, providerCode: SYNCED_PROVIDER_CODE, providerRowId: PROVIDER_ROW_ID, externalId, unreadGames: [], games: wildCardGames });
     await getPrisma().sportEvent.update({ where: { id: event.id }, data: { status: SportEventStatus.SCHEDULED } });
     for (const [matchNumber, code, seed] of WILD_CARD_WINNERS) {
       await play(event.id, 1, matchNumber, rowOf(code, seed));
@@ -199,7 +199,7 @@ describe('a seated NFL playoff whose 1 seeds wait out Wild Card weekend (#2749)'
   it('reads the release check\'s games, field and seats in a pinned number of statements', async () => {
     const { event, externalId, wildCardGames } = await nflPlayoff();
     const { providerGames, bracket } = integrationSportEventServices();
-    await providerGames.syncGames({ sportEventId: event.id, providerCode: SYNCED_PROVIDER_CODE, providerRowId: PROVIDER_ROW_ID, externalId, games: wildCardGames });
+    await providerGames.syncGames({ sportEventId: event.id, providerCode: SYNCED_PROVIDER_CODE, providerRowId: PROVIDER_ROW_ID, externalId, unreadGames: [], games: wildCardGames });
 
     const { result, statements } = await recordStatements(() => bracket.releaseBlockers(event));
     expect(result).toEqual([]);
@@ -225,7 +225,7 @@ describe('a bracket pick\'em on a seated NFL playoff whose 1 seeds wait out Wild
 
   it('can be filled in as a bracket and scored by knockout round points, the 1 seeds entering the Divisional round from their seats', async () => {
     const { event, externalId, wildCardGames } = await nflPlayoff();
-    await integrationSportEventServices().providerGames.syncGames({ sportEventId: event.id, providerCode: SYNCED_PROVIDER_CODE, providerRowId: PROVIDER_ROW_ID, externalId, games: wildCardGames });
+    await integrationSportEventServices().providerGames.syncGames({ sportEventId: event.id, providerCode: SYNCED_PROVIDER_CODE, providerRowId: PROVIDER_ROW_ID, externalId, unreadGames: [], games: wildCardGames });
     const reader = contestReader();
 
     await expect(reader.findBracketProblems([event.id])).resolves.toEqual(new Map([[event.id, null]]));

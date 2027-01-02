@@ -270,7 +270,7 @@ describe('StoredDocumentProvider', () => {
 
     const scores = await provider.getLiveScores(DOCUMENT_SEASON_ID, scope({ gameExternalIds: [] }));
 
-    expect(scores).toEqual({ category: 'GAME', games: [] });
+    expect(scores).toEqual({ category: 'GAME', games: [], unreadGames: [] });
   });
 
   it('answers a field event\'s scores as loaded, reading no FIELD document for them', async () => {
