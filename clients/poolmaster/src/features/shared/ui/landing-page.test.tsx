@@ -63,6 +63,16 @@ describe("LandingPage", () => {
     expect(screen.queryByTestId("event-sticky")).not.toBeInTheDocument();
   });
 
+  it("keeps an action's short words on both its buttons, its full name for a screen reader, and whether what it opens is open", () => {
+    const { scroll } = stubIntersectionObserver();
+    renderHero({ action: actionOf.create({ label: "+ Create", spokenName: "Create a Survivor contest", opens: () => undefined, isOpen: false }) });
+    scroll(false);
+
+    const buttons = screen.getAllByRole("button", { name: "Create a Survivor contest" });
+    expect(buttons.map((button) => button.textContent)).toEqual(["+ Create", "+ Create"]);
+    for (const button of buttons) expect(button).toHaveAttribute("aria-expanded", "false");
+  });
+
   it("draws a second action after the main one, never as a second gold button and never in the phone's bar", () => {
     const { scroll } = stubIntersectionObserver();
     renderHero({ secondAction: actionOf.goes({ label: "See the cards", testId: "cards", to: "#card-types" }) });

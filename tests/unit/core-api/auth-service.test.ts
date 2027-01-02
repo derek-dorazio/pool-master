@@ -125,10 +125,10 @@ describe('AuthService', () => {
 
       await expect(
         service.register('newuser', 'new@example.com', 'Password123!', 'New', 'User', { timezone: 'Mars/Olympus' }),
-      ).rejects.toMatchObject({ code: 'TIME_ZONE_UNKNOWN' });
+      ).rejects.toMatchObject({ code: 'TIME_ZONE_UNKNOWN', details: { field: 'timezone' } });
       await expect(
         service.register('newuser', 'new@example.com', 'Password123!', 'New', 'User', { locale: 'not a locale' }),
-      ).rejects.toMatchObject({ code: 'LOCALE_UNKNOWN' });
+      ).rejects.toMatchObject({ code: 'LOCALE_UNKNOWN', details: { field: 'locale' } });
       expect(users.create).not.toHaveBeenCalled();
     });
 

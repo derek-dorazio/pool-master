@@ -254,7 +254,7 @@ describe('SportLeagueService — tier and pricing profiles', () => {
     const { service, deps } = buildService();
 
     await expect(service.updateSportLeague('sl-pga', { pricingProfile: PricingProfile.STANDARD_BY_SEED }))
-      .rejects.toMatchObject({ code: 'PROFILE_FIRST_SOURCES_DIFFER' });
+      .rejects.toMatchObject({ code: 'PROFILE_FIRST_SOURCES_DIFFER', details: { field: 'pricingProfile' } });
     expect(deps.sportLeagues.edit).not.toHaveBeenCalled();
   });
 
@@ -270,7 +270,7 @@ describe('SportLeagueService — tier and pricing profiles', () => {
     });
 
     await expect(service.updateSportLeague('sl-pga', { platformTierProfileId: 'seed-ranges' }))
-      .rejects.toMatchObject({ code: 'PROFILE_FIRST_SOURCES_DIFFER' });
+      .rejects.toMatchObject({ code: 'PROFILE_FIRST_SOURCES_DIFFER', details: { field: 'pricingProfile' } });
     expect(deps.sportLeagues.edit).not.toHaveBeenCalled();
   });
 

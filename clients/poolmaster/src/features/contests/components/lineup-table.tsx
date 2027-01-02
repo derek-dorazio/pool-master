@@ -35,10 +35,10 @@ const PINNED_NAME = 'sticky left-[calc(var(--pos-width)+24px)] z-[1] -mr-2 pr-2'
 const POS_WIDTH = '[--pos-width:36px]';
 /**
  * A pinned cell is opaque so the columns slide under it, and takes the row's hover tint on top. It
- * is the page's colour unless what holds the table sets `--lineup-surface` to its own.
+ * is filled as the surface the table is on says it is (`--surface-fill`).
  */
 const PINNED_CELL_SURFACE =
-  'bg-[var(--lineup-surface,var(--background))] group-hover/pick:[background-image:linear-gradient(var(--table-row-hover-surface),var(--table-row-hover-surface))]';
+  'bg-[var(--surface-fill)] group-hover/pick:[background-image:linear-gradient(var(--table-row-hover-surface),var(--table-row-hover-surface))]';
 
 /**
  * The heads and rows that scroll sideways together when the columns' minimum widths are wider
