@@ -331,6 +331,8 @@ Form rules (#1598), for every member and signed-out form:
 - Buttons are the shared `DialogActions` (in `FormDialog`, `ConfirmDialog`) or
   the `FormPage` footer: Cancel, then the action named for what it does
   ("Create league", "Send reset link"). Its pending label reads "Creating...".
+- A `FormPage` the API refuses for now says why at the top and again beside its button, in the
+  footer and in the phone's bottom bar. The frame does it; a page never repeats the reason.
 - A placeholder is an example value only ("you@example.com"), never an
   instruction ("Enter your password").
 - A page that is only a status (not found, a crash, a dead or expired link,
@@ -490,9 +492,9 @@ administration area (root admin included), reusing the same shared components.
    dialog is opened by a query parameter so Back and links still work; a save closes it and
    confirms with a toast, never a success box. The only other dialogs are the question a
    destructive or irreversible action asks: inactivate, delete, leave, remove.
-   A form page's parts are `FormSection`s, numbered in a filled circle only when
-   the form is a sequence (Create contest), each with its how-it-works behind
-   the title's (?). A setup form whose result members see shows it as they will,
+   A form page's parts are `FormSection`s (`field.section` in a `FormPage`), numbered in
+   a filled circle only when the form is a sequence (Create contest), each with its
+   how-it-works behind the title's (?). A setup form whose result members see shows it as they will,
    in `HandWiredFormPage`'s `preview` slot under the fields (`MemberPreview` for a
    contest); a pick from a list is selectable `SectionRow`s with "N chosen" in
    the `SectionCard` title's trailing slot, never a raw checkbox list.
@@ -548,7 +550,8 @@ administration area (root admin included), reusing the same shared components.
    action that cannot be used now stays in the menu, muted and never faded, with its reason; the
    keyboard reaches it and it shows the same highlight. When a row's own action takes the row off
    the list, the keyboard goes to the next row's "⋯", else to the one before, else to the list's
-   empty words. A manage list's
+   empty words. A row that leaves a section card, or by a dialog the page draws, hands it to the
+   next or previous row the same way. A manage list's
    views (Active / History, Pending / Expired) are the list switch: two to four fixed
    views of one list or one card's subject, drawn with the
    search in one header inside the grid's card (`DataGrid`'s `views`) or in a section's title
@@ -587,9 +590,11 @@ administration area (root admin included), reusing the same shared components.
    follows the stage** (`ContestPage`). While entries are open it is the entry
    list, laid out like the leaderboard: names only, other teams' entries once
    submitted (a draft shows only to its own team), the viewer's own first,
-   highlighted, with their status and ✎ to the pick screen. A lineup entry opens
+   highlighted, with whether their picks are in, Edit to the pick screen and Withdraw
+   (`EntryList`, on the row the leaderboard has); the header counts down to the
+   lock. A lineup entry opens
    to its picks on the leaderboard's pick-row grid with the value it was picked
-   by beside each, the field's own: its tier, its price (and the status line says
+   by beside each, the field's own: its tier, its price (and a line above them says
    what the picks cost of the cap), or nothing for a random draw. Once live or final it
    is the leaderboard: the counting rule ("Best 4 of 6 golfers count") shows once
    in the header, never on each entry, and an opened entry lists every pick, the
@@ -602,11 +607,11 @@ administration area (root admin included), reusing the same shared components.
    picks right and a survivor's status and shown pick, so no control opens every row. A contest
    of several events leads an opened row with the entry's place and total in the event shown,
    and a pick'em's or survivor's opens on the week shown, the latest under way until the viewer
-   turns to an earlier one. In the entry list the viewer's own start open, and "Show all details" /
-   "Hide all details" above the list opens or closes every row that has details. The old `/leaderboard`
+   turns to an earlier one. In the entry list too every row starts closed (#4593): the list says whether each
+   of the viewer's own entries is submitted, and opening one reads its picks. The old `/leaderboard`
    address redirects to it. **Buttons never land on the contest page**: Make
    your picks, Create another entry (the header's action while more entries are
-   allowed, a full-contest notice in its place otherwise), Edit picks and ✎ open
+   allowed, a full-contest notice in its place otherwise), Edit picks and Edit open
    the pick screen, a new entry being created on the way; submitting there
    returns to the contest page. An entry's name changes on its pick screen,
    never by a Rename on the contest page. A contest page shows its way to play

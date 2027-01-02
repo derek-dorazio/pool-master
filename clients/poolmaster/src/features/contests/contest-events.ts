@@ -33,11 +33,6 @@ export function currentSlot(contest: Pick<ContestDetailDto, 'coveredSlots' | 'cu
   return contest.coveredSlots.find((slot) => slot.seasonSlotId === contest.currentSlotId) ?? null;
 }
 
-/** The event of that slot: the one a contest's pages open on when none is named. */
-export function eventOfCurrentSlot(contest: CoverageOf & Pick<ContestDetailDto, 'currentSlotId'>): ContestEvent | null {
-  return eventOfSlot(contest, currentSlot(contest));
-}
-
 /**
  * An entry's status for one covered slot, kept on the slot's entry slot (`entrySlotId`, #2016):
  * the slot's own in a contest picked slot by slot (a pick'em or survivor week, 18.A0), else the

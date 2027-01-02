@@ -34,6 +34,15 @@ describe("FactValue, away from any table", () => {
     expect(screen.getByRole("link", { name: /How to Play/ })).toHaveAttribute("href", "/how-to-play");
   });
 
+  it("counts down from the API's clock after its words, and writes nothing, words included, once the time has passed or before the API has answered", () => {
+    const until = "2027-04-08T12:35:30.000Z";
+    const answered = (answeredAt: string) => ({ answeredAt, receivedAt: Date.now() });
+    const fact = { kind: "timeUntil", label: "Entries close in", until } as const;
+    expect(textOf({ ...fact, asOf: answered("2027-04-05T22:35:00.000Z") })).toMatch(/^Entries close in 2d 14h/);
+    expect(textOf({ ...fact, asOf: answered("2027-04-08T12:35:30.000Z") })).toBe("");
+    expect(textOf({ ...fact, asOf: null })).toBe("");
+  });
+
   it("writes a labelled date with its day and time, unless it says to show only the month", () => {
     const value = "2027-02-01T02:00:00.000Z";
 

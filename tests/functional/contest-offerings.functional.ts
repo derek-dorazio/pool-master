@@ -1,9 +1,10 @@
-import { createContest, getContest, getContestOfferingAtSlot, getCreateContestMenu, listContestEvents, listContestOfferingParticipants, listContestOfferings, listContestStarts } from '@poolmaster/contract/sdk';
-import { ContestEventGroup, ContestOpening, ContestType, LeagueOfferRefusal, Sport } from '@poolmaster/shared/domain';
-import { ContestEventListResponseSchema, ContestOfferingAtSlotResponseSchema, ContestOfferingListResponseSchema, ContestOfferingParticipantListResponseSchema, ContestStartListResponseSchema, CreateContestMenuResponseSchema } from '@poolmaster/shared/dto';
+import { createContest, getContest, getContestOfferingAtSlot, getCreateContestMenu, getCreateContestSetUp, listContestEvents, listContestOfferingParticipants, listContestStarts } from '@poolmaster/contract/sdk';
+import { ContestEventGroup, ContestOpeningReason, ContestType, LeagueOfferRefusal, Sport } from '@poolmaster/shared/domain';
+import { ContestEventListResponseSchema, ContestOfferingAtSlotResponseSchema, ContestOfferingParticipantListResponseSchema, ContestStartListResponseSchema, CreateContestMenuResponseSchema, CreateContestSetUpResponseSchema } from '@poolmaster/shared/dto';
 import { buildLeagueWithCommissioner, buildRegisteredUser, contestTemplateFor, promoteToRootAdmin } from './builders';
 import { cleanupFunctionalData, disconnectFunctionalPrisma, getFunctionalPrisma } from './setup';
 import { expectDefined } from '../support/expect-defined';
+import { setUpStartsOf } from '../support/set-up-starts';
 import { expectMatchesSchema } from '../support/expect-matches-schema';
 import { unlinkContestsFromSportEvents } from '../support/contest-event-links';
 import { deleteTestDataLeagues } from '../support/test-data-league';
@@ -59,36 +60,35 @@ describe('SDK Functional: a commissioner\'s offerings', () => {
     }
     expect(groups[0]?.events[0]?.name).toBe(`Offer 400 ${RUN}`);
 
-    const offeringsOn = async (sportEventId: string) => {
-      const answer = await listContestOfferings({ throwOnError: false, client: c, path: { id: league.id }, query: { sportEventId } });
+    const setUpOn = async (sportEventId: string) => {
+      const answer = await getCreateContestSetUp({ throwOnError: false, client: c, path: { id: league.id }, query: { sportEventId } });
       expect(answer.response?.status).toBe(200);
-      return expectMatchesSchema(ContestOfferingListResponseSchema, answer.data);
+      return expectMatchesSchema(CreateContestSetUpResponseSchema, answer.data);
     };
-    // Set up reads one race's offerings: each of the series' formats, open on the released race and not yet on the draft, and none of the other race's.
-    const { offerings: onReleased, event } = await offeringsOn(released);
-    const { offerings: onDraft, event: draftEvent } = await offeringsOn(draft);
-    expect(onReleased.every((offering) => offering.sportEventId === released)).toBe(true);
-    expect(onDraft.every((offering) => offering.sportEventId === draft)).toBe(true);
-    expect(new Set(onReleased.map((offering) => offering.contestType))).toEqual(formats);
-    expect(onReleased.every((offering) => offering.opening === ContestOpening.OPEN)).toBe(true);
-    expect(onDraft.length).toBe(onReleased.length);
-    expect(onDraft.every((offering) => offering.opening === ContestOpening.NOT_YET)).toBe(true);
+    // Set up reads one race: each of the series' formats, with its starts on the released race, and waiting with its reason and none on the draft.
+    const onReleased = await setUpOn(released);
+    const onDraft = await setUpOn(draft);
+    expect(onReleased.contestTypes.map((type) => type.setUpRefusal)).toEqual([null, null, null]);
+    expect(new Set(onReleased.contestTypes.map((type) => type.contestType))).toEqual(formats);
+    expect(onDraft.contestTypes.map((type) => type.contestType)).toEqual(onReleased.contestTypes.map((type) => type.contestType));
+    expect(onDraft.contestTypes.map((type) => [type.setUpRefusal, type.presets])).toEqual(onDraft.contestTypes.map(() => [ContestOpeningReason.EVENT_NOT_RELEASED, []]));
 
-    const tiered = expectDefined(onReleased.find((offering) => offering.contestType === ContestType.TIERED));
+    const starts = setUpStartsOf(onReleased);
+    const tiered = expectDefined(starts.find((start) => start.contestType === ContestType.TIERED));
     expect(tiered.suggestedName).toBe(`${tiered.label} Tiered`);
     // A race covers its field of drivers (#3453): each offering counts them, and the names behind the count are as many, in name order.
     const drivers = expectDefined(tiered.participantCount);
     expect(drivers).toBeGreaterThan(0);
-    expect(onReleased.map((offering) => offering.participantCount)).toEqual(onReleased.map(() => drivers));
+    expect(starts.map((start) => start.participantCount)).toEqual(starts.map(() => drivers));
     const covered = await listContestOfferingParticipants({ client: c, path: { id: league.id }, query: { sportEventId: released, seasonSlotIds: tiered.seasonSlotIds } });
     const names = expectMatchesSchema(ContestOfferingParticipantListResponseSchema, covered.data).participants.map((participant) => participant.name);
     expect(names).toHaveLength(drivers);
     expect(names).toEqual([...names].sort((left, right) => left.localeCompare(right)));
     // The race is named as Set up's header shows it, with its one slot still to start next; the draft is named too, not started.
-    expect(event).toMatchObject({ sportEventId: released, name: `Offer 400 ${RUN}`, sport: 'AUTO_RACING', hasStarted: false, nextSlotName: tiered.label });
-    expect(draftEvent).toMatchObject({ sportEventId: draft, hasStarted: false });
+    expect(onReleased.event).toMatchObject({ sportEventId: released, name: `Offer 400 ${RUN}`, sport: 'AUTO_RACING', hasStarted: false, nextSlotName: tiered.label });
+    expect(onDraft.event).toMatchObject({ sportEventId: draft, hasStarted: false });
     // An event the API does not know is refused, not answered empty.
-    const unknown = await listContestOfferings({ throwOnError: false, client: c, path: { id: league.id }, query: { sportEventId: '00000000-0000-4000-8000-000000000000' } });
+    const unknown = await getCreateContestSetUp({ throwOnError: false, client: c, path: { id: league.id }, query: { sportEventId: '00000000-0000-4000-8000-000000000000' } });
     expect(unknown.response?.status).toBe(404);
     const unknownNames = await listContestOfferingParticipants({ throwOnError: false, client: c, path: { id: league.id }, query: { sportEventId: '00000000-0000-4000-8000-000000000000', seasonSlotIds: tiered.seasonSlotIds } });
     expect(unknownNames.response?.status).toBe(404);
@@ -145,7 +145,7 @@ describe('SDK Functional: a commissioner\'s offerings', () => {
     expect(moved.map((start) => [start.sportEventId, start.isCurrent])).toEqual([[released, true], [draft, false]]);
     // Each start is labelled and dated as Create contest's offering on the same slot is, though the two read them apart.
     const offered = (await Promise.all([released, draft].map(async (sportEventId) =>
-      expectMatchesSchema(ContestOfferingListResponseSchema, (await listContestOfferings({ client: c, path: { id: league.id }, query: { sportEventId } })).data).offerings)))
+      setUpStartsOf(await setUpOn(sportEventId)))))
       .flat().filter((offering) => offering.templateId === tiered.templateId);
     expect(moved.map((start) => [start.startingSlotId, start.label, start.startsAt]))
       .toEqual(moved.map((start) => {

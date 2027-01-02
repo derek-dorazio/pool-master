@@ -30,6 +30,13 @@ describe("pool-master-3lo.1: shared Button primitives", () => {
     expect(screen.getByRole("button", { name: "Retry" })).toHaveAttribute("data-variant", "link");
   });
 
+  it("draws a count that opens something as the yellow mark, and the chosen one in the words of its filled look", () => {
+    render(<><Button size="xs" variant="count">3</Button><Button size="xs" variant="primary">2</Button></>);
+
+    expect(screen.getByText("3")).toHaveAttribute("data-mark", "accent");
+    expect(screen.getByText("2")).not.toHaveAttribute("data-mark");
+  });
+
   it("marks a chosen choice row as selected, and no other", () => {
     const { rerender } = render(<Button isSelected={false} layout="row" variant="choice">Scottie Scheffler</Button>);
     const row = () => screen.getByRole("button", { name: "Scottie Scheffler" });

@@ -4411,12 +4411,14 @@ export const BackgroundJobSubjectKindOrder = explicitOrder<BackgroundJobSubjectK
   [BackgroundJobSubjectKind.SPORT_LEAGUE_SEASON]: 6,
 });
 
-/** Where a row of the Findings list comes from (#3309): a sync finding, or a job that failed for good and needs a root admin. */
+/** Where a row of the Findings list comes from (#3309): a sync finding, a job that failed for good and needs a root admin, or a system email we could not send. */
 export const FindingsRowSource = {
   SYNC_FINDING: 'SYNC_FINDING',
   FAILED_JOB: 'FAILED_JOB',
   /** The sync findings about the overrides of one of our rows (#3284 slices 7+8): one row however many of its facts have findings. */
   ADMIN_OVERRIDE_ROW: 'ADMIN_OVERRIDE_ROW',
+  /** The emails of one kind that failed on our side (#4595): one row a kind, however many failed. */
+  FAILED_EMAIL: 'FAILED_EMAIL',
 } as const;
 export type FindingsRowSource = (typeof FindingsRowSource)[keyof typeof FindingsRowSource];
 /** The order the values are declared in. */
@@ -4424,6 +4426,7 @@ export const FindingsRowSourceOrder = explicitOrder<FindingsRowSource>({
   [FindingsRowSource.SYNC_FINDING]: 0,
   [FindingsRowSource.FAILED_JOB]: 1,
   [FindingsRowSource.ADMIN_OVERRIDE_ROW]: 2,
+  [FindingsRowSource.FAILED_EMAIL]: 3,
 });
 
 /** Why an email was skipped rather than queued. */

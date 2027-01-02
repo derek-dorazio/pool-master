@@ -108,6 +108,15 @@ export function contestEntrySlotStatus(
 }
 
 /**
+ * The entry's status on a covered slot of its contest, read from the row that holds it
+ * (`entrySlotOfCoveredSlot`): that slot's own in a contest picked slot by slot, else the entry's one row.
+ * Don't use for: a status already asked for by the entry's own row (`contestEntrySlotStatus`).
+ */
+export function entryStatusOnCoveredSlot(contest: EntrySlotContest, entry: EntrySlotStatuses, contestSeasonSlotId: string): ContestEntryStatus {
+  return contestEntrySlotStatus(entry, entrySlotOfCoveredSlot(contest, contestSeasonSlotId));
+}
+
+/**
  * Whether the entry is submitted for one covered slot of its contest, so it plays that slot and is
  * ranked on it.
  * Don't use for: whether it has entered the contest at all (`hasEntered`).
