@@ -106,7 +106,8 @@ function Rows({ contest, entries, leagueCode }: { contest: ContestDetailDto; ent
         leagueCode={leagueCode}
         leagueId={contest.leagueId}
         line={lineOf(entry, contest)}
-        mark={entry.currentSlotStatus === null ? null : <EnumBadge enum="ContestEntryStatus" testId={`contest-board-entry-status-${entry.id}`} value={entry.currentSlotStatus} />}
+        // In a random draw (`membersPick` false) the draw deals the picks: joining is all a member does, so there is nothing to submit.
+        mark={entry.currentSlotStatus === null || !contest.membersPick ? null : <EnumBadge enum="ContestEntryStatus" testId={`contest-board-entry-status-${entry.id}`} value={entry.currentSlotStatus} />}
         opens={content === undefined ? undefined : {
           content,
           isOpen,
@@ -125,7 +126,7 @@ function Rows({ contest, entries, leagueCode }: { contest: ContestDetailDto; ent
 /**
  * Who has entered a contest, before its lock (#1739): each entry's name and team, the viewer's own
  * first. Another team's picks stay hidden, so only the viewer's own rows say more: whether the
- * picks are in, Edit and Withdraw while the API allows them, and, pressed, the picks themselves,
+ * picks are in (where members pick their own), Edit and Withdraw while the API allows them, and, pressed, the picks themselves,
  * read by that entry's id and by nothing before. Every row starts closed, as on the board after the
  * lock. With nobody in yet it offers the first entry. It reads the entries itself.
  *

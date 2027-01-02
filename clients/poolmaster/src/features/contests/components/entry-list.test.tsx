@@ -48,6 +48,14 @@ beforeEach(() => {
 });
 
 describe('EntryList — what each row says', () => {
+  it('says nothing about submitting in a random draw, where a member who has joined has nothing to submit', async () => {
+    drawList({ contest: openContestFixture({ membersPick: false }) });
+
+    expect(await screen.findByText('Birdie Hunters 2')).toBeVisible();
+    expect(screen.queryByText('Not submitted')).not.toBeInTheDocument();
+    expect(screen.queryByText('Submitted')).not.toBeInTheDocument();
+  });
+
   it('marks the viewer\'s own entries Yours with whether each one\'s picks are in, and says nothing of another team\'s but its name and team', async () => {
     drawList();
 
