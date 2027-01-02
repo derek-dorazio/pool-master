@@ -540,6 +540,10 @@ alike (owner 2026-12-30, #4236 and 2026-12-31, #4368; decisions log #3260).
   *Architecture review before a cross-cutting change*). It is then built in `shared/ui` first,
   with its story, its tests and its entry, and the page uses it after it has merged. A missing
   kind of form field is such a gap: the plan names it and it is added to the shared form.
+- **A surface says what it is filled with, in `--surface-fill`** (#4660). The class that paints a
+  fill sets it (`styles/globals.css`), and a piece that pins cells over scrolling ones reads it. A
+  new fill that is not one of those tokens sets it beside its own class. Read it; never set it from
+  a page.
 - **An approved exception is built only from what `shared/ui` exports.** It does not reopen
   `className`, a drawn slot or an unexported hook. The ticket and the PR carry the approval; a
   comment in the page's file says in words what the exception is and why, for the next reader.

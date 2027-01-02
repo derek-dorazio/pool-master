@@ -431,6 +431,29 @@
   body {
     @apply bg-background font-body text-foreground;
   }
+
+  /* What the surface around a piece is filled with, for a cell pinned over cells that scroll under it (#4660). It is set by the
+     class that paints the fill, so the two cannot differ, and inherited by what is on the surface. A piece reads it; no page and
+     no piece sets it. A fill that is not one of these tokens sets it beside its own class (`Tile`'s warning and danger looks). */
+  :root,
+  .bg-background {
+    --surface-fill: var(--background);
+  }
+  .bg-card {
+    --surface-fill: var(--card);
+  }
+  .bg-popover {
+    --surface-fill: var(--popover);
+  }
+  .bg-muted {
+    --surface-fill: var(--muted);
+  }
+  .bg-surface-inverse {
+    --surface-fill: var(--surface-inverse);
+  }
+  .bg-surface-inverse-deep {
+    --surface-fill: var(--surface-inverse-deep);
+  }
 }
 
 @layer components {

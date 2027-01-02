@@ -12,9 +12,9 @@ const tileVariants = cva("border", {
         section: "border-border bg-card",
         subtle: "border-border bg-background",
         warning:
-          "border-[color:var(--status-warning-border)] bg-[var(--status-warning-surface)] [color:var(--status-warning-text)]",
+          "border-[color:var(--status-warning-border)] bg-[var(--status-warning-surface)] [--surface-fill:var(--status-warning-surface)] [color:var(--status-warning-text)]",
         danger:
-          "border-[color:var(--status-danger-border)] bg-[var(--status-danger-surface)] [color:var(--status-danger-text)]",
+          "border-[color:var(--status-danger-border)] bg-[var(--status-danger-surface)] [--surface-fill:var(--status-danger-surface)] [color:var(--status-danger-text)]",
         /** The navy panel: a hero, a featured card, the next thing to do. */
         inverse: "border-inverse-border bg-surface-inverse text-on-inverse",
         /** The darker navy, for a panel inside a navy panel or a strip that sits apart. */
