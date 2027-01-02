@@ -139,7 +139,7 @@ are covered by the `sports/` row, not one row each.
 | A template's coverage and the slots a contest covers | `template-coverage.ts` | `resolveCoveredSeasonSlots`, `seasonSlotsRoundCoverage` (the rounds of those Season slots), `coveredSlotDefinitionsFrom` (from a template and a start, with no Season slots), `templateCoverageProblem` |
 | The one play order of a Season's slots (phase, competition, slot, id) | `play-order.ts` | `compareInPlayOrder` |
 | Where a contest starts: its first covered slot by `playOrder`, and through it the event it starts on | `contest-events.ts` | `startingSlotOf` |
-| A contest's events and an entry's status per slot | `contest-events.ts` | `contestEntrySlotStatus` |
+| A contest's events and an entry's status per slot | `contest-events.ts` | `contestEntrySlotStatus`, `entryStatusOnCoveredSlot` |
 | The entry slot a covered slot is picked on: its own for a week of pick'em or survivor, the contest's one otherwise (18.A0) | `contest-events.ts` | `entrySlotOfCoveredSlot`, `entryOnlySlotOf`, `entrySlotScope` |
 | Whether a contest is played on one game its commissioner chooses, so it closes, goes live and settles by that game (#4378) | `contest-type-definition.ts` | `ContestTypeDefinition.playedOnOneGame` |
 | Whether a contest ranks its entries, so it writes finishes, can count in a championship and can be a trophy's run | `contest-type-definition.ts` | `ContestTypeDefinition.ranksEntries`; as a list for a query, `rankingContestTypes` (`championship.ts`) over the reader's `allDefinitions()` |

@@ -29,7 +29,7 @@ const contest = buildContest({ id: 'contest-1', leagueId: 'league-1', sportEvent
 const masters = buildSportEvent({ id: 'event-1', name: 'The Masters', startDate: AT, status: SportEventStatus.SCHEDULED });
 const entry = buildContestEntryDto({ id: 'entry-1', contestId: 'contest-1', name: 'Mine' });
 /** The entry as the contest's entry list answers it. */
-const listed = { id: entry.id, name: entry.name, squad: entry.squad, currentPick: entry.currentPick };
+const listed = { id: entry.id, name: entry.name, squad: entry.squad, currentPick: entry.currentPick, currentSlotStatus: entry.currentSlotStatus };
 /** The entry as the viewer's own entries read it. */
 const mine: MyLeagueEntry = {
   id: entry.id, contestId: entry.contestId, name: entry.name, status: ContestEntryStatus.SUBMITTED,
@@ -83,7 +83,7 @@ function contestService(overrides: Partial<ContestService> = {}) {
     getContestStatus: jest.fn((..._args: unknown[]) => Promise.resolve({
       contestId: 'contest-1', status: ContestStatus.OPEN, locksAt: CONTEST_LOCK, startsAt: CONTEST_START, drawnAt: null, updatedAt: CONTEST_START, answeredAt: CONTEST_LOCK, checkAgainAt: null,
     })),
-    listEntries: jest.fn((..._args: unknown[]) => Promise.resolve({ entries: [{ id: entry.id, name: entry.name, squadId: entry.squad.id, squadName: entry.squad.name, currentPick: entry.currentPick }], enteredTeamCount: 1, leagueTeamCount: 4 })),
+    listEntries: jest.fn((..._args: unknown[]) => Promise.resolve({ entries: [{ id: entry.id, name: entry.name, squadId: entry.squad.id, squadName: entry.squad.name, currentPick: entry.currentPick, currentSlotStatus: entry.currentSlotStatus }], enteredTeamCount: 1, leagueTeamCount: 4 })),
     getEntryDetail: jest.fn((..._args: unknown[]) => Promise.resolve({ entry })),
     getLeaderboard: jest.fn((..._args: unknown[]) => Promise.resolve({ ...read(buildContestLeaderboard()), times: { answeredAt: CONTEST_START, checkAgainAt: null } })),
     getBracketLeaderboard: jest.fn((..._args: unknown[]) => Promise.resolve({ ...read(buildBracketLeaderboard()), times: { answeredAt: CONTEST_START, checkAgainAt: null } })),

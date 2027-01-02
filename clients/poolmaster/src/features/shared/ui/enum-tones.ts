@@ -3,6 +3,7 @@ import {
   AdminOverrideStatus,
   BackgroundJobStatus,
   ChampionshipYearStatus,
+  ContestEntryStatus,
   ContestResultCount,
   ContestStatus,
   CupContestCount,
@@ -80,6 +81,11 @@ export const ENUM_TONES = {
     [ContestStatus.OPEN]: "active",
     [ContestStatus.ACTIVE]: "live",
     [ContestStatus.COMPLETED]: "final",
+  },
+  /** The colours its mark has on the entry's own page: picks still to hand in are a warning. */
+  ContestEntryStatus: {
+    [ContestEntryStatus.DRAFT]: "warning",
+    [ContestEntryStatus.SUBMITTED]: "active",
   },
   /** As the contest's own status is coloured; one that counted for nothing is grey. */
   CupContestCount: {

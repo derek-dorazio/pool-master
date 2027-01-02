@@ -1234,8 +1234,10 @@ describe('SDK Functional: Contests and Entries', () => {
     });
     const preEntries = preEventListResponse.data.entries;
     expect(preEntries.map((entry) => entry.id).sort()).toEqual([memberEntryId, commissionerEntryId].sort());
-    expect(rowKeys(preEntries)).toEqual([['currentPick', 'id', 'name', 'squad'], ['currentPick', 'id', 'name', 'squad']]);
+    expect(rowKeys(preEntries)).toEqual([['currentPick', 'currentSlotStatus', 'id', 'name', 'squad'], ['currentPick', 'currentSlotStatus', 'id', 'name', 'squad']]);
     expect(preEntries.map((entry) => entry.currentPick)).toEqual([null, null]);
+    // Only the member's own row says whether its picks are in.
+    expect(Object.fromEntries(preEntries.map((entry) => [entry.id, entry.currentSlotStatus]))).toEqual({ [memberEntryId]: 'DRAFT', [commissionerEntryId]: null });
 
     // Start the event and move the contest past OPEN, as going live does: picks are revealed,
     // and the list still answers rows alone.
@@ -1248,7 +1250,7 @@ describe('SDK Functional: Contests and Entries', () => {
       client: member.client,
       path: { contestId },
     });
-    expect(rowKeys(postEventListResponse.data.entries)).toEqual([['currentPick', 'id', 'name', 'squad'], ['currentPick', 'id', 'name', 'squad']]);
+    expect(rowKeys(postEventListResponse.data.entries)).toEqual([['currentPick', 'currentSlotStatus', 'id', 'name', 'squad'], ['currentPick', 'currentSlotStatus', 'id', 'name', 'squad']]);
     expect(postEventListResponse.data.entries.map((entry) => entry.currentPick)).toEqual([null, null]);
   });
 });
