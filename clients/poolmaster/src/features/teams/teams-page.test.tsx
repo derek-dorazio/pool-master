@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { SquadMembershipStatus, SquadStatus } from '@poolmaster/contract';
+import { SquadStatus } from '@poolmaster/contract';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -89,7 +89,7 @@ describe('Members directory', () => {
 
     renderTeamsPage();
 
-    expect(await screen.findByTestId('teams-page-teams-loading')).toHaveAttribute('role', 'status');
+    expect(await screen.findByTestId('teams-loading')).toHaveAttribute('role', 'status');
   });
 
   it('says the members could not be loaded when the list fails', async () => {
@@ -98,7 +98,7 @@ describe('Members directory', () => {
 
     renderTeamsPage();
 
-    expect(await screen.findByTestId('teams-page-teams-error')).toHaveTextContent("We couldn't load this league's members.");
+    expect(await screen.findByTestId('teams-error')).toHaveTextContent("We couldn't load this league's members.");
   });
 
   it('says no one has joined yet when the league has no squads', async () => {
@@ -110,14 +110,13 @@ describe('Members directory', () => {
     expect(await screen.findByTestId('teams-table')).toHaveTextContent('No one has joined this league yet.');
   });
 
-  it('titles the page Members and lists every squad by name with a link to its page, its active owners by name and the date it joined, marking inactive ones', async () => {
+  it('titles the page Members and lists every squad by name with a link to its page, its owners by name, its status and the date it joined', async () => {
     primeMemberViewer();
     listLeagueSquadsMock.mockResolvedValue(apiSuccess(listLeagueSquadsData([
       buildLeagueSquad({
         members: [
           owner('user-1', 'Casey', 'Commissioner', 'team-1'),
           owner('user-3', 'Riley', 'Cowner', 'team-1'),
-          { ...owner('user-4', 'Former', 'Owner', 'team-1'), status: SquadMembershipStatus.INACTIVE },
         ],
       }),
       buildLeagueSquad({ id: 'team-2', name: 'Retired Rockets', status: SquadStatus.INACTIVE, members: [] }),
@@ -125,21 +124,20 @@ describe('Members directory', () => {
 
     renderTeamsPage();
 
-    const first = within(await screen.findByTestId('league-team-team-1'));
+    const first = within(await screen.findByTestId('teams-row-team-1'));
     expect(screen.getByRole('heading', { name: 'Members' })).toBeInTheDocument();
-    expect(first.getByTestId('league-team-home-link-team-1')).toHaveAttribute('href', '/league/BIGDAWGS/teams/team-1');
+    expect(first.getByRole('link', { name: 'Casey Crushers' })).toHaveAttribute('href', '/league/BIGDAWGS/teams/team-1');
     expect(first.getByText('Casey Commissioner, Riley Cowner')).toBeInTheDocument();
-    expect(first.queryByText(/Former/)).not.toBeInTheDocument();
-    expect(first.queryByText('Inactive')).not.toBeInTheDocument();
+    expect(first.getByText('Active')).toBeInTheDocument();
 
     expect(first.getByText('Apr 14, 2026')).toBeInTheDocument();
 
-    const second = within(screen.getByTestId('league-team-team-2'));
+    const second = within(screen.getByTestId('teams-row-team-2'));
     expect(second.getByText('Inactive')).toBeInTheDocument();
     expect(second.getByText('No owners')).toBeInTheDocument();
   });
 
-  it('heads the page with member and team counts and no sentence about the page, with the search in the title row', async () => {
+  it('heads the page with the title alone and counts the teams on the list', async () => {
     primeMemberViewer();
     listLeagueSquadsMock.mockResolvedValue(apiSuccess(listLeagueSquadsData([
       buildLeagueSquad(),
@@ -148,11 +146,9 @@ describe('Members directory', () => {
 
     renderTeamsPage();
 
-    await screen.findByTestId('league-team-team-2');
+    await screen.findByTestId('teams-row-team-2');
     expect(screen.getAllByText('2 teams')).toEqual([screen.getByTestId('teams-table-row-count')]);
     expect(screen.queryByText(/and its owners/)).not.toBeInTheDocument();
-    const titleRow = within(screen.getByTestId('teams-page-header-title-row'));
-    expect(titleRow.getByRole('searchbox', { name: 'Find a member or owner' })).toBeInTheDocument();
   });
 
   it('finds a member by an owner\'s name and offers no management actions to a member', async () => {
@@ -168,14 +164,14 @@ describe('Members directory', () => {
       target: { value: 'morgan' },
     });
 
-    expect(await screen.findByTestId('league-team-team-2')).toBeInTheDocument();
-    expect(screen.queryByTestId('league-team-team-1')).not.toBeInTheDocument();
+    expect(await screen.findByTestId('teams-row-team-2')).toBeInTheDocument();
+    expect(screen.queryByTestId('teams-row-team-1')).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Manage' })).not.toBeInTheDocument();
 
     fireEvent.change(screen.getByRole('searchbox', { name: 'Find a member or owner' }), {
       target: { value: 'nobody' },
     });
-    expect(await screen.findByText('No members match that search.')).toBeInTheDocument();
+    expect(await screen.findByText('No teams match.')).toBeInTheDocument();
   });
 
   it('shows the league load failure and logs it when the league cannot be loaded', async () => {

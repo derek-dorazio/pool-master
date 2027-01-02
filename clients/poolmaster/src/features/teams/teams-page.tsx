@@ -1,23 +1,30 @@
 import { displayString } from '@poolmaster/contract/display-strings';
-import type { ColumnDef } from '@tanstack/react-table';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect } from 'react';
 import { useParams } from 'react-router';
 import { useLeagueContextGuard } from '@/features/leagues/league-context-guard';
+import { buildLeagueTeamHomePath } from '@/features/leagues/league-routing';
 import { useLeagueContext } from '@/features/leagues/use-league-context';
-import { DataGrid, ErrorState, Input, LoadingState, PageHeader, Text } from '@/features/shared/ui';
+import { ListPage, type DataGridColumns } from '@/features/shared/ui';
+import type { SquadDto } from '@/lib/api';
 import { getLogger } from '@/lib/logger';
-import { buildTeamDirectoryRows, type TeamDirectoryRow } from './team-directory';
-import { teamNameColumn } from './team-name-column';
-import { useLeagueSquadsQuery } from './use-league-squads-query';
+import { TEAM_STATUS_COLUMN, teamNameColumnOf, teamOwnersColumnOf } from './team-list-columns';
+import { leagueSquadsQueryOptions } from './use-league-squads-query';
 
+/** A team joins the league with its first owner, so its creation date is the date it joined. */
+const JOINED_COLUMN: DataGridColumns<SquadDto>[number] = {
+  id: 'joined',
+  header: displayString('page.teams.teamsJoined'),
+  accessorFn: ({ createdAt }) => createdAt,
+  enableGlobalFilter: false,
+  enableColumnFilter: false,
+  meta: { type: { kind: 'date', direction: 'past' } },
+};
 
 /** Teams: the league's directory of teams and their owners, for every member. */
 export function TeamsPage() {
   const logger = getLogger().child({ feature: 'teams-page' });
   const { leagueCode = '' } = useParams<{ leagueCode: string }>();
   const { query: leagueQuery, league } = useLeagueContext(leagueCode);
-  const teamsQuery = useLeagueSquadsQuery(league?.id ?? '');
-  const [searchTerm, setSearchTerm] = useState('');
 
   useEffect(() => {
     if (!leagueQuery.isError) {
@@ -30,73 +37,27 @@ export function TeamsPage() {
     );
   }, [leagueCode, leagueQuery.error, leagueQuery.isError, logger]);
 
-  const rows = useMemo(() => buildTeamDirectoryRows(teamsQuery.data ?? []), [teamsQuery.data]);
-  const columns = useMemo<ColumnDef<TeamDirectoryRow, string>[]>(
-    () => [
-      teamNameColumn<TeamDirectoryRow>(leagueCode),
-      {
-        id: 'owners',
-        meta: { type: { kind: 'text' } },
-        header: displayString('page.teams.teamOwnersOwners'),
-        accessorFn: (row) => row.ownerNames,
-        cell: ({ getValue }) => getValue() || <Text variant="meta">{displayString('page.teams.manageTeamsNoOwners')}</Text>,
-      },
-      {
-        // A team joins the league with its first owner, so its creation date is the date it joined.
-        id: 'joined',
-        header: displayString('page.teams.teamsJoined'),
-        accessorFn: (row) => row.team.createdAt,
-        enableGlobalFilter: false,
-        meta: { type: { kind: 'date', direction: 'past' } },
-      },
-    ],
-    [leagueCode],
-  );
-
   const leagueContext = useLeagueContextGuard(leagueQuery, { loadingBody: displayString('page.teams.manageTeamsLoadingMembers') });
   if (leagueContext.state === 'blocked' || !league) {
     return leagueContext.element;
   }
 
   return (
-    <section className="space-y-6" data-testid="teams-page">
-      <PageHeader
-        search={(
-          <Input
-            aria-label={displayString('page.teams.teamsFindMember')}
-            data-testid="teams-search"
-            onChange={(event) => setSearchTerm(event.target.value)}
-            placeholder={displayString('page.teams.teamsFindMember')}
-            type="search"
-            value={searchTerm}
-          />
-        )}
-        testId="teams-page-header"
-        title={displayString('page.teams.teamsMembers')}
-      />
-
-      {teamsQuery.isLoading ? (
-        <LoadingState rows={3} body={displayString('page.teams.manageTeamsLoadingMembers')} testId="teams-page-teams-loading" />
-      ) : teamsQuery.isError ? (
-        <ErrorState
-          body={displayString('page.teams.manageTeamsWeCouldnT')}
-          onRetry={() => void teamsQuery.refetch()}
-          testId="teams-page-teams-error"
-          title={displayString('page.teams.manageTeamsMembersUnavailable')}
-        />
-      ) : (
-        <DataGrid
-          columns={columns}
-          data={rows}
-          emptyMessage={rows.length ? displayString('page.teams.teamsNoMembersMatch') : displayString('page.teams.manageTeamsNoOneHas')}
-          rowNoun="page.shared.gridRowTeam"
-          getRowId={(row) => row.team.id}
-          rowTestId={(row) => `league-team-${row.team.id}`}
-          searchTerm={searchTerm}
-          showColumnFilters={false}
-          tableTestId="teams-table"
-        />
-      )}
-    </section>
+    <ListPage<SquadDto>
+      columns={[
+        teamNameColumnOf((team) => buildLeagueTeamHomePath(leagueCode, team.id)),
+        TEAM_STATUS_COLUMN,
+        teamOwnersColumnOf(),
+        JOINED_COLUMN,
+      ]}
+      empty={displayString('page.teams.manageTeamsNoOneHas')}
+      failed={displayString('page.teams.manageTeamsWeCouldnT')}
+      header={{ title: displayString('page.teams.teamsMembers') }}
+      loading={displayString('page.teams.manageTeamsLoadingMembers')}
+      read={leagueSquadsQueryOptions(league.id)}
+      rowNoun="page.shared.gridRowTeam"
+      search={displayString('page.teams.manageTeamsFindAMember')}
+      testId="teams"
+    />
   );
 }

@@ -142,13 +142,13 @@ describe('Commissioner tools › Teams', () => {
 
     renderAdmin('/league/BIGDAWGS/admin/teams');
 
-    const first = within(await screen.findByTestId('admin-team-team-1'));
+    const first = within(await screen.findByTestId('admin-teams-row-team-1'));
     const teamLinks = first.getAllByRole('link');
     expect(teamLinks).toHaveLength(1);
     expect(teamLinks[0]).toHaveAttribute('href', '/league/BIGDAWGS/admin/teams/team-1');
     expect(first.queryByRole('link', { name: 'Manage' })).not.toBeInTheDocument();
     expect(await first.findByText('Commissioner')).toBeInTheDocument();
-    expect(within(screen.getByTestId('admin-team-team-2')).queryByText('Commissioner')).not.toBeInTheDocument();
+    expect(within(screen.getByTestId('admin-teams-row-team-2')).queryByText('Commissioner')).not.toBeInTheDocument();
     expect(screen.getByTestId('commissioner-tools-menu-teams')).toHaveAttribute('aria-current', 'page');
     expect(screen.getByTestId('commissioner-tools-menu-teams')).toHaveTextContent('Members');
     expect(screen.getByTestId('admin-teams-invite')).toHaveAttribute('href', '/league/BIGDAWGS/admin/invites');
@@ -159,7 +159,7 @@ describe('Commissioner tools › Teams', () => {
     primeMocks();
 
     renderAdmin('/league/BIGDAWGS/admin/teams');
-    const row = await screen.findByTestId('admin-team-team-1');
+    const row = await screen.findByTestId('admin-teams-row-team-1');
     await userEvent.click(await within(row).findByText('Commissioner'));
 
     expect(await screen.findByTestId('manage-team-page')).toBeInTheDocument();
@@ -169,29 +169,63 @@ describe('Commissioner tools › Teams', () => {
     primeMocks();
 
     renderAdmin('/league/BIGDAWGS/admin/teams');
-    const row = within(await screen.findByTestId('admin-team-team-1'));
+    const row = within(await screen.findByTestId('admin-teams-row-team-1'));
     await userEvent.click(row.getByRole('button', { name: /^Actions for / }));
 
     expect(screen.getByRole('menuitem', { name: 'View team page' })).toHaveAttribute('href', '/league/BIGDAWGS/teams/team-1');
+  });
+
+  it('inactivates a team from its row\'s "⋯" only after the commissioner confirms, and reads the list again', async () => {
+    primeMocks();
+    inactivateLeagueSquadMock.mockResolvedValue(apiSuccess({ squad: { ...memberTeam, status: SquadStatus.INACTIVE } }));
+
+    renderAdmin('/league/BIGDAWGS/admin/teams');
+    const row = within(await screen.findByTestId('admin-teams-row-team-2'));
+    await userEvent.click(row.getByRole('button', { name: 'Actions for Second Team' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Inactivate' }));
+
+    expect(await screen.findByRole('dialog')).toHaveTextContent('Inactivate Second Team');
+    expect(inactivateLeagueSquadMock).not.toHaveBeenCalled();
+    const readsBefore = listLeagueSquadsMock.mock.calls.length;
+    await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Inactivate' }));
+
+    await waitFor(() => expect(inactivateLeagueSquadMock).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(listLeagueSquadsMock.mock.calls.length).toBeGreaterThan(readsBefore));
+  });
+
+  it.each([
+    { why: 'the team is already inactive', isLeagueActive: true, teamId: 'team-3', name: 'Retired Rockets' },
+    { why: 'the league is inactive', isLeagueActive: false, teamId: 'team-2', name: 'Second Team' },
+  ])('keeps Inactivate on the row but off, with the reason, when $why', async ({ isLeagueActive, teamId, name }) => {
+    primeMocks({ isLeagueActive });
+
+    renderAdmin('/league/BIGDAWGS/admin/teams');
+    const row = within(await screen.findByTestId(`admin-teams-row-${teamId}`));
+    await userEvent.click(row.getByRole('button', { name: `Actions for ${name}` }));
+
+    const item = screen.getByRole('menuitem', { name: /Inactivate/ });
+    expect(item).toHaveAttribute('aria-disabled', 'true');
+    await userEvent.click(item);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
   it('narrows the list to teams with a commissioner, or to inactive teams, each choice counting its teams', async () => {
     primeMocks();
 
     renderAdmin('/league/BIGDAWGS/admin/teams');
-    await within(await screen.findByTestId('admin-team-team-1')).findByText('Commissioner');
+    await within(await screen.findByTestId('admin-teams-row-team-1')).findByText('Commissioner');
 
     expect(screen.getByRole('radio', { name: 'All, 3 teams' })).toBeChecked();
     expect(screen.getByTestId('admin-teams-table-row-count')).toHaveTextContent(/^3 teams$/);
     fireEvent.click(screen.getByRole('radio', { name: 'With a commissioner, 1 team' }));
     expect(screen.getByTestId('admin-teams-table-row-count')).toHaveTextContent(/^1 team$/);
-    expect(screen.getByTestId('admin-team-team-1')).toBeInTheDocument();
-    expect(screen.queryByTestId('admin-team-team-2')).not.toBeInTheDocument();
-    expect(screen.queryByTestId('admin-team-team-3')).not.toBeInTheDocument();
+    expect(screen.getByTestId('admin-teams-row-team-1')).toBeInTheDocument();
+    expect(screen.queryByTestId('admin-teams-row-team-2')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('admin-teams-row-team-3')).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('radio', { name: 'Inactive, 1 team' }));
-    expect(screen.getByTestId('admin-team-team-3')).toBeInTheDocument();
-    expect(screen.queryByTestId('admin-team-team-1')).not.toBeInTheDocument();
+    expect(screen.getByTestId('admin-teams-row-team-3')).toBeInTheDocument();
+    expect(screen.queryByTestId('admin-teams-row-team-1')).not.toBeInTheDocument();
   });
 
   it('opens on the inactive teams when a link names them', async () => {
@@ -199,9 +233,9 @@ describe('Commissioner tools › Teams', () => {
 
     renderAdmin('/league/BIGDAWGS/admin/teams?show=inactive');
 
-    expect(await screen.findByTestId('admin-team-team-3')).toBeInTheDocument();
+    expect(await screen.findByTestId('admin-teams-row-team-3')).toBeInTheDocument();
     expect(screen.getByRole('radio', { name: 'Inactive, 1 team' })).toBeChecked();
-    expect(screen.queryByTestId('admin-team-team-1')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('admin-teams-row-team-1')).not.toBeInTheDocument();
   });
 
   it('says the members could not be loaded and reads them again on Try again', async () => {
@@ -209,11 +243,11 @@ describe('Commissioner tools › Teams', () => {
     listLeagueSquadsMock.mockReset().mockResolvedValueOnce({ error: { error: { code: 'INTERNAL_ERROR', kind: 'INTERNAL', message: 'down' } }, status: 500 });
 
     renderAdmin('/league/BIGDAWGS/admin/teams');
-    expect(await screen.findByText('Members unavailable')).toBeInTheDocument();
+    expect(await screen.findByTestId('admin-teams-error')).toBeInTheDocument();
     listLeagueSquadsMock.mockResolvedValue(apiSuccess(listLeagueSquadsData([memberTeam])));
     await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
 
-    expect(await screen.findByTestId('admin-team-team-2')).toBeInTheDocument();
+    expect(await screen.findByTestId('admin-teams-row-team-2')).toBeInTheDocument();
   });
 
   it('says no one has joined yet when the league has no teams', async () => {
@@ -231,7 +265,7 @@ describe('Commissioner tools › Teams', () => {
     renderAdmin('/league/BIGDAWGS/admin/teams');
     fireEvent.change(await screen.findByTestId('admin-teams-search'), { target: { value: 'Nobody By This Name' } });
 
-    expect(await screen.findByText('No members match.')).toBeInTheDocument();
+    expect(await screen.findByText('No teams match.')).toBeInTheDocument();
   });
 
   it('finds a team by its owner\'s name', async () => {
@@ -241,8 +275,8 @@ describe('Commissioner tools › Teams', () => {
 
     fireEvent.change(await screen.findByTestId('admin-teams-search'), { target: { value: 'Morgan' } });
 
-    expect(await screen.findByTestId('admin-team-team-2')).toBeInTheDocument();
-    expect(screen.queryByTestId('admin-team-team-1')).not.toBeInTheDocument();
+    expect(await screen.findByTestId('admin-teams-row-team-2')).toBeInTheDocument();
+    expect(screen.queryByTestId('admin-teams-row-team-1')).not.toBeInTheDocument();
   });
 
   it('links the Commissioners row of League settings to the team admin list', async () => {
@@ -355,7 +389,7 @@ describe('Commissioner tools › Manage team', () => {
     await waitFor(() => expect(deleteLeagueSquadMock).toHaveBeenCalledWith(
       expect.objectContaining({ path: { id: 'league-1', squadId: 'team-3' } }),
     ));
-    expect(await screen.findByTestId('admin-teams-page')).toBeInTheDocument();
+    expect(await screen.findByTestId('admin-teams')).toBeInTheDocument();
   });
 
   it('re-reads the league context after deleting a team, so the active team count is current', async () => {
@@ -368,7 +402,7 @@ describe('Commissioner tools › Manage team', () => {
     fireEvent.click(await screen.findByTestId('manage-team-delete'));
     fireEvent.click(await screen.findByTestId('my-team-confirm-delete'));
 
-    await screen.findByTestId('admin-teams-page');
+    await screen.findByTestId('admin-teams');
     await waitFor(() => expect(invalidate).toHaveBeenCalledWith(
       expect.objectContaining({ queryKey: leagueContextReadsOfEveryLeague()[0] }),
     ));
@@ -486,7 +520,7 @@ describe('Commissioner tools › Invites', () => {
       </QueryClientProvider>,
     );
 
-    expect(screen.queryByTestId('admin-teams-page')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('admin-teams')).not.toBeInTheDocument();
     expect(screen.queryByTestId('admin-invites-page')).not.toBeInTheDocument();
     expect(listLeagueSquadsMock).not.toHaveBeenCalled();
     expect(listLeagueMembersMock).not.toHaveBeenCalled();

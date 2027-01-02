@@ -187,11 +187,11 @@ test('an owner renames their squad, changes its icon and adds a co-owner by invi
       await expect(owner.getByTestId('my-team-identity')).toContainText(run.renamedSquadName);
 
       await owner.goto(`/league/${run.leagueCode}/teams`);
-      await expect(owner.getByTestId(`league-team-home-link-${squadId}`)).toHaveText(run.renamedSquadName);
+      await expect(owner.getByTestId(`teams-row-${squadId}`).getByRole('link')).toHaveText(run.renamedSquadName);
       // #1842 — the directory's sort is kept in its link: opening one sorted by name, Z to A,
       // shows it sorted that way.
       await owner.goto(`/league/${run.leagueCode}/teams?grid=${encodeURIComponent(JSON.stringify({ s: '-team' }))}`);
-      await expect(owner.getByTestId(`league-team-home-link-${squadId}`)).toHaveText(run.renamedSquadName);
+      await expect(owner.getByTestId(`teams-row-${squadId}`).getByRole('link')).toHaveText(run.renamedSquadName);
       await expect(owner.getByTestId('data-grid-sort-team')).toHaveAttribute('data-sorted', 'desc');
       await owner.goto(`/league/${run.leagueCode}/team`);
     });
@@ -239,7 +239,7 @@ test('an owner renames their squad, changes its icon and adds a co-owner by invi
 
     await test.step('the commissioner inactivates the squad from Commissioner tools', async () => {
       await commissioner.goto(`/league/${run.leagueCode}/admin/teams`);
-      await commissioner.getByTestId(`admin-team-${squadId}`).click();
+      await commissioner.getByTestId(`admin-teams-row-${squadId}`).click();
       await commissioner.getByTestId('manage-team-inactivate').click();
       await submitAndRead(
         commissioner,
@@ -250,7 +250,7 @@ test('an owner renames their squad, changes its icon and adds a co-owner by invi
       await expect(commissioner.getByTestId('manage-team-inactive')).toBeVisible();
 
       await commissioner.goto(`/league/${run.leagueCode}/teams`);
-      await expect(commissioner.getByTestId(`league-team-${squadId}`)).toContainText('Inactive');
+      await expect(commissioner.getByTestId(`teams-row-${squadId}`)).toContainText('Inactive');
     });
 
     await test.step('the root admin deletes the inactive squad, and it is gone from the league', async () => {
@@ -268,12 +268,12 @@ test('an owner renames their squad, changes its icon and adds a co-owner by invi
 
       // Deleting returns the root admin to the team list, and the directory no longer shows it.
       // The squad is this run's own, so its absence is a fact about it and nothing else.
-      await expect(rootAdmin.getByTestId('admin-teams-page')).toBeVisible();
+      await expect(rootAdmin.getByTestId('admin-teams')).toBeVisible();
       await rootAdmin.goto(`/league/${run.leagueCode}/teams`);
       // A positive anchor first, so the absence is never read off a list that has not loaded:
       // the directory has settled once its table shows.
       await expect(rootAdmin.getByTestId('teams-table')).toBeVisible();
-      await expect(rootAdmin.getByTestId(`league-team-home-link-${squadId}`)).toHaveCount(0);
+      await expect(rootAdmin.getByTestId(`teams-row-${squadId}`).getByRole('link')).toHaveCount(0);
 
       const reread = await rootAdmin.request.get(`/api/v1/leagues/${leagueId}/squads/${squadId}`);
       expect(reread.status(), 'the deleted squad re-read').toBe(404);
