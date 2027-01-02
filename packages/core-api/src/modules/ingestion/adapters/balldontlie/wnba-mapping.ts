@@ -78,8 +78,7 @@ export function wnbaPlayoffsSource(client: BalldontlieClient, paths: SeriesLeagu
       (game) => toWnbaPlayoffGame(game, paths.games),
     ),
     async teams() {
-      const page = await client.get(paths.teams, {}, wnbaTeamListSchema);
-      return page.data.map((team) => toWnbaPlayoffTeam(team, paths.teams));
+      return readEachRow(await client.getRows(paths.teams, {}, wnbaTeamListSchema.shape.data.element), (team) => toWnbaPlayoffTeam(team, paths.teams));
     },
     async seeds(season) {
       const page = await client.get(paths.standings, { season }, wnbaStandingListSchema);

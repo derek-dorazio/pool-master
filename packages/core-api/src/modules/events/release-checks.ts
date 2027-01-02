@@ -7,17 +7,15 @@
  */
 
 import {
-  assertNever,
+  type BracketBlocker,
   type CompetitionFormat,
   isWithinAutoReleaseWindow,
   ReleaseCheckHold,
   releaseCheckHoldOf,
   ReleaseCheckKey,
   type ReleaseCheck,
-  type SportNoun,
   type WindowedReleaseCheckKey,
 } from '@poolmaster/shared/domain';
-import { enumLabel, tierLabel } from '@poolmaster/shared/display-strings';
 
 /** What the checks are judged on: the event's admin counts and its release facts. */
 export interface ReleaseCheckInputs {
@@ -33,7 +31,7 @@ export interface ReleaseCheckInputs {
   isPriced: boolean;
   unpricedParticipantCount: number;
   /** What its bracket still lacks; null for an event not played as matches. */
-  bracketBlockers: readonly string[] | null;
+  bracketBlockers: readonly BracketBlocker[] | null;
   contestSetupCount: number;
   /**
    * The active tiered and budget setups that cover one of the event's slots. Only they pick from
@@ -110,36 +108,4 @@ export function failedReleaseChecks(checks: readonly ReleaseCheck[]): ReleaseChe
 /** The failed checks that refuse a root admin's release: those that hold every release. */
 export function manualReleaseBlockers(checks: readonly ReleaseCheck[]): ReleaseCheck[] {
   return failedReleaseChecks(checks).filter((each) => each.holds === ReleaseCheckHold.EVERY_RELEASE);
-}
-
-/**
- * A failed check in the words a release refusal and the "event still in draft" email use ("its
- * field is not loaded"); a bracket check gives one phrase per thing it lacks.
- */
-export function describeFailedReleaseCheck(check: ReleaseCheck, participant: SportNoun): string[] {
-  switch (check.key) {
-    case ReleaseCheckKey.ROUNDS_SCHEDULED:
-      return ['its rounds are not scheduled'];
-    case ReleaseCheckKey.FIELD_LOADED:
-      return ['its field is not loaded'];
-    case ReleaseCheckKey.TIERS_ASSIGNED:
-      return [`${check.value} active participant(s) have no tier`];
-    case ReleaseCheckKey.TIERS_FILLED:
-      return check.value.map((tierNumber) => `${tierLabel(tierNumber)} has no ${participant.many}`);
-    case ReleaseCheckKey.PRICES_ASSIGNED:
-      return check.value === null ? ['its prices have not been assigned'] : [`${check.value} active participant(s) have no price`];
-    case ReleaseCheckKey.BRACKET_COMPLETE:
-      return check.value;
-    case ReleaseCheckKey.SEATS_FILLED:
-      return [
-        ...(check.value.emptySeats > 0 ? [`${check.value.emptySeats} bracket seat(s) have no team`] : []),
-        ...check.value.unnamedSeedGroups.map((group) => `${group} has no name this season`),
-      ];
-    case ReleaseCheckKey.CONTEST_SETUPS_ON:
-      return ['its sport league has no active contest setup'];
-    case ReleaseCheckKey.FORMAT_SCORED:
-      return [`its provider does not score ${enumLabel('CompetitionFormat', check.value).toLowerCase()}`];
-    default:
-      return assertNever(check);
-  }
 }

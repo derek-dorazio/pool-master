@@ -100,6 +100,7 @@ export type SharedEnums = {
   SyncSeasonState: Enums.SyncSeasonState;
   AutoReleaseCheckOutcome: Enums.AutoReleaseCheckOutcome;
   ReleaseCheckKey: Enums.ReleaseCheckKey;
+  BracketBlockerKind: Enums.BracketBlockerKind;
   ReleaseCheckHold: Enums.ReleaseCheckHold;
   SportLeagueSyncHealth: Enums.SportLeagueSyncHealth;
   SportLeagueIssueType: Enums.SportLeagueIssueType;
@@ -193,7 +194,10 @@ export type SharedEnums = {
   BackgroundJobKind: Enums.BackgroundJobKind;
   BackgroundJobStatus: Enums.BackgroundJobStatus;
   BackgroundJobFinalFailure: Enums.BackgroundJobFinalFailure;
-  BackgroundJobItemKind: Enums.BackgroundJobItemKind;
+  JobItemKind: Enums.JobItemKind;
+  BackgroundJobStep: Enums.BackgroundJobStep;
+  JobItemStatus: Enums.JobItemStatus;
+  JobItemsRun: Enums.JobItemsRun;
   BackgroundJobRerunBy: Enums.BackgroundJobRerunBy;
   JobStartedAs: Enums.JobStartedAs;
   JobSchedule: Enums.JobSchedule;
@@ -210,6 +214,7 @@ export type SharedEnums = {
   LeagueSetupStep: Enums.LeagueSetupStep;
   LeagueSetupStepDoneBy: Enums.LeagueSetupStepDoneBy;
   PointsProfileKind: Enums.PointsProfileKind;
+  PointsSource: Enums.PointsSource;
   ChampionshipCounting: Enums.ChampionshipCounting;
   CupContestCount: Enums.CupContestCount;
   KnockoutStanding: Enums.KnockoutStanding;

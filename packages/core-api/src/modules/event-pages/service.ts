@@ -18,6 +18,7 @@ import {
   playerPickLeagueIds,
   eventPageOfferRefusal,
   eventPageOfferStateOf,
+  NEXT_EVENT_PAGES,
   primaryOfferOf,
   ScoringDefinition,
   type EventPageOfferRefusal,
@@ -51,6 +52,12 @@ export interface EventPageOfferView {
 
 /** An offer with its next Season slot, before what its page shows of its rules is read. */
 type PlacedOffer = Omit<EventPageOfferView, 'rulesLimits'>;
+
+/** A page with its placed offers: all that its place among the upcoming pages is worked out from. */
+interface PlacedPage {
+  page: EventPage;
+  offers: PlacedOffer[];
+}
 
 export interface EventPageView {
   page: EventPage;
@@ -157,11 +164,29 @@ export class EventPageService {
    * and an event page's next up show (#1202). With `contestType`, only that type's offers, and only
    * the pages left with one, each dated by its soonest such offer: the Clutch Card page's calendar
    * (#2507). The route's one question (#3136).
-   * Don't use for: one page by its address. Use `getPage`.
+   * Don't use for: one page by its address. Use `getPage`. The few to show a visitor of every sport
+   * as coming up next. Use `listNextPages`.
    */
   async listUpcomingPages(sport?: Sport, contestType?: ContestType): Promise<EventPageView[]> {
     this.logger?.debug({ action: 'eventPages.listUpcoming.enter', sport, contestType }, 'Listing upcoming event pages');
     return upcomingOf(await this.activePageViews(sport, contestType), contestType);
+  }
+
+  /**
+   * The next pages to show a visitor of every sport as coming up: the first `NEXT_EVENT_PAGES` that
+   * `listUpcomingPages` would answer, by the same order, fewer when fewer are coming (#4674). Every
+   * active page's offers are placed, since which slot an offer shows decides its page's place; what
+   * the offers show beyond that is read for these pages only.
+   * Don't use for: every coming page, of one sport or a contest type. Use `listUpcomingPages`.
+   */
+  async listNextPages(): Promise<EventPageView[]> {
+    this.logger?.debug({ action: 'eventPages.listNext.enter' }, 'Listing the next event pages');
+    const pages = await this.pages.findActive();
+    const placed = await this.placeOffers(pages, await this.offeredOffers(pages.map((page) => page.id)));
+    const next = upcomingOf(pages.map((page): PlacedPage => ({ page, offers: placed.filter(({ offer }) => offer.eventPageId === page.id) }))).slice(0, NEXT_EVENT_PAGES);
+    const offers = next.flatMap((each) => each.offers);
+    const shown = this.withRulesLimits(offers, await this.pollRankCountsOf(offers.map(({ offer }) => offer)));
+    return next.map(({ page }) => pageView(page, shown.filter(({ offer }) => offer.eventPageId === page.id)));
   }
 
   /**
@@ -240,10 +265,17 @@ export class EventPageService {
    * Don't use for: only the event each offer is on. Use `placeOffers`.
    */
   private async showOffers(pages: readonly EventPage[], offers: readonly EventPageOffer[]): Promise<EventPageOfferView[]> {
-    const [placed, pollRankCounts] = await Promise.all([
-      this.placeOffers(pages, offers),
-      this.pollSizes.ofLeagues([...new Set(offers.map((offer) => offer.template.sportLeagueId))]),
-    ]);
+    const [placed, pollRankCounts] = await Promise.all([this.placeOffers(pages, offers), this.pollRankCountsOf(offers)]);
+    return this.withRulesLimits(placed, pollRankCounts);
+  }
+
+  /** How many teams the weekly poll of each offer's league ranks, by sport league id. One read for every league. */
+  private pollRankCountsOf(offers: readonly EventPageOffer[]) {
+    return this.pollSizes.ofLeagues([...new Set(offers.map((offer) => offer.template.sportLeagueId))]);
+  }
+
+  /** The placed offers, each with what its league's poll limits its rules to. */
+  private withRulesLimits(placed: readonly PlacedOffer[], pollRankCounts: Awaited<ReturnType<LeaguePollSizes['ofLeagues']>>): EventPageOfferView[] {
     return placed.map((view) => ({
       ...view,
       rulesLimits: contestRulesLimits(this.contestTypeDefinitions.allDefinitions(), pollRankCounts.get(view.offer.template.sportLeagueId) ?? null),
@@ -315,7 +347,7 @@ function pageView(page: EventPage, offers: EventPageOfferView[]): EventPageView 
  * The pages whose primary offer shows a slot coming (with `contestType`, any offer of it), soonest
  * first; an offer whose slot has no date yet sorts after every dated one (#2623).
  */
-function upcomingOf(views: readonly EventPageView[], contestType?: ContestType): EventPageView[] {
+function upcomingOf<P extends PlacedPage>(views: readonly P[], contestType?: ContestType): P[] {
   return views
     .flatMap((view) => {
       const startDate = upcomingStartOf(view, contestType);
@@ -330,7 +362,7 @@ function upcomingOf(views: readonly EventPageView[], contestType?: ContestType):
  * (the soonest of every offer's when listing by contest type), Infinity while none has a date (#2623), so
  * it sorts after every dated page; null for a page with no such offer, which is never upcoming.
  */
-function upcomingStartOf(view: EventPageView, contestType?: ContestType): number | null {
+function upcomingStartOf(view: PlacedPage, contestType?: ContestType): number | null {
   const primary = primaryOfferOf(view.offers);
   const dated = contestType !== undefined ? view.offers : primary === null ? [] : [primary];
   return dated.length === 0 ? null : Math.min(...dated.map(({ nextSlot }) => nextSlot.startDate?.getTime() ?? Infinity));

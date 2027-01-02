@@ -504,7 +504,18 @@ export interface SportLeagueRepository {
    * (`findSettings`, `findAll`).
    */
   findExistingIds(ids: readonly string[]): Promise<string[]>;
+  /**
+   * The id and name of every sport league that is on, in the platform's sport league order (its
+   * sport's display order, then its own, then name): what a league's favorites are chosen from
+   * (#4267). One read. Called by: `LeagueSettingsService`.
+   * Don't use for: the sport leagues whole, or those turned off (`findAll`); what named ids are
+   * called (`findNames`).
+   */
+  findActiveNames(): Promise<SportLeagueName[]>;
 }
+
+/** What a sport league is called (`SportLeagueRepository.findActiveNames`). */
+export type SportLeagueName = Pick<SportLeague, 'id' | 'name'>;
 
 /** A sport league's name and web address (`SportLeagueRepository.findAddresses`). */
 export interface SportLeagueAddress {

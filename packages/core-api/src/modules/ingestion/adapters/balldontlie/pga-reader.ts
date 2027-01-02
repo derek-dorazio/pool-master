@@ -5,8 +5,8 @@
  */
 
 import { SyncWriteSubject, type ProviderTimedStart, type Sport } from '@poolmaster/shared/domain';
-import type { ProviderLiveScores, ProviderParticipant, SportEvent, SportEventDetail } from '../../core/provider-interface';
-import type { FailedSyncRow } from '../../core/sync-write-diagnostics';
+import type { ProviderLiveScores, ProviderParticipant, ProviderSeasonEvents, SportEventDetail } from '../../core/provider-interface';
+import type { FailedSyncRow, FeedRows } from '../../core/sync-write-diagnostics';
 import { BALLDONTLIE_MAX_PER_PAGE, BalldontlieContractError, type BalldontlieClient, type BalldontlieQuery } from './balldontlie-client';
 import {
   PgaCompetitorType,
@@ -33,7 +33,7 @@ import {
 } from './pga-mapping';
 import { participantFeedId } from './participant-feed-id';
 import { vendorEventIdOf } from './vendor-event-id';
-import { failedPlayerRow, fieldsOf, readEachRow, unreadRow } from './vendor-row';
+import { failedPlayerRow, fieldsOf, partlyRead, participantRows, readEachRow, unreadRow } from './vendor-row';
 
 /** The endpoints a tour is read from. */
 export interface TourLeaguePaths {
@@ -63,11 +63,16 @@ export class PgaReader {
 
   /**
    * One season's PGA TOUR tournaments. A tournament whose lifecycle the vendor marks `unknown` is
-   * left out: it cannot be shown with an honest status.
+   * left out: it cannot be shown with an honest status. One that could not be read is a failed row
+   * beside the rest (#4602).
    */
-  async seasonEvents(season: number): Promise<SportEvent[]> {
-    const tournaments = await this.client.getAllPages(this.paths.tournaments, withFormat({ season }), pgaTournamentListSchema);
-    return tournaments.filter(isClassifiedTournament).map((tournament) => toSportEvent(tournament, this.sport, this.paths.tournaments));
+  async seasonEvents(season: number): Promise<ProviderSeasonEvents> {
+    const listed = await this.client.getAllRows(this.paths.tournaments, withFormat({ season }), pgaTournamentListSchema.shape.data.element);
+    const { rows, unread } = partlyRead(readEachRow(
+      { rows: listed.rows.filter(isClassifiedTournament), unread: listed.unread },
+      (tournament) => toSportEvent(tournament, this.sport, this.paths.tournaments),
+    ), this.paths.tournaments);
+    return { rows, failedRows: unread.map((row) => failedPlayerRow(SyncWriteSubject.SPORT_EVENT, row, (raw) => raw)), unreadGames: [] };
   }
 
   /**
@@ -154,13 +159,8 @@ export class PgaReader {
    * Every active golfer the vendor lists for the tour, to add and match the league's participants.
    * Don't use for: who is in a tournament. Use `tournamentDetails`.
    */
-  async players(): Promise<ProviderParticipant[]> {
-    const players = await this.client.getAllPages(
-      this.paths.players,
-      { active: true },
-      pgaPlayerListSchema,
-    );
-    return players.map((player) => toTourParticipant(player, this.sport));
+  async players(): Promise<FeedRows<ProviderParticipant>> {
+    return participantRows(await this.client.getAllRows(this.paths.players, { active: true }, pgaPlayerListSchema.shape.data.element), this.paths.players, (player) => toTourParticipant(player, this.sport));
   }
 
   /** One page of tournaments, for a tournament read by its id. */

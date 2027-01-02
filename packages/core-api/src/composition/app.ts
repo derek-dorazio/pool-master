@@ -200,7 +200,6 @@ import { SeasonAdminService } from '../modules/sport-catalog/season-admin-servic
 import { NewestProviderDocumentReader } from '../modules/ingestion/newest-provider-document';
 import { SampleProviderDocumentReader } from '../modules/ingestion/sample-provider-document';
 import { ProviderIdentityMappingService } from '../modules/ingestion/provider-identity-mapping-service';
-import { settleContestJobHandler } from '../modules/contests/settle-slot-job-requests';
 import { buildPlayerTierSetsJobHandler } from '../modules/events/player-tier-sets-job';
 import { planPreviewEndingJobHandler } from '../modules/notifications/plan-preview-ending-job-handler';
 import { memberJoinedAtOnceJobHandler, memberJoinedNextDayJobHandler } from '../modules/notifications/member-joined-job-handler';
@@ -722,7 +721,7 @@ export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges
   });
   const memberDirectoryService = new MemberDirectoryService(ports.leagueMemberships, ports.users);
   const leaguePlanService = new LeaguePlanService({ now: now, leagues: ports.leagues, planEntitlements, logger: app.log });
-  const leagueSettingsService = new LeagueSettingsService({ emailTemplateDefinitions: ports.emailTemplateDefinitions, leagues: ports.leagues, memberships: ports.leagueMemberships, favorites: ports.leagueFavoriteSportLeagues });
+  const leagueSettingsService = new LeagueSettingsService({ emailTemplateDefinitions: ports.emailTemplateDefinitions, leagues: ports.leagues, memberships: ports.leagueMemberships, favorites: ports.leagueFavoriteSportLeagues, sportLeagues: ports.sportLeagues });
   const leagueEventEmailSettingsService = new LeagueEventEmailSettingsService({
     leagues: ports.leagues,
     favorites: ports.leagueFavoriteSportLeagues,
@@ -1094,8 +1093,10 @@ export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges
     CONTEST_SETTLED_EMAILS: (payload) => contestEmailJobs.contestSettled(payload),
     CONTEST_EVENT_CHANGED_EMAILS: (payload, context) => contestEmailJobs.contestEventChanged(payload, context),
     CONTEST_RESULTS_CORRECTED_EMAILS: (payload) => contestEmailJobs.contestResultsCorrected(payload),
-    SETTLE_SLOT_CONTESTS: (payload) => eventLifecycleService.settleSlotContests(payload),
-    SETTLE_CONTEST: settleContestJobHandler(contestSettlement),
+    SETTLE_SLOT_CONTESTS: {
+      list: (payload) => eventLifecycleService.listSlotContestsToSettle(payload),
+      item: (payload, item, context) => eventLifecycleService.settleSlotContest(payload, item, context),
+    },
     RESETTLE_SLOT_CONTESTS: (payload) => slotResettles.resettleSlotContests(payload),
     RESETTLE_CONTEST: (payload, context) => slotResettles.resettleContest(payload, context),
     CLOSE_RESETTLED_SLOT_FINDINGS: (payload) => slotResettles.closeResettledSlotFindings(payload),
@@ -1308,7 +1309,7 @@ export function composeApp(app: FastifyInstance, owners: Owners, edges: AppEdges
   app.register(platformPointsProfilesModule, { prefix: '/api/v1/points-profiles', platformChampionshipSettingsProfiles: profiles.platformChampionshipSettingsProfiles });
   app.register(championshipYearsAdminModule, { prefix: '/api/v1/championship-years', championshipYearsAdmin: new ChampionshipYearAdminService({ now: now, years: ports.championshipYears, settleSeasons: ports.settleSeasons, contestYears: ports.contestYears, leagues: ports.leagues }) });
   app.register(platformChampionshipProfilesModule, { prefix: '/api/v1/championship-profiles', platformChampionshipSettingsProfiles: profiles.platformChampionshipSettingsProfiles });
-  app.register(eventPagesModule, { prefix: '/api/v1/event-pages', eventPageService, publicBrowserMs: tuning.cache.public.browserMs, eventPageReadCaches: { lists: new ReadCache<KeptRead<EventPageView[]>>(publicReadTtlMs), pages: new ReadCache<KeptRead<EventPageReadView>>(publicReadTtlMs) } });
+  app.register(eventPagesModule, { prefix: '/api/v1/event-pages', eventPageService, publicBrowserMs: tuning.cache.public.browserMs, eventPageReadCaches: { next: new ReadCache<KeptRead<EventPageView[]>>(publicReadTtlMs), lists: new ReadCache<KeptRead<EventPageView[]>>(publicReadTtlMs), pages: new ReadCache<KeptRead<EventPageReadView>>(publicReadTtlMs) } });
   app.register(participantsModule, { prefix: '/api/v1/participants', participantService });
   app.register(platformModule, { prefix: '/api/v1/platform', ingestionConfigService, platformSettingsService, cdn });
   app.register(emailTestModule, { prefix: '/api/v1/platform/email', emailTest });

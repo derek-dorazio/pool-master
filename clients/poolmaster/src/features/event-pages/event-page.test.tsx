@@ -5,7 +5,7 @@ import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { bindApiMocks } from '@/test/msw-api';
 import { EventPage, EventPageAtSportAddress } from './event-page';
-import { championshipWeekendFixture } from './event-page-test-fixtures';
+import { championshipWeekendFixture } from './test/event-page-fixtures';
 
 const { authState, getEventPageMock, getEventPageAtSportAddressMock, listEventPagesMock, listLeaguePlansMock } = vi.hoisted(() => {
   return {
@@ -90,6 +90,15 @@ describe('Event page', () => {
     expect(screen.getByTestId('event-page-offer-nfl-squares-start')).toHaveTextContent('Start with Squares');
     expect(await screen.findByTestId('event-page-note')).toHaveTextContent('Premium free for 6 months');
     expect(screen.getByTestId('event-page-small-print')).toHaveTextContent('Not affiliated with the NFL or any sports league.');
+  });
+
+  it('leads back to How to Play at the event\'s sport, and to all of it, above the title', async () => {
+    getEventPageMock.mockResolvedValue({ data: { eventPage: championshipWeekendFixture(), nextUp: null } });
+    listLeaguePlansMock.mockResolvedValue({ data: { plans: [], previewPeriodMonths: 6, previewPlan: null, paymentsEnabled: false, expansionPrices: {} } });
+    renderPage();
+
+    expect(await screen.findByRole('link', { name: 'Football' })).toHaveAttribute('href', '/how-to-play?sport=football');
+    expect(screen.getByRole('link', { name: 'How to Play' })).toHaveAttribute('href', '/how-to-play');
   });
 
   it('shows no gift chip while the plan list offers no preview', async () => {

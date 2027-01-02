@@ -1,8 +1,9 @@
 import { ChevronDown } from "lucide-react";
-import { useId, useState, type ReactNode, type Ref } from "react";
+import { useContext, useId, useState, type ReactNode, type Ref } from "react";
 import { hasActions, type ActionData } from "./action-data";
 import { ActionSlot } from "./action-slot";
 import { cn } from "./class-names";
+import { RowFocusContext } from "./row-focus";
 
 type ExpandableRowLook = "bar" | "card" | "row";
 
@@ -19,6 +20,9 @@ type ExpandableRowLook = "bar" | "card" | "row";
  *
  * In a list where only some rows have something to open, a row given no `children` is the same bar
  * with no chevron: it cannot be pressed and does not tint.
+ *
+ * Rows that can come and go while the page is open stand in `ExpandableRows`, which keeps the
+ * keyboard's place. What a row opens is outside that list: a row drawn in there is not one of its rows.
  *
  * - Props that matter: `summary`, `label`, `defaultOpen`, or `isOpen` with `onToggle` when the
  *   caller owns it. The summary can hold its own button or link, such as a peek. `actions` are
@@ -70,6 +74,7 @@ export function ExpandableRow({
   | { children?: undefined; label?: undefined }
 )) {
   const [ownIsOpen, setOwnIsOpen] = useState(defaultOpen);
+  const rowFocus = useContext(RowFocusContext);
   const opens = children !== undefined;
   const isOpen = opens && (controlledIsOpen ?? ownIsOpen);
   const panelId = useId();
@@ -81,7 +86,7 @@ export function ExpandableRow({
   };
 
   return (
-    <div data-open={isOpen || undefined} data-testid={testId}>
+    <div data-open={isOpen || undefined} data-testid={testId} {...rowFocus}>
       <div
         className={cn(
           "relative flex items-center gap-3 px-4",
@@ -116,7 +121,7 @@ export function ExpandableRow({
       </div>
       {isOpen ? (
         <div data-testid={testId ? `${testId}-details` : undefined} id={panelId}>
-          {children}
+          <RowFocusContext value={null}>{children}</RowFocusContext>
         </div>
       ) : null}
     </div>

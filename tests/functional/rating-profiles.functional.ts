@@ -1,6 +1,6 @@
-import { getSportLeagueSettings, listPlatformRatingProfiles, listProviderSyncFindings, rerunProviderSyncFindingRatings, updateSportLeague } from '@poolmaster/contract/sdk';
+import { getSportLeagueSettings, listPlatformRatingProfiles, listFindings, rerunProviderSyncFindingRatings, updateSportLeague } from '@poolmaster/contract/sdk';
 import { BackgroundJobType, ProviderSyncFindingKind, ProviderSyncFindingSeverity, Sport } from '@poolmaster/shared/domain';
-import { PlatformRatingProfileListResponseSchema, ProviderSyncFindingListResponseSchema, ProviderSyncFindingResponseSchema, SportLeagueSettingsResponseSchema } from '@poolmaster/shared/dto';
+import { PlatformRatingProfileListResponseSchema, ProviderSyncFindingResponseSchema, SportLeagueSettingsResponseSchema } from '@poolmaster/shared/dto';
 import { buildRegisteredUser, promoteToRootAdmin } from './builders';
 import { cleanupFunctionalData, disconnectFunctionalPrisma, expectFunctionalError, getFunctionalPrisma } from './setup';
 import { deleteTestSportLeagues } from '../support/test-slots';
@@ -9,6 +9,8 @@ import { expectMatchesSchema } from '../support/expect-matches-schema';
 import { insertTestSportLeague } from '../support/test-sport-league';
 import { deleteTestDataLeagues } from '../support/test-data-league';
 import { loadedTeams } from './loaded-teams';
+import { zFindingsListResponse } from '@poolmaster/contract/sdk/schemas';
+import { syncFindingsIn } from '../support/findings-rows';
 
 // The rating profiles (#2028) through the generated SDK: the root admin reads the seeded profile,
 // which nothing can change, a sport league names one, and Re-run on a missing rating history
@@ -72,7 +74,7 @@ describe('SDK Functional: rating profiles, a sport league\'s pick of one, and Re
 
     expect(rerun.response?.status).toBe(200);
     expect(expectMatchesSchema(ProviderSyncFindingResponseSchema, rerun.data).finding).toMatchObject({ participant: team, seasonSlot: null, providerValue: null });
-    const listed = expectMatchesSchema(ProviderSyncFindingListResponseSchema, (await listProviderSyncFindings({ client: c })).data).findings;
+    const listed = syncFindingsIn(expectMatchesSchema(zFindingsListResponse, (await listFindings({ client: c })).data));
     expect(listed.find((finding) => finding.id === historyMissing.id)?.participant).toEqual(team);
     expect(await database.backgroundJob.count({ where: { type: BackgroundJobType.RATE_LEAGUE_PLAYERS, sportLeagueId } })).toBe(1);
     expectFunctionalError(refused, { status: 409, code: 'SYNC_FINDING_ACTION_NOT_OFFERED' });

@@ -54,3 +54,14 @@ export class QueuesJobs<Outcome extends AnyBackgroundJobOutcome = BackgroundJobO
 
 /** What a handler's promise resolves to: how its try ends, alone or with the jobs it queues. */
 export type BackgroundJobAnswer<Outcome extends AnyBackgroundJobOutcome = BackgroundJobOutcome> = BackgroundJobEnd<Outcome> | QueuesJobs<Outcome>;
+
+/**
+ * A failure no retry can fix (#1819), such as a provider whose plan refuses the league: the job is
+ * FAILED on this try rather than tried again later.
+ */
+export class PermanentBackgroundJobError extends Error {
+  constructor(message: string, options?: { cause?: unknown }) {
+    super(message, options);
+    this.name = 'PermanentBackgroundJobError';
+  }
+}

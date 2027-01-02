@@ -8,7 +8,7 @@ import { displayString } from '@poolmaster/contract/display-strings';
 import { bindApiMocks } from '@/test/msw-api';
 import { buildLeague, buildLeagueMembership, listLeaguesData } from '@/features/leagues/test/fixtures';
 import { buildPlanEntitlements } from '@/features/plans/test/fixtures';
-import { championshipWeekendFixture } from './event-page-test-fixtures';
+import { championshipWeekendFixture } from './test/event-page-fixtures';
 import { StartPage } from './start-page';
 
 const { authState, getEventPageAtSportAddressMock, getEventPageMock, getContestOfferingAtSlotMock, listLeaguesMock, mockLogger } = vi.hoisted(() => {

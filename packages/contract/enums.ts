@@ -1637,6 +1637,32 @@ export const AutoReleaseCheckOutcomeOrder = explicitOrder<AutoReleaseCheckOutcom
   [AutoReleaseCheckOutcome.HELD]: 1,
 });
 
+/** What a bracket still lacks before its event can be released (#4630). */
+export const BracketBlockerKind = {
+  /** No bracket is loaded. */
+  NOT_LOADED: 'NOT_LOADED',
+  /** Places that name no team and that no earlier match fills. */
+  EMPTY_PLACES: 'EMPTY_PLACES',
+  /** A reseeded round whose open places differ from the winners still to come into it. */
+  RESEED_OPEN_PLACES: 'RESEED_OPEN_PLACES',
+  /** A seed group entering a reseeded round with an odd number of teams. */
+  RESEED_UNEVEN_GROUP: 'RESEED_UNEVEN_GROUP',
+  /** Active field members of a seated bracket that are on no match. */
+  TEAMS_NOT_PLACED: 'TEAMS_NOT_PLACED',
+  /** Withdrawn field members still on a match. */
+  WITHDRAWN_TEAMS_PLACED: 'WITHDRAWN_TEAMS_PLACED',
+} as const;
+export type BracketBlockerKind = (typeof BracketBlockerKind)[keyof typeof BracketBlockerKind];
+/** Blocker order: the order the bracket service judges them in. */
+export const BracketBlockerKindOrder = explicitOrder<BracketBlockerKind>({
+  [BracketBlockerKind.NOT_LOADED]: 0,
+  [BracketBlockerKind.EMPTY_PLACES]: 1,
+  [BracketBlockerKind.RESEED_OPEN_PLACES]: 2,
+  [BracketBlockerKind.RESEED_UNEVEN_GROUP]: 3,
+  [BracketBlockerKind.TEAMS_NOT_PLACED]: 4,
+  [BracketBlockerKind.WITHDRAWN_TEAMS_PLACED]: 5,
+});
+
 /**
  * Which ready check a DRAFT sport event must pass before it is released for contests (#1823):
  * each is passed or failed on the value it carries (`release-checks.ts`).
@@ -1652,7 +1678,7 @@ export const ReleaseCheckKey = {
   TIERS_FILLED: 'TIERS_FILLED',
   /** Prices are assigned and every active field participant has one. Value: how many have none, or null before prices are assigned. */
   PRICES_ASSIGNED: 'PRICES_ASSIGNED',
-  /** Its bracket is complete. Only an event played as matches has it. Value: what is missing, in words. */
+  /** Its bracket is complete. Only an event played as matches has it. Value: what is missing, as BracketBlockers. */
   BRACKET_COMPLETE: 'BRACKET_COMPLETE',
   /**
    * Every seat of its Season's bracket holds a team, on an event whose postseason has seats (#2182).
@@ -4173,10 +4199,8 @@ export const BackgroundJobType = {
   CONTEST_SETTLED_EMAILS: 'CONTEST_SETTLED_EMAILS',
   /** Queues "New date" or "Event cancelled" (C6, C7) to the league of one contest on the event (#1458). */
   CONTEST_EVENT_CHANGED_EMAILS: 'CONTEST_EVENT_CHANGED_EMAILS',
-  /** Queues a settle job for each contest covering one Season slot that just completed or was cancelled (18.A). */
+  /** Settles every contest covering one Season slot that just completed or was cancelled, each as an item of the job (18.A, #4552). */
   SETTLE_SLOT_CONTESTS: 'SETTLE_SLOT_CONTESTS',
-  /** Settles one contest's finished covered slots, and the contest itself once every one is finished (18.A). */
-  SETTLE_CONTEST: 'SETTLE_CONTEST',
   /** A root admin's Re-settle of one Season slot (18.B): queues a re-settle job for each contest covering it, and the job that closes its findings. */
   RESETTLE_SLOT_CONTESTS: 'RESETTLE_SLOT_CONTESTS',
   /** Settles one contest again on the Season slot a root admin re-settled, and tells its commissioners (18.B). */
@@ -4365,22 +4389,87 @@ export const BackgroundJobStatusOrder = explicitOrder<BackgroundJobStatus>({
 });
 
 /**
+ * Which step a job with items is at (#4552). Such a job has three steps of its own: it lists its
+ * items, its items run, and it closes. Null on a job whose type has no items. Only the job status
+ * owner writes it, and only the one check that says what a job is due for reads it (`jobDueFor`):
+ * a screen reads the job's status.
+ */
+export const BackgroundJobStep = {
+  /** Its items are not listed yet: a try of the job runs its list. */
+  LIST: 'LIST',
+  /** Its items are listed and it waits on them. It holds no slot and no lease. */
+  ITEMS: 'ITEMS',
+  /** It was claimed for its close, the last step it reaches. */
+  CLOSE: 'CLOSE',
+} as const;
+export type BackgroundJobStep = (typeof BackgroundJobStep)[keyof typeof BackgroundJobStep];
+/** The order the values are declared in: the order a job goes through them. */
+export const BackgroundJobStepOrder = explicitOrder<BackgroundJobStep>({
+  [BackgroundJobStep.LIST]: 0,
+  [BackgroundJobStep.ITEMS]: 1,
+  [BackgroundJobStep.CLOSE]: 2,
+});
+
+/**
+ * The status of a job item (#4552): one unit of work of a job, with its own tries and its own end.
+ * Not a sync run's row, which is a line of a run's record and has no status.
+ */
+export const JobItemStatus = {
+  /** Waiting for its run time: first time, after a failed try, or waiting on something not done yet. */
+  QUEUED: 'QUEUED',
+  /** Claimed by a task. */
+  RUNNING: 'RUNNING',
+  /** Its work committed. An item that found nothing to do is done with nothing changed. */
+  SUCCEEDED: 'SUCCEEDED',
+  /** Its tries are spent, or the failure was one no retry can fix. */
+  FAILED: 'FAILED',
+} as const;
+export type JobItemStatus = (typeof JobItemStatus)[keyof typeof JobItemStatus];
+/** The order the values are declared in. */
+export const JobItemStatusOrder = explicitOrder<JobItemStatus>({
+  [JobItemStatus.QUEUED]: 0,
+  [JobItemStatus.RUNNING]: 1,
+  [JobItemStatus.SUCCEEDED]: 2,
+  [JobItemStatus.FAILED]: 3,
+});
+
+/**
+ * How the claimed items of a job type run (#4552): each job type with claimed items says it once,
+ * on its definition (`BackgroundJobTypeDefinition.itemsRun`).
+ */
+export const JobItemsRun = {
+  /** Any free item slot, on any task, claims the next due item: a slot's contests settle side by side. */
+  TOGETHER: 'TOGETHER',
+  /** One at a time, in the order listed: items that read a provider. Not built yet (#4493). */
+  IN_TURN: 'IN_TURN',
+} as const;
+export type JobItemsRun = (typeof JobItemsRun)[keyof typeof JobItemsRun];
+/** The order the values are declared in. */
+export const JobItemsRunOrder = explicitOrder<JobItemsRun>({
+  [JobItemsRun.TOGETHER]: 0,
+  [JobItemsRun.IN_TURN]: 1,
+});
+
+/**
  * What a job type's items are (#4476): the separate things one job of the type does, each of which
  * can be done or fail on its own. Each job type says it once, on its definition
  * (`BackgroundJobTypeDefinition.items`). A type with items answers the ones that failed as item
  * errors; a type with none cannot.
  */
-export const BackgroundJobItemKind = {
+export const JobItemKind = {
   /** The job does one thing: it is done or it failed, and it answers no item errors. */
   NONE: 'NONE',
-  /** The job's own parts, each committed apart from the others (an `InParts` job): one Season of a league's events. */
+  /** The job's own parts, each committed apart from the others (an `InParts` job): one Season of a league's events. Retires with `InParts` (#4493). */
   PART: 'PART',
+  /** A contest, as a job item (#4552): a row the item slots claim, with its own tries and its own end. */
+  CONTEST: 'CONTEST',
 } as const;
-export type BackgroundJobItemKind = (typeof BackgroundJobItemKind)[keyof typeof BackgroundJobItemKind];
+export type JobItemKind = (typeof JobItemKind)[keyof typeof JobItemKind];
 /** The order the values are declared in. */
-export const BackgroundJobItemKindOrder = explicitOrder<BackgroundJobItemKind>({
-  [BackgroundJobItemKind.NONE]: 0,
-  [BackgroundJobItemKind.PART]: 1,
+export const JobItemKindOrder = explicitOrder<JobItemKind>({
+  [JobItemKind.NONE]: 0,
+  [JobItemKind.PART]: 1,
+  [JobItemKind.CONTEST]: 2,
 });
 
 /**
@@ -4735,6 +4824,20 @@ export const PointsProfileKind = {
 export type PointsProfileKind = (typeof PointsProfileKind)[keyof typeof PointsProfileKind];
 /** No natural order: A to Z by its display strings. */
 export const PointsProfileKindOrder = alphabeticalOrder('PointsProfileKind');
+
+/** Where a league's cup and championship points come from (#4267), in the order a commissioner is offered them. */
+export const PointsSource = {
+  /** A platform points profile the league picked. */
+  PROFILE: 'PROFILE',
+  /** The league's own points for 1st, 2nd and so on. */
+  CUSTOM: 'CUSTOM',
+} as const;
+export type PointsSource = (typeof PointsSource)[keyof typeof PointsSource];
+
+export const PointsSourceOrder = explicitOrder<PointsSource>({
+  [PointsSource.PROFILE]: 0,
+  [PointsSource.CUSTOM]: 1,
+});
 
 /**
  * Which finishes a league championship counts (#2035). ALL_FINISHES: every contest's.

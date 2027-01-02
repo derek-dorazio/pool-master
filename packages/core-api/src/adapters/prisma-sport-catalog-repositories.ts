@@ -90,6 +90,7 @@ import type {
   SportLeagueEdit,
   SportLeagueSyncProvidersWrite,
   SportLeagueAddress,
+  SportLeagueName,
   SportRepository,
   ValuedSlot,
   EventSlotStartTiming,
@@ -507,6 +508,10 @@ export class PrismaSportLeagueRepository implements SportLeagueRepository {
     if (ids.length === 0) return [];
     const rows = await this.prisma.sportLeague.findMany({ where: { id: { in: [...new Set(ids)] } }, select: { id: true } });
     return rows.map((row) => row.id);
+  }
+
+  async findActiveNames(): Promise<SportLeagueName[]> {
+    return this.prisma.sportLeague.findMany({ where: { isActive: true }, select: { id: true, name: true }, orderBy: SPORT_LEAGUE_ORDER });
   }
 }
 

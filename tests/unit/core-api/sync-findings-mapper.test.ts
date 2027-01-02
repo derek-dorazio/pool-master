@@ -214,28 +214,32 @@ describe('toFindingsRowDto (#3309)', () => {
   const JOB_ID = '00000000-0000-4000-8000-000000000031';
 
   it('maps a sync finding row with its finding and no failed job, and a failed job row with its Activity row and no finding, both passing the contract schema', () => {
-    const syncRow = toFindingsRowDto({ source: FindingsRowSource.SYNC_FINDING, severity: ProviderSyncFindingSeverity.WARNING, needsAction: true, at: AT, finding: { finding: finding(), actions: providerSyncFindingActions(finding()), kickoffGame: null, slotStart: null, resettleQueuedAt: null } });
+    const syncRow = toFindingsRowDto({ rowId: finding().id, status: ProviderSyncFindingStatus.OPEN, sportLeague: finding().sportLeague, sportEvent: null, source: FindingsRowSource.SYNC_FINDING, severity: ProviderSyncFindingSeverity.WARNING, needsAction: true, at: AT, finding: { finding: finding(), actions: providerSyncFindingActions(finding()), kickoffGame: null, slotStart: null, resettleQueuedAt: null } });
     const jobRow = toFindingsRowDto({
-      source: FindingsRowSource.FAILED_JOB, severity: ProviderSyncFindingSeverity.ERROR, needsAction: true, at: AT,
+      rowId: JOB_ID, status: ProviderSyncFindingStatus.OPEN, sportLeague: null, sportEvent: { id: EVENT_ID, name: 'Week 3', weekName: null }, source: FindingsRowSource.FAILED_JOB, severity: ProviderSyncFindingSeverity.ERROR, needsAction: true, at: AT,
       failedJob: {
         job: { id: JOB_ID, type: BackgroundJobType.RECHECK_REMINDERS, payload: { of: 'ALL_CONTESTS' }, status: BackgroundJobStatus.FAILED, runAt: AT, attempts: 4, itemErrorCount: 0, trigger: JobTrigger.SYSTEM, startedAs: JobStartedAs.FOLLOW_UP, createdAt: AT, completedAt: AT, lastError: 'connection lost' },
         kind: BackgroundJobKind.EMAIL,
-        syncRunIds: [], sportLeague: null, sportEvent: null, canRetry: true, canClose: true,
+        syncRunIds: [], sportLeague: null, sportEvent: null, waitingUntil: null, canRetry: true, canClose: true,
       },
     });
 
     expect([syncRow.source, syncRow.finding?.id, syncRow.failedJob, syncRow.at]).toEqual([FindingsRowSource.SYNC_FINDING, finding().id, null, AT.toISOString()]);
     expect([jobRow.source, jobRow.finding, jobRow.failedJob?.id, jobRow.failedJob?.canClose, jobRow.severity]).toEqual([FindingsRowSource.FAILED_JOB, null, JOB_ID, true, ProviderSyncFindingSeverity.ERROR]);
+    expect([syncRow.rowId, syncRow.sportLeague, syncRow.sportEvent]).toEqual([finding().id, { id: finding().sportLeague.id, name: 'PGA TOUR' }, null]);
+    expect([jobRow.rowId, jobRow.status, jobRow.sportLeague, jobRow.sportEvent]).toEqual([JOB_ID, ProviderSyncFindingStatus.OPEN, null, { id: EVENT_ID, name: 'Week 3', weekName: null }]);
     expect(zFindingsListResponse.safeParse({ rows: [syncRow, jobRow] }).success).toBe(true);
   });
 
   it('maps a failed email row with its kind, how many failed and the newest error, and no finding or failed job, passing the contract schema (#4595)', () => {
     const row = toFindingsRowDto({
+      rowId: EmailTemplateKey.CONTEST_RESULTS, status: ProviderSyncFindingStatus.OPEN, sportLeague: null, sportEvent: null,
       source: FindingsRowSource.FAILED_EMAIL, severity: ProviderSyncFindingSeverity.ERROR, needsAction: true, at: AT,
       failedEmail: { templateKey: EmailTemplateKey.CONTEST_RESULTS, failedCount: 200, newestQueuedAt: AT, newestError: 'Access denied' },
     });
 
     expect(row).toEqual({
+      rowId: EmailTemplateKey.CONTEST_RESULTS, status: ProviderSyncFindingStatus.OPEN, sportLeague: null, sportEvent: null,
       source: FindingsRowSource.FAILED_EMAIL, severity: ProviderSyncFindingSeverity.ERROR, needsAction: true, at: AT.toISOString(),
       finding: null, failedJob: null, overrideRow: null,
       failedEmail: { templateKey: EmailTemplateKey.CONTEST_RESULTS, failedCount: 200, newestError: 'Access denied' },

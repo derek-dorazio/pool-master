@@ -480,6 +480,7 @@ export function fakeSportLeagueRepo(overrides: Partial<SportLeagueRepository> = 
     findAddresses: jest.fn().mockResolvedValue(new Map()),
     findMappingIdsSyncing: many(),
     findExistingIds: many(),
+    findActiveNames: many(),
     ...overrides,
   };
 }
@@ -678,7 +679,7 @@ export function fakeContestRepo(overrides: Partial<ContestRepository> = {}): Con
     findLiveIdsOnEvent: many(),
     findSquaresOnGames: many(),
     countCancellationReach: jest.fn().mockResolvedValue({ pickContestCount: 0, pickCount: 0, squaresContestCount: 0 }),
-    findIdsCoveringSeasonSlot: many(),
+    findCoveringSeasonSlot: many(),
     countCoveringSeasonSlot: jest.fn().mockResolvedValue({ contests: 0, leagues: 0 }),
     countOnEvent: jest.fn().mockResolvedValue({ contests: 0, leagues: 0 }),
     countFinishingWithSeasonSlot: jest.fn().mockResolvedValue({ settles: { contests: 0, leagues: 0 }, finishes: { contests: 0, leagues: 0 } }),

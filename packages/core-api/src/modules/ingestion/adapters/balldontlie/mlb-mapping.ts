@@ -71,8 +71,8 @@ export function mlbPostseasonSource(client: BalldontlieClient, paths: SeriesLeag
       (game) => toMlbPlayoffGame(game, paths.games),
     ),
     async teams() {
-      const page = await client.get(paths.teams, {}, mlbTeamListSchema);
-      return page.data.filter(isMlbClub).map((team) => toMlbPlayoffTeam(team, paths.teams));
+      const { rows, unread } = await client.getRows(paths.teams, {}, mlbTeamListSchema.shape.data.element);
+      return readEachRow({ rows: rows.filter(isMlbClub), unread }, (team) => toMlbPlayoffTeam(team, paths.teams));
     },
     // The vendor states an MLB player's position code in `position`, and a club's full name in `display_name`.
     roster: () => readRoster(client, paths.activePlayers, {}, mlbPlayerListSchema, (player) => ({

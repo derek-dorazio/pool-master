@@ -1,9 +1,10 @@
 import { displayString } from '@poolmaster/contract/display-strings';
 import { useEffect, useId, useImperativeHandle, useLayoutEffect, useRef, useState, type ReactNode, type Ref } from "react";
+import { useNavigate } from "react-router";
 import type { z } from "zod";
 import type { WriteRequest } from "@/lib/api-writes";
 import { DialogActions } from "./dialog-actions";
-import { useFormEngine, type FormFieldBuilder, type FormFieldEntry, type FormOf, type FormSchema, type FormStart, type FormValues } from "./form";
+import { useFormEngine, type FormFieldEntry, type FormOf, type FormSchema, type FormStart } from "./form";
 import { RefusableFields } from "./form-refusal";
 import { Modal, ModalFooter } from "./modal-templates";
 import { ReadStates } from "./read-states";
@@ -29,10 +30,10 @@ type PlainFormDialogProps<Schema extends FormSchema, TAnswer, TRequest extends W
 type EachWithout<TProps, TKey extends PropertyKey> = TProps extends unknown ? Omit<TProps, TKey> : never;
 
 /** A dialog that reads what the form offers when it opens: what the form takes is then a function of the data. */
-type ReadingFormDialogProps<Schema extends FormSchema, TAnswer, TRequest extends WriteRequest, TReads extends Reads> = FormDialogFrame & EachWithout<FormOf<Schema, TAnswer, TRequest>, "fields" | "request" | "values"> & {
+type ReadingFormDialogProps<Schema extends FormSchema, TAnswer, TRequest extends WriteRequest, TReads extends Reads> = FormDialogFrame & EachWithout<Extract<FormOf<Schema, TAnswer, TRequest>, { goes?: undefined }>, "fields" | "request" | "values"> & {
   /** One read's generated query options, or several by name. They run only while the dialog is open. */
   reads: TReads;
-  fields: (field: FormFieldBuilder<FormValues<Schema>>, data: ReadsData<TReads>) => readonly FormFieldEntry[];
+  fields: (field: Parameters<FormOf<Schema, TAnswer, TRequest>["fields"]>[0], data: ReadsData<TReads>) => readonly FormFieldEntry[];
   /** What the form starts from, as the read states it. It places what the read answered, and decides nothing. */
   values: (data: ReadsData<TReads>) => FormStart<Schema>;
   request: (values: z.output<Schema>, data: ReadsData<TReads>) => TRequest;
@@ -77,8 +78,10 @@ type FormDialogProps<Schema extends FormSchema, TAnswer, TRequest extends WriteR
  *     schema's, in cents. A screen converts nothing.
  *   - `select`: one of a list, as a drop-down.
  *   - `choice`: one of a few, all on show: segments, or `look: "cards"`. An option may be
- *     refused, with the API's `refusal`.
+ *     refused, with the API's `refusal`, and may carry `sets`, one more key it fills in, for one
+ *     list that picks a case of the request and its value (each points profile, then Custom).
  *   - `numbers`: a few whole numbers in one box, separated by commas.
+ *   - `lines`: a list of short texts, one a line; a refused entry is named. Not for numbers or people's emails.
  *   - `checks`: any number of a list, a tick each. An option may be `locked` with the API's
  *     reason.
  *   - `yesNo`: one yes or no saved with the form, as a checkbox. Not when it takes effect at once:
@@ -101,6 +104,10 @@ type FormDialogProps<Schema extends FormSchema, TAnswer, TRequest extends WriteR
  *   answer with the keyboard on its first field, and no later answer touches it: the dialog closes
  *   after a save, so the next opening reads again. Not for something the page already holds, nor
  *   for a dialog that only shows a read (`ReadOnlyDetailModal`).
+ * - A request that is one of several shapes is given as it is generated, a union. The form draws,
+ *   checks and sends only the fields of the shape its values are in, and reads "(optional)" and
+ *   "is required" from it. The screen gives no `shownWhen` and no rule for that; `values` names
+ *   every shape's keys. What was typed for another shape is kept until the form closes, never sent.
  * - A refusal's details: a refusal the API says is about one field the form draws is said under
  *   that field (the form reads `refusedFieldOf`, never a code); a step the refusal offers is the
  *   message's one link when the screen gives `offerTo`, its route for the step.
@@ -117,6 +124,10 @@ type FormDialogProps<Schema extends FormSchema, TAnswer, TRequest extends WriteR
  *   never off; while saving, the button spins and every field, Cancel, the X and Escape are held;
  *   refused, it stays open and says why at the top of the form, which takes the keyboard; leaving
  *   with changes asks "Discard your changes?".
+ * - A dialog that only collects what an address needs, and saves nothing, takes `goes` in place
+ *   of `write` and `request`: its button says Continue, the schema's checks run first, and closing
+ *   it asks nothing. Not for a search or a filter, which are not forms, and not when anything is
+ *   written, however small. It needs a router.
  * - A field kind that is missing is raised and added to the builder in `form.tsx` first. It is
  *   never drawn on the screen beside the form.
  */
@@ -153,7 +164,7 @@ function ReadingFormDialog<Schema extends FormSchema, TAnswer, TRequest extends 
           formOf={{
             ...formOf,
             fields: (field) => fields(field, answer.is),
-            request: (checked) => request(checked, answer.is),
+            request: (checked: z.output<Schema>) => request(checked, answer.is),
             values: values(answer.is),
           }}
           onClose={onClose}
@@ -234,14 +245,34 @@ function WaitingForReads<TReads extends Reads>({ actionLabel, failed, loading, o
   );
 }
 
-function FormInDialog<Schema extends FormSchema, TAnswer, TRequest extends WriteRequest>({ formOf, hold, onBusy, onClose, refusal, takesKeyboard = false }: HeldBy & {
+type FormInDialogProps<Schema extends FormSchema, TAnswer, TRequest extends WriteRequest> = HeldBy & {
   formOf: FormOf<Schema, TAnswer, TRequest>;
   onClose: () => void;
   refusal: StatedRefusal | null;
   /** The fields arrived after the dialog opened, so the first one takes the keyboard. */
   takesKeyboard?: boolean;
-}) {
-  const engine = useFormEngine(formOf, { onLeft: onClose, onSaved: onClose });
+};
+
+function FormInDialog<Schema extends FormSchema, TAnswer, TRequest extends WriteRequest>(props: FormInDialogProps<Schema, TAnswer, TRequest>) {
+  // Only a dialog that goes needs the router.
+  return props.formOf.goes === undefined ? <OpenForm {...props} /> : <GoingForm {...props} />;
+}
+
+function GoingForm<Schema extends FormSchema, TAnswer, TRequest extends WriteRequest>(props: FormInDialogProps<Schema, TAnswer, TRequest>) {
+  const navigate = useNavigate();
+  return (
+    <OpenForm
+      {...props}
+      onGo={(address) => {
+        props.onClose();
+        void navigate(address);
+      }}
+    />
+  );
+}
+
+function OpenForm<Schema extends FormSchema, TAnswer, TRequest extends WriteRequest>({ formOf, hold, onBusy, onClose, onGo, refusal, takesKeyboard = false }: FormInDialogProps<Schema, TAnswer, TRequest> & { onGo?: (address: string) => void }) {
+  const engine = useFormEngine(formOf, { onGo, onLeft: onClose, onSaved: onClose });
   const reasonId = `${formOf.testId}-save-reason`;
   const { isBusy } = engine;
   useImperativeHandle(hold, () => ({ leave: engine.leave }));

@@ -226,6 +226,18 @@ describe('the roster sync', () => {
       return { run: () => run(league.id), listing, nameOf, overrideOf, flagged, remove };
     }
 
+    it('refuses a note sent with only a short name, which no override records, with 422 ADMIN_OVERRIDE_NOTE_UNUSED, saving neither (#4653)', async () => {
+      const { league } = await rosteredLeague();
+      const prisma = getPrisma();
+      const team = await prisma.sportLeagueParticipant.findFirstOrThrow({ where: { sportLeagueId: league.id }, select: { id: true, shortName: true } });
+      const rootAdmin = await createTestUser({ isRootAdmin: true });
+
+      const noted = await getApp().inject({ method: 'PATCH', url: `/api/v1/participants/${team.id}`, headers: rootAdmin.headers, payload: { shortName: 'KC2', note: 'The name the club uses.' } });
+
+      expect([noted.statusCode, zErrorEnvelope.parse(noted.json()).error.code]).toEqual([422, 'ADMIN_OVERRIDE_NOTE_UNUSED']);
+      await expect(prisma.sportLeagueParticipant.findUniqueOrThrow({ where: { id: team.id }, select: { shortName: true } })).resolves.toEqual({ shortName: team.shortName });
+    });
+
     it('[by-admin] removes the correction holding the roster\'s name by writing that name now, as the feed\'s, closing it as released with its finding', async () => {
       const { run, nameOf, overrideOf, flagged, remove } = await correctedPlayer();
       await run();

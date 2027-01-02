@@ -853,7 +853,7 @@ describe('Championships › Points race', () => {
     fireEvent.click(await screen.findByTestId('championships-tab-race'));
 
     expect(await screen.findByTestId('points-race')).toBeInTheDocument();
-    expect(screen.getByTestId('location')).toHaveTextContent('/league/BIGDAWGS/championships/2026/race/cups/cup-pga');
+    await waitFor(() => expect(screen.getByTestId('location')).toHaveTextContent('/league/BIGDAWGS/championships/2026/race/cups/cup-pga'));
     const picker = await screen.findByTestId('cup-picker');
     expect(within(picker).getAllByRole('option').map((option) => option.textContent)).toEqual(['PGA Tour Season Cup', 'NFL Season Cup']);
     expect(picker).toHaveDisplayValue('PGA Tour Season Cup');

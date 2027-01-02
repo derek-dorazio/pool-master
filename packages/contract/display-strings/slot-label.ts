@@ -31,21 +31,41 @@ export function testSlotName(slot: SlotLabelSource & { readonly label: string | 
   return slot.label === null ? name : displayString('word.testSlotLabel', { name, label: slot.label });
 }
 
+/** What one round is called from: its number, and the slot that names it where one does. */
+export type RoundLabelSource = { readonly roundNumber: number; readonly slot: SlotLabelSource | null };
+
+/** A round's name: its slot's, else "Round N". */
+export function roundSourceLabel(round: RoundLabelSource): string {
+  return round.slot === null ? displayString('word.roundNumber', { n: round.roundNumber }) : slotLabel(round.slot);
+}
+
 /**
- * What each of an event's rounds is called (#2006), read from any of its rounds or games: the
- * label of the slot it is played in, where it is the slot's only round. Rounds that share a slot
- * (a golf tournament's four) and a round number none of them carries read "Round N".
+ * What names each of an event's rounds (#2006), read from any of its rounds or games: the slot it
+ * is played in, where it is the slot's only round. Rounds that share a slot (a golf tournament's
+ * four) and a round number none of them carries have none. The facts the API sends where the words
+ * are made by its reader (#4630).
  */
-export function roundLabels(
+export function roundLabelSources(
   rounds: ReadonlyArray<{ readonly roundNumber: number; readonly slot: SlotLabelSource & { readonly seasonSlotId: string } }>,
-): (roundNumber: number) => string {
+): (roundNumber: number) => RoundLabelSource {
   const slotOf = new Map(rounds.map((round) => [round.roundNumber, round.slot]));
   const roundsPerSlot = new Map<string, number>();
   for (const slot of slotOf.values()) roundsPerSlot.set(slot.seasonSlotId, (roundsPerSlot.get(slot.seasonSlotId) ?? 0) + 1);
   return (roundNumber) => {
     const slot = slotOf.get(roundNumber);
-    return slot === undefined || (roundsPerSlot.get(slot.seasonSlotId) ?? 0) > 1
-      ? displayString('word.roundNumber', { n: roundNumber })
-      : slotLabel(slot);
+    return {
+      roundNumber,
+      slot: slot === undefined || (roundsPerSlot.get(slot.seasonSlotId) ?? 0) > 1
+        ? null
+        : { name: slot.name, slotKind: slot.slotKind, weekNumber: slot.weekNumber },
+    };
   };
+}
+
+/** What each of an event's rounds is called (`roundLabelSources`, in words). */
+export function roundLabels(
+  rounds: Parameters<typeof roundLabelSources>[0],
+): (roundNumber: number) => string {
+  const sourceOf = roundLabelSources(rounds);
+  return (roundNumber) => roundSourceLabel(sourceOf(roundNumber));
 }

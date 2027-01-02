@@ -103,6 +103,8 @@ export interface SportLeagueParticipantOverview {
   /** When a sync last saw it in the feed; null when none has. */
   lastInFeedAt: Date | null;
   addedBy: ParticipantAddedBy;
+  /** Whether a root admin's correction of it keeps a note (`participantCorrectionTakesNote`). */
+  correctionTakesNote: boolean;
   createdAt: Date;
   /** A player's team and position in the league's current Season, from their roster row (#2025); null for a team and a player on none. */
   roster: {
@@ -216,4 +218,12 @@ export interface SportLeagueConference {
  */
 export function participantAddedByOf(hasProviderMapping: boolean): ParticipantAddedBy {
   return hasProviderMapping ? ParticipantAddedBy.FEED : ParticipantAddedBy.ADMIN;
+}
+
+/**
+ * Whether a root admin's change of a participant's own facts is held with a note (#4653): only a
+ * correction over a feed is. One added by hand has no override to keep a note on.
+ */
+export function participantCorrectionTakesNote(addedBy: ParticipantAddedBy): boolean {
+  return addedBy === ParticipantAddedBy.FEED;
 }

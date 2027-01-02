@@ -4,11 +4,11 @@ import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { bindApiMocks } from '@/test/msw-api';
 import { ComingUpRow } from './coming-up-row';
-import { championshipWeekendFixture } from './event-page-test-fixtures';
+import { championshipWeekendFixture } from './test/event-page-fixtures';
 
-const { listEventPagesMock } = vi.hoisted(() => ({ listEventPagesMock: vi.fn() }));
+const { listEventPagesMock, listNextEventPagesMock } = vi.hoisted(() => ({ listEventPagesMock: vi.fn(), listNextEventPagesMock: vi.fn() }));
 
-bindApiMocks({ listEventPages: listEventPagesMock });
+bindApiMocks({ listEventPages: listEventPagesMock, listNextEventPages: listNextEventPagesMock });
 
 /** When the list was answered, and no more to ask. */
 const ANSWERED = { answeredAt: '2027-01-01T12:00:00.000Z', checkAgainAt: null };
@@ -26,6 +26,7 @@ function renderRow(sport?: 'FOOTBALL') {
 
 afterEach(() => {
   listEventPagesMock.mockReset();
+  listNextEventPagesMock.mockReset();
 });
 
 describe('Coming up row', () => {
@@ -47,9 +48,9 @@ describe('Coming up row', () => {
     expect(listEventPagesMock).toHaveBeenCalledWith(expect.objectContaining({ query: { sport: 'FOOTBALL' } }));
   });
 
-  it('shows every sport\'s next three pages, asking for the upcoming pages of every sport', async () => {
+  it('with no sport chosen, asks for the next pages of every sport and shows every one it is given, cutting none', async () => {
     const pages = ['one', 'two', 'three', 'four'].map((slug) => championshipWeekendFixture({ id: `page-${slug}`, urlSegment: slug, path: `/play/football/nfl/${slug}` }));
-    listEventPagesMock.mockResolvedValue({ data: { ...ANSWERED, eventPages: pages } });
+    listNextEventPagesMock.mockResolvedValue({ data: { ...ANSWERED, eventPages: pages } });
     renderRow();
 
     const row = await screen.findByTestId('coming-up');
@@ -57,15 +58,16 @@ describe('Coming up row', () => {
       '/play/football/nfl/one',
       '/play/football/nfl/two',
       '/play/football/nfl/three',
+      '/play/football/nfl/four',
     ]);
-    expect(listEventPagesMock).toHaveBeenCalledWith({});
+    expect(listEventPagesMock).not.toHaveBeenCalled();
   });
 
   it('leaves out a page between seasons, and shows nothing when no page has a slot coming', async () => {
-    listEventPagesMock.mockResolvedValue({ data: { ...ANSWERED, eventPages: [championshipWeekendFixture({ offers: [] })] } });
+    listNextEventPagesMock.mockResolvedValue({ data: { ...ANSWERED, eventPages: [championshipWeekendFixture({ offers: [] })] } });
     renderRow();
 
-    await vi.waitFor(() => expect(listEventPagesMock).toHaveBeenCalled());
+    await vi.waitFor(() => expect(listNextEventPagesMock).toHaveBeenCalled());
     expect(screen.queryByTestId('coming-up')).not.toBeInTheDocument();
   });
 
@@ -78,11 +80,11 @@ describe('Coming up row', () => {
     vi.useFakeTimers({ now: new Date(ANSWERED.answeredAt), shouldAdvanceTime: true });
     try {
       const startDate = '2027-01-01T12:01:00.000Z';
-      listEventPagesMock.mockResolvedValue({ data: { answeredAt: ANSWERED.answeredAt, checkAgainAt: startDate, eventPages: [pageStarting({ startDate, hasStarted: false })] } });
+      listNextEventPagesMock.mockResolvedValue({ data: { answeredAt: ANSWERED.answeredAt, checkAgainAt: startDate, eventPages: [pageStarting({ startDate, hasStarted: false })] } });
       renderRow();
       expect(await screen.findByRole('link')).toHaveAccessibleName(/^1\/1\/2027/);
 
-      listEventPagesMock.mockResolvedValue({ data: { ...ANSWERED, eventPages: [pageStarting({ startDate, hasStarted: true })] } });
+      listNextEventPagesMock.mockResolvedValue({ data: { ...ANSWERED, eventPages: [pageStarting({ startDate, hasStarted: true })] } });
       await act(() => vi.advanceTimersByTimeAsync(61_000));
       expect(screen.getByRole('link')).toHaveAccessibleName(/^Under way/);
     } finally {
@@ -96,7 +98,7 @@ describe('Coming up row', () => {
     ['its date alone once that has come and the API does not say it has started', { startDate: '2026-12-31T18:00:00.000Z', hasStarted: false }, '12/31/2026'],
     ['that the date is to be set while the slot has none', { startDate: null, hasStarted: false }, 'Date to be set'],
   ])('says %s', async (_what, nextSlot, words) => {
-    listEventPagesMock.mockResolvedValue({ data: { ...ANSWERED, eventPages: [pageStarting(nextSlot)] } });
+    listNextEventPagesMock.mockResolvedValue({ data: { ...ANSWERED, eventPages: [pageStarting(nextSlot)] } });
     renderRow();
 
     expect(await screen.findByRole('link')).toHaveAccessibleName(new RegExp(`^${words} Championship Weekend`));

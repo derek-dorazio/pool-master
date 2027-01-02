@@ -65,6 +65,12 @@ export interface EventPageNextSlot {
 }
 
 /**
+ * How many pages a visitor of every sport is shown as coming up next: the owner's choice, held here
+ * so that the read answers exactly that many and no screen cuts a longer list.
+ */
+export const NEXT_EVENT_PAGES = 3;
+
+/**
  * The one of a page's shown offers that heads it, or null when it is not among them: its slots are
  * all over, or the read leaves it out. The one rule for a page's main offer: its dates are the
  * page's, and an event page's main action starts it.

@@ -291,7 +291,7 @@ export interface LeagueSetupFacts {
   hasEmailInvitation: boolean;
   /** Whether a join link was ever made, shared or not. */
   hasJoinLink: boolean;
-  /** Whether the league has a favorite sport league (#2709). */
+  /** Whether the league has a favorite sport league (#2709) that is on; one turned off is kept but not counted (#4267). */
   hasFavorite: boolean;
   /** When a commissioner first saved the championship and cups switches (#2667). */
   championshipsChosenAt: Date | null;
@@ -328,7 +328,9 @@ export interface LeagueFeatureSwitchRepository {
 
 /**
  * A league's favorite sport leagues (#2709): never a restriction, only an order and the event
- * emails' targets. A league with none favors nothing and hears about every sport league.
+ * emails' targets. A league with none favors nothing and hears about every sport league. A favorite
+ * whose sport league is turned off is kept but sleeps (#4267): no read answers it and no save drops
+ * it, and it is a favorite again once the sport league is back on.
  */
 export interface LeagueFavoriteSportLeagueRepository {
   /**
@@ -339,7 +341,10 @@ export interface LeagueFavoriteSportLeagueRepository {
   findByLeague(leagueId: string): Promise<string[]>;
   /** Each league's favorite sport league ids, in one read; a league with none is left out. */
   findByLeagues(leagueIds: readonly string[]): Promise<Map<string, Set<string>>>;
-  /** Replaces the league's favorites whole and sets how its commissioners hear about events, in one transaction. */
+  /**
+   * Replaces the league's favorites among the sport leagues that are on, leaving those turned off as
+   * they are, and sets how its commissioners hear about events, in one transaction.
+   */
   saveEventEmailSettings(leagueId: string, settings: { favoriteSportLeagueIds: readonly string[]; eventEmailDelivery: EventEmailDelivery }): Promise<void>;
 }
 
@@ -1579,14 +1584,15 @@ export interface ContestRepository {
    */
   countCancellationReach(input: { sportEventRoundMatchId: string; gameOneId: string | null; squaresStatuses: readonly Contest['status'][] }): Promise<{ pickContestCount: number; pickCount: number; squaresContestCount: number }>;
   /**
-   * The ids of the contests in any of these statuses that one Season slot runs (18.A), oldest
-   * first: those covering it, but a contest played on one Game (squares), which goes live and
-   * settles with that Game. A finished slot's settle job fans out over them, in one read however
-   * many cover it. None for a slot that does not exist.
+   * The contests in any of these statuses that one Season slot runs (18.A), oldest first, each by
+   * id with its name: those covering it, but a contest played on one Game (squares), which goes
+   * live and settles with that Game. A finished slot's settle job lists them as its items (#4552),
+   * in one read however many cover it. None for a slot that does not exist.
+   * Don't use for: how many there are (`countCoveringSeasonSlot`).
    */
-  findIdsCoveringSeasonSlot(seasonSlotId: string, statuses: readonly Contest['status'][]): Promise<string[]>;
+  findCoveringSeasonSlot(seasonSlotId: string, statuses: readonly Contest['status'][]): Promise<{ id: string; name: string }[]>;
   /**
-   * How many contests `findIdsCoveringSeasonSlot` lists for the slot and statuses, and how many
+   * How many contests `findCoveringSeasonSlot` lists for the slot and statuses, and how many
    * leagues they are in: what a root admin is told a slot's start takes live (#3300). One count,
    * however many cover it.
    * Don't use for: the boards a field row's change moves (`countOnEvent`).
@@ -1599,7 +1605,7 @@ export interface ContestRepository {
    */
   countOnEvent(sportEventId: string, statuses: readonly Contest['status'][]): Promise<ContestReach>;
   /**
-   * What finishing the slot reaches (#3300): `settles`, the contests `findIdsCoveringSeasonSlot`
+   * What finishing the slot reaches (#3300): `settles`, the contests `findCoveringSeasonSlot`
    * lists for it and the leagues they are in, and `finishes`, those of them whose every other
    * covered slot is already over, so they go final with it. Two counts, however many cover it.
    */

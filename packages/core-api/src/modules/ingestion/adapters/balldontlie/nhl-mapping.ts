@@ -104,8 +104,7 @@ export function nhlPlayoffsSource(client: BalldontlieClient, paths: SeriesLeague
       (game) => toNhlPlayoffGame(game, paths.games),
     ),
     async teams() {
-      const teams = await client.getAllPages(paths.teams, {}, nhlTeamListSchema);
-      return teams.map((team) => toNhlPlayoffTeam(team, paths.teams));
+      return readEachRow(await client.getAllRows(paths.teams, {}, nhlTeamListSchema.shape.data.element), (team) => toNhlPlayoffTeam(team, paths.teams));
     },
     // Unfiltered, the season list names every team of a player's career, so nearly every veteran
     // would come back with no team stated: a read with no Season is refused, never sent.

@@ -91,12 +91,14 @@ function GameLines({ drawn, isMirrored, mode }: { drawn: BracketDrawnGame; isMir
         mark={line.mark}
         name={team.name}
         opens={opens}
+        reason={line.refusal?.words}
+        reasonIsSpokenElsewhere={mode.kind === 'pick' && line.canPick}
         seed={team.seedNumber}
         testId={mode.kind === 'pick' && line.canPick ? undefined : testId}
       />
     );
     return mode.kind === 'pick' && line.canPick
-      ? <PickChoice isChosen={line.isPicked} key={side} look="line" testId={testId} {...mode.pressOf(game, team)}>{drawnLine}</PickChoice>
+      ? <PickChoice isChosen={line.isPicked} key={side} look="line" refusal={line.refusal} testId={testId} {...mode.pressOf(game, team)}>{drawnLine}</PickChoice>
       : <div key={side}>{drawnLine}</div>;
   });
   const isChoice = mode.kind === 'pick' && drawn.lines.some((line) => line.canPick);

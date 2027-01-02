@@ -8,9 +8,11 @@
  *   list does not show it.
  * - A series' games are numbered and placed only from a list in which every row of that series, or
  *   every row where the series cannot be named, was read.
+ * - A Season's slot takes its dates, and its event, only from a slate in which every game that may be
+ *   its own was read.
  */
 
-import { SyncRowFailureReason, SyncWriteDisposition, SyncWriteSubject, type ProviderCode } from '@poolmaster/shared/domain';
+import { samePlace, SyncRowFailureReason, SyncWriteDisposition, SyncWriteSubject, type ProviderCode, type ProviderPlace } from '@poolmaster/shared/domain';
 import type { ProviderGameTeams } from '@poolmaster/shared/dto';
 import type { FailedSyncRow } from './sync-write-diagnostics';
 
@@ -52,6 +54,16 @@ export function hasUnreadOfPair(unread: readonly UnreadGame[], pair: ProviderGam
 /** Whether a stored id may still be in the provider's list, though no game that read has it: its own row did not read, or one that names no id did not. */
 export function mayStillBeListed(unread: readonly UnreadGame[], providerGameId: string): boolean {
   return unread.some(({ failedRow: { externalId } }) => externalId === undefined || externalId === providerGameId);
+}
+
+/**
+ * Whether a slot its games reach by `place` waits on a slate's unread games, by the place each names
+ * (null where that much of it did not read): one of the slot's own place, or one that may be any
+ * slot's. A slot its games reach by no place (a date window's) waits on every one: which slot an
+ * unread game belongs to is then told by its date and teams, which did not read.
+ */
+export function slotWaitsOnUnread(unreadPlaces: ReadonlyArray<ProviderPlace | null>, place: ProviderPlace | null): boolean {
+  return unreadPlaces.some((unread) => unread === null || place === null || samePlace(unread, place));
 }
 
 /** The FAILED row of a game new to a series that waits (`seriesWaitsOnUnread`). */

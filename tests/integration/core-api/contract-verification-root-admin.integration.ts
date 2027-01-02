@@ -1,3 +1,4 @@
+import { allReadSlate } from '../../support/feed-rows';
 import { backgroundJobTypeDefinitions } from '../../support/background-job-type-definitions';
 import { apiErrorDefinitions } from '../../support/api-error-definitions';
 import { zEventBracketTeamListResponse, zEventFieldTeamListResponse } from '@poolmaster/contract/sdk/schemas';
@@ -102,6 +103,7 @@ import {
 import type {
   ProviderPayloadCaptureSession,
   ProviderPayloadDiagnostics,
+  ProviderSeasonEvents,
   SportDataProvider,
   SportEvent,
   SportEventDetail,
@@ -159,8 +161,8 @@ class OperationalContractProvider implements SportDataProvider {
     return true;
   }
 
-  async getUpcomingEvents(): Promise<SportEvent[]> {
-    return [
+  async getUpcomingEvents(): Promise<ProviderSeasonEvents> {
+    return allReadSlate([
       {
         externalId: 'event-1',
         idKind: ProviderEventIdKind.EVENT,
@@ -174,7 +176,7 @@ class OperationalContractProvider implements SportDataProvider {
         rounds: 4,
         providerSlots: [],
       },
-    ];
+    ]);
   }
 
   async getEventDetails(eventId: string): Promise<SportEventDetail | null> {
@@ -257,18 +259,18 @@ class TourSlateContractProvider extends OperationalContractProvider {
     this.providerCode = SYNCED_PROVIDER_CODE;
   }
 
-  override async getUpcomingEvents(): Promise<SportEvent[]> {
+  override async getUpcomingEvents(): Promise<ProviderSeasonEvents> {
     const event = (externalId: string, name: string, providerLeagueCode: string, day: string): SportEvent => {
       const startDate = new Date(`${day}T12:00:00.000Z`);
       const endDate = new Date(`${day.slice(0, 8)}${String(Number(day.slice(8)) + 3).padStart(2, '0')}T23:00:00.000Z`);
       // A tournament's code is its own id, which the test league's slots map (#2005).
       return { externalId, idKind: ProviderEventIdKind.EVENT, providerCode: this.providerCode, sport: 'GOLF', name, startDate, end: { at: endDate, precision: StartPrecision.DATE_TIME }, rounds: 4, providerSlots: [{ place: vendor(externalId), startsAt: startDate, startsAtPrecision: StartPrecision.DATE_TIME, endsAt: endDate, endsAtPrecision: StartPrecision.DATE_TIME }], providerLeagueCode };
     };
-    return [
+    return allReadSlate([
       event(`${this.tour}-alpha`, `${this.tour} Alpha Open`, 'pga', '2085-03-05'),
       event(`${this.tour}-bravo`, `${this.tour} Bravo Classic`, 'pga', '2085-04-09'),
       event(`${this.tour}-other`, `${this.tour} Other Tour Event`, 'lpga', '2085-05-07'),
-    ];
+    ]);
   }
 }
 

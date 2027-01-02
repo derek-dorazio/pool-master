@@ -204,7 +204,8 @@ export function gamePicksFixture(overrides: Partial<GamePicksResponse> = {}): Ga
     tiebreakerMatchId: null,
     tiebreaker: { kind: 'GAME_TOTAL_POINTS', min: 0, max: 999 },
     tiebreakerValue: null,
-    tiebreakerRefusal: null,
+    // As the API answers it (#4613): no tiebreaker, or picks the caller cannot change, take no guess.
+    tiebreakerRefusal: overrides.tiebreaker === null ? 'NO_TIEBREAKER' : (overrides.canEdit ?? overrides.ownEntry ?? true) ? null : 'PICKS_CLOSED',
     points: 0,
     maxPossiblePoints: 0,
     games,
@@ -358,7 +359,6 @@ export function bracketLeagueContextFixture(): LeagueContextResponse {
       iconKey: 'TROPHY',
       createdAt: '2026-04-15T00:00:00.000Z',
       cupName: 'Big Dawgs Cup',
-      platformPointsProfileId: 'a0000000-0000-4000-8000-000000000001',
       platformChampionshipProfileId: 'b0000000-0000-4000-8000-000000000001',
       hallOfLameVisible: true,
       planEntitlements: buildPlanEntitlements(),

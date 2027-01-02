@@ -7,9 +7,9 @@
  * but the driver list and the events sync reports the league refused.
  */
 
-import type { Sport } from '@poolmaster/shared/domain';
-import type { ProviderLiveScores, ProviderParticipant, SportEvent, SportEventDetail } from '../../core/provider-interface';
-import type { BalldontlieClient } from './balldontlie-client';
+import { SyncWriteSubject, type Sport } from '@poolmaster/shared/domain';
+import type { ProviderLiveScores, ProviderParticipant, ProviderSeasonEvents, SportEventDetail } from '../../core/provider-interface';
+import { BalldontlieContractError, type BalldontlieClient, type VendorRows } from './balldontlie-client';
 import {
   f1DriverListSchema,
   f1DriverStandingListSchema,
@@ -25,6 +25,8 @@ import {
   toF1Event,
   toRaceSessionUpdates,
 } from './f1-mapping';
+import type { FeedRows } from '../../core/sync-write-diagnostics';
+import { everyRow, failedPlayerRow, fieldsOf, partlyRead, participantRows, readEachRow } from './vendor-row';
 
 /** The endpoints a race series is read from: its league's row of the vendor's paths, handed in by the adapter (#2442). */
 export interface RaceLeaguePaths {
@@ -42,12 +44,26 @@ export class F1Reader {
   /**
    * One season's Grand Prix weekends, the season the events sync asks for by its Season's id
    * (#2003): a Formula 1 season is its calendar year. Each weekend carries every session the
-   * vendor lists for it, read in one paged request.
+   * vendor lists for it, read in one paged request. A weekend with a session that could not be read
+   * is set aside with it (#4602): its Rounds are its sessions, so it is made only from all of them.
    */
-  async seasonEvents(season: number): Promise<SportEvent[]> {
-    const events = (await this.client.getAllPages(this.paths.events, { season }, f1EventListSchema)).filter(isSchedulableF1Event);
-    const sessions = await this.sessionsOf(events.map((event) => event.id));
-    return events.map((event) => toF1Event(this.sport, event, sessions.filter((session) => session.event.id === event.id)));
+  async seasonEvents(season: number): Promise<ProviderSeasonEvents> {
+    const { rows, unread } = partlyRead(await this.client.getAllRows(this.paths.events, { season }, f1EventListSchema.shape.data.element), this.paths.events);
+    const events = rows.filter(isSchedulableF1Event);
+    const sessions = await this.sessionRowsOf(events.map((event) => event.id));
+    const issuesOf = new Map<unknown, readonly string[]>(sessions.unread.map(({ raw, issues }) => [fieldsOf(fieldsOf(raw)['event'])['id'], issues]));
+    // A session naming no weekend read may be any weekend's.
+    if (sessions.unread.some(({ raw }) => !events.some((event) => event.id === fieldsOf(fieldsOf(raw)['event'])['id']))) everyRow(sessions, this.paths.sessions);
+    const weekends = readEachRow({ rows: events, unread }, (event) => {
+      const issues = issuesOf.get(event.id);
+      if (issues !== undefined) throw new BalldontlieContractError(this.paths.sessions, issues);
+      return toF1Event(this.sport, event, sessions.rows.filter((session) => session.event.id === event.id));
+    });
+    return {
+      rows: partlyRead(weekends, this.paths.events).rows,
+      failedRows: weekends.unread.map((row) => failedPlayerRow(SyncWriteSubject.SPORT_EVENT, row, (raw) => raw)),
+      unreadGames: [],
+    };
   }
 
   /**
@@ -68,9 +84,8 @@ export class F1Reader {
   }
 
   /** Every driver the vendor lists. */
-  async drivers(): Promise<ProviderParticipant[]> {
-    const drivers = await this.client.getAllPages(this.paths.drivers, {}, f1DriverListSchema);
-    return drivers.map((driver) => toF1Driver(this.sport, driver));
+  async drivers(): Promise<FeedRows<ProviderParticipant>> {
+    return participantRows(await this.client.getAllRows(this.paths.drivers, {}, f1DriverListSchema.shape.data.element), this.paths.drivers, (driver) => toF1Driver(this.sport, driver));
   }
 
   /** Every session of the weekend with each driver's result in it, read in one paged request. */
@@ -83,8 +98,12 @@ export class F1Reader {
   }
 
   private async sessionsOf(eventIds: readonly number[]): Promise<F1Session[]> {
-    if (eventIds.length === 0) return [];
-    return this.client.getAllPages(this.paths.sessions, { 'event_ids[]': [...eventIds] }, f1SessionListSchema);
+    return everyRow(await this.sessionRowsOf(eventIds), this.paths.sessions);
+  }
+
+  private async sessionRowsOf(eventIds: readonly number[]): Promise<VendorRows<F1Session>> {
+    if (eventIds.length === 0) return { rows: [], unread: [] };
+    return this.client.getAllRows(this.paths.sessions, { 'event_ids[]': [...eventIds] }, f1SessionListSchema.shape.data.element);
   }
 
   private async standingsFor(season: number): Promise<F1DriverStanding[]> {

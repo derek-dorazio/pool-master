@@ -19,8 +19,9 @@ const participantSchema = zUpdateParticipantRequest
 /**
  * Edits one participant on a league's Participants list: name, short name, country and rank.
  * The API writes a hand-added participant's values as sent, and holds a changed name or country of
- * a fed one as a correction, which it refuses without the note. Only changed values are sent, so a
- * save never overwrites what a sync wrote since the dialog opened.
+ * a fed one as a correction, which it refuses without the note. The note field is drawn only where
+ * the row says a correction takes one. Only changed values are sent, so a save never overwrites
+ * what a sync wrote since the dialog opened.
  */
 export function LeagueParticipantDialog({ onClose, participantId, sportLeagueId }: { onClose: () => void; participantId: string; sportLeagueId: string }) {
   const { data: participant } = useQuery({
@@ -37,10 +38,11 @@ export function LeagueParticipantDialog({ onClose, participantId, sportLeagueId 
         field.text('shortName', { label: displayString('page.rootAdmin.leagueParticipantsShortName') }),
         field.text('nationality', { label: displayString('page.rootAdmin.leagueParticipantsCountry') }),
         field.number('ranking', { label: displayString('page.rootAdmin.leagueParticipantsRank') }),
-        field.longText('note', {
+        // A note is kept only on a correction, which the row says it takes.
+        ...(participant.correctionTakesNote ? [field.longText('note', {
           label: displayString('page.rootAdmin.leagueParticipantNote'),
           helperText: displayString('page.rootAdmin.leagueParticipantNoteHelp'),
-        }),
+        })] : []),
       ]}
       onClose={onClose}
       open

@@ -10,6 +10,7 @@ import {
   DropdownMenuTriggerSlot,
 } from "./dropdown-menu";
 import { Icon } from "./icon";
+import { useButtonFocus } from "./row-focus";
 import { ActionData, type ActionInMenu, type ActionRun } from "./action-data";
 
 type RowActionsMenuProps = {
@@ -35,16 +36,18 @@ type RowActionsMenuProps = {
  *
  * - Props that matter: `actions`, and `label` naming the row ("Actions for Masters Pool").
  */
-export function RowActionsMenu({ actions, label, testId }: RowActionsMenuProps) {
+export function RowActionsMenu(props: RowActionsMenuProps) {
+  return props.actions.length === 0 ? null : <FilledMenu {...props} />;
+}
+
+/** The "⋯" with something in it: it leaves together with its button. */
+function FilledMenu({ actions, label, testId }: RowActionsMenuProps) {
   const [closes, setCloses] = useState(0);
   // Where each writing row's write stands, by the row's place in the list: told by its runner, which holds the run.
   const [standing, setStanding] = useState<Record<number, { isBusy: boolean; isHeld: boolean } | undefined>>({});
   const runners = useRef(new Map<number, ActionRun>());
   const triggerRef = useRef<HTMLButtonElement>(null);
-
-  if (actions.length === 0) {
-    return null;
-  }
+  useButtonFocus(triggerRef);
 
   const rows = actions.map((action) => ActionData.drawnOf(action));
   // While a row's own write is on its way every row is off: what the others would act on is changing.

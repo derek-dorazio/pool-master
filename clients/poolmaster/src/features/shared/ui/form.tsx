@@ -1,17 +1,19 @@
 import { displayString, enumLabel } from '@poolmaster/contract/display-strings';
-import type { RefusalOffer } from '@poolmaster/contract';
+import type { CodeKind, RefusalOffer } from '@poolmaster/contract';
 import { refusalOfferOf, refusedFieldOf } from '@poolmaster/contract/error-details';
 import { useEffect, useRef, useState, type ReactNode, type ChangeEvent } from "react";
-import { useForm, type DefaultValues, type FieldError, type FieldErrors, type FieldValues, type Path, type PathValue, type Resolver, type UseFormReturn } from "react-hook-form";
+import { useForm, type DefaultValues, type FieldError, type FieldErrors, type FieldValues, type Path, type PathValue, type Resolver } from "react-hook-form";
 import { safeParse, type z } from "zod";
-import { useWaitingGroupOf, useWrite, type ApiWrite, type WriteRequest } from "@/lib/api-writes";
+import { useWaitingGroupOf, useWrite, type ApiWrite, type WriteRequest, nothingWritten } from "@/lib/api-writes";
 import { ApiError } from "@/lib/errors";
 import { getLogger } from "@/lib/logger";
 import { LinkButton } from "./button";
 import { Checkbox, FormField, Input, InputFrame, PasswordInput, Select, Textarea } from "./form-field";
 import { addressesIn } from "./email-addresses";
-import { FormChecks, FormChoice, FormDateTime, FormEmails, FormMoney, FormNumbers, LockedValue, type CheckOption, type ChoiceOption } from "./form-field-kinds";
-import { issueWords, moneyIssueWords } from "./form-issue-words";
+import { FormChecks, FormChoice, FormDateTime, FormEmails, FormLines, FormMoney, FormNumbers, LockedValue, type CheckOption, type ChoiceOption } from "./form-field-kinds";
+import { caseOf, casesOf, type FormSchema } from "./form-cases";
+import { codeRefusedWords, isCodeOfKind, proposedCode } from "./form-code";
+import { issueWords, lineIssueWords, moneyIssueWords } from "./form-issue-words";
 import { FormSection } from "./form-section";
 import { formatMoneyTypedWithMark } from "./format";
 import { CheckButton } from "./frame-buttons";
@@ -37,8 +39,11 @@ import { Tile } from "./tile";
  * - `schema`: the API's own request schema for the write (the generated one, or a `pick` of it).
  *   Every limit, length, range and option list is read from it. A form's schema may reshape, by
  *   picking the fields the form edits, or by requiring one the form always sends where the API
- *   reads its absence as "leave it as it is" (`.required({ name: true })`); it never adds or
- *   changes a limit.
+ *   reads its absence as "leave it as it is" (`.required({ name: true })`), or by `partial()` on a
+ *   field whose blank the form's `request` turns into leaving out an optional part of the request
+ *   (a sync kind left out of its provider league's expected loads), never into a null or a
+ *   default; it never adds or changes a limit. A request that is one of several shapes (a **case**
+ *   each: points from a profile, or typed) is given as it is generated, a union; see *cases* below.
  * - `fields`: the fields as data, each named by a key of that schema, so a field for a value the
  *   write does not take does not compile.
  * - `values`: what the form starts from.
@@ -73,11 +78,22 @@ import { Tile } from "./tile";
  *   the keyboard; the form reads that from the refusal's details and never compares a code. A
  *   step the refusal offers ("See plans") is the one link of the message, to the screen's `offerTo`.
  * - Leaving with changes asks first.
+ * - Where the request has *cases*, the one in force is the one whose one-value keys
+ *   (`pointsSource: "CUSTOM"`) equal what the form holds. Only its fields are drawn, checked and
+ *   sent, and "(optional)", "is required" and every limit are read from it, so a screen gives no
+ *   `shownWhen` and no rule for them. Until the choice that decides it is made, the fields every
+ *   case has are drawn and that choice is asked for. What was typed for another case is kept while
+ *   the form is open, is not a change, and is never sent. `values` names every case's keys.
  */
-export type FormSchema = z.ZodObject;
+export type { FormSchema } from "./form-cases";
 
-/** What a form holds for a schema: every key, with an optional one held as its empty value. */
-export type FormValues<Schema extends FormSchema> = { [Key in keyof z.input<Schema>]-?: Exclude<z.input<Schema>[Key], null | undefined> };
+/** Every key of any case of a request, and what it holds in the cases that have it. */
+type KeyOfAny<Request> = Request extends unknown ? keyof Request : never;
+type HeldInAny<Request, Key extends PropertyKey> = Request extends unknown ? (Key extends keyof Request ? Request[Key] : never) : never;
+/** What a form holds for a schema: every key of every case, with an optional one held as its empty value. */
+export type FormValues<Schema extends FormSchema> = { [Key in KeyOfAny<z.input<Schema>>]: Exclude<HeldInAny<z.input<Schema>, Key>, null | undefined> };
+/** Each case of a request by itself, its keys held as the form holds them. */
+type FormCases<Request> = Request extends unknown ? { [Key in keyof Request]-?: Exclude<Request[Key], null | undefined> } : never;
 /** What a form starts from: its values, where a number not typed yet or a choice not made yet is the empty text, as an empty text is. */
 export type FormStart<Schema extends FormSchema> = Held<FormValues<Schema>>;
 /** Values as the form holds them while they are filled in: a number or a choice may still be the empty text, an item of a list of numbers may be text that is not one, and a yes the API requires may still be a no. */
@@ -163,8 +179,16 @@ function settled<Values, Key extends keyof Values, Field extends Asked<Values, K
  * `email` and `code` are kinds of a text. Both set the keyboard; a `code` also holds capitals,
  * changed as they are typed, so what the box shows is what is sent. The API still owns what is valid.
  */
-type TextLook = "email" | "code";
-type TextField = FieldWords & { kind: "text"; key: string; autoComplete?: string; as?: TextLook };
+type TextLook<From> =
+  | { as?: "email"; codeKind?: undefined; proposedFrom?: undefined }
+  | {
+      as: "code";
+      /** Which of the contract's code rules the field follows. Its request schema must be built from that rule. */
+      codeKind: CodeKind;
+      /** A text field whose words this code is proposed from until the person sets the code themselves. */
+      proposedFrom?: From;
+    };
+type TextField = FieldWords & { kind: "text"; key: string; autoComplete?: string } & TextLook<string>;
 type PasswordField = FieldWords & {
   kind: "password";
   key: string;
@@ -174,15 +198,18 @@ type PasswordField = FieldWords & {
 };
 /** One option of a list, as data: an enum's values with their display strings, or rows from an API read. */
 export type FormOption<Value extends string = string> = { value: Value; label: string };
-type SelectField = FieldWords & { kind: "select"; key: string; options: readonly FormOption[] };
+type SelectField = FieldWords & { kind: "select"; key: string; options: readonly FormOption[]; noChoice?: string };
 type NumberField = FieldWords & { kind: "number"; key: string; min?: number; max?: number };
 type MoneyField = FieldWords & { kind: "money"; key: string };
 type YesNoField = FieldWords & { kind: "yesNo"; key: string };
 type LongTextField = FieldWords & { kind: "longText"; key: string };
+/** The builder's `sets`, as data. */
+type OptionSets = { field: string; value: string | number };
 /** `holdsNumber`: its options' values are a number's digits, and the chosen one is held and sent as the number. */
-type ChoiceField = FieldWords & { kind: "choice"; key: string; options: readonly ChoiceOption[]; look: "compact" | "cards"; holdsNumber: boolean };
+type ChoiceField = FieldWords & { kind: "choice"; key: string; options: readonly (ChoiceOption & { picks: string | number; sets?: OptionSets })[]; look: "compact" | "cards"; holdsNumber: boolean };
 type ChecksField = FieldWords & { kind: "checks"; key: string; options: readonly CheckOption[] };
 type EmailsField = FieldWords & { kind: "emails"; key: string };
+type LinesField = FieldWords & { kind: "lines"; key: string };
 type NumbersField = FieldWords & { kind: "numbers"; key: string };
 type TimeZoneField = FieldWords & { kind: "timeZone"; key: string };
 type DateTimeEntryField = FieldWords & { kind: "dateTime"; key: string; timeZone: string };
@@ -200,7 +227,7 @@ type IconField = {
 };
 
 /** One field of a form, as data. Made only by the builder a frame hands to `fields`. */
-export type FormFieldEntry = TextField | LongTextField | IconField | PasswordField | SelectField | NumberField | MoneyField | YesNoField | ChoiceField | ChecksField | EmailsField | NumbersField | TimeZoneField | DateTimeEntryField;
+export type FormFieldEntry = TextField | LongTextField | IconField | PasswordField | SelectField | NumberField | MoneyField | YesNoField | ChoiceField | ChecksField | EmailsField | NumbersField | LinesField | TimeZoneField | DateTimeEntryField;
 
 /** What a part of a form is headed with: `FormSection`'s own words. */
 type SectionWords = {
@@ -220,7 +247,17 @@ type ChoiceWords<Values, Key extends keyof Values, Value> = Asked<Values, Key> &
   /** A picture for each card, on the cards look. */
   drawPicture?: (value: Value) => ReactNode;
 };
-type TextChoice<Values, Key extends keyof Values> = ChoiceWords<Values, Key, Values[Key] & string> & { options: readonly OptionOf<Values[Key] & string>[] };
+/**
+ * One more key an option fills in as it is chosen: `{ field: "platformPointsProfileId", value:
+ * profile.id }`. Only a key of the case of the request that the option's own value picks.
+ */
+type Sets<Request, Of extends PropertyKey, Value> = Request extends { [Key in Of]: unknown }
+  ? Value extends Request[Of]
+    ? { [Other in Exclude<keyof Request & string, Of>]: Request[Other] extends string | number ? { field: Other; value: Request[Other] } : never }[Exclude<keyof Request & string, Of>]
+    : never
+  : never;
+type TextOption<Request, Key extends PropertyKey, Value> = (OptionOf<Value> & { sets?: undefined }) | (Value extends unknown ? OptionOf<Value> & { sets: Sets<Request, Key, Value> } : never);
+type TextChoice<Values, Key extends keyof Values, Request> = ChoiceWords<Values, Key, Values[Key] & string> & { options: readonly TextOption<Request, Key, Values[Key] & string>[] };
 type NumberChoice<Values, Key extends keyof Values> = ChoiceWords<Values, Key, number> & (
   | {
       /** The range the API read gave for this value, as it was sent. Every whole number in it is offered. */
@@ -234,8 +271,8 @@ type NumberChoice<Values, Key extends keyof Values> = ChoiceWords<Values, Key, n
   | { options: readonly OptionOf<number>[] }
 );
 /** A choice of a text or an enum value, or of a whole number. */
-type ChoiceBuilder<Values> = {
-  <Key extends StringKey<Values>>(key: Key, field: TextChoice<Values, Key>): FormFieldEntry;
+type ChoiceBuilder<Values, Request> = {
+  <Key extends StringKey<Values>>(key: Key, field: TextChoice<Values, Key, Request>): FormFieldEntry;
   <Key extends NumberKey<Values>>(key: Key, field: NumberChoice<Values, Key>): FormFieldEntry;
 };
 
@@ -243,14 +280,19 @@ type ChoiceBuilder<Values> = {
  * Makes a form's fields. Each kind takes the key it edits and its words. A kind that is not here
  * is raised and built here first, never drawn on a screen.
  *
- * - `text`: a name, an email, a code. One line. `as: "email"` and `as: "code"` set the
- *   keyboard; `code` is the `Input`'s even-width letters, and turns what is typed to capitals.
+ * - `text`: a name, an email, a code. One line. `as: "email"` sets the keyboard. `as: "code"` is
+ *   a code of one of the contract's kinds (`codeKind`): the `Input`'s even-width letters, held in
+ *   capitals as typed, and refused in that kind's words. `proposedFrom` names a text field it is
+ *   proposed from until the person sets it; emptied, it follows again.
  * - `password`: a password, with its show and hide button. `confirm` adds the box it is typed
  *   into again; that the two match is the one check the form itself owns, because the second
  *   value is never sent. It is not a precedent: every other check is the API's schema.
  * - `select`: one of a list, as a drop-down. `options` are every value of a contract enum with
  *   its display string, or rows from an API read. A subset or an order that means something is
- *   a fact from the API, never a filter written on the screen.
+ *   a fact from the API, never a filter written on the screen. A field whose value can be cleared
+ *   (the schema takes null) offers "None", as does one that may be left out and opens empty; one
+ *   left out only to mean "unchanged" offers none once it has a value. Give `noChoice` other words
+ *   only where empty means something ("Match my device").
  * - `number`: a whole or decimal number. Its bounds are the schema's; `min` and `max` are given
  *   only where the bound comes from an API read, never as a literal.
  * - `money`: an amount in US dollars. The key holds **cents**, and so do the form's value and what
@@ -264,7 +306,12 @@ type ChoiceBuilder<Values> = {
  *   that holds a number it takes the range an API read gave (`min`, `max`) and `labelOf`, and
  *   offers every whole number in it, or the read's own numbers as `options` where some in between
  *   are not valid; the number is sent as a number. The choice is a value the form sends: one kept
- *   in the page's address, which decides what the page below is, is `ChoiceCards`.
+ *   in the page's address, which decides what the page below is, is `ChoiceCards`. One list that
+ *   picks a case of the request and a value in it gives the option `sets`, that one more key
+ *   ("Standard points", then "Custom": each profile is `{ value: "PROFILE", sets: { field:
+ *   "platformPointsProfileId", value: profile.id } }`). The option is marked when the form holds
+ *   both, and a check or a refusal about either is said under the list. An option that sets
+ *   nothing puts the key back to how the form opened.
  * - `checks`: any number of a list, a tick each; the value is the list of ticked values, in the
  *   options' order. An option may carry `locked`, the API's reason its tick cannot change.
  * - `emails`: many email addresses in one box, an item each. Which are valid is the schema's
@@ -272,6 +319,11 @@ type ChoiceBuilder<Values> = {
  * - `numbers`: a few whole numbers in one box, separated by commas ("5, 3, 1"), sent as a list in
  *   the order typed. The text stays as typed. How many, and which, is the schema's check; the
  *   first item it refuses is named.
+ * - `lines`: a list of short texts a person types or pastes, one a line, sent as a list. Blank
+ *   lines and spaces at the ends are dropped and nothing else is changed. What an entry may be is
+ *   the schema's check on each item, and a refused entry is quoted in the message, so the screen
+ *   gives a label, and help with examples of an entry. Not for numbers (`numbers`) or addresses of
+ *   people (`emails`).
  * - `timeZone`: a time zone, US zones first.
  * - `dateTime`: a date and a time of day. The key holds the **instant**, as the API sends and takes
  *   it (an ISO date and time), and so do the form's value and what it sends; the box shows and
@@ -283,24 +335,25 @@ type ChoiceBuilder<Values> = {
  *
  * Any kind but the icon also takes `helperText` as a function of the form's values, for a line
  * that restates what is being typed, and `shownWhen`, for a field that is there only for some
- * values of another field. `select`, `number`, `money` and `choice` take `proposes`: rows from an API
+ * values of another field (not for a case of the request, which the form reads itself). `select`, `number`, `money` and `choice` take `proposes`: rows from an API
  * read that give another field its value for each value of this one, until the person sets it.
  *
  * - `icon`: one icon out of a set, each drawn by `drawIcon`. A large set gives `opensWith`: the
  *   field then shows the chosen icon and its name, and opens the set beneath when pressed.
  */
-export type FormFieldBuilder<Values> = {
-  text: (key: TextKey<Values>, field: Asked<Values> & { autoComplete?: string; as?: TextLook }) => FormFieldEntry;
+export type FormFieldBuilder<Values, Request = Values> = {
+  text: (key: TextKey<Values>, field: Asked<Values> & { autoComplete?: string } & TextLook<TextKey<Values>>) => FormFieldEntry;
   password: (key: TextKey<Values>, field: Asked<Values> & { autoComplete: "current-password" | "new-password"; confirm?: { label: string } }) => FormFieldEntry;
-  select: <Key extends StringKey<Values>>(key: Key, field: Asked<Values, Key> & { options: readonly FormOption<Values[Key] & string>[] }) => FormFieldEntry;
+  select: <Key extends StringKey<Values>>(key: Key, field: Asked<Values, Key> & { options: readonly FormOption<Values[Key] & string>[]; noChoice?: string }) => FormFieldEntry;
   number: <Key extends NumberKey<Values>>(key: Key, field: Asked<Values, Key> & { min?: number; max?: number }) => FormFieldEntry;
   money: <Key extends NumberKey<Values>>(key: Key, field: Asked<Values, Key>) => FormFieldEntry;
   yesNo: (key: YesNoKey<Values>, field: Asked<Values>) => FormFieldEntry;
   longText: (key: TextKey<Values>, field: Asked<Values>) => FormFieldEntry;
-  choice: ChoiceBuilder<Values>;
+  choice: ChoiceBuilder<Values, Request>;
   checks: <Key extends ListKey<Values>>(key: Key, field: Asked<Values> & { options: readonly (FormOption<Values[Key] extends readonly (infer Item)[] ? Item & string : never> & { locked?: string })[] }) => FormFieldEntry;
   emails: (key: ListKey<Values>, field: Asked<Values>) => FormFieldEntry;
   numbers: (key: NumberListKey<Values>, field: Asked<Values>) => FormFieldEntry;
+  lines: (key: ListKey<Values>, field: Asked<Values>) => FormFieldEntry;
   timeZone: (key: TextKey<Values>, field: Asked<Values>) => FormFieldEntry;
   dateTime: (key: TextKey<Values>, field: Asked<Values> & { timeZone: string }) => FormFieldEntry;
   icon: <Key extends ChoiceKey<Values>>(key: Key, field: {
@@ -317,7 +370,7 @@ export type FormFieldBuilder<Values> = {
  * its how-it-works and a step number. A part whose fields are all hidden is not drawn. A dialog
  * holds a few fields and has no parts, so its builder has no `section`.
  */
-export type FormPageFieldBuilder<Values> = FormFieldBuilder<Values> & {
+export type FormPageFieldBuilder<Values, Request = Values> = FormFieldBuilder<Values, Request> & {
   section: (words: SectionWords, fields: readonly FormFieldEntry[]) => FormSectionEntry;
 };
 
@@ -326,12 +379,19 @@ function wholeNumbers(min: number, max: number): number[] {
   return Array.from({ length: Math.max(0, max - min + 1) }, (_, index) => min + index);
 }
 
+/** A text's kind as one piece, so a code keeps its rule with it. */
+function textLookOf(field: TextLook<string>) {
+  return field.as === "code"
+    ? { as: field.as, codeKind: field.codeKind, proposedFrom: field.proposedFrom }
+    : { as: field.as, codeKind: undefined, proposedFrom: undefined };
+}
+
 /** The builder for a form's values as they stand: a field that follows them is settled against these. */
-function fieldBuilderOf<Values>(values: Values): FormPageFieldBuilder<Values> {
-  function choice<Key extends StringKey<Values>>(key: Key, field: TextChoice<Values, Key>): FormFieldEntry;
+function fieldBuilderOf<Values, Request>(values: Values): FormPageFieldBuilder<Values, Request> {
+  function choice<Key extends StringKey<Values>>(key: Key, field: TextChoice<Values, Key, Request>): FormFieldEntry;
   function choice<Key extends NumberKey<Values>>(key: Key, field: NumberChoice<Values, Key>): FormFieldEntry;
-  function choice<Key extends StringKey<Values> & NumberKey<Values>>(key: Key, field: TextChoice<Values, Key> | NumberChoice<Values, Key>): FormFieldEntry {
-    const options: readonly OptionOf<string | number>[] = field.options ?? wholeNumbers(field.min, field.max).map((value) => ({ value, label: field.labelOf(value) }));
+  function choice<Key extends StringKey<Values> & NumberKey<Values>>(key: Key, field: TextChoice<Values, Key, Request> | NumberChoice<Values, Key>): FormFieldEntry {
+    const options: readonly (OptionOf<string | number> & { sets?: OptionSets })[] = field.options ?? wholeNumbers(field.min, field.max).map((value) => ({ value, label: field.labelOf(value) }));
     const draw = field.drawPicture as ((value: string | number) => ReactNode) | undefined;
     const { help, helperText, label, locked, proposes, shownWhen } = field;
     return {
@@ -340,12 +400,12 @@ function fieldBuilderOf<Values>(values: Values): FormPageFieldBuilder<Values> {
       look: field.look ?? "compact",
       holdsNumber: options.some((option) => typeof option.value === "number"),
       ...settled<Values, Key, Asked<Values, Key>>({ help, helperText, label, locked, proposes, shownWhen }, values),
-      options: options.map((option) => ({ ...option, picture: draw?.(option.value), value: String(option.value) })),
+      options: options.map((option) => ({ ...option, picture: draw?.(option.value), picks: option.value, value: String(option.sets?.value ?? option.value) })),
     };
   }
   return {
     section: (words, fields) => ({ kind: "section", ...words, fields }),
-    text: (key, field) => ({ kind: "text", key, ...settled(field, values) }),
+    text: (key, field) => ({ kind: "text", key, ...settled(field, values), ...textLookOf(field) }),
     password: (key, field) => ({ kind: "password", key, ...settled(field, values) }),
     select: (key, field) => ({ kind: "select", key, ...settled(field, values) }),
     number: (key, field) => ({ kind: "number", key, ...settled(field, values) }),
@@ -360,6 +420,7 @@ function fieldBuilderOf<Values>(values: Values): FormPageFieldBuilder<Values> {
       // Its format is the form's to say, after anything the screen says.
       return { kind: "numbers", key, ...words, helperText: [words.helperText, displayString('page.shared.formNumbersExample')].filter(Boolean).join(" ") };
     },
+    lines: (key, field) => ({ kind: "lines", key, ...settled(field, values) }),
     timeZone: (key, field) => ({ kind: "timeZone", key, ...settled(field, values) }),
     dateTime: (key, { timeZone, ...field }) => ({ kind: "dateTime", key, timeZone, ...settled(field, values) }),
     icon: (key, { drawIcon, options, ...field }) => ({
@@ -372,13 +433,34 @@ function fieldBuilderOf<Values>(values: Values): FormPageFieldBuilder<Values> {
 }
 
 /** What the form dialog takes from a screen. */
-export type FormOf<Schema extends FormSchema, TAnswer, TRequest> = FormParts<Schema, TAnswer, TRequest> & FormMainAction & {
-  fields: (field: FormFieldBuilder<FormValues<Schema>>) => readonly FormFieldEntry[];
+export type FormOf<Schema extends FormSchema, TAnswer, TRequest> = (FormParts<Schema, TAnswer, TRequest> & FormMainAction & { goes?: undefined } | FormGoing<Schema>) & {
+  fields: (field: FormFieldBuilder<FormValues<Schema>, FormCases<z.input<Schema>>>) => readonly FormFieldEntry[];
 };
+
+/** A dialog's form that saves nothing: what was typed only says where to go. */
+type FormGoing<Schema extends FormSchema> = Pick<FormParts<Schema, never, never>, "schema" | "values" | "testId"> & {
+  /**
+   * The address the checked values lead to, built by the app's route builders. Given in place of
+   * `write` and `request`: nothing is sent, so there is nothing to refuse, wait for or ask about.
+   */
+  goes: (values: z.output<Schema>) => string;
+  write?: undefined;
+  request?: undefined;
+  then?: undefined;
+  offerTo?: undefined;
+  check?: undefined;
+  creates?: undefined;
+  submits?: undefined;
+};
+
+/** What the engine runs: a frame's form, which saves with its write or only goes. */
+type FormRun<Schema extends FormSchema, TAnswer, TRequest> = FormPageOf<Schema, TAnswer, TRequest> & { goes?: undefined } | (FormGoing<Schema> & {
+  fields: (field: FormPageFieldBuilder<FormValues<Schema>, FormCases<z.input<Schema>>>) => readonly (FormFieldEntry | FormSectionEntry)[];
+});
 
 /** What the form page takes from a screen: the same, and its fields may stand in titled parts. */
 export type FormPageOf<Schema extends FormSchema, TAnswer, TRequest> = FormParts<Schema, TAnswer, TRequest> & FormMainAction & {
-  fields: (field: FormPageFieldBuilder<FormValues<Schema>>) => readonly (FormFieldEntry | FormSectionEntry)[];
+  fields: (field: FormPageFieldBuilder<FormValues<Schema>, FormCases<z.input<Schema>>>) => readonly (FormFieldEntry | FormSectionEntry)[];
 };
 
 /** What both frames take from a screen, beside the fields. */
@@ -440,14 +522,23 @@ type FormMainAction =
     };
 
 /** Whether the API's schema takes this value for the key. */
-function takes(schema: FormSchema, key: string, value: unknown): boolean {
+function takes(schema: z.ZodObject, key: string, value: unknown): boolean {
   const shape: Readonly<Record<string, z.core.$ZodType | undefined>> = schema.shape;
   const field = shape[key];
   return field !== undefined && safeParse(field, value).success;
 }
 
+/**
+ * Whether a select lists its empty choice. Only a null clears a value: absent in an update means
+ * "not changing this". So the choice is there where the schema takes null, and, where it only lets
+ * the field be left out, while the form opened with nothing chosen, which the box then shows.
+ */
+function offersNoChoice(schema: z.ZodObject, key: string, opened: unknown): boolean {
+  return takes(schema, key, null) || (takes(schema, key, undefined) && textOf(opened) === "");
+}
+
 /** Whether the API takes the write with no value here: absent, or null. */
-function isOptional(schema: FormSchema, key: string): boolean {
+function isOptional(schema: z.ZodObject, key: string): boolean {
   return takes(schema, key, null) || takes(schema, key, undefined);
 }
 
@@ -456,7 +547,7 @@ function isOptional(schema: FormSchema, key: string): boolean {
  * "no value". That is null where the schema takes null, because there absent means "leave it as
  * it is" and the cleared text would be kept; and absent where the schema takes only that.
  */
-function asSent(values: FieldValues, fields: readonly FormFieldEntry[], schema: FormSchema): Record<string, unknown> {
+function asSent(values: FieldValues, fields: readonly FormFieldEntry[], schema: z.ZodObject): Record<string, unknown> {
   const sent: Record<string, unknown> = { ...values };
   for (const field of fields) {
     if (field.kind !== "icon" && field.hidden === true) {
@@ -471,7 +562,7 @@ function asSent(values: FieldValues, fields: readonly FormFieldEntry[], schema: 
       sent[field.key] = listOf(values[field.key]).flatMap(addressesIn).filter((address) => !seen.has(address.toLowerCase()) && seen.add(address.toLowerCase()));
       continue;
     }
-    if (field.kind === "numbers") {
+    if (field.kind === "numbers" || field.kind === "lines") {
       // None typed: an empty list where the schema takes one, else no value, as for a text.
       if (listOf(values[field.key]).length > 0 || takes(schema, field.key, [])) continue;
       sent[field.key] = takes(schema, field.key, null) ? null : undefined;
@@ -485,6 +576,9 @@ function asSent(values: FieldValues, fields: readonly FormFieldEntry[], schema: 
       if (takes(schema, field.key, null)) sent[field.key] = null;
       else sent[field.key] = undefined;
       continue;
+    }
+    if (field.kind === "choice") {
+      for (const key of setBy(field)) if (textOf(values[key]) === "") sent[key] = takes(schema, key, null) ? null : undefined;
     }
     if ((field.kind === "select" || field.kind === "choice" || field.kind === "timeZone") && textOf(values[field.key]) === "") {
       // A choice not made: no value, as for a text. Null where the schema takes it, since absent
@@ -505,10 +599,24 @@ function asSent(values: FieldValues, fields: readonly FormFieldEntry[], schema: 
   return sent;
 }
 
-/** Whether a failed check has a field that can show it: a text field. Anything else is said at the top of the form. */
-function showsItsOwnCheck(fields: readonly FormFieldEntry[], key: string): boolean {
+/** The keys a choice's options fill in beside its own. */
+function setBy(field: ChoiceField): string[] {
+  return [...new Set(field.options.flatMap((option) => (option.sets === undefined ? [] : [option.sets.field])))];
+}
+
+/** The option of a choice the form holds: its own value, and what it sets. */
+function chosenOf(field: ChoiceField, values: FieldValues): ChoiceField["options"][number] | undefined {
+  return field.options.find((option) => option.picks === values[field.key] && (option.sets === undefined || option.sets.value === values[option.sets.field]));
+}
+
+/**
+ * The field that can show a failed check on a key: the one drawn for it, or the choice whose
+ * options fill it in. Anything else is said at the top of the form.
+ */
+function shownBy(fields: readonly FormFieldEntry[], key: string): FormFieldEntry | undefined {
   // A locked value is not the person's to put right, so its failed check is the screen's fault too.
-  return fields.some((field) => field.key === key && field.kind !== "icon" && field.hidden !== true && field.locked === undefined);
+  const live = fields.filter((field) => field.kind !== "icon" && field.hidden !== true && field.locked === undefined);
+  return live.find((field) => field.key === key) ?? live.find((field) => field.kind === "choice" && setBy(field).includes(key));
 }
 
 /** The form's own checks, which no request schema can hold: a bound an API read gave, and a password typed twice. */
@@ -535,39 +643,49 @@ const TYPED_AGAIN_DIFFERS = "typedAgainDiffers";
 
 function resolverOf<Schema extends FormSchema>(schema: Schema, fields: readonly FormFieldEntry[], typedAgain: () => Readonly<Record<string, string>>): Resolver<FormValues<Schema>, unknown, z.output<Schema>> {
   return (values) => {
-    const sent = asSent(values, fields, schema);
-    const checked = schema.safeParse(sent);
+    const inForce = caseOf(schema, values);
+    const sent = asSent(values, fields, inForce.object);
+    const checked = inForce.check(sent);
     const own = ownChecks(sent, fields, typedAgain());
     if (checked.success && Object.keys(own).length === 0) return { values: checked.data, errors: {} };
     const errors: Record<string, FieldError> = {};
     const issues = checked.success ? [] : checked.error.issues;
     for (const issue of issues) {
       // A check on the whole request has no path; it is kept under the empty key.
-      const key = issue.path.length === 0 ? "" : String(issue.path[0]);
+      const about = issue.path.length === 0 ? "" : String(issue.path[0]);
+      const field = shownBy(fields, about);
+      const key = field?.key ?? about;
       if (key in errors) continue;
-      if (!showsItsOwnCheck(fields, key)) {
+      if (field === undefined) {
         errors[key] = { type: issue.code };
         continue;
       }
-      const field = fields.find((each) => each.key === key);
-      const label = field?.label ?? key;
-      const list: unknown = sent[key];
-      if (field?.kind === "emails" && issue.path.length > 1 && Array.isArray(list)) {
+      const { label } = field;
+      const list: unknown = sent[about];
+      if (field.kind === "emails" && issue.path.length > 1 && Array.isArray(list)) {
         // Every address the API's item check refused, named together and marked in the box.
-        const refused = issues.filter((each) => each.path[0] === key && typeof each.path[1] === "number").map((each) => String(list[Number(each.path[1])]));
+        const refused = issues.filter((each) => each.path[0] === about && typeof each.path[1] === "number").map((each) => String(list[Number(each.path[1])]));
         const notValid = [...new Set(refused)];
         errors[key] = { type: EMAILS_NOT_VALID, message: displayString('page.shared.formEmailsNotValid', { addresses: notValid.join(", ") }), types: { [EMAILS_NOT_VALID]: notValid } };
         continue;
       }
-      if (field?.kind === "numbers" && issue.path.length > 1 && Array.isArray(list)) {
+      if (field.kind === "lines" && issue.path.length > 1 && Array.isArray(list)) {
+        // The first entry the API's item check refused is named, and the others counted once each.
+        const refused = new Set(issues.filter((each) => each.path[0] === about && each.path.length > 1).map((each) => each.path[1]));
+        errors[key] = { type: issue.code, message: lineIssueWords(issue, String(list[Number(issue.path[1])]), refused.size - 1) };
+        continue;
+      }
+      if (field.kind === "numbers" && issue.path.length > 1 && Array.isArray(list)) {
         // The first item the API's item check refused, named as it was typed.
         const item = String(list[Number(issue.path[1])]);
         errors[key] = { type: issue.code, message: issue.code === "invalid_type" ? displayString('page.shared.formItemNotWhole', { item }) : issueWords(issue, item, false) };
         continue;
       }
       // An empty box the API refuses is missing whatever its shortest length, as is a yes it requires and has not got.
-      const isMissing = sent[key] === undefined || sent[key] === null || sent[key] === "" || (field?.kind === "yesNo" && sent[key] === false);
-      errors[key] = { type: issue.code, message: (field?.kind === "money" ? moneyIssueWords : issueWords)(issue, label, isMissing) };
+      const isMissing = sent[about] === undefined || sent[about] === null || sent[about] === "" || (field.kind === "yesNo" && sent[about] === false);
+      // A code that does not follow its rule says what a code of its kind may hold.
+      const codeRefused = !isMissing && issue.code === "invalid_format" && field.kind === "text" && field.as === "code";
+      errors[key] = { type: issue.code, message: codeRefused ? codeRefusedWords(field.codeKind, label) : (field.kind === "money" ? moneyIssueWords : issueWords)(issue, label, isMissing) };
     }
     // The API's check on a field is said first; the form's own only where the API had none.
     return { values: {}, errors: { ...own, ...errors } as FieldErrors<FormValues<Schema>> };
@@ -580,6 +698,19 @@ function numberTyped(typed: unknown): unknown {
   const text = typeof typed === "string" ? typed.trim() : "";
   if (text === "") return "";
   return Number.isFinite(Number(text)) ? Number(text) : text;
+}
+
+/** A code field's schema must be built from the rule the field names, or its words and proposals would be another's. */
+function assertCodeFields(schema: FormSchema, fields: readonly FormFieldEntry[]): boolean {
+  for (const field of fields) {
+    if (field.kind !== "text" || field.as !== "code") continue;
+    const shapes: readonly Readonly<Record<string, z.core.$ZodType | undefined>>[] = casesOf(schema).map((each) => each.shape);
+    const described = shapes.flatMap((shape) => shape[field.key] ?? []);
+    if (described.length === 0 || !described.every((each) => isCodeOfKind(each, field.codeKind))) {
+      throw new Error(`The field "${field.key}" is not a ${field.codeKind} code by its request schema.`);
+    }
+  }
+  return true;
 }
 
 /** Turns what is in a code's box to capitals, leaving the caret where the person is typing. */
@@ -607,10 +738,14 @@ function listOf(held: unknown): string[] {
 }
 
 /** A locked field's value in words: an option by its label, a list joined, anything else as typed. */
-function shownValue(field: Exclude<FormFieldEntry, { kind: "icon" }>, held: unknown, preferences: DisplayPreferences): string {
-  if (field.kind === "select" || field.kind === "choice") return field.options.find((option) => option.value === textOf(held))?.label ?? "";
+function shownValue(field: Exclude<FormFieldEntry, { kind: "icon" }>, values: FieldValues, optional: boolean, preferences: DisplayPreferences): string {
+  const held: unknown = values[field.key];
+  // Left empty where the API lets it be: the same words its list offers.
+  if (field.kind === "select" && optional && textOf(held) === "") return field.noChoice ?? displayString('page.shared.formNoChoice');
+  if (field.kind === "choice") return chosenOf(field, values)?.label ?? "";
+  if (field.kind === "select") return field.options.find((option) => option.value === textOf(held))?.label ?? "";
   if (field.kind === "checks") return field.options.filter((option) => listOf(held).includes(option.value)).map((option) => option.label).join(", ");
-  if (field.kind === "emails" || field.kind === "numbers") return listOf(held).join(", ");
+  if (field.kind === "emails" || field.kind === "numbers" || field.kind === "lines") return listOf(held).join(", ");
   if (field.kind === "timeZone") {
     const zones = timeZoneOptions(textOf(held));
     return [...zones.us, ...zones.other].find((zone) => zone.value === held)?.label ?? "";
@@ -629,7 +764,7 @@ function fieldsIn(entries: readonly (FormFieldEntry | FormSectionEntry)[]): Form
 /** How a frame's form ended: saved, or left without saving. */
 type FormEnd = () => void;
 
-export type FormEngine<Schema extends FormSchema> = {
+export type FormEngine = {
   /** The fields, drawn. A frame places this once. */
   fields: ReactNode;
   /** Why the last save was refused, at the top of the form. A frame places this once, above the fields. */
@@ -656,8 +791,8 @@ export type FormEngine<Schema extends FormSchema> = {
   holdKeyboard: () => void;
   /** Puts the keyboard on the first field that takes it, for a frame whose fields arrive after it opened. */
   focusFirstField: () => void;
-  /** For a frame that needs a value as it is typed. */
-  form: UseFormReturn<FormValues<Schema>, unknown, z.output<Schema>>;
+  /** Whether a value of the case in force differs from what the form started from. */
+  isChanged: boolean;
 };
 
 /**
@@ -667,10 +802,15 @@ export type FormEngine<Schema extends FormSchema> = {
  * when they choose to keep editing. `savedValues` is for a frame whose form stays open after a save.
  */
 export function useFormEngine<Schema extends FormSchema, TAnswer, TRequest extends WriteRequest>(
-  { check, creates, fields: fieldsOf, offerTo, request, schema, submits, testId, then, values, write }: FormPageOf<Schema, TAnswer, TRequest>,
-  { onLeft, onSaved, onStayed, savedValues }: { onLeft: FormEnd; onSaved: FormEnd; onStayed?: FormEnd; savedValues?: (answer: TAnswer) => FormStart<Schema> },
-): FormEngine<Schema> {
-  const entriesFor = (held: FormValues<Schema>) => fieldsOf(fieldBuilderOf(held));
+  { check, creates, fields: fieldsOf, goes, offerTo, request, schema, submits, testId, then, values, write: ownWrite }: FormRun<Schema, TAnswer, TRequest>,
+  { onGo, onLeft, onSaved, onStayed, savedValues }: { onGo?: (address: string) => void; onLeft: FormEnd; onSaved: FormEnd; onStayed?: FormEnd; savedValues?: (answer: TAnswer) => FormStart<Schema> },
+): FormEngine {
+  const allFor = (held: FormValues<Schema>) => fieldsOf(fieldBuilderOf<FormValues<Schema>, FormCases<z.input<Schema>>>(held));
+  /** The fields of the case in force: a field for a value that case does not have is not there. */
+  const entriesFor = (held: FormValues<Schema>): (FormFieldEntry | FormSectionEntry)[] => {
+    const { shape } = caseOf(schema, held).object;
+    return allFor(held).flatMap((entry): (FormFieldEntry | FormSectionEntry)[] => (entry.kind === "section" ? [{ ...entry, fields: entry.fields.filter((field) => field.key in shape) }] : entry.key in shape ? [entry] : []));
+  };
   const fieldsFor = (held: FormValues<Schema>) => fieldsIn(entriesFor(held));
   const form = useForm<FormValues<Schema>, unknown, z.output<Schema>>({
     defaultValues: values as DefaultValues<FormValues<Schema>>,
@@ -680,11 +820,16 @@ export function useFormEngine<Schema extends FormSchema, TAnswer, TRequest exten
     resolver: (held, context, options) => resolverOf(schema, fieldsFor(held), () => typedAgain.current)(held, context, options),
   });
   const asHeld = entriesFor(form.getValues());
-  // Only a form with a field that follows its values is drawn again as they change.
-  const entries = fieldsIn(asHeld).some((field) => field.kind !== "icon" && field.live === true) ? entriesFor(form.watch()) : asHeld;
+  // Only a form with a field that follows its values, or a request of several cases, is drawn again as they change.
+  const entries = casesOf(schema).length > 1 || fieldsIn(asHeld).some((field) => field.kind !== "icon" && field.live === true) ? entriesFor(form.watch()) : asHeld;
   const fields = fieldsIn(entries);
+  // Once, as the form is set up: a code field must follow the rule its schema was built from.
+  const [everyField] = useState(() => fieldsIn(allFor(form.getValues())));
+  useState(() => assertCodeFields(schema, everyField));
+  const { object: inForce } = caseOf(schema, form.getValues());
   // The fields the person has set themselves; a proposal never replaces what they chose, even the starting value chosen again.
-  const setByPerson = useRef(new Set<string>());
+  // A code that is proposed and already holds something when the form opens is theirs too.
+  const setByPerson = useRef(new Set<string>(everyField.filter((field) => field.kind === "text" && field.proposedFrom !== undefined && textOf((values as FieldValues)[field.key]) !== "").map((field) => field.key)));
   const proposing = useRef<string | null>(null);
   const fieldsNow = useRef(fields);
   useEffect(() => {
@@ -693,17 +838,26 @@ export function useFormEngine<Schema extends FormSchema, TAnswer, TRequest exten
   useEffect(() => {
     const watching = form.watch((held, { name, type }) => {
       if (name === undefined) return;
+      const now: FieldValues = held;
       // A change the person made, not one the form made for them.
       if (type === "change" || proposing.current !== name) setByPerson.current.add(name);
-      for (const field of fieldsNow.current) {
-        if (field.kind === "icon" || field.key !== name || field.proposes === undefined) continue;
-        const other = field.proposes.field;
-        const row = field.proposes.from.find((each) => each.when === held[name]);
-        if (row === undefined || setByPerson.current.has(other)) continue;
+      const propose = (other: string, value: unknown) => {
         proposing.current = other;
         // A message the old value earned is checked again against the new one.
-        form.setValue(other as Path<FormValues<Schema>>, row.value as PathValue<FormValues<Schema>, Path<FormValues<Schema>>>, { shouldDirty: true, shouldValidate: form.getFieldState(other as Path<FormValues<Schema>>).invalid });
+        form.setValue(other as Path<FormValues<Schema>>, value as PathValue<FormValues<Schema>, Path<FormValues<Schema>>>, { shouldDirty: true, shouldValidate: form.getFieldState(other as Path<FormValues<Schema>>).invalid });
         proposing.current = null;
+      };
+      for (const field of fieldsNow.current) {
+        if (field.kind === "text" && field.proposedFrom !== undefined) {
+          // Emptied by the person, the code is the form's to propose again.
+          if (field.key === name && textOf(now[name]) === "") setByPerson.current.delete(name);
+          if (field.proposedFrom === name && !setByPerson.current.has(field.key)) propose(field.key, proposedCode(textOf(now[name]), field.codeKind));
+        }
+        if (field.kind === "icon" || field.key !== name || field.proposes === undefined) continue;
+        const other = field.proposes.field;
+        const row = field.proposes.from.find((each) => each.when === now[name]);
+        if (row === undefined || setByPerson.current.has(other)) continue;
+        propose(other, row.value);
       }
     });
     return () => watching.unsubscribe();
@@ -714,10 +868,13 @@ export function useFormEngine<Schema extends FormSchema, TAnswer, TRequest exten
   const [openIcons, setOpenIcons] = useState<string | null>(null);
   // What was typed into each password's second box. Never a form value, so it is never sent.
   const typedAgain = useRef<Record<string, string>>({});
+  // A form that only goes has no write of its own; this one is never run.
+  const [noWrite] = useState(() => nothingWritten<TAnswer, TRequest>());
+  const write = ownWrite ?? noWrite;
   const save = useWrite(write);
   // The writes the form's write waits with (`writesThatWait`): a write in no group waits only with its own runs.
   const group = useWaitingGroupOf(write);
-  const actionLabel = creates ?? submits;
+  const actionLabel = goes === undefined ? creates ?? submits : displayString('page.shared.buttonContinue');
   // The question the write asks, while it is open: the checked request, and the name typed back where it wants one.
   const [asked, setAsked] = useState<{ request: TRequest; typed: string } | null>(null);
   const [isAskingToDiscard, setIsAskingToDiscard] = useState(false);
@@ -727,15 +884,17 @@ export function useFormEngine<Schema extends FormSchema, TAnswer, TRequest exten
   const isSending = useRef(false);
   const message = useRef<HTMLDivElement>(null);
   const iconRows = useRef<Record<string, HTMLButtonElement | null>>({});
-  const { errors, isDirty } = form.formState;
+  const { dirtyFields, errors } = form.formState;
+  // What was typed for a case no longer chosen is kept while the form is open, and is not a change.
+  const isChanged = Object.keys(dirtyFields).some((key) => key in inForce.shape);
 
   // Closing the tab with changes asks too. The browser words that question itself.
   useEffect(() => {
-    if (!isDirty) return;
+    if (!isChanged || goes !== undefined) return;
     const ask = (event: BeforeUnloadEvent) => event.preventDefault();
     window.addEventListener("beforeunload", ask);
     return () => window.removeEventListener("beforeunload", ask);
-  }, [isDirty]);
+  }, [goes, isChanged]);
 
   const clearRefusal = () => {
     if (save.error !== null) save.reset();
@@ -757,7 +916,7 @@ export function useFormEngine<Schema extends FormSchema, TAnswer, TRequest exten
 
   const submit = () => {
     // Enter in a field saves as the button does, so on a form that edits it too waits for a change.
-    if ((actionLabel === undefined && !form.formState.isDirty) || isSending.current) return;
+    if ((actionLabel === undefined && !isChanged) || isSending.current) return;
     // Held, not queued: a press, or Enter in a field, while another write of the group is on its way sends nothing.
     if (group.isAnyRunning()) return;
     isSending.current = true;
@@ -791,13 +950,10 @@ export function useFormEngine<Schema extends FormSchema, TAnswer, TRequest exten
     focusWhenLive.current = null;
   });
   /** The field the API says a refusal is about, when the form draws it: the refusal is said there. */
-  const fieldRefused = (error: Error | null): string | undefined => {
-    const about = refusedKey(error);
-    return about !== undefined && showsItsOwnCheck(fieldsNow.current, about) ? about : undefined;
-  };
+  const fieldRefused = (error: Error | null): string | undefined => shownBy(fieldsNow.current, refusedKey(error) ?? "")?.key;
   const sayWhatFailed = (failed: FieldErrors<FormValues<Schema>>) => {
-    const unshown = Object.keys(failed).filter((key) => !showsItsOwnCheck(fields, key));
-    const firstWrong = fields.find((field) => field.key in failed && showsItsOwnCheck(fields, field.key));
+    const unshown = Object.keys(failed).filter((key) => shownBy(fields, key) === undefined);
+    const firstWrong = fields.find((field) => field.key in failed && shownBy(fields, field.key) !== undefined);
     if (unshown.length === 0 && firstWrong !== undefined) {
       const differs = (failed as Record<string, FieldError | undefined>)[firstWrong.key]?.type === TYPED_AGAIN_DIFFERS;
       focusField(firstWrong.key, differs ? "-again" : "");
@@ -854,6 +1010,10 @@ export function useFormEngine<Schema extends FormSchema, TAnswer, TRequest exten
     });
   };
   const checkAndSave = form.handleSubmit(async (checked) => {
+    if (goes !== undefined) {
+      onGo?.(goes(checked));
+      return;
+    }
     if (write.asks === undefined) {
       await send(request(checked));
       return;
@@ -865,14 +1025,15 @@ export function useFormEngine<Schema extends FormSchema, TAnswer, TRequest exten
   const leave = () => {
     if (save.isPending) return;
     setAsked(null);
-    if (form.formState.isDirty) {
+    // Nothing is saved by a form that goes, so leaving it loses nothing worth asking about.
+    if (goes === undefined && isChanged) {
       setIsAskingToDiscard(true);
       return;
     }
     onLeft();
   };
 
-  const refusedField = showsItsOwnCheck(fields, refusedKey(save.error) ?? "") ? refusedKey(save.error) : undefined;
+  const refusedField = shownBy(fields, refusedKey(save.error) ?? "")?.key;
   const offer = save.error instanceof ApiError ? refusalOfferOf(save.error) : undefined;
   const drawField = (field: FormFieldEntry) => {
     const id = `${testId}-${field.key}`;
@@ -932,19 +1093,29 @@ export function useFormEngine<Schema extends FormSchema, TAnswer, TRequest exten
       );
     }
     if (field.hidden === true) return null;
-    const shared = { error, help: field.help, helperText: field.helperText, id, label: field.label, optional: isOptional(schema, field.key) };
+    const shared = { error, help: field.help, helperText: field.helperText, id, label: field.label, optional: isOptional(inForce, field.key) };
     // Read as it changes only where the field draws from the value itself.
-    const drawsFromValue = field.locked !== undefined || field.kind === "choice" || field.kind === "numbers" || field.kind === "money" || field.kind === "checks" || field.kind === "emails" || field.kind === "timeZone" || field.kind === "dateTime";
+    const drawsFromValue = field.locked !== undefined || field.kind === "choice" || field.kind === "numbers" || field.kind === "lines" || field.kind === "money" || field.kind === "checks" || field.kind === "emails" || field.kind === "timeZone" || field.kind === "dateTime";
     const held: unknown = drawsFromValue ? form.watch(name) : undefined;
     const set = (value: number | string | readonly (number | string)[]) => {
       clearRefusal();
       form.setValue(name, value as PathValue<FormValues<Schema>, typeof name>, { shouldDirty: true, shouldValidate: error !== undefined });
     };
     if (field.locked !== undefined && field.kind !== "yesNo") {
-      return <FormField key={field.key} {...shared} error={undefined} helperText={field.locked} optional={false}><LockedValue testId={id} value={shownValue(field, held, preferences)} /></FormField>;
+      return <FormField key={field.key} {...shared} error={undefined} helperText={field.locked} optional={false}><LockedValue testId={id} value={shownValue(field, form.getValues(), shared.optional, preferences)} /></FormField>;
     }
     if (field.kind === "choice") {
-      return <FormField key={field.key} {...shared}><FormChoice label={field.label} look={field.look} onChange={(value) => set(field.holdsNumber ? Number(value) : value)} options={field.options} testId={id} value={textOf(held)} /></FormField>;
+      const choose = (value: string) => {
+        const option = field.options.find((each) => each.value === value);
+        if (option === undefined) return;
+        for (const key of setBy(field)) {
+          // A key this option does not set goes back to how the form opened, so another option's value is not sent with it.
+          const value: unknown = option.sets?.field === key ? option.sets.value : (form.formState.defaultValues as FieldValues | undefined)?.[key];
+          form.setValue(key as typeof name, value as PathValue<FormValues<Schema>, typeof name>, { shouldDirty: true });
+        }
+        set(option.picks);
+      };
+      return <FormField key={field.key} {...shared}><FormChoice label={field.label} look={field.look} onChange={choose} options={field.options} testId={id} value={chosenOf(field, form.getValues())?.value ?? ""} /></FormField>;
     }
     if (field.kind === "checks") {
       return <FormField key={field.key} {...shared}><FormChecks label={field.label} onChange={set} options={field.options} testId={id} value={listOf(held)} /></FormField>;
@@ -957,10 +1128,13 @@ export function useFormEngine<Schema extends FormSchema, TAnswer, TRequest exten
       // Started again after a save, from what the API answered.
       return <FormField key={`${field.key}-${String(saves)}`} {...shared}><FormNumbers onChange={set} testId={id} value={listOf(held)} /></FormField>;
     }
+    if (field.kind === "lines") {
+      return <FormField key={`${field.key}-${String(saves)}`} {...shared}><FormLines onChange={set} testId={id} value={listOf(held)} /></FormField>;
+    }
     if (field.kind === "money") {
       return (
         <FormField key={`${field.key}-${String(saves)}`} {...shared}>
-          <FormMoney isTaken={(cents) => takes(schema, field.key, cents)} onChange={set} takesNegative={takes(schema, field.key, -1)} testId={id} value={typeof held === "number" ? held : textOf(held)} />
+          <FormMoney isTaken={(cents) => takes(inForce, field.key, cents)} onChange={set} takesNegative={takes(inForce, field.key, -1)} testId={id} value={typeof held === "number" ? held : textOf(held)} />
         </FormField>
       );
     }
@@ -1003,7 +1177,7 @@ export function useFormEngine<Schema extends FormSchema, TAnswer, TRequest exten
       return (
         <FormField key={field.key} {...shared}>
           <Select data-testid={id} {...form.register(name)}>
-            {shared.optional ? <option value="">{displayString('page.shared.formNoChoice')}</option> : null}
+            {offersNoChoice(inForce, field.key, (values as FieldValues)[field.key]) ? <option value="">{field.noChoice ?? displayString('page.shared.formNoChoice')}</option> : null}
             {field.options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
           </Select>
         </FormField>
@@ -1013,7 +1187,7 @@ export function useFormEngine<Schema extends FormSchema, TAnswer, TRequest exten
       return (
         <FormField key={field.key} {...shared}>
           {/* A text box the form reads as a number: a number box changes its value under a scroll. The numeric keyboard has no minus key, so it is asked for only where the API takes nothing below zero. */}
-          <Input autoComplete="off" data-testid={id} inputMode={takes(schema, field.key, -1) || (field.min !== undefined && field.min < 0) ? "text" : "decimal"} type="text" {...form.register(name, { setValueAs: numberTyped })} />
+          <Input autoComplete="off" data-testid={id} inputMode={takes(inForce, field.key, -1) || (field.min !== undefined && field.min < 0) ? "text" : "decimal"} type="text" {...form.register(name, { setValueAs: numberTyped })} />
         </FormField>
       );
     }
@@ -1052,9 +1226,9 @@ export function useFormEngine<Schema extends FormSchema, TAnswer, TRequest exten
   };
 
   return {
-    form,
+    isChanged,
     actionLabel,
-    canSave: actionLabel !== undefined || isDirty,
+    canSave: actionLabel !== undefined || isChanged,
     isBusy: save.isPending,
     isHeld: group.isWaitedOn && !save.isPending,
     leave,

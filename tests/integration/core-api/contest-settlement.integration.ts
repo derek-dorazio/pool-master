@@ -8,11 +8,11 @@ import { integrationSettlementWiring,
   cleanupTestData,
   createTestUser,
   getPrisma,
+  integrationAdapters, asJobUnit,
   integrationBackgroundJobs,
   integrationSyncFindings,
   setupIntegrationTests,
   teardownIntegrationTests,
-  endJobAnswer, integrationAdapters, asJobUnit,
   viaRootAdminWriteRoute,
   viaScoreSyncUnit,
 } from '../helpers';
@@ -370,6 +370,7 @@ describe('golf contest settlement — which contests settle', () => {
       standingsUpserted: 0,
       completed: false,
       waiting: null,
+      notLive: false,
     });
     await expect(prisma.contest.findUniqueOrThrow({ where: { id: active.id }, select: { status: true } }))
       .resolves.toEqual({ status: 'ACTIVE' });
@@ -385,6 +386,7 @@ describe('golf contest settlement — which contests settle', () => {
       standingsUpserted: 0,
       completed: false,
       waiting: null,
+      notLive: false,
     });
   });
 });
@@ -420,16 +422,19 @@ describe('settling a finished slot — query scaling (18.A)', () => {
     return { event, seasonSlotId, contestIds };
   }
 
-  it('reads and writes the same statements to fan a finished slot out to 20 covering contests as to 2', async () => {
+  it('reads the same statements to list a finished slot\'s 20 covering contests as its items as to list 2', async () => {
     const settlement = calledVia(createContestSettlementService(integrationAdapters(), undefined, { domainEvents: testDomainEvents(), ...integrationSettlementWiring() }), viaJobHandler);
     const jobs = integrationBackgroundJobs();
     const lifecycle = createEventLifecycleService(integrationAdapters(), { goLiveRecheckMs: TEST_TUNING.checkEvery.fastMs, now: () => new Date(), domainEvents: testDomainEvents({ queue: jobs.queue }), contestSettlement: settlement, jobs: jobs.queue, findings: integrationSyncFindings(), goLiveJobs: jobs.queue });
-    const fanOut = async ({ event, seasonSlotId }: Awaited<ReturnType<typeof seedEvent>>) => statementCounts((await recordStatements(() =>
-      endJobAnswer(() => lifecycle.settleSlotContests({ seasonSlotId, sportEventId: event.id, settleAt: EVENT_END.toISOString() })))).statements);
+    const list = async ({ event, seasonSlotId, contestIds }: Awaited<ReturnType<typeof seedEvent>>) => {
+      const { result, statements } = await recordStatements(() =>
+        viaJobHandler(() => asJobUnit(() => lifecycle.listSlotContestsToSettle({ seasonSlotId, sportEventId: event.id, settleAt: EVENT_END.toISOString() }))));
+      expect(result.map((item) => item.subject.id).sort((a, b) => String(a).localeCompare(String(b)))).toEqual([...contestIds].sort((a, b) => a.localeCompare(b)));
+      return statementCounts(statements);
+    };
     const [two, twenty] = [await seedEvent(2, 1), await seedEvent(20, 1)];
 
-    expect(await fanOut(twenty)).toEqual(await fanOut(two));
-    await expect(getPrisma().backgroundJob.count({ where: { type: 'SETTLE_CONTEST' } })).resolves.toBe(22);
+    expect(await list(twenty)).toEqual(await list(two));
   });
 
   it('reads and writes the same statements to settle a contest of 20 entries as one of 2', async () => {

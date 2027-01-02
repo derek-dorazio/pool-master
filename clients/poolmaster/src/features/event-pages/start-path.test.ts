@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { offerFixture } from './event-page-test-fixtures';
+import { offerFixture } from './test/event-page-fixtures';
 import { buildStartDestination, buildStartPath, parseStartRequest, parseStartReturnPath } from './start-path';
 
 const REQUEST = { sportUrlSegment: 'football', sportLeagueUrlSegment: 'nfl', urlSegment: 'championship-weekend', templateId: 'template-1' };

@@ -16,7 +16,7 @@ import { expectDefined } from '../../support/expect-defined';
 import { expectConstantQueries, expectFixedQueries } from '../query-scaling';
 import { expectCountsWithin, recordStatements, statementCounts } from '../statement-log';
 import { fakeSportDataProvider } from '../../support/fake-sport-data-provider';
-import { unreadGameOf } from '../../support/feed-rows';
+import { allReadSlate, unreadGameOf } from '../../support/feed-rows';
 import { syncLeagueTo } from '../../support/league-sync';
 import { vendor } from '../../support/provider-places';
 import { syncSlotsFor, unmappedSlotFor } from '../../support/sync-slots';
@@ -264,7 +264,7 @@ describe('a row of a vendor\'s answer that does not read is a failed row of its 
     const answer: { rounds: Record<string, Omit<GolfRoundUpdate, 'participantExternalId'>>; final: boolean } = { rounds: {}, final: false };
     getProviderRegistry().register(fakeSportDataProvider({
       providerCode: ProviderCode.BALLDONTLIE,
-      getUpcomingEvents: () => Promise.resolve(events.events.map((event) => ({ ...event, ...stamp }))),
+      getUpcomingEvents: () => Promise.resolve(allReadSlate(events.events.map((event) => ({ ...event, ...stamp })))),
       getEventDetails: () => Promise.resolve({ ...field.event, ...stamp, failedRows: [], unreadGames: [], participants: field.event.participants.map((participant) => ({ ...participant, ...stamp })) }),
       getLiveScores: () => Promise.resolve({
         category: 'GOLF', externalEventId: externalId, final: answer.final, notStartedExternalIds: [], failedRows: [],
@@ -368,7 +368,7 @@ describe('the syncs a loaded provider document starts (#3282)', () => {
     const detail = read(documents.field).event;
     getProviderRegistry().register(fakeSportDataProvider({
       providerCode: vendorId,
-      getUpcomingEvents: () => Promise.resolve(read(documents.events).events.map((event) => ({ ...event, ...stamp, providerLeagueCode: VENDOR_LEAGUE_CODE }))),
+      getUpcomingEvents: () => Promise.resolve(allReadSlate(read(documents.events).events.map((event) => ({ ...event, ...stamp, providerLeagueCode: VENDOR_LEAGUE_CODE })))),
       getEventDetails: () => Promise.resolve({ ...detail, ...stamp, failedRows: [], unreadGames: [], providerLeagueCode: VENDOR_LEAGUE_CODE, participants: detail.participants.map((participant) => ({ ...participant, ...stamp })) }),
       getLiveScores: () => Promise.resolve(golfScoresOf(read(documents.scores).scores)),
     }));
@@ -512,7 +512,7 @@ describe('the syncs a loaded provider document starts (#3282)', () => {
     };
     getProviderRegistry().register(fakeSportDataProvider({
       providerCode: ProviderCode.BALLDONTLIE,
-      getUpcomingEvents: () => Promise.resolve([...fedAt('open-by-id', vendorTest), ...fedAt('open-by-place', 'the-open')]),
+      getUpcomingEvents: () => Promise.resolve(allReadSlate([...fedAt('open-by-id', vendorTest), ...fedAt('open-by-place', 'the-open')])),
     }));
 
     const synced = await runningEveryBackgroundJob(() => post(`/api/v1/ingestion/sport-leagues/${fromVendor.sportLeagueId}/events-sync`, {}, admin.headers));
@@ -1015,7 +1015,7 @@ describe('a race whose sessions come from a provider that names our keys (#3290)
     const stamp = { providerCode: ProviderCode.BALLDONTLIE, sport: Sport.AUTO_RACING, providerLeagueCode: 'f1' };
     const parsed = ProviderDocumentSchema.parse(documents.events);
     if (parsed.kind !== 'EVENTS') throw new Error(`Read a ${parsed.kind} document for an EVENTS one.`);
-    getProviderRegistry().register(fakeSportDataProvider({ providerCode: ProviderCode.BALLDONTLIE, getUpcomingEvents: () => Promise.resolve(parsed.events.map((weekend) => ({ ...weekend, ...stamp }))) }));
+    getProviderRegistry().register(fakeSportDataProvider({ providerCode: ProviderCode.BALLDONTLIE, getUpcomingEvents: () => Promise.resolve(allReadSlate(parsed.events.map((weekend) => ({ ...weekend, ...stamp })))) }));
     const { sportLeagueId, sportLeagueProviderMappingId } = await raceLeague('f1', ProviderCode.BALLDONTLIE, externalId);
 
     const synced = await runningEveryBackgroundJob(() => post(`/api/v1/ingestion/sport-leagues/${sportLeagueId}/events-sync`, {}, admin.headers));
@@ -1143,7 +1143,7 @@ describe('an event whose one Season slot plays two of its rounds, loaded as docu
     const answer: { games: typeof listed; unreadGames: UnreadGame[] } = { games: listed, unreadGames: [] };
     getProviderRegistry().register(fakeSportDataProvider({
       providerCode: ProviderCode.BALLDONTLIE,
-      getUpcomingEvents: () => Promise.resolve(events.events.map((event) => ({ ...event, ...stamp }))),
+      getUpcomingEvents: () => Promise.resolve(allReadSlate(events.events.map((event) => ({ ...event, ...stamp })))),
       getEventDetails: () => Promise.resolve({ ...field.event, ...stamp, failedRows: [], ...answer, participants: field.event.participants.map((participant) => ({ ...participant, ...stamp })) }),
       getLiveScores: () => Promise.resolve({
         category: 'GAME', unreadGames: answer.unreadGames,
@@ -1703,7 +1703,7 @@ describe('a field league whose scores are loaded as documents while its events a
     let field = golfers.slice(0, 4);
     getProviderRegistry().register(fakeSportDataProvider({
       providerCode: vendorId,
-      getUpcomingEvents: () => Promise.resolve([{ ...detail.event, ...stamp }]),
+      getUpcomingEvents: () => Promise.resolve(allReadSlate([{ ...detail.event, ...stamp }])),
       getEventDetails: () => Promise.resolve({ ...detail.event, ...stamp, failedRows: [], unreadGames: [], participants: field }),
     }));
     const league = await syncedLeague(VENDOR_LEAGUE_CODE, ProviderCode.BALLDONTLIE);

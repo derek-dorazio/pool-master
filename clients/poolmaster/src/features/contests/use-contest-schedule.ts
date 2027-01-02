@@ -1,4 +1,3 @@
-import { useQuery } from '@tanstack/react-query';
 import { getEventOptions, type ContestDetailDto, type SportEventResponse } from '@/lib/api';
 import { readWhenKnown } from '@/lib/api-reads';
 import { eventOfLastSlot } from './contest-events';
@@ -35,9 +34,4 @@ export function contestSchedule(contest: ScheduledContest | undefined): ContestS
     return null;
   }
   return { startsAt, endsAt: contest.endsAt ?? eventOfLastSlot(contest)?.endDate ?? null };
-}
-
-/** One event, the shared read a contest's pages use; an empty `eventId` reads nothing. */
-export function useContestEventQuery(eventId: string) {
-  return useQuery(sportEventQueryOptions(eventId));
 }

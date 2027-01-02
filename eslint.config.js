@@ -156,7 +156,12 @@ const MOCK_CONTEST_FEED_IMPORTS = {
  * (epic #4368), with every finding fixed; no single file is ever listed. When the list is all of
  * `features/**` except `shared/ui`, the list goes and the block names `features/**`.
  */
-const CLOSED_PAGE_FOLDERS = ['clients/poolmaster/src/features/app-shell'];
+const CLOSED_PAGE_FOLDERS = [
+  'clients/poolmaster/src/features/app-shell',
+  'clients/poolmaster/src/features/clutch-card',
+  'clients/poolmaster/src/features/contest-types',
+  'clients/poolmaster/src/features/event-pages',
+];
 
 export default tseslint.config(
   js.configs.recommended,
@@ -603,6 +608,7 @@ export default tseslint.config(
           GAME_SIDE_STATUS_MOVES: { model: 'sportEventRoundMatchGameSideResult', column: 'status', file: 'packages/core-api/src/adapters/match-status.ts' },
           PARTICIPANT_STANDING_STATUS_MOVES: { model: 'sportEventParticipantStanding', column: 'status', file: 'packages/core-api/src/adapters/prisma-standing-rewrite.ts' },
           BACKGROUND_JOB_STATUS_MOVES: { model: 'backgroundJob', column: 'status', file: 'packages/core-api/src/adapters/prisma-background-job-repository.ts' },
+          JOB_ITEM_STATUS_MOVES: { model: 'jobItem', column: 'status', file: 'packages/core-api/src/adapters/prisma-job-item-repository.ts' },
           EMAIL_MESSAGE_STATUS_MOVES: { model: 'emailMessage', column: 'status', file: 'packages/core-api/src/adapters/prisma-email-message-repository.ts' },
           PROVIDER_SYNC_RUN_STATUS_MOVES: { model: 'providerSyncRun', column: 'status', file: 'packages/core-api/src/adapters/prisma-provider-sync-run-repository.ts' },
           PROVIDER_SYNC_FINDING_STATUS_MOVES: { model: 'providerSyncFinding', column: 'status', file: 'packages/core-api/src/adapters/prisma-provider-sync-finding-repository.ts' },
