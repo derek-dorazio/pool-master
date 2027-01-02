@@ -1,3 +1,4 @@
+import { expect } from '@jest/globals';
 import { z } from 'zod';
 import { Credential } from '../../../../packages/core-api/src/core/config';
 import { ProviderSeasonType, seasonPlace, Sport, SyncRowFailureReason, SyncWriteSubject, type ProviderPlace } from '../../../../packages/shared/domain';

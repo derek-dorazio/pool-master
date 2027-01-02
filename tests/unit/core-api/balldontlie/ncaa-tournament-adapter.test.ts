@@ -330,7 +330,6 @@ describe('BalldontlieAdapter (NCAA basketball conference tournaments, read by th
       return slate;
     };
     const [first, second, ...others] = brackets.filter((row) => row.season === 2025);
-    const { round: _round, ...roundless } = second;
     const unreadable = (row: BracketRow) => ({ ...row, date: '2026-03-17 23:40:00Z' });
     const listed = (rows: ReadonlyArray<Record<string, unknown>>): FakeRoute => () => ({ body: { data: rows, meta: { per_page: 100 } } });
     const [unread, otherDays] = [conferenceDays.filter((row) => row['id'] === 9001102), conferenceDays.filter((row) => row['id'] !== 9001102)];
@@ -338,7 +337,7 @@ describe('BalldontlieAdapter (NCAA basketball conference tournaments, read by th
     const broken = [...unread.flatMap((row) => [{ ...row, ...unnamed }, { ...row, id: 9001199, date: '2026-03-13 23:30:00Z' }]), ...otherDays];
     const whole = await slateOf({ '/ncaab/v1/bracket': bracketRoute(others), '/ncaab/v1/games': listed(otherDays) });
 
-    const short = await slateOf({ '/ncaab/v1/bracket': bracketRoute([unreadable(first), unreadable({ ...roundless, season: 2025 }), ...others]), '/ncaab/v1/games': listed(broken) });
+    const short = await slateOf({ '/ncaab/v1/bracket': bracketRoute([unreadable(first), unreadable({ ...second, round: undefined }), ...others]), '/ncaab/v1/games': listed(broken) });
 
     expect(short.rows).toEqual(whole.rows);
     expect(short.unreadGames.map((game) => [game.failedRow.externalId, game.place])).toEqual([[String(first['game_id']), post(Number(first['round']))], [String(second['game_id']), null], ['9001199', null], ['9001102', null]]);
