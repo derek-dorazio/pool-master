@@ -136,30 +136,53 @@ describe('an active seat is only ever on an active team', () => {
   });
 
   /**
-   * A commissioner's inactivate and an invited co-owner's accept, both waiting on the
-   * league's row; `first` waits first, so it takes the row first.
+   * A commissioner's inactivate and another write on the same team, both waiting on the league's
+   * row; `first` waits first, so it takes the row first.
    */
-  async function inactivateAndAccept(name: string, first: 'INACTIVATE' | 'ACCEPT') {
+  async function inactivateAnd(other: (team: { u1: TestUserResult; leagueId: string; squadId: string; invitee: TestUserResult }) => Promise<() => Promise<Response>>, name: string, first: 'INACTIVATE' | 'OTHER') {
     const { commissioner, u1, leagueId, squadId } = await teamWithFormerCoOwner(name);
     const invitee = await createTestUser({ displayName: `${name} Invitee` });
-    const ownerCode = await ownerInviteCode(u1, leagueId, squadId, invitee);
+    const send = await other({ u1, leagueId, squadId, invitee });
     // Both take the league's row lock first; holding it lets each make its reads before it.
     const holder = holdRow((tx) => tx.$queryRaw`SELECT id FROM "leagues" WHERE id = ${leagueId}::uuid FOR UPDATE`);
     const pid = await holder.ready;
     const inactivate = () => getApp().inject({ method: 'POST', url: `${squadsUrl(leagueId)}/${squadId}/inactivate`, headers: withoutJsonBodyHeaders(commissioner.headers) });
-    const acceptSeat = () => acceptAsOwner(invitee, ownerCode);
 
-    const firstAnswer = first === 'INACTIVATE' ? inactivate() : acceptSeat();
+    const firstAnswer = first === 'INACTIVATE' ? inactivate() : send();
     await waitUntilBlocked(pid, 1);
-    const secondAnswer = first === 'INACTIVATE' ? acceptSeat() : inactivate();
+    const secondAnswer = first === 'INACTIVATE' ? send() : inactivate();
     await waitUntilBlocked(pid, 2);
     await holder.release();
     const [one, two] = await Promise.all([firstAnswer, secondAnswer]);
-    return { leagueId, squadId, inactivated: first === 'INACTIVATE' ? one : two, accepted: first === 'INACTIVATE' ? two : one };
+    return { leagueId, squadId, invitee, inactivated: first === 'INACTIVATE' ? one : two, answer: first === 'INACTIVATE' ? two : one };
   }
 
+  const inactivateAndAccept = (name: string, first: 'INACTIVATE' | 'OTHER') => inactivateAnd(async ({ u1, leagueId, squadId, invitee }) => {
+    const ownerCode = await ownerInviteCode(u1, leagueId, squadId, invitee);
+    return () => acceptAsOwner(invitee, ownerCode);
+  }, name, first);
+
+  const inactivateAndInvite = (name: string, first: 'INACTIVATE' | 'OTHER') => inactivateAnd(
+    ({ u1, leagueId, squadId, invitee }) => Promise.resolve(() => inviteOwner(u1, leagueId, squadId, invitee.user.email)), name, first);
+
+  it('refuses a co-owner invitation with 409 SQUAD_INACTIVE, writing no invitation and no email, when a commissioner inactivated the team while it waited', async () => {
+    const { leagueId, inactivated, answer, invitee } = await inactivateAndInvite('Inactivate Then Invite', 'INACTIVATE');
+
+    expect(inactivated.statusCode).toBe(200);
+    expect(statusAndCode(answer)).toBe('409 SQUAD_INACTIVE');
+    await expect(getPrisma().squadOwnerInvitation.count({ where: { leagueId, email: invitee.user.email } })).resolves.toBe(0);
+    await expect(getPrisma().emailMessage.count({ where: { leagueId, recipientEmail: invitee.user.email } })).resolves.toBe(0);
+  });
+
+  it('revokes a co-owner invitation sent just before a commissioner inactivates the team', async () => {
+    const { leagueId, inactivated, answer, invitee } = await inactivateAndInvite('Invite Then Inactivate', 'OTHER');
+
+    expect([answer.statusCode, inactivated.statusCode]).toEqual([201, 200]);
+    await expect(getPrisma().squadOwnerInvitation.findMany({ where: { leagueId, email: invitee.user.email }, select: { status: true } })).resolves.toEqual([{ status: 'REVOKED' }]);
+  });
+
   it('refuses an invited co-owner\'s accept with SQUAD_OWNER_INVITATION_REVOKED, seating nobody, when a commissioner inactivated the team first', async () => {
-    const { leagueId, squadId, inactivated, accepted } = await inactivateAndAccept('Inactivate Then Accept', 'INACTIVATE');
+    const { leagueId, squadId, inactivated, answer: accepted } = await inactivateAndAccept('Inactivate Then Accept', 'INACTIVATE');
 
     expect(inactivated.statusCode).toBe(200);
     expect(statusAndCode(accepted)).toBe('400 SQUAD_OWNER_INVITATION_REVOKED');
@@ -169,7 +192,7 @@ describe('an active seat is only ever on an active team', () => {
   });
 
   it('ends the seat of a co-owner seated just before a commissioner inactivates the team, with every other owner\'s', async () => {
-    const { leagueId, squadId, inactivated, accepted } = await inactivateAndAccept('Accept Then Inactivate', 'ACCEPT');
+    const { leagueId, squadId, inactivated, answer: accepted } = await inactivateAndAccept('Accept Then Inactivate', 'OTHER');
 
     expect(statusAndCode(accepted)).toBe('201');
     expect(inactivated.statusCode).toBe(200);

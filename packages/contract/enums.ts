@@ -4551,7 +4551,6 @@ export const EmailSubjectKind = {
   LEAGUE_INVITATION: 'LEAGUE_INVITATION',
   /** A squad owner invitation and the invite code it carries: a new code sends again. */
   OWNER_INVITATION_CODE: 'OWNER_INVITATION_CODE',
-  /** A squad owner invitation alone. */
   /** A password reset token. */
   PASSWORD_RESET_TOKEN: 'PASSWORD_RESET_TOKEN',
   /** An email-change undo token. */

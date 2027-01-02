@@ -221,7 +221,7 @@ describe('Joining a league by invitation (#1355)', () => {
 });
 
 describe('Adding a co-owner to a team (#1355)', () => {
-  it('reads the invitee and the team once and sends a fixed set of statements when inviting a co-owner who has an account, then when they accept', async () => {
+  it('reads the invitee once and sends a fixed set of statements when inviting a co-owner who has an account, then when they accept', async () => {
     const { commissioner, leagueId, squadId } = await leagueWithTeam();
     const invitee = await createTestUser();
 
@@ -235,7 +235,7 @@ describe('Adding a co-owner to a team (#1355)', () => {
     expect(response.statusCode).toBe(201);
     const { invitation } = response.json<TeamOwnerInvitationResponse>();
     expect(invitation.status).toBe('PENDING');
-    expect([readsWith(statements, 'users', invitee.user.email).length, pointReads(statements, 'squads', squadId)]).toEqual([1, 1]);
+    expect([readsWith(statements, 'users', invitee.user.email).length, pointReads(statements, 'squads', squadId)]).toEqual([1, 2]);
     // Nobody is seated until the invitee accepts (#4627): the one write is the pending invitation.
     expectCountsWithin(requestCounts(statements), [
       ['INSERT squad_owner_invitations', 1],
@@ -243,7 +243,7 @@ describe('Adding a co-owner to a team (#1355)', () => {
       ['SELECT leagues', 2], // one of them the league's row lock (#2896)
       ['SELECT squad_memberships', 1],
       ['SELECT squad_owner_invitations', 1],
-      ['SELECT squads', 1],
+      ['SELECT squads', 2], // the gate's, and again behind the league's row lock, which an inactivate of the team takes too (#4627)
       ['SELECT users', 3], // one of them the unit of work's hold on the commissioner's account (#3580)
     ]);
 
