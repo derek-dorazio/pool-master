@@ -1,4 +1,4 @@
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider, queryOptions } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { useState } from "react";
 import { Link, Route, Routes, useNavigate } from "react-router";
@@ -9,6 +9,7 @@ import { apiWrite } from "@/lib/api-writes";
 import { dismissAllToasts } from "@/lib/toast-store";
 import { DataMemoryRouter } from "@/test/data-memory-router";
 import { FormPage } from "./form-page";
+import { Page, PageByRead } from "./page";
 import { Toaster } from "./toaster";
 import { refusalOf, type StatedRefusal } from "./refusal";
 import { stubIntersectionObserver } from "@/test/intersection-observer";
@@ -358,5 +359,128 @@ describe("FormPage", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Keep editing" }));
     await waitFor(() => expect(screen.queryByTestId("team-discard")).not.toBeInTheDocument());
     expect(screen.getByLabelText(/^Team name/)).toHaveValue("Bad Dawgs");
+  });
+});
+
+describe("FormPage under a page that reads", () => {
+  type Team = { name: string };
+  const zTeamName = z.object({ name: z.string().min(1).max(40) });
+  const back = { back: { label: "Back to teams", to: "/teams" } };
+
+  /** The page of a team's name: the page reads the team, and the form starts from what it read. */
+  function TeamNamePage({ read }: { read: () => Promise<Team> }) {
+    const [write] = useState(() => apiWrite(() => ({ mutationFn: (request: { body: Team }) => Promise.resolve(request.body) }), { invalidates: () => [], log }));
+    return (
+      <Page header={() => ({ title: "Team" })} reads={queryOptions({ queryKey: ["team-name"], queryFn: read })} testId="team-name-page" wayBack={back}>
+        {(team) => (
+          <FormPage
+            fields={(field) => [field.text("name", { label: "Team name" })]}
+            inSection
+            request={(body) => ({ body })}
+            savedValues={(saved) => saved}
+            schema={zTeamName}
+            testId="team-name"
+            title="Name"
+            values={{ name: team.name }}
+            write={write}
+          />
+        )}
+      </Page>
+    );
+  }
+
+  function showTeamName(read: () => Promise<Team>, client = new QueryClient({ defaultOptions: { queries: { retry: false } } })) {
+    render(<QueryClientProvider client={client}><DataMemoryRouter><TeamNamePage read={read} /></DataMemoryRouter></QueryClientProvider>);
+    return client;
+  }
+
+  /** A cache that still holds the answer from before a save, as a page left mid-refresh leaves it. */
+  function cacheFromBeforeTheSave() {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    client.setQueryData(["team-name"], { name: "Before the save" });
+    void client.invalidateQueries({ queryKey: ["team-name"], refetchType: "none" });
+    return client;
+  }
+
+  it("does not open on an answer left in the cache from before a save: it shows the loading line under its title, then starts from the latest answer", async () => {
+    let answer: (team: Team) => void = () => undefined;
+    showTeamName(() => new Promise<Team>((resolve) => { answer = resolve; }), cacheFromBeforeTheSave());
+
+    expect(screen.getByRole("heading", { name: "Name" })).toBeVisible();
+    expect(screen.queryByLabelText(/^Team name/)).not.toBeInTheDocument();
+    expect(screen.getByTestId("team-name-latest-loading")).toBeVisible();
+
+    act(() => answer({ name: "After the save" }));
+
+    expect(await screen.findByLabelText(/^Team name/)).toHaveValue("After the save");
+  });
+
+  it("says what did not load under the page's one Try again, and never shows the earlier values, when reading again fails", async () => {
+    showTeamName(() => Promise.reject(new Error("offline")), cacheFromBeforeTheSave());
+
+    expect(await screen.findByTestId("team-name-latest-error")).toBeVisible();
+    // One Try again, the page's own.
+    expect(screen.getAllByRole("button", { name: "Try again" })).toHaveLength(1);
+    expect(screen.queryByLabelText(/^Team name/)).not.toBeInTheDocument();
+  });
+
+  it("keeps what is being typed, and Save on, when the page's read answers again after the form has opened", async () => {
+    let name = "Big Dawgs";
+    const client = showTeamName(() => Promise.resolve({ name }));
+    const box = await screen.findByLabelText(/^Team name/);
+    fireEvent.change(box, { target: { value: "Bigger Dawgs" } });
+
+    name = "Renamed elsewhere";
+    await act(() => client.invalidateQueries({ queryKey: ["team-name"] }));
+
+    expect(screen.getByLabelText(/^Team name/)).toHaveValue("Bigger Dawgs");
+    expect(screen.getByTestId("team-name-save")).toBeEnabled();
+  });
+
+  it("waits on every page frame around it, so a form inside two reads starts from the latest answer of both", async () => {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    client.setQueryData(["league"], { name: "Old league" });
+    void client.invalidateQueries({ queryKey: ["league"], refetchType: "none" });
+    let answerLeague: (league: Team) => void = () => undefined;
+    const [write] = [apiWrite(() => ({ mutationFn: (request: { body: Team }) => Promise.resolve(request.body) }), { invalidates: () => [], log })];
+    render(
+      <QueryClientProvider client={client}>
+        <DataMemoryRouter>
+          <PageByRead reads={queryOptions({ queryKey: ["league"], queryFn: () => new Promise<Team>((resolve) => { answerLeague = resolve; }) })} testId="outer" wayBack={back}>
+            {(league) => (
+              <PageByRead reads={queryOptions({ queryKey: ["team-name"], queryFn: () => Promise.resolve<Team>({ name: "Big Dawgs" }) })} testId="inner" wayBack={back}>
+                {(team) => (
+                  <FormPage
+                    cancelTo="/teams"
+                    fields={(field) => [field.text("name", { label: "Team name" })]}
+                    request={(body) => ({ body })}
+                    savedValues={(saved) => saved}
+                    schema={zTeamName}
+                    testId="team-name"
+                    title="Name"
+                    values={{ name: `${team.name} of ${league.name}` }}
+                    write={write}
+                  />
+                )}
+              </PageByRead>
+            )}
+          </PageByRead>
+        </DataMemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    expect(await screen.findByRole("heading", { name: "Name" })).toBeVisible();
+    expect(screen.queryByLabelText(/^Team name/)).not.toBeInTheDocument();
+
+    act(() => answerLeague({ name: "New league" }));
+
+    expect(await screen.findByLabelText(/^Team name/)).toHaveValue("Big Dawgs of New league");
+  });
+
+  it("opens at once, with no loading line, when the page's answer is already the latest", async () => {
+    showTeamName(() => Promise.resolve({ name: "Big Dawgs" }));
+
+    expect(await screen.findByLabelText(/^Team name/)).toHaveValue("Big Dawgs");
+    expect(screen.queryByTestId("team-name-latest-loading")).not.toBeInTheDocument();
   });
 });
