@@ -1,11 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { DisplayPreferences } from '@/features/shared/ui';
 import type { SportLeagueParticipantOverviewDto, SportLeagueSyncDto } from '@/lib/api';
-import { contestTemplateUpdateBody, contestTemplateValuesOf } from './league-contest-template-form';
 import { defaultSeasonId } from './league-event-columns';
 import { isSyncedLeague } from './league-page-context';
 import { leagueParticipantColumnIds } from './league-participant-columns';
-import { editableParticipantFields, participantSaveCorrects, participantUpdateBody, participantValuesOf } from './league-participant-form';
 import { lastRunText, syncModeText } from './league-syncs-text';
 import { syncProvidersFixture } from './sport-test-fixtures';
 
@@ -76,44 +74,6 @@ describe('leagueParticipantColumnIds', () => {
     const roster = { teamId: 't-kc', teamName: 'Kansas City Chiefs', positionCode: 'QB', lastSeenAt: '2027-01-02T00:00:00.000Z', rating: null, ratingAsOf: null };
     expect(leagueParticipantColumnIds([participant({ name: 'Patrick Mahomes', roster }), participant({ id: 'p-2' })])).toEqual(['team', 'position']);
     expect(leagueParticipantColumnIds([participant({ participantType: 'TEAM', name: 'Kansas City Chiefs' })])).toEqual([]);
-  });
-});
-
-describe('participant dialog form', () => {
-  it('lets a feed participant\'s short name, country and rank change, and a hand-added one\'s name too, never a team or position', () => {
-    expect(editableParticipantFields({ addedBy: 'FEED' })).toEqual(['shortName', 'nationality', 'ranking']);
-    expect(editableParticipantFields({ addedBy: 'ADMIN' })).toEqual(['name', 'shortName', 'nationality', 'ranking']);
-  });
-
-  it('sends only the changed fields, an emptied rank as unranked', () => {
-    const current = participantValuesOf(participant({ shortName: 'Scottie', ranking: 1 }));
-
-    expect(participantUpdateBody(participant(), current, { ...current, shortName: 'S. Scheffler' })).toEqual({ shortName: 'S. Scheffler' });
-    expect(participantUpdateBody(participant(), current, { ...current, ranking: '' })).toEqual({ ranking: null });
-    expect(participantUpdateBody(participant(), current, { ...current, ranking: '3' })).toEqual({ ranking: 3 });
-    expect(participantUpdateBody(participant(), current, current)).toEqual({});
-  });
-
-  it('sends the note with a changed country of a participant a feed added, a correction of the feed\'s value, and none with a short name or rank alone, or for a participant added by hand', () => {
-    const fed = participant({ nationality: 'USA', addedBy: 'FEED' });
-    const byHand = participant({ nationality: 'USA', addedBy: 'ADMIN' });
-    const current = participantValuesOf(fed);
-
-    expect(participantSaveCorrects(fed, current, { ...current, nationality: 'CAN' })).toBe(true);
-    expect(participantUpdateBody(fed, current, { ...current, nationality: 'CAN', note: 'Plays for Canada.' })).toEqual({ nationality: 'CAN', note: 'Plays for Canada.' });
-    expect(participantSaveCorrects(fed, current, { ...current, ranking: '4', note: 'Ignored.' })).toBe(false);
-    expect(participantUpdateBody(fed, current, { ...current, ranking: '4', note: 'Ignored.' })).toEqual({ ranking: 4 });
-    expect(participantSaveCorrects(byHand, current, { ...current, name: 'S. Scheffler', nationality: 'CAN' })).toBe(false);
-    expect(participantUpdateBody(byHand, current, { ...current, nationality: 'CAN', note: 'Ignored.' })).toEqual({ nationality: 'CAN' });
-  });
-});
-
-describe('contest template dialog form', () => {
-  it('sends only a changed Status or Default', () => {
-    const current = contestTemplateValuesOf({ active: true, isDefault: false });
-
-    expect(contestTemplateUpdateBody(current, { active: 'off', isDefault: 'no' })).toEqual({ active: false });
-    expect(contestTemplateUpdateBody(current, { active: 'on', isDefault: 'yes' })).toEqual({ isDefault: true });
   });
 });
 

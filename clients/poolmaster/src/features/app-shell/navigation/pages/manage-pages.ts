@@ -34,7 +34,8 @@ export const MANAGE_PAGES = {
   manageLeagueParticipants: { path: `${LEAGUE}/participants`, guard: 'rootAdmin', frame: 'manageLeague', title: 'page.pageNames.manageLeagueParticipants' },
   manageLeagueActivity: { path: `${LEAGUE}/activity`, guard: 'rootAdmin', frame: 'manageLeague', title: 'page.pageNames.manageLeagueActivity' },
   manageLeagueContestTemplates: { path: `${LEAGUE}/contest-templates`, guard: 'rootAdmin', frame: 'manageLeague', title: 'page.pageNames.manageLeagueContestTemplates' },
-  manageLeagueStructure: { path: `${LEAGUE}/structure`, guard: 'rootAdmin', frame: 'manageLeague', title: 'page.pageNames.manageLeagueStructure' },
+  manageLeagueSeason: { path: `${LEAGUE}/season`, guard: 'rootAdmin', frame: 'manageLeague', title: 'page.pageNames.manageLeagueSeason' },
+  manageLeagueDefinitions: { path: `${LEAGUE}/definitions`, guard: 'rootAdmin', frame: 'manageLeague', title: 'page.pageNames.manageLeagueDefinitions' },
   manageEventField: { path: `${EVENT}/field`, guard: 'rootAdmin', frame: 'manageEvent', title: 'page.pageNames.manageEventField' },
   manageEventSlots: { path: `${EVENT}/slots`, guard: 'rootAdmin', frame: 'manageEvent', title: 'page.pageNames.manageEventSlots' },
   manageEventRounds: { path: `${EVENT}/rounds`, guard: 'rootAdmin', frame: 'manageEvent', title: 'page.pageNames.manageEventRounds' },
@@ -72,5 +73,7 @@ export const MANAGE_FORWARDS = {
   // A sport has no page of its own: its leagues are listed together on Sports.
   manageSportStart: { path: SPORT, guard: 'rootAdmin', frame: 'manageSport', opens: 'manageSports' },
   manageLeagueStart: { path: LEAGUE, guard: 'rootAdmin', frame: 'manageLeague', opens: 'manageLeagueEvents' },
+  // The tab that Season and Definitions split from: old links open Season.
+  manageLeagueStructureStart: { path: `${LEAGUE}/structure`, guard: 'rootAdmin', frame: 'manageLeague', opens: 'manageLeagueSeason' },
   manageEventStart: { path: EVENT, guard: 'rootAdmin', frame: 'manageEvent', opens: 'manageEventField' },
 } as const satisfies Record<string, ForwardRow>;

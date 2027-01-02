@@ -26,7 +26,8 @@ import { LeagueContestTemplatesTab } from './league-contest-templates-tab';
 import { LeagueEventsTab } from './league-events-tab';
 import { LeaguePageLayout } from './league-page-layout';
 import { LeagueParticipantsTab } from './league-participants-tab';
-import { LeagueStructureTab } from './league-structure-tab';
+import { LeagueDefinitionsTab } from './league-definitions-tab';
+import { LeagueSeasonTab } from './league-season-tab';
 import { syncProvidersFixture, sportLeagueFixture, sportsQueryClient } from './sport-test-fixtures';
 import { z } from 'zod';
 
@@ -373,7 +374,8 @@ function renderLeaguePage(path: string, seasons: SportLeagueSeasonDto[] = SEASON
             <Route element={<LeagueParticipantsTab />} path="participants" />
             <Route element={<LeagueActivityTab />} path="activity" />
             <Route element={<LeagueContestTemplatesTab />} path="contest-templates" />
-            <Route element={<LeagueStructureTab />} path="structure" />
+            <Route element={<LeagueSeasonTab />} path="season" />
+            <Route element={<LeagueDefinitionsTab />} path="definitions" />
           </Route>
           <Route element={<LocationProbe />} path="/manage/sports/:sport/events/:eventId" />
         </Routes>
@@ -414,7 +416,7 @@ describe('League page', () => {
     expect(within(facts).getByText('BALLDONTLIE')).toBeInTheDocument();
     // The league's bare address opens its Events tab, and the league's views are drawn once it has.
     await waitFor(() => expect(screen.getByTestId('root-admin-league-tab-events')).toHaveAttribute('aria-current', 'page'));
-    expect(tabLabels()).toEqual(['Events', 'Participants', 'Activity', 'Contest templates', 'Structure']);
+    expect(tabLabels()).toEqual(['Events', 'Participants', 'Season', 'Definitions', 'Contest templates', 'Activity']);
   });
 
   it('opens the league\'s settings from the header\'s gear, and a failed sync\'s run from its issue chip, each in a dialog over the page', async () => {
@@ -437,13 +439,13 @@ describe('League page', () => {
     expect(await screen.findByTestId('root-admin-sync-run-by-id')).toBeInTheDocument();
   });
 
-  it('warns above every tab while a Season has slots that need dates, and leads to the Structure tab', async () => {
+  it('warns above every tab while a Season has slots that need dates, and leads to the Season tab', async () => {
     listSportLeagueEventOverviewsMock.mockResolvedValue({ data: { events: [] } });
     renderLeaguePage('/manage/sports/basketball/leagues/nba/events', [{ ...SEASONS[0], slotsNeedingDates: 1 }, SEASONS[1]]);
 
     expect(await screen.findByTestId('root-admin-league-slot-dates-notice')).toHaveTextContent('2026-27 (1)');
     await userEvent.click(screen.getByTestId('root-admin-league-slot-dates-open'));
-    await waitFor(() => expect(screen.getByTestId('root-admin-league-tab-structure')).toHaveAttribute('aria-current', 'page'));
+    await waitFor(() => expect(screen.getByTestId('root-admin-league-tab-season')).toHaveAttribute('aria-current', 'page'));
   });
 
   it('shows no slot dates warning on a league whose Seasons have every date they need', async () => {
@@ -459,7 +461,7 @@ describe('League page', () => {
     renderLeaguePage('/manage/sports/basketball/leagues/summer/events', SEASONS, NOT_SYNCED);
 
     await screen.findByTestId('root-admin-league-sync-EVENTS');
-    expect(tabLabels()).toEqual(['Events', 'Participants', 'Activity', 'Contest templates', 'Structure']);
+    expect(tabLabels()).toEqual(['Events', 'Participants', 'Season', 'Definitions', 'Contest templates', 'Activity']);
     expect(screen.queryByTestId('root-admin-league-sync-now')).not.toBeInTheDocument();
   });
 
@@ -779,25 +781,20 @@ describe('League page', () => {
     expect(await screen.findByTestId('root-admin-league-event-evt-old')).toBeInTheDocument();
   });
 
-  it('gives a team league\'s Participants grid Short name, never Country, and opens a participant in view mode, then Edit and Save', async () => {
+  it('gives a team league\'s Participants list Short name, never Country, and saves a changed short name alone from the row\'s form', async () => {
     listSportLeagueParticipantOverviewsMock.mockResolvedValue({ data: { participants: [participant({})] } });
     updateParticipantMock.mockResolvedValue({ data: { participant: { id: 'p-bos' } } });
     renderLeaguePage('/manage/sports/basketball/leagues/nba/participants');
 
-    const row = await screen.findByTestId('root-admin-league-participant-p-bos');
+    const row = await screen.findByTestId('root-admin-league-participants-row-p-bos');
     expect(columnHeaders('root-admin-league-participants-table')).toEqual(
       expect.arrayContaining(['Participant', 'Short name', 'Feed id', 'Last in feed', 'Added by', 'Added']),
     );
     expect(columnHeaders('root-admin-league-participants-table')).not.toContain('Country');
 
     await userEvent.click(within(row).getByRole('button', { name: 'Open details' }));
-    const dialog = await screen.findByTestId('root-admin-league-participant');
-    expect(within(dialog).getByTestId('root-admin-league-participant-short-name')).toHaveTextContent('BOS');
-    expect(within(dialog).getByRole('button', { name: 'Close' })).toBeInTheDocument();
-
-    await userEvent.click(within(dialog).getByTestId('root-admin-league-participant-edit'));
-    expect(within(dialog).queryByTestId('root-admin-league-participant-name-input')).not.toBeInTheDocument();
-    const shortName = within(dialog).getByTestId('root-admin-league-participant-shortName-input');
+    const dialog = await screen.findByTestId('root-admin-league-participant-dialog');
+    const shortName = within(dialog).getByTestId('root-admin-league-participant-shortName');
     await userEvent.clear(shortName);
     await userEvent.type(shortName, 'Celtics');
     await userEvent.click(within(dialog).getByTestId('root-admin-league-participant-save'));
@@ -805,6 +802,46 @@ describe('League page', () => {
     await waitFor(() => expect(updateParticipantMock).toHaveBeenCalledWith(expect.objectContaining({
       path: { id: 'p-bos' },
       body: { shortName: 'Celtics' },
+    })));
+    await waitFor(() => expect(screen.queryByTestId('root-admin-league-participant-dialog')).not.toBeInTheDocument());
+    // Opening the row read nothing more; the save read the list again.
+    await waitFor(() => expect(listSportLeagueParticipantOverviewsMock).toHaveBeenCalledTimes(2));
+  });
+
+  it('opens a participant from the list it already holds, and a save of a new rank alone leaves the country unsent', async () => {
+    listSportLeagueParticipantOverviewsMock.mockResolvedValue({ data: { participants: [participant({ nationality: 'USA', ranking: 3 })] } });
+    updateParticipantMock.mockResolvedValue({ data: { participant: { id: 'p-bos' } } });
+    renderLeaguePage('/manage/sports/basketball/leagues/nba/participants');
+
+    await userEvent.click(within(await screen.findByTestId('root-admin-league-participants-row-p-bos')).getByRole('button', { name: 'Open details' }));
+    const dialog = await screen.findByTestId('root-admin-league-participant-dialog');
+    expect(listSportLeagueParticipantOverviewsMock).toHaveBeenCalledTimes(1);
+    const rank = within(dialog).getByTestId('root-admin-league-participant-ranking');
+    await userEvent.clear(rank);
+    await userEvent.type(rank, '4');
+    await userEvent.click(within(dialog).getByTestId('root-admin-league-participant-save'));
+
+    await waitFor(() => expect(updateParticipantMock).toHaveBeenCalledWith(expect.objectContaining({ body: { ranking: 4 } })));
+  });
+
+  it('sends a changed name and country with the note, and an emptied short name and rank as cleared', async () => {
+    listSportLeagueParticipantOverviewsMock.mockResolvedValue({ data: { participants: [participant({ nationality: 'USA', ranking: 3 })] } });
+    updateParticipantMock.mockResolvedValue({ data: { participant: { id: 'p-bos' } } });
+    renderLeaguePage('/manage/sports/basketball/leagues/nba/participants?participants-row=p-bos');
+
+    const dialog = await screen.findByTestId('root-admin-league-participant-dialog');
+    const field = (key: string) => within(dialog).getByTestId(`root-admin-league-participant-${key}`);
+    await userEvent.clear(field('name'));
+    await userEvent.type(field('name'), 'Boston');
+    await userEvent.clear(field('shortName'));
+    await userEvent.clear(field('nationality'));
+    await userEvent.type(field('nationality'), 'CAN');
+    await userEvent.clear(field('ranking'));
+    await userEvent.type(field('note'), 'Renamed.');
+    await userEvent.click(field('save'));
+
+    await waitFor(() => expect(updateParticipantMock).toHaveBeenCalledWith(expect.objectContaining({
+      body: { name: 'Boston', shortName: '', nationality: 'CAN', ranking: null, note: 'Renamed.' },
     })));
   });
 
@@ -814,7 +851,7 @@ describe('League page', () => {
     });
     renderLeaguePage('/manage/sports/basketball/leagues/nba/participants');
 
-    await screen.findByTestId('root-admin-league-participant-p-bos');
+    await screen.findByTestId('root-admin-league-participants-row-p-bos');
     expect(columnHeaders('root-admin-league-participants-table')).toEqual(expect.arrayContaining(['Abbreviation']));
   });
 
@@ -832,11 +869,11 @@ describe('League page', () => {
     });
     renderLeaguePage('/manage/sports/basketball/leagues/nba/participants');
 
-    const row = await screen.findByTestId('root-admin-league-participant-p-mahomes');
+    const row = await screen.findByTestId('root-admin-league-participants-row-p-mahomes');
     expect(columnHeaders('root-admin-league-participants-table')).toEqual(expect.arrayContaining(['Team', 'Position']));
     expect(within(row).getByText('Kansas City Chiefs')).toBeInTheDocument();
     expect(within(row).getByText('QB')).toBeInTheDocument();
-    expect(within(screen.getByTestId('root-admin-league-participant-p-free')).queryByText('Kansas City Chiefs')).not.toBeInTheDocument();
+    expect(within(screen.getByTestId('root-admin-league-participants-row-p-free')).queryByText('Kansas City Chiefs')).not.toBeInTheDocument();
   });
 
   it('shows a rated player\'s rating to one decimal and the week it is as of, and leaves out both columns when no player is rated', async () => {
@@ -853,7 +890,7 @@ describe('League page', () => {
     listSportLeagueParticipantOverviewsMock.mockResolvedValue({ data: { participants: [mahomes(18.46)] } });
     const { unmount } = renderLeaguePage('/manage/sports/basketball/leagues/nba/participants');
 
-    const row = await screen.findByTestId('root-admin-league-participant-p-mahomes');
+    const row = await screen.findByTestId('root-admin-league-participants-row-p-mahomes');
     expect(columnHeaders('root-admin-league-participants-table')).toEqual(expect.arrayContaining(['Rating', 'Rated as of']));
     expect(within(row).getByText('18.5')).toBeInTheDocument();
     expect(within(row).getByText('Week 5')).toBeInTheDocument();
@@ -861,122 +898,115 @@ describe('League page', () => {
 
     listSportLeagueParticipantOverviewsMock.mockResolvedValue({ data: { participants: [mahomes(null)] } });
     renderLeaguePage('/manage/sports/basketball/leagues/nba/participants');
-    await screen.findByTestId('root-admin-league-participant-p-mahomes');
+    await screen.findByTestId('root-admin-league-participants-row-p-mahomes');
     expect(columnHeaders('root-admin-league-participants-table')).not.toEqual(expect.arrayContaining(['Rating']));
   });
 
-  it('shows a team\'s abbreviation and rank in its details, and a player no feed has listed as never in the feed with no short name', async () => {
-    listSportLeagueParticipantOverviewsMock.mockResolvedValue({
-      data: {
-        participants: [
-          participant({ abbreviation: 'BOS', ranking: 3 }),
-          participant({ id: 'p-tatum', name: 'Jayson Tatum', participantType: 'INDIVIDUAL', shortName: null, lastInFeedAt: null, feedId: null }),
-        ],
-      },
-    });
-    renderLeaguePage('/manage/sports/basketball/leagues/nba/participants');
-
-    const team = await screen.findByTestId('root-admin-league-participant-p-bos');
-    await userEvent.click(within(team).getByRole('button', { name: 'Open details' }));
-    const teamDialog = await screen.findByTestId('root-admin-league-participant');
-    expect(within(teamDialog).getByText('Abbreviation')).toBeInTheDocument();
-    expect(within(teamDialog).getByTestId('root-admin-league-participant-rank')).toHaveTextContent('3');
-    await userEvent.click(within(teamDialog).getByRole('button', { name: 'Close' }));
-    await waitFor(() => expect(screen.queryByTestId('root-admin-league-participant')).not.toBeInTheDocument());
-
-    const player = screen.getByTestId('root-admin-league-participant-p-tatum');
-    await userEvent.click(within(player).getByRole('button', { name: 'Open details' }));
-    const playerDialog = await screen.findByTestId('root-admin-league-participant');
-    expect(within(playerDialog).queryByText('Abbreviation')).not.toBeInTheDocument();
-    expect(within(playerDialog).getByTestId('root-admin-league-participant-short-name')).toHaveTextContent('—');
-    expect(within(playerDialog).getByTestId('root-admin-league-participant-rank')).toHaveTextContent('Unranked');
-    expect(within(playerDialog).getByText('Never')).toBeInTheDocument();
-  });
-
-  it('keeps the participant dialog in Edit, saying the save failed, when a rank change is refused', async () => {
+  it('keeps the participant form open, saying why, when a rank change is refused', async () => {
     listSportLeagueParticipantOverviewsMock.mockResolvedValue({ data: { participants: [participant({})] } });
     updateParticipantMock.mockResolvedValue({ error: { error: { code: 'VALIDATION_ERROR', kind: 'INVALID_REQUEST', message: 'Rank refused.' } } });
-    renderLeaguePage('/manage/sports/basketball/leagues/nba/participants');
+    renderLeaguePage('/manage/sports/basketball/leagues/nba/participants?participants-row=p-bos');
 
-    const row = await screen.findByTestId('root-admin-league-participant-p-bos');
-    await userEvent.click(within(row).getByRole('button', { name: 'Open details' }));
-    const dialog = await screen.findByTestId('root-admin-league-participant');
-    await userEvent.click(within(dialog).getByTestId('root-admin-league-participant-edit'));
-    const rank = within(dialog).getByTestId('root-admin-league-participant-ranking-input');
-    expect(rank).toHaveAttribute('inputmode', 'numeric');
-    await userEvent.type(rank, '4');
+    const dialog = await screen.findByTestId('root-admin-league-participant-dialog');
+    await userEvent.type(within(dialog).getByTestId('root-admin-league-participant-ranking'), '4');
     await userEvent.click(within(dialog).getByTestId('root-admin-league-participant-save'));
 
-    expect(await within(dialog).findByText('Save failed')).toBeInTheDocument();
+    expect(await within(dialog).findByTestId('root-admin-league-participant-message')).toBeInTheDocument();
     expect(updateParticipantMock).toHaveBeenCalledWith(expect.objectContaining({ body: { ranking: 4 } }));
   });
 
-  it('opens a contest template in view mode, and Edit then Cancel returns to view without saving', async () => {
+  it('lists each contest template with its contest type, status and what it covers', async () => {
     listContestConfigTemplatesMock.mockResolvedValue({ data: { templates: [template()] } });
     renderLeaguePage('/manage/sports/basketball/leagues/nba/contest-templates');
 
-    const row = await screen.findByTestId('root-admin-league-contest-template-nba-bracket');
+    const row = await screen.findByTestId(`root-admin-league-contest-templates-row-${template().id}`);
     expect(listContestConfigTemplatesMock).toHaveBeenCalledWith(expect.objectContaining({ query: { sportLeagueId: 'nba' } }));
-    expect(within(row).getByText('Bracket')).toBeInTheDocument();
-    expect(within(row).getByText('On')).toBeInTheDocument();
+    expect(row).toHaveTextContent(/Playoff bracket.*Bracket.*No.*On.*Pick every series\..*nba-bracket/);
+  });
+
+  it('lists the league\'s phases, and its slots in the API\'s order, each named by its proper name or the word for its kind, with its competition, series and provider match, and no row to open', async () => {
+    getSportLeagueStructureMock.mockResolvedValue({ data: { phases: STRUCTURE } });
+    listSportLeaguePositionsMock.mockResolvedValue({ data: { positions: [] } });
+    renderLeaguePage('/manage/sports/basketball/leagues/nba/definitions');
+
+    const phaseRow = (id: string) => screen.getByTestId(`root-admin-league-structure-phases-row-00000000-0000-4000-8000-00000000${id}`);
+    const slotRow = (id: string) => screen.getByTestId(`root-admin-league-structure-slots-row-00000000-0000-4000-8000-00000000${id}`);
+    await screen.findByTestId('root-admin-league-structure-slots-table');
+    await waitFor(() => expect(phaseRow('c001')).toHaveTextContent('No'));
+    expect(getSportLeagueStructureMock).toHaveBeenCalledWith(expect.objectContaining({ path: { sportLeagueId: 'nba' } }));
+    expect(phaseRow('c003')).toHaveTextContent('PLAYOFFS');
+    const slots = within(screen.getByTestId('root-admin-league-structure-slots-table')).getAllByTestId(/^root-admin-league-structure-slots-row-/);
+    ['Week 1', 'Semifinal', 'NBA Finals'].forEach((label, index) => expect(slots[index]).toHaveTextContent(label));
+    expect(slotRow('d003')).toHaveTextContent('Best of · 7 games');
+    expect(slotRow('d001')).toHaveTextContent('BALLDONTLIE nba · Calendar week');
+    expect(phaseRow('c003')).toHaveTextContent(/PLAYOFFS\s*2/);
+    expect(within(screen.getByTestId('root-admin-league-structure-phases-table')).queryByRole('button', { name: 'Open details' })).not.toBeInTheDocument();
+  });
+
+  it('opens a slot definition to read in full, from the structure it already holds, with whether it can tie, its periods, squares and neutral site', async () => {
+    getSportLeagueStructureMock.mockResolvedValue({ data: { phases: STRUCTURE } });
+    listSportLeaguePositionsMock.mockResolvedValue({ data: { positions: [] } });
+    renderLeaguePage('/manage/sports/basketball/leagues/nba/definitions');
+
+    const row = await screen.findByTestId('root-admin-league-structure-slots-row-00000000-0000-4000-8000-00000000d001');
+    await userEvent.click(within(row).getByRole('button', { name: 'Open details' }));
+    const dialog = await screen.findByTestId('root-admin-league-structure-slot');
+
+    expect(getSportLeagueStructureMock).toHaveBeenCalledTimes(1);
+    expect(dialog).toHaveTextContent(/Can tie\s*No/);
+    expect(dialog).toHaveTextContent(/Periods\s*Quarters · 4/);
+    expect(dialog).toHaveTextContent(/Squares\s*Yes/);
+    expect(dialog).toHaveTextContent(/Neutral site\s*No/);
+    expect(dialog).toHaveTextContent('BALLDONTLIE nba · Calendar week');
+    expect(within(dialog).queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
+  });
+
+  it('lists the league\'s positions in the API\'s order with whether each is picked into fields and its provider codes', async () => {
+    getSportLeagueStructureMock.mockResolvedValue({ data: { phases: [] } });
+    listSportLeaguePositionsMock.mockResolvedValue({ data: { positions: POSITIONS } });
+    renderLeaguePage('/manage/sports/basketball/leagues/nba/definitions');
+
+    const table = await screen.findByTestId('root-admin-league-structure-positions-table');
+    await waitFor(() => expect(within(table).getAllByTestId(/^root-admin-league-structure-positions-row-/)).toHaveLength(2));
+    const rows = within(table).getAllByTestId(/^root-admin-league-structure-positions-row-/);
+    expect(rows[0]).toHaveTextContent(/QB.*Yes.*BALLDONTLIE nfl · QB/);
+    expect(rows[1]).toHaveTextContent(/K.*No/);
+  });
+
+  it('says the positions could not load while the league\'s phases and slots still show', async () => {
+    getSportLeagueStructureMock.mockResolvedValue({ data: { phases: STRUCTURE } });
+    listSportLeaguePositionsMock.mockResolvedValue({ error: { error: { code: 'INTERNAL', kind: 'INVALID_REQUEST', message: 'down' } } });
+    renderLeaguePage('/manage/sports/basketball/leagues/nba/definitions');
+
+    expect(await screen.findByTestId('root-admin-league-structure-positions-error')).toBeInTheDocument();
+    expect(screen.getByTestId('root-admin-league-structure-phases-table')).toBeInTheDocument();
+  });
+
+  it('lists the league\'s conferences with their divisions, and opens one to read with its description and each division\'s codes', async () => {
+    getSportLeagueStructureMock.mockResolvedValue({ data: { phases: [] } });
+    listSportLeaguePositionsMock.mockResolvedValue({ data: { positions: [] } });
+    listSportLeagueConferencesMock.mockResolvedValue({ data: { conferences: CONFERENCES } });
+    renderLeaguePage('/manage/sports/basketball/leagues/nba/definitions');
+
+    const row = await screen.findByTestId(`root-admin-league-structure-conferences-row-${CONFERENCES[0].id}`);
+    expect(listSportLeagueConferencesMock).toHaveBeenCalledWith(expect.objectContaining({ path: { sportLeagueId: 'nba' } }));
+    expect(row).toHaveTextContent(/American Football Conference.*AFC.*AFC East, AFC North.*BALLDONTLIE nfl · AFC/);
 
     await userEvent.click(within(row).getByRole('button', { name: 'Open details' }));
-    const dialog = await screen.findByTestId('root-admin-league-contest-template');
-    expect(within(dialog).getByTestId('root-admin-league-contest-template-status')).toHaveTextContent('On');
-
-    await userEvent.click(within(dialog).getByTestId('root-admin-league-contest-template-edit'));
-    await userEvent.selectOptions(within(dialog).getByTestId('root-admin-league-contest-template-status-input'), 'off');
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
-
-    expect(within(dialog).getByTestId('root-admin-league-contest-template-status')).toHaveTextContent('On');
-    expect(updateContestConfigTemplateMock).not.toHaveBeenCalled();
-  });
-
-  it('lists the league\'s phases with their competitions and its slots in the API\'s order, each named by its proper name or the word for its kind and showing its competition, opens a slot to read with whether it is a neutral site and no Edit, and closes it on Escape', async () => {
-    getSportLeagueStructureMock.mockResolvedValue({ data: { phases: STRUCTURE } });
-    listSportLeaguePositionsMock.mockResolvedValue({ data: { positions: [] } });
-    renderLeaguePage('/manage/sports/basketball/leagues/nba/structure');
-
-    const phasesTable = await screen.findByTestId('root-admin-league-structure-phases-table');
-    expect(getSportLeagueStructureMock).toHaveBeenCalledWith(expect.objectContaining({ path: { sportLeagueId: 'nba' } }));
-    expect(within(phasesTable).getByTestId('root-admin-league-structure-phase-PRESEASON')).toHaveTextContent('No');
-    expect(within(phasesTable).getByTestId('root-admin-league-structure-phase-POSTSEASON')).toHaveTextContent('PLAYOFFS');
-    const slots = within(screen.getByTestId('root-admin-league-structure-slots-table')).getAllByTestId(/^root-admin-league-structure-slot-/);
-    expect(slots.map((row) => row.getAttribute('data-testid'))).toEqual(['WEEK_1', 'SEMIFINAL', 'FINAL'].map((key) => `root-admin-league-structure-slot-${key}`));
-    ['Week 1', 'Semifinal', 'NBA Finals'].forEach((label, index) => expect(slots[index]).toHaveTextContent(label));
-    expect(within(screen.getByTestId('root-admin-league-structure-slot-FINAL')).getByText('Best of · 7 games')).toBeInTheDocument();
-    expect(within(screen.getByTestId('root-admin-league-structure-slot-FINAL')).getByText('PLAYOFFS')).toBeInTheDocument();
-    expect(within(screen.getByTestId('root-admin-league-structure-slot-WEEK_1')).getByText('BALLDONTLIE nba · Calendar week')).toBeInTheDocument();
-
-    await userEvent.click(within(screen.getByTestId('root-admin-league-structure-slot-FINAL')).getByRole('button', { name: 'Open details' }));
-    const dialog = await screen.findByTestId('root-admin-league-structure-slot');
-    expect(within(dialog).getByTestId('root-admin-league-structure-slot-mappings')).toHaveTextContent('BALLDONTLIE nba · Season place Postseason · 5');
-    expect(dialog).toHaveTextContent(/Neutral site\s*No/);
-    expect(within(dialog).queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
-
+    const dialog = await screen.findByTestId('root-admin-league-structure-conference');
+    expect(dialog).toHaveTextContent('One of the NFL\'s two conferences.');
+    expect(dialog).toHaveTextContent('BALLDONTLIE nfl · AFC');
+    expect(listSportLeagueConferencesMock).toHaveBeenCalledTimes(1);
+    const divisions = within(dialog).getByTestId('root-admin-league-structure-conference-divisions');
+    expect(divisions).toHaveTextContent('AFC East (EAST) · BALLDONTLIE nfl · EAST');
+    expect(divisions).toHaveTextContent('AFC North (NORTH) · No provider');
     await userEvent.keyboard('{Escape}');
-    await waitFor(() => expect(screen.queryByTestId('root-admin-league-structure-slot')).not.toBeInTheDocument());
-  });
-
-  it('shows a neutral-site slot as one, a slot no provider matches as matched by none, and a squares slot as one, each in its slot\'s view', async () => {
-    getSportLeagueStructureMock.mockResolvedValue({ data: { phases: STRUCTURE } });
-    listSportLeaguePositionsMock.mockResolvedValue({ data: { positions: [] } });
-    renderLeaguePage('/manage/sports/basketball/leagues/nba/structure');
-
-    await userEvent.click(within(await screen.findByTestId('root-admin-league-structure-slot-SEMIFINAL')).getByRole('button', { name: 'Open details' }));
-    const semifinal = await screen.findByTestId('root-admin-league-structure-slot');
-    expect(semifinal).toHaveTextContent(/Neutral site\s*Yes/);
-    expect(within(semifinal).getByTestId('root-admin-league-structure-slot-mappings')).toHaveTextContent('No provider');
-    await userEvent.keyboard('{Escape}');
-    await waitFor(() => expect(screen.queryByTestId('root-admin-league-structure-slot')).not.toBeInTheDocument());
-
-    await userEvent.click(within(screen.getByTestId('root-admin-league-structure-slot-WEEK_1')).getByRole('button', { name: 'Open details' }));
-    expect(await screen.findByTestId('root-admin-league-structure-slot')).toHaveTextContent(/Squares\s*Yes/);
+    await waitFor(() => expect(screen.queryByTestId('root-admin-league-structure-conference')).not.toBeInTheDocument());
   });
 
   it('lists the league\'s Seasons latest first under its time zone, opens one to read with its provider ids and no Edit, and lists the current Season\'s slots', async () => {
     getSportLeagueStructureMock.mockResolvedValue({ data: { phases: STRUCTURE } });
-    renderLeaguePage('/manage/sports/basketball/leagues/nba/structure');
+    renderLeaguePage('/manage/sports/basketball/leagues/nba/season');
 
     const seasonsTable = await screen.findByTestId('root-admin-league-structure-seasons-table');
     expect(listSportLeagueSeasonsMock).toHaveBeenCalledWith(expect.objectContaining({ path: { sportLeagueId: 'nba' } }));
@@ -991,200 +1021,87 @@ describe('League page', () => {
     expect(within(dialog).queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
   });
 
-  it('offers Add next Season on the Structure tab of a league with a selected provider, with the proposed values filled in', async () => {
+  it('offers Add next Season on the Season tab of a league with a selected provider, with the proposed values filled in', async () => {
     getSportLeagueStructureMock.mockResolvedValue({ data: { phases: STRUCTURE } });
     getNextSportLeagueSeasonProposalMock.mockResolvedValue({ data: { previousName: '2027-28', previousProviderSeasonId: '2027', championshipYear: 2029, startsAt: null, endsAt: null } });
-    renderLeaguePage('/manage/sports/basketball/leagues/nba/structure');
+    renderLeaguePage('/manage/sports/basketball/leagues/nba/season');
 
     expect(await screen.findByTestId('root-admin-next-season-create')).toBeInTheDocument();
     await waitFor(() => expect(screen.getByTestId('root-admin-next-season-create-year')).toHaveValue('2029'));
     expect(getNextSportLeagueSeasonProposalMock).toHaveBeenCalledWith(expect.objectContaining({ path: { sportLeagueId: 'nba' } }));
   });
 
-  it('hides Add next Season on the Structure tab of a league with no selected provider', async () => {
+  it('hides Add next Season on the Season tab of a league with no selected provider', async () => {
     getSportLeagueStructureMock.mockResolvedValue({ data: { phases: STRUCTURE } });
-    renderLeaguePage('/manage/sports/basketball/leagues/summer/structure');
+    renderLeaguePage('/manage/sports/basketball/leagues/summer/season');
 
     expect(await screen.findByTestId('root-admin-league-structure-seasons-table')).toBeInTheDocument();
     expect(screen.queryByTestId('root-admin-next-season-create')).not.toBeInTheDocument();
     expect(getNextSportLeagueSeasonProposalMock).not.toHaveBeenCalled();
   });
 
-  it('shows each slot\'s match format, whether its games can end tied and its periods, in the grid and its dialog', async () => {
-    const phases: SportLeaguePhaseDefinitionDto[] = [{
-      id: '00000000-0000-4000-8000-00000000c010', phase: 'REGULAR', isSynced: true, competitions: [{
-        id: '00000000-0000-4000-8000-00000000a110', code: 'REGULAR', orderIndex: 1, conferenceId: null, eventGrouping: 'EVENT_PER_SLOT', fieldSource: 'FEED', slots: [
-          { ...STRUCTURE_SLOT, id: '00000000-0000-4000-8000-00000000d010', key: 'WEEK_1', slotKind: 'WEEK', weekNumber: 1, canEndTied: true, periodUnit: 'HALF', periodCount: 2 },
-          { ...STRUCTURE_SLOT, id: '00000000-0000-4000-8000-00000000d011', key: 'MONACO', slotKind: 'TOURNAMENT', name: 'Monaco Grand Prix', matchFormat: 'FIELD', periodUnit: null, periodCount: null },
-        ],
-      }],
-    }];
-    getSportLeagueStructureMock.mockResolvedValue({ data: { phases } });
-    listSportLeaguePositionsMock.mockResolvedValue({ data: { positions: [] } });
-    renderLeaguePage('/manage/sports/basketball/leagues/nba/structure');
-
-    expect(await screen.findByTestId('root-admin-league-structure-slot-WEEK_1')).toHaveTextContent(/Head to head.*Yes.*Halves · 2/);
-    const race = screen.getByTestId('root-admin-league-structure-slot-MONACO');
-    expect(race).toHaveTextContent(/Field.*No.*No periods/);
-
-    await userEvent.click(within(race).getByRole('button', { name: 'Open details' }));
-    expect(await screen.findByTestId('root-admin-league-structure-slot-facts')).toHaveTextContent(/Format.*Field.*Can tie.*No.*Periods.*No periods/);
-    await userEvent.keyboard('{Escape}');
-    await waitFor(() => expect(screen.queryByTestId('root-admin-league-structure-slot')).not.toBeInTheDocument());
-
-    await userEvent.click(within(screen.getByTestId('root-admin-league-structure-slot-WEEK_1')).getByRole('button', { name: 'Open details' }));
-    expect(await screen.findByTestId('root-admin-league-structure-slot-facts')).toHaveTextContent(/Format.*Head to head.*Can tie.*Yes.*Periods.*Halves · 2/);
-  });
-
-  it('opens a phase to read with its slot count, closes it on Escape, and says so when a slot has no provider', async () => {
-    getSportLeagueStructureMock.mockResolvedValue({ data: { phases: STRUCTURE } });
-    listSportLeaguePositionsMock.mockResolvedValue({ data: { positions: [] } });
-    renderLeaguePage('/manage/sports/basketball/leagues/nba/structure');
-
-    const regular = await screen.findByTestId('root-admin-league-structure-phase-REGULAR');
-    await userEvent.click(within(regular).getByRole('button', { name: 'Open details' }));
-    const dialog = await screen.findByTestId('root-admin-league-structure-phase');
-    expect(within(dialog).getByTestId('root-admin-league-structure-phase-facts')).toHaveTextContent(/Regular season.*Yes.*1/);
-    await userEvent.keyboard('{Escape}');
-    await waitFor(() => expect(screen.queryByTestId('root-admin-league-structure-phase')).not.toBeInTheDocument());
-
-    await userEvent.click(within(screen.getByTestId('root-admin-league-structure-slot-SEMIFINAL')).getByRole('button', { name: 'Open details' }));
-    expect(await screen.findByTestId('root-admin-league-structure-slot-mappings')).toHaveTextContent('No provider');
-  });
-
-  it('lists the league\'s positions in the API\'s order with whether each is picked into fields and its provider codes, and opens one to read with no Edit', async () => {
-    getSportLeagueStructureMock.mockResolvedValue({ data: { phases: [] } });
-    listSportLeaguePositionsMock.mockResolvedValue({ data: { positions: POSITIONS } });
-    renderLeaguePage('/manage/sports/basketball/leagues/nba/structure');
-
-    const table = await screen.findByTestId('root-admin-league-structure-positions-table');
-    expect(listSportLeaguePositionsMock).toHaveBeenCalledWith(expect.objectContaining({ path: { sportLeagueId: 'nba' } }));
-    const rows = within(table).getAllByTestId(/^root-admin-league-structure-position-/);
-    expect(rows.map((row) => row.getAttribute('data-testid'))).toEqual(['QB', 'K'].map((code) => `root-admin-league-structure-position-${code}`));
-    expect(rows[0]).toHaveTextContent(/QB.*Yes.*BALLDONTLIE nfl · QB/);
-    expect(rows[1]).toHaveTextContent(/K.*No/);
-
-    await userEvent.click(within(rows[1]).getByRole('button', { name: 'Open details' }));
-    const dialog = await screen.findByTestId('root-admin-league-structure-position');
-    expect(within(dialog).getByTestId('root-admin-league-structure-position-codes')).toHaveTextContent('No provider');
-    expect(within(dialog).queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
-    expect(within(dialog).getByTestId('root-admin-league-structure-position-facts')).toHaveTextContent(/K.*No/);
-    await userEvent.keyboard('{Escape}');
-    await waitFor(() => expect(screen.queryByTestId('root-admin-league-structure-position')).not.toBeInTheDocument());
-
-    await userEvent.click(within(rows[0]).getByRole('button', { name: 'Open details' }));
-    expect(await screen.findByTestId('root-admin-league-structure-position-facts')).toHaveTextContent(/QB.*Yes.*BALLDONTLIE nfl · QB/);
-  });
-
-  it('says the positions could not load while the league\'s phases and slots still show', async () => {
-    getSportLeagueStructureMock.mockResolvedValue({ data: { phases: STRUCTURE } });
-    listSportLeaguePositionsMock.mockResolvedValue({ error: { error: { code: 'INTERNAL', kind: 'INVALID_REQUEST', message: 'down' } } });
-    renderLeaguePage('/manage/sports/basketball/leagues/nba/structure');
-
-    expect(await screen.findByTestId('root-admin-league-structure-positions-state-error')).toBeInTheDocument();
-    expect(screen.getByTestId('root-admin-league-structure-phases-table')).toBeInTheDocument();
-  });
-
-  it('lists the league\'s conferences in the API\'s order with their divisions and provider codes, and opens one to read with its description and each division\'s codes, with no Edit', async () => {
-    getSportLeagueStructureMock.mockResolvedValue({ data: { phases: [] } });
-    listSportLeaguePositionsMock.mockResolvedValue({ data: { positions: [] } });
-    listSportLeagueConferencesMock.mockResolvedValue({ data: { conferences: CONFERENCES } });
-    renderLeaguePage('/manage/sports/basketball/leagues/nba/structure');
-
-    const table = await screen.findByTestId('root-admin-league-structure-conferences-table');
-    expect(listSportLeagueConferencesMock).toHaveBeenCalledWith(expect.objectContaining({ path: { sportLeagueId: 'nba' } }));
-    const rows = within(table).getAllByTestId(/^root-admin-league-structure-conference-/);
-    expect(rows.map((row) => row.getAttribute('data-testid'))).toEqual(['AFC', 'NFC'].map((code) => `root-admin-league-structure-conference-${code}`));
-    expect(rows[0]).toHaveTextContent(/American Football Conference.*AFC.*AFC East, AFC North.*BALLDONTLIE nfl · AFC/);
-
-    await userEvent.click(within(rows[0]).getByRole('button', { name: 'Open details' }));
-    const dialog = await screen.findByTestId('root-admin-league-structure-conference');
-    expect(within(dialog).getByText('One of the NFL\'s two conferences.')).toBeInTheDocument();
-    expect(within(dialog).getByTestId('root-admin-league-structure-division-EAST')).toHaveTextContent('AFC East (EAST) · BALLDONTLIE nfl · EAST');
-    expect(within(dialog).getByTestId('root-admin-league-structure-division-NORTH')).toHaveTextContent('AFC North (NORTH) · No provider');
-    expect(within(dialog).queryByRole('button', { name: 'Edit' })).not.toBeInTheDocument();
-    await userEvent.keyboard('{Escape}');
-    await waitFor(() => expect(screen.queryByTestId('root-admin-league-structure-conference')).not.toBeInTheDocument());
-
-    await userEvent.click(within(rows[1]).getByRole('button', { name: 'Open details' }));
-    const nfc = await screen.findByTestId('root-admin-league-structure-conference');
-    expect(within(nfc).getByTestId('root-admin-league-structure-conference-codes')).toHaveTextContent('No provider');
-    expect(within(nfc).getByTestId('root-admin-league-structure-conference-divisions')).toHaveTextContent('No divisions');
-  });
-
   it('says the conferences could not load while the league\'s positions still show, and says so for a league with none', async () => {
     getSportLeagueStructureMock.mockResolvedValue({ data: { phases: [] } });
     listSportLeaguePositionsMock.mockResolvedValue({ data: { positions: POSITIONS } });
     listSportLeagueConferencesMock.mockResolvedValue({ error: { error: { code: 'INTERNAL', kind: 'INVALID_REQUEST', message: 'down' } } });
-    const { unmount } = renderLeaguePage('/manage/sports/basketball/leagues/nba/structure');
+    const { unmount } = renderLeaguePage('/manage/sports/basketball/leagues/nba/definitions');
 
-    expect(await screen.findByTestId('root-admin-league-structure-conferences-state-error')).toBeInTheDocument();
-    expect(await screen.findByTestId('root-admin-league-structure-position-QB')).toBeInTheDocument();
+    expect(await screen.findByTestId('root-admin-league-structure-conferences-error')).toBeInTheDocument();
+    expect(await screen.findByTestId('root-admin-league-structure-positions-row-00000000-0000-4000-8000-00000000f001')).toBeInTheDocument();
     unmount();
 
     listSportLeagueConferencesMock.mockResolvedValue({ data: { conferences: [] } });
-    renderLeaguePage('/manage/sports/basketball/leagues/nba/structure');
+    renderLeaguePage('/manage/sports/basketball/leagues/nba/definitions');
     expect(await screen.findByText('No conferences for this league.')).toBeInTheDocument();
   });
 
   it('says the phases and slots could not load while the league\'s positions still show', async () => {
     getSportLeagueStructureMock.mockResolvedValue({ error: { error: { code: 'INTERNAL', kind: 'INVALID_REQUEST', message: 'down' } } });
     listSportLeaguePositionsMock.mockResolvedValue({ data: { positions: POSITIONS } });
-    renderLeaguePage('/manage/sports/basketball/leagues/nba/structure');
+    renderLeaguePage('/manage/sports/basketball/leagues/nba/definitions');
 
-    expect(await screen.findByTestId('root-admin-league-structure-state-error')).toBeInTheDocument();
-    expect(await screen.findByTestId('root-admin-league-structure-position-QB')).toBeInTheDocument();
+    expect(await screen.findByTestId('root-admin-league-structure-phases-error')).toBeInTheDocument();
+    expect(await screen.findByTestId('root-admin-league-structure-positions-row-00000000-0000-4000-8000-00000000f001')).toBeInTheDocument();
   });
 
-  it('shows the league default switched off as Default and Off, keeps the dialog open with the refusal when its save is refused, and closes on Escape', async () => {
-    listContestConfigTemplatesMock.mockResolvedValue({ data: { templates: [template({ isDefault: true, active: false })] } });
-    updateContestConfigTemplateMock.mockResolvedValue({
-      error: { error: { code: 'CONTEST_CONFIG_TEMPLATE_NOT_FOUND', kind: 'NOT_FOUND', message: 'Contest template not found.' } },
-      response: { status: 404 },
-    });
-    renderLeaguePage('/manage/sports/basketball/leagues/nba/contest-templates');
-
-    const row = await screen.findByTestId('root-admin-league-contest-template-nba-bracket');
-    expect(within(row).getByText('Default')).toBeInTheDocument();
-    expect(within(row).getByText('Off')).toBeInTheDocument();
-
-    await userEvent.click(within(row).getByRole('button', { name: 'Open details' }));
-    const dialog = await screen.findByTestId('root-admin-league-contest-template');
-    expect(within(dialog).getByTestId('root-admin-league-contest-template-default')).toHaveTextContent('Yes');
-    expect(within(dialog).getByTestId('root-admin-league-contest-template-status')).toHaveTextContent('Off');
-
-    await userEvent.click(within(dialog).getByTestId('root-admin-league-contest-template-edit'));
-    await userEvent.selectOptions(within(dialog).getByTestId('root-admin-league-contest-template-status-input'), 'on');
-    await userEvent.click(within(dialog).getByTestId('root-admin-league-contest-template-save'));
-
-    await waitFor(() => expect(mockLogger.warn).toHaveBeenCalledWith(
-      expect.objectContaining({ action: 'leaguePage.contestTemplate.failed' }),
-      'Contest template update was refused',
-    ));
-    expect(updateContestConfigTemplateMock).toHaveBeenCalledWith(expect.objectContaining({ body: { active: true } }));
-    expect(screen.getByTestId('root-admin-league-contest-template')).toBeInTheDocument();
-
-    await userEvent.keyboard('{Escape}');
-    await userEvent.keyboard('{Escape}');
-    await waitFor(() => expect(screen.queryByTestId('root-admin-league-contest-template')).not.toBeInTheDocument());
-  });
-
-  it('saves a contest template\'s Default alone', async () => {
+  it('switches a contest template off, sending Status alone', async () => {
     listContestConfigTemplatesMock.mockResolvedValue({ data: { templates: [template()] } });
-    updateContestConfigTemplateMock.mockResolvedValue({ data: { template: template({ isDefault: true }) } });
-    renderLeaguePage('/manage/sports/basketball/leagues/nba/contest-templates');
+    updateContestConfigTemplateMock.mockResolvedValue({ data: { template: template({ active: false }) } });
+    renderLeaguePage(`/manage/sports/basketball/leagues/nba/contest-templates?templates-row=${template().id}`);
 
-    const row = await screen.findByTestId('root-admin-league-contest-template-nba-bracket');
-    await userEvent.click(within(row).getByRole('button', { name: 'Open details' }));
-    const dialog = await screen.findByTestId('root-admin-league-contest-template');
-    await userEvent.click(within(dialog).getByTestId('root-admin-league-contest-template-edit'));
-    await userEvent.selectOptions(within(dialog).getByTestId('root-admin-league-contest-template-default-input'), 'yes');
+    const dialog = await screen.findByTestId('root-admin-league-contest-template-dialog');
+    await userEvent.click(within(dialog).getByTestId('root-admin-league-contest-template-active'));
     await userEvent.click(within(dialog).getByTestId('root-admin-league-contest-template-save'));
 
     await waitFor(() => expect(updateContestConfigTemplateMock).toHaveBeenCalledWith(expect.objectContaining({
       path: { templateId: template().id },
-      body: { isDefault: true },
+      body: { active: false },
     })));
+    await waitFor(() => expect(listContestConfigTemplatesMock).toHaveBeenCalledTimes(2));
+  });
+
+  it('shows a template that is off with its tick off, from the list it already holds', async () => {
+    listContestConfigTemplatesMock.mockResolvedValue({ data: { templates: [template({ active: false })] } });
+    renderLeaguePage('/manage/sports/basketball/leagues/nba/contest-templates');
+
+    await userEvent.click(within(await screen.findByTestId(`root-admin-league-contest-templates-row-${template().id}`)).getByRole('button', { name: 'Open details' }));
+    const dialog = await screen.findByTestId('root-admin-league-contest-template-dialog');
+
+    expect(within(dialog).getByTestId('root-admin-league-contest-template-active')).not.toBeChecked();
+    expect(listContestConfigTemplatesMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the template form open with the refusal when making it the default is refused', async () => {
+    listContestConfigTemplatesMock.mockResolvedValue({ data: { templates: [template()] } });
+    updateContestConfigTemplateMock.mockResolvedValue({ error: { error: { code: 'VALIDATION_ERROR', kind: 'INVALID_REQUEST', message: 'No.' } } });
+    renderLeaguePage(`/manage/sports/basketball/leagues/nba/contest-templates?templates-row=${template().id}`);
+
+    const dialog = await screen.findByTestId('root-admin-league-contest-template-dialog');
+    await userEvent.click(within(dialog).getByTestId('root-admin-league-contest-template-isDefault'));
+    await userEvent.click(within(dialog).getByTestId('root-admin-league-contest-template-save'));
+
+    expect(await within(dialog).findByTestId('root-admin-league-contest-template-message')).toBeInTheDocument();
+    expect(updateContestConfigTemplateMock).toHaveBeenCalledWith(expect.objectContaining({ body: { isDefault: true } }));
   });
 
   it('shows the league\'s jobs on the Activity tab, without the Sport league column', async () => {
