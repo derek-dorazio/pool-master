@@ -85,7 +85,7 @@ function RefusedButton({ children, placement, refusal, ...look }: ButtonLook & {
   const reasonId = useId();
   // The button and its reason sit where the button alone would: the pair takes the placement.
   return (
-    <div className={cn("flex flex-col gap-2", placement?.width === "full" ? "items-stretch" : "items-start", placementClassName(placement))}>
+    <div className={cn("flex flex-col gap-2", placement?.width === "full" ? "items-stretch" : "items-start", placementClassName(placement))} data-refused="">
       <BaseButton {...look} aria-describedby={reasonId} aria-disabled="true" disabled={false} isLoading={false} onClick={undefined} type="button">
         {children}
       </BaseButton>

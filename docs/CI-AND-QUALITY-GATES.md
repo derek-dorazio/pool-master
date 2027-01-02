@@ -476,6 +476,9 @@ run before the merge. Main's run after the merge plays the first two, and main's
 the third (for now no pull request plays the season suite at all). `WEB_WORDS_FOR_NOW_FILES` in `scripts/ci-changed-areas.mjs` is the one list;
 emptying it goes back.
 
+A documentation page a test reads is not documentation: `DOCS_A_TEST_READS` in
+`scripts/ci-changed-areas.mjs` names each one, and a change to it runs everything.
+
 The rule-scanner baselines listed in `DOC_ONLY_FILES` count as documentation: only `rules:check`
 reads them, and `all-contract-gates` runs that on every PR. A web-app sweep that shrinks one runs
 the client jobs only. Every other file under `scripts/` still runs everything.

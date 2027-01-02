@@ -11,17 +11,17 @@ import { asJobUnit,
   integrationEventDerivations, providerRowIdOf } from '../helpers';
 import { PeriodUnit, SeasonSlotStatus, Sport, SportEventStatus, ProviderCode } from '@poolmaster/shared/domain';
 import { publishLiveScoreUpdate, type LiveScorePublisherDeps } from '../../../packages/core-api/src/modules/ingestion/core/score-publisher';
-import type { LiveScoreResult } from '@poolmaster/shared/dto';
 import { scoringFamilyForEvent } from '../../../packages/core-api/src/modules/scoring-families';
 import { feedScopeOf, fixtureTourId, freshEventEdition, mapEventToProvider } from '../../support/event-edition';
 
 /** Publishes scores as a scores job does, for the event the test linked the result's id to. */
-const publishLinked = async (result: Extract<LiveScoreResult, { category: 'GOLF' }>, deps: LiveScorePublisherDeps) => viaJobHandler(() => asJobUnit(async () => publishLiveScoreUpdate(result, await feedScopeOf(getPrisma(), { providerCode: deps.providerCode, externalId: result.externalEventId }), deps)));
+const publishLinked = async (result: Extract<ProviderLiveScores, { category: 'GOLF' }>, deps: LiveScorePublisherDeps) => viaJobHandler(() => asJobUnit(async () => publishLiveScoreUpdate(result, await feedScopeOf(getPrisma(), { providerCode: deps.providerCode, externalId: result.externalEventId }), deps)));
 import { expectDefined } from '../../support/expect-defined';
 import { sportRowKeys } from '../../support/sport-rows';
 import { oneEventSlotId, setEventSlotPeriods } from '../../support/test-slots';
 import { createSlottedEvent } from '../../support/slotted-events';
 import { secondParticipantStanding } from '../../support/unreachable-states';
+import type { ProviderLiveScores } from '../../../packages/core-api/src/modules/ingestion/core/provider-interface';
 
 /** The seeded BALLDONTLIE Provider row the syncs' findings are raised under (#3406), read once the database is set up. */
 let PROVIDER_ROW_ID: string;
@@ -96,6 +96,8 @@ describe('pool-master-eux.2: Golf participant standing persistence', () => {
     const persisted = await publishLinked(
       {
         category: 'GOLF',
+        notStartedExternalIds: [],
+        failedRows: [],
         externalEventId: 'golf-standing-event-1',
         rounds: [
           {
@@ -199,6 +201,8 @@ describe('Golf live-score persistence', () => {
 
     const persisted = await publishLinked({
       category: 'GOLF',
+      notStartedExternalIds: [],
+      failedRows: [],
       externalEventId: event.externalId,
       rounds: [
         { participantExternalId: 'scoped-rory', round: 1, strokes: 70, scoreToPar: -2, status: 'FINISHED' },
@@ -227,6 +231,8 @@ describe('Golf live-score persistence', () => {
 
     await publishLinked({
       category: 'GOLF',
+      notStartedExternalIds: [],
+      failedRows: [],
       externalEventId: event.externalId,
       rounds: [
         { participantExternalId: 'status-dnf', round: 1, strokes: 75, scoreToPar: 3, status: 'DID_NOT_FINISH' },
@@ -244,6 +250,8 @@ describe('Golf live-score persistence', () => {
     const { event } = await createLiveField('idempotent', ['rory']);
     const result = {
       category: 'GOLF' as const,
+      notStartedExternalIds: [],
+      failedRows: [],
       externalEventId: event.externalId,
       rounds: [{ participantExternalId: 'idempotent-rory', round: 1, strokes: 34, scoreToPar: -2, thru: 9, status: null }],
     };
@@ -273,6 +281,8 @@ describe('Golf live-score persistence', () => {
 
     const persisted = await publishLinked({
       category: 'GOLF',
+      notStartedExternalIds: [],
+      failedRows: [],
       externalEventId: event.externalId,
       rounds: [{ participantExternalId: 'first-score-rory', round: 1, strokes: 70, scoreToPar: -2, status: 'FINISHED' }],
     }, { years: integrationAdapters().championshipYears, now: () => new Date(), ports: integrationAdapters(), providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, domainEvents: testDomainEvents(), scoringFamilyForEvent, findings: integrationSyncFindings(), derivations: integrationEventDerivations() });
@@ -292,6 +302,8 @@ describe('Golf live-score persistence', () => {
 
       const persisted = await publishLinked({
         category: 'GOLF',
+        notStartedExternalIds: [],
+        failedRows: [],
         externalEventId: event.externalId,
         rounds: [{ participantExternalId: `closed-${status.toLowerCase()}-rory`, round: 1, strokes: 70, scoreToPar: -2, status: 'FINISHED' }],
       }, { years: integrationAdapters().championshipYears, now: () => new Date(), ports: integrationAdapters(), providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, domainEvents: testDomainEvents(), scoringFamilyForEvent, findings: integrationSyncFindings(), derivations: integrationEventDerivations() });
@@ -309,6 +321,8 @@ describe('Golf live-score persistence', () => {
 
     const persisted = await publishLinked({
       category: 'GOLF',
+      notStartedExternalIds: [],
+      failedRows: [],
       externalEventId: event.externalId,
       rounds: [{ participantExternalId: 'nostrokes-rory', round: 1, strokes: null, scoreToPar: -2, status: null }],
     }, { years: integrationAdapters().championshipYears, now: () => new Date(), ports: integrationAdapters(), providerCode: PROVIDER, providerRowId: PROVIDER_ROW_ID, domainEvents: testDomainEvents(), scoringFamilyForEvent, findings: integrationSyncFindings(), derivations: integrationEventDerivations() });
@@ -325,6 +339,8 @@ describe('Golf live-score persistence', () => {
 
     const persisted = await publishLinked({
       category: 'GOLF',
+      notStartedExternalIds: [],
+      failedRows: [],
       externalEventId: event.externalId,
       rounds: [
         { participantExternalId: 'unmapped-rory', round: 1, strokes: 70, scoreToPar: -2, status: 'FINISHED' },

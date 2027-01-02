@@ -50,6 +50,7 @@ async function fieldOf(overrides: Partial<ProviderParticipant> = {}) {
   const suffix = randomUUID().slice(0, 8);
   const golfer: ProviderParticipant = { externalId: `golfer-${suffix}`, providerCode: PROVIDER, sport: Sport.GOLF, name: `${NAME_PREFIX}${suffix}`, status: SportEventParticipantStatus.ACTIVE, ranking: 7, ...overrides };
   const detail: SportEventDetail = {
+    failedRows: [],
     externalId: `event-${suffix}`,
     idKind: ProviderEventIdKind.EVENT,
     providerCode: PROVIDER,

@@ -19,6 +19,8 @@ import { BackgroundJobQueue } from '../../../packages/core-api/src/modules/backg
 
 import { providerRowsReading } from '../../support/provider-rows-reading';
 import { OPEN_CHAMPIONSHIP_YEARS } from '../../support/open-championship-years';
+import { ProviderSyncRunLedger } from '../../../packages/core-api/src/modules/ingestion/persistence/provider-sync-run-ledger';
+import { syncWriteDispositionDefinitions } from '../../../packages/core-api/src/composition/definitions';
 
 /** A second Provider code, for a registry running two providers. */
 const OTHER_PROVIDER = 'OTHER_FEED' as ProviderCode;
@@ -50,6 +52,7 @@ function service(
     webhooks: { isOn: () => false, isSecretSet: () => false },
     jobHistory: { countByScope: () => Promise.resolve([]) },
     logger: fakeLogger(),
+    syncRunLedger: new ProviderSyncRunLedger(runs, syncWriteDispositionDefinitions, () => new Date()),
     syncNowJobs: jobs.as(JobStartedAs.OWN_REQUEST),
     ...deps,
     syncRuns: runs,

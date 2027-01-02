@@ -30,6 +30,7 @@ const FACTS: readonly Fact[] = [
   { kind: "team", name: "Duke", outcome: PickOutcome.CORRECT, seed: 1 },
   { kind: "team", name: "Houston", outcome: PickOutcome.BUSTED },
   { kind: "team", name: null },
+  { kind: "name", detail: { kind: "text", isProblem: true, text: "Email bounced. Check the address." }, name: "sam@example.com" },
   {
     kind: "name",
     detail: { kind: "text", text: "Birdie Bandits" },
@@ -49,7 +50,7 @@ const meta = {
       {
         piece: { FactValue },
         kind: "primitive",
-        job: "Draws one fact by its kind (text, yes or no, date, time left, status, figure, movement, picked team, name): the one place a kind gets its look. A kind is added here once, never drawn by the piece that shows it.",
+        job: "Draws one fact by its kind (text, yes or no, date, time left, status, figure, movement, picked team, name): the one place a kind gets its look. The line under a name or a text is muted, or in the danger tone when the API says it is a problem: a sentence that names the problem, never a bare value turned red; a state with a badge is a status. A kind is added here once, never drawn by the piece that shows it.",
         useWhen: "A shared piece takes facts as data and has to draw them, as DataGrid's cells do. A labelledDate shows its day and time; `shows: \"month\"` is only for a date whose day does not matter to the reader, such as how long someone has been a member, never for one they act on or plan by.",
         notWhen: [
           { when: "it is a page, which gives its facts to the shared piece that shows them", use: { DataGrid } },

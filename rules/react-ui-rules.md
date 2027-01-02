@@ -248,8 +248,9 @@ that folder: the contract package's build leaves it out, it has its own entry
   `reads`. The card runs it and draws loading, failed and empty; the section
   calls no `useQuery` for it and branches on no `isLoading` or `isError`. A hook over the same
   options is for a component that needs the data and is not a section, a page frame or a grid;
-  a page whose header names what is read gives its reads to `Page` the same way (#4242), and until
-  the grid takes `reads` (#4246) a list uses `QueryState`.
+  a page whose header names what is read gives its reads to `Page` the same way (#4242), a dialog whose
+  choices are read only when it opens gives them to `FormDialog` (#4583), and until the grid
+  takes `reads` (#4246) a list uses `QueryState`.
 - **One read, one cache entry**, the generated one, holding the API's whole answer. A write
   that puts an answer in the cache (`setQueryData`) writes that whole answer under the
   generated key.
@@ -318,7 +319,10 @@ replaces the 2026-12-14 ruling on #3274 that mutations stay hand-written.
 - **A shared piece runs it, not the screen, wherever one takes the write** (#4236). A `Button`
   given `action={{ write, request }}` holds itself busy, asks the definition's question, confirms
   and says a refusal in the app-level message, which stays until dismissed; a refusal shows
-  inside the question while that is open. A `Switch` given `action` saves its own flip the same
+  inside the question while that is open, unless the definition has `rereadsWhenRefused`: the
+  reread may take the row away, so the question closes and the app-level message gives the reason
+  (a button or a menu row only; a form always shows its refusal on the form).
+  A `Switch` given `action` saves its own flip the same
   way, with an `apiSaveOnPress` write, and says a quiet "Saved" beside itself (#4254). A
   `PickChoice` given `pick={{ write, request, label }}` saves its own press the same way: it
   shows where it is going, sends the presses of its group one at a time in the order pressed

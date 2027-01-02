@@ -292,7 +292,7 @@ describe('An entry\'s page before its picks are revealed', () => {
       contest: closedLineup(),
       entry: closedOwn({
         lineupValue: 'TIER',
-        participants: [{ pickId: 'pick-1', sportEventId: 'event-1', participantId: 'participant-1', participantName: 'Scottie Scheffler', tierNumber: 1, price: null } as ContestEntryDetailDto['participants'][number]],
+        lineups: [{ sportEventId: 'event-1', spend: null, picks: [{ pickId: 'pick-1', sportEventId: 'event-1', participantId: 'participant-1', participantName: 'Scottie Scheffler', tierNumber: 1, price: null } as ContestEntryDetailDto['lineups'][number]['picks'][number]] }],
       }),
     });
 
