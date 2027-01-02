@@ -83,7 +83,7 @@ current one for `EVENTS` and `ROSTER`). The usual routine is to download it, edi
 again.
 
 The download is shown only where the API says it can be fetched from that row
-(`LAST_LOADED` in `documentDownloads` on the Syncs row). A league's row offers it for `EVENTS` and `ROSTER`,
+(`LAST_LOADED` in `documentDownload` on the Syncs row). A league's row offers it for `EVENTS` and `ROSTER`,
 whose documents cover a Season. A `FIELD`, `SCORES` or `BOX_SCORES` document covers one event, so
 its download is on that event's page: open the event, and its Syncs row's **Load a document**
 leads to the load screen with the download. The league's row for those kinds still opens the load
@@ -98,7 +98,7 @@ start from a sample instead. A stored document in an older shape version is refu
 ## Starting from a sample
 
 Where nothing has been loaded for a sync yet, its row offers a sample instead (`SAMPLE` in
-`documentDownloads`): `GET /api/v1/ingestion/provider-documents/sample`
+`documentDownload`): `GET /api/v1/ingestion/provider-documents/sample`
 (`getSampleProviderDocument`), asked with the same query as the last loaded document. It answers
 the kind's example document below in the current shape version, with its header filled from the
 scope asked for: the provider code and provider league code the kind syncs from, and the

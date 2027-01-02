@@ -67,9 +67,9 @@ export const LOAD_DOCUMENT_DOWNLOAD_PARAM = 'download';
  * loaded states its own league, kind and event. A row the API offers no download for opens the
  * screen naming no sync, so it offers none.
  */
-export function buildLoadDocumentPath(sync: Pick<SportLeagueSyncDto, 'kind' | 'documentDownloads'>, from: { sportLeagueId: string; sportEventId?: string }) {
-  const download = sync.documentDownloads.at(0);
-  if (download === undefined) return LOAD_DOCUMENT_PATH;
+export function buildLoadDocumentPath(sync: Pick<SportLeagueSyncDto, 'kind' | 'documentDownload'>, from: { sportLeagueId: string; sportEventId?: string }) {
+  const download = sync.documentDownload;
+  if (download === null) return LOAD_DOCUMENT_PATH;
   const params = new URLSearchParams({ [LOAD_DOCUMENT_LEAGUE_PARAM]: from.sportLeagueId, [LOAD_DOCUMENT_KIND_PARAM]: sync.kind, [LOAD_DOCUMENT_DOWNLOAD_PARAM]: download });
   if (from.sportEventId !== undefined) params.set(LOAD_DOCUMENT_EVENT_PARAM, from.sportEventId);
   return `${LOAD_DOCUMENT_PATH}?${params.toString()}`;
