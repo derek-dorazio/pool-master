@@ -349,10 +349,6 @@ replaces the 2026-12-14 ruling on #3274 that mutations stay hand-written.
   the refusal on the form's fields. Never both.
 - **The log carries only the ids a request's path names** (`id` and names ending in `Id`). No
   other path value, and nothing of a body or a query: a path can carry a working code.
-- **A page still on `HandWiredFormPage` saves through `formPageSave(form, save, { request, then })`** (`FormPage` needs none of it). A page that stays
-  open after a save gives `staysWith`, the form's values from the API's answer; if the answer does
-  not carry them, raise the contract gap, never reset from what was sent. Neither is given only
-  where the save itself replaces the page.
 - **A step is not a save.** `apiStep` defines a write whose result is a page and which says
   nothing of its own: sign in, sign out, the token refresh, an unsubscribe link, forgot password,
   reset password, undo email change. Those seven are all there are. An eighth is a review
