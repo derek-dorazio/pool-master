@@ -113,7 +113,7 @@ export function DataGridDateFilter<TData>({ column, label, testId }: ColumnFilte
 
   const listButton = (selected: boolean) =>
     cn(
-      "w-full rounded px-2 py-1 text-left hover:bg-muted",
+      "w-full rounded px-2 py-1 text-left hover:bg-muted focus-ring-inset",
       selected && "bg-[var(--status-active-surface)] font-medium text-foreground",
     );
 
@@ -194,7 +194,7 @@ export function DataGridDateFilter<TData>({ column, label, testId }: ColumnFilte
               <li className={cn("flex items-center gap-1", listButton(chosen))} key={key}>
                 <button
                   aria-pressed={chosen}
-                  className="shrink-0"
+                  className="shrink-0 rounded-sm focus-ring"
                   data-testid={`${testId}-quick-${key}`}
                   onClick={() => chooseEntry(entry)}
                   type="button"
@@ -255,7 +255,7 @@ export function DataGridDateFilter<TData>({ column, label, testId }: ColumnFilte
         </div>
       ) : (
         <button
-          className="justify-self-start text-sm text-foreground underline"
+          className="justify-self-start rounded-sm text-sm text-foreground underline focus-ring"
           data-testid={`${testId}-pick`}
           onClick={() => setPicking(true)}
           type="button"

@@ -172,7 +172,7 @@ export function FormEmails({ label, notValid, onChange, testId, value, ...link }
                 <button
                   aria-label={displayString('page.shared.formRemoveItem', { item: address })}
                   // Drawn small; on a phone its press target reaches 44px without moving the items apart.
-                  className="relative grid size-6 shrink-0 place-items-center rounded-full after:absolute after:-inset-2.5 hover:bg-foreground/10 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:after:inset-0"
+                  className="relative grid size-6 shrink-0 place-items-center rounded-full after:absolute after:-inset-2.5 hover:bg-foreground/10 focus-ring sm:after:inset-0"
                   onClick={() => remove(address)}
                   ref={(button) => {
                     removes.current[address] = button;

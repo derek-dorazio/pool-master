@@ -64,7 +64,7 @@ export function PickNumberSelect({ isBusy = false, isHeld, number, onChange }: {
       aria-label={label}
       className={cn(
         // The height of the choice beside it; 16px text on a phone, where Safari zooms a smaller field.
-        "w-20 shrink-0 rounded-md border px-2 text-sm font-semibold tabular-nums text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:cursor-not-allowed disabled:opacity-60 max-sm:text-base",
+        "w-20 shrink-0 rounded-md border px-2 text-sm font-semibold tabular-nums text-foreground focus-ring disabled:cursor-not-allowed disabled:opacity-60 max-sm:text-base",
         // No value yet: the week cannot be submitted until there is one.
         value === null ? "border-[var(--status-warning-border)] bg-[var(--status-warning-surface)]" : "border-border bg-background",
         isBusy && "opacity-60",

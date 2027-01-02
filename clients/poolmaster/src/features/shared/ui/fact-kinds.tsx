@@ -224,7 +224,7 @@ function Name({ fact, isOneLine, linkProps, testId }: Omit<FactValueProps, "fact
               <span data-testid={testId} title={title}>{name}</span>
             ) : (
               // A row's own link is reached by its whole row; any other name has a link's reach on a phone.
-              <Link title={title} {...linkProps} className={cn("text-left hover:underline", linkProps === undefined ? PHONE_REACH : null, linkProps?.className)} data-testid={testId} to={to}>{name}</Link>
+              <Link title={title} {...linkProps} className={cn("rounded-sm text-left hover:underline focus-ring", linkProps === undefined ? PHONE_REACH : null, linkProps?.className)} data-testid={testId} to={to}>{name}</Link>
             )}
           </Text>
           {peek ? <DetailsPeek {...peek} /> : null}

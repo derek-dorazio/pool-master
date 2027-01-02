@@ -83,7 +83,7 @@ export function Toast({
         <ToastPrimitive.Close
           aria-label={displayString('page.shared.toastDismiss')}
           // 44px square on a phone, so a thumb can dismiss it.
-          className="inline-flex flex-none items-center justify-center rounded-md p-1 text-muted-foreground hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-sm:min-h-11 max-sm:min-w-11"
+          className="inline-flex flex-none items-center justify-center rounded-md p-1 text-muted-foreground hover:bg-muted/50 focus-ring max-sm:min-h-11 max-sm:min-w-11"
           data-testid="app-toast-dismiss"
         >
           <X aria-hidden="true" className="size-4" />

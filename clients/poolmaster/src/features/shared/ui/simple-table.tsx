@@ -393,7 +393,7 @@ export function TableGroupRow({
         {onToggle ? (
           <button
             aria-expanded={isOpen}
-            className="flex min-w-0 items-center gap-1 rounded-sm text-left uppercase focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="flex min-w-0 items-center gap-1 rounded-sm text-left uppercase focus-ring"
             data-testid={toggleTestId}
             onClick={onToggle}
             type="button"

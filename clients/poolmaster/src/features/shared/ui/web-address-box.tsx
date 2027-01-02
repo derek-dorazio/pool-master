@@ -1,3 +1,4 @@
+import { cn } from "./class-names";
 import { displayString } from '@poolmaster/contract/display-strings';
 import { CopyButton } from "./copy-button";
 import { Row } from "./layout";
@@ -17,7 +18,7 @@ type WebAddressBoxProps = {
   testId?: string;
 };
 
-const ADDRESS_CLASS_NAME = "min-w-0 break-all underline underline-offset-4";
+const ADDRESS_CLASS_NAME = "min-w-0 break-all rounded-sm underline underline-offset-4";
 
 /** The address as people read it: no `https://`, nothing after it. */
 function displayAddress(url: string) {
@@ -44,7 +45,7 @@ export function WebAddressBox({ isLive, notLiveHint, testId, url }: WebAddressBo
           weight="bold"
         >
           {isLive ? (
-            <a className={ADDRESS_CLASS_NAME} data-testid={testId ? `${testId}-link` : undefined} href={url} rel="noopener noreferrer" target="_blank">
+            <a className={cn(ADDRESS_CLASS_NAME, "focus-ring")} data-testid={testId ? `${testId}-link` : undefined} href={url} rel="noopener noreferrer" target="_blank">
               {address}
             </a>
           ) : (
