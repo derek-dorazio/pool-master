@@ -36,8 +36,7 @@ on one server task*). The job table is for one-off work.
 | `LEAGUE_COMMISSIONER_NOTICES` | Each league due "Coming up soon" (C1), "Ready for contests" (C2), the weekly digest or "Your contest isn't open yet" (C4), as the five-minute `COMMISSIONER_NOTICES` sweep works them out (#2850), a page of 200 leagues at a time (#2825), each page in one insert. Payload: the league; dedupe key `LEAGUE_COMMISSIONER_NOTICES:<leagueId>` | `commissionerNoticesJobHandler` over `CommissionerNotices.noticeLeague`: works out that league's notices again, reading only its own league's contests, drafts, told checks and commissioners, and answers one `LEAGUE_COMMISSIONER_NOTICE` job per notice, which the runner writes in one insert (#3069). It sends nothing itself; a league no longer due any (told since, closed, or with no active commissioner) is discarded | It writes nothing but its notice jobs, each deduped per league and notice, so a second run queues none more while they wait, and none once each is told |
 | `LEAGUE_COMMISSIONER_NOTICE` | `LEAGUE_COMMISSIONER_NOTICES`, one per notice due to its league (#3069), due at once. Payload: ids only, a discriminated union on `of`: `SLOT_SET` (the league and the set's Season slot ids), `WEEKLY_DIGEST` (the league) or `CONTEST_NOT_OPEN` (the league and the contest); dedupe key `LEAGUE_COMMISSIONER_NOTICE:<leagueId>:<of>:<set, contest or league>` | `commissionerNoticeJobHandler` over `CommissionerNotices.sendNotice`: works the one notice out again and sends it; one no longer due is discarded. A send that throws fails this job alone, for good, with no runner retry: the league's other notices are their own jobs, and the sweep queues the failed one again while it is due | Each email's subject (slot set, Monday or contest, with the league and person) keeps a second run from sending it twice |
 | `COMMISSIONER_NOTICES_PAGE` | The `COMMISSIONER_NOTICES` sweep, or the page before, when a page of 200 leagues (read in id order on the primary key, active or not) was full (#2825). Payload: the sweep's moment (`at`) and the last league id of the page before (`afterLeagueId`); dedupe key `COMMISSIONER_NOTICES_PAGE:<at>:<afterLeagueId>` | `commissionerNoticesPageJobHandler`: reads the next page, decides C1, C2 and the digest at `at` for its active leagues, and queues one `LEAGUE_COMMISSIONER_NOTICES` job per league due one, and the next page when this one is full. A page that throws fails for good: the next sweep starts again from the first page | The league jobs' dedupe keys and the page's own keep a page run twice from queueing anything twice |
-| `SETTLE_SLOT_CONTESTS` | A Season slot's move to `COMPLETED` or `CANCELLED` (the `settle-finished-slot-contests` handler of `SEASON_SLOT_STATUS_CHANGED`, 18.A), in the same write as the slot's status, whether its Matches moved it or a root admin set it. An event's own move settles nothing: it finishes because its slots did. Payload: the slot, its event and the moment it finished (whether it completed is read from the slot as the job runs, #3014); dedupe key `SETTLE_SLOT_CONTESTS:<seasonSlotId>` | `EventLifecycleService.settleSlotContests`: one read of the contests covering the slot still to settle, and one `SETTLE_CONTEST` job each for those already live, written in one statement however many there are. Settling never takes a contest live (#2927): a completed slot's covering contest still `OPEN` waits for `ACTIVATE_EVENT_CONTESTS`, so it is told it went live before it is told it finished. The job runs again (`RunAgainLater`) at once while the event's go-live job runs or is due, and otherwise raises `CONTEST_NOT_LIVE_AT_SETTLE`, queues a go-live job and looks again in a minute; a day after the finish it gives up and logs `events.settle.contestNotLive`. A slot no event plays, finished by a root admin (#2644), has no go-live to wait for and nothing played to count: every covering contest settles at once, `OPEN` ones too, and the slot counts for nothing, as a cancelled one does (#3625) | It settles nothing itself; each contest's job is deduplicated while it waits, and a contest settled since settles nothing more |
-| `SETTLE_CONTEST` | `SETTLE_SLOT_CONTESTS`, one per contest covering the finished slot (18.A). Payload: the contest and the moment the slot finished; dedupe key `SETTLE_CONTEST:<contestId>` | `ContestSettlementService.settleContest`: each covered slot `COMPLETED` with no frozen standings yet has them frozen (a `CANCELLED` one counts for nothing, #743); once every covered slot is finished, the contest's totals are ranked and it is `COMPLETED`, with no standings when every slot was cancelled or played by no event. The standings are as of the slot's finish but stamped `settledAt` when the job ran, so a late settle still sends its results email (#2690); the contest ends and settles at the finish. Squares are left to `SETTLE_GAME_CONTESTS` | A slot's standings are frozen once and a `COMPLETED` contest is skipped, so a retry settles only what an earlier try did not |
+| `SETTLE_SLOT_CONTESTS` | A Season slot's move to `COMPLETED` or `CANCELLED` (the `settle-finished-slot-contests` handler of `SEASON_SLOT_STATUS_CHANGED`, 18.A), in the same write as the slot's status, whether its Matches moved it or a root admin set it. An event's own move settles nothing: it finishes because its slots did. Payload: the slot, its event and the moment it finished (whether it completed is read from the slot as the job runs, #3014); dedupe key `SETTLE_SLOT_CONTESTS:<seasonSlotId>` | One job with an item per contest (#4552). List, `EventLifecycleService.listSlotContestsToSettle`: one read of the contests covering the slot still to settle, each an item named for its contest. Item, `EventLifecycleService.settleSlotContest`, each in a unit of work of its own: each covered slot `COMPLETED` with no frozen standings yet has them frozen (a `CANCELLED` one counts for nothing, #743); once every covered slot is finished the contest's totals are ranked and it is `COMPLETED`. The standings are as of the slot's finish but stamped `settledAt` when the item ran, so a late settle still sends its results email (#2690). Settling never takes a contest live (#2927): an item whose contest has still to go live waits (`JobItemWait`) at once while the event's go-live job runs or is due, and otherwise raises `CONTEST_NOT_LIVE_AT_SETTLE`, queues a go-live job and looks again in a minute; a contest still expected to go live a day after the slot's finish (`GO_LIVE_WAIT_MS`) fails, "The contest never went live". A contest picking players waits on its Games' final box scores (#2670) and fails 24 hours after its item was listed (`FINAL_BOX_SCORE_WAIT_MS`), "Final box scores never arrived". A slot no event plays, finished by a root admin (#2644), has no go-live to wait for and nothing played to count: every covering contest settles at once, `OPEN` ones too (#3625). No close of its own: the runner ends the job from its items. Squares are left to `SETTLE_GAME_CONTESTS`. Until a failed item can be retried (#4495), a root admin settles a contest whose item failed by a Re-settle of the slot | A slot's standings are frozen once and a `COMPLETED` contest is skipped, so an item tried again settles only what an earlier try did not; the items are listed once, and a second list writes none |
 | `RESETTLE_SLOT_CONTESTS` | A root admin's Re-settle of a `COMPLETED` Season slot (`resettleEventSlot`, 18.B, domain-model-concepts §4 *Not in the model*), recorded as that admin, due at once; or a correction to a settled slot (`SETTLED_SLOT_CORRECTED`, #3060), written with its finding and due half an hour out. Payload: who started it (`of`: `ROOT_ADMIN` or `CORRECTION`), the slot, its event, when it was asked for (a correction's: its due time, or its next look while it waits) and `askedAt` (when it was first asked for or due); dedupe key `RESETTLE_SLOT_CONTESTS:<seasonSlotId>`, so a second Re-settle of the slot before the job runs (a further correction, or a root admin's press) queues nothing and answers the same plan (#3015) | `SlotResettleService.resettleSlotContests`: one read of the contests covering the slot, one `RESETTLE_CONTEST` each and one `CLOSE_RESETTLED_SLOT_FINDINGS`, written in one statement however many there are. A correction's Re-settle of a slot whose games no longer complete it queues its own next look 5 minutes out under the slot's key (asked for as of then, carrying `askedAt`, when it was first due), so a further correction while it waits joins it; a day after `askedAt` it emails the root admins (`SLOT_RESETTLED_AUTOMATICALLY`) and stops, the findings left open | A retry queues them again; each contest job skips a contest already re-settled since the request; the root admins' email is keyed to the slot and when the Re-settle was first due |
 | `RESETTLE_CONTEST` | `RESETTLE_SLOT_CONTESTS`, one per contest it reaches (18.B). Payload: the contest, the slot and when the Re-settle was asked for | `SlotResettleService.resettleContest`: settles the contest again through `ContestSettlementService.resettleContest`, then sets `Contest.resettledAt` with `CONTEST_RESULTS_CORRECTED`'s jobs (the "Results corrected" email keyed by this job's id) | A contest whose `resettledAt` is at or after the request is skipped, so a retry or a second job for it settles nothing more and sends no second email |
 | `CLOSE_RESETTLED_SLOT_FINDINGS` | `RESETTLE_SLOT_CONTESTS`, one per Re-settle, first due 5 minutes out (18.B). Payload: who started the Re-settle (`of`), the slot, its event, when the Re-settle was asked for and first asked for (`askedAt`, which the root admins' email is about), and when to give up (24 hours after) | `SlotResettleService.closeResettledSlotFindings`: once every contest it reaches has `resettledAt` at or after the request, resolves the slot's findings last seen before it; until then `RunAgainLater` in 5 minutes; past its give-up time it logs `events.slotResettle.gaveUp` and leaves them open. For a correction's Re-settle (#3060) it then emails the root admins how it ended (`SLOT_RESETTLED_AUTOMATICALLY`) | Resolving resolves only open findings, so a retry resolves nothing twice; the root admins' email is keyed to the slot and when the Re-settle was first due |
@@ -213,8 +212,13 @@ handler is idempotent.
 every job. The answer names the view it read. Each job comes with the ids of the sync runs it recorded, its trigger and starter (`startedBy`, with
 a display name, read in one batched query), changed count, error type and duration, and the names
 of the sport league and event it is about (`sportLeague`, `sportEvent`; a job on an event takes
-its event's league), read in one batched query each (#1887). Sync now's 202 answers its job the
-same way. There is no paging: the read is bounded
+its event's league), read in one batched query each (#1887). A running job whose items are all
+waiting on something (a contest waiting for final box scores, #4552) answers `waitingUntil`, when
+the earliest of them looks again: nothing is working on the job until then. It is null for every
+other job and for one with an item running, and is one grouped read over the running jobs
+(`BackgroundJobRepository.findItemWaits`). Whatever waits for jobs to go quiet reads it, as the
+test data sender does: a running job that waits until later is idle, as a job queued for later is.
+Sync now's 202 answers its job the same way. There is no paging: the read is bounded
 by its window instead, `from` to `to`, which defaults to the last 24 hours, or the whole 30 days
 kept when a league or event narrows it; a `from` after `to` answers 422 `ACTIVITY_WINDOW_INVALID`. It has the request limit every root admin route has (`docs/DOMAIN-OPERATIONS.md` A10), and Retry declares a tighter one, 20 a minute; more answer 429 `RATE_LIMITED`. It costs the same statements for any number of jobs
 (pinned in `root-admin-route-query-scaling.integration.ts`).
@@ -312,7 +316,7 @@ The runner's own numbers are in the system config (`packages/core-api/src/core/c
 environment may override any of them (`architecture-rules.md` §5 *System tuning and credentials*).
 
 The runner polls every 10 seconds (`checkEvery.queueMs`, #1446) and on each wake. It runs at
-most 2 jobs at a time (`jobs.concurrency`), and each slot claims its next due job with `FOR UPDATE SKIP LOCKED` as
+most 2 jobs at a time (`jobs.concurrency`) and 2 job items (`jobs.itemConcurrency`), and each slot claims its next due job with `FOR UPDATE SKIP LOCKED` as
 soon as its last one finishes, so one slow job never holds up the jobs behind it (#1447). A poll
 that finds nothing due, an idle task's usual one, is one read with no transaction: the claim's
 transaction and locking read run only when a job is due (#1446). Each job runs outside any
@@ -364,6 +368,64 @@ anything still running is re-run once its lease ends. The email sender finishes 
 sending in the same time. The whole stop ends within 25 seconds (`timeout.stopMs`), before ECS
 kills the task at 30. The log says `shutdown.start`, `backgroundJobs.runner.stop` (with
 `jobsLeftRunning`) and `shutdown.finished`, or `shutdown.timedOut` where the limit cut it short.
+
+### A job with items (#4552)
+
+A type whose definition says its items run together (`itemsRun: TOGETHER`) registers
+`{ list, item, close? }` (`WithItems`), and the runner takes it through three steps. The job's
+`step` column says which; `LIST` is set when the job is queued, from its type's definition.
+
+| Step | What runs | The job then |
+|---|---|---|
+| `LIST` | The claimed job runs `list` and, in one unit of work, inserts its `job_items` rows, sets `item_count`, and clears its lease and its attempts | `RUNNING` at step `ITEMS` with no lease: it waits on its items and no job slot holds it. A `list` that throws is a failed try of the job, by the rules above, and inserts nothing. A job that lists nothing goes straight to its close in the same try |
+| `ITEMS` | Each item is claimed by an item slot (`jobs.itemConcurrency`, apart from the job slots), leased, and runs `item` in a unit of work of its own | Unchanged while any item is queued or running. An item ends `SUCCEEDED` or `FAILED` by the same try rules as a job (`JobTries`: a throw is retried after 1, 5 then 30 minutes by the type's `rerunBy`, `PermanentBackgroundJobError` fails it at once, `JobItemWait` hands the try back until the wait's stated end, where the runner fails the item with the wait's words; a lapsed lease makes it due again). The jobs an item answers (`JobItemQueues`) are written with its end |
+| `CLOSE` | Once no item is queued or running the job is due again: the runner that ended the last item claims it at once, and the poll is the net. It runs the handler's `close`, if it has one, and writes the job's end, in one unit of work | `SUCCEEDED` when every item succeeded; `COMPLETED_WITH_ITEM_ERRORS` when some failed, with `item_error_count`; `FAILED` when every item failed. Nothing requeues the job for a failed item. A close that throws is a failed try at step `CLOSE`, so a `close` is safe to run twice |
+
+The end comes from one grouped count of the job's own items (`jobEndOfItems`); no reader works
+it out. The set of items is fixed at the list: the unique key on a job's item subject makes a
+second list write nothing. Deleting a job deletes its items.
+
+The job slots, the item slots and requests share one connection pool. Each slot holds a
+connection while its work runs, so where `DATABASE_URL` states the pool's size
+(`connection_limit`), the task refuses to start unless `jobs.concurrency` and
+`jobs.itemConcurrency` together leave `database.requestConnections` (default 4) for requests.
+Measured on a developer container (4 cores, local Postgres): one slot's settle of 200 pick'em
+contests took 10 s with 1 item slot, 6 s with 2 and 4 s with 4, about 50 ms an item.
+
+**Until failed items can be retried (#4495).** A failed item has no Retry. Three things follow, and
+each ends with #4495:
+
+- A root admin settles a contest whose item failed by a Re-settle of the slot, from the event's page.
+- **Run again** on a job that failed at its close closes it again over the same failed items, so it
+  fails again. It is still offered; use Re-settle.
+- A job that ended `COMPLETED_WITH_ITEM_ERRORS` (some contests settled, one did not) is not on
+  Findings, which reads only `FAILED` jobs. It shows in Activity and in the logs
+  (`backgroundJobs.completedWithItemErrors`, `backgroundJobs.item.failed`).
+
+A claim of a job is its id, its attempt and its step. A job's list and its close count their tries
+apart, so every write fenced to a claim checks all three: a list try that outlived its lease
+cannot end the job's close. A second close of one job (Retry failed items) must not start its
+attempts again at the same step without a further guard.
+
+**Copy this** for the next type that moves to items:
+
+1. In the type's definition set `items` to its `JobItemKind`, `itemsRun: JobItemsRun.TOGETHER` and
+   `commitsMoreThanOnce: true`. The handler map then accepts only `{ list, item, close? }` for it.
+2. `list` is one read by the subject's owner that answers each subject with its name
+   (`JobItemRequest`). It writes nothing and takes no lock.
+3. `item` does one subject's work and answers `{ changedCount }`, `JobItemWait` or `JobItemQueues`
+   (jobs to queue, with either). It throws for a failure, and `PermanentBackgroundJobError` for one
+   no retry can fix. A wait names when it ends and the words the item fails with then
+   (`JobItemWait(at, reason, { endsAt, failsWith })`); the runner fails the item at that end, so the
+   handler never checks a bound. The end is a product value beside the rule it belongs to.
+4. `close` only for work that belongs to the whole job after its items; it must be safe to run twice.
+5. Retire the per-subject job type: its enum value (a migration), definition, payload, handler,
+   docs row and display string, and register the names in `scripts/retired-names.json`. The migration
+   rebuilds the enum from the values the database holds, less the retired one, and sets `step` to
+   `LIST` on the moved type's jobs already queued or running, which otherwise never list.
+6. Tests: the handler's list and item as unit tests; on Postgres a `[run-twice]` test and a
+   `[stopped-halfway]` test at each stop point (after the list, during an item, before the close,
+   during the close), as `jobs-settlement.integration.ts` has for the slot settle.
 
 ## Logs
 
@@ -428,6 +490,13 @@ roles. Each step waits for its trigger (design: epic #1946).
    polling becomes real database load.
 5. EventBridge, each domain event published for a second deployable service to subscribe to:
    only when such a service exists.
+
+A different queue would replace the delivery port only (#4552). Jobs and items are reached through
+two ports: the record port (`BackgroundJobRepository`: queue, read, retry, close), which the app's
+services hold, and the delivery ports (`BackgroundJobDelivery`, `JobItemDelivery`: claim, lease,
+renew, end of a try), which the composition root hands to the job runner alone. The job and item
+rows stay in Postgres as the record whatever delivers them, because that lets a job be queued in
+the same transaction as its cause and lets Findings, Activity and Retry read one place.
 
 What keeps each step cheap: never publish to a queue from a request (the outbox row is what
 makes a relay safe), keep every handler idempotent and every job deduped (SQS and EventBridge

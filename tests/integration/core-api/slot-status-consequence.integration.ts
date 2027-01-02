@@ -124,7 +124,7 @@ describe('a root admin is told what a slot\'s move will do before making it (#33
     const season = await seasonPlayed();
     const admin = await createTestUser({ displayName: 'Slot Settle Admin', isRootAdmin: true });
     const prisma = getPrisma();
-    const settleJobs = () => prisma.backgroundJob.count({ where: { type: BackgroundJobType.SETTLE_CONTEST } });
+    const settleItems = () => prisma.jobItem.count({ where: { job: { type: BackgroundJobType.SETTLE_SLOT_CONTESTS }, subjectId: season.contest.id } });
     const resultsEmails = () => prisma.emailMessage.count({ where: { templateKey: EmailTemplateKey.CONTEST_RESULTS, contestId: season.contest.id } });
     const completed = (slotId: string) => offered(admin, season.event.id, slotId).then((moves) => expectDefined(moves.find((each) => each.toStatus === SeasonSlotStatus.COMPLETED)));
 
@@ -133,7 +133,7 @@ describe('a root admin is told what a slot\'s move will do before making it (#33
     expect(first).toEqual({ toStatus: SeasonSlotStatus.COMPLETED, resultsFinal: true, matches: 2, matchesNotDecided: 0, settles: ONE, finishes: NONE, eventMayStillBeMade: false, eventBecomes: SportEventStatus.IN_PROGRESS, undoable: false });
     expect((await move(admin, season.event.id, week1, SeasonSlotStatus.COMPLETED)).consequence).toEqual(first);
     await drainBackgroundJobs();
-    expect(await settleJobs()).toBe(first.settles.contests);
+    expect(await settleItems()).toBe(first.settles.contests);
     expect((await season.settled()).contestStatus).toBe(ContestStatus.ACTIVE);
     expect(await resultsEmails()).toBe(0);
 
@@ -212,15 +212,15 @@ describe('PrismaContestRepository: the contests a Season slot runs (#3300)', () 
     return { season, week1, week2, open, active, otherWeek };
   }
 
-  it('findIdsCoveringSeasonSlot lists the slot\'s contests in the named statuses, oldest first, leaving out another slot\'s, another status\'s and a squares contest on one of its Games, and none for an unknown slot', async () => {
+  it('findCoveringSeasonSlot lists the slot\'s contests in the named statuses by id and name, oldest first, leaving out another slot\'s, another status\'s and a squares contest on one of its Games, and none for an unknown slot', async () => {
     const { season, week1, open, active } = await reach();
 
-    await expect(contests().findIdsCoveringSeasonSlot(week1, CONTEST_SETTLES_FROM)).resolves.toEqual([season.contest.id, open.id, active.id]);
-    await expect(contests().findIdsCoveringSeasonSlot(week1, [ContestStatus.ACTIVE])).resolves.toEqual([active.id]);
-    await expect(contests().findIdsCoveringSeasonSlot(randomUUID(), CONTEST_SETTLES_FROM)).resolves.toEqual([]);
+    await expect(contests().findCoveringSeasonSlot(week1, CONTEST_SETTLES_FROM)).resolves.toEqual([season.contest.id, open.id, active.id].map((id) => ({ id, name: expect.any(String) })));
+    await expect(contests().findCoveringSeasonSlot(week1, [ContestStatus.ACTIVE])).resolves.toEqual([{ id: active.id, name: (await getPrisma().contest.findUniqueOrThrow({ where: { id: active.id }, select: { name: true } })).name }]);
+    await expect(contests().findCoveringSeasonSlot(randomUUID(), CONTEST_SETTLES_FROM)).resolves.toEqual([]);
   });
 
-  it('countCoveringSeasonSlot counts the contests findIdsCoveringSeasonSlot lists and the leagues they are in, two contests of one league counting it once, and nothing for an unknown slot', async () => {
+  it('countCoveringSeasonSlot counts the contests findCoveringSeasonSlot lists and the leagues they are in, two contests of one league counting it once, and nothing for an unknown slot', async () => {
     const { week1, week2 } = await reach();
 
     await expect(contests().countCoveringSeasonSlot(week1, CONTEST_SETTLES_FROM)).resolves.toEqual({ contests: 3, leagues: 2 });

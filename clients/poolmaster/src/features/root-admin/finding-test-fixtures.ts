@@ -51,9 +51,9 @@ export function failedJobRowFixture(overrides: Partial<ActivityJobDto> = {}): Fi
   const sportLeague = { id: 'nfl', name: 'NFL' };
   const sportEvent = { id: 'event-1', name: 'NFL Week 3', weekName: null };
   const failedJob: ActivityJobDto = {
-    id: 'job-1', type: 'SETTLE_CONTEST', kind: 'SETTLEMENT', status: 'FAILED', sportLeagueId: 'nfl', sportEventId: 'event-1', sportLeague, sportEvent,
+    id: 'job-1', type: 'SETTLE_SLOT_CONTESTS', kind: 'SETTLEMENT', status: 'FAILED', sportLeagueId: 'nfl', sportEventId: 'event-1', sportLeague, sportEvent,
     attempts: 4, runAt: '2026-11-25T12:00:00.000Z', createdAt: '2026-11-25T12:00:00.000Z', startedAt: '2026-11-25T12:00:00.000Z', completedAt: at,
-    lastError: 'Connection reset', trigger: 'SCHEDULE', startedBy: null, durationSeconds: 60, changedCount: null, errorType: null, result: null, syncRunIds: [],
+    lastError: 'Connection reset', trigger: 'SCHEDULE', startedBy: null, durationSeconds: 60, changedCount: null, errorType: null, result: null, syncRunIds: [], waitingUntil: null,
     canRetry: true, canClose: true, closedAt: null,
     ...overrides,
   };

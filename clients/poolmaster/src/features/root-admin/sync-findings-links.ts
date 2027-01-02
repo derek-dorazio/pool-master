@@ -31,3 +31,12 @@ export function buildLeagueOpenFindingsPath(sportLeagueId: string, severity: Pro
   });
   return `${FINDINGS_PATH}?${new URLSearchParams({ [FINDINGS_SHOW_PARAM]: FINDINGS_SHOW_ALL, [FINDINGS_GRID_KEY]: state }).toString()}`;
 }
+
+/**
+ * Findings showing one sport league's that need an action now (#3409), its view when the address
+ * names none: where a Season slot's count, which is of those alone, leads.
+ */
+export function buildLeagueNeedsActionFindingsPath(sportLeagueId: string): string {
+  const state = encodeGridState({ sorting: [], filters: [{ id: FINDINGS_LEAGUE_COLUMN, value: { kind: 'enum', values: [sportLeagueId], match: 'any' } }] });
+  return `${FINDINGS_PATH}?${new URLSearchParams({ [FINDINGS_GRID_KEY]: state }).toString()}`;
+}

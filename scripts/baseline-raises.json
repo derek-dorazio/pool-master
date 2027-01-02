@@ -6212,6 +6212,48 @@
     },
     {
       "file": "scripts/retired-names.json",
+      "key": "SETTLE_CONTEST",
+      "now": 0,
+      "reason": "retired by #4552"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "settleContestJob",
+      "now": 0,
+      "reason": "retired by #4552"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "settleContestJobHandler",
+      "now": 0,
+      "reason": "retired by #4552"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "contestIdsToSettleOnSlot",
+      "now": 0,
+      "reason": "retired by #4552"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "findIdsCoveringSeasonSlot",
+      "now": 0,
+      "reason": "retired by #4552"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "settleSlotContests",
+      "now": 0,
+      "reason": "retired by #4552"
+    },
+    {
+      "file": "scripts/retired-names.json",
+      "key": "settleUnplayedSlotContests",
+      "now": 0,
+      "reason": "retired by #4552"
+    },
+    {
+      "file": "scripts/retired-names.json",
       "key": "REFRESH_SEASON_SLOT_DATES",
       "now": 0,
       "reason": "retired by #4550"
@@ -6323,18 +6365,6 @@
       "key": "ALL_SPORTS_LIMIT",
       "now": 0,
       "reason": "retired by #4674"
-    },
-    {
-      "file": "scripts/retired-names.json",
-      "key": "listProviderSyncFindings",
-      "now": 0,
-      "reason": "retired by #3309"
-    },
-    {
-      "file": "scripts/retired-names.json",
-      "key": "ProviderSyncFindingListResponse",
-      "now": 0,
-      "reason": "retired by #3309"
     }
   ]
 }

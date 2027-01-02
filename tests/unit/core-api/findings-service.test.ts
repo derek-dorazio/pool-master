@@ -32,8 +32,8 @@ function finding(id: string, severity: ProviderSyncFindingSeverity, lastSeenAt: 
 }
 
 function failure(id: string, failedAt: Date, sportLeague: { id: string; name: string } | null): ActivityJob {
-  const job: BackgroundJob = { id, type: BackgroundJobType.SETTLE_CONTEST, payload: {}, status: BackgroundJobStatus.FAILED, runAt: failedAt, attempts: 3, itemErrorCount: 0, trigger: JobTrigger.SYSTEM, startedAs: JobStartedAs.FOLLOW_UP, createdAt: failedAt, completedAt: failedAt };
-  return { job, kind: backgroundJobTypeDefinitions.definitionOf(job.type).kind, syncRunIds: [], sportLeague, sportEvent: null, canRetry: true, canClose: true };
+  const job: BackgroundJob = { id, type: BackgroundJobType.RESETTLE_CONTEST, payload: {}, status: BackgroundJobStatus.FAILED, runAt: failedAt, attempts: 3, itemErrorCount: 0, trigger: JobTrigger.SYSTEM, startedAs: JobStartedAs.FOLLOW_UP, createdAt: failedAt, completedAt: failedAt };
+  return { job, kind: backgroundJobTypeDefinitions.definitionOf(job.type).kind, syncRunIds: [], sportLeague, sportEvent: null, waitingUntil: null, canRetry: true, canClose: true };
 }
 
 function service(findings: ProviderSyncFindingView[], failures: ActivityJob[], counts = { total: 0, sportLeagues: [] as { sportLeagueId: string; count: number }[] }, failedEmails: FailedEmailKind[] = []) {

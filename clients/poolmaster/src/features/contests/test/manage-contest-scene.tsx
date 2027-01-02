@@ -1,7 +1,7 @@
 import { PlanFeature, ContestType } from '@poolmaster/contract';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render } from '@testing-library/react';
-import { MemoryRouter, Route, Routes, Outlet } from 'react-router';
+import { createMemoryRouter, Outlet, RouterProvider } from 'react-router';
 import { afterEach, vi } from 'vitest';
 import type { ContestDetailDto, ContestExpansionResponse, ContestManagementDetailDto, ContestStartDto, SportEventDto } from '@/lib/api';
 import { bindApiMocks } from '@/test/msw-api';
@@ -56,24 +56,27 @@ export function bindManageContestMocks() {
 /** Draws the page at `path` inside the commissioner guards, with the app messages. */
 export function renderAt(path: string) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const router = createMemoryRouter([{
+    element: <AuthProvider><Outlet /><Toaster /></AuthProvider>,
+    children: [{
+      element: <MemberRouteGuard />,
+      children: [{
+        path: '/league/:leagueCode/admin',
+        element: <CommissionerRouteGuard />,
+        children: [{
+          element: <><ShellNavigation /><Outlet /></>,
+          children: [
+            { path: 'contests', element: <div data-testid="contests-list-destination" /> },
+            { path: 'contests/:contestId', element: <ManageContestPage /> },
+            { path: 'contests/:contestId/edit', element: <EditContestPage /> },
+          ],
+        }],
+      }],
+    }],
+  }], { initialEntries: [path] });
   return render(
     <QueryClientProvider client={queryClient}>
-      <AuthProvider>
-        <MemoryRouter initialEntries={[path]}>
-          <Routes>
-            <Route element={<MemberRouteGuard />}>
-              <Route element={<CommissionerRouteGuard />} path="/league/:leagueCode/admin">
-                <Route element={<><ShellNavigation /><Outlet /></>}>
-                  <Route element={<div data-testid="contests-list-destination" />} path="contests" />
-                  <Route element={<ManageContestPage />} path="contests/:contestId" />
-                  <Route element={<EditContestPage />} path="contests/:contestId/edit" />
-                </Route>
-              </Route>
-            </Route>
-          </Routes>
-          <Toaster />
-        </MemoryRouter>
-      </AuthProvider>
+      <RouterProvider router={router} />
     </QueryClientProvider>,
   );
 }

@@ -9,7 +9,7 @@ import { bindApiMocks } from '@/test/msw-api';
 import { failedEmailRowFixture, failedJobRowFixture, findingFixture, findingRowFixture } from './finding-test-fixtures';
 import { FindingsTestPage } from './findings-test-context';
 import type { FindingsRow } from './findings-row-text';
-import { buildLeagueOpenFindingsPath, FINDINGS_GRID_KEY } from './sync-findings-links';
+import { buildLeagueNeedsActionFindingsPath, buildLeagueOpenFindingsPath, FINDINGS_GRID_KEY } from './sync-findings-links';
 
 // /manage/findings (#1999, #3308, #3309): the root admin's start page. Sync findings, failed jobs
 // and emails not sent in one list, what needs an action by default (as the API marks it), each row
@@ -627,6 +627,16 @@ describe('buildLeagueOpenFindingsPath', () => {
 
     answersRows(GOLFER, WEBHOOK, findingRowFixture({ ...WEBHOOK.finding, id: 'finding-4', sportLeague: { ...NFL, id: 'nfl-2' } }), WAIVED);
     render(<FindingsTestPage entry={path} />);
+
+    expect(await rowOf('finding-2')).toHaveTextContent('NFL');
+    expect(shownRows()).toEqual(['finding-2']);
+  });
+});
+
+describe('buildLeagueNeedsActionFindingsPath', () => {
+  it('opens Findings on one league\'s findings that need an action, by the league\'s id', async () => {
+    answersRows(GOLFER, WEBHOOK, findingRowFixture({ ...WEBHOOK.finding, id: 'finding-4', sportLeague: { ...NFL, id: 'nfl-2' } }), findingRowFixture({ ...WEBHOOK.finding, id: 'finding-info', needsAction: false }));
+    render(<FindingsTestPage entry={buildLeagueNeedsActionFindingsPath('nfl')} />);
 
     expect(await rowOf('finding-2')).toHaveTextContent('NFL');
     expect(shownRows()).toEqual(['finding-2']);
