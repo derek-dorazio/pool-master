@@ -351,8 +351,9 @@ describe('RootAdminStartingSoonPage', () => {
     await chooseAction('slot-bowl', 'Set window');
 
     const dialog = await screen.findByTestId('root-admin-season-slot-dialog');
-    expect(within(dialog).getByTestId('root-admin-season-slot-dialog-window')).toHaveTextContent('Tentative');
-    expect(within(dialog).getByTestId('root-admin-season-slot-dialog-window')).toHaveTextContent('4:00');
+    expect(within(dialog).getByTestId('root-admin-season-slot-status')).toHaveValue('TENTATIVE');
+    expect(within(dialog).getByTestId<HTMLInputElement>('root-admin-season-slot-startsAt').value).toMatch(/T16:00$/);
+    expect(within(dialog).getAllByText('PT')).toHaveLength(2);
     expect(mocks.listSportLeagueSeasons).toHaveBeenCalledWith(expect.objectContaining({ path: { sportLeagueId: 'nfl' } }));
   });
 

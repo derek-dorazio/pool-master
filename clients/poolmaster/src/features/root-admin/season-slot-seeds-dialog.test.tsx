@@ -1,12 +1,21 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router';
+import type { ReactNode } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 import type { SportLeagueSeasonDto } from '@/lib/api';
 import { bindApiMocks } from '@/test/msw-api';
-import { LeagueStructureSeasonSlotsSection } from './league-structure-seasons-section';
+import { chooseSlotAction, competition, phase, renderSeasonSlots, season, slot } from './test/season-slot-fixtures';
 import { useSyncFindingCountsQuery } from './use-sync-findings';
+
+// A Season slot's bracket seeds, set from its row's menu on the Season tab.
+
+const { countFindingsMock, getSeatsMock, listSeasonsMock, loadSeedsMock, setSeatsMock } = vi.hoisted(() => ({
+  countFindingsMock: vi.fn(), getSeatsMock: vi.fn(), listSeasonsMock: vi.fn(), loadSeedsMock: vi.fn(), setSeatsMock: vi.fn(),
+}));
+bindApiMocks({
+  countProviderSyncFindings: countFindingsMock, getSeasonSlotBracketSeats: getSeatsMock, listSportLeagueSeasons: listSeasonsMock,
+  loadSeasonSlotProviderSeeds: loadSeedsMock, setSeasonSlotBracketSeats: setSeatsMock,
+});
 
 /** Anything on screen that shows the Findings count, as Manage's bar does: it stands in for the bar here. */
 function FindingsCount() {
@@ -14,99 +23,18 @@ function FindingsCount() {
   return <span data-testid="root-admin-findings-tab-open">{counts.data}</span>;
 }
 
-function season(id: string, year: number, overrides: Partial<SportLeagueSeasonDto> = {}): SportLeagueSeasonDto {
-  return {
-    id, name: String(year), championshipYear: year,
-    startsAt: `${year}-01-01T00:00:00.000Z`, endsAt: `${year}-12-31T23:59:59.999Z`,
-    isCurrent: false, providerMappings: [], phases: [], slotsNeedingDates: 0, scheduleState: null, ...overrides,
-  };
+function showSeason(shown: SportLeagueSeasonDto, beside?: ReactNode) {
+  listSeasonsMock.mockImplementation(() => ({ data: { seasons: [shown] } }));
+  renderSeasonSlots(beside);
 }
 
-type Competition = SportLeagueSeasonDto['phases'][number]['competitions'][number];
-type Slot = Competition['slots'][number];
-
-function competition(code: string, slots: Slot[], overrides: Partial<Competition> = {}): Competition {
-  return {
-    id: `sc-${code}`, sportLeagueCompetitionId: `c-${code}`, code, orderIndex: 1, status: 'SCHEDULED', championParticipantId: null, championName: null,
-    slots, slotsNeedingDates: slots.filter((candidate) => candidate.needsDates).length, ...overrides,
-  };
-}
-
-function slot(id: string, overrides: Partial<Slot> = {}): Slot {
-  return {
-    id, slotDefinitionId: `def-${id}`, key: 'WEEK_1', slotKind: 'WEEK', weekNumber: 1, name: null,
-    startsAt: null, endsAt: null, status: 'SCHEDULED', statusSetAt: null, allowedStatusMoves: ['IN_PROGRESS', 'COMPLETED', 'CANCELLED'], seriesFormat: 'SINGLE_GAME', seriesGames: 1, pairing: 'FIXED',
-    isTestData: false, label: null, window: null, sportEventId: null, placedByWindow: false, placedByConfirmedGames: false, windowRefusal: null, needsDates: false, bracketSeatCount: 0, event: null, openFindingCount: 0, ...overrides,
-  };
-}
-
-const CURRENT = season('s2026', 2026, {
-  isCurrent: true,
-  providerMappings: [{ id: 'm1', providerId: '6f1e9a52-0000-4000-8000-000000000001', providerName: 'BALLDONTLIE', providerLeagueId: 'pl-nfl', providerLeagueCode: 'nfl', providerSeasonId: '2026' }],
-  phases: [{ id: 'p-reg', phase: 'REGULAR', isSynced: true, status: 'IN_PROGRESS', isOver: false, competitions: [competition('REGULAR', [slot('synced'), slot('test', { isTestData: true, label: 'QA A' })], { status: 'IN_PROGRESS' })] }],
-});
-const EARLIER = season('s2025', 2025);
-
-const { countFindingsMock, getSeatsMock, setSeatsMock, loadSeedsMock } = vi.hoisted(() => ({ countFindingsMock: vi.fn(), getSeatsMock: vi.fn(), setSeatsMock: vi.fn(), loadSeedsMock: vi.fn() }));
-bindApiMocks({ countProviderSyncFindings: countFindingsMock, getSeasonSlotBracketSeats: getSeatsMock, setSeasonSlotBracketSeats: setSeatsMock, loadSeasonSlotProviderSeeds: loadSeedsMock });
-
-function renderIn(node: React.ReactNode) {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(<QueryClientProvider client={queryClient}><MemoryRouter>{node}</MemoryRouter></QueryClientProvider>);
-}
-
-const WINDOWED = season('s2027', 2027, {
-  isCurrent: true,
-  slotsNeedingDates: 2,
-  phases: [{
-    id: 'p-post', phase: 'POSTSEASON', isSynced: true, status: 'SCHEDULED', isOver: false,
-    competitions: [competition('CFP', [
-      slot('first', { placedByWindow: true, windowRefusal: null, needsDates: true, window: { startsAt: '2026-12-18T10:00:00.000Z', endsAt: '2026-12-20T12:00:00.000Z', status: 'TENTATIVE' } }),
-      slot('quarter', { placedByWindow: true, window: { startsAt: '2026-12-30T10:00:00.000Z', endsAt: '2027-01-02T12:00:00.000Z', status: 'CONFIRMED' } }),
-      slot('final', { placedByWindow: true, windowRefusal: null, needsDates: true }),
-    ])],
-  }],
-});
-
-describe('Slots that need dates', () => {
-  it('badges each slot that needs dates and shows a slot\'s window status, blank for a slot with no window', () => {
-    renderIn(<LeagueStructureSeasonSlotsSection seasons={[WINDOWED]} sportLeagueId="league-1" timeZone="America/New_York" />);
-
-    expect(screen.getByTestId('root-admin-league-structure-season-slot-first-needs-dates')).toBeInTheDocument();
-    expect(screen.getByTestId('root-admin-league-structure-season-slot-final-needs-dates')).toBeInTheDocument();
-    expect(screen.queryByTestId('root-admin-league-structure-season-slot-quarter-needs-dates')).not.toBeInTheDocument();
-    expect(within(screen.getByTestId('root-admin-league-structure-season-slot-first')).getByText('Tentative')).toBeInTheDocument();
-    expect(within(screen.getByTestId('root-admin-league-structure-season-slot-quarter')).getByText('Confirmed')).toBeInTheDocument();
-    expect(within(screen.getByTestId('root-admin-league-structure-season-slot-final')).queryByText(/Tentative|Confirmed/)).not.toBeInTheDocument();
-    expect(within(screen.getByTestId('root-admin-league-structure-season-slot-first')).getByText('CFP')).toBeInTheDocument();
-  });
-});
-
-describe('LeagueStructureSeasonSlotsSection', () => {
-  it('lists the current Season\'s slots with a test slot\'s label and a synced slot\'s blank one', () => {
-    renderIn(<LeagueStructureSeasonSlotsSection seasons={[CURRENT, EARLIER]} sportLeagueId="league-1" timeZone="America/New_York" />);
-
-    expect(within(screen.getByTestId('root-admin-league-structure-season-slot-test')).getByText('QA A')).toBeInTheDocument();
-    expect(screen.getByTestId('root-admin-league-structure-season-slot-synced')).toBeInTheDocument();
-  });
-
-  it('lists every Season\'s slots when no Season is current, and says so when there are none', () => {
-    const { unmount } = renderIn(<LeagueStructureSeasonSlotsSection seasons={[{ ...CURRENT, isCurrent: false }]} sportLeagueId="league-1" timeZone="America/New_York" />);
-    expect(screen.getByTestId('root-admin-league-structure-season-slot-synced')).toBeInTheDocument();
-    unmount();
-
-    renderIn(<LeagueStructureSeasonSlotsSection seasons={[]} sportLeagueId="league-1" timeZone="America/New_York" />);
-    expect(screen.getByText('No Season slots for this league.')).toBeInTheDocument();
-  });
-});
-
-describe('LeagueStructureSeasonSlotsSection, a slot\'s seeds', () => {
+describe('A Season slot\'s seeds', () => {
   const seeded = season('s2026', 2026, {
     isCurrent: true,
-    phases: [{ id: 'p-post', phase: 'POSTSEASON', isSynced: true, status: 'SCHEDULED', isOver: false, competitions: [competition('PLAYOFFS', [
+    phases: [phase('POSTSEASON', [competition('PLAYOFFS', [
       slot('round-1', { key: 'ROUND_1', slotKind: 'QUARTERFINAL', weekNumber: null, bracketSeatCount: 2 }),
       slot('final', { key: 'FINAL', slotKind: 'FINAL', weekNumber: null }),
-    ])] }],
+    ])])],
   });
   const seats = {
     seasonSlotId: 'round-1',
@@ -124,10 +52,11 @@ describe('LeagueStructureSeasonSlotsSection, a slot\'s seeds', () => {
   it('offers Seeds only on a slot with bracket seats, and sets a seat to one of the Season\'s teams its group allows before any event exists', async () => {
     getSeatsMock.mockImplementation(() => ({ data: { slot: seats } }));
     setSeatsMock.mockImplementation(() => ({ data: { slot: seats } }));
-    renderIn(<LeagueStructureSeasonSlotsSection seasons={[seeded]} sportLeagueId="league-1" timeZone="America/New_York" />);
+    showSeason(seeded);
 
-    expect(screen.queryByTestId('root-admin-league-structure-season-slot-final-seeds')).not.toBeInTheDocument();
-    await userEvent.click(screen.getByTestId('root-admin-league-structure-season-slot-round-1-seeds'));
+    expect(await screen.findByTestId('root-admin-league-season-slot-final')).toBeInTheDocument();
+    expect(screen.queryByTestId('root-admin-league-season-slot-final-actions')).not.toBeInTheDocument();
+    await chooseSlotAction('round-1', 'seeds');
     const dialog = await screen.findByTestId('root-admin-season-slot-seats-dialog');
     const seat = within(dialog).getByTestId('root-admin-season-slot-seats-dialog-seat-seat-1');
     expect(within(seat).getAllByRole('option').map((option) => option.textContent)).toEqual(['Empty', 'Owls', 'Hawks']);
@@ -145,9 +74,9 @@ describe('LeagueStructureSeasonSlotsSection, a slot\'s seeds', () => {
     const withThird = { ...seats, seats: [...seats.seats, third] };
     getSeatsMock.mockImplementation(() => ({ data: { slot: withThird } }));
     setSeatsMock.mockImplementation(() => ({ data: { slot: withThird } }));
-    renderIn(<LeagueStructureSeasonSlotsSection seasons={[seeded]} sportLeagueId="league-1" timeZone="America/New_York" />);
+    showSeason(seeded);
 
-    await userEvent.click(screen.getByTestId('root-admin-league-structure-season-slot-round-1-seeds'));
+    await chooseSlotAction('round-1', 'seeds');
     const dialog = await screen.findByTestId('root-admin-season-slot-seats-dialog');
     expect(within(dialog).queryByTestId('root-admin-season-slot-seats-dialog-seat-group-seat-1')).not.toBeInTheDocument();
     const group = within(dialog).getByTestId('root-admin-season-slot-seats-dialog-seat-group-seat-3');
@@ -167,10 +96,10 @@ describe('LeagueStructureSeasonSlotsSection, a slot\'s seeds', () => {
     getSeatsMock.mockImplementation(() => ({ data: { slot: sent } }));
     loadSeedsMock.mockImplementation(() => ({ data: { slot: sent } }));
     setSeatsMock.mockImplementation(() => ({ data: { slot: sent } }));
-    renderIn(<><FindingsCount /><LeagueStructureSeasonSlotsSection seasons={[seeded]} sportLeagueId="league-1" timeZone="America/New_York" /></>);
+    showSeason(seeded, <FindingsCount />);
     await waitFor(() => expect(countFindingsMock).toHaveBeenCalledTimes(1));
 
-    await userEvent.click(screen.getByTestId('root-admin-league-structure-season-slot-round-1-seeds'));
+    await chooseSlotAction('round-1', 'seeds');
     const dialog = await screen.findByTestId('root-admin-season-slot-seats-dialog');
     await userEvent.click(within(dialog).getByTestId('root-admin-season-slot-seats-dialog-load-provider-seeds'));
     await waitFor(() => expect(countFindingsMock).toHaveBeenCalledTimes(2));
@@ -184,9 +113,9 @@ describe('LeagueStructureSeasonSlotsSection, a slot\'s seeds', () => {
     const loaded = { ...seats, providerSeeds: 'SENT' as const, seats: [{ ...seats.seats[0], participantId: 'p-owls' }, { ...seats.seats[1], participantId: 'p-hawks' }] };
     getSeatsMock.mockImplementationOnce(() => ({ data: { slot: { ...seats, providerSeeds: 'SENT' } } })).mockImplementation(() => ({ data: { slot: loaded } }));
     loadSeedsMock.mockImplementation(() => ({ data: { slot: loaded } }));
-    renderIn(<LeagueStructureSeasonSlotsSection seasons={[seeded]} sportLeagueId="league-1" timeZone="America/New_York" />);
+    showSeason(seeded);
 
-    await userEvent.click(screen.getByTestId('root-admin-league-structure-season-slot-round-1-seeds'));
+    await chooseSlotAction('round-1', 'seeds');
     const dialog = await screen.findByTestId('root-admin-season-slot-seats-dialog');
     await userEvent.click(within(dialog).getByTestId('root-admin-season-slot-seats-dialog-load-provider-seeds'));
 
@@ -199,9 +128,9 @@ describe('LeagueStructureSeasonSlotsSection, a slot\'s seeds', () => {
   it('shows the provider\'s refusal of a seed load in the seats dialog', async () => {
     getSeatsMock.mockImplementation(() => ({ data: { slot: { ...seats, providerSeeds: 'SENT' } } }));
     loadSeedsMock.mockImplementation(() => ({ error: { error: { code: 'PROVIDER_LEAGUE_REFUSED', kind: 'VALIDATION', message: 'The provider refused this league.' } }, response: { status: 422 } }));
-    renderIn(<LeagueStructureSeasonSlotsSection seasons={[seeded]} sportLeagueId="league-1" timeZone="America/New_York" />);
+    showSeason(seeded);
 
-    await userEvent.click(screen.getByTestId('root-admin-league-structure-season-slot-round-1-seeds'));
+    await chooseSlotAction('round-1', 'seeds');
     const dialog = await screen.findByTestId('root-admin-season-slot-seats-dialog');
     await userEvent.click(within(dialog).getByTestId('root-admin-season-slot-seats-dialog-load-provider-seeds'));
 
@@ -210,10 +139,10 @@ describe('LeagueStructureSeasonSlotsSection, a slot\'s seeds', () => {
 
   it('shows a released slot\'s seats read-only, with no seat to change, no seeds to load and nothing to save, and closes on Escape', async () => {
     getSeatsMock.mockImplementation(() => ({ data: { slot: { ...seats, editable: false, providerSeeds: 'SENT' } } }));
-    const released = { ...seeded, phases: seeded.phases.map((phase) => ({ ...phase, competitions: phase.competitions.map((each) => ({ ...each, slots: each.slots.map((one) => ({ ...one, sportEventId: 'event-1' })) })) })) };
-    renderIn(<LeagueStructureSeasonSlotsSection seasons={[released]} sportLeagueId="league-1" timeZone="America/New_York" />);
+    const released = { ...seeded, phases: seeded.phases.map((each) => ({ ...each, competitions: each.competitions.map((played) => ({ ...played, slots: played.slots.map((one) => ({ ...one, sportEventId: 'event-1' })) })) })) };
+    showSeason(released);
 
-    await userEvent.click(screen.getByTestId('root-admin-league-structure-season-slot-round-1-seeds'));
+    await chooseSlotAction('round-1', 'seeds');
     const dialog = await screen.findByTestId('root-admin-season-slot-seats-dialog');
 
     expect(within(dialog).getByTestId('root-admin-season-slot-seats-dialog-seat-seat-1')).toBeDisabled();
@@ -228,10 +157,10 @@ describe('LeagueStructureSeasonSlotsSection, a slot\'s seeds', () => {
     const named = { ...seats, editable: false, groups: [region], seats: seats.seats.map((seat) => ({ ...seat, seedGroupId: 'region-1' })) };
     getSeatsMock.mockImplementation(() => ({ data: { slot: named } }));
     setSeatsMock.mockImplementation(() => ({ data: { slot: { ...named, groups: [{ ...region, seasonName: 'South', shownName: 'South' }] } } }));
-    const released = { ...seeded, phases: seeded.phases.map((phase) => ({ ...phase, competitions: phase.competitions.map((each) => ({ ...each, slots: each.slots.map((one) => ({ ...one, sportEventId: 'event-1' })) })) })) };
-    renderIn(<LeagueStructureSeasonSlotsSection seasons={[released]} sportLeagueId="league-1" timeZone="America/New_York" />);
+    const released = { ...seeded, phases: seeded.phases.map((each) => ({ ...each, competitions: each.competitions.map((played) => ({ ...played, slots: played.slots.map((one) => ({ ...one, sportEventId: 'event-1' })) })) })) };
+    showSeason(released);
 
-    await userEvent.click(screen.getByTestId('root-admin-league-structure-season-slot-round-1-seeds'));
+    await chooseSlotAction('round-1', 'seeds');
     const dialog = await screen.findByTestId('root-admin-season-slot-seats-dialog');
     expect(within(dialog).getByTestId('root-admin-season-slot-seats-dialog-seat-seat-1')).toBeDisabled();
     expect(within(dialog).getByRole('button', { name: 'Save seeds' })).toBeDisabled();
@@ -247,9 +176,9 @@ describe('LeagueStructureSeasonSlotsSection, a slot\'s seeds', () => {
   it('offers no region name to change, and nothing to save, once the API answers the names cannot change', async () => {
     const region = { id: 'region-1', code: 'REGION_1', name: 'Region 1', conferenceId: null, namedPerSeason: true, seasonName: 'East', shownName: 'East' };
     getSeatsMock.mockImplementation(() => ({ data: { slot: { ...seats, editable: false, namesEditable: false, groups: [region], seats: seats.seats.map((seat) => ({ ...seat, seedGroupId: 'region-1' })) } } }));
-    renderIn(<LeagueStructureSeasonSlotsSection seasons={[seeded]} sportLeagueId="league-1" timeZone="America/New_York" />);
+    showSeason(seeded);
 
-    await userEvent.click(screen.getByTestId('root-admin-league-structure-season-slot-round-1-seeds'));
+    await chooseSlotAction('round-1', 'seeds');
     const dialog = await screen.findByTestId('root-admin-season-slot-seats-dialog');
     const name = within(dialog).getByTestId('root-admin-season-slot-seats-dialog-group-name-region-1');
     expect(name).toBeDisabled();
@@ -262,9 +191,9 @@ describe('LeagueStructureSeasonSlotsSection, a slot\'s seeds', () => {
     const named = { ...seats, groups: [...seats.groups, region] };
     getSeatsMock.mockImplementation(() => ({ data: { slot: named } }));
     setSeatsMock.mockImplementation(() => ({ data: { slot: named } }));
-    renderIn(<LeagueStructureSeasonSlotsSection seasons={[seeded]} sportLeagueId="league-1" timeZone="America/New_York" />);
+    showSeason(seeded);
 
-    await userEvent.click(screen.getByTestId('root-admin-league-structure-season-slot-round-1-seeds'));
+    await chooseSlotAction('round-1', 'seeds');
     const dialog = await screen.findByTestId('root-admin-season-slot-seats-dialog');
     await userEvent.type(within(dialog).getByTestId('root-admin-season-slot-seats-dialog-group-name-region-1'), 'South');
     await userEvent.selectOptions(within(dialog).getByTestId('root-admin-season-slot-seats-dialog-seat-seat-1'), 'p-owls');
@@ -278,9 +207,9 @@ describe('LeagueStructureSeasonSlotsSection, a slot\'s seeds', () => {
 
   it('shows the read\'s failure in place of the seats dialog', async () => {
     getSeatsMock.mockImplementation(() => ({ error: { error: { code: 'SEASON_SLOT_NOT_FOUND', kind: 'NOT_FOUND', message: 'Season slot round-1 was not found.' } }, response: { status: 404 } }));
-    renderIn(<LeagueStructureSeasonSlotsSection seasons={[seeded]} sportLeagueId="league-1" timeZone="America/New_York" />);
+    showSeason(seeded);
 
-    await userEvent.click(screen.getByTestId('root-admin-league-structure-season-slot-round-1-seeds'));
+    await chooseSlotAction('round-1', 'seeds');
 
     expect(await screen.findByTestId('root-admin-season-slot-seeds-error')).toHaveTextContent('We could not load the seeds.');
   });
