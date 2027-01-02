@@ -323,7 +323,7 @@ const TO_DATE_PERIODS: ReadonlySet<CalendarPeriod> = new Set(["weekToDate", "mon
  * applied, so a row that arrives later, such as a job just queued on a grid that reads again,
  * still shows; a value after now, such as an event yet to start, still does not.
  */
-export function isSpanToNow(span: DateSpan): boolean {
+function isSpanToNow(span: DateSpan): boolean {
   return span.kind === "calendar" ? TO_DATE_PERIODS.has(span.period) : span.kind === "relative" && span.toward === "past";
 }
 

@@ -1,0 +1,12 @@
+{
+  "$owners": {
+    "ACTIVITY_WINDOW_INVALID": "epic #4236: #4496: no refusal; an Activity read names a window the API knows",
+    "ACTIVITY_DEFAULT_WINDOW_HOURS": "epic #4236: #4496: activityWindow in the system tuning",
+    "ACTIVITY_STARTED_COLUMN": "epic #4236: #4496: the Queued picker, an ActivityWindow",
+    "activityReading": "epic #4236: #4496: the Queued picker, an ActivityWindow"
+  },
+  "ACTIVITY_WINDOW_INVALID": 0,
+  "ACTIVITY_DEFAULT_WINDOW_HOURS": 0,
+  "ACTIVITY_STARTED_COLUMN": 0,
+  "activityReading": 0
+}

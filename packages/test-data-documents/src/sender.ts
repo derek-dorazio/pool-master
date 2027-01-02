@@ -455,7 +455,8 @@ function canonical(value: unknown): string {
 export async function awaitJobsIdle(client: Client, sportLeagueId: string, since: Date, timeoutMs: number): Promise<void> {
   const started = Date.now();
   for (;;) {
-    const { jobs } = await must(listActivity({ client, query: { sportLeagueId, from: since.toISOString(), view: 'ALL' } }), 'Read the league\'s Activity');
+    const activity = await must(listActivity({ client, query: { sportLeagueId, window: 'PAST_DAY', view: 'ALL' } }), 'Read the league\'s Activity');
+    const jobs = activity.jobs.filter((job) => Date.parse(job.createdAt) >= since.getTime());
     const failed = jobs.filter((job) => job.status === 'FAILED');
     if (failed.length > 0) throw new Error(`Background jobs failed: ${failed.map((job) => `${job.type} ${job.id}`).join(', ')}`);
     const waiting = jobs.filter((job) => hasWorkNow(job, Date.now()));

@@ -3,6 +3,8 @@
  * `toProviderManualSyncSubmissionResponse` is shared by the manual event sync and the events
  * module's field refresh (plans/124 §4.4a), so there is one transform, not two.
  */
+import { z } from 'zod';
+import { ProviderSyncWriteDetailRowDtoSchema, ProviderSyncWriteDiagnosticsDtoSchema } from '@poolmaster/shared/dto';
 import type {
   ProviderLeagueDto,
   ProviderSettingsDto,
@@ -117,8 +119,20 @@ function toProviderSyncRunDto(run: ProviderSyncRun): ProviderSyncRunDto {
 
 /** One run with its detailed diagnostics; they are stored JSON, passed through as written. */
 export function toProviderSyncRunDetailDto(run: ProviderSyncRunWithDetails): ProviderSyncRunDetailDto {
-  const details: ProviderSyncRunDetailsDto | null = run.details;
-  return { ...toProviderSyncRunDto(run), details };
+  return { ...toProviderSyncRunDto(run), details: run.details === null ? null : toProviderSyncRunDetailsDto(run.details) };
+}
+
+/** The change rows as a run stores them, which is as the API sends them but for each row's place. */
+const StoredWriteDiagnosticsSchema = ProviderSyncWriteDiagnosticsDtoSchema.extend({
+  rows: z.array(ProviderSyncWriteDetailRowDtoSchema.omit({ position: true })),
+});
+
+/** A run's stored details, each change row with its place in the list the run stored. */
+function toProviderSyncRunDetailsDto(details: NonNullable<ProviderSyncRunWithDetails['details']>): ProviderSyncRunDetailsDto {
+  const { writeDiagnostics, ...rest } = details;
+  if (writeDiagnostics === undefined) return rest;
+  const { summary, rows } = StoredWriteDiagnosticsSchema.parse(writeDiagnostics);
+  return { ...rest, writeDiagnostics: { summary, rows: rows.map((row, position) => ({ ...row, position })) } };
 }
 
 export function toProviderManualSyncSubmissionResponse(

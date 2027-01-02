@@ -1,8 +1,8 @@
 /**
  * Activity (#1819): one read over every background job, for the root admin's Activity grid and
  * the same grid filtered to a sport league or an event. Nothing pages it: the grid holds
- * thousands of rows, and the filters narrow it. A queue-time window bounds every read: 24 hours
- * when it is not narrowed to a league or an event, and every job kept (30 days) when it is.
+ * thousands of rows, and the filters narrow it. A queue-time window bounds every read: the past day
+ * when it is not narrowed to a league or an event, and every job kept when it is.
  *
  * A read is four queries however many jobs it answers (five with a league: its events' ids
  * first): the jobs; then the sync runs those jobs ran, so a sync row opens its run's detail,
@@ -37,16 +37,23 @@ import {
   type JobRetryConsequence,
   type EventNameFields,
   onlyOne,
+  ActivityWindow,
+  DAY_MS,
   HOUR_MS,
-  ACTIVITY_DEFAULT_WINDOW_HOURS,
 } from '@poolmaster/shared/domain';
 import type { JobRetry } from '../background-jobs/background-job-queue';
 
 export interface ActivityFilters {
   sportLeagueId?: string;
   sportEventId?: string;
-  from?: Date;
-  to?: Date;
+  /** How far back to read; the default for the scope when none is asked for. */
+  window?: ActivityWindow;
+}
+
+/** What an Activity read answers: its jobs, and the window it read. */
+export interface ActivityListing {
+  window: ActivityWindow;
+  jobs: ActivityJob[];
 }
 
 /** A sport league or event a job is about, as the grid names it. */
@@ -102,22 +109,27 @@ export class ActivityService {
     syncRuns: Pick<ProviderSyncRunRepository, 'findByBackgroundJobIds'>;
     sportEvents: Pick<SportEventRepository, 'findNames' | 'findRowsByIds' | 'findIdsOfSportLeague'>;
     sportLeagues: Pick<SportLeagueRepository, 'findNames'>;
-    /** How long a finished job is kept: a read narrowed to a league or an event goes back this far. */
+    /** How long a finished job is kept: how far back the ALL_KEPT window goes. */
     finishedJobsKeptDays: number;
+    /** How long the shorter windows are. */
+    windowLengths: { pastDayHours: number; pastWeekDays: number };
     now: Clock;
   }) {}
 
   /** Every job in the window and scope: Activity's "Every job" view. */
-  async list(filters: ActivityFilters): Promise<ActivityJob[]> {
-    return this.present(await this.deps.jobs.findActivity(await this.scope(filters)));
+  async list(filters: ActivityFilters): Promise<ActivityListing> {
+    const window = windowOf(filters);
+    return { window, jobs: await this.present(await this.deps.jobs.findActivity(await this.scope(filters, window))) };
   }
 
   /**
    * The jobs a root admin acts on (#3297), Activity's default view: those `activityAttention`
    * names (failed, syncs, started by a person) in the same window and scope.
    */
-  async listAttention(filters: ActivityFilters): Promise<ActivityJob[]> {
-    return this.present(await this.deps.jobs.findAttentionActivity(await this.scope(filters), activityAttention(this.deps.backgroundJobTypeDefinitions.allDefinitions())));
+  async listAttention(filters: ActivityFilters): Promise<ActivityListing> {
+    const window = windowOf(filters);
+    const attention = activityAttention(this.deps.backgroundJobTypeDefinitions.allDefinitions());
+    return { window, jobs: await this.present(await this.deps.jobs.findAttentionActivity(await this.scope(filters, window), attention)) };
   }
 
   /**
@@ -167,19 +179,25 @@ export class ActivityService {
   }
 
   /**
-   * The read's window and scope: 24 hours unnarrowed, every job kept for a league or an event;
-   * refused when it ends before it starts. A league's scope takes its events' ids, asked of the
-   * events' owner in one read.
+   * The read's window, as times up to now, and its scope. A league's scope takes its events' ids,
+   * asked of the events' owner in one read.
    */
-  private async scope(filters: ActivityFilters): Promise<BackgroundJobActivityFilter> {
-    const createdTo = filters.to ?? this.deps.now();
-    const narrowed = filters.sportLeagueId !== undefined || filters.sportEventId !== undefined;
-    const windowHours = narrowed ? this.deps.finishedJobsKeptDays * 24 : ACTIVITY_DEFAULT_WINDOW_HOURS;
-    const createdFrom = filters.from ?? new Date(createdTo.getTime() - windowHours * HOUR_MS);
-    if (createdFrom > createdTo) throw new CodedError('ACTIVITY_WINDOW_INVALID', 'The Activity window\'s `from` is after its `to`.');
+  private async scope(filters: ActivityFilters, window: ActivityWindow): Promise<BackgroundJobActivityFilter> {
+    const createdTo = this.deps.now();
+    const createdFrom = new Date(createdTo.getTime() - this.windowMs(window));
     const { sportLeagueId, sportEventId } = filters;
     const sportLeague = sportLeagueId === undefined ? undefined : { id: sportLeagueId, sportEventIds: await this.deps.sportEvents.findIdsOfSportLeague(sportLeagueId) };
     return { sportLeague, sportEventId, createdFrom, createdTo };
+  }
+
+  /** How long a window is. */
+  private windowMs(window: ActivityWindow): number {
+    const { finishedJobsKeptDays, windowLengths } = this.deps;
+    switch (window) {
+      case ActivityWindow.PAST_DAY: return windowLengths.pastDayHours * HOUR_MS;
+      case ActivityWindow.PAST_WEEK: return windowLengths.pastWeekDays * DAY_MS;
+      case ActivityWindow.ALL_KEPT: return finishedJobsKeptDays * DAY_MS;
+    }
   }
 
   /**
@@ -285,4 +303,9 @@ export class ActivityService {
 /** The ids given, each once, leaving out the missing ones. */
 function unique(ids: ReadonlyArray<string | undefined>): string[] {
   return [...new Set(ids.filter((id): id is string => id !== undefined))];
+}
+
+/** The window a read answers: the one asked for, else every job kept for one league or event, and the past day for the whole platform. */
+function windowOf({ window, sportLeagueId, sportEventId }: ActivityFilters): ActivityWindow {
+  return window ?? (sportLeagueId === undefined && sportEventId === undefined ? ActivityWindow.PAST_DAY : ActivityWindow.ALL_KEPT);
 }

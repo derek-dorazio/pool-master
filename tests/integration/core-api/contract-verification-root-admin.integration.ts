@@ -356,6 +356,7 @@ async function buildIngestionApp(provider: SportDataProvider | null): Promise<Fa
   await app.register(requestLimitPlugin, { requestLimits: TEST_TUNING.requestLimits });
   const activity = new ActivityService({ now: () => new Date(),
     finishedJobsKeptDays: TEST_TUNING.kept.operatorRowsDays,
+    windowLengths: TEST_TUNING.activityWindow,
     jobs: integrationOwners().jobQueue.backgroundJobs,
     backgroundJobTypeDefinitions,
     syncRuns: integrationOwners().ingestion.providerSyncRuns,
@@ -626,11 +627,11 @@ describe('Contract verification (root admin)', () => {
         writeDiagnostics: { summary: { total: 42, created: 1 } },
       },
     });
-    // A change row carries no id of its own (#3283): it is named by the ids of what it is about, an
-    // override's row by its adminOverrideId beside the row it stands on.
+    // A change row carries no id of its own (#3283): its place in the run's list tells it from the
+    // others (#4496), and an override's row names its adminOverrideId beside the row it stands on.
     expect(syncRunRes.json<ProviderSyncRunDetailDto>().details?.writeDiagnostics?.rows).toEqual([
-      { entityType: 'SportEventParticipant', disposition: 'CREATED' },
-      { entityType: 'AdminOverride', disposition: 'HELD', adminOverrideId: '33333333-3333-4333-8333-333333333333', internalId: '44444444-4444-4444-8444-444444444444' },
+      { position: 0, entityType: 'SportEventParticipant', disposition: 'CREATED' },
+      { position: 1, entityType: 'AdminOverride', disposition: 'HELD', adminOverrideId: '33333333-3333-4333-8333-333333333333', internalId: '44444444-4444-4444-8444-444444444444' },
     ]);
 
     const noDetailsRes = await getApp().inject({

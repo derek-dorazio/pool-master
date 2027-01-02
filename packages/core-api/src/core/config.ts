@@ -321,6 +321,15 @@ const SYSTEM_TUNING = {
     emailContentDays: wholeNumber(7, { min: 1, max: 366 }),
   },
   /**
+   * How far back a root admin's Activity read goes, by the window asked for (`ActivityWindow`).
+   * ALL_KEPT has no value of its own: it goes back as far as finished jobs are kept (`kept.operatorRowsDays`).
+   */
+  activityWindow: {
+    pastDayHours: wholeNumber(24, { min: 1, max: 48 }),
+    /** Shorter than the fewest days finished jobs may be kept, so the week asked for is there. */
+    pastWeekDays: wholeNumber(7, { min: 1, max: 29 }),
+  },
+  /**
    * What only the CDN invalidator can have: saves close together share one invalidation, since
    * CloudFront takes only 15 wildcard invalidations at a time.
    */

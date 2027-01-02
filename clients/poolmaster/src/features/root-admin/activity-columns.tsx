@@ -6,7 +6,6 @@ import { ActivityStartedBy } from './activity-started-by';
 import type { ActivityJobDto } from '@/lib/api';
 import {
 } from './activity-labels';
-import { ACTIVITY_STARTED_COLUMN } from './activity-window';
 
 const columnHelper = createColumnHelper<ActivityJobDto>();
 
@@ -17,11 +16,11 @@ const columnHelper = createColumnHelper<ActivityJobDto>();
 export function activityColumns({ showSportLeague, showEvent }: { showSportLeague: boolean; showEvent: boolean }) {
   return [
     columnHelper.accessor('createdAt', {
-      id: ACTIVITY_STARTED_COLUMN,
+      id: 'started',
       header: 'Started',
       meta: {
-        info: 'When the job was queued, in your time zone. Widen this filter to see older jobs; finished jobs are kept 30 days.',
-        type: { kind: 'datetime', direction: 'past', initial: { kind: 'relative', toward: 'past', amount: 1, unit: 'd' } },
+        info: 'When the job was queued, in your time zone. Pick a longer time under Queued to see older jobs.',
+        type: { kind: 'datetime', direction: 'past' },
       },
     }),
     columnHelper.accessor('kind', {

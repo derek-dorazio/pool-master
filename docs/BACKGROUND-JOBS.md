@@ -219,8 +219,10 @@ other job and for one with an item running, and is one grouped read over the run
 (`BackgroundJobRepository.findItemWaits`). Whatever waits for jobs to go quiet reads it, as the
 test data sender does: a running job that waits until later is idle, as a job queued for later is.
 Sync now's 202 answers its job the same way. There is no paging: the read is bounded
-by its window instead, `from` to `to`, which defaults to the last 24 hours, or the whole 30 days
-kept when a league or event narrows it; a `from` after `to` answers 422 `ACTIVITY_WINDOW_INVALID`. It has the request limit every root admin route has (`docs/DOMAIN-OPERATIONS.md` A10), and Retry declares a tighter one, 20 a minute; more answer 429 `RATE_LIMITED`. It costs the same statements for any number of jobs
+by its `window` instead (`ActivityWindow`, #4496): the past day, the past week or every job kept, up to
+now. None asked for is the past day, or every job kept when a league or event narrows it. How long each
+is is system tuning (`activityWindow`, and `kept.operatorRowsDays` for every job kept), and the answer
+names the window it read. It has the request limit every root admin route has (`docs/DOMAIN-OPERATIONS.md` A10), and Retry declares a tighter one, 20 a minute; more answer 429 `RATE_LIMITED`. It costs the same statements for any number of jobs
 (pinned in `root-admin-route-query-scaling.integration.ts`).
 
 `GET /api/v1/activity/jobs/:jobId` (`getActivityJob`, root admin, #4495) answers one job a root admin

@@ -1,9 +1,7 @@
 import { keepPreviousData, useQuery, type QueryKey } from '@tanstack/react-query';
-import type { ColumnFiltersState } from '@tanstack/react-table';
-import { useCallback, useState } from 'react';
-import { BackgroundJobStatus, type ActivityView } from '@poolmaster/contract';
+import { useState } from 'react';
+import { BackgroundJobStatus, type ActivityView, type ActivityWindow } from '@poolmaster/contract';
 import { listActivityOptions, listActivityQueryKey, type ActivityJobDto } from '@/lib/api';
-import { activityReading, type ActivityReading } from './activity-window';
 
 /** What an Activity grid shows: every job, one sport league's, or one event's. */
 export type ActivityScope = { sportLeagueId: string } | { sportEventId: string } | null;
@@ -14,41 +12,31 @@ export function activityReads(): QueryKey[] {
 }
 
 /**
- * The jobs one Activity grid shows (#1887): read for the window its Started filter covers, so
- * widening the filter reads further back. The page holding the grid reads the same jobs for its
- * header's counts, and says whether the grid is `open`. The jobs are read when the grid opens, after
- * the admin queues or retries one, and when they come back to the browser tab: nothing repeats on a
- * timer. On a grid left open, "Past 1 day" still reads from the day before it was chosen, so the
- * counts over the jobs read then cover a little more than the rows the grid lists. No paging: the window bounds the read.
+ * The jobs one Activity grid shows (#1887), for the window and the view the admin picked: until they
+ * pick, the API answers its defaults and says which they were. The page holding the grid reads the
+ * same jobs for its header's counts, and says whether the grid is `open`. The jobs are read when the
+ * grid opens, after the admin queues or retries one, and when they come back to the browser tab:
+ * nothing repeats on a timer. No paging: the window bounds the read.
  */
 export function useActivity(scope: ActivityScope, { open = true }: { open?: boolean } = {}) {
-  // Unset until the grid's first render reports its filters, which may come from the link.
-  const [reading, setReading] = useState<ActivityReading | null>(null);
-  const onFiltersChange = useCallback((filters: ColumnFiltersState) => {
-    setReading((current) => activityReading(current, filters));
-  }, []);
-  // Closing the grid forgets its window, so opening it again reads once, for the filters it then reports.
-  if (!open && reading !== null) setReading(null);
-  // Unset until the admin picks one: the API answers its default view, and says which it was.
   const [view, setView] = useState<ActivityView | null>(null);
+  const [window, setWindow] = useState<ActivityWindow | null>(null);
 
   const query = useQuery({
     ...listActivityOptions({
       query: {
         ...scope,
-        from: reading?.window.from,
-        ...(reading?.window.to ? { to: reading.window.to } : {}),
+        ...(window === null ? {} : { window }),
         ...(view === null ? {} : { view }),
       },
     }),
-    // Every query value is optional, so the read waits by `enabled` until the grid reports its window.
-    enabled: reading !== null,
+    enabled: open,
     placeholderData: keepPreviousData,
     refetchOnWindowFocus: true,
     retry: false,
   });
 
-  return { scope, query, onFiltersChange, setView };
+  return { scope, query, setView, setWindow };
 }
 
 export type ActivityState = ReturnType<typeof useActivity>;

@@ -10,7 +10,7 @@ import {
   toProviderSyncRunDetailDto,
 } from '../../../packages/core-api/src/mappers/ingestion.mapper';
 import type { ProviderManualSyncSubmissionResult } from '../../../packages/core-api/src/modules/ingestion/ingestion-service';
-import { ProviderCode, ProviderSyncKind, ProviderSyncRunStatus, ProviderSyncStart, ProviderWebhookEventSet, Sport, type ProviderLeagueSettings, type ProviderSettings, type ProviderSyncRun } from '@poolmaster/shared/domain';
+import { ProviderCode, ProviderSyncKind, ProviderSyncRunStatus, ProviderSyncStart, ProviderWebhookEventSet, Sport, SyncWriteDisposition, SyncWriteSubject, type ProviderLeagueSettings, type ProviderSettings, type ProviderSyncRun } from '@poolmaster/shared/domain';
 import { balldontlieTestProvider } from '../../support/balldontlie-provider-rows';
 
 function buildRun(overrides: Partial<ProviderSyncRun> = {}): ProviderSyncRun {
@@ -131,5 +131,14 @@ describe('the provider, unmapped participant and provider event mappers', () => 
     const details: Record<string, unknown> = { warnings: ['late'] };
 
     expect(toProviderSyncRunDetailDto({ ...buildRun(), details })).toEqual(expect.objectContaining({ id: 'run-1', details }));
+  });
+
+  it('gives each change row its place in the run\'s stored list, whatever else the rows share', () => {
+    const row = { entityType: SyncWriteSubject.SPORT_LEAGUE_PARTICIPANT, disposition: SyncWriteDisposition.CREATED, name: 'J. Smith' };
+    const summary = { total: 2, unchanged: 0, created: 2, updated: 0, deleted: 0 };
+
+    const { details } = toProviderSyncRunDetailDto({ ...buildRun(), details: { writeDiagnostics: { summary, rows: [row, row] } } });
+
+    expect(details?.writeDiagnostics).toEqual({ summary, rows: [{ ...row, position: 0 }, { ...row, position: 1 }] });
   });
 });

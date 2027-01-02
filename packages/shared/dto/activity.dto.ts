@@ -3,7 +3,7 @@
  * and the rest), filtered by kind, status, sport league and event. Root admin only.
  */
 import { z } from 'zod';
-import { ActivityView, BackgroundJobKind, BackgroundJobStatus, BackgroundJobSubjectKind, BackgroundJobType, JobErrorType, JobItemStatus, JobRetryRuns } from '@poolmaster/shared/domain';
+import { ActivityView, ActivityWindow, BackgroundJobKind, BackgroundJobStatus, BackgroundJobSubjectKind, BackgroundJobType, JobErrorType, JobItemStatus, JobRetryRuns } from '@poolmaster/shared/domain';
 import { DateTimeSchema, JsonObjectSchema, EVENT_NAME_FIELDS } from './common.dto';
 import { JobTriggerSchema } from './ingestion.dto';
 import { registerSchema } from './schema-registry';
@@ -57,14 +57,14 @@ export type ActivityJobDto = z.infer<typeof ActivityJobDtoSchema>;
 export const ActivityListQuerySchema = z.object({
   sportLeagueId: z.uuid().optional().describe('The league\'s own jobs and the jobs on any of its events.'),
   sportEventId: z.uuid().optional(),
-  from: DateTimeSchema.optional().describe('Earliest queue time to include. Defaults to 24 hours before `to`, or with a sportLeagueId or sportEventId, to 30 days before it: every job kept.'),
-  to: DateTimeSchema.optional().describe('Latest queue time to include. Defaults to now.'),
+  window: z.enum(ActivityWindow).optional().describe('How far back the read goes, by when a job was queued: the PAST_DAY, the PAST_WEEK, or ALL_KEPT, every job still kept. Defaults to PAST_DAY, and with a sportLeagueId or sportEventId to ALL_KEPT. Each runs up to now.'),
   view: z.enum(ActivityView).optional().describe('Which jobs: ATTENTION, the default, answers only what a root admin acts on (any FAILED job, every sync, every job a person started); ALL answers every job.'),
 }).describe('Filters over Activity. A queue-time window bounds it; nothing pages it.');
 export type ActivityListQuery = z.infer<typeof ActivityListQuerySchema>;
 
 export const ActivityListResponseSchema = z.object({
   view: z.enum(ActivityView).describe('The view this read answered: the one asked for, or ATTENTION when none was. The grid shows it as its current view.'),
+  window: z.enum(ActivityWindow).describe('The window this read answered: the one asked for, or the default when none was. The grid shows it as its current window.'),
   jobs: z.array(ActivityJobDtoSchema),
 }).describe('The jobs queued inside the window that match the filters, newest first.');
 export type ActivityListResponse = z.infer<typeof ActivityListResponseSchema>;

@@ -4363,6 +4363,23 @@ export const ActivityViewOrder = explicitOrder<ActivityView>({
 });
 
 /**
+ * How far back an Activity read goes, by when a job was queued (#4496). The API decides how long
+ * each one is; ALL_KEPT is every job still kept.
+ */
+export const ActivityWindow = {
+  PAST_DAY: 'PAST_DAY',
+  PAST_WEEK: 'PAST_WEEK',
+  ALL_KEPT: 'ALL_KEPT',
+} as const;
+export type ActivityWindow = (typeof ActivityWindow)[keyof typeof ActivityWindow];
+/** Shortest first, the order a picker lists them in. */
+export const ActivityWindowOrder = explicitOrder<ActivityWindow>({
+  [ActivityWindow.PAST_DAY]: 0,
+  [ActivityWindow.PAST_WEEK]: 1,
+  [ActivityWindow.ALL_KEPT]: 2,
+});
+
+/**
  * What a root admin's retry of a job runs (#4495), by `JobRetryConsequence`: the whole job, or only
  * the items of it that failed.
  */

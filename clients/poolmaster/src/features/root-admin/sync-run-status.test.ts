@@ -25,6 +25,7 @@ describe('buildRunEvidenceRows', () => {
       writeDiagnostics: {
         summary: { total: 1, unchanged: 0, created: 0, updated: 1, deleted: 0 },
         rows: [{
+          position: 0,
           entityType: 'SportEventParticipant',
           disposition: 'UPDATED',
           providerCode: 'BALLDONTLIE',
@@ -62,14 +63,14 @@ describe('buildRunEvidenceRows', () => {
     }]);
   });
 
-  it('falls back through external id and participant id, keys each row by its place in the run\'s list, and reads "No …" for missing values', () => {
+  it('falls back through external id and participant id, keeps each row\'s stated place in the run\'s list, and reads "No …" for missing values', () => {
     const details: ProviderSyncRunDetails = {
       writeDiagnostics: {
         summary: { total: 3, unchanged: 0, created: 3, updated: 0, deleted: 0 },
         rows: [
-          { entityType: 'SportEvent', disposition: 'CREATED', externalId: 'masters-2026' },
-          { entityType: 'SportLeagueParticipant', disposition: 'CREATED', participantExternalId: 'golfer-2' },
-          { entityType: 'SportLeagueParticipant', disposition: 'CREATED' },
+          { position: 4, entityType: 'SportEvent', disposition: 'CREATED', externalId: 'masters-2026' },
+          { position: 7, entityType: 'SportLeagueParticipant', disposition: 'CREATED', participantExternalId: 'golfer-2' },
+          { position: 9, entityType: 'SportLeagueParticipant', disposition: 'CREATED' },
         ],
       },
     };
@@ -77,7 +78,7 @@ describe('buildRunEvidenceRows', () => {
     const rows = buildRunEvidenceRows(details);
 
     expect(rows.map((row) => row.identifier)).toEqual(['masters-2026', 'golfer-2', 'No id']);
-    expect(rows.map((row) => row.position)).toEqual([0, 1, 2]);
+    expect(rows.map((row) => row.position)).toEqual([4, 7, 9]);
     expect(rows[2]).toMatchObject({
       name: 'No name',
       providerCode: 'No provider',
@@ -99,7 +100,7 @@ describe('buildRunEvidenceRows', () => {
     const details: ProviderSyncRunDetails = {
       writeDiagnostics: {
         summary: { total: 1, unchanged: 0, created: 0, updated: 0, deleted: 0 },
-        rows: [{ entityType: 'SportEventRoundMatchGame', disposition: 'FAILED', failureReason: 'ROUND_NOT_IN_SLOT', error: 'The game states round 3', externalId: 'g2' }],
+        rows: [{ position: 0, entityType: 'SportEventRoundMatchGame', disposition: 'FAILED', failureReason: 'ROUND_NOT_IN_SLOT', error: 'The game states round 3', externalId: 'g2' }],
       },
     };
 
