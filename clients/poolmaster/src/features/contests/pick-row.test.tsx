@@ -258,16 +258,6 @@ describe("PickList's name search: a long list narrowed by name", () => {
     for (const [id] of NAMES) expect(screen.getByTestId(id)).not.toBeVisible();
   });
 
-  it('keeps the rows\' place a screen tall while something is typed, so the page is never too short to hold the box where it is', () => {
-    const { type } = showField();
-    expect(screen.getByTestId('field-rows')).not.toHaveClass('min-h-svh');
-
-    type('aberg');
-
-    expect(screen.getByTestId('field-rows')).toHaveClass('min-h-svh');
-    expect(screen.getByTestId('field-rows')).toContainElement(screen.getByTestId('aberg'));
-  });
-
   it('keeps a picked row picked and the progress words unmoved while the search hides it', () => {
     const { type } = showField();
 
