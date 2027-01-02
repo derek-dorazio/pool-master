@@ -1,5 +1,5 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { bindApiMocks } from '@/test/msw-api';
@@ -75,7 +75,7 @@ describe('UndoEmailChangePage', () => {
     putBack();
 
     expect(await screen.findByTestId('undo-email-change-done')).toHaveTextContent('Everyone is signed out and the old password no longer works. Set a new one to sign in.');
-    expect(screen.getByRole('heading', { name: 'Your email address is back' })).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Your email address is back' })).toHaveFocus());
     expect(undoEmailChangeMock).toHaveBeenCalledWith(expect.objectContaining({ body: { token: 'undo-token-123' } }));
     expect(screen.getByRole('link', { name: 'Set a new password' })).toHaveAttribute('href', '/forgot-password');
   });

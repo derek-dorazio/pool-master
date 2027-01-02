@@ -37,6 +37,7 @@ export function UndoEmailChangePage() {
         body={displayString('page.auth.undoEmailChangeEveryoneIsSigned')}
         bodyTestId="undo-email-change-done"
         kind="done"
+        takesKeyboard
         testId="undo-email-change-done-page"
         title={displayString('page.auth.undoEmailChangeYourEmailAddress')}
       />

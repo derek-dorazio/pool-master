@@ -1,7 +1,7 @@
 import { CircleAlert, CircleCheck, CircleHelp, Info, Lock, Timer, type LucideIcon } from "lucide-react";
 import { useContext, useEffect, useRef, type ReactNode } from "react";
 import { EmailedLinkContext } from "@/lib/emailed-link";
-import { Heading } from "./heading";
+import { HeadingFrame } from "./heading";
 import { IconFrame, type IconProps } from "./icon";
 import { Notice } from "./notice";
 import { Text } from "./text";
@@ -62,7 +62,7 @@ export function StatusPage({ action, body, bodyTestId, children, kind, takesKeyb
       data-testid={testId}
     >
       <IconFrame className="size-10" data-testid={testId ? `${testId}-symbol` : undefined} icon={icon} tone={tone} />
-      <Heading id={testId ? `${testId}-title` : undefined} level={1} ref={heading} tabIndex={takesKeyboard ? -1 : undefined} variant="section">{title}</Heading>
+      <HeadingFrame id={testId ? `${testId}-title` : undefined} className={takesKeyboard ? "outline-none" : undefined} level={1} ref={heading} tabIndex={takesKeyboard ? -1 : undefined} variant="section">{title}</HeadingFrame>
       {body ? <Text as="p" data-testid={bodyTestId} variant="meta">{body}</Text> : null}
       {children}
       {refusal ? <Notice data-testid={testId ? `${testId}-refusal` : undefined} tone="danger">{refusal}</Notice> : null}
