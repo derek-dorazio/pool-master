@@ -1,10 +1,12 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router';
+import { Route, Routes } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { PlatformTierProfileDto } from '@/lib/api';
+import { DataMemoryRouter } from '@/test/data-memory-router';
 import { bindApiMocks } from '@/test/msw-api';
+import { RootAdminNewTierProfilePage } from './new-tier-profile-page';
 import { RootAdminProfilesPage } from './root-admin-profiles-page';
 import { sportLeagueFixture } from './sport-test-fixtures';
 
@@ -91,9 +93,12 @@ function renderPage(address = '/manage/sports/profiles') {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } });
   return render(
     <QueryClientProvider client={queryClient}>
-      <MemoryRouter initialEntries={[address]}>
-        <RootAdminProfilesPage />
-      </MemoryRouter>
+      <DataMemoryRouter initialEntries={[address]}>
+        <Routes>
+          <Route element={<RootAdminProfilesPage />} path="/manage/sports/profiles" />
+          <Route element={<RootAdminNewTierProfilePage />} path="/manage/sports/profiles/new-tier-profile" />
+        </Routes>
+      </DataMemoryRouter>
     </QueryClientProvider>,
   );
 }
@@ -329,7 +334,7 @@ describe('RootAdminProfilesPage', () => {
     expect(await screen.findByTestId('root-admin-tier-profile-tierCount')).toHaveValue('');
     expect(screen.getByTestId('root-admin-tier-profile-tierSize')).toHaveValue('');
     expect(screen.getByTestId('root-admin-tier-profile-orderBy')).toHaveDisplayValue([]);
-    expect(within(screen.getByTestId('root-admin-tier-profile-dialog')).queryByText('Tiers by')).not.toBeInTheDocument();
+    expect(screen.queryByText('Tiers by')).not.toBeInTheDocument();
     expect(screen.queryByTestId('root-admin-tier-profile-lastTierMax')).not.toBeInTheDocument();
   });
 
@@ -345,10 +350,10 @@ describe('RootAdminProfilesPage', () => {
     await waitFor(() => expect(mocks.createPlatformTierProfile).toHaveBeenCalledWith(expect.objectContaining({
       body: { type: 'EQUAL_GROUPS', code: 'TIERS_5_OF_5_CAPPED', name: '5 of 5, capped', description: 'Five tiers of five, the last capped.', sources: ['SEED', 'ODDS', 'RANKING'], tierCount: 5, tierSize: 5, lastTier: 'ALL_REMAINING', lastTierMax: null },
     })));
-    await waitFor(() => expect(screen.queryByTestId('root-admin-tier-profile-dialog')).not.toBeInTheDocument());
+    expect(await screen.findByTestId('root-admin-tier-profiles')).toBeInTheDocument();
   });
 
-  it('asks for the most in the last tier once Capped is chosen, keeps the dialog open on the server\'s refusal of a cap left blank, and creates it with that cap', async () => {
+  it('asks for the most in the last tier once Capped is chosen, keeps the form on the server\'s refusal of a cap left blank, and creates it with that cap', async () => {
     seed();
     mocks.createPlatformTierProfile
       .mockResolvedValueOnce({

@@ -1,9 +1,9 @@
 import { TierProfileTypeOrder, type TierProfileType } from '@poolmaster/contract';
 import { displayString, enumLabel, profileWords } from '@poolmaster/contract/display-strings';
+import { pathTo } from '@/features/app-shell/navigation/pages';
 import { actionOf, ListSection, type DataGridColumns } from '@/features/shared/ui';
 import { deletePlatformTierProfileMutation, type PlatformTierProfileDto } from '@/lib/api';
 import { apiWrite } from '@/lib/api-writes';
-import { NewTierProfileDialog } from './new-tier-profile-dialog';
 import { TierProfileDialog } from './tier-profile-dialog';
 import { describeSources, describeTierLayout } from './tier-profile-format';
 import { platformTierProfilesRead, tierProfileReads } from './use-profiles';
@@ -73,7 +73,7 @@ export function PlatformTierProfilesSection() {
   return (
     <ListSection
       columns={COLUMNS}
-      create={{ label: displayString('page.rootAdmin.profilesNewTier'), dialog: (close) => <NewTierProfileDialog onClose={close} /> }}
+      create={{ label: displayString('page.rootAdmin.profilesNewTier'), to: pathTo('manageNewTierProfile') }}
       empty={displayString('page.rootAdmin.profilesTierNone')}
       failed={displayString('page.rootAdmin.profilesTierFailed')}
       loading={displayString('page.rootAdmin.profilesTierLoading')}

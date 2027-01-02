@@ -79,6 +79,7 @@ export const PAGE_MODULES: Record<PageKey, () => Promise<LoadedRoute>> = {
   manageMapFindingParticipant: () => import('@/features/root-admin/root-admin-map-finding-participant-page').then((module) => ({ Component: module.RootAdminMapFindingParticipantPage })),
   manageSports: () => import('@/features/root-admin/root-admin-sports-page').then((module) => ({ Component: module.RootAdminSportsPage })),
   manageProfiles: () => import('@/features/root-admin/root-admin-profiles-page').then((module) => ({ Component: module.RootAdminProfilesPage })),
+  manageNewTierProfile: () => import('@/features/root-admin/new-tier-profile-page').then((module) => ({ Component: module.RootAdminNewTierProfilePage })),
   manageChampionshipYears: () => import('@/features/root-admin/root-admin-championship-years-page').then((module) => ({ Component: module.RootAdminChampionshipYearsPage })),
   manageLeagueEvents: () => import('@/features/root-admin/league-events-tab').then((module) => ({ Component: module.LeagueEventsTab })),
   manageLeagueParticipants: () => import('@/features/root-admin/league-participants-tab').then((module) => ({ Component: module.LeagueParticipantsTab })),

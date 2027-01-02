@@ -24,6 +24,7 @@ export const MANAGE_PAGES = {
   manageMapFindingParticipant: { path: `${MANAGE}/findings/:findingId/map-participant`, guard: 'rootAdmin', title: 'page.pageNames.manageMapFindingParticipant' },
   manageSports: { path: `${MANAGE}/sports`, guard: 'rootAdmin', title: 'page.pageNames.manageSports', menuTitle: 'page.pageNames.manageSportsInMenu' },
   manageProfiles: { path: `${MANAGE}/sports/profiles`, guard: 'rootAdmin', title: 'page.pageNames.manageProfiles' },
+  manageNewTierProfile: { path: `${MANAGE}/sports/profiles/new-tier-profile`, guard: 'rootAdmin', title: 'page.pageNames.manageNewTierProfile' },
   manageChampionshipYears: { path: `${MANAGE}/sports/championship-years`, guard: 'rootAdmin', title: 'page.pageNames.manageChampionshipYears' },
   manageLeagueEvents: { path: `${LEAGUE}/events`, guard: 'rootAdmin', frame: 'manageLeague', title: 'page.pageNames.manageLeagueEvents' },
   manageLeagueParticipants: { path: `${LEAGUE}/participants`, guard: 'rootAdmin', frame: 'manageLeague', title: 'page.pageNames.manageLeagueParticipants' },

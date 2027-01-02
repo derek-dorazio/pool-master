@@ -68,6 +68,8 @@ export const MANAGE_MENU: Menu = {
   records: [
     // Mapping a finding's participant opens from the finding's row on Open.
     { pages: ['manageMapFindingParticipant'], lights: MANAGE_FINDINGS_GROUP, wayBack: () => ({ page: 'manageFindings' }) },
+    // A new tier profile opens from the Profiles list's Create, so it goes back there.
+    { pages: ['manageNewTierProfile'], lights: 'sports', wayBack: () => ({ page: 'manageProfiles' }) },
     // Load a document opens from a provider's or a sync's row, so it goes back to Providers.
     { pages: ['manageLoadDocument'], lights: 'settings', wayBack: () => ({ page: 'manageProviders' }) },
     {
