@@ -71,20 +71,28 @@ export function championshipCalendarQueryOptions(leagueId: string) {
 
 /** The championship year the league is in now (#3979), for a screen that shows no calendar; null until it answers, and for a league with none. */
 export function useCurrentChampionshipYear(leagueId: string): number | null {
-  return useQuery({
-    ...getCurrentChampionshipYearOptions({ path: { id: leagueId } }),
-    enabled: Boolean(leagueId),
+  return useQuery(currentChampionshipYearQueryOptions(leagueId)).data?.currentYear ?? null;
+}
+
+/** The same read as a page waits on it (`PageByRead` with `reads`). */
+export function currentChampionshipYearQueryOptions(leagueId: string) {
+  return queryOptions({
+    ...readWhenKnown(getCurrentChampionshipYearOptions, leagueId ? { path: { id: leagueId } } : null),
     retry: false,
-  }).data?.currentYear ?? null;
+  });
 }
 
 /**
  * What the league's championship settings pick from (#2035): its points profiles with their
- * previews, each championship profile with the contests it counts in `year`, and the custom
- * points bounds. Waits for the league's current year.
+ * previews, and each championship profile with the contests it counts in `year`. Waits for the league's current year.
  */
-export function useChampionshipProfilesQuery(leagueId: string, year: number | null) {
-  return useQuery({
+function useChampionshipProfilesQuery(leagueId: string, year: number | null) {
+  return useQuery(championshipProfilesQueryOptions(leagueId, year));
+}
+
+/** The same read as a page waits on it (`PageByRead` with `reads`). */
+export function championshipProfilesQueryOptions(leagueId: string, year: number | null) {
+  return queryOptions({
     ...readWhenKnown(listChampionshipProfilesOptions, leagueId && year !== null ? { path: { id: leagueId }, query: { year } } : null),
     retry: false,
   });

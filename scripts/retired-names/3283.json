@@ -1,0 +1,10 @@
+{
+  "$owners": {
+    "useMapSyncFindingParticipant": "epic #4236: #3283: mapFindingParticipantWrite",
+    "useSyncFindingQuery": "epic #4236: #3283: the Map participant page's own read",
+    "useLeagueRosterQuery": "epic #4236: #3283: the Map participant page's own read"
+  },
+  "useMapSyncFindingParticipant": 0,
+  "useSyncFindingQuery": 0,
+  "useLeagueRosterQuery": 0
+}

@@ -3,12 +3,10 @@ import { useQuery, type QueryKey } from '@tanstack/react-query';
 import {
   getParticipantOptions,
   getParticipantQueryKey,
-  listSportLeagueParticipantsOptions,
   listSportLeagueParticipantsQueryKey,
   listSportLeaguesOptions,
   listSportsOptions,
   type GetParticipantResponse,
-  type ListSportLeagueParticipantsResponse,
   type ListSportLeaguesResponse,
   type ListSportsResponse,
 } from '@/lib/api';
@@ -63,19 +61,6 @@ export function useSportLeagueNoun(sport: Sport, sportLeagueId: string | undefin
   // poolmaster-allow-list-lookup: sport leagues are reference data, a few dozen rows that do not grow with history
   const league = leaguesQuery.data?.find((candidate) => candidate.id === sportLeagueId);
   return sportLeagueNounOf(sport, league?.noun ?? null);
-}
-
-/**
- * One sport league's participants, best rank first, unranked by name (#1853): a participant
- * belongs to one league, so this is the league's whole roster, read once and never paged; screens
- * filter it by status and name in the browser.
- */
-export function useLeagueRosterQuery(sportLeagueId: string) {
-  return useQuery({
-    ...readWhenKnown(listSportLeagueParticipantsOptions, sportLeagueId === '' ? null : { path: { sportLeagueId } }),
-    select: (answer: ListSportLeagueParticipantsResponse) => answer.participants,
-    retry: false,
-  });
 }
 
 /** One participant, for its page and its edit page. */
