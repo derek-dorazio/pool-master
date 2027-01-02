@@ -76,7 +76,7 @@ describe("main's season run plays its rows once for every three backend merges",
   it('counts a merge the season suite covers, and not a web-app-only or documentation-only one', () => {
     assert.equal(countBackendMerges([
       ['packages/core-api/src/modules/contests/service.ts'],
-      ['clients/poolmaster/src/main.tsx', 'scripts/page-sections-baseline.json'],
+      ['clients/poolmaster/src/main.tsx', 'packages/contract/display-strings/en-US.ts'],
       ['rules/ux-rules.md'],
       ['packages/shared/domain/contest-status.ts', 'clients/poolmaster/src/main.tsx'],
     ]), 2);

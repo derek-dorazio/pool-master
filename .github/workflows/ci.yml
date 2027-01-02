@@ -402,7 +402,8 @@ jobs:
     # `changes` that did not finish leaves its outputs empty, and `!= 'false'` runs the job
     # rather than skipping it (#778). `contract-output` stays a real gate.
     # On `code`, not `service`: it runs for a web-app-only change too. Some of its tests read
-    # web-app files (tests/unit/poolmaster).
+    # web-app files (tests/unit/poolmaster), and it is the service suite that still runs when a
+    # page changes only the display strings (scripts/ci-changed-areas.mjs).
     if: ${{ !cancelled() && needs.contract-output.result == 'success'
         && needs.changes.outputs.code != 'false' }}
     env:

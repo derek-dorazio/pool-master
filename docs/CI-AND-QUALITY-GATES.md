@@ -466,11 +466,15 @@ rule baselines and the record of baseline raises (`scripts/*-baseline.json`,
 only `rules:check` reads, and a test of a script (`scripts/**.test.mjs`), which only
 `test:scripts` runs; `all-contract-gates` runs both on every pull request.
 
-The display strings (`packages/contract/display-strings/`) are not web-app words alone: the API's
-emails and refusals read them, and integration, functional and season tests assert them. A change
-to them runs the service suites like any other change to the contract package. (For one day,
-2027-01-02, two of those files counted as web-app words; the test suite review found backend
-files and tests that read them, and the rule was taken back.)
+**For now (Derek 2027-01-02, #3260), the display strings count as web-app words.** A change to
+`packages/contract/display-strings/en-US.ts` or `display-strings-module.ts` (the words and their
+type; the folder's other files are functions the API runs, and still run everything) runs the web jobs, the service lint and typecheck and the
+service unit tests, and not the integration shards, the functional suite or the season suite.
+Nearly every page PR adds its words there. The API's emails read the same strings, so this gives
+something up: a test in one of those three suites that asserts a string's exact words is no longer
+run before the merge. Main's run after the merge plays the first two, and main's next season run
+the third (for now no pull request plays the season suite at all). `WEB_WORDS_FOR_NOW_FILES` in `scripts/ci-changed-areas.mjs` is the one list;
+emptying it goes back.
 
 A documentation page a test reads is not documentation: `DOCS_A_TEST_READS` in
 `scripts/ci-changed-areas.mjs` names each one, and a change to it runs everything.

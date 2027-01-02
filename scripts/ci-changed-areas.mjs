@@ -116,6 +116,24 @@ const SEASON_PREFIXES = [
   'tests/season/',
 ];
 
+// FOR NOW (Derek 2027-01-02, #3260), while the rebuilt pages land: the display strings count as
+// web-app words. Two files, not their folder: the words themselves and their type (which the
+// compiler holds). The folder's other files are functions the API runs (slot-label.ts,
+// tier-label.ts, the lookup), and a change to one of those runs everything.
+// Nearly every page PR adds its words to en-US.ts, and as a shared file it ran
+// the integration shards, the functional suite and the season suite on each of them. The API's
+// emails read the same strings, so this gives something up, and what still runs on such a PR is:
+// the service typecheck and lint (a removed or renamed string the API uses fails to compile), the
+// service unit tests (they run for every code change), and every web job. What no longer runs
+// before merge is an integration, functional or season test that asserts a string's exact words;
+// main's run after the merge still plays the first two, and main's scheduled season run the
+// third. To go back, empty this list (#4650).
+const WEB_WORDS_FOR_NOW_FILES = [
+  'packages/contract/display-strings/en-US.ts',
+  'packages/contract/display-strings/display-strings-module.ts',
+];
+const isWebWordsForNow = (file) => WEB_WORDS_FOR_NOW_FILES.includes(file);
+
 // A test of a script runs in `npm run test:scripts` alone, which all-contract-gates runs on every
 // pull request whatever this script decides; no suite, build or lint reads it.
 const isScriptTest = (file) => file.startsWith('scripts/') && file.endsWith('.test.mjs');
@@ -169,9 +187,9 @@ function classifyFiles(files) {
     return { code: true, service: true, client: true, season: true, reason: 'shared build input changed' };
   }
 
-  let service = files.some(isService);
+  let service = files.some((f) => isService(f) && !isWebWordsForNow(f));
   let client = files.some(isClient);
-  let season = files.some(isSeason);
+  let season = files.some((f) => isSeason(f) && !isWebWordsForNow(f));
 
   // A path that is neither documentation nor anything we classified is unknown, and unknown runs
   // everything. This is the branch that keeps a new top-level directory from silently skipping
