@@ -72,7 +72,11 @@ export function toProviderSyncFindingCountsDto(counts: FindingsNeedingAction): P
 /** One Findings row (#3309): a sync finding with its actions, a failed job as its Activity row, or a kind of email we failed to send. */
 export function toFindingsRowDto(row: FindingsRow): FindingsRowDto {
   return {
+    rowId: row.rowId,
     source: row.source,
+    status: row.status,
+    sportLeague: row.sportLeague === null ? null : { id: row.sportLeague.id, name: row.sportLeague.name },
+    sportEvent: row.sportEvent === null ? null : { id: row.sportEvent.id, name: row.sportEvent.name, weekName: row.sportEvent.weekName },
     severity: row.severity,
     needsAction: row.needsAction,
     at: row.at.toISOString(),

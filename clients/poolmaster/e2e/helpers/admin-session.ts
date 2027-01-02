@@ -65,7 +65,7 @@ export async function adminSignInReachManageLogOut(
 
   await page.goto('/manage');
   await expect(page).toHaveURL(/\/manage\/findings(\?.*)?$/);
-  await expect(page.getByTestId('root-admin-sync-findings-page')).toBeVisible();
+  await expect(page.getByTestId('root-admin-sync-findings')).toBeVisible();
 
   await logOut(page);
 }
