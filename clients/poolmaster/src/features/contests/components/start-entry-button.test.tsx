@@ -7,7 +7,7 @@ import { Toaster } from '@/features/shared/ui';
 import { bindApiMocks } from '@/test/msw-api';
 import { firstEntryAction } from './start-entry-action';
 import { StartEntryButton } from './start-entry-button';
-import { myContestEntriesData } from '@/features/contests/test/contest-admin-fixtures';
+import { myContestEntriesData } from '../test/contest-admin-fixtures';
 
 const { enterContestMock } = vi.hoisted(() => ({ enterContestMock: vi.fn() }));
 
